@@ -4,6 +4,7 @@
 // kèm mã, hàng cắt mã; xem trước giá (API chỉ xem trước bản đã lưu: form đã sửa thì lưu trước, tệp task Quyết định 4).
 // Gửi revision đã đọc; 409 version_conflict giữ nguyên form và mời mở bản mới ở tab khác. Chiến dịch đang bật không
 // sửa được (máy chủ trả campaign_running): form khóa, nút Tạm dừng và sửa. Không promotion.manage: form chỉ đọc.
+import { XIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -29,6 +30,7 @@ import {
   Checkbox,
   DataTable,
   DateTimeField,
+  ERR,
   IconButton,
   LoadingState,
   Notice,
@@ -39,9 +41,11 @@ import {
   StatusChip,
   TextField,
   toast,
+  type DataColumn,
   useConflict,
   useUnsavedGuard,
-  type DataColumn,
+  Card,
+  Tag,
 } from "../../ui";
 import { StateDialog, usePreview, type StateMode } from "./CampaignDialogs";
 import {
@@ -142,22 +146,22 @@ function TargetPicker(o: {
           ? `Đã chọn ${String(n)}/${String(TARGET_MAX)} — bỏ bớt một mục để chọn thêm.`
           : `Đã chọn ${String(n)}/${String(TARGET_MAX)}`}
       </p>
-      {o.error !== undefined && <div className="ui-err">{o.error}</div>}
+      {o.error !== undefined && <div className={ERR}>{o.error}</div>}
       {n > 0 && (
         <div className="picks">
           {o.picked.map((t) => (
-            <span key={t.id} className="tag">
+            <Tag key={t.id}>
               {t.name}{" "}
               <IconButton
                 label={`Bỏ ${t.name}`}
-                icon="×"
+                icon={<XIcon />}
                 variant="text"
                 size="sm"
                 onClick={() => {
                   toggle(t);
                 }}
               />
-            </span>
+            </Tag>
           ))}
         </div>
       )}
@@ -202,7 +206,7 @@ function PreviewCard(o: {
   if (p === null) {
     const saved = o.base?.preview;
     return (
-      <section className="card wc-card">
+      <Card as="section" className="wc-card">
         <div className="wc-ph">
           <h2>Xem trước giá</h2>
           {o.action}
@@ -212,11 +216,11 @@ function PreviewCard(o: {
             ? `Đã xem trước phiên bản ${String(saved.revision)}: ${String(saved.modelCount)} mẫu · ${String(saved.variantCount)} biến thể.`
             : "Chưa xem trước. Bấm Xem để xem giá mẫu trước khi kích hoạt."}
         </p>
-      </section>
+      </Card>
     );
   }
   return (
-    <section className="card wc-card">
+    <Card as="section" className="wc-card">
       <div className="wc-ph">
         <h2>{`Xem trước: ${String(p.modelCount)} mẫu · ${String(p.variantCount)} biến thể`}</h2>
         {o.action}
@@ -233,7 +237,7 @@ function PreviewCard(o: {
           rowKey={(r) => r.variantId}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -439,7 +443,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
           </Notice>
         )}
         <div className="cols">
-          <section className="card wc-card">
+          <Card as="section" className="wc-card">
             <h2>{base === null ? "Chiến dịch mới" : "Nội dung chiến dịch"}</h2>
             <fieldset className="wc-fs wc-form" disabled={locked || busy}>
               <TextField
@@ -494,9 +498,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
               {draft.scope !== "all" && locked && (
                 <div className="picks">
                   {draft.targets.map((t) => (
-                    <span key={t.id} className="tag">
-                      {t.name}
-                    </span>
+                    <Tag key={t.id}>{t.name}</Tag>
                   ))}
                 </div>
               )}
@@ -538,7 +540,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
             </fieldset>
             {otherError !== null && <Notice tone="err">{otherError}</Notice>}
             {previewAction.message !== null && !conflict && <Notice tone="err">{previewAction.message}</Notice>}
-          </section>
+          </Card>
           <aside className="stack">
             <PreviewCard
               preview={preview}

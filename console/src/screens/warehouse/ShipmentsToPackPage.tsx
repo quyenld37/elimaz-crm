@@ -49,6 +49,7 @@ import {
   useWorkQueue,
   type BulkAction,
   type DataColumn,
+  Tip,
 } from "../../ui";
 import { PACK_GUIDE } from "./packGuide";
 
@@ -192,9 +193,9 @@ export function ShipmentsToPackPage() {
           >
             {o.code}
           </Button>
-          <span className="small muted num" title={trackText(o)}>
-            {trackText(o)}
-          </span>
+          <Tip text={trackText(o)}>
+            <span className="small muted num">{trackText(o)}</span>
+          </Tip>
         </span>
       ),
     },

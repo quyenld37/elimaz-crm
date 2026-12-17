@@ -13,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Notice, StatusChip } from "../../ui";
+import { Button, DataTable, Input, Notice, StatusChip, EmptyState } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { Pick } from "../web-campaigns/CampaignList";
 import { ErrorBox, Who } from "./BirthdayParts";
@@ -77,12 +77,7 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
     if (list.isError) return <ErrorBox error={list.error} />;
     if (first === undefined) return null;
     if (rows.length === 0)
-      return (
-        <div className="empty">
-          <h2>Không có khách nào khớp</h2>
-          <p className="muted">Đổi bộ lọc trạng thái, tháng sinh hoặc từ tìm.</p>
-        </div>
-      );
+      return <EmptyState title="Không có khách nào khớp" text="Đổi bộ lọc trạng thái, tháng sinh hoặc từ tìm." />;
     return (
       <>
         <DataTable
@@ -134,7 +129,7 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
   return (
     <>
       <div className="toolbar">
-        <input
+        <Input
           className="input is-search"
           type="search"
           aria-label="Tìm khách"

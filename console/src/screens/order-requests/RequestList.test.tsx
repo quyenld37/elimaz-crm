@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
 import { LONG_NAME, RQ1, installFake, renderAt, summary, type Fake } from "./requestTestkit";
 import { screens } from "./route";
+import { changeValue } from "../../ui/selectTestkit";
 
 const OPEN = ["received", "in_review", "needs_info", "confirmed", "items_received"];
 
@@ -151,11 +152,11 @@ describe("Danh sách yêu cầu", () => {
     expect(screen.getByRole("tab", { name: /^Cần bổ sung/ }).getAttribute("aria-selected")).toBe("true");
     expect(await row("YC0000143")).toBeTruthy();
     expect(screen.queryByRole("row", { name: /YC0000148/ })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Loại yêu cầu" }), { target: { value: "return" } });
+    changeValue(screen.getByRole("combobox", { name: "Loại yêu cầu" }), "return");
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("kind")).toBe("return");
     });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm yêu cầu" }), { target: { value: " nguyen " } });
+    changeValue(screen.getByRole("searchbox", { name: "Tìm yêu cầu" }), " nguyen ");
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("q")).toBe("nguyen");
     });
@@ -166,7 +167,7 @@ describe("Danh sách yêu cầu", () => {
     renderAt("/don/yeu-cau");
     await row("YC0000148");
     const box = () => screen.getByRole<HTMLInputElement>("searchbox", { name: "Tìm yêu cầu" });
-    fireEvent.change(box(), { target: { value: "a".repeat(130) } });
+    changeValue(box(), "a".repeat(130));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("q")).toBe("a".repeat(100));
     });

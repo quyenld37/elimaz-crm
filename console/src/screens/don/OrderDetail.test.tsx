@@ -24,6 +24,7 @@ import {
   LONG_COMPANY,
   type Fake,
 } from "./donTestkit";
+import { changeValue, optionsOf } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -215,7 +216,7 @@ describe("Chi tiết đơn — đổi phiên bản (version_conflict)", () => {
     fireEvent.click(within(actions()).getByRole("button", { name: "Sửa đơn" }));
     const dlg = await screen.findByRole("dialog", { name: "Sửa đơn DH0001235" });
     const discount = within(dlg).getByRole("textbox", { name: "Giảm giá đơn" });
-    fireEvent.change(discount, { target: { value: "100000" } });
+    changeValue(discount, "100000");
     fake.replies.push(CONFLICT);
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu thay đổi" }));
     expect(await within(dlg).findByText("Đơn đã thay đổi, tải lại để xem bản mới.")).toBeTruthy();
@@ -241,7 +242,7 @@ describe("Chi tiết đơn — đổi phiên bản (version_conflict)", () => {
     const { qc } = await open();
     fireEvent.click(within(actions()).getByRole("button", { name: "Sửa đơn" }));
     const dlg = await screen.findByRole("dialog", { name: "Sửa đơn DH0001235" });
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Giảm giá đơn" }), { target: { value: "7000" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Giảm giá đơn" }), "7000");
     fake.orders.set(O1, order({ version: 4 }));
     const before = fake.getCalls.length;
     act(() => {
@@ -261,7 +262,7 @@ describe("Chi tiết đơn — đổi phiên bản (version_conflict)", () => {
     await open();
     fireEvent.click(within(actions()).getByRole("button", { name: "Sửa đơn" }));
     const dlg = await screen.findByRole("dialog", { name: "Sửa đơn DH0001235" });
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Số lượng DAM0123-BE-M" }), { target: { value: "2" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Số lượng DAM0123-BE-M" }), "2");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Sửa đơn DH0001235" })).toBeNull();
@@ -279,7 +280,7 @@ describe("Chi tiết đơn — đổi phiên bản (version_conflict)", () => {
     const dlg = await screen.findByRole("dialog", { name: "Sửa đơn DH0001235" });
     expect(within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu thay đổi" }).disabled).toBe(true);
     expect(within(dlg).getByText("Chưa có thay đổi nào để lưu.")).toBeTruthy();
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Số lượng DAM0123-BE-M" }), { target: { value: "2" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Số lượng DAM0123-BE-M" }), "2");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)?.method).toBe("PATCH");
@@ -344,7 +345,7 @@ describe("Chi tiết đơn — sửa đơn giữ mã giảm giá", () => {
     return r.textContent;
   };
   const qty = (dlg: HTMLElement, v: string) => {
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Số lượng DAM0123-BE-M" }), { target: { value: v } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Số lượng DAM0123-BE-M" }), v);
   };
 
   it("tạm tính sau giảm chưa đổi: hiện số giảm đang lưu, tổng chắc; không kiểm mã", async () => {
@@ -378,9 +379,7 @@ describe("Chi tiết đơn — sửa đơn giữ mã giảm giá", () => {
     fake.orders.set(O1, withCoupon());
     const { dlg, sum } = await openEdit();
     qty(dlg, "1");
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Giảm dòng DAM0123-BE-M (đồng)" }), {
-      target: { value: "600.000" },
-    });
+    changeValue(within(dlg).getByRole("textbox", { name: "Giảm dòng DAM0123-BE-M (đồng)" }), "600.000");
     expect(row(sum, "Tổng (chưa trừ mã)")).toBe("Tổng (chưa trừ mã)90.000 ₫");
     expect(within(sum).getByText(RECALC)).toBeTruthy();
     expect(within(dlg).queryAllByText("Giảm giá đơn lớn hơn tạm tính")).toHaveLength(0);
@@ -397,7 +396,7 @@ describe("Chi tiết đơn — sửa đơn giữ mã giảm giá", () => {
       }),
     );
     const { dlg } = await openEdit();
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Phí ship khách trả" }), { target: { value: "45.000" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Phí ship khách trả" }), "45.000");
     const btn = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu thay đổi" });
     expect([btn.disabled, [...dlg.querySelectorAll(".reason")].map((e) => e.textContent).join("|")]).toEqual([
       false,
@@ -424,10 +423,10 @@ describe("Chi tiết đơn — sửa đơn giữ mã giảm giá", () => {
   it("đổi giảm cấp đơn: tính lại khi lưu; chỉ đổi phí ship: giữ số giảm, tổng chắc", async () => {
     fake.orders.set(O1, withCoupon());
     const { dlg, sum } = await openEdit();
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Phí ship khách trả" }), { target: { value: "30.000" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Phí ship khách trả" }), "30.000");
     expect(row(sum, "Giảm theo mã")).toBe("Giảm theo mã−186.000 ₫");
     expect(row(sum, "Tổng")).toBe("Tổng1.704.000 ₫");
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Giảm giá đơn" }), { target: { value: "60.000" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Giảm giá đơn" }), "60.000");
     expect(row(sum, "Giảm theo mã")).toBe("Giảm theo mãTính lại khi lưu");
     expect(row(sum, "Tổng (chưa trừ mã)")).toBe("Tổng (chưa trừ mã)1.830.000 ₫"); // 1.860.000 − 60.000 + 30.000
     expect(within(sum).getByText(RECALC)).toBeTruthy();
@@ -458,7 +457,7 @@ describe("Chi tiết đơn — hủy", () => {
     const dlg = await screen.findByRole("dialog", { name: "Hủy đơn DH0001235?" });
     expect(within(dlg).getAllByRole("radio")).toHaveLength(5);
     fireEvent.click(within(dlg).getByRole("radio", { name: "Không liên lạc được" }));
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Ghi chú" }), { target: { value: "Gọi 3 lần" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Ghi chú" }), "Gọi 3 lần");
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy đơn" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({
@@ -587,9 +586,9 @@ describe("Chi tiết đơn — phiếu trả", () => {
     expect(send.disabled).toBe(true);
     // Mở ra chưa báo lỗi; chỉ báo sau khi nhân viên chạm vào số.
     expect(within(dlg).queryByText(/Còn thiếu/)).toBeNull();
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Tốt DAM0123-BE-M" }), { target: { value: "1" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Tốt DAM0123-BE-M" }), "1");
     expect(within(dlg).getByText("Còn thiếu 1 món chưa phân loại (DAM0123-BE-M).")).toBeTruthy();
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Hỏng DAM0123-BE-M" }), { target: { value: "1" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Hỏng DAM0123-BE-M" }), "1");
     expect(send.disabled).toBe(false);
     fireEvent.click(send);
     await waitFor(() => {
@@ -646,7 +645,7 @@ describe("Chi tiết đơn — nội dung", () => {
     expect(within(tl).getByText("Tạo đơn → Mới · Chờ duyệt giảm giá")).toBeTruthy();
     expect(within(tl).getByText("Giảm tay vượt mức duyệt")).toBeTruthy();
     expect(screen.getAllByText("Khách sỉ").length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByRole("textbox", { name: "Thêm ghi chú" }), { target: { value: "Gọi lại 17h" } });
+    changeValue(screen.getByRole("textbox", { name: "Thêm ghi chú" }), "Gọi lại 17h");
     fireEvent.click(screen.getByRole("button", { name: "Thêm ghi chú" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ path: `/api/v1/orders/${O1}/notes`, body: { body: "Gọi lại 17h" } });
@@ -658,9 +657,9 @@ describe("Chi tiết đơn — nội dung", () => {
     fireEvent.click(screen.getByRole("button", { name: "Đổi người phụ trách" }));
     const sel = screen.getByRole("combobox", { name: "Người phụ trách" });
     await waitFor(() => {
-      expect(within(sel).getAllByRole("option").length).toBeGreaterThan(1);
+      expect(optionsOf(sel).length).toBeGreaterThan(1);
     });
-    fireEvent.change(sel, { target: { value: "0195f3b2-0000-7000-8000-0000000000e1" } });
+    changeValue(sel, "0195f3b2-0000-7000-8000-0000000000e1");
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({
         method: "PATCH",
@@ -680,7 +679,7 @@ describe("Chi tiết đơn — bố cục mới (D6–D9)", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Đổi nguồn đơn" }));
     const sel = within(card).getByRole("combobox", { name: "Nguồn đơn" });
     const other = SOURCES.find((x) => x.id !== SOURCES[0]?.id);
-    fireEvent.change(sel, { target: { value: other?.id } });
+    changeValue(sel, other?.id ?? "");
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ method: "PATCH", body: { version: 3, trafficSourceId: other?.id } });
     });

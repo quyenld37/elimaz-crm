@@ -7,6 +7,7 @@
 //   → câu "Không đủ hàng: còn N" ở hộp lỗi và ở đúng dòng, phiếu vẫn nháp.
 // - Tên mã hàng của dòng: API phiếu chỉ trả variantId, nên lấy từ kết quả tìm khi thêm dòng và từ số dư của kho
 //   (listBalances, cũng cho cột "Có thể bán").
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -36,15 +37,22 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import {
   Button,
+  type DataColumn,
   DataTable,
   Dialog,
+  Input,
   LoadingState,
   Notice,
   PageHeader,
+  Select,
+  ShadButton,
   Stack,
   StatusChip,
   statusTone,
-  type DataColumn,
+  Card,
+  Label,
+  SuggestList,
+  SuggestOption,
 } from "../../ui";
 import { DOCS_PATH, NEW_DOC } from "./DocumentList";
 import { SupplierPicker } from "./SupplierPicker";
@@ -68,7 +76,7 @@ import {
   type EditLine,
 } from "./documentRules";
 import { canAt } from "./stocktakeRules";
-import { WarehouseSelect } from "./WarehouseSelect";
+import { WarehouseField } from "./WarehouseSelect";
 import "./inventory.css";
 
 export const TEXT_NO_POST_RIGHT =
@@ -271,39 +279,24 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
         status={<StatusChip tone={statusTone("stockDocument", "draft")}>Nháp</StatusChip>}
         meta="Chưa lưu. Loại, kho, nhà cung cấp chọn được tới lần lưu đầu."
       />
-      <div className="card">
+      <Card>
         <Stack gap="lg">
           {warehouses.isError && <Notice tone="err">{errorMessage(warehouses.error)}</Notice>}
           {noAdjustWarehouse && <p className="reason">{TEXT_NO_ADJUST_WAREHOUSE}</p>}
           <div className="grid-f">
-            <label className="field">
-              <span>Loại phiếu</span>
-              <span className="select-wrap">
-                <select
-                  value={kind}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (isKind(v)) setKind(v);
-                  }}
-                >
-                  {KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABEL[k]}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
-            <label className="field">
-              <span>Kho</span>
-              <span className="select-wrap">
-                <WarehouseSelect warehouses={list} value={wh?.id ?? ""} onChange={setPicked} />
-              </span>
-            </label>
+            <Select
+              label="Loại phiếu"
+              value={kind}
+              onChange={(v) => {
+                if (isKind(v)) setKind(v);
+              }}
+              options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+            />
+            <WarehouseField warehouses={list} value={wh?.id ?? ""} onChange={setPicked} />
             {hasSupplier(kind) && <SupplierPicker value={supplier} onChange={setSupplier} canCreate={canSupplier} />}
-            <label className="field">
+            <Label className="field">
               <span>Ghi chú</span>
-              <input
+              <Input
                 className="input"
                 maxLength={1000}
                 value={note}
@@ -311,7 +304,7 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
                   setNote(e.target.value);
                 }}
               />
-            </label>
+            </Label>
           </div>
 
           <LinesEditor
@@ -333,7 +326,7 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
             </div>
           </Stack>
         </Stack>
-      </div>
+      </Card>
     </Stack>
   );
 }
@@ -545,7 +538,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
         status={<StatusChip tone={statusTone("stockDocument", doc.status)}>{STATUS_LABEL[doc.status]}</StatusChip>}
         meta={<span className="wrap-any">{sub}</span>}
       />
-      <div className="card">
+      <Card>
         <Stack gap="lg">
           <dl className="grid-f doc-info">
             {hasSupplier(doc.kind) && (
@@ -639,7 +632,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
             )}
           </Stack>
         </Stack>
-      </div>
+      </Card>
 
       {dialog === "post" && (
         <ConfirmDialog
@@ -804,17 +797,19 @@ function LinesEditor(p: {
     const err = errOf(l);
     return (
       <span className="stepper">
-        <button
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label="Bớt 1"
           onClick={() => {
             p.onChange(stepQty(p.lines, l.variantId, -1, p.kind));
           }}
         >
-          −
-        </button>
-        <input
+          <MinusIcon aria-hidden="true" />
+        </ShadButton>
+        <Input
           className={err !== null ? "input is-err" : "input"}
           inputMode="numeric"
           placeholder="VD: 5"
@@ -824,16 +819,18 @@ function LinesEditor(p: {
             set(l.variantId, { qty: e.target.value });
           }}
         />
-        <button
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label="Thêm 1"
           onClick={() => {
             p.onChange(stepQty(p.lines, l.variantId, 1, p.kind));
           }}
         >
-          +
-        </button>
+          <PlusIcon aria-hidden="true" />
+        </ShadButton>
       </span>
     );
   };
@@ -862,7 +859,7 @@ function LinesEditor(p: {
             header: "Giá nhập (₫)",
             cell: (l: EditLine) =>
               p.editable ? (
-                <input
+                <Input
                   className="input num"
                   inputMode="numeric"
                   aria-label="Giá nhập"
@@ -905,16 +902,18 @@ function LinesEditor(p: {
             header: <span className="sr-only">Xóa</span>,
             phone: "badge" as const,
             cell: (l: EditLine) => (
-              <button
+              <ShadButton
+                variant="outline"
+                size="icon"
                 type="button"
-                className="ibtn"
+                className="ibtn size-tap rounded-r border-rule bg-paper"
                 aria-label={`Xóa dòng ${skuOf(l)}`}
                 onClick={() => {
                   p.onChange(p.lines.filter((x) => x.variantId !== l.variantId));
                 }}
               >
-                ×
-              </button>
+                <XIcon aria-hidden="true" />
+              </ShadButton>
             ),
           },
         ]
@@ -1016,8 +1015,8 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
 
   return (
     <div className="field combo">
-      <label htmlFor="scan">Thêm dòng</label>
-      <input
+      <Label htmlFor="scan">Thêm dòng</Label>
+      <Input
         id="scan"
         className="input is-search num"
         placeholder="Quét barcode hoặc gõ SKU, tên mẫu"
@@ -1032,22 +1031,20 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
         onKeyDown={(e) => void onKey(e)}
       />
       {options.length > 0 && (
-        <div className="combo-list" role="listbox" aria-label="Mã hàng khớp">
+        <SuggestList className="combo-list" label="Mã hàng khớp">
           {options.map((h) => (
-            <button
+            <SuggestOption
               key={h.variantId}
-              type="button"
               className="combo-opt"
-              role="option"
-              aria-selected={false}
+              selected={false}
               onClick={() => {
                 pick(h);
               }}
             >
               {`${h.sku} · ${h.productName} · ${h.color} · ${h.size}`}
-            </button>
+            </SuggestOption>
           ))}
-        </div>
+        </SuggestList>
       )}
       <span className={hint === null ? "hint" : "field-err"}>
         {hint ?? "Gõ xong bấm Enter. Máy quét dạng bàn phím: quét cùng mã nhiều lần thì số lượng cộng thêm 1."}

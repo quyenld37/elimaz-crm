@@ -1,4 +1,4 @@
-/* Lớp riêng của màn Banner trang chủ, chép từ mockup đã duyệt (docs/mockups/m5/web-banners.html khối <style>, m5.css
+/* Lớp riêng của màn Banner trang chủ, chép từ mockup đã duyệt (docs/mockups/m5/web-banners.html khối \3c style>, m5.css
    .pv-frame .bn-pv .ord .why-hide .ed .sw .oitem.is-pick, m2.css .olist .oitem .inline-f, m1.css .img-ph .drop). Chỉ
    dùng biến có sẵn: không màu, cỡ chữ, bo góc mới. Gắn tiền tố .wbn để không đụng màn khác. */
 .wbn .ed {
@@ -13,7 +13,7 @@
   gap: var(--space-lg);
   min-width: 0;
 }
-.wbn .wbn-main > section[aria-label="Xem trước"] {
+.wbn .wbn-main > [aria-label="Xem trước"] {
   position: sticky;
   top: var(--space-md);
   z-index: 1;
@@ -160,11 +160,6 @@
   padding-top: var(--space-md);
   display: grid;
   gap: var(--space-sm);
-}
-.wbn .wbn-radios {
-  display: flex;
-  gap: var(--space-md);
-  flex-wrap: wrap;
 }
 .wbn .pins {
   display: flex;

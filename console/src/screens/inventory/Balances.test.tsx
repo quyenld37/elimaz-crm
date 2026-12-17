@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router";
 import type { Balance, BalanceCounts, BalancePage, BalanceProduct, Grant, Me, Warehouse } from "../../api";
 import { queryKey } from "../../app/queryClient";
 import { Balances, discontinued, signed, stockChip, TEXT_NO_SHORT, TEXT_NO_WAREHOUSE } from "./Balances";
+import { changeValue, optionsOf } from "../../ui/selectTestkit";
 
 const W1 = "0195f3b2-0000-7000-8000-00000000a001";
 const W2 = "0195f3b2-0000-7000-8000-00000000a002";
@@ -164,7 +165,7 @@ describe("Balances", () => {
     await waitFor(() => {
       expect(screen.queryByText("AO2")).toBeNull();
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
+    changeValue(screen.getByRole("combobox", { name: "Kho" }), W2);
     expect(await screen.findByText(TEXT_NO_SHORT)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tắt lọc" }));
     expect(await screen.findByText("Kho phụ chưa có hàng")).toBeTruthy();
@@ -181,7 +182,7 @@ describe("Balances", () => {
     const short = t.getByRole("button", { name: /Thiếu so với phần giữ\s*2/ });
     expect(short.className).toContain("ui-stat-alert");
     expect(countCalls[0]?.get("warehouseId")).toBe(W1);
-    fireEvent.change(screen.getByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
+    changeValue(screen.getByRole("combobox", { name: "Kho" }), W2);
     await waitFor(() => {
       expect(countCalls.at(-1)?.get("warehouseId")).toBe(W2);
     });
@@ -273,7 +274,7 @@ describe("Balances", () => {
     warehouses = [{ id: W1, code: "MAIN", name: "Kho chính", status: "active" }];
     renderScreen();
     await screen.findByRole("table", { name: "Tồn kho" });
-    const opts = within(screen.getByRole("combobox", { name: "Kho" })).getAllByRole("option");
+    const opts = optionsOf(screen.getByRole("combobox", { name: "Kho" }));
     expect(opts.map((o) => o.textContent)).toEqual(["Kho · Kho chính"]);
     expect(calls.every((p) => p.get("warehouseId") === W1)).toBe(true);
   });
@@ -292,7 +293,7 @@ describe("Balances", () => {
     cleanup();
     renderScreen(grantsOf("inventory.documents.create"));
     expect((await screen.findByRole("link", { name: "Tạo phiếu kho" })).getAttribute("href")).toBe("/kho/phieu/moi");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
+    changeValue(await screen.findByRole("combobox", { name: "Kho" }), W2);
     expect((await screen.findByRole("link", { name: "Tạo phiếu nhập" })).getAttribute("href")).toBe(
       "/kho/phieu/moi?kind=import",
     );
@@ -304,13 +305,13 @@ describe("Balances", () => {
     const atW1: Grant = { permission: "inventory.documents.create", scope: { type: "warehouse", id: W1 } };
     renderScreen([...grantsOf(), atW1]);
     expect(await screen.findByRole("link", { name: "Tạo phiếu kho" })).toBeTruthy();
-    fireEvent.change(await screen.findByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
+    changeValue(await screen.findByRole("combobox", { name: "Kho" }), W2);
     expect(await screen.findByText("Kho phụ chưa có hàng")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Tạo phiếu nhập" })).toBeNull();
     cleanup();
     const atW2: Grant = { permission: "inventory.documents.create", scope: { type: "warehouse", id: W2 } };
     renderScreen([...grantsOf(), atW2]);
-    fireEvent.change(await screen.findByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
+    changeValue(await screen.findByRole("combobox", { name: "Kho" }), W2);
     expect(await screen.findByRole("link", { name: "Tạo phiếu nhập" })).toBeTruthy();
   });
 

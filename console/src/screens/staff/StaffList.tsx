@@ -9,15 +9,18 @@ import { useWriteAction } from "../../app/idempotency";
 import {
   ActionMenu,
   Button,
+  type DataColumn,
   DataTable,
   Dialog,
   FormDialog,
+  Input,
   PageHeader,
   Segmented,
   Stack,
   StatusChip,
   toast,
-  type DataColumn,
+  Label,
+  Tip,
 } from "../../ui";
 import { RefusalBox, STAFF_KEY, useStaffData } from "./staffData";
 import {
@@ -281,28 +284,31 @@ function GrantChips({ m, roles }: { m: StaffMember; roles: readonly Role[] }) {
   return (
     <span className="grants">
       {shown.map((it) => (
-        <span key={it.full} className="st-grant-item" title={it.full}>
-          <span className="st-grant">
-            <span>{it.role}</span>
+        <Tip text={it.full}>
+          <span key={it.full} className="st-grant-item">
+            <span className="st-grant">
+              <span>{it.role}</span>
+            </span>
+            <span className="small muted">{it.scope}</span>
           </span>
-          <span className="small muted">{it.scope}</span>
-        </span>
+        </Tip>
       ))}
       {more > 0 && (
-        <span
-          className="st-grant st-more"
-          title={items
+        <Tip
+          text={items
             .slice(GRANTS_SHOWN)
             .map((i) => i.full)
             .join("\n")}
         >
-          +{more}
-        </span>
+          <span className="st-grant st-more">+{more}</span>
+        </Tip>
       )}
       {warns.length > 0 && (
-        <span title={[...new Set(warns)].join("\n")}>
-          <StatusChip tone="attention">{TEXT_GRANT_WARN}</StatusChip>
-        </span>
+        <Tip text={[...new Set(warns)].join("\n")}>
+          <span>
+            <StatusChip tone="attention">{TEXT_GRANT_WARN}</StatusChip>
+          </span>
+        </Tip>
       )}
     </span>
   );
@@ -340,8 +346,8 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
     >
       <div className="stack">
         <div className="field">
-          <label htmlFor={emailId}>Email đăng nhập *</label>
-          <input
+          <Label htmlFor={emailId}>Email đăng nhập *</Label>
+          <Input
             id={emailId}
             className={emailTaken ? "input is-err" : "input"}
             type="email"
@@ -362,8 +368,8 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
           <span className="hint">Đúng email người đó dùng để đăng nhập CRM (có bước hai).</span>
         </div>
         <div className="field">
-          <label htmlFor={nameId}>Tên hiển thị *</label>
-          <input
+          <Label htmlFor={nameId}>Tên hiển thị *</Label>
+          <Input
             id={nameId}
             className="input"
             maxLength={200}

@@ -17,6 +17,7 @@ import {
   submitAddCustomer,
   type Fake,
 } from "./khachTestkit";
+import { changeValue, optionNames } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -103,10 +104,10 @@ describe("Danh sách khách: cách dùng mới (K1–K3)", () => {
     await screen.findByRole("row", { name: /KH000231/ });
     expect(screen.queryByRole("tab", { name: /Đã xóa/ })).toBeNull();
     const status = await screen.findByRole("combobox", { name: "Trạng thái" });
-    expect(within(status).getByRole("option", { name: "Đã xóa · 1" })).toBeTruthy();
-    fireEvent.change(status, { target: { value: "deleted" } });
+    expect(optionNames(status)).toContain("Đã xóa · 1");
+    changeValue(status, "deleted");
     expect(await screen.findByRole("row", { name: /Vũ Cũ/ })).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), { target: { value: "active" } });
+    changeValue(screen.getByRole("combobox", { name: "Trạng thái" }), "active");
     expect(await screen.findByRole("row", { name: /KH000231/ })).toBeTruthy();
   });
 
@@ -228,7 +229,7 @@ describe("Nhãn khách đổi màn trong hộp (K11)", () => {
     fireEvent.click(renameBtn);
     const sub = await screen.findByRole("dialog", { name: /Đổi tên, màu/ });
     expect(within(sub).queryByText("+ Tạo nhãn")).toBeNull();
-    fireEvent.click(within(sub).getByRole("button", { name: "‹ Nhãn" }));
+    fireEvent.click(within(sub).getByRole("button", { name: "Nhãn" }));
     expect(await screen.findByRole("dialog", { name: "Nhãn khách" })).toBeTruthy();
     expect(T2).toBeTruthy();
   });

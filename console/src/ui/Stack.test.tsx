@@ -17,7 +17,11 @@ describe("Stack (ux-0312)", () => {
         </Stack>
       </>,
     );
-    expect(screen.getByText("a").parentElement?.className).toBe("ui-stack ui-stack-md");
-    expect(screen.getByText("b").parentElement?.className).toBe("ui-stack ui-stack-lg");
+    const a = screen.getByText("a").parentElement?.className ?? "";
+    const b = screen.getByText("b").parentElement?.className ?? "";
+    expect(a).toContain("ui-stack-md");
+    expect(a.split(" ")).toContain("gap-4");
+    expect(b).toContain("ui-stack-lg");
+    expect(b.split(" ")).toContain("gap-6");
   });
 });

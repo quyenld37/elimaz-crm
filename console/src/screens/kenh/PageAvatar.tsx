@@ -1,7 +1,7 @@
 // Ảnh đại diện Page (Task 563, HV3; trường pictureUrl của Task 561). Ảnh là địa chỉ của Meta, có hạn vài tuần: ảnh lỗi
 // hoặc không có thì vẽ chữ viết tắt tên Page (Avatar của src/ui).
 import { useState } from "react";
-import { Avatar } from "../../ui";
+import { Avatar, Tip } from "../../ui";
 
 function Loaded({ name, url }: { name: string; url: string }) {
   const [broken, setBroken] = useState(false);
@@ -40,9 +40,11 @@ export function PageAvatar({ name, url, channel }: { name: string; url?: string 
   return (
     <span className="pg-av-wrap">
       <Picture name={name} url={url} />
-      <span className="pg-ch" role="img" aria-label={b.label} title={b.label}>
-        {b.text}
-      </span>
+      <Tip text={b.label}>
+        <span className="pg-ch" role="img" aria-label={b.label}>
+          {b.text}
+        </span>
+      </Tip>
     </span>
   );
 }

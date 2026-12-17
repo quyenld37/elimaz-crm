@@ -312,3 +312,15 @@ export function rowOfServerField(field: string): SettingRow | undefined {
   const f = field.toLowerCase();
   return ALL_ROWS.find((r) => r.path.toLowerCase() === f);
 }
+
+/** Lựa chọn của ô "Môi trường" (tài khoản nối API). */
+export const ENVIRONMENT_OPTIONS = [
+  { value: "production", label: "Thật (production)" },
+  { value: "sandbox", label: "Thử (sandbox)" },
+];
+
+/** Lựa chọn của ô "Giao hàng cho hãng" (tài khoản và lúc gửi đơn, Task 629). */
+export const HANDOVER_OPTIONS = [
+  { value: "pickup", label: "Hãng tới kho lấy" },
+  { value: "dropoff", label: "Shop mang ra bưu cục" },
+];

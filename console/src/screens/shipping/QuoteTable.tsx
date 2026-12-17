@@ -6,6 +6,7 @@ import type { ShipAccount, ShippingQuote } from "../../api";
 import { shortTime } from "../../app/time";
 import { formatMoney } from "../products/productRules";
 import { SELF_CARRIER } from "./useShipment";
+import { ShadRadioGroup, ShadRadioGroupItem, Label } from "../../ui";
 
 export type PickRow =
   { kind: "quote"; key: string; q: ShippingQuote } | { kind: "manual"; key: string; a: ShipAccount };
@@ -148,27 +149,25 @@ export function QuoteTable(props: {
 }) {
   const best = cheapest(props.rows);
   return (
-    <div className="qt" role="radiogroup" aria-label="Chọn tài khoản hãng">
+    // Nhóm chọn một của shadcn (Radix RadioGroup); mỗi dòng là thẻ của màn bọc quanh mục chọn.
+    <ShadRadioGroup
+      className="qt w-auto gap-0"
+      aria-label="Chọn tài khoản hãng"
+      value={props.pick?.key ?? ""}
+      onValueChange={props.onPick}
+    >
       {props.rows.map((r) => {
         const can = selectable(r);
         const picked = props.pick?.key === r.key;
         const wait = r.kind === "quote" && r.q.status === "pending";
         const cls = ["qt-r", picked ? "is-pick" : "", can ? "" : wait ? "is-wait" : "is-err"];
         return (
-          <label key={r.key} className={cls.filter((c) => c !== "").join(" ")}>
-            <input
-              type="radio"
-              name="ship-pick"
-              checked={picked}
-              disabled={!can || props.disabled}
-              onChange={() => {
-                props.onPick(r.key);
-              }}
-            />
+          <Label key={r.key} className={cls.filter((c) => c !== "").join(" ")}>
+            <ShadRadioGroupItem value={r.key} disabled={!can || props.disabled} />
             <RowBody r={r} best={best?.key === r.key} now={props.now} />
-          </label>
+          </Label>
         );
       })}
-    </div>
+    </ShadRadioGroup>
   );
 }

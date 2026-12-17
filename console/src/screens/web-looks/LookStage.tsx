@@ -3,6 +3,7 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { Look } from "../../api";
 import { DOT_MAX, DOT_MIN, dotFromPoint, nudgeDot, photosFor, type PhotoOpt } from "./lookRules";
+import { ShadButton, cn } from "../../ui";
 
 interface Props {
   look: Look;
@@ -56,10 +57,11 @@ export function LookStage({ look, photos, names, disabled, onPhoto, onDot }: Pro
       ) : (
         <div className="lk-thumbs" role="group" aria-label="Ảnh của các sản phẩm đã chọn">
           {opts.map((p, k) => (
-            <button
+            <ShadButton
+              variant="ghost"
               key={`${p.productId}:${p.fileId}`}
               type="button"
-              className="lk-thumb"
+              className="h-auto p-0 font-normal whitespace-normal lk-thumb"
               aria-label={`Ảnh ${String(k + 1)}`}
               aria-pressed={p.fileId === look.photoFileId}
               disabled={disabled}
@@ -68,7 +70,7 @@ export function LookStage({ look, photos, names, disabled, onPhoto, onDot }: Pro
               }}
             >
               {p.thumb === undefined ? String(k + 1) : <img src={p.thumb} alt="" />}
-            </button>
+            </ShadButton>
           ))}
         </div>
       )}
@@ -91,11 +93,12 @@ export function LookStage({ look, photos, names, disabled, onPhoto, onDot }: Pro
       >
         {current?.large !== undefined && <img src={current.large} alt="" draggable={false} />}
         {look.items.map((it, k) => (
-          <button
+          <ShadButton
+            variant="ghost"
             key={it.productId}
             type="button"
             data-dot={k}
-            className={`lk-dot${k === pick ? " is-pick" : ""}`}
+            className={cn("h-auto p-0 font-normal whitespace-normal", `lk-dot${k === pick ? " is-pick" : ""}`)}
             style={{ left: `${String(it.x)}%`, top: `${String(it.y)}%` }}
             aria-label={`Chấm ${String(k + 1)}: ${names.get(it.productId) ?? "sản phẩm"}`}
             disabled={disabled}
@@ -111,7 +114,7 @@ export function LookStage({ look, photos, names, disabled, onPhoto, onDot }: Pro
             }}
           >
             {k + 1}
-          </button>
+          </ShadButton>
         ))}
       </div>
       {edge >= 0 && <p className="small muted">Chấm {edge + 1} kéo ra mép: giữ ở 3–97% để khách vẫn bấm được.</p>}

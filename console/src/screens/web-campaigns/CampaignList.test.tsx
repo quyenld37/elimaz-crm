@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Chiến dịch giảm giá: danh sách và hộp thoại kích hoạt, tạm dừng, sửa khi đang chạy, xóa (mockup
 // docs/mockups/m5/web-campaigns.html trạng thái A, C, D; HV16, HV17). Kế hoạch M5 Task 458 Step 1: bật khi chưa xem
@@ -156,7 +157,7 @@ describe("Danh sách", () => {
     const r = await row(/Siêu sale cuối năm/);
     const name = within(r).getByText(LONG_NAME);
     expect(name.className).toContain("ellip");
-    expect(name.getAttribute("title")).toBe(LONG_NAME);
+    expect(tipOf(name)).toBe(LONG_NAME);
     expect(within(r).getByText("2 danh mục · dùng kèm mã giảm giá")).toBeTruthy();
   });
 

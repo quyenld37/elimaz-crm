@@ -1,9 +1,11 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Kết nối vận chuyển /settings/carriers (Task 132; mockup docs/mockups/m3/ket-noi-van-chuyen.html trạng thái A, B,
 // D, E; HV03, HV04): bảng tài khoản đủ trạng thái, thêm tài khoản (ô khóa xóa sau khi lưu), Thay khóa, chỉ quyền xem,
 // 0 tài khoản, hãng chưa nối API → 422.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { changeValue } from "../../ui/selectTestkit";
 import {
   LONG_NAME,
   MANAGER,
@@ -67,26 +69,26 @@ describe("danh sách tài khoản (trạng thái A)", () => {
     expect(within(r).getByText("Cần cấp quyền lại").className).toContain("ui-chip-danger");
     const last = within(r).getByText("08:00 · 21/11 · Hãng từ chối khóa");
     expect(last.className).toContain("err-text");
-    expect(last.getAttribute("title")).toBe("08:00 · 21/11 · Hãng từ chối khóa");
+    expect(tipOf(last)).toBe("08:00 · 21/11 · Hãng từ chối khóa");
     // Chủ shop 04/12: "Lần kiểm gần nhất" gộp vào ô Trạng thái (cùng ô với chip), không còn cột riêng.
     expect(last.closest("td")).toBe(within(r).getByText("Cần cấp quyền lại").closest("td"));
     expect(screen.queryByRole("columnheader", { name: "Lần kiểm gần nhất" })).toBeNull();
     expect(within(r).getByRole("button", { name: "Thay khóa" })).toBeTruthy();
     const name = within(r).getByText(LONG_NAME);
     expect(name.className).toContain("ellip");
-    expect(name.getAttribute("title")).toBe(LONG_NAME);
+    expect(tipOf(name)).toBe(LONG_NAME);
   });
 
   it("lọc theo tên, hãng, kho trên trang", async () => {
     renderAt("/settings/carriers");
     const t = await table();
-    fireEvent.change(screen.getByLabelText("Hãng"), { target: { value: "best" } });
+    changeValue(screen.getByLabelText("Hãng"), "best");
     expect(within(t).getAllByRole("row")).toHaveLength(4);
-    fireEvent.change(screen.getByLabelText("Kho"), { target: { value: WH2 } });
+    changeValue(screen.getByLabelText("Kho"), WH2);
     expect(within(t).getAllByRole("row")).toHaveLength(2);
-    fireEvent.change(screen.getByLabelText("Hãng"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Kho"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Tìm tài khoản"), { target: { value: "spx" } });
+    changeValue(screen.getByLabelText("Hãng"), "");
+    changeValue(screen.getByLabelText("Kho"), "");
+    changeValue(screen.getByLabelText("Tìm tài khoản"), "spx");
     expect(within(t).getAllByRole("row")).toHaveLength(2);
   });
 
@@ -99,7 +101,7 @@ describe("danh sách tài khoản (trạng thái A)", () => {
     expect(token.getAttribute("type")).toBe("password");
     expect(token.getAttribute("autocomplete")).toBe("new-password");
     expect((token as HTMLInputElement).value).toBe("");
-    fireEvent.change(token, { target: { value: "tk-moi-123" } });
+    changeValue(token, "tk-moi-123");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu khóa mới" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -131,7 +133,7 @@ describe("thêm tài khoản (trạng thái B, VC01)", () => {
     fireEvent.click(within(dlg).getByLabelText("SPX"));
     expect(within(dlg).getByRole("button", { name: "Nhập mã vận đơn tay" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(dlg).queryByLabelText("Khóa API (token)")).toBeNull();
-    fireEvent.change(within(dlg).getByLabelText("Tên tài khoản *"), { target: { value: "SPX — nhập tay" } });
+    changeValue(within(dlg).getByLabelText("Tên tài khoản *"), "SPX — nhập tay");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu tài khoản" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -158,17 +160,17 @@ describe("thêm tài khoản (trạng thái B, VC01)", () => {
   it("Nối API Viettel Post: hai ô mật khẩu; Lưu và kiểm tra → tạo kèm khóa, rồi kiểm; ô khóa trống sau khi lưu", async () => {
     const dlg = await openAdd();
     fireEvent.click(within(dlg).getByRole("button", { name: "Nối API của hãng" }));
-    fireEvent.change(within(dlg).getByLabelText("Tên tài khoản *"), { target: { value: "Viettel Post — Kho Hà Nội" } });
-    fireEvent.change(within(dlg).getByLabelText("Kho gửi hàng *"), { target: { value: WH2 } });
-    fireEvent.change(within(dlg).getByLabelText("Mã khách hàng ở hãng"), { target: { value: "VTP-1029384" } });
+    changeValue(within(dlg).getByLabelText("Tên tài khoản *"), "Viettel Post — Kho Hà Nội");
+    changeValue(within(dlg).getByLabelText(/^Kho gửi hàng/), WH2);
+    changeValue(within(dlg).getByLabelText("Mã khách hàng ở hãng"), "VTP-1029384");
     const user = within(dlg).getByLabelText("Tên đăng nhập API");
     const pass = within(dlg).getByLabelText("Mật khẩu API");
     expect([user.getAttribute("type"), pass.getAttribute("type")]).toEqual(["password", "password"]);
-    fireEvent.change(user, { target: { value: "shop-api" } });
-    fireEvent.change(pass, { target: { value: "bi-mat-1" } });
+    changeValue(user, "shop-api");
+    changeValue(pass, "bi-mat-1");
     fireEvent.click(within(dlg).getByLabelText("Mặc định cho kho này (chọn sẵn khi gửi đơn của kho)"));
     fireEvent.click(within(dlg).getByLabelText("Hiện trên website"));
-    fireEvent.change(within(dlg).getByLabelText("Thứ tự trên web"), { target: { value: "4" } });
+    changeValue(within(dlg).getByLabelText("Thứ tự trên web"), "4");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu và kiểm tra kết nối" }));
     await screen.findByText(/Đang kiểm tra kết nối…/);
     expect(fake.writes.map((w) => [w.method, w.path])).toEqual([
@@ -199,7 +201,7 @@ describe("thêm tài khoản (trạng thái B, VC01)", () => {
     fireEvent.click(within(dlg).getByRole("button", { name: "Nối API của hãng" }));
     expect(within(dlg).queryByLabelText(/Cho giao một phần mặc định/)).toBeNull(); // VTP
     fireEvent.click(within(dlg).getByLabelText("SPX"));
-    fireEvent.change(within(dlg).getByLabelText("Tên tài khoản *"), { target: { value: "SPX API" } });
+    changeValue(within(dlg).getByLabelText("Tên tài khoản *"), "SPX API");
     fireEvent.click(within(dlg).getByLabelText(/Cho giao một phần mặc định/));
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nháp" }));
     await waitFor(() => {
@@ -217,7 +219,7 @@ describe("thêm tài khoản (trạng thái B, VC01)", () => {
     const dlg = await openAdd();
     fireEvent.click(within(dlg).getByLabelText("Best Express"));
     fireEvent.click(within(dlg).getByRole("button", { name: "Nối API của hãng" }));
-    fireEvent.change(within(dlg).getByLabelText("Tên tài khoản *"), { target: { value: "Best API" } });
+    changeValue(within(dlg).getByLabelText("Tên tài khoản *"), "Best API");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nháp" }));
     const alert = await within(dlg).findByRole("alert");
     expect(alert.textContent).toContain("Hãng này chưa nối API trong CRM");

@@ -6,15 +6,18 @@
 import {
   ActionMenu,
   Button,
+  type DataColumn,
   DataTable,
   EmptyState,
+  Input,
   LoadingState,
   Notice,
   PageHeader,
+  Select,
   Stack,
   StatusChip,
   Tabs,
-  type DataColumn,
+  Tip,
 } from "../../ui";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -84,9 +87,9 @@ function accountColumns(
         // DESIGN.md mục Bảng: tên một dòng cắt "…" (đủ tên khi rê), chữ phụ một dòng; cột có bề ngang tối thiểu
         // (carriers.css .ten) để không bị các cột khác dồn còn vài ký tự ở 1280.
         <div className="ten">
-          <b className="ellip" title={a.name}>
-            {a.name}
-          </b>
+          <Tip text={a.name}>
+            <b className="ellip">{a.name}</b>
+          </Tip>
           {/* Loại và môi trường là chữ phụ một dòng (không chip giữa dòng chữ). */}
           <span className="small muted ellip">
             {a.mode === "api" ? `${accountKind(a)} · ${ENV_TEXT[a.environment]}` : accountKind(a)}
@@ -130,12 +133,11 @@ function accountColumns(
           <div className="trang-thai">
             <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
             {line !== null && (
-              <span
-                className={["small clamp2", line.muted ? "muted" : "num", line.err ? "err-text" : ""].join(" ")}
-                title={line.text}
-              >
-                {line.text}
-              </span>
+              <Tip text={line.text}>
+                <span className={["small clamp2", line.muted ? "muted" : "num", line.err ? "err-text" : ""].join(" ")}>
+                  {line.text}
+                </span>
+              </Tip>
             )}
           </div>
         );
@@ -256,7 +258,7 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
             {tab === "accounts" && (
               <Stack gap="ms">
                 <div className="toolbar">
-                  <input
+                  <Input
                     className="input is-search"
                     placeholder="Tìm theo tên tài khoản"
                     aria-label="Tìm tài khoản"
@@ -265,38 +267,22 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
                       setQ(e.target.value);
                     }}
                   />
-                  <div className="select-wrap">
-                    <select
-                      aria-label="Hãng"
-                      value={carrier}
-                      onChange={(e) => {
-                        setCarrier(e.target.value);
-                      }}
-                    >
-                      <option value="">Mọi hãng</option>
-                      {CARRIER_CHOICES.map((c) => (
-                        <option key={c.key} value={c.key}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="select-wrap">
-                    <select
-                      aria-label="Kho"
-                      value={wh}
-                      onChange={(e) => {
-                        setWh(e.target.value);
-                      }}
-                    >
-                      <option value="">Mọi kho</option>
-                      {warehouses.items.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <Select
+                    label="Hãng"
+                    hideLabel
+                    placeholder="Mọi hãng"
+                    value={carrier}
+                    onChange={setCarrier}
+                    options={CARRIER_CHOICES.map((c) => ({ value: c.key, label: c.label }))}
+                  />
+                  <Select
+                    label="Kho"
+                    hideLabel
+                    placeholder="Mọi kho"
+                    value={wh}
+                    onChange={setWh}
+                    options={warehouses.items.map((w) => ({ value: w.id, label: w.name }))}
+                  />
                 </div>
                 <DataTable
                   caption="Tài khoản hãng"

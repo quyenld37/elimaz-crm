@@ -1,7 +1,7 @@
 // Phần "Giao tới" của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV06, HV07). Địa chỉ hai cấp
 // (tỉnh, xã/phường) theo danh mục listAdminUnits. SĐT người nhận đang là SĐT của hồ sơ khác → cảnh báo "Có thể là cùng
 // một khách" kèm liên kết xem hai hồ sơ; không bao giờ tự gộp.
-import { Button, Select, Stack } from "../../ui";
+import { Button, Checkbox, Input, Select, Stack, Card, Label, SuggestList, SuggestOption } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { getCustomer, listAdminUnits, listCustomers, type Address } from "../../api";
@@ -122,7 +122,7 @@ export function AddressFields({
   );
 
   return (
-    <section className="card" aria-labelledby={`${id}-h`}>
+    <Card as="section" aria-labelledby={`${id}-h`}>
       <div className="row-between">
         <h2 id={`${id}-h`}>Giao tới</h2>
       </div>
@@ -157,9 +157,9 @@ export function AddressFields({
         {showFields && (
           <>
             <div className="grid-f">
-              <label className="field">
+              <Label className="field">
                 <span>Người nhận *</span>
-                <input
+                <Input
                   className="input"
                   maxLength={120}
                   placeholder="VD: Nguyễn Thị Lan"
@@ -169,10 +169,10 @@ export function AddressFields({
                     set({ name: e.target.value });
                   }}
                 />
-              </label>
-              <label className="field">
+              </Label>
+              <Label className="field">
                 <span>SĐT người nhận *</span>
-                <input
+                <Input
                   className="input num"
                   inputMode="tel"
                   maxLength={20}
@@ -183,7 +183,7 @@ export function AddressFields({
                     set({ phone: e.target.value });
                   }}
                 />
-              </label>
+              </Label>
             </div>
             {other !== undefined && (
               <div className="box box-soft stack-sm">
@@ -236,16 +236,13 @@ export function AddressFields({
             )}
             {(customer?.kind === "new" || existingNoPhone) && other === undefined && (
               <Stack gap="xs">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={phoneIsCustomers}
-                    onChange={(e) => {
-                      onPhoneIsCustomers(e.target.checked);
-                    }}
-                  />{" "}
-                  Số này là của khách (gắn vào hồ sơ)
-                </label>
+                <Checkbox
+                  label="Số này là của khách (gắn vào hồ sơ)"
+                  checked={phoneIsCustomers}
+                  onChange={(v) => {
+                    onPhoneIsCustomers(v);
+                  }}
+                />
                 <p className="hint">
                   {customer.kind === "new"
                     ? "Bật sẵn cho khách mới; tắt khi khách đặt hộ người khác."
@@ -258,9 +255,9 @@ export function AddressFields({
               <WardField value={value} onChange={onChange} />
             </div>
             <Stack gap="xs">
-              <label className="field">
+              <Label className="field">
                 <span>Số nhà, đường *</span>
-                <input
+                <Input
                   className="input"
                   maxLength={500}
                   placeholder="VD: 12 ngõ 45 Trần Duy Hưng"
@@ -270,13 +267,13 @@ export function AddressFields({
                     set({ line: e.target.value });
                   }}
                 />
-              </label>
+              </Label>
               <p className="hint">Thiếu tỉnh hoặc xã/phường: chỉ lưu nháp hoặc đơn mới, chưa xác nhận được.</p>
             </Stack>
           </>
         )}
       </Stack>
-    </section>
+    </Card>
   );
 }
 
@@ -296,24 +293,15 @@ export function ProvinceField({
     staleTime: Number.POSITIVE_INFINITY,
   });
   return (
-    <label className="field">
-      <span>{label}</span>
-      <span className="select-wrap">
-        <select
-          value={value.provinceCode}
-          onChange={(e) => {
-            onChange({ ...value, provinceCode: e.target.value, wardCode: "", wardName: "" });
-          }}
-        >
-          <option value="">Chọn tỉnh/thành</option>
-          {(provinces.data?.items ?? []).map((p) => (
-            <option key={p.code} value={p.code}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </span>
-    </label>
+    <Select
+      label={label}
+      placeholder="Chọn tỉnh/thành"
+      value={value.provinceCode}
+      onChange={(provinceCode) => {
+        onChange({ ...value, provinceCode, wardCode: "", wardName: "" });
+      }}
+      options={(provinces.data?.items ?? []).map((p) => ({ value: p.code, label: p.name }))}
+    />
   );
 }
 
@@ -343,9 +331,9 @@ export function WardField({ value, onChange }: { value: AddressInput; onChange: 
   const nav = useCombo(setOpen, items.length, pick);
   return (
     <div className="field">
-      <label htmlFor={inputId}>Xã/phường *</label>
+      <Label htmlFor={inputId}>Xã/phường *</Label>
       <div className="combo" onBlur={nav.onBlur}>
-        <input
+        <Input
           id={inputId}
           className="input"
           role="combobox"
@@ -363,21 +351,20 @@ export function WardField({ value, onChange }: { value: AddressInput; onChange: 
           })}
         />
         {items.length > 0 && (
-          <div className="sugg" role="listbox" id={listId} aria-label="Xã/phường" onMouseDown={nav.keepFocus}>
+          <SuggestList className="sugg" id={listId} label="Xã/phường" onMouseDown={nav.keepFocus}>
             {items.map((w, i) => (
-              <div
+              <SuggestOption
                 key={w.code}
                 className="sugg-i"
-                role="option"
-                aria-selected={nav.active === i}
+                selected={nav.active === i}
                 onClick={() => {
                   pick(i);
                 }}
               >
                 <span>{w.name}</span>
-              </div>
+              </SuggestOption>
             ))}
-          </div>
+          </SuggestList>
         )}
       </div>
     </div>

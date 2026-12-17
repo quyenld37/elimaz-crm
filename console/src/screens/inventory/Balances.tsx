@@ -21,9 +21,12 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import {
   ActionMenu,
   Button,
+  cn,
+  type DataColumn,
   DataTable,
   Dialog,
   EmptyState,
+  groupDigits,
   LoadingState,
   Notice,
   PageHeader,
@@ -31,12 +34,12 @@ import {
   SearchField,
   Segmented,
   Select,
+  ShadButton,
   Stack,
   StatTile,
   StatTiles,
   StatusChip,
-  groupDigits,
-  type DataColumn,
+  Tip,
 } from "../../ui";
 import { coverUrl } from "../products/productRules";
 import { groupByProduct, inShelf, type ProductGroup } from "./stockRules";
@@ -192,15 +195,16 @@ export function Balances() {
         if (r.kind === "more")
           return (
             <span className="bal-item bal-indent">
-              <button
+              <ShadButton
+                variant="link"
                 type="button"
-                className="ui-btn ui-btn-text ui-btn-sm"
+                className={cn("h-auto min-h-tap px-1.5 text-small text-primary-deep underline underline-offset-3", "")}
                 onClick={() => {
                   setAll((prev) => new Set(prev).add(r.code));
                 }}
               >
                 {`Xem thêm ${String(r.n)} mã của ${r.code}`}
-              </button>
+              </ShadButton>
             </span>
           );
         return <VariantCell b={r.b} indent={r.indent} />;
@@ -243,9 +247,9 @@ export function Balances() {
             <span className="bal-meta">
               {wh !== undefined && (
                 <>
-                  <span className="bal-ell" title={wh.name}>
-                    {wh.name}
-                  </span>
+                  <Tip text={wh.name}>
+                    <span className="bal-ell">{wh.name}</span>
+                  </Tip>
                   <span aria-hidden="true">·</span>
                 </>
               )}
@@ -255,15 +259,16 @@ export function Balances() {
                   <span aria-hidden="true">·</span>
                 </>
               )}
-              <button
+              <ShadButton
+                variant="link"
                 type="button"
-                className="bal-how"
+                className="h-auto p-0 font-normal bal-how"
                 onClick={() => {
                   setHow(true);
                 }}
               >
                 Cách tính &ldquo;Có thể bán&rdquo;
-              </button>
+              </ShadButton>
             </span>
           }
           actions={
@@ -511,9 +516,13 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
   const short = g.shortCount > 0 ? ` · ${String(g.shortCount)} mã thiếu` : "";
   return (
     <span className="bal-item">
-      <button
+      <ShadButton
+        variant="link"
         type="button"
-        className="ui-btn ui-btn-text ui-btn-sm bal-tog"
+        className={cn(
+          "h-auto min-h-tap px-1.5 text-small text-primary-deep underline underline-offset-3",
+          cn("", "bal-tog"),
+        )}
         aria-expanded={open}
         aria-label={`${open ? "Thu gọn" : "Mở"} ${g.code}`}
         onClick={() => {
@@ -521,16 +530,18 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
         }}
       >
         <Chevron open={open} />
-      </button>
+      </ShadButton>
       <ProductThumbOf g={g} />
       <span className="bal-two">
-        <span className="bal-name" title={g.name}>
-          {g.name}
-        </span>
-        <span className="small muted num bal-ell" title={partial ? `${meta} (do bộ lọc hoặc chưa tải hết)` : undefined}>
-          {meta}
-          {short}
-        </span>
+        <Tip text={g.name}>
+          <span className="bal-name">{g.name}</span>
+        </Tip>
+        <Tip text={partial ? `${meta} (do bộ lọc hoặc chưa tải hết)` : undefined}>
+          <span className="small muted num bal-ell">
+            {meta}
+            {short}
+          </span>
+        </Tip>
         <span className="small muted num bal-ph">{`Giữ ${String(g.held)} · Lỗi ${String(g.damaged)}`}</span>
       </span>
     </span>
@@ -542,9 +553,9 @@ function VariantCell({ b, indent }: { b: Balance; indent: boolean }) {
   return (
     <span className={indent ? "bal-item bal-indent" : "bal-item"}>
       <span className="bal-two">
-        <span className="bal-name" title={name}>
-          {name}
-        </span>
+        <Tip text={name}>
+          <span className="bal-name">{name}</span>
+        </Tip>
         <span className="small muted num bal-ell">
           {b.sku} · {b.barcode}
         </span>

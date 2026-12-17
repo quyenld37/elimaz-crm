@@ -2,6 +2,7 @@
 // HV11; làm lại theo mockup nhom-san-pham-kho mục 9, Task 641). Mã tham chiếu gõ tay (chuẩn hóa: bỏ khoảng trắng, viết
 // hoa), quét từng món, mỗi dòng một tình trạng (Bán lại được / Hỏng), ghi chú ≤ 500 chỉ nằm trong phiếu. Nhập kho = tồn
 // tăng ngay; hỏi lại trước khi nhập (S16); mỗi kiện một lần (409 → lần nhập cũ).
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -24,10 +25,12 @@ import {
   EmptyState,
   ErrorState,
   IconButton,
+  Input,
   Notice,
   Segmented,
   Select,
   TextField,
+  Label,
 } from "../../../ui";
 import { canAt, matchHit } from "../stocktakeRules";
 import { ConfirmFooter } from "../m7Parts";
@@ -188,8 +191,8 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
         </div>
 
         <div className="m7-scanbox">
-          <label htmlFor={scanId}>Quét hoặc gõ SKU để thêm món</label>
-          <input
+          <Label htmlFor={scanId}>Quét hoặc gõ SKU để thêm món</Label>
+          <Input
             id={scanId}
             className="stk-scan"
             placeholder="Quét barcode hoặc gõ SKU rồi Enter"
@@ -226,9 +229,9 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                         patch(l.id, { qty: l.qty - 1 });
                       }}
                     >
-                      −
+                      <MinusIcon aria-hidden="true" />
                     </Button>
-                    <input
+                    <Input
                       className="stk-qty"
                       inputMode="numeric"
                       aria-label={`Số lượng ${l.sku}`}
@@ -246,7 +249,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                         patch(l.id, { qty: l.qty + 1 });
                       }}
                     >
-                      +
+                      <PlusIcon aria-hidden="true" />
                     </Button>
                   </span>
                   <Segmented
@@ -262,7 +265,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                   />
                   <IconButton
                     label={`Bỏ ${l.sku}`}
-                    icon="✕"
+                    icon={<XIcon />}
                     variant="text"
                     onClick={() => {
                       setLines((cur) => cur.filter((x) => x.id !== l.id));

@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Sửa mẫu (kế hoạch M1 Task 324; mockup docs/mockups/m1/san-pham-sua.html, trạng thái A, C): tạo mẫu 2 màu × 3 size,
 // sửa theo version, SKU trùng → "Mã hàng đã có", người khác vừa lưu → "Mẫu đã thay đổi, tải lại.", chỉ đọc.
@@ -9,6 +10,7 @@ import * as api from "../../api";
 import type { Attribute, Grant, Me, Product, ProductClassification, ProductImage, Tag, Variant } from "../../api";
 import { ProductEdit } from "./ProductEdit";
 import { CATS, fail, NAME_80, ok, renderAt, VAY } from "./productsTestkit";
+import { changeValue, selectedValue } from "../../ui/selectTestkit";
 
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
@@ -122,6 +124,9 @@ const addVia = (label: string, value: string) => {
 };
 const saveButtons = () => screen.getAllByRole("button", { name: "Lưu mẫu" });
 const clickSave = () => {
+  // Khung "Bài viết chi tiết" đang mở thì bấm Xong trước, như người dùng (khung che thanh lưu).
+  const xong = screen.queryByRole("button", { name: "Xong" });
+  if (xong !== null) fireEvent.click(xong);
   const b = saveButtons().at(0);
   if (b === undefined) throw new Error("không có nút Lưu mẫu");
   fireEvent.click(b);
@@ -145,7 +150,7 @@ const moveVia = async (row: string, item: "Đưa lên" | "Đưa xuống") => {
 const setSkuVia = async (row: string, sku: string) => {
   fireEvent.click(screen.getByRole("button", { name: `Thao tác của ${row}` }));
   fireEvent.click(await screen.findByRole("menuitem", { name: /^Sửa SKU/u }));
-  fireEvent.change(await screen.findByRole("textbox", { name: "SKU" }), { target: { value: sku } });
+  changeValue(await screen.findByRole("textbox", { name: "SKU" }), sku);
   fireEvent.click(screen.getByRole("button", { name: "Xong" }));
 };
 
@@ -156,8 +161,8 @@ const openNewOneVariant = async (code: string, name: string) => {
   typeIn("Tên mẫu", name);
   addVia("Thêm màu", "Đen");
   addVia("Thêm size", "S");
-  fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), { target: { value: "350000" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · S" }), { target: { value: "200000" } });
+  changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), "350000");
+  changeValue(screen.getByRole("textbox", { name: "Giá nhập của Đen · S" }), "200000");
 };
 /** Lưu mẫu mới (createProduct trả 201), chờ đúng một createProduct và trả thân của nó. */
 const saveCreated = async () => {
@@ -191,15 +196,13 @@ const openWithParagraph = async () => {
 /** Gõ vào ô Nhãn rồi trả lựa chọn tên đó. */
 const openTagOption = async (label: string) => {
   const box = screen.getByRole("combobox", { name: /^Nhãn/ });
-  fireEvent.focus(box);
-  fireEvent.change(box, { target: { value: label } });
+  // Combobox của shadcn (Base UI): mở khi bấm vào ô, chọn mục bằng click.
+  fireEvent.click(box);
+  changeValue(box, label);
   return screen.findByRole("option", { name: label });
 };
 /** Giá trị của ô nhập hay ô chọn. */
-const valueOf = (el: HTMLElement) =>
-  el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement
-    ? el.value
-    : null;
+const valueOf = (el: HTMLElement) => selectedValue(el);
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn(); // jsdom không có; màn cuộn tới ô lỗi đầu tiên
@@ -235,8 +238,8 @@ describe("ProductEdit — tạo mẫu", () => {
     const rows = Array.from(document.querySelectorAll<HTMLElement>("tr[data-key]"));
     expect(rows.length).toBe(6);
     for (const r of rows) {
-      fireEvent.change(within(r).getByRole("textbox", { name: /^Giá bán/ }), { target: { value: "350.000" } });
-      fireEvent.change(within(r).getByRole("textbox", { name: /^Giá nhập/ }), { target: { value: "200.000" } });
+      changeValue(within(r).getByRole("textbox", { name: /^Giá bán/ }), "350.000");
+      changeValue(within(r).getByRole("textbox", { name: /^Giá nhập/ }), "200.000");
     }
 
     const created: Product = { ...product, variants: [], version: 1, status: "draft" };
@@ -265,7 +268,7 @@ describe("ProductEdit — tạo mẫu", () => {
     await screen.findByRole("heading", { name: "Thêm mẫu" });
     addVia("Thêm màu", "Đen");
     addVia("Thêm size", "S");
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), { target: { value: "35,5" } });
+    changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), "35,5");
     clickSave();
     expect(await screen.findByText("Nhập mã mẫu")).toBeTruthy();
     expect(screen.getByText("Nhập tên mẫu")).toBeTruthy();
@@ -280,8 +283,8 @@ describe("ProductEdit — tạo mẫu", () => {
     typeIn("Tên mẫu", "Áo");
     addVia("Thêm màu", "Đen");
     addVia("Thêm size", "L");
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420000" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), { target: { value: "250000" } });
+    changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), "420000");
+    changeValue(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), "250000");
     vi.mocked(api.createProduct).mockImplementation(() => fail(409, "sku_taken"));
     clickSave();
     expect(await screen.findByText(/^Mã hàng đã có/)).toBeTruthy();
@@ -305,11 +308,12 @@ describe("ProductEdit — sửa mẫu", () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
     typeIn("Tên mẫu", "Đầm suông");
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · M" }), { target: { value: "390.000" } });
-    fireEvent.mouseDown(await openTagOption("Công sở"));
+    changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · M" }), "390.000");
+    fireEvent.click(await openTagOption("Công sở"));
+    expect(await screen.findByRole("button", { name: "Bỏ Công sở" })).toBeTruthy();
     addVia("Thêm size", "L");
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420.000" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), { target: { value: "250.000" } });
+    changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), "420.000");
+    changeValue(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), "250.000");
     expect(screen.getAllByText(/thay đổi chưa lưu$/).length).toBeGreaterThan(0);
 
     vi.mocked(api.updateProduct).mockImplementation((o) => ok({ ...product, name: o.body.name ?? "", version: 6 }));
@@ -353,7 +357,7 @@ describe("ProductEdit — sửa mẫu", () => {
     vi.mocked(api.updateVariant).mockImplementation(() => fail(409, "sku_taken"));
     clickSave();
     const err = await screen.findByText("SKU: Mã hàng đã có");
-    expect(err.closest("tr")?.querySelector(".v-name")?.getAttribute("title")).toBe("Đen · M");
+    expect(tipOf(err.closest("tr")?.querySelector(".v-name"))).toBe("Đen · M");
     // Lưu lại: chỉ còn bước sửa biến thể.
     vi.mocked(api.updateVariant).mockImplementation(() =>
       ok(variant(2, "Đen", "M", { version: 5, sku: "DAM0123-DEN-M" })),
@@ -417,9 +421,9 @@ describe("ProductEdit — sửa mẫu", () => {
     await moveVia("Đen · M", "Đưa lên");
     expect(screen.getAllByText(/thay đổi chưa lưu$/).length).toBeGreaterThan(0);
     addVia("Thêm size", "L");
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420.000" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), { target: { value: "250.000" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), { target: { value: "360.000" } });
+    changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), "420.000");
+    changeValue(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), "250.000");
+    changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), "360.000");
     const l = variant(3, "Đen", "L", { price: 420000 });
     vi.mocked(api.addVariant).mockImplementation(() => ok(l, 201));
     vi.mocked(api.reorderProductVariants).mockImplementation(() =>
@@ -602,6 +606,7 @@ describe("ProductEdit — bài viết (Task 326)", () => {
     expect(
       screen.getByText("Khối 2 (Danh sách): danh sách cần ít nhất một dòng. Sửa khối được tô đỏ rồi lưu lại."),
     ).toBeTruthy();
+    openArticle(); // mở lại khung Bài viết để thấy khối tô đỏ
     expect(blockEls()[1]?.className).toContain("is-err");
     expect(api.updateProduct).not.toHaveBeenCalled();
     // Sửa khối → lỗi tắt.
@@ -630,15 +635,14 @@ describe("ProductEdit — bài viết (Task 326)", () => {
     expect(
       screen.getByText("Khối 2 (Ảnh): ảnh này không còn dùng được, chọn ảnh khác. Sửa khối được tô đỏ rồi lưu lại."),
     ).toBeTruthy();
+    openArticle();
     const second = blockEls()[1];
     if (second === undefined) throw new Error("thiếu khối 2");
     expect(second.className).toContain("is-err");
     expect(within(second).getByText("Ảnh này không còn dùng được, chọn ảnh khác.")).toBeTruthy();
     expect(blockEls().filter((b) => b.className.includes("is-err")).length).toBe(1);
     // Chọn ảnh khác → khối hết đỏ.
-    fireEvent.change(screen.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 2)" }), {
-      target: { value: IMG(1).fileId },
-    });
+    changeValue(screen.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 2)" }), IMG(1).fileId);
     expect(blockEls()[1]?.className).not.toContain("is-err");
   });
 
@@ -781,8 +785,8 @@ describe("ProductEdit — bố cục 16/12 (mockup ux-1612)", () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
     expect(screen.queryByRole("combobox", { name: "Chất liệu" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "1 thuộc tính chưa chọn ▾" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Chất liệu" }), { target: { value: LUA } });
+    fireEvent.click(await screen.findByRole("button", { name: "1 thuộc tính chưa chọn" }));
+    changeValue(screen.getByRole("combobox", { name: "Chất liệu" }), LUA);
     expect(screen.getByRole("combobox", { name: "Chất liệu" })).toBeTruthy();
   });
 });

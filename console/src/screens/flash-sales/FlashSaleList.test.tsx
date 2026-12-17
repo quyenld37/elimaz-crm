@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 import { clickRowAction } from "../../ui/rowActionTestkit";
 // @vitest-environment jsdom
 // Danh sách đợt flash sale (mockup docs/mockups/m5/flash-sales.html trạng thái A, B, H). Kế hoạch M5 Task 206 Step 1:
@@ -20,6 +21,7 @@ import {
   sale,
   type Fake,
 } from "./flashTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 hookFlashFake((f) => {
@@ -83,7 +85,7 @@ describe("Danh sách", () => {
       expect(within(rowOf(n)).getByRole("button", { name: item })).toBeTruthy();
     }
     const name = screen.getByText(LONG_NAME);
-    expect(name.getAttribute("title")).toBe(LONG_NAME);
+    expect(tipOf(name)).toBe(LONG_NAME);
     expect(name.className).toContain("ellip");
   });
 
@@ -129,7 +131,7 @@ describe("Danh sách", () => {
     await screen.findByText("Đợt số 1");
     await screen.findByText("Đợt số 30");
     expect(screen.getAllByRole("button", { name: /^(Sửa|Xem|Mở)$/u })).toHaveLength(30);
-    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "20" } });
+    changeValue(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), "20");
     expect(screen.getAllByRole("button", { name: /^(Sửa|Xem|Mở)$/u })).toHaveLength(20);
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await screen.findByText("Đợt số 30");

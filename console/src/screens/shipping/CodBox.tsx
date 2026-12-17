@@ -10,7 +10,7 @@ import { shortTime } from "../../app/time";
 import { CodAdjustmentDialog } from "../payments/CodAdjustmentDialog";
 import { KIND_TEXT, entriesText, newestFirst } from "../payments/codLedger";
 import { formatMoney } from "../products/productRules";
-import { Button, Notice, StatusChip } from "../../ui";
+import { Button, Notice, StatusChip, Card } from "../../ui";
 import { useShipmentCod } from "./useShipment";
 
 const CELLS: readonly { key: keyof CodBalances; text: string; flow: boolean }[] = [
@@ -35,7 +35,7 @@ export function CodBox({
   const q = useShipmentCod(s.id, canRead === true);
   const [adjust, setAdjust] = useState(false);
   return (
-    <section className="card ship-card" aria-label="Tiền thu hộ (COD)">
+    <Card as="section" className="ship-card" aria-label="Tiền thu hộ (COD)">
       <div className="row-between">
         <h2>Tiền thu hộ (COD)</h2>
         {canRead === true && canAdjust && (
@@ -111,6 +111,6 @@ export function CodBox({
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

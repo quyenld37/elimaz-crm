@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Checkbox, RadioGroup, Segmented, Switch } from "./Choice";
+import { isChecked, isMixed } from "./selectTestkit";
 
 afterEach(cleanup);
 
@@ -17,8 +18,8 @@ describe("Checkbox", () => {
 
   it("chọn một phần (indeterminate) đặt trên phần tử thật và có trạng thái mixed", () => {
     render(<Checkbox label="Chọn tất cả" checked={false} indeterminate onChange={vi.fn()} />);
-    const box = screen.getByLabelText<HTMLInputElement>("Chọn tất cả");
-    expect(box.indeterminate).toBe(true);
+    const box = screen.getByLabelText("Chọn tất cả");
+    expect(isMixed(box)).toBe(true);
   });
 
   it("có mô tả phụ gắn aria-describedby; khóa thì không đổi", () => {
@@ -28,7 +29,7 @@ describe("Checkbox", () => {
     );
     const box = screen.getByLabelText("Hiện trên web");
     expect(box.getAttribute("aria-describedby")).toBeTruthy();
-    expect((box as HTMLInputElement).disabled).toBe(true);
+    expect((box as HTMLInputElement).hasAttribute("disabled")).toBe(true);
   });
 });
 
@@ -51,11 +52,11 @@ describe("RadioGroup", () => {
   it("nhóm có tên, chọn một; chọn mục khác thì mục cũ bỏ", () => {
     render(<Group />);
     expect(screen.getByRole("radiogroup", { name: "Kiểu giảm" })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>("Giảm theo %").checked).toBe(true);
+    expect(isChecked(screen.getByLabelText("Giảm theo %"))).toBe(true);
     fireEvent.click(screen.getByLabelText("Giảm số tiền"));
-    expect(screen.getByLabelText<HTMLInputElement>("Giảm số tiền").checked).toBe(true);
-    expect(screen.getByLabelText<HTMLInputElement>("Giảm theo %").checked).toBe(false);
-    expect(screen.getByLabelText<HTMLInputElement>("Tạm khóa").disabled).toBe(true);
+    expect(isChecked(screen.getByLabelText("Giảm số tiền"))).toBe(true);
+    expect(isChecked(screen.getByLabelText("Giảm theo %"))).toBe(false);
+    expect(screen.getByLabelText("Tạm khóa").hasAttribute("disabled")).toBe(true);
   });
 });
 

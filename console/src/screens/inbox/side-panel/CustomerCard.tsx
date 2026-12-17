@@ -17,8 +17,18 @@ import { formatMoney } from "../../products/productRules";
 import { CallResultDialog } from "./CallResultDialog";
 import { floorPercent, outcomeText } from "./labels";
 import { callsKey, cardKey, remindersKey } from "./sidePanelData";
-import { ActionMenu, Button, StatusChip, type ActionMenuItem, type Tone } from "../../../ui";
+import {
+  ActionMenu,
+  type ActionMenuItem,
+  Button,
+  ShadButton,
+  StatusChip,
+  type Tone,
+  AvatarMark,
+  Tip,
+} from "../../../ui";
 import { initial } from "../inboxRules";
+import { cn } from "../../../ui/cn";
 import { RETURNS_TAG } from "../../khach/customerRules";
 
 export interface CustomerCardProps {
@@ -30,8 +40,12 @@ export interface CustomerCardProps {
   canReply?: boolean;
   /** Hội thoại của thẻ (tải lại thẻ sau khi đổi cờ); không có thì không tải lại. */
   conversationId?: string;
-  /** Khách tiềm năng mới (CH08, ConversationSummary.newLead, Task 501): chip trước nhãn khách. */
+  /** Khách tiềm năng mới (CH08, ConversationSummary.newLead, Task 501): ghi dưới tên. */
   newLead?: boolean;
+  /** Tên nền tảng của hội thoại (ghi dưới tên khách). */
+  platform?: string;
+  /** Người phụ trách hội thoại (dòng của mục Liên hệ); không có = chưa ai nhận. */
+  assigneeName?: string;
 }
 
 /**
@@ -48,12 +62,27 @@ const STATUS_BY_KEY: ReadonlyMap<string, string> = new Map(Object.entries(STATUS
 const statusText = (s: string) => STATUS_BY_KEY.get(s) ?? s;
 
 /** Một dòng số liệu "nhãn · giá trị" (ux-0312 C-g). */
-function Row({ name, value, bad = false }: { name: string; value: string; bad?: boolean }) {
+function Row({ name, value, bad = false }: { name: string; value: ReactNode; bad?: boolean }) {
   return (
-    <div className={bad ? "kv is-bad" : "kv"}>
-      <span className="muted">{name}</span>
-      <span className="num">{value}</span>
+    <div className={cn("kv grid grid-cols-[8.5rem_minmax(0,1fr)] items-baseline gap-2 text-sm", bad && "is-bad")}>
+      <span className="text-muted-foreground">{name}</span>
+      <span className={cn("min-w-0 wrap-anywhere text-ink tabular-nums", bad && "font-semibold text-danger-text")}>
+        {value}
+      </span>
     </div>
+  );
+}
+
+/** Một mục của thẻ khách: tiêu đề đậm, chữ hành động bên phải (mockup ux-1612, khung Thông tin). */
+function Block({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="grid gap-2.5" aria-label={title}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-title">{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -67,6 +96,8 @@ export function CustomerCard({
   canReply = false,
   conversationId,
   newLead = false,
+  platform,
+  assigneeName,
 }: CustomerCardProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -131,29 +162,33 @@ export function CustomerCard({
     });
   }
 
+  const address = profile?.addresses.find((a) => a.isDefault) ?? profile?.addresses.at(0);
+  const addressText =
+    address === undefined
+      ? ""
+      : [address.address.line, address.address.wardName, address.address.provinceName].filter(Boolean).join(", ");
+  const profileLink = `/khach/${c.rootId}`;
+  const missing = (to: string | undefined) =>
+    to === undefined ? (
+      <span className="text-muted-foreground">Chưa có</span>
+    ) : (
+      <span className="text-muted-foreground">
+        {"Chưa có · "}
+        <Link to={to} className="text-primary-deep underline">
+          Thêm
+        </Link>
+      </span>
+    );
   return (
-    <div className="cust">
-      <div className="cust-h">
-        <span className="av" aria-hidden="true">
+    <div className="grid min-w-0 gap-5 border-b border-rule p-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <AvatarMark className="size-12 shrink-0 rounded-full bg-surface text-base font-semibold text-label">
           {initial(c.name)}
-        </span>
-        <div className="cust-n">
-          <b className="ellip">{c.name}</b>
-          <span className="xs muted ellip">
-            {phone !== undefined && (
-              <>
-                <span className="num">{shown}</span>
-                {" · "}
-              </>
-            )}
-            {profile === undefined ? (
-              phone === undefined && "chưa có SĐT"
-            ) : phone === undefined ? (
-              <Link to={`/khach/${c.rootId}`}>+ Thêm SĐT</Link>
-            ) : (
-              <Link to={`/khach/${c.rootId}`}>Mở hồ sơ</Link>
-            )}
-            {profile?.code !== undefined && profile.code !== "" && ` · ${profile.code}`}
+        </AvatarMark>
+        <div className="grid min-w-0 flex-1">
+          <b className="truncate font-display text-lg font-semibold text-title">{c.name}</b>
+          <span className="truncate text-xs text-muted-foreground">
+            {[newLead ? "Khách tiềm năng mới" : "", platform ?? ""].filter((x) => x !== "").join(" · ")}
           </span>
         </div>
         <ActionMenu label="Thao tác với khách" items={menu} />
@@ -164,7 +199,7 @@ export function CustomerCard({
         onDnc={() => {
           setDncOpen(!dncOpen);
         }}
-        newLead={newLead}
+        newLead={false}
         tags={tags}
         all={allTags}
         onAll={() => {
@@ -172,9 +207,35 @@ export function CustomerCard({
         }}
       />
       {c.doNotContact && dncOpen && (
-        <p className="small muted">CRM không tự gửi tin hay nhắc lại; nhân viên vẫn nhắn, gọi được.</p>
+        <p className="text-xs text-muted-foreground">
+          CRM không tự gửi tin hay nhắc lại; nhân viên vẫn nhắn, gọi được.
+        </p>
       )}
-      <div className="stats">
+      <Block
+        title="Liên hệ"
+        action={
+          profile !== undefined && (
+            <Link to={profileLink} className="text-sm text-primary-deep">
+              Mở hồ sơ
+            </Link>
+          )
+        }
+      >
+        <Row
+          name="SĐT"
+          value={phone === undefined ? missing(profile === undefined ? undefined : profileLink) : shown}
+        />
+        <Row
+          name="Địa chỉ"
+          value={addressText === "" ? missing(profile === undefined ? undefined : profileLink) : addressText}
+        />
+        {profile?.code !== undefined && profile.code !== "" && <Row name="Mã khách" value={profile.code} />}
+        <Row
+          name="Người phụ trách"
+          value={assigneeName ?? <span className="text-muted-foreground">Chưa ai nhận</span>}
+        />
+      </Block>
+      <Block title="Mua hàng">
         <Row
           name="Đơn"
           value={
@@ -190,7 +251,7 @@ export function CustomerCard({
           name="Gọi gần nhất"
           value={last === undefined ? "—" : `${shortDate(last.createdAt)} · ${outcomeText(last.outcome)}`}
         />
-      </div>
+      </Block>
       {dnc.message !== null && (
         <p className="err-text" role="alert">
           {dnc.message}
@@ -244,11 +305,17 @@ function ChipRow({
     items.push({
       key: "dnc",
       node: (
-        <button type="button" className="chip-btn" aria-expanded={dncOpen} onClick={onDnc}>
+        <ShadButton
+          variant="ghost"
+          type="button"
+          className="h-auto p-0 font-normal whitespace-normal chip-btn"
+          aria-expanded={dncOpen}
+          onClick={onDnc}
+        >
           <StatusChip tone="attention">
             <span className="ellip">Không liên hệ</span>
           </StatusChip>
-        </button>
+        </ShadButton>
       ),
     });
   }
@@ -271,9 +338,9 @@ function ChipRow({
       key: t.tag.id,
       node: (
         <StatusChip tone={tagTone(t.tag.name, t.tag.color)}>
-          <span className="ellip" title={t.tag.name}>
-            {t.tag.name}
-          </span>
+          <Tip text={t.tag.name}>
+            <span className="ellip">{t.tag.name}</span>
+          </Tip>
         </StatusChip>
       ),
     });
@@ -288,9 +355,15 @@ function ChipRow({
         <Fragment key={i.key}>{i.node}</Fragment>
       ))}
       {rest > 0 && (
-        <button type="button" className="chip-btn" aria-label={`Xem thêm ${String(rest)} nhãn`} onClick={onAll}>
+        <ShadButton
+          variant="ghost"
+          type="button"
+          className="h-auto p-0 font-normal whitespace-normal chip-btn"
+          aria-label={`Xem thêm ${String(rest)} nhãn`}
+          onClick={onAll}
+        >
           <StatusChip tone="current">{`+${String(rest)}`}</StatusChip>
-        </button>
+        </ShadButton>
       )}
     </div>
   );

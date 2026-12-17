@@ -32,7 +32,7 @@ afterEach(() => {
 
 const block = async () => {
   const h = await screen.findByRole("heading", { name: /^Góp ý/ });
-  const card = h.closest("section");
+  const card = h.closest<HTMLElement>("[data-slot=card]");
   if (card === null) throw new Error("không có khối Góp ý");
   return card;
 };

@@ -3,7 +3,7 @@
 // nền, số sản phẩm ghim, ảnh đã xử lý. Sản phẩm và giá thật do website tự lấy (Task 464), không vẽ ở đây.
 import { useState } from "react";
 import type { HomeBanner, HomeBannerList, HomeBannerStatus, HomeBannerTheme } from "../../api";
-import { Segmented } from "../../ui";
+import { Segmented, Card } from "../../ui";
 import { FRAME, HIDDEN_TEXT, KIND_TEXT, type Slot } from "./bannerRules";
 
 /** Màu tự động như website: đỏ cho giảm giá, đen cho xu hướng, sáng cho loại khác. */
@@ -101,7 +101,7 @@ export function BannerPreview({
 }) {
   const [device, setDevice] = useState<Slot>("desktop");
   return (
-    <section className="card stack" aria-label="Xem trước">
+    <Card as="section" className="stack" aria-label="Xem trước">
       <div className="row-between">
         <h2>Xem trước</h2>
         <Segmented
@@ -121,7 +121,7 @@ export function BannerPreview({
       {banners.map((b, i) => (
         <Frame key={b.id} b={b} n={first + i} device={device} status={statuses.get(b.id)} url={url} />
       ))}
-    </section>
+    </Card>
   );
 }
 

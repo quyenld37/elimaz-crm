@@ -1,6 +1,7 @@
 // Trang /don/moi: đầu trang theo mockup docs/mockups/m2/len-don.html và form lên đơn (OrderForm, dùng lại ở M4).
 // Tạo xong form tự trống để lên đơn tiếp (HV02); hộp báo trong form có liên kết mở đơn vừa tạo.
 // /don/moi?khach=<mã hoặc id khách> (nút "Lên đơn" ở hồ sơ khách, Task 640): chọn sẵn khách đó (Task 648).
+import { Kbd } from "@/components/ui/kbd";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { getCustomer, listCustomers } from "../../api";
@@ -46,12 +47,12 @@ export function OrderPage() {
         meta="Đơn nhập tay: khách gọi điện, nhắn Zalo, Messenger."
         actions={
           <div className="ld-keys">
-            <span className="kbd">F2</span>
+            <Kbd className="kbd">F2</Kbd>
             <span className="small muted">khách</span>
-            <span className="kbd">F3</span>
+            <Kbd className="kbd">F3</Kbd>
             <span className="small muted">thêm dòng</span>
-            <span className="kbd">Ctrl</span>
-            <span className="kbd">Enter</span>
+            <Kbd className="kbd">Ctrl</Kbd>
+            <Kbd className="kbd">Enter</Kbd>
             <span className="small muted">lưu và xác nhận</span>
           </div>
         }

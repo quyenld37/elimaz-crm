@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import type { ConversationSummary } from "../../api";
 import { ConversationList, type ConversationListProps } from "./ConversationList";
-import { ME, NAME_60, P2, U2, conv, convId } from "./inboxTestkit";
+import { ME, NAME_60, P2, U2, conv, convId, tag } from "./inboxTestkit";
 
 afterEach(cleanup);
 
@@ -34,28 +34,42 @@ it("200 hội thoại → chỉ dựng phần đang thấy: dưới 60 dòng tro
   expect(screen.queryByText("Khách 0200")).toBeNull();
 });
 
-it("C-d (ux-0312): hai dòng chữ; dấu loại tin; 99+; comment 'Bình luận: …'; trạng thái chỉ khi 'Chờ khách'; không còn dòng Bài hay người phụ trách", () => {
-  renderList([
-    conv(1, { customer: { id: "c1", name: "Lê Hà My" }, unreadCount: 120 }),
-    conv(2, {
-      customer: { id: "c2", name: "Hoàng Văn Nam" },
-      kind: "comment",
-      pageId: P2,
-      post: { id: "post1", snippet: "Áo khoác dạ dáng dài" },
-    }),
-    conv(3, {
-      customer: { id: "c3", name: "Đỗ Minh Quân" },
-      status: "done",
-      assignee: { id: U2, name: "Lê Thu Hằng" },
-    }),
-    conv(4, { customer: { id: "c4", name: "Vũ Bình" }, status: "pending", assignee: { id: ME, name: "Trần Minh An" } }),
-  ]);
+it("mockup ux-1612: dấu nền tảng ở góc ảnh; 99+; comment 'Bình luận: …'; trạng thái chỉ khi 'Chờ khách'; nhãn tối đa 3 rồi +n", () => {
+  renderList(
+    [
+      conv(1, {
+        customer: { id: "c1", name: "Lê Hà My" },
+        unreadCount: 120,
+        tags: [1, 2, 3, 4, 5].map((i) => tag(i, { name: `Nhãn ${String(i)}` })),
+      }),
+      conv(2, {
+        customer: { id: "c2", name: "Hoàng Văn Nam" },
+        kind: "comment",
+        pageId: P2,
+        post: { id: "post1", snippet: "Áo khoác dạ dáng dài" },
+      }),
+      conv(3, {
+        customer: { id: "c3", name: "Đỗ Minh Quân" },
+        status: "done",
+        assignee: { id: U2, name: "Lê Thu Hằng" },
+      }),
+      conv(4, {
+        customer: { id: "c4", name: "Vũ Bình" },
+        status: "pending",
+        assignee: { id: ME, name: "Trần Minh An" },
+      }),
+    ],
+    { pagePlatform: new Map([[P2, "tiktok"]]) },
+  );
   const my = rowOf("Lê Hà My");
-  expect(my.getByRole("img", { name: "Tin nhắn" })).toBeTruthy();
+  expect(my.getByRole("img", { name: "Khác" })).toBeTruthy();
   expect(my.getByText("99+").getAttribute("aria-label")).toBe("120 chưa đọc");
+  expect(my.getByText("Nhãn 3")).toBeTruthy();
+  expect(my.queryByText("Nhãn 4")).toBeNull();
+  expect(my.getByText("+2")).toBeTruthy();
 
   const nam = rowOf("Hoàng Văn Nam");
-  expect(nam.getByRole("img", { name: "Comment" })).toBeTruthy();
+  expect(nam.getByRole("img", { name: "TikTok" })).toBeTruthy();
   expect(nam.getByText(/^Bình luận: /)).toBeTruthy();
   expect(nam.queryByText(/^Bài/)).toBeNull();
   expect(nam.queryByText("Chưa nhận")).toBeNull();
@@ -87,8 +101,8 @@ it("tên khách 60 ký tự liền: giữ nguyên chữ, ô tên cắt một dò
   expect(NAME_60.length).toBe(60);
   renderList([conv(1, { customer: { id: "c1", name: NAME_60 }, unreadCount: 3 })]);
   const name = screen.getByText(NAME_60);
-  expect(name.className).toContain("ellip");
-  expect(name.closest(".cv")?.className).toContain("cv");
+  expect(name.className).toContain("truncate");
+  expect(name.closest(".cv")?.className).toContain("grid-cols-[48px_minmax(0,1fr)]");
 });
 
 it("dòng đang mở có aria-current, dòng vừa có tin có nền hồng; liên kết giữ bộ lọc", () => {

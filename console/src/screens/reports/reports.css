@@ -4,16 +4,6 @@
 
 /* Bảng số liệu (.rt): KHÔNG đổi thành thẻ dưới 760px; luôn nằm trong .rt-frame.scroll-x, rộng hơn màn thì cuộn ngang
    trong khung, cột đầu dính trái; trang không cuộn ngang. */
-.rp .scroll-x {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.rp .rt-frame {
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
-  min-width: 0;
-  max-width: 100%;
-}
 .rp .rt {
   width: 100%;
   border-collapse: separate;
@@ -249,15 +239,6 @@
   border-radius: 999px;
   background: var(--accent);
 }
-.rp .bar.is-day {
-  min-width: 120px;
-  width: 100%;
-}
-@media (max-width: 759px) {
-  .rp .bar.is-day {
-    min-width: 72px;
-  }
-}
 
 /* Thanh tỷ lệ doanh số theo kênh: các đoạn theo thang Chàm đậm → nhạt (--kpi-1..4), cách nhau 2px. */
 .rp .bar.chan-bar {
@@ -453,30 +434,11 @@
 
 /* Task 591: ô tóm tắt Báo cáo đơn (5 ô, StatTile), biểu đồ giờ, khối Bán chạy có ảnh. */
 .rp .hour-chart svg,
-.rp section[aria-label="Tóm tắt kỳ"] svg {
+.rp [aria-label="Tóm tắt kỳ"] svg {
   display: block;
   max-width: 100%;
 }
 /* Cách tính ▾ (B4): mục gập dưới bảng báo cáo. */
-.rp .rp-calc > summary {
-  cursor: pointer;
-  width: fit-content;
-  color: var(--muted);
-  font-size: 13px;
-  list-style: none;
-}
-.rp .rp-calc > summary::-webkit-details-marker {
-  display: none;
-}
-.rp .rp-calc > summary::after {
-  content: " ▾";
-}
-.rp .rp-calc[open] > summary::after {
-  content: " ▴";
-}
-.rp .rp-calc-body {
-  margin-top: 8px;
-}
 
 /* Task 660 (check-ui): trang báo cáo không vượt bề ngang. Cột lưới nhận min 0 (tên không dấu cách dài không đẩy cả trang
    rộng ra), chữ dài tự xuống dòng, hàng chọn kỳ nhiều nút cuộn ngang trong khung như hàng thẻ. */
@@ -661,11 +623,6 @@
 }
 
 /* Thanh mục tiêu ngày trong ô Doanh số. */
-.rp .bar.dash-target {
-  margin-top: var(--space-sm);
-  height: 6px;
-  background: var(--paper);
-}
 
 /* Biểu đồ giờ cạnh Theo kênh (2:1), ba thẻ dưới; điện thoại một cột. */
 .rp .dash-g21,

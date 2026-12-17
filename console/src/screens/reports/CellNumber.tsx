@@ -2,6 +2,7 @@
 // (n > 0), chữ tĩnh khi 0. Ô đang xem được đánh dấu bằng aria-pressed.
 import { sameCell, type Cell } from "./cells";
 import { vnd } from "./format";
+import { ShadButton, cn } from "../../ui";
 
 export interface CellNumberProps {
   n: number;
@@ -16,16 +17,17 @@ export interface CellNumberProps {
 export function CellNumber({ n, text, cell, open, onOpen, money = false }: CellNumberProps) {
   if (n <= 0) return money ? <span className="money">{text}</span> : <>{text}</>;
   return (
-    <button
+    <ShadButton
+      variant="ghost"
       type="button"
-      className={money ? "cell-n money" : "cell-n"}
+      className={cn("h-auto p-0 font-normal whitespace-normal", money ? "cell-n money" : "cell-n")}
       aria-pressed={sameCell(cell, open)}
       onClick={() => {
         onOpen(cell);
       }}
     >
       {text}
-    </button>
+    </ShadButton>
   );
 }
 

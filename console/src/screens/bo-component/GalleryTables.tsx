@@ -65,7 +65,7 @@ function LongPressCard() {
   const bind = useLongPress();
   return (
     <div
-      className="ui-gallery-card"
+      className="ui-gallery-card cursor-pointer rounded-box border border-rule bg-paper px-3.5 py-3 text-small select-none [-webkit-touch-callout:none]"
       role="button"
       tabIndex={0}
       onClick={() => {
@@ -290,7 +290,7 @@ export function GalleryTables() {
           <p className="small muted">
             Stack: khoảng cách giữa các khối theo thang xs 4 · sm 8 · ms 12 · md 16 · lg 24.
           </p>
-          <div className="ui-ph-meta">
+          <div className="ui-ph-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
             <StatusChip tone="new">Mới</StatusChip>
             <StatusChip tone="current">Đang xác nhận</StatusChip>
             <StatusChip tone="attention">Chờ khách xác nhận</StatusChip>

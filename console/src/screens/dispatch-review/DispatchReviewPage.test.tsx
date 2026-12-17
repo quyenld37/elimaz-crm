@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ReviewNavCount } from "./ReviewNavCount";
 import { sendBlockedReason, waitText } from "./dispatchReviewData";
 import { STAFF, grantsOf, installFake, item, renderAt, type Fake } from "./dispatchReviewTestkit";
+import { changeValue, optionNames, selectedValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -79,7 +80,7 @@ describe("Chờ duyệt gửi", () => {
     await waitFor(() => {
       expect(lastQuery()?.get("group")).toBe("customer");
     });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm mã đơn" }), { target: { value: "WEB-2048" } });
+    changeValue(screen.getByRole("searchbox", { name: "Tìm mã đơn" }), "WEB-2048");
     fireEvent.keyDown(screen.getByRole("searchbox", { name: "Tìm mã đơn" }), { key: "Enter" });
     await waitFor(() => {
       expect(lastQuery()?.get("code")).toBe("WEB-2048");
@@ -154,11 +155,11 @@ describe("Chờ duyệt gửi", () => {
     const dlg = await screen.findByRole("dialog", { name: /Gửi đơn WEB-20481/ });
     expect(within(dlg).getByText(/D1: COD 2.100.000đ vượt/)).toBeTruthy();
     expect(within(dlg).queryByText(/K8:/)).toBeNull(); // cảnh báo không nhắc như lý do chặn
-    const select = await within(dlg).findByLabelText<HTMLSelectElement>("Tài khoản hãng");
+    const select = await within(dlg).findByLabelText("Tài khoản hãng");
     await waitFor(() => {
-      expect(select.value).toBe("a-2");
+      expect(selectedValue(select)).toBe("a-2");
     });
-    expect(within(select).queryByText("Tài khoản tạm dừng")).toBeNull();
+    expect(optionNames(select).join("|")).not.toContain("Tài khoản tạm dừng");
     fireEvent.click(within(dlg).getByRole("button", { name: "Gửi hãng" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
@@ -221,7 +222,7 @@ describe("Chờ duyệt gửi", () => {
 
   it("Hủy đơn: gửi đúng version đang xem và lý do", async () => {
     const dlg = await openCancelDialog();
-    fireEvent.change(within(dlg).getByLabelText("Lý do hủy"), { target: { value: "unreachable" } });
+    changeValue(within(dlg).getByLabelText("Lý do hủy"), "unreachable");
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy đơn" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);

@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router";
 import type { Order, OrderRequest } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { shortTime } from "../../app/time";
-import { Button, DataTable, Notice, PageHeader, Stack, StatusChip } from "../../ui";
+import { Button, buttonClass, DataTable, Notice, PageHeader, Stack, StatusChip, Card } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { useRequest, useRequestOrder, usePerms } from "./requestData";
 import {
@@ -26,7 +26,7 @@ import "./order-requests.css";
 
 function OrderCard({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; canOrder: boolean }) {
   return (
-    <section className="card">
+    <Card as="section">
       <h2>Đơn và khách</h2>
       <dl className="kv">
         <dt>Đơn</dt>
@@ -56,7 +56,7 @@ function OrderCard({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; 
         <dt>Lý do</dt>
         <dd>{reasonText(r.reasonCode)}</dd>
       </dl>
-    </section>
+    </Card>
   );
 }
 
@@ -64,7 +64,7 @@ function Lines({ r }: { r: OrderRequest }) {
   if (r.lines.length === 0) return null;
   const exchange = r.kind === "exchange";
   return (
-    <section className="card">
+    <Card as="section">
       <h2>{exchange ? "Món khách muốn đổi" : "Món trong yêu cầu"}</h2>
       <DataTable<OrderRequest["lines"][number]>
         caption={exchange ? "Món khách muốn đổi" : "Món trong yêu cầu"}
@@ -122,14 +122,14 @@ function Lines({ r }: { r: OrderRequest }) {
             : []),
         ]}
       />
-    </section>
+    </Card>
   );
 }
 
 function Photos({ r }: { r: OrderRequest }) {
   if (r.files.length === 0) return null;
   return (
-    <section className="card">
+    <Card as="section">
       <h2>{`Ảnh khách gửi (${String(r.files.length)})`}</h2>
       <div className="rq-imgs">
         {r.files.map((f, i) => {
@@ -139,7 +139,7 @@ function Photos({ r }: { r: OrderRequest }) {
               <div key={f.fileId} className="img-tile">
                 <div className="img-ph">{`Ảnh ${String(i + 1)}`}</div>
                 <div className="img-b">
-                  <a className="ui-btn ui-btn-text ui-btn-sm" href={url} target="_blank" rel="noopener noreferrer">
+                  <a className={buttonClass("text", "sm")} href={url} target="_blank" rel="noopener noreferrer">
                     Mở ảnh
                   </a>
                   <span className="xs muted">Mở ở tab mới · link có hạn 10 phút</span>
@@ -165,7 +165,7 @@ function Photos({ r }: { r: OrderRequest }) {
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -204,7 +204,7 @@ function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; c
         </Notice>
       )}
       {shippedCancel(r, o) && (
-        <section className="card">
+        <Card as="section">
           <Stack gap="ms">
             <p>
               {`Đơn ${r.orderCode} `}
@@ -213,7 +213,7 @@ function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; c
             {canOrder && <Button to={`/don/${r.orderId}`}>Mở đơn để hủy vận đơn</Button>}
             <p className="hint">Hủy vận đơn ở màn Đơn, xong quay lại đây chọn Hoàn tất.</p>
           </Stack>
-        </section>
+        </Card>
       )}
     </>
   );
@@ -246,13 +246,13 @@ function Body({ r, perms }: { r: OrderRequest; perms: ReturnType<typeof usePerms
           {/* Thẻ xử lý đứng đầu trong mã để điện thoại thấy nút ngay màn đầu; máy tính đặt cột phải bằng CSS. */}
           {!closed && canManage && <StatusPanel r={r} busy={busy} onPending={setBusy} />}
           {!closed && !canManage && (
-            <section className="card rq-act">
+            <Card as="section" className="rq-act">
               <h2>Xử lý yêu cầu</h2>
               <p className="small muted">
                 Bạn chỉ có quyền xem yêu cầu (thiếu quyền &quot;Xử lý yêu cầu về đơn hàng&quot;). Không gửi tin, không
                 đổi trạng thái được; nhờ Quản lý cấp quyền.
               </p>
-            </section>
+            </Card>
           )}
           <div className="stack rq-main">
             <StateBox r={r} o={o} canOrder={canOrder} />

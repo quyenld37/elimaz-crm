@@ -1,6 +1,7 @@
 // Menu mẫu trả lời "/" ngay trên ô gõ (Task 175; mockup hoi-thoai.html trạng thái D; CH07; HV18). Hỏi listReplyTemplates
 // theo chữ sau dấu "/" và Page của hội thoại (mẫu chung + mẫu Page đó). Ô gõ giữ phím: ↑ ↓ chọn, Enter chèn, Esc đóng
 // (HV17 sửa: đang mở menu thì Enter chọn mẫu, không gửi).
+import { SuggestList, SuggestOption } from "../../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { listReplyTemplates, type ReplyTemplate } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
@@ -33,7 +34,7 @@ export interface TemplateMenuProps {
 export function TemplateMenu({ items, active, pending, error, pageName, onPick }: TemplateMenuProps) {
   return (
     <div className="cmp-slash">
-      <div className="sugg" role="listbox" aria-label="Mẫu trả lời">
+      <SuggestList className="sugg" label="Mẫu trả lời">
         {pending && <p className="sugg-i small muted">Đang tìm mẫu…</p>}
         {error !== null && (
           <p className="sugg-i small err-text" role="alert">
@@ -44,11 +45,10 @@ export function TemplateMenu({ items, active, pending, error, pageName, onPick }
           <p className="sugg-i small muted">Không có mẫu nào khớp. Quản lý tạo mẫu ở Cài đặt hộp chat.</p>
         )}
         {items.map((t, i) => (
-          <div
+          <SuggestOption
             key={t.id}
             className="sugg-i"
-            role="option"
-            aria-selected={i === active}
+            selected={i === active}
             tabIndex={-1}
             onMouseDown={(e) => {
               e.preventDefault();
@@ -60,9 +60,9 @@ export function TemplateMenu({ items, active, pending, error, pageName, onPick }
             <b>{`/${t.shortcut}`}</b>
             <span className="small muted">{t.pageId === undefined ? "mọi Page" : pageName}</span>
             <span className="sub ellip">{t.body}</span>
-          </div>
+          </SuggestOption>
         ))}
-      </div>
+      </SuggestList>
     </div>
   );
 }

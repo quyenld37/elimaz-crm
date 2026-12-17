@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { renderScreens } from "../../app/screenTestkit";
 import { P1, T1, grant, setupKenh } from "./kenhTestkit";
 import { screens } from "./route";
+import { changeValue, optionNames, selectedValue } from "../../ui/selectTestkit";
 
 const t = setupKenh();
 
@@ -67,7 +68,7 @@ describe("Mẫu trả lời", () => {
   it("L13: ô tìm lọc bảng theo phím tắt, tên, nội dung", async () => {
     renderScreens(screens, "/settings/templates");
     await screen.findByRole("button", { name: "/xin-dia-chi · Xin địa chỉ live" });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm mẫu" }), { target: { value: "zzzkhongco" } });
+    changeValue(screen.getByRole("searchbox", { name: "Tìm mẫu" }), "zzzkhongco");
     fireEvent.keyDown(screen.getByRole("searchbox", { name: "Tìm mẫu" }), { key: "Enter" });
     expect(await screen.findByText("Không có mẫu nào khớp.")).toBeTruthy();
   });
@@ -118,9 +119,9 @@ describe("Mẫu trả lời", () => {
     renderScreens(screens, "/settings/templates");
     fireEvent.click(await screen.findByRole("button", { name: "+ Mẫu" }));
     const e = await editor("Mẫu mới");
-    const scope = within(e).getByLabelText<HTMLSelectElement>("Áp cho Page");
-    expect(scope.value).toBe(P1);
-    expect([...scope.options].map((o) => o.text)).toEqual(["ELIMAZ"]);
+    const scope = within(e).getByLabelText("Áp cho Page");
+    expect(selectedValue(scope)).toBe(P1);
+    expect(optionNames(scope)).toEqual(["ELIMAZ"]);
   });
 });
 
@@ -180,7 +181,7 @@ describe("Nhãn", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sửa nhãn Hỏi size" }));
     const e2 = await tagDialog("Sửa nhãn Hỏi size");
     fireEvent.click(within(e2).getByRole("button", { name: "Xóa nhãn" }));
-    const dlg = screen.getByRole("dialog", { name: "Xóa nhãn Hỏi size?" });
+    const dlg = screen.getByRole("alertdialog", { name: "Xóa nhãn Hỏi size?" });
     fireEvent.click(within(dlg).getByRole("button", { name: "Xóa nhãn" }));
     await waitFor(() => {
       expect(t.fake.writes[1]).toMatchObject({ method: "DELETE", path: "/api/v1/conversation-tags/tag2" });

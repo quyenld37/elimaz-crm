@@ -16,18 +16,20 @@ import {
 import { ApiError, unwrap } from "../../app/errors";
 import { shortTime } from "../../app/time";
 import {
+  type DataColumn,
+  DataTable,
   Drawer,
   EmptyState,
   ErrorState,
   PageHeader,
   RemovableChip,
   Select,
+  ShadButton,
   Stack,
   StatusChip,
-  Tabs,
-  type DataColumn,
   type TabItem,
-  DataTable,
+  Tabs,
+  Tip,
 } from "../../ui";
 import { usePerms } from "../don/orderData";
 import { FeedbackPanel } from "./FeedbackPanel";
@@ -48,9 +50,9 @@ function Sender({ f, canCustomer }: { f: Feedback; canCustomer: boolean }) {
   return (
     <div className="fb-who">
       {who !== "" && (
-        <span className="fb-name" title={who}>
-          {who}
-        </span>
+        <Tip text={who}>
+          <span className="fb-name">{who}</span>
+        </Tip>
       )}
       {f.customerId === undefined ? (
         <span className="small muted">Không gắn hồ sơ</span>
@@ -132,16 +134,17 @@ export function FeedbackList() {
       phone: "title",
       // K12: bấm dòng mở khung bên phải; nút phủ cả dòng (ui/DataTable chưa có onRowClick).
       cell: (f) => (
-        <button
+        <ShadButton
+          variant="link"
           type="button"
-          className="fb-open clamp2 wrap-any"
+          className="h-auto p-0 font-normal fb-open clamp2 wrap-any"
           aria-haspopup="dialog"
           onClick={() => {
             setOpen(f.id);
           }}
         >
           {f.body}
-        </button>
+        </ShadButton>
       ),
     },
     { key: "from", header: "Người gửi", phone: "hide", cell: (f) => <Sender f={f} canCustomer={canCustomer} /> },

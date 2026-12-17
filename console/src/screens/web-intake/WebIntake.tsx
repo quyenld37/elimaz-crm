@@ -10,7 +10,19 @@ import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { fullTime } from "../../app/time";
-import { Banner, Button, Dialog, Notice, PageHeader, Stack, StatusChip, useConflict } from "../../ui";
+import {
+  Banner,
+  Button,
+  Dialog,
+  Notice,
+  PageHeader,
+  Stack,
+  StatusChip,
+  Textarea,
+  useConflict,
+  Card,
+  Label,
+} from "../../ui";
 import { usePerms } from "../don/orderData";
 import "../don/don.css";
 import "./web-intake.css";
@@ -123,9 +135,9 @@ function ChangeDialog({
             Đơn khách đã bấm đặt trước lúc tạm dừng (kể cả đơn website đang gửi lại vì mạng chập chờn){" "}
             <b>vẫn vào CRM</b>.
           </p>
-          <label className="field">
+          <Label className="field">
             <span>Lý do *</span>
-            <textarea
+            <Textarea
               className="input"
               aria-label="Lý do"
               placeholder="Nhập lý do để đội ngũ cùng theo dõi"
@@ -137,7 +149,7 @@ function ChangeDialog({
               }}
             />
             <span className="hint num">{`${String(reason.length)} / ${String(MAX_REASON)}`}</span>
-          </label>
+          </Label>
         </>
       ) : (
         <p>Khách đặt được đơn mới trên website ngay (website đọc lại trạng thái trong vài giây).</p>
@@ -169,7 +181,7 @@ function StateCard({
   );
   const when = w.changedAt === undefined ? "" : fullTime(w.changedAt);
   return (
-    <section className="card wi">
+    <Card as="section" className="wi">
       <div className="row-between">
         <h2>Nhận đơn</h2>
         <StatusChip tone={w.paused ? "attention" : "current"}>
@@ -202,7 +214,7 @@ function StateCard({
           <span className="reason">{TEXT_VIEW_ONLY}</span>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 

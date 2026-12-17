@@ -44,6 +44,7 @@ import {
   confirmDelete,
   toast,
   type NoticeAction,
+  Card,
 } from "../../ui";
 import { CUSTOMER_TOPIC, customerKey, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { isReturnsRisk, percentText } from "./customerRules";
@@ -204,7 +205,7 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
   const message = remove.message ?? add.message;
 
   return (
-    <div className="card">
+    <Card>
       <h2>Liên hệ</h2>
       <div className="stack-sm">
         {c.identities.length === 0 && <p className="muted">Chưa có SĐT hay email.</p>}
@@ -304,13 +305,13 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
           </p>
         )}
       </div>
-    </div>
+    </Card>
   );
 }
 
 function Addresses({ c }: { c: Customer }) {
   return (
-    <div className="card">
+    <Card>
       <h2>Địa chỉ</h2>
       <div className="stack-sm">
         {c.addresses.length === 0 && <p className="muted">Chưa có địa chỉ.</p>}
@@ -333,7 +334,7 @@ function Addresses({ c }: { c: Customer }) {
         </div>
         <p className="hint">Địa chỉ mới được lưu khi lên đơn cho khách.</p>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -345,7 +346,7 @@ function Members({ c }: { c: Customer }) {
       .map((i) => displayPhone(i.value))
       .join(", ");
   return (
-    <div className="card">
+    <Card>
       <h2>Hồ sơ đã gộp</h2>
       <div className="stack-sm">
         <div className="idl">
@@ -375,7 +376,7 @@ function Members({ c }: { c: Customer }) {
           </Button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 

@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderScreens } from "../../app/screenTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 import { P1, all, conv, convId, inboxFake, stubInbox } from "./inboxTestkit";
 import { screens } from "./route";
 
@@ -76,7 +77,7 @@ it("CH16: bật 'Khách chưa trả lời' → danh sách listFollowUps (afterHo
   // Task 651: xin tối đa 100 dòng để số trên chip không bị cắt ở 50 (từ 100 trở lên chip hiện "99+").
   expect(f.followUpCalls.at(-1)?.get("limit")).toBe("100");
   expect(router.state.location.search).toContain("followup=1");
-  fireEvent.change(screen.getByRole("combobox", { name: "Im lặng quá" }), { target: { value: "6" } });
+  changeValue(screen.getByRole("combobox", { name: "Im lặng quá" }), "6");
   await waitFor(() => {
     expect(f.followUpCalls.at(-1)?.get("afterHours")).toBe("6");
   });

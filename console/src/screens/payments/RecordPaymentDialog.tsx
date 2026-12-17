@@ -6,7 +6,7 @@ import { useState } from "react";
 import { recordPayment, type Order, type RecordPaymentRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { DateTimeField, Dialog } from "../../ui";
+import { DateTimeField, Dialog, Input, Segmented, Label } from "../../ui";
 import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
@@ -70,26 +70,18 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
         />
       }
     >
-      <div className="row" role="radiogroup" aria-label="Cách thu">
-        {RECORD_METHODS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            className="toggle"
-            aria-checked={method === m}
-            aria-pressed={method === m}
-            onClick={() => {
-              setMethod(m);
-            }}
-          >
-            {METHOD_TEXT[m]}
-          </button>
-        ))}
-      </div>
-      <label className="field">
+      <Segmented
+        label="Cách thu"
+        value={method}
+        onChange={(v) => {
+          const m = RECORD_METHODS.find((x) => x === v);
+          if (m !== undefined) setMethod(m);
+        }}
+        options={RECORD_METHODS.map((m) => ({ value: m, label: METHOD_TEXT[m] }))}
+      />
+      <Label className="field">
         <span>Số tiền *</span>
-        <input
+        <Input
           className="input"
           inputMode="numeric"
           aria-label="Số tiền"
@@ -99,10 +91,10 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
           }}
         />
         <span className="hint">{`Còn phải thu ${formatMoney(left)}.`}</span>
-      </label>
-      <label className="field">
+      </Label>
+      <Label className="field">
         <span>Mã giao dịch / ghi chú</span>
-        <input
+        <Input
           className="input"
           maxLength={MAX_REF}
           aria-label="Mã giao dịch / ghi chú"
@@ -111,7 +103,7 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
             setReference(e.target.value);
           }}
         />
-      </label>
+      </Label>
       <DateTimeField label="Lúc nhận" value={at} onChange={setAt} hint="Bỏ trống là lúc ghi." />
       {n !== null && why === null && (
         <div className="box box-soft small">

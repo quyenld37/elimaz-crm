@@ -1,4 +1,4 @@
-/* Lớp riêng của màn Danh sách sản phẩm, chép từ mockup đã duyệt (docs/mockups/m1/san-pham-danh-sach.html, khối <style>). */
+/* Lớp riêng của màn Danh sách sản phẩm, chép từ mockup đã duyệt (docs/mockups/m1/san-pham-danh-sach.html, khối \3c style>). */
 .p-cell {
   display: flex;
   gap: 12px;
@@ -74,23 +74,6 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.filters-on {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.filters-on .tag {
-  min-height: var(--tap);
-}
-.filters-on .tag button {
-  border: 0;
-  background: none;
-  font-size: 14px;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  cursor: pointer;
-  color: var(--ink);
-}
 /* Dòng đệm của danh sách ảo: giữ chiều cao phần chưa dựng, không viền, không thành thẻ trên điện thoại. */
 .tbl tr.v-pad td {
   padding: 0;
@@ -108,7 +91,7 @@
   }
 }
 
-/* Màn Sửa mẫu (Task 324), chép từ mockup đã duyệt (docs/mockups/m1/san-pham-sua.html, khối <style>). */
+/* Màn Sửa mẫu (Task 324), chép từ mockup đã duyệt (docs/mockups/m1/san-pham-sua.html, khối \3c style>). */
 .fs-plain {
   border: 0;
   padding: 0;
@@ -156,7 +139,7 @@
 .vtbl td .input {
   width: 100%;
 }
-/* Cột Thứ tự (Task 513; khối <style> của docs/mockups/m5/variant-order.html; .ord như web-carriers.css). */
+/* Cột Thứ tự (Task 513; khối \3c style> của docs/mockups/m5/variant-order.html; .ord như web-carriers.css). */
 .v-ord {
   display: inline-flex;
   gap: 4px;
@@ -213,7 +196,7 @@
 }
 
 /* Khối Ảnh của màn Sửa mẫu (Task 325), chép từ mockup đã duyệt (docs/mockups/m1/m1.css "Vùng thả tệp", "Ảnh mẫu",
-   "Thông báo nổi"; khối <style> của san-pham-sua.html: .up-row). */
+   "Thông báo nổi"; khối \3c style> của san-pham-sua.html: .up-row). */
 .drop {
   border: 1px dashed var(--edge);
   border-radius: var(--r-box);
@@ -425,11 +408,6 @@
 .pl-card .code {
   font-size: 13px;
   color: var(--muted);
-}
-.pl-more {
-  display: flex;
-  gap: var(--space-ms);
-  align-items: center;
 }
 
 /* Ô của lưới màu / size co được: giá trị dài không đẩy trang rộng ra (tag cắt bằng "…"). */

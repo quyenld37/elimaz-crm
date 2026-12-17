@@ -1,35 +1,5 @@
 /* Lớp riêng của màn Nhập Excel (Task 641, mockup nhom-san-pham-kho mục 3): thanh tiến độ, dòng "tên tệp + chip + nút".
    Thanh bước, vùng thả tệp, ô số, hộp thông báo là thành phần src/ui. */
-.bar {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.bar > i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--ink);
-}
-/* Việc chạy nền không báo phần trăm: đoạn 35% của mockup chạy qua lại. */
-.bar.is-busy > i {
-  width: 35%;
-  animation: imp-busy 1.6s ease-in-out infinite alternate;
-}
-@keyframes imp-busy {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(186%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bar.is-busy > i {
-    animation: none;
-  }
-}
 .imp-name {
   min-width: 0;
   overflow-wrap: anywhere;

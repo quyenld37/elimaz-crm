@@ -1,4 +1,4 @@
-/* Lớp riêng của màn Khách (danh sách, hồ sơ, gộp), chép từ mockup đã duyệt: khối <style> của khach-danh-sach.html,
+/* Lớp riêng của màn Khách (danh sách, hồ sơ, gộp), chép từ mockup đã duyệt: khối \3c style> của khach-danh-sach.html,
    khach-ho-so.html; .olist, .oitem, .side-c.is-pick của docs/mockups/m2/m2.css; .kpi.is-bad của docs/mockups/m1/m1.css.
    Lớp đã có ở màn Đơn (.kpis, .kpi, .tl, .split, .side-c, .kv, .same, .toast, .note-box) và Nhập Excel (.steps,
    .drop) dùng lại từ don.css, imports.css. Chỉ dùng biến có sẵn: không màu, cỡ chữ, bo góc mới. */
@@ -140,21 +140,6 @@
   display: grid;
   gap: 4px;
   min-width: 120px;
-}
-.k-bar {
-  display: block;
-  height: 4px;
-  border-radius: var(--r);
-  background: var(--rule);
-  overflow: hidden;
-}
-.k-bar i {
-  display: block;
-  height: 100%;
-  background: var(--ink);
-}
-.k-bar-hi i {
-  background: var(--warn);
 }
 .k-mtabs {
   display: none;

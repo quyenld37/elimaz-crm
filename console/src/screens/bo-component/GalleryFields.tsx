@@ -47,7 +47,7 @@ export function GalleryFields() {
   return (
     <section aria-labelledby="g-nhap">
       <h2 id="g-nhap">2. Ô nhập</h2>
-      <div className="ui-gallery-table">
+      <div className="ui-gallery-table grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-4 gap-y-2">
         <TextField
           label="Tên mẫu"
           required
@@ -103,7 +103,7 @@ export function GalleryFields() {
         <DateTimeField label="Gọi lại lúc" value={when} onChange={setWhen} />
         <DateRange label="Thời gian chạy" value={range} onChange={setRange} />
       </div>
-      <div className="ui-gallery-row">
+      <div className="ui-gallery-row flex flex-wrap items-center gap-2">
         <Checkbox label="Đang bán" checked={sell} onChange={setSell} />
         <Checkbox label="Chọn một phần" checked={false} indeterminate onChange={setSell} />
         <RadioGroup
@@ -174,7 +174,7 @@ function SupplierForm() {
         toast(`Đã thêm nhà cung cấp ${name}`);
       }}
     >
-      <div className="ui-gallery-table">
+      <div className="ui-gallery-table grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-4 gap-y-2">
         <TextField
           label="Tên nhà cung cấp"
           required

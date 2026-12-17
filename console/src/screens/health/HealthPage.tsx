@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { getPlatformHealth, type BackupHealth, type PlatformHealth } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Button, Notice, PageHeader, Stack, StatusChip } from "../../ui";
+import { Button, Notice, PageHeader, Stack, StatusChip, Card } from "../../ui";
 import {
   ageText,
   allClear,
@@ -288,18 +288,32 @@ function BackupKpis({ b }: { b: BackupHealth }) {
   );
 }
 
-function ErrorsCard({ h }: { h: PlatformHealth }) {
+/** Khối của màn sức khỏe: thẻ có tên vùng theo tiêu đề, nút phụ cạnh tiêu đề. */
+function HkCard({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="card hk-card" aria-labelledby={id}>
+    <Card as="section" className="hk-card" aria-labelledby={id}>
       <div className="hk-card-h">
-        <h2 id={id}>Lỗi nhiều nhất 24 giờ</h2>
-        {h.errors.length > 0 && (
+        <h2 id={id}>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+function ErrorsCard({ h }: { h: PlatformHealth }) {
+  return (
+    <HkCard
+      title="Lỗi nhiều nhất 24 giờ"
+      action={
+        h.errors.length > 0 && (
           <Button variant="text" to={ERRORS_PATH}>
             {`Xem đủ ${String(h.errors.length)} loại`}
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {h.errors.length === 0 ? (
         <p className="muted">Không có lỗi trong 24 giờ.</p>
       ) : (
@@ -318,17 +332,13 @@ function ErrorsCard({ h }: { h: PlatformHealth }) {
           ))}
         </ul>
       )}
-    </section>
+    </HkCard>
   );
 }
 
 function AlertsCard({ h }: { h: PlatformHealth }) {
-  const id = useId();
   return (
-    <section className="card hk-card" aria-labelledby={id}>
-      <div className="hk-card-h">
-        <h2 id={id}>Cảnh báo đã gửi 24 giờ</h2>
-      </div>
+    <HkCard title="Cảnh báo đã gửi 24 giờ">
       {h.alerts.length === 0 ? (
         <p className="muted">Không có cảnh báo trong 24 giờ.</p>
       ) : (
@@ -349,6 +359,6 @@ function AlertsCard({ h }: { h: PlatformHealth }) {
         </ul>
       )}
       <p className="hint">Gấp: cần xử lý ngay. Thường: xem trong ngày.</p>
-    </section>
+    </HkCard>
   );
 }

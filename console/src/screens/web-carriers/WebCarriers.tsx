@@ -5,6 +5,7 @@
 // (saveWebCarrierSettings của Task 198, giữ version). Số vận đơn 30 ngày (cả hãng chưa hiện) và người, giờ lưu cuối
 // lấy từ getWebCarrierSettings. W15 (ux-2911): "Hãng trên web" là trang riêng 2 cột (WebCarriersPage): trái là hãng
 // khách thấy (lưu ngay), phải là "Khi khách đặt hàng" (lưu bằng nút). Lỗi 409 hiện bằng hộp useConflict (W13).
+import { ChevronRightIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -41,7 +42,21 @@ import {
   type WebForm,
 } from "./webCarrierRules";
 import "./web-carriers.css";
-import { Button, Notice, PageHeader, Stack, StatusChip, useConflict } from "../../ui";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Notice,
+  PageHeader,
+  RadioGroup,
+  ShadButton,
+  Stack,
+  StatusChip,
+  Switch,
+  useConflict,
+  Card,
+  EmptyState,
+} from "../../ui";
 
 /** Cài đặt hãng trên web: chủ đề của tài khoản hãng, nên báo hiệu tài khoản đổi (bật, ẩn, đổi thứ tự) tải lại số. */
 export const WEB_SETTINGS_KEY = queryKey(CARRIER_ACCOUNT_TOPIC, "web-settings");
@@ -140,24 +155,23 @@ function Row({
         {line}
       </div>
       {manage && (
-        <label className={locked || busy ? "sw is-off" : "sw"}>
-          <input
-            type="checkbox"
-            aria-label={`Hiện trên website: ${a.name}`}
-            checked={shown}
-            disabled={locked || busy}
-            onChange={(e) => {
-              onToggle(a, e.target.checked);
-            }}
-          />{" "}
-          Hiện trên website
-        </label>
+        <Switch
+          label="Hiện trên website"
+          ariaLabel={`Hiện trên website: ${a.name}`}
+          checked={shown}
+          disabled={locked || busy}
+          onChange={(on) => {
+            onToggle(a, on);
+          }}
+        />
       )}
       {manage && shown && (
         <div className="row">
-          <button
+          <ShadButton
+            variant="outline"
+            size="icon"
             type="button"
-            className="ibtn"
+            className="ibtn size-tap rounded-r border-rule bg-paper"
             aria-label={`Đưa ${a.name} lên`}
             disabled={first || busy}
             onClick={() => {
@@ -165,10 +179,12 @@ function Row({
             }}
           >
             ↑
-          </button>
-          <button
+          </ShadButton>
+          <ShadButton
+            variant="outline"
+            size="icon"
             type="button"
-            className="ibtn"
+            className="ibtn size-tap rounded-r border-rule bg-paper"
             aria-label={`Đưa ${a.name} xuống`}
             disabled={last || busy}
             onClick={() => {
@@ -176,7 +192,7 @@ function Row({
             }}
           >
             ↓
-          </button>
+          </ShadButton>
         </div>
       )}
     </div>
@@ -236,59 +252,30 @@ function SettingsForm({
   const disabled = busy;
   return (
     <div className="stack wc-form">
-      <fieldset className="stack-sm">
-        <legend className="label">Hãng chọn sẵn ở bước đặt hàng</legend>
-        <div className="radios">
-          <label className="check">
-            <input
-              type="radio"
-              name="web-preferred"
-              checked={f.preferred === ""}
-              disabled={disabled}
-              onChange={() => {
-                edit({ preferred: "" });
-              }}
-            />
-            Không chọn sẵn (website chọn hãng rẻ nhất)
-          </label>
-          {choices.map((a) => (
-            <label key={a.id} className="check">
-              <input
-                type="radio"
-                name="web-preferred"
-                checked={f.preferred === a.id}
-                disabled={disabled}
-                onChange={() => {
-                  edit({ preferred: a.id });
-                }}
-              />
-              {a.name}
-            </label>
-          ))}
-        </div>
-        {errs.preferred === undefined ? (
-          <p className="hint">
-            Chỉ chọn được hãng đang hiện trên website. Hãng chọn sẵn đứng đầu và được tích trước; khách vẫn đổi được.
-          </p>
-        ) : (
-          <p className="hint err-text">{errs.preferred}</p>
-        )}
-      </fieldset>
+      <RadioGroup
+        legend="Hãng chọn sẵn ở bước đặt hàng"
+        value={f.preferred}
+        disabled={disabled}
+        onChange={(preferred) => {
+          edit({ preferred });
+        }}
+        options={[
+          { value: "", label: "Không chọn sẵn (website chọn hãng rẻ nhất)" },
+          ...choices.map((a) => ({ value: a.id, label: a.name })),
+        ]}
+      />
       <fieldset className="stack-sm">
         <legend className="label">Phí dự phòng</legend>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={f.useFallback}
-            disabled={disabled}
-            onChange={(e) => {
-              edit({ useFallback: e.target.checked });
-            }}
-          />
-          Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM
-        </label>
+        <Checkbox
+          label="Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM"
+          checked={f.useFallback}
+          disabled={disabled}
+          onChange={(v) => {
+            edit({ useFallback: v });
+          }}
+        />
         <div className="unit">
-          <input
+          <Input
             className="input"
             inputMode="numeric"
             placeholder="30.000"
@@ -479,19 +466,21 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
       {settings.isError && <Notice tone="err">{errorMessage(settings.error)}</Notice>}
       {settings.isPending && <p className="muted">Đang tải…</p>}
       {data !== undefined && noActive && (
-        <div className="empty">
-          <h2>Chưa có tài khoản hãng nào hoạt động</h2>
-          <p className="muted">Website chưa có hãng để khách chọn. Thêm và kiểm tra tài khoản ở Kết nối vận chuyển.</p>
-          <Button variant="secondary" to="/settings/carriers">
-            Kết nối vận chuyển ›
-          </Button>
-        </div>
+        <EmptyState
+          title="Chưa có tài khoản hãng nào hoạt động"
+          text="Website chưa có hãng để khách chọn. Thêm và kiểm tra tài khoản ở Kết nối vận chuyển."
+          extra={
+            <Button variant="secondary" to="/settings/carriers">
+              Kết nối vận chuyển <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
+            </Button>
+          }
+        />
       )}
       {data !== undefined && !noActive && (
         <>
           <Readiness carrier={ready.carrier} fallback={ready.fallback} />
           <div className="wc-cols">
-            <div className="card webcar-card">
+            <Card className="webcar-card">
               <div className="row-between">
                 <div>
                   <h2>Hãng khách thấy</h2>
@@ -539,11 +528,11 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
                   nếu không khách không đặt được hàng trên website.
                 </Notice>
               )}
-            </div>
-            <div className="card webcar-card">
+            </Card>
+            <Card className="webcar-card">
               <h2>Khi khách đặt hàng</h2>
               {settingsForm}
-            </div>
+            </Card>
           </div>
         </>
       )}
@@ -586,7 +575,11 @@ export function WebCarriersPage() {
         title="Hãng trên web"
         crumbs={[{ label: "Website" }, { label: "Hãng trên web" }]}
         meta="Thứ tự là thứ tự khách thấy ở bước đặt hàng."
-        actions={<Button to="/settings/carriers">Kết nối vận chuyển ›</Button>}
+        actions={
+          <Button to="/settings/carriers">
+            Kết nối vận chuyển <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
+          </Button>
+        }
       />
       {body}
     </Stack>

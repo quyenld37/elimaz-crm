@@ -2,9 +2,9 @@
 // Khung điều hướng K1 (Task 577, mockup docs/mockups/ux-2911): menu 12 mục có biểu tượng và số, mục mở xuống, Cài đặt gom,
 // ⌘K, nút + Lên đơn, thanh dưới điện thoại, Tổng quan là trang mở đầu; thanh trên và menu trượt; trang không có quyền.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Grant } from "../api";
 import type { Screen } from "../app/nav";
 import { AppRoutes, TEXT_EMPTY_HOME, TEXT_FORBIDDEN, TEXT_NOT_FOUND } from "../app/router";
@@ -386,24 +386,38 @@ describe("băng mất mạng", () => {
 });
 
 describe("thanh trên và menu trượt (điện thoại)", () => {
+  // Sidebar của shadcn thành tấm trượt (Sheet) dưới 768px (Task 704).
+  const wide = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = wide;
+  });
+
   it("thanh trên có tên màn đang mở", () => {
     renderAt("/kho/ton", [grant("inventory.read")]);
     expect(screen.getByRole("banner").textContent).toContain("Tồn kho");
   });
 
-  it("☰ mở menu, Escape đóng và trả focus về nút", () => {
+  it("☰ mở menu, Escape đóng và trả focus về nút", async () => {
     renderAt("/san-pham", [grant("catalog.read")]);
     const btn = screen.getByRole("button", { name: "Mở menu" });
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(btn);
     expect(btn.getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelector(".app")?.classList.contains("nav-open")).toBe(true);
-    expect(screen.getByRole("main").hasAttribute("inert")).toBe(true);
-    expect(document.activeElement?.closest("nav")).toBe(nav());
-    fireEvent.keyDown(document, { key: "Escape" });
+    // Menu mở (Sheet của shadcn, hộp modal): phần trang sau ẩn với trình đọc màn hình, nên hỏi kèm hidden.
+    expect(screen.getByRole("main", { hidden: true }).hasAttribute("inert")).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement?.closest("nav")).toBe(nav());
+    });
+    fireEvent.keyDown(document.activeElement ?? document, { key: "Escape" });
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByRole("main").hasAttribute("inert")).toBe(false);
-    expect(document.activeElement).toBe(btn);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(btn);
+    });
   });
 
   it("bấm một mục trong menu → đi tới màn đó và đóng menu", () => {
@@ -416,11 +430,19 @@ describe("thanh trên và menu trượt (điện thoại)", () => {
     expect(screen.getByRole("button", { name: "Mở menu" }).getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("bấm nền mờ → đóng menu", () => {
+  it("bấm nền mờ → đóng menu", async () => {
     renderAt("/san-pham", [grant("catalog.read")]);
     fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Đóng menu" }));
-    expect(screen.getByRole("button", { name: "Mở menu" }).getAttribute("aria-expanded")).toBe("false");
+    // Radix nghe "bấm ra ngoài" sau một nhịp kể từ lúc mở.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const scrim = document.querySelector("[data-slot=sheet-overlay]");
+    if (scrim === null) throw new Error("không có nền mờ");
+    fireEvent.click(scrim);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Mở menu", hidden: true }).getAttribute("aria-expanded")).toBe("false");
+    });
   });
 
   it("nút tài khoản có chữ đầu của email và mở menu (ô người dùng ở cuối menu)", () => {
@@ -428,7 +450,7 @@ describe("thanh trên và menu trượt (điện thoại)", () => {
     const acc = screen.getByRole("button", { name: "Tài khoản lan@elimaz.vn" });
     expect(acc.textContent).toBe("L");
     fireEvent.click(acc);
-    expect(screen.getByRole("button", { name: "Mở menu" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Mở menu", hidden: true }).getAttribute("aria-expanded")).toBe("true");
   });
 });
 

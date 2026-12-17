@@ -1,5 +1,5 @@
 /* Lớp riêng của màn Yêu cầu về đơn hàng, chép từ mockup đã duyệt: docs/mockups/m5/m5.css (dòng tin hai phía), khối
-   <style> của order-requests.html, .imgs/.img-tile/.img-ph/.img-b của docs/mockups/m1/m1.css (products.css có bản
+   \3c style> của order-requests.html, .imgs/.img-tile/.img-ph/.img-b của docs/mockups/m1/m1.css (products.css có bản
    riêng gắn với kéo thả ảnh sản phẩm). Thanh nhãn, .kv, .tl nạp từ ../don/don.css. Chỉ biến có sẵn của styles.css:
    không màu, cỡ chữ, bo góc mới. Không có gì chỉ hiện khi rê chuột. */
 
@@ -157,7 +157,6 @@
 }
 .rq-detail .cols > *,
 .rq-detail .stack > *,
-.rq-detail .page-h > *,
 .rq-detail .row > *,
 .rq-detail .msg-h > * {
   min-width: 0;
@@ -166,19 +165,7 @@
 .rq-detail .msgs {
   grid-template-columns: minmax(0, 1fr);
 }
-.rq-detail .page-h .grow {
-  flex: 1 1 280px;
-}
 /* Nút "Mở đơn <mã>" mã dài: cắt "…" trong khung, không đẩy trang rộng ra. */
-.rq-detail .page-h .ui-btn {
-  max-width: 100%;
-}
-.rq-detail .page-h .ui-btn-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* Bảng trong chi tiết yêu cầu giữ cách ngắt chữ của bảng (cuộn trong khung), không bị ép hẹp cột. */
 .rq-detail .ui-dt-scroll {
   overflow-wrap: normal;

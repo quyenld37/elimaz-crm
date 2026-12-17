@@ -7,8 +7,9 @@ import { listConversationTags, type ConversationTag } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useTagWrite } from "../tagWrite";
 import { queryKey } from "../../../app/queryClient";
-import { tagClass } from "../inboxRules";
+import { tagDotClass } from "../TagDot";
 import { detailKey } from "./messageWrites";
+import { cn, ToggleChip } from "../../../ui";
 
 export interface TagBarProps {
   conversationId: string;
@@ -31,15 +32,18 @@ export function TagBar({ conversationId, tags }: TagBarProps) {
   const more = sorted.length - items.length;
   const has = new Set(tags.map((t) => t.id));
   return (
-    <div className="tagbar" role="group" aria-label="Gắn nhãn nhanh">
+    <div
+      className="flex flex-none items-center gap-1.5 overflow-x-auto border-t border-rule px-4 py-2 [scrollbar-width:none]"
+      role="group"
+      aria-label="Gắn nhãn nhanh"
+    >
       {items.map((t) => {
         const on = has.has(t.id);
         return (
-          <button
+          <ToggleChip
             key={t.id}
-            type="button"
-            className={on ? `${tagClass(t.color)} tagbar-on` : `${tagClass(t.color)} tagbar-off`}
-            aria-pressed={on}
+            className="h-7 flex-none gap-1.5 px-2.5 text-xs font-semibold text-ink data-[state=on]:font-semibold"
+            pressed={on}
             disabled={write.pending}
             onClick={() => {
               void write.run({ tagId: t.id, on: !on }).then((r) => {
@@ -47,13 +51,16 @@ export function TagBar({ conversationId, tags }: TagBarProps) {
               });
             }}
           >
+            <span aria-hidden="true" className={cn("size-1.5 rounded-full", tagDotClass(t.color))} />
             {t.name}
-          </button>
+          </ToggleChip>
         );
       })}
-      {more > 0 && <span className="small muted tagbar-more">{`+${String(more)} nhãn ở tab Thông tin`}</span>}
+      {more > 0 && (
+        <span className="flex-none text-xs whitespace-nowrap text-muted-foreground">{`+${String(more)} nhãn ở tab Thông tin`}</span>
+      )}
       {write.message !== null && (
-        <span className="err-text small" role="alert">
+        <span className="flex-none text-xs text-danger-text" role="alert">
           {write.message}
         </span>
       )}

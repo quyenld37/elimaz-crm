@@ -18,7 +18,7 @@ import { StockExportMenu } from "./StockExportMenu";
 import { ReportsPage } from "./ReportsLayout";
 import { PagedReport } from "./PagedReport";
 import { ReloadButton, ReportBanners } from "./ReportBanners";
-import { DateField, Notice, Segmented, type DataColumn } from "../../ui";
+import { DateField, Notice, Segmented, type DataColumn, Tip } from "../../ui";
 import { clockTime, count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseStock } from "./inventoryData";
 import { isDay, vnToday } from "./period";
@@ -66,9 +66,9 @@ const COLUMNS: readonly DataColumn<InventoryStockRow>[] = [
     truncate: true,
     phone: "meta",
     cell: (r) => (
-      <span className="nm is-wide" title={r.productName}>
-        {r.productName}
-      </span>
+      <Tip text={r.productName}>
+        <span className="nm is-wide">{r.productName}</span>
+      </Tip>
     ),
   },
   { key: "Màu / size", header: "Màu / size", phone: "meta", cell: (r) => `${r.color} / ${r.size}` },

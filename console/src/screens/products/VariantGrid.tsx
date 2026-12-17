@@ -6,19 +6,24 @@
 // 16/12 (mockup docs/mockups/ux-1612/san-pham.html, chủ shop duyệt): thẻ "Giá và tồn" lên đầu; biến thể nhóm theo màu
 // (một bảng mỗi màu, dời chỉ trong màu); cột Lãi gộp tự tính, cột Tồn chỉ đọc (sửa ở Kho để sổ kho đúng); barcode sửa
 // trong menu ⋯; "Đặt cùng lúc" giá bán, giá nhập cho cả mẫu hay một màu; khung báo biến thể chưa có giá nhập.
+import { XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import type { VariantStatus } from "../../api";
 import {
   ActionMenu,
   Button,
+  type DataColumn,
   DataTable,
   FormDialog,
+  Input,
   Notice,
-  Select,
-  TextField,
-  type DataColumn,
   type RowDrag,
+  Select,
+  ShadButton,
+  TextField,
+  Card,
+  Tip,
 } from "../../ui";
 import {
   addOption,
@@ -84,24 +89,28 @@ function OptionEditor({
       <span className="label">{kind === "color" ? "Màu" : "Size"}</span>
       <div className="opt-row">
         {list.map((v) => (
-          <span className="ui-chip ui-chip-soft v-tag" key={v} title={v}>
-            <span className="tag-t">{v}</span>
-            {!readOnly && canRemoveOption(draft, kind, v) && (
-              <button
-                type="button"
-                className="ui-chip-x"
-                aria-label={`Bỏ ${word} ${v}`}
-                onClick={() => {
-                  onChange(removeOption(draft, kind, v));
-                }}
-              >
-                ×
-              </button>
-            )}
-          </span>
+          <Tip text={v}>
+            <span className="ui-chip ui-chip-soft v-tag" key={v}>
+              <span className="tag-t">{v}</span>
+              {!readOnly && canRemoveOption(draft, kind, v) && (
+                <ShadButton
+                  variant="ghost"
+                  size="icon-xs"
+                  type="button"
+                  className="ui-chip-x"
+                  aria-label={`Bỏ ${word} ${v}`}
+                  onClick={() => {
+                    onChange(removeOption(draft, kind, v));
+                  }}
+                >
+                  <XIcon aria-hidden="true" />
+                </ShadButton>
+              )}
+            </span>
+          </Tip>
         ))}
         {!readOnly && (
-          <input
+          <Input
             className="input"
             placeholder={`Thêm ${word}`}
             aria-label={`Thêm ${word}`}
@@ -139,7 +148,7 @@ function Cell({
   onChange: (v: string) => void;
 }) {
   const input = (
-    <input
+    <Input
       className={`input${numeric === true ? " num" : ""}${error === undefined ? "" : " is-err"}`}
       aria-label={`${label} của ${name}`}
       aria-invalid={error === undefined ? undefined : true}
@@ -184,9 +193,16 @@ function Grip({ name, o }: { name: string; o: RowOrder }) {
     o.onMove(o.index + (e.key === "ArrowUp" ? -1 : 1), true);
   };
   return (
-    <button type="button" className="ibtn v-grip" aria-label={`Kéo để dời ${name}`} onKeyDown={onKey}>
+    <ShadButton
+      variant="outline"
+      size="icon"
+      type="button"
+      className="ibtn v-grip size-tap rounded-r border-rule bg-paper"
+      aria-label={`Kéo để dời ${name}`}
+      onKeyDown={onKey}
+    >
       ⠿
-    </button>
+    </ShadButton>
   );
 }
 
@@ -215,23 +231,16 @@ function StatusCell({
 }) {
   if (row.id === undefined) return <span className="small muted">Mới, chưa lưu</span>;
   return (
-    <span className="select-wrap">
-      <select
-        aria-label={`Trạng thái của ${name}`}
-        value={row.status}
-        disabled={readOnly}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === "active" || v === "discontinued") onPatch({ status: v });
-        }}
-      >
-        {(["active", "discontinued"] as const).map((s) => (
-          <option key={s} value={s}>
-            {VARIANT_STATUS[s]}
-          </option>
-        ))}
-      </select>
-    </span>
+    <Select
+      label={`Trạng thái của ${name}`}
+      hideLabel
+      disabled={readOnly}
+      value={row.status}
+      onChange={(v) => {
+        if (v === "active" || v === "discontinued") onPatch({ status: v });
+      }}
+      options={(["active", "discontinued"] as const).map((s) => ({ value: s, label: VARIANT_STATUS[s] }))}
+    />
   );
 }
 
@@ -363,12 +372,12 @@ export function VariantGrid({
           <span className="v-var">
             <Grip name={nameOf(r)} o={orderOf(r, rows)} />
             <span className="v-var-t">
-              <span className="v-name" title={nameOf(r)}>
-                {r.size}
-              </span>
-              <span className="v-sku-t" title={r.sku}>
-                {r.sku === "" ? "Chưa có SKU" : r.sku}
-              </span>
+              <Tip text={nameOf(r)}>
+                <span className="v-name">{r.size}</span>
+              </Tip>
+              <Tip text={r.sku}>
+                <span className="v-sku-t">{r.sku === "" ? "Chưa có SKU" : r.sku}</span>
+              </Tip>
               {e?.sku !== undefined && (
                 <span className="field-err" aria-invalid="true">
                   SKU: {e.sku}
@@ -408,9 +417,9 @@ export function VariantGrid({
       cell: (r) => {
         const m = marginPct(r.price, r.costPrice);
         return m === null ? (
-          <span className="muted" title="Chưa đủ giá bán, giá nhập">
-            —
-          </span>
+          <Tip text={"Chưa đủ giá bán, giá nhập"}>
+            <span className="muted">—</span>
+          </Tip>
         ) : (
           <span className={m < 0 ? "v-loss" : "v-margin"}>{NUM.format(m)}%</span>
         );
@@ -429,9 +438,9 @@ export function VariantGrid({
               return n === undefined ? (
                 <span className="muted">—</span>
               ) : (
-                <span className={n <= 0 ? "v-out" : undefined} title="Có thể bán, cộng các kho">
-                  {NUM.format(n)}
-                </span>
+                <Tip text={"Có thể bán, cộng các kho"}>
+                  <span className={n <= 0 ? "v-out" : undefined}>{NUM.format(n)}</span>
+                </Tip>
               );
             },
           },
@@ -529,7 +538,7 @@ export function VariantGrid({
   const editing = codeOf === null ? undefined : draft.rows.find((r) => r.key === codeOf.key);
   const codeLabel = codeOf?.field === "sku" ? "SKU" : "Barcode";
   return (
-    <div className="card v-card p-card">
+    <Card className="v-card p-card">
       <div className="row-between">
         <h2>Giá và tồn</h2>
         <span className="v-head-r">
@@ -576,7 +585,9 @@ export function VariantGrid({
             return (
               <section className="v-group" key={g.color} aria-label={`Màu ${g.color}`}>
                 <div className="v-group-h">
-                  <b title={g.color}>{g.color}</b>
+                  <Tip text={g.color}>
+                    <b>{g.color}</b>
+                  </Tip>
                   <span className="small muted">
                     {NUM.format(g.rows.length)} biến thể{sum === null ? "" : ` · tồn ${NUM.format(sum)}`}
                   </span>
@@ -639,6 +650,6 @@ export function VariantGrid({
           }}
         />
       </FormDialog>
-    </div>
+    </Card>
   );
 }

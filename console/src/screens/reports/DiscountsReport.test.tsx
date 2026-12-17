@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Báo cáo chiết khấu /bao-cao/chiet-khau (Task 578): số do máy chủ trả (tỷ lệ làm tròn xuống), chiến dịch đã xóa, tên
 // dài, kỳ rỗng, dạng kết quả lạ, lỗi máy chủ, xuất Excel.
@@ -41,7 +42,7 @@ describe("DiscountsReport", () => {
     renderSales(fakeSales({ discounts: { ...DISCOUNTS, rows } }), PATH);
     await screen.findByRole("table", { name: "Chiết khấu" });
     expect(table().getByText("Chiến dịch đã xóa")).toBeTruthy();
-    const nm = table().getByTitle(long);
+    const nm = findTip(long, screen.getByRole("table", { name: "Chiết khấu" }));
     expect(nm.className).toContain("nm");
     expect(nm.closest(".ui-dt-scroll")).not.toBeNull();
   });

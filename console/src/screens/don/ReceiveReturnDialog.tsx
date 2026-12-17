@@ -2,10 +2,11 @@
 // tình trạng cả dòng của M2): mỗi dòng ba ô Tốt / Hỏng / Thiếu; "Nhận vào kho" khóa tới khi tổng mỗi dòng bằng số trên
 // phiếu, kèm câu "Còn thiếu n món chưa phân loại". Hai cách hiện: hộp thoại (chi tiết đơn, ReturnsCard) và thẻ trên
 // trang Nhận hàng hoàn của kho (ReceiveReturnCard). Chỉ người có order.return.receive thấy (máy chủ vẫn chặn).
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { OrderItem, ReceiveReturnRequest, Return } from "../../api";
 import { formatMoney } from "../products/productRules";
-import { Button, Dialog, IconButton, Notice, Stack, StatusChip } from "../../ui";
+import { Button, Dialog, IconButton, Input, Notice, Stack, StatusChip, Card } from "../../ui";
 import {
   EMPTY_SPLIT,
   QTY_KEYS,
@@ -80,12 +81,12 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
                     <IconButton
                       size="sm"
                       label={`Giảm ${QTY_TEXT[k]} ${sku}`}
-                      icon="−"
+                      icon={<MinusIcon />}
                       onClick={() => {
                         step(it.orderItemId, k, -1);
                       }}
                     />
-                    <input
+                    <Input
                       className="input"
                       inputMode="numeric"
                       aria-label={`${QTY_TEXT[k]} ${sku}`}
@@ -98,7 +99,7 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
                     <IconButton
                       size="sm"
                       label={`Tăng ${QTY_TEXT[k]} ${sku}`}
-                      icon="+"
+                      icon={<PlusIcon />}
                       onClick={() => {
                         step(it.orderItemId, k, 1);
                       }}
@@ -180,7 +181,7 @@ export interface ReceiveReturnCardProps extends ReceiveReturnProps {
 export function ReceiveReturnCard({ ret, items, pending, error, onReceive, sub }: ReceiveReturnCardProps) {
   const form = useReceiveForm({ ret, items });
   return (
-    <section className="card" aria-label={`Nhận hàng hoàn · ${ret.code}`}>
+    <Card as="section" aria-label={`Nhận hàng hoàn · ${ret.code}`}>
       <div className="row-between">
         <h2>{`Nhận hàng hoàn · ${ret.code}`}</h2>
         <StatusChip tone="new">Chờ nhận</StatusChip>
@@ -198,6 +199,6 @@ export function ReceiveReturnCard({ ret, items, pending, error, onReceive, sub }
       >
         Nhận vào kho
       </Button>
-    </section>
+    </Card>
   );
 }

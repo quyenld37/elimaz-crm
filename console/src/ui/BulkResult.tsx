@@ -2,6 +2,7 @@
 // đơn. 1 đơn chưa làm được."), rồi từng mục chưa được: mã (bấm mở mục đó) và lý do. Mục `pending` là "chưa rõ kết
 // quả" (máy chủ còn tra lại), đếm riêng. Màn tự cập nhật danh sách sau khi làm, nên khung không bảo người dùng tải lại.
 // Khi nào không dùng: việc một mục (dùng toast hoặc Notice trong khung làm việc).
+import { cn } from "./cn";
 import { Button } from "./Button";
 
 export interface BulkProblem {
@@ -37,17 +38,23 @@ export function BulkResult({ done, noun, problems, onOpen, onClose }: BulkResult
     .filter((x) => x !== "")
     .join(" ");
   return (
-    <div className={problems.length === 0 ? "ui-bres ui-bres-ok" : "ui-bres ui-bres-warn"} role="status">
-      <div className="ui-bres-h">
+    <div
+      className={cn(
+        "ui-bres grid gap-2 rounded-box border border-rule px-4 py-3 text-base",
+        problems.length === 0 ? "ui-bres-ok bg-success-soft" : "ui-bres-warn bg-warn-soft",
+      )}
+      role="status"
+    >
+      <div className="ui-bres-h flex flex-wrap items-center gap-2 [&>.ui-btn]:ml-auto">
         <b>{summary}</b>
         <Button size="sm" variant="text" onClick={onClose}>
           Đóng
         </Button>
       </div>
       {problems.length > 0 && (
-        <ul className="ui-bres-list">
+        <ul className="ui-bres-list m-0 grid list-none gap-1 p-0">
           {problems.map((p) => (
-            <li key={p.key}>
+            <li key={p.key} className="flex min-w-0 flex-wrap items-baseline gap-2 wrap-anywhere">
               {onOpen === undefined || p.general === true ? (
                 <b className="num">{p.code}</b>
               ) : (
@@ -61,7 +68,7 @@ export function BulkResult({ done, noun, problems, onOpen, onClose }: BulkResult
                   {p.code}
                 </Button>
               )}
-              <span className="small">{p.reason}</span>
+              <span className="text-small">{p.reason}</span>
             </li>
           ))}
         </ul>

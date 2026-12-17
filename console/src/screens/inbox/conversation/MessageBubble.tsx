@@ -15,7 +15,7 @@ import { CommentActions } from "./CommentActions";
 import { hiddenNote, isLong, thousands } from "./conversationRules";
 import { RevisionsPopover } from "./RevisionsPopover";
 import { SendStatus } from "./SendStatus";
-import { Button } from "../../../ui";
+import { Button, Chip } from "../../../ui";
 
 const hhmm = (iso: string) => shortTime(iso).split(" ")[0] ?? "";
 const dayMonth = (iso: string) => shortTime(iso).split(" ")[1] ?? "";
@@ -88,9 +88,9 @@ function OutBody({ m, ctx }: { m: ChatMessage; ctx: BubbleContext }) {
       {(m.quickReplies?.length ?? 0) > 0 && (
         <div className="lbs qr-out">
           {m.quickReplies?.map((q) => (
-            <span key={q.payload} className="chip chip-line qr-chip" title={q.title}>
+            <Chip key={q.payload} look="line" className="qr-chip" title={q.title}>
               {q.title}
-            </span>
+            </Chip>
           ))}
         </div>
       )}
@@ -196,14 +196,14 @@ export function MessageBubble({
             {m.isHidden && (
               <>
                 {" · "}
-                <span className="chip">Đã ẩn trên Page</span>
+                <Chip>Đã ẩn trên Page</Chip>
                 <span>{`· ${hiddenNote(m.hiddenReason)}trên Facebook chỉ người comment và bạn bè họ thấy, CRM vẫn hiện đủ`}</span>
               </>
             )}
             {m.editedCount > 0 && (
               <>
                 {" · "}
-                <span className="chip chip-line">Khách đã sửa</span>
+                <Chip look="line">Khách đã sửa</Chip>
                 <RevisionsPopover m={m} />
               </>
             )}

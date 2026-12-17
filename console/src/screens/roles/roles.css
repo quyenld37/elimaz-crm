@@ -1,14 +1,6 @@
-/* Lớp riêng của màn Vai trò, chép từ mockup đã duyệt (docs/mockups/m1/vai-tro.html khối <style>, m1.css .perm*). */
+/* Lớp riêng của màn Vai trò, chép từ mockup đã duyệt (docs/mockups/m1/vai-tro.html khối \3c style>, m1.css .perm*). */
 .perm .chip {
   margin-left: 4px;
-}
-.perm-g {
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
-  padding: var(--space-sm) var(--space-md) var(--space-md);
-}
-.perm-g > .row-between {
-  min-height: var(--tap);
 }
 .perm-list {
   display: grid;

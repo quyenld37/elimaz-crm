@@ -1,6 +1,7 @@
 // Nhãn của hội thoại (Task 176; mockup khung-ben-phai.html trạng thái A "nhan"; CH07 phía màn hình): nhãn đang gắn (màu
 // theo tagClass của Inbox) có nút gỡ "×" (removeConversationTag); "+ Thêm" mở danh sách nhãn chưa gắn, chọn → gắn
 // (addConversationTag). Gắn, gỡ cần conversation.reply trên Page (máy chủ kiểm); người chỉ xem thấy nhãn, không có nút.
+import { XIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { listConversationTags, type ConversationTag } from "../../../api";
@@ -8,7 +9,7 @@ import { errorMessage, unwrap } from "../../../app/errors";
 import { useTagWrite, type TagChange } from "../tagWrite";
 import { tagClass } from "../inboxRules";
 import { detailKey, tagsKey } from "./sidePanelData";
-import { Button } from "../../../ui";
+import { Button, ShadButton, SuggestList, SuggestOption } from "../../../ui";
 
 export interface TagPickerProps {
   conversationId: string;
@@ -58,17 +59,19 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
             <span key={t.id} className={canEdit ? `${tagClass(t.color)} lb-x` : tagClass(t.color)}>
               {t.name}
               {canEdit && (
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Gỡ nhãn ${t.name}`}
                   disabled={write.pending}
                   onClick={() => {
                     void change({ tagId: t.id, on: false });
                   }}
                 >
-                  ×
-                </button>
+                  <XIcon aria-hidden="true" />
+                </ShadButton>
               )}
             </span>
           ))}
@@ -83,14 +86,13 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
           )}
           {all.isSuccess && free.length === 0 && <p className="small muted">Đã gắn mọi nhãn của shop.</p>}
           {free.length > 0 && (
-            <ul className="pick" role="listbox" aria-label="Chọn nhãn">
+            <SuggestList className="pick" label="Chọn nhãn">
               {free.map((t) => (
-                <li
+                <SuggestOption
                   key={t.id}
-                  role="option"
-                  aria-selected={false}
-                  aria-label={t.name}
-                  className={tagClass(t.color)}
+                  selected={false}
+                  label={t.name}
+                  className={`w-auto ${tagClass(t.color)}`}
                   tabIndex={0}
                   onClick={() => {
                     if (!write.pending) void change({ tagId: t.id, on: true });
@@ -103,9 +105,9 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
                   }}
                 >
                   {t.name}
-                </li>
+                </SuggestOption>
               ))}
-            </ul>
+            </SuggestList>
           )}
         </>
       )}

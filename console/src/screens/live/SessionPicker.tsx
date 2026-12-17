@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { endLiveSessionManually, startLiveSessionManually, type ChannelAccount, type LiveSession } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionMenu, Button, Dialog, Notice, Select, confirm, type ActionMenuItem } from "../../ui";
+import { ActionMenu, type ActionMenuItem, Button, confirm, Dialog, Input, Notice, Select, Label } from "../../ui";
 import { hourMinute, sessionTitle } from "./liveRules";
 
 /** Khóa truy vấn danh sách phiên (không có chủ đề realtime riêng: resync 20 s tải lại). */
@@ -154,26 +154,15 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
         <Notice tone="ok">{`Đã thêm phiên ${sessionTitle(done)}. CRM mở luồng comment trong ít giây.`}</Notice>
       ) : (
         <>
-          <label className="field">
-            <span>Page</span>
-            <span className="select-wrap">
-              <select
-                value={pageId}
-                onChange={(e) => {
-                  setPicked(e.target.value);
-                }}
-              >
-                {pages.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </label>
-          <label className="field">
+          <Select
+            label="Page"
+            value={pageId}
+            onChange={setPicked}
+            options={pages.map((p) => ({ value: p.id, label: p.name }))}
+          />
+          <Label className="field">
             <span>Link hoặc mã video *</span>
-            <input
+            <Input
               className="input"
               placeholder="VD: https://facebook.com/page/videos/123456789"
               maxLength={500}
@@ -182,7 +171,7 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
                 setVideo(e.target.value);
               }}
             />
-          </label>
+          </Label>
           <p className="hint">Dùng khi CRM chưa tự nhận phiên. CRM lấy mã video từ link.</p>
           {write.message !== null && <p className="field-err">{write.message}</p>}
         </>

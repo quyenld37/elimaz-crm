@@ -20,6 +20,7 @@ import {
   task,
   taskId,
 } from "./opsTestkit";
+import { changeValue, findOption, optionsOf } from "../../ui/selectTestkit";
 
 beforeEach(() => {
   stubDialog();
@@ -30,7 +31,7 @@ afterEach(() => {
 });
 
 const rowOf = async (code: string) => {
-  const link = await screen.findByRole("link", { name: code });
+  const link = await screen.findByRole("link", { name: code, hidden: true });
   const row = link.closest<HTMLElement>("tr");
   if (row === null) throw new Error("không thấy dòng");
   return row;
@@ -130,7 +131,7 @@ describe("Cần gọi lại", () => {
     expect(within(dlg).getByText("Chọn kết quả cuộc gọi")).toBeTruthy();
     fireEvent.click(within(dlg).getByLabelText("Không nghe máy"));
     typeDateTime(within(dlg).getByLabelText("Gọi lại lúc"), "2026-11-23T15:00");
-    fireEvent.change(within(dlg).getByLabelText("Ghi chú"), { target: { value: "gọi lúc chiều" } });
+    changeValue(within(dlg).getByLabelText("Ghi chú"), "gọi lúc chiều");
     expect(saveBtn(dlg).disabled).toBe(false);
     fireEvent.click(saveBtn(dlg));
     await waitFor(() => {
@@ -214,13 +215,13 @@ describe("Cần gọi lại", () => {
     renderAt("/ops/callbacks");
     const dlg = await openDrawer("DH0001001");
     fireEvent.click(within(dlg).getByLabelText("Giao lại tới địa chỉ mới"));
-    fireEvent.change(await within(dlg).findByLabelText(/^Địa chỉ mới/), { target: { value: "Tầng 5, 89 Láng Hạ" } });
+    changeValue(await within(dlg).findByLabelText(/^Địa chỉ mới/), "Tầng 5, 89 Láng Hạ");
     const province = within(dlg).getByLabelText("Tỉnh *");
-    await within(province).findByRole("option", { name: "Hà Nội" });
-    fireEvent.change(province, { target: { value: "01" } });
+    await findOption(province, "Hà Nội");
+    changeValue(province, "01");
     const ward = within(dlg).getByLabelText("Xã/phường *");
     fireEvent.focus(ward);
-    fireEvent.change(ward, { target: { value: "Láng" } });
+    changeValue(ward, "Láng");
     fireEvent.click(await within(dlg).findByRole("option", { name: "Phường Láng Hạ" }));
     await waitFor(() => {
       expect(saveBtn(dlg).disabled).toBe(false);
@@ -265,11 +266,7 @@ describe("Cần gọi lại", () => {
     renderAt("/ops/callbacks");
     await rowOf("DH0001001");
     const select = screen.getByLabelText("Trạng thái");
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Đang mở", "Chưa xử lý", "Đang xử lý", "Đã xong"]);
+    expect(optionsOf(select).map((o) => o.textContent)).toEqual(["Đang mở", "Chưa xử lý", "Đang xử lý", "Đã xong"]);
     expect(screen.queryByRole("radio", { name: "Đang xử lý" })).toBeNull();
   });
 
@@ -301,11 +298,9 @@ describe("Cần gọi lại", () => {
     const dlg = (await screen.findAllByRole("dialog")).find((d) => within(d).queryByText("Giao việc cho người khác"));
     if (dlg === undefined) throw new Error("không thấy hộp giao việc");
     const select = await within(dlg).findByLabelText(/^Người nhận việc/);
-    const names = within(select)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
+    const names = optionsOf(select).map((o) => o.textContent);
     expect(names).toEqual(["Chọn nhân viên", "Trần Minh An"]);
-    fireEvent.change(select, { target: { value: AN } });
+    changeValue(select, AN);
     fireEvent.click(within(dlg).getByRole("button", { name: "Giao" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);

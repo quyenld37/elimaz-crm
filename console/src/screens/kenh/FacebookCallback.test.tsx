@@ -7,6 +7,7 @@ import { newFake, stubDialog, stubKenh, type KenhFake } from "./kenhTestkit";
 import type { FacebookPageOption } from "../../api";
 import { SLOW_MS, TEXT_NO_CODE } from "./FacebookCallback";
 import { screens } from "./route";
+import { isChecked } from "../../ui/selectTestkit";
 
 const CALLBACK = "/settings/channels/facebook/callback";
 const SESSION = "0195f3b2-0000-7000-8000-0000000a0099";
@@ -111,7 +112,8 @@ it("hộp chọn Page: thẻ có tên, loại Page, ID; Page thiếu quyền x�
   });
   const c = fake.writes.find((w) => w.path === "/api/v1/channels/facebook/pages");
   expect(c?.body).toEqual({ pageId: "100000000000004", sessionId: SESSION });
-  expect(router.state.location.state).toMatchObject({ connected: { name: expect.any(String) as unknown } });
+  // Kênh kết nối đọc `state.connected` rồi xóa ngay (ChannelsPage); bằng chứng state tới nơi là băng "Đã nối …".
+  expect(await screen.findByText(/^Đã nối .* · đang chỉ xem$/u)).toBeTruthy();
 });
 
 it("chỉ có một Page dùng được → chọn sẵn", async () => {
@@ -121,7 +123,7 @@ it("chỉ có một Page dùng được → chọn sẵn", async () => {
   });
   open("?code=abc&state=xyz");
   const dlg = await picker();
-  expect(radio(dlg, /^ELIMAZ$/)).toHaveProperty("checked", true);
+  expect(isChecked(radio(dlg, /^ELIMAZ$/))).toBe(true);
   expect(within(dlg).getByRole("button", { name: "Kết nối ELIMAZ" })).toHaveProperty("disabled", false);
 });
 

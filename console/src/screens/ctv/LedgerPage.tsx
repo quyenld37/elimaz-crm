@@ -34,6 +34,7 @@ import {
   formatPercentBp,
   type DataColumn,
   type DataTableMore,
+  Tip,
 } from "../../ui";
 import { ActionDialog, needText } from "./ActionDialog";
 import { Card } from "./Card";
@@ -143,7 +144,16 @@ function CommissionDrawer({ id, onClose }: { id: string; onClose: () => void }) 
 
 const COMMISSION_COLUMNS: readonly DataColumn<Commission>[] = [
   { key: "order", header: "Đơn", phone: "title", cell: (c) => <span className="num bold">{c.orderCode}</span> },
-  { key: "aff", header: "CTV", phone: "meta", cell: (c) => <span title={c.affiliateName}>{c.affiliateCode}</span> },
+  {
+    key: "aff",
+    header: "CTV",
+    phone: "meta",
+    cell: (c) => (
+      <Tip text={c.affiliateName}>
+        <span>{c.affiliateCode}</span>
+      </Tip>
+    ),
+  },
   {
     key: "prod",
     header: "Sản phẩm",
@@ -339,7 +349,16 @@ function Held() {
         </Link>
       ),
     },
-    { key: "aff", header: "CTV", phone: "meta", cell: (a) => <span title={a.affiliateName}>{a.affiliateCode}</span> },
+    {
+      key: "aff",
+      header: "CTV",
+      phone: "meta",
+      cell: (a) => (
+        <Tip text={a.affiliateName}>
+          <span>{a.affiliateCode}</span>
+        </Tip>
+      ),
+    },
     { key: "src", header: "Nguồn", phone: "hide", cell: (a) => SOURCE_LABEL[a.sourceType] },
     { key: "why", header: "Vì sao giữ", grow: true, phone: "hide", cell: (a) => heldReason(a.reviewReason) },
     {

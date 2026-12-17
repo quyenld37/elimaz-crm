@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Quà sinh nhật (mockup docs/mockups/ux-1612 chốt 16/12; kế hoạch M5 Task 209 + Task 450): dòng cài đặt (lượt chạy
 // cuối, Đổi cài đặt, Chạy ngay… có hộp xác nhận), số tổng, khối Cần nhắn tay (chép mã, chép tin, mở Zalo, Đã nhắn),
@@ -152,7 +153,7 @@ describe("Đầu trang", () => {
     renderAt(PATH);
     await row(/Nguyễn Thị Lan/);
     expect(screen.queryByRole("button", { name: "Chạy ngay…" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "✓ Đã nhắn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Đã nhắn" })).toBeNull();
     expect(screen.getByText(/Bạn chỉ xem được/)).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /Chép tin/ })).toHaveLength(4);
   });
@@ -192,12 +193,12 @@ describe("Cần nhắn tay", () => {
     expect(lan.textContent).toContain("khách chưa đồng ý nhận Zalo, email");
     expect(
       within(lan)
-        .getByRole("link", { name: /Mở Zalo ↗/ })
+        .getByRole("link", { name: /Mở Zalo/ })
         .getAttribute("href"),
     ).toBe("https://zalo.me/0912345678");
     expect((await row(/Khách số 0/)).textContent).toContain("hôm nay");
     expect((await row(/Khách số -2/)).textContent).toContain("đã qua 2 ngày");
-    expect(screen.getByText(LONG_NAME).getAttribute("title")).toBe(LONG_NAME);
+    expect(tipOf(screen.getByText(LONG_NAME))).toBe(LONG_NAME);
     expect(within(screen.getByTestId("bg-todo")).getByText("4")).toBeTruthy();
     expect(document.body.textContent).not.toContain("0912345678");
   });
@@ -227,14 +228,14 @@ describe("Cần nhắn tay", () => {
   it("Đã nhắn một mã: gửi đúng mã, dòng biến mất; mã người khác đã ghi trước được báo riêng", async () => {
     renderAt(PATH);
     const lan = await row(/Nguyễn Thị Lan/);
-    fireEvent.click(within(lan).getByRole("button", { name: "✓ Đã nhắn" }));
+    fireEvent.click(within(lan).getByRole("button", { name: "Đã nhắn" }));
     expect(await screen.findByText("Đã ghi đã nhắn 1 mã.")).toBeTruthy();
     expect(fake.writes[0]).toMatchObject({ path: "/api/v1/birthday-gifts/messaged", body: { codes: ["SN4E1C95"] } });
     await waitFor(() => {
       expect(screen.queryByRole("listitem", { name: /Nguyễn Thị Lan/ })).toBeNull();
     });
     fake.replies.push({ status: 200, body: { marked: [] } });
-    fireEvent.click(within(await row(/Khách số 0/)).getByRole("button", { name: "✓ Đã nhắn" }));
+    fireEvent.click(within(await row(/Khách số 0/)).getByRole("button", { name: "Đã nhắn" }));
     expect(await screen.findByText("Mã này đã được ghi đã nhắn trước đó.")).toBeTruthy();
   });
 

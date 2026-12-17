@@ -2,11 +2,12 @@
 // Màn Kiểm kho (kế hoạch M1 Task 329): phần không có trong e2e (e2e/stocktake.phone.spec.ts): ô chọn kho chỉ có kho
 // đang hoạt động mà người dùng được đếm (theo phạm vi quyền), không kho nào → câu báo; phiên không có → câu lỗi.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Grant, Me, StocktakeSummary, Warehouse } from "../../api";
 import { StocktakeSession, StocktakeStart, TEXT_NO_COUNT_WAREHOUSE, diffText } from "./Stocktake";
+import { changeValue, optionsOf } from "../../ui/selectTestkit";
 
 const A = "0195f3b2-0000-7000-8000-00000000a001";
 const B = "0195f3b2-0000-7000-8000-00000000a002";
@@ -80,9 +81,7 @@ function renderAt(path: string) {
 async function warehouseOptions() {
   renderAt("/kho/kiem-kho");
   const select = await screen.findByRole("combobox", { name: "Kho" });
-  return within(select)
-    .getAllByRole("option")
-    .map((o) => o.textContent);
+  return optionsOf(select).map((o) => o.textContent);
 }
 
 describe("StocktakeStart", () => {
@@ -107,7 +106,7 @@ describe("StocktakeStart", () => {
     ];
     expect(await warehouseOptions()).toEqual(["Kho chính", "Kho phụ"]);
     expect(screen.queryByRole("link", { name: "Mở sổ kho này" })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Kho" }), { target: { value: B } });
+    changeValue(screen.getByRole("combobox", { name: "Kho" }), B);
     expect(screen.getByRole("link", { name: "Mở sổ kho này" }).getAttribute("href")).toBe(`/kho/mo-so?kho=${B}`);
   });
 

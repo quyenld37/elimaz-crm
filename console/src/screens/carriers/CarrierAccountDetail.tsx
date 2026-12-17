@@ -4,14 +4,19 @@
 // theo báo hiệu; URL webhook chỉ máy chủ trả cho quyền manage; người chỉ có quyền xem thấy bảng đọc.
 import {
   Button,
+  Checkbox,
   Dialog,
+  Input,
   LoadingState,
-  Notice,
   NotFoundState,
+  Notice,
   PageHeader,
+  Select,
   Stack,
   StatusChip,
   type Tone,
+  Card,
+  Label,
 } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -33,7 +38,17 @@ import { CredentialsDialog } from "./CredentialsDialog";
 import { LocationsPanel } from "./LocationsPanel";
 import { PickupPanel } from "./PickupPanel";
 import { accountsKey, useAccounts, usePendingChecks, useSendCheck, useWarehouses } from "./carrierData";
-import { ENV_TEXT, carrierName, accountChip, isChecking, lastCheckCell, parseWebSort, webText } from "./carrierRules";
+import {
+  accountChip,
+  carrierName,
+  ENV_TEXT,
+  ENVIRONMENT_OPTIONS,
+  HANDOVER_OPTIONS,
+  isChecking,
+  lastCheckCell,
+  parseWebSort,
+  webText,
+} from "./carrierRules";
 import "./carriers.css";
 
 const TEXT_CONFLICT = "Tài khoản vừa được người khác sửa — tải lại";
@@ -122,12 +137,12 @@ function EditCard({ a }: { a: CarrierAccount }) {
   };
   const whName = warehouses.nameOf(d.warehouseId) || "kho này";
   return (
-    <section className="card" aria-label="Thông tin tài khoản">
+    <Card as="section" aria-label="Thông tin tài khoản">
       <h2>Thông tin tài khoản</h2>
       <div className="grid-f">
-        <label className="field">
+        <Label className="field">
           <span>Tên tài khoản *</span>
-          <input
+          <Input
             className={nameErr ? "input is-err" : "input"}
             maxLength={120}
             value={d.name}
@@ -136,64 +151,41 @@ function EditCard({ a }: { a: CarrierAccount }) {
             }}
           />
           {nameErr && <span className="field-err">Nhập tên tài khoản</span>}
-        </label>
+        </Label>
         {a.mode === "api" && (
-          <label className="field">
-            <span>Môi trường</span>
-            <span className="select-wrap">
-              <select
-                value={d.environment}
-                onChange={(e) => {
-                  set({ environment: e.target.value === "sandbox" ? "sandbox" : "production" });
-                }}
-              >
-                <option value="production">Thật (production)</option>
-                <option value="sandbox">Thử (sandbox)</option>
-              </select>
-            </span>
-          </label>
+          <Select
+            label="Môi trường"
+            value={d.environment}
+            onChange={(v) => {
+              set({ environment: v === "sandbox" ? "sandbox" : "production" });
+            }}
+            options={ENVIRONMENT_OPTIONS}
+          />
         )}
-        <label className="field">
-          <span>Kho gửi hàng</span>
-          <span className="select-wrap">
-            <select
-              value={d.warehouseId}
-              onChange={(e) => {
-                set({ warehouseId: e.target.value });
-              }}
-            >
-              {warehouses.items.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
+        <Select
+          label="Kho gửi hàng"
+          value={d.warehouseId}
+          onChange={(v) => {
+            set({ warehouseId: v });
+          }}
+          options={warehouses.items.map((w) => ({ value: w.id, label: w.name }))}
+        />
         {a.mode === "api" && (
-          <label className="field">
-            <span>Giao hàng cho hãng</span>
-            <span className="select-wrap">
-              <select
-                aria-label="Giao hàng cho hãng"
-                value={d.handover}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  set({ handover: v === "pickup" || v === "dropoff" ? v : "" });
-                }}
-              >
-                {a.carrierKey !== "spx" && <option value="">Theo mặc định của hãng</option>}
-                <option value="pickup">Hãng tới kho lấy</option>
-                <option value="dropoff">Shop mang ra bưu cục</option>
-              </select>
-            </span>
-            {a.carrierKey === "spx" && <span className="hint">Mặc định của shop.</span>}
-          </label>
+          <Select
+            label="Giao hàng cho hãng"
+            {...(a.carrierKey === "spx" ? { hint: "Mặc định của shop." } : { placeholder: "Theo mặc định của hãng" })}
+            // SPX không có "theo mặc định": chưa chọn thì hãng tới kho lấy, ô hiện đúng như vậy.
+            value={a.carrierKey === "spx" && d.handover === "" ? "pickup" : d.handover}
+            onChange={(v) => {
+              set({ handover: v === "pickup" || v === "dropoff" ? v : "" });
+            }}
+            options={HANDOVER_OPTIONS}
+          />
         )}
         {a.mode === "api" && (
-          <label className="field">
+          <Label className="field">
             <span>Dịch vụ mặc định</span>
-            <input
+            <Input
               className="input"
               maxLength={64}
               value={d.defaultService}
@@ -201,33 +193,27 @@ function EditCard({ a }: { a: CarrierAccount }) {
                 set({ defaultService: e.target.value });
               }}
             />
-          </label>
+          </Label>
         )}
       </div>
       <div className="row">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={d.isDefaultForWarehouse}
-            onChange={(e) => {
-              set({ isDefaultForWarehouse: e.target.checked });
-            }}
-          />{" "}
-          {`Mặc định cho ${whName}`}
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={d.showOnWeb}
-            onChange={(e) => {
-              set({ showOnWeb: e.target.checked });
-            }}
-          />{" "}
-          Hiện trên website
-        </label>
-        <label className="unit">
+        <Checkbox
+          label={`Mặc định cho ${whName}`}
+          checked={d.isDefaultForWarehouse}
+          onChange={(on) => {
+            set({ isDefaultForWarehouse: on });
+          }}
+        />
+        <Checkbox
+          label="Hiện trên website"
+          checked={d.showOnWeb}
+          onChange={(v) => {
+            set({ showOnWeb: v });
+          }}
+        />
+        <Label className="unit">
           <span>thứ tự</span>
-          <input
+          <Input
             className={webSort === null ? "input is-err" : "input"}
             inputMode="numeric"
             aria-label="Thứ tự trên web"
@@ -236,7 +222,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
               set({ webSort: e.target.value });
             }}
           />
-        </label>
+        </Label>
       </div>
       {webSort === null && <span className="field-err">Thứ tự từ 0 đến 1000</span>}
       <div className="savebar">
@@ -272,14 +258,14 @@ function EditCard({ a }: { a: CarrierAccount }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
 function ReadCard({ a, warehouse }: { a: CarrierAccount; warehouse: string }) {
   const last = lastCheckCell(a, false);
   return (
-    <section className="card" aria-label="Thông tin tài khoản">
+    <Card as="section" aria-label="Thông tin tài khoản">
       <h2>Thông tin tài khoản</h2>
       <dl className="kv">
         <dt>Kho</dt>
@@ -295,7 +281,7 @@ function ReadCard({ a, warehouse }: { a: CarrierAccount; warehouse: string }) {
         <dt>Hiện trên web</dt>
         <dd>{webText(a)}</dd>
       </dl>
-    </section>
+    </Card>
   );
 }
 
@@ -305,7 +291,7 @@ function CheckCard({ a, checking }: { a: CarrierAccount; checking: boolean }) {
   const check = useWriteAction((key, x: Pick<CarrierAccount, "id" | "lastCheckAt">) => sendCheck(key, x));
   const last = lastCheckCell(a, false);
   return (
-    <section className="card" aria-labelledby={id}>
+    <Card as="section" aria-labelledby={id}>
       <h2 id={id}>Kiểm tra kết nối</h2>
       <p className="small">
         Lần kiểm gần nhất: <b className={last.err ? "err-text" : undefined}>{last.text}</b>
@@ -325,7 +311,7 @@ function CheckCard({ a, checking }: { a: CarrierAccount; checking: boolean }) {
         Kiểm tra kết nối
       </Button>
       {check.error !== null && <RefusalBox error={check.error} message={check.message} />}
-    </section>
+    </Card>
   );
 }
 
@@ -362,7 +348,7 @@ function StatusCard({ a }: { a: CarrierAccount }) {
   };
   const paused = a.status === "paused" || a.status === "disabled";
   return (
-    <section className="card" aria-label="Trạng thái tài khoản">
+    <Card as="section" aria-label="Trạng thái tài khoản">
       <h2>Trạng thái tài khoản</h2>
       <div className="acts">
         <div className="act">
@@ -455,7 +441,7 @@ function StatusCard({ a }: { a: CarrierAccount }) {
           </p>
         </Dialog>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -494,7 +480,7 @@ function Detail({ a }: { a: CarrierAccount }) {
             </p>
           )}
           {api && manage && (
-            <section className="card" aria-label="Khóa API">
+            <Card as="section" aria-label="Khóa API">
               <div className="row-between">
                 <h2>Khóa API</h2>
                 <Button
@@ -514,7 +500,7 @@ function Detail({ a }: { a: CarrierAccount }) {
                   Nhập lại khóa (Thay khóa) để mã hóa bằng khóa mới; tài khoản vẫn gửi đơn bình thường.
                 </Notice>
               )}
-            </section>
+            </Card>
           )}
           {a.webhookUrl !== undefined && a.webhookUrl !== "" && perms.can(PERM_MANAGE) && (
             <WebhookCard url={a.webhookUrl} carrier={carrierName(a.carrierKey)} />
@@ -524,7 +510,7 @@ function Detail({ a }: { a: CarrierAccount }) {
         <div className="stack">
           {api && manage && a.hasCredentials && <CheckCard a={a} checking={checking} />}
           {api && caps !== null && (
-            <section className="card" aria-label="Hãng này làm được">
+            <Card as="section" aria-label="Hãng này làm được">
               <h2>Hãng này làm được</h2>
               <ul className="small caps">
                 {caps.map((l) => (
@@ -541,7 +527,7 @@ function Detail({ a }: { a: CarrierAccount }) {
                 ))}
               </ul>
               <p className="hint">Nút trên đơn ẩn/hiện theo danh sách này; máy chủ vẫn kiểm.</p>
-            </section>
+            </Card>
           )}
           {manage && <StatusCard a={a} />}
           {perms.can("fulfillment.settings.manage") && (
@@ -564,10 +550,10 @@ function Detail({ a }: { a: CarrierAccount }) {
 function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
   const [copied, setCopied] = useState<"ok" | "fail" | null>(null);
   return (
-    <section className="card" aria-label="Webhook của hãng">
+    <Card as="section" aria-label="Webhook của hãng">
       <h2>URL nhận tin của hãng (webhook)</h2>
       <div className="copy">
-        <input className="input" readOnly value={url} aria-label="URL webhook" />
+        <Input className="input" readOnly value={url} aria-label="URL webhook" />
         <Button
           type="button"
           variant="secondary"
@@ -593,7 +579,7 @@ function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
       <p className="hint">
         Dán URL này vào trang quản lý của {carrier}. CRM luôn hỏi lại hãng trước khi đổi trạng thái đơn.
       </p>
-    </section>
+    </Card>
   );
 }
 

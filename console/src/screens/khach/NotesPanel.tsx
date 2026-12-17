@@ -12,7 +12,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, Notice, TextField } from "../../ui";
+import { Button, Notice, TextField, Card, EmptyNote } from "../../ui";
 import { STATUS_TEXT } from "../don/labels";
 import { conversationKindText, outcomeText } from "../inbox/side-panel/labels";
 import { formatMoney } from "../products/productRules";
@@ -106,18 +106,14 @@ export function CustomerTimeline({ customer, composer }: { customer: Customer; c
   const items = all.filter((i) => body(i, customer, pages) !== null);
   const n = customer.memberIds.length;
   return (
-    <div className="card k-card">
+    <Card className="k-card">
       <div className="row-between">
         <h2>Dòng thời gian</h2>
         {n > 1 && <span className="small muted">{`Của cả ${String(n)} hồ sơ`}</span>}
       </div>
       {composer}
       {tl.isError && <Notice tone="err">{errorMessage(tl.error)}</Notice>}
-      {tl.isSuccess && items.length === 0 && (
-        <div className="empty">
-          <p className="muted">Chưa có hoạt động.</p>
-        </div>
-      )}
+      {tl.isSuccess && items.length === 0 && <EmptyNote>Chưa có hoạt động.</EmptyNote>}
       {items.length > 0 && (
         <ul className="tl">
           {items.map((i) => (
@@ -153,7 +149,7 @@ export function CustomerTimeline({ customer, composer }: { customer: Customer; c
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

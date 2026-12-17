@@ -41,7 +41,18 @@ import {
   type Slot,
 } from "./bannerRules";
 import "./web-banners.css";
-import { ActionMenu, Notice, PageHeader, Stack, toast, useUnsavedGuard } from "../../ui";
+import {
+  ActionMenu,
+  Notice,
+  PageHeader,
+  ShadButton,
+  Stack,
+  Switch,
+  toast,
+  useUnsavedGuard,
+  Card,
+  EmptyState,
+} from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -280,7 +291,7 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
     <>
       {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
       <div className="ed">
-        <section className="card wbn-card bl">
+        <Card as="section" className="wbn-card bl">
           <div className="row-between">
             <h2>Banner trên trang chủ</h2>
             <span className="small muted">
@@ -305,9 +316,10 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                   onDrop={onDrop(i)}
                 >
                   <span className="ord">{i + 1}</span>
-                  <button
+                  <ShadButton
+                    variant="ghost"
                     type="button"
-                    className="grow wbn-pick"
+                    className="h-auto justify-start p-0 text-left font-normal whitespace-normal grow wbn-pick"
                     aria-current={b.id === selId}
                     onClick={() => {
                       setSelected(b.id);
@@ -321,23 +333,22 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                       {line === "" ? "" : ` · ${hidden ? "" : line}`}
                     </span>
                     {hidden && <span className="why-hide">{line}</span>}
-                  </button>
+                  </ShadButton>
                   <div className="row">
-                    <label className={`sw${locked ? " is-off" : ""}`}>
-                      <input
-                        type="checkbox"
-                        disabled={locked}
-                        aria-label={`Bật banner ${String(i + 1)}`}
-                        checked={b.enabled}
-                        onChange={() => {
-                          update({ ...b, enabled: !b.enabled });
-                        }}
-                      />{" "}
-                      Bật
-                    </label>
-                    <button
+                    <Switch
+                      label="Bật"
+                      ariaLabel={`Bật banner ${String(i + 1)}`}
+                      disabled={locked}
+                      checked={b.enabled}
+                      onChange={() => {
+                        update({ ...b, enabled: !b.enabled });
+                      }}
+                    />
+                    <ShadButton
+                      variant="outline"
+                      size="icon"
                       type="button"
-                      className="ibtn"
+                      className="ibtn size-tap rounded-r border-rule bg-paper"
                       aria-label={`Đưa banner ${String(i + 1)} lên`}
                       disabled={locked || i === 0}
                       onClick={() => {
@@ -345,10 +356,12 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                       }}
                     >
                       ↑
-                    </button>
-                    <button
+                    </ShadButton>
+                    <ShadButton
+                      variant="outline"
+                      size="icon"
                       type="button"
-                      className="ibtn"
+                      className="ibtn size-tap rounded-r border-rule bg-paper"
                       aria-label={`Đưa banner ${String(i + 1)} xuống`}
                       disabled={locked || i === draft.length - 1}
                       onClick={() => {
@@ -356,7 +369,7 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                       }}
                     >
                       ↓
-                    </button>
+                    </ShadButton>
                   </div>
                 </li>
               );
@@ -377,7 +390,7 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
             />
           </div>
           {full && <p className="reason">Đã đủ 8 banner. Xóa một banner để thêm banner mới.</p>}
-        </section>
+        </Card>
 
         {/* Cột phải (12/12): xem trước lớn trên đầu, trình sửa ngay dưới — nhìn và sửa cùng một chỗ. */}
         <div className="wbn-main">
@@ -389,13 +402,10 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
             error={previewError === null ? null : errorMessage(previewError)}
           />
           {current === undefined ? (
-            <div className="empty">
-              <h2>Chưa có banner</h2>
-              <p className="muted">
-                Trang chủ đang dùng banner mặc định. Bấm "Thêm banner" rồi chọn một loại để bắt đầu, ví dụ Giảm giá cho
-                chiến dịch đang chạy.
-              </p>
-            </div>
+            <EmptyState
+              title="Chưa có banner"
+              text='Trang chủ đang dùng banner mặc định. Bấm "Thêm banner" rồi chọn một loại để bắt đầu, ví dụ Giảm giá cho chiến dịch đang chạy.'
+            />
           ) : (
             <BannerForm
               key={current.id}

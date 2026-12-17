@@ -1,6 +1,7 @@
 // Form sửa một bộ phối (mockup docs/mockups/m5/web-looks.html trạng thái B; HV20, HV21): 1 tên dịp và tên gợi ý,
 // 2 sản phẩm trong ảnh (1–3, màu đang mặc), 3 ảnh người mẫu và chấm, 4 tiêu đề, câu mở đầu, câu chuyện, 5 danh mục thêm,
 // người mẫu, 6 thời gian hiện. Mọi ô khóa bằng fieldset khi đang lưu hay chỉ có quyền xem.
+import { XIcon } from "lucide-react";
 import type { HomeBannerCategory, Look, LookItem, Product } from "../../api";
 import { Counted, Step, VnTimeInput } from "../web-banners/listEditor";
 import { ProductPicker } from "../web-banners/ProductPicker";
@@ -17,7 +18,7 @@ import {
   TITLE_MAX,
   type PhotoOpt,
 } from "./lookRules";
-import { ActionMenu, Button } from "../../ui";
+import { ActionMenu, Button, Input, Select, ShadButton, Card, Label, Tag } from "../../ui";
 
 export interface LookFormProps {
   look: Look;
@@ -61,38 +62,34 @@ function Pieces(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
           <div className="piece" key={it.productId}>
             <span className="ord">{k + 1}</span>
             <b className="wrap-any">{name}</b>
-            <span className="select-wrap">
-              <select
-                aria-label={`Màu trong ảnh của ${name}`}
-                value={color}
-                onChange={(e) => {
-                  const base = { productId: it.productId, x: it.x, y: it.y };
-                  setItem(k, e.target.value === "" ? base : { ...base, color: e.target.value });
-                }}
-              >
-                <option value="">Tự chọn màu còn hàng</option>
-                {options.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </span>
-            <button
+            <Select
+              label={`Màu trong ảnh của ${name}`}
+              hideLabel
+              placeholder="Tự chọn màu còn hàng"
+              value={color}
+              onChange={(v) => {
+                const base = { productId: it.productId, x: it.x, y: it.y };
+                setItem(k, v === "" ? base : { ...base, color: v });
+              }}
+              options={options.map((c) => ({ value: c, label: c }))}
+            />
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn"
+              className="ibtn size-tap rounded-r border-rule bg-paper"
               aria-label={`Bỏ ${name}`}
               onClick={() => {
                 p.onRemoveProduct(it.productId);
               }}
             >
-              ×
-            </button>
+              <XIcon aria-hidden="true" />
+            </ShadButton>
           </div>
         );
       })}
       {look.items.length >= MAX_ITEMS ? (
-        <input
+        <Input
           className="input is-search"
           placeholder="Đã đủ 3 sản phẩm — bỏ một món để thêm"
           aria-label="Tìm sản phẩm"
@@ -125,39 +122,35 @@ function Categories(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
       {ids.length > 0 && (
         <div className="chips">
           {ids.map((id) => (
-            <span className="tag" key={id}>
+            <Tag key={id}>
               {nameOf(id)}{" "}
-              <button
+              <ShadButton
+                variant="outline"
+                size="icon"
                 type="button"
-                className="ibtn"
+                className="ibtn size-tap rounded-r border-rule bg-paper"
                 aria-label={`Bỏ danh mục ${nameOf(id)}`}
                 onClick={() => {
                   p.set({ categoryIds: ids.filter((x) => x !== id) });
                 }}
               >
-                ×
-              </button>
-            </span>
+                <XIcon aria-hidden="true" />
+              </ShadButton>
+            </Tag>
           ))}
         </div>
       )}
       {ids.length < MAX_CATEGORIES && left.length > 0 && (
-        <span className="select-wrap">
-          <select
-            aria-label="Thêm danh mục"
-            value=""
-            onChange={(e) => {
-              if (e.target.value !== "") p.set({ categoryIds: [...ids, e.target.value] });
-            }}
-          >
-            <option value="">Thêm danh mục…</option>
-            {left.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </span>
+        <Select
+          label="Thêm danh mục"
+          hideLabel
+          placeholder="Thêm danh mục…"
+          value=""
+          onChange={(v) => {
+            if (v !== "") p.set({ categoryIds: [...ids, v] });
+          }}
+          options={left.map((c) => ({ value: c.id, label: c.name }))}
+        />
       )}
       <p className="hint">Tối đa 6 danh mục; trống thì dùng danh mục của các món trong ảnh.</p>
     </>
@@ -193,7 +186,7 @@ export function LookForm(p: LookFormProps) {
   const name = look.name.trim() === "" ? "Bộ mới" : look.name;
   const height = look.modelHeightCm;
   return (
-    <section className="card wlk-card lf" aria-label="Sửa bộ phối">
+    <Card as="section" className="wlk-card lf" aria-label="Sửa bộ phối">
       <div className="row-between">
         <h2 className="wrap-any">
           Bộ {p.n} · {name}
@@ -297,9 +290,9 @@ export function LookForm(p: LookFormProps) {
         <Step label="5. Thêm lựa chọn cho dịp này">
           <Categories {...p} set={set} />
           <div className="grid-f">
-            <label className="field">
+            <Label className="field">
               <span>Người mẫu cao (cm)</span>
-              <input
+              <Input
                 className="input num"
                 type="number"
                 inputMode="numeric"
@@ -312,10 +305,10 @@ export function LookForm(p: LookFormProps) {
                 }}
               />
               <span className="hint">130–200</span>
-            </label>
-            <label className="field">
+            </Label>
+            <Label className="field">
               <span>Đang mặc size</span>
-              <input
+              <Input
                 className="input"
                 aria-label="Đang mặc size"
                 placeholder="Ví dụ: M"
@@ -326,13 +319,13 @@ export function LookForm(p: LookFormProps) {
                 }}
               />
               <span className="hint">Tối đa 6 ký tự</span>
-            </label>
+            </Label>
           </div>
         </Step>
         <Step label={<>6. Thời gian hiện {optional}</>}>
           <Window look={look} set={set} />
         </Step>
       </fieldset>
-    </section>
+    </Card>
   );
 }

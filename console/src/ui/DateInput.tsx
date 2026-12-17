@@ -1,9 +1,17 @@
 // Ô ngày luôn hiện dd/mm/yyyy, không theo ngôn ngữ trình duyệt (<input type="date"> hiện mm/dd/yyyy trên máy tiếng
 // Anh). Ô chữ gõ được (bàn phím số, tự chèn dấu /), nút lịch mở lịch riêng (ui/Calendar, chủ shop 12/12). Giá trị ra/vào vẫn là
 // "YYYY-MM-DD" như ô ngày gốc ("" là trống; chưa gõ đủ hoặc ngày không có thật cũng ra "").
+import { CalendarIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input as ShadInput } from "@/components/ui/input";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "./Calendar";
-import { useCloseOnOutside } from "./useCloseOnOutside";
+import { cn } from "./cn";
+
+// Ô chữ trong khung ô của CRM: Input của shadcn bỏ viền, nền, cỡ riêng (khung ngoài inpBox lo viền và vòng focus).
+const RAW =
+  "h-auto rounded-none border-0 bg-transparent px-0 py-0 text-[length:inherit] shadow-none focus-visible:ring-0 disabled:pointer-events-auto disabled:bg-transparent disabled:opacity-100 aria-invalid:ring-0 md:text-[length:inherit]";
 
 /** "2026-11-29" → "29/11/2026"; trống hoặc sai dạng → "". */
 export function isoToDmy(iso: string): string {
@@ -81,74 +89,63 @@ export function DateInput({
     onChange(iso ?? "");
   };
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  useCloseOnOutside(open, box, () => {
-    setOpen(false);
-  });
   const pick = (day: string) => {
     setDraft(isoToDmy(day));
     onInvalidChange?.(false);
     onChange(day);
     setOpen(false);
-    btn.current?.focus();
   };
   return (
-    <span className="ui-date" ref={box}>
-      <input
-        {...rest}
-        id={rest.id ?? undefined}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="dd/mm/yyyy"
-        maxLength={10}
-        className={className}
-        value={text}
-        disabled={disabled}
-        aria-invalid={invalid ? true : rest["aria-invalid"]}
-        onBlur={onBlur}
-        onChange={(e) => {
-          edit(maskDmy(e.target.value));
-        }}
-      />
-      <button
-        type="button"
-        className="ui-date-btn"
-        ref={btn}
-        aria-label="Mở lịch chọn ngày"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => {
-          setOpen((v) => !v);
+    // Ô chọn ngày theo cách của shadcn/ui (Popover + Calendar, ca 3 Task 704): lịch nổi ở lớp trên cùng, không bị thân
+    // hộp thoại đang cuộn cắt mất; hết chỗ phía dưới thì lật lên. Ô chữ vẫn gõ được dd/mm/yyyy.
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        <span className="ui-date relative flex min-w-0 flex-1 items-center">
+          <ShadInput
+            {...rest}
+            id={rest.id ?? undefined}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="dd/mm/yyyy"
+            maxLength={10}
+            className={cn(RAW, className, "min-w-0 flex-1 pr-8")}
+            value={text}
+            disabled={disabled}
+            aria-invalid={invalid ? true : rest["aria-invalid"]}
+            onBlur={onBlur}
+            onChange={(e) => {
+              edit(maskDmy(e.target.value));
+            }}
+          />
+          <PopoverTrigger asChild>
+            <Button
+              ref={btn}
+              variant="ghost"
+              size="icon-sm"
+              className="ui-date-btn absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground hover:text-ink"
+              aria-label="Mở lịch chọn ngày"
+              disabled={disabled}
+            >
+              <CalendarIcon />
+            </Button>
+          </PopoverTrigger>
+        </span>
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        collisionPadding={8}
+        aria-label="Chọn ngày"
+        className="w-auto max-w-[calc(100vw-16px)] p-3"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          btn.current?.focus();
         }}
       >
-        <svg
-          viewBox="0 0 16 16"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          aria-hidden="true"
-        >
-          <rect x="2" y="3" width="12" height="11" rx="2" />
-          <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
-        </svg>
-      </button>
-      {open && (
-        <Calendar
-          value={value}
-          min={min}
-          max={max}
-          onPick={pick}
-          onClose={() => {
-            setOpen(false);
-            btn.current?.focus();
-          }}
-        />
-      )}
-    </span>
+        <Calendar value={value} min={min} max={max} onPick={pick} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -189,7 +186,7 @@ export function DateTimeInput({ value, onChange, onInvalidChange, min, max, clas
   };
   const label = rest["aria-label"];
   return (
-    <span className="ui-datetime">
+    <span className="ui-datetime flex min-w-0 flex-1 items-center gap-2 [&>.ui-date]:flex-[1_1_130px]">
       <DateInput
         {...rest}
         value={cur.d}
@@ -203,13 +200,13 @@ export function DateTimeInput({ value, onChange, onInvalidChange, min, max, clas
           report({ d, t: cur.t }, badDate.current);
         }}
       />
-      <input
+      <ShadInput
         type="text"
         inputMode="numeric"
         autoComplete="off"
         placeholder="HH:mm"
         maxLength={5}
-        className={`${className ?? ""} ui-time`.trim()}
+        className={cn(RAW, className, "ui-time w-14 min-w-0 flex-[0_0_56px] text-center")}
         value={cur.t}
         disabled={rest.disabled}
         aria-label={label === undefined ? "Giờ HH:mm" : `HH:mm của ${label}`}

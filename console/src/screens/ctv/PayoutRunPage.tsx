@@ -30,6 +30,7 @@ import {
   StatusChip,
   TextField,
   type DataColumn,
+  Tip,
 } from "../../ui";
 import { ActionDialog, needText } from "./ActionDialog";
 import { KindChip } from "./PayoutRunsPage";
@@ -212,7 +213,11 @@ function Body({ d }: { d: PayoutRunDetail }) {
       header: "CTV",
       grow: true,
       phone: "title",
-      cell: (p) => <span title={p.affiliateName}>{`${p.affiliateCode} · ${p.affiliateName}`}</span>,
+      cell: (p) => (
+        <Tip text={p.affiliateName}>
+          <span>{`${p.affiliateCode} · ${p.affiliateName}`}</span>
+        </Tip>
+      ),
     },
     { key: "gross", header: "Tổng", kind: "money", phone: "hide", cell: (p) => vnd(p.gross) },
     {

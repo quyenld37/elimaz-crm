@@ -17,7 +17,17 @@ import {
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Button, DataTable, EmptyState, Segmented, StatTile, StatTiles, StatusChip, type DataColumn } from "../../ui";
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  Segmented,
+  StatTile,
+  StatTiles,
+  StatusChip,
+  type DataColumn,
+  Tip,
+} from "../../ui";
 import { warehouseOptions } from "../products/productRules";
 import { COVER_WARN, coverDays, coverText, coverTone } from "./cover";
 import { Delta } from "./Delta";
@@ -46,9 +56,9 @@ const parseBasis = (v: string | null): Basis => (v === "delivered" ? "delivered"
 
 function Name({ text }: { text: string }) {
   return (
-    <span className="nm is-wide" title={text}>
-      {text}
-    </span>
+    <Tip text={text}>
+      <span className="nm is-wide">{text}</span>
+    </Tip>
   );
 }
 

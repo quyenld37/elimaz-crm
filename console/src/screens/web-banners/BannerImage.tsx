@@ -3,7 +3,7 @@
 import { useId, useRef, type DragEvent } from "react";
 import { BANNER_ACCEPT, BANNER_MAX_BYTES, FRAME, ratioWarning, type ImageState, type Slot } from "./bannerRules";
 import { useFileInfo } from "./bannerData";
-import { Button } from "../../ui";
+import { Button, Chip } from "../../ui";
 
 const SLOT_TEXT: Readonly<Record<Slot, string>> = { desktop: "máy tính", mobile: "điện thoại" };
 const TEXT_TOO_BIG = "Ảnh quá 8 MB. Xuất lại ảnh nhỏ hơn rồi tải lên";
@@ -135,12 +135,12 @@ export function BannerImage({
         {state.phase === "uploading" && <p className="hint">{name}</p>}
         {state.phase === "processing" && (
           <p className="small">
-            <span className="chip">Đang xử lý ảnh</span>
+            <Chip>Đang xử lý ảnh</Chip>
           </p>
         )}
         {state.phase === "ready" && (
           <p className="small">
-            <span className="chip chip-ok">Sẵn sàng</span>
+            <Chip look="ok">Sẵn sàng</Chip>
             {w !== undefined && h !== undefined && (
               <>
                 {" "}

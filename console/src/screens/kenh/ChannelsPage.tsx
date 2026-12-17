@@ -3,6 +3,7 @@
 // Công tắc Chỉ xem (tắt phải xác nhận), Human Agent (chỉ bật khi Meta đã cấp), kiểm tra, ngắt (hỏi lại), webhook nằm
 // trong khung Chi tiết bên phải; Page có lỗi giữ nút "Kết nối lại" ở ngoài. "Kết nối bằng mã system user" nằm trong
 // nút ⋯ (HV1). "Kết nối Page Facebook" mở Facebook trong cùng tab (startFacebookOAuth → window.location.assign).
+import { CheckIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -31,6 +32,8 @@ import {
   StatusChip,
   Switch,
   statusTone,
+  Card,
+  Tip,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { ConfirmDialog } from "./settingsKit";
@@ -329,9 +332,9 @@ function ChannelRow({
       <PageAvatar name={a.name} url={a.pictureUrl} channel={a.channel} />
       <div className="stack-sm">
         <div className="row">
-          <b className="ellip" title={a.name}>
-            {a.name}
-          </b>
+          <Tip text={a.name}>
+            <b className="ellip">{a.name}</b>
+          </Tip>
           {a.status !== "active" && (
             <StatusChip
               tone={
@@ -417,7 +420,7 @@ function ChannelRow({
           <div className="feats" aria-label="Tính năng kênh hỗ trợ">
             {FEATURE_LABELS.filter((x) => f[x.key]).map((x) => (
               <StatusChip key={x.key} tone="off">
-                ✓ {x.label}
+                <CheckIcon aria-hidden="true" className="inline size-4 align-[-3px]" /> {x.label}
               </StatusChip>
             ))}
           </div>
@@ -663,7 +666,7 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
         }}
       >
         {(d) => (
-          <div className="card chlist">
+          <Card className="chlist">
             {d.items.map((a) => (
               <ChannelRow
                 key={a.id}
@@ -677,7 +680,7 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
                 onReconnect={a.channel === "zalo" ? connectZalo : connectNow}
               />
             ))}
-          </div>
+          </Card>
         )}
       </PageState>
       {children}

@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Hãng vận chuyển /bao-cao/van-chuyen (Task 240, M6-17; mockup docs/m6/mockup/van-chuyen.html trạng thái A, B; BC02):
 // bảng theo hãng và tài khoản, tỷ lệ "—" khi chưa vận đơn nào kết thúc, bấm tên hãng mở Báo cáo đơn nhóm theo Hãng.
@@ -50,7 +51,7 @@ describe("CarriersReport — bảng theo hãng và tài khoản", () => {
     renderSales(fakeSales(), PATH);
     await screen.findByRole("table", { name: "Hãng vận chuyển" });
     expect(table().getAllByRole("link", { name: "GHN" })).toHaveLength(2);
-    const name = table().getByTitle(LONG_ACCOUNT);
+    const name = findTip(LONG_ACCOUNT, screen.getByRole("table", { name: "Hãng vận chuyển" }));
     expect(name.className).toContain("nm");
     expect(name.closest(".ui-dt-scroll")).not.toBeNull();
   });

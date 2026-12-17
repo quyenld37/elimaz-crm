@@ -1,26 +1,4 @@
 /* Màn Sự kiện lỗi (mockup docs/mockups/m1/su-kien-loi.html): nội dung lỗi cắt 2 dòng, bấm thì mở đủ. */
-.err-msg {
-  margin-top: var(--space-xs);
-  max-width: 640px;
-}
-.err-msg summary {
-  list-style: none;
-  cursor: pointer;
-  min-height: var(--tap);
-  display: flex;
-  align-items: center;
-  color: var(--muted);
-}
-.err-msg summary::-webkit-details-marker {
-  display: none;
-}
-.err-msg[open] summary {
-  display: none;
-}
 .err-msg p {
   color: var(--muted);
-}
-/* Khi đóng, phần mở rộng không có khung (display:none) để không còn nút "ẩn" nằm dưới dòng khác (bộ kiểm check-ui báo "bị che"). */
-.err-msg:not([open]) > :not(summary) {
-  display: none;
 }

@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Tệp xuất và chạy nền (Task 241, M6-18; mockup tep-xuat.html trạng thái A–C; BC04): ba nhóm theo quyền, trạng thái bằng
 // chữ, Tải về chỉ ở dòng Xong dạng Excel (gọi …/file rồi mở url), Xem cho dạng bảng, tự tải lại khi có báo hiệu
@@ -81,7 +82,7 @@ describe("RunsPage", () => {
     expect(within(rowOf(/Xong/)).getByText("96")).toBeTruthy();
     expect(within(rowOf(/Xong/)).getByText(/04\/12\/2026 14:10/)).toBeTruthy();
     expect(within(rowOf(/Xong/)).getByText("21/11/2026 – 27/11/2026")).toBeTruthy();
-    expect(within(rowOf(/Xong/)).getByTitle(LONG)).toBeTruthy();
+    expect(findTip(LONG, rowOf(/Xong/))).toBeTruthy();
   });
 
   it("đủ các chữ trạng thái: Đang chờ, Đang chạy, bận, không đủ quyền, lỗi chung", async () => {

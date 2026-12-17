@@ -11,7 +11,7 @@ import {
   type SalesOrdersRow,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { DataTable, EmptyState, Notice, Segmented, Select, type DataColumn } from "../../ui";
+import { DataTable, EmptyState, Notice, Segmented, Select, type DataColumn, Tip } from "../../ui";
 import { queryKey } from "../../app/queryClient";
 import { CalcNote } from "./CalcNote";
 import { CellNumber, MoneyCell } from "./CellNumber";
@@ -87,9 +87,9 @@ function OrdersTable(p: TableProps) {
       footer: "Tổng",
       truncate: true,
       cell: (r) => (
-        <span className={r.key === "unknown" ? "nm muted" : "nm"} title={r.label}>
-          {r.label}
-        </span>
+        <Tip text={r.label}>
+          <span className={r.key === "unknown" ? "nm muted" : "nm"}>{r.label}</span>
+        </Tip>
       ),
     },
     {

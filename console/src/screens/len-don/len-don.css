@@ -192,8 +192,7 @@
   .ltbl td .stepper {
     flex: 0 1 60%;
   }
-  .ltbl td.c-sp,
-  .tbl-frame .ltbl tr td.c-sp {
+  .ltbl td.c-sp {
     display: block;
     text-align: left;
   }

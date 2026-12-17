@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Danh sách khách (mockup docs/mockups/m2/khach-danh-sach.html trạng thái A–C; HV26). Kế hoạch M2 Task M2-29, Step 1:
 // tìm "5678" hiện cả hai khách có đuôi đó.
@@ -22,6 +23,7 @@ import {
   renderAt,
   type Fake,
 } from "./khachTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -51,12 +53,12 @@ const tool = openTool;
 const statusSelect = async () => screen.findByRole("combobox", { name: "Trạng thái" });
 /** Chọn "Đã xóa" ở ô lọc Trạng thái (điểm 3: trước là nút "Đã xóa"). */
 const openDeletedView = async () => {
-  fireEvent.change(await statusSelect(), { target: { value: "deleted" } });
+  changeValue(await statusSelect(), "deleted");
 };
 
 const search = () => screen.getByRole("searchbox", { name: "Tìm khách" });
 const searchFor = async (q: string) => {
-  fireEvent.change(search(), { target: { value: q } });
+  changeValue(search(), q);
   await waitFor(() => {
     expect(fake.listCalls.at(-1)?.get("q")).toBe(q);
   });
@@ -112,7 +114,7 @@ describe("Danh sách khách", () => {
     renderAt("/khach");
     await screen.findByRole("row", { name: /KH000231/ });
     const before = fake.listCalls.length;
-    fireEvent.change(search(), { target: { value: "567" } });
+    changeValue(search(), "567");
     expect(await screen.findByText("Gõ ít nhất 4 số cuối")).toBeTruthy();
     await new Promise((r) => setTimeout(r, 400));
     expect(fake.listCalls.length).toBe(before);
@@ -121,7 +123,7 @@ describe("Danh sách khách", () => {
   it("tìm không ra: câu báo có chữ đã gõ và gợi ý tìm bằng 4 số cuối", async () => {
     renderAt("/khach");
     await screen.findByRole("row", { name: /KH000231/ });
-    fireEvent.change(search(), { target: { value: "nguyen thao vy" } });
+    changeValue(search(), "nguyen thao vy");
     expect(await screen.findByText(/Không tìm thấy "nguyen thao vy"/)).toBeTruthy();
   });
 
@@ -134,7 +136,7 @@ describe("Danh sách khách", () => {
   it("lọc nhãn gửi tagId", async () => {
     renderAt("/khach");
     await screen.findByRole("row", { name: /KH000231/ });
-    fireEvent.change(await screen.findByRole("combobox", { name: "Nhãn" }), { target: { value: T3 } });
+    changeValue(await screen.findByRole("combobox", { name: "Nhãn" }), T3);
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("tagId")).toBe(T3);
     });
@@ -187,8 +189,8 @@ describe("Nhóm khách (Task 573, HV19; mockup man-chinh mục 7)", () => {
     });
     expect(screen.getByRole("tab", { name: /Tất cả/ }).getAttribute("aria-selected")).toBe("true");
     // Số lớn hiện 99+, số thật ở title (huy hiệu Count).
-    expect(screen.getByTitle("4511")).toBeTruthy();
-    expect(screen.getByTitle("1204")).toBeTruthy();
+    expect(findTip("4511")).toBeTruthy();
+    expect(findTip("1204")).toBeTruthy();
   });
 
   it("bấm một nhóm gửi segment; câu giải thích dùng ngưỡng của shop; Tất cả bỏ segment", async () => {
@@ -250,9 +252,9 @@ describe("Nhóm khách (Task 573, HV19; mockup man-chinh mục 7)", () => {
     await waitFor(() => {
       expect((freq as HTMLInputElement).value).toBe("3");
     });
-    fireEvent.change(freq, { target: { value: "5" } });
-    fireEvent.change(within(dlg).getByLabelText(/Mua nhiều/), { target: { value: "8000000" } });
-    fireEvent.change(within(dlg).getByLabelText(/Lâu không mua/), { target: { value: "120" } });
+    changeValue(freq, "5");
+    changeValue(within(dlg).getByLabelText(/Mua nhiều/), "8000000");
+    changeValue(within(dlg).getByLabelText(/Lâu không mua/), "120");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }));
     await waitFor(() => {
       expect(fake.writes.length).toBe(1);
@@ -274,10 +276,10 @@ describe("Nhóm khách (Task 573, HV19; mockup man-chinh mục 7)", () => {
     await waitFor(() => {
       expect((lapsed as HTMLInputElement).value).toBe("90");
     });
-    fireEvent.change(lapsed, { target: { value: "4000" } });
+    changeValue(lapsed, "4000");
     expect(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }).hasAttribute("disabled")).toBe(true);
     expect(within(dlg).getByText("Nhập ngưỡng trong khoảng cho phép")).toBeTruthy();
-    fireEvent.change(lapsed, { target: { value: "100" } });
+    changeValue(lapsed, "100");
     // Người khác đã đổi ngưỡng: sau 409 hộp tải bản mới (version 7), giữ số đang gõ.
     fake.segmentSettings = { ...fake.segmentSettings, bigSpendMin: 6_000_000, version: 7 };
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }));
@@ -504,9 +506,9 @@ describe("Nút Xuất danh sách khách (Task 241, M6-18; hành vi (c); mockup n
     const dlg = await openDialog();
     const go = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Xuất" });
     expect(go.disabled).toBe(false);
-    fireEvent.change(within(dlg).getByLabelText("Tạo từ ngày"), { target: { value: "31/02/2026" } });
+    changeValue(within(dlg).getByLabelText("Tạo từ ngày"), "31/02/2026");
     expect(go.disabled).toBe(true);
-    fireEvent.change(within(dlg).getByLabelText("Tạo từ ngày"), { target: { value: "1/3/2026" } });
+    changeValue(within(dlg).getByLabelText("Tạo từ ngày"), "1/3/2026");
     expect(within(dlg).getByLabelText<HTMLInputElement>("Tạo từ ngày").value).toBe("01/03/2026");
     expect(go.disabled).toBe(false);
     expect(fake.writes.length).toBe(0);
@@ -524,10 +526,10 @@ describe("Nút Xuất danh sách khách (Task 241, M6-18; hành vi (c); mockup n
     ).toBe(0);
     expect(within(dlg).getByText(/Tệp có tên và SĐT khách/)).toBeTruthy();
     fireEvent.click(await within(dlg).findByLabelText("Khách quen"));
-    fireEvent.change(within(dlg).getByLabelText("Loại khách"), { target: { value: "customer" } });
-    fireEvent.change(within(dlg).getByLabelText("Tạo từ ngày"), { target: { value: "01/11/2026" } });
-    fireEvent.change(within(dlg).getByLabelText("Tạo đến ngày"), { target: { value: "27/11/2026" } });
-    fireEvent.change(within(dlg).getByLabelText("Số đơn tối thiểu"), { target: { value: "2" } });
+    changeValue(within(dlg).getByLabelText("Loại khách"), "customer");
+    changeValue(within(dlg).getByLabelText("Tạo từ ngày"), "01/11/2026");
+    changeValue(within(dlg).getByLabelText("Tạo đến ngày"), "27/11/2026");
+    changeValue(within(dlg).getByLabelText("Số đơn tối thiểu"), "2");
     const go = within(dlg).getByRole("button", { name: "Xuất" });
     fireEvent.click(go);
     fireEvent.click(go);
@@ -545,12 +547,12 @@ describe("Nút Xuất danh sách khách (Task 241, M6-18; hành vi (c); mockup n
     fake.grants = grantsOf("customer.export");
     fake.replies = [{ status: 202, body: CUSTOMER_RUN }];
     const dlg = await openDialog();
-    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối từ ngày"), { target: { value: "20/11/2026" } });
-    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối đến ngày"), { target: { value: "10/11/2026" } });
+    changeValue(within(dlg).getByLabelText("Mua lần cuối từ ngày"), "20/11/2026");
+    changeValue(within(dlg).getByLabelText("Mua lần cuối đến ngày"), "10/11/2026");
     expect(within(dlg).getByRole("button", { name: "Xuất" }).hasAttribute("disabled")).toBe(true);
     expect(within(dlg).getByText(/Ngày bắt đầu sau ngày kết thúc/)).toBeTruthy();
-    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối từ ngày"), { target: { value: "" } });
-    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối đến ngày"), { target: { value: "" } });
+    changeValue(within(dlg).getByLabelText("Mua lần cuối từ ngày"), "");
+    changeValue(within(dlg).getByLabelText("Mua lần cuối đến ngày"), "");
     fireEvent.click(within(dlg).getByRole("button", { name: "Xuất" }));
     await within(dlg).findByText("Đang tạo tệp, xem ở Tệp xuất");
     expect(fake.writes[0]?.body).toEqual({ params: {} });

@@ -1,6 +1,7 @@
 // Hộp "Nhãn khách" (kế hoạch M2 Task M2-29; mockup docs/mockups/m2/khach-danh-sach.html trạng thái E; HV35): tạo nhãn,
 // đổi tên và màu (version), quy tắc tự gắn theo chỉ số khách (điều kiện nối bằng VÀ, bật/tắt). Quy tắc tự gắn và tự gỡ,
 // không đụng nhãn gắn tay (máy chủ làm, Task M2-25). Tỷ lệ hoàn nhập theo %, gửi phần vạn. Cần customer.tags.manage.
+import { ChevronLeftIcon, XIcon } from "lucide-react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -212,7 +213,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
               </div>
               <IconButton
                 label={`Bỏ điều kiện ${n}`}
-                icon="×"
+                icon={<XIcon />}
                 onClick={() => {
                   setRows((rs) => rs.filter((x) => x.key !== r.key));
                 }}
@@ -313,7 +314,7 @@ export function TagsDialog({ onClose }: { onClose: () => void }) {
         {editing !== null && (
           <div>
             <Button variant="text" size="sm" onClick={done}>
-              ‹ Nhãn
+              <ChevronLeftIcon aria-hidden="true" className="inline size-4 align-[-3px]" /> Nhãn
             </Button>
           </div>
         )}

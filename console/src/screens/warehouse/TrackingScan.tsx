@@ -2,7 +2,7 @@
 // "Quét mã": camera sau đọc mã vạch nhãn hãng bằng BarcodeDetector của trình duyệt (không thêm thư viện); trình duyệt
 // không có BarcodeDetector hay camera thì chỉ còn ô nhập. Màn không tự tìm phiếu: đưa mã lên qua onCode.
 import { useEffect, useRef, useState } from "react";
-import { Button, Notice, Stack, TextField } from "../../ui";
+import { Button, Notice, Stack, TextField, Card } from "../../ui";
 import "./warehouse.css";
 
 /** Phần dùng của BarcodeDetector (chưa có trong kiểu DOM chuẩn). */
@@ -108,7 +108,7 @@ export function TrackingScan({
     if (text.trim() !== "") onCode(text.trim());
   };
   return (
-    <section className="card" aria-label="Quét mã vận đơn">
+    <Card as="section" aria-label="Quét mã vận đơn">
       <Stack gap="md">
         <h2>Mở phiếu theo mã vận đơn</h2>
         <form
@@ -156,6 +156,6 @@ export function TrackingScan({
           />
         )}
       </Stack>
-    </section>
+    </Card>
   );
 }

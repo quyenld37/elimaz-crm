@@ -11,6 +11,7 @@ import { ActionBar, SaveBar } from "./SaveBar";
 import { RemovableChip } from "./Display";
 import { Steps } from "./Steps";
 import { Tabs } from "./Tabs";
+import { changeValue } from "./selectTestkit";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -55,7 +56,7 @@ describe("Pager", () => {
         onPageSize={onSize}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Số dòng mỗi trang"), { target: { value: "100" } });
+    changeValue(screen.getByLabelText("Số dòng mỗi trang"), "100");
     expect(onSize).toHaveBeenCalledWith(100);
     rerender(<Pager page={1} pageCount={1} onPage={() => undefined} />);
     expect(container.firstChild).toBeNull();
@@ -286,7 +287,7 @@ describe("FilterBar", () => {
         onToggleFilters={toggle}
       />,
     );
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm nhà cung cấp" }), { target: { value: "hoàng" } });
+    changeValue(screen.getByRole("searchbox", { name: "Tìm nhà cung cấp" }), "hoàng");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -419,7 +420,7 @@ describe("Steps", () => {
     render(<Steps label="Tiến trình đơn" steps={["Tạo đơn", "Xác nhận", "Gửi hãng", "Giao xong"]} current={1} />);
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(4);
-    expect(items[0]?.textContent).toContain("✓");
+    expect(items[0]?.querySelector("svg")).not.toBeNull();
     expect(items[0]?.textContent).toContain("đã xong");
     expect(items[1]?.getAttribute("aria-current")).toBe("step");
     expect(items[1]?.textContent).toContain("2");
@@ -431,10 +432,10 @@ describe("Steps", () => {
     expect(
       screen
         .getAllByRole("listitem")
-        .every((li) => li.getAttribute("aria-current") === null && !li.textContent.includes("✓")),
+        .every((li) => li.getAttribute("aria-current") === null && li.querySelector("svg") === null),
     ).toBe(true);
     rerender(<Steps label="x" steps={["A", "B"]} current={2} />);
-    expect(screen.getAllByRole("listitem").every((li) => li.textContent.includes("✓"))).toBe(true);
+    expect(screen.getAllByRole("listitem").every((li) => li.querySelector("svg") !== null)).toBe(true);
   });
 });
 

@@ -3,7 +3,7 @@
 // trả, người mua) với thanh chia phần. Màn không hiện tên, SĐT khách. Đang tải hay lỗi không vẽ như số 0.
 import type { FlashItem, FlashLiveItem, FlashSaleStatus } from "../../api";
 import { errorMessage } from "../../app/errors";
-import { Button, DataTable, LoadingState, Notice, Stack, StatTile, StatTiles, type DataColumn } from "../../ui";
+import { Button, DataTable, LoadingState, Notice, Stack, StatTile, StatTiles, type DataColumn, Tip } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { barPercents, liveTotals } from "./flashRules";
 import { RetryBox } from "./RetryBox";
@@ -46,9 +46,9 @@ function liveColumns(o: {
         return (
           <div className="fs-hold">
             <div className="sp">
-              <span className="nm ellip" title={i.name}>
-                {i.name}
-              </span>
+              <Tip text={i.name}>
+                <span className="nm ellip">{i.name}</span>
+              </Tip>
               <span className="code">
                 <span>{i.sku}</span>
                 {" · "}

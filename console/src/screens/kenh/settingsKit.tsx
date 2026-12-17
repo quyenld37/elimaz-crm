@@ -7,7 +7,7 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ApiError } from "../../app/errors";
 import type { WriteAction } from "../../app/idempotency";
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog, Input, ShadToggle, Card, Segmented, ConfirmPopover } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 
 export const TEXT_CONFLICT = "Có người vừa sửa, tải lại trang";
@@ -208,7 +208,7 @@ export function Block(p: BlockProps) {
   );
   const conflict = p.staleLocal === true || (p.error instanceof ApiError && p.error.code === "version_conflict");
   return (
-    <section className="card" aria-labelledby={`${id}-h`}>
+    <Card as="section" aria-labelledby={`${id}-h`}>
       <div className="row-between">
         <h2 id={`${id}-h`}>
           {p.title}
@@ -249,17 +249,17 @@ export function Block(p: BlockProps) {
           )}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }
 
 /** Công tắc Bật/Tắt ở đầu khối (mockup .toggle). */
 export function OnOff(p: { label: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <button
-      type="button"
-      className="toggle"
-      aria-pressed={p.on}
+    <ShadToggle
+      variant="outline"
+      className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+      pressed={p.on}
       aria-label={p.label}
       disabled={p.disabled}
       onClick={() => {
@@ -267,7 +267,7 @@ export function OnOff(p: { label: string; on: boolean; disabled?: boolean; onCha
       }}
     >
       {p.on ? "Bật" : "Tắt"}
-    </button>
+    </ShadToggle>
   );
 }
 
@@ -279,24 +279,17 @@ export function Seg<T extends string>(p: {
   disabled?: boolean;
   onChange: (v: T) => void;
 }) {
+  // Segmented (ToggleGroup của shadcn/ui); cả nhóm khóa thì khóa từng đoạn.
   return (
-    <div className="seg" role="radiogroup" aria-label={p.label}>
-      {p.options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          className="tab"
-          aria-checked={o.value === p.value}
-          disabled={p.disabled}
-          onClick={() => {
-            p.onChange(o.value);
-          }}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label={p.label}
+      value={p.value}
+      options={p.options.map((o) => ({ value: o.value, label: o.label, disabled: p.disabled === true }))}
+      onChange={(v) => {
+        const o = p.options.find((x) => x.value === v);
+        if (o !== undefined) p.onChange(o.value);
+      }}
+    />
   );
 }
 
@@ -320,7 +313,7 @@ export function NumField(p: {
     <>
       <div className="row">
         <span className="small">{p.before}</span>
-        <input
+        <Input
           className={p.error === undefined ? "input num" : "input num is-err"}
           aria-label={p.label}
           placeholder={p.placeholder ?? "VD: 3"}
@@ -390,13 +383,11 @@ export function DeleteDialog<T>(p: {
 }) {
   const qc = useQueryClient();
   return (
-    <ConfirmDialog
+    <ConfirmPopover
       title={p.title}
       confirmLabel={p.confirmLabel}
-      danger
+      cancelLabel="Không xóa"
       pending={p.remove.pending}
-      error={p.remove.error}
-      message={p.remove.message}
       onCancel={p.onCancel}
       onConfirm={() => {
         void p.remove.run({ id: p.id }).then((r) => {
@@ -407,6 +398,9 @@ export function DeleteDialog<T>(p: {
       }}
     >
       {p.children}
-    </ConfirmDialog>
+      {p.remove.error !== undefined && p.remove.error !== null && (
+        <RefusalBox error={p.remove.error} message={p.remove.message ?? null} />
+      )}
+    </ConfirmPopover>
   );
 }

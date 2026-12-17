@@ -26,36 +26,12 @@
 }
 
 /* Trạng thái đang phân tích: chip và thanh chạy (API chưa báo phần trăm). */
-.cod .st-busy {
-  display: grid;
-  gap: var(--space-xs);
-  min-width: 140px;
-}
-.cod .bar {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.cod .bar > i {
-  display: block;
-  height: 100%;
-  width: 40%;
-  border-radius: 999px;
-  background: var(--ink);
-  animation: cod-run 1.4s ease-in-out infinite;
-}
 @keyframes cod-run {
   from {
     transform: translateX(-100%);
   }
   to {
     transform: translateX(250%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cod .bar > i {
-    animation: none;
   }
 }
 /* Chip "Lỗi tệp" và câu lỗi thẳng mép trái như chip các dòng khác (DESIGN.md Bảng: chip căn trái). */
@@ -69,11 +45,6 @@
 }
 
 /* Nhóm kết quả khớp: mỗi nhóm một ô có số dòng và tổng tiền (HV31). */
-.grps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-sm);
-}
 .grp {
   border: 1px solid var(--rule);
   border-radius: var(--r-box);

@@ -1,3 +1,4 @@
+import { tipOf, waitTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Tổng quan /bao-cao/tong-quan (Task 239, M6-16; mockup docs/m6/mockup/tong-quan.html trạng thái A–H; BC01, BC05):
 // số của kịch bản chín đơn, khối Chờ xử lý, bấm ô mở danh sách chi tiết, chạy nền, xuất Excel theo quyền, trạng thái
@@ -39,8 +40,9 @@ describe("Dashboard — đầu trang (B1, B4)", () => {
     if (head === null) throw new Error("thiếu đầu trang");
     expect(within(head).getByRole("button", { name: /Tải lại/ })).toBeTruthy();
     expect(within(head).getByRole("button", { name: /Xuất Excel/ })).toBeTruthy();
-    const calc = screen.getByText("Cách tính").closest("details");
-    expect(calc?.open).toBe(false);
+    const trigger = screen.getByRole("button", { name: "Cách tính" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    const calc = trigger.closest("[data-slot=collapsible]");
     expect(within(calc as HTMLElement).getByText(/Doanh số = tiền hàng sau giảm giá/)).toBeTruthy();
   });
 });
@@ -55,11 +57,7 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
     expect(within(kpi(/^Doanh số/)).getByText("1.910.000 ₫")).toBeTruthy();
     expect(within(kpi(/^Doanh số/)).getByText("7 đơn chưa hủy")).toBeTruthy();
     // Ô phụ dùng số gọn như mockup ux-1612 (Task 700), số đủ ở title.
-    expect(
-      within(kpi(/^Giá trị TB/))
-        .getByText("273k")
-        .getAttribute("title"),
-    ).toBe("272.857 ₫");
+    expect(tipOf(within(kpi(/^Giá trị TB/)).getByText("273k"))).toBe("272.857 ₫");
     // Hoàn 1 / (thành công 2 + hoàn 1) = 33,3%.
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("33,3%")).toBeTruthy();
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("1 hoàn / 3 đơn đã xong")).toBeTruthy();
@@ -210,10 +208,12 @@ describe("Dashboard — chọn kỳ", () => {
     expect(rows[1]?.textContent).toContain("27/11/2026");
     const empty = within(table).getByText("25/11/2026").closest("tr");
     expect(within(empty as HTMLElement).queryAllByRole("button").length).toBe(0);
-    expect(table.querySelectorAll(".bar i").length).toBe(3);
+    expect(table.querySelectorAll(".is-day [data-slot=progress-indicator]").length).toBe(3);
     // Thanh dài nhất = ngày doanh số lớn nhất (26/11); ngày không đơn 0%.
-    const widths = [...table.querySelectorAll<HTMLElement>(".bar i")].map((i) => i.style.width);
-    expect(widths).toEqual(["37%", "100%", "0%"]);
+    const widths = [...table.querySelectorAll<HTMLElement>(".is-day[role=progressbar]")].map((b) =>
+      b.getAttribute("aria-valuenow"),
+    );
+    expect(widths).toEqual(["37", "100", "0"]);
   });
 
   it("một ngày: không có bảng Theo ngày", async () => {
@@ -377,7 +377,7 @@ describe("Dashboard — dữ liệu khó", () => {
   it("tên nhân viên 120 ký tự trong danh sách chi tiết: cắt bằng dấu ba chấm, đủ tên ở title", async () => {
     const f = fakeReports({ drill: { pending_confirm: [orderRow(4, { careByName: LONG_NAME })] } });
     renderDashboard(f, "/bao-cao/tong-quan?o=pending_confirm");
-    const nm = await screen.findByTitle(LONG_NAME);
+    const nm = await waitTip(LONG_NAME);
     expect(nm.className).toContain("nm");
   });
 
@@ -608,7 +608,7 @@ describe("Dashboard — Lợi nhuận gộp (yêu cầu 12/12/2026)", () => {
     );
     await screen.findByRole("link", { name: /^Đơn lên/ });
     const t = tile();
-    expect(within(t).getByText("370k").getAttribute("title")).toBe("370.000 ₫");
+    expect(tipOf(within(t).getByText("370k"))).toBe("370.000 ₫");
     expect(within(t).getByText("ước tính, giá vốn hiện tại")).toBeTruthy();
     expect(within(t).getByText("▲ 85% so kỳ trước").className).toContain("delta-good");
     expect(t.tagName).toBe("DIV");

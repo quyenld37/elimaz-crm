@@ -9,7 +9,7 @@ import { undoCustomerMerge, type Customer } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
-import { Button, DataTable, Notice, type DataColumn } from "../../ui";
+import { Button, DataTable, Notice, type DataColumn, Card } from "../../ui";
 import { headers, reloadCustomers, useTimeline } from "./customerData";
 import { mergeEntries, undoState, type MergeEntry } from "./customerRules";
 
@@ -91,7 +91,7 @@ export function MergeHistory({ customer, canMerge }: { customer: Customer; canMe
   ];
 
   return (
-    <div className="card" id="lan-gop">
+    <Card id="lan-gop">
       <h2>Các lần gộp</h2>
       {tl.isError && <Notice tone="err">{errorMessage(tl.error)}</Notice>}
       {tl.isSuccess && entries.length === 0 && <p className="muted">Chưa có lần gộp nào.</p>}
@@ -131,6 +131,6 @@ export function MergeHistory({ customer, canMerge }: { customer: Customer; canMe
       {done !== null && (
         <Notice tone="ok">{`Đã hoàn tác lần gộp ${timeText(done.at)}: hai hồ sơ tách lại như trước.`}</Notice>
       )}
-    </div>
+    </Card>
   );
 }

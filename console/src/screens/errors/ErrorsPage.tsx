@@ -2,6 +2,8 @@
 // lỗi nhiều nhất 24 giờ qua từ phần `errors` của GET /api/v1/platform/health (máy chủ gộp theo dấu vân tay, xếp nhiều
 // lần nhất trước, nội dung đã che dữ liệu cá nhân). Tự tải lại mỗi 20 s (ADR-42); resync của realtime tải lại mọi
 // truy vấn đang mở (app/queryClient.ts).
+import { Button as ShadButton } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getPlatformHealth, type ErrorSummary } from "../../api";
@@ -73,33 +75,36 @@ export function ErrorsPage() {
 function ErrorMessage({ e }: { e: ErrorSummary }) {
   const [open, setOpen] = useState(false);
   return (
-    <details
-      className="err-msg"
-      open={open}
-      onToggle={(ev) => {
-        setOpen(ev.currentTarget.open);
-      }}
-    >
-      <summary>
-        <span className="clamp2 small">{e.message}</span>
-      </summary>
-      {open && (
-        <>
-          <p className="small wrap-any">{e.message}</p>
-          <Button
-            size="sm"
-            variant="text"
-            onClick={() => {
-              void copyText(errorCopyText(e)).then((ok) => {
-                toast(ok ? "Đã chép mã và nội dung lỗi." : "Chưa chép được: trình duyệt không cho phép.");
-              });
-            }}
+    <Collapsible className="err-msg mt-1 max-w-160" open={open} onOpenChange={setOpen}>
+      {!open && (
+        <CollapsibleTrigger asChild>
+          <ShadButton
+            variant="ghost"
+            className="h-auto min-h-tap justify-start gap-1 px-0 hover:bg-transparent aria-expanded:bg-transparent active:not-aria-[haspopup]:translate-y-0 w-full font-normal text-muted-foreground hover:text-muted-foreground"
           >
-            Chép mã và nội dung
-          </Button>
-        </>
+            <span className="clamp2 small text-left whitespace-normal">{e.message}</span>
+          </ShadButton>
+        </CollapsibleTrigger>
       )}
-    </details>
+      <CollapsibleContent>
+        {open && (
+          <>
+            <p className="small wrap-any">{e.message}</p>
+            <Button
+              size="sm"
+              variant="text"
+              onClick={() => {
+                void copyText(errorCopyText(e)).then((ok) => {
+                  toast(ok ? "Đã chép mã và nội dung lỗi." : "Chưa chép được: trình duyệt không cho phép.");
+                });
+              }}
+            >
+              Chép mã và nội dung
+            </Button>
+          </>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

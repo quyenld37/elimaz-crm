@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArticleBlock, ProductImage } from "../../api";
 import { ArticleEditor } from "./ArticleEditor";
 import { articleBody, editBlocks, type EditBlock } from "./articleRules";
+import { changeValue, optionNames } from "../../ui/selectTestkit";
 
 const F1 = "0195f3b2-0000-7000-8000-00000000f001";
 const F3 = "0195f3b2-0000-7000-8000-00000000f003";
@@ -104,16 +105,12 @@ describe("ArticleEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Đoạn văn" }));
     fireEvent.click(screen.getByRole("button", { name: "+ Danh sách" }));
     fireEvent.click(screen.getByRole("button", { name: "+ Ảnh" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Khối 1 · Tiêu đề" }), { target: { value: "Form dáng" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Khối 2 · Đoạn văn" }), { target: { value: XSS } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Khối 3 · Danh sách" }), { target: { value: "Một\nHai" } });
+    changeValue(screen.getByRole("textbox", { name: "Khối 1 · Tiêu đề" }), "Form dáng");
+    changeValue(screen.getByRole("textbox", { name: "Khối 2 · Đoạn văn" }), XSS);
+    changeValue(screen.getByRole("textbox", { name: "Khối 3 · Danh sách" }), "Một\nHai");
     const pick = screen.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 4)" });
-    expect(
-      within(pick)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Chọn ảnh", "Ảnh 1 · Đen", "Ảnh 2 · Be"]);
-    fireEvent.change(pick, { target: { value: F3 } });
+    expect(optionNames(pick)).toEqual(["Chọn ảnh", "Ảnh 1 · Đen", "Ảnh 2 · Be"]);
+    changeValue(pick, F3);
     expect(articleBody(latest)).toEqual([
       { type: "heading", text: "Form dáng", level: 2 },
       { type: "paragraph", text: XSS },

@@ -25,7 +25,10 @@ export function PhoneFilters({
       <div className="rp-pf-row">
         <ul className="rp-pf-chips" aria-label="Bộ lọc đang áp">
           {chips.map((c) => (
-            <li key={c} className="ui-chip ui-chip-soft">
+            <li
+              key={c}
+              className="ui-chip ui-chip-soft inline-flex min-h-6 items-center rounded-full bg-surface px-2.5 text-xs font-medium whitespace-nowrap text-ink"
+            >
               {c}
             </li>
           ))}

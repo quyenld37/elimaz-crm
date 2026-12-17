@@ -1,5 +1,9 @@
 // Ô ngày và khoảng ngày giờ (Task 567, mockup mục 2). Giờ luôn là giờ Việt Nam (UTC+7), ghi rõ trên ô; giá trị cho máy
 // chủ đổi sang ISO có +07:00 (`onIsoChange`), không phụ thuộc múi giờ của máy.
+import { Button as ShadButton } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { cn } from "./cn";
+import { CTL, ERR, FLD, HINT, LBL, PRE, inpBox } from "./fieldStyles";
 import { useState } from "react";
 import { DateInput, DateTimeInput } from "./DateInput";
 import { FieldBox, useBlurError, useField, useFieldIds } from "./Field";
@@ -28,7 +32,7 @@ export interface DateFieldProps {
 function ctlProps(p: DateFieldProps, f: ReturnType<typeof useField>, onInvalidChange: (invalid: boolean) => void) {
   return {
     id: f.id,
-    className: "ui-ctl",
+    className: CTL,
     value: p.value,
     min: p.min,
     max: p.max,
@@ -138,19 +142,19 @@ export function DateRange({
   };
   const bad = error !== undefined;
   return (
-    <div className="ui-fld" role="group" aria-labelledby={`${id}-lg`}>
-      <div className="ui-lbl" id={`${id}-lg`}>
+    <div className={FLD} role="group" aria-labelledby={`${id}-lg`}>
+      <div className={LBL} id={`${id}-lg`}>
         {label}
       </div>
-      <div className="ui-range">
-        <div className={`ui-inp${bad ? " ui-inp-bad" : ""}${disabled === true ? " ui-inp-off" : ""}`}>
-          <label htmlFor={`${id}-from`} className="ui-pre">
+      <div className="ui-range flex flex-wrap items-center gap-2">
+        <div className={inpBox({ error: bad, disabled, extra: "flex-[1_1_200px]" })}>
+          <Label htmlFor={`${id}-from`} className={cn(PRE, "font-normal")}>
             Từ
-          </label>
+          </Label>
           <DateTimeInput
             id={`${id}-from`}
             aria-label="Từ"
-            className="ui-ctl"
+            className={CTL}
             value={value.from}
             disabled={disabled}
             onBlur={touch}
@@ -160,14 +164,14 @@ export function DateRange({
           />
         </div>
         <span aria-hidden="true">→</span>
-        <div className={`ui-inp${bad ? " ui-inp-bad" : ""}${disabled === true ? " ui-inp-off" : ""}`}>
-          <label htmlFor={`${id}-to`} className="ui-pre">
+        <div className={inpBox({ error: bad, disabled, extra: "flex-[1_1_220px]" })}>
+          <Label htmlFor={`${id}-to`} className={cn(PRE, "font-normal")}>
             Đến
-          </label>
+          </Label>
           <DateTimeInput
             id={`${id}-to`}
             aria-label="Đến"
-            className="ui-ctl"
+            className={CTL}
             value={value.to}
             disabled={disabled}
             onBlur={touch}
@@ -179,27 +183,28 @@ export function DateRange({
           />
         </div>
       </div>
-      <div className="ui-range-presets">
+      <div className="ui-range-presets flex flex-wrap gap-1.5">
         {PRESETS.map((pr) => (
-          <button
+          <ShadButton
             key={pr.kind}
-            type="button"
-            className="ui-chip-btn"
+            variant="outline"
+            size="sm"
+            className="ui-chip-btn h-auto min-h-tap rounded-full border-rule bg-paper px-3 font-body text-xs leading-none font-medium text-ink disabled:pointer-events-auto disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-100"
             disabled={disabled}
             onClick={() => {
               set(rangePreset(pr.kind, now()));
             }}
           >
             {pr.label}
-          </button>
+          </ShadButton>
         ))}
       </div>
       {error !== undefined ? (
-        <div className="ui-err" id={noteId}>
+        <div className={ERR} id={noteId}>
           {error}
         </div>
       ) : (
-        <div className="ui-hint" id={noteId}>
+        <div className={HINT} id={noteId}>
           Giờ Việt Nam (UTC+7).
         </div>
       )}

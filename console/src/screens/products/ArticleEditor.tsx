@@ -3,7 +3,8 @@
 // phẩm trên web. Mọi chữ hiện bằng phần tử văn bản của React (không dangerouslySetInnerHTML, không dùng articleHtml):
 // chuỗi như "<img onerror>" hiện nguyên văn, không chạy (R7). Lỗi (trước khi gửi, hay invalid_article của máy chủ) hiện
 // tại đúng khối.
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { XIcon } from "lucide-react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { ProductImage } from "../../api";
 import {
   BLOCK_LABEL,
@@ -21,7 +22,7 @@ import {
 import { moveTo } from "./imageRules";
 import { coverPicture } from "./productRules";
 import "./article.css";
-import { Button } from "../../ui";
+import { Button, Input, Select, ShadButton, Textarea, EmptyNote, Tabs } from "../../ui";
 
 const NUM = new Intl.NumberFormat("vi-VN");
 const TEXT_RAW_HINT = "Chữ được giữ nguyên văn, kể cả ký tự < >; không có định dạng HTML.";
@@ -44,6 +45,11 @@ export interface ArticleEditorProps {
   onChange: (blocks: EditBlock[]) => void;
 }
 
+const ARTICLE_TABS = [
+  { key: "edit", label: "Soạn" },
+  { key: "preview", label: "Xem trước" },
+] as const;
+
 export function ArticleEditor({
   blocks,
   images,
@@ -55,7 +61,6 @@ export function ArticleEditor({
 }: ArticleEditorProps) {
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [expanded, setExpanded] = useState(false);
-  const id = useId();
   const count = embedded ? (
     <p className="small muted">{NUM.format(blocks.length)} khối</p>
   ) : (
@@ -73,30 +78,18 @@ export function ArticleEditor({
       </div>
     );
 
-  const tabBtn = (t: "edit" | "preview", label: string) => (
-    <button
-      type="button"
-      className="tab"
-      role="tab"
-      id={`${id}-${t}`}
-      aria-selected={tab === t}
-      aria-controls={`${id}-${t}-panel`}
-      onClick={() => {
-        setTab(t);
-      }}
-    >
-      {label}
-    </button>
-  );
-
   return (
     <div className={frame}>
       {count}
-      <div className="tabs" role="tablist" aria-label="Bài viết chi tiết">
-        {tabBtn("edit", "Soạn")}
-        {tabBtn("preview", "Xem trước")}
-      </div>
-      <div role="tabpanel" id={`${id}-${tab}-panel`} aria-labelledby={`${id}-${tab}`}>
+      <Tabs
+        label="Bài viết chi tiết"
+        tabs={ARTICLE_TABS}
+        value={tab}
+        onChange={(k) => {
+          setTab(k === "preview" ? "preview" : "edit");
+        }}
+      />
+      <div role="tabpanel" aria-label={tab === "preview" ? "Xem trước" : "Soạn"}>
         {tab === "preview" ? (
           <Preview blocks={blocks} images={images} />
         ) : (
@@ -153,11 +146,16 @@ function Compose({
 
   if (blocks.length === 0)
     return (
-      <div className="empty blocks">
-        <p className="muted">{TEXT_EMPTY}</p>
-        <div className="addbar">{addButtons}</div>
-        {noImageHint}
-      </div>
+      <EmptyNote
+        extra={
+          <>
+            <div className="addbar">{addButtons}</div>
+            {noImageHint}
+          </>
+        }
+      >
+        {TEXT_EMPTY}
+      </EmptyNote>
     );
 
   const errIdx = blocks.flatMap((b, i) => (errors[b.key] === undefined ? [] : [i]));
@@ -241,7 +239,7 @@ function BlockCard({
   switch (b.type) {
     case "heading":
       body = (
-        <input
+        <Input
           className={cls}
           value={b.text}
           {...aria}
@@ -253,7 +251,7 @@ function BlockCard({
       break;
     case "paragraph":
       body = (
-        <textarea
+        <Textarea
           className={cls}
           value={b.text}
           {...aria}
@@ -266,7 +264,7 @@ function BlockCard({
       break;
     case "list":
       body = (
-        <textarea
+        <Textarea
           className={cls}
           value={b.lines}
           {...aria}
@@ -281,39 +279,33 @@ function BlockCard({
       body = (
         <div className="row">
           <Thumb img={imageOf(images, b.fileId)} />
-          <label className="field grow">
-            <span>Chọn từ ảnh của mẫu</span>
-            <span className="select-wrap">
-              <select
-                className={invalid ? "is-err" : undefined}
-                aria-label={`Chọn từ ảnh của mẫu (khối ${String(n)})`}
-                aria-invalid={invalid || undefined}
-                value={b.fileId}
-                onChange={(e) => {
-                  onChange({ ...b, fileId: e.target.value });
-                }}
-              >
-                {imageChoices(images, b.fileId).map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </label>
+          <div className="field grow">
+            <Select
+              label={`Chọn từ ảnh của mẫu (khối ${String(n)})`}
+              // Câu lỗi hiện ở cuối khối (field-err); ô chỉ cần viền đỏ.
+              {...(invalid ? { error: "" } : {})}
+              value={b.fileId}
+              onChange={(fileId) => {
+                onChange({ ...b, fileId });
+              }}
+              options={imageChoices(images, b.fileId)}
+            />
+          </div>
         </div>
       );
       break;
   }
   return (
-    <div className={`block${invalid ? " is-err" : ""}`} data-testid="article-block">
+    <div className={`art-block${invalid ? " is-err" : ""}`} data-testid="article-block">
       <div className="block-h">
         <span className="grow">
           {n} · {BLOCK_LABEL[b.type]}
         </span>
-        <button
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label={`Đưa khối ${String(n)} lên`}
           disabled={n === 1}
           onClick={() => {
@@ -321,10 +313,12 @@ function BlockCard({
           }}
         >
           ↑
-        </button>
-        <button
+        </ShadButton>
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label={`Đưa khối ${String(n)} xuống`}
           disabled={last}
           onClick={() => {
@@ -332,10 +326,17 @@ function BlockCard({
           }}
         >
           ↓
-        </button>
-        <button type="button" className="ibtn" aria-label={`Xóa khối ${String(n)}`} onClick={onRemove}>
-          ×
-        </button>
+        </ShadButton>
+        <ShadButton
+          variant="outline"
+          size="icon"
+          type="button"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
+          aria-label={`Xóa khối ${String(n)}`}
+          onClick={onRemove}
+        >
+          <XIcon aria-hidden="true" />
+        </ShadButton>
       </div>
       {body}
       {invalid && <span className="field-err">{error}</span>}

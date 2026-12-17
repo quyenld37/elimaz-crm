@@ -25,7 +25,7 @@ import { carrierName } from "./warehouseRules";
 import "../don/don.css";
 import "../len-don/len-don.css";
 import "./warehouse.css";
-import { Button, LoadingState, Notice, PageHeader, Stack, StatusChip } from "../../ui";
+import { Button, LoadingState, Notice, PageHeader, Stack, StatusChip, Card } from "../../ui";
 import { TrackingScan } from "./TrackingScan";
 import { RETURNS_GUIDE } from "./returnsGuide";
 
@@ -103,7 +103,7 @@ function Received({ ret }: { ret: Return }) {
   const order = useOrderOf(ret.orderId);
   const skuOf = (id: string) => order.data?.items.find((i) => i.id === id)?.sku ?? "";
   return (
-    <section className="card" aria-label={`Đã nhận · ${ret.code}`}>
+    <Card as="section" aria-label={`Đã nhận · ${ret.code}`}>
       <div className="row-between">
         <h2>{`Nhận hàng hoàn · ${ret.code}`}</h2>
         <StatusChip tone="success">Đã nhận vào kho</StatusChip>
@@ -119,7 +119,7 @@ function Received({ ret }: { ret: Return }) {
           </p>
         </div>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -242,7 +242,7 @@ export function ReturnReceiptPage() {
           <div className="stack">
             <TrackingScan onCode={scan.lookup} pending={scan.pending} error={scan.error} />
             {scan.found.length > 0 && (
-              <section className="card" aria-label="Phiếu khớp mã vận đơn">
+              <Card as="section" aria-label="Phiếu khớp mã vận đơn">
                 <h2>Nhiều phiếu khớp mã này</h2>
                 <ul className="tl">
                   {scan.found.map((r) => (
@@ -253,9 +253,9 @@ export function ReturnReceiptPage() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </Card>
             )}
-            <section className="card" aria-label="Phiếu hoàn chờ nhận">
+            <Card as="section" aria-label="Phiếu hoàn chờ nhận">
               <Stack gap="sm">
                 <div className="row-between">
                   <h2>Phiếu hoàn chờ nhận</h2>
@@ -289,7 +289,7 @@ export function ReturnReceiptPage() {
                   </div>
                 )}
               </Stack>
-            </section>
+            </Card>
             <Notice tone="info" title='Hãng báo "đã hoàn về shop" chưa làm đổi tồn.'>
               Tồn chỉ tăng khi kho đếm hàng và bấm &quot;Nhận vào kho&quot;.
             </Notice>

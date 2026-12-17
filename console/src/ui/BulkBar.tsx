@@ -4,6 +4,7 @@
 // thì nút ghi "k/n". Việc ít dùng (`more`) vào ⋯. Không còn chữ lý do dưới nút (lý do nói trong khung làm việc).
 // Điện thoại < 760 px: thanh nổi ở đáy (trên tab bar), dòng 1 số đã chọn + Bỏ chọn, dòng 2 các nút; khoảng đệm cùng
 // cao để thanh không che dòng cuối. Điện thoại chỉ giữ 2 nút chính, phần còn lại vào ⋯ (sửa 12/12).
+import { cn } from "./cn";
 import { ActionMenu } from "./ActionMenu";
 import { Button } from "./Button";
 
@@ -47,17 +48,27 @@ export function BulkBar({ count, noun, actions, onClear, busy = false }: BulkBar
     });
   return (
     <>
-      <section className="ui-bulk" aria-label="Thao tác hàng loạt">
-        <div className="ui-bulk-top">
-          <b aria-live="polite">{`${String(count)} ${noun} đã chọn`}</b>
+      <section
+        className={cn(
+          "ui-bulk sticky top-0 z-2 flex min-h-14 flex-wrap items-center gap-2 rounded-box border border-primary bg-paper px-4 py-2",
+          "max-md:fixed max-md:inset-x-2 max-md:top-auto max-md:bottom-[calc(64px+env(safe-area-inset-bottom,0px))] max-md:z-11 max-md:grid max-md:grid-cols-[minmax(0,1fr)] max-md:gap-y-1 max-md:shadow-pop",
+          "[.ui-gallery-bulk_&]:static [.ui-gallery-bulk_&]:shadow-none",
+        )}
+        aria-label="Thao tác hàng loạt"
+      >
+        <div className="ui-bulk-top contents max-md:flex max-md:items-center max-md:gap-1 [&>.ui-btn]:order-3 [&>.ui-btn]:ml-auto max-md:[&>.ui-btn]:ml-0">
+          <b
+            aria-live="polite"
+            className="order-0 mr-2 whitespace-nowrap max-md:mr-auto"
+          >{`${String(count)} ${noun} đã chọn`}</b>
           {rest.length > 0 && (
-            <span className={main.length > 2 ? "ui-bulk-more ui-bulk-more-wide" : "ui-bulk-more"}>
+            <span className={cn("ui-bulk-more order-2", main.length > 2 && "ui-bulk-more-wide max-md:hidden")}>
               <ActionMenu label={`Thao tác khác cho ${String(count)} ${noun}`} disabled={busy} items={menu(rest)} />
             </span>
           )}
           {/* Điện thoại: nút chính thứ 3 trở đi (ẩn bằng CSS) vào ⋯ cùng việc ít dùng. */}
           {main.length > 2 && (
-            <span className="ui-bulk-more ui-bulk-more-phone">
+            <span className="ui-bulk-more ui-bulk-more-phone order-2 hidden max-md:inline-flex">
               <ActionMenu
                 label={`Thêm việc cho ${String(count)} ${noun}`}
                 disabled={busy}
@@ -69,7 +80,7 @@ export function BulkBar({ count, noun, actions, onClear, busy = false }: BulkBar
             Bỏ chọn
           </Button>
         </div>
-        <div className="ui-bulk-acts">
+        <div className="ui-bulk-acts order-1 flex flex-wrap gap-2 [&>.ui-btn]:whitespace-nowrap max-md:[&>.ui-btn]:flex-auto max-md:[&>.ui-btn:nth-child(n+3)]:hidden">
           {main.map((a) => {
             const k = share(a, count);
             return (
@@ -78,7 +89,7 @@ export function BulkBar({ count, noun, actions, onClear, busy = false }: BulkBar
                 {k !== "" && (
                   <>
                     {" "}
-                    <span className="ui-bulk-k num">{k}</span>
+                    <span className="ui-bulk-k num font-normal text-muted-foreground">{k}</span>
                   </>
                 )}
               </Button>
@@ -86,7 +97,7 @@ export function BulkBar({ count, noun, actions, onClear, busy = false }: BulkBar
           })}
         </div>
       </section>
-      <div className="ui-bulk-pad" aria-hidden="true" />
+      <div className="ui-bulk-pad hidden" aria-hidden="true" />
     </>
   );
 }

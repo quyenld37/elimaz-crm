@@ -7,7 +7,7 @@ import { InventoryFilters, TAB_MOVEMENTS, WarehouseScope, useSkuFilter } from ".
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { PagedReport } from "./PagedReport";
 import { ReportBanners } from "./ReportBanners";
-import { Notice, type DataColumn } from "../../ui";
+import { Notice, type DataColumn, Tip } from "../../ui";
 import { count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseMovements, useReportWarehouses } from "./inventoryData";
 import { useMorePages } from "./useMorePages";
@@ -65,7 +65,11 @@ export function MovementsReport() {
       key: "SKU",
       header: "SKU",
       phone: "title",
-      cell: (r) => <span title={r.productName}>{r.sku}</span>,
+      cell: (r) => (
+        <Tip text={r.productName}>
+          <span>{r.sku}</span>
+        </Tip>
+      ),
     },
     { key: "Kho", header: "Kho", phone: "meta", cell: (r) => names.get(r.warehouseId) ?? "—" },
     { key: "Đầu kỳ", header: "Đầu kỳ", align: "right", cell: (r) => count(r.opening) },

@@ -3,6 +3,7 @@
 import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { formatMoney } from "../products/productRules";
 import type { Totals } from "./pricing";
+import { Input, Card, Label } from "../../ui";
 
 export interface MoneyFieldProps {
   label: string;
@@ -17,8 +18,8 @@ function MoneyField({ label, value, onChange, invalid, onEnter }: MoneyFieldProp
   const id = useId();
   return (
     <div className="sum-r">
-      <label htmlFor={id}>{label}</label>
-      <input
+      <Label htmlFor={id}>{label}</Label>
+      <Input
         id={id}
         className={invalid ? "input num is-err" : "input num"}
         inputMode="numeric"
@@ -63,7 +64,7 @@ export function TotalsPanel(p: TotalsPanelProps) {
   const t = p.totals;
   const recalc = p.couponRecalc ?? null;
   return (
-    <section className="card" aria-labelledby={id}>
+    <Card as="section" aria-labelledby={id}>
       <h2 id={id}>Tiền</h2>
       <div className="sum">
         <div className="sum-r">
@@ -111,6 +112,6 @@ export function TotalsPanel(p: TotalsPanelProps) {
           lưu được.
         </p>
       )}
-    </section>
+    </Card>
   );
 }

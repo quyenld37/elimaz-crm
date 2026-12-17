@@ -1,18 +1,8 @@
-/* Lớp riêng của màn Đơn (danh sách, chi tiết, đơn trùng), chép từ mockup đã duyệt: docs/mockups/m2/m2.css, khối <style>
+/* Lớp riêng của màn Đơn (danh sách, chi tiết, đơn trùng), chép từ mockup đã duyệt: docs/mockups/m2/m2.css, khối \3c style>
    của don-danh-sach.html, don-chi-tiet.html, don-trung.html; .kpis, .kpi, .toast từ docs/mockups/m1/m1.css. Chỉ dùng
    biến có sẵn của styles.css: không màu, cỡ chữ, bo góc mới. Không có gì chỉ hiện khi rê chuột. */
 
 /* Thanh nhãn: cuộn ngang trong vùng .scroll-x, không làm trang cuộn ngang */
-.scroll-x {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.lblbar {
-  display: flex;
-  gap: 8px;
-  padding-bottom: 8px;
-  width: max-content;
-}
 .lbl {
   display: inline-flex;
   align-items: center;
@@ -185,9 +175,6 @@
 }
 
 /* Phiếu trả */
-.ret-row td {
-  vertical-align: middle;
-}
 .radios {
   display: grid;
   gap: 0;
@@ -292,12 +279,6 @@
 }
 
 /* Hộp thoại rộng (trả/đổi, sửa đơn) */
-dialog.dlg.dlg-wide {
-  max-width: 720px;
-}
-dialog.dlg.dlg-form {
-  max-width: 1200px;
-}
 
 /* Dòng sản phẩm của chi tiết đơn: ảnh món cạnh mã, tên (Task 593). */
 .o-line {

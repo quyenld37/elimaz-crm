@@ -1,6 +1,5 @@
 // Bộ component nền của CRM (Task 562, rà UI 29/11 bản 2, mockup docs/mockups/ux-2911/bo-component.html). Màn mới chỉ lắp
 // từ đây; lint chặn <dialog>, <table>, lớp `btn` viết tay ngoài src/ui.
-import "./ui.css";
 
 export { Button, IconButton } from "./Button";
 export type { ButtonProps, ButtonVariant } from "./Button";
@@ -8,6 +7,10 @@ export { ActionMenu, RowActions } from "./ActionMenu";
 export type { ActionMenuItem, RowIcon } from "./ActionMenu";
 export {
   Avatar,
+  AvatarMark,
+  Bar,
+  Chip,
+  Tag,
   Count,
   InfoList,
   Money,
@@ -31,6 +34,7 @@ export type { NoticeAction, NoticeTone } from "./Notice";
 export { TOAST_MAX, TOAST_MS, TOAST_UNDO_MS, ToastHost, clearToasts, dismissToast, toast } from "./toast";
 export type { ToastAction, ToastOptions } from "./toast";
 export {
+  EmptyNote,
   EmptyState,
   ErrorState,
   ForbiddenState,
@@ -113,3 +117,19 @@ export {
 export { useIsPhone } from "./useIsPhone";
 export { GuideButton, GuidePanel } from "./Guide";
 export type { GuideContent, GuideTask } from "./Guide";
+export { Spinner, classesOf as buttonClass } from "./Button";
+export { AFF, CTL, ERR, FLD, HINT, LBL, PRE, inpBox } from "./fieldStyles";
+export { cn } from "./cn";
+export { Input, Textarea } from "./Input";
+// Button gốc của shadcn/ui cho nút riêng của màn (nút biểu tượng, nút chọn ảnh, ô bấm được…): chỉnh qua props
+// variant, size, className; không tự viết lại kiểu (chủ shop 17/12). Nút hành động thường dùng `Button` ở trên.
+export { Button as ShadButton } from "@/components/ui/button";
+export { Toggle as ShadToggle } from "@/components/ui/toggle";
+// Nhóm chọn một dạng thẻ (thẻ Page, dòng báo phí, ô màu): RadioGroup gốc của shadcn, thẻ do màn vẽ quanh mục.
+export { RadioGroup as ShadRadioGroup, RadioGroupItem as ShadRadioGroupItem } from "@/components/ui/radio-group";
+export { Card, type CardProps } from "./Card";
+export { Label } from "./Label";
+export { SuggestList, SuggestOption, type SuggestOptionProps } from "./Suggest";
+export { Tip } from "./Tip";
+export { ToggleChip } from "./ToggleChip";
+export { ConfirmPopover } from "./ConfirmPopover";

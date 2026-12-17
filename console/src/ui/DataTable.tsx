@@ -2,6 +2,8 @@
 // trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
 // dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
 // Task 646: bấm cả dòng mở chi tiết (`onRowClick`); có chọn nhiều thì giữ lâu một dòng bằng ngón tay để chọn (D5).
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
+import { cn } from "./cn";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
   useCallback,
@@ -18,12 +20,63 @@ import {
   type ReactNode,
 } from "react";
 import { RowActions, type ActionMenuItem } from "./ActionMenu";
+import { Button as ShadButton } from "@/components/ui/button";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
 import { Pager } from "./Pager";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, ErrorState, type EmptyAction } from "./PageState";
 import { groupDigits } from "./fieldFormat";
 import { useLongPress } from "./useLongPress";
+
+// Kiểu bảng (Task 704): Table của shadcn/ui, lớp Tailwind trên khung và trên bảng; luật cho th, td, dòng do
+// màn gắn lớp (is-err, is-muted, is-open, ui-dt-flash) viết bằng biến thể con `[&_…]`. Dưới 760px bảng có `phone`
+// thành thẻ: vị trí từng ô theo `data-ph` (title, badge, meta, value, row, hide).
+const WRAP =
+  "ui-dt-wrap @container relative overflow-hidden rounded-box border border-rule bg-paper md:has-[>.ui-dt-foot]:flex md:has-[>.ui-dt-foot]:max-h-[var(--dt-max,none)] md:has-[>.ui-dt-foot]:flex-col max-md:has-[.ui-dt-cards]:[&_.ui-dt-scroll]:max-h-none max-md:has-[.ui-dt-cards]:[&_.ui-dt-scroll]:overflow-visible";
+const WRAP_WIN = "ui-dt-wrap-win lg:overflow-visible lg:[&_.ui-dt-scroll-win]:overflow-visible lg:[&_th]:top-14";
+const SCROLL_FOOT =
+  "md:[.ui-dt-wrap:has(>.ui-dt-foot)>&]:max-h-none md:[.ui-dt-wrap:has(>.ui-dt-foot)>&]:min-h-0 md:[.ui-dt-wrap:has(>.ui-dt-foot)>&]:flex-auto";
+// Table của shadcn bọc <table> trong khung tự cuộn ngang: tắt khung đó để khung cuộn của CRM (dưới) là nơi cuộn, hàng
+// tiêu đề còn dính đầu khi cuộn.
+const TABLE_BOX = "[&>[data-slot=table-container]]:overflow-visible";
+const SCROLL = `ui-dt-scroll max-h-[70vh] overflow-auto ${TABLE_BOX} ${SCROLL_FOOT}`;
+const SCROLL_WIN = `ui-dt-scroll ui-dt-scroll-win max-h-none overflow-x-auto overflow-y-hidden ${TABLE_BOX} ${SCROLL_FOOT}`;
+const TABLE = [
+  "ui-dt w-full border-collapse text-small",
+  "[&_th]:sticky [&_th]:top-0 [&_th]:z-1 [&_th]:border-b [&_th]:border-rule [&_th]:bg-paper [&_th]:px-2.5 [&_th]:py-2 [&_th]:font-body [&_th]:text-xs [&_th]:leading-[1.4] [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-label [&_th:not(.ui-dt-r)]:text-left",
+  // TableHead/TableCell gốc: cao 40, không xuống dòng; bảng CRM theo DESIGN.md: tiêu đề thấp, chữ ô xuống tối đa 2 dòng.
+  "[&_th]:h-auto [&_tr]:hover:bg-transparent [&_td]:whitespace-normal",
+  "[&_td]:border-b [&_td]:border-rule [&_td]:px-2.5 [&_td]:py-2.25 [&_td]:align-middle [&_tbody_tr:last-child_td]:border-b-0",
+  "max-[640px]:[&_:is(th,td)]:px-1.5",
+  "[&_.ui-dt-r]:text-right [&_.ui-dt-r]:tabular-nums [&_.ui-dt-fixed]:whitespace-nowrap",
+  "[&_.ui-dt-ck]:w-8.5 [&_.ui-dt-cell-ck_.ui-ck-row>span:last-child]:sr-only [&_.ui-dt-act]:w-11 [&_.ui-dt-act]:text-right [&_.ui-dt-act]:whitespace-nowrap",
+  "[&_th.ui-dt-grow]:w-full [&_td.ui-dt-grow_.ui-dt-text]:max-w-none",
+  "[&_tr.ui-dt-pad_td]:border-0 [&_tr.ui-dt-pad_td]:p-0",
+  "[&_tr.ui-dt-flash_td]:bg-soft [&_tr.ui-dt-sel_td]:bg-surface [&_tr.is-err_td]:bg-soft-sale [&_tr.is-muted_td]:text-muted-foreground [&_tr.is-open_td]:bg-primary-soft",
+  "[&_tr.ui-dt-click]:cursor-pointer [&_tr.ui-dt-click:not(.is-err,.is-open):hover_td]:bg-surface [&_tr.ui-dt-click:focus-visible]:outline-2 [&_tr.ui-dt-click:focus-visible]:-outline-offset-2 [&_tr.ui-dt-click:focus-visible]:outline-ink",
+  "[&_tfoot_td]:border-t [&_tfoot_td]:border-rule [&_tfoot_td]:bg-surface [&_tfoot_td]:font-semibold",
+].join(" ");
+const LONG_PRESS =
+  "ui-dt-lp [@media(hover:none)]:[&_tbody_tr]:select-none [@media(hover:none)]:[&_tbody_tr]:[-webkit-touch-callout:none]";
+const CARDS = [
+  "ui-dt-cards max-md:block max-md:w-full max-md:[&_thead]:hidden max-md:[&_:is(tbody,tfoot)]:block max-md:[&_:is(tbody,tfoot)]:w-full",
+  "max-md:[&_:is(tbody,tfoot)_tr]:grid max-md:[&_:is(tbody,tfoot)_tr]:grid-cols-[minmax(0,1fr)_fit-content(50%)_auto] max-md:[&_:is(tbody,tfoot)_tr]:items-center max-md:[&_:is(tbody,tfoot)_tr]:gap-x-3 max-md:[&_:is(tbody,tfoot)_tr]:gap-y-1.5 max-md:[&_:is(tbody,tfoot)_tr]:border-t max-md:[&_:is(tbody,tfoot)_tr]:border-rule max-md:[&_:is(tbody,tfoot)_tr]:px-4 max-md:[&_:is(tbody,tfoot)_tr]:py-3",
+  "max-md:[&_tbody_tr:first-child]:border-t-0 max-md:[&_tbody_tr.ui-dt-sel]:bg-surface max-md:[&_tbody_tr.is-open]:bg-primary-soft max-md:[&_tfoot_tr]:bg-surface",
+  "max-md:[&_:is(tbody,tfoot)_td]:block max-md:[&_:is(tbody,tfoot)_td]:h-auto max-md:[&_:is(tbody,tfoot)_td]:min-w-0 max-md:[&_:is(tbody,tfoot)_td]:border-0 max-md:[&_:is(tbody,tfoot)_td]:p-0 max-md:[&_:is(tbody,tfoot)_td]:text-left",
+  "max-md:[&_.ui-dt-text]:max-w-none max-md:[&_.ui-dt-fixed:has(>.wrap-any)]:whitespace-normal max-md:[&_.ui-dt-fixed:has(>.wrap-any)]:wrap-anywhere",
+  "max-md:[&_td[data-ph=title]]:col-start-1 max-md:[&_td[data-ph=title]]:row-start-1 max-md:[&_td[data-ph=title]]:font-medium max-md:[&_td[data-ph=title]]:wrap-anywhere",
+  "max-md:[&_td[data-ph=badge]]:col-start-2 max-md:[&_td[data-ph=badge]]:row-start-1 max-md:[&_td[data-ph=badge]]:justify-self-end max-md:[&_td[data-ph=badge]]:text-right max-md:[&_td[data-ph=badge]_.ui-chip]:whitespace-normal",
+  "max-md:[&_td[data-ph=meta]]:col-start-1 max-md:[&_td[data-ph=meta]]:text-small max-md:[&_td[data-ph=meta]]:text-muted-foreground",
+  "max-md:[&_td[data-ph=value]]:col-start-2 max-md:[&_td[data-ph=value]]:justify-self-end max-md:[&_td[data-ph=value]]:text-right max-md:[&_td[data-ph=value]]:font-semibold",
+  "max-md:[&_td[data-ph=hide]]:hidden max-md:[&_td.ui-dt-ck]:hidden max-md:[&_td.ui-dt-act]:col-start-3 max-md:[&_td.ui-dt-act]:row-start-1 max-md:[&_td.ui-dt-act]:justify-self-end",
+  "max-md:[&_td[data-ph=row]]:col-span-2 max-md:[&_td[data-ph=row]]:flex max-md:[&_td[data-ph=row]]:items-baseline max-md:[&_td[data-ph=row]]:justify-between max-md:[&_td[data-ph=row]]:gap-3 max-md:[&_td[data-ph=row]]:text-small max-md:[&_td[data-ph=row][data-label]]:before:flex-none max-md:[&_td[data-ph=row][data-label]]:before:text-muted-foreground max-md:[&_td[data-ph=row][data-label]]:before:content-[attr(data-label)] max-md:[&_td[data-ph=row]>*]:min-w-0 max-md:[&_td[data-ph=row]>*]:text-right",
+].join(" ");
+const TEXT =
+  "ui-dt-text [--dt-w:clamp(120px,calc((100cqw_-_130px_*_var(--dt-nf,0)_-_60px)_/_var(--dt-nt,1)_-_20px),360px)] max-w-(--dt-w) min-w-[min(var(--dt-w),4em)] wrap-break-word";
+const TEXT_CLAMP = `${TEXT} line-clamp-2 has-[>.ui-chip:only-child]:max-w-none has-[>.ui-chip:only-child]:overflow-visible`;
+const TEXT_FREE = `${TEXT} ui-dt-free block overflow-visible has-[input,select,textarea]:max-w-none has-[input,select,textarea]:min-w-0`;
+const TEXT_ONE = `${TEXT} ui-dt-one block truncate`;
 
 export interface DataColumn<T> {
   key: string;
@@ -261,7 +314,7 @@ export function usePaging<T>(
       : `${groupDigits(from)}–${groupDigits(to)}${hasMore ? ` · còn nữa` : ` / ${groupDigits(total)} ${noun}`}`;
   const footer =
     more === undefined ? null : (
-      <div className="ui-dt-foot">
+      <div className="ui-dt-foot flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-rule bg-surface px-3 py-2 text-small text-label">
         <span className="ui-dt-foot-t" aria-live="polite">
           {text}
         </span>
@@ -423,21 +476,26 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
   };
 
   return (
-    <div ref={wrapRef} className={win === undefined ? "ui-dt-wrap" : "ui-dt-wrap ui-dt-wrap-win"}>
-      {locked && <div className="ui-dt-bar" aria-hidden="true" />}
+    <div ref={wrapRef} className={cn(WRAP, win !== undefined && WRAP_WIN)}>
+      {locked && (
+        <div
+          className="ui-dt-bar absolute inset-x-0 top-0 z-2 h-0.75 animate-pulse bg-linear-to-r from-transparent via-ink to-transparent motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+      )}
       {/* Bảng ảo cuộn theo cửa sổ (useWindowVirtualizer): khung không được tự cuộn dọc, nếu không bộ ảo hóa không thấy
           cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}
-      <div className={win === undefined ? "ui-dt-scroll" : "ui-dt-scroll ui-dt-scroll-win"}>
-        <table
-          className={["ui-dt", sel ? "ui-dt-lp" : "", cards ? "ui-dt-cards" : ""].filter((c) => c !== "").join(" ")}
+      <div className={win === undefined ? SCROLL : SCROLL_WIN}>
+        <Table
+          className={cn(TABLE, sel && LONG_PRESS, cards && CARDS)}
           style={tableVars}
           aria-label={p.caption}
           aria-busy={locked ? true : undefined}
         >
-          <thead>
-            <tr>
+          <TableHeader>
+            <TableRow>
               {sel && (
-                <th scope="col" className="ui-dt-ck">
+                <TableHead scope="col" className="ui-dt-ck">
                   <span className="ui-dt-cell-ck">
                     <Checkbox
                       label="Chọn tất cả"
@@ -447,12 +505,12 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                       onChange={toggleAll}
                     />
                   </span>
-                </th>
+                </TableHead>
               )}
               {p.columns.map((c) => {
                 const active = p.sort?.key === c.key ? p.sort : undefined;
                 return (
-                  <th
+                  <TableHead
                     key={c.key}
                     scope="col"
                     className={
@@ -463,35 +521,43 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                     aria-sort={active ? (active.dir === "asc" ? "ascending" : "descending") : undefined}
                   >
                     {c.sortable === true ? (
-                      <button
-                        type="button"
-                        className="ui-dt-sort"
+                      <ShadButton
+                        variant="ghost"
+                        className="ui-dt-sort h-auto gap-0 rounded-none border-0 p-0 [font:inherit] text-title hover:bg-transparent hover:text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 active:not-aria-[haspopup]:translate-y-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:text-label disabled:opacity-100"
                         disabled={locked}
                         onClick={() => {
                           p.onSort?.(c.key);
                         }}
                       >
                         {c.header}
-                        <span aria-hidden="true">{active ? (active.dir === "asc" ? " ▲" : " ▼") : ""}</span>
-                      </button>
+                        {active && (
+                          <span aria-hidden="true" className="ml-1 inline-block align-[-2px]">
+                            {active.dir === "asc" ? (
+                              <ArrowUpIcon className="size-3.5" />
+                            ) : (
+                              <ArrowDownIcon className="size-3.5" />
+                            )}
+                          </span>
+                        )}
+                      </ShadButton>
                     ) : (
                       c.header
                     )}
-                  </th>
+                  </TableHead>
                 );
               })}
               {p.rowActions && (
-                <th scope="col" className="ui-dt-act">
+                <TableHead scope="col" className="ui-dt-act">
                   <span className="sr-only">Thao tác</span>
-                </th>
+                </TableHead>
               )}
-            </tr>
-          </thead>
-          <tbody ref={win?.bodyRef}>
+            </TableRow>
+          </TableHeader>
+          <TableBody ref={win?.bodyRef}>
             {padTop > 0 && (
-              <tr className="ui-dt-pad" aria-hidden="true">
-                <td colSpan={cols} style={{ height: padTop }} />
-              </tr>
+              <TableRow className="ui-dt-pad" aria-hidden="true">
+                <TableCell colSpan={cols} style={{ height: padTop }} />
+              </TableRow>
             )}
             {rows.map((row) => {
               const k = p.rowKey(row);
@@ -502,7 +568,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                   })
                 : undefined;
               return (
-                <tr
+                <TableRow
                   key={k}
                   className={
                     [on ? "ui-dt-sel" : "", clickable ? "ui-dt-click" : "", p.rowClass?.(row) ?? ""]
@@ -538,7 +604,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                   onDrop={p.rowDrag?.(row)?.onDrop}
                 >
                   {sel && (
-                    <td className="ui-dt-ck">
+                    <TableCell className="ui-dt-ck">
                       <span className="ui-dt-cell-ck">
                         <Checkbox
                           label={sel.rowLabel(row)}
@@ -549,7 +615,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                           }}
                         />
                       </span>
-                    </td>
+                    </TableCell>
                   )}
                   {p.columns.map((c) => {
                     const content = c.cell(row);
@@ -558,9 +624,9 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                     const oneLine = c.truncate === true || virt !== undefined;
                     const plain = isPlainText(content);
                     const cls = `${rightAligned(c) ? "ui-dt-r " : ""}${fixed ? "ui-dt-fixed" : oneLine && plain ? "ui-dt-trunc" : ""}${c.grow === true ? " ui-dt-grow" : ""}`;
-                    const wrapCls = !plain ? "ui-dt-text ui-dt-free" : oneLine ? "ui-dt-text ui-dt-one" : "ui-dt-text";
+                    const wrapCls = !plain ? TEXT_FREE : oneLine ? TEXT_ONE : TEXT_CLAMP;
                     return (
-                      <td
+                      <TableCell
                         key={c.key}
                         className={cls.trim() || undefined}
                         title={!fixed && oneLine && typeof content === "string" ? content : undefined}
@@ -568,47 +634,47 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                         data-label={typeof c.header === "string" ? c.header : undefined}
                       >
                         {fixed ? content : <div className={wrapCls}>{content}</div>}
-                      </td>
+                      </TableCell>
                     );
                   })}
                   {p.rowActions && (
-                    <td className="ui-dt-act">
+                    <TableCell className="ui-dt-act">
                       <RowActions
                         label={p.actionsLabel?.(row) ?? "Thao tác"}
                         items={p.rowActions(row)}
                         disabled={locked}
                       />
-                    </td>
+                    </TableCell>
                   )}
-                </tr>
+                </TableRow>
               );
             })}
             {padBottom > 0 && (
-              <tr className="ui-dt-pad" aria-hidden="true">
-                <td colSpan={cols} style={{ height: padBottom }} />
-              </tr>
+              <TableRow className="ui-dt-pad" aria-hidden="true">
+                <TableCell colSpan={cols} style={{ height: padBottom }} />
+              </TableRow>
             )}
-          </tbody>
+          </TableBody>
           {hasFooter && (
-            <tfoot>
-              <tr>
-                {sel && <td data-ph="hide" />}
+            <TableFooter>
+              <TableRow>
+                {sel && <TableCell data-ph="hide" />}
                 {/* Điện thoại: dòng tổng thành một thẻ; ô cột tiêu đề (thường "Tổng") đứng đầu, ô khác "nhãn · giá trị". */}
                 {p.columns.map((c) => (
-                  <td
+                  <TableCell
                     key={c.key}
                     className={rightAligned(c) ? "ui-dt-r" : undefined}
                     data-ph={c.footer === undefined ? "hide" : c.key === titleKey ? "title" : "row"}
                     data-label={c.key !== titleKey && typeof c.header === "string" ? c.header : undefined}
                   >
                     {c.footer}
-                  </td>
+                  </TableCell>
                 ))}
-                {p.rowActions && <td data-ph="hide" />}
-              </tr>
-            </tfoot>
+                {p.rowActions && <TableCell data-ph="hide" />}
+              </TableRow>
+            </TableFooter>
           )}
-        </table>
+        </Table>
       </div>
       {p.more && <MoreBar more={p.more} locked={locked} id={`${base}-more`} />}
       {p.foot}
@@ -626,7 +692,7 @@ function MoreBar({ more, locked, id }: { more: DataTableMore; locked: boolean; i
         ? `Đang xem ${String(more.shown)} ${more.noun}, còn nữa`
         : `Đã xem hết ${String(more.shown)} ${more.noun}`;
   return (
-    <div className="ui-dt-more">
+    <div className="ui-dt-more flex items-center justify-between gap-2 border-t border-rule bg-surface px-2.5 py-2 text-small">
       <span id={id}>{text}</span>
       {more.hasMore && (
         <Button
@@ -646,17 +712,21 @@ function MoreBar({ more, locked, id }: { more: DataTableMore; locked: boolean; i
 
 function Skeleton({ cols, label }: { cols: number; label: string }) {
   return (
-    <div className="ui-dt-wrap" role="status" aria-busy="true">
+    <div className={WRAP} role="status" aria-busy="true">
       <span className="sr-only">{label}</span>
-      <div className="ui-dt-sk" aria-hidden="true">
+      <div className="ui-dt-sk grid px-2.5" aria-hidden="true">
         {Array.from({ length: SKELETON_ROWS }, (_, r) => (
           <div
-            className="ui-dt-skrow"
+            className="ui-dt-skrow grid gap-4 border-b border-rule py-3.5"
             key={r}
             style={{ gridTemplateColumns: `repeat(${String(cols)}, minmax(0, 1fr))` }}
           >
             {Array.from({ length: cols }, (_, c) => (
-              <span className="ui-sk" key={c} style={{ width: `${String(40 + ((r * 3 + c * 7) % 5) * 12)}%` }} />
+              <span
+                className="ui-sk block h-2.5 animate-pulse rounded-r bg-linear-to-r from-surface via-surface-strong to-surface motion-reduce:animate-none"
+                key={c}
+                style={{ width: `${String(40 + ((r * 3 + c * 7) % 5) * 12)}%` }}
+              />
             ))}
           </div>
         ))}

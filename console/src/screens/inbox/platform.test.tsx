@@ -5,6 +5,7 @@ import { renderScreens } from "../../app/screenTestkit";
 import { P1, P2, SALE, account, conv, inboxFake, stubInbox, type InboxFake } from "./inboxTestkit";
 import { DEFAULT_PLATFORM_KEY, platformOf, platformsOf } from "./platform";
 import { screens } from "./route";
+import { changeValue, findOption, optionNames, selectedValue } from "../../ui/selectTestkit";
 
 // Mockup ux-1612 (chủ shop chốt 16/12/2026): mọi kênh về chung Hộp chat; ô chọn nền tảng đầu danh sách, mặc định
 // Facebook, đổi mặc định được trên máy.
@@ -32,8 +33,8 @@ it("nền tảng của tài khoản: Facebook nối thẳng, Zalo, page Pancake 
 /** Mở /inbox, chờ ô nền tảng có đủ lựa chọn (danh sách kênh đã tải) rồi trả ô chọn. */
 async function openInbox() {
   renderScreens(screens, "/inbox");
-  const sel = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Nền tảng" });
-  await screen.findByRole("option", { name: /TikTok/ });
+  const sel = await screen.findByRole("button", { name: "Nền tảng" });
+  await findOption(sel, /TikTok/);
   return sel;
 }
 
@@ -64,19 +65,15 @@ it("mở Hộp chat lần đầu: nền tảng Facebook (mặc định), lọc t
   await waitFor(() => {
     expect(lastList(f).get("pageId")).toBe(P1);
   });
-  const labels = Array.from(sel.options).map((o) => o.textContent);
-  expect(labels).toEqual([
-    "Tất cả nền tảng · 99+ chưa đọc",
-    "Facebook · 4 chưa đọc · mặc định",
-    "TikTok · 99+ chưa đọc",
-  ]);
-  expect(sel.value).toBe("facebook");
+  const labels = optionNames(sel);
+  expect(labels).toEqual(["Tất cả nền tảng132", "FacebookMặc định4", "TikTok128"]);
+  expect(selectedValue(sel)).toBe("facebook");
   expect(screen.queryByRole("button", { name: "Đặt làm mặc định" })).toBeNull();
 });
 
 it("đổi sang Tất cả: bỏ lọc Page; Đặt làm mặc định lưu trên máy, lần mở sau về nền tảng đó", async () => {
   const f = fake();
-  fireEvent.change(await openInbox(), { target: { value: "all" } });
+  changeValue(await openInbox(), "all");
   await waitFor(() => {
     expect(lastList(f).get("pageId")).toBeNull();
   });
@@ -87,7 +84,7 @@ it("đổi sang Tất cả: bỏ lọc Page; Đặt làm mặc định lưu trê
   cleanup();
   const g = fake();
   renderScreens(screens, "/inbox");
-  expect(await screen.findByRole<HTMLSelectElement>("combobox", { name: "Nền tảng" })).toHaveProperty("value", "all");
+  expect(selectedValue(await screen.findByRole("button", { name: "Nền tảng" }))).toBe("all");
   await waitFor(() => {
     expect(g.listCalls.length).toBeGreaterThan(0);
   });
@@ -96,7 +93,7 @@ it("đổi sang Tất cả: bỏ lọc Page; Đặt làm mặc định lưu trê
 
 it("chọn TikTok: lọc theo Page TikTok", async () => {
   const f = fake();
-  fireEvent.change(await openInbox(), { target: { value: "tiktok" } });
+  changeValue(await openInbox(), "tiktok");
   await waitFor(() => {
     expect(lastList(f).get("pageId")).toBe(P2);
   });

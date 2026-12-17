@@ -13,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionMenu, Button, DateInput, Dialog, Notice } from "../../ui";
+import { ActionMenu, Button, DateInput, Dialog, Input, Notice, Textarea, Card, Label } from "../../ui";
 import { headers, reloadRequests } from "./requestData";
 import {
   MSG_MAX,
@@ -39,12 +39,12 @@ const isConflict = (e: unknown) => e instanceof ApiError && e.status === 409 && 
 
 function Field(o: { label: string; error?: string | null; hint?: ReactNode; children: ReactNode }) {
   return (
-    // Lỗi, gợi ý nằm ngoài <label> để tên của ô nhập chỉ là nhãn (trình đọc màn hình, test theo tên).
+    // Lỗi, gợi ý nằm ngoài <Label> để tên của ô nhập chỉ là nhãn (trình đọc màn hình, test theo tên).
     <div className="field">
-      <label className="field">
+      <Label className="field">
         <span>{o.label}</span>
         {o.children}
-      </label>
+      </Label>
       {o.error !== undefined && o.error !== null ? <span className="field-err">{o.error}</span> : o.hint}
     </div>
   );
@@ -119,7 +119,7 @@ function StatusDialog(o: {
       {status === "needs_info" && (
         <>
           <Field label="Lời nhắn cho khách *" error={input.message.trim() === "" ? null : msgErr}>
-            <textarea
+            <Textarea
               className="input"
               maxLength={MSG_MAX + 200}
               value={input.message}
@@ -138,7 +138,7 @@ function StatusDialog(o: {
         <>
           <ShipBackFields v={o.ship} today={o.today} onChange={o.onShip} />
           <Field label="Lời nhắn cho khách" error={optMsgErr}>
-            <textarea
+            <Textarea
               className="input"
               placeholder="Không bắt buộc"
               maxLength={MSG_MAX + 200}
@@ -160,7 +160,7 @@ function StatusDialog(o: {
             error={reasonLen > REASON_MAX ? "Lý do tối đa 500 ký tự." : null}
             hint={<span className="hint num">{`${String(reasonLen)} / ${String(REASON_MAX)}`}</span>}
           >
-            <textarea
+            <Textarea
               className="input"
               value={input.reason}
               onChange={(e) => {
@@ -180,7 +180,7 @@ function StatusDialog(o: {
             error={trackLen > TRACKING_MAX ? "Mã vận đơn tối đa 60 ký tự." : null}
             hint={<span className="hint">Tối đa 60 ký tự; khách thấy để tra đơn đổi.</span>}
           >
-            <input
+            <Input
               className="input num"
               value={input.tracking}
               onChange={(e) => {
@@ -203,7 +203,7 @@ function ShipBackFields(o: { v: ShipBackInput; onChange: (p: Partial<ShipBackInp
     <fieldset className="rq-ship stack">
       <legend className="label">Hướng dẫn gửi hàng về</legend>
       <Field label="Địa chỉ nhận hàng *" error={shown("address")}>
-        <input
+        <Input
           className="input"
           maxLength={400}
           value={o.v.address}
@@ -218,7 +218,7 @@ function ShipBackFields(o: { v: ShipBackInput; onChange: (p: Partial<ShipBackInp
           error={shown("packageCode")}
           hint={<span className="hint">3–40 ký tự, khách ghi ngoài kiện</span>}
         >
-          <input
+          <Input
             className="input"
             maxLength={60}
             value={o.v.packageCode}
@@ -327,7 +327,7 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
   };
 
   return (
-    <section className="card rq-act">
+    <Card as="section" className="rq-act">
       <h2>Xử lý yêu cầu</h2>
       {conflict && (
         <Notice
@@ -395,6 +395,6 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

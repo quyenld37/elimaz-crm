@@ -6,6 +6,7 @@
 // M3 Task 138 (mockup docs/mockups/m3/tra-doi.html trạng thái A, B; HV27, HV28): cột "Còn được trả" (tính cả phiếu đang
 // mở, ghi mã phiếu đang mở), hộp "Tạo phiếu là đã duyệt"; đổi hàng hiện Món mới / Cấn trừ món trả / Phí ship đơn đổi /
 // COD đơn mới (ước tính như cash refunds.creditAmount; số cuối do CRM ghi khi tạo đơn và khi kho nhận).
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
@@ -21,7 +22,19 @@ import { useWriteAction } from "../../app/idempotency";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { exchangeMoney } from "../payments/paymentRules";
 import { formatMoney } from "../products/productRules";
-import { Button, DataTable, Dialog, Money, Notice, TextField, type DataColumn } from "../../ui";
+import {
+  Button,
+  Checkbox,
+  type DataColumn,
+  DataTable,
+  Dialog,
+  Input,
+  Money,
+  Notice,
+  Segmented,
+  ShadButton,
+  TextField,
+} from "../../ui";
 import { orderKey, timelineKey, useOrderSettings } from "./orderData";
 import { daysSince, deliveredAt, returnableLines } from "./returnRules";
 
@@ -161,17 +174,14 @@ export function ReturnDialog({
         const t = picked.get(l.item.id);
         const none = l.remaining === 0;
         return (
-          <label className={none ? "check is-off" : "check"}>
-            <input
-              type="checkbox"
-              disabled={none}
-              checked={t !== undefined}
-              onChange={(e) => {
-                toggle(l.item.id, e.target.checked);
-              }}
-            />{" "}
-            <span>{l.item.sku}</span>
-          </label>
+          <Checkbox
+            label={l.item.sku}
+            disabled={none}
+            checked={t !== undefined}
+            onChange={(on) => {
+              toggle(l.item.id, on);
+            }}
+          />
         );
       },
     },
@@ -199,18 +209,20 @@ export function ReturnDialog({
         if (t === undefined) return "—";
         return (
           <span className="stepper">
-            <button
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn"
+              className="ibtn size-tap rounded-r border-rule bg-paper"
               aria-label="Bớt 1"
               disabled={n === null || n <= 1}
               onClick={() => {
                 setQty(l.item.id, String((n ?? 2) - 1));
               }}
             >
-              −
-            </button>
-            <input
+              <MinusIcon aria-hidden="true" />
+            </ShadButton>
+            <Input
               className={ok ? "input" : "input is-err"}
               inputMode="numeric"
               aria-label={`Số lượng trả ${l.item.sku}`}
@@ -220,17 +232,19 @@ export function ReturnDialog({
                 setQty(l.item.id, e.target.value);
               }}
             />
-            <button
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn"
+              className="ibtn size-tap rounded-r border-rule bg-paper"
               aria-label="Thêm 1"
               disabled={n === null || n >= l.remaining}
               onClick={() => {
                 setQty(l.item.id, String((n ?? 0) + 1));
               }}
             >
-              +
-            </button>
+              <PlusIcon aria-hidden="true" />
+            </ShadButton>
           </span>
         );
       },
@@ -268,24 +282,17 @@ export function ReturnDialog({
         </>
       }
     >
-      <div className="row" role="radiogroup" aria-label="Loại phiếu">
-        {(["customer_return", "exchange"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            className="toggle"
-            aria-checked={kind === k}
-            aria-pressed={kind === k}
-            disabled={k === "exchange" && !canExchange}
-            onClick={() => {
-              setKind(k);
-            }}
-          >
-            {k === "exchange" ? "Đổi hàng" : "Khách trả hàng"}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Loại phiếu"
+        value={kind}
+        onChange={(v) => {
+          if (v === "customer_return" || v === "exchange") setKind(v);
+        }}
+        options={[
+          { value: "customer_return", label: "Khách trả hàng" },
+          { value: "exchange", label: "Đổi hàng", disabled: !canExchange },
+        ]}
+      />
       {!canExchange && <p className="hint">Đổi hàng cần quyền lên đơn ở kho của đơn này.</p>}
       {late && (
         <Notice tone="warn">

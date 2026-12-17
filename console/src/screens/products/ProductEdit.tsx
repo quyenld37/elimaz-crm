@@ -14,6 +14,7 @@
 // trạng thái chỉ một chỗ (chip + menu "Trạng thái ▾" ở đầu trang); tồn đọc từ Kho (listBalances theo mã mẫu, cộng các kho
 // được xem); thuộc tính chưa chọn thu vào một dòng.
 
+import { ChevronDownIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -101,6 +102,7 @@ import {
   Tabs,
   TextField,
   useUnsavedGuard,
+  Card,
 } from "../../ui";
 
 export const TEXT_CONFLICT = "Mẫu đã thay đổi, tải lại.";
@@ -643,7 +645,7 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
             </div>
 
             <div className="p-s-article p-pane" data-pane="article" data-on={pane === "article"}>
-              <div className="card p-card p-article-row">
+              <Card className="p-card p-article-row">
                 <div className="row-between">
                   <div className="p-article-h">
                     <h2>Bài viết chi tiết</h2>
@@ -658,7 +660,7 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
                   </Button>
                 </div>
                 {fieldErr.article !== undefined && <p className="field-err">{fieldErr.article}</p>}
-              </div>
+              </Card>
             </div>
           </div>
 
@@ -683,10 +685,10 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
                   />
                 </fieldset>
               ) : (
-                <div className="card p-card p-images">
+                <Card className="p-card p-images">
                   <h2>Ảnh</h2>
                   <p className="muted">Lưu mẫu lần đầu rồi thêm ảnh ở đây.</p>
-                </div>
+                </Card>
               )}
             </div>
 
@@ -788,7 +790,7 @@ function InfoCard({
 }) {
   const codeErr = errors.code ?? codeError ?? undefined;
   return (
-    <div className="card p-card">
+    <Card className="p-card">
       <h2>Thông tin trên web</h2>
       <div className="p-frow">
         <TextField
@@ -847,7 +849,7 @@ function InfoCard({
           />
         ))}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -881,7 +883,7 @@ function ClassificationCard({
     ...options.map((o) => ({ value: o.id, label: o.label })),
   ];
   return (
-    <div className="card p-card">
+    <Card className="p-card">
       <h2>Phân loại</h2>
       <div className="p-fstack">
         <Select
@@ -922,7 +924,8 @@ function ClassificationCard({
                   setShowAll(true);
                 }}
               >
-                {NUM.format(list.length)} thuộc tính chưa chọn ▾
+                {NUM.format(list.length)} thuộc tính chưa chọn{" "}
+                <ChevronDownIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
               </Button>
             );
           return (
@@ -949,6 +952,6 @@ function ClassificationCard({
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }

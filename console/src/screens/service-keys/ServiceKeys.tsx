@@ -12,15 +12,22 @@ import { shortTime } from "../../app/time";
 import {
   ActionMenu,
   Button,
+  Checkbox,
+  confirm,
+  type DataColumn,
   DataTable,
   Dialog,
+  Input,
   Notice,
   PageHeader,
   Stack,
   StatusChip,
-  confirm,
+  Textarea,
   useConflict,
-  type DataColumn,
+  Label,
+  Chip,
+  EmptyState,
+  Tip,
 } from "../../ui";
 import {
   KEY_PERMISSIONS,
@@ -47,9 +54,9 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
     grow: true,
     cell: (k) => (
       <div className="stack-sm sk-name">
-        <b className="clamp2 wrap-any" title={k.name}>
-          {k.name}
-        </b>
+        <Tip text={k.name}>
+          <b className="clamp2 wrap-any">{k.name}</b>
+        </Tip>
         <span className="small muted">Tạo {fullDate(k.createdAt)}</span>
       </div>
     ),
@@ -66,9 +73,7 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
     cell: (k) => (
       <div className="perms">
         {permChips(k.permissions).map((c) => (
-          <span key={c} className="chip">
-            {c}
-          </span>
+          <Chip key={c}>{c}</Chip>
         ))}
       </div>
     ),
@@ -184,9 +189,9 @@ function CreateKeyDialog({
       }
     >
       <div className="sk-dlg">
-        <label className="field">
+        <Label className="field">
           <span>Tên khóa *</span>
-          <input
+          <Input
             className="input"
             aria-label="Tên khóa"
             value={name}
@@ -202,35 +207,25 @@ function CreateKeyDialog({
           ) : (
             <span className="hint err-text">{show("name")}</span>
           )}
-        </label>
+        </Label>
         <fieldset className="perm-d">
           <legend className="label">Quyền của khóa *</legend>
           {KEY_PERMISSIONS.map((p) => (
-            <label key={p.key} className="perm">
-              <input
-                type="checkbox"
-                checked={perms.includes(p.key)}
-                onChange={(e) => {
-                  const on = e.target.checked;
-                  setPerms((cur) => (on ? [...cur, p.key] : cur.filter((x) => x !== p.key)));
-                }}
-              />
-              <span>
-                <b>{p.label}</b>
-                {p.hint !== undefined && (
-                  <>
-                    <br />
-                    <span className="small muted">{p.hint}</span>
-                  </>
-                )}
-              </span>
-            </label>
+            <Checkbox
+              key={p.key}
+              label={<b>{p.label}</b>}
+              description={p.hint}
+              checked={perms.includes(p.key)}
+              onChange={(on) => {
+                setPerms((cur) => (on ? [...cur, p.key] : cur.filter((x) => x !== p.key)));
+              }}
+            />
           ))}
           {show("perms") !== undefined && <p className="hint err-text">{show("perms")}</p>}
         </fieldset>
-        <label className="field">
+        <Label className="field">
           <span>IP được gọi</span>
-          <textarea
+          <Textarea
             className="input"
             aria-label="IP được gọi"
             value={ips}
@@ -245,7 +240,7 @@ function CreateKeyDialog({
           ) : (
             <span className="hint err-text">{show("ips")}</span>
           )}
-        </label>
+        </Label>
         {create.message !== null && !replayed && <Notice tone="err">{create.message}</Notice>}
       </div>
     </Dialog>
@@ -298,7 +293,7 @@ function SecretDialog({ name, secret, onClose }: { name: string; secret: string;
             khóa.
           </p>
           <div className="copy">
-            <input
+            <Input
               className="input"
               readOnly
               autoComplete="off"
@@ -437,11 +432,11 @@ export function ServiceKeys() {
         {keys.isError && <Notice tone="err">{errorMessage(keys.error)}</Notice>}
         {keys.isPending && <p className="muted">Đang tải…</p>}
         {keys.isSuccess && all.length === 0 && (
-          <div className="empty">
-            <h2>Chưa có khóa nào</h2>
-            <p className="muted">Website chưa nối được CRM. Tạo một khóa rồi dán vào cấu hình website.</p>
-            {createBtn}
-          </div>
+          <EmptyState
+            title="Chưa có khóa nào"
+            text="Website chưa nối được CRM. Tạo một khóa rồi dán vào cấu hình website."
+            extra={createBtn}
+          />
         )}
         {keys.isSuccess && all.length > 0 && (
           <Stack gap="sm">

@@ -106,8 +106,10 @@ describe("chữ hiển thị", () => {
     expect(timeText("2026-11-20T10:00:00Z", now)).toBe("20/11");
   });
 
-  it("initial: chữ cái đầu hoa; tên rỗng → ?", () => {
-    expect(initial(" lê hà")).toBe("L");
+  it("initial (mockup ux-1612): chữ đầu của từ đầu và từ cuối, viết hoa; một từ → một chữ; tên rỗng → ?", () => {
+    expect(initial(" lê  hà")).toBe("LH");
+    expect(initial("Nguyễn Thị Lan")).toBe("NL");
+    expect(initial("mèo")).toBe("M");
     expect(initial("   ")).toBe("?");
   });
 });

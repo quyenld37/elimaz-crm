@@ -3,7 +3,7 @@
 // phần CRM có: giá, size, còn hàng do website tự lấy (Task 464), không vẽ ở đây.
 import { useState } from "react";
 import type { Look, LookStatus } from "../../api";
-import { Segmented } from "../../ui";
+import { Segmented, Card as UiCard } from "../../ui";
 import { hiddenText, modelLine } from "./lookRules";
 
 interface Props {
@@ -65,7 +65,7 @@ export function LookPreview({ look, n, status, skip, names, photo, error }: Prop
   const [phone, setPhone] = useState(false);
   const reason = status?.shown === false ? status.reason : undefined;
   return (
-    <section className="card stack-sm" aria-label="Xem trước">
+    <UiCard as="section" className="stack-sm" aria-label="Xem trước">
       <div className="row-between">
         <h3>Xem trước{look === undefined ? "" : ` · Bộ ${String(n)}`}</h3>
         <Segmented
@@ -102,6 +102,6 @@ export function LookPreview({ look, n, status, skip, names, photo, error }: Prop
           <Card look={look} names={names} photo={photo} />
         </div>
       )}
-    </section>
+    </UiCard>
   );
 }

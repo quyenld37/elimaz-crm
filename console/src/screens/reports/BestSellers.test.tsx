@@ -1,3 +1,4 @@
+import { waitTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Bán chạy /bao-cao/ban-chay (Task 240, M6-17; mockup docs/m6/mockup/ban-chay.html trạng thái A–C; BC02): 50 dòng đầu,
 // "Xem thêm" tới 500, mức mẫu Áo A 7 đứng đầu và Quần B trước Váy C, cơ sở đơn thành công, tên sản phẩm 120 ký tự.
@@ -61,7 +62,7 @@ describe("BestSellers — mức SKU", () => {
   it("tên sản phẩm 120 ký tự: cắt bằng dấu ba chấm, có title đủ tên, bảng trong khung cuộn ngang", async () => {
     const f = fakeSales({ skuRows: [skuRow(1, { name: LONG_LEN_PRODUCT })] });
     renderSales(f, PATH);
-    const name = await screen.findByTitle(LONG_LEN_PRODUCT);
+    const name = await waitTip(LONG_LEN_PRODUCT);
     expect(LONG_LEN_PRODUCT.length).toBeGreaterThanOrEqual(120);
     expect(name.className).toContain("is-wide");
     expect(name.closest(".ui-dt-scroll")).not.toBeNull();

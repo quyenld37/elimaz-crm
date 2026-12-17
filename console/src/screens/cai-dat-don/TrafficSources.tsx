@@ -2,7 +2,7 @@
 // bật lại. Thứ tự là thứ tự trong ô chọn khi lên đơn. Nguồn hệ thống (có key, ví dụ website) không có nút Tắt theo
 // mockup; nguồn đã tắt đứng cuối, chỉ có Bật lại. Đổi vị trí: mỗi nguồn đổi chỗ là một PATCH riêng có version (API
 // không có lệnh sắp xếp cả danh sách); lỗi giữa chừng thì dừng, báo và đọc lại danh sách.
-import { Button, Stack } from "../../ui";
+import { Button, Input, ShadButton, Stack, Card } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -120,7 +120,7 @@ export function TrafficSources() {
   const shownErr = err !== null && !isTaken(err);
 
   return (
-    <div className="card">
+    <Card>
       <div className="row-between">
         <h2>Nguồn đơn</h2>
         <span className="small muted">Thứ tự trong ô chọn khi lên đơn</span>
@@ -131,7 +131,7 @@ export function TrafficSources() {
             editing?.id === s.id ? (
               <li className="oitem" key={s.id}>
                 <span className="grow">
-                  <input
+                  <Input
                     className="input"
                     aria-label="Tên nguồn"
                     maxLength={MAX_NAME}
@@ -173,9 +173,11 @@ export function TrafficSources() {
                     </>
                   )}
                 </span>
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Đưa ${s.name} lên`}
                   disabled={pending || i === 0}
                   onClick={() => {
@@ -183,10 +185,12 @@ export function TrafficSources() {
                   }}
                 >
                   ↑
-                </button>
-                <button
+                </ShadButton>
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Đưa ${s.name} xuống`}
                   disabled={pending || i === active.length - 1}
                   onClick={() => {
@@ -194,7 +198,7 @@ export function TrafficSources() {
                   }}
                 >
                   ↓
-                </button>
+                </ShadButton>
                 <Button
                   type="button"
                   variant="text"
@@ -242,7 +246,7 @@ export function TrafficSources() {
           ))}
         </ul>
         <div className="inline-f">
-          <input
+          <Input
             className="input"
             placeholder="Tên nguồn mới, ví dụ TikTok"
             aria-label="Tên nguồn mới"
@@ -273,6 +277,6 @@ export function TrafficSources() {
           />
         )}
       </Stack>
-    </div>
+    </Card>
   );
 }

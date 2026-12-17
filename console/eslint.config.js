@@ -60,7 +60,7 @@ export default tseslint.config(
   },
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/ui/**", "src/**/*.test.{ts,tsx}"],
+    ignores: ["src/ui/**", "src/components/ui/**", "src/**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -82,6 +82,22 @@ export default tseslint.config(
           message: "Khoảng cách viết tay trong style bị chặn: dùng ui/Stack hoặc CSS của màn với var(--space-*).",
         },
       ],
+    },
+  },
+  {
+    // Mã shadcn/ui chép bằng `npx shadcn add` (Task 704; component và hook đi kèm như use-mobile): giữ đúng bản gốc
+    // (luật CLAUDE.md), nên nới các luật kiểu viết mà mã gốc không theo. Màn hình không nhập thẳng từ đây, chỉ qua src/ui.
+    files: ["src/components/ui/**/*.{ts,tsx}", "src/hooks/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/consistent-type-definitions": "off",
+      "@typescript-eslint/no-confusing-void-expression": "off",
+      "@typescript-eslint/no-unnecessary-type-assertion": "off",
+      "react-hooks/set-state-in-effect": "off",
+      "@typescript-eslint/consistent-type-assertions": "off",
+      "@typescript-eslint/prefer-nullish-coalescing": "off",
+      "@typescript-eslint/array-type": "off",
+      "@typescript-eslint/restrict-template-expressions": "off",
+      "@typescript-eslint/no-unnecessary-condition": "off",
     },
   },
   {

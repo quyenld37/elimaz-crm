@@ -1,7 +1,7 @@
 // Thẻ "Địa giới của hãng" trên trang sửa tài khoản (mockup docs/mockups/m3/ket-noi-van-chuyen.html trạng thái C). Mã
 // địa giới của CRM chưa có mã của hãng (listUnmappedLocations, lọc theo hãng; API chưa có mốc "đồng bộ lần cuối", Task
 // 131 để lại) và nút "Đồng bộ địa giới" (syncCarrierLocations, việc nền; quyền manage). CRM không đoán mã gần đúng.
-import { Button, DataTable } from "../../ui";
+import { Button, DataTable, Card } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { listAdminUnits, listUnmappedLocations, syncCarrierLocations, type CarrierAccount } from "../../api";
@@ -46,7 +46,7 @@ export function LocationsPanel({
   const items = q.data?.items ?? [];
   const more = q.data?.nextCursor !== undefined && q.data.nextCursor !== "";
   return (
-    <section className="card" aria-labelledby={id}>
+    <Card as="section" aria-labelledby={id}>
       <div className="row-between">
         <h2 id={id}>Địa giới của hãng</h2>
         {manage && account.status !== "revoked" && (
@@ -96,6 +96,6 @@ export function LocationsPanel({
         Danh sách tự cập nhật sau mỗi lần đồng bộ. CRM không đoán mã gần đúng; báo cho hãng hoặc gửi bằng tài khoản
         khác.
       </p>
-    </section>
+    </Card>
   );
 }

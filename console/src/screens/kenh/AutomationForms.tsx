@@ -2,6 +2,7 @@
 // HV33, HV52 sửa, HV53): Tự ẩn comment, Tự trả lời comment, Tin chào, Nhắn lại khách chưa trả lời. Mỗi khối lưu riêng
 // (updateAutomationRule, kiểm version của quy tắc); giới hạn báo tại ô trước khi gửi (≤ 5 câu, ≤ 13 nút, nút ≤ 20 ký
 // tự); khối mà kênh không hỗ trợ bị ẩn hẳn (features). Quy tắc chưa cấu hình có version 0 (Task 165 quyết định 5).
+import { XIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import {
@@ -35,7 +36,7 @@ import {
 } from "./kenhRules";
 import { PostPicker } from "./PostPicker";
 import { Block, Cnt, NumField, OnOff, Seg, useBlock, type BlockState } from "./settingsKit";
-import { Button } from "../../ui";
+import { Button, Checkbox, Input, RadioGroup, Select, ShadButton, Textarea, Label } from "../../ui";
 
 /** uuid rỗng: "chưa chọn mẫu" của nhắn lại chưa cấu hình (Task 165 quyết định 5). */
 export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -277,7 +278,7 @@ export function AutoReplyForm(p: RuleFormProps) {
               // Dòng không có mã riêng; thứ tự là danh tính của câu trong cấu hình.
               <div className="line-f" key={i}>
                 <div className="stack-sm">
-                  <input
+                  <Input
                     className={fieldCls(err)}
                     aria-label={`Câu ${String(i + 1)}`}
                     placeholder="VD: Cảm ơn bạn, shop đã nhắn riêng nhé!"
@@ -291,9 +292,11 @@ export function AutoReplyForm(p: RuleFormProps) {
                   />
                   {err !== undefined && <span className="field-err">{err}</span>}
                 </div>
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Xóa câu ${String(i + 1)}`}
                   disabled={!p.canEdit}
                   onClick={() => {
@@ -301,8 +304,8 @@ export function AutoReplyForm(p: RuleFormProps) {
                     setErrs((x) => ({ ...x, lines: undefined }));
                   }}
                 >
-                  ×
-                </button>
+                  <XIcon aria-hidden="true" />
+                </ShadButton>
               </div>
             );
           })}
@@ -320,33 +323,25 @@ export function AutoReplyForm(p: RuleFormProps) {
           {full && <span className="reason">Tối đa {String(REPLIES_MAX)} câu.</span>}
         </div>
       </div>
-      <label className="field">
-        <span>Tin riêng kèm theo</span>
-        <span className="select-wrap">
-          <select
-            value={v.pm}
-            disabled={!p.canEdit || !p.features.privateReply}
-            onChange={(e) => {
-              const pm = e.target.value;
-              set((x) => ({ ...x, pm }));
-            }}
-          >
-            {p.templates.map((t) => (
-              <option key={t.id} value={`t:${t.id}`}>
-                Mẫu "{t.title}"
-              </option>
-            ))}
-            <option value="none">Không gửi tin riêng</option>
-            <option value="text">Nhập nội dung riêng</option>
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Tin riêng kèm theo"
+        disabled={!p.canEdit || !p.features.privateReply}
+        value={v.pm}
+        onChange={(pm) => {
+          set((x) => ({ ...x, pm }));
+        }}
+        options={[
+          ...p.templates.map((t) => ({ value: `t:${t.id}`, label: `Mẫu "${t.title}"` })),
+          { value: "none", label: "Không gửi tin riêng" },
+          { value: "text", label: "Nhập nội dung riêng" },
+        ]}
+      />
       {v.pm === "text" && (
-        <label className="field">
+        <Label className="field">
           <span>
             Nội dung tin riêng <Cnt {...overCnt(v.pmText, PRIVATE_TEXT_MAX_CHARS)} />
           </span>
-          <textarea
+          <Textarea
             className={fieldCls(errs.pm)}
             placeholder="VD: Chào bạn, shop gửi bạn thông tin sản phẩm ạ"
             value={v.pmText}
@@ -358,27 +353,21 @@ export function AutoReplyForm(p: RuleFormProps) {
             }}
           />
           {errs.pm !== undefined && <span className="field-err">{errs.pm}</span>}
-        </label>
+        </Label>
       )}
-      <div className="radios" role="radiogroup" aria-label="Áp cho bài">
-        {[
-          { on: false, label: "Mọi bài" },
-          { on: true, label: "Chỉ bài chọn" },
-        ].map((o) => (
-          <label key={o.label} className="check">
-            <input
-              type="radio"
-              name={`ap-${p.pageId}`}
-              checked={v.onlyChosen === o.on}
-              disabled={!p.canEdit}
-              onChange={() => {
-                set((x) => ({ ...x, onlyChosen: o.on }));
-              }}
-            />{" "}
-            {o.label}
-          </label>
-        ))}
-      </div>
+      <RadioGroup
+        legend="Áp cho bài"
+        hideLegend
+        value={v.onlyChosen ? "chosen" : "all"}
+        disabled={!p.canEdit}
+        onChange={(o) => {
+          set((x) => ({ ...x, onlyChosen: o === "chosen" }));
+        }}
+        options={[
+          { value: "all", label: "Mọi bài" },
+          { value: "chosen", label: "Chỉ bài chọn" },
+        ]}
+      />
       {v.onlyChosen && (
         <PostPicker
           pageId={p.pageId}
@@ -394,9 +383,9 @@ export function AutoReplyForm(p: RuleFormProps) {
       {c.exceptPostIds.length > 0 && (
         <p className="small muted">{`Trừ ${String(c.exceptPostIds.length)} bài (giữ nguyên khi lưu).`}</p>
       )}
-      <label className="field">
+      <Label className="field">
         <span>Mỗi người mỗi bài chỉ một lần trong (giờ, 1–72)</span>
-        <input
+        <Input
           className={fieldCls(errs.hours, "input num")}
           placeholder="VD: 24"
           inputMode="numeric"
@@ -410,20 +399,17 @@ export function AutoReplyForm(p: RuleFormProps) {
           }}
         />
         {errs.hours !== undefined && <span className="field-err">{errs.hours}</span>}
-      </label>
+      </Label>
       {p.features.liveComments && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={v.includeLive}
-            disabled={!p.canEdit}
-            onChange={(e) => {
-              const includeLive = e.target.checked;
-              set((x) => ({ ...x, includeLive }));
-            }}
-          />{" "}
-          Áp cho comment trong live
-        </label>
+        <Checkbox
+          label="Áp cho comment trong live"
+          checked={v.includeLive}
+          disabled={!p.canEdit}
+          onChange={(v) => {
+            const includeLive = v;
+            set((x) => ({ ...x, includeLive }));
+          }}
+        />
       )}
       <p className="hint">
         Mỗi comment nhận tối đa một trả lời công khai và một tin riêng tự động, kể cả khi hệ thống xử lý lại. Nhân viên
@@ -480,11 +466,11 @@ export function GreetingForm(p: RuleFormProps) {
   const cnt = counter(v.text, GREETING_MAX_CHARS);
   return (
     <Block title="Tin chào" aside={enabledToggle(b, "Bật tin chào", p.canEdit)} {...s.blockProps} onSave={onSave}>
-      <label className="field">
+      <Label className="field">
         <span>
           Nội dung <Cnt text={cnt.text} over={cnt.over} />
         </span>
-        <textarea
+        <Textarea
           className={fieldCls(textErr)}
           placeholder="VD: Chào bạn, shop có thể giúp gì cho bạn ạ?"
           style={{ minHeight: 72 }}
@@ -497,7 +483,7 @@ export function GreetingForm(p: RuleFormProps) {
           }}
         />
         {textErr !== undefined && <span className="field-err">{textErr}</span>}
-      </label>
+      </Label>
       {p.features.quickReplies && (
         <div className="field">
           <span>
@@ -511,27 +497,29 @@ export function GreetingForm(p: RuleFormProps) {
             {v.qrs.map((q, i) => (
               <span key={i} className={quickReplyError(q.title) === null ? "qr" : "qr is-err"}>
                 {q.title}
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Xóa nút ${q.title}`}
                   disabled={!p.canEdit}
                   onClick={() => {
                     b.setInputs((x) => ({ ...x, qrs: x.qrs.filter((_, k) => k !== i) }));
                   }}
                 >
-                  ×
-                </button>
+                  <XIcon aria-hidden="true" />
+                </ShadButton>
               </span>
             ))}
           </div>
           {p.canEdit && (
             <div className="line-f">
-              <label className="field">
+              <Label className="field">
                 <span>
                   Nút mới <Cnt text={newCnt.text} over={newCnt.over} />
                 </span>
-                <input
+                <Input
                   className={fieldCls(newErr ?? undefined)}
                   placeholder="VD: Xem giá"
                   value={newQr}
@@ -548,7 +536,7 @@ export function GreetingForm(p: RuleFormProps) {
                   }}
                 />
                 {newErr !== null && <span className="field-err">{newErr}</span>}
-              </label>
+              </Label>
             </div>
           )}
           <div className="act">
@@ -611,26 +599,17 @@ export function FollowUpForm(p: RuleFormProps) {
           b.setInputs((x) => ({ ...x, hours }));
         }}
       />
-      <label className="field">
-        <span>Mẫu</span>
-        <span className="select-wrap">
-          <select
-            className={errs.template === undefined ? undefined : "is-err"}
-            aria-label="Mẫu nhắn lại"
-            value={v.templateId}
-            disabled={!p.canEdit}
-            {...invalid(errs.template)}
-            onChange={(e) => {
-              const templateId = e.target.value;
-              b.setInputs((x) => ({ ...x, templateId }));
-            }}
-          >
-            <option value="">Chọn mẫu</option>
-            <TemplateOptions templates={p.templates} />
-          </select>
-        </span>
-        {errs.template !== undefined && <span className="field-err">{errs.template}</span>}
-      </label>
+      <Select
+        label="Mẫu nhắn lại"
+        placeholder="Chọn mẫu"
+        disabled={!p.canEdit}
+        error={errs.template}
+        value={v.templateId}
+        onChange={(templateId) => {
+          b.setInputs((x) => ({ ...x, templateId }));
+        }}
+        options={templateOptions(p.templates)}
+      />
       <p className="hint">
         Mặc định tắt. Bật thì mỗi tin của nhân viên được nhắn lại tự động tối đa một lần, chỉ khi còn trong 24 giờ;
         không gửi cho khách không liên hệ hay đã chặn Page.
@@ -640,12 +619,9 @@ export function FollowUpForm(p: RuleFormProps) {
 }
 
 /** Các mẫu trả lời làm lựa chọn của một ô chọn mẫu (giá trị là mã mẫu). */
-export function TemplateOptions({ templates }: { templates: readonly ReplyTemplate[] }) {
-  return templates.map((t) => (
-    <option key={t.id} value={t.id}>
-      Mẫu "{t.title}"
-    </option>
-  ));
+/** Lựa chọn "Mẫu …" cho ô chọn mẫu trả lời. */
+export function templateOptions(templates: readonly ReplyTemplate[]): { value: string; label: string }[] {
+  return templates.map((t) => ({ value: t.id, label: `Mẫu "${t.title}"` }));
 }
 
 /** Mã khối trong danh sách bên trái của thẻ Page (L10). */

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MoneyField, PhoneField, SearchField, Select, TextField } from "./Fields";
+import { pickOption } from "./selectTestkit";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -280,18 +281,40 @@ describe("Select", () => {
     const { container } = render(
       <Select label="Danh mục" required placeholder="Chọn danh mục" options={CATS} value="" onChange={onChange} />,
     );
-    const sel = screen.getByLabelText<HTMLSelectElement>(/Danh mục/u);
-    expect(sel.tagName).toBe("SELECT");
-    expect(screen.getByRole("option", { name: "Chọn danh mục" })).toBeTruthy();
-    expect(screen.getByRole<HTMLOptionElement>("option", { name: "Quần" }).disabled).toBe(true);
-    expect(container.querySelector(".ui-inp .ui-chev")).not.toBeNull();
-    fireEvent.change(sel, { target: { value: "dam" } });
+    const sel = screen.getByRole("combobox", { name: /Danh mục/u });
+    expect(sel.textContent).toContain("Chọn danh mục");
+    expect(container.querySelector(".ui-inp svg")).not.toBeNull();
+    pickOption(sel, "Đầm");
     expect(onChange).toHaveBeenCalledWith("dam");
+  });
+
+  it("ca 1 (Task 704): không còn <select> của hệ điều hành; danh sách là listbox của CRM, mục khóa không chọn được", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <Select label="Nền tảng" options={CATS} value="ao" onChange={onChange} placeholder="Tất cả" />,
+    );
+    expect(container.querySelector("select:not([aria-hidden])")).toBeNull();
+    const sel = screen.getByRole("combobox", { name: "Nền tảng" });
+    fireEvent.keyDown(sel, { key: "Enter" });
+    expect(screen.getByRole("listbox")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Quần" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("option", { name: "Áo sơ mi" }).getAttribute("data-state")).toBe("checked");
+    fireEvent.click(screen.getByRole("option", { name: "Quần" }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("chọn lại mục 'chưa chọn' trả chuỗi rỗng", () => {
+    const onChange = vi.fn();
+    render(<Select label="Danh mục" placeholder="Chọn danh mục" options={CATS} value="ao" onChange={onChange} />);
+    pickOption(screen.getByRole("combobox", { name: "Danh mục" }), "Chọn danh mục");
+    expect(onChange).toHaveBeenCalledWith("");
   });
 
   it("bắt buộc mà chưa chọn: rời ô báo 'Chưa chọn danh mục.'", () => {
     render(<Select label="Danh mục" required placeholder="Chọn danh mục" options={CATS} value="" onChange={vi.fn()} />);
-    fireEvent.blur(screen.getByLabelText(/Danh mục/u));
+    fireEvent.blur(screen.getByRole("combobox", { name: /Danh mục/u }));
     expect(screen.getByText("Chưa chọn danh mục.")).toBeTruthy();
   });
 
@@ -318,5 +341,39 @@ describe("hideLabel (ux-0312, ô trên thanh lọc)", () => {
     );
     expect(screen.getByRole("combobox", { name: "Kỳ" })).toBeTruthy();
     expect(screen.getByText("Kỳ").className).toContain("sr-only");
+  });
+});
+
+describe("Select: mục có giá trị rỗng (Task 704)", () => {
+  it('mục "" là lựa chọn thật (vd "Mọi Page"): hiện trên ô khi giá trị rỗng, chọn được, không thêm dòng gợi ý', async () => {
+    const { changeValue, optionNames } = await import("./selectTestkit");
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Select
+        label="Áp cho Page"
+        value="p1"
+        onChange={onChange}
+        options={[
+          { value: "", label: "Mọi Page" },
+          { value: "p1", label: "Page 1" },
+        ]}
+      />,
+    );
+    const el = screen.getByRole("combobox", { name: "Áp cho Page" });
+    expect(optionNames(el)).toEqual(["Mọi Page", "Page 1"]);
+    changeValue(el, "");
+    expect(onChange).toHaveBeenCalledWith("");
+    rerender(
+      <Select
+        label="Áp cho Page"
+        value=""
+        onChange={onChange}
+        options={[
+          { value: "", label: "Mọi Page" },
+          { value: "p1", label: "Page 1" },
+        ]}
+      />,
+    );
+    expect(el.textContent).toContain("Mọi Page");
   });
 });

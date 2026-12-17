@@ -8,6 +8,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { SEARCH_DELAY_MS, useDebounced } from "./Balances";
 import { NAME_MAX, SUPPLIERS_KEY, TEXT_NAME_TAKEN, canQuickAdd } from "./supplierRules";
+import { Input, Label, SuggestList, SuggestOption } from "../../ui";
 
 /** Số dòng tối đa trong danh sách gợi ý; gõ thêm để thu hẹp. */
 export const PICKER_LIMIT = 8;
@@ -78,8 +79,8 @@ export function SupplierPicker({ value, onChange, canCreate, label = "Nhà cung 
   const expanded = open && (options.length > 0 || showAdd);
   return (
     <div className="field combo" onBlur={onBlur}>
-      <label htmlFor={inputId}>{label}</label>
-      <input
+      <Label htmlFor={inputId}>{label}</Label>
+      <Input
         id={inputId}
         className={err === null ? "input" : "input is-err"}
         role="combobox"
@@ -105,43 +106,38 @@ export function SupplierPicker({ value, onChange, canCreate, label = "Nhà cung 
         }}
       />
       {expanded && (
-        <div
+        <SuggestList
           className="combo-list"
-          role="listbox"
           id={listId}
-          aria-label={label}
+          label={label}
           // Giữ focus ở ô gõ khi bấm một dòng: Safari không đặt focus vào nút khi bấm, blur sẽ đóng danh sách trước click.
           onMouseDown={(e) => {
             e.preventDefault();
           }}
         >
           {options.map((s) => (
-            <button
+            <SuggestOption
               key={s.id}
-              type="button"
               className="combo-opt"
-              role="option"
-              aria-selected={value?.id === s.id}
+              selected={value?.id === s.id}
               onClick={() => {
                 pick(s);
               }}
             >
               <span className="wrap-any">{s.name}</span>
-            </button>
+            </SuggestOption>
           ))}
           {showAdd && (
-            <button
-              type="button"
+            <SuggestOption
               className="combo-opt is-add"
-              role="option"
-              aria-selected={false}
+              selected={false}
               disabled={create.pending}
               onClick={() => void quickAdd()}
             >
               <span className="wrap-any">{`+ Thêm nhà cung cấp "${text.trim()}"`}</span>
-            </button>
+            </SuggestOption>
           )}
-        </div>
+        </SuggestList>
       )}
       {err !== null && (
         <span id={errId} className="field-err">

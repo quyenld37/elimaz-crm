@@ -29,6 +29,7 @@ import {
   shipment,
   type Fake,
 } from "./shippingTestkit";
+import { changeValue, findOption, isChecked, optionNames } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -111,24 +112,25 @@ describe("Thẻ vận đơn đã gửi (trạng thái D, E)", () => {
     expect(p.textContent).toContain("1.960.000 ₫");
     // Đã lấy hàng: không hủy được, có lý do mờ (VC12 đường 409 shipment_not_cancellable của máy chủ).
     expect(isOff(screen.getByRole("menuitem", { name: /^Hủy \/ đổi hãng/ }))).toBe(true);
-    expect(p.textContent).toContain("Hãng đã lấy hàng: không hủy được");
+    // Lý do mờ nằm trong menu "⋯" (DropdownMenu của shadcn nổi ra ngoài khung, Task 704).
+    expect(screen.getByRole("menu").textContent).toContain("Hãng đã lấy hàng: không hủy được");
   });
 
   it("Task 632: nút Hủy / đổi hãng mờ: SPX đã lấy hàng nói dùng 'Khách hủy — yêu cầu hoàn'; hãng khác giữ câu cũ", async () => {
     renderPanel(sent({ carrierKey: "spx", accountName: "SPX", returnByMessage: true }));
-    // D10: "Hủy / đổi hãng" nằm trong "Thêm ▾", mờ khi hãng đã lấy hàng.
-    await moreItem(panel(), "Hủy / đổi hãng");
-    expect(isOff(screen.getByRole("menuitem", { name: /^Hủy \/ đổi hãng/ }))).toBe(true);
-    expect(panel().textContent).toContain(
-      'Hãng đã lấy hàng: không hủy được. Khách không lấy nữa thì dùng "Khách hủy — yêu cầu hoàn".',
-    );
-    expect(panel().textContent).not.toContain("Muốn dừng giao thì gọi hãng");
+    // D10: "Hủy / đổi hãng" nằm trong "Thêm ▾", mờ khi hãng đã lấy hàng; trả về chữ của menu.
+    const menuText = async () => {
+      await moreItem(panel(), "Hủy / đổi hãng");
+      expect(isOff(screen.getByRole("menuitem", { name: /^Hủy \/ đổi hãng/ }))).toBe(true);
+      return screen.getByRole("menu").textContent;
+    };
+    const spx = await menuText();
+    expect(spx).toContain('Hãng đã lấy hàng: không hủy được. Khách không lấy nữa thì dùng "Khách hủy — yêu cầu hoàn".');
+    expect(spx).not.toContain("Muốn dừng giao thì gọi hãng");
     cleanup();
     renderPanel(sent());
-    await moreItem(panel(), "Hủy / đổi hãng");
-    expect(isOff(screen.getByRole("menuitem", { name: /^Hủy \/ đổi hãng/ }))).toBe(true);
-    expect(panel().textContent).toContain("Hãng đã lấy hàng: không hủy được. Muốn dừng giao thì gọi hãng");
-    expect(panel().textContent).not.toContain("Khách không lấy nữa");
+    expect(await menuText()).toContain("Hãng đã lấy hàng: không hủy được. Muốn dừng giao thì gọi hãng");
+    expect(screen.getByRole("menu").textContent).not.toContain("Khách không lấy nữa");
   });
 
   it("thiếu fulfillment.print: không có In nhãn", async () => {
@@ -183,7 +185,7 @@ describe("Thẻ vận đơn đã gửi (trạng thái D, E)", () => {
     expect(await within(panel()).findByText("Đang chờ hãng xác nhận hủy — hàng chưa được trả về kho.")).toBeTruthy();
     expect(panel().textContent).toContain("đơn hủy hẳn");
     expect(isOff(await moreItem(panel(), "Hủy / đổi hãng"))).toBe(true);
-    expect(within(panel()).getByText("Đang chờ hãng trả lời yêu cầu hủy")).toBeTruthy();
+    expect(within(screen.getByRole("menu")).getByText("Đang chờ hãng trả lời yêu cầu hủy")).toBeTruthy();
   });
 
   it("đã giao xong: không còn nút đồng bộ, hủy, đổi địa chỉ", async () => {
@@ -208,12 +210,10 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
     fake.replies.push({ status: 200, body: shipment({ status: "cancel_requested", createState: "created" }) });
     const d = await openDialog();
     const send = within(d).getByRole("button", { name: "Gửi yêu cầu hủy" });
-    expect(within(d).getByRole<HTMLInputElement>("radio", { name: "Đổi hãng khác (giữ đơn)" }).checked).toBe(true);
-    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(isChecked(within(d).getByRole("radio", { name: "Đổi hãng khác (giữ đơn)" }))).toBe(true);
+    expect((send as HTMLButtonElement).hasAttribute("disabled")).toBe(true);
     expect(within(d).getByText("Ghi lý do")).toBeTruthy();
-    fireEvent.change(within(d).getByLabelText("Lý do *"), {
-      target: { value: "Viettel Post báo không lấy hàng được hôm nay" },
-    });
+    changeValue(within(d).getByLabelText("Lý do *"), "Viettel Post báo không lấy hàng được hôm nay");
     // Nút chính được dựng lại khi hết khóa (có/không câu lý do): lấy lại nút trước khi bấm.
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     expect(await cancelBody()).toEqual({ reason: "Viettel Post báo không lấy hàng được hôm nay" });
@@ -227,7 +227,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
     fake.replies.push({ status: 200, body: confirmedOrder({ status: "cancel_requested" }) });
     const d = await openDialog();
     fireEvent.click(within(d).getByRole("radio", { name: "Hủy đơn (khách không lấy nữa)" }));
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Khách đổi ý" } });
+    changeValue(within(d).getByLabelText("Lý do *"), "Khách đổi ý");
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     await waitFor(() => {
       expect(writesTo(`/orders/${O1}/cancel`)).toHaveLength(1);
@@ -246,9 +246,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
     renderPanel(o);
     await pickMore(panel(), "Hủy / đổi hãng");
     const d = screen.getByRole("dialog");
-    expect(within(d).getByRole<HTMLInputElement>("radio", { name: "Hủy đơn (khách không lấy nữa)" }).disabled).toBe(
-      true,
-    );
+    expect(within(d).getByRole("radio", { name: "Hủy đơn (khách không lấy nữa)" }).hasAttribute("disabled")).toBe(true);
   });
 
   /** Vận đơn đang tạo có lệnh tạo đã kết thúc (state): bấm "Hủy để đổi hãng", trả hộp hủy (chỉ đổi hãng). */
@@ -266,9 +264,9 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
 
   it("vận đơn 'Không rõ hãng đã tạo chưa': 'Hủy để đổi hãng' đòi tick đã tra hãng, gửi carrierChecked", async () => {
     const d = await replaceDialog("unknown");
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Đã tra trang VTP" } });
+    changeValue(within(d).getByLabelText("Lý do *"), "Đã tra trang VTP");
     const send = within(d).getByRole<HTMLButtonElement>("button", { name: "Gửi yêu cầu hủy" });
-    expect(send.disabled).toBe(true);
+    expect(send.hasAttribute("disabled")).toBe(true);
     fireEvent.click(within(d).getByRole("checkbox"));
     // Nút chính được dựng lại khi hết khóa (có/không câu lý do): lấy lại nút trước khi bấm.
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
@@ -278,7 +276,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
   it("'Chưa gửi được': hộp chỉ có đổi hãng, không tick, gửi cancelShipment {reason}", async () => {
     const d = await replaceDialog("not_sent");
     expect(within(d).queryByRole("checkbox")).toBeNull();
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Đổi sang GHN" } });
+    changeValue(within(d).getByLabelText("Lý do *"), "Đổi sang GHN");
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     expect(await cancelBody()).toEqual({ reason: "Đổi sang GHN" });
   });
@@ -327,7 +325,7 @@ describe("Khách hủy — yêu cầu hoàn (Task 622, CS-30/11-1 mục h)", () 
     fake.grants = grantsAt(WH, ...SENDER, "fulfillment.print");
     renderPanel(o);
     expect(isOff(await moreItem(panel(), BTN))).toBe(true);
-    expect(panel().textContent).toContain("Bạn không có quyền hủy vận đơn ở kho của đơn này");
+    expect(screen.getByRole("menu").textContent).toContain("Bạn không có quyền hủy vận đơn ở kho của đơn này");
   });
 
   it.each([
@@ -353,7 +351,7 @@ describe("SPX khách hủy khi hàng đang đi: nhắn nhóm hãng (Task 630)", 
     const d = screen.getByRole("dialog", { name: "Khách hủy — yêu cầu hoàn SPXVN0123456789" });
     expect(d.textContent).toContain("SPX không nhận yêu cầu hoàn qua API");
     expect(d.textContent).not.toContain("Hãng có thể tính phí hoàn");
-    fireEvent.change(within(d).getByLabelText("Lý do khách hủy"), { target: { value: "  Khách đổi ý  " } });
+    changeValue(within(d).getByLabelText("Lý do khách hủy"), "  Khách đổi ý  ");
     fireEvent.click(within(d).getByRole("button", { name: "Ghi chờ hoàn" }));
     await waitFor(() => {
       expect(writesTo(`/shipments/${SH1}/return-request`)).toHaveLength(1);
@@ -476,7 +474,7 @@ describe("SPX khách hủy khi hàng đang đi: nhắn nhóm hãng (Task 630)", 
     fake.grants = grantsAt(WH, ...SENDER, "fulfillment.print");
     renderPanel(o);
     const b = await within(panel()).findByRole("button", { name: "Đã nhắn SPX" });
-    expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect((b as HTMLButtonElement).hasAttribute("disabled")).toBe(true);
   });
 });
 
@@ -490,13 +488,13 @@ describe("Đổi địa chỉ sau khi gửi (DH15, HV13)", () => {
     renderPanel(sent());
     const d = await openAddressDialog();
     expect(d.textContent).toContain("Đang giao tới: Tầng 3, 45 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh");
-    fireEvent.change(within(d).getByLabelText("Địa chỉ mới *"), { target: { value: "Tầng 5, 89 Láng Hạ" } });
+    changeValue(within(d).getByLabelText("Địa chỉ mới *"), "Tầng 5, 89 Láng Hạ");
     const province = within(d).getByLabelText("Tỉnh *");
-    await within(province).findByRole("option", { name: "Hà Nội" });
-    fireEvent.change(province, { target: { value: "01" } });
+    await findOption(province, "Hà Nội");
+    changeValue(province, "01");
     const ward = within(d).getByLabelText("Xã/phường *");
     fireEvent.focus(ward);
-    fireEvent.change(ward, { target: { value: "Láng" } });
+    changeValue(ward, "Láng");
     fireEvent.click(await within(d).findByRole("option", { name: "Phường Láng Hạ" }));
     fake.addressChanges = [manualChange()]; // máy chủ: yêu cầu vừa tạo là yêu cầu đang mở
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu cho hãng" }));
@@ -568,14 +566,14 @@ describe("Cập nhật trạng thái tay (VC14, HV16)", () => {
     renderPanel(manual());
     fireEvent.click(await within(panel()).findByRole("button", { name: "Cập nhật trạng thái" }));
     const d = screen.getByRole("dialog", { name: "Cập nhật trạng thái" });
-    const status = within(d).getByLabelText("Trạng thái mới *");
-    expect(within(status).queryByRole("option", { name: "Đã hoàn về kho" })).toBeNull();
-    fireEvent.change(status, { target: { value: "delivered" } });
+    const status = within(d).getByLabelText(/^Trạng thái mới/);
+    expect(optionNames(status)).not.toContain("Đã hoàn về kho");
+    changeValue(status, "delivered");
     typeDateTime(within(d).getByLabelText("Lúc *"), "2026-11-21T16:30");
     expect(within(d).getByLabelText<HTMLInputElement>(/^Tiền hãng đã thu/).value).toBe("1.960.000");
     const save = within(d).getByRole("button", { name: "Lưu" });
-    expect((save as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Shipper GHN báo qua Zalo" } });
+    expect((save as HTMLButtonElement).hasAttribute("disabled")).toBe(true);
+    changeValue(within(d).getByLabelText("Lý do *"), "Shipper GHN báo qua Zalo");
     fireEvent.click(within(d).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(writesTo(`/shipments/${SH1}/manual-status`)).toHaveLength(1);
@@ -595,7 +593,7 @@ describe("Cập nhật trạng thái tay (VC14, HV16)", () => {
     renderPanel(o);
     const b = await within(panel()).findByRole("button", { name: "Cập nhật trạng thái" });
     await waitFor(() => {
-      expect((b as HTMLButtonElement).disabled).toBe(true);
+      expect((b as HTMLButtonElement).hasAttribute("disabled")).toBe(true);
     });
     expect(panel().textContent).toContain("Bạn không có quyền cập nhật trạng thái tay");
   });
@@ -713,7 +711,7 @@ describe("Huy hiệu nhận/hoàn của khách (DH03)", () => {
     const b = await screen.findByLabelText("Nhận, hoàn của khách");
     expect(b.textContent).toBe("Nhận 3 · Hoàn 2 (40%)Hay hoàn");
     // ux-0312 (DESIGN.md, Luật Một Màu Một Nghĩa): "Hay hoàn" là nhãn cần chú ý (vàng), không đỏ.
-    expect(within(b).getByText("Hay hoàn").className).toBe("ui-chip ui-chip-attention");
+    expect(within(b).getByText("Hay hoàn").className).toContain("ui-chip ui-chip-attention");
     unmount();
     fake.stats = { delivered: 9, returned: 1, returnRateBp: 1000, risk: "watch" };
     const second = renderCards(<DeliveryStatsBadge customerId="c" />);

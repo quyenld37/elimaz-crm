@@ -87,14 +87,14 @@ describe("lint chặn thành phần viết tay (Task 562)", () => {
     expect(readFileSync(join(root, "eslint.config.js"), "utf8")).not.toContain("legacy");
   });
 
-  it("CSS chết của bảng cũ đã bỏ, dòng đang mở/lỗi/mờ của DataTable có luật trong ui.css (Task 617)", () => {
+  it("CSS chết của bảng cũ đã bỏ, dòng đang mở/lỗi/mờ của DataTable có luật trong DataTable.tsx (Task 617, 704)", () => {
     const css = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
     expect(css("styles.css")).not.toMatch(/\.tbl tr\.is-(err|muted)/u);
     expect(css("screens/feedback/feedback.css")).not.toContain(".fb td");
     expect(css("screens/products/article.css")).not.toContain(".block-gap");
     expect(css("screens/order-requests/order-requests.css")).not.toContain("tr.is-muted");
-    const ui = css("ui/ui.css");
-    for (const k of ["is-err", "is-muted", "is-open"]) expect(ui, k).toContain(`.ui-dt tr.${k} td`);
+    const ui = css("ui/DataTable.tsx");
+    for (const k of ["is-err", "is-muted", "is-open"]) expect(ui, k).toContain(`[&_tr.${k}_td]:`);
   });
 
   it("hộp ghi dữ liệu khóa đóng khi đang ghi: Dialog có busy (Task 617)", () => {

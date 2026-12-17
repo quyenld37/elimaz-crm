@@ -1,13 +1,27 @@
 // Màn Nhân viên và quyền — sửa quyền của một người (kế hoạch M1 Task 54, PQ07; mockup docs/mockups/m1/nhan-vien.html,
 // trạng thái C, D). Gửi toàn bộ danh sách vai trò · phạm vi kèm version đọc lúc mở (replaceStaffGrants). Vai trò mà
 // người sửa chắc chắn không gán được hiện mờ kèm lý do; máy chủ vẫn là nơi quyết (grant_exceeds_actor, last_owner…).
+import { XIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { replaceStaffGrants, type Grant, type Role, type StaffGrant, type StaffMember } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionBar, Button, IconButton, Notice, NotFoundState, PageHeader, Stack } from "../../ui";
+import {
+  ActionBar,
+  Button,
+  IconButton,
+  NotFoundState,
+  Notice,
+  PageHeader,
+  Select,
+  ShadRadioGroup,
+  ShadRadioGroupItem,
+  Stack,
+  Card,
+  Label,
+} from "../../ui";
 import { RefusalBox, STAFF_KEY, usePermissionKinds, useStaffData } from "./staffData";
 import {
   canGrant,
@@ -100,8 +114,6 @@ interface EditorProps {
 function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, reload }: EditorProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const pickName = useId();
-  const pickScopeId = useId();
   const [base, setBase] = useState<StaffMember>(member);
   const [draft, setDraft] = useState<StaffGrant[]>(member.grants);
   const [pick, setPick] = useState<string | null>(null);
@@ -155,7 +167,7 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
         crumbs={CRUMBS}
         meta={actorLine === null ? undefined : `Người sửa: ${actorLine}`}
       />
-      <section className="card" aria-label="Vai trò và phạm vi">
+      <Card as="section" aria-label="Vai trò và phạm vi">
         <Stack gap="md">
           <div>
             {draft.length === 0 && <p className="small muted">Chưa có vai trò nào.</p>}
@@ -181,49 +193,36 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
 
           <Stack gap="sm">
             <h3>Thêm vai trò</h3>
-            <div className="stack-sm" role="radiogroup" aria-label="Vai trò sẽ thêm">
+            <ShadRadioGroup
+              className="stack-sm w-auto gap-2"
+              aria-label="Vai trò sẽ thêm"
+              value={pick ?? ""}
+              onValueChange={(k) => {
+                setPick(k);
+                setPickScope("");
+              }}
+            >
               {active.map((r) => {
                 const off = !canGrantSomewhere(r, scopes, actorGrants, kinds);
                 const on = pick === r.key;
                 return (
-                  <label key={r.key} className={off ? "role-opt is-off" : on ? "role-opt is-on" : "role-opt"}>
-                    <input
-                      type="radio"
-                      name={pickName}
-                      disabled={off}
-                      checked={on}
-                      onChange={() => {
-                        setPick(r.key);
-                        setPickScope("");
-                      }}
-                    />
+                  <Label key={r.key} className={off ? "role-opt is-off" : on ? "role-opt is-on" : "role-opt"}>
+                    <ShadRadioGroupItem value={r.key} disabled={off} />
                     <b>{roleName(r.key, roles)}</b>
                     {off ? <span className="why">{TEXT_CANNOT_GRANT}</span> : <span className="d">{roleHint(r)}</span>}
-                  </label>
+                  </Label>
                 );
               })}
-            </div>
+            </ShadRadioGroup>
           </Stack>
           {picked !== undefined && (
             <div className="grant-row grant-row-add">
-              <div className="field">
-                <label htmlFor={pickScopeId}>Phạm vi của vai trò {roleName(picked.key, roles)}</label>
-                <span className="select-wrap">
-                  <select
-                    id={pickScopeId}
-                    value={chosenScope}
-                    onChange={(e) => {
-                      setPickScope(e.target.value);
-                    }}
-                  >
-                    {pickScopes.map((s) => (
-                      <option key={scopeKey(s)} value={scopeKey(s)}>
-                        {scopeLabel(s)}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-              </div>
+              <Select
+                label={`Phạm vi của vai trò ${roleName(picked.key, roles)}`}
+                value={chosenScope}
+                onChange={setPickScope}
+                options={pickScopes.map((s) => ({ value: scopeKey(s), label: scopeLabel(s) }))}
+              />
               <span />
               <Button onClick={add}>Thêm</Button>
             </div>
@@ -239,7 +238,7 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
             </Button>
           </ActionBar>
         </Stack>
-      </section>
+      </Card>
     </Stack>
   );
 }
@@ -257,8 +256,6 @@ interface GrantRowProps {
 }
 
 function GrantRow({ g, roles, active, scopes, actorGrants, kinds, warnings, onChange, onRemove }: GrantRowProps) {
-  const roleId = useId();
-  const scopeId = useId();
   const scope = grantScope(g);
   // Vai trò đang chọn luôn có trong danh sách (kể cả đã lưu trữ hay đã xóa) để không đổi ngầm khi mở trang.
   const roleOpts = active.some((r) => r.key === g.roleKey)
@@ -268,53 +265,35 @@ function GrantRow({ g, roles, active, scopes, actorGrants, kinds, warnings, onCh
   return (
     <div className="grant-row-wrap">
       <div className="grant-row">
-        <div className="field">
-          <label htmlFor={roleId}>Vai trò</label>
-          <span className="select-wrap">
-            <select
-              id={roleId}
-              value={g.roleKey}
-              onChange={(e) => {
-                onChange({ ...g, roleKey: e.target.value });
-              }}
-            >
-              {!roleOpts.some((r) => r.key === g.roleKey) && <option value={g.roleKey}>{name}</option>}
-              {roleOpts.map((r) => (
-                <option
-                  key={r.key}
-                  value={r.key}
-                  disabled={r.key !== g.roleKey && !canGrant(r, scope, actorGrants, kinds)}
-                >
-                  {roleName(r.key, roles)}
-                </option>
-              ))}
-            </select>
-          </span>
-        </div>
-        <div className="field">
-          <label htmlFor={scopeId}>Phạm vi</label>
-          <span className="select-wrap">
-            <select
-              id={scopeId}
-              value={scopeKey(scope)}
-              onChange={(e) => {
-                const s = scopeFromKey(e.target.value);
-                onChange({ ...g, scopeType: s.type, scopeId: s.id });
-              }}
-            >
-              {scopes.map((s) => {
-                const r = roles.find((x) => x.key === g.roleKey);
-                const off = scopeKey(s) !== scopeKey(scope) && r !== undefined && !canGrant(r, s, actorGrants, kinds);
-                return (
-                  <option key={scopeKey(s)} value={scopeKey(s)} disabled={off}>
-                    {scopeLabel(s)}
-                  </option>
-                );
-              })}
-            </select>
-          </span>
-        </div>
-        <IconButton variant="text" label={`Gỡ vai trò ${name}`} icon="×" onClick={onRemove} />
+        <Select
+          label="Vai trò"
+          value={g.roleKey}
+          onChange={(v) => {
+            onChange({ ...g, roleKey: v });
+          }}
+          options={[
+            ...(roleOpts.some((r) => r.key === g.roleKey) ? [] : [{ value: g.roleKey, label: name }]),
+            ...roleOpts.map((r) => ({
+              value: r.key,
+              label: roleName(r.key, roles),
+              disabled: r.key !== g.roleKey && !canGrant(r, scope, actorGrants, kinds),
+            })),
+          ]}
+        />
+        <Select
+          label="Phạm vi"
+          value={scopeKey(scope)}
+          onChange={(v) => {
+            const s = scopeFromKey(v);
+            onChange({ ...g, scopeType: s.type, scopeId: s.id });
+          }}
+          options={scopes.map((s) => {
+            const r = roles.find((x) => x.key === g.roleKey);
+            const off = scopeKey(s) !== scopeKey(scope) && r !== undefined && !canGrant(r, s, actorGrants, kinds);
+            return { value: scopeKey(s), label: scopeLabel(s), disabled: off };
+          })}
+        />
+        <IconButton variant="text" label={`Gỡ vai trò ${name}`} icon={<XIcon />} onClick={onRemove} />
       </div>
       {warnings.map((w) => (
         <p key={`${w.code}|${w.scopeType}|${w.scopeId}`} className="small st-warn wrap-any grant-warn">

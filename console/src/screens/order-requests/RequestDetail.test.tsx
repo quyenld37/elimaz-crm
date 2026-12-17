@@ -385,7 +385,7 @@ describe("Lịch sử và biến thể muốn đổi (Task 486)", () => {
       }),
     );
     await open();
-    const card = screen.getByRole("heading", { name: "Lịch sử" }).closest("section");
+    const card = screen.getByRole("heading", { name: "Lịch sử" }).closest<HTMLElement>("[data-slot=card]");
     if (!(card instanceof HTMLElement)) throw new Error("không thấy thẻ Lịch sử");
     const items = within(card)
       .getAllByRole("listitem")

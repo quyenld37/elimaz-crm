@@ -17,7 +17,7 @@ import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, Notice, WorkActions, confirm, formatMoney } from "../../ui";
+import { Button, Notice, WorkActions, confirm, formatMoney, Tip } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import { canAt } from "../inventory/stocktakeRules";
 import { addressLine } from "../shipping/AddressChangeDialog";
@@ -79,7 +79,9 @@ export function Items({
         {shown.map((it) => (
           <li key={it.id} className="o-wline">
             <span className="o-wline-nm">
-              <span title={it.name}>{it.name}</span>
+              <Tip text={it.name}>
+                <span>{it.name}</span>
+              </Tip>
               <span className="small muted">{`${it.sku} · SL ${String(it.qty)}`}</span>
             </span>
             <span className="num">{formatMoney(it.netAmount)}</span>

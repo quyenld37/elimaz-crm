@@ -2,7 +2,7 @@
 // "Nhập mã vận đơn tay" (chạy được cả khi chưa nối API hãng, Task 448); "Nối API của hãng" có ô khóa (ô mật khẩu).
 // Hãng chưa nối API → máy chủ 422 capability_not_supported, hộp báo rõ. "Lưu và kiểm tra kết nối" tạo tài khoản kèm khóa
 // rồi gửi lệnh kiểm; ô khóa bị xóa khỏi state ngay khi tạo xong; kết quả kiểm về theo báo hiệu (dòng của danh sách).
-import { Button, Dialog } from "../../ui";
+import { Button, Checkbox, Dialog, Input, RadioGroup, Select, ShadToggle, Label } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { createCarrierAccount, type CarrierAccount, type CreateCarrierAccountRequest, type Warehouse } from "../../api";
@@ -12,12 +12,13 @@ import { RefusalBox } from "../staff/staffData";
 import { accountsKey, useAccounts, usePendingChecks, useSendCheck } from "./carrierData";
 import {
   CARRIER_CHOICES,
-  SELF_CARRIER,
   carrierName,
   credentialFields,
   credentialsBody,
+  ENVIRONMENT_OPTIONS,
   isChecking,
   parseWebSort,
+  SELF_CARRIER,
 } from "./carrierRules";
 
 /** Lựa chọn "Cho xem hàng" của CRM (fulfillment.Options.Inspection: none | view | try); rỗng là theo hãng. */
@@ -235,50 +236,40 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
           </div>
         ) : (
           <>
-            <div className="field">
-              <span id={`${id}-h`}>Hãng *</span>
-              <div className="radios" role="radiogroup" aria-labelledby={`${id}-h`}>
-                {CARRIER_CHOICES.map((c) => (
-                  <label className="check" key={c.key}>
-                    <input
-                      type="radio"
-                      name={`${id}-carrier`}
-                      checked={d.carrierKey === c.key}
-                      onChange={() => {
-                        set({ carrierKey: c.key, ...(c.key === SELF_CARRIER ? { mode: "manual" as const } : {}) });
-                        setCreds({});
-                      }}
-                    />{" "}
-                    {c.label}
-                  </label>
-                ))}
-              </div>
-            </div>
+            <RadioGroup
+              legend="Hãng *"
+              value={d.carrierKey}
+              onChange={(k) => {
+                set({ carrierKey: k, ...(k === SELF_CARRIER ? { mode: "manual" as const } : {}) });
+                setCreds({});
+              }}
+              options={CARRIER_CHOICES.map((c) => ({ value: c.key, label: c.label }))}
+            />
             {!isSelf && (
               <div className="field">
                 <span id={`${id}-m`}>Cách nối *</span>
                 <div className="row" role="group" aria-labelledby={`${id}-m`}>
-                  <button
-                    type="button"
-                    className="toggle"
-                    aria-pressed={d.mode === "api"}
+                  <ShadToggle
+                    variant="outline"
+                    className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+                    pressed={d.mode === "api"}
                     onClick={() => {
                       set({ mode: "api" });
                     }}
                   >
                     Nối API của hãng
-                  </button>
-                  <button
-                    type="button"
-                    className="toggle"
-                    aria-pressed={d.mode === "manual"}
+                  </ShadToggle>
+                  <ShadToggle
+                    variant="outline"
+                    className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+                    pressed={d.mode === "manual"}
                     onClick={() => {
                       set({ mode: "manual" });
                       setCreds({});
                     }}
                   >
                     Nhập mã vận đơn tay
-                  </button>
+                  </ShadToggle>
                 </div>
                 <span className="hint">
                   Nhập mã tay: tạo vận đơn trên trang của hãng rồi dán mã vào CRM; trạng thái cập nhật tay.
@@ -286,9 +277,9 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
               </div>
             )}
             <div className="grid-f">
-              <label className="field">
+              <Label className="field">
                 <span>Tên tài khoản *</span>
-                <input
+                <Input
                   className={errors.name === undefined ? "input" : "input is-err"}
                   maxLength={120}
                   value={d.name}
@@ -297,45 +288,32 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                   }}
                 />
                 {errors.name !== undefined && <span className="field-err">{errors.name}</span>}
-              </label>
+              </Label>
               {api && (
-                <label className="field">
-                  <span>Môi trường *</span>
-                  <span className="select-wrap">
-                    <select
-                      value={d.environment}
-                      onChange={(e) => {
-                        set({ environment: e.target.value === "sandbox" ? "sandbox" : "production" });
-                      }}
-                    >
-                      <option value="production">Thật (production)</option>
-                      <option value="sandbox">Thử (sandbox)</option>
-                    </select>
-                  </span>
-                </label>
+                <Select
+                  label="Môi trường"
+                  required
+                  value={d.environment}
+                  onChange={(v) => {
+                    set({ environment: v === "sandbox" ? "sandbox" : "production" });
+                  }}
+                  options={ENVIRONMENT_OPTIONS}
+                />
               )}
-              <label className="field">
-                <span>Kho gửi hàng *</span>
-                <span className="select-wrap">
-                  <select
-                    value={d.warehouseId}
-                    onChange={(e) => {
-                      set({ warehouseId: e.target.value });
-                    }}
-                  >
-                    {warehouses.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-                {errors.warehouse !== undefined && <span className="field-err">{errors.warehouse}</span>}
-              </label>
+              <Select
+                label="Kho gửi hàng"
+                required
+                error={errors.warehouse}
+                value={d.warehouseId}
+                onChange={(v) => {
+                  set({ warehouseId: v });
+                }}
+                options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+              />
               {!isSelf && (
-                <label className="field">
+                <Label className="field">
                   <span>Mã khách hàng ở hãng</span>
-                  <input
+                  <Input
                     className="input num"
                     maxLength={128}
                     value={d.externalAccountRef}
@@ -343,7 +321,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                       set({ externalAccountRef: e.target.value });
                     }}
                   />
-                </label>
+                </Label>
               )}
             </div>
             {api && (
@@ -351,9 +329,9 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                 <span>Khóa API</span>
                 <div className="grid-f">
                   {fields.map((f) => (
-                    <label className="field" key={f.key}>
+                    <Label className="field" key={f.key}>
                       <span>{f.label}</span>
-                      <input
+                      <Input
                         className="input secret"
                         type="password"
                         autoComplete="new-password"
@@ -364,7 +342,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                           setCreds((v) => ({ ...v, [f.key]: e.target.value }));
                         }}
                       />
-                    </label>
+                    </Label>
                   ))}
                 </div>
                 <span className="hint">
@@ -375,9 +353,9 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
             )}
             <div className="grid-f">
               {api && (
-                <label className="field">
+                <Label className="field">
                   <span>Dịch vụ mặc định</span>
-                  <input
+                  <Input
                     className="input"
                     maxLength={64}
                     placeholder="Mã dịch vụ của hãng, ví dụ VCN"
@@ -386,65 +364,46 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                       set({ defaultService: e.target.value });
                     }}
                   />
-                </label>
+                </Label>
               )}
               {!isSelf && (
-                <label className="field">
-                  <span>Cho xem hàng mặc định</span>
-                  <span className="select-wrap">
-                    <select
-                      value={d.inspection}
-                      onChange={(e) => {
-                        set({ inspection: e.target.value });
-                      }}
-                    >
-                      {INSPECTION_CHOICES.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
-                </label>
+                <Select
+                  label="Cho xem hàng mặc định"
+                  value={d.inspection}
+                  onChange={(v) => {
+                    set({ inspection: v });
+                  }}
+                  options={INSPECTION_CHOICES.map((c) => ({ value: c.value, label: c.label }))}
+                />
               )}
             </div>
             {api && PARTIAL_DELIVERY_CARRIERS.has(d.carrierKey) && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={d.partial}
-                  onChange={(e) => {
-                    set({ partial: e.target.checked });
-                  }}
-                />{" "}
-                Cho giao một phần mặc định (khách nhận một số món, trả phần còn lại; mỗi biến thể phải có cân nặng; đổi
-                được từng đơn khi gửi)
-              </label>
-            )}
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={d.isDefault}
-                onChange={(e) => {
-                  set({ isDefault: e.target.checked });
+              <Checkbox
+                label="Cho giao một phần mặc định (khách nhận một số món, trả phần còn lại; mỗi biến thể phải có cân nặng; đổi được từng đơn khi gửi)"
+                checked={d.partial}
+                onChange={(v) => {
+                  set({ partial: v });
                 }}
-              />{" "}
-              Mặc định cho kho này (chọn sẵn khi gửi đơn của kho)
-            </label>
+              />
+            )}
+            <Checkbox
+              label="Mặc định cho kho này (chọn sẵn khi gửi đơn của kho)"
+              checked={d.isDefault}
+              onChange={(v) => {
+                set({ isDefault: v });
+              }}
+            />
             <div className="row">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={d.showOnWeb}
-                  onChange={(e) => {
-                    set({ showOnWeb: e.target.checked });
-                  }}
-                />{" "}
-                Hiện trên website
-              </label>
-              <label className="unit">
+              <Checkbox
+                label="Hiện trên website"
+                checked={d.showOnWeb}
+                onChange={(v) => {
+                  set({ showOnWeb: v });
+                }}
+              />
+              <Label className="unit">
                 <span>thứ tự</span>
-                <input
+                <Input
                   className={errors.webSort === undefined ? "input" : "input is-err"}
                   inputMode="numeric"
                   aria-label="Thứ tự trên web"
@@ -453,7 +412,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                     set({ webSort: e.target.value });
                   }}
                 />
-              </label>
+              </Label>
             </div>
             {errors.webSort !== undefined && <span className="field-err">{errors.webSort}</span>}
             {noApi ? (

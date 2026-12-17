@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STATES } from "./birthdayRules";
 import { PATH, customer, grantsOf, installAt, renderAt, teardown, type Fake } from "./birthdayTestkit";
+import { changeValue, optionNames } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -56,20 +57,20 @@ describe("Tất cả khách", () => {
     expect(within(used).getByText("28/11")).toBeTruthy();
     expect(within(used).getByText("21/11")).toBeTruthy();
     expect(screen.getByRole("row", { name: /Khách 7/ }).className).toContain("is-muted");
-    expect(screen.getByRole("option", { name: "Cần nhắn (1)" })).toBeTruthy();
+    expect(optionNames(screen.getByRole("combobox", { name: "Trạng thái" }))).toContain("Cần nhắn (1)");
   });
 
   it("lọc trạng thái, mọi tháng, tìm số gõ 0 đầu gửi nguyên cho máy chủ", async () => {
     await open();
-    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), { target: { value: "used" } });
+    changeValue(screen.getByRole("combobox", { name: "Trạng thái" }), "used");
     await waitFor(() => {
       expect(lastCall()?.get("state")).toBe("used");
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Tháng sinh" }), { target: { value: "0" } });
+    changeValue(screen.getByRole("combobox", { name: "Tháng sinh" }), "0");
     await waitFor(() => {
       expect(lastCall()?.get("month")).toBeNull();
     });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm khách" }), { target: { value: " 0987654305 " } });
+    changeValue(screen.getByRole("searchbox", { name: "Tìm khách" }), " 0987654305 ");
     await waitFor(
       () => {
         expect(lastCall()?.get("q")).toBe("0987654305");
@@ -98,7 +99,7 @@ describe("Tất cả khách", () => {
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     await open();
-    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), { target: { value: "given" } });
+    changeValue(screen.getByRole("combobox", { name: "Trạng thái" }), "given");
     fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }));
     expect(await screen.findByText("Đã xuất 8 dòng vào tệp sinh-nhat.csv.")).toBeTruthy();
     expect(fake.writes[0]).toMatchObject({

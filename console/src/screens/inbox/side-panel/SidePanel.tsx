@@ -11,7 +11,7 @@ import { errorMessage, unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
 import { Tabs } from "../../../ui/Tabs";
 import { CUSTOMER_TOPIC } from "../../len-don/CustomerPicker";
-import { AssigneeControl } from "./AssigneeControl";
+import { PLATFORM_LABEL, platformOf } from "../platform";
 import { CustomerCard, RecentOrders } from "./CustomerCard";
 import { OrderPanel } from "./OrderPanel";
 import { ReminderForm } from "./ReminderForm";
@@ -70,7 +70,7 @@ export default function SidePanel({ conversationId }: SidePanelProps) {
   const p = profile.data;
   return (
     <div className="side">
-      <Tabs label="Khung thông tin" tabs={PANEL_TABS} value={tab} onChange={setTab} />
+      <Tabs label="Khung thông tin" fill tabs={PANEL_TABS} value={tab} onChange={setTab} />
       <div className="side-tab" hidden={tab !== "info"}>
         <section aria-label="Khách">
           <CustomerCard
@@ -80,9 +80,16 @@ export default function SidePanel({ conversationId }: SidePanelProps) {
             canWriteCustomer={hasPermission(grants, "customer.write")}
             canReply={canReply}
             conversationId={conversationId}
+            platform={PLATFORM_LABEL[platformOf(d.page)]}
+            assigneeName={
+              d.conversation.assignee === undefined
+                ? undefined
+                : d.conversation.assignee.id === me.data.userId
+                  ? `${d.conversation.assignee.name} (bạn)`
+                  : d.conversation.assignee.name
+            }
           />
         </section>
-        <AssigneeControl detail={d} grants={grants} meId={me.data.userId} />
         <TagPicker conversationId={conversationId} tags={d.conversation.tags} canEdit={canReply} />
         <ReminderForm conversationId={conversationId} canEdit={canReply} />
         <RecentOrders card={c} canOpenProfile={p !== undefined} />

@@ -19,6 +19,7 @@ import type {
 import { clearToasts, DialogHost, ToastHost } from "../../ui";
 import { ProductList, TEXT_DELETED_EMPTY, TEXT_EMPTY_SHOP } from "./ProductList";
 import { CATS, fail, NAME_80, renderAt, VAY } from "./productsTestkit";
+import { changeValue, findOption, optionNames, optionsOf } from "../../ui/selectTestkit";
 
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
@@ -288,9 +289,9 @@ describe("ProductList", () => {
     deletedRows = [gone];
     renderList(me);
     await screen.findByText("DAM0001");
-    const status = within(screen.getByRole("combobox", { name: "Trạng thái" }));
-    expect(status.getByRole("option", { name: "Đang dùng" })).toBeTruthy();
-    expect(await status.findByRole("option", { name: "Đã xóa · 1" })).toBeTruthy();
+    const status = screen.getByRole("combobox", { name: "Trạng thái" });
+    expect(optionNames(status)).toContain("Đang dùng");
+    await findOption(status, "Đã xóa · 1");
   });
 
   it("mở bằng ?xem=luoi → lưới ảnh; lưới trống có câu trống", async () => {
@@ -322,14 +323,10 @@ describe("ProductList", () => {
     renderList(mockApi(READ_ALL_STOCK));
     expect(await screen.findByRole("columnheader", { name: "Có thể bán" })).toBeTruthy();
     const box = screen.getByRole("combobox", { name: "Kho tính có thể bán" });
-    expect(
-      within(box)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Kho chính", "Kho phụ"]);
+    expect(optionsOf(box).map((o) => o.textContent)).toEqual(["Kho chính", "Kho phụ"]);
     // Chờ danh sách kho rồi mới gọi listProducts: không có lần gọi thừa không kèm kho.
     expect(calls).toEqual([{ limit: 50, warehouseId: KHO }]);
-    fireEvent.change(box, { target: { value: KHO_PHU } });
+    changeValue(box, KHO_PHU);
     await waitFor(() => {
       expect(calls.at(-1)).toEqual({ limit: 50, warehouseId: KHO_PHU });
     });
@@ -359,7 +356,7 @@ describe("ProductList", () => {
     expect(screen.getByText("−2").closest(".err-text")).not.toBeNull();
     expect(within(screen.getByRole("table")).getByText("Hết hàng")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Có thể bán" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Kho chính" })).toBeTruthy();
+    await findOption(document.body, "Kho chính");
     expect(calls[0]).toEqual({ limit: 50, warehouseId: KHO });
   });
 
@@ -367,9 +364,9 @@ describe("ProductList", () => {
     pages = () => ({ items: [product(1)] });
     renderList(mockApi());
     await screen.findByText("DAM0001");
-    await screen.findByRole("option", { name: "Váy" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Danh mục" }), { target: { value: VAY } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Nhãn" }), { target: { value: HANG_MOI } });
+    await findOption(document.body, "Váy");
+    changeValue(screen.getByRole("combobox", { name: "Danh mục" }), VAY);
+    changeValue(screen.getByRole("combobox", { name: "Nhãn" }), HANG_MOI);
     await waitFor(() => {
       expect(calls.at(-1)).toEqual({ limit: 50, categoryId: VAY, tagId: HANG_MOI });
     });
@@ -378,7 +375,7 @@ describe("ProductList", () => {
     await waitFor(() => {
       expect(calls.at(-1)).toEqual({ limit: 50, tagId: HANG_MOI });
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Danh mục" }), { target: { value: VAY } });
+    changeValue(screen.getByRole("combobox", { name: "Danh mục" }), VAY);
     fireEvent.click(await screen.findByRole("button", { name: "Bỏ mọi bộ lọc" }));
     await waitFor(() => {
       expect(calls.at(-1)).toEqual({ limit: 50 });
@@ -393,9 +390,9 @@ describe("ProductList", () => {
     renderList(mockApi(READ_ALL_STOCK));
     await screen.findByText("DAM0001");
     // Ô Trạng thái nay chỉ có Đang dùng / Đã xóa; trạng thái tồn kho nằm ở nhãn lọc nhanh.
-    expect(
-      within(screen.getByRole("combobox", { name: "Trạng thái" })).queryByRole("option", { name: /Sắp hết/ }),
-    ).toBeNull();
+    expect(optionNames(screen.getByRole("combobox", { name: "Trạng thái" })).some((n) => n.includes("Sắp hết"))).toBe(
+      false,
+    );
     const quick = within(await screen.findByRole("tablist", { name: "Lọc nhanh" }));
     await waitFor(() => {
       expect(quick.getByRole("tab", { name: /Sắp hết\s*14/ })).toBeTruthy();
@@ -446,7 +443,7 @@ describe("ProductList", () => {
     renderList(mockApi(), `/san-pham?loc=dang-ban&category=${VAY}`);
     await screen.findByText("DAM0001");
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm sản phẩm" }), { target: { value: "đầm nhung" } });
+    changeValue(screen.getByRole("searchbox", { name: "Tìm sản phẩm" }), "đầm nhung");
     expect(calls.some((c) => c.q !== undefined)).toBe(false);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
@@ -634,7 +631,7 @@ describe("Xóa mềm mẫu và thẻ Đã xóa (Task 570 backend, Task 572, HV23
 
   it("thẻ Đã xóa: liệt kê mẫu, ngày hết hạn khôi phục; Khôi phục gửi version của mục; trống có câu riêng", async () => {
     await openList();
-    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), { target: { value: "deleted" } });
+    changeValue(screen.getByRole("combobox", { name: "Trạng thái" }), "deleted");
     expect(await screen.findByText("DAM0900")).toBeTruthy();
     expect(screen.getByText("Xóa ngày 29/11, khôi phục được tới 29/12")).toBeTruthy();
     openMenu("DAM0900", "Khôi phục");

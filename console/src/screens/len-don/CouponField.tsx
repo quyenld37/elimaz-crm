@@ -1,5 +1,6 @@
 // Ô mã giảm giá của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A, F; HV10). Kiểm bằng checkCoupon khi
 // gõ xong (rời ô hoặc Enter): không trừ lượt; lý do từ chối bằng chữ ngay dưới ô. Mỗi đơn tối đa một mã (Q27).
+import { XIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { checkCoupon, type CouponCheck } from "../../api";
@@ -7,6 +8,7 @@ import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import { couponReasonText } from "./orderRules";
+import { Input, ShadButton, Label } from "../../ui";
 
 export const COUPON_TOPIC = "promotion.coupon";
 
@@ -65,10 +67,10 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
   const ok = err === null && check?.ok === true;
   return (
     <div className="sum-r ld-coupon">
-      <label htmlFor={id}>Mã giảm giá</label>
+      <Label htmlFor={id}>Mã giảm giá</Label>
       <div className="stack-sm ld-coupon-f">
         <div className="ld-clear">
-          <input
+          <Input
             id={id}
             className={err === null ? "input" : "input is-err"}
             maxLength={32}
@@ -90,9 +92,16 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
             }}
           />
           {text !== "" && (
-            <button type="button" className="ld-clear-x" aria-label="Xóa mã giảm giá" onClick={onClear}>
-              ×
-            </button>
+            <ShadButton
+              variant="ghost"
+              size="icon-xs"
+              type="button"
+              className="ld-clear-x"
+              aria-label="Xóa mã giảm giá"
+              onClick={onClear}
+            >
+              <XIcon aria-hidden="true" />
+            </ShadButton>
           )}
         </div>
         <span id={`${id}-m`}>

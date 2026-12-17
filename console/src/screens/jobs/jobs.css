@@ -10,12 +10,3 @@
 }
 /* Thẻ điện thoại: chip trạng thái lạ (máy chủ trả trạng thái mới chưa có tên) dài thì xuống dòng trong nửa phải của
    thẻ, không đẩy cột trái (loại việc, giờ) hẹp lại tới mức cắt chữ. */
-@media (max-width: 759px) {
-  .jobs-list td[data-ph="badge"] {
-    max-width: 45vw;
-  }
-  .jobs-list td[data-ph="badge"] .ui-chip {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}

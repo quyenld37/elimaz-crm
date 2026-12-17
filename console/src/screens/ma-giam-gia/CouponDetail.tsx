@@ -26,6 +26,7 @@ import {
   isVersionConflict,
   useConflict,
   type DataColumn,
+  Card,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { copyCode } from "./copyCode";
@@ -172,7 +173,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved, side }: EditCar
   return (
     <>
       <div className="cols">
-        <div className="card c-form">
+        <Card className="c-form">
           {locked && (
             <Notice tone="info">
               {`Mã đã có lượt dùng: chỉ đổi được tên, ngày hết hạn, tổng lượt (không dưới ${String(c.usedCount)}) và tắt mã. Muốn đổi mức giảm thì tạo mã mới.`}
@@ -238,7 +239,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved, side }: EditCar
           )}
           {saved && <p className="small muted">Đã lưu.</p>}
           {failed !== null && !isVersionConflict(failed) && <RefusalBox error={failed} message={failedMsg} />}
-        </div>
+        </Card>
         {side}
       </div>
       {canManage && (
@@ -324,7 +325,7 @@ function Redemptions({ id }: { id: string }) {
   const r = useRedemptions(id);
   const rows = r.data?.pages.flatMap((p) => p.items);
   return (
-    <div className="card c-card">
+    <Card className="c-card">
       <h2>Lượt dùng</h2>
       <DataTable
         caption="Lượt dùng của mã"
@@ -347,7 +348,7 @@ function Redemptions({ id }: { id: string }) {
               }
         }
       />
-    </div>
+    </Card>
   );
 }
 

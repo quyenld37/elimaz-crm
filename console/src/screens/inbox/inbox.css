@@ -256,137 +256,6 @@
   border-bottom: 1px solid var(--rule);
   flex: none;
 }
-.f-row {
-  gap: var(--space-sm);
-}
-.pagesel-w {
-  position: relative;
-  min-width: 0;
-  flex: none;
-  width: 140px;
-}
-.pagesel {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  width: 100%;
-  max-width: 140px;
-  margin-left: auto;
-  min-height: var(--field);
-  padding: 0 var(--space-ms);
-  border: 1px solid var(--edge);
-  border-radius: var(--r);
-  background: var(--paper);
-  color: var(--ink);
-  font: 500 13px/1.2 var(--font-body);
-  text-align: left;
-  cursor: pointer;
-  min-width: 0;
-}
-.pagesel .grow {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.pagesel-n {
-  font-weight: 700;
-}
-.pagesel-x {
-  padding: var(--space-sm) var(--space-xs) var(--space-xs);
-  margin-top: var(--space-xs);
-  border-top: 1px solid var(--rule);
-}
-.pagesel-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  width: 300px;
-  max-width: calc(100vw - 2 * var(--space-md));
-  z-index: 6;
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 6px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
-  background: var(--paper);
-  box-shadow: var(--shadow);
-}
-.pg-a {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: var(--tap);
-  padding: 0 var(--space-sm);
-  border-radius: var(--r);
-  color: var(--ink);
-  font-size: 13px;
-  cursor: pointer;
-  min-width: 0;
-}
-.pg-a.is-active {
-  background: var(--surface);
-}
-.pg-a[aria-selected="true"] {
-  font-weight: 600;
-  background: var(--surface);
-}
-.pg-a .grow {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-/* Lọc nhanh: một hàng chip (mockup ux-0312 .quick), không cắt nhãn; chật thì cuộn ngang. */
-.q-chips {
-  display: flex;
-  gap: var(--space-xs);
-  align-items: center;
-  white-space: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.q-chips::-webkit-scrollbar {
-  display: none;
-}
-/* Chip giãn đều hết hàng (khoảng trống chia cho cả bốn), lề trong tối thiểu 4px để bốn nhãn vừa cột 330px. */
-.q-chips .ui-btn {
-  flex: 1 0 auto;
-  padding: 0 var(--space-xs);
-  font-size: 12px;
-  border-color: var(--rule);
-  border-radius: 999px;
-}
-.q-chips .ui-btn[aria-pressed="true"] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent-deep);
-  font-weight: 600;
-}
-.f-panel {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-sm);
-}
-
-/* Biểu tượng chữ của kênh (cỡ nhỏ trong ô chọn tài khoản) */
-.ch-ic {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-box);
-  background: var(--surface);
-  border: 1px solid var(--edge);
-  color: var(--title);
-  font: 600 12px/1 var(--font-body);
-  flex: none;
-  letter-spacing: 0.02em;
-}
-.ch-ic.is-sm {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r);
-  font-size: 10px;
-}
-
 /* Số chưa đọc: trên 99 hiện "99+" (số thật nằm trong aria-label) */
 .unr {
   display: inline-flex;
@@ -457,27 +326,6 @@
   height: 22px;
   font-size: 10px;
 }
-.av .bd {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--paper);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--label);
-  box-shadow: 0 0 0 1px var(--rule);
-}
-.av .bd svg {
-  width: 11px;
-  height: 11px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2.2;
-}
 .new {
   color: var(--success);
   font-weight: 600;
@@ -493,81 +341,6 @@
   display: grid;
   gap: 0;
   min-width: 0;
-}
-.cv-li {
-  min-width: 0;
-}
-.cv {
-  /* Hai dòng (C-d): tên | giờ, tin cuối | số chưa đọc hay "Chờ khách". */
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  column-gap: var(--space-ms);
-  row-gap: 2px;
-  padding: var(--space-ms) var(--space-md);
-  border-bottom: 1px solid var(--rule);
-  align-items: center;
-  color: var(--ink);
-  text-decoration: none;
-  min-width: 0;
-}
-.cv .av {
-  grid-row: 1 / span 2;
-  width: 40px;
-  height: 40px;
-}
-.cv-body {
-  display: contents;
-}
-.cv[aria-current="true"] {
-  background: var(--surface);
-}
-.cv.is-new {
-  background: var(--surface);
-}
-.cv-n {
-  grid-column: 2;
-  grid-row: 1;
-  font-weight: 600;
-  color: var(--title);
-}
-.cv.is-unread .cv-n {
-  font-weight: 800;
-}
-.cv-s {
-  grid-column: 2;
-  grid-row: 2;
-  font-size: 13px;
-  color: var(--muted);
-  min-width: 0;
-}
-.cv-fail {
-  color: var(--buy);
-  font-weight: 600;
-}
-.cv.is-unread .cv-s {
-  color: var(--ink);
-}
-.cv-t {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: end;
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.cv > .unr,
-.cv > .cv-wait {
-  grid-column: 3;
-  grid-row: 2;
-  justify-self: end;
-}
-.cv-wait {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--warn-text);
-  white-space: nowrap;
 }
 .more {
   display: flex;
@@ -601,10 +374,6 @@
 }
 .fu-item {
   border-bottom: 1px solid var(--rule);
-}
-.fu-item .cv {
-  border-bottom: 0;
-  padding-bottom: 4px;
 }
 .fu-act {
   display: grid;
@@ -693,9 +462,6 @@
 .lh .ui-fb-extra {
   flex: none;
 }
-.lh .pagesel-w {
-  width: 120px;
-}
 /* Máy hẹp (≤ 360 px, phông Linux/Android rộng hơn): ô chọn Page co lại (tên Page cắt "…"), không đẩy hàng lọc tràn ngang. */
 .lh .ui-fb {
   grid-template-columns: minmax(0, 1fr);
@@ -707,11 +473,6 @@
   .lh .ui-fb-extra {
     flex: 0 1 auto;
   }
-  .lh .pagesel-w {
-    width: auto;
-    flex: 0 1 120px;
-    min-width: 88px;
-  }
 }
 .chb-t b {
   display: inline-block;
@@ -720,14 +481,6 @@
   text-overflow: ellipsis;
   vertical-align: bottom;
 }
-/* Huy hiệu kênh Zalo (mockup zalo-0412 mục 5): chữ "Z" thay dấu loại tin, cùng cỡ huy hiệu. */
-.av .bd-z {
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--ink);
-}
-
 /* "Xem tin cũ hơn": liên kết chữ giữa khung tin, không phải nút có viền to. */
 .more-btn .ui-btn {
   border-color: transparent;
@@ -738,16 +491,4 @@
 }
 .more-btn .ui-btn:hover:not(:disabled) {
   background: var(--accent-soft);
-}
-
-/* Ô chọn nền tảng đầu danh sách (mockup ux-1612). */
-.platform-sel {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-.platform-sel > :first-child {
-  flex: 1 1 auto;
-  min-width: 0;
 }

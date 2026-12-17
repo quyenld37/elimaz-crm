@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ImportDialog } from "./ImportDialog";
 import { ACC_SPX, ACC_VTP, FILE, S_CONFIRMED, installFake, okPut, statement, stubDialog } from "./codTestkit";
+import { changeValue, findOption, optionsOf, selectedValue } from "../../ui/selectTestkit";
 
 const put = vi.fn(okPut);
 let fake = installFake();
@@ -45,13 +46,13 @@ async function chooseFile(dlg: HTMLElement, f = csv()) {
 }
 
 function pickFormat(dlg: HTMLElement) {
-  fireEvent.change(within(dlg).getByRole("combobox", { name: /^Định dạng/ }), { target: { value: "elimaz_v1" } });
+  changeValue(within(dlg).getByRole("combobox", { name: /^Định dạng/ }), "elimaz_v1");
 }
 
 /** Mở hộp, chờ danh sách tài khoản, chọn tệp CSV. */
 async function showWithFile() {
   const r = show();
-  await within(r.dlg).findByRole("option", { name: "Viettel Post — Kho chính" });
+  await findOption(r.dlg, "Viettel Post — Kho chính");
   await chooseFile(r.dlg);
   return r;
 }
@@ -60,17 +61,11 @@ describe("Nhập bảng kê COD", () => {
   it("tài khoản hãng (đã thu hồi ghi rõ), hai định dạng, gợi ý; Nhập khóa tới khi có tệp", async () => {
     const { dlg } = show();
     const acc = await within(dlg).findByRole("combobox", { name: /^Tài khoản hãng/ });
-    await within(acc).findByRole("option", { name: "Viettel Post — Kho chính" });
-    const opts = within(acc)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
+    await findOption(acc, "Viettel Post — Kho chính");
+    const opts = optionsOf(acc).map((o) => o.textContent);
     expect(opts).toEqual(["Viettel Post — Kho chính", "SPX — Kho chính (đã thu hồi)"]);
     const fmt = within(dlg).getByRole("combobox", { name: /^Định dạng/ });
-    expect(
-      within(fmt)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Mặc định của hãng", "Mẫu chung ELIMAZ"]);
+    expect(optionsOf(fmt).map((o) => o.textContent)).toEqual(["Mặc định của hãng", "Mẫu chung ELIMAZ"]);
     expect(within(dlg).getByText("Mỗi dòng chỉ khớp với vận đơn của đúng tài khoản này.")).toBeTruthy();
     expect(within(dlg).getByRole("button", { name: "Nhập" }).hasAttribute("disabled")).toBe(true);
     // Hợp đồng: limit tối đa 100 (quá thì máy chủ trả 400).
@@ -104,7 +99,7 @@ describe("Nhập bảng kê COD", () => {
       body: { error: "statement_duplicate", request_id: "t", statementId: S_CONFIRMED },
     });
     const { dlg, onClose, router } = show();
-    await within(dlg).findByRole("option", { name: "Viettel Post — Kho chính" });
+    await findOption(dlg, "Viettel Post — Kho chính");
     await chooseFile(dlg);
     fireEvent.click(within(dlg).getByRole("button", { name: "Nhập" }));
     const box = await within(dlg).findByText(/Tệp này đã nhập ngày 18\/11/);
@@ -134,7 +129,7 @@ describe("Nhập bảng kê COD", () => {
     const { dlg } = show({ accountId: ACC_SPX, problem: 'Tệp lỗi: thiếu cột "Tiền thu hộ".' });
     const acc = await within(dlg).findByRole("combobox", { name: /^Tài khoản hãng/ });
     await waitFor(() => {
-      expect(acc).toHaveProperty("value", ACC_SPX);
+      expect(selectedValue(acc)).toBe(ACC_SPX);
     });
     expect(within(dlg).getByText('Tệp lỗi: thiếu cột "Tiền thu hộ".')).toBeTruthy();
   });

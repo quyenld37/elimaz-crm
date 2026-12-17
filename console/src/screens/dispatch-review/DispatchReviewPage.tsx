@@ -19,6 +19,7 @@ import {
   StatusChip,
   Tabs,
   formatMoney,
+  Tip,
 } from "../../ui";
 import { usePerms } from "../don/orderData";
 import { useNow } from "../live/LivePage";
@@ -44,9 +45,9 @@ function Reasons({ it }: { it: DispatchReviewItem }) {
     <ul className="dr-why" aria-label={`Lý do của đơn ${it.orderCode}`}>
       {it.reasons.map((r) => (
         <li key={r.code}>
-          <b className={r.status === "warn" ? "dr-code" : "dr-code dr-code-block"} title={r.code}>
-            {r.code}
-          </b>
+          <Tip text={r.code}>
+            <b className={r.status === "warn" ? "dr-code" : "dr-code dr-code-block"}>{r.code}</b>
+          </Tip>
           <span>
             {r.reason}
             {r.status === "warn" && <span className="muted"> (cảnh báo)</span>}

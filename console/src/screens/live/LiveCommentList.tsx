@@ -2,10 +2,11 @@
 // (@tanstack/react-virtual, khung cuộn riêng): chỉ dựng dòng đang thấy cộng vài dòng mỗi phía. Đang ở cuối thì comment mới
 // tự hiện (followOnAppend); người dùng cuộn lên xem thì danh sách đứng yên và nút "↓ N comment mới" đưa xuống cuối, N
 // giảm dần khi cuộn xuống (unseenCount). Nội dung comment hiện dạng chữ thuần.
+import { CheckIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, useState } from "react";
 import type { LiveComment } from "../../api";
-import { Button, EmptyState, Notice, StatusChip } from "../../ui";
+import { Button, cn, EmptyState, Notice, ShadButton, ShadToggle, StatusChip, AvatarMark } from "../../ui";
 import { clockTime, unseenCount } from "./liveRules";
 import type { LiveFilters } from "./useLiveComments";
 
@@ -28,17 +29,16 @@ export interface LiveCommentListProps {
 function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSelect: (c: LiveComment) => void }) {
   const done = c.claim !== undefined || c.privateReply.state !== "none";
   return (
-    <button
+    <ShadButton
+      variant="ghost"
       type="button"
-      className={done ? "lc is-done" : "lc"}
+      className={cn("h-auto justify-start p-0 text-left font-normal whitespace-normal", done ? "lc is-done" : "lc")}
       aria-current={current ? "true" : undefined}
       onClick={() => {
         onSelect(c);
       }}
     >
-      <span className="avatar" aria-hidden="true">
-        {c.customer.name.trim().charAt(0).toUpperCase()}
-      </span>
+      <AvatarMark className="avatar">{c.customer.name.trim().charAt(0).toUpperCase()}</AvatarMark>
       <span className="lc-n ellip">{c.customer.name}</span>
       <span className="lc-t">{clockTime(c.sentAt)}</span>
       <span className="lc-x">{c.text}</span>
@@ -57,7 +57,7 @@ function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSel
         {c.privateReply.state !== "none" && <StatusChip tone="off">Đã nhắn riêng</StatusChip>}
         {current && <span className="xs muted">Đang mở khung chốt</span>}
       </span>
-    </button>
+    </ShadButton>
   );
 }
 
@@ -110,26 +110,28 @@ export function LiveCommentList({
   return (
     <section className="lcpane" aria-label="Comment của phiên">
       <div className="pane-h">
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={filters.phoneOnly}
+        <ShadToggle
+          variant="outline"
+          className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+          pressed={filters.phoneOnly}
           onClick={() => {
             onFilters({ ...filters, phoneOnly: !filters.phoneOnly });
           }}
         >
-          {filters.phoneOnly ? "✓ Chỉ comment có SĐT" : "Chỉ comment có SĐT"}
-        </button>
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={filters.unhandledOnly}
+          {filters.phoneOnly && <CheckIcon aria-hidden="true" />}
+          Chỉ comment có SĐT
+        </ShadToggle>
+        <ShadToggle
+          variant="outline"
+          className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+          pressed={filters.unhandledOnly}
           onClick={() => {
             onFilters({ ...filters, unhandledOnly: !filters.unhandledOnly });
           }}
         >
-          {filters.unhandledOnly ? "✓ Chưa xử lý" : "Chưa xử lý"}
-        </button>
+          {filters.unhandledOnly && <CheckIcon aria-hidden="true" />}
+          Chưa xử lý
+        </ShadToggle>
         <span className="grow" />
         <span className="small muted num">
           {(filters.phoneOnly || filters.unhandledOnly) && total !== undefined && total >= items.length

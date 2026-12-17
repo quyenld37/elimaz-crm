@@ -31,6 +31,7 @@ import {
   groupDigits,
   statusTone,
   type DataColumn,
+  Tip,
 } from "../../ui";
 import { DOCUMENTS_GUIDE } from "./documentsGuide";
 
@@ -162,9 +163,9 @@ export function DocumentList() {
           {d.createdBy !== undefined && (
             <span className="muted doc-who">
               {" · "}
-              <span className="doc-by" title={d.createdBy.name}>
-                {d.createdBy.name}
-              </span>
+              <Tip text={d.createdBy.name}>
+                <span className="doc-by">{d.createdBy.name}</span>
+              </Tip>
             </span>
           )}
         </span>

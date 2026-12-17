@@ -27,6 +27,9 @@ import {
   StatTile,
   StatTiles,
   type DataColumn,
+  Card,
+  Bar,
+  Tip,
 } from "../../ui";
 import { AttentionCustomers } from "./AttentionCustomers";
 import { CalcNote } from "./CalcNote";
@@ -88,9 +91,9 @@ interface KpiProps {
 function Kpi({ label, value, money = false, sub, delta, cell, featured = false, extra, full }: KpiProps) {
   const { open, href } = useContext(CellContext);
   const v = money ? (
-    <span className="money" title={full}>
-      {value}
-    </span>
+    <Tip text={full}>
+      <span className="money">{value}</span>
+    </Tip>
   ) : (
     value
   );
@@ -113,16 +116,11 @@ export function targetPercent(goods: number, target: number): number {
 /** Thanh mục tiêu ngày dưới ô Doanh số (Task 700, ca 4): đầy tới 100%. */
 function TargetBar({ pct }: { pct: number }) {
   return (
-    <span
-      className="bar dash-target"
-      role="progressbar"
-      aria-label="Mục tiêu doanh số ngày"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.min(100, pct)}
-    >
-      <i style={{ width: `${String(Math.min(100, pct))}%` }} />
-    </span>
+    <Bar
+      value={pct}
+      label="Mục tiêu doanh số ngày"
+      className="dash-target mt-2 h-1.5 bg-paper [&>[data-slot=progress-indicator]]:bg-primary"
+    />
   );
 }
 
@@ -189,7 +187,7 @@ function activeColumns<R extends { active: { orders: number; goodsAmount: number
 function ChannelShare({ d }: { d: SalesDashboardReport }) {
   const total = d.byChannel.reduce((sum, r) => sum + r.active.goodsAmount, 0);
   return (
-    <section className="card stack-sm" aria-label="Theo kênh">
+    <Card as="section" className="stack-sm" aria-label="Theo kênh">
       <h3>Theo kênh</h3>
       <div className="bar chan-bar" role="img" aria-label="Tỷ lệ doanh số theo kênh">
         {total > 0 &&
@@ -217,7 +215,7 @@ function ChannelShare({ d }: { d: SalesDashboardReport }) {
           &quot;Không xác định&quot; là đơn thiếu kênh (dữ liệu cũ, lỗi nhập); không tự gán vào Facebook.
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -248,9 +246,10 @@ function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[]
       cell: (r) => {
         const pct = maxDay === 0 ? 0 : Math.round((r.active.goodsAmount * 100) / maxDay);
         return (
-          <div className="bar is-day">
-            <i style={{ width: `${String(pct)}%` }} />
-          </div>
+          <Bar
+            value={pct}
+            className="is-day w-full min-w-30 max-md:min-w-18 [&>[data-slot=progress-indicator]]:bg-primary"
+          />
         );
       },
     },
@@ -392,7 +391,7 @@ function Overview({
 
       <div className="dash-g21">
         {d.byHour !== undefined && oneDay && (
-          <section className="card">
+          <Card as="section">
             <HourChart
               rows={d.byHour}
               previous={d.previous?.byHour}
@@ -401,7 +400,7 @@ function Overview({
                 period.to === today ? { cur: "hôm nay", prev: "hôm qua" } : { cur: "ngày này", prev: "ngày trước" }
               }
             />
-          </section>
+          </Card>
         )}
         {d.byChannel.length > 0 && <ChannelShare d={d} />}
       </div>

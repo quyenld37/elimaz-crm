@@ -3,20 +3,15 @@
 //   trả lời" khi có hạn; Page có thẻ Human Agent sau 24 giờ: nút "Trả lời (nhân viên)", gửi kèm humanAgent, đồng hồ đỏ.
 // - Gõ "/" mở menu mẫu (TemplateMenu); chọn → renderReplyTemplate điền biến → chữ vào ô để sửa, không gửi luôn.
 // - "Ảnh": tải lên kho tệp (mục đích chat_outgoing) qua useUploads của M1, chờ ready, mỗi ảnh một tin attachmentFileId.
-// - Tab "Ghi chú nội bộ": addConversationNote, không bao giờ gửi cho khách; viết được cả khi ô trả lời khóa.
+// - Không còn tab "Ghi chú nội bộ" (chủ shop 17/12: màn gọn, ít chữ); ghi chú cũ vẫn hiện trong dòng tin.
 // - Máy tính: Enter gửi, Shift + Enter xuống dòng; điện thoại (con trỏ thô): Enter xuống dòng, gửi bằng nút (HV17 sửa).
-// - Task 621 (mockup ux-2911/hop-chat.html): ô soạn dính đáy khung hội thoại; hàng đầu là hai tab và đồng hồ; ô gõ nằm trong
-//   một khung bo góc (nút ảnh, "/" mẫu, chữ, Gửi). Hội thoại comment: bấm "Trả lời công khai" / "Nhắn riêng" dưới comment
+// - Task 621 (mockup ux-2911/hop-chat.html): ô soạn dính đáy khung hội thoại; trên là đồng hồ hạn trả lời; ô gõ nhiều dòng,
+//   hàng dưới Ảnh · Tin mẫu · Gửi (mockup ux-1612). Hội thoại comment: bấm "Trả lời công khai" / "Nhắn riêng" dưới comment
 //   thì ô soạn hiện dòng "↳ … cho comment …" (✕ để bỏ) và gửi bằng replyToComment / sendPrivateReply (C4).
 // Mọi yêu cầu ghi qua useWriteAction (khóa sinh khi bấm, giữ khi tự gửi lại).
+import { ImageIcon, LockIcon, MessageSquareTextIcon, SendIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import {
-  addConversationNote,
-  replyToComment,
-  sendPrivateReply,
-  type ConversationDetail,
-  type ReplyTemplate,
-} from "../../../api";
+import { replyToComment, sendPrivateReply, type ConversationDetail, type ReplyTemplate } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { IMAGE_ACCEPT } from "../../products/imageRules";
@@ -25,13 +20,12 @@ import { composerPolicy, OA_MANAGER_URL, TEXT_NO_REPLY, zaloWindow } from "./con
 import { idem, sendErrorText, useRenderTemplate, useSendMessage } from "./messageWrites";
 import type { ReplyTarget } from "./MessageBubble";
 import { slashQuery, TemplateMenu, useTemplates } from "./TemplateMenu";
-import { Button } from "../../../ui";
+import { Button, ShadButton, Textarea, cn } from "../../../ui";
 
 /** Mục đích tệp của ảnh nhân viên gửi khách (máy chủ: conversation.OutgoingImagePurpose, Task 156). */
 export const CHAT_IMAGE_PURPOSE = "chat_outgoing";
 
 const TEXT_MAX = 2000;
-const NOTE_MAX = 4000;
 
 /** Thiết bị con trỏ thô (điện thoại, máy tính bảng): Enter xuống dòng. */
 function coarsePointer(): boolean {
@@ -78,19 +72,8 @@ export function Composer({
   // riêng" dưới từng comment (chọn đích), chưa chọn thì ô soạn chỉ còn ghi chú nội bộ.
   const commentConv = detail.conversation.kind === "comment";
   const readOnly = detail.page.sendMode === "read_only";
-  const [picked, setPicked] = useState<"reply" | "note" | null>(null);
-  // Đổi đích thì bỏ lựa chọn tab tay (đích mới → về tab trả lời).
-  const targetKey = target === null ? "" : `${target.m.id}:${target.mode}`;
-  const [seenTarget, setSeenTarget] = useState(targetKey);
-  if (seenTarget !== targetKey) {
-    setSeenTarget(targetKey);
-    setPicked(null);
-  }
-  const tab: "reply" | "note" = picked ?? (commentConv && target === null ? "note" : "reply");
-  const setTab = setPicked;
-  const toComment = commentConv && target !== null && tab === "reply";
+  const toComment = commentConv && target !== null;
   const [text, setText] = useState("");
-  const [note, setNote] = useState("");
   const [active, setActive] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -99,9 +82,6 @@ export function Composer({
   const send = useSendMessage();
   const sendImage = useSendMessage();
   const render = useRenderTemplate();
-  const addNote = useWriteAction((key, b: { conversationId: string; text: string }) =>
-    unwrap(addConversationNote({ path: { id: b.conversationId }, body: { text: b.text }, headers: idem(key) })),
-  );
   const uploads = useUploads({ ...uploadOptions, purpose: CHAT_IMAGE_PURPOSE });
   const pub = useWriteAction((key, b: { id: string; commentId: string; text: string }) =>
     unwrap(
@@ -184,14 +164,6 @@ export function Composer({
     // Lỗi chính sách (409 send_not_allowed, channel_read_only): tải lại để ô gõ hiện đúng lý do mới.
     onSentRef.current();
   };
-  const saveNote = async () => {
-    const t = note.trim();
-    if (t === "" || addNote.pending) return;
-    if ((await addNote.run({ conversationId, text: t })).ok) {
-      setNote("");
-      onSentRef.current();
-    }
-  };
   const pick = async (tpl: ReplyTemplate) => {
     setMenuClosed(true);
     const r = await render.run({ templateId: tpl.id, conversationId });
@@ -247,83 +219,36 @@ export function Composer({
         : "";
 
   return (
-    <div className={tab === "note" ? "cmp is-note" : "cmp"}>
-      <div className="cmp-tabs" role="tablist">
-        {(!commentConv || target !== null) && (
-          <button
-            type="button"
-            className="tab"
-            role="tab"
-            aria-selected={tab === "reply"}
-            onClick={() => {
-              setTab("reply");
-            }}
-          >
-            Trả lời
-          </button>
-        )}
-        <button
-          type="button"
-          className="tab"
-          role="tab"
-          aria-selected={tab === "note"}
-          onClick={() => {
-            setTab("note");
-          }}
+    <div className="cmp">
+      {!(commentConv && target === null) && (
+        <span
+          className={cn("win clock self-end text-xs", !policy.locked && policy.humanAgent && !toComment && "is-low")}
         >
-          Ghi chú nội bộ
-        </button>
-        {tab === "reply" && (
-          <span className={!policy.locked && policy.humanAgent && !toComment ? "win clock is-low" : "win clock"}>
-            {clock}
-          </span>
-        )}
-      </div>
+          {clock}
+        </span>
+      )}
 
       {toComment && (
         <div className="target">
           <span className="ellip">
             {`↳ ${target.mode === "public" ? "Trả lời công khai" : "Nhắn riêng"} cho comment “${snippet(target.m.body ?? "")}”`}
           </span>
-          <button type="button" className="lnk" aria-label="Bỏ trả lời comment này" onClick={onClearTarget}>
-            ✕
-          </button>
+          <ShadButton
+            variant="link"
+            type="button"
+            className="lnk h-auto min-h-tap px-2 text-ink"
+            aria-label="Bỏ trả lời comment này"
+            onClick={onClearTarget}
+          >
+            <XIcon aria-hidden="true" />
+          </ShadButton>
         </div>
       )}
 
-      {tab === "note" ? (
-        <>
-          <div className="cbox">
-            <textarea
-              className="input"
-              aria-label="Nội dung ghi chú"
-              placeholder="Ghi chú chỉ nhân viên thấy, không gửi cho khách"
-              maxLength={NOTE_MAX}
-              rows={2}
-              value={note}
-              onChange={(e) => {
-                setNote(e.target.value);
-              }}
-            />
-            <Button
-              variant="primary"
-              disabled={!canReply || addNote.pending || note.trim() === ""}
-              onClick={() => void saveNote()}
-            >
-              Lưu ghi chú
-            </Button>
-          </div>
-          <p className="xs muted">
-            {commentConv
-              ? 'Chỉ nhân viên thấy. Trả lời khách bằng "Trả lời công khai" hoặc "Nhắn riêng" dưới từng comment.'
-              : "Chỉ nhân viên thấy, không bao giờ gửi cho khách."}
-          </p>
-          {addNote.message !== null && (
-            <p className="small err-text" role="alert">
-              {addNote.message}
-            </p>
-          )}
-        </>
+      {commentConv && target === null ? (
+        <p className="text-xs text-muted-foreground">
+          Trả lời khách bằng &quot;Trả lời công khai&quot; hoặc &quot;Nhắn riêng&quot; dưới từng comment.
+        </p>
       ) : (
         <>
           {zalo !== null && <p className={zalo.paid ? "zwin is-paid small" : "zwin small"}>{zalo.text}</p>}
@@ -348,18 +273,23 @@ export function Composer({
             </div>
           )}
           {replyLocked && !oaManager && (
-            <div className={`box ${toComment ? "box-info" : policy.locked ? policy.box : "box-info"} small`}>
-              {toComment ? (
-                <b>{!canReply ? TEXT_NO_REPLY : "Chỉ xem: CRM không gửi gì ra Facebook."}</b>
-              ) : (
-                policy.locked && (
-                  <>
-                    <b>{policy.title}</b>
-                    {policy.more !== undefined && ` ${policy.more}`}
-                  </>
-                )
-              )}
-            </div>
+            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+              <LockIcon aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+              <span>
+                {toComment ? (
+                  <b className="font-semibold text-label">
+                    {!canReply ? TEXT_NO_REPLY : "Chỉ xem: CRM không gửi gì ra Facebook."}
+                  </b>
+                ) : (
+                  policy.locked && (
+                    <>
+                      <b className="font-semibold text-label">{policy.title}</b>
+                      {policy.more !== undefined && ` ${policy.more}`}
+                    </>
+                  )
+                )}
+              </span>
+            </p>
           )}
           {humanAgent && !toComment && (
             <p className="small">
@@ -391,41 +321,12 @@ export function Composer({
             </ul>
           )}
           {!oaManager && (
-            <div className="cbox">
-              {!toComment && (
-                <>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept={IMAGE_ACCEPT}
-                    multiple
-                    hidden
-                    aria-label="Chọn ảnh gửi khách"
-                    onChange={(e) => {
-                      const files = Array.from(e.target.files ?? []);
-                      if (files.length > 0) uploads.add(files);
-                      e.target.value = "";
-                    }}
-                  />
-                  <Button variant="text" disabled={policy.locked} onClick={() => fileRef.current?.click()}>
-                    Ảnh
-                  </Button>
-                  <Button
-                    variant="text"
-                    disabled={policy.locked}
-                    aria-label="Mẫu /"
-                    onClick={() => {
-                      setText("/");
-                      setMenuClosed(false);
-                      setActive(0);
-                    }}
-                  >
-                    /
-                  </Button>
-                </>
+            <div className="grid gap-1.5">
+              {!toComment && !replyLocked && (
+                <span className="text-xs text-muted-foreground">{`Trả lời từ ${detail.page.name}`}</span>
               )}
-              <textarea
-                className="input"
+              <Textarea
+                className="max-h-40 min-h-16 resize-none rounded-box border-rule bg-paper px-3 py-2 text-sm [field-sizing:content]"
                 aria-label={
                   toComment ? (target.mode === "public" ? "Trả lời công khai" : "Nhắn riêng") : "Nội dung trả lời"
                 }
@@ -436,11 +337,11 @@ export function Composer({
                       : "Tin riêng tới hộp thư của khách…"
                     : policy.locked
                       ? "Nhắn cho khách…"
-                      : "Gõ trả lời… gõ / để chọn mẫu"
+                      : "Nhập tin nhắn… (Enter để gửi, Shift+Enter xuống dòng, / để chọn tin mẫu)"
                 }
                 disabled={replyLocked}
                 maxLength={toComment ? (target.mode === "public" ? 8000 : 2000) : TEXT_MAX}
-                rows={1}
+                rows={2}
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value);
@@ -450,13 +351,57 @@ export function Composer({
                 }}
                 onKeyDown={onKey}
               />
-              <Button
-                variant="primary"
-                disabled={replyLocked || sending || text.trim() === ""}
-                onClick={() => void submit()}
-              >
-                {sendLabel}
-              </Button>
+              <div className="flex items-center gap-1">
+                {!toComment && (
+                  <>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept={IMAGE_ACCEPT}
+                      multiple
+                      hidden
+                      aria-label="Chọn ảnh gửi khách"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []);
+                        if (files.length > 0) uploads.add(files);
+                        e.target.value = "";
+                      }}
+                    />
+                    <ShadButton
+                      variant="ghost"
+                      size="sm"
+                      className="text-primary-deep"
+                      disabled={policy.locked}
+                      onClick={() => fileRef.current?.click()}
+                    >
+                      <ImageIcon aria-hidden="true" />
+                      Ảnh
+                    </ShadButton>
+                    <ShadButton
+                      variant="ghost"
+                      size="sm"
+                      className="text-primary-deep"
+                      disabled={policy.locked}
+                      onClick={() => {
+                        setText("/");
+                        setMenuClosed(false);
+                        setActive(0);
+                      }}
+                    >
+                      <MessageSquareTextIcon aria-hidden="true" />
+                      Tin mẫu
+                    </ShadButton>
+                  </>
+                )}
+                <ShadButton
+                  className="ml-auto"
+                  disabled={replyLocked || sending || text.trim() === ""}
+                  onClick={() => void submit()}
+                >
+                  <SendIcon aria-hidden="true" />
+                  {sendLabel}
+                </ShadButton>
+              </div>
             </div>
           )}
           {err !== null && (

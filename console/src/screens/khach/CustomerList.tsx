@@ -25,6 +25,9 @@ import {
   type DataColumn,
   type TabItem,
   deletedStatusOptions,
+  Bar,
+  cn,
+  Tip,
 } from "../../ui";
 import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
@@ -150,9 +153,11 @@ export function CustomerList() {
         <div className="k-cus">
           <Avatar name={r.fullName} />
           <div className="c-cus">
-            <Link className="cell-a bold" to={`/khach/${r.id}`} title={r.fullName}>
-              {r.fullName}
-            </Link>
+            <Tip text={r.fullName}>
+              <Link className="cell-a bold" to={`/khach/${r.id}`}>
+                {r.fullName}
+              </Link>
+            </Tip>
             <span className="small muted num k-sub">
               <span>{r.code}</span>
               <span className="k-sep" aria-hidden="true">
@@ -206,9 +211,10 @@ export function CustomerList() {
         return (
           <span className={hi ? "k-rr k-return-hi" : "k-rr"}>
             <span>{receiveReturnText(r.stats)}</span>
-            <span className={hi ? "k-bar k-bar-hi" : "k-bar"} aria-hidden="true">
-              <i style={{ width: `${String(Math.min(100, r.stats.returnRateBp / 100))}%` }} />
-            </span>
+            <Bar
+              value={r.stats.returnRateBp / 100}
+              className={cn("k-bar h-1 rounded-r bg-rule", hi && "k-bar-hi [&>[data-slot=progress-indicator]]:bg-warn")}
+            />
           </span>
         );
       },

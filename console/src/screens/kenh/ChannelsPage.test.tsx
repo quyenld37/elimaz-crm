@@ -78,7 +78,7 @@ describe("danh sách tài khoản kênh", () => {
     const d = await detail("ELIMAZ");
     expect(within(d).getByText("Facebook Page · Page ID 256660660862565")).toBeTruthy();
     for (const f of ["Tin nhắn", "Comment", "Live", "Nhắn riêng comment", "Ẩn comment", "Nút trả lời nhanh"]) {
-      expect(within(d).getByText(`✓ ${f}`)).toBeTruthy();
+      expect(within(d).getByText(f)).toBeTruthy();
     }
     expect(within(d).getByText("Đã đăng ký 11/11 trường")).toBeTruthy();
     expect(within(d).getByText(/mã truy cập còn hiệu lực · đủ quyền/)).toBeTruthy();
@@ -121,7 +121,7 @@ describe("danh sách tài khoản kênh", () => {
     expect(box.textContent).toContain("Mã truy cập không còn hiệu lực");
     expect(box.textContent).toContain("CRM vẫn nhận và lưu tin, comment mới nhưng không gửi được");
     // Page lỗi giữ nút Kết nối lại ở ngoài (HV3).
-    fireEvent.click(within(r).getByRole("button", { name: "Kết nối lại" }));
+    fireEvent.click(within(r).getByRole("button", { name: "Kết nối lại", hidden: true }));
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith("https://www.facebook.com/v23.0/dialog/oauth?state=s");
     });

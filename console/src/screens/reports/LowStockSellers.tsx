@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { getSalesBestSellers, listWarehouses, type SalesBestSellerRow } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { EmptyState, ErrorState, LoadingState, StatusChip } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, StatusChip, Card, Tip } from "../../ui";
 import { warehouseOptions } from "../products/productRules";
 import { COVER_DANGER, coverDays } from "./cover";
 import { count } from "./format";
@@ -66,7 +66,7 @@ export function LowStockSellers({ today }: { today: string }) {
   const noWarehouse = whs.isSuccess && warehouseId === undefined;
 
   return (
-    <section className="card stack-sm dash-card" aria-label={title}>
+    <Card as="section" className="stack-sm dash-card" aria-label={title}>
       <div className="row-between">
         <h3>{title}</h3>
         <Link to="/kho/ton">Tồn kho</Link>
@@ -95,9 +95,9 @@ export function LowStockSellers({ today }: { today: string }) {
           {rows.map((x) => (
             <li key={x.r.variantId ?? x.r.productId}>
               <span className="dash-nm">
-                <span className="nm" title={variantName(x.r)}>
-                  {variantName(x.r)}
-                </span>
+                <Tip text={variantName(x.r)}>
+                  <span className="nm">{variantName(x.r)}</span>
+                </Tip>
                 <span className="xs muted">{`bán ${count(x.r.quantity)} cái / ${String(LOW_DAYS)} ngày`}</span>
               </span>
               {chip(x.available)}
@@ -105,6 +105,6 @@ export function LowStockSellers({ today }: { today: string }) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

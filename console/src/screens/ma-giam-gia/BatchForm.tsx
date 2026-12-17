@@ -5,7 +5,7 @@ import { useState } from "react";
 import { createCouponBatch, type CouponBatch, type CreateCouponBatchRequest } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Notice } from "../../ui";
+import { Button, Notice, Card, Bar } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { batchCodes, headers, reloadCoupons, saveTextFile } from "./couponData";
 import { codesCsv } from "./couponRules";
@@ -64,7 +64,7 @@ export function BatchProgress({ job, onShow }: { job: BatchJob; onShow: (batchId
   };
 
   return (
-    <div className="card c-card">
+    <Card className="c-card">
       <div className="row-between">
         <h2 className="ellip">{body.name}</h2>
         <span className="small muted num">
@@ -86,14 +86,7 @@ export function BatchProgress({ job, onShow }: { job: BatchJob; onShow: (batchId
         </>
       ) : (
         <>
-          <div
-            className={done === null ? "bar is-busy" : "bar"}
-            role="progressbar"
-            aria-label="Tiến độ sinh mã"
-            {...(done === null ? {} : { "aria-valuenow": 100, "aria-valuemin": 0, "aria-valuemax": 100 })}
-          >
-            <i style={done === null ? undefined : { width: "100%" }} />
-          </div>
+          <Bar value={done === null ? null : 100} label="Tiến độ sinh mã" />
           <div className="row-between">
             <p className="small muted">
               {done === null
@@ -128,6 +121,6 @@ export function BatchProgress({ job, onShow }: { job: BatchJob; onShow: (batchId
           {dlError !== null && <Notice tone="err">{errorMessage(dlError)}</Notice>}
         </>
       )}
-    </div>
+    </Card>
   );
 }

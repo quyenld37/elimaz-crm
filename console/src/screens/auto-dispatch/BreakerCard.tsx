@@ -11,7 +11,7 @@ import {
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Button, DataTable, Notice, StatusChip, confirm, type DataColumn, type Tone } from "../../ui";
+import { Button, DataTable, Notice, StatusChip, confirm, type DataColumn, type Tone, Card } from "../../ui";
 import { BREAKERS_KEY, CARRIER_LABELS } from "./autoDispatchData";
 
 const key = queryKey(BREAKERS_KEY);
@@ -139,7 +139,7 @@ export function BreakerCard({ settings, canReset }: { settings: AutoDispatchSett
   ];
   const stopped = rows.some((r) => r.shown === "stopped" || r.shown === "retrying");
   return (
-    <section className="card ad-flat-table" aria-label="Trạng thái từng hãng">
+    <Card as="section" className="ad-flat-table" aria-label="Trạng thái từng hãng">
       <h2>Trạng thái từng hãng</h2>
       <p className="small muted">
         Hãng lỗi 3 lần liên tiếp thì hệ thống tự dừng hãng đó; đơn đứng chờ và đi tiếp khi hãng trả lời lại.
@@ -161,6 +161,6 @@ export function BreakerCard({ settings, canReset }: { settings: AutoDispatchSett
           Tải lại trạng thái rồi thử lại.
         </Notice>
       )}
-    </section>
+    </Card>
   );
 }

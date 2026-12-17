@@ -36,9 +36,9 @@ export function FilterBar({
   extra,
 }: FilterBarProps) {
   return (
-    <div className="ui-fb">
-      <div className="ui-fb-row">
-        <div className="ui-fb-search">
+    <div className="ui-fb grid gap-2">
+      <div className="ui-fb-row flex flex-wrap items-start gap-2">
+        <div className="ui-fb-search min-w-0 flex-[1_1_220px]">
           <SearchField {...search} />
         </div>
         {onToggleFilters !== undefined && (
@@ -46,14 +46,19 @@ export function FilterBar({
             {filterCount > 0 ? `Bộ lọc · ${String(filterCount)}` : "Bộ lọc"}
           </Button>
         )}
-        {extra !== undefined && <div className="ui-fb-extra">{extra}</div>}
+        {extra !== undefined && <div className="ui-fb-extra flex min-w-0 flex-wrap items-start gap-2">{extra}</div>}
       </div>
-      {filtersOpen && panel !== undefined && <div className="ui-fb-panel">{panel}</div>}
+      {filtersOpen && panel !== undefined && (
+        <div className="ui-fb-panel rounded-box border border-rule bg-surface p-4">{panel}</div>
+      )}
       {chips.length > 0 && (
-        <div className="ui-fb-chips">
+        <div className="ui-fb-chips flex flex-wrap items-center gap-1.5">
           {chips.map((c) =>
             onRemoveChip === undefined ? (
-              <span className="ui-chip ui-chip-soft" key={c.key}>
+              <span
+                className="ui-chip ui-chip-soft inline-flex min-h-6 items-center rounded-full bg-surface px-2.5 font-body text-xs font-medium whitespace-nowrap text-ink"
+                key={c.key}
+              >
                 {c.label}
               </span>
             ) : (

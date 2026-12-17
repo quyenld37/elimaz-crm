@@ -2,13 +2,23 @@
 // Test đơn vị: src/**/*.test.* và qa/**/*.test.ts (bộ kiểm check-ui, Task 634); test trình duyệt (e2e/*.spec.ts) chạy bằng Playwright.
 // Dev: cổng 4192 theo kế hoạch (CRM_VITE_PORT để đổi khi nhiều phiên chạy song song), chuyển /api và /health
 // sang api ở 4197 (cổng máy của api dev; CRM_API_URL để đổi). Không dùng 4175, 4176, 4180, 4181.
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const apiURL = process.env.CRM_API_URL ?? "http://127.0.0.1:4197";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  // Bí danh @ cho mã component shadcn/ui (src/components/ui, Task 704).
+  resolve: {
+    alias: [
+      { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
+      // Mã gốc shadcn nhập `cn` từ gói "cn"; dùng bản đã báo thang của theme CRM (src/ui/cn.ts). "cn/config" giữ nguyên.
+      { find: /^cn$/, replacement: fileURLToPath(new URL("./src/ui/cn.ts", import.meta.url)) },
+    ],
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.CRM_VITE_PORT ?? "4192"),

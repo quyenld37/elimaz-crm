@@ -203,9 +203,16 @@ export function tagClass(color: string): string {
 }
 
 /** Chữ cái đầu của tên (ảnh đại diện chữ); tên rỗng → "?". */
+/** Chữ trên ảnh đại diện (mockup ux-1612): chữ đầu của từ đầu và từ cuối ("Lan Phương" → "LP"); một từ thì một chữ. */
 export function initial(name: string): string {
-  const c = name.trim().at(0);
-  return c === undefined ? "?" : c.toLocaleUpperCase("vi-VN");
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w !== "");
+  const first = words.at(0)?.at(0);
+  if (first === undefined) return "?";
+  const last = words.length > 1 ? (words.at(-1)?.at(0) ?? "") : "";
+  return (first + last).toLocaleUpperCase("vi-VN");
 }
 
 const BADGE: Readonly<Record<Platform, string>> = {

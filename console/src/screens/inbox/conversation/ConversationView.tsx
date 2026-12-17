@@ -4,11 +4,11 @@
 // nhỏ "Đang mở ▾" mở menu (C3). Điện thoại: không còn thanh trên riêng, nút ‹ nằm trong đầu hội thoại. Comment: thẻ bài viết gọn dưới đầu. Dòng tin cuộn riêng; ô
 // gõ dính đáy (C7). Điện thoại: màn riêng, nút "‹" về danh sách (giữ bộ lọc), nút ⓘ mở thẻ khách trượt từ dưới (C9, HV02).
 // Chi tiết hội thoại tải lại khi có báo hiệu conversation.changed của nó. "Giao cho…" và thẻ khách ở khung bên phải.
+import { ChevronLeftIcon, InfoIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
-  claimConversation,
   getConversation,
   getMe,
   setConversationStatus,
@@ -29,10 +29,13 @@ import { MessageList } from "./MessageList";
 import { PostCard } from "./PostCard";
 import { detailKey, idem, refreshConversation } from "./messageWrites";
 import { PresenceBar } from "./PresenceBar";
+import { AssigneePill } from "./AssigneePill";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 import "./conversation.css";
 import { initial } from "../inboxRules";
-import { ActionMenu, Button } from "../../../ui";
+import { PlatformMark } from "../PlatformMark";
+import { PLATFORM_LABEL, platformOf } from "../platform";
+import { ActionMenu, ShadButton, AvatarMark } from "../../../ui";
 
 /** Thôi gõ bao lâu thì nhịp tim về "đang xem". */
 const TYPING_IDLE_MS = 5_000;
@@ -86,9 +89,6 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
   usePresenceHeartbeat(conversationId, presence);
   const [target, setTarget] = useState<ReplyTarget | null>(null);
 
-  const claim = useWriteAction((key, b: { id: string }) =>
-    unwrap(claimConversation({ path: { id: b.id }, headers: idem(key) })),
-  );
   const status = useWriteAction((key, b: { id: string; status: ConversationStatus; expectedVersion: number }) =>
     unwrap(
       setConversationStatus({
@@ -103,9 +103,11 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
   };
 
   const back = (
-    <Link className="ibtn only-phone" to={backTo} aria-label="Về danh sách hội thoại">
-      ‹
-    </Link>
+    <ShadButton asChild variant="outline" size="icon" className="ibtn only-phone">
+      <Link to={backTo} aria-label="Về danh sách hội thoại">
+        <ChevronLeftIcon aria-hidden="true" />
+      </Link>
+    </ShadButton>
   );
   if (q.isPending)
     return (
@@ -132,40 +134,32 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
   const meId = me.data?.userId ?? "";
   const canReply = canOnPage(grants, "conversation.reply", c.pageId);
   const readOnly = d.page.sendMode === "read_only";
-  const who =
-    c.assignee === undefined
-      ? "Chưa ai nhận"
-      : c.assignee.id === meId
-        ? "Bạn phụ trách"
-        : `${c.assignee.name} phụ trách`;
-  const err = claim.error ?? status.error;
+  const err = status.error;
   const statusLabel = STATUSES.find(([k]) => k === c.status)?.[1] ?? "";
 
   return (
     <div className="conv" data-conversation={conversationId}>
       <div className="th">
         {back}
-        <span className="av" aria-hidden="true">
-          {initial(c.customer.name)}
-        </span>
-        <div className="th-t">
+        <AvatarMark className="relative size-10 shrink-0 rounded-full bg-surface text-sm font-semibold text-label max-[759px]:hidden">
+          <span aria-hidden="true">{initial(c.customer.name)}</span>
+          <PlatformMark
+            platform={platformOf(d.page)}
+            size="sm"
+            label={false}
+            className="absolute -right-0.5 -bottom-0.5 size-3.5 ring-2 ring-paper"
+          />
+        </AvatarMark>
+        <div className="th-t min-w-40">
           <b className="ellip">{c.customer.name}</b>
           <span className="th-sub xs muted">
             <span className="ellip">
-              {`${c.kind === "comment" ? "Comment" : d.page.channel === "zalo" ? "Zalo" : "Messenger"} · ${d.page.name} · ${who}`}
+              {`${PLATFORM_LABEL[platformOf(d.page)]}${c.kind === "comment" ? " · Bình luận" : ""} · ${d.page.name}`}
             </span>
             <PresenceBar conversationId={conversationId} meId={meId} />
           </span>
         </div>
-        {canReply && c.assignee === undefined && (
-          <Button
-            variant="secondary"
-            disabled={claim.pending}
-            onClick={() => void claim.run({ id: conversationId }).then(refresh)}
-          >
-            Nhận xử lý
-          </Button>
-        )}
+        <AssigneePill detail={d} grants={grants} meId={meId} canReply={canReply} onChanged={refresh} />
         {canReply && (
           <ActionMenu
             label="Trạng thái hội thoại"
@@ -182,21 +176,16 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
           />
         )}
         {onInfo !== undefined && (
-          <button type="button" className="ibtn only-narrow" aria-label="Thông tin khách" onClick={onInfo}>
-            <svg
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v5M12 8h.01" />
-            </svg>
-          </button>
+          <ShadButton
+            variant="outline"
+            size="icon"
+            type="button"
+            className="ibtn only-narrow size-tap rounded-r border-rule bg-paper"
+            aria-label="Thông tin khách"
+            onClick={onInfo}
+          >
+            <InfoIcon aria-hidden="true" />
+          </ShadButton>
         )}
       </div>
       {err !== null && (

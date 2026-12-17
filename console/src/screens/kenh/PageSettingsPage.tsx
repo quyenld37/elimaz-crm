@@ -4,6 +4,7 @@
 // Live (mẫu xin địa chỉ, khung giờ → nguồn đơn; hạn đơn nháp ở Cài đặt đơn của M2, Q2), nguồn đơn và nâng cao (đọc
 // comment định kỳ, tuổi tối đa của sự kiện). Ba khối sau cùng ghi một bản cài đặt Page (updatePageSettings): mỗi khối
 // chỉ đổi trường của mình trên bản mới nhất; trường của khối đã bị người khác đổi so với lúc mở → "Có người vừa sửa".
+import { XIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router";
@@ -22,7 +23,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { useOrderSettings } from "../don/orderData";
-import { AutomationForms, NIL_UUID, TemplateOptions, type AutomationSection } from "./AutomationForms";
+import { AutomationForms, NIL_UUID, templateOptions, type AutomationSection } from "./AutomationForms";
 import { LostAccessBar, isLostAccess } from "./ChannelsPage";
 import {
   pageSettingsKey,
@@ -48,14 +49,18 @@ import { Block, DirtyGuard, NumField, OnOff, Seg, useBlock, useDirtyTitles, useG
 import "./kenh.css";
 import {
   Button,
+  Checkbox,
   ErrorState,
+  Input,
   LoadingState,
   NotFoundState,
   Notice,
   PageHeader,
   Select,
+  ShadButton,
   StatusChip,
   Tabs,
+  Label,
 } from "../../ui";
 
 /** Mẫu dùng được trên Page: mẫu chung và mẫu của chính Page. */
@@ -276,17 +281,15 @@ function RoundRobinForm(p: PageBlockProps) {
       {users.isError && <div className="box box-err small">{errorMessage(users.error)}</div>}
       <div className="radios">
         {list.map((u) => (
-          <label key={u.id} className="check">
-            <input
-              type="checkbox"
-              checked={v.userIds.includes(u.id)}
-              disabled={!p.canEdit}
-              onChange={(e) => {
-                toggleUser(u.id, e.target.checked);
-              }}
-            />{" "}
-            {u.name}
-          </label>
+          <Checkbox
+            key={u.id}
+            label={u.name}
+            checked={v.userIds.includes(u.id)}
+            disabled={!p.canEdit}
+            onChange={(on) => {
+              toggleUser(u.id, on);
+            }}
+          />
         ))}
         {list.length === 0 && users.data !== undefined && (
           <p className="small muted">Chưa có nhân viên nào được xem hội thoại của Page này.</p>
@@ -314,24 +317,15 @@ function SourceSelect(p: {
 }) {
   const shown = p.sources.filter((s) => s.active || s.id === p.value);
   return (
-    <span className="select-wrap">
-      <select
-        aria-label={p.label}
-        value={p.value}
-        disabled={p.disabled}
-        onChange={(e) => {
-          p.onChange(e.target.value);
-        }}
-      >
-        {p.allowEmpty && <option value="">Chưa chọn</option>}
-        {!p.allowEmpty && p.value === "" && <option value="">Chọn nguồn đơn</option>}
-        {shown.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.active ? s.name : `${s.name} (đã tắt)`}
-          </option>
-        ))}
-      </select>
-    </span>
+    <Select
+      label={p.label}
+      hideLabel
+      disabled={p.disabled}
+      placeholder={p.allowEmpty ? "Chưa chọn" : "Chọn nguồn đơn"}
+      value={p.value}
+      onChange={p.onChange}
+      options={shown.map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (đã tắt)` }))}
+    />
   );
 }
 
@@ -378,22 +372,16 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
         void save({ askAddressTemplateId: v.ask === "" ? null : v.ask, liveSlots: v.slots });
       }}
     >
-      <label className="field">
-        <span>Mẫu xin địa chỉ</span>
-        <span className="select-wrap">
-          <select
-            value={v.ask}
-            disabled={!p.canEdit}
-            onChange={(e) => {
-              const ask = e.target.value;
-              b.setInputs((x) => ({ ...x, ask }));
-            }}
-          >
-            <option value="">Chưa chọn</option>
-            <TemplateOptions templates={p.templates} />
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Mẫu xin địa chỉ"
+        placeholder="Chưa chọn"
+        disabled={!p.canEdit}
+        value={v.ask}
+        onChange={(ask) => {
+          b.setInputs((x) => ({ ...x, ask }));
+        }}
+        options={templateOptions(p.templates)}
+      />
       <div className="field">
         <span>Khung giờ → nguồn đơn</span>
         <div className="slots">
@@ -402,7 +390,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
             return (
               <div key={i} className="stack-sm">
                 <div className="slot">
-                  <input
+                  <Input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Từ (khung ${String(i + 1)})`}
                     placeholder="VD: 08:00"
@@ -412,7 +400,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                       setSlot(i, { from: e.target.value });
                     }}
                   />
-                  <input
+                  <Input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Đến (khung ${String(i + 1)})`}
                     placeholder="VD: 17:30"
@@ -432,9 +420,11 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                       setSlot(i, { trafficSourceId });
                     }}
                   />
-                  <button
+                  <ShadButton
+                    variant="outline"
+                    size="icon"
                     type="button"
-                    className="ibtn"
+                    className="ibtn size-tap rounded-r border-rule bg-paper"
                     aria-label={`Xóa khung ${s.from}`}
                     disabled={!p.canEdit}
                     onClick={() => {
@@ -442,8 +432,8 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                       setErrs([]);
                     }}
                   >
-                    ×
-                  </button>
+                    <XIcon aria-hidden="true" />
+                  </ShadButton>
                 </div>
                 {err !== undefined && <span className="field-err">{err}</span>}
               </div>
@@ -502,7 +492,7 @@ function SourcesForm(
       }}
     >
       <div className="grid-f">
-        <label className="field">
+        <Label className="field">
           <span>Nguồn đơn cho tin nhắn</span>
           <SourceSelect
             label="Nguồn đơn cho tin nhắn"
@@ -514,9 +504,9 @@ function SourcesForm(
               b.setInputs((x) => ({ ...x, inbox }));
             }}
           />
-        </label>
+        </Label>
         {p.comments && (
-          <label className="field">
+          <Label className="field">
             <span>Nguồn đơn cho comment</span>
             <SourceSelect
               label="Nguồn đơn cho comment"
@@ -528,7 +518,7 @@ function SourcesForm(
                 b.setInputs((x) => ({ ...x, comment }));
               }}
             />
-          </label>
+          </Label>
         )}
       </div>
       {!p.canReadOrders && <span className="hint">Cần quyền xem đơn để chọn nguồn đơn.</span>}
@@ -655,10 +645,11 @@ function SectionList(p: { rows: readonly SectionRow[]; value: SectionKey; onPick
   return (
     <nav className="set-list" aria-label="Khối cài đặt">
       {p.rows.map((r) => (
-        <button
+        <ShadButton
+          variant="ghost"
           key={r.key}
           type="button"
-          className="set-item"
+          className="h-auto justify-start p-0 text-left font-normal whitespace-normal set-item"
           aria-current={r.key === p.value ? "true" : undefined}
           onClick={() => {
             p.onPick(r.key);
@@ -676,7 +667,7 @@ function SectionList(p: { rows: readonly SectionRow[]; value: SectionKey; onPick
             )}
           </span>
           <span className="xs muted">{r.summary}</span>
-        </button>
+        </ShadButton>
       ))}
     </nav>
   );

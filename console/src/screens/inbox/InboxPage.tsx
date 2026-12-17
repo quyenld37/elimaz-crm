@@ -19,7 +19,6 @@ import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
 import { useRealtimeState } from "../../shell/realtimeState";
-import { CHANNELS_PATH, ChannelBanners } from "./ChannelBanners";
 import { useConversationCounts } from "./useConversationCounts";
 import { ConversationList } from "./ConversationList";
 import { Filters } from "./Filters";
@@ -34,11 +33,11 @@ import {
   type InboxFilters,
 } from "./inboxRules";
 import { beep, readSavedFilters, readSound, saveFilters, writeSound } from "./prefs";
-import { pagesOf, readDefaultPlatform, writeDefaultPlatform, type PlatformChoice } from "./platform";
+import { pagesOf, platformOf, readDefaultPlatform, writeDefaultPlatform, type PlatformChoice } from "./platform";
 import { PlatformSelect } from "./PlatformSelect";
 import { useConversationList } from "./useConversationList";
 import "./inbox.css";
-import { Button, EmptyState, ErrorState, LoadingState, Notice } from "../../ui";
+import { Button, EmptyState, ErrorState, LoadingState, Notice, ShadButton } from "../../ui";
 
 const ConversationPane = lazy(() => import("./conversation/index"));
 const SidePanel = lazy(() => import("./side-panel/index"));
@@ -132,7 +131,7 @@ export function InboxPage() {
   // Số trên chip "Khách chưa trả lời" (C8): cùng truy vấn với danh sách nhắc lại (giờ mặc định).
   const followUps = useQuery(followUpsQuery(filters.page, DEFAULT_HOURS));
   const accountList = accounts.data?.items ?? [];
-  const zaloPages = new Set(accountList.filter((a) => a.channel === "zalo").map((a) => a.id));
+  const pagePlatform = new Map(accountList.map((a) => [a.id, platformOf(a)] as const));
   const others = (staff.data ?? []).filter((u) => u.id !== meId && u.status === "active");
   // Tấm khách trên màn hẹp (C9): mở bằng ⓘ, nhớ theo hội thoại nên đổi hội thoại là tự đóng.
   const [infoFor, setInfoFor] = useState<string | null>(null);
@@ -172,7 +171,6 @@ export function InboxPage() {
             action={{ label: "Tải lại ngay", onClick: list.reload }}
           />
         )}
-        <ChannelBanners accounts={accountList} canManage={canManage} />
       </div>
       <div className={chatClass}>
         <div className="pane-list col">
@@ -182,6 +180,7 @@ export function InboxPage() {
               counts={counts.data?.byPage}
               value={platform}
               defaultValue={defaultPlatform}
+              canManage={canManage}
               onChange={(p) => {
                 setPlatform(p);
                 if (filters.page !== "") setFilters({ ...filters, page: "" });
@@ -223,7 +222,7 @@ export function InboxPage() {
                           ? "Nối page trên Pancake để tin nhắn và comment về đây."
                           : "Nhờ quản trị nối page trên Pancake để tin nhắn và comment về đây."
                       }
-                      {...(canManage ? { action: { label: "Mở trang kênh", to: CHANNELS_PATH } } : {})}
+                      {...(canManage ? { action: { label: "Mở trang kênh", to: "/settings/channels" } } : {})}
                     />
                   ) : (
                     <EmptyState
@@ -251,7 +250,7 @@ export function InboxPage() {
                   search={search}
                   now={now}
                   footer={listFooter}
-                  zaloPages={zaloPages}
+                  pagePlatform={pagePlatform}
                 />
               )}
             </>
@@ -276,9 +275,10 @@ export function InboxPage() {
         </div>
         {open && (
           <>
-            <button
+            <ShadButton
+              variant="ghost"
               type="button"
-              className="info-scrim"
+              className="h-auto p-0 font-normal whitespace-normal info-scrim"
               aria-label="Đóng thông tin khách"
               tabIndex={infoOpen ? 0 : -1}
               onClick={() => {

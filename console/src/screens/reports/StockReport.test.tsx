@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Tồn kho (Task 241, M6-18; mockup docs/m6/mockup/ton-kho.html trạng thái A, B, D; BC03): hôm nay "Có thể bán 18", ngày
 // trước bản chụp đầu → câu riêng, 1.200 dòng chỉ dựng phần đang thấy, tìm theo đầu mã SKU, quyền một kho, xuất Excel.
@@ -12,6 +13,7 @@ import {
   renderReports,
   stockRow,
 } from "./inventoryTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 installFakeNow();
 
@@ -28,7 +30,7 @@ describe("StockReport — tồn hôm nay", () => {
     expect(within(row).getByText("24")).toBeTruthy();
     expect(within(row).getByText("Đen / M")).toBeTruthy();
     expect(within(row).getByText("Kho Hà Nội")).toBeTruthy();
-    expect(within(row).getByTitle(/chất lụa Hàn mềm mát/)).toBeTruthy();
+    expect(findTip(/chất lụa Hàn mềm mát/, row)).toBeTruthy();
     expect(screen.getByText(/Tồn lúc 14:32:05 · 27\/11\/2026 \(số hiện tại\)/)).toBeTruthy();
     expect(screen.getByText("2 mã hàng")).toBeTruthy();
     expect(f.gets.filter((g) => g.includes("/inventory/stock"))).toEqual(["/api/v1/reports/inventory/stock?limit=500"]);
@@ -39,7 +41,7 @@ describe("StockReport — tồn hôm nay", () => {
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
     fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
-    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "10/11/2026" } });
+    changeValue(screen.getByLabelText("Ngày đã qua"), "10/11/2026");
     expect(await screen.findByText(/Chưa có bản chụp trước ngày 15\/11\/2026/)).toBeTruthy();
     expect(screen.getByText(/Bạn chọn 10\/11\/2026/)).toBeTruthy();
     expect(screen.queryByText("AO-A-DEN-M")).toBeNull();
@@ -52,7 +54,7 @@ describe("StockReport — tồn hôm nay", () => {
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
     fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
-    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "20/11/2026" } });
+    changeValue(screen.getByLabelText("Ngày đã qua"), "20/11/2026");
     expect(await screen.findByText("QUAN-B-BE-S")).toBeTruthy();
     expect(screen.getByText(/Tồn cuối ngày 20\/11\/2026/)).toBeTruthy();
     expect(f.gets.at(-1)).toBe("/api/v1/reports/inventory/stock?date=2026-11-20&limit=500");
@@ -64,7 +66,7 @@ describe("StockReport — tồn hôm nay", () => {
     await screen.findByText("AO-A-DEN-M");
     const before = f.gets.length;
     fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
-    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "05/12/2026" } });
+    changeValue(screen.getByLabelText("Ngày đã qua"), "05/12/2026");
     expect(screen.getByText(/Không chọn ngày tương lai/)).toBeTruthy();
     expect(f.gets.length).toBe(before);
   });
@@ -88,12 +90,12 @@ describe("StockReport — tồn hôm nay", () => {
     const f = fakeInventory();
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
-    fireEvent.change(screen.getByLabelText("Mã SKU bắt đầu bằng"), { target: { value: " AO-A-DEN-S " } });
+    changeValue(screen.getByLabelText("Mã SKU bắt đầu bằng"), " AO-A-DEN-S ");
     await waitFor(() => {
       expect(f.gets.at(-1)).toBe("/api/v1/reports/inventory/stock?q=AO-A-DEN-S&limit=500");
     });
     expect(await screen.findByText("1 mã hàng")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Kho"), { target: { value: KHO_LB } });
+    changeValue(screen.getByLabelText("Kho"), KHO_LB);
     await waitFor(() => {
       expect(f.gets.at(-1)).toContain(`warehouseId=${KHO_LB}`);
     });

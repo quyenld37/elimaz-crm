@@ -15,6 +15,8 @@ import {
   vnLocalToIso,
   type DataColumn,
   type DateRangeValue,
+  Bar,
+  Tip,
 } from "../../ui";
 import { Card } from "./Card";
 import { CtvNav } from "./CtvNav";
@@ -34,9 +36,9 @@ const COLUMNS: readonly DataColumn<AffiliateReportRow>[] = [
     grow: true,
     phone: "title",
     cell: (r) => (
-      <Link to={`/ctv/${r.affiliateId}`} title={r.fullName}>
-        {`${r.code} · ${r.fullName}`}
-      </Link>
+      <Tip text={r.fullName}>
+        <Link to={`/ctv/${r.affiliateId}`}>{`${r.code} · ${r.fullName}`}</Link>
+      </Tip>
     ),
   },
   { key: "clicks", header: "Lượt bấm", kind: "number", phone: "hide", cell: (r) => num(r.clicks) },
@@ -108,7 +110,10 @@ export function ReportPage() {
                     {r.byDay.map((d) => (
                       <div className="ctv-bar" key={d.day}>
                         <span className="small">{d.day.split("-").slice(1).reverse().join("/")}</span>
-                        <i style={{ width: `${String(Math.round((d.orders / maxDay) * 100))}%` }} />
+                        <Bar
+                          value={Math.round((d.orders / maxDay) * 100)}
+                          className="bg-transparent [&>[data-slot=progress-indicator]]:bg-primary"
+                        />
                         <span className="small num">{num(d.orders)}</span>
                       </div>
                     ))}

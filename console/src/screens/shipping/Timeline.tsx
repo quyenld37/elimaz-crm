@@ -5,7 +5,7 @@
 import type { Order, Shipment, ShipmentEvent } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { shortTime } from "../../app/time";
-import { Button } from "../../ui";
+import { Button, Card } from "../../ui";
 import { carrierName } from "./QuoteTable";
 import { cancelledText, ignoredText, sourceText, statusText } from "./shipmentRules";
 import { useOrderShipments, useShipmentEvents } from "./useShipment";
@@ -38,7 +38,7 @@ export function ShipmentTimeline({ id }: { id: string }) {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const more = q.hasNextPage;
   return (
-    <section className="card" aria-label="Dòng thời gian vận đơn">
+    <Card as="section" aria-label="Dòng thời gian vận đơn">
       <div className="row-between">
         <h2>Dòng thời gian vận đơn</h2>
         {q.isSuccess && (
@@ -73,7 +73,7 @@ export function ShipmentTimeline({ id }: { id: string }) {
         Nguồn: Hãng (API) = CRM hỏi hãng (sau tin webhook hoặc tra theo lịch; tin webhook chỉ là tín hiệu, không bao giờ
         tự đổi trạng thái); Nhân viên; Hệ thống. Sự kiện bị bỏ qua vẫn lưu, hiện nhạt kèm lý do.
       </p>
-    </section>
+    </Card>
   );
 }
 
@@ -102,7 +102,7 @@ export function ShipmentHistory({ order: o }: { order: Order }) {
   const items = q.data?.items ?? [];
   if (q.isPending || (q.isSuccess && items.length === 0)) return null; // isPending cả khi không đọc
   return (
-    <section className="card" aria-label="Vận đơn của đơn này">
+    <Card as="section" aria-label="Vận đơn của đơn này">
       <h2>Vận đơn của đơn này</h2>
       {q.isError ? (
         <div className="box box-err small">Chưa đọc được các vận đơn của đơn. Tải lại trang.</div>
@@ -116,7 +116,7 @@ export function ShipmentHistory({ order: o }: { order: Order }) {
       {q.data?.nextCursor !== undefined && (
         <p className="hint">Chỉ hiện các vận đơn mới nhất; vận đơn cũ hơn xem ở danh sách vận đơn.</p>
       )}
-    </section>
+    </Card>
   );
 }
 

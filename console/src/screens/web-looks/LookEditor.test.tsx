@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Bộ phối (mockup docs/mockups/m5/web-looks.html trạng thái A–D; HV19–HV21). Kế hoạch M5 Task 460 Step 1: bật bộ
 // thứ 7 → ô khóa, câu "tối đa 6"; kéo chấm ra mép → kẹp; 409 → tải lại. Thêm: chọn 1–3 sản phẩm, chọn ảnh từ ảnh sản
@@ -27,6 +28,7 @@ import {
   stubDialog,
   type Fake,
 } from "./lookTestkit";
+import { changeValue, isChecked, optionNames, selectedValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -51,8 +53,11 @@ const pickMenu = (name: string) => {
   openMenu();
   fireEvent.click(screen.getByRole("menuitem", { name }));
 };
-const rows = () => within(screen.getByRole("list", { name: "Danh sách bộ phối" })).getAllByRole("listitem");
-const homeBox = (n: number) => screen.getByRole("checkbox", { name: `Trang chủ: bộ ${String(n)}` });
+const rows = () =>
+  within(screen.getByRole("list", { name: "Danh sách bộ phối", hidden: true })).getAllByRole("listitem", {
+    hidden: true,
+  });
+const homeBox = (n: number) => screen.getByRole("switch", { name: `Trang chủ: bộ ${String(n)}` });
 const locked = (el: HTMLElement) =>
   el.closest("fieldset")?.disabled === true ||
   ((el instanceof HTMLInputElement || el instanceof HTMLButtonElement || el instanceof HTMLSelectElement) &&
@@ -141,14 +146,14 @@ describe("Danh sách (trạng thái A)", () => {
     ).toBeTruthy();
     fireEvent.click(button("+ Thêm bộ phối"));
     expect(button("Chép liên kết")).toHaveProperty("disabled", true);
-    expect(button("Chép liên kết").title).toBe("Lưu bộ phối trước khi chép liên kết");
+    expect(tipOf(button("Chép liên kết"))).toBe("Lưu bộ phối trước khi chép liên kết");
   });
 
   it("tìm theo tên dịp hoặc tên món; đang tìm thì không đổi thứ tự", async () => {
     await open(
       list([look(1, { name: "Đi làm" }), look(2, { name: "Hẹn hò", items: [{ productId: P4, x: 50, y: 45 }] })]),
     );
-    fireEvent.change(screen.getByLabelText("Tìm bộ phối"), { target: { value: "đầm suông" } });
+    changeValue(screen.getByLabelText("Tìm bộ phối"), "đầm suông");
     expect(rows()).toHaveLength(1);
     expect(rows()[0]?.textContent).toContain("Hẹn hò");
     expect(button("Đưa bộ 2 lên")).toHaveProperty("disabled", true);
@@ -196,23 +201,23 @@ describe("Sửa một bộ (trạng thái B)", () => {
     expect(screen.getByLabelText("Tên dịp")).toHaveProperty("value", "Họp quan trọng");
     expect(screen.getByText("14 / 28")).toBeTruthy();
     const search = () => screen.getByLabelText("Tìm sản phẩm");
-    fireEvent.change(search(), { target: { value: "sơ mi" } });
+    changeValue(search(), "sơ mi");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Áo sơ mi lụa tay bồng" }));
     await waitFor(() => {
-      expect(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng")).toHaveProperty("value", "Trắng");
+      expect(selectedValue(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng"))).toBe("Trắng");
     });
     await waitFor(() => {
       expect(button("Ảnh 1").getAttribute("aria-pressed")).toBe("true");
     });
-    fireEvent.change(search(), { target: { value: "chân" } });
+    changeValue(search(), "chân");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Chân váy bút chì" }));
-    fireEvent.change(search(), { target: { value: "giày" } });
+    changeValue(search(), "giày");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Giày mũi nhọn da bò" }));
     expect(await screen.findByPlaceholderText("Đã đủ 3 sản phẩm — bỏ một món để thêm")).toHaveProperty(
       "disabled",
       true,
     );
-    fireEvent.change(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng"), { target: { value: "Đen" } });
+    changeValue(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng"), "Đen");
     await waitFor(() => {
       expect(
         within(screen.getByRole("group", { name: "Ảnh của các sản phẩm đã chọn" })).getAllByRole("button"),
@@ -223,10 +228,10 @@ describe("Sửa một bộ (trạng thái B)", () => {
     expect(screen.getByLabelText("Câu mở đầu").getAttribute("placeholder")).toBe("Ví dụ: Mặc gì cho ngày đi làm?");
     expect(screen.getByLabelText("Người mẫu cao (cm)").getAttribute("placeholder")).toBe("Ví dụ: 165");
     expect(screen.getByLabelText("Đang mặc size").getAttribute("placeholder")).toBe("Ví dụ: M");
-    fireEvent.change(screen.getByLabelText("Câu mở đầu"), { target: { value: "Họp sáng thứ Hai mặc gì?" } });
-    fireEvent.change(screen.getByLabelText("Người mẫu cao (cm)"), { target: { value: "162" } });
-    fireEvent.change(screen.getByLabelText("Đang mặc size"), { target: { value: "S" } });
-    fireEvent.change(screen.getByLabelText("Thêm danh mục"), { target: { value: CAT1 } });
+    changeValue(screen.getByLabelText("Câu mở đầu"), "Họp sáng thứ Hai mặc gì?");
+    changeValue(screen.getByLabelText("Người mẫu cao (cm)"), "162");
+    changeValue(screen.getByLabelText("Đang mặc size"), "S");
+    changeValue(screen.getByLabelText("Thêm danh mục"), CAT1);
     typeDateTime(screen.getByLabelText("Hiện từ (giờ Việt Nam)"), "2026-12-01T08:00");
     await waitFor(() => {
       expect(screen.getByLabelText("Dòng tiêu đề").getAttribute("placeholder")).toBe(
@@ -299,7 +304,7 @@ describe("Sửa một bộ (trạng thái B)", () => {
     );
     const { qc } = await open(list([look(1)]));
     fireEvent.click(homeBox(1));
-    fireEvent.change(screen.getByLabelText("Tìm sản phẩm"), { target: { value: "giày" } });
+    changeValue(screen.getByLabelText("Tìm sản phẩm"), "giày");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Giày mũi nhọn da bò" }));
     fireEvent.click(button("Bỏ thay đổi"));
     releaseProduct();
@@ -324,16 +329,16 @@ describe("Sửa một bộ (trạng thái B)", () => {
     pickMenu("Nhân bản");
     expect(rows()).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Bộ 2 · Tiệc cuối năm công ty" })).toBeTruthy();
-    expect(homeBox(2)).toHaveProperty("checked", false);
+    expect(isChecked(homeBox(2))).toBe(false);
     fireEvent.click(within(rows()[0] ?? document.body).getByRole("button", { name: /Tiệc cuối năm công ty/ }));
     pickMenu("Xóa…");
-    const dlg = screen.getByRole("dialog", { name: 'Xóa bộ "Tiệc cuối năm công ty"?' });
+    const dlg = screen.getByRole("alertdialog", { name: 'Xóa bộ "Tiệc cuối năm công ty"?' });
     expect(dlg.textContent).toContain("elimaz.com.vn/bo-phoi/tiec-cuoi-nam-cong-ty-0195f3b2");
     expect(dlg.textContent).toContain("sẽ không mở được nữa");
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy" }));
     expect(rows()).toHaveLength(3);
     pickMenu("Xóa…");
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bộ phối" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xóa bộ phối" }));
     expect(rows()).toHaveLength(2);
     fireEvent.click(button("Đưa bộ 2 lên"));
     const sent = await save();
@@ -428,7 +433,7 @@ describe("Lưu (trạng thái D)", () => {
   it("409 → hộp người khác vừa lưu; Giữ bản đang sửa giữ bản; Tải bản mới nạp bản máy chủ", async () => {
     await open(list([look(1), look(2)]));
     pickMenu("Xóa…");
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bộ phối" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xóa bộ phối" }));
     fake.list = list([look(1), look(2), look(9)], { revision: 5 });
     fireEvent.click(within(await saveConflict()).getByRole("button", { name: "Giữ bản đang sửa" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -500,11 +505,7 @@ describe("Lưu (trạng thái D)", () => {
     fake.grants = grantsOf("content.manage");
     await open(list([look(1)]));
     const sel = screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng");
-    expect([...sel.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
-      "Tự chọn màu còn hàng",
-      "Trắng",
-      "Đen",
-    ]);
+    expect(optionNames(sel)).toEqual(["Tự chọn màu còn hàng", "Trắng", "Đen"]);
   });
 
   it("chỉ content.read → câu chỉ xem, ô và nút sửa khóa, vẫn chép liên kết", async () => {

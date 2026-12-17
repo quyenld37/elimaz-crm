@@ -13,6 +13,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { installApiClient } from "./app/apiClient";
 import { App } from "./shell/App";
+import "./theme.css";
 import "./styles.css";
 
 installApiClient();

@@ -8,33 +8,6 @@ export function warehouseSearchHint(count: number): string | undefined {
   return count > SELECT_SEARCH_OVER ? "Tìm kho theo tên…" : undefined;
 }
 
-export function WarehouseSelect(p: {
-  warehouses: readonly Warehouse[];
-  value: string;
-  onChange: (id: string) => void;
-  /** Nhãn đọc màn hình khi ô không nằm trong <label>. */
-  ariaLabel?: string;
-  /** Chữ của lựa chọn "mọi kho" (giá trị ""); không có thì không có lựa chọn này. */
-  allLabel?: string;
-}) {
-  return (
-    <select
-      aria-label={p.ariaLabel}
-      value={p.value}
-      onChange={(e) => {
-        p.onChange(e.target.value);
-      }}
-    >
-      {p.allLabel !== undefined && <option value="">{p.allLabel}</option>}
-      {p.warehouses.map((w) => (
-        <option key={w.id} value={w.id}>
-          {w.name}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 /** Ô "Kho" của màn bắt đầu phiên đếm (Kiểm kho, Mở sổ): mỗi kho một lựa chọn, ô gõ tìm khi có nhiều kho. */
 export function WarehouseField(p: {
   warehouses: readonly Warehouse[];

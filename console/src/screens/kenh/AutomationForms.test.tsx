@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { renderScreens } from "../../app/screenTestkit";
 import { P1, P2, T1, account, grant, setupKenh } from "./kenhTestkit";
 import { screens } from "./route";
+import { changeValue } from "../../ui/selectTestkit";
 
 const t = setupKenh();
 
@@ -39,7 +40,7 @@ describe("Tin chào: nút trả lời nhanh", () => {
     renderPage();
     const b = await block("Tin chào");
     const input = within(b).getByLabelText(/^Nút mới/);
-    fireEvent.change(input, { target: { value: "Tư vấn size áo và váy" } });
+    changeValue(input, "Tư vấn size áo và váy");
     expect(within(b).getByText("Tối đa 20 ký tự (đang 21).")).toBeTruthy();
     expect(within(b).getByText("21/20").className).toContain("is-over");
     fireEvent.click(within(b).getByRole("button", { name: "+ Thêm nút" }));
@@ -50,7 +51,7 @@ describe("Tin chào: nút trả lời nhanh", () => {
   it("nút 20 ký tự được thêm; Lưu gửi đủ nút kèm version của quy tắc", async () => {
     renderPage();
     const b = await block("Tin chào");
-    fireEvent.change(within(b).getByLabelText(/^Nút mới/), { target: { value: "Địa chỉ shop ở đâu ạ" } });
+    changeValue(within(b).getByLabelText(/^Nút mới/), "Địa chỉ shop ở đâu ạ");
     fireEvent.click(within(b).getByRole("button", { name: "+ Thêm nút" }));
     expect(within(b).getByText("3/13 nút · mỗi nút tối đa 20 ký tự")).toBeTruthy();
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
@@ -109,7 +110,7 @@ describe("Tự trả lời comment", () => {
     renderPage();
     const b = await block("Tự trả lời comment");
     fireEvent.click(within(b).getByRole("button", { name: "+ Thêm câu" }));
-    fireEvent.change(within(b).getByLabelText(/Mỗi người mỗi bài/), { target: { value: "100" } });
+    changeValue(within(b).getByLabelText(/Mỗi người mỗi bài/), "100");
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
     expect(within(b).getByText("Nhập câu trả lời hoặc xóa dòng này.")).toBeTruthy();
     expect(within(b).getByText("Nhập số giờ từ 1 đến 72.")).toBeTruthy();
@@ -131,7 +132,7 @@ describe("Tự trả lời comment", () => {
   it("chọn mẫu tin riêng → gửi privateMessage.templateId", async () => {
     renderPage();
     const b = await block("Tự trả lời comment");
-    fireEvent.change(within(b).getByLabelText("Tin riêng kèm theo"), { target: { value: `t:${T1}` } });
+    changeValue(within(b).getByLabelText("Tin riêng kèm theo"), `t:${T1}`);
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(ruleWrites("auto_reply_comment")).toHaveLength(1);
@@ -208,7 +209,7 @@ describe("Tự ẩn, nhắn lại", () => {
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
     expect(within(b).getByText("Chọn mẫu để bật nhắn lại.")).toBeTruthy();
     expect(t.fake.writes).toHaveLength(0);
-    fireEvent.change(within(b).getByLabelText("Mẫu nhắn lại"), { target: { value: T1 } });
+    changeValue(within(b).getByLabelText("Mẫu nhắn lại"), T1);
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(ruleWrites("follow_up")[0]?.body).toEqual({
@@ -226,9 +227,9 @@ describe("cài đặt Page: xoay vòng, Live, nguồn đơn", () => {
     const b = await block("Live");
     expect(await within(b).findByText("24 giờ · đặt ở Cài đặt đơn, dùng chung mọi đơn nháp")).toBeTruthy();
     fireEvent.click(within(b).getByRole("button", { name: "+ Thêm khung giờ" }));
-    fireEvent.change(within(b).getByLabelText("Từ (khung 2)"), { target: { value: "22:00" } });
-    fireEvent.change(within(b).getByLabelText("Đến (khung 2)"), { target: { value: "23:30" } });
-    fireEvent.change(within(b).getByLabelText("Nguồn đơn (khung 2)"), { target: { value: t.fake.sources[1]?.id } });
+    changeValue(within(b).getByLabelText("Từ (khung 2)"), "22:00");
+    changeValue(within(b).getByLabelText("Đến (khung 2)"), "23:30");
+    changeValue(within(b).getByLabelText("Nguồn đơn (khung 2)"), t.fake.sources[1]?.id ?? "");
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
     expect(within(b).getAllByText(/Chồng với khung/)).toHaveLength(2);
     expect(t.fake.writes).toHaveLength(0);
@@ -237,7 +238,7 @@ describe("cài đặt Page: xoay vòng, Live, nguồn đơn", () => {
   it("Nguồn đơn và nâng cao: lưu gửi cả bản cài đặt Page với expectedVersion, chỉ đổi trường của khối", async () => {
     renderPage();
     const b = await block("Nguồn đơn và nâng cao");
-    fireEvent.change(within(b).getByLabelText("Số phút"), { target: { value: "30" } });
+    changeValue(within(b).getByLabelText("Số phút"), "30");
     fireEvent.click(within(b).getByRole("radio", { name: "Luôn bật" }));
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
@@ -260,7 +261,7 @@ describe("cài đặt Page: xoay vòng, Live, nguồn đơn", () => {
   it("hai khối cùng bản cài đặt: lưu khối này xong, khối kia vẫn lưu được với version mới", async () => {
     renderPage();
     const src = await block("Nguồn đơn và nâng cao");
-    fireEvent.change(within(src).getByLabelText("Số phút"), { target: { value: "30" } });
+    changeValue(within(src).getByLabelText("Số phút"), "30");
     fireEvent.click(within(src).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(t.fake.writes).toHaveLength(1);
@@ -327,7 +328,7 @@ describe("chưa lưu (HV52 sửa)", () => {
   it("sửa một khối → chấm 'Chưa lưu'; bấm thẻ khác → hỏi 'Bỏ thay đổi?'; Ở lại giữ trang; Bỏ thay đổi thì đi", async () => {
     const { router } = renderPage();
     const b = await block("Tin chào");
-    fireEvent.change(within(b).getByRole("textbox", { name: /^Nội dung/ }), { target: { value: "Chào!" } });
+    changeValue(within(b).getByRole("textbox", { name: /^Nội dung/ }), "Chào!");
     expect(within(b).getByText(/Chưa lưu/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /^Nhãn hội thoại/ }));
     let dlg = await screen.findByRole("dialog", { name: "Bỏ thay đổi?" });
@@ -355,7 +356,7 @@ describe("chưa lưu (HV52 sửa)", () => {
   it("lưu xong thì hết chấm 'Chưa lưu'", async () => {
     renderPage();
     const b = await block("Tin chào");
-    fireEvent.change(within(b).getByRole("textbox", { name: /^Nội dung/ }), { target: { value: "Chào!" } });
+    changeValue(within(b).getByRole("textbox", { name: /^Nội dung/ }), "Chào!");
     fireEvent.click(within(b).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(within(b).queryByText(/Chưa lưu/)).toBeNull();

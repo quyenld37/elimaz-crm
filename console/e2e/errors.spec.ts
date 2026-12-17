@@ -90,7 +90,7 @@ forEachViewport((vp) => {
     await expect(first).toContainText("worker");
 
     const row = errorRows(page).nth(2);
-    const summary = row.locator("summary");
+    const summary = row.locator("[data-slot=collapsible-trigger]");
     const lineHeight = await summary
       .locator("span")
       .evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 20);
@@ -99,7 +99,7 @@ forEachViewport((vp) => {
     await noHorizontalScroll(page);
 
     await summary.click();
-    const full = row.locator("details p");
+    const full = row.locator("[data-slot=collapsible] p");
     await expect(full).toBeVisible();
     await expect(full).toHaveText(LONG_MESSAGE);
     const box = await full.boundingBox();

@@ -62,7 +62,7 @@ import {
   useNowUntil,
   useQuotes,
 } from "./useShipment";
-import { Button, Checkbox, Notice, StatusChip, WorkActions, formatMoney as money } from "../../ui";
+import { Button, Checkbox, formatMoney as money, Notice, StatusChip, WorkActions, Card } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import "./shipping.css";
 
@@ -532,19 +532,7 @@ function Compose({
           }`}
         </div>
       )}
-      {offerSkip && (
-        <label className="check small">
-          <input
-            type="checkbox"
-            checked={skipCredit}
-            disabled={busy}
-            onChange={(ev) => {
-              setSkipCredit(ev.target.checked);
-            }}
-          />
-          <span>{TEXT_SKIP_CREDIT}</span>
-        </label>
-      )}
+      {offerSkip && <Checkbox label={TEXT_SKIP_CREDIT} checked={skipCredit} disabled={busy} onChange={setSkipCredit} />}
       <Act wide reason={why}>
         <Button
           variant="primary"
@@ -670,13 +658,13 @@ export function ShippingPanel({
   // Một <section> cho cả hai nhánh: gửi xong (Compose → Current) không dựng lại khối.
   return (
     <>
-      <section className="card ship" aria-label="Vận chuyển">
+      <Card as="section" className="ship" aria-label="Vận chuyển">
         {id !== undefined ? (
           <Current id={id} o={o} onEdit={onEdit} />
         ) : (
           <Compose o={o} onEdit={onEdit} onCreated={onCreated} />
         )}
-      </section>
+      </Card>
       {id !== undefined && <CurrentExtras id={id} o={o} />}
     </>
   );

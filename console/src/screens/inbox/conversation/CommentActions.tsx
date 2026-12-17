@@ -10,6 +10,7 @@ import { useWriteAction } from "../../../app/idempotency";
 import { privateReplyLock } from "./conversationRules";
 import type { ReplyTarget } from "./MessageBubble";
 import { idem, sendErrorText } from "./messageWrites";
+import { ShadButton, Tip } from "../../../ui";
 
 const LOCK_TEXT = {
   used: "Đã nhắn riêng 1 tin cho comment này. Facebook chỉ cho một tin; khách trả lời thì nhắn tiếp ở hộp thư.",
@@ -45,9 +46,10 @@ export function CommentActions({ m, features, readOnly, nowMs, onChanged, onRepl
 
   return (
     <div className="cacts">
-      <button
+      <ShadButton
+        variant="link"
         type="button"
-        className="lnk"
+        className="lnk h-auto min-h-tap px-2 text-ink"
         aria-pressed={on("public")}
         disabled={readOnly}
         onClick={() => {
@@ -55,12 +57,13 @@ export function CommentActions({ m, features, readOnly, nowMs, onChanged, onRepl
         }}
       >
         Trả lời công khai
-      </button>
+      </ShadButton>
       {canPrivate && (
         <span className="act">
-          <button
+          <ShadButton
+            variant="link"
             type="button"
-            className="lnk"
+            className="lnk h-auto min-h-tap px-2 text-ink"
             aria-pressed={on("private")}
             disabled={readOnly || lock !== null}
             onClick={() => {
@@ -68,19 +71,22 @@ export function CommentActions({ m, features, readOnly, nowMs, onChanged, onRepl
             }}
           >
             Nhắn riêng
-          </button>
+          </ShadButton>
           {lock !== null && (
-            <span className="reason" title={LOCK_TEXT[lock]}>
-              {`(${LOCK_SHORT[lock]})`}
-              <span className="sr-only">{` ${LOCK_TEXT[lock]}`}</span>
-            </span>
+            <Tip text={LOCK_TEXT[lock]}>
+              <span className="reason">
+                {`(${LOCK_SHORT[lock]})`}
+                <span className="sr-only">{` ${LOCK_TEXT[lock]}`}</span>
+              </span>
+            </Tip>
           )}
         </span>
       )}
       {canHide && (
-        <button
+        <ShadButton
+          variant="link"
           type="button"
-          className="lnk"
+          className="lnk h-auto min-h-tap px-2 text-ink"
           disabled={readOnly || hide.pending}
           onClick={() =>
             void hide.run({ id: m.id, hidden: m.isHidden }).then((r) => {
@@ -89,7 +95,7 @@ export function CommentActions({ m, features, readOnly, nowMs, onChanged, onRepl
           }
         >
           {m.isHidden ? "Hiện lại trên Page" : "Ẩn trên Page"}
-        </button>
+        </ShadButton>
       )}
       {readOnly && <span className="reason">Page chỉ xem: CRM không gửi gì ra Facebook.</span>}
       {hide.error !== null && (

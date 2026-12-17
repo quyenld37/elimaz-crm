@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DialogHost, clearDialogs } from "../../ui";
 import { PATH, grantsOf, installFake, renderAt, settings, type Fake } from "./birthdayTestkit";
+import { isChecked } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -29,7 +30,7 @@ describe("Cài đặt quà", () => {
   it("hiện cài đặt và xem trước; chưa đổi thì Lưu khóa", async () => {
     const amount = await open();
     expect((amount as HTMLInputElement).value).toBe("50.000");
-    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Bật quà sinh nhật" }).checked).toBe(true);
+    expect(isChecked(screen.getByRole("checkbox", { name: "Bật quà sinh nhật" }))).toBe(true);
     expect(screen.getByText("Trước sinh nhật 7 ngày, bạn nhận mã giảm 50.000 ₫, dùng trong 14 ngày.")).toBeTruthy();
     expect(save().disabled).toBe(true);
   });

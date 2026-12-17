@@ -70,21 +70,6 @@
 }
 
 /* Băng hỏi định kỳ */
-.live-page .bnr {
-  display: flex;
-  gap: var(--space-sm);
-  align-items: flex-start;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--r-box);
-  font-size: 13px;
-  flex-wrap: wrap;
-}
-.live-page .bnr .grow {
-  min-width: 180px;
-}
-.live-page .bnr-warn {
-  background: var(--soft);
-}
 
 /* Hàng chọn phiên (L1, L4) ngay dưới đầu trang: ô phiên giãn tới 560px, nút ⋯ cạnh; nhãn "Phiên" ẩn khỏi mắt (chữ trong
    ô đã nói rõ phiên nào), vẫn đọc được bằng trình đọc màn hình. Ô và nút cùng chiều cao, thẳng mép dưới. */
@@ -324,11 +309,6 @@
 @media (max-width: 759px) {
   .live-page .res li {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (min-width: 760px) {
-  .live-page .tdc td:nth-child(2) {
-    max-width: 220px;
   }
 }
 

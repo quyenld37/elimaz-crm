@@ -17,7 +17,20 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Button, ErrorState, LoadingState, Notice, PageHeader, Stack, StatusChip, Tabs, confirm } from "../../ui";
+import {
+  Button,
+  Checkbox,
+  confirm,
+  ErrorState,
+  Input,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Stack,
+  StatusChip,
+  Tabs,
+  Card,
+} from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import {
   CARRIER_LABELS,
@@ -55,22 +68,7 @@ function Check({
   hint?: string;
   onChange: (v: boolean) => void;
 }) {
-  return (
-    <label className="ad-check">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => {
-          onChange(e.target.checked);
-        }}
-      />
-      <span className="ad-check-t">
-        {label}
-        {hint !== undefined && <span className="small muted">{hint}</span>}
-      </span>
-    </label>
-  );
+  return <Checkbox label={label} description={hint} checked={checked} disabled={disabled} onChange={onChange} />;
 }
 
 function NumberField({
@@ -90,7 +88,7 @@ function NumberField({
     <div className="field">
       <span aria-hidden="true">{label}</span>
       <span className="unit">
-        <input
+        <Input
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
@@ -124,7 +122,7 @@ function TimeField({
   return (
     <div className="field">
       <span aria-hidden="true">{label}</span>
-      <input
+      <Input
         type="time"
         className={error === undefined ? "input" : "input is-err"}
         aria-label={label}
@@ -262,7 +260,7 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
     <>
       <StateNotice f={f} />
       {breaker}
-      <section className="card" aria-label="Bật tự gửi">
+      <Card as="section" aria-label="Bật tự gửi">
         <div className="row-between">
           <h2>Bật tự gửi</h2>
           {s.version === 0 && <span className="small muted">Đang dùng mặc định (chưa lưu lần nào)</span>}
@@ -318,8 +316,8 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
             <p className="hint">Đơn từ hộp chat và đơn tạo tay chưa bật tự gửi: gửi tay như trước.</p>
           </Stack>
         </div>
-      </section>
-      <section className="card" aria-label="Giữ đơn và lô gửi">
+      </Card>
+      <Card as="section" aria-label="Giữ đơn và lô gửi">
         <h2>Giữ đơn, khung giờ và lô gửi</h2>
         <div className="set-g">
           <NumberField
@@ -393,8 +391,8 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
             />
           )}
         </div>
-      </section>
-      <section className="card" aria-label="Thẻ khách">
+      </Card>
+      <Card as="section" aria-label="Thẻ khách">
         <h2>Thẻ khách</h2>
         <div className="set-g">
           {(["blockTags", "trustTags"] as const).map((key) => (
@@ -402,7 +400,7 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
               <span aria-hidden="true">
                 {key === "blockTags" ? "Thẻ chặn tự gửi (luật K3)" : "Thẻ khách quen (luật K9)"}
               </span>
-              <input
+              <Input
                 className={errors[key] === undefined ? "input" : "input is-err"}
                 aria-label={key === "blockTags" ? "Thẻ chặn tự gửi" : "Thẻ khách quen"}
                 placeholder={key === "blockTags" ? "VD: bom hàng, khách khó" : "VD: khách quen, VIP"}
@@ -417,8 +415,8 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
           ))}
         </div>
         <p className="hint">Nhiều thẻ cách nhau bằng dấu phẩy, đúng tên thẻ khách.</p>
-      </section>
-      <section className="card" aria-label="Bộ luật">
+      </Card>
+      <Card as="section" aria-label="Bộ luật">
         <h2>Bộ luật chấm đơn</h2>
         <p className="hint">
           Luật “Chặn” đưa đơn vào danh sách Cần duyệt; “Cảnh báo” vẫn tự gửi kèm nhãn; “Ưu tiên” nới luật khác.
@@ -433,7 +431,7 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
               ))}
           </div>
         ))}
-      </section>
+      </Card>
       <div className="savebar">
         <Button
           variant="secondary"
@@ -491,7 +489,7 @@ function ChangeLog({ catalog }: { catalog: readonly AutoDispatchRuleDef[] }) {
   });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <section className="card" aria-label="Nhật ký đổi cài đặt">
+    <Card as="section" aria-label="Nhật ký đổi cài đặt">
       <h2>Nhật ký đổi cài đặt</h2>
       <LoadingState active={q.isPending} label="Đang tải nhật ký" kind="lines" />
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
@@ -520,7 +518,7 @@ function ChangeLog({ catalog }: { catalog: readonly AutoDispatchRuleDef[] }) {
           Xem thêm
         </Button>
       )}
-    </section>
+    </Card>
   );
 }
 

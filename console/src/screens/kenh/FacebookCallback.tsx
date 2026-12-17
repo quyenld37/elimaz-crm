@@ -14,7 +14,18 @@ import {
 } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction, type WriteResult } from "../../app/idempotency";
-import { Button, Dialog, LoadingState, Notice, SearchField, foldVN } from "../../ui";
+import {
+  Button,
+  Dialog,
+  foldVN,
+  LoadingState,
+  Notice,
+  SearchField,
+  ShadRadioGroup,
+  ShadRadioGroupItem,
+  Label,
+  Tip,
+} from "../../ui";
 import { ChannelsPage, useStartFacebookOAuth } from "./ChannelsPage";
 import { ConnectError } from "./connectErrors";
 import { CHANNELS_KEY } from "./kenhData";
@@ -58,26 +69,21 @@ const READ_ONLY_NOTE = (
   </Notice>
 );
 
-function PageCard({ p, chosen, onPick }: { p: FacebookPageOption; chosen: boolean; onPick: (id: string) => void }) {
+function PageCard({ p, chosen }: { p: FacebookPageOption; chosen: boolean }) {
   const why = unusable(p);
   return (
-    <label className={["pg-card", chosen ? "is-chosen" : "", why === null ? "" : "is-off"].join(" ").trim()}>
-      <input
-        type="radio"
+    <Label className={["pg-card", chosen ? "is-chosen" : "", why === null ? "" : "is-off"].join(" ").trim()}>
+      <ShadRadioGroupItem
+        value={p.pageId}
         className="sr-only"
-        name="fb-page"
         aria-label={why === null ? p.name : `${p.name}. ${why}`}
-        checked={chosen}
         disabled={why !== null}
-        onChange={() => {
-          onPick(p.pageId);
-        }}
       />
       <PageAvatar name={p.name} url={p.pictureUrl} />
       <span className="pg-txt">
-        <b className="pg-name" title={p.name}>
-          {p.name}
-        </b>
+        <Tip text={p.name}>
+          <b className="pg-name">{p.name}</b>
+        </Tip>
         {why === null ? (
           <span className="small muted num">
             {p.category !== undefined && p.category !== "" ? `${p.category} · ` : ""}ID {p.pageId}
@@ -86,7 +92,7 @@ function PageCard({ p, chosen, onPick }: { p: FacebookPageOption; chosen: boolea
           <span className="small pg-why">{why}</span>
         )}
       </span>
-    </label>
+    </Label>
   );
 }
 
@@ -216,12 +222,12 @@ function PagePicker({
           <p className="small muted">
             Facebook cho CRM thấy {String(result.pages.length)} Page bạn quản trị. Chọn một Page.
           </p>
-          <div className="pg-list" role="radiogroup" aria-label="Page">
+          <ShadRadioGroup className="pg-list w-auto gap-0" aria-label="Page" value={pageId} onValueChange={setPageId}>
             {shown.map((p) => (
-              <PageCard key={p.pageId} p={p} chosen={p.pageId === pageId} onPick={setPageId} />
+              <PageCard key={p.pageId} p={p} chosen={p.pageId === pageId} />
             ))}
             {shown.length === 0 && <p className="small muted">Không có Page nào khớp "{query.trim()}".</p>}
-          </div>
+          </ShadRadioGroup>
           {READ_ONLY_NOTE}
         </div>
       )}

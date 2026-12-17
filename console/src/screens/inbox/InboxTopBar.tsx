@@ -3,7 +3,7 @@
 // (test không dựng khung) thì vẽ ngay trong trang.
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Count } from "../../ui";
+import { cn, Count, ShadButton, Tip, ToggleChip } from "../../ui";
 
 export interface InboxTopBarProps {
   sound: boolean;
@@ -43,10 +43,9 @@ export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowU
   );
   const bar: ReactNode = (
     <>
-      <button
-        type="button"
-        className={followUp ? "chip chip-on top-chip" : "chip chip-soft top-chip"}
-        aria-pressed={followUp}
+      <ToggleChip
+        className={cn(followUp ? "chip chip-on top-chip" : "chip chip-soft top-chip")}
+        pressed={followUp}
         onClick={onFollowUp}
       >
         <span className="top-chip-l">
@@ -58,19 +57,23 @@ export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowU
             <Count n={followUpCount} />
           </>
         )}
-      </button>
-      <button
-        type="button"
-        className="ibtn top-bell"
-        aria-label="Âm báo tin mới"
-        aria-pressed={sound}
-        title={sound ? "Âm báo tin mới: đang bật" : "Âm báo tin mới: đang tắt"}
-        onClick={() => {
-          onSound(!sound);
-        }}
-      >
-        <Bell on={sound} />
-      </button>
+      </ToggleChip>
+      <Tip text={sound ? "Âm báo tin mới: đang bật" : "Âm báo tin mới: đang tắt"}>
+        <ShadButton
+          variant="outline"
+          size="icon"
+          type="button"
+          className="ibtn top-bell size-tap rounded-r border-rule bg-paper"
+          aria-label="Âm báo tin mới"
+          aria-pressed={sound}
+
+          onClick={() => {
+            onSound(!sound);
+          }}
+        >
+          <Bell on={sound} />
+        </ShadButton>
+      </Tip>
     </>
   );
   return slot === null ? <div className="inbox-bar">{bar}</div> : createPortal(bar, slot);

@@ -1,6 +1,6 @@
 // Phần nhỏ dùng ở nhiều tab của màn Quà sinh nhật: hộp lỗi (403 → câu không quyền của mockup D), băng báo, ô khách.
 import { errorMessage } from "../../app/errors";
-import { Notice } from "../../ui";
+import { Notice, Tip } from "../../ui";
 import { TEXT_FORBIDDEN, isForbidden } from "./birthdayData";
 
 /** Lỗi đọc: 403 → câu không quyền (không vẽ như danh sách rỗng); khác → câu theo mã lỗi. */
@@ -28,9 +28,9 @@ export function Toast({ text }: { text: string | null }) {
 export function Who({ name, phone }: { name: string; phone: string }) {
   return (
     <div className="who">
-      <b className="clamp2 wrap-any" title={name}>
-        {name}
-      </b>
+      <Tip text={name}>
+        <b className="clamp2 wrap-any">{name}</b>
+      </Tip>
       <span className="small muted num">{phone}</span>
     </div>
   );

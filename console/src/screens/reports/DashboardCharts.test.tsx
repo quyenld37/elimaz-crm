@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Tổng quan, phần thêm của Task 591 và Task 700 (mockup ux-1612/src/tong-quan.html): biểu đồ cột doanh số theo giờ (hôm
 // nay so hôm qua), ba thẻ dưới: Bán chạy hôm nay, Sắp hết đang bán chạy, Khách đáng chú ý. API Task 587.
@@ -116,9 +117,9 @@ describe("Dashboard — thẻ Bán chạy hôm nay (Task 700)", () => {
     expect(within(first).getByRole("img", { name: LONG_PRODUCT }).getAttribute("src")).toBe(
       "https://img.example.test/p1.jpg",
     );
-    expect(first.querySelector(".nm")?.getAttribute("title")).toBe(LONG_PRODUCT);
+    expect(tipOf(first.querySelector(".nm"))).toBe(LONG_PRODUCT);
     expect(within(first).getByText("4 cái")).toBeTruthy();
-    expect(within(first).getByText("1,5tr").getAttribute("title")).toBe("1.520.000 ₫");
+    expect(tipOf(within(first).getByText("1,5tr"))).toBe("1.520.000 ₫");
     // Ảnh bị mất: khung "chưa có ảnh", không ảnh vỡ.
     expect(within(owner(rows[2] ?? null)).getByRole("img", { name: "Quần ống rộng (chưa có ảnh)" })).toBeTruthy();
   });

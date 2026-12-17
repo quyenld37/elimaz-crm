@@ -11,16 +11,20 @@ import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import {
   Button,
+  type DataColumn,
   DataTable,
   DateInput,
   Drawer,
   EmptyState,
   Notice,
   PageHeader,
+  Select,
+  ShadButton,
   Stack,
   StatusChip,
   toast,
-  type DataColumn,
+  Label,
+  Tip,
 } from "../../ui";
 import { copyText } from "../errors/errorsRules";
 import {
@@ -47,16 +51,17 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
     phone: "badge",
     // H18: nút căng ra cả dòng; bấm chỗ nào trên dòng cũng mở khung chi tiết.
     cell: (r) => (
-      <button
+      <ShadButton
+        variant="link"
         type="button"
-        className="row-link num small"
+        className="h-auto p-0 font-normal row-link num small"
         aria-label={`Xem chi tiết: ${actionText(r.action)}`}
         onClick={() => {
           onOpen(r);
         }}
       >
         {shortTime(r.createdAt).replace(" ", " · ")}
-      </button>
+      </ShadButton>
     ),
   },
   {
@@ -91,13 +96,13 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
       const ent = entityText(r);
       return (
         <div className="au-who au-ent">
-          <span className="ellip" title={ent.label}>
-            {ent.label}
-          </span>
+          <Tip text={ent.label}>
+            <span className="ellip">{ent.label}</span>
+          </Tip>
           {ent.id !== undefined && (
-            <span className="small muted num ellip" title={ent.id}>
-              {ent.id}
-            </span>
+            <Tip text={ent.id}>
+              <span className="small muted num ellip">{ent.id}</span>
+            </Tip>
           )}
         </div>
       );
@@ -156,10 +161,10 @@ export function AuditLogScreen() {
   const opened = at < 0 ? undefined : rows[at];
 
   const date = (label: string, value: string, set: (v: string) => void) => (
-    <label className="field">
+    <Label className="field">
       <span className="sr">{label}</span>
       <DateInput className="input num" aria-label={label} value={value} onChange={set} />
-    </label>
+    </Label>
   );
 
   let body;
@@ -229,53 +234,35 @@ export function AuditLogScreen() {
       />
       <Stack gap="md">
         <div className="toolbar au-bar">
-          <div className="select-wrap">
-            <select
-              aria-label="Hành động"
+          <div className="au-sel min-w-0">
+            <Select
+              label="Hành động"
+              hideLabel
+              placeholder="Mọi thao tác"
               value={action}
-              onChange={(e) => {
-                setAction(e.target.value);
-              }}
-            >
-              <option value="">Mọi thao tác</option>
-              {ACTION_OPTIONS.map((a) => (
-                <option key={a} value={a}>
-                  {actionText(a)}
-                </option>
-              ))}
-            </select>
+              onChange={setAction}
+              options={ACTION_OPTIONS.map((a) => ({ value: a, label: actionText(a) }))}
+            />
           </div>
-          <div className="select-wrap">
-            <select
-              aria-label="Người làm"
+          <div className="au-sel min-w-0">
+            <Select
+              label="Người làm"
+              hideLabel
+              placeholder="Mọi người"
               value={actorId}
-              onChange={(e) => {
-                setActorId(e.target.value);
-              }}
-            >
-              <option value="">Mọi người</option>
-              {(actors.data?.items ?? []).map((a) => (
-                <option key={a.id} value={a.id}>
-                  {actorOptionText(a)}
-                </option>
-              ))}
-            </select>
+              onChange={setActorId}
+              options={(actors.data?.items ?? []).map((a) => ({ value: a.id, label: actorOptionText(a) }))}
+            />
           </div>
-          <div className="select-wrap au-entity">
-            <select
-              aria-label="Loại mục"
+          <div className="au-sel au-entity min-w-0">
+            <Select
+              label="Loại mục"
+              hideLabel
+              placeholder="Mọi loại mục"
               value={entityType}
-              onChange={(e) => {
-                setEntityType(e.target.value);
-              }}
-            >
-              <option value="">Mọi loại mục</option>
-              {ENTITY_OPTIONS.map((c) => (
-                <option key={c} value={c}>
-                  {entityOptionText(c)}
-                </option>
-              ))}
-            </select>
+              onChange={setEntityType}
+              options={ENTITY_OPTIONS.map((c) => ({ value: c, label: entityOptionText(c) }))}
+            />
           </div>
           <div className="row au-dates">
             {date("Từ ngày", fromDay, setFromDay)}

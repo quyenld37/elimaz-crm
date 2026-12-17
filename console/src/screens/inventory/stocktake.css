@@ -154,13 +154,6 @@
   justify-content: space-between;
   gap: var(--space-sm);
 }
-.stk-fold > summary {
-  cursor: pointer;
-  padding: var(--space-sm) 0;
-  min-height: var(--tap);
-  font-weight: 500;
-  color: var(--label);
-}
 .stk-block {
   display: block;
   padding-top: var(--space-sm);

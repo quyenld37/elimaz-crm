@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubDialog } from "../don/donTestkit";
 import { ProductsExportButton } from "./ProductsExportButton";
 import { fakeInventory, renderUi, STOCK_ALL } from "./inventoryTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 beforeEach(() => {
   stubDialog();
@@ -41,8 +42,8 @@ describe("ProductsExportButton", () => {
     renderUi(f, <ProductsExportButton />);
     await screen.findByRole("button", { name: "Xuất danh sách sản phẩm" });
     open();
-    fireEvent.change(screen.getByLabelText("Trạng thái mẫu"), { target: { value: "active" } });
-    fireEvent.change(screen.getByLabelText("Mã SKU bắt đầu bằng"), { target: { value: "AO-" } });
+    changeValue(screen.getByLabelText("Trạng thái mẫu"), "active");
+    changeValue(screen.getByLabelText("Mã SKU bắt đầu bằng"), "AO-");
     const go = screen.getByRole("button", { name: "Xuất" });
     fireEvent.click(go);
     fireEvent.click(go);

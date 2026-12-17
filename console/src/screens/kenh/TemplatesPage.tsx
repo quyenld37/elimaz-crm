@@ -31,7 +31,19 @@ import {
 } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
 import { Block, Cnt, DeleteDialog, useBlock } from "./settingsKit";
-import { Button, DataTable, Notice, SearchField, Select } from "../../ui";
+import {
+  Button,
+  DataTable,
+  Input,
+  Notice,
+  SearchField,
+  Select,
+  ShadButton,
+  Textarea,
+  Card,
+  Label,
+  Tip,
+} from "../../ui";
 
 const EMPTY: ReplyTemplate = { id: "", shortcut: "", title: "", body: "", quickReplies: [], version: 0, createdAt: "" };
 
@@ -181,9 +193,9 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
         }
       >
         <div className="grid-f">
-          <label className="field">
+          <Label className="field">
             <span>Phím tắt *</span>
-            <input
+            <Input
               {...input("shortcut")}
               placeholder="VD: gia-ao"
               onChange={(e) => {
@@ -195,36 +207,32 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             ) : (
               <span className="field-err">{errs.shortcut}</span>
             )}
-          </label>
-          <label className="field">
-            <span>Áp cho Page</span>
-            <span className="select-wrap">
-              <select
-                value={v.pageId}
-                disabled={!canEdit}
-                onChange={(e) => {
-                  const pageId = e.target.value;
-                  b.setInputs((x) => ({ ...x, pageId }));
-                }}
-              >
-                {!scopes.some((s) => s.id === v.pageId) && (
-                  <option value={v.pageId}>
-                    {v.pageId === "" ? "Mọi Page" : (accounts.find((a) => a.id === v.pageId)?.name ?? "Page khác")}
-                  </option>
-                )}
-                {scopes.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </span>
-            {!scopeOk && canEdit && <span className="field-err">Bạn chưa có quyền tạo mẫu ở phạm vi này.</span>}
-          </label>
+          </Label>
+          <Select
+            label="Áp cho Page"
+            disabled={!canEdit}
+            {...(!scopeOk && canEdit ? { error: "Bạn chưa có quyền tạo mẫu ở phạm vi này." } : {})}
+            value={v.pageId}
+            onChange={(pageId) => {
+              b.setInputs((x) => ({ ...x, pageId }));
+            }}
+            options={[
+              ...(scopes.some((s) => s.id === v.pageId)
+                ? []
+                : [
+                    {
+                      value: v.pageId,
+                      label:
+                        v.pageId === "" ? "Mọi Page" : (accounts.find((a) => a.id === v.pageId)?.name ?? "Page khác"),
+                    },
+                  ]),
+              ...scopes.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
         </div>
-        <label className="field">
+        <Label className="field">
           <span>Tên mẫu *</span>
-          <input
+          <Input
             {...input("title")}
             placeholder="VD: Báo giá áo thun"
             onChange={(e) => {
@@ -232,12 +240,12 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             }}
           />
           {errs.title !== undefined && <span className="field-err">{errs.title}</span>}
-        </label>
-        <label className="field">
+        </Label>
+        <Label className="field">
           <span>
             Nội dung * <Cnt text={cnt.text} over={cnt.over} />
           </span>
-          <textarea
+          <Textarea
             {...input("body")}
             placeholder="VD: Chào {ten_khach}, áo này giá 199.000đ ạ"
             ref={bodyRef}
@@ -246,23 +254,26 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             }}
           />
           {errs.body !== undefined && <span className="field-err">{errs.body}</span>}
-        </label>
+        </Label>
         <div className="field">
           <span>Bấm để chèn biến vào chỗ con trỏ</span>
           <div className="qrs">
             {TEMPLATE_VARIABLES.map((x) => (
-              <button
-                key={x.name}
-                type="button"
-                className="qr"
-                title={x.desc}
-                disabled={!canEdit}
-                onClick={() => {
-                  insertVar(x.name);
-                }}
-              >
-                <code>{`{${x.name}}`}</code>
-              </button>
+              <Tip text={x.desc}>
+                <ShadButton
+                  variant="ghost"
+                  key={x.name}
+                  type="button"
+                  className="h-auto justify-start p-0 text-left font-normal whitespace-normal qr"
+
+                  disabled={!canEdit}
+                  onClick={() => {
+                    insertVar(x.name);
+                  }}
+                >
+                  <code>{`{${x.name}}`}</code>
+                </ShadButton>
+              </Tip>
             ))}
           </div>
           <span className="hint">{TEMPLATE_VARIABLES.map((x) => `{${x.name}}: ${x.desc}`).join(" · ")}</span>
@@ -310,7 +321,7 @@ export function TemplatesPage() {
   return (
     <SettingsShell>
       <div className={editing === null ? "cfg" : "set-split set-split-tpl"}>
-        <section className="card">
+        <Card as="section">
           <div className="row-between">
             <h2>Mẫu trả lời</h2>
             {canCreate && (
@@ -369,9 +380,11 @@ export function TemplatesPage() {
                       setEditing(t);
                     }}
                   >
-                    <span className="tpl-name" title={`/${t.shortcut} · ${t.title}`}>
-                      <b className="ellip">/{t.shortcut}</b> <span className="ellip">· {t.title}</span>
-                    </span>
+                    <Tip text={`/${t.shortcut} · ${t.title}`}>
+                      <span className="tpl-name">
+                        <b className="ellip">/{t.shortcut}</b> <span className="ellip">· {t.title}</span>
+                      </span>
+                    </Tip>
                   </Button>
                 ),
               },
@@ -385,7 +398,7 @@ export function TemplatesPage() {
               },
             ]}
           />
-        </section>
+        </Card>
         {editing !== null && (
           <div className="set-edit">
             <TemplateEditor

@@ -145,9 +145,11 @@ describe("Progress", () => {
   });
   it("max = 0 không chia cho 0; vượt max thì kẹp ở 100%", () => {
     const { container, rerender } = render(<Progress value={5} max={0} />);
-    expect(container.querySelector("i")?.getAttribute("style")).toContain("0%");
+    // Thanh của Progress shadcn (Task 704) trượt bằng translateX: 0% là lùi hết -100%, đầy là -0%.
+    const bar = () => container.querySelector("[data-slot=progress-indicator]")?.getAttribute("style") ?? "";
+    expect(bar()).toContain("translateX(-100%)");
     rerender(<Progress value={150} max={100} />);
-    expect(container.querySelector("i")?.getAttribute("style")).toContain("100%");
+    expect(bar()).toMatch(/translateX\(-?0%\)/u);
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
   });
 });

@@ -1,6 +1,6 @@
 // Ô điều khoản của mã (mockup ma-giam-gia.html trạng thái B, C, D); trang "Tạo mã" ở CreatePages.tsx. Ô % nhập theo %, gửi phần vạn;
 // ô tiền theo đồng. Ô bị khóa (mã đã có lượt dùng, coupon_locked_after_use) hiện "· khóa" ở nhãn và không sửa được.
-import { Checkbox, DateTimeField, Segmented, TextField } from "../../ui";
+import { Checkbox, DateTimeField, HINT, LBL, Segmented, TextField } from "../../ui";
 import { CHANNELS, type TermsDraft, type TermsErrors } from "./couponRules";
 import "./ma-giam-gia.css";
 
@@ -59,7 +59,7 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
     // chữ nhãn ẩn khỏi trình đọc màn hình để không đọc hai lần.
     kind: (
       <div className="c-fld c-kind">
-        <span className="ui-lbl" aria-hidden="true">
+        <span className={LBL} aria-hidden="true">
           {lockedLabel("Kiểu giảm", locked)}
         </span>
         <Segmented
@@ -103,7 +103,7 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
     }),
     channels: (
       <div className="c-fld" role="group" aria-label={lockedLabel("Kênh", locked)}>
-        <span className="ui-lbl" aria-hidden="true">
+        <span className={LBL} aria-hidden="true">
           {lockedLabel("Kênh", locked)}
         </span>
         <div className="row">
@@ -123,7 +123,7 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
             />
           ))}
         </div>
-        <span className="ui-hint">Không chọn kênh nào = mọi kênh</span>
+        <span className={HINT}>Không chọn kênh nào = mọi kênh</span>
       </div>
     ),
     release: (

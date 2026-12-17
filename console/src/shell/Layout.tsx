@@ -4,7 +4,9 @@
 // này chỉ ở màn Đơn hàng); laptop: đường dẫn (của PageHeader, không có thì "nhóm / màn"), ô tìm ⌘K, tài khoản; điện
 // thoại: ☰, "‹ mục cha" khi màn có đường dẫn, tìm. Menu trượt từ trái, và thanh 4 mục hay dùng dưới đáy (Tổng quan,
 // Chat, Đơn, Giao) cùng "Thêm" mở menu đầy đủ.
-// Menu mở: phần nội dung bị inert, Escape hay bấm nền mờ thì đóng và trả focus về ☰; bấm một mục thì đi và đóng.
+// Menu = Sidebar của shadcn/ui (Task 704, chủ shop chọn 17/12): từ 768px là cột trái; dưới 768px là tấm trượt (Sheet)
+// mở bằng ☰. Menu mở: phần nội dung bị inert, Escape hay bấm nền mờ thì đóng và trả focus về ☰; bấm một mục thì đi và đóng.
+import { cn } from "../ui/cn";
 import {
   useCallback,
   useEffect,
@@ -16,16 +18,42 @@ import {
   type SetStateAction,
 } from "react";
 import { Link, useLocation } from "react-router";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarProvider,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import type { Grant } from "../api";
 import { buildMenu, isSettingsPath, menuItemFor, SETTINGS_PATH, type MenuItem, type MenuKey } from "../app/menu";
 import { currentScreen, isCurrent, type Screen } from "../app/nav";
-import { Avatar, OfflineBanner } from "../ui";
+import { Avatar, OfflineBanner, ShadButton } from "../ui";
+import { ChevronRightIcon, MenuIcon } from "lucide-react";
+import { Kbd } from "@/components/ui/kbd";
 import { Icon } from "./icons";
 import { NavCountChip, NavCountSink } from "./NavCount";
 import { SearchPalette } from "./SearchPalette";
 import { SettingsToc } from "./SettingsHub";
 import { useAccount } from "./useAccount";
 import { useSystemAttention } from "./useSystemAttention";
+
+// Biến CSS bề rộng cột menu của Sidebar shadcn, truyền qua style của SidebarProvider.
+declare module "react" {
+  interface CSSProperties {
+    "--sidebar-width"?: string;
+  }
+}
 
 export interface LayoutProps {
   screens: readonly Screen[];
@@ -62,6 +90,13 @@ function CountSlot({
   );
   return <NavCountSink value={sink}>{children}</NavCountSink>;
 }
+// Mục menu theo mockup ux-1212 kiểu 1: viên bo góc cao 40 (44 trên điện thoại), chữ display 14; đang chọn nền trắng, chữ
+// chàm đậm, đậm vừa. SidebarMenuButton gốc: cao 32, chữ 14 font thân, đang chọn nền accent.
+const NAV_BTN =
+  "h-auto min-h-10 gap-2.5 rounded-r px-3 font-display text-sm text-ink hover:bg-surface-strong data-[active=true]:bg-paper data-[active=true]:font-semibold data-[active=true]:text-primary-deep max-md:min-h-11";
+const NAV_SUB =
+  "h-auto min-h-9 rounded-r px-3 text-small text-ink hover:bg-surface-strong data-[active=true]:bg-paper data-[active=true]:font-semibold data-[active=true]:text-primary-deep";
+
 /** Bốn mục hay dùng ở thanh dưới điện thoại (HV11), theo thứ tự. */
 const TABS = ["home", "chat", "orders", "delivery"] as const;
 const TAB_LABEL: Partial<Record<MenuKey, string>> = {
@@ -71,9 +106,18 @@ const TAB_LABEL: Partial<Record<MenuKey, string>> = {
   delivery: "Giao",
 };
 
-export function Layout({ screens, grants, email, userId, banner, children }: LayoutProps) {
+export function Layout(props: LayoutProps) {
+  // Cột menu 240px như mockup; menu trượt điện thoại 300px.
+  return (
+    <SidebarProvider style={{ "--sidebar-width": "240px" }}>
+      <Shell {...props} />
+    </SidebarProvider>
+  );
+}
+
+function Shell({ screens, grants, email, userId, banner, children }: LayoutProps) {
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
+  const { openMobile: open, setOpenMobile: setOpen } = useSidebar();
   const [searching, setSearching] = useState(false);
   const [manual, setManual] = useState<Record<string, boolean>>({});
   const [counts, setCounts] = useState<Counts>({});
@@ -100,10 +144,12 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
   const initial = who.charAt(0).toUpperCase();
   const settingsItems = items.find((i) => i.key === "settings")?.children ?? [];
 
-  const close = useCallback((restoreFocus: boolean) => {
+  // Đóng menu trượt khi bấm một mục; Sheet (Radix) tự trả focus về ☰ khi đóng bằng Esc hay nền mờ.
+  const leaving = useRef(false);
+  const close = () => {
+    leaving.current = true;
     setOpen(false);
-    if (restoreFocus) menuBtn.current?.focus();
-  }, []);
+  };
 
   const total = (item: MenuItem) => {
     let n = 0;
@@ -120,18 +166,26 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
     return { n, late };
   };
 
+  // Menu trượt vừa mở: con trỏ bàn phím vào mục đầu của menu (Sheet tự giữ con trỏ trong menu, Esc đóng, trả về ☰).
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!open) return;
-    const nav = navRef.current;
-    (nav?.querySelector<HTMLElement>("a, button") ?? nav)?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close(true);
-    };
-    document.addEventListener("keydown", onKey);
+    if (!open) {
+      // Đóng bằng Esc hay nền mờ: trả con trỏ về ☰ (Safari không đặt con trỏ vào nút khi bấm, nên Radix không biết chỗ
+      // cũ). Đóng vì bấm một mục để đi trang khác thì thôi.
+      if (wasOpen.current && !leaving.current) window.setTimeout(() => menuBtn.current?.focus(), 0);
+      wasOpen.current = false;
+      leaving.current = false;
+      return;
+    }
+    wasOpen.current = true;
+    const id = window.setTimeout(() => {
+      const nav = navRef.current;
+      (nav?.querySelector<HTMLElement>("a, button") ?? nav)?.focus();
+    }, 0);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      window.clearTimeout(id);
     };
-  }, [open, close]);
+  }, [open]);
 
   // HV9: ⌘K / Ctrl K mở ô tìm ở mọi màn.
   useEffect(() => {
@@ -155,130 +209,150 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
   const frame = curKey === "settings" && pathname !== SETTINGS_PATH && settingsItems.length > 0;
   const tabs = TABS.flatMap((k) => items.filter((i) => i.key === k));
 
-  return (
-    <div className={open ? "app nav-open" : "app"}>
-      <aside className="side" id="side-nav">
-        <div className="brand">
-          <span className="wordmark">ELIMAZ</span>
-          <span className="xs">CRM</span>
-        </div>
-        <nav aria-label="Menu chính" ref={navRef} tabIndex={-1}>
-          {sections.map((sec, si) => (
-            <div
-              className="nav-g"
-              role="group"
-              aria-label={sec.title ?? (si === 0 ? "Hằng ngày" : "Cài đặt")}
-              key={sec.title ?? String(si)}
-            >
-              {sec.title !== undefined && <p aria-hidden="true">{sec.title}</p>}
-              {sec.items.map((item) => {
-                const active = isActive(item);
-                const sum = total(item);
-                const sub = item.children.length > 1 && item.key !== "settings";
-                const expanded = manual[item.key] ?? active;
-                const icon = <Icon name={item.key} />;
-                const chip = <NavCountChip n={sum.n} late={sum.late} />;
+  const menu = (
+    <nav aria-label="Menu chính" ref={navRef} tabIndex={-1} className="outline-none">
+      {sections.map((sec, si) => (
+        <SidebarGroup
+          className="nav-g py-1"
+          role="group"
+          aria-label={sec.title ?? (si === 0 ? "Hằng ngày" : "Cài đặt")}
+          key={sec.title ?? String(si)}
+        >
+          {sec.title !== undefined && (
+            <SidebarGroupLabel aria-hidden="true" className="text-xs font-semibold text-label">
+              {sec.title}
+            </SidebarGroupLabel>
+          )}
+          <SidebarMenu>
+            {sec.items.map((item) => {
+              const active = isActive(item);
+              const sum = total(item);
+              const sub = item.children.length > 1 && item.key !== "settings";
+              const expanded = manual[item.key] ?? active;
+              const icon = <Icon name={item.key} />;
+              const chip = <NavCountChip n={sum.n} late={sum.late} />;
+              const hidden =
+                item.key !== "settings" && !sub
+                  ? item.children.map((c) => (
+                      <CountSlot key={c.path} path={c.path} setCounts={setCounts}>
+                        <span hidden>{c.badge}</span>
+                      </CountSlot>
+                    ))
+                  : null;
+              if (!sub)
                 return (
-                  <div className="ni" key={item.key}>
-                    {sub ? (
-                      <button
-                        type="button"
-                        className="nav-a"
-                        aria-expanded={expanded}
-                        aria-controls={`nav-sub-${item.key}`}
-                        data-active={active ? "true" : undefined}
-                        onClick={() => {
-                          setManual((m) => ({ ...m, [item.key]: !expanded }));
-                        }}
-                      >
+                  <SidebarMenuItem key={item.key}>
+                    <SidebarMenuButton asChild isActive={active} className={NAV_BTN}>
+                      <Link className="nav-a" to={item.path} aria-current={active ? "page" : undefined} onClick={close}>
                         {icon}
-                        <span className="grow">{item.label}</span>
-                        {chip}
-                        <span className="chev" aria-hidden="true">
-                          {expanded ? "▾" : "▸"}
-                        </span>
-                      </button>
-                    ) : (
-                      <Link
-                        className="nav-a"
-                        to={item.path}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => {
-                          close(false);
-                        }}
-                      >
-                        {icon}
-                        <span className="grow">{item.label}</span>
+                        <span className="grow truncate">{item.label}</span>
                         {chip}
                       </Link>
-                    )}
-                    {item.key !== "settings" && (
-                      <div className="nav-sub" id={`nav-sub-${item.key}`} hidden={!sub || !expanded}>
+                    </SidebarMenuButton>
+                    {hidden}
+                  </SidebarMenuItem>
+                );
+              return (
+                <Collapsible
+                  key={item.key}
+                  asChild
+                  open={expanded}
+                  onOpenChange={(v) => {
+                    setManual((m) => ({ ...m, [item.key]: v }));
+                  }}
+                >
+                  <SidebarMenuItem className="group/collapsible">
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton
+                        className={cn(NAV_BTN, "nav-a")}
+                        data-active={active ? "true" : undefined}
+                        aria-controls={`nav-sub-${item.key}`}
+                      >
+                        {icon}
+                        <span className="grow truncate">{item.label}</span>
+                        {chip}
+                        <ChevronRightIcon
+                          className="chev ml-auto size-4 text-label transition-transform group-data-[state=open]/collapsible:rotate-90"
+                          aria-hidden="true"
+                        />
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent id={`nav-sub-${item.key}`} className="nav-sub">
+                      <SidebarMenuSub className="mr-0 border-l-0 pr-0">
                         {item.children.map((c) => (
                           <CountSlot key={c.path} path={c.path} setCounts={setCounts}>
-                            {sub ? (
-                              <Link
-                                className="nav-s"
-                                to={c.path}
-                                aria-current={isCurrent(c, pathname, menuScreens) ? "page" : undefined}
-                                onClick={() => {
-                                  close(false);
-                                }}
+                            <SidebarMenuSubItem>
+                              <SidebarMenuSubButton
+                                asChild
+                                isActive={isCurrent(c, pathname, menuScreens)}
+                                className={NAV_SUB}
                               >
-                                <span className="grow">{c.label}</span>
-                                {c.badge}
-                              </Link>
-                            ) : (
-                              <span hidden>{c.badge}</span>
-                            )}
+                                <Link
+                                  className="nav-s"
+                                  to={c.path}
+                                  aria-current={isCurrent(c, pathname, menuScreens) ? "page" : undefined}
+                                  onClick={close}
+                                >
+                                  <span className="grow truncate">{c.label}</span>
+                                  {c.badge}
+                                </Link>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
                           </CountSlot>
                         ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </SidebarMenuItem>
+                </Collapsible>
+              );
+            })}
+          </SidebarMenu>
+        </SidebarGroup>
+      ))}
+    </nav>
+  );
+
+  return (
+    <div className={cn("app flex min-h-svh w-full", open && "nav-open")}>
+      <Sidebar className="side border-r border-rule">
+        <SidebarHeader className="brand flex-row items-baseline gap-2 px-6 pt-4 pb-2">
+          <span className="wordmark">ELIMAZ</span>
+          <span className="xs text-label font-semibold tracking-[0.08em]">CRM</span>
+        </SidebarHeader>
+        <SidebarContent>{menu}</SidebarContent>
         {email !== "" && (
-          <div className="side-user" title={email}>
+          <SidebarFooter
+            className="side-user mx-6 mb-2 flex-row items-center gap-2 border-t border-rule px-0 pt-4 text-small"
+            title={email}
+          >
             <Avatar name={who} />
-            <span className="side-user-t">
+            <span className="side-user-t grid min-w-0">
               <b className="ellip">{who}</b>
               <span className="small muted ellip">
                 {account === null ? "" : `${account.role} · `}
                 {email}
               </span>
             </span>
-          </div>
+          </SidebarFooter>
         )}
-      </aside>
-      {open && (
-        <button
-          type="button"
-          className="scrim"
-          aria-label="Đóng menu"
-          onClick={() => {
-            close(true);
-          }}
-        />
-      )}
-      <div className="page">
+      </Sidebar>
+      {/* Không dùng SidebarInset: nó là <main>, mà thanh trên (banner) phải nằm ngoài <main>. */}
+      <div className="page relative flex w-full min-w-0 flex-1 flex-col">
         <header className="top">
-          <button
+          <ShadButton
+            variant="outline"
+            size="icon"
             type="button"
             ref={menuBtn}
-            className="ibtn top-menu"
+            className="ibtn top-menu size-tap rounded-r border-rule bg-paper"
             aria-label="Mở menu"
             aria-expanded={open}
-            aria-controls="side-nav"
             onClick={() => {
               setOpen(true);
             }}
           >
-            ☰
-          </button>
+            <MenuIcon aria-hidden="true" className="size-5" />
+          </ShadButton>
           {/* PageHeader đưa đường dẫn của màn vào đây (createPortal); không có thì hiện "nhóm / màn". */}
           <div className="top-crumb" id="top-crumb">
             {trail.length > 0 && (
@@ -292,9 +366,10 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
           <span className="wordmark xs top-wm">ELIMAZ</span>
           {/* Ô cắm của màn (Hộp chat: chip "Khách chưa trả lời", chuông âm báo); màn khác để trống. */}
           <span id="top-slot" className="top-slot" />
-          <button
+          <ShadButton
+            variant="outline"
             type="button"
-            className="top-search"
+            className="h-auto justify-start font-normal top-search"
             aria-label="Tìm mọi thứ"
             onClick={() => {
               setSearching(true);
@@ -302,22 +377,27 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
           >
             <Icon name="search" size={16} />
             <span className="top-search-t">Tìm đơn, khách, mã sản phẩm</span>
-            <kbd>⌘K</kbd>
-          </button>
+            <Kbd className="h-auto bg-transparent">⌘K</Kbd>
+          </ShadButton>
           {email !== "" && (
-            <button
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn top-user"
+              className="ibtn top-user size-tap rounded-r border-rule bg-paper"
               aria-label={`Tài khoản ${who === email ? email : `${who} (${email})`}`}
               onClick={() => {
                 setOpen(true);
               }}
             >
               {initial}
-            </button>
+            </ShadButton>
           )}
         </header>
-        <main className="main" inert={open}>
+        <main
+          className="main max-md:has-[.ui-bulk]:pb-[calc(var(--space-xl)+176px)] md:[.ui-guide-open_&]:pr-[calc(360px+var(--space-md)+var(--space-lg))]"
+          inert={open}
+        >
           {banner}
           <OfflineBanner />
           {frame ? (
@@ -338,7 +418,9 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
               <span>{TAB_LABEL[i.key]}</span>
             </Link>
           ))}
-          <button
+          <ShadButton
+            variant="ghost"
+            className="h-auto p-0 font-normal whitespace-normal"
             type="button"
             onClick={() => {
               setOpen(true);
@@ -346,7 +428,7 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
           >
             <Icon name="menu" />
             <span>Thêm</span>
-          </button>
+          </ShadButton>
         </nav>
       )}
       <SearchPalette
