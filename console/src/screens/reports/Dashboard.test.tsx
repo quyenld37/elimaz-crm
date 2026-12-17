@@ -39,8 +39,9 @@ describe("Dashboard — đầu trang (B1, B4)", () => {
     if (head === null) throw new Error("thiếu đầu trang");
     expect(within(head).getByRole("button", { name: /Tải lại/ })).toBeTruthy();
     expect(within(head).getByRole("button", { name: /Xuất Excel/ })).toBeTruthy();
-    const calc = screen.getByText("Cách tính").closest("details");
-    expect(calc?.open).toBe(false);
+    const trigger = screen.getByRole("button", { name: "Cách tính" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    const calc = trigger.closest("[data-slot=collapsible]");
     expect(within(calc as HTMLElement).getByText(/Doanh số = tiền hàng sau giảm giá/)).toBeTruthy();
   });
 });
@@ -210,10 +211,12 @@ describe("Dashboard — chọn kỳ", () => {
     expect(rows[1]?.textContent).toContain("27/11/2026");
     const empty = within(table).getByText("25/11/2026").closest("tr");
     expect(within(empty as HTMLElement).queryAllByRole("button").length).toBe(0);
-    expect(table.querySelectorAll(".bar i").length).toBe(3);
+    expect(table.querySelectorAll(".is-day [data-slot=progress-indicator]").length).toBe(3);
     // Thanh dài nhất = ngày doanh số lớn nhất (26/11); ngày không đơn 0%.
-    const widths = [...table.querySelectorAll<HTMLElement>(".bar i")].map((i) => i.style.width);
-    expect(widths).toEqual(["37%", "100%", "0%"]);
+    const widths = [...table.querySelectorAll<HTMLElement>(".is-day[role=progressbar]")].map((b) =>
+      b.getAttribute("aria-valuenow"),
+    );
+    expect(widths).toEqual(["37", "100", "0"]);
   });
 
   it("một ngày: không có bảng Theo ngày", async () => {

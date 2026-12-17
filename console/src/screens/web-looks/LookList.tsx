@@ -3,7 +3,7 @@
 // (≤ 500) một lần vì lưu là lưu cả danh sách.
 import type { Look, LookStatus } from "../../api";
 import { MAX_HOME, canTurnOnHome, hiddenLine, homeCount, lookProblem, matchLook } from "./lookRules";
-import { Input, ShadButton, Switch } from "../../ui";
+import { Input, ShadButton, Switch, Card } from "../../ui";
 
 export interface LookListProps {
   looks: readonly Look[];
@@ -49,7 +49,7 @@ export function LookList(p: LookListProps) {
   const searching = p.query.trim() !== "";
   const homeFull = home >= MAX_HOME && p.looks.some((l) => !l.onHome);
   return (
-    <section className="card wlk-card bl" aria-label="Bộ phối">
+    <Card as="section" className="wlk-card bl" aria-label="Bộ phối">
       <div className="toolbar">
         <Input
           className="input is-search"
@@ -133,6 +133,6 @@ export function LookList(p: LookListProps) {
           );
         })}
       </ol>
-    </section>
+    </Card>
   );
 }

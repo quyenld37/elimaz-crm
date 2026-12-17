@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { listBirthdayTodo, listCustomers } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { EmptyState, ErrorState, LoadingState } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, Card } from "../../ui";
 import { shortMoney } from "./HourChart";
 import { BIRTHDAY_LIMIT, TODO_REFRESH_MS } from "./TodoBlock";
 import { count } from "./format";
@@ -46,7 +46,7 @@ export function AttentionCustomers({ canBirthday, canCustomers, at }: Props) {
   const title = "Khách đáng chú ý";
 
   return (
-    <section className="card stack-sm dash-card" aria-label={title}>
+    <Card as="section" className="stack-sm dash-card" aria-label={title}>
       <div className="row-between">
         <h3>{title}</h3>
         <Link to="/khach">Khách hàng</Link>
@@ -102,6 +102,6 @@ export function AttentionCustomers({ canBirthday, canCustomers, at }: Props) {
           )}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

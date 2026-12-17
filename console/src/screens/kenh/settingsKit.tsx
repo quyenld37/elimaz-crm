@@ -7,7 +7,7 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ApiError } from "../../app/errors";
 import type { WriteAction } from "../../app/idempotency";
-import { Button, Dialog, Input, ShadButton, ShadToggle } from "../../ui";
+import { Button, Dialog, Input, ShadToggle, Card, Segmented } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 
 export const TEXT_CONFLICT = "Có người vừa sửa, tải lại trang";
@@ -208,7 +208,7 @@ export function Block(p: BlockProps) {
   );
   const conflict = p.staleLocal === true || (p.error instanceof ApiError && p.error.code === "version_conflict");
   return (
-    <section className="card" aria-labelledby={`${id}-h`}>
+    <Card as="section" aria-labelledby={`${id}-h`}>
       <div className="row-between">
         <h2 id={`${id}-h`}>
           {p.title}
@@ -249,7 +249,7 @@ export function Block(p: BlockProps) {
           )}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -279,25 +279,17 @@ export function Seg<T extends string>(p: {
   disabled?: boolean;
   onChange: (v: T) => void;
 }) {
+  // Segmented (ToggleGroup của shadcn/ui); cả nhóm khóa thì khóa từng đoạn.
   return (
-    <div className="seg" role="radiogroup" aria-label={p.label}>
-      {p.options.map((o) => (
-        <ShadButton
-          variant="ghost"
-          key={o.value}
-          type="button"
-          role="radio"
-          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
-          aria-checked={o.value === p.value}
-          disabled={p.disabled}
-          onClick={() => {
-            p.onChange(o.value);
-          }}
-        >
-          {o.label}
-        </ShadButton>
-      ))}
-    </div>
+    <Segmented
+      label={p.label}
+      value={p.value}
+      options={p.options.map((o) => ({ value: o.value, label: o.label, disabled: p.disabled === true }))}
+      onChange={(v) => {
+        const o = p.options.find((x) => x.value === v);
+        if (o !== undefined) p.onChange(o.value);
+      }}
+    />
   );
 }
 

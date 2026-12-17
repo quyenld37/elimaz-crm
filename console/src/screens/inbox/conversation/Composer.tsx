@@ -26,7 +26,7 @@ import { composerPolicy, OA_MANAGER_URL, TEXT_NO_REPLY, zaloWindow } from "./con
 import { idem, sendErrorText, useRenderTemplate, useSendMessage } from "./messageWrites";
 import type { ReplyTarget } from "./MessageBubble";
 import { slashQuery, TemplateMenu, useTemplates } from "./TemplateMenu";
-import { Button, ShadButton, Textarea } from "../../../ui";
+import { Button, ShadButton, Textarea, Tabs } from "../../../ui";
 
 /** Mục đích tệp của ảnh nhân viên gửi khách (máy chủ: conversation.OutgoingImagePurpose, Task 156). */
 export const CHAT_IMAGE_PURPOSE = "chat_outgoing";
@@ -249,33 +249,19 @@ export function Composer({
 
   return (
     <div className={tab === "note" ? "cmp is-note" : "cmp"}>
-      <div className="cmp-tabs" role="tablist">
-        {(!commentConv || target !== null) && (
-          <ShadButton
-            variant="ghost"
-            type="button"
-            className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
-            role="tab"
-            aria-selected={tab === "reply"}
-            onClick={() => {
-              setTab("reply");
-            }}
-          >
-            Trả lời
-          </ShadButton>
-        )}
-        <ShadButton
-          variant="ghost"
-          type="button"
-          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
-          role="tab"
-          aria-selected={tab === "note"}
-          onClick={() => {
-            setTab("note");
+      <div className="cmp-tabs">
+        <Tabs
+          size="sm"
+          label="Khung soạn"
+          tabs={[
+            ...(!commentConv || target !== null ? [{ key: "reply", label: "Trả lời" }] : []),
+            { key: "note", label: "Ghi chú nội bộ" },
+          ]}
+          value={tab}
+          onChange={(k) => {
+            setTab(k === "note" ? "note" : "reply");
           }}
-        >
-          Ghi chú nội bộ
-        </ShadButton>
+        />
         {tab === "reply" && (
           <span className={!policy.locked && policy.humanAgent && !toComment ? "win clock is-low" : "win clock"}>
             {clock}

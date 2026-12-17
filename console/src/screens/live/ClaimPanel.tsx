@@ -4,7 +4,7 @@
 // claimLiveComment qua useWriteAction (khóa sinh khi bấm, tự gửi lại cùng khóa khi bận). Lỗi: comment_claimed,
 // out_of_stock, open_draft_exists (hai nút Thêm vào đơn / Tạo đơn mới), seller_mismatch, version_conflict, 403.
 // Mở khung → nhịp tim drafting_order mỗi 10 s (khóa mới mỗi nhịp) và đọc ai khác đang ở hội thoại đó.
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -29,7 +29,7 @@ import { displayPhone } from "../len-don/orderRules";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { formatMoney } from "../products/productRules";
 import { askAfterClaim, claimProblem, clockTime, itemsText, type ClaimProblem } from "./liveRules";
-import { Button, Checkbox, Input, Notice, ShadButton } from "../../ui";
+import { Button, Checkbox, Input, Notice, ShadButton, AvatarMark } from "../../ui";
 
 /** Nhịp tim "đang lên đơn" (hạn 30 s ở máy chủ). */
 export const PRESENCE_EVERY_MS = 10_000;
@@ -332,9 +332,7 @@ export function ClaimPanel({
     <div className="sec">
       {ctx.isError && <Notice tone="err">Chưa tải được thông tin khách. Thử lại sau ít giây.</Notice>}
       <div className="row lv-who">
-        <span className="avatar" aria-hidden="true">
-          {comment.customer.name.trim().charAt(0).toUpperCase()}
-        </span>
+        <AvatarMark className="avatar">{comment.customer.name.trim().charAt(0).toUpperCase()}</AvatarMark>
         <div className="grow lv-who-n">
           <b className="ellip">{c?.name ?? comment.customer.name}</b>
           {c !== undefined && (
@@ -456,7 +454,7 @@ export function ClaimPanel({
                       setQty(l.hit.variantId, l.qty - 1);
                     }}
                   >
-                    −
+                    <MinusIcon aria-hidden="true" />
                   </ShadButton>
                   <Input
                     className="input"
@@ -480,7 +478,7 @@ export function ClaimPanel({
                       setQty(l.hit.variantId, l.qty + 1);
                     }}
                   >
-                    +
+                    <PlusIcon aria-hidden="true" />
                   </ShadButton>
                 </span>
               </li>

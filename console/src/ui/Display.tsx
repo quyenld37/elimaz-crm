@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Avatar as ShadAvatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Button as ShadButton } from "@/components/ui/button";
+import { XIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Progress as ShadProgress } from "@/components/ui/progress";
 import { cn } from "./cn";
@@ -32,6 +34,57 @@ export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode
   );
 }
 
+export type ChipLook = "plain" | "ok" | "err" | "line" | "soft" | "on";
+const CHIP_LOOK: Record<ChipLook, string> = {
+  plain: "border-rule bg-transparent",
+  ok: "border-transparent bg-success-soft text-success",
+  err: "border-transparent bg-danger-soft text-danger-text",
+  line: "border-edge bg-paper text-ink",
+  soft: "border-surface-strong bg-surface-strong text-label",
+  on: "border-primary bg-primary-soft font-semibold text-primary-deep",
+};
+
+/** Chip chữ không chấm (lớp .chip cũ của mockup M1): Badge của shadcn/ui, cao 24, bo tròn, chữ 12. */
+export function Chip({
+  look = "plain",
+  title,
+  className,
+  children,
+}: {
+  look?: ChipLook;
+  title?: string;
+  /** Lớp riêng của màn (vd. qr-chip của tin trả lời nhanh). */
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Badge
+      variant="outline"
+      title={title}
+      className={cn(
+        "chip h-auto min-h-6 max-w-full rounded-full px-2.5 text-xs leading-[1.4] font-medium whitespace-normal",
+        look !== "plain" && `chip-${look}`,
+        CHIP_LOOK[look],
+        className,
+      )}
+    >
+      {children}
+    </Badge>
+  );
+}
+
+/** Thẻ tên đã chọn (lớp .tag cũ: nền xám, bo 8, chữ 13), có thể kèm nút bỏ: Badge của shadcn/ui. */
+export function Tag({ children }: { children: ReactNode }) {
+  return (
+    <Badge
+      variant="secondary"
+      className="tag h-auto max-w-full gap-1.5 overflow-visible rounded-r bg-surface px-2 py-0.5 text-small font-normal whitespace-normal text-ink"
+    >
+      {children}
+    </Badge>
+  );
+}
+
 /** Chip có nút × (Task 603): bộ lọc đang áp, mục đã chọn. Nút × là nút thật, có tên đọc được. */
 export function RemovableChip({
   children,
@@ -51,15 +104,16 @@ export function RemovableChip({
       className="ui-chip ui-chip-soft h-auto min-h-6 max-w-full rounded-full gap-1.5 bg-surface px-2.5 leading-[1.4] text-ink"
     >
       {children}
-      <button
-        type="button"
-        className="ui-chip-x cursor-pointer border-0 bg-transparent px-0.5 [font:inherit] text-label focus-visible:rounded-r focus-visible:outline-2 focus-visible:outline-ink"
+      <ShadButton
+        variant="ghost"
+        size="icon-xs"
+        className="ui-chip-x size-4 rounded-full p-0 text-label hover:bg-transparent focus-visible:outline-2 focus-visible:outline-ink focus-visible:ring-0"
         aria-label={removeLabel}
         disabled={disabled}
         onClick={onRemove}
       >
-        ×
-      </button>
+        <XIcon aria-hidden="true" />
+      </ShadButton>
     </Badge>
   );
 }
@@ -155,9 +209,18 @@ export function StatTile({
   }
   if (onClick === undefined) return <Card className={cn(cls, "py-3.5 shadow-none ring-0")}>{body}</Card>;
   return (
-    <button type="button" className={cn(cls, btn)} aria-pressed={pressed} onClick={onClick}>
+    <ShadButton
+      variant="link"
+      className={cn(
+        "h-auto items-stretch justify-start text-[length:inherit] font-normal whitespace-normal hover:no-underline active:not-aria-[haspopup]:translate-y-0",
+        cls,
+        btn,
+      )}
+      aria-pressed={pressed}
+      onClick={onClick}
+    >
       {body}
-    </button>
+    </ShadButton>
   );
 }
 
@@ -197,6 +260,25 @@ export function Avatar({ name }: { name: string }) {
       <AvatarFallback className="bg-surface-strong font-display text-xs leading-none font-semibold text-label">
         {initials(name)}
       </AvatarFallback>
+    </ShadAvatar>
+  );
+}
+
+/** Ô chữ cái đầu tự dựng dáng theo lớp của màn (inbox .av, live .avatar): Avatar shadcn, nền và cỡ do lớp của màn; con
+ * thêm (dấu kênh) nằm ngoài khung tròn nên không cắt tràn. */
+export function AvatarMark({
+  className,
+  children,
+  hidden = true,
+}: {
+  className: string;
+  children: ReactNode;
+  /** false khi trong ô có dấu đọc được (dấu kênh Zalo/Messenger của dòng hội thoại). */
+  hidden?: boolean;
+}) {
+  return (
+    <ShadAvatar className={cn(className, "overflow-visible after:hidden")} aria-hidden={hidden ? true : undefined}>
+      <AvatarFallback className="bg-transparent text-[length:inherit] text-inherit">{children}</AvatarFallback>
     </ShadAvatar>
   );
 }
@@ -328,6 +410,26 @@ export function Progress({
 /** Thanh nhận/hoàn của khách (Task 646; mockup nhóm Khách, hồ sơ và cột "Nhận / hoàn"): phần đậm là đơn nhận, phần
  * đỏ là đơn hoàn, chữ "Nhận 9 · hoàn 2 (18,18%)". Tỷ lệ là số máy chủ trả (`rateBp`, phần vạn, làm tròn xuống), không tự
  * tính lại. `alert` (nhãn Hay hoàn) tô chữ đỏ đậm. `showText=false` chỉ vẽ thanh (ô số ở hồ sơ tự ghi chữ). */
+/** Thanh ngang (tiến độ, mức so với mức lớn nhất): Progress của shadcn/ui, cao 8, nền xám, đoạn đầy màu mực. `value`
+ * null là việc đang chạy chưa biết phần trăm (đoạn 35% chạy qua lại). Không có `label` thì chỉ trang trí (aria-hidden). */
+export function Bar({ value, label, className }: { value: number | null; label?: string; className?: string }) {
+  const pct = value === null ? null : Math.max(0, Math.min(100, value));
+  return (
+    <ShadProgress
+      value={pct}
+      // Progress của shadcn không đưa value xuống Radix Root (chỉ dùng cho đoạn đầy): ghi số cho trình đọc màn hình ở đây.
+      {...(pct === null ? {} : { "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 })}
+      aria-label={label}
+      aria-hidden={label === undefined ? true : undefined}
+      className={cn(
+        "ui-bar h-2 bg-surface [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-ink",
+        value === null && "ui-bar-busy",
+        className,
+      )}
+    />
+  );
+}
+
 export function RateBar({
   received,
   returned,

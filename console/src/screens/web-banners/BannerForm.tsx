@@ -18,7 +18,7 @@ import {
 } from "./bannerRules";
 import { Counted, Step, VnTimeInput } from "./listEditor";
 import { ProductPicker, campaignFilter } from "./ProductPicker";
-import { Button, Select, ShadButton, ShadRadioGroup, ShadRadioGroupItem } from "../../ui";
+import { Button, Select, ShadButton, ShadRadioGroup, ShadRadioGroupItem, Label, Tag } from "../../ui";
 
 const LINK_TEXT: Readonly<Record<HomeBannerLinkKind, string>> = {
   offers: "Trang Ưu đãi",
@@ -174,7 +174,7 @@ function Pins(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void }) {
           {pins.map((id) => {
             const name = p.names.get(id) ?? `Mẫu …${id.slice(-8)}`;
             return (
-              <span key={id} className="tag">
+              <Tag key={id}>
                 {name}
                 <ShadButton
                   variant="ghost"
@@ -187,7 +187,7 @@ function Pins(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void }) {
                 >
                   ×
                 </ShadButton>
-              </span>
+              </Tag>
             );
           })}
         </div>
@@ -250,11 +250,11 @@ function TextBanner(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void
           }}
         >
           {THEMES.map((t) => (
-            <label key={t} className={`wbn-sw${(b.theme ?? "auto") === t ? " is-on" : ""}`}>
+            <Label key={t} className={`wbn-sw${(b.theme ?? "auto") === t ? " is-on" : ""}`}>
               <ShadRadioGroupItem value={t} className="sr-only" />
               <span className={`wbn-sw-c wbn-sw-${t}`} aria-hidden="true" />
               {THEME_TEXT[t]}
-            </label>
+            </Label>
           ))}
         </ShadRadioGroup>
         <p className="hint">Tự động: đỏ khi giảm giá, đen khi xu hướng, sáng cho loại khác.</p>

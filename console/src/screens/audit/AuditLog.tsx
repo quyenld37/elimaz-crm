@@ -23,6 +23,7 @@ import {
   Stack,
   StatusChip,
   toast,
+  Label,
 } from "../../ui";
 import { copyText } from "../errors/errorsRules";
 import {
@@ -159,10 +160,10 @@ export function AuditLogScreen() {
   const opened = at < 0 ? undefined : rows[at];
 
   const date = (label: string, value: string, set: (v: string) => void) => (
-    <label className="field">
+    <Label className="field">
       <span className="sr">{label}</span>
       <DateInput className="input num" aria-label={label} value={value} onChange={set} />
-    </label>
+    </Label>
   );
 
   let body;

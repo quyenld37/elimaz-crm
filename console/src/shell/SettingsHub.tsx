@@ -3,6 +3,7 @@
 // mô tả, gom theo cùng nhóm, đầu trang có hộp đỏ khi hệ thống cần xem.
 // ux-0312 (Task 663): trang có đầu trang chuẩn; mỗi nhóm là một danh sách dòng đều nhau (tên + một dòng mô tả + ›) thay
 // cho lưới thẻ cao thấp khác nhau; các nhóm xếp 2 cột trên laptop, 1 cột trên điện thoại.
+import { EmptyState } from "../ui";
 import { useEffect, useRef } from "react";
 import { Link, Navigate } from "react-router";
 import type { Grant } from "../api";
@@ -81,9 +82,6 @@ export function SettingsHub({ items }: { items: readonly Screen[]; grants: reado
   const first = sections[0]?.items[0];
   if (first !== undefined) return <Navigate to={first.path} replace />;
   return (
-    <div className="empty">
-      <h2>Tài khoản này chưa được giao cài đặt nào</h2>
-      <p className="muted">Nhờ Chủ shop cấp quyền ở Cài đặt › Nhân viên.</p>
-    </div>
+    <EmptyState title="Tài khoản này chưa được giao cài đặt nào" text="Nhờ Chủ shop cấp quyền ở Cài đặt › Nhân viên." />
   );
 }

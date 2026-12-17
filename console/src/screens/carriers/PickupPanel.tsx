@@ -2,7 +2,7 @@
 // Của kho, dùng cho mọi hãng gửi từ kho này; không phải địa chỉ khách. Đọc getWarehousePickup (địa chỉ đang lưu và
 // version), ghi setWarehousePickup kèm version (409 → tải lại). Quyền fulfillment.settings.manage (máy chủ kiểm); tỉnh,
 // xã theo danh mục listAdminUnits như màn Lên đơn.
-import { Button, Input } from "../../ui";
+import { Button, Input, Card, Label } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import {
@@ -66,7 +66,7 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
   };
   return (
     <div className="stack-sm">
-      <label className="field">
+      <Label className="field">
         <span>Người giao hàng cho hãng *</span>
         <Input
           className="input"
@@ -76,8 +76,8 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
             set({ name: e.target.value });
           }}
         />
-      </label>
-      <label className="field">
+      </Label>
+      <Label className="field">
         <span>SĐT kho *</span>
         <Input
           className="input num"
@@ -88,8 +88,8 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
             set({ phone: e.target.value });
           }}
         />
-      </label>
-      <label className="field">
+      </Label>
+      <Label className="field">
         <span>Địa chỉ *</span>
         <Input
           className="input"
@@ -99,7 +99,7 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
             set({ line: e.target.value });
           }}
         />
-      </label>
+      </Label>
       <ProvinceField label="Tỉnh *" value={v} onChange={set} />
       <WardField value={v} onChange={set} />
       {v.wardCode !== "" && (v.wardName ?? "") === "" && (
@@ -144,12 +144,12 @@ export function PickupPanel({ warehouseId, warehouseName }: { warehouseId: strin
     queryFn: () => unwrap(getWarehousePickup({ path: { id: warehouseId } })),
   });
   return (
-    <section className="card" aria-labelledby={id}>
+    <Card as="section" aria-labelledby={id}>
       <h2 id={id}>{`Địa chỉ lấy hàng · ${warehouseName}`}</h2>
       <QueryState q={q} />
       {q.data !== undefined && (
         <PickupForm key={q.data.version} p={q.data} warehouseId={warehouseId} saved={saved} setSaved={setSaved} />
       )}
-    </section>
+    </Card>
   );
 }

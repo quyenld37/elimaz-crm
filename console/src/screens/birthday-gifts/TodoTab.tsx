@@ -6,7 +6,7 @@ import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { markBirthdayMessaged, type BirthdayGift, type BirthdayGiftList } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Count, Notice } from "../../ui";
+import { Button, Count, Notice, Card, EmptyState } from "../../ui";
 import { ErrorBox } from "./BirthdayParts";
 import { TODO_LIMIT, headers, reloadBirthday } from "./birthdayData";
 import { birthdayInText, giftMessage, maskPhone, zaloLink } from "./birthdayRules";
@@ -49,12 +49,7 @@ export function TodoTab(o: {
     if (o.todo.isError) return <ErrorBox error={o.todo.error} />;
     if (items === undefined) return null;
     if (items.length === 0)
-      return (
-        <div className="empty">
-          <h3>Không có mã nào cần nhắn tay</h3>
-          <p className="muted">Mã mới đều đã được website gửi tự động.</p>
-        </div>
-      );
+      return <EmptyState title="Không có mã nào cần nhắn tay" text="Mã mới đều đã được website gửi tự động." />;
     return (
       <ul className="bg-todo" aria-label="Mã cần nhắn tay">
         {items.map((g) => (
@@ -115,7 +110,7 @@ export function TodoTab(o: {
   }
 
   return (
-    <section className="card bg-card" aria-labelledby="bg-todo-h" data-testid="bg-todo">
+    <Card as="section" className="bg-card" aria-labelledby="bg-todo-h" data-testid="bg-todo">
       <div className="row-between">
         <h2 id="bg-todo-h" className="row">
           Cần nhắn tay {items !== undefined && <Count n={items.length} />}
@@ -129,6 +124,6 @@ export function TodoTab(o: {
           <p className="hint">{`Đang hiện ${String(TODO_LIMIT)} mã đầu; đánh dấu xong sẽ hiện tiếp các mã còn lại.`}</p>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

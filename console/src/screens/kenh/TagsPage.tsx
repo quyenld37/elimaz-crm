@@ -18,7 +18,7 @@ import { TAG_COLORS, TAG_NAME_MAX, charCount, hasAll, sameName, tagClass } from 
 import { SettingsShell } from "./PageSettingsPage";
 import { DeleteDialog, useBlock } from "./settingsKit";
 import { RefusalBox } from "../staff/staffData";
-import { Button, DataTable, FormDialog, Input, Notice, RadioGroup } from "../../ui";
+import { Button, DataTable, FormDialog, Input, Notice, RadioGroup, Card, Label } from "../../ui";
 
 const EMPTY: ConversationTag = { id: "", name: "", color: "soft", sort: 0, version: 0 };
 
@@ -96,7 +96,7 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
         dirty={b.dirty}
         onSubmit={() => void onSave()}
       >
-        <label className="field">
+        <Label className="field">
           <span>Tên nhãn</span>
           <Input
             className={nameErr === undefined ? "input" : "input is-err"}
@@ -110,7 +110,7 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
             }}
           />
           {nameErr !== undefined && <span className="field-err">{nameErr}</span>}
-        </label>
+        </Label>
         <RadioGroup
           legend="Màu"
           hideLegend
@@ -166,7 +166,7 @@ export function TagsPage() {
   return (
     <SettingsShell>
       <div className="cfg">
-        <section className="card">
+        <Card as="section">
           <div className="row-between">
             <h2>Nhãn</h2>
             {canEdit && (
@@ -219,7 +219,7 @@ export function TagsPage() {
               },
             ]}
           />
-        </section>
+        </Card>
         {editing !== null && (
           <TagEditor
             key={editing === "new" ? "new" : editing.id}

@@ -22,6 +22,7 @@ import {
   StatusChip,
   Steps,
   type ActionMenuItem,
+  Card,
 } from "../../ui";
 import {
   addOrderNote,
@@ -441,7 +442,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
 
         <div className="cols">
           <div className="stack">
-            <section className="card" aria-label="Sản phẩm">
+            <Card as="section" aria-label="Sản phẩm">
               <div className="row-between">
                 <h2>Sản phẩm</h2>
                 <span className="small muted">{`${String(items.length)} dòng · ${String(qtyTotal)} món`}</span>
@@ -454,9 +455,9 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                   rowKey={(it) => it.id}
                 />
               </div>
-            </section>
+            </Card>
             {/* Thanh toán là thẻ riêng (ux-0312 don-chi-tiet.html), không gộp vào cuối thẻ Sản phẩm. */}
-            <section className="card" aria-label="Thanh toán">
+            <Card as="section" aria-label="Thanh toán">
               <h2>Thanh toán</h2>
               <div className="sum o-pay">
                 <div className="sum-r">
@@ -508,13 +509,13 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                   {`Giảm tay ${bpText(bp)} · vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop (${formatMoney(t.lineDiscountTotal + t.orderDiscount)})`}
                 </p>
               )}
-            </section>
+            </Card>
 
             {(st === "delivered" || (o.returns ?? []).length > 0) && (
               <ReturnsCard order={o} returns={returns} error={returnsError} can={can} />
             )}
             <OrderShipmentCards order={o} />
-            <section className="card" aria-label="Hoạt động">
+            <Card as="section" aria-label="Hoạt động">
               <div className="row-between">
                 <h2>Hoạt động</h2>
                 <Segmented
@@ -568,11 +569,11 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                     ))}
                 </ul>
               )}
-            </section>
+            </Card>
           </div>
 
           <div className="stack">
-            <section className="card">
+            <Card as="section">
               <div className="row-between">
                 <h2>Khách</h2>
                 {o.customer !== undefined && (
@@ -616,8 +617,8 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                   </>
                 )}
               </Stack>
-            </section>
-            <section className="card" aria-label="Giao tới">
+            </Card>
+            <Card as="section" aria-label="Giao tới">
               <div className="row-between">
                 <h2>Giao tới</h2>
                 {canEdit && (
@@ -650,7 +651,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                   </Stack>
                 )}
               </Stack>
-            </section>
+            </Card>
             <ShippingPanel
               order={o}
               {...(canEdit
@@ -663,7 +664,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
             />
             {can("cash.payments.record") && <PaymentsBox order={o} />}
             {can("cash.cod.read") && <OrderRefundsCard order={o} />}
-            <section className="card" aria-label="Phụ trách, nguồn">
+            <Card as="section" aria-label="Phụ trách, nguồn">
               <h2>Phụ trách, nguồn</h2>
               <div className="stack-sm">
                 <div className="row-between">
@@ -734,7 +735,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                   <p className="hint">Chỉ người quản lý nhân viên thấy đủ danh sách; bạn có thể nhận đơn về mình.</p>
                 )}
               </div>
-            </section>
+            </Card>
           </div>
         </div>
       </Stack>

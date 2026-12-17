@@ -6,6 +6,7 @@
 // M3 Task 138 (mockup docs/mockups/m3/tra-doi.html trạng thái A, B; HV27, HV28): cột "Còn được trả" (tính cả phiếu đang
 // mở, ghi mã phiếu đang mở), hộp "Tạo phiếu là đã duyệt"; đổi hàng hiện Món mới / Cấn trừ món trả / Phí ship đơn đổi /
 // COD đơn mới (ước tính như cash refunds.creditAmount; số cuối do CRM ghi khi tạo đơn và khi kho nhận).
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
@@ -219,7 +220,7 @@ export function ReturnDialog({
                 setQty(l.item.id, String((n ?? 2) - 1));
               }}
             >
-              −
+              <MinusIcon aria-hidden="true" />
             </ShadButton>
             <Input
               className={ok ? "input" : "input is-err"}
@@ -242,7 +243,7 @@ export function ReturnDialog({
                 setQty(l.item.id, String((n ?? 0) + 1));
               }}
             >
-              +
+              <PlusIcon aria-hidden="true" />
             </ShadButton>
           </span>
         );

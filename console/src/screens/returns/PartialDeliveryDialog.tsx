@@ -2,6 +2,7 @@
 // số khách nhận (0…số gửi), tiền shipper thực thu (0…COD gửi hãng), lý do; câu tác động trước khi ghi. Như máy chủ
 // (fulfillment partial.Decide): mọi dòng đúng một lần, 0 < tổng nhận < tổng gửi, 0 ≤ tiền ≤ COD. Phần còn lại thành
 // phiếu hoàn "giao một phần", kho nhận khi hàng về. CRM không tự ghi theo tin của hãng. Cần fulfillment.correct.
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { recordPartialDelivery, type Order, type RecordPartialDeliveryRequest, type Shipment } from "../../api";
@@ -12,7 +13,7 @@ import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { DataTable, Dialog, Input, ShadButton, Stack } from "../../ui";
+import { DataTable, Dialog, Input, ShadButton, Stack, Label } from "../../ui";
 
 export interface PartialDeliveryDialogProps {
   s: Shipment;
@@ -109,7 +110,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
                         set(i.id, q - 1);
                       }}
                     >
-                      −
+                      <MinusIcon aria-hidden="true" />
                     </ShadButton>
                     <span className="num" aria-label={`Khách nhận ${i.sku}`}>
                       {q}
@@ -125,7 +126,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
                         set(i.id, q + 1);
                       }}
                     >
-                      +
+                      <PlusIcon aria-hidden="true" />
                     </ShadButton>
                   </span>
                 );
@@ -133,7 +134,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
             },
           ]}
         />
-        <label className="field">
+        <Label className="field">
           <span>Tiền shipper thực thu *</span>
           <Input
             className="input"
@@ -145,8 +146,8 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
             }}
           />
           <span className="hint">Hỏi khách hoặc xem app của hãng. Có thể khác giá món.</span>
-        </label>
-        <label className="field">
+        </Label>
+        <Label className="field">
           <span>Lý do *</span>
           <Input
             className="input"
@@ -157,7 +158,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
               setReason(e.target.value);
             }}
           />
-        </label>
+        </Label>
         {delivered > 0 && delivered < sent && (
           <ul className="fx small" aria-label="Sẽ xảy ra">
             <li>{`Đơn thành công một phần: ${String(delivered)} món xuất kho`}</li>

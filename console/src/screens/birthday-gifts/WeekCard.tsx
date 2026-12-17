@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listBirthdayCustomers, type BirthdayCustomer } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, cn, ShadButton, StatusChip } from "../../ui";
+import { Button, cn, ShadButton, StatusChip, Card } from "../../ui";
 import { ErrorBox, Who } from "./BirthdayParts";
 import { birthdayKey } from "./birthdayData";
 import { maskPhone, stateChip } from "./birthdayRules";
@@ -66,7 +66,7 @@ export function WeekCard({ enabled, onAll }: { enabled: boolean; onAll: () => vo
   const shown = picked === undefined ? [] : on(picked);
 
   return (
-    <section className="card bg-card" aria-labelledby="bg-week-h" data-testid="bg-week">
+    <Card as="section" className="bg-card" aria-labelledby="bg-week-h" data-testid="bg-week">
       <div className="row-between">
         <h2 id="bg-week-h">7 ngày tới</h2>
         <Button size="sm" variant="text" onClick={onAll}>
@@ -129,6 +129,6 @@ export function WeekCard({ enabled, onAll }: { enabled: boolean; onAll: () => vo
           )}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

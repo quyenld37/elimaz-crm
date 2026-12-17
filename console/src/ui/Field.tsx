@@ -1,5 +1,6 @@
 // Khung chung của mọi ô nhập (Task 567, mockup bộ component mục 2): nhãn ở trên, dấu * bắt buộc, gợi ý hoặc lỗi dưới
 // ô. HV26: lỗi tại chỗ chỉ hiện sau khi rời ô (không báo lúc đang gõ); lỗi từ máy chủ (`error`) hiện ngay.
+import { Label } from "@/components/ui/label";
 import { Popover } from "radix-ui";
 import { useId, useState, type ReactNode } from "react";
 import { InputGroup } from "@/components/ui/input-group";
@@ -29,14 +30,14 @@ export function useFieldIds(): { id: string; noteId: string } {
 export function FieldShell({ id, label, required, hint, error, describedBy, hideLabel, children }: FieldShellProps) {
   return (
     <div className={FLD}>
-      <label htmlFor={id} className={hideLabel === true ? `${LBL} sr-only` : LBL}>
+      <Label htmlFor={id} className={cn(LBL, "block", hideLabel === true && "sr-only")}>
         {label}
         {required === true && (
           <span className="ui-req ml-0.5 text-buy" aria-hidden="true">
             *
           </span>
         )}
-      </label>
+      </Label>
       {children}
       {error !== undefined ? (
         <div className={ERR} id={describedBy}>

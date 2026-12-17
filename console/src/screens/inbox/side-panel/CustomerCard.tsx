@@ -17,7 +17,7 @@ import { formatMoney } from "../../products/productRules";
 import { CallResultDialog } from "./CallResultDialog";
 import { floorPercent, outcomeText } from "./labels";
 import { callsKey, cardKey, remindersKey } from "./sidePanelData";
-import { ActionMenu, type ActionMenuItem, Button, ShadButton, StatusChip, type Tone } from "../../../ui";
+import { ActionMenu, type ActionMenuItem, Button, ShadButton, StatusChip, type Tone, AvatarMark } from "../../../ui";
 import { initial } from "../inboxRules";
 import { RETURNS_TAG } from "../../khach/customerRules";
 
@@ -134,9 +134,7 @@ export function CustomerCard({
   return (
     <div className="cust">
       <div className="cust-h">
-        <span className="av" aria-hidden="true">
-          {initial(c.name)}
-        </span>
+        <AvatarMark className="av">{initial(c.name)}</AvatarMark>
         <div className="cust-n">
           <b className="ellip">{c.name}</b>
           <span className="xs muted ellip">

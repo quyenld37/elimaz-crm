@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { endLiveSessionManually, startLiveSessionManually, type ChannelAccount, type LiveSession } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionMenu, type ActionMenuItem, Button, confirm, Dialog, Input, Notice, Select } from "../../ui";
+import { ActionMenu, type ActionMenuItem, Button, confirm, Dialog, Input, Notice, Select, Label } from "../../ui";
 import { hourMinute, sessionTitle } from "./liveRules";
 
 /** Khóa truy vấn danh sách phiên (không có chủ đề realtime riêng: resync 20 s tải lại). */
@@ -160,7 +160,7 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
             onChange={setPicked}
             options={pages.map((p) => ({ value: p.id, label: p.name }))}
           />
-          <label className="field">
+          <Label className="field">
             <span>Link hoặc mã video *</span>
             <Input
               className="input"
@@ -171,7 +171,7 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
                 setVideo(e.target.value);
               }}
             />
-          </label>
+          </Label>
           <p className="hint">Dùng khi CRM chưa tự nhận phiên. CRM lấy mã video từ link.</p>
           {write.message !== null && <p className="field-err">{write.message}</p>}
         </>

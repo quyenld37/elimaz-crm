@@ -23,6 +23,7 @@ import {
   SearchField,
   ShadRadioGroup,
   ShadRadioGroupItem,
+  Label,
 } from "../../ui";
 import { ChannelsPage, useStartFacebookOAuth } from "./ChannelsPage";
 import { ConnectError } from "./connectErrors";
@@ -70,7 +71,7 @@ const READ_ONLY_NOTE = (
 function PageCard({ p, chosen }: { p: FacebookPageOption; chosen: boolean }) {
   const why = unusable(p);
   return (
-    <label className={["pg-card", chosen ? "is-chosen" : "", why === null ? "" : "is-off"].join(" ").trim()}>
+    <Label className={["pg-card", chosen ? "is-chosen" : "", why === null ? "" : "is-off"].join(" ").trim()}>
       <ShadRadioGroupItem
         value={p.pageId}
         className="sr-only"
@@ -90,7 +91,7 @@ function PageCard({ p, chosen }: { p: FacebookPageOption; chosen: boolean }) {
           <span className="small pg-why">{why}</span>
         )}
       </span>
-    </label>
+    </Label>
   );
 }
 

@@ -2,7 +2,7 @@
 // "Nhập mã vận đơn tay" (chạy được cả khi chưa nối API hãng, Task 448); "Nối API của hãng" có ô khóa (ô mật khẩu).
 // Hãng chưa nối API → máy chủ 422 capability_not_supported, hộp báo rõ. "Lưu và kiểm tra kết nối" tạo tài khoản kèm khóa
 // rồi gửi lệnh kiểm; ô khóa bị xóa khỏi state ngay khi tạo xong; kết quả kiểm về theo báo hiệu (dòng của danh sách).
-import { Button, Checkbox, Dialog, Input, RadioGroup, Select, ShadToggle } from "../../ui";
+import { Button, Checkbox, Dialog, Input, RadioGroup, Select, ShadToggle, Label } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { createCarrierAccount, type CarrierAccount, type CreateCarrierAccountRequest, type Warehouse } from "../../api";
@@ -277,7 +277,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
               </div>
             )}
             <div className="grid-f">
-              <label className="field">
+              <Label className="field">
                 <span>Tên tài khoản *</span>
                 <Input
                   className={errors.name === undefined ? "input" : "input is-err"}
@@ -288,7 +288,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                   }}
                 />
                 {errors.name !== undefined && <span className="field-err">{errors.name}</span>}
-              </label>
+              </Label>
               {api && (
                 <Select
                   label="Môi trường"
@@ -311,7 +311,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                 options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
               />
               {!isSelf && (
-                <label className="field">
+                <Label className="field">
                   <span>Mã khách hàng ở hãng</span>
                   <Input
                     className="input num"
@@ -321,7 +321,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                       set({ externalAccountRef: e.target.value });
                     }}
                   />
-                </label>
+                </Label>
               )}
             </div>
             {api && (
@@ -329,7 +329,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                 <span>Khóa API</span>
                 <div className="grid-f">
                   {fields.map((f) => (
-                    <label className="field" key={f.key}>
+                    <Label className="field" key={f.key}>
                       <span>{f.label}</span>
                       <Input
                         className="input secret"
@@ -342,7 +342,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                           setCreds((v) => ({ ...v, [f.key]: e.target.value }));
                         }}
                       />
-                    </label>
+                    </Label>
                   ))}
                 </div>
                 <span className="hint">
@@ -353,7 +353,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
             )}
             <div className="grid-f">
               {api && (
-                <label className="field">
+                <Label className="field">
                   <span>Dịch vụ mặc định</span>
                   <Input
                     className="input"
@@ -364,7 +364,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                       set({ defaultService: e.target.value });
                     }}
                   />
-                </label>
+                </Label>
               )}
               {!isSelf && (
                 <Select
@@ -401,7 +401,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                   set({ showOnWeb: v });
                 }}
               />
-              <label className="unit">
+              <Label className="unit">
                 <span>thứ tự</span>
                 <Input
                   className={errors.webSort === undefined ? "input" : "input is-err"}
@@ -412,7 +412,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                     set({ webSort: e.target.value });
                   }}
                 />
-              </label>
+              </Label>
             </div>
             {errors.webSort !== undefined && <span className="field-err">{errors.webSort}</span>}
             {noApi ? (

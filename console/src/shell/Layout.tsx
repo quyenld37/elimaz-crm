@@ -40,6 +40,7 @@ import { buildMenu, isSettingsPath, menuItemFor, SETTINGS_PATH, type MenuItem, t
 import { currentScreen, isCurrent, type Screen } from "../app/nav";
 import { Avatar, OfflineBanner, ShadButton } from "../ui";
 import { ChevronRightIcon, MenuIcon } from "lucide-react";
+import { Kbd } from "@/components/ui/kbd";
 import { Icon } from "./icons";
 import { NavCountChip, NavCountSink } from "./NavCount";
 import { SearchPalette } from "./SearchPalette";
@@ -376,7 +377,7 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
           >
             <Icon name="search" size={16} />
             <span className="top-search-t">Tìm đơn, khách, mã sản phẩm</span>
-            <kbd>⌘K</kbd>
+            <Kbd className="h-auto bg-transparent">⌘K</Kbd>
           </ShadButton>
           {email !== "" && (
             <ShadButton

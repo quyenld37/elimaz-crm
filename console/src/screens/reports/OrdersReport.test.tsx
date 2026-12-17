@@ -248,8 +248,9 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
   it("Cách tính ▾ gom câu giải thích dưới bảng (B4)", async () => {
     renderSales(fakeSales(), PATH);
     await screen.findAllByText("Nguyễn Thị An");
-    const calc = screen.getByText("Cách tính").closest("details");
-    expect(calc?.open).toBe(false);
+    const trigger = screen.getByRole("button", { name: "Cách tính" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    const calc = trigger.closest("[data-slot=collapsible]");
     expect(within(calc as HTMLElement).getByText(/Tỷ lệ thành công = thành công/)).toBeTruthy();
   });
 

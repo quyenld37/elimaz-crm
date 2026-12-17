@@ -15,6 +15,7 @@ import {
   vnLocalToIso,
   type DataColumn,
   type DateRangeValue,
+  Bar,
 } from "../../ui";
 import { Card } from "./Card";
 import { CtvNav } from "./CtvNav";
@@ -108,7 +109,10 @@ export function ReportPage() {
                     {r.byDay.map((d) => (
                       <div className="ctv-bar" key={d.day}>
                         <span className="small">{d.day.split("-").slice(1).reverse().join("/")}</span>
-                        <i style={{ width: `${String(Math.round((d.orders / maxDay) * 100))}%` }} />
+                        <Bar
+                          value={Math.round((d.orders / maxDay) * 100)}
+                          className="bg-transparent [&>[data-slot=progress-indicator]]:bg-primary"
+                        />
                         <span className="small num">{num(d.orders)}</span>
                       </div>
                     ))}

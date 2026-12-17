@@ -41,13 +41,6 @@
   gap: var(--space-sm);
   align-items: center;
 }
-.ctv-bar > i {
-  display: block;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--accent);
-  min-width: 2px;
-}
 .ctv-stack {
   display: grid;
   gap: var(--space-sm);

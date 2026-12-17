@@ -6,7 +6,7 @@ import type { ShipAccount, ShippingQuote } from "../../api";
 import { shortTime } from "../../app/time";
 import { formatMoney } from "../products/productRules";
 import { SELF_CARRIER } from "./useShipment";
-import { ShadRadioGroup, ShadRadioGroupItem } from "../../ui";
+import { ShadRadioGroup, ShadRadioGroupItem, Label } from "../../ui";
 
 export type PickRow =
   { kind: "quote"; key: string; q: ShippingQuote } | { kind: "manual"; key: string; a: ShipAccount };
@@ -162,10 +162,10 @@ export function QuoteTable(props: {
         const wait = r.kind === "quote" && r.q.status === "pending";
         const cls = ["qt-r", picked ? "is-pick" : "", can ? "" : wait ? "is-wait" : "is-err"];
         return (
-          <label key={r.key} className={cls.filter((c) => c !== "").join(" ")}>
+          <Label key={r.key} className={cls.filter((c) => c !== "").join(" ")}>
             <ShadRadioGroupItem value={r.key} disabled={!can || props.disabled} />
             <RowBody r={r} best={best?.key === r.key} now={props.now} />
-          </label>
+          </Label>
         );
       })}
     </ShadRadioGroup>

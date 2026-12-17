@@ -1,5 +1,8 @@
 // Ô ngày và khoảng ngày giờ (Task 567, mockup mục 2). Giờ luôn là giờ Việt Nam (UTC+7), ghi rõ trên ô; giá trị cho máy
 // chủ đổi sang ISO có +07:00 (`onIsoChange`), không phụ thuộc múi giờ của máy.
+import { Button as ShadButton } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { cn } from "./cn";
 import { CTL, ERR, FLD, HINT, LBL, PRE, inpBox } from "./fieldStyles";
 import { useState } from "react";
 import { DateInput, DateTimeInput } from "./DateInput";
@@ -145,9 +148,9 @@ export function DateRange({
       </div>
       <div className="ui-range flex flex-wrap items-center gap-2">
         <div className={inpBox({ error: bad, disabled, extra: "flex-[1_1_200px]" })}>
-          <label htmlFor={`${id}-from`} className={PRE}>
+          <Label htmlFor={`${id}-from`} className={cn(PRE, "font-normal")}>
             Từ
-          </label>
+          </Label>
           <DateTimeInput
             id={`${id}-from`}
             aria-label="Từ"
@@ -162,9 +165,9 @@ export function DateRange({
         </div>
         <span aria-hidden="true">→</span>
         <div className={inpBox({ error: bad, disabled, extra: "flex-[1_1_220px]" })}>
-          <label htmlFor={`${id}-to`} className={PRE}>
+          <Label htmlFor={`${id}-to`} className={cn(PRE, "font-normal")}>
             Đến
-          </label>
+          </Label>
           <DateTimeInput
             id={`${id}-to`}
             aria-label="Đến"
@@ -182,17 +185,18 @@ export function DateRange({
       </div>
       <div className="ui-range-presets flex flex-wrap gap-1.5">
         {PRESETS.map((pr) => (
-          <button
+          <ShadButton
             key={pr.kind}
-            type="button"
-            className="ui-chip-btn min-h-tap cursor-pointer rounded-full border border-rule bg-paper px-3 font-body text-xs leading-none font-medium text-ink disabled:cursor-not-allowed disabled:text-muted-foreground"
+            variant="outline"
+            size="sm"
+            className="ui-chip-btn h-auto min-h-tap rounded-full border-rule bg-paper px-3 font-body text-xs leading-none font-medium text-ink disabled:pointer-events-auto disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-100"
             disabled={disabled}
             onClick={() => {
               set(rangePreset(pr.kind, now()));
             }}
           >
             {pr.label}
-          </button>
+          </ShadButton>
         ))}
       </div>
       {error !== undefined ? (

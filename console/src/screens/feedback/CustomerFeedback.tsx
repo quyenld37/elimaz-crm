@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { listFeedback, type Feedback, type FeedbackPage } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
-import { Button, Notice, StatusChip } from "../../ui";
+import { Button, Notice, StatusChip, Card } from "../../ui";
 import { shortDate } from "../len-don/orderRules";
 import { TEXT_NO_PERMISSION } from "./FeedbackList";
 import { PROFILE_PAGE, customerKey } from "./feedbackData";
@@ -24,7 +24,7 @@ export function CustomerFeedback({ customerId }: { customerId: string }) {
   const q = useQuery({ queryKey: customerKey(customerId), queryFn: () => unwrap(listFeedback({ query })) });
   const items = q.data?.items ?? [];
   return (
-    <section className="card fb-card">
+    <Card as="section" className="fb-card">
       <div className="row-between">
         <h2>{heading(q.data)}</h2>
         <Button variant="text" to={`/khach/gop-y?khach=${customerId}`}>
@@ -56,6 +56,6 @@ export function CustomerFeedback({ customerId }: { customerId: string }) {
         </ol>
       )}
       <p className="hint">Gồm góp ý của mọi hồ sơ đã gộp vào khách này.</p>
-    </section>
+    </Card>
   );
 }

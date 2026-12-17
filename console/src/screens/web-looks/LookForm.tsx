@@ -17,7 +17,7 @@ import {
   TITLE_MAX,
   type PhotoOpt,
 } from "./lookRules";
-import { ActionMenu, Button, Input, Select, ShadButton } from "../../ui";
+import { ActionMenu, Button, Input, Select, ShadButton, Card, Label, Tag } from "../../ui";
 
 export interface LookFormProps {
   look: Look;
@@ -121,7 +121,7 @@ function Categories(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
       {ids.length > 0 && (
         <div className="chips">
           {ids.map((id) => (
-            <span className="tag" key={id}>
+            <Tag key={id}>
               {nameOf(id)}{" "}
               <ShadButton
                 variant="outline"
@@ -135,7 +135,7 @@ function Categories(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
               >
                 ×
               </ShadButton>
-            </span>
+            </Tag>
           ))}
         </div>
       )}
@@ -185,7 +185,7 @@ export function LookForm(p: LookFormProps) {
   const name = look.name.trim() === "" ? "Bộ mới" : look.name;
   const height = look.modelHeightCm;
   return (
-    <section className="card wlk-card lf" aria-label="Sửa bộ phối">
+    <Card as="section" className="wlk-card lf" aria-label="Sửa bộ phối">
       <div className="row-between">
         <h2 className="wrap-any">
           Bộ {p.n} · {name}
@@ -289,7 +289,7 @@ export function LookForm(p: LookFormProps) {
         <Step label="5. Thêm lựa chọn cho dịp này">
           <Categories {...p} set={set} />
           <div className="grid-f">
-            <label className="field">
+            <Label className="field">
               <span>Người mẫu cao (cm)</span>
               <Input
                 className="input num"
@@ -304,8 +304,8 @@ export function LookForm(p: LookFormProps) {
                 }}
               />
               <span className="hint">130–200</span>
-            </label>
-            <label className="field">
+            </Label>
+            <Label className="field">
               <span>Đang mặc size</span>
               <Input
                 className="input"
@@ -318,13 +318,13 @@ export function LookForm(p: LookFormProps) {
                 }}
               />
               <span className="hint">Tối đa 6 ký tự</span>
-            </label>
+            </Label>
           </div>
         </Step>
         <Step label={<>6. Thời gian hiện {optional}</>}>
           <Window look={look} set={set} />
         </Step>
       </fieldset>
-    </section>
+    </Card>
   );
 }

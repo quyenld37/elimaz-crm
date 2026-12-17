@@ -54,6 +54,8 @@ import {
   StatusChip,
   Switch,
   useConflict,
+  Card,
+  EmptyState,
 } from "../../ui";
 
 /** Cài đặt hãng trên web: chủ đề của tài khoản hãng, nên báo hiệu tài khoản đổi (bật, ẩn, đổi thứ tự) tải lại số. */
@@ -464,19 +466,21 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
       {settings.isError && <Notice tone="err">{errorMessage(settings.error)}</Notice>}
       {settings.isPending && <p className="muted">Đang tải…</p>}
       {data !== undefined && noActive && (
-        <div className="empty">
-          <h2>Chưa có tài khoản hãng nào hoạt động</h2>
-          <p className="muted">Website chưa có hãng để khách chọn. Thêm và kiểm tra tài khoản ở Kết nối vận chuyển.</p>
-          <Button variant="secondary" to="/settings/carriers">
-            Kết nối vận chuyển <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
-          </Button>
-        </div>
+        <EmptyState
+          title="Chưa có tài khoản hãng nào hoạt động"
+          text="Website chưa có hãng để khách chọn. Thêm và kiểm tra tài khoản ở Kết nối vận chuyển."
+          extra={
+            <Button variant="secondary" to="/settings/carriers">
+              Kết nối vận chuyển <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
+            </Button>
+          }
+        />
       )}
       {data !== undefined && !noActive && (
         <>
           <Readiness carrier={ready.carrier} fallback={ready.fallback} />
           <div className="wc-cols">
-            <div className="card webcar-card">
+            <Card className="webcar-card">
               <div className="row-between">
                 <div>
                   <h2>Hãng khách thấy</h2>
@@ -524,11 +528,11 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
                   nếu không khách không đặt được hàng trên website.
                 </Notice>
               )}
-            </div>
-            <div className="card webcar-card">
+            </Card>
+            <Card className="webcar-card">
               <h2>Khi khách đặt hàng</h2>
               {settingsForm}
-            </div>
+            </Card>
           </div>
         </>
       )}

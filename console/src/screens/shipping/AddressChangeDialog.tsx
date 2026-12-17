@@ -21,7 +21,7 @@ import { ProvinceField, WardField } from "../len-don/AddressFields";
 import type { AddressInput } from "../len-don/orderRules";
 import { DialogNotes } from "./dialogParts";
 import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
-import { Button, FormDialog, Input, StatusChip } from "../../ui";
+import { Button, FormDialog, Input, StatusChip, Card, Label } from "../../ui";
 import { shipmentCarrier } from "./CancelDialog";
 import { addressChangeKey, shipmentKey } from "./useShipment";
 import { AddressFeePreview } from "./AddressFeePreview";
@@ -92,7 +92,7 @@ export function AddressChangeDialog({ s, order: o, onClose }: { s: Shipment; ord
       busy={write.pending}
     >
       <p className="small muted wrap-any">{`Đang giao tới: ${addressLine(o)}`}</p>
-      <label className="field">
+      <Label className="field">
         <span>Địa chỉ mới *</span>
         <Input
           className="input"
@@ -103,7 +103,7 @@ export function AddressChangeDialog({ s, order: o, onClose }: { s: Shipment; ord
             setV({ ...v, line: e.target.value });
           }}
         />
-      </label>
+      </Label>
       <div className="grid-f">
         <ProvinceField label="Tỉnh *" value={v} onChange={setV} />
         <WardField value={v} onChange={setV} />
@@ -168,7 +168,7 @@ export function AddressChangeBox(props: { c: AddressChange; s: Shipment; orderId
   };
   const why = props.canShip ? null : TEXT_NO_SHIP_PERM;
   return (
-    <section className="card ship" aria-label="Đổi địa chỉ">
+    <Card as="section" className="ship" aria-label="Đổi địa chỉ">
       <div className="row-between">
         <h2>Đổi địa chỉ</h2>
         <StatusChip tone="attention">Chờ hãng nhận</StatusChip>
@@ -195,6 +195,6 @@ export function AddressChangeBox(props: { c: AddressChange; s: Shipment; orderId
         </div>
       )}
       {write.message !== null && <div className="box box-err small">{write.message}</div>}
-    </section>
+    </Card>
   );
 }

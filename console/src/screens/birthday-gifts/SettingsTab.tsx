@@ -4,7 +4,7 @@
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveBirthdaySettings, type BirthdaySettings, type SaveBirthdaySettingsRequest } from "../../api";
-import { Button, Checkbox, Input, isVersionConflict, useConflict } from "../../ui";
+import { Button, Checkbox, Input, isVersionConflict, useConflict, Card, Label } from "../../ui";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
@@ -47,12 +47,12 @@ function Preview({ s }: { s: Pick<BirthdaySettings, "amount" | "minOrder" | "day
     validTo: new Date(from + s.validDays * DAY_MS).toISOString(),
   });
   return (
-    <section className="card stack-sm">
+    <Card as="section" className="stack-sm">
       <h3>Khách thấy trên trang cảm ơn</h3>
       <p className="note-box">{thanksText(s)}</p>
       <h3>Tin nhắn gửi khách (mẫu)</h3>
       <p className="note-box bg-pre">{sample}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -98,7 +98,7 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
 
   return (
     <div className="cols">
-      <section className="card stack">
+      <Card as="section" className="stack">
         <Checkbox
           label={<b>Bật quà sinh nhật</b>}
           checked={cur.enabled}
@@ -112,7 +112,7 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
         </p>
         <div className="set-g">
           {FIELDS.map((f) => (
-            <label key={f.key} className="field">
+            <Label key={f.key} className="field">
               <span>{f.label}</span>
               <span className="unit">
                 <Input
@@ -132,7 +132,7 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
               ) : (
                 <span className="field-err">{errors[f.key]}</span>
               )}
-            </label>
+            </Label>
           ))}
         </div>
         <p className="small">
@@ -161,7 +161,7 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
             </Button>
           </div>
         )}
-      </section>
+      </Card>
       <aside className="stack">
         <Preview s={fields ?? o.data} />
         {save.message !== null && <div className="box box-err">{save.message}</div>}

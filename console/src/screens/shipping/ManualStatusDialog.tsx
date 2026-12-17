@@ -9,7 +9,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { reloadOrder } from "../don/orderData";
 import { parseMoney } from "../products/editRules";
-import { DateTimeInput, FormDialog, Input, Select } from "../../ui";
+import { DateTimeInput, FormDialog, Input, Select, Label } from "../../ui";
 import { DialogNotes } from "./dialogParts";
 import { MANUAL_TARGETS, STATUS_TEXT, fromVnLocal, toVnLocal, type ManualTarget } from "./shipmentRules";
 import { shipmentKey } from "./useShipment";
@@ -90,12 +90,12 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
         }}
         options={targets.map((t) => ({ value: t, label: STATUS_TEXT[t] }))}
       />
-      <label className="field">
+      <Label className="field">
         <span>Lúc *</span>
         <DateTimeInput className="input num" value={at} onChange={setAt} />
-      </label>
+      </Label>
       {to === "delivered" && (
-        <label className="field">
+        <Label className="field">
           <span>Tiền hãng đã thu</span>
           <Input
             className="input num"
@@ -106,9 +106,9 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
             }}
           />
           <span className="hint">Chỉ khi chọn Thành công</span>
-        </label>
+        </Label>
       )}
-      <label className="field">
+      <Label className="field">
         <span>Lý do *</span>
         <Input
           className="input"
@@ -118,7 +118,7 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
             setReason(e.target.value);
           }}
         />
-      </label>
+      </Label>
       <p className="hint">&quot;Đã hoàn về kho&quot; không chọn ở đây: chỉ khi kho bấm nhận hàng hoàn.</p>
       <DialogNotes why={null} message={write.message} />
     </FormDialog>

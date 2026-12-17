@@ -33,6 +33,7 @@ import {
   type StatusDomain,
   toast,
   type Tone,
+  Label,
 } from "../../ui";
 import { ApiError } from "../../app/errors";
 import { GalleryFields } from "./GalleryFields";
@@ -349,7 +350,7 @@ export function ComponentGallery() {
             setName("");
           }}
         >
-          <label>
+          <Label>
             Tên
             <Input
               className="ui-dlg-input block h-field w-full rounded-r border border-edge bg-paper px-3 text-base text-ink"
@@ -358,7 +359,7 @@ export function ComponentGallery() {
                 setName(e.target.value);
               }}
             />
-          </label>
+          </Label>
         </FormDialog>
         <Drawer
           open={drawer}

@@ -568,20 +568,6 @@ img.att-img {
   gap: 14px;
   align-items: center;
 }
-.cmp-tabs .tab {
-  min-height: 24px;
-  padding: 0 0 4px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  font: 500 12px/1 var(--font-body);
-  color: var(--muted);
-  cursor: pointer;
-}
-.cmp-tabs .tab[aria-selected="true"] {
-  color: var(--title);
-  border-bottom-color: var(--ink);
-}
 .cmp-tabs .win {
   margin-left: auto;
   font-size: 12px;

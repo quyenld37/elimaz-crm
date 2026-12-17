@@ -10,7 +10,7 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
 import { useCombo } from "./useCombo";
-import { Input } from "../../ui";
+import { Input, SuggestList, SuggestOption } from "../../ui";
 
 /** Số gợi ý tối đa. */
 export const VARIANT_LIMIT = 8;
@@ -99,16 +99,15 @@ export function VariantPicker({ onPick, inputRef, canReadStock }: VariantPickerP
         })}
       />
       {hits.length > 0 && (
-        <div className="sugg" role="listbox" id={listId} aria-label="Kết quả tìm sản phẩm" onMouseDown={nav.keepFocus}>
+        <SuggestList className="sugg" id={listId} label="Kết quả tìm sản phẩm" onMouseDown={nav.keepFocus}>
           {hits.map((h, i) => {
             const n = availableOf(h);
             return (
-              <div
+              <SuggestOption
                 key={h.variantId}
                 className="sugg-i"
-                role="option"
-                aria-selected={nav.active === i}
-                aria-disabled={!h.sellable}
+                selected={nav.active === i}
+                disabled={!h.sellable}
                 onClick={() => {
                   pick(i);
                 }}
@@ -125,10 +124,10 @@ export function VariantPicker({ onPick, inputRef, canReadStock }: VariantPickerP
                     {n === null ? formatMoney(h.price) : `${formatMoney(h.price)} · có thể bán ${String(n)}`}
                   </span>
                 )}
-              </div>
+              </SuggestOption>
             );
           })}
-        </div>
+        </SuggestList>
       )}
       {found.isError && open && <p className="field-err">Chưa tìm được sản phẩm. Thử lại sau ít giây.</p>}
     </div>

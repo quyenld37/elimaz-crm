@@ -6,7 +6,7 @@ import { CheckIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, useState } from "react";
 import type { LiveComment } from "../../api";
-import { Button, cn, EmptyState, Notice, ShadButton, ShadToggle, StatusChip } from "../../ui";
+import { Button, cn, EmptyState, Notice, ShadButton, ShadToggle, StatusChip, AvatarMark } from "../../ui";
 import { clockTime, unseenCount } from "./liveRules";
 import type { LiveFilters } from "./useLiveComments";
 
@@ -41,9 +41,7 @@ function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSel
         onSelect(c);
       }}
     >
-      <span className="avatar" aria-hidden="true">
-        {c.customer.name.trim().charAt(0).toUpperCase()}
-      </span>
+      <AvatarMark className="avatar">{c.customer.name.trim().charAt(0).toUpperCase()}</AvatarMark>
       <span className="lc-n ellip">{c.customer.name}</span>
       <span className="lc-t">{clockTime(c.sentAt)}</span>
       <span className="lc-x">{c.text}</span>

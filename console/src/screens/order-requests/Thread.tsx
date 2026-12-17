@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { replyOrderRequest, type OrderRequest, type ReplyOrderRequestRequest } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, Notice, RadioGroup, StatusChip, Textarea } from "../../ui";
+import { Button, Notice, RadioGroup, StatusChip, Textarea, Card, Label } from "../../ui";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
 import { headers, reloadRequests } from "./requestData";
@@ -75,7 +75,7 @@ function ReplyBox({ r, busy, onPending }: { r: OrderRequest; busy: boolean; onPe
   };
   return (
     <div className="stack-sm">
-      <label className="field">
+      <Label className="field">
         <span>Viết tin</span>
         <Textarea
           className="input"
@@ -87,7 +87,7 @@ function ReplyBox({ r, busy, onPending }: { r: OrderRequest; busy: boolean; onPe
             setText(e.target.value);
           }}
         />
-      </label>
+      </Label>
       <div className="row-between">
         <RadioGroup
           legend="Ai thấy tin này"
@@ -130,13 +130,13 @@ function ReplyBox({ r, busy, onPending }: { r: OrderRequest; busy: boolean; onPe
 /** Thẻ "Trao đổi với khách"; canWrite false (chỉ xem hay yêu cầu đã đóng) → không có ô viết tin. */
 export function Thread(o: { r: OrderRequest; canWrite: boolean; busy: boolean; onPending: (p: boolean) => void }) {
   return (
-    <section className="card">
+    <Card as="section">
       <div className="row-between">
         <h2>Trao đổi với khách</h2>
         <span className="small muted">Mới nhất ở dưới</span>
       </div>
       <Messages r={o.r} />
       {o.canWrite && <ReplyBox r={o.r} busy={o.busy} onPending={o.onPending} />}
-    </section>
+    </Card>
   );
 }

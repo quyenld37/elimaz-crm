@@ -7,7 +7,7 @@ import { useState } from "react";
 import { cancelOrder, cancelShipment, type Order, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Checkbox, FormDialog, RadioGroup, Textarea } from "../../ui";
+import { Checkbox, FormDialog, RadioGroup, Textarea, Label } from "../../ui";
 import { DialogNotes } from "./dialogParts";
 import { carrierName } from "./QuoteTable";
 import { afterShipmentWrite } from "./useShipment";
@@ -120,7 +120,7 @@ export function CancelDialog(props: {
           { value: "replace", label: "Đổi hãng khác (giữ đơn)", disabled: !props.canReplace },
         ]}
       />
-      <label className="field">
+      <Label className="field">
         <span>Lý do *</span>
         <Textarea
           className="input ship-note"
@@ -130,7 +130,7 @@ export function CancelDialog(props: {
             setReason(e.target.value);
           }}
         />
-      </label>
+      </Label>
       {needsCheck && (
         <Checkbox
           label={`Đã tra trang ${carrier}: hãng không có vận đơn này`}

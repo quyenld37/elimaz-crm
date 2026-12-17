@@ -2,7 +2,7 @@
 // bật lại. Thứ tự là thứ tự trong ô chọn khi lên đơn. Nguồn hệ thống (có key, ví dụ website) không có nút Tắt theo
 // mockup; nguồn đã tắt đứng cuối, chỉ có Bật lại. Đổi vị trí: mỗi nguồn đổi chỗ là một PATCH riêng có version (API
 // không có lệnh sắp xếp cả danh sách); lỗi giữa chừng thì dừng, báo và đọc lại danh sách.
-import { Button, Input, ShadButton, Stack } from "../../ui";
+import { Button, Input, ShadButton, Stack, Card } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -120,7 +120,7 @@ export function TrafficSources() {
   const shownErr = err !== null && !isTaken(err);
 
   return (
-    <div className="card">
+    <Card>
       <div className="row-between">
         <h2>Nguồn đơn</h2>
         <span className="small muted">Thứ tự trong ô chọn khi lên đơn</span>
@@ -277,6 +277,6 @@ export function TrafficSources() {
           />
         )}
       </Stack>
-    </div>
+    </Card>
   );
 }

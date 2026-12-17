@@ -31,7 +31,7 @@ import {
 } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
 import { Block, Cnt, DeleteDialog, useBlock } from "./settingsKit";
-import { Button, DataTable, Input, Notice, SearchField, Select, ShadButton, Textarea } from "../../ui";
+import { Button, DataTable, Input, Notice, SearchField, Select, ShadButton, Textarea, Card, Label } from "../../ui";
 
 const EMPTY: ReplyTemplate = { id: "", shortcut: "", title: "", body: "", quickReplies: [], version: 0, createdAt: "" };
 
@@ -181,7 +181,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
         }
       >
         <div className="grid-f">
-          <label className="field">
+          <Label className="field">
             <span>Phím tắt *</span>
             <Input
               {...input("shortcut")}
@@ -195,7 +195,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             ) : (
               <span className="field-err">{errs.shortcut}</span>
             )}
-          </label>
+          </Label>
           <Select
             label="Áp cho Page"
             disabled={!canEdit}
@@ -218,7 +218,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             ]}
           />
         </div>
-        <label className="field">
+        <Label className="field">
           <span>Tên mẫu *</span>
           <Input
             {...input("title")}
@@ -228,8 +228,8 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             }}
           />
           {errs.title !== undefined && <span className="field-err">{errs.title}</span>}
-        </label>
-        <label className="field">
+        </Label>
+        <Label className="field">
           <span>
             Nội dung * <Cnt text={cnt.text} over={cnt.over} />
           </span>
@@ -242,7 +242,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             }}
           />
           {errs.body !== undefined && <span className="field-err">{errs.body}</span>}
-        </label>
+        </Label>
         <div className="field">
           <span>Bấm để chèn biến vào chỗ con trỏ</span>
           <div className="qrs">
@@ -307,7 +307,7 @@ export function TemplatesPage() {
   return (
     <SettingsShell>
       <div className={editing === null ? "cfg" : "set-split set-split-tpl"}>
-        <section className="card">
+        <Card as="section">
           <div className="row-between">
             <h2>Mẫu trả lời</h2>
             {canCreate && (
@@ -382,7 +382,7 @@ export function TemplatesPage() {
               },
             ]}
           />
-        </section>
+        </Card>
         {editing !== null && (
           <div className="set-edit">
             <TemplateEditor

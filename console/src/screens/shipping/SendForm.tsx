@@ -4,7 +4,7 @@
 // phải so phí lại.
 import type { CarrierOptions, Order } from "../../api";
 import { moneyInput, parseMoney } from "../products/editRules";
-import { Input, Select, Textarea } from "../../ui";
+import { Input, Select, Textarea, Label } from "../../ui";
 import { HANDOVER_OPTIONS } from "../carriers/carrierRules";
 
 export interface ParcelForm {
@@ -105,7 +105,7 @@ export function ParcelFields(props: {
   return (
     <>
       <div className="grid-f ship-opts">
-        <label className="field">
+        <Label className="field">
           <span>Cân nặng</span>
           <span className="unit">
             <Input
@@ -124,8 +124,8 @@ export function ParcelFields(props: {
           <span className="hint">
             {h === null ? "Bỏ trống: theo cài đặt" : `${String(h.items)} món × ${String(h.perItem)} g`}
           </span>
-        </label>
-        <label className="field">
+        </Label>
+        <Label className="field">
           <span>Khai giá</span>
           <Input
             className="input num"
@@ -136,7 +136,7 @@ export function ParcelFields(props: {
               set({ declared: e.target.value });
             }}
           />
-        </label>
+        </Label>
         <Select
           label="Cho xem hàng"
           disabled={disabled}
@@ -147,7 +147,7 @@ export function ParcelFields(props: {
           }}
           options={[{ value: "none", label: "Không cho xem" }]}
         />
-        <label className="field">
+        <Label className="field">
           <span>Thu phí khi khách từ chối</span>
           <Input
             className="input num"
@@ -159,7 +159,7 @@ export function ParcelFields(props: {
               set({ feeOnRefuse: e.target.value });
             }}
           />
-        </label>
+        </Label>
         <Select
           label="Giao hàng cho hãng"
           hint="SPX: không chọn thì hãng tới kho lấy."
@@ -186,7 +186,7 @@ export function ParcelFields(props: {
           ]}
         />
       </div>
-      <label className="field">
+      <Label className="field">
         <span>Ghi chú cho hãng</span>
         <Textarea
           className="input ship-note"
@@ -202,7 +202,7 @@ export function ParcelFields(props: {
             ? "Hãng in trên nhãn; không ghi thông tin nội bộ."
             : `Hãng in trên nhãn; không ghi thông tin nội bộ. Ghi chú hãng của đơn: "${props.orderNote}" — chỉ gửi khi chép vào ô này.`}
         </span>
-      </label>
+      </Label>
       {own && (
         <div className="box box-info small">
           Đã điền tùy chọn gửi: CRM gửi đúng các ô trên, không dùng tùy chọn mặc định của tài khoản hãng (bên trả phí,
@@ -231,7 +231,7 @@ export function ManualFields(props: {
       <p className="small">
         <b>{props.accountName}.</b> {`Tạo vận đơn trên trang ${carrier}, rồi dán mã vào đây.`}
       </p>
-      <label className="field">
+      <Label className="field">
         <span>{`Mã vận đơn của ${carrier} *`}</span>
         <Input
           className="input num"
@@ -242,8 +242,8 @@ export function ManualFields(props: {
             onChange({ ...f, code: e.target.value });
           }}
         />
-      </label>
-      <label className="field">
+      </Label>
+      <Label className="field">
         <span>{`Phí ${carrier} báo`}</span>
         <Input
           className="input num"
@@ -254,7 +254,7 @@ export function ManualFields(props: {
             onChange({ ...f, fee: e.target.value });
           }}
         />
-      </label>
+      </Label>
       <p className="hint">Mã đã gắn với vận đơn khác của cùng hãng thì CRM báo lỗi, không lưu: kiểm lại mã.</p>
     </>
   );

@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import { listRefundObligations, type Order, type RefundObligation } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Button, Notice, StatusChip, type Tone } from "../../ui";
+import { Button, Notice, StatusChip, type Tone, Card } from "../../ui";
 import { reloadOrder, usePerms } from "../don/orderData";
 import { formatMoney } from "../products/productRules";
 import { paymentsKey } from "./PaymentsBox";
@@ -84,10 +84,10 @@ export function OrderRefundsCard({ order: o }: { order: Order }) {
   if (list.isPending) return null;
   if (list.isError && list.data === undefined) {
     return (
-      <section className="card" aria-label="Nghĩa vụ hoàn">
+      <Card as="section" aria-label="Nghĩa vụ hoàn">
         <h2>Nghĩa vụ hoàn</h2>
         <Notice tone="err">{errorMessage(list.error)}</Notice>
-      </section>
+      </Card>
     );
   }
   const items = list.data.items;
@@ -105,7 +105,7 @@ export function OrderRefundsCard({ order: o }: { order: Order }) {
     setOpen(null);
   };
   return (
-    <section className="card stack-sm" aria-label="Nghĩa vụ hoàn">
+    <Card as="section" className="stack-sm" aria-label="Nghĩa vụ hoàn">
       {items.map((ob) => (
         <Obligation
           key={ob.id}
@@ -137,6 +137,6 @@ export function OrderRefundsCard({ order: o }: { order: Order }) {
       </p>
       {open?.kind === "pay" && <PayRefundDialog ob={open.ob} onClose={close} onDone={done} />}
       {open?.kind === "waive" && <WaiveRefundDialog ob={open.ob} onClose={close} onDone={done} />}
-    </section>
+    </Card>
   );
 }

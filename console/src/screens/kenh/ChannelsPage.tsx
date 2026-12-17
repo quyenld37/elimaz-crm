@@ -32,6 +32,7 @@ import {
   StatusChip,
   Switch,
   statusTone,
+  Card,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { ConfirmDialog } from "./settingsKit";
@@ -664,7 +665,7 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
         }}
       >
         {(d) => (
-          <div className="card chlist">
+          <Card className="chlist">
             {d.items.map((a) => (
               <ChannelRow
                 key={a.id}
@@ -678,7 +679,7 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
                 onReconnect={a.channel === "zalo" ? connectZalo : connectNow}
               />
             ))}
-          </div>
+          </Card>
         )}
       </PageState>
       {children}

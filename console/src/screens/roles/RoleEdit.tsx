@@ -8,7 +8,19 @@ import { archiveRole, createRole, listStaff, updateRole, type Grant, type Permis
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
-import { ActionBar, Button, Dialog, Input, NotFoundState, Notice, PageHeader, Stack, StatusChip } from "../../ui";
+import {
+  ActionBar,
+  Button,
+  Dialog,
+  Input,
+  NotFoundState,
+  Notice,
+  PageHeader,
+  Stack,
+  StatusChip,
+  Card,
+  Label,
+} from "../../ui";
 import { RefusalBox, STAFF_KEY } from "../staff/staffData";
 import { PermPicker } from "./PermPicker";
 import { ROLES_KEY, useRoleData } from "./roleData";
@@ -68,9 +80,9 @@ function RoleView({ role, catalog }: { role: Role; catalog: readonly PermissionI
     <Stack gap="lg">
       <PageHeader title={role.name} crumbs={crumbs(role.name)} status={<StatusChip tone="off">Chỉ xem</StatusChip>} />
       <Notice tone="info">{owner ? TEXT_OWNER_INFO : TEXT_ARCHIVED_INFO}</Notice>
-      <section className="card" aria-label="Quyền của vai trò">
+      <Card as="section" aria-label="Quyền của vai trò">
         <PermPicker catalog={catalog} selected={has} actor={[]} editable={false} />
-      </section>
+      </Card>
     </Stack>
   );
 }
@@ -182,10 +194,10 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
         crumbs={crumbs(base === null ? "Tạo vai trò" : base.name)}
         meta={base === null ? undefined : `${roleKind(base)} · ${String(base.holderCount)} người đang giữ`}
       />
-      <section className="card" aria-label={title}>
+      <Card as="section" aria-label={title}>
         <Stack gap="md">
           <div className="field">
-            <label htmlFor={nameId}>Tên vai trò *</label>
+            <Label htmlFor={nameId}>Tên vai trò *</Label>
             <Input
               id={nameId}
               className="input"
@@ -234,7 +246,7 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
             </Button>
           </ActionBar>
         </Stack>
-      </section>
+      </Card>
       <Dialog
         open={blockedArchive && base !== null}
         title="Không lưu trữ được vai trò này"

@@ -2,7 +2,7 @@
 // (`disabledReason`), không chỉ chuyển xám; nút đang chạy giữ nguyên bề rộng và không bấm lại được.
 import { cn } from "./cn";
 import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { buttonVariants as shadcnButton } from "@/components/ui/button";
+import { Button as ShadButton, buttonVariants as shadcnButton } from "@/components/ui/button";
 import { Spinner as ShadSpinner } from "@/components/ui/spinner";
 import { Link } from "react-router";
 
@@ -57,12 +57,12 @@ const SIZE = {
   sm: "h-auto min-h-tap gap-1 px-2.75 text-small",
 } as const;
 
-function buttonClass(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
+/** Lớp CRM thêm trên Button của shadcn (không gồm lớp gốc của shadcn). */
+function extraClass(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
   return cn(
     "ui-btn",
     `ui-btn-${variant}`,
     size === "sm" && "ui-btn-sm",
-    shadcnButton({ variant: VARIANT[variant], size: size === "sm" ? "sm" : "default" }),
     BASE,
     SIZE[size],
     LOOK[variant],
@@ -70,13 +70,21 @@ function buttonClass(variant: ButtonVariant, size: "md" | "sm", loading: boolean
   );
 }
 
+function buttonClass(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
+  return shadcnButton({
+    variant: VARIANT[variant],
+    size: size === "sm" ? "sm" : "default",
+    className: extraClass(variant, size, loading),
+  });
+}
+
+function shadSize(size: "md" | "sm"): "sm" | "default" {
+  return size === "sm" ? "sm" : "default";
+}
+
 /** Lớp của nút theo biến thể, cho phần tử tự dựng trông như nút (nút mở menu). */
 export function classesOf(variant: ButtonVariant, size: "md" | "sm" = "md"): string {
   return buttonClass(variant, size, false);
-}
-
-function classes(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
-  return buttonClass(variant, size, loading);
 }
 
 export function Button({
@@ -107,36 +115,41 @@ export function Button({
   );
   if (to !== undefined && !blocked) {
     return (
-      <Link className={classes(variant, size, false)} to={to} aria-label={rest["aria-label"]}>
-        {body}
-      </Link>
+      <ShadButton asChild variant={VARIANT[variant]} size={shadSize(size)} className={extraClass(variant, size, false)}>
+        <Link to={to} aria-label={rest["aria-label"]}>
+          {body}
+        </Link>
+      </ShadButton>
     );
   }
   if (href !== undefined && !blocked) {
     return (
-      <a
-        className={classes(variant, size, false)}
-        href={href}
-        target={target}
-        rel={target === "_blank" ? "noreferrer noopener" : undefined}
-        download={download}
-        aria-label={rest["aria-label"]}
-      >
-        {body}
-      </a>
+      <ShadButton asChild variant={VARIANT[variant]} size={shadSize(size)} className={extraClass(variant, size, false)}>
+        <a
+          href={href}
+          target={target}
+          rel={target === "_blank" ? "noreferrer noopener" : undefined}
+          download={download}
+          aria-label={rest["aria-label"]}
+        >
+          {body}
+        </a>
+      </ShadButton>
     );
   }
   const button = (
-    <button
+    <ShadButton
       {...rest}
       type={type}
-      className={classes(variant, size, loading)}
+      variant={VARIANT[variant]}
+      size={shadSize(size)}
+      className={extraClass(variant, size, loading)}
       disabled={blocked}
       aria-busy={loading ? true : undefined}
       aria-describedby={disabledReason !== undefined ? whyId : rest["aria-describedby"]}
     >
       {body}
-    </button>
+    </ShadButton>
   );
   if (disabledReason === undefined) return button;
   return (

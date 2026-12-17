@@ -20,6 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import { RowActions, type ActionMenuItem } from "./ActionMenu";
+import { Button as ShadButton } from "@/components/ui/button";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
 import { Pager } from "./Pager";
@@ -520,9 +521,9 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                     aria-sort={active ? (active.dir === "asc" ? "ascending" : "descending") : undefined}
                   >
                     {c.sortable === true ? (
-                      <button
-                        type="button"
-                        className="ui-dt-sort cursor-pointer border-0 bg-transparent p-0 [font:inherit] text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-label"
+                      <ShadButton
+                        variant="ghost"
+                        className="ui-dt-sort h-auto gap-0 rounded-none border-0 p-0 [font:inherit] text-title hover:bg-transparent hover:text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 active:not-aria-[haspopup]:translate-y-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:text-label disabled:opacity-100"
                         disabled={locked}
                         onClick={() => {
                           p.onSort?.(c.key);
@@ -538,7 +539,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                             )}
                           </span>
                         )}
-                      </button>
+                      </ShadButton>
                     ) : (
                       c.header
                     )}

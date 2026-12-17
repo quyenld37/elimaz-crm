@@ -19,6 +19,8 @@ import {
   ShadRadioGroup,
   ShadRadioGroupItem,
   Stack,
+  Card,
+  Label,
 } from "../../ui";
 import { RefusalBox, STAFF_KEY, usePermissionKinds, useStaffData } from "./staffData";
 import {
@@ -165,7 +167,7 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
         crumbs={CRUMBS}
         meta={actorLine === null ? undefined : `Người sửa: ${actorLine}`}
       />
-      <section className="card" aria-label="Vai trò và phạm vi">
+      <Card as="section" aria-label="Vai trò và phạm vi">
         <Stack gap="md">
           <div>
             {draft.length === 0 && <p className="small muted">Chưa có vai trò nào.</p>}
@@ -204,11 +206,11 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
                 const off = !canGrantSomewhere(r, scopes, actorGrants, kinds);
                 const on = pick === r.key;
                 return (
-                  <label key={r.key} className={off ? "role-opt is-off" : on ? "role-opt is-on" : "role-opt"}>
+                  <Label key={r.key} className={off ? "role-opt is-off" : on ? "role-opt is-on" : "role-opt"}>
                     <ShadRadioGroupItem value={r.key} disabled={off} />
                     <b>{roleName(r.key, roles)}</b>
                     {off ? <span className="why">{TEXT_CANNOT_GRANT}</span> : <span className="d">{roleHint(r)}</span>}
-                  </label>
+                  </Label>
                 );
               })}
             </ShadRadioGroup>
@@ -236,7 +238,7 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
             </Button>
           </ActionBar>
         </Stack>
-      </section>
+      </Card>
     </Stack>
   );
 }

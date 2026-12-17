@@ -7,6 +7,7 @@
 //   → câu "Không đủ hàng: còn N" ở hộp lỗi và ở đúng dòng, phiếu vẫn nháp.
 // - Tên mã hàng của dòng: API phiếu chỉ trả variantId, nên lấy từ kết quả tìm khi thêm dòng và từ số dư của kho
 //   (listBalances, cũng cho cột "Có thể bán").
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -48,6 +49,10 @@ import {
   Stack,
   StatusChip,
   statusTone,
+  Card,
+  Label,
+  SuggestList,
+  SuggestOption,
 } from "../../ui";
 import { DOCS_PATH, NEW_DOC } from "./DocumentList";
 import { SupplierPicker } from "./SupplierPicker";
@@ -274,7 +279,7 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
         status={<StatusChip tone={statusTone("stockDocument", "draft")}>Nháp</StatusChip>}
         meta="Chưa lưu. Loại, kho, nhà cung cấp chọn được tới lần lưu đầu."
       />
-      <div className="card">
+      <Card>
         <Stack gap="lg">
           {warehouses.isError && <Notice tone="err">{errorMessage(warehouses.error)}</Notice>}
           {noAdjustWarehouse && <p className="reason">{TEXT_NO_ADJUST_WAREHOUSE}</p>}
@@ -289,7 +294,7 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
             />
             <WarehouseField warehouses={list} value={wh?.id ?? ""} onChange={setPicked} />
             {hasSupplier(kind) && <SupplierPicker value={supplier} onChange={setSupplier} canCreate={canSupplier} />}
-            <label className="field">
+            <Label className="field">
               <span>Ghi chú</span>
               <Input
                 className="input"
@@ -299,7 +304,7 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
                   setNote(e.target.value);
                 }}
               />
-            </label>
+            </Label>
           </div>
 
           <LinesEditor
@@ -321,7 +326,7 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
             </div>
           </Stack>
         </Stack>
-      </div>
+      </Card>
     </Stack>
   );
 }
@@ -533,7 +538,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
         status={<StatusChip tone={statusTone("stockDocument", doc.status)}>{STATUS_LABEL[doc.status]}</StatusChip>}
         meta={<span className="wrap-any">{sub}</span>}
       />
-      <div className="card">
+      <Card>
         <Stack gap="lg">
           <dl className="grid-f doc-info">
             {hasSupplier(doc.kind) && (
@@ -627,7 +632,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
             )}
           </Stack>
         </Stack>
-      </div>
+      </Card>
 
       {dialog === "post" && (
         <ConfirmDialog
@@ -802,7 +807,7 @@ function LinesEditor(p: {
             p.onChange(stepQty(p.lines, l.variantId, -1, p.kind));
           }}
         >
-          −
+          <MinusIcon aria-hidden="true" />
         </ShadButton>
         <Input
           className={err !== null ? "input is-err" : "input"}
@@ -824,7 +829,7 @@ function LinesEditor(p: {
             p.onChange(stepQty(p.lines, l.variantId, 1, p.kind));
           }}
         >
-          +
+          <PlusIcon aria-hidden="true" />
         </ShadButton>
       </span>
     );
@@ -1010,7 +1015,7 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
 
   return (
     <div className="field combo">
-      <label htmlFor="scan">Thêm dòng</label>
+      <Label htmlFor="scan">Thêm dòng</Label>
       <Input
         id="scan"
         className="input is-search num"
@@ -1026,23 +1031,20 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
         onKeyDown={(e) => void onKey(e)}
       />
       {options.length > 0 && (
-        <div className="combo-list" role="listbox" aria-label="Mã hàng khớp">
+        <SuggestList className="combo-list" label="Mã hàng khớp">
           {options.map((h) => (
-            <ShadButton
-              variant="ghost"
+            <SuggestOption
               key={h.variantId}
-              type="button"
-              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent combo-opt"
-              role="option"
-              aria-selected={false}
+              className="combo-opt"
+              selected={false}
               onClick={() => {
                 pick(h);
               }}
             >
               {`${h.sku} · ${h.productName} · ${h.color} · ${h.size}`}
-            </ShadButton>
+            </SuggestOption>
           ))}
-        </div>
+        </SuggestList>
       )}
       <span className={hint === null ? "hint" : "field-err"}>
         {hint ?? "Gõ xong bấm Enter. Máy quét dạng bàn phím: quét cùng mã nhiều lần thì số lượng cộng thêm 1."}

@@ -6,7 +6,7 @@ import { getSalesBestSellers, type SalesBestSellerRow } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Link } from "react-router";
-import { EmptyState, ErrorState, LoadingState, ProductThumb } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, ProductThumb, Card } from "../../ui";
 import { coverPicture } from "../products/productRules";
 import { shortMoney } from "./HourChart";
 import { count, dayLabel, vnd } from "./format";
@@ -39,7 +39,7 @@ export function TopSellers({ day, today }: Props) {
   const href = `/bao-cao/ban-chay?ky=custom&tu=${day}&den=${day}&xem=product`;
 
   return (
-    <section className="card stack-sm dash-card" aria-label={title}>
+    <Card as="section" className="stack-sm dash-card" aria-label={title}>
       <div className="row-between">
         <h3>{title}</h3>
         <Link to={href}>Xem báo cáo</Link>
@@ -67,7 +67,7 @@ export function TopSellers({ day, today }: Props) {
           ))}
         </ol>
       )}
-    </section>
+    </Card>
   );
 }
 

@@ -2,7 +2,7 @@
 // HV11; làm lại theo mockup nhom-san-pham-kho mục 9, Task 641). Mã tham chiếu gõ tay (chuẩn hóa: bỏ khoảng trắng, viết
 // hoa), quét từng món, mỗi dòng một tình trạng (Bán lại được / Hỏng), ghi chú ≤ 500 chỉ nằm trong phiếu. Nhập kho = tồn
 // tăng ngay; hỏi lại trước khi nhập (S16); mỗi kiện một lần (409 → lần nhập cũ).
-import { XIcon } from "lucide-react";
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -30,6 +30,7 @@ import {
   Segmented,
   Select,
   TextField,
+  Label,
 } from "../../../ui";
 import { canAt, matchHit } from "../stocktakeRules";
 import { ConfirmFooter } from "../m7Parts";
@@ -190,7 +191,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
         </div>
 
         <div className="m7-scanbox">
-          <label htmlFor={scanId}>Quét hoặc gõ SKU để thêm món</label>
+          <Label htmlFor={scanId}>Quét hoặc gõ SKU để thêm món</Label>
           <Input
             id={scanId}
             className="stk-scan"
@@ -228,7 +229,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                         patch(l.id, { qty: l.qty - 1 });
                       }}
                     >
-                      −
+                      <MinusIcon aria-hidden="true" />
                     </Button>
                     <Input
                       className="stk-qty"
@@ -248,7 +249,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                         patch(l.id, { qty: l.qty + 1 });
                       }}
                     >
-                      +
+                      <PlusIcon aria-hidden="true" />
                     </Button>
                   </span>
                   <Segmented

@@ -13,7 +13,7 @@
   gap: var(--space-lg);
   min-width: 0;
 }
-.wbn .wbn-main > section[aria-label="Xem trước"] {
+.wbn .wbn-main > [aria-label="Xem trước"] {
   position: sticky;
   top: var(--space-md);
   z-index: 1;

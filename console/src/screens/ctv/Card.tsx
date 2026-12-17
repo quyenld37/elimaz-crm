@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { Stack } from "../../ui";
+import { Stack, Card as UiCard } from "../../ui";
 import "./ctv.css";
 
 /** Khối có tiêu đề (thẻ trắng viền nhạt): mọi khối của màn CTV dùng chung một khuôn. */
 export function Card({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card" aria-label={title}>
+    <UiCard as="section" aria-label={title}>
       <Stack gap="md">
         <div className="row-between">
           <h2>{title}</h2>
@@ -13,6 +13,6 @@ export function Card({ title, actions, children }: { title: string; actions?: Re
         </div>
         {children}
       </Stack>
-    </section>
+    </UiCard>
   );
 }

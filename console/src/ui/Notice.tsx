@@ -1,7 +1,8 @@
 // Thông báo trong trang và băng đầu trang (Task 562, mockup bộ component mục 5). Hộp (Notice) cho một việc ở trong
 // trang; băng (Banner) chỉ cho tình trạng cả hệ thống (mạng, kênh hỏng, bảo trì), không dùng cho lỗi một thao tác.
 import { Alert } from "@/components/ui/alert";
-import { classesOf } from "./Button";
+import { Button as ShadButton } from "@/components/ui/button";
+import { Button } from "./Button";
 import { cn } from "./cn";
 import type { ReactNode } from "react";
 
@@ -62,14 +63,14 @@ export function Notice({
       {(action !== undefined || secondaryAction !== undefined) && (
         <div className="ui-notice-acts flex flex-wrap items-center gap-1 wrap-normal max-md:col-start-2">
           {action !== undefined && (
-            <button type="button" className={classesOf("secondary", "sm")} onClick={action.onClick}>
+            <Button size="sm" onClick={action.onClick}>
               {action.label}
-            </button>
+            </Button>
           )}
           {secondaryAction !== undefined && (
-            <button type="button" className={classesOf("text", "sm")} onClick={secondaryAction.onClick}>
+            <Button variant="text" size="sm" onClick={secondaryAction.onClick}>
               {secondaryAction.label}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -86,13 +87,14 @@ export function Banner({ children, action }: { children: ReactNode; action?: Not
     >
       <span>{children}</span>
       {action !== undefined && (
-        <button
-          type="button"
-          className={cn(classesOf("text", "sm"), "ui-banner-act text-paper")}
+        <ShadButton
+          variant="link"
+          size="sm"
+          className="ui-banner-act h-auto min-h-tap px-1.5 font-semibold text-paper underline underline-offset-3"
           onClick={action.onClick}
         >
           {action.label}
-        </button>
+        </ShadButton>
       )}
     </Alert>
   );

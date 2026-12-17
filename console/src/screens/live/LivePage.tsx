@@ -15,7 +15,18 @@ import {
 import { unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Button, Count, EmptyState, ErrorState, LoadingState, Notice, PageHeader, Stack, StatusChip } from "../../ui";
+import {
+  Button,
+  Count,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Stack,
+  StatusChip,
+  Card,
+} from "../../ui";
 import { ClaimPanel, PENDING_KEY } from "./ClaimPanel";
 import { LiveCommentList } from "./LiveCommentList";
 import { elapsedText, hourMinute, nextUnhandled, recentCount, sessionTitle, startOfTodayVN } from "./liveRules";
@@ -80,7 +91,7 @@ function SessionStats({ s, now, recent }: { s: LiveSession; now: number; recent?
     const meta = s.metaCommentCount;
     const missing = meta === undefined ? 0 : meta - s.receivedCount;
     return (
-      <section className="card lv-card" aria-label="Số liệu phiên">
+      <Card as="section" className="lv-card" aria-label="Số liệu phiên">
         <div className="lv-card-h">
           <h2 className="wrap-any">{sessionTitle(s)}</h2>
           <StatusChip tone="off">
@@ -113,7 +124,7 @@ function SessionStats({ s, now, recent }: { s: LiveSession; now: number; recent?
             thể không đọc được.
           </Notice>
         )}
-      </section>
+      </Card>
     );
   }
   return (

@@ -240,3 +240,24 @@
   background-color: var(--scrim);
   backdrop-filter: none;
 }
+
+/* Thanh Bar đang chạy chưa biết phần trăm (ui/Display Bar): Tailwind không có sẵn chuyển động qua lại này, nên viết
+   @keyframes riêng. Chuyển động thắng style transform của Radix Progress. */
+.ui-bar-busy > [data-slot="progress-indicator"] {
+  width: 35%;
+  animation: ui-bar-busy 1.6s ease-in-out infinite alternate;
+}
+@keyframes ui-bar-busy {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(186%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-bar-busy > [data-slot="progress-indicator"] {
+    animation: none;
+    transform: none;
+  }
+}

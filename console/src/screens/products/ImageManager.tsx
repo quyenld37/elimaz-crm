@@ -28,7 +28,7 @@ import { useWriteAction, type WriteResult } from "../../app/idempotency";
 import { colorChoices, IMAGE_ACCEPT, moveTo, replaceOrder } from "./imageRules";
 import { coverPicture } from "./productRules";
 import type { Replace, UploadItem, Uploads } from "./useUpload";
-import { Button, Notice, Select, ShadButton } from "../../ui";
+import { Button, Notice, Select, ShadButton, Card } from "../../ui";
 
 export const TEXT_IMAGE_CONFLICT = "Mẫu đã thay đổi, tải lại.";
 const TEXT_ALREADY_ATTACHED = "Ảnh này đã có trong mẫu. Tải lại trang để thấy.";
@@ -319,7 +319,7 @@ export function ImageManager(props: ImageManagerProps) {
   const sel = found < 0 ? 0 : found;
   const current = images[sel];
   return (
-    <div className="card p-images">
+    <Card className="p-images">
       <div className="row-between">
         <h2>Ảnh</h2>
         <span className="small muted">{n} ảnh</span>
@@ -537,7 +537,7 @@ export function ImageManager(props: ImageManagerProps) {
           </Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

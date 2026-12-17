@@ -121,6 +121,18 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
   tìm, nút đóng hộp thoại, nút quay lại hội thoại đổi từ thẻ tự viết sang Button shadcn. Giữ: ký tự trong câu chữ
   ("Cài đặt › Vai trò"), dấu ▲▼ trong số liệu báo cáo, chữ i/✓/! trong huy hiệu của Notice (mockup). Test đổi tên nút
   theo (bỏ ký tự khỏi tên đọc được).
+- Đợt 8 (chủ shop 17/12: "rà soát và thay thế hết bằng component shadcn"): khung `.card` (112 chỗ) → `ui/Card` (Card
+  shadcn); mọi `<label>` trong màn (80) → `ui/Label` (Label shadcn); ô chữ cái đầu → `AvatarMark` (Avatar shadcn); chip,
+  tag → `Chip`, `Tag` (Badge shadcn); khung trống tự viết → `EmptyState`/`EmptyNote` (Empty shadcn), cả trang 404 và
+  "Không có quyền"; thanh tiến độ, thanh so sánh → `Bar` (Progress shadcn); `<details>` → Collapsible shadcn; tab tự
+  viết → `ui/Tabs` (Tabs shadcn, thêm cỡ sm); nhóm nút chọn của Cài đặt kênh → `Segmented`; phím tắt → Kbd shadcn (mới
+  cài `npx shadcn add kbd`); icon menu tự vẽ → lucide; ui `Button` dựng thẳng trên `Button` shadcn (asChild cho liên
+  kết); nút còn tự viết trong ui (xóa chip, khoảng ngày nhanh, sắp xếp cột, ô số tổng quan, nút của Notice/Banner) →
+  Button shadcn; ô ngày dùng Input shadcn. Thanh "Đang gửi" của vận đơn đổi từ đoạn 40% đứng yên sang đoạn chạy qua
+  lại (đang chạy chưa biết phần trăm).
+  Cùng đợt: 8 danh sách gợi ý (tìm khách, sản phẩm, xã/phường, nhà cung cấp, nhãn, mẫu trả lời, tài khoản kênh, mã
+  hàng phiếu kho) → `SuggestList`/`SuggestOption` (ItemGroup/Item shadcn), bàn phím giữ nguyên. Còn tự viết: 5 ô chọn
+  tệp (shadcn không có); thanh tỷ lệ theo kênh nhiều đoạn (biểu đồ, không phải thanh tiến độ).
 - Việc kế tiếp (chủ shop 17/12, phiên mới, chưa làm): chuyển 44 tệp CSS (~12.400 dòng) sang lớp Tailwind; lớp cũ còn giữ
   làm mốc (`input`, `ibtn`, `toggle`, `lnk`, lớp riêng của nút) sẽ bỏ khi chuyển.
 - Còn chưa chuyển: WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop; lý do nút khóa giữ chữ cạnh nút (luật

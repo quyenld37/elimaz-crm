@@ -8,7 +8,7 @@ import { useWriteAction } from "../../../app/idempotency";
 import { CALL_OUTCOMES, CALL_OUTCOME_TEXT, localInputToIso } from "./labels";
 import { timeError } from "./ReminderForm";
 import { TimeField } from "./TimeField";
-import { Button, Dialog, RadioGroup, Textarea } from "../../../ui";
+import { Button, Dialog, RadioGroup, Textarea, Label } from "../../../ui";
 
 const MAX_NOTE = 1000;
 
@@ -92,7 +92,7 @@ export function CallResultDialog({ customerId, conversationId, who, onSaved, onC
           }}
         />
       )}
-      <label className="field">
+      <Label className="field">
         <span>Ghi chú</span>
         <Textarea
           className="input"
@@ -104,7 +104,7 @@ export function CallResultDialog({ customerId, conversationId, who, onSaved, onC
             setNote(e.target.value);
           }}
         />
-      </label>
+      </Label>
       {write.message !== null && (
         <p className="err-text" role="alert">
           {write.message}

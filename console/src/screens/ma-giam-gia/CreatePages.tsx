@@ -19,6 +19,7 @@ import {
   TextField,
   useUnsavedGuard,
   type InfoItem,
+  Card,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { handOffBatch, headers, reloadCoupons, usePerms } from "./couponData";
@@ -94,7 +95,7 @@ function CreateShell(o: ShellProps) {
         crumbs={[{ label: "Khuyến mãi" }, { label: "Mã giảm giá", to: LIST }, { label: o.title }]}
       />
       <div className="cols">
-        <div className="card c-form">{o.form}</div>
+        <Card className="c-form">{o.form}</Card>
         {o.side}
       </div>
       <SaveBar

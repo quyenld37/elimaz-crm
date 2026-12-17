@@ -2,9 +2,9 @@
 // dữ liệu do TanStack Query lấy trong từng màn. Màn có quyền có route tới nội dung; màn có thật mà người xem thiếu quyền
 // hiện "Không có quyền" (mockup M1 suc-khoe.html trạng thái C, Task 53); đường không có thật rơi vào "không tìm thấy".
 // Không truyền chuỗi lấy từ dữ liệu ngoài (API, URL) vào navigate hay <Link to> mà không kiểm là đường nội bộ.
-import { Link, Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import type { Grant } from "../api";
-import { Button } from "../ui";
+import { NotFoundState, EmptyState } from "../ui";
 import { SettingsHub } from "../shell/SettingsHub";
 import { buildMenu, homePath, SETTINGS_PATH } from "./menu";
 import { allowedScreens, canSee, type Screen } from "./nav";
@@ -20,28 +20,17 @@ function Home({ to }: { to: string | undefined }) {
 }
 
 function NotFound() {
-  return (
-    <div className="stack-sm">
-      <p>{TEXT_NOT_FOUND}</p>
-      <p>
-        <Link to="/">Về trang đầu</Link>
-      </p>
-    </div>
-  );
+  return <NotFoundState title={TEXT_NOT_FOUND} back={{ label: "Về trang đầu", to: "/" }} />;
 }
 
 /** Màn có thật nhưng người xem thiếu quyền (API vẫn kiểm quyền thật; trang này chỉ nói rõ lý do). */
 function Forbidden({ screen, first }: { screen: Screen; first: Screen | undefined }) {
   return (
-    <div className="empty">
-      <h2>{TEXT_FORBIDDEN}</h2>
-      <p className="muted">Tài khoản của bạn không được xem {screen.label}. Cần thì nhờ Chủ shop cấp quyền.</p>
-      {first !== undefined && (
-        <Button variant="secondary" to={first.path}>
-          Về trang {first.label}
-        </Button>
-      )}
-    </div>
+    <EmptyState
+      title={TEXT_FORBIDDEN}
+      text={`Tài khoản của bạn không được xem ${screen.label}. Cần thì nhờ Chủ shop cấp quyền.`}
+      {...(first === undefined ? {} : { action: { label: `Về trang ${first.label}`, to: first.path } })}
+    />
   );
 }
 

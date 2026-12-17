@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAutoDispatchShadowReport, type AutoDispatchShadowDay } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { DataTable, Notice, type DataColumn } from "../../ui";
+import { DataTable, Notice, type DataColumn, Card } from "../../ui";
 
 export const SHADOW_KEY = "fulfillment.auto_dispatch.shadow_report";
 const key = queryKey(SHADOW_KEY);
@@ -31,7 +31,7 @@ export function ShadowReport() {
   const q = useQuery({ queryKey: key, queryFn: () => unwrap(getAutoDispatchShadowReport({ query: { days: 14 } })) });
   const r = q.data;
   return (
-    <section className="card" aria-label="Báo cáo chạy thử bóng">
+    <Card as="section" aria-label="Báo cáo chạy thử bóng">
       <h2>Báo cáo chạy thử bóng (14 ngày gần nhất)</h2>
       <p className="muted">
         So kết luận của hệ thống (lẽ ra gửi / lẽ ra giữ lại) với việc nhân viên đã làm. “Tự gửi nhầm”: hệ thống định gửi
@@ -67,6 +67,6 @@ export function ShadowReport() {
           {r.sentHours.map((x) => `${String(x.hour)}h: ${String(x.count)}`).join(", ")}.
         </p>
       )}
-    </section>
+    </Card>
   );
 }

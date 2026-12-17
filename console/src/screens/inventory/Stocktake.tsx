@@ -3,6 +3,9 @@
 // theo sổ = Tồn − Đang giao); áp dụng chỉ sửa Tồn, không đụng phần giữ (Q8, KH05, KH07).
 // API không có danh sách phiên: máy này nhớ phiên đang mở của từng kho (localStorage) và mỗi phiên có đường dẫn riêng
 // (docs/tasks/task-329.md, Quyết định 1).
+import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { Button as ShadButton } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -45,6 +48,7 @@ import {
   StatTiles,
   StatusChip,
   type Tone,
+  Label,
 } from "../../ui";
 import { usePhone, WarehouseGate } from "./m7Parts";
 import {
@@ -422,7 +426,7 @@ function Stepper(p: { label: string; value: number; onSet: (n: number) => void; 
           p.onAdd(-1);
         }}
       >
-        −
+        <MinusIcon aria-hidden="true" />
       </Button>
       <Input
         className="stk-qty"
@@ -445,7 +449,7 @@ function Stepper(p: { label: string; value: number; onSet: (n: number) => void; 
           p.onAdd(1);
         }}
       >
-        +
+        <PlusIcon aria-hidden="true" />
       </Button>
     </span>
   );
@@ -823,7 +827,7 @@ function ScanPanel({ scan, nameOf, canCount }: { scan: Scan; nameOf: NameOf; can
     <div className="stk-stack">
       {canCount && (
         <div className="stk-scanbox">
-          <label htmlFor="stocktake-scan">Quét barcode hoặc gõ mã</label>
+          <Label htmlFor="stocktake-scan">Quét barcode hoặc gõ mã</Label>
           <Input
             id="stocktake-scan"
             className="stk-scan"
@@ -1044,21 +1048,31 @@ function DiffList({ rows, nameOf, phone }: { rows: readonly StocktakeLine[]; nam
 /** Mã khớp sổ gom một dòng gập (S12); mã khớp mà còn hàng đang giao vẫn ghi rõ "Tồn 10, đang giao 3" (KH05). */
 function MatchedFold({ lines, nameOf }: { lines: readonly StocktakeLine[]; nameOf: NameOf }) {
   return (
-    <details className="stk-fold">
-      <summary>{`${String(lines.length)} mã khớp sổ · Không chỉnh`}</summary>
-      <div className="stk-lines">
-        {lines.map((l) => (
-          <div className="stk-line" key={l.variantId}>
-            <LineName l={l} nameOf={nameOf} />
-            <span className="small muted">
-              {l.inTransit > 0
-                ? `Tồn ${String(l.onHand)}, đang giao ${String(l.inTransit)}`
-                : `Đếm ${String(l.counted)}`}
-            </span>
-          </div>
-        ))}
-      </div>
-    </details>
+    <Collapsible className="stk-fold">
+      <CollapsibleTrigger asChild>
+        <ShadButton
+          variant="ghost"
+          className="group/fold h-auto min-h-tap justify-start gap-1 px-0 hover:bg-transparent aria-expanded:bg-transparent active:not-aria-[haspopup]:translate-y-0 py-2 font-medium text-label hover:text-label aria-expanded:text-label"
+        >
+          {`${String(lines.length)} mã khớp sổ · Không chỉnh`}
+          <ChevronDownIcon aria-hidden="true" className="transition-transform group-aria-expanded/fold:rotate-180" />
+        </ShadButton>
+      </CollapsibleTrigger>
+      <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+        <div className="stk-lines">
+          {lines.map((l) => (
+            <div className="stk-line" key={l.variantId}>
+              <LineName l={l} nameOf={nameOf} />
+              <span className="small muted">
+                {l.inTransit > 0
+                  ? `Tồn ${String(l.onHand)}, đang giao ${String(l.inTransit)}`
+                  : `Đếm ${String(l.counted)}`}
+              </span>
+            </div>
+          ))}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

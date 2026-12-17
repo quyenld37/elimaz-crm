@@ -4,7 +4,7 @@
 // version (409 → tải lại); máy chủ kiểm khoảng (422 setting_out_of_range nêu tên trường → báo dưới đúng ô).
 // ux-0312 (DESIGN.md): lỗi tại ô chỉ hiện sau khi rời ô hoặc bấm Lưu (không báo khi vừa mở); ô cùng hàng thẳng mép dưới
 // dù nhãn xuống hai dòng (lưới con chia ba hàng nhãn / ô / lỗi); thẻ không lặp tiêu đề trang.
-import { Button, Input, LoadingState, Notice, PageHeader, Stack } from "../../ui";
+import { Button, Input, LoadingState, Notice, PageHeader, Stack, Card } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -138,10 +138,10 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
   const conflict = save.error instanceof ApiError && save.error.code === "version_conflict";
   const fieldErr = Object.keys(serverErr).length > 0;
   const group = (title: string, rows: readonly SettingRow[]) => (
-    <section className="card set-card" aria-label={title}>
+    <Card as="section" className="set-card" aria-label={title}>
       <h2>{title}</h2>
       <div className="set-g">{rows.map(cell)}</div>
-    </section>
+    </Card>
   );
   return (
     <Stack gap="lg">

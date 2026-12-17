@@ -3,7 +3,7 @@
 // phẩm trên web. Mọi chữ hiện bằng phần tử văn bản của React (không dangerouslySetInnerHTML, không dùng articleHtml):
 // chuỗi như "<img onerror>" hiện nguyên văn, không chạy (R7). Lỗi (trước khi gửi, hay invalid_article của máy chủ) hiện
 // tại đúng khối.
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { ProductImage } from "../../api";
 import {
   BLOCK_LABEL,
@@ -21,7 +21,7 @@ import {
 import { moveTo } from "./imageRules";
 import { coverPicture } from "./productRules";
 import "./article.css";
-import { Button, Input, Select, ShadButton, Textarea } from "../../ui";
+import { Button, Input, Select, ShadButton, Textarea, EmptyNote, Tabs } from "../../ui";
 
 const NUM = new Intl.NumberFormat("vi-VN");
 const TEXT_RAW_HINT = "Chữ được giữ nguyên văn, kể cả ký tự < >; không có định dạng HTML.";
@@ -44,6 +44,11 @@ export interface ArticleEditorProps {
   onChange: (blocks: EditBlock[]) => void;
 }
 
+const ARTICLE_TABS = [
+  { key: "edit", label: "Soạn" },
+  { key: "preview", label: "Xem trước" },
+] as const;
+
 export function ArticleEditor({
   blocks,
   images,
@@ -55,7 +60,6 @@ export function ArticleEditor({
 }: ArticleEditorProps) {
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [expanded, setExpanded] = useState(false);
-  const id = useId();
   const count = embedded ? (
     <p className="small muted">{NUM.format(blocks.length)} khối</p>
   ) : (
@@ -73,31 +77,18 @@ export function ArticleEditor({
       </div>
     );
 
-  const tabBtn = (t: "edit" | "preview", label: string) => (
-    <ShadButton
-      variant="ghost"
-      type="button"
-      className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
-      role="tab"
-      id={`${id}-${t}`}
-      aria-selected={tab === t}
-      aria-controls={`${id}-${t}-panel`}
-      onClick={() => {
-        setTab(t);
-      }}
-    >
-      {label}
-    </ShadButton>
-  );
-
   return (
     <div className={frame}>
       {count}
-      <div className="tabs" role="tablist" aria-label="Bài viết chi tiết">
-        {tabBtn("edit", "Soạn")}
-        {tabBtn("preview", "Xem trước")}
-      </div>
-      <div role="tabpanel" id={`${id}-${tab}-panel`} aria-labelledby={`${id}-${tab}`}>
+      <Tabs
+        label="Bài viết chi tiết"
+        tabs={ARTICLE_TABS}
+        value={tab}
+        onChange={(k) => {
+          setTab(k === "preview" ? "preview" : "edit");
+        }}
+      />
+      <div role="tabpanel" aria-label={tab === "preview" ? "Xem trước" : "Soạn"}>
         {tab === "preview" ? (
           <Preview blocks={blocks} images={images} />
         ) : (
@@ -154,11 +145,16 @@ function Compose({
 
   if (blocks.length === 0)
     return (
-      <div className="empty blocks">
-        <p className="muted">{TEXT_EMPTY}</p>
-        <div className="addbar">{addButtons}</div>
-        {noImageHint}
-      </div>
+      <EmptyNote
+        extra={
+          <>
+            <div className="addbar">{addButtons}</div>
+            {noImageHint}
+          </>
+        }
+      >
+        {TEXT_EMPTY}
+      </EmptyNote>
     );
 
   const errIdx = blocks.flatMap((b, i) => (errors[b.key] === undefined ? [] : [i]));

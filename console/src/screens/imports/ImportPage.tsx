@@ -29,7 +29,20 @@ import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { xhrPut } from "../products/useUpload";
-import { Button, Dialog, FileDrop, Notice, PageHeader, Stack, StatTile, StatTiles, StatusChip, Steps } from "../../ui";
+import {
+  Button,
+  Dialog,
+  FileDrop,
+  Notice,
+  PageHeader,
+  Stack,
+  StatTile,
+  StatTiles,
+  StatusChip,
+  Steps,
+  Card,
+  Bar,
+} from "../../ui";
 import { ImportErrors } from "./ImportErrors";
 import {
   IMPORT_PURPOSE,
@@ -276,28 +289,19 @@ export function ImportPage() {
         )}
 
         {uploading !== null && (
-          <div className="card imp-card">
+          <Card className="imp-card">
             <FileRow
               name={uploading.name}
               chip={<StatusChip tone="current">Đang tải lên</StatusChip>}
               meta={`${fmtSize(uploading.size)} · ${String(percent(uploading.loaded, uploading.size))}%`}
             />
-            <div
-              className="bar"
-              role="progressbar"
-              aria-label={`Đang tải ${uploading.name}`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent(uploading.loaded, uploading.size)}
-            >
-              <i style={{ width: `${String(percent(uploading.loaded, uploading.size))}%` }} />
-            </div>
-          </div>
+            <Bar value={percent(uploading.loaded, uploading.size)} label={`Đang tải ${uploading.name}`} />
+          </Card>
         )}
 
         {showStart && (
           <div className="imp-start">
-            <div className="card imp-card">
+            <Card className="imp-card">
               <h2>1. Tải tệp mẫu</h2>
               <p>
                 Có sẵn danh sách danh mục, trạng thái và một cột cho mỗi thuộc tính. Trang "Hướng dẫn" ghi cách điền.
@@ -320,8 +324,8 @@ export function ImportPage() {
                 </p>
               )}
               <p className="hint">Không nhận tệp xuất từ Nhanh: chép dữ liệu sang tệp mẫu của CRM.</p>
-            </div>
-            <div className="card imp-card">
+            </Card>
+            <Card className="imp-card">
               <h2>2. Chọn tệp đã điền</h2>
               {!canUpload && (
                 <Notice tone="err" title="Không có quyền tải tệp.">
@@ -346,7 +350,7 @@ export function ImportPage() {
                   <p className="hint">Tối đa 20.000 dòng. Ô có công thức sẽ bị từ chối.</p>
                 </>
               )}
-            </div>
+            </Card>
           </div>
         )}
 
@@ -469,15 +473,13 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
   switch (imp.status) {
     case "validating":
       return (
-        <div className="card imp-card">
+        <Card className="imp-card">
           <FileRow name={name} chip={<StatusChip tone="current">Đang kiểm</StatusChip>} />
           <p className="small muted">
             Đang đọc và kiểm từng dòng, thường dưới một phút. Có thể rời trang; kết quả giữ ở đây.
           </p>
-          <div className="bar is-busy">
-            <i />
-          </div>
-        </div>
+          <Bar value={null} />
+        </Card>
       );
     case "invalid":
       if (fileErrors(imp))
@@ -533,13 +535,11 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
       );
     case "applying":
       return (
-        <div className="card imp-card">
+        <Card className="imp-card">
           <FileRow name="Đang áp dụng…" chip={<StatusChip tone="current">Đang ghi</StatusChip>} />
-          <div className="bar is-busy">
-            <i />
-          </div>
+          <Bar value={null} />
           <p className="small muted">Thường dưới 20 giây cho 1.000 biến thể.</p>
-        </div>
+        </Card>
       );
     case "applied":
       return (

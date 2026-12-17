@@ -21,6 +21,7 @@ import {
   Select,
   ShadButton,
   TextField,
+  Card,
 } from "../../ui";
 import {
   addOption,
@@ -532,7 +533,7 @@ export function VariantGrid({
   const editing = codeOf === null ? undefined : draft.rows.find((r) => r.key === codeOf.key);
   const codeLabel = codeOf?.field === "sku" ? "SKU" : "Barcode";
   return (
-    <div className="card v-card p-card">
+    <Card className="v-card p-card">
       <div className="row-between">
         <h2>Giá và tồn</h2>
         <span className="v-head-r">
@@ -642,6 +643,6 @@ export function VariantGrid({
           }}
         />
       </FormDialog>
-    </div>
+    </Card>
   );
 }

@@ -13,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionMenu, Button, DateInput, Dialog, Input, Notice, Textarea } from "../../ui";
+import { ActionMenu, Button, DateInput, Dialog, Input, Notice, Textarea, Card, Label } from "../../ui";
 import { headers, reloadRequests } from "./requestData";
 import {
   MSG_MAX,
@@ -39,12 +39,12 @@ const isConflict = (e: unknown) => e instanceof ApiError && e.status === 409 && 
 
 function Field(o: { label: string; error?: string | null; hint?: ReactNode; children: ReactNode }) {
   return (
-    // Lỗi, gợi ý nằm ngoài <label> để tên của ô nhập chỉ là nhãn (trình đọc màn hình, test theo tên).
+    // Lỗi, gợi ý nằm ngoài <Label> để tên của ô nhập chỉ là nhãn (trình đọc màn hình, test theo tên).
     <div className="field">
-      <label className="field">
+      <Label className="field">
         <span>{o.label}</span>
         {o.children}
-      </label>
+      </Label>
       {o.error !== undefined && o.error !== null ? <span className="field-err">{o.error}</span> : o.hint}
     </div>
   );
@@ -327,7 +327,7 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
   };
 
   return (
-    <section className="card rq-act">
+    <Card as="section" className="rq-act">
       <h2>Xử lý yêu cầu</h2>
       {conflict && (
         <Notice
@@ -395,6 +395,6 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

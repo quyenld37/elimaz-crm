@@ -13,7 +13,7 @@ import { queryKey } from "../../../app/queryClient";
 import { initial } from "../inboxRules";
 import { CONVERSATION_TOPIC } from "../useConversationList";
 import { canOnPage, detailKey } from "./sidePanelData";
-import { Button, Dialog, Input, RadioGroup } from "../../../ui";
+import { Button, Dialog, Input, RadioGroup, AvatarMark } from "../../../ui";
 
 export interface AssigneeControlProps {
   detail: ConversationDetail;
@@ -178,9 +178,7 @@ export function AssigneeControl({ detail, grants, meId }: AssigneeControlProps) 
           <span className="muted">Chưa ai nhận</span>
         ) : (
           <span className="who-line">
-            <span className="av sm" aria-hidden="true">
-              {initial(assignee.name)}
-            </span>
+            <AvatarMark className="av sm">{initial(assignee.name)}</AvatarMark>
             {assignee.id === meId ? `${assignee.name} (bạn)` : assignee.name}
           </span>
         )}

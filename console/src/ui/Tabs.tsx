@@ -21,6 +21,8 @@ export interface TabsProps {
   tabs: readonly TabItem[];
   value: string;
   onChange: (key: string) => void;
+  /** sm: hàng tab nhỏ trong một khối (khung soạn tin: chữ 12, cao 24, không vạch dưới cả hàng). */
+  size?: "md" | "sm";
 }
 
 const DOT: Record<string, string> = {
@@ -32,7 +34,7 @@ const DOT: Record<string, string> = {
   off: "bg-edge",
 };
 
-export function Tabs({ label, tabs, value, onChange }: TabsProps) {
+export function Tabs({ label, tabs, value, onChange, size = "md" }: TabsProps) {
   const base = useId();
   const box = useRef<HTMLDivElement>(null);
   // Hàng tab cuộn ngang (điện thoại): đưa tab đang chọn vào khung, chỉ cuộn hàng tab, không cuộn trang (ux-0312).
@@ -68,7 +70,10 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
         variant="line"
         ref={box}
         aria-label={label}
-        className="ui-tabs h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-rule p-0 [scrollbar-width:none] max-md:pr-6 max-md:mask-[linear-gradient(to_right,#000_calc(100%-32px),transparent)]"
+        className={cn(
+          "ui-tabs h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-rule p-0 [scrollbar-width:none] max-md:pr-6 max-md:mask-[linear-gradient(to_right,#000_calc(100%-32px),transparent)]",
+          size === "sm" && "w-auto gap-3.5 border-b-0 max-md:pr-0 max-md:mask-none",
+        )}
       >
         {tabs.map((t) => {
           const on = t.key === value;
@@ -88,6 +93,8 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
                 "group-data-horizontal/tabs:after:bottom-0 after:bg-primary",
                 "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed",
                 "[&_.ui-count]:bg-surface-strong [&_.ui-count]:text-xs",
+                size === "sm" &&
+                  "min-h-6 pb-1 text-xs font-medium data-active:font-medium data-active:text-title after:bg-ink",
                 on && "ui-tab-on",
               )}
             >

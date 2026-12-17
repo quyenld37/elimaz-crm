@@ -87,19 +87,6 @@
   font-size: 13px;
 }
 
-.bar {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.bar > i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--ink);
-}
-
 /* Khung COD bốn ngăn (m3.css .cod, .ship-cod-c): đang đi thu / hãng đang giữ / đã về / phí hãng. Đổi tên thành .ship-cod
    (ux-0312): lớp .cod chung trùng khung trang Tiền COD (cod.css) và kéo trang đó thành hai cột. */
 .ship-cod {

@@ -3,10 +3,8 @@
 // thẳng một truy vấn TanStack: màn chỉ khai nhãn, cách đếm trống và nội dung khi có dữ liệu.
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { classesOf } from "./Button";
 import { cn } from "./cn";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import { ApiError, NetworkError, errorMessage } from "../app/errors";
 import { Button } from "./Button";
 import { Banner, Notice } from "./Notice";
@@ -151,22 +149,36 @@ export function EmptyState({
   text,
   action,
   secondary,
+  extra,
 }: {
   title: string;
   text?: ReactNode;
   action?: EmptyAction;
   secondary?: EmptyAction;
+  /** Nút đã dựng sẵn của màn (vd. nút Tạo khóa mở hộp thoại) thay cho `action`. */
+  extra?: ReactNode;
 }) {
-  const hasActs = action !== undefined || secondary !== undefined;
+  const hasActs = action !== undefined || secondary !== undefined || extra !== undefined;
   return (
     <StateShell title={title} text={text}>
       {hasActs && (
         <>
           {action !== undefined && <ActionButton action={action} primary />}
           {secondary !== undefined && <ActionButton action={secondary} primary={false} />}
+          {extra}
         </>
       )}
     </StateShell>
+  );
+}
+
+/** Trống trong một khối (một câu, có thể kèm nút): Empty của shadcn/ui, không tiêu đề. */
+export function EmptyNote({ children, extra }: { children: ReactNode; extra?: ReactNode }) {
+  return (
+    <Empty className={STATE}>
+      <EmptyDescription className="text-small text-muted-foreground">{children}</EmptyDescription>
+      {extra !== undefined && <EmptyContent className={ACTS}>{extra}</EmptyContent>}
+    </Empty>
   );
 }
 
@@ -240,9 +252,9 @@ export function NotFoundState({
   return (
     <StateShell title={title} text={text}>
       {back !== undefined && (
-        <Link className={classesOf("secondary")} to={back.to}>
+        <Button variant="secondary" to={back.to}>
           {back.label}
-        </Link>
+        </Button>
       )}
     </StateShell>
   );

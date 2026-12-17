@@ -15,7 +15,7 @@ import {
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Money, Notice, Stack, StatusChip, confirmDelete, statusTone } from "../../ui";
+import { Button, DataTable, Money, Notice, Stack, StatusChip, confirmDelete, statusTone, Card } from "../../ui";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
 import { returnCancellable } from "./returnRules";
 import { ORDER_TOPIC, orderKey, timelineKey } from "./orderData";
@@ -64,7 +64,7 @@ export function ReturnsCard({ order, returns, error, can }: ReturnsCardProps) {
 
   const itemCount = (r: Return) => r.items.reduce((s, i) => s + i.qty, 0);
   return (
-    <section className="card" aria-label="Phiếu trả">
+    <Card as="section" aria-label="Phiếu trả">
       <h2>Phiếu trả</h2>
       <Stack gap="sm">
         {returns === null && error !== null ? (
@@ -170,6 +170,6 @@ export function ReturnsCard({ order, returns, error, can }: ReturnsCardProps) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

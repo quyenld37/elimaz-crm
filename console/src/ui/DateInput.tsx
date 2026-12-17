@@ -4,9 +4,14 @@
 import { CalendarIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input as ShadInput } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "./Calendar";
 import { cn } from "./cn";
+
+// Ô chữ trong khung ô của CRM: Input của shadcn bỏ viền, nền, cỡ riêng (khung ngoài inpBox lo viền và vòng focus).
+const RAW =
+  "h-auto rounded-none border-0 bg-transparent px-0 py-0 text-[length:inherit] shadow-none focus-visible:ring-0 disabled:pointer-events-auto disabled:bg-transparent disabled:opacity-100 aria-invalid:ring-0 md:text-[length:inherit]";
 
 /** "2026-11-29" → "29/11/2026"; trống hoặc sai dạng → "". */
 export function isoToDmy(iso: string): string {
@@ -97,7 +102,7 @@ export function DateInput({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <span className="ui-date relative flex min-w-0 flex-1 items-center">
-          <input
+          <ShadInput
             {...rest}
             id={rest.id ?? undefined}
             type="text"
@@ -105,7 +110,7 @@ export function DateInput({
             autoComplete="off"
             placeholder="dd/mm/yyyy"
             maxLength={10}
-            className={cn(className, "min-w-0 flex-1 pr-8")}
+            className={cn(RAW, className, "min-w-0 flex-1 pr-8")}
             value={text}
             disabled={disabled}
             aria-invalid={invalid ? true : rest["aria-invalid"]}
@@ -195,13 +200,13 @@ export function DateTimeInput({ value, onChange, onInvalidChange, min, max, clas
           report({ d, t: cur.t }, badDate.current);
         }}
       />
-      <input
+      <ShadInput
         type="text"
         inputMode="numeric"
         autoComplete="off"
         placeholder="HH:mm"
         maxLength={5}
-        className={cn(className, "ui-time w-14 min-w-0 flex-[0_0_56px] text-center")}
+        className={cn(RAW, className, "ui-time w-14 min-w-0 flex-[0_0_56px] text-center")}
         value={cur.t}
         disabled={rest.disabled}
         aria-label={label === undefined ? "Giờ HH:mm" : `HH:mm của ${label}`}

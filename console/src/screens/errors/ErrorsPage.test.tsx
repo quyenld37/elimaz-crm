@@ -89,19 +89,19 @@ describe("ErrorsPage", () => {
     expect(within(rows[10] ?? first).getByText("lỗi số 10")).toBeTruthy();
   });
 
-  it("nội dung dài 300 ký tự có đủ trong khối mở được (details)", async () => {
+  it("nội dung dài 300 ký tự có đủ trong khối mở được (Collapsible)", async () => {
     const long = "x".repeat(150) + " " + "y".repeat(149);
     reply = () => ok(health([err(1, { message: long })]));
     const { container } = renderPage();
     await screen.findByText("lỗi số 1");
-    const details = container.querySelector("details");
+    const details = container.querySelector("[data-slot=collapsible]");
     expect(details).not.toBeNull();
-    expect(details?.querySelector("summary")?.textContent).toBe(long);
+    expect(details?.querySelector("[data-slot=collapsible-trigger]")?.textContent).toBe(long);
     // Đóng: chưa có khối đủ chữ và nút chép (nút trong khung đóng không bấm được, Task 662); bấm thì mở đủ.
     expect(details?.querySelector("p")).toBeNull();
     expect(screen.queryByRole("button", { name: "Chép mã và nội dung" })).toBeNull();
-    const summary = details?.querySelector("summary");
-    if (summary === null || summary === undefined) throw new Error("thiếu summary");
+    const summary = details?.querySelector("[data-slot=collapsible-trigger]");
+    if (summary === null || summary === undefined) throw new Error("thiếu nút mở");
     fireEvent.click(summary);
     await waitFor(() => {
       expect(details?.querySelector("p")?.textContent).toBe(long);

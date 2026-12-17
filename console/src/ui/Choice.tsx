@@ -1,5 +1,6 @@
 // Ô tích, chọn một, công tắc, nút chọn đoạn (Task 567, mockup mục 2). Công tắc chỉ cho việc có hiệu lực ngay (`busy`
 // khóa trong lúc đang lưu); việc cần bấm Lưu dùng ô tích.
+import { Label } from "@/components/ui/label";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Checkbox as ShadCheckbox } from "@/components/ui/checkbox";
 import { RadioGroup as ShadRadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -10,7 +11,7 @@ import { cn } from "./cn";
 
 // Ô tích, chọn một, công tắc = Checkbox, RadioGroup, Switch của shadcn/ui (Task 704); chữ bấm được cả dòng.
 const ROW =
-  "ui-ck-row relative flex min-h-tap cursor-pointer items-start gap-2 text-sm has-disabled:cursor-not-allowed has-disabled:text-muted-foreground";
+  "ui-ck-row relative flex font-normal leading-[1.4] select-auto min-h-tap cursor-pointer items-start gap-2 text-sm has-disabled:cursor-not-allowed has-disabled:text-muted-foreground";
 const MARK = "mt-0.5 size-4.5 border-[1.5px] border-edge bg-paper disabled:opacity-100";
 // "Chọn một phần": nền chàm và gạch ngang thay dấu ✓ (Checkbox gốc của shadcn luôn vẽ ✓, nền trắng).
 const MIXED =
@@ -32,7 +33,7 @@ export function Checkbox({ label, checked, onChange, indeterminate = false, desc
   const descId = `${id}-d`;
   return (
     <div className="ui-ck">
-      <label className={ROW} htmlFor={id}>
+      <Label className={ROW} htmlFor={id}>
         <ShadCheckbox
           id={id}
           className={cn("ui-box rounded-2xs", MARK, MIXED, (checked || indeterminate) && "ui-box-on")}
@@ -44,7 +45,7 @@ export function Checkbox({ label, checked, onChange, indeterminate = false, desc
           }}
         />
         <span>{label}</span>
-      </label>
+      </Label>
       {description !== undefined && (
         <div className="ui-hint ui-ck-desc ml-6.5 text-small text-muted-foreground" id={descId}>
           {description}
@@ -98,7 +99,7 @@ export function RadioGroup({
         className="gap-0"
       >
         {options.map((o, i) => (
-          <label className={ROW} key={o.value} htmlFor={`${name}-${o.value}`}>
+          <Label className={ROW} key={o.value} htmlFor={`${name}-${o.value}`}>
             <RadioGroupItem
               {...(autoFocusFirst && i === 0 ? { "data-autofocus": true } : {})}
               id={`${name}-${o.value}`}
@@ -107,7 +108,7 @@ export function RadioGroup({
               className={cn("ui-rd", MARK, value === o.value && "ui-rd-on")}
             />
             <span>{o.label}</span>
-          </label>
+          </Label>
         ))}
       </ShadRadioGroup>
     </div>
@@ -128,9 +129,9 @@ export interface SwitchProps {
 export function Switch({ label, checked, onChange, busy = false, disabled = false, ariaLabel }: SwitchProps) {
   const id = useId();
   return (
-    <label
+    <Label
       htmlFor={id}
-      className="ui-swrow inline-flex min-h-tap cursor-pointer items-center gap-2.5 text-left font-body text-sm leading-[1.3] text-ink has-disabled:cursor-not-allowed has-disabled:text-muted-foreground"
+      className="ui-swrow inline-flex font-normal select-auto min-h-tap cursor-pointer items-center gap-2.5 text-left font-body text-sm leading-[1.3] text-ink has-disabled:cursor-not-allowed has-disabled:text-muted-foreground"
     >
       <ShadSwitch
         id={id}
@@ -146,7 +147,7 @@ export function Switch({ label, checked, onChange, busy = false, disabled = fals
         onCheckedChange={onChange}
       />
       <span>{label}</span>
-    </label>
+    </Label>
   );
 }
 

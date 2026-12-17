@@ -7,7 +7,7 @@ import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import { couponReasonText } from "./orderRules";
-import { Input, ShadButton } from "../../ui";
+import { Input, ShadButton, Label } from "../../ui";
 
 export const COUPON_TOPIC = "promotion.coupon";
 
@@ -66,7 +66,7 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
   const ok = err === null && check?.ok === true;
   return (
     <div className="sum-r ld-coupon">
-      <label htmlFor={id}>Mã giảm giá</label>
+      <Label htmlFor={id}>Mã giảm giá</Label>
       <div className="stack-sm ld-coupon-f">
         <div className="ld-clear">
           <Input

@@ -41,7 +41,18 @@ import {
   type Slot,
 } from "./bannerRules";
 import "./web-banners.css";
-import { ActionMenu, Notice, PageHeader, ShadButton, Stack, Switch, toast, useUnsavedGuard } from "../../ui";
+import {
+  ActionMenu,
+  Notice,
+  PageHeader,
+  ShadButton,
+  Stack,
+  Switch,
+  toast,
+  useUnsavedGuard,
+  Card,
+  EmptyState,
+} from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -280,7 +291,7 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
     <>
       {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
       <div className="ed">
-        <section className="card wbn-card bl">
+        <Card as="section" className="wbn-card bl">
           <div className="row-between">
             <h2>Banner trên trang chủ</h2>
             <span className="small muted">
@@ -379,7 +390,7 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
             />
           </div>
           {full && <p className="reason">Đã đủ 8 banner. Xóa một banner để thêm banner mới.</p>}
-        </section>
+        </Card>
 
         {/* Cột phải (12/12): xem trước lớn trên đầu, trình sửa ngay dưới — nhìn và sửa cùng một chỗ. */}
         <div className="wbn-main">
@@ -391,13 +402,10 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
             error={previewError === null ? null : errorMessage(previewError)}
           />
           {current === undefined ? (
-            <div className="empty">
-              <h2>Chưa có banner</h2>
-              <p className="muted">
-                Trang chủ đang dùng banner mặc định. Bấm "Thêm banner" rồi chọn một loại để bắt đầu, ví dụ Giảm giá cho
-                chiến dịch đang chạy.
-              </p>
-            </div>
+            <EmptyState
+              title="Chưa có banner"
+              text='Trang chủ đang dùng banner mặc định. Bấm "Thêm banner" rồi chọn một loại để bắt đầu, ví dụ Giảm giá cho chiến dịch đang chạy.'
+            />
           ) : (
             <BannerForm
               key={current.id}

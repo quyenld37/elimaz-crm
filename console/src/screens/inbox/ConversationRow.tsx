@@ -2,6 +2,7 @@
 // đọc (nền nâu, không đỏ). Ảnh chữ cái đầu kèm dấu nhỏ loại tin (tin nhắn / comment); "· mới" cho khách tiềm năng mới
 // (CH08); comment ghi "Bình luận: …". Trạng thái chỉ hiện khi "Chờ khách" (chữ vàng) và không có số chưa đọc.
 // Mọi chữ của khách là văn bản thuần (04 mục 13); ảnh đại diện Facebook (máy chủ ngoài) không nạp.
+import { AvatarMark } from "../../ui";
 import { Link } from "react-router";
 import type { ConversationSummary } from "../../api";
 import { STATUS_TEXT } from "./inboxRules";
@@ -69,10 +70,10 @@ export function ConversationRow({ row, index, search, selected, fresh, now, zalo
       to={`/inbox/${row.id}${search}`}
       aria-current={selected ? "true" : undefined}
     >
-      <span className="av">
+      <AvatarMark className="av" hidden={false}>
         <span aria-hidden="true">{initial(row.customer.name)}</span>
         {zalo === true ? <ZaloMark /> : <KindMark kind={row.kind} />}
-      </span>
+      </AvatarMark>
       <span className="cv-body">
         <span className="cv-n ellip">
           {row.customer.name}

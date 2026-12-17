@@ -6,7 +6,7 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { OrderItem, ReceiveReturnRequest, Return } from "../../api";
 import { formatMoney } from "../products/productRules";
-import { Button, Dialog, IconButton, Input, Notice, Stack, StatusChip } from "../../ui";
+import { Button, Dialog, IconButton, Input, Notice, Stack, StatusChip, Card } from "../../ui";
 import {
   EMPTY_SPLIT,
   QTY_KEYS,
@@ -181,7 +181,7 @@ export interface ReceiveReturnCardProps extends ReceiveReturnProps {
 export function ReceiveReturnCard({ ret, items, pending, error, onReceive, sub }: ReceiveReturnCardProps) {
   const form = useReceiveForm({ ret, items });
   return (
-    <section className="card" aria-label={`Nhận hàng hoàn · ${ret.code}`}>
+    <Card as="section" aria-label={`Nhận hàng hoàn · ${ret.code}`}>
       <div className="row-between">
         <h2>{`Nhận hàng hoàn · ${ret.code}`}</h2>
         <StatusChip tone="new">Chờ nhận</StatusChip>
@@ -199,6 +199,6 @@ export function ReceiveReturnCard({ ret, items, pending, error, onReceive, sub }
       >
         Nhận vào kho
       </Button>
-    </section>
+    </Card>
   );
 }

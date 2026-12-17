@@ -1,6 +1,7 @@
 // Thẻ "Lịch sử" của chi tiết yêu cầu (mockup docs/mockups/m5/order-requests.html trạng thái B, Task 486): mới nhất
 // trước, gộp lúc khách gửi (createdAt, số ảnh), các tin (trả lời khách, ghi chú nội bộ, khách trả lời) và các lần đổi
 // trạng thái máy chủ ghi (history). Chỉ tên người làm, không nội dung tin.
+import { Card } from "../../ui";
 import type { OrderRequest } from "../../api";
 import { shortTime } from "../../app/time";
 import { STATUS_TEXT } from "./requestRules";
@@ -37,7 +38,7 @@ export function historyEntries(r: OrderRequest): Entry[] {
 
 export function History({ r }: { r: OrderRequest }) {
   return (
-    <section className="card rq-hist">
+    <Card as="section" className="rq-hist">
       <h2>Lịch sử</h2>
       <ol className="tl">
         {historyEntries(r).map((e) => (
@@ -50,6 +51,6 @@ export function History({ r }: { r: OrderRequest }) {
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   );
 }

@@ -15,6 +15,8 @@ import {
   Stack,
   StatusChip,
   type Tone,
+  Card,
+  Label,
 } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -135,10 +137,10 @@ function EditCard({ a }: { a: CarrierAccount }) {
   };
   const whName = warehouses.nameOf(d.warehouseId) || "kho này";
   return (
-    <section className="card" aria-label="Thông tin tài khoản">
+    <Card as="section" aria-label="Thông tin tài khoản">
       <h2>Thông tin tài khoản</h2>
       <div className="grid-f">
-        <label className="field">
+        <Label className="field">
           <span>Tên tài khoản *</span>
           <Input
             className={nameErr ? "input is-err" : "input"}
@@ -149,7 +151,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
             }}
           />
           {nameErr && <span className="field-err">Nhập tên tài khoản</span>}
-        </label>
+        </Label>
         {a.mode === "api" && (
           <Select
             label="Môi trường"
@@ -181,7 +183,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
           />
         )}
         {a.mode === "api" && (
-          <label className="field">
+          <Label className="field">
             <span>Dịch vụ mặc định</span>
             <Input
               className="input"
@@ -191,7 +193,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
                 set({ defaultService: e.target.value });
               }}
             />
-          </label>
+          </Label>
         )}
       </div>
       <div className="row">
@@ -209,7 +211,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
             set({ showOnWeb: v });
           }}
         />
-        <label className="unit">
+        <Label className="unit">
           <span>thứ tự</span>
           <Input
             className={webSort === null ? "input is-err" : "input"}
@@ -220,7 +222,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
               set({ webSort: e.target.value });
             }}
           />
-        </label>
+        </Label>
       </div>
       {webSort === null && <span className="field-err">Thứ tự từ 0 đến 1000</span>}
       <div className="savebar">
@@ -256,14 +258,14 @@ function EditCard({ a }: { a: CarrierAccount }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
 function ReadCard({ a, warehouse }: { a: CarrierAccount; warehouse: string }) {
   const last = lastCheckCell(a, false);
   return (
-    <section className="card" aria-label="Thông tin tài khoản">
+    <Card as="section" aria-label="Thông tin tài khoản">
       <h2>Thông tin tài khoản</h2>
       <dl className="kv">
         <dt>Kho</dt>
@@ -279,7 +281,7 @@ function ReadCard({ a, warehouse }: { a: CarrierAccount; warehouse: string }) {
         <dt>Hiện trên web</dt>
         <dd>{webText(a)}</dd>
       </dl>
-    </section>
+    </Card>
   );
 }
 
@@ -289,7 +291,7 @@ function CheckCard({ a, checking }: { a: CarrierAccount; checking: boolean }) {
   const check = useWriteAction((key, x: Pick<CarrierAccount, "id" | "lastCheckAt">) => sendCheck(key, x));
   const last = lastCheckCell(a, false);
   return (
-    <section className="card" aria-labelledby={id}>
+    <Card as="section" aria-labelledby={id}>
       <h2 id={id}>Kiểm tra kết nối</h2>
       <p className="small">
         Lần kiểm gần nhất: <b className={last.err ? "err-text" : undefined}>{last.text}</b>
@@ -309,7 +311,7 @@ function CheckCard({ a, checking }: { a: CarrierAccount; checking: boolean }) {
         Kiểm tra kết nối
       </Button>
       {check.error !== null && <RefusalBox error={check.error} message={check.message} />}
-    </section>
+    </Card>
   );
 }
 
@@ -346,7 +348,7 @@ function StatusCard({ a }: { a: CarrierAccount }) {
   };
   const paused = a.status === "paused" || a.status === "disabled";
   return (
-    <section className="card" aria-label="Trạng thái tài khoản">
+    <Card as="section" aria-label="Trạng thái tài khoản">
       <h2>Trạng thái tài khoản</h2>
       <div className="acts">
         <div className="act">
@@ -439,7 +441,7 @@ function StatusCard({ a }: { a: CarrierAccount }) {
           </p>
         </Dialog>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -478,7 +480,7 @@ function Detail({ a }: { a: CarrierAccount }) {
             </p>
           )}
           {api && manage && (
-            <section className="card" aria-label="Khóa API">
+            <Card as="section" aria-label="Khóa API">
               <div className="row-between">
                 <h2>Khóa API</h2>
                 <Button
@@ -498,7 +500,7 @@ function Detail({ a }: { a: CarrierAccount }) {
                   Nhập lại khóa (Thay khóa) để mã hóa bằng khóa mới; tài khoản vẫn gửi đơn bình thường.
                 </Notice>
               )}
-            </section>
+            </Card>
           )}
           {a.webhookUrl !== undefined && a.webhookUrl !== "" && perms.can(PERM_MANAGE) && (
             <WebhookCard url={a.webhookUrl} carrier={carrierName(a.carrierKey)} />
@@ -508,7 +510,7 @@ function Detail({ a }: { a: CarrierAccount }) {
         <div className="stack">
           {api && manage && a.hasCredentials && <CheckCard a={a} checking={checking} />}
           {api && caps !== null && (
-            <section className="card" aria-label="Hãng này làm được">
+            <Card as="section" aria-label="Hãng này làm được">
               <h2>Hãng này làm được</h2>
               <ul className="small caps">
                 {caps.map((l) => (
@@ -525,7 +527,7 @@ function Detail({ a }: { a: CarrierAccount }) {
                 ))}
               </ul>
               <p className="hint">Nút trên đơn ẩn/hiện theo danh sách này; máy chủ vẫn kiểm.</p>
-            </section>
+            </Card>
           )}
           {manage && <StatusCard a={a} />}
           {perms.can("fulfillment.settings.manage") && (
@@ -548,7 +550,7 @@ function Detail({ a }: { a: CarrierAccount }) {
 function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
   const [copied, setCopied] = useState<"ok" | "fail" | null>(null);
   return (
-    <section className="card" aria-label="Webhook của hãng">
+    <Card as="section" aria-label="Webhook của hãng">
       <h2>URL nhận tin của hãng (webhook)</h2>
       <div className="copy">
         <Input className="input" readOnly value={url} aria-label="URL webhook" />
@@ -577,7 +579,7 @@ function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
       <p className="hint">
         Dán URL này vào trang quản lý của {carrier}. CRM luôn hỏi lại hãng trước khi đổi trạng thái đơn.
       </p>
-    </section>
+    </Card>
   );
 }
 

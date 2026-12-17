@@ -3,6 +3,7 @@
 // quyền thật). Lỗi tải hiện riêng, không vẽ như "không có kết quả".
 // H1 (docs/mockups/ux-2911/nhom-he-thong.html mục 1): ↑ ↓ chọn dòng, Enter mở, dòng đầu chọn sẵn; Enter ngay sau khi gõ
 // vẫn là "tìm ngay" của ô tìm, chỉ mở dòng khi kết quả đã khớp chữ đang gõ.
+import { Kbd } from "@/components/ui/kbd";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router";
@@ -209,7 +210,7 @@ function PaletteBody({ onClose: close, screens, allScreens, grants }: Omit<Searc
       )}
       {flat.length > 0 && (
         <p className="small muted kpal-keys">
-          <kbd>↑</kbd> <kbd>↓</kbd> chọn · <kbd>Enter</kbd> mở · <kbd>Esc</kbd> đóng · Tối đa {SEARCH_LIMIT} dòng mỗi
+          <Kbd>↑</Kbd> <Kbd>↓</Kbd> chọn · <Kbd>Enter</Kbd> mở · <Kbd>Esc</Kbd> đóng · Tối đa {SEARCH_LIMIT} dòng mỗi
           nhóm
         </p>
       )}

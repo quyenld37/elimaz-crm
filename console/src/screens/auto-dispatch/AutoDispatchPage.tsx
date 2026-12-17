@@ -29,6 +29,7 @@ import {
   Stack,
   StatusChip,
   Tabs,
+  Card,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import {
@@ -259,7 +260,7 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
     <>
       <StateNotice f={f} />
       {breaker}
-      <section className="card" aria-label="Bật tự gửi">
+      <Card as="section" aria-label="Bật tự gửi">
         <div className="row-between">
           <h2>Bật tự gửi</h2>
           {s.version === 0 && <span className="small muted">Đang dùng mặc định (chưa lưu lần nào)</span>}
@@ -315,8 +316,8 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
             <p className="hint">Đơn từ hộp chat và đơn tạo tay chưa bật tự gửi: gửi tay như trước.</p>
           </Stack>
         </div>
-      </section>
-      <section className="card" aria-label="Giữ đơn và lô gửi">
+      </Card>
+      <Card as="section" aria-label="Giữ đơn và lô gửi">
         <h2>Giữ đơn, khung giờ và lô gửi</h2>
         <div className="set-g">
           <NumberField
@@ -390,8 +391,8 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
             />
           )}
         </div>
-      </section>
-      <section className="card" aria-label="Thẻ khách">
+      </Card>
+      <Card as="section" aria-label="Thẻ khách">
         <h2>Thẻ khách</h2>
         <div className="set-g">
           {(["blockTags", "trustTags"] as const).map((key) => (
@@ -414,8 +415,8 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
           ))}
         </div>
         <p className="hint">Nhiều thẻ cách nhau bằng dấu phẩy, đúng tên thẻ khách.</p>
-      </section>
-      <section className="card" aria-label="Bộ luật">
+      </Card>
+      <Card as="section" aria-label="Bộ luật">
         <h2>Bộ luật chấm đơn</h2>
         <p className="hint">
           Luật “Chặn” đưa đơn vào danh sách Cần duyệt; “Cảnh báo” vẫn tự gửi kèm nhãn; “Ưu tiên” nới luật khác.
@@ -430,7 +431,7 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
               ))}
           </div>
         ))}
-      </section>
+      </Card>
       <div className="savebar">
         <Button
           variant="secondary"
@@ -488,7 +489,7 @@ function ChangeLog({ catalog }: { catalog: readonly AutoDispatchRuleDef[] }) {
   });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <section className="card" aria-label="Nhật ký đổi cài đặt">
+    <Card as="section" aria-label="Nhật ký đổi cài đặt">
       <h2>Nhật ký đổi cài đặt</h2>
       <LoadingState active={q.isPending} label="Đang tải nhật ký" kind="lines" />
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
@@ -517,7 +518,7 @@ function ChangeLog({ catalog }: { catalog: readonly AutoDispatchRuleDef[] }) {
           Xem thêm
         </Button>
       )}
-    </section>
+    </Card>
   );
 }
 

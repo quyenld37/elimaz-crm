@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { getSalesBestSellers, listWarehouses, type SalesBestSellerRow } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { EmptyState, ErrorState, LoadingState, StatusChip } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, StatusChip, Card } from "../../ui";
 import { warehouseOptions } from "../products/productRules";
 import { COVER_DANGER, coverDays } from "./cover";
 import { count } from "./format";
@@ -66,7 +66,7 @@ export function LowStockSellers({ today }: { today: string }) {
   const noWarehouse = whs.isSuccess && warehouseId === undefined;
 
   return (
-    <section className="card stack-sm dash-card" aria-label={title}>
+    <Card as="section" className="stack-sm dash-card" aria-label={title}>
       <div className="row-between">
         <h3>{title}</h3>
         <Link to="/kho/ton">Tồn kho</Link>
@@ -105,6 +105,6 @@ export function LowStockSellers({ today }: { today: string }) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

@@ -24,6 +24,9 @@ import {
   StatusChip,
   Textarea,
   useConflict,
+  Label,
+  Chip,
+  EmptyState,
 } from "../../ui";
 import {
   KEY_PERMISSIONS,
@@ -69,9 +72,7 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
     cell: (k) => (
       <div className="perms">
         {permChips(k.permissions).map((c) => (
-          <span key={c} className="chip">
-            {c}
-          </span>
+          <Chip key={c}>{c}</Chip>
         ))}
       </div>
     ),
@@ -187,7 +188,7 @@ function CreateKeyDialog({
       }
     >
       <div className="sk-dlg">
-        <label className="field">
+        <Label className="field">
           <span>Tên khóa *</span>
           <Input
             className="input"
@@ -205,7 +206,7 @@ function CreateKeyDialog({
           ) : (
             <span className="hint err-text">{show("name")}</span>
           )}
-        </label>
+        </Label>
         <fieldset className="perm-d">
           <legend className="label">Quyền của khóa *</legend>
           {KEY_PERMISSIONS.map((p) => (
@@ -221,7 +222,7 @@ function CreateKeyDialog({
           ))}
           {show("perms") !== undefined && <p className="hint err-text">{show("perms")}</p>}
         </fieldset>
-        <label className="field">
+        <Label className="field">
           <span>IP được gọi</span>
           <Textarea
             className="input"
@@ -238,7 +239,7 @@ function CreateKeyDialog({
           ) : (
             <span className="hint err-text">{show("ips")}</span>
           )}
-        </label>
+        </Label>
         {create.message !== null && !replayed && <Notice tone="err">{create.message}</Notice>}
       </div>
     </Dialog>
@@ -430,11 +431,11 @@ export function ServiceKeys() {
         {keys.isError && <Notice tone="err">{errorMessage(keys.error)}</Notice>}
         {keys.isPending && <p className="muted">Đang tải…</p>}
         {keys.isSuccess && all.length === 0 && (
-          <div className="empty">
-            <h2>Chưa có khóa nào</h2>
-            <p className="muted">Website chưa nối được CRM. Tạo một khóa rồi dán vào cấu hình website.</p>
-            {createBtn}
-          </div>
+          <EmptyState
+            title="Chưa có khóa nào"
+            text="Website chưa nối được CRM. Tạo một khóa rồi dán vào cấu hình website."
+            extra={createBtn}
+          />
         )}
         {keys.isSuccess && all.length > 0 && (
           <Stack gap="sm">

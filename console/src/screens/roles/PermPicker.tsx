@@ -3,7 +3,7 @@
 // qua quyền người sửa không có). Dùng cho cả chế độ xem (editable=false: mọi ô mờ).
 import { useState } from "react";
 import type { Grant, PermissionInfo } from "../../api";
-import { Checkbox, cn, SearchField, ShadButton } from "../../ui";
+import { Checkbox, cn, SearchField, ShadButton, Chip } from "../../ui";
 import { canChange, groupPermissions, groupState, matchPermissions, scopeChip, toggleGroup } from "./roleRules";
 
 export const TEXT_CANNOT_CHANGE = "Bạn không có quyền này nên không cấp được";
@@ -149,7 +149,7 @@ function PermItem({ p, checked, disabled, why, onToggle }: PermItemProps) {
       label={
         <>
           {p.label}
-          {chip !== null && <span className="chip">{chip}</span>}
+          {chip !== null && <Chip>{chip}</Chip>}
           <br />
           <code>{p.key}</code>
         </>

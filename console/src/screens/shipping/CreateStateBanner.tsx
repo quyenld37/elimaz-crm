@@ -8,7 +8,7 @@ import { resendShipment, resolveShipmentCreate, type Shipment } from "../../api"
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
-import { Button, Input, StatusChip, type Tone } from "../../ui";
+import { Button, Input, StatusChip, type Tone, Label, Bar } from "../../ui";
 import { reloadOrder } from "../don/orderData";
 import { shipmentKey } from "./useShipment";
 
@@ -100,7 +100,7 @@ function Unknown({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
         <span className="num">{s.code}</span>
         {" rồi chọn một nút. Không gửi lại khi chưa chắc: khách có thể nhận hai kiện."}
       </div>
-      <label className="field">
+      <Label className="field">
         <span>Mã vận đơn của hãng (khi đã tạo)</span>
         <Input
           className="input num"
@@ -111,8 +111,8 @@ function Unknown({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
             setCode(e.target.value);
           }}
         />
-      </label>
-      <label className="field">
+      </Label>
+      <Label className="field">
         <span>Ghi chú *</span>
         <Input
           className="input"
@@ -123,7 +123,7 @@ function Unknown({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
             setReason(e.target.value);
           }}
         />
-      </label>
+      </Label>
       <div className="acts">
         <Act reason={madeWhy}>
           <Button disabled={madeWhy !== null || resolve.pending} onClick={() => void run("created")}>
@@ -223,9 +223,7 @@ export function CreateStateBanner(props: {
               {`${account(s)} · gửi lúc ${shortTime(s.createdAt)} · `}
               <span className="num">{s.code}</span>
             </p>
-            <div className="bar" role="progressbar" aria-label="Đang gửi">
-              <i style={{ width: "40%" }} />
-            </div>
+            <Bar value={null} label="Đang gửi" />
             <p className="hint">Chưa có mã của hãng. Không bấm gửi lại: CRM tự hỏi hãng theo mã E… nếu quá giờ.</p>
           </>
         );

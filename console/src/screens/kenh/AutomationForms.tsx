@@ -35,7 +35,7 @@ import {
 } from "./kenhRules";
 import { PostPicker } from "./PostPicker";
 import { Block, Cnt, NumField, OnOff, Seg, useBlock, type BlockState } from "./settingsKit";
-import { Button, Checkbox, Input, RadioGroup, Select, ShadButton, Textarea } from "../../ui";
+import { Button, Checkbox, Input, RadioGroup, Select, ShadButton, Textarea, Label } from "../../ui";
 
 /** uuid rỗng: "chưa chọn mẫu" của nhắn lại chưa cấu hình (Task 165 quyết định 5). */
 export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -336,7 +336,7 @@ export function AutoReplyForm(p: RuleFormProps) {
         ]}
       />
       {v.pm === "text" && (
-        <label className="field">
+        <Label className="field">
           <span>
             Nội dung tin riêng <Cnt {...overCnt(v.pmText, PRIVATE_TEXT_MAX_CHARS)} />
           </span>
@@ -352,7 +352,7 @@ export function AutoReplyForm(p: RuleFormProps) {
             }}
           />
           {errs.pm !== undefined && <span className="field-err">{errs.pm}</span>}
-        </label>
+        </Label>
       )}
       <RadioGroup
         legend="Áp cho bài"
@@ -382,7 +382,7 @@ export function AutoReplyForm(p: RuleFormProps) {
       {c.exceptPostIds.length > 0 && (
         <p className="small muted">{`Trừ ${String(c.exceptPostIds.length)} bài (giữ nguyên khi lưu).`}</p>
       )}
-      <label className="field">
+      <Label className="field">
         <span>Mỗi người mỗi bài chỉ một lần trong (giờ, 1–72)</span>
         <Input
           className={fieldCls(errs.hours, "input num")}
@@ -398,7 +398,7 @@ export function AutoReplyForm(p: RuleFormProps) {
           }}
         />
         {errs.hours !== undefined && <span className="field-err">{errs.hours}</span>}
-      </label>
+      </Label>
       {p.features.liveComments && (
         <Checkbox
           label="Áp cho comment trong live"
@@ -465,7 +465,7 @@ export function GreetingForm(p: RuleFormProps) {
   const cnt = counter(v.text, GREETING_MAX_CHARS);
   return (
     <Block title="Tin chào" aside={enabledToggle(b, "Bật tin chào", p.canEdit)} {...s.blockProps} onSave={onSave}>
-      <label className="field">
+      <Label className="field">
         <span>
           Nội dung <Cnt text={cnt.text} over={cnt.over} />
         </span>
@@ -482,7 +482,7 @@ export function GreetingForm(p: RuleFormProps) {
           }}
         />
         {textErr !== undefined && <span className="field-err">{textErr}</span>}
-      </label>
+      </Label>
       {p.features.quickReplies && (
         <div className="field">
           <span>
@@ -514,7 +514,7 @@ export function GreetingForm(p: RuleFormProps) {
           </div>
           {p.canEdit && (
             <div className="line-f">
-              <label className="field">
+              <Label className="field">
                 <span>
                   Nút mới <Cnt text={newCnt.text} over={newCnt.over} />
                 </span>
@@ -535,7 +535,7 @@ export function GreetingForm(p: RuleFormProps) {
                   }}
                 />
                 {newErr !== null && <span className="field-err">{newErr}</span>}
-              </label>
+              </Label>
             </div>
           )}
           <div className="act">

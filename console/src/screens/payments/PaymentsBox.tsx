@@ -9,7 +9,7 @@ import { listOrderPayments, type Order, type Payment, type PaymentPage } from ".
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, Notice, Stack } from "../../ui";
+import { Button, Notice, Stack, Card } from "../../ui";
 import { ORDER_TOPIC, entityMeta, reloadOrder } from "../don/orderData";
 import { formatMoney } from "../products/productRules";
 import { useReplacedReturn } from "./exchangeData";
@@ -81,7 +81,7 @@ export function PaymentsBox({ order: o }: { order: Order }) {
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
   const why = paymentBlock(o);
   return (
-    <section className="card" aria-label="Tiền đã thu">
+    <Card as="section" aria-label="Tiền đã thu">
       <div className="row-between">
         <h2>Tiền đã thu</h2>
         <Button
@@ -147,6 +147,6 @@ export function PaymentsBox({ order: o }: { order: Order }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

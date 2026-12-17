@@ -6,7 +6,7 @@ import { useState } from "react";
 import { payRefundObligation, waiveRefundObligation, type RefundObligation } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog, Input, Textarea } from "../../ui";
+import { Dialog, Input, Textarea, Label } from "../../ui";
 import { TEXT_NOT_COUNTED, obligationState } from "./paymentRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { formatMoney } from "../products/productRules";
@@ -76,7 +76,7 @@ export function PayRefundDialog({ ob, onClose, onDone }: DialogProps) {
         {ob.paidAmount === 0 ? `${TEXT_NOT_COUNTED}. ` : `${st.note}. `}
         Còn phải hoàn <span className="money">{formatMoney(st.remaining)}</span>.
       </p>
-      <label className="field">
+      <Label className="field">
         <span>Số tiền chi *</span>
         <Input
           className="input"
@@ -88,8 +88,8 @@ export function PayRefundDialog({ ob, onClose, onDone }: DialogProps) {
           }}
         />
         <span className="hint">{`Còn phải hoàn ${formatMoney(st.remaining)}; chi một phần được.`}</span>
-      </label>
-      <label className="field">
+      </Label>
+      <Label className="field">
         <span>Mã giao dịch</span>
         <Input
           className="input"
@@ -100,7 +100,7 @@ export function PayRefundDialog({ ob, onClose, onDone }: DialogProps) {
             setReference(e.target.value);
           }}
         />
-      </label>
+      </Label>
       {after !== null && <div className="box box-soft small">{after}</div>}
       <DialogNotes why={why} message={write.message} />
     </Dialog>
@@ -141,7 +141,7 @@ export function WaiveRefundDialog({ ob, onClose, onDone }: DialogProps) {
         />
       }
     >
-      <label className="field">
+      <Label className="field">
         <span>Lý do *</span>
         <Textarea
           className="input"
@@ -152,7 +152,7 @@ export function WaiveRefundDialog({ ob, onClose, onDone }: DialogProps) {
             setReason(e.target.value);
           }}
         />
-      </label>
+      </Label>
       <p className="small">{`Đóng nghĩa vụ "không hoàn" ${formatMoney(st.remaining)}. Ghi lịch sử, không xóa.`}</p>
       <p className="hint">Chính sách mất cọc của shop chưa chốt: CRM không tự miễn; người làm quyết và ghi lý do.</p>
       <DialogNotes why={why} message={write.message} />

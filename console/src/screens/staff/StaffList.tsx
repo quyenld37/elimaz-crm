@@ -19,6 +19,7 @@ import {
   Stack,
   StatusChip,
   toast,
+  Label,
 } from "../../ui";
 import { RefusalBox, STAFF_KEY, useStaffData } from "./staffData";
 import {
@@ -341,7 +342,7 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
     >
       <div className="stack">
         <div className="field">
-          <label htmlFor={emailId}>Email đăng nhập *</label>
+          <Label htmlFor={emailId}>Email đăng nhập *</Label>
           <Input
             id={emailId}
             className={emailTaken ? "input is-err" : "input"}
@@ -363,7 +364,7 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
           <span className="hint">Đúng email người đó dùng để đăng nhập CRM (có bước hai).</span>
         </div>
         <div className="field">
-          <label htmlFor={nameId}>Tên hiển thị *</label>
+          <Label htmlFor={nameId}>Tên hiển thị *</Label>
           <Input
             id={nameId}
             className="input"

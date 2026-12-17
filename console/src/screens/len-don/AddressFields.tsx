@@ -1,7 +1,7 @@
 // Phần "Giao tới" của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV06, HV07). Địa chỉ hai cấp
 // (tỉnh, xã/phường) theo danh mục listAdminUnits. SĐT người nhận đang là SĐT của hồ sơ khác → cảnh báo "Có thể là cùng
 // một khách" kèm liên kết xem hai hồ sơ; không bao giờ tự gộp.
-import { Button, Checkbox, Input, Select, Stack } from "../../ui";
+import { Button, Checkbox, Input, Select, Stack, Card, Label, SuggestList, SuggestOption } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { getCustomer, listAdminUnits, listCustomers, type Address } from "../../api";
@@ -122,7 +122,7 @@ export function AddressFields({
   );
 
   return (
-    <section className="card" aria-labelledby={`${id}-h`}>
+    <Card as="section" aria-labelledby={`${id}-h`}>
       <div className="row-between">
         <h2 id={`${id}-h`}>Giao tới</h2>
       </div>
@@ -157,7 +157,7 @@ export function AddressFields({
         {showFields && (
           <>
             <div className="grid-f">
-              <label className="field">
+              <Label className="field">
                 <span>Người nhận *</span>
                 <Input
                   className="input"
@@ -169,8 +169,8 @@ export function AddressFields({
                     set({ name: e.target.value });
                   }}
                 />
-              </label>
-              <label className="field">
+              </Label>
+              <Label className="field">
                 <span>SĐT người nhận *</span>
                 <Input
                   className="input num"
@@ -183,7 +183,7 @@ export function AddressFields({
                     set({ phone: e.target.value });
                   }}
                 />
-              </label>
+              </Label>
             </div>
             {other !== undefined && (
               <div className="box box-soft stack-sm">
@@ -255,7 +255,7 @@ export function AddressFields({
               <WardField value={value} onChange={onChange} />
             </div>
             <Stack gap="xs">
-              <label className="field">
+              <Label className="field">
                 <span>Số nhà, đường *</span>
                 <Input
                   className="input"
@@ -267,13 +267,13 @@ export function AddressFields({
                     set({ line: e.target.value });
                   }}
                 />
-              </label>
+              </Label>
               <p className="hint">Thiếu tỉnh hoặc xã/phường: chỉ lưu nháp hoặc đơn mới, chưa xác nhận được.</p>
             </Stack>
           </>
         )}
       </Stack>
-    </section>
+    </Card>
   );
 }
 
@@ -331,7 +331,7 @@ export function WardField({ value, onChange }: { value: AddressInput; onChange: 
   const nav = useCombo(setOpen, items.length, pick);
   return (
     <div className="field">
-      <label htmlFor={inputId}>Xã/phường *</label>
+      <Label htmlFor={inputId}>Xã/phường *</Label>
       <div className="combo" onBlur={nav.onBlur}>
         <Input
           id={inputId}
@@ -351,21 +351,20 @@ export function WardField({ value, onChange }: { value: AddressInput; onChange: 
           })}
         />
         {items.length > 0 && (
-          <div className="sugg" role="listbox" id={listId} aria-label="Xã/phường" onMouseDown={nav.keepFocus}>
+          <SuggestList className="sugg" id={listId} label="Xã/phường" onMouseDown={nav.keepFocus}>
             {items.map((w, i) => (
-              <div
+              <SuggestOption
                 key={w.code}
                 className="sugg-i"
-                role="option"
-                aria-selected={nav.active === i}
+                selected={nav.active === i}
                 onClick={() => {
                   pick(i);
                 }}
               >
                 <span>{w.name}</span>
-              </div>
+              </SuggestOption>
             ))}
-          </div>
+          </SuggestList>
         )}
       </div>
     </div>

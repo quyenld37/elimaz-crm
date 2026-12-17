@@ -7,6 +7,10 @@ export { ActionMenu, RowActions } from "./ActionMenu";
 export type { ActionMenuItem, RowIcon } from "./ActionMenu";
 export {
   Avatar,
+  AvatarMark,
+  Bar,
+  Chip,
+  Tag,
   Count,
   InfoList,
   Money,
@@ -30,6 +34,7 @@ export type { NoticeAction, NoticeTone } from "./Notice";
 export { TOAST_MAX, TOAST_MS, TOAST_UNDO_MS, ToastHost, clearToasts, dismissToast, toast } from "./toast";
 export type { ToastAction, ToastOptions } from "./toast";
 export {
+  EmptyNote,
   EmptyState,
   ErrorState,
   ForbiddenState,
@@ -122,3 +127,6 @@ export { Button as ShadButton } from "@/components/ui/button";
 export { Toggle as ShadToggle } from "@/components/ui/toggle";
 // Nhóm chọn một dạng thẻ (thẻ Page, dòng báo phí, ô màu): RadioGroup gốc của shadcn, thẻ do màn vẽ quanh mục.
 export { RadioGroup as ShadRadioGroup, RadioGroupItem as ShadRadioGroupItem } from "@/components/ui/radio-group";
+export { Card, type CardProps } from "./Card";
+export { Label } from "./Label";
+export { SuggestList, SuggestOption, type SuggestOptionProps } from "./Suggest";

@@ -33,7 +33,7 @@ import { PresenceBar } from "./PresenceBar";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 import "./conversation.css";
 import { initial } from "../inboxRules";
-import { ActionMenu, Button, ShadButton } from "../../../ui";
+import { ActionMenu, Button, ShadButton, AvatarMark } from "../../../ui";
 
 /** Thôi gõ bao lâu thì nhịp tim về "đang xem". */
 const TYPING_IDLE_MS = 5_000;
@@ -148,9 +148,7 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
     <div className="conv" data-conversation={conversationId}>
       <div className="th">
         {back}
-        <span className="av" aria-hidden="true">
-          {initial(c.customer.name)}
-        </span>
+        <AvatarMark className="av">{initial(c.customer.name)}</AvatarMark>
         <div className="th-t">
           <b className="ellip">{c.customer.name}</b>
           <span className="th-sub xs muted">

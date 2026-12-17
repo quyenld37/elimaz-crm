@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { shortTime } from "../../app/time";
 import { isoToVnLocal, vnLocalToIso } from "../ma-giam-gia/couponRules";
 import { runeCount } from "../web-campaigns/campaignRules";
-import { Button, DateTimeInput, Dialog, Input, Notice, Textarea } from "../../ui";
+import { Button, DateTimeInput, Dialog, Input, Notice, Textarea, Label } from "../../ui";
 
 /**
  * Tóm tắt thay đổi chưa lưu cho hộp "Bỏ thay đổi chưa lưu?" (W14): mỗi mục sửa/thêm/xóa một câu, thêm "Thứ tự đã đổi."
@@ -68,14 +68,14 @@ export function Counted(p: {
     },
   };
   return (
-    <label className="field">
+    <Label className="field">
       <span>{p.caption ?? p.label}</span>
       {p.area === true ? <Textarea {...common} /> : <Input {...common} />}
       <span className="hint num">
         {runeCount(p.value)} / {p.max}
         {p.hint === undefined ? "" : ` · ${p.hint}`}
       </span>
-    </label>
+    </Label>
   );
 }
 
@@ -100,7 +100,7 @@ export function VnTimeInput({
   onChange: (iso: string | undefined) => void;
 }) {
   return (
-    <label className="field">
+    <Label className="field">
       <span>{label}</span>
       <DateTimeInput
         className="input num"
@@ -109,7 +109,7 @@ export function VnTimeInput({
           onChange(vnLocalToIso(v) ?? undefined);
         }}
       />
-    </label>
+    </Label>
   );
 }
 

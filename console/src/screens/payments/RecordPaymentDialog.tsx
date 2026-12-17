@@ -6,7 +6,7 @@ import { useState } from "react";
 import { recordPayment, type Order, type RecordPaymentRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { DateTimeField, Dialog, Input, Segmented } from "../../ui";
+import { DateTimeField, Dialog, Input, Segmented, Label } from "../../ui";
 import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
@@ -79,7 +79,7 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
         }}
         options={RECORD_METHODS.map((m) => ({ value: m, label: METHOD_TEXT[m] }))}
       />
-      <label className="field">
+      <Label className="field">
         <span>Số tiền *</span>
         <Input
           className="input"
@@ -91,8 +91,8 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
           }}
         />
         <span className="hint">{`Còn phải thu ${formatMoney(left)}.`}</span>
-      </label>
-      <label className="field">
+      </Label>
+      <Label className="field">
         <span>Mã giao dịch / ghi chú</span>
         <Input
           className="input"
@@ -103,7 +103,7 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
             setReference(e.target.value);
           }}
         />
-      </label>
+      </Label>
       <DateTimeField label="Lúc nhận" value={at} onChange={setAt} hint="Bỏ trống là lúc ghi." />
       {n !== null && why === null && (
         <div className="box box-soft small">

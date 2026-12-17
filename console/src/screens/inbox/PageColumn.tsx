@@ -8,7 +8,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import type { ChannelAccount, ConversationCounts } from "../../api";
 import { useCloseOnOutside } from "../../ui/useCloseOnOutside";
 import { accountChip, channelBadge, unreadText } from "./inboxRules";
-import { ShadButton } from "../../ui";
+import { ShadButton, SuggestList, SuggestOption } from "../../ui";
 
 export interface PageColumnProps {
   accounts: readonly ChannelAccount[];
@@ -114,13 +114,12 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
       {open && (
         <div className="pagesel-menu">
           {accounts.length > 0 && (
-            <div role="listbox" id={listId} aria-label="Chọn tài khoản kênh">
+            <SuggestList id={listId} label="Chọn tài khoản kênh">
               {options.map((o, i) => (
-                <div
+                <SuggestOption
                   key={o.id}
-                  role="option"
                   tabIndex={-1}
-                  aria-selected={o.id === value}
+                  selected={o.id === value}
                   className={i === active ? "pg-a is-active" : "pg-a"}
                   onMouseEnter={() => {
                     setActive(i);
@@ -137,9 +136,9 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
                   <span className="grow ellip">{o.name}</span>
                   {o.chip !== null && <span className={o.chip.cls}>{o.chip.text}</span>}
                   <Unread n={o.unread} />
-                </div>
+                </SuggestOption>
               ))}
-            </div>
+            </SuggestList>
           )}
           {menuExtra !== undefined && <div className="pagesel-x">{menuExtra}</div>}
         </div>

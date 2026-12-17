@@ -47,7 +47,7 @@ import {
   toRequest,
 } from "./lookRules";
 import "./web-looks.css";
-import { Button, Dialog, Notice, PageHeader, Stack, toast, useUnsavedGuard } from "../../ui";
+import { Button, Dialog, Notice, PageHeader, Stack, toast, useUnsavedGuard, EmptyState } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -259,10 +259,10 @@ function Editor({ server }: { server: LookListData }) {
       {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
       {full && <Notice tone="warn">Đã đủ 500 bộ phối. Xóa một bộ để thêm bộ mới.</Notice>}
       {draft.length === 0 ? (
-        <div className="empty">
-          <h2>Chưa có bộ phối nào</h2>
-          <p className="muted">Trang chủ đang hiện hàng tròn danh mục. Bấm Thêm bộ phối, ví dụ "Đi làm ngày thường".</p>
-        </div>
+        <EmptyState
+          title="Chưa có bộ phối nào"
+          text='Trang chủ đang hiện hàng tròn danh mục. Bấm Thêm bộ phối, ví dụ "Đi làm ngày thường".'
+        />
       ) : (
         <div className="ed">
           <LookList

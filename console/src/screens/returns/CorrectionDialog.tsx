@@ -18,7 +18,7 @@ import { reloadOrder } from "../don/orderData";
 import { TEXT_NEW_PREVIEW } from "../payments/paymentRules";
 import { DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { Button, Dialog, Input, Notice, Stack } from "../../ui";
+import { Button, Dialog, Input, Notice, Stack, Label } from "../../ui";
 
 const RETRY_PREVIEW = new Set(["preview_stale", "correction_blocked"]);
 
@@ -108,7 +108,7 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
     >
       <Stack gap="ms">
         <p className="small muted">{`Vận đơn ${s.trackingCode ?? s.code} · Thành công → Đang hoàn`}</p>
-        <label className="field">
+        <Label className="field">
           <span>Lý do *</span>
           <Input
             className="input"
@@ -120,7 +120,7 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
               setReason(e.target.value);
             }}
           />
-        </label>
+        </Label>
         {preview !== null && fresh && <Notice tone="info">{TEXT_NEW_PREVIEW}</Notice>}
         {preview !== null &&
           (blocked ? (

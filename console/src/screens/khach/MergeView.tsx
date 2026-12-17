@@ -33,6 +33,8 @@ import {
   ShadRadioGroupItem,
   Stack,
   StatusChip,
+  Card,
+  Label,
 } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { undoDeadline } from "./customerRules";
@@ -66,9 +68,9 @@ function Side({ c, same, picked }: { c: Customer; same: ReadonlySet<string>; pic
     );
   return (
     <div className={picked ? "side-c is-pick" : "side-c"}>
-      <label className="check">
+      <Label className="check">
         <ShadRadioGroupItem value={c.rootId} /> <b>Giữ hồ sơ này làm đại diện</b>
-      </label>
+      </Label>
       <div className="k-side-h">
         <h2>{c.fullName}</h2>
         <span className="small muted num">{c.code}</span>
@@ -127,7 +129,7 @@ function PickOther({ c, onPick }: { c: Customer; onPick: (id: string, byStaff: b
   const hits = term === "" ? [] : (found.data?.items ?? []).filter((x) => x.id !== c.rootId);
   const picks = (cands.data?.items ?? []).filter((m) => m.rootId !== c.rootId && m.code !== c.code);
   return (
-    <div className="card">
+    <Card>
       <h2>Chọn khách để gộp với {c.code}</h2>
       {picks.length > 0 && (
         <div className="stack-sm">
@@ -175,7 +177,7 @@ function PickOther({ c, onPick }: { c: Customer; onPick: (id: string, byStaff: b
           ))}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -242,7 +244,7 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
           <Side key={c.rootId} c={c} same={same} picked={keep === c.rootId} />
         ))}
       </ShadRadioGroup>
-      <section className="card" aria-label="Sau khi gộp">
+      <Card as="section" aria-label="Sau khi gộp">
         <h2>Sau khi gộp</h2>
         <dl className="kv">
           <dt>Tên, mã KH, ngày sinh</dt>
@@ -257,7 +259,7 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
           <dd>Tính lại cho cả nhóm</dd>
         </dl>
         <p className="hint">Không dữ liệu nào bị xóa. Muốn đổi tên sau khi gộp thì dùng "Sửa" ở hồ sơ.</p>
-      </section>
+      </Card>
       <ActionBar>
         <Button to={`/khach/${a.rootId}`}>Không gộp</Button>
         <Button

@@ -5,7 +5,22 @@
 // Chế độ sửa (prop edit, Task 85, HV23): cùng form điền sẵn từ đơn, khách cố định, phần ngoài editScope khóa kèm lý do;
 // gửi updateOrder với version đã đọc và chỉ trường đã đổi (buildUpdate). 409 version_conflict: giữ nguyên phần đang
 // gõ, câu báo và nút "Tải lại đơn" (bên gọi dựng lại form từ bản mới).
-import { ActionBar, ActionMenu, Button, DataTable, Input, Money, Select, ShadButton, Stack, Textarea } from "../../ui";
+import { MinusIcon, PlusIcon } from "lucide-react";
+import {
+  ActionBar,
+  ActionMenu,
+  Button,
+  DataTable,
+  Input,
+  Money,
+  Select,
+  ShadButton,
+  Stack,
+  Textarea,
+  Card,
+  Label,
+  EmptyNote,
+} from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -607,11 +622,11 @@ export function OrderForm({
           {eo === undefined ? (
             <CustomerPicker value={customer} onChange={pickCustomer} inputRef={customerRef} />
           ) : (
-            <section className="card" aria-labelledby={`${id}-kh`}>
+            <Card as="section" aria-labelledby={`${id}-kh`}>
               <h2 id={`${id}-kh`}>Khách</h2>
               <p className="bold clamp2">{eo.customer?.fullName ?? ""}</p>
               <p className="small muted">{eo.customer?.code ?? ""}</p>
-            </section>
+            </Card>
           )}
           <fieldset className="lock" disabled={!can("address")}>
             <AddressFields
@@ -639,7 +654,7 @@ export function OrderForm({
             {!can("address") && <p className="reason">{TEXT_LOCKED}</p>}
           </fieldset>
           <fieldset className="lock" disabled={!can("lines")}>
-            <section className="card" aria-labelledby={`${id}-sp`}>
+            <Card as="section" aria-labelledby={`${id}-sp`}>
               <div className="row-between">
                 <h2 id={`${id}-sp`}>Sản phẩm</h2>
                 <span className="small muted">
@@ -649,9 +664,7 @@ export function OrderForm({
               <Stack gap="ms">
                 <VariantPicker onPick={addLine} inputRef={productRef} canReadStock={canReadStock} />
                 {lines.length === 0 ? (
-                  <div className="empty">
-                    <p className="muted">Chưa có sản phẩm. Gõ mã hoặc tên ở ô trên, hoặc quét barcode.</p>
-                  </div>
+                  <EmptyNote>Chưa có sản phẩm. Gõ mã hoặc tên ở ô trên, hoặc quét barcode.</EmptyNote>
                 ) : (
                   // Lớp ltbl (len-don.css): nền đỏ của dòng lỗi tồn, cỡ ô nhập trên điện thoại.
                   <div className="ltbl">
@@ -712,7 +725,7 @@ export function OrderForm({
                                     setLine(i, { qty: String((q ?? 2) - 1) });
                                   }}
                                 >
-                                  −
+                                  <MinusIcon aria-hidden="true" />
                                 </ShadButton>
                                 <Input
                                   className={q === null ? "input is-err" : "input"}
@@ -737,7 +750,7 @@ export function OrderForm({
                                     setLine(i, { qty: String((q ?? 0) + 1) });
                                   }}
                                 >
-                                  +
+                                  <PlusIcon aria-hidden="true" />
                                 </ShadButton>
                               </span>
                             );
@@ -807,7 +820,7 @@ export function OrderForm({
                 </p>
                 {!can("lines") && <p className="reason">{TEXT_LOCKED}</p>}
               </Stack>
-            </section>
+            </Card>
           </fieldset>
         </div>
 
@@ -847,7 +860,7 @@ export function OrderForm({
               }
             />
           </fieldset>
-          <section className="card" aria-labelledby={`${id}-tt`}>
+          <Card as="section" aria-labelledby={`${id}-tt`}>
             <h2 id={`${id}-tt`}>Thông tin đơn</h2>
             <div className="stack">
               <Select
@@ -859,7 +872,7 @@ export function OrderForm({
                 onChange={setSourceId}
                 options={activeSources.map((s) => ({ value: s.id, label: s.name }))}
               />
-              <label className="field">
+              <Label className="field">
                 <span>Ghi chú cho hãng vận chuyển</span>
                 <Textarea
                   className="input"
@@ -877,9 +890,9 @@ export function OrderForm({
                     ? "In lên phiếu gửi hãng. Ghi chú nội bộ viết ở trang đơn sau khi lưu."
                     : "In lên phiếu gửi hãng. Ghi chú nội bộ thêm ở trang đơn."}
                 </span>
-              </label>
+              </Label>
             </div>
-          </section>
+          </Card>
 
           {dupItems.length > 0 && (
             <div className="box box-soft">
@@ -935,7 +948,7 @@ export function OrderForm({
           )}
 
           {eo !== undefined ? (
-            <div className="card stack-sm">
+            <Card className="stack-sm">
               {busy && attempt > 1 ? (
                 <p className="reason">Mạng chập chờn. Đang gửi lại đúng thay đổi này, không lưu hai lần.</p>
               ) : (
@@ -945,9 +958,9 @@ export function OrderForm({
                 Ctrl + S hoặc Ctrl + Enter: lưu thay đổi. Giảm tay vượt mức duyệt thì đơn mới, đơn nháp chuyển "Chờ
                 duyệt giảm giá"; đơn đã xác nhận phải nhờ người có quyền duyệt.
               </p>
-            </div>
+            </Card>
           ) : (
-            <div className="card stack-sm">
+            <Card className="stack-sm">
               {busy && attempt > 1 ? (
                 <p className="reason">
                   Mạng chập chờn. Đang gửi lại đúng đơn này; dù bấm lại cũng không tạo đơn thứ hai.
@@ -962,7 +975,7 @@ export function OrderForm({
                     : `${percent.format(settings.data.draftTtlMinutes / 60)} giờ`
                 } khi còn thiếu địa chỉ; quá hạn tự hủy và nhả hàng.`}
               </p>
-            </div>
+            </Card>
           )}
         </div>
       </div>

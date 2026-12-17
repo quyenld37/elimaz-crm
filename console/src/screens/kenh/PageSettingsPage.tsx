@@ -59,6 +59,7 @@ import {
   ShadButton,
   StatusChip,
   Tabs,
+  Label,
 } from "../../ui";
 
 /** Mẫu dùng được trên Page: mẫu chung và mẫu của chính Page. */
@@ -490,7 +491,7 @@ function SourcesForm(
       }}
     >
       <div className="grid-f">
-        <label className="field">
+        <Label className="field">
           <span>Nguồn đơn cho tin nhắn</span>
           <SourceSelect
             label="Nguồn đơn cho tin nhắn"
@@ -502,9 +503,9 @@ function SourcesForm(
               b.setInputs((x) => ({ ...x, inbox }));
             }}
           />
-        </label>
+        </Label>
         {p.comments && (
-          <label className="field">
+          <Label className="field">
             <span>Nguồn đơn cho comment</span>
             <SourceSelect
               label="Nguồn đơn cho comment"
@@ -516,7 +517,7 @@ function SourcesForm(
                 b.setInputs((x) => ({ ...x, comment }));
               }}
             />
-          </label>
+          </Label>
         )}
       </div>
       {!p.canReadOrders && <span className="hint">Cần quyền xem đơn để chọn nguồn đơn.</span>}

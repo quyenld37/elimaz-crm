@@ -6,7 +6,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listCouponBatches, type CouponBatchPage } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, DataTable, Drawer } from "../../ui";
+import { Button, DataTable, Drawer, EmptyState } from "../../ui";
 import { Pick } from "../web-campaigns/CampaignList";
 import { BatchDetail } from "./BatchDetail";
 import { ErrorBox } from "./BirthdayParts";
@@ -37,12 +37,7 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void; onClo
     if (list.isError) return <ErrorBox error={list.error} />;
     if (!list.isSuccess) return null;
     if (rows.length === 0)
-      return (
-        <div className="empty">
-          <h2>Chưa có đợt mã nào</h2>
-          <p className="muted">Lượt phát quà tạo mỗi ngày một đợt khi có khách đến hạn.</p>
-        </div>
-      );
+      return <EmptyState title="Chưa có đợt mã nào" text="Lượt phát quà tạo mỗi ngày một đợt khi có khách đến hạn." />;
     return (
       <>
         <DataTable

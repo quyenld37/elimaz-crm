@@ -14,7 +14,7 @@ import { canOnPage } from "./conversation/conversationRules";
 import { sendErrorText, useRenderTemplate, useSendMessage } from "./conversation/messageWrites";
 import { initial } from "./inboxRules";
 import { CONVERSATION_TOPIC } from "./useConversationList";
-import { Button, Select } from "../../ui";
+import { Button, Select, AvatarMark, EmptyNote } from "../../ui";
 
 const HOURS = [1, 3, 6, 12] as const;
 export const DEFAULT_HOURS = 3;
@@ -119,11 +119,7 @@ export function FollowUps({ pageId, search, now: nowMs, grants }: FollowUpsProps
             {errorMessage(list.error)}
           </div>
         )}
-        {list.isSuccess && rows.length === 0 && (
-          <div className="empty">
-            <p className="muted small">Không có khách nào đang chờ nhắn lại.</p>
-          </div>
-        )}
+        {list.isSuccess && rows.length === 0 && <EmptyNote>Không có khách nào đang chờ nhắn lại.</EmptyNote>}
       </div>
       {rows.length > 0 && (
         <ul className="cvlist fu-list" aria-label="Khách chưa trả lời">
@@ -135,9 +131,7 @@ export function FollowUps({ pageId, search, now: nowMs, grants }: FollowUpsProps
             return (
               <li key={r.conversationId} className="fu-item">
                 <Link className="cv" to={`/inbox/${r.conversationId}${search}`}>
-                  <span className="av" aria-hidden="true">
-                    {initial(r.customer.name)}
-                  </span>
+                  <AvatarMark className="av">{initial(r.customer.name)}</AvatarMark>
                   <span className="cv-body">
                     <span className="cv-n ellip">{r.customer.name}</span>
                     {r.lastStaffSnippet !== undefined && (

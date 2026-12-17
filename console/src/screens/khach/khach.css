@@ -141,21 +141,6 @@
   gap: 4px;
   min-width: 120px;
 }
-.k-bar {
-  display: block;
-  height: 4px;
-  border-radius: var(--r);
-  background: var(--rule);
-  overflow: hidden;
-}
-.k-bar i {
-  display: block;
-  height: 100%;
-  background: var(--ink);
-}
-.k-bar-hi i {
-  background: var(--warn);
-}
 .k-mtabs {
   display: none;
 }
