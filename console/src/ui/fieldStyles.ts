@@ -34,3 +34,9 @@ export const OPT =
   "ui-opt flex min-h-tap cursor-pointer items-center justify-between gap-2 rounded-xs px-2.5 py-2 text-small outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground";
 export const OPT_ACTIVE = "ui-opt-act bg-surface";
 export const OPT_META = "ui-opt-m text-xs text-muted-foreground";
+
+// Select của shadcn theo DESIGN.md (mã gốc không sửa): ô cao 40/44 thay 32; danh sách tối đa 260px; mục cao 32, chữ 13,
+// mục đang chọn đậm.
+export const SEL_TRIGGER = "data-[size=default]:h-auto min-h-field px-3";
+export const SEL_CONTENT = "max-h-[min(260px,var(--radix-select-content-available-height))]";
+export const SEL_ITEM = "min-h-tap cursor-pointer rounded-xs py-2 pl-2.5 text-small data-[state=checked]:font-semibold";

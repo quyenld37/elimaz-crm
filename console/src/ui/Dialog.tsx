@@ -155,9 +155,9 @@ export function Overlay({
     "aria-modal": true,
     "aria-describedby": describedBy,
     "aria-busy": busy ? true : undefined,
-    // Bấm nền: đóng bằng onPointerDown của lớp nền (dưới), chặn đường đóng mặc định của Radix để không đóng hai lần.
+    // Bấm nền: Radix đóng hộp; đang lưu hay còn thay đổi chưa lưu thì chặn.
     onPointerDownOutside: (e: Event) => {
-      e.preventDefault();
+      if (locked) e.preventDefault();
     },
     onCloseAutoFocus: (e: Event) => {
       e.preventDefault();
@@ -175,9 +175,6 @@ export function Overlay({
       }
     },
   } as const;
-  const onScrim = () => {
-    if (!locked) onClose();
-  };
   const onOpenChange = (next: boolean) => {
     if (!next && !locked) onClose();
   };
@@ -192,7 +189,6 @@ export function Overlay({
           {...shared}
           side={phone ? "bottom" : "right"}
           showCloseButton={false}
-          overlayProps={{ className: "ui-scrim ui-scrim-drawer", onPointerDown: onScrim }}
           className={cn(panel, "md:max-h-none md:w-[min(360px,88%)] md:max-w-none md:rounded-l-box md:rounded-r-none")}
         >
           {body}
@@ -204,7 +200,6 @@ export function Overlay({
       <DialogContent
         {...shared}
         showCloseButton={false}
-        overlayProps={{ className: "ui-scrim ui-scrim-dialog", onPointerDown: onScrim }}
         className={cn(
           panel,
           "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0",

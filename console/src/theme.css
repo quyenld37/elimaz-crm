@@ -232,3 +232,11 @@
     overflow: hidden;
   }
 }
+
+/* Nền mờ của Dialog, Sheet shadcn theo DESIGN.md: màu scrim, không làm nhòe trang sau. Mã gốc của shadcn không nhận lớp
+   cho lớp nền này, nên chỉnh ở theme (ngoài @layer để thắng lớp tiện ích bg-black/10, backdrop-blur-xs). */
+[data-slot="dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  background-color: var(--scrim);
+  backdrop-filter: none;
+}

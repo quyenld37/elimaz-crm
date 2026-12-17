@@ -4,6 +4,7 @@ import { Button as ShadButton } from "@/components/ui/button";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 import { Select as ShadSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "./cn";
+import { SEL_CONTENT, SEL_ITEM } from "./fieldStyles";
 export function pageWindow(page: number, count: number): (number | "…")[] {
   const set = new Set<number>([1, count, page - 1, page, page + 1]);
   if (page <= 3) for (const n of [2, 3]) set.add(n);
@@ -107,13 +108,13 @@ export function Pager({ page, pageCount, onPage, pageSize, pageSizes, onPageSize
                 size="sm"
                 aria-label="Số dòng mỗi trang"
                 data-value={String(pageSize)}
-                className="h-8 min-h-8 min-w-16 bg-background px-2.5 text-small text-ink"
+                className="min-w-16 bg-background px-2.5 text-small text-ink data-[size=sm]:h-8"
               >
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent position="popper" sideOffset={4} className="min-w-16">
+              <SelectContent position="popper" sideOffset={4} className={cn(SEL_CONTENT, "min-w-16")}>
                 {pageSizes.map((n) => (
-                  <SelectItem key={n} value={String(n)} data-value={String(n)}>
+                  <SelectItem key={n} value={String(n)} data-value={String(n)} className={SEL_ITEM}>
                     {n}
                   </SelectItem>
                 ))}

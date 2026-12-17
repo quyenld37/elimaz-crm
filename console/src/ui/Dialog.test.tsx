@@ -11,7 +11,7 @@ const tick = () =>
   });
 
 function scrim(): Element {
-  const el = document.querySelector(".ui-scrim");
+  const el = document.querySelector("[data-slot$=-overlay]");
   if (el === null) throw new Error("không có lớp nền");
   return el;
 }
@@ -45,9 +45,9 @@ describe("Dialog", () => {
     render(<Plain onClose={onClose} />);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
-    // Dialog của shadcn (Radix, Task 704) nghe "bấm ra ngoài" bằng pointerdown, gắn sau một nhịp.
+    // Dialog của shadcn (Radix, Task 704) đóng khi bấm nền (pointerdown rồi click), nghe sau một nhịp.
     await tick();
-    fireEvent.pointerDown(scrim());
+    fireEvent.click(scrim());
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(2);
     });
@@ -63,7 +63,7 @@ describe("Dialog", () => {
     render(<Plain onClose={onClose} {...flag} />);
     fireEvent.keyDown(document, { key: "Escape" });
     await tick();
-    fireEvent.pointerDown(scrim());
+    fireEvent.click(scrim());
     await tick();
     expect(onClose).not.toHaveBeenCalled();
   });

@@ -31,13 +31,30 @@ export type ButtonProps = CommonProps &
   };
 
 // Nút của CRM dựng trên Button của shadcn/ui (src/components/ui/button.tsx, Task 704). Tên biến thể cũ giữ nguyên cho
-// màn; lớp `ui-btn*` là mốc cho test và CSS màn cũ, không mang kiểu.
+// màn; lớp `ui-btn*` là mốc cho test và CSS màn cũ, không mang kiểu. Mã gốc của shadcn không sửa: phần khác bản gốc
+// theo apps/crm/DESIGN.md nằm ở đây (cao 40/44 thay 32, nút xóa nền đỏ đặc, nút viền đỏ, nút chữ chàm đậm gạch chân).
 const VARIANT = {
   primary: "default",
   secondary: "outline",
   danger: "destructive",
-  "danger-line": "destructive-outline",
+  "danger-line": "outline",
   text: "link",
+} as const;
+
+const LOOK: Record<ButtonVariant, string> = {
+  primary: "border-primary font-semibold hover:bg-primary-deep",
+  secondary: "border-input",
+  danger: "border-destructive bg-destructive text-destructive-foreground hover:bg-destructive hover:opacity-90",
+  "danger-line": "border-destructive text-destructive hover:bg-danger-soft hover:text-destructive",
+  text: "px-1.5 text-primary-deep underline underline-offset-3",
+};
+
+// Bản gốc: cao h-8/h-7, khóa thì bỏ bấm hẳn (pointer-events-none) nên con trỏ "cấm" không hiện; CRM giữ con trỏ đó.
+const BASE =
+  "relative max-w-full min-w-0 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-45 active:not-aria-[haspopup]:translate-y-0";
+const SIZE = {
+  md: "h-auto min-h-field gap-1.5 px-4 text-sm",
+  sm: "h-auto min-h-tap gap-1 px-2.75 text-small",
 } as const;
 
 function buttonClass(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
@@ -45,8 +62,11 @@ function buttonClass(variant: ButtonVariant, size: "md" | "sm", loading: boolean
     "ui-btn",
     `ui-btn-${variant}`,
     size === "sm" && "ui-btn-sm",
-    loading && "ui-btn-loading disabled:cursor-progress",
     shadcnButton({ variant: VARIANT[variant], size: size === "sm" ? "sm" : "default" }),
+    BASE,
+    SIZE[size],
+    LOOK[variant],
+    loading && "ui-btn-loading disabled:cursor-progress",
   );
 }
 

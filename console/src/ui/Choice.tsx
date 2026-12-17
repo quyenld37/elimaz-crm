@@ -12,6 +12,9 @@ import { cn } from "./cn";
 const ROW =
   "ui-ck-row relative flex min-h-tap cursor-pointer items-start gap-2 text-sm has-disabled:cursor-not-allowed has-disabled:text-muted-foreground";
 const MARK = "mt-0.5 size-4.5 border-[1.5px] border-edge bg-paper disabled:opacity-100";
+// "Chọn một phần": nền chàm và gạch ngang thay dấu ✓ (Checkbox gốc của shadcn luôn vẽ ✓, nền trắng).
+const MIXED =
+  "data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground data-[state=indeterminate]:[&_svg]:hidden data-[state=indeterminate]:before:h-0.5 data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:rounded-full data-[state=indeterminate]:before:bg-current data-[state=indeterminate]:before:content-['']";
 
 export interface CheckboxProps {
   label: string;
@@ -31,7 +34,7 @@ export function Checkbox({ label, checked, onChange, indeterminate = false, desc
       <label className={ROW} htmlFor={id}>
         <ShadCheckbox
           id={id}
-          className={cn("ui-box rounded-2xs", MARK, (checked || indeterminate) && "ui-box-on")}
+          className={cn("ui-box rounded-2xs", MARK, MIXED, (checked || indeterminate) && "ui-box-on")}
           checked={indeterminate && !checked ? "indeterminate" : checked}
           disabled={disabled}
           aria-describedby={description !== undefined ? descId : undefined}
@@ -114,7 +117,11 @@ export function Switch({ label, checked, onChange, busy = false, disabled = fals
     >
       <ShadSwitch
         id={id}
-        className={cn("ui-sw", checked && "ui-sw-on")}
+        // Cỡ, màu theo mockup ux-ctv (m-sw: 36×20, tắt nền xám đậm); bản gốc 32×18, tắt màu viền ô.
+        className={cn(
+          "ui-sw data-[size=default]:h-5 data-[size=default]:w-9 data-unchecked:bg-surface-strong",
+          checked && "ui-sw-on",
+        )}
         checked={checked}
         aria-busy={busy ? true : undefined}
         disabled={disabled || busy}

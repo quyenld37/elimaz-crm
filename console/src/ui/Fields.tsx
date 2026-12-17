@@ -6,7 +6,7 @@ import { cn } from "./cn";
 import { Combobox } from "./Combobox";
 import { FieldBox, FieldShell, useField } from "./Field";
 import { InputGroupInput, InputGroupTextarea } from "@/components/ui/input-group";
-import { AFF, CTL, PRE, inpBox } from "./fieldStyles";
+import { AFF, CTL, PRE, SEL_CONTENT, SEL_ITEM, SEL_TRIGGER, inpBox } from "./fieldStyles";
 import { formatPhone, groupDigits, isPasteableMoney, normalizePhone, parseMoneyInput, phoneError } from "./fieldFormat";
 
 interface FieldBase {
@@ -363,6 +363,7 @@ function ListSelect(p: SelectProps) {
           id={f.id}
           data-value={p.value}
           className={cn(
+            SEL_TRIGGER,
             "ui-inp ui-inp-sel w-full min-w-0 bg-background text-ink [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate",
             bad && "ui-inp-bad border-buy shadow-bad",
             p.disabled === true && "ui-inp-off border-rule bg-surface text-muted-foreground opacity-100",
@@ -372,14 +373,18 @@ function ListSelect(p: SelectProps) {
         >
           <SelectValue placeholder={p.placeholder ?? ""} />
         </SelectTrigger>
-        <SelectContent position="popper" sideOffset={4} className="w-(--radix-select-trigger-width) font-body">
+        <SelectContent
+          position="popper"
+          sideOffset={4}
+          className={cn(SEL_CONTENT, "w-(--radix-select-trigger-width) font-body")}
+        >
           {p.placeholder !== undefined && (
-            <SelectItem value={NONE} data-value="" className="text-muted-foreground">
+            <SelectItem value={NONE} data-value="" className={cn(SEL_ITEM, "text-muted-foreground")}>
               {p.placeholder}
             </SelectItem>
           )}
           {p.options.map((o) => (
-            <SelectItem key={o.value} value={o.value} data-value={o.value} disabled={o.disabled}>
+            <SelectItem key={o.value} value={o.value} data-value={o.value} disabled={o.disabled} className={SEL_ITEM}>
               {o.label}
             </SelectItem>
           ))}

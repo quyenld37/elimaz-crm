@@ -10,11 +10,23 @@ import { cn } from "./cn";
 import { formatPercentBp } from "./fieldFormat";
 import type { Tone } from "./statusTone";
 
+// Badge gốc cao cố định h-5, góc 4xl: chip CRM cao theo chữ (tên dài xuống dòng), bo tròn hẳn, có chấm đầu.
+const CHIP =
+  "h-auto min-h-5 max-w-full rounded-full gap-1.5 px-2.5 py-0.75 font-semibold leading-[1.4] before:size-1.5 before:flex-none before:rounded-full before:bg-current before:content-['']";
+const CHIP_TONE: Record<Tone, string> = {
+  new: "bg-primary-soft text-primary-deep",
+  current: "bg-surface-strong text-label",
+  attention: "bg-warn-soft text-warn-text before:bg-warn",
+  success: "bg-success-soft text-success",
+  danger: "bg-danger-soft text-danger-text",
+  off: "bg-surface text-muted-foreground",
+};
+
 /** Nhãn trạng thái: tông lấy từ bảng `statusTone` (statusTone.ts), không tự chọn màu ở màn. */
 export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
-  // Badge của shadcn/ui với tông CRM (Task 704; mockup ux-1612 m-chip).
+  // Badge của shadcn/ui với tông CRM (Task 704; mockup ux-1612 m-chip): nền nhạt theo tông, chấm màu đầu chip.
   return (
-    <Badge variant={tone} dot className={cn(`ui-chip ui-chip-${tone}`, "leading-[1.4]")}>
+    <Badge variant="secondary" className={cn(`ui-chip ui-chip-${tone}`, CHIP, CHIP_TONE[tone])}>
       {children}
     </Badge>
   );
@@ -34,7 +46,10 @@ export function RemovableChip({
   disabled?: boolean;
 }) {
   return (
-    <Badge variant="off" className="ui-chip ui-chip-soft min-h-6 gap-1.5 bg-surface px-2.5 leading-[1.4] text-ink">
+    <Badge
+      variant="secondary"
+      className="ui-chip ui-chip-soft h-auto min-h-6 max-w-full rounded-full gap-1.5 bg-surface px-2.5 leading-[1.4] text-ink"
+    >
       {children}
       <button
         type="button"
@@ -54,10 +69,10 @@ export function Count({ n, alert = false }: { n: number; alert?: boolean }) {
   const text = n > 99 ? "99+" : String(Math.max(0, Math.trunc(n)));
   return (
     <Badge
-      variant={alert ? "destructive" : "current"}
+      variant={alert ? "destructive" : "secondary"}
       className={cn(
-        "ui-count h-5 min-w-5 px-1.5 text-2xs leading-none font-semibold",
-        alert ? "ui-count-red bg-buy text-paper" : "bg-transparent",
+        "ui-count h-5 min-w-5 rounded-full px-1.5 text-2xs leading-none font-semibold",
+        alert ? "ui-count-red bg-buy text-paper" : "bg-transparent text-label",
       )}
       title={String(n)}
     >
@@ -209,13 +224,14 @@ export function ProductThumb({ src, alt, lost = false }: { src?: string; alt: st
 }
 
 const THUMB = "ui-thumb relative inline-block aspect-[4/5] w-14 flex-none overflow-hidden rounded-xs bg-surface";
+// Màu thanh của Progress shadcn (thanh con data-slot=progress-indicator, bản gốc luôn màu chàm).
 const BAR_TONE: Record<Tone, string> = {
-  new: "bg-primary",
-  current: "bg-ink",
-  attention: "bg-warn",
-  success: "bg-success",
-  danger: "bg-buy",
-  off: "bg-edge",
+  new: "*:data-[slot=progress-indicator]:bg-primary",
+  current: "*:data-[slot=progress-indicator]:bg-ink",
+  attention: "*:data-[slot=progress-indicator]:bg-warn",
+  success: "*:data-[slot=progress-indicator]:bg-success",
+  danger: "*:data-[slot=progress-indicator]:bg-buy",
+  off: "*:data-[slot=progress-indicator]:bg-edge",
 };
 
 function LoadedThumb({ src, alt }: { src: string; alt: string }) {
@@ -294,10 +310,10 @@ export function Progress({
         className={cn(
           "ui-progress inline-flex h-1.5 w-auto min-w-30 rounded-2xs bg-surface",
           warn ? "ui-progress-red" : tone !== undefined && `ui-progress-${tone}`,
+          warn ? BAR_TONE.attention : tone === undefined ? BAR_TONE.current : BAR_TONE[tone],
         )}
-        indicatorClassName={warn ? "bg-warn" : tone === undefined ? "bg-ink" : BAR_TONE[tone]}
-        value={Math.min(max, Math.max(0, value))}
-        max={max > 0 ? max : 1}
+        // Progress gốc tính phần trăm theo 100: đưa vào phần trăm; aria-* dưới đây vẫn đọc số thật.
+        value={ratio * 100}
         getValueLabel={() => text}
         aria-valuemin={0}
         aria-valuemax={max}

@@ -62,30 +62,37 @@ hành vi ghi ở "Đổi hành vi cần OK".
 
 ## Tiến độ (cho phiên sau)
 
-Cập nhật 17/12. Chưa commit gì.
+Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa mã shadcn về bản gốc) commit kế tiếp.
 
 - Chặng 0 xong: xóa `screens/don/CountLabel.tsx`, `shared/ActCell.tsx`, 48 lớp CSS chết.
 - Chặng 1 xong và làm lại theo shadcn (chủ shop OK 16/12): `npx shadcn init -t vite -b radix -p nova` (components.json,
   style radix-nova, css `src/theme.css`), alias `@` → `src` (tsconfig, vite). `src/theme.css` nạp `tailwindcss`
   (có preflight), `tw-animate-css`, `shadcn/tailwind.css`; tên màu chuẩn shadcn nối vào màu CRM ở `@theme inline`
   (primary = chàm, accent = nền rê chuột xám, muted-foreground = chữ phụ…); cỡ chữ sm = 14, thêm `small` = 13, `md` = 16;
-  góc bo chỉ 4/8/12/16; font Mulish (heading) + font hệ thống (sans), đã bỏ font Geist và gói `cn`, `next-themes` mà
-  shadcn tự thêm. `src/lib/utils.ts` trỏ về `src/ui/cn.ts` (tailwind-merge biết thang riêng).
+  góc bo chỉ 4/8/12/16; font Mulish (heading) + font hệ thống (sans), đã bỏ font Geist mà shadcn tự thêm.
+- **Mã gốc shadcn không sửa** (luật CLAUDE.md 16/12, đợt 1b 17/12): `src/components/ui` đúng byte như
+  `npx shadcn@4.24.1 add <tên> --overwrite` ghi ra (kiểm: chạy lại lệnh, `diff` không khác); prettier bỏ qua thư mục
+  này. Mã gốc nhập `cn` từ gói `cn` (nhóm shadcn, thay clsx + tailwind-merge); vite và tsconfig trỏ `cn` về
+  `src/ui/cn.ts` (`createCn` của `cn/config`, báo thang chữ/góc bo/bóng riêng). Phần khác bản gốc theo DESIGN.md nằm ở
+  lớp bọc `src/ui`: Button (cao 40/32, nút xóa đỏ đặc, nút viền đỏ là outline + màu đỏ, nút chữ chàm đậm), Select qua
+  `SEL_TRIGGER/SEL_CONTENT/SEL_ITEM` của `fieldStyles.ts` (ô 40, danh sách ≤ 260px, mục 32), Switch (36×20, tắt xám
+  đậm), Checkbox (chọn một phần: nền chàm, gạch ngang vẽ bằng `before:`), Badge (tông chip, chấm đầu), Progress (đưa
+  giá trị về phần trăm, màu thanh qua `*:data-[slot=progress-indicator]`). Riêng nền mờ Dialog/Sheet (mã gốc không nhận
+  lớp) chỉnh ở `theme.css` theo `data-slot`. Lớp nổi để z-50 như bản gốc (các lớp của màn đều dưới 50). Sonner gốc dùng
+  `next-themes` (giữ gói); lớp bọc toast sau này truyền `theme="light"`.
 - `npx shadcn add` đã lấy 39 component vào `src/components/ui` (select, popover, dialog, alert-dialog, sheet, drawer,
   dropdown-menu, calendar, table, tabs, checkbox, radio-group, switch, toggle-group, toggle, button-group, input,
   input-group, textarea, field, label, badge, card, item, avatar, aspect-ratio, progress, alert, sonner, empty, skeleton,
-  spinner, pagination, breadcrumb, tooltip, command, separator, scroll-area). Đã chỉnh theo DESIGN.md: button (cao 40/32,
-  biến thể destructive-outline), select (cao 40, mục 32, z-70), switch (36×20, tắt xám đậm), spinner (chữ tiếng Việt),
-  sonner (bỏ next-themes). eslint nới vài luật kiểu viết cho `src/components/ui/**`.
-- `src/ui` đã dựng trên shadcn: Button/IconButton/Spinner (Button, Spinner), ActionMenu (DropdownMenu, `modal={false}`),
-  Select (Select), Segmented (ToggleGroup), Checkbox/RadioGroup/Switch (Checkbox, RadioGroup, Switch).
-- `src/ui` còn bản Tailwind tự viết, **phải chuyển tiếp** theo bảng "Kế hoạch shadcn": Tabs, StatusChip/Count/
-  RemovableChip (Badge), StatTile/InfoList (Card/Item), Avatar, Progress/RateBar, Notice/Banner (Alert), toast (Sonner),
-  PageState (Empty, Skeleton), Dialog/FormDialog/dialogHost (Dialog, AlertDialog; điện thoại Drawer), Drawer/WorkPanel/
-  Guide (Sheet), Field/TextField/MoneyField/PhoneField/SearchField (Field, Input, InputGroup, Textarea), Combobox/
-  MultiSelect (Popover + Command), DateInput/DateField/DateRange/Calendar (Calendar + Popover), DataTable (Table), Pager
-  (Pagination), PageHeader (Breadcrumb), shell/Layout menu (Sidebar), lý do nút khóa (Tooltip).
-- Test: lần chạy toàn bộ gần nhất 3209/3215 xanh; 6 test đỏ (menu nổi ra ngoài khung) đã sửa, chạy riêng xanh. Môi
+  spinner, pagination, breadcrumb, tooltip, command, separator, scroll-area). eslint nới vài luật kiểu viết cho
+  `src/components/ui/**`.
+- `src/ui` đã dựng trên shadcn: Button/Spinner, ActionMenu (DropdownMenu), Select, Segmented (ToggleGroup), Checkbox/
+  RadioGroup/Switch, Tabs, StatusChip/Count/RemovableChip (Badge), StatTile (Card), Avatar, Progress, Notice/Banner
+  (Alert), PageState (Empty, Skeleton), Pager (Pagination), PageHeader (Breadcrumb), Dialog/Drawer (Dialog, Sheet),
+  Field và các ô nhập (InputGroup).
+- Còn bản Tailwind tự viết, **chuyển ở đợt 2**: Combobox/MultiSelect (Popover + Command), DateInput/DateField/DateRange/
+  Calendar (Calendar + Popover, ca 3), DataTable (Table), toast (Sonner), lý do nút khóa (Tooltip), menu trái
+  shell/Layout (Sidebar), WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop (lắp từ component shadcn).
+- Test: 3215/3215 xanh (17/12). Môi
   trường test (`src/test-setup.ts`): polyfill jsdom cho Radix; `fireEvent.click` phát đủ pointerdown → mousedown →
   pointerup → mouseup → click như trình duyệt (bỏ qua khi test tự phát chạm trước). Hàm test chung
   `src/ui/selectTestkit.ts`: changeValue, findOption, optionsOf, optionNames, optionValues, selectedValue, pickOption,
@@ -94,8 +101,7 @@ Cập nhật 17/12. Chưa commit gì.
   nổi Radix là trong khung); lớp `.block` của article.css trùng tiện ích `block` của Tailwind (đổi `.art-block`).
 - Lệnh kiểm: `cd console && npx vitest run && npx tsc --noEmit && npx eslint .`; ảnh: `node qa/shot.ts --route
   /bo-component --widths 1512,390 --out <thư mục>`.
-- Sau khi chuyển hết: xóa `src/ui/fieldStyles.ts` nếu không còn dùng, chụp soát mắt, ci-task, commit chặng 0/1/2 (bỏ
-  reviewer đã có dấu của phiên điều phối), rồi chặng 3.
+- Sau đợt 2: chụp soát mắt, ci-task, commit, rồi chặng 3.
 
 ## Đổi hành vi cần OK
 
@@ -104,6 +110,7 @@ Cập nhật 17/12. Chưa commit gì.
 3. Menu "⋯" (DropdownMenu của Radix): mở bằng chuột thì focus vào khung menu, ↓ mới tới mục đầu (trước: focus mục đầu
    ngay); menu nổi ra ngoài khung.
 4. Công tắc bật màu chàm (mockup ux-ctv), trước là màu mực.
+5. Bấm nền hộp thoại: Radix bản này đóng hộp khi cú bấm xong (pointerdown rồi click), trước đóng ngay lúc nhấn xuống.
 
 ## Bằng chứng
 
@@ -115,6 +122,8 @@ Cập nhật 17/12. Chưa commit gì.
 | Ca 8: chức năng như cũ | toàn bộ test console | `npx vitest run` | 274 tệp, 3215/3215 xanh (17/12, sau khi dựng lại trên shadcn) |
 | tsc, eslint, prettier | — | `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` | xanh (17/12) |
 | Cổng task (lint, mã sinh, dò trùng, test) | ci-task | chạy từ xa trên GitHub | XANH, run 49866995763 (17/12) |
+| Đợt 1b: mã shadcn đúng bản gốc | chạy lại CLI, so thư mục | `ls src/components/ui \| sed 's/\.tsx$//' \| xargs npx shadcn@4.24.1 add --overwrite -y` rồi `diff -r` với bản trước | không khác byte nào (17/12) |
+| Đợt 1b: giao diện không đổi | ảnh `/bo-component` 1512, 390, hộp "Hộp có form" mở | `node qa/shot.ts --route /bo-component --widths 1512,390` | soát mắt: giống bản 18e6eee3, trừ ô "chọn một phần" (nay gạch ngang, nền chàm) và nút phân trang về 32px như ui.css cũ |
 
 ## Test bị xóa hoặc tắt
 

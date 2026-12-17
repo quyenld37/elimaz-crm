@@ -416,7 +416,7 @@ describe("hãng chọn sẵn, phí dự phòng (nút Lưu riêng)", () => {
       expect(webReads()).toBeGreaterThan(before);
     });
     expect(within(c).getByText("Chưa có thay đổi.")).toBeTruthy();
-    expect(isChecked(within(c).getByRole("radio", { name: BEST }))).toBe(true);
+    expect(isChecked(within(c).getByRole("radio", { name: BEST, hidden: true }))).toBe(true);
   });
 
   it("422 carrier_not_on_web → câu của mã lỗi", async () => {

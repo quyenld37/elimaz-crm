@@ -321,10 +321,10 @@ describe("khóa hiện một lần (W13, mockup mục 9)", () => {
     const once = await created();
     fireEvent.click(within(once).getByRole("button", { name: "Chép" }));
     expect(await within(once).findByText(/Chưa chép được\. Bấm vào ô khóa/)).toBeTruthy();
-    // Nền mờ của Dialog shadcn (Task 704) nằm cạnh hộp, đóng bằng pointerdown.
-    const scrim = document.querySelector(".ui-scrim");
+    // Nền mờ của Dialog shadcn (Task 704) nằm cạnh hộp; Radix đóng hộp khi bấm nền.
+    const scrim = document.querySelector("[data-slot$=-overlay]");
     if (scrim === null) throw new Error("không có nền");
-    fireEvent.pointerDown(scrim);
+    fireEvent.click(scrim);
     expect(await screen.findByRole("alertdialog", { name: "Bạn đã chép khóa chưa?" })).toBeTruthy();
   });
 });

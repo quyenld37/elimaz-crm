@@ -12,7 +12,13 @@ const apiURL = process.env.CRM_API_URL ?? "http://127.0.0.1:4197";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Bí danh @ cho mã component shadcn/ui (src/components/ui, Task 704).
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  resolve: {
+    alias: [
+      { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
+      // Mã gốc shadcn nhập `cn` từ gói "cn"; dùng bản đã báo thang của theme CRM (src/ui/cn.ts). "cn/config" giữ nguyên.
+      { find: /^cn$/, replacement: fileURLToPath(new URL("./src/ui/cn.ts", import.meta.url)) },
+    ],
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.CRM_VITE_PORT ?? "4192"),
