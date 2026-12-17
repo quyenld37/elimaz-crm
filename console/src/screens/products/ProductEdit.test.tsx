@@ -784,7 +784,7 @@ describe("ProductEdit — bố cục 16/12 (mockup ux-1612)", () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
     expect(screen.queryByRole("combobox", { name: "Chất liệu" })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "1 thuộc tính chưa chọn ▾" }));
+    fireEvent.click(await screen.findByRole("button", { name: "1 thuộc tính chưa chọn" }));
     changeValue(screen.getByRole("combobox", { name: "Chất liệu" }), LUA);
     expect(screen.getByRole("combobox", { name: "Chất liệu" })).toBeTruthy();
   });

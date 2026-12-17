@@ -2,25 +2,28 @@
    apps/storefront-giftstatus/DESIGN.md): màu, cỡ chữ, bo góc, khung menu trái, thanh trên 56px. Lớp của từng màn
    (bảng, ô nhập, nút) thêm cùng màn đó. */
 /* Token màu, chữ, góc bo, khoảng cách: src/theme.css (một nguồn cho Tailwind và CSS cũ, Task 704). */
-* {
-  box-sizing: border-box;
-}
-/* Ô tích, nút chọn của trình duyệt theo màu nhấn Chàm (ux-1212). */
-input[type="checkbox"],
-input[type="radio"] {
-  accent-color: var(--accent);
-}
-html {
-  -webkit-text-size-adjust: 100%;
-}
-body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font: 14px/1.55 var(--font-body);
-}
-p {
-  margin: 0;
+/* Kiểu theo thẻ (a, h1, body…) nằm trong @layer base: ngoài layer thì nó thắng lớp Tailwind trên component shadcn (vd. nút Lên đơn là thẻ <a> bị a { color } đè thành chữ đen). */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  /* Ô tích, nút chọn của trình duyệt theo màu nhấn Chàm (ux-1212). */
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--accent);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.55 var(--font-body);
+  }
+  p {
+    margin: 0;
+  }
 }
 .xs {
   font-size: 12px;
@@ -42,8 +45,10 @@ p {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
 }
-a {
-  color: var(--ink);
+@layer base {
+  a {
+    color: var(--ink);
+  }
 }
 .wordmark {
   font-family: var(--font-logo);
@@ -158,32 +163,34 @@ a {
 
 /* Lớp chung của các màn nghiệp vụ, chép nguyên từ mockup M1 đã duyệt (docs/mockups/m1/m1.css): chữ, đầu trang, nút,
    ô nhập, chip, hộp, bảng (dưới 760px mỗi dòng thành thẻ), hộp thoại, thanh lưu. Thêm màn sau thì dùng lại, không chép lần hai. */
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
-  color: var(--title);
-  margin: 0;
-}
-h1 {
-  font-size: 24px;
-  line-height: 1.25;
-  font-weight: 700;
-}
-h2 {
-  /* DESIGN.md: tiêu đề khối 16px (bản B đậm 600). */
-  font-size: 16px;
-  line-height: 1.4;
-  font-weight: 600;
-}
-h3 {
-  font-size: 16px;
-  line-height: 1.4;
-  font-weight: 600;
-}
-@media (max-width: 759px) {
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    color: var(--title);
+    margin: 0;
+  }
   h1 {
-    font-size: 20px;
+    font-size: 24px;
+    line-height: 1.25;
+    font-weight: 700;
+  }
+  h2 {
+    /* DESIGN.md: tiêu đề khối 16px (bản B đậm 600). */
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  @media (max-width: 759px) {
+    h1 {
+      font-size: 20px;
+    }
   }
 }
 .small {

@@ -1,5 +1,6 @@
 // Phân trang số (Task 569, mockup mục 4): cho báo cáo, nhật ký cần nhảy trang. Danh sách làm việc dùng "Tải thêm"
 // của DataTable, không dùng cái này.
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button as ShadButton } from "@/components/ui/button";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 import { Select as ShadSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,7 +52,7 @@ export function Pager({ page, pageCount, onPage, pageSize, pageSizes, onPageSize
               onPage(page - 1);
             }}
           >
-            ‹
+            <ChevronLeftIcon aria-hidden="true" />
           </ShadButton>
         </PaginationItem>
         {pageWindow(page, pageCount).map((n, i) =>
@@ -91,7 +92,7 @@ export function Pager({ page, pageCount, onPage, pageSize, pageSizes, onPageSize
               onPage(page + 1);
             }}
           >
-            ›
+            <ChevronRightIcon aria-hidden="true" />
           </ShadButton>
         </PaginationItem>
         {sizeable && (

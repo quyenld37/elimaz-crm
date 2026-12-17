@@ -5,6 +5,7 @@
 // ô "Xong thì mở đơn kế tiếp". Hàng nút chính (WorkActions) dính đáy khung, khóa khi `locked` (màn khóa tới khi mục mới
 // tải xong, để bấm đúp không chạy luôn mục kế). Dưới 1000 px: khung phủ toàn màn, "‹ Danh sách" thay ×.
 // Khi nào không dùng: xem nhanh chỉ đọc không cần đi lần lượt (dùng Drawer); việc một bước có hộp hỏi (Dialog).
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "./cn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
@@ -183,7 +184,7 @@ export function WorkPanel({ title, queue: q, where, badge, sub, subText, head, m
       <div className="ui-work-nav flex h-14 items-center gap-2 border-b border-rule px-4">
         <span className="ui-work-back mr-auto inline-flex lg:hidden">
           <Button size="sm" variant="text" onClick={q.close}>
-            ‹ Danh sách
+            <ChevronLeftIcon aria-hidden="true" className="inline size-4 align-[-3px]" /> Danh sách
           </Button>
         </span>
         <span className="ui-work-pos num hidden text-small whitespace-nowrap text-muted-foreground lg:inline">
@@ -191,10 +192,10 @@ export function WorkPanel({ title, queue: q, where, badge, sub, subText, head, m
         </span>
         <span className="ui-work-pn ml-auto flex items-center gap-1">
           <Button size="sm" variant="secondary" aria-label="Đơn trước" disabled={!q.hasPrev} onClick={q.prev}>
-            ‹
+            <ChevronLeftIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
           </Button>
           <Button size="sm" variant="secondary" aria-label="Đơn kế tiếp" disabled={!q.hasNext} onClick={q.next}>
-            ›
+            <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
           </Button>
           {menu !== undefined && menu.length > 0 && <ActionMenu label={`Thao tác khác ${title}`} items={menu} />}
           <span className="ui-work-x hidden lg:inline">

@@ -210,7 +210,7 @@ forEachViewport(() => {
     const path = await dl.path();
     const { readFile } = await import("node:fs/promises");
     expect(Buffer.compare(await readFile(path), TEMPLATE_BYTES)).toBe(0);
-    await expect(page.locator(".ui-steps .ui-step-done")).toHaveText(["✓Tải tệp mẫu (đã xong)"]);
+    await expect(page.locator(".ui-steps .ui-step-done")).toHaveText(["Tải tệp mẫu (đã xong)"]);
     await noHorizontalScroll(page);
   });
 

@@ -114,6 +114,13 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
   bật/tắt → `ShadToggle` (Toggle shadcn), 2 nhóm chọn một → `Segmented`. Bỏ luật `.ibtn`, `.toggle` gốc. Ô chọn một dạng
   thẻ (dòng báo phí, chọn Page, màu nền banner, hồ sơ đại diện, vai trò) → `ShadRadioGroup`/`ShadRadioGroupItem`; chọn hãng
   → `ui/RadioGroup`. Còn tự viết: 5 ô chọn tệp `<input type="file">` ẩn sau nút (shadcn không có ô chọn tệp).
+- Đợt 7 (chủ shop báo nút "Lên đơn" chữ đen nền chàm, nút "? Hướng dẫn" xấu): lỗi do tích hợp, không do shadcn. Luật thẻ
+  `a { color }`, `h1–h3`, `body`, `p` trong `styles.css` nằm ngoài `@layer` nên thắng lớp Tailwind của component shadcn
+  (nút có `to` là thẻ `<a>`); đưa vào `@layer base`. Nút Hướng dẫn dùng biểu tượng `CircleHelp` của lucide. Mọi biểu tượng
+  gõ bằng ký tự (☰ ‹ › ✕ × ⋯ ▾ ✓ ⌕ ▲▼ ⧉ ↗ + −) trên nút, ô, bảng đổi sang icon lucide (bộ icon của shadcn); nút xóa chữ
+  tìm, nút đóng hộp thoại, nút quay lại hội thoại đổi từ thẻ tự viết sang Button shadcn. Giữ: ký tự trong câu chữ
+  ("Cài đặt › Vai trò"), dấu ▲▼ trong số liệu báo cáo, chữ i/✓/! trong huy hiệu của Notice (mockup). Test đổi tên nút
+  theo (bỏ ký tự khỏi tên đọc được).
 - Việc kế tiếp (chủ shop 17/12, phiên mới, chưa làm): chuyển 44 tệp CSS (~12.400 dòng) sang lớp Tailwind; lớp cũ còn giữ
   làm mốc (`input`, `ibtn`, `toggle`, `lnk`, lớp riêng của nút) sẽ bỏ khi chuyển.
 - Còn chưa chuyển: WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop; lý do nút khóa giữ chữ cạnh nút (luật

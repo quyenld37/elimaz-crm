@@ -1,3 +1,4 @@
+import { CheckIcon } from "lucide-react";
 import { cn } from "./cn";
 
 // Các bước (Task 569, mockup mục 8): đơn, nhập Excel, kiểm kho, đối soát COD. `current` là chỉ số bước đang làm (từ 0);
@@ -28,7 +29,7 @@ export function Steps({ label, steps, current }: { label: string; steps: readonl
               )}
               aria-hidden="true"
             >
-              {state === "done" ? "✓" : String(i + 1)}
+              {state === "done" ? <CheckIcon className="size-3" strokeWidth={3} /> : String(i + 1)}
             </i>
             <span className="ui-step-t">{s}</span>
             {state === "done" && <span className="sr-only"> (đã xong)</span>}

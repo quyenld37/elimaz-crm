@@ -1,6 +1,7 @@
 // Hướng dẫn sử dụng của một màn (mockup docs/mockups/ux-1612/huong-dan, chủ shop OK 16/12): nút "? Hướng dẫn" ở đầu trang
 // mở khung bên phải (điện thoại: tràn màn dưới thanh trên). Không phải hộp thoại: trang vẫn dùng được, không có lớp phủ;
 // đóng bằng ✕ hoặc Esc. Nội dung viết trong mã cùng màn (tệp guide.ts của màn), không cần máy chủ.
+import { CircleHelpIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button, IconButton } from "./Button";
 import { Segmented } from "./Choice";
@@ -57,7 +58,7 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
     >
       <div className="ui-guide-h flex items-center justify-between gap-2">
         <h2 id={titleId} className="m-0 font-display text-md font-bold text-title">{`Hướng dẫn · ${guide.screen}`}</h2>
-        <IconButton label="Đóng hướng dẫn" icon={<span aria-hidden="true">✕</span>} size="sm" onClick={onClose} />
+        <IconButton label="Đóng hướng dẫn" icon={<XIcon />} size="sm" onClick={onClose} />
       </div>
       {guide.tasks.length > 1 && (
         <Segmented
@@ -92,7 +93,7 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
   );
 }
 
-/** Nút "? Hướng dẫn" kèm khung; PageHeader đặt nó trước các nút của trang. */
+/** Nút "Hướng dẫn" (biểu tượng dấu hỏi lucide) kèm khung; PageHeader đặt nó trước các nút của trang. */
 export function GuideButton({ guide }: { guide: GuideContent }) {
   const [open, setOpen] = useState(false);
   return (
@@ -104,7 +105,10 @@ export function GuideButton({ guide }: { guide: GuideContent }) {
           setOpen((o) => !o);
         }}
       >
-        ? Hướng dẫn
+        <span className="inline-flex items-center gap-1.5">
+          <CircleHelpIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          Hướng dẫn
+        </span>
       </Button>
       {open && (
         <GuidePanel

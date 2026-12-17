@@ -5,6 +5,7 @@
 // (saveWebCarrierSettings của Task 198, giữ version). Số vận đơn 30 ngày (cả hãng chưa hiện) và người, giờ lưu cuối
 // lấy từ getWebCarrierSettings. W15 (ux-2911): "Hãng trên web" là trang riêng 2 cột (WebCarriersPage): trái là hãng
 // khách thấy (lưu ngay), phải là "Khi khách đặt hàng" (lưu bằng nút). Lỗi 409 hiện bằng hộp useConflict (W13).
+import { ChevronRightIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -467,7 +468,7 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
           <h2>Chưa có tài khoản hãng nào hoạt động</h2>
           <p className="muted">Website chưa có hãng để khách chọn. Thêm và kiểm tra tài khoản ở Kết nối vận chuyển.</p>
           <Button variant="secondary" to="/settings/carriers">
-            Kết nối vận chuyển ›
+            Kết nối vận chuyển <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
           </Button>
         </div>
       )}
@@ -570,7 +571,11 @@ export function WebCarriersPage() {
         title="Hãng trên web"
         crumbs={[{ label: "Website" }, { label: "Hãng trên web" }]}
         meta="Thứ tự là thứ tự khách thấy ở bước đặt hàng."
-        actions={<Button to="/settings/carriers">Kết nối vận chuyển ›</Button>}
+        actions={
+          <Button to="/settings/carriers">
+            Kết nối vận chuyển <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
+          </Button>
+        }
       />
       {body}
     </Stack>

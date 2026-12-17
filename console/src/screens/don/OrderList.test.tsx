@@ -529,7 +529,7 @@ const steps = () => screen.getByRole("group", { name: "Bước trong nhóm Đón
 const barButtons = () =>
   within(bar())
     .getAllByRole("button")
-    .map((b) => b.textContent.trim());
+    .map((b) => b.textContent.trim() || "⋯");
 const moreItems = (n: number) => {
   fireEvent.click(within(bar()).getByRole("button", { name: `Thao tác khác cho ${String(n)} đơn` }));
   return screen.getAllByRole("menuitem").map((m) => m.textContent.trim());
@@ -948,7 +948,7 @@ describe("Danh sách đơn: khung làm việc bên phải (HV15, ux-1212)", () =
       expect(within(table()).queryByRole("columnheader", { name: h })).toBeNull();
     }
     expect(within(table()).getByRole("columnheader", { name: "Thu khách" })).toBeTruthy();
-    fireEvent.click(within(panel).getByRole("button", { name: "‹ Danh sách" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Danh sách" }));
     await waitFor(() => {
       expect(screen.queryByRole("complementary", { name: "DH0001236" })).toBeNull();
     });

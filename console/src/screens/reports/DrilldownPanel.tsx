@@ -2,6 +2,7 @@
 // trên máy tính, trang riêng có nút "← quay lại" trên điện thoại (CSS .dd; ô nằm trên địa chỉ nên nút quay lại của trình
 // duyệt cũng đúng). Đầu bảng "N đơn" = `total` của máy chủ (không đếm lại ở màn). Chỉ hiện mã đơn, mã khách, trạng
 // thái, kênh, người phụ trách, tiền; API không trả tên, SĐT, địa chỉ khách. Bấm mã đơn mở chi tiết đơn của M2.
+import { XIcon } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { listSalesOrdersDrilldown, type SalesOrdersDrilldown, type SalesOrdersDrilldownItem } from "../../api";
@@ -143,7 +144,7 @@ export function DrilldownPanel({
           </p>
         </div>
         <span className="dd-close">
-          <IconButton variant="text" label="Đóng" icon="✕" onClick={onClose} />
+          <IconButton variant="text" label="Đóng" icon={<XIcon />} onClick={onClose} />
         </span>
       </div>
       <LoadingState active={q.isPending} label="Đang tải danh sách…" kind="lines" rows={3} />

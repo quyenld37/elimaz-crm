@@ -2,6 +2,7 @@
 // trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
 // dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
 // Task 646: bấm cả dòng mở chi tiết (`onRowClick`); có chọn nhiều thì giữ lâu một dòng bằng ngón tay để chọn (D5).
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { cn } from "./cn";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -528,7 +529,15 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                         }}
                       >
                         {c.header}
-                        <span aria-hidden="true">{active ? (active.dir === "asc" ? " ▲" : " ▼") : ""}</span>
+                        {active && (
+                          <span aria-hidden="true" className="ml-1 inline-block align-[-2px]">
+                            {active.dir === "asc" ? (
+                              <ArrowUpIcon className="size-3.5" />
+                            ) : (
+                              <ArrowDownIcon className="size-3.5" />
+                            )}
+                          </span>
+                        )}
                       </button>
                     ) : (
                       c.header

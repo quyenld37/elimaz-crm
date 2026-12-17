@@ -242,7 +242,7 @@ forEachViewport((vp) => {
     await expect(rule.getByRole("textbox", { name: "Giá trị 1" })).toHaveValue("30");
     await noHorizontalScroll(page);
     await page.screenshot({ path: `test-results/khach-nhan-${String(vp.width)}.png` });
-    await rule.getByRole("button", { name: "‹ Nhãn" }).click();
+    await rule.getByRole("button", { name: "Nhãn" }).click();
     await dlg.getByRole("button", { name: "Xong" }).click();
     await page.getByRole("button", { name: "Công cụ" }).click();
     await page.getByRole("menuitem", { name: "Nhập Excel" }).click();

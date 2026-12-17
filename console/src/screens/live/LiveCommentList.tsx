@@ -2,6 +2,7 @@
 // (@tanstack/react-virtual, khung cuộn riêng): chỉ dựng dòng đang thấy cộng vài dòng mỗi phía. Đang ở cuối thì comment mới
 // tự hiện (followOnAppend); người dùng cuộn lên xem thì danh sách đứng yên và nút "↓ N comment mới" đưa xuống cuối, N
 // giảm dần khi cuộn xuống (unseenCount). Nội dung comment hiện dạng chữ thuần.
+import { CheckIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, useState } from "react";
 import type { LiveComment } from "../../api";
@@ -122,7 +123,8 @@ export function LiveCommentList({
             onFilters({ ...filters, phoneOnly: !filters.phoneOnly });
           }}
         >
-          {filters.phoneOnly ? "✓ Chỉ comment có SĐT" : "Chỉ comment có SĐT"}
+          {filters.phoneOnly && <CheckIcon aria-hidden="true" />}
+          Chỉ comment có SĐT
         </ShadToggle>
         <ShadToggle
           variant="outline"
@@ -132,7 +134,8 @@ export function LiveCommentList({
             onFilters({ ...filters, unhandledOnly: !filters.unhandledOnly });
           }}
         >
-          {filters.unhandledOnly ? "✓ Chưa xử lý" : "Chưa xử lý"}
+          {filters.unhandledOnly && <CheckIcon aria-hidden="true" />}
+          Chưa xử lý
         </ShadToggle>
         <span className="grow" />
         <span className="small muted num">

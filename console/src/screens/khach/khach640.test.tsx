@@ -229,7 +229,7 @@ describe("Nhãn khách đổi màn trong hộp (K11)", () => {
     fireEvent.click(renameBtn);
     const sub = await screen.findByRole("dialog", { name: /Đổi tên, màu/ });
     expect(within(sub).queryByText("+ Tạo nhãn")).toBeNull();
-    fireEvent.click(within(sub).getByRole("button", { name: "‹ Nhãn" }));
+    fireEvent.click(within(sub).getByRole("button", { name: "Nhãn" }));
     expect(await screen.findByRole("dialog", { name: "Nhãn khách" })).toBeTruthy();
     expect(T2).toBeTruthy();
   });

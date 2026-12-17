@@ -4,6 +4,7 @@
 // claimLiveComment qua useWriteAction (khóa sinh khi bấm, tự gửi lại cùng khóa khi bận). Lỗi: comment_claimed,
 // out_of_stock, open_draft_exists (hai nút Thêm vào đơn / Tạo đơn mới), seller_mismatch, version_conflict, 403.
 // Mở khung → nhịp tim drafting_order mỗi 10 s (khóa mới mỗi nhịp) và đọc ai khác đang ở hội thoại đó.
+import { ChevronRightIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -310,7 +311,7 @@ export function ClaimPanel({
         onOpenNext(nextComment);
       }}
     >
-      Comment chưa xử lý kế tiếp ›
+      Comment chưa xử lý kế tiếp <ChevronRightIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
     </Button>
   );
 

@@ -4,6 +4,7 @@
 // nhỏ "Đang mở ▾" mở menu (C3). Điện thoại: không còn thanh trên riêng, nút ‹ nằm trong đầu hội thoại. Comment: thẻ bài viết gọn dưới đầu. Dòng tin cuộn riêng; ô
 // gõ dính đáy (C7). Điện thoại: màn riêng, nút "‹" về danh sách (giữ bộ lọc), nút ⓘ mở thẻ khách trượt từ dưới (C9, HV02).
 // Chi tiết hội thoại tải lại khi có báo hiệu conversation.changed của nó. "Giao cho…" và thẻ khách ở khung bên phải.
+import { ChevronLeftIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -103,9 +104,11 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
   };
 
   const back = (
-    <Link className="ibtn only-phone" to={backTo} aria-label="Về danh sách hội thoại">
-      ‹
-    </Link>
+    <ShadButton asChild variant="outline" size="icon" className="ibtn only-phone">
+      <Link to={backTo} aria-label="Về danh sách hội thoại">
+        <ChevronLeftIcon aria-hidden="true" />
+      </Link>
+    </ShadButton>
   );
   if (q.isPending)
     return (

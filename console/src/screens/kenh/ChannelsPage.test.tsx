@@ -78,7 +78,7 @@ describe("danh sách tài khoản kênh", () => {
     const d = await detail("ELIMAZ");
     expect(within(d).getByText("Facebook Page · Page ID 256660660862565")).toBeTruthy();
     for (const f of ["Tin nhắn", "Comment", "Live", "Nhắn riêng comment", "Ẩn comment", "Nút trả lời nhanh"]) {
-      expect(within(d).getByText(`✓ ${f}`)).toBeTruthy();
+      expect(within(d).getByText(f)).toBeTruthy();
     }
     expect(within(d).getByText("Đã đăng ký 11/11 trường")).toBeTruthy();
     expect(within(d).getByText(/mã truy cập còn hiệu lực · đủ quyền/)).toBeTruthy();

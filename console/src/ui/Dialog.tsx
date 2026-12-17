@@ -2,6 +2,8 @@
 // Dialog, FormDialog và Drawer: dưới 760px (CSS) mọi hộp thành tấm trượt từ đáy, nút to hết bề ngang.
 // Esc và bấm nền chỉ đóng khi không `busy` (đang lưu) và không `dirty` (có chữ chưa lưu). Bẫy phím Tab trong hộp,
 // trả focus về chỗ cũ khi đóng; hộp mở chồng lên nhau thì chỉ hộp trên cùng nhận Esc.
+import { Button as ShadButton } from "@/components/ui/button";
+import { XIcon } from "lucide-react";
 import { useId, useRef, type SyntheticEvent, type ReactNode } from "react";
 import { Dialog as ShadDialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -99,15 +101,16 @@ export function Overlay({
           {title}
         </Title>
         {closeButton && (
-          <button
-            type="button"
-            className="ui-dlg-x ml-auto flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-r border border-rule bg-paper text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-muted-foreground"
+          <ShadButton
+            variant="outline"
+            size="icon-sm"
+            className="ui-dlg-x ml-auto flex-none rounded-r border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 disabled:text-muted-foreground"
             aria-label="Đóng"
             disabled={busy}
             onClick={onCloseClick ?? onClose}
           >
-            ✕
-          </button>
+            <XIcon aria-hidden="true" />
+          </ShadButton>
         )}
       </div>
       <div

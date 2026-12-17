@@ -2,6 +2,7 @@
 // tình trạng cả dòng của M2): mỗi dòng ba ô Tốt / Hỏng / Thiếu; "Nhận vào kho" khóa tới khi tổng mỗi dòng bằng số trên
 // phiếu, kèm câu "Còn thiếu n món chưa phân loại". Hai cách hiện: hộp thoại (chi tiết đơn, ReturnsCard) và thẻ trên
 // trang Nhận hàng hoàn của kho (ReceiveReturnCard). Chỉ người có order.return.receive thấy (máy chủ vẫn chặn).
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { OrderItem, ReceiveReturnRequest, Return } from "../../api";
 import { formatMoney } from "../products/productRules";
@@ -80,7 +81,7 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
                     <IconButton
                       size="sm"
                       label={`Giảm ${QTY_TEXT[k]} ${sku}`}
-                      icon="−"
+                      icon={<MinusIcon />}
                       onClick={() => {
                         step(it.orderItemId, k, -1);
                       }}
@@ -98,7 +99,7 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
                     <IconButton
                       size="sm"
                       label={`Tăng ${QTY_TEXT[k]} ${sku}`}
-                      icon="+"
+                      icon={<PlusIcon />}
                       onClick={() => {
                         step(it.orderItemId, k, 1);
                       }}

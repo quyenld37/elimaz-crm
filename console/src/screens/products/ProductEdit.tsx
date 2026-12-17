@@ -14,6 +14,7 @@
 // trạng thái chỉ một chỗ (chip + menu "Trạng thái ▾" ở đầu trang); tồn đọc từ Kho (listBalances theo mã mẫu, cộng các kho
 // được xem); thuộc tính chưa chọn thu vào một dòng.
 
+import { ChevronDownIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -922,7 +923,8 @@ function ClassificationCard({
                   setShowAll(true);
                 }}
               >
-                {NUM.format(list.length)} thuộc tính chưa chọn ▾
+                {NUM.format(list.length)} thuộc tính chưa chọn{" "}
+                <ChevronDownIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
               </Button>
             );
           return (

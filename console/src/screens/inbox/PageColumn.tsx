@@ -3,6 +3,7 @@
 // Mục đầu "Mọi kênh" (trước 04/12: "Mọi Page", mockup zalo-0412 mục 5) bỏ lọc tài khoản; mỗi tài khoản: biểu tượng chữ của kênh, tên, chip trạng thái (Mất kết nối, Đã
 // ngắt, Chỉ xem; HV08) và số hội thoại chưa đọc (countConversations, trên 99 → "99+"). Bàn phím: mở bằng Enter / ↓,
 // ↑ ↓ chọn, Enter chốt, Escape đóng (bộ lọc phụ chọn bằng Tab).
+import { ChevronDownIcon } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { ChannelAccount, ConversationCounts } from "../../api";
 import { useCloseOnOutside } from "../../ui/useCloseOnOutside";
@@ -108,9 +109,7 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
       >
         <span className="grow ellip">{accounts.length === 0 ? "Bộ lọc" : (cur?.name ?? "")}</span>
         {extraCount > 0 && <span className="pagesel-n">{extraCount}</span>}
-        <span className="muted" aria-hidden="true">
-          ▾
-        </span>
+        <ChevronDownIcon aria-hidden="true" className="size-4 text-muted-foreground" />
       </ShadButton>
       {open && (
         <div className="pagesel-menu">

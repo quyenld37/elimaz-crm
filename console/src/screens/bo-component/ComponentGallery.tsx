@@ -1,5 +1,6 @@
 // Trang nội bộ "Bộ component" (Task 562, chỉ Chủ): mỗi component của src/ui ở các trạng thái chính, để soát mắt khi
 // làm màn mới. Không gọi API.
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import {
   ActionMenu,
@@ -78,7 +79,7 @@ export function ComponentGallery() {
           <Button variant="danger-line">Hủy đơn</Button>
           <Button variant="text">Bỏ lọc</Button>
           <Button size="sm">Sửa</Button>
-          <IconButton label="Mở" icon="↗" size="sm" />
+          <IconButton label="Mở" icon={<ExternalLinkIcon />} size="sm" />
         </div>
         <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <Button

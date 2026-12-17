@@ -1,6 +1,7 @@
 // Màn Nhân viên và quyền — sửa quyền của một người (kế hoạch M1 Task 54, PQ07; mockup docs/mockups/m1/nhan-vien.html,
 // trạng thái C, D). Gửi toàn bộ danh sách vai trò · phạm vi kèm version đọc lúc mở (replaceStaffGrants). Vai trò mà
 // người sửa chắc chắn không gán được hiện mờ kèm lý do; máy chủ vẫn là nơi quyết (grant_exceeds_actor, last_owner…).
+import { XIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -290,7 +291,7 @@ function GrantRow({ g, roles, active, scopes, actorGrants, kinds, warnings, onCh
             return { value: scopeKey(s), label: scopeLabel(s), disabled: off };
           })}
         />
-        <IconButton variant="text" label={`Gỡ vai trò ${name}`} icon="×" onClick={onRemove} />
+        <IconButton variant="text" label={`Gỡ vai trò ${name}`} icon={<XIcon />} onClick={onRemove} />
       </div>
       {warnings.map((w) => (
         <p key={`${w.code}|${w.scopeType}|${w.scopeId}`} className="small st-warn wrap-any grant-warn">

@@ -96,7 +96,7 @@ describe("ActionMenu", () => {
       />,
     );
     const trigger = screen.getByRole("button", { name: "Trạng thái hội thoại" });
-    expect(trigger.textContent).toBe("Đang mở ▾");
+    expect(trigger.textContent).toBe("Đang mở");
     fireEvent.click(trigger);
     expect(screen.getByRole("menuitem", { name: "Đang mở" }).getAttribute("aria-current")).toBe("true");
     expect(screen.getByRole("menuitem", { name: "Xong" }).getAttribute("aria-current")).toBeNull();

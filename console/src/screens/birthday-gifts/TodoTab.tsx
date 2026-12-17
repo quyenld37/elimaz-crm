@@ -1,6 +1,7 @@
 // Khối "Cần nhắn tay" của màn Quà sinh nhật (mockup ux-1612 chốt 16/12): mã chưa gửi tự động (khách không đồng ý Zalo,
 // email, hay gửi lỗi), sinh nhật gần nhất trước. Mỗi khách một dòng có tờ lịch ngày sinh; bấm mã để chép mã, Chép tin
 // (đúng mẫu tin của website), Mở Zalo với số đầy đủ, "Đã nhắn" (markBirthdayMessaged). Chỉ hiện số che giữa.
+import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { markBirthdayMessaged, type BirthdayGift, type BirthdayGiftList } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -81,7 +82,8 @@ export function TodoTab(o: {
                   toClipboard(g.code, `Đã chép mã ${g.code}.`);
                 }}
               >
-                <span className="code">{g.code}</span> <span aria-hidden="true">⧉</span>
+                <span className="code">{g.code}</span>{" "}
+                <CopyIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
               </Button>
               <Button
                 size="sm"
@@ -92,7 +94,7 @@ export function TodoTab(o: {
                 Chép tin
               </Button>
               <Button size="sm" href={zaloLink(g.phone)} target="_blank">
-                Mở Zalo ↗
+                Mở Zalo <ExternalLinkIcon aria-hidden="true" className="inline size-4 align-[-3px]" />
               </Button>
               {o.canManage && (
                 <Button
@@ -102,7 +104,7 @@ export function TodoTab(o: {
                     markCode(g.code);
                   }}
                 >
-                  ✓ Đã nhắn
+                  <CheckIcon aria-hidden="true" className="inline size-4 align-[-3px]" /> Đã nhắn
                 </Button>
               )}
             </span>

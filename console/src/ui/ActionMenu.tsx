@@ -1,5 +1,6 @@
 // Menu thao tác "⋯" (Task 562, mockup mục 1 Cỡ và biểu tượng): gom thao tác phụ của một dòng, một trang. Mục khóa
 // nói lý do; mục nguy hiểm đứng cuối, màu đỏ. Bàn phím: ↑ ↓ chọn, Enter chạy, Escape đóng và trả focus về nút.
+import { ChevronDownIcon, EllipsisIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import {
   DropdownMenu,
@@ -118,7 +119,14 @@ export function ActionMenu({
         title={label}
         disabled={disabled}
       >
-        <span aria-hidden="true">{triggerText === undefined ? "⋯" : `${triggerText} ▾`}</span>
+        {triggerText === undefined ? (
+          <EllipsisIcon aria-hidden="true" />
+        ) : (
+          <span className="inline-flex items-center gap-1">
+            {triggerText}
+            <ChevronDownIcon aria-hidden="true" className="size-3.5" />
+          </span>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"

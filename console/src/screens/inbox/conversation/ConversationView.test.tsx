@@ -60,7 +60,7 @@ describe("ConversationView", () => {
     const f = stubConversation(convFake({ detail: detail({ conversation: conv(1, { version: 7 }) }) }));
     renderConversation();
     const btn = await screen.findByRole("button", { name: "Trạng thái hội thoại" });
-    expect(btn.textContent).toBe("Đang mở ▾");
+    expect(btn.textContent).toBe("Đang mở");
     expect(screen.queryByRole("combobox", { name: "Trạng thái hội thoại" })).toBeNull();
     fireEvent.click(btn);
     const menu = within(screen.getByRole("menu", { name: "Trạng thái hội thoại" }));

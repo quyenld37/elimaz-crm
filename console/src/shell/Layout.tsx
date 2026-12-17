@@ -39,7 +39,7 @@ import type { Grant } from "../api";
 import { buildMenu, isSettingsPath, menuItemFor, SETTINGS_PATH, type MenuItem, type MenuKey } from "../app/menu";
 import { currentScreen, isCurrent, type Screen } from "../app/nav";
 import { Avatar, OfflineBanner, ShadButton } from "../ui";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, MenuIcon } from "lucide-react";
 import { Icon } from "./icons";
 import { NavCountChip, NavCountSink } from "./NavCount";
 import { SearchPalette } from "./SearchPalette";
@@ -350,7 +350,7 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
               setOpen(true);
             }}
           >
-            ☰
+            <MenuIcon aria-hidden="true" className="size-5" />
           </ShadButton>
           {/* PageHeader đưa đường dẫn của màn vào đây (createPortal); không có thì hiện "nhóm / màn". */}
           <div className="top-crumb" id="top-crumb">

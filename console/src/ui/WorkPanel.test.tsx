@@ -195,7 +195,7 @@ describe("WorkPanel", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Đơn kế tiếp" }).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Đơn trước" }));
     expect(screen.getByText("Thân b")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "‹ Danh sách" }));
+    fireEvent.click(screen.getByRole("button", { name: "Danh sách" }));
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 

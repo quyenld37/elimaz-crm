@@ -1,5 +1,7 @@
 // Ô chữ, tiền, SĐT, tìm, chọn (Task 567, mockup bộ component mục 2). Mỗi ô: nhãn ở trên, gợi ý hoặc lỗi dưới; lỗi
 // tại chỗ hiện khi rời ô (HV26). Ô chỉ giữ giá trị do màn đưa vào (controlled), không tự gọi API.
+import { Button as ShadButton } from "@/components/ui/button";
+import { SearchIcon, XIcon } from "lucide-react";
 import { Select as ShadSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "./cn";
@@ -251,7 +253,7 @@ export function SearchField({ label, onSearch, defaultValue = "", placeholder, d
   return (
     <div className={inpBox({ extra: "ui-search" })}>
       <span className="ui-search-ic text-muted-foreground" aria-hidden="true">
-        ⌕
+        <SearchIcon className="size-4" />
       </span>
       <InputGroupInput
         type="search"
@@ -273,17 +275,18 @@ export function SearchField({ label, onSearch, defaultValue = "", placeholder, d
         }}
       />
       {text !== "" && (
-        <button
-          type="button"
-          className="ui-x -mr-2.5 min-h-tap min-w-tap cursor-pointer border-0 bg-transparent text-small text-muted-foreground"
+        <ShadButton
+          variant="ghost"
+          size="icon"
+          className="ui-x -mr-2.5 min-h-tap min-w-tap text-muted-foreground"
           aria-label="Xóa chữ tìm"
           onClick={() => {
             setText("");
             fireNow("");
           }}
         >
-          ✕
-        </button>
+          <XIcon aria-hidden="true" />
+        </ShadButton>
       )}
     </div>
   );

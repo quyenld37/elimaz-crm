@@ -4,6 +4,7 @@
 // kèm mã, hàng cắt mã; xem trước giá (API chỉ xem trước bản đã lưu: form đã sửa thì lưu trước, tệp task Quyết định 4).
 // Gửi revision đã đọc; 409 version_conflict giữ nguyên form và mời mở bản mới ở tab khác. Chiến dịch đang bật không
 // sửa được (máy chủ trả campaign_running): form khóa, nút Tạm dừng và sửa. Không promotion.manage: form chỉ đọc.
+import { XIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -151,7 +152,7 @@ function TargetPicker(o: {
               {t.name}{" "}
               <IconButton
                 label={`Bỏ ${t.name}`}
-                icon="×"
+                icon={<XIcon />}
                 variant="text"
                 size="sm"
                 onClick={() => {

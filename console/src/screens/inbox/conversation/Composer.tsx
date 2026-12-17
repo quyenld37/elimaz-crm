@@ -9,6 +9,7 @@
 //   một khung bo góc (nút ảnh, "/" mẫu, chữ, Gửi). Hội thoại comment: bấm "Trả lời công khai" / "Nhắn riêng" dưới comment
 //   thì ô soạn hiện dòng "↳ … cho comment …" (✕ để bỏ) và gửi bằng replyToComment / sendPrivateReply (C4).
 // Mọi yêu cầu ghi qua useWriteAction (khóa sinh khi bấm, giữ khi tự gửi lại).
+import { XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   addConversationNote,
@@ -294,7 +295,7 @@ export function Composer({
             aria-label="Bỏ trả lời comment này"
             onClick={onClearTarget}
           >
-            ✕
+            <XIcon aria-hidden="true" />
           </ShadButton>
         </div>
       )}
