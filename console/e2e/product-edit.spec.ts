@@ -17,7 +17,7 @@ import type {
   UpdateVariantRequest,
   Variant,
 } from "../src/api";
-import { expect, forEachViewport, OWNER_GRANTS, test, type FakeApi } from "./fixtures";
+import { expect, type FakeApi, forEachViewport, noWarehouses, OWNER_GRANTS, test } from "./fixtures";
 
 const PID = "0195f3b2-0000-7000-8000-000000000123";
 const VAY = "0195f3b2-0000-7000-8000-00000000c001";
@@ -302,6 +302,7 @@ async function openMockup(page: Page, api: FakeApi): Promise<{ fake: FakeCatalog
   const { p, c } = mockupProduct();
   fake.seed(p, c);
   await api.live({ grants: MANAGER });
+  await noWarehouses(api);
   await serveCatalog(api, fake);
   await page.goto(`/san-pham/${PID}`);
   return { fake, p };
@@ -318,6 +319,7 @@ forEachViewport((vp) => {
   test("tạo mẫu 2 màu × 3 size → 6 biến thể, một createProduct, sang trang sửa", async ({ page, api }) => {
     const fake = new FakeCatalog();
     await api.live({ grants: MANAGER });
+    await noWarehouses(api);
     await serveCatalog(api, fake);
     await page.goto("/san-pham/moi");
     await expect(page.getByRole("heading", { name: "Thêm mẫu" })).toBeVisible();
@@ -355,6 +357,7 @@ forEachViewport((vp) => {
     const fake = new FakeCatalog();
     fake.dropReply.add("POST products");
     await api.live({ grants: MANAGER });
+    await noWarehouses(api);
     await serveCatalog(api, fake);
     await page.goto("/san-pham/moi");
     await page.getByRole("textbox", { name: "Mã mẫu", exact: true }).fill("DAM0300");
@@ -382,7 +385,7 @@ forEachViewport((vp) => {
     const box = await h1.boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
     await showPane(page, "Phân loại");
-    await expect(page.getByRole("combobox", { name: "Danh mục" })).toHaveValue(VAY_DAI);
+    await expect(page.getByRole("combobox", { name: "Danh mục" })).toHaveAttribute("data-value", VAY_DAI);
     await expect(page.getByRole("button", { name: "Bỏ Công sở" })).toBeVisible();
     await showPane(page, "Biến thể");
     await expect(grid(page).locator("tbody tr")).toHaveCount(6);

@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { TEXT_EMPTY_HOME } from "../src/app/router";
 import { TEXT_API_DOWN } from "../src/shell/Banner";
-import { expect, forEachViewport, test } from "./fixtures";
+import { expect, forEachViewport, SIDE, test } from "./fixtures";
 
 /** Chữ ELIMAZ: ở khung rộng nằm sẵn ở đầu cột trái; ở điện thoại thanh trên không vẽ chữ này (bản B), chữ nằm đầu menu trượt. */
 async function expectWordmark(page: Page, wide: boolean) {
@@ -12,9 +12,10 @@ async function expectWordmark(page: Page, wide: boolean) {
     return;
   }
   await page.getByRole("button", { name: "Mở menu" }).click();
-  await expect(page.locator("aside.side .wordmark")).toBeVisible();
-  await page.getByRole("button", { name: "Đóng menu" }).click({ position: { x: 370, y: 400 } });
-  await expect(page.locator("aside.side")).toBeHidden();
+  await expect(page.locator(`${SIDE} .wordmark`)).toBeVisible();
+  // Bấm nền mờ bên phải menu trượt (Sheet của Sidebar shadcn) để đóng.
+  await page.mouse.click(370, 400);
+  await expect(page.locator(SIDE)).toBeHidden();
 }
 
 forEachViewport((vp) => {
@@ -28,9 +29,10 @@ forEachViewport((vp) => {
     expect(overflow).toBeLessThanOrEqual(0);
     if (vp.width >= 1000) {
       // Cột trái 240 px; trang đầu là Danh sách sản phẩm (mục Sản phẩm là mục đầu của menu, bản B gom Danh sách sản phẩm vào đó); ô người dùng ở cuối cột.
-      const side = page.locator("aside.side");
+      const side = page.locator(SIDE);
       await expect(side).toBeVisible();
-      expect((await side.boundingBox())?.width).toBeCloseTo(240, 0);
+      // 240 px gồm cả viền phải 1 px của khung Sidebar.
+      expect((await page.locator('[data-slot="sidebar-container"]').boundingBox())?.width).toBeCloseTo(240, 0);
       await expect(side.getByTitle("lan@elimaz.vn")).toBeVisible();
       await expect(side.getByRole("link", { name: /^Sản phẩm/ })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("button", { name: "Mở menu" })).toBeHidden();
@@ -40,7 +42,7 @@ forEachViewport((vp) => {
       expect((await top.boundingBox())?.height).toBeCloseTo(56, 0);
       // Nội dung bắt đầu ngay dưới thanh trên (không bị đẩy xuống giữa màn khi trang ngắn).
       expect((await page.getByRole("main").boundingBox())?.y).toBeCloseTo(56, 0);
-      await expect(page.locator("aside.side")).toBeHidden();
+      await expect(page.locator(SIDE)).toBeHidden();
       await expectWordmark(page, false);
     }
   });

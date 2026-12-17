@@ -4,7 +4,17 @@
 // ô chọn kho chỉ có kho API trả, trạng thái trống.
 import type { Page, Route } from "@playwright/test";
 import type { Balance, BalancePage, Grant, Warehouse } from "../src/api";
-import { balanceCountsOf, expect, forEachViewport, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import {
+  balanceCountsOf,
+  expect,
+  type FakeApi,
+  forEachViewport,
+  noHorizontalScroll,
+  optionNames,
+  pick,
+  SIDE,
+  test,
+} from "./fixtures";
 
 const KHO_CHINH = "0195f3b2-0000-7000-8000-00000000a001";
 const KHO_PHU = "0195f3b2-0000-7000-8000-00000000a002";
@@ -110,9 +120,9 @@ forEachViewport((vp) => {
     const fake = await stockApi(api);
     await page.goto("/kho/ton");
     await expect(page.getByRole("heading", { name: "Tồn kho", exact: true })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Kho" })).toHaveValue(KHO_CHINH);
+    await expect(page.getByRole("combobox", { name: "Kho" })).toHaveAttribute("data-value", KHO_CHINH);
     if (vp.width >= 1000) {
-      const link = page.locator("aside.side").getByRole("link", { name: "Tồn kho" });
+      const link = page.locator(SIDE).getByRole("link", { name: "Tồn kho" });
       await expect(link).toHaveAttribute("aria-current", "page");
     }
     // Mặc định gom theo mẫu: mỗi mẫu một dòng (7 mã thuộc 7 mẫu).
@@ -169,7 +179,7 @@ forEachViewport((vp) => {
     await page.screenshot({ path: `test-results/kho-ton-thieu-${String(vp.width)}.png`, fullPage: true });
 
     // Kho phụ không có dòng thiếu → trạng thái trống, Tắt lọc về danh sách đủ.
-    await page.getByRole("combobox", { name: "Kho" }).selectOption(KHO_PHU);
+    await pick(page.getByRole("combobox", { name: "Kho" }), KHO_PHU);
     await expect(page.getByRole("heading", { name: "Không có mã hàng nào thiếu so với phần giữ" })).toBeVisible();
     expect(fake.calls.at(-1)?.get("warehouseId")).toBe(KHO_PHU);
     await page.getByRole("button", { name: "Tắt lọc" }).click();
@@ -189,7 +199,7 @@ forEachViewport((vp) => {
     await page.goto("/kho/ton");
     await expect(rowOf(page, "DAM0123")).toBeVisible();
     const select = page.getByRole("combobox", { name: "Kho" });
-    await expect(select.locator("option")).toHaveText(["Kho · Kho chính"]);
+    expect(await optionNames(select)).toEqual(["Kho · Kho chính"]);
     expect(fake.calls.every((p) => p.get("warehouseId") === KHO_CHINH)).toBe(true);
     expect(fake.countCalls.every((p) => p.get("warehouseId") === KHO_CHINH)).toBe(true);
   });
@@ -213,7 +223,7 @@ forEachViewport((vp) => {
     expect(fake.calls.at(-1)?.get("q")).toBe("ao0007");
 
     await page.getByRole("searchbox", { name: "Tìm mã hàng" }).fill("");
-    await page.getByRole("combobox", { name: "Kho" }).selectOption(KHO_PHU);
+    await pick(page.getByRole("combobox", { name: "Kho" }), KHO_PHU);
     await expect(page.getByRole("heading", { name: "Kho phụ chưa có hàng" })).toBeVisible();
     await expect(page.getByText("Tồn kho tăng khi ghi sổ phiếu nhập.")).toBeVisible();
     await noHorizontalScroll(page);

@@ -3,7 +3,7 @@
 // ngang, trạng thái trống, không quyền platform.health.read → không có mục menu, URL trực tiếp không mở màn.
 import type { Page } from "@playwright/test";
 import type { ErrorSummary, Grant, PlatformHealth } from "../src/api";
-import { expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import { expect, type FakeApi, forEachViewport, json, noHorizontalScroll, test } from "./fixtures";
 
 const PATH = "/he-thong/su-kien-loi";
 const HEALTH_GRANTS: Grant[] = ["realtime.subscribe", "platform.health.read"].map((permission) => ({
@@ -140,8 +140,9 @@ test.describe("360 × 740", () => {
     await page.goto(PATH);
     await expect(errorRows(page)).toHaveCount(10);
     await noHorizontalScroll(page);
-    await errorRows(page).nth(2).locator("summary").click();
-    await expect(errorRows(page).nth(2).locator("details p")).toBeVisible();
+    // Nội dung lỗi dài mở bằng Collapsible (shadcn): bấm dòng tóm tắt, đoạn đầy đủ hiện ra.
+    await errorRows(page).nth(2).locator(".err-msg button").click();
+    await expect(errorRows(page).nth(2).locator(".err-msg p")).toBeVisible();
     await noHorizontalScroll(page);
   });
 });
@@ -149,8 +150,9 @@ test.describe("360 × 740", () => {
 test("có quyền → mục Sự kiện lỗi trong nhóm Hệ thống của menu", async ({ page, api }) => {
   await healthApi(api, []);
   await page.goto(PATH);
-  await expect(page.getByRole("link", { name: "Sự kiện lỗi" })).toBeVisible();
-  await expect(page.getByText("Hệ thống", { exact: true })).toBeVisible();
+  // Task 704: mục hệ thống nằm trong Mục lục cài đặt (nhóm Hệ thống), menu trái chỉ còn lối vào Cài đặt.
+  const toc = page.getByRole("navigation", { name: "Mục lục cài đặt" });
+  await expect(toc.getByRole("group", { name: "Hệ thống" }).getByRole("link", { name: "Sự kiện lỗi" })).toBeVisible();
 });
 
 test("tự tải lại mỗi 20 giây", async ({ page, api }) => {

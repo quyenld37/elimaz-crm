@@ -12,7 +12,16 @@ import type {
   VariantSearchHit,
   Warehouse,
 } from "../src/api";
-import { balanceCountsOf, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import {
+  balanceCountsOf,
+  expect,
+  type FakeApi,
+  forEachViewport,
+  json,
+  noHorizontalScroll,
+  pick,
+  test,
+} from "./fixtures";
 
 const KHO = "0195f3b2-0000-7000-8000-00000000a001";
 const V_DAM = "0195f3b2-0000-7000-8000-00000000b015";
@@ -282,7 +291,7 @@ forEachViewport((vp) => {
     const store = newStore([[V_QU, 6, 4]]);
     await docsApi(api, store);
     await page.goto("/kho/phieu/moi");
-    await page.getByRole("combobox", { name: "Loại phiếu" }).selectOption("export");
+    await pick(page.getByRole("combobox", { name: "Loại phiếu" }), "export");
     await expect(page.getByRole("heading", { name: "Phiếu xuất mới" })).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Nhà cung cấp" })).toHaveCount(0);
     await page.getByRole("textbox", { name: "Ghi chú" }).fill("Xuất mẫu cho buổi chụp ảnh");

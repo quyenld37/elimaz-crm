@@ -184,7 +184,12 @@ async function shippedApi(api: FakeApi, o: Order, s: Shipment, cod = { toCollect
 /** Mở menu "Thêm" của khối Vận chuyển (D10, D21: thao tác phụ của vận đơn nằm trong menu) và trả mục name. */
 async function moreItem(panel: Locator, name: string): Promise<Locator> {
   await panel.getByRole("button", { name: "Thêm" }).click();
-  return panel.getByRole("menu", { name: "Thêm" }).getByRole("menuitem", { name });
+  // Menu DropdownMenu shadcn vẽ ở cuối trang (portal), không nằm trong khung; tên mục gồm cả câu lý do khi bị khóa,
+  // nên so phần đầu.
+  return panel
+    .page()
+    .getByRole("menu", { name: "Thêm" })
+    .getByRole("menuitem", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}`) });
 }
 
 /** Không cuộn ngang; mọi con của các thẻ names nằm trọn trong thẻ (không chữ tràn); rồi chụp test-results/<file>.png. */

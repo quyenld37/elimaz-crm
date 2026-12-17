@@ -3,7 +3,7 @@
 // kiểm bố cục không tràn và chụp ảnh test-results/len-don-*.png để so với docs/mockups/m2/png/len-don-{1512,390,360}.png.
 import type { Page, Route } from "@playwright/test";
 import type { Customer, CustomerListItem, VariantSearchHit } from "../src/api";
-import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import { expect, type FakeApi, forEachViewport, json, noHorizontalScroll, OWNER_GRANTS, pick, test } from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000e${String(n).padStart(4, "0")}`;
 const LONG =
@@ -206,11 +206,11 @@ async function composeA(page: Page) {
   await cust.press("Enter");
   await expect(page.locator(".picked")).toContainText("Hay hoàn");
   // Khách có địa chỉ đã lưu: "Giao tới" là ô chọn, chọn "Nhập địa chỉ khác" mới mở các ô nhập.
-  await page.getByRole("combobox", { name: "Địa chỉ giao" }).selectOption({ label: "Nhập địa chỉ khác" });
+  await pick(page.getByRole("combobox", { name: "Địa chỉ giao" }), { label: "Nhập địa chỉ khác" });
   await page.getByRole("textbox", { name: "Người nhận *", exact: true }).fill("Nguyễn Văn Tùng");
   await page.getByRole("textbox", { name: "SĐT người nhận *" }).fill("0987 654 321");
   await expect(page.getByText("Có thể là cùng một khách.")).toBeVisible();
-  await page.getByRole("combobox", { name: "Tỉnh/thành *" }).selectOption("01");
+  await pick(page.getByRole("combobox", { name: "Tỉnh/thành *" }), "01");
   const ward = page.getByRole("combobox", { name: "Xã/phường *" });
   await ward.fill("cau");
   await expect(page.getByRole("option", { name: "Cầu Giấy" })).toBeVisible();
