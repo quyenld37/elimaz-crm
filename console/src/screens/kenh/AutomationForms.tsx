@@ -35,7 +35,7 @@ import {
 } from "./kenhRules";
 import { PostPicker } from "./PostPicker";
 import { Block, Cnt, NumField, OnOff, Seg, useBlock, type BlockState } from "./settingsKit";
-import { Button, Select } from "../../ui";
+import { Button, Checkbox, Input, RadioGroup, Select, Textarea } from "../../ui";
 
 /** uuid rỗng: "chưa chọn mẫu" của nhắn lại chưa cấu hình (Task 165 quyết định 5). */
 export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -277,7 +277,7 @@ export function AutoReplyForm(p: RuleFormProps) {
               // Dòng không có mã riêng; thứ tự là danh tính của câu trong cấu hình.
               <div className="line-f" key={i}>
                 <div className="stack-sm">
-                  <input
+                  <Input
                     className={fieldCls(err)}
                     aria-label={`Câu ${String(i + 1)}`}
                     placeholder="VD: Cảm ơn bạn, shop đã nhắn riêng nhé!"
@@ -338,7 +338,7 @@ export function AutoReplyForm(p: RuleFormProps) {
           <span>
             Nội dung tin riêng <Cnt {...overCnt(v.pmText, PRIVATE_TEXT_MAX_CHARS)} />
           </span>
-          <textarea
+          <Textarea
             className={fieldCls(errs.pm)}
             placeholder="VD: Chào bạn, shop gửi bạn thông tin sản phẩm ạ"
             value={v.pmText}
@@ -352,25 +352,19 @@ export function AutoReplyForm(p: RuleFormProps) {
           {errs.pm !== undefined && <span className="field-err">{errs.pm}</span>}
         </label>
       )}
-      <div className="radios" role="radiogroup" aria-label="Áp cho bài">
-        {[
-          { on: false, label: "Mọi bài" },
-          { on: true, label: "Chỉ bài chọn" },
-        ].map((o) => (
-          <label key={o.label} className="check">
-            <input
-              type="radio"
-              name={`ap-${p.pageId}`}
-              checked={v.onlyChosen === o.on}
-              disabled={!p.canEdit}
-              onChange={() => {
-                set((x) => ({ ...x, onlyChosen: o.on }));
-              }}
-            />{" "}
-            {o.label}
-          </label>
-        ))}
-      </div>
+      <RadioGroup
+        legend="Áp cho bài"
+        hideLegend
+        value={v.onlyChosen ? "chosen" : "all"}
+        disabled={!p.canEdit}
+        onChange={(o) => {
+          set((x) => ({ ...x, onlyChosen: o === "chosen" }));
+        }}
+        options={[
+          { value: "all", label: "Mọi bài" },
+          { value: "chosen", label: "Chỉ bài chọn" },
+        ]}
+      />
       {v.onlyChosen && (
         <PostPicker
           pageId={p.pageId}
@@ -388,7 +382,7 @@ export function AutoReplyForm(p: RuleFormProps) {
       )}
       <label className="field">
         <span>Mỗi người mỗi bài chỉ một lần trong (giờ, 1–72)</span>
-        <input
+        <Input
           className={fieldCls(errs.hours, "input num")}
           placeholder="VD: 24"
           inputMode="numeric"
@@ -404,18 +398,15 @@ export function AutoReplyForm(p: RuleFormProps) {
         {errs.hours !== undefined && <span className="field-err">{errs.hours}</span>}
       </label>
       {p.features.liveComments && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={v.includeLive}
-            disabled={!p.canEdit}
-            onChange={(e) => {
-              const includeLive = e.target.checked;
-              set((x) => ({ ...x, includeLive }));
-            }}
-          />{" "}
-          Áp cho comment trong live
-        </label>
+        <Checkbox
+          label="Áp cho comment trong live"
+          checked={v.includeLive}
+          disabled={!p.canEdit}
+          onChange={(v) => {
+            const includeLive = v;
+            set((x) => ({ ...x, includeLive }));
+          }}
+        />
       )}
       <p className="hint">
         Mỗi comment nhận tối đa một trả lời công khai và một tin riêng tự động, kể cả khi hệ thống xử lý lại. Nhân viên
@@ -476,7 +467,7 @@ export function GreetingForm(p: RuleFormProps) {
         <span>
           Nội dung <Cnt text={cnt.text} over={cnt.over} />
         </span>
-        <textarea
+        <Textarea
           className={fieldCls(textErr)}
           placeholder="VD: Chào bạn, shop có thể giúp gì cho bạn ạ?"
           style={{ minHeight: 72 }}
@@ -523,7 +514,7 @@ export function GreetingForm(p: RuleFormProps) {
                 <span>
                   Nút mới <Cnt text={newCnt.text} over={newCnt.over} />
                 </span>
-                <input
+                <Input
                   className={fieldCls(newErr ?? undefined)}
                   placeholder="VD: Xem giá"
                   value={newQr}

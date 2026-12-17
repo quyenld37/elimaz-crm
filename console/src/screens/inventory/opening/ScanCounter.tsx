@@ -10,7 +10,7 @@ import { unwrap } from "../../../app/errors";
 import { matchHit } from "../stocktakeRules";
 import { scanLabel } from "./openingRules";
 import { useScanQueue, type ScanItem, type ScanQueue } from "./useScanQueue";
-import { Banner, Button, Notice, StatusChip } from "../../../ui";
+import { Banner, Button, Input, Notice, StatusChip } from "../../../ui";
 
 /** Số dòng "Vừa quét" hiện. */
 const RECENT = 20;
@@ -117,7 +117,7 @@ export function ScanPanel({ s }: { s: ScanSession }) {
     <div className="m7-stack">
       <div className="m7-scanbox">
         <label htmlFor="mo-scan">Quét barcode hoặc gõ mã</label>
-        <input
+        <Input
           id="mo-scan"
           className="stk-scan"
           placeholder="Quét hoặc gõ SKU rồi Enter"

@@ -28,7 +28,7 @@ import { displayPhone } from "../len-don/orderRules";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { formatMoney } from "../products/productRules";
 import { askAfterClaim, claimProblem, clockTime, itemsText, type ClaimProblem } from "./liveRules";
-import { Button, Notice } from "../../ui";
+import { Button, Checkbox, Input, Notice } from "../../ui";
 
 /** Nhịp tim "đang lên đơn" (hạn 30 s ở máy chủ). */
 export const PRESENCE_EVERY_MS = 10_000;
@@ -455,7 +455,7 @@ export function ClaimPanel({
                   >
                     −
                   </button>
-                  <input
+                  <Input
                     className="input"
                     aria-label={`Số lượng ${l.hit.sku}`}
                     placeholder="VD: 1"
@@ -490,16 +490,7 @@ export function ClaimPanel({
             </div>
           </div>
         )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={askAddress}
-            onChange={(e) => {
-              setAskAddress(e.target.checked);
-            }}
-          />{" "}
-          {askLabel}
-        </label>
+        <Checkbox label={askLabel} checked={askAddress} onChange={setAskAddress} />
         <div className="act">
           <Button
             variant="primary"

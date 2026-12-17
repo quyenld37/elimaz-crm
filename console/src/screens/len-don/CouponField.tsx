@@ -7,6 +7,7 @@ import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import { couponReasonText } from "./orderRules";
+import { Input } from "../../ui";
 
 export const COUPON_TOPIC = "promotion.coupon";
 
@@ -68,7 +69,7 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
       <label htmlFor={id}>Mã giảm giá</label>
       <div className="stack-sm ld-coupon-f">
         <div className="ld-clear">
-          <input
+          <Input
             id={id}
             className={err === null ? "input" : "input is-err"}
             maxLength={32}

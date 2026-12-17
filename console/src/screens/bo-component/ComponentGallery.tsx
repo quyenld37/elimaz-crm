@@ -6,6 +6,8 @@ import {
   Avatar,
   Banner,
   Button,
+  confirm,
+  confirmDelete,
   Count,
   Drawer,
   EmptyState,
@@ -15,6 +17,7 @@ import {
   GuideButton,
   IconButton,
   InfoList,
+  Input,
   LoadingState,
   Money,
   NotFoundState,
@@ -22,14 +25,12 @@ import {
   ProductThumb,
   Progress,
   RateBar,
-  STATUS_TONE,
   StatTile,
   StatTiles,
+  STATUS_TONE,
   StatusChip,
-  confirm,
-  confirmDelete,
-  toast,
   type StatusDomain,
+  toast,
   type Tone,
 } from "../../ui";
 import { ApiError } from "../../app/errors";
@@ -349,7 +350,7 @@ export function ComponentGallery() {
         >
           <label>
             Tên
-            <input
+            <Input
               className="ui-dlg-input block h-field w-full rounded-r border border-edge bg-paper px-3 text-base text-ink"
               value={name}
               onChange={(e) => {

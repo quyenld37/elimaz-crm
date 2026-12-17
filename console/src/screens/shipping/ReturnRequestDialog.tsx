@@ -8,11 +8,10 @@ import { useState } from "react";
 import { requestShipmentReturn, type Order, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { reloadOrder } from "../don/orderData";
 import { FormDialog, TextField } from "../../ui";
 import { shipmentCarrier } from "./CancelDialog";
 import { DialogNotes } from "./dialogParts";
-import { shipmentKey } from "./useShipment";
+import { afterShipmentWrite } from "./useShipment";
 
 /** Lý do tối đa 200 ký tự (ShipmentReturnRequestBody.reason). */
 const REASON_MAX = 200;
@@ -35,9 +34,7 @@ export function ReturnRequestDialog({ s, order: o, onClose }: { s: Shipment; ord
   const submit = async () => {
     const res = await write.run({ id: s.id, reason: byMessage ? reason.trim() : "" });
     if (!res.ok) return;
-    qc.setQueryData(shipmentKey(s.id), res.data);
-    void qc.invalidateQueries({ queryKey: shipmentKey(s.id) });
-    reloadOrder(qc, o.id);
+    afterShipmentWrite(qc, s.id, o.id, res.data);
     onClose();
   };
   return (

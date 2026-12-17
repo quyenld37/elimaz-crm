@@ -41,7 +41,7 @@ import {
   type Slot,
 } from "./bannerRules";
 import "./web-banners.css";
-import { ActionMenu, Notice, PageHeader, Stack, toast, useUnsavedGuard } from "../../ui";
+import { ActionMenu, Notice, PageHeader, Stack, Switch, toast, useUnsavedGuard } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -323,18 +323,15 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                     {hidden && <span className="why-hide">{line}</span>}
                   </button>
                   <div className="row">
-                    <label className={`sw${locked ? " is-off" : ""}`}>
-                      <input
-                        type="checkbox"
-                        disabled={locked}
-                        aria-label={`Bật banner ${String(i + 1)}`}
-                        checked={b.enabled}
-                        onChange={() => {
-                          update({ ...b, enabled: !b.enabled });
-                        }}
-                      />{" "}
-                      Bật
-                    </label>
+                    <Switch
+                      label="Bật"
+                      ariaLabel={`Bật banner ${String(i + 1)}`}
+                      disabled={locked}
+                      checked={b.enabled}
+                      onChange={() => {
+                        update({ ...b, enabled: !b.enabled });
+                      }}
+                    />
                     <button
                       type="button"
                       className="ibtn"

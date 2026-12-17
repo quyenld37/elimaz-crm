@@ -141,22 +141,19 @@ interface PermItemProps {
 function PermItem({ p, checked, disabled, why, onToggle }: PermItemProps) {
   const chip = scopeChip(p);
   return (
-    <label className={disabled ? "perm is-off" : "perm"}>
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => {
-          onToggle(e.target.checked);
-        }}
-      />
-      <span>
-        {p.label}
-        {chip !== null && <span className="chip">{chip}</span>}
-        <br />
-        <code>{p.key}</code>
-      </span>
-      {why !== undefined && <span className="why">{why}</span>}
-    </label>
+    <Checkbox
+      label={
+        <>
+          {p.label}
+          {chip !== null && <span className="chip">{chip}</span>}
+          <br />
+          <code>{p.key}</code>
+        </>
+      }
+      description={why}
+      checked={checked}
+      disabled={disabled}
+      onChange={onToggle}
+    />
   );
 }

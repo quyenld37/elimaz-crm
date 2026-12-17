@@ -3,15 +3,14 @@
 // bằng hãng khác khi hãng xác nhận hủy); "Hủy đơn" → cancelOrder của M2 (Q-38: đơn "Đang yêu cầu hủy", hàng chỉ về
 // sổ khi hãng xác nhận). Vận đơn đang tạo kẹt ("Không rõ"): chỉ đổi hãng, kèm ô "đã tra trang hãng" (carrierChecked).
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { cancelOrder, cancelShipment, type Order, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { reloadOrder } from "../don/orderData";
-import { FormDialog } from "../../ui";
+import { Checkbox, FormDialog, RadioGroup, Textarea } from "../../ui";
 import { DialogNotes } from "./dialogParts";
 import { carrierName } from "./QuoteTable";
-import { shipmentKey } from "./useShipment";
+import { afterShipmentWrite } from "./useShipment";
 
 export type CancelChoice = "replace" | "order";
 
@@ -46,7 +45,6 @@ export function CancelDialog(props: {
   const replaceOnly = needsCheck || props.replaceOnly === true;
   const canOrder = props.canCancelOrder && !replaceOnly;
   const qc = useQueryClient();
-  const id = useId();
   const [choice, setChoice] = useState<CancelChoice | null>(props.canReplace ? "replace" : canOrder ? "order" : null);
   const [reason, setReason] = useState("");
   const [checked, setChecked] = useState(false);
@@ -92,26 +90,9 @@ export function CancelDialog(props: {
       checked: needsCheck && checked,
     });
     if (!res.ok) return;
-    if (res.data !== null) qc.setQueryData(shipmentKey(s.id), res.data);
-    void qc.invalidateQueries({ queryKey: shipmentKey(s.id) });
-    reloadOrder(qc, o.id);
+    afterShipmentWrite(qc, s.id, o.id, res.data);
     onClose();
   };
-
-  const radio = (c: CancelChoice, text: string, allowed: boolean) => (
-    <label className="check">
-      <input
-        type="radio"
-        name={`${id}-viec`}
-        checked={choice === c}
-        disabled={!allowed || write.pending}
-        onChange={() => {
-          setChoice(c);
-        }}
-      />{" "}
-      {text}
-    </label>
-  );
 
   return (
     <FormDialog
@@ -124,13 +105,24 @@ export function CancelDialog(props: {
       submitDisabledReason={why ?? undefined}
       busy={write.pending}
     >
-      <div className="radios" role="radiogroup" aria-label="Việc cần làm">
-        {!replaceOnly && radio("order", "Hủy đơn (khách không lấy nữa)", props.canCancelOrder)}
-        {radio("replace", "Đổi hãng khác (giữ đơn)", props.canReplace)}
-      </div>
+      <RadioGroup
+        legend="Việc cần làm"
+        hideLegend
+        value={choice ?? ""}
+        disabled={write.pending}
+        onChange={(c) => {
+          if (c === "order" || c === "replace") setChoice(c);
+        }}
+        options={[
+          ...(replaceOnly
+            ? []
+            : [{ value: "order", label: "Hủy đơn (khách không lấy nữa)", disabled: !props.canCancelOrder }]),
+          { value: "replace", label: "Đổi hãng khác (giữ đơn)", disabled: !props.canReplace },
+        ]}
+      />
       <label className="field">
         <span>Lý do *</span>
-        <textarea
+        <Textarea
           className="input ship-note"
           maxLength={500}
           value={reason}
@@ -140,16 +132,11 @@ export function CancelDialog(props: {
         />
       </label>
       {needsCheck && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(e) => {
-              setChecked(e.target.checked);
-            }}
-          />{" "}
-          {`Đã tra trang ${carrier}: hãng không có vận đơn này`}
-        </label>
+        <Checkbox
+          label={`Đã tra trang ${carrier}: hãng không có vận đơn này`}
+          checked={checked}
+          onChange={setChecked}
+        />
       )}
       <p className="small">
         {`Đổi hãng: CRM gửi lệnh hủy cho ${carrier}. Hãng xác nhận thì đơn về "Đã xác nhận", gửi bằng hãng khác được; tin muộn của vận đơn cũ chỉ vào lịch sử của nó.`}

@@ -39,6 +39,7 @@ import {
   type DataColumn,
   DataTable,
   Dialog,
+  Input,
   LoadingState,
   Notice,
   PageHeader,
@@ -289,7 +290,7 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
             {hasSupplier(kind) && <SupplierPicker value={supplier} onChange={setSupplier} canCreate={canSupplier} />}
             <label className="field">
               <span>Ghi chú</span>
-              <input
+              <Input
                 className="input"
                 maxLength={1000}
                 value={note}
@@ -800,7 +801,7 @@ function LinesEditor(p: {
         >
           −
         </button>
-        <input
+        <Input
           className={err !== null ? "input is-err" : "input"}
           inputMode="numeric"
           placeholder="VD: 5"
@@ -848,7 +849,7 @@ function LinesEditor(p: {
             header: "Giá nhập (₫)",
             cell: (l: EditLine) =>
               p.editable ? (
-                <input
+                <Input
                   className="input num"
                   inputMode="numeric"
                   aria-label="Giá nhập"
@@ -1003,7 +1004,7 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
   return (
     <div className="field combo">
       <label htmlFor="scan">Thêm dòng</label>
-      <input
+      <Input
         id="scan"
         className="input is-search num"
         placeholder="Quét barcode hoặc gõ SKU, tên mẫu"

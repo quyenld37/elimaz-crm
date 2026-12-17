@@ -10,7 +10,7 @@ import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { fullTime } from "../../app/time";
-import { Banner, Button, Dialog, Notice, PageHeader, Stack, StatusChip, useConflict } from "../../ui";
+import { Banner, Button, Dialog, Notice, PageHeader, Stack, StatusChip, Textarea, useConflict } from "../../ui";
 import { usePerms } from "../don/orderData";
 import "../don/don.css";
 import "./web-intake.css";
@@ -125,7 +125,7 @@ function ChangeDialog({
           </p>
           <label className="field">
             <span>Lý do *</span>
-            <textarea
+            <Textarea
               className="input"
               aria-label="Lý do"
               placeholder="Nhập lý do để đội ngũ cùng theo dõi"

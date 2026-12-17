@@ -13,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Notice, StatusChip } from "../../ui";
+import { Button, DataTable, Input, Notice, StatusChip } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { Pick } from "../web-campaigns/CampaignList";
 import { ErrorBox, Who } from "./BirthdayParts";
@@ -134,7 +134,7 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
   return (
     <>
       <div className="toolbar">
-        <input
+        <Input
           className="input is-search"
           type="search"
           aria-label="Tìm khách"

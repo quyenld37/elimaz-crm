@@ -1,6 +1,6 @@
 // Ô tích, chọn một, công tắc, nút chọn đoạn (Task 567, mockup mục 2). Công tắc chỉ cho việc có hiệu lực ngay (`busy`
 // khóa trong lúc đang lưu); việc cần bấm Lưu dùng ô tích.
-import { useId, useRef, type KeyboardEvent } from "react";
+import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Checkbox as ShadCheckbox } from "@/components/ui/checkbox";
 import { RadioGroup as ShadRadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch as ShadSwitch } from "@/components/ui/switch";
@@ -17,12 +17,13 @@ const MIXED =
   "data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground data-[state=indeterminate]:[&_svg]:hidden data-[state=indeterminate]:before:h-0.5 data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:rounded-full data-[state=indeterminate]:before:bg-current data-[state=indeterminate]:before:content-['']";
 
 export interface CheckboxProps {
-  label: string;
+  /** Chữ của ô; JSX được khi dòng có thêm chip, mã (vd dòng quyền). */
+  label: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   /** Chọn một phần (ô tích "chọn tất cả" khi mới chọn vài dòng). */
   indeterminate?: boolean;
-  description?: string;
+  description?: ReactNode;
   disabled?: boolean;
 }
 
@@ -61,19 +62,32 @@ export interface ChoiceOption {
 
 export interface RadioGroupProps {
   legend: string;
+  /** Ẩn chữ tiêu đề nhóm trên màn (vẫn đọc được bằng trình đọc màn hình). */
+  hideLegend?: boolean;
   value: string;
   onChange: (value: string) => void;
-  options: ChoiceOption[];
+  /** Nhãn mục được là JSX (vd chip màu của nhãn khách). */
+  options: { value: string; label: ReactNode; disabled?: boolean }[];
   disabled?: boolean;
+  /** Mở hộp thì con trỏ vào mục đầu (`data-autofocus` của ui/Dialog). */
+  autoFocusFirst?: boolean;
 }
 
 /** Chọn một trong vài mục luôn thấy hết; ↑↓←→ chuyển và chọn (Radix RadioGroup). */
-export function RadioGroup({ legend, value, onChange, options, disabled }: RadioGroupProps) {
+export function RadioGroup({
+  legend,
+  hideLegend = false,
+  value,
+  onChange,
+  options,
+  disabled,
+  autoFocusFirst = false,
+}: RadioGroupProps) {
   const name = useId();
   const legendId = `${name}-lg`;
   return (
     <div className={FLD}>
-      <div className={LBL} id={legendId}>
+      <div className={cn(LBL, hideLegend && "sr-only")} id={legendId}>
         {legend}
       </div>
       <ShadRadioGroup
@@ -83,9 +97,10 @@ export function RadioGroup({ legend, value, onChange, options, disabled }: Radio
         aria-labelledby={legendId}
         className="gap-0"
       >
-        {options.map((o) => (
+        {options.map((o, i) => (
           <label className={ROW} key={o.value} htmlFor={`${name}-${o.value}`}>
             <RadioGroupItem
+              {...(autoFocusFirst && i === 0 ? { "data-autofocus": true } : {})}
               id={`${name}-${o.value}`}
               value={o.value}
               disabled={o.disabled}
@@ -106,9 +121,11 @@ export interface SwitchProps {
   /** Đang lưu thay đổi: khóa bấm tiếp. */
   busy?: boolean;
   disabled?: boolean;
+  /** Tên đọc màn hình khi chữ hiện ngắn hơn ý (vd chữ "Bật" của banner 2 → "Bật banner 2"). */
+  ariaLabel?: string;
 }
 
-export function Switch({ label, checked, onChange, busy = false, disabled = false }: SwitchProps) {
+export function Switch({ label, checked, onChange, busy = false, disabled = false, ariaLabel }: SwitchProps) {
   const id = useId();
   return (
     <label
@@ -123,6 +140,7 @@ export function Switch({ label, checked, onChange, busy = false, disabled = fals
           checked && "ui-sw-on",
         )}
         checked={checked}
+        aria-label={ariaLabel}
         aria-busy={busy ? true : undefined}
         disabled={disabled || busy}
         onCheckedChange={onChange}

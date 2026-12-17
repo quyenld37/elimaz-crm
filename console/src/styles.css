@@ -353,38 +353,6 @@ th > .stack-sm {
   font-weight: 500;
   color: var(--label);
 }
-.input,
-.select-wrap select,
-textarea.input {
-  width: 100%;
-  min-height: var(--field);
-  padding: 8px 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper);
-  color: var(--ink);
-  font: 14px/1.4 var(--font-body);
-}
-textarea.input {
-  min-height: 96px;
-  resize: vertical;
-}
-.input:focus,
-.select-wrap select:focus {
-  outline: 2px solid var(--ink);
-  outline-offset: -1px;
-}
-.input.is-err {
-  border-color: var(--buy);
-}
-.input.is-search {
-  /* Bản B: ô tìm như mọi ô nhập (nền giấy, viền --edge), không nền be. */
-  background: var(--paper);
-  border-color: var(--edge);
-}
-.input[readonly] {
-  background: var(--surface);
-}
 .hint {
   font-size: 12px;
   color: var(--muted);
@@ -392,36 +360,6 @@ textarea.input {
 .field-err {
   font-size: 13px;
   color: var(--error);
-}
-.select-wrap {
-  position: relative;
-  min-width: 0;
-}
-.select-wrap select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 36px;
-  cursor: pointer;
-}
-.select-wrap::after {
-  content: "";
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  margin-top: -6px;
-  border-right: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
-  transform: rotate(45deg);
-  pointer-events: none;
-}
-@media (max-width: 999px) {
-  .input,
-  .select-wrap select,
-  textarea.input {
-    font-size: 16px;
-  }
 }
 /* Ô đánh dấu có nhãn (m1.css, Task 327 dùng đầu tiên). */
 .check {
@@ -879,7 +817,7 @@ dialog.drawer {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.top-crumb li + li::before {
+.top-crumb .top-trail li + li::before {
   content: "/";
   margin-right: var(--space-sm);
   color: var(--muted);
@@ -898,9 +836,6 @@ dialog.drawer {
 }
 .top-crumb .ui-crumb {
   font-size: 13px;
-}
-.top-crumb .ui-crumb li + li::before {
-  margin-right: var(--space-sm);
 }
 .top-crumb:has(.ui-crumb) .top-trail {
   display: none;
@@ -1140,14 +1075,15 @@ button.nav-a[data-active="true"] {
   .top-user {
     display: none;
   }
-  /* Điện thoại: không lặp tiêu đề; màn có đường dẫn thì chỉ hiện "‹ mục cha" để quay lại. */
+  /* Điện thoại: không lặp tiêu đề; màn có đường dẫn thì chỉ hiện "‹ mục cha" để quay lại. Breadcrumb của shadcn xen
+     dấu chia giữa các mục, nên mục cha là mục thứ 3 tính từ cuối. */
   .top-crumb .top-trail {
     display: none;
   }
   .top-crumb .ui-crumb li {
     display: none;
   }
-  .top-crumb .ui-crumb li:nth-last-child(2) {
+  .top-crumb .ui-crumb li:nth-last-child(3) {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -1161,12 +1097,12 @@ button.nav-a[data-active="true"] {
   .top-crumb .ui-crumb ol {
     flex-wrap: nowrap;
   }
-  .top-crumb .ui-crumb li:nth-last-child(2) a {
+  .top-crumb .ui-crumb li:nth-last-child(3) a {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .top-crumb .ui-crumb li:nth-last-child(2)::before {
+  .top-crumb .ui-crumb li:nth-last-child(3)::before {
     content: "‹";
     margin: 0;
     flex: none;

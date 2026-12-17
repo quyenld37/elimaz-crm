@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import type { OrderItem, ReceiveReturnRequest, Return } from "../../api";
 import { formatMoney } from "../products/productRules";
-import { Button, Dialog, IconButton, Notice, Stack, StatusChip } from "../../ui";
+import { Button, Dialog, IconButton, Input, Notice, Stack, StatusChip } from "../../ui";
 import {
   EMPTY_SPLIT,
   QTY_KEYS,
@@ -85,7 +85,7 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
                         step(it.orderItemId, k, -1);
                       }}
                     />
-                    <input
+                    <Input
                       className="input"
                       inputMode="numeric"
                       aria-label={`${QTY_TEXT[k]} ${sku}`}

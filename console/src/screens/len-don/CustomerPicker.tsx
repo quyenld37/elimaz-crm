@@ -1,7 +1,7 @@
 // Ô tìm và chọn khách của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV03, HV05). Tìm bằng
 // listCustomers (mã KH, SĐT đủ hay đuôi 4 số trở lên, tên không dấu; luật ở customer.Search). Gợi ý che giữa SĐT tới khi
 // chọn. Dòng cuối "+ Khách mới" để lên đơn cho khách chưa có hồ sơ (tên, SĐT lấy từ người nhận).
-import { IconButton, Stack, StatusChip } from "../../ui";
+import { IconButton, Input, Stack, StatusChip } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState, type RefObject } from "react";
 import { getCustomer, listCustomers, type CustomerListItem } from "../../api";
@@ -84,7 +84,7 @@ export function CustomerPicker({ value, onChange, inputRef }: CustomerPickerProp
       <h2 id={`${listId}-h`}>Khách</h2>
       <Stack gap="md">
         <div className="combo" onBlur={nav.onBlur}>
-          <input
+          <Input
             ref={inputRef}
             className="input"
             type="search"

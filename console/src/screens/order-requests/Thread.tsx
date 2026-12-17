@@ -2,10 +2,10 @@
 // gửi, tin nhân viên "Khách thấy", ghi chú "Nội bộ"; ô viết tin chọn ai thấy. Nội dung hiện đúng chữ (React tự thoát, không
 // HTML). Trả lời không đổi version của yêu cầu (máy chủ), nên không gửi version.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { replyOrderRequest, type OrderRequest, type ReplyOrderRequestRequest } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, Notice, StatusChip } from "../../ui";
+import { Button, Notice, RadioGroup, StatusChip, Textarea } from "../../ui";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
 import { headers, reloadRequests } from "./requestData";
@@ -59,7 +59,6 @@ interface ReplyBody {
 /** Ô viết tin; onPending báo cho thẻ xử lý khóa thao tác khi đang gửi. */
 function ReplyBox({ r, busy, onPending }: { r: OrderRequest; busy: boolean; onPending: (p: boolean) => void }) {
   const qc = useQueryClient();
-  const id = useId();
   const [text, setText] = useState("");
   const [visible, setVisible] = useState(true);
   const write = useWriteAction((key, b: ReplyBody) =>
@@ -74,25 +73,11 @@ function ReplyBox({ r, busy, onPending }: { r: OrderRequest; busy: boolean; onPe
     setText("");
     reloadRequests(qc);
   };
-  const radio = (v: boolean, label: string) => (
-    <label className="check">
-      <input
-        type="radio"
-        name={`${id}-vis`}
-        checked={visible === v}
-        disabled={write.pending}
-        onChange={() => {
-          setVisible(v);
-        }}
-      />{" "}
-      {label}
-    </label>
-  );
   return (
     <div className="stack-sm">
       <label className="field">
         <span>Viết tin</span>
-        <textarea
+        <Textarea
           className="input"
           placeholder="Nhập nội dung (5–1000 ký tự)"
           maxLength={MSG_MAX + 200}
@@ -104,10 +89,19 @@ function ReplyBox({ r, busy, onPending }: { r: OrderRequest; busy: boolean; onPe
         />
       </label>
       <div className="row-between">
-        <div className="radios" role="radiogroup" aria-label="Ai thấy tin này">
-          {radio(true, "Khách thấy")}
-          {radio(false, "Ghi chú nội bộ")}
-        </div>
+        <RadioGroup
+          legend="Ai thấy tin này"
+          hideLegend
+          value={visible ? "customer" : "internal"}
+          disabled={write.pending}
+          onChange={(o) => {
+            setVisible(o === "customer");
+          }}
+          options={[
+            { value: "customer", label: "Khách thấy" },
+            { value: "internal", label: "Ghi chú nội bộ" },
+          ]}
+        />
         <div className="row">
           <span className="xs muted num">{`${String(runeCount(text.trim()))} / ${String(MSG_MAX)}`}</span>
           <Button

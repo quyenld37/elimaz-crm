@@ -32,9 +32,11 @@ import {
   ActionBar,
   ActionMenu,
   Button,
+  type DataColumn,
   DataTable,
   Dialog,
   EmptyState,
+  Input,
   Notice,
   PageHeader,
   PageState,
@@ -42,7 +44,6 @@ import {
   StatTile,
   StatTiles,
   StatusChip,
-  type DataColumn,
   type Tone,
 } from "../../ui";
 import { usePhone, WarehouseGate } from "./m7Parts";
@@ -423,7 +424,7 @@ function Stepper(p: { label: string; value: number; onSet: (n: number) => void; 
       >
         −
       </Button>
-      <input
+      <Input
         className="stk-qty"
         inputMode="numeric"
         placeholder="0"
@@ -823,7 +824,7 @@ function ScanPanel({ scan, nameOf, canCount }: { scan: Scan; nameOf: NameOf; can
       {canCount && (
         <div className="stk-scanbox">
           <label htmlFor="stocktake-scan">Quét barcode hoặc gõ mã</label>
-          <input
+          <Input
             id="stocktake-scan"
             className="stk-scan"
             placeholder="Quét hoặc gõ SKU rồi Enter"

@@ -2,7 +2,7 @@
 // Của kho, dùng cho mọi hãng gửi từ kho này; không phải địa chỉ khách. Đọc getWarehousePickup (địa chỉ đang lưu và
 // version), ghi setWarehousePickup kèm version (409 → tải lại). Quyền fulfillment.settings.manage (máy chủ kiểm); tỉnh,
 // xã theo danh mục listAdminUnits như màn Lên đơn.
-import { Button } from "../../ui";
+import { Button, Input } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import {
@@ -68,7 +68,7 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
     <div className="stack-sm">
       <label className="field">
         <span>Người giao hàng cho hãng *</span>
-        <input
+        <Input
           className="input"
           maxLength={120}
           value={v.name}
@@ -79,7 +79,7 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
       </label>
       <label className="field">
         <span>SĐT kho *</span>
-        <input
+        <Input
           className="input num"
           inputMode="tel"
           maxLength={20}
@@ -91,7 +91,7 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
       </label>
       <label className="field">
         <span>Địa chỉ *</span>
-        <input
+        <Input
           className="input"
           maxLength={500}
           value={v.line}

@@ -8,7 +8,7 @@ import { resendShipment, resolveShipmentCreate, type Shipment } from "../../api"
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
-import { Button, StatusChip, type Tone } from "../../ui";
+import { Button, Input, StatusChip, type Tone } from "../../ui";
 import { reloadOrder } from "../don/orderData";
 import { shipmentKey } from "./useShipment";
 
@@ -102,7 +102,7 @@ function Unknown({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
       </div>
       <label className="field">
         <span>Mã vận đơn của hãng (khi đã tạo)</span>
-        <input
+        <Input
           className="input num"
           maxLength={64}
           placeholder="Ví dụ 1234567890123"
@@ -114,7 +114,7 @@ function Unknown({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
       </label>
       <label className="field">
         <span>Ghi chú *</span>
-        <input
+        <Input
           className="input"
           maxLength={1000}
           placeholder="Đã kiểm trên trang hãng lúc…"

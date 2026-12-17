@@ -80,8 +80,8 @@ const item = (name: string) => {
   return el;
 };
 /** Chờ danh sách hãng của thẻ (ô bật của VTP) đã vẽ. */
-const listed = (c: HTMLElement) => within(c).findByRole("checkbox", { name: `Hiện trên website: ${VTP}` });
-const toggle = (name: string) => screen.getByRole("checkbox", { name: `Hiện trên website: ${name}` });
+const listed = (c: HTMLElement) => within(c).findByRole("switch", { name: `Hiện trên website: ${VTP}` });
+const toggle = (name: string) => screen.getByRole("switch", { name: `Hiện trên website: ${name}` });
 const webReads = () =>
   vi.mocked(fetch).mock.calls.filter(([r]) => r instanceof Request && r.url.endsWith("/api/v1/web-carrier-settings"))
     .length;
@@ -130,7 +130,7 @@ describe("trạng thái A: danh sách, thứ tự, số vận đơn, chọn sẵ
     const c = await card();
     await listed(c);
     const names = within(c)
-      .getAllByRole("checkbox")
+      .getAllByRole("switch")
       .map((x) => x.getAttribute("aria-label"));
     expect(names).toEqual([
       `Hiện trên website: ${VTP}`,
@@ -138,8 +138,9 @@ describe("trạng thái A: danh sách, thứ tự, số vận đơn, chọn sẵ
       `Hiện trên website: ${SPX}`,
       `Hiện trên website: ${BEST_HN}`,
       `Hiện trên website: ${LONG_NAME}`,
-      null, // ô "Dùng phí dự phòng…" lấy tên từ nhãn bọc ngoài
     ]);
+    // Ô "Dùng phí dự phòng…" là ô tích (Checkbox), không phải công tắc.
+    expect(within(c).getAllByRole("checkbox")).toHaveLength(1);
     expect(within(c).getByText("2 hãng đang hiện")).toBeTruthy();
     expect(item(VTP).textContent).toContain("Viettel Post · Đang hoạt động · 412 vận đơn trong 30 ngày");
     expect(item(VTP).querySelector(".ord")?.textContent).toBe("1");
@@ -160,13 +161,13 @@ describe("trạng thái A: danh sách, thứ tự, số vận đơn, chọn sẵ
     expect(screen.getByRole<HTMLButtonElement>("button", { name: `Đưa ${BEST} xuống` }).hasAttribute("disabled")).toBe(
       true,
     );
-    const radios = within(c).getAllByRole<HTMLInputElement>("radio");
+    const radios = within(c).getAllByRole("radio");
     expect(radios.map((r) => r.closest("label")?.textContent)).toEqual([
       "Không chọn sẵn (website chọn hãng rẻ nhất)",
       VTP,
       BEST,
     ]);
-    expect(radios[2]?.checked).toBe(true);
+    expect(isChecked(radios[2] ?? document.body)).toBe(true);
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Phí dự phòng" }).hasAttribute("disabled")).toBe(true);
     expect(within(c).getByText("Chưa có thay đổi.")).toBeTruthy();
   });
@@ -213,7 +214,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
   it("bật SPX → PATCH showOnWeb, webSort cuối, version đã đọc, có khóa chống trùng", async () => {
     open();
     await card();
-    fireEvent.click(await screen.findByRole("checkbox", { name: `Hiện trên website: ${SPX}` }));
+    fireEvent.click(await screen.findByRole("switch", { name: `Hiện trên website: ${SPX}` }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -228,7 +229,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
   it("ẩn hãng đang chọn sẵn → PATCH showOnWeb false; báo đã bỏ chọn sẵn (máy chủ tự bỏ)", async () => {
     open();
     await card();
-    fireEvent.click(await screen.findByRole("checkbox", { name: `Hiện trên website: ${BEST}` }));
+    fireEvent.click(await screen.findByRole("switch", { name: `Hiện trên website: ${BEST}` }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -241,7 +242,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
     fake.accounts = mockupAccounts().map((a) => (a.name === BEST ? { ...a, showOnWeb: false } : a));
     open();
     await card();
-    const box = await screen.findByRole("checkbox", { name: `Hiện trên website: ${VTP}` });
+    const box = await screen.findByRole("switch", { name: `Hiện trên website: ${VTP}` });
     fireEvent.click(box);
     expect(await screen.findByText("Phải hiện ít nhất 1 hãng")).toBeTruthy();
     expect(isChecked(toggle(VTP))).toBe(true);
@@ -252,7 +253,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
     fake.replies.push({ status: 422, body: { error: "last_web_carrier", request_id: "t" } });
     open();
     await card();
-    fireEvent.click(await screen.findByRole("checkbox", { name: `Hiện trên website: ${VTP}` }));
+    fireEvent.click(await screen.findByRole("switch", { name: `Hiện trên website: ${VTP}` }));
     expect(await screen.findByText(/Phải còn ít nhất một hãng hiện trên website/)).toBeTruthy();
   });
 
@@ -313,7 +314,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
     const release = holdWrites();
     open();
     await card();
-    fireEvent.click(await screen.findByRole("checkbox", { name: `Hiện trên website: ${SPX}` }));
+    fireEvent.click(await screen.findByRole("switch", { name: `Hiện trên website: ${SPX}` }));
     await waitFor(() => {
       expect(item(SPX).textContent).toContain("Đang lưu…");
     });
@@ -330,7 +331,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
     open();
     await card();
     const before = webReads();
-    fireEvent.click(await screen.findByRole("checkbox", { name: `Hiện trên website: ${SPX}` }));
+    fireEvent.click(await screen.findByRole("switch", { name: `Hiện trên website: ${SPX}` }));
     expect(await screen.findByRole("alertdialog", { name: "Có người vừa sửa phần này" })).toBeTruthy();
     await waitFor(() => {
       expect(webReads()).toBeGreaterThan(before);
@@ -434,6 +435,7 @@ describe("trạng thái C: chỉ xem, không tài khoản hoạt động, lỗi 
     const c = await card();
     await within(c).findByText(VTP);
     expect(within(c).queryAllByRole("checkbox")).toHaveLength(0);
+    expect(within(c).queryAllByRole("switch")).toHaveLength(0);
     expect(within(c).queryAllByRole("radio")).toHaveLength(0);
     expect(within(c).queryAllByRole("button")).toHaveLength(0);
     expect(within(c).getByText(/Bạn chỉ có quyền xem/)).toBeTruthy();

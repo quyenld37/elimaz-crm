@@ -31,7 +31,7 @@ import {
 } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
 import { Block, Cnt, DeleteDialog, useBlock } from "./settingsKit";
-import { Button, DataTable, Notice, SearchField, Select } from "../../ui";
+import { Button, DataTable, Input, Notice, SearchField, Select, Textarea } from "../../ui";
 
 const EMPTY: ReplyTemplate = { id: "", shortcut: "", title: "", body: "", quickReplies: [], version: 0, createdAt: "" };
 
@@ -183,7 +183,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
         <div className="grid-f">
           <label className="field">
             <span>Phím tắt *</span>
-            <input
+            <Input
               {...input("shortcut")}
               placeholder="VD: gia-ao"
               onChange={(e) => {
@@ -220,7 +220,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
         </div>
         <label className="field">
           <span>Tên mẫu *</span>
-          <input
+          <Input
             {...input("title")}
             placeholder="VD: Báo giá áo thun"
             onChange={(e) => {
@@ -233,7 +233,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           <span>
             Nội dung * <Cnt text={cnt.text} over={cnt.over} />
           </span>
-          <textarea
+          <Textarea
             {...input("body")}
             placeholder="VD: Chào {ten_khach}, áo này giá 199.000đ ạ"
             ref={bodyRef}

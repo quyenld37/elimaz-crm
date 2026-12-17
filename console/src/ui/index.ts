@@ -115,3 +115,4 @@ export type { GuideContent, GuideTask } from "./Guide";
 export { Spinner, classesOf as buttonClass } from "./Button";
 export { AFF, CTL, ERR, FLD, HINT, LBL, PRE, inpBox } from "./fieldStyles";
 export { cn } from "./cn";
+export { Input, Textarea } from "./Input";

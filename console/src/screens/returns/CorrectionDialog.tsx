@@ -18,7 +18,7 @@ import { reloadOrder } from "../don/orderData";
 import { TEXT_NEW_PREVIEW } from "../payments/paymentRules";
 import { DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { Dialog, Button, Notice, Stack } from "../../ui";
+import { Button, Dialog, Input, Notice, Stack } from "../../ui";
 
 const RETRY_PREVIEW = new Set(["preview_stale", "correction_blocked"]);
 
@@ -110,7 +110,7 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
         <p className="small muted">{`Vận đơn ${s.trackingCode ?? s.code} · Thành công → Đang hoàn`}</p>
         <label className="field">
           <span>Lý do *</span>
-          <input
+          <Input
             className="input"
             maxLength={500}
             aria-label="Lý do"

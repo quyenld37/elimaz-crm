@@ -24,6 +24,7 @@ import {
   EmptyState,
   ErrorState,
   IconButton,
+  Input,
   Notice,
   Segmented,
   Select,
@@ -189,7 +190,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
 
         <div className="m7-scanbox">
           <label htmlFor={scanId}>Quét hoặc gõ SKU để thêm món</label>
-          <input
+          <Input
             id={scanId}
             className="stk-scan"
             placeholder="Quét barcode hoặc gõ SKU rồi Enter"
@@ -228,7 +229,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                     >
                       −
                     </Button>
-                    <input
+                    <Input
                       className="stk-qty"
                       inputMode="numeric"
                       aria-label={`Số lượng ${l.sku}`}

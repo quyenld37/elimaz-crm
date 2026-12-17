@@ -1,7 +1,7 @@
 // Cài đặt đơn /cai-dat/don (kế hoạch M2 Task M2-30; mockup docs/mockups/m2/cai-dat-don.html trạng thái A, B). Bốn cài
 // đặt với giá trị hiện hành và giới hạn; máy chủ kiểm khoảng (422 setting_out_of_range nêu tên trường → báo dưới đúng
 // ô), version cũ → 409 "đã thay đổi, tải lại". API chưa trả người và lúc sửa gần nhất nên màn chưa hiện dòng đó.
-import { Button, PageHeader, Stack } from "../../ui";
+import { Button, Input, PageHeader, Stack } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { updateOrderSettings, type OrderSettings as Settings, type UpdateOrderSettingsRequest } from "../../api";
@@ -69,7 +69,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
               </div>
               <div className="field set-ctl">
                 <div className="set-in">
-                  <input
+                  <Input
                     className={err === undefined ? "input num" : "input num is-err"}
                     inputMode="decimal"
                     placeholder={`Ví dụ ${r.example}`}

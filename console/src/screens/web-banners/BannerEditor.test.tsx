@@ -81,7 +81,7 @@ async function open(l = fake.list, waitManage = true) {
   await screen.findByRole("list", { name: "Banner trên trang chủ" });
   if (!waitManage) return view;
   await waitFor(() => {
-    const el = l.banners.length === 0 ? button("Thêm banner") : screen.getByRole("checkbox", { name: "Bật banner 1" });
+    const el = l.banners.length === 0 ? button("Thêm banner") : screen.getByRole("switch", { name: "Bật banner 1" });
     expect(el).toHaveProperty("disabled", false);
   });
   return view;
@@ -145,7 +145,7 @@ describe("Sửa danh sách", () => {
     addKind("Xu hướng");
     expect(rows()).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Banner 3 · Xu hướng" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     fireEvent.click(button("Đưa banner 2 lên"));
     fireEvent.click(within(rows()[0] ?? document.body).getByRole("button", { name: /Banner 2/ }));
     fireEvent.click(button("Nhân bản"));
@@ -194,11 +194,11 @@ describe("Sửa danh sách", () => {
 
   it("sửa rồi hoàn tác tay sau khi người khác lưu → màn nạp bản mới nhất, không vẽ bản cũ", async () => {
     const { qc } = await open(list([promo(1)]));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     fake.list = list([promo(1), promo(7)], { revision: 5 });
     await qc.invalidateQueries({ queryKey: ["content.banners"] });
     expect(rows()).toHaveLength(1);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     await waitFor(() => {
       expect(rows()).toHaveLength(2);
     });
@@ -273,7 +273,7 @@ describe("Ảnh (HV18, trạng thái A, C)", () => {
     const l = list([promo(1), imageBanner(2)]);
     l.images = l.images.map((i) => (i.fileId === F_MOB ? { ...i, status: "processing" } : i));
     await open(l);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     expect(button("Lưu banner")).toHaveProperty("disabled", true);
     expect(screen.getByText("Ảnh điện thoại của banner 2 đang xử lý, chờ xong mới lưu được.")).toBeTruthy();
   });
@@ -296,7 +296,7 @@ describe("Ảnh (HV18, trạng thái A, C)", () => {
     const l = list([promo(1), imageBanner(2)]);
     l.images = l.images.map((i) => (i.fileId === F_MOB ? { ...i, status: "processing" } : i));
     const { qc } = await open(l);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     expect(button("Lưu banner")).toHaveProperty("disabled", true);
     fake.list = { ...l, images: l.images.map((i) => ({ ...i, status: "ready" })) };
     await qc.invalidateQueries({ queryKey: ["files.file"] });
@@ -347,7 +347,7 @@ describe("Xem trước (trạng thái D)", () => {
   it("sửa xong 350 ms → previewBanners với danh sách đang sửa; trạng thái trả về hiện ở danh sách", async () => {
     fake.previewReply = () => ({ statuses: [{ id: B(1), shown: false, reason: "disabled" }] });
     await open(list([promo(1)]));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     await waitFor(() => {
       expect(rows()[0]?.textContent).toContain("Đang ẩn: đang tắt");
     });
@@ -382,7 +382,7 @@ describe("Lưu (trạng thái E)", () => {
 
   it("409 → hộp nêu ai lưu, lúc nào (đọc lại bản máy chủ; Task 488)", async () => {
     await open(list([promo(1)]));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     fake.saveErrors.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     fake.list = list([promo(1), promo(9)], {
       revision: 5,
@@ -401,10 +401,10 @@ describe("Lưu (trạng thái E)", () => {
       release = r;
     });
     await open(list([promo(1), promo(2)]));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 2" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 2" }));
     fireEvent.click(button("Lưu banner"));
     await screen.findByRole("button", { name: "Đang lưu…" });
-    expect(locked(screen.getByRole("checkbox", { name: "Bật banner 1" }))).toBe(true);
+    expect(locked(screen.getByRole("switch", { name: "Bật banner 1" }))).toBe(true);
     expect(locked(button("Đưa banner 1 xuống"))).toBe(true);
     expect(locked(button("Thêm banner"))).toBe(true);
     expect(locked(button("Nhân bản"))).toBe(true);
@@ -437,7 +437,7 @@ describe("Lưu (trạng thái E)", () => {
     fake.grants = grantsOf();
     await open(list([promo(1)]), false);
     await screen.findByText(/Bạn chỉ có quyền xem nội dung website/);
-    expect(locked(screen.getByRole("checkbox", { name: "Bật banner 1" }))).toBe(true);
+    expect(locked(screen.getByRole("switch", { name: "Bật banner 1" }))).toBe(true);
     expect(locked(button("Thêm banner"))).toBe(true);
     expect(locked(button("Xóa"))).toBe(true);
     expect(rows()[0]?.getAttribute("draggable")).toBe("false");
@@ -445,7 +445,7 @@ describe("Lưu (trạng thái E)", () => {
 
   it("lỗi 422 của máy chủ hiện câu tiếng Việt, giữ bản đang sửa", async () => {
     await open(list([promo(1)]));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Bật banner 1" }));
     fake.saveErrors.push({ status: 422, body: { error: "pin_not_in_source", request_id: "t" } });
     fireEvent.click(button("Lưu banner"));
     await screen.findByText("Sản phẩm ghim phải đang bán và thuộc chiến dịch hoặc danh mục của banner");

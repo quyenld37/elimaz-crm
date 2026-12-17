@@ -7,7 +7,7 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ApiError } from "../../app/errors";
 import type { WriteAction } from "../../app/idempotency";
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog, Input } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 
 export const TEXT_CONFLICT = "Có người vừa sửa, tải lại trang";
@@ -320,7 +320,7 @@ export function NumField(p: {
     <>
       <div className="row">
         <span className="small">{p.before}</span>
-        <input
+        <Input
           className={p.error === undefined ? "input num" : "input num is-err"}
           aria-label={p.label}
           placeholder={p.placeholder ?? "VD: 3"}

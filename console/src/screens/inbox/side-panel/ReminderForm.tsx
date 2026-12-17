@@ -11,7 +11,7 @@ import { shortTime } from "../../../app/time";
 import { localInputToIso } from "./labels";
 import { remindersKey } from "./sidePanelData";
 import { TimeField } from "./TimeField";
-import { Button } from "../../../ui";
+import { Button, Input } from "../../../ui";
 
 const MAX_NOTE = 500;
 
@@ -120,7 +120,7 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
           />
           <label className="field">
             <span>Việc cần làm</span>
-            <input
+            <Input
               className="input"
               placeholder="VD: Gọi lại báo hàng về"
               maxLength={MAX_NOTE}

@@ -4,7 +4,7 @@
 // version (409 → tải lại); máy chủ kiểm khoảng (422 setting_out_of_range nêu tên trường → báo dưới đúng ô).
 // ux-0312 (DESIGN.md): lỗi tại ô chỉ hiện sau khi rời ô hoặc bấm Lưu (không báo khi vừa mở); ô cùng hàng thẳng mép dưới
 // dù nhãn xuống hai dòng (lưới con chia ba hàng nhãn / ô / lỗi); thẻ không lặp tiêu đề trang.
-import { Button, LoadingState, Notice, PageHeader, Stack } from "../../ui";
+import { Button, Input, LoadingState, Notice, PageHeader, Stack } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -54,7 +54,7 @@ function Cell({
     <div className="field">
       <span aria-hidden="true">{row.label}</span>
       <span className="unit">
-        <input
+        <Input
           onBlur={onBlur}
           className={error === undefined ? "input" : "input is-err"}
           inputMode={row.unit === "%" ? "decimal" : "numeric"}

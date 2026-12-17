@@ -6,7 +6,7 @@ import { useState } from "react";
 import { recordPayment, type Order, type RecordPaymentRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { DateTimeField, Dialog } from "../../ui";
+import { DateTimeField, Dialog, Input } from "../../ui";
 import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
@@ -89,7 +89,7 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
       </div>
       <label className="field">
         <span>Số tiền *</span>
-        <input
+        <Input
           className="input"
           inputMode="numeric"
           aria-label="Số tiền"
@@ -102,7 +102,7 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
       </label>
       <label className="field">
         <span>Mã giao dịch / ghi chú</span>
-        <input
+        <Input
           className="input"
           maxLength={MAX_REF}
           aria-label="Mã giao dịch / ghi chú"

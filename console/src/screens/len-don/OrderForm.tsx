@@ -5,7 +5,7 @@
 // Chế độ sửa (prop edit, Task 85, HV23): cùng form điền sẵn từ đơn, khách cố định, phần ngoài editScope khóa kèm lý do;
 // gửi updateOrder với version đã đọc và chỉ trường đã đổi (buildUpdate). 409 version_conflict: giữ nguyên phần đang
 // gõ, câu báo và nút "Tải lại đơn" (bên gọi dựng lại form từ bản mới).
-import { ActionBar, ActionMenu, Button, DataTable, Money, Select, Stack } from "../../ui";
+import { ActionBar, ActionMenu, Button, DataTable, Input, Money, Select, Stack, Textarea } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -712,7 +712,7 @@ export function OrderForm({
                                 >
                                   −
                                 </button>
-                                <input
+                                <Input
                                   className={q === null ? "input is-err" : "input"}
                                   inputMode="numeric"
                                   autoComplete="off"
@@ -745,7 +745,7 @@ export function OrderForm({
                           cell: ({ l, i }) => {
                             const d = lineDiscounts[i] ?? null;
                             return (
-                              <input
+                              <Input
                                 className={d === null ? "input num is-err" : "input num"}
                                 inputMode="numeric"
                                 autoComplete="off"
@@ -855,7 +855,7 @@ export function OrderForm({
               />
               <label className="field">
                 <span>Ghi chú cho hãng vận chuyển</span>
-                <textarea
+                <Textarea
                   className="input"
                   rows={3}
                   maxLength={500}

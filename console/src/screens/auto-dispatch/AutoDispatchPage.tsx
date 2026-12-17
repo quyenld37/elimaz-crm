@@ -17,7 +17,19 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Button, ErrorState, LoadingState, Notice, PageHeader, Stack, StatusChip, Tabs, confirm } from "../../ui";
+import {
+  Button,
+  Checkbox,
+  confirm,
+  ErrorState,
+  Input,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Stack,
+  StatusChip,
+  Tabs,
+} from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import {
   CARRIER_LABELS,
@@ -55,22 +67,7 @@ function Check({
   hint?: string;
   onChange: (v: boolean) => void;
 }) {
-  return (
-    <label className="ad-check">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => {
-          onChange(e.target.checked);
-        }}
-      />
-      <span className="ad-check-t">
-        {label}
-        {hint !== undefined && <span className="small muted">{hint}</span>}
-      </span>
-    </label>
-  );
+  return <Checkbox label={label} description={hint} checked={checked} disabled={disabled} onChange={onChange} />;
 }
 
 function NumberField({
@@ -90,7 +87,7 @@ function NumberField({
     <div className="field">
       <span aria-hidden="true">{label}</span>
       <span className="unit">
-        <input
+        <Input
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
@@ -124,7 +121,7 @@ function TimeField({
   return (
     <div className="field">
       <span aria-hidden="true">{label}</span>
-      <input
+      <Input
         type="time"
         className={error === undefined ? "input" : "input is-err"}
         aria-label={label}
@@ -402,7 +399,7 @@ function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormPr
               <span aria-hidden="true">
                 {key === "blockTags" ? "Thẻ chặn tự gửi (luật K3)" : "Thẻ khách quen (luật K9)"}
               </span>
-              <input
+              <Input
                 className={errors[key] === undefined ? "input" : "input is-err"}
                 aria-label={key === "blockTags" ? "Thẻ chặn tự gửi" : "Thẻ khách quen"}
                 placeholder={key === "blockTags" ? "VD: bom hàng, khách khó" : "VD: khách quen, VIP"}

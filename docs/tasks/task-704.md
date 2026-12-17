@@ -102,6 +102,12 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
   Combobox). `ui/Select` thêm: `searchable={false}`; mục giá trị "" là lựa chọn thật (vd "Mọi Page"); ô có tìm có dòng
   chữ gợi ý để bỏ lọc. `WarehouseSelect` (ô gốc) bỏ, Phiếu kho dùng `WarehouseField`. FileDrop: nút trên ảnh = Button,
   thanh tải = Progress. Hàm test `selectTestkit` hiểu Combobox (Base UI).
+- Đợt 5 (17/12): `ui/Input`, `ui/Textarea` (Input, Textarea của shadcn, nhận đủ thuộc tính ô gốc) thay 115 ô
+  `<input>`/`<textarea>` trong màn; luật `.input`/`.select-wrap` gốc trong styles.css bỏ (lớp `input` giữ làm mốc cho luật
+  theo ngữ cảnh). 21 ô tích → `ui/Checkbox` (nhãn, mô tả nhận JSX), 4 công tắc → `ui/Switch` (thêm `ariaLabel`), 7 nhóm
+  ô chọn một → `ui/RadioGroup` (thêm `hideLegend`, `autoFocusFirst`, nhãn JSX). Đường dẫn đầu trang: bỏ dấu "/" CSS cũ
+  chèn thêm, điện thoại hiện đúng "‹ mục cha". Còn: 4 ô chọn một dạng thẻ (chọn Page Facebook, dòng báo phí, màu nền
+  banner, hồ sơ giữ lại khi gộp) và 89 nút tự viết.
 - Còn chưa chuyển: WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop; lý do nút khóa giữ chữ cạnh nút (luật
   CRM; đổi sang Tooltip là đổi hành vi, cần chủ shop OK). Sau đó thay các màn theo lô (chủ shop 17/12: 100% component mới).
 - Test: 3215/3215 xanh (17/12). Môi

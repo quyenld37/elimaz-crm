@@ -9,7 +9,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { reloadOrder } from "../don/orderData";
 import { parseMoney } from "../products/editRules";
-import { DateTimeInput, FormDialog, Select } from "../../ui";
+import { DateTimeInput, FormDialog, Input, Select } from "../../ui";
 import { DialogNotes } from "./dialogParts";
 import { MANUAL_TARGETS, STATUS_TEXT, fromVnLocal, toVnLocal, type ManualTarget } from "./shipmentRules";
 import { shipmentKey } from "./useShipment";
@@ -97,7 +97,7 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
       {to === "delivered" && (
         <label className="field">
           <span>Tiền hãng đã thu</span>
-          <input
+          <Input
             className="input num"
             inputMode="numeric"
             value={cod}
@@ -110,7 +110,7 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
       )}
       <label className="field">
         <span>Lý do *</span>
-        <input
+        <Input
           className="input"
           maxLength={1000}
           value={reason}

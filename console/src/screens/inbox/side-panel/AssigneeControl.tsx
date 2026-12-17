@@ -5,7 +5,7 @@
 //   (bỏ nhận)" chỉ khi có conversation.assign trên Page; gửi expectedVersion của chi tiết đã đọc.
 // Danh sách không có số hội thoại đang phụ trách (máy chủ không trả).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { assignConversation, listAssignableUsers, type ConversationDetail, type Grant } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
@@ -13,7 +13,7 @@ import { queryKey } from "../../../app/queryClient";
 import { initial } from "../inboxRules";
 import { CONVERSATION_TOPIC } from "../useConversationList";
 import { canOnPage, detailKey } from "./sidePanelData";
-import { Button, Dialog } from "../../../ui";
+import { Button, Dialog, Input, RadioGroup } from "../../../ui";
 
 export interface AssigneeControlProps {
   detail: ConversationDetail;
@@ -40,7 +40,6 @@ function AssignDialog({
   onDone: () => void;
   onClose: () => void;
 }) {
-  const id = useId();
   const pageId = detail.page.id;
   const [q, setQ] = useState("");
   const [pick, setPick] = useState<string | null>(null);
@@ -85,7 +84,7 @@ function AssignDialog({
         </>
       }
     >
-      <input
+      <Input
         className="input is-search"
         data-autofocus
         type="search"
@@ -103,21 +102,13 @@ function AssignDialog({
       )}
       {users.isPending && <p className="muted small">Đang tải nhân viên…</p>}
       {users.isSuccess && shown.length === 0 && <p className="muted small">Không có nhân viên nào khớp.</p>}
-      <div className="radios" role="radiogroup" aria-label="Nhân viên">
-        {shown.map((u) => (
-          <label key={u.id} className="check">
-            <input
-              type="radio"
-              name={`${id}-nv`}
-              checked={pick === u.id}
-              onChange={() => {
-                setPick(u.id);
-              }}
-            />{" "}
-            {label(u)}
-          </label>
-        ))}
-      </div>
+      <RadioGroup
+        legend="Nhân viên"
+        hideLegend
+        value={pick ?? ""}
+        onChange={setPick}
+        options={shown.map((u) => ({ value: u.id, label: label(u) }))}
+      />
       {assign.message !== null && (
         <p className="err-text" role="alert">
           {assign.message}

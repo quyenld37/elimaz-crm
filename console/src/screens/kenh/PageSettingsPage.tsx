@@ -48,7 +48,9 @@ import { Block, DirtyGuard, NumField, OnOff, Seg, useBlock, useDirtyTitles, useG
 import "./kenh.css";
 import {
   Button,
+  Checkbox,
   ErrorState,
+  Input,
   LoadingState,
   NotFoundState,
   Notice,
@@ -276,17 +278,15 @@ function RoundRobinForm(p: PageBlockProps) {
       {users.isError && <div className="box box-err small">{errorMessage(users.error)}</div>}
       <div className="radios">
         {list.map((u) => (
-          <label key={u.id} className="check">
-            <input
-              type="checkbox"
-              checked={v.userIds.includes(u.id)}
-              disabled={!p.canEdit}
-              onChange={(e) => {
-                toggleUser(u.id, e.target.checked);
-              }}
-            />{" "}
-            {u.name}
-          </label>
+          <Checkbox
+            key={u.id}
+            label={u.name}
+            checked={v.userIds.includes(u.id)}
+            disabled={!p.canEdit}
+            onChange={(on) => {
+              toggleUser(u.id, on);
+            }}
+          />
         ))}
         {list.length === 0 && users.data !== undefined && (
           <p className="small muted">Chưa có nhân viên nào được xem hội thoại của Page này.</p>
@@ -387,7 +387,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
             return (
               <div key={i} className="stack-sm">
                 <div className="slot">
-                  <input
+                  <Input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Từ (khung ${String(i + 1)})`}
                     placeholder="VD: 08:00"
@@ -397,7 +397,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                       setSlot(i, { from: e.target.value });
                     }}
                   />
-                  <input
+                  <Input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Đến (khung ${String(i + 1)})`}
                     placeholder="VD: 17:30"

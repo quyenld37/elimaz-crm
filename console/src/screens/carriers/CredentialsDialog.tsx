@@ -1,7 +1,7 @@
 // Hộp "Thay khóa" (mockup docs/mockups/m3/ket-noi-van-chuyen.html trạng thái D; HV04): ô mật khẩu trống, khóa cũ bị
 // thay hẳn khi lưu; máy chủ tự đặt "Đang kiểm tra" và ghi lệnh kiểm (putCarrierCredentials). Khóa chỉ nằm trong state của
 // hộp; gửi xong là xóa và đóng hộp; không bao giờ vào localStorage. Khóa không bao giờ hiện lại (API không trả).
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog, Input } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { putCarrierCredentials, type CarrierAccount } from "../../api";
@@ -61,7 +61,7 @@ export function CredentialsDialog({ account, onClose }: { account: CarrierAccoun
       {fields.map((f) => (
         <label className="field" key={f.key}>
           <span>{f.label} *</span>
-          <input
+          <Input
             className="input secret"
             type="password"
             autoComplete="new-password"

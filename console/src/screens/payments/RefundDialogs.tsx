@@ -6,7 +6,7 @@ import { useState } from "react";
 import { payRefundObligation, waiveRefundObligation, type RefundObligation } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog } from "../../ui";
+import { Dialog, Input, Textarea } from "../../ui";
 import { TEXT_NOT_COUNTED, obligationState } from "./paymentRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { formatMoney } from "../products/productRules";
@@ -78,7 +78,7 @@ export function PayRefundDialog({ ob, onClose, onDone }: DialogProps) {
       </p>
       <label className="field">
         <span>Số tiền chi *</span>
-        <input
+        <Input
           className="input"
           inputMode="numeric"
           aria-label="Số tiền chi"
@@ -91,7 +91,7 @@ export function PayRefundDialog({ ob, onClose, onDone }: DialogProps) {
       </label>
       <label className="field">
         <span>Mã giao dịch</span>
-        <input
+        <Input
           className="input"
           maxLength={MAX_REF}
           aria-label="Mã giao dịch"
@@ -143,7 +143,7 @@ export function WaiveRefundDialog({ ob, onClose, onDone }: DialogProps) {
     >
       <label className="field">
         <span>Lý do *</span>
-        <textarea
+        <Textarea
           className="input"
           maxLength={500}
           aria-label="Lý do"

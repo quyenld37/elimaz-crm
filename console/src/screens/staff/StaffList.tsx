@@ -9,15 +9,16 @@ import { useWriteAction } from "../../app/idempotency";
 import {
   ActionMenu,
   Button,
+  type DataColumn,
   DataTable,
   Dialog,
   FormDialog,
+  Input,
   PageHeader,
   Segmented,
   Stack,
   StatusChip,
   toast,
-  type DataColumn,
 } from "../../ui";
 import { RefusalBox, STAFF_KEY, useStaffData } from "./staffData";
 import {
@@ -341,7 +342,7 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
       <div className="stack">
         <div className="field">
           <label htmlFor={emailId}>Email đăng nhập *</label>
-          <input
+          <Input
             id={emailId}
             className={emailTaken ? "input is-err" : "input"}
             type="email"
@@ -363,7 +364,7 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
         </div>
         <div className="field">
           <label htmlFor={nameId}>Tên hiển thị *</label>
-          <input
+          <Input
             id={nameId}
             className="input"
             maxLength={200}

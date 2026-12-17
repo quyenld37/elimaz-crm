@@ -2,7 +2,7 @@
 // "Nhập mã vận đơn tay" (chạy được cả khi chưa nối API hãng, Task 448); "Nối API của hãng" có ô khóa (ô mật khẩu).
 // Hãng chưa nối API → máy chủ 422 capability_not_supported, hộp báo rõ. "Lưu và kiểm tra kết nối" tạo tài khoản kèm khóa
 // rồi gửi lệnh kiểm; ô khóa bị xóa khỏi state ngay khi tạo xong; kết quả kiểm về theo báo hiệu (dòng của danh sách).
-import { Button, Dialog, Select } from "../../ui";
+import { Button, Checkbox, Dialog, Input, Select } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { createCarrierAccount, type CarrierAccount, type CreateCarrierAccountRequest, type Warehouse } from "../../api";
@@ -289,7 +289,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
             <div className="grid-f">
               <label className="field">
                 <span>Tên tài khoản *</span>
-                <input
+                <Input
                   className={errors.name === undefined ? "input" : "input is-err"}
                   maxLength={120}
                   value={d.name}
@@ -323,7 +323,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
               {!isSelf && (
                 <label className="field">
                   <span>Mã khách hàng ở hãng</span>
-                  <input
+                  <Input
                     className="input num"
                     maxLength={128}
                     value={d.externalAccountRef}
@@ -341,7 +341,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                   {fields.map((f) => (
                     <label className="field" key={f.key}>
                       <span>{f.label}</span>
-                      <input
+                      <Input
                         className="input secret"
                         type="password"
                         autoComplete="new-password"
@@ -365,7 +365,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
               {api && (
                 <label className="field">
                   <span>Dịch vụ mặc định</span>
-                  <input
+                  <Input
                     className="input"
                     maxLength={64}
                     placeholder="Mã dịch vụ của hãng, ví dụ VCN"
@@ -388,42 +388,32 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
               )}
             </div>
             {api && PARTIAL_DELIVERY_CARRIERS.has(d.carrierKey) && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={d.partial}
-                  onChange={(e) => {
-                    set({ partial: e.target.checked });
-                  }}
-                />{" "}
-                Cho giao một phần mặc định (khách nhận một số món, trả phần còn lại; mỗi biến thể phải có cân nặng; đổi
-                được từng đơn khi gửi)
-              </label>
-            )}
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={d.isDefault}
-                onChange={(e) => {
-                  set({ isDefault: e.target.checked });
+              <Checkbox
+                label="Cho giao một phần mặc định (khách nhận một số món, trả phần còn lại; mỗi biến thể phải có cân nặng; đổi được từng đơn khi gửi)"
+                checked={d.partial}
+                onChange={(v) => {
+                  set({ partial: v });
                 }}
-              />{" "}
-              Mặc định cho kho này (chọn sẵn khi gửi đơn của kho)
-            </label>
+              />
+            )}
+            <Checkbox
+              label="Mặc định cho kho này (chọn sẵn khi gửi đơn của kho)"
+              checked={d.isDefault}
+              onChange={(v) => {
+                set({ isDefault: v });
+              }}
+            />
             <div className="row">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={d.showOnWeb}
-                  onChange={(e) => {
-                    set({ showOnWeb: e.target.checked });
-                  }}
-                />{" "}
-                Hiện trên website
-              </label>
+              <Checkbox
+                label="Hiện trên website"
+                checked={d.showOnWeb}
+                onChange={(v) => {
+                  set({ showOnWeb: v });
+                }}
+              />
               <label className="unit">
                 <span>thứ tự</span>
-                <input
+                <Input
                   className={errors.webSort === undefined ? "input" : "input is-err"}
                   inputMode="numeric"
                   aria-label="Thứ tự trên web"

@@ -21,7 +21,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { exchangeMoney } from "../payments/paymentRules";
 import { formatMoney } from "../products/productRules";
-import { Button, DataTable, Dialog, Money, Notice, TextField, type DataColumn } from "../../ui";
+import { Button, Checkbox, type DataColumn, DataTable, Dialog, Input, Money, Notice, TextField } from "../../ui";
 import { orderKey, timelineKey, useOrderSettings } from "./orderData";
 import { daysSince, deliveredAt, returnableLines } from "./returnRules";
 
@@ -161,17 +161,14 @@ export function ReturnDialog({
         const t = picked.get(l.item.id);
         const none = l.remaining === 0;
         return (
-          <label className={none ? "check is-off" : "check"}>
-            <input
-              type="checkbox"
-              disabled={none}
-              checked={t !== undefined}
-              onChange={(e) => {
-                toggle(l.item.id, e.target.checked);
-              }}
-            />{" "}
-            <span>{l.item.sku}</span>
-          </label>
+          <Checkbox
+            label={l.item.sku}
+            disabled={none}
+            checked={t !== undefined}
+            onChange={(on) => {
+              toggle(l.item.id, on);
+            }}
+          />
         );
       },
     },
@@ -210,7 +207,7 @@ export function ReturnDialog({
             >
               −
             </button>
-            <input
+            <Input
               className={ok ? "input" : "input is-err"}
               inputMode="numeric"
               aria-label={`Số lượng trả ${l.item.sku}`}

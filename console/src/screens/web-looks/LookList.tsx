@@ -3,6 +3,7 @@
 // (≤ 500) một lần vì lưu là lưu cả danh sách.
 import type { Look, LookStatus } from "../../api";
 import { MAX_HOME, canTurnOnHome, hiddenLine, homeCount, lookProblem, matchLook } from "./lookRules";
+import { Input, Switch } from "../../ui";
 
 export interface LookListProps {
   looks: readonly Look[];
@@ -50,7 +51,7 @@ export function LookList(p: LookListProps) {
   return (
     <section className="card wlk-card bl" aria-label="Bộ phối">
       <div className="toolbar">
-        <input
+        <Input
           className="input is-search"
           type="search"
           placeholder="Tìm bộ phối"
@@ -90,19 +91,15 @@ export function LookList(p: LookListProps) {
                 <span className="small muted">{items === "" ? "Chưa có sản phẩm" : items} · </span>
                 <StatusLine look={l} status={p.statuses.get(l.id)} names={p.names} />
               </button>
-              <label className={`sw${homeOff ? " is-off" : ""}`}>
-                <input
-                  type="checkbox"
-                  aria-label={`Trang chủ: bộ ${n}`}
-                  checked={l.onHome}
-                  disabled={homeOff}
-                  title={homeOff && !p.locked ? TEXT_HOME_FULL : undefined}
-                  onChange={() => {
-                    p.onHome(l.id);
-                  }}
-                />{" "}
-                Trang chủ
-              </label>
+              <Switch
+                label="Trang chủ"
+                ariaLabel={`Trang chủ: bộ ${n}`}
+                checked={l.onHome}
+                disabled={homeOff}
+                onChange={() => {
+                  p.onHome(l.id);
+                }}
+              />
               <div className="row">
                 <button
                   type="button"

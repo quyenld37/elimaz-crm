@@ -2,7 +2,7 @@
 // phí, tài khoản nhập mã tay của kho, mức nhận/hoàn của khách, cài đặt vận chuyển. Báo hiệu chỉ là "X vừa đổi": truy
 // vấn tải lại bằng API. shipping_quote.ready mang entity là đơn; shipment.changed mang entity là vận đơn; gắn, gỡ vận
 // đơn báo order.changed của đơn (đọc lại đơn và danh sách vận đơn của đơn).
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   getCustomerDeliveryStats,
@@ -17,10 +17,11 @@ import {
   listShippingQuotes,
   type Grant,
   type ShipAccount,
+  type Shipment,
 } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { ORDER_TOPIC, entityMeta } from "../don/orderData";
+import { ORDER_TOPIC, entityMeta, reloadOrder } from "../don/orderData";
 
 /** Chủ đề realtime của vận đơn (fulfillment.signalShipmentChanged); entity là vận đơn. */
 export const SHIPMENT_TOPIC = "shipment.changed";
@@ -33,6 +34,13 @@ export const ACCOUNT_TOPIC = "fulfillment.carrier_account";
 export const SELF_CARRIER = "self";
 
 export const shipmentKey = (id: string) => queryKey(SHIPMENT_TOPIC, "detail", id);
+
+/** Ghi vận đơn xong: đặt bản máy chủ trả (nếu có), đọc lại vận đơn và đơn của nó. */
+export function afterShipmentWrite(qc: QueryClient, shipmentId: string, orderId: string, data: Shipment | null): void {
+  if (data !== null) qc.setQueryData(shipmentKey(shipmentId), data);
+  void qc.invalidateQueries({ queryKey: shipmentKey(shipmentId) });
+  reloadOrder(qc, orderId);
+}
 
 /** Quyền của người xem kèm phạm vi (để kiểm theo kho); cùng khóa truy vấn /me với usePerms của màn Đơn. */
 export function useGrants(): { loaded: boolean; grants: readonly Grant[] } {

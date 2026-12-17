@@ -4,7 +4,7 @@
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveBirthdaySettings, type BirthdaySettings, type SaveBirthdaySettingsRequest } from "../../api";
-import { Button, isVersionConflict, useConflict } from "../../ui";
+import { Button, Checkbox, Input, isVersionConflict, useConflict } from "../../ui";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
@@ -99,17 +99,14 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
   return (
     <div className="cols">
       <section className="card stack">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={cur.enabled}
-            disabled={ro}
-            onChange={(e) => {
-              set({ enabled: e.target.checked });
-            }}
-          />{" "}
-          <b>Bật quà sinh nhật</b>
-        </label>
+        <Checkbox
+          label={<b>Bật quà sinh nhật</b>}
+          checked={cur.enabled}
+          disabled={ro}
+          onChange={(on) => {
+            set({ enabled: on });
+          }}
+        />
         <p className="hint">
           Tắt thì trang cảm ơn của website thôi hỏi ngày sinh và CRM ngừng tạo mã mới. Mã đã tạo vẫn dùng được tới hạn.
         </p>
@@ -118,7 +115,7 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
             <label key={f.key} className="field">
               <span>{f.label}</span>
               <span className="unit">
-                <input
+                <Input
                   className={errors[f.key] === undefined ? "input" : "input is-err"}
                   aria-label={f.label}
                   inputMode="numeric"

@@ -21,7 +21,7 @@ import { ProvinceField, WardField } from "../len-don/AddressFields";
 import type { AddressInput } from "../len-don/orderRules";
 import { DialogNotes } from "./dialogParts";
 import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
-import { Button, FormDialog, StatusChip } from "../../ui";
+import { Button, FormDialog, Input, StatusChip } from "../../ui";
 import { shipmentCarrier } from "./CancelDialog";
 import { addressChangeKey, shipmentKey } from "./useShipment";
 import { AddressFeePreview } from "./AddressFeePreview";
@@ -94,7 +94,7 @@ export function AddressChangeDialog({ s, order: o, onClose }: { s: Shipment; ord
       <p className="small muted wrap-any">{`Đang giao tới: ${addressLine(o)}`}</p>
       <label className="field">
         <span>Địa chỉ mới *</span>
-        <input
+        <Input
           className="input"
           maxLength={500}
           autoComplete="off"

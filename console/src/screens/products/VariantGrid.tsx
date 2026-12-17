@@ -15,6 +15,7 @@ import {
   type DataColumn,
   DataTable,
   FormDialog,
+  Input,
   Notice,
   type RowDrag,
   Select,
@@ -101,7 +102,7 @@ function OptionEditor({
           </span>
         ))}
         {!readOnly && (
-          <input
+          <Input
             className="input"
             placeholder={`Thêm ${word}`}
             aria-label={`Thêm ${word}`}
@@ -139,7 +140,7 @@ function Cell({
   onChange: (v: string) => void;
 }) {
   const input = (
-    <input
+    <Input
       className={`input${numeric === true ? " num" : ""}${error === undefined ? "" : " is-err"}`}
       aria-label={`${label} của ${name}`}
       aria-invalid={error === undefined ? undefined : true}

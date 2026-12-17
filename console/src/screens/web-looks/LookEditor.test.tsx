@@ -56,7 +56,7 @@ const rows = () =>
   within(screen.getByRole("list", { name: "Danh sách bộ phối", hidden: true })).getAllByRole("listitem", {
     hidden: true,
   });
-const homeBox = (n: number) => screen.getByRole("checkbox", { name: `Trang chủ: bộ ${String(n)}` });
+const homeBox = (n: number) => screen.getByRole("switch", { name: `Trang chủ: bộ ${String(n)}` });
 const locked = (el: HTMLElement) =>
   el.closest("fieldset")?.disabled === true ||
   ((el instanceof HTMLInputElement || el instanceof HTMLButtonElement || el instanceof HTMLSelectElement) &&

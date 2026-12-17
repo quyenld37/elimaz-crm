@@ -17,7 +17,7 @@ import {
   TITLE_MAX,
   type PhotoOpt,
 } from "./lookRules";
-import { ActionMenu, Button, Select } from "../../ui";
+import { ActionMenu, Button, Input, Select } from "../../ui";
 
 export interface LookFormProps {
   look: Look;
@@ -86,7 +86,7 @@ function Pieces(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
         );
       })}
       {look.items.length >= MAX_ITEMS ? (
-        <input
+        <Input
           className="input is-search"
           placeholder="Đã đủ 3 sản phẩm — bỏ một món để thêm"
           aria-label="Tìm sản phẩm"
@@ -287,7 +287,7 @@ export function LookForm(p: LookFormProps) {
           <div className="grid-f">
             <label className="field">
               <span>Người mẫu cao (cm)</span>
-              <input
+              <Input
                 className="input num"
                 type="number"
                 inputMode="numeric"
@@ -303,7 +303,7 @@ export function LookForm(p: LookFormProps) {
             </label>
             <label className="field">
               <span>Đang mặc size</span>
-              <input
+              <Input
                 className="input"
                 aria-label="Đang mặc size"
                 placeholder="Ví dụ: M"

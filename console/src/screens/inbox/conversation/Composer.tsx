@@ -25,7 +25,7 @@ import { composerPolicy, OA_MANAGER_URL, TEXT_NO_REPLY, zaloWindow } from "./con
 import { idem, sendErrorText, useRenderTemplate, useSendMessage } from "./messageWrites";
 import type { ReplyTarget } from "./MessageBubble";
 import { slashQuery, TemplateMenu, useTemplates } from "./TemplateMenu";
-import { Button } from "../../../ui";
+import { Button, Textarea } from "../../../ui";
 
 /** Mục đích tệp của ảnh nhân viên gửi khách (máy chủ: conversation.OutgoingImagePurpose, Task 156). */
 export const CHAT_IMAGE_PURPOSE = "chat_outgoing";
@@ -294,7 +294,7 @@ export function Composer({
       {tab === "note" ? (
         <>
           <div className="cbox">
-            <textarea
+            <Textarea
               className="input"
               aria-label="Nội dung ghi chú"
               placeholder="Ghi chú chỉ nhân viên thấy, không gửi cho khách"
@@ -424,7 +424,7 @@ export function Composer({
                   </Button>
                 </>
               )}
-              <textarea
+              <Textarea
                 className="input"
                 aria-label={
                   toComment ? (target.mode === "public" ? "Trả lời công khai" : "Nhắn riêng") : "Nội dung trả lời"

@@ -41,7 +41,18 @@ import {
   type WebForm,
 } from "./webCarrierRules";
 import "./web-carriers.css";
-import { Button, Notice, PageHeader, Stack, StatusChip, useConflict } from "../../ui";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Notice,
+  PageHeader,
+  RadioGroup,
+  Stack,
+  StatusChip,
+  Switch,
+  useConflict,
+} from "../../ui";
 
 /** Cài đặt hãng trên web: chủ đề của tài khoản hãng, nên báo hiệu tài khoản đổi (bật, ẩn, đổi thứ tự) tải lại số. */
 export const WEB_SETTINGS_KEY = queryKey(CARRIER_ACCOUNT_TOPIC, "web-settings");
@@ -140,18 +151,15 @@ function Row({
         {line}
       </div>
       {manage && (
-        <label className={locked || busy ? "sw is-off" : "sw"}>
-          <input
-            type="checkbox"
-            aria-label={`Hiện trên website: ${a.name}`}
-            checked={shown}
-            disabled={locked || busy}
-            onChange={(e) => {
-              onToggle(a, e.target.checked);
-            }}
-          />{" "}
-          Hiện trên website
-        </label>
+        <Switch
+          label="Hiện trên website"
+          ariaLabel={`Hiện trên website: ${a.name}`}
+          checked={shown}
+          disabled={locked || busy}
+          onChange={(on) => {
+            onToggle(a, on);
+          }}
+        />
       )}
       {manage && shown && (
         <div className="row">
@@ -236,59 +244,30 @@ function SettingsForm({
   const disabled = busy;
   return (
     <div className="stack wc-form">
-      <fieldset className="stack-sm">
-        <legend className="label">Hãng chọn sẵn ở bước đặt hàng</legend>
-        <div className="radios">
-          <label className="check">
-            <input
-              type="radio"
-              name="web-preferred"
-              checked={f.preferred === ""}
-              disabled={disabled}
-              onChange={() => {
-                edit({ preferred: "" });
-              }}
-            />
-            Không chọn sẵn (website chọn hãng rẻ nhất)
-          </label>
-          {choices.map((a) => (
-            <label key={a.id} className="check">
-              <input
-                type="radio"
-                name="web-preferred"
-                checked={f.preferred === a.id}
-                disabled={disabled}
-                onChange={() => {
-                  edit({ preferred: a.id });
-                }}
-              />
-              {a.name}
-            </label>
-          ))}
-        </div>
-        {errs.preferred === undefined ? (
-          <p className="hint">
-            Chỉ chọn được hãng đang hiện trên website. Hãng chọn sẵn đứng đầu và được tích trước; khách vẫn đổi được.
-          </p>
-        ) : (
-          <p className="hint err-text">{errs.preferred}</p>
-        )}
-      </fieldset>
+      <RadioGroup
+        legend="Hãng chọn sẵn ở bước đặt hàng"
+        value={f.preferred}
+        disabled={disabled}
+        onChange={(preferred) => {
+          edit({ preferred });
+        }}
+        options={[
+          { value: "", label: "Không chọn sẵn (website chọn hãng rẻ nhất)" },
+          ...choices.map((a) => ({ value: a.id, label: a.name })),
+        ]}
+      />
       <fieldset className="stack-sm">
         <legend className="label">Phí dự phòng</legend>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={f.useFallback}
-            disabled={disabled}
-            onChange={(e) => {
-              edit({ useFallback: e.target.checked });
-            }}
-          />
-          Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM
-        </label>
+        <Checkbox
+          label="Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM"
+          checked={f.useFallback}
+          disabled={disabled}
+          onChange={(v) => {
+            edit({ useFallback: v });
+          }}
+        />
         <div className="unit">
-          <input
+          <Input
             className="input"
             inputMode="numeric"
             placeholder="30.000"

@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { endLiveSessionManually, startLiveSessionManually, type ChannelAccount, type LiveSession } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionMenu, type ActionMenuItem, Button, confirm, Dialog, Notice, Select } from "../../ui";
+import { ActionMenu, type ActionMenuItem, Button, confirm, Dialog, Input, Notice, Select } from "../../ui";
 import { hourMinute, sessionTitle } from "./liveRules";
 
 /** Khóa truy vấn danh sách phiên (không có chủ đề realtime riêng: resync 20 s tải lại). */
@@ -162,7 +162,7 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
           />
           <label className="field">
             <span>Link hoặc mã video *</span>
-            <input
+            <Input
               className="input"
               placeholder="VD: https://facebook.com/page/videos/123456789"
               maxLength={500}

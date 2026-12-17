@@ -4,7 +4,9 @@
 // theo báo hiệu; URL webhook chỉ máy chủ trả cho quyền manage; người chỉ có quyền xem thấy bảng đọc.
 import {
   Button,
+  Checkbox,
   Dialog,
+  Input,
   LoadingState,
   NotFoundState,
   Notice,
@@ -138,7 +140,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
       <div className="grid-f">
         <label className="field">
           <span>Tên tài khoản *</span>
-          <input
+          <Input
             className={nameErr ? "input is-err" : "input"}
             maxLength={120}
             value={d.name}
@@ -181,7 +183,7 @@ function EditCard({ a }: { a: CarrierAccount }) {
         {a.mode === "api" && (
           <label className="field">
             <span>Dịch vụ mặc định</span>
-            <input
+            <Input
               className="input"
               maxLength={64}
               value={d.defaultService}
@@ -193,29 +195,23 @@ function EditCard({ a }: { a: CarrierAccount }) {
         )}
       </div>
       <div className="row">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={d.isDefaultForWarehouse}
-            onChange={(e) => {
-              set({ isDefaultForWarehouse: e.target.checked });
-            }}
-          />{" "}
-          {`Mặc định cho ${whName}`}
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={d.showOnWeb}
-            onChange={(e) => {
-              set({ showOnWeb: e.target.checked });
-            }}
-          />{" "}
-          Hiện trên website
-        </label>
+        <Checkbox
+          label={`Mặc định cho ${whName}`}
+          checked={d.isDefaultForWarehouse}
+          onChange={(on) => {
+            set({ isDefaultForWarehouse: on });
+          }}
+        />
+        <Checkbox
+          label="Hiện trên website"
+          checked={d.showOnWeb}
+          onChange={(v) => {
+            set({ showOnWeb: v });
+          }}
+        />
         <label className="unit">
           <span>thứ tự</span>
-          <input
+          <Input
             className={webSort === null ? "input is-err" : "input"}
             inputMode="numeric"
             aria-label="Thứ tự trên web"
@@ -555,7 +551,7 @@ function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
     <section className="card" aria-label="Webhook của hãng">
       <h2>URL nhận tin của hãng (webhook)</h2>
       <div className="copy">
-        <input className="input" readOnly value={url} aria-label="URL webhook" />
+        <Input className="input" readOnly value={url} aria-label="URL webhook" />
         <Button
           type="button"
           variant="secondary"

@@ -12,7 +12,7 @@ import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { DataTable, Dialog, Stack } from "../../ui";
+import { DataTable, Dialog, Input, Stack } from "../../ui";
 
 export interface PartialDeliveryDialogProps {
   s: Shipment;
@@ -131,7 +131,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
         />
         <label className="field">
           <span>Tiền shipper thực thu *</span>
-          <input
+          <Input
             className="input"
             inputMode="numeric"
             aria-label="Tiền shipper thực thu"
@@ -144,7 +144,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
         </label>
         <label className="field">
           <span>Lý do *</span>
-          <input
+          <Input
             className="input"
             maxLength={500}
             aria-label="Lý do"

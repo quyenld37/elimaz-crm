@@ -10,6 +10,7 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
 import { useCombo } from "./useCombo";
+import { Input } from "../../ui";
 
 /** Số gợi ý tối đa. */
 export const VARIANT_LIMIT = 8;
@@ -80,7 +81,7 @@ export function VariantPicker({ onPick, inputRef, canReadStock }: VariantPickerP
 
   return (
     <div className="combo" onBlur={nav.onBlur}>
-      <input
+      <Input
         ref={inputRef}
         className="input"
         type="search"

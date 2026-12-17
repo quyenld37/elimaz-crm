@@ -8,6 +8,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { SEARCH_DELAY_MS, useDebounced } from "./Balances";
 import { NAME_MAX, SUPPLIERS_KEY, TEXT_NAME_TAKEN, canQuickAdd } from "./supplierRules";
+import { Input } from "../../ui";
 
 /** Số dòng tối đa trong danh sách gợi ý; gõ thêm để thu hẹp. */
 export const PICKER_LIMIT = 8;
@@ -79,7 +80,7 @@ export function SupplierPicker({ value, onChange, canCreate, label = "Nhà cung 
   return (
     <div className="field combo" onBlur={onBlur}>
       <label htmlFor={inputId}>{label}</label>
-      <input
+      <Input
         id={inputId}
         className={err === null ? "input" : "input is-err"}
         role="combobox"

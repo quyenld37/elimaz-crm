@@ -18,7 +18,7 @@ import { TAG_COLORS, TAG_NAME_MAX, charCount, hasAll, sameName, tagClass } from 
 import { SettingsShell } from "./PageSettingsPage";
 import { DeleteDialog, useBlock } from "./settingsKit";
 import { RefusalBox } from "../staff/staffData";
-import { Button, DataTable, FormDialog, Notice } from "../../ui";
+import { Button, DataTable, FormDialog, Input, Notice, RadioGroup } from "../../ui";
 
 const EMPTY: ConversationTag = { id: "", name: "", color: "soft", sort: 0, version: 0 };
 
@@ -98,7 +98,7 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
       >
         <label className="field">
           <span>Tên nhãn</span>
-          <input
+          <Input
             className={nameErr === undefined ? "input" : "input is-err"}
             placeholder="VD: Khách VIP"
             value={v.name}
@@ -111,22 +111,16 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
           />
           {nameErr !== undefined && <span className="field-err">{nameErr}</span>}
         </label>
-        <div className="radios" role="radiogroup" aria-label="Màu">
-          {TAG_COLORS.map((c) => (
-            <label key={c.value} className="check">
-              <input
-                type="radio"
-                name="tag-color"
-                checked={v.color === c.value}
-                disabled={!canEdit}
-                onChange={() => {
-                  b.setInputs((x) => ({ ...x, color: c.value }));
-                }}
-              />{" "}
-              <span className={`lb ${c.cls}`}>{c.label}</span>
-            </label>
-          ))}
-        </div>
+        <RadioGroup
+          legend="Màu"
+          hideLegend
+          value={v.color}
+          disabled={!canEdit}
+          onChange={(color) => {
+            b.setInputs((x) => ({ ...x, color }));
+          }}
+          options={TAG_COLORS.map((c) => ({ value: c.value, label: <span className={`lb ${c.cls}`}>{c.label}</span> }))}
+        />
         <p className="hint">Nhãn dùng chung cả shop. Xóa nhãn thì gỡ khỏi mọi hội thoại.</p>
         {write.error !== null && !(write.error instanceof ApiError && write.error.code === "already_exists") && (
           <RefusalBox error={write.error} message={write.message} onReload={() => void reload()} />

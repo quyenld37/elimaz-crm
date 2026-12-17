@@ -3,6 +3,7 @@
 import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { formatMoney } from "../products/productRules";
 import type { Totals } from "./pricing";
+import { Input } from "../../ui";
 
 export interface MoneyFieldProps {
   label: string;
@@ -18,7 +19,7 @@ function MoneyField({ label, value, onChange, invalid, onEnter }: MoneyFieldProp
   return (
     <div className="sum-r">
       <label htmlFor={id}>{label}</label>
-      <input
+      <Input
         id={id}
         className={invalid ? "input num is-err" : "input num"}
         inputMode="numeric"

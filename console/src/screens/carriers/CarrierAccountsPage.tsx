@@ -9,6 +9,7 @@ import {
   type DataColumn,
   DataTable,
   EmptyState,
+  Input,
   LoadingState,
   Notice,
   PageHeader,
@@ -257,7 +258,7 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
             {tab === "accounts" && (
               <Stack gap="ms">
                 <div className="toolbar">
-                  <input
+                  <Input
                     className="input is-search"
                     placeholder="Tìm theo tên tài khoản"
                     aria-label="Tìm tài khoản"

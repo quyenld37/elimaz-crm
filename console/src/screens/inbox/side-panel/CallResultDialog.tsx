@@ -1,14 +1,14 @@
 // Hộp thoại kết quả cuộc gọi (Task 176; mockup khung-ben-phai.html trạng thái C "ket-qua-goi"; HV30; CH17 phía màn
 // hình): sáu kết quả; "Hẹn gọi lại" bắt buộc chọn giờ (báo tại ô, không gửi) — máy chủ tự tạo nhắc việc cho người gọi;
 // ghi chú tùy chọn → createCallLog (gắn hội thoại này). Chưa chọn kết quả thì nút Lưu khóa.
-import { useId, useState } from "react";
+import { useState } from "react";
 import { createCallLog, type CallOutcome, type CreateCallLogRequest } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { CALL_OUTCOMES, CALL_OUTCOME_TEXT, localInputToIso } from "./labels";
 import { timeError } from "./ReminderForm";
 import { TimeField } from "./TimeField";
-import { Button, Dialog } from "../../../ui";
+import { Button, Dialog, RadioGroup, Textarea } from "../../../ui";
 
 const MAX_NOTE = 1000;
 
@@ -22,7 +22,6 @@ export interface CallResultDialogProps {
 }
 
 export function CallResultDialog({ customerId, conversationId, who, onSaved, onClose }: CallResultDialogProps) {
-  const id = useId();
   const [outcome, setOutcome] = useState<CallOutcome | null>(null);
   const [at, setAt] = useState("");
   const [note, setNote] = useState("");
@@ -70,23 +69,18 @@ export function CallResultDialog({ customerId, conversationId, who, onSaved, onC
       }
     >
       <p className="small muted">{who}</p>
-      <div className="radios" role="radiogroup" aria-label="Kết quả">
-        {CALL_OUTCOMES.map((o, i) => (
-          <label key={o} className="check">
-            <input
-              {...(i === 0 ? { "data-autofocus": true } : {})}
-              type="radio"
-              name={`${id}-kq`}
-              checked={outcome === o}
-              onChange={() => {
-                setOutcome(o);
-                setErr(null);
-              }}
-            />{" "}
-            {CALL_OUTCOME_TEXT[o]}
-          </label>
-        ))}
-      </div>
+      <RadioGroup
+        legend="Kết quả"
+        hideLegend
+        autoFocusFirst
+        value={outcome ?? ""}
+        onChange={(o) => {
+          const hit = CALL_OUTCOMES.find((x) => x === o);
+          if (hit !== undefined) setOutcome(hit);
+          setErr(null);
+        }}
+        options={CALL_OUTCOMES.map((o) => ({ value: o, label: CALL_OUTCOME_TEXT[o] }))}
+      />
       {outcome === "callback" && (
         <TimeField
           label="Gọi lại lúc *"
@@ -100,7 +94,7 @@ export function CallResultDialog({ customerId, conversationId, who, onSaved, onC
       )}
       <label className="field">
         <span>Ghi chú</span>
-        <textarea
+        <Textarea
           className="input"
           placeholder="VD: Khách hẹn nhận hàng chiều mai"
           style={{ minHeight: 64 }}

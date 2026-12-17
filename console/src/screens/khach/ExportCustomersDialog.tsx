@@ -7,7 +7,7 @@ import { useState } from "react";
 import { createCustomerExport } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Checkbox, cn, CTL, DateField, FieldShell, Select } from "../../ui";
+import { Checkbox, cn, CTL, DateField, FieldShell, Input, Select } from "../../ui";
 import { ExportDialog } from "../reports/ExportDialog";
 import { useReportAccess } from "../reports/reportAccess";
 import { useTags } from "./customerData";
@@ -142,7 +142,7 @@ export function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
       </div>
       {rangeBad && <p className="field-err">{TEXT_BAD_RANGE}</p>}
       <FieldShell id="min-orders" label="Số đơn tối thiểu">
-        <input
+        <Input
           id="min-orders"
           className={cn(CTL, "num")}
           type="number"

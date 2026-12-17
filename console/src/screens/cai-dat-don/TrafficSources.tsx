@@ -2,7 +2,7 @@
 // bật lại. Thứ tự là thứ tự trong ô chọn khi lên đơn. Nguồn hệ thống (có key, ví dụ website) không có nút Tắt theo
 // mockup; nguồn đã tắt đứng cuối, chỉ có Bật lại. Đổi vị trí: mỗi nguồn đổi chỗ là một PATCH riêng có version (API
 // không có lệnh sắp xếp cả danh sách); lỗi giữa chừng thì dừng, báo và đọc lại danh sách.
-import { Button, Stack } from "../../ui";
+import { Button, Input, Stack } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -131,7 +131,7 @@ export function TrafficSources() {
             editing?.id === s.id ? (
               <li className="oitem" key={s.id}>
                 <span className="grow">
-                  <input
+                  <Input
                     className="input"
                     aria-label="Tên nguồn"
                     maxLength={MAX_NAME}
@@ -242,7 +242,7 @@ export function TrafficSources() {
           ))}
         </ul>
         <div className="inline-f">
-          <input
+          <Input
             className="input"
             placeholder="Tên nguồn mới, ví dụ TikTok"
             aria-label="Tên nguồn mới"

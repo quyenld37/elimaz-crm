@@ -8,7 +8,7 @@ import { archiveRole, createRole, listStaff, updateRole, type Grant, type Permis
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
-import { ActionBar, Button, Dialog, Notice, NotFoundState, PageHeader, Stack, StatusChip } from "../../ui";
+import { ActionBar, Button, Dialog, Input, NotFoundState, Notice, PageHeader, Stack, StatusChip } from "../../ui";
 import { RefusalBox, STAFF_KEY } from "../staff/staffData";
 import { PermPicker } from "./PermPicker";
 import { ROLES_KEY, useRoleData } from "./roleData";
@@ -186,7 +186,7 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
         <Stack gap="md">
           <div className="field">
             <label htmlFor={nameId}>Tên vai trò *</label>
-            <input
+            <Input
               id={nameId}
               className="input"
               required

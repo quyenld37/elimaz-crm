@@ -4,7 +4,7 @@
 // phải so phí lại.
 import type { CarrierOptions, Order } from "../../api";
 import { moneyInput, parseMoney } from "../products/editRules";
-import { Select } from "../../ui";
+import { Input, Select, Textarea } from "../../ui";
 import { HANDOVER_OPTIONS } from "../carriers/carrierRules";
 
 export interface ParcelForm {
@@ -108,7 +108,7 @@ export function ParcelFields(props: {
         <label className="field">
           <span>Cân nặng</span>
           <span className="unit">
-            <input
+            <Input
               className={badWeight ? "input is-err" : "input"}
               aria-label="Cân nặng"
               inputMode="numeric"
@@ -127,7 +127,7 @@ export function ParcelFields(props: {
         </label>
         <label className="field">
           <span>Khai giá</span>
-          <input
+          <Input
             className="input num"
             inputMode="numeric"
             disabled={disabled}
@@ -149,7 +149,7 @@ export function ParcelFields(props: {
         />
         <label className="field">
           <span>Thu phí khi khách từ chối</span>
-          <input
+          <Input
             className="input num"
             inputMode="numeric"
             disabled={disabled}
@@ -188,7 +188,7 @@ export function ParcelFields(props: {
       </div>
       <label className="field">
         <span>Ghi chú cho hãng</span>
-        <textarea
+        <Textarea
           className="input ship-note"
           maxLength={500}
           disabled={disabled}
@@ -233,7 +233,7 @@ export function ManualFields(props: {
       </p>
       <label className="field">
         <span>{`Mã vận đơn của ${carrier} *`}</span>
-        <input
+        <Input
           className="input num"
           maxLength={64}
           disabled={props.disabled}
@@ -245,7 +245,7 @@ export function ManualFields(props: {
       </label>
       <label className="field">
         <span>{`Phí ${carrier} báo`}</span>
-        <input
+        <Input
           className="input num"
           inputMode="numeric"
           disabled={props.disabled}

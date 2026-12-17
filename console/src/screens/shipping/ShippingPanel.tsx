@@ -62,7 +62,7 @@ import {
   useNowUntil,
   useQuotes,
 } from "./useShipment";
-import { Button, Checkbox, Notice, StatusChip, WorkActions, formatMoney as money } from "../../ui";
+import { Button, Checkbox, formatMoney as money, Notice, StatusChip, WorkActions } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import "./shipping.css";
 
@@ -532,19 +532,7 @@ function Compose({
           }`}
         </div>
       )}
-      {offerSkip && (
-        <label className="check small">
-          <input
-            type="checkbox"
-            checked={skipCredit}
-            disabled={busy}
-            onChange={(ev) => {
-              setSkipCredit(ev.target.checked);
-            }}
-          />
-          <span>{TEXT_SKIP_CREDIT}</span>
-        </label>
-      )}
+      {offerSkip && <Checkbox label={TEXT_SKIP_CREDIT} checked={skipCredit} disabled={busy} onChange={setSkipCredit} />}
       <Act wide reason={why}>
         <Button
           variant="primary"

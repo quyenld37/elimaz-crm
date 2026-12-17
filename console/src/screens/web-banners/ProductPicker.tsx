@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { HomeBannerList, ProductListItem } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { useProductSearch } from "./bannerData";
-import { Button } from "../../ui";
+import { Button, Input } from "../../ui";
 
 /** Mẫu có thể chọn: id thuộc nguồn (undefined = không lọc). */
 export type SourceFilter = ((p: ProductListItem) => boolean) | undefined;
@@ -51,7 +51,7 @@ export function ProductPicker({
   const items = (search.data?.items ?? []).filter((p) => !exclude.includes(p.id) && (filter?.(p) ?? true));
   return (
     <div className="stack-sm">
-      <input
+      <Input
         className="input is-search"
         type="search"
         aria-label={label}

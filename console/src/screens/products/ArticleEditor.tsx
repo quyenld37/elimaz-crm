@@ -21,7 +21,7 @@ import {
 import { moveTo } from "./imageRules";
 import { coverPicture } from "./productRules";
 import "./article.css";
-import { Button, Select } from "../../ui";
+import { Button, Input, Select, Textarea } from "../../ui";
 
 const NUM = new Intl.NumberFormat("vi-VN");
 const TEXT_RAW_HINT = "Chữ được giữ nguyên văn, kể cả ký tự < >; không có định dạng HTML.";
@@ -241,7 +241,7 @@ function BlockCard({
   switch (b.type) {
     case "heading":
       body = (
-        <input
+        <Input
           className={cls}
           value={b.text}
           {...aria}
@@ -253,7 +253,7 @@ function BlockCard({
       break;
     case "paragraph":
       body = (
-        <textarea
+        <Textarea
           className={cls}
           value={b.text}
           {...aria}
@@ -266,7 +266,7 @@ function BlockCard({
       break;
     case "list":
       body = (
-        <textarea
+        <Textarea
           className={cls}
           value={b.lines}
           {...aria}

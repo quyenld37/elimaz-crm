@@ -1,7 +1,7 @@
 // Phần "Giao tới" của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV06, HV07). Địa chỉ hai cấp
 // (tỉnh, xã/phường) theo danh mục listAdminUnits. SĐT người nhận đang là SĐT của hồ sơ khác → cảnh báo "Có thể là cùng
 // một khách" kèm liên kết xem hai hồ sơ; không bao giờ tự gộp.
-import { Button, Select, Stack } from "../../ui";
+import { Button, Checkbox, Input, Select, Stack } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { getCustomer, listAdminUnits, listCustomers, type Address } from "../../api";
@@ -159,7 +159,7 @@ export function AddressFields({
             <div className="grid-f">
               <label className="field">
                 <span>Người nhận *</span>
-                <input
+                <Input
                   className="input"
                   maxLength={120}
                   placeholder="VD: Nguyễn Thị Lan"
@@ -172,7 +172,7 @@ export function AddressFields({
               </label>
               <label className="field">
                 <span>SĐT người nhận *</span>
-                <input
+                <Input
                   className="input num"
                   inputMode="tel"
                   maxLength={20}
@@ -236,16 +236,13 @@ export function AddressFields({
             )}
             {(customer?.kind === "new" || existingNoPhone) && other === undefined && (
               <Stack gap="xs">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={phoneIsCustomers}
-                    onChange={(e) => {
-                      onPhoneIsCustomers(e.target.checked);
-                    }}
-                  />{" "}
-                  Số này là của khách (gắn vào hồ sơ)
-                </label>
+                <Checkbox
+                  label="Số này là của khách (gắn vào hồ sơ)"
+                  checked={phoneIsCustomers}
+                  onChange={(v) => {
+                    onPhoneIsCustomers(v);
+                  }}
+                />
                 <p className="hint">
                   {customer.kind === "new"
                     ? "Bật sẵn cho khách mới; tắt khi khách đặt hộ người khác."
@@ -260,7 +257,7 @@ export function AddressFields({
             <Stack gap="xs">
               <label className="field">
                 <span>Số nhà, đường *</span>
-                <input
+                <Input
                   className="input"
                   maxLength={500}
                   placeholder="VD: 12 ngõ 45 Trần Duy Hưng"
@@ -336,7 +333,7 @@ export function WardField({ value, onChange }: { value: AddressInput; onChange: 
     <div className="field">
       <label htmlFor={inputId}>Xã/phường *</label>
       <div className="combo" onBlur={nav.onBlur}>
-        <input
+        <Input
           id={inputId}
           className="input"
           role="combobox"

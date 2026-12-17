@@ -12,15 +12,18 @@ import { shortTime } from "../../app/time";
 import {
   ActionMenu,
   Button,
+  Checkbox,
+  confirm,
+  type DataColumn,
   DataTable,
   Dialog,
+  Input,
   Notice,
   PageHeader,
   Stack,
   StatusChip,
-  confirm,
+  Textarea,
   useConflict,
-  type DataColumn,
 } from "../../ui";
 import {
   KEY_PERMISSIONS,
@@ -186,7 +189,7 @@ function CreateKeyDialog({
       <div className="sk-dlg">
         <label className="field">
           <span>Tên khóa *</span>
-          <input
+          <Input
             className="input"
             aria-label="Tên khóa"
             value={name}
@@ -206,31 +209,21 @@ function CreateKeyDialog({
         <fieldset className="perm-d">
           <legend className="label">Quyền của khóa *</legend>
           {KEY_PERMISSIONS.map((p) => (
-            <label key={p.key} className="perm">
-              <input
-                type="checkbox"
-                checked={perms.includes(p.key)}
-                onChange={(e) => {
-                  const on = e.target.checked;
-                  setPerms((cur) => (on ? [...cur, p.key] : cur.filter((x) => x !== p.key)));
-                }}
-              />
-              <span>
-                <b>{p.label}</b>
-                {p.hint !== undefined && (
-                  <>
-                    <br />
-                    <span className="small muted">{p.hint}</span>
-                  </>
-                )}
-              </span>
-            </label>
+            <Checkbox
+              key={p.key}
+              label={<b>{p.label}</b>}
+              description={p.hint}
+              checked={perms.includes(p.key)}
+              onChange={(on) => {
+                setPerms((cur) => (on ? [...cur, p.key] : cur.filter((x) => x !== p.key)));
+              }}
+            />
           ))}
           {show("perms") !== undefined && <p className="hint err-text">{show("perms")}</p>}
         </fieldset>
         <label className="field">
           <span>IP được gọi</span>
-          <textarea
+          <Textarea
             className="input"
             aria-label="IP được gọi"
             value={ips}
@@ -298,7 +291,7 @@ function SecretDialog({ name, secret, onClose }: { name: string; secret: string;
             khóa.
           </p>
           <div className="copy">
-            <input
+            <Input
               className="input"
               readOnly
               autoComplete="off"
