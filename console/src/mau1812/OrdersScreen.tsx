@@ -222,10 +222,19 @@ function OrderTable({
   const row = "h-row";
   const cell = huong === "a" ? "py-0 text-small" : "py-0";
   return (
-    <div className={cn("hidden overflow-hidden md:block", huong === "b" ? "rounded-xl border bg-card" : "border-y")}>
+    <div
+      className={cn(
+        "hidden md:block",
+        huong === "b" ? "overflow-hidden rounded-xl border bg-card" : "border-y",
+        // C: bảng cuộn bên trong khung màn, đầu cột dính (chủ shop 18/12, Task 716).
+        huong === "c" && "min-h-0 overflow-auto md:shrink! [&>[data-slot=table-container]]:overflow-visible",
+      )}
+    >
       <Table className="table-fixed">
-        <TableHeader className={cn(huong === "a" ? "bg-muted/60" : "bg-muted/50")}>
-          <TableRow className={cn(row, "hover:bg-transparent")}>
+        <TableHeader
+          className={cn(huong === "a" ? "bg-muted/60" : huong === "c" ? "sticky top-0 z-10 bg-page" : "bg-muted/50")}
+        >
+          <TableRow className={cn(row, "hover:bg-transparent", huong === "c" && "bg-muted/50")}>
             <TableHead className="w-10 pl-3">
               <Checkbox aria-label="Chọn trang này" checked={sel.size > 0 ? "indeterminate" : false} />
             </TableHead>

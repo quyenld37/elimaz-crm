@@ -1,0 +1,58 @@
+# Máy dò vỡ giao diện mới (Task 716, chủ shop OK 18/12): mở mọi ca của trang khung dùng chung (console/khung-1812.html,
+# dữ liệu giả khó) ở 768/1024/1280/1512/1920 (kiểm kỹ) và 390 (chỉ cuộn ngang, chữ đè chữ) trong Chromium, soát bằng
+# console/qa/audit.ts. Có chỗ vỡ thì đỏ, kèm báo cáo và ảnh khoanh đỏ (artifact do-vo). Không dùng secret, không dựng
+# image, không gọi dịch vụ ngoài (mọi yêu cầu ra ngoài bị chặn). Màn chuyển ở bước 4 thêm ca vào console/qa/khungCases.ts.
+# Bước sau: so kiểu dáng khung với màn mẫu mau1812 (console/qa/so-mau.ts), lệch là đỏ; ảnh cặp mẫu/khung ở artifact so-mau.
+name: do-vo
+
+on:
+  push:
+    branches: ["main", "ci/mau-*"]
+    paths: ["console/**", ".github/workflows/do-vo.yml"]
+  pull_request:
+    paths: ["console/**", ".github/workflows/do-vo.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: do-vo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  do-vo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+      - name: Cache trình duyệt của Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('console/package-lock.json') }}
+      - name: Cài gói và Chromium
+        working-directory: console
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Dò vỡ (qa/do-vo.ts)
+        working-directory: console
+        run: node qa/do-vo.ts ../do-vo
+      - name: So khung với màn mẫu (qa/so-mau.ts)
+        if: always()
+        working-directory: console
+        run: node qa/so-mau.ts ../so-mau
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: do-vo
+          path: do-vo/
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: so-mau
+          path: so-mau/
+          retention-days: 7

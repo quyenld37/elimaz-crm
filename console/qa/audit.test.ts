@@ -178,6 +178,14 @@ describe("auditDom: cuộn ngang, tràn, che", () => {
     document.elementFromPoint = () => sticky;
     expect(kinds(auditDom(TOKENS))).not.toContain("che");
   });
+
+  it("nút nằm sau hộp thoại đang mở hay dưới chi tiết phủ kín màn ([aria-hidden], [inert]): cố ý khóa, không báo che", () => {
+    html(`<div aria-hidden="true"><button id="b">Lưu</button></div><div inert><button id="c">Gửi</button></div>
+      <div id="cover">hộp thoại</div>`);
+    const cover = document.getElementById("cover");
+    document.elementFromPoint = () => cover;
+    expect(kinds(auditDom(TOKENS))).not.toContain("che");
+  });
 });
 
 describe("auditDom: màu, cỡ chữ, bo góc ngoài bộ token", () => {
@@ -199,5 +207,102 @@ describe("auditDom: màu, cỡ chữ, bo góc ngoài bộ token", () => {
   it("phần tử trong [data-qa-ignore] bị bỏ qua", () => {
     html(`<div data-qa-ignore><span style="color: rgb(18, 52, 86)">x</span><button></button></div>`);
     expect(auditDom(TOKENS)).toEqual([]);
+  });
+});
+
+describe("auditDom: cắt chữ có đánh dấu, đè chữ, bóp chữ (Task 716)", () => {
+  /** Khung các dòng chữ của từng phần tử (jsdom không dàn trang): Range của nút chữ trả khung của cha nó. */
+  let lineRects: Map<Element, DOMRect[]>;
+  beforeEach(() => {
+    lineRects = new Map();
+    Range.prototype.getClientRects = function (this: Range) {
+      const p = this.startContainer.parentElement;
+      const list = (p === null ? undefined : lineRects.get(p)) ?? [];
+      const out: DOMRectList = Object.assign(list.slice(), { item: (i: number) => list[i] ?? null });
+      return out;
+    };
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(Range.prototype, "getClientRects");
+  });
+  const byId = (id: string) => {
+    const el = document.getElementById(id);
+    if (el === null) throw new Error(id);
+    return el;
+  };
+
+  it("cắt '…' ngoài [data-cat-chu] chỉ báo khi bật cutMarks; trong [data-cat-chu] thì được", () => {
+    html(`
+      <div id="lo" style="overflow:hidden;text-overflow:ellipsis">Đầmsuôngcôngsởcổvuông</div>
+      <span data-cat-chu><div id="cy" style="overflow:hidden;text-overflow:ellipsis">Đầmsuôngcôngsởcổvuông</div></span>`);
+    for (const id of ["lo", "cy"]) {
+      Object.defineProperty(byId(id), "scrollWidth", { value: 300 });
+      Object.defineProperty(byId(id), "clientWidth", { value: 120 });
+    }
+    expect(kinds(auditDom(TOKENS))).not.toContain("cat-chu-an");
+    const f = auditDom(TOKENS, { cutMarks: true });
+    expect(f.filter((x) => x.kind === "cat-chu-an").map((x) => x.where)).toEqual(['div#lo "Đầmsuôngcôngsởcổvuông"']);
+  });
+
+  it("hai dòng chữ của hai phần tử giao nhau quá 2px: báo đè chữ; chạm 2px, cách nhau, bị ẩn (aria-hidden) thì không", () => {
+    html(
+      `<div id="a">Tên khách</div><div id="b">Mã đơn</div><div aria-hidden="true"><div id="h">Bảng dưới</div></div>`,
+    );
+    document.elementFromPoint = () => byId("a");
+    lineRects.set(byId("a"), [rect(0, 0, 100, 20)]);
+    lineRects.set(byId("b"), [rect(50, 10, 100, 20)]);
+    lineRects.set(byId("h"), [rect(0, 0, 100, 20)]);
+    expect(
+      auditDom(TOKENS)
+        .filter((x) => x.kind === "de-chu")
+        .map((x) => x.where),
+    ).toEqual(['div#a "Tên khách"']);
+    lineRects.set(byId("b"), [rect(98, 0, 100, 20)]);
+    expect(kinds(auditDom(TOKENS))).not.toContain("de-chu");
+    lineRects.set(byId("b"), [rect(0, 40, 100, 20)]);
+    expect(kinds(auditDom(TOKENS))).not.toContain("de-chu");
+  });
+
+  it("một bên nằm trong tấm có nền che lên bên kia: là che, không báo đè chữ", () => {
+    html(
+      `<div id="a">Tên khách</div><div style="background-color: rgb(255, 255, 255)"><div id="b">Thanh đáy</div></div>`,
+    );
+    document.elementFromPoint = () => byId("b");
+    lineRects.set(byId("a"), [rect(0, 0, 100, 20)]);
+    lineRects.set(byId("b"), [rect(0, 0, 100, 20)]);
+    expect(kinds(auditDom(TOKENS))).not.toContain("de-chu");
+  });
+
+  it("ô ghim (sticky, có nền) của bảng cuộn ngang che chữ cột cuộn qua: là che có chủ ý, không báo đè chữ", () => {
+    html(
+      `<table><tr><td id="ma" style="position: sticky; background-color: rgb(255, 255, 255)">SP-2400-BE</td><td><span id="mau">Hồng phấn nhạt</span></td></tr></table>`,
+    );
+    document.elementFromPoint = () => byId("ma");
+    lineRects.set(byId("ma"), [rect(0, 0, 100, 20)]);
+    lineRects.set(byId("mau"), [rect(50, 0, 100, 20)]);
+    expect(kinds(auditDom(TOKENS))).not.toContain("de-chu");
+  });
+
+  it("ô dính (sticky) mà trong suốt vẫn báo đè chữ", () => {
+    html(
+      `<table><tr><td id="ma" style="position: sticky">SP-2400-BE</td><td><span id="mau">Hồng phấn</span></td></tr></table>`,
+    );
+    document.elementFromPoint = () => byId("ma");
+    lineRects.set(byId("ma"), [rect(0, 0, 100, 20)]);
+    lineRects.set(byId("mau"), [rect(50, 0, 100, 20)]);
+    expect(kinds(auditDom(TOKENS))).toContain("de-chu");
+  });
+
+  it("chữ dài trong khung hẹp hơn 4 lần cỡ chữ, rải trên ≥ 3 dòng: báo bóp chữ; khung rộng thì không", () => {
+    html(`<div id="n" style="font-size:14px">Đầm suông công sở</div>`);
+    rects.set(byId("n"), rect(0, 0, 40, 60));
+    lineRects.set(byId("n"), [rect(0, 0, 40, 20), rect(0, 20, 40, 20), rect(0, 40, 40, 20)]);
+    expect(
+      auditDom(TOKENS)
+        .filter((x) => x.kind === "bop-chu")
+        .map((x) => x.where),
+    ).toEqual(['div#n "Đầm suông công sở"']);
+    rects.set(byId("n"), rect(0, 0, 200, 60));
+    expect(kinds(auditDom(TOKENS))).not.toContain("bop-chu");
   });
 });

@@ -82,6 +82,11 @@
   (máy chủ vẫn giữ giá trị `picking`; bỏ khỏi API là việc riêng nếu cần). Trang in phiếu lấy hàng giữ nguyên. Không dựng demo riêng: chủ shop xem ở bước 4 cùng module Đơn.
 - Màn mẫu Đơn, Khách, Sản phẩm, Chat của bước 1 (chủ shop ưng) là đích kiểu dáng và luồng cho các module đó ở bước 4;
   bước 4 đọc màn thật để đưa đủ chức năng, quyền, trạng thái thật vào, phần thiếu so với mẫu thì hỏi chủ shop.
+- **Module đã có màn mẫu (Đơn, Khách, Sản phẩm, Chat), chủ shop OK 18/12:** bước 4 không duyệt lại phần nhìn đã chốt ở
+  màn mẫu/khung. (2) chỉ là danh sách chỗ màn thật có mà mẫu không có (nút, tab, trạng thái, quyền), chủ shop chốt từng chỗ;
+  (4) gửi ảnh chỉ những chỗ đó. Module chưa có màn mẫu vẫn đủ hai lượt duyệt.
+  - Được: không xem lại phần đã duyệt, bớt ước nửa ngày mỗi module có mẫu (ước). Mất: chỗ dữ liệu thật làm khác mẫu có thể
+    chỉ thấy ở ảnh cuối (máy dò vỡ vẫn chặn vỡ). Tốn: không thêm. Cách khác: đủ hai lượt mỗi module (trùng phần đã xem).
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng

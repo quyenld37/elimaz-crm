@@ -1,0 +1,187 @@
+/* Theme của giao diện mới (Task 716, bước 2 lô 1 của docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md): bố cục C màu
+   Navy vàng chủ shop chốt 18/12 (Task 715). Tệp chỉ có biến theme shadcn và `@theme`, không có luật CSS viết tay: màu
+   chuyển của thanh trái và nút viết bằng class Tailwind `bg-linear-*` lấy các màu `rail-*`, `brand-*` dưới đây.
+   Hiện chỉ trang khung khung-1812.html nạp tệp này; app thật đổi sang nó ở bước 4–5 (src/theme.css cũ còn cho màn cũ).
+
+   Màu trạng thái lấy từ Radix Colors (MIT), bậc 3 (nền), 6 (viền), 11 (chữ), bản sáng; xanh dương, vàng, xanh lá, cam,
+   xanh ngọc pha thêm bậc 12 để chữ 12px đạt tương phản 4,7:1 trên nền bậc 3. Bảng màu mặc định của Tailwind bị xóa
+   (`initial`): chỉ màu khai ở đây tồn tại. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@source "../../components/ui";
+@source "../";
+@source "../../khung1812";
+
+:root {
+  --page: #f4f6fb;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1b3a8a;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e8edf9;
+  --secondary: #eef2f6;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #5b6779;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #ce2c31;
+  --border: #e2e7f1;
+  --input: #cbd3e3;
+  --ring: #1b3a8a;
+  --sidebar: #132a63;
+  --sidebar-foreground: #b4c0dc;
+  --sidebar-primary: #f5c542;
+  --sidebar-primary-foreground: #132a63;
+  --sidebar-accent: #1f3a7a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1f3a7a;
+  --sidebar-ring: #f5c542;
+  /* Hai đầu dải màu: thanh trái (trên → dưới), nút chính (chéo). */
+  --rail-from: #1a3478;
+  --rail-to: #0e1f4d;
+  --brand-from: #1b3a8a;
+  --brand-to: #132a63;
+  /* Biểu đồ: navy, vàng, xanh ngọc, cam, xám. */
+  --chart-1: #1b3a8a;
+  --chart-2: #e0a800;
+  --chart-3: #10738c;
+  --chart-4: #b54706;
+  --chart-5: #8b96ab;
+  --radius: 8px;
+  --row: 48px;
+  --ctl: 36px;
+
+  --st-gray-bg: #f0f0f3;
+  --st-gray-line: #d9d9e0;
+  --st-gray-fg: #60646c;
+  --st-blue-bg: #e6f4fe;
+  --st-blue-line: #acd8fc;
+  --st-blue-fg: #0e6abe;
+  --st-amber-bg: #fff7c2;
+  --st-amber-line: #f3d673;
+  --st-amber-fg: #9d5d05;
+  --st-green-bg: #e6f6eb;
+  --st-green-line: #adddc0;
+  --st-green-fg: #207852;
+  --st-red-bg: #feebec;
+  --st-red-line: #fdbdbe;
+  --st-red-fg: #ce2c31;
+  --st-violet-bg: #f4f0fe;
+  --st-violet-line: #d4cafe;
+  --st-violet-fg: #6550b9;
+  --st-orange-bg: #ffefd6;
+  --st-orange-line: #ffc182;
+  --st-orange-fg: #b54706;
+  --st-cyan-bg: #def7f9;
+  --st-cyan-line: #9ddde7;
+  --st-cyan-fg: #10738c;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-page: var(--page);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-rail-from: var(--rail-from);
+  --color-rail-to: var(--rail-to);
+  --color-brand-from: var(--brand-from);
+  --color-brand-to: var(--brand-to);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-st-gray-bg: var(--st-gray-bg);
+  --color-st-gray-line: var(--st-gray-line);
+  --color-st-gray-fg: var(--st-gray-fg);
+  --color-st-blue-bg: var(--st-blue-bg);
+  --color-st-blue-line: var(--st-blue-line);
+  --color-st-blue-fg: var(--st-blue-fg);
+  --color-st-amber-bg: var(--st-amber-bg);
+  --color-st-amber-line: var(--st-amber-line);
+  --color-st-amber-fg: var(--st-amber-fg);
+  --color-st-green-bg: var(--st-green-bg);
+  --color-st-green-line: var(--st-green-line);
+  --color-st-green-fg: var(--st-green-fg);
+  --color-st-red-bg: var(--st-red-bg);
+  --color-st-red-line: var(--st-red-line);
+  --color-st-red-fg: var(--st-red-fg);
+  --color-st-violet-bg: var(--st-violet-bg);
+  --color-st-violet-line: var(--st-violet-line);
+  --color-st-violet-fg: var(--st-violet-fg);
+  --color-st-orange-bg: var(--st-orange-bg);
+  --color-st-orange-line: var(--st-orange-line);
+  --color-st-orange-fg: var(--st-orange-fg);
+  --color-st-cyan-bg: var(--st-cyan-bg);
+  --color-st-cyan-line: var(--st-cyan-line);
+  --color-st-cyan-fg: var(--st-cyan-fg);
+
+  --font-*: initial;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Sans", system-ui, sans-serif;
+
+  --text-2xs: 11px;
+  --text-small: 13px;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Cỡ dòng bảng và ô bấm: lớp h-row, h-ctl. */
+  --spacing-row: var(--row);
+  --spacing-ctl: var(--ctl);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-page font-sans text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}

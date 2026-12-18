@@ -101,6 +101,15 @@ export default tseslint.config(
     },
   },
   {
+    // chart.tsx của shadcn (Task 716) đọc `payload` của recharts, kiểu gốc là any: giữ đúng bản CLI ghi ra.
+    files: ["src/components/ui/chart.tsx"],
+    rules: {
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+    },
+  },
+  {
     files: ["**/*.js"],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: { ...globals.node } },

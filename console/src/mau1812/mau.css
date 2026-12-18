@@ -118,7 +118,7 @@
   --sidebar-border: #1e293b;
   --sidebar-ring: #2dd4bf;
   --radius: 8px;
-  --row: 36px;
+  --row: 48px; /* chủ shop 18/12 (Task 716): 36px chật, ô hai dòng không có chỗ thở; chốt 48px. */
   --ctl: 36px;
   --font-ui: "IBM Plex Sans", system-ui, sans-serif;
   --font-num: "IBM Plex Sans", system-ui, sans-serif;

@@ -116,7 +116,8 @@ export function ListDetail<T>({
   if (cur === undefined)
     return (
       <OpenRow.Provider value={onOpen}>
-        <div className="flex flex-col gap-3 p-3 md:p-5">{wide}</div>
+        {/* Máy tính: vừa khít khung màn (chủ shop 18/12, Task 716): đầu màn, tab, lọc đứng yên; chỉ bảng cuộn. */}
+        <div className="flex flex-col gap-3 p-3 md:h-[calc(100svh-3.5rem)] md:min-h-0 md:p-5 md:*:shrink-0">{wide}</div>
       </OpenRow.Provider>
     );
 

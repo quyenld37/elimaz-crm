@@ -55,6 +55,9 @@ const LABEL: Record<Finding["kind"] | "loi-js" | "api-la", string> = {
   "ngoai-token-mau": "Màu ngoài token",
   "ngoai-token-chu": "Cỡ chữ ngoài thang",
   "ngoai-token-bo-goc": "Bo góc ngoài token",
+  "cat-chu-an": "Chữ cắt … chưa đánh dấu cố ý",
+  "de-chu": "Chữ đè chữ",
+  "bop-chu": "Chữ bị bóp hẹp",
   "loi-js": "Lỗi JavaScript",
   "api-la": "Đường API không có trong hợp đồng",
 };

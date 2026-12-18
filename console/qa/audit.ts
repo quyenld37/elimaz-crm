@@ -8,6 +8,10 @@
 //   tính ở lượt cuối trang `phase: "bottom"`, vì ở đầu trang nội dung còn cuộn ra khỏi chỗ bị đè được).
 // - thieu-nhan, thieu-placeholder: ô nhập không nhãn; ô chữ không có chữ gợi ý. nut-khong-ten: nút, liên kết không tên.
 // - ngoai-token-mau / -chu / -bo-goc: màu (chữ, nền, viền), cỡ chữ, bo góc ngoài bộ token.
+// - cat-chu-an (Task 716, máy dò vỡ): chữ bị cắt "…" hoặc line-clamp mà không nằm trong [data-cat-chu] (chỗ cố ý cắt).
+// - de-chu (Task 716): hai dòng chữ đang hiện đè lên nhau quá 2 px mỗi chiều (khung dòng chữ có phần thừa trên dưới) (so từng dòng chữ thật, đã cắt theo khung cha cắt/cuộn). Không báo khi một bên nằm trong tấm có nền hay ô dính (cột ghim) có nền che lên.
+// - bop-chu (Task 716): khối chữ bị bóp hẹp tới mức mỗi dòng chỉ còn vài ký tự (3 dòng trở lên, rộng dưới 4 lần cỡ chữ).
+// Tùy chọn `mark`: gắn data-qa-vo="<loại>" vào phần tử bị báo để máy dò vỡ khoanh đỏ trên ảnh.
 
 export type FindingKind =
   | "cuon-ngang"
@@ -21,7 +25,10 @@ export type FindingKind =
   | "nut-khong-ten"
   | "ngoai-token-mau"
   | "ngoai-token-chu"
-  | "ngoai-token-bo-goc";
+  | "ngoai-token-bo-goc"
+  | "cat-chu-an"
+  | "de-chu"
+  | "bop-chu";
 
 export interface Finding {
   kind: FindingKind;
@@ -41,6 +48,10 @@ export interface AuditTokens {
 export interface AuditOptions {
   /** "top" (mặc định): mọi luật. "bottom": chỉ luật che, có tính phần tử fixed (đã cuộn hết trang). */
   phase?: "top" | "bottom";
+  /** Gắn data-qa-vo vào phần tử bị báo (để chụp ảnh khoanh chỗ vỡ). */
+  mark?: boolean;
+  /** Báo cat-chu-an: chỗ cắt "…" phải mang [data-cat-chu] (giao diện mới, Task 716; màn cũ chưa đánh dấu). */
+  cutMarks?: boolean;
 }
 
 export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[] {
@@ -78,6 +89,7 @@ export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[
     ["hidden", "clip"].includes(st.overflowX) || ["hidden", "clip"].includes(st.overflow);
   const scrollBox = (st: CSSStyleDeclaration): boolean => scrolls(st) || clips(st);
   const add = (kind: FindingKind, el: Element | null, detail: string) => {
+    if (opts.mark === true && el !== null) el.setAttribute("data-qa-vo", kind);
     out.push({ kind, where: el === null ? "trang" : describe(el), detail });
   };
   const nameOf = (el: Element): string => {
@@ -104,6 +116,11 @@ export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[
     } else {
       const t = el.textContent.trim();
       if (t !== "") return t;
+      // Nút gắn nhãn bằng label for="id" (công tắc Switch của shadcn là button).
+      if (el.id !== "") {
+        const byFor = document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent.trim() ?? "";
+        if (byFor !== "") return byFor;
+      }
       const alt = el.querySelector("img[alt]")?.getAttribute("alt")?.trim();
       if (alt !== undefined && alt !== "") return alt;
     }
@@ -113,6 +130,8 @@ export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[
 
   // Che: điểm giữa phần tử bấm được phải là chính nó (hoặc con của nó).
   const coveredBy = (el: Element): Element | null => {
+    // Cố ý khóa (nền sau hộp thoại, bảng dưới chi tiết phủ kín màn): không bấm được là đúng.
+    if (el.closest('[inert], [aria-hidden="true"]') !== null) return null;
     const r = el.getBoundingClientRect();
     if (r.top < 0 || r.left < 0 || r.bottom > H || r.right > W) return null;
     for (let a = el.parentElement; a !== null && a !== document.body; a = a.parentElement) {
@@ -228,9 +247,132 @@ export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[
       const limit = box.getBoundingClientRect().right;
       if (right !== null && right > limit + 1) wide = `chữ vượt khung chứa ${String(Math.round(right - limit))}px`;
     }
-    if (wide === null || ellipsisOn(el, box)) continue;
+    if (wide !== null && ellipsisOn(el, box)) {
+      if (opts.cutMarks === true && el.closest("[data-cat-chu]") === null)
+        add("cat-chu-an", el, `chữ bị cắt "…" nhưng không đánh dấu cố ý (${wide})`);
+      continue;
+    }
+    if (wide === null) {
+      if (opts.cutMarks !== true) continue;
+      const st = getComputedStyle(el);
+      const clamp = st.getPropertyValue("-webkit-line-clamp");
+      if (
+        clamp !== "" &&
+        clamp !== "none" &&
+        el.scrollHeight > el.clientHeight + 1 &&
+        el.closest("[data-cat-chu]") === null
+      ) {
+        add("cat-chu-an", el, `chữ bị cắt ${clamp} dòng nhưng không đánh dấu cố ý`);
+      }
+      continue;
+    }
     if (clippedBy(el) !== null) add("cat-chu", el, `chữ bị cắt mất, không có "…" (${wide})`);
     else if (!insideScroll(el)) add("tran-chu", el, wide);
+  }
+
+  // Chữ đè chữ: mọi dòng chữ đang hiện (điểm giữa không bị phần tử khác che, trừ khi cái che là chữ; bỏ qua phần bị
+  // ẩn khỏi trình đọc màn hình: [inert], [aria-hidden] như bảng dưới chi tiết phủ kín màn, nền sau hộp thoại), cắt theo khung cha cắt/cuộn, không được
+  // giao nhau quá 2 px mỗi chiều với dòng chữ của phần tử khác (trừ cha – con).
+  const clipCache = new Map<Element, DOMRect | null>();
+  const clipOf = (el: Element): DOMRect | null => {
+    const hit = clipCache.get(el);
+    if (hit !== undefined) return hit;
+    let box: DOMRect | null = null;
+    for (let a: Element | null = el; a !== null && a !== document.body; a = a.parentElement) {
+      if (!scrollBox(getComputedStyle(a))) continue;
+      const r = a.getBoundingClientRect();
+      box =
+        box === null
+          ? r
+          : new DOMRect(
+              Math.max(box.left, r.left),
+              Math.max(box.top, r.top),
+              Math.min(box.right, r.right) - Math.max(box.left, r.left),
+              Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top),
+            );
+    }
+    clipCache.set(el, box);
+    return box;
+  };
+  const lines: { el: Element; l: number; t: number; r: number; b: number }[] = [];
+  if (typeof Range.prototype.getClientRects === "function") {
+    for (const el of all) {
+      if (el.closest('svg, [inert], [aria-hidden="true"]') !== null || ownText(el) === "" || !visible(el)) continue;
+      const clip = clipOf(el);
+      for (const n of Array.from(el.childNodes)) {
+        if (n.nodeType !== Node.TEXT_NODE || (n.textContent ?? "").trim() === "") continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const q of Array.from(range.getClientRects())) {
+          const l = Math.max(q.left, clip?.left ?? -Infinity, 0);
+          const t = Math.max(q.top, clip?.top ?? -Infinity, 0);
+          const r = Math.min(q.right, clip?.right ?? Infinity, W);
+          const b = Math.min(q.bottom, clip?.bottom ?? Infinity, H);
+          if (r - l < 1 || b - t < 1) continue;
+          const top = document.elementFromPoint((l + r) / 2, (t + b) / 2);
+          // Bị phần tử khác che thì không tính, trừ khi cái che là chữ (chính là chữ đè chữ).
+          if (top === null) continue;
+          if (!(top === el || el.contains(top) || top.contains(el)) && ownText(top) === "") continue;
+          lines.push({ el, l, t, r, b });
+        }
+      }
+    }
+  }
+  // Chữ bị bóp: đếm dòng thật của từng nút chữ.
+  for (const el of all) {
+    const own = ownText(el);
+    if (Array.from(own).length < 6 || el.closest("svg") !== null || !visible(el)) continue;
+    const fs = Number.parseFloat(getComputedStyle(el).fontSize);
+    for (const n of Array.from(el.childNodes)) {
+      if (n.nodeType !== Node.TEXT_NODE || Array.from((n.textContent ?? "").trim()).length < 6) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      if (typeof range.getClientRects !== "function") continue;
+      const rows = new Set(Array.from(range.getClientRects()).map((q) => Math.round(q.top)));
+      const width = el.getBoundingClientRect().width;
+      if (rows.size >= 3 && width < fs * 4) {
+        add("bop-chu", el, `chữ bị bóp còn ${String(Math.round(width))}px, ${String(rows.size)} dòng`);
+        break;
+      }
+    }
+  }
+
+  lines.sort((x, y) => x.t - y.t);
+  /** Từ cha của `from` (nền của chính nhãn chữ không tính) đi lên tới cha chung với `other`, có phần tử nào có nền (không trong suốt) không. */
+  const panelBetween = (from: Element, other: Element): boolean => {
+    for (let x = from.parentElement; x !== null && !x.contains(other); x = x.parentElement) {
+      const bg = /^rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)(?:[,/ ]+([\d.]+))?\)$/u.exec(getComputedStyle(x).backgroundColor);
+      if (bg !== null && (bg[4] === undefined || Number(bg[4]) > 0)) return true;
+    }
+    return false;
+  };
+  /** `from` (kể cả chính nó) nằm trong ô dính (sticky) có nền: cột ghim của bảng cuộn ngang che chữ cuộn qua, có chủ ý. */
+  const stuckPanel = (from: Element, other: Element): boolean => {
+    for (let x: Element | null = from; x !== null && !x.contains(other); x = x.parentElement) {
+      const st = getComputedStyle(x);
+      if (st.position !== "sticky") continue;
+      const bg = /^rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)(?:[,/ ]+([\d.]+))?\)$/u.exec(st.backgroundColor);
+      if (bg !== null && (bg[4] === undefined || Number(bg[4]) > 0)) return true;
+    }
+    return false;
+  };
+  const overlapped = new Set<Element>();
+  for (let i = 0; i < lines.length; i++) {
+    const a = lines[i];
+    if (a === undefined) continue;
+    for (let j = i + 1; j < lines.length; j++) {
+      const b = lines[j];
+      if (b === undefined || b.t >= a.b) break;
+      if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+      const h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+      if (w <= 2 || h <= 2 || overlapped.has(a.el) || overlapped.has(b.el)) continue;
+      // Một bên nằm trong tấm có nền (thanh dính đáy, ngăn bên…) che lên bên kia: là che, không phải chữ đè chữ.
+      if (panelBetween(a.el, b.el) || panelBetween(b.el, a.el)) continue;
+      if (stuckPanel(a.el, b.el) || stuckPanel(b.el, a.el)) continue;
+      overlapped.add(a.el);
+      add("de-chu", a.el, `chữ đè lên ${describe(b.el)} (${String(Math.round(w))}×${String(Math.round(h))}px)`);
+    }
   }
 
   // Ô nhập: nhãn, chữ gợi ý. Nút: tên.

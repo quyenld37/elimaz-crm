@@ -41,6 +41,7 @@ export function Status({ huong, tone, children }: { huong: Huong; tone: Tone; ch
   }
   return (
     <span
+      data-so="nhan"
       className={cn(
         "inline-flex h-6 items-center gap-1.5 border px-2 text-xs font-medium whitespace-nowrap",
         huong === "b" ? "rounded-full border-transparent" : "rounded-sm",
