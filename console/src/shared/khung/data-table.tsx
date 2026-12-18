@@ -27,9 +27,9 @@ export interface Column<T> {
 }
 
 // Ô ghim cần nền đặc (chữ cột khác cuộn bên dưới): nền trang + lớp màu của hàng (rê chuột, chọn, đang mở) vẽ chồng.
-const PIN_HEAD = "sticky z-[1] bg-page bg-linear-to-r from-muted/50 to-muted/50";
+const PIN_HEAD = "sticky z-[1] bg-secondary";
 const PIN_CELL =
-  "sticky z-[1] bg-page [tr:hover>&]:bg-linear-to-r [tr:hover>&]:from-muted/50 [tr:hover>&]:to-muted/50 [tr[data-state=selected]>&]:bg-muted [tr[data-active]>&]:bg-primary-soft";
+  "sticky z-[1] bg-card [tr:hover>&]:bg-linear-to-r [tr:hover>&]:from-muted/50 [tr:hover>&]:to-muted/50 [tr[data-state=selected]>&]:bg-muted [tr[data-active]>&]:bg-primary-soft";
 
 function pinClass<T>(c: Column<T>, withCheck: boolean): string | false {
   if (c.pin === "left") return cn(withCheck ? "left-10" : "left-0", "shadow-[inset_-1px_0_0_var(--border)]");
@@ -137,10 +137,11 @@ export function DataTable<T>(p: DataTableProps<T>) {
   return (
     <div data-slot="data-table" className="flex min-h-0 min-w-0 flex-col gap-3 lg:shrink!">
       {/* Bảng cuộn bên trong (cả ngang khi chật), đầu cột dính; thanh phân trang luôn ngay dưới. */}
-      <div className="min-h-0 min-w-0 overflow-auto border-y [&>[data-slot=table-container]]:overflow-visible">
+      <div className="min-h-0 min-w-0 overflow-auto border-y bg-card [&>[data-slot=table-container]]:overflow-visible">
         <Table className="table-fixed">
-          <TableHeader className="sticky top-0 z-10 bg-page">
-            <TableRow className="h-row bg-muted/50 hover:bg-transparent">
+          <TableHeader className="sticky top-0 z-10 bg-card">
+            {/* Đầu bảng thấp hơn dòng, nền xám trên thân bảng trắng, chữ nhỏ xám: nhìn là biết tên cột (chủ shop 18/12). */}
+            <TableRow className="h-9 bg-secondary hover:bg-transparent *:text-small *:text-muted-foreground">
               {selection !== undefined && (
                 <TableHead className={cn("w-10 pl-3", columns[0]?.pin === "left" && cn(PIN_HEAD, "left-0"))}>
                   <Checkbox

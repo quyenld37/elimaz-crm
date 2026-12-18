@@ -29,6 +29,25 @@ export const CASES: Record<string, Case> = {
       await p.getByRole("alertdialog").waitFor();
     },
   },
+  // Lô 2: form thêm/sửa, hộp thoại (FormsDemo), kết quả từng phần và hủy đơn có lý do (OrdersDemo).
+  "don-ketqua": { q: "man=don&hop=ketqua" },
+  "don-huy": { q: "man=don&mo=o2&hop=huy" },
+  "form-bang": { q: "man=form" },
+  "form-sua": { q: "man=form&mo=SP-2401&tt=sua" },
+  "form-loi": { q: "man=form&mo=SP-2401&tt=loi" },
+  "form-luu": { q: "man=form&mo=SP-2401&tt=luu" },
+  "form-ghi-chu": {
+    q: "man=form&mo=SP-2401&hop=ghi-chu",
+    steps: async (p) => {
+      // Hỏi mở sẵn cạnh nút xóa ghi chú đầu: cuộn nút vào giữa khung để thấy cả nút lẫn câu hỏi.
+      await p.getByRole("button", { name: "Xóa ghi chú" }).first().scrollIntoViewIfNeeded();
+      await p.getByRole("alertdialog", { name: "Xóa ghi chú này?" }).waitFor();
+    },
+  },
+  "form-xoa": { q: "man=form&mo=SP-2401&hop=xoa" },
+  "form-ncc": { q: "man=form&hop=ncc" },
+  "form-ncc-loi": { q: "man=form&hop=ncc-loi" },
+  "form-gia": { q: "man=form&hop=gia" },
   manh: { q: "man=manh" },
   kho: { q: "man=kho" },
   "kho-cuon": {

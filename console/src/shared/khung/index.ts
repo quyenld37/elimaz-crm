@@ -23,6 +23,21 @@ export { DataTable } from "./data-table";
 export type { Column, DataTableProps, Selection, TableState } from "./data-table";
 /** Định dạng: tiền đồng, số đếm, ngày giờ múi Việt Nam, SĐT che giữa. */
 export { formatCount, formatDate, formatDateTime, formatMoney, maskPhone } from "./format";
+/** Form dài trong khung phải: thanh Lưu dính đầu (Ctrl/⌘ S), khối "Chưa lưu được: N lỗi cần sửa". */
+export { ErrorSummary, FormBar } from "./form";
+export type { FormBarProps, FormError } from "./form";
+/** Hộp thoại: form ngắn trong hộp, hỏi lại cạnh nút, hỏi lại giữa màn (lý do, gõ xác nhận), xem trước sửa nhiều, kết quả. */
+export { BulkPreview, BulkResult, ConfirmDialog, ConfirmPopover, FormDialog } from "./dialogs";
+export type {
+  BulkChange,
+  BulkItem,
+  BulkPreviewProps,
+  BulkResultProps,
+  BulkSkip,
+  ConfirmDialogProps,
+  ConfirmPopoverProps,
+  FormDialogProps,
+} from "./dialogs";
 /** Khung danh sách – chi tiết trong một trang: ?mo=, ↑ ↓, Esc, hỏi Lưu · Bỏ · Ở lại, điện thoại phủ kín màn. */
 export { ActiveRow, BulkBar, ListDetail, NEW_ID, OpenRow, RowOpen, useIsNarrow, useOpenParam } from "./list-detail";
 export type { ListDetailProps } from "./list-detail";

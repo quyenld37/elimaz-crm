@@ -90,6 +90,9 @@
 - **Chủ shop chốt 18/12 (sau lô 1):** tất cả các màn dùng khung mới (component shadcn qua `console/src/shared/khung`);
   bộ cũ `src/ui` coi như đã bỏ: không sửa, không thêm, không dùng cho việc mới; chỉ để màn đang chạy không vỡ tới khi
   chuyển xong, rồi xóa hẳn ở bước 5.
+- **Chủ shop OK 18/12:** bước 4 chuyển danh sách màn thật và API giả sinh từ `openapi.yaml` của `qa/check-ui.ts` (Task 634)
+  sang máy dò vỡ `qa/do-vo.ts` để dò cả màn thật, rồi xóa `check-ui.ts`. Màn mẫu `mau1812` là đồ mới, không xóa ở bước 5;
+  giữ hay bỏ sau bước 4 do chủ shop quyết.
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng

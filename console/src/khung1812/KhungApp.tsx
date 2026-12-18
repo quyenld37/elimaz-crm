@@ -1,4 +1,5 @@
-// Trang khung dùng chung (Task 716): khung-1812.html?man=manh|don|kho|lendon|tong&tt=…; man=don thêm ct, luu, quyen, mo
+// Trang khung dùng chung (Task 716): khung-1812.html?man=manh|don|kho|form|lendon|tong&tt=…; man=form, don thêm hop
+// (lô 2, xem FormsDemo, OrdersDemo); man=don thêm ct, luu, quyen, mo
 // (xem OrdersDemo). Vỏ app thật của giao diện mới bọc mọi màn; menu là menu giả đủ 14 mục.
 import {
   Banknote,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AppShell, type NavItem } from "../shared/khung";
+import { FormsDemo } from "./FormsDemo";
 import { KhoDemo } from "./KhoDemo";
 import { LenDon } from "./LenDon";
 import { OrdersDemo } from "./OrdersDemo";
@@ -38,7 +40,7 @@ const NAV: NavItem[][] = [
     { key: "chat", label: "Chat", icon: MessageCircle, href: "#", count: 1284 },
   ],
   [
-    { key: "sp", label: "Sản phẩm", icon: Shirt, href: "#" },
+    { key: "form", label: "Sản phẩm", icon: Shirt, href: link("form") },
     { key: "kho", label: "Kho", icon: Warehouse, href: link("kho") },
     { key: "km", label: "Khuyến mãi", icon: Percent, href: "#" },
     { key: "vc", label: "Vận chuyển", icon: Truck, href: "#" },
@@ -62,6 +64,7 @@ const PHONE_NAV: NavItem[] = [
 ];
 
 const TITLE: Record<string, string> = {
+  form: "Sản phẩm",
   kho: "Kho",
   don: "Đơn hàng",
   lendon: "Lên đơn",
@@ -89,10 +92,18 @@ export function KhungApp() {
     >
       {man === "manh" && <Pieces />}
       {man === "kho" && <KhoDemo />}
+      {man === "form" && <FormsDemo tt={tt} hop={q.get("hop")} />}
       {man === "lendon" && <LenDon tt={tt} />}
       {man === "tong" && <TongQuan tt={tt} />}
       {man === "don" && (
-        <OrdersDemo tt={tt} du={q.get("du")} ct={q.get("ct")} luu={q.get("luu")} quyen={q.get("quyen")} />
+        <OrdersDemo
+          tt={tt}
+          du={q.get("du")}
+          ct={q.get("ct")}
+          luu={q.get("luu")}
+          quyen={q.get("quyen")}
+          hop={q.get("hop")}
+        />
       )}
     </AppShell>
   );

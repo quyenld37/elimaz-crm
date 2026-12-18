@@ -13,7 +13,19 @@ import { startDevServer } from "./qaPage.ts";
 const out = process.argv[2] ?? "anh-khung";
 const port = Number(process.env.CRM_QA_PORT ?? "5163");
 /** Màn chính chụp thêm ở 1280, 1024, 768 (chủ shop 18/12: màn nhỏ hơn có đẹp, có vỡ không). */
-const AT_SMALL = new Set(["don-bang", "don-mo", "lendon", "tong", "manh", "kho", "kho-cuon"]);
+const AT_SMALL = new Set([
+  "don-bang",
+  "don-mo",
+  "lendon",
+  "tong",
+  "manh",
+  "kho",
+  "kho-cuon",
+  "form-sua",
+  "form-loi",
+  "form-gia",
+  "don-ketqua",
+]);
 const HEIGHT: Record<number, number> = { 390: 844, 768: 1024, 1024: 768, 1280: 800, 1512: 767 };
 
 const server = await startDevServer(port);

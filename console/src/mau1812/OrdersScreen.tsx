@@ -227,14 +227,21 @@ function OrderTable({
         "hidden md:block",
         huong === "b" ? "overflow-hidden rounded-xl border bg-card" : "border-y",
         // C: bảng cuộn bên trong khung màn, đầu cột dính (chủ shop 18/12, Task 716).
-        huong === "c" && "min-h-0 overflow-auto md:shrink! [&>[data-slot=table-container]]:overflow-visible",
+        huong === "c" && "min-h-0 overflow-auto bg-card md:shrink! [&>[data-slot=table-container]]:overflow-visible",
       )}
     >
       <Table className="table-fixed">
         <TableHeader
-          className={cn(huong === "a" ? "bg-muted/60" : huong === "c" ? "sticky top-0 z-10 bg-page" : "bg-muted/50")}
+          className={cn(huong === "a" ? "bg-muted/60" : huong === "c" ? "sticky top-0 z-10 bg-card" : "bg-muted/50")}
         >
-          <TableRow className={cn(row, "hover:bg-transparent", huong === "c" && "bg-muted/50")}>
+          {/* C: đầu bảng thấp 36px, nền xám trên thân bảng trắng, chữ 13px xám để khác dòng dữ liệu (chủ shop 18/12, Task 716). */}
+          <TableRow
+            className={cn(
+              huong === "c"
+                ? "h-9 bg-secondary hover:bg-transparent *:text-small *:text-muted-foreground"
+                : cn(row, "hover:bg-transparent"),
+            )}
+          >
             <TableHead className="w-10 pl-3">
               <Checkbox aria-label="Chọn trang này" checked={sel.size > 0 ? "indeterminate" : false} />
             </TableHead>

@@ -28,8 +28,10 @@ import { cn } from "cn";
 import { LABEL_TEXT } from "../screens/don/labels";
 import {
   BulkBar,
+  BulkResult,
   Clamp,
   Code,
+  ConfirmDialog,
   DataTable,
   ErrorBlock,
   FilterBar,
@@ -147,9 +149,13 @@ export interface DemoParams {
   ct: string | null;
   luu: string | null;
   quyen: string | null;
+  /** Lô 2: "ketqua" kết quả xác nhận 20 đơn (17 xong, 2 chưa được, 1 chưa rõ); "huy" hộp hủy đơn có ô lý do. */
+  hop?: string | null;
 }
 
-export function OrdersDemo({ tt, du, ct, luu, quyen }: DemoParams) {
+export function OrdersDemo({ tt, du, ct, luu, quyen, hop = null }: DemoParams) {
+  const [result, setResult] = useState(hop === "ketqua");
+  const [cancel, setCancel] = useState(hop === "huy");
   const [openId, setOpen] = useOpenParam();
   const [size, setSize] = usePageSize("khung-don");
   const [page, setPage] = useState(0);
@@ -191,6 +197,40 @@ export function OrdersDemo({ tt, du, ct, luu, quyen }: DemoParams) {
       </Button>
     </BulkBar>
   );
+  const bulkResult = result && (
+    <BulkResult
+      done="Đã xác nhận"
+      noun="đơn"
+      doneCount={17}
+      failed={[
+        { id: "o4", code: "DH2412-00874", reason: "Đơn đã bị khách hủy lúc 14:01, trước khi xác nhận." },
+        {
+          id: "o7",
+          code: "DH2412-00877",
+          reason: "Hết hàng: Đầm suông công sở cổ vuông · Be sữa · M còn 0, đơn cần 2.",
+        },
+      ]}
+      pending={[{ id: "o9", code: "DH2412-00879" }]}
+      onOpen={setOpen}
+      onClose={() => {
+        setResult(false);
+      }}
+    />
+  );
+  const cancelDialog = (
+    <ConfirmDialog
+      open={cancel}
+      onOpenChange={setCancel}
+      title="Hủy đơn DH2412-00871?"
+      text="Hàng giữ cho đơn được trả về kho. Khách đã chuyển khoản 30% thì cần hoàn tiền ở màn Đối soát."
+      confirmLabel="Hủy đơn"
+      cancelLabel="Không hủy"
+      reason={{ label: "Lý do hủy", placeholder: "Vd. khách đổi ý, hết hàng, trùng đơn…", required: true }}
+      onConfirm={() => {
+        setCancel(false);
+      }}
+    />
+  );
 
   const pager = {
     page,
@@ -205,36 +245,126 @@ export function OrdersDemo({ tt, du, ct, luu, quyen }: DemoParams) {
   };
 
   return (
-    <ListDetail
-      rows={rows}
-      rowId={(o) => o.id}
-      openId={openId}
-      onOpen={(id) => {
-        setDirty(false);
-        setOpen(id);
-      }}
-      noun="Đơn"
-      dirty={dirty}
-      onSave={async () => {
-        await new Promise((r) => setTimeout(r, 600));
-        if (luu === "loi") return false;
-        setDirty(false);
-        return true;
-      }}
-      wide={
-        <>
-          <PageHeader
-            title="Đơn hàng"
-            actions={
-              <>
-                {canExport && (
-                  <Button variant="outline" className="max-md:hidden">
-                    <Download />
-                    Xuất Excel
-                  </Button>
-                )}
+    <>
+      <ListDetail
+        rows={rows}
+        rowId={(o) => o.id}
+        openId={openId}
+        onOpen={(id) => {
+          setDirty(false);
+          setOpen(id);
+        }}
+        noun="Đơn"
+        dirty={dirty}
+        onSave={async () => {
+          await new Promise((r) => setTimeout(r, 600));
+          if (luu === "loi") return false;
+          setDirty(false);
+          return true;
+        }}
+        wide={
+          <>
+            <PageHeader
+              title="Đơn hàng"
+              actions={
+                <>
+                  {canExport && (
+                    <Button variant="outline" className="max-md:hidden">
+                      <Download />
+                      Xuất Excel
+                    </Button>
+                  )}
+                  {canExport && (
+                    <Button
+                      onClick={() => {
+                        setOpen("moi");
+                      }}
+                    >
+                      <Plus />
+                      Tạo đơn
+                    </Button>
+                  )}
+                </>
+              }
+            />
+            <div className="min-w-0 overflow-x-auto">
+              <Tabs value="all">
+                <TabsList variant="line">
+                  {TABS.map((t) => (
+                    <TabsTrigger key={t.key} value={t.key} className="gap-1.5 px-2.5">
+                      {t.label}
+                      <Num
+                        value={t.n}
+                        className={cn("text-xs", t.key === "all" ? "text-primary" : "text-muted-foreground")}
+                      />
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+            <FilterBar>
+              <InputGroup className="w-full md:w-64 xl:w-80">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput aria-label="Tìm đơn" placeholder="Mã đơn, tên khách, SĐT, mã vận đơn" />
+              </InputGroup>
+              <Select defaultValue="all">
+                <SelectTrigger className="w-40 max-md:hidden" aria-label="Kênh">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Mọi kênh</SelectItem>
+                  <SelectItem value="tiktok">TikTok Shop</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select defaultValue="all">
+                <SelectTrigger className="w-52 max-md:hidden" aria-label="Thanh toán">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Mọi cách thanh toán</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="outline" className="max-md:hidden">
+                <CalendarDays />
+                30 ngày qua
+              </Button>
+              <Button variant="ghost" className="max-md:hidden">
+                <ListFilter />
+                Thêm lọc
+              </Button>
+              <Button variant="outline" className="md:hidden">
+                <ListFilter />
+                Lọc
+              </Button>
+            </FilterBar>
+            {bulk}
+            {bulkResult}
+            <DataTable
+              columns={COLUMNS}
+              rows={rows}
+              rowId={(o) => o.id}
+              noun="đơn"
+              state={state}
+              requestId="7f3a-91c2"
+              onRetry={() => undefined}
+              selection={{ selected: sel, onChange: setSel }}
+              rowLabel={(o) => `Chọn ${o.code}`}
+              empty={{ title: "Không có đơn nào khớp bộ lọc", text: "Thử bỏ bớt bộ lọc hoặc đổi khoảng ngày." }}
+              card={(o, check) => <OrderCard o={o} check={check} />}
+              pager={pager}
+            />
+          </>
+        }
+        compactHead={
+          <>
+            <div className="flex shrink-0 flex-col gap-2 border-b p-3">
+              <div className="flex items-center gap-2">
+                <h1 className="flex-1 text-lg font-semibold max-md:sr-only">Đơn hàng</h1>
                 {canExport && (
                   <Button
+                    size="sm"
                     onClick={() => {
                       setOpen("moi");
                     }}
@@ -243,205 +373,119 @@ export function OrdersDemo({ tt, du, ct, luu, quyen }: DemoParams) {
                     Tạo đơn
                   </Button>
                 )}
-              </>
-            }
-          />
-          <div className="min-w-0 overflow-x-auto">
-            <Tabs value="all">
-              <TabsList variant="line">
-                {TABS.map((t) => (
-                  <TabsTrigger key={t.key} value={t.key} className="gap-1.5 px-2.5">
-                    {t.label}
-                    <Num
-                      value={t.n}
-                      className={cn("text-xs", t.key === "all" ? "text-primary" : "text-muted-foreground")}
-                    />
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-          <FilterBar>
-            <InputGroup className="w-full md:w-64 xl:w-80">
-              <InputGroupAddon>
-                <Search />
-              </InputGroupAddon>
-              <InputGroupInput aria-label="Tìm đơn" placeholder="Mã đơn, tên khách, SĐT, mã vận đơn" />
-            </InputGroup>
-            <Select defaultValue="all">
-              <SelectTrigger className="w-40 max-md:hidden" aria-label="Kênh">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Mọi kênh</SelectItem>
-                <SelectItem value="tiktok">TikTok Shop</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select defaultValue="all">
-              <SelectTrigger className="w-52 max-md:hidden" aria-label="Thanh toán">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Mọi cách thanh toán</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline" className="max-md:hidden">
-              <CalendarDays />
-              30 ngày qua
-            </Button>
-            <Button variant="ghost" className="max-md:hidden">
-              <ListFilter />
-              Thêm lọc
-            </Button>
-            <Button variant="outline" className="md:hidden">
-              <ListFilter />
-              Lọc
-            </Button>
-          </FilterBar>
-          {bulk}
-          <DataTable
-            columns={COLUMNS}
-            rows={rows}
-            rowId={(o) => o.id}
-            noun="đơn"
-            state={state}
-            requestId="7f3a-91c2"
-            onRetry={() => undefined}
-            selection={{ selected: sel, onChange: setSel }}
-            rowLabel={(o) => `Chọn ${o.code}`}
-            empty={{ title: "Không có đơn nào khớp bộ lọc", text: "Thử bỏ bớt bộ lọc hoặc đổi khoảng ngày." }}
-            card={(o, check) => <OrderCard o={o} check={check} />}
-            pager={pager}
-          />
-        </>
-      }
-      compactHead={
-        <>
-          <div className="flex shrink-0 flex-col gap-2 border-b p-3">
-            <div className="flex items-center gap-2">
-              <h1 className="flex-1 text-lg font-semibold max-md:sr-only">Đơn hàng</h1>
-              {canExport && (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setOpen("moi");
-                  }}
-                >
-                  <Plus />
-                  Tạo đơn
+              </div>
+              <InputGroup className="h-ctl">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput aria-label="Tìm đơn" placeholder="Mã đơn, khách, SĐT" />
+              </InputGroup>
+              <div className="flex items-center gap-2">
+                <Select defaultValue="all">
+                  <SelectTrigger size="sm" className="min-w-0 flex-1" aria-label="Trạng thái">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TABS.map((t) => (
+                      <SelectItem key={t.key} value={t.key}>
+                        {t.label} · {formatCount(t.n)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="sm">
+                  <ListFilter />
+                  Lọc
                 </Button>
-              )}
-            </div>
-            <InputGroup className="h-ctl">
-              <InputGroupAddon>
-                <Search />
-              </InputGroupAddon>
-              <InputGroupInput aria-label="Tìm đơn" placeholder="Mã đơn, khách, SĐT" />
-            </InputGroup>
-            <div className="flex items-center gap-2">
-              <Select defaultValue="all">
-                <SelectTrigger size="sm" className="min-w-0 flex-1" aria-label="Trạng thái">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TABS.map((t) => (
-                    <SelectItem key={t.key} value={t.key}>
-                      {t.label} · {formatCount(t.n)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="sm">
-                <ListFilter />
-                Lọc
-              </Button>
-            </div>
-          </div>
-          {sel.size > 0 && (
-            <div className="flex shrink-0 items-center gap-2 border-b bg-primary-soft px-3 py-2 text-sm">
-              <span className="font-medium whitespace-nowrap">Đã chọn {sel.size} đơn</span>
-              <Button size="xs" className="ml-auto" disabled={canConfirm === 0}>
-                Xác nhận {canConfirm} đơn
-              </Button>
-              <Button size="icon-xs" variant="ghost" aria-label="Bỏ chọn" onClick={clear}>
-                <X />
-              </Button>
-            </div>
-          )}
-        </>
-      }
-      compactRow={(o) => {
-        const on = sel.has(o.id);
-        return (
-          <div className={cn("flex min-w-0 gap-2.5 px-3 py-2.5 text-sm", on && "bg-muted/60")}>
-            <Checkbox
-              className="mt-0.5"
-              checked={on}
-              aria-label={`Chọn ${o.code}`}
-              onCheckedChange={() => {
-                const n = new Set(sel);
-                if (n.has(o.id)) n.delete(o.id);
-                else n.add(o.id);
-                setSel(n);
-              }}
-            />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex min-w-0 items-center gap-2">
-                <OneLine text={o.customer} className="font-medium" />
-                <Money value={o.total} className="ml-auto font-medium" />
-              </div>
-              <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                <Code className="shrink-0">{o.code}</Code>
-                <span>·</span>
-                <OneLine text={timeOf(o)} />
-                <span className="ml-auto">
-                  <Status o={o} />
-                </span>
               </div>
             </div>
+            {sel.size > 0 && (
+              <div className="flex shrink-0 items-center gap-2 border-b bg-primary-soft px-3 py-2 text-sm">
+                <span className="font-medium whitespace-nowrap">Đã chọn {sel.size} đơn</span>
+                <Button size="xs" className="ml-auto" disabled={canConfirm === 0}>
+                  Xác nhận {canConfirm} đơn
+                </Button>
+                <Button size="icon-xs" variant="ghost" aria-label="Bỏ chọn" onClick={clear}>
+                  <X />
+                </Button>
+              </div>
+            )}
+          </>
+        }
+        compactRow={(o) => {
+          const on = sel.has(o.id);
+          return (
+            <div className={cn("flex min-w-0 gap-2.5 px-3 py-2.5 text-sm", on && "bg-muted/60")}>
+              <Checkbox
+                className="mt-0.5"
+                checked={on}
+                aria-label={`Chọn ${o.code}`}
+                onCheckedChange={() => {
+                  const n = new Set(sel);
+                  if (n.has(o.id)) n.delete(o.id);
+                  else n.add(o.id);
+                  setSel(n);
+                }}
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <OneLine text={o.customer} className="font-medium" />
+                  <Money value={o.total} className="ml-auto font-medium" />
+                </div>
+                <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                  <Code className="shrink-0">{o.code}</Code>
+                  <span>·</span>
+                  <OneLine text={timeOf(o)} />
+                  <span className="ml-auto">
+                    <Status o={o} />
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        }}
+        compactFoot={
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
+            <span className="font-mono tabular-nums">
+              {String(page * size + 1)}–{String(page * size + rows.length)} / {String(total)}
+            </span>
+            <span className="flex gap-1">
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={page === 0}
+                onClick={() => {
+                  setPage(page - 1);
+                }}
+              >
+                Trước
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!pager.hasNext}
+                onClick={() => {
+                  setPage(page + 1);
+                }}
+              >
+                Sau
+              </Button>
+            </span>
           </div>
-        );
-      }}
-      compactFoot={
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
-          <span className="font-mono tabular-nums">
-            {String(page * size + 1)}–{String(page * size + rows.length)} / {String(total)}
-          </span>
-          <span className="flex gap-1">
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={page === 0}
-              onClick={() => {
-                setPage(page - 1);
-              }}
-            >
-              Trước
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={!pager.hasNext}
-              onClick={() => {
-                setPage(page + 1);
-              }}
-            >
-              Sau
-            </Button>
-          </span>
-        </div>
-      }
-      detail={(id, o) =>
-        ct === "tai" ? (
-          <DetailLoading />
-        ) : ct === "loi" || o === undefined ? (
-          <ErrorBlock what={`đơn ${id}`} requestId="b21c-0e44" onRetry={() => undefined} />
-        ) : (
-          <OrderDetail o={o} onDirty={setDirty} canExport={canExport} />
-        )
-      }
-      create={<CreateForm onDirty={setDirty} />}
-    />
+        }
+        detail={(id, o) =>
+          ct === "tai" ? (
+            <DetailLoading />
+          ) : ct === "loi" || o === undefined ? (
+            <ErrorBlock what={`đơn ${id}`} requestId="b21c-0e44" onRetry={() => undefined} />
+          ) : (
+            <OrderDetail o={o} onDirty={setDirty} canExport={canExport} />
+          )
+        }
+        create={<CreateForm onDirty={setDirty} />}
+      />
+      {cancelDialog}
+    </>
   );
 }
 
