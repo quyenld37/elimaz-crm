@@ -42,6 +42,13 @@
 1. **Chọn kiểu dáng** (ước 1–2 ngày): 3 hướng (Sổ cái · Cửa hàng ấm · Bàn làm việc) trên cùng 3 màn mẫu (danh sách Đơn, hồ sơ Khách, form Sản phẩm), dữ liệu giả khó (tên dài, trống, nhiều dòng, lỗi), ảnh 1512×767 và 390×844. Chủ shop chọn hoặc ghép.
 2. **Chốt khung màn** (ước 3–4 ngày): 6 khung dùng chung (Danh sách · Xem nhanh · Trang chi tiết · Form thêm/sửa · Màn chia đôi · Cài đặt) + Tổng quan/báo cáo; mỗi khung có đang tải, trống, lỗi. Luật khi nào dùng hộp / ngăn bên / trang riêng; đổi hành vi so với hiện tại thì hỏi từng mục.
 3. **Khóa** (ước 1–2 ngày): lint (màn chỉ ghép từ khung, cấm giá trị Tailwind tùy ý và màu ngoài theme, cấm nhập CSS cũ); test so ảnh Playwright trên GitHub, ảnh chuẩn chỉ cập nhật khi chủ shop OK; `impeccable detect` trong CI; luật mới viết ngắn từ chính khung code.
+   **Máy dò vỡ** (chủ shop OK 18/12): mỗi màn × mỗi trạng thái, chạy với dữ liệu giả khó, trên GitHub (Chromium, không WebKit).
+   Máy tính 1280, 1512, 1920 kiểm kỹ: không thanh cuộn ngang, không chữ bị cắt ngoài chỗ cố ý "…" (đánh dấu `data-cat-chu`),
+   không phần tử đè nhau. Điện thoại 390 chỉ kiểm: không thanh cuộn ngang, không đè chữ. Lỗi thì CI đỏ kèm ảnh khoanh chỗ vỡ.
+   - Được: bắt tự động lỗi tràn, cắt, đè ở mọi màn mỗi lần sửa (18/12 có 3 lỗi loại này chỉ thấy khi xem ảnh).
+   - Mất: có lúc báo nhầm, phải đánh dấu chỗ cố ý cắt; chỉ dò "vỡ", không dò "xấu" (đẹp vẫn do chủ shop duyệt).
+   - Tốn: dựng một lần ước 1 ngày; mỗi lần chạy thêm ước 3–5 phút máy GitHub (ước, chưa đo).
+   - Cách khác: chỉ dựa vào mắt xem ảnh (rẻ, nhưng 18/12 cho thấy sót); thêm WebKit/360/768 (chủ shop bỏ: CRM ưu tiên máy tính).
 4. **Chuyển từng module** (ước 1,5–2 tuần): 14 menu lần lượt, mỗi module một trang ảnh mọi màn cho chủ shop duyệt; tối đa 2 phiên, mỗi phiên một module.
 5. **Dọn và deploy** (ước 1 ngày): xóa CSS, component cũ (lint đỏ nếu còn), gộp một lần, deploy một lần.
 
