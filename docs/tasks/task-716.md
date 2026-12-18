@@ -92,6 +92,14 @@ Yêu cầu: `docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md` (bước 2, lô 1). L
   - `components.json` khai `tailwind.css: src/theme.css` (theme cũ): `npx shadcn add` sau này ghi biến CSS vào theme cũ
     thay vì `src/shared/khung/theme.css`.
   - Câu báo của các luật lint cũ (`<table>`, `<dialog>`, lớp `btn` viết tay) còn bảo "Dùng thành phần của src/ui".
+- `ci-task.sh` lần 1 (run 50297238807) đỏ ở jscpd, 13 đoạn trùng mới:
+  - 4 đoạn trùng trong mã mới, đã gộp: `runAuditIn`, `isFinding` dùng chung trong `qa/audit.ts` cho `check-ui.ts` và
+    `do-vo.ts`; `textRanges` trong `auditDom`; hàm `stickyOver` trong `audit.test.ts`; `expectBothLocked` trong `pager.test.tsx`.
+  - 9 đoạn khung mới giống màn mẫu `mau1812` (khung lấy từ mẫu, cố ý) và `src/ui/useIsPhone.ts` (luật cấm khung nhập bộ cũ).
+    Chủ shop chốt 18/12: `.jscpd.json` bỏ qua `console/src/mau1812/**`, `console/src/ui/**` (đều không sửa nữa); bỏ hai
+    dòng này khi xóa hai thư mục ở bước 5. Được: CI xanh, đúng thực tế. Mất: trùng bên trong hai thư mục đó không bị dò
+    (chúng đóng băng). Tốn: 2 dòng cấu hình. Cách khác: ghi 9 đoạn vào `jscpd-baseline.json` (vị trí dòng đổi là báo lại);
+    màn mẫu nhập từ khung (bộ so mẫu mất tác dụng); xóa hai thư mục ngay (14 màn đang chạy vỡ).
 
 ## Reviewer
 
@@ -100,3 +108,4 @@ Kết luận: ĐẠT (agent reviewer, Sonnet, lần 2, 18/12/2026).
 - Lần 1: CẦN SỬA. `rangeText` ra "51–50 đơn" khi sang trang sau mà chưa có dòng (đang tải, lỗi, trang cuối rỗng). Đã sửa: "Trang N · 0 đơn", đang tải hiện "Đang tải…"; thêm 2 test (thấy đỏ trước khi sửa). Ghi chú không bắt buộc chép vào "Việc phát hiện thêm"; sửa chữ bảng bằng chứng (pager 8 test, audit describe che 1 test) và chú thích `do-vo.yml`.
 - Lần 2: ĐẠT, không còn phát hiện phải sửa.
 - Luật lint `crm/khong-dung-bo-cu` (commit sau lô 1): ĐẠT (agent reviewer, Sonnet, 18/12). Ghi chú không bắt buộc: chưa bắt `import()` động, `require`, `vi.mock` (khung hiện không có); thêm `ImportExpression` nếu cần chặn kín.
+- Gộp đoạn trùng jscpd và bỏ qua `mau1812`, `src/ui` (commit thứ ba): ĐẠT (agent reviewer, Sonnet, 18/12), không phát hiện phải sửa.

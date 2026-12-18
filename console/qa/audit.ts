@@ -222,13 +222,19 @@ export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[
     }
     return null;
   };
+  /** Range của từng nút chữ có nội dung nằm ngay trong `el`. */
+  const textRanges = (el: Element): Range[] =>
+    Array.from(el.childNodes)
+      .filter((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "")
+      .map((n) => {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        return range;
+      });
   const rangeRight = (el: Element): number | null => {
     if (typeof Range.prototype.getBoundingClientRect !== "function") return null;
     let right: number | null = null;
-    for (const n of Array.from(el.childNodes)) {
-      if (n.nodeType !== Node.TEXT_NODE || (n.textContent ?? "").trim() === "") continue;
-      const range = document.createRange();
-      range.selectNodeContents(n);
+    for (const range of textRanges(el)) {
       const b = range.getBoundingClientRect();
       if (b.width > 0) right = Math.max(right ?? b.right, b.right);
     }
@@ -299,10 +305,7 @@ export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[
     for (const el of all) {
       if (el.closest('svg, [inert], [aria-hidden="true"]') !== null || ownText(el) === "" || !visible(el)) continue;
       const clip = clipOf(el);
-      for (const n of Array.from(el.childNodes)) {
-        if (n.nodeType !== Node.TEXT_NODE || (n.textContent ?? "").trim() === "") continue;
-        const range = document.createRange();
-        range.selectNodeContents(n);
+      for (const range of textRanges(el)) {
         for (const q of Array.from(range.getClientRects())) {
           const l = Math.max(q.left, clip?.left ?? -Infinity, 0);
           const t = Math.max(q.top, clip?.top ?? -Infinity, 0);
@@ -490,4 +493,19 @@ export function collectTokens(fontSizes: number[]): AuditTokens {
   }
   probe.remove();
   return { colors: [...colors].sort(), radii: [...radii].sort((a, b) => a - b), fontSizes };
+}
+
+/** Kết quả trả về từ trang có đúng dạng Finding không. */
+export function isFinding(v: unknown): v is Finding {
+  return typeof v === "object" && v !== null && "kind" in v && "where" in v && "detail" in v;
+}
+
+/** Chạy auditDom trong trang (Playwright): gửi mã nguồn của hàm (tự chứa) kèm tham số dạng JSON. */
+export async function runAuditIn(
+  page: { evaluate: (expr: string) => Promise<unknown> },
+  tokens: AuditTokens,
+  opts: AuditOptions,
+): Promise<Finding[]> {
+  const found = await page.evaluate(`(${auditDom.toString()})(${JSON.stringify(tokens)}, ${JSON.stringify(opts)})`);
+  return Array.isArray(found) ? found.filter(isFinding) : [];
 }

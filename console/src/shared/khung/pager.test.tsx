@@ -46,12 +46,18 @@ describe("rangeText: trang sau mà chưa có dòng (reviewer Task 716)", () => {
   });
 });
 
+/** Cả ‹ và › đều khóa. */
+function expectBothLocked() {
+  for (const name of ["Trang trước", "Trang sau"]) {
+    expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
+  }
+}
+
 describe("Pager", () => {
   it("luôn hiện cả khi chỉ một trang; ‹ khóa ở trang đầu, › khóa khi hết trang", () => {
     render(<Pager {...base} rowsOnPage={3} hasNext={false} total={3} />);
     expect(screen.getByText("1–3 / 3 đơn")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Trang trước" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Trang sau" }).hasAttribute("disabled")).toBe(true);
+    expectBothLocked();
   });
 
   it("bấm › gọi trang kế; đang tải thì khóa cả hai nút", () => {
@@ -62,8 +68,7 @@ describe("Pager", () => {
     });
     expect(onPage).toHaveBeenCalledWith(2);
     rerender(<Pager {...base} page={1} busy />);
-    expect(screen.getByRole("button", { name: "Trang trước" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Trang sau" }).hasAttribute("disabled")).toBe(true);
+    expectBothLocked();
   });
 });
 

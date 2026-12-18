@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page, type Route } from "@playwright/test";
 import { createServer, type ViteDevServer } from "vite";
-import { auditDom, collectTokens, type AuditTokens, type Finding } from "./audit.ts";
+import { collectTokens, runAuditIn, type AuditTokens, type Finding } from "./audit.ts";
 import { QA_HOST, loadSpec, routeFakeApi } from "./fakeApi.ts";
 import { DEFAULT_PROFILES, PROFILES, PROFILE_NAMES, isProfileName, type ProfileName } from "./hardData.ts";
 import { listRoutes, selectRoutes, type QaRoute } from "./routes.ts";
@@ -128,16 +128,8 @@ async function settle(page: Page, hits: () => { n: number; last: number }, befor
   );
 }
 
-/** auditDom chạy trong trang: gửi mã nguồn của hàm (tự chứa) kèm tham số dạng JSON. */
-async function runAudit(page: Page, tokens: AuditTokens, phase: "top" | "bottom"): Promise<Finding[]> {
-  const expr = `(${auditDom.toString()})(${JSON.stringify(tokens)}, ${JSON.stringify({ phase })})`;
-  const found: unknown = await page.evaluate(expr);
-  return Array.isArray(found) ? found.filter(isFinding) : [];
-}
-
-function isFinding(v: unknown): v is Finding {
-  return typeof v === "object" && v !== null && "kind" in v && "where" in v && "detail" in v;
-}
+const runAudit = (page: Page, tokens: AuditTokens, phase: "top" | "bottom"): Promise<Finding[]> =>
+  runAuditIn(page, tokens, { phase });
 
 function group(rows: Row[]): string[] {
   const lines: string[] = [];

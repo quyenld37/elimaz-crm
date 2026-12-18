@@ -273,24 +273,23 @@ describe("auditDom: cắt chữ có đánh dấu, đè chữ, bóp chữ (Task 7
     expect(kinds(auditDom(TOKENS))).not.toContain("de-chu");
   });
 
-  it("ô ghim (sticky, có nền) của bảng cuộn ngang che chữ cột cuộn qua: là che có chủ ý, không báo đè chữ", () => {
+  /** Ô dính (sticky) đè lên chữ của cột bên cạnh; `style` là kiểu thêm của ô dính. */
+  const stickyOver = (style: string) => {
     html(
-      `<table><tr><td id="ma" style="position: sticky; background-color: rgb(255, 255, 255)">SP-2400-BE</td><td><span id="mau">Hồng phấn nhạt</span></td></tr></table>`,
+      `<table><tr><td id="ma" style="position: sticky;${style}">SP-2400-BE</td><td><span id="mau">Hồng phấn</span></td></tr></table>`,
     );
     document.elementFromPoint = () => byId("ma");
     lineRects.set(byId("ma"), [rect(0, 0, 100, 20)]);
     lineRects.set(byId("mau"), [rect(50, 0, 100, 20)]);
-    expect(kinds(auditDom(TOKENS))).not.toContain("de-chu");
+    return kinds(auditDom(TOKENS));
+  };
+
+  it("ô ghim (sticky, có nền) của bảng cuộn ngang che chữ cột cuộn qua: là che có chủ ý, không báo đè chữ", () => {
+    expect(stickyOver(" background-color: rgb(255, 255, 255)")).not.toContain("de-chu");
   });
 
   it("ô dính (sticky) mà trong suốt vẫn báo đè chữ", () => {
-    html(
-      `<table><tr><td id="ma" style="position: sticky">SP-2400-BE</td><td><span id="mau">Hồng phấn</span></td></tr></table>`,
-    );
-    document.elementFromPoint = () => byId("ma");
-    lineRects.set(byId("ma"), [rect(0, 0, 100, 20)]);
-    lineRects.set(byId("mau"), [rect(50, 0, 100, 20)]);
-    expect(kinds(auditDom(TOKENS))).toContain("de-chu");
+    expect(stickyOver("")).toContain("de-chu");
   });
 
   it("chữ dài trong khung hẹp hơn 4 lần cỡ chữ, rải trên ≥ 3 dòng: báo bóp chữ; khung rộng thì không", () => {

@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
-import { auditDom, type AuditOptions, type AuditTokens, type Finding, type FindingKind } from "./audit.ts";
+import { runAuditIn, type AuditOptions, type Finding, type FindingKind } from "./audit.ts";
 import { CASES, openCase } from "./khungCases.ts";
 import { startDevServer } from "./qaPage.ts";
 
@@ -42,18 +42,9 @@ const NOT_BREAKAGE: readonly FindingKind[] = [
 
 const MARK_CSS = `[data-qa-vo]{outline:3px solid #e5484d!important;outline-offset:1px!important;background-color:rgba(229,72,77,.12)!important}`;
 
-/** auditDom chạy trong trang: gửi mã nguồn của hàm (tự chứa) kèm tham số JSON, như qa/check-ui.ts. */
-async function runAudit(page: Page, opts: AuditOptions): Promise<Finding[]> {
-  const tokens: AuditTokens = { colors: [], radii: [], fontSizes: [] };
-  const found: unknown = await page.evaluate(
-    `(${auditDom.toString()})(${JSON.stringify(tokens)}, ${JSON.stringify(opts)})`,
-  );
-  return Array.isArray(found) ? found.filter(isFinding) : [];
-}
-
-function isFinding(v: unknown): v is Finding {
-  return typeof v === "object" && v !== null && "kind" in v && "where" in v && "detail" in v;
-}
+/** auditDom trong trang, không soát token (luật token để lô khóa lo). */
+const runAudit = (page: Page, opts: AuditOptions): Promise<Finding[]> =>
+  runAuditIn(page, { colors: [], radii: [], fontSizes: [] }, opts);
 
 /** Cuộn hết trang (và khung nội dung cuộn riêng của máy tính) để soát phần tử fixed ở đáy. */
 async function scrollEnd(page: Page) {
