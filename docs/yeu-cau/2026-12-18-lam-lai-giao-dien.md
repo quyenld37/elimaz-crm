@@ -33,6 +33,12 @@
   không dấu cách được ngắt giữa chữ; tiền, mã đơn, SĐT không xuống dòng và chữ số đều cột; nhãn, nút không bị bóp;
   thanh lọc, nút tự xuống hàng khi chật; bảng có độ rộng cột cố định, cột tên co giãn; mọi khối co trong flex có `min-w-0`.
 
+- **Bộ dữ liệu khó bắt buộc cho mọi khung** (chủ shop 18/12: "cover các ca khó, thậm chí nhiều hơn, UI phải đẹp"):
+  tên 120 ký tự có dấu; chuỗi 60 ký tự không dấu cách; tên có emoji; địa chỉ 3 dòng; ghi chú nhiều đoạn;
+  tiền 0 đ, âm (hoàn), 1.234.567.890 đ; số lượng 0 và 99.999; 0 dòng, 1 dòng, 500+ dòng, còn trang sau;
+  sản phẩm 60 biến thể; 10+ nhãn trên một dòng; không có ảnh / ảnh dọc / ảnh ngang; bảng nhiều cột ở 1280;
+  nút bị ẩn vì thiếu quyền (không để lỗ hổng bố cục); đang tải, trống, lỗi, 403, đang lưu, lưu lỗi.
+
 ## Vì sao 6 lần trước hỏng
 1. Mockup vẽ riêng (HTML tay), code viết riêng → chuyển sang code lệch.
 2. Chỉ chốt vài màn mẫu, phiên khác "làm theo" mỗi phiên một kiểu.
