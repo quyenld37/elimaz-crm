@@ -31,7 +31,8 @@
   --muted-foreground: #5b6779;
   --accent: #f1f5f9;
   --accent-foreground: #0f172a;
-  --destructive: #ce2c31;
+  /* Đậm hơn đỏ Radix bậc 11 (#ce2c31) để chữ đỏ trên nền đỏ nhạt của nút Xóa đạt 4,5:1 cả lúc trỏ chuột (chủ shop 18/12). */
+  --destructive: #b8262b;
   --border: #e2e7f1;
   --input: #cbd3e3;
   --ring: #1b3a8a;

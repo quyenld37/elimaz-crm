@@ -66,7 +66,7 @@ describe("FormDialog", () => {
 });
 
 describe("ConfirmPopover", () => {
-  it("mở cạnh nút, focus Không xóa; Xóa gọi onConfirm và đóng", () => {
+  it("mở cạnh nút, hai nút Hủy · Xóa, focus Hủy; Xóa gọi onConfirm và đóng", () => {
     const onConfirm = vi.fn();
     render(
       <ConfirmPopover question="Xóa ghi chú này?" onConfirm={onConfirm}>
@@ -75,20 +75,20 @@ describe("ConfirmPopover", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Xóa ghi chú" }));
     expect(screen.getByRole("alertdialog", { name: "Xóa ghi chú này?" })).toBeTruthy();
-    expect(document.activeElement?.textContent).toBe("Không xóa");
+    expect(document.activeElement?.textContent).toBe("Hủy");
     fireEvent.click(screen.getByRole("button", { name: "Xóa" }));
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("Không xóa: đóng, không gọi onConfirm", () => {
+  it("Hủy: đóng, không gọi onConfirm", () => {
     const onConfirm = vi.fn();
     render(
       <ConfirmPopover question="Xóa?" onConfirm={onConfirm} defaultOpen>
         <Button>Xóa ghi chú</Button>
       </ConfirmPopover>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Không xóa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
@@ -116,21 +116,20 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalledWith("Khách đổi ý");
   });
 
-  it("gõ xác nhận: chỉ mở khi gõ đúng mã; gõ sai báo Chưa khớp; focus ở nút Không", () => {
+  it("hỏi xóa: hai nút Hủy · Xóa; chỉ mở khi gõ đúng mã; gõ sai báo Chưa khớp; focus ở Hủy", () => {
     const onConfirm = vi.fn();
     render(
       <ConfirmDialog
         open
         onOpenChange={vi.fn()}
         title="Xóa sản phẩm SP-2401?"
-        confirmLabel="Xóa sản phẩm"
-        cancelLabel="Không xóa"
+        confirmLabel="Xóa"
         typeToConfirm="SP-2401"
         onConfirm={onConfirm}
       />,
     );
-    expect(document.activeElement?.textContent).toBe("Không xóa");
-    const btn = screen.getByRole("button", { name: "Xóa sản phẩm" });
+    expect(document.activeElement?.textContent).toBe("Hủy");
+    const btn = screen.getByRole("button", { name: "Xóa" });
     const box = screen.getByLabelText(/để xác nhận/u);
     fireEvent.change(box, { target: { value: "SP-240" } });
     expect(screen.getByText("Chưa khớp.")).toBeTruthy();

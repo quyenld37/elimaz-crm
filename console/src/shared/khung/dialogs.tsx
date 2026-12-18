@@ -1,6 +1,6 @@
 // Hộp thoại dùng chung (bước 2 lô 2; giữ cách hoạt động của bộ cũ, chủ shop 18/12):
 // - FormDialog: form tối đa 5 ô trong hộp giữa màn; còn chữ chưa lưu thì ×, Hủy, Esc hỏi "Bỏ thay đổi chưa lưu?".
-// - ConfirmPopover: hỏi lại ngay cạnh nút cho việc xóa nhỏ (ghi chú, nhãn); focus "Không xóa" để Enter lỡ tay không xóa.
+// - ConfirmPopover: hỏi lại ngay cạnh nút cho việc xóa nhỏ (ghi chú, nhãn); hai nút Hủy · Xóa (chủ shop 18/12, mọi hộp hỏi xóa), focus Hủy để Enter lỡ tay không xóa.
 // - ConfirmDialog: việc lớn hay cần lý do (hủy đơn, xóa sản phẩm): hộp giữa màn, có ô lý do, có thể bắt gõ chữ xác nhận.
 // - BulkPreview: xem trước việc đổi nhiều mục, đúng số sẽ đổi và số bỏ qua kèm lý do, trước khi chạy.
 // - BulkResult: kết quả làm nhiều mục: câu tóm tắt, từng mục chưa làm được kèm lý do, mục "chưa rõ kết quả" đếm riêng.
@@ -192,7 +192,7 @@ export function ConfirmPopover(p: ConfirmPopoverProps) {
               setOpen(false);
             }}
           >
-            {p.cancelLabel ?? "Không xóa"}
+            {p.cancelLabel ?? "Hủy"}
           </Button>
           <Button
             size="sm"
@@ -227,7 +227,7 @@ export interface ConfirmDialogProps {
   onConfirm: (reason: string) => void;
 }
 
-/** Hỏi lại giữa màn cho việc lớn, không hoàn tác hay cần lý do. Focus "Không" để Enter lỡ tay không chạy. */
+/** Hỏi lại giữa màn cho việc lớn, không hoàn tác hay cần lý do. Nút hủy mặc định "Hủy" (hỏi xóa: Hủy · Xóa, chủ shop 18/12); focus nút hủy để Enter lỡ tay không chạy. */
 export function ConfirmDialog(p: ConfirmDialogProps) {
   const id = useId();
   const [reason, setReason] = useState("");
@@ -296,7 +296,7 @@ export function ConfirmDialog(p: ConfirmDialogProps) {
         )}
         <AlertDialogFooter>
           <AlertDialogCancel autoFocus disabled={p.busy}>
-            {p.cancelLabel ?? "Không"}
+            {p.cancelLabel ?? "Hủy"}
           </AlertDialogCancel>
           <Button
             variant={p.danger === false ? "default" : "destructive"}

@@ -7,7 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -251,7 +251,9 @@ export function LenDon({ tt }: { tt: string }) {
         </div>
         <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-0 lg:w-80 lg:shrink-0 xl:w-96">
           <Section title="Tổng">
-            <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 text-sm">
+            {/* Không khe giữa hai cột (khoảng cách đặt trong ô số), và hai ô dòng Thu hộ cao bằng nhau (self-stretch), để
+                đường kẻ trên dòng đó liền một mạch, cùng một độ cao. */}
+            <dl className="grid grid-cols-[1fr_auto] items-center gap-y-2 text-sm [&>dd]:pl-4">
               <dt className="text-muted-foreground">Tổng (chưa trừ mã)</dt>
               <dd className="text-right">
                 <Money value={sum} />
@@ -264,14 +266,26 @@ export function LenDon({ tt }: { tt: string }) {
                 <Label htmlFor="ship">Phí ship khách trả</Label>
               </dt>
               <dd>
-                <Input id="ship" placeholder="0" className="w-32 text-right tabular-nums" defaultValue="30.000" />
+                {/* Cùng mép phải với các số khác, có ₫ như ô tiền của form (chủ shop 18/12: ô phí ship bị lệch). */}
+                <InputGroup className="ml-auto h-ctl w-36">
+                  <InputGroupInput
+                    id="ship"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="text-right tabular-nums"
+                    defaultValue="30.000"
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupText>₫</InputGroupText>
+                  </InputGroupAddon>
+                </InputGroup>
               </dd>
               <dt className="text-muted-foreground">Mã giảm giá</dt>
               <dd className="text-right">
                 <Badge variant="secondary">TET2026</Badge>
               </dd>
-              <dt className="border-t pt-2 font-semibold">Thu hộ (COD)</dt>
-              <dd className="border-t pt-2 text-right text-lg font-semibold">
+              <dt className="flex items-center self-stretch border-t pt-2 font-semibold">Thu hộ (COD)</dt>
+              <dd className="self-stretch border-t pt-2 text-right text-lg font-semibold">
                 <Money value={cod} />
               </dd>
             </dl>

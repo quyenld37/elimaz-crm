@@ -551,8 +551,7 @@ export function FormsDemo({ tt, hop }: { tt: string; hop: string | null }) {
         }}
         title={`Xóa sản phẩm ${target?.sku ?? ""}?`}
         text="Sản phẩm, 12 biến thể và lịch sử giá sẽ bị xóa. Đơn cũ vẫn giữ tên và giá lúc bán. Không khôi phục được."
-        confirmLabel="Xóa sản phẩm"
-        cancelLabel="Không xóa"
+        confirmLabel="Xóa"
         typeToConfirm={target?.sku}
         onConfirm={close}
       />
