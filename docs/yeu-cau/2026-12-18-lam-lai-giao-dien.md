@@ -47,8 +47,7 @@
     nhớ trên máy). Không có "Tải thêm", "Xem thêm" kiểu tải tiếp.
   - Danh sách bên trong một chi tiết, số dòng có hạn (món trong đơn, mã size/màu của một mẫu): bảng nhỏ hiện đủ, không
     phân trang. Ô chọn bài trong Cài đặt Page (Tự ẩn comment): không phân trang.
-  - Thẻ khách trong hộp chat: 5 đơn gần nhất + link "Xem tất cả đơn" (mở màn Đơn lọc theo khách).
-  - Thu gọn / mở rộng (`Collapsible`) chỉ cho chữ dài (ghi chú, mô tả, nội dung tin): quá 3–4 dòng thì "Xem thêm ▾ /
+  - Thu gọn / mở rộng (`Collapsible`) chỉ cho chữ dài (ghi chú, mô tả, nội dung tin), dùng theo ngữ cảnh: "Xem thêm ▾ /
     Thu gọn ▴". Không dùng thay danh sách.
   - Ngoại lệ duy nhất: chat (danh sách cuộc chat, tin trong cuộc chat) cuộn tự tải như Zalo, Messenger.
 - **Kỹ thuật khung** (chủ shop 18/12): chỉ Tailwind + biến theme shadcn, không tệp CSS tay (màu chuyển của thanh trái,
@@ -59,6 +58,11 @@
   lô 1 = máy dò vỡ + mảnh nhỏ (Badge trạng thái, tiền, ngày, ảnh, nhãn) + vỏ app + danh sách – chi tiết;
   lô 2 = form thêm/sửa + hộp thoại (xác nhận, sửa hàng loạt, kết quả từng phần). Khung cài đặt, tổng quan/báo cáo,
   chat dựng ở bước 4 khi tới module đó, dùng chung mảnh nhỏ của lô 1. Ước 3–3,5 ngày (ước, chưa đo).
+
+- **Chủ shop xác nhận 18/12:** laptop 1280 là cỡ nhỏ nhất phải đẹp, dưới đó chỉ cần không vỡ; nhân viên dùng Chrome, Edge;
+  đổi dòng khi form chưa lưu hỏi Lưu · Bỏ · Ở lại; số dòng mỗi trang (25/50/100, mặc định 50, nhớ theo màn) nằm trong
+  component bảng chung; thu gọn chữ dài dùng theo ngữ cảnh, không theo ngưỡng cứng; điện thoại mở chi tiết phủ kín màn.
+- **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng
 1. Mockup vẽ riêng (HTML tay), code viết riêng → chuyển sang code lệch.
