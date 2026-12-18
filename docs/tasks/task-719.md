@@ -152,6 +152,8 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 | Phần 2: mọi ô nhập nền trắng, viền #cbd3e3, góc 8px | xem tận mắt (Vite 4292 + API giả), dò bằng JS mọi ô của khung mẫu và các nhóm route | đo `getComputedStyle` | chỉ còn ô "Chọn tỉnh trước" (đang khóa) nền xám, đúng ý; Nhật ký thao tác: mọi ô 40px, trắng, góc 8px |
 | Phần 2: đổi tab không giật | xem tận mắt, đo `layout-shift` và từng khung hình | Đơn hàng (6 nhóm), Sản phẩm (4 tab) | không còn khung xương, đầu bảng đứng yên; Sản phẩm 0 dịch chuyển; Đơn còn 0,032 do hàng nhãn con của nhóm có/không (đúng thiết kế) |
 | Phần 2: cả bộ | — | `npx tsc --noEmit`; `npx eslint .`; `npx prettier --check src`; `npx vitest run` | 0 lỗi; 1 cảnh báo cũ; sạch; 288 tệp, 3369 test qua |
+| Phần 1, 2: cổng kiểm của task (tĩnh, jscpd, test-guard, test gói đổi) | — | `scripts/agent/ci-task.sh` (từ xa) | lần 1 đỏ jscpd, test-guard (run 50355559948, đã sửa ở e131b0fa); lần 2 `CI-TASK XANH` run 50360724569 |
+| Phần 1, 2: ảnh chụp, máy dò vỡ trên GitHub | — | đẩy lên `ci/mau-1812` (điều phối) | 824a0a38: do-vo 50351066172, mau-giao-dien 50351066299 xanh; 75c3b638: do-vo 50355488313, mau-giao-dien 50355488275 xanh; gói ảnh 192 ảnh, không có ảnh lệch |
 | Phần 1: kiểu, lint | — | `npx tsc --noEmit`; `npx eslint .`; `npx prettier --check src` | 0 lỗi; eslint 0 lỗi (1 cảnh báo cũ ConversationList); prettier sạch |
 
 ## Test bị xóa hoặc tắt
