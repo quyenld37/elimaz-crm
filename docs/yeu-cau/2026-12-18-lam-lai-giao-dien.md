@@ -39,6 +39,27 @@
   sản phẩm 60 biến thể; 10+ nhãn trên một dòng; không có ảnh / ảnh dọc / ảnh ngang; bảng nhiều cột ở 1280;
   nút bị ẩn vì thiếu quyền (không để lỗ hổng bố cục); đang tải, trống, lỗi, 403, đang lưu, lưu lỗi.
 
+- **Phạm vi: làm lại toàn bộ** (chủ shop 18/12): mọi màn trong `console/src/screens/` (khoảng 40 thư mục, 14 menu),
+  không ngoại trừ màn nào, kể cả cài đặt, kênh, kho, báo cáo.
+- **Phân trang, danh sách** (chủ shop 18/12):
+  - Danh sách cấp màn (Đơn, Sản phẩm, Khách, Kho, lịch sử, dòng thời gian…) luôn là **bảng + thanh phân trang chung**:
+    luôn hiện kể cả khi 1 trang, dạng "1–50 / 1.284 đơn ‹ ›", người dùng chọn 25 / 50 / 100 dòng (mặc định 50, mỗi màn
+    nhớ trên máy). Không có "Tải thêm", "Xem thêm" kiểu tải tiếp.
+  - Danh sách bên trong một chi tiết, số dòng có hạn (món trong đơn, mã size/màu của một mẫu): bảng nhỏ hiện đủ, không
+    phân trang. Ô chọn bài trong Cài đặt Page (Tự ẩn comment): không phân trang.
+  - Thẻ khách trong hộp chat: 5 đơn gần nhất + link "Xem tất cả đơn" (mở màn Đơn lọc theo khách).
+  - Thu gọn / mở rộng (`Collapsible`) chỉ cho chữ dài (ghi chú, mô tả, nội dung tin): quá 3–4 dòng thì "Xem thêm ▾ /
+    Thu gọn ▴". Không dùng thay danh sách.
+  - Ngoại lệ duy nhất: chat (danh sách cuộc chat, tin trong cuộc chat) cuộn tự tải như Zalo, Messenger.
+- **Kỹ thuật khung** (chủ shop 18/12): chỉ Tailwind + biến theme shadcn, không tệp CSS tay (màu chuyển của thanh trái,
+  nút viết bằng class `bg-linear-*` lấy màu theme). Bảng dùng `Table` của shadcn, không thêm TanStack Table (máy chủ đã
+  phân trang, lọc, sắp). Biểu đồ dùng `chart` của shadcn (CLI tự cài recharts, ghi `docs/phu-thuoc.md`). Đổi dòng khi
+  form chưa lưu: hỏi Lưu · Bỏ · Ở lại. Laptop 1280 là cỡ nhỏ nhất phải đẹp; dưới 1280 chỉ cần không vỡ.
+- **Bước 2 làm theo lô, mỗi lô 2 nhịp** (phần nhìn → chủ shop OK → test, dò vỡ, reviewer):
+  lô 1 = máy dò vỡ + mảnh nhỏ (Badge trạng thái, tiền, ngày, ảnh, nhãn) + vỏ app + danh sách – chi tiết;
+  lô 2 = form thêm/sửa + hộp thoại (xác nhận, sửa hàng loạt, kết quả từng phần). Khung cài đặt, tổng quan/báo cáo,
+  chat dựng ở bước 4 khi tới module đó, dùng chung mảnh nhỏ của lô 1. Ước 3–3,5 ngày (ước, chưa đo).
+
 ## Vì sao 6 lần trước hỏng
 1. Mockup vẽ riêng (HTML tay), code viết riêng → chuyển sang code lệch.
 2. Chỉ chốt vài màn mẫu, phiên khác "làm theo" mỗi phiên một kiểu.
