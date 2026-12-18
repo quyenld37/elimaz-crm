@@ -55,7 +55,8 @@
   phân trang, lọc, sắp). Biểu đồ dùng `chart` của shadcn (CLI tự cài recharts, ghi `docs/phu-thuoc.md`). Đổi dòng khi
   form chưa lưu: hỏi Lưu · Bỏ · Ở lại. Laptop 1280 là cỡ nhỏ nhất phải đẹp; dưới 1280 chỉ cần không vỡ.
 - **Bước 2 làm theo lô, mỗi lô 2 nhịp** (phần nhìn → chủ shop OK → test, dò vỡ, reviewer):
-  lô 1 = máy dò vỡ + mảnh nhỏ (Badge trạng thái, tiền, ngày, ảnh, nhãn) + vỏ app + danh sách – chi tiết;
+  lô 1 = máy dò vỡ + mảnh nhỏ (Badge trạng thái, tiền, ngày, ảnh, nhãn; màu từng trạng thái gửi ảnh duyệt) + vỏ app +
+  danh sách – chi tiết + thử phần nhìn 2 màn khó Lên đơn, Tổng quan để kiểm khung (chủ shop OK 18/12, ước thêm 1 ngày);
   lô 2 = form thêm/sửa + hộp thoại (xác nhận, sửa hàng loạt, kết quả từng phần). Khung cài đặt, tổng quan/báo cáo,
   chat dựng ở bước 4 khi tới module đó, dùng chung mảnh nhỏ của lô 1. Ước 3–3,5 ngày (ước, chưa đo).
 
@@ -78,7 +79,9 @@
   sửa máy chủ). Tích ô là chọn (cả 1 đơn, hiện thanh thao tác), bấm dòng mở chi tiết bên phải (bỏ luật Task 693); thanh
   thao tác luôn hiện 3 nút theo thứ tự việc: "In phiếu lấy hàng", "In nhãn vận chuyển", "Đã đóng gói" (đổi tên từ "In
   phiếu nhặt", "In nhãn"); chi tiết một đơn có món cần lấy và 3 nút cho riêng đơn đó. Bỏ bước "Đang đóng gói" trên màn
-  (máy chủ vẫn giữ giá trị `picking`; bỏ khỏi API là việc riêng nếu cần). Trang in phiếu lấy hàng giữ nguyên.
+  (máy chủ vẫn giữ giá trị `picking`; bỏ khỏi API là việc riêng nếu cần). Trang in phiếu lấy hàng giữ nguyên. Không dựng demo riêng: chủ shop xem ở bước 4 cùng module Đơn.
+- Màn mẫu Đơn, Khách, Sản phẩm, Chat của bước 1 (chủ shop ưng) là đích kiểu dáng và luồng cho các module đó ở bước 4;
+  bước 4 đọc màn thật để đưa đủ chức năng, quyền, trạng thái thật vào, phần thiếu so với mẫu thì hỏi chủ shop.
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng
