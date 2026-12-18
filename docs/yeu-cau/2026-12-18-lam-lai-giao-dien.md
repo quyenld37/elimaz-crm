@@ -72,10 +72,13 @@
   (5) chủ shop OK; (6) test, dò vỡ, reviewer. Luồng mới cần máy chủ làm thêm (đếm theo tab, in cả tab…) thì báo riêng:
   chạm `openapi/`, `queries/` là việc "vừa" trở lên, có tệp yêu cầu riêng.
   - Tốn: bước 4 ước 3–4 tuần thay vì 1,5–2 tuần (ước, chưa đo), vì thêm phần xét luồng và một lượt duyệt mỗi module.
-- **Màn Kho → Đóng gói, chủ shop chốt 18/12:** tab và tên trạng thái phải khớp màn Đơn (đang hỏi lại chủ shop: gộp vào tab Đóng gói của
-  màn Đơn hay giữ màn riêng); tích ô là chọn (cả 1 đơn, hiện thanh thao tác), bấm dòng mở chi tiết bên phải (bỏ luật Task 693); thanh thao
-  tác luôn hiện 3 nút theo thứ tự việc: "In phiếu lấy hàng", "In nhãn vận chuyển", "Đã đóng gói" (đổi tên từ "In phiếu
-  nhặt", "In nhãn"); chi tiết một đơn có món cần lấy và 3 nút cho riêng đơn đó.
+- **Đóng gói, chủ shop chốt 18/12:** bỏ màn Kho → Đóng gói (`/warehouse/pack`); việc đóng gói làm ở **Đơn hàng → tab
+  Đóng gói**, một nơi, một bộ chữ: các bước giữ đúng chữ màn Đơn "Chưa gửi hãng → Chờ đóng gói → Chờ hãng lấy", trong
+  "Chờ đóng gói" có lọc nhanh "Chưa in nhãn"; thêm ô chọn kho (API `listOrders` đã có `warehouseId`, `packStep`: không
+  sửa máy chủ). Tích ô là chọn (cả 1 đơn, hiện thanh thao tác), bấm dòng mở chi tiết bên phải (bỏ luật Task 693); thanh
+  thao tác luôn hiện 3 nút theo thứ tự việc: "In phiếu lấy hàng", "In nhãn vận chuyển", "Đã đóng gói" (đổi tên từ "In
+  phiếu nhặt", "In nhãn"); chi tiết một đơn có món cần lấy và 3 nút cho riêng đơn đó. Bỏ bước "Đang đóng gói" trên màn
+  (máy chủ vẫn giữ giá trị `picking`; bỏ khỏi API là việc riêng nếu cần). Trang in phiếu lấy hàng giữ nguyên.
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng
