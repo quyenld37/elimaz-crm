@@ -7,6 +7,32 @@
 - **Code là bản gốc, không Figma**: mockup dựng bằng chính code (component shadcn, dữ liệu giả); chủ shop chỉ xem ảnh chụp rồi góp ý.
 - Giữ: shadcn/ui qua CLI chính thức + Tailwind + Radix (luật chung 16/12); code nghiệp vụ, API không đổi.
 
+## Bước 1 đã chốt (chủ shop 18/12, Task 715)
+- Bố cục **C "Bàn làm việc"** (thanh biểu tượng trái, danh sách và chi tiết trên cùng một màn), font IBM Plex Sans, dòng 36px.
+- Màu **Navy vàng**: thanh trái navy chuyển màu, ô logo và số đếm vàng, nút navy; nội dung nền sáng. Đã loại: ba bộ ấm
+  theo website, bản tối, tím chàm, hồng, ngọc lục, tím hồng. Biến màu ở `console/src/mau1812/mau.css` (`data-mau="navy"`).
+- **Luật trải nghiệm "Danh sách – chi tiết trong một trang"** cho mọi màn danh sách (Đơn, Sản phẩm, Kho, Khách, CTV,
+  Kỳ chi, Đối soát COD, Yêu cầu về đơn…); chủ shop: "trải nghiệm xuyên suốt một chỗ", không vào ra trang khác:
+  1. Vào màn: bảng rộng đủ cột để lọc, so sánh.
+  2. Bấm một dòng: bảng thu thành cột trái (bộ lọc, vị trí, dòng đang chọn giữ nguyên), chi tiết hoặc form mở bên phải.
+  3. Đổi dòng ngay ở cột trái hoặc ↑ ↓; × hoặc Esc về bảng rộng; còn thay đổi chưa lưu thì hỏi Lưu · Bỏ · Ở lại.
+  4. Chọn nhiều dòng: thanh thao tác hàng loạt; việc đổi nhiều dữ liệu có hộp xem trước kèm đúng số lượng.
+  5. Thêm mới cũng mở ở khung phải. Địa chỉ trang ghi dòng đang mở và bộ lọc (F5, gửi link mở đúng chỗ).
+  6. Điện thoại: chi tiết phủ kín màn, có ← và ‹ › sang dòng kế, bộ lọc giữ nguyên.
+  7. Ngoài luật: Hộp chat (luôn chia cột), Tổng quan, Báo cáo, Cài đặt, trang in. Chi tiết quá rộng có nút phóng to.
+  8. Thay hộp nổi chi tiết của Task 714 (Khách, CTV, Kỳ chi, Yêu cầu về đơn, Đối soát COD) khi chuyển module ở bước 4.
+  - Được: học một lần dùng mọi màn, làm hàng loạt nhanh; một khung dùng chung nên các màn không lệch kiểu.
+  - Mất: mỗi màn phải chọn thêm bộ cột gọn cho cột trái; chi tiết quá rộng cần nút phóng to.
+  - Tốn: khung chung dựng một lần ước 1,5–2 ngày (kèm test giữ bộ lọc, phím tắt, hỏi khi chưa lưu); mỗi màn sau ước nửa ngày (ước).
+  - Cách khác: mỗi màn tự chọn hộp nổi / trang riêng / chia cột: rẻ lúc đầu nhưng là nguyên nhân app không đồng nhất.
+
+- **Ưu tiên máy tính** (chủ shop 18/12): web trên máy tính phải không vỡ, không cắt chữ, đẹp, cân đối. Điện thoại chỉ cần
+  đủ dùng (không thanh cuộn ngang, không đè chữ). Không kiểm WebKit/Safari/iPhone riêng.
+- **CSS chống dữ liệu khó nằm sẵn trong khung chung** (màn ghép từ khung là có, không tự nhớ từng màn):
+  chữ một dòng (ô bảng, cột trái) cắt "…" và hiện đủ khi rê chuột; tên sản phẩm, tên khách tối đa 2 dòng; chuỗi dài
+  không dấu cách được ngắt giữa chữ; tiền, mã đơn, SĐT không xuống dòng và chữ số đều cột; nhãn, nút không bị bóp;
+  thanh lọc, nút tự xuống hàng khi chật; bảng có độ rộng cột cố định, cột tên co giãn; mọi khối co trong flex có `min-w-0`.
+
 ## Vì sao 6 lần trước hỏng
 1. Mockup vẽ riêng (HTML tay), code viết riêng → chuyển sang code lệch.
 2. Chỉ chốt vài màn mẫu, phiên khác "làm theo" mỗi phiên một kiểu.

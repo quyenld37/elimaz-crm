@@ -1,0 +1,43 @@
+# Chụp ảnh trang mẫu kiểu dáng của console (Task 715, bước 1 làm lại giao diện 18/12): luật chủ shop không chạy
+# Playwright trên máy Mac, nên ảnh chụp ở đây rồi tải về làm artifact. Không phải test, không chặn gì.
+# Chạy khi đẩy một nhánh tạm ci/mau-* (commit tạm, xóa nhánh sau khi tải ảnh), hoặc bấm tay khi tệp đã lên main.
+# Không dùng secret, không dựng image, không gọi dịch vụ ngoài (trang mẫu chỉ có dữ liệu giả; mọi yêu cầu ra ngoài bị chặn).
+name: mau-giao-dien
+
+on:
+  push:
+    branches: ["ci/mau-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mau-giao-dien-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+      - name: Cache trình duyệt của Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('console/package-lock.json') }}
+      - name: Cài gói và Chromium
+        working-directory: console
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Chụp trang mẫu (qa/mau1812-shot.ts)
+        working-directory: console
+        run: node qa/mau1812-shot.ts ../anh-mau
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: anh-mau
+          path: anh-mau/
+          retention-days: 7

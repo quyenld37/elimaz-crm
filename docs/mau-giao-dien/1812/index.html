@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CRM ELIMAZ · chọn kiểu dáng (18/12)</title>
+    <style>
+      :root {
+        --ink: #1c1c1f;
+        --muted: #62626b;
+        --line: #e3e3e6;
+        --bg: #f7f7f8;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      body {
+        margin: 0;
+      }
+      header,
+      section {
+        max-width: 1680px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0 0 6px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 32px 0 4px;
+      }
+      h3 {
+        font-size: 15px;
+        margin: 20px 0 8px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      p {
+        line-height: 1.55;
+        margin: 4px 0;
+        max-width: 80ch;
+      }
+      .dirs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .dir {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+      }
+      .dir b {
+        font-size: 17px;
+      }
+      .dir .tag {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+      .dir ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+        line-height: 1.5;
+        font-size: 14px;
+      }
+      .dir .k {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-top: 10px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+      .phones {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-top: 10px;
+      }
+      .phones figure img {
+        max-width: 300px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 4px;
+        display: flex;
+        gap: 8px;
+      }
+      figcaption a {
+        margin-left: auto;
+        color: inherit;
+      }
+      img {
+        width: 100%;
+        display: block;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+      }
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: rgb(247 247 248 / 0.95);
+        border-bottom: 1px solid var(--line);
+      }
+      nav div {
+        max-width: 1680px;
+        margin: 0 auto;
+        padding: 10px 24px;
+        display: flex;
+        gap: 16px;
+        font-size: 14px;
+      }
+      nav a {
+        color: var(--ink);
+      }
+      .ask {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-left: 4px solid #3341b5;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-top: 20px;
+      }
+      @media (max-width: 900px) {
+        .dirs,
+        .row,
+        .phones {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div>
+        <a href="#huong">3 hướng</a><a href="#don">Đơn hàng</a><a href="#khach">Hồ sơ khách</a><a href="#sp">Form sản phẩm</a
+        ><a href="#chon">Chọn</a>
+      </div>
+    </nav>
+    <header>
+      <h1>CRM ELIMAZ · chọn kiểu dáng (bước 1, 18/12/2026)</h1>
+      <p>
+        Ba hướng mới, cùng ba màn mẫu, cùng dữ liệu giả khó (tên rất dài, 1.284 đơn, trống, lỗi, đang tải). Mọi ảnh là
+        <b>code thật</b> (component shadcn/ui, chỉ đổi biến màu, phông, góc bo, cỡ dòng), chụp trên GitHub Actions ở
+        1512×767 (máy tính) và 390×844 (điện thoại). Ảnh là đúng một khung màn hình; bấm “cả trang” để xem phần dưới.
+      </p>
+    </header>
+
+    <section id="huong">
+      <h2>Ba hướng</h2>
+      <div class="dirs">
+        <div class="dir">
+          <b><span class="tag" style="background: #3341b5"></span>A · Sổ cái</b>
+          <p>Nền xám trung tính, một màu chàm. Inter, mã đơn và tiền bằng Geist Mono số đều. Dòng 32px.</p>
+          <div class="k">Được</div>
+          <ul>
+            <li>Một màn thấy nhiều đơn nhất: 15 dòng trên 1512×767 (đo trên ảnh).</li>
+            <li>Số tiền, mã thẳng cột, dễ dò như Excel.</li>
+            <li>Ít màu: trạng thái chỉ là chấm màu + chữ, mắt không mỏi.</li>
+          </ul>
+          <div class="k">Mất</div>
+          <ul>
+            <li>Khô, giống phần mềm kế toán; ít “chất” thời trang.</li>
+            <li>Chữ 13px, ô bấm 32px: khó bấm trên máy tính bảng.</li>
+            <li>Trên điện thoại là dòng kẻ, không phải thẻ.</li>
+          </ul>
+        </div>
+        <div class="dir">
+          <b><span class="tag" style="background: #a84a24"></span>B · Cửa hàng ấm</b>
+          <p>Nền be ấm, thẻ kem, nhấn đất nung. Be Vietnam Pro (phông làm cho tiếng Việt). Dòng 40px, góc bo lớn.</p>
+          <div class="k">Được</div>
+          <ul>
+            <li>Thân thiện, hợp shop thời trang; nhân viên mới dễ quen.</li>
+            <li>Ô bấm 40px, thẻ rõ trên điện thoại.</li>
+            <li>Dấu tiếng Việt đẹp và đều nhất trong ba phông.</li>
+          </ul>
+          <div class="k">Mất</div>
+          <ul>
+            <li>Ít dòng hơn A: 10 đơn trên một màn (đo trên ảnh), phải cuộn nhiều hơn.</li>
+            <li>Nhiều thẻ, nhiều khoảng trắng: màn nhiều dữ liệu (kho, đối soát) dễ dài.</li>
+            <li>Nền be làm ảnh sản phẩm màu be/kem kém nổi.</li>
+          </ul>
+        </div>
+        <div class="dir">
+          <b><span class="tag" style="background: #0f766e"></span>C · Bàn làm việc</b>
+          <p>Xám xanh lạnh, nhấn xanh mòng két, thanh biểu tượng tối. IBM Plex Sans. Danh sách trái + chi tiết phải.</p>
+          <div class="k">Được</div>
+          <ul>
+            <li>Xử lý từng đơn liền tay: bấm đơn → chi tiết hiện bên phải, không mở trang.</li>
+            <li>Hợp việc CSKH, chat, duyệt yêu cầu: xem nhiều mục liên tiếp.</li>
+            <li>Menu chỉ 56px, nhường chỗ cho nội dung.</li>
+          </ul>
+          <div class="k">Mất</div>
+          <ul>
+            <li>Danh sách hẹp: 7 đơn một màn, ít cột, không so nhiều đơn cùng lúc như bảng.</li>
+            <li>Menu chỉ có biểu tượng: người mới phải rê chuột để biết mục nào.</li>
+            <li>Khung chia đôi tốn công làm nhất (mỗi màn cần hai nửa, trạng thái riêng cho mỗi nửa).</li>
+            <li>Đơn đang mở và các đơn đang tích chọn dễ lẫn nhau (cùng có nút Xác nhận); trên điện thoại chi tiết phải mở thành trang riêng, mẫu này chưa vẽ.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="soat">
+      <h2>Đã tự soát (impeccable critique)</h2>
+      <p>
+        Hai lượt soát độc lập: một lượt xem ảnh và mã theo 10 nguyên tắc dễ dùng (Nielsen), một lượt dò lỗi tự động trên
+        mã (không lỗi; bộ dò không đo được tương phản nên tôi tự tính). Điểm tham khảo: A 31/40 · B 29/40 · C 25/40 (bản
+        trước khi sửa). Đã sửa trong ảnh dưới:
+      </p>
+      <ul>
+        <li>Nút “Xác nhận” khi chọn lẫn đơn khác trạng thái: nay ghi “Xác nhận 1 đơn”, báo 2 đơn bị bỏ qua.</li>
+        <li>Chữ nhãn trạng thái (xanh, vàng, cam…) đậm thêm để đạt tương phản 4,7:1.</li>
+        <li>Form sản phẩm: lưới biến thể lên thứ hai; A đưa “Bán ở đâu” lên đầu.</li>
+        <li>C: lọc không ra kết quả có nút “Xóa bộ lọc”; thanh menu hiện số (37, 12, 3) thay cho chấm.</li>
+        <li>B: dòng nhắc việc ẩn khi đang lỗi; cột ngày hồ sơ khách không bị cắt. Điện thoại: bỏ tiêu đề lặp hai lần.</li>
+      </ul>
+      <p>
+        Chưa làm ở mẫu (để bước 2): ảnh thật của sản phẩm trong danh sách đơn, khung đang tải trên điện thoại theo hình thẻ,
+        nút Hủy thay đổi trên điện thoại.
+      </p>
+    </section>
+
+    <div id="grid"></div>
+
+    <section id="chon">
+      <h2>Chủ shop chọn</h2>
+      <div class="ask">
+        <p>
+          Chọn <b>A</b>, <b>B</b> hay <b>C</b>, hoặc ghép (ví dụ: <i>“màu và phông của B, bảng dày của A, đơn hàng và chat
+          kiểu C”</i>). Nói thêm chỗ nào thấy xấu hay khó dùng ở ảnh nào (ghi tên ảnh, ví dụ <code>b-don-thuong-390</code>).
+        </p>
+        <p>Chưa chọn thì chưa sang bước 2 (khung màn dùng chung).</p>
+      </div>
+    </section>
+
+    <script>
+      const H = [
+        ["a", "A · Sổ cái"],
+        ["b", "B · Cửa hàng ấm"],
+        ["c", "C · Bàn làm việc"],
+      ];
+      const SCREENS = [
+        [
+          "don",
+          "Danh sách đơn hàng",
+          "Tab trạng thái có số, lọc, 3 đơn đang chọn (thanh thao tác hàng loạt), phân trang 1.284 đơn; tên khách và sản phẩm rất dài, một tổng 1.234.567.890 ₫.",
+          [
+            ["thuong", "Thường (đang chọn 3 đơn)"],
+            ["rong", "Không có kết quả (đang lọc)"],
+            ["loi", "Lỗi máy chủ"],
+            ["tai", "Đang tải"],
+          ],
+        ],
+        [
+          "khach",
+          "Hồ sơ khách hàng",
+          "Tên khách 68 ký tự, 3 địa chỉ dài, số liệu, đơn gần đây, ghi chú, hoạt động.",
+          [
+            ["thuong", "Thường"],
+            ["tai", "Đang tải"],
+          ],
+        ],
+        [
+          "sp",
+          "Form sửa sản phẩm",
+          "Thông tin chung, ảnh, giá, lưới biến thể 3 màu × 4 size = 12 dòng (có hết hàng, tồn thấp, tắt bán).",
+          [
+            ["thuong", "Đang sửa"],
+            ["loi", "Bấm Lưu bị chặn: 3 lỗi"],
+          ],
+        ],
+      ];
+      const fig = (h, label, name, full) =>
+        `<figure><figcaption><b>${label}</b><span>${name}</span>${
+          full ? `<a href="anh/${name}-full.webp">cả trang</a>` : ""
+        }</figcaption><a href="anh/${name}-vp.webp"><img loading="lazy" src="anh/${name}-vp.webp" alt="${label}: ${name}"></a></figure>`;
+      let html = "";
+      for (const [man, title, desc, states] of SCREENS) {
+        html += `<section id="${man}"><h2>${title}</h2><p>${desc}</p>`;
+        for (const [tt, ttLabel] of states) {
+          const full = tt === "thuong";
+          html += `<h3>${ttLabel}</h3><div class="row">${H.map(([h, l]) =>
+            fig(h, l, `${h}-${man}-${tt}-1512`, full),
+          ).join("")}</div>`;
+          html += `<div class="phones">${H.map(([h, l]) => fig(h, l, `${h}-${man}-${tt}-390`, full)).join("")}</div>`;
+        }
+        html += `</section>`;
+      }
+      document.getElementById("grid").innerHTML = html;
+    </script>
+  </body>
+</html>

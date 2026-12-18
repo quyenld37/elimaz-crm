@@ -1,5 +1,5 @@
 // Mở console trên Vite dev với API giả (qa/fakeApi.ts) trong Chromium, chặn mọi đường ra ngoài: phần chung của các
-// công cụ chụp ảnh (qa/shot.ts, qa/mockup-shot.ts). Không dùng cổng 4175, 4176, 4180, 4181.
+// công cụ chụp ảnh (qa/shot.ts, qa/mockup-shot.ts; qa/mau1812-shot.ts dùng startDevServer). Không dùng cổng 4175, 4176, 4180, 4181.
 import { fileURLToPath } from "node:url";
 import { chromium, type Page, type Route } from "@playwright/test";
 import { createServer } from "vite";
@@ -14,9 +14,9 @@ export interface QaPage {
   close: () => Promise<void>;
 }
 
-export async function openQaPage(port: number, profile: ProfileName): Promise<QaPage> {
+/** Chạy Vite dev của console trên cổng cho trước (chặn các cổng dành cho việc khác). */
+export async function startDevServer(port: number): Promise<{ base: string; close: () => Promise<void> }> {
   if ([4175, 4176, 4180, 4181].includes(port)) throw new Error(`cổng ${String(port)} dành cho việc khác`);
-  const spec = loadSpec(here("../../openapi/openapi.yaml"));
   const server = await createServer({
     configFile: here("../vite.config.ts"),
     root: here(".."),
@@ -24,7 +24,13 @@ export async function openQaPage(port: number, profile: ProfileName): Promise<Qa
     server: { port, strictPort: true, host: "127.0.0.1" },
   });
   await server.listen();
-  const base = `http://127.0.0.1:${String(port)}`;
+  return { base: `http://127.0.0.1:${String(port)}`, close: () => server.close() };
+}
+
+export async function openQaPage(port: number, profile: ProfileName): Promise<QaPage> {
+  const spec = loadSpec(here("../../openapi/openapi.yaml"));
+  const server = await startDevServer(port);
+  const base = server.base;
   const browser = await chromium.launch();
   const context = await browser.newContext();
   await context.route("**/*", async (route: Route) => {
