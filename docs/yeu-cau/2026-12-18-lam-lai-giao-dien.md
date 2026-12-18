@@ -66,6 +66,16 @@
   lọc theo khách); khung cài đặt, báo cáo, chat dựng ở bước 4 khi tới module đó; giữ nguyên chữ trên màn (tên trạng thái,
   nút, menu, cột), chỗ nào thấy khó hiểu thì ghi ra để chủ shop quyết; nhãn vận chuyển do hãng sinh, không sửa; tờ phiếu
   nhặt hàng in A4 giữ nguyên, chỉ phần trên màn (nút In, chọn kho) theo kiểu mới.
+- **Làm lại là thiết kế lại, không phải đắp giao diện mới lên màn cũ** (chủ shop 18/12): mỗi module ở bước 4 xét lại luồng
+  việc, UX, bố cục, cách sắp nội dung cho đúng việc người dùng làm. Mỗi module: (1) đọc màn hiện tại, ghi chỗ rối kèm bằng
+  chứng từ code; (2) đề xuất luồng mới kèm đánh đổi và các câu cần chốt; (3) chủ shop OK; (4) dựng phần nhìn, gửi ảnh;
+  (5) chủ shop OK; (6) test, dò vỡ, reviewer. Luồng mới cần máy chủ làm thêm (đếm theo tab, in cả tab…) thì báo riêng:
+  chạm `openapi/`, `queries/` là việc "vừa" trở lên, có tệp yêu cầu riêng.
+  - Tốn: bước 4 ước 3–4 tuần thay vì 1,5–2 tuần (ước, chưa đo), vì thêm phần xét luồng và một lượt duyệt mỗi module.
+- **Màn Kho → Đóng gói, chủ shop chốt 18/12:** tab theo bước (Cần lấy hàng → Chưa in nhãn → Đang đóng gói → Đã đóng gói
+  hôm nay); tích ô là chọn (cả 1 đơn, hiện thanh thao tác), bấm dòng mở chi tiết bên phải (bỏ luật Task 693); thanh thao
+  tác luôn hiện 3 nút theo thứ tự việc: "In phiếu lấy hàng", "In nhãn vận chuyển", "Đã đóng gói" (đổi tên từ "In phiếu
+  nhặt", "In nhãn"); chi tiết một đơn có món cần lấy và 3 nút cho riêng đơn đó.
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng
