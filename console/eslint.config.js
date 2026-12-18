@@ -7,6 +7,7 @@ import js from "@eslint/js";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import { khongDungBoCu } from "./qa/khongDungBoCu.js";
 
 const BTN = "(^|\\s)btn(-[\\w-]+)?(\\s|$)";
 const USE_UI = "Dùng thành phần của src/ui (Button, StatusChip, PageState…).";
@@ -83,6 +84,13 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // Chủ shop 18/12/2026: mọi màn dùng khung mới (src/shared/khung + shadcn); khung mới và màn đã chuyển không nhập bộ
+    // cũ src/ui (xóa ở bước 5). Luật ở qa/khongDungBoCu.js.
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { crm: { rules: { "khong-dung-bo-cu": khongDungBoCu } } },
+    rules: { "crm/khong-dung-bo-cu": "error" },
   },
   {
     // Mã shadcn/ui chép bằng `npx shadcn add` (Task 704; component và hook đi kèm như use-mobile): giữ đúng bản gốc

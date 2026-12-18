@@ -84,6 +84,14 @@ Yêu cầu: `docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md` (bước 2, lô 1). L
   - Khung chỉ hỏi Lưu · Bỏ · Ở lại khi đổi dòng, Esc, nút Đóng; nút Back của trình duyệt khi còn thay đổi chưa lưu không bị chặn (mất thay đổi). Đổi bộ lọc bằng `navigate({search})` làm mất cờ "đã mở từ bảng", Esc sau đó còn dư một mục lịch sử.
   - Máy dò `de-chu`: `panelBetween` miễn mọi cặp chữ khi một bên có tổ tiên có nền (hàng đang mở, hàng đã chọn), rộng hơn cần; chặt hơn thì so lớp trên bằng `elementFromPoint`. `clipOf` giao hai khung cuộn rời nhau cho hộp âm (hiếm).
   - `select.tsx` bỏ `gap-1.5`: mục có biểu tượng kèm chữ sau này cần thêm khoảng cách.
+- Luật lint `crm/khong-dung-bo-cu` (chủ shop 18/12, làm sau commit lô 1): tệp trong `src/shared/khung`, `src/khung1812`
+  hoặc có nhập khung mới thì không được nhập `src/ui`. Khi làm thấy 3 chỗ khung mới còn dính đồ cũ, để bước 3 sửa (mỗi chỗ
+  phải tính lại vì màn cũ cũng dùng):
+  - Gói `cn` trỏ về `src/ui/cn.ts` (tsconfig `paths`, `vite.config.ts`): thang cỡ chữ, góc bo có tên của theme cũ (`small`,
+    `r`, `box`, `card`). Xóa `src/ui` ở bước 5 thì `cn` gãy; cần tệp `cn` riêng theo theme khung.
+  - `components.json` khai `tailwind.css: src/theme.css` (theme cũ): `npx shadcn add` sau này ghi biến CSS vào theme cũ
+    thay vì `src/shared/khung/theme.css`.
+  - Câu báo của các luật lint cũ (`<table>`, `<dialog>`, lớp `btn` viết tay) còn bảo "Dùng thành phần của src/ui".
 
 ## Reviewer
 
@@ -91,3 +99,4 @@ Kết luận: ĐẠT (agent reviewer, Sonnet, lần 2, 18/12/2026).
 
 - Lần 1: CẦN SỬA. `rangeText` ra "51–50 đơn" khi sang trang sau mà chưa có dòng (đang tải, lỗi, trang cuối rỗng). Đã sửa: "Trang N · 0 đơn", đang tải hiện "Đang tải…"; thêm 2 test (thấy đỏ trước khi sửa). Ghi chú không bắt buộc chép vào "Việc phát hiện thêm"; sửa chữ bảng bằng chứng (pager 8 test, audit describe che 1 test) và chú thích `do-vo.yml`.
 - Lần 2: ĐẠT, không còn phát hiện phải sửa.
+- Luật lint `crm/khong-dung-bo-cu` (commit sau lô 1): ĐẠT (agent reviewer, Sonnet, 18/12). Ghi chú không bắt buộc: chưa bắt `import()` động, `require`, `vi.mock` (khung hiện không có); thêm `ImportExpression` nếu cần chặn kín.

@@ -87,6 +87,9 @@
   (4) gửi ảnh chỉ những chỗ đó. Module chưa có màn mẫu vẫn đủ hai lượt duyệt.
   - Được: không xem lại phần đã duyệt, bớt ước nửa ngày mỗi module có mẫu (ước). Mất: chỗ dữ liệu thật làm khác mẫu có thể
     chỉ thấy ở ảnh cuối (máy dò vỡ vẫn chặn vỡ). Tốn: không thêm. Cách khác: đủ hai lượt mỗi module (trùng phần đã xem).
+- **Chủ shop chốt 18/12 (sau lô 1):** tất cả các màn dùng khung mới (component shadcn qua `console/src/shared/khung`);
+  bộ cũ `src/ui` coi như đã bỏ: không sửa, không thêm, không dùng cho việc mới; chỉ để màn đang chạy không vỡ tới khi
+  chuyển xong, rồi xóa hẳn ở bước 5.
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng
