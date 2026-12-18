@@ -23,7 +23,6 @@ từ code. Chi tiết lệnh, CI, bể máy, module mẫu: `docs/luat-chi-tiet.m
 - Nhỏ (tả trong 1 câu, không đổi hành vi, không chạm vùng rủi ro): làm luôn → test chỗ đổi → commit, không cần tệp task, reviewer.
 - Vừa: tệp `docs/yeu-cau/` có các ca có số → chủ shop OK → làm.
 - Lớn / API ngoài: phỏng vấn → đặc tả → gọi API thật trước → chia phần.
-- Giao diện: chủ shop duyệt ảnh trước, code sau.
 - Vùng rủi ro (`HIGH_RISK_DIRS` trong `scripts/agent/lib.sh`, `migrations/`, `queries/`, `openapi/`): luôn từ "vừa" trở lên; cổng commit chặn đường tắt.
 
 **Skill dùng ở đâu** (skill lo cách làm; trái nhau thì "Luật thắng" dưới đây thắng)
@@ -34,13 +33,11 @@ từ code. Chi tiết lệnh, CI, bể máy, module mẫu: `docs/luat-chi-tiet.m
 | Chia việc lớn thành phần | `writing-plans` (chỉ việc lớn) |
 | Sửa lỗi | `systematic-debugging` |
 | Viết code | `test-driven-development` + `ponytail` + `golang-*` theo vùng chạm |
-| Màn hình | `impeccable`, chỉ làm gọn màn có sẵn; `DESIGN.md` và mockup đã chốt thắng |
 | Trước khi báo xong | `verification-before-completion`; bằng chứng là kết quả `scripts/agent/ci-task.sh` |
 | Review | agent `reviewer` (chạm vùng rủi ro: gọi với `model: opus`; còn lại Sonnet) |
 
 Không dùng: `subagent-driven-development`, `executing-plans`, `dispatching-parallel-agents` để viết code,
-`requesting-code-review`, lệnh `/open-code-review:*` gọi trực tiếp, các lệnh vẽ lại giao diện của impeccable
-(`live`, `generate`, `bolder`, `overdrive`, `delight`, `document`).
+`requesting-code-review`, lệnh `/open-code-review:*` gọi trực tiếp.
 
 **Luật thắng khi trái nhau**
 - Mọi điểm quyết định ghi 4 dòng vào tệp yêu cầu: được · mất/rủi ro · tốn (dựng một lần / mỗi lần dùng; số ước ghi "ước") · cách khác.
@@ -76,10 +73,7 @@ Dấu hiệu chệch hướng, gặp là dừng và báo: sửa đi sửa lại 
 - `make gen` — sinh lại ogen, sqlc, bảng route. PostgreSQL dev: `make db-up` (5442). Không dùng cổng 4175, 4176, 4180, 4181. Nhiều database song song: `COMPOSE_PROJECT=crm-tNN CRM_PG_PORT=54x2`, chỉ xóa container, volume của mình.
 - Test mới của gói lớn (order, fulfillment, inventory, customer, catalog…) gọi `t.Parallel()` khi có database riêng (`testkit.OpenStaff`) và không dùng trạng thái chung của tiến trình.
 - Màn hình: `cd console && npm test`, `npx tsc --noEmit`, `npx eslint .`
-- **Component bắt buộc lấy từ shadcn/ui** (chủ shop 16/12, 17/12), theo thứ tự: (1) shadcn có thì `npx shadcn add <tên>` vào `console/src/components/ui/` và dùng nó, không sửa mã gốc (chạy lại lệnh với `--overwrite` phải không đổi gì); chỉnh màu, cỡ chữ, góc bo qua theme (`src/theme.css`), chỉnh cỡ/biến thể qua `className` ở lớp bọc `console/src/ui/`; (2) shadcn không có hoặc không chỉnh được tới mockup thì tự viết, ghép từ component shadcn + Tailwind; (3) chỉ một màn dùng thì viết ngay trong màn đó, từ hai màn trở lên thì đặt ở `console/src/ui/`. Trước khi tự viết, kiểm `npx shadcn view <tên>` (vd. `combobox`, `calendar`, `sidebar`).
-- **Kiểu viết bằng lớp Tailwind ngay trên phần tử** (chủ shop 17/12), chỉnh màu, cỡ, góc bo qua biến của `src/theme.css`. Chỉ viết tệp `.css` cho trường hợp Tailwind không làm được (vd. kiểu cho nội dung HTML ngoài, `@keyframes` riêng), kèm một dòng chú thích vì sao. Làm đúng một lần cho xong, không để sửa đi sửa lại.
-- **Màn chỉ dùng `console/src/ui/`**: không viết tay `<dialog>`, `<table>`, class `btn`, chip, trạng thái tải/rỗng/lỗi (lint chặn ngoài `src/ui`); thiếu thì thêm vào `ui/` kèm test và mục trang "Bộ component". Chuẩn: `DESIGN.md` (thắng khi khác), mockup `docs/mockups/ux-ctv/` (khung màn chuẩn 16/12, mục "Mẫu màn làm việc" của DESIGN.md), `ux-1612`, `ux-0312`. Phân trang: bảng qua `DataTable more`, danh sách phụ `ui/LoadMore`. Khoảng cách giữa khối dùng `ui/Stack`.
-- **Giao diện theo quy trình** (chủ shop 03/12, đổi 05/12): task chạm `console/src` theo `docs/quy-trinh-giao-dien.md`: phân loại M/N (M cần mockup chốt trước); dùng skill **impeccable** (`.claude/skills/impeccable`, chạy `critique`/`audit`/`polish` theo `DESIGN.md`) thay agent `design-critic`; `check-ui` trước/sau; gửi chủ shop sau khi impeccable không còn lỗi nặng; `task-check` chặn khi thiếu mục "Giao diện".
+- **Giao diện**: đang làm lại toàn bộ quy trình (chủ shop 18/12/2026); luật, runbook, mockup cũ đã xóa. Chưa có quy trình mới thì không tự sửa giao diện, hỏi chủ shop.
 
 ## Không được sửa tay
 
