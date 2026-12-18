@@ -15,7 +15,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"], "cn": ["./src/ui/cn.ts"] }
+    "paths": { "@/*": ["./src/*"], "cn": ["./src/shared/khung/cn.ts"] }
   },
   "include": ["src", "e2e", "qa", "vite.config.ts", "openapi-ts.config.ts", "playwright.config.ts"]
 }

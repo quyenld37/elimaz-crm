@@ -6,12 +6,12 @@
 // (workflow do-vo.yml), không chạy trên máy Mac (luật chủ shop). Chỉ đo "vỡ", không đo "xấu".
 //
 //   node qa/do-vo.ts <thư mục kết quả>
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 import { runAuditIn, type AuditOptions, type Finding, type FindingKind } from "./audit.ts";
 import { CASES, openCase } from "./khungCases.ts";
-import { startDevServer } from "./qaPage.ts";
+import { startDevServer, writeReport } from "./qaPage.ts";
 
 const out = process.argv[2] ?? "do-vo";
 const port = Number(process.env.CRM_QA_PORT ?? "5162");
@@ -130,8 +130,5 @@ const report = [
   ...errors.map((e) => `- ${e}`),
   "",
 ].join("\n");
-writeFileSync(join(out, "bao-cao.md"), report);
-process.stdout.write(`\n${report}\n`);
-if (process.env.GITHUB_STEP_SUMMARY !== undefined)
-  writeFileSync(process.env.GITHUB_STEP_SUMMARY, report, { flag: "a" });
+writeReport(out, report);
 process.exit(fails.length > 0 || errors.length > 0 ? 1 : 0);

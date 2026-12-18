@@ -3,6 +3,9 @@
 # console/qa/audit.ts. Có chỗ vỡ thì đỏ, kèm báo cáo và ảnh khoanh đỏ (artifact do-vo). Không dùng secret, không dựng
 # image, không gọi dịch vụ ngoài (mọi yêu cầu ra ngoài bị chặn). Màn chuyển ở bước 4 thêm ca vào console/qa/khungCases.ts.
 # Bước sau: so kiểu dáng khung với màn mẫu mau1812 (console/qa/so-mau.ts), lệch là đỏ; ảnh cặp mẫu/khung ở artifact so-mau.
+# Bước 3 (Task 718): so ảnh với ảnh chuẩn chủ shop đã OK (console/qa/so-anh.spec.ts, artifact so-anh) và soát thiết kế
+# bằng impeccable detect (console/qa/impeccable.ts, artifact impeccable). Bấm tay với cap-nhat-anh-chuan: chụp lại ảnh
+# chuẩn của đúng commit đó thành artifact anh-chuan-moi (chỉ làm khi chủ shop đã OK ảnh; cách chép: qa/anh-chuan/README.md).
 name: do-vo
 
 on:
@@ -12,6 +15,11 @@ on:
   pull_request:
     paths: ["console/**", ".github/workflows/do-vo.yml"]
   workflow_dispatch:
+    inputs:
+      cap-nhat-anh-chuan:
+        description: "Chụp lại ảnh chuẩn (chỉ khi chủ shop đã OK ảnh của commit này)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,7 +31,7 @@ concurrency:
 jobs:
   do-vo:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -44,6 +52,34 @@ jobs:
         if: always()
         working-directory: console
         run: node qa/so-mau.ts ../so-mau
+      - name: So ảnh với ảnh chuẩn (qa/so-anh.spec.ts)
+        if: always()
+        working-directory: console
+        env:
+          CAP_NHAT: ${{ inputs.cap-nhat-anh-chuan == true && '--update-snapshots=all' || '' }}
+        run: npx playwright test -c qa/so-anh.config.ts $CAP_NHAT
+      - name: Soát thiết kế bằng impeccable (qa/impeccable.ts)
+        if: always()
+        working-directory: console
+        run: node qa/impeccable.ts ../impeccable
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: so-anh
+          path: so-anh/
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: impeccable
+          path: impeccable/
+          retention-days: 7
+      - if: inputs.cap-nhat-anh-chuan == true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: anh-chuan-moi
+          path: console/qa/anh-chuan/*.png
+          retention-days: 14
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

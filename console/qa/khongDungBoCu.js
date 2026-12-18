@@ -4,14 +4,15 @@
 // "@/components/ui" (shadcn) và gói "cn".
 import { dirname, join, resolve, sep } from "node:path";
 
-const SRC = join(import.meta.dirname, "..", "src");
+export const SRC = join(import.meta.dirname, "..", "src");
 const OLD = join(SRC, "ui");
-const NEW = [join(SRC, "shared", "khung"), join(SRC, "khung1812")];
+/** Khung mới và các màn của nó (trang khung). */
+export const NEW = [join(SRC, "shared", "khung"), join(SRC, "khung1812")];
 
-const inside = (p, dir) => p === dir || p.startsWith(dir + sep);
+export const inside = (p, dir) => p === dir || p.startsWith(dir + sep);
 
 /** Đường thật trong src/ của một câu nhập; null nếu là gói ngoài. */
-function target(file, source) {
+export function target(file, source) {
   if (source.startsWith("@/")) return join(SRC, source.slice(2));
   if (source.startsWith(".")) return resolve(dirname(file), source);
   return null;

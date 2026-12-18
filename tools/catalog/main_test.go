@@ -125,6 +125,27 @@ func TestCatalogTypeScriptExports(t *testing.T) {
 	}
 }
 
+func TestCatalogTypeScriptSeveralIndexes(t *testing.T) {
+	s, code, stderr := runCatalog(t, "-root", "testdata/ok", "-notes", "testdata/ts/notes.yaml",
+		"-ts", "testdata/ts/index.ts,testdata/ts/khung/index.ts")
+	if code != 0 {
+		t.Fatalf("mã thoát %d, stderr: %s", code, stderr)
+	}
+	first := strings.Index(s, "## `testdata/ts` (màn hình, TypeScript)")
+	second := strings.Index(s, "## `testdata/ts/khung` (màn hình, TypeScript)")
+	if first < 0 || second < first {
+		t.Fatalf("mỗi tệp một mục, đúng thứ tự trong -ts:\n%s", s)
+	}
+	for _, want := range []string{
+		"**Khi nào không dùng:** Không dùng ngoài test (khung).",
+		`export { Table } from "./table"; // Khung mẫu: một bảng.`,
+	} {
+		if !strings.Contains(s[second:], want) {
+			t.Errorf("thiếu %q trong mục khung:\n%s", want, s[second:])
+		}
+	}
+}
+
 func TestCatalogTypeScriptMissingNoteFails(t *testing.T) {
 	s, code, stderr := runCatalog(t, "-root", "testdata/ok", "-notes", "testdata/ok/notes.yaml", "-ts", "testdata/ts/index.ts")
 	if code == 0 || !strings.Contains(stderr, "testdata/ts") || !strings.Contains(s, "CẦN GHI CHÚ") {

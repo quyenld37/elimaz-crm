@@ -15,8 +15,8 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
-      // Mã gốc shadcn nhập `cn` từ gói "cn"; dùng bản đã báo thang của theme CRM (src/ui/cn.ts). "cn/config" giữ nguyên.
-      { find: /^cn$/, replacement: fileURLToPath(new URL("./src/ui/cn.ts", import.meta.url)) },
+      // Mã gốc shadcn nhập `cn` từ gói "cn"; dùng bản đã báo thang của theme (src/shared/khung/cn.ts). "cn/config" giữ nguyên.
+      { find: /^cn$/, replacement: fileURLToPath(new URL("./src/shared/khung/cn.ts", import.meta.url)) },
     ],
   },
   server: {

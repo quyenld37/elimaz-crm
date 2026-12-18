@@ -1,28 +1,10 @@
 // Luật lint "không dùng bộ cũ" (chủ shop 18/12): mã của khung mới, và mọi màn nhập khung mới, không được nhập từ bộ cũ
 // src/ui. Chạy luật trên mã mẫu bằng Linter của ESLint, đường dẫn tệp giả trong src/.
-import { Linter } from "eslint";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { khongDungBoCu } from "./khongDungBoCu.js";
+import { lintRule } from "./lintRule.ts";
 
-const SRC = join(import.meta.dirname, "..", "src");
-
-function lint(file: string, code: string): string[] {
-  const linter = new Linter({ configType: "flat" });
-  const messages = linter.verify(
-    code,
-    [
-      {
-        files: ["**/*.tsx", "**/*.ts"],
-        languageOptions: { ecmaVersion: "latest", sourceType: "module" },
-        plugins: { crm: { rules: { "khong-dung-bo-cu": khongDungBoCu } } },
-        rules: { "crm/khong-dung-bo-cu": "error" },
-      },
-    ],
-    join(SRC, file),
-  );
-  return messages.map((m) => m.message);
-}
+const lint = (file: string, code: string) => lintRule("khong-dung-bo-cu", khongDungBoCu, file, code);
 
 describe("crm/khong-dung-bo-cu", () => {
   it("tệp trong khung mới nhập bộ cũ (đường tương đối hay @/ui): báo", () => {

@@ -7,10 +7,11 @@ import js from "@eslint/js";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import { khoaKhung } from "./qa/khoaKhung.js";
 import { khongDungBoCu } from "./qa/khongDungBoCu.js";
 
 const BTN = "(^|\\s)btn(-[\\w-]+)?(\\s|$)";
-const USE_UI = "Dùng thành phần của src/ui (Button, StatusChip, PageState…).";
+const USE_UI = "Dùng khung src/shared/khung và component shadcn (@/components/ui).";
 
 export default tseslint.config(
   { ignores: ["dist/**", "src/api/**", "node_modules/**"] },
@@ -89,12 +90,13 @@ export default tseslint.config(
     // Chủ shop 18/12/2026: mọi màn dùng khung mới (src/shared/khung + shadcn); khung mới và màn đã chuyển không nhập bộ
     // cũ src/ui (xóa ở bước 5). Luật ở qa/khongDungBoCu.js.
     files: ["src/**/*.{ts,tsx}"],
-    plugins: { crm: { rules: { "khong-dung-bo-cu": khongDungBoCu } } },
-    rules: { "crm/khong-dung-bo-cu": "error" },
+    // Bước 3 (Task 718): khung và màn đã chuyển chỉ dùng giá trị theme, màn chỉ ghép từ khung (qa/khoaKhung.js).
+    plugins: { crm: { rules: { "khong-dung-bo-cu": khongDungBoCu, "khoa-khung": khoaKhung } } },
+    rules: { "crm/khong-dung-bo-cu": "error", "crm/khoa-khung": "error" },
   },
   {
     // Mã shadcn/ui chép bằng `npx shadcn add` (Task 704; component và hook đi kèm như use-mobile): giữ đúng bản gốc
-    // (luật CLAUDE.md), nên nới các luật kiểu viết mà mã gốc không theo. Màn hình không nhập thẳng từ đây, chỉ qua src/ui.
+    // (luật CLAUDE.md), nên nới các luật kiểu viết mà mã gốc không theo. Màn đã chuyển dùng thẳng hoặc qua khung src/shared/khung.
     files: ["src/components/ui/**/*.{ts,tsx}", "src/hooks/**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/consistent-type-definitions": "off",

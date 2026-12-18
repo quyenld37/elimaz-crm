@@ -1,5 +1,7 @@
 // Mở console trên Vite dev với API giả (qa/fakeApi.ts) trong Chromium, chặn mọi đường ra ngoài: phần chung của các
 // công cụ chụp ảnh (qa/shot.ts, qa/mockup-shot.ts; qa/mau1812-shot.ts dùng startDevServer). Không dùng cổng 4175, 4176, 4180, 4181.
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page, type Route } from "@playwright/test";
 import { createServer } from "vite";
@@ -49,4 +51,12 @@ export async function openQaPage(port: number, profile: ProfileName): Promise<Qa
       await server.close();
     },
   };
+}
+
+/** Báo cáo của công cụ soát chạy trên GitHub: ghi <thư mục>/bao-cao.md, in ra màn, thêm vào tóm tắt của job. */
+export function writeReport(dir: string, report: string): void {
+  writeFileSync(join(dir, "bao-cao.md"), report);
+  process.stdout.write(`\n${report}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY !== undefined)
+    writeFileSync(process.env.GITHUB_STEP_SUMMARY, report, { flag: "a" });
 }
