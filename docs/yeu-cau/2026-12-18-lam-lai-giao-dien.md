@@ -9,6 +9,8 @@
 
 ## Bước 1 đã chốt (chủ shop 18/12, Task 715)
 - Bố cục **C "Bàn làm việc"** (thanh biểu tượng trái, danh sách và chi tiết trên cùng một màn), font IBM Plex Sans, dòng 36px.
+- **Phông chữ: giữ IBM Plex Sans** (chủ shop hỏi lại sau bước 3, chốt 18/12): một phông cho cả chữ, số, mã; ba độ đậm 400/500/600.
+  Không đổi phông khi chuyển module ở bước 4.
 - Màu **Navy vàng**: thanh trái navy chuyển màu, ô logo và số đếm vàng, nút navy; nội dung nền sáng. Đã loại: ba bộ ấm
   theo website, bản tối, tím chàm, hồng, ngọc lục, tím hồng. Biến màu ở `console/src/mau1812/mau.css` (`data-mau="navy"`).
 - **Luật trải nghiệm "Danh sách – chi tiết trong một trang"** cho mọi màn danh sách (Đơn, Sản phẩm, Kho, Khách, CTV,
