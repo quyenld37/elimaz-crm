@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "cn";
 import { Saving } from "./states";
+import { subscribeMedia } from "../media";
 
 /** Giá trị ?mo= khi mở form thêm mới ở khung phải. */
 export const NEW_ID = "moi";
@@ -66,14 +67,7 @@ export function useOpenParam() {
 // Điện thoại và máy tính bảng dọc (dưới 1024px): bảng thành thẻ, chi tiết phủ kín màn (chủ shop 18/12: màn nhỏ không vỡ).
 const PHONE = "(max-width: 1023px)";
 
-function subscribePhone(cb: () => void) {
-  if (typeof window.matchMedia !== "function") return () => undefined;
-  const m = window.matchMedia(PHONE);
-  m.addEventListener("change", cb);
-  return () => {
-    m.removeEventListener("change", cb);
-  };
-}
+const subscribePhone = subscribeMedia(PHONE);
 
 /** Màn hẹp hơn 1024px (điện thoại, máy tính bảng dọc). Không có matchMedia (test jsdom) thì coi là máy tính. */
 export function useIsNarrow(): boolean {

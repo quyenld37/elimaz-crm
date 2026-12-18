@@ -438,6 +438,21 @@ describe("băng mất mạng", () => {
 
 // HV01, HV02 của mockup M3: Giao hàng ngay sau Đơn hàng, Tiền COD sau Khách hàng; số đếm trên mục (màn tự khai badge),
 // quá hạn thì ô đỏ; trình đọc màn hình nghe số thật và có quá hạn hay không.
+// Hai màn Giao hàng, "Cần gọi lại" có số đếm n.
+function callbacks(n: number): Screen[] {
+  return [
+    {
+      path: "/ops/callbacks",
+      label: "Cần gọi lại",
+      group: "Vận chuyển",
+      permission: "f",
+      badge: <NavCount n={n} />,
+      element: <h1>a</h1>,
+    },
+    { path: "/ops/stuck", label: "Đơn kẹt", group: "Vận chuyển", permission: "f", element: <h1>b</h1> },
+  ];
+}
+
 describe("thứ tự mục và số đếm (M3)", () => {
   const m3: Screen[] = [
     { path: "/don", label: "Danh sách đơn", group: "Đơn hàng", permission: "order.read", element: <h1>Đơn</h1> },
@@ -524,32 +539,12 @@ describe("thứ tự mục và số đếm (M3)", () => {
   });
 
   it("số rất lớn hiện 99+ (menu không vỡ), câu cho trình đọc vẫn nói số thật; 99 giữ nguyên", async () => {
-    const big: Screen[] = [
-      {
-        path: "/ops/callbacks",
-        label: "Cần gọi lại",
-        group: "Vận chuyển",
-        permission: "f",
-        badge: <NavCount n={1234567887} />,
-        element: <h1>a</h1>,
-      },
-      { path: "/ops/stuck", label: "Đơn kẹt", group: "Vận chuyển", permission: "f", element: <h1>b</h1> },
-    ];
+    const big = callbacks(1234567887);
     renderAt("/ops/stuck", [grant("f")], big);
     const parent = await waitFor(() => link(/^Giao hàng \(1\.234\.567\.887 việc\)$/));
     expect(badge(parent)).toBe("99+");
     cleanup();
-    const ninetyNine: Screen[] = [
-      {
-        path: "/ops/callbacks",
-        label: "Cần gọi lại",
-        group: "Vận chuyển",
-        permission: "f",
-        badge: <NavCount n={99} />,
-        element: <h1>a</h1>,
-      },
-      { path: "/ops/stuck", label: "Đơn kẹt", group: "Vận chuyển", permission: "f", element: <h1>b</h1> },
-    ];
+    const ninetyNine = callbacks(99);
     renderAt("/ops/stuck", [grant("f")], ninetyNine);
     expect(badge(await waitFor(() => link(/^Giao hàng \(99 việc\)$/)))).toBe("99");
   });

@@ -121,6 +121,10 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   `app/menu.buildMenu` của vỏ cũ.
 - Dùng lại / viết mới vì: dùng lại hết; vỏ chỉ thêm hàng tab con (Tabs `variant="line"` của shadcn) và tấm "Thêm"
   (Sheet). Không thêm thư viện (bỏ hai gói phông).
+- Phần 2, cổng kiểm `ci-task.sh` (run 50355559948) báo 3 đoạn trùng mới (jscpd); cả ba đã gộp ở commit đổi cấu trúc
+  riêng: hàm `subscribeMedia` (theo dõi mốc matchMedia) chuyển ra `shared/media.ts` (vào danh mục qua `shared/index.ts`)
+  cho khung `list-detail` và `InboxTopBar` cùng dùng (màn cũ không được nhập khung, luật `crm/khong-dung-bo-cu`, nên
+  không đặt trong khung); test Đơn gom `pickCancelGroup`, test vỏ gom `callbacks(n)`. `jscpd` máy: 0 đoạn trùng.
 
 ## Soát thiết kế
 
@@ -157,6 +161,9 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
   đi tới màn, Esc trả focus), ảnh tài khoản, màn `khung: true`. `settings.test.tsx`: số trên mục Cài đặt và góc tài
   khoản đọc theo vỏ mới (aria-label thay lớp `.nav-n`, `.side-user`). `ui/Layout.test.tsx`: ca "ô #top-crumb đưa đường
   dẫn lên thanh trên" thay bằng ca đường dẫn trong trang (vỏ mới không có ô đó).
+- `console/qa/so-anh.spec.ts`: `test.skip` khi một ca chưa có ảnh chuẩn chủ shop OK. Không do task này thêm: có từ
+  Task 718 (commit 269e2ad8 trên nhánh gốc `ui/khung-1812`, chưa gộp vào main, lý do ghi ở `docs/tasks/task-718.md`
+  mục này); test-guard so với điểm tách của main nên báo lại ở đây.
 
 ## Khác kế hoạch
 
@@ -187,5 +194,7 @@ Phần 2, agent `reviewer` (Sonnet).
   chọn nhiều khóa khi danh sách là bản cũ (`busy` gồm `isPlaceholderData`).
 - Lượt 2: ĐẠT, không còn phát hiện phải sửa; không thấy hồi quy (làm mới định kỳ không khóa bảng vì `isPlaceholderData`
   chỉ đúng khi khóa truy vấn đổi).
+- Commit gộp đoạn trùng (đổi cấu trúc, sau ci-task đỏ jscpd): ĐẠT, hành vi giống hệt (mốc 1023px, 767px giữ nguyên; hàm
+  đăng ký tạo một lần ở cấp module), test khẳng định cùng điều.
 
 Kết luận: ĐẠT

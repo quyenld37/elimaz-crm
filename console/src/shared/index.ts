@@ -1,6 +1,8 @@
 // Mã dùng chung của màn hình (luật console 6). tools/catalog đọc các export ở đây vào docs/danh-muc-dung-chung.md;
 // ghi chú "khi nào không dùng" ở docs/danh-muc-ghi-chu.yaml (khóa console/src/shared).
 
+/** Hàm đăng ký cho useSyncExternalStore theo mốc màn hình (matchMedia); khung và màn cũ cùng dùng. */
+export { subscribeMedia } from "./media";
 /** Lớp realtime: báo hiệu "đối tượng vừa đổi" qua SSE, tự canh im lặng, nối lại, nhận ra phiên hết hạn. */
 export { createRealtimeClient } from "../realtime/client";
 export type { ChangedEvent, RealtimeClient, RealtimeOptions, RealtimeState } from "../realtime/client";

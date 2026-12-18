@@ -65,6 +65,13 @@ afterEach(() => {
 const changed = (id: string) => ({ topic: "order.changed", entity: { type: "order", id } });
 const table = () => screen.getByRole("table", { name: "Danh sách đơn" });
 const rowOf = (code: RegExp) => screen.getByRole("row", { name: code });
+// Bấm nhóm Hủy và chờ danh sách được gọi với 2 nhãn của nhóm.
+async function pickCancelGroup() {
+  fireEvent.click(screen.getByRole("tab", { name: /^Hủy/ }));
+  await waitFor(() => {
+    expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["cancel_requested", "cancelled"]);
+  });
+}
 const CONFIRM_LABELS = ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"];
 
 describe("Danh sách đơn", () => {
@@ -184,10 +191,7 @@ describe("Danh sách đơn", () => {
     fake.listGate = new Promise<void>((r) => {
       open = r;
     });
-    fireEvent.click(screen.getByRole("tab", { name: /^Hủy/ }));
-    await waitFor(() => {
-      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["cancel_requested", "cancelled"]);
-    });
+    await pickCancelGroup();
     expect(table().getAttribute("aria-busy")).toBe("true");
     expect(screen.queryByText("Đang tải đơn")).toBeNull();
     expect(screen.getByText(/· tự làm mới mỗi 20 giây$/)).toBeTruthy();
@@ -217,10 +221,7 @@ describe("Danh sách đơn", () => {
   it("bấm nhóm Hủy lọc theo 2 nhãn của nhóm, bấm nhãn con lọc đúng một nhãn, Tất cả bỏ lọc nhãn", async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
-    fireEvent.click(screen.getByRole("tab", { name: /^Hủy/ }));
-    await waitFor(() => {
-      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["cancel_requested", "cancelled"]);
-    });
+    await pickCancelGroup();
     const sub = await screen.findByRole("group", { name: "Nhãn trong nhóm Hủy" });
     fireEvent.click(within(sub).getByRole("button", { name: /Đang yêu cầu hủy/ }));
     await waitFor(() => {

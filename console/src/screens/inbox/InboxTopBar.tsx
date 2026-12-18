@@ -4,6 +4,7 @@
 // vỏ) thì vẽ ngay trong trang.
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { subscribeMedia } from "../../shared/media";
 import { cn, Count, ShadButton, Tip, ToggleChip } from "../../ui";
 
 export interface InboxTopBarProps {
@@ -38,14 +39,7 @@ function Bell({ on }: { on: boolean }) {
 /** Mốc điện thoại của vỏ (shared/khung/app-shell.tsx: thanh trên điện thoại hiện dưới `md`, 768px). */
 const PHONE = "(max-width: 767px)";
 
-function subscribePhone(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== "function") return () => undefined;
-  const m = window.matchMedia(PHONE);
-  m.addEventListener("change", onChange);
-  return () => {
-    m.removeEventListener("change", onChange);
-  };
-}
+const subscribePhone = subscribeMedia(PHONE);
 
 function findSlot(): HTMLElement | null {
   const phone = typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
