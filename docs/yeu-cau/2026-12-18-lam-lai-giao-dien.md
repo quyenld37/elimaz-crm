@@ -62,6 +62,10 @@
 - **Chủ shop xác nhận 18/12:** laptop 1280 là cỡ nhỏ nhất phải đẹp, dưới đó chỉ cần không vỡ; nhân viên dùng Chrome, Edge;
   đổi dòng khi form chưa lưu hỏi Lưu · Bỏ · Ở lại; số dòng mỗi trang (25/50/100, mặc định 50, nhớ theo màn) nằm trong
   component bảng chung; thu gọn chữ dài dùng theo ngữ cảnh, không theo ngưỡng cứng; điện thoại mở chi tiết phủ kín màn.
+- **Chủ shop xác nhận 18/12 (tiếp):** thẻ khách trong hộp chat hiện 5 đơn gần nhất + link "Xem tất cả đơn" (mở màn Đơn
+  lọc theo khách); khung cài đặt, báo cáo, chat dựng ở bước 4 khi tới module đó; giữ nguyên chữ trên màn (tên trạng thái,
+  nút, menu, cột), chỗ nào thấy khó hiểu thì ghi ra để chủ shop quyết; nhãn vận chuyển do hãng sinh, không sửa; tờ phiếu
+  nhặt hàng in A4 giữ nguyên, chỉ phần trên màn (nút In, chọn kho) theo kiểu mới.
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng
