@@ -195,7 +195,7 @@
   .bal-table .ui-dt-cards td[data-ph="value"]::before {
     content: "Có thể bán ";
     font-size: 13px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
   .bal-table .ui-dt-cards td[data-ph="value"]:empty::before {
     content: none;
@@ -376,7 +376,7 @@ dl.grid-f.doc-info dd {
 }
 .doc-line-sku {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .doc-line-name {
@@ -404,10 +404,10 @@ dl.grid-f.doc-info dd {
   min-height: var(--tap);
 }
 .doc-make:hover {
-  border-color: var(--accent);
+  border-color: var(--primary);
 }
 .doc-make:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 .doc-make-i {

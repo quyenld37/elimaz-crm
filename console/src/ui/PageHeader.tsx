@@ -1,9 +1,7 @@
 // Đầu trang (Task 569, mockup mục 8; ux-0312, apps/crm/DESIGN.md mục Layout): hàng tiêu đề (h1 duy nhất của trang, chip
-// trạng thái của bản ghi ngay cạnh, nút ở bên phải; tối đa một Button primary), rồi dòng mô tả cách 8px. Đường dẫn được
-// đưa lên thanh trên của khung (ô `#top-crumb` của Layout) để không chiếm chỗ trong trang; ngoài khung (test riêng một
-// màn, trang lẻ) thì vẽ ngay trên tiêu đề như cũ.
-import { Fragment, useSyncExternalStore, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+// trạng thái của bản ghi ngay cạnh, nút ở bên phải; tối đa một Button primary), rồi dòng mô tả cách 8px. Đường dẫn vẽ
+// ngay trên tiêu đề (vỏ mới Task 719 không có ô trên thanh trên); điện thoại chỉ còn "‹ mục cha" (styles.css).
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
   Breadcrumb,
@@ -20,13 +18,6 @@ export interface Crumb {
   /** Không có `to` (mục cuối) thì là chữ, đánh dấu trang hiện tại. */
   to?: string;
 }
-
-/** Id ô cắm đường dẫn trên thanh trên (shell/Layout.tsx). */
-export const TOP_CRUMB_ID = "top-crumb";
-
-const noSubscribe = () => () => undefined;
-const findSlot = () => document.getElementById(TOP_CRUMB_ID);
-const noSlot = () => null;
 
 /** Đường dẫn đầu trang = Breadcrumb của shadcn/ui (Task 704); dấu chia "/" như mockup. */
 function CrumbNav({ crumbs }: { crumbs: readonly Crumb[] }) {
@@ -70,12 +61,10 @@ export function PageHeader({
   /** Hướng dẫn sử dụng của màn: nút "? Hướng dẫn" đứng trước các nút khác (ux-1612). */
   guide?: GuideContent;
 }) {
-  // Ô cắm nằm trong khung (Layout); lần gắn đầu tiên của cả ứng dụng nó chưa vào DOM, React đọc lại sau khi gắn và vẽ lại.
-  const slot = useSyncExternalStore(noSubscribe, findSlot, noSlot);
   const hasCrumbs = crumbs !== undefined && crumbs.length > 0;
   return (
     <header className="ui-ph grid grid-cols-[minmax(0,1fr)] gap-2">
-      {hasCrumbs && (slot === null ? <CrumbNav crumbs={crumbs} /> : createPortal(<CrumbNav crumbs={crumbs} />, slot))}
+      {hasCrumbs && <CrumbNav crumbs={crumbs} />}
       <div className="ui-ph-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2">
         <div className="ui-ph-head contents">
           <div className="ui-ph-title col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-3">

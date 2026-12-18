@@ -241,7 +241,7 @@
   box-shadow: inset 2px 0 0 var(--buy);
 }
 .live-page .lc.is-done {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .live-page .lc-n {
   font-weight: 500;
@@ -256,7 +256,7 @@
 }
 .live-page .lc-t {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: right;

@@ -45,7 +45,7 @@
   font-variant-numeric: tabular-nums;
 }
 .bg .unit span {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 @media (min-width: 760px) {
@@ -149,7 +149,7 @@
   color: var(--title);
 }
 .bg .bg-cal-today small {
-  background: var(--accent);
+  background: var(--primary);
 }
 @media (max-width: 759px) {
   .bg .bg-todo-row {
@@ -175,7 +175,7 @@
   border: 0;
   border-radius: var(--r);
   background: var(--surface);
-  color: var(--muted);
+  color: var(--muted-foreground);
   font: inherit;
   font-size: 12px;
   text-align: center;
@@ -191,7 +191,7 @@
   cursor: pointer;
 }
 .bg .bg-day[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
 .bg .bg-daylist li {

@@ -10,7 +10,7 @@ import { Button } from "./Button";
 import { Banner, Notice } from "./Notice";
 
 /** Dưới ngưỡng này khung xương không hiện, để màn tải nhanh không nháy. */
-// Khung xương đang tải và các trạng thái cả trang (Task 704: kiểu bằng lớp Tailwind theo src/theme.css).
+// Khung xương đang tải và các trạng thái cả trang (Task 704: kiểu bằng lớp Tailwind theo theme của app, src/app.css).
 const SK = "ui-sk h-2.5 rounded-r bg-surface-strong motion-reduce:animate-none";
 const STATE =
   "ui-state grid justify-items-center gap-2 rounded-box border border-dashed border-edge px-6 py-10 text-center [&_h2]:text-md [&_p]:max-w-[48ch]";

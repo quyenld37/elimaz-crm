@@ -16,7 +16,7 @@ import { createRealtimeClient, type RealtimeState } from "../realtime/client";
 import { watchApiLive } from "./apiHealth";
 import { Banner } from "./Banner";
 import { Layout } from "./Layout";
-import { DialogHost, ToastHost } from "../ui";
+import { DialogHost, OfflineBanner, ToastHost } from "../ui";
 import { RealtimeStateContext } from "./realtimeState";
 
 export interface AppProps {
@@ -87,7 +87,12 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
         grants={grants}
         email={me.data?.email ?? ""}
         {...(me.data === undefined ? {} : { userId: me.data.userId })}
-        banner={<Banner realtime={realtime} apiDown={apiDown} />}
+        banner={
+          <>
+            <Banner realtime={realtime} apiDown={apiDown} />
+            <OfflineBanner />
+          </>
+        }
       >
         {/* Chưa đọc được /api/v1/me (đang tải, API tạm ngừng, phiên hết hạn): không định tuyến với quyền rỗng, vì sẽ báo
           nhầm "chưa được giao màn hình" hay "không tìm thấy"; băng báo nói lý do. */}

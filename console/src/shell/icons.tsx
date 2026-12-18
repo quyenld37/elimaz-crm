@@ -19,7 +19,41 @@ import {
   VideoIcon,
   type LucideIcon,
 } from "lucide-react";
+import {
+  Banknote,
+  ChartColumn,
+  Globe,
+  Handshake,
+  LayoutDashboard,
+  MessageCircle,
+  Percent,
+  Settings,
+  Shirt,
+  ShoppingBag,
+  Truck,
+  Users,
+  Video,
+  Warehouse,
+} from "lucide-react";
 import type { MenuKey } from "../app/menu";
+
+/** Biểu tượng mục menu của vỏ mới (thanh trái, thanh dưới điện thoại), theo màn mẫu bước 1 (Task 715, 719). */
+export const MENU_ICON: Readonly<Record<MenuKey, LucideIcon>> = {
+  home: LayoutDashboard,
+  chat: MessageCircle,
+  orders: ShoppingBag,
+  delivery: Truck,
+  live: Video,
+  products: Shirt,
+  stock: Warehouse,
+  customers: Users,
+  promo: Percent,
+  affiliate: Handshake,
+  website: Globe,
+  cod: Banknote,
+  reports: ChartColumn,
+  settings: Settings,
+};
 
 const ICONS: Record<MenuKey | "menu" | "search" | "plus", LucideIcon> = {
   home: HouseIcon,

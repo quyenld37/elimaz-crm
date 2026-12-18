@@ -1,5 +1,5 @@
 // Ghép class Tailwind (hàm `cn` của shadcn/ui): bỏ giá trị rỗng, lớp sau thắng lớp trùng việc ở trước. Gói `cn` (thay
-// clsx + tailwind-merge, mã gốc shadcn bản 4 nhập `from "cn"`) được báo thang riêng của src/theme.css (cỡ chữ 2xs, small,
+// clsx + tailwind-merge, mã gốc shadcn bản 4 nhập `from "cn"`) được báo thang riêng của theme (src/shared/khung/theme.css, src/theme-cu.css) (cỡ chữ 2xs, small,
 // md; góc bo r, box, card) để không nhầm `text-md` là màu chữ. Vite và tsconfig trỏ `cn` về tệp này.
 import { createCn } from "cn/config";
 

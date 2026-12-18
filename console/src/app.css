@@ -1,0 +1,6 @@
+/* CSS của app thật (Task 719, chủ shop chốt 19/12: vỏ và theme mới cho cả app từ bước 4). Theme mới trước (nó xóa bảng
+   màu mặc định), rồi phần còn dùng của theme cũ cho màn chưa chuyển (xóa ở bước 5). Quét lớp Tailwind của cả src. */
+@import "./shared/khung/theme.css";
+@import "./theme-cu.css";
+
+@source "./";

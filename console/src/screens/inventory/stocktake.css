@@ -98,7 +98,7 @@
 }
 .stk-sku {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -173,7 +173,7 @@
   font-size: 13px;
 }
 .stk-nums dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .stk-nums dd {
   margin: 0;
@@ -242,7 +242,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--primary);
   color: var(--paper);
   font-style: normal;
   font-weight: 600;

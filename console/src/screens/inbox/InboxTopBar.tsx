@@ -1,6 +1,7 @@
 // Phần của Hộp chat trên thanh trên của khung (Task 621, C1 và C8): chip "Khách chưa trả lời" có số (bấm bật/tắt danh sách
-// nhắc lại) và biểu tượng chuông âm báo tin mới (tắt mặc định). Dựng vào ô `#top-slot` của khung bằng portal; không có ô
-// (test không dựng khung) thì vẽ ngay trong trang.
+// nhắc lại) và biểu tượng chuông âm báo tin mới (tắt mặc định). Dựng vào ô của vỏ bằng portal: `#top-slot` (thanh trên
+// máy tính) hoặc `#top-slot-phone` (thanh trên điện thoại, dưới 768px như vỏ, Task 719); không có ô (test không dựng
+// vỏ) thì vẽ ngay trong trang.
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn, Count, ShadButton, Tip, ToggleChip } from "../../ui";
@@ -34,13 +35,27 @@ function Bell({ on }: { on: boolean }) {
   );
 }
 
+/** Mốc điện thoại của vỏ (shared/khung/app-shell.tsx: thanh trên điện thoại hiện dưới `md`, 768px). */
+const PHONE = "(max-width: 767px)";
+
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => undefined;
+  const m = window.matchMedia(PHONE);
+  m.addEventListener("change", onChange);
+  return () => {
+    m.removeEventListener("change", onChange);
+  };
+}
+
+function findSlot(): HTMLElement | null {
+  const phone = typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
+  return document.getElementById(phone ? "top-slot-phone" : "top-slot");
+}
+
 export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowUp }: InboxTopBarProps) {
-  // Ô của khung chỉ có sau khi khung vẽ xong: đọc lại ngay sau lần vẽ đầu (không chờ effect, không nhấp nháy).
-  const slot = useSyncExternalStore(
-    () => () => undefined,
-    () => document.getElementById("top-slot"),
-    () => null,
-  );
+  // Ô của vỏ chỉ có sau khi vỏ vẽ xong: đọc lại ngay sau lần vẽ đầu (không chờ effect, không nhấp nháy); đổi ô khi
+  // màn hình qua mốc điện thoại.
+  const slot = useSyncExternalStore(subscribePhone, findSlot, () => null);
   const bar: ReactNode = (
     <>
       <ToggleChip

@@ -48,6 +48,9 @@ export interface Screen {
   hidden?: boolean;
   /** Số đếm cạnh tên mục menu (HV02 của M3): phần tử do màn tự khai, tự lấy số và nghe báo hiệu (thường là NavCount). */
   badge?: ReactNode;
+  /** Màn dựng từ khung mới (src/shared/khung, bước 4 của lần làm lại giao diện): chiếm trọn vùng nội dung của vỏ, không
+   * có lề `.main` của màn cũ. */
+  khung?: true;
   element: ReactNode;
 }
 

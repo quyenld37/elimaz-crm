@@ -95,6 +95,16 @@
 - **Chủ shop OK 18/12:** bước 4 chuyển danh sách màn thật và API giả sinh từ `openapi.yaml` của `qa/check-ui.ts` (Task 634)
   sang máy dò vỡ `qa/do-vo.ts` để dò cả màn thật, rồi xóa `check-ui.ts`. Màn mẫu `mau1812` là đồ mới, không xóa ở bước 5;
   giữ hay bỏ sau bước 4 do chủ shop quyết.
+- **Vỏ app ở bước 4, chủ shop chốt 19/12 (Task 719):** đổi vỏ và theme của cả app sang bản mới ngay ở module đầu
+  (Đơn), làm thành commit riêng để các module sau dùng chung. Màn chưa chuyển chạy dưới theme mới (màu navy, IBM Plex
+  Sans) với phần còn dùng của theme cũ (`src/theme-cu.css`, xóa ở bước 5); có thể lệch nhẹ tới khi tới lượt.
+  - Được: màn đã chuyển nằm đúng trong app thật, xem trên dev. Mất: màn cũ lệch nhẹ tới lượt chuyển (chưa deploy tới
+    bước 5). Tốn: ước nửa–1 ngày. Cách khác: trang riêng tạm (B), theme chỉ trong màn đã chuyển (C).
+- **Màn con của một mục menu (chủ shop chốt 19/12):** thanh trái chỉ biểu tượng; bấm vào màn con đầu; mục có từ hai
+  màn con hiện **hàng tab con** dưới thanh trên. Cài đặt giữ mục lục riêng. Điện thoại: thanh 5 mục ở đáy, "Thêm" mở
+  menu đầy đủ.
+  - Được: luôn thấy đang ở màn con nào, đổi một chạm. Mất: thêm một hàng (ước 40px) ở màn có màn con. Tốn: ước 2–3 giờ.
+    Cách khác: khung menu trượt cạnh thanh trái (hai lần bấm), menu chữ ☰ (trái layout C).
 - **Chỗ nào chưa biết xử lý thế nào thì hỏi chủ shop chốt trước khi làm**, không tự suy diễn (chủ shop 18/12).
 
 ## Vì sao 6 lần trước hỏng

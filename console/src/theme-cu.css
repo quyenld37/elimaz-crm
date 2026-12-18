@@ -1,0 +1,159 @@
+/* Phần còn dùng của theme cũ (Task 704) cho các màn chưa chuyển sang khung mới (Task 719, chủ shop chốt 19/12: đổi vỏ
+   và theme cả app ở bước 4). Theme chính là src/shared/khung/theme.css; tệp này chỉ thêm biến, lớp có tên riêng của màn
+   cũ (bg-ink, rounded-card, h-field, shadow-pop…), không ghi đè tên trùng của theme mới. Hai biến trùng tên khác nghĩa
+   đã đổi ở CSS cũ: var(--primary) (chàm) → var(--primary), var(--muted-foreground) (chữ phụ) → var(--muted-foreground). Xóa cả tệp
+   ở bước 5 khi màn cuối đã chuyển. Nhập từ src/app.css (sau theme mới), không nhập thẳng. */
+:root {
+  --paper: #ffffff;
+  /* Màu nhấn cũ nối sang navy của theme mới. */
+  --accent-deep: var(--brand-to);
+  --accent-soft: var(--primary-soft);
+  /* Hộp chat kiểu Zalo/Messenger: nền khung tin xanh xám nhạt, tin khách trắng, tin mình xanh nhạt. */
+  --chat-bg: #eef0f4;
+  /* Số liệu Tổng quan: xanh lá = tốt/tăng, đỏ = xấu/giảm; thang Chàm cho biểu đồ, thanh tỷ lệ (Task 683). */
+  --up: #12805c;
+  --up-soft: #e0f4ea;
+  --kpi-1: #4f46e5;
+  --kpi-2: #8b85f0;
+  --kpi-3: #b9b5f6;
+  --kpi-4: #dcdafb;
+  --bubble-out: #e4e2fd;
+  --surface: #f5f6f8;
+  --rule: #e5e7eb;
+  --ink: #1f2937;
+  --label: #4b5563;
+  --title: #111827;
+  --buy: #c0392b;
+  --error: var(--buy);
+  --soft: #f9ebe7;
+  --soft-sale: #fcf2ef;
+  /* ux-0312 (apps/crm/DESIGN.md): be đậm cho chip/số đếm thường, tông đỏ chữ cho nền hồng, tông vàng "cần chú ý" (chủ
+     shop duyệt 03/12), nền xanh nhạt cho "xong". */
+  --surface-strong: #eceef2;
+  --danger-text: #a8321f;
+  --danger-soft: #fbebe7;
+  --warn: #b07800;
+  --warn-text: #8a5a00;
+  --warn-soft: #fbf1dc;
+  --success-soft: #eaf2ed;
+  --font-display: "IBM Plex Sans", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-logo: "IBM Plex Sans", system-ui, sans-serif;
+  --space-sm: 8px;
+  --space-ms: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --r: 8px;
+  --r-box: 12px;
+  --r-card: 16px;
+  --field: 40px;
+  --space-xs: 4px;
+  --name: #374151;
+  --success: #3e6252;
+  --edge: #858c99;
+  --band: #4b5563;
+  --tap: 32px;
+  --shadow: 0 8px 24px rgba(17, 24, 39, 0.14);
+  /* Nền mờ sau menu trượt: màu chữ --ink với độ trong 40%. */
+  --scrim: rgba(17, 24, 39, 0.4);
+}
+@media (max-width: 999px) {
+  :root {
+    --tap: 44px;
+    --field: 44px;
+  }
+}
+
+@theme inline {
+  /* Màu chỉ màn cũ dùng (tên shadcn trùng thì theo theme mới). */
+  --color-destructive-foreground: var(--paper);
+  --color-paper: var(--paper);
+  --color-primary-deep: var(--accent-deep);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-rule: var(--rule);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-title: var(--title);
+  --color-label: var(--label);
+  --color-name: var(--name);
+  --color-band: var(--band);
+  --color-buy: var(--buy);
+  --color-error: var(--error);
+  --color-danger-text: var(--danger-text);
+  --color-danger-soft: var(--danger-soft);
+  --color-soft: var(--soft);
+  --color-soft-sale: var(--soft-sale);
+  --color-warn: var(--warn);
+  --color-warn-text: var(--warn-text);
+  --color-warn-soft: var(--warn-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-up: var(--up);
+  --color-up-soft: var(--up-soft);
+  --color-kpi-1: var(--kpi-1);
+  --color-kpi-2: var(--kpi-2);
+  --color-kpi-3: var(--kpi-3);
+  --color-kpi-4: var(--kpi-4);
+  --color-chat-bg: var(--chat-bg);
+  --color-bubble-out: var(--bubble-out);
+  --color-scrim: var(--scrim);
+
+  /* Font: một phông IBM Plex Sans cho cả app (chủ shop 18/12); tên font cũ nối vào đó. */
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-heading: "IBM Plex Sans", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans", system-ui, sans-serif;
+  --font-logo: "IBM Plex Sans", system-ui, sans-serif;
+
+  /* Cỡ chữ, góc bo, bóng có tên riêng của màn cũ (cỡ chuẩn sm, base… theo Tailwind như theme mới). */
+  --text-md: 16px;
+  --radius-2xs: 3px;
+  --radius-xs: 4px;
+  --radius-r: var(--r);
+  --radius-box: var(--r-box);
+  --radius-card: var(--r-card);
+  --shadow-pop: var(--shadow);
+  --shadow-focus: 0 0 0 2px var(--rule);
+  --shadow-bad: 0 0 0 2px var(--soft);
+
+  /* Cỡ ô bấm và ô nhập của màn cũ: h-field, size-tap. */
+  --spacing-field: var(--field);
+  --spacing-tap: var(--tap);
+}
+
+/* Khung làm việc bên phải (ui/WorkPanel) phủ màn dưới 1000px: trang sau không cuộn theo. */
+@media (max-width: 999px) {
+  body:has(.ui-work-split.is-open) {
+    overflow: hidden;
+  }
+}
+
+/* Nền mờ của Dialog, Sheet shadcn theo DESIGN.md: màu scrim, không làm nhòe trang sau. Mã gốc của shadcn không nhận lớp
+   cho lớp nền này, nên chỉnh ở theme (ngoài @layer để thắng lớp tiện ích bg-black/10, backdrop-blur-xs). */
+[data-slot="dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  background-color: var(--scrim);
+  backdrop-filter: none;
+}
+
+/* Thanh Bar đang chạy chưa biết phần trăm (ui/Display Bar): Tailwind không có sẵn chuyển động qua lại này, nên viết
+   @keyframes riêng. Chuyển động thắng style transform của Radix Progress. */
+.ui-bar-busy > [data-slot="progress-indicator"] {
+  width: 35%;
+  animation: ui-bar-busy 1.6s ease-in-out infinite alternate;
+}
+@keyframes ui-bar-busy {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(186%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-bar-busy > [data-slot="progress-indicator"] {
+    animation: none;
+    transform: none;
+  }
+}

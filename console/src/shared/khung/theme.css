@@ -1,7 +1,7 @@
 /* Theme của giao diện mới (Task 716, bước 2 lô 1 của docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md): bố cục C màu
    Navy vàng chủ shop chốt 18/12 (Task 715). Tệp chỉ có biến theme shadcn và `@theme`, không có luật CSS viết tay: màu
    chuyển của thanh trái và nút viết bằng class Tailwind `bg-linear-*` lấy các màu `rail-*`, `brand-*` dưới đây.
-   Hiện chỉ trang khung khung-1812.html nạp tệp này; app thật đổi sang nó ở bước 4–5 (src/theme.css cũ còn cho màn cũ).
+   App thật nạp tệp này qua src/app.css từ Task 719 (bước 4); phần theme cũ còn dùng nằm ở src/theme-cu.css, bỏ ở bước 5.
 
    Màu trạng thái lấy từ Radix Colors (MIT), bậc 3 (nền), 6 (viền), 11 (chữ), bản sáng; xanh dương, vàng, xanh lá, cam,
    xanh ngọc pha thêm bậc 12 để chữ 12px đạt tương phản 4,7:1 trên nền bậc 3. Bảng màu mặc định của Tailwind bị xóa

@@ -51,12 +51,12 @@
 }
 .qt-r.is-err,
 .qt-r.is-wait {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .qt-r .sub {
   grid-column: 2 / -1;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .qt-r.is-err .sub {
   color: var(--buy);
@@ -83,7 +83,7 @@
   font-variant-numeric: tabular-nums;
 }
 .unit span {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 
@@ -126,7 +126,7 @@
 
 /* Dòng thời gian có nguồn (m3.css): chip nguồn; sự kiện bị bỏ qua hiện nhạt, viền đứt, ghi lý do. .tl ở don.css */
 .tl li.is-ign {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .tl li.is-ign > div {
   border-left: 2px dashed var(--edge);

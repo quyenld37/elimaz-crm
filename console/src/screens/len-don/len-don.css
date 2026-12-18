@@ -70,12 +70,12 @@
 }
 .sugg-i[aria-disabled="true"] {
   cursor: not-allowed;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .sugg-i .sub {
   grid-column: 1 / -1;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .sugg-i mark,
 .ld mark {
@@ -160,7 +160,7 @@
 }
 .sp .code {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .sp .nm {
@@ -169,7 +169,7 @@
 }
 .ld .avail {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .ld .avail.is-low {
   color: var(--buy);
@@ -261,7 +261,7 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;

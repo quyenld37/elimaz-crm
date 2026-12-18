@@ -173,7 +173,7 @@
   .wc .ui-dt-cards td[data-ph="value"]::before {
     content: "Giảm ";
     font-size: 13px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
   .wc .ui-dt-cards td[data-ph="title"] .ellip {
     display: -webkit-box;

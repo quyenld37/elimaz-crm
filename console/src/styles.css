@@ -1,7 +1,7 @@
 /* Khung màn hình. Token và lớp chép từ mockup M1 đã duyệt (docs/mockups/m1/m1.css, gốc
    apps/storefront-giftstatus/DESIGN.md): màu, cỡ chữ, bo góc, khung menu trái, thanh trên 56px. Lớp của từng màn
    (bảng, ô nhập, nút) thêm cùng màn đó. */
-/* Token màu, chữ, góc bo, khoảng cách: src/theme.css (một nguồn cho Tailwind và CSS cũ, Task 704). */
+/* Token màu, chữ, góc bo, khoảng cách: theme khung src/shared/khung/theme.css, phần còn dùng của theme cũ ở src/theme-cu.css (Task 719). */
 /* Kiểu theo thẻ (a, h1, body…) nằm trong @layer base: ngoài layer thì nó thắng lớp Tailwind trên component shadcn (vd. nút Lên đơn là thẻ <a> bị a { color } đè thành chữ đen). */
 @layer base {
   * {
@@ -10,7 +10,7 @@
   /* Ô tích, nút chọn của trình duyệt theo màu nhấn Chàm (ux-1212). */
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--accent);
+    accent-color: var(--primary);
   }
   html {
     -webkit-text-size-adjust: 100%;
@@ -29,7 +29,7 @@
   font-size: 12px;
 }
 .muted {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .wrap-any {
   overflow-wrap: anywhere;
@@ -49,12 +49,6 @@
   a {
     color: var(--ink);
   }
-}
-.wordmark {
-  font-family: var(--font-logo);
-  font-size: 18px;
-  letter-spacing: 0.18em;
-  color: var(--title);
 }
 /* Số đếm cạnh mục menu (HV02 M3, docs/mockups/m3/m3.css): quá hạn thì nền đỏ */
 .nav-n {
@@ -77,6 +71,11 @@
   background: var(--buy);
   color: var(--paper);
 }
+/* Biểu tượng menu cũ (shell/icons.tsx Icon, còn ở Tổng quan). */
+.nav-ic {
+  flex: none;
+  margin-right: var(--space-sm);
+}
 /* Chữ chỉ cho trình đọc màn hình */
 .sr-only {
   position: absolute;
@@ -89,15 +88,27 @@
   white-space: nowrap;
   border: 0;
 }
-.top {
-  display: none;
-}
 .main {
   padding: var(--space-lg) var(--space-xl) var(--space-xl);
   max-width: 1320px;
   width: 100%;
+  /* Màn cũ trong vỏ mới (Task 719): giữ chữ 14px của màn cũ (vỏ mới đặt 16px ở gốc). */
+  font: 14px/1.55 var(--font-body);
+  color: var(--ink);
   /* Tên dài không dấu cách (mã, tên 120 ký tự) bẻ dòng thay vì nới rộng cả trang; ô bảng giữ nguyên, cuộn trong khung. */
   overflow-wrap: anywhere;
+}
+/* Màn cũ (Task 719, chuyển từ lớp Tailwind của <main> vỏ cũ): khung Hướng dẫn mở thì chừa chỗ bên phải; điện thoại có
+   thanh chọn nhiều thì chừa chỗ ở đáy. */
+@media (min-width: 768px) {
+  .ui-guide-open .main {
+    padding-right: calc(360px + var(--space-md) + var(--space-lg));
+  }
+}
+@media (max-width: 767px) {
+  .main:has(.ui-bulk) {
+    padding-bottom: calc(var(--space-xl) + 176px);
+  }
 }
 .main .ui-dt-scroll {
   overflow-wrap: normal;
@@ -129,33 +140,7 @@
   gap: var(--space-md);
   flex-wrap: wrap;
 }
-/* Điện thoại, máy tính bảng: thanh trên 56px; menu trượt từ trái khi bấm ☰ (mockup M1). */
 @media (max-width: 767px) {
-  .top {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    height: 56px;
-    padding: 0 var(--space-sm);
-    border-bottom: 1px solid var(--rule);
-    position: sticky;
-    top: 0;
-    background: var(--paper);
-    z-index: 5;
-  }
-  .top .t {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 16px;
-    color: var(--title);
-  }
-  .top .ibtn {
-    border-color: transparent;
-    width: 44px;
-    height: 44px;
-  }
   .main {
     padding: var(--space-md) var(--space-md) 96px;
   }
@@ -237,11 +222,11 @@ th > .stack-sm {
 /* Đầu trang */
 .crumb {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   margin-bottom: var(--space-xs);
 }
 .crumb a {
-  color: var(--muted);
+  color: var(--muted-foreground);
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
@@ -266,7 +251,7 @@ th > .stack-sm {
   white-space: nowrap;
 }
 .btn-dark {
-  background: var(--accent);
+  background: var(--primary);
   color: var(--paper);
 }
 .btn-dark:hover {
@@ -289,7 +274,7 @@ th > .stack-sm {
 .btn.is-off {
   background: var(--surface);
   border-color: var(--rule);
-  color: var(--muted);
+  color: var(--muted-foreground);
   cursor: not-allowed;
 }
 .btn-wide {
@@ -304,7 +289,7 @@ th > .stack-sm {
 }
 .reason {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* Ô nhập */
@@ -321,7 +306,7 @@ th > .stack-sm {
 }
 .hint {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .field-err {
   font-size: 13px;
@@ -343,7 +328,7 @@ th > .stack-sm {
   flex: none;
 }
 .check.is-off {
-  color: var(--muted);
+  color: var(--muted-foreground);
   cursor: not-allowed;
 }
 /* Chip, nhãn trạng thái: có chữ, không chỉ màu. */
@@ -495,7 +480,7 @@ th > .stack-sm {
   }
   .tbl td[data-label]::before {
     content: attr(data-label);
-    color: var(--muted);
+    color: var(--muted-foreground);
     font-size: 13px;
     text-align: left;
     flex: none;
@@ -669,7 +654,7 @@ dialog.drawer {
   flex-wrap: wrap;
   margin-top: var(--space-md);
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .empty {
   border: 1px dashed var(--edge);
@@ -710,132 +695,6 @@ dialog.drawer {
   }
 }
 
-/* Khung K1 (Task 577, mockup docs/mockups/ux-2911/man-chinh.html): ô tìm, mục có biểu tượng, mục con, thanh trên có
-   "+ Lên đơn", thanh 4 mục dưới đáy điện thoại, mục lục Cài đặt, ô tìm ⌘K. */
-.page {
-  min-width: 0;
-}
-.top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: 56px;
-  padding: 0 var(--space-xl);
-  border-bottom: 1px solid var(--rule);
-  background: var(--paper);
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
-.top .t {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--title);
-}
-.top-menu,
-.top-wm,
-.top-user {
-  display: none;
-}
-/* ux-0312: đường dẫn ở thanh trên (của PageHeader qua ô #top-crumb, không có thì "nhóm / màn"). */
-.top-crumb {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-.top-crumb ol {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  min-width: 0;
-}
-.top-crumb li {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.top-crumb .top-trail li + li::before {
-  content: "/";
-  margin-right: var(--space-sm);
-  color: var(--muted);
-}
-.top-crumb a {
-  color: var(--label);
-  text-decoration: none;
-}
-.top-crumb a:hover {
-  text-decoration: underline;
-}
-.top-crumb li:last-child,
-.top-crumb [aria-current="page"] {
-  color: var(--ink);
-  font-weight: 500;
-}
-.top-crumb .ui-crumb {
-  font-size: 13px;
-}
-.top-crumb:has(.ui-crumb) .top-trail {
-  display: none;
-}
-.top-search {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex: none;
-  width: 320px;
-  height: 36px;
-  padding: 0 var(--space-ms);
-  border: 1px solid var(--edge);
-  border-radius: var(--r);
-  background: var(--paper);
-  color: var(--muted);
-  font: 400 13px/1 var(--font-body);
-  cursor: pointer;
-  text-align: left;
-}
-.top-search:hover {
-  border-color: var(--ink);
-}
-.top-search-t {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.top-search kbd {
-  font: 500 11px/1 var(--font-body);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  padding: 3px 5px;
-  color: var(--label);
-}
-.nav-ic {
-  flex: none;
-  margin-right: var(--space-sm);
-}
-button.nav-a {
-  width: calc(100% - 2 * var(--space-ms));
-  border: 0;
-  border-left: 2px solid transparent;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-}
-button.nav-a[data-active="true"] {
-  font-weight: 600;
-}
-.tabbar {
-  display: none;
-}
 .settings-frame {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
@@ -947,88 +806,16 @@ button.nav-a[data-active="true"] {
     white-space: nowrap;
   }
 }
+/* Điện thoại (ux-0312, chuyển từ thanh trên của vỏ cũ ở Task 719): đường dẫn đầu trang chỉ còn "‹ mục cha" để quay lại.
+   Breadcrumb của shadcn xen dấu chia giữa các mục, nên mục cha là mục thứ 3 tính từ cuối. */
 @media (max-width: 767px) {
-  .top {
-    padding: 0 var(--space-sm);
-  }
-  .top-menu,
-  .top-wm,
-  .top-user {
-    display: inline-flex;
-  }
-  .top-search {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border-color: transparent;
-    justify-content: center;
-    color: var(--ink);
-  }
-  .top-search-t,
-  .top-search kbd {
+  .ui-ph .ui-crumb li {
     display: none;
   }
-  .top-wm {
-    display: inline;
+  .ui-ph .ui-crumb ol {
+    flex-wrap: nowrap;
   }
-  .top .t {
-    flex: 1 1 auto;
-  }
-  .page .top {
-    height: 56px;
-  }
-  .tabbar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 10;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    border-top: 1px solid var(--rule);
-    background: var(--paper);
-    padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-  .tabbar a,
-  .tabbar button {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-    min-height: 56px;
-    align-content: center;
-    padding: 6px 0 8px;
-    border: 0;
-    background: transparent;
-    color: var(--label);
-    font: 500 10px/1 var(--font-body);
-    text-decoration: none;
-    cursor: pointer;
-  }
-  .tabbar a[aria-current="page"] {
-    color: var(--title);
-    font-weight: 600;
-  }
-  .tabbar .nav-ic {
-    margin: 0;
-  }
-}
-/* Điện thoại: thanh trên chỉ còn ☰, tên màn, (chip của màn), tìm, "+" Lên đơn (mockup man-chinh, bản 390); chữ ELIMAZ và
-   nút tài khoản ẩn vì menu trượt đã có tên và tài khoản. Mục lục Cài đặt xếp nhiều dòng thay vì một hàng dài 930 px. */
-@media (max-width: 759px) {
-  .top-wm,
-  .top-user {
-    display: none;
-  }
-  /* Điện thoại: không lặp tiêu đề; màn có đường dẫn thì chỉ hiện "‹ mục cha" để quay lại. Breadcrumb của shadcn xen
-     dấu chia giữa các mục, nên mục cha là mục thứ 3 tính từ cuối. */
-  .top-crumb .top-trail {
-    display: none;
-  }
-  .top-crumb .ui-crumb li {
-    display: none;
-  }
-  .top-crumb .ui-crumb li:nth-last-child(3) {
+  .ui-ph .ui-crumb li:nth-last-child(3) {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -1039,29 +826,19 @@ button.nav-a[data-active="true"] {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .top-crumb .ui-crumb ol {
-    flex-wrap: nowrap;
-  }
-  .top-crumb .ui-crumb li:nth-last-child(3) a {
+  .ui-ph .ui-crumb li:nth-last-child(3) a {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .top-crumb .ui-crumb li:nth-last-child(3)::before {
+  .ui-ph .ui-crumb li:nth-last-child(3)::before {
     content: "‹";
     margin: 0;
     flex: none;
   }
-  .top .top-slot {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  .top .top-chip {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+}
+/* Điện thoại: mục lục Cài đặt xếp một hàng chip thay vì một cột dài. */
+@media (max-width: 759px) {
   /* Điện thoại (ux-0312): mục lục Cài đặt là MỘT hàng chip cuộn ngang, không chiếm nửa màn đầu. */
   .settings-toc {
     display: flex;

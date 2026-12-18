@@ -27,7 +27,7 @@
 .carriers .kho-mac {
   display: block;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .carriers .kho-dot {
   display: none;
@@ -99,7 +99,7 @@
 }
 .carriers .unit span,
 .carriers-dlg .unit span {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .carriers .set-g {

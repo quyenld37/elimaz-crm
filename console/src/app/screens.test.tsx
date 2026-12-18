@@ -340,7 +340,7 @@ export const screens: readonly ScreenRoute[] = [
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      const nav = screen.getByRole("navigation", { name: "Menu chính" });
+      const nav = screen.getByRole("navigation", { name: "Menu" });
       expect(within(nav).getByRole("link", { name: "Kho" }).getAttribute("aria-current")).toBe("page");
       expect(screen.getByRole("heading", { name: "Nội dung màn thử" })).toBeTruthy();
     } finally {

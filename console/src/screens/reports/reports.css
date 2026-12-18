@@ -219,7 +219,7 @@
   flex-wrap: wrap;
   align-items: center;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .rp .meta b {
   color: var(--ink);
@@ -237,7 +237,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--primary);
 }
 
 /* Thanh tỷ lệ doanh số theo kênh: các đoạn theo thang Chàm đậm → nhạt (--kpi-1..4), cách nhau 2px. */
@@ -590,7 +590,7 @@
   height: 36px;
   border-radius: var(--r);
   background: var(--paper);
-  color: var(--accent);
+  color: var(--primary);
   border: 1px solid var(--rule);
 }
 .rp .todo-tile.is-hot .todo-ic {
@@ -715,7 +715,7 @@
   font-weight: 600;
 }
 .rp .dash-rank.is-first {
-  background: var(--accent);
+  background: var(--primary);
   color: var(--paper);
 }
 .rp .dash-list .ui-thumb {
@@ -751,7 +751,7 @@
   line-height: 1.2;
 }
 .rp .dash-cal small {
-  background: var(--accent);
+  background: var(--primary);
   color: var(--paper);
   font-size: 10px;
   font-weight: 600;

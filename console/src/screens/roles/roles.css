@@ -30,12 +30,12 @@
 }
 .perm code {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-family: ui-monospace, Menlo, monospace;
   overflow-wrap: anywhere;
 }
 .perm.is-off {
-  color: var(--muted);
+  color: var(--muted-foreground);
   cursor: not-allowed;
 }
 .perm .why {

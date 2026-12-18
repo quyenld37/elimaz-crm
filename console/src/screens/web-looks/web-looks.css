@@ -54,7 +54,7 @@
   background: var(--surface);
 }
 .wlk .oitem.is-off {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .wlk .oitem .grow {
   min-width: 150px;
@@ -108,7 +108,7 @@
   flex: none;
 }
 .wlk .sw.is-off {
-  color: var(--muted);
+  color: var(--muted-foreground);
   cursor: not-allowed;
 }
 .wlk .fs {

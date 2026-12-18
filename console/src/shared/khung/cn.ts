@@ -3,7 +3,7 @@
 // là màu chữ (rồi bỏ mất màu chữ đứng trước). Vite, tsconfig và components.json (aliases.utils qua src/lib/utils.ts)
 // trỏ `cn` về tệp này (Task 718, bước 3: khung không còn dựa vào bộ cũ src/ui).
 // Thang của theme mới src/shared/khung/theme.css: chữ 2xs, small. Các tên còn lại (chữ md; góc r, box, card; bóng pop,
-// focus, bad) là của theme cũ src/theme.css, giữ để component shadcn dùng chung với màn cũ ghép lớp y như trước; bỏ ở
+// focus, bad) là của theme cũ src/theme-cu.css, giữ để component shadcn dùng chung với màn cũ ghép lớp y như trước; bỏ ở
 // bước 5 cùng theme cũ.
 import { createCn } from "cn/config";
 

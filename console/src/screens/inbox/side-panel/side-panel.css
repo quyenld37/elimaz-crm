@@ -256,7 +256,7 @@
 }
 .side .ltbl .ui-dt-cards td[data-ph="row"][data-label]::before {
   content: attr(data-label);
-  color: var(--muted);
+  color: var(--muted-foreground);
   flex: none;
 }
 .side .ltbl .ui-dt-cards td[data-ph="row"] > * {

@@ -198,7 +198,7 @@ function Bars({ d }: { d: SalesOrdersReport }) {
                 width={w}
                 height={h}
                 rx="2"
-                fill={r.goodsAmount <= 0 ? "var(--rule)" : "var(--accent)"}
+                fill={r.goodsAmount <= 0 ? "var(--rule)" : "var(--primary)"}
               >
                 <title>{`${r.label}: ${vnd(r.goodsAmount)}`}</title>
               </rect>
@@ -217,7 +217,7 @@ function Bars({ d }: { d: SalesOrdersReport }) {
             })}
           </g>
         )}
-        <g fontSize="12" fill="var(--muted)" fontFamily="sans-serif" textAnchor="middle">
+        <g fontSize="12" fill="var(--muted-foreground)" fontFamily="sans-serif" textAnchor="middle">
           {rows.map((r, i) =>
             i % step === 0 ? (
               <text key={r.key} x={20 + i * slot + slot / 2} y={H - 10}>

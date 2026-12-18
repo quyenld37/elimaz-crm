@@ -19,7 +19,7 @@
 }
 .lbl[aria-pressed="true"] {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--primary);
   color: var(--accent-deep);
   font-weight: 600;
 }
@@ -29,7 +29,7 @@
 /* Số trên nhãn lọc (Task 486, màn Yêu cầu về đơn, Góp ý; chép .lbl .n của docs/mockups/m2/m2.css, m3.css) */
 .lbl .n {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .lbl.is-attn .n {
@@ -126,12 +126,12 @@
 }
 .tl .at {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .tl .who {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 @media (max-width: 759px) {
   .tl li {
@@ -219,7 +219,7 @@
   margin: 0;
 }
 .kv > dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .kv > dd {
@@ -352,7 +352,7 @@
   .o-items td[data-ph="meta"] {
     justify-self: start;
     text-align: left;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 }
 
@@ -461,7 +461,7 @@
 }
 .o-qchip[aria-pressed="true"] {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--primary);
   color: var(--accent-deep);
   font-weight: 600;
 }
@@ -753,7 +753,7 @@ tbody tr:has(.o-code) {
   overflow-wrap: anywhere;
 }
 .o-pay-l > .small {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .o-detail .o-pay .sum-r > .money {
   flex: none;
@@ -831,7 +831,7 @@ tbody tr:has(.o-code) {
 /* Khối của bước đang làm: viền Chàm (DESIGN.md "Chàm": bước đang làm; mockup mau-cham.css). */
 .o-work-now {
   padding: var(--space-md);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--primary);
   border-radius: var(--r-box);
 }
 .o-lines {

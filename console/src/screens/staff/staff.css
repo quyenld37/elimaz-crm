@@ -52,7 +52,7 @@
   text-overflow: ellipsis;
 }
 .st-more {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .role-opt {
   display: grid;
@@ -74,7 +74,7 @@
   border-color: var(--ink);
 }
 .role-opt.is-off {
-  color: var(--muted);
+  color: var(--muted-foreground);
   cursor: not-allowed;
   background: var(--surface);
 }
@@ -86,7 +86,7 @@
 .role-opt .d {
   grid-column: 2;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .grant-row {
   display: grid;

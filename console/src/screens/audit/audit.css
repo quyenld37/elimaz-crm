@@ -20,7 +20,7 @@
 .au-detail dt {
   margin-top: var(--space-sm);
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .au-detail dd {
   margin: 0;

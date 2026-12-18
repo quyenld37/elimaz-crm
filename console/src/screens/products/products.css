@@ -14,7 +14,7 @@
 .p-cell .code {
   display: inline;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .p-cell .p-name,
@@ -36,7 +36,7 @@
 .p-cell .p-sub {
   display: block;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -369,7 +369,7 @@
 }
 /* Hết: số 0 mờ, viền đứt (gạch ngang chữ "L" trông như "Ł"). */
 .pl-size-out {
-  color: var(--muted);
+  color: var(--muted-foreground);
   border-style: dashed;
 }
 .pl-grid {
@@ -407,7 +407,7 @@
 }
 .pl-card .code {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* Ô của lưới màu / size co được: giá trị dài không đẩy trang rộng ra (tag cắt bằng "…"). */
@@ -750,7 +750,7 @@
 }
 .v-sku-t {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -800,8 +800,8 @@
   white-space: nowrap;
 }
 .img-tile.is-sel {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
 }
 .img-panel {
   display: grid;

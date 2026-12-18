@@ -172,6 +172,40 @@ it("C1, C8: có ô #top-slot của khung thì chip và chuông dựng vào thanh
   slot.remove();
 });
 
+it("điện thoại (dưới 768px, vỏ Task 719): chip và chuông dựng vào ô #top-slot-phone, không vào ô máy tính đang ẩn", async () => {
+  fakeWithRows();
+  const wide = document.createElement("span");
+  wide.id = "top-slot";
+  const phone = document.createElement("span");
+  phone.id = "top-slot-phone";
+  document.body.append(wide, phone);
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((q: string) => ({
+      matches: q === "(max-width: 767px)",
+      media: q,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+  try {
+    renderScreens(screens, "/inbox");
+    await screen.findByText("Phạm Thu Trang");
+    expect(within(phone).getByRole("button", { name: "Âm báo tin mới" })).toBeTruthy();
+    expect(within(phone).getByRole("button", { name: /^Khách chưa trả lời/ })).toBeTruthy();
+    expect(wide.childElementCount).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
+    cleanup();
+    wide.remove();
+    phone.remove();
+  }
+});
+
 it("HV07: lớp realtime đang nối lại → băng Mất kết nối có Tải lại ngay; bấm → tải lại danh sách", async () => {
   const f = fakeWithRows();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -150,13 +150,10 @@ describe("số đỏ hệ thống cần xem (H3, H5)", () => {
   it("2 việc hỏng + 1 không chắc + ingest ngừng → số đỏ ở Việc nền, chấm ở Sức khỏe, tổng ở menu", async () => {
     api.getPlatformHealth.mockImplementation(() => ok(health({ dead: 2, inDoubt: 1, ingestAge: 245 })));
     renderAt("/nhan-vien", ALL);
-    const menu0 = screen.getByRole("navigation", { name: "Menu chính" });
+    // Vỏ mới (Task 719): số trên mục Cài đặt của thanh biểu tượng, đỏ vì là việc hệ thống cần xem.
+    const menu0 = screen.getByRole("navigation", { name: "Menu" });
     await waitFor(() => {
-      expect(
-        within(menu0)
-          .getByRole("link", { name: /Cài đặt/ })
-          .querySelector(".nav-n")?.textContent,
-      ).toBe("4");
+      expect(within(menu0).getByRole("link", { name: "Cài đặt (4 việc, có việc quá hạn)" }).textContent).toBe("4");
     });
     const toc = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
     expect(
@@ -194,21 +191,15 @@ describe("số đỏ hệ thống cần xem (H3, H5)", () => {
 });
 
 describe("góc tài khoản", () => {
-  it("có quyền quản lý nhân viên: tên, vai trò và email; nút tài khoản mang tên", async () => {
+  it("có quyền quản lý nhân viên: ảnh tài khoản mang tên, vai trò và email", async () => {
     renderAt("/nhan-vien", ALL);
-    const corner = await waitFor(() => {
-      const el = document.querySelector(".side-user");
-      expect(el?.textContent).toContain("Nguyễn Thị Lan");
-      return el;
-    });
-    expect(corner?.textContent).toContain("Chủ · Bán hàng · lan@elimaz.vn");
-    expect(corner?.getAttribute("title")).toBe("lan@elimaz.vn");
-    expect(screen.getByRole("button", { name: "Tài khoản Nguyễn Thị Lan (lan@elimaz.vn)" }).textContent).toBe("N");
+    const avatar = await screen.findByLabelText("Nguyễn Thị Lan · Chủ · Bán hàng · lan@elimaz.vn");
+    expect(avatar.textContent).toBe("TL");
   });
 
   it("không có quyền quản lý nhân viên: chỉ email, không gọi danh sách nhân viên", () => {
     renderAt("/cai-dat", grants("platform.health.read"));
-    expect(document.querySelector(".side-user")?.textContent).toContain("lan@elimaz.vn");
+    expect(screen.getByLabelText("lan@elimaz.vn").textContent).toBe("L");
     expect(api.listStaff).not.toHaveBeenCalled();
   });
 });

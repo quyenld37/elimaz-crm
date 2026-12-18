@@ -136,7 +136,7 @@
    như ô nhập bị khóa cùng hàng. (Nền: .ui-seg-on:disabled của ui/ nên làm sẵn kiểu này.) */
 .c-kind .ui-seg-b:disabled {
   background: var(--surface);
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .c-kind .ui-seg-b.ui-seg-on:disabled {
   color: var(--ink);

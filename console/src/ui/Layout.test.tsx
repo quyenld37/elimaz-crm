@@ -201,30 +201,21 @@ describe("PageHeader", () => {
     expect(screen.getByRole("button", { name: "Thêm nhà cung cấp" })).toBeTruthy();
   });
 
-  it("ux-0312: có ô #top-crumb của khung thì đường dẫn lên thanh trên, không nằm trong trang; chip và dòng mô tả", () => {
-    const slot = document.createElement("div");
-    slot.id = "top-crumb";
-    document.body.append(slot);
-    try {
-      render(
-        <MemoryRouter>
-          <PageHeader
-            title="DH24120317"
-            crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "DH24120317" }]}
-            status={<span className="ui-chip ui-chip-danger">Chờ duyệt giảm giá</span>}
-            meta="Tạo 14:05 · 03/12 bởi Lan"
-          />
-        </MemoryRouter>,
-      );
-      const crumbs = screen.getByRole("navigation", { name: "Đường dẫn" });
-      expect(slot.contains(crumbs)).toBe(true);
-      expect(screen.getByRole("banner").contains(crumbs)).toBe(false);
-      expect(screen.getByText("Chờ duyệt giảm giá").closest(".ui-ph-title")).not.toBeNull();
-      expect(screen.getByText("Tạo 14:05 · 03/12 bởi Lan").className).toContain("ui-ph-meta");
-    } finally {
-      cleanup();
-      slot.remove();
-    }
+  it("đường dẫn nằm trong trang, trên tiêu đề; chip cạnh tiêu đề và dòng mô tả dưới", () => {
+    render(
+      <MemoryRouter>
+        <PageHeader
+          title="DH24120317"
+          crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "DH24120317" }]}
+          status={<span className="ui-chip ui-chip-danger">Chờ duyệt giảm giá</span>}
+          meta="Tạo 14:05 · 03/12 bởi Lan"
+        />
+      </MemoryRouter>,
+    );
+    const crumbs = screen.getByRole("navigation", { name: "Đường dẫn" });
+    expect(screen.getByRole("banner").contains(crumbs)).toBe(true);
+    expect(screen.getByText("Chờ duyệt giảm giá").closest(".ui-ph-title")).not.toBeNull();
+    expect(screen.getByText("Tạo 14:05 · 03/12 bởi Lan").className).toContain("ui-ph-meta");
   });
 });
 

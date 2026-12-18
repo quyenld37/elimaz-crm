@@ -123,7 +123,7 @@ export function HourChart({ rows, previous, upTo, labels }: HourChartProps) {
             <line key={v} x1={X0 - 10} y1={y(v)} x2={W} y2={y(v)} />
           ))}
         </g>
-        <g fontSize="12" fill="var(--muted)" fontFamily="sans-serif">
+        <g fontSize="12" fill="var(--muted-foreground)" fontFamily="sans-serif">
           {grid.map((v) => (
             <text key={v} x="0" y={y(v) - 3}>
               {v === 0 ? "0" : shortMoney(v)}
@@ -140,7 +140,7 @@ export function HourChart({ rows, previous, upTo, labels }: HourChartProps) {
             {bars(prevHours, previous, 1 + bar)}
           </g>
         )}
-        <g data-series="today" fill="var(--accent)">
+        <g data-series="today" fill="var(--primary)">
           {bars(curHours, rows, 1)}
         </g>
       </svg>

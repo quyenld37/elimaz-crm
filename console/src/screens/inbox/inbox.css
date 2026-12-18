@@ -3,29 +3,35 @@
    danh sách, cột giữa: tin, cột phải: thẻ khách); ô soạn dính đáy cột giữa. Cột trái 330, cột phải 300, nội dung không
    tràn (min-width: 0). Không có gì chỉ hiện khi rê chuột. */
 
-/* Trang hộp chat dùng hết bề ngang và chiều cao còn lại của khung. */
+/* Trang hộp chat dùng hết bề ngang và chiều cao còn lại (vỏ Task 719): máy tính lấp vùng nội dung của vỏ (vùng này
+   đã trừ thanh trên, hàng tab con); điện thoại trừ thanh trên 48px (h-12) và chỗ chừa thanh dưới 64px (pb-16) của vỏ. */
 .main:has(.inbox) {
   max-width: none;
   padding: 0;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 56px);
+  height: 100%;
   min-height: 0;
 }
-@media (max-width: 999px) {
+@media (max-width: 767px) {
   .main:has(.inbox) {
-    /* thanh dưới điện thoại 56px */
-    height: calc(100dvh - 56px - 56px);
+    height: calc(100dvh - 48px - 64px);
   }
-}
-@media (max-width: 759px) {
-  /* Đang mở một hội thoại: màn riêng (C-h), không còn thanh trên lẫn thanh dưới; nút ‹ nằm trong đầu hội thoại. */
-  .main:has(.chat.has-conv) {
+  body:has([data-shell="subnav"]) .main:has(.inbox) {
+    height: calc(100dvh - 48px - 64px - 40px);
+  }
+  /* Đang mở một hội thoại: màn riêng (C-h), không còn thanh trên, hàng tab con lẫn thanh dưới; nút ‹ nằm trong đầu
+     hội thoại. */
+  body .main:has(.chat.has-conv) {
     height: 100dvh;
   }
-  body:has(.chat.has-conv) .tabbar,
-  body:has(.chat.has-conv) .page > .top {
+  body:has(.chat.has-conv) [data-shell="phone-top"],
+  body:has(.chat.has-conv) [data-shell="phone-nav"],
+  body:has(.chat.has-conv) [data-shell="subnav"] {
     display: none;
+  }
+  body:has(.chat.has-conv) [data-shell="main"] {
+    padding-bottom: 0;
   }
 }
 .inbox {
@@ -54,20 +60,13 @@
   border-bottom: 1px solid var(--rule);
 }
 
-/* Phần của màn trên thanh trên của khung (ô #top-slot) */
-.top-slot {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-left: auto;
-  flex: none;
-}
+/* Phần của màn trên thanh trên của vỏ (ô #top-slot, #top-slot-phone) */
 .top-chip {
   cursor: pointer;
   font-family: inherit;
 }
-@media (max-width: 759px) {
-  /* Điện thoại: chip rút còn "Chưa trả lời N" và tên màn không bị bóp, để đọc đủ "Hộp chat". */
+@media (max-width: 767px) {
+  /* Điện thoại: chip rút còn "Chưa trả lời N". */
   .top-chip-l {
     display: inline-block;
   }
@@ -83,18 +82,16 @@
   .top-chip-l::first-letter {
     text-transform: uppercase;
   }
-  .top:has(.top-chip) .t {
-    flex: 0 0 auto;
-  }
 }
-.chip-soft {
+/* .chip.… : thắng .chip (styles.css) dù tệp nào nạp sau. */
+.chip.chip-soft {
   background: var(--surface-strong);
   border-color: var(--surface-strong);
   color: var(--label);
 }
-.chip-on {
+.chip.chip-on {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--primary);
   color: var(--accent-deep);
   font-weight: 600;
 }
@@ -102,7 +99,7 @@
   border-color: var(--edge);
 }
 .top-bell[aria-pressed="false"] {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* Bố cục (mockup ux-1612, bố cục Pancake): danh sách 340 | hội thoại | khung phải 420 (hai tab Thông tin, Tạo đơn) từ
@@ -349,7 +346,7 @@
   justify-content: space-between;
   padding: var(--space-sm) var(--space-md);
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* Khách chưa trả lời (thay danh sách hội thoại khi bật chip trên thanh trên) */

@@ -147,7 +147,7 @@
   .fs-table .ui-dt-cards td[data-ph="value"]::before {
     content: "Đã bán ";
     font-size: 13px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
   .fs-table .ui-dt-cards td[data-ph="title"] .ellip {
     display: -webkit-box;

@@ -53,7 +53,7 @@
 }
 .webcar .oitem.is-off {
   background: var(--surface);
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .webcar .oitem .grow {
   min-width: min(200px, 100%);
@@ -89,7 +89,7 @@
   flex: none;
 }
 .webcar .sw.is-off {
-  color: var(--muted);
+  color: var(--muted-foreground);
   cursor: not-allowed;
 }
 .webcar fieldset {
