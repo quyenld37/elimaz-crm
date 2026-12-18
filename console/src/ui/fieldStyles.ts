@@ -10,8 +10,9 @@ export const ERR = "ui-err text-xs font-medium text-buy";
 /** Khung viền của ô (nhập, chọn, ngày): đỏ khi lỗi, xám khi khóa, nền xám khi chỉ đọc. */
 export function inpBox(o: { error?: boolean; disabled?: boolean; readOnly?: boolean; extra?: string }): string {
   return cn(
-    "ui-inp relative flex min-h-field min-w-0 items-center gap-2 rounded-r border border-edge bg-paper px-3 text-base text-ink",
-    "focus-within:border-ink focus-within:shadow-focus",
+    // Viền, nền, vòng focus như ô shadcn của theme mới (Task 719: mọi ô cùng một kiểu).
+    "ui-inp relative flex min-h-field min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-base text-ink",
+    "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
     o.error === true && "ui-inp-bad border-buy shadow-bad focus-within:border-buy focus-within:shadow-bad",
     o.disabled === true &&
       "ui-inp-off border-rule bg-surface text-muted-foreground has-disabled:bg-surface has-disabled:opacity-100",

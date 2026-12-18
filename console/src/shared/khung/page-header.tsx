@@ -37,9 +37,9 @@ export function FilterBar({ children, className }: { children: ReactNode; classN
     <div
       className={cn(
         "flex min-w-0 flex-wrap items-center gap-2",
-        // Cỡ ô, nút theo màn mẫu (cao 36px, nền trắng trên nền trang).
-        "[&_[data-slot=input-group]]:h-ctl [&_[data-slot=select-trigger]]:h-ctl! [&_[data-slot=select-trigger]]:bg-background",
-        "[&_[data-slot=button]]:h-ctl [&_[data-slot=button][data-variant=outline]]:bg-background",
+        // Cỡ ô, nút theo màn mẫu (cao 36px); nền trắng là mặc định của ô shadcn trong dự án (components/ui).
+        "[&_[data-slot=input-group]]:h-ctl [&_[data-slot=select-trigger]]:h-ctl!",
+        "[&_[data-slot=button]]:h-ctl",
         className,
       )}
     >

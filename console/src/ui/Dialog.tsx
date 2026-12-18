@@ -110,7 +110,7 @@ export function Overlay({
         <ShadButton
           variant="outline"
           size="icon-sm"
-          className="ui-dlg-x ml-auto flex-none rounded-r border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 disabled:text-muted-foreground"
+          className="ui-dlg-x ml-auto flex-none rounded-lg border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 disabled:text-muted-foreground"
           aria-label="Đóng"
           disabled={busy}
           onClick={onCloseClick ?? onClose}
@@ -293,7 +293,7 @@ export function DialogCloseX() {
       <ShadButton
         variant="outline"
         size="icon-sm"
-        className="ui-dlg-x flex-none rounded-r border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0"
+        className="ui-dlg-x flex-none rounded-lg border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0"
         aria-label="Đóng hộp"
       >
         <XIcon aria-hidden="true" />

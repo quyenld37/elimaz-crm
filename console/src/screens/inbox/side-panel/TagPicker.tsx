@@ -63,7 +63,7 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
                   variant="outline"
                   size="icon"
                   type="button"
-                  className="ibtn size-tap rounded-r border-rule bg-paper"
+                  className="ibtn size-tap rounded-lg border-rule bg-paper"
                   aria-label={`Gỡ nhãn ${t.name}`}
                   disabled={write.pending}
                   onClick={() => {

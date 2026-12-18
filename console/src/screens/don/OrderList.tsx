@@ -377,6 +377,9 @@ export function OrderList() {
     enabled: groupLabels !== undefined,
     meta: { realtimeManual: true },
     refetchInterval: REFRESH_MS,
+    // Đổi nhóm, nhãn, lọc: giữ bảng cũ mờ và khóa (refreshing) tới khi bảng mới về, không nháy sang khung xương, không
+    // nhảy bố cục (chủ shop 19/12: "chuyển tab thì giật").
+    placeholderData: keepPreviousData,
     // "" là trang đầu (chưa có con trỏ).
     initialPageParam: "",
     getNextPageParam: (last: OrderPage) => last.nextCursor,
@@ -720,7 +723,8 @@ export function OrderList() {
   const updated =
     list.dataUpdatedAt > 0
       ? `Cập nhật ${new Date(list.dataUpdatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · tự làm mới mỗi 20 giây`
-      : undefined;
+      : // Giữ dòng mô tả cả lúc đang tải lần đầu để đầu trang không co lại rồi giãn ra.
+        "Đang tải · tự làm mới mỗi 20 giây";
   const groupCount = group === "all" ? undefined : findGroup(counts.data, group)?.count;
 
   return (
@@ -729,7 +733,7 @@ export function OrderList() {
         <PageHeader
           guide={ORDERS_GUIDE}
           title="Đơn hàng"
-          {...(updated === undefined ? {} : { meta: <span className="num">{updated}</span> })}
+          meta={<span className="num">{updated}</span>}
           actions={
             <>
               {perms.can("order.create") && (
@@ -901,7 +905,7 @@ export function OrderList() {
           <BulkBar
             count={viewOnly ? 0 : pick.many}
             noun="đơn"
-            busy={busy || printLabels.pending || pack.pending}
+            busy={busy || printLabels.pending || pack.pending || list.isPlaceholderData}
             onClear={resetSelection}
             actions={bulkActions}
           />
@@ -944,6 +948,7 @@ export function OrderList() {
             <div
               onClick={(e) => {
                 const t = e.target;
+                if (list.isPlaceholderData) return;
                 if (!(t instanceof Element) || t.closest("input, button, a, label, [role='menu']") !== null) return;
                 t.closest("tbody tr")?.querySelector<HTMLButtonElement>(".o-code button")?.click();
               }}
@@ -951,11 +956,11 @@ export function OrderList() {
               <DataTable<OrderListItem>
                 caption="Danh sách đơn"
                 columns={shownColumns}
-                rows={rows}
+                rows={list.isPlaceholderData && rows?.length === 0 ? undefined : rows}
                 rowKey={(o) => o.id}
-                loading={list.isPending}
+                loading={list.isPending || list.isPlaceholderData}
                 loadingLabel="Đang tải đơn"
-                refreshing={busy}
+                refreshing={busy || list.isPlaceholderData}
                 error={
                   list.isError ? list.error : groupLabels === undefined && counts.isError ? counts.error : undefined
                 }

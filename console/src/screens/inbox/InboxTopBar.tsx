@@ -78,7 +78,7 @@ export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowU
           variant="outline"
           size="icon"
           type="button"
-          className="ibtn top-bell size-tap rounded-r border-rule bg-paper"
+          className="ibtn top-bell size-tap rounded-lg border-rule bg-paper"
           aria-label="Âm báo tin mới"
           aria-pressed={sound}
 

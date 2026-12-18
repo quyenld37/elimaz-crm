@@ -78,7 +78,7 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
             ))}
           </ol>
           {current.tip !== undefined && (
-            <p className="ui-guide-tip m-0 rounded-r bg-warn-soft px-3 py-2.5 text-small text-warn-text">
+            <p className="ui-guide-tip m-0 rounded-lg bg-warn-soft px-3 py-2.5 text-small text-warn-text">
               <Rich text={current.tip} />
             </p>
           )}

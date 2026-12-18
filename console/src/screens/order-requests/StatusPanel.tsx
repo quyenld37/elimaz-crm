@@ -13,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionMenu, Button, DateInput, Dialog, Input, Notice, Textarea, Card, Label } from "../../ui";
+import { ActionMenu, Button, CTL, DateInput, Dialog, inpBox, Input, Notice, Textarea, Card, Label } from "../../ui";
 import { headers, reloadRequests } from "./requestData";
 import {
   MSG_MAX,
@@ -228,14 +228,16 @@ function ShipBackFields(o: { v: ShipBackInput; onChange: (p: Partial<ShipBackInp
           />
         </Field>
         <Field label="Gửi trước ngày (giờ Việt Nam) *" error={shown("deadline")}>
-          <DateInput
-            className="input num"
-            min={o.today}
-            value={o.v.deadline}
-            onChange={(deadline) => {
-              o.onChange({ deadline });
-            }}
-          />
+          <span className={inpBox({})}>
+            <DateInput
+              className={CTL}
+              min={o.today}
+              value={o.v.deadline}
+              onChange={(deadline) => {
+                o.onChange({ deadline });
+              }}
+            />
+          </span>
         </Field>
       </div>
       <p className="hint">Khách thấy hướng dẫn này ở trang đơn hàng; hạn tính tới 23:59 của ngày đã chọn.</p>

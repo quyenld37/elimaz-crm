@@ -1,7 +1,7 @@
 // Chọn kỳ báo cáo (Task 239, M6-16; mockup tong-quan.html: .period, trạng thái A, C). Năm lựa chọn; Tùy chọn mở hai ô
 // ngày và nút Xem; quá 366 ngày hay ngày tương lai khóa nút Xem và nói rõ lý do (luật ở period.ts).
 import { useState } from "react";
-import { Button, DateInput, Segmented } from "../../ui";
+import { Button, CTL, DateInput, inpBox, Segmented } from "../../ui";
 import { periodError, presetPeriod, type Period, type PeriodPreset } from "./period";
 
 const OPTIONS: readonly { preset: PeriodPreset; label: string }[] = [
@@ -57,27 +57,31 @@ export function PeriodPicker({ value, today, onChange, disabled = false, longer 
       {customOn && (
         <div className="period">
           <div className="dates">
-            <DateInput
-              className={error === null ? "input num" : "input num is-err"}
-              aria-label="Từ ngày"
-              value={draft.from}
-              max={today}
-              disabled={disabled}
-              onChange={(v) => {
-                setDraft({ ...draft, from: v });
-              }}
-            />
+            <span className={inpBox({ error: error !== null, disabled })}>
+              <DateInput
+                className={CTL}
+                aria-label="Từ ngày"
+                value={draft.from}
+                max={today}
+                disabled={disabled}
+                onChange={(v) => {
+                  setDraft({ ...draft, from: v });
+                }}
+              />
+            </span>
             <span className="muted">→</span>
-            <DateInput
-              className={error === null ? "input num" : "input num is-err"}
-              aria-label="Đến ngày"
-              value={draft.to}
-              max={today}
-              disabled={disabled}
-              onChange={(v) => {
-                setDraft({ ...draft, to: v });
-              }}
-            />
+            <span className={inpBox({ error: error !== null, disabled })}>
+              <DateInput
+                className={CTL}
+                aria-label="Đến ngày"
+                value={draft.to}
+                max={today}
+                disabled={disabled}
+                onChange={(v) => {
+                  setDraft({ ...draft, to: v });
+                }}
+              />
+            </span>
             <Button
               variant="primary"
               disabled={disabled || error !== null}

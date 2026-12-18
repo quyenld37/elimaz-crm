@@ -718,7 +718,7 @@ export function OrderForm({
                                   variant="outline"
                                   size="icon"
                                   type="button"
-                                  className="ibtn size-tap rounded-r border-rule bg-paper"
+                                  className="ibtn size-tap rounded-lg border-rule bg-paper"
                                   aria-label={`Bớt 1 ${l.sku}`}
                                   disabled={q === null || q <= 1}
                                   onClick={() => {
@@ -743,7 +743,7 @@ export function OrderForm({
                                   variant="outline"
                                   size="icon"
                                   type="button"
-                                  className="ibtn size-tap rounded-r border-rule bg-paper"
+                                  className="ibtn size-tap rounded-lg border-rule bg-paper"
                                   aria-label={`Thêm 1 ${l.sku}`}
                                   disabled={q === null || q >= MAX_QTY}
                                   onClick={() => {
@@ -799,7 +799,7 @@ export function OrderForm({
                               variant="outline"
                               size="icon"
                               type="button"
-                              className="ibtn size-tap rounded-r border-rule bg-paper"
+                              className="ibtn size-tap rounded-lg border-rule bg-paper"
                               aria-label={`Bỏ dòng ${l.sku}`}
                               onClick={() => {
                                 setLines((ls) => ls.filter((_, j) => j !== i));

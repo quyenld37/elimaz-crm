@@ -190,7 +190,10 @@ export function Segmented({ label, value, onChange, options, tone = "default" }:
       onValueChange={(v) => {
         if (v !== "") onChange(v);
       }}
-      className={cn("ui-seg max-w-full overflow-hidden rounded-r border border-edge", tone === "soft" && "ui-seg-soft")}
+      className={cn(
+        "ui-seg max-w-full overflow-hidden rounded-lg border border-input",
+        tone === "soft" && "ui-seg-soft",
+      )}
       role="radiogroup"
       aria-label={label}
     >

@@ -224,6 +224,8 @@ export interface Fake {
   gate: Promise<void> | undefined;
   /** Có thì mỗi lần đọc một đơn (getOrder) chờ lời hứa này (giữ đơn "đang tải" trong test). */
   readGate: Promise<void> | undefined;
+  /** Có thì mỗi lần đọc danh sách đơn chờ lời hứa này (giữ danh sách "đang tải" trong test). */
+  listGate: Promise<void> | undefined;
   returnWarningDays: number;
   /** Kết quả tìm biến thể (ô thêm sản phẩm của hộp thoại đổi hàng); mặc định rỗng. */
   variantHits: VariantSearchHit[];
@@ -309,6 +311,7 @@ export function installFake(): Fake {
     replies: [],
     gate: undefined,
     readGate: undefined,
+    listGate: undefined,
     returnWarningDays: 7,
     variantHits: [],
     couponChecks: 0,
@@ -410,6 +413,7 @@ export function installFake(): Fake {
       }
       if (p === "/api/v1/orders") {
         fake.listCalls.push(q);
+        if (fake.listGate !== undefined) await fake.listGate;
         const code = q.get("q");
         if (code !== null && /^DH\d+$/.test(code)) return json({ items: fake.list.filter((o) => o.code === code) });
         const cursor = q.get("cursor");

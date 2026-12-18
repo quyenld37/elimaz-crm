@@ -63,7 +63,7 @@
     gap: var(--space-sm);
   }
   .au-bar .au-dates .field,
-  .au-bar .au-dates .input {
+  .au-bar .au-dates .ui-inp {
     min-width: 0;
     width: 100%;
   }

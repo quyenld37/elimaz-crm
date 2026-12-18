@@ -195,7 +195,7 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.rp .period .dates .input {
+.rp .period .dates .ui-inp {
   width: 160px;
 }
 @media (max-width: 759px) {
@@ -205,7 +205,7 @@
   .rp .period .dates {
     width: 100%;
   }
-  .rp .period .dates .input {
+  .rp .period .dates .ui-inp {
     flex: 1 1 0;
     width: auto;
     min-width: 0;

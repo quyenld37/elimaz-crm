@@ -466,7 +466,7 @@ export function ImageManager(props: ImageManagerProps) {
                     variant="outline"
                     size="icon"
                     type="button"
-                    className="ibtn size-tap rounded-r border-rule bg-paper"
+                    className="ibtn size-tap rounded-lg border-rule bg-paper"
                     aria-label={`Dời ảnh ${String(sel + 1)} sang trái`}
                     disabled={sel === 0}
                     onClick={() => {
@@ -479,7 +479,7 @@ export function ImageManager(props: ImageManagerProps) {
                     variant="outline"
                     size="icon"
                     type="button"
-                    className="ibtn size-tap rounded-r border-rule bg-paper"
+                    className="ibtn size-tap rounded-lg border-rule bg-paper"
                     aria-label={`Dời ảnh ${String(sel + 1)} sang phải`}
                     disabled={sel === n - 1}
                     onClick={() => {

@@ -305,7 +305,7 @@ function BlockCard({
           variant="outline"
           size="icon"
           type="button"
-          className="ibtn size-tap rounded-r border-rule bg-paper"
+          className="ibtn size-tap rounded-lg border-rule bg-paper"
           aria-label={`Đưa khối ${String(n)} lên`}
           disabled={n === 1}
           onClick={() => {
@@ -318,7 +318,7 @@ function BlockCard({
           variant="outline"
           size="icon"
           type="button"
-          className="ibtn size-tap rounded-r border-rule bg-paper"
+          className="ibtn size-tap rounded-lg border-rule bg-paper"
           aria-label={`Đưa khối ${String(n)} xuống`}
           disabled={last}
           onClick={() => {
@@ -331,7 +331,7 @@ function BlockCard({
           variant="outline"
           size="icon"
           type="button"
-          className="ibtn size-tap rounded-r border-rule bg-paper"
+          className="ibtn size-tap rounded-lg border-rule bg-paper"
           aria-label={`Xóa khối ${String(n)}`}
           onClick={onRemove}
         >

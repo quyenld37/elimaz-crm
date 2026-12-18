@@ -106,7 +106,7 @@ export function LookList(p: LookListProps) {
                   variant="outline"
                   size="icon"
                   type="button"
-                  className="ibtn size-tap rounded-r border-rule bg-paper"
+                  className="ibtn size-tap rounded-lg border-rule bg-paper"
                   aria-label={`Đưa bộ ${n} lên`}
                   disabled={p.locked || searching || i === 0}
                   onClick={() => {
@@ -119,7 +119,7 @@ export function LookList(p: LookListProps) {
                   variant="outline"
                   size="icon"
                   type="button"
-                  className="ibtn size-tap rounded-r border-rule bg-paper"
+                  className="ibtn size-tap rounded-lg border-rule bg-paper"
                   aria-label={`Đưa bộ ${n} xuống`}
                   disabled={p.locked || searching || i === p.looks.length - 1}
                   onClick={() => {

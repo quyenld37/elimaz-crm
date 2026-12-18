@@ -424,7 +424,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                     variant="outline"
                     size="icon"
                     type="button"
-                    className="ibtn size-tap rounded-r border-rule bg-paper"
+                    className="ibtn size-tap rounded-lg border-rule bg-paper"
                     aria-label={`Xóa khung ${s.from}`}
                     disabled={!p.canEdit}
                     onClick={() => {

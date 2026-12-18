@@ -296,7 +296,7 @@ export function AutoReplyForm(p: RuleFormProps) {
                   variant="outline"
                   size="icon"
                   type="button"
-                  className="ibtn size-tap rounded-r border-rule bg-paper"
+                  className="ibtn size-tap rounded-lg border-rule bg-paper"
                   aria-label={`Xóa câu ${String(i + 1)}`}
                   disabled={!p.canEdit}
                   onClick={() => {
@@ -501,7 +501,7 @@ export function GreetingForm(p: RuleFormProps) {
                   variant="outline"
                   size="icon"
                   type="button"
-                  className="ibtn size-tap rounded-r border-rule bg-paper"
+                  className="ibtn size-tap rounded-lg border-rule bg-paper"
                   aria-label={`Xóa nút ${q.title}`}
                   disabled={!p.canEdit}
                   onClick={() => {

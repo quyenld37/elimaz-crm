@@ -80,7 +80,7 @@ export function Tag({ children }: { children: ReactNode }) {
   return (
     <Badge
       variant="secondary"
-      className="tag h-auto max-w-full gap-1.5 overflow-visible rounded-r bg-surface px-2 py-0.5 text-small font-normal whitespace-normal text-ink"
+      className="tag h-auto max-w-full gap-1.5 overflow-visible rounded-lg bg-surface px-2 py-0.5 text-small font-normal whitespace-normal text-ink"
     >
       {children}
     </Badge>

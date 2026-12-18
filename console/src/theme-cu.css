@@ -110,7 +110,6 @@
   --text-md: 16px;
   --radius-2xs: 3px;
   --radius-xs: 4px;
-  --radius-r: var(--r);
   --radius-box: var(--r-box);
   --radius-card: var(--r-card);
   --shadow-pop: var(--shadow);

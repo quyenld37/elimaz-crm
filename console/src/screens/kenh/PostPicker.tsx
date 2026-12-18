@@ -55,7 +55,7 @@ export function PostPicker({ pageId, label, value, onChange, disabled, error }: 
                     variant="outline"
                     size="icon"
                     type="button"
-                    className="ibtn size-tap rounded-r border-rule bg-paper"
+                    className="ibtn size-tap rounded-lg border-rule bg-paper"
                     aria-label={`Bỏ bài ${nameOf(byExt.get(ext), ext)}`}
                     onClick={() => {
                       onChange(value.filter((x) => x !== ext));

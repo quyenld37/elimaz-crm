@@ -76,6 +76,18 @@ nền xám ở theme mới): CSS cũ đổi sang `--primary`, `--muted-foregroun
 Mulish, Playfair). CSS vỏ cũ trong `styles.css` (`.top`, `.tabbar`, `.wordmark`, `.page`, `button.nav-a`) bỏ; `.main`
 (lề màn cũ) giữ, nhận phần chừa chỗ khung Hướng dẫn và thanh chọn nhiều của `<main>` cũ, và chữ 14px của màn cũ.
 
+## Phần 2: mọi ô nhập cùng một kiểu, đổi tab không giật (chủ shop 19/12)
+
+Chủ shop: ô nhập, ô chọn cái nền xám cái nền trắng; chuyển tab thì giật. Nguyên nhân đo được: ô shadcn `bg-transparent`
+nên ăn nền xám của trang (`--page`) trong hàng lọc khung, còn ô chọn đã vá nền trắng; ô của `src/ui` cũ viền đậm
+`--edge` còn ô mới viền nhạt `--input`; lớp `rounded-r` (góc cũ) trùng tên tiện ích "bo góc phải" của Tailwind nên góc
+lệch 8px/4px; ba màn để ô ngày trần không viền. Đổi tab nhóm ở Đơn hàng (và màn có tab dùng bảng `src/ui`): danh sách mới
+chưa về thì bảng biến mất thành khung xương rồi hiện lại, trang co 155px rồi giãn (đo `layout-shift` 0,024 mỗi lần).
+Làm: ô shadcn `bg-background`, bỏ hai vá nền ở `page-header`, `pager`, `Fields`; ô cũ viền `border-input`, vòng focus như
+shadcn; ô ngày trần bọc `inpBox`; `rounded-r` → `rounded-lg`, bỏ tên góc `r`. Bảng `src/ui`: danh sách mới chưa về thì
+giữ dòng cũ mờ và khóa (như tải lại), chỉ khi cùng bộ cột, quên khi lỗi. Đơn hàng thêm `keepPreviousData` cho danh sách,
+dòng mô tả đầu trang có sẵn từ lúc đang tải.
+
 ## Ảnh hưởng
 
 - Ký hiệu Go xuất ra ngoài sẽ đổi (LSP findReferences): không có (chỉ console).
@@ -93,6 +105,12 @@ Mulish, Playfair). CSS vỏ cũ trong `styles.css` (`.top`, `.tabbar`, `.wordmar
   hội thoại trên điện thoại thì ẩn thanh trên, hàng tab con, thanh dưới (bám `data-shell` của vỏ); `.chip.chip-soft`,
   `.chip.chip-on` tăng độ ưu tiên để thắng `.chip` của `styles.css` bất kể thứ tự nạp.
 - Câu sqlc, bảng, pha migration: không có.
+- Phần 2: `components/ui/input, textarea, select, combobox, input-group` (nền); `ui/fieldStyles.inpBox`, `ui/Input`,
+  `ui/Choice` (ô chọn một trong nhiều), `ui/Fields` (bỏ vá); `shared/khung/page-header`, `pager` (bỏ vá);
+  `ui/DataTable` (`useKeepRows`, dùng ở mọi màn có bảng `src/ui`); `screens/don/OrderList` (giữ danh sách cũ khi đổi
+  nhóm, không bấm dòng khi dòng là bản cũ); ô ngày `audit/AuditLog`, `reports/PeriodPicker`, `order-requests/StatusPanel`
+  và CSS của chúng (`.input` → `.ui-inp`); ~30 tệp đổi `rounded-r` → `rounded-lg`; `theme-cu.css` bỏ `--radius-r`;
+  `ui/cn.ts`, `shared/khung/cn.ts` bỏ tên góc `r`.
 - Test sẽ chạy: `cd console && npx vitest run` (cả bộ), `npx tsc --noEmit`, `npx eslint .`; cổng kiểm của task trên
   GitHub (gồm so ảnh, máy dò vỡ).
 
@@ -125,6 +143,11 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 | Phần 1: Hộp chat trên điện thoại: chip, chuông ở thanh trên điện thoại | `InboxPage.test.tsx` "điện thoại (dưới 768px, vỏ Task 719)…"; `Layout.test.tsx` "có ô cắm cho chip của Hộp chat…" | như trên | qua |
 | Phần 1: đường dẫn trong trang | `ui/Layout.test.tsx` "đường dẫn nằm trong trang, trên tiêu đề…" | như trên | qua |
 | Phần 1: Hộp chat cao vừa khung; mở hội thoại trên điện thoại không còn thanh vỏ; "‹ mục cha" | xem tận mắt (Vite dev 4292 + API giả từ `qa/fakeApi.ts`, 1280×800 và 375×812) | đo `scrollHeight` | máy tính: vùng nội dung 712 = 712 (không cuộn); điện thoại mở hội thoại: trang 812 = cửa sổ 812, thanh trên, dưới ẩn; Kết nối vận chuyển hiện "‹ Cài đặt" |
+| Phần 2: đổi nhóm khi danh sách mới chưa về: bảng cũ mờ, khóa, không khung xương; đầu trang giữ dòng mô tả | `OrderList.test.tsx` "đổi nhóm khi danh sách mới chưa về…", "mở màn lần đầu, danh sách chưa về…", "nhóm cũ không có đơn, đổi nhóm…" (đỏ trên mã trước, xanh trên mã mới) | `npx vitest run src/ui src/screens/don` | qua |
+| Phần 2: bảng `src/ui` giữ dòng cũ khi đang tải; khác bộ cột hoặc sau lỗi thì khung xương | `DataTable.test.tsx` "đổi tab, lọc…", "danh sách cũ rỗng, đang tải danh sách mới…", "đổi sang bảng có cột khác…", "lỗi rồi tải lại…" (ca đầu, ca rỗng đỏ trên mã trước) | `npx vitest run src/ui src/screens/don` | 515 qua |
+| Phần 2: mọi ô nhập nền trắng, viền #cbd3e3, góc 8px | xem tận mắt (Vite 4292 + API giả), dò bằng JS mọi ô của khung mẫu và các nhóm route | đo `getComputedStyle` | chỉ còn ô "Chọn tỉnh trước" (đang khóa) nền xám, đúng ý; Nhật ký thao tác: mọi ô 40px, trắng, góc 8px |
+| Phần 2: đổi tab không giật | xem tận mắt, đo `layout-shift` và từng khung hình | Đơn hàng (6 nhóm), Sản phẩm (4 tab) | không còn khung xương, đầu bảng đứng yên; Sản phẩm 0 dịch chuyển; Đơn còn 0,032 do hàng nhãn con của nhóm có/không (đúng thiết kế) |
+| Phần 2: cả bộ | — | `npx tsc --noEmit`; `npx eslint .`; `npx prettier --check src`; `npx vitest run` | 0 lỗi; 1 cảnh báo cũ; sạch; 288 tệp, 3369 test qua |
 | Phần 1: kiểu, lint | — | `npx tsc --noEmit`; `npx eslint .`; `npx prettier --check src` | 0 lỗi; eslint 0 lỗi (1 cảnh báo cũ ConversationList); prettier sạch |
 
 ## Test bị xóa hoặc tắt
@@ -141,7 +164,11 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 
 ## Việc phát hiện thêm
 
-(không có)
+- Phần 2: ô của màn cũ cao 40px (44px điện thoại), ô của khung 36px; mỗi hệ đồng đều trong nó, thống nhất khi màn cũ
+  chuyển sang khung (bước 5).
+- Viền ô `--input` (#cbd3e3) trên nền trắng dưới mức tương phản 3:1 cho thành phần không phải chữ; đây là màu theme mới
+  chủ shop đã chốt, cần chủ shop quyết nếu muốn đậm hơn.
+- `components/ui/*` đã sửa nền: chạy `npx shadcn add --overwrite` sẽ mất sửa đổi này.
 
 ## Reviewer
 
@@ -152,5 +179,13 @@ Phần 1 (đổi vỏ), agent `reviewer` (Sonnet), hai lượt.
 - Lượt 2: ĐẠT, không còn phát hiện phải sửa. Ghi chú không bắt buộc: trên điện thoại, băng mất mạng trên Hộp chat làm
   trang cuộn thêm bằng chiều cao băng (hiếm, không sai dữ liệu); luật "‹ mục cha" áp cho mọi `PageHeader` có đường dẫn,
   cần xem lại bằng mắt khi làm các commit Đơn hàng.
+
+Phần 2, agent `reviewer` (Sonnet).
+- Lượt 1: CẦN SỬA, 1 phát hiện. Danh sách cũ rỗng vẫn được giữ: đổi tab lúc đang tải hiện câu trống của tab mới (nút
+  trong đó bấm được) thay vì khung xương; Đơn hàng bị cùng lỗi qua `keepPreviousData`. Đã sửa: chỉ giữ khi lần trước có
+  dòng; Đơn hàng đưa bản cũ rỗng về "đang tải"; thêm 2 ca test (đỏ trước khi sửa). Kèm theo ghi chú của reviewer: thanh
+  chọn nhiều khóa khi danh sách là bản cũ (`busy` gồm `isPlaceholderData`).
+- Lượt 2: ĐẠT, không còn phát hiện phải sửa; không thấy hồi quy (làm mới định kỳ không khóa bảng vì `isPlaceholderData`
+  chỉ đúng khi khóa truy vấn đổi).
 
 Kết luận: ĐẠT

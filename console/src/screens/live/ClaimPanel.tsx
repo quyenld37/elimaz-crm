@@ -448,7 +448,7 @@ export function ClaimPanel({
                     variant="outline"
                     size="icon"
                     type="button"
-                    className="ibtn size-tap rounded-r border-rule bg-paper"
+                    className="ibtn size-tap rounded-lg border-rule bg-paper"
                     aria-label={`Bớt ${l.hit.sku}`}
                     onClick={() => {
                       setQty(l.hit.variantId, l.qty - 1);
@@ -471,7 +471,7 @@ export function ClaimPanel({
                     variant="outline"
                     size="icon"
                     type="button"
-                    className="ibtn size-tap rounded-r border-rule bg-paper"
+                    className="ibtn size-tap rounded-lg border-rule bg-paper"
                     aria-label={`Thêm ${l.hit.sku}`}
                     disabled={l.qty >= MAX_QTY}
                     onClick={() => {

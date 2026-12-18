@@ -373,7 +373,7 @@ function ListSelect(p: SelectProps) {
           data-value={p.value}
           className={cn(
             SEL_TRIGGER,
-            "ui-inp ui-inp-sel w-full min-w-0 bg-background text-ink [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate",
+            "ui-inp ui-inp-sel w-full min-w-0 text-ink [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate",
             bad && "ui-inp-bad border-buy shadow-bad",
             p.disabled === true && "ui-inp-off border-rule bg-surface text-muted-foreground opacity-100",
           )}

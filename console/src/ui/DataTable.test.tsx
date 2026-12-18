@@ -247,6 +247,39 @@ describe("DataTable: trạng thái", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
   });
 
+  it("đổi tab, lọc (danh sách mới chưa về): giữ dòng cũ, mờ và khóa, không nháy sang khung xương; về thì thay", () => {
+    const { rerender } = render(<Harness />);
+    rerender(<Harness rows={undefined} loading loadingLabel="Đang tải mẫu" />);
+    expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByText("Quần âu")).toBeTruthy();
+    expect(document.querySelector(".ui-dt-skrow")).toBeNull();
+    rerender(<Harness rows={ROWS.slice(0, 1)} />);
+    expect(screen.getByRole("table").getAttribute("aria-busy")).toBeNull();
+    expect(screen.queryByText("Quần âu")).toBeNull();
+  });
+
+  it("danh sách cũ rỗng, đang tải danh sách mới: khung xương, không hiện câu trống của danh sách mới", () => {
+    const { rerender } = render(<Harness rows={[]} empty={{ title: "Chưa có mẫu nào" }} />);
+    rerender(<Harness rows={undefined} loading empty={{ title: "Chưa có mẫu nào" }} />);
+    expect(screen.queryByText("Chưa có mẫu nào")).toBeNull();
+    expect(document.querySelector(".ui-dt-skrow")).not.toBeNull();
+  });
+
+  it("đổi sang bảng có cột khác khi chưa có dữ liệu: khung xương, không vẽ dòng cũ bằng cột mới", () => {
+    const { rerender } = render(<Harness />);
+    rerender(<Harness rows={undefined} loading columns={COLS.slice(0, 1)} />);
+    expect(screen.queryByText("Quần âu")).toBeNull();
+    expect(document.querySelector(".ui-dt-skrow")).not.toBeNull();
+  });
+
+  it("lỗi rồi tải lại: khung xương, không hiện lại dòng của lần trước lỗi", () => {
+    const { rerender } = render(<Harness />);
+    rerender(<Harness rows={undefined} error={new Error("x")} />);
+    rerender(<Harness rows={undefined} loading />);
+    expect(screen.queryByText("Quần âu")).toBeNull();
+    expect(document.querySelector(".ui-dt-skrow")).not.toBeNull();
+  });
+
   it("trống thật: hiện EmptyState của màn, không vẽ bảng", () => {
     render(<Harness rows={[]} empty={{ title: "Chưa có mẫu nào", text: "Thêm mẫu đầu tiên." }} />);
     expect(screen.getByText("Chưa có mẫu nào")).toBeTruthy();

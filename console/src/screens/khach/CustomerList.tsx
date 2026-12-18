@@ -218,7 +218,10 @@ export function CustomerList() {
             <span>{receiveReturnText(r.stats)}</span>
             <Bar
               value={r.stats.returnRateBp / 100}
-              className={cn("k-bar h-1 rounded-r bg-rule", hi && "k-bar-hi [&>[data-slot=progress-indicator]]:bg-warn")}
+              className={cn(
+                "k-bar h-1 rounded-lg bg-rule",
+                hi && "k-bar-hi [&>[data-slot=progress-indicator]]:bg-warn",
+              )}
             />
           </span>
         );

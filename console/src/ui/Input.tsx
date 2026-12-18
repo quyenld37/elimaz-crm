@@ -9,7 +9,7 @@ import { cn } from "./cn";
 
 // Bản gốc: cao h-8, viền input, nền trong. CRM: cao h-field, chữ 14, nền giấy; chỉ đọc nền xám; lỗi viền đỏ.
 const BOX =
-  "ui-input w-full min-w-0 rounded-r border-edge bg-paper px-3 py-2 text-sm text-ink placeholder:text-muted-foreground read-only:bg-surface disabled:bg-surface disabled:opacity-100 [&.is-err]:border-buy aria-invalid:border-buy";
+  "ui-input w-full min-w-0 rounded-lg border-input bg-background px-3 py-2 text-sm text-ink placeholder:text-muted-foreground read-only:bg-surface disabled:bg-surface disabled:opacity-100 [&.is-err]:border-buy aria-invalid:border-buy";
 
 export function Input({ className, ...rest }: ComponentProps<"input">) {
   return <ShadInput className={cn(BOX, "h-field min-h-field", className)} {...rest} />;

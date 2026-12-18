@@ -6,7 +6,7 @@ describe("cn", () => {
     expect(cn("text-md", "text-ink")).toBe("text-md text-ink");
   });
   it("lớp sau thắng lớp cùng việc", () => {
-    expect(cn("rounded-r", "rounded-box")).toBe("rounded-box");
+    expect(cn("rounded-lg", "rounded-box")).toBe("rounded-box");
     expect(cn("text-ink", "text-primary")).toBe("text-primary");
     expect(cn("text-small", "text-md")).toBe("text-md");
   });

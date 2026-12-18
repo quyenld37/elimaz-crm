@@ -364,7 +364,7 @@ export function ComponentGallery() {
           <Label>
             Tên
             <Input
-              className="ui-dlg-input block h-field w-full rounded-r border border-edge bg-paper px-3 text-base text-ink"
+              className="ui-dlg-input block h-field w-full rounded-lg border border-input bg-background px-3 text-base text-ink"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);

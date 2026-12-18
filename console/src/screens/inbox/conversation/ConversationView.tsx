@@ -180,7 +180,7 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
             variant="outline"
             size="icon"
             type="button"
-            className="ibtn only-narrow size-tap rounded-r border-rule bg-paper"
+            className="ibtn only-narrow size-tap rounded-lg border-rule bg-paper"
             aria-label="Thông tin khách"
             onClick={onInfo}
           >

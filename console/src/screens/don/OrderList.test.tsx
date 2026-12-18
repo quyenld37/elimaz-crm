@@ -177,6 +177,43 @@ describe("Danh sách đơn", () => {
     expect(fake.listCalls.every((c) => c.getAll("label").length > 0)).toBe(true);
   });
 
+  it("đổi nhóm khi danh sách mới chưa về: bảng cũ ở lại nhưng mờ, khóa (aria-busy), không nháy sang khung xương; đầu trang giữ dòng mô tả", async () => {
+    let open: () => void = () => undefined;
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fake.listGate = new Promise<void>((r) => {
+      open = r;
+    });
+    fireEvent.click(screen.getByRole("tab", { name: /^Hủy/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["cancel_requested", "cancelled"]);
+    });
+    expect(table().getAttribute("aria-busy")).toBe("true");
+    expect(screen.queryByText("Đang tải đơn")).toBeNull();
+    expect(screen.getByText(/· tự làm mới mỗi 20 giây$/)).toBeTruthy();
+    fake.listGate = undefined;
+    open();
+    await waitFor(() => {
+      expect(table().getAttribute("aria-busy")).toBeNull();
+    });
+  });
+
+  it("nhóm cũ không có đơn, đổi nhóm khi danh sách mới chưa về: khung xương, không hiện câu trống của nhóm mới", async () => {
+    fake.list = [];
+    renderAt("/don");
+    expect(await screen.findByText('Không có đơn nhóm "Xác nhận"')).toBeTruthy();
+    fake.listGate = new Promise<void>(() => undefined);
+    fireEvent.click(screen.getByRole("tab", { name: /^Hủy/ }));
+    expect(await screen.findByText("Đang tải đơn")).toBeTruthy();
+    expect(screen.queryByText(/Không có đơn nhóm/)).toBeNull();
+  });
+
+  it("mở màn lần đầu, danh sách chưa về: đầu trang đã có dòng 'Đang tải · tự làm mới mỗi 20 giây'", async () => {
+    fake.listGate = new Promise<void>(() => undefined);
+    renderAt("/don");
+    expect(await screen.findByText("Đang tải · tự làm mới mỗi 20 giây")).toBeTruthy();
+  });
+
   it("bấm nhóm Hủy lọc theo 2 nhãn của nhóm, bấm nhãn con lọc đúng một nhãn, Tất cả bỏ lọc nhãn", async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });

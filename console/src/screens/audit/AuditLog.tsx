@@ -13,9 +13,11 @@ import {
   Button,
   type DataColumn,
   DataTable,
+  CTL,
   DateInput,
   Drawer,
   EmptyState,
+  inpBox,
   Notice,
   PageHeader,
   Select,
@@ -163,7 +165,9 @@ export function AuditLogScreen() {
   const date = (label: string, value: string, set: (v: string) => void) => (
     <Label className="field">
       <span className="sr">{label}</span>
-      <DateInput className="input num" aria-label={label} value={value} onChange={set} />
+      <span className={inpBox({})}>
+        <DateInput className={CTL} aria-label={label} value={value} onChange={set} />
+      </span>
     </Label>
   );
 

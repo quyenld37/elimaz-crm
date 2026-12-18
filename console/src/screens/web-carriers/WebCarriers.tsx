@@ -171,7 +171,7 @@ function Row({
             variant="outline"
             size="icon"
             type="button"
-            className="ibtn size-tap rounded-r border-rule bg-paper"
+            className="ibtn size-tap rounded-lg border-rule bg-paper"
             aria-label={`Đưa ${a.name} lên`}
             disabled={first || busy}
             onClick={() => {
@@ -184,7 +184,7 @@ function Row({
             variant="outline"
             size="icon"
             type="button"
-            className="ibtn size-tap rounded-r border-rule bg-paper"
+            className="ibtn size-tap rounded-lg border-rule bg-paper"
             aria-label={`Đưa ${a.name} xuống`}
             disabled={last || busy}
             onClick={() => {

@@ -103,7 +103,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
                       variant="outline"
                       size="icon"
                       type="button"
-                      className="ibtn size-tap rounded-r border-rule bg-paper"
+                      className="ibtn size-tap rounded-lg border-rule bg-paper"
                       aria-label="Bớt 1"
                       disabled={q <= 0}
                       onClick={() => {
@@ -119,7 +119,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
                       variant="outline"
                       size="icon"
                       type="button"
-                      className="ibtn size-tap rounded-r border-rule bg-paper"
+                      className="ibtn size-tap rounded-lg border-rule bg-paper"
                       aria-label="Thêm 1"
                       disabled={q >= i.qty}
                       onClick={() => {

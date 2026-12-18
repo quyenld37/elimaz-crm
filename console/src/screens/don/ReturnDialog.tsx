@@ -213,7 +213,7 @@ export function ReturnDialog({
               variant="outline"
               size="icon"
               type="button"
-              className="ibtn size-tap rounded-r border-rule bg-paper"
+              className="ibtn size-tap rounded-lg border-rule bg-paper"
               aria-label="Bớt 1"
               disabled={n === null || n <= 1}
               onClick={() => {
@@ -236,7 +236,7 @@ export function ReturnDialog({
               variant="outline"
               size="icon"
               type="button"
-              className="ibtn size-tap rounded-r border-rule bg-paper"
+              className="ibtn size-tap rounded-lg border-rule bg-paper"
               aria-label="Thêm 1"
               disabled={n === null || n >= l.remaining}
               onClick={() => {

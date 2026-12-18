@@ -197,7 +197,7 @@ function Grip({ name, o }: { name: string; o: RowOrder }) {
       variant="outline"
       size="icon"
       type="button"
-      className="ibtn v-grip size-tap rounded-r border-rule bg-paper"
+      className="ibtn v-grip size-tap rounded-lg border-rule bg-paper"
       aria-label={`Kéo để dời ${name}`}
       onKeyDown={onKey}
     >

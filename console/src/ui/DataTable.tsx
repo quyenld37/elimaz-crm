@@ -373,9 +373,32 @@ function PagedHost<T>(p: DataTableProps<T>) {
   return <DataTableView {...p} rows={paging.rows} more={undefined} foot={paging.footer} />;
 }
 
-export function DataTable<T>(p: DataTableProps<T>) {
+export function DataTable<T>(props: DataTableProps<T>) {
+  const p = useKeepRows(props);
   if (p.virtual !== undefined) return <VirtualHost {...p} />;
   return p.more === undefined ? <DataTableView {...p} /> : <PagedHost {...p} />;
+}
+
+// Đổi tab, lọc, trang khiến danh sách mới chưa về (rows undefined, loading): giữ dòng lần trước, mờ và khóa như tải lại,
+// thay vì nháy sang khung xương rồi nhảy bố cục (chủ shop 19/12: "chuyển tab thì giật"). Chỉ khi cùng bộ cột (cùng
+// loại dòng) và lần trước có dòng (rỗng thì khung xương, không hiện câu trống của danh sách mới); lỗi thì quên dòng
+// cũ để lần tải sau không hiện dữ liệu trước lỗi.
+function useKeepRows<T>(p: DataTableProps<T>): DataTableProps<T> {
+  const [last, setLast] = useState<{ cols: string; rows: readonly T[] } | undefined>(undefined);
+  const cols = p.columns.map((c) => c.key).join("\u0000");
+  const failed = p.error !== undefined && p.error !== null;
+  if (failed && last !== undefined) setLast(undefined);
+  if (!failed && p.rows !== undefined && (last?.rows !== p.rows || last.cols !== cols)) setLast({ cols, rows: p.rows });
+  if (
+    !failed &&
+    p.rows === undefined &&
+    p.loading === true &&
+    last !== undefined &&
+    last.rows.length > 0 &&
+    last.cols === cols
+  )
+    return { ...p, rows: last.rows, refreshing: true };
+  return p;
 }
 
 function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }) {
@@ -723,7 +746,7 @@ function Skeleton({ cols, label }: { cols: number; label: string }) {
           >
             {Array.from({ length: cols }, (_, c) => (
               <span
-                className="ui-sk block h-2.5 animate-pulse rounded-r bg-linear-to-r from-surface via-surface-strong to-surface motion-reduce:animate-none"
+                className="ui-sk block h-2.5 animate-pulse rounded-lg bg-linear-to-r from-surface via-surface-strong to-surface motion-reduce:animate-none"
                 key={c}
                 style={{ width: `${String(40 + ((r * 3 + c * 7) % 5) * 12)}%` }}
               />

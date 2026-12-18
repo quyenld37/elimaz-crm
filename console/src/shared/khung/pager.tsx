@@ -93,7 +93,7 @@ export function Pager(p: PagerProps) {
             if (isPageSize(n)) onPageSize(n);
           }}
         >
-          <SelectTrigger size="sm" className="w-28 bg-background" aria-label="Số dòng mỗi trang">
+          <SelectTrigger size="sm" className="w-28" aria-label="Số dòng mỗi trang">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

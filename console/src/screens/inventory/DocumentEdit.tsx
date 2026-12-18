@@ -801,7 +801,7 @@ function LinesEditor(p: {
           variant="outline"
           size="icon"
           type="button"
-          className="ibtn size-tap rounded-r border-rule bg-paper"
+          className="ibtn size-tap rounded-lg border-rule bg-paper"
           aria-label="Bớt 1"
           onClick={() => {
             p.onChange(stepQty(p.lines, l.variantId, -1, p.kind));
@@ -823,7 +823,7 @@ function LinesEditor(p: {
           variant="outline"
           size="icon"
           type="button"
-          className="ibtn size-tap rounded-r border-rule bg-paper"
+          className="ibtn size-tap rounded-lg border-rule bg-paper"
           aria-label="Thêm 1"
           onClick={() => {
             p.onChange(stepQty(p.lines, l.variantId, 1, p.kind));
@@ -906,7 +906,7 @@ function LinesEditor(p: {
                 variant="outline"
                 size="icon"
                 type="button"
-                className="ibtn size-tap rounded-r border-rule bg-paper"
+                className="ibtn size-tap rounded-lg border-rule bg-paper"
                 aria-label={`Xóa dòng ${skuOf(l)}`}
                 onClick={() => {
                   p.onChange(p.lines.filter((x) => x.variantId !== l.variantId));
