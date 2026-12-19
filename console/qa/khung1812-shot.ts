@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import { CASES, openCase } from "./khungCases.ts";
-import { startDevServer } from "./qaPage.ts";
+import { fullShots, startDevServer } from "./qaPage.ts";
 
 const out = process.argv[2] ?? "anh-khung";
 const port = Number(process.env.CRM_QA_PORT ?? "5163");
@@ -51,10 +51,10 @@ try {
       });
       await vp.close();
       if (full > height + 40) {
-        const fp = await browser.newContext({ ...opts, viewport: { width, height: full }, deviceScaleFactor: 1 });
+        const fp = await browser.newContext({ ...opts, viewport: { width, height: full }, deviceScaleFactor: 2 });
         const p2 = await fp.newPage();
         await openCase(p2, server.base, c);
-        await p2.screenshot({ path: join(out, `${shot}-full.jpg`), type: "jpeg", quality: 88 });
+        await fullShots(p2, join(out, shot), full);
         await fp.close();
       }
       process.stdout.write(`${shot}\n`);

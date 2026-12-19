@@ -7,7 +7,7 @@
 import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
-import { startDevServer } from "./qaPage.ts";
+import { fullShots, startDevServer } from "./qaPage.ts";
 
 const out = process.argv[2] ?? "anh-mau";
 const port = Number(process.env.CRM_QA_PORT ?? "5161");
@@ -104,9 +104,9 @@ try {
       await page.screenshot({ path: join(out, `${shot}-vp.png`), type: "png" });
       const full = await page.evaluate(() => document.documentElement.scrollHeight);
       await page.close();
-      const fp = await browser.newPage({ viewport: { width: w, height: Math.max(h, full) }, deviceScaleFactor: 1 });
+      const fp = await browser.newPage({ viewport: { width: w, height: Math.max(h, full) }, deviceScaleFactor: 2 });
       await open(fp, q);
-      await fp.screenshot({ path: join(out, `${shot}-full.jpg`), type: "jpeg", quality: 88 });
+      await fullShots(fp, join(out, shot), Math.max(h, full));
       await fp.close();
       process.stdout.write(`${shot}\n`);
     }

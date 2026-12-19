@@ -19,6 +19,9 @@ in (G6) chưa có đề xuất: tạm dùng "Chờ hãng lấy" (chữ tệp yê
 **Chủ shop 19/12:** vỏ app đổi cả app sang bản mới (cách A), commit riêng đầu nhánh; màn con mở bằng hàng tab con
 (cách 1). Ghi ở tệp yêu cầu.
 
+**Chủ shop 19/12 (sau 719b, 719 vỏ):** giữ nguyên 16 điểm D1–D7, C1–C2, G1–G7 như đã OK; Đóng gói là trang riêng trong
+menu Đơn hàng (bỏ hàng tab con). G1: "Chờ hãng lấy". G6: giữ "Phiếu nhặt hàng".
+
 ### Phạm vi
 - P1. Hai chỗ xem một đơn: khung xem nhanh (`OrderQuickView`, việc của bước đang tới) và trang `/don/:id` (đủ khối).
   26 tệp màn khác link tới `/don/<id>` (COD, CTV, Khách, Chat, Báo cáo, Yêu cầu về đơn, ops-lists, ô tìm…). Luật một
@@ -150,6 +153,14 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   là hộp mới của 719b (Command), nhãn nhóm bên phải theo nhóm màn, căn phải; "Màn này đang làm lại" đặt phía trên vùng
   nội dung (py-24), không giữa chiều dọc; ô "21" trên thanh dưới điện thoại sát biểu tượng như 719a.
 - Soát ảnh lần 2 (ảnh 50478195543, ca vo-mo-rong): ĐẠT. Chủ shop OK ảnh 19/12: "OK, commit đi".
+
+## 719d: ảnh gửi chủ shop chụp nét (19/12, commit riêng)
+
+- Chủ shop 19/12: "chụp ảnh chỗ các màn đơn hàng thì cũng phải nét giúp t nhé, t xem ảnh chụp sao ko thấy nét gì hết
+  cả". Ảnh do-vo (`anh/`, `vo-*`), ảnh cả trang của `khung1812-shot.ts`, `mau1812-shot.ts` và `qaPage.ts` (shot,
+  mockup-shot) chụp ở mức 1 nên mờ trên màn Retina.
+- Nay mọi ảnh gửi chủ shop chụp ở `deviceScaleFactor: 2`, PNG không nén. Ảnh cả trang (`fullShots` trong `qaPage.ts`)
+  cắt thành đoạn cao 1600 px (`-full-1.png`, `-full-2.png`…), không hạ mức nét. Video luồng thao tác giữ như cũ.
 
 ## 719c: chỉ chạy ca bị ảnh hưởng (19/12, commit riêng)
 
