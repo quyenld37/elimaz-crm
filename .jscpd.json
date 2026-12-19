@@ -15,6 +15,7 @@
     "**/console/src/components/ui/**",
     "**/console/src/hooks/**",
     "**/console/src/mau1812/**",
+    "**/console/src/khung1812/DonMau.tsx",
     "**/console/src/ui/**",
     "**/testdata/**",
     "**/node_modules/**",

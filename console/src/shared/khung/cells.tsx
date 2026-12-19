@@ -4,29 +4,78 @@
 // (qa/do-vo.ts) biết là cố ý.
 import { useState, type ReactNode } from "react";
 import { ImageOff } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { cn } from "cn";
 import { formatCount, formatMoney, maskPhone } from "./format";
 
-/** Chữ đúng một dòng: dài thì "…", rê chuột hiện đủ (title). Dùng trong ô bảng, cột trái, thẻ. */
+/** Chữ đúng một dòng: dài thì "…"; xem đủ khi rê chuột hoặc bấm, chạm (xem CutText). Dùng trong ô bảng, cột trái, thẻ. */
 export function OneLine({ text, className }: { text: string; className?: string }) {
+  return <CutText text={text} className={cn("block min-w-0 truncate", className)} />;
+}
+
+/** Tên sản phẩm, tên khách: tối đa `lines` dòng (mặc định 2), chuỗi không dấu cách ngắt giữa chữ; xem đủ như OneLine. */
+export function Clamp({ text, lines = 2, className }: { text: string; lines?: 2 | 3; className?: string }) {
   return (
-    <span data-cat-chu="" title={text} className={cn("block min-w-0 truncate", className)}>
-      {text}
-    </span>
+    <CutText
+      text={text}
+      className={cn("block min-w-0 wrap-anywhere", lines === 2 ? "line-clamp-2" : "line-clamp-3", className)}
+    />
   );
 }
 
-/** Tên sản phẩm, tên khách: tối đa `lines` dòng (mặc định 2), chuỗi không dấu cách ngắt giữa chữ, rê chuột hiện đủ. */
-export function Clamp({ text, lines = 2, className }: { text: string; lines?: 2 | 3; className?: string }) {
+// Nút, liên kết, mục chọn, dòng mở được của ListDetail (`data-row`): cú bấm thuộc về chúng (chữ trong đó vẫn xem đủ
+// khi rê chuột; dòng mở ra chi tiết có chữ đủ).
+const CONTROL = "a, button, label, [role=button], [role=option], [role=menuitem], [role=tab], [role=link], [data-row]";
+
+/**
+ * Chữ cố ý cắt (`data-cat-chu`): rê chuột hiện đủ (title); bấm, chạm vào chữ đang thật sự bị cắt thì ô nổi hiện đủ, cú
+ * bấm không đi tiếp (luật chủ shop: không gì chỉ hiện khi rê chuột). Chữ đủ, hoặc nằm trong nút, liên kết: cú bấm đi
+ * tiếp như thường.
+ */
+function CutText({
+  text,
+  className,
+  mono,
+  always,
+  children,
+}: {
+  text: string;
+  className: string;
+  mono?: boolean;
+  /** Mở ô nổi cả khi chữ hiện không bị cắt (nhãn "+N": `text` là các mục bị ẩn, `children` là chữ hiện). */
+  always?: boolean;
+  children?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
   return (
-    <span
-      data-cat-chu=""
-      title={text}
-      className={cn("block min-w-0 wrap-anywhere", lines === 2 ? "line-clamp-2" : "line-clamp-3", className)}
-    >
-      {text}
-    </span>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        <span
+          data-cat-chu=""
+          title={text}
+          className={className}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            const cut = always === true || el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+            if (!cut || el.parentElement?.closest(CONTROL) != null) return;
+            e.stopPropagation();
+            setOpen(true);
+          }}
+        >
+          {children ?? text}
+        </span>
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        className={cn(
+          "w-auto max-w-[min(20rem,90vw)] text-sm wrap-anywhere whitespace-pre-line select-all",
+          mono === true && "font-mono",
+        )}
+      >
+        {text}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -47,8 +96,10 @@ export function Num({ value, className }: { value: number; className?: string })
   return <span className={cn(NUM, className)}>{formatCount(value)}</span>;
 }
 
-/** Mã (mã đơn, mã vận đơn, SKU): một dòng, không ngắt. */
-export function Code({ children, className }: { children: string; className?: string }) {
+/** Mã (mã đơn, mã vận đơn, SKU): một dòng, không ngắt. `cut`: ô hẹp (cột bảng, dòng có nhãn bên cạnh) thì dài cắt
+ *  "…"; xem đủ như OneLine. */
+export function Code({ children, className, cut }: { children: string; className?: string; cut?: boolean }) {
+  if (cut === true) return <CutText mono text={children} className={cn(NUM, "block min-w-0 truncate", className)} />;
   return <span className={cn(NUM, className)}>{children}</span>;
 }
 
@@ -83,13 +134,17 @@ export function Thumb({ src, alt, size = "md" }: { src?: string | null; alt: str
   );
 }
 
-/** Nhãn "+N" cho phần còn lại của một danh sách (món, nhãn khách); rê chuột hiện các mục bị ẩn. */
+/** Nhãn "+N" cho phần còn lại của một danh sách (món, nhãn khách); rê chuột hoặc bấm, chạm hiện các mục bị ẩn. */
 export function MoreTag({ hidden }: { hidden: readonly string[] }) {
   if (hidden.length === 0) return null;
   return (
-    <Badge variant="secondary" title={hidden.join(", ")} className="shrink-0 font-mono tabular-nums">
+    <CutText
+      always
+      text={hidden.join(", ")}
+      className={cn(badgeVariants({ variant: "secondary" }), "shrink-0 font-mono tabular-nums")}
+    >
       +{formatCount(hidden.length)}
-    </Badge>
+    </CutText>
   );
 }
 
@@ -100,10 +155,8 @@ export function TagLine({ tags, max = 3, className }: { tags: readonly string[];
   return (
     <span className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}>
       {shown.map((t) => (
-        <Badge key={t} variant="outline" title={t} className="max-w-40">
-          <span data-cat-chu="" className="truncate">
-            {t}
-          </span>
+        <Badge key={t} variant="outline" className="max-w-40">
+          <CutText text={t} className="truncate" />
         </Badge>
       ))}
       <MoreTag hidden={tags.slice(max)} />
@@ -117,9 +170,9 @@ export function FirstAndMore({ first, rest }: { first: string; rest: readonly st
     <span className="flex min-w-0 items-baseline gap-1">
       <OneLine text={first} />
       {rest.length > 0 && (
-        <span className="shrink-0 text-muted-foreground tabular-nums" title={rest.join(", ")}>
+        <CutText always text={rest.join(", ")} className="shrink-0 text-muted-foreground tabular-nums">
           +{formatCount(rest.length)}
-        </span>
+        </CutText>
       )}
     </span>
   );

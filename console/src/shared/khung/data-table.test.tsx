@@ -55,6 +55,8 @@ describe("DataTable: trạng thái", () => {
     fireEvent.click(screen.getByRole("button", { name: /Thử lại/ }));
     expect(retry).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Trang sau" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("Chưa có số liệu")).toBeTruthy();
+    expect(screen.queryByText(/^0 /)).toBeNull();
   });
 
   it("403 và đang tải: không vẽ dòng cũ, không như danh sách trống", () => {

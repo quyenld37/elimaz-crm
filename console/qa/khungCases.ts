@@ -29,6 +29,51 @@ export const CASES: Record<string, Case> = {
       await p.getByRole("alertdialog").waitFor();
     },
   },
+  // Task 719 V2, ảnh mẫu Đơn hàng phần 1 (danh sách + chi tiết, src/khung1812/DonMau.tsx): mọi trạng thái.
+  "don719-bang": { q: "man=don719" },
+  "don719-chon": { q: "man=don719&chon=1" },
+  "don719-loc": { q: "man=don719&loc=1" },
+  "don719-loc-mo": {
+    q: "man=don719&loc=1",
+    steps: async (p) => {
+      await p.getByRole("button", { name: /Thêm lọc/u }).click();
+      await p.getByRole("dialog").waitFor();
+    },
+  },
+  "don719-chi-xem": { q: "man=don719&nhom=ship" },
+  "don719-sau": { q: "man=don719&nhom=ship&tt=sau" },
+  "don719-mot": { q: "man=don719&tt=mot" },
+  "don719-rong": { q: "man=don719&tt=rong" },
+  "don719-tai": { q: "man=don719&tt=tai" },
+  "don719-loi": { q: "man=don719&tt=loi" },
+  "don719-403": { q: "man=don719&tt=403" },
+  "don719-thieu-quyen": { q: "man=don719&quyen=thieu" },
+  "don719-mo": { q: "man=don719&mo=d1" },
+  "don719-mo-duyet": { q: "man=don719&mo=d2" },
+  "don719-mo-thieu-dia-chi": { q: "man=don719&mo=d4" },
+  "don719-mo-thieu-quyen": { q: "man=don719&mo=d1&quyen=thieu" },
+  "don719-mo-tai": { q: "man=don719&mo=d1&ct=tai" },
+  "don719-mo-loi": { q: "man=don719&mo=d1&ct=loi" },
+  "don719-dang-luu": { q: "man=don719&mo=d1&luu=dang" },
+  "don719-luu-loi": { q: "man=don719&mo=d1&luu=loi" },
+  "don719-phong-to": {
+    q: "man=don719&mo=d1",
+    steps: async (p) => {
+      // Điện thoại không có nút phóng to (chi tiết đã đầy màn hình).
+      const btn = p.getByRole("button", { name: "Phóng to" });
+      if (!(await btn.isVisible())) return;
+      await btn.click();
+      await p.getByRole("button", { name: "Thu nhỏ" }).waitFor();
+    },
+  },
+  "don719-hoi-luu": {
+    q: "man=don719&mo=d1",
+    steps: async (p) => {
+      await p.getByLabel("Thêm ghi chú").fill("Khách đổi giờ giao");
+      await p.getByRole("button", { name: /Dòng sau/u }).click();
+      await p.getByRole("alertdialog").waitFor();
+    },
+  },
   // Lô 2: form thêm/sửa, hộp thoại (FormsDemo), kết quả từng phần và hủy đơn có lý do (OrdersDemo).
   "don-ketqua": { q: "man=don&hop=ketqua" },
   "don-huy": { q: "man=don&mo=o2&hop=huy" },

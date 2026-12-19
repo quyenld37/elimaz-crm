@@ -197,6 +197,13 @@ function genNumber(ctx: Ctx, s: Schema, integer: boolean): number {
   const hard = ctx.profile.text !== null || ctx.profile.rows >= 200;
   let v: number;
   const mixed = ctx.profile.text === "tron";
+  if (k === "total" || k === "count") {
+    // Số đếm của một danh sách (tổng, số theo nhóm): không nhỏ hơn số dòng; lớn hơn chỉ khi còn trang sau (nextCursor),
+    // để ảnh không có "1–10 / 0 đơn" hay tab "Tất cả 0" cạnh bảng có dòng.
+    const more = ctx.profile.rows >= 200 || mixed;
+    const base = mixed ? (HARD_COUNTS[ctx.row % HARD_COUNTS.length] ?? 0) : hard ? HARD_COUNT : 0;
+    return more ? Math.max(base, ctx.profile.rows) : ctx.profile.rows;
+  }
   if (/amount|price|total|money|cod|fee|cost|revenue|sum|value|paid|refund|discount|subtotal/u.test(k)) {
     v = mixed ? (HARD_MONEYS[ctx.row % HARD_MONEYS.length] ?? 0) : hard ? HARD_MONEY : 1_800_000;
   } else if (/count|qty|quantity|stock|onhand|available|orders|units|sold|reserved/u.test(k)) {

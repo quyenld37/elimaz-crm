@@ -3,10 +3,10 @@ import { expect, it } from "vitest";
 import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";
 
-it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order (menu Kho: Tồn kho 10, Đóng gói, Nhận hàng hoàn, Phiếu kho 20)", () => {
+it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order (Đóng gói, Phiếu nhặt ở menu Đơn hàng 25–26; menu Kho: Tồn kho 10, Nhận hàng hoàn, Phiếu kho 20)", () => {
   expect(routeRows(screens)).toEqual([
-    ["/warehouse/pack", "Đóng gói", "Kho", "fulfillment.pack", false, ["/warehouse/picking-list"], 12],
-    ["/warehouse/picking-list", "Phiếu nhặt hàng", "Kho", "fulfillment.print", true, [], 13],
+    ["/warehouse/pack", "Đóng gói", "Đơn hàng", "fulfillment.pack", false, ["/warehouse/picking-list"], 25],
+    ["/warehouse/picking-list", "Phiếu nhặt hàng", "Đơn hàng", "fulfillment.print", true, [], 26],
     [
       "/warehouse/returns/receive",
       "Nhận hàng hoàn",

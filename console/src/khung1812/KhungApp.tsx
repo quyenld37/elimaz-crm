@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AppShell, type NavItem } from "../shared/khung";
+import { DonMau } from "./DonMau";
 import { FormsDemo } from "./FormsDemo";
 import { KhoDemo } from "./KhoDemo";
 import { LenDon } from "./LenDon";
@@ -67,6 +68,7 @@ const TITLE: Record<string, string> = {
   form: "Sản phẩm",
   kho: "Kho",
   don: "Đơn hàng",
+  don719: "Đơn hàng",
   lendon: "Lên đơn",
   tong: "Tổng quan",
   manh: "Mảnh nhỏ",
@@ -80,7 +82,7 @@ export function KhungApp() {
     <AppShell
       nav={NAV}
       phoneNav={PHONE_NAV}
-      active={man}
+      active={man === "don719" ? "don" : man}
       title={TITLE[man] ?? "ELIMAZ"}
       user={{ name: "Hồ Thị Lan", role: "CSKH · Cửa hàng Q.1" }}
       status={
@@ -95,6 +97,17 @@ export function KhungApp() {
       {man === "form" && <FormsDemo tt={tt} hop={q.get("hop")} />}
       {man === "lendon" && <LenDon tt={tt} />}
       {man === "tong" && <TongQuan tt={tt} />}
+      {man === "don719" && (
+        <DonMau
+          nhom={q.get("nhom")}
+          tt={tt}
+          chon={q.get("chon") === "1"}
+          loc={q.get("loc") === "1"}
+          ct={q.get("ct")}
+          luu={q.get("luu")}
+          quyen={q.get("quyen")}
+        />
+      )}
       {man === "don" && (
         <OrdersDemo
           tt={tt}
