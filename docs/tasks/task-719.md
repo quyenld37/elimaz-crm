@@ -393,8 +393,9 @@ tiền, hook) nằm cạnh màn cũ, task làm lại module nên lấy lại khi
 
 - Đơn phần 2: khối Vận chuyển chưa chuyển các việc ít dùng của bộ cũ: đổi địa chỉ qua hãng, ghi giao một phần, đảo
   "Thành công", cập nhật trạng thái tay (vận đơn nhập mã tay/tự giao), "Khách hủy — yêu cầu hoàn", băng tin nhắn hoàn,
-  khung COD bốn ngăn, bảng so phí nhiều hãng. Mã cũ ở `git show 41cddb47:console/src/screens/shipping/`. Làm khi chủ
-  shop cần.
+  khung COD bốn ngăn, bảng so phí nhiều hãng. Mã cũ ở `git show 41cddb47:console/src/screens/shipping/`. Chủ shop
+  chốt 20/12 ("ko thì làm sau đi, ưu tiên làm các module cho xong hết đi"): làm sau các module, nhưng **phải xong trước
+  khi CRM thay bản cũ**.
 
 - Phần 2: ô của màn cũ cao 40px (44px điện thoại), ô của khung 36px; mỗi hệ đồng đều trong nó, thống nhất khi màn cũ
   chuyển sang khung (bước 5).

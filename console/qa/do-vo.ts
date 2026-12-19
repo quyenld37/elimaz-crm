@@ -121,16 +121,22 @@ const allReal = realCases();
 const mods = chosen?.modules ?? "all";
 const real = mods === "all" ? allReal : allReal.filter((c) => mods.includes(c.module));
 const khungCases = chosen === null || chosen.khung ? Object.entries(CASES) : [];
+// Chia máy (chủ shop 20/12, do-vo.yml matrix): mỗi máy chạy lượt (ca × bề ngang) có chỉ số % DO_VO_SHARDS == DO_VO_SHARD.
+const shards = Number(process.env.DO_VO_SHARDS ?? "1");
+const shard = Number(process.env.DO_VO_SHARD ?? "0");
+const runs: (() => Promise<void>)[] = [
+  ...khungCases.flatMap(([name, c]) =>
+    [...DESKTOP, 390].map((width) => () => check(name, width, (p) => openCase(p, base, c), false)),
+  ),
+  ...real.flatMap((c) =>
+    (c.widths ?? [...DESKTOP, 390]).map(
+      (width) => () => check(c.name, width, (p) => openRealCase(p, base, spec, c), SHOT_WIDTHS.includes(width)),
+    ),
+  ),
+].filter((_, i) => i % shards === shard);
 try {
   mkdirSync(join(out, "anh"), { recursive: true });
-  for (const [name, c] of khungCases) {
-    for (const width of [...DESKTOP, 390]) await check(name, width, (p) => openCase(p, base, c), false);
-  }
-  for (const c of real) {
-    for (const width of c.widths ?? [...DESKTOP, 390]) {
-      await check(c.name, width, (p) => openRealCase(p, base, spec, c), SHOT_WIDTHS.includes(width));
-    }
-  }
+  for (const run of runs) await run();
 } finally {
   await browser.close();
   await server.close();
@@ -148,6 +154,8 @@ const report = [
         { khung: Object.keys(CASES).length, real: allReal.length },
         { khung: khungCases.length, real: real.length },
       ),
+  "",
+  shards > 1 ? `Máy ${String(shard + 1)}/${String(shards)}: ${String(runs.length)} lượt (ca × bề ngang).` : "",
   "",
   `${String(khungCases.length)} ca khung × ${String(DESKTOP.length + 1)} bề ngang; ${String(real.length)} ca màn thật (${[...new Set(real.map((c) => c.module))].join(", ")}). Lỗi: ${String(fails.length)}. Lỗi JS: ${String(errors.length)}.`,
   "",
