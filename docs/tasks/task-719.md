@@ -19,6 +19,9 @@ in (G6) chưa có đề xuất: tạm dùng "Chờ hãng lấy" (chữ tệp yê
 **Chủ shop 19/12:** vỏ app đổi cả app sang bản mới (cách A), commit riêng đầu nhánh; màn con mở bằng hàng tab con
 (cách 1). Ghi ở tệp yêu cầu.
 
+**Chủ shop 19/12 (sau 719b, 719 vỏ):** giữ nguyên 16 điểm D1–D7, C1–C2, G1–G7 như đã OK; Đóng gói là trang riêng trong
+menu Đơn hàng (bỏ hàng tab con). G1: "Chờ hãng lấy". G6: giữ "Phiếu nhặt hàng".
+
 ### Phạm vi
 - P1. Hai chỗ xem một đơn: khung xem nhanh (`OrderQuickView`, việc của bước đang tới) và trang `/don/:id` (đủ khối).
   26 tệp màn khác link tới `/don/<id>` (COD, CTV, Khách, Chat, Báo cáo, Yêu cầu về đơn, ops-lists, ô tìm…). Luật một

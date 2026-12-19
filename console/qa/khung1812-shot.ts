@@ -34,7 +34,9 @@ try {
   mkdirSync(out, { recursive: true });
   for (const [name, c] of Object.entries(CASES)) {
     for (const width of [1512, 1280, 1024, 768, 390]) {
-      if ([1280, 1024, 768].includes(width) && !AT_SMALL.has(name)) continue;
+      // Ảnh mẫu Task 719 (don719-*): 1512, 1280, 390 cho mọi ca (kế hoạch bước 4, vòng V2).
+      const mau = name.startsWith("don719-");
+      if (mau ? [1024, 768].includes(width) : [1280, 1024, 768].includes(width) && !AT_SMALL.has(name)) continue;
       const phone = width < 768;
       const height = HEIGHT[width] ?? 800;
       const opts = { reducedMotion: "reduce" as const, ...(phone ? { hasTouch: true, isMobile: true } : {}) };
