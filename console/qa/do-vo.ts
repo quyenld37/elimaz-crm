@@ -83,6 +83,7 @@ async function check(name: string, width: number, open: (p: Page) => Promise<voi
   const ctx = await browser.newContext({
     viewport: { width, height: HEIGHT[width] ?? 800 },
     reducedMotion: "reduce",
+    deviceScaleFactor: 2, // ảnh anh/, vo-* gửi chủ shop xem trên màn Retina
     ...(phone ? { hasTouch: true, isMobile: true } : {}),
   });
   const page = await ctx.newPage();
