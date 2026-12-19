@@ -118,6 +118,39 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
 - Mất theo màn cũ: số đếm trên menu của Duyệt gửi, Yêu cầu về đơn, ba danh sách vận hành (task làm lại module dựng lại
   `badge`). Còn số của Hộp chat, Báo cáo xuất, Cài đặt.
 
+## 719 vỏ, mục 2, 3: thanh trái thu gọn, màn con trong menu (19/12, chủ shop chốt)
+
+- Chủ shop 19/12: "mặc định là thu gọn, còn vẫn phải có nút để mở ra nhé" · "hiện trong menu con + trang mới nhé".
+- Thanh trái dựng lại bằng `Sidebar` của shadcn (`collapsible="icon"`, mặc định thu gọn, rộng 72px để ô số nằm bên phải
+  biểu tượng, không đè); nút "Mở rộng menu" / "Thu gọn menu" ở đầu thanh trên (⌘B cũng bật tắt).
+- Bỏ hàng tab con. Mục có từ hai màn con: thu gọn thì bấm biểu tượng mở danh sách màn con bên phải (DropdownMenu); mở
+  rộng thì màn con xếp dưới mục (Collapsible, mục đang đứng mở sẵn, mũi tên mở mục khác). Mục một màn: link thẳng.
+- Điện thoại: thanh trên ghi tên mục ("Đơn hàng", mục D); không có "Đồng bộ lúc…" (mục C, vỏ thật không truyền).
+- Ca chụp mới `vo-man-con`, `vo-mo-rong` (`qa/manThat.ts`); ảnh các ca vỏ có luôn màn "Màn này đang làm lại".
+- So mẫu (`qa/soMau.ts`, do-vo 50476755602 đỏ 2 chỗ "Thanh trái", "Mục đang chọn ở thanh trái" không có mặt): không do
+  thu gọn mà do bộ chọn `aside`; Sidebar của shadcn dựng bằng div, nền ở `[data-slot="sidebar-inner"]`. Chọn (a) so ở
+  trạng thái thu gọn (mặc định, cùng dạng thanh biểu tượng của mẫu; mẫu không có trạng thái mở rộng): bộ chọn nhận cả
+  `aside` của mẫu lẫn `sidebar-inner` của vỏ, không bớt thuộc tính nào. Sau đó còn lệch chữ của mục đang chọn (16→14px,
+  400→500, cao dòng 24→20px) trong khi chữ đó không hiện ở cả hai trang (mẫu chỉ có biểu tượng, vỏ thu gọn ẩn chữ).
+  Điều phối 19/12: không thêm mã vào app để máy so qua; `soMau.collect` ghi "chữ hiện" (chữ trong display:none,
+  visibility:hidden, sr-only, khung 0×0 coi là ẩn), `diff` bỏ cỡ chữ, độ đậm, cao dòng, phông khi chữ ẩn ở cả hai trang,
+  báo cáo ghi "Bỏ thuộc tính chữ (chữ ẩn ở cả mẫu lẫn khung)"; chữ hiện một bên thì lệch "chữ hiện" và vẫn so chữ (2 ca
+  test mới trong `qa/soMau.test.ts`). Nền, cao ô, màu vẫn so: đo trên máy (Vite, 1512): 0 lệch.
+  Lần 4 (do-vo 50478195543) vẫn đỏ 3 lệch chữ của mục đang chọn, và bỏ nhầm "Ô tìm", "Chữ trong ô tìm": bộ dò đếm ô số
+  "37" (kiểu chữ riêng, cỡ 2xs) là chữ của mục, và không thấy chữ gợi ý của ô nhập. Soi trang mẫu: mục đang chọn của mẫu
+  không có chữ tên mục (chỉ biểu tượng và ô số), nên 16/400/24 là cỡ chữ kế thừa của trang, không phải kiểu chữ menu đã
+  duyệt; không đổi menu. Sửa bộ dò: chữ chỉ tính là chữ của phần khi cùng kiểu chữ với phần; ô nhập có chữ gợi ý hay giá
+  trị là chữ hiện (ca test mới). Chạy `collect` thật trên mau-1812 và khung-1812 (1512): 0 lệch; "Chữ trong ô tìm" được
+  so; bỏ chữ ở Ô tìm, Nền đầu bảng, Ô khách, Thanh trái, Mục đang chọn, Thanh trên (chữ bên trong đều có kiểu chữ riêng,
+  phần chữ đó có mục so riêng: Chữ trong ô tìm, Đầu cột; Ô khách chưa có mục so chữ riêng, như trước).
+- Soát ảnh (agent `soat-anh`, ảnh 19c79ef7): CHƯA ĐẠT. Phải sửa: mở rộng ở cao 767px mất mục Cài đặt (menu cao hơn
+  khung, không thấy thanh cuộn). Đã sửa: dòng menu khi mở rộng cao 32px như shadcn (thu gọn giữ ô 40px); đo trên máy
+  1512×767: menu vừa khung cả hai trạng thái, Cài đặt hiện. Kèm theo: mũi tên màn con thẳng hàng chữ. Còn lại để chủ
+  shop xem: số đếm Đơn (7), Giao hàng (99+) không còn vì màn cũ của chúng đã xóa (719b, task làm lại dựng lại); hộp tìm
+  là hộp mới của 719b (Command), nhãn nhóm bên phải theo nhóm màn, căn phải; "Màn này đang làm lại" đặt phía trên vùng
+  nội dung (py-24), không giữa chiều dọc; ô "21" trên thanh dưới điện thoại sát biểu tượng như 719a.
+- Soát ảnh lần 2 (ảnh 50478195543, ca vo-mo-rong): ĐẠT. Chủ shop OK ảnh 19/12: "OK, commit đi".
+
 ## Ảnh hưởng
 
 - Ký hiệu Go xuất ra ngoài sẽ đổi (LSP findReferences): không có (chỉ console).

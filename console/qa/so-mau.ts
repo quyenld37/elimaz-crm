@@ -8,7 +8,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 import { startDevServer } from "./qaPage.ts";
-import { DON_MO_TARGETS, DON_TARGETS, PROPS, collect, diff, type Mismatch, type Styles, type Target } from "./soMau.ts";
+import {
+  DON_MO_TARGETS,
+  DON_TARGETS,
+  PROPS,
+  collect,
+  diff,
+  textSkipped,
+  type Mismatch,
+  type Styles,
+  type Target,
+} from "./soMau.ts";
 
 const out = process.argv[2] ?? "so-mau";
 const port = Number(process.env.CRM_QA_PORT ?? "5164");
@@ -60,6 +70,7 @@ const server = await startDevServer(port);
 const browser = await chromium.launch();
 const all: (Mismatch & { ca: string })[] = [];
 const errors: string[] = [];
+const skipped: string[] = [];
 try {
   mkdirSync(out, { recursive: true });
   const ctx = await browser.newContext({
@@ -80,6 +91,7 @@ try {
     const b = await read(page, c.targets);
     await page.screenshot({ path: join(out, `${c.key}-2-de-xuat-khung.png`) });
     for (const m of diff(c.targets, a, b)) all.push({ ...m, ca: c.label });
+    for (const l of textSkipped(c.targets, a, b)) skipped.push(`${c.label} · ${l}`);
   }
   await ctx.close();
 } finally {
@@ -93,6 +105,7 @@ const lines = [
   `${String(CA.length)} ca ở ${String(W)}px, ${String(PROPS.length)} thuộc tính mỗi phần. Lệch: ${String(all.length)}. Lỗi JS: ${String(errors.length)}.`,
   "",
 ];
+if (skipped.length > 0) lines.push(`Bỏ thuộc tính chữ (chữ ẩn ở cả mẫu lẫn khung): ${skipped.join("; ")}.`, "");
 if (all.length > 0) {
   lines.push("| Ca | Phần | Thuộc tính | Mẫu | Khung |", "|---|---|---|---|---|");
   for (const m of all) lines.push(`| ${m.ca} | ${m.label} | ${m.prop} | ${m.mau} | ${m.khung} |`);

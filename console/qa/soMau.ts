@@ -25,8 +25,14 @@ export const DON_TARGETS: Target[] = [
   { key: "o-ma", label: "Ô mã đơn", sel: "main tbody tr td:nth-child(2)" },
   { key: "o-khach", label: "Ô khách", sel: "main tbody tr td:nth-child(3)" },
   { key: "nhan", label: "Nhãn trạng thái", sel: '[data-so="nhan"]' },
-  { key: "thanh-trai", label: "Thanh trái", sel: "aside" },
-  { key: "thanh-trai-muc", label: "Mục đang chọn ở thanh trái", sel: 'aside [aria-current="page"]' },
+  // Mẫu vẽ thanh trái bằng <aside>; vỏ thật dùng Sidebar của shadcn (div, nền ở sidebar-inner, Task 719 19/12). So ở
+  // trạng thái thu gọn, cùng dạng thanh biểu tượng của mẫu.
+  { key: "thanh-trai", label: "Thanh trái", sel: 'aside, [data-slot="sidebar-inner"]' },
+  {
+    key: "thanh-trai-muc",
+    label: "Mục đang chọn ở thanh trái",
+    sel: 'aside [aria-current="page"], [data-slot="sidebar-inner"] [aria-current="page"]',
+  },
   { key: "thanh-tren", label: "Thanh trên", sel: "header" },
 ];
 
@@ -60,7 +66,12 @@ export const PROPS = [
 
 export type Styles = Record<string, Record<string, string> | null>;
 
-/** Chạy trong trang: computed style của phần tử đầu tiên khớp mỗi bộ chọn (null khi không có). */
+/** Khóa trong hàng kết quả: chữ của phần có hiện ("có"/"không"); so như một thuộc tính. */
+export const TEXT_SHOWN = "chữ hiện";
+/** Thuộc tính chữ: bỏ qua khi chữ ẩn ở cả hai trang (vd. thanh trái thu gọn chỉ còn biểu tượng; điều phối 19/12). */
+const TEXT_PROPS = new Set(["font-family", "font-size", "font-weight", "line-height"]);
+
+/** Chạy trong trang (gửi bằng toString: chỉ dùng hằng chuỗi viết thẳng): computed style của phần tử đầu tiên khớp mỗi bộ chọn (null khi không có). */
 export function collect(targets: Target[], props: readonly string[]): Styles {
   const out: Styles = {};
   for (const t of targets) {
@@ -73,6 +84,33 @@ export function collect(targets: Target[], props: readonly string[]): Styles {
     const row: Record<string, string> = {};
     for (const p of props)
       row[p] = p === "height" ? `${String(Math.round(el.getBoundingClientRect().height))}px` : st.getPropertyValue(p);
+    // Chữ của phần có hiện không: chữ (hay chữ gợi ý, giá trị của ô nhập) không nằm trong display:none,
+    // visibility:hidden, sr-only, khung 0×0, và dùng đúng kiểu chữ của phần (ô số có kiểu chữ riêng thì không tính).
+    const font = (e: Element) => {
+      const c = getComputedStyle(e);
+      return `${c.fontFamily}|${c.fontSize}|${c.fontWeight}|${c.lineHeight}`;
+    };
+    const mine = font(el);
+    const layout = el.getBoundingClientRect().width > 0;
+    const shown = (p: Element): boolean => {
+      for (let e: Element | null = p; e !== null; e = e === el ? null : e.parentElement) {
+        const c = getComputedStyle(e);
+        if (c.display === "none" || c.visibility === "hidden" || e.classList.contains("sr-only")) return false;
+      }
+      const r = p.getBoundingClientRect();
+      return font(p) === mine && (!layout || (r.width > 0 && r.height > 0));
+    };
+    let text = false;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n !== null && !text; n = walk.nextNode()) {
+      const p = n.parentElement;
+      text = p !== null && (n.textContent ?? "").trim() !== "" && shown(p);
+    }
+    const fields = [el, ...el.querySelectorAll("input, textarea")].filter(
+      (e) => e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement,
+    );
+    for (const f of fields) if (!text) text = (f.placeholder !== "" || f.value !== "") && shown(f);
+    row["chữ hiện"] = text ? "có" : "không";
     out[t.key] = row;
   }
   return out;
@@ -103,9 +141,18 @@ export function diff(targets: Target[], mau: Styles, khung: Styles): Mismatch[] 
       });
       continue;
     }
+    const hidden = a[TEXT_SHOWN] === "không" && b[TEXT_SHOWN] === "không";
     for (const p of Object.keys(a)) {
+      if (hidden && TEXT_PROPS.has(p)) continue;
       if (a[p] !== b[p]) out.push({ key: t.key, label: t.label, prop: p, mau: a[p] ?? "", khung: b[p] ?? "" });
     }
   }
   return out;
+}
+
+/** Phần đã bỏ thuộc tính chữ vì chữ ẩn ở cả hai trang (ghi vào báo cáo, để không ai đọc nhầm là đã so chữ). */
+export function textSkipped(targets: Target[], mau: Styles, khung: Styles): string[] {
+  return targets
+    .filter((t) => mau[t.key]?.[TEXT_SHOWN] === "không" && khung[t.key]?.[TEXT_SHOWN] === "không")
+    .map((t) => t.label);
 }

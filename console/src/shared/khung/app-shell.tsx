@@ -2,17 +2,40 @@
 // biểu tượng trái navy chuyển màu (ô logo, số đếm vàng) và thanh trên (tìm nhanh, trạng thái đồng bộ); điện thoại có
 // thanh trên và thanh menu dưới. Nội dung (`children`) chiếm phần còn lại: máy tính cuộn trong khung nội dung (khung danh
 // sách – chi tiết dùng h-full), điện thoại cuộn cả trang. Danh sách menu do app truyền vào (menu thật theo quyền:
-// src/shell/Layout.tsx). Task 719 (chủ shop chốt 19/12): vỏ của app thật; mục có từ hai màn con có hàng tab con dưới
-// thanh trên; điện thoại có "Thêm" mở menu đầy đủ.
+// src/shell/Layout.tsx). Task 719 (chủ shop chốt 19/12): vỏ của app thật; thanh trái là Sidebar của shadcn, mặc định thu
+// gọn, nút ở thanh trên mở rộng; màn con nằm trong menu (không hàng tab con); điện thoại có "Thêm" mở menu đầy đủ.
 import { useState, type ReactNode } from "react";
-import { Menu, Search, type LucideIcon } from "lucide-react";
+import { ChevronRight, Menu, PanelLeft, Search, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarProvider,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 import { formatCount } from "./format";
@@ -26,6 +49,8 @@ export interface NavItem {
   count?: number;
   /** Trong số đó có việc quá hạn: ô đỏ. */
   late?: boolean;
+  /** Màn con (từ hai màn): hiện trong menu trái, mỗi màn một trang. */
+  children?: readonly NavItem[];
 }
 
 export interface AppShellProps {
@@ -39,9 +64,7 @@ export interface AppShellProps {
   user: { name: string; role: string };
   /** Góc phải thanh trên (trạng thái đồng bộ, thông báo). */
   status?: ReactNode;
-  /** Màn con của mục đang đứng (từ hai màn): hàng tab con dưới thanh trên. */
-  subNav?: readonly NavItem[];
-  /** Màn con đang đứng (key của subNav). */
+  /** Màn con đang đứng (key trong `children` của mục đang đứng). */
   subActive?: string;
   /** Mở ô tìm nhanh (nút tìm, ⌘K do app bắt). */
   onSearch?: () => void;
@@ -68,59 +91,167 @@ function initials(name: string): string {
   return ((w.at(-2)?.[0] ?? "") + (w.at(-1)?.[0] ?? "")).toUpperCase();
 }
 
-function Rail({ nav, active, user }: Pick<AppShellProps, "nav" | "active" | "user">) {
+/** Ô số việc chờ: vàng, quá hạn đỏ. Thu gọn: nằm bên phải biểu tượng (không đè); mở rộng: cuối dòng. */
+function CountChip({ it }: { it: NavItem }) {
+  if (it.count === undefined || it.count <= 0) return null;
+  return (
+    <span
+      data-slot="count"
+      className={cn(
+        "absolute top-1/2 right-2 grid h-4 min-w-4 -translate-y-1/2 place-items-center rounded-full px-1 font-mono text-2xs font-semibold tabular-nums",
+        "group-data-[collapsible=icon]:top-0 group-data-[collapsible=icon]:right-auto group-data-[collapsible=icon]:left-7.5 group-data-[collapsible=icon]:translate-y-0",
+        it.late === true
+          ? "bg-destructive text-primary-foreground"
+          : "bg-sidebar-primary text-sidebar-primary-foreground",
+      )}
+    >
+      {shortCount(it.count)}
+    </span>
+  );
+}
+
+// Nút của một mục: mở rộng cao 32px như menu của shadcn (đủ chỗ cho mọi mục ở màn 768px cao); thu gọn thì ô 40px giữa
+// thanh, chữ ẩn; mục đang đứng chữ vàng.
+const ITEM =
+  "relative text-sidebar-foreground data-active:bg-sidebar-accent data-active:text-sidebar-primary group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:overflow-visible [&_svg]:size-4.5";
+
+/** Màn con trong menu (chủ shop 19/12, thay hàng tab con): mở rộng thì xếp dưới mục, thu gọn thì bấm biểu tượng mở
+ *  danh sách bên phải. */
+function NavEntry({ it, on, subActive }: { it: NavItem; on: boolean; subActive: string | undefined }) {
+  const { state } = useSidebar();
+  const Icon = it.icon;
+  const subs = it.children ?? [];
+  const inner = (
+    <>
+      <Icon aria-hidden="true" />
+      <CountChip it={it} />
+      <span data-cat-chu="" className="truncate pr-6 group-data-[collapsible=icon]:hidden">
+        {it.label}
+      </span>
+    </>
+  );
+  if (subs.length < 2) {
+    return (
+      <SidebarMenuItem>
+        <SidebarMenuButton asChild isActive={on} tooltip={it.label} className={ITEM}>
+          <Link to={it.href} aria-label={railLabel(it)} aria-current={on ? "page" : undefined}>
+            {inner}
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  }
+  const subLink = (c: NavItem) => (
+    <Link to={c.href} aria-current={c.key === subActive ? "page" : undefined}>
+      <span data-cat-chu="" title={c.label} className="truncate">
+        {c.label}
+      </span>
+      {c.count !== undefined && c.count > 0 && (
+        <span
+          className={cn(
+            "ml-auto font-mono text-xs tabular-nums",
+            c.late === true ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {formatCount(c.count)}
+        </span>
+      )}
+    </Link>
+  );
+  if (state === "collapsed") {
+    return (
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton
+              isActive={on}
+              aria-label={railLabel(it)}
+              aria-current={on ? "page" : undefined}
+              className={ITEM}
+            >
+              {inner}
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start" sideOffset={20} className="min-w-52">
+            <DropdownMenuLabel>{it.label}</DropdownMenuLabel>
+            {subs.map((c) => (
+              <DropdownMenuItem key={c.key} asChild className={cn(c.key === subActive && "font-semibold text-primary")}>
+                {subLink(c)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    );
+  }
+  return (
+    <Collapsible asChild defaultOpen={on}>
+      <SidebarMenuItem>
+        <SidebarMenuButton asChild isActive={on} className={ITEM}>
+          <Link to={it.href} aria-label={railLabel(it)} aria-current={on ? "page" : undefined}>
+            {inner}
+          </Link>
+        </SidebarMenuButton>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuAction
+            aria-label={`Màn con của ${it.label}`}
+            className="data-[state=open]:[&>svg]:rotate-90 [&>svg]:transition-transform"
+          >
+            <ChevronRight />
+          </SidebarMenuAction>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {subs.map((c) => (
+              <SidebarMenuSubItem key={c.key}>
+                <SidebarMenuSubButton
+                  asChild
+                  isActive={c.key === subActive}
+                  className="data-active:text-sidebar-primary"
+                >
+                  {subLink(c)}
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+}
+
+function Rail({ nav, active, user, subActive }: Pick<AppShellProps, "nav" | "active" | "user" | "subActive">) {
   const who = user.role === "" ? user.name : `${user.name} · ${user.role}`;
   return (
-    <TooltipProvider>
-      <aside className="hidden h-svh w-14 shrink-0 flex-col items-center gap-1 border-r border-sidebar-border bg-sidebar bg-linear-to-b/srgb from-rail-from to-rail-to py-3 text-sidebar-foreground md:flex">
-        <span className="mb-3 grid size-8 shrink-0 place-items-center rounded-md bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
+    <Sidebar
+      collapsible="icon"
+      className="border-sidebar-border *:data-[slot=sidebar-inner]:bg-linear-to-b/srgb *:data-[slot=sidebar-inner]:from-rail-from *:data-[slot=sidebar-inner]:to-rail-to"
+    >
+      <SidebarHeader className="flex-row items-center gap-2 px-4 pt-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
           E
         </span>
-        <nav aria-label="Menu" className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto">
+        <span className="font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
+          ELIMAZ
+        </span>
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label="Menu">
           {nav.map((group, gi) => (
-            <div key={gi} className="flex flex-col gap-1">
-              {group.map((it) => {
-                const on = it.key === active;
-                const Icon = it.icon;
-                return (
-                  <Tooltip key={it.key}>
-                    <TooltipTrigger asChild>
-                      <Link
-                        to={it.href}
-                        aria-label={railLabel(it)}
-                        aria-current={on ? "page" : undefined}
-                        className={cn(
-                          "relative grid size-10 place-items-center rounded-md transition-colors",
-                          on
-                            ? "bg-sidebar-accent text-sidebar-primary"
-                            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                        )}
-                      >
-                        <Icon className="size-4.5" />
-                        {it.count !== undefined && it.count > 0 && (
-                          <span
-                            className={cn(
-                              "absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 font-mono text-2xs font-semibold tabular-nums",
-                              it.late === true
-                                ? "bg-destructive text-primary-foreground"
-                                : "bg-sidebar-primary text-sidebar-primary-foreground",
-                            )}
-                          >
-                            {shortCount(it.count)}
-                          </span>
-                        )}
-                      </Link>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">{it.label}</TooltipContent>
-                  </Tooltip>
-                );
-              })}
-            </div>
+            <SidebarGroup key={gi}>
+              <SidebarMenu>
+                {group.map((it) => (
+                  <NavEntry key={it.key} it={it} on={it.key === active} subActive={subActive} />
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
           ))}
         </nav>
+      </SidebarContent>
+      <SidebarFooter className="flex-row items-center gap-2 px-4 pb-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Avatar className="mt-auto size-8 shrink-0" tabIndex={0} aria-label={who}>
+            <Avatar className="size-8 shrink-0" tabIndex={0} aria-label={who}>
               <AvatarFallback className="bg-sidebar-accent text-xs text-sidebar-accent-foreground">
                 {initials(user.name)}
               </AvatarFallback>
@@ -128,14 +259,35 @@ function Rail({ nav, active, user }: Pick<AppShellProps, "nav" | "active" | "use
           </TooltipTrigger>
           <TooltipContent side="right">{who}</TooltipContent>
         </Tooltip>
-      </aside>
-    </TooltipProvider>
+        {/* Tên dài xuống dòng, không cắt (máy dò vỡ 19/12). */}
+        <span className="min-w-0 text-sm leading-tight break-words text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
+          {user.name}
+        </span>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
+
+/** Nút thu gọn / mở rộng thanh trái (chủ shop 19/12: mặc định thu gọn). ⌘B cũng bật tắt (shadcn Sidebar). */
+function RailToggle() {
+  const { state, toggleSidebar } = useSidebar();
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={state === "collapsed" ? "Mở rộng menu" : "Thu gọn menu"}
+      aria-expanded={state === "expanded"}
+      onClick={toggleSidebar}
+    >
+      <PanelLeft />
+    </Button>
   );
 }
 
 function TopBar({ status, onSearch }: { status?: ReactNode; onSearch?: () => void }) {
   return (
-    <header className="z-20 hidden h-14 shrink-0 items-center gap-3 border-b bg-background/95 px-6 backdrop-blur md:flex">
+    <header className="z-20 hidden h-14 shrink-0 items-center gap-3 border-b bg-background/95 pr-6 pl-3 backdrop-blur md:flex">
+      <RailToggle />
       <button
         type="button"
         aria-label="Tìm mọi thứ"
@@ -150,35 +302,6 @@ function TopBar({ status, onSearch }: { status?: ReactNode; onSearch?: () => voi
       <div id="top-slot" className="ml-auto flex min-w-0 items-center gap-2" />
       <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">{status}</div>
     </header>
-  );
-}
-
-/** Hàng tab con: các màn con của mục đang đứng (chủ shop 19/12). Tab là link: đổi màn, không đổi nội dung tại chỗ. */
-function SubNav({ items, active }: { items: readonly NavItem[]; active: string | undefined }) {
-  return (
-    <div data-shell="subnav" className="shrink-0 overflow-x-auto border-b bg-background px-3 md:px-6">
-      <Tabs value={active ?? ""} activationMode="manual">
-        <TabsList variant="line" aria-label="Màn con" className="h-10">
-          {items.map((it) => (
-            <TabsTrigger key={it.key} value={it.key} asChild className="flex-none px-2.5">
-              <Link to={it.href} aria-current={it.key === active ? "page" : undefined}>
-                {it.label}
-                {it.count !== undefined && it.count > 0 && (
-                  <span
-                    className={cn(
-                      "font-mono text-xs tabular-nums",
-                      it.late === true ? "text-destructive" : "text-muted-foreground",
-                    )}
-                  >
-                    {formatCount(it.count)}
-                  </span>
-                )}
-              </Link>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-    </div>
   );
 }
 
@@ -266,22 +389,26 @@ function PhoneNav({
 }
 
 export function AppShell(p: AppShellProps) {
-  const { nav, phoneNav, active, title, user, status, subNav = [], children } = p;
+  const { nav, phoneNav, active, title, user, status, children } = p;
   return (
-    // Nền, cỡ chữ đặt ở gốc vỏ (không dựa vào body): CSS cũ styles.css còn đặt body 14px nền trắng cho màn cũ.
-    <div className="flex min-h-svh bg-page text-base leading-normal text-foreground md:h-svh md:overflow-hidden">
-      <Rail nav={nav} active={active} user={user} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar status={status} onSearch={p.onSearch} />
-        <PhoneTop title={title} onSearch={p.onSearch} />
-        {subNav.length > 1 && <SubNav items={subNav} active={p.subActive} />}
-        {/* data-shell: chỗ bám cho màn cần chiếm trọn màn hình (Hộp chat đang mở hội thoại trên điện thoại). */}
-        <main data-shell="main" className="flex min-h-0 min-w-0 flex-1 flex-col pb-16 md:overflow-y-auto md:pb-0">
-          {p.banner}
-          <div className="min-h-0 min-w-0 flex-1">{children}</div>
-        </main>
-      </div>
-      <PhoneNav items={phoneNav} active={active} menu={p.phoneMenu} />
-    </div>
+    // Thanh trái mặc định thu gọn (chủ shop 19/12); thu gọn rộng 4.5rem để ô số nằm cạnh biểu tượng.
+    <TooltipProvider>
+      <SidebarProvider
+        defaultOpen={false}
+        className="bg-page text-base leading-normal text-foreground md:h-svh md:overflow-hidden *:data-[slot=sidebar]:[--sidebar-width-icon:4.5rem]"
+      >
+        <Rail nav={nav} active={active} user={user} subActive={p.subActive} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar status={status} onSearch={p.onSearch} />
+          <PhoneTop title={title} onSearch={p.onSearch} />
+          {/* data-shell: chỗ bám cho màn cần chiếm trọn màn hình (Hộp chat đang mở hội thoại trên điện thoại). */}
+          <main data-shell="main" className="flex min-h-0 min-w-0 flex-1 flex-col pb-16 md:overflow-y-auto md:pb-0">
+            {p.banner}
+            <div className="min-h-0 min-w-0 flex-1">{children}</div>
+          </main>
+        </div>
+        <PhoneNav items={phoneNav} active={active} menu={p.phoneMenu} />
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }

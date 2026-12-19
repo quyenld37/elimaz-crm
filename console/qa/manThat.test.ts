@@ -34,9 +34,16 @@ describe("danh sách ca màn thật", () => {
     expect(SHOT_WIDTHS).toEqual([1512, 1280, 390]);
   });
 
-  it("vỏ app (Task 719a): thanh trái, thanh trên, hàng tab con ở máy tính; thanh dưới, tấm Thêm ở điện thoại; chỉ soát phần vỏ", () => {
+  it("vỏ app (Task 719a): thanh trái thu gọn, mở rộng, màn con, thanh trên ở máy tính; thanh dưới, tấm Thêm ở điện thoại; chỉ soát phần vỏ", () => {
     const vo = realCases().filter((c) => c.module === "vo");
-    expect(vo.map((c) => c.name)).toEqual(["vo-may-tinh", "vo-tim", "vo-dien-thoai", "vo-dien-thoai-them"]);
+    expect(vo.map((c) => c.name)).toEqual([
+      "vo-may-tinh",
+      "vo-tim",
+      "vo-man-con",
+      "vo-mo-rong",
+      "vo-dien-thoai",
+      "vo-dien-thoai-them",
+    ]);
     expect(vo.every((c) => c.onlyShell === true)).toBe(true);
     expect(vo.find((c) => c.name === "vo-dien-thoai-them")?.widths).toEqual([390]);
   });

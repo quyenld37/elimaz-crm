@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Vỏ app (Task 719, chủ shop chốt 19/12: AppShell của khung cho cả app): thanh biểu tượng trái theo quyền, có số việc;
-// hàng tab con cho màn con của mục đang đứng; Cài đặt có mục lục riêng; ⌘K và ô tìm; điện thoại có thanh dưới 4 mục +
+// thanh trái mặc định thu gọn, nút mở rộng, màn con trong menu (không hàng tab con); Cài đặt có mục lục riêng; ⌘K và ô tìm; điện thoại có thanh dưới 4 mục +
 // "Thêm" mở menu đầy đủ; Tổng quan là trang mở đầu; trang không có quyền, không có thật.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
@@ -69,11 +69,16 @@ function renderAt(path: string, grants: Grant[], list: Screen[] = screens, banne
 
 /** Thanh biểu tượng trái (máy tính). */
 const nav = () => screen.getByRole("navigation", { name: "Menu" });
-/** Hàng tab con dưới thanh trên. */
-const subTabs = () => screen.queryByRole("tablist", { name: "Màn con" });
-const tabNames = () =>
-  within(screen.getByRole("tablist", { name: "Màn con" }))
-    .getAllByRole("tab")
+/** Thu gọn (mặc định): mục có từ hai màn con là nút mở danh sách màn con bên phải. */
+const openFlyout = (name: string | RegExp) => {
+  act(() => {
+    fireEvent.keyDown(within(nav()).getByRole("button", { name }), { key: "Enter" });
+  });
+  return screen.getByRole("menu");
+};
+const flyoutNames = (menu: HTMLElement) =>
+  within(menu)
+    .getAllByRole("menuitem")
     .map((t) => t.textContent);
 const linkNames = () =>
   within(nav())
@@ -190,7 +195,7 @@ describe("Tổng quan là trang mở đầu (HV13)", () => {
   });
 });
 
-describe("hàng tab con (chủ shop chốt 19/12)", () => {
+describe("màn con trong menu trái (chủ shop chốt 19/12, bỏ hàng tab con)", () => {
   const sub: Screen[] = [
     { path: "/don", label: "Danh sách đơn", group: "Đơn hàng", permission: "order.read", element: <h1>Đơn</h1> },
     { path: "/don/trung", label: "Đơn trùng", group: "Đơn hàng", permission: "order.read", element: <h1>Trùng</h1> },
@@ -198,23 +203,47 @@ describe("hàng tab con (chủ shop chốt 19/12)", () => {
   ];
   const perms = ["order.read", "live.read"].map((p) => grant(p));
 
-  it("mục có từ hai màn con: hàng tab con có đủ màn con, màn đang đứng sáng; bấm tab đổi màn", () => {
+  it("mặc định thu gọn: không có hàng tab con; bấm biểu tượng mục có hai màn → danh sách màn con, màn đang đứng sáng; chọn → đổi màn", () => {
     renderAt("/don/trung", perms, sub);
-    expect(tabNames()).toEqual(["Danh sách đơn", "Đơn trùng"]);
-    const tabs = within(screen.getByRole("tablist", { name: "Màn con" }));
-    expect(tabs.getByRole("tab", { name: "Đơn trùng" }).getAttribute("aria-current")).toBe("page");
-    expect(tabs.getByRole("tab", { name: "Danh sách đơn" }).getAttribute("aria-current")).toBeNull();
-    expect(within(nav()).getByRole("link", { name: "Đơn hàng" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByRole("button", { name: "Mở rộng menu" }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(nav()).getByRole("button", { name: "Đơn hàng" }).getAttribute("aria-current")).toBe("page");
+    const menu = openFlyout("Đơn hàng");
+    expect(flyoutNames(menu)).toEqual(["Danh sách đơn", "Đơn trùng"]);
+    expect(within(menu).getByRole("menuitem", { name: "Đơn trùng" }).getAttribute("aria-current")).toBe("page");
     act(() => {
-      fireEvent.click(tabs.getByRole("tab", { name: "Danh sách đơn" }));
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Danh sách đơn" }));
     });
     expect(screen.getByRole("heading", { name: "Đơn" })).toBeTruthy();
   });
 
-  it("mục chỉ có một màn: không có hàng tab con", () => {
+  it("mục chỉ có một màn: biểu tượng là link thẳng tới màn, không có danh sách màn con", () => {
     renderAt("/live", perms, sub);
     expect(within(nav()).getByRole("link", { name: "Live" }).getAttribute("aria-current")).toBe("page");
-    expect(subTabs()).toBeNull();
+    expect(within(nav()).queryByRole("button", { name: "Live" })).toBeNull();
+  });
+
+  it("nút Mở rộng menu: hiện tên mục và màn con của mục đang đứng ngay trong menu; bấm lại thì thu gọn", () => {
+    renderAt("/don/trung", perms, sub);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Mở rộng menu" }));
+    });
+    expect(screen.getByRole("button", { name: "Thu gọn menu" }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(nav()).getByRole("link", { name: "Đơn hàng" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav()).getByRole("link", { name: "Đơn trùng" }).getAttribute("aria-current")).toBe("page");
+    act(() => {
+      fireEvent.click(within(nav()).getByRole("link", { name: "Danh sách đơn" }));
+    });
+    expect(screen.getByRole("heading", { name: "Đơn" })).toBeTruthy();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Thu gọn menu" }));
+    });
+    expect(within(nav()).queryByRole("link", { name: "Danh sách đơn" })).toBeNull();
+  });
+
+  it("điện thoại: thanh trên ghi tên mục (Đơn hàng), không ghi tên màn con", () => {
+    renderAt("/don/trung", perms, sub);
+    expect(screen.getByRole("heading", { level: 1, name: "Đơn hàng" })).toBeTruthy();
   });
 
   it("mục có path khớp đúng đường thắng mục chỉ khớp qua also (/khach/gop-y và also /khach/:id, Task 461)", () => {
@@ -243,18 +272,18 @@ describe("hàng tab con (chủ shop chốt 19/12)", () => {
         element: <h1>Màn góp ý</h1>,
       },
     ];
-    const current = (name: string) =>
-      within(screen.getByRole("tablist", { name: "Màn con" }))
-        .getByRole("tab", { name })
-        .getAttribute("aria-current");
+    const current = (menu: HTMLElement, name: string) =>
+      within(menu).getByRole("menuitem", { name }).getAttribute("aria-current");
     const view = renderAt("/khach/gop-y", [grant("customer.read")], list);
-    expect(current("Góp ý")).toBe("page");
-    expect(current("Khách hàng")).toBeNull();
     expect(screen.getByRole("heading", { name: "Màn góp ý" })).toBeTruthy();
+    let menu = openFlyout(/^Khách hàng/);
+    expect(current(menu, "Góp ý")).toBe("page");
+    expect(current(menu, "Khách hàng")).toBeNull();
     view.unmount();
     renderAt("/khach/abc", [grant("customer.read")], list);
-    expect(current("Khách hàng")).toBe("page");
-    expect(current("Góp ý")).toBeNull();
+    menu = openFlyout(/^Khách hàng/);
+    expect(current(menu, "Khách hàng")).toBe("page");
+    expect(current(menu, "Góp ý")).toBeNull();
   });
 });
 
@@ -465,7 +494,8 @@ describe("thứ tự mục và số đếm (M3)", () => {
   ];
   const perms = ["order.read", "customer.read", "cash.read", "fulfillment.read", "fulfillment.carrier_accounts.read"];
   const link = (name: RegExp) => within(nav()).getByRole("link", { name });
-  const badge = (a: HTMLElement) => a.querySelector("span")?.textContent;
+  const count = (a: HTMLElement) => a.querySelector('[data-slot="count"]');
+  const badge = (a: HTMLElement) => count(a)?.textContent;
 
   it("Giao hàng đứng sau Đơn hàng; Tiền COD sau Khách hàng (mockup)", () => {
     renderAt(
@@ -487,14 +517,14 @@ describe("thứ tự mục và số đếm (M3)", () => {
     );
     const call = await waitFor(() => link(/^Giao hàng \(12 việc, có việc quá hạn\)$/));
     expect(badge(call)).toBe("12");
-    expect(call.querySelector("span")?.classList.contains("bg-destructive")).toBe(true);
+    expect(count(call)?.classList.contains("bg-destructive")).toBe(true);
     const cod = link(/^Tiền COD \(3 việc\)$/);
-    expect(cod.querySelector("span")?.classList.contains("bg-destructive")).toBe(false);
+    expect(count(cod)?.classList.contains("bg-destructive")).toBe(false);
     // Kết nối vận chuyển (số 0) nằm trong Cài đặt: không số.
-    expect(within(nav()).getByRole("link", { name: "Cài đặt" }).querySelector("span")).toBeNull();
+    expect(count(within(nav()).getByRole("link", { name: "Cài đặt" }))).toBeNull();
   });
 
-  it("mục có nhiều màn con: tổng số của các con; mỗi tab con có số của mình", async () => {
+  it("mục có nhiều màn con: tổng số của các con; mỗi màn con có số của mình", async () => {
     const two: Screen[] = [
       {
         path: "/ops/callbacks",
@@ -514,19 +544,25 @@ describe("thứ tự mục và số đếm (M3)", () => {
       },
     ];
     renderAt("/ops/stuck", [grant("f")], two);
-    const parent = await waitFor(() => link(/^Giao hàng \(16 việc, có việc quá hạn\)$/));
+    const parent = await waitFor(() =>
+      within(nav()).getByRole("button", { name: /^Giao hàng \(16 việc, có việc quá hạn\)$/ }),
+    );
     expect(badge(parent)).toBe("16");
-    expect(tabNames()).toEqual(["Cần gọi lại12", "Đơn kẹt4"]);
+    expect(flyoutNames(openFlyout(/^Giao hàng/))).toEqual(["Cần gọi lại12", "Đơn kẹt4"]);
   });
 
   it("số rất lớn hiện 99+ (menu không vỡ), câu cho trình đọc vẫn nói số thật; 99 giữ nguyên", async () => {
     const big = callbacks(1234567887);
     renderAt("/ops/stuck", [grant("f")], big);
-    const parent = await waitFor(() => link(/^Giao hàng \(1\.234\.567\.887 việc\)$/));
+    const parent = await waitFor(() =>
+      within(nav()).getByRole("button", { name: /^Giao hàng \(1\.234\.567\.887 việc\)$/ }),
+    );
     expect(badge(parent)).toBe("99+");
     cleanup();
     const ninetyNine = callbacks(99);
     renderAt("/ops/stuck", [grant("f")], ninetyNine);
-    expect(badge(await waitFor(() => link(/^Giao hàng \(99 việc\)$/)))).toBe("99");
+    expect(badge(await waitFor(() => within(nav()).getByRole("button", { name: /^Giao hàng \(99 việc\)$/ })))).toBe(
+      "99",
+    );
   });
 });

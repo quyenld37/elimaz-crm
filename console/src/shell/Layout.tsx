@@ -1,7 +1,7 @@
 // Vỏ của app (Task 719, chủ shop chốt 19/12: vỏ và theme mới cho cả app từ bước 4 của
 // docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md): AppShell của khung (thanh biểu tượng navy trái, thanh trên có ô tìm ⌘K,
 // điện thoại có thanh dưới và "Thêm" mở menu đầy đủ). Menu theo quyền như trước (src/app/menu.ts: 14 mục, màn con của
-// mỗi mục); mục đang đứng có từ hai màn con thì hiện hàng tab con dưới thanh trên. Cài đặt giữ mục lục riêng bên trái.
+// mỗi mục); mục có từ hai màn con thì màn con nằm trong menu trái (chủ shop 19/12, bỏ hàng tab con).
 // Số việc chờ: màn khai `badge: <NavCount … />` trong route.tsx; vỏ vẽ ẩn các badge đó để nhận số (NavCountSink) rồi
 // cộng lên mục cha. Màn nào cũng chiếm trọn vùng nội dung (Task 719b: bộ cũ, lề `.main` và mục lục Cài đặt cũ đã bỏ).
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
@@ -94,7 +94,27 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
     (item.key === "settings" && isSettingsPath(pathname));
   const navItem = (item: MenuItem, label = item.label): NavItem => {
     const sum = total(item);
-    return { key: item.key, label, icon: MENU_ICON[item.key], href: item.path, count: sum.n, late: sum.late > 0 };
+    // Màn con lên menu trái (chủ shop 19/12, thay hàng tab con); Cài đặt có trang mục lục riêng nên không có.
+    const kids =
+      item.key === "settings" || item.children.length < 2
+        ? undefined
+        : item.children.map((c) => ({
+            key: c.path,
+            label: c.label,
+            icon: MENU_ICON[item.key],
+            href: c.path,
+            count: counts[c.path]?.n ?? 0,
+            late: (counts[c.path]?.late ?? 0) > 0,
+          }));
+    return {
+      key: item.key,
+      label,
+      icon: MENU_ICON[item.key],
+      href: item.path,
+      count: sum.n,
+      late: sum.late > 0,
+      ...(kids === undefined ? {} : { children: kids }),
+    };
   };
 
   // ⌘K / Ctrl K mở ô tìm ở mọi màn.
@@ -112,21 +132,9 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
   }, []);
 
   const activeItem = items.find(isActive);
-  // Hàng tab con: màn con của mục đang đứng (Cài đặt có mục lục riêng nên không có hàng tab).
-  const subs = activeItem === undefined || activeItem.key === "settings" ? [] : activeItem.children;
-  const subNav: NavItem[] = subs.map((c) => {
-    const sum = counts[c.path];
-    return {
-      key: c.path,
-      label: c.label,
-      icon: MENU_ICON[activeItem?.key ?? "home"],
-      href: c.path,
-      count: sum?.n ?? 0,
-      late: (sum?.late ?? 0) > 0,
-    };
-  });
-  const subActive = subs.find((c) => isCurrent(c, pathname, menuScreens))?.path;
-  const title = pathname === SETTINGS_PATH ? "Cài đặt" : (cur?.label ?? activeItem?.label ?? "ELIMAZ");
+  const subActive = activeItem?.children.find((c) => isCurrent(c, pathname, menuScreens))?.path;
+  // Điện thoại: thanh trên ghi tên mục (chủ shop 19/12, như mẫu "Đơn hàng"); tên màn con ở đầu trang.
+  const title = pathname === SETTINGS_PATH ? "Cài đặt" : (activeItem?.label ?? cur?.label ?? "ELIMAZ");
 
   // Badge của mọi màn con vẽ ẩn để nhận số (cả khi mục đó không đang mở).
   const countSinks = items.flatMap((item) =>
@@ -183,7 +191,6 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
         active={activeItem?.key ?? ""}
         title={title}
         user={account === null ? { name: email, role: "" } : { name: account.name, role: `${account.role} · ${email}` }}
-        subNav={subNav}
         {...(subActive === undefined ? {} : { subActive })}
         onSearch={() => {
           setSearching(true);

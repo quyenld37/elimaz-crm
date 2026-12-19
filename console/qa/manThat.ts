@@ -15,7 +15,7 @@ export interface RealCase {
   profile: ProfileName;
   /** Thao tác trước khi soát, chụp (mở hộp, bấm nút…). */
   steps?: (p: Page) => Promise<void>;
-  /** Chỉ soát vỏ app (thanh trái, thanh trên, tab con, thanh dưới, tấm nổi): nội dung <main> là màn cũ, bỏ qua. */
+  /** Chỉ soát vỏ app (thanh trái, thanh trên, thanh dưới, tấm nổi): nội dung <main> là màn cũ, bỏ qua. */
   onlyShell?: true;
   /** Bề ngang soát (mặc định mọi bề ngang của máy dò); ảnh chụp lấy phần chung với SHOT_WIDTHS. */
   widths?: readonly number[];
@@ -57,7 +57,8 @@ export interface Module {
  * app). Mọi đường màn của app phải thuộc một task ở đây (qa/manThat.test.ts đỏ kèm tên đường; chủ shop 19/12).
  */
 export const MODULES: Record<string, Module> = {
-  // Vỏ app (Task 719 phần 1, duyệt ở 719a): Đơn hàng có từ hai màn con nên có hàng tab con.
+  // Vỏ app (Task 719 phần 1, duyệt ở 719a; 19/12: thanh trái thu gọn mặc định, màn con trong menu thay hàng tab con).
+  // Nội dung các màn chưa làm lại là "Màn này đang làm lại" (Task 719b), hiện trong ảnh của các ca này.
   vo: {
     task: 719,
     cases: {
@@ -70,6 +71,26 @@ export const MODULES: Record<string, Module> = {
         steps: async (p) => {
           await p.getByRole("button", { name: "Tìm mọi thứ" }).click();
           await p.getByRole("dialog").waitFor();
+        },
+      },
+      "man-con": {
+        url: "/don",
+        profile: "thuong",
+        onlyShell: true,
+        widths: [1280, 1512],
+        steps: async (p) => {
+          await p.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Đơn hàng" }).click();
+          await p.getByRole("menu").waitFor();
+        },
+      },
+      "mo-rong": {
+        url: "/don",
+        profile: "thuong",
+        onlyShell: true,
+        widths: DESKTOP,
+        steps: async (p) => {
+          await p.getByRole("button", { name: "Mở rộng menu" }).click();
+          await p.getByRole("button", { name: "Thu gọn menu" }).waitFor();
         },
       },
       "dien-thoai": { url: "/don", profile: "thuong", onlyShell: true, widths: [390] },
