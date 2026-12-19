@@ -249,13 +249,15 @@ export function ProductsBlock(p: ProductsBlockProps) {
         </span>
       }
     >
-      <div className="flex min-w-0 flex-col gap-3">
+      {/* Bảng hay thẻ theo bề ngang của khối, không theo màn: ở 1280 cột danh sách và khối Tổng chiếm chỗ, bảng (4 cột
+          số cố định ~464px) bóp tên sản phẩm còn vài px (do-vo 50520459978). Bảng từ 768px (@3xl). */}
+      <div className="@container flex min-w-0 flex-col gap-3">
         <VariantSearch onPick={p.onAdd} inputRef={p.inputRef} canReadStock={p.canReadStock} />
         {p.lines.length === 0 ? (
           <EmptyBlock title="Chưa có sản phẩm" text="Gõ mã hoặc tên ở ô trên, hoặc quét barcode để thêm dòng." />
         ) : (
           <>
-            <div className="hidden md:block">
+            <div className="hidden @3xl:block">
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -291,7 +293,7 @@ export function ProductsBlock(p: ProductsBlockProps) {
                 </TableBody>
               </Table>
             </div>
-            <ul className="flex flex-col divide-y md:hidden">
+            <ul className="flex flex-col divide-y @3xl:hidden">
               {p.lines.map((l, i) => (
                 <li
                   key={l.variantId}

@@ -117,7 +117,7 @@ interface Ctx {
   depth: number;
   key: string;
   seen: readonly string[];
-  /** Đếm chung của một câu trả lời: mỗi uuid một số, không trùng khóa. */
+  /** Đếm chung của một câu trả lời: mỗi uuid một số, không trùng khóa (bắt đầu theo operation). */
   serial: { n: number };
 }
 
@@ -184,8 +184,12 @@ function genString(ctx: Ctx, s: Schema): string | null {
   else if (k.endsWith("id") || k.endsWith("ids")) v = uuid(ctx);
   else if (k.endsWith("at") || k.includes("date") || k.includes("time")) v = `2026-11-30T07:${minute}:00Z`;
   else if (text === null) v = plainText(key, ctx.row);
-  else if (text === "tron") v = HARD_TEXTS[ctx.row % HARD_TEXTS.length] ?? "";
-  else v = longWord(text);
+  else if (text === "tron") {
+    v = HARD_TEXTS[ctx.row % HARD_TEXTS.length] ?? "";
+    // Mã (SKU, mã đơn, mã tỉnh…) luôn khác nhau ở dữ liệu thật; chữ khó lặp mỗi 5 dòng thì thêm số dòng, đặt ở đầu
+    // vì maxLength cắt đuôi.
+    if (k.includes("code") || k.includes("sku")) v = `${String(ctx.row + 1)} ${v}`;
+  } else v = longWord(text);
   if (typeof s.maxLength === "number" && Array.from(v).length > s.maxLength) {
     v = Array.from(v).slice(0, s.maxLength).join("");
   }
@@ -204,7 +208,10 @@ function genNumber(ctx: Ctx, s: Schema, integer: boolean): number {
     const base = mixed ? (HARD_COUNTS[ctx.row % HARD_COUNTS.length] ?? 0) : hard ? HARD_COUNT : 0;
     return more ? Math.max(base, ctx.profile.rows) : ctx.profile.rows;
   }
-  if (/amount|price|total|money|cod|fee|cost|revenue|sum|value|paid|refund|discount|subtotal/u.test(k)) {
+  if (k.startsWith("prepaid")) {
+    // Đã thu trước: 0 như phần lớn đơn thu hộ thật; bằng tổng đơn thì mọi đơn "đã thu đủ", không ghi phiếu thu được.
+    v = 0;
+  } else if (/amount|price|total|money|cod|fee|cost|revenue|sum|value|paid|refund|discount|subtotal/u.test(k)) {
     v = mixed ? (HARD_MONEYS[ctx.row % HARD_MONEYS.length] ?? 0) : hard ? HARD_MONEY : 1_800_000;
   } else if (/count|qty|quantity|stock|onhand|available|orders|units|sold|reserved/u.test(k)) {
     v = mixed ? (HARD_COUNTS[ctx.row % HARD_COUNTS.length] ?? 0) : hard ? HARD_COUNT : 12;
@@ -252,6 +259,9 @@ function genObject(ctx: Ctx, s: Schema): Schema {
   const out: Schema = {};
   if (isObj(s.properties)) {
     for (const [k, v] of Object.entries(s.properties)) {
+      // Dòng chẵn: đơn chưa gửi hãng (không có vận đơn), để màn có đơn còn ghi phiếu thu, chi, miễn hoàn được; nếu
+      // không thì mọi đơn đều "đã gửi hãng" vì trường *Id nào cũng được điền.
+      if (k === "currentShipmentId" && ctx.row % 2 === 0) continue;
       if (isObj(v)) out[k] = gen({ ...ctx, key: k, depth: ctx.depth + 1 }, v);
     }
   } else if (isObj(s.additionalProperties)) {
@@ -315,7 +325,10 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
   const op = findOp(spec, method, pathname);
   if (op === undefined) return { status: 404, body: { error: "not_found", request_id: "qa-404" }, unknown: true };
   if (op.schema === null) return { status: op.status, body: null };
-  const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial: { n: 0 } };
+  // Mỗi operation một khoảng id riêng (2^20 id): màn ghép danh sách từ hai đường (dòng thời gian, tiền đã thu…) không
+  // bị trùng key như khi mọi câu trả lời cùng đếm từ 1; cùng một đường thì id ổn định giữa các lần gọi.
+  const serial = { n: (spec.ops.indexOf(op) + 1) * 0x100000 };
+  const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial };
   return { status: op.status, body: gen(ctx, op.schema) };
 }
 

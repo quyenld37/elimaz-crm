@@ -127,6 +127,87 @@ export function AddressBlock({
     (c) => (c.matchedBy === "phone" || c.matchedBy === undefined) && c.id !== customerId,
   );
 
+  // Cảnh báo SĐT thuộc hồ sơ khác và ô "Số này là của khách": hiện cả khi chọn địa chỉ đã lưu (số của địa chỉ đó vẫn
+  // được gửi), không thì cờ gắn số bật sẵn mà nhân viên không thấy.
+  const phoneNotes = (
+    <>
+      {other !== undefined && (
+        <Alert className="md:col-span-2">
+          {customer?.kind === "new" ? (
+            <>
+              <AlertTitle className="wrap-anywhere">{`Số này đang là của khách ${other.fullName} (${other.code}).`}</AlertTitle>
+              <AlertDescription className="flex flex-col gap-2">
+                <span>
+                  Khách mới sẽ không giữ số này, không tự gộp vào hồ sơ đó; đơn ghi cảnh báo "SĐT thuộc hồ sơ khách
+                  khác".
+                </span>
+                {keepNewFor === phone ? (
+                  <span>{`Đã chọn: vẫn tạo khách mới, không gắn số ${displayPhone(phone)}.`}</span>
+                ) : (
+                  <span className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-auto max-w-full py-1 whitespace-normal"
+                      onClick={() => {
+                        onUseCustomer({ id: other.id, code: other.code, fullName: other.fullName });
+                      }}
+                    >
+                      <span className="wrap-anywhere">{`Dùng hồ sơ ${other.fullName}`}</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setKeepNewFor(phone);
+                      }}
+                    >
+                      Vẫn tạo khách mới
+                    </Button>
+                  </span>
+                )}
+              </AlertDescription>
+            </>
+          ) : (
+            <>
+              <AlertTitle>Có thể là cùng một khách.</AlertTitle>
+              <AlertDescription className="flex flex-col gap-2">
+                <span className="wrap-anywhere">
+                  {`Số ${displayPhone(phone)} đang là SĐT của hồ sơ khác (${other.code} · ${other.fullName}). `}
+                  {customer?.kind === "existing"
+                    ? `Số này chỉ ghi ở địa chỉ giao, không gắn vào hồ sơ ${customer.fullName}. Không tự gộp.`
+                    : "Không tự gộp."}
+                </span>
+                {customer?.kind === "existing" && (
+                  <span>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link to={`/khach/${customer.id}/gop?voi=${other.id}`}>Xem hai hồ sơ</Link>
+                    </Button>
+                  </span>
+                )}
+              </AlertDescription>
+            </>
+          )}
+        </Alert>
+      )}
+      {(customer?.kind === "new" || existingNoPhone) && other === undefined && (
+        <div className="flex min-w-0 flex-col gap-1 md:col-span-2">
+          <div className="flex items-center gap-2">
+            <Switch id={`${id}-cua-khach`} checked={phoneIsCustomers} onCheckedChange={onPhoneIsCustomers} />
+            <Label htmlFor={`${id}-cua-khach`} className="font-normal">
+              Số này là của khách (gắn vào hồ sơ)
+            </Label>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {customer.kind === "new"
+              ? "Bật sẵn cho khách mới; tắt khi khách đặt hộ người khác."
+              : "Hồ sơ này chưa có SĐT: bật sẵn để gắn số vào hồ sơ ở đơn đầu; tắt khi khách đặt hộ người khác."}
+          </p>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <Section title="Địa chỉ giao">
       <div className="flex min-w-0 flex-col gap-3">
@@ -165,6 +246,9 @@ export function AddressBlock({
             </Select>
           </Field>
         )}
+        {!showFields && (other !== undefined || customer?.kind === "new" || existingNoPhone) && (
+          <div className="grid min-w-0 gap-3 md:grid-cols-2">{phoneNotes}</div>
+        )}
         {showFields && (
           <div className="grid min-w-0 gap-3 md:grid-cols-2">
             <Field id={`${id}-ten`} label="Người nhận *">
@@ -193,80 +277,7 @@ export function AddressBlock({
                 }}
               />
             </Field>
-            {other !== undefined && (
-              <Alert className="md:col-span-2">
-                {customer?.kind === "new" ? (
-                  <>
-                    <AlertTitle className="wrap-anywhere">{`Số này đang là của khách ${other.fullName} (${other.code}).`}</AlertTitle>
-                    <AlertDescription className="flex flex-col gap-2">
-                      <span>
-                        Khách mới sẽ không giữ số này, không tự gộp vào hồ sơ đó; đơn ghi cảnh báo "SĐT thuộc hồ sơ
-                        khách khác".
-                      </span>
-                      {keepNewFor === phone ? (
-                        <span>{`Đã chọn: vẫn tạo khách mới, không gắn số ${displayPhone(phone)}.`}</span>
-                      ) : (
-                        <span className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-auto max-w-full py-1 whitespace-normal"
-                            onClick={() => {
-                              onUseCustomer({ id: other.id, code: other.code, fullName: other.fullName });
-                            }}
-                          >
-                            <span className="wrap-anywhere">{`Dùng hồ sơ ${other.fullName}`}</span>
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setKeepNewFor(phone);
-                            }}
-                          >
-                            Vẫn tạo khách mới
-                          </Button>
-                        </span>
-                      )}
-                    </AlertDescription>
-                  </>
-                ) : (
-                  <>
-                    <AlertTitle>Có thể là cùng một khách.</AlertTitle>
-                    <AlertDescription className="flex flex-col gap-2">
-                      <span className="wrap-anywhere">
-                        {`Số ${displayPhone(phone)} đang là SĐT của hồ sơ khác (${other.code} · ${other.fullName}). `}
-                        {customer?.kind === "existing"
-                          ? `Số này chỉ ghi ở địa chỉ giao, không gắn vào hồ sơ ${customer.fullName}. Không tự gộp.`
-                          : "Không tự gộp."}
-                      </span>
-                      {customer?.kind === "existing" && (
-                        <span>
-                          <Button size="sm" variant="outline" asChild>
-                            <Link to={`/khach/${customer.id}/gop?voi=${other.id}`}>Xem hai hồ sơ</Link>
-                          </Button>
-                        </span>
-                      )}
-                    </AlertDescription>
-                  </>
-                )}
-              </Alert>
-            )}
-            {(customer?.kind === "new" || existingNoPhone) && other === undefined && (
-              <div className="flex min-w-0 flex-col gap-1 md:col-span-2">
-                <div className="flex items-center gap-2">
-                  <Switch id={`${id}-cua-khach`} checked={phoneIsCustomers} onCheckedChange={onPhoneIsCustomers} />
-                  <Label htmlFor={`${id}-cua-khach`} className="font-normal">
-                    Số này là của khách (gắn vào hồ sơ)
-                  </Label>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {customer.kind === "new"
-                    ? "Bật sẵn cho khách mới; tắt khi khách đặt hộ người khác."
-                    : "Hồ sơ này chưa có SĐT: bật sẵn để gắn số vào hồ sơ ở đơn đầu; tắt khi khách đặt hộ người khác."}
-                </p>
-              </div>
-            )}
+            {phoneNotes}
             <ProvinceField id={`${id}-tinh`} value={value} onChange={onChange} />
             <WardField id={`${id}-xa`} value={value} onChange={onChange} />
             <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">

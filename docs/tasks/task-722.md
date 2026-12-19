@@ -42,6 +42,25 @@ không đổi, đã có test).
 - Test sẽ chạy: `npx vitest run src/screens/len-don src/screens/don`, toàn bộ `npm test`, `npx tsc --noEmit`,
   `npx eslint .`, `prettier --check`; máy dò vỡ trên GitHub (commit tạm `ci/mau-1812`); `ci-task.sh`.
 
+## Phần 2 (722b): sau do-vo 50520459978 và bản rà bảo mật tự động
+
+Phần 1 đã commit (ad477c56, ci-task xanh run 50521684562). Phần này:
+- `qa/fakeApi.ts`:
+  - Ở hồ sơ `tron`, mã (`code`, `sku`) thêm số dòng ở đầu. Chữ khó lặp lại mỗi 5 dòng làm mã trùng nhau. Màn dùng mã
+    làm key (tỉnh, xã, gợi ý), nên React báo "same key"; dữ liệu thật thì mã không trùng.
+  - `currentShipmentId` bỏ ở dòng chẵn, và chi tiết đơn (dòng 0) chưa gửi hãng.
+  - id: mỗi operation đếm từ một khoảng riêng (2^20 id). Trước đây mọi câu trả lời đều đếm từ 1, nên màn ghép danh sách
+    từ hai đường (hồ sơ `thuong`, chi tiết đơn) có key uuid trùng. Test: `id không trùng giữa hai đường…` (`qa/fakeApi.test.ts`), đỏ khi id đếm từ 0 như cũ, xanh sau khi sửa.
+  - `prepaid*` luôn 0, như phần lớn đơn thu hộ. Trước đây bằng tổng đơn nên đơn nào cũng "đã thu đủ".
+- `qa/manThat.ts`: ca `don-hop-thu` dùng hồ sơ `kho`. Ở `tron`, tổng đơn của dòng 0 là 0 nên không ghi phiếu thu được.
+- `len-don/ProductsBlock.tsx`: chọn bảng hay thẻ theo bề ngang của khối (`@container`, bảng từ `@3xl` 768px), không
+  theo màn. Ở 1280, cột danh sách và khối Tổng chiếm chỗ, bảng bóp tên sản phẩm còn 8px.
+- `len-don/AddressBlock.tsx`: cảnh báo SĐT thuộc hồ sơ khác và ô "Số này là của khách" hiện cả khi chọn địa chỉ đã
+  lưu (bản rà bảo mật tự động báo; form cũ cũng vậy).
+  - Ca lỗi: khách có sẵn chưa có SĐT mà có địa chỉ đã lưu. Ô bị ẩn nhưng cờ bật sẵn, nên đơn gắn số của địa chỉ vào
+    hồ sơ mà nhân viên không thấy.
+  - Test: `khách chưa có SĐT, chọn địa chỉ đã lưu…`. Đỏ trên code ad477c56, xanh sau khi sửa.
+
 ## Tái dùng
 
 - Đã kiểm trong danh mục dùng chung và tìm theo tên, theo việc: `shared/khung` (`ListDetail`, `NEW_ID`,
@@ -175,10 +194,26 @@ Phần của Task 722:
 
 ## Việc phát hiện thêm
 
+- (Reviewer 722b, có từ form cũ.) Trường hợp: khách có sẵn chưa có SĐT, số người nhận lại thuộc hồ sơ khác. Ô "Số này là
+  của khách" bị ẩn và cảnh báo nói số sẽ không gắn vào hồ sơ. Nhưng `buildRequest` (orderRules.ts) vẫn gửi
+  `phoneIsCustomers: true`, vì cờ mặc định bật, và máy chủ lấy số người nhận cho khách (`create_m2.go:326`).
+  Việc cần làm:
+  - Kiểm máy chủ làm gì khi số đã có chủ.
+  - Không gửi cờ khi `other` có giá trị.
+- (Reviewer 722b, có từ trước.) Ở bố cục bảng, bấm Enter ở ô "Giảm dòng" của dòng cuối thì con trỏ nhảy vào ô của danh
+  sách thẻ đang ẩn, nên đứng yên.
+
 - `SearchPick`: Combobox của Base UI tự xóa chữ khi đóng danh sách mà không chọn (`input-clear`); nếu nhận lý do này
   thì bấm vào ô xã/phường rồi rời ô sẽ xóa xã/phường đã chọn. Màn chỉ nhận chữ người dùng gõ (`input-change`).
 
 ## Reviewer
+
+Phần 2 (722b), opus, 3 lượt:
+- Lượt 1: soát trước khi thêm phần id theo đường.
+- Lượt 2: CẦN SỬA. Regex của test id không khớp uuid, nên test qua cả trên code cũ; đã sửa.
+- Lượt 3: ĐẠT, cho toàn bộ phần đã stage.
+- ci-task XANH, run 50523548735.
+
 
 Lượt 1 (opus, phần đã stage trước đợt sửa): CẦN SỬA, một phát hiện: địa chỉ đã lưu do form tự điền làm form báo "có
 thay đổi" (ListDetail hỏi Bỏ / Ở lại dù chưa gõ gì). Đã sửa (`NewOrder.tsx`, so với địa chỉ đã lưu của khách) và test

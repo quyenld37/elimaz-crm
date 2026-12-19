@@ -93,6 +93,26 @@ describe("fakeResponse", () => {
     expect(list.nextCursor).toBeTruthy();
   });
 
+  it("id không trùng giữa hai đường (màn ghép danh sách), mã ở hồ sơ 'tron' không trùng giữa các dòng (Task 722)", () => {
+    const ids = (path: string) =>
+      new Set(
+        JSON.stringify(fakeResponse(spec, "GET", path, "thuong").body).match(
+          /0195f3b2-0000-7000-8000-[0-9a-f]{12}/gu,
+        ) ?? [],
+      );
+    const a = ids("/api/v1/orders");
+    const b = ids(`/api/v1/orders/${QA_ID}/payments`);
+    expect(a.size).toBeGreaterThan(0);
+    expect(b.size).toBeGreaterThan(0);
+    expect([...a].filter((x) => b.has(x))).toEqual([]);
+    expect(ids("/api/v1/orders")).toEqual(a); // cùng đường: id ổn định
+    const items = body(fakeResponse(spec, "GET", "/api/v1/orders", "tron")).items;
+    if (!Array.isArray(items)) throw new Error("thiếu items");
+    const codes = items.map((o) => /"code":"([^"]*)"/u.exec(JSON.stringify(o))?.[1]);
+    expect(codes.length).toBe(HARD_TEXTS.length * 2);
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+
   it("hồ sơ 'tai' (Task 721): API giả không trả lời (màn đứng ở trạng thái đang tải); /me vẫn trả", () => {
     expect(fakeResponse(spec, "GET", "/api/v1/orders", "tai").hang).toBe(true);
     expect(fakeResponse(spec, "GET", "/api/v1/me", "tai").status).toBe(200);

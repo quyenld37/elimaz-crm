@@ -487,6 +487,17 @@ describe("Giao tới (D14)", () => {
     expect(name.value).toBe("");
   });
 
+  it("khách chưa có SĐT, chọn địa chỉ đã lưu: ô Số này là của khách vẫn hiện (cờ gắn số không bật ngầm)", async () => {
+    renderForm();
+    await search(customerBox(), "Lead Chưa Số", "Lead Chưa Số");
+    const saved = await screen.findByRole("combobox", { name: "Giao tới" });
+    await waitFor(() => {
+      expect(saved.textContent).toContain("Lead Chưa Số");
+    });
+    expect(screen.queryByRole("textbox", { name: "Người nhận *" })).toBeNull();
+    expect(await screen.findByRole("switch", { name: "Số này là của khách (gắn vào hồ sơ)" })).toBeTruthy();
+  });
+
   it("khách mới: các ô nhập mở sẵn, không có ô chọn Giao tới", async () => {
     renderForm();
     await search(customerBox(), "Lan Anh", "Khách mới");

@@ -204,7 +204,8 @@ export const MODULES: Record<string, Module> = {
       // Hộp hỏi lại, hộp nhập ở dữ liệu khó (chủ shop 19/12: hộp hủy đơn tràn màn với tên dài). Gửi SPX, hủy vận đơn,
       // tạo phiếu trả chưa có ca: API giả không có đơn đã xác nhận chưa gửi, vận đơn chờ thu gom, đơn đã giao.
       "hop-huy": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Hủy đơn", true) },
-      "hop-thu": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Ghi phiếu thu") },
+      // "kho": chi tiết đơn là một đối tượng (dòng 0), ở "tron" tổng đơn dòng 0 là 0 nên không ghi phiếu thu được.
+      "hop-thu": { url: "/don", profile: "kho", widths: [1512, 390], steps: dialogOf("Ghi phiếu thu") },
       "hop-chi": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Ghi phiếu chi") },
       "hop-mien": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Miễn hoàn") },
       "hop-nhan-tra": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Nhận hàng trả") },
