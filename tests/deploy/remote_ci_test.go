@@ -515,6 +515,10 @@ func TestStaticGates_Steps(t *testing.T) {
 			t.Errorf("đổi queries, go.mod, console thì phải chạy %q:\n%s", want, out)
 		}
 	}
+	// Task 720: test màn hình của lượt chỉ chạy test liên quan tệp đổi so với BASE (make ci vẫn chạy cả bộ).
+	if want := "RUN make console-check VITEST_ARGS=--changed=" + base; !strings.Contains(out, want) {
+		t.Errorf("console-check của lượt phải chỉ chạy test liên quan tệp đổi (%q):\n%s", want, out)
+	}
 }
 
 // Task 498 (Chung-CI4): runner lấy mã với fetch-depth 0 nên có mọi nhánh, kể cả nhánh tạm ci/* của phiên khác (26/11:
