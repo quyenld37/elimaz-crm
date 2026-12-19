@@ -162,6 +162,11 @@ của khung (Thợ A sửa); "sửa lần cuối" không có vì `Product` khôn
 `qa/fakeSanPham.ts`, gọi từ nhánh `/api/v1/me` của `qa/fakeApi.ts`) bỏ `catalog.manage`, `catalog.import` ở hồ sơ đó;
 test `qa/fakeApi.test.ts` ca `/api/v1/me` đổi kỳ vọng theo (vẫn kiểm đủ quyền ở hồ sơ khác, thêm kiểm thiếu đúng 2 quyền).
 
+do-vo 50525103196 (a25ff35a): lỗi Sản phẩm còn một: `sp-bien-the` 1024, 1280, ô SKU bị ô Giá bán đè (bảng biến thể
+`table-fixed`, các cột cố định ~704px, khung chi tiết hẹp hơn). Sửa: `VariantGrid` theo bề ngang vùng chứa (`@container`),
+bảng khi vùng ≥ 56rem (`@4xl`), không thì thẻ theo màu như điện thoại; khung chi tiết 1280 (520px) và 1512 (752px) hiện
+thẻ, "Phóng to" hiện bảng.
+
 ## Điều phối duyệt (20/12)
 
 17 chỗ V1 duyệt theo đề xuất (kể cả #5, #6, #11 dùng ⋯ Đưa lên/xuống); #1 tab giữ chữ của màn cũ. Sửa thêm theo điều

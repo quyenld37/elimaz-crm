@@ -283,8 +283,10 @@ export function VariantGrid({ draft, errors, disabled, stock, onChange }: Varian
       />
     ) : null;
 
+  // Bảng khi vùng đủ rộng (≥ 56rem: các cột cố định + cột SKU), không thì thẻ theo màu: khung chi tiết ở 1024–1280
+  // hẹp hơn màn nên theo bề ngang của vùng chứa, không theo màn (máy dò vỡ 20/12: ô SKU bị ô Giá đè).
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <div className="flex flex-col gap-3">
         <OptionEditor kind="color" draft={draft} disabled={disabled} onChange={onChange} />
         <OptionEditor kind="size" draft={draft} disabled={disabled} onChange={onChange} />
@@ -301,7 +303,7 @@ export function VariantGrid({ draft, errors, disabled, stock, onChange }: Varian
               </AlertDescription>
             </Alert>
           )}
-          <div className="hidden overflow-hidden rounded-md border md:block">
+          <div className="hidden overflow-hidden rounded-md border @4xl:block">
             <Table className="table-fixed">
               <TableHeader className="bg-muted/50">
                 <TableRow className="h-row hover:bg-transparent">
@@ -400,7 +402,7 @@ export function VariantGrid({ draft, errors, disabled, stock, onChange }: Varian
             <Foot n={draft.rows.length} selling={selling} total={total} />
           </div>
 
-          <div className="flex flex-col gap-3 md:hidden">
+          <div className="flex flex-col gap-3 @4xl:hidden">
             {groups.map((g) => (
               <div key={g.color} className="overflow-hidden rounded-md border">
                 <OneLine text={g.color} className="bg-muted/60 px-3 py-2 text-sm font-medium" />
