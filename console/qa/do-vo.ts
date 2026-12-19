@@ -105,7 +105,18 @@ async function check(name: string, width: number, open: (p: Page) => Promise<voi
     jsError(e.message);
   });
   page.on("console", (m) => {
-    if (m.type() === "error" && consoleError(m.text())) jsError(m.text());
+    if (m.type() !== "error" || !consoleError(m.text())) return;
+    // React ghi khuôn "%s" kèm tham số (vd giá trị key trùng): điền tham số vào để báo cáo chỉ ra được chỗ.
+    void Promise.all(m.args().map((a) => a.jsonValue().catch(() => undefined)))
+      .then((args) => {
+        // Trang đã đóng trước khi đọc được tham số: ghi chữ gốc, không ghi "?".
+        if (args.includes(undefined)) throw new Error("args");
+        const [fmt, ...rest] = args.map((v) => (typeof v === "string" ? v : JSON.stringify(v)));
+        jsError((fmt ?? m.text()).replace(/%[sdoOic]/gu, () => rest.shift() ?? ""));
+      })
+      .catch(() => {
+        jsError(m.text());
+      });
   });
   try {
     await audit();

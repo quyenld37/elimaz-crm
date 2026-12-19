@@ -106,6 +106,11 @@ describe("fakeResponse", () => {
     expect(b.size).toBeGreaterThan(0);
     expect([...a].filter((x) => b.has(x))).toEqual([]);
     expect(ids("/api/v1/orders")).toEqual(a); // cùng đường: id ổn định
+    // Cùng operation, khác tham số (mỗi phiếu trả một lần gọi): id khác nhau.
+    const r1 = ids("/api/v1/returns/0195f3b2-0000-7000-8000-000000000b01");
+    const r2 = ids("/api/v1/returns/0195f3b2-0000-7000-8000-000000000b02");
+    expect(r1.size).toBeGreaterThan(0);
+    expect([...r1].filter((x) => r2.has(x) && !x.endsWith("b01") && !x.endsWith("b02"))).toEqual([]);
     const items = body(fakeResponse(spec, "GET", "/api/v1/orders", "tron")).items;
     if (!Array.isArray(items)) throw new Error("thiếu items");
     const codes = items.map((o) => /"code":"([^"]*)"/u.exec(JSON.stringify(o))?.[1]);

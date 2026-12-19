@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
+import { OneLine } from "./cells";
 
 export interface FormBarProps {
   title: string;
@@ -70,10 +71,8 @@ export function FormBar({
       className={cn("sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4", className)}
     >
       <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold">{title}</div>
-        <div className={cn("truncate text-xs", errorCount > 0 ? "text-destructive" : "text-muted-foreground")}>
-          {sub}
-        </div>
+        <OneLine text={title} className="font-semibold" />
+        <OneLine text={sub} className={cn("text-xs", errorCount > 0 ? "text-destructive" : "text-muted-foreground")} />
       </div>
       {onReset !== undefined && dirty && (
         <Button variant="outline" className="h-ctl max-md:hidden" disabled={saving} onClick={onReset}>

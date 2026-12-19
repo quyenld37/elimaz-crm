@@ -61,6 +61,26 @@ Phần 1 đã commit (ad477c56, ci-task xanh run 50521684562). Phần này:
     hồ sơ mà nhân viên không thấy.
   - Test: `khách chưa có SĐT, chọn địa chỉ đã lưu…`. Đỏ trên code ad477c56, xanh sau khi sửa.
 
+## Phần 3 (722c): key trùng ở chi tiết đơn (do-vo 50523358242)
+
+Phần 2 đã commit: 3aec8865. Trên lượt do-vo đó: 0 lỗi bố cục, 0 ca sập, 5 lỗi JS mỗi máy. Cả 5 là key trùng ở khung
+chi tiết đơn, thấy ở các ca don-mo, don-mo-kho, don-hop-thu, don-hop-mien.
+
+- **Nguồn lỗi.** Khung chi tiết gọi `GET /returns/{returnId}` một lần cho mỗi phiếu trả. Id của API giả chỉ phụ thuộc
+  operation, nên phiếu nào cũng ra cùng một bộ id, ghép lại thì trùng key.
+- **Sửa ở `qa/fakeApi.ts`.** Khoảng id lấy theo mã băm 20 bit của `method + pathname`. Cùng đường thì id vẫn ổn định,
+  khác tham số trong đường thì id khác nhau.
+  - Test: `id không trùng giữa hai đường…`, thêm ca hai phiếu trả.
+  - Kết quả: đỏ trên 3aec8865, xanh sau khi sửa.
+- **Sửa ở `qa/do-vo.ts`.** Máy dò vỡ điền tham số của `console.error` vào khuôn `%s`, nên báo cáo ghi được giá trị key
+  trùng.
+- **Thử trên 5163.** Mở chi tiết đơn dòng đầu: console không có lỗi.
+- **Sửa ở `do-vo.ts` (ghi chú của reviewer).** Nếu trang đóng trước khi đọc được tham số thì ghi chữ gốc, không ghi "?".
+- **Sửa ở `shared/khung/form.tsx` (điều phối chuyển, Thợ B tìm ra).** Tên và dòng phụ của FormBar dùng `OneLine` thay cho
+  `truncate`. Tên dài bị cắt thì có `data-cat-chu` và bấm vào xem được đủ. Trước đây do-vo báo `cat-chu-an` ở
+  products-sp-mo và sp-bai-viet.
+  - Không thêm test: hành vi cắt chữ của `OneLine` đã có test ở `cells.test.tsx`.
+
 ## Tái dùng
 
 - Đã kiểm trong danh mục dùng chung và tìm theo tên, theo việc: `shared/khung` (`ListDetail`, `NEW_ID`,
@@ -110,6 +130,10 @@ Lệnh chung: `cd console && npx vitest run src/screens/len-don src/screens/don`
 | Không còn lỗi key trùng; tiêu đề, gợi ý ở 390; hộp Nhận hàng trả không tràn | xem tay trên 5163 (375): console sạch sau khi tải lại; hộp `scrollWidth 343 = clientWidth 343` | trình duyệt | qua |
 | Cổng của task | toàn bộ | `ci-task.sh` | `CI-TASK XANH`, run 50521684562 |
 | Bố cục 1512 / 1280 / 390 không tràn | ca `len-don`, `don-hop-*` của máy dò vỡ | workflow do-vo (commit tạm 39c58429, run 50520459978) | ĐỎ: còn key trùng (dữ liệu giả), dòng sản phẩm bóp ở 1280, "Ghi phiếu thu" khóa ở mọi đơn; sửa ở commit sau (722b) |
+| 722b: lỗi bố cục, ca sập | toàn bộ máy dò vỡ | do-vo trên ab6eb795, run 50523358242 | 0 lỗi bố cục, 0 ca sập, 5 lỗi JS mỗi máy (key trùng ở chi tiết đơn, sửa ở 722c) |
+| 722b: cổng | toàn bộ | `ci-task.sh` | `CI-TASK XANH`, run 50523548735 |
+| 722c: hết key trùng, FormBar cắt chữ có data-cat-chu | toàn bộ máy dò vỡ, 4 máy | do-vo trên 7e7dcd05, run 50524894270; mau-giao-dien run 50524894239 | XANH: 0 lỗi, 0 ca sập, 0 lỗi JS; mau-giao-dien XANH |
+| 722c: cổng | toàn bộ | `ci-task.sh` | `CI-TASK XANH`, run 50524887208 |
 
 ## Test bị xóa hoặc tắt
 
@@ -213,6 +237,8 @@ Phần 2 (722b), opus, 3 lượt:
 - Lượt 2: CẦN SỬA. Regex của test id không khớp uuid, nên test qua cả trên code cũ; đã sửa.
 - Lượt 3: ĐẠT, cho toàn bộ phần đã stage.
 - ci-task XANH, run 50523548735.
+
+Phần 3 (722c), Sonnet: lượt 1 ĐẠT cho phần qa; lượt 2, gồm cả form.tsx và do-vo.ts: ĐẠT.
 
 
 Lượt 1 (opus, phần đã stage trước đợt sửa): CẦN SỬA, một phát hiện: địa chỉ đã lưu do form tự điền làm form báo "có

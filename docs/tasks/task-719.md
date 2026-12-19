@@ -318,7 +318,7 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 | 719e: cổng kiểm | — | `ci-task.sh` của task | XANH run 50510590737 |
 | 719e: chạy thật | — | `npm run dev:gia`, mở http://127.0.0.1:5163/don | trang Đơn hàng hiện dữ liệu hồ sơ tron; `/api/v1/orders/counts` trả 200 |
 
-| 719f: hộp hỏi lại, hộp nhập không tràn với chữ dài | ca máy dò vỡ `don-hop-huy`, `-thu`, `-chi`, `-mien`, `-nhan-tra`, `-trung` (tron, 1512 và 390) | GitHub do-vo (SHA tạm gửi điều phối) | chờ |
+| 719f: hộp hỏi lại, hộp nhập không tràn với chữ dài | ca máy dò vỡ `don-hop-huy`, `-thu`, `-chi`, `-mien`, `-nhan-tra`, `-trung` (tron, 1512 và 390) | GitHub do-vo, cuối cùng trên 7e7dcd05 (Task 722c), run 50524894270 | XANH: 0 lỗi, 0 ca sập, 0 lỗi JS |
 | 719f: đổi nhãn nút (Đơn trùng "Hủy đơn này", "Gửi yêu cầu hủy"), bước đóng gói là tab | `OrderDuplicates.test.tsx`, `OrderList.test.tsx` (chọn theo nhãn, vai trò mới) | `cd console && npx vitest run` | 108 tệp, 1081 test qua |
 
 ## Test bị xóa hoặc tắt

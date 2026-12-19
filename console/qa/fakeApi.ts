@@ -325,9 +325,12 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
   const op = findOp(spec, method, pathname);
   if (op === undefined) return { status: 404, body: { error: "not_found", request_id: "qa-404" }, unknown: true };
   if (op.schema === null) return { status: op.status, body: null };
-  // Mỗi operation một khoảng id riêng (2^20 id): màn ghép danh sách từ hai đường (dòng thời gian, tiền đã thu…) không
-  // bị trùng key như khi mọi câu trả lời cùng đếm từ 1; cùng một đường thì id ổn định giữa các lần gọi.
-  const serial = { n: (spec.ops.indexOf(op) + 1) * 0x100000 };
+  // Mỗi đường (kể cả tham số trong đường) một khoảng id riêng (2^20 id): màn ghép danh sách từ nhiều câu trả lời (dòng
+  // thời gian, tiền đã thu, mỗi phiếu trả một lần gọi) không trùng key như khi cùng đếm từ 1; cùng đường thì id ổn định.
+  // shortcut: băm 20 bit nên hai đường có thể trùng khoảng (khoảng 1 phần triệu), đổi sang bảng đếm nếu gặp.
+  let h = 0x811c9dc5;
+  for (const ch of `${method} ${pathname}`) h = Math.imul(h ^ (ch.codePointAt(0) ?? 0), 0x01000193) >>> 0;
+  const serial = { n: ((h % 0xfffff) + 1) * 0x100000 };
   const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial };
   return { status: op.status, body: gen(ctx, op.schema) };
 }
