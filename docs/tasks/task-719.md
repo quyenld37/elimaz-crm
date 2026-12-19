@@ -240,6 +240,9 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   (`total`/`count` khớp số dòng). API ghi gọi qua client sinh, mỗi lần ghi một Idempotency-Key: confirm, pending, cancel,
   update đơn, assign, ghi chú, gửi hãng, in nhãn, đóng gói, hủy vận đơn, đồng bộ, ghi phiếu thu, chi/miễn hoàn, tạo, nhận,
   hủy, đóng phiếu trả, xử lý đơn trùng. Không đổi Go, OpenAPI, SQL.
+- 719e (19/12): chế độ dev dữ liệu giả để chủ shop duyệt trên Mac. `console/qa/devGia.ts` (middleware), `vite.config.ts`
+  (plugin chỉ ở mode "gia", cổng 5163, bỏ proxy api), `package.json` (`dev:gia`). Không đổi màn, Go, OpenAPI, SQL; bản
+  dựng không đổi (plugin `apply: "serve"`, chỉ nạp khi mode "gia").
 
 ## Tái dùng
 
@@ -257,6 +260,9 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   trùng: 6 với mẫu `khung1812/DonMau.tsx` (mẫu đã chốt, sẽ bỏ khi xong bước 4) → bỏ mẫu khỏi jscpd như tiền lệ `mau1812`;
   1 đoạn localStorage trùng Hộp chat → `useDevicePref`. Thêm 1 đoạn đọc lịch sử đơn → `useTimeline` (orderData). Máy: 0
   đoạn trùng.
+
+- 719e: dùng lại `fakeResponse` (qa/fakeApi.ts) và hồ sơ `PROFILES` (qa/hardData.ts), cùng nguồn với máy dò vỡ; chỉ viết
+  mới lớp nối vào Vite (middleware connect). Không thêm thư viện.
 
 ## Soát thiết kế
 
@@ -301,6 +307,10 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 | Đơn: cả bộ | — | `npx tsc --noEmit`; `npx eslint .`; `npx vitest run`; `make jscpd`; `make catalog` | 0 lỗi; sạch; 107 tệp, 1078 test qua; 0 đoạn trùng; danh mục khớp |
 | Đơn: cổng kiểm task | — | `ci-task.sh` của task | XANH run 50488698656; sau sửa theo soat-anh: XANH run 50496474139; cây cuối (sau reviewer opus): XANH run 50507730427 |
 | Đơn: máy dò vỡ + ảnh màn thật | 57 ca khung + 30 ca màn thật | GitHub do-vo 50492423272, mau-giao-dien 50492423219 (SHA tạm 7a5eb678); bản cuối: do-vo 50507746028, mau-giao-dien 50507746005 (SHA tạm 58931555) | 0 lỗi, 0 lỗi JS, so-mau 0 lệch; bản cuối 0 lỗi, 0 lỗi JS |
+
+| 719e: /api trả lời giả theo hồ sơ (tron 10 đơn, loi 500, tai không trả lời), đường khác đi tiếp, hồ sơ sai tên báo ngay | `qa/devGia.test.ts` (3 ca) | `cd console && npx vitest run qa/devGia.test.ts` | 3 qua |
+| 719e: cổng kiểm | — | `ci-task.sh` của task | XANH run 50510590737 |
+| 719e: chạy thật | — | `npm run dev:gia`, mở http://127.0.0.1:5163/don | trang Đơn hàng hiện dữ liệu hồ sơ tron; `/api/v1/orders/counts` trả 200 |
 
 ## Test bị xóa hoặc tắt
 
@@ -416,5 +426,10 @@ Module Đơn (19/12), agent `reviewer` model opus (điều phối đòi opus cho
   `DataTable` khung: làm mới 20 giây và đọc lại khi `order.changed` không khóa bảng (`isPlaceholderData` chỉ đúng khi khóa
   truy vấn đổi); màn khác không truyền `pager.busy` nên không đổi; câu báo gửi hãng không mang sang đơn khác
   (`OrderView` có `key`).
+
+719e, agent `reviewer` (Sonnet): ĐẠT, không phát hiện phải sửa. `dev`, `build`, vitest không nạp plugin (mode khác
+"gia"); không gọi mạng; stream, hang, 204 khớp `routeFakeApi`. Ghi chú để lại: kênh stream chưa `flushHeaders` (màn
+không dựa vào `onopen`); nhánh 204 chưa có test riêng; cổng 5163 trùng mặc định `CRM_QA_PORT` của
+`qa/khung1812-shot.ts`, chỉ chạy trên GitHub nên không vướng trên Mac.
 
 Kết luận: ĐẠT

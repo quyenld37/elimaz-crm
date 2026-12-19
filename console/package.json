@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:gia": "vite --mode gia",
     "build": "tsc --noEmit && vite build",
     "gen": "openapi-ts",
     "test": "vitest run",
