@@ -8,6 +8,8 @@
 # Bước 3 (Task 718): so ảnh với ảnh chuẩn chủ shop đã OK (console/qa/so-anh.spec.ts, artifact so-anh) và soát thiết kế
 # bằng impeccable detect (console/qa/impeccable.ts, artifact impeccable). Bấm tay với cap-nhat-anh-chuan: chụp lại ảnh
 # chuẩn của đúng commit đó thành artifact anh-chuan-moi (chỉ làm khi chủ shop đã OK ảnh; cách chép: qa/anh-chuan/README.md).
+# Task 719c (chủ shop 19/12: "chỉ test những case ảnh hưởng thôi", mọi lượt): qa/chonCa.ts suy từ tệp đổi so với commit
+# cha bước nào, ca nào chạy; bước không bị ảnh hưởng bỏ qua; bấm tay (workflow_dispatch) thì chạy đủ.
 name: do-vo
 
 on:
@@ -36,6 +38,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # commit cha, để qa/chonCa.ts so tệp đổi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
@@ -47,21 +51,28 @@ jobs:
       - name: Cài gói và Chromium
         working-directory: console
         run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
-      - name: Dò vỡ (qa/do-vo.ts)
+      - name: Chọn ca bị ảnh hưởng (qa/chonCa.ts, Task 719c)
+        id: chon
         working-directory: console
+        run: node qa/chonCa.ts ../qa-chon.json
+      - name: Dò vỡ (qa/do-vo.ts)
+        if: steps.chon.outputs.do-vo == 'true'
+        working-directory: console
+        env:
+          QA_CHON: ../qa-chon.json
         run: node qa/do-vo.ts ../do-vo
       - name: So khung với màn mẫu (qa/so-mau.ts)
-        if: always()
+        if: always() && steps.chon.outputs.so-mau == 'true'
         working-directory: console
         run: node qa/so-mau.ts ../so-mau
       - name: So ảnh với ảnh chuẩn (qa/so-anh.spec.ts)
-        if: always()
+        if: always() && steps.chon.outputs.so-anh == 'true'
         working-directory: console
         env:
           CAP_NHAT: ${{ inputs.cap-nhat-anh-chuan == true && '--update-snapshots=all' || '' }}
         run: npx playwright test -c qa/so-anh.config.ts $CAP_NHAT
       - name: Soát thiết kế bằng impeccable (qa/impeccable.ts)
-        if: always()
+        if: always() && steps.chon.outputs.impeccable == 'true'
         working-directory: console
         run: node qa/impeccable.ts ../impeccable
       - if: always()

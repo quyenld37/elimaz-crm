@@ -9,12 +9,13 @@
 // màn thật ở 1512, 1280, 390 vào <thư mục kết quả>/anh (artifact do-vo) để chủ shop duyệt.
 //
 //   node qa/do-vo.ts <thư mục kết quả>
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "@playwright/test";
 import { runAuditIn, type AuditOptions, type Finding, type FindingKind } from "./audit.ts";
 import { loadSpec } from "./fakeApi.ts";
+import { summary, type Chon } from "./chonCa.ts";
 import { CASES, openCase } from "./khungCases.ts";
 import { SHOT_WIDTHS, openRealCase, realCases } from "./manThat.ts";
 import { startDevServer, writeReport } from "./qaPage.ts";
@@ -111,10 +112,17 @@ async function check(name: string, width: number, open: (p: Page) => Promise<voi
   await ctx.close();
 }
 
-const real = realCases();
+// Task 719c: chỉ chạy ca bị ảnh hưởng (qa/chonCa.ts ghi QA_CHON); không có tệp chọn thì chạy đủ.
+const pick = process.env.QA_CHON;
+const chosen: Chon | null =
+  pick !== undefined && existsSync(pick) ? (JSON.parse(readFileSync(pick, "utf8")) as Chon) : null;
+const allReal = realCases();
+const mods = chosen?.modules ?? "all";
+const real = mods === "all" ? allReal : allReal.filter((c) => mods.includes(c.module));
+const khungCases = chosen === null || chosen.khung ? Object.entries(CASES) : [];
 try {
   mkdirSync(join(out, "anh"), { recursive: true });
-  for (const [name, c] of Object.entries(CASES)) {
+  for (const [name, c] of khungCases) {
     for (const width of [...DESKTOP, 390]) await check(name, width, (p) => openCase(p, base, c), false);
   }
   for (const c of real) {
@@ -132,7 +140,15 @@ const line = (r: Row) => `| ${r.page} | ${String(r.width)} | ${r.f.kind} | ${r.f
 const report = [
   "# Máy dò vỡ (qa/do-vo.ts)",
   "",
-  `${String(Object.keys(CASES).length)} ca khung × ${String(DESKTOP.length + 1)} bề ngang; ${String(real.length)} ca màn thật (${[...new Set(real.map((c) => c.module))].join(", ")}). Lỗi: ${String(fails.length)}. Lỗi JS: ${String(errors.length)}.`,
+  chosen === null
+    ? "Chạy đủ mọi ca (không có tệp chọn ca)."
+    : summary(
+        chosen,
+        { khung: Object.keys(CASES).length, real: allReal.length },
+        { khung: khungCases.length, real: real.length },
+      ),
+  "",
+  `${String(khungCases.length)} ca khung × ${String(DESKTOP.length + 1)} bề ngang; ${String(real.length)} ca màn thật (${[...new Set(real.map((c) => c.module))].join(", ")}). Lỗi: ${String(fails.length)}. Lỗi JS: ${String(errors.length)}.`,
   "",
   `Ảnh màn thật (anh/, ${String(shots.length)} ảnh): ${shots.join(", ")}`,
   "",

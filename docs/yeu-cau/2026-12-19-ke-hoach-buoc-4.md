@@ -22,7 +22,12 @@ Mọi con số ngày là ước, chưa đo.
    GitHub → agent `soat-anh` ĐẠT → chủ shop OK ảnh → commit. Mỗi lượt GitHub đỏ thì sửa hết các lỗi của
    lượt đó rồi mới đẩy lại, không đẩy từng lỗi một. Agent `reviewer` chỉ khi task đổi logic tiền/đơn/kho/quyền ở
    backend hoặc API (chủ shop 16/12: "ko cần dùng agent review đâu nhé, chỉ test trên github là được rồi"). Mỗi lượt
-   `soat-anh` chỉ đưa ảnh của các màn task đó đổi.
+   `soat-anh` chỉ đưa ảnh của các màn task đó đổi. **Chỉ chạy ca bị ảnh hưởng, mọi lượt** (chủ shop 19/12: "sửa case
+   nào cũng thế chứ, chỉ test những case ảnh hưởng thôi"; Task 719c): máy dò vỡ, so mẫu, so ảnh, impeccable, ảnh mẫu tự
+   chọn theo tệp đổi so với commit cha (`console/qa/chonCa.ts`): màn của một module → ca của module đó; vỏ (`shell`,
+   `app`, `main.tsx`) → mọi ca màn thật; khung dùng chung, `components/ui`, theme, gói → chạy đủ; chỉ đổi một tệp `qa/`
+   → chỉ bước của tệp đó; docs, Go → không chạy. Không có lượt bắt buộc chạy đủ trước khi gộp. Đầu báo cáo do-vo ghi
+   chạy bao nhiêu ca, bỏ bao nhiêu, vì sao; tóm tắt của lượt chạy ghi danh sách tệp và lý do.
 9. **Màn con là trang riêng trong menu, không có hàng tab con** (chủ shop 19/12, đổi quyết định "1: Hàng tab con" của
    Task 719): màn con của một mục menu hiện trong menu (thanh trái mở rộng, menu điện thoại), mỗi màn con là một trang
    riêng. Riêng màn danh sách: thêm, sửa, xem chi tiết làm ngay trong màn đó ("xuyên suốt trong 1 thao tác"), không

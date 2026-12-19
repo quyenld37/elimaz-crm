@@ -151,6 +151,25 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   nội dung (py-24), không giữa chiều dọc; ô "21" trên thanh dưới điện thoại sát biểu tượng như 719a.
 - Soát ảnh lần 2 (ảnh 50478195543, ca vo-mo-rong): ĐẠT. Chủ shop OK ảnh 19/12: "OK, commit đi".
 
+## 719c: chỉ chạy ca bị ảnh hưởng (19/12, commit riêng)
+
+- Chủ shop 19/12: "ok chỉ test lại case bị ảnh hưởng thôi nhé, chứ test toàn bộ mất thời gian lắm" · "sửa case nào cũng
+  thế chứ, chỉ test những case ảnh hưởng thôi" (mọi lượt, không còn lượt chạy đủ trước khi gộp).
+- `console/qa/chonCa.ts` đọc `git diff --name-only HEAD^ HEAD` (checkout `fetch-depth: 2`) và chọn: màn của module →
+  ca màn thật của module đó; vỏ (`src/shell`, `app`, `api`, `realtime`, `main.tsx`, `index.html`) → mọi ca màn thật;
+  trang khung → ca khung, so mẫu, so ảnh, impeccable, ảnh khung; trang mẫu → so mẫu, ảnh mẫu; một tệp `qa/` → bước của
+  tệp đó; test đơn vị, docs, Go → không chạy; tệp console khác (khung dùng chung, `components/ui`, theme, gói) và chính
+  `chonCa.ts`, hai workflow → chạy đủ. Bấm tay hay không đọc được commit cha → chạy đủ.
+- `do-vo.yml`, `mau-giao-dien.yml`: bước không bị ảnh hưởng bỏ qua; `qa/do-vo.ts` lọc ca theo `QA_CHON`, dòng đầu báo
+  cáo ghi "Chỉ chạy ca bị ảnh hưởng: x/35 ca khung, y/z ca màn thật (module); bỏ n ca …" hoặc "Chạy đủ mọi ca.". Tóm
+  tắt lượt chạy (GITHUB_STEP_SUMMARY) ghi từng tệp đổi và lý do.
+- Không dùng dòng `Ca:` trong thông điệp commit: máy tự suy đủ, điều phối vẫn chỉ đẩy SHA.
+- Đo trên GitHub (điều phối kiểm 19/12): lượt A 5a86401e (đổi workflow nên chạy đủ): do-vo 50480822024 xanh "Chạy đủ
+  mọi ca", 8 phút 42 giây; mau-giao-dien 50480821961 xanh, 7 phút 18 giây. Lượt B adcfeccf (chỉ thêm chú thích vào
+  `src/shell/DangLamLai.tsx`, không vào commit này): do-vo 50481678412 xanh "0/35 ca khung, 6/6 ca màn thật; bỏ 35 ca",
+  so-mau, so-anh, impeccable bỏ qua, cả lượt 1 phút 20 giây (dò vỡ 33 giây); mau-giao-dien 50481678507 xanh, 47 giây.
+  Một vòng lọc 1 phút 20 giây so với khoảng 10,5 phút khi chạy đủ.
+
 ## Ảnh hưởng
 
 - Ký hiệu Go xuất ra ngoài sẽ đổi (LSP findReferences): không có (chỉ console).
