@@ -4,7 +4,7 @@
 // sách – chi tiết dùng h-full), điện thoại cuộn cả trang. Danh sách menu do app truyền vào (menu thật theo quyền:
 // src/shell/Layout.tsx). Task 719 (chủ shop chốt 19/12): vỏ của app thật; thanh trái là Sidebar của shadcn, mặc định thu
 // gọn, nút ở thanh trên mở rộng; màn con nằm trong menu (không hàng tab con); điện thoại có "Thêm" mở menu đầy đủ.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight, Menu, PanelLeft, Search, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -388,8 +388,31 @@ function PhoneNav({
   );
 }
 
+/** Gắn data-ban-phim lên <html> khi phím di chuyển focus được bấm, gỡ khi bấm chuột hoặc chạm (theme.css: vòng focus
+ *  của tab chỉ hiện khi dùng bàn phím). */
+function useKeyboardMark() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const keys = new Set(["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
+    const onKey = (e: KeyboardEvent) => {
+      if (keys.has(e.key)) root.setAttribute("data-ban-phim", "");
+    };
+    const onPointer = () => {
+      root.removeAttribute("data-ban-phim");
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+      root.removeAttribute("data-ban-phim");
+    };
+  }, []);
+}
+
 export function AppShell(p: AppShellProps) {
   const { nav, phoneNav, active, title, user, status, children } = p;
+  useKeyboardMark();
   return (
     // Thanh trái mặc định thu gọn (chủ shop 19/12); thu gọn rộng 4.5rem để ô số nằm cạnh biểu tượng.
     <TooltipProvider>

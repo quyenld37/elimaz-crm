@@ -243,6 +243,12 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
 - 719e (19/12): chế độ dev dữ liệu giả để chủ shop duyệt trên Mac. `console/qa/devGia.ts` (middleware), `vite.config.ts`
   (plugin chỉ ở mode "gia", cổng 5163, bỏ proxy api), `package.json` (`dev:gia`). Không đổi màn, Go, OpenAPI, SQL; bản
   dựng không đổi (plugin `apply: "serve"`, chỉ nạp khi mode "gia").
+- 719f (20/12, chủ shop duyệt trên 5163): `shared/khung/dialogs.tsx` (tiêu đề, mô tả của mọi hộp `wrap-anywhere`);
+  `shared/khung/theme.css` (ô tìm của Command, Combobox nền trắng viền `--input`; tab bấm chuột không viền, trừ khi
+  `html[data-ban-phim]`); `shared/khung/app-shell.tsx` (`useKeyboardMark` gắn `data-ban-phim` khi dùng phím di chuyển
+  focus); `screens/don/OrderList.tsx` (hàng nhóm, bước đóng gói, nhãn: Tabs mặc định của shadcn thay `line` và
+  ToggleGroup); `OrderDuplicates.tsx` (nút trong hộp không ghép mã); `qa/manThat.ts` (ca `don-hop-*` mở hộp ở tron, 1512
+  và 390). Mọi màn dùng hộp, Tabs, ô tìm ⌘K của khung đều đổi theo.
 
 ## Tái dùng
 
@@ -312,6 +318,9 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 | 719e: cổng kiểm | — | `ci-task.sh` của task | XANH run 50510590737 |
 | 719e: chạy thật | — | `npm run dev:gia`, mở http://127.0.0.1:5163/don | trang Đơn hàng hiện dữ liệu hồ sơ tron; `/api/v1/orders/counts` trả 200 |
 
+| 719f: hộp hỏi lại, hộp nhập không tràn với chữ dài | ca máy dò vỡ `don-hop-huy`, `-thu`, `-chi`, `-mien`, `-nhan-tra`, `-trung` (tron, 1512 và 390) | GitHub do-vo (SHA tạm gửi điều phối) | chờ |
+| 719f: đổi nhãn nút (Đơn trùng "Hủy đơn này", "Gửi yêu cầu hủy"), bước đóng gói là tab | `OrderDuplicates.test.tsx`, `OrderList.test.tsx` (chọn theo nhãn, vai trò mới) | `cd console && npx vitest run` | 108 tệp, 1081 test qua |
+
 ## Test bị xóa hoặc tắt
 
 719b (222 tệp test, đọc lại bằng `git show 41cddb47:console/<đường>`). Trong đó 30 tệp là test nghiệp vụ (luật, tính
@@ -378,6 +387,9 @@ tiền, hook) nằm cạnh màn cũ, task làm lại module nên lấy lại khi
 (không có)
 
 ## Việc phát hiện thêm
+
+- API giả không có đơn đã xác nhận chưa gửi, vận đơn chờ thu gom, đơn đã giao: máy dò vỡ chưa mở được hộp Gửi SPX, Hủy
+  vận đơn, Tạo phiếu trả ở dữ liệu khó (719f). "Xác nhận đơn" không có hộp (ghi thẳng).
 
 - Đơn phần 2: khối Vận chuyển chưa chuyển các việc ít dùng của bộ cũ: đổi địa chỉ qua hãng, ghi giao một phần, đảo
   "Thành công", cập nhật trạng thái tay (vận đơn nhập mã tay/tự giao), "Khách hủy — yêu cầu hoàn", băng tin nhắn hoàn,

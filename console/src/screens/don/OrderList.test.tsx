@@ -194,7 +194,7 @@ describe("Đóng gói", () => {
   it("đánh dấu 2 đơn đã đóng gói: hỏi lại trước, Thôi thì không gửi gì", async () => {
     fake.list = [packed(O1, "DH0001236"), packed(O2, "DH0001235")];
     renderAt("/don?nhom=pack");
-    fireEvent.click(await screen.findByRole("radio", { name: /Chờ đóng gói/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: /Chờ đóng gói/ }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn DH0001236" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001235" }));
     fireEvent.click(screen.getByRole("button", { name: /Đã đóng gói 2\/2/ }));

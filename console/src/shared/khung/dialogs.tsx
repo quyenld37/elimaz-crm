@@ -5,6 +5,8 @@
 // - BulkPreview: xem trước việc đổi nhiều mục, đúng số sẽ đổi và số bỏ qua kèm lý do, trước khi chạy.
 // - BulkResult: kết quả làm nhiều mục: câu tóm tắt, từng mục chưa làm được kèm lý do, mục "chưa rõ kết quả" đếm riêng.
 // Khi nào không dùng: form dài (FormBar trong khung phải), báo một việc đã xong (toast).
+// Tiêu đề, câu mô tả của mọi hộp: `wrap-anywhere` để mã, tên dài không dấu cách xuống dòng, không đẩy hộp tràn màn
+// (chủ shop 19/12, hộp hủy đơn với tên dài).
 import { AlertTriangle, CircleHelp, X } from "lucide-react";
 import { useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -86,8 +88,10 @@ export function FormDialog(p: FormDialogProps) {
         <DialogContent showCloseButton={false} className={cn("gap-0 p-0 sm:max-w-lg", p.className)}>
           <form onSubmit={submit} noValidate className="flex max-h-[85svh] flex-col">
             <DialogHeader className="border-b px-4 py-3 pr-12">
-              <DialogTitle>{p.title}</DialogTitle>
-              {p.description !== undefined && <DialogDescription>{p.description}</DialogDescription>}
+              <DialogTitle className="wrap-anywhere">{p.title}</DialogTitle>
+              {p.description !== undefined && (
+                <DialogDescription className="wrap-anywhere">{p.description}</DialogDescription>
+              )}
             </DialogHeader>
             <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
               {p.error !== undefined && (
@@ -127,8 +131,10 @@ export function FormDialog(p: FormDialogProps) {
       <AlertDialog open={ask} onOpenChange={setAsk}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Bỏ thay đổi chưa lưu?</AlertDialogTitle>
-            <AlertDialogDescription>Chữ vừa nhập trong hộp "{p.title}" sẽ mất.</AlertDialogDescription>
+            <AlertDialogTitle className="wrap-anywhere">Bỏ thay đổi chưa lưu?</AlertDialogTitle>
+            <AlertDialogDescription className="wrap-anywhere">
+              Chữ vừa nhập trong hộp "{p.title}" sẽ mất.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel autoFocus>Ở lại</AlertDialogCancel>
@@ -252,8 +258,8 @@ export function ConfirmDialog(p: ConfirmDialogProps) {
     <AlertDialog open={p.open} onOpenChange={change}>
       <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>{p.title}</AlertDialogTitle>
-          {p.text !== undefined && <AlertDialogDescription>{p.text}</AlertDialogDescription>}
+          <AlertDialogTitle className="wrap-anywhere">{p.title}</AlertDialogTitle>
+          {p.text !== undefined && <AlertDialogDescription className="wrap-anywhere">{p.text}</AlertDialogDescription>}
         </AlertDialogHeader>
         {p.error !== undefined && (
           <Alert variant="destructive" role="alert">
@@ -363,8 +369,8 @@ export function BulkPreview(p: BulkPreviewProps) {
       <DialogContent showCloseButton={false} className="gap-0 p-0 sm:max-w-2xl">
         <div className="flex max-h-[85svh] flex-col">
           <DialogHeader className="border-b px-4 py-3 pr-12">
-            <DialogTitle>{p.title}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="wrap-anywhere">{p.title}</DialogTitle>
+            <DialogDescription className="wrap-anywhere">
               Sẽ đổi {formatCount(n)} {p.noun}
               {skipped.length > 0 && ` · bỏ qua ${formatCount(skipped.length)} ${p.noun}`}.
             </DialogDescription>

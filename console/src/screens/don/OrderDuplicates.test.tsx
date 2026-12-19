@@ -113,7 +113,7 @@ describe("Đơn trùng", () => {
     const dlg = await screen.findByRole("alertdialog", { name: "Hủy đơn DH0001236?" });
     expect(within(dlg).getByText(/Hàng của đơn trả về có thể bán ngay; .*Đơn DH0001198 giữ nguyên/)).toBeTruthy();
     expect(fake.writes).toHaveLength(0);
-    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy DH0001236" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy đơn này" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)?.body).toEqual({ action: "cancel_other", version: 3 });
     });
@@ -121,7 +121,7 @@ describe("Đơn trùng", () => {
     fireEvent.click(left ?? pair);
     fireEvent.click(
       within(await screen.findByRole("alertdialog", { name: "Hủy đơn DH0001198?" })).getByRole("button", {
-        name: "Hủy DH0001198",
+        name: "Hủy đơn này",
       }),
     );
     await waitFor(() => {
@@ -142,7 +142,7 @@ describe("Đơn trùng", () => {
       within(dlg).getByText(/Đơn đã gửi hãng\. Đơn sẽ thành "Đang yêu cầu hủy".*hàng chưa trả về kho/),
     ).toBeTruthy();
     expect(within(dlg).queryByText(/có thể bán ngay/)).toBeNull();
-    fireEvent.click(within(dlg).getByRole("button", { name: "Gửi yêu cầu hủy DH0001236" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     expect(await screen.findByText(/^Đã gửi yêu cầu hủy DH0001236\. Hàng chưa về kho/)).toBeTruthy();
     expect(screen.queryByText("Đã hủy DH0001236.")).toBeNull();
     expect(screen.getByRole("article", { name: "DH0001198 và DH0001236" })).toBeTruthy();
@@ -158,7 +158,7 @@ describe("Đơn trùng", () => {
     fireEvent.click(right ?? pair);
     fireEvent.click(
       within(await screen.findByRole("alertdialog", { name: "Hủy đơn DH0001236?" })).getByRole("button", {
-        name: "Hủy DH0001236",
+        name: "Hủy đơn này",
       }),
     );
     expect(await screen.findByText(/Người khác vừa sửa mục này/)).toBeTruthy();

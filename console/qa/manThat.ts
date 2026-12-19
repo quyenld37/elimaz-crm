@@ -51,6 +51,21 @@ async function openFirst(p: Page): Promise<void> {
   await main.getByText("Sản phẩm", { exact: true }).locator("visible=true").first().waitFor();
 }
 
+/** Mở đơn đầu rồi mở hộp của nút `name` (trong menu ⋯ "Thêm" của đầu khung khi `inMenu`). */
+function dialogOf(name: string, inMenu = false): (p: Page) => Promise<void> {
+  return async (p) => {
+    await openFirst(p);
+    const main = p.locator("main");
+    if (inMenu) {
+      await main.getByRole("button", { name: "Thêm", exact: true }).locator("visible=true").first().click();
+      await p.getByRole("menuitem", { name }).click();
+    } else {
+      await main.getByRole("button", { name, exact: true }).locator("visible=true").first().click();
+    }
+    await p.locator("[role=dialog], [role=alertdialog]").locator("visible=true").first().waitFor();
+  };
+}
+
 /** Mọi trạng thái chuẩn của một màn ở đường `url` (khóa là tên trạng thái của STATES). */
 export function states(url: string): Record<string, RealCase> {
   return Object.fromEntries(Object.entries(STATES).map(([k, profile]) => [k, { url, profile }]));
@@ -154,6 +169,22 @@ export const MODULES: Record<string, Module> = {
       "mo-kho": { url: "/don", profile: "tron", steps: openFirst },
       "mo-loi": { url: `/don?mo=${QA_ID}`, profile: "loi" },
       "mo-khong-quyen": { url: `/don?mo=${QA_ID}`, profile: "khong-quyen" },
+      // Hộp hỏi lại, hộp nhập ở dữ liệu khó (chủ shop 19/12: hộp hủy đơn tràn màn với tên dài). Gửi SPX, hủy vận đơn,
+      // tạo phiếu trả chưa có ca: API giả không có đơn đã xác nhận chưa gửi, vận đơn chờ thu gom, đơn đã giao.
+      "hop-huy": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Hủy đơn", true) },
+      "hop-thu": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Ghi phiếu thu") },
+      "hop-chi": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Ghi phiếu chi") },
+      "hop-mien": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Miễn hoàn") },
+      "hop-nhan-tra": { url: "/don", profile: "tron", widths: [1512, 390], steps: dialogOf("Nhận hàng trả") },
+      "hop-trung": {
+        url: "/don/trung",
+        profile: "tron",
+        widths: [1512, 390],
+        steps: async (p) => {
+          await p.getByRole("button", { name: "Hủy đơn này" }).first().click();
+          await p.getByRole("alertdialog").waitFor();
+        },
+      },
       "dong-goi": { url: "/warehouse/pack", profile: "thuong" },
       "dong-goi-rong": { url: "/warehouse/pack", profile: "rong" },
       "dong-goi-nhieu": { url: "/warehouse/pack", profile: "200" },

@@ -227,7 +227,7 @@ function Pair({
               ? `Đơn đã gửi hãng. Đơn sẽ thành "Đang yêu cầu hủy" với lý do "Đơn trùng"; hàng chưa trả về kho, mã giảm giá chưa được trả lượt cho tới khi hãng xác nhận. Đơn ${kept.code} giữ nguyên.`
               : `Đơn bị hủy với lý do "Đơn trùng". Hàng của đơn trả về có thể bán ngay; mã giảm giá (nếu có) được trả lượt. Đơn ${kept.code} giữ nguyên.`
           }
-          confirmLabel={shipped ? `Gửi yêu cầu hủy ${target.code}` : `Hủy ${target.code}`}
+          confirmLabel={shipped ? "Gửi yêu cầu hủy" : "Hủy đơn này"}
           cancelLabel="Quay lại"
           danger
           busy={pending || targetDetail === undefined}

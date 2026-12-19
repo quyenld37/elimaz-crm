@@ -38,7 +38,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
 import {
   BulkBar,
@@ -404,9 +403,13 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
           if (g !== undefined) pickGroup(g);
         }}
       >
-        <TabsList variant="line" aria-label="Nhóm đơn">
+        {/* Tabs mặc định của shadcn: nền xám, nhóm đang chọn nổi nền trắng (chủ shop chốt 19/12); hẹp thì xuống dòng. */}
+        <TabsList
+          aria-label="Nhóm đơn"
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
           {GROUPS.map((g) => (
-            <TabsTrigger key={g} value={g} className="gap-1.5 px-2.5">
+            <TabsTrigger key={g} value={g} className="h-7 flex-none gap-1.5 px-2.5">
               {groupText(g)}
               {!counts.isError && (
                 <Num
@@ -423,13 +426,9 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
 
   const chips = isPack ? (
     <div className="flex flex-wrap items-center gap-2">
-      <ToggleGroup
-        type="single"
+      {/* Hàng lọc phụ: Tabs mặc định của shadcn (nền xám, mục đang chọn nổi nền trắng; chủ shop 19/12); hẹp thì xuống dòng. */}
+      <Tabs
         value={step}
-        variant="outline"
-        size="sm"
-        className="flex-wrap"
-        aria-label="Bước đóng gói"
         onValueChange={(v) => {
           const st = PACK_STEPS.find((x) => x === v);
           if (st === undefined) return;
@@ -438,13 +437,18 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
           resetPage();
         }}
       >
-        {PACK_STEPS.map((st) => (
-          <ToggleGroupItem key={st} value={st} className="gap-1.5">
-            {PACK_STEP_TEXT[st]}
-            <Num value={stepCount(st)} className="text-xs text-muted-foreground" />
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        <TabsList
+          aria-label="Bước đóng gói"
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
+          {PACK_STEPS.map((st) => (
+            <TabsTrigger key={st} value={st} className="h-7 flex-none gap-1.5 px-2.5">
+              {PACK_STEP_TEXT[st]}
+              <Num value={stepCount(st)} className="text-xs text-muted-foreground" />
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {step === "to_pack" && (
         <Field orientation="horizontal" className="w-auto">
           <Checkbox
@@ -463,36 +467,32 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
   ) : (
     group !== "all" &&
     (groupLabels?.length ?? 0) > 0 && (
-      <ToggleGroup
-        type="single"
+      <Tabs
         value={sub === "" ? "tat-ca" : sub}
-        variant="outline"
-        size="sm"
-        className="flex-wrap"
-        aria-label="Nhãn"
         onValueChange={(v) => {
-          if (v === "") return;
           setSub(v === "tat-ca" ? "" : ((groupLabels ?? []).find((l) => l === v) ?? ""));
           resetPage();
         }}
       >
-        <ToggleGroupItem value="tat-ca" className="gap-1.5">
-          Tất cả
-          <Num value={groupCount(group)} className="text-xs text-muted-foreground" />
-        </ToggleGroupItem>
-        {[...new Set(groupLabels)].map((l) => (
-          <ToggleGroupItem key={l} value={l} className="gap-1.5">
-            {LABEL_TEXT[l]}
-            <Num
-              value={countOf(l)}
-              className={cn(
-                "text-xs",
-                isAttention(l) && countOf(l) > 0 ? "font-semibold text-destructive" : "text-muted-foreground",
-              )}
-            />
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        <TabsList aria-label="Nhãn" className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="tat-ca" className="h-7 flex-none gap-1.5 px-2.5">
+            Tất cả
+            <Num value={groupCount(group)} className="text-xs text-muted-foreground" />
+          </TabsTrigger>
+          {[...new Set(groupLabels)].map((l) => (
+            <TabsTrigger key={l} value={l} className="h-7 flex-none gap-1.5 px-2.5">
+              {LABEL_TEXT[l]}
+              <Num
+                value={countOf(l)}
+                className={cn(
+                  "text-xs",
+                  isAttention(l) && countOf(l) > 0 ? "font-semibold text-destructive" : "text-muted-foreground",
+                )}
+              />
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
     )
   );
 

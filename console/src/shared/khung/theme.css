@@ -186,3 +186,22 @@
     @apply cursor-pointer;
   }
 }
+
+/* Ngoài @layer để thắng lớp tiện ích của mã gốc shadcn (không sửa tay components/ui). */
+
+/* Mọi ô nhập một kiểu: nền trắng, viền --input như ô trên trang (chủ shop 19/12). Ô tìm của bảng ⌘K (Command) và ô
+   tìm trong danh sách xổ (Combobox) mặc định của shadcn là nền xám nhạt. */
+[data-slot="command-input-wrapper"] [data-slot="input-group"],
+[data-slot="combobox-content"] [data-slot="input-group"] {
+  background-color: var(--background);
+  border-color: var(--input);
+}
+
+/* Tab: bấm chuột, chạm thì không viền, không quầng (chỉ nền trắng, bóng nhẹ của tab đang chọn; chủ shop 19/12). Tab của
+   Radix nhận focus bằng code khi bấm nên trình duyệt coi là :focus-visible; vỏ (app-shell) gắn data-ban-phim lên <html>
+   khi người dùng dùng bàn phím, lúc đó vòng focus vẫn hiện như cũ (luật trợ năng). */
+html:not([data-ban-phim]) [data-slot="tabs-trigger"]:focus-visible {
+  border-color: transparent;
+  outline: none;
+  --tw-ring-shadow: 0 0 #0000;
+}
