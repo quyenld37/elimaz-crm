@@ -25,8 +25,10 @@ Có vỡ thì job đỏ, artifact có báo cáo `bao-cao.md` và ảnh khoanh đ
 
 ### Thêm ca màn thật cho một module (bước 4)
 
-Trong `qa/manThat.ts`, khóa `MODULES.<thư mục src/screens>`: `...states("/duong")` cho các trạng thái chuẩn, cộng
-các ca có thao tác (`steps`: mở dòng, mở hộp, chọn nhiều). `npx vitest run qa/manThat.test.ts` kiểm route có thật.
+Trong `qa/manThat.ts`, `MODULES.<thư mục src/screens>.cases`: `...states("/duong")` cho các trạng thái chuẩn, cộng
+các ca có thao tác (`steps`: mở dòng, mở hộp, chọn nhiều). `npx vitest run qa/manThat.test.ts` kiểm route có thật,
+và mọi đường màn của app (đọc từ chính các `route.tsx`) thuộc một task (`task`, `routeTasks`); thêm màn mới mà chưa
+gắn task thì đỏ kèm tên đường.
 Màn chưa chuyển sang khung không có ca (vỡ của màn cũ không làm đỏ CI). `onlyShell` chỉ soát vỏ app.
 
 | Trạng thái (`STATES`) | Hồ sơ                | Dữ liệu                                                                                                                                                                                         |

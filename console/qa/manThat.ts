@@ -2,7 +2,7 @@
 // API giả dữ liệu khó (qa/fakeApi.ts, hồ sơ ở qa/hardData.ts), soát vỡ và chụp ảnh 1512, 1280, 390 cho chủ shop duyệt.
 // Thay danh sách route của check-ui (Task 634, đã bỏ ở Task 721). Chạy trên GitHub (workflow do-vo.yml), không chạy trên máy Mac.
 //
-// Mỗi task module ở bước 4 thêm ca của module mình vào MODULES (khóa là tên thư mục src/screens/<module>), thường là
+// Mỗi task module ở bước 4 thêm ca của module mình vào MODULES.<module>.cases (khóa là tên thư mục src/screens), thường là
 // `...states("/duong")` cộng các ca có thao tác (mở dòng, mở hộp, chọn nhiều). Màn chưa chuyển sang khung không có ca ở
 // đây (vỡ của màn cũ không làm đỏ CI); ca của vỏ app chỉ soát phần vỏ (`onlyShell`).
 import type { Page, Route } from "@playwright/test";
@@ -43,44 +43,108 @@ export function states(url: string): Record<string, RealCase> {
 
 const DESKTOP: readonly number[] = [768, 1024, 1280, 1512, 1920];
 
-/** Ca theo module: module → tên ca → ca. */
-export const MODULES: Record<string, Record<string, RealCase>> = {
+export interface Module {
+  /** Task bước 4 làm lại module này (kế hoạch docs/yeu-cau/2026-12-19-ke-hoach-buoc-4.md mục 3, 4). */
+  task: number;
+  /** Đường của module thuộc task khác (vd. Đóng gói của thư mục warehouse thuộc Đơn hàng). */
+  routeTasks?: Record<string, number>;
+  /** Ca màn thật: tên ca → ca. Màn chưa chuyển sang khung để trống (vỡ của màn cũ không làm đỏ CI). */
+  cases: Record<string, RealCase>;
+}
+
+/**
+ * Module → task → ca. Khóa là thư mục src/screens/<module>, `shell` (trang khai ở src/app/router.tsx) hoặc `vo` (vỏ
+ * app). Mọi đường màn của app phải thuộc một task ở đây (qa/manThat.test.ts đỏ kèm tên đường; chủ shop 19/12).
+ */
+export const MODULES: Record<string, Module> = {
   // Vỏ app (Task 719 phần 1, duyệt ở 719a): Đơn hàng có từ hai màn con nên có hàng tab con.
   vo: {
-    "may-tinh": { url: "/don", profile: "thuong", onlyShell: true, widths: DESKTOP },
-    tim: {
-      url: "/don",
-      profile: "thuong",
-      onlyShell: true,
-      widths: [1280, 1512],
-      steps: async (p) => {
-        await p.getByRole("button", { name: "Tìm mọi thứ" }).click();
-        await p.getByRole("dialog").waitFor();
+    task: 719,
+    cases: {
+      "may-tinh": { url: "/don", profile: "thuong", onlyShell: true, widths: DESKTOP },
+      tim: {
+        url: "/don",
+        profile: "thuong",
+        onlyShell: true,
+        widths: [1280, 1512],
+        steps: async (p) => {
+          await p.getByRole("button", { name: "Tìm mọi thứ" }).click();
+          await p.getByRole("dialog").waitFor();
+        },
       },
-    },
-    "dien-thoai": { url: "/don", profile: "thuong", onlyShell: true, widths: [390] },
-    "dien-thoai-them": {
-      url: "/don",
-      profile: "thuong",
-      onlyShell: true,
-      widths: [390],
-      steps: async (p) => {
-        await p.getByRole("navigation", { name: "Menu dưới" }).getByRole("button", { name: "Thêm" }).click();
-        await p.getByRole("dialog", { name: "Menu" }).waitFor();
+      "dien-thoai": { url: "/don", profile: "thuong", onlyShell: true, widths: [390] },
+      "dien-thoai-them": {
+        url: "/don",
+        profile: "thuong",
+        onlyShell: true,
+        widths: [390],
+        steps: async (p) => {
+          await p.getByRole("navigation", { name: "Menu dưới" }).getByRole("button", { name: "Thêm" }).click();
+          await p.getByRole("dialog", { name: "Menu" }).waitFor();
+        },
       },
     },
   },
+  shell: { task: 735, cases: {} }, // /cai-dat (trang Tất cả cài đặt)
+  // Đợt 1
+  don: { task: 719, cases: {} },
+  warehouse: { task: 729, routeTasks: { "/warehouse/pack": 719 }, cases: {} }, // Đóng gói về Đơn → tab Đóng gói
+  "len-don": { task: 722, cases: {} },
+  products: { task: 723, cases: {} },
+  imports: { task: 723, cases: {} }, // Nhập Excel
+  khach: { task: 724, cases: {} },
+  feedback: { task: 724, cases: {} }, // Góp ý
+  inbox: { task: 725, cases: {} },
+  // Đợt 2
+  "order-requests": { task: 726, cases: {} },
+  "cai-dat-don": { task: 726, cases: {} },
+  "ops-lists": { task: 727, cases: {} },
+  "dispatch-review": { task: 727, cases: {} },
+  "auto-dispatch": { task: 727, cases: {} },
+  carriers: { task: 727, cases: {} }, // kết nối, tài khoản, cài đặt vận chuyển
+  cod: { task: 728, cases: {} },
+  payments: { task: 728, cases: {} }, // Nghĩa vụ hoàn
+  inventory: { task: 729, cases: {} },
+  // Đợt 3
+  kenh: { task: 730, cases: {} }, // kênh, cài đặt hộp chat, Page, nhãn, mẫu trả lời
+  live: { task: 730, cases: {} },
+  "ma-giam-gia": { task: 731, cases: {} },
+  "web-campaigns": { task: 731, cases: {} }, // Chiến dịch giảm giá
+  "flash-sales": { task: 731, cases: {} },
+  "birthday-gifts": { task: 731, cases: {} },
+  ctv: { task: 732, cases: {} },
+  "web-banners": { task: 733, cases: {} },
+  "web-looks": { task: 733, cases: {} },
+  "web-carriers": { task: 733, cases: {} },
+  "web-intake": { task: 733, cases: {} },
+  "service-keys": { task: 733, cases: {} }, // Khóa dịch vụ
+  reports: { task: 734, cases: {} },
+  errors: { task: 735, cases: {} },
+  health: { task: 735, cases: {} },
+  jobs: { task: 735, cases: {} },
+  "lost-files": { task: 735, cases: {} },
+  audit: { task: 735, cases: {} },
+  roles: { task: 735, cases: {} },
+  staff: { task: 735, cases: {} },
+  "bo-component": { task: 735, cases: {} }, // bỏ màn ở 735
 };
+
+/** Task của một đường màn (module là thư mục màn hay `shell`); undefined khi chưa có task nào nhận. */
+export function taskOf(module: string, path: string): number | undefined {
+  const m = MODULES[module];
+  return m === undefined ? undefined : (m.routeTasks?.[path] ?? m.task);
+}
 
 export interface NamedCase extends RealCase {
   module: string;
+  task: number;
   /** `<module>-<ca>`: tên báo cáo, tên ảnh. */
   name: string;
 }
 
 export function realCases(): NamedCase[] {
-  return Object.entries(MODULES).flatMap(([module, cases]) =>
-    Object.entries(cases).map(([k, c]) => ({ ...c, module, name: `${module}-${k}` })),
+  return Object.entries(MODULES).flatMap(([module, m]) =>
+    Object.entries(m.cases).map(([k, c]) => ({ ...c, module, task: m.task, name: `${module}-${k}` })),
   );
 }
 

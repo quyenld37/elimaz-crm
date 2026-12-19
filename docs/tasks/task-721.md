@@ -5,6 +5,17 @@ Kế hoạch: `docs/yeu-cau/2026-12-19-ke-hoach-buoc-4.md` (mục 3 Đợt 0, ch
 máy dò vỡ `qa/do-vo.ts`… rồi xóa `check-ui.ts`"). Loại việc (quy trình mục 3): A. Công cụ soát giao diện (`console/qa`),
 workflow `do-vo`; không chạm mã màn, Go, OpenAPI, SQL.
 
+## Phần 2: mọi đường màn thuộc một task (chủ shop 19/12 "Thêm cả hai", điều phối nhắn sau khi phần 1 đã commit)
+
+`qa/manThat.ts`: `MODULES` đổi thành module → `{ task, routeTasks?, cases }`; đủ 40 module (38 thư mục màn có
+`route.tsx`, cộng `shell` cho `/cai-dat`, `vo` cho vỏ app), số task theo kế hoạch bước 4 mục 3 và bảng "Màn trong Cài
+đặt → task" (mục 4). Ngoại lệ theo đường: `/warehouse/pack` → 719 (Đóng gói về Đơn hàng, chủ shop 18/12), phần còn lại
+của `warehouse` → 729. `taskOf(module, path)`; `realCases()` kèm `task`. Test lấy đường từ chính bảng route của app
+(cùng `import.meta.glob("../src/screens/*/route.tsx")` như `src/app/screens.ts`, cộng `SETTINGS_PATH` của router), nên
+đường giả của test không lọt vào. Gán module → task của tôi (không có câu chủ shop riêng, theo tên màn của mục 3):
+`imports` (Nhập Excel) 723, `feedback` (Góp ý) 724, `ops-lists`, `dispatch-review` 727, `payments` (Nghĩa vụ hoàn) 728,
+`live` 730, `web-campaigns` (Chiến dịch giảm giá) 731.
+
 ## Ảnh hưởng
 
 - Ký hiệu Go xuất ra ngoài sẽ đổi (LSP findReferences): không có.
@@ -59,6 +70,8 @@ workflow `do-vo`; không chạm mã màn, Go, OpenAPI, SQL.
 | Cả bộ qa sau khi bỏ check-ui, selectRoutes, collectTokens | — | `npx vitest run qa`; `npx tsc --noEmit`; `npx eslint qa vite.config.ts` | 9 tệp, 56 test passed; 0 lỗi |
 | Workflow hợp lệ | — | `actionlint .github/workflows/do-vo.yml` | ok |
 | Trên GitHub: máy dò vỡ soát cả màn thật, ảnh màn thật | workflow `do-vo`, `mau-giao-dien` | commit tạm 1dd7bac2 (cùng mã 721, trước commit 720) đẩy lên `ci/mau-1812` (điều phối), đã nhờ xóa nhánh | do-vo run 50455038214 xanh: "35 ca khung × 6 bề ngang; 4 ca màn thật (vo). Lỗi: 0. Lỗi JS: 0.", 6 ảnh `anh/` (vo-may-tinh 1512/1280, vo-tim 1512/1280, vo-dien-thoai 390, vo-dien-thoai-them 390); đã xem ảnh: hàng tab con, hộp Tìm mọi thứ, tấm Menu đúng; mau-giao-dien run 50455038164 xanh |
+| Phần 2: đọc được bảng route của app; đường chưa có task thì đỏ kèm tên đường; đường Cài đặt, Đóng gói, Lên đơn đúng task của kế hoạch; mỗi module có task 719–736 | `qa/manThat.test.ts` khối "mọi đường màn thuộc một task" (4 ca) | `npx vitest run qa/manThat.test.ts`; thử xóa dòng `health` | đỏ trước (chưa có `taskOf`); xóa `health` thì đỏ `[ '/suc-khoe' ]`; sau: 8 passed; `npx vitest run qa` 9 tệp, 60 passed; tsc, eslint, prettier sạch |
+| Phần 2: cổng kiểm, máy dò vỡ | — | `ci-task.sh` (từ xa); commit tạm 521fc221 trên `ci/mau-1812` | run 50459190697 `CI-TASK XANH`; do-vo 50459226130 xanh (35 ca khung, 4 ca màn thật, 0 lỗi, 6 ảnh), mau-giao-dien 50459226199 xanh |
 | Cổng kiểm của task | — | `ci-task.sh` (từ xa) | run 50457605470 `CI-TASK XANH`; vitest `--changed=<điểm tách main>` chạy cả bộ 139 tệp, 1426 test passed (so với main nhánh có đổi `vite.config.ts`, `package.json` nên vitest chạy cả bộ) |
 
 ## Test bị xóa hoặc tắt
@@ -81,7 +94,11 @@ workflow `do-vo`; không chạm mã màn, Go, OpenAPI, SQL.
 
 ## Reviewer
 
-Lượt 1 (agent `reviewer`, Sonnet, 19/12): ĐẠT, không phát hiện phải sửa. Đã so từng dòng `check()` với vòng lặp cũ
+Phần 2 (agent `reviewer`, Sonnet, 19/12): ĐẠT, không phát hiện phải sửa. Đã đối chiếu từng đường của 38 `route.tsx`
+với mục 3, mục 4 của kế hoạch; các gán riêng (imports, feedback, ops-lists, dispatch-review, payments, live,
+web-campaigns) khớp tên màn ở mục 3.
+
+Phần 1, lượt 1 (agent `reviewer`, Sonnet, 19/12): ĐẠT, không phát hiện phải sửa. Đã so từng dòng `check()` với vòng lặp cũ
 (ca khung giữ nguyên bề ngang, loại lỗi, ảnh vỡ, mã thoát); `openRealCase` với hồ sơ `tai` và luồng realtime không treo.
 Ghi chú: ca màn thật không gọi API nào sẽ chờ đủ 10 giây (ca vỏ luôn gọi `/me`).
 
