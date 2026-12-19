@@ -2,11 +2,12 @@
 // dữ liệu do TanStack Query lấy trong từng màn. Màn có quyền có route tới nội dung; màn có thật mà người xem thiếu quyền
 // hiện "Không có quyền" (mockup M1 suc-khoe.html trạng thái C, Task 53); đường không có thật rơi vào "không tìm thấy".
 // Không truyền chuỗi lấy từ dữ liệu ngoài (API, URL) vào navigate hay <Link to> mà không kiểm là đường nội bộ.
-import { Navigate, Route, Routes } from "react-router";
+import { Link, Navigate, Route, Routes } from "react-router";
 import type { Grant } from "../api";
-import { NotFoundState, EmptyState } from "../ui";
-import { SettingsHub } from "../shell/SettingsHub";
-import { buildMenu, homePath, SETTINGS_PATH } from "./menu";
+import { Button } from "@/components/ui/button";
+import { EmptyBlock } from "../shared/khung";
+import { DangLamLai } from "../shell/DangLamLai";
+import { homePath, SETTINGS_PATH } from "./menu";
 import { allowedScreens, canSee, type Screen } from "./nav";
 
 export const TEXT_EMPTY_HOME = "Tài khoản này chưa được giao màn hình nào. Nhờ Chủ shop cấp quyền";
@@ -16,20 +17,37 @@ export const TEXT_FORBIDDEN = "Không có quyền";
 // HV13: trang mở đầu là Tổng quan nếu người dùng được thấy, không thì màn đầu tiên của menu.
 function Home({ to }: { to: string | undefined }) {
   if (to !== undefined) return <Navigate to={to} replace />;
-  return <p className="muted">{TEXT_EMPTY_HOME}</p>;
+  return <EmptyBlock title={TEXT_EMPTY_HOME} />;
 }
 
 function NotFound() {
-  return <NotFoundState title={TEXT_NOT_FOUND} back={{ label: "Về trang đầu", to: "/" }} />;
+  return (
+    <EmptyBlock
+      title={TEXT_NOT_FOUND}
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link to="/">Về trang đầu</Link>
+        </Button>
+      }
+    />
+  );
 }
 
 /** Màn có thật nhưng người xem thiếu quyền (API vẫn kiểm quyền thật; trang này chỉ nói rõ lý do). */
 function Forbidden({ screen, first }: { screen: Screen; first: Screen | undefined }) {
   return (
-    <EmptyState
+    <EmptyBlock
       title={TEXT_FORBIDDEN}
       text={`Tài khoản của bạn không được xem ${screen.label}. Cần thì nhờ Chủ shop cấp quyền.`}
-      {...(first === undefined ? {} : { action: { label: `Về trang ${first.label}`, to: first.path } })}
+      {...(first === undefined
+        ? {}
+        : {
+            action: (
+              <Button asChild variant="outline" size="sm">
+                <Link to={first.path}>Về trang {first.label}</Link>
+              </Button>
+            ),
+          })}
     />
   );
 }
@@ -41,15 +59,12 @@ export interface AppRoutesProps {
 
 export function AppRoutes({ screens, grants }: AppRoutesProps) {
   const allowed = allowedScreens(screens, grants);
-  const settings = buildMenu(screens, grants)
-    .flatMap((sec) => sec.items)
-    .filter((i) => i.key === "settings")
-    .flatMap((i) => i.children);
   const first = allowed.find((s) => s.hidden !== true && !s.path.includes(":"));
   return (
     <Routes>
       <Route index element={<Home to={homePath(screens, grants)} />} />
-      <Route path={SETTINGS_PATH} element={<SettingsHub items={settings} grants={grants} />} />
+      {/* Trang Tất cả cài đặt làm lại ở Task 735 (kế hoạch bước 4 mục 4). */}
+      <Route path={SETTINGS_PATH} element={<DangLamLai />} />
       {screens.map((s) => (
         <Route
           key={s.path}

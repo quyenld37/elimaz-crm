@@ -2,11 +2,11 @@
 // Ô tìm mọi thứ (HV9, K1 Task 577): tìm đơn, khách, mẫu theo quyền; lỗi hiện riêng; không gọi API khi chưa gõ đủ.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Grant } from "../api";
 import type { Screen } from "../app/nav";
-import { SearchPalette, matchScreens } from "./SearchPalette";
+import { SearchPalette, firstScreens, matchScreens } from "./SearchPalette";
 
 const api = vi.hoisted(() => ({ listOrders: vi.fn(), listCustomers: vi.fn(), listProducts: vi.fn() }));
 vi.mock("../api", async (orig) => ({ ...(await orig<typeof import("../api")>()), ...api }));
@@ -28,22 +28,30 @@ const SCREENS = [
 ];
 const grants = (...p: string[]): Grant[] => p.map((permission) => ({ permission, scope: { type: "all", id: "" } }));
 
+function Where() {
+  return <output aria-label="Đang ở">{useLocation().pathname}</output>;
+}
 function show(g: Grant[]) {
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <SearchPalette open onClose={onClose} screens={SCREENS} allScreens={SCREENS} grants={g} />
+        <Where />
       </MemoryRouter>
     </QueryClientProvider>,
   );
   return onClose;
 }
+const box = () => screen.getByRole("combobox");
+const where = () => screen.getByLabelText("Đang ở").textContent;
+/** Gõ rồi Enter: Enter khi kết quả chưa theo kịp chữ gõ là "tìm ngay", không chờ 0,3 giây. */
 const type = (text: string) => {
-  const box = screen.getByRole("searchbox");
-  fireEvent.change(box, { target: { value: text } });
-  fireEvent.keyDown(box, { key: "Enter" });
+  fireEvent.change(box(), { target: { value: text } });
+  fireEvent.keyDown(box(), { key: "Enter" });
 };
+const group = (name: string) => screen.findByRole("group", { name });
+const selected = () => screen.getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true");
 
 beforeEach(() => {
   api.listOrders
@@ -68,41 +76,46 @@ describe("matchScreens", () => {
   });
 });
 
+describe("firstScreens", () => {
+  it("màn đầu của mỗi mục menu, theo thứ tự", () => {
+    expect(firstScreens(SCREENS).map((s) => s.path)).toEqual(["/don"]);
+  });
+});
+
 describe("SearchPalette", () => {
-  it("gõ mã đơn → dòng đơn dẫn tới /don/<id>, kèm khách và 4 số cuối SĐT; đóng hộp khi bấm", async () => {
+  it("chưa gõ → nhóm Đi tới màn; không gọi API", async () => {
+    show(grants("order.read"));
+    expect(within(await group("Đi tới màn")).getByRole("option", { name: /Danh sách đơn/ })).toBeTruthy();
+    expect(api.listOrders).not.toHaveBeenCalled();
+  });
+
+  it("gõ mã đơn → dòng đơn kèm khách và 4 số cuối SĐT; bấm thì tới /don/<id> và đóng hộp", async () => {
     const onClose = show(grants("order.read", "customer.read", "catalog.read"));
     type("DH0001236");
-    const orders = await screen.findByRole("region", { name: "Đơn hàng" });
-    const link = within(orders).getByRole("link", { name: /DH0001236/ });
-    expect(link.getAttribute("href")).toBe("/don/o1");
-    expect(link.textContent).toContain("…4567");
+    const row = within(await group("Đơn hàng")).getByRole("option", { name: /DH0001236/ });
+    expect(row.textContent).toContain("…4567");
     expect(api.listOrders).toHaveBeenCalledWith({ query: { q: "DH0001236", limit: 5 } });
-    fireEvent.click(link);
+    fireEvent.click(row);
     expect(onClose).toHaveBeenCalled();
+    expect(where()).toBe("/don/o1");
   });
 
   it("khách và mẫu dẫn tới hồ sơ và trang sửa mẫu", async () => {
     show(grants("order.read", "customer.read", "catalog.read"));
     type("Hà");
-    const customers = await screen.findByRole("region", { name: "Khách hàng" });
-    expect(
-      within(customers)
-        .getByRole("link", { name: /Trần Thị Thu Hà/ })
-        .getAttribute("href"),
-    ).toBe("/khach/c1");
+    fireEvent.click(within(await group("Khách hàng")).getByRole("option", { name: /Trần Thị Thu Hà/ }));
+    expect(where()).toBe("/khach/c1");
+    cleanup();
+    show(grants("catalog.read"));
     type("Áo");
-    const products = await screen.findByRole("region", { name: "Mẫu sản phẩm" });
-    expect(
-      within(products)
-        .getByRole("link", { name: /Áo thun/ })
-        .getAttribute("href"),
-    ).toBe("/san-pham/p1");
+    fireEvent.click(within(await group("Mẫu sản phẩm")).getByRole("option", { name: /Áo thun/ }));
+    expect(where()).toBe("/san-pham/p1");
   });
 
   it("thiếu quyền xem màn nào thì không gọi API loại đó", async () => {
     show(grants("order.read"));
     type("Hà");
-    await screen.findByRole("region", { name: "Đơn hàng" });
+    await group("Đơn hàng");
     expect(api.listCustomers).not.toHaveBeenCalled();
     expect(api.listProducts).not.toHaveBeenCalled();
   });
@@ -114,12 +127,19 @@ describe("SearchPalette", () => {
     expect(api.listOrders).not.toHaveBeenCalled();
   });
 
+  it("ngừng gõ 0,3 giây thì tự tìm, không cần Enter", async () => {
+    show(grants("order.read"));
+    fireEvent.change(box(), { target: { value: "DH0001236" } });
+    expect(api.listOrders).not.toHaveBeenCalled();
+    expect(within(await group("Đơn hàng")).getByRole("option", { name: /DH0001236/ })).toBeTruthy();
+  });
+
   it("lỗi tải một loại → câu lỗi riêng, không vẽ như không có kết quả; loại khác vẫn hiện", async () => {
     api.listOrders.mockImplementation(fail);
     show(grants("order.read", "customer.read"));
     type("Hà");
     expect((await screen.findByRole("alert")).textContent).toContain("Không tìm được đơn hàng");
-    expect(await screen.findByRole("region", { name: "Khách hàng" })).toBeTruthy();
+    expect(await group("Khách hàng")).toBeTruthy();
     expect(screen.queryByText(/Không thấy gì khớp/)).toBeNull();
   });
 
@@ -133,41 +153,37 @@ describe("SearchPalette", () => {
   });
 
   // H1: ↑ ↓ chọn dòng, Enter mở, dòng đầu chọn sẵn.
-  it("H1: dòng đầu chọn sẵn; ↓ ↑ đổi dòng đang chọn; Enter mở dòng đang chọn và đóng hộp", async () => {
+  it("H1: dòng đầu chọn sẵn; ↓ ↑ đổi dòng đang chọn, dừng ở hai đầu; Enter mở dòng đang chọn và đóng hộp", async () => {
     const onClose = show(grants("order.read", "customer.read"));
     type("Trần");
-    const orders = await screen.findByRole("region", { name: "Đơn hàng" });
-    const customers = await screen.findByRole("region", { name: "Khách hàng" });
-    const order = within(orders).getByRole("link", { name: /DH0001236/ });
-    const customer = within(customers).getByRole("link", { name: /Trần Thị Thu Hà/ });
-    expect(order.getAttribute("data-active")).toBe("true");
-    const box = screen.getByRole("searchbox");
-    fireEvent.keyDown(box, { key: "ArrowDown" });
-    expect(customer.getAttribute("data-active")).toBe("true");
-    expect(order.getAttribute("data-active")).toBeNull();
-    fireEvent.keyDown(box, { key: "ArrowDown" });
-    expect(customer.getAttribute("data-active")).toBe("true");
-    fireEvent.keyDown(box, { key: "ArrowUp" });
-    expect(order.getAttribute("data-active")).toBe("true");
-    fireEvent.keyDown(box, { key: "ArrowDown" });
-    fireEvent.keyDown(box, { key: "Enter" });
+    await group("Đơn hàng");
+    await group("Khách hàng");
+    expect(selected()?.textContent).toContain("DH0001236");
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    expect(selected()?.textContent).toContain("Trần Thị Thu Hà");
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    expect(selected()?.textContent).toContain("Trần Thị Thu Hà");
+    fireEvent.keyDown(box(), { key: "ArrowUp" });
+    expect(selected()?.textContent).toContain("DH0001236");
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    fireEvent.keyDown(box(), { key: "Enter" });
     expect(onClose).toHaveBeenCalled();
+    expect(where()).toBe("/khach/c1");
   });
 
   it("H1: Enter khi chữ gõ chưa có kết quả khớp thì chỉ là tìm ngay, không mở dòng cũ", async () => {
     const onClose = show(grants("order.read"));
     type("Hà");
-    await screen.findByRole("region", { name: "Đơn hàng" });
-    const box = screen.getByRole("searchbox");
-    fireEvent.change(box, { target: { value: "Hàng mới" } });
-    fireEvent.keyDown(box, { key: "Enter" });
+    await group("Đơn hàng");
+    fireEvent.change(box(), { target: { value: "Hàng mới" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
     expect(onClose).not.toHaveBeenCalled();
+    expect(api.listOrders).toHaveBeenLastCalledWith({ query: { q: "Hàng mới", limit: 5 } });
   });
 
-  it("H1: gõ tên màn → dòng Màn hình chọn sẵn", () => {
+  it("H1: gõ tên màn → dòng Màn hình chọn sẵn", async () => {
     show(grants("order.read"));
     type("don");
-    const row = screen.getByRole("link", { name: "Danh sách đơn" });
-    expect(row.getAttribute("data-active")).toBe("true");
+    expect(within(await group("Màn hình")).getByRole("option", { name: /Danh sách đơn/ })).toBe(selected());
   });
 });

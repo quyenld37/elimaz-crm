@@ -88,6 +88,36 @@ shadcn; ô ngày trần bọc `inpBox`; `rounded-r` → `rounded-lg`, bỏ tên 
 giữ dòng cũ mờ và khóa (như tải lại), chỉ khi cùng bộ cột, quên khi lỗi. Đơn hàng thêm `keepPreviousData` cho danh sách,
 dòng mô tả đầu trang có sẵn từ lúc đang tải.
 
+## 719a: duyệt vỏ app (19/12)
+
+- Luật (chủ shop 19/12): duyệt ảnh trước, code sau; không commit thay đổi nhìn thấy khi chủ shop chưa OK ảnh.
+- Ảnh: GitHub run do-vo 50459226130 (commit 521fc221, code y hệt 41cddb47), ca `MODULES.vo` của `console/qa/manThat.ts`:
+  vo-may-tinh 1512/1280, vo-tim 1512/1280, vo-dien-thoai 390, vo-dien-thoai-them 390. Máy dò vỡ: 0 lỗi đỏ, 0 lỗi JS.
+- Soát ảnh: phiên chưa nạp được agent `soat-anh` (điều phối chọn cách 1: agent general-purpose, model sonnet, nguyên
+  hướng dẫn của soat-anh). Kết luận **ĐẠT**, 0 lỗi chặn, 3 điều nên hỏi/sửa:
+  1. Mở hộp "Tìm mọi thứ": lớp phủ tối không phủ thanh trái navy (thanh trái nằm trên lớp phủ).
+  2. Mẫu bước 1 có "Đồng bộ lúc 14:02" ở thanh trên, vỏ thật không có.
+  3. Điện thoại: thanh trên ghi tên màn con ("Danh sách đơn"), mẫu ghi "Đơn hàng".
+- Chủ shop OK ảnh: chờ.
+
+## 719b: xóa toàn bộ bộ cũ (19/12, commit riêng, revert được)
+
+- Chủ shop 19/12: "giờ đã ko chạy test bộ cũ nữa rồi, giờ cứ xóa bộ cũ đi nhỉ" · "thì ok mà, trắng kệ nó, giờ làm lại
+  từng module thì t sẽ xem lại từng module thôiii". Điều phối OK; kéo phần xóa của Task 736 lên đây.
+- Đã xóa: `src/ui` (87 tệp), `src/theme-cu.css`, `src/styles.css`, mọi CSS của `src/screens`, mọi tệp màn nhập bộ cũ
+  (bắc cầu), `shell/SettingsHub.tsx`, `app/softDelete.tsx`, testkit và component không còn ai dùng, e2e của màn cũ,
+  `qa/testCu.ts` và `testCu.test.ts` (danh sách test bộ cũ của Task 720 rỗng sau khi xóa). Tổng 679 tệp. Giữ `ops-lists/opsRules.ts` và test của nó (test Go `TestReviewKindsCoveredByConsole` đọc
+  `REVIEW_KIND` trong đó); chữ "Hay hoàn" chép vào tệp vì `khach/customerRules.ts` đã xóa.
+- Giữ: mọi `route.tsx` (mọi đường, nhãn, quyền, thứ tự menu y như cũ, `qa/manThat.test.ts` xanh); phần tử của đường trỏ
+  về `shell/DangLamLai.tsx` ("Màn này đang làm lại"); `/cai-dat` cũng vậy (làm lại ở 735). Tệp luật, dữ liệu, hook
+  không dính bộ cũ vẫn giữ cùng test của chúng (vd. `don/labels`, `orderStep`, `len-don/pricing`, `inventory/*Rules`).
+- Vỏ dựng lại bằng bộ mới trong cùng commit (không thì không build được): băng báo bằng Alert, Button của shadcn (gộp
+  băng mất mạng); hộp "Tìm mọi thứ" bằng Command (cmdk) của shadcn, chưa gõ thì gợi ý "Đi tới màn"; trang không tìm
+  thấy, không có quyền, trang đầu trống bằng `EmptyBlock` của khung; bỏ `DialogHost`, `ToastHost` cũ; bỏ lề `.main` và
+  mục lục Cài đặt cũ trong `Layout`. `don/labels.rowChip` bỏ `tone` (kiểu `Tone` của bộ cũ; màu theo `ORDER_HUE`).
+- Mất theo màn cũ: số đếm trên menu của Duyệt gửi, Yêu cầu về đơn, ba danh sách vận hành (task làm lại module dựng lại
+  `badge`). Còn số của Hộp chat, Báo cáo xuất, Cài đặt.
+
 ## Ảnh hưởng
 
 - Ký hiệu Go xuất ra ngoài sẽ đổi (LSP findReferences): không có (chỉ console).
@@ -111,6 +141,9 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   nhóm, không bấm dòng khi dòng là bản cũ); ô ngày `audit/AuditLog`, `reports/PeriodPicker`, `order-requests/StatusPanel`
   và CSS của chúng (`.input` → `.ui-inp`); ~30 tệp đổi `rounded-r` → `rounded-lg`; `theme-cu.css` bỏ `--radius-r`;
   `ui/cn.ts`, `shared/khung/cn.ts` bỏ tên góc `r`.
+- 719b: `console/src/shell/{App,Banner,Layout,SearchPalette,DangLamLai}.tsx`, `app/router.tsx`, `main.tsx`, `app.css`,
+  `shared/index.ts` (bỏ export của bộ cũ, `OrderForm`), 38 `screens/*/route.tsx`, `screens/don/labels.ts`,
+  `vite.config.ts`; `docs/danh-muc-dung-chung.md` sinh lại (`make catalog`). Không đổi Go, OpenAPI, SQL.
 - Test sẽ chạy: `cd console && npx vitest run` (cả bộ), `npx tsc --noEmit`, `npx eslint .`; cổng kiểm của task trên
   GitHub (gồm so ảnh, máy dò vỡ).
 
@@ -127,6 +160,9 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   không đặt trong khung); test Đơn gom `pickCancelGroup`, test vỏ gom `callbacks(n)`. `jscpd` máy: 0 đoạn trùng.
 
 ## Soát thiết kế
+
+719b: 5.1–5.10, 6.1–6.12 không áp dụng (không chạm máy chủ, dữ liệu, quyền). 6.13: đường của màn không có quyền vẫn
+hiện "Không có quyền" (router giữ `canSee`), hộp tìm vẫn chỉ gọi API loại có quyền (test "thiếu quyền xem màn nào…").
 
 5.1–5.10: không áp dụng: không chạm module, dữ liệu, transaction, API, quyền máy chủ.
 5.11: không thêm thư viện; bỏ `@fontsource/mulish`, `@fontsource/playfair-display`, sửa dòng `docs/phu-thuoc.md`.
@@ -157,6 +193,56 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 | Phần 1: kiểu, lint | — | `npx tsc --noEmit`; `npx eslint .`; `npx prettier --check src` | 0 lỗi; eslint 0 lỗi (1 cảnh báo cũ ConversationList); prettier sạch |
 
 ## Test bị xóa hoặc tắt
+
+719b (222 tệp test, đọc lại bằng `git show 41cddb47:console/<đường>`). Trong đó 30 tệp là test nghiệp vụ (luật, tính
+tiền, hook) nằm cạnh màn cũ, task làm lại module nên lấy lại khi dùng lại luật đó: `birthday-gifts/birthdayRules.test.ts`, `cai-dat-don/settingsRules.test.ts`, `carriers/carrierRules.test.ts`, `carriers/exampleFor.test.ts`, `cod/codRules.test.ts`, `feedback/feedbackRules.test.ts`, `flash-sales/flashRules.test.ts`, `inbox/conversation/conversationRules.test.ts`, `inventory/WarehouseSelect.test.ts`, `inventory/m7.css.test.ts`, `inventory/stocktakeRules.test.ts`, `inventory/useBarcodeScan.test.ts`, `jobs/jobsRules.test.ts`, `khach/customerRules.test.ts`, `live/useLiveComments.test.ts`, `ma-giam-gia/couponRules.test.ts`, `order-requests/requestRules.test.ts`, `payments/paymentRules.test.ts`, `products/productRules.test.ts`, `reports/cover.test.ts`, `roles/roleRules.test.ts`, `service-keys/serviceKeyRules.test.ts`, `shipping/SendForm.test.ts`, `shipping/shipmentRules.test.ts`, `warehouse/warehouseRules.test.ts`, `web-banners/ProductPicker.test.ts`, `web-banners/listEditor.test.ts`, `web-campaigns/campaignRules.test.ts`, `web-carriers/webCarrierRules.test.ts`, `web-looks/lookRules.test.ts`.
+  - `console/e2e/cai-dat-don.spec.ts`, `console/e2e/carriers.spec.ts`, `console/e2e/cod.spec.ts`, `console/e2e/don.spec.ts`, `console/e2e/errors.spec.ts`, `console/e2e/health.spec.ts`, `console/e2e/hoi-thoai.spec.ts`, `console/e2e/imports.spec.ts`, `console/e2e/inbox.spec.ts`, `console/e2e/inventory.spec.ts`, `console/e2e/khach.spec.ts`, `console/e2e/len-don.spec.ts`, `console/e2e/lost-files.spec.ts`, `console/e2e/ma-giam-gia.spec.ts`, `console/e2e/mo-so-hang-hoan.phone.spec.ts`, `console/e2e/order-requests.spec.ts`, `console/e2e/product-article.spec.ts`, `console/e2e/product-edit.spec.ts`, `console/e2e/product-images.spec.ts`, `console/e2e/products.spec.ts`, `console/e2e/roles.spec.ts`, `console/e2e/staff.spec.ts`, `console/e2e/stock-documents.spec.ts`, `console/e2e/stocktake.phone.spec.ts`, `console/e2e/suppliers.spec.ts`, `console/e2e/van-chuyen-sau-gui.spec.ts`, `console/e2e/van-chuyen.spec.ts`, `console/e2e/warehouse.spec.ts`, `console/e2e/web-looks.spec.ts`
+  - `console/qa/testCu.test.ts`
+  - `console/src/screens/audit/AuditLog.test.tsx`
+  - `console/src/screens/auto-dispatch/AutoDispatchPage.test.tsx`, `console/src/screens/auto-dispatch/BreakerCard.test.tsx`, `console/src/screens/auto-dispatch/ShadowReport.test.tsx`
+  - `console/src/screens/birthday-gifts/BatchList.test.tsx`, `console/src/screens/birthday-gifts/BirthdayGifts.test.tsx`, `console/src/screens/birthday-gifts/CustomersTab.test.tsx`, `console/src/screens/birthday-gifts/SettingsTab.test.tsx`, `console/src/screens/birthday-gifts/birthdayRules.test.ts`
+  - `console/src/screens/bo-component/ComponentGallery.test.tsx`
+  - `console/src/screens/cai-dat-don/OrderSettings.test.tsx`, `console/src/screens/cai-dat-don/settingsRules.test.ts`
+  - `console/src/screens/carriers/CarrierAccountDetail.test.tsx`, `console/src/screens/carriers/CarrierAccountsPage.test.tsx`, `console/src/screens/carriers/FulfillmentSettingsPage.test.tsx`, `console/src/screens/carriers/carrierRules.test.ts`, `console/src/screens/carriers/exampleFor.test.ts`
+  - `console/src/screens/cod/ImportDialog.test.tsx`, `console/src/screens/cod/ListsPage.test.tsx`, `console/src/screens/cod/StatementDetailPage.test.tsx`, `console/src/screens/cod/StatementsPage.test.tsx`, `console/src/screens/cod/codRules.test.ts`
+  - `console/src/screens/ctv/ActionDialog.test.tsx`, `console/src/screens/ctv/CtvList.test.tsx`, `console/src/screens/ctv/CtvProfile.test.tsx`, `console/src/screens/ctv/LedgerPage.test.tsx`, `console/src/screens/ctv/PayoutRuns.test.tsx`, `console/src/screens/ctv/ProfileInList.test.tsx`, `console/src/screens/ctv/ReportPage.test.tsx`, `console/src/screens/ctv/SettingsPage.test.tsx`
+  - `console/src/screens/dispatch-review/DispatchReviewPage.test.tsx`
+  - `console/src/screens/don/DuplicatePairs.test.tsx`, `console/src/screens/don/OrderDetail.test.tsx`, `console/src/screens/don/OrderList.test.tsx`, `console/src/screens/don/OrderWork.test.tsx`, `console/src/screens/don/ReturnDialog.test.tsx`
+  - `console/src/screens/errors/ErrorsPage.test.tsx`
+  - `console/src/screens/feedback/FeedbackList.test.tsx`, `console/src/screens/feedback/feedback640.test.tsx`, `console/src/screens/feedback/feedbackRules.test.ts`
+  - `console/src/screens/flash-sales/FlashSaleEditor.test.tsx`, `console/src/screens/flash-sales/FlashSaleList.test.tsx`, `console/src/screens/flash-sales/flashRules.test.ts`
+  - `console/src/screens/health/route.test.tsx`
+  - `console/src/screens/imports/ImportPage.test.tsx`
+  - `console/src/screens/inbox/ConversationList.test.tsx`, `console/src/screens/inbox/FollowUps.test.tsx`, `console/src/screens/inbox/InboxPage.test.tsx`, `console/src/screens/inbox/conversation/AssigneePill.test.tsx`, `console/src/screens/inbox/conversation/AttachmentView.test.tsx`, `console/src/screens/inbox/conversation/CommentActions.test.tsx`, `console/src/screens/inbox/conversation/Composer.test.tsx`, `console/src/screens/inbox/conversation/ConversationView.test.tsx`, `console/src/screens/inbox/conversation/MessageBubble.test.tsx`, `console/src/screens/inbox/conversation/PostCard.test.tsx`, `console/src/screens/inbox/conversation/PresenceBar.test.tsx`, `console/src/screens/inbox/conversation/SendStatus.test.tsx`, `console/src/screens/inbox/conversation/TagBar.test.tsx`, `console/src/screens/inbox/conversation/conversationRules.test.ts`, `console/src/screens/inbox/platform.test.tsx`, `console/src/screens/inbox/side-panel/CallResultDialog.test.tsx`, `console/src/screens/inbox/side-panel/CustomerCard.test.tsx`, `console/src/screens/inbox/side-panel/OrderPanel.test.tsx`, `console/src/screens/inbox/side-panel/SidePanel.test.tsx`
+  - `console/src/screens/inventory/Balances.test.tsx`, `console/src/screens/inventory/DocumentEdit.test.tsx`, `console/src/screens/inventory/DocumentList.test.tsx`, `console/src/screens/inventory/Stocktake.test.tsx`, `console/src/screens/inventory/SupplierPicker.test.tsx`, `console/src/screens/inventory/Suppliers.test.tsx`, `console/src/screens/inventory/WarehouseSelect.test.ts`, `console/src/screens/inventory/legacy/LegacyReturn.test.tsx`, `console/src/screens/inventory/m7.css.test.ts`, `console/src/screens/inventory/opening/CountImport.test.tsx`, `console/src/screens/inventory/opening/OpeningStocktakePage.test.tsx`, `console/src/screens/inventory/stocktakeRules.test.ts`, `console/src/screens/inventory/useBarcodeScan.test.ts`
+  - `console/src/screens/jobs/JobsPage.test.tsx`, `console/src/screens/jobs/jobsRules.test.ts`
+  - `console/src/screens/kenh/AutomationForms.test.tsx`, `console/src/screens/kenh/ChannelsPage.test.tsx`, `console/src/screens/kenh/FacebookCallback.test.tsx`, `console/src/screens/kenh/SystemTokenForm.test.tsx`, `console/src/screens/kenh/TemplatesPage.test.tsx`
+  - `console/src/screens/khach/CustomerList.test.tsx`, `console/src/screens/khach/CustomerProfile.test.tsx`, `console/src/screens/khach/ImportDialog.test.tsx`, `console/src/screens/khach/MergeView.test.tsx`, `console/src/screens/khach/ProfileFeedback.test.tsx`, `console/src/screens/khach/ProfileInList.test.tsx`, `console/src/screens/khach/TagRuleEditor.test.tsx`, `console/src/screens/khach/customerRules.test.ts`, `console/src/screens/khach/khach640.test.tsx`
+  - `console/src/screens/len-don/OrderForm.test.tsx`, `console/src/screens/len-don/OrderPage.test.tsx`
+  - `console/src/screens/live/ClaimPanel.test.tsx`, `console/src/screens/live/LiveCommentList.test.tsx`, `console/src/screens/live/PendingDraftsPage.test.tsx`, `console/src/screens/live/useLiveComments.test.ts`
+  - `console/src/screens/ma-giam-gia/CouponDetail.test.tsx`, `console/src/screens/ma-giam-gia/CouponList.test.tsx`, `console/src/screens/ma-giam-gia/couponRules.test.ts`
+  - `console/src/screens/ops-lists/CallbackHistory.test.tsx`, `console/src/screens/ops-lists/CallbacksPage.test.tsx`, `console/src/screens/ops-lists/OtherLists.test.tsx`
+  - `console/src/screens/order-requests/DetailInList.test.tsx`, `console/src/screens/order-requests/RequestDetail.test.tsx`, `console/src/screens/order-requests/RequestList.test.tsx`, `console/src/screens/order-requests/requestRules.test.ts`
+  - `console/src/screens/payments/CodAdjustmentDialog.test.tsx`, `console/src/screens/payments/OrderRefundsCard.test.tsx`, `console/src/screens/payments/PaymentsBox.test.tsx`, `console/src/screens/payments/RefundObligationsPage.test.tsx`, `console/src/screens/payments/paymentRules.test.ts`
+  - `console/src/screens/products/ArticleEditor.test.tsx`, `console/src/screens/products/ImageManager.test.tsx`, `console/src/screens/products/ProductEdit.test.tsx`, `console/src/screens/products/ProductList.test.tsx`, `console/src/screens/products/VariantGrid.test.tsx`, `console/src/screens/products/productRules.test.ts`
+  - `console/src/screens/reports/BestSellers.test.tsx`, `console/src/screens/reports/CarriersReport.test.tsx`, `console/src/screens/reports/Dashboard.test.tsx`, `console/src/screens/reports/DashboardCharts.test.tsx`, `console/src/screens/reports/DiscountsReport.test.tsx`, `console/src/screens/reports/DrilldownPanel.test.tsx`, `console/src/screens/reports/MovementsReport.test.tsx`, `console/src/screens/reports/OrdersReport.test.tsx`, `console/src/screens/reports/OrdersSummary.test.tsx`, `console/src/screens/reports/PeriodPicker.test.tsx`, `console/src/screens/reports/ProductsExportButton.test.tsx`, `console/src/screens/reports/ReportBanners.test.tsx`, `console/src/screens/reports/RunsPage.test.tsx`, `console/src/screens/reports/StockReport.test.tsx`, `console/src/screens/reports/cover.test.ts`
+  - `console/src/screens/returns/CorrectionDialog.test.tsx`
+  - `console/src/screens/roles/roleRules.test.ts`
+  - `console/src/screens/service-keys/ServiceKeys.test.tsx`, `console/src/screens/service-keys/serviceKeyRules.test.ts`
+  - `console/src/screens/shipping/AddressFeePreview.test.tsx`, `console/src/screens/shipping/SendForm.test.ts`, `console/src/screens/shipping/ShipmentCard.test.tsx`, `console/src/screens/shipping/ShippingPanel.test.tsx`, `console/src/screens/shipping/shipmentRules.test.ts`
+  - `console/src/screens/warehouse/LabelBatchDialog.test.tsx`, `console/src/screens/warehouse/PickingListPrint.test.tsx`, `console/src/screens/warehouse/ReturnReceiptPage.test.tsx`, `console/src/screens/warehouse/ShipmentsToPackPage.test.tsx`, `console/src/screens/warehouse/warehouseRules.test.ts`
+  - `console/src/screens/web-banners/BannerEditor.test.tsx`, `console/src/screens/web-banners/ProductPicker.test.ts`, `console/src/screens/web-banners/listEditor.test.ts`
+  - `console/src/screens/web-campaigns/CampaignEditor.test.tsx`, `console/src/screens/web-campaigns/CampaignList.test.tsx`, `console/src/screens/web-campaigns/campaignRules.test.ts`
+  - `console/src/screens/web-carriers/WebCarriers.test.tsx`, `console/src/screens/web-carriers/webCarrierRules.test.ts`
+  - `console/src/screens/web-intake/WebIntake.test.tsx`
+  - `console/src/screens/web-looks/LookEditor.test.tsx`, `console/src/screens/web-looks/lookRules.test.ts`
+  - `console/src/ui/ActionMenu.test.tsx`, `console/src/ui/BulkResult.test.tsx`, `console/src/ui/Button.test.tsx`, `console/src/ui/Calendar.test.tsx`, `console/src/ui/Choice.test.tsx`, `console/src/ui/Combobox.test.tsx`, `console/src/ui/DataTable.test.tsx`, `console/src/ui/DateFields.test.tsx`, `console/src/ui/DateInput.test.ts`, `console/src/ui/Dialog.test.tsx`, `console/src/ui/Display.test.tsx`, `console/src/ui/Fields.test.tsx`, `console/src/ui/FileDrop.test.tsx`, `console/src/ui/Form.test.tsx`, `console/src/ui/FormDialog.test.tsx`, `console/src/ui/Guide.test.tsx`, `console/src/ui/Input.test.tsx`, `console/src/ui/Layout.test.tsx`, `console/src/ui/Notice.test.tsx`, `console/src/ui/PageState.test.tsx`, `console/src/ui/SaveBar.test.tsx`, `console/src/ui/Stack.test.tsx`, `console/src/ui/WorkPanel.test.tsx`, `console/src/ui/cn.test.ts`, `console/src/ui/deletedStatus.test.ts`, `console/src/ui/dialogHost.test.tsx`, `console/src/ui/fieldFormat.test.ts`, `console/src/ui/statusTone.test.ts`, `console/src/ui/toast.test.tsx`, `console/src/ui/useConflict.test.tsx`, `console/src/ui/useLongPress.test.tsx`, `console/src/ui/useUnsavedGuard.test.tsx`
+- Sửa, không xóa: `shell/Layout.test.tsx` (bỏ 2 ca mục lục Cài đặt cũ; ca ⌘K theo hộp tìm mới; ca không có quyền đọc
+  chữ thay vì heading; ca lề `.main` đổi thành không còn lề), `shell/settings.test.tsx` (bỏ 4 ca mục lục Cài đặt cũ),
+  `shell/SearchPalette.test.tsx` (viết lại theo Command: 13 ca, thêm "chưa gõ → Đi tới màn", "ngừng gõ 0,3 giây tự
+  tìm"), `src/lint-guard.test.ts` (bỏ 3 ca soát `src/ui` và CSS cũ), `screens/don/labels.test.ts` (bỏ kiểm `tone`),
+  `screens/ops-lists/route.test.tsx` (chưa có số đếm).
+
 
 - `shell/Layout.test.tsx` viết lại cho vỏ mới: bỏ các ca của vỏ cũ không còn (mục mở xuống của menu trái, ☰ và menu
   trượt, nút tài khoản trên điện thoại, đường dẫn `.top-trail` ở thanh trên); thay bằng ca hàng tab con, tấm "Thêm" (mở,

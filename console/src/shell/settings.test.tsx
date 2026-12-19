@@ -3,7 +3,7 @@
 // ở đáy, số đỏ lấy từ Sức khỏe, lưới thẻ có mô tả, hộp "Hệ thống cần xem", tên và vai trò ở góc tài khoản.
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Grant } from "../api";
 import type { Screen } from "../app/nav";
@@ -115,59 +115,7 @@ describe("groupSettings (H2, H4)", () => {
   });
 });
 
-describe("mục lục Cài đặt (H2–H4)", () => {
-  it("nhóm có tiêu đề; Bộ component (kỹ thuật) ở đáy mục lục, không có thẻ ở trang Tất cả cài đặt", () => {
-    renderAt("/nhan-vien", ALL);
-    const toc = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
-    expect(
-      within(toc)
-        .getAllByRole("group")
-        .map((g) => g.getAttribute("aria-label")),
-    ).toEqual(["Bán hàng", "Hộp chat", "Website", "Người và quyền", "Hệ thống"]);
-    const links = within(toc).getAllByRole("link");
-    expect(links.at(-1)?.textContent).toBe("Bộ component (kỹ thuật)");
-  });
-
-  it("/cai-dat mở thẳng mục đầu tiên (Cài đặt đơn); mục lục đủ mọi mục, không còn link Tất cả cài đặt, không có Bộ component ở nhóm", () => {
-    renderAt("/cai-dat", ALL);
-    const toc = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
-    expect(within(toc).queryByRole("link", { name: "Tất cả cài đặt" })).toBeNull();
-    expect(
-      within(toc)
-        .getByRole("link", { name: /Cài đặt đơn/ })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-    expect(document.querySelector(".settings-groups")).toBeNull();
-  });
-
-  it("chưa được giao cài đặt nào → câu hướng dẫn", () => {
-    renderAt("/cai-dat", grants("catalog.read"), SET);
-    expect(screen.getByText("Tài khoản này chưa được giao cài đặt nào")).toBeTruthy();
-  });
-});
-
 describe("số đỏ hệ thống cần xem (H3, H5)", () => {
-  it("2 việc hỏng + 1 không chắc + ingest ngừng → số đỏ ở Việc nền, chấm ở Sức khỏe, tổng ở menu", async () => {
-    api.getPlatformHealth.mockImplementation(() => ok(health({ dead: 2, inDoubt: 1, ingestAge: 245 })));
-    renderAt("/nhan-vien", ALL);
-    // Vỏ mới (Task 719): số trên mục Cài đặt của thanh biểu tượng, đỏ vì là việc hệ thống cần xem.
-    const menu0 = screen.getByRole("navigation", { name: "Menu" });
-    await waitFor(() => {
-      expect(within(menu0).getByRole("link", { name: "Cài đặt (4 việc, có việc quá hạn)" }).textContent).toBe("4");
-    });
-    const toc = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
-    expect(
-      within(toc)
-        .getByRole("link", { name: /Việc nền/ })
-        .querySelector(".nav-n")?.textContent,
-    ).toBe("3");
-    expect(
-      within(toc)
-        .getByRole("link", { name: /Sức khỏe hệ thống/ })
-        .querySelector(".nav-n")?.textContent,
-    ).toBe("•");
-  });
-
   it.each([
     ["bình thường → không số, không hộp đỏ", () => undefined],
     [

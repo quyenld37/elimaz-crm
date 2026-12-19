@@ -1,12 +1,6 @@
 // Màn Kho (tự đăng ký, quy ước src/app/loadScreens.ts).
+import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { Balances } from "./Balances";
-import { DocumentEdit } from "./DocumentEdit";
-import { DocumentList } from "./DocumentList";
-import { StocktakeSession, StocktakeStart } from "./Stocktake";
-import { LegacyReturnPage } from "./legacy/LegacyReturnPage";
-import { OpeningSession, OpeningStart } from "./opening/OpeningStocktakePage";
-import { Suppliers } from "./Suppliers";
 
 // Kiểm kho còn gọi listWarehouses, getStocktake, listBalances (inventory.read) và searchVariants (catalog.read).
 const STOCKTAKE_ALSO = ["inventory.read", "catalog.read"];
@@ -19,7 +13,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Kho",
     permission: "inventory.read",
     order: 10,
-    element: <Balances />,
+    element: <DangLamLai />,
   },
   // Task 328: Phiếu kho (mockup docs/mockups/m1/kho-phieu.html). Soạn cần inventory.documents.create, ghi sổ cần
   // inventory.documents.post; màn tự ẩn, khóa nút theo quyền, API kiểm theo kho.
@@ -30,7 +24,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Kho",
     permission: "inventory.read",
     order: 20,
-    element: <DocumentList />,
+    element: <DangLamLai />,
   },
   {
     path: "/kho/phieu/:id",
@@ -39,7 +33,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "inventory.read",
     hidden: true,
     order: 20,
-    element: <DocumentEdit />,
+    element: <DangLamLai />,
   },
   // Task 329: Kiểm kho trên điện thoại (mockup docs/mockups/m1/kho-kiem-kho.html). Thứ tự theo khung.js: Tồn kho, Phiếu
   // kho, Kiểm kho, Nhà cung cấp. Mỗi phiên có đường dẫn riêng để gửi cho người cùng đếm.
@@ -51,7 +45,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 30,
     also: ["/kho/kiem-kho/:id"],
-    element: <StocktakeStart />,
+    element: <DangLamLai />,
   },
   {
     path: "/kho/kiem-kho/:id",
@@ -61,7 +55,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 31,
     hidden: true,
-    element: <StocktakeSession />,
+    element: <DangLamLai />,
   },
   // Task 327: Nhà cung cấp (mockup docs/mockups/m1/kho-nha-cung-cap.html).
   {
@@ -70,7 +64,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Kho",
     permission: "inventory.read",
     order: 40,
-    element: <Suppliers />,
+    element: <DangLamLai />,
   },
   // Task 273 (M7-28): Kiểm kho mở sổ (mockup docs/mockups/m7/kiem-kho-mo-so.html). Không có mục menu (HV01): vào từ nút
   // "Mở sổ kho này" của Kiểm kho. Đếm bằng quét mã đòi inventory.stocktake, đọc kho và tên mã đòi inventory.read,
@@ -83,7 +77,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 32,
     hidden: true,
-    element: <OpeningStart />,
+    element: <DangLamLai />,
   },
   {
     path: "/kho/mo-so/:id",
@@ -93,7 +87,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: [...STOCKTAKE_ALSO, "inventory.stocktake"],
     order: 33,
     hidden: true,
-    element: <OpeningSession />,
+    element: <DangLamLai />,
   },
   // Task 273 (M7-28): Hàng hoàn đơn cũ (mockup docs/mockups/m7/hang-hoan-don-cu.html), HV02: ngay sau "Nhận hàng hoàn".
   {
@@ -103,6 +97,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "inventory.legacy_return.create",
     alsoRequires: ["inventory.read", "catalog.read"],
     order: 16,
-    element: <LegacyReturnPage />,
+    element: <DangLamLai />,
   },
 ];

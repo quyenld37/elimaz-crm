@@ -19,8 +19,18 @@ Mọi con số ngày là ước, chưa đo.
 7. Commit cục bộ sau khi chủ shop OK ảnh cuối; không push, không deploy. Phiên điều phối gộp nhánh. Tối đa 2 phiên làm
    cùng lúc, hai phiên không chạm cùng tệp.
 8. **Thứ tự kiểm** (chủ shop 19/12): test, tsc, eslint trên máy → `scripts/agent/ci-task.sh` → máy dò vỡ và ảnh trên
-   GitHub → agent `soat-anh` ĐẠT → chủ shop OK ảnh → reviewer → commit. Mỗi lượt GitHub đỏ thì sửa hết các lỗi của
-   lượt đó rồi mới đẩy lại, không đẩy từng lỗi một.
+   GitHub → agent `soat-anh` ĐẠT → chủ shop OK ảnh → commit. Mỗi lượt GitHub đỏ thì sửa hết các lỗi của
+   lượt đó rồi mới đẩy lại, không đẩy từng lỗi một. Agent `reviewer` chỉ khi task đổi logic tiền/đơn/kho/quyền ở
+   backend hoặc API (chủ shop 16/12: "ko cần dùng agent review đâu nhé, chỉ test trên github là được rồi"). Mỗi lượt
+   `soat-anh` chỉ đưa ảnh của các màn task đó đổi.
+9. **Màn con là trang riêng trong menu, không có hàng tab con** (chủ shop 19/12, đổi quyết định "1: Hàng tab con" của
+   Task 719): màn con của một mục menu hiện trong menu (thanh trái mở rộng, menu điện thoại), mỗi màn con là một trang
+   riêng. Riêng màn danh sách: thêm, sửa, xem chi tiết làm ngay trong màn đó ("xuyên suốt trong 1 thao tác"), không
+   điều hướng sang trang mới. Áp cho mọi module.
+10. **Bộ cũ đã xóa** (chủ shop 19/12, Task 719b: "trắng kệ nó, giờ làm lại từng module thì t sẽ xem lại từng module"):
+   `src/ui`, CSS cũ, `theme-cu.css` và mọi tệp màn dùng chúng đã xóa; mọi đường vẫn còn và trỏ về trang chung "Màn này
+   đang làm lại" (`src/shell/DangLamLai.tsx`). Task module thay phần tử đó bằng màn mới; code, test cũ của màn đọc lại
+   từ git (`git show 41cddb47:<đường>`, danh sách test đã mất ở mục 719b của `docs/tasks/task-719.md`).
 
 ## 2. Vòng làm cố định của một task module
 
@@ -29,7 +39,7 @@ Mọi con số ngày là ước, chưa đo.
 | V1. Đọc | Đọc màn thật; liệt kê chỗ thật có mà mẫu không có, chỗ rối; đề xuất kèm đánh đổi | Chốt từng chỗ |
 | V2. Ảnh mẫu | Dựng bằng khung, dữ liệu giả khó, trên trang thử khung; chụp trên GitHub 1512, 1280, 390; mọi trạng thái (thường, trống, 1 dòng, nhiều dòng, còn trang sau, đang tải, lỗi, không quyền, đang lưu, lưu lỗi, chọn nhiều). Màn có mẫu: ảnh đặt cạnh mẫu. Module lớn chia 2–3 phần, phần trước OK mới làm phần sau | OK hoặc sửa trên ảnh |
 | V3. Code | Ráp đúng ảnh mẫu đã OK, nối máy chủ thật; xóa code và test cũ; test mới theo từng ca của ảnh | — |
-| V4. Kiểm | Chụp màn thật đặt cạnh ảnh mẫu đã OK, sửa chỗ lệch; máy dò vỡ (768–1920, 390); reviewer; cổng kiểm | OK ảnh cuối |
+| V4. Kiểm | Chụp màn thật đặt cạnh ảnh mẫu đã OK, sửa chỗ lệch; máy dò vỡ (768–1920, 390); cổng kiểm (reviewer chỉ khi đổi logic tiền/đơn/kho/quyền, chủ shop 16/12) | OK ảnh cuối |
 | V5. Chốt | Commit, báo phiên điều phối | — |
 
 Không còn kiểu "code xong rồi mới cho xem".
@@ -81,7 +91,7 @@ Mẫu: "Có" = màn mẫu bước 1 (video, `src/mau1812`) đã duyệt kiểu; 
 
 | Task | Việc | Ước | Duyệt |
 |---|---|---|---|
-| 736 | Xóa `src/ui`, CSS cũ, `theme-cu.css`, màn cũ còn sót (lint đỏ nếu còn); ảnh toàn app lần cuối | 1 ngày | Ảnh toàn app |
+| 736 | Phần xóa `src/ui`, CSS cũ, `theme-cu.css`, màn cũ đã làm ở 719b (chủ shop 19/12). Còn lại: bỏ luật lint, ghi chú còn nhắc bộ cũ, cờ `khung` của Screen, trang "Màn này đang làm lại" khi không còn đường nào dùng; ảnh toàn app lần cuối | 0,5 ngày | Ảnh toàn app |
 | — | Phiên điều phối gộp một lần, deploy một lần, kiểm trên máy chủ (cần OK riêng của chủ shop) | — | OK deploy |
 
 ## 4. Thứ tự và chạy song song (chủ shop chốt 19/12: "Làm cách lai")
@@ -121,11 +131,16 @@ task (Task 721).
 - **Thợ A:** task tuần tự và task đầu mỗi cặp; duy nhất được sửa tệp dùng chung. Task: 720, 721, 719 (+719a), 723, 725,
   722, 726, 727, 730, 732, 734, 736.
 - **Thợ B:** task thứ hai mỗi cặp; cần đổi tệp dùng chung thì báo điều phối. Task: 724, 729, 728, 731, 733, 735.
-- **Soát code:** agent `reviewer` (Opus khi chạm tiền, đơn, kho, quyền).
+- **Soát code:** agent `reviewer` chỉ khi task đổi logic tiền/đơn/kho/quyền ở backend hoặc API (chủ shop 16/12), Opus;
+  task giao diện thay bằng cổng kiểm `ci-task.sh` xanh trên GitHub.
 - **Soát ảnh:** agent `soat-anh` (chỉ đọc), chạy sau khi tải ảnh GitHub, trước khi gửi chủ shop; CHƯA ĐẠT thì sửa
   trước, không gửi.
 
 ## 4b. Bẫy giao diện (mỗi phiên đọc trước khi làm; lỗi lặp lần 2 thì thêm một dòng)
+
+- Không có hàng tab con (luật 9): màn con là trang riêng trong menu; màn danh sách giữ thêm/sửa/xem trong một màn.
+- Số đếm trên menu của màn đã xóa (Giao hàng, Yêu cầu về đơn, Duyệt gửi…) mất theo màn cũ ở 719b; task làm lại module
+  dựng lại `badge` trong `route.tsx`.
 
 - Gọi script đúng dạng: dòng lệnh bắt đầu bằng `scripts/agent/...sh`, không `cd` ở đầu, không gán biến trước lệnh,
   không bọc qua tệp nháp.

@@ -12,7 +12,7 @@ import type { Screen } from "../app/nav";
 import { AppRoutes, TEXT_EMPTY_HOME, TEXT_FORBIDDEN, TEXT_NOT_FOUND } from "../app/router";
 import { Layout } from "./Layout";
 import { NavCount } from "./NavCount";
-import { OfflineBanner } from "../ui";
+import { Banner } from "./Banner";
 
 afterEach(() => {
   cleanup();
@@ -129,7 +129,8 @@ describe("thanh biểu tượng trái", () => {
       },
     ];
     const view = renderAt("/kho/ton", [grant("inventory.read")], list);
-    expect(screen.getByRole("heading", { name: "Màn tồn" }).closest(".main")).not.toBeNull();
+    // Task 719b: bộ cũ và lề .main đã bỏ; màn nào cũng nằm thẳng trong vùng nội dung của vỏ.
+    expect(screen.getByRole("heading", { name: "Màn tồn" }).closest(".main")).toBeNull();
     view.unmount();
     renderAt("/kho/moi", [grant("inventory.read")], list);
     expect(screen.getByRole("heading", { name: "Mới" }).closest(".main")).toBeNull();
@@ -144,7 +145,7 @@ describe("trang theo quyền", () => {
 
   it("màn có thật nhưng không có quyền → Không có quyền, nêu tên màn, nút về màn đầu tiên có quyền", () => {
     renderAt("/nhan-vien", [grant("catalog.read")]);
-    expect(screen.getByRole("heading", { name: TEXT_FORBIDDEN })).toBeTruthy();
+    expect(screen.getByText(TEXT_FORBIDDEN)).toBeTruthy();
     expect(
       screen.getByText("Tài khoản của bạn không được xem Nhân viên. Cần thì nhờ Chủ shop cấp quyền."),
     ).toBeTruthy();
@@ -270,31 +271,6 @@ describe("Cài đặt gom một chỗ (HV8)", () => {
   ];
   const g = [grant("ch.read"), grant("id.manage")];
 
-  it("vào Cài đặt (/cai-dat) là mở thẳng mục đầu tiên; mục lục liệt kê đủ mọi cài đặt có quyền, không còn Tất cả cài đặt", () => {
-    renderAt("/cai-dat", g, set);
-    const tocNav = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
-    expect(within(tocNav).queryByRole("link", { name: "Tất cả cài đặt" })).toBeNull();
-    expect(
-      within(tocNav)
-        .getAllByRole("link")
-        .some((a) => a.getAttribute("aria-current") === "page"),
-    ).toBe(true);
-    expect(within(tocNav).getByRole("link", { name: /Nhân viên/ })).toBeTruthy();
-    expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
-    expect(within(nav()).queryByRole("link", { name: "Kênh kết nối" })).toBeNull();
-  });
-
-  it("màn cài đặt có mục lục bên trái, không có hàng tab con; mục đang mở sáng; thanh trên điện thoại ghi tên màn", () => {
-    renderAt("/nhan-vien", g, set);
-    const toc = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
-    expect(within(toc).getByRole("link", { name: "Nhân viên" }).getAttribute("aria-current")).toBe("page");
-    expect(within(toc).getByRole("link", { name: "Kênh kết nối" }).getAttribute("aria-current")).toBeNull();
-    expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("heading", { name: "NV" })).toBeTruthy();
-    expect(subTabs()).toBeNull();
-    expect(screen.getByRole("heading", { level: 1, name: "Nhân viên" })).toBeTruthy();
-  });
-
   it("màn không phải cài đặt thì không có mục lục", () => {
     renderAt("/san-pham", [grant("catalog.read"), ...g], [...screens, ...set]);
     expect(screen.queryByRole("navigation", { name: "Mục lục cài đặt" })).toBeNull();
@@ -396,16 +372,21 @@ describe("thanh dưới điện thoại (HV11)", () => {
 });
 
 describe("ô tìm mọi thứ (HV9)", () => {
-  it("⌘K và Ctrl K mở hộp tìm ở mọi màn; gõ tên màn thấy liên kết tới màn; Esc đóng", async () => {
+  it("⌘K và Ctrl K mở hộp tìm ở mọi màn; gõ tên màn, Enter đi tới màn; Esc đóng", async () => {
     renderAt("/san-pham", [grant("catalog.read"), grant("inventory.read")]);
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(document, { key: "k", metaKey: true });
     const dlg = await screen.findByRole("dialog", { name: "Tìm mọi thứ" });
-    fireEvent.change(within(dlg).getByRole("searchbox"), { target: { value: "ton kho" } });
-    fireEvent.keyDown(within(dlg).getByRole("searchbox"), { key: "Enter" });
-    const hit = await within(dlg).findByRole("link", { name: "Tồn kho" });
-    expect(hit.getAttribute("href")).toBe("/kho/ton");
-    fireEvent.keyDown(document, { key: "Escape" });
+    const box = within(dlg).getByRole("combobox");
+    fireEvent.change(box, { target: { value: "ton kho" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await within(dlg).findByRole("option", { name: /Tồn kho/ })).toBeTruthy();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByRole("heading", { name: "Màn tồn" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    await screen.findByRole("dialog", { name: "Tìm mọi thứ" });
+    fireEvent.keyDown(document.activeElement ?? document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     expect(await screen.findByRole("dialog", { name: "Tìm mọi thứ" })).toBeTruthy();
@@ -421,9 +402,9 @@ describe("ô tìm mọi thứ (HV9)", () => {
 });
 
 describe("băng mất mạng", () => {
-  // App truyền <OfflineBanner /> vào băng của vỏ (shell/App.tsx).
+  // App truyền <Banner /> (gồm băng mất mạng, Task 719b) vào băng của vỏ (shell/App.tsx).
   it("máy mất mạng → băng Mất kết nối trên nội dung; có lại mạng thì tắt", () => {
-    renderAt("/san-pham", [grant("catalog.read")], screens, <OfflineBanner />);
+    renderAt("/san-pham", [grant("catalog.read")], screens, <Banner realtime={null} apiDown={false} />);
     expect(screen.queryByText(/Mất kết nối/)).toBeNull();
     act(() => {
       window.dispatchEvent(new Event("offline"));

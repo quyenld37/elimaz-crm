@@ -3,7 +3,7 @@
 // điện thoại có thanh dưới và "Thêm" mở menu đầy đủ). Menu theo quyền như trước (src/app/menu.ts: 14 mục, màn con của
 // mỗi mục); mục đang đứng có từ hai màn con thì hiện hàng tab con dưới thanh trên. Cài đặt giữ mục lục riêng bên trái.
 // Số việc chờ: màn khai `badge: <NavCount … />` trong route.tsx; vỏ vẽ ẩn các badge đó để nhận số (NavCountSink) rồi
-// cộng lên mục cha. Màn dựng từ khung mới (`khung: true`) chiếm trọn vùng nội dung; màn cũ nằm trong lề `.main` cũ.
+// cộng lên mục cha. Màn nào cũng chiếm trọn vùng nội dung (Task 719b: bộ cũ, lề `.main` và mục lục Cài đặt cũ đã bỏ).
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Link, useLocation } from "react-router";
 import type { Grant } from "../api";
@@ -14,7 +14,6 @@ import { cn } from "cn";
 import { MENU_ICON } from "./icons";
 import { NavCountSink } from "./NavCount";
 import { SearchPalette } from "./SearchPalette";
-import { SettingsToc } from "./SettingsHub";
 import { useAccount } from "./useAccount";
 import { useSystemAttention } from "./useSystemAttention";
 
@@ -74,7 +73,6 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
   const curKey = cur === undefined ? null : menuItemFor(cur);
   const account = useAccount(grants, userId);
   const attention = useSystemAttention(grants);
-  const settingsItems = items.find((i) => i.key === "settings")?.children ?? [];
 
   const total = (item: MenuItem) => {
     let n = 0;
@@ -128,7 +126,6 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
     };
   });
   const subActive = subs.find((c) => isCurrent(c, pathname, menuScreens))?.path;
-  const frame = curKey === "settings" && pathname !== SETTINGS_PATH && settingsItems.length > 0;
   const title = pathname === SETTINGS_PATH ? "Cài đặt" : (cur?.label ?? activeItem?.label ?? "ELIMAZ");
 
   // Badge của mọi màn con vẽ ẩn để nhận số (cả khi mục đó không đang mở).
@@ -178,19 +175,6 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
     </nav>
   );
 
-  const body = frame ? (
-    <div className="main">
-      <div className="settings-frame">
-        <SettingsToc items={settingsItems} pathname={pathname} attention={attention} />
-        <div className="settings-body">{children}</div>
-      </div>
-    </div>
-  ) : cur?.khung === true ? (
-    children
-  ) : (
-    <div className="main">{children}</div>
-  );
-
   return (
     <>
       <AppShell
@@ -207,7 +191,7 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
         banner={banner}
         phoneMenu={phoneMenu}
       >
-        {body}
+        {children}
       </AppShell>
       <div hidden>{countSinks}</div>
       <SearchPalette

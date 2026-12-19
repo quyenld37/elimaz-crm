@@ -5,8 +5,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { configDefaults, defineConfig } from "vitest/config";
-import { OLD_UI_TESTS } from "./qa/testCu.ts";
+import { defineConfig } from "vitest/config";
 
 const apiURL = process.env.CRM_API_URL ?? "http://127.0.0.1:4197";
 
@@ -30,8 +29,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}", "qa/**/*.test.ts"],
-    // Test vẽ giao diện bộ cũ không chạy (Task 720, danh sách và lý do ở qa/testCu.ts).
-    exclude: [...configDefaults.exclude, ...OLD_UI_TESTS],
     restoreMocks: true,
     setupFiles: ["src/test-setup.ts"],
     // Chốt chống treo của cả một test, rộng hơn hạn chờ 30 s của findBy*/waitFor (src/test-setup.ts).

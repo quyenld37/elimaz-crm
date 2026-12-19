@@ -1,9 +1,7 @@
 // Màn Khách: danh sách, hồ sơ, gộp (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Mockup
 // docs/mockups/m2/khach-danh-sach.html, khach-ho-so.html, khach-gop.html.
+import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { CustomerList } from "./CustomerList";
-import { CustomerProfile } from "./CustomerProfile";
-import { MergeView } from "./MergeView";
 
 export const screens: readonly ScreenRoute[] = [
   // Task 86 (M2-29). Mọi API đọc của màn cần customer.read; nút ghi hiện theo quyền riêng của từng việc.
@@ -14,7 +12,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     order: 10,
     also: ["/khach/:id", "/khach/:id/gop"],
-    element: <CustomerList />,
+    element: <DangLamLai />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order.
   {
@@ -24,7 +22,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     hidden: true,
     order: 900,
-    element: <CustomerProfile />,
+    element: <DangLamLai />,
   },
   {
     path: "/khach/:id/gop",
@@ -33,6 +31,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     hidden: true,
     order: 910,
-    element: <MergeView />,
+    element: <DangLamLai />,
   },
 ];

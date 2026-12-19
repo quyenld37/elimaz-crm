@@ -1,7 +1,7 @@
 // Trang "Hãng trên web" (nhóm Website; tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 208 (M5-25);
 // W15 (Task 645, ux-2911): trang riêng 2 cột, cùng API và cùng quyền với màn Kết nối vận chuyển.
+import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { WebCarriersPage } from "./WebCarriers";
 
 export const screens: readonly ScreenRoute[] = [
   // Đọc: listCarrierAccounts, getWebCarrierSettings (fulfillment.carrier_accounts.read), tên kho (inventory.read). Ghi
@@ -13,6 +13,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "fulfillment.carrier_accounts.read",
     alsoRequires: ["inventory.read"],
     order: 30,
-    element: <WebCarriersPage />,
+    element: <DangLamLai />,
   },
 ];

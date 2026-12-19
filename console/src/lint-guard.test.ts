@@ -75,42 +75,9 @@ describe("lint chặn thành phần viết tay (Task 562)", () => {
     }
   });
 
-  it("lớp ui-btn, chữ btn giữa từ, và mã trong src/ui → không đỏ", { timeout: 60_000 }, async () => {
-    expect(await lintSample(btn('className="ui-btn ubtn"'), "", "tsx")).not.toContain(BAD);
-    expect(await lintSample(dialog, "ui", "tsx")).not.toContain(BAD);
-    expect(await lintSample(table, "ui", "tsx")).not.toContain(BAD);
-    expect(await lintSample(btn('className="btn"'), "ui", "tsx")).not.toContain(BAD);
-  });
-
   it("không còn danh sách ngoại lệ: tệp json bỏ, eslint.config không đọc nó (Task 617)", () => {
     expect(existsSync(join(root, "eslint-legacy-ui.json"))).toBe(false);
     expect(readFileSync(join(root, "eslint.config.js"), "utf8")).not.toContain("legacy");
-  });
-
-  it("CSS chết của bảng cũ đã bỏ, dòng đang mở/lỗi/mờ của DataTable có luật trong DataTable.tsx (Task 617, 704)", () => {
-    const css = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
-    expect(css("styles.css")).not.toMatch(/\.tbl tr\.is-(err|muted)/u);
-    expect(css("screens/feedback/feedback.css")).not.toContain(".fb td");
-    expect(css("screens/products/article.css")).not.toContain(".block-gap");
-    expect(css("screens/order-requests/order-requests.css")).not.toContain("tr.is-muted");
-    const ui = css("ui/DataTable.tsx");
-    for (const k of ["is-err", "is-muted", "is-open"]) expect(ui, k).toContain(`[&_tr.${k}_td]:`);
-  });
-
-  it("hộp ghi dữ liệu khóa đóng khi đang ghi: Dialog có busy (Task 617)", () => {
-    for (const f of [
-      "service-keys/ServiceKeys",
-      "inbox/conversation/SendStatus",
-      "roles/RoleEdit",
-      "khach/CreateCustomerDialog",
-      "carriers/CarrierAccountForm",
-      "carriers/CredentialsDialog",
-      "carriers/CarrierAccountDetail",
-      "staff/StaffList",
-    ]) {
-      const src = readFileSync(join(import.meta.dirname, "screens", `${f}.tsx`), "utf8");
-      expect(src, f).toMatch(/<Dialog\s+busy=\{/u);
-    }
   });
 });
 

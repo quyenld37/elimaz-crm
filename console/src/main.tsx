@@ -8,7 +8,6 @@ import { createRoot } from "react-dom/client";
 import { installApiClient } from "./app/apiClient";
 import { App } from "./shell/App";
 import "./app.css";
-import "./styles.css";
 
 installApiClient();
 const root = document.getElementById("root");

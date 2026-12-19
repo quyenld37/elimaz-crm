@@ -13,7 +13,6 @@ import type {
   ReturnKind,
   ReturnStatus,
 } from "../../api";
-import { statusTone, type Tone } from "../../ui";
 
 /** 17 nhãn theo thứ tự thanh nhãn (orderview.Labels()). */
 export const LABEL_ORDER: readonly OrderLabel[] = [
@@ -115,9 +114,9 @@ function deriveCancelKind(reason: CancelReason | undefined, viaCarrier: boolean 
   return "customer";
 }
 
+/** Chữ trên chip trạng thái của dòng đơn; màu theo ORDER_HUE của khung (Task 719b: bỏ Tone của bộ cũ). */
 export interface RowChip {
   text: string;
-  tone: Tone;
 }
 
 /**
@@ -139,18 +138,18 @@ export function rowChip(o: {
 }): RowChip {
   if (o.label === "cancelled") {
     const kind = o.cancelKind ?? deriveCancelKind(o.cancelReason, o.cancelledViaCarrier);
-    return { text: CANCEL_KIND_TEXT[kind], tone: statusTone("order", "cancelled") };
+    return { text: CANCEL_KIND_TEXT[kind] };
   }
-  if (o.label === "new" && o.careBy !== undefined) return { text: "Đang xác nhận", tone: "current" };
+  if (o.label === "new" && o.careBy !== undefined) return { text: "Đang xác nhận" };
   // Task 693: ở tab Đóng gói chip nói việc còn phải làm (suy ra, không thêm trạng thái).
-  if (o.resendNeeded === true) return { text: "Cần gửi lại", tone: "attention" };
-  if (o.cancelPending === true && o.label !== "cancel_requested") return { text: "Chờ hãng hủy", tone: "attention" };
+  if (o.resendNeeded === true) return { text: "Cần gửi lại" };
+  if (o.cancelPending === true && o.label !== "cancel_requested") return { text: "Chờ hãng hủy" };
   if (o.label === "awaiting_pickup") {
-    if (o.packingStatus === "packed") return { text: "Đã đóng gói", tone: statusTone("order", "packed") };
-    if (o.labelPrinted === false) return { text: "Chưa in nhãn", tone: "attention" };
-    return { text: o.labelPrinted === true ? "Đã in nhãn" : "Chờ đóng gói", tone: statusTone("order", o.label) };
+    if (o.packingStatus === "packed") return { text: "Đã đóng gói" };
+    if (o.labelPrinted === false) return { text: "Chưa in nhãn" };
+    return { text: o.labelPrinted === true ? "Đã in nhãn" : "Chờ đóng gói" };
   }
-  return { text: LABEL_TEXT[o.label], tone: statusTone("order", o.label) };
+  return { text: LABEL_TEXT[o.label] };
 }
 
 export const STATUS_TEXT: Readonly<Record<OrderStatus, string>> = {

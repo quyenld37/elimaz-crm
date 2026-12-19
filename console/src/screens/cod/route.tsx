@@ -1,10 +1,7 @@
 // Màn Đối soát COD (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M3 Task 137; mockup
 // docs/mockups/m3/doi-soat-cod.html; nhóm menu "Tiền" (HV01). Đường dẫn theo Interfaces của kế hoạch.
+import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { DiscrepanciesPage } from "./DiscrepanciesPage";
-import { OverduePage } from "./OverduePage";
-import { StatementDetailPage } from "./StatementDetailPage";
-import { StatementsPage } from "./StatementsPage";
 
 export const screens: readonly ScreenRoute[] = [
   {
@@ -14,7 +11,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "cash.cod.read",
     also: ["/cod/statements/:id"],
     order: 10,
-    element: <StatementsPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/cod/discrepancies",
@@ -22,7 +19,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Tiền",
     permission: "cash.cod.read",
     order: 20,
-    element: <DiscrepanciesPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/cod/overdue",
@@ -30,7 +27,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Tiền",
     permission: "cash.cod.read",
     order: 30,
-    element: <OverduePage />,
+    element: <DangLamLai />,
   },
   // Trang ẩn: một bảng kê, order lớn để /cod/statements khớp trước.
   {
@@ -40,6 +37,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "cash.cod.read",
     hidden: true,
     order: 900,
-    element: <StatementDetailPage />,
+    element: <DangLamLai />,
   },
 ];

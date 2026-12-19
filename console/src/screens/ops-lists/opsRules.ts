@@ -1,7 +1,6 @@
 // Quy tắc thuần của các danh sách vận hành (kế hoạch M3 Task 135; mockup docs/mockups/m3/van-hanh.html): nhãn quá hạn,
 // giờ hạn gọi, kết quả cuộc gọi, câu của từng loại "Cần xem", nhãn hàng giữ quá hạn, liên kết gọi điện.
 import type { AgedReservation, CallbackTask } from "../../api";
-import { RETURNS_TAG } from "../khach/customerRules";
 
 /** Chủ đề realtime (máy chủ: fulfillment.TopicCallbackTask, TopicShipment); khóa truy vấn bắt đầu bằng chuỗi này. */
 export const CALLBACK_TOPIC = "callback_task.changed";
@@ -81,6 +80,9 @@ export function statsText(s: { delivered: number; returned: number; returnRateBp
 }
 
 /** Nhãn rủi ro: "Hay hoàn" (high), "Có hoàn" (watch), không có thì null. */
+// Chữ của thẻ "Hay hoàn" (khach/customerRules.ts đã xóa ở Task 719b cùng màn Khách cũ; task 724 làm lại Khách).
+const RETURNS_TAG = "Hay hoàn";
+
 export const riskChip = (risk: "none" | "watch" | "high"): string | null =>
   risk === "high" ? RETURNS_TAG : risk === "watch" ? "Có hoàn" : null;
 

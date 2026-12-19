@@ -148,25 +148,21 @@ describe("labels", () => {
     expect(rowChip({ label: "awaiting_discount_approval", careBy: by }).text).toBe("Chờ duyệt giảm giá");
     expect(rowChip({ label: "out_of_stock", careBy: by }).text).toBe("Chờ hàng");
     expect(rowChip({ label: "cancel_requested", cancelReason: "other" }).text).toBe("Đang yêu cầu hủy");
-    expect(rowChip({ label: "delivered" }).tone).toBe("success");
-    expect(rowChip({ label: "cancelled", cancelReason: "other" }).tone).toBe("off");
-    expect(rowChip({ label: "awaiting_discount_approval" }).tone).toBe("danger");
   });
 
   it("Task 693: chip theo việc của ô con Đóng gói — Cần gửi lại, Chưa in nhãn, Đã in nhãn, Đã đóng gói", () => {
-    expect(rowChip({ label: "confirmed", resendNeeded: true })).toEqual({ text: "Cần gửi lại", tone: "attention" });
+    expect(rowChip({ label: "confirmed", resendNeeded: true })).toEqual({ text: "Cần gửi lại" });
     expect(rowChip({ label: "packed", resendNeeded: true }).text).toBe("Cần gửi lại");
     expect(rowChip({ label: "confirmed", resendNeeded: false }).text).toBe("Đã xác nhận");
     expect(rowChip({ label: "awaiting_pickup", labelPrinted: false })).toEqual({
       text: "Chưa in nhãn",
-      tone: "attention",
     });
     expect(rowChip({ label: "awaiting_pickup", labelPrinted: true }).text).toBe("Đã in nhãn");
     expect(rowChip({ label: "awaiting_pickup", packingStatus: "packed", labelPrinted: false }).text).toBe(
       "Đã đóng gói",
     );
     expect(rowChip({ label: "awaiting_pickup" }).text).toBe("Chờ đóng gói");
-    expect(rowChip({ label: "confirmed", cancelPending: true })).toEqual({ text: "Chờ hãng hủy", tone: "attention" });
+    expect(rowChip({ label: "confirmed", cancelPending: true })).toEqual({ text: "Chờ hãng hủy" });
     expect(rowChip({ label: "cancel_requested", cancelPending: true }).text).toBe("Đang yêu cầu hủy");
     expect(Object.keys(PACK_STEP_TEXT)).toEqual(schemaEnum("OrderPackStep"));
     expect(PACK_STEP_TEXT).toEqual({ to_send: "Chưa gửi hãng", to_pack: "Chờ đóng gói", to_pickup: "Chờ SPX lấy" });
