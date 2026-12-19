@@ -16,6 +16,7 @@ import {
   type HardProfile,
   type ProfileName,
 } from "./hardData.ts";
+import { meGrants, patchSanPham } from "./fakeSanPham.ts";
 
 type Schema = Record<string, unknown>;
 
@@ -313,7 +314,10 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
       body: {
         userId: "0195f3b2-0000-7000-8000-000000000001",
         email: `qa@${QA_HOST}`,
-        grants: spec.permissions.map((permission) => ({ permission, scope: { type: "all", id: "" } })),
+        grants: meGrants(spec.permissions, profileName).map((permission) => ({
+          permission,
+          scope: { type: "all", id: "" },
+        })),
       },
     };
   }
@@ -332,7 +336,8 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
   for (const ch of `${method} ${pathname}`) h = Math.imul(h ^ (ch.codePointAt(0) ?? 0), 0x01000193) >>> 0;
   const serial = { n: ((h % 0xfffff) + 1) * 0x100000 };
   const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial };
-  return { status: op.status, body: gen(ctx, op.schema) };
+  // Dữ liệu khó riêng của từng module (bộ sinh theo schema không tạo được): Sản phẩm (Task 723).
+  return { status: op.status, body: patchSanPham(method, op.template, gen(ctx, op.schema), profileName) };
 }
 
 /** Trả API giả cho mọi yêu cầu /api, /health của trang; luồng realtime mở và im (không trả lời), như e2e/fixtures.ts. */

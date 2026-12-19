@@ -14,17 +14,26 @@ function body(r: { body: unknown }): Record<string, unknown> {
 }
 
 describe("fakeResponse", () => {
-  it("/api/v1/me: đủ mọi quyền của hợp đồng, phạm vi toàn shop, ở mọi hồ sơ (kể cả lỗi, không quyền)", () => {
-    for (const p of ["kho", "loi", "khong-quyen"] as const) {
+  it("/api/v1/me: đủ mọi quyền của hợp đồng, phạm vi toàn shop (kể cả lỗi); 'khong-quyen' thiếu quyền ghi Sản phẩm", () => {
+    const permsOf = (p: "kho" | "loi" | "khong-quyen") => {
       const r = fakeResponse(spec, "GET", "/api/v1/me", p);
       expect(r.status).toBe(200);
       const grants = body(r).grants;
       expect(Array.isArray(grants)).toBe(true);
-      const perms = Array.isArray(grants) ? grants.map((g: { permission: string }) => g.permission) : [];
+      return Array.isArray(grants) ? grants.map((g: { permission: string }) => g.permission) : [];
+    };
+    for (const p of ["kho", "loi"] as const) {
+      const perms = permsOf(p);
       expect(perms).toContain("catalog.read");
       expect(perms).toContain("identity.users.manage");
       expect(perms.length).toBe(spec.permissions.length);
     }
+    // Task 723 (điều phối 20/12): ca không quyền phải đúng nghĩa: nút Thêm, Nhập, Lưu của Sản phẩm ẩn hay khóa.
+    const none = permsOf("khong-quyen");
+    expect(none).toContain("catalog.read");
+    expect(none).not.toContain("catalog.manage");
+    expect(none).not.toContain("catalog.import");
+    expect(none.length).toBe(spec.permissions.length - 2);
   });
 
   it("danh sách: hồ sơ 'kho' trả 200 dòng, tên 120 ký tự không dấu cách, còn trang sau; 'rong' trả 0 dòng, hết trang", () => {

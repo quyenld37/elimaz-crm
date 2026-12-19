@@ -7,7 +7,7 @@
 // đây (vỡ của màn cũ không làm đỏ CI); ca của vỏ app chỉ soát phần vỏ (`onlyShell`).
 import type { Page, Route } from "@playwright/test";
 import { QA_HOST, routeFakeApi, type Spec } from "./fakeApi.ts";
-import type { ProfileName } from "./hardData.ts";
+import { HARD_NAME_60, type ProfileName } from "./hardData.ts";
 import { QA_ID } from "./routes.ts";
 
 export interface RealCase {
@@ -242,8 +242,75 @@ export const MODULES: Record<string, Module> = {
       "form-khong-quyen": { url: NEW_ORDER, profile: "khong-quyen" },
     },
   },
-  products: { task: 723, cases: {} },
-  imports: { task: 723, cases: {} }, // Nhập Excel
+  // Sản phẩm (Task 723, mẫu src/mau1812/ProductListScreen.tsx, ProductScreen.tsx): danh sách, form sửa và thêm ở khung
+  // phải, ngăn bài viết, thẻ Đã xóa, lọc thêm. Hồ sơ "tron" có dữ liệu khó riêng (qa/fakeSanPham.ts).
+  products: {
+    task: 723,
+    cases: {
+      ...states("/san-pham"),
+      "sp-mo": { url: `/san-pham?mo=${QA_ID}`, profile: "tron" },
+      "sp-mo-loi": { url: `/san-pham?mo=${QA_ID}`, profile: "loi" },
+      "sp-bien-the": {
+        url: `/san-pham?mo=${QA_ID}`,
+        profile: "tron",
+        steps: async (p) => {
+          // Lưới biến thể và khối Giá (Đặt cùng lúc) nằm dưới phần đầu form: cuộn tới khối Giá.
+          await p.getByText("Đặt cùng lúc", { exact: false }).locator("visible=true").first().scrollIntoViewIfNeeded();
+        },
+      },
+      "sp-moi": { url: "/san-pham?mo=moi", profile: "tron" },
+      "sp-da-xoa": { url: "/san-pham?tab=da-xoa", profile: "tron" },
+      "sp-luu-loi": {
+        url: "/san-pham?mo=moi",
+        profile: "tron",
+        steps: async (p) => {
+          // Form trống bấm Lưu: khối "Chưa lưu được: N lỗi cần sửa" và các ô tô đỏ.
+          await p
+            .locator("main")
+            .getByRole("button", { name: "Lưu", exact: true })
+            .locator("visible=true")
+            .first()
+            .click();
+          await p.getByRole("alert").first().waitFor();
+        },
+      },
+      "sp-bai-viet": {
+        url: `/san-pham?mo=${QA_ID}`,
+        profile: "tron",
+        steps: async (p) => {
+          await p
+            .locator("main")
+            .getByRole("button", { name: "Mở", exact: true })
+            .locator("visible=true")
+            .first()
+            .click();
+          await p.getByRole("dialog").waitFor();
+        },
+      },
+      "sp-loc": {
+        url: "/san-pham",
+        profile: "tron",
+        widths: [1280, 1512],
+        steps: async (p) => {
+          await p.getByRole("button", { name: /^Lọc thêm/u }).click();
+          await p.getByRole("dialog").waitFor();
+        },
+      },
+    },
+  },
+  // Nhập Excel (Task 723, mẫu bước 1 không có: dựng từ khung). Có ?id= là kết quả kiểm của một bản nhập.
+  imports: {
+    task: 723,
+    cases: {
+      "nx-dau": { url: "/nhap-excel", profile: "thuong" },
+      "nx-ket-qua": {
+        url: `/nhap-excel?id=${QA_ID}&tep=${encodeURIComponent(`${HARD_NAME_60}.xlsx`)}`,
+        profile: "tron",
+      },
+      "nx-loi": { url: `/nhap-excel?id=${QA_ID}`, profile: "loi" },
+      "nx-hop-le": { url: `/nhap-excel?id=${QA_ID}&tep=san-pham-thang-12.xlsx`, profile: "mot" },
+    },
+  },
   khach: { task: 724, cases: {} },
   feedback: { task: 724, cases: {} }, // Góp ý
   inbox: { task: 725, cases: {} },

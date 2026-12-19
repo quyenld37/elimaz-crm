@@ -1,9 +1,10 @@
 // Màn Sản phẩm (tự đăng ký, quy ước src/app/loadScreens.ts).
-import { DangLamLai } from "../../shell/DangLamLai";
+import { ProductList } from "./ProductList";
+import { ProductRedirect } from "./ProductRedirect";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
-  // Task 50: Sản phẩm — danh sách (mockup docs/mockups/m1/san-pham-danh-sach.html).
+  // Task 50: Sản phẩm — danh sách; Task 723: thêm, sửa, xem mẫu ngay trong màn này (khung phải, ?mo=).
   {
     path: "/san-pham",
     also: ["/san-pham/:id"],
@@ -11,10 +12,10 @@ export const screens: readonly ScreenRoute[] = [
     group: "Sản phẩm",
     permission: "catalog.read",
     order: 10,
-    element: <DangLamLai />,
+    element: <ProductList />,
   },
-  // Task 324: thêm mẫu ("/san-pham/moi") và sửa mẫu (mockup docs/mockups/m1/san-pham-sua.html). Xem cần catalog.read;
-  // không có catalog.manage thì biểu mẫu chỉ đọc.
+  // Task 324: thêm mẫu ("/san-pham/moi") và sửa mẫu; Task 723: đường cũ chuyển về danh sách mở khung phải. Xem cần
+  // catalog.read; không có catalog.manage thì biểu mẫu chỉ đọc.
   {
     path: "/san-pham/:id",
     label: "Sửa mẫu",
@@ -22,6 +23,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "catalog.read",
     hidden: true,
     order: 10,
-    element: <DangLamLai />,
+    element: <ProductRedirect />,
   },
 ];

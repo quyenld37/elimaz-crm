@@ -1,5 +1,5 @@
 // Màn Nhập Excel (tự đăng ký, quy ước src/app/loadScreens.ts).
-import { DangLamLai } from "../../shell/DangLamLai";
+import { ImportPage } from "./ImportPage";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -11,6 +11,6 @@ export const screens: readonly ScreenRoute[] = [
     group: "Sản phẩm",
     permission: "catalog.import",
     order: 30,
-    element: <DangLamLai />,
+    element: <ImportPage />,
   },
 ];
