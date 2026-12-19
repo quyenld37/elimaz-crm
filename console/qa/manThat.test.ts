@@ -97,7 +97,7 @@ describe("mọi đường màn thuộc một task (chủ shop 19/12, Task 721)",
       730, 730, 733,
     ]);
     expect([of("/ctv/cai-dat"), of("/warehouse/pack"), of("/warehouse/picking-list"), of("/don/moi")]).toEqual([
-      732, 719, 729, 722,
+      732, 719, 719, 722,
     ]);
   });
 

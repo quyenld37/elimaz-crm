@@ -154,6 +154,27 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   nội dung (py-24), không giữa chiều dọc; ô "21" trên thanh dưới điện thoại sát biểu tượng như 719a.
 - Soát ảnh lần 2 (ảnh 50478195543, ca vo-mo-rong): ĐẠT. Chủ shop OK ảnh 19/12: "OK, commit đi".
 
+## Module Đơn hàng, phần 1: danh sách, chi tiết, Đóng gói, Phiếu nhặt (19/12, đang làm)
+
+- **Mẫu phần 1 (khung1812 `man=don719`) ĐÃ CHỐT.** Chủ shop qua phiên điều phối 19/12: "t nhìn qua các giao diện module
+  đơn hàng oke hết rồi đấy, chạy xong thì chốt luôn giao diện và thực hiện code và đóng gói xong module đơn hàng giúp t
+  nhé". Lượt chạy b8fd0b12: do-vo 50484276556 xanh (57 ca khung, 6 ca vỏ, 0 lỗi), mau-giao-dien 50484276569 xanh.
+- Code theo mẫu: `/don` (OrderList), khung chi tiết `?mo=` (OrderPanel), `/don/:id` cũ chuyển sang `?mo=`
+  (OrderRedirect), Đóng gói `/warehouse/pack` chuyển sang menu Đơn hàng (giữ đường cũ cho liên kết đã có), Phiếu nhặt
+  hàng `/warehouse/picking-list`. G1 "Chờ hãng lấy" đã đổi ở `PACK_STEP_TEXT`.
+- Phần 2 (19/12, mẫu không vẽ nên theo kiểu Section của mẫu): khối Vận chuyển (`OrderShipping.tsx`: xem vận đơn,
+  Đồng bộ lại, In nhãn, Hủy vận đơn có lý do, Gửi hãng cho đơn đã xác nhận qua hộp gửi SPX của danh sách), Tiền đã thu
+  và Nghĩa vụ hoàn (`OrderMoney.tsx`), Phiếu trả và hộp Trả/đổi (`OrderReturns.tsx`: nhận hàng Tốt/Hỏng/Thiếu, hủy,
+  đóng phiếu, tạo phiếu trả hoặc đổi), Đơn trùng `/don/trung` (`OrderDuplicates.tsx`). Ca màn thật thêm `trung`,
+  `trung-rong`, `trung-dai`, `trung-loi`, `trung-khong-quyen`.
+- Sửa sau máy dò vỡ (do-vo 50488780169, 19/12):
+  - Chữ cố ý cắt (`Code cut`, `OneLine`, `Clamp`, nhãn trong `TagLine`) và nhãn "+N" (`MoreTag`, `FirstAndMore`) giữ `data-cat-chu`; xem đủ khi rê chuột, hoặc khi bấm, chạm (ô nổi Popover). Ô nổi chỉ mở khi chữ thật sự bị cắt; nhãn "+N" thì luôn mở. Chữ nằm trong nút, liên kết, mục menu, tab thì cú bấm vẫn thuộc về nút đó. Lý do: chủ shop không cho thứ gì chỉ hiện khi rê chuột.
+  - Số trên tab đang xem và tổng ở chân bảng không nhỏ hơn số dòng đã hiện. Lý do: số đếm (`countOrders`) và danh sách (`listOrders`) đọc riêng, mỗi cái 20 giây một lần, nên lệch nhịp; đơn mới vào giữa hai lần đọc sẽ ra "1–10 / 8 đơn".
+  - API giả (`qa/fakeApi.ts`): trường `total`/`count` bằng số dòng, và chỉ lớn hơn khi còn trang sau.
+- Nút "Sửa đơn", "Sửa" địa chỉ (trang sửa thuộc Task 722) và "Hướng dẫn" (chưa có trang hướng dẫn) của mẫu chưa vẽ:
+  chưa có trang đích thì không vẽ nút dẫn tới chỗ hỏng. Có trang thì thêm lại.
+  Đây là đổi hành vi so với bản cũ: ghi vào mục "khác bản cũ" của bộ ảnh cuối gửi chủ shop để chủ shop OK riêng (điều phối 19/12).
+
 ## 719d: ảnh gửi chủ shop chụp nét (19/12, commit riêng)
 
 - Chủ shop 19/12: "chụp ảnh chỗ các màn đơn hàng thì cũng phải nét giúp t nhé, t xem ảnh chụp sao ko thấy nét gì hết
@@ -209,6 +230,16 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   `vite.config.ts`; `docs/danh-muc-dung-chung.md` sinh lại (`make catalog`). Không đổi Go, OpenAPI, SQL.
 - Test sẽ chạy: `cd console && npx vitest run` (cả bộ), `npx tsc --noEmit`, `npx eslint .`; cổng kiểm của task trên
   GitHub (gồm so ảnh, máy dò vỡ).
+- Module Đơn (19/12): màn mới `screens/don/{OrderList,OrderPanel,OrderMoney,OrderReturns,OrderShipping,OrderDuplicates,
+  OrderRedirect,PackBulk,BulkShipDialog,StepBar}.tsx`; chuyển lại từ 41cddb47 (chỉ phần thuần): `don/{listRules,orderData,
+  donTestkit}`, `payments/{paymentRules,exchangeData}`, `shipping/{useShipment,quoteRules,parcelRules}`,
+  `warehouse/{warehouseRules,LabelBatchDialog,PickingListPrint}`. Đường màn: `/don`, `/don/:id` (chuyển về `/don?mo=`),
+  `/don/trung`, `/warehouse/pack`, `/warehouse/picking-list` (`route.tsx` của don, warehouse). Dùng chung: `shared/khung`
+  `useDevicePref` (pager), `DataTable.flash`, `print:hidden` trong `app-shell`, `Code cut` + `CutText` trong `cells`
+  (OneLine, Clamp, TagLine, MoreTag, FirstAndMore mở ô nổi khi bấm). QA: `qa/manThat.ts` (ca don-*), `qa/fakeApi.ts`
+  (`total`/`count` khớp số dòng). API ghi gọi qua client sinh, mỗi lần ghi một Idempotency-Key: confirm, pending, cancel,
+  update đơn, assign, ghi chú, gửi hãng, in nhãn, đóng gói, hủy vận đơn, đồng bộ, ghi phiếu thu, chi/miễn hoàn, tạo, nhận,
+  hủy, đóng phiếu trả, xử lý đơn trùng. Không đổi Go, OpenAPI, SQL.
 
 ## Tái dùng
 
@@ -221,6 +252,11 @@ dòng mô tả đầu trang có sẵn từ lúc đang tải.
   riêng: hàm `subscribeMedia` (theo dõi mốc matchMedia) chuyển ra `shared/media.ts` (vào danh mục qua `shared/index.ts`)
   cho khung `list-detail` và `InboxTopBar` cùng dùng (màn cũ không được nhập khung, luật `crm/khong-dung-bo-cu`, nên
   không đặt trong khung); test Đơn gom `pickCancelGroup`, test vỏ gom `callbacks(n)`. `jscpd` máy: 0 đoạn trùng.
+- Module Đơn: logic thuần lấy lại từ bộ cũ (41cddb47) thay vì viết mới: `returnRules`, `receiveRules`, `paymentRules`,
+  `shipmentRules`, `quoteRules`, `parcelRules`, `warehouseRules`. Màn vẽ bằng `shared/khung` + shadcn. jscpd báo 7 đoạn
+  trùng: 6 với mẫu `khung1812/DonMau.tsx` (mẫu đã chốt, sẽ bỏ khi xong bước 4) → bỏ mẫu khỏi jscpd như tiền lệ `mau1812`;
+  1 đoạn localStorage trùng Hộp chat → `useDevicePref`. Thêm 1 đoạn đọc lịch sử đơn → `useTimeline` (orderData). Máy: 0
+  đoạn trùng.
 
 ## Soát thiết kế
 
@@ -254,6 +290,17 @@ quyền…", "mục không có quyền thì ẩn khỏi thanh dưới…"); máy
 | Phần 1, 2: cổng kiểm của task (tĩnh, jscpd, test-guard, test gói đổi) | — | `scripts/agent/ci-task.sh` (từ xa) | lần 1 đỏ jscpd, test-guard (run 50355559948, đã sửa ở e131b0fa); lần 2 `CI-TASK XANH` run 50360724569 |
 | Phần 1, 2: ảnh chụp, máy dò vỡ trên GitHub | — | đẩy lên `ci/mau-1812` (điều phối) | 824a0a38: do-vo 50351066172, mau-giao-dien 50351066299 xanh; 75c3b638: do-vo 50355488313, mau-giao-dien 50355488275 xanh; gói ảnh 192 ảnh, không có ảnh lệch |
 | Phần 1: kiểu, lint | — | `npx tsc --noEmit`; `npx eslint .`; `npx prettier --check src` | 0 lỗi; eslint 0 lỗi (1 cảnh báo cũ ConversationList); prettier sạch |
+
+| Đơn: danh sách theo nhóm, chọn nhiều xác nhận gửi version, đọc lại dòng khi order.changed, 403, xác nhận trong khung → đơn kế, hủy đơn, đóng gói, số đếm về chậm không nhỏ hơn số dòng | `OrderList.test.tsx` (14 ca, thêm "đổi nhóm khi danh sách mới chưa về: mờ, khóa", "số đếm về mà không có nhóm đang xem", "máy chủ lỗi 500: không ghi đang tải, không ghi số 0") | `cd console && npx vitest run src/screens/don` | qua |
+| Đơn: ghi phiếu thu, quá hạn mức không gửi, ẩn khi thiếu quyền, miễn hoàn cần lý do, chi hoàn mặc định số còn lại | `OrderMoney.test.tsx` (5 ca) | như trên | qua |
+| Đơn: tạo phiếu trả gửi dòng + số lượng, chưa chọn dòng không gửi, đổi hàng cần order.create, nhận hàng khóa tới khi đủ số, hủy phiếu hỏi lại, thiếu quyền không có nút | `OrderReturns.test.tsx` (6 ca) | như trên | qua |
+| Đơn: hiện vận đơn, hủy vận đơn cần lý do, thiếu quyền không có nút, Gửi hãng khi đã xác nhận | `OrderShipping.test.tsx` (4 ca, có "hãng từ chối (409 giá cũ): báo lý do") | như trên | qua |
+| Đơn trùng: sản phẩm chung tô nền, Không trùng, hủy bên trái/phải gửi version, đơn đã gửi hãng, 409, thiếu quyền | `OrderDuplicates.test.tsx` (6 ca) | như trên | qua |
+| Chữ cắt, "+N": bấm, chạm xem đủ; chữ đủ thì cú bấm đi tiếp; trong nút thì thuộc về nút | `shared/khung/cells.test.tsx` (6 ca, có "trong dòng mở được: cú bấm mở dòng") | `npx vitest run src/shared/khung` | qua |
+| API giả: số đếm khớp số dòng | `qa/fakeApi.test.ts` "số đếm đơn khớp số dòng" | `npx vitest run qa` | qua |
+| Đơn: cả bộ | — | `npx tsc --noEmit`; `npx eslint .`; `npx vitest run`; `make jscpd`; `make catalog` | 0 lỗi; sạch; 107 tệp, 1078 test qua; 0 đoạn trùng; danh mục khớp |
+| Đơn: cổng kiểm task | — | `ci-task.sh` của task | XANH run 50488698656; sau sửa theo soat-anh: XANH run 50496474139; cây cuối (có ca OrderList mới, CutText trong dòng): XANH run 50504017403 |
+| Đơn: máy dò vỡ + ảnh màn thật | 57 ca khung + 30 ca màn thật | GitHub do-vo 50492423272, mau-giao-dien 50492423219 (SHA tạm 7a5eb678) | 0 lỗi, 0 lỗi JS, so-mau 0 lệch |
 
 ## Test bị xóa hoặc tắt
 
@@ -322,11 +369,20 @@ tiền, hook) nằm cạnh màn cũ, task làm lại module nên lấy lại khi
 
 ## Việc phát hiện thêm
 
+- Đơn phần 2: khối Vận chuyển chưa chuyển các việc ít dùng của bộ cũ: đổi địa chỉ qua hãng, ghi giao một phần, đảo
+  "Thành công", cập nhật trạng thái tay (vận đơn nhập mã tay/tự giao), "Khách hủy — yêu cầu hoàn", băng tin nhắn hoàn,
+  khung COD bốn ngăn, bảng so phí nhiều hãng. Mã cũ ở `git show 41cddb47:console/src/screens/shipping/`. Làm khi chủ
+  shop cần.
+
 - Phần 2: ô của màn cũ cao 40px (44px điện thoại), ô của khung 36px; mỗi hệ đồng đều trong nó, thống nhất khi màn cũ
   chuyển sang khung (bước 5).
 - Viền ô `--input` (#cbd3e3) trên nền trắng dưới mức tương phản 3:1 cho thành phần không phải chữ; đây là màu theme mới
   chủ shop đã chốt, cần chủ shop quyết nếu muốn đậm hơn.
 - `components/ui/*` đã sửa nền: chạy `npx shadcn add --overwrite` sẽ mất sửa đổi này.
+
+- Hộp Nhận hàng, Hủy phiếu trả giữ bản phiếu đọc lúc mở: gặp 409 `version_conflict` có câu báo nhưng bấm lại vẫn gửi
+  version cũ, phải đóng rồi mở lại (reviewer opus 19/12, không bắt buộc). Trường tiền tên đúng `total` trong API giả nhận
+  số dòng (chỉ ảnh QA).
 
 ## Reviewer
 
@@ -347,5 +403,14 @@ Phần 2, agent `reviewer` (Sonnet).
   chỉ đúng khi khóa truy vấn đổi).
 - Commit gộp đoạn trùng (đổi cấu trúc, sau ci-task đỏ jscpd): ĐẠT, hành vi giống hệt (mốc 1023px, 767px giữ nguyên; hàm
   đăng ký tạo một lần ở cấp module), test khẳng định cùng điều.
+
+Module Đơn (19/12), agent `reviewer` model opus (điều phối đòi opus cho phần nối nút thao tác đơn), 52 tệp đã stage.
+- Lượt 1: CẦN SỬA, 2 phát hiện. (1) Gửi hãng một đơn ở khối Vận chuyển mà hãng từ chối (409 `quote_stale`, 422, 5xx)
+  thì im lặng: `onDone` bỏ qua kết quả. Đã sửa: hộp đóng, khối ghi lý do (`role=alert`), "chưa rõ kết quả" dùng câu
+  `TEXT_UNSURE`; ca `OrderShipping.test` "hãng từ chối (409 giá cũ)" đỏ trên bản cũ. (2) Đổi nhóm khi danh sách mới chưa
+  về: bảng khung vẽ dòng của nhóm cũ như dữ liệu thật (bấm, chọn được). Đã sửa ở `DataTable`: khi `pager.busy` và đang
+  "ready" thì làm mờ, `inert`, `aria-busy`; ca `OrderList.test` "đổi nhóm khi danh sách mới chưa về" đỏ trên bản cũ.
+  Ghi chú không bắt buộc đã làm: "In nhãn" chỉ hiện khi có quyền của trang Đóng gói (`fulfillment.pack`,
+  `inventory.read`); chú thích `states()` trong `qa/manThat.ts` về đúng chỗ. Ghi chú để lại: xem "Việc phát hiện thêm".
 
 Kết luận: ĐẠT

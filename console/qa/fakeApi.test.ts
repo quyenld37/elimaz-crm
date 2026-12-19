@@ -39,6 +39,21 @@ describe("fakeResponse", () => {
     expect(empty.nextCursor ?? null).toBeNull();
   });
 
+  it("số đếm đơn khớp số dòng: không nhỏ hơn số dòng; lớn hơn chỉ khi còn trang sau", () => {
+    const counts = (p: "thuong" | "rong" | "tron" | "200") => {
+      const b = fakeResponse(spec, "GET", "/api/v1/orders/counts", p).body as {
+        total: number;
+        groups: { count: number }[];
+      };
+      return [b.total, ...b.groups.map((g) => g.count)];
+    };
+    expect(new Set(counts("thuong"))).toEqual(new Set([3]));
+    expect(new Set(counts("rong"))).toEqual(new Set([0]));
+    expect(Math.min(...counts("tron"))).toBeGreaterThanOrEqual(10);
+    expect(counts("tron")).toContain(99_999);
+    expect(Math.min(...counts("200"))).toBeGreaterThanOrEqual(200);
+  });
+
   it("đường có tham số khớp mẫu {id}; uuid, ngày giờ (date-time) đúng định dạng", () => {
     const r = fakeResponse(spec, "GET", "/api/v1/catalog/products/0195f3b2-0000-7000-8000-000000000a01", "thuong");
     expect(r.status).toBe(200);

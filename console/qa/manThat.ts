@@ -8,6 +8,7 @@
 import type { Page, Route } from "@playwright/test";
 import { QA_HOST, routeFakeApi, type Spec } from "./fakeApi.ts";
 import type { ProfileName } from "./hardData.ts";
+import { QA_ID } from "./routes.ts";
 
 export interface RealCase {
   /** Đường mở, kèm query (vd. /don?mo=<id>); tham số lấy QA_ID của qa/routes.ts. */
@@ -35,6 +36,20 @@ export const STATES = {
   loi: "loi",
   "khong-quyen": "khong-quyen",
 } as const satisfies Record<string, ProfileName>;
+
+/** Bấm dòng đầu của danh sách đơn, chờ khung chi tiết vẽ xong khối Sản phẩm. */
+async function openFirst(p: Page): Promise<void> {
+  // Bảng (máy tính) hoặc thẻ (dưới 1024px).
+  await p.locator("main tbody tr:visible, main ul > li:visible").first().click();
+  // Chỉ tìm trong main, chữ đang hiện: menu trái cũng có mục "Sản phẩm" (ẩn khi thu gọn).
+  const main = p.locator("main");
+  await main
+    .getByText(/^Đơn 1 \//u)
+    .locator("visible=true")
+    .first()
+    .waitFor();
+  await main.getByText("Sản phẩm", { exact: true }).locator("visible=true").first().waitFor();
+}
 
 /** Mọi trạng thái chuẩn của một màn ở đường `url` (khóa là tên trạng thái của STATES). */
 export function states(url: string): Record<string, RealCase> {
@@ -108,8 +123,50 @@ export const MODULES: Record<string, Module> = {
   },
   shell: { task: 735, cases: {} }, // /cai-dat (trang Tất cả cài đặt)
   // Đợt 1
-  don: { task: 719, cases: {} },
-  warehouse: { task: 729, routeTasks: { "/warehouse/pack": 719 }, cases: {} }, // Đóng gói về Đơn → tab Đóng gói
+  // Đơn hàng (Task 719, mẫu chốt 19/12): danh sách, khung chi tiết, chọn nhiều, trang Đóng gói (đường /warehouse/pack,
+  // code ở src/screens/don nên ca nằm ở đây), Phiếu nhặt hàng.
+  don: {
+    task: 719,
+    cases: {
+      ...states("/don"),
+      chon: {
+        url: "/don",
+        profile: "thuong",
+        steps: async (p) => {
+          // Ô đầu là "Chọn cả trang này"; chọn hai dòng đầu.
+          const boxes = p.getByRole("checkbox", { name: /^Chọn / });
+          await boxes.nth(1).check();
+          await boxes.nth(2).check();
+          await p.getByRole("region", { name: "Thao tác hàng loạt" }).waitFor();
+        },
+      },
+      "loc-mo": {
+        url: "/don",
+        profile: "thuong",
+        steps: async (p) => {
+          await p.getByRole("button", { name: /^Thêm lọc/ }).click();
+          await p.getByRole("dialog").waitFor();
+        },
+      },
+      // Mở đơn bằng bấm dòng đầu (như nhân viên): khung biết vị trí "Đơn 1 / n" và nút lên, xuống như mẫu. Ca lỗi, không
+      // quyền thì danh sách không có dòng, mở thẳng bằng ?mo=.
+      mo: { url: "/don", profile: "thuong", steps: openFirst },
+      "mo-kho": { url: "/don", profile: "tron", steps: openFirst },
+      "mo-loi": { url: `/don?mo=${QA_ID}`, profile: "loi" },
+      "mo-khong-quyen": { url: `/don?mo=${QA_ID}`, profile: "khong-quyen" },
+      "dong-goi": { url: "/warehouse/pack", profile: "thuong" },
+      "dong-goi-rong": { url: "/warehouse/pack", profile: "rong" },
+      "dong-goi-nhieu": { url: "/warehouse/pack", profile: "200" },
+      "phieu-nhat": { url: `/warehouse/picking-list?shipmentIds=${QA_ID}`, profile: "thuong" },
+      "phieu-nhat-rong": { url: "/warehouse/picking-list", profile: "thuong" },
+      trung: { url: "/don/trung", profile: "thuong" },
+      "trung-rong": { url: "/don/trung", profile: "rong" },
+      "trung-dai": { url: "/don/trung", profile: "tron" },
+      "trung-loi": { url: "/don/trung", profile: "loi" },
+      "trung-khong-quyen": { url: "/don/trung", profile: "khong-quyen" },
+    },
+  },
+  warehouse: { task: 729, routeTasks: { "/warehouse/pack": 719, "/warehouse/picking-list": 719 }, cases: {} }, // Đóng gói về Đơn → tab Đóng gói
   "len-don": { task: 722, cases: {} },
   products: { task: 723, cases: {} },
   imports: { task: 723, cases: {} }, // Nhập Excel
@@ -176,6 +233,9 @@ const PNG = Buffer.from(
 );
 /** Không còn yêu cầu API mới trong chừng này thì coi như màn đã vẽ xong; tối đa MAX_WAIT_MS. */
 const QUIET_MS = 600;
+/** Hồ sơ "loi": màn thử lại lỗi 5xx hai lần, cách 1 giây rồi 2 giây (app/queryClient shouldRetry, nhịp mặc định của
+ *  TanStack Query); chờ im lâu hơn nhịp đó để chụp đúng trạng thái lỗi, không chụp lúc đang thử lại. */
+const QUIET_ERROR_MS = 2_500;
 const MAX_WAIT_MS = 10_000;
 
 /**
@@ -197,7 +257,8 @@ export async function openRealCase(page: Page, base: string, spec: Spec, c: Real
   await page.goto(`${base}${c.url}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   await page.locator("main").first().waitFor({ timeout: 60_000 });
   const start = Date.now();
-  while (Date.now() - start < MAX_WAIT_MS && !(hits.n > 0 && Date.now() - hits.last >= QUIET_MS)) {
+  const quiet = c.profile === "loi" ? QUIET_ERROR_MS : QUIET_MS;
+  while (Date.now() - start < MAX_WAIT_MS && !(hits.n > 0 && Date.now() - hits.last >= quiet)) {
     await page.waitForTimeout(100);
   }
   await page.evaluate(() => document.fonts.ready.then(() => undefined));

@@ -27,6 +27,26 @@ function readSize(screen: string): PageSize {
   }
 }
 
+/** Một giá trị nhớ trên máy (localStorage); trình duyệt chặn lưu thì chỉ nhớ trong lần mở này. "" khi chưa có. */
+export function useDevicePref(key: string) {
+  const [v, setV] = useState(() => {
+    try {
+      return window.localStorage.getItem(key) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const set = (x: string) => {
+    setV(x);
+    try {
+      window.localStorage.setItem(key, x);
+    } catch {
+      // Trình duyệt chặn lưu: vẫn đổi cho lần xem này.
+    }
+  };
+  return [v, set] as const;
+}
+
 /** Số dòng mỗi trang của một màn, nhớ trên máy (localStorage `crm.soDong.<màn>`). */
 export function usePageSize(screen: string) {
   const [size, setSize] = useState<PageSize>(() => readSize(screen));
@@ -56,6 +76,8 @@ export interface PagerProps {
   onPageSize: (size: PageSize) => void;
   /** Đang tải trang khác: khóa nút. */
   busy?: boolean;
+  /** Không đọc được danh sách: không ghi số dòng. */
+  failed?: boolean;
   className?: string;
 }
 
@@ -83,7 +105,7 @@ export function Pager(p: PagerProps) {
       className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground", className)}
     >
       <span className="font-mono whitespace-nowrap tabular-nums" aria-live="polite">
-        {busy ? "Đang tải…" : rangeText(p)}
+        {p.failed === true ? "Chưa có số liệu" : busy ? "Đang tải…" : rangeText(p)}
       </span>
       <div className="ml-auto flex items-center gap-2">
         <Select

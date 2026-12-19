@@ -165,7 +165,7 @@ describe("labels", () => {
     expect(rowChip({ label: "confirmed", cancelPending: true })).toEqual({ text: "Chờ hãng hủy" });
     expect(rowChip({ label: "cancel_requested", cancelPending: true }).text).toBe("Đang yêu cầu hủy");
     expect(Object.keys(PACK_STEP_TEXT)).toEqual(schemaEnum("OrderPackStep"));
-    expect(PACK_STEP_TEXT).toEqual({ to_send: "Chưa gửi hãng", to_pack: "Chờ đóng gói", to_pickup: "Chờ SPX lấy" });
+    expect(PACK_STEP_TEXT).toEqual({ to_send: "Chưa gửi hãng", to_pack: "Chờ đóng gói", to_pickup: "Chờ hãng lấy" });
   });
 
   it("mọi giá trị của OrderStatus, PendingReason, CancelReason, ReturnKind, ReturnStatus, tình trạng nhận có chữ", () => {

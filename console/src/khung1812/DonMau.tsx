@@ -4,7 +4,7 @@
 // Tham số: man=don719 · nhom=confirm|pack|ship|done|returns|cancel|all · tt=thuong|rong|mot|sau|loi|403|tai ·
 // chon=1 (chọn nhiều) · loc=1 (lọc đang bật) · mo=<id> · ct=tai|loi · luu=dang|loi · quyen=thieu.
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, CircleHelp, ListFilter, MoreHorizontal, Plus, Search, X } from "lucide-react";
+import { ChevronDown, CircleHelp, ListFilter, MoreHorizontal, Plus, Search, X } from "lucide-react";
 import type { OrderLabel } from "../api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -23,13 +23,13 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
 import { GROUP_TEXT, LABEL_TEXT, PACK_STEP_TEXT } from "../screens/don/labels";
+import { StepBar } from "../screens/don/StepBar";
 import {
   BulkBar,
   Clamp,
@@ -38,6 +38,7 @@ import {
   ErrorBlock,
   FilterBar,
   ListDetail,
+  LoadingLines,
   LongText,
   Money,
   Num,
@@ -617,7 +618,7 @@ export function DonMau({ nhom, tt, chon, loc, ct, luu, quyen }: DonMauParams) {
       )}
       detail={(id, r) =>
         ct === "tai" ? (
-          <DetailLoading />
+          <LoadingLines className="p-5" />
         ) : ct === "loi" || r === undefined ? (
           <ErrorBlock what={`đơn ${id}`} requestId="b21c-0e44" onRetry={() => undefined} />
         ) : (
@@ -714,74 +715,7 @@ function OrderCard({ r, check }: { r: Row; check: ReactNode }) {
   );
 }
 
-function DetailLoading() {
-  return (
-    <div className="flex flex-col gap-4 p-5" aria-busy="true" aria-label="Đang tải đơn">
-      <Skeleton className="h-7 w-64" />
-      <Skeleton className="h-10 w-full" />
-      <Skeleton className="h-40 w-full" />
-      <Skeleton className="h-24 w-full" />
-    </div>
-  );
-}
-
 /** Bước của đơn (C1); "Duyệt giảm giá" chỉ có khi đơn chờ duyệt. Đơn hủy, đang yêu cầu hủy, đã hoàn: không có thanh. */
-function steps(r: Row): { names: string[]; at: number } | null {
-  if (r.label === "cancelled" || r.label === "cancel_requested" || r.label === "returned") return null;
-  const approval = r.label === "awaiting_discount_approval";
-  const names = ["Tạo đơn", ...(approval ? ["Duyệt giảm giá"] : []), "Xác nhận", "Gửi hãng", "Giao xong"];
-  const before: OrderLabel[] = ["draft", "new", "awaiting_customer", "out_of_stock", "awaiting_discount_approval"];
-  const ship: OrderLabel[] = ["confirmed", "packing", "packed", "sending", "awaiting_pickup"];
-  const at = before.includes(r.label)
-    ? 1
-    : ship.includes(r.label)
-      ? names.length - 2
-      : r.label === "delivered"
-        ? names.length
-        : names.length - 1;
-  return { names, at };
-}
-
-function StepBar({ r }: { r: Row }) {
-  const s = steps(r);
-  if (s === null) return null;
-  return (
-    <ol aria-label="Tiến trình đơn" className="flex min-w-0 items-center gap-2 text-sm">
-      {s.names.map((n, i) => {
-        const done = i < s.at;
-        const now = i === s.at;
-        return (
-          <li
-            key={n}
-            className={cn(
-              "flex min-w-0 items-center gap-2",
-              i < s.names.length - 1 && "flex-1",
-              now && "shrink-0 basis-auto",
-            )}
-            aria-current={now ? "step" : undefined}
-          >
-            <span
-              className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium",
-                done && "border-primary bg-primary text-primary-foreground",
-                now && "border-primary text-primary",
-                !done && !now && "text-muted-foreground",
-              )}
-            >
-              {done ? <Check className="size-3.5" /> : i + 1}
-            </span>
-            {/* Khung hẹp (điện thoại): chỉ ghi tên bước đang làm, bước khác chỉ còn số. */}
-            <OneLine text={n} className={cn(now ? "font-medium" : "text-muted-foreground @max-lg:sr-only")} />
-            {i < s.names.length - 1 && (
-              <span className={cn("h-px min-w-3 flex-1", done ? "bg-primary" : "bg-border")} />
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /** Nút chính theo bước (C1). */
 function primaryText(r: Row): string | null {
   if (r.label === "awaiting_discount_approval") return "Duyệt giảm giá và xác nhận";
@@ -845,7 +779,7 @@ function OrderDetail({
         {!canWrite && <p className="text-sm text-muted-foreground">Cần quyền xác nhận đơn</p>}
         {blocked !== null && canWrite && <p className="text-sm text-muted-foreground">{blocked}</p>}
       </div>
-      <StepBar r={r} />
+      <StepBar label={r.label} />
       {r.label === "awaiting_discount_approval" && (
         <Alert className="border-st-amber-line bg-st-amber-bg text-st-amber-fg">
           <AlertDescription className="text-st-amber-fg">

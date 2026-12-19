@@ -44,7 +44,7 @@ export type { ListDetailProps } from "./list-detail";
 /** Đầu màn, hàng bộ lọc tự xuống hàng, khối có tiêu đề trong chi tiết. */
 export { FilterBar, PageHeader, Section } from "./page-header";
 /** Thanh phân trang chung: 25/50/100 dòng (mặc định 50), nhớ theo màn. */
-export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, usePageSize } from "./pager";
+export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, useDevicePref, usePageSize } from "./pager";
 export type { PageSize, PagerProps } from "./pager";
 /** Khối trống, lỗi (Thử lại, mã yêu cầu), không quyền, đang tải, đang lưu. */
 export { EmptyBlock, ErrorBlock, ForbiddenBlock, LoadingLines, Saving } from "./states";

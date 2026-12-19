@@ -225,7 +225,7 @@ function Rail({ nav, active, user, subActive }: Pick<AppShellProps, "nav" | "act
   return (
     <Sidebar
       collapsible="icon"
-      className="border-sidebar-border *:data-[slot=sidebar-inner]:bg-linear-to-b/srgb *:data-[slot=sidebar-inner]:from-rail-from *:data-[slot=sidebar-inner]:to-rail-to"
+      className="border-sidebar-border print:hidden *:data-[slot=sidebar-inner]:bg-linear-to-b/srgb *:data-[slot=sidebar-inner]:from-rail-from *:data-[slot=sidebar-inner]:to-rail-to"
     >
       <SidebarHeader className="flex-row items-center gap-2 px-4 pt-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
         <span className="grid size-8 shrink-0 place-items-center rounded-md bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
@@ -286,7 +286,7 @@ function RailToggle() {
 
 function TopBar({ status, onSearch }: { status?: ReactNode; onSearch?: () => void }) {
   return (
-    <header className="z-20 hidden h-14 shrink-0 items-center gap-3 border-b bg-background/95 pr-6 pl-3 backdrop-blur md:flex">
+    <header className="z-20 hidden h-14 print:hidden shrink-0 items-center gap-3 border-b bg-background/95 pr-6 pl-3 backdrop-blur md:flex">
       <RailToggle />
       <button
         type="button"
@@ -309,7 +309,7 @@ function PhoneTop({ title, onSearch }: { title: string; onSearch?: () => void })
   return (
     <header
       data-shell="phone-top"
-      className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b bg-sidebar bg-linear-to-b/srgb from-rail-from to-rail-to px-3 text-sidebar-accent-foreground md:hidden"
+      className="sticky top-0 z-30 flex h-12 items-center print:hidden gap-2 border-b bg-sidebar bg-linear-to-b/srgb from-rail-from to-rail-to px-3 text-sidebar-accent-foreground md:hidden"
     >
       <span className="grid size-7 shrink-0 place-items-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
         E
@@ -347,7 +347,7 @@ function PhoneNav({
     <nav
       aria-label="Menu dưới"
       data-shell="phone-nav"
-      className="fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-5 border-t bg-background md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-5 border-t bg-background md:hidden print:hidden"
     >
       {items.map((it) => {
         const on = it.key === active;

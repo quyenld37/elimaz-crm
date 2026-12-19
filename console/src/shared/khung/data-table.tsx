@@ -60,6 +60,8 @@ export interface DataTableProps<T> {
   requestId?: string;
   /** Chữ "Chọn đơn DH…" cho ô chọn của một dòng. */
   rowLabel?: (r: T) => string;
+  /** Dòng vừa đổi ở chỗ khác (đọc lại tự động): tô nền vàng nhạt một lúc để người xem thấy. */
+  flash?: ReadonlySet<string>;
 }
 
 export function DataTable<T>(p: DataTableProps<T>) {
@@ -94,6 +96,8 @@ export function DataTable<T>(p: DataTableProps<T>) {
       <EmptyBlock title={p.empty?.title ?? `Chưa có ${noun} nào`} text={p.empty?.text} action={p.empty?.action} />
     ) : null;
 
+  // Đang tải trang hay nhóm khác, dòng trên màn là bản cũ: làm mờ và khóa (không bấm, không chọn) tới khi bản mới về.
+  const stale = state === "ready" && p.pager.busy === true;
   const pager = (
     <Pager
       {...p.pager}
@@ -101,6 +105,8 @@ export function DataTable<T>(p: DataTableProps<T>) {
       rowsOnPage={state === "ready" ? rows.length : 0}
       hasNext={state === "ready" && p.pager.hasNext}
       busy={state === "loading" || p.pager.busy}
+      // Lỗi, không quyền: không có số để đếm, không ghi "0 dòng" như danh sách rỗng.
+      failed={state === "error" || state === "forbidden"}
     />
   );
 
@@ -108,7 +114,7 @@ export function DataTable<T>(p: DataTableProps<T>) {
     return (
       <div className="flex min-w-0 flex-col gap-2">
         {block ?? (
-          <ul className="flex flex-col gap-2">
+          <ul className={cn("flex flex-col gap-2", stale && "opacity-50")} inert={stale} aria-busy={stale}>
             {rows.map((r) => {
               const id = rowId(r);
               const check =
@@ -137,7 +143,14 @@ export function DataTable<T>(p: DataTableProps<T>) {
   return (
     <div data-slot="data-table" className="flex min-h-0 min-w-0 flex-col gap-3 lg:shrink!">
       {/* Bảng cuộn bên trong (cả ngang khi chật), đầu cột dính; thanh phân trang luôn ngay dưới. */}
-      <div className="min-h-0 min-w-0 overflow-auto border-y bg-card [&>[data-slot=table-container]]:overflow-visible">
+      <div
+        className={cn(
+          "min-h-0 min-w-0 overflow-auto border-y bg-card [&>[data-slot=table-container]]:overflow-visible",
+          stale && "opacity-50",
+        )}
+        inert={stale}
+        aria-busy={stale}
+      >
         <Table className="table-fixed">
           <TableHeader className="sticky top-0 z-10 bg-card">
             {/* Đầu bảng thấp hơn dòng, nền xám trên thân bảng trắng, chữ nhỏ xám: nhìn là biết tên cột (chủ shop 18/12). */}
@@ -183,7 +196,12 @@ export function DataTable<T>(p: DataTableProps<T>) {
                     <TableRow
                       data-state={on ? "selected" : undefined}
                       data-active={active === id ? "" : undefined}
-                      className={cn("h-row", active === id && "bg-primary-soft")}
+                      data-flash={p.flash?.has(id) === true ? "" : undefined}
+                      className={cn(
+                        "h-row transition-colors",
+                        p.flash?.has(id) === true && "bg-st-amber-bg",
+                        active === id && "bg-primary-soft",
+                      )}
                     >
                       {selection !== undefined && (
                         <TableCell className={cn("py-0 pl-3", columns[0]?.pin === "left" && cn(PIN_CELL, "left-0"))}>

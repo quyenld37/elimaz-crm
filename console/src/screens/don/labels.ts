@@ -69,7 +69,7 @@ export const GROUP_TEXT: Readonly<Record<OrderGroupKey, string>> = {
 export const PACK_STEP_TEXT: Readonly<Record<OrderPackStep, string>> = {
   to_send: "Chưa gửi hãng",
   to_pack: "Chờ đóng gói",
-  to_pickup: "Chờ SPX lấy",
+  to_pickup: "Chờ hãng lấy", // chủ shop 19/12 (G1)
 };
 export const PACK_STEPS: readonly OrderPackStep[] = ["to_send", "to_pack", "to_pickup"];
 

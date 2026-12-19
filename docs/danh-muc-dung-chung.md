@@ -1594,7 +1594,7 @@ export type { BulkChange, BulkItem, BulkPreviewProps, BulkResultProps, BulkSkip,
 export { ActiveRow, BulkBar, ListDetail, NEW_ID, OpenRow, RowOpen, useIsNarrow, useOpenParam } from "./list-detail"; // Khung danh sách – chi tiết trong một trang: ?mo=, ↑ ↓, Esc, hỏi Lưu · Bỏ · Ở lại, điện thoại phủ kín màn.
 export type { ListDetailProps } from "./list-detail";
 export { FilterBar, PageHeader, Section } from "./page-header"; // Đầu màn, hàng bộ lọc tự xuống hàng, khối có tiêu đề trong chi tiết.
-export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, usePageSize } from "./pager"; // Thanh phân trang chung: 25/50/100 dòng (mặc định 50), nhớ theo màn.
+export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, useDevicePref, usePageSize } from "./pager"; // Thanh phân trang chung: 25/50/100 dòng (mặc định 50), nhớ theo màn.
 export type { PageSize, PagerProps } from "./pager";
 export { EmptyBlock, ErrorBlock, ForbiddenBlock, LoadingLines, Saving } from "./states"; // Khối trống, lỗi (Thử lại, mã yêu cầu), không quyền, đang tải, đang lưu.
 export { HUES, ORDER_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái: Badge shadcn, 8 sắc Radix, bảng trạng thái → sắc của đơn và vận đơn.
