@@ -76,6 +76,13 @@ const browser = await chromium.launch();
 const rows: Row[] = [];
 const errors: string[] = [];
 const shots: string[] = [];
+const crashes: string[] = [];
+
+/** console.error của trang là lỗi JS (vd React "two children with the same key"), trừ dòng trình duyệt tự ghi khi API
+ *  giả trả lỗi hay chặn origin khác (ca lỗi, ca tải cố ý). Mỗi ca × bề ngang ghi mỗi câu một lần. */
+function consoleError(text: string): boolean {
+  return !text.startsWith("Failed to load resource");
+}
 
 /** Mở một ca ở một bề ngang, soát, khoanh đỏ chỗ vỡ; `shot` thì chụp thêm ảnh duyệt (khung nhìn) vào anh/. */
 async function check(name: string, width: number, open: (p: Page) => Promise<void>, shot: boolean) {
@@ -87,30 +94,55 @@ async function check(name: string, width: number, open: (p: Page) => Promise<voi
     ...(phone ? { hasTouch: true, isMobile: true } : {}),
   });
   const page = await ctx.newPage();
-  page.on("pageerror", (e) => errors.push(`${name} ${String(width)}: ${e.message}`));
-  await open(page);
-  if (shot) {
-    const file = `${name}-${String(width)}.png`;
-    await page.screenshot({ path: join(out, "anh", file) });
-    shots.push(file);
+  const seen = new Set<string>();
+  const jsError = (text: string) => {
+    const t = text.replace(/\s+/g, " ").slice(0, 200);
+    if (seen.has(t)) return;
+    seen.add(t);
+    errors.push(`${name} ${String(width)}: ${t}`);
+  };
+  page.on("pageerror", (e) => {
+    jsError(e.message);
+  });
+  page.on("console", (m) => {
+    if (m.type() === "error" && consoleError(m.text())) jsError(m.text());
+  });
+  try {
+    await audit();
+  } catch (e) {
+    // Ca sập (nút bị khóa, chờ quá giờ) ghi lại rồi chạy tiếp, không mất các ca sau trên cùng máy.
+    crashes.push(`${name} ${String(width)}: ${(e instanceof Error ? e.message : String(e)).split("\n")[0] ?? ""}`);
+    process.stdout.write(`${name} ${String(width)}: ca sập\n`);
+  } finally {
+    await ctx.close();
   }
-  const found = [
-    ...(await runAudit(page, { mark: true, cutMarks: true })),
-    ...(await scrollEnd(page).then(() => runAudit(page, { mark: true, phase: "bottom" }))),
-  ];
-  const kinds = phone ? PHONE_KINDS : DESKTOP_KINDS;
-  const mine = found.filter((f) => !NOT_BREAKAGE.includes(f.kind));
-  for (const f of mine) rows.push({ page: name, width, fail: kinds.includes(f.kind), f });
-  if (mine.some((f) => kinds.includes(f.kind))) {
-    // Khoanh đỏ mọi chỗ bị báo, cuộn tới chỗ đầu tiên (máy tính cuộn trong khung nội dung, ảnh cả trang không đủ).
-    await page.addStyleTag({ content: MARK_CSS });
-    await page.evaluate(() => {
-      document.querySelector("[data-qa-vo]")?.scrollIntoView({ block: "center" });
-    });
-    await page.screenshot({ path: join(out, `vo-${name}-${String(width)}.png`) });
+
+  async function audit() {
+    await open(page);
+    if (shot) {
+      const file = `${name}-${String(width)}.png`;
+      await page.screenshot({ path: join(out, "anh", file) });
+      shots.push(file);
+    }
+    const found = [
+      ...(await runAudit(page, { mark: true, cutMarks: true })),
+      ...(await scrollEnd(page).then(() => runAudit(page, { mark: true, phase: "bottom" }))),
+    ];
+    const kinds = phone ? PHONE_KINDS : DESKTOP_KINDS;
+    const mine = found.filter((f) => !NOT_BREAKAGE.includes(f.kind));
+    for (const f of mine) rows.push({ page: name, width, fail: kinds.includes(f.kind), f });
+    if (mine.some((f) => kinds.includes(f.kind))) {
+      // Khoanh đỏ mọi chỗ bị báo, cuộn tới chỗ đầu tiên (máy tính cuộn trong khung nội dung, ảnh cả trang không đủ).
+      await page.addStyleTag({ content: MARK_CSS });
+      await page.evaluate(() => {
+        document.querySelector("[data-qa-vo]")?.scrollIntoView({ block: "center" });
+      });
+      await page.screenshot({ path: join(out, `vo-${name}-${String(width)}.png`) });
+    }
+    process.stdout.write(
+      `${name} ${String(width)}: ${String(mine.filter((f) => kinds.includes(f.kind)).length)} lỗi\n`,
+    );
   }
-  process.stdout.write(`${name} ${String(width)}: ${String(mine.filter((f) => kinds.includes(f.kind)).length)} lỗi\n`);
-  await ctx.close();
 }
 
 // Task 719c: chỉ chạy ca bị ảnh hưởng (qa/chonCa.ts ghi QA_CHON); không có tệp chọn thì chạy đủ.
@@ -157,7 +189,7 @@ const report = [
   "",
   shards > 1 ? `Máy ${String(shard + 1)}/${String(shards)}: ${String(runs.length)} lượt (ca × bề ngang).` : "",
   "",
-  `${String(khungCases.length)} ca khung × ${String(DESKTOP.length + 1)} bề ngang; ${String(real.length)} ca màn thật (${[...new Set(real.map((c) => c.module))].join(", ")}). Lỗi: ${String(fails.length)}. Lỗi JS: ${String(errors.length)}.`,
+  `${String(khungCases.length)} ca khung × ${String(DESKTOP.length + 1)} bề ngang; ${String(real.length)} ca màn thật (${[...new Set(real.map((c) => c.module))].join(", ")}). Lỗi: ${String(fails.length)}. Ca sập: ${String(crashes.length)}. Lỗi JS: ${String(errors.length)}.`,
   "",
   `Ảnh màn thật (anh/, ${String(shots.length)} ảnh): ${shots.join(", ")}`,
   "",
@@ -166,6 +198,10 @@ const report = [
   "| Ca | Rộng | Loại | Chỗ | Chi tiết |",
   "|---|---|---|---|---|",
   ...fails.map(line),
+  "",
+  "## Ca sập (làm đỏ: không mở được ca, các ca khác vẫn chạy)",
+  "",
+  ...crashes.map((c) => `- ${c}`),
   "",
   "## Soát (không làm đỏ: luật chỉ áp ở máy tính, ghi để xem)",
   "",
@@ -179,4 +215,4 @@ const report = [
   "",
 ].join("\n");
 writeReport(out, report);
-process.exit(fails.length > 0 || errors.length > 0 ? 1 : 0);
+process.exit(fails.length > 0 || crashes.length > 0 || errors.length > 0 ? 1 : 0);

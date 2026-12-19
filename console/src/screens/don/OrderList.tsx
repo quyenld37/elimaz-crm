@@ -47,6 +47,7 @@ import {
   FilterBar,
   FormDialog,
   ListDetail,
+  LoadingLines,
   Money,
   Num,
   OneLine,
@@ -56,6 +57,7 @@ import {
   StatusBadge,
   Thumb,
   formatCount,
+  NEW_ID,
   useOpenParam,
   usePageSize,
   type BulkSkip,
@@ -91,6 +93,7 @@ import {
 } from "./listRules";
 import { sendAct } from "./orderActions";
 import { ORDER_TOPIC, usePerms, useSources } from "./orderData";
+import { NewOrderPane } from "../len-don/NewOrder";
 import { OrderPanel } from "./OrderPanel";
 import { PackBulk, PackHead, usePackScope } from "./PackBulk";
 
@@ -382,11 +385,14 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
       actions={
         <>
           {!packOnly && perms.can("order.create") && (
-            <Button asChild>
-              <a href="/don/moi">
-                <Plus />
-                Lên đơn
-              </a>
+            <Button
+              onClick={() => {
+                setDirty(false);
+                setOpen(NEW_ID);
+              }}
+            >
+              <Plus />
+              Lên đơn
             </Button>
           )}
         </>
@@ -986,6 +992,22 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
           </div>
         )}
         detail={(id) => <OrderPanel id={id} onDirty={setDirty} onStepDone={goNext} />}
+        {...(!packOnly && !perms.loaded
+          ? // Chưa biết quyền: khung phải hiện ngay (?mo=moi), không để bảng chiếm chỗ rồi mới nhảy sang form.
+            { create: <LoadingLines /> }
+          : !packOnly && perms.can("order.create")
+            ? {
+                create: (
+                  <NewOrderPane
+                    onDirty={setDirty}
+                    onOpenOrder={(id) => {
+                      setDirty(false);
+                      setOpen(id);
+                    }}
+                  />
+                ),
+              }
+            : {})}
       />
       {assignDialog}
     </>

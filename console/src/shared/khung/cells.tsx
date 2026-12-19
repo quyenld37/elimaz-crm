@@ -154,8 +154,9 @@ export function TagLine({ tags, max = 3, className }: { tags: readonly string[];
   const shown = tags.slice(0, max);
   return (
     <span className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}>
-      {shown.map((t) => (
-        <Badge key={t} variant="outline" className="max-w-40">
+      {shown.map((t, i) => (
+        // Nhãn có thể trùng chữ (dữ liệu nhập tay): key theo vị trí, danh sách chỉ để đọc.
+        <Badge key={i} variant="outline" className="max-w-40">
           <CutText text={t} className="truncate" />
         </Badge>
       ))}

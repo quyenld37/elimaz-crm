@@ -51,18 +51,50 @@ async function openFirst(p: Page): Promise<void> {
   await main.getByText("Sản phẩm", { exact: true }).locator("visible=true").first().waitFor();
 }
 
+/** Đường mở form Lên đơn (NEW_ID của shared/khung/list-detail.tsx; qa chạy bằng Node nên không nhập tệp React). */
+const NEW_ORDER = "/don?mo=moi";
+
+/** Form Lên đơn: chọn khách đầu theo đuôi SĐT, thêm sản phẩm đầu theo chữ tìm (gõ như nhân viên). */
+async function fillNewOrder(p: Page): Promise<void> {
+  const main = p.locator("main");
+  const pick = async (name: string, text: string) => {
+    const box = main.getByRole("combobox", { name }).locator("visible=true").first();
+    await box.fill(text);
+    await p.getByRole("option").first().click();
+  };
+  await pick("Tìm khách theo đuôi SĐT, tên hoặc mã KH", "5678");
+  await main.getByRole("button", { name: "Bỏ chọn khách" }).locator("visible=true").first().waitFor();
+  await pick("Thêm sản phẩm theo mã, tên hoặc barcode", "dam");
+  await main
+    .getByRole("button", { name: /^Bỏ dòng / })
+    .locator("visible=true")
+    .first()
+    .waitFor();
+}
+
 /** Mở đơn đầu rồi mở hộp của nút `name` (trong menu ⋯ "Thêm" của đầu khung khi `inMenu`). */
 function dialogOf(name: string, inMenu = false): (p: Page) => Promise<void> {
   return async (p) => {
     await openFirst(p);
     const main = p.locator("main");
-    if (inMenu) {
-      await main.getByRole("button", { name: "Thêm", exact: true }).locator("visible=true").first().click();
-      await p.getByRole("menuitem", { name }).click();
-    } else {
-      await main.getByRole("button", { name, exact: true }).locator("visible=true").first().click();
+    // Nút có thể bị khóa ở đơn đầu (vd đơn đã gửi hãng thì không ghi phiếu thu): sang đơn sau, tối đa 10 đơn.
+    for (let i = 0; i < 10; i++) {
+      if (inMenu) await main.getByRole("button", { name: "Thêm", exact: true }).locator("visible=true").first().click();
+      const target = inMenu
+        ? p.getByRole("menuitem", { name })
+        : main.getByRole("button", { name, exact: true }).locator("visible=true").first();
+      const locked = (await target.getAttribute("aria-disabled")) === "true" || (await target.isDisabled());
+      if (!locked) {
+        await target.click();
+        await p.locator("[role=dialog], [role=alertdialog]").locator("visible=true").first().waitFor();
+        return;
+      }
+      if (inMenu) await p.keyboard.press("Escape");
+      const next = main.getByRole("button", { name: "Dòng sau" }).locator("visible=true").first();
+      if (await next.isDisabled()) break;
+      await next.click();
     }
-    await p.locator("[role=dialog], [role=alertdialog]").locator("visible=true").first().waitFor();
+    throw new Error(`"${name}" bị khóa ở mọi đơn đã thử`);
   };
 }
 
@@ -198,7 +230,17 @@ export const MODULES: Record<string, Module> = {
     },
   },
   warehouse: { task: 729, routeTasks: { "/warehouse/pack": 719, "/warehouse/picking-list": 719 }, cases: {} }, // Đóng gói về Đơn → tab Đóng gói
-  "len-don": { task: 722, cases: {} },
+  // Lên đơn mở ở khung phải của màn Đơn (?mo=moi). "day": chọn khách và một sản phẩm của dữ liệu khó (tên 120 chữ,
+  // mã dài, nhiều địa chỉ đã lưu), để soát thẻ khách, ô Giao tới, dòng sản phẩm, khối Tổng, cảnh báo trùng đơn.
+  "len-don": {
+    task: 722,
+    cases: {
+      form: { url: NEW_ORDER, profile: "thuong" },
+      "form-kho": { url: NEW_ORDER, profile: "tron" },
+      "form-day": { url: NEW_ORDER, profile: "tron", steps: fillNewOrder },
+      "form-khong-quyen": { url: NEW_ORDER, profile: "khong-quyen" },
+    },
+  },
   products: { task: 723, cases: {} },
   imports: { task: 723, cases: {} }, // Nhập Excel
   khach: { task: 724, cases: {} },

@@ -86,7 +86,7 @@ export function FormDialog(p: FormDialogProps) {
     <>
       <Dialog open={p.open} onOpenChange={change}>
         <DialogContent showCloseButton={false} className={cn("gap-0 p-0 sm:max-w-lg", p.className)}>
-          <form onSubmit={submit} noValidate className="flex max-h-[85svh] flex-col">
+          <form onSubmit={submit} noValidate className="flex max-h-[85svh] min-w-0 flex-col">
             <DialogHeader className="border-b px-4 py-3 pr-12">
               <DialogTitle className="wrap-anywhere">{p.title}</DialogTitle>
               {p.description !== undefined && (
@@ -367,7 +367,7 @@ export function BulkPreview(p: BulkPreviewProps) {
       }}
     >
       <DialogContent showCloseButton={false} className="gap-0 p-0 sm:max-w-2xl">
-        <div className="flex max-h-[85svh] flex-col">
+        <div className="flex max-h-[85svh] min-w-0 flex-col">
           <DialogHeader className="border-b px-4 py-3 pr-12">
             <DialogTitle className="wrap-anywhere">{p.title}</DialogTitle>
             <DialogDescription className="wrap-anywhere">
