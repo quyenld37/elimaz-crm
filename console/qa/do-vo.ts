@@ -5,12 +5,18 @@
 // ở 390 ghi "soát", không làm đỏ). Có lỗi: thoát 1, ghi báo cáo và ảnh khoanh đỏ chỗ vỡ. Chạy trên GitHub Actions
 // (workflow do-vo.yml), không chạy trên máy Mac (luật chủ shop). Chỉ đo "vỡ", không đo "xấu".
 //
+// Task 721: soát cả màn thật (qa/manThat.ts: ca theo module, API giả dữ liệu khó qa/fakeApi.ts) và chụp ảnh mỗi ca
+// màn thật ở 1512, 1280, 390 vào <thư mục kết quả>/anh (artifact do-vo) để chủ shop duyệt.
+//
 //   node qa/do-vo.ts <thư mục kết quả>
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "@playwright/test";
 import { runAuditIn, type AuditOptions, type Finding, type FindingKind } from "./audit.ts";
+import { loadSpec } from "./fakeApi.ts";
 import { CASES, openCase } from "./khungCases.ts";
+import { SHOT_WIDTHS, openRealCase, realCases } from "./manThat.ts";
 import { startDevServer, writeReport } from "./qaPage.ts";
 
 const out = process.argv[2] ?? "do-vo";
@@ -64,41 +70,56 @@ interface Row {
 
 const server = await startDevServer(port);
 const { base } = server;
+const spec = loadSpec(fileURLToPath(new URL("../../openapi/openapi.yaml", import.meta.url)));
 const browser = await chromium.launch();
 const rows: Row[] = [];
 const errors: string[] = [];
+const shots: string[] = [];
+
+/** Mở một ca ở một bề ngang, soát, khoanh đỏ chỗ vỡ; `shot` thì chụp thêm ảnh duyệt (khung nhìn) vào anh/. */
+async function check(name: string, width: number, open: (p: Page) => Promise<void>, shot: boolean) {
+  const phone = width < 768;
+  const ctx = await browser.newContext({
+    viewport: { width, height: HEIGHT[width] ?? 800 },
+    reducedMotion: "reduce",
+    ...(phone ? { hasTouch: true, isMobile: true } : {}),
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(`${name} ${String(width)}: ${e.message}`));
+  await open(page);
+  if (shot) {
+    const file = `${name}-${String(width)}.png`;
+    await page.screenshot({ path: join(out, "anh", file) });
+    shots.push(file);
+  }
+  const found = [
+    ...(await runAudit(page, { mark: true, cutMarks: true })),
+    ...(await scrollEnd(page).then(() => runAudit(page, { mark: true, phase: "bottom" }))),
+  ];
+  const kinds = phone ? PHONE_KINDS : DESKTOP_KINDS;
+  const mine = found.filter((f) => !NOT_BREAKAGE.includes(f.kind));
+  for (const f of mine) rows.push({ page: name, width, fail: kinds.includes(f.kind), f });
+  if (mine.some((f) => kinds.includes(f.kind))) {
+    // Khoanh đỏ mọi chỗ bị báo, cuộn tới chỗ đầu tiên (máy tính cuộn trong khung nội dung, ảnh cả trang không đủ).
+    await page.addStyleTag({ content: MARK_CSS });
+    await page.evaluate(() => {
+      document.querySelector("[data-qa-vo]")?.scrollIntoView({ block: "center" });
+    });
+    await page.screenshot({ path: join(out, `vo-${name}-${String(width)}.png`) });
+  }
+  process.stdout.write(`${name} ${String(width)}: ${String(mine.filter((f) => kinds.includes(f.kind)).length)} lỗi\n`);
+  await ctx.close();
+}
+
+const real = realCases();
 try {
-  mkdirSync(out, { recursive: true });
+  mkdirSync(join(out, "anh"), { recursive: true });
   for (const [name, c] of Object.entries(CASES)) {
-    for (const width of [...DESKTOP, 390]) {
-      const phone = width < 768;
-      const ctx = await browser.newContext({
-        viewport: { width, height: HEIGHT[width] ?? 800 },
-        reducedMotion: "reduce",
-        ...(phone ? { hasTouch: true, isMobile: true } : {}),
-      });
-      const page = await ctx.newPage();
-      page.on("pageerror", (e) => errors.push(`${name} ${String(width)}: ${e.message}`));
-      await openCase(page, base, c);
-      const found = [
-        ...(await runAudit(page, { mark: true, cutMarks: true })),
-        ...(await scrollEnd(page).then(() => runAudit(page, { mark: true, phase: "bottom" }))),
-      ];
-      const kinds = phone ? PHONE_KINDS : DESKTOP_KINDS;
-      const mine = found.filter((f) => !NOT_BREAKAGE.includes(f.kind));
-      for (const f of mine) rows.push({ page: name, width, fail: kinds.includes(f.kind), f });
-      if (mine.some((f) => kinds.includes(f.kind))) {
-        // Khoanh đỏ mọi chỗ bị báo, cuộn tới chỗ đầu tiên (máy tính cuộn trong khung nội dung, ảnh cả trang không đủ).
-        await page.addStyleTag({ content: MARK_CSS });
-        await page.evaluate(() => {
-          document.querySelector("[data-qa-vo]")?.scrollIntoView({ block: "center" });
-        });
-        await page.screenshot({ path: join(out, `vo-${name}-${String(width)}.png`) });
-      }
-      process.stdout.write(
-        `${name} ${String(width)}: ${String(mine.filter((f) => kinds.includes(f.kind)).length)} lỗi\n`,
-      );
-      await ctx.close();
+    for (const width of [...DESKTOP, 390]) await check(name, width, (p) => openCase(p, base, c), false);
+  }
+  for (const c of real) {
+    for (const width of c.widths ?? [...DESKTOP, 390]) {
+      await check(c.name, width, (p) => openRealCase(p, base, spec, c), SHOT_WIDTHS.includes(width));
     }
   }
 } finally {
@@ -111,7 +132,9 @@ const line = (r: Row) => `| ${r.page} | ${String(r.width)} | ${r.f.kind} | ${r.f
 const report = [
   "# Máy dò vỡ (qa/do-vo.ts)",
   "",
-  `${String(Object.keys(CASES).length)} ca × ${String(DESKTOP.length + 1)} bề ngang. Lỗi: ${String(fails.length)}. Lỗi JS: ${String(errors.length)}.`,
+  `${String(Object.keys(CASES).length)} ca khung × ${String(DESKTOP.length + 1)} bề ngang; ${String(real.length)} ca màn thật (${[...new Set(real.map((c) => c.module))].join(", ")}). Lỗi: ${String(fails.length)}. Lỗi JS: ${String(errors.length)}.`,
+  "",
+  `Ảnh màn thật (anh/, ${String(shots.length)} ảnh): ${shots.join(", ")}`,
   "",
   "## Lỗi (làm đỏ)",
   "",

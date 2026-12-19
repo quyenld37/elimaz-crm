@@ -1,8 +1,9 @@
-// API giả của bộ kiểm check-ui (Task 634): trả cho MỌI đường của openapi.yaml, dữ liệu theo hồ sơ khó.
+// API giả của máy dò vỡ, công cụ chụp ảnh (Task 634, 721): trả cho MỌI đường của openapi.yaml, dữ liệu theo hồ sơ khó.
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { HARD_NAME_120 } from "./hardData.ts";
+import { HARD_MONEY, HARD_NAME_120, HARD_TEXTS, HARD_TEXT_120 } from "./hardData.ts";
 import { QA_HOST, fakeResponse, loadSpec } from "./fakeApi.ts";
+import { QA_ID } from "./routes.ts";
 
 const spec = loadSpec(fileURLToPath(new URL("../../openapi/openapi.yaml", import.meta.url)));
 
@@ -54,6 +55,32 @@ describe("fakeResponse", () => {
     });
     expect(fakeResponse(spec, "GET", "/api/v1/catalog/products", "khong-quyen").status).toBe(403);
     expect(fakeResponse(spec, "GET", "/health/live", "loi").status).toBe(200);
+  });
+
+  it("hồ sơ 'tron' (Task 721): mỗi dòng một kiểu chữ khó (120 ký tự có dấu cách, 60 không dấu cách, emoji, nhiều dòng), tiền 0 / âm / 1.234.567.890, số lượng 0 / 99.999, còn trang sau", () => {
+    const list = body(fakeResponse(spec, "GET", "/api/v1/orders", "tron"));
+    const items = list.items;
+    if (!Array.isArray(items)) throw new Error("thiếu items");
+    expect(items.length).toBe(HARD_TEXTS.length * 2);
+    const json = JSON.stringify(items);
+    for (const t of HARD_TEXTS) expect(json).toContain(JSON.stringify(t).slice(1, -1));
+    expect(Array.from(HARD_TEXT_120)).toHaveLength(120);
+    expect(HARD_TEXT_120).toContain(" ");
+    const nums = [...json.matchAll(/"[A-Za-z]*(?:[Tt]otal|[Aa]mount|[Cc]od)[A-Za-z]*":(-?\d+)/gu)].map((m) =>
+      Number(m[1]),
+    );
+    expect(nums).toContain(0);
+    expect(nums).toContain(HARD_MONEY);
+    // Trường có minimum 0 trong hợp đồng (tổng đơn) không âm; trường cho phép âm (khoản thu, hoàn) có dòng âm.
+    expect(nums.every((n) => n >= 0)).toBe(true);
+    const pays = JSON.stringify(fakeResponse(spec, "GET", `/api/v1/orders/${QA_ID}/payments`, "tron").body);
+    expect(pays).toMatch(/"amount":-\d+/u);
+    expect(list.nextCursor).toBeTruthy();
+  });
+
+  it("hồ sơ 'tai' (Task 721): API giả không trả lời (màn đứng ở trạng thái đang tải); /me vẫn trả", () => {
+    expect(fakeResponse(spec, "GET", "/api/v1/orders", "tai").hang).toBe(true);
+    expect(fakeResponse(spec, "GET", "/api/v1/me", "tai").status).toBe(200);
   });
 
   it("đường không có trong hợp đồng: 404 và đánh dấu để báo cáo", () => {

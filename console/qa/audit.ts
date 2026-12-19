@@ -1,5 +1,5 @@
-// Luật soát một trang của bộ kiểm check-ui (Task 634, đợt UI ux-2911). Chạy TRONG trình duyệt qua page.evaluate, nên
-// `auditDom` và `collectTokens` tự chứa mọi hàm phụ (không gọi gì ở cấp mô-đun). Phần tử trong [data-qa-ignore] bị bỏ
+// Luật soát một trang của máy dò vỡ (Task 634, 716; qa/do-vo.ts). Chạy TRONG trình duyệt qua page.evaluate, nên
+// `auditDom` tự chứa mọi hàm phụ (không gọi gì ở cấp mô-đun). Phần tử trong [data-qa-ignore] bị bỏ
 // qua. Luật:
 // - cuon-ngang: trang rộng hơn khung; tran-mep: phần tử ngoài cùng vượt mép phải (không tính trong khung tự cuộn);
 //   cuon-ngang-trong: một khung tự cuộn ngang bên trong trang (vd. bảng rộng trên điện thoại), để soát.
@@ -450,49 +450,6 @@ export function auditDom(tokens: AuditTokens, opts: AuditOptions = {}): Finding[
     }
   }
   return out;
-}
-
-/** Bộ token của trang đang mở: mọi biến CSS `--*` đọc được là màu; biến `--r*` là bo góc. Chỉ chạy trong trình duyệt. */
-export function collectTokens(fontSizes: number[]): AuditTokens {
-  const decls: [string, string][] = [];
-  const walk = (rules: CSSRuleList) => {
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSStyleRule) {
-        for (let i = 0; i < rule.style.length; i++) {
-          const p = rule.style.item(i);
-          if (p.startsWith("--")) decls.push([p, rule.style.getPropertyValue(p).trim()]);
-        }
-      }
-      if ("cssRules" in rule && rule.cssRules instanceof CSSRuleList) walk(rule.cssRules);
-    }
-  };
-  for (const sheet of Array.from(document.styleSheets)) {
-    try {
-      walk(sheet.cssRules);
-    } catch {
-      // Bảng kiểu khác nguồn: không đọc được, bỏ qua.
-    }
-  }
-  const probe = document.createElement("div");
-  document.body.appendChild(probe);
-  const colors = new Set<string>();
-  const radii = new Set<number>();
-  for (const [name, value] of decls) {
-    probe.style.color = "";
-    probe.style.color = value;
-    if (probe.style.color !== "") {
-      const m = /^rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)/u.exec(getComputedStyle(probe).color);
-      if (m !== null) colors.add(`${m[1] ?? ""},${m[2] ?? ""},${m[3] ?? ""}`);
-    }
-    if (/^--r(-|$)/u.test(name)) {
-      probe.style.borderTopLeftRadius = "";
-      probe.style.borderTopLeftRadius = value;
-      const v = Number.parseFloat(getComputedStyle(probe).borderTopLeftRadius);
-      if (Number.isFinite(v)) radii.add(v);
-    }
-  }
-  probe.remove();
-  return { colors: [...colors].sort(), radii: [...radii].sort((a, b) => a - b), fontSizes };
 }
 
 /** Kết quả trả về từ trang có đúng dạng Finding không. */

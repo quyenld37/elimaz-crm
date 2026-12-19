@@ -1,17 +1,27 @@
-// API giả cho bộ kiểm check-ui (Task 634): sinh câu trả lời cho MỌI đường của `openapi/openapi.yaml` từ schema, theo
+// API giả cho máy dò vỡ và công cụ chụp màn thật (Task 634, 721): sinh câu trả lời cho MỌI đường của `openapi/openapi.yaml` từ schema, theo
 // một hồ sơ dữ liệu khó (qa/hardData.ts). Không gọi máy chủ nào; dữ liệu bịa, tất định (cùng hồ sơ ra cùng dữ liệu).
 // Đọc schema: $ref, allOf (gộp), oneOf/anyOf (lấy nhánh đầu, đặt đúng giá trị discriminator), enum (xoay theo dòng),
 // format (uuid, date, date-time, uri, ip), mảng (mảng ngoài cùng lấy số dòng của hồ sơ, mảng lồng tối đa 2).
 import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 import yaml from "js-yaml";
-import { HARD_COUNT, HARD_MONEY, PROFILES, longWord, type HardProfile, type ProfileName } from "./hardData.ts";
+import {
+  HARD_COUNT,
+  HARD_COUNTS,
+  HARD_MONEY,
+  HARD_MONEYS,
+  HARD_TEXTS,
+  PROFILES,
+  longWord,
+  type HardProfile,
+  type ProfileName,
+} from "./hardData.ts";
 
 type Schema = Record<string, unknown>;
 
 /**
  * Tên miền của mọi địa chỉ (ảnh, liên kết) API giả sinh ra: `.invalid` là tên miền dành riêng (RFC 2606), không bao
- * giờ trỏ tới máy thật; check-ui trả ảnh giả cho nó và chặn mọi origin khác.
+ * giờ trỏ tới máy thật; công cụ mở trang trả ảnh giả cho nó và chặn mọi origin khác.
  */
 export const QA_HOST = "qa.invalid";
 
@@ -38,6 +48,8 @@ export interface FakeResult {
   body: unknown;
   /** Đường không có trong hợp đồng (bộ kiểm báo riêng). */
   unknown?: boolean;
+  /** Không trả lời (hồ sơ "tai"). */
+  hang?: true;
 }
 
 const isObj = (v: unknown): v is Schema => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -138,7 +150,8 @@ function plainText(key: string, row: number): string {
 
 function genString(ctx: Ctx, s: Schema): string | null {
   const key = ctx.key;
-  if (key === "nextCursor") return ctx.profile.rows >= 200 ? "qa-next" : null;
+  const text = ctx.profile.text;
+  if (key === "nextCursor") return ctx.profile.rows >= 200 || text === "tron" ? "qa-next" : null;
   if (Array.isArray(s.enum) && s.enum.length > 0) {
     const v: unknown = s.enum[ctx.row % s.enum.length];
     return typeof v === "string" ? v : String(v);
@@ -170,7 +183,9 @@ function genString(ctx: Ctx, s: Schema): string | null {
   else if (k === "currency") v = "VND";
   else if (k.endsWith("id") || k.endsWith("ids")) v = uuid(ctx);
   else if (k.endsWith("at") || k.includes("date") || k.includes("time")) v = `2026-11-30T07:${minute}:00Z`;
-  else v = ctx.profile.text === null ? plainText(key, ctx.row) : longWord(ctx.profile.text);
+  else if (text === null) v = plainText(key, ctx.row);
+  else if (text === "tron") v = HARD_TEXTS[ctx.row % HARD_TEXTS.length] ?? "";
+  else v = longWord(text);
   if (typeof s.maxLength === "number" && Array.from(v).length > s.maxLength) {
     v = Array.from(v).slice(0, s.maxLength).join("");
   }
@@ -181,10 +196,11 @@ function genNumber(ctx: Ctx, s: Schema, integer: boolean): number {
   const k = ctx.key.toLowerCase();
   const hard = ctx.profile.text !== null || ctx.profile.rows >= 200;
   let v: number;
+  const mixed = ctx.profile.text === "tron";
   if (/amount|price|total|money|cod|fee|cost|revenue|sum|value|paid|refund|discount|subtotal/u.test(k)) {
-    v = hard ? HARD_MONEY : 1_800_000;
+    v = mixed ? (HARD_MONEYS[ctx.row % HARD_MONEYS.length] ?? 0) : hard ? HARD_MONEY : 1_800_000;
   } else if (/count|qty|quantity|stock|onhand|available|orders|units|sold|reserved/u.test(k)) {
-    v = hard ? HARD_COUNT : 12;
+    v = mixed ? (HARD_COUNTS[ctx.row % HARD_COUNTS.length] ?? 0) : hard ? HARD_COUNT : 12;
   } else if (/percent|rate|ratio|share/u.test(k)) {
     v = integer ? 42 : 0.4242;
   } else if (k === "version") {
@@ -284,6 +300,7 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
       },
     };
   }
+  if (profile.hang === true) return { status: 0, body: null, hang: true };
   if (profile.status !== undefined) {
     const error = profile.status === 403 ? "forbidden" : "internal";
     return { status: profile.status, body: { error, request_id: "qa-7f3a2c" } };
@@ -310,6 +327,7 @@ export async function routeFakeApi(
       if (url.pathname === "/api/v1/stream") return;
       const r = fakeResponse(spec, req.method(), url.pathname, profileName);
       onHit?.(req.method(), url.pathname, r);
+      if (r.hang === true) return;
       await route.fulfill({
         status: r.status,
         contentType: "application/json",

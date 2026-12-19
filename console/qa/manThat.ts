@@ -1,0 +1,126 @@
+// Ca màn thật (Task 721; kế hoạch bước 4, chủ shop duyệt 19/12): máy dò vỡ (qa/do-vo.ts) mở từng ca trên Vite dev với
+// API giả dữ liệu khó (qa/fakeApi.ts, hồ sơ ở qa/hardData.ts), soát vỡ và chụp ảnh 1512, 1280, 390 cho chủ shop duyệt.
+// Thay danh sách route của check-ui (Task 634, đã bỏ ở Task 721). Chạy trên GitHub (workflow do-vo.yml), không chạy trên máy Mac.
+//
+// Mỗi task module ở bước 4 thêm ca của module mình vào MODULES (khóa là tên thư mục src/screens/<module>), thường là
+// `...states("/duong")` cộng các ca có thao tác (mở dòng, mở hộp, chọn nhiều). Màn chưa chuyển sang khung không có ca ở
+// đây (vỡ của màn cũ không làm đỏ CI); ca của vỏ app chỉ soát phần vỏ (`onlyShell`).
+import type { Page, Route } from "@playwright/test";
+import { QA_HOST, routeFakeApi, type Spec } from "./fakeApi.ts";
+import type { ProfileName } from "./hardData.ts";
+
+export interface RealCase {
+  /** Đường mở, kèm query (vd. /don?mo=<id>); tham số lấy QA_ID của qa/routes.ts. */
+  url: string;
+  profile: ProfileName;
+  /** Thao tác trước khi soát, chụp (mở hộp, bấm nút…). */
+  steps?: (p: Page) => Promise<void>;
+  /** Chỉ soát vỏ app (thanh trái, thanh trên, tab con, thanh dưới, tấm nổi): nội dung <main> là màn cũ, bỏ qua. */
+  onlyShell?: true;
+  /** Bề ngang soát (mặc định mọi bề ngang của máy dò); ảnh chụp lấy phần chung với SHOT_WIDTHS. */
+  widths?: readonly number[];
+}
+
+/** Bề ngang của ảnh chụp màn thật (kế hoạch bước 4, vòng V2, V4). */
+export const SHOT_WIDTHS: readonly number[] = [1512, 1280, 390];
+
+/** Trạng thái chuẩn của một màn → hồ sơ dữ liệu của API giả. */
+export const STATES = {
+  thuong: "thuong",
+  rong: "rong",
+  mot: "mot",
+  nhieu: "200",
+  kho: "tron",
+  tai: "tai",
+  loi: "loi",
+  "khong-quyen": "khong-quyen",
+} as const satisfies Record<string, ProfileName>;
+
+/** Mọi trạng thái chuẩn của một màn ở đường `url` (khóa là tên trạng thái của STATES). */
+export function states(url: string): Record<string, RealCase> {
+  return Object.fromEntries(Object.entries(STATES).map(([k, profile]) => [k, { url, profile }]));
+}
+
+const DESKTOP: readonly number[] = [768, 1024, 1280, 1512, 1920];
+
+/** Ca theo module: module → tên ca → ca. */
+export const MODULES: Record<string, Record<string, RealCase>> = {
+  // Vỏ app (Task 719 phần 1, duyệt ở 719a): Đơn hàng có từ hai màn con nên có hàng tab con.
+  vo: {
+    "may-tinh": { url: "/don", profile: "thuong", onlyShell: true, widths: DESKTOP },
+    tim: {
+      url: "/don",
+      profile: "thuong",
+      onlyShell: true,
+      widths: [1280, 1512],
+      steps: async (p) => {
+        await p.getByRole("button", { name: "Tìm mọi thứ" }).click();
+        await p.getByRole("dialog").waitFor();
+      },
+    },
+    "dien-thoai": { url: "/don", profile: "thuong", onlyShell: true, widths: [390] },
+    "dien-thoai-them": {
+      url: "/don",
+      profile: "thuong",
+      onlyShell: true,
+      widths: [390],
+      steps: async (p) => {
+        await p.getByRole("navigation", { name: "Menu dưới" }).getByRole("button", { name: "Thêm" }).click();
+        await p.getByRole("dialog", { name: "Menu" }).waitFor();
+      },
+    },
+  },
+};
+
+export interface NamedCase extends RealCase {
+  module: string;
+  /** `<module>-<ca>`: tên báo cáo, tên ảnh. */
+  name: string;
+}
+
+export function realCases(): NamedCase[] {
+  return Object.entries(MODULES).flatMap(([module, cases]) =>
+    Object.entries(cases).map(([k, c]) => ({ ...c, module, name: `${module}-${k}` })),
+  );
+}
+
+/** Ảnh PNG 1×1 xám trả cho mọi ảnh của API giả. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+  "base64",
+);
+/** Không còn yêu cầu API mới trong chừng này thì coi như màn đã vẽ xong; tối đa MAX_WAIT_MS. */
+const QUIET_MS = 600;
+const MAX_WAIT_MS = 10_000;
+
+/**
+ * Mở một ca trên Vite dev: API giả theo hồ sơ của ca, ảnh của API giả trả ảnh xám, mọi origin khác bị chặn. Chờ API im
+ * QUIET_MS (hồ sơ "tai" không bao giờ trả lời: chờ đủ một nhịp rồi soát), phông chữ, thao tác của ca.
+ */
+export async function openRealCase(page: Page, base: string, spec: Spec, c: RealCase): Promise<void> {
+  const hits = { n: 0, last: Date.now() };
+  await page.route("**/*", async (route: Route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === base) await route.fallback();
+    else if (url.hostname === QA_HOST) await route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    else await route.abort("blockedbyclient");
+  });
+  await routeFakeApi(page, spec, c.profile, () => {
+    hits.n++;
+    hits.last = Date.now();
+  });
+  await page.goto(`${base}${c.url}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await page.locator("main").first().waitFor({ timeout: 60_000 });
+  const start = Date.now();
+  while (Date.now() - start < MAX_WAIT_MS && !(hits.n > 0 && Date.now() - hits.last >= QUIET_MS)) {
+    await page.waitForTimeout(100);
+  }
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await c.steps?.(page);
+  if (c.onlyShell === true) {
+    await page.evaluate(() => {
+      for (const m of document.querySelectorAll("main")) m.setAttribute("data-qa-ignore", "");
+    });
+  }
+  await page.waitForTimeout(500);
+}

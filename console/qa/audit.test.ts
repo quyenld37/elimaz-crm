@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Luật soát một trang của bộ kiểm check-ui (Task 634). jsdom không dàn trang, nên test giả lập khung (rect), độ rộng
+// Luật soát một trang của máy dò vỡ (Task 634). jsdom không dàn trang, nên test giả lập khung (rect), độ rộng
 // cuộn và phần tử ở một điểm; trình duyệt thật đo bằng chính các hàm này.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { auditDom, type AuditTokens, type Finding } from "./audit.ts";

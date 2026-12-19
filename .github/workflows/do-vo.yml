@@ -1,7 +1,9 @@
 # Máy dò vỡ giao diện mới (Task 716, chủ shop OK 18/12): mở mọi ca của trang khung dùng chung (console/khung-1812.html,
 # dữ liệu giả khó) ở 768/1024/1280/1512/1920 (kiểm kỹ) và 390 (chỉ cuộn ngang, chữ đè chữ) trong Chromium, soát bằng
 # console/qa/audit.ts. Có chỗ vỡ thì đỏ, kèm báo cáo và ảnh khoanh đỏ (artifact do-vo). Không dùng secret, không dựng
-# image, không gọi dịch vụ ngoài (mọi yêu cầu ra ngoài bị chặn). Màn chuyển ở bước 4 thêm ca vào console/qa/khungCases.ts.
+# image, không gọi dịch vụ ngoài (mọi yêu cầu ra ngoài bị chặn).
+# Task 721: soát cả màn thật (console/qa/manThat.ts, API giả dữ liệu khó console/qa/fakeApi.ts) và chụp mỗi ca màn thật
+# ở 1512, 1280, 390 vào anh/ của artifact do-vo. Màn chuyển ở bước 4 thêm ca vào console/qa/manThat.ts.
 # Bước sau: so kiểu dáng khung với màn mẫu mau1812 (console/qa/so-mau.ts), lệch là đỏ; ảnh cặp mẫu/khung ở artifact so-mau.
 # Bước 3 (Task 718): so ảnh với ảnh chuẩn chủ shop đã OK (console/qa/so-anh.spec.ts, artifact so-anh) và soát thiết kế
 # bằng impeccable detect (console/qa/impeccable.ts, artifact impeccable). Bấm tay với cap-nhat-anh-chuan: chụp lại ảnh
