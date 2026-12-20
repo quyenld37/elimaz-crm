@@ -1,7 +1,6 @@
-// Màn Góp ý của khách (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 461 (M5-49); mockup
-// docs/mockups/m5/feedback.html, menu nhóm "Khách hàng" (HV01 của docs/mockups/m5). Khối Góp ý trong hồ sơ khách ở
-// CustomerFeedback.tsx (màn Khách dùng).
-import { DangLamLai } from "../../shell/DangLamLai";
+// Màn Góp ý của khách (tự đăng ký, quy ước src/app/loadScreens.ts; Task 461, làm lại trên khung Task 724), menu nhóm
+// "Khách hàng". Khối Góp ý trong hồ sơ khách ở khach/CustomerPanel.tsx.
+import { FeedbackList } from "./FeedbackList";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -12,6 +11,6 @@ export const screens: readonly ScreenRoute[] = [
     group: "Khách hàng",
     permission: "customer.feedback.read",
     order: 20,
-    element: <DangLamLai />,
+    element: <FeedbackList />,
   },
 ];

@@ -100,9 +100,22 @@ export interface NewOrderProps {
   onDirty: (dirty: boolean) => void;
   /** Mở đơn vừa tạo ở khung phải. */
   onOpenOrder: (id: string) => void;
+  /** Lên đơn trong khung chat (Task 725): máy chủ gắn đơn vào hội thoại, Page, người bán của Page. */
+  conversationId?: string;
+  /** Nguồn đơn chọn sẵn (bối cảnh lên đơn của hội thoại). */
+  initialTrafficSourceId?: string;
+  /** Sau khi máy chủ tạo đơn (khung chat gợi ý gắn nhãn "Đã lên đơn"). */
+  onCreated?: (o: Order) => void;
 }
 
-export function NewOrder({ initialCustomer, onDirty, onOpenOrder }: NewOrderProps) {
+export function NewOrder({
+  initialCustomer,
+  onDirty,
+  onOpenOrder,
+  conversationId,
+  initialTrafficSourceId,
+  onCreated,
+}: NewOrderProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const customerRef = useRef<HTMLInputElement>(null);
   const productRef = useRef<HTMLInputElement>(null);
@@ -119,7 +132,7 @@ export function NewOrder({ initialCustomer, onDirty, onOpenOrder }: NewOrderProp
   const [ship, setShip] = useState("");
   const [couponText, setCouponText] = useState("");
   const [couponCode, setCouponCode] = useState("");
-  const [sourceId, setSourceId] = useState<string | null>(null);
+  const [sourceId, setSourceId] = useState<string | null>(initialTrafficSourceId ?? null);
   const [carrierNote, setCarrierNote] = useState("");
   const [created, setCreated] = useState<Order | null>(null);
   const [lastBody, setLastBody] = useState<CreateOrderRequest | null>(null);
@@ -282,11 +295,13 @@ export function NewOrder({ initialCustomer, onDirty, onOpenOrder }: NewOrderProp
     setCreated(r.data);
     setLastBody(null);
     resetForm();
+    onCreated?.(r.data);
   };
 
   const save = (intent: Intent) => {
     if (write.pending || block(intent) !== null) return;
-    void send(buildRequest(form, intent), intent);
+    const body = buildRequest(form, intent);
+    void send(conversationId === undefined ? body : { ...body, conversationId }, intent);
   };
 
   const saveRef = useRef(save);
@@ -446,7 +461,7 @@ export function NewOrder({ initialCustomer, onDirty, onOpenOrder }: NewOrderProp
   );
 
   return (
-    <div ref={rootRef} className="flex min-w-0 flex-col gap-4 p-3 md:p-5">
+    <div ref={rootRef} className="@container flex min-w-0 flex-col gap-4 p-3 md:p-5">
       {/* Tiêu đề như khung chi tiết đơn (h2): PageHeader ẩn tên trên điện thoại vì thanh trên của app có tên màn, mà khung
           phải phủ kín thanh đó. */}
       <div className="flex min-w-0 flex-col gap-1">
@@ -485,7 +500,9 @@ export function NewOrder({ initialCustomer, onDirty, onOpenOrder }: NewOrderProp
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start">
+      {/* Hai cột theo bề ngang của form, không theo màn: trong tấm Lên đơn của Hộp chat (768px) ở màn 1280 trở lên, cột
+          chính chỉ còn ~390px, khối Khách và Sản phẩm bị bóp (do-vo 50636379675). */}
+      <div className="flex min-w-0 flex-col gap-4 @3xl:flex-row @3xl:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <CustomerBlock value={customer} onChange={pickCustomer} inputRef={customerRef} />
           <AddressBlock
@@ -536,7 +553,7 @@ export function NewOrder({ initialCustomer, onDirty, onOpenOrder }: NewOrderProp
             </p>
           </Section>
         </div>
-        <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-12 xl:w-80 xl:shrink-0 2xl:w-96">
+        <aside className="flex min-w-0 flex-col gap-4 @3xl:sticky @3xl:top-12 @3xl:w-80 @3xl:shrink-0 @5xl:w-96">
           <TotalsBlock
             totals={totals}
             itemCount={itemCount}

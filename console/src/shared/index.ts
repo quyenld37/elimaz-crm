@@ -50,3 +50,6 @@ export type { LayoutProps } from "../shell/Layout";
 /** Số đếm cạnh mục menu (HV02 M3): màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx. */
 export { NavCount } from "../shell/NavCount";
 export type { NavCountProps } from "../shell/NavCount";
+
+export { DeletedItems, deletedNote } from "./DeletedItems";
+export type { DeletedItemsProps } from "./DeletedItems";

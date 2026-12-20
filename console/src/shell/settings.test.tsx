@@ -3,7 +3,7 @@
 // ở đáy, số đỏ lấy từ Sức khỏe, lưới thẻ có mô tả, hộp "Hệ thống cần xem", tên và vai trò ở góc tài khoản.
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Grant } from "../api";
 import type { Screen } from "../app/nav";
@@ -115,6 +115,35 @@ describe("groupSettings (H2, H4)", () => {
   });
 });
 
+describe("mục lục cài đặt quanh màn cài đặt (Task 726)", () => {
+  it("chia nhóm theo thứ tự, mục đang mở có aria-current, Bộ component ở đáy", async () => {
+    renderAt("/cai-dat/don", ALL);
+    const toc = await screen.findByRole("navigation", { name: "Mục lục cài đặt" });
+    expect(
+      within(toc)
+        .getAllByRole("group")
+        .map((g) => g.getAttribute("aria-label")),
+    ).toEqual(["Bán hàng", "Hộp chat", "Website", "Người và quyền", "Hệ thống"]);
+    expect(within(toc).getByRole("link", { name: "Cài đặt đơn" }).getAttribute("aria-current")).toBe("page");
+    expect(within(toc).getByRole("link", { name: "Nhân viên" }).getAttribute("aria-current")).toBeNull();
+    expect(within(toc).getAllByRole("link").at(-1)?.textContent).toBe("Bộ component (kỹ thuật)");
+    expect(screen.getByRole("combobox", { name: "Mục cài đặt" })).toBeTruthy();
+  });
+
+  it("việc nền hỏng: số đỏ cạnh Việc nền", async () => {
+    api.getPlatformHealth.mockImplementation(() => ok(health({ dead: 2, inDoubt: 1 })));
+    renderAt("/cai-dat/don", ALL);
+    const toc = await screen.findByRole("navigation", { name: "Mục lục cài đặt" });
+    expect(await within(toc).findByLabelText("3 việc cần xem")).toBeTruthy();
+  });
+
+  it("màn ngoài cài đặt không có mục lục", async () => {
+    renderAt("/khong-co", ALL);
+    await screen.findByText(/Không có trang này/);
+    expect(screen.queryByRole("navigation", { name: "Mục lục cài đặt" })).toBeNull();
+  });
+});
+
 describe("số đỏ hệ thống cần xem (H3, H5)", () => {
   it.each([
     ["bình thường → không số, không hộp đỏ", () => undefined],
@@ -129,7 +158,7 @@ describe("số đỏ hệ thống cần xem (H3, H5)", () => {
       expect(api.getPlatformHealth).toHaveBeenCalled();
     });
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(document.querySelector(".settings-toc .nav-n")).toBeNull();
+    expect(screen.queryByLabelText(/việc cần xem/)).toBeNull();
   });
 
   it("không có quyền xem sức khỏe → không gọi máy chủ", () => {

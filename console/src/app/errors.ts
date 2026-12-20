@@ -394,3 +394,10 @@ export function errorMessage(err: unknown): string {
   if (text !== undefined) return fill(text, err.details);
   return err.requestId === undefined ? TEXT_UNKNOWN_ERROR : `${TEXT_UNKNOWN_ERROR} (mã yêu cầu ${err.requestId})`;
 }
+
+/** Trạng thái bảng của một truy vấn danh sách: 403 → không có quyền, lỗi khác → lỗi (có Thử lại), chưa có dữ liệu → đang tải. */
+export function listState(q: { error: unknown; isPending: boolean }): "forbidden" | "error" | "loading" | "ready" {
+  if (q.error !== null && q.error !== undefined)
+    return q.error instanceof ApiError && q.error.status === 403 ? "forbidden" : "error";
+  return q.isPending ? "loading" : "ready";
+}

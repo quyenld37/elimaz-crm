@@ -28,6 +28,7 @@ export function usePerms() {
   return {
     loaded: me.isSuccess,
     userId: me.data?.userId ?? "",
+    grants,
     can: (p: string) => hasPermission(grants, p),
   };
 }

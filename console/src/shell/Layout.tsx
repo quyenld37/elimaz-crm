@@ -14,6 +14,7 @@ import { cn } from "cn";
 import { MENU_ICON } from "./icons";
 import { NavCountSink } from "./NavCount";
 import { SearchPalette } from "./SearchPalette";
+import { SettingsToc } from "./SettingsToc";
 import { useAccount } from "./useAccount";
 import { useSystemAttention } from "./useSystemAttention";
 
@@ -132,6 +133,11 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
   }, []);
 
   const activeItem = items.find(isActive);
+  // Màn cài đặt (trừ trang Tất cả cài đặt) có mục lục cài đặt bọc quanh (Task 726).
+  const settingsItems =
+    activeItem?.key === "settings" && pathname !== SETTINGS_PATH
+      ? activeItem.children.filter((c) => !c.path.includes(":"))
+      : null;
   const subActive = activeItem?.children.find((c) => isCurrent(c, pathname, menuScreens))?.path;
   // Điện thoại: thanh trên ghi tên mục (chủ shop 19/12, như mẫu "Đơn hàng"); tên màn con ở đầu trang.
   const title = pathname === SETTINGS_PATH ? "Cài đặt" : (activeItem?.label ?? cur?.label ?? "ELIMAZ");
@@ -198,7 +204,14 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
         banner={banner}
         phoneMenu={phoneMenu}
       >
-        {children}
+        {settingsItems === null ? (
+          children
+        ) : (
+          <div className="flex min-h-full min-w-0 flex-col lg:flex-row">
+            <SettingsToc items={settingsItems} pathname={pathname} attention={attention} />
+            <div className="min-w-0 flex-1">{children}</div>
+          </div>
+        )}
       </AppShell>
       <div hidden>{countSinks}</div>
       <SearchPalette

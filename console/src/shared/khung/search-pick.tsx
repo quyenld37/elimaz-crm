@@ -1,4 +1,4 @@
-// Ô gõ để tìm rồi chọn của màn Lên đơn (khách, sản phẩm, xã/phường): Combobox của shadcn, kết quả do máy chủ lọc
+// Ô gõ để tìm rồi chọn (Lên đơn: khách, sản phẩm, xã/phường; Kho: nhà cung cấp): Combobox của shadcn, kết quả do máy chủ lọc
 // (filter={null}); chọn xong thì ô trống lại để tìm tiếp. ↑ ↓ Enter, Esc của Combobox.
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { Search } from "lucide-react";

@@ -33,7 +33,8 @@ describe("fakeResponse", () => {
     expect(none).toContain("catalog.read");
     expect(none).not.toContain("catalog.manage");
     expect(none).not.toContain("catalog.import");
-    expect(none.length).toBe(spec.permissions.length - 2);
+    // Task 724: màn khác (Khách, Đơn) router chặn như nhân viên chưa được cấp quyền.
+    expect(none).toEqual(["catalog.read"]);
   });
 
   it("danh sách: hồ sơ 'kho' trả 200 dòng, tên 120 ký tự không dấu cách, còn trang sau; 'rong' trả 0 dòng, hết trang", () => {
@@ -162,5 +163,69 @@ describe("fakeResponse", () => {
       n++;
     }
     expect(n).toBeGreaterThan(100);
+  });
+
+  // Task 724 (phiên điều phối soát 5163): danh sách và khung chi tiết phải là cùng một bản ghi, số liệu tự khớp.
+  interface Row {
+    id: string;
+    fullName: string;
+    stats: Record<string, number>;
+  }
+  const rowsOf = (p: "thuong" | "tron") => {
+    const items = body(fakeResponse(spec, "GET", "/api/v1/customers", p)).items;
+    if (!Array.isArray(items)) throw new Error("thiếu items");
+    return items as Row[];
+  };
+
+  it("GET /customers/{id} trả đúng khách của dòng đó ở danh sách: cùng tên, cùng chỉ số; rootId là chính id", () => {
+    for (const p of ["thuong", "tron"] as const) {
+      const rows = rowsOf(p);
+      for (const r of [rows[0], rows[2]]) {
+        if (r === undefined) throw new Error("thiếu dòng");
+        const d = body(fakeResponse(spec, "GET", `/api/v1/customers/${r.id}`, p));
+        expect(d.fullName).toBe(r.fullName);
+        expect(d.stats).toEqual(r.stats);
+        expect(d.id).toBe(r.id);
+        expect(d.rootId).toBe(r.id);
+      }
+    }
+  });
+
+  it("chỉ số khách tự khớp: thành công + hoàn = số đơn, tỉ lệ hoàn tính từ số hoàn; 0 đơn thì 0%", () => {
+    for (const r of rowsOf("tron")) {
+      const s = r.stats;
+      expect((s.deliveredCount ?? 0) + (s.returnedCount ?? 0)).toBe(s.orderCount);
+      const want = s.orderCount === 0 ? 0 : Math.round(((s.returnedCount ?? 0) * 10000) / (s.orderCount ?? 1));
+      expect(s.returnRateBp).toBe(want);
+    }
+  });
+
+  it("mảng trong khung chi tiết (nhãn của khách): các phần tử không trùng chữ", () => {
+    for (const p of ["thuong", "tron"] as const) {
+      const rows = rowsOf(p);
+      const d = body(fakeResponse(spec, "GET", `/api/v1/customers/${rows[0]?.id ?? ""}`, p));
+      const tags = d.tags as { tag: { name: string } }[];
+      expect(tags.length).toBeGreaterThan(1);
+      expect(new Set(tags.map((t) => t.tag.name)).size).toBe(tags.length);
+    }
+  });
+
+  it("số đếm khách: Tất cả không nhỏ hơn tổng các nhóm khi còn trang sau; không nhóm nào lớn hơn Tất cả", () => {
+    for (const p of ["thuong", "tron", "200"] as const) {
+      const c = body(fakeResponse(spec, "GET", "/api/v1/customers/counts", p));
+      const groups = ["common", "frequent", "bigSpender", "lapsed", "prospect"].map((k) => Number(c[k]));
+      const total = Number(c.total);
+      for (const g of groups) expect(g).toBeLessThanOrEqual(total);
+      if (p !== "thuong") expect(total).toBeGreaterThanOrEqual(groups.reduce((a, b) => a + b, 0));
+    }
+  });
+  it("danh sách lọc theo id (?customerId=): mọi đơn là của khách đó; không lọc thì giữ id sinh", () => {
+    const id = rowsOf("thuong")[0]?.id ?? "";
+    const q = new URLSearchParams({ customerId: id, limit: "10" });
+    const items = body(fakeResponse(spec, "GET", "/api/v1/orders", "tron", q)).items as { customerId: string }[];
+    expect(items.length).toBeGreaterThan(0);
+    for (const o of items) expect(o.customerId).toBe(id);
+    const free = body(fakeResponse(spec, "GET", "/api/v1/orders", "tron")).items as { customerId: string }[];
+    expect(free.some((o) => o.customerId !== id)).toBe(true);
   });
 });

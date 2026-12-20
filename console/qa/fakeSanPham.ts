@@ -139,9 +139,11 @@ function balances(body: Obj): Obj {
  * Lưu ẩn hay khóa như máy chủ thật). */
 const SP_WRITE = new Set(["catalog.manage", "catalog.import"]);
 
-/** Quyền của /api/v1/me theo hồ sơ: "khong-quyen" thiếu quyền ghi Sản phẩm; hồ sơ khác đủ mọi quyền. */
+/** Quyền của /api/v1/me theo hồ sơ: "khong-quyen" chỉ còn quyền đọc Sản phẩm (màn Sản phẩm mở, nút ghi ẩn; màn khác
+ * router chặn như nhân viên chưa được cấp, Task 724); hồ sơ khác đủ mọi quyền. */
 export function meGrants(permissions: readonly string[], profile: ProfileName): string[] {
-  return profile === "khong-quyen" ? permissions.filter((p) => !SP_WRITE.has(p)) : [...permissions];
+  if (profile !== "khong-quyen") return [...permissions];
+  return permissions.filter((p) => p === "catalog.read" && !SP_WRITE.has(p));
 }
 
 /** Kết quả kiểm của bản nhập Excel: "tron" có lỗi theo dòng (tên cột dài, cả tệp, cả dòng); "mot" hợp lệ, chờ áp dụng. */

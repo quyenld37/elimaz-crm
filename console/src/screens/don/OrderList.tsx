@@ -59,7 +59,7 @@ import {
   formatCount,
   NEW_ID,
   useOpenParam,
-  usePageSize,
+  useCursorPages,
   type BulkSkip,
   type Column,
   type TableState,
@@ -239,16 +239,15 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
   const [dup, setDup] = useState(false);
   const [range, setRange] = useState<Range>("7d");
   const [openId, setOpen] = useOpenParam();
-  const [size, setSize] = usePageSize("don");
-  const [cursors, setCursors] = useState<string[]>([""]);
+  const pages = useCursorPages("don");
+  const { size, page } = pages;
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dirty, setDirty] = useState(false);
   const today = useVnToday();
   const pack = usePackScope(packOnly || group === "pack");
-  const page = cursors.length - 1;
 
   const resetPage = () => {
-    setCursors([""]);
+    pages.reset();
     setSel(new Set());
   };
 
@@ -281,7 +280,7 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
         ? {}
         : { label: [...labels] }),
     limit: size,
-    ...(cursors[page] === "" ? {} : { cursor: cursors[page] }),
+    ...pages.cursorQuery,
   };
   const key = queryKey(ORDER_TOPIC, "list", query);
   const list = useQuery({
@@ -877,14 +876,12 @@ export function OrderList({ packOnly = false }: { packOnly?: boolean }) {
     hasNext: list.data?.nextCursor !== undefined,
     busy: list.isFetching && list.isPlaceholderData,
     onPage: (p: number) => {
-      const next = list.data?.nextCursor;
-      if (p > page && next !== undefined) setCursors([...cursors, next]);
-      else if (p < page) setCursors(cursors.slice(0, p + 1));
+      pages.goTo(p, list.data?.nextCursor);
       setSel(new Set());
     },
     onPageSize: (n: typeof size) => {
-      setSize(n);
-      resetPage();
+      pages.setSize(n);
+      setSel(new Set());
     },
   };
 

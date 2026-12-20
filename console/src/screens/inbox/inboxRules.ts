@@ -8,6 +8,7 @@ import type {
   ListConversationsData,
 } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
+import type { Hue } from "../../shared/khung";
 import { PLATFORM_LABEL, platformOf, type Platform } from "./platform";
 
 export const PAGE_SIZE = 50;
@@ -195,11 +196,12 @@ export function timeText(iso: string, now: number): string {
   return VN_DM.format(ms);
 }
 
-// Màu nhãn là tên token của hệ thiết kế (HV55: bốn sắc có sẵn, chọn ở màn Cài đặt, Task 178). Tên lạ → sắc trung tính.
-const TAG_CLASS: Readonly<Record<string, string>> = { soft: "lb-1", surface: "lb-2", success: "lb-3", edge: "lb-4" };
+// Màu nhãn là tên token của hệ thiết kế (HV55: bốn sắc có sẵn, chọn ở màn Cài đặt, Task 178) → sắc của khung
+// (Task 725). Tên lạ → xám.
+const TAG_HUE: Readonly<Record<string, Hue>> = { soft: "blue", surface: "gray", success: "green", edge: "amber" };
 
-export function tagClass(color: string): string {
-  return `lb ${TAG_CLASS[color] ?? "lb-2"}`;
+export function tagHue(color: string): Hue {
+  return TAG_HUE[color] ?? "gray";
 }
 
 /** Chữ cái đầu của tên (ảnh đại diện chữ); tên rỗng → "?". */
@@ -245,11 +247,11 @@ export function channelName(a: Pick<ChannelAccount, "channel" | "externalId">): 
   return a.channel === "pancake" ? PLATFORM_LABEL[platformOf(a)] : a.channel;
 }
 
-/** Chip trạng thái cạnh tên tài khoản (HV08); null khi bình thường. */
-export function accountChip(a: ChannelAccount): { text: string; cls: string } | null {
-  if (a.status === "degraded") return { text: "Mất kết nối", cls: "chip chip-err" };
-  if (a.status === "disconnected") return { text: "Đã ngắt", cls: "chip" };
-  if (a.sendMode === "read_only") return { text: "Chỉ xem", cls: "chip" };
+/** Chữ trạng thái cạnh tên tài khoản (HV08); null khi bình thường. */
+export function accountChip(a: ChannelAccount): string | null {
+  if (a.status === "degraded") return "Mất kết nối";
+  if (a.status === "disconnected") return "Đã ngắt";
+  if (a.sendMode === "read_only") return "Chỉ xem";
   return null;
 }
 

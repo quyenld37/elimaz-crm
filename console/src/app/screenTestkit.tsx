@@ -1,10 +1,10 @@
 // Dùng trong test vitest của các màn (src/screens/<tên>/*Testkit.tsx): trả lời JSON của API giả, đọc thân yêu cầu ghi,
 // dựng các màn của một route.tsx trong router bộ nhớ. Chỉ test nhập tệp này.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { Grant, Me } from "../api";
 import type { ScreenRoute } from "./loadScreens";
 
@@ -102,4 +102,14 @@ export function stubApi<F extends WriteQueue>(
     }),
   );
   return fake;
+}
+
+/** Chọn mục `name` của ô chọn shadcn (Radix Select). Chờ Select đóng hẳn: nó trả focus về nút của nó, gõ ô kế trước lúc
+ *  đó thì danh sách ô kế bị đóng theo. */
+export async function pickSelect(trigger: HTMLElement, name: string | RegExp): Promise<void> {
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" });
+  await waitFor(() => {
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
 }

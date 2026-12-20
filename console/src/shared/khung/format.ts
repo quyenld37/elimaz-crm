@@ -58,3 +58,12 @@ export function maskPhone(phone: string): string {
   if (d.length < 7) return d.length <= 3 ? d : `••• ${d.slice(-3)}`;
   return `${d.slice(0, 4)} ••• ${d.slice(-3)}`;
 }
+
+/** Chữ thường, bỏ dấu, đ → d: để tìm trong danh sách không cần gõ dấu ("Đầm" ~ "dam"). */
+export function foldVN(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/đ/gu, "d");
+}

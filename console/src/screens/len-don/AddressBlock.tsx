@@ -25,7 +25,7 @@ import {
   sameAddressInput,
   type AddressInput,
 } from "./orderRules";
-import { SearchPick, useDebounced } from "./SearchPick";
+import { SearchPick, useDebounced } from "../../shared/khung";
 
 const ADMIN_TOPIC = "customer.admin-units";
 /** SĐT đủ số mới hỏi chủ của số (đuôi số không đủ để nói "cùng một khách"). */

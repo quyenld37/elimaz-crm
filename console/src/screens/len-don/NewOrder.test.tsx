@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // Form Lên đơn ở khung phải của màn Đơn (Task 722; chuyển từ bộ test của OrderForm cũ, kế hoạch M2 Task M2-27).
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { pickSelect } from "../../app/screenTestkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { NewOrderPane, NewOrderRedirect } from "./NewOrder";
-import { SEARCH_DELAY_MS } from "./SearchPick";
+import { SEARCH_DELAY_MS } from "../../shared/khung";
 import { C1, C3, C4, O_OLD, S_MANUAL, V1, V2, installFake, order, renderForm, type Fake } from "./orderTestkit";
 
 let fake: Fake;
@@ -34,17 +35,6 @@ const confirmBtn = () => btn("Lưu và xác nhận");
 const type = (el: HTMLElement, v: string) => {
   fireEvent.change(el, { target: { value: v } });
 };
-
-/** Chọn mục `name` của ô chọn shadcn (Radix Select). */
-async function pickSelect(trigger: HTMLElement, name: string | RegExp) {
-  fireEvent.keyDown(trigger, { key: "ArrowDown" });
-  fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" });
-  // Select đóng xong mới trả focus về nút của nó; gõ ô kế trước lúc đó thì danh sách ô kế bị đóng theo.
-  await waitFor(() => {
-    expect(screen.queryByRole("listbox")).toBeNull();
-  });
-  await new Promise((r) => setTimeout(r, 50));
-}
 
 /** Gõ vào ô tìm-chọn (Combobox của Base UI): jsdom chỉ mở danh sách khi ô có focus và có phím ↓. */
 const typeIn = (box: HTMLElement, text: string) => {

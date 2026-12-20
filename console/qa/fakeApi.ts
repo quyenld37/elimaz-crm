@@ -189,7 +189,8 @@ function genString(ctx: Ctx, s: Schema): string | null {
     v = HARD_TEXTS[ctx.row % HARD_TEXTS.length] ?? "";
     // Mã (SKU, mã đơn, mã tỉnh…) luôn khác nhau ở dữ liệu thật; chữ khó lặp mỗi 5 dòng thì thêm số dòng, đặt ở đầu
     // vì maxLength cắt đuôi.
-    if (k.includes("code") || k.includes("sku")) v = `${String(ctx.row + 1)} ${v}`;
+    // Từ vòng thứ hai (dòng 6 trở đi) chữ khác cũng thêm số dòng: danh sách, nhãn của khách không có hai mục y hệt.
+    if (k.includes("code") || k.includes("sku") || ctx.row >= HARD_TEXTS.length) v = `${String(ctx.row + 1)} ${v}`;
   } else v = longWord(text);
   if (typeof s.maxLength === "number" && Array.from(v).length > s.maxLength) {
     v = Array.from(v).slice(0, s.maxLength).join("");
@@ -263,11 +264,39 @@ function genObject(ctx: Ctx, s: Schema): Schema {
       // Dòng chẵn: đơn chưa gửi hãng (không có vận đơn), để màn có đơn còn ghi phiếu thu, chi, miễn hoàn được; nếu
       // không thì mọi đơn đều "đã gửi hãng" vì trường *Id nào cũng được điền.
       if (k === "currentShipmentId" && ctx.row % 2 === 0) continue;
+      // Dòng chẵn chưa xóa (chi tiết là dòng 0): bản ghi đã xóa thì màn ẩn mọi thao tác (vd. gộp khách).
+      if (k === "deletedAt" && ctx.row % 2 === 0) continue;
       if (isObj(v)) out[k] = gen({ ...ctx, key: k, depth: ctx.depth + 1 }, v);
+    }
+    // Chỉ số khách (CustomerStats…): thành công + hoàn = số đơn, tỉ lệ hoàn tính từ số hoàn, như máy chủ tính.
+    const orders = out.orderCount;
+    if (typeof orders === "number" && "returnedCount" in out && "deliveredCount" in out) {
+      const returned = Math.floor(orders / 5);
+      out.returnedCount = returned;
+      out.deliveredCount = orders - returned;
+      if ("returnRateBp" in out) out.returnRateBp = orders === 0 ? 0 : Math.round((returned * 10000) / orders);
     }
   } else if (isObj(s.additionalProperties)) {
     const add = s.additionalProperties;
     for (const k of ["a", "b"]) out[k] = gen({ ...ctx, key: k, depth: ctx.depth + 1 }, add);
+  }
+  return out;
+}
+
+/** Số đếm theo nhóm (*Counts): không nhóm nào lớn hơn tổng; còn trang sau thì tổng không nhỏ hơn cộng các nhóm, để tab
+ *  "Tất cả" không bé hơn tab con. Hết trang thì giữ tổng bằng số dòng (các nhóm có thể chồng nhau). */
+function fitCounts(ctx: Ctx, out: Schema): Schema {
+  const total = out.total;
+  if (typeof total !== "number") return out;
+  let sum = 0;
+  for (const [k, v] of Object.entries(out)) {
+    if (k === "total" || typeof v !== "number") continue;
+    const g = Math.min(v, total);
+    out[k] = g;
+    sum += g;
+  }
+  if (ctx.profile.rows >= 200 || ctx.profile.text === "tron") {
+    out.total = Math.max(total, sum);
   }
   return out;
 }
@@ -279,6 +308,7 @@ function gen(ctx: Ctx, raw: Schema): unknown {
   if (ctx.depth > 12) return null;
   const next: Ctx = ref === undefined ? ctx : { ...ctx, seen: [...ctx.seen, ref] };
   if (Array.isArray(s.allOf)) return genObject(next, mergeAllOf(next, s.allOf));
+  if (ref?.endsWith("Counts") === true && isObj(s.properties)) return fitCounts(next, genObject(next, s));
   if (Array.isArray(s.oneOf)) return pickBranch(next, s, s.oneOf);
   if (Array.isArray(s.anyOf)) return pickBranch(next, s, s.anyOf);
   switch (s.type) {
@@ -287,7 +317,8 @@ function gen(ctx: Ctx, raw: Schema): unknown {
       const outer = next.arrays === 0;
       const n = outer ? next.profile.rows : Math.min(next.profile.rows, 2);
       return Array.from({ length: n }, (_, i) =>
-        gen({ ...next, arrays: next.arrays + 1, row: outer ? i : next.row, depth: next.depth + 1 }, items),
+        // Mảng lồng (nhãn của khách, dòng của đơn): mỗi phần tử một dòng kế tiếp, không lặp y hệt phần tử đầu.
+        gen({ ...next, arrays: next.arrays + 1, row: outer ? i : next.row + i, depth: next.depth + 1 }, items),
       );
     }
     case "string":
@@ -304,8 +335,14 @@ function gen(ctx: Ctx, raw: Schema): unknown {
   }
 }
 
-/** Câu trả lời giả cho một yêu cầu. `pathname` không kèm query. */
-export function fakeResponse(spec: Spec, method: string, pathname: string, profileName: ProfileName): FakeResult {
+/** Câu trả lời giả cho một yêu cầu. `pathname` không kèm query; `query` chỉ đọc bộ lọc theo id (vd. customerId). */
+export function fakeResponse(
+  spec: Spec,
+  method: string,
+  pathname: string,
+  profileName: ProfileName,
+  query?: URLSearchParams,
+): FakeResult {
   const profile: HardProfile = PROFILES[profileName];
   if (pathname.startsWith("/health/")) return { status: 200, body: { status: "ok" } };
   if (pathname === "/api/v1/me") {
@@ -336,8 +373,43 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
   for (const ch of `${method} ${pathname}`) h = Math.imul(h ^ (ch.codePointAt(0) ?? 0), 0x01000193) >>> 0;
   const serial = { n: ((h % 0xfffff) + 1) * 0x100000 };
   const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial };
+  const row = method === "GET" ? listRow(spec, pathname, profileName) : undefined;
   // Dữ liệu khó riêng của từng module (bộ sinh theo schema không tạo được): Sản phẩm (Task 723).
-  return { status: op.status, body: patchSanPham(method, op.template, gen(ctx, op.schema), profileName) };
+  if (row === undefined) {
+    const list = filterById(gen(ctx, op.schema), query);
+    return { status: op.status, body: patchSanPham(method, op.template, list, profileName) };
+  }
+  // Khung chi tiết của một dòng danh sách: cùng dòng đó (tên, mã, chỉ số…), không phải bản ghi khác.
+  const body = gen({ ...ctx, row: row.index }, op.schema);
+  if (isObj(body)) {
+    for (const [k, v] of Object.entries(row.item)) if (k in body) body[k] = v;
+    if ("rootId" in body) body.rootId = row.item.id;
+  }
+  return { status: op.status, body };
+}
+
+/** Danh sách lọc theo một id (`?customerId=`…): mọi dòng mang đúng id đó, như máy chủ lọc (đơn của một khách). */
+function filterById(body: unknown, query: URLSearchParams | undefined): unknown {
+  if (query === undefined || !isObj(body) || !Array.isArray(body.items)) return body;
+  for (const [k, v] of query) {
+    if (!k.endsWith("Id") || !/^[0-9a-f-]{36}$/u.test(v)) continue;
+    for (const it of body.items) if (isObj(it) && k in it) it[k] = v;
+  }
+  return body;
+}
+
+/** GET /x/{id} mà GET /x là danh sách có dòng mang đúng id đó: trả dòng ấy và thứ tự của nó. */
+function listRow(spec: Spec, pathname: string, profileName: ProfileName): { index: number; item: Schema } | undefined {
+  const m = /^(.+)\/([0-9a-f-]{36})$/u.exec(pathname);
+  if (m === null) return undefined;
+  const [, parent = "", id] = m;
+  if (findOp(spec, "GET", parent) === undefined) return undefined;
+  const list = fakeResponse(spec, "GET", parent, profileName).body;
+  const items: unknown = isObj(list) ? list.items : list;
+  if (!Array.isArray(items)) return undefined;
+  const index = items.findIndex((x) => isObj(x) && x.id === id);
+  const item: unknown = items[index];
+  return isObj(item) ? { index, item } : undefined;
 }
 
 /** Trả API giả cho mọi yêu cầu /api, /health của trang; luồng realtime mở và im (không trả lời), như e2e/fixtures.ts. */
@@ -353,7 +425,7 @@ export async function routeFakeApi(
       const req = route.request();
       const url = new URL(req.url());
       if (url.pathname === "/api/v1/stream") return;
-      const r = fakeResponse(spec, req.method(), url.pathname, profileName);
+      const r = fakeResponse(spec, req.method(), url.pathname, profileName, url.searchParams);
       onHit?.(req.method(), url.pathname, r);
       if (r.hang === true) return;
       await route.fulfill({

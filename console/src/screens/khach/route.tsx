@@ -1,6 +1,7 @@
-// Màn Khách: danh sách, hồ sơ, gộp (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Mockup
-// docs/mockups/m2/khach-danh-sach.html, khach-ho-so.html, khach-gop.html.
-import { DangLamLai } from "../../shell/DangLamLai";
+// Màn Khách: danh sách, hồ sơ và gộp ở khung phải (?mo=id; tự đăng ký, quy ước src/app/loadScreens.ts). Mẫu
+// src/mau1812/CustomerScreen.tsx. /khach/:id, /khach/:id/gop cũ chuyển sang ?mo=.
+import { CustomerList } from "./CustomerList";
+import { CustomerRedirect } from "./CustomerRedirect";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -12,7 +13,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     order: 10,
     also: ["/khach/:id", "/khach/:id/gop"],
-    element: <DangLamLai />,
+    element: <CustomerList />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order.
   {
@@ -22,7 +23,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     hidden: true,
     order: 900,
-    element: <DangLamLai />,
+    element: <CustomerRedirect />,
   },
   {
     path: "/khach/:id/gop",
@@ -31,6 +32,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     hidden: true,
     order: 910,
-    element: <DangLamLai />,
+    element: <CustomerRedirect />,
   },
 ];

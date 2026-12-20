@@ -51,6 +51,51 @@ async function openFirst(p: Page): Promise<void> {
   await main.getByText("Sản phẩm", { exact: true }).locator("visible=true").first().waitFor();
 }
 
+/** Bấm dòng đầu của danh sách (bảng hay thẻ), chờ khung phải hiện chữ `marker`. */
+function openRow(marker: string): (p: Page) => Promise<void> {
+  return async (p) => {
+    await p.locator("main tbody tr:visible, main ul > li:visible").first().click();
+    await p.locator("main").getByText(marker, { exact: true }).locator("visible=true").first().waitFor();
+  };
+}
+
+/** Mở hồ sơ khách đầu rồi vào khung Gộp (gợi ý trùng nếu có, không thì tự tìm). */
+async function openMerge(p: Page): Promise<void> {
+  await openRow("Liên hệ")(p);
+  const main = p.locator("main");
+  const pick = main.getByRole("button", { name: "So sánh và gộp" }).locator("visible=true").first();
+  if ((await pick.count()) > 0) await pick.click();
+  else {
+    await main.getByRole("button", { name: "Thêm thao tác" }).locator("visible=true").first().click();
+    await p.getByRole("menuitem", { name: "Gộp với khách khác…" }).click();
+  }
+  await main.getByText("Gộp khách", { exact: true }).locator("visible=true").first().waitFor();
+}
+
+/** Hộp chat: màn hẹp hơn xl thì bấm ⓘ mở tấm thông tin khách; chờ khung khách vẽ xong. */
+async function openInfo(p: Page): Promise<void> {
+  const info = p.getByRole("button", { name: "Thông tin khách" }).locator("visible=true");
+  await info.or(p.getByText("Đơn gần đây").locator("visible=true")).first().waitFor();
+  if ((await info.count()) > 0) await info.first().click();
+  await p.getByText("Đơn gần đây").locator("visible=true").first().waitFor();
+}
+
+/** Hộp chat: mở khung khách rồi bấm "Lên đơn cho khách này", chờ tấm Lên đơn. */
+async function openNewOrder(p: Page): Promise<void> {
+  await openInfo(p);
+  await p.getByRole("button", { name: "Lên đơn cho khách này" }).locator("visible=true").first().click();
+  await p.getByRole("dialog", { name: "Lên đơn" }).waitFor();
+}
+
+/** Mở một mục của menu Công cụ ở đầu màn Khách, chờ hộp hiện. */
+function openTool(item: string): (p: Page) => Promise<void> {
+  return async (p) => {
+    await p.locator("main").getByRole("button", { name: "Công cụ" }).locator("visible=true").first().click();
+    await p.getByRole("menuitem", { name: item }).click();
+    await p.getByRole("dialog").waitFor();
+  };
+}
+
 /** Đường mở form Lên đơn (NEW_ID của shared/khung/list-detail.tsx; qa chạy bằng Node nên không nhập tệp React). */
 const NEW_ORDER = "/don?mo=moi";
 
@@ -101,6 +146,11 @@ function dialogOf(name: string, inMenu = false): (p: Page) => Promise<void> {
 /** Mọi trạng thái chuẩn của một màn ở đường `url` (khóa là tên trạng thái của STATES). */
 export function states(url: string): Record<string, RealCase> {
   return Object.fromEntries(Object.entries(STATES).map(([k, profile]) => [k, { url, profile }]));
+}
+
+/** states(url) cho module có nhiều màn: tên ca thêm tiền tố (vd. "ton-thuong"). */
+function statesAs(prefix: string, url: string): Record<string, RealCase> {
+  return Object.fromEntries(Object.entries(states(url)).map(([k, c]) => [`${prefix}-${k}`, c]));
 }
 
 const DESKTOP: readonly number[] = [768, 1024, 1280, 1512, 1920];
@@ -230,7 +280,17 @@ export const MODULES: Record<string, Module> = {
       "trung-khong-quyen": { url: "/don/trung", profile: "khong-quyen" },
     },
   },
-  warehouse: { task: 729, routeTasks: { "/warehouse/pack": 719, "/warehouse/picking-list": 719 }, cases: {} }, // Đóng gói về Đơn → tab Đóng gói
+  // Đóng gói về Đơn → tab Đóng gói (719). Nhận hàng hoàn (Task 729): hai cột, thẻ nhận Tốt / Hỏng / Thiếu.
+  warehouse: {
+    task: 729,
+    routeTasks: { "/warehouse/pack": 719, "/warehouse/picking-list": 719 },
+    cases: {
+      ...statesAs("nhan-hoan", "/warehouse/returns/receive"),
+      "nhan-hoan-mo": { url: `/warehouse/returns/receive/${QA_ID}`, profile: "thuong" },
+      "nhan-hoan-mo-kho": { url: `/warehouse/returns/receive/${QA_ID}`, profile: "tron" },
+      "nhan-hoan-mo-loi": { url: `/warehouse/returns/receive/${QA_ID}`, profile: "loi" },
+    },
+  },
   // Lên đơn mở ở khung phải của màn Đơn (?mo=moi). "day": chọn khách và một sản phẩm của dữ liệu khó (tên 120 chữ,
   // mã dài, nhiều địa chỉ đã lưu), để soát thẻ khách, ô Giao tới, dòng sản phẩm, khối Tổng, cảnh báo trùng đơn.
   "len-don": {
@@ -311,19 +371,105 @@ export const MODULES: Record<string, Module> = {
       "nx-hop-le": { url: `/nhap-excel?id=${QA_ID}&tep=san-pham-thang-12.xlsx`, profile: "mot" },
     },
   },
-  khach: { task: 724, cases: {} },
-  feedback: { task: 724, cases: {} }, // Góp ý
-  inbox: { task: 725, cases: {} },
+  khach: {
+    task: 724,
+    cases: {
+      ...states("/khach"),
+      "da-xoa": { url: "/khach?nhom=deleted", profile: "tron" },
+      mo: { url: "/khach", profile: "thuong", steps: openRow("Liên hệ") },
+      "mo-kho": { url: "/khach", profile: "tron", steps: openRow("Liên hệ") },
+      "mo-loi": { url: `/khach?mo=${QA_ID}`, profile: "loi" },
+      "mo-khong-quyen": { url: `/khach?mo=${QA_ID}`, profile: "khong-quyen" },
+      gop: { url: "/khach", profile: "tron", steps: openMerge },
+      moi: { url: "/khach?mo=moi", profile: "thuong" },
+      "moi-khong-quyen": { url: "/khach?mo=moi", profile: "khong-quyen" },
+      "cc-nguong": { url: "/khach", profile: "tron", steps: openTool("Ngưỡng nhóm khách") },
+      "cc-nhan": { url: "/khach", profile: "tron", steps: openTool("Nhãn khách và quy tắc") },
+      "cc-nhap": { url: "/khach", profile: "thuong", steps: openTool("Nhập khách từ Excel") },
+      "cc-xuat": { url: "/khach", profile: "tron", steps: openTool("Xuất danh sách khách") },
+    },
+  },
+  feedback: {
+    task: 724,
+    cases: {
+      ...states("/khach/gop-y"),
+      mo: { url: "/khach/gop-y", profile: "thuong", steps: openRow("Nội dung") },
+      "mo-kho": { url: "/khach/gop-y", profile: "tron", steps: openRow("Nội dung") },
+    },
+  }, // Góp ý
+  // Hộp chat (Task 725, mẫu src/mau1812/ChatScreen.tsx): danh sách, hội thoại mở, khung khách, tấm Lên đơn.
+  inbox: {
+    task: 725,
+    cases: {
+      ...states("/inbox"),
+      mo: { url: `/inbox/${QA_ID}`, profile: "thuong" },
+      "mo-kho": { url: `/inbox/${QA_ID}`, profile: "tron" },
+      "mo-loi": { url: `/inbox/${QA_ID}`, profile: "loi" },
+      "mo-khong-quyen": { url: `/inbox/${QA_ID}`, profile: "khong-quyen" },
+      "thong-tin": { url: `/inbox/${QA_ID}`, profile: "tron", steps: openInfo },
+      "len-don": { url: `/inbox/${QA_ID}`, profile: "thuong", steps: openNewOrder },
+    },
+  },
   // Đợt 2
-  "order-requests": { task: 726, cases: {} },
-  "cai-dat-don": { task: 726, cases: {} },
+  // Yêu cầu về đơn (Task 726): bảng, thanh trạng thái, chi tiết ở khung phải (?mo=), thanh con "Đã đóng".
+  "order-requests": {
+    task: 726,
+    cases: {
+      ...states("/don/yeu-cau"),
+      mo: { url: "/don/yeu-cau", profile: "thuong", steps: openRow("Lịch sử") },
+      "mo-kho": { url: "/don/yeu-cau", profile: "tron", steps: openRow("Lịch sử") },
+      "mo-loi": { url: `/don/yeu-cau?mo=${QA_ID}`, profile: "loi" },
+      "mo-khong-quyen": { url: `/don/yeu-cau?mo=${QA_ID}`, profile: "khong-quyen" },
+      "da-dong": {
+        url: "/don/yeu-cau",
+        profile: "tron",
+        steps: async (p) => {
+          await p.getByRole("tab", { name: /^Đã đóng/u }).click();
+          await p.getByRole("radiogroup", { name: "Trạng thái đã đóng" }).waitFor();
+        },
+      },
+    },
+  },
+  // Cài đặt đơn và trang mục lục Cài đặt (Task 726): khung cài đặt chung (shared/khung/settings.tsx).
+  "cai-dat-don": {
+    task: 726,
+    cases: {
+      thuong: { url: "/cai-dat/don", profile: "thuong" },
+      kho: { url: "/cai-dat/don", profile: "tron" },
+      tai: { url: "/cai-dat/don", profile: "tai" },
+      loi: { url: "/cai-dat/don", profile: "loi" },
+      "khong-quyen": { url: "/cai-dat/don", profile: "khong-quyen" },
+    },
+  },
   "ops-lists": { task: 727, cases: {} },
   "dispatch-review": { task: 727, cases: {} },
   "auto-dispatch": { task: 727, cases: {} },
   carriers: { task: 727, cases: {} }, // kết nối, tài khoản, cài đặt vận chuyển
   cod: { task: 728, cases: {} },
   payments: { task: 728, cases: {} }, // Nghĩa vụ hoàn
-  inventory: { task: 729, cases: {} },
+  // Kho (Task 729, không có mẫu mau1812: theo khung như Đơn, Sản phẩm): Tồn kho, Phiếu kho (?mo=), Nhà cung cấp, Kiểm
+  // kho, Kiểm kho mở sổ, Hàng hoàn đơn cũ.
+  inventory: {
+    task: 729,
+    cases: {
+      ...statesAs("ton", "/kho/ton"),
+      ...statesAs("phieu", "/kho/phieu"),
+      "phieu-mo": { url: `/kho/phieu?mo=${QA_ID}`, profile: "thuong" },
+      "phieu-mo-kho": { url: `/kho/phieu?mo=${QA_ID}`, profile: "tron" },
+      "phieu-mo-loi": { url: `/kho/phieu?mo=${QA_ID}`, profile: "loi" },
+      "phieu-moi": { url: "/kho/phieu?mo=moi&kind=import", profile: "thuong" },
+      ...statesAs("ncc", "/kho/nha-cung-cap"),
+      ...statesAs("kiem", "/kho/kiem-kho"),
+      "kiem-phien": { url: `/kho/kiem-kho/${QA_ID}`, profile: "thuong" },
+      "kiem-phien-kho": { url: `/kho/kiem-kho/${QA_ID}`, profile: "tron" },
+      "kiem-phien-loi": { url: `/kho/kiem-kho/${QA_ID}`, profile: "loi" },
+      "mo-so": { url: "/kho/mo-so", profile: "thuong" },
+      "mo-so-khong-quyen": { url: "/kho/mo-so", profile: "khong-quyen" },
+      "mo-so-phien": { url: `/kho/mo-so/${QA_ID}`, profile: "thuong" },
+      "mo-so-phien-kho": { url: `/kho/mo-so/${QA_ID}`, profile: "tron" },
+      ...statesAs("hoan-cu", "/kho/hang-hoan-cu"),
+    },
+  },
   // Đợt 3
   kenh: { task: 730, cases: {} }, // kênh, cài đặt hộp chat, Page, nhãn, mẫu trả lời
   live: { task: 730, cases: {} },

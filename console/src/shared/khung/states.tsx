@@ -2,6 +2,7 @@
 // Lỗi và 403 không bao giờ vẽ như dữ liệu rỗng hay bảng cũ (bẫy Task 48, 325, 330). Ghép từ Empty, Alert, Skeleton của shadcn.
 import type { ReactNode } from "react";
 import { AlertTriangle, Lock, RotateCw, SearchX } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -91,5 +92,16 @@ export function Saving({ text = "Đang lưu…" }: { text?: string }) {
       <Spinner />
       {text}
     </span>
+  );
+}
+
+/** Một dòng báo lỗi đỏ trong form hay khung phải (lỗi máy chủ, máy chủ chặn); `action` là nút đi kèm (Tải lại). */
+export function ErrorLine({ text, action }: { text: string; action?: ReactNode }) {
+  return (
+    <Alert variant="destructive" role="alert">
+      <AlertTriangle />
+      <AlertTitle className="line-clamp-none wrap-anywhere">{text}</AlertTitle>
+      {action !== undefined && <AlertDescription>{action}</AlertDescription>}
+    </Alert>
   );
 }

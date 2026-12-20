@@ -1,7 +1,10 @@
 // API giả và dữ liệu mẫu cho test vitest của màn Inbox (Task 174). Chỉ test nhập tệp này. Trả đúng kiểu client sinh.
 import type {
   ChannelAccount,
+  ChatMessage,
   ConversationCounts,
+  ConversationCustomerCard,
+  ConversationDetail,
   ConversationSummary,
   ConversationTag,
   FollowUpItem,
@@ -87,6 +90,67 @@ export interface InboxFake extends WriteQueue {
   followUpCalls: URLSearchParams[];
   /** Có thì listConversations trả lỗi này. */
   listError?: { status: number; body: unknown };
+  /** Chi tiết, tin, thẻ khách của hội thoại đang mở (Task 725), theo id hội thoại. */
+  details: Record<string, ConversationDetail>;
+  messages: Record<string, ChatMessage[]>;
+  cards: Record<string, ConversationCustomerCard>;
+}
+
+/** Chi tiết của hội thoại i: Page P1 gửi được, không hạn trả lời. */
+export function detail(
+  i: number,
+  extra: Partial<ConversationSummary> = {},
+  page: Partial<ChannelAccount> = {},
+): ConversationDetail {
+  return {
+    conversation: conv(i, extra),
+    page: account(P1, "ELIMAZ Official", page),
+    sendPolicy: { allowed: true },
+    humanAgentAvailable: false,
+    blockedByUser: false,
+    doNotContact: false,
+  };
+}
+
+/** Tin j của hội thoại i (khách gửi trừ khi extra đổi). */
+export function msg(i: number, j: number, extra: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: `0195f3b2-0000-7000-8000-00${String(i).padStart(2, "0")}${pad(j)}0000`,
+    conversationId: convId(i),
+    direction: "in",
+    kind: "message",
+    origin: "customer",
+    body: `Tin ${String(j)}`,
+    attachments: [],
+    isHidden: false,
+    removed: false,
+    editedCount: 0,
+    sentAt: `2026-11-26T07:${String(j).padStart(2, "0")}:00Z`,
+    ...extra,
+  };
+}
+
+/** Thẻ khách của hội thoại i. */
+export function card(i: number, extra: Partial<ConversationCustomerCard["customer"]> = {}): ConversationCustomerCard {
+  const c = conv(i).customer;
+  return {
+    customer: {
+      id: c.id,
+      rootId: c.id,
+      name: c.name,
+      nameSource: "channel",
+      doNotContact: false,
+      phones: ["0912345678"],
+      orderCount: 12,
+      deliveredCount: 10,
+      returnedCount: 2,
+      returnRateBp: 1666,
+      totalSpent: 18_450_000,
+      ...extra,
+    },
+    recentOrders: [],
+    openDrafts: [],
+  };
 }
 
 export function inboxFake(p: Partial<InboxFake> = {}): InboxFake {
@@ -104,6 +168,9 @@ export function inboxFake(p: Partial<InboxFake> = {}): InboxFake {
     templates: [],
     rendered: {},
     followUpCalls: [],
+    details: {},
+    messages: {},
+    cards: {},
     ...p,
   };
 }
@@ -136,9 +203,35 @@ function readApi(f: InboxFake, path: string, q: URLSearchParams): Response {
       return reply({ items: f.followUps });
     case "/api/v1/reply-templates":
       return reply({ items: f.templates });
+    case "/api/v1/me/reminders":
+      return reply({ items: [] });
     default:
-      return reply(NOT_FOUND, 404);
+      return openConversation(f, path);
   }
+}
+
+/** Đọc của hội thoại đang mở: chi tiết, tin, thẻ khách, ai đang xem, cuộc gọi của khách. */
+function openConversation(f: InboxFake, path: string): Response {
+  const m = /^\/api\/v1\/conversations\/([^/]+)(\/[a-z-]+)?$/u.exec(path);
+  if (m !== null) {
+    const id = m[1] ?? "";
+    const d = f.details[id];
+    if (d === undefined) return reply(NOT_FOUND, 404);
+    switch (m[2]) {
+      case undefined:
+        return reply(d);
+      case "/messages":
+        return reply({ items: f.messages[id] ?? [] });
+      case "/customer-card":
+        return f.cards[id] === undefined ? reply(NOT_FOUND, 404) : reply(f.cards[id]);
+      case "/presence":
+        return reply({ items: [] });
+      default:
+        return reply(NOT_FOUND, 404);
+    }
+  }
+  if (/^\/api\/v1\/customers\/[^/]+\/calls$/u.test(path)) return reply({ items: [] });
+  return reply(NOT_FOUND, 404);
 }
 
 /** Ghi của Inbox: chỉ gửi mẫu cho khách chưa trả lời (render mẫu rồi gửi tin); đường khác → 404. */

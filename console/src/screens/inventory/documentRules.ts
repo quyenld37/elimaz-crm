@@ -31,10 +31,11 @@ export const STATUS_LABEL: Readonly<Record<StockDocumentStatus, string>> = {
   cancelled: "Đã hủy",
 };
 
-export const STATUS_CHIP: Readonly<Record<StockDocumentStatus, string>> = {
-  draft: "chip",
-  posted: "chip chip-ok",
-  cancelled: "chip chip-line",
+/** Màu nhãn trạng thái phiếu (Hue của khung). */
+export const STATUS_HUE: Readonly<Record<StockDocumentStatus, "amber" | "green" | "gray">> = {
+  draft: "amber",
+  posted: "green",
+  cancelled: "gray",
 };
 
 /** Giới hạn số lượng một dòng (openapi.yaml: StockDocumentLine.quantity). */

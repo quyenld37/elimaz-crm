@@ -16,15 +16,12 @@ import {
   listTags,
   listWarehouses,
   restoreProduct,
-  type DeletedItem,
   type ListProductsData,
   type ProductCounts,
   type ProductListItem,
 } from "../../api";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
-import { useWriteAction } from "../../app/idempotency";
+import { ApiError, unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -46,13 +43,12 @@ import {
   StatusBadge,
   Thumb,
   formatCount,
-  formatDate,
   useOpenParam,
   usePageSize,
   type Column,
   type TableState,
 } from "../../shared/khung";
-import { subscribeMedia } from "../../shared";
+import { DeletedItems, subscribeMedia } from "../../shared";
 import {
   availableView,
   categoryOptions,
@@ -746,10 +742,6 @@ export function ProductList() {
 }
 
 /** "Xóa ngày 29/11, khôi phục được tới 29/12" của một mục trong Đã xóa. */
-export function deletedNote(d: DeletedItem): string {
-  return `Xóa ngày ${formatDate(d.deletedAt)}, khôi phục được tới ${formatDate(d.restoreUntil)}`;
-}
-
 /** Thẻ Đã xóa (HV23): mẫu xóa trong 30 ngày, nút Khôi phục khi có quyền sửa. */
 function DeletedList({ canManage }: { canManage: boolean }) {
   const qc = useQueryClient();
@@ -757,109 +749,20 @@ function DeletedList({ canManage }: { canManage: boolean }) {
     queryKey: queryKey(TOPICS.product, "deleted"),
     queryFn: () => unwrap(listDeletedProducts()),
   });
-  const restore = useWriteAction((key, d: { id: string; version: number }) =>
-    unwrap(restoreProduct({ path: { id: d.id }, body: { version: d.version }, headers: { "Idempotency-Key": key } })),
-  );
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const items = deleted.data ?? [];
-  const err = deleted.error;
-  const state: TableState =
-    err !== null
-      ? err instanceof ApiError && err.status === 403
-        ? "forbidden"
-        : "error"
-      : deleted.isPending
-        ? "loading"
-        : "ready";
-  const run = async (d: DeletedItem) => {
-    setBusyId(d.id);
-    setNote(null);
-    const r = await restore.run({ id: d.id, version: d.version });
-    setBusyId(null);
-    if (r.ok) {
-      setNote({ ok: true, text: `Đã khôi phục "${d.name}"` });
-      await qc.invalidateQueries({ queryKey: queryKey(TOPICS.product) });
-    } else setNote({ ok: false, text: errorMessage(r.error) });
-  };
-  const columns: Column<DeletedItem>[] = [
-    {
-      key: "mau",
-      header: "Mẫu",
-      cell: (d) => (
-        <div className="flex min-w-0 flex-col leading-tight">
-          <Clamp text={d.name} className="font-medium whitespace-normal" />
-          {d.code !== undefined && (
-            <Code cut className="text-xs text-muted-foreground">
-              {d.code}
-            </Code>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "xoa",
-      header: "Đã xóa",
-      width: "w-72",
-      cell: (d) => <Clamp text={deletedNote(d)} className="whitespace-normal text-muted-foreground" />,
-    },
-    ...(canManage
-      ? [
-          {
-            key: "kp",
-            header: <span className="sr-only">Thao tác</span>,
-            width: "w-32",
-            align: "right" as const,
-            cell: (d: DeletedItem) => (
-              <Button size="sm" variant="outline" disabled={busyId !== null} onClick={() => void run(d)}>
-                {busyId === d.id ? "Đang khôi phục…" : "Khôi phục"}
-              </Button>
-            ),
-          },
-        ]
-      : []),
-  ];
   return (
-    <>
-      {note !== null && (
-        <Alert variant={note.ok ? "default" : "destructive"} role="status">
-          <AlertDescription>{note.text}</AlertDescription>
-        </Alert>
-      )}
-      <DataTable
-        columns={columns}
-        rows={items}
-        rowId={(d) => d.id}
-        noun="mẫu đã xóa"
-        state={state}
-        onRetry={() => void deleted.refetch()}
-        empty={{ title: TEXT_DELETED_EMPTY, text: "Mẫu xóa trong 30 ngày gần nhất hiện ở đây." }}
-        card={(d) => (
-          <div className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-3 text-sm">
-            <Clamp text={d.name} className="font-medium" />
-            <OneLine text={deletedNote(d)} className="text-xs text-muted-foreground" />
-            {canManage && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="self-start"
-                disabled={busyId !== null}
-                onClick={() => void run(d)}
-              >
-                {busyId === d.id ? "Đang khôi phục…" : "Khôi phục"}
-              </Button>
-            )}
-          </div>
-        )}
-        pager={{
-          page: 0,
-          pageSize: 100,
-          total: items.length,
-          hasNext: false,
-          onPage: () => undefined,
-          onPageSize: () => undefined,
-        }}
-      />
-    </>
+    <DeletedItems
+      query={deleted}
+      restore={(key, d) =>
+        unwrap(
+          restoreProduct({ path: { id: d.id }, body: { version: d.version }, headers: { "Idempotency-Key": key } }),
+        )
+      }
+      onRestored={() => qc.invalidateQueries({ queryKey: queryKey(TOPICS.product) })}
+      canRestore={canManage}
+      nameHeader="Mẫu"
+      noun="mẫu đã xóa"
+      emptyTitle={TEXT_DELETED_EMPTY}
+      emptyText="Mẫu xóa trong 30 ngày gần nhất hiện ở đây."
+    />
   );
 }

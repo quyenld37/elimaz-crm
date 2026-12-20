@@ -22,7 +22,7 @@ export {
 export { DataTable } from "./data-table";
 export type { Column, DataTableProps, Selection, TableState } from "./data-table";
 /** Định dạng: tiền đồng, số đếm, ngày giờ múi Việt Nam, SĐT che giữa. */
-export { formatCount, formatDate, formatDateTime, formatMoney, maskPhone } from "./format";
+export { foldVN, formatCount, formatDate, formatDateTime, formatMoney, maskPhone } from "./format";
 /** Form dài trong khung phải: thanh Lưu dính đầu (Ctrl/⌘ S), khối "Chưa lưu được: N lỗi cần sửa". */
 export { ErrorSummary, FormBar } from "./form";
 export type { FormBarProps, FormError } from "./form";
@@ -43,11 +43,16 @@ export { ActiveRow, BulkBar, ListDetail, NEW_ID, OpenRow, RowOpen, useIsNarrow, 
 export type { ListDetailProps } from "./list-detail";
 /** Đầu màn, hàng bộ lọc tự xuống hàng, khối có tiêu đề trong chi tiết. */
 export { FilterBar, PageHeader, Section } from "./page-header";
+/** Trang cài đặt: mục lục bên, các dòng cài đặt có tên, mô tả và ô sửa. */
+export { SettingRow, SettingsPage } from "./settings";
 /** Thanh phân trang chung: 25/50/100 dòng (mặc định 50), nhớ theo màn. */
-export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, useDevicePref, usePageSize } from "./pager";
+export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, useCursorPages, useDevicePref, usePageSize } from "./pager";
 export type { PageSize, PagerProps } from "./pager";
 /** Khối trống, lỗi (Thử lại, mã yêu cầu), không quyền, đang tải, đang lưu. */
-export { EmptyBlock, ErrorBlock, ForbiddenBlock, LoadingLines, Saving } from "./states";
+export { EmptyBlock, ErrorBlock, ErrorLine, ForbiddenBlock, LoadingLines, Saving } from "./states";
 /** Nhãn trạng thái: Badge shadcn, 8 sắc Radix, bảng trạng thái → sắc của đơn và vận đơn. */
 export { HUES, ORDER_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
 export type { Hue } from "./status";
+/** Ô tìm rồi chọn (Combobox shadcn): hỏi máy chủ sau khi ngừng gõ, có dòng thêm nhanh. */
+export { SEARCH_DELAY_MS, SearchPick, useDebounced } from "./search-pick";
+export type { SearchPickProps } from "./search-pick";

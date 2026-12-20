@@ -61,6 +61,58 @@ export function usePageSize(screen: string) {
   return [size, set] as const;
 }
 
+/** Phân trang bằng con trỏ của một màn: số dòng nhớ trên máy (usePageSize) và các con trỏ của trang đã qua. */
+export function useCursorPages(screen: string) {
+  const [size, saveSize] = usePageSize(screen);
+  const [cursors, setCursors] = useState<string[]>([""]);
+  const page = cursors.length - 1;
+  const cursor = cursors[page] ?? "";
+  const reset = () => {
+    setCursors([""]);
+  };
+  const goTo = (p: number, next: string | undefined) => {
+    if (p > page && next !== undefined) setCursors([...cursors, next]);
+    else if (p < page) setCursors(cursors.slice(0, p + 1));
+  };
+  const setSize = (n: PageSize) => {
+    saveSize(n);
+    reset();
+  };
+  return {
+    size,
+    page,
+    /** Gộp vào truy vấn danh sách: trang đầu không gửi con trỏ. */
+    cursorQuery: cursor === "" ? {} : { cursor },
+    reset,
+    /** Đổi số dòng thì về trang đầu. */
+    setSize,
+    /** Sang trang p; tới trang sau cần con trỏ máy chủ trả cho trang đang xem. */
+    goTo,
+    /**
+     * Thuộc tính `pager` của DataTable cho một truy vấn phân trang con trỏ. `total` là số máy chủ đếm (không có thì
+     * "đã xem + 1" khi còn trang sau); đang tải trang khác (giữ dữ liệu cũ) thì khóa nút.
+     */
+    pager: (
+      list: { data?: { nextCursor?: string }; isFetching: boolean; isPlaceholderData: boolean },
+      rowsOnPage: number,
+      total?: number,
+    ) => {
+      const next = list.data?.nextCursor;
+      return {
+        page,
+        pageSize: size,
+        total: total ?? page * size + rowsOnPage + (next === undefined ? 0 : 1),
+        hasNext: next !== undefined,
+        busy: list.isFetching && list.isPlaceholderData,
+        onPage: (p: number) => {
+          goTo(p, next);
+        },
+        onPageSize: setSize,
+      };
+    },
+  };
+}
+
 export interface PagerProps {
   /** Trang đang xem, đếm từ 0. */
   page: number;

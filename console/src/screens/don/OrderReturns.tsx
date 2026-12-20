@@ -34,7 +34,6 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { cn } from "cn";
 import {
   Code,
   ConfirmDialog,
@@ -50,18 +49,8 @@ import {
 import { exchangeMoney } from "../payments/paymentRules";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
 import { ORDER_TOPIC, entityMeta, orderKey, timelineKey, useOrderSettings, useTimeline } from "./orderData";
-import {
-  EMPTY_SPLIT,
-  QTY_KEYS,
-  QTY_TEXT,
-  checkReceive,
-  fromCarrier,
-  parseQty,
-  receiveEffects,
-  receiveLines,
-  type QtyKey,
-  type Split,
-} from "./receiveRules";
+import { fromCarrier } from "./receiveRules";
+import { useReceiveSplit } from "./ReceiveSplit";
 import { daysSince, deliveredAt, returnCancellable, returnableLines } from "./returnRules";
 
 const MAX_QTY = 10000;
@@ -262,24 +251,7 @@ function ReceiveDialog({
   onClose: () => void;
   onReceive: (lines: ReceiveReturnRequest["lines"]) => void;
 }) {
-  const [splits, setSplits] = useState<ReadonlyMap<string, Split>>(new Map());
-  const [touched, setTouched] = useState(false);
-  const item = (id: string) => o.items.find((i) => i.id === id);
-  // Dòng thiếu mã thì hiện tên; thiếu cả hai thì "Mã chưa có tên".
-  const skuOf = (id: string) => {
-    const it = item(id);
-    const sku = it?.sku.trim() ?? "";
-    return sku !== "" ? sku : (it?.name.trim() ?? "") !== "" ? (it?.name ?? "") : "Mã chưa có tên";
-  };
-  const check = checkReceive(ret, splits, skuOf);
-  const set = (id: string, k: QtyKey, v: string) => {
-    setTouched(true);
-    setSplits((m) => new Map(m).set(id, { ...(m.get(id) ?? EMPTY_SPLIT), [k]: v }));
-  };
-  const step = (id: string, k: QtyKey, d: number) => {
-    set(id, k, String(Math.max(0, (parseQty((splits.get(id) ?? EMPTY_SPLIT)[k]) ?? 0) + d)));
-  };
-  const sent = fromCarrier(ret) ? "Gửi đi" : "Khách trả";
+  const split = useReceiveSplit(ret, o.items);
   return (
     <FormDialog
       open
@@ -294,104 +266,13 @@ function ReceiveDialog({
       }
       submitLabel="Nhận vào kho"
       busy={pending}
-      error={(touched ? check.message : null) ?? error ?? undefined}
+      error={split.problem ?? error ?? undefined}
       onSubmit={() => {
-        setTouched(true);
-        if (check.ok) onReceive(receiveLines(ret, splits));
+        const lines = split.submit();
+        if (lines !== null) onReceive(lines);
       }}
     >
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="self-start"
-        onClick={() => {
-          setTouched(true);
-          setSplits(
-            new Map(ret.items.map((it) => [it.orderItemId, { sellable: String(it.qty), damaged: "0", missing: "0" }])),
-          );
-        }}
-      >
-        Tất cả tốt
-      </Button>
-      <ul className="flex flex-col divide-y">
-        {ret.items.map((it) => {
-          const sp = splits.get(it.orderItemId) ?? EMPTY_SPLIT;
-          const sku = skuOf(it.orderItemId);
-          const name = item(it.orderItemId)?.name ?? "";
-          return (
-            <li
-              key={it.id}
-              className={cn(
-                "flex min-w-0 flex-col gap-2 py-2.5",
-                touched && check.badLines.has(it.orderItemId) && "text-destructive",
-              )}
-            >
-              <div className="flex min-w-0 items-baseline gap-2">
-                <Code cut className="font-medium">
-                  {sku}
-                </Code>
-                {sku !== name && <OneLine text={name} className="text-sm text-muted-foreground" />}
-                <span className="ml-auto shrink-0 text-xs">
-                  {sent} {it.qty}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {QTY_KEYS.map((k) => (
-                  <Field key={k} className="gap-1">
-                    <FieldLabel className="text-xs">{QTY_TEXT[k]}</FieldLabel>
-                    <InputGroup>
-                      <InputGroupAddon>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`Giảm ${QTY_TEXT[k]} ${sku}`}
-                          onClick={() => {
-                            step(it.orderItemId, k, -1);
-                          }}
-                        >
-                          <Minus />
-                        </Button>
-                      </InputGroupAddon>
-                      <InputGroupInput
-                        inputMode="numeric"
-                        className="text-center"
-                        aria-label={`${QTY_TEXT[k]} ${sku}`}
-                        placeholder="0"
-                        value={sp[k]}
-                        onChange={(e) => {
-                          set(it.orderItemId, k, e.target.value);
-                        }}
-                      />
-                      <InputGroupAddon align="inline-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`Tăng ${QTY_TEXT[k]} ${sku}`}
-                          onClick={() => {
-                            step(it.orderItemId, k, 1);
-                          }}
-                        >
-                          <Plus />
-                        </Button>
-                      </InputGroupAddon>
-                    </InputGroup>
-                  </Field>
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {!(touched && check.message !== null) && (
-        <ul aria-label="Nhận xong" className="list-disc pl-5 text-xs text-muted-foreground">
-          {receiveEffects(ret, check.totals).map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      )}
+      {split.body}
     </FormDialog>
   );
 }

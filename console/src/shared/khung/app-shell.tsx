@@ -299,7 +299,7 @@ function TopBar({ status, onSearch }: { status?: ReactNode; onSearch?: () => voi
         <Kbd>⌘K</Kbd>
       </button>
       {/* Ô cắm của màn (Hộp chat: "Khách chưa trả lời", chuông âm báo) dựng vào #top-slot bằng portal. */}
-      <div id="top-slot" className="ml-auto flex min-w-0 items-center gap-2" />
+      <div id="top-slot" className="ml-auto flex shrink-0 items-center gap-2" />
       <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">{status}</div>
     </header>
   );

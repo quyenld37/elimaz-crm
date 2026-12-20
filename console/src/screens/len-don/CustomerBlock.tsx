@@ -10,7 +10,7 @@ import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Clamp, Code, Phone, Section, TagLine, formatCount } from "../../shared/khung";
 import { customerQuery, maskPhone } from "./orderRules";
-import { SearchPick, useDebounced } from "./SearchPick";
+import { SearchPick, useDebounced } from "../../shared/khung";
 
 /** Khách đang chọn trên form: hồ sơ có sẵn, hay khách mới (chưa có hồ sơ). */
 export type CustomerChoice = { kind: "existing"; id: string; code: string; fullName: string } | { kind: "new" };

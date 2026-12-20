@@ -21,7 +21,7 @@ export function profileFrom(name: string | undefined): ProfileName {
 /** Middleware kiểu connect cho Vite: /api, /health trả lời giả; đường khác đi tiếp. */
 export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
-    const { pathname } = new URL(req.url ?? "/", "http://gia");
+    const { pathname, searchParams } = new URL(req.url ?? "/", "http://gia");
     if (!/^\/(api|health)\//u.test(pathname)) {
       next();
       return;
@@ -31,7 +31,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       return;
     }
-    const r = fakeResponse(spec, req.method ?? "GET", pathname, profile);
+    const r = fakeResponse(spec, req.method ?? "GET", pathname, profile, searchParams);
     if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
     res.writeHead(r.status, { "content-type": "application/json" });
     res.end(r.body === null && r.status === 204 ? "" : JSON.stringify(r.body));
