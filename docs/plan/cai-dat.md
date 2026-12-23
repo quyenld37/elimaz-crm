@@ -68,7 +68,7 @@ Không mục nào bị bỏ.
 - Tab: Nhân viên; Phòng ban, Phân quyền, Phân quyền nhóm, Phân quyền xem dữ liệu, Log profile (khóa).
 - Bộ lọc: Kho, Thông tin nhân viên, Quyền, Khóa. ID, Đặc điểm, Phòng ban: khóa.
 - Bảng: Nhân viên (tên, email đăng nhập), Nhóm quyền, Kho, Trạng thái, menu. ID, Phòng ban, Đăng nhập 2 yếu tố: khóa trong nút Cột.
-- Popup Thêm nhân viên: Tên đầy đủ*, Email đăng nhập*, Phân quyền* (chọn một trong 14 nhóm quyền của Nhanh, theo `phan-quyen.md`; bản trước ghi 6 vai trò là đã cũ), Cửa hàng (kho), Phòng ban (khóa). Form của Nhanh (xem tối 23/12): Phân quyền*, Cửa hàng, Phòng ban, Tên đăng nhập*, Mật khẩu*, Tên đầy đủ*; CRM đăng nhập bằng email nên không có ô mật khẩu.
+- Popup Thêm nhân viên: Tên đầy đủ*, Email đăng nhập*, Phân quyền* (chọn một trong 14 nhóm quyền của Nhanh, theo `phan-quyen.md`; bản trước ghi 6 vai trò là đã cũ), Cửa hàng (kho), Phòng ban (khóa). Form của Nhanh (xem tối 23/12): Phân quyền*, Cửa hàng, Phòng ban, Tên đăng nhập*, Mật khẩu*, Tên đầy đủ*; Chủ shop 24/12: đăng nhập làm giống Nhanh, nên form có đủ Tên đăng nhập* và Mật khẩu* khi máy chủ làm xong phần đăng nhập mới (`phan-quyen.md`).
 
 **Bấm từng bước:**
 1. Thêm mới → nhập tên, email → chọn vai trò → Lưu.
@@ -165,7 +165,7 @@ Dữ liệu giả, ở 1512, 768 và 375: thêm nhân viên Bán hàng → nối
 ## Việc 8. Nối API thật
 
 - **Phải làm mới ở máy chủ:** thông tin shop (thiết kế sẵn chỗ cho thông tin hộ kinh doanh); bảng phí ship báo khách; chỗ lưu mẫu in và lịch sử.
-- **Đăng nhập:** thêm nhân viên trong CRM chỉ mở quyền; việc người đó đăng nhập được vào địa chỉ web hay không còn tùy lớp khóa ở máy chủ. Kiểm lúc chạy thử thật.
+- **Đăng nhập:** thêm nhân viên trong CRM chỉ mở quyền; việc người đó đăng nhập được vào địa chỉ web hay không còn tùy lớp khóa ở máy chủ. Kiểm lúc chạy thử thật. **Chủ shop 24/12: đổi sang đăng nhập bằng tên đăng nhập và mật khẩu như Nhanh;** chi tiết và việc máy chủ ở `phan-quyen.md`.
 - Quyền là vùng rủi ro: viết test trước, agent `reviewer` ĐẠT rồi mới commit.
 - Nối SPX thật, tạo tài khoản thật: cần OK riêng của chủ shop, chủ shop tự nhập khóa.
 

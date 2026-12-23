@@ -45,17 +45,19 @@ Phần B:
 
 | Chỗ | Nhanh | CRM | Vì sao |
 |---|---|---|---|
-| Đăng nhập | Tên đăng nhập + mật khẩu đặt trong form | Email; CRM không giữ mật khẩu | CRM đăng nhập qua lớp khóa ở máy chủ (đã làm từ M0). Form bỏ ô Mật khẩu, ô Tên đăng nhập là Email |
+| Đăng nhập | Tên đăng nhập + mật khẩu đặt trong form | **Làm giống Nhanh** (chủ shop 24/12): form Tạo mới tài khoản có đủ Tên đăng nhập* và Mật khẩu* | Không còn là chỗ khác Nhanh. Việc máy chủ phải làm trước, xem đoạn ngay dưới bảng |
 | Nút không còn mục nào bên trong | Nút vẫn nằm đó, bấm ra hộp rỗng (In đơn, mũi tên Thêm mới) | Ẩn cả nút | Hộp rỗng là lỗi hiển thị của Nhanh, không phải luật |
 | Dòng chức năng của module CRM không có (bán tại quầy, sàn, bảo hành, IMEI, hóa đơn điện tử…) | Tích được | Vẫn hiện, khóa | CRM chưa có chức năng đó để mà chặn |
 | Module chỉ CRM có (CTV, Hộp chat, Live) | Không có dòng | Thêm nhóm dòng ở cuối bảng | Không thêm thì không phân quyền được các module này |
+
+**Chủ shop 24/12: đăng nhập làm giống Nhanh.** Tên đăng nhập và mật khẩu; người quản lý đặt mật khẩu lúc tạo tài khoản, nhân viên tự đổi sau trong mục Sửa thông tin tài khoản; có Đăng nhập 2 lớp (OTP) như Nhanh. Đây là việc máy chủ ở vùng quyền và bảo mật: hiện CRM vào bằng email qua lớp khóa ở máy chủ và không giữ mật khẩu (ADR-10, ADR-35). Đổi sang tự giữ mật khẩu cần một yêu cầu riêng (băm mật khẩu, khóa khi gõ sai nhiều lần, đặt lại mật khẩu, quản lý phiên đăng nhập), một ADR mới thay ADR-10, test trước và reviewer ĐẠT. Chừng nào chưa làm xong thì form giữ cách đang có.
 
 ## Từng mục của Nhanh: làm hay khóa
 
 | Mục của Nhanh | CRM | Việc |
 |---|---|---|
 | Tab Nhân viên: danh sách, bộ lọc Kho, Thông tin nhân viên, Quyền, Khóa | Làm | 2 |
-| Thêm nhân viên: Tạo mới tài khoản | Làm (khác ở ô đăng nhập, bảng trên) | 2 |
+| Thêm nhân viên: Tạo mới tài khoản | Làm, đủ ô như Nhanh kể cả Tên đăng nhập và Mật khẩu (chủ shop 24/12) | 2 |
 | Thêm nhân viên: Gắn tài khoản đã có sẵn, Nhập từ excel | Khóa | 2 |
 | Thao tác: Khóa, Mở khóa | Làm | 2 |
 | Thao tác: Xóa, Xuất dữ liệu, Gắn thêm kho, Gỡ toàn bộ cửa hàng; Log phân quyền | Khóa | 2 |
