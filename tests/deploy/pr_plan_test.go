@@ -30,8 +30,10 @@ func prPlan(t *testing.T, files ...string) (packages, race string) {
 // Pull request chỉ test gói bị phần đổi chạm tới (chủ shop 23/12/2026). Bỏ sót ở đây nghĩa là một thay đổi vào main
 // mà không test nào của nó chạy; chạy thừa nghĩa là pull request nhỏ lại chờ cả bộ test.
 func TestPRPlan(t *testing.T) {
-	// Tài liệu, màn hình: không gói Go nào, job test bị bỏ qua.
-	if p, r := prPlan(t, "docs/plan/tong.md", "console/src/main.tsx"); p != "" || r != "" {
+	// Tài liệu, màn hình: không gói Go nào, job test bị bỏ qua. Tên tệp ghép lúc chạy: affected.py coi tên tệp nằm
+	// nguyên trong một chuỗi của tệp _test.go là dữ liệu của test đó, nên viết liền thì chính tệp này bị chọn.
+	doc, screen := "docs/plan/tong"+".md", "console/src/main"+".tsx"
+	if p, r := prPlan(t, doc, screen); p != "" || r != "" {
 		t.Errorf("đổi tài liệu và màn hình: không test gói Go nào, có packages=%q race=%q", p, r)
 	}
 	// Makefile, script, workflow, hook: test cấu hình (tests/deploy), không -race.
