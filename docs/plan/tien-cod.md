@@ -1,6 +1,6 @@
 # Plan phần Tiền COD (Đối soát)
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/doi-soat.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/doi-soat.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** hãng trả tiền thì biết trả đúng đơn nào, thiếu bao nhiêu, và đơn nào giao xong mà chưa trả.
 

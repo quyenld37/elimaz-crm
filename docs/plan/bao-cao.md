@@ -1,6 +1,6 @@
 # Plan module Báo cáo
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/tong-quan-bao-cao.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. Sáu mẫu sổ kế toán: `docs/plan/ke-toan.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/tong-quan-bao-cao.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. Sáu mẫu sổ kế toán: `docs/plan/ke-toan.md`.
 
 **Mục tiêu:** xem bán được bao nhiêu, lãi bao nhiêu, mẫu nào chạy, kho còn gì, trong bất kỳ khoảng ngày nào.
 

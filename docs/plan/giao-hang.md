@@ -1,6 +1,6 @@
 # Plan phần Giao hàng
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Quy ước chung: `docs/plan/tong.md`.
 
 **Chủ shop chốt 20/12:** Giao hàng không là module riêng. Gửi hãng và theo dõi vận đơn nằm trong Đơn hàng; tài khoản hãng nằm trong Cài đặt, như Nhanh. Menu hiện vẫn còn mục "Giao hàng", việc 1 sẽ gỡ.
 

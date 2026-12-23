@@ -1,6 +1,6 @@
 # Plan phần Kênh bán: Cửa hàng, Sàn TMĐT
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/kenh-ban.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/kenh-ban.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Phạm vi:** bán tại quầy chủ shop chốt **để sau** (21/12). Sàn: shop chưa có gian hàng nào. Máy chủ CRM chưa có gì cho cả hai, nên **khóa hết**.
 

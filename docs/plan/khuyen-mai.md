@@ -1,6 +1,6 @@
 # Plan module Khuyến mãi
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/khuyen-mai.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. **Chủ shop 23/12 (tối):** đưa lên nhóm ưu tiên cùng Đơn hàng, Sản phẩm, Khách hàng, Cài đặt (`tong.md`).
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/khuyen-mai.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. **Chủ shop 23/12 (tối):** đưa lên nhóm ưu tiên cùng Đơn hàng, Sản phẩm, Khách hàng, Cài đặt (`tong.md`).
 
 **Mục tiêu:** tạo mã giảm giá đúng ngay lần đầu, biết mã nào đang chạy và đã dùng bao nhiêu lượt.
 

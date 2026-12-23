@@ -1,6 +1,6 @@
 # Plan module Sản phẩm
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/san-pham.md`. Giao diện: `DESIGN.md`. Quy ước chung cho mọi module (khóa, bảng, popup, lỗi): `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/san-pham.md`. Giao diện: `DESIGN.md`. Quy ước chung cho mọi module (khóa, bảng, popup, lỗi): `docs/plan/tong.md`.
 
 **Mục tiêu:** tìm một sản phẩm, thấy ngay giá và còn bao nhiêu cái ở từng màu, từng size; thêm và sửa sản phẩm trong một popup.
 

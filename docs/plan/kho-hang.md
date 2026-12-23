@@ -1,6 +1,6 @@
 # Plan module Kho hàng
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/kho-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/kho-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** hàng về thì nhập, hàng hỏng, mất hay dùng nội bộ thì xuất; lúc nào cũng tra được phiếu nào làm tồn tăng hay giảm.
 

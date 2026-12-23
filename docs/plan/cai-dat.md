@@ -1,6 +1,6 @@
 # Plan module Cài đặt
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1 đầy đủ, 23/12/2026). Riêng Mẫu in (22/12) và Nguồn đơn hàng (23/12) chủ shop đã chốt. Nội dung của Nhanh: `docs/luong-nhanh/cai-dat.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1 đầy đủ, 23/12/2026). Riêng Mẫu in (22/12) và Nguồn đơn hàng (23/12) chủ shop đã chốt. Nội dung của Nhanh: `docs/luong-nhanh/cai-dat.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** Chủ shop tự thêm nhân viên, nối SPX, sửa mẫu in, sửa nguồn đơn mà không cần nhờ kỹ thuật.
 

@@ -1,6 +1,6 @@
 # Plan module CTV (cộng tác viên)
 
-Trạng thái: **bản 1 (23/12/2026), chờ chủ shop duyệt.** Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
+Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt plan 24/12/2026; để sau, làm luồng chính trước.** Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
 **Chủ shop 23/12 (đêm):** làm đúng đề bài; **luồng chính trước, chạy được và vận hành thật được, không cần quá phức tạp.** Luồng chính là dòng Mục tiêu ngay dưới: đăng ký → duyệt, có mã và link → đơn web qua mã, link → hoa hồng tự tính → chi theo kỳ. Phiên làm CTV rà lại từng việc: việc nào máy chủ bắt buộc phải có thì mới chạy được một kỳ chi thì giữ, phần còn lại hiện khóa; Báo cáo CTV (việc 7) là phần phụ, khóa trước.
