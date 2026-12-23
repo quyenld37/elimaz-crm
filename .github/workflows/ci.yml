@@ -25,8 +25,165 @@ env:
   NODE_VERSION: "26"
 
 jobs:
+  # Pull request (chủ shop 23/12/2026: "chỉ test ca bị ảnh hưởng"): pr-plan tính các gói Go bị phần đổi chạm tới
+  # (scripts/ci/pr-plan.sh) và chia thành phần chạy song song; pr-static chạy cổng tĩnh theo phần đổi
+  # (scripts/ci/static-gates.sh); pr-test chạy test của đúng các gói đó. Toàn bộ `make ci` (job ci) chỉ chạy sau khi
+  # gộp vào main, không chặn ai.
+  pr-plan:
+    if: github.event_name != 'workflow_dispatch' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      matrix: ${{ steps.split.outputs.matrix }}
+      count: ${{ steps.split.outputs.count }}
+    steps:
+      - name: Lấy mã (cả lịch sử — so với nhánh gốc)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Gói bị ảnh hưởng so với nhánh gốc
+        id: plan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          scripts/ci/pr-plan.sh "$base" | tee -a "$GITHUB_OUTPUT"
+      - name: Chia gói thành phần cân bằng (scripts/ci/test-times.txt, tối đa 6 phần)
+        id: split
+        env:
+          PACKAGES: ${{ steps.plan.outputs.packages }}
+          RACE: ${{ steps.plan.outputs.race }}
+        run: |
+          set -o pipefail
+          # ALL: mọi gói trừ tests/e2e (cần dựng đủ hệ thống) và tests/arch (đã chạy ở pr-static).
+          expand() { if [ "$1" = ALL ]; then go list ./... | grep -E -v '/tests/(e2e|arch)$'; elif [ -n "$1" ]; then go list $1; fi; }
+          pkgs=$(expand "$PACKAGES") || exit 1
+          race=$(expand "$RACE" | tr '\n' ' ') || exit 1
+          m=$(printf '%s\n' "$pkgs" | python3 scripts/ci/split_packages.py --times scripts/ci/test-times.txt \
+            --max-parts 6 --min-seconds 120 --race "$race")
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+          echo "count=$(printf '%s' "$m" | jq length)" >> "$GITHUB_OUTPUT"
+          printf '%s' "$m" | jq -r '.[] | "phần \(.part): ~\(.seconds) s, race: \(.race | split(" ") | map(select(. != "")) | length) gói, thường: \(.plain | split(" ") | map(select(. != "")) | length) gói"'
+
+  pr-static:
+    if: github.event_name != 'workflow_dispatch' && github.event_name == 'pull_request'
+    needs: pr-plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BASE: ${{ needs.pr-plan.outputs.base }}
+    steps:
+      - name: Lấy mã (cả lịch sử — gitleaks, oasdiff và test-guard so với base)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Khóa cache công cụ (băm đúng các lệnh của make ci-tools)
+        id: toolkey
+        run: echo "key=$(make -n --no-print-directory ci-tools | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Cache công cụ đã ghim
+        id: tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/bin
+            ~/.npm-global
+          key: ci-tools-${{ runner.os }}-${{ steps.toolkey.outputs.key }}
+      - name: Cache golangci-lint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/golangci-lint
+          key: golangci-${{ runner.os }}-${{ hashFiles('go.sum', '.golangci.yml') }}-${{ github.run_id }}
+          restore-keys: golangci-${{ runner.os }}-${{ hashFiles('go.sum', '.golangci.yml') }}-
+      - name: Cài công cụ đã ghim (make ci-tools, bỏ qua khi cache trúng)
+        run: scripts/ci/install-tools.sh "${{ steps.tools.outputs.cache-hit }}" "${{ steps.toolkey.outputs.key }}"
+      - name: PostgreSQL 18, Jaeger, SeaweedFS của compose dev (sqlc-vet, tests/arch)
+        run: make db-up
+      - name: Cổng tĩnh theo phần đổi
+        run: |
+          scripts/ci/static-gates.sh "$BASE" 2>&1 | tee static.log
+          ok=${PIPESTATUS[0]}
+          { echo '### Cổng tĩnh'; echo '```'; grep -E '^(== |STATIC )' static.log | grep -v ' giây$' | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$ok"
+
+  pr-test:
+    if: github.event_name != 'workflow_dispatch' && needs.pr-plan.outputs.count != '0'
+    needs: pr-plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pr-plan.outputs.matrix) }}
+    name: pr-test (${{ matrix.part }})
+    steps:
+      - name: Lấy mã (cả lịch sử — test của tests/deploy đọc git)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Khóa cache công cụ (băm đúng các lệnh của make ci-tools)
+        id: toolkey
+        run: echo "key=$(make -n --no-print-directory ci-tools | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Cache công cụ đã ghim
+        id: tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/bin
+            ~/.npm-global
+          key: ci-tools-${{ runner.os }}-${{ steps.toolkey.outputs.key }}
+      - name: Cài công cụ đã ghim (oasdiff, sqlc… cho test của tools/, tests/; bỏ qua khi cache trúng)
+        run: scripts/ci/install-tools.sh "${{ steps.tools.outputs.cache-hit }}" "${{ steps.toolkey.outputs.key }}"
+      - name: PostgreSQL 18, Jaeger, SeaweedFS của compose dev
+        run: make db-up
+      - name: Kéo sẵn image Valkey (chỉ kéo, không dựng container)
+        run: docker compose -p "$COMPOSE_PROJECT" -f docker/compose.dev.yml --profile valkey pull -q valkey-cache
+      - name: go test các gói bị ảnh hưởng (qua make để có đủ biến test như make test)
+        env:
+          RACE: ${{ matrix.race }}
+          PLAIN: ${{ matrix.plain }}
+        run: |
+          make --no-print-directory test-part RACE="$RACE" PLAIN="$PLAIN" 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          {
+            echo "### Phần ${{ matrix.part }}"
+            if [ "$rc" != 0 ]; then echo '```'; grep -E -- '^(--- FAIL|FAIL|panic:)' test.log | head -80; echo '```'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+  # Một kết quả duy nhất cho cả pull request (để đặt làm kiểm bắt buộc trước khi gộp): xanh khi mọi job ở trên xanh
+  # hoặc được bỏ qua (pr-test bị bỏ qua khi phần đổi không chạm gói Go nào).
+  pr-xong:
+    if: always() && github.event_name != 'workflow_dispatch' && github.event_name == 'pull_request'
+    needs: [pr-plan, pr-static, pr-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Mọi job của pull request xanh hoặc được bỏ qua
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s' "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          printf '%s' "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' >/dev/null
+
   ci:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
