@@ -9,22 +9,22 @@ Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ t�
 | Thứ tự | Module | Plan | Trạng thái | Luồng chính |
 |---|---|---|---|---|
 | 1 | Đơn hàng | `don-hang.md` | Đã chốt giao diện; còn việc 10, 11, 9 | Lên đơn, xác nhận, gửi SPX, in, hoàn, trả |
-| 2 | Sản phẩm | `san-pham.md` | Chờ duyệt | Danh sách, thêm, sửa, xem tồn từng màu, size |
-| 3 | Kho hàng | `kho-hang.md` | Chờ duyệt | Nhập kho, xuất kho, xem phiếu |
-| 4 | Khách hàng | `khach-hang.md` | Chờ duyệt | Danh sách, xem, thêm, sửa, tạo đơn cho khách |
-| 5 | Tổng quan | `tong-quan.md` | Chờ duyệt | Doanh thu theo kênh, biểu đồ, đơn đang chờ |
-| 6 | Báo cáo | `bao-cao.md` | Chờ duyệt | Doanh thu, đơn hàng, bán chạy, tồn kho |
-| 7 | Cài đặt | `cai-dat.md` | Chờ duyệt | Nhân viên, SPX, mẫu in, nguồn đơn |
+| 2 | Sản phẩm | `san-pham.md` | Đã duyệt 24/12 | Danh sách, thêm, sửa, xem tồn từng màu, size |
+| 3 | Kho hàng | `kho-hang.md` | Đã duyệt 24/12 | Nhập kho, xuất kho, xem phiếu |
+| 4 | Khách hàng | `khach-hang.md` | Đã duyệt 24/12 | Danh sách, xem, thêm, sửa, tạo đơn cho khách |
+| 5 | Tổng quan | `tong-quan.md` | Đã duyệt 24/12 | Doanh thu theo kênh, biểu đồ, đơn đang chờ |
+| 6 | Báo cáo | `bao-cao.md` | Đã duyệt 24/12 | Doanh thu, đơn hàng, bán chạy, tồn kho |
+| 7 | Cài đặt | `cai-dat.md` | Đã duyệt 24/12 | Nhân viên, SPX, mẫu in, nguồn đơn |
 | Cùng Cài đặt | Phân quyền | `phan-quyen.md` | Đã ghi plan, chưa code; code sau khi gộp nhánh vào main (chủ shop 23/12) | Đúng như Nhanh: nhóm quyền, bảng tích ô, quyền riêng, thiếu quyền thì ẩn. Thay phần vai trò của việc 2 và việc 9 trong `cai-dat.md` |
-| Sau 7 module | Hộp chat | `hop-chat.md` | Chờ duyệt | Đọc, trả lời, lên đơn cạnh khung chat |
+| Sau 7 module | Hộp chat | `hop-chat.md` | Đã duyệt 24/12; viết lại plan theo quyết định xây lại trên Pancake | Đọc, trả lời, lên đơn cạnh khung chat |
 | Sau khi Đơn hàng nối API | Live | `live.md` | Đã duyệt plan | Chốt đơn từ bình luận live |
-| Ưu tiên (chủ shop 23/12) | Khuyến mãi | `khuyen-mai.md` | Chủ shop chốt luồng chính 23/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
-| Sau 7 module | CTV | `ctv.md` | Chờ duyệt | Duyệt CTV, hoa hồng, kỳ chi |
+| Ưu tiên (chủ shop 23/12) | Khuyến mãi | `khuyen-mai.md` | Đã duyệt 24/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
+| Sau 7 module | CTV | `ctv.md` | Đã duyệt 24/12 | Duyệt CTV, hoa hồng, kỳ chi |
 | Nhóm cuối | Sổ kế toán | `ke-toan.md` | Chỉ vẽ màn, chưa dùng (chủ shop 23/12) | Ba sổ doanh thu, dữ liệu giả |
-| Khóa hết | Tiền COD | `tien-cod.md` | Chờ duyệt | Để sau |
-| Khóa hết | Website | `website.md` | Chờ duyệt | Để sau |
-| Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Chờ duyệt | Hiện trên menu, khóa hết (chủ shop 23/12 tối) |
-| Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Chờ duyệt | Đưa từng màn về đúng chỗ |
+| Khóa hết | Tiền COD | `tien-cod.md` | Đã duyệt 24/12 | Để sau |
+| Khóa hết | Website | `website.md` | Đã duyệt 24/12 | Để sau |
+| Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Đã duyệt 24/12 | Hiện trên menu, khóa hết (chủ shop 23/12 tối) |
+| Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
 
 Thứ tự 1 đến 7 là bản chủ shop chốt 20/12. Cài đặt đứng cuối, nhưng mẫu in và SPX là thứ Đơn hàng cần khi chạy thật; nếu muốn bán thử sớm thì đưa việc 3 của Cài đặt lên trước.
 
@@ -156,4 +156,4 @@ Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm 
 
 **Chủ shop 24/12: các chỗ còn khác Nhanh thì làm cho giống hết, trừ những gì đã chốt giữ.** Đổi theo Nhanh: sửa, xóa phiếu kho lập tay; kiểm kho nhiều phiếu mở; tên trạng thái đơn chỉ dùng của Nhanh; đơn trả có trạng thái như Nhanh; mở khóa Xóa khách. Giữ nguyên vì chủ shop đã chốt: không có Xóa đơn; mỗi khách nhiều địa chỉ; tab Lịch trình; chỉ nối SPX. **Đăng nhập:** chủ shop 24/12 chốt làm giống Nhanh (tên đăng nhập và mật khẩu; đăng nhập 2 lớp chưa làm, để sau). Là việc máy chủ ở vùng quyền và bảo mật, cần yêu cầu riêng và ADR mới; chi tiết ở `phan-quyen.md`. Lập phiếu trả ở đơn chưa giao xong: chủ shop 24/12 chốt hiện như Nhanh nhưng khóa, vì shop không dùng.
 
-**Trạng thái 24/12:** phiên rà soát đã đối chiếu với Nhanh các plan Đơn hàng, Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt. Mọi câu hỏi nêu ra chủ shop đã trả lời, kể cả Đăng nhập (làm giống Nhanh). Plan nào còn ghi "chờ chủ shop duyệt" thì vẫn chờ chủ shop nói chốt mới dựng màn.
+**Trạng thái 24/12:** phiên rà soát đã đối chiếu với Nhanh các plan Đơn hàng, Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt. Mọi câu hỏi nêu ra chủ shop đã trả lời, kể cả Đăng nhập (làm giống Nhanh). **Chủ shop duyệt các plan ngày 24/12/2026** (lời trong chat: "Duyệt"): Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt, Giao hàng, Tiền COD, Website, Kênh bán, CTV, Hộp chat. Dựng màn theo thứ tự ở trên; mỗi màn dựng xong vẫn cần chủ shop chốt giao diện.
