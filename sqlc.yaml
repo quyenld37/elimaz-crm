@@ -18,6 +18,7 @@ sql:
         out: internal/platform/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -38,6 +39,7 @@ sql:
         out: internal/modules/identity/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -58,6 +60,7 @@ sql:
         out: internal/modules/catalog/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - column: catalog.variants.cost_price
             go_type:
@@ -89,6 +92,7 @@ sql:
         out: internal/modules/inventory/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -109,6 +113,7 @@ sql:
         out: internal/modules/customer/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -129,6 +134,7 @@ sql:
         out: internal/modules/order/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -149,6 +155,7 @@ sql:
         out: internal/modules/promotion/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - column: promotion.coupons.max_discount
             go_type:
@@ -210,6 +217,7 @@ sql:
         out: internal/modules/fulfillment/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -230,6 +238,7 @@ sql:
         out: internal/modules/cash/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -250,6 +259,7 @@ sql:
         out: internal/modules/conversation/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -270,6 +280,7 @@ sql:
         out: internal/queries/webcatalog/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -290,6 +301,7 @@ sql:
         out: internal/queries/flashverify/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -310,6 +322,7 @@ sql:
         out: internal/queries/weborders/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -336,6 +349,7 @@ sql:
         out: internal/modules/content/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type:
@@ -368,6 +382,7 @@ sql:
         out: internal/modules/channel/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -393,6 +408,7 @@ sql:
         out: internal/modules/reporting/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -414,6 +430,7 @@ sql:
         out: internal/modules/affiliate/internal/store
         sql_package: pgx/v5
         emit_empty_slices: true
+        omit_unused_structs: true
         overrides:
           - db_type: uuid
             go_type:
