@@ -46,7 +46,7 @@ export interface ReturnableLine {
 
 /**
  * Số đã trả, còn trả được và tiền hoàn của từng dòng đơn, tính như priceReturnLines của máy chủ: dòng phiếu có món
- * thiếu (missing > 0, kể cả dòng trộn Tốt/Hỏng/Thiếu của Task 136) và phiếu giao một phần (tiền hoàn 0) tính "đã hoàn"
+ * thiếu và phiếu giao một phần (tiền hoàn 0) tính "đã hoàn"
  * là phần lẽ ra của cả dòng phiếu, để đơn vị cuối không nhận tiền của các đơn vị đó.
  */
 export function returnableLines(items: readonly OrderItem[], returns: readonly Return[]): ReturnableLine[] {
@@ -84,7 +84,7 @@ export function daysSince(iso: string, now: Date): number {
 }
 
 /**
- * Phiếu có hủy được không theo loại (máy chủ: order.Writer.CancelReturn, Task 117 và 442): phiếu hoàn của hãng và phiếu
+ * Phiếu có hủy được không theo loại: phiếu hoàn của hãng và phiếu
  * giao một phần chỉ đóng bằng kho nhận (hàng đang về kho chỉ đi qua chính phiếu đó). Trạng thái, quyền kiểm riêng.
  */
 export function returnCancellable(r: Pick<Return, "kind">): boolean {

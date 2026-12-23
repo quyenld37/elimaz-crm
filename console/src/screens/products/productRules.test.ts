@@ -1,4 +1,4 @@
-// Luật hiển thị của màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html).
+// Luật hiển thị của màn Danh sách sản phẩm.
 import { describe, expect, it } from "vitest";
 import type { Category, ProductListItem } from "../../api";
 import {
@@ -7,7 +7,6 @@ import {
   coverPicture,
   DEFAULT_FILTERS,
   filterSummary,
-  formatMoney,
   hasFilters,
   priceText,
   readFilters,
@@ -17,6 +16,7 @@ import {
   writeFilters,
   turnPage,
 } from "./productRules";
+import { formatMoney } from "../../shared/khung";
 
 const item = (extra: Partial<ProductListItem> = {}): ProductListItem => ({
   id: "0195f3b2-0000-7000-8000-0000000000p1",
@@ -34,13 +34,13 @@ const UUID_B = "0195f3b2-0000-7000-8000-00000000a002";
 
 describe("formatMoney, priceText", () => {
   it("định dạng đồng theo kiểu Việt Nam, không làm tròn", () => {
-    expect(formatMoney(350000)).toBe("350.000 ₫");
-    expect(formatMoney(0)).toBe("0 ₫");
-    expect(formatMoney(1234567891)).toBe("1.234.567.891 ₫");
+    expect(formatMoney(350000)).toBe("350.000đ");
+    expect(formatMoney(0)).toBe("0đ");
+    expect(formatMoney(1234567891)).toBe("1.234.567.891đ");
   });
   it("một giá hay khoảng giá; chưa có biến thể → gạch", () => {
-    expect(priceText(item({ minPrice: 289000, maxPrice: 289000 }))).toBe("289.000 ₫");
-    expect(priceText(item({ minPrice: 350000, maxPrice: 420000 }))).toBe("350.000 ₫ – 420.000 ₫");
+    expect(priceText(item({ minPrice: 289000, maxPrice: 289000 }))).toBe("289.000đ");
+    expect(priceText(item({ minPrice: 350000, maxPrice: 420000 }))).toBe("350.000đ – 420.000đ");
     expect(priceText(item({ variantCount: 0 }))).toBe("—");
   });
 });

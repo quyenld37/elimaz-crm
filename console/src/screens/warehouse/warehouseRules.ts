@@ -1,4 +1,4 @@
-// Quy tắc thuần của màn Kho: Đóng gói, in nhãn theo lô, phiếu nhặt (mockup docs/mockups/m3/kho.html; HV23, HV24, HV25).
+// Quy tắc thuần của màn Kho: Đóng gói, in nhãn theo lô, phiếu nhặt.
 import type { LabelBatchSkipped, OrderListItem } from "../../api";
 import { shortTime } from "../../app/time";
 import type { Hue } from "../../shared/khung";
@@ -31,11 +31,11 @@ const CARRIER_NAME: Readonly<Record<string, string>> = {
 };
 export const carrierName = (key: string) => CARRIER_NAME[key] ?? key;
 
-/** Bộ lọc của thanh trên bảng (mọi bộ lọc đều trên vận đơn "Chờ thu gom"). */
+/** Bộ lọc của thanh trên bảng (mọi bộ lọc đều trên vận đơn "Chờ lấy hàng"). */
 export type PackFilter = "all" | "unprinted" | "none" | "picking" | "packed";
 export const PACK_FILTERS: readonly PackFilter[] = ["all", "unprinted", "none", "picking", "packed"];
 export const PACK_FILTER_TEXT: Readonly<Record<PackFilter, string>> = {
-  all: "Chờ thu gom",
+  all: "Chờ lấy hàng",
   unprinted: "Chưa in nhãn",
   none: "Chưa đóng gói",
   picking: "Đang đóng gói",

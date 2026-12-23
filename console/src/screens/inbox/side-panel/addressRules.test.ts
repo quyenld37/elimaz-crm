@@ -1,4 +1,4 @@
-// Nhận ra tin khách có địa chỉ để "Lấy địa chỉ từ tin HH:MM của khách" (Task 501; HV26).
+// Nhận ra tin khách có địa chỉ để "Lấy địa chỉ từ tin HH:MM của khách".
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "../../../api";
 import { addressSuggestion, looksLikeAddress } from "./addressRules";

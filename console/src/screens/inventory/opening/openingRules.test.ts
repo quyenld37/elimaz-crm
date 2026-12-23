@@ -1,4 +1,4 @@
-// Luật thuần của màn Kiểm kho mở sổ (Task 273; mockup docs/mockups/m7/kiem-kho-mo-so.html).
+// Luật thuần của màn Kiểm kho mở sổ.
 import { describe, expect, it } from "vitest";
 import type { OpeningStocktake } from "../../../api";
 import { canPost, importRowText, postBlockedReason, remaining, scanLabel } from "./openingRules";

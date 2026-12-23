@@ -1,4 +1,4 @@
-// Mục lục trang Cài đặt chia 5 nhóm (H2, docs/mockups/ux-2911/nhom-he-thong.html mục 2). Màn tự khai path và nhóm cũ
+// Mục lục trang Cài đặt chia 5 nhóm. Màn tự khai path và nhóm cũ
 // trong route.tsx; bảng ở đây chỉ xếp chúng vào nhóm của trang Cài đặt, nên màn cài đặt mới chưa có tên trong bảng vẫn
 // có chỗ (theo nhóm cũ của màn) thay vì mất khỏi mục lục. "Bộ component" là trang kỹ thuật, tách xuống đáy (H4).
 import type { Screen } from "../app/nav";
@@ -9,7 +9,7 @@ export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 /** Trang kỹ thuật, không phải việc của chủ shop: xuống đáy mục lục, không có thẻ ở trang Tất cả cài đặt (H4). */
 export const TECH_PATH = "/bo-component";
 
-/** Thứ tự trong nhóm theo mockup; màn không có trong bảng đứng sau, giữ thứ tự cũ. */
+/** Thứ tự trong nhóm; màn không có trong bảng đứng sau, giữ thứ tự cũ. */
 const ORDER: readonly string[] = [
   "/cai-dat/don",
   "/settings/auto-dispatch",

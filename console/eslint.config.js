@@ -7,11 +7,6 @@ import js from "@eslint/js";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
-import { khoaKhung } from "./qa/khoaKhung.js";
-import { khongDungBoCu } from "./qa/khongDungBoCu.js";
-
-const BTN = "(^|\\s)btn(-[\\w-]+)?(\\s|$)";
-const USE_UI = "Dùng khung src/shared/khung và component shadcn (@/components/ui).";
 
 export default tseslint.config(
   { ignores: ["dist/**", "src/api/**", "node_modules/**"] },
@@ -61,42 +56,45 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/ui/**", "src/components/ui/**", "src/**/*.test.{ts,tsx}"],
+    // Hai luật giao diện duy nhất (DESIGN.md): thẻ có sẵn thì dùng shadcn, màu chỉ lấy từ theme.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/ui/**", "src/shared/khung/**", "src/**/*.test.tsx"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        { selector: 'JSXOpeningElement[name.name="dialog"]', message: `<dialog> viết tay bị chặn. ${USE_UI}` },
-        { selector: 'JSXOpeningElement[name.name="table"]', message: `<table> viết tay bị chặn. ${USE_UI}` },
         {
-          selector: `JSXAttribute[name.name="className"] Literal[value=/${BTN}/]`,
-          message: `Lớp btn viết tay bị chặn. ${USE_UI}`,
+          selector: "JSXOpeningElement[name.name=/^(button|input|select|textarea|table|dialog)$/]",
+          message: "Dùng component shadcn (@/components/ui) hoặc khung src/shared/khung.",
         },
         {
-          selector: `JSXAttribute[name.name="className"] TemplateElement[value.raw=/${BTN}/]`,
-          message: `Lớp btn viết tay bị chặn. ${USE_UI}`,
-        },
-        {
-          // ux-0312 (apps/crm/DESIGN.md): khoảng cách đặt bằng gap của khung cha (ui/Stack hay CSS của màn bằng
-          // var(--space-*)), không đặt tay trên từng phần tử.
-          selector:
-            'JSXAttribute[name.name="style"] Property[key.name=/^(margin|padding|gap|rowGap|columnGap)(Top|Bottom|Left|Right|Block|Inline)?$/]',
-          message: "Khoảng cách viết tay trong style bị chặn: dùng ui/Stack hoặc CSS của màn với var(--space-*).",
+          selector: String.raw`JSXAttribute[name.name=/^(className|style)$/] Literal[value=/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch)\(/i]`,
+          message: "Màu chỉ lấy từ theme (src/shared/khung/theme.css).",
         },
       ],
     },
   },
   {
-    // Chủ shop 18/12/2026: mọi màn dùng khung mới (src/shared/khung + shadcn); khung mới và màn đã chuyển không nhập bộ
-    // cũ src/ui (xóa ở bước 5). Luật ở qa/khongDungBoCu.js.
-    files: ["src/**/*.{ts,tsx}"],
-    // Bước 3 (Task 718): khung và màn đã chuyển chỉ dùng giá trị theme, màn chỉ ghép từ khung (qa/khoaKhung.js).
-    plugins: { crm: { rules: { "khong-dung-bo-cu": khongDungBoCu, "khoa-khung": khoaKhung } } },
-    rules: { "crm/khong-dung-bo-cu": "error", "crm/khoa-khung": "error" },
+    // Hai màn cùng cần một thứ thì dời vào src/shared/khung, không mượn của màn khác. Được miễn: bốn thư mục cùng làm
+    // nên module Đơn hàng, và web-banners (dùng luật ảnh của Sản phẩm từ trước).
+    files: ["src/screens/*/*.{ts,tsx}"],
+    ignores: ["src/screens/{don,len-don,shipping,payments,web-banners}/**", "src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: String.raw`^\.\./(?!\.\.)[^/]+/`,
+              message: "Không nhập từ thư mục màn khác: dời phần dùng chung vào src/shared/khung.",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
-    // Mã shadcn/ui chép bằng `npx shadcn add` (Task 704; component và hook đi kèm như use-mobile): giữ đúng bản gốc
-    // (luật CLAUDE.md), nên nới các luật kiểu viết mà mã gốc không theo. Màn đã chuyển dùng thẳng hoặc qua khung src/shared/khung.
+    // Mã shadcn/ui chép bằng `npx shadcn add` (kể cả hook đi kèm): giữ đúng bản gốc
+    // (luật CLAUDE.md), nên nới các luật kiểu viết mà mã gốc không theo.
     files: ["src/components/ui/**/*.{ts,tsx}", "src/hooks/**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/consistent-type-definitions": "off",
@@ -111,7 +109,7 @@ export default tseslint.config(
     },
   },
   {
-    // chart.tsx của shadcn (Task 716) đọc `payload` của recharts, kiểu gốc là any: giữ đúng bản CLI ghi ra.
+    // chart.tsx của shadcn đọc `payload` của recharts, kiểu gốc là any: giữ đúng bản CLI ghi ra.
     files: ["src/components/ui/chart.tsx"],
     rules: {
       "@typescript-eslint/no-unsafe-assignment": "off",

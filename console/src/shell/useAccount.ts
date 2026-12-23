@@ -1,4 +1,4 @@
-// Góc tài khoản dưới menu (mockup nhom-he-thong mục 1): tên, vai trò và email. /api/v1/me chỉ có email và quyền, nên
+// Góc tài khoản dưới menu: tên, vai trò và email. /api/v1/me chỉ có email và quyền, nên
 // tên và vai trò lấy từ danh sách nhân viên và vai trò (cùng khóa với màn Nhân viên) khi người dùng có quyền quản lý
 // nhân viên; không có quyền đó thì chỉ còn email (không thêm API).
 import { useQuery } from "@tanstack/react-query";

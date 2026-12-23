@@ -1,4 +1,4 @@
-// Danh sách hội thoại của màn Hộp chat (Task 174, kế hoạch M4-34; CH01 phía màn hình).
+// Danh sách hội thoại của màn Hộp chat.
 // - Trang đầu theo bộ lọc; "Tải thêm 50" theo con trỏ; tự tải lại cả danh sách mỗi 20 s (lưới an toàn của M0, vẫn chạy
 //   khi lớp realtime đang nối lại) và khi resync (onRealtimeResync tải lại mọi truy vấn đang mở).
 // - Báo hiệu conversation.changed: một lần tải phần đổi listConversations(updatedSince = lần tải trước − 30 s), gộp theo
@@ -22,7 +22,7 @@ export const FLASH_MS = 5_000;
 const DELTA_LIMIT = 100;
 
 export interface ConversationListOptions {
-  /** Hội thoại vừa có tin mới (lastMessageAt mới hơn bản đang hiện, hay chưa hiện) qua lần tải phần đổi (âm báo HV04). */
+  /** Hội thoại vừa có tin mới (lastMessageAt mới hơn bản đang hiện, hay chưa hiện) qua lần tải phần đổi. */
   /** Gọi một lần cho mỗi lần tải phần đổi có ít nhất một hội thoại như vậy. */
   onFresh?: (rows: readonly ConversationSummary[]) => void;
 }

@@ -1,4 +1,4 @@
-// Route của danh sách vận hành (kế hoạch M3 Task 135): đường dẫn, quyền, nhóm menu "Vận chuyển" và số đếm cạnh mục.
+// Route của danh sách vận hành: đường dẫn, quyền, nhóm menu "Vận chuyển" và số đếm cạnh mục.
 import { describe, expect, it } from "vitest";
 import { screens } from "./route";
 

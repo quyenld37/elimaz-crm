@@ -3,7 +3,7 @@ import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
-  // Task M1-56: Vai trò tự định nghĩa (mockup docs/mockups/m1/vai-tro.html).
+  // Task M1-56: Vai trò tự định nghĩa.
   {
     path: "/vai-tro",
     also: ["/vai-tro/:id"],

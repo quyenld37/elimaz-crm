@@ -1,4 +1,4 @@
-// Mở đường tải tệp xuất (Task 239, 241). Chỉ mở đường dẫn http(s) của kho tệp, không mở chuỗi lạ. `opener` là đối
+// Mở đường tải tệp xuất. Chỉ mở đường dẫn http(s) của kho tệp, không mở chuỗi lạ. `opener` là đối
 // tượng để test thay hàm mở (jsdom không điều hướng được).
 export const opener = {
   open: (url: string): void => {

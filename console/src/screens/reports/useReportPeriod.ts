@@ -1,4 +1,4 @@
-// Kỳ của một màn báo cáo bán hàng trên địa chỉ (Task 240, M6-17): đọc kỳ (?ky=…), hôm nay giờ Việt Nam, lỗi kỳ; hàm
+// Kỳ của một màn báo cáo bán hàng trên địa chỉ: đọc kỳ (?ky=…), hôm nay giờ Việt Nam, lỗi kỳ; hàm
 // đổi kỳ ghi lại vào địa chỉ. `beforeWrite` chạy trên bản địa chỉ mới trước khi ghi kỳ (ví dụ bỏ ô số đang mở).
 import { useSearchParams } from "react-router";
 import { periodError, parsePeriod, vnToday, writePeriod, type Period } from "./period";

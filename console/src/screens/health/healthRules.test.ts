@@ -1,4 +1,4 @@
-// Luật hiển thị của màn Sức khỏe hệ thống (kế hoạch M1 Task 53; mockup docs/mockups/m1/suc-khoe.html).
+// Luật hiển thị của màn Sức khỏe hệ thống.
 import { describe, expect, it } from "vitest";
 import type { PlatformHealth } from "../../api";
 import {
@@ -44,7 +44,7 @@ describe("ageText", () => {
 });
 
 describe("beatText", () => {
-  it("dưới một giờ ghi số giây như mockup (200 giây), từ một giờ như ageText", () => {
+  it("dưới một giờ ghi số giây (200 giây), từ một giờ như ageText", () => {
     expect(beatText(4)).toBe("4 giây");
     expect(beatText(200)).toBe("200 giây");
     expect(beatText(3599)).toBe("3.599 giây");

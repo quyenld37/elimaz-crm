@@ -1,4 +1,4 @@
-// Định dạng chữ số trên màn hình mới (Task 716): tiền đồng, số đếm, ngày giờ múi Việt Nam, SĐT che giữa. Chỉ đổi giá
+// Định dạng chữ số trên màn hình mới: tiền đồng, số đếm, ngày giờ múi Việt Nam, SĐT che giữa. Chỉ đổi giá
 // trị thành chữ; cách hiện (không xuống dòng, chữ số đều cột) do component Money, Num trong cells.tsx lo.
 import { VN_TIME_ZONE } from "../../app/time";
 
@@ -9,9 +9,9 @@ export function formatCount(n: number): string {
   return NUM.format(n);
 }
 
-/** Tiền đồng (int64 đồng): 1234567890 → "1.234.567.890 ₫"; âm (hoàn tiền) → "−489.000 ₫" (dấu trừ thật, không gạch nối). */
+/** Tiền đồng (int64 đồng): 1234567890 → "1.234.567.890đ"; âm (hoàn tiền) → "−489.000đ" (dấu trừ thật, không gạch nối). */
 export function formatMoney(n: number): string {
-  const s = `${NUM.format(Math.abs(n))} ₫`;
+  const s = `${NUM.format(Math.abs(n))}đ`;
   return n < 0 ? `−${s}` : s;
 }
 
@@ -57,4 +57,32 @@ export function maskPhone(phone: string): string {
   const d = phone.replace(/\D/gu, "");
   if (d.length < 7) return d.length <= 3 ? d : `••• ${d.slice(-3)}`;
   return `${d.slice(0, 4)} ••• ${d.slice(-3)}`;
+}
+
+/** SĐT đầy đủ của khách đã chọn: "+84912345678" → "0912 345 678"; dạng khác giữ nguyên. */
+export function displayPhone(phone: string): string {
+  const d = phone.replace(/\D/g, "");
+  const local = d.startsWith("84") && d.length === 11 ? `0${d.slice(2)}` : d;
+  return /^0\d{9}$/.test(local) ? `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}` : phone;
+}
+
+/** SĐT nhập tay → dạng ShipAddress.phone (^\+?[0-9]{8,15}$): bỏ khoảng trắng, chấm, gạch. */
+export function cleanPhone(s: string): string {
+  return s.trim().replace(/[\s.-]/g, "");
+}
+
+/** Chữ của ô giá cho số nguyên đồng ("350.000"). */
+export function moneyInput(v: number | undefined): string {
+  return v === undefined ? "" : NUM.format(v);
+}
+
+/** Đọc ô giá: "350.000", "350000", "350 000", có thể kèm "đ". Sai dạng, số lẻ, âm, quá lớn → null. */
+export function parseMoney(s: string): number | null {
+  const t = s.replace(/đ/g, "").trim().replace(/\s+/g, " ");
+  let digits: string;
+  if (/^\d+$/.test(t)) digits = t;
+  else if (/^\d{1,3}([. ]\d{3})+$/.test(t)) digits = t.replace(/[. ]/g, "");
+  else return null;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) ? n : null;
 }

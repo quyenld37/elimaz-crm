@@ -1,4 +1,4 @@
-// Màn Đợt flash sale tự đăng ký đúng đường, quyền, chỗ trên menu (Task 206; HV26).
+// Màn Đợt flash sale tự đăng ký đúng đường, quyền, chỗ trên menu.
 import { expect, it } from "vitest";
 import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";

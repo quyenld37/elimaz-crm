@@ -1,6 +1,6 @@
 // Định tuyến (React Router 8, chế độ khai báo; lựa chọn: docs/chon-cong-cu-console.md). Không dùng loader/action:
 // dữ liệu do TanStack Query lấy trong từng màn. Màn có quyền có route tới nội dung; màn có thật mà người xem thiếu quyền
-// hiện "Không có quyền" (mockup M1 suc-khoe.html trạng thái C, Task 53); đường không có thật rơi vào "không tìm thấy".
+// hiện "Không có quyền"; đường không có thật rơi vào "không tìm thấy".
 // Không truyền chuỗi lấy từ dữ liệu ngoài (API, URL) vào navigate hay <Link to> mà không kiểm là đường nội bộ.
 import { Link, Navigate, Route, Routes } from "react-router";
 import type { Grant } from "../api";

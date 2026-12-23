@@ -1,4 +1,4 @@
-// Luật tiền của màn (kế hoạch M3 Task 138; mockup docs/mockups/m3/tien-tren-don.html, tra-doi.html): chữ của phương
+// Luật tiền của màn: chữ của phương
 // thức, nguồn nghĩa vụ, ngăn COD; COD sau khi thu; lúc ghi phiếu thu bị chặn (cash.RecordPayment); trạng thái nghĩa vụ
 // hoàn; tiền cấn trừ ước tính của đơn đổi (cash refunds.creditAmount với đơn mới chưa thu). Máy chủ tính lại, số của
 // máy chủ là số cuối.
@@ -67,7 +67,7 @@ export interface ObligationState {
   remaining: number;
 }
 
-/** Chữ trạng thái của một nghĩa vụ hoàn (HV34): Chưa chi / Còn … / Đã chi đủ / Miễn. */
+/** Chữ trạng thái của một nghĩa vụ hoàn: Chưa chi / Còn … / Đã chi đủ / Miễn. */
 export function obligationState(o: RefundObligation): ObligationState {
   if (o.status === "waived") {
     return { chip: "Miễn", note: `Miễn · ${o.waiveReason ?? ""}`.trim(), remaining: 0 };
@@ -100,7 +100,7 @@ export function exchangeMoney(refund: number, total: number): ExchangeMoney {
   return { credit, cod: Math.max(total - credit, 0), surplus: Math.max(refund - credit, 0) };
 }
 
-/** Phần đã cấn trừ vượt tiền hoàn cuối của phiếu đổi (kho nhận thiếu, Task 116); 0 khi không vượt. */
+/** Phần đã cấn trừ vượt tiền hoàn cuối của phiếu đổi; 0 khi không vượt. */
 export function shortCredit(credited: number, finalRefund: number): number {
   return Math.max(credited - finalRefund, 0);
 }

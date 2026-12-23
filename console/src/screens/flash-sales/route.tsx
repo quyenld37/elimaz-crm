@@ -1,5 +1,5 @@
 // Màn Đợt flash sale: danh sách và trang một đợt (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 206
-// (M5-23); mockup docs/mockups/m5/flash-sales.html (Task 514), HV26–HV31. Mục menu "Flash sale" ở nhóm "Khuyến mãi".
+// (M5-23), HV26–HV31. Mục menu "Flash sale" ở nhóm "Khuyến mãi".
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

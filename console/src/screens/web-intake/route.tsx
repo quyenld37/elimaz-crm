@@ -1,5 +1,5 @@
-// Màn Nhận đơn web (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 462 (M5-50); mockup
-// docs/mockups/m5/web-intake.html, menu nhóm "Website" giữa Hãng trên web và Khóa dịch vụ (HV01, HV23).
+// Màn Nhận đơn web (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 462 (M5-50)
+//, menu nhóm "Website" giữa Hãng trên web và Khóa dịch vụ.
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

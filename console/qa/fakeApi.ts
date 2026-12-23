@@ -1,9 +1,8 @@
-// API giả cho máy dò vỡ và công cụ chụp màn thật (Task 634, 721): sinh câu trả lời cho MỌI đường của `openapi/openapi.yaml` từ schema, theo
+// API giả cho máy dò vỡ và công cụ chụp màn thật: sinh câu trả lời cho MỌI đường của `openapi/openapi.yaml` từ schema, theo
 // một hồ sơ dữ liệu khó (qa/hardData.ts). Không gọi máy chủ nào; dữ liệu bịa, tất định (cùng hồ sơ ra cùng dữ liệu).
 // Đọc schema: $ref, allOf (gộp), oneOf/anyOf (lấy nhánh đầu, đặt đúng giá trị discriminator), enum (xoay theo dòng),
 // format (uuid, date, date-time, uri, ip), mảng (mảng ngoài cùng lấy số dòng của hồ sơ, mảng lồng tối đa 2).
 import { readFileSync } from "node:fs";
-import type { Page, Route } from "@playwright/test";
 import yaml from "js-yaml";
 import {
   HARD_COUNT,
@@ -336,31 +335,6 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
   for (const ch of `${method} ${pathname}`) h = Math.imul(h ^ (ch.codePointAt(0) ?? 0), 0x01000193) >>> 0;
   const serial = { n: ((h % 0xfffff) + 1) * 0x100000 };
   const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial };
-  // Dữ liệu khó riêng của từng module (bộ sinh theo schema không tạo được): Sản phẩm (Task 723).
+  // Dữ liệu khó riêng của từng module (bộ sinh theo schema không tạo được): Sản phẩm.
   return { status: op.status, body: patchSanPham(method, op.template, gen(ctx, op.schema), profileName) };
-}
-
-/** Trả API giả cho mọi yêu cầu /api, /health của trang; luồng realtime mở và im (không trả lời), như e2e/fixtures.ts. */
-export async function routeFakeApi(
-  page: Page,
-  spec: Spec,
-  profileName: ProfileName,
-  onHit?: (method: string, pathname: string, r: FakeResult) => void,
-): Promise<void> {
-  await page.route(
-    (u) => /^\/(api|health)\//u.test(u.pathname),
-    async (route: Route) => {
-      const req = route.request();
-      const url = new URL(req.url());
-      if (url.pathname === "/api/v1/stream") return;
-      const r = fakeResponse(spec, req.method(), url.pathname, profileName);
-      onHit?.(req.method(), url.pathname, r);
-      if (r.hang === true) return;
-      await route.fulfill({
-        status: r.status,
-        contentType: "application/json",
-        body: r.body === null && r.status === 204 ? "" : JSON.stringify(r.body),
-      });
-    },
-  );
 }

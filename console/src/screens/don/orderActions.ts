@@ -1,4 +1,4 @@
-// Lệnh ghi của một đơn dùng chung cho chi tiết đơn và thao tác nhiều đơn ở danh sách (Task 564, HV14): mỗi lệnh gửi
+// Lệnh ghi của một đơn dùng chung cho chi tiết đơn và thao tác nhiều đơn ở danh sách: mỗi lệnh gửi
 // version đã đọc và khóa chống trùng do useWriteAction sinh.
 import {
   approveOrderDiscount,
@@ -9,6 +9,7 @@ import {
   type UpdateOrderRequest,
 } from "../../api";
 import { unwrap } from "../../app/errors";
+import { isConflict, failToast as toastFail } from "../../shared/khung";
 
 export type Act =
   | { kind: "approve" | "confirm"; id: string; version: number }
@@ -34,4 +35,11 @@ export function sendAct(key: string, a: Act): Promise<Order> {
     case "update":
       return unwrap(updateOrder({ path, body: a.req, headers }));
   }
+}
+
+export const TEXT_CONFLICT = "Đơn vừa đổi ở chỗ khác. Đã tải bản mới, xem lại rồi bấm lại.";
+
+/** Như failToast của khung; đơn vừa đổi ở chỗ khác có câu riêng. */
+export function failToast(title: string, why: unknown) {
+  toastFail(title, isConflict(why) ? TEXT_CONFLICT : why);
 }

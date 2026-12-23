@@ -1,5 +1,5 @@
-// API giả (fetch) cho test vitest của màn Báo cáo (Task 239, M6-16). Chỉ test nhập tệp này. Số của kịch bản chín đơn
-// (docs/m6/tieu-chi.md, mockup tong-quan.html trạng thái A): 8 đơn lên, 7 chưa hủy, doanh số 1.910.000, TB 272.857.
+// API giả (fetch) cho test vitest của màn Báo cáo. Chỉ test nhập tệp này. Số của kịch bản chín đơn
+// : 8 đơn lên, 7 chưa hủy, doanh số 1.910.000, TB 272.857.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -59,7 +59,7 @@ export const hoursOf = (vals: Record<number, number>): SalesDashboardHourRow[] =
     active: amounts(vals[hour] === undefined ? 0 : 1, vals[hour] ?? 0),
   }));
 
-/** Hôm nay (tới 14h) so với hôm qua, đúng hình mockup man-chinh.html; tổng hôm nay 1.910.000. */
+/** Hôm nay (tới 14h) so với hôm qua, đúng hình mẫu man-chinh.html; tổng hôm nay 1.910.000. */
 export const DASH_HOURS: SalesDashboardReport = {
   ...DASH,
   byHour: hoursOf({ 8: 100000, 9: 300000, 10: 600000, 11: 410000, 14: 500000 }),
@@ -88,7 +88,7 @@ const cover = (n: number): SalesBestSellerRow["cover"] => ({
   status: "ready",
   variants: [{ width: 480, format: "jpeg", url: `https://img.example.test/p${String(n)}.jpg` }],
 });
-/** Mẫu bán chạy hôm nay (mockup man-chinh.html): đầm 4 cái còn 46, áo sơ mi 2 cái còn 2 (sắp hết), mẫu thứ ba mất ảnh. */
+/** Mẫu bán chạy hôm nay: đầm 4 cái còn 46, áo sơ mi 2 cái còn 2 (sắp hết), mẫu thứ ba mất ảnh. */
 export const BEST_TODAY: SalesBestSellerRow[] = [
   {
     productId: pid(1),
@@ -240,7 +240,7 @@ export interface ReportsFake {
   runs: Map<string, ReportRun>;
   /** Có thì trả đường tải của getSalesReportRunFile. */
   fileUrl: string;
-  /** Câu trả lời của GET /api/v1/todo (HV12); `null` = lỗi 500. */
+  /** Câu trả lời của GET /api/v1/todo; `null` = lỗi 500. */
   todo: Todo | null;
   /** Số lần GET /api/v1/todo đã nhận. */
   todoCalls: number;

@@ -1,6 +1,6 @@
-// Luật của biểu mẫu sửa mẫu (kế hoạch M1 Task 324; mockup docs/mockups/m1/san-pham-sua.html). Barcode tự sinh, chuẩn
+// Luật của biểu mẫu sửa mẫu. Barcode tự sinh, chuẩn
 // hóa SKU, kiểm trùng với mẫu khác đều ở API; ở đây chỉ dựng lưới màu × size, gợi ý SKU, đọc giá, báo lỗi trước cho
-// ô trống/sai dạng, và chia lần lưu thành các bước theo version (docs/tasks/task-324.md, Soát thiết kế 6.1).
+// ô trống/sai dạng, và chia lần lưu thành các bước theo version.
 import type {
   AddVariantRequest,
   CreateProductRequest,
@@ -14,8 +14,7 @@ import type {
   VariantStatus,
 } from "../../api";
 import { articleBody, checkArticle, editBlocks, sameArticle, type EditBlock } from "./articleRules";
-
-const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+import { moneyInput, parseMoney } from "../../shared/khung";
 
 /** Giới hạn của hợp đồng (openapi.yaml: CatalogCode, Barcode, CreateProductRequest). */
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -25,7 +24,7 @@ export const MAX_DESCRIPTION = 1000;
 export const MAX_OPTION = 50;
 export const MAX_VARIANTS = 200;
 /**
- * Số đo của mẫu (Task 516, 517): cm, mỗi số 0,1–1.000, tối đa một chữ số thập phân (máy chủ lưu mm số nguyên:
+ * Số đo của mẫu: cm, mỗi số 0,1–1.000, tối đa một chữ số thập phân (máy chủ lưu mm số nguyên:
  * catalog.MinMeasureMm, MaxMeasureMm).
  */
 export const MIN_MEASURE_MM = 1;
@@ -65,12 +64,12 @@ export interface Draft {
   colors: string[];
   sizes: string[];
   rows: VariantRow[];
-  /** Bài viết dạng khối (Task 326). */
+  /** Bài viết dạng khối. */
   article: EditBlock[];
-  /** Chữ trong ba ô số đo Dài, Rộng, Cao (cm; "" là chưa nhập; Task 516). */
+  /** Chữ trong ba ô số đo Dài, Rộng, Cao. */
   measure: Record<MeasureKey, string>;
   /**
-   * Khóa các dòng nhân viên đã kéo, bấm ↑ ↓ (Task 513). Có giá trị: thứ tự do người đặt, dòng sinh thêm vào cuối;
+   * Khóa các dòng nhân viên đã kéo, bấm ↑ ↓. Có giá trị: thứ tự do người đặt, dòng sinh thêm vào cuối;
    * không có: dòng mới xếp theo màu × size sau các dòng đã lưu.
    */
   moved?: readonly string[];
@@ -106,22 +105,6 @@ export function suggestSku(code: string, color: string, size: string): string {
     .filter((p) => p !== "")
     .join("-")
     .slice(0, 64);
-}
-
-/** Chữ của ô giá cho số nguyên đồng ("350.000"). */
-export function moneyInput(v: number | undefined): string {
-  return v === undefined ? "" : NUM.format(v);
-}
-
-/** Đọc ô giá: "350.000", "350000", "350 000", có thể kèm "₫". Sai dạng, số lẻ, âm, quá lớn → null. */
-export function parseMoney(s: string): number | null {
-  const t = s.replace(/₫/g, "").trim().replace(/\s+/g, " ");
-  let digits: string;
-  if (/^\d+$/.test(t)) digits = t;
-  else if (/^\d{1,3}([. ]\d{3})+$/.test(t)) digits = t.replace(/[. ]/g, "");
-  else return null;
-  const n = Number(digits);
-  return Number.isSafeInteger(n) ? n : null;
 }
 
 const newKey = (color: string, size: string) => `new:${color}|${size}`;
@@ -559,7 +542,7 @@ export function applyOrder({ base, edit }: Pair, p: Product): Pair {
 
 const NUMBER_VI = new Intl.NumberFormat("vi-VN");
 
-/** Việc cần lưu theo từng bước, dựng câu "tên mẫu, giá bán 2 biến thể" cho thanh Lưu và hộp hỏi khi rời trang (S, HV24). */
+/** Việc cần lưu theo từng bước, dựng câu "tên mẫu, giá bán 2 biến thể" cho thanh Lưu và hộp hỏi khi rời trang. */
 export function changeSummary(plan: readonly SaveStep[]): { count: number; text: string } {
   const items: string[] = [];
   const PRODUCT_FIELD: Readonly<Record<string, string>> = {
@@ -605,7 +588,7 @@ export function changeSummary(plan: readonly SaveStep[]): { count: number; text:
   return { count: items.length, text: items.join(", ") };
 }
 
-// ---- Bảng "Giá và tồn" (mockup docs/mockups/ux-1612/san-pham.html, chủ shop 16/12) ----
+// ---- Bảng "Giá và tồn" ----
 
 /** Biến thể theo nhóm màu: màu theo thứ tự xuất hiện đầu tiên trong bảng, trong nhóm giữ thứ tự bảng. */
 export function colorGroups(d: Draft): { color: string; rows: VariantRow[] }[] {

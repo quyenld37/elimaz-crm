@@ -1,4 +1,4 @@
-// Luật của trình soạn bài viết (kế hoạch M1 Task 326, Q34): khối API ↔ khối đang soạn, kiểm khối theo đúng luật của
+// Luật của trình soạn bài viết: khối API ↔ khối đang soạn, kiểm khối theo đúng luật của
 // article.Validate trên máy chủ, tìm khối sai khi máy chủ trả invalid_article, thu gọn bài dài, lựa chọn ảnh.
 import { describe, expect, it } from "vitest";
 import type { ArticleBlock, ProductImage } from "../../api";

@@ -1,5 +1,5 @@
-// Màn Nghĩa vụ hoàn (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M3 Task 138; mockup
-// docs/mockups/m3/tien-tren-don.html trạng thái B; nhóm menu "Tiền" (HV01) sau ba màn đối soát COD.
+// Màn Nghĩa vụ hoàn (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M3 Task 138
+// trạng thái B; nhóm menu "Tiền" sau ba màn đối soát COD.
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

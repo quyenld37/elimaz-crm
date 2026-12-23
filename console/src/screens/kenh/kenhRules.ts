@@ -1,4 +1,4 @@
-// Luật tại chỗ của màn Kênh kết nối và Cài đặt hộp chat (kế hoạch M4 Task 178; mockup docs/mockups/m4/cai-dat.html,
+// Luật tại chỗ của màn Kênh kết nối và Cài đặt hộp chat (kế hoạch M4 Task 178,
 // ket-noi-page.html). Giới hạn chép từ openapi.yaml (AutoReplyCommentConfig, GreetingConfig, QuickReply, LiveSlot,
 // UpdatePageSettingsRequest, CreateReplyTemplateRequest, CreateConversationTagRequest): màn báo tại ô trước khi gửi,
 // máy chủ vẫn kiểm lại. Danh sách biến của mẫu chép từ máy chủ (conversation/internal/templates/render.go).
@@ -14,7 +14,7 @@ export const TEMPLATE_BODY_MAX = 2000;
 export const TEMPLATE_TITLE_MAX = 100;
 export const TAG_NAME_MAX = 40;
 export const LIVE_SLOTS_MAX = 12;
-/** Số trường webhook CRM đăng ký cho một Page Facebook (Task 149). */
+/** Số trường webhook CRM đăng ký cho một Page Facebook. */
 export const WEBHOOK_FIELDS_TOTAL = 11;
 
 /** Số ký tự như máy chủ đếm (rune, không phải đơn vị UTF-16). */
@@ -43,7 +43,7 @@ export const replyLineError = (s: string) => textError(s, REPLY_MAX_CHARS, "Nh�
 export const intInRange = (raw: string, min: number, max: number): number | null =>
   /^\d{1,4}$/.test(raw.trim()) && Number(raw) >= min && Number(raw) <= max ? Number(raw) : null;
 
-// --- Biến của mẫu trả lời (bảng dưới ô nội dung, HV55) ---
+// --- Biến của mẫu trả lời ---
 
 export const TEMPLATE_VARIABLES: readonly { name: string; desc: string }[] = [
   { name: "ten_khach", desc: 'Tên khách ("bạn" khi chưa có tên)' },
@@ -82,7 +82,7 @@ export const tagClass = (color: string): string => TAG_COLORS.find((c) => c.valu
 export const sameName = (a: string, b: string): boolean =>
   a.trim().toLocaleLowerCase("vi") === b.trim().toLocaleLowerCase("vi");
 
-// --- Khung giờ live (Task 160 quyết định 6: from < to trong ngày, không chồng; chạm mép được) ---
+// --- Khung giờ live ---
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -122,7 +122,7 @@ export const hasOnPage = (grants: readonly Grant[], permission: string, pageId: 
       g.permission === permission && (g.scope.type === "all" || (g.scope.type === "page" && g.scope.id === pageId)),
   );
 
-// --- Tính năng kênh (HV33): khối không hỗ trợ bị ẩn hẳn ---
+// --- Tính năng kênh: khối không hỗ trợ bị ẩn hẳn ---
 
 const FACEBOOK_FEATURES: ChannelFeatures = {
   messages: true,
@@ -156,7 +156,7 @@ export const FEATURE_LABELS: readonly { key: keyof ChannelFeatures; label: strin
   { key: "quickReplies", label: "Nút trả lời nhanh" },
 ];
 
-/** Chữ trong biểu tượng kênh (mockup .ch-ic). */
+/** Chữ trong biểu tượng kênh. */
 export const channelIcon = (channel: string): string =>
   channel === "facebook" ? "FB" : channel === "zalo" ? "Z" : channel.slice(0, 4).toUpperCase();
 
@@ -164,7 +164,7 @@ export const channelIcon = (channel: string): string =>
 export const channelKind = (channel: string): string =>
   channel === "facebook" ? "Facebook Page" : channel === "zalo" ? "Zalo OA" : channel;
 
-/** Địa chỉ xin quyền OA máy chủ trả (Task 673): chỉ mở khi đúng https://oauth.zaloapp.com/… (không chuyển tới đường lạ). */
+/** Địa chỉ xin quyền OA máy chủ trả: chỉ mở khi đúng https://oauth.zaloapp.com/… (không chuyển tới đường lạ). */
 export function isZaloAuthorizeUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
@@ -174,7 +174,7 @@ export function isZaloAuthorizeUrl(raw: string): boolean {
   }
 }
 
-/** Tham số Zalo gửi kèm khi quay về màn Kênh (Callback Url của ingest chuyển tiếp, Task 673); null khi không có. */
+/** Tham số Zalo gửi kèm khi quay về màn Kênh; null khi không có. */
 export function zaloReturn(search: string): { code: string; state: string; oaId?: string } | { error: string } | null {
   const q = new URLSearchParams(search);
   const code = q.get("code") ?? "";

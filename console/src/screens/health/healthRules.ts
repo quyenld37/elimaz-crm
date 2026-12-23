@@ -1,4 +1,4 @@
-// Luật hiển thị của màn Sức khỏe hệ thống (kế hoạch M1 Task 53; mockup docs/mockups/m1/suc-khoe.html). Chỉ định dạng
+// Luật hiển thị của màn Sức khỏe hệ thống. Chỉ định dạng
 // và phân loại số API getPlatformHealth trả; quyết định "ngừng" theo cùng ngưỡng với /health/deep và luật cảnh báo.
 import type { AlertSummary, PlatformHealth, ProcessHealth } from "../../api";
 
@@ -7,7 +7,7 @@ export const STALE_AFTER_S = 90;
 
 /** Vai trò luật cảnh báo luôn kiểm (observability.heartbeatRules): thiếu nhịp sống là hỏng nên luôn có ô. */
 const REQUIRED_ROLES = ["worker", "ingest"];
-/** Thứ tự ô như mockup; vai trò khác đứng sau, theo tên. */
+/** Thứ tự ô; vai trò khác đứng sau, theo tên. */
 const ROLE_ORDER = ["api", "worker", "ingest"];
 
 /** Tuổi tròn xuống: "45 giây", "3 phút", "6 giờ", "5 ngày". */
@@ -18,7 +18,7 @@ export function ageText(s: number): string {
   return `${String(Math.floor(s / 86_400))} ngày`;
 }
 
-/** Tuổi nhịp sống: dưới một giờ ghi số giây ("200 giây", như mockup), từ một giờ như ageText. */
+/** Tuổi nhịp sống: dưới một giờ ghi số giây, từ một giờ như ageText. */
 export function beatText(s: number): string {
   return s < 3600 ? `${count(Math.floor(s))} giây` : ageText(s);
 }
@@ -86,7 +86,7 @@ export function downAlertAt(alerts: readonly AlertSummary[], role: string): Date
   return at;
 }
 
-/** Trạng thái B của mockup: mọi tiến trình chạy, không việc hỏng hay không chắc đã gửi, không cảnh báo, không lỗi. */
+/** Trạng thái B: mọi tiến trình chạy, không việc hỏng hay không chắc đã gửi, không cảnh báo, không lỗi. */
 export function allClear(h: PlatformHealth): boolean {
   return (
     processRows(h.processes).every((p) => !p.down) &&

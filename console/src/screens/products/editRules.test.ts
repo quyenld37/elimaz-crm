@@ -1,4 +1,4 @@
-// Luật của biểu mẫu sửa mẫu (kế hoạch M1 Task 324; mockup docs/mockups/m1/san-pham-sua.html): lưới màu × size, gợi ý
+// Luật của biểu mẫu sửa mẫu: lưới màu × size, gợi ý
 // SKU, đọc giá, kiểm ô, các bước lưu theo version.
 import { describe, expect, it } from "vitest";
 import type { Product, ProductClassification, Variant } from "../../api";
@@ -20,7 +20,6 @@ import {
   emptyDraft,
   moveRow,
   orderIds,
-  parseMoney,
   removeOption,
   savePlan,
   setCode,
@@ -30,6 +29,7 @@ import {
   type Draft,
   TEXT_BAD_MEASURE,
 } from "./editRules";
+import { parseMoney } from "../../shared/khung";
 
 const PID = "0195f3b2-0000-7000-8000-000000000001";
 
@@ -91,7 +91,7 @@ describe("parseMoney", () => {
     expect(parseMoney("350.000")).toBe(350000);
     expect(parseMoney(" 350000 ")).toBe(350000);
     expect(parseMoney("350 000")).toBe(350000);
-    expect(parseMoney("1.250.000 ₫")).toBe(1250000);
+    expect(parseMoney("1.250.000đ")).toBe(1250000);
     expect(parseMoney("0")).toBe(0);
   });
   it("từ chối chữ, số lẻ, nhóm sai, rỗng, quá lớn", () => {

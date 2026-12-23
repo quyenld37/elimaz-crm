@@ -1,4 +1,4 @@
-// Menu 12 mục của khung (K1, Task 577; HV7, HV8, HV10, HV13 của docs/mockups/ux-2911/man-chinh.html).
+// Menu 12 mục của khung.
 import { describe, expect, it } from "vitest";
 import type { Grant } from "../api";
 import { buildMenu, homePath, isSettingsPath, menuItemFor, type MenuItem } from "./menu";
@@ -44,7 +44,7 @@ const keys = (items: MenuItem[]) => items.map((i) => i.key);
 const flat = (sections: ReturnType<typeof buildMenu>) => sections.flatMap((s) => s.items);
 
 describe("buildMenu", () => {
-  it("bốn khu theo mockup: không tiêu đề, Hàng hóa, Khách và bán, Tiền và số liệu, rồi Cài đặt", () => {
+  it("bốn khu: không tiêu đề, Hàng hóa, Khách và bán, Tiền và số liệu, rồi Cài đặt", () => {
     const sections = buildMenu(SCREENS, ALL_GRANTS);
     expect(sections.map((s) => s.title)).toEqual([undefined, "Hàng hóa", "Khách và bán", "Tiền và số liệu", undefined]);
     expect(keys(sections[0]?.items ?? [])).toEqual(["home", "chat", "orders", "delivery", "live"]);
@@ -54,7 +54,7 @@ describe("buildMenu", () => {
     expect(keys(sections[4]?.items ?? [])).toEqual(["settings"]);
   });
 
-  it("đổi tên theo mockup: Vận chuyển → Giao hàng, Tiền → Tiền COD", () => {
+  it("đổi tên: Vận chuyển → Giao hàng, Tiền → Tiền COD", () => {
     const items = flat(buildMenu(SCREENS, ALL_GRANTS));
     expect(items.find((i) => i.key === "delivery")?.label).toBe("Giao hàng");
     expect(items.find((i) => i.key === "cod")?.label).toBe("Tiền COD");

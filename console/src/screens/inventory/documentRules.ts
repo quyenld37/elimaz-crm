@@ -1,11 +1,11 @@
-// Luật của màn Phiếu kho (kế hoạch M1 Task 328; mockup docs/mockups/m1/kho-phieu.html). Luật thật (đủ hàng, quyền
-// theo kho, phiếu nháp mới sửa được) ở API chứng từ kho (Task 29); ở đây chỉ soạn dòng, kiểm dạng số và dựng chữ.
+// Luật của màn Phiếu kho. Luật thật (đủ hàng, quyền
+// theo kho, phiếu nháp mới sửa được) ở API chứng từ kho; ở đây chỉ soạn dòng, kiểm dạng số và dựng chữ.
 import type { StockDocumentKind, StockDocumentLine, StockDocumentStatus } from "../../api";
-import { moneyInput, parseMoney } from "../products/editRules";
+import { moneyInput, parseMoney } from "../../shared/khung";
 
 export const KINDS: readonly StockDocumentKind[] = ["import", "export", "damage", "damage_export", "adjust"];
 
-/** Tên loại ở ô chọn và cột "Loại" (mockup). */
+/** Tên loại ở ô chọn và cột "Loại". */
 export const KIND_LABEL: Readonly<Record<StockDocumentKind, string>> = {
   import: "Nhập hàng",
   export: "Xuất khác",
@@ -147,7 +147,7 @@ export function totals(lines: readonly EditLine[]): { skus: number; units: numbe
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 
-/** Số kiểu "1.000", số âm có dấu trừ thật (U+2212) như mockup. */
+/** Số kiểu "1.000", số âm có dấu trừ thật (U+2212). */
 export function formatUnits(n: number): string {
   return n < 0 ? `−${NUM.format(-n)}` : NUM.format(n);
 }
@@ -161,7 +161,7 @@ const TIME = new Intl.DateTimeFormat("vi-VN", {
   hourCycle: "h23",
 });
 
-/** Giờ Việt Nam kiểu "15:10 18/11" (mockup). */
+/** Giờ Việt Nam kiểu "15:10 18/11". */
 export function formatTime(iso: string): string {
   const parts = Object.fromEntries(TIME.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
   return `${parts.hour ?? ""}:${parts.minute ?? ""} ${parts.day ?? ""}/${parts.month ?? ""}`;

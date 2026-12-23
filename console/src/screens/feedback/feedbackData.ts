@@ -13,7 +13,7 @@ export const PAGE = 50;
 export const PROFILE_PAGE = 5;
 
 export const listKey = (q: object) => queryKey(FEEDBACK_KEY, "list", q);
-/** Số góp ý theo trạng thái (thanh nhãn của màn Góp ý, Task 486). */
+/** Số góp ý theo trạng thái. */
 export const countsKey = queryKey(FEEDBACK_KEY, "counts");
 /** Khối Góp ý của hồ sơ khách (một trang thường, không phải InfiniteData như listKey). */
 export const customerKey = (customerId: string) => queryKey(FEEDBACK_KEY, "customer", customerId);

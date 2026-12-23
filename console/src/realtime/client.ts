@@ -1,4 +1,4 @@
-// Lớp realtime của màn hình (spec 04 mục 6, kế hoạch M0 Task 17). SSE chỉ báo hiệu "đối tượng X vừa đổi"; dữ liệu
+// Lớp realtime của màn hình. SSE chỉ báo hiệu "đối tượng X vừa đổi"; dữ liệu
 // luôn lấy lại bằng API thường. Không dùng EventSource vì nó không cho biết 401, chuyển hướng đăng nhập (phiên
 // Cloudflare hết hạn) và không canh im lặng: lớp này đọc luồng bằng fetch với redirect: "manual".
 //

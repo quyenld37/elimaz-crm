@@ -6,7 +6,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 const STOCKTAKE_ALSO = ["inventory.read", "catalog.read"];
 
 export const screens: readonly ScreenRoute[] = [
-  // Task 51: Tồn kho (mockup docs/mockups/m1/kho-ton.html).
+  // Task 51: Tồn kho.
   {
     path: "/kho/ton",
     label: "Tồn kho",
@@ -15,7 +15,7 @@ export const screens: readonly ScreenRoute[] = [
     order: 10,
     element: <DangLamLai />,
   },
-  // Task 328: Phiếu kho (mockup docs/mockups/m1/kho-phieu.html). Soạn cần inventory.documents.create, ghi sổ cần
+  // Task 328: Phiếu kho. Soạn cần inventory.documents.create, ghi sổ cần
   // inventory.documents.post; màn tự ẩn, khóa nút theo quyền, API kiểm theo kho.
   {
     path: "/kho/phieu",
@@ -35,7 +35,7 @@ export const screens: readonly ScreenRoute[] = [
     order: 20,
     element: <DangLamLai />,
   },
-  // Task 329: Kiểm kho trên điện thoại (mockup docs/mockups/m1/kho-kiem-kho.html). Thứ tự theo khung.js: Tồn kho, Phiếu
+  // Task 329: Kiểm kho trên điện thoại. Thứ tự theo khung.js: Tồn kho, Phiếu
   // kho, Kiểm kho, Nhà cung cấp. Mỗi phiên có đường dẫn riêng để gửi cho người cùng đếm.
   {
     path: "/kho/kiem-kho",
@@ -57,7 +57,7 @@ export const screens: readonly ScreenRoute[] = [
     hidden: true,
     element: <DangLamLai />,
   },
-  // Task 327: Nhà cung cấp (mockup docs/mockups/m1/kho-nha-cung-cap.html).
+  // Task 327: Nhà cung cấp.
   {
     path: "/kho/nha-cung-cap",
     label: "Nhà cung cấp",
@@ -66,7 +66,7 @@ export const screens: readonly ScreenRoute[] = [
     order: 40,
     element: <DangLamLai />,
   },
-  // Task 273 (M7-28): Kiểm kho mở sổ (mockup docs/mockups/m7/kiem-kho-mo-so.html). Không có mục menu (HV01): vào từ nút
+  // Task 273 (M7-28): Kiểm kho mở sổ. Không có mục menu: vào từ nút
   // "Mở sổ kho này" của Kiểm kho. Đếm bằng quét mã đòi inventory.stocktake, đọc kho và tên mã đòi inventory.read,
   // catalog.read.
   {
@@ -89,7 +89,7 @@ export const screens: readonly ScreenRoute[] = [
     hidden: true,
     element: <DangLamLai />,
   },
-  // Task 273 (M7-28): Hàng hoàn đơn cũ (mockup docs/mockups/m7/hang-hoan-don-cu.html), HV02: ngay sau "Nhận hàng hoàn".
+  // Task 273 (M7-28): Hàng hoàn đơn cũ, HV02: ngay sau "Nhận hàng hoàn".
   {
     path: "/kho/hang-hoan-cu",
     label: "Hàng hoàn đơn cũ",

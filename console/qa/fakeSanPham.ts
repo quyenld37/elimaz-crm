@@ -1,4 +1,4 @@
-// Dữ liệu khó riêng của module Sản phẩm cho API giả (Task 723): bộ sinh theo schema (qa/fakeApi.ts) không tạo được tồn
+// Dữ liệu khó riêng của module Sản phẩm cho API giả: bộ sinh theo schema (qa/fakeApi.ts) không tạo được tồn
 // âm, mẫu nhiều biến thể (mảng lồng tối đa 2 dòng), ảnh mất, số dư khớp biến thể của mẫu. Phần lớn chỉ áp ở hồ sơ
 // "tron" (mỗi dòng một kiểu khó; ca "-kho" của máy dò vỡ và mặc định của dev:gia); hồ sơ khác chỉ sửa chỗ bộ sinh vẽ
 // sai (size lặp, số đếm của "rong") và kết quả kiểm của bản nhập ("mot" hợp lệ).

@@ -1,4 +1,4 @@
-// Quy luật thuần của màn Inbox (Task 174): gộp lần tải theo id, bộ lọc trên URL, chữ số chưa đọc, giờ, nhãn.
+// Quy luật thuần của màn Inbox: gộp lần tải theo id, bộ lọc trên URL, chữ số chưa đọc, giờ, nhãn.
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FILTERS,
@@ -114,7 +114,7 @@ describe("chữ hiển thị", () => {
   });
 });
 
-// Task 675 (mockup zalo-0412 mục 5): huy hiệu, tên kênh, danh từ tài khoản của Zalo.
+// Task 675: huy hiệu, tên kênh, danh từ tài khoản của Zalo.
 it("Zalo: huy hiệu Z, tên Zalo, tài khoản Zalo OA; Facebook giữ nguyên", () => {
   expect(channelBadge({ channel: "zalo", externalId: "266922216953909495" })).toBe("Z");
   expect(channelName({ channel: "zalo", externalId: "266922216953909495" })).toBe("Zalo");

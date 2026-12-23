@@ -1,88 +1,113 @@
-/* Theme của giao diện mới (Task 716, bước 2 lô 1 của docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md): bố cục C màu
-   Navy vàng chủ shop chốt 18/12 (Task 715). Tệp chỉ có biến theme shadcn và `@theme`, không có luật CSS viết tay: màu
-   chuyển của thanh trái và nút viết bằng class Tailwind `bg-linear-*` lấy các màu `rail-*`, `brand-*` dưới đây.
-   App thật nạp tệp này qua src/app.css từ Task 719 (bước 4); phần theme cũ còn dùng nằm ở src/theme-cu.css, bỏ ở bước 5.
+/* Theme CRM (chủ shop chốt 21/12/2026: bộ 2 "Xanh dương trong" + luật chữ; luật đầy đủ ở
+   DESIGN.md). Tệp chỉ có biến theme shadcn và `@theme`; màn hình chỉ dùng tên theo việc ở
+   đây, không viết mã màu. Bảng màu mặc định của Tailwind bị xóa (`initial`): chỉ màu khai ở đây tồn tại.
 
-   Màu trạng thái lấy từ Radix Colors (MIT), bậc 3 (nền), 6 (viền), 11 (chữ), bản sáng; xanh dương, vàng, xanh lá, cam,
-   xanh ngọc pha thêm bậc 12 để chữ 12px đạt tương phản 4,7:1 trên nền bậc 3. Bảng màu mặc định của Tailwind bị xóa
-   (`initial`): chỉ màu khai ở đây tồn tại. */
+   Màu trạng thái: mỗi sắc 4 biến (nền nhạt, viền, chữ đậm, chấm tươi); chữ trên nền đạt ≥ 4,5:1 (đã đo). Không sắc nào
+   là xanh dương để nhãn không lẫn với nút chính. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Chưa có theme tối: `dark:` chỉ bật khi có lớp .dark (dòng chuẩn của shadcn). Thiếu dòng này, Chrome để chế độ tối
+   làm ô nhập, ô chọn của shadcn lấy nền xám dark:bg-input/30. */
+@custom-variant dark (&:is(.dark *));
+
 @source "../../components/ui";
 @source "../";
-@source "../../khung1812";
 
 :root {
-  --page: #f4f6fb;
+  /* Nền: 60% trắng + 30% xám */
+  --page: #f8fafc;
   --background: #ffffff;
-  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #1b3a8a;
-  --primary-foreground: #ffffff;
-  --primary-soft: #e8edf9;
-  --secondary: #eef2f6;
-  --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
-  --muted-foreground: #5b6779;
+  --secondary: #f1f5f9;
   --accent: #f1f5f9;
+  /* Chữ: chính, vừa, phụ */
+  --foreground: #0f172a;
+  --card-foreground: #0f172a;
+  --popover-foreground: #0f172a;
+  --secondary-foreground: #0f172a;
   --accent-foreground: #0f172a;
-  /* Đậm hơn đỏ Radix bậc 11 (#ce2c31) để chữ đỏ trên nền đỏ nhạt của nút Xóa đạt 4,5:1 cả lúc trỏ chuột (chủ shop 18/12). */
-  --destructive: #b8262b;
-  --border: #e2e7f1;
-  --input: #cbd3e3;
-  --ring: #1b3a8a;
-  --sidebar: #132a63;
-  --sidebar-foreground: #b4c0dc;
-  --sidebar-primary: #f5c542;
-  --sidebar-primary-foreground: #132a63;
-  --sidebar-accent: #1f3a7a;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #1f3a7a;
-  --sidebar-ring: #f5c542;
-  /* Hai đầu dải màu: thanh trái (trên → dưới), nút chính (chéo). */
-  --rail-from: #1a3478;
-  --rail-to: #0e1f4d;
-  --brand-from: #1b3a8a;
-  --brand-to: #132a63;
-  /* Biểu đồ: navy, vàng, xanh ngọc, cam, xám. */
-  --chart-1: #1b3a8a;
-  --chart-2: #e0a800;
-  --chart-3: #10738c;
-  --chart-4: #b54706;
-  --chart-5: #8b96ab;
+  --foreground-mid: #334155;
+  --muted-foreground: #64748b;
+  /* Màu chính (10%): nút đặc, chữ bấm được, nền đang chọn */
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --primary-strong: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --brand-from: #2563eb;
+  --brand-to: #1d4ed8;
+  --ring: #2563eb;
+  --destructive: #c01c1c;
+  /* Viền */
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  /* Logo chữ M giữ đen: thương hiệu ELIMAZ đen trắng, CRM dùng xanh làm màu công cụ */
+  --logo: #0f172a;
+  --logo-foreground: #ffffff;
+  /* Menu trái nền trắng, mục đang chọn nền xanh rất nhạt, chữ xanh đậm */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: #1d4ed8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eff6ff;
+  --sidebar-accent-foreground: #1d4ed8;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #2563eb;
+  /* Biểu đồ */
+  --chart-1: #2563eb;
+  --chart-2: #14b8a6;
+  --chart-3: #8b5cf6;
+  --chart-4: #f97316;
+  --chart-5: #ec4899;
+  --chart-6: #94a3b8;
+  /* Kênh bán: chỉ dùng cho chấm nhỏ cạnh tên kênh */
+  --channel-facebook: #0866ff;
+  --channel-zalo: #0068ff;
+  --channel-shopee: #ee4d2d;
+  --channel-tiktok: #111111;
   --radius: 8px;
   --row: 48px;
   --ctl: 36px;
 
-  --st-gray-bg: #f0f0f3;
-  --st-gray-line: #d9d9e0;
-  --st-gray-fg: #60646c;
-  --st-blue-bg: #e6f4fe;
-  --st-blue-line: #acd8fc;
-  --st-blue-fg: #0e6abe;
-  --st-amber-bg: #fff7c2;
-  --st-amber-line: #f3d673;
-  --st-amber-fg: #9d5d05;
-  --st-green-bg: #e6f6eb;
-  --st-green-line: #adddc0;
-  --st-green-fg: #207852;
-  --st-red-bg: #feebec;
-  --st-red-line: #fdbdbe;
-  --st-red-fg: #ce2c31;
-  --st-violet-bg: #f4f0fe;
-  --st-violet-line: #d4cafe;
-  --st-violet-fg: #6550b9;
-  --st-orange-bg: #ffefd6;
-  --st-orange-line: #ffc182;
-  --st-orange-fg: #b54706;
-  --st-cyan-bg: #def7f9;
-  --st-cyan-line: #9ddde7;
-  --st-cyan-fg: #10738c;
+  --st-gray-bg: #f1f5f9;
+  --st-gray-line: #dadfe6;
+  --st-gray-fg: #475569;
+  --st-gray-dot: #94a3b8;
+  --st-violet-bg: #f2ecff;
+  --st-violet-line: #d6c6fc;
+  --st-violet-fg: #6527d6;
+  --st-violet-dot: #8b5cf6;
+  --st-amber-bg: #fff4d6;
+  --st-amber-line: #fce0a6;
+  --st-amber-fg: #a85a00;
+  --st-amber-dot: #f5a500;
+  --st-fuchsia-bg: #fcebff;
+  --st-fuchsia-line: #f2bef9;
+  --st-fuchsia-fg: #a01bb0;
+  --st-fuchsia-dot: #d946ef;
+  --st-orange-bg: #ffeedd;
+  --st-orange-line: #fecbac;
+  --st-orange-fg: #c2410c;
+  --st-orange-dot: #fb6a12;
+  --st-sky-bg: #e3f4ff;
+  --st-sky-line: #abe0f7;
+  --st-sky-fg: #0368a8;
+  --st-sky-dot: #0ea5e9;
+  --st-teal-bg: #e0f8f4;
+  --st-teal-line: #ade6e0;
+  --st-teal-fg: #0b7468;
+  --st-teal-dot: #14b8a6;
+  --st-green-bg: #e2f8ea;
+  --st-green-line: #b2ebc7;
+  --st-green-fg: #137a3c;
+  --st-green-dot: #22c55e;
+  --st-red-bg: #ffe8e8;
+  --st-red-line: #fababa;
+  --st-red-fg: #c01c1c;
+  --st-red-dot: #f03a3a;
 }
 
 @theme inline {
@@ -94,12 +119,14 @@
   --color-page: var(--page);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-foreground-mid: var(--foreground-mid);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
   --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -111,6 +138,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-logo: var(--logo);
+  --color-logo-foreground: var(--logo-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -119,8 +148,6 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --color-rail-from: var(--rail-from);
-  --color-rail-to: var(--rail-to);
   --color-brand-from: var(--brand-from);
   --color-brand-to: var(--brand-to);
   --color-chart-1: var(--chart-1);
@@ -128,38 +155,67 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-channel-facebook: var(--channel-facebook);
+  --color-channel-zalo: var(--channel-zalo);
+  --color-channel-shopee: var(--channel-shopee);
+  --color-channel-tiktok: var(--channel-tiktok);
 
   --color-st-gray-bg: var(--st-gray-bg);
   --color-st-gray-line: var(--st-gray-line);
   --color-st-gray-fg: var(--st-gray-fg);
-  --color-st-blue-bg: var(--st-blue-bg);
-  --color-st-blue-line: var(--st-blue-line);
-  --color-st-blue-fg: var(--st-blue-fg);
-  --color-st-amber-bg: var(--st-amber-bg);
-  --color-st-amber-line: var(--st-amber-line);
-  --color-st-amber-fg: var(--st-amber-fg);
-  --color-st-green-bg: var(--st-green-bg);
-  --color-st-green-line: var(--st-green-line);
-  --color-st-green-fg: var(--st-green-fg);
-  --color-st-red-bg: var(--st-red-bg);
-  --color-st-red-line: var(--st-red-line);
-  --color-st-red-fg: var(--st-red-fg);
+  --color-st-gray-dot: var(--st-gray-dot);
   --color-st-violet-bg: var(--st-violet-bg);
   --color-st-violet-line: var(--st-violet-line);
   --color-st-violet-fg: var(--st-violet-fg);
+  --color-st-violet-dot: var(--st-violet-dot);
+  --color-st-amber-bg: var(--st-amber-bg);
+  --color-st-amber-line: var(--st-amber-line);
+  --color-st-amber-fg: var(--st-amber-fg);
+  --color-st-amber-dot: var(--st-amber-dot);
+  --color-st-fuchsia-bg: var(--st-fuchsia-bg);
+  --color-st-fuchsia-line: var(--st-fuchsia-line);
+  --color-st-fuchsia-fg: var(--st-fuchsia-fg);
+  --color-st-fuchsia-dot: var(--st-fuchsia-dot);
   --color-st-orange-bg: var(--st-orange-bg);
   --color-st-orange-line: var(--st-orange-line);
   --color-st-orange-fg: var(--st-orange-fg);
-  --color-st-cyan-bg: var(--st-cyan-bg);
-  --color-st-cyan-line: var(--st-cyan-line);
-  --color-st-cyan-fg: var(--st-cyan-fg);
+  --color-st-orange-dot: var(--st-orange-dot);
+  --color-st-sky-bg: var(--st-sky-bg);
+  --color-st-sky-line: var(--st-sky-line);
+  --color-st-sky-fg: var(--st-sky-fg);
+  --color-st-sky-dot: var(--st-sky-dot);
+  --color-st-teal-bg: var(--st-teal-bg);
+  --color-st-teal-line: var(--st-teal-line);
+  --color-st-teal-fg: var(--st-teal-fg);
+  --color-st-teal-dot: var(--st-teal-dot);
+  --color-st-green-bg: var(--st-green-bg);
+  --color-st-green-line: var(--st-green-line);
+  --color-st-green-fg: var(--st-green-fg);
+  --color-st-green-dot: var(--st-green-dot);
+  --color-st-red-bg: var(--st-red-bg);
+  --color-st-red-line: var(--st-red-line);
+  --color-st-red-fg: var(--st-red-fg);
+  --color-st-red-dot: var(--st-red-dot);
 
   --font-*: initial;
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Sans", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "Be Vietnam Pro", system-ui, sans-serif;
 
-  --text-2xs: 11px;
+  /* Thang chữ (DESIGN.md): 12 phụ · 13 tiêu đề cột · 14 thường · 16 tiêu đề khối · 24 tiêu đề trang · 28 số lớn. Không
+     có cỡ dưới 12px. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
   --text-small: 13px;
+  --text-small--line-height: 20px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-big: 28px;
+  --text-big--line-height: 36px;
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);

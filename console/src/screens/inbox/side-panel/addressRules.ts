@@ -1,4 +1,4 @@
-// "Lấy địa chỉ từ tin HH:MM của khách" (Task 501; mockup khung-ben-phai.html trạng thái B; HV26): tìm tin khách mới nhất
+// "Lấy địa chỉ từ tin HH:MM của khách": tìm tin khách mới nhất
 // trông như địa chỉ để chép nguyên văn vào ô "Số nhà, đường" của form lên đơn — nhân viên sửa và chọn tỉnh, xã; màn
 // không tự tách tỉnh, xã. Chỉ là gợi ý trên màn: không gửi gì, không lưu gì.
 import type { ChatMessage } from "../../../api";

@@ -1,6 +1,5 @@
 // Màn Sản phẩm (tự đăng ký, quy ước src/app/loadScreens.ts).
-import { ProductList } from "./ProductList";
-import { ProductRedirect } from "./ProductRedirect";
+import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -12,7 +11,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Sản phẩm",
     permission: "catalog.read",
     order: 10,
-    element: <ProductList />,
+    element: <DangLamLai />,
   },
   // Task 324: thêm mẫu ("/san-pham/moi") và sửa mẫu; Task 723: đường cũ chuyển về danh sách mở khung phải. Xem cần
   // catalog.read; không có catalog.manage thì biểu mẫu chỉ đọc.
@@ -23,6 +22,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "catalog.read",
     hidden: true,
     order: 10,
-    element: <ProductRedirect />,
+    element: <DangLamLai />,
   },
 ];

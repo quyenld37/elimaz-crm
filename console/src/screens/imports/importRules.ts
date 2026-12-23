@@ -1,4 +1,4 @@
-// Luật thuần của màn Nhập Excel (kế hoạch M1 Task 52; mockup docs/mockups/m1/nhap-excel.html): kiểm tệp trước khi
+// Luật thuần của màn Nhập Excel: kiểm tệp trước khi
 // tải lên, định dạng số và giờ, tên tệp mẫu tải về, bước đang làm.
 import type { CatalogImport, CatalogImportSummary } from "../../api";
 
@@ -58,7 +58,7 @@ export function rowText(row: number): string {
 
 /**
  * Ô "Cột" của bảng lỗi: cột rỗng là lỗi của cả dòng. Máy chủ trả tiêu đề cột của tệp mẫu, cột bắt buộc có "*" ở cuối
- * ("Tên mẫu*"); màn bỏ dấu đó như mockup nhap-excel.html.
+ * ("Tên mẫu*"); màn bỏ dấu đó nhap-excel.html.
  */
 export function columnText(column: string): string {
   return column === "" ? "Cả dòng" : column.replace(/\*$/, "");

@@ -1,4 +1,4 @@
-// Chế độ dev dữ liệu giả (Task 719e): /api trả lời giả theo hồ sơ, đường khác đi tiếp, hồ sơ sai tên thì báo ngay.
+// Chế độ dev dữ liệu giả: /api trả lời giả theo hồ sơ, đường khác đi tiếp, hồ sơ sai tên thì báo ngay.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";

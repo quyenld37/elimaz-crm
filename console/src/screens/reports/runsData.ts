@@ -1,4 +1,4 @@
-// Dữ liệu của trang Tệp xuất (Task 241, M6-18; mockup tep-xuat.html): ba họ lần chạy theo quyền, cách gọi danh sách và
+// Dữ liệu của trang Tệp xuất: ba họ lần chạy theo quyền, cách gọi danh sách và
 // tệp của từng họ, chữ trạng thái, tên báo cáo, đường tới màn báo cáo để Xem.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {

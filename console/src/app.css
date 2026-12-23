@@ -1,4 +1,4 @@
-/* CSS của app thật: chỉ theme của khung mới (Task 719b, chủ shop 19/12: bộ cũ và CSS cũ đã xóa). Quét lớp Tailwind của
+/* CSS của app thật: chỉ theme của khung mới. Quét lớp Tailwind của
    cả src. */
 @import "./shared/khung/theme.css";
 

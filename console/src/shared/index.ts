@@ -44,9 +44,6 @@ export { VN_TIME_ZONE, shortTime } from "../app/time";
 /** Menu và định tuyến: mỗi màn tự đăng ký bằng src/screens/<tên>/route.tsx (src/app/loadScreens.ts); menu chỉ hiện màn có quyền. */
 export { NAV_GROUPS, allowedScreens, hasPermission, navSections } from "../app/nav";
 export type { NavGroup, NavSection, Screen } from "../app/nav";
-/** Khung điều hướng theo mockup M1: menu trái, thanh trên 56 px, menu trượt trên điện thoại. */
-export { Layout } from "../shell/Layout";
-export type { LayoutProps } from "../shell/Layout";
-/** Số đếm cạnh mục menu (HV02 M3): màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx. */
+/** Số đếm cạnh mục menu: màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx. */
 export { NavCount } from "../shell/NavCount";
 export type { NavCountProps } from "../shell/NavCount";

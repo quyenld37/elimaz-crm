@@ -1,12 +1,12 @@
-// Chế độ dev dữ liệu giả (`npm run dev:gia`, Task 719e): Vite trả mọi /api, /health bằng fakeResponse của qa/fakeApi.ts,
+// Chế độ dev dữ liệu giả: Vite trả mọi /api, /health bằng fakeResponse của qa/fakeApi.ts,
 // không cần máy chủ api, không gọi ra ngoài, không dữ liệu thật. Để chủ shop duyệt màn trên Mac bằng trình duyệt thường.
-// Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "tron" (mỗi dòng một kiểu khó, như các ca
-// "-kho" của máy dò vỡ).
+// Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { fakeResponse, type Spec } from "./fakeApi.ts";
+import { donGia } from "./fakeDon.ts";
+import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 
-export const DEFAULT_PROFILE: ProfileName = "tron";
+export const DEFAULT_PROFILE: ProfileName = "thuong";
 
 const isProfile = (n: string): n is ProfileName => Object.hasOwn(PROFILES, n);
 
@@ -18,10 +18,17 @@ export function profileFrom(name: string | undefined): ProfileName {
   return name;
 }
 
+async function readJSON(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = "";
+  for await (const chunk of req) text += String(chunk);
+  return text === "" ? {} : (JSON.parse(text) as Record<string, unknown>);
+}
+
 /** Middleware kiểu connect cho Vite: /api, /health trả lời giả; đường khác đi tiếp. */
 export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
-    const { pathname } = new URL(req.url ?? "/", "http://gia");
+    const url = new URL(req.url ?? "/", "http://gia");
+    const { pathname } = url;
     if (!/^\/(api|health)\//u.test(pathname)) {
       next();
       return;
@@ -31,9 +38,23 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       return;
     }
-    const r = fakeResponse(spec, req.method ?? "GET", pathname, profile);
-    if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
-    res.writeHead(r.status, { "content-type": "application/json" });
-    res.end(r.body === null && r.status === 204 ? "" : JSON.stringify(r.body));
+    if (
+      profile === "thuong" &&
+      /^\/api\/v1\/(orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
+        pathname,
+      )
+    ) {
+      void readJSON(req).then((body) => {
+        send(donGia(req.method ?? "GET", url, body) ?? fakeResponse(spec, req.method ?? "GET", pathname, profile));
+      });
+      return;
+    }
+    send(fakeResponse(spec, req.method ?? "GET", pathname, profile));
+
+    function send(r: FakeResult) {
+      if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
+      res.writeHead(r.status, { "content-type": "application/json" });
+      res.end(r.body === null && r.status === 204 ? "" : JSON.stringify(r.body));
+    }
   };
 }

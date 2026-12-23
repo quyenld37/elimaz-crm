@@ -1,4 +1,4 @@
-// Màn Nhật ký thao tác tự đăng ký đúng đường, quyền, chỗ trên menu (nhóm Quản trị, sau Nhân viên, Vai trò; HV01).
+// Màn Nhật ký thao tác tự đăng ký đúng đường, quyền, chỗ trên menu.
 import { expect, it } from "vitest";
 import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";

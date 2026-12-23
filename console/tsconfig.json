@@ -17,5 +17,5 @@
     "types": ["vite/client", "node"],
     "paths": { "@/*": ["./src/*"], "cn": ["./src/shared/khung/cn.ts"] }
   },
-  "include": ["src", "e2e", "qa", "vite.config.ts", "openapi-ts.config.ts", "playwright.config.ts"]
+  "include": ["src", "qa", "vite.config.ts", "openapi-ts.config.ts"]
 }

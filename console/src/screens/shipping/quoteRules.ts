@@ -1,6 +1,6 @@
-// Quy tắc thuần của bảng so phí (tách từ QuoteTable cũ, Task 719). Bảng so phí của khối Vận chuyển (mockup docs/mockups/m3/don-van-chuyen.html trạng thái A, B; HV08): một dòng mỗi
+// Quy tắc thuần của bảng so phí. Bảng so phí của khối Vận chuyển: một dòng mỗi
 // tài khoản hãng (mỗi dịch vụ một dòng khi hãng trả nhiều dịch vụ). Dòng lỗi, đang hỏi, không dùng được luôn có chữ và
-// không chọn được; không bao giờ hiện "0 ₫" thay cho lỗi (chỉ dòng ok có phí). Tài khoản nhập mã tay, tự giao hiện
+// không chọn được; không bao giờ hiện "0đ" thay cho lỗi (chỉ dòng ok có phí). Tài khoản nhập mã tay, tự giao hiện
 // "Không báo phí" và chọn được.
 import type { ShipAccount, ShippingQuote } from "../../api";
 

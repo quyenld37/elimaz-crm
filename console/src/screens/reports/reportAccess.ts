@@ -1,4 +1,4 @@
-// Quyền của người đang xem báo cáo (Task 239, M6-16; Task 241 thêm quyền tồn kho, xuất khách), đọc từ /api/v1/me (máy
+// Quyền của người đang xem báo cáo, đọc từ /api/v1/me (máy
 // chủ vẫn kiểm quyền thật ở từng lệnh gọi; đây chỉ quyết định hiện hay ẩn nút, nhóm và dòng "Phạm vi").
 import { useQuery } from "@tanstack/react-query";
 import { getMe, type Grant } from "../../api";

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Hàng đợi quét của mở sổ (Task 273, HV03, HV05): mỗi lần quét một yêu cầu +1 có khóa riêng; mất mạng thì giữ trong
+// Hàng đợi quét của mở sổ: mỗi lần quét một yêu cầu +1 có khóa riêng; mất mạng thì giữ trong
 // hàng đợi (cả khi tải lại trang) và gửi lại ĐÚNG khóa cũ; máy chủ giả đếm theo khóa nên gửi lại không đếm trùng.
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-// Luật chữ và dựng thân yêu cầu của màn Lên đơn (kế hoạch M2 Task M2-27; mockup docs/mockups/m2/len-don.html).
+// Luật chữ và dựng thân yêu cầu của màn Lên đơn.
 import { describe, expect, it } from "vitest";
 import type { EditScope, Order } from "../../api";
 import { COUPON_REASON_MESSAGES } from "../../app/errors";
@@ -12,15 +12,14 @@ import {
   addressState,
   buildRequest,
   buildUpdate,
-  cleanPhone,
   couponReasonText,
   customerQuery,
-  displayPhone,
   shortDate,
   maskPhone,
   saveBlock,
   type FormState,
 } from "./orderRules";
+import { cleanPhone, displayPhone } from "../../shared/khung";
 
 describe("customerQuery (HV05, luật tìm của customer.Search)", () => {
   it.each([
@@ -67,7 +66,7 @@ describe("cleanPhone", () => {
   });
 });
 
-describe("couponReasonText: câu cho từng lý do (bảng trạng thái F của mockup)", () => {
+describe("couponReasonText: câu cho từng lý do (bảng trạng thái F)", () => {
   it("đủ 11 lý do của CouponRejectReason, câu đúng mockup (zero_discount: Task 433)", () => {
     expect(COUPON_REASON_MESSAGES).toEqual({
       not_found: "Không có mã này",
@@ -289,6 +288,15 @@ describe("buildUpdate (sửa đơn, Task 85): chỉ gửi trường đã đổi 
       orderDiscount: 5000,
       carrierNote: "Gọi trước",
     });
+  });
+  it("sửa giá bán: chỉ dòng có giá mới mang unitPrice, cả khi tạo và khi sửa", () => {
+    const lines = [{ itemId: I1, variantId: V1, qty: 2, lineDiscount: 100000, unitPrice: 450000 }];
+    expect(buildUpdate({ ...same(), lines }, ord, all)).toEqual({ version: 7, lines });
+    const items = [
+      { variantId: V1, qty: 1, unitPrice: 450000 },
+      { variantId: "v2", qty: 1 },
+    ];
+    expect(buildRequest(form({ lines: items.map((x) => ({ ...x, lineDiscount: 0 })) }), "new").items).toEqual(items);
   });
   it("dòng mới không có itemId; bỏ mã gửi chuỗi rỗng; đổi địa chỉ gửi cả địa chỉ", () => {
     const f: FormState = {

@@ -1,8 +1,8 @@
-// Chữ và phép đổi số của khung bên phải Hộp chat (Task 176). Bảng kết quả cuộc gọi dùng chung với dòng thời gian khách
+// Chữ và phép đổi số của khung bên phải Hộp chat. Bảng kết quả cuộc gọi dùng chung với dòng thời gian khách
 // (C7, src/screens/khach/NotesPanel.tsx): một nguồn cho một tên.
 import type { CallOutcome } from "../../../api";
 
-/** Sáu kết quả cuộc gọi theo thứ tự của hộp thoại (mockup khung-ben-phai.html trạng thái C, HV30). */
+/** Sáu kết quả cuộc gọi theo thứ tự của hộp thoại. */
 export const CALL_OUTCOMES: readonly CallOutcome[] = [
   "closed",
   "no_answer",

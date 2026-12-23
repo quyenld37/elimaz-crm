@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { OrderListItem } from "../../api";
 import { ApiError } from "../../app/errors";
-import {
-  DAY_MS,
-  bulkReason,
-  collect,
-  confirmable,
-  listTime,
-  rangeQuery,
-  receivedText,
-  skippedText,
-  thumbSrc,
-  vnMidnight,
-} from "./listRules";
+import { bulkReason, confirmable, receivedText } from "./listRules";
+import { DAY_MS, listTime, rangeQuery, thumbSrc, vnMidnight } from "../../shared/khung";
 
 // 19/12/2026 14:30 giờ Việt Nam = 07:30 UTC.
 const NOW = Date.UTC(2026, 11, 19, 7, 30);
@@ -58,10 +48,6 @@ describe("ô của dòng", () => {
     expect(receivedText({ customerDeliveredCount: 3, customerReturnedCount: 4 })).toBe("Nhận 3/7");
     expect(receivedText({})).toBe("");
   });
-  it("Thu khách: COD và phần đã cọc; trả hết trước thì hiện tổng", () => {
-    expect(collect({ grandTotal: 500_000, codAmount: 380_000 })).toEqual({ amount: 380_000, paid: 120_000 });
-    expect(collect({ grandTotal: 500_000, codAmount: 0 })).toEqual({ amount: 500_000, paid: 500_000 });
-  });
   it("ảnh nhỏ: bản jpeg nhỏ nhất; ảnh mất thì không có", () => {
     const v = (format: "jpeg" | "webp", width: number) => ({
       format,
@@ -81,14 +67,6 @@ describe("thanh chọn nhiều", () => {
     expect(confirmable(row({}))).toBe(true);
     expect(confirmable(row({ pendingReason: "discount_approval" }))).toBe(false);
     expect(confirmable(row({ status: "confirmed" }))).toBe(false);
-  });
-  it("câu bỏ qua theo lý do", () => {
-    const ship = { code: "V1", carrierKey: "spx", status: "awaiting_pickup" as const };
-    expect(skippedText([])).toBeUndefined();
-    expect(skippedText([row({ shipment: ship })])).toBe("1 đơn còn lại đã có vận đơn nên bỏ qua.");
-    expect(skippedText([row({}), row({ shipment: ship })])).toBe(
-      "2 đơn còn lại bỏ qua (1 đã có vận đơn, 1 chưa xác nhận).",
-    );
   });
   it("đơn vừa đổi ở chỗ khác có câu riêng", () => {
     expect(bulkReason(new ApiError({ status: 409, code: "version_conflict", details: {} }))).toBe(

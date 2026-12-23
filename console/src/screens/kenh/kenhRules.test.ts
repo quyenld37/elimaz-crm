@@ -1,4 +1,4 @@
-// Luật tại chỗ của màn cài đặt hộp chat (Task 178).
+// Luật tại chỗ của màn cài đặt hộp chat.
 import { describe, expect, it } from "vitest";
 import {
   charCount,

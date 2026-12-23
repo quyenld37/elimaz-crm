@@ -1,13 +1,13 @@
-// Menu của khung (mockup M1 docs/mockups/m1/khung.js; M2 thêm "Đơn hàng", "Khách hàng", "Khuyến mãi" đứng đầu, HV01 của docs/mockups/m2; M3 thêm "Tiền" sau "Đơn hàng", HV01 của docs/mockups/m3): các nhóm cố định theo thứ tự; mỗi màn tự khai Screen trong
+// Menu của khung: các nhóm cố định theo thứ tự; mỗi màn tự khai Screen trong
 // route.tsx của thư mục màn (quy ước src/app/loadScreens.ts). Menu chỉ hiện màn người dùng có quyền (bất kỳ phạm vi
 // nào); API vẫn kiểm quyền thật.
 import type { ReactNode } from "react";
 import { matchPath } from "react-router";
 import type { Grant } from "../api";
 
-// M3 (HV01 của docs/mockups/m3, chủ shop OK 21/11): "Vận chuyển", "Tiền" ngay sau "Đơn hàng".
+// M3: "Vận chuyển", "Tiền" ngay sau "Đơn hàng".
 export const NAV_GROUPS = [
-  // M4 (HV01 của docs/mockups/m4, khung.js; Task 174 khung điều hướng, Task 177 mục Live): nhóm "Hộp chat" đứng đầu,
+  // M4: nhóm "Hộp chat" đứng đầu,
   // trước Đơn hàng.
   "Hộp chat",
   "Đơn hàng",
@@ -17,13 +17,13 @@ export const NAV_GROUPS = [
   "Khuyến mãi",
   // Chương trình cộng tác viên: một mục menu "CTV" sau Khuyến mãi.
   "CTV",
-  // M5 (mục "Xếp module" của kế hoạch M5, HV01 của docs/mockups/m5): nhóm "Website" tạo ở Task 208 (M5-25, Khóa dịch
-  // vụ, Hãng trên web); Banner, Bộ phối (Task 459, 460), Nhận đơn web (Task 462) dùng lại nhóm này. Thứ tự mục ghim ở
-  // screens.test.tsx. "Nhật ký thao tác" (Task 462) ở nhóm "Quản trị".
+  // M5: nhóm "Website" tạo ở Task 208 (M5-25, Khóa dịch
+  // vụ, Hãng trên web); Banner, Bộ phối, Nhận đơn web dùng lại nhóm này. Thứ tự mục ghim ở
+  // screens.test.tsx. "Nhật ký thao tác" ở nhóm "Quản trị".
   "Website",
   "Sản phẩm",
   "Kho",
-  // M6 (HV01 của docs/m6/mockup, Task 239): nhóm "Báo cáo" giữa "Kho" và "Hệ thống" (chủ shop chốt thay 27/11).
+  // M6: nhóm "Báo cáo" giữa "Kho" và "Hệ thống" (chủ shop chốt thay 27/11).
   "Báo cáo",
   "Hệ thống",
   "Quản trị",
@@ -46,7 +46,7 @@ export interface Screen {
   also?: string[];
   /** Có route nhưng không có mục trên menu (trang con). */
   hidden?: boolean;
-  /** Số đếm cạnh tên mục menu (HV02 của M3): phần tử do màn tự khai, tự lấy số và nghe báo hiệu (thường là NavCount). */
+  /** Số đếm cạnh tên mục menu: phần tử do màn tự khai, tự lấy số và nghe báo hiệu (thường là NavCount). */
   badge?: ReactNode;
   /** Màn dựng từ khung mới (src/shared/khung, bước 4 của lần làm lại giao diện): chiếm trọn vùng nội dung của vỏ, không
    * có lề `.main` của màn cũ. */
@@ -92,7 +92,7 @@ export function currentScreen(screens: readonly Screen[], pathname: string): Scr
 
 /**
  * Mục menu đang sáng: khớp path, hoặc khớp một trong also khi không mục nào khác của menu (items) có path khớp đúng
- * đường (ví dụ "/khach/gop-y" là mục riêng dù khớp also "/khach/:id" của mục "Khách hàng", Task 461).
+ * đường.
  */
 export function isCurrent(s: Screen, pathname: string, items: readonly Screen[] = []): boolean {
   const at = (p: string) => matchPath(p, pathname) !== null;

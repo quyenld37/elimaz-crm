@@ -1,4 +1,4 @@
-// Luật hiển thị của màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html).
+// Luật hiển thị của màn Danh sách sản phẩm.
 // Tìm không dấu, lọc danh mục gồm con, tính "có thể bán" đều ở API (catalog.ListProducts); ở đây chỉ dựng chữ.
 // Task 723 (giao diện bước 4): sắc trạng thái theo khung (Hue), bỏ lưới ảnh (điều phối chốt V1 #5).
 import type { Hue } from "../../shared/khung";
@@ -11,13 +11,9 @@ import type {
   ProductStatus,
   Warehouse,
 } from "../../api";
+import { formatMoney } from "../../shared/khung";
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
-
-/** Tiền (số nguyên đồng) kiểu "350.000 ₫". */
-export function formatMoney(v: number): string {
-  return `${NUM.format(v)} ₫`;
-}
 
 /** Một giá, hay khoảng "thấp – cao" khi các biến thể khác giá; mẫu chưa có biến thể → "—". */
 export function priceText(p: ProductListItem): string {
@@ -83,7 +79,7 @@ export function categoryOptions(cats: readonly Category[]): Option[] {
 
 /**
  * Kho để tính "Có thể bán": kho đang dùng trong danh sách listWarehouses trả (máy chủ đã lọc theo inventory.read, kể
- * cả quyền toàn shop), theo thứ tự API, nhãn là tên kho (E-07 review độc lập M1; thay cách tạm của Task 50).
+ * cả quyền toàn shop), theo thứ tự API, nhãn là tên kho.
  */
 export function warehouseOptions(warehouses: readonly Warehouse[]): Option[] {
   return warehouses.filter((w) => w.status === "active").map((w) => ({ id: w.id, label: w.name }));
@@ -159,7 +155,7 @@ export function readFilters(sp: URLSearchParams, warehouses: readonly string[]):
 
 export type ListTab = "list" | "deleted";
 
-/** Thẻ trên URL (HV23): "?tab=da-xoa" là Đã xóa. */
+/** Thẻ trên URL: "?tab=da-xoa" là Đã xóa. */
 export function readTab(sp: URLSearchParams): ListTab {
   return sp.get("tab") === "da-xoa" ? "deleted" : "list";
 }

@@ -1,4 +1,4 @@
-// Mục Báo cáo (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M6 Task 239 (M6-16); HV21 rà UI 29/11 (Task 574):
+// Mục Báo cáo (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M6 Task 239 (M6-16); HV21 rà UI 29/11:
 // menu chỉ còn "Tổng quan" và MỘT mục "Báo cáo" (/bao-cao, chuyển tới thẻ đầu tiên có quyền); các báo cáo là thẻ trong
 // trang Báo cáo, vẫn có đường dẫn riêng (ẩn khỏi menu, sáng mục "Báo cáo"). Quyền từng thẻ giữ nguyên.
 import { DangLamLai } from "../../shell/DangLamLai";
@@ -82,9 +82,9 @@ export const screens: readonly ScreenRoute[] = [
     element: <DangLamLai />,
   },
   {
-    // Quyền chính report.sales.read: mọi vai có report.export (chủ, quản lý, kế toán) đều có (quyết định Task 241).
-    // Vai kho chỉ có report.inventory.read vẫn vào để tải tệp tồn của mình (Task 519); trang chỉ hiện họ có quyền.
-    // Nút "Tệp đã xuất" ở góc phải trang Báo cáo (HV21), không còn mục menu riêng.
+    // Quyền chính report.sales.read: mọi vai có report.export (chủ, quản lý, kế toán) đều có.
+    // Vai kho chỉ có report.inventory.read vẫn vào để tải tệp tồn của mình; trang chỉ hiện họ có quyền.
+    // Nút "Tệp đã xuất" ở góc phải trang Báo cáo, không còn mục menu riêng.
     path: "/bao-cao/tep-xuat",
     label: "Tệp xuất",
     group: "Báo cáo",

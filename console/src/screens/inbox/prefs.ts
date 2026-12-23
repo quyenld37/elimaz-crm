@@ -1,6 +1,6 @@
 // Thiết lập riêng của máy cho Hộp chat (localStorage; máy chặn lưu thì chỉ nhớ trong lần mở này):
-// - bộ lọc lần trước (HV06 đã sửa);
-// - âm báo tin mới (HV04 đã sửa): tắt mặc định; một tiếng ngắn dựng bằng Web Audio (không tệp âm thanh). Trình duyệt
+// - bộ lọc lần trước;
+// - âm báo tin mới: tắt mặc định; một tiếng ngắn dựng bằng Web Audio (không tệp âm thanh). Trình duyệt
 //   không có Web Audio hay chặn âm thanh khi chưa bấm gì: im lặng.
 import { FILTERS_STORAGE_KEY, SOUND_STORAGE_KEY } from "./inboxRules";
 

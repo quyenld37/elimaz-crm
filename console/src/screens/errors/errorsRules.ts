@@ -1,4 +1,4 @@
-// Luật hiện của màn Sự kiện lỗi (kế hoạch M1 Task 330; mockup docs/mockups/m1/su-kien-loi.html). Giờ theo múi Việt
+// Luật hiện của màn Sự kiện lỗi. Giờ theo múi Việt
 // Nam cố định (shop ở Việt Nam; không phụ thuộc múi của máy đang mở); giờ ngắn "HH:mm dd/MM" ở src/app/time.ts.
 
 import { VN_TIME_ZONE } from "../../app/time";

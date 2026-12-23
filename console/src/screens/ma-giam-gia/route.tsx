@@ -1,5 +1,5 @@
-// Màn Mã giảm giá: danh sách, chi tiết (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Mockup
-// docs/mockups/m2/ma-giam-gia.html; nhóm menu "Khuyến mãi" theo khung docs/mockups/m2/khung.js.
+// Màn Mã giảm giá: danh sách, chi tiết (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). mẫu
+//; nhóm menu "Khuyến mãi" theo khung
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

@@ -1,4 +1,4 @@
-// Kiểm và xếp các màn tự đăng ký (Task 393, M1-x2). Quy ước: mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất
+// Kiểm và xếp các màn tự đăng ký. Quy ước: mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất
 //   export const screens: readonly ScreenRoute[] = [{ path, label, group, permission, order, element, also?, hidden?,
 //   alsoRequires?, orPermissions?, badge? }];
 // src/app/screens.ts nạp mọi route.tsx bằng import.meta.glob; không có danh sách màn viết tay nào khác. Tệp sai quy

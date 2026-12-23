@@ -1,4 +1,4 @@
-// Tải ảnh sản phẩm thẳng lên kho tệp (kế hoạch M1 Task 325; spec 04 mục kho tệp, Task 41–43).
+// Tải ảnh sản phẩm thẳng lên kho tệp.
 //
 // Mỗi tệp: createUpload (xin đường PUT ký sẵn) → PUT thẳng lên putUrl kèm headers (XMLHttpRequest: không phải
 // /api/v1, eslint chỉ cho lớp realtime dùng fetch) → completeUpload → chờ ảnh xử lý xong: hỏi getFile mỗi 2 s, báo
@@ -70,7 +70,7 @@ export interface UploadOptions {
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Đồng hồ ms. Mặc định Date.now. */
   now?: () => number;
-  /** Mục đích tệp gửi createUpload. Mặc định ảnh sản phẩm (product_image); màn Banner dùng web_banner (Task 459). */
+  /** Mục đích tệp gửi createUpload. Mặc định ảnh sản phẩm (product_image); màn Banner dùng web_banner. */
   purpose?: string;
 }
 
@@ -81,7 +81,7 @@ const PUT_RETRY_MS = 1000;
 
 /**
  * PUT bằng XMLHttpRequest (eslint chỉ cho lớp realtime dùng fetch; đây là đường của kho tệp, không phải /api/v1).
- * onProgress(đã gửi, tổng) cho thanh phần trăm (màn Nhập Excel, Task 52); fetch không báo tiến độ gửi lên.
+ * onProgress(đã gửi, tổng) cho thanh phần trăm; fetch không báo tiến độ gửi lên.
  */
 export const xhrPut = (
   url: string,

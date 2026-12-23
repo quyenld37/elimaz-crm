@@ -45,7 +45,7 @@ export function createQueryClient(): QueryClient {
 }
 
 /**
- * meta của một truy vấn (useQuery({ meta })) đổi cách báo hiệu changed của chủ đề tải lại nó (Task 85):
+ * meta của một truy vấn (useQuery({ meta })) đổi cách báo hiệu changed của chủ đề tải lại nó:
  * - realtimeEntity: truy vấn của đúng một đối tượng (chi tiết đơn) — chỉ tải lại khi entity.id của báo hiệu khớp;
  * - realtimeManual: màn tự xử lý báo hiệu qua subscribeChanged (danh sách tải lại từng dòng) — changed không tải lại.
  * Cả hai vẫn được onRealtimeResync tải lại. Truy vấn không có meta: mọi changed của chủ đề đều tải lại.

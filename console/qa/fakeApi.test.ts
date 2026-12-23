@@ -1,9 +1,10 @@
-// API giả của máy dò vỡ, công cụ chụp ảnh (Task 634, 721): trả cho MỌI đường của openapi.yaml, dữ liệu theo hồ sơ khó.
+// API giả của máy dò vỡ, công cụ chụp ảnh: trả cho MỌI đường của openapi.yaml, dữ liệu theo hồ sơ khó.
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { HARD_MONEY, HARD_NAME_120, HARD_TEXTS, HARD_TEXT_120 } from "./hardData.ts";
 import { QA_HOST, fakeResponse, loadSpec } from "./fakeApi.ts";
-import { QA_ID } from "./routes.ts";
+
+const QA_ID = "0195f3b2-0000-7000-8000-000000000a01";
 
 const spec = loadSpec(fileURLToPath(new URL("../../openapi/openapi.yaml", import.meta.url)));
 

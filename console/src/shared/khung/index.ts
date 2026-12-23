@@ -1,53 +1,47 @@
-// Khung dùng chung của giao diện mới (Task 716, bước 2 lô 1 của docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md). Màn
-// chuyển ở bước 4 chỉ ghép từ đây và component shadcn; bộ cũ (src/ui) xóa ở bước 5. Theme: ./theme.css.
-/** Vỏ app: thanh biểu tượng navy, thanh trên, thanh menu dưới trên điện thoại. */
-export { AppShell } from "./app-shell";
-export type { AppShellProps, NavItem } from "./app-shell";
-/** Ô chữ chống dữ liệu khó: một dòng "…", tối đa 2 dòng, chữ dài, tiền, số, mã, SĐT che, ảnh thu nhỏ, nhãn +N. */
+// Khung dùng chung của giao diện (luật: DESIGN.md ở gốc apps/crm). Màn chỉ ghép từ đây và component shadcn.
+/** Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải. */
+export { EmptyBlock, ErrorBlock, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks";
+/** Số, tiền, ngày giờ thành chữ; SĐT che giữa. */
 export {
-  Clamp,
-  Code,
-  FirstAndMore,
-  LongText,
-  Money,
-  MoreTag,
-  Num,
-  OneLine,
-  Phone,
-  TagLine,
-  Thumb,
-  TwoRow,
-} from "./cells";
-/** Bảng danh sách cấp màn: Table shadcn, chọn nhiều, đủ trạng thái, thẻ trên điện thoại, phân trang luôn hiện. */
-export { DataTable } from "./data-table";
-export type { Column, DataTableProps, Selection, TableState } from "./data-table";
-/** Định dạng: tiền đồng, số đếm, ngày giờ múi Việt Nam, SĐT che giữa. */
-export { formatCount, formatDate, formatDateTime, formatMoney, maskPhone } from "./format";
-/** Form dài trong khung phải: thanh Lưu dính đầu (Ctrl/⌘ S), khối "Chưa lưu được: N lỗi cần sửa". */
-export { ErrorSummary, FormBar } from "./form";
-export type { FormBarProps, FormError } from "./form";
-/** Hộp thoại: form ngắn trong hộp, hỏi lại cạnh nút, hỏi lại giữa màn (lý do, gõ xác nhận), xem trước sửa nhiều, kết quả. */
-export { BulkPreview, BulkResult, ConfirmDialog, ConfirmPopover, FormDialog } from "./dialogs";
-export type {
-  BulkChange,
-  BulkItem,
-  BulkPreviewProps,
-  BulkResultProps,
-  BulkSkip,
-  ConfirmDialogProps,
-  ConfirmPopoverProps,
-  FormDialogProps,
-} from "./dialogs";
-/** Khung danh sách – chi tiết trong một trang: ?mo=, ↑ ↓, Esc, hỏi Lưu · Bỏ · Ở lại, điện thoại phủ kín màn. */
-export { ActiveRow, BulkBar, ListDetail, NEW_ID, OpenRow, RowOpen, useIsNarrow, useOpenParam } from "./list-detail";
-export type { ListDetailProps } from "./list-detail";
-/** Đầu màn, hàng bộ lọc tự xuống hàng, khối có tiêu đề trong chi tiết. */
-export { FilterBar, PageHeader, Section } from "./page-header";
-/** Thanh phân trang chung: 25/50/100 dòng (mặc định 50), nhớ theo màn. */
-export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, useDevicePref, usePageSize } from "./pager";
-export type { PageSize, PagerProps } from "./pager";
-/** Khối trống, lỗi (Thử lại, mã yêu cầu), không quyền, đang tải, đang lưu. */
-export { EmptyBlock, ErrorBlock, ForbiddenBlock, LoadingLines, Saving } from "./states";
-/** Nhãn trạng thái: Badge shadcn, 8 sắc Radix, bảng trạng thái → sắc của đơn và vận đơn. */
-export { HUES, ORDER_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
+  cleanPhone,
+  displayPhone,
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  maskPhone,
+  moneyInput,
+  parseMoney,
+} from "./format";
+/** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
+export { ORDER_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
 export type { Hue } from "./status";
+/** Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu. */
+export { ColumnMenu } from "./ColumnMenu";
+export type { ColumnSpec } from "./columnRules";
+export { useColumns } from "./useColumns";
+export type { Columns } from "./useColumns";
+/** Popup: đầu có biểu tượng, thân cuộn, chân nút. Không tự ghép Dialog ở màn. */
+export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup";
+export type { PopupTone } from "./Popup";
+export { keepOnToast } from "./keepOnToast";
+/** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
+export { FullDialog, useLeaveGuard } from "./FullDialog";
+/** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedMenu nút "Tùy chọn khác". */
+export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked";
+/** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */
+export { Pager, SIZES, pageNav } from "./Pager";
+/** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */
+export { Suggest, useDebounced } from "./Suggest";
+/** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
+export { PickField } from "./PickField";
+export { INPUT, MoneyInput } from "./MoneyInput";
+/** Quyền của người xem: can("order.write"). */
+export { usePerms } from "./perms";
+/** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
+export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
+export type { Range } from "./range";
+/** Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb. */
+export { thumbSrc } from "./thumb";
+/** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
+export { failToast, isConflict } from "./failToast";

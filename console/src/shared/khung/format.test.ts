@@ -1,12 +1,12 @@
-// Định dạng của khung mới (Task 716): tiền 0 / âm / rất lớn, số đếm, ngày giờ theo múi Việt Nam, SĐT che.
+// Định dạng của khung mới: tiền 0 / âm / rất lớn, số đếm, ngày giờ theo múi Việt Nam, SĐT che.
 import { describe, expect, it } from "vitest";
 import { formatCount, formatDate, formatDateTime, formatMoney, maskPhone } from "./format";
 
 describe("formatMoney, formatCount", () => {
   it("tiền 0, âm (dấu trừ thật), rất lớn; số đếm có chấm nghìn", () => {
-    expect(formatMoney(0)).toBe("0 ₫");
-    expect(formatMoney(-489_000)).toBe("−489.000 ₫");
-    expect(formatMoney(1_234_567_890)).toBe("1.234.567.890 ₫");
+    expect(formatMoney(0)).toBe("0đ");
+    expect(formatMoney(-489_000)).toBe("−489.000đ");
+    expect(formatMoney(1_234_567_890)).toBe("1.234.567.890đ");
     expect(formatCount(99_999)).toBe("99.999");
     expect(formatCount(0)).toBe("0");
   });

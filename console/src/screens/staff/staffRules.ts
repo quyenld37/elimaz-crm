@@ -1,4 +1,4 @@
-// Luật hiển thị của màn Nhân viên và quyền (kế hoạch M1 Task 54). Luật thật ở API (identity.ReplaceGrants, Task 26;
+// Luật hiển thị của màn Nhân viên và quyền. Luật thật ở API (identity.ReplaceGrants, Task 26;
 // quyền quản trị chỉ hiệu lực toàn shop, Task 315); các hàm ở đây chỉ dựng nhãn và làm mờ lựa chọn chắc chắn bị từ chối.
 import type { Grant, PermissionInfo, Role, ScopeWarning, StaffGrant, StaffMember } from "../../api";
 
@@ -24,7 +24,7 @@ export function scopeFromKey(key: string): ScopeRef {
 export const grantScope = (g: StaffGrant): ScopeRef => ({ type: g.scopeType, id: g.scopeId });
 
 /**
- * Nhãn phạm vi. Chưa có API danh sách kho (module inventory, Task 28) nên kho, Page hiện bằng mã; khi có thì thay ở đây.
+ * Nhãn phạm vi. Chưa có API danh sách kho nên kho, Page hiện bằng mã; khi có thì thay ở đây.
  */
 export function scopeLabel(s: ScopeRef): string {
   if (s.type === "warehouse") return `Kho ${s.id}`;

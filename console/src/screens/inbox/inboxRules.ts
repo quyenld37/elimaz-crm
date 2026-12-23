@@ -1,4 +1,4 @@
-// Quy luật thuần của màn Hộp chat (Inbox, Task 174; mockup docs/mockups/m4/inbox.html): bộ lọc trên URL (HV06), gộp
+// Quy luật thuần của màn Hộp chat: bộ lọc trên URL, gộp
 // các lần tải theo id, chữ số chưa đọc, giờ, nhãn, tên kênh. Không gọi API, không đụng DOM.
 import type {
   ChannelAccount,
@@ -11,9 +11,9 @@ import { VN_TIME_ZONE } from "../../app/time";
 import { PLATFORM_LABEL, platformOf, type Platform } from "./platform";
 
 export const PAGE_SIZE = 50;
-/** Khóa localStorage: bộ lọc lần trước trên máy này (HV06 đã sửa). */
+/** Khóa localStorage: bộ lọc lần trước trên máy này. */
 export const FILTERS_STORAGE_KEY = "crm.inbox.filters";
-/** Khóa localStorage: âm báo tin mới bật ("1") hay tắt (HV04 đã sửa, tắt mặc định). */
+/** Khóa localStorage: âm báo tin mới bật ("1") hay tắt. */
 export const SOUND_STORAGE_KEY = "crm.inbox.sound";
 
 export type StatusFilter = ConversationStatus | "all";
@@ -34,7 +34,7 @@ export interface InboxFilters {
   followUp: boolean;
 }
 
-/** Bộ lọc mặc định lần đầu (HV06): Đang mở, Mọi người, Mọi nhãn, Tin và comment. */
+/** Bộ lọc mặc định lần đầu: Đang mở, Mọi người, Mọi nhãn, Tin và comment. */
 export const DEFAULT_FILTERS: InboxFilters = {
   page: "",
   status: "open",
@@ -195,7 +195,7 @@ export function timeText(iso: string, now: number): string {
   return VN_DM.format(ms);
 }
 
-// Màu nhãn là tên token của hệ thiết kế (HV55: bốn sắc có sẵn, chọn ở màn Cài đặt, Task 178). Tên lạ → sắc trung tính.
+// Màu nhãn là tên token của hệ thiết kế. Tên lạ → sắc trung tính.
 const TAG_CLASS: Readonly<Record<string, string>> = { soft: "lb-1", surface: "lb-2", success: "lb-3", edge: "lb-4" };
 
 export function tagClass(color: string): string {
@@ -203,7 +203,7 @@ export function tagClass(color: string): string {
 }
 
 /** Chữ cái đầu của tên (ảnh đại diện chữ); tên rỗng → "?". */
-/** Chữ trên ảnh đại diện (mockup ux-1612): chữ đầu của từ đầu và từ cuối ("Lan Phương" → "LP"); một từ thì một chữ. */
+/** Chữ trên ảnh đại diện: chữ đầu của từ đầu và từ cuối ("Lan Phương" → "LP"); một từ thì một chữ. */
 export function initial(name: string): string {
   const words = name
     .trim()
@@ -225,7 +225,7 @@ const BADGE: Readonly<Record<Platform, string>> = {
 };
 
 /**
- * Biểu tượng chữ của kênh (mockup Kênh kết nối, HV32: mọi kênh cùng một kiểu, không màu thương hiệu); page Pancake theo
+ * Biểu tượng chữ của kênh; page Pancake theo
  * nền tảng gốc của page (ux-1612).
  */
 export function channelBadge(a: Pick<ChannelAccount, "channel" | "externalId">): string {
@@ -245,7 +245,7 @@ export function channelName(a: Pick<ChannelAccount, "channel" | "externalId">): 
   return a.channel === "pancake" ? PLATFORM_LABEL[platformOf(a)] : a.channel;
 }
 
-/** Chip trạng thái cạnh tên tài khoản (HV08); null khi bình thường. */
+/** Chip trạng thái cạnh tên tài khoản; null khi bình thường. */
 export function accountChip(a: ChannelAccount): { text: string; cls: string } | null {
   if (a.status === "degraded") return { text: "Mất kết nối", cls: "chip chip-err" };
   if (a.status === "disconnected") return { text: "Đã ngắt", cls: "chip" };
@@ -253,7 +253,7 @@ export function accountChip(a: ChannelAccount): { text: string; cls: string } | 
   return null;
 }
 
-/** Lý do mất kết nối theo statusReason của máy chủ (Task 149, 150). */
+/** Lý do mất kết nối theo statusReason của máy chủ. */
 export function degradedReason(a: ChannelAccount): string {
   const r = a.statusReason ?? "";
   if (r.startsWith("meta_policy")) return "Meta đang hạn chế Page này.";

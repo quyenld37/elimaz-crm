@@ -1,0 +1,788 @@
+// Chi tiết đơn (plan việc 4): khung to trên danh sách, mở bằng ?don=<id>&tab=<tab>. Tab theo Nhanh: Thông tin, Xác nhận
+// (form sửa), In & đóng gói, Gửi vận chuyển, Lịch trình. Lệnh ghi gửi version đã đọc; đơn vừa bị người khác đổi thì đọc
+// lại bản mới và báo, không ghi đè.
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { ChevronDown, ChevronLeft, ChevronRight, Lock, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
+import { toast } from "sonner";
+import { addOrderNote, type Order, type OrderItem } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
+import { useWriteAction } from "../../app/idempotency";
+import { queryKey } from "../../app/queryClient";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "cn";
+import {
+  EmptyBlock,
+  ErrorBlock,
+  FullDialog,
+  LoadingLines,
+  LockedItems,
+  Money,
+  PickField,
+  RETURN_HUE,
+  Section,
+  StatusBadge,
+  Thumb,
+  displayPhone,
+  formatCount,
+  formatDateTime,
+  isConflict,
+  thumbSrc,
+  useLeaveGuard,
+  usePerms,
+} from "../../shared/khung";
+import { useCurrentShipment } from "../shipping/useShipment";
+import { CarrierSim } from "./CarrierSim";
+import { CustomerBar } from "./CustomerBar";
+import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
+import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
+import { OrderStatusBadge, PayBadge } from "./orderBits";
+import { ORDER_TOPIC, reloadOrder, timelineKey, useOrder, useSources, useTimeline } from "./orderData";
+import { OrderForm } from "./OrderForm";
+import { cancelKindOf, orderMenu, type ActKey, type MenuOrder } from "./orderMenu";
+import { OrderShipment } from "./OrderShipment";
+import { PackTab } from "./PackTab";
+import { ShipPanel } from "./ShipPanel";
+import { StatusMenu } from "./StatusMenu";
+import { historyRows, type HistoryRow } from "./timelineRules";
+import type { DetailTab, useOrderJobs } from "./useOrderJobs";
+import { useStaff } from "./useStaff";
+
+export interface OrderDetailProps {
+  id: string;
+  tab: DetailTab;
+  /** Các đơn của trang đang xem, để sang đơn trước / sau. */
+  ids: readonly string[];
+  jobs: ReturnType<typeof useOrderJobs>;
+  onTab: (tab: DetailTab) => void;
+  onGo: (id: string) => void;
+  onClose: () => void;
+  onPrint: (ids: readonly string[]) => void;
+}
+
+export function OrderDetail(p: OrderDetailProps) {
+  const leave = useLeaveGuard("Đơn");
+  const q = useOrder(p.id);
+  // Rời form sửa bằng đường nào (đóng, sang tab, sang đơn khác) cũng hỏi lại khi còn chữ đang gõ.
+  const safe = {
+    ...p,
+    onTab: (tab: DetailTab) => {
+      leave.guard(() => {
+        p.onTab(tab);
+      });
+    },
+    onGo: (id: string) => {
+      leave.guard(() => {
+        p.onGo(id);
+      });
+    },
+    onClose: () => {
+      leave.guard(p.onClose);
+    },
+  };
+  return (
+    <FullDialog title="Chi tiết đơn" text="Thông tin và thao tác của một đơn" onClose={safe.onClose}>
+      {q.data !== undefined ? (
+        <View key={q.data.id} o={q.data} {...safe} onDirty={leave.setDirty} afterSave={p.onTab} />
+      ) : (
+        <>
+          <TopBar {...safe} />
+          <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
+            {q.error instanceof ApiError && q.error.status === 404 ? (
+              <EmptyBlock
+                title="Không tìm thấy đơn"
+                text="Đơn đã bị xóa hoặc đường link sai."
+                action={
+                  <Button variant="outline" onClick={p.onClose}>
+                    Về danh sách
+                  </Button>
+                }
+              />
+            ) : q.isError ? (
+              <ErrorBlock error={q.error} what="đơn này" onRetry={() => void q.refetch()} />
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]" role="status" aria-label="Đang tải">
+                <div className="flex flex-col gap-6">
+                  <Skeleton className="h-32 rounded-xl" />
+                  <Skeleton className="h-64 rounded-xl" />
+                </div>
+                <Skeleton className="h-80 rounded-xl" />
+              </div>
+            )}
+          </div>
+        </>
+      )}
+      {leave.ask}
+    </FullDialog>
+  );
+}
+
+function TopBar({
+  id,
+  ids,
+  onGo,
+  onClose,
+  children,
+}: Pick<OrderDetailProps, "id" | "ids" | "onGo" | "onClose"> & { children?: ReactNode }) {
+  const at = ids.indexOf(id);
+  const go = (d: number, label: string, icon: ReactNode) => {
+    const to = at < 0 ? undefined : ids[at + d];
+    return (
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        aria-label={label}
+        disabled={to === undefined}
+        onClick={() => {
+          if (to !== undefined) onGo(to);
+        }}
+      >
+        {icon}
+      </Button>
+    );
+  };
+  return (
+    <div className="flex shrink-0 items-center gap-2 bg-background px-4 py-2.5 md:px-6">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">{children}</div>
+      <div className="flex items-center">
+        {go(-1, "Đơn trước", <ChevronLeft />)}
+        {go(1, "Đơn sau", <ChevronRight />)}
+        <Button variant="ghost" size="icon-lg" aria-label="Đóng" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Đơn đầy đủ nhìn từ menu trạng thái. */
+const menuOf = (o: Order): MenuOrder => ({
+  label: o.label ?? "new",
+  cancelKind: cancelKindOf(o),
+  shipped: o.currentShipmentId !== undefined || o.cancelledViaCarrier === true,
+});
+
+const PRIMARY: readonly ActKey[] = ["approve", "confirm", "ship", "receive"];
+const PRIMARY_TEXT: Partial<Readonly<Record<ActKey, string>>> = { ship: "Gửi hãng vận chuyển" };
+const WAITING: readonly (Order["label"] | undefined)[] = ["awaiting_discount_approval"];
+
+function View({
+  o,
+  onDirty,
+  afterSave,
+  ...p
+}: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
+  const { can } = usePerms();
+  const shipment = useCurrentShipment(o.currentShipmentId).data;
+  const menu = menuOf(o);
+  const items = orderMenu(menu, can);
+  const has = (act: ActKey) => items.some((m) => m.act === act);
+  const tabs = [
+    { key: "tin", text: "Thông tin", on: true },
+    { key: "sua", text: "Xác nhận", on: has("edit") },
+    { key: "in", text: "In & đóng gói", on: true },
+    // Gửi xong vẫn đứng ở tab này để thấy mã vận đơn và in ngay.
+    {
+      key: "gui",
+      text: "Gửi vận chuyển",
+      on: has("ship") || WAITING.includes(o.label) || (p.tab === "gui" && menu.shipped),
+    },
+    { key: "lich", text: "Lịch trình", on: true },
+  ] as const;
+  const tab: DetailTab = tabs.find((t) => t.key === p.tab && t.on)?.key ?? "tin";
+  const main = items.find((m) => m.act !== undefined && PRIMARY.includes(m.act));
+  const mainAct = main?.act;
+  const act = (a: ActKey) => {
+    p.jobs.run(a, o);
+  };
+  const busy = p.jobs.busy === o.id;
+  const primary = mainAct !== undefined && (tab === "tin" || (tab === "gui" && mainAct !== "ship")) && (
+    <Button
+      size="lg"
+      className="h-10 max-md:h-11 max-md:flex-1"
+      disabled={busy}
+      onClick={() => {
+        act(mainAct);
+      }}
+    >
+      {busy && <Spinner />}
+      {PRIMARY_TEXT[mainAct] ?? main?.text}
+    </Button>
+  );
+  const more = (
+    <StatusMenu o={menu} can={can} hide={["view", ...(mainAct === undefined ? [] : [mainAct])]} onAct={act}>
+      <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
+        Thao tác <ChevronDown />
+      </Button>
+    </StatusMenu>
+  );
+  const print = tab !== "in" && (
+    <Button
+      variant="outline"
+      size="lg"
+      className="h-10 max-md:size-11"
+      onClick={() => {
+        p.onPrint([o.id]);
+      }}
+    >
+      <Printer /> <span className="max-md:sr-only">In đơn</span>
+    </Button>
+  );
+  return (
+    <>
+      <TopBar {...p}>
+        <h2 className="text-2xl font-bold tracking-tight tabular-nums">{o.code}</h2>
+        <OrderStatusBadge o={{ ...o, backAtShop: shipment?.status === "returned" }} />
+        <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />
+        {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
+        <span className="ml-auto flex gap-2 max-md:hidden">
+          {print}
+          {more}
+          {primary}
+        </span>
+      </TopBar>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          const t = tabs.find((x) => x.key === v);
+          if (t !== undefined) p.onTab(t.key);
+        }}
+      >
+        <div className="no-scrollbar shrink-0 overflow-x-auto border-b bg-background">
+          <TabsList
+            variant="line"
+            aria-label="Phần của đơn"
+            className="h-11 min-w-max justify-start px-2 group-data-horizontal/tabs:h-11 md:px-4"
+          >
+            {tabs
+              .filter((t) => t.on)
+              .map((t) => (
+                <TabsTrigger key={t.key} value={t.key} className={TAB} ref={t.key === tab ? showTab : undefined}>
+                  {t.text}
+                </TabsTrigger>
+              ))}
+            {["Thanh toán", "API"].map((t) => (
+              <TabsTrigger key={t} value={t} disabled className={TAB}>
+                {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+      </Tabs>
+      {tab === "sua" ? (
+        <EditTab
+          o={o}
+          onDirty={onDirty}
+          onSaved={(saved, print_) => {
+            // Đơn hủy vừa mở lại thì việc kế là gửi hãng, như đơn mới.
+            afterSave(o.label !== "confirmed" && saved.label === "confirmed" ? "gui" : "tin");
+            if (print_) p.onPrint([saved.id]);
+          }}
+        />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
+            {import.meta.env.MODE === "gia" && <CarrierSim o={o} />}
+            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} />}
+            {tab === "in" && <PackTab o={o} />}
+            {tab === "gui" && (
+              <ShipPanel
+                o={o}
+                can={can}
+                onPrint={() => {
+                  p.onPrint([o.id]);
+                }}
+              />
+            )}
+            {tab === "lich" && (
+              <div className="mx-auto w-full max-w-5xl">
+                <History o={o} canNote={can("order.update")} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {tab !== "sua" && (
+        <div className="flex shrink-0 gap-2 border-t bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
+          {print}
+          {more}
+          {primary}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Điện thoại: tab đang mở luôn nằm trong tầm nhìn của hàng tab cuộn ngang. */
+const showTab = (el: HTMLElement | null) => {
+  el?.scrollIntoView({ block: "nearest", inline: "center" });
+};
+
+const TAB =
+  "flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong";
+
+/** Form sửa: đơn đổi ở chỗ khác thì tự lấy bản mới, trừ khi đang gõ dở (khi đó form báo và chờ bấm). */
+function EditTab({
+  o,
+  onDirty,
+  onSaved,
+}: {
+  o: Order;
+  onDirty: (v: boolean) => void;
+  onSaved: (o: Order, print: boolean) => void;
+}) {
+  const qc = useQueryClient();
+  const { can, userId } = usePerms();
+  const [dirty, setDirty] = useState(false);
+  const [shown, setShown] = useState(o.version);
+  // Như Nhanh: mở tab Xác nhận của đơn Mới là đơn sang "Đang xác nhận", đứng tên người mở. Chờ xong mới hiện form, để
+  // nhân viên không gõ trên bản cũ. Không chuyển được thì vẫn cho sửa.
+  const claim = useWriteAction(sendAct);
+  const [claiming, setClaiming] = useState(
+    o.label === "new" && o.careBy === undefined && o.editScope?.careBy === true && can("order.update") && userId !== "",
+  );
+  const take = useEffectEvent(async () => {
+    const r = await claim.run({ kind: "update", id: o.id, req: { version: o.version ?? 0, careBy: userId } });
+    if (!r.ok) failToast(`Chưa chuyển được đơn ${o.code} sang Đang xác nhận`, r.error);
+    await qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+    if (r.ok) toast.success(`Đơn ${o.code} chuyển sang Đang xác nhận`);
+    setClaiming(false);
+  });
+  useEffect(() => {
+    if (!claiming) return undefined;
+    const t = setTimeout(() => void take(), 0);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [claiming]);
+  if (!dirty && shown !== o.version) setShown(o.version);
+  const note = (v: boolean) => {
+    setDirty(v);
+    onDirty(v);
+  };
+  if (claiming) {
+    return (
+      <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
+        <LoadingLines />
+      </div>
+    );
+  }
+  return (
+    <OrderForm
+      key={shown}
+      order={o}
+      onDirty={note}
+      onSaved={onSaved}
+      onReload={() => {
+        note(false);
+      }}
+    />
+  );
+}
+
+function Info({ o, can, fee }: { o: Order; can: (p: string) => boolean; fee: number | undefined }) {
+  const qc = useQueryClient();
+  const write = useWriteAction(sendAct);
+  const save = async (req: { careBy?: string; trafficSourceId?: string }, done: string) => {
+    const r = await write.run({ kind: "update", id: o.id, req: { version: o.version ?? 0, ...req } });
+    if (r.ok) toast.success(done);
+    else failToast("Chưa lưu được thay đổi", r.error);
+    if (r.ok || isConflict(r.error)) {
+      reloadOrder(qc, o.id);
+      void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC, "list") });
+    }
+  };
+  return (
+    <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        <Customer o={o} />
+        <Products items={o.items} />
+        <OrderShipment o={o} can={can} />
+        {(o.returns ?? []).length > 0 && (
+          <Section title="Hàng hoàn, trả hàng" className="flex flex-col gap-3">
+            {(o.returns ?? []).map((r) => (
+              <div key={r.id} className="flex items-center gap-3">
+                <span className="font-semibold tabular-nums">{r.code}</span>
+                <span className="text-muted-foreground">{RETURN_KIND_TEXT[r.kind]}</span>
+                <span className="ml-auto">
+                  <StatusBadge hue={RETURN_HUE[r.status]}>{RETURN_STATUS_TEXT[r.status]}</StatusBadge>
+                </span>
+              </div>
+            ))}
+          </Section>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        <Total o={o} fee={fee} />
+        <Owner o={o} busy={write.pending} onSave={(req, done) => void save(req, done)}>
+          {write.message !== null && (
+            <p role="alert" className="text-destructive">
+              {isConflict(write.error) ? TEXT_CONFLICT : write.message}
+            </p>
+          )}
+        </Owner>
+        <History o={o} canNote={can("order.update")} narrow />
+      </div>
+    </div>
+  );
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/u)
+    .slice(-2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("");
+
+function Customer({ o }: { o: Order }) {
+  const a = o.shipAddress;
+  const c = o.customer;
+  const s = c?.stats;
+  const name = c?.fullName ?? a?.name ?? "Khách";
+  const where = [a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
+  return (
+    <Section
+      title="Khách hàng"
+      aside={
+        c !== undefined && (
+          <Button asChild variant="link" className="h-auto p-0">
+            <Link to={`/khach/${c.id}`}>Xem hồ sơ</Link>
+          </Button>
+        )
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex min-w-0 gap-3">
+          <Avatar className="size-10">
+            <AvatarFallback className="bg-primary-soft font-semibold text-primary-strong">
+              {initials(name)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span className="max-w-full truncate font-semibold">{name}</span>
+            {s !== undefined && s.totalSpent > 0 && (
+              <span className="text-xs text-muted-foreground">
+                Đã mua <Money value={s.totalSpent} />
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          {a !== undefined && a.phone !== "" && (
+            <a
+              href={`tel:${a.phone}`}
+              className="flex items-center gap-2 font-medium text-primary-strong tabular-nums hover:underline"
+            >
+              <Phone className="size-4 shrink-0" aria-hidden />
+              {displayPhone(a.phone)}
+              {a.name !== name && <span className="font-normal text-muted-foreground">· {a.name}</span>}
+            </a>
+          )}
+          <span className={cn("flex gap-2", o.addressComplete === false && "text-destructive")}>
+            <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 break-words">
+              {where === "" ? "Chưa có địa chỉ giao" : where}
+              {where !== "" && o.addressComplete === false && " (thiếu tỉnh hoặc xã/phường)"}
+            </span>
+          </span>
+          {o.carrierNote !== undefined && o.carrierNote !== "" && (
+            <span className="flex gap-2 text-muted-foreground">
+              <StickyNote className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">Ghi chú in: {o.carrierNote}</span>
+            </span>
+          )}
+        </div>
+      </div>
+      {s !== undefined && (
+        <div className="mt-4">
+          <CustomerBar stats={s} />
+        </div>
+      )}
+      <div className="mt-4">
+        <LockedItems items={["Nhãn", "Tệp đính kèm", "Nhà mạng"]} />
+      </div>
+    </Section>
+  );
+}
+
+function Products({ items }: { items: readonly OrderItem[] }) {
+  const qty = items.reduce((n, i) => n + i.qty, 0);
+  return (
+    <Section
+      title="Sản phẩm"
+      aside={<span className="text-xs text-muted-foreground">{formatCount(qty)} sản phẩm</span>}
+      className="py-0"
+    >
+      <Table className="-mx-2 w-[calc(100%+1rem)]">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Tên</TableHead>
+            <TableHead className="text-right max-sm:hidden">Giá bán</TableHead>
+            <TableHead className="text-right">SL</TableHead>
+            <TableHead className="text-right">Thành tiền</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((it) => (
+            <TableRow key={it.id} className="hover:bg-transparent">
+              <TableCell className="w-full py-3 whitespace-normal">
+                <div className="flex items-center gap-3">
+                  <Thumb src={thumbSrc(it.thumbnail)} className="size-12" />
+                  <div className="min-w-0">
+                    <div className="font-medium">{it.name}</div>
+                    <div className="text-xs break-all text-muted-foreground">
+                      {it.sku}
+                      <span className="sm:hidden">
+                        {" · "}
+                        <Money value={it.unitPrice} />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                <Money value={it.unitPrice} />
+              </TableCell>
+              <TableCell
+                className={cn("text-right tabular-nums", it.qty > 1 ? "font-semibold" : "text-muted-foreground")}
+              >
+                {formatCount(it.qty)}
+              </TableCell>
+              <TableCell className="text-right">
+                <Money value={it.unitPrice * it.qty - (it.lineDiscount ?? 0)} className="font-semibold" />
+                {(it.lineDiscount ?? 0) > 0 && (
+                  <div className="text-xs text-st-orange-fg">
+                    giảm <Money value={it.lineDiscount ?? 0} />
+                  </div>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Section>
+  );
+}
+
+function Total({ o, fee }: { o: Order; fee: number | undefined }) {
+  const discount = o.discountTotal ?? 0;
+  const prepaid = o.prepaidTotal ?? 0;
+  const rows = [
+    { k: "Tiền hàng", v: o.subtotal },
+    { k: o.couponCode === undefined ? "Chiết khấu" : `Chiết khấu (mã ${o.couponCode})`, v: -discount, sale: true },
+    { k: "Phí ship báo khách", v: o.shippingFee },
+    { k: "Đã trả trước", v: -prepaid, hide: prepaid === 0 },
+  ].filter((r) => r.hide !== true && !(r.sale === true && discount === 0));
+  return (
+    <Section title="Thu người nhận" className="flex flex-col gap-3">
+      <Money value={o.codAmount} className="text-big font-bold tracking-tight [&>span]:ml-1 [&>span]:text-base" />
+      <Separator />
+      <dl className="flex flex-col gap-2">
+        {rows.map(({ k, v, sale }) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="min-w-0 truncate text-muted-foreground">{k}</dt>
+            <dd className={cn(sale === true && "text-st-orange-fg")}>
+              <Money value={v} />
+            </dd>
+          </div>
+        ))}
+        {/* Tiền hãng trả về shop: thu của khách trừ cước. */}
+        {fee !== undefined && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Trả người gửi</dt>
+            <dd>
+              <Money value={o.codAmount - fee} />
+            </dd>
+          </div>
+        )}
+      </dl>
+      <LockedItems items={["Tạo link thanh toán", "Sửa COD"]} />
+    </Section>
+  );
+}
+
+const CHANNEL_TEXT: Readonly<Record<string, string>> = {
+  manual: "Nhân viên tạo",
+  web: "Website",
+  facebook: "Facebook",
+  zalo: "Zalo",
+};
+
+function Owner({
+  o,
+  busy,
+  onSave,
+  children,
+}: {
+  o: Order;
+  busy: boolean;
+  onSave: (req: { careBy?: string; trafficSourceId?: string }, done: string) => void;
+  children: ReactNode;
+}) {
+  const { can, userId } = usePerms();
+  const sources = useSources();
+  const staff = useStaff();
+  const people = new Map<string, string>();
+  if (o.careBy !== undefined) people.set(o.careBy.id, o.careBy.name);
+  for (const u of staff) people.set(u.id, u.name);
+  if (userId !== "" && !people.has(userId)) people.set(userId, "Tôi");
+  const edit = can("order.update");
+  return (
+    <Section title="Thông tin" className="flex flex-col gap-4">
+      <dl className="flex flex-col gap-2">
+        {[
+          { k: "Cửa hàng", v: "ELIMAZ" },
+          { k: "Kênh", v: CHANNEL_TEXT[o.channel ?? ""] ?? o.channel ?? "" },
+          { k: "Người tạo", v: o.createdBy?.name ?? "" },
+          { k: "Giờ tạo", v: formatDateTime(o.createdAt) },
+        ].map(({ k, v }) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-right">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <PickField
+        label="Nhân viên bán hàng"
+        empty="Chưa giao ai"
+        value={o.careBy?.id ?? ""}
+        options={[...people].map(([id, name]) => ({ id, name }))}
+        disabled={busy || !edit || o.editScope?.careBy !== true}
+        onChange={(careBy) => {
+          onSave({ careBy }, "Đã đổi nhân viên bán hàng");
+        }}
+      />
+      <PickField
+        label="Nguồn đơn hàng"
+        empty="Chưa có"
+        value={o.trafficSourceId ?? ""}
+        options={sources.items.filter((s) => s.active || s.id === o.trafficSourceId)}
+        disabled={busy || !edit || o.editScope?.trafficSource !== true}
+        onChange={(trafficSourceId) => {
+          onSave({ trafficSourceId }, "Đã đổi nguồn đơn hàng");
+        }}
+      />
+      {children}
+      <LockedItems items={["Đổi kho", "Gửi lại email"]} />
+    </Section>
+  );
+}
+
+// Ghi chú đang gõ dở của từng đơn, giữ trong bộ nhớ tab để đóng nhầm hay sang đơn khác không mất.
+const drafts = new Map<string, string>();
+
+function History({
+  o,
+  canNote,
+  narrow = false,
+}: {
+  o: Order;
+  canNote: boolean;
+  /** Hai cột ở cột phải của tab Thông tin. */
+  narrow?: boolean;
+}) {
+  const qc = useQueryClient();
+  const [text, setText] = useState(() => drafts.get(o.id) ?? "");
+  const timeline = useTimeline(o.id);
+  const note = useWriteAction((key, b: { id: string; body: string }) =>
+    unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
+  );
+  const write = (v: string) => {
+    setText(v);
+    if (v.trim() === "") drafts.delete(o.id);
+    else drafts.set(o.id, v);
+  };
+  const add = async () => {
+    const r = await note.run({ id: o.id, body: text.trim() });
+    if (!r.ok) {
+      failToast("Chưa thêm được ghi chú", r.error);
+      return;
+    }
+    write("");
+    toast.success("Đã thêm ghi chú");
+    void qc.invalidateQueries({ queryKey: timelineKey(o.id) });
+  };
+  const list = historyRows(timeline.data?.items ?? []);
+  return (
+    <Section title="Lịch trình" className="flex flex-col gap-4">
+      {canNote && (
+        <div className="flex flex-col gap-2">
+          <Textarea
+            aria-label="Thêm ghi chú"
+            placeholder="Ghi chú nội bộ, chỉ nhân viên shop đọc được"
+            rows={2}
+            maxLength={2000}
+            disabled={note.pending}
+            value={text}
+            onChange={(e) => {
+              write(e.target.value);
+            }}
+          />
+          {note.message !== null && <p className="text-destructive">{note.message}</p>}
+          {text.trim() !== "" && (
+            <Button className="self-end" disabled={note.pending} onClick={() => void add()}>
+              {note.pending && <Spinner />}
+              Thêm ghi chú
+            </Button>
+          )}
+        </div>
+      )}
+      {timeline.isPending ? (
+        <LoadingLines />
+      ) : timeline.isError ? (
+        <ErrorBlock error={timeline.error} what="lịch sử" onRetry={() => void timeline.refetch()} />
+      ) : list.length === 0 ? (
+        <p className="text-muted-foreground">Chưa có hoạt động.</p>
+      ) : (
+        <HistoryTable list={list} narrow={narrow} />
+      )}
+    </Section>
+  );
+}
+
+/** Cả lịch trình như Nhanh: Người thao tác + giờ, Hành động, Trạng thái trước → sau. */
+function HistoryTable({ list, narrow }: { list: readonly HistoryRow[]; narrow: boolean }) {
+  const phone = useIsMobile();
+  const small = narrow || phone;
+  const change = (r: HistoryRow) => (
+    <>
+      {r.change !== null && <div className="break-words">{r.change}</div>}
+      {r.detail !== null && <div className="text-xs break-words text-foreground-mid">{r.detail}</div>}
+    </>
+  );
+  return (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow className="bg-muted hover:bg-muted">
+          <TableHead className={small ? "w-2/5" : "w-56"}>Người thao tác</TableHead>
+          <TableHead className={small ? undefined : "w-64"}>Hành động</TableHead>
+          {!small && <TableHead>Trạng thái</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {list.map((r) => (
+          <TableRow key={`${r.item.kind}-${r.item.refId}-${r.item.at}`} className="hover:bg-transparent">
+            <TableCell className="py-2.5 align-top whitespace-normal">
+              <div className="break-words">{r.who}</div>
+              <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(r.item.at)}</div>
+            </TableCell>
+            <TableCell className="py-2.5 align-top whitespace-normal">
+              <div className="font-semibold">{r.action}</div>
+              {small && change(r)}
+            </TableCell>
+            {!small && <TableCell className="py-2.5 align-top whitespace-normal">{change(r)}</TableCell>}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}

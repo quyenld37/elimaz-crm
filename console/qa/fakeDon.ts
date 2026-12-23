@@ -1,0 +1,1132 @@
+// Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
+// gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
+// Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
+type Obj = Record<string, unknown>;
+
+const HOUR = 3_600_000;
+const IMG = "https://pos.nvncdn.com/01693a-220244/ps/";
+const GOODS = [
+  ["Sơ mi dài tay linen nữ", "EA27.044-XANH-S", 409_000, "EA27-044-SM-DAI-TAY-LINEN-NU-XANH-S.jpg"],
+  ["Sơ mi dài tay thô boi nữ", "EA27.043-BE-S", 379_000, "EA27-043-SM-DAI-TAY-THO-BOI-NU-BE-S.png"],
+  ["Sơ mi dài tay tơ gấm nữ", "EA27.032-DO-S", 419_000, "EA27-032-SM-DAI-TAY-TO-GAM-NU-DO-S.png"],
+  ["Sơ mi dài tay sợi tre nữ", "EA27.007-TRANG-S", 329_000, "EA27-007-SO-MI-DAI-TAY-SOI-TRE-NU-TRANG-S.png"],
+  ["Sơ mi dài tay satin nữ", "EA27.038-DEN-S", 399_000, "EA27-038-SM-DAI-TAY-SATIN-NU-DEN-S.png"],
+  ["Sơ mi dài tay thô boi thêu nữ", "EA27.039-HONG-S", 449_000, "EA27-039-SM-DAI-TAY-THO-BOI-THEU-NU-HONG-S.png"],
+] as const;
+const PEOPLE = [
+  ["Trần Thị Bình", "0987112233", "25 Nguyễn Huệ", "Phường Sài Gòn", "TP Hồ Chí Minh"],
+  ["Nguyễn Thị An", "0912345678", "Số 8 ngõ 12 Quang Trung", "Phường Hà Đông", "Hà Nội"],
+  ["Lê Thu Cúc", "0905667788", "Tổ 4", "Phường Yên Thắng", "Ninh Bình"],
+  ["Vũ Thị Hoa", "0966223344", "112 Lê Lợi", "Phường Thuận Hóa", "Huế"],
+  ["Đặng Thu Lan", "0923445566", "Thôn Đông", "Xã Phù Cừ", "Hưng Yên"],
+  ["Phạm Ngọc Dung", "0934556677", "40 Bạch Đằng", "Phường Hải Châu", "Đà Nẵng"],
+  [
+    "Công Tằng Tôn Nữ Huyền Trân Ngọc Anh",
+    "0977889900",
+    "Căn 1208 tòa S2.05 khu đô thị Vinhomes",
+    "Phường Long Bình",
+    "TP Hồ Chí Minh",
+  ],
+  ["Hoàng Mai", "0949001122", "15 Trần Phú", "Phường Nha Trang", "Khánh Hòa"],
+] as const;
+const SOURCES = ["Facebook", "Website", "Zalo", "Khách quen"];
+const STAFF = ["Quyên", "Thu Hà", "Minh Anh"];
+const PROVINCES = ["TP Hồ Chí Minh", "Hà Nội", "Ninh Bình", "Huế", "Hưng Yên", "Đà Nẵng", "Khánh Hòa"];
+const WARDS: readonly string[][] = [
+  ["Phường Sài Gòn", "Phường Long Bình", "Phường Bến Thành", "Phường Tân Định", "Phường Bình Thạnh", "Phường Gò Vấp"],
+  ["Phường Hà Đông", "Phường Cầu Giấy", "Phường Hoàn Kiếm", "Phường Thanh Xuân"],
+  ["Phường Yên Thắng", "Phường Hoa Lư"],
+  ["Phường Thuận Hóa", "Phường Vỹ Dạ"],
+  ["Xã Phù Cừ", "Phường Phố Hiến"],
+  ["Phường Hải Châu", "Phường Sơn Trà"],
+  ["Phường Nha Trang", "Phường Cam Ranh"],
+];
+const COLORS = ["Xanh", "Be", "Đỏ", "Trắng", "Đen", "Hồng"];
+const SIZES = ["S", "M", "L"];
+const LABELS =
+  "new new new new new awaiting_customer awaiting_discount_approval out_of_stock draft confirmed confirmed confirmed awaiting_pickup awaiting_pickup packing packed sending shipping shipping shipping shipping delivery_failed delivery_failed cancel_requested returning returning_back returned cancelled:customer_changed_mind cancelled:out_of_stock cancelled:carrier cancelled:duplicate delivered delivered delivered delivered delivered".split(
+    " ",
+  );
+const TOTAL = 128;
+const GROUPS: Record<string, string[]> = {
+  confirm: ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"],
+  pack: ["confirmed", "packing", "packed"],
+  ship: ["sending", "awaiting_pickup", "shipping", "delivery_failed"],
+  done: ["delivered"],
+  returns: ["returning", "returned"],
+  cancel: ["cancel_requested", "cancelled"],
+};
+const PENDING: Record<string, string> = {
+  awaiting_customer: "awaiting_customer",
+  out_of_stock: "out_of_stock",
+  awaiting_discount_approval: "discount_approval",
+};
+const SHIPPED = "sending awaiting_pickup shipping delivery_failed cancel_requested returning returned delivered".split(
+  " ",
+);
+const ME = "0195f3b2-0000-7000-8000-000000000001";
+const HOANG = { id: ME, name: "Quyên" };
+
+const id = (kind: number, n: number) =>
+  `0195f3b2-${kind.toString(16).padStart(4, "0")}-7000-8000-${n.toString(16).padStart(12, "0")}`;
+const pick = <T>(list: readonly T[], n: number): T => {
+  const v = list[n % list.length];
+  if (v === undefined) throw new Error("danh sách mẫu rỗng");
+  return v;
+};
+const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
+const num = (v: unknown, d = 0) => (typeof v === "number" ? v : d);
+const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Obj) : {});
+const objs = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
+const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
+const statusOf = (label: string) =>
+  ["draft", "new", "delivered", "returned", "cancelled", "cancel_requested"].includes(label)
+    ? label
+    : label in PENDING
+      ? "new"
+      : "confirmed";
+
+let seq = 1000;
+const nextId = (kind: number) => id(kind, ++seq);
+const nowISO = () => new Date().toISOString();
+
+// ---- Sản phẩm: mỗi mẫu 3 size; món cuối hết hàng để thử báo hết tồn.
+interface Variant {
+  id: string;
+  sku: string;
+  name: string;
+  color: string;
+  size: string;
+  price: number;
+  available: number;
+  thumbnail: Obj;
+}
+const VARIANTS: Variant[] = GOODS.flatMap(([name, sku, price, file], g) =>
+  SIZES.map((size, z) => ({
+    id: id(0x22, g * 10 + z),
+    sku: sku.replace(/-S$/u, `-${size}`),
+    name,
+    color: pick(COLORS, g),
+    size,
+    price,
+    available: g === 5 && z === 2 ? 0 : 3 + ((g * 7 + z * 5) % 20),
+    thumbnail: {
+      imageId: id(0x20, g),
+      status: "ready",
+      variants: [{ width: 160, format: "jpeg", url: IMG + file }],
+    },
+  })),
+);
+const variantOf = (vid: string) => VARIANTS.find((v) => v.id === vid);
+const fullName = (v: Variant) => `${v.name} - ${v.color} - ${v.size}`;
+
+function lineOf(v: Variant, qty: number, lineDiscount: number, itemId: string, position: number, price = v.price): Obj {
+  return {
+    id: itemId,
+    position,
+    variantId: v.id,
+    sku: v.sku,
+    name: fullName(v),
+    qty,
+    unitPrice: price,
+    lineDiscount,
+    netAmount: price * qty - lineDiscount,
+    weightGrams: 200 + (position % 3) * 50,
+    thumbnail: v.thumbnail,
+  };
+}
+
+const STAFF_ROWS = STAFF.map((name, i) => ({ id: i === 0 ? ME : id(0x30, i), name }));
+
+// ---- Khách
+interface Person {
+  id: string;
+  code: string;
+  name: string;
+  phone: string;
+  address: Obj;
+  delivered: number;
+  returned: number;
+}
+const PEOPLE_ROWS: Person[] = PEOPLE.map(([name, phone, line, wardName, provinceName], i) => ({
+  id: id(0x11, i),
+  code: `KH${String(1000 + i)}`,
+  name,
+  phone,
+  address: {
+    name,
+    phone,
+    line,
+    wardName,
+    provinceName,
+    provinceCode: `T${String(PROVINCES.indexOf(provinceName))}`,
+    wardCode: `T${String(PROVINCES.indexOf(provinceName))}X${String(WARDS[PROVINCES.indexOf(provinceName)]?.indexOf(wardName) ?? 0)}`,
+  },
+  delivered: i % 3 === 0 ? 0 : (i % 5) + 1,
+  returned: i % 8 === 3 ? 3 : 0,
+}));
+const statsOf = (p: Person) => ({
+  orderCount: p.delivered + p.returned,
+  deliveredCount: p.delivered,
+  returnedCount: p.returned,
+  totalSpent: p.delivered * 412_000,
+  returnRateBp: p.returned === 0 ? 0 : Math.round((p.returned / (p.returned + p.delivered)) * 10_000),
+});
+
+// ---- Đơn
+interface Row {
+  order: Obj;
+  label: string;
+  timeline: Obj[];
+  shipment: Obj | undefined;
+  /** Trạng thái trước khi báo hãng hủy, để quay về khi hãng từ chối. */
+  before?: string;
+}
+
+function money(o: Obj): void {
+  const items = objs(o.items);
+  const subtotal = sum(items.map((x) => num(x.unitPrice) * num(x.qty)));
+  const discount = sum(items.map((x) => num(x.lineDiscount))) + num(o.orderDiscount) + num(o.couponDiscount);
+  const grandTotal = subtotal - discount + num(o.shippingFee);
+  // Giảm cả đơn và mã giảm chia về từng món như máy chủ (pricing.Compute): netAmount là căn cứ tiền trả lại khách.
+  const bases = items.map((x) => num(x.unitPrice) * num(x.qty) - num(x.lineDiscount));
+  let left = num(o.orderDiscount) + num(o.couponDiscount);
+  let base = sum(bases);
+  items.forEach((x, i) => {
+    const own = bases[i] ?? 0;
+    const share = base === 0 ? 0 : Math.floor((left * own) / base);
+    Object.assign(x, { netAmount: own - share, allocatedOrderDiscount: share });
+    left -= share;
+    base -= own;
+  });
+  Object.assign(o, { subtotal, discountTotal: discount, grandTotal, codAmount: grandTotal - num(o.prepaidTotal) });
+}
+
+function scope(on: boolean): Obj {
+  return {
+    lines: on,
+    discounts: on,
+    coupon: on,
+    address: on,
+    shipping: on,
+    carrierNote: on,
+    careBy: true,
+    trafficSource: true,
+  };
+}
+
+function newShipment(o: Obj, n: number, status: string, at: string): Obj {
+  return {
+    id: id(0x12, n),
+    orderId: o.id,
+    code: `VD${String(9_000 + n)}`,
+    carrierKey: "spx",
+    carrierAccountId: id(0x32, 0),
+    accountName: "SPX Express",
+    mode: "api",
+    trackingCode: `SPXVN06${String(120_340_000 + n * 7_919)}`,
+    status,
+    service: "SPX Tiêu chuẩn",
+    codAmount: o.codAmount,
+    fee: 22_500 + (n % 3) * 4_000,
+    weightGrams: 350,
+    createdAt: at,
+    lastCarrierEventAt: at,
+    createState: "created",
+    returnByMessage: true,
+    // Mã bịa đúng dạng, chỉ để xem bố cục phiếu gửi.
+    sortCode: `HN-${String((n % 9) + 1)}0-B0${String((n % 5) + 1)}`,
+    returnSortCode: "HN-10-A01",
+  };
+}
+
+/** Các lần hãng báo trạng thái tới trạng thái đang có, mới nhất trước. */
+const PATHS: Readonly<Record<string, readonly string[]>> = {
+  awaiting_pickup: [],
+  shipping: ["shipping"],
+  delivery_failed: ["shipping", "delivery_failed"],
+  delivered: ["shipping", "delivery_failed", "shipping", "delivered"],
+  returning: ["shipping", "delivery_failed", "returning"],
+  returned: ["shipping", "delivery_failed", "returning", "returned"],
+  cancel_requested: ["shipping", "cancel_requested"],
+  cancelled: ["cancelled"],
+};
+function shipSteps(s: Obj | undefined, step: (h: number) => string): Obj[] {
+  if (s === undefined || s.createState === "unknown") return [];
+  const path = PATHS[str(s.status)] ?? [];
+  const item = (status: string, k: number, by: Obj) => ({
+    at: step(0.5 + k * 0.9),
+    kind: "shipment",
+    refId: id(0x43, Number(str(s.code).slice(2)) * 10 + k),
+    summary: { shipmentCode: str(s.code), status },
+    ...by,
+  });
+  return [
+    ...path.map((x, k) => item(x, k + 1, { actorType: "carrier" })).reverse(),
+    item("awaiting_pickup", 0, { actor: pick(STAFF_ROWS, 0), actorType: "staff" }),
+  ];
+}
+
+function buildRow(i: number, now: number): Row {
+  const raw = pick(LABELS, i);
+  const [first = "", reason] = raw.split(":");
+  const back = first === "returning_back";
+  const label = back ? "returning" : first;
+  const p = pick(PEOPLE_ROWS, i * 3 + 1);
+  const at = new Date(now - (i < 6 ? i * 0.6 + 0.2 : i * 5) * HOUR).toISOString();
+  const lines = i % 7 === 0 ? 4 : i % 3 === 0 ? 2 : 1;
+  const items = Array.from({ length: lines }, (_, k) => {
+    const v = pick(VARIANTS, (i + k) * 4);
+    return lineOf(v, i % 5 === 0 && k === 0 ? 2 : 1, (i + k) % 4 === 2 ? 40_000 : 0, id(0x21, i * 10 + k), k);
+  });
+  const goods = sum(items.map((x) => num(x.netAmount)));
+  const care = label === "new" && i > 1 ? undefined : pick(STAFF_ROWS, i);
+  const status = statusOf(label);
+  const order: Obj = {
+    id: id(0x10, i),
+    code: `DH${String(26_004_812 - i * 3)}`,
+    version: 1,
+    label,
+    status,
+    ...(label in PENDING ? { pendingReason: PENDING[label] } : {}),
+    ...(label === "cancelled"
+      ? { cancelReason: reason === "carrier" ? "other" : reason, cancelledViaCarrier: reason === "carrier" }
+      : {}),
+    customerId: p.id,
+    createdAt: at,
+    channel: "manual",
+    warehouseId: id(0x71, 0),
+    trafficSourceId: id(0x31, i % SOURCES.length),
+    ...(care === undefined ? {} : { careBy: care }),
+    createdBy: pick(STAFF_ROWS, i + 1),
+    duplicateSuspect: i === 3,
+    packingStatus: label === "packed" ? "packed" : label === "packing" ? "picking" : "none",
+    shippingFee: goods >= 500_000 ? 0 : 30_000,
+    orderDiscount: label === "awaiting_discount_approval" ? 180_000 : 0,
+    couponDiscount: i % 4 === 1 ? 50_000 : 0,
+    ...(i % 4 === 1 ? { couponCode: "CHAO50" } : {}),
+    items,
+    addressComplete: label !== "draft",
+    shipAddress: label === "draft" ? { name: p.name, phone: p.phone, line: "" } : p.address,
+    ...(i % 4 === 0 ? { carrierNote: "Gọi trước 30 phút, giao giờ hành chính" } : {}),
+    customer: { id: p.id, rootId: p.id, code: p.code, fullName: p.name, stats: statsOf(p) },
+    returns: [],
+  };
+  money(order);
+  order.prepaidTotal = i % 6 === 2 ? 100_000 : i % 9 === 4 ? order.grandTotal : 0;
+  money(order);
+  const shipped = SHIPPED.includes(label) || reason === "carrier";
+  const shipStatus = back ? "returned" : label === "sending" ? "creating" : label;
+  const shipment = shipped ? newShipment(order, i, shipStatus, at) : undefined;
+  if (shipment !== undefined) {
+    order.currentShipmentId = shipment.id;
+    if (label === "sending") Object.assign(shipment, { createState: "unknown", trackingCode: undefined });
+    if (label === "delivery_failed") shipment.stuckSince = new Date(now - 50 * HOUR).toISOString();
+  }
+  const step = (h: number) => new Date(Math.min(Date.parse(at) + h * HOUR, now)).toISOString();
+  const who = care === undefined ? { actorType: "system" } : { actor: care, actorType: "staff" };
+  return {
+    label,
+    order,
+    shipment,
+    timeline: [
+      ...shipSteps(shipment, step),
+      ...(i % 2 === 0
+        ? [
+            {
+              at: step(0.4),
+              kind: "note",
+              refId: id(0x41, i),
+              note: "Khách hẹn chiều gọi lại, muốn đổi sang size M nếu còn",
+              actor: pick(STAFF_ROWS, 0),
+              actorType: "staff",
+            },
+          ]
+        : []),
+      ...(status === "new" || status === "draft"
+        ? []
+        : [
+            {
+              at: step(0.3),
+              kind: "status",
+              refId: id(0x42, i),
+              summary: {
+                from: "new",
+                to: shipped ? "confirmed" : status,
+                ...(reason === undefined || reason === "carrier" ? {} : { reason }),
+              },
+              ...who,
+            },
+          ]),
+      { at, kind: "status", refId: id(0x40, i), summary: { to: "new" }, actorType: "system" },
+    ],
+  };
+}
+
+const START = Date.now();
+const ROWS = Array.from({ length: TOTAL }, (_, i) => buildRow(i, START));
+
+const cancelKind = (o: Obj) =>
+  o.cancelledViaCarrier === true
+    ? "carrier"
+    : o.cancelReason === "out_of_stock"
+      ? "out_of_stock"
+      : o.cancelReason === "duplicate"
+        ? "system"
+        : "customer";
+
+function itemOf(r: Row): Obj {
+  const o = r.order;
+  const c = obj(o.customer);
+  const stats = obj(c.stats);
+  const items = objs(o.items);
+  const s = r.shipment;
+  return {
+    id: o.id,
+    code: o.code,
+    label: r.label,
+    status: o.status,
+    pendingReason: o.pendingReason,
+    cancelReason: o.cancelReason,
+    cancelledViaCarrier: o.cancelledViaCarrier,
+    ...(r.label === "cancelled" ? { cancelKind: cancelKind(o) } : {}),
+    customerId: o.customerId,
+    customerName: c.fullName,
+    customerDeliveredCount: stats.deliveredCount,
+    customerReturnedCount: stats.returnedCount,
+    customerOftenReturns: num(stats.returnedCount) > 0,
+    shipPhone: obj(o.shipAddress).phone,
+    grandTotal: o.grandTotal,
+    codAmount: o.codAmount,
+    itemCount: sum(items.map((x) => num(x.qty))),
+    lineCount: items.length,
+    thumbnails: items.slice(0, 2).map((x) => x.thumbnail),
+    trafficSourceId: o.trafficSourceId,
+    careBy: o.careBy,
+    createdAt: o.createdAt,
+    duplicateSuspect: o.duplicateSuspect ?? false,
+    packingStatus: o.packingStatus,
+    ...(s === undefined
+      ? {}
+      : { shipment: { id: s.id, code: s.code, carrierKey: "spx", trackingCode: s.trackingCode, status: s.status } }),
+    lines: items.map((x) => ({
+      name: x.name,
+      sku: x.sku,
+      qty: x.qty,
+      unitPrice: x.unitPrice,
+      lineDiscount: x.lineDiscount,
+      thumbnail: x.thumbnail,
+    })),
+    discountTotal: o.discountTotal,
+    shipAddress: o.shipAddress,
+    carrierNote: o.carrierNote,
+  };
+}
+
+function relabel(r: Row, label: string, extra: Obj = {}): Obj {
+  r.label = label;
+  Object.assign(r.order, { label, status: statusOf(label), pendingReason: PENDING[label], ...extra });
+  r.order.version = num(r.order.version) + 1;
+  return orderOut(r);
+}
+const orderOut = (r: Row): Obj => ({
+  ...r.order,
+  editScope: scope(!SHIPPED.includes(r.label) && !(r.label === "cancelled" && r.shipment !== undefined)),
+});
+const log = (r: Row, entry: Obj) => {
+  r.timeline.unshift({ at: nowISO(), refId: nextId(0x50), actor: HOANG, actorType: "staff", ...entry });
+};
+const logStatus = (r: Row, from: string, to: string, extra: Obj = {}, by: Obj = {}) => {
+  log(r, { kind: "status", summary: { from: statusOf(from), to: statusOf(to), ...extra }, ...by });
+};
+const CARRIER = { actor: undefined, actorType: "carrier" };
+
+/** Tìm không phân biệt hoa thường và dấu, như máy chủ. */
+const fold = (t: string) =>
+  t.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gu, "d").replace(/Đ/gu, "d").toLowerCase();
+
+const inStep = (r: Row, step: string) =>
+  step === "to_send" ? r.label === "confirmed" : step === "to_pickup" ? r.label === "packed" : r.label === "packing";
+
+function match(q: URLSearchParams) {
+  const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
+  const to = Date.parse(q.get("createdTo") ?? "2100-01-01");
+  const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
+  const sources = q.getAll("trafficSourceId");
+  const care = q.get("careBy");
+  const customer = q.get("customerId");
+  const carrier = q.get("carrierKey");
+  return ROWS.filter((r) => {
+    const o = r.order;
+    const at = Date.parse(str(o.createdAt));
+    const hay = fold(`${str(o.code)} ${str(obj(o.shipAddress).phone)} ${str(obj(o.customer).fullName)}`);
+    return (
+      at >= from &&
+      at < to &&
+      hay.replace(/\s/gu, "").includes(text) &&
+      (sources.length === 0 || sources.includes(str(o.trafficSourceId))) &&
+      (care === null || care === obj(o.careBy).id) &&
+      (customer === null || customer === o.customerId) &&
+      (carrier === null || r.shipment?.carrierKey === carrier) &&
+      (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true)
+    );
+  });
+}
+
+function counts(q: URLSearchParams): Obj {
+  const all = match(q);
+  const n = (labels: readonly string[]) => all.filter((r) => labels.includes(r.label)).length;
+  const labels = Object.values(GROUPS).flat();
+  const cancelled = all.filter((r) => r.label === "cancelled").map((r) => cancelKind(r.order));
+  return {
+    total: all.length,
+    groups: Object.entries(GROUPS).map(([group, l]) => ({ group, labels: l, count: n(l), attention: 0 })),
+    labels: labels.map((label) => ({ label, count: n([label]) })),
+    cancelKinds: ["customer", "out_of_stock", "system", "carrier"].map((kind) => ({
+      kind,
+      count: cancelled.filter((k) => k === kind).length,
+    })),
+    packSteps: ["to_send", "to_pack", "to_pickup"].map((step) => ({
+      step,
+      count: all.filter((r) => inStep(r, step)).length,
+    })),
+  };
+}
+
+function page(q: URLSearchParams): Obj {
+  const labels = q.getAll("label");
+  const kinds = q.getAll("cancelKind");
+  const hits = match(q).filter(
+    (r) =>
+      (labels.length === 0 || labels.includes(r.label)) &&
+      // cancelKind chỉ thu hẹp phần đơn đã hủy; nhãn khác trong danh sách vẫn giữ (pendingApi.ts, việc 9).
+      (kinds.length === 0 || (r.label === "cancelled" ? kinds.includes(cancelKind(r.order)) : labels.length > 0)),
+  );
+  const at = Number(q.get("cursor") ?? "0");
+  const end = at + Number(q.get("limit") ?? "50");
+  return { items: hits.slice(at, end).map(itemOf), ...(end < hits.length ? { nextCursor: String(end) } : {}) };
+}
+
+// ---- Trả hàng
+interface ReturnRow {
+  ret: Obj;
+  row: Row;
+}
+const RETURNS: ReturnRow[] = [];
+const DEBTS: Obj[] = [];
+
+/** Dữ liệu dựng sẵn không ghi vào lịch trình; chỉ thao tác lúc bấm thử mới ghi. */
+let booted = false;
+const returnStep = (ret: Obj) => ({ code: str(ret.code), kind: str(ret.kind), status: str(ret.status) });
+
+function addReturn(r: Row, body: Obj): ReturnRow {
+  const items = objs(body.lines).flatMap((l) => {
+    const it = objs(r.order.items).find((x) => x.id === l.orderItemId);
+    if (it === undefined) return [];
+    const qty = num(l.qty);
+    return [
+      {
+        id: nextId(0x61),
+        orderItemId: it.id,
+        qty,
+        refundAmount: Math.floor((num(it.netAmount) * qty) / num(it.qty, 1)),
+        name: it.name,
+        sku: it.sku,
+        unitPrice: it.unitPrice,
+        discount: Math.floor((num(it.lineDiscount) * qty) / num(it.qty, 1)),
+        thumbnail: it.thumbnail,
+      },
+    ];
+  });
+  const fee = num(body.returnFee);
+  const ret: Obj = {
+    id: nextId(0x13),
+    code: `TH${String(2_600 + RETURNS.length)}`,
+    orderId: r.order.id,
+    orderCode: r.order.code,
+    customerName: obj(r.order.customer).fullName,
+    customerPhone: obj(r.order.shipAddress).phone,
+    kind: str(body.kind, "customer_return"),
+    status: "requested",
+    ...(body.reason === undefined ? {} : { reason: body.reason }),
+    returnFee: fee,
+    refundAmount: body.kind === "carrier_return" ? 0 : Math.max(0, sum(items.map((x) => x.refundAmount)) - fee),
+    items,
+    createdBy: HOANG,
+    createdAt: nowISO(),
+    version: 1,
+  };
+  const row = { ret, row: r };
+  RETURNS.unshift(row);
+  if (booted) log(r, { kind: "return", summary: { ...returnStep(ret), step: "created" } });
+  r.order.returns = [...objs(r.order.returns), { id: ret.id, code: ret.code, kind: ret.kind, status: ret.status }];
+  return row;
+}
+function setReturn(x: ReturnRow, status: string): Obj {
+  Object.assign(x.ret, { status, version: num(x.ret.version) + 1 });
+  x.row.order.returns = objs(x.row.order.returns).map((s) => (s.id === x.ret.id ? { ...s, status } : s));
+  return x.ret;
+}
+function receive(x: ReturnRow, lines: Obj[]): Obj {
+  for (const it of objs(x.ret.items)) {
+    const l = lines.find((n) => n.orderItemId === it.orderItemId);
+    Object.assign(it, { sellable: l?.sellable, damaged: l?.damaged, missing: l?.missing });
+    const v = VARIANTS.find((n) => n.sku === it.sku);
+    if (v !== undefined) v.available += num(l?.sellable);
+  }
+  x.ret.receivedAt = nowISO();
+  if (x.ret.kind === "carrier_return") {
+    logStatus(x.row, x.row.label, "returned");
+    if (x.row.shipment !== undefined) x.row.shipment.status = "returned";
+    relabel(x.row, "returned");
+  } else if (num(x.ret.refundAmount) > 0) {
+    DEBTS.push({
+      id: nextId(0x62),
+      orderId: x.row.order.id,
+      orderCode: x.row.order.code,
+      returnId: x.ret.id,
+      source: "customer_return",
+      amount: x.ret.refundAmount,
+      paidAmount: 0,
+      status: "open",
+      createdAt: nowISO(),
+      version: 1,
+    });
+  }
+  const out = setReturn(x, "restocked");
+  log(x.row, { kind: "return", summary: { ...returnStep(x.ret), step: "received" } });
+  return out;
+}
+const allLines = (r: Row) => objs(r.order.items).map((x) => ({ orderItemId: x.id, qty: x.qty }));
+for (const r of ROWS) {
+  const at = r.order.createdAt;
+  if (r.label === "returning") addReturn(r, { kind: "carrier_return", lines: allLines(r) }).ret.createdAt = at;
+  if (r.label === "returned") {
+    const x = addReturn(r, { kind: "carrier_return", lines: allLines(r) });
+    x.ret.createdAt = at;
+    setReturn(x, "restocked");
+  }
+}
+for (const [n, r] of ROWS.filter((x) => x.label === "delivered").entries()) {
+  if (n % 4 !== 0) continue;
+  const x = addReturn(r, {
+    kind: "customer_return",
+    lines: allLines(r).slice(0, 1),
+    reason: n % 8 === 0 ? "Khách mặc không vừa, trả tại shop" : "Vải khác ảnh",
+    returnFee: n % 8 === 0 ? 0 : 20_000,
+  });
+  x.ret.createdAt = r.order.createdAt;
+  if (n % 8 === 0) setReturn(x, "restocked");
+}
+
+booted = true;
+
+// ---- Thêm, sửa đơn
+interface Reply {
+  status: number;
+  body: unknown;
+}
+const ok = (body: unknown, status = 200): Reply => ({ status, body });
+const err = (status: number, error: string, extra: Obj = {}): Reply => ({
+  status,
+  body: { error, request_id: "gia-1", ...extra },
+});
+
+/** Tổng số giữ của từng biến thể trong đơn, để biết còn đủ hàng khi thêm, sửa, mở lại. */
+const held = (r: Row | undefined, variantId: string) =>
+  r === undefined || r.label === "cancelled"
+    ? 0
+    : sum(objs(r.order.items).map((x) => (x.variantId === variantId ? num(x.qty) : 0)));
+function short(lines: readonly Obj[], r: Row | undefined): Reply | null {
+  for (const l of lines) {
+    const v = variantOf(str(l.variantId));
+    if (v === undefined) return err(404, "not_found");
+    if (num(l.qty) > v.available + held(r, v.id)) {
+      return err(422, "out_of_stock", { available: v.available + held(r, v.id), variantId: v.id });
+    }
+  }
+  return null;
+}
+function hold(r: Row, sign: 1 | -1): void {
+  for (const l of objs(r.order.items)) {
+    const v = variantOf(str(l.variantId));
+    if (v !== undefined) v.available -= sign * num(l.qty);
+  }
+}
+const unit = (code: unknown) => ADMIN.find((u) => u.code === code);
+function addressOf(a: Obj): Obj {
+  const province = unit(a.provinceCode);
+  const ward = unit(a.wardCode);
+  return {
+    ...a,
+    ...(province === undefined ? {} : { provinceName: province.name }),
+    ...(ward === undefined ? {} : { wardName: ward.name }),
+  };
+}
+function setLines(o: Obj, lines: readonly Obj[]): void {
+  const old = objs(o.items);
+  o.items = lines.flatMap((l, k) => {
+    const v = variantOf(str(l.variantId));
+    if (v === undefined) return [];
+    const price = num(l.unitPrice, num(old.find((x) => x.id === l.itemId)?.unitPrice, v.price));
+    return [lineOf(v, num(l.qty, 1), num(l.lineDiscount), str(l.itemId, nextId(0x21)), k, price)];
+  });
+}
+function applyFields(o: Obj, body: Obj): void {
+  if (body.shipAddress !== undefined) {
+    const a = addressOf(obj(body.shipAddress));
+    Object.assign(o, { shipAddress: a, addressComplete: a.provinceName !== undefined && a.wardName !== undefined });
+  }
+  for (const k of ["shippingFee", "orderDiscount", "carrierNote", "trafficSourceId"]) {
+    if (body[k] !== undefined) o[k] = body[k];
+  }
+  if (body.couponCode !== undefined) {
+    const code = str(body.couponCode);
+    Object.assign(
+      o,
+      code === "" ? { couponCode: undefined, couponDiscount: 0 } : { couponCode: code, couponDiscount: 50_000 },
+    );
+  }
+  if (typeof body.careBy === "string") {
+    const s = STAFF_ROWS.find((x) => x.id === body.careBy);
+    if (s !== undefined) o.careBy = s;
+  }
+  money(o);
+}
+
+function create(body: Obj): Reply {
+  const lines = objs(body.items);
+  const bad = short(lines, undefined);
+  if (bad !== null) return bad;
+  let p = PEOPLE_ROWS.find((x) => x.id === body.customerId);
+  if (p === undefined) {
+    const c = obj(body.customer);
+    p = {
+      id: nextId(0x11),
+      code: `KH${String(1000 + PEOPLE_ROWS.length)}`,
+      name: str(c.fullName),
+      phone: str(c.phone),
+      address: addressOf(obj(body.shipAddress)),
+      delivered: 0,
+      returned: 0,
+    };
+    PEOPLE_ROWS.push(p);
+  }
+  const n = ROWS.length;
+  const label = str(body.intent, "new");
+  const order: Obj = {
+    id: id(0x10, n),
+    code: `DH${String(26_004_812 + (n - TOTAL + 1) * 3)}`,
+    version: 1,
+    customerId: p.id,
+    createdAt: nowISO(),
+    channel: "manual",
+    warehouseId: id(0x71, 0),
+    careBy: HOANG,
+    createdBy: HOANG,
+    packingStatus: "none",
+    orderDiscount: 0,
+    couponDiscount: 0,
+    prepaidTotal: 0,
+    addressComplete: false,
+    customer: { id: p.id, rootId: p.id, code: p.code, fullName: p.name, stats: statsOf(p) },
+    returns: [],
+  };
+  setLines(order, lines);
+  applyFields(order, body);
+  const r: Row = { order, label, shipment: undefined, timeline: [] };
+  ROWS.unshift(r);
+  hold(r, 1);
+  log(r, { kind: "status", summary: { to: "new" } });
+  if (label !== "new") logStatus(r, "new", label);
+  relabel(r, label);
+  return ok(orderOut(r), 201);
+}
+
+// ---- Địa giới, đủ để thử ô chọn; tỉnh đầu có nhiều xã để thử tìm.
+const ADMIN: { code: string; name: string; level: string; parentCode?: string }[] = PROVINCES.flatMap((name, i) => [
+  { code: `T${String(i)}`, name, level: "province" },
+  ...(WARDS[i] ?? []).map((w, k) => ({
+    code: `T${String(i)}X${String(k)}`,
+    name: w,
+    level: "ward",
+    parentCode: `T${String(i)}`,
+  })),
+]);
+
+// ---- Hãng đổi trạng thái (công tắc giả lập của bản dữ liệu giả)
+const CARRIER_MOVES: Record<string, string> = {
+  shipping: "shipping",
+  delivered: "delivered",
+  delivery_failed: "delivery_failed",
+  returning: "returning",
+};
+function carrierMove(body: Obj): Reply {
+  const r = ROWS.find((x) => x.order.id === body.orderId);
+  const to = str(body.to);
+  const s = r?.shipment;
+  if (r === undefined || s === undefined) return err(404, "not_found");
+  s.lastCarrierEventAt = nowISO();
+  if (to === "cancel_accepted") {
+    logStatus(r, r.label, "cancelled", {}, CARRIER);
+    s.status = "cancelled";
+    hold(r, -1);
+    return ok(relabel(r, "cancelled", { cancelReason: r.order.cancelReason ?? "other", cancelledViaCarrier: false }));
+  }
+  if (to === "cancel_rejected") {
+    const back = r.before ?? "shipping";
+    logStatus(r, r.label, back, { reason: "carrier_rejected_cancel" }, CARRIER);
+    s.status = back;
+    return ok(relabel(r, back));
+  }
+  if (to === "back_at_shop") {
+    s.status = "returned";
+    log(r, { kind: "shipment", summary: { shipmentCode: str(s.code), status: "returned" }, ...CARRIER });
+    return ok(orderOut(r));
+  }
+  const label = CARRIER_MOVES[to];
+  if (label === undefined) return err(400, "invalid_input");
+  log(r, { kind: "shipment", summary: { shipmentCode: str(s.code), status: label }, ...CARRIER });
+  s.status = label;
+  if (label === "returning") addReturn(r, { kind: "carrier_return", lines: allLines(r) });
+  return ok(relabel(r, label));
+}
+
+function quotes(r: Row, i: number): Obj {
+  const base = 22_500 + (i % 3) * 4_000;
+  const q = (n: number, service: string, serviceName: string, feeTotal: number, expectedDays: number) => ({
+    quoteId: id(0x33, i * 10 + n),
+    carrierAccountId: id(0x32, 0),
+    carrierKey: "spx",
+    accountName: "SPX Express",
+    service,
+    serviceName,
+    status: "ok",
+    feeTotal,
+    expectedDays,
+    validUntil: new Date(Date.now() + HOUR).toISOString(),
+  });
+  // Đơn thiếu địa chỉ: hãng không báo được phí.
+  if (r.order.addressComplete !== true) {
+    return {
+      items: [
+        {
+          carrierAccountId: id(0x32, 0),
+          carrierKey: "spx",
+          accountName: "SPX Express",
+          status: "error",
+          errorCode: "address_unmapped",
+        },
+      ],
+    };
+  }
+  return { items: [q(1, "1", "SPX Tiêu chuẩn", base, 3), q(2, "2", "SPX Hỏa tốc", base + 38_000, 1)] };
+}
+
+/** Trả lời giả cho các đường của Đơn hàng; undefined: đường khác, để bộ sinh theo schema lo. */
+export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
+  const path = url.pathname.replace("/api/v1", "");
+  const q = url.searchParams;
+  const call = `${method} ${path}`;
+  switch (call) {
+    case "GET /orders":
+      return ok(page(q));
+    case "POST /orders":
+      return create(body);
+    case "GET /orders/counts":
+      return ok(counts(q));
+    case "POST /gia/hang":
+      return carrierMove(body);
+    case "GET /traffic-sources":
+      return ok({
+        items: SOURCES.map((name, i) => ({ id: id(0x31, i), name, active: true, position: i, version: 1 })),
+      });
+    case "GET /identity/users":
+      return ok(
+        STAFF_ROWS.map((s, i) => ({
+          id: s.id,
+          email: `nv${String(i)}@qa.invalid`,
+          displayName: s.name,
+          status: "active",
+          grants: [],
+        })),
+      );
+    case "GET /admin-units": {
+      const text = fold(q.get("q") ?? "");
+      const parent = q.get("parent");
+      return ok({
+        items: ADMIN.filter(
+          (u) => (parent === null ? u.level === "province" : u.parentCode === parent) && fold(u.name).includes(text),
+        ),
+      });
+    }
+    case "GET /customers": {
+      const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
+      return ok({
+        items: PEOPLE_ROWS.filter((p) => fold(`${p.name} ${p.phone}`).replace(/\s/gu, "").includes(text)).map((p) => ({
+          id: p.id,
+          code: p.code,
+          fullName: p.name,
+          phones: [p.phone],
+          stats: statsOf(p),
+        })),
+      });
+    }
+    case "GET /catalog/variants/search": {
+      const words = fold(q.get("q") ?? "").split(/\s+/u);
+      return ok(
+        VARIANTS.filter((v) => words.every((w) => fold(`${v.sku} ${fullName(v)}`).includes(w)))
+          .slice(0, Number(q.get("limit") ?? "20"))
+          .map((v) => ({
+            variantId: v.id,
+            productId: id(0x23, 0),
+            sku: v.sku,
+            barcode: "",
+            productCode: v.sku.split("-")[0],
+            productName: v.name,
+            color: v.color,
+            size: v.size,
+            price: v.price,
+            sellable: true,
+            thumbnail: v.thumbnail,
+            available: v.available,
+          })),
+      );
+    }
+    case "GET /coupon-check":
+      return ok(
+        (q.get("code") ?? "").toUpperCase() === "CHAO50"
+          ? { ok: true, discount: 50_000 }
+          : { ok: false, discount: 0, reason: "not_found" },
+      );
+    case "GET /order-duplicate-check": {
+      const variants = q.getAll("variantIds");
+      return ok({
+        items: ROWS.filter(
+          (r) =>
+            r.order.customerId === q.get("customerId") &&
+            Date.now() - Date.parse(str(r.order.createdAt)) < 24 * HOUR &&
+            objs(r.order.items).some((x) => variants.includes(str(x.variantId))),
+        ).map(itemOf),
+      });
+    }
+    case "POST /orders/packing": {
+      const to = body.to === "packed" ? "packed" : "packing";
+      const ids: unknown[] = Array.isArray(body.orderIds) ? body.orderIds : [];
+      return ok({
+        items: ids.map((orderId) => {
+          const r = ROWS.find((x) => x.order.id === orderId);
+          if (r === undefined || !["confirmed", "packing"].includes(r.label)) return { orderId, result: "not_allowed" };
+          if (r.label === to) return { orderId, result: "already_further" };
+          log(r, {
+            kind: "note",
+            actorType: "service",
+            note: to === "packed" ? "Đã đóng gói" : "Đã in đơn, chuyển sang Đang đóng gói",
+          });
+          relabel(r, to, { packingStatus: to === "packed" ? "packed" : "picking" });
+          return { orderId, result: "updated" };
+        }),
+      });
+    }
+    case "GET /returns": {
+      const kind = q.get("kind");
+      const status = q.get("status");
+      const orderId = q.get("orderId");
+      const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
+      const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
+      const hits = RETURNS.map((x) => x.ret).filter(
+        (r) =>
+          (kind === null || r.kind === kind) &&
+          (status === null || r.status === status) &&
+          (orderId === null || r.orderId === orderId) &&
+          Date.parse(str(r.createdAt)) >= from &&
+          fold(
+            `${str(r.code)} ${str(r.orderCode)} ${str(r.customerName)} ${str(r.customerPhone)} ${objs(r.items)
+              .map((x) => `${str(x.name)} ${str(x.sku)}`)
+              .join(" ")}`,
+          )
+            .replace(/\s/gu, "")
+            .includes(text),
+      );
+      hits.sort((x, y) => str(y.createdAt).localeCompare(str(x.createdAt)));
+      const at = Number(q.get("cursor") ?? "0");
+      const end = at + Number(q.get("limit") ?? "50");
+      return ok({ items: hits.slice(at, end), ...(end < hits.length ? { nextCursor: String(end) } : {}) });
+    }
+    case "GET /refund-obligations":
+      return ok({ items: DEBTS.filter((d) => q.get("orderId") === null || d.orderId === q.get("orderId")) });
+    default:
+      break;
+  }
+
+  if (/^\/inventory\/warehouses\/[^/]+\/pickup$/u.test(path) && method === "GET") {
+    return ok({
+      warehouseId: id(0x71, 0),
+      name: "ELIMAZ",
+      phone: "0900000000",
+      line: "Số 1 đường Thử, phường Mẫu, Hà Nội",
+      version: 1,
+    });
+  }
+  const customer = /^\/customers\/([^/]+)$/u.exec(path);
+  if (customer !== null && method === "GET") {
+    const p = PEOPLE_ROWS.find((x) => x.id === customer[1]);
+    if (p === undefined) return err(404, "not_found");
+    const link = { customerId: p.id };
+    return ok({
+      id: p.id,
+      rootId: p.id,
+      code: p.code,
+      fullName: p.name,
+      lifecycle: "customer",
+      stats: statsOf(p),
+      memberIds: [p.id],
+      identities: [{ ...link, id: p.id, kind: "phone", value: p.phone, source: "order", createdAt: nowISO() }],
+      addresses: [{ ...link, id: p.id, address: p.address, isDefault: true, version: 1 }],
+      tags: [],
+      version: 1,
+      createdAt: nowISO(),
+    });
+  }
+
+  const debt = /^\/refund-obligations\/([^/]+)\/payments$/u.exec(path);
+  if (debt !== null) {
+    const d = DEBTS.find((x) => x.id === debt[1]);
+    if (d === undefined) return err(404, "not_found");
+    return ok(Object.assign(d, { paidAmount: d.amount, status: "paid", version: num(d.version) + 1 }));
+  }
+
+  const ret = /^\/returns\/([^/]+)(?:\/(.+))?$/u.exec(path);
+  if (ret !== null) {
+    const x = RETURNS.find((n) => n.ret.id === ret[1]);
+    if (x === undefined) return err(404, "not_found");
+    if (ret[2] === "receive") return ok(receive(x, objs(body.lines)));
+    if (ret[2] === "cancel") return ok(setReturn(x, "cancelled"));
+    return ok(x.ret);
+  }
+
+  const ship = /^\/shipments\/([^/]+)(?:\/(.+))?$/u.exec(path);
+  if (ship !== null) {
+    const r = ROWS.find((x) => x.shipment?.id === ship[1]);
+    const s = r?.shipment;
+    if (r === undefined || s === undefined) return undefined;
+    switch (ship[2] ?? "") {
+      case "":
+        return ok(s);
+      case "sync":
+        // Vận đơn chưa rõ: hỏi lại hãng thì ra mã.
+        if (s.createState === "unknown") {
+          Object.assign(s, { createState: "created", status: "awaiting_pickup", trackingCode: "SPXVN06999000111" });
+          log(r, { kind: "note", note: "SPX đã nhận vận đơn", ...CARRIER });
+          relabel(r, "awaiting_pickup");
+        }
+        return ok(s, 202);
+      case "return-request":
+        return ok(Object.assign(s, { returnMessage: "to_message", returnReason: body.reason }));
+      case "return-request/messaged":
+        log(r, { kind: "note", note: "Đã nhắn SPX hoàn hàng" });
+        return ok(
+          Object.assign(s, { returnMessage: "messaged", returnMessagedAt: nowISO(), returnMessagedByName: "Quyên" }),
+        );
+      default:
+        return undefined;
+    }
+  }
+
+  const m = /^\/orders\/([^/]+)(?:\/(.+))?$/u.exec(path);
+  if (m === null) return undefined;
+  const i = ROWS.findIndex((x) => x.order.id === m[1]);
+  const r = ROWS[i];
+  if (r === undefined) return err(404, "not_found");
+  const o = r.order;
+  const n = Number.parseInt(str(o.id).slice(-12), 16);
+  switch (`${method} ${m[2] ?? ""}`) {
+    case "GET ":
+      return ok(orderOut(r));
+    case "GET timeline":
+      return ok({ items: r.timeline });
+    case "PATCH ": {
+      const lines = body.lines === undefined ? undefined : objs(body.lines);
+      const bad = lines === undefined ? null : short(lines, r);
+      if (bad !== null) return bad;
+      const live = r.label !== "cancelled";
+      if (lines !== undefined) {
+        if (live) hold(r, -1);
+        setLines(o, lines);
+        if (live) hold(r, 1);
+      }
+      applyFields(o, body);
+      const fields = Object.keys(body).filter((k) => k !== "version");
+      log(r, { kind: "edit", summary: Object.fromEntries(fields.map((k) => [k, "x"])) });
+      o.version = num(o.version) + 1;
+      return ok(orderOut(r));
+    }
+    case "POST confirm":
+    case "POST approve-discount":
+      if (o.addressComplete !== true) return err(422, "address_incomplete");
+      logStatus(r, r.label, "confirmed");
+      return ok(relabel(r, "confirmed"));
+    case "POST pending": {
+      const to = body.reason === undefined ? "new" : "awaiting_customer";
+      log(r, { kind: "status", summary: { from: "new", to: "new", ...(to === "new" ? {} : { toPending: to }) } });
+      return ok(relabel(r, to));
+    }
+    case "POST reopen": {
+      const bad = short(objs(o.items), r);
+      if (bad !== null) return bad;
+      // Mã của đơn số chẵn coi như hết lượt, để thử hộp "bỏ mã rồi mở lại".
+      if (o.couponCode !== undefined && body.dropCoupon !== true && n % 2 === 0) {
+        return err(422, "coupon_rejected", { reason: "exhausted" });
+      }
+      if (body.dropCoupon === true) applyFields(o, { couponCode: "" });
+      logStatus(r, "cancelled", "confirmed", { reason: "reopened" });
+      const out = relabel(r, "confirmed", {
+        cancelReason: undefined,
+        cancelledViaCarrier: undefined,
+        currentShipmentId: undefined,
+      });
+      hold(r, 1);
+      return ok(out);
+    }
+    case "POST cancel": {
+      const reason = str(body.reason);
+      if (r.shipment !== undefined) {
+        r.before = r.label;
+        r.shipment.status = "cancel_requested";
+        logStatus(r, r.label, "cancel_requested", { reason });
+        return ok(relabel(r, "cancel_requested", { cancelReason: reason }));
+      }
+      logStatus(r, r.label, "cancelled", { reason });
+      hold(r, -1);
+      return ok(relabel(r, "cancelled", { cancelReason: reason }));
+    }
+    case "POST notes":
+      log(r, { kind: "note", note: body.body });
+      return ok({ id: nextId(0x51), body: body.body, createdAt: nowISO() }, 201);
+    case "GET shipping-quotes":
+      return ok(quotes(r, n));
+    case "POST shipping-quotes":
+      return ok({ requestId: nextId(0x34) }, 202);
+    case "POST shipments": {
+      const chosen = objs(quotes(r, n).items).find((x) => x.quoteId === body.quoteId);
+      // Đơn có mã chia hết cho 10: hãng từ chối; chia 10 dư 5: chưa rõ hãng đã nhận. Để thử hai đường lỗi.
+      if (n < TOTAL && n % 10 === 0) return err(422, "address_unmapped");
+      const s = newShipment(o, n, "awaiting_pickup", nowISO());
+      Object.assign(s, {
+        ...(chosen === undefined ? {} : { fee: chosen.feeTotal, service: chosen.serviceName }),
+        ...(body.weightGrams === undefined ? {} : { weightGrams: body.weightGrams }),
+        ...(body.options === undefined ? {} : { options: body.options }),
+      });
+      const unsure = n < TOTAL && n % 10 === 5;
+      if (unsure) Object.assign(s, { status: "creating", createState: "unknown", trackingCode: undefined });
+      r.shipment = s;
+      relabel(r, unsure ? "sending" : "awaiting_pickup", { currentShipmentId: s.id });
+      log(r, { kind: "shipment", summary: { shipmentCode: str(s.code), status: str(s.status) } });
+      return ok(s, 201);
+    }
+    case "POST returns":
+      return ok(addReturn(r, body).ret, 201);
+    default:
+      return undefined;
+  }
+}

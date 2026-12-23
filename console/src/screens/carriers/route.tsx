@@ -1,6 +1,6 @@
 // Màn Kết nối vận chuyển và Cài đặt vận chuyển (tự đăng ký, quy ước src/app/loadScreens.ts; kế hoạch M3 Task 132,
-// M3-41; mockup docs/mockups/m3/ket-noi-van-chuyen.html). Menu theo docs/mockups/m3/khung.js: nhóm "Vận chuyển", sau bốn
-// danh sách vận hành (Task 135) là "Kết nối vận chuyển", "Cài đặt vận chuyển".
+// M3-41). Menu: nhóm "Vận chuyển", sau bốn
+// danh sách vận hành là "Kết nối vận chuyển", "Cài đặt vận chuyển".
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

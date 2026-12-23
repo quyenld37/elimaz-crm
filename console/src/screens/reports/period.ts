@@ -1,10 +1,10 @@
-// Luật chọn kỳ của báo cáo (Task 239, M6-16; mockup tong-quan.html trạng thái A–C). Ngày là chuỗi "YYYY-MM-DD" theo
-// giờ Việt Nam (API tính trọn ngày VN, Task 225); khoảng tối đa 366 ngày tính cả hai đầu, không chọn ngày tương lai.
+// Luật chọn kỳ của báo cáo. Ngày là chuỗi "YYYY-MM-DD" theo
+// giờ Việt Nam; khoảng tối đa 366 ngày tính cả hai đầu, không chọn ngày tương lai.
 // Kỳ nằm trên địa chỉ (?ky=7d hay ?ky=custom&tu=…&den=…) để nút quay lại của trình duyệt về đúng báo cáo.
 import { dayLabel } from "./format";
 import { VN_TIME_ZONE } from "../../app/time";
 
-/** "14d", "30d" (Task 701): chỉ Báo cáo bán chạy hiện hai nút này (PeriodPicker `longer`). */
+/** "14d", "30d": chỉ Báo cáo bán chạy hiện hai nút này (PeriodPicker `longer`). */
 export type PeriodPreset = "today" | "yesterday" | "7d" | "14d" | "30d" | "month" | "custom";
 
 export interface Period {

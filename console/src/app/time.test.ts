@@ -1,4 +1,4 @@
-// Giờ hiện trên màn hình (src/app/time.ts; chuyển từ test của màn Sự kiện lỗi, Task 330).
+// Giờ hiện trên màn hình.
 import { describe, expect, it } from "vitest";
 import { fullTime, shortTime } from "./time";
 

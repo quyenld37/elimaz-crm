@@ -1,4 +1,4 @@
-// Đọc kết quả của lần chạy nền (Task 239, M6-16): ReportRun.result là đối tượng tự do (cùng hình dạng với GET của báo
+// Đọc kết quả của lần chạy nền: ReportRun.result là đối tượng tự do (cùng hình dạng với GET của báo
 // cáo, status ready), nên phải kiểm trước khi hiện như xem tại chỗ. Kiểm các trường màn Tổng quan dùng; sai dạng →
 // null (màn nói "kết quả không đọc được", không vẽ số sai).
 import type { ReportAmounts, SalesDashboardReport } from "../../api";

@@ -1,5 +1,5 @@
-// Màn Live và Đã chốt, thiếu địa chỉ (kế hoạch M4 Task 177; tự đăng ký, quy ước src/app/loadScreens.ts). Nhóm menu
-// "Hộp chat" (khung docs/mockups/m4/khung.js). Cần live.operate (người không có quyền Live không thấy mục, mockup trạng
+// Màn Live và Đã chốt, thiếu địa chỉ. Nhóm menu
+// "Hộp chat". Cần live.operate (người không có quyền Live không thấy mục
 // thái B) và conversation.read (mọi API đọc của màn); tạo/sửa đơn khi chốt máy chủ kiểm riêng, nút tự khóa.
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";

@@ -1,6 +1,6 @@
-// Màn Lên đơn nhanh (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Form mở ở khung phải của màn Đơn hàng
-// (/don?mo=moi, Task 722); /don/moi giữ cho liên kết cũ và nút "Lên đơn" ở hồ sơ khách.
-import { NewOrderRedirect } from "./NewOrder";
+// Màn Lên đơn nhanh (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Form là hộp Thêm mới của danh sách đơn;
+// /don/moi giữ cho liên kết cũ và nút "Lên đơn" ở hồ sơ khách.
+import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -13,6 +13,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "order.create",
     alsoRequires: ["customer.read", "catalog.read", "order.read"],
     order: 10,
-    element: <NewOrderRedirect />,
+    element: <Navigate to="/don?moi=1" replace />,
   },
 ];

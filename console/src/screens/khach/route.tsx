@@ -1,5 +1,5 @@
-// Màn Khách: danh sách, hồ sơ, gộp (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Mockup
-// docs/mockups/m2/khach-danh-sach.html, khach-ho-so.html, khach-gop.html.
+// Màn Khách: danh sách, hồ sơ, gộp (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). mẫu
+//, khach-ho-so.html, khach-gop.html.
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

@@ -1,4 +1,4 @@
-// Nền tảng của tài khoản kênh (mockup ux-1612, chủ shop chốt 16/12/2026): mọi kênh về chung Hộp chat, ô chọn nền tảng ở
+// Nền tảng của tài khoản kênh: mọi kênh về chung Hộp chat, ô chọn nền tảng ở
 // đầu danh sách lọc theo nền tảng; mở Hộp chat là về nền tảng mặc định (Facebook lúc đầu, đổi được).
 import type { ChannelAccount } from "../../api";
 

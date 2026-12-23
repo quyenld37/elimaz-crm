@@ -3,7 +3,7 @@ import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
-  // Task 54: Nhân viên và quyền (mockup docs/mockups/m1/nhan-vien.html).
+  // Task 54: Nhân viên và quyền.
   {
     path: "/nhan-vien",
     also: ["/nhan-vien/:id/quyen"],

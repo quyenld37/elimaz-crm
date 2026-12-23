@@ -1,4 +1,4 @@
-// Bộ dữ liệu khó dùng chung (Task 634, đợt UI ux-2911; Task 721): API giả của máy dò vỡ, công cụ chụp ảnh và test
+// Bộ dữ liệu khó dùng chung: API giả của máy dò vỡ, công cụ chụp ảnh và test
 // vitest của màn dùng chung các hằng ở đây để mọi màn bị thử cùng một kiểu dữ liệu xấu: tên 60/120 ký tự không dấu cách (không ngắt
 // dòng được), 0/1/200 dòng, máy chủ lỗi, không có quyền. Dữ liệu bịa hoàn toàn, không có dữ liệu khách thật.
 
@@ -24,7 +24,7 @@ export const HARD_TEXT_120 = Array.from(
   .join("");
 
 /**
- * Chữ khó của hồ sơ "tron" (Task 721, bộ dữ liệu khó bắt buộc của tệp yêu cầu 18/12): mỗi dòng của danh sách lấy một
+ * Chữ khó của hồ sơ "tron": mỗi dòng của danh sách lấy một
  * chữ theo thứ tự: tên dài có dấu cách, chuỗi không dấu cách, có emoji, địa chỉ ba dòng, ghi chú nhiều đoạn.
  */
 export const HARD_TEXTS: readonly string[] = [

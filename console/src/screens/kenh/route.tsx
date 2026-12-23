@@ -1,4 +1,4 @@
-// Màn Kênh kết nối và Cài đặt hộp chat của nhóm "Hộp chat" (kế hoạch M4 Task 178; mockup docs/mockups/m4/
+// Màn Kênh kết nối và Cài đặt hộp chat của nhóm "Hộp chat" (kế hoạch M4 Task 178
 // ket-noi-page.html, cai-dat.html). Tự đăng ký theo quy ước src/app/loadScreens.ts; đường và chỗ trên menu theo khung
 // của Task 174 (kenh/route.test.tsx). API đọc của các màn cần conversation.read (alsoRequires).
 import { DangLamLai } from "../../shell/DangLamLai";

@@ -1,4 +1,4 @@
-// API giả và dữ liệu mẫu cho test vitest của màn Inbox (Task 174). Chỉ test nhập tệp này. Trả đúng kiểu client sinh.
+// API giả và dữ liệu mẫu cho test vitest của màn Inbox. Chỉ test nhập tệp này. Trả đúng kiểu client sinh.
 import type {
   ChannelAccount,
   ConversationCounts,
@@ -17,7 +17,7 @@ export const U2 = "0195f3b2-0000-7000-8000-0000000000e2";
 export const P1 = "0195f3b2-0000-7000-8000-00000000a001";
 export const P2 = "0195f3b2-0000-7000-8000-00000000a002";
 
-/** Tên khách 60 ký tự không dấu cách (dữ liệu cứng của mockup). */
+/** Tên khách 60 ký tự không dấu cách. */
 export const NAME_60 = "NguyễnThịThuHàShopThờiTrangCôngSởXuấtKhẩuHàNộiChiNhánhSố0205";
 
 export const convId = (i: number) => `0195f3b2-0000-7000-8000-00000001${pad(i)}`;

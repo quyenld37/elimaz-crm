@@ -1,8 +1,9 @@
-// Màn Đơn: danh sách, chi tiết, đơn trùng (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Mockup
-// docs/mockups/m2/don-danh-sach.html, don-chi-tiet.html, don-trung.html.
-import { OrderDuplicates } from "./OrderDuplicates";
+// Màn Đơn: danh sách, chi tiết, đơn trùng (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). mẫu
+//, don-chi-tiet.html, don-trung.html.
+import { DangLamLai } from "../../shell/DangLamLai";
 import { OrderList } from "./OrderList";
 import { OrderRedirect } from "./OrderRedirect";
+import { ReturnList } from "./ReturnList";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -16,12 +17,20 @@ export const screens: readonly ScreenRoute[] = [
     element: <OrderList />,
   },
   {
+    path: "/don/tra-hang",
+    label: "Trả hàng",
+    group: "Đơn hàng",
+    permission: "order.read",
+    order: 23,
+    element: <ReturnList />,
+  },
+  {
     path: "/don/trung",
     label: "Đơn trùng",
     group: "Đơn hàng",
     permission: "order.read",
     order: 30,
-    element: <OrderDuplicates />,
+    element: <DangLamLai />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order, nên /don/moi, /don/trung không bị nhận nhầm
   // là chi tiết đơn.

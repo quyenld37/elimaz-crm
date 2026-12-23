@@ -31,7 +31,7 @@ export function App({ queryClient, screens = SCREENS }: AppProps) {
   return <QueryClientProvider client={qc}>{router !== null && <RouterProvider router={router} />}</QueryClientProvider>;
 }
 
-// Router dạng dữ liệu (Task 568): useUnsavedGuard cần useBlocker, không chạy trong BrowserRouter. Không dùng loader.
+// Router dạng dữ liệu: useUnsavedGuard cần useBlocker, không chạy trong BrowserRouter. Không dùng loader.
 // Task 606: router sống đúng khoảng subscribe..unsubscribe của useSyncExternalStore, nên dispose() khi unmount và
 // StrictMode (đăng ký, hủy, đăng ký lại) mỗi lần tạo một router mới rồi dọn đúng nó, không để lại listener popstate.
 // Khung đầu tiên chưa có router.

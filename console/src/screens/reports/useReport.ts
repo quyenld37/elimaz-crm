@@ -1,4 +1,4 @@
-// Lấy một báo cáo (Task 239, M6-16; Interfaces của kế hoạch; BC05, Q8, Q21).
+// Lấy một báo cáo.
 //
 // - GET báo cáo (tại chỗ). Trả `run_in_background` (hết chỗ hay quá 30 s) → tự tạo ĐÚNG MỘT lần chạy nền (POST …/runs
 //   qua useWriteAction: khóa chống trùng sinh lúc bấm "Xem", giữ khi tự thử lại), rồi chờ báo hiệu `report.run_finished`
@@ -21,7 +21,7 @@ import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { TEXT_BUSY, useWriteAction, type WriteActionOptions } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 
-/** Chủ đề realtime khi một lần chạy nền xong (máy chủ: Task 235). */
+/** Chủ đề realtime khi một lần chạy nền xong. */
 export const TOPIC_RUN_FINISHED = "report.run_finished";
 
 export const TEXT_TOO_HEAVY = "Báo cáo quá nặng, thu hẹp khoảng thời gian.";
@@ -31,7 +31,7 @@ export const TEXT_RUN_FORBIDDEN = "Bạn không còn quyền xem báo cáo này.
 export const TEXT_RUN_EXPIRED = "Kết quả đã hết hạn. Bấm Tải lại để chạy lại.";
 export const TEXT_BAD_RESULT = "Kết quả báo cáo không đọc được. Bấm Tải lại để chạy lại.";
 
-/** Cặp gọi API của một họ báo cáo (bán hàng: Task 239; tồn kho: Task 241 thêm cặp của họ inventory). */
+/** Cặp gọi API của một họ báo cáo. */
 export interface RunApi {
   create: (
     key: string,

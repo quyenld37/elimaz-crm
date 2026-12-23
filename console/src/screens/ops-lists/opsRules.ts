@@ -1,11 +1,11 @@
-// Quy tắc thuần của các danh sách vận hành (kế hoạch M3 Task 135; mockup docs/mockups/m3/van-hanh.html): nhãn quá hạn,
+// Quy tắc thuần của các danh sách vận hành: nhãn quá hạn,
 // giờ hạn gọi, kết quả cuộc gọi, câu của từng loại "Cần xem", nhãn hàng giữ quá hạn, liên kết gọi điện.
 import type { AgedReservation, CallbackTask } from "../../api";
 
 /** Chủ đề realtime (máy chủ: fulfillment.TopicCallbackTask, TopicShipment); khóa truy vấn bắt đầu bằng chuỗi này. */
 export const CALLBACK_TOPIC = "callback_task.changed";
 export const SHIPMENT_TOPIC = "shipment.changed";
-/** Số dòng mỗi lần tải (mockup A: "đang hiện 50, cuộn để tải tiếp"). */
+/** Số dòng mỗi lần tải. */
 export const PAGE = 50;
 
 const HOUR = 3_600_000;
@@ -41,7 +41,7 @@ export function overdueLabel(t: Pick<CallbackTask, "dueAt" | "overdue">, now: nu
   return `Quá hạn ${String(Math.max(Math.floor(late / HOUR), 1))} giờ`;
 }
 
-/** Kết quả nhân viên chọn được (RecordCallbackOutcomeRequest.outcome), đúng thứ tự mockup trạng thái B. */
+/** Kết quả nhân viên chọn được (RecordCallbackOutcomeRequest.outcome), đúng thứ tự mẫu trạng thái B. */
 export const OUTCOMES = [
   { key: "redeliver", label: "Khách nhận, giao lại" },
   { key: "redeliver_new_address", label: "Giao lại tới địa chỉ mới" },
@@ -80,7 +80,7 @@ export function statsText(s: { delivered: number; returned: number; returnRateBp
 }
 
 /** Nhãn rủi ro: "Hay hoàn" (high), "Có hoàn" (watch), không có thì null. */
-// Chữ của thẻ "Hay hoàn" (khach/customerRules.ts đã xóa ở Task 719b cùng màn Khách cũ; task 724 làm lại Khách).
+// Chữ của thẻ "Hay hoàn".
 const RETURNS_TAG = "Hay hoàn";
 
 export const riskChip = (risk: "none" | "watch" | "high"): string | null =>
@@ -124,7 +124,7 @@ export const reviewKindLabel = (kind: string) =>
 /** Loại có hai nút "Đã tạo"/"Chưa tạo" thay cho "Đã xử lý" (resolveShipmentCreate). */
 export const isCreateDoubt = (kind: string) => kind === "in_doubt_create";
 /** Loại chỉ xử lý được ở đơn (khối Vận chuyển của đơn): màn chỉ có nút mở đơn (orderActionLabel). return_message
- * (Task 630) đóng bằng "Đã nhắn" trên thẻ vận đơn. */
+ * đóng bằng "Đã nhắn" trên thẻ vận đơn. */
 export const openOrderOnly = (kind: string) => kind === "partial_reported" || kind === "return_message";
 
 /** Chữ của nút mở đơn trên dòng Cần xem loại kind. */
@@ -151,5 +151,5 @@ export function agedState(r: Pick<AgedReservation, "state" | "ageDays">): string
   return `${r.state === "held" ? "Đang giữ" : "Đang giao"} · ${String(r.ageDays)} ngày`;
 }
 
-/** "Tải đủ" hay chưa: còn nextCursor thì chưa được coi là hết (CLAUDE.md, Task 84). */
+/** "Tải đủ" hay chưa: còn nextCursor thì chưa được coi là hết. */
 export const hasMore = (next: string | undefined) => next !== undefined && next !== "";

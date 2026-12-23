@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import type { Category, Me } from "../../api";
 import { queryKey } from "../../app/queryClient";
 
-/** Tên mẫu 80 ký tự của mockup. */
+/** Tên mẫu 80 ký tự. */
 export const NAME_80 = "Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa";
 export const VAY = "0195f3b2-0000-7000-8000-00000000c001";
 export const CATS: Category[] = [

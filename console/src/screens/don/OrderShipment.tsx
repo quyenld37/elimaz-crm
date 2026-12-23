@@ -1,0 +1,167 @@
+// Khối Vận chuyển của chi tiết đơn: mã vận đơn, trạng thái, phí, hỏi lại hãng, tin mẫu báo SPX hoàn hàng.
+import { useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Copy, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { markShipmentReturnMessaged, syncShipment, type Order, type Shipment } from "../../api";
+import { unwrap } from "../../app/errors";
+import { useWriteAction } from "../../app/idempotency";
+import { useNow } from "../../app/useNow";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  ErrorBlock,
+  LoadingLines,
+  Money,
+  SHIPMENT_HUE,
+  Section,
+  StatusBadge,
+  formatCount,
+  formatDateTime,
+} from "../../shared/khung";
+import { hoursSilent, isClosed, returnMessageText, statusText, syncErrorText } from "../shipping/shipmentRules";
+import { failToast } from "./orderActions";
+import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
+
+export function OrderShipment({ o, can }: { o: Order; can: (p: string) => boolean }) {
+  const q = useCurrentShipment(o.currentShipmentId);
+  if (o.currentShipmentId === undefined) return null;
+  if (q.data !== undefined) return <Body s={q.data} o={o} can={can} />;
+  return (
+    <Section title="Vận chuyển">
+      {q.isError ? <ErrorBlock error={q.error} what="vận đơn" onRetry={() => void q.refetch()} /> : <LoadingLines />}
+    </Section>
+  );
+}
+
+function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolean }) {
+  const qc = useQueryClient();
+  const now = useNow();
+  const sync = useWriteAction((key, b: { id: string }) =>
+    unwrap(syncShipment({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
+  );
+  const messaged = useWriteAction((key, b: { id: string }) =>
+    unwrap(markShipmentReturnMessaged({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
+  );
+  const message = returnMessageText(s, o, "SPX");
+  const manual = s.mode === "manual";
+  const closed = isClosed(s.status);
+  const code = s.trackingCode ?? s.code;
+  const syncErr = s.lastSyncError === undefined || s.lastSyncError === "" ? null : syncErrorText(s.lastSyncError);
+  const facts: { k: string; v: ReactNode }[] = [{ k: "Thu hộ", v: <Money value={s.codAmount} /> }];
+  if (s.fee !== undefined) facts.push({ k: "Phí vận chuyển", v: <Money value={s.fee} /> });
+  if (s.weightGrams !== undefined) facts.push({ k: "Cân nặng", v: `${formatCount(s.weightGrams)} g` });
+  if (s.options?.inspection === "none") facts.push({ k: "Cho xem hàng", v: "Không" });
+  return (
+    <Section title="Vận chuyển" aside={<StatusBadge hue={SHIPMENT_HUE[s.status]}>{statusText(s)}</StatusBadge>}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-base font-semibold break-all tabular-nums">{code}</div>
+            <div className="text-xs text-muted-foreground">
+              {[s.accountName ?? s.carrierKey, s.service].filter((x) => x !== undefined && x !== "").join(" · ")}
+            </div>
+          </div>
+          {!closed && (
+            <div className="flex gap-2">
+              {!manual && (
+                <Button
+                  variant="outline"
+                  disabled={sync.pending}
+                  onClick={() =>
+                    void sync.run({ id: s.id }).then((r) => {
+                      if (!r.ok) {
+                        failToast("Chưa hỏi được hãng", r.error);
+                        return;
+                      }
+                      toast.info("Đang hỏi hãng, có kết quả sẽ tự hiện");
+                      void qc.invalidateQueries({ queryKey: shipmentKey(s.id) });
+                    })
+                  }
+                >
+                  {sync.pending ? <Spinner /> : <RefreshCw />}
+                  Kiểm tra với hãng
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {facts.map(({ k, v }) => (
+            <div key={k}>
+              <dt className="text-xs text-muted-foreground">{k}</dt>
+              <dd className="font-medium tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {s.createState === "unknown" && (
+          <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+            Chưa rõ hãng đã nhận. Bấm Kiểm tra với hãng, đừng gửi lại.
+          </p>
+        )}
+        {s.stuckSince !== undefined && !closed && (
+          <p className="rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg">
+            Hãng chưa cập nhật {formatCount(hoursSilent(s, now))} giờ.
+          </p>
+        )}
+        {s.status === "cancel_requested" && (
+          <p className="rounded-lg bg-st-orange-bg px-3 py-2 text-st-orange-fg">
+            Đang chờ hãng xác nhận hủy. Hàng chưa trả về kho.
+          </p>
+        )}
+        {s.returnMessage === "to_message" && (
+          <div className="flex flex-col gap-3 rounded-lg bg-st-orange-bg p-3">
+            <p className="font-semibold text-st-orange-fg">Nhắn tin này vào nhóm chat với SPX để hoàn hàng</p>
+            <p className="break-words">{message}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void navigator.clipboard.writeText(message).then(
+                    () => toast.success("Đã sao chép tin"),
+                    () => toast.error("Trình duyệt không cho sao chép"),
+                  )
+                }
+              >
+                <Copy /> Sao chép tin
+              </Button>
+              {can("fulfillment.cancel") && (
+                <Button
+                  variant="outline"
+                  disabled={messaged.pending}
+                  onClick={() =>
+                    void messaged.run({ id: s.id }).then((r) => {
+                      if (!r.ok) {
+                        failToast("Chưa ghi được là đã nhắn SPX", r.error);
+                        return;
+                      }
+                      afterShipmentWrite(qc, s.id, o.id, r.data);
+                      toast.success("Đã ghi là đã nhắn SPX hoàn hàng");
+                    })
+                  }
+                >
+                  {messaged.pending && <Spinner />} Đã nhắn SPX
+                </Button>
+              )}
+            </div>
+            {messaged.message !== null && <p className="text-destructive">{messaged.message}</p>}
+          </div>
+        )}
+        {s.returnMessage === "messaged" && s.returnMessagedAt !== undefined && (
+          <p className="text-muted-foreground">
+            {s.returnMessagedByName ?? "Nhân viên"} đã nhắn SPX hoàn hàng, {formatDateTime(s.returnMessagedAt)}.
+          </p>
+        )}
+        {sync.message !== null && <p className="text-destructive">{sync.message}</p>}
+        <p className="text-xs text-muted-foreground">
+          {manual
+            ? "Hãng này không tự báo trạng thái về CRM."
+            : s.lastCarrierEventAt === undefined
+              ? "Hãng chưa gửi cập nhật nào."
+              : `Hãng cập nhật ${formatDateTime(s.lastCarrierEventAt)}`}
+          {!manual && syncErr !== null && ` · Lần hỏi gần nhất lỗi: ${syncErr}`}
+        </p>
+      </div>
+    </Section>
+  );
+}

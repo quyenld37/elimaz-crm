@@ -1,4 +1,4 @@
-// Quy tắc nhận hàng theo món (HV26): kiểm tổng từng dòng, câu báo, thân gửi máy chủ, câu "nhận xong thì…".
+// Quy tắc nhận hàng theo món: kiểm tổng từng dòng, câu báo, thân gửi máy chủ, câu "nhận xong thì…".
 import { describe, expect, it } from "vitest";
 import type { Return } from "../../api";
 import { checkReceive, parseQty, receiveEffects, receiveLines, type Split } from "./receiveRules";
@@ -38,7 +38,7 @@ describe("checkReceive", () => {
   it("chưa nhập gì: thiếu cả 3 món, hai dòng đỏ", () => {
     const c = checkReceive(ret("carrier_return"), new Map(), sku);
     expect(c.ok).toBe(false);
-    expect(c.message).toBe("Còn thiếu 3 món chưa phân loại (A, B).");
+    expect(c.message).toBe("Còn thiếu 3 sản phẩm chưa phân loại (A, B).");
     expect([...c.badLines]).toEqual(["a", "b"]);
   });
   it("gửi 2 nhập 1/0/0 → thiếu 1", () => {
@@ -50,7 +50,7 @@ describe("checkReceive", () => {
       ]),
       sku,
     );
-    expect(c.message).toBe("Còn thiếu 1 món chưa phân loại (A).");
+    expect(c.message).toBe("Còn thiếu 1 sản phẩm chưa phân loại (A).");
     expect([...c.badLines]).toEqual(["a"]);
   });
   it("thừa thì báo thừa trước thiếu; chữ thì báo chữ trước", () => {
@@ -98,8 +98,8 @@ describe("receiveLines, receiveEffects", () => {
   it("món thiếu: hãng → thất lạc, khiếu nại; khách → không hoàn", () => {
     const t = { sellable: 0, damaged: 0, missing: 2 };
     expect(receiveEffects(ret("carrier_return"), t)).toEqual([
-      '2 món thiếu ghi thất lạc (trừ tồn) và vào "Cần xem" để khiếu nại hãng',
+      '2 sản phẩm thiếu ghi thất lạc (trừ tồn) và vào "Cần xem" để khiếu nại hãng',
     ]);
-    expect(receiveEffects(ret("customer_return"), t)).toEqual(["2 món thiếu không nhập kho, không hoàn tiền"]);
+    expect(receiveEffects(ret("customer_return"), t)).toEqual(["2 sản phẩm thiếu không nhập kho, không hoàn tiền"]);
   });
 });

@@ -1,4 +1,4 @@
-// Test lớp realtime trên máy chủ HTTP giả (node:http) và fetch thật của Node (kế hoạch M0 Task 17, spec 04 mục 6).
+// Test lớp realtime trên máy chủ HTTP giả (node:http) và fetch thật của Node.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +81,7 @@ function start(over: Partial<Parameters<typeof createRealtimeClient>[0]> = {}) {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // until chờ theo sự kiện; hạn chỉ là chốt chống treo (30 s như test Go), không phải tiêu chí đúng/sai: máy tải cao thì
-// vài trăm ms vẫn có thể chưa đủ cho một lần nối (Task 421).
+// vài trăm ms vẫn có thể chưa đủ cho một lần nối.
 async function until(cond: () => boolean, timeoutMs = 30_000) {
   const end = Date.now() + timeoutMs;
   while (!cond()) {
@@ -113,7 +113,7 @@ function heldStreams() {
 
 describe("createRealtimeClient", () => {
   // Đồng hồ giả: watchdog canh cả lúc chờ header, nên với máy chủ thật và đồng hồ thật, lần fetch nguội đầu tiên của
-  // worker dưới tải chậm hơn watchdogMs làm thứ tự thành reconnecting, connected, … (Task 400).
+  // worker dưới tải chậm hơn watchdogMs làm thứ tự thành reconnecting, connected, ….
   it("200 rồi im lặng: sau watchdogMs thì reconnecting và mở yêu cầu thứ hai", async () => {
     vi.useFakeTimers();
     try {
@@ -138,7 +138,7 @@ describe("createRealtimeClient", () => {
     }
   });
 
-  // Đồng hồ giả (Task 421): với máy chủ thật, dưới tải yêu cầu thứ hai chậm hơn watchdogMs cũng thành reconnecting.
+  // Đồng hồ giả: với máy chủ thật, dưới tải yêu cầu thứ hai chậm hơn watchdogMs cũng thành reconnecting.
   it("máy chủ không trả header nào: sau watchdogMs thì reconnecting và mở yêu cầu thứ hai", async () => {
     vi.useFakeTimers();
     try {
@@ -167,7 +167,7 @@ describe("createRealtimeClient", () => {
     }
   });
 
-  // Đồng hồ giả (Task 421): với máy chủ và đồng hồ thật, dưới tải hai nhịp tim 50 ms có thể cách nhau quá 200 ms.
+  // Đồng hồ giả: với máy chủ và đồng hồ thật, dưới tải hai nhịp tim 50 ms có thể cách nhau quá 200 ms.
   it("nhịp tim giữ kết nối: không nối lại khi có byte trước watchdogMs", async () => {
     vi.useFakeTimers();
     try {
@@ -231,7 +231,7 @@ describe("createRealtimeClient", () => {
     expect(calls[0]?.redirect).toBe("manual");
   });
 
-  // Đồng hồ giả (Task 421): với đồng hồ thật, dưới tải setInterval 100 ms có thể chạy chưa tới 2 lần trong 350 ms.
+  // Đồng hồ giả: với đồng hồ thật, dưới tải setInterval 100 ms có thể chạy chưa tới 2 lần trong 350 ms.
   it("refetchEveryMs: 100, luồng chỉ có nhịp tim: onResync mỗi 100 ms (3 lần trong 350 ms)", async () => {
     vi.useFakeTimers();
     try {

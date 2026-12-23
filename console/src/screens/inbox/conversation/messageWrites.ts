@@ -1,4 +1,4 @@
-// Đường ghi và khóa truy vấn của màn hội thoại (Task 175), dùng chung cho ô gõ, trạng thái gửi, thao tác comment và
+// Đường ghi và khóa truy vấn của màn hội thoại, dùng chung cho ô gõ, trạng thái gửi, thao tác comment và
 // danh sách "Khách chưa trả lời" của Inbox (CH16). Mọi yêu cầu ghi qua useWriteAction: khóa chống trùng sinh khi người
 // dùng bấm, giữ nguyên khi tự gửi lại (503 retry_later, 409 request_in_progress, mạng). Mã hội thoại, mã tin nằm trong
 // thân của run để khóa không bị dùng lại cho đối tượng khác.
@@ -22,7 +22,7 @@ export const presenceKey = (id: string) => queryKey(PRESENCE_TOPIC, id);
 export const MESSAGE_PAGE = 50;
 
 /**
- * Truy vấn trang tin mới nhất của hội thoại id: dòng tin (MessageList) và gợi ý địa chỉ của khung bên phải (Task 501)
+ * Truy vấn trang tin mới nhất của hội thoại id: dòng tin (MessageList) và gợi ý địa chỉ của khung bên phải
  * dùng chung một bản đệm; báo hiệu conversation.changed đúng hội thoại này tải lại nó.
  */
 export const latestMessagesQuery = (id: string) => ({

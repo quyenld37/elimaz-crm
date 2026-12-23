@@ -1,5 +1,5 @@
-// Danh sách vận hành (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M3 Task 135 (M3-44); mockup
-// docs/mockups/m3/van-hanh.html (màn 4); nhóm menu "Vận chuyển" (HV01), số đếm cạnh mục (HV02).
+// Danh sách vận hành (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M3 Task 135 (M3-44)
+// (màn 4); nhóm menu "Vận chuyển", số đếm cạnh mục.
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

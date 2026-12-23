@@ -1,4 +1,4 @@
-// Luật thuần của khối Ảnh trên màn Sửa mẫu (kế hoạch M1 Task 325; mockup docs/mockups/m1/san-pham-sua.html, trạng
+// Luật thuần của khối Ảnh trên màn Sửa mẫu (kế hoạch M1 Task 325, trạng
 // thái E): câu theo lý do ảnh bị từ chối, thứ tự gửi reorderProductImages, lựa chọn màu của ảnh.
 import { ApiError, errorMessage } from "../../app/errors";
 
@@ -20,7 +20,7 @@ const REJECT: Readonly<Record<string, string>> = {
   too_many_pixels: "Ảnh quá lớn (trên 40 triệu điểm ảnh)",
   decode_failed: "Ảnh hỏng, không mở được",
   size_mismatch: TEXT_UPLOAD_INCOMPLETE,
-  // Chỉ mục đích có rộng tối thiểu (ảnh banner, web_banner ≥ 600 px; Task 453) gặp lý do này.
+  // Chỉ mục đích có rộng tối thiểu gặp lý do này.
   too_small: "Ảnh quá nhỏ: cần rộng ít nhất 600 px. Xuất lại ảnh rồi tải lên",
 };
 

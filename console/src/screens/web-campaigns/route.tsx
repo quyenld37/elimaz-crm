@@ -1,5 +1,5 @@
 // Màn Chiến dịch giảm giá: danh sách, tạo, sửa (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 458
-// (M5-46); mockup docs/mockups/m5/web-campaigns.html, menu nhóm "Khuyến mãi" có sẵn (HV01 của docs/mockups/m5).
+// (M5-46), menu nhóm "Khuyến mãi" có sẵn.
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 

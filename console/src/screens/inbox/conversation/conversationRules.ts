@@ -1,6 +1,6 @@
-// Quy luật thuần của màn hội thoại (Task 175; mockup docs/mockups/m4/hoi-thoai.html): chính sách gửi → ô gõ khóa hay mở
-// kèm câu lý do và đồng hồ, trạng thái gửi → chữ và nút (HV14 sửa theo Task 157), khóa nhắn riêng (CH05), câu lý do
-// lỗi gửi (bảng chép từ send.FailReasonText của máy chủ, Task 156/157: API trả mã, màn hình đổi sang câu). Không gọi
+// Quy luật thuần của màn hội thoại: chính sách gửi → ô gõ khóa hay mở
+// kèm câu lý do và đồng hồ, trạng thái gửi → chữ và nút, khóa nhắn riêng (CH05), câu lý do
+// lỗi gửi. Không gọi
 // API, không đụng DOM.
 import type { ChatMessage, ConversationDetail, Grant, SendDenyReason } from "../../../api";
 import { VN_TIME_ZONE, shortTime } from "../../../app/time";
@@ -12,7 +12,7 @@ export function canOnPage(grants: readonly Grant[], perm: string, pageId: string
   );
 }
 
-/** "1.234" (dấu chấm ngăn nghìn như mockup). */
+/** "1.234". */
 export const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 /** Thời gian còn lại tới untilMs: "N ngày M giờ", "N giờ M phút", "N phút"; hết → null. */
@@ -54,13 +54,13 @@ export type ComposerPolicy =
   | { locked: true; title: string; more?: string; box: "box-soft" | "box-info"; oaManager?: boolean }
   | { locked: false; humanAgent: boolean; clock: string | null; until?: string };
 
-/** Địa chỉ OA Manager: trả lời khách Zalo quá 7 ngày (API của Zalo không cho gửi, mockup zalo-0412 mục 6). */
+/** Địa chỉ OA Manager: trả lời khách Zalo quá 7 ngày. */
 export const OA_MANAGER_URL = "https://oa.zalo.me";
 
-/** Câu khi khách Zalo chưa nhắn lại 7 ngày (mockup zalo-0412). */
+/** Câu khi khách Zalo chưa nhắn lại 7 ngày. */
 export const ZALO_CLOSED_TEXT = "Khách chưa nhắn lại 7 ngày nên Zalo không cho gửi từ CRM.";
 
-/** Dòng cửa sổ gửi của hội thoại Zalo (mockup zalo-0412 mục 6): trong 48 giờ "Miễn phí thêm …" (theo freeUntil); 48
+/** Dòng cửa sổ gửi của hội thoại Zalo: trong 48 giờ "Miễn phí thêm …" (theo freeUntil); 48
  * giờ–7 ngày "Quá 48 giờ: có tính phí · gửi được tới HH:mm DD/MM" (paid). null khi không phải Zalo, không cho gửi, hay
  * máy chủ không trả mốc. */
 export function zaloWindow(d: ConversationDetail, nowMs: number): { text: string; paid: boolean } | null {
@@ -127,7 +127,7 @@ export function failText(code: string | undefined): string {
   return (code === undefined ? undefined : FAIL_TEXT[code]) ?? "Chưa gửi được tin";
 }
 
-/** Lý do lỗi tạm: khách chắc chắn chưa nhận nên gửi lại an toàn (Task 157 quyết định 1; HV14 sửa). */
+/** Lý do lỗi tạm: khách chắc chắn chưa nhận nên gửi lại an toàn. */
 const TEMPORARY = new Set(["rate_limited", "not_sent"]);
 
 /** Hiển thị trạng thái gửi của một tin ra. */
@@ -191,7 +191,7 @@ export function statusView(m: ChatMessage): StatusView | null {
   }
 }
 
-/** Tin riêng đang sống của comment (Task 159 quyết định 8): queued, sent, checking, in_doubt. */
+/** Tin riêng đang sống của comment: queued, sent, checking, in_doubt. */
 const LIVE_PRIVATE = new Set(["queued", "sent", "checking", "in_doubt"]);
 const PRIVATE_REPLY_DAYS = 7;
 
@@ -202,7 +202,7 @@ export function privateReplyLock(m: ChatMessage, nowMs: number): "used" | "expir
   return null;
 }
 
-/** Tin dài quá 8 dòng (hoặc quá 600 ký tự) thì gọn lại kèm "Xem hết (n ký tự)" (HV22). */
+/** Tin dài quá 8 dòng (hoặc quá 600 ký tự) thì gọn lại kèm "Xem hết (n ký tự)". */
 export function isLong(body: string): boolean {
   return body.length > 600 || body.split("\n").length > 8;
 }
@@ -226,7 +226,7 @@ export function mergeMessages(pages: readonly (readonly ChatMessage[])[]): ChatM
   });
 }
 
-/** Lý do ẩn comment (ChatMessage.hiddenReason, Task 501) → đoạn đầu câu dưới chip "Đã ẩn trên Page". */
+/** Lý do ẩn comment → đoạn đầu câu dưới chip "Đã ẩn trên Page". */
 const HIDDEN_REASON_TEXT: Readonly<Record<NonNullable<ChatMessage["hiddenReason"]>, string>> = {
   auto_phone: "tự ẩn vì có SĐT",
   auto_all: "tự ẩn (ẩn mọi comment)",
@@ -268,7 +268,7 @@ function groupKey(m: ChatMessage): string | null {
   return m.origin === "automation" ? "out:auto" : `out:${m.senderName ?? m.sender?.name ?? ""}`;
 }
 
-/** Dải ngày và gom tin liền nhau (mockup hop-chat.html): giờ và trạng thái gửi chỉ ghi dưới tin cuối của nhóm. */
+/** Dải ngày và gom tin liền nhau: giờ và trạng thái gửi chỉ ghi dưới tin cuối của nhóm. */
 export function placeMessages(items: readonly ChatMessage[], nowMs: number): PlacedMessage[] {
   const out: PlacedMessage[] = [];
   let prevDay = "";
