@@ -10,8 +10,9 @@ sửa tệp vùng đó. Màn hình trông thế nào: `DESIGN.md`.
 ## Lệnh kiểm
 
 - Màn hình, chạy trong `console/`: `npx tsc --noEmit -p .` · `npx vitest run <tệp>` · `npx eslint <tệp>`
-- Backend: test chạy trên GitHub khi mở pull request, chỉ các gói bị phần đổi chạm tới (`scripts/ci/pr-plan.sh`),
-  chia phần chạy song song. Không chờ test trước khi commit. Toàn bộ `make ci` chỉ chạy trên `main` sau khi gộp.
+- Backend: test chạy trên GitHub khi mở pull request (`.github/workflows/ci.yml`), chia 6 phần chạy song song. Chỉ
+  đổi `console/` hay tài liệu thì không chạy test Go. Không chờ test trước khi commit. `make ci` đầy đủ và e2e chạy
+  trên `main` sau khi gộp.
 - Máy Mac chỉ build, typecheck, unit test thuần. Docker, test cần database và e2e chạy trên GitHub. CRM không có
   test trình duyệt.
 
