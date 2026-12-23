@@ -50,7 +50,7 @@ Phần B:
 | Dòng chức năng của module CRM không có (bán tại quầy, sàn, bảo hành, IMEI, hóa đơn điện tử…) | Tích được | Vẫn hiện, khóa | CRM chưa có chức năng đó để mà chặn |
 | Module chỉ CRM có (CTV, Hộp chat, Live) | Không có dòng | Thêm nhóm dòng ở cuối bảng | Không thêm thì không phân quyền được các module này |
 
-**Chủ shop 24/12: đăng nhập làm giống Nhanh.** Tên đăng nhập và mật khẩu; người quản lý đặt mật khẩu lúc tạo tài khoản, nhân viên tự đổi sau trong mục Sửa thông tin tài khoản; có Đăng nhập 2 lớp (OTP) như Nhanh. Đây là việc máy chủ ở vùng quyền và bảo mật: hiện CRM vào bằng email qua lớp khóa ở máy chủ và không giữ mật khẩu (ADR-10, ADR-35). Đổi sang tự giữ mật khẩu cần một yêu cầu riêng (băm mật khẩu, khóa khi gõ sai nhiều lần, đặt lại mật khẩu, quản lý phiên đăng nhập), một ADR mới thay ADR-10, test trước và reviewer ĐẠT. Chừng nào chưa làm xong thì form giữ cách đang có.
+**Chủ shop 24/12: đăng nhập làm giống Nhanh.** Tên đăng nhập và mật khẩu; người quản lý đặt mật khẩu lúc tạo tài khoản, nhân viên tự đổi sau trong mục Sửa thông tin tài khoản. **Đăng nhập 2 lớp (OTP) chưa làm:** chủ shop 24/12 nói làm tên đăng nhập và mật khẩu đơn giản trước; cột "Đăng nhập 2 yếu tố" vẫn hiện khóa. Đây là việc máy chủ ở vùng quyền và bảo mật: hiện CRM vào bằng email qua lớp khóa ở máy chủ và không giữ mật khẩu (ADR-10, ADR-35). Đổi sang tự giữ mật khẩu cần một yêu cầu riêng (băm mật khẩu, khóa khi gõ sai nhiều lần, đặt lại mật khẩu, quản lý phiên đăng nhập), một ADR mới thay ADR-10, test trước và reviewer ĐẠT. Chừng nào chưa làm xong thì form giữ cách đang có.
 
 ## Từng mục của Nhanh: làm hay khóa
 
