@@ -1,0 +1,298 @@
+# Plan module CTV (cộng tác viên)
+
+Trạng thái: **bản 1 (23/12/2026), chờ chủ shop duyệt.** Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
+Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
+
+**Mục tiêu:** một người đăng ký → shop xác thực và duyệt → có mã, có link → khách mua qua mã hoặc link → hoa hồng tự tính → mỗi tháng chi một lần, không chi sai, không chi hai lần.
+
+**Nguồn của plan này:** Nhanh không có module này, nên theo bản thiết kế CTV và kế hoạch chủ shop đã duyệt (16/12). Tên gọi, ô nhập lấy từ màn CTV cũ. **Máy chủ đã làm xong gần hết;** việc còn lại là giao diện mới.
+
+**Luật tiền đã chốt trong thiết kế, giao diện chỉ hiện lại, không tự tính:**
+- Một tầng, không đa cấp, không thu phí CTV. Một đơn chỉ tính cho một CTV.
+- Khách tự gõ mã thì mã thắng link. Bấm nhiều link thì tính link cuối, nhớ 7 ngày.
+- Mã CTV không giảm giá cho khách, là ô riêng, không dùng chung ô mã giảm giá.
+- CTV tự mua bằng SĐT của mình: đơn vẫn giao, không tính hoa hồng. Trùng địa chỉ, hoặc 3 đơn một ngày: giữ lại để người xem.
+- Chỉ tính đơn đặt trên website. Đơn chốt trong chat không tính.
+
+## Làm giống các bên khác (chủ shop 23/12/2026)
+
+| Mục | Các bên khác | ELIMAZ | Nguồn |
+|---|---|---|---|
+| Tỷ lệ hoa hồng | YODY 10,5% đơn giao thành công. Shopee thời trang khoảng 3,7%. TikTok Shop do người bán đặt, thường 10 đến 20% | **10%** tiền hàng sau giảm giá, không gồm phí giao. KOC và đối tác: đặt riêng từng người, như TikTok | [YODY](https://yody.vn/post/ban-hang-cung-yody); Shopee, TikTok lấy từ bài viết lại, chưa đọc được bản gốc |
+| Đơn nào được tính | Lần bấm link cuối; đơn đã giao; không tính tự mua | Như vậy, nhớ link 7 ngày | Shopee 7 ngày, [Lazada](https://terms.alicdn.com/legal-agreement/terms/platform_service/20230406232923811/20230406232923811.html) bấm cuối |
+| Khi nào được duyệt | Lazada: qua hết hạn đổi trả. Đã trả rồi mới hoàn thì trừ kỳ sau | 14 ngày sau giao (đổi trả 7 ngày, thêm 7 ngày đệm) | Lazada, như trên |
+| Mức chi tối thiểu | AccessTrade 200.000đ. CityAds (YODY dùng) 1.000.000đ | 200.000đ, trả mỗi tháng một lần | Báo cáo nghiên cứu 02/11 và 10/11 |
+| Thuế | Khấu trừ 10%. Từ 01/07/2026 mức áp dụng là từ 5.000.000đ mỗi lần chi | 10% từ 5.000.000đ mỗi lần chi | Điều 50 khoản 2 Nghị định 253/2026 |
+| Điều khoản | Shopee, Lazada: tự mua, đơn gian lận, đơn hoàn đều không tính; trả rồi thì thu lại | Bản nháp có đủ các ý ở dưới | Điều khoản Shopee 08/07/2026, Lazada 2023 |
+
+Tỷ lệ trên bản nháp cũ là 3%, 4%, 5%; nay đổi thành 10% để bằng bên cùng ngành thời trang. Ví dụ: đơn 500.000đ trả CTV 50.000đ. Chưa so với lãi thật của shop. **Chủ shop chốt 10% ngày 23/12/2026.** Trong CRM, quy tắc vẫn chỉ có hiệu lực khi Chủ bấm duyệt lúc mở chương trình.
+
+**Các ý của bản điều khoản nháp:** ai được tham gia; đơn nào được tính, đơn nào không; tỷ lệ, ngày duyệt, ngày trả; trừ lại khi khách hoàn; khấu trừ thuế; không giả làm shop, không chạy quảng cáo bằng tên ELIMAZ, không tự hứa giảm giá; shop dùng thông tin cá nhân vào việc gì; khi nào tạm dừng, chấm dứt.
+Ý "chạy quảng cáo bằng tên shop" là đề xuất, chưa có nguồn đối chiếu. Phần chữ đầy đủ viết ở việc 6.
+
+**Ai lập, ai duyệt kỳ chi:** theo quyền máy chủ đang có: **Quản lý CTV lập, Kế toán hoặc Chủ duyệt.** Không để một người làm cả hai.
+
+**Khóa nghĩa là:** hiện đúng chỗ, chữ mờ, có ổ khóa, không bấm được.
+
+## Tiến độ
+
+Phần A, dữ liệu giả:
+
+- [ ] 1. Danh sách CTV, thêm CTV
+- [ ] 2. Hồ sơ CTV: xác thực, duyệt, đổi mã, tạm dừng
+- [ ] 3. Thông tin nhận tiền
+- [ ] 4. Sổ hoa hồng và mục Cần xem
+- [ ] 5. Kỳ chi
+- [ ] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
+- [ ] 7. Báo cáo CTV
+- [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 → gửi chủ shop chốt
+
+Phần B:
+
+- [ ] 9. Nối API thật, chạy một kỳ thử
+- [ ] 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test (không phải màn hình; làm trước khi chạy kỳ thử)
+
+**Khóa, để sau:** chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
+
+## Menu
+
+Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng: **Danh sách CTV, Sổ hoa hồng, Kỳ chi, Báo cáo CTV, Cài đặt CTV**. "Quy tắc hoa hồng" thành một tab trong Cài đặt CTV, không bỏ mục nào.
+
+## Bảng trạng thái
+
+| CTV | Nghĩa | Màu nhãn |
+|---|---|---|
+| Chờ duyệt | Vừa đăng ký | vàng |
+| Đang hoạt động | Có mã, được tính hoa hồng | xanh lá |
+| Tạm dừng | Mã ngừng dùng, tiền cũ vẫn giữ | xám |
+| Từ chối, Đã đóng | Kết thúc | xám |
+
+| Hoa hồng | Khi nào | Màu nhãn |
+|---|---|---|
+| Dự kiến | Đơn vừa đặt | tím |
+| Chờ duyệt | Đơn đã giao, đang trong 14 ngày chờ đổi trả | vàng |
+| Được duyệt | Hết 14 ngày, tiền thu hộ đã về shop | xanh trời |
+| Đã trả | Đã chuyển khoản trong kỳ chi | xanh lá |
+| Đã hủy | Đơn hủy, hoàn, hoặc không được tính | xám |
+
+---
+
+## Việc 1. Danh sách CTV, thêm CTV
+
+**Mở từ đâu:** menu trái CTV → Danh sách CTV.
+
+**Hiện gì:**
+- Tiêu đề, nút **Thêm CTV** góc phải.
+- Tab có số đếm: Tất cả, Chờ duyệt, Đang hoạt động, Tạm dừng, Đã đóng, Từ chối. Có người chờ duyệt thì số ở tab đó nền xanh.
+- Ô tìm (mã, họ tên), lọc Nhóm.
+- Bảng: CTV (mã, họ tên, nhóm); Đăng ký (ngày, trên web hay nhân viên nhập); Giấy tờ (Đã xác thực hay Chưa; thông tin nhận tiền Đã duyệt, Chờ duyệt, Chưa có); 30 ngày qua (số đơn, tiền hàng đã giao); Chờ duyệt; Được duyệt; Trạng thái. Có nút Cột.
+- Chân bảng: phân trang 20, 50, 100. Bảng vừa màn hình, chỉ các dòng cuộn.
+- Điện thoại: mỗi CTV một thẻ: tên, mã, trạng thái, tiền được duyệt.
+
+**Bấm từng bước:**
+1. Thêm CTV → popup: Họ tên, Số điện thoại, Email, Nhóm (CTV, KOC, Đối tác chiến lược), Kênh (mỗi dòng một link) → Lưu → mở luôn hồ sơ, trạng thái Chờ duyệt.
+2. Bấm một dòng → popup hồ sơ (việc 2). Đóng lại vẫn đúng chỗ đang xem.
+
+**Khóa gì:** nhóm Người giới thiệu; xuất dữ liệu; gửi tin hàng loạt.
+
+**Khi lỗi:** SĐT đã có CTV khác → báo dưới ô, kèm link hồ sơ đó. Đã đủ số CTV của giai đoạn thử (30) → vẫn thêm được, chỉ không duyệt được, ghi rõ lý do. Chưa có CTV → một câu và nút Thêm CTV.
+
+**API và cách kiểm:** `listAffiliates`, `createAffiliate` đã có. Thiếu: lọc theo nhóm, tổng số trang. Kiểm: 0, 1, 60 CTV; tên dài; số dư âm (chữ đỏ); người không có quyền quản lý.
+
+## Việc 2. Hồ sơ CTV
+
+**Mở từ đâu:** bấm một dòng ở danh sách, hoặc bấm mã CTV ở bất cứ màn nào. Popup lớn; điện thoại là ngăn kéo.
+
+**Hiện gì:** đầu popup: họ tên, mã (nút sao chép), nhãn trạng thái, **một nút đặc cho việc kế tiếp**, menu Thao tác. Dòng tiền ngay dưới: Dự kiến, Chờ duyệt, **Được duyệt** (số to nhất), Đã trả, Thuế đã khấu trừ. Các tab:
+
+| Tab | Nội dung |
+|---|---|
+| Thông tin | Họ tên, SĐT, email, nhóm, kênh, ngày đăng ký, cách xác thực, đã chấp nhận điều khoản chưa; link giới thiệu kèm lượt bấm 30 ngày |
+| Nhận tiền | Việc 3 |
+| Đơn và hoa hồng | Các đơn của CTV này, như bảng ở việc 4 |
+| Lịch sử số dư | Mỗi lần cộng trừ một dòng: ngày, loại (Ghi nhận, Duyệt, Hoàn hàng, Thu hồi, Điều chỉnh, Chi trả), mã đơn, số tiền, người làm |
+
+**Người đang Chờ duyệt** thấy một dải 3 bước ở đầu tab Thông tin: Xác thực danh tính → Duyệt và cấp mã → Nhập thông tin nhận tiền. Bước nào xong thì có dấu tích, bước kế tiếp là nút đặc.
+
+**Bấm từng bước:**
+1. Xác thực danh tính → chọn cách: Gặp trực tiếp, Gọi video, Qua VNeID, Cách khác; ghi chú (nhắc: không ghi số giấy tờ, không lưu ảnh giấy tờ) → Lưu.
+2. Duyệt → chọn nhóm; mã để trống thì hệ thống tự cấp, dạng tên + 3 số → Duyệt → có mã và link, sao chép gửi CTV.
+3. Đổi mã → hỏi lại, ghi rõ "Link cũ sẽ không còn tác dụng".
+4. Tạm dừng, Đóng, Từ chối → bắt nhập lý do. Kích hoạt lại được từ Tạm dừng.
+5. Điều chỉnh số dư → Cộng thêm hoặc Trừ bớt, số tiền, lý do ít nhất 10 chữ; dưới ô ghi sẵn số dư trước và sau → Lưu. Không sửa, không xóa được dòng cũ, chỉ ghi thêm dòng mới.
+6. Xóa dữ liệu cá nhân → chỉ khi CTV Đã đóng hoặc Từ chối, và hết số dư; phải gõ lại mã để xác nhận.
+
+**Khóa gì:** nhắn tin cho CTV từ đây; gộp hai CTV.
+
+**Khi lỗi:** chưa xác thực mà bấm Duyệt → nút khóa, ghi "Cần xác thực danh tính trước". Người khác vừa sửa → tải bản mới, phần đang gõ hỏi trước. Mã đã từng dùng → báo dưới ô, không cấp lại.
+
+**API và cách kiểm:** `getAffiliate`, `updateAffiliate`, `verifyAffiliateIdentity`, `approveAffiliate`, `setAffiliateStatus`, `changeAffiliateCode`, `createAffiliateAdjustment`, `getAffiliateLedger`, `eraseAffiliatePersonalData` đã có. Kiểm: từng trạng thái đúng nút; đổi SĐT thì phải xác thực lại; hồ sơ đã xóa dữ liệu.
+
+## Việc 3. Thông tin nhận tiền
+
+**Mở từ đâu:** hồ sơ CTV → tab Nhận tiền.
+
+**Hiện gì:** nhãn Chờ duyệt hoặc Đã duyệt; số CCCD, mã số thuế, số tài khoản **chỉ hiện 4 số cuối**; ngân hàng, chủ tài khoản; có cam kết thuế hay không. Tên chủ tài khoản khác tên CTV → khối cảnh báo vàng.
+
+**Bấm từng bước:**
+1. Nhập → popup: Số CCCD, Mã số thuế cá nhân, Ngân hàng (chọn trong danh sách, không bắt gõ mã BIN), Số tài khoản, Tên chủ tài khoản, ô tích cam kết thuế mẫu 08/CK-TNCN → Lưu → Chờ duyệt.
+2. Duyệt → người có quyền duyệt chi so lại rồi bấm. Tên khác nhau thì bắt nhập lý do.
+3. Xem đầy đủ → nhắc "Thao tác được ghi nhật ký" → hiện số, đóng popup là mất, không lưu trên máy.
+
+**Khóa gì:** tải ảnh giấy tờ (cố ý không lưu); tự tra tên chủ tài khoản với ngân hàng.
+
+**Khi lỗi:** sai định dạng → báo dưới ô. Sửa thông tin đã duyệt → quay về Chờ duyệt, kỳ chi sau mới dùng.
+
+**API và cách kiểm:** `putAffiliatePayoutProfile`, `verifyAffiliatePayoutProfile`, `revealAffiliatePayoutProfile` đã có. Danh sách ngân hàng để sẵn trong màn. Kiểm: số đầy đủ không lọt vào đường link, bộ nhớ trình duyệt hay log.
+
+## Việc 4. Sổ hoa hồng và mục Cần xem
+
+**Mở từ đâu:** menu CTV → Sổ hoa hồng. Hai tab: **Hoa hồng** và **Cần xem** (có số đếm).
+
+**Hiện gì, tab Hoa hồng:** ô tìm (mã CTV, mã đơn), lọc Trạng thái. Bảng: Đơn (mã, ngày), CTV, Sản phẩm và số lượng, Tiền tính hoa hồng, Tỷ lệ, Hoa hồng, Trạng thái. Bấm dòng mở ngăn kéo **"Vì sao ra số này"**, đọc từ trên xuống: khách đến từ mã hay link → quy tắc nào được áp → tiền hàng × tỷ lệ = hoa hồng → đã hoàn bao nhiêu → ngày được duyệt → thuộc kỳ chi nào.
+
+**Hiện gì, tab Cần xem:** ba nhóm việc, nhóm nào trống thì ẩn:
+1. **Đơn đang giữ lại:** đơn, CTV, vì sao giữ (Nghi CTV tự mua, Trùng địa chỉ với CTV, Đơn dồn dập), giá trị; hai nút Cho tính, Không tính.
+2. **Hoa hồng chưa có quy tắc:** kèm nút mở quy tắc. Khoản này chưa có số tiền, xử lý bằng điều chỉnh có lý do.
+3. **Sổ lệch:** kèm nút sang đối soát.
+
+**Bấm từng bước:** Cần xem → đọc lý do → bấm mã đơn xem đơn ngay trên màn → Cho tính (hỏi lại) hoặc Không tính (bắt nhập lý do) → dòng rời danh sách, số đếm giảm.
+
+**Khóa gì:** không có. Nút Xuất Excel dùng được, cho kế toán đối chiếu.
+
+**Khi lỗi:** hai người cùng xử lý một dòng → người sau thấy ai đã xử lý. Không còn gì để xem → một câu "Không có gì cần xem".
+
+**API và cách kiểm:** `listAffiliateCommissions`, `getAffiliateCommission`, `exportAffiliateCommissions`, `listAffiliateAttributions`, `reviewAffiliateAttribution`, `setAffiliateOrderAttribution` đã có. Kiểm: đơn 1 và 5 món, hoàn 1 trong 2 món, đơn đổi hàng, hoa hồng đã trả rồi mới hoàn.
+
+## Việc 5. Kỳ chi
+
+**Mở từ đâu:** menu CTV → Kỳ chi.
+
+**Hiện gì:**
+- Danh sách: Tháng, Loại (Thử, Thật), Trạng thái, Số khoản, Tổng thực nhận, Đã trả mấy trên mấy. Nút **Lập kỳ**.
+- Bấm một kỳ → popup lớn, trên cùng là **dải 4 bước**: Lập → Duyệt → Chuyển khoản → Đóng kỳ, đang ở bước nào thì sáng bước đó. Dưới là bảng từng CTV: mã, tên, Tổng, Thuế, **Thực nhận**, Trạng thái, và lý do nếu không chi. Dòng cuối là tổng cộng.
+- Khoản không chi vẫn hiện, gom xuống dưới: Dồn sang kỳ sau (dưới 200.000đ hoặc số âm), Bị chặn (chưa xác thực, thiếu hoặc chưa duyệt thông tin nhận tiền, chưa chấp nhận điều khoản đang dùng, đang tạm dừng, chưa xác nhận thuế).
+- Kỳ thử có dải vàng "Kỳ thử, không chuyển tiền".
+
+**Bấm từng bước:**
+1. Lập kỳ → chọn tháng, loại. Kỳ đầu tiên phải là kỳ thử.
+2. Xem bảng → số liệu mới thì bấm Làm mới.
+3. **Duyệt** → hỏi lại, ghi tổng tiền. **Người duyệt phải khác người lập.** Duyệt rồi không sửa được số.
+4. Xuất bảng chuyển khoản → tải tệp Excel, có trang Chuyển khoản và trang Bảng kê thuế → chuyển tiền ở ngân hàng. **CRM không tự chuyển tiền.**
+5. Từng dòng: Ghi đã trả (mã giao dịch, ngày) hoặc Chuyển lỗi (lý do, tiền quay về số dư).
+6. Mọi khoản xong → kỳ tự đóng.
+7. Kỳ thử: kế toán so số → Đối soát thử xong, ghi kết quả.
+
+**Khóa gì:** chuyển khoản tự động; chứng từ khấu trừ thuế; tệp 05/KK-TNCN.
+
+**Khi lỗi:** có hàng hoàn phát sinh sau khi lập → không cho duyệt, nhắc Làm mới. Sổ lệch → mọi nút chi khóa, link sang đối soát. Chưa xác nhận thuế → kỳ thật không duyệt được. Kỳ đã có khoản đã trả → không hủy được.
+
+**API và cách kiểm:** `listAffiliatePayoutRuns`, `createAffiliatePayoutRun`, `refreshAffiliatePayoutRun`, `approveAffiliatePayoutRun`, `exportAffiliatePayoutRun`, `recordAffiliatePayoutPaid`, `markAffiliatePayoutFailed`, `cancelAffiliatePayoutRun`, `completeAffiliatePayoutTrial` đã có. Tệp xuất chứa số tài khoản: chỉ người có quyền, mỗi lần tải ghi nhật ký. Kiểm: một người vừa lập vừa duyệt bị chặn; bấm Ghi đã trả hai lần chỉ ghi một; 0, 1, 40 khoản.
+
+## Việc 6. Cài đặt CTV
+
+**Mở từ đâu:** menu CTV → Cài đặt CTV. Bốn tab.
+
+**Tab Chương trình:**
+- Chế độ: **Tắt** (mặc định), Thử (tối đa 30 CTV), Mở. Bên cạnh là danh sách điều kiện để mở, có dấu tích: có quy tắc mặc định đã duyệt; điều khoản đã phát hành; đã xong một kỳ thử; đã xác nhận thuế.
+- Ghi nhận đơn: nhớ link 7 ngày, link cuối hay link đầu, mã thắng link, cho CTV lên đơn hộ khách, ngưỡng đơn dồn dập 3.
+- Duyệt và chi: chờ 14 ngày sau giao, cần tiền thu hộ đã về, ngưỡng chi 200.000đ, hai người duyệt kỳ chi.
+- Thuế: 10% khi một lần chi từ 5.000.000đ. Nút **Xác nhận sau khi hỏi kế toán**, bắt ghi đã hỏi ai, ngày nào. Sửa số thuế thì mất xác nhận.
+
+**Tab Quy tắc hoa hồng:** bảng Tên, Phạm vi (Mặc định, Nhóm, Sản phẩm, Riêng CTV), Áp cho, Tỷ lệ, Hiệu lực, Trạng thái, Phiên bản. Nút Tạo quy tắc. Ô **Thử quy tắc**: chọn CTV, sản phẩm, ngày → hiện quy tắc nào được áp và vì sao.
+- Màn cũ bắt dán mã dài của sản phẩm, danh mục. Bản mới **chọn bằng ô tìm** tên hoặc mã sản phẩm.
+- Quy tắc đã duyệt không sửa được: Tạo phiên bản mới, hoặc Ngừng. Đơn cũ giữ tỷ lệ cũ.
+- Tỷ lệ tối đa 30%, không lùi ngày bắt đầu về quá khứ. Quy tắc nháp: mặc định 10%, CTV 10%; KOC và Đối tác chiến lược đặt riêng từng người. Máy chủ đang có sẵn bản nháp 3%, 4%, 5%, đổi lại ở việc 9. **Nháp thì chưa có hiệu lực.**
+
+**Tab Điều khoản:** các phiên bản, trạng thái Nháp, Đang dùng, Bản cũ. Soạn bản mới → Lưu nháp → Phát hành (hỏi lại, vì phát hành rồi không sửa được; **mọi CTV phải chấp nhận lại, ai chưa chấp nhận thì kỳ chi sau bị chặn**).
+
+**Tab Đối soát sổ:** lần chạy gần nhất khớp hay lệch, nút Đối soát ngay, bảng chỗ lệch, nút Mở khóa kỳ chi (hỏi lại, chỉ khi đã sửa nguyên nhân).
+
+**Bấm từng bước:** sửa → thanh "Có thay đổi chưa lưu" hiện ở đáy → Lưu hoặc Hủy.
+
+**Khóa gì:** tính đơn chốt trong chat; mở nhóm Người giới thiệu.
+
+**Khi lỗi:** bật chương trình khi thiếu điều kiện → không cho, chỉ đúng điều kiện còn thiếu, bấm vào là tới chỗ làm.
+
+**API và cách kiểm:** các API cài đặt, quy tắc, điều khoản, đối soát, thuế đã có. Kiểm: bật khi thiếu từng điều kiện; hai quy tắc trùng phạm vi; hai người cùng sửa.
+
+## Việc 7. Báo cáo CTV
+
+**Mở từ đâu:** menu CTV → Báo cáo CTV.
+
+**Hiện gì:** chọn khoảng ngày (mặc định 30 ngày). Biểu đồ cột số đơn theo ngày. Bảng theo CTV: Lượt bấm, Đơn, Tỷ lệ ra đơn, Đơn khách cũ, Hủy, Doanh thu đã giao, Dự kiến, Chờ duyệt, Được duyệt, Đã trả; dòng tổng ở cuối bảng, thay cho các ô số ở trên của màn cũ.
+
+**Bấm từng bước:** đổi ngày → biểu đồ và bảng đổi theo; bấm tên cột để xếp; bấm CTV mở hồ sơ.
+
+**Khóa gì:** xuất dữ liệu. **Khi lỗi:** chưa có số liệu → một câu, không vẽ biểu đồ rỗng. Chưa có lượt bấm thì tỷ lệ ghi "—", không ghi 0%.
+
+**API và cách kiểm:** `getAffiliateReport` đã có. Kiểm: 0 và 60 CTV, 1 ngày và 90 ngày.
+
+## Việc 8. Tự kiểm trọn luồng
+
+Dữ liệu giả, ở 1512 và 375:
+1. Đăng ký trên web → xác thực → duyệt → có mã → đơn web 2 món → đã giao → được duyệt → kỳ thử → kỳ thật → đã trả.
+2. Đơn đã trả hoa hồng rồi khách hoàn 1 món → số dư trừ ở kỳ sau.
+3. CTV tự mua → không tính. Trùng địa chỉ → vào Cần xem → Không tính.
+4. Khoản dưới 200.000đ → dồn sang kỳ sau.
+
+## Việc 9. Nối API thật
+
+- Thêm ở máy chủ: lọc danh sách theo nhóm, tổng số dòng. Đổi quy tắc nháp 3%, 4%, 5% thành 10%. Còn lại dùng API đã có.
+- Kiểm lại phần CTV trên website (trang của CTV trong tài khoản khách, ô mã giới thiệu ở trang đặt hàng) khớp với CRM.
+- Chạy một kỳ thử với đơn thử, kế toán so số. **Chương trình vẫn để Tắt** tới khi chủ shop tự bật.
+- Tiền là vùng rủi ro: test trước, reviewer ĐẠT rồi mới commit.
+
+## Việc 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test
+
+Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trước khi chạy kỳ thử ở việc 9.
+
+**Hiện tại:** tìm cả kho, không tệp test nào gọi 6 hàm dưới đây. Module CTV có tỷ lệ test trên code 0,30; các module khác 1,0 đến 1,8.
+
+**Tệp:** tạo `internal/modules/affiliate/payout_edge_test.go` và `attribution_staff_test.go`; dùng lại phần dựng dữ liệu của `flow_test.go`. Không sửa code chạy thật. Test lộ ra lỗi thật thì dừng, báo chủ shop.
+
+- [ ] **`CancelRun`** (`payouts.go:272`), hủy kỳ chi
+  - Kỳ chưa có khoản đã trả → `RunCancelled`, có `ClosedAt`; lập kỳ mới thì các dòng hoa hồng đó hiện lại đúng một lần.
+  - Kỳ có một khoản `PayoutPaid` → `ErrInvalidTransition`, không gì đổi.
+  - Kỳ đã đóng hoặc đã hủy → từ chối. Sai `version` → lỗi xung đột.
+- [ ] **`MarkFailed`** (`payouts.go:424`), ghi khoản chuyển không thành
+  - Lý do 2 ký tự; lý do dài hơn 500 byte → lỗi `reason`.
+  - Khoản đã duyệt → `PayoutFailed`, lưu lý do, dòng hoa hồng nhả về kỳ sau.
+  - Là khoản mở cuối cùng của kỳ → kỳ thành `RunClosed`. Còn khoản khác `PayoutApproved` → kỳ vẫn mở.
+  - Khoản nháp hoặc đã trả → từ chối.
+- [ ] **`UnlockPayouts`** (`settings.go:202`), mở khóa kỳ chi
+  - Đang khóa, lần đối soát gần nhất khớp → `PayoutsLocked = false`.
+  - Không khóa; chưa có lần đối soát; lần gần nhất lệch → cả ba `ErrInvalidTransition`.
+- [ ] **`ReviewAttribution`** (`orders.go:501`), xử lý ghi nhận đang tạm giữ
+  - Từ chối với lý do dưới 3 ký tự → lỗi `reason`. Ghi nhận không ở trạng thái tạm giữ → `ErrInvalidTransition`.
+  - Nhả → `ReviewOK`, hoa hồng được tính. Từ chối → `ReviewRejected`, lý do `manual`, hoa hồng đã vào sổ bị đảo.
+- [ ] **`SetOrderAttribution`** (`orders.go:525`), nhân viên gắn hay đổi CTV của đơn
+  - Lý do dưới 10 ký tự → lỗi `reason`. Đơn không phải kênh web và không phải đơn đổi → `ErrInvalidTransition`.
+  - Đơn đã giao, hủy hoặc hoàn mà không có quyền ghi đè → `ErrAttributionLocked`; có quyền → được.
+  - CTV không hoạt động → `ErrInvalidTransition`. Đơn chưa có ghi nhận mà bỏ CTV → `ErrNotFound`.
+  - Đơn chưa có ghi nhận, gắn CTV → ghi nhận mới nguồn `SourceStaff`, `ReviewOK`.
+  - Đọc tiếp sau dòng 575 (nhánh đổi và bỏ CTV khi đã có ghi nhận), thêm mỗi nhánh một ca. Phần này lúc viết plan chưa đọc.
+- [ ] **`ErasePersonalData`** (`affiliates.go:409`), xóa dữ liệu cá nhân của CTV đã đóng
+  - CTV đang hoạt động → `ErrInvalidTransition`. Đã đóng nhưng còn số dư hoặc còn kỳ chi mở → `ErrBalanceOpen`.
+  - Đã đóng, hết số dư → số điện thoại thành `ERASED-<id>`; email, kênh, ghi chú danh tính rỗng; có `ErasedAt`; họ tên và mã số thuế còn nguyên.
+  - Gọi lần hai → trả về như cũ, không đổi gì.
+- [ ] Kiểm: `scripts/agent/ci-task.sh` xanh (test cần database, chạy trên GitHub); reviewer một lượt vì là vùng tiền.
+
+**Được:** hủy kỳ, chi lỗi, mở khóa chi, gán và duyệt đơn cho CTV, xóa dữ liệu cá nhân có test canh trước khi bật chương trình. **Mất / rủi ro:** không đổi hành vi; tốn lượt chạy GitHub. **Tốn:** khoảng 300 đến 400 dòng test, nửa ngày (ước, chưa đo). **Cách khác:** không làm, để 6 đường này chạy thật khi chưa ai thử; không chọn vì là tiền trả cho người ngoài.
+
+## Việc chủ shop phải tự bấm trước khi mở chương trình
+
+| Việc | Vì sao CRM không tự làm |
+|---|---|
+| Bấm duyệt quy tắc 10% (mức đã chốt 23/12) | Máy chủ chỉ cho Chủ duyệt; nên so với giá vốn trước khi bấm |
+| Hỏi kế toán về thuế | Mức 10% từ 5 triệu là luật chung; chưa rõ hoa hồng CTV được xếp là tiền công hay thu nhập kinh doanh, và hộ kinh doanh chi trả thì làm thế nào |
+| Nội dung điều khoản CTV | Nên có người biết luật đọc |
+| Chỉ định hai người: Quản lý CTV và Kế toán | Máy chủ không cho một người vừa lập vừa duyệt |
+
+## Chưa rõ
+
+| Điều chưa rõ | Tạm làm |
+|---|---|
+| Kế toán có cần CRM in chứng từ khấu trừ thuế không | Khóa; kế toán làm ở phần mềm của họ, lấy số từ trang Bảng kê thuế của tệp xuất |
+| Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | Giữ họ tên, mã số thuế, lịch sử chi; hỏi kế toán |
+| Khi nào mở module này | Sau khi Đơn hàng, Sản phẩm, Kho, Khách hàng chạy thật |

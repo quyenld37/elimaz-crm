@@ -37,10 +37,6 @@ jobs:
       - name: Nhánh main cục bộ (oasdiff -base-ref=main, test-guard.sh main)
         run: |
           if [ "$(git rev-parse --abbrev-ref HEAD)" != main ]; then git branch -f main origin/main; fi
-      - name: Tệp task cho test-guard
-        run: |
-          n=$(sed -n 's/^Task: *//p' docs/tasks/hien-tai.md | head -1)
-          echo "TASK_FILE=docs/tasks/task-${n}.md" >> "$GITHUB_ENV"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -87,20 +83,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test imager với libvips cùng bản image (docker)
         run: make test-imager
-
-  console-e2e:
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: Thư viện hệ thống cho trình duyệt của Playwright
-        run: cd console && npm ci --no-audit --no-fund && npx playwright install-deps chromium webkit
-      - name: Test trình duyệt của màn hình (API giả)
-        run: make console-e2e
 
   mutation:
     if: github.event_name == 'workflow_dispatch'

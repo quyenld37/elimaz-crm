@@ -175,7 +175,7 @@ func TestCI_ActionsPinnedBySHA(t *testing.T) {
 }
 
 // Job ci chạy đúng `make ci` (cổng kiểm của máy dev) sau khi cài công cụ đã ghim và dựng PostgreSQL 18 + SeaweedFS
-// của compose dev (test `files` cần kho S3, Task 41). test-guard đọc đúng tệp task của nhánh.
+// của compose dev (test `files` cần kho S3, Task 41).
 func TestCI_GateJobRunsMakeCI(t *testing.T) {
 	w := readWorkflow(t)
 	j := needJob(t, w, "ci")
@@ -191,9 +191,6 @@ func TestCI_GateJobRunsMakeCI(t *testing.T) {
 	}
 	if indexOf(j, regexp.MustCompile(`git (fetch|branch).*\bmain\b`)) < 0 {
 		t.Error("job ci phải có nhánh main cục bộ (oasdiff -base-ref=main, test-guard.sh main)")
-	}
-	if indexOf(j, regexp.MustCompile(`TASK_FILE=`)) < 0 {
-		t.Error("job ci phải đặt TASK_FILE cho test-guard (checkout mới thì mọi tệp cùng giờ sửa, ls -t chọn bừa)")
 	}
 	if indexOf(j, regexp.MustCompile(`make db-reset\b`)) < 0 {
 		t.Error("job ci phải dọn compose sau khi chạy (make db-reset)")
@@ -227,15 +224,6 @@ func TestCI_ImageBuiltOnceTaggedByCommit(t *testing.T) {
 	}
 	if !needs(j, "ci") {
 		t.Error("job image phải chờ job ci xanh (needs: ci)")
-	}
-}
-
-// Test trình duyệt của màn hình (make console-e2e, Task 48) chạy trong CI.
-func TestCI_ConsoleE2E(t *testing.T) {
-	w := readWorkflow(t)
-	j := needJob(t, w, "console-e2e")
-	if len(runs(j, regexp.MustCompile(`^make console-e2e\b`))) != 1 {
-		t.Error("job console-e2e phải chạy make console-e2e")
 	}
 }
 

@@ -1548,7 +1548,7 @@ func (w *Writer) Rows() int
 
 Export của `console/src/shared/index.ts`.
 
-**Khi nào không dùng:** Không fetch thẳng tới /api/v1 ở màn hình (eslint chặn): dữ liệu lấy qua client sinh console/src/api; chỉ createRealtimeClient đọc /api/v1/stream. Không coi báo hiệu changed là dữ liệu: nhận báo hiệu thì tải lại đúng đối tượng bằng API; onResync tải lại mọi danh sách đang mở. Không tạo hai createRealtimeClient trong một tab (mỗi tab một kết nối, spec 04 mục 6). Không tự viết băng báo mất kết nối, phiên hết hạn, API tạm ngừng: dùng Banner (câu chữ spec 04 mục 6). Không gọi hàm ghi của client sinh thẳng từ màn: qua useWriteAction (khóa chống trùng, gửi lại cùng khóa); không tự viết vòng thử lại hay sinh Idempotency-Key ở màn. Không hiện mã lỗi máy hay chữ từ máy chủ cho nhân viên: errorMessage; mã mới thì thêm vào x-error-codes của openapi.yaml và ERROR_MESSAGES. Khóa truy vấn luôn bắt đầu bằng chủ đề realtime (queryKey), không tạo QueryClient thứ hai. Không thêm route hay mục menu ngoài quy ước màn tự đăng ký: mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất screens (src/app/loadScreens.ts); không viết danh sách màn tay, không sửa tệp chung để thêm màn. Không viết form lên đơn thứ hai (M4 cạnh hội thoại, sửa đơn): dùng OrderForm; tiền hiện trước của đơn chỉ tính bằng pricing.ts cạnh OrderForm (cùng bộ vector với máy chủ), không tự cộng trừ ở màn. Báo hiệu theo đối tượng: truy vấn của một đối tượng khai meta realtimeEntity (chỉ tải lại khi đúng đối tượng); danh sách tự tải lại từng dòng thì khai realtimeManual và nghe subscribeChanged — không dùng subscribeChanged để lấy dữ liệu từ báo hiệu, không bỏ meta mà tự lọc báo hiệu trong màn. Màn mới và màn chuyển ở bước 4 lắp từ khung console/src/shared/khung và component shadcn, không dùng bộ cũ src/ui (lint crm/khong-dung-bo-cu, crm/khoa-khung); thông báo nhanh qua toast(), băng cả hệ thống qua Banner/TopBanner, không dùng Banner cho lỗi một thao tác.
+**Khi nào không dùng:** Không fetch thẳng tới /api/v1 ở màn hình (eslint chặn): dữ liệu lấy qua client sinh console/src/api; chỉ createRealtimeClient đọc /api/v1/stream. Không coi báo hiệu changed là dữ liệu: nhận báo hiệu thì tải lại đúng đối tượng bằng API; onResync tải lại mọi danh sách đang mở. Không tạo hai createRealtimeClient trong một tab (mỗi tab một kết nối, spec 04 mục 6). Không tự viết băng báo mất kết nối, phiên hết hạn, API tạm ngừng: dùng Banner (câu chữ spec 04 mục 6). Không gọi hàm ghi của client sinh thẳng từ màn: qua useWriteAction (khóa chống trùng, gửi lại cùng khóa); không tự viết vòng thử lại hay sinh Idempotency-Key ở màn. Không hiện mã lỗi máy hay chữ từ máy chủ cho nhân viên: errorMessage; mã mới thì thêm vào x-error-codes của openapi.yaml và ERROR_MESSAGES. Khóa truy vấn luôn bắt đầu bằng chủ đề realtime (queryKey), không tạo QueryClient thứ hai. Không thêm route hay mục menu ngoài quy ước màn tự đăng ký: mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất screens (src/app/loadScreens.ts); không viết danh sách màn tay, không sửa tệp chung để thêm màn. Không viết form lên đơn thứ hai (M4 cạnh hội thoại, sửa đơn): dùng OrderForm; tiền hiện trước của đơn chỉ tính bằng pricing.ts cạnh OrderForm (cùng bộ vector với máy chủ), không tự cộng trừ ở màn. Báo hiệu theo đối tượng: truy vấn của một đối tượng khai meta realtimeEntity (chỉ tải lại khi đúng đối tượng); danh sách tự tải lại từng dòng thì khai realtimeManual và nghe subscribeChanged — không dùng subscribeChanged để lấy dữ liệu từ báo hiệu, không bỏ meta mà tự lọc báo hiệu trong màn. Màn mới và màn chuyển ở bước 4 lắp từ khung console/src/shared/khung và component shadcn; không nhập từ thư mục màn khác (lint chặn), hai màn cùng cần thì dời vào khung; thông báo nhanh qua toast(), băng cả hệ thống qua Banner/TopBanner, không dùng Banner cho lỗi một thao tác.
 
 ```ts
 export { subscribeMedia } from "./media"; // Hàm đăng ký cho useSyncExternalStore theo mốc màn hình (matchMedia); khung và màn cũ cùng dùng.
@@ -1568,9 +1568,7 @@ export type { RealtimeMeta, Topic } from "../app/queryClient";
 export { VN_TIME_ZONE, shortTime } from "../app/time"; // Giờ hiện trên màn hình theo múi Việt Nam: "HH:mm dd/MM".
 export { NAV_GROUPS, allowedScreens, hasPermission, navSections } from "../app/nav"; // Menu và định tuyến: mỗi màn tự đăng ký bằng src/screens/<tên>/route.tsx (src/app/loadScreens.ts); menu chỉ hiện màn có quyền.
 export type { NavGroup, NavSection, Screen } from "../app/nav";
-export { Layout } from "../shell/Layout"; // Khung điều hướng theo mockup M1: menu trái, thanh trên 56 px, menu trượt trên điện thoại.
-export type { LayoutProps } from "../shell/Layout";
-export { NavCount } from "../shell/NavCount"; // Số đếm cạnh mục menu (HV02 M3): màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx.
+export { NavCount } from "../shell/NavCount"; // Số đếm cạnh mục menu: màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx.
 export type { NavCountProps } from "../shell/NavCount";
 ```
 
@@ -1578,25 +1576,29 @@ export type { NavCountProps } from "../shell/NavCount";
 
 Export của `console/src/shared/khung/index.ts`.
 
-**Khi nào không dùng:** Khung giao diện mới (chủ shop chốt 18/12, docs/yeu-cau/2026-12-18-lam-lai-giao-dien.md): mọi màn mới hoặc chuyển ở bước 4 ghép từ đây và component shadcn (@/components/ui). Không tự viết bảng, thanh chọn nhiều, phân trang, ngăn chi tiết, thanh lưu, hộp hỏi, hộp sửa nhiều, kết quả từng phần, ô trạng thái Đang tải/Trống/Lỗi khi khung đã có. Không dùng màu, cỡ chữ, góc bo ngoài theme src/shared/khung/theme.css, không giá trị Tailwind tùy ý ở màn, không style (lint crm/khoa-khung; qa/lopKhung.test.ts soát lớp có trong theme). Chữ dài cắt cố ý dùng OneLine (máy dò vỡ qa/do-vo.ts báo chữ cắt không đánh dấu). Khung thiếu một mảnh thì thêm vào khung (đổi màn mẫu mau1812 trước nếu là kiểu dáng), không vá ở màn. Màn cũ chưa chuyển chưa dùng khung.
+**Khi nào không dùng:** Khung giao diện theo DESIGN.md (chủ shop chốt 21/12): mọi màn ghép từ đây và component shadcn (@/components/ui). Không tự viết bảng, thanh chọn nhiều, phân trang, ngăn chi tiết, thanh lưu, hộp hỏi, hộp sửa nhiều, kết quả từng phần, ô trạng thái Đang tải/Trống/Lỗi khi khung đã có. Không dùng màu, cỡ chữ, góc bo ngoài theme src/shared/khung/theme.css. Khung thiếu một mảnh thì thêm vào khung, không vá ở màn.
 
 ```ts
-export { AppShell } from "./app-shell"; // Vỏ app: thanh biểu tượng navy, thanh trên, thanh menu dưới trên điện thoại.
-export type { AppShellProps, NavItem } from "./app-shell";
-export { Clamp, Code, FirstAndMore, LongText, Money, MoreTag, Num, OneLine, Phone, TagLine, Thumb, TwoRow } from "./cells"; // Ô chữ chống dữ liệu khó: một dòng "…", tối đa 2 dòng, chữ dài, tiền, số, mã, SĐT che, ảnh thu nhỏ, nhãn +N.
-export { DataTable } from "./data-table"; // Bảng danh sách cấp màn: Table shadcn, chọn nhiều, đủ trạng thái, thẻ trên điện thoại, phân trang luôn hiện.
-export type { Column, DataTableProps, Selection, TableState } from "./data-table";
-export { formatCount, formatDate, formatDateTime, formatMoney, maskPhone } from "./format"; // Định dạng: tiền đồng, số đếm, ngày giờ múi Việt Nam, SĐT che giữa.
-export { ErrorSummary, FormBar } from "./form"; // Form dài trong khung phải: thanh Lưu dính đầu (Ctrl/⌘ S), khối "Chưa lưu được: N lỗi cần sửa".
-export type { FormBarProps, FormError } from "./form";
-export { BulkPreview, BulkResult, ConfirmDialog, ConfirmPopover, FormDialog } from "./dialogs"; // Hộp thoại: form ngắn trong hộp, hỏi lại cạnh nút, hỏi lại giữa màn (lý do, gõ xác nhận), xem trước sửa nhiều, kết quả.
-export type { BulkChange, BulkItem, BulkPreviewProps, BulkResultProps, BulkSkip, ConfirmDialogProps, ConfirmPopoverProps, FormDialogProps } from "./dialogs";
-export { ActiveRow, BulkBar, ListDetail, NEW_ID, OpenRow, RowOpen, useIsNarrow, useOpenParam } from "./list-detail"; // Khung danh sách – chi tiết trong một trang: ?mo=, ↑ ↓, Esc, hỏi Lưu · Bỏ · Ở lại, điện thoại phủ kín màn.
-export type { ListDetailProps } from "./list-detail";
-export { FilterBar, PageHeader, Section } from "./page-header"; // Đầu màn, hàng bộ lọc tự xuống hàng, khối có tiêu đề trong chi tiết.
-export { DEFAULT_PAGE_SIZE, PAGE_SIZES, Pager, rangeText, useDevicePref, usePageSize } from "./pager"; // Thanh phân trang chung: 25/50/100 dòng (mặc định 50), nhớ theo màn.
-export type { PageSize, PagerProps } from "./pager";
-export { EmptyBlock, ErrorBlock, ForbiddenBlock, LoadingLines, Saving } from "./states"; // Khối trống, lỗi (Thử lại, mã yêu cầu), không quyền, đang tải, đang lưu.
-export { HUES, ORDER_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái: Badge shadcn, 8 sắc Radix, bảng trạng thái → sắc của đơn và vận đơn.
+export { EmptyBlock, ErrorBlock, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
+export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, formatMoney, maskPhone, moneyInput, parseMoney } from "./format"; // Số, tiền, ngày giờ thành chữ; SĐT che giữa.
+export { ORDER_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";
+export { ColumnMenu } from "./ColumnMenu"; // Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu.
+export type { ColumnSpec } from "./columnRules";
+export { useColumns } from "./useColumns";
+export type { Columns } from "./useColumns";
+export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
+export type { PopupTone } from "./Popup";
+export { keepOnToast } from "./keepOnToast";
+export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
+export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
+export { Pager, SIZES, pageNav } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
+export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
+export { INPUT, MoneyInput } from "./MoneyInput";
+export { usePerms } from "./perms"; // Quyền của người xem: can("order.write").
+export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range"; // Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam.
+export type { Range } from "./range";
+export { thumbSrc } from "./thumb"; // Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb.
+export { failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
 ```

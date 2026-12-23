@@ -2,13 +2,13 @@
 # test của máy dev. Chỉ chạy bằng tay qua scripts/ci/remote-test.sh (đẩy commit tạm lên ci/<worktree> rồi gh workflow
 # run), không chạy theo push. Gói Free 2.000 phút/tháng, runner 2 lõi: chia gói tối đa 6 phần, ít gói thì ít phần; không
 # dựng image chính. Luật của tệp này: tests/deploy/remote_ci_test.go, remote_e2e_test.go.
-# Task 494: input runner chọn máy (scripts/ci/pool.py chọn bể trống): blacksmith (4 vCPU, tối đa 2 phần), github
+# Task 494: input runner chọn máy: blacksmith (4 vCPU, tối đa 2 phần), github
 # (ubuntu-24.04, tối đa 6 phần), vps (runner tự cài elimaz-vps, một job một lúc, 1 phần; dịch vụ test chạy sẵn trên
 # 127.0.0.1 nên không dựng compose; Go cache và công cụ giữ trên máy nên không khôi phục cache của GitHub).
 # Task 495: ubicloud (ubicloud-standard-2, 2 vCPU, ảnh máy như ubuntu-24.04 của GitHub; dựng dịch vụ bằng compose và
 # khôi phục cache như github; tối đa 4 phần vì chỉ 1.100 phút/tháng — mỗi job tốn ~2 phút dựng).
 # Task 499 (chủ shop 26/11: gộp m4 vào main phải test đủ cả e2e; máy Mac chỉ làm task): input e2e bật job e2e (tests/e2e
-# trên compose dev đủ profile) và job console-e2e (Playwright) ở máy đã chọn; lượt của task (ci-task) không bật.
+# trên compose dev đủ profile) ở máy đã chọn; lượt của task (ci-task) không bật.
 name: test-remote
 # Task 532: tên lượt ngắn nói rõ đang test gì (remote-test.sh dựng từ chỉ số task + tên task; không dữ liệu khách).
 run-name: ${{ inputs.title || 'test-remote' }}
@@ -40,11 +40,6 @@ on:
         required: false
         default: "true"
         type: string
-      task_file:
-        description: "tệp task cho test-guard (docs/tasks/task-NN.md)"
-        required: false
-        default: ""
-        type: string
       runner:
         description: "máy chạy: github (ubuntu-24.04), blacksmith (4 vCPU), ubicloud (ubicloud-standard-2), vps (self-hosted elimaz-vps)"
         required: false
@@ -52,7 +47,7 @@ on:
         type: choice
         options: [github, blacksmith, ubicloud, vps]
       e2e:
-        description: "'true' chạy thêm job e2e (go test -race ./tests/e2e/...) và console-e2e (Playwright); không chạy trên vps"
+        description: "'true' chạy thêm job e2e (go test -race ./tests/e2e/...); không chạy trên vps"
         required: false
         default: "false"
         type: string
@@ -92,7 +87,6 @@ jobs:
     timeout-minutes: 40
     env:
       BASE: ${{ inputs.base }}
-      TASK_FILE: ${{ inputs.task_file }}
     steps:
       - name: Lấy mã (cả lịch sử — gitleaks, oasdiff và test-guard so với base)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -355,34 +349,3 @@ jobs:
       - name: Log compose khi đỏ
         if: failure()
         run: docker compose -p "$COMPOSE_PROJECT" -f docker/compose.dev.yml --profile imager --profile fakecarrier --profile filesync --profile valkey logs --tail 80
-
-  # Task 499: test trình duyệt của màn hình (make console-e2e: Chromium mọi spec, WebKit spec .phone.spec.ts, API giả),
-  # như job console-e2e của ci.yml. Trình duyệt cache theo phiên bản Playwright ghim trong console/package-lock.json;
-  # thư viện hệ thống (apt) cài mỗi lần.
-  console-e2e:
-    if: github.event_name == 'workflow_dispatch' && inputs.e2e == 'true' && inputs.runner != 'vps'
-    runs-on: ${{ fromJSON(inputs.runner == 'blacksmith' && '"blacksmith-4vcpu-ubuntu-2404"' || inputs.runner == 'ubicloud' && '"ubicloud-standard-2"' || '"ubuntu-24.04"') }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: Cache trình duyệt của Playwright
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('console/package-lock.json') }}
-      - name: Thư viện hệ thống cho trình duyệt của Playwright
-        run: cd console && npm ci --no-audit --no-fund && npx playwright install-deps chromium webkit
-      - name: Test trình duyệt của màn hình (API giả)
-        run: |
-          make --no-print-directory console-e2e 2>&1 | tee pw.log
-          rc=${PIPESTATUS[0]}
-          {
-            echo '### console-e2e (Playwright)'
-            echo '```'
-            grep -E -- '[0-9]+\) \[(chromium|webkit)\] ›|^ *[0-9]+ (passed|failed|flaky|skipped)' pw.log | head -80
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$rc"

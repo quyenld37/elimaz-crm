@@ -1,0 +1,239 @@
+# Plan module Khách hàng
+
+Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+
+**Mục tiêu:** gõ SĐT hoặc tên là ra khách; mở ra thấy ngay đã mua gì, có hay hoàn hàng không, và lên đơn luôn được.
+
+**Phạm vi luồng chính** (chủ shop chốt 20/12): danh sách, xem khách, thêm, sửa, tạo đơn cho khách. Phần còn lại vẫn hiện, có ổ khóa.
+
+**Cách làm:** dựng màn mới ở `console/src/screens/khach/`, dùng lại bảng, popup, thanh nhận/hoàn của màn Đơn hàng.
+
+## Tiến độ
+
+Phần A, dữ liệu giả:
+
+- [ ] 1. Danh sách, tab, bộ lọc, phân trang
+- [ ] 2. Xem một khách
+- [ ] 3. Thêm khách, sửa khách
+- [ ] 4. Tạo đơn cho khách này
+- [ ] 5. Menu Khách hàng, các mục phụ khóa
+- [ ] 6. Tự kiểm trọn luồng → chủ shop chốt giao diện
+
+Phần B:
+
+- [ ] 7. Nối API thật
+
+**Để sau, đang khóa:**
+
+- [ ] 8. Nhãn khách
+- [ ] 9. Ngưỡng của các tab
+- [ ] 10. Gộp khách trùng
+- [ ] 11. Xóa khách, Đã xóa
+- [ ] 12. Nhập, xuất Excel
+- [ ] 13. Chăm sóc khách hàng
+- [ ] 14. Góp ý từ website
+- [ ] 15. Các màn máy chủ chưa có gì
+
+## Từng mục của Nhanh: làm hay khóa
+
+| Mục của Nhanh | CRM | Ghi chú |
+|---|---|---|
+| Tab Tất cả, Mua nhiều, Mua thường xuyên, Lâu chưa mua | Làm | Việc 1 |
+| Tab Mua nhiều + sinh nhật trong tháng | Khóa | Không nằm trong bốn tab chốt 20/12 |
+| Lọc theo khách hàng (tên, SĐT, mã) | Làm | |
+| Lọc Mã thẻ, Loại, Cấp độ, Nhóm | Khóa | Máy chủ chưa có |
+| Thêm, Sửa, chi tiết: Thông tin, Lịch sử mua hàng, ghi chú | Làm | Việc 2, 3 |
+| Chi tiết: Lịch sử chăm sóc, Bảo hành, Lịch sử sửa | Khóa | |
+| Xóa, Nhập excel, Xuất dữ liệu, Gắn nhãn, Gỡ nhãn | Khóa | Việc 8, 11, 12 |
+| Tính lại điểm, Gửi SMS, Gửi Email, Cập nhật nhóm, Tặng/trừ điểm, tiền tích lũy, Nhắn tin, Nhận cuộc gọi, Tạo tài khoản | Khóa | |
+| Gọi điện | Làm | Mở trình gọi của máy, như ở màn Đơn hàng |
+| Thẻ, Cấp độ, Nhóm, Hình thức và Lý do chăm sóc | Khóa | Việc 15 |
+
+Không mục nào bị bỏ.
+
+---
+
+## Việc 1. Danh sách, tab, bộ lọc, phân trang
+
+**Mở từ đâu:** menu trái "Khách hàng".
+
+**Hiện gì:**
+- Tiêu đề, nút **Thêm mới ▾**: Thêm khách hàng, Nhập excel (khóa).
+- Tab có số đếm: Tất cả, Mua nhiều, Mua nhiều + sinh nhật trong tháng (khóa), Mua thường xuyên, Lâu chưa mua.
+- Bộ lọc: ID, Mã thẻ (khóa), Khách hàng (tên, SĐT), Loại, Cấp độ, Nhóm (khóa); nút Thao tác ▾, nút Cột.
+- Bảng mặc định: ID, Khách hàng, Địa chỉ, SĐT, Tổng tiền, Lần mua, Ngày mua gần nhất, Số ngày chưa mua, menu. Bật thêm được: Ngày sinh. Có ổ khóa trong nút Cột: Loại, Email, Mã, Cấp độ, Nhóm, Điểm, Số ngày mua hàng, SL, Chu kỳ mua, Mô tả.
+- Nổi bật: tên khách và tổng tiền. Khách hay hoàn hàng có nhãn vàng cạnh tên, cùng cách tính với màn Đơn hàng.
+- Chân bảng, phân trang, bảng vừa màn hình như màn Đơn hàng. Điện thoại: mỗi khách một thẻ.
+
+**Bấm từng bước:** gõ đuôi SĐT hoặc tên không dấu → ra khách. Bấm dòng → xem khách (việc 2). Menu dòng: Sửa; Xóa (khóa). Bấm SĐT → menu như màn Đơn hàng: Lọc đơn của khách, Tạo đơn cho khách, Gọi điện.
+
+**Khóa gì:** theo bảng trên.
+
+**Khi lỗi:** như quy ước chung. Chữ tìm có thể là SĐT nên không đưa vào đường link.
+
+**API và cách kiểm:** `listCustomers`, `countCustomers`. Thiếu: địa chỉ, ngày sinh ở danh sách (việc 7). Kiểm: khách chưa mua lần nào, khách 200 đơn, 3 SĐT, tên và địa chỉ dài, tìm không ra, hơn 1 trang.
+
+## Việc 2. Xem một khách
+
+**Mở từ đâu:** bấm dòng ở danh sách; bấm tên khách trong đơn. Popup trên danh sách.
+
+**Hiện gì:**
+- Đầu popup: tên, SĐT, nút **Tạo đơn**, nút Sửa, Thao tác ▾.
+- Tab **Thông tin:** Tổng tiền tích lũy, Tổng số hóa đơn, Ngày mua cuối, và tỷ lệ nhận, hoàn (chủ shop chốt 20/12, Nhanh không có); SĐT, Email, Ngày sinh; các địa chỉ, có đánh dấu mặc định; Ghi chú: danh sách và ô viết thêm.
+- Tab **Lịch sử mua hàng:** các đơn của khách, mới nhất trước: ID, ngày, sản phẩm (ảnh, tên, màu, size, SL), tiền, trạng thái.
+- Lịch sử chăm sóc, Bảo hành, Lịch sử sửa: khóa.
+
+**Bấm từng bước:** bấm một đơn → mở chi tiết đơn. Viết ghi chú → Lưu → hiện ngay kèm tên người viết. Ghi chú không sửa, không xóa được.
+
+**Khóa gì:** Loại, Tổng số ngày mua, Tổng sản phẩm đã mua, Điểm tích lũy, Ngày bắt đầu mua, Nhãn, Upload; các mục khóa trong Thao tác.
+
+**Khi lỗi:** khách đã được gộp vào người khác → mở thẳng khách gốc. Phần đơn tải lỗi thì phần thông tin vẫn xem được, có nút Thử lại riêng.
+
+**API và cách kiểm:** `getCustomer`, `getCustomerDeliveryStats`, `getCustomerTimeline`, `addCustomerNote`, `listOrders`. Kiểm: khách 0 đơn, 200 đơn, 5 địa chỉ, tỷ lệ hoàn cao, ghi chú dài.
+
+## Việc 3. Thêm khách, sửa khách
+
+**Mở từ đâu:** Thêm mới; menu dòng → Sửa; nút Sửa trong popup khách.
+
+**Hiện gì,** khối theo Nhanh:
+- **Khách hàng:** Họ tên*, SĐT*, Ngày sinh, Khu vực (tỉnh, phường xã), Địa chỉ. Có chỗ nhưng khóa: Loại, Nhóm, Mã, Email, Giới tính, Facebook, Khách giới thiệu, Nhân viên bán hàng.
+- **Thông tin:** Ghi chú. Khóa: Tên công ty, Mã số thuế, Địa chỉ công ty, Căn cước. **Nhãn:** khóa.
+- Các ô khóa gom vào phần "Hiện thêm thông tin", mặc định đóng, để form ngắn.
+
+**Bấm từng bước:** nhập tên, SĐT → Lưu → toast "Đã thêm khách", mở popup khách đó. Lúc sửa: thêm, sửa, xóa địa chỉ; đặt địa chỉ mặc định; thêm SĐT thứ hai. Sửa địa chỉ khách **không đổi** địa chỉ của đơn đã tạo.
+
+**Khóa gì:** đã ghi trên.
+
+**Khi lỗi:** SĐT đã có → "SĐT này là của khách …", kèm nút Mở khách đó, không tạo trùng. SĐT sai dạng, ngày sinh ở tương lai → đỏ dưới ô. Người khác vừa sửa → tải lại, không đè.
+
+**API và cách kiểm:** `createCustomer`, `updateCustomer`, `addCustomerAddress`, `updateCustomerAddress`, `deleteCustomerAddress`, `addCustomerIdentity`, `removeCustomerIdentity`, `listAdminUnits`: đủ. Kiểm: SĐT trùng, SĐT có +84, khách 2 SĐT, xóa địa chỉ mặc định.
+
+## Việc 4. Tạo đơn cho khách này
+
+**Mở từ đâu:** nút Tạo đơn trong popup khách; menu SĐT ở danh sách.
+
+**Hiện gì:** đúng form Thêm đơn của module Đơn hàng, điền sẵn tên, SĐT, địa chỉ mặc định.
+
+**Bấm từng bước:** chọn sản phẩm → Lưu → toast có link mở đơn. Đóng form thì về lại khách đang xem.
+
+**Khóa gì, khi lỗi, API:** như form Thêm đơn (`don-hang.md`, việc 3). **Kiểm:** khách chưa có địa chỉ, khách có 3 địa chỉ.
+
+## Việc 5. Menu Khách hàng, các mục phụ khóa
+
+**Mở từ đâu:** menu trái, mở mục Khách hàng.
+
+**Hiện gì:** Danh sách khách hàng (bấm được); rồi Thẻ khách hàng, Chăm sóc khách hàng, Cấp độ khách hàng, Nhóm khách hàng, Hình thức chăm sóc, Lý do chăm sóc, Góp ý từ website: chữ mờ, có ổ khóa.
+
+**Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm. **API và cách kiểm:** không cần API; xem trên máy tính và điện thoại.
+
+## Việc 6. Tự kiểm trọn luồng
+
+Bằng dữ liệu giả, ở 1512, 768 và 375:
+1. Thêm khách → tạo đơn từ khách đó → đơn hiện ở Lịch sử mua hàng.
+2. Thêm khách trùng SĐT → bị chặn, mở được khách cũ.
+3. Tìm bằng đuôi SĐT, bằng tên không dấu; sửa địa chỉ; viết ghi chú.
+
+## Việc 7. Nối API thật
+
+- `listCustomers`: thêm địa chỉ mặc định và ngày sinh cho danh sách.
+- `listOrders` lọc đúng theo một khách: kiểm lại lúc nối; hiện ô tìm chung nhận SĐT, tên, mã đơn.
+- Số đếm của bốn tab lấy từ `countCustomers`.
+- Dữ liệu khách là dữ liệu riêng tư: không vào log, không vào đường link. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
+
+---
+
+## Việc 8 (khóa, để sau). Nhãn khách
+
+**Mở từ đâu:** khối Nhãn trong popup khách; tích nhiều khách → Thao tác → Gắn nhãn, Gỡ nhãn; lọc theo nhãn ở danh sách.
+
+**Hiện gì:** nhãn có tên, màu. Nhãn có thể tự gắn theo điều kiện: số đơn, số đơn đã giao, số đơn hoàn, tổng chi, số ngày chưa mua, tỷ lệ hoàn. Chủ shop muốn tự đặt nhóm VIP, A, B (16/12) thì dùng nhãn này.
+
+**Bấm từng bước:** tạo nhãn → chọn điều kiện (nếu có) → Lưu → máy tự gắn cho khách đủ điều kiện.
+
+**Khóa gì:** không có. **Khi lỗi:** trùng tên → báo dưới ô. Xóa nhãn đang dùng → hỏi lại, nói bao nhiêu khách.
+
+**API và cách kiểm:** `listCustomerTags`, `createCustomerTag`, `updateCustomerTag`, `deleteCustomerTag`, `addCustomerTag`, `removeCustomerTag`, `getCustomerTagRule`, `putCustomerTagRule`: đủ. Kiểm: đổi điều kiện từ 5 triệu xuống 4 triệu.
+
+## Việc 9 (khóa, để sau). Ngưỡng của các tab
+
+**Mở từ đâu:** nút Cài đặt cạnh hàng tab. Nhanh không có nút này; máy chủ CRM có sẵn.
+
+**Hiện gì:** ba số: Mua thường xuyên từ bao nhiêu đơn đã nhận; Mua nhiều từ bao nhiêu tiền; Lâu chưa mua sau bao nhiêu ngày.
+
+**Bấm từng bước:** đổi số → Lưu → các tab đếm lại. **Khóa gì:** không có. **Khi lỗi:** số ngoài khoảng cho phép → đỏ dưới ô.
+
+**API và cách kiểm:** `getCustomerSegmentSettings`, `updateCustomerSegmentSettings`. Kiểm: đổi ngưỡng thì khách chuyển tab đúng.
+
+## Việc 10 (khóa, để sau). Gộp khách trùng
+
+**Mở từ đâu:** popup khách → Thao tác → Gộp khách. Nhanh không có mục này ở menu đã xem; máy chủ CRM có sẵn.
+
+**Hiện gì:** các khách nghi trùng (cùng tên, SĐT gần giống), đặt cạnh nhau: SĐT, địa chỉ, số đơn.
+
+**Bấm từng bước:** chọn khách giữ lại → hỏi lại → đơn, địa chỉ, ghi chú về một khách. Có nút Tách lại.
+
+**Khóa gì:** không có. **Khi lỗi:** hai khách đã cùng nhóm → báo.
+
+**API và cách kiểm:** `listCustomerMergeCandidates`, `mergeCustomer`, `undoCustomerMerge`. Kiểm: gộp rồi tách, gộp ba khách.
+
+## Việc 11 (khóa, để sau). Xóa khách, Đã xóa
+
+**Mở từ đâu:** menu dòng → Xóa. **Hiện gì:** hộp hỏi lại; tab Đã xóa có nút Khôi phục.
+
+**Bấm từng bước:** Xóa → khách vào Đã xóa, đơn cũ còn nguyên, SĐT được dùng lại cho khách mới. Khôi phục trong 30 ngày.
+
+**Khóa gì:** xóa nhiều khách một lượt. **Khi lỗi:** SĐT đã thuộc khách mới → báo khi khôi phục.
+
+**API và cách kiểm:** `deleteCustomer`, `restoreCustomer`, `listDeletedCustomers`. Kiểm: xóa khách đang có đơn chưa giao.
+
+## Việc 12 (khóa, để sau). Nhập, xuất Excel
+
+**Mở từ đâu:** Thêm mới → Nhập excel; Thao tác → Xuất dữ liệu.
+
+**Hiện gì:** nhập: tệp mẫu, chọn tệp, kết quả từng dòng. Xuất: chọn bộ lọc, chờ máy làm tệp, tải về.
+
+**Bấm từng bước:** như trên. Tệp xuất có SĐT khách nên chỉ người có quyền xuất, mỗi lần xuất và tải đều ghi nhật ký; tệp tự hết hạn.
+
+**Khóa gì:** không có. **Khi lỗi:** tệp sai → nói dòng nào, vì sao.
+
+**API và cách kiểm:** `getCustomerImportTemplate`, `startCustomerImport`, `getCustomerImport`, `createCustomerExport`, `listCustomerExports`, `getCustomerExportFile`. Kiểm: tệp 5.000 dòng, trùng SĐT.
+
+## Việc 13 (khóa, để sau). Chăm sóc khách hàng
+
+**Mở từ đâu:** menu Khách hàng → Chăm sóc khách hàng; tab Lịch sử chăm sóc trong popup khách.
+
+**Hiện gì,** như Nhanh: lọc ID, Ngày, Hành động, Hình thức, Lý do, SĐT; cột Khách, Hành động, Chi tiết, Mô tả, Người tạo. Hướng chủ shop đã OK 16/12: nhóm khách → tặng mã theo nhóm → kịch bản và việc hằng ngày → gửi tự động qua Pancake. Chi tiết nằm ở
+bản cũ trong git: `git show b805a257:docs/yeu-cau/2026-12-16-cham-soc-khach-huong-dan.md`.
+
+**Bấm từng bước, khóa gì, khi lỗi:** viết khi mở khóa, vì phần gửi tự động (luật nhắn tin quá 24 giờ của Meta) chủ shop chưa chốt.
+
+**API và cách kiểm:** đã có ghi cuộc gọi (`createCallLog`, `listCustomerCalls`) và cờ không liên hệ (`setCustomerDoNotContact`). Chưa có hình thức, lý do, kịch bản.
+
+## Việc 14 (khóa, để sau). Góp ý từ website
+
+Nhanh không có. Nguồn: khách gửi góp ý trên website, máy chủ CRM đã nhận.
+
+**Mở từ đâu:** menu Khách hàng → Góp ý từ website. **Hiện gì:** chủ đề, mức hài lòng, lời góp ý, tên, liên hệ, mã đơn, trang đang xem, trạng thái (mới, đã xem, đã trả lời), ghi chú nội bộ.
+
+**Bấm từng bước:** mở góp ý → ghi chú → đổi trạng thái. Đổi trạng thái không gửi gì cho khách.
+
+**Khóa gì:** trả lời khách ngay từ màn này. **Khi lỗi:** người khác vừa sửa → tải lại.
+
+**API và cách kiểm:** `listFeedback`, `countFeedback`, `updateFeedback`. Kiểm: góp ý dài, không để lại liên hệ.
+
+## Việc 15 (khóa, để sau). Các màn máy chủ chưa có gì
+
+| Màn, ô | Vì sao khóa |
+|---|---|
+| Thẻ khách hàng, Điểm, Tiền tích lũy | 0 dòng trên Nhanh, máy chủ chưa có |
+| Cấp độ khách hàng (5 cấp trên Nhanh), Nhóm khách hàng (4 nhóm) | Máy chủ chưa có; có thể thay bằng nhãn tự gắn (việc 8). Xem Chưa rõ |
+| Loại khách, Giới tính, Khách giới thiệu, Nhân viên bán hàng, thông tin công ty | Máy chủ chưa có |
+| Hình thức, Lý do chăm sóc; Bảo hành; Gửi SMS, Email | Máy chủ chưa có |
+
+## Chưa rõ
+
+| Điều chưa rõ | Tạm làm |
+|---|---|
+| Cấp độ và Nhóm trên Nhanh: shop có đang dùng để giảm giá hay chăm khách không | Khóa. **Hỏi chủ shop** |
+| Tab "Mua nhiều" của Nhanh tính theo tiền hay số lần | Tính theo tổng tiền; "Mua thường xuyên" theo số đơn đã nhận |
+| Bao nhiêu thì vào từng tab trên Nhanh | Dùng ngưỡng mặc định của máy chủ CRM, đổi được ở việc 9 |

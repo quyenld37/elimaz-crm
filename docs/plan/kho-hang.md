@@ -1,0 +1,269 @@
+# Plan module Kho hàng
+
+Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/kho-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+
+**Mục tiêu:** hàng về thì nhập, hàng hỏng, mất hay dùng nội bộ thì xuất; lúc nào cũng tra được phiếu nào làm tồn tăng hay giảm.
+
+**Phạm vi luồng chính** (chủ shop chốt 20/12): danh sách phiếu xuất nhập kho, Nhập kho, Xuất kho, xem một phiếu. Phần còn lại vẫn hiện, có ổ khóa.
+
+**Cách làm:** dựng màn mới ở `console/src/screens/inventory/`, dùng lại bảng, popup của màn Đơn hàng và luật đã có (`documentRules.ts`, `stockRules.ts`).
+
+## Tiến độ
+
+Phần A, dữ liệu giả:
+
+- [ ] 1. Danh sách phiếu xuất nhập kho
+- [ ] 2. Nhập kho
+- [ ] 3. Xuất kho
+- [ ] 4. Xem một phiếu
+- [ ] 5. Menu Kho hàng, các mục phụ khóa
+- [ ] 6. Tự kiểm trọn luồng → chủ shop chốt giao diện
+
+Phần B:
+
+- [ ] 7. Nối API thật
+
+**Để sau, đang khóa:**
+
+- [ ] 8. Kiểm kho
+- [ ] 9. Tab Sản phẩm xuất nhập kho
+- [ ] 10. In phiếu, Nhập từ Excel
+- [ ] 11. Hàng lỗi
+- [ ] 12. Tồn đầu kỳ (**mở trước ngày chuyển từ Nhanh sang**)
+- [ ] 13. Hàng hoàn của đơn cũ (**mở trước ngày chuyển từ Nhanh sang**)
+- [ ] 14. Hàng giữ quá lâu
+- [ ] 15. Các màn máy chủ chưa có gì
+
+## Từng mục của Nhanh: làm hay khóa
+
+| Mục của Nhanh | CRM | Ghi chú |
+|---|---|---|
+| Tab Phiếu xuất nhập kho, bộ lọc, chi tiết phiếu | Làm | Việc 1, 4 |
+| Nhập kho, Xuất kho | Làm | Việc 2, 3 |
+| Tab Sản phẩm xuất nhập kho | Khóa | Việc 9 |
+| Sửa phiếu, Xóa phiếu | Khóa | Máy chủ không cho sửa, xóa phiếu đã vào tồn. Xem Chưa rõ |
+| In phiếu, In mã vạch, In IMEI, Excel Bartender, Nhập excel, Xuất dữ liệu, Gắn nhãn, Gỡ nhãn, Upload ảnh | Khóa | |
+| Kiểm kho | Khóa | Việc 8. Shop có dùng trên Nhanh |
+| Hàng lỗi | Khóa | Việc 11 |
+| Chuyển kho, Phiếu nháp, Hạn mức tồn kho, Vị trí sản phẩm, Dự báo nhập hàng, Tồn tổng công ty, Lịch sử sửa xóa | Khóa | Việc 15 |
+
+Không mục nào bị bỏ.
+
+---
+
+## Việc 1. Danh sách phiếu xuất nhập kho
+
+**Mở từ đâu:** menu trái "Kho hàng" → Xuất nhập kho.
+
+**Hiện gì:**
+- Tiêu đề, nút **Thêm mới ▾**: Nhập kho, Xuất kho, Nhập excel (khóa).
+- Tab: Phiếu xuất nhập kho; Sản phẩm xuất nhập kho (khóa).
+- Bộ lọc: Kho hàng, ID, Loại (Nhập, Xuất), Kiểu, Ngày; nút Cột, Thao tác ▾.
+- Bảng: ID và ngày giờ, Kho hàng, Loại và kiểu, SP, SL, Tổng tiền thanh toán, Chiết khấu (khóa), Người tạo, Khách hàng, Đính kèm (khóa), Ghi chú, menu.
+- **Nhập và Xuất phân biệt bằng chữ, biểu tượng mũi tên và dấu:** nhập +48, xuất −2.
+- Kiểu dùng chữ của Nhanh, chỉ hiện kiểu CRM có: Giao hàng (đơn gửi đi), Nhà cung cấp, Bù trừ kiểm kho, Khác. Các kiểu còn lại nằm trong ô lọc, có ổ khóa.
+- Phiếu do đơn hàng sinh ra: chỉ xem, có link mở đơn.
+- Chân bảng, phân trang, bảng vừa màn hình như màn Đơn hàng. Điện thoại: mỗi phiếu một thẻ.
+
+**Bấm từng bước:** chọn lọc → bảng đổi ngay. Bấm một dòng → xem phiếu (việc 4).
+
+**Khóa gì:** theo bảng trên.
+
+**Khi lỗi:** như quy ước chung. Nhân viên chỉ thấy phiếu của kho mình có quyền.
+
+**API và cách kiểm:** `listStockDocuments`, `listWarehouses`. Thiếu: xem việc 7. Kiểm: phiếu 1 món, 60 món, ghi chú dài, phiếu của đơn hàng, 0 phiếu, hơn 1 trang.
+
+## Việc 2. Nhập kho
+
+**Mở từ đâu:** Thêm mới → Nhập kho; link ở form sản phẩm. Popup lớn trên danh sách.
+
+**Hiện gì,** theo thứ tự của Nhanh:
+- **Đầu form:** Kho hàng* (chọn sẵn nếu chỉ có một kho), Loại nhập hàng* (Nhà cung cấp: khóa tới khi mở màn Nhà cung cấp; Khác: chọn sẵn), Nhà cung cấp (khóa), Nhãn (khóa).
+- **Sản phẩm:** ô Tìm sản phẩm nhận tên, mã, và máy quét mã vạch. Bảng: ảnh, Sản phẩm (tên, màu, size, mã), Số tồn, Giá, SL, Thành tiền, nút xóa dòng. Chọn một sản phẩm nhiều size thì mở lưới màu × size để gõ số lượng một lượt.
+- **Bên phải:** Tổng số lượng, Tổng tiền hàng, Ghi chú. Khóa: Chiết khấu, Số hóa đơn VAT, Ngày xuất hóa đơn, VAT, Tiền mặt, Chuyển khoản.
+- **Chân:** Hủy, Lưu; Lưu và in (khóa).
+
+**Bấm từng bước:**
+1. Tìm hoặc quét sản phẩm → thêm dòng; quét lại cùng mã thì SL tăng 1.
+2. Gõ SL và giá nhập. Giá điền sẵn theo giá vốn đang có.
+3. Lưu → **tồn tăng ngay**, như Nhanh → popup báo xong: Xem chi tiết phiếu, Tiếp tục thêm.
+
+**Lưu rồi thì không sửa, không xóa được.** Nhập nhầm thì lập phiếu Xuất kho cho phần sai. Trước nút Lưu có một dòng nhắc điều này.
+
+**Khóa gì:** đã ghi ở từng khối; thêm: từ file Excel; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" (xem Chưa rõ); chiết khấu dòng, cột Thanh toán; Lô, Đơn giá sau chiết khấu, Đơn vị tính, VAT, Khối lượng, Ghi chú từng dòng.
+
+**Khi lỗi:** SL trống, bằng 0 hay số lẻ → đỏ ở dòng đó. Quét mã không có → tiếng báo và một câu. Mất mạng lúc Lưu → bấm Lưu lại, không sinh hai phiếu. Đóng khi chưa lưu → hỏi "Bỏ thay đổi?".
+
+**API và cách kiểm:** máy chủ chia ba bước: tạo phiếu (`createStockDocument`), ghi các dòng (`replaceStockDocumentLines`), vào tồn (`postStockDocument`). Màn gộp thành một nút Lưu. Dừng giữa chừng thì phiếu còn dở, chưa đụng tồn; bấm Lưu lại thì đi tiếp đúng phiếu đó, bỏ thì gọi
+`cancelStockDocument`. Kiểm: 1 món, 60 món, quét liên tục 20 lần, dừng ở từng bước trong ba bước.
+
+## Việc 3. Xuất kho
+
+**Mở từ đâu:** Thêm mới → Xuất kho.
+
+**Hiện gì:** như Nhập kho, khác:
+- Loại: Nhà cung cấp (khóa), Khác (chọn sẵn).
+- **Lý do xuất***: Hỏng, Mất, Dùng nội bộ, Khác. Nhanh không có ô này; chủ shop chốt 20/12 ba lý do đầu. Lý do lưu vào ghi chú của phiếu.
+- Cột **Có thể bán** cạnh SL để biết xuất được bao nhiêu. SL lỗi, Tìm IMEI: khóa.
+
+**Bấm từng bước:** chọn lý do → thêm sản phẩm, SL → Lưu → **tồn giảm ngay**.
+
+**Khóa gì:** như việc 2.
+
+**Khi lỗi:** xuất quá số có thể bán → chỉ rõ dòng nào, còn bao nhiêu; **cả phiếu không vào tồn**, sửa rồi Lưu lại. Hàng đang giữ cho đơn khách thì không xuất được.
+
+**API và cách kiểm:** như việc 2, loại `export`. Kiểm: xuất đúng số còn, xuất quá 1 cái, vừa có đơn giữ hàng lúc đang lập phiếu, hai người cùng xuất món cuối.
+
+## Việc 4. Xem một phiếu
+
+**Mở từ đâu:** bấm một dòng ở danh sách.
+
+**Hiện gì:** đầu popup: ID, loại, kho, người tạo, ngày giờ. Bảng: #, Ảnh, Sản phẩm, Mã, SL, Giá, Tổng. Dưới: tổng SL, tổng tiền, ghi chú. Phiếu xuất không ghi giá thì cột Giá để "—".
+
+**Bấm từng bước:** chỉ xem. Bấm sản phẩm → mở chi tiết sản phẩm. Phiếu của đơn hàng → link mở đơn.
+
+**Khóa gì:** In phiếu, Sửa phiếu, Xuất dữ liệu, Xóa phiếu; Nhãn; Ảnh, Upload; cột VAT, Đơn vị tính, Chiết khấu, Ghi chú dòng.
+
+**Khi lỗi:** như quy ước chung.
+
+**API và cách kiểm:** `getStockDocument`; thêm tên, ảnh sản phẩm vào dòng (việc 7). Kiểm: 60 dòng, thiếu giá, phiếu dở dang.
+
+## Việc 5. Menu Kho hàng, các mục phụ khóa
+
+**Mở từ đâu:** menu trái, mở mục Kho hàng.
+
+**Hiện gì:** Xuất nhập kho (bấm được); rồi Chuyển kho, Kiểm kho, Phiếu nháp, Hạn mức tồn kho, Vị trí sản phẩm, Dự báo nhập hàng, Tồn tổng công ty, Hàng lỗi, Lịch sử sửa xóa, Tồn đầu kỳ, Hàng hoàn của đơn cũ, Hàng giữ quá lâu: chữ mờ, có ổ khóa. Gõ thẳng đường dẫn cũ không mở ra màn làm dở.
+
+**Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm. **API và cách kiểm:** không cần API; xem trên máy tính và điện thoại.
+
+## Việc 6. Tự kiểm trọn luồng
+
+Bằng dữ liệu giả, ở 1512, 768 và 375:
+1. Nhập 3 màu × 4 size → tồn ở Sản phẩm tăng đúng → lên đơn bán 1 cái → có thể bán giảm.
+2. Xuất 2 cái hỏng → tồn giảm; xuất quá số còn → bị chặn, tồn giữ nguyên.
+3. Tìm lại hai phiếu theo ngày, theo loại, mở xem.
+
+## Việc 7. Nối API thật
+
+- **Phiếu do đơn hàng sinh ra:** `listStockDocuments` chỉ có phiếu nhân viên lập. Hàng gửi theo đơn nằm ở sổ kho khác. Cần một API gộp cả hai, có kiểu và link đơn. Phiếu bù trừ kiểm kho cũng vậy.
+- **Lọc theo ID, theo khoảng ngày:** chưa có. Kèm số loại sản phẩm (SP) và tổng số phiếu để hiện "1 - 50 / tổng số".
+- **Dòng phiếu:** thêm tên, màu, size, ảnh (hiện chỉ có mã nội bộ, SL, giá).
+- Tồn là vùng rủi ro: viết test trước, agent `reviewer` ĐẠT rồi mới commit. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
+
+---
+
+## Việc 8 (khóa, để sau). Kiểm kho
+
+**Mở từ đâu:** menu Kho hàng → Kiểm kho.
+
+**Hiện gì:** tab Kiểm kho, Sản phẩm kiểm kho (khóa). Danh sách: ID và ngày, Kho, Người tạo, SP đã đếm, Lệch, Trạng thái. Màn đếm: ô quét; tab Tất cả, Khớp, Thừa, Thiếu, Thừa thiếu; cột Sản phẩm, Tồn kho, Đang giao, Trong kho, Tạm giữ, Thực tế, Lệch; tổng thực tế, thừa, thiếu; khối Kiểm gần đây.
+
+**Bấm từng bước:**
+1. Thêm mới → chọn kho → mở phiếu. Mỗi kho chỉ có một phiếu đang mở.
+2. Quét từng món (mỗi lần quét cộng 1) hoặc gõ số.
+3. **Bù trừ kiểm kho** → hỏi lại, ghi rõ thừa bao nhiêu, thiếu bao nhiêu → tồn đổi theo số đếm. Không quay lại được.
+4. Hoặc Hủy phiếu → tồn không đổi.
+
+**Khóa gì:** Loại theo danh mục, lọc Phiếu bù trừ và Ngày bù trừ, Tìm sản phẩm thiếu, Giá trị lệch, Gộp phiếu, In, Xuất Excel, Báo cáo, Xóa.
+
+**Khi lỗi:** kho đang có phiếu mở → mở phiếu đó. Đếm thiếu so với hàng đang giữ cho khách → sau khi bù trừ hiện danh sách đơn bị thiếu hàng để xử lý.
+
+**API và cách kiểm:** `startStocktake`, `incrementStocktakeLine`, `recordStocktakeCount`, `applyStocktake`, `cancelStocktake`, `listStocktakes`, `getStocktake`, `createStocktakeCountImport`: đủ. Kiểm: hai người cùng quét, có đơn mới trong lúc đếm, đếm 200 mã, mất mạng giữa chừng.
+
+## Việc 9 (khóa, để sau). Tab Sản phẩm xuất nhập kho
+
+**Mở từ đâu:** tab thứ hai ở việc 1; bấm Mã sản phẩm ở danh sách Sản phẩm.
+
+**Hiện gì:** mỗi dòng một lần nhập hay xuất của một sản phẩm: ID và ngày, Kho, Mã, Sản phẩm, SL, Giá, Tổng tiền, Ghi chú, Người tạo, Khách. Các cột Lô, Đơn vị tính, Giá vốn, Chiết khấu, Số hóa đơn VAT: khóa.
+
+**Bấm từng bước:** lọc sản phẩm, ngày → bấm ID mở phiếu hoặc đơn. Chỉ xem.
+
+**Khóa gì:** đã ghi trên. **Khi lỗi:** như quy ước chung.
+
+**API và cách kiểm:** chưa có API từng lần xuất nhập; `getInventoryMovements` chỉ có số cộng theo kỳ. Kiểm: một sản phẩm có 200 lần xuất nhập.
+
+## Việc 10 (khóa, để sau). In phiếu, Nhập từ Excel
+
+**Mở từ đâu:** menu dòng, chi tiết phiếu, Lưu và in; Thêm mới → Nhập excel.
+
+**Hiện gì:** bản in phiếu nhập, phiếu xuất theo mẫu của Nhanh (thuộc nhóm Mẫu in, plan Cài đặt). Nhập Excel: chọn tệp → xem trước → tạo phiếu.
+
+**Bấm từng bước:** In → xem trước → In. **Khóa gì:** In IMEI, Bartender. **Khi lỗi:** tệp sai cột → nói thiếu cột nào.
+
+**API và cách kiểm:** chưa có API nhập phiếu từ Excel. Chưa xem mẫu phiếu kho trên Nhanh. Kiểm: in thử giấy A4.
+
+## Việc 11 (khóa, để sau). Hàng lỗi
+
+**Mở từ đâu:** menu Kho hàng → Hàng lỗi.
+
+**Hiện gì:** Kho, Mã, Tên, Số tồn, Số lỗi, Giá nhập, Giá bán, Ghi chú; ID và NCC khóa.
+
+**Bấm từng bước:** Chuyển hàng sang lỗi → không bán được nữa. Lập phiếu xuất → hàng lỗi rời kho.
+
+**Khóa gì:** Lập phiếu nháp. **Khi lỗi:** chuyển quá số có thể bán → chặn, nói còn bao nhiêu.
+
+**API và cách kiểm:** `createStockDocument` loại `damage`, `damage_export`; `listBalances` có số lỗi. Kiểm: chuyển lỗi rồi xuất, hàng hoàn bị hỏng.
+
+## Việc 12 (khóa, để sau). Tồn đầu kỳ
+
+Nhanh không có màn này; máy chủ CRM làm sẵn cho đêm chuyển sang.
+
+**Mở từ đâu:** menu Kho hàng → Tồn đầu kỳ.
+
+**Hiện gì:** kho, số dòng phải đếm, đã đếm, còn bao nhiêu; danh sách màu, size với ô số lượng; ô quét mã.
+
+**Bấm từng bước:**
+1. Chọn kho → mở phiên. Chỉ mở được khi kho chưa có phiếu nào và tồn bằng 0.
+2. Đếm, quét hoặc gõ hết mọi màu, size; không có hàng thì gõ 0.
+3. Chốt → tồn bằng số đếm. **Chỉ làm được một lần cho mỗi kho.**
+4. Kiểm lại → máy so số đếm với tồn.
+
+**Khóa gì:** không có.
+
+**Khi lỗi:** còn dòng chưa đếm → "Còn N dòng chưa đếm", không cho chốt. Kho đã có phiếu hoặc đã có phiên khác → nói rõ, không mở.
+
+**API và cách kiểm:** `createOpeningStocktake`, `getOpeningStocktake`, `recordStocktakeCount`, `incrementStocktakeLine`, `postOpeningStocktake`, `checkOpeningStocktake`: đủ. Kiểm: còn 1 dòng chưa đếm, chốt hai lần.
+
+## Việc 13 (khóa, để sau). Hàng hoàn của đơn cũ
+
+Nhanh không có màn này. Dùng khi hàng của đơn tạo bên Nhanh hoàn về sau ngày chuyển.
+
+**Mở từ đâu:** menu Kho hàng → Hàng hoàn của đơn cũ.
+
+**Hiện gì:** danh sách theo ngày: mã đơn cũ, kho, số món, người nhận, lúc nào. Form: Kho, Mã đơn cũ hoặc mã vận đơn*, sản phẩm, SL, đánh dấu món hỏng, Ghi chú.
+
+**Bấm từng bước:** Thêm mới → nhập mã → thêm sản phẩm → Lưu → món tốt vào tồn bán được, món hỏng vào hàng lỗi.
+
+**Khóa gì:** không có.
+
+**Khi lỗi:** mã này đã nhập rồi → mở phiếu đã có, không cộng tồn hai lần.
+
+**API và cách kiểm:** `createLegacyReturn`, `listLegacyReturns`, `getLegacyReturn`: đủ. Kiểm: trùng mã khác chữ hoa thường, vừa tốt vừa hỏng.
+
+## Việc 14 (khóa, để sau). Hàng giữ quá lâu
+
+Nhanh không có màn này; máy chủ CRM có sẵn.
+
+**Mở từ đâu:** menu Kho hàng → Hàng giữ quá lâu. **Hiện gì:** đơn đang giữ hàng hoặc hàng đang đi đường quá số ngày đặt ở Cài đặt: sản phẩm, SL, đơn, đã giữ mấy ngày.
+
+**Bấm từng bước:** chỉ xem; bấm đơn → mở đơn để xử lý. Máy không tự nhả hàng. **Khóa gì:** không có. **Khi lỗi:** như quy ước chung.
+
+**API và cách kiểm:** `listAgedReservations`. Kiểm: đơn nháp cũ, hàng đang hoàn chưa về.
+
+## Việc 15 (khóa, để sau). Các màn máy chủ chưa có gì
+
+Cột, bộ lọc, nút đã chép ở `docs/luong-nhanh/kho-hang.md`.
+
+| Màn | Vì sao khóa |
+|---|---|
+| Chuyển kho, Phiếu nháp, Hạn mức tồn kho, Vị trí sản phẩm, Tồn tổng công ty | 0 dòng trên Nhanh, máy chủ chưa có |
+| Dự báo nhập hàng | Máy chủ chưa có |
+| Lịch sử sửa xóa | Phiếu CRM không sửa, xóa được nên chưa có gì để hiện |
+
+## Chưa rõ
+
+| Điều chưa rõ | Tạm làm |
+|---|---|
+| Nhanh cho Sửa, Xóa phiếu đã lưu; máy chủ CRM không cho, để giữ dấu vết tồn | Hiện hai nút, khóa. Nhầm thì lập phiếu ngược. **Hỏi chủ shop** |
+| Nhập hàng với giá mới: Nhanh có công tắc cập nhật giá nhập; máy chủ CRM chưa tự đổi giá vốn sau khi nhập | Khóa công tắc; đổi giá vốn bằng tay ở Sản phẩm. **Hỏi chủ shop** |
+| Cài đặt Nhanh của shop có đang cho xuất, bán âm kho không | CRM luôn chặn âm |

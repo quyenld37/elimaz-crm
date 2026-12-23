@@ -37,9 +37,8 @@ def main():
     except Exception:
         pass
     open(state, "w").write(str(moc))
-    msg = (f"[context-guard] Ngữ cảnh phiên này khoảng {used // 1000} nghìn token (lưới an toàn 400 nghìn, CLAUDE.md mục "
-           "'Quy trình làm việc'). Làm xong bước đang dở, ghi trạng thái vào tệp task (đã xong, đang dở, lệnh kế tiếp, tệp "
-           "liên quan), rồi báo chủ shop mở phiên mới. Không nhận thêm việc trong phiên này.")
+    msg = (f"[context-guard] Ngữ cảnh phiên này khoảng {used // 1000} nghìn token (lưới an toàn 400 nghìn). "
+           "Làm xong bước đang dở, báo chủ shop việc đã xong, đang dở, lệnh kế tiếp, tệp liên quan, rồi đề nghị mở phiên mới. Không nhận thêm việc trong phiên này.")
     print(json.dumps({"hookSpecificOutput": {"hookEventName": ev.get("hook_event_name", "PostToolUse"),
                                              "additionalContext": msg}}, ensure_ascii=False))
 

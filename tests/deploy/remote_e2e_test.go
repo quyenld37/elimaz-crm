@@ -7,19 +7,17 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // Task 499 (Chung-CI5, chủ shop 26/11: "gộp m4 vào main phải test full luôn e2e"; máy Mac chỉ làm task, test chạy ở
-// bể): test-remote.yml có input e2e bật hai job — e2e (go test -race ./tests/e2e/... trên compose dev đủ profile như
-// make dev: PostgreSQL, Jaeger, SeaweedFS hai kho, Valkey, imager, fakecarrier, filesync) và console-e2e (make
-// console-e2e: Playwright Chromium mọi spec, WebKit .phone.spec.ts, API giả; trình duyệt cache theo package-lock).
+// bể): test-remote.yml có input e2e bật job e2e (go test -race ./tests/e2e/... trên compose dev đủ profile như
+// make dev: PostgreSQL, Jaeger, SeaweedFS hai kho, Valkey, imager, fakecarrier, filesync).
 // Không chạy trên vps: dịch vụ ở đó dùng chung, test filesync, dboutage dựng/dừng container.
 
-func e2eJobs(t *testing.T) (workflow, job, job) {
+func e2eJobs(t *testing.T) (workflow, job) {
 	t.Helper()
 	w := readWorkflowFile(t, remoteWorkflow)
-	return w, needJob(t, w, "e2e"), needJob(t, w, "console-e2e")
+	return w, needJob(t, w, "e2e")
 }
 
 func TestRemoteWorkflow_E2EInput(t *testing.T) {
@@ -33,8 +31,8 @@ func TestRemoteWorkflow_E2EInput(t *testing.T) {
 	for name, j := range w.Jobs {
 		gated := strings.Contains(j.If, "github.event_name == 'workflow_dispatch'") && strings.Contains(j.If, "inputs.e2e == 'true'") &&
 			strings.Contains(j.If, "inputs.runner != 'vps'")
-		if (name == "e2e" || name == "console-e2e") != gated {
-			t.Errorf("job %s: chỉ e2e và console-e2e chạy theo inputs.e2e == 'true' (dispatch, không vps); if đang là %q", name, j.If)
+		if (name == "e2e") != gated {
+			t.Errorf("job %s: chỉ e2e chạy theo inputs.e2e == 'true' (dispatch, không vps); if đang là %q", name, j.If)
 		}
 	}
 	// ALL của job plan vẫn trừ tests/e2e: e2e chạy ở job riêng có đủ dịch vụ, không chạy hai lần.
@@ -44,7 +42,7 @@ func TestRemoteWorkflow_E2EInput(t *testing.T) {
 }
 
 func TestRemoteWorkflow_E2EJob(t *testing.T) {
-	w, j, _ := e2eJobs(t)
+	w, j := e2eJobs(t)
 	if ro := fmt.Sprint(j.RunsOn); !strings.Contains(ro, "blacksmith-4vcpu-ubuntu-2404") || !strings.Contains(ro, "ubicloud-standard-2") ||
 		!strings.Contains(ro, "ubuntu-24.04") || strings.Contains(ro, "elimaz-vps") {
 		t.Errorf("job e2e: runs-on theo inputs.runner (blacksmith, ubicloud, github; không vps): %s", ro)
@@ -86,49 +84,17 @@ func TestRemoteWorkflow_E2EJob(t *testing.T) {
 	}
 }
 
-func TestRemoteWorkflow_ConsoleE2EJob(t *testing.T) {
-	_, _, j := e2eJobs(t)
-	if ro := fmt.Sprint(j.RunsOn); !strings.Contains(ro, "blacksmith-4vcpu-ubuntu-2404") || !strings.Contains(ro, "ubuntu-24.04") ||
-		strings.Contains(ro, "elimaz-vps") {
-		t.Errorf("job console-e2e: runs-on theo inputs.runner (không vps): %s", ro)
-	}
-	node := slices.IndexFunc(j.Steps, func(s step) bool { return strings.HasPrefix(s.Uses, "actions/setup-node@") })
-	cache := slices.IndexFunc(j.Steps, func(s step) bool {
-		return strings.HasPrefix(s.Uses, "actions/cache@") && strings.Contains(fmt.Sprint(s.With["path"]), "ms-playwright")
-	})
-	deps := indexOf(j, regexp.MustCompile(`npx playwright install-deps chromium webkit`))
-	run := indexOf(j, regexp.MustCompile(`^make .*console-e2e\b`))
-	if node < 0 || cache < 0 || deps < 0 || run < 0 || node > run || cache > run || deps > run {
-		t.Errorf("job console-e2e: setup-node (%d), cache trình duyệt (%d), thư viện hệ thống (%d) rồi make console-e2e (%d)", node, cache, deps, run)
-	}
-	if cache >= 0 {
-		if k := fmt.Sprint(j.Steps[cache].With["key"]); !strings.Contains(k, "hashFiles('console/package-lock.json')") {
-			t.Errorf("khóa cache trình duyệt theo phiên bản Playwright ghim trong console/package-lock.json: %q", k)
-		}
-	}
-	// Lệnh Playwright của máy dev và CI chung một nguồn: make console-e2e cài đủ ba trình duyệt rồi chạy mọi project.
-	out := makeDry(t, "console-e2e")
-	for _, want := range []string{"npx playwright install chromium chromium-headless-shell webkit", "npx playwright test"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("make console-e2e thiếu %q:\n%s", want, out)
-		}
-	}
-	if run >= 0 && !strings.Contains(j.Steps[run].Run, "GITHUB_STEP_SUMMARY") {
-		t.Error("job console-e2e: spec đỏ phải vào tóm tắt của run")
-	}
-}
-
-// Playwright và tests/e2e chỉ ở hai job e2e; static, plan, test, loadtest không chạy chúng (giữ phút của lượt task).
+// tests/e2e chỉ ở job e2e; static, plan, test, loadtest không chạy chúng (giữ phút của lượt task).
 func TestRemoteWorkflow_E2EOnlyInE2EJobs(t *testing.T) {
 	w := readWorkflowFile(t, remoteWorkflow)
 	for name, j := range w.Jobs {
-		if name == "e2e" || name == "console-e2e" {
+		if name == "e2e" {
 			continue
 		}
 		for _, s := range j.Steps {
-			for _, banned := range []string{"playwright", "console-e2e", "RACE=./tests/e2e", "make dev"} {
+			for _, banned := range []string{"RACE=./tests/e2e", "make dev"} {
 				if strings.Contains(s.Run, banned) {
-					t.Errorf("job %s, bước %q: có %q (chỉ ở job e2e, console-e2e)", name, s.Name, banned)
+					t.Errorf("job %s, bước %q: có %q (chỉ ở job e2e)", name, s.Name, banned)
 				}
 			}
 		}
@@ -161,56 +127,5 @@ func TestRemoteTest_E2EInput(t *testing.T) {
 	}
 	if log, _ := os.ReadFile(r.log); strings.Count(string(log), "workflow run") != before {
 		t.Errorf("sai tham số thì không chạy workflow:\n%s", log)
-	}
-}
-
-// Spec Playwright đỏ: in dòng tên spec của job console-e2e (không chỉ dòng --- FAIL của go test).
-func TestRemoteTest_E2EFailuresShown(t *testing.T) {
-	r := newRemoteEnv(t)
-	base := git(t, r.dir, "rev-parse", "HEAD")
-	out, code := r.run(t, []string{"FAKE_RESULT=failure", "FAKE_PW_FAIL=1", "CRM_CI_E2E=1"}, "HEAD", base, "ALL")
-	if code != 1 {
-		t.Fatalf("đỏ: mã 1, có %d:\n%s", code, out)
-	}
-	for _, want := range []string{"[chromium] › e2e/don.spec.ts:12:3 › lên đơn", "1 failed"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("phải in %q của job console-e2e:\n%s", want, out)
-		}
-	}
-	if strings.Contains(out, "passed (") {
-		t.Errorf("không in dòng spec qua:\n%s", out)
-	}
-}
-
-// merge-test.sh với CRM_CI_E2E=1: toàn bộ + e2e trên một bản bằng một lệnh, ở bể từ xa; không bao giờ ở Mac (chủ shop:
-// máy Mac chỉ làm task) hay vps (job e2e bỏ qua ở đó).
-func TestMergeTest_E2E(t *testing.T) {
-	r := newRemoteEnv(t)
-	out, code := r.mergeTest(t, []string{"CRM_CI_E2E=1"}, "HEAD", "HEAD")
-	if code != 0 || !strings.Contains(out, "MERGE-TEST XANH (blacksmith)") {
-		t.Fatalf("e2e ở chỗ trống nhanh nhất (blacksmith): %d\n%s", code, out)
-	}
-	log, _ := os.ReadFile(r.log)
-	for _, want := range []string{"runner=blacksmith", "packages=ALL", "race_packages=ALL", "static=true", "-f e2e=true"} {
-		if !strings.Contains(string(log), want) {
-			t.Errorf("gh thiếu %q:\n%s", want, log)
-		}
-	}
-	// HEAD sạch nhưng không chạy được từ xa: e2e không lùi về Mac.
-	if out, code := r.mergeTest(t, []string{"CRM_CI_E2E=1", "CRM_CI_REMOTE=0"}, "HEAD", "HEAD"); code != 3 || strings.Contains(out, "bể máy: mac") {
-		t.Errorf("CRM_CI_E2E=1, không chạy được từ xa: mã 3, không chạy mac; có %d\n%s", code, out)
-	}
-	if out, code := r.mergeTest(t, []string{"CRM_CI_E2E=1", "CRM_CI_RUNNER=mac"}, "HEAD", "HEAD"); code != 2 {
-		t.Errorf("CRM_CI_E2E=1 ép mac: mã 2, có %d\n%s", code, out)
-	}
-	// Mọi bể từ xa thường đều hỏng, vps bật lại, tệp gói nhỏ: lượt e2e không gửi vps, không dự phòng Mac → mã 3.
-	pe := poolEnv{dir: r.pool}
-	for _, p := range []string{"blacksmith", "ubicloud", "github"} {
-		pe.markDown(t, p, time.Now().Add(time.Hour))
-	}
-	one := r.pkgFile(t, "./a\n")
-	out, code = r.mergeTest(t, []string{"CRM_CI_E2E=1", "CRM_CI_POOL_SLOTS=vps=1"}, "HEAD", "HEAD", one, one)
-	if code != 3 || strings.Contains(out, "bể máy: vps") || strings.Contains(out, "bể máy: mac") {
-		t.Errorf("e2e: không vps, không mac → mã 3; có %d\n%s", code, out)
 	}
 }

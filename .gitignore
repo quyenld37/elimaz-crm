@@ -11,12 +11,9 @@ console/dist/
 .DS_Store
 .worktrees/
 /spikes/flashsale/flashsale
-console/test-results/
 console/src/probe-*/
-console/playwright-report/
 /loadtest/out/
 /.mutation/
-docs/tasks/hien-tai.md
 
 # Tệp đầu vào thất bại do thư viện property test rapid tự ghi (16/12/2026): không phải dữ liệu, không commit.
 **/testdata/rapid/

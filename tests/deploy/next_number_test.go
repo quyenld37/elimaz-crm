@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// scripts/so/next-task.sh, next-migration.sh (chủ shop 17/12/2026): số kế tiếp lấy max trên mọi nhánh cục bộ, mọi
+// scripts/so/next-migration.sh (chủ shop 17/12/2026): số kế tiếp lấy max trên mọi nhánh cục bộ, mọi
 // worktree, git log và sổ, để hai nhánh không tự chọn trùng số như Task 693, 701, migration 0754 ngày 16/12.
 
 type soRepo struct {
@@ -26,7 +26,6 @@ func newSoRepo(t *testing.T) *soRepo {
 		t.Fatal(err)
 	}
 	r.git(r.main, "init", "-q", "-b", "main")
-	r.commitFile(r.main, "docs/tasks/task-05.md", "Task 05: đầu")
 	r.commitFile(r.main, "migrations/0003_a.sql", "thêm 0003")
 	return r
 }
@@ -79,62 +78,6 @@ func (r *soRepo) run(dir, script string, env []string, args ...string) (string, 
 		r.t.Fatal(err)
 	}
 	return strings.TrimSpace(string(out)), code
-}
-
-func TestNextTaskTakesMaxOfEverySource(t *testing.T) {
-	t.Parallel()
-	r := newSoRepo(t)
-	noLedger := []string{"SO_TASK_LEDGER=" + filepath.Join(r.main, "không có")}
-	next := func(want string, env []string) {
-		t.Helper()
-		if got, code := r.run(r.main, "next-task.sh", env); got != want || code != 0 {
-			t.Fatalf("next-task.sh = %q (mã %d), muốn %q", got, code, want)
-		}
-	}
-	next("6", noLedger) // ca 1: chỉ tệp task của main
-
-	r.git(r.main, "worktree", "add", "-q", "-b", "nhanh-b", r.wt)
-	r.commitFile(r.wt, "docs/tasks/task-09.md", "thêm task 9")
-	next("10", noLedger) // ca 2: tệp task trên nhánh khác
-
-	r.git(r.main, "commit", "-q", "--allow-empty", "-m", "Task 12: chỉ có trong log")
-	next("13", noLedger) // ca 3: "Task NN" trong git log
-
-	ledger := filepath.Join(t.TempDir(), "so.md")
-	row := "| Mốc | Nội bộ | Số | Tên |\n|---|---|---|---|\n| Chung | — | 20 | việc |\n"
-	if err := os.WriteFile(ledger, []byte(row), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	withLedger := []string{"SO_TASK_LEDGER=" + ledger}
-	next("21", withLedger) // ca 4: số trong sổ
-
-	r.write(r.wt, "docs/tasks/task-30.md") // chưa commit, worktree có dấu cách
-	next("31", withLedger)                 // ca 5: tệp chưa commit ở worktree khác
-}
-
-func TestNextTaskCheckRejectsNumberUsedElsewhere(t *testing.T) {
-	t.Parallel()
-	r := newSoRepo(t)
-	r.git(r.main, "worktree", "add", "-q", "-b", "nhanh-b", r.wt)
-	r.commitFile(r.wt, "docs/tasks/task-09.md", "thêm task 9")
-	env := []string{"SO_TASK_LEDGER=/không-có"}
-
-	if _, code := r.run(r.main, "next-task.sh", env, "--check", "9"); code != 1 {
-		t.Fatalf("ca 6: số 9 có ở nhánh khác, --check thoát %d, muốn 1", code)
-	}
-	if _, code := r.run(r.wt, "next-task.sh", env, "--check", "05"); code != 1 {
-		t.Fatalf("ca 7: số 5 có trên main mà nhánh này tách ra, --check thoát %d, muốn 1", code)
-	}
-	if _, code := r.run(r.main, "next-task.sh", env, "--check", "40"); code != 0 {
-		t.Fatalf("ca 8: số 40 chưa dùng, --check thoát %d, muốn 0", code)
-	}
-	gitDir := strings.TrimSpace(r.git(r.wt, "rev-parse", "--absolute-git-dir"))
-	if err := os.WriteFile(filepath.Join(gitDir, "crm-task-state"), []byte("Task: 09\nTrạng thái: đang làm\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, code := r.run(r.wt, "next-task.sh", env, "--check", "9"); code != 0 {
-		t.Fatalf("ca 9: số 9 là task đang làm ở worktree này, --check thoát %d, muốn 0", code)
-	}
 }
 
 func TestNextMigrationTakesMaxOfBranchesAndWorktrees(t *testing.T) {

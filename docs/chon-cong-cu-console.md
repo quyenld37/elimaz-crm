@@ -36,8 +36,7 @@ Ngưỡng xem lại: bản dựng của khung vượt 400 kB gzip, hoặc Vite n
    test lớp realtime trên máy chủ HTTP thật của Node (`node:http`) và `fetch` thật; test giao diện trong jsdom.
 2. **Giá:** gói dev; không chạy trên máy chủ.
 3. **Đo:** cả bộ của Task 17 chạy dưới 10 s (`npm test`).
-4. **Ngưỡng đổi:** cần test trên trình duyệt thật (Safari, điện thoại): thêm Vitest browser mode hoặc Playwright cho
-   các màn đó ở M1.
+4. **Ngưỡng đổi:** cần test trên trình duyệt thật (Safari, điện thoại): xem lại lúc đó.
 
 ## Formatter: Prettier 3.10.1 (MIT)
 
@@ -138,23 +137,3 @@ ngày 18/11/2026. Phiên bản, giấy phép, ngày phát hành: `npm view`. Ghi
 4. **Ngưỡng đổi:** danh sách nào cũng dưới vài trăm dòng có phân trang → không cần; cần lưới hai chiều phức tạp → xem lại.
 - **Chưa cài ở Task 48:** chưa có màn nào dùng; cài đúng bản này ở task màn danh sách đầu tiên (M1-50 hoặc M1-51) và
   thêm dòng vào `docs/phu-thuoc.md` lúc đó.
-
-### Test trên trình duyệt: Playwright 1.65.1 (`@playwright/test`, Apache-2.0)
-
-1. **Vì sao:** kế hoạch đòi Chromium cho mọi spec và **WebKit** (Safari điện thoại) cho spec `.phone.spec.ts`, ở 1512 ×
-   767 và 390 × 844; Playwright chạy được cả hai bằng một API, chặn và giả API bằng `page.route` (`e2e/fixtures.ts`),
-   tự bật Vite (`webServer`). Website của shop cũng dùng Playwright, nhưng đó không phải lý do (ADR-32).
-2. **Giá:** gói dev; trình duyệt tải về `~/Library/Caches/ms-playwright` (Chromium 1255, WebKit 2388); không vào bản
-   dựng, không chạy trên máy chủ. CI (GitHub) chưa chạy e2e; `make console-e2e` chạy trên máy dev.
-3. **Đo:** 6 test khung chạy dưới 15 s (`npx playwright test`).
-4. **Ngưỡng đổi:** Vitest browser mode (dùng chính Playwright làm bộ điều khiển) khi muốn test thành phần trong trình duyệt
-   thật mà không cần cả trang. Cypress không chạy WebKit ổn định nên không chọn.
-- **Lỗ hổng 2026:** 0 cho `@playwright/test` và `playwright` (thông báo gần nhất 10/2025, tải trình duyệt không kiểm
-  chứng chỉ, đã vá trước 1.55).
-
-### Phông chữ: `@fontsource/mulish` 5.3.0, `@fontsource/playfair-display` 5.3.0 (OFL-1.1)
-
-Mockup M1 dùng Mulish (tiêu đề, menu) và Playfair Display (chữ ELIMAZ) từ Google Fonts; CSP của `crm-console`
-(`default-src 'self'`, `docs/RUNBOOK.md`) chặn tải phông từ ngoài. Hai gói này đưa tệp phông vào bản dựng (chỉ bộ latin
-và vietnamese, Mulish 400/600/700, Playfair 500: khoảng 60 kB woff2). 0 thông báo lỗ hổng. Ngưỡng đổi: hệ thiết kế
-đổi phông.

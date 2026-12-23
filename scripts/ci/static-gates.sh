@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cổng tĩnh của một task (Task 493): một danh sách dùng chung cho job static của .github/workflows/test-remote.yml và
-# scripts/agent/ci-task.sh (bản vá scripts/ci/ci-task-tu-xa.patch). Giống phần cổng tĩnh ci-task chạy từ 18/11: build,
+# make ci. Gồm: build,
 # vet, lint, gen-check và sqlc-vet khi đổi nguồn của chúng, catalog-check, jscpd, gitleaks (BASE..HEAD), oasdiff và test-guard so với
 # BASE, vuln khi đổi go.mod, console-check khi đổi console, test kiến trúc.
 # Dùng: static-gates.sh BASE    In "STATIC XANH" (thoát 0) hoặc "STATIC ĐỎ: <cổng…>" (thoát 1).
