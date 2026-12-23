@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Màn tự đăng ký (Task 393, M1-x2): mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất `screens`; khung tự nạp
+// Màn tự đăng ký: mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất `screens`; khung tự nạp
 // bằng import.meta.glob, không sửa tệp chung nào. Tệp màn sai quy ước → lỗi khi nạp, nêu tên tệp.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { randomUUID } from "node:crypto";
@@ -24,7 +24,7 @@ afterEach(() => {
 const el = createElement("h1", null, "màn");
 const ok = { path: "/a", label: "A", group: "Kho", permission: "inventory.read", order: 10, element: el };
 
-// Test chung chỉ kiểm quy ước trên mọi thư mục màn (Task 389, M1-x3): không có danh sách màn viết cứng nào ở đây.
+// Test chung chỉ kiểm quy ước trên mọi thư mục màn: không có danh sách màn viết cứng nào ở đây.
 // "Màn X có đường Y, quyền Z" nằm trong src/screens/<tên>/route.test.tsx của từng màn, nên thêm màn không sửa tệp này.
 const ROUTE_FILES: Record<string, unknown> = import.meta.glob("../screens/*/route.tsx", { eager: true });
 
@@ -108,7 +108,7 @@ describe("quy ước trên mọi src/screens/*/route.tsx", () => {
         ?.items.map((s) => s.label);
     expect(labels("Website")).toEqual(["Banner trang chủ", "Bộ phối", "Hãng trên web", "Nhận đơn web", "Khóa dịch vụ"]);
     expect(labels("Quản trị")?.at(-1)).toBe("Nhật ký thao tác");
-    // M4 (HV01 của docs/mockups/m4, khung.js): nhóm "Hộp chat" đứng đầu menu, mục theo mockup (Task 174).
+    // M4: nhóm "Hộp chat" đứng đầu menu, mục.
     expect(navSections(SCREENS, all)[0]?.group).toBe("Hộp chat");
     expect(labels("Hộp chat")).toEqual([
       "Hộp chat",
@@ -248,7 +248,7 @@ describe("quyền đi kèm của màn (alsoRequires)", () => {
   });
 });
 
-// Màn nhận một trong nhiều quyền (orPermissions, Task 519): "Tệp xuất" mở cho vai kho chỉ có report.inventory.read.
+// Màn nhận một trong nhiều quyền: "Tệp xuất" mở cho vai kho chỉ có report.inventory.read.
 describe("quyền thay thế của màn (orPermissions)", () => {
   const all = (...perms: string[]): Grant[] =>
     perms.map((permission) => ({ permission, scope: { type: "all", id: "" } }));
@@ -340,7 +340,7 @@ export const screens: readonly ScreenRoute[] = [
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      const nav = screen.getByRole("navigation", { name: "Menu chính" });
+      const nav = screen.getByRole("navigation", { name: "Menu" });
       expect(within(nav).getByRole("link", { name: "Kho" }).getAttribute("aria-current")).toBe("page");
       expect(screen.getByRole("heading", { name: "Nội dung màn thử" })).toBeTruthy();
     } finally {

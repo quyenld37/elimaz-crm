@@ -1,0 +1,47 @@
+// Khung dùng chung của giao diện (luật: DESIGN.md ở gốc apps/crm). Màn chỉ ghép từ đây và component shadcn.
+/** Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải. */
+export { EmptyBlock, ErrorBlock, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks";
+/** Số, tiền, ngày giờ thành chữ; SĐT che giữa. */
+export {
+  cleanPhone,
+  displayPhone,
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  maskPhone,
+  moneyInput,
+  parseMoney,
+} from "./format";
+/** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
+export { ORDER_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
+export type { Hue } from "./status";
+/** Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu. */
+export { ColumnMenu } from "./ColumnMenu";
+export type { ColumnSpec } from "./columnRules";
+export { useColumns } from "./useColumns";
+export type { Columns } from "./useColumns";
+/** Popup: đầu có biểu tượng, thân cuộn, chân nút. Không tự ghép Dialog ở màn. */
+export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup";
+export type { PopupTone } from "./Popup";
+export { keepOnToast } from "./keepOnToast";
+/** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
+export { FullDialog, useLeaveGuard } from "./FullDialog";
+/** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedMenu nút "Tùy chọn khác". */
+export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked";
+/** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */
+export { Pager, SIZES, pageNav } from "./Pager";
+/** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */
+export { Suggest, useDebounced } from "./Suggest";
+/** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
+export { PickField } from "./PickField";
+export { INPUT, MoneyInput } from "./MoneyInput";
+/** Quyền của người xem: can("order.write"). */
+export { usePerms } from "./perms";
+/** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
+export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
+export type { Range } from "./range";
+/** Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb. */
+export { thumbSrc } from "./thumb";
+/** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
+export { failToast, isConflict } from "./failToast";

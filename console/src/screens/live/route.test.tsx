@@ -1,4 +1,4 @@
-// Màn Live (Task 174 dựng đường và mục menu; Task 177 làm nội dung, thêm also và alsoRequires conversation.read).
+// Màn Live.
 import { expect, it } from "vitest";
 import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";

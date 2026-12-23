@@ -1,4 +1,4 @@
-// Dữ liệu của khối Vận chuyển trên đơn (kế hoạch M3 Task 133): vận đơn hiện hành, vận đơn gần nhất của đơn, kết quả so
+// Dữ liệu của khối Vận chuyển trên đơn: vận đơn hiện hành, vận đơn gần nhất của đơn, kết quả so
 // phí, tài khoản nhập mã tay của kho, mức nhận/hoàn của khách, cài đặt vận chuyển. Báo hiệu chỉ là "X vừa đổi": truy
 // vấn tải lại bằng API. shipping_quote.ready mang entity là đơn; shipment.changed mang entity là vận đơn; gắn, gỡ vận
 // đơn báo order.changed của đơn (đọc lại đơn và danh sách vận đơn của đơn).
@@ -139,7 +139,7 @@ export function useQuotes(orderId: string, requestId: string | null, enabled: bo
 /**
  * Tài khoản nhập mã tay (mode manual, kể cả tự giao) gửi được cho đơn orderId (máy chủ lọc active, cùng kho, cùng
  * người bán). So phí bỏ qua tài khoản này (không gọi hãng) nên phải đọc riêng; cần quyền fulfillment.ship ở kho của đơn
- * như gửi hãng (Task 449: vai Bán hàng không có quyền xem kết nối hãng vẫn chọn được), enabled false thì không đọc.
+ * như gửi hãng, enabled false thì không đọc.
  */
 export function useManualAccounts(orderId: string, enabled: boolean) {
   return useQuery({
@@ -150,7 +150,7 @@ export function useManualAccounts(orderId: string, enabled: boolean) {
   });
 }
 
-/** Số đơn nhận, hoàn và mức "khách hay hoàn" (Task 112). */
+/** Số đơn nhận, hoàn và mức "khách hay hoàn". */
 export function useDeliveryStats(customerId: string | undefined) {
   return useQuery({
     queryKey: queryKey("customer.delivery_stats", customerId ?? ""),

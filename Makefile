@@ -131,17 +131,15 @@ console-deps: ## Cài đúng phụ thuộc đã ghim của console (bỏ qua khi
 	@if [ ! -f console/node_modules/.package-lock.json ] || [ console/package-lock.json -nt console/node_modules/.package-lock.json ]; then \
 		cd console && npm ci --no-audit --no-fund; fi
 
+# VITEST_ARGS: cổng của một lượt (static-gates.sh) truyền --changed=<BASE> để chỉ chạy test liên quan tệp đổi (Task 720).
+VITEST_ARGS ?=
 console-check: console-deps ## tsc (TypeScript 7), eslint, prettier, vitest, bản dựng, gitleaks trên console/dist
 	cd console && npx tsc --noEmit
 	cd console && npx eslint .
 	cd console && npx prettier --check .
-	cd console && npx vitest run
+	cd console && npx vitest run $(if $(VITEST_ARGS),--passWithNoTests $(VITEST_ARGS))
 	cd console && npx vite build
 	gitleaks dir --no-banner --redact console/dist
-
-console-e2e: console-deps ## Test trình duyệt của màn hình (Playwright: Chromium mọi spec, WebKit spec .phone.spec.ts), API giả; cổng CRM_E2E_PORT (5148)
-	cd console && npx playwright install chromium chromium-headless-shell webkit
-	cd console && npx playwright test
 
 # Thay đổi phá vỡ của hợp đồng so với nhánh main phải có dòng trong breaking-approved.yaml (tools/apicheck gọi
 # oasdiff). Thử với tệp mẫu: make oasdiff OASDIFF_BASE=-base=<tệp gốc> OASDIFF_REV=<tệp mới>

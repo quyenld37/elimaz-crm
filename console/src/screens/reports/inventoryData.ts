@@ -1,4 +1,4 @@
-// Dữ liệu của báo cáo tồn kho (Task 241, M6-18): cặp gọi API của họ inventory cho lần chạy nền, kiểm kết quả lần chạy
+// Dữ liệu của báo cáo tồn kho: cặp gọi API của họ inventory cho lần chạy nền, kiểm kết quả lần chạy
 // nền (ReportRun.result là đối tượng tự do), danh sách kho, luật tải trang tiếp theo.
 import { useQuery } from "@tanstack/react-query";
 import {

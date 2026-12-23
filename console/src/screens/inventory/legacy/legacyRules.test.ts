@@ -1,4 +1,4 @@
-// Luật thuần của màn Hàng hoàn đơn cũ (Task 273; mockup docs/mockups/m7/hang-hoan-don-cu.html).
+// Luật thuần của màn Hàng hoàn đơn cũ.
 import { describe, expect, it } from "vitest";
 import type { LegacyReturn } from "../../../api";
 import {

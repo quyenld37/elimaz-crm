@@ -1,4 +1,4 @@
-// Luật thuần của trình soạn bài viết (kế hoạch M1 Task 326, Q34; mockup docs/mockups/m1/san-pham-sua.html, trạng thái
+// Luật thuần của trình soạn bài viết (kế hoạch M1 Task 326, Q34, trạng thái
 // A, B, C). Bài viết là danh sách khối (paragraph, heading, list, image), không HTML. Máy chủ (article.Validate) là nơi
 // quyết định; ở đây kiểm cùng luật để chỉ ra khối sai trước khi gửi, và để tìm khối sai khi máy chủ trả invalid_article
 // (thân lỗi chỉ có mã, không nói khối nào).
@@ -13,13 +13,13 @@ export interface EditBlock {
   type: BlockType;
   /** paragraph, heading. */
   text: string;
-  /** heading: giữ cấp đã lưu; khối mới cấp 2 (mockup không có ô chọn cấp). */
+  /** heading: giữ cấp đã lưu; khối mới cấp 2. */
   level: 2 | 3;
   /** list: mỗi dòng một ý. */
   lines: string;
   /** image: "" là chưa chọn. */
   fileId: string;
-  /** image: giữ chú thích đã lưu (mockup không có ô sửa chú thích). */
+  /** image: giữ chú thích đã lưu. */
   caption: string;
 }
 
@@ -35,7 +35,7 @@ export const BLOCK_LABEL: Readonly<Record<BlockType, string>> = {
   list: "Danh sách",
   image: "Ảnh",
 };
-/** Thứ tự nút "Thêm khối" (mockup). */
+/** Thứ tự nút "Thêm khối". */
 export const BLOCK_TYPES: readonly BlockType[] = ["paragraph", "heading", "list", "image"];
 
 const NUM = new Intl.NumberFormat("vi-VN");
@@ -200,7 +200,7 @@ export function articleSummary(
   };
 }
 
-/** Bài dài hơn số khối này thì thu gọn đoạn giữa (mockup: 30 khối → hiện 1–4 và 29–30). */
+/** Bài dài hơn số khối này thì thu gọn đoạn giữa. */
 const COLLAPSE_OVER = 8;
 const HEAD = 4;
 const TAIL = 2;

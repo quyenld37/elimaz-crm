@@ -1,4 +1,4 @@
-// Luật của màn Phiếu kho (kế hoạch M1 Task 328): cộng dòng khi quét, bước số lượng, kiểm dòng, tổng, đổi sang API.
+// Luật của màn Phiếu kho: cộng dòng khi quét, bước số lượng, kiểm dòng, tổng, đổi sang API.
 import { describe, expect, it } from "vitest";
 import {
   addScanned,

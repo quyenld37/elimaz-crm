@@ -37,7 +37,7 @@ if path == root or path.startswith(root + os.sep):
 PY
 }
 
-# Mã băm của phần MÃ đã stage (không tính tài liệu, tệp task), dùng cho dấu duyệt reviewer.
+# Mã băm của phần MÃ đã stage (không tính tài liệu), dùng cho dấu duyệt reviewer.
 CODE_PATHS="internal cmd tools tests console/src migrations queries openapi spikes docker scripts/backup deploy go.mod go.sum Makefile sqlc.yaml .golangci.yml"
 # Mẫu grep -E khớp đúng CODE_PATHS (dùng ở cổng commit), sinh từ cùng danh sách để hai nơi không lệch nhau.
 code_paths_regex() { printf '%s\n' $CODE_PATHS | sed 's/\./\\./g' | awk '{printf "%s^%s(/|$)", (NR>1?"|":""), $0}'; }

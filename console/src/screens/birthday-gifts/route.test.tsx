@@ -1,4 +1,4 @@
-// Màn Quà sinh nhật tự đăng ký đúng đường, quyền, chỗ trên menu (Task 389: mỗi màn giữ test đăng ký của mình).
+// Màn Quà sinh nhật tự đăng ký đúng đường, quyền, chỗ trên menu.
 import { expect, it } from "vitest";
 import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";

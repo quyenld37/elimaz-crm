@@ -64,7 +64,7 @@ func TestRemoteWorkflow_DispatchOnlyWithInputs(t *testing.T) {
 	if strings.Contains(string(b), "secrets.") {
 		t.Error("test-remote.yml không được dùng secret")
 	}
-	// Task 499: e2e và Playwright chỉ ở job e2e, console-e2e khi inputs.e2e (TestRemoteWorkflow_E2EOnlyInE2EJobs); image
+	// Task 499: e2e chỉ ở job e2e khi inputs.e2e (TestRemoteWorkflow_E2EOnlyInE2EJobs); image
 	// chính vẫn không dựng ở đây (job e2e chạy vai trò như tiến trình trên máy).
 	for _, banned := range []string{"-tags e2e", "docker build", "make image"} {
 		if strings.Contains(string(b), banned) {
@@ -385,95 +385,6 @@ func newRepo(t *testing.T) string {
 	return dir
 }
 
-// ciLib chạy một hàm của scripts/ci/lib.sh trong dir; trả stdout đã bỏ khoảng trắng.
-func ciLib(t *testing.T, dir string, env []string, fn string) string {
-	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", "-c", `. "$1"; `+fn, "bash", filepath.Join(repoRoot(t), "scripts/ci/lib.sh"))
-	cmd.Dir = dir
-	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, "CRM_BASE_BRANCH=") || strings.HasPrefix(kv, "CRM_CI_REMOTE=") || strings.HasPrefix(kv, "CRM_GH=")
-	}), env...)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("%s: %v", fn, err)
-	}
-	return strings.TrimSpace(string(out))
-}
-
-func TestCILib_BaseBranch(t *testing.T) {
-	// Dò theo điểm tách mới nhất với HEAD. Mỗi bước: "b <nhánh>" tạo nhánh mới và chuyển sang, "c <nhánh>" chuyển sang nhánh có sẵn, "m <nhánh>" gộp
-	// --no-ff, "f <tệp>" commit một tệp. Repo bắt đầu ở main có một commit.
-	cases := []struct {
-		name  string
-		steps []string
-		env   []string
-		want  string
-	}{
-		{"nhánh tách từ m4 (m4 đi trước main): m4", []string{"b m4", "f m4.txt", "b task-1", "f t.txt"}, nil, "m4"},
-		{"CRM_BASE_BRANCH thắng dò tự động", []string{"b m4", "f m4.txt", "b task-1", "f t.txt"}, []string{"CRM_BASE_BRANCH=main"}, "main"},
-		{"không có m4: main", []string{"b task-1", "f t.txt"}, nil, "main"},
-		{
-			"m4 đi tiếp sau khi task tách (HEAD không chứa đầu m4): vẫn m4",
-			[]string{"b m4", "f m4.txt", "b task-1", "f t.txt", "c m4", "f m4b.txt", "c task-1"},
-			nil, "m4",
-		},
-		{"có m4 nhưng nhánh tách từ main, không chứa m4: main", []string{"b m4", "f m4.txt", "c main", "b task-1", "f t.txt"}, nil, "main"},
-		{
-			"m4 đã gộp vào main, task tách từ main mới hơn: main",
-			[]string{"b m4", "f m4.txt", "c main", "m m4", "f main2.txt", "b task-1", "f t.txt"},
-			nil, "main",
-		},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			dir := newRepo(t)
-			for _, st := range c.steps {
-				op, arg, _ := strings.Cut(st, " ")
-				switch op {
-				case "b":
-					git(t, dir, "checkout", "-q", "-b", arg)
-				case "c":
-					git(t, dir, "checkout", "-q", arg)
-				case "m":
-					git(t, dir, "merge", "-q", "--no-ff", "-m", "gộp "+arg, arg)
-				case "f":
-					commit(t, dir, arg)
-				}
-			}
-			if got := ciLib(t, dir, c.env, "ci_base_branch"); got != c.want {
-				t.Errorf("ci_base_branch = %q, muốn %q", got, c.want)
-			}
-		})
-	}
-}
-
-func TestCILib_Mode(t *testing.T) {
-	withOrigin := newRepo(t)
-	git(t, withOrigin, "remote", "add", "origin", "https://example.invalid/r.git")
-	noOrigin := newRepo(t)
-	cases := []struct {
-		name, dir string
-		env       []string
-		want      string
-	}{
-		{"có origin, gh dùng được: từ xa", withOrigin, []string{"CRM_GH=true"}, "remote"},
-		{"CRM_CI_REMOTE=0: ép chạy máy", withOrigin, []string{"CRM_GH=true", "CRM_CI_REMOTE=0"}, "local"},
-		{"không có origin: chạy máy", noOrigin, []string{"CRM_GH=true"}, "local"},
-		{"gh lỗi (chưa đăng nhập, không có): chạy máy", withOrigin, []string{"CRM_GH=false"}, "local"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got := ciLib(t, c.dir, c.env, "ci_mode")
-			if first, _, _ := strings.Cut(got, " "); first != c.want {
-				t.Errorf("ci_mode = %q, muốn bắt đầu bằng %q", got, c.want)
-			}
-			if c.want == "local" && !strings.Contains(got, " ") {
-				t.Errorf("chạy máy phải kèm lý do: %q", got)
-			}
-		})
-	}
-}
-
 // ---- static-gates.sh: cùng danh sách cổng với ci-task, bước có điều kiện theo phần đổi so với base
 
 func staticDry(t *testing.T, dir, base string) string {
@@ -514,6 +425,10 @@ func TestStaticGates_Steps(t *testing.T) {
 		if !strings.Contains(out, "RUN "+want) {
 			t.Errorf("đổi queries, go.mod, console thì phải chạy %q:\n%s", want, out)
 		}
+	}
+	// Task 720: test màn hình của lượt chỉ chạy test liên quan tệp đổi so với BASE (make ci vẫn chạy cả bộ).
+	if want := "RUN make console-check VITEST_ARGS=--changed=" + base; !strings.Contains(out, want) {
+		t.Errorf("console-check của lượt phải chỉ chạy test liên quan tệp đổi (%q):\n%s", want, out)
 	}
 }
 
@@ -599,7 +514,7 @@ case "$1 $2" in
     n=$(cat "$FAKE_LOG.views" 2>/dev/null || echo 0); echo $((n+1)) > "$FAKE_LOG.views"
     if [[ " $* " != *" --log-failed "* ]] && [ "$n" -lt "${FAKE_PENDING_VIEWS:-0}" ]; then echo '{"conclusion":"","url":"u","jobs":[]}'; exit 0; fi
     if [[ " $* " == *" --log-failed "* ]]; then printf 'test (2)\tgo test\t--- FAIL: TestHong (0.01s)\ntest (2)\tgo test\tok   elimaz.com.vn/crm/x 1.0s\n'
-      [ "${FAKE_PW_FAIL:-0}" = 1 ] && printf 'console-e2e\tPlaywright\t2026-11-27T01:00:00.0Z   1) [chromium] › e2e/don.spec.ts:12:3 › lên đơn ───\nconsole-e2e\tPlaywright\t2026-11-27T01:00:01.0Z   1 failed\nconsole-e2e\tPlaywright\t2026-11-27T01:00:01.0Z   40 passed (1.2m)\n'; true; else
+      else
     echo "{\"conclusion\":\"${FAKE_RESULT:-success}\",\"url\":\"https://example.invalid/run/42\",\"jobs\":[{\"name\":\"static\",\"conclusion\":\"${FAKE_RESULT:-success}\",\"startedAt\":\"2026-11-26T01:00:00Z\",\"completedAt\":\"2026-11-26T01:04:30Z\"}]}"; fi ;;
   *) echo "gh giả không biết: $*" >&2; exit 9 ;;
 esac
@@ -633,8 +548,7 @@ func (r remoteEnv) run(t *testing.T, extra []string, args ...string) (string, in
 	cmd := exec.CommandContext(t.Context(), "bash", append([]string{filepath.Join(repoRoot(t), "scripts/ci/remote-test.sh")}, args...)...)
 	cmd.Dir = r.dir
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		// TASK_FILE: ci.yml đặt sẵn cho cả job (task của worktree CI); test này tự quyết tệp task qua extra.
-		return strings.HasPrefix(kv, "CRM_CI_RUNNER=") || strings.HasPrefix(kv, "CRM_CI_POOL_") || strings.HasPrefix(kv, "TASK_FILE=")
+		return strings.HasPrefix(kv, "CRM_CI_RUNNER=") || strings.HasPrefix(kv, "CRM_CI_POOL_")
 	})
 	cmd.Env = append(append(append(env, "CRM_CI_POOL_DIR="+r.pool), r.env...), extra...)
 	out, err := cmd.CombinedOutput()
@@ -713,31 +627,6 @@ func TestRemoteTest_GreenPushesSnapshotAndCleansUp(t *testing.T) {
 	}
 	if got := git(t, r.dir, "--git-dir="+r.bare, "rev-parse", pushed[1]+"^"); got != head {
 		t.Errorf("cha của commit tạm %s, muốn HEAD %s", got, head)
-	}
-}
-
-// test-guard ở runner không có trạng thái task của worktree: remote-test.sh gửi tệp task đang chạy (task_file).
-func TestRemoteTest_TaskFileFromWorktreeState(t *testing.T) {
-	r := newRemoteEnv(t)
-	base := git(t, r.dir, "rev-parse", "HEAD")
-	commit(t, r.dir, "docs/tasks/task-7.md")
-	state := filepath.Join(git(t, r.dir, "rev-parse", "--absolute-git-dir"), "crm-task-"+"state")
-	if err := os.WriteFile(state, []byte("Task: 7\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if out, code := r.run(t, nil, "HEAD", base, r.pkgFile(t, "")); code != 0 {
-		t.Fatalf("muốn xanh, có %d:\n%s", code, out)
-	}
-	log, _ := os.ReadFile(r.log)
-	if !strings.Contains(string(log), "task_file=docs/tasks/task-7.md") {
-		t.Errorf("phải gửi task_file của task đang chạy:\n%s", log)
-	}
-	if out, _ := r.run(t, []string{"TASK_FILE=docs/tasks/task-9.md"}, "HEAD", base, r.pkgFile(t, "")); !strings.Contains(out, "XANH") {
-		t.Fatal(out)
-	}
-	log, _ = os.ReadFile(r.log)
-	if !strings.Contains(string(log), "task_file=docs/tasks/task-9.md") {
-		t.Errorf("TASK_FILE phải thắng trạng thái worktree:\n%s", log)
 	}
 }
 
@@ -830,31 +719,6 @@ func TestRemoteTest_InfraErrorExit3(t *testing.T) {
 	r.env = append(r.env, "CRM_GH=/khong/co/gh")
 	if _, code := r.run(t, nil, "HEAD", base, r.pkgFile(t, "ALL\n")); code != 3 {
 		t.Errorf("không có gh phải thoát 3, có %d", code)
-	}
-}
-
-// Bản vá ci-task (scripts/ci/ci-task-tu-xa.patch, chủ shop áp vì hook chặn agent sửa scripts/agent/) phải luôn áp được
-// lên ci-task.sh hiện tại; đã áp rồi thì bản vá ngược áp được. Gãy nghĩa là ci-task đổi sau Task 493: làm lại bản vá.
-func TestCITaskPatch_Applies(t *testing.T) {
-	const patch = "scripts/ci/ci-task-tu-xa.patch"
-	check := func(args ...string) error {
-		cmd := exec.CommandContext(t.Context(), "git", append([]string{"apply", "--check"}, args...)...)
-		cmd.Dir = "../.."
-		return cmd.Run()
-	}
-	if check(patch) != nil && check("-R", patch) != nil {
-		t.Errorf("%s không áp được lên scripts/agent/ci-task.sh (cũng chưa áp sẵn)", patch)
-	}
-	// Task 494: ci-task giữ chỗ qua bộ điều phối và luôn in một dòng CI-TASK (bên chờ dò dòng này) kể cả khi không máy
-	// nào chạy được.
-	b, err := os.ReadFile("../../" + patch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"+  python3 scripts/ci/pool.py run ", "CI-TASK ĐỎ: không máy nào chạy được", `CRM_CI_RUNNER:-mac}" != mac`} {
-		if !strings.Contains(string(b), want) {
-			t.Errorf("bản vá thiếu %q", want)
-		}
 	}
 }
 
@@ -953,8 +817,7 @@ func TestInstallTools_StampSkipsReinstall(t *testing.T) {
 	}
 }
 
-// remote-test.sh gửi đúng máy (CRM_CI_RUNNER; mặc định github; mac không phải máy từ xa → mã 2) và ghi sổ phút của
-// bộ điều phối (blacksmith ×2, ubicloud ×1).
+// remote-test.sh gửi đúng máy (CRM_CI_RUNNER; mặc định github; mac không phải máy từ xa → mã 2).
 func TestRemoteTest_RunnerAndLedger(t *testing.T) {
 	r := newRemoteEnv(t)
 	base := git(t, r.dir, "rev-parse", "HEAD")
@@ -965,18 +828,11 @@ func TestRemoteTest_RunnerAndLedger(t *testing.T) {
 	if !strings.Contains(string(log), "runner=blacksmith") {
 		t.Errorf("phải gửi runner=blacksmith:\n%s", log)
 	}
-	led, _ := os.ReadFile(filepath.Join(r.pool, "crm-runner-minutes.tsv"))
-	if !strings.Contains(string(led), "\tblacksmith\t42\t5\t10\t") {
-		t.Errorf("sổ phút phải có run 42 blacksmith 5 phút máy, 10 phút tính (4m30s làm tròn lên, ×2):\n%s", led)
-	}
 	if out, code := r.run(t, []string{"CRM_CI_RUNNER=ubicloud"}, "HEAD", base, "ALL"); code != 0 {
 		t.Fatalf("ubicloud: %d\n%s", code, out)
 	}
 	if log, _ := os.ReadFile(r.log); !strings.Contains(string(log), "runner=ubicloud") {
 		t.Errorf("phải gửi runner=ubicloud:\n%s", log)
-	}
-	if led, _ := os.ReadFile(filepath.Join(r.pool, "crm-runner-minutes.tsv")); !strings.Contains(string(led), "\tubicloud\t42\t5\t5\t") {
-		t.Errorf("sổ phút phải có run 42 ubicloud 5 phút máy, 5 phút tính (×1):\n%s", led)
 	}
 	if out, code := r.run(t, nil, "HEAD", base, "ALL"); code != 0 {
 		t.Fatalf("%d\n%s", code, out)
@@ -1123,24 +979,18 @@ func lastTitle(t *testing.T, r remoteEnv) string {
 }
 
 func TestRemoteTest_TitleByCaller(t *testing.T) {
-	taskDir := t.TempDir()
-	taskFile := filepath.Join(taskDir, "task-532.md")
-	if err := os.WriteFile(taskFile, []byte("# Task 532 — Tên lượt GitHub Actions nói rõ đang test gì\n\nx\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	long := strings.Repeat("dài", 100)
 	cases := []struct {
 		name  string
 		extra []string
 		want  string
 	}{
-		{"ci-task: số task và tên task", []string{"TASK_FILE=" + taskFile, "CRM_CI_KIND=task"}, "Task 532 · Tên lượt GitHub Actions nói rõ đang test gì · kiểm task"},
+		{"ci-task: tên worktree", []string{"CRM_CI_LABEL=ui-xem"}, "Kiểm ui-xem"},
 		{"merge-main", []string{"CRM_CI_LABEL=merge-main-262"}, "Gộp Task 262 vào main"},
 		{"integrate-main", []string{"CRM_CI_LABEL=integrate-main-137"}, "Gộp Task 137 vào main"},
 		{"e2e sau gộp", []string{"CRM_CI_LABEL=merge-main-262", "CRM_CI_E2E=1"}, "E2E sau gộp Task 262"},
 		{"e2e không có số task", []string{"CRM_CI_E2E=1"}, "E2E sau gộp"},
 		{"thử tải", []string{"CRM_CI_LOADTEST=m5:all@5m", "CRM_CI_LABEL=merge-main-219"}, "Thử tải m5:all@5m"},
-		{"không có gợi ý", nil, "test-remote"},
 		{"CRM_CI_TITLE thắng, bỏ ký tự điều khiển, cắt độ dài", []string{"CRM_CI_TITLE=A\x1b[31m\tB" + long}, ""},
 	}
 	for _, c := range cases {
@@ -1162,4 +1012,17 @@ func TestRemoteTest_TitleByCaller(t *testing.T) {
 			}
 		})
 	}
+}
+
+// outputAndCode chạy lệnh, trả đầu ra gộp và mã thoát (lỗi khác mã thoát làm test dừng).
+func outputAndCode(t *testing.T, cmd *exec.Cmd) (string, int) {
+	t.Helper()
+	out, err := cmd.CombinedOutput()
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+		return string(out), ee.ExitCode()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out), 0
 }

@@ -1,4 +1,4 @@
-// Luật thuần của màn Tồn kho (Task 572): Tồn trong kho = Tồn − Đang giao; gom các mã size-màu theo mẫu.
+// Luật thuần của màn Tồn kho: Tồn trong kho = Tồn − Đang giao; gom các mã size-màu theo mẫu.
 import { describe, expect, it } from "vitest";
 import type { Balance } from "../../api";
 import { groupByProduct, inShelf } from "./stockRules";

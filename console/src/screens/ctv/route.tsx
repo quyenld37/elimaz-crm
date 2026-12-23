@@ -1,14 +1,7 @@
 // Bộ màn CTV (chương trình cộng tác viên): danh sách, hồ sơ, quy tắc, cài đặt, sổ, kỳ chi, báo cáo. Tự đăng ký
 // (quy ước src/app/loadScreens.ts). Mọi màn đọc cần affiliate.read; nút ghi hiện theo quyền riêng của từng việc.
+import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { CtvList } from "./CtvList";
-import { CtvProfile } from "./CtvProfile";
-import { LedgerPage } from "./LedgerPage";
-import { PayoutRunPage } from "./PayoutRunPage";
-import { PayoutRunsPage } from "./PayoutRunsPage";
-import { ReportPage } from "./ReportPage";
-import { RulesPage } from "./RulesPage";
-import { SettingsPage } from "./SettingsPage";
 
 export const screens: readonly ScreenRoute[] = [
   {
@@ -18,7 +11,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "affiliate.read",
     order: 10,
     also: ["/ctv/:id"],
-    element: <CtvList />,
+    element: <DangLamLai />,
   },
   {
     path: "/ctv/so",
@@ -26,7 +19,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "CTV",
     permission: "affiliate.read",
     order: 20,
-    element: <LedgerPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/ctv/ky-chi",
@@ -35,7 +28,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "affiliate.read",
     order: 30,
     also: ["/ctv/ky-chi/:id"],
-    element: <PayoutRunsPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/ctv/quy-tac",
@@ -43,7 +36,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "CTV",
     permission: "affiliate.read",
     order: 40,
-    element: <RulesPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/ctv/bao-cao",
@@ -51,7 +44,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "CTV",
     permission: "affiliate.read",
     order: 50,
-    element: <ReportPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/ctv/cai-dat",
@@ -59,7 +52,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "CTV",
     permission: "affiliate.read",
     order: 60,
-    element: <SettingsPage />,
+    element: <DangLamLai />,
   },
   // Trang con ẩn, order lớn: đứng sau các đường cố định để "so", "ky-chi"… không bị đọc thành :id.
   {
@@ -69,7 +62,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "affiliate.read",
     hidden: true,
     order: 900,
-    element: <PayoutRunPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/ctv/:id",
@@ -78,6 +71,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "affiliate.read",
     hidden: true,
     order: 910,
-    element: <CtvProfile />,
+    element: <DangLamLai />,
   },
 ];

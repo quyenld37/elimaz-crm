@@ -1,0 +1,147 @@
+# Đơn hàng: luồng của CRM Nhanh
+
+Chụp từ Nhanh ngày 22/12/2026 (chỉ xem) và từ các lần khảo sát trước. Đọc tệp này trước khi làm màn Đơn hàng, không mở
+lại Nhanh; thiếu đúng chỗ nào mới xem chỗ đó rồi ghi thêm vào đây. Không ghi dữ liệu khách thật.
+
+## Danh sách
+
+- **Tab:** Tất cả, Xác nhận thanh toán, Xác nhận, In & đóng gói, Đang chuyển, Cần xử lý, Thanh toán, Khiếu nại, GH1P
+  (giao một phần).
+- **Tab con:** In & đóng gói = In vận đơn, Đóng gói, Đơn đã đóng gói. Cần xử lý = Cần xử lý, HVC hủy đơn, Vượt cân, Xác
+  nhận hoàn, Chuyển chậm, Hết hàng, Đơn đặt trước.
+- **Bộ lọc hiện sẵn:** Ngày tạo, Cửa hàng, ID, Trạng thái, Khách hàng, Sản phẩm, Hãng vận chuyển, Mã vận đơn. Có sao "hay
+  dùng": Cửa hàng, Người tạo, Nguồn đơn hàng. Còn khoảng 40 ô nữa trong "Tất cả bộ lọc".
+- **Cột:** ID + giờ + cửa hàng, Khách (SĐT, tên, xã/tỉnh), Sản phẩm, Giá (kèm số giảm), SL, Hãng, Tiền thu, Ghi chú, Trạng
+  thái (bấm vào là menu đổi trạng thái). 50 đơn một trang.
+- **Thêm mới:** Nhập từ file, Nhập trạng thái từ file.
+- **Sửa hàng loạt:** hãng vận chuyển, gắn/gỡ nhãn, nhân viên đóng gói, nhân viên bán hàng, cập nhật trạng thái từ HVC.
+- **Thao tác:** Đổi trạng thái, Đổi kho hàng, Gộp đơn, Tách đơn Mega Live, Xuất dữ liệu, Gửi đơn sang hãng, Thêm vào biên
+  bản bàn giao, Xóa, Thêm đối soát đơn tự vận chuyển.
+- **In đơn:** phiếu gửi A4/A5, 4 phiếu 1 trang A4, K80, In nhãn.
+
+## Dòng của danh sách
+
+Mỗi sản phẩm một dòng riêng trong đơn: mã + tên - màu - size, giá, số giảm (cam, dưới giá), SL. Cột chung cả đơn: ID, giờ,
+cửa hàng, icon nguồn; SĐT (menu: Lọc đơn của khách, Tạo đơn cho khách, Gọi điện), tên, xã/tỉnh; hãng + mã vận đơn; tổng
+giảm + tiền thu; ghi chú; nút trạng thái có menu.
+
+## Menu ở nút trạng thái (đọc từ Nhanh 22/12/2026)
+
+| Trạng thái | Menu |
+|---|---|
+| Chờ xác nhận, Đã xác nhận | Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Hóa đơn bán lẻ, Hóa đơn bán sỉ, Sửa, Xóa, Tạo phiếu trả hàng |
+| Chờ thu gom, Đang chuyển | Tạo phiếu trả hàng, Báo hãng vận chuyển hủy đơn |
+| Thất bại, Đang hoàn | Tạo phiếu trả hàng, Khiếu nại |
+| Xác nhận hoàn, Đã hoàn | Tạo phiếu trả hàng |
+| Thành công | Tạo phiếu trả hàng, Đã đối soát đơn hàng |
+| Khách hủy (chưa gửi hãng) | Xác nhận đơn hàng, Gửi sang hãng, Sửa, Xóa, Tạo phiếu trả hàng |
+| Hệ thống hủy | Gửi sang hãng, Sửa, Xóa, Tạo phiếu trả hàng |
+
+Thêm ở mọi trạng thái: Copy đơn hàng, Hóa đơn điện tử nháp, Phát hành hóa đơn điện tử; phần lớn có Tạo link thanh toán.
+Chưa thấy đơn ở Mới, Đang xác nhận, Hết hàng, HVC hủy, Đang/Đã đóng gói nên chưa đọc được menu của chúng.
+
+## Chi tiết đơn: popup trên danh sách, có tab
+
+Tab theo trạng thái: chưa gửi hãng = Thông tin, Xác nhận, In & đóng gói, Gửi vận chuyển, API. Đang chuyển = Thông tin, Lịch
+trình, In & đóng gói, Thanh toán, API. Đang hoàn = Thông tin, In & đóng gói, Thanh toán, API. Góc phải: In đơn, Thao tác.
+
+- **In đơn:** phiếu gửi A4/A5, 4 phiếu 1 trang A4, K80, In nhãn.
+- **Thao tác:** Sửa, Xóa, Đổi trạng thái | Đổi kho hàng, Copy đơn hàng, Gửi lại Email, Trả lại (Đơn hàng), Trả lại (Tại
+  quầy) | Hóa đơn bán lẻ, bán sỉ, Gửi trạng thái cho Open API, Hóa đơn điện tử nháp, Phát hành hóa đơn điện tử.
+- **Thông tin, trái:** Khách hàng (thanh số đơn thành công/hoàn/khác, nguồn, tên, SĐT + nhà mạng, địa chỉ, xã/tỉnh, ghi chú
+  nội bộ); Sản phẩm (#, tên, SL, giá bán + giảm, tổng); Hãng (cho xem hàng, giờ, tài khoản, mã vận đơn, mã chia, dịch vụ,
+  khai giá, gửi tại bưu cục, cân nặng, phí vận chuyển, phí khi từ chối nhận); File đính kèm.
+- **Thông tin, phải:** Nhãn; Thanh toán (phí ship báo khách, chiết khấu, thu người nhận, trả/thu người gửi, nút Tạo link,
+  COD); Thông tin (cửa hàng, kênh + Xem hội thoại, loại đơn, NV đóng gói, người tạo + giờ); Lịch trình.
+- **Xác nhận:** chính là form sửa đơn (dưới).
+- **In & đóng gói** (từ trên xuống): **Ghi chú nội bộ**; **In phiếu gửi**: câu "Đơn sẽ chuyển trạng thái thành Đang đóng gói",
+  4 nút Khổ A4 | A5, Khổ 80mm, In 4 phiếu gửi 1 trang A4, In nhãn, rồi Lý do không nhặt được hàng + Lưu; **Thống kê trạng thái
+  đơn hàng của khách**: thanh số đơn, bảng Sản phẩm, ĐVT, khối lượng, Giá bán, IMEI, VAT, SL, giảm, Thành tiền, Mô tả, dòng
+  Tổng; **Đổi kho hàng**: Kho, Đang xử lý, tồn từng sản phẩm. Không có khung xem trước. Đơn Thành công, Đang hoàn, Đã hoàn
+  không mở được tab này.
+- **Gửi vận chuyển, trái:** tiền hàng, khối lượng, tổng cước, phí ship báo khách, Lấy theo phí HVC, thu người nhận, thanh toán cho
+  người gửi. **Phải:** mã khuyến mại, giao một phần, dễ vỡ, gộp kiện, thu phí khi từ chối, KL và kích thước, bảng giá hãng, nút
+  "Gửi hãng vận chuyển".
+- **Lịch trình:** người thao tác + giờ, hành động, trạng thái trước → sau.
+- **API:** nội dung, AppName, loại, ngày. Chưa xem tab Thanh toán.
+
+## Form thêm, sửa đơn (thứ tự khối của Nhanh)
+
+1. **Khách hàng** (tab Xuất hóa đơn): thanh số đơn, cấp độ; tên, địa chỉ, SĐT, xã/tỉnh, Ghi chú khách hàng (để in), Ghi chú CSKH.
+2. **Sản phẩm** (tab Quà tặng): Xem tồn, Giá bán lẻ/sỉ, kho, tìm (F3), combo, thêm, quét mã. Cột: sản phẩm + ghi chú, KL, giá bán,
+   VAT, SL, tồn (T), tiền hàng, chiết khấu %/đ, đơn giá sau CK, thành tiền, thanh toán.
+3. **Vận chuyển:** Tự vận chuyển, Ngày giao hàng, mã khuyến mại, phí ship báo khách, Lấy theo phí HVC, Giao một phần, Dễ vỡ,
+   Khai giá, Gộp kiện, Thu phí khi từ chối, KL và kích thước, tùy chọn BEST/VIETTEL, **bảng giá hãng để chọn hãng ngay lúc lên đơn**.
+4. **Đơn hàng:** nguồn, nhãn, nhân viên bán hàng, loại đơn. **Thanh toán:** chiết khấu %/đ, đặt cọc, chuyển khoản, quẹt thẻ.
+   **Đơn hàng gần đây** của khách: ID, ngày, tổng thu, trạng thái.
+5. **Thanh dưới:** trạng thái đơn, Thu khách, Trả shop, Lưu, Lưu và in, lịch sử.
+
+## Luồng nhân viên đang chạy thật
+
+Tạo đơn (Đã xác nhận) → **Gửi đơn sang HVC → In đơn hàng** ngay sau đó → Chờ thu gom → HVC nhận hàng: Đang chuyển → Thành công, hoặc
+Thất bại → Đang hoàn → Đã hoàn. Thấy ở lịch sử 2 đơn (22/12); lúc xem, tab con Đóng gói và Đơn đã đóng gói đều 0 đơn, nên bước
+"Đang đóng gói" gần như không dùng.
+
+## Trả hàng (Kênh bán → Trả hàng)
+
+Dùng khi khách đã nhận hàng, trả tiền rồi mới trả. Từ 1/12 đến 22/12/2026 shop có 215 phiếu; 4 phiếu mở xem đều có đơn gốc Thành công.
+
+- **Danh sách:** lọc ID hóa đơn, kho, sản phẩm, thời gian, khách. Cột: người tạo + giờ, ID, khách, sản phẩm, giá bán, SL, VAT, chiết khấu, trả lại, phí trả hàng, tổng tiền, ghi chú "(Trả từ đơn …)" + ID
+  đơn trả. Nút: Tìm hóa đơn, Thêm mới, Thao tác (xuất dữ liệu, hóa đơn điện tử). Menu dòng: In, Sửa, Xóa.
+- **Form thêm:** sản phẩm trả lại (giá, SL, thành tiền, chiết khấu, tổng); sản phẩm mua mới; khách hàng; bên phải: tổng tiền trả hàng, phí trả hàng, ghi chú, cần trả khách, tiền mặt/chuyển khoản/quẹt thẻ, còn thiếu, loại
+  phiếu (bán lẻ, bán sỉ), Lưu.
+- Mỗi phiếu sinh thêm một "đơn" trạng thái Thành công, tiền âm, ghi "Trả từ đơn …". Tiền ship không hoàn trong ví dụ đã xem.
+
+## Mẫu in (Cài đặt → Mẫu in)
+
+Soạn mẫu bằng từ khóa dạng `{__TEN_KHACH__}`, có bản xem trước, số bản in, lịch sử. Bốn kiểu in của đơn đều lấy từ đây: Phiếu gửi A4/A5 (chọn được theo hãng), K80, 4 phiếu 1 trang A4, In nhãn 105 x 60 mm.
+
+Phiếu gửi A4/A5 chọn được mẫu theo hãng. **Mẫu của SPX** ("Shopee Express") khác mẫu chung: có mã chia, mã khu vực, dòng "ĐƠN NGOÀI SÀN", mã QR vận đơn, mã chia trả hàng, và tiền thu ghi "XEM TRÊN ỨNG DỤNG TÀI
+XẾ" thay vì số tiền. Đơn SPX đã xem có đủ 4 kiểu in như mọi đơn, không có mục nào là nhãn riêng của SPX.
+
+## Gửi vận chuyển, In, Lịch trình (đọc từ Nhanh 23/12/2026)
+
+- **Gửi vận chuyển.** Trái "Đơn hàng": Tiền hàng, Khối lượng, Tổng cước, tích "Lấy theo phí HVC", ô "Phí ship báo khách", Thu
+  người nhận, Thanh toán cho người gửi. Phải "Bảng giá vận chuyển": Mã khuyến mại, Giao hàng một phần, Hàng dễ vỡ, Gộp kiện,
+  "Thu phí khi khách từ chối nhận hàng" + số tiền (30.000), khối lượng, dài, rộng, cao, bảng hãng để chọn.
+- Khi mở đơn, Nhanh điền sẵn: Thu phí khi từ chối bật 30.000; khối lượng 100 g, 30 x 20 x 10 cm.
+- **Mở tab Xác nhận của đơn "Mới" là đơn sang "Đang xác nhận" ngay,** chưa cần Lưu; lịch trình ghi "Xác nhận: Mới → Đang xác
+  nhận" với tên người mở. Vì vậy khi xem Nhanh không mở tab này ở đơn Mới.
+- **Đơn "Mới" gửi hãng thẳng được** từ menu trạng thái, không phải xác nhận trước.
+- Khối Đơn hàng: Nguồn đơn hàng (có nút thêm nguồn), Nhãn, Nhân viên bán hàng, loại đơn. Thanh dưới: Trạng thái đơn hàng + ô Lý do.
+- **Xác nhận** có cùng khối tùy chọn đó, thêm Tự vận chuyển, Ngày giao hàng, Khai giá. Cuối màn: Thu khách, Trả shop.
+- **In & đóng gói:** chọn 1 trong 4 kiểu in; in xong đơn sang Đang đóng gói, kể cả đơn Mới chưa gửi hãng. **Không có nút gửi hãng, không
+  cảnh báo thiếu mã vận đơn.** Mã vận đơn SPX chỉ có sau khi gửi hãng, nên thứ tự
+  thật là gửi hãng rồi in; mã nằm trên phiếu dạng mã vạch để shipper quét.
+- **Lịch trình:** bảng ID, Người thao tác (tên + giờ), Hành động, Trạng thái (trước → sau), mới nhất trước, hiện hết. Khối bên
+  phải tab Thông tin cũng hiện hết, có "Sao chép liên kết".
+- **Trang hành trình** (biểu tượng mở ở đầu khối Lịch trình, mở trang mới; "Sao chép liên kết" chép link trang này). Từ trên xuống: địa chỉ nhận
+  hàng (SĐT che giữa), sản phẩm, tổng tiền hàng, chiết khấu, phí vận chuyển, tổng thanh toán, Vận chuyển (logo hãng, các chặng nối bằng đường kẻ dọc,
+  mới nhất trước: "9 giờ trước", giờ, "Đơn hàng đã đến kho …").
+
+## Các màn phụ trong menu Đơn hàng (đọc từ Nhanh 23/12/2026, chỉ xem)
+
+- **Đơn trùng.** Lọc: Ngày (mặc định 3 ngày gần nhất), Khách hàng, Kho hàng, Trạng thái, Kênh bán. Nút Xuất dữ liệu. Mỗi **khách** một dòng: Tên
+  khách, Điện thoại, Địa chỉ, Tổng đơn. Bấm số điện thoại hoặc Tổng đơn → mở danh sách đơn, lọc sẵn khách đó và khoảng ngày đó. Không
+  có nút xử lý trùng.
+- **Đóng gói** (quét mã). Trái, từ trên xuống: **Quét mã vạch** (Kho hàng; chọn "ID đơn hàng / Mã vận đơn" hoặc "ID đơn sàn / Mã vận đơn sàn";
+  ô mã đơn; ô Sản phẩm; bảng Sản phẩm, Số lượng đặt, Đã nhặt hàng, dòng Tổng số cần lấy); **Đơn đã đóng gói** (Đơn hàng, Hãng vận
+  chuyển, Khách hàng, Sản phẩm; nút In đơn); **Cho vào biên bản bàn giao** (Chọn biên bản, Lưu). Phải: hướng dẫn. Quét đơn → quét từng
+  sản phẩm → đủ số lượng thì đơn tự sang **Đã đóng gói**, hoặc bấm "Xác nhận đã đóng gói". Có âm thanh báo lỗi và báo xong.
+- **Biên bản bàn giao.** Tab: Biên bản bàn giao, Đơn hàng đã bàn giao, Sản phẩm đã bàn giao. Lọc: Ngày, Cửa hàng, Hãng, ID, Người tạo, ID đơn hàng,
+  Ghi chú, Loại, Kiểu. Cột: ID + hãng, Cửa hàng, Loại ("Gửi HVC chuyển đi"), SLSP, Số đơn, Đơn đã gửi HVC, chưa lấy, đang chuyển, hủy, thành
+  công, hoàn, ghi chú, người tạo, tệp. Menu dòng: Thêm đơn hàng vào biên bản, Gửi biên bản sang HVC, In bảng tổng hợp sản phẩm, In rút
+  gọn, In đầy đủ, In danh sách mã vận đơn, Xóa. **Biên bản mới nhất của shop là 31/03, hãng Best.** Chưa mở form Thêm mới.
+- **Đơn chờ gửi vận chuyển.** Đơn gửi hãng bị lỗi (không kết nối được, thiếu thông tin, địa chỉ bị hạn chế). Tab: Cần gửi lại, Chờ xác thực kho, Đã huỷ.
+  Lọc: Kho hàng, Hãng, ID đơn hàng. Cột: ID đơn hàng, Khách hàng, Hãng vận chuyển, Tags, Trạng thái, **Lỗi**. Thao tác: Gửi lại, Gắn tag, Đổi trạng
+  thái, In, Xóa. Lúc xem: 0 đơn.
+- **Khiếu nại** (là tab trong danh sách đơn). Tab con: Tất cả, Mới, Đang xử lý, Đã xử lý chờ kết quả, Xử lý thành công, Xử lý thất bại, Cần kiểm soát.
+  Lọc: ID, Ngày tạo, Thời gian xử lý, Hãng, Trạng thái, Trạng thái khiếu nại, Người tạo khiếu nại, Người tạo, Lý do khiếu nại. Cột: người tạo + giờ, Mã đơn
+  hàng, Hãng, TT đơn hàng, Lý do, Khiếu nại, Trả lời, Trạng thái khiếu nại, tệp. Nút: Import khiếu nại từ Excel, Xem thông tin vận chuyển. **Người
+  trả lời là Nhanh**, vì đơn gửi hãng qua Nhanh. 22 khiếu nại, mới nhất 08/04, hãng Best. Chưa mở form tạo khiếu nại.
+- **Đối soát.** Tab: POS Đơn tự kết nối (Thêm mới, Xuất dữ liệu; cột ID, Ngày thanh toán, Số đơn hàng, Phí vận chuyển, Hãng, Số tiền, Ghi chú, Người tạo), POS Đơn gửi
+  qua Nhanh (tab con Đã thanh toán, Đơn hàng đã thanh toán, Nợ cước), Sàn TMĐT. Lúc xem: không có dữ liệu ở hai tab POS.
+- **Xác nhận thanh toán.** Tab con: Tất cả thanh toán, Chờ thanh toán, Đã thanh toán. Lọc: Cửa hàng, Ngày tạo, Số tiền, Mã (nội dung) giao dịch, ID đơn hàng, Loại
+  giao dịch, Ngân hàng, Số tài khoản. Cột: ID đơn hàng, Khách chuyển khoản, Mã giao dịch, Số tài khoản, Ngày giao dịch, Cửa hàng, Nội dung giao dịch, Người
+  xác nhận. Nút: Tải giao dịch, Xuất dữ liệu. Lúc xem: 0 dòng.
+- **Lịch sử sửa xóa.** Lọc: Kênh bán, ID đơn hàng, Ngày, Khách hàng, Thao tác, Người thao tác. Cột: ID đơn hàng, Người thao tác, Hành động, Khách hàng, Trạng thái.

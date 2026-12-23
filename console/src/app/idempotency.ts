@@ -1,4 +1,4 @@
-// Đường ghi duy nhất của màn hình (kế hoạch M1 Task 48; ADR-41 khóa chống trùng, ADR-46 retry_later; luật console 4).
+// Đường ghi duy nhất của màn hình.
 //
 // - Khóa `Idempotency-Key` sinh khi người dùng bắt đầu thao tác (lần gọi run), giữ nguyên cho mọi lần tự gửi lại.
 // - 503 retry_later: chờ Retry-After (giây; thiếu, sai → 1 s; tối đa 10 s) rồi gửi lại cùng khóa, tối đa 3 lần; vẫn

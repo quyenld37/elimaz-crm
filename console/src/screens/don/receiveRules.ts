@@ -1,4 +1,4 @@
-// Quy tắc nhận hàng trả/hoàn theo món (mockup docs/mockups/m3/kho.html trạng thái D, E; HV26; kế hoạch M3 Task 136):
+// Quy tắc nhận hàng trả/hoàn theo món:
 // mỗi dòng ba số Tốt / Hỏng / Thiếu, tổng phải bằng số trên dòng phiếu mới gửi được. Máy chủ kiểm lại (422
 // qty_mismatch); hàm ở đây chỉ để khóa nút và nói rõ còn thiếu gì.
 import type { ReceiveReturnRequest, Return } from "../../api";
@@ -71,7 +71,7 @@ export function checkReceive(
   let message: string | null = null;
   if (invalid.length > 0) message = `Chỉ nhập số nguyên không âm (${invalid.join(", ")}).`;
   else if (over.length > 0) message = `Tổng vượt số trên phiếu (${over.join(", ")}).`;
-  else if (shortQty > 0) message = `Còn thiếu ${String(shortQty)} món chưa phân loại (${short.join(", ")}).`;
+  else if (shortQty > 0) message = `Còn thiếu ${String(shortQty)} sản phẩm chưa phân loại (${short.join(", ")}).`;
   return { ok: message === null && ret.items.length > 0, message, badLines: bad, totals };
 }
 
@@ -91,13 +91,13 @@ export const fromCarrier = (ret: Return) => ret.kind === "carrier_return" || ret
 /** Các câu "nhận xong thì…" theo tổng ba số (chỉ dòng có số > 0). */
 export function receiveEffects(ret: Return, totals: Readonly<Record<QtyKey, number>>): string[] {
   const out: string[] = [];
-  if (totals.sellable > 0) out.push(`${String(totals.sellable)} món tốt về "có thể bán"`);
-  if (totals.damaged > 0) out.push(`${String(totals.damaged)} món hỏng vào "lỗi"`);
+  if (totals.sellable > 0) out.push(`${String(totals.sellable)} sản phẩm tốt về "có thể bán"`);
+  if (totals.damaged > 0) out.push(`${String(totals.damaged)} sản phẩm hỏng vào "lỗi"`);
   if (totals.missing > 0) {
     out.push(
       fromCarrier(ret)
-        ? `${String(totals.missing)} món thiếu ghi thất lạc (trừ tồn) và vào "Cần xem" để khiếu nại hãng`
-        : `${String(totals.missing)} món thiếu không nhập kho, không hoàn tiền`,
+        ? `${String(totals.missing)} sản phẩm thiếu ghi thất lạc (trừ tồn) và vào "Cần xem" để khiếu nại hãng`
+        : `${String(totals.missing)} sản phẩm thiếu không nhập kho, không hoàn tiền`,
     );
   }
   return out;

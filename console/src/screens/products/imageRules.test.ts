@@ -1,4 +1,4 @@
-// Luật thuần của khối Ảnh (Task 325; mockup docs/mockups/m1/san-pham-sua.html, trạng thái E).
+// Luật thuần của khối Ảnh.
 import { describe, expect, it } from "vitest";
 import { ApiError, NetworkError, TEXT_NETWORK } from "../../app/errors";
 import { colorChoices, moveTo, rejectText, replaceOrder, uploadErrorText } from "./imageRules";

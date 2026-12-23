@@ -1,0 +1,73 @@
+import { expect, it } from "vitest";
+import type { TimelineItem } from "../../api";
+import { historyRows } from "./timelineRules";
+
+const at = "2026-12-22T01:00:00Z";
+const e = (
+  kind: string,
+  summary?: Record<string, string>,
+  note?: string,
+  actorType: TimelineItem["actorType"] = "staff",
+): TimelineItem => ({
+  at,
+  kind,
+  refId: "1",
+  actorType,
+  ...(summary === undefined ? {} : { summary }),
+  ...(note === undefined ? {} : { note }),
+});
+const one = (...a: Parameters<typeof e>) => historyRows([e(...a)])[0];
+
+it("lịch trình đơn: tạo, đổi trạng thái, chờ, sửa, ghi chú; loại lạ bỏ qua", () => {
+  expect(one("status", { to: "new" })).toMatchObject({ action: "Tạo đơn hàng", change: "Mới" });
+  expect(one("status", { from: "new", to: "confirmed" })).toMatchObject({
+    action: "Đổi trạng thái",
+    change: "Mới → Đã xác nhận",
+  });
+  expect(one("status", { from: "new", to: "new", toPending: "out_of_stock" })?.change).toBe("Chờ: Hết hàng");
+  expect(one("status", { from: "new", to: "new" })?.change).toBe("Hết chờ");
+  expect(one("status", { from: "new", to: "cancelled", reason: "duplicate" })?.detail).toBe("Đơn trùng");
+  expect(one("edit", { shipAddress: "x", couponCode: "y" })?.change).toBe("Mã giảm giá, Địa chỉ giao");
+  expect(one("note", undefined, "Gọi lại chiều")).toMatchObject({ action: "Ghi chú", change: "Gọi lại chiều" });
+  expect(one("return", { code: "TH1", kind: "customer_return", status: "restocked", step: "received" })).toMatchObject({
+    action: "Nhận hàng phiếu TH1",
+    change: "Đã nhập kho",
+    detail: "Khách trả",
+  });
+  expect(one("payment", { method: "cash", amount: "50000" })?.change).toBe("50.000đ");
+  expect(one("la-hoac")).toBeUndefined();
+});
+
+it("vận đơn: đủ các lần hãng báo, trạng thái trước lấy từ cùng vận đơn, tin đến muộn không tính là trạng thái trước", () => {
+  const ship = (status: string, more: Record<string, string> = {}, by: TimelineItem["actorType"] = "carrier") =>
+    e("shipment", { shipmentCode: "E1", status, ...more }, undefined, by);
+  // Máy chủ trả mới nhất trước.
+  const rows = historyRows([
+    ship("delivered"),
+    ship("awaiting_pickup", { ignoredReason: "older" }),
+    ship("shipping"),
+    ship("cancelled", { shipmentCode: "E0" }),
+    ship("awaiting_pickup", {}, "staff"),
+  ]);
+  expect(rows.map((r) => [r.action, r.change])).toEqual([
+    ["HVC cập nhật trạng thái", "Đang chuyển → Thành công"],
+    ["HVC cập nhật trạng thái", "Đang chuyển → Chờ thu gom"],
+    ["HVC cập nhật trạng thái", "Chờ thu gom → Đang chuyển"],
+    ["HVC cập nhật trạng thái", "Đã hủy"],
+    ["Gửi đơn sang HVC", "Chờ thu gom"],
+  ]);
+  expect(rows[1]?.detail).toBe("Bỏ qua: cũ hơn trạng thái hiện tại");
+  expect(rows[0]?.who).toBe("HVC");
+  expect(rows[0]?.detail).toBe("Vận đơn E1");
+});
+
+it("nhận đơn Mới ghi là sang Đang xác nhận; đổi nhân viên lần sau hay lúc đã xác nhận là sửa đơn", () => {
+  const care = e("edit", { careBy: "x" });
+  // Mới nhất trước.
+  expect(historyRows([care, care, e("status", { to: "new" })]).map((r) => r.change)).toEqual([
+    "Nhân viên bán hàng",
+    "Mới → Đang xác nhận",
+    "Mới",
+  ]);
+  expect(historyRows([care, e("status", { from: "new", to: "confirmed" })])[0]?.action).toBe("Sửa đơn hàng");
+});

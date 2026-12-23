@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useReport (Task 239, M6-16; Interfaces và Step 1 của kế hoạch): GET báo cáo; trả run_in_background thì tự tạo ĐÚNG MỘT
+// useReport: GET báo cáo; trả run_in_background thì tự tạo ĐÚNG MỘT
 // lần chạy nền (POST …/runs, có Idempotency-Key), nghe báo hiệu report.run_finished của đúng lần chạy đó rồi hiện kết
 // quả như xem tại chỗ; mạng lỗi rồi thử lại dùng cùng khóa; 503 retry_later hiện câu bận.
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";

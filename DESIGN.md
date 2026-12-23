@@ -1,360 +1,149 @@
----
-name: ELIMAZ CRM console
-description: Màn làm việc của nhân viên ELIMAZ: đơn, chat, kho, giao hàng, tiền. Sáng, gọn, một màu nhấn Chàm; màu trạng thái giữ nghĩa.
-colors:
-  paper: "#ffffff"
-  accent: "#4f46e5"
-  accent-deep: "#4338ca"
-  accent-soft: "#eef0ff"
-  surface: "#f5f6f8"
-  surface-strong: "#eceef2"
-  rule: "#e5e7eb"
-  edge: "#858c99"
-  ink: "#1f2937"
-  title: "#111827"
-  label: "#4b5563"
-  muted: "#646b78"
-  buy: "#c0392b"
-  danger-text: "#a8321f"
-  danger-soft: "#fbebe7"
-  warn: "#b07800"
-  warn-text: "#8a5a00"
-  warn-soft: "#fbf1dc"
-  success: "#3e6252"
-  success-soft: "#eaf2ed"
-typography:
-  page-title:
-    fontFamily: "Mulish, Arial, sans-serif"
-    fontSize: "24px"
-    fontWeight: 800
-    lineHeight: 1.25
-  section-title:
-    fontFamily: "Mulish, Arial, sans-serif"
-    fontSize: "16px"
-    fontWeight: 700
-    lineHeight: 1.4
-  body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
-    fontSize: "14px"
-    fontWeight: 400
-    lineHeight: 1.5
-  small:
-    fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
-    fontSize: "13px"
-    fontWeight: 400
-    lineHeight: 1.45
-  label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
-    fontSize: "12px"
-    fontWeight: 600
-    lineHeight: 1.4
-  stat:
-    fontFamily: "Mulish, Arial, sans-serif"
-    fontSize: "24px"
-    fontWeight: 800
-    lineHeight: 1.15
-rounded:
-  r: "8px"
-  box: "12px"
-  card: "16px"
-  pill: "999px"
-spacing:
-  xs: "4px"
-  sm: "8px"
-  ms: "12px"
-  md: "16px"
-  lg: "24px"
-  xl: "40px"
-components:
-  button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.r}"
-    height: "40px"
-    padding: "0 16px"
-  button-secondary:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.r}"
-    height: "40px"
-    padding: "0 16px"
-  input:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.r}"
-    height: "40px"
-    padding: "0 12px"
-  chip-new:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    padding: "0 10px"
-  chip-current:
-    backgroundColor: "{colors.surface-strong}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    padding: "0 10px"
-  chip-attention:
-    backgroundColor: "{colors.warn-soft}"
-    textColor: "{colors.warn-text}"
-    rounded: "{rounded.pill}"
-    padding: "0 10px"
-  chip-danger:
-    backgroundColor: "{colors.danger-soft}"
-    textColor: "{colors.danger-text}"
-    rounded: "{rounded.pill}"
-    padding: "0 10px"
-  chip-success:
-    backgroundColor: "{colors.success-soft}"
-    textColor: "{colors.success}"
-    rounded: "{rounded.pill}"
-    padding: "0 10px"
-  chip-off:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    padding: "0 10px"
-  card:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.box}"
-    padding: "20px"
----
+# DESIGN.md: giao diện CRM ELIMAZ
 
-# Design System: ELIMAZ CRM console
+Đích đến: **đẹp, hiện đại, nhanh, dễ dùng**. Tệp này chỉ giữ điều ảnh hưởng tới ba thứ đó. Chỗ nào không ghi thì người
+làm tự chọn cách đơn giản và đẹp nhất. Mẫu nhìn được: màn Đơn hàng (`console/src/screens/don/`). Biến màu, cỡ chữ:
+`console/src/shared/khung/theme.css`, chỗ duy nhất có mã màu.
 
-Bản 2, 12/12/2026 (Task 683): chủ shop chốt CRM **không cần giống web**, ưu tiên đẹp và dễ dùng; chọn Kiểu 1 "Sáng
-gọn" + màu nhấn Chàm #4f46e5 (mockup `docs/mockups/ux-1212/`, `kieu-1.css` + `mau-cham.css`). Bản 1 (03/12) theo họ màu nâu be
-của web; phần bố cục, khoảng cách, bảng, chip của bản 1 giữ nguyên.
+## Xem và kiểm màn
 
-Tệp này áp cho `console/` (màn nhân viên). Website có hệ thống riêng (`apps/storefront-giftstatus/DESIGN.md`); CRM chỉ
-giữ chữ ELIMAZ (Playfair Display) làm dấu thương hiệu.
+- Chạy với dữ liệu giả: `cd console && npm run dev:gia` (cổng 5163).
+- Thử tên dài, danh sách trống, lỗi. Chưa đẹp thì sửa tiếp, chưa gửi.
+- Không cần test giao diện. Chỉ viết test cho phần tính toán và gửi dữ liệu (tiền, đơn, tồn).
 
-## Overview
+## 1. Màu: bộ 2 "Xanh dương trong"
 
-**Creative North Star: "Bàn đóng gói gọn gàng"**
+Đặt tên theo việc, không theo màu. Code chỉ dùng tên ở cột trái (lớp Tailwind `bg-<tên>`, `text-<tên>`, `border-<tên>`).
 
-Nhân viên mở CRM cả ngày để xử lý việc: xác nhận đơn, trả lời khách, đóng hàng, đối soát tiền. Màn phải giống một
-bàn làm việc ngăn nắp: mọi thứ có chỗ cố định, cái cần làm ngay nổi lên, cái đã xong lùi xuống. Nền trắng, chữ mực, đường kẻ nhạt; màu chỉ xuất hiện khi nó báo một trạng thái hoặc chỉ chỗ đang làm (Chàm). Không trang trí.
+| Tên (biến CSS) | Mã | Dùng cho |
+|---|---|---|
+| `primary` | #2563EB | Nút đặc, số đếm cần chú ý, thẻ đang chọn, viền ô đang gõ |
+| `primary-strong` | #1D4ED8 | Chữ bấm được (mã đơn, SĐT, liên kết), mục menu đang chọn |
+| `primary-soft` | #EFF6FF | Nền dòng đã tích, nền mục menu đang chọn |
+| `page` | #F8FAFC | Nền trang, sau các khối |
+| `background`, `card` | #FFFFFF | Khối, bảng, form, menu |
+| `muted` | #F1F5F9 | Nền phụ: tiêu đề bảng, chip lọc, ô chỉ đọc |
+| `border` | #E2E8F0 | Đường kẻ bảng, viền khối |
+| `input` | #CBD5E1 | Viền ô nhập, ô chọn, ô tích |
+| `foreground` | #0F172A | Chữ chính, tiêu đề, số tiền |
+| `foreground-mid` | #334155 | Chữ vừa: tiêu đề cột, nhãn ô, menu |
+| `muted-foreground` | #64748B | Chữ phụ: giờ, nguồn, địa chỉ, gợi ý |
+| `logo` | #0F172A | Ô chữ M. Thương hiệu ELIMAZ giữ đen trắng |
+| `destructive` | #C01C1C | Lỗi, xóa |
 
-Mật độ vừa phải: bảng dày thông tin nhưng mỗi dòng đọc được trong một lần lướt. Mọi khoảng cách lấy từ một thang,
-mọi khối thẳng mép với khối trên nó.
+**Tỉ lệ 60 – 30 – 10.** 60% trắng, 30% xám (nền, viền, chữ phụ), 10% xanh.
 
-**Key Characteristics:**
-- Một tiêu đề, tối đa một nút chính mỗi màn.
-- Màu theo thứ bậc việc: đỏ = phải làm ngay, vàng = cần chú ý, xám = đang chạy bình thường, xanh = xong.
-- Khoảng cách chỉ từ thang 4 / 8 / 12 / 16 / 24 / 40 px, đặt bằng `gap` của khung cha, không đặt lề từng phần tử.
-- Bảng trên laptop, thẻ trên điện thoại; không ép bảng nhiều cột vào 390 px.
-- Không cắt chữ ở nút, tab, chip trạng thái, số tiền.
+**Màu chính chỉ ở 6 chỗ:**
+- nút đặc;
+- mục đang chọn ở menu và tab;
+- viền ô đang gõ;
+- số đếm cần chú ý;
+- cột biểu đồ của hôm nay;
+- chữ bấm được.
 
-## Colors
+**Màu chính không bao giờ ở:** nền trang, đầu khối, tiêu đề khối, tiêu đề cột, cả dòng bảng, biểu tượng trang trí, chữ thường.
 
-Nền xám trung tính lạnh, một màu nhấn Chàm. Ngoài Chàm, chỉ màu trạng thái được đậm.
+**Màu mang nghĩa (nhãn trạng thái).**
+- Mỗi sắc có 4 biến `st-<sắc>-bg | line | fg | dot`. Chữ trên nền đã đo, đạt từ 4,5:1 trở lên.
+- **Không nhãn nào màu xanh dương**, để nhãn không lẫn với nút.
+- Nhãn chỉ vẽ bằng `StatusBadge` (`shared/khung/status.tsx`), không màn nào tự chọn sắc.
 
-### Primary
-- **Chàm** (#4f46e5, `--accent`; đậm `--accent-deep` #4338ca, nhạt `--accent-soft` #eef0ff): nút chính, mục menu và tab
-  đang chọn, bước đang làm, dòng đang mở, ô tích. Chữ trắng trên Chàm 6,3 : 1. Chỉ dùng cho bốn vai đó, không tô mảng lớn.
-- **Thang Chàm cho số liệu** (`--kpi-1..4`: #4f46e5, #8b85f0, #b9b5f6, #dcdafb): đường biểu đồ, thanh tỷ lệ theo kênh (đậm → nhạt,
-  cách nhau 2px). Ô số Tổng quan không có vạch màu riêng.
-- **Mực** (#1f2937, `--ink`): chữ chính.
-- **Đỏ thương hiệu** (#c0392b, `--buy`): nút xóa, hủy, và số đếm việc **gấp** ở menu. Không dùng làm màu chữ trên
-  nền hồng (dùng `--danger-text`).
+| Sắc | Nghĩa | Trạng thái đơn |
+|---|---|---|
+| violet | Đơn vừa vào | Mới |
+| amber | Chờ người trong shop duyệt, cần chú ý | Chờ duyệt giảm giá; "Lưu ý" |
+| fuchsia | Chờ khách trả lời | Chờ khách |
+| orange | Kẹt, cần xử lý | Hết hàng, Xin hủy; số giảm giá |
+| sky | Đang ở kho | Đã xác nhận, Đang đóng gói, Đã đóng gói |
+| teal | Đang ở hãng | Đang gửi, Chờ lấy hàng, Đang giao |
+| green | Xong, tốt | Thành công; số tiền thu; "Thành công" |
+| red | Mất tiền, xử lý ngay | Giao lỗi, Đang hoàn, Đã hoàn; số âm; "Lỗi" |
+| gray | Đã đóng hoặc chưa bắt đầu | Nháp, Đã hủy |
 
-### Neutral
-- **Giấy** (#ffffff, `--paper`): nền trang, nền thẻ, nền ô nhập.
-- **Xám nhạt** (#f5f6f8, `--surface`): nền menu trái, nền tiêu đề bảng, chip "đã tắt".
-- **Xám đậm** (#eceef2, `--surface-strong`): chip trạng thái bình thường, nền khi rê chuột trên menu.
-- **Kẻ nhạt** (#e5e7eb, `--rule`): đường chia giữa các dòng, giữa các khối. Chỉ để chia, không làm viền ô nhập.
-- **Viền ô** (#858c99, `--edge`): viền ô nhập, ô chọn, nút phụ (3,4 : 1 trên trắng, đạt 3 : 1 cho viền điều khiển).
-  **Không dùng làm màu chữ.**
-- **Chữ tiêu đề** (#111827, `--title`), **chữ nhãn** (#4b5563, `--label`, 7,6 : 1), **chữ phụ** (#646b78, `--muted`,
-  5,0 : 1 trên xám nhạt, 4,6 : 1 trên xám đậm).
+**Thanh toán** là nhãn riêng, đặt ở cột riêng, không gộp với trạng thái đơn:
+- COD: gray;
+- Đã cọc: sky;
+- Đã trả đủ: green.
 
-### Trạng thái
-- **Gấp** `--danger-text` #a8321f trên `--danger-soft` #fbebe7 (5,8 : 1).
-- **Cần chú ý** `--warn-text` #8a5a00 trên `--warn-soft` #fbf1dc (5,3 : 1); chấm và viền dùng `--warn` #b07800.
-- **Xong tốt** `--success` #3e6252 trên `--success-soft` #eaf2ed (6,0 : 1).
+## 2. Chữ
 
-### Named Rules
-**Luật Một Màu Một Nghĩa.** Đỏ chỉ có nghĩa "phải làm ngay hoặc đã hỏng". Nhãn tính cách khách ("Hay hoàn"), số
-đếm thường, khung giải thích không dùng đỏ. Nếu một màn có hơn hai chỗ đỏ cùng lúc, có chỗ đang dùng sai.
+Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ thuộc một trong 9 vai dưới đây. Không đặt cỡ hay
+độ đậm khác.
 
-**Luật Bình Thường Thì Nhạt.** Trạng thái chiếm đa số (đang xác nhận, đang chuyển, đang đóng gói) dùng chip xám đậm,
-không bao giờ nền đen đặc. Thứ đậm nhất trên màn là nút chính, không phải dữ liệu.
+| Vai | Lớp | Cỡ / dòng | Đậm | Dùng cho |
+|---|---|---|---|---|
+| Số lớn | `text-big` | 28 / 36 | 700 | Tổng tiền đơn, số trên thẻ số liệu |
+| Tiêu đề trang | `text-2xl` | 24 / 32 | 700 | Mỗi màn một cái, trên cùng bên trái |
+| Tiêu đề khối | `text-base` | 16 / 24 | 600 | Đầu mỗi thẻ: Khách hàng, Sản phẩm, Thanh toán |
+| Tiêu đề cột, nhãn ô | `text-small` | 13 / 20 | 600, màu `foreground-mid` | Hàng tiêu đề bảng, nhãn trên ô nhập |
+| Chữ nhấn | `text-sm` | 14 / 20 | 600 | Mã đơn, tên khách, số tiền trong bảng |
+| Chữ thường | `text-sm` | 14 / 20 | 400 | Nội dung bảng, form, mô tả |
+| Nút, menu | `text-sm` | 14 / 20 | 500 | Chữ trên nút, mục menu, tab |
+| Chữ phụ | `text-xs` | 12 / 16 | 400, màu `muted-foreground` | Giờ, nguồn, địa chỉ, mã sản phẩm |
+| Nhãn trạng thái | `text-xs` | 12 / 16 | 600 | Trong viên nhãn |
 
-## Typography
+- **Bốn độ đậm, mỗi độ một việc:** 400 để đọc, 500 cho nút, 600 để nhấn, 700 chỉ cho tiêu đề trang và số lớn.
+- **Chữ nhỏ nhất 12px.**
+- **Khoảng cách dòng ít nhất 1,4 lần cỡ chữ**, vì dấu tiếng Việt cao.
+- **Mọi con số dùng `tabular-nums`**: tiền, SĐT, mã, số lượng. Tiền canh phải, chữ "đ" nhạt hơn số.
+- **Không viết hoa cả chữ, không in nghiêng.**
+- **Mỗi khối chỉ một thứ to nhất.** Chữ từ 24px trở lên dùng `tracking-tight`.
+- Tên sản phẩm tối đa 2 dòng (cột hẹp trong bảng: 3 dòng, để không mất màu và size ở cuối tên), tên khách 1 dòng, dài thì cắt "…" (`truncate`).
 
-**Display Font:** Mulish (với Arial)
-**Body Font:** font hệ thống (-apple-system, Segoe UI, Roboto…)
+## 3. Bố cục và cảm giác
 
-**Character:** Mulish cho tiêu đề và con số lớn, giữ giọng thương hiệu; font hệ thống cho mọi chữ làm việc để đọc
-nhanh và hiện ngay, không chờ tải font.
+- **Khoảng cách:** 4, 8, 12, 16, 24, 32px. Thứ liên quan đặt gần nhau, các khối cách nhau 24px.
+- **Bo góc:** nút và ô nhập 8px, thẻ 12px, ngăn kéo 16px, nhãn tròn hẳn.
+- **Độ nổi:** thẻ chỉ có viền. Chỉ menu, hộp thoại, thông báo mới có bóng.
+- **Mỗi màn một việc chính:** một nút đặc, nằm góc phải trên (điện thoại: ghim đáy, cao 44px). Việc ít dùng gom vào "Thêm".
+- **Chuyển động:** 150–200ms khi mở, đóng. Không nảy.
+- **Biểu tượng:** Lucide, đi kèm chữ. Không có gì chỉ hiện khi trỏ chuột. Không phím tắt.
+- **Điện thoại (dưới 768):** thẻ thay bảng, chi tiết mở ngăn kéo từ dưới. Không cuộn ngang cả trang.
+- **Máy tính:** hẹp lại thì bỏ cột ít dùng trước, không bóp chữ.
 
-### Hierarchy
-- **Tiêu đề trang** (Mulish 800, 24px / 1.25; điện thoại 20px): một lần mỗi màn, trong khung đầu trang.
-- **Tiêu đề khối** (Mulish 700, 16px / 1.4): tên thẻ, tên nhóm trong form.
-- **Chữ thường** (400, 14px / 1.5): ô bảng, nội dung, ô nhập.
-- **Chữ nhỏ** (400, 13px / 1.45): dòng phụ dưới tên (SĐT, mã), mô tả dưới ô nhập.
-- **Nhãn** (600, 12px / 1.4): tiêu đề cột bảng, nhãn ô nhập, chip. Không viết hoa toàn bộ.
-- **Số lớn** (Mulish 800, 24px): chỉ trong ô tóm tắt số liệu.
+## 4. Nhanh và rõ
 
-Mọi cột số và tiền dùng `font-variant-numeric: tabular-nums`, căn phải, không xuống dòng (`white-space: nowrap`).
+- Đang tải: `Skeleton`, không vẽ như "0 đơn". Bấm nút thì phản hồi ngay (vòng quay, khóa nút).
+- Trống: một câu và nút sang việc tiếp theo. Lỗi: một câu dễ hiểu và nút Thử lại.
+- Danh sách dài thì phân trang. Bộ lọc và đơn đang mở nằm trong đường link; chữ tìm thì không (có thể là SĐT).
+- **Mỗi thao tác xong đều có toast**, cả khi lỗi, màu theo trạng thái: xanh lá thành công, đỏ thất bại (kèm lý do, 10 giây), vàng cảnh báo
+  hoặc mới xong một phần, xanh trời đang chờ bên khác trả lời. Màu đặt một chỗ ở `Layout.tsx`; lỗi gọi `failToast`. Lỗi vẫn ghi cạnh ô.
+- Hộp hỏi lại chỉ dùng cho hủy đơn, gửi hãng, xóa.
+- Form: nhãn trên ô, lỗi đỏ dưới ô nói cách sửa, nút Lưu bên phải. **Mọi ô nhập, ô chọn đều có placeholder** nói cần nhập
+  gì (VD: 300). Ô chọn luôn có mũi tên xuống, kể cả ô gõ để tìm trong danh sách.
+- **Popup, toast, hộp xác nhận, menu không được sơ sài:** có biểu tượng, màu theo loại việc, phân cấp chữ rõ, nút chính nổi nhất.
+- **Popup** ghép từ `Popup`, `PopupBody`, `PopupFooter` của `shared/khung`: biểu tượng màu theo loại việc (xanh: làm tiếp, vàng: cảnh
+  báo, đỏ: hủy, xóa), tóm tắt đơn đang thao tác, chuyện xảy ra sau khi bấm. Chọn 1 trong vài mục thì mỗi mục một ô bấm được cả ô.
+- Nút bỏ qua trong hộp thoại là "Hủy"; hộp hủy đơn dùng "Quay lại" để khỏi nhầm với nút "Hủy đơn".
+- Thông báo (toast) có nút đóng; nhắc tới đơn nào thì bấm mã đơn mở đúng màn sửa đơn đó.
+- Dòng danh sách: mọi ô căn giữa theo chiều dọc. Cột Sản phẩm rộng nhất, tên thường nằm trọn 1 dòng. Sản phẩm
+  trong một đơn ngăn bằng kẻ `border`, hai đơn ngăn bằng kẻ `input` đậm hơn.
+- **Chọn cột, ghim cột:** bảng nào cũng dùng `useColumns` + `ColumnMenu` của `shared/khung`, không tự viết. Màn chỉ khai báo cột.
+  Bật cột riêng thì phần đó thôi hiện ở cột gộp. Dòng có cột ghim phải nền đặc, kẻ vẽ ở từng ô.
+- Nổi bật trong dòng đúng 4 thứ: tên khách (600), tiền thu (16px, 600), số lượng từ 2
+  (nền xanh nhạt), ghi chú của khách (nền vàng).
+- Chữ phụ trong bảng dùng `foreground-mid`, không dùng `muted-foreground`: nền dòng đang chọn làm chữ nhạt dưới 4.5:1.
 
-## Layout
+## 5. Riêng cho bán hàng
 
-### Khung màn
-- Laptop (từ 1000px): menu trái 240px, thanh trên 56px, vùng nội dung lề trái phải 40px, lề trên 24px.
-- Điện thoại (dưới 760px): thanh trên 56px (nút menu, tên mục, tìm), thanh dưới 5 mục, lề trái phải 16px.
-- **Thanh trên không lặp tiêu đề trang.** Trên laptop nó chứa đường dẫn (Đơn hàng / DAM0001), ô tìm và chuông.
-  Nút "Lên đơn" chỉ ở màn Đơn hàng và Hộp chat, là nút chính của màn đó (chủ shop duyệt 03/12).
+- Khối, thông tin, tên gọi như CRM Nhanh; chỉ cách bày làm gọn và đẹp hơn. Đổi tên thì hỏi chủ shop.
+- Chi tiết đơn: hộp thoại toàn màn trên máy tính (`?don=`), ngăn kéo trên điện thoại.
+- Một ô tìm cho mã đơn, SĐT, tên, mã sản phẩm. Gõ không dấu vẫn ra.
+- Gửi hãng chưa rõ kết quả: ghi "Chưa rõ hãng đã nhận", nút "Kiểm tra với hãng", không tự gửi lại. Chỉ tích hợp SPX.
+- Thiếu quyền xem thì ẩn mục; thiếu quyền làm thì khóa nút và nói cần quyền gì.
+- Cách viết: nút là động từ ("Xác nhận đơn"), tiền 1.137.000đ, SĐT 0987 112 233, ngày dd/mm, giờ 24h.
+- Từ dùng: Đơn, Khách, Hãng vận chuyển, Vận đơn, Thu hộ (COD), Hoàn, CTV.
+- Ảnh chụp, mẫu dùng khách giả (repo công khai).
 
-### Khung đầu trang (`PageLayout`)
-Thứ tự cố định, khoảng cách cố định:
-1. Hàng tiêu đề: tiêu đề trang bên trái, nút của màn bên phải (tối đa một nút chính, các nút khác là nút phụ hoặc
-   gom vào "…"). Hai bên căn giữa theo chiều dọc.
-2. Dòng mô tả hoặc chip trạng thái của bản ghi: cách hàng tiêu đề 8px.
-3. Tab hoặc các bước: cách khối trên 16px.
-4. Nội dung: cách khối trên 24px.
+## 6. Mảnh dùng chung
 
-### Thang khoảng cách
-4 (trong một cụm: chữ và biểu tượng), 8 (giữa các dòng trong một nhóm), 12 (giữa ô nhập cùng hàng, giữa nút),
-16 (giữa các nhóm trong thẻ, lề trong ô tóm tắt), 24 (giữa các thẻ, giữa các khối lớn), 40 (lề trang laptop).
-Khoảng cách đặt bằng `gap` của khung cha (`Stack`, `CardGrid`, `PageLayout`), **không** dùng `margin-top` trên
-từng phần tử và không viết số px trong mã màn.
-
-### Lưới
-- Chi tiết bản ghi: cột chính `minmax(0, 1fr)` + cột phụ 360px, cách nhau 24px; dưới 1200px cột phụ xuống dưới.
-- Ô tóm tắt số liệu: một hàng, số ô chia hết (2, 3 hoặc 4), cao bằng nhau. Không để một ô nằm lẻ trên hàng; điện
-  thoại 2 cột.
-- Form: lưới 12 cột, ô nhập cùng hàng thẳng mép dưới (nhãn dài thì xuống dòng phía trên, ô nhập không bị đẩy lệch).
-
-### Bảng
-- Laptop: dòng cao tối thiểu 56px, mọi ô căn giữa theo chiều dọc. Cột định danh (mã, tên) căn trái, cột số căn phải,
-  chip căn trái. Cột tên chiếm phần còn lại; cột số vừa đủ nội dung.
-- Tên dài: một dòng, cắt "…" ở cột tên, có `title` chứa tên đầy đủ. Chip, mã đơn, số tiền không bao giờ cắt.
-- Điện thoại: bảng đổi thành danh sách thẻ. Mỗi thẻ: hàng 1 mã + chip trạng thái (phải); hàng 2 tên khách + SĐT;
-  hàng 3 thời gian (trái) + số tiền (phải). Cột ít quan trọng bỏ trên điện thoại.
-
-## Elevation & Depth
-
-Phẳng. Phân lớp bằng nền (trắng trên be) và đường kẻ nhạt, không đổ bóng. Bóng `--shadow` chỉ dùng cho thứ nổi trên
-trang: menu thả xuống, hộp thoại, thanh lưu dính đáy. Thẻ dùng viền `--rule` hoặc nền, không dùng cả viền lẫn bóng.
-
-## Shapes
-
-- `--r` 8px: nút, ô nhập, ô chọn.
-- `--r-box` 12px: thẻ, khung báo, bảng.
-- Tròn hẳn: chip trạng thái, số đếm, ảnh đại diện.
-- `--r-card` 16px: chỉ hộp thoại và ngăn kéo trên điện thoại.
-
-## Components
-
-- **Nút:** cao 40px (điện thoại 44px). Chính: nền Chàm. Phụ: nền trắng, viền `--edge`. Chữ: không viền. Nguy hiểm:
-  nền đỏ. Các nút cạnh nhau cách 8px, không dính liền thành một khối. Nhãn nút không cắt chữ; thiếu chỗ thì nút phụ
-  vào menu "…".
-- **Chip trạng thái:** cao 24px, chữ 12px đậm 600, nền nhạt theo tông, không viền (trừ tông "mới" có viền `--edge`).
-  Sáu tông: mới, đang chạy, cần chú ý, gấp, xong, đã tắt. Bảng trạng thái → tông ở `ui/statusTone.ts`.
-- **Số đếm ở menu:** chữ nhãn, không nền cho số thường; đỏ chỉ khi việc đó gấp (đơn chờ duyệt giảm giá, giao thất bại,
-  tiến trình ngừng).
-- **Khung báo (`Notice`):** viền đủ bốn cạnh + nền nhạt theo tông + biểu tượng đầu dòng. Không viền một bên. Nhiều
-  cảnh báo cùng loại thì gộp làm một khung có danh sách, không xếp chồng ba khung giống nhau.
-- **Ô nhập:** cao 40px, viền `--edge`, nhãn phía trên cách 4px, gợi ý phía dưới cách 4px. Báo lỗi chỉ sau khi người
-  dùng rời ô hoặc bấm lưu, không báo khi vừa mở.
-- **Ô tóm tắt số liệu (`StatTile`):** nhãn 12px trên, số lớn dưới, một dòng phụ; `attention` (vàng) cho việc nên xem,
-  `alert` (đỏ) chỉ khi con số là việc phải làm ngay. Điện thoại luôn 2 cột.
-- **Đầu trang (`PageHeader`):** `title`, `status` (chip cạnh tiêu đề), `meta` (dòng mô tả ngay dưới tiêu đề, kể cả trên
-  điện thoại), `actions`; `crumbs` hiện trên thanh trên (điện thoại: "‹ mục cha").
-- **Xếp dọc (`Stack`):** `gap` xs/sm/ms/md/lg; nút, chip, nhóm nút đứng một mình không bị giãn ngang. Lint chặn
-  `style={{ margin… / padding… / gap… }}` trong mã màn.
-- **Bảng (`DataTable`) trên điện thoại:** cột khai `phone` = `title` | `badge` | `meta` | `value` | `hide`; nút ⋯ ở góc
-  phải hàng đầu; thẻ cuộn theo trang.
-- **Mục lục Cài đặt trên điện thoại:** một hàng chip cuộn ngang.
-- **Thanh lọc:** một hàng: ô chọn kỳ, ô tìm (chiếm phần còn lại, tìm khi gõ), nút "Bộ lọc" (H2); cao 40px, cách 8px.
-  Ô chọn trên thanh lọc dùng `hideLabel` (nhãn chỉ cho trình đọc màn hình). Điện thoại: ô tìm một hàng, bộ lọc nhanh
-  là hàng chip cuộn ngang.
-
-## Mẫu màn làm việc (chủ shop chốt 16/12/2026, mockup `docs/mockups/ux-ctv/`)
-
-Chủ shop: "thiết kế rất đẹp rồi, áp dụng cho mọi phiên". Mọi màn mới hay làm lại của CRM theo khung dưới đây; mẫu
-xem ảnh `docs/mockups/ux-ctv/anh/` (8 màn CTV) và `docs/mockups/ux-1612/`. Khác các mục trên thì mục trên thắng.
-
-**Khung một màn, từ trên xuống**
-1. **Đầu trang:** tiêu đề + một dòng nói màn để làm gì. Bên phải: "? Hướng dẫn" (màn có luật khó: tiền, quy tắc, kỳ,
-   kho), rồi tối đa một nút chính ghi rõ động từ và đối tượng ("Lập kỳ tháng 12", không "Tạo"). Việc hiếm, dễ bấm
-   nhầm (hủy, làm mới số, đổi mã) vào nút ⋯.
-2. **Băng việc gấp** (chỉ khi có): một câu "chuyện gì + hậu quả" và nút làm ngay ("Đối soát lệch 1 chỗ… Kỳ chi đang
-   khóa" · Xem chỗ lệch). Đỏ khi phải làm ngay, vàng khi cần làm trước một hạn.
-3. **Hàng 4 ô số (`StatTile`)**: bốn con số người vào màn cần biết nhất, mỗi ô nhãn + số + một dòng phụ nói nghĩa
-   hay so sánh ("▲ 18% so với tháng 11", "23 người đủ ngưỡng"). Ô là việc đang chờ người: vàng và bấm được (lọc bảng
-   hay mở việc đó). Tiền đi qua các giai đoạn: các ô nối bằng "›" theo thứ tự.
-4. **Tab trạng thái có số đếm** thay cho ô đếm từng trạng thái; số đếm vàng khi là việc chờ, đỏ khi gấp.
-5. **Thanh lọc:** ô tìm chiếm phần còn lại, gợi ý nói tìm được gì ("Tìm theo mã, họ tên hoặc 4 số cuối SĐT"); ô chọn
-   dạng "Nhóm · Mọi nhóm ▾". Điện thoại: ô tìm một hàng riêng.
-6. **Bảng (`DataTable`)** rồi chân bảng phân trang chuẩn.
-
-**Màu, mỗi màu một nghĩa trên cả màn:** xám = bình thường hay máy đang tự chạy (Đang hoạt động, Dự kiến, Chờ hết
-đổi trả); vàng = chờ người làm; đỏ = gấp hoặc hỏng (lệch tiền, chuyển lỗi), không quá hai chỗ một màn; xanh lá =
-đã xong (Đã trả, Đã đóng); chàm = nút chính, mục đang chọn, bước đang làm. Nhãn loại, nhóm: chip nền trắng viền
-xám, không tô màu.
-
-**Bảng**
-- Cột đầu: tên đậm, dòng phụ "mã · ngày · người" chữ nhỏ; bản ghi là người thì có ô tròn chữ cái đầu.
-- Cột trạng thái: chip + một dòng phụ nói vì sao và ngày máy tự chuyển ("tự duyệt 19/12", "khách hoàn hàng").
-- Gộp các cột cùng trả lời một câu hỏi thành một cột nói thẳng thiếu gì ("Nhận tiền: Sẵn sàng / Thiếu tài khoản").
-- Tiền căn phải, không xuống dòng; số đã bị trừ: số cũ gạch, dưới là số âm.
-- Cột cuối: nút biểu tượng có `title` — xem (mắt), sửa (bút), tạo bản mới (chép), xóa/ngừng (đỏ, hỏi lại). Bản ghi
-  có lịch sử tiền không có nút xóa.
-- Dữ liệu cá nhân che trong danh sách: SĐT 4 số cuối, tài khoản "•••• 6789"; bấm "Hiện" mới thấy đủ, có ghi nhật ký.
-
-**Phân trang, một kiểu cho cả CRM:** bảng luôn qua `DataTable` với `more` (chân bảng "1–50 / 128 …", số trang, số
-dòng/trang). Danh sách phụ không phải bảng (khung bên, hộp chọn, dòng thời gian, lịch sử) dùng `ui/LoadMore` (đang thêm ở nhánh `affiliate-1612`, chưa về main thì để nguyên chỗ cũ). Không
-tự viết nút "Tải thêm", "Xem thêm" trong màn.
-
-**Chi tiết mở bằng hộp thoại** trên danh sách (điện thoại tràn màn), đóng là về đúng chỗ đang xem. Trong hộp thoại:
-đầu (tên, chip, dòng phụ, nút Sửa, ⋯, đóng) → băng việc cần làm → ô số → tab → nội dung hai cột (thông tin dạng nhãn:
-giá trị bên trái, khung kiểm "Sẵn sàng …" bên phải).
-
-**Khung kiểm điều kiện:** mỗi điều kiện một dòng, ✓ xanh khi đủ, "!" vàng khi thiếu kèm đường tới chỗ sửa; dưới là
-một câu nói thiếu thì sao.
-
-**Việc nhiều bước** (kỳ chi, kiểm kho): thanh `Steps` — bước xong ✓ xanh, bước đang làm chàm, bước sau xám;
-điện thoại chỉ hiện bước đang làm. Tab theo việc còn phải làm ("Chờ chuyển · Chuyển lỗi · Đã trả"), nút làm ngay trên
-dòng, chân bảng ghi tổng còn lại.
-
-**Hướng dẫn ("? Hướng dẫn"):** khung bên phải (điện thoại tràn màn), không rời trang: hàng nút chọn việc, 3–5 bước
-ngắn, một mẹo nền vàng, một câu ngoại lệ, liên kết sang màn liên quan. Chữ nút trong hướng dẫn đúng như trên màn.
-
-**Báo cáo:** chọn kỳ bằng nhóm nút (7 ngày · 30 ngày · Tháng này · Tháng trước · Tự chọn) và ghi "so với kỳ trước";
-4 ô số có ▲▼%; biểu đồ theo ngày (cột Chàm nhạt `--kpi-3`, đường Chàm đậm, có trục và số); khung "đi tới đâu" ra
-tỷ lệ thành công so với cả shop; bảng xếp hạng có hạng, thanh so sánh trong ô số chính, chip vàng cho tỷ lệ xấu;
-khung "Cần để ý" 3 dòng chip + một câu. Bảng chi tiết nhiều cột đưa vào Xuất Excel, không ép lên màn.
-
-**Cài đặt:** mục lục trái (điện thoại: hàng chip), mỗi mục một thẻ; chế độ chính là ô chọn to có câu giải thích; ô
-số có đơn vị, giới hạn và một câu nói tác dụng; bật/tắt bằng công tắc có tiêu đề + câu hệ quả; thanh lưu dính đáy nói
-đã đổi gì, có "Bỏ thay đổi". Đổi chế độ lớn luôn hỏi lại và nói hệ quả.
-
-**Câu chữ:** một từ một nghĩa trong cả module (đã có "CTV chờ duyệt" thì giai đoạn tiền gọi "Chờ hết đổi trả"); nhãn
-nói việc của nhân viên, không thuật ngữ máy; mọi ô nhập có gợi ý "VD: …"; dòng phụ nói lý do và ngày.
-
-**Thao tác:** không lùi được thì hỏi lại; quyết định nhanh trên dòng (Tính / Không tính) có hỏi lý do khi từ chối và
-Hoàn tác vài giây.
-
-**Làm mockup:** HTML trong `docs/mockups/<đợt>/src/` dùng `mock.css` của `ux-ctv` (chỉ biến của `styles.css`), dòng
-đầu `<!-- route: /… -->`; chụp trong khung CRM thật bằng `node console/qa/mockup-shot.ts <src> <anh>` (1512 và 390).
-Một bộ số mẫu thống nhất cho mọi màn của module, có ca khó (tên 60 ký tự, số 9 chữ số, số âm, 0). Trang "Hiện tại /
-Đề xuất" có, cho mỗi màn: ảnh laptop + điện thoại, đổi gì, dòng đổi hành vi cần OK riêng, phần máy chủ cần thêm số.
-
-## Do's and Don'ts
-
-**Nên**
-- Dựng màn bằng `ui/` (`PageLayout`, `Stack`, `CardGrid`, `DataTable`, `StatusChip`, `Money`).
-- Chụp màn ở 1512 và 390 (thêm 360 khi chữ dài) với dữ liệu khó trước khi báo xong.
-- Gom nút phụ vào "…" khi hàng nút dài hơn chỗ.
-
-**Không**
-- Không đặt `style={{ marginTop: … }}` hay số px khoảng cách trong mã màn.
-- Không lặp tiêu đề trang ở thanh trên, không đặt hai nút chính.
-- Không dùng chip nền đen đặc cho trạng thái.
-- Không dùng `--edge` hay `--muted` trên nền be đậm làm chữ nhỏ.
-- Không viền một bên cho khung báo hay thẻ.
-- Không cắt chữ ở nút, tab, chip, số tiền.
-- Không ép bảng nhiều cột vào điện thoại.
+- Nút, ô, menu, tab, hộp thoại, bảng: `@/components/ui`, lấy bằng `npx shadcn add`, không sửa tay.
+- Cần mảnh chưa có trong `components/ui`: tìm bằng `npx shadcn search @shadcn -q <tên>`, có thì `npx shadcn add <tên>`,
+  không tự ghép từ `div`. Không cài `native-select`, `form` (đã có `select`, `field`).
+- Ngoại lệ đã sửa tay, cập nhật shadcn phải giữ lại: nền ô nhập `bg-background` thay `bg-transparent` ở `input.tsx`,
+  `textarea.tsx`, `select.tsx`, `combobox.tsx`, `input-group.tsx`; riêng `select.tsx` thêm cắt chữ (`data-cat-chu`,
+  `truncate`). Xem trước khi ghi đè: `npx shadcn add <tên> --diff`.
+- Đầu màn, thẻ khối, tiền, ảnh món, nhãn trạng thái, khối tải/trống/lỗi: `src/shared/khung` (`PageHeader`, `Section`,
+  `Money`, `Thumb`, `StatusBadge`, `LoadingLines`, `EmptyBlock`, `ErrorBlock`). Vỏ và menu: `src/shell/Layout.tsx`.
+  Màn mẫu để làm theo: Đơn hàng (`src/screens/don/OrderList.tsx`, `OrderDetail.tsx`). Chưa đẹp hoặc chưa hợp thì sửa khung, không vá ở màn.
+- Danh sách, popup, mục khóa, tiền, quyền: cũng lấy từ `src/shared/khung`, bảng "Cần gì, dùng gì" ở `docs/plan/tong.md`.
+- Lint chặn ba thứ: thẻ viết tay đã có trong shadcn, mã màu viết ngoài theme, và nhập từ thư mục màn khác.

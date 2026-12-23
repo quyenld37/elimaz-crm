@@ -11,19 +11,13 @@ import {
   LABEL_ORDER,
   LABEL_TEXT,
   CANCEL_KIND_TEXT,
-  GROUP_KEYS,
-  GROUP_TEXT,
-  findGroup,
-  groupParam,
   PENDING_REASON_TEXT,
   RETURN_KIND_TEXT,
   RETURN_STATUS_TEXT,
   STAFF_CANCEL_REASONS,
   STATUS_TEXT,
   historyReasonText,
-  isAttention,
-  PACK_STEP_TEXT,
-  rowChip,
+  chipText,
 } from "./labels";
 
 const yaml = readFileSync(join(import.meta.dirname, "../../../../openapi/openapi.yaml"), "utf8").split("\n");
@@ -81,95 +75,44 @@ describe("labels", () => {
     expect(Object.keys(LABEL_TEXT).sort()).toEqual([...GO_LABELS].sort());
   });
 
-  it('chữ nhãn theo Nhanh (Task 564, N1): đơn chờ hàng là "Chờ hàng", hoàn một tên "Đang hoàn / Đã hoàn"', () => {
+  it("chữ nhãn theo Nhanh (plan, Bảng trạng thái)", () => {
     expect(LABEL_TEXT.awaiting_discount_approval).toBe("Chờ duyệt giảm giá");
     expect(LABEL_TEXT.awaiting_customer).toBe("Chờ khách xác nhận");
-    expect(LABEL_TEXT.out_of_stock).toBe("Chờ hàng");
+    expect(LABEL_TEXT.out_of_stock).toBe("Hết hàng");
     expect(LABEL_TEXT.delivery_failed).toBe("Thất bại");
     expect(LABEL_TEXT.returning).toBe("Đang hoàn");
     expect(LABEL_TEXT.delivered).toBe("Thành công");
     expect(LABEL_TEXT.returned).toBe("Đã hoàn");
     expect(LABEL_TEXT.sending).toBe("Đang gửi hãng");
-    expect(Object.values(LABEL_TEXT)).not.toContain("Hết hàng");
-  });
-
-  it("6 nhóm Nhanh: đủ tên theo thứ tự Xác nhận → Hủy; nhóm lấy từ máy chủ, nhãn cần xử lý đúng 4 nhãn", () => {
-    expect(GROUP_KEYS.map((k) => GROUP_TEXT[k])).toEqual([
-      "Xác nhận",
-      "Đóng gói",
-      "Đang chuyển",
-      "Thành công",
-      "Chuyển hoàn",
-      "Hủy",
-    ]);
-    const counts = {
-      total: 3,
-      labels: [],
-      cancelKinds: [],
-      groups: [{ group: "ship" as const, count: 3, attention: 1, labels: ["shipping" as const] }],
-    };
-    expect(findGroup(counts, "ship")?.attention).toBe(1);
-    expect(findGroup(counts, "pack")).toBeUndefined();
-    expect(findGroup(undefined, "ship")).toBeUndefined();
-    expect(GO_LABELS.filter(isAttention)).toEqual([
-      "awaiting_discount_approval",
-      "out_of_stock",
-      "delivery_failed",
-      "cancel_requested",
-    ]);
   });
 
   it("chip theo loại hủy của máy chủ (cancelKind), không suy lại ở danh sách", () => {
-    expect(rowChip({ label: "cancelled", cancelKind: "customer" }).text).toBe("Khách hủy");
-    expect(rowChip({ label: "cancelled", cancelKind: "out_of_stock" }).text).toBe("Hết hàng");
-    expect(rowChip({ label: "cancelled", cancelKind: "system" }).text).toBe("Hệ thống hủy");
-    expect(rowChip({ label: "cancelled", cancelKind: "carrier" }).text).toBe("HVC hủy");
+    expect(chipText({ label: "cancelled", cancelKind: "customer" })).toBe("Khách hủy");
+    expect(chipText({ label: "cancelled", cancelKind: "out_of_stock" })).toBe("Hết hàng");
+    expect(chipText({ label: "cancelled", cancelKind: "system" })).toBe("Hệ thống hủy");
+    expect(chipText({ label: "cancelled", cancelKind: "carrier" })).toBe("HVC hủy");
     // Máy chủ đã quyết: cancelKind thắng lý do và cờ hãng.
-    expect(rowChip({ label: "cancelled", cancelKind: "customer", cancelReason: "out_of_stock" }).text).toBe(
-      "Khách hủy",
-    );
+    expect(chipText({ label: "cancelled", cancelKind: "customer", cancelReason: "out_of_stock" })).toBe("Khách hủy");
     // Chi tiết đơn chưa có cancelKind: suy như máy chủ (QĐ-635-2) — hãng đè lý do, hết hàng, hệ thống, còn lại khách.
-    expect(rowChip({ label: "cancelled", cancelReason: "unreachable", cancelledViaCarrier: true }).text).toBe(
-      "HVC hủy",
-    );
-    expect(rowChip({ label: "cancelled", cancelReason: "out_of_stock" }).text).toBe("Hết hàng");
-    expect(rowChip({ label: "cancelled", cancelReason: "duplicate" }).text).toBe("Hệ thống hủy");
-    expect(rowChip({ label: "cancelled", cancelReason: "other" }).text).toBe("Khách hủy");
-    expect(rowChip({ label: "cancelled" }).text).toBe("Khách hủy");
+    expect(chipText({ label: "cancelled", cancelReason: "unreachable", cancelledViaCarrier: true })).toBe("HVC hủy");
+    expect(chipText({ label: "cancelled", cancelReason: "out_of_stock" })).toBe("Hết hàng");
+    expect(chipText({ label: "cancelled", cancelReason: "duplicate" })).toBe("Hệ thống hủy");
+    expect(chipText({ label: "cancelled", cancelReason: "other" })).toBe("Khách hủy");
+    expect(chipText({ label: "cancelled" })).toBe("Khách hủy");
     expect(Object.keys(CANCEL_KIND_TEXT).sort()).toEqual(schemaEnum("OrderCancelKind").sort());
   });
 
   it("chip dòng đơn: Đang xác nhận suy ra từ người phụ trách, nhãn khác giữ nhãn", () => {
     const by = { id: "u1", name: "Lan" };
-    expect(rowChip({ label: "confirmed", cancelledViaCarrier: true }).text).toBe("Đã xác nhận");
-    expect(rowChip({ label: "new", careBy: by }).text).toBe("Đang xác nhận");
-    expect(rowChip({ label: "new" }).text).toBe("Mới");
+    expect(chipText({ label: "confirmed", cancelledViaCarrier: true })).toBe("Đã xác nhận");
+    expect(chipText({ label: "new", careBy: by })).toBe("Đang xác nhận");
+    expect(chipText({ label: "new" })).toBe("Mới");
+    expect(chipText({ label: "returning" })).toBe("Đang hoàn");
+    expect(chipText({ label: "returning", backAtShop: true })).toBe("Xác nhận hoàn");
     // Không đổi dữ liệu, chỉ suy ra: chờ duyệt / chờ hàng có người nhận vẫn giữ nhãn của chúng.
-    expect(rowChip({ label: "awaiting_discount_approval", careBy: by }).text).toBe("Chờ duyệt giảm giá");
-    expect(rowChip({ label: "out_of_stock", careBy: by }).text).toBe("Chờ hàng");
-    expect(rowChip({ label: "cancel_requested", cancelReason: "other" }).text).toBe("Đang yêu cầu hủy");
-    expect(rowChip({ label: "delivered" }).tone).toBe("success");
-    expect(rowChip({ label: "cancelled", cancelReason: "other" }).tone).toBe("off");
-    expect(rowChip({ label: "awaiting_discount_approval" }).tone).toBe("danger");
-  });
-
-  it("Task 693: chip theo việc của ô con Đóng gói — Cần gửi lại, Chưa in nhãn, Đã in nhãn, Đã đóng gói", () => {
-    expect(rowChip({ label: "confirmed", resendNeeded: true })).toEqual({ text: "Cần gửi lại", tone: "attention" });
-    expect(rowChip({ label: "packed", resendNeeded: true }).text).toBe("Cần gửi lại");
-    expect(rowChip({ label: "confirmed", resendNeeded: false }).text).toBe("Đã xác nhận");
-    expect(rowChip({ label: "awaiting_pickup", labelPrinted: false })).toEqual({
-      text: "Chưa in nhãn",
-      tone: "attention",
-    });
-    expect(rowChip({ label: "awaiting_pickup", labelPrinted: true }).text).toBe("Đã in nhãn");
-    expect(rowChip({ label: "awaiting_pickup", packingStatus: "packed", labelPrinted: false }).text).toBe(
-      "Đã đóng gói",
-    );
-    expect(rowChip({ label: "awaiting_pickup" }).text).toBe("Chờ đóng gói");
-    expect(rowChip({ label: "confirmed", cancelPending: true })).toEqual({ text: "Chờ hãng hủy", tone: "attention" });
-    expect(rowChip({ label: "cancel_requested", cancelPending: true }).text).toBe("Đang yêu cầu hủy");
-    expect(Object.keys(PACK_STEP_TEXT)).toEqual(schemaEnum("OrderPackStep"));
-    expect(PACK_STEP_TEXT).toEqual({ to_send: "Chưa gửi hãng", to_pack: "Chờ đóng gói", to_pickup: "Chờ SPX lấy" });
+    expect(chipText({ label: "awaiting_discount_approval", careBy: by })).toBe("Chờ duyệt giảm giá");
+    expect(chipText({ label: "out_of_stock", careBy: by })).toBe("Hết hàng");
+    expect(chipText({ label: "cancel_requested", cancelReason: "other" })).toBe("Đang yêu cầu hủy");
   });
 
   it("mọi giá trị của OrderStatus, PendingReason, CancelReason, ReturnKind, ReturnStatus, tình trạng nhận có chữ", () => {
@@ -211,14 +154,5 @@ describe("labels", () => {
     expect(historyReasonText("staff_corrected")).toBe("Nhân viên đổi Thành công sang Đang hoàn");
     expect(historyReasonText("la_qua")).toBeNull();
     expect(historyReasonText(undefined)).toBeNull();
-  });
-});
-
-describe("groupParam (Task 700: ?nhom= của danh sách đơn)", () => {
-  it("nhóm có thật và all giữ nguyên; sai hay không có → Chờ xác nhận", () => {
-    expect(groupParam("pack")).toBe("pack");
-    expect(groupParam("all")).toBe("all");
-    expect(groupParam("la")).toBe("confirm");
-    expect(groupParam(null)).toBe("confirm");
   });
 });

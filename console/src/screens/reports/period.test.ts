@@ -1,4 +1,4 @@
-// Luật chọn kỳ của báo cáo (Task 239, M6-16; mockup tong-quan.html trạng thái A–C): kỳ mẫu tính theo ngày Việt Nam,
+// Luật chọn kỳ của báo cáo: kỳ mẫu tính theo ngày Việt Nam,
 // khoảng tối đa 366 ngày tính cả hai đầu, không chọn ngày tương lai.
 import { describe, expect, it } from "vitest";
 import { daysBetween, parsePeriod, periodError, presetPeriod, vnToday, writePeriod } from "./period";

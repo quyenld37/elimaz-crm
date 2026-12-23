@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Cổng commit: chạy với mọi cách gọi git commit. Commit có mã cần:
-#  1) có task đang làm và tệp task đủ mục;
-#  2) dấu duyệt của reviewer cho đúng phần mã đã stage (.git/crm-review/<staged_code_hash>), trỏ tới bản ghi
-#     hội thoại thật của reviewer (scripts/agent/stamp_check.py).
+# Cổng commit (chủ shop 23/12/2026): commit không chờ test. Test backend chạy trên pull request
+# (.github/workflows/ci.yml, make ci); xanh mới gộp vào main. Ở đây chỉ còn một cổng:
+#  chạm vùng rủi ro (HIGH_RISK_DIRS, migrations/, queries/, openapi/): reviewer ĐẠT cho đúng phần đã stage
+#  (.git/crm-review/<staged_code_hash>, kiểm bằng stamp_check.py).
 cd "$(git rev-parse --show-toplevel)" || exit 1
 . scripts/agent/lib.sh
+backend_staged() { git -c core.quotePath=false diff --cached --name-only --no-renames | grep -E "$(code_paths_regex)" | grep -v '^console/'; }
 # Commit gộp nhánh task đã review: cho qua khi mọi tệp mã đã stage giống hệt bản trên nhánh được gộp
 # (MERGE_HEAD). Tệp mã bị sửa tay khi gộp (giải xung đột) thì phải qua đủ cổng như commit thường.
 gd=$(git rev-parse --git-dir)
 if [ -f "$gd/MERGE_HEAD" ]; then
   mh=$(head -1 "$gd/MERGE_HEAD"); bad=""
   gen=""
-  for f in $(git diff --cached --name-only HEAD | grep -E "$(code_paths_regex)"); do
+  for f in $(backend_staged); do
     staged=$(git rev-parse -q --verify ":$f" 2>/dev/null || echo deleted)
     theirs=$(git rev-parse -q --verify "$mh:$f" 2>/dev/null || echo deleted)
     [ "$staged" = "$theirs" ] && continue
@@ -33,39 +34,11 @@ if [ -f "$gd/MERGE_HEAD" ]; then
   if [ -z "$bad" ]; then exit 0; fi
   echo "Cổng commit (gộp nhánh): các tệp mã sau khác bản đã review trên nhánh được gộp:$bad" >&2
 fi
-# Việc nhỏ (chủ shop 06/12/2026): không có task đang làm và phần mã đã stage không chạm vùng rủi ro
-# (HIGH_RISK_DIRS, migrations/, queries/, openapi/) → không đòi tệp task, dấu duyệt; chỉ quét bí mật bên dưới.
-small=""
-st0=$(sed -n 's/^Trạng thái: *//p' "$(git rev-parse --git-dir)/crm-task-state" 2>/dev/null | head -1)
-if [ "$st0" != "đang làm" ] && ! git -c core.quotePath=false diff --cached --name-only --no-renames | grep -E -q "$(risky_paths_regex)"; then small=1; fi
-if [ -z "$small" ] && git diff --cached --name-only | grep -E -q "$(code_paths_regex)"; then
-  st=$(sed -n 's/^Trạng thái: *//p' "$(git rev-parse --git-dir)/crm-task-state" 2>/dev/null | head -1)
-  if [ "$st" != "đang làm" ]; then
-    echo "Cổng commit: commit có mã cần một task đang làm (scripts/agent/new-task.sh)." >&2; exit 1
-  fi
-  if ! CLAUDE_PROJECT_DIR=$(pwd) scripts/agent/task-check.sh --commit; then
-    echo "Cổng commit: tệp task chưa đủ mục." >&2; exit 1
-  fi
-  bo=$(sed -n 's/^Task: *//p' "$gd/crm-review-bo" 2>/dev/null | head -1)
-  cur=$(sed -n 's/^Task: *//p' "$gd/crm-task-state" 2>/dev/null | head -1)
-  if [ -n "$bo" ] && [ "$bo" = "$cur" ]; then
-    # Chủ shop 16/12/2026: task được bỏ reviewer (tệp ngoài git có dòng "Task: NN", phiên điều phối ghi theo lời chủ
-    # shop; chỉ có hiệu lực cho đúng task đó) → thay dấu duyệt bằng dấu test xanh: mọi tệp mã đã stage phải đúng bản
-    # ci-task đã test xanh.
-    # shortcut: dấu xanh là tệp cục bộ, agent tự ghi được (không đối chiếu lượt chạy GitHub như stamp_check.py); đủ khi
-    # agent làm theo luật, nâng cấp khi thấy dấu giả.
-    green=$(cat "$gd/crm-ci-test-xanh" 2>/dev/null)
-    if [ -z "$green" ] || ! git cat-file -e "$green^{tree}" 2>/dev/null; then
-      echo "Cổng commit (bỏ review): chưa có dấu ci-task xanh. Chạy scripts/agent/ci-task.sh trước." >&2; exit 1
-    fi
-    for f in $(git diff --cached --name-only | grep -E "$(code_paths_regex)"); do
-      [ "$(git rev-parse -q --verify ":$f" || echo deleted)" = "$(git rev-parse -q --verify "$green:$f" || echo deleted)" ] && continue
-      echo "Cổng commit (bỏ review): $f khác bản ci-task đã test xanh. Chạy lại ci-task." >&2; exit 1
-    done
-  else
+if [ -n "$(backend_staged)" ]; then
+  if backend_staged | grep -E -q "$(risky_paths_regex)"; then
     tree=$(staged_code_hash)
     if [ ! -f "$(review_dir)/$tree" ]; then
-      echo "Cổng commit: chưa có kết luận ĐẠT của reviewer cho đúng phần đã stage (mã băm $tree). Stage xong rồi chạy agent reviewer; sửa gì sau khi review thì phải review lại." >&2; exit 1
+      echo "Cổng commit: chạm vùng rủi ro, chưa có kết luận ĐẠT của reviewer cho đúng phần đã stage (mã băm $tree). Stage xong rồi chạy agent reviewer; sửa gì sau khi review thì phải review lại." >&2; exit 1
     fi
     python3 scripts/agent/stamp_check.py "$(review_dir)/$tree" "$tree" || exit 1
   fi

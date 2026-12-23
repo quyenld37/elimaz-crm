@@ -1,0 +1,219 @@
+# Plan module Phân quyền
+
+Trạng thái: **bản 1 (23/12/2026), đã ghi plan, chưa code.** Chủ shop dặn 23/12: gộp nhánh giao diện này vào main xong mới bắt đầu code; phiên làm sau tách từ main và hỏi chủ shop trước khi bắt đầu việc 1. Nội dung của Nhanh và bằng chứng thử thật:
+`docs/luong-nhanh/phan-quyen.md`. Giao diện: `DESIGN.md`. Khi được duyệt, plan này thay phần vai trò của việc 2 và cả việc 9
+trong `cai-dat.md`; `DESIGN.md` mục 5 và `tong.md` (câu "khóa nút, nói cần quyền gì") sửa theo việc 1.
+
+**Chủ shop chốt 23/12/2026:** làm đúng như luồng phân quyền của CRM Nhanh; không có quyền thì ẩn, không hiện khóa.
+
+**Mục tiêu:** chủ shop tự tích quyền cho từng nhóm và từng người ngay trên màn, giống hệt cách đang làm trên Nhanh; nhân viên chỉ
+thấy đúng thứ mình được làm.
+
+**Khóa nghĩa là** (luật chung, `.claude/rules/console.md` mục 8): chức năng CRM **chưa làm** thì dòng vẫn hiện đúng chỗ như Nhanh, chữ
+mờ, có ổ khóa. Khác với **thiếu quyền**: thiếu quyền thì ẩn hẳn.
+
+## Tiến độ
+
+Phần A, dữ liệu giả:
+
+- [ ] 1. Thiếu quyền thì ẩn (mọi màn, bắt đầu từ Đơn hàng)
+- [ ] 2. Tab Nhân viên: thêm, sửa, khóa, chọn nhóm quyền
+- [ ] 3. Tab Phân quyền nhóm: bảng tích ô
+- [ ] 4. Tab Phân quyền: quyền riêng từng người
+- [ ] 5. Tab Phân quyền xem dữ liệu
+- [ ] 6. Tự kiểm bằng 3 tài khoản → chủ shop chốt giao diện
+
+Phần B:
+
+- [ ] 7. Máy chủ: nhóm quyền, quyền tách mịn, quyền riêng, giới hạn xem, che SĐT
+- [ ] 8. Chạy thử trọn luồng với máy chủ thật, commit
+
+## Luật lấy từ Nhanh (đều đã thấy tận mắt, mục 5 của tệp nội dung)
+
+| # | Nhanh làm | CRM làm |
+|---|---|---|
+| L1 | Mỗi nhân viên một nhóm quyền và các cửa hàng được làm | Y như vậy; "cửa hàng" là kho của CRM |
+| L2 | Bảng chức năng × nhóm, tích là lưu ngay | Y như vậy |
+| L3 | Quyền riêng một người **thay hẳn** quyền nhóm, không cộng dồn; có nút Lưu | Y như vậy |
+| L4 | Công tắc giới hạn xem dữ liệu, 4 công tắc bật riêng từng nhóm kèm số ngày | Y như vậy cho công tắc CRM có dữ liệu; còn lại khóa |
+| L5 | Thiếu quyền: ẩn mục menu, ẩn mục trong nút | Y như vậy |
+| L6 | Thiếu quyền xem SĐT: che, còn 4 số cuối | Y như vậy, che ngay từ máy chủ |
+| L7 | Gõ thẳng đường dẫn không có quyền: "Bạn không có quyền truy cập trang này", link Trở về trang chủ | Y như vậy |
+| L8 | Tài khoản chủ thấy hết, không bị bảng giới hạn | Nhóm Giám đốc của chủ shop có mọi quyền, không sửa được |
+
+## Chỗ buộc phải khác Nhanh (để chủ shop biết khi duyệt)
+
+| Chỗ | Nhanh | CRM | Vì sao |
+|---|---|---|---|
+| Đăng nhập | Tên đăng nhập + mật khẩu đặt trong form | Email; CRM không giữ mật khẩu | CRM đăng nhập qua lớp khóa ở máy chủ (đã làm từ M0). Form bỏ ô Mật khẩu, ô Tên đăng nhập là Email |
+| Nút không còn mục nào bên trong | Nút vẫn nằm đó, bấm ra hộp rỗng (In đơn, mũi tên Thêm mới) | Ẩn cả nút | Hộp rỗng là lỗi hiển thị của Nhanh, không phải luật |
+| Dòng chức năng của module CRM không có (bán tại quầy, sàn, bảo hành, IMEI, hóa đơn điện tử…) | Tích được | Vẫn hiện, khóa | CRM chưa có chức năng đó để mà chặn |
+| Module chỉ CRM có (CTV, Hộp chat, Live) | Không có dòng | Thêm nhóm dòng ở cuối bảng | Không thêm thì không phân quyền được các module này |
+
+## Từng mục của Nhanh: làm hay khóa
+
+| Mục của Nhanh | CRM | Việc |
+|---|---|---|
+| Tab Nhân viên: danh sách, bộ lọc Kho, Thông tin nhân viên, Quyền, Khóa | Làm | 2 |
+| Thêm nhân viên: Tạo mới tài khoản | Làm (khác ở ô đăng nhập, bảng trên) | 2 |
+| Thêm nhân viên: Gắn tài khoản đã có sẵn, Nhập từ excel | Khóa | 2 |
+| Thao tác: Khóa, Mở khóa | Làm | 2 |
+| Thao tác: Xóa, Xuất dữ liệu, Gắn thêm kho, Gỡ toàn bộ cửa hàng; Log phân quyền | Khóa | 2 |
+| Cột ID, Phòng ban, Đăng nhập 2 yếu tố; lọc ID, Đặc điểm, Phòng ban | Khóa | 2 |
+| Tab Phân quyền nhóm, 14 nhóm | Làm | 3 |
+| Nút "Khởi tạo phân quyền mặc định" | Làm: đưa bảng về bản gốc, có hỏi lại | 3, 4 |
+| Tab Phân quyền (một người, có so sánh) | Làm | 4 |
+| Tab Phân quyền xem dữ liệu, 18 công tắc | Làm 5, khóa 13 (bảng ở việc 5) | 5 |
+| Tab Phòng ban, Log profile | Khóa | |
+
+Không mục nào bị bỏ.
+
+---
+
+## Việc 1. Thiếu quyền thì ẩn
+
+**Mở từ đâu:** mọi màn. Làm trước ở Đơn hàng (màn đã chốt), các module sau làm sẵn theo luật này.
+
+**Hiện gì:**
+- Mục menu trái, mục con của menu: thiếu quyền xem thì không hiện (đang đúng).
+- Nút, mục trong menu thả: thiếu quyền làm thì **không hiện**. Nút thả không còn mục nào thì ẩn cả nút.
+- SĐT khách: thiếu quyền "Hiển thị số điện thoại khách hàng" thì hiện `******1234`; mục "Gọi điện cho khách" không hiện.
+- Không còn nút mờ kèm câu "Cần quyền…", không còn Tooltip báo quyền.
+
+**Bấm từng bước:** không có bước mới. Người thiếu quyền không thấy gì để bấm.
+
+**Khóa gì:** mục chức năng chưa làm vẫn hiện có ổ khóa như cũ (không liên quan quyền). Mục bị chặn vì trạng thái đơn ("Hàng đã vào kho") giữ như đang có.
+
+**Khi lỗi:** gõ thẳng đường dẫn không có quyền → trang "Bạn không có quyền truy cập trang này", link "Trở về trang chủ". Đang mở màn mà bị gỡ quyền → lần bấm kế tiếp máy chủ từ chối, màn báo thiếu quyền và tải lại menu.
+
+**API và cách kiểm:** `getMe` (đủ). Sửa khoảng 25 chỗ `can(...)` ở `console/src/screens/don/`, `DESIGN.md` mục 5, `tong.md`. Kiểm bằng 3 tài khoản giả: Giám đốc, Thủ kho, người chỉ có quyền xem đơn; so từng nút với bảng mục 5 của tệp nội dung.
+
+## Việc 2. Tab Nhân viên
+
+**Mở từ đâu:** Cài đặt → Nhân viên. 6 tab như Nhanh: Nhân viên, Phòng ban (khóa), Phân quyền, Phân quyền nhóm, Phân quyền xem dữ liệu, Log profile (khóa).
+
+**Hiện gì:**
+- Bộ lọc: Kho hàng, Thông tin nhân viên, Quyền, Khóa.
+- Bảng: ô tích, Nhân viên (tên, email), Tên đăng nhập (email), Nhóm quyền, Kho hàng, Trạng thái, menu dòng. Chân bảng "1 - 26 / 26".
+- Nút Thêm mới (thả: Thêm nhân viên; Nhập từ excel khóa), nút Thao tác (Khóa, Mở khóa; mục khác khóa).
+- Form "Tạo mới tài khoản": Phân quyền* (chọn một nhóm; 15 mục như Nhanh: 14 nhóm của bảng và Nhân viên vận chuyển), Cửa hàng (chọn nhiều kho), Phòng ban (khóa), Email đăng nhập*, Tên đầy đủ*, nút Lưu.
+
+**Bấm từng bước:**
+1. Thêm mới → Thêm nhân viên → chọn nhóm, kho, nhập email, tên → Lưu → về danh sách, có dòng mới.
+2. Menu dòng → Sửa → đổi nhóm, kho → Lưu.
+3. Menu dòng → Khóa → hỏi lại → cột Trạng thái ghi "Khóa", người đó không vào được nữa. Mở khóa thì vào lại.
+
+**Khóa gì:** các mục khóa ở bảng trên.
+
+**Khi lỗi:** email đã có → đỏ dưới ô. Không tự khóa, tự đổi nhóm của chính mình. Không khóa được Giám đốc cuối cùng.
+
+**API và cách kiểm:** `listStaff`, `createStaff`, `checkStaffEmail`, `replaceStaffGrants`, `lockStaff`, `unlockStaff`, `listRoles`, `listWarehouses`: đủ. Kiểm: thêm, sửa nhóm, khóa, mở khóa; email trùng; người đang có hai vai trò từ trước (máy chủ cho phép) hiện ra sao: xem mục Chưa rõ.
+
+## Việc 3. Tab Phân quyền nhóm
+
+**Mở từ đâu:** Nhân viên → tab Phân quyền nhóm.
+
+**Hiện gì:**
+- Dải chú ý: "Hệ thống sẽ lưu phân quyền ngay khi bạn tích chọn các ô bên dưới". Nút "Khởi tạo phân quyền mặc định".
+- Bảng: cột đầu "Chức năng", rồi 14 cột nhóm đúng tên và thứ tự của Nhanh: Nhập liệu, Kiểm soát viên, Đối soát viên, Kế toán, Cửa hàng trưởng, Nhân viên thu ngân, Trưởng nhóm CSKH, Chăm sóc khách hàng, Nhân viên thu mua, Nhân viên bán hàng, Thủ kho, Nhân viên kho, Giám đốc, Nhà cung cấp. Tiêu đề bảng đứng yên khi cuộn.
+- Dòng: 3 cấp như Nhanh (module in đậm → nhóm chức năng in đậm thụt vào → chức năng). Tên và thứ tự dòng theo bảng 438 dòng ở mục 7 của tệp nội dung. Cuối bảng thêm 3 module chỉ CRM có: Cộng tác viên, Hộp chat, Live.
+- Dòng CRM đã có chức năng: ô tích được. Dòng CRM chưa có: chữ mờ, ổ khóa, không có ô.
+
+**Bấm từng bước:**
+1. Tích hoặc bỏ tích một ô → lưu ngay, ô nháy xác nhận. Áp cho mọi người thuộc nhóm đó chưa có quyền riêng, từ lần tải màn kế tiếp của họ.
+2. Khởi tạo phân quyền mặc định → hỏi lại "Đưa cả bảng về mặc định? Các ô đã chỉnh sẽ mất" → Đồng ý.
+
+**Khóa gì:** cột Giám đốc không sửa được (luôn đủ quyền). Dòng chức năng chưa có.
+
+**Khi lỗi:** lưu một ô lỗi → ô trả về như cũ, báo lỗi, không mất các ô khác. Hai người cùng sửa → ô người sau thấy bản mới nhất, báo "Bảng vừa được người khác sửa".
+
+**API và cách kiểm:** `listRolesToManage`, `updateRole`, `listPermissions` có sẵn. Thiếu: 14 nhóm mẫu, quyền tách theo dòng của Nhanh (việc 7). Kiểm: tích một ô cho Thủ kho rồi mở tài khoản Thủ kho thấy nút hiện ra; bỏ tích thì mất.
+
+## Việc 4. Tab Phân quyền (quyền riêng từng người)
+
+**Mở từ đâu:** Nhân viên → tab Phân quyền.
+
+**Hiện gì:**
+- Hàng lọc: ô Nhân viên (gõ để tìm), "So sánh với" (Nhóm quyền hoặc Nhân viên), ô chọn nhóm, ô chọn nhân viên, nút Lọc. Chưa chọn ai: "Bạn chưa chọn nhân viên".
+- Người chưa có quyền riêng: dòng chữ đỏ "Nhân viên này hiện chưa được phân quyền và đang sử dụng các quyền mặc định của nhóm nhân viên".
+- Bảng 3 cột: Chức năng; cột tên nhóm của người đó (dấu ✓ xanh ở dòng nhóm có); cột "Phân quyền" có ô tích từng dòng, ô tích ở dòng module và nhóm chức năng để tích cả cụm, ô tích ở tiêu đề để tích hết.
+- Cuối bảng: nút Lưu. Người đã có quyền riêng: thêm nút "Khởi tạo phân quyền mặc định".
+
+**Bấm từng bước:**
+1. Chọn nhân viên → Lọc → thấy bảng.
+2. Tích các ô → Lưu → "Lưu cài đặt thành công". Từ đó người này **chỉ còn đúng các ô đã tích**, quyền nhóm hết tác dụng.
+3. Khởi tạo phân quyền mặc định → hỏi lại → người đó về lại quyền nhóm, dòng chữ đỏ hiện lại.
+
+**Khóa gì:** không sửa quyền riêng của chính mình và của Giám đốc.
+
+**Khi lỗi:** Lưu mà chưa tích ô nào → hỏi lại "Người này sẽ không còn quyền nào", vì tích thiếu là mất hết quyền còn lại (đã thấy trên Nhanh).
+
+**API và cách kiểm:** chưa có gì ở máy chủ (việc 7). Kiểm: lặp đúng phép thử đã làm trên Nhanh: Thủ kho, tích riêng một ô "In nhãn đơn hàng", Lưu → menu chỉ còn Tổng quan, mở Danh sách đơn báo không có quyền.
+
+## Việc 5. Tab Phân quyền xem dữ liệu
+
+**Mở từ đâu:** Nhân viên → tab Phân quyền xem dữ liệu.
+
+**Hiện gì:** 18 dòng công tắc, tên và câu mô tả đúng như Nhanh (mục 4 của tệp nội dung).
+
+| Công tắc | CRM |
+|---|---|
+| Danh sách đơn hàng: chỉ thấy đơn do mình tạo (có Cài đặt nâng cao) | Làm |
+| Danh sách đơn hàng: nhân viên bán hàng chỉ thấy đơn gắn cho mình | Làm |
+| Chi tiết đơn hàng: cho xem chi tiết đơn của người khác | Làm |
+| Danh sách khách hàng: chỉ thấy khách gắn cho mình phụ trách | Làm |
+| Báo cáo đơn hàng theo kênh bán: cho xem doanh số mọi nhân viên | Làm |
+| 13 công tắc còn lại (phiếu XNK, hóa đơn bán sỉ, bán lẻ, công nợ, sản phẩm trên sàn, tồn kho theo kho, báo cáo theo cửa hàng, giờ xem của thu ngân…) | Khóa |
+
+Chia làm hay khóa ở bảng trên là dự kiến theo module CRM đang có; soát với mã máy chủ trước khi dựng, công tắc nào máy chủ chưa có dữ liệu để lọc thì chuyển sang khóa.
+
+Cài đặt nâng cao (của "Danh sách đơn hàng"): ô "Mặc định ngày xem (trừ giám đốc)", rồi mỗi nhóm một công tắc và một ô số ngày, nút Lưu.
+
+**Bấm từng bước:** bật công tắc → hỏi lại → áp cho cả shop. Mở Cài đặt nâng cao → bật nhóm, nhập số ngày → Lưu.
+
+**Khóa gì:** 13 công tắc ở bảng trên.
+
+**Khi lỗi:** số ngày không phải số dương → đỏ dưới ô.
+
+**API và cách kiểm:** chưa có gì ở máy chủ (việc 7). Kiểm: bật "chỉ thấy đơn do mình tạo" cho Thủ kho → tài khoản Thủ kho chỉ còn đơn của mình, số đếm trên tab cũng đổi theo.
+
+## Việc 6. Tự kiểm → chủ shop chốt
+
+Ba tài khoản giả: Giám đốc, Thủ kho (đúng 103 ô như Nhanh), một người có quyền riêng. Đi hết màn Đơn hàng và 4 tab ở 1512 và 375, so từng dòng với bảng mục 5 của tệp nội dung. Báo chủ shop kèm ảnh.
+
+## Việc 7. Máy chủ
+
+Quyền là vùng rủi ro: mỗi mục viết test thất bại trước, agent `reviewer` ĐẠT rồi mới commit.
+
+1. **14 nhóm của Nhanh** thay hẳn 6 vai trò mẫu cũ của CRM (Chủ, Quản lý, Bán hàng, Kho, Kế toán, Quản lý CTV): đúng tên, đúng thứ tự, ô tích mặc định chép từ bảng Nhanh ngày 23/12. Không thêm nhóm nào ngoài Nhanh. Nhân viên đưa vào CRM giữ đúng nhóm họ đang có trên Nhanh; không tự xếp nhóm thay chủ shop.
+2. **Tách quyền theo dòng của Nhanh** cho module đã có. Đơn hàng là module đầu. Theo `docs/quyen.md`, các dòng của Nhanh mà CRM chưa có quyền riêng: Sửa ghi chú đơn (đang chung với Sửa đơn), Copy đơn và Lưu đơn nháp (đang chung với Tạo đơn), Cho sửa giá khi tạo đơn, Cho tự sửa chiết khấu, Xuất excel danh sách đơn, Hiển thị số điện thoại khách hàng. Danh sách này soát lại với mã máy chủ trước khi tách. Quyền cũ giữ nguyên tên, chỉ thêm quyền mới (luật của `docs/quyen.md`).
+3. **Quyền riêng từng người:** lưu danh sách quyền của riêng một người; có thì thay hẳn quyền nhóm; có lệnh đưa về quyền nhóm; ghi nhật ký ai đổi.
+4. **Giới hạn xem dữ liệu:** 5 công tắc của việc 5, lọc ngay trong câu truy vấn (danh sách, số đếm, xuất tệp đều theo).
+5. **Che SĐT ở máy chủ:** thiếu quyền thì API chỉ trả 4 số cuối; không che ở màn.
+6. `getMe` trả đủ để màn ẩn đúng; mọi đường ghi vẫn tự kiểm quyền ở máy chủ.
+
+## Việc 8. Chạy thử trọn luồng
+
+Tạo 3 tài khoản thật trên bản thử, lặp các phép thử của việc 6 với máy chủ thật, thêm: gọi thẳng API của việc không có quyền → bị từ chối. Báo kết quả, commit.
+
+## Đối chiếu, không bỏ mục nào
+
+| Thấy trên Nhanh | Ở plan |
+|---|---|
+| 6 tab của Nhân viên | Việc 2 (2 tab khóa) |
+| Form Tạo mới tài khoản, Gắn tài khoản có sẵn, Nhập từ excel | Việc 2 |
+| Bảng 438 chức năng × 14 nhóm, lưu ngay khi tích | Việc 3 |
+| Quyền riêng thay hẳn quyền nhóm, nút Lưu, nút Khởi tạo | Việc 4 |
+| 18 công tắc, Cài đặt nâng cao theo nhóm và số ngày | Việc 5 |
+| Ẩn menu, ẩn mục trong nút, che SĐT, trang không có quyền | Việc 1 |
+
+## Chưa rõ
+
+| Điều chưa rõ | Tạm làm |
+|---|---|
+| Nút "Khởi tạo phân quyền mặc định" và mũi tên đỏ cạnh tên nhóm trên Nhanh làm gì chính xác (chưa bấm) | Nút: đưa về mặc định như việc 3, 4. Mũi tên: chưa làm, hỏi lại khi biết |
+| Bật công tắc xem dữ liệu thì màn nhân viên Nhanh đổi ra sao (chưa bật vì ảnh hưởng nhân viên thật) | Làm theo câu mô tả của từng công tắc |
+| Máy chủ CRM đang cho một người giữ nhiều vai trò; Nhanh mỗi người một nhóm | Theo Nhanh: màn chỉ cho chọn một nhóm |
+| Nhóm "Nhân viên vận chuyển" có trong ô chọn của form Nhanh nhưng không có cột trong bảng quyền | Y như Nhanh: có trong ô chọn, không có cột |
+| Dòng nào của bảng 438 khớp quyền nào của CRM, cho các module ngoài Đơn hàng | Lập bảng khớp khi dựng việc 3, soát với mã máy chủ, không đoán theo tên |
+| Mới thử Nhanh bằng một nhóm (Thủ kho), một màn (Đơn hàng) | Thử thêm nhóm khác trên tài khoản [TEST] nếu chủ shop cần |

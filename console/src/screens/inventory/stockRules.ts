@@ -1,4 +1,4 @@
-// Luật thuần của màn Tồn kho (Task 572; mockup ux-2911 mục 6, HV18, đối chiếu Nhanh 8): gom các mã size-màu theo mẫu
+// Luật thuần của màn Tồn kho: gom các mã size-màu theo mẫu
 // và tính "Tồn trong kho". Số gốc do máy chủ tính (listBalances); ở đây chỉ cộng và đổi chữ.
 import type { Balance, BalanceProduct, ProductCover } from "../../api";
 
@@ -12,7 +12,7 @@ export interface ProductGroup {
   name: string;
   /** Các mã đã tải (dòng con khi mở). */
   variants: Balance[];
-  /** Số mã của mẫu có số dư ở kho (máy chủ, Task 597); không có tổng của máy chủ thì là số mã đã tải. */
+  /** Số mã của mẫu có số dư ở kho; không có tổng của máy chủ thì là số mã đã tải. */
   variantCount: number;
   cover?: ProductCover;
   onHand: number;

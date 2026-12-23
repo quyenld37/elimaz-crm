@@ -1,0 +1,127 @@
+// Khung popup dùng chung: đầu có biểu tượng màu theo loại việc, thân cuộn được, chân có nút. Mọi hộp hỏi lại, hộp nhập
+// ngắn đều ghép từ đây để cùng một kiểu.
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
+import { cn } from "cn";
+import { keepOnToast } from "./keepOnToast";
+
+export type PopupTone = "primary" | "danger" | "warning";
+const TONE: Readonly<Record<PopupTone, string>> = {
+  primary: "bg-primary-soft text-primary-strong",
+  danger: "bg-st-red-bg text-st-red-fg",
+  warning: "bg-st-amber-bg text-st-amber-fg",
+};
+const SIZE = { sm: "sm:max-w-lg", md: "sm:max-w-2xl", lg: "sm:max-w-3xl" } as const;
+
+export function Popup({
+  icon: Icon,
+  tone = "primary",
+  title,
+  text,
+  size = "sm",
+  busy = false,
+  onClose,
+  children,
+}: {
+  icon: LucideIcon;
+  tone?: PopupTone;
+  title: string;
+  text: ReactNode;
+  size?: keyof typeof SIZE;
+  /** Đang ghi: chưa cho đóng. */
+  busy?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
+      <DialogContent
+        onInteractOutside={keepOnToast}
+        className={cn("flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl", SIZE[size])}
+      >
+        <DialogHeader className="shrink-0 flex-row items-center gap-3.5 border-b py-4 pr-12 pl-5 has-[+[data-slot=dialog-footer]]:border-b-0">
+          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", TONE[tone])} aria-hidden>
+            <Icon className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <DialogTitle className="text-base leading-6 font-semibold">{title}</DialogTitle>
+            <DialogDescription className="text-small text-foreground-mid">{text}</DialogDescription>
+          </div>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function PopupBody({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 [&>*]:shrink-0", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function PopupError({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg">
+      {children}
+    </p>
+  );
+}
+
+/** Nút bỏ qua bên trái, nút chính bên phải. `danger`: việc không quay lại được, nút đỏ đặc. */
+export function PopupFooter({
+  cancel = "Hủy",
+  confirm,
+  icon: Icon,
+  danger = false,
+  busy = false,
+  disabled = false,
+  onCancel,
+  onConfirm,
+}: {
+  cancel?: string;
+  confirm?: string;
+  icon?: LucideIcon;
+  danger?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  onCancel: () => void;
+  onConfirm?: () => void;
+}) {
+  return (
+    <DialogFooter className="mx-0 mb-0 shrink-0 px-5 py-3.5">
+      <Button variant="outline" className="h-10 px-4 max-md:h-11" disabled={busy} onClick={onCancel}>
+        {cancel}
+      </Button>
+      {confirm !== undefined && (
+        <Button
+          className={cn(
+            "h-10 px-4 max-md:h-11 sm:min-w-32",
+            danger && "bg-destructive text-primary-foreground hover:bg-destructive/90",
+          )}
+          disabled={busy || disabled}
+          onClick={onConfirm}
+        >
+          {busy ? <Spinner /> : Icon !== undefined && <Icon />} {confirm}
+        </Button>
+      )}
+    </DialogFooter>
+  );
+}

@@ -1,0 +1,68 @@
+// Nhãn trạng thái (DESIGN.md mục 1): mỗi trạng thái của máy chủ một sắc, chọn ở bảng dưới, không màn nào tự chọn màu.
+import type { ReactNode } from "react";
+import type { OrderLabel, ReturnStatus, ShipmentStatus } from "../../api";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "cn";
+
+export type Hue = "gray" | "violet" | "amber" | "fuchsia" | "orange" | "sky" | "teal" | "green" | "red";
+
+const HUE_CLASS: Record<Hue, string> = {
+  gray: "bg-st-gray-bg text-st-gray-fg [&>[data-dot]]:bg-st-gray-dot",
+  violet: "bg-st-violet-bg text-st-violet-fg [&>[data-dot]]:bg-st-violet-dot",
+  amber: "bg-st-amber-bg text-st-amber-fg [&>[data-dot]]:bg-st-amber-dot",
+  fuchsia: "bg-st-fuchsia-bg text-st-fuchsia-fg [&>[data-dot]]:bg-st-fuchsia-dot",
+  orange: "bg-st-orange-bg text-st-orange-fg [&>[data-dot]]:bg-st-orange-dot",
+  sky: "bg-st-sky-bg text-st-sky-fg [&>[data-dot]]:bg-st-sky-dot",
+  teal: "bg-st-teal-bg text-st-teal-fg [&>[data-dot]]:bg-st-teal-dot",
+  green: "bg-st-green-bg text-st-green-fg [&>[data-dot]]:bg-st-green-dot",
+  red: "bg-st-red-bg text-st-red-fg [&>[data-dot]]:bg-st-red-dot",
+};
+
+export const ORDER_HUE: Readonly<Record<OrderLabel, Hue>> = {
+  draft: "gray",
+  new: "violet",
+  awaiting_discount_approval: "amber",
+  awaiting_customer: "fuchsia",
+  out_of_stock: "orange",
+  confirmed: "sky",
+  packing: "sky",
+  packed: "sky",
+  sending: "teal",
+  awaiting_pickup: "teal",
+  shipping: "teal",
+  delivery_failed: "red",
+  returning: "red",
+  cancel_requested: "orange",
+  cancelled: "gray",
+  delivered: "green",
+  returned: "red",
+};
+
+export const SHIPMENT_HUE: Readonly<Record<ShipmentStatus, Hue>> = {
+  creating: "gray",
+  awaiting_pickup: "teal",
+  shipping: "teal",
+  delivery_failed: "red",
+  delivered: "green",
+  returning: "red",
+  returned: "red",
+  cancel_requested: "orange",
+  cancelled: "gray",
+};
+
+export const RETURN_HUE: Readonly<Record<ReturnStatus, Hue>> = {
+  requested: "amber",
+  received: "sky",
+  restocked: "green",
+  closed: "gray",
+  cancelled: "gray",
+};
+
+export function StatusBadge({ hue, children, className }: { hue: Hue; children: ReactNode; className?: string }) {
+  return (
+    <Badge className={cn("h-6 gap-1.5 rounded-full px-2.5 text-xs font-semibold", HUE_CLASS[hue], className)}>
+      <span data-dot aria-hidden className="size-1.5 shrink-0 rounded-full" />
+      <span className="truncate">{children}</span>
+    </Badge>
+  );
+}

@@ -1,4 +1,4 @@
-// Luật chữ và dựng thân yêu cầu của màn Lên đơn (kế hoạch M2 Task M2-27; mockup docs/mockups/m2/len-don.html). Không
+// Luật chữ và dựng thân yêu cầu của màn Lên đơn. Không
 // gọi API; OrderForm dùng các hàm này để quyết định nút mờ, câu nhắc và thân createOrder.
 import type {
   Address,
@@ -12,6 +12,7 @@ import type {
 } from "../../api";
 import { COUPON_REASON_MESSAGES, ERROR_MESSAGES } from "../../app/errors";
 import { shortTime } from "../../app/time";
+import { cleanPhone, displayPhone } from "../../shared/khung";
 
 export type Intent = "draft" | "new" | "confirmed";
 
@@ -39,27 +40,15 @@ export function customerQuery(text: string): CustomerQuery {
   return { kind: "query", q: t };
 }
 
-/** SĐT trong gợi ý tìm khách: chỉ hiện 4 số cuối (HV05: che giữa số tới khi chọn khách). */
+/** SĐT trong gợi ý tìm khách: chỉ hiện 4 số cuối. */
 export function maskPhone(phone: string): string {
   const d = phone.replace(/\D/g, "");
   return d.length < MIN_TAIL_DIGITS ? "••••" : `•••• •• ${d.slice(-MIN_TAIL_DIGITS)}`;
 }
 
-/** SĐT đầy đủ của khách đã chọn: "+84912345678" → "0912 345 678"; dạng khác giữ nguyên. */
-export function displayPhone(phone: string): string {
-  const d = phone.replace(/\D/g, "");
-  const local = d.startsWith("84") && d.length === 11 ? `0${d.slice(2)}` : d;
-  return /^0\d{9}$/.test(local) ? `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}` : phone;
-}
-
 /** Ngày/tháng theo giờ Việt Nam ("18/11"); chuỗi không phải giờ → "". */
 export function shortDate(iso: string): string {
   return shortTime(iso).split(" ")[1] ?? "";
-}
-
-/** SĐT nhập tay → dạng ShipAddress.phone (^\+?[0-9]{8,15}$): bỏ khoảng trắng, chấm, gạch. */
-export function cleanPhone(s: string): string {
-  return s.trim().replace(/[\s.-]/g, "");
 }
 
 /** Câu cho lý do từ chối mã; lý do lạ hay thiếu → câu chung của coupon_rejected. */
@@ -127,6 +116,8 @@ export const hasPhoneIdentity = (c: { identities: { kind: string }[] }): boolean
   c.identities.some((i) => i.kind === "phone");
 
 export interface FormLine {
+  /** Giá bán nhân viên sửa; bỏ trống: giữ giá của sản phẩm hay của dòng. API nhận ở việc 9 (docs/plan/don-hang.md). */
+  unitPrice?: number;
   /** Dòng đang có của đơn đang sửa (giữ đơn giá cũ); không có: dòng mới. */
   itemId?: string;
   variantId: string;
@@ -147,7 +138,7 @@ export interface FormState {
   carrierNote: string;
 }
 
-/** Lý do nút lưu theo ý định bị mờ (HV04); null khi lưu được. Máy chủ vẫn kiểm lại. */
+/** Lý do nút lưu theo ý định bị mờ; null khi lưu được. Máy chủ vẫn kiểm lại. */
 export function saveBlock(f: FormState, intent: Intent): string | null {
   if (f.customer === null || f.lines.length === 0) return TEXT_NEED_CUSTOMER_AND_LINES;
   const st = addressState(f.address);
@@ -197,6 +188,7 @@ export function buildRequest(f: FormState, intent: Intent): CreateOrderRequest {
     items: f.lines.map((l) => ({
       variantId: l.variantId,
       qty: l.qty,
+      ...(l.unitPrice === undefined ? {} : { unitPrice: l.unitPrice }),
       ...(l.lineDiscount > 0 ? { lineDiscount: l.lineDiscount } : {}),
     })),
     ...(shipAddress === undefined ? {} : { shipAddress }),
@@ -239,7 +231,7 @@ const sameAddress = (a: ShipAddress | undefined, b: Address | undefined): boolea
       (a.wardCode ?? "") === (b.wardCode ?? "");
 
 /**
- * Thân updateOrder của form sửa đơn o (Task 85): version đã đọc và chỉ những trường khác giá trị hiện tại và thuộc
+ * Thân updateOrder của form sửa đơn o: version đã đọc và chỉ những trường khác giá trị hiện tại và thuộc
  * phạm vi được sửa (editScope; máy chủ vẫn kiểm). Dòng gửi đủ danh sách mong muốn (dòng không có là bị bỏ). null khi
  * không có gì để gửi.
  */
@@ -252,6 +244,7 @@ export function buildUpdate(f: FormState, o: Order, scope: EditScope): UpdateOrd
     ...(l.itemId === undefined ? {} : { itemId: l.itemId }),
     variantId: l.variantId,
     qty: l.qty,
+    ...(l.unitPrice === undefined ? {} : { unitPrice: l.unitPrice }),
     ...(l.lineDiscount > 0 ? { lineDiscount: l.lineDiscount } : {}),
   }));
   const curLines = o.items.map((it) => ({

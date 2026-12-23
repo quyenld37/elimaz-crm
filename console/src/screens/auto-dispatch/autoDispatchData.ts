@@ -1,4 +1,4 @@
-// Dữ liệu thuần của màn Tự gửi hãng (Task 580): chuyển cài đặt máy chủ ↔ ô nhập, kiểm khoảng, nhãn tiếng Việt cho
+// Dữ liệu thuần của màn Tự gửi hãng: chuyển cài đặt máy chủ ↔ ô nhập, kiểm khoảng, nhãn tiếng Việt cho
 // nhật ký đổi cài đặt. Không React, không gọi mạng.
 import type {
   AutoDispatchFieldChange,

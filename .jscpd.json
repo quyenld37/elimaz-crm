@@ -14,6 +14,7 @@
     "**/console/src/api/**",
     "**/console/src/components/ui/**",
     "**/console/src/hooks/**",
+    "**/console/src/ui/**",
     "**/testdata/**",
     "**/node_modules/**",
     "spikes/**",

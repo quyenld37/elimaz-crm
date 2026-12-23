@@ -1,4 +1,4 @@
-// Định dạng số của báo cáo (Task 239, M6-16). Một nguồn cho mọi màn báo cáo. Tiền là số nguyên đồng từ API; ở đây chỉ
+// Định dạng số của báo cáo. Một nguồn cho mọi màn báo cáo. Tiền là số nguyên đồng từ API; ở đây chỉ
 // định dạng khi hiện, không cộng trừ. Tỷ lệ là phần vạn (0–10000) máy chủ đã làm tròn xuống (Q-X2): chỉ đổi dấu, không
 // tính lại.
 
@@ -9,11 +9,6 @@ const GROUP = /\B(?=(\d{3})+(?!\d))/g;
 /** Số nguyên có dấu chấm hàng nghìn: 1910000 → "1.910.000". */
 export function money(v: number): string {
   return String(Math.trunc(v)).replace(GROUP, ".");
-}
-
-/** Tiền kèm đơn vị: "1.910.000 ₫". */
-export function vnd(v: number): string {
-  return `${money(v)} ₫`;
 }
 
 /** Số đếm (đơn, cái): cùng dạng với tiền. */

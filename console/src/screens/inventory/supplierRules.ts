@@ -1,4 +1,4 @@
-// Luật nhỏ của màn Nhà cung cấp (kế hoạch M1 Task 327). Số điện thoại kiểm cùng luật máy chủ
+// Luật nhỏ của màn Nhà cung cấp. Số điện thoại kiểm cùng luật máy chủ
 // (internal/modules/inventory/suppliers.go: bỏ dấu cách, chấm, gạch; rỗng hoặc 8–15 chữ số, có thể có + đầu) để báo
 // ngay dưới ô; máy chủ vẫn là nơi quyết (invalid_input).
 import type { Supplier } from "../../api";
@@ -28,7 +28,7 @@ export function phoneValid(s: string): boolean {
   return p === "" || PHONE_RE.test(p);
 }
 
-/** Số di động 10 chữ số bắt đầu bằng 0 hiện theo nhóm 4-3-3 như mockup ("0912 345 678"); dạng khác giữ nguyên. */
+/** Số di động 10 chữ số bắt đầu bằng 0 hiện theo nhóm 4-3-3 ("0912 345 678"); dạng khác giữ nguyên. */
 export function formatPhone(p: string): string {
   const m = /^(0\d{3})(\d{3})(\d{3})$/.exec(p);
   return m === null ? p : `${m[1] ?? ""} ${m[2] ?? ""} ${m[3] ?? ""}`;

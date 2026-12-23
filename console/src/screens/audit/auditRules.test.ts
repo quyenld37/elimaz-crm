@@ -1,4 +1,4 @@
-// Luật hiện của màn Nhật ký thao tác: nhãn, người làm, trường đổi, khoảng ngày VN → [from, to) (Task 462).
+// Luật hiện của màn Nhật ký thao tác: nhãn, người làm, trường đổi, khoảng ngày VN → [from, to).
 import { describe, expect, it } from "vitest";
 import {
   ACTION_OPTIONS,

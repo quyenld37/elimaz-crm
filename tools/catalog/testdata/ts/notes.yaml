@@ -1,2 +1,3 @@
 testdata/ok/sample: "Không dùng cho việc gì ngoài test."
 testdata/ts: "Không dùng ngoài test (TypeScript)."
+testdata/ts/khung: "Không dùng ngoài test (khung)."

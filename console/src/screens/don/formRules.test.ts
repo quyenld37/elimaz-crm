@@ -1,0 +1,66 @@
+// Tiền và ô bắt buộc của form đơn (plan việc 3).
+import { describe, expect, it } from "vitest";
+import { EMPTY_ADDRESS } from "../len-don/orderRules";
+import { NO_DISCOUNT, addressErrors, discountOf, formMoney, type EditLine } from "./formRules";
+
+const line = (over: Partial<EditLine> = {}): EditLine => ({
+  key: 1,
+  variantId: "v",
+  sku: "S",
+  name: "Áo",
+  thumb: undefined,
+  price: 399_000,
+  base: 399_000,
+  priceText: "399.000",
+  qty: "2",
+  discount: NO_DISCOUNT,
+  ...over,
+});
+
+describe("discountOf", () => {
+  it("đồng, phần trăm làm tròn xuống, ô trống, ô sai", () => {
+    expect(discountOf({ text: "50.000", unit: "đ" }, 399_000)).toBe(50_000);
+    expect(discountOf({ text: "12,5", unit: "%" }, 399_000)).toBe(49_875);
+    expect(discountOf({ text: "33", unit: "%" }, 100)).toBe(33);
+    expect(discountOf({ text: "0,29", unit: "%" }, 10_000)).toBe(29);
+    expect(discountOf(NO_DISCOUNT, 399_000)).toBe(0);
+    expect(discountOf({ text: "101", unit: "%" }, 399_000)).toBeNull();
+    expect(discountOf({ text: "abc", unit: "đ" }, 399_000)).toBeNull();
+  });
+});
+
+describe("formMoney", () => {
+  it("giảm dòng, giảm đơn %, mã, phí ship ra đúng tiền thu", () => {
+    const m = formMoney([line({ discount: { text: "10", unit: "%" } })], { text: "10", unit: "%" }, 50_000, "30.000");
+    // 798.000 − 79.800 = 718.200; giảm đơn 71.820; mã 50.000; ship 30.000.
+    expect(m.couponBase).toBe(646_380);
+    expect(m.totals?.grandTotal).toBe(626_380);
+  });
+  it("quá tồn, chiết khấu quá tiền hàng, số lượng 0: có câu ở dòng và không có tổng", () => {
+    expect(formMoney([line({ available: 1 })], NO_DISCOUNT, 0, "").lineErrors.get(1)).toBe("Chỉ còn 1");
+    expect(formMoney([line({ available: 0 })], NO_DISCOUNT, 0, "").lineErrors.get(1)).toBe("Đã hết hàng");
+    expect(formMoney([line({ discount: { text: "900.000", unit: "đ" } })], NO_DISCOUNT, 0, "").totals).toBeNull();
+    expect(formMoney([line({ qty: "" })], NO_DISCOUNT, 0, "").totals).toBeNull();
+  });
+  it("giảm đơn cộng mã quá tiền hàng thì chặn", () => {
+    const m = formMoney([line({ qty: "1" })], { text: "380.000", unit: "đ" }, 50_000, "");
+    expect(m.orderError).toBe("Chiết khấu lớn hơn tiền hàng");
+  });
+});
+
+describe("addressErrors", () => {
+  it("đơn Đã xác nhận cần đủ; đơn Mới chỉ cần SĐT và tên, nhưng điền dở thì phải có số nhà", () => {
+    expect(Object.keys(addressErrors(EMPTY_ADDRESS, true))).toEqual(["phone", "name", "line", "province", "ward"]);
+    const a = { ...EMPTY_ADDRESS, phone: "0912 345 678", name: "Khách thử" };
+    expect(addressErrors(a, false)).toEqual({});
+    expect(Object.keys(addressErrors({ ...a, provinceCode: "01" }, false))).toEqual(["line"]);
+  });
+});
+
+it("giá bán sửa tay: tính theo giá mới, để trống hay sai chữ thì báo lỗi ở dòng", () => {
+  const up = formMoney([line({ price: 450_000, priceText: "450.000" })], NO_DISCOUNT, 0, "0");
+  expect(up.totals?.grandTotal).toBe(900_000);
+  for (const priceText of ["", "abc"]) {
+    expect(formMoney([line({ priceText })], NO_DISCOUNT, 0, "0").lineErrors.get(line().key)).toMatch(/giá bán/u);
+  }
+});

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useWriteAction (kế hoạch M1 Task 48, ADR-41, ADR-46): khóa sinh khi bắt đầu thao tác, giữ nguyên khi tự gửi lại.
+// useWriteAction: khóa sinh khi bắt đầu thao tác, giữ nguyên khi tự gửi lại.
 // Chạy qua client sinh thật (createStaff) với fetch giả đóng vai máy chủ.
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

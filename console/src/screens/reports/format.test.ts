@@ -1,6 +1,6 @@
-// Định dạng số của báo cáo (Task 239, M6-16): tiền, tỷ lệ phần vạn, số đếm, ngày. Một nguồn cho mọi màn báo cáo.
+// Định dạng số của báo cáo: tiền, tỷ lệ phần vạn, số đếm, ngày. Một nguồn cho mọi màn báo cáo.
 import { describe, expect, it } from "vitest";
-import { count, dayLabel, money, rate, vnd } from "./format";
+import { count, dayLabel, money, rate } from "./format";
 
 describe("format", () => {
   it("money: dấu chấm hàng nghìn, số nguyên đồng", () => {
@@ -9,10 +9,6 @@ describe("format", () => {
     expect(money(999)).toBe("999");
     expect(money(123456789)).toBe("123.456.789");
     expect(money(9007199254740991)).toBe("9.007.199.254.740.991");
-  });
-
-  it("vnd: thêm đơn vị ₫", () => {
-    expect(vnd(272857)).toBe("272.857 ₫");
   });
 
   it("rate: phần vạn → phần trăm hai số lẻ, dấu phẩy; null → —", () => {

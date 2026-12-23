@@ -1,4 +1,4 @@
-// Quy tắc hiển thị của màn Tệp bị mất (kế hoạch M1 Task 331): tên mục đích tệp và giờ phát hiện.
+// Quy tắc hiển thị của màn Tệp bị mất: tên mục đích tệp và giờ phát hiện.
 
 /** Tên tiếng Việt của mục đích tệp M1 (internal/platform/files/purpose.go); khóa lạ hiện nguyên. */
 const PURPOSE_LABELS: Readonly<Record<string, string>> = {
@@ -19,7 +19,7 @@ const LOST_AT = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-/** "03:00 18/11" theo giờ Việt Nam như mockup; chuỗi không phải thời gian → "—". */
+/** "03:00 18/11" theo giờ Việt Nam; chuỗi không phải thời gian → "—". */
 export function lostAtText(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";

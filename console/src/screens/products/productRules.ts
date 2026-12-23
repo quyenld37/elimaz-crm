@@ -1,6 +1,7 @@
-// Luật hiển thị của màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html).
+// Luật hiển thị của màn Danh sách sản phẩm.
 // Tìm không dấu, lọc danh mục gồm con, tính "có thể bán" đều ở API (catalog.ListProducts); ở đây chỉ dựng chữ.
-import type { Tone } from "../../ui";
+// Task 723 (giao diện bước 4): sắc trạng thái theo khung (Hue), bỏ lưới ảnh (điều phối chốt V1 #5).
+import type { Hue } from "../../shared/khung";
 import type {
   Category,
   FileVariant,
@@ -10,13 +11,9 @@ import type {
   ProductStatus,
   Warehouse,
 } from "../../api";
+import { formatMoney } from "../../shared/khung";
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
-
-/** Tiền (số nguyên đồng) kiểu "350.000 ₫". */
-export function formatMoney(v: number): string {
-  return `${NUM.format(v)} ₫`;
-}
 
 /** Một giá, hay khoảng "thấp – cao" khi các biến thể khác giá; mẫu chưa có biến thể → "—". */
 export function priceText(p: ProductListItem): string {
@@ -43,12 +40,11 @@ export function availableView(p: ProductListItem): AvailableView | null {
   return { text: NUM.format(a), tone: "normal" };
 }
 
-/** Chữ trên chip trạng thái của dòng. */
-/** Chip trạng thái mẫu (ux-0312, sáu tông): đang bán = xong tốt, nháp = mới (chưa đăng), ngừng bán = đã tắt. */
-export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; tone: Tone }>> = {
-  active: { label: "Đang bán", tone: "success" },
-  draft: { label: "Nháp · ẩn với khách", tone: "new" },
-  discontinued: { label: "Ngừng bán", tone: "off" },
+/** Nhãn trạng thái mẫu (sắc như mẫu mau1812): đang bán xanh lá, nháp vàng, ngừng bán xám. */
+export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; hue: Hue }>> = {
+  active: { label: "Đang bán", hue: "green" },
+  draft: { label: "Nháp · ẩn với khách", hue: "amber" },
+  discontinued: { label: "Ngừng bán", hue: "gray" },
 };
 
 export const STATUSES: readonly ProductStatus[] = ["active", "draft", "discontinued"];
@@ -83,7 +79,7 @@ export function categoryOptions(cats: readonly Category[]): Option[] {
 
 /**
  * Kho để tính "Có thể bán": kho đang dùng trong danh sách listWarehouses trả (máy chủ đã lọc theo inventory.read, kể
- * cả quyền toàn shop), theo thứ tự API, nhãn là tên kho (E-07 review độc lập M1; thay cách tạm của Task 50).
+ * cả quyền toàn shop), theo thứ tự API, nhãn là tên kho.
  */
 export function warehouseOptions(warehouses: readonly Warehouse[]): Option[] {
   return warehouses.filter((w) => w.status === "active").map((w) => ({ id: w.id, label: w.name }));
@@ -157,22 +153,18 @@ export function readFilters(sp: URLSearchParams, warehouses: readonly string[]):
   };
 }
 
-export type ListView = "table" | "grid";
 export type ListTab = "list" | "deleted";
 
-/** Cách xem trên URL (HV17): "?xem=luoi" là lưới ảnh; thiếu hay lạ là bảng. */
-export function readView(sp: URLSearchParams): ListView {
-  return sp.get("xem") === "luoi" ? "grid" : "table";
-}
-
-/** Thẻ trên URL (HV23): "?tab=da-xoa" là Đã xóa. */
+/** Thẻ trên URL: "?tab=da-xoa" là Đã xóa. */
 export function readTab(sp: URLSearchParams): ListTab {
   return sp.get("tab") === "da-xoa" ? "deleted" : "list";
 }
 
-export function writeFilters(f: Filters, mode: { view?: ListView; tab?: ListTab } = {}): URLSearchParams {
+/** URL của bộ lọc; `keep`: tham số của khung giữ nguyên (?mo= dòng đang mở). */
+export function writeFilters(f: Filters, mode: { tab?: ListTab; keep?: URLSearchParams } = {}): URLSearchParams {
   const sp = new URLSearchParams();
-  if (mode.view === "grid") sp.set("xem", "luoi");
+  const mo = mode.keep?.get("mo");
+  if (mo !== null && mo !== undefined && mo !== "") sp.set("mo", mo);
   if (mode.tab === "deleted") sp.set("tab", "da-xoa");
   if (f.q !== "") sp.set("q", f.q);
   if (f.quick !== "") sp.set("loc", QUICK_URL[f.quick]);
@@ -227,14 +219,6 @@ export function coverPicture(cover: ProductCover | undefined): CoverPicture {
   return { kind: "ready", sources, src: smallest.url, srcSet: srcSetOf(base) };
 }
 
-/** Địa chỉ ảnh bìa cho lưới ảnh: bản jpeg nhỏ nhất rộng từ `target` px trở lên, không có thì bản to nhất; không có ảnh → undefined. */
-export function coverUrl(cover: ProductCover | undefined, target: number): string | undefined {
-  const vs = cover?.status === "ready" ? (cover.variants ?? []) : [];
-  const base = vs.filter((v) => v.format === "jpeg");
-  const pool = [...(base.length > 0 ? base : vs)].sort((a, b) => a.width - b.width);
-  return (pool.find((v) => v.width >= target) ?? pool.at(-1))?.url;
-}
-
 export interface SizeChip {
   size: string;
   text: string;
@@ -248,4 +232,15 @@ export function sizeChips(sizes: readonly ProductSizeStock[] | undefined): SizeC
     const n = s.available < 0 ? `−${NUM.format(-s.available)}` : NUM.format(s.available);
     return { size: s.size, text: `${s.size} ${n}`, tone: s.available <= 2 ? "low" : "ok" };
   });
+}
+
+/**
+ * Chồng con trỏ sau khi sang trang `to` (trang hiện tại là phần tử cuối của `cursors`): lùi thì cắt bớt; tới thì thêm
+ * `next` của trang đang xem, chưa có `next` (máy chủ báo hết) thì giữ nguyên.
+ */
+export function turnPage(cursors: readonly string[], to: number, next: string | undefined): string[] {
+  const page = cursors.length - 1;
+  if (to < page) return cursors.slice(0, to + 1);
+  if (to > page && next !== undefined) return [...cursors, next];
+  return [...cursors];
 }

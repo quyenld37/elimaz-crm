@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Tải ảnh thẳng lên kho (Task 325): createUpload → PUT lên putUrl kèm headers → completeUpload → chờ ảnh xử lý xong
+// Tải ảnh thẳng lên kho: createUpload → PUT lên putUrl kèm headers → completeUpload → chờ ảnh xử lý xong
 // (getFile mỗi 2 s, tối đa 60 s) → sẵn sàng gắn. Ảnh bị từ chối hiện câu theo lý do.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";

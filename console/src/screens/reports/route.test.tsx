@@ -1,4 +1,4 @@
-// Màn Báo cáo tự đăng ký đúng đường, quyền, chỗ trên menu (Task 239, M6-16; Task 389: mỗi màn giữ test đăng ký của mình).
+// Màn Báo cáo tự đăng ký đúng đường, quyền, chỗ trên menu.
 // Nhóm "Báo cáo" đứng giữa "Kho" và "Hệ thống" (quyết định thay chủ shop 27/11, ghi-chu.md).
 import { describe, expect, it } from "vitest";
 import type { Grant } from "../../api";

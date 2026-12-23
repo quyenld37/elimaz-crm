@@ -1,8 +1,9 @@
 // Lệnh catalog sinh docs/danh-muc-dung-chung.md từ tài liệu Go (go/doc, cùng nguồn của `go doc -all`) của mọi gói
 // trong internal/platform: tên gói, câu đầu của doc gói, chữ ký mọi hàm và kiểu xuất ra ngoài, ghép với dòng "khi nào
 // không dùng" viết tay trong docs/danh-muc-ghi-chu.yaml. Gói chưa có ghi chú: sinh dòng "CẦN GHI CHÚ" và thoát 1.
-// Phần màn hình (Task 17): mọi câu export của console/src/shared/index.ts, kèm câu đầu của chú thích /** */ ngay trên,
-// ghi chú dưới khóa là thư mục của tệp (console/src/shared).
+// Phần màn hình (Task 17): mọi câu export của console/src/shared/index.ts và của khung giao diện
+// console/src/shared/khung/index.ts (Task 718), kèm câu đầu của chú thích /** */ ngay trên; mỗi tệp một mục, ghi chú
+// dưới khóa là thư mục của tệp (console/src/shared, console/src/shared/khung).
 package main
 
 import (
@@ -37,7 +38,8 @@ func run(args []string, stderr io.Writer) int {
 	root := fs.String("root", "internal/platform", "thư mục chứa các gói dùng chung")
 	notesPath := fs.String("notes", "docs/danh-muc-ghi-chu.yaml", "tệp ghi chú viết tay")
 	out := fs.String("out", "docs/danh-muc-dung-chung.md", "tệp danh mục sinh ra")
-	tsIndex := fs.String("ts", "console/src/shared/index.ts", "tệp export dùng chung của màn hình (không có thì bỏ qua)")
+	tsIndex := fs.String("ts", "console/src/shared/index.ts,console/src/shared/khung/index.ts",
+		"các tệp export dùng chung của màn hình, ngăn bằng dấu phẩy (tệp không có thì bỏ qua)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -56,13 +58,15 @@ func run(args []string, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	tsText, tsMissing, err := generateTS(*tsIndex, notes)
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
-		return 2
+	for path := range strings.SplitSeq(*tsIndex, ",") {
+		tsText, tsMissing, err := generateTS(path, notes)
+		if err != nil {
+			_, _ = fmt.Fprintln(stderr, err)
+			return 2
+		}
+		text += tsText
+		missing = append(missing, tsMissing...)
 	}
-	text += tsText
-	missing = append(missing, tsMissing...)
 	if err := os.WriteFile(*out, []byte(text), 0o600); err != nil {
 		_, _ = fmt.Fprintln(stderr, "ghi danh mục:", err)
 		return 2

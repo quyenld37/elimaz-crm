@@ -1,0 +1,5 @@
+/* CSS của app thật: chỉ theme của khung mới. Quét lớp Tailwind của
+   cả src. */
+@import "./shared/khung/theme.css";
+
+@source "./";

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cổng tĩnh của một task (Task 493): một danh sách dùng chung cho job static của .github/workflows/test-remote.yml và
-# scripts/agent/ci-task.sh (bản vá scripts/ci/ci-task-tu-xa.patch). Giống phần cổng tĩnh ci-task chạy từ 18/11: build,
+# make ci. Gồm: build,
 # vet, lint, gen-check và sqlc-vet khi đổi nguồn của chúng, catalog-check, jscpd, gitleaks (BASE..HEAD), oasdiff và test-guard so với
 # BASE, vuln khi đổi go.mod, console-check khi đổi console, test kiến trúc.
 # Dùng: static-gates.sh BASE    In "STATIC XANH" (thoát 0) hoặc "STATIC ĐỎ: <cổng…>" (thoát 1).
@@ -33,7 +33,9 @@ step gitleaks make gitleaks GITLEAKS_LOG_OPTS="$base..HEAD"
 step oasdiff make oasdiff OASDIFF_BASE=-base-ref="$base"
 step test-guard scripts/agent/test-guard.sh "$base"
 if has '^(go\.mod|go\.sum)$'; then step vuln make vuln; fi
-if has '^console/'; then step console-check make console-check; fi
+# Test màn hình chỉ chạy test liên quan tệp đổi so với BASE (Task 720; vitest tự chạy cả bộ khi đổi cấu hình, package.json).
+# make ci, merge-test vẫn chạy cả bộ.
+if has '^console/'; then step console-check make console-check VITEST_ARGS=--changed="$base"; fi
 # Test kiến trúc (luật module, SQL, khóa…) là kiểm tĩnh trên mã nguồn (24/11, Task 197).
 # Qua make (make test-part) để có biến test như make test (CRM_TEST_DATABASE_URL: sqlc-vet, views, routes dùng database thử).
 step "test kiến trúc" make --no-print-directory test-part RACE=./tests/arch/...

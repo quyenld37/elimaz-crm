@@ -1,4 +1,4 @@
-// Lớp lấy dữ liệu (TanStack Query) nối với báo hiệu realtime (kế hoạch M1 Task 48): changed của một chủ đề tải lại
+// Lớp lấy dữ liệu (TanStack Query) nối với báo hiệu realtime: changed của một chủ đề tải lại
 // đúng các truy vấn đang mở của chủ đề đó; resync tải lại mọi truy vấn đang mở; truy vấn không ai xem chỉ bị đánh dấu cũ.
 import { QueryObserver, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";

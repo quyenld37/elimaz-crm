@@ -1,6 +1,6 @@
-// Các trang sau của một báo cáo phân trang bằng con trỏ (Task 241, M6-18). Trang đầu do useReport lấy (chạy nền, 503…);
+// Các trang sau của một báo cáo phân trang bằng con trỏ. Trang đầu do useReport lấy (chạy nền, 503…);
 // các trang tiếp theo tải ở đây và nối vào sau. Báo cáo tải lại (trang đầu đổi) thì các trang nối bị bỏ. Còn
-// nextCursor thì chưa được coi là hết (bẫy Task 84).
+// nextCursor thì chưa được coi là hết.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../../app/errors";
 

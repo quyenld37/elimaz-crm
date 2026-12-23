@@ -1,0 +1,63 @@
+# Sản phẩm: các màn của CRM Nhanh
+
+Chụp từ Nhanh ngày 23/12/2026 (chỉ xem). Đọc tệp này trước khi làm màn, không mở lại Nhanh; thiếu đúng chỗ nào mới xem chỗ đó rồi ghi thêm vào đây.
+Không ghi dữ liệu khách, nhân viên thật. "(0 dòng)" nghĩa là shop chưa dùng màn đó.
+
+## Danh sách sản phẩm
+
+- **Tab:** Sản phẩm, Lịch sử sửa xóa.
+- **Bộ lọc hiện sẵn:** Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn (Còn tồn, Còn có thể bán). Có nút Lọc, mũi tên mở thêm bộ lọc, Lưu bộ lọc hiện tại, Bộ lọc đã lưu.
+- **Cột đang hiện:** ô tích, Ảnh, Mã vạch, Mã, Tên, Giá vốn, Giá bán, Tồn, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán, Bán, menu. Sắp xếp được theo Mã, Tên, Giá vốn, Giá bán, Tồn.
+- **Mọi cột có thể bật:** ID, Ảnh, Mã vạch, Mã, Tên, Đơn vị tính, Giá nhập, Giá nhập + VAT, Giá vốn, Giá bán, Giá bán + VAT, Giá sỉ, Giá sỉ + VAT, Tổng tồn, Đang chuyển kho, Tồn, Đang giao hàng, Tồn trong kho, Lỗi, Tạm giữ, Có thể bán, Bảo hành, Tạm giữ linh kiện, Địa chỉ
+  bảo hành, Chờ nhập, Đặt trước, Bán.
+- **Dòng:** mỗi dòng là một sản phẩm con (một màu, một size). Sản phẩm cha là một dòng riêng, chữ đậm. 50 dòng một trang.
+- **Thêm mới ▾:** Nhập từ file, Nhập từ Excel sản phẩm Combo.
+- **Thao tác:** Xuất dữ liệu, Xuất Excel sản phẩm combo, In mã vạch, Đổi trạng thái sản phẩm, Set lại SP hot, Set lại SP new, Set lại cha con, Gắn nhãn, Gỡ nhãn, Xóa các dòng đã chọn, Xem giá sản phẩm theo chi nhánh, Cập nhật danh mục. Kèm Tùy chỉnh hiển thị.
+- **Menu dòng:** Khuyến mại, Sửa, Xem trên website, Xóa.
+- **Tab Lịch sử sửa xóa:** lọc Sản phẩm, Loại log, Kiểu log, Cha con, Người sửa, Ngày tạo; cột Mã sản phẩm, Tên sản phẩm, Loại log, Kiểu log, Người sửa, Thời gian.
+
+## Thêm, sửa sản phẩm
+
+Tab: Thông tin cơ bản, Website, Bảo hành. Lúc sửa có thêm tab Giá chi nhánh.
+
+**Thông tin cơ bản**
+- Trái: Tên (bắt buộc), Loại sản phẩm (bắt buộc: Sản phẩm, Voucher, Sản phẩm cân đo, theo IMEI, Gói, Dịch vụ, Dụng cụ, bán theo Lô, Combo, nhiều đơn vị tính), Mã sản phẩm, Mã vạch, Trạng thái (Mới, Đang bán, Ngừng bán, Hết hàng), Sản phẩm cha, Đơn vị tính, Danh mục (có nút thêm),
+  Danh mục nội bộ, Thương hiệu (có nút thêm), Nhãn (có nút thêm), Chiều dài, rộng, cao (cm), Khối lượng (gram), Lấy số lượng đến số thập phân. Lúc sửa có thêm: cập nhật tên, mã sản phẩm con theo sản phẩm cha.
+- Phải: Giá nhập (đã gồm hay chưa gồm VAT, VAT), Giá bán lẻ, Giá bán sỉ (có VAT). Hộ kinh doanh: Danh mục ngành nghề, Thuế, Giảm VAT. Upload ảnh.
+- Dưới: khối Tồn đầu; khối Thuộc tính (Thêm thuộc tính, Tạo thuộc tính mới); khối Tạo sản phẩm con.
+- Lưu xong được chọn đi tiếp: Thêm mới, Danh sách sản phẩm, In mã vạch.
+
+**Website:** Meta title, description, keywords, Tags, Tag website; Sản phẩm UpSale; Video giới thiệu (tiêu đề, link Youtube); Mô tả ngắn; Bài viết chi tiết; Tên khác; Giá cũ; Thứ tự; Hiển thị trên; Hiển thị trang chủ; SP mới; SP hot; Đặc điểm nổi bật 1 đến 10; Khuyến mại (giá trị, mô tả).
+
+**Bảo hành:** Xuất xứ, Số tháng, Địa chỉ, SĐT, Nội dung.
+
+## Chi tiết sản phẩm
+
+Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, XNK, API.
+- **Thông tin:** Trạng thái, Tên, Mã, Mã vạch, Danh mục, Thương hiệu, Loại, Nhà cung cấp, Người tạo, Đơn vị tính, Ngày tạo, Khối lượng; Giá nhập, Giá vốn, Giá bán (kèm % lãi), Giá sỉ. Bên phải: Nhãn, bảng Kênh bán và Số lượng. Dưới: bảng sản phẩm con (Mã vạch, Mã, Tên, Giá bán, Tồn,
+  Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán) và nút Thêm sản phẩm con.
+- **Tồn kho:** Kho, Tồn, Lỗi, Đang giao hàng, Tồn trong kho, Đang xuất chuyển kho, Chờ nhập chuyển kho, Tạm giữ, Tạm giữ linh kiện, Bảo hành, Có thể bán, Chờ nhập hàng, Đặt trước. Có link Tìm đơn hàng đang chuyển, tạm giữ.
+- **Khuyến mại:** chương trình chiết khấu, quà tặng, bảng giá đang áp dụng.
+- **Lịch sử sửa:** Ngày tạo, Người tạo, Thao tác, Dữ liệu.
+- **XNK:** ID và ngày, Kho, Kiểu, Sản phẩm, Lô, SL, Đơn vị tính, Giá, Giá vốn, Tiền, Chiết khấu, Tổng tiền, Ghi chú.
+- **Thao tác:** In mã vạch, Sửa, Sửa trên website, Chia thuộc tính, và các mục "Tính lại số…" (không bấm: làm đổi dữ liệu).
+- Bấm mã sản phẩm ở danh sách → màn Sản phẩm xuất nhập kho, lọc sẵn sản phẩm đó.
+
+## Các màn khác trong menu Sản phẩm
+
+- **Danh mục:** tab Danh mục sản phẩm, Danh mục nội bộ. Danh mục sản phẩm: lọc Tên, Mã; cột #, Tên (dạng cây), Mã, Ảnh, Icon, Trạng thái, Thứ tự (sửa tại dòng), Số SP. Thêm mới, Nhập excel. Thao tác: Xuất dữ liệu, Đổi trạng thái, Xoá cache, Xóa. Menu dòng: Sửa, Thêm danh mục con, Up ảnh,
+  Up icon, Link website, Xóa, Chuyển SP sang danh mục khác, Gỡ SP. Form: Trạng thái, Tên*, Mã*, Danh mục cha, Hiển thị trang chủ, Thứ tự, Mô tả, Tag website, 3 ô meta, Ảnh, Mô tả chi tiết. Danh mục nội bộ (0 dòng): ID, Tên, Mã, Danh mục cha, Số SP, Người tạo.
+- **Thuộc tính:** tab Thuộc tính, Nhóm thuộc tính. Lọc Nhóm, Danh mục, ID, Tên, Mã. Cột ID, Tên, Giá trị, Mã, Bắt buộc nhập, Tìm kiếm, Thứ tự, Người tạo. Menu dòng: Sửa, Xóa, Nhập excel. Form: Nhóm, Thuộc tính cha, Tên*, Mã*, Đơn vị, Thứ tự, Mô tả, Phải nhập, Có thể tìm kiếm. Shop có 10:
+  Màu sắc (87 giá trị), Kích thước (5), Chất liệu vải (16), Form dáng (5), Kiểu cổ áo (6), Kiểu tay áo (4), Nẹp cúc (3), Túi ngực (3), Vạt áo (2), Họa tiết (4).
+- **Thương hiệu:** lọc ID, Tên, Mã, Trạng thái; cột #, ID, Tên, Mã, Ảnh, Số SP, Thứ tự, Ghi chú, Người tạo, Trạng thái. Menu dòng: Sửa, Thêm thương hiệu con, Bỏ gắn, Chuyển SP sang thương hiệu mới, Link website, Upload ảnh, Xóa. Form: Tên*, Mã, Mô tả, Thương hiệu cha, Thứ tự, Trạng thái
+  (Hoạt động, Ẩn), 3 ô meta, ảnh, bài viết.
+- **Nhà cung cấp (0 dòng):** tab Nhà cung cấp, Sản phẩm nhà cung cấp. Lọc ID, NCC, Ngày, SĐT, Người tạo, Loại, Trạng thái; cột Mã, Tên, Loại, Điện thoại, Người tạo, Ghi chú, Trạng thái. Form: Trạng thái (Đang giao dịch, Ngừng giao dịch), Tên*, Mã, SĐT, Email, Địa chỉ, Mã số thuế, Loại
+  (Cá nhân, Doanh nghiệp), CCCD, Ngân hàng, Chi nhánh, Số tài khoản, Chủ tài khoản, Ghi chú. Tab Sản phẩm nhà cung cấp: Nhà cung cấp, Mã SP, Mã vạch, Tên SP, Lô hàng, Mã NCC, Mã sản phẩm NCC.
+- **Tồn kho:** lọc ID, Tên, Cửa hàng, Thương hiệu, Tồn, NCC; cột Sản phẩm, Ảnh, Giá bán, Giá sỉ, Đang chuyển kho, Tổng, và mỗi kho một cột.
+- **Lô sản phẩm (0 dòng):** ID, Số lô, Tên SP, Trạng thái, Giá nhập, Ngày sản xuất, Hạn sử dụng, Số ngày còn hạn, Số tồn.
+- **Thời gian lưu kho:** xem Nhập lâu chưa bán được hoặc Bán chậm; cột Sản phẩm, Ảnh, NCC, Giá nhập, Giá bán, Tồn, Tổng tồn, Lỗi, Ngày bắt đầu và Ngày cuối xuất nhập kho, Ngày bán cuối, số ngày lưu, Có thể bán.
+- **In mã vạch:** nhập sản phẩm và số lượng; bảng Mã, Mã SP, Tên, Giá lẻ, Giá sỉ, SL. Cấu hình tem: loại mã (EAN13, C128, C39, C128A, QRCODE), hiện tên shop hoặc tên thay thế, mã, tên, giá, giá cũ, 3 dòng tên, thứ tự, lề trái, lề trên. Chọn khổ giấy rồi Xem và in.
+
+## Chưa mở xem
+
+Nội dung "Tất cả bộ lọc" của danh sách; Đánh giá sản phẩm (tài khoản không có quyền).

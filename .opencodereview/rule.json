@@ -26,7 +26,7 @@
     {
       "path": "console/src/**/*.{ts,tsx}",
       "merge_system_rule": true,
-      "rule": "CRM ELIMAZ staff console (React). Blocking defects:\n- Screens are built only from console/src/ui components (Button, StatusChip, PageState, Dialog, DataTable, Stack...): no hand-written <dialog>, <table>, .btn classes, inline margins, new colours or font sizes.\n- A paginated list with nextCursor still set is not 'empty' or 'the end'.\n- Loading, saving or a 403 must not render as empty data or a stale table; every write in flight disables actions (including drag).\n- PATCH sends only the fields the user changed.\n- The screen only shows behaviour the server really allows (permissions, blocks, errors); test mocks must match real permissions.\n- Money and order actions must not double-submit."
+      "rule": "CRM ELIMAZ staff console (React). Blocking defects:\n- Screens are built only from console/src/shared/khung and shadcn components (@/components/ui), per DESIGN.md: no hand-written <dialog>, <table>, <button>, no style attribute, no colour, font size or radius outside console/src/shared/khung/theme.css.\n- A paginated list with nextCursor still set is not 'empty' or 'the end'.\n- Loading, saving or a 403 must not render as empty data or a stale table; every write in flight disables actions (including drag).\n- PATCH sends only the fields the user changed.\n- The screen only shows behaviour the server really allows (permissions, blocks, errors); test mocks must match real permissions.\n- Money and order actions must not double-submit."
     }
   ]
 }

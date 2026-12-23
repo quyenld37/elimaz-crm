@@ -14,7 +14,7 @@ const ok = () =>
 
 // Hạn của một lần hỏi đủ dài để không bao giờ hết trong test (trừ ca kiểm chính việc hết giờ): máy tải cao thì một lần
 // hỏi đã trả lời vẫn có thể chạy quá vài chục ms. Test chờ theo sự kiện (waitFor: số lần hỏi, số lần báo), không chờ
-// một quãng giờ cố định (Task 421).
+// một quãng giờ cố định.
 const NEVER_MS = 600_000;
 
 function watch(fetchImpl: (u: string) => Promise<Response>, intervalMs = 40, timeoutMs = NEVER_MS) {

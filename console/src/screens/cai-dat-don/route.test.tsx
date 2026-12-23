@@ -1,4 +1,4 @@
-// Màn Cài đặt đơn tự đăng ký đúng đường, quyền, chỗ trên menu (Task 389: mỗi màn giữ test đăng ký của mình).
+// Màn Cài đặt đơn tự đăng ký đúng đường, quyền, chỗ trên menu.
 import { expect, it } from "vitest";
 import { canSee } from "../../app/nav";
 import { routeRows } from "../../app/routeTestkit";

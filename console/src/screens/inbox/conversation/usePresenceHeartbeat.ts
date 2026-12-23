@@ -1,4 +1,4 @@
-// Nhịp tim "đang xem / đang gõ / đang lên đơn" (Task 175; máy chủ Task 163: hạn 30 giây, CH10). Gửi ngay khi mở hội
+// Nhịp tim "đang xem / đang gõ / đang lên đơn". Gửi ngay khi mở hội
 // thoại hay khi trạng thái đổi, rồi mỗi 10 giây tới khi đóng. Mỗi nhịp một khóa chống trùng mới (Q9: nhịp sau là một
 // yêu cầu mới, không phải gửi lại nhịp cũ), nên không qua useWriteAction (vốn giữ khóa khi lỗi chưa rõ kết quả). Nhịp
 // lỗi thì bỏ qua: nhịp sau 10 giây gửi lại, máy chủ cho trạng thái hết hạn sau 30 giây.

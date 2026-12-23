@@ -1,5 +1,5 @@
-// Luật hiển thị của màn Nhân viên (kế hoạch M1 Task 54): nhãn vai trò · phạm vi, lựa chọn phạm vi, vai trò người sửa
-// gán được ở phạm vi nào. API vẫn là nơi quyết (Task 26, 315); các hàm này chỉ làm mờ lựa chọn chắc chắn bị từ chối.
+// Luật hiển thị của màn Nhân viên: nhãn vai trò · phạm vi, lựa chọn phạm vi, vai trò người sửa
+// gán được ở phạm vi nào. API vẫn là nơi quyết; các hàm này chỉ làm mờ lựa chọn chắc chắn bị từ chối.
 import { describe, expect, it } from "vitest";
 import type { Grant, PermissionInfo, Role, StaffMember } from "../../api";
 import {

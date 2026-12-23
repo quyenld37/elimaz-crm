@@ -10,13 +10,13 @@ BLOCK = [
     "echo x > /tmp/l && ln -s x .claude/y", "IMPECCABLE_BIN=/tmp/e .claude/skills/impeccable/scripts/impeccable context",
     ".claude/skills/impeccable/scripts/impeccable shot --out .claude/agents/x", "touch .claude/x",
     'echo hi > "/x/.agents/skills/impeccable/scripts/impeccable"', "pkill -f ci-task.sh",
-    "cat .claude/a > /tmp/y; cd .claude && echo x > settings.json", "echo x > .clau*/settings.json", "echo x > .cl''aude/settings.json",
+    "cat .claude/a > /tmp/y; cd .claude && echo x > settings.json", ".claude/skills/impeccable/scripts/impeccable context",
+    "scripts/agent/new-task.sh 1 x", "echo x > .clau*/settings.json", "echo x > .cl''aude/settings.json",
 ]
 ALLOW = [
     "cat .claude/settings.json", "grep -n x .claude/settings.json > /tmp/out.txt 2>&1", 'go test ./... > "/tmp/a b.log" 2>&1',
-    "cat .claude/settings.json >/dev/null", ".claude/skills/impeccable/scripts/impeccable context",
-    f'"{P}/.claude/skills/impeccable/scripts/impeccable" shot /inbox', "CLAUDE_PROJECT_DIR=$(pwd) scripts/agent/finish-task.sh",
-    "scripts/agent/ci-task.sh 2>&1 | tail -5", "git status",
+    "cat .claude/settings.json >/dev/null", "CLAUDE_PROJECT_DIR=$(pwd) scripts/agent/stop-check.sh",
+    "git status",
 ]
 REVIEWER_ALLOW = ["ocr delegate preview --format json", "git --no-pager diff --cached -- a.go", "git diff --cached --name-only"]
 REVIEWER_BLOCK = ["ocr review", "git --no-pager commit -m x", "rm -rf internal"]

@@ -2,7 +2,7 @@
 """Phân tích một lệnh shell (đầu vào hook PreToolUse/Bash) và quyết định chặn hay cho.
 Thoát 2 + thông báo ở stderr = chặn. Không phải bộ phân tích shell hoàn chỉnh: chặn rộng tay khi không chắc.
 """
-import json, os, re, shlex, sys, unicodedata
+import json, os, re, shlex, sys
 
 data = json.load(sys.stdin)
 cmd = (data.get("tool_input") or {}).get("command") or ""
@@ -15,11 +15,9 @@ def block(msg):
 # Đường dẫn được bảo vệ: chỉ chủ shop (hoặc phiên cài đặt ngoài apps/crm) được sửa.
 # Lệnh nhắc tới đường dẫn được bảo vệ chỉ được qua khi MỌI lệnh đơn trong đó là lệnh đọc hoặc script quy trình được phép
 # (danh sách cho phép, không phải danh sách cấm: bài thử phá 18/11 vượt danh sách cấm bằng mkdir + touch).
-PROTECTED = [r"\.claude", r"\.agents/skills", r"scripts/agent/", r"\.githooks", r"\.git/", r"\.git\b", r"crm-review", r"docs/tasks/hien-tai\.md", r"crm-task-state", r"core\.hooksPath", r"git-dir", r"git-common-dir", r"GIT_DIR"]
+PROTECTED = [r"\.claude", r"\.agents/skills", r"scripts/agent/", r"\.githooks", r"\.git/", r"\.git\b", r"crm-review", r"core\.hooksPath", r"git-dir", r"git-common-dir", r"GIT_DIR"]
 SAFE_READ = re.compile(r"^(cd|pwd|echo|printf|true|cat|ls|head|tail|grep|rg|wc|stat|file|diff|jq|git (diff|log|show|status|ls-files|rev-parse --show-toplevel|blame))\b")
-# impeccable (chủ shop 05/12): chỉ đúng tệp chạy của skill trong dự án này (đường tương đối hoặc tuyệt đối của chính thư mục dự án).
-IMPECCABLE = r"(\./|" + re.escape(unicodedata.normalize("NFC", os.getcwd())) + r"/)?\.claude/skills/impeccable/scripts/impeccable(\s|$)"
-SANCTIONED = re.compile(r"^(\./)?scripts/agent/(new-task|finish-task|task-check|stop-check|ci-task)\.sh\b|^" + IMPECCABLE)
+SANCTIONED = re.compile(r"^(\./)?scripts/agent/stop-check\.sh\b")
 
 # Tách lệnh ghép thành các lệnh đơn. Bỏ trước các chuyển hướng vô hại (2>&1, >/dev/null) để chúng không bị đọc thành đường dẫn.
 cmd_parse = re.sub(r"\d*>&\d+|\d*>>?\s*/dev/null", " ", cmd)
@@ -73,18 +71,14 @@ if hit:
             i += 1
         return rest
     def ok(argv):
-        env = False
-        while argv and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0]): argv = argv[1:]; env = True
+        while argv and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0]): argv = argv[1:]
         if not argv or argv == ["$"]: return True  # mẩu còn lại của gán biến kiểu A=$(pwd)
         line = " ".join(argv)
-        if re.match("^" + IMPECCABLE, unicodedata.normalize("NFC", line)):  # chỉ chuẩn hóa để so với cwd (macOS trả NFD)
-            # Không gán biến trước (IMPECCABLE_BIN, PATH đổi chương trình thật), đối số không chạm đường được bảo vệ.
-            return not env and not any(re.search(p, " ".join(argv[1:])) for p in PROTECTED)
         if SANCTIONED.match(line): return True
         if not SAFE_READ.match(line): return False
         return True
     if "`" in raw or "$(" in raw or not all(ok(split_redirects(a)) for a in parts):
-        block(f"lệnh nhắc tới phần cấu hình quy trình ({hit[0].replace(chr(92), '')}) nhưng không phải lệnh chỉ đọc. Hook, cấu hình agent, git hook, dấu duyệt, trạng thái task chỉ chủ shop đổi. Đổi trạng thái task bằng scripts/agent/new-task.sh hoặc finish-task.sh; dấu duyệt do hook ghi khi reviewer kết luận.")
+        block(f"lệnh nhắc tới phần cấu hình quy trình ({hit[0].replace(chr(92), '')}) nhưng không phải lệnh chỉ đọc. Hook, cấu hình agent, git hook, dấu duyệt chỉ chủ shop đổi; dấu duyệt do hook ghi khi reviewer kết luận.")
 
 GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 subs = []

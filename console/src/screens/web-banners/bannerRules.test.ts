@@ -1,4 +1,4 @@
-// Luật thuần của màn Banner trang chủ (Task 459).
+// Luật thuần của màn Banner trang chủ.
 import { describe, expect, it } from "vitest";
 import type { HomeBanner, HomeBannerHidden } from "../../api";
 import {

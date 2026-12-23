@@ -1,4 +1,4 @@
-// Lỗi của API trên màn hình (kế hoạch M1 Task 48). Thân lỗi luôn {"error": "<mã>", "request_id": "<id>", ...trường
+// Lỗi của API trên màn hình. Thân lỗi luôn {"error": "<mã>", "request_id": "<id>", ...trường
 // thêm như available}; ERROR_MESSAGES có câu tiếng Việt cho mọi mã trong x-error-codes của openapi/openapi.yaml
 // (test errors.test.ts đọc tệp đó). Câu chỉ chèn trường số đã biết ({available}), không bao giờ chèn chữ từ máy chủ.
 
@@ -136,21 +136,21 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   statement_changed: "Bảng kê vừa được người khác thay đổi. Tải lại rồi chốt lại",
   statement_duplicate: "Tệp bảng kê này đã được nhập trước đó",
   tracking_code_conflict: "Mã vận đơn của hãng đã dùng cho vận đơn khác",
-  // Chiến dịch giảm giá web (Task 452)
+  // Chiến dịch giảm giá web
   campaign_running: "Chiến dịch đang bật. Tạm dừng trước rồi mới sửa hoặc xóa",
   percent_too_high: "Phần trăm giảm vượt mức tối đa cài đặt của shop (mặc định 50%)",
   preview_required: "Cần xem trước giá của bản hiện tại (hoặc xem lại vì hàng đã đổi) rồi mới bật",
-  // Đợt mã của website (Task 197; chỉ website nhận, màn hình nhân viên không gọi route này)
+  // Đợt mã của website
   batch_conflict: "Đã có lô mã cùng tên với điều khoản khác",
-  // Đơn web (Task 194; chỉ website nhận, màn hình nhân viên không gọi route này)
+  // Đơn web
   coupon_invalid: "Mã giảm giá không dùng được cho đơn này",
   item_unavailable: "Có sản phẩm đã ngừng bán trên website",
   quote_changed: "Giá hoặc tổng tiền đã đổi. Xem lại giỏ hàng rồi đặt lại",
   too_fast: "Khách đặt quá nhiều đơn trong thời gian ngắn. Thử lại sau ít phút",
   coupon_attempts_exceeded: "Khách nhập sai mã giảm giá quá nhiều lần. Thử lại sau ít phút hoặc đặt không dùng mã",
-  // Lượt mua flash sale (Task 203; chỉ website nhận)
+  // Lượt mua flash sale
   phone_required: "Cần số điện thoại hợp lệ của khách để mua flash sale",
-  // Tạm dừng nhận đơn web (Task 456)
+  // Tạm dừng nhận đơn web
   another_run_in_progress: "Một lượt phát quà sinh nhật khác đang chạy. Chờ vài phút rồi xem lượt chạy cuối",
   invalid_gift_settings:
     "Cài đặt quà chưa đúng: mệnh giá 10.000–1.000.000 (bước 1.000), đơn tối thiểu tới 100.000.000, phát trước 0–30 ngày, hạn 1–60 ngày, đăng ký trước 0–120 ngày",
@@ -159,7 +159,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   web_orders_paused: "ELIMAZ đang tạm dừng nhận đơn trên website. Mở lại ở màn Nhận đơn web",
   shipping_carrier_unavailable: "Hãng giao khách chọn không còn giao trên website. Khách cần chọn lại cách giao",
   shipping_fee_mismatch: "Phí giao khách chọn không khớp báo phí hiện tại. Khách cần xem lại phí giao",
-  // Đợt flash sale (Task 199)
+  // Đợt flash sale
   not_editable: "Đợt flash sale đã lên lịch hoặc đã mở, không sửa được nữa",
   not_a_discount: "Giá flash phải thấp hơn giá bán thường của sản phẩm",
   invalid_flash_window: "Giờ kết thúc phải sau giờ bắt đầu, và một đợt dài tối đa 7 ngày",
@@ -167,7 +167,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   flash_sale_empty: "Đợt chưa có sản phẩm nào, thêm sản phẩm rồi lên lịch",
   flash_not_active: "Đợt chưa lên lịch hoặc đã đóng. Tải lại để xem trạng thái mới",
   flash_ended: "Giờ kết thúc của đợt đã qua, sửa giờ rồi lên lịch lại",
-  // Banner trang chủ (Task 453)
+  // Banner trang chủ
   too_many_banners: "Tối đa 8 banner trên trang chủ",
   invalid_banner:
     "Banner chưa đúng: chữ quá dài (nhỏ 40, tiêu đề 60, nút 30, mô tả ảnh 120 ký tự), loại hoặc màu lạ, hoặc ghim trùng",
@@ -186,7 +186,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   look_dot_invalid: "Chấm sản phẩm phải nằm trong ảnh",
   look_photo_invalid: "Ảnh người mẫu phải là một ảnh của sản phẩm trong bộ. Chọn lại ảnh",
   look_window_invalid: "Thời gian kết thúc phải sau thời gian bắt đầu",
-  // Yêu cầu về đơn hàng (Task 195)
+  // Yêu cầu về đơn hàng
   window_closed: "Đơn đã quá hạn đổi, trả hàng",
   qty_exceeded: "Số lượng yêu cầu vượt số còn đổi được của đơn",
   photo_required: "Yêu cầu đổi vì hàng lỗi hay giao nhầm cần kèm ảnh",
@@ -195,11 +195,11 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   file_rejected: "Ảnh không dùng được: không phải ảnh hợp lệ, quá lớn, hoặc quá nhỏ (ảnh banner cần rộng từ 600 px)",
   file_not_found: "Không dùng được ảnh kèm (không có hoặc đã gắn yêu cầu khác)",
   request_not_allowed: "Đơn hay yêu cầu không ở trạng thái cho việc này",
-  // Khách hủy đơn web (Task 196)
+  // Khách hủy đơn web
   cannot_cancel: "Đơn đã giao, đã hoàn hay đã hủy nên khách không hủy được",
-  // Hoàn tất đơn nháp flash sale (Task 202)
+  // Hoàn tất đơn nháp flash sale
   hold_expired: "Đã hết thời gian giữ suất flash sale, đơn nháp đã hủy",
-  // Hộp chat, Live (M4, Task 143)
+  // Hộp chat, Live
   already_assigned: "Hội thoại đã có người khác nhận. Tải lại để xem ai đang phụ trách",
   assignee_not_allowed: "Nhân viên này không còn hoạt động hoặc không được xem Page này",
   attachment_not_ready: "Ảnh đang được xử lý, chờ vài giây rồi thử lại",
@@ -216,7 +216,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     "Khách của đơn không phải khách của hội thoại này. Lên đơn cho khách của hội thoại, hoặc gộp hồ sơ trước",
   send_not_allowed: "Không gửi được lúc này: đã quá thời hạn trả lời của Facebook hoặc khách đã chặn Page",
   template_variable_missing: "Mẫu trả lời thiếu thông tin để điền. Kiểm tra khách, đơn rồi thử lại",
-  // Báo cáo (M6, Task 225)
+  // Báo cáo
   bad_params: "Bộ lọc của báo cáo không hợp lệ. Tải lại trang rồi chọn lại",
   bad_date: "Ngày không hợp lệ: ngày đầu phải trước ngày cuối và không quá hôm nay",
   range_too_long: "Khoảng thời gian tối đa 366 ngày. Thu hẹp khoảng rồi xem lại",
@@ -227,7 +227,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   run_not_ready: "Báo cáo chưa chạy xong. Chờ một lát rồi tải",
   run_expired: "Tệp đã hết hạn tải. Chạy lại báo cáo để có tệp mới",
   too_many_runs: "Bạn đang có nhiều báo cáo chờ chạy. Chờ xong bớt rồi tạo thêm",
-  // Phần khởi động (M7, Task 260)
+  // Phần khởi động
   opening_exists: "Kho này đã có phiên kiểm kho mở sổ",
   warehouse_not_empty: "Kho đã có hàng hoặc phiếu kho, không mở sổ được",
   uncounted_lines: "Còn mã hàng chưa đếm. Đếm đủ rồi đăng",

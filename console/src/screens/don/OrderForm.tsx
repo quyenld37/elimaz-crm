@@ -1,0 +1,1459 @@
+// Form thêm và sửa đơn (plan việc 3), dùng ở hộp Thêm mới và tab Xác nhận của chi tiết. Thứ tự khối theo Nhanh: Khách
+// hàng, Sản phẩm, Vận chuyển, Đơn hàng, Thanh toán, thanh dưới. Lưu gồm một lệnh chính (tạo hoặc sửa) rồi vài lệnh nhỏ
+// (chờ khách, ghi chú nội bộ, mở lại): lệnh chính xong là đơn đã có, lệnh nhỏ lỗi thì báo riêng, không tạo đơn lần hai.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Lock, Minus, Plus, Printer, Save, Trash2, TriangleAlert, X } from "lucide-react";
+import { toast } from "sonner";
+import {
+  addOrderNote,
+  checkCoupon,
+  checkOrderDuplicates,
+  createOrder,
+  getCustomer,
+  listAdminUnits,
+  listCustomers,
+  listOrders,
+  searchVariants,
+  type CreateOrderRequest,
+  type CustomerStats,
+  type Order,
+} from "../../api";
+import { errorMessage, unwrap } from "../../app/errors";
+import { useWriteAction } from "../../app/idempotency";
+import { queryKey } from "../../app/queryClient";
+import { useNow } from "../../app/useNow";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "cn";
+import {
+  FullDialog,
+  type Hue,
+  INPUT,
+  LockedItems,
+  LockedMenu,
+  Money,
+  MoneyInput,
+  ORDER_HUE,
+  PickField,
+  Section,
+  StatusBadge,
+  Suggest,
+  Thumb,
+  cleanPhone,
+  displayPhone,
+  formatCount,
+  isConflict,
+  listTime,
+  moneyInput,
+  parseMoney,
+  thumbSrc,
+  useDebounced,
+  useLeaveGuard,
+  usePerms,
+  vnMidnight,
+} from "../../shared/khung";
+import {
+  PENDING_TEXT,
+  addressOf,
+  buildRequest,
+  buildUpdate,
+  couponReasonText,
+  customerQuery,
+  hasPhoneIdentity,
+  maskPhone,
+  warningText,
+  type AddressInput,
+  type FormState,
+  type PickedCustomer,
+} from "../len-don/orderRules";
+import { CustomerBar } from "./CustomerBar";
+import {
+  NO_DISCOUNT,
+  addressErrors,
+  formMoney,
+  qtyOf,
+  type AddressField,
+  type Discount,
+  type EditLine,
+} from "./formRules";
+import { chipText } from "./labels";
+import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
+import { OrderStatusBadge, orderHue } from "./orderBits";
+import { ORDER_TOPIC, reloadOrder, useItemStock, useSources } from "./orderData";
+import { EMPTY_PARCEL, keepParcel, parcelOf, sizeOf, type ParcelDraft } from "./parcelDraft";
+import { ParcelFields, ShipFeeField } from "./ParcelFields";
+import { reopenOrder, type OrderRow, type VariantHit } from "./pendingApi";
+import { QuoteList } from "./QuoteList";
+import { reopenError } from "./ReopenOrder";
+import { useStaff } from "./useStaff";
+
+/** Trạng thái chọn được khi lưu; "keep": giữ trạng thái đang có của đơn. */
+type Target = "keep" | "confirmed" | "new" | "awaiting_customer";
+
+/** Đơn đang ở trạng thái nào thì lưu sang được trạng thái nào. */
+function targetsOf(o: Order | undefined): readonly { key: Target; text: string; hue: Hue }[] {
+  const confirmed = { key: "confirmed" as const, text: "Đã xác nhận", hue: ORDER_HUE.confirmed };
+  const fresh = { key: "new" as const, text: "Mới", hue: ORDER_HUE.new };
+  const wait = { key: "awaiting_customer" as const, text: "Chờ khách xác nhận", hue: ORDER_HUE.awaiting_customer };
+  if (o === undefined) return [confirmed, fresh, wait];
+  const keep = { key: "keep" as const, text: chipText({ ...o, label: o.label ?? "new" }), hue: orderHue(o) };
+  switch (o.label) {
+    case "new":
+      return [keep, confirmed, wait];
+    case "awaiting_customer":
+      return [keep, confirmed, fresh];
+    case "draft":
+    case "out_of_stock":
+      return [keep, confirmed];
+    case "cancelled":
+      return [
+        { key: "keep", text: "Đã hủy", hue: ORDER_HUE.cancelled },
+        { key: "confirmed", text: "Đã xác nhận (mở lại đơn)", hue: ORDER_HUE.confirmed },
+      ];
+    default:
+      return [keep];
+  }
+}
+
+const lineOf = (hit: VariantHit, key: number): EditLine => ({
+  key,
+  variantId: hit.variantId,
+  sku: hit.sku,
+  name: [hit.productName, hit.color, hit.size].filter((x) => x !== "").join(" - "),
+  thumb: thumbSrc(hit.thumbnail),
+  price: hit.price,
+  base: hit.price,
+  priceText: moneyInput(hit.price),
+  available: hit.available,
+  qty: "1",
+  discount: NO_DISCOUNT,
+});
+
+const asDiscount = (n: number | undefined): Discount =>
+  n === undefined || n === 0 ? NO_DISCOUNT : { text: moneyInput(n), unit: "đ" };
+
+export function OrderForm({
+  order: live,
+  customerId,
+  onDirty,
+  onSaved,
+  onReload,
+}: {
+  /** Đơn đang sửa; không có: đơn mới. */
+  order?: Order;
+  /** Đơn mới cho khách có sẵn. */
+  customerId?: string | undefined;
+  onDirty: (v: boolean) => void;
+  /** print: nhân viên bấm Lưu và in. */
+  onSaved: (o: Order, print: boolean) => void;
+  /** Bản mới của đơn khi người khác vừa sửa. */
+  onReload?: () => void;
+}) {
+  const qc = useQueryClient();
+  const { can, userId } = usePerms();
+  const sources = useSources();
+  const staff = useStaff();
+  // Bản đơn mà các ô đang sửa trên đó; `live` là bản mới nhất, khác version thì người khác vừa đổi đơn.
+  const [order, setOrder] = useState(live);
+  const scope = order?.editScope;
+
+  const [customer, setCustomer] = useState<PickedCustomer>(
+    order !== undefined
+      ? { kind: "existing", id: order.customerId }
+      : customerId === undefined
+        ? { kind: "new" }
+        : { kind: "existing", id: customerId },
+  );
+  const [address, setAddress] = useState<AddressInput>(() => addressOf(order?.shipAddress));
+  const [lines, setLines] = useState<readonly EditLine[]>(() =>
+    (order?.items ?? []).map((it, i) => ({
+      key: i,
+      itemId: it.id,
+      variantId: it.variantId,
+      sku: it.sku,
+      name: it.name,
+      thumb: thumbSrc(it.thumbnail),
+      price: it.unitPrice,
+      base: it.unitPrice,
+      priceText: moneyInput(it.unitPrice),
+      qty: String(it.qty),
+      discount: asDiscount(it.lineDiscount),
+    })),
+  );
+  const nextKey = useRef(1_000);
+  const [orderDiscount, setOrderDiscount] = useState<Discount>(() => asDiscount(order?.orderDiscount));
+  const [couponText, setCouponText] = useState(order?.couponCode ?? "");
+  const [coupon, setCoupon] = useState(order?.couponCode ?? "");
+  const [typedFee, setTypedFee] = useState(moneyInput(order?.shippingFee ?? 30_000));
+  // Phí SPX của bảng giá và ô "Lấy theo phí HVC": tích thì phí báo khách đi theo phí hãng.
+  const [carrierFee, setCarrierFee] = useState<number | null>(null);
+  const [follow, setFollow] = useState(false);
+  const waitFee = follow && carrierFee === null;
+  const shipFee = follow && carrierFee !== null ? moneyInput(carrierFee) : typedFee;
+  const [sourceId, setSourceId] = useState(order?.trafficSourceId ?? "");
+  const [careBy, setCareBy] = useState(order?.careBy?.id ?? "");
+  const [printNote, setPrintNote] = useState(order?.carrierNote ?? "");
+  const [staffNote, setStaffNote] = useState("");
+  const [parcel, setParcel] = useState<ParcelDraft>(() => (order === undefined ? EMPTY_PARCEL : parcelOf(order.id)));
+  const targets = targetsOf(order);
+  const [target, setTarget] = useState<Target>(targets[0]?.key ?? "keep");
+  const [tried, setTried] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  /** Mọi thay đổi của nhân viên đi qua đây để biết form còn thay đổi chưa lưu. */
+  const edit =
+    <A extends unknown[]>(fn: (...a: A) => void) =>
+    (...a: A) => {
+      onDirty(true);
+      fn(...a);
+    };
+
+  // Khách có sẵn: số đơn thành công, hoàn; đơn mới thì tự điền tên, SĐT, địa chỉ mặc định.
+  const pickedId = customer.kind === "existing" ? customer.id : "";
+  const profile = useQuery({
+    queryKey: queryKey("customer.changed", "detail", pickedId),
+    enabled: pickedId !== "",
+    queryFn: () => unwrap(getCustomer({ path: { id: pickedId } })),
+  });
+  const filledFor = useRef(order === undefined ? "" : order.customerId);
+  useEffect(() => {
+    const c = profile.data;
+    if (c?.id !== pickedId || filledFor.current === c.id) return;
+    filledFor.current = c.id;
+    const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses[0];
+    const phone = c.identities.find((i) => i.kind === "phone")?.value ?? "";
+    // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
+    setAddress((now) =>
+      saved === undefined ? { ...now, name: c.fullName, phone: displayPhone(phone) } : addressOf(saved.address),
+    );
+  }, [profile.data, pickedId]);
+
+  // Tồn của các món đang có trong đơn: tìm theo mã; số bán được gồm cả phần đơn này đang giữ.
+  const stock = useItemStock(order?.items ?? []);
+  const holds = order !== undefined && order.label !== "cancelled";
+  const known = lines.map((l) => {
+    if (l.itemId === undefined || order === undefined) return l;
+    const i = order.items.findIndex((it) => it.id === l.itemId);
+    const hits: readonly VariantHit[] = stock[i]?.data ?? [];
+    const free = hits.find((h) => h.variantId === l.variantId)?.available;
+    return free === undefined ? l : { ...l, available: free + (holds ? (order.items[i]?.qty ?? 0) : 0) };
+  });
+
+  const phoneKey = cleanPhone(address.phone);
+  const fullPhone = /^\+?\d{10,15}$/u.test(phoneKey) ? phoneKey : undefined;
+  const preBase = formMoney(known, orderDiscount, 0, shipFee).couponBase;
+  // Đơn đang sửa mà không đổi mã hay tiền hàng: giữ số giảm máy chủ đã tính, mã đã dùng cho chính đơn này không kiểm lại.
+  const sameCoupon =
+    order !== undefined &&
+    coupon === (order.couponCode ?? "") &&
+    preBase === order.subtotal - (order.discountTotal ?? 0) + (order.couponDiscount ?? 0);
+  const couponQuery = {
+    code: coupon,
+    base: preBase,
+    ...(pickedId === "" ? {} : { customerId: pickedId }),
+    ...(pickedId !== "" || fullPhone === undefined ? {} : { phone: fullPhone }),
+  };
+  const couponCheck = useQuery({
+    queryKey: queryKey("promo.coupon-check", couponQuery),
+    enabled: coupon !== "" && preBase > 0 && !sameCoupon,
+    queryFn: () => unwrap(checkCoupon({ query: couponQuery })),
+  });
+  const couponDiscount =
+    coupon === ""
+      ? 0
+      : sameCoupon
+        ? (order.couponDiscount ?? 0)
+        : couponCheck.data?.ok === true
+          ? couponCheck.data.discount
+          : 0;
+  const couponError =
+    coupon === "" || sameCoupon
+      ? null
+      : couponCheck.isError
+        ? errorMessage(couponCheck.error)
+        : couponCheck.data?.ok === false
+          ? couponReasonText(couponCheck.data.reason)
+          : null;
+  const money = formMoney(known, orderDiscount, couponDiscount, shipFee);
+  const full =
+    target === "confirmed" ||
+    (target === "keep" && order?.shipAddress?.line !== undefined && order.shipAddress.line !== "");
+  const errors = addressErrors(address, full);
+  const badSize = sizeOf(parcel) === null;
+  const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
+  const blocked =
+    Object.keys(errors).length > 0 ||
+    lines.length === 0 ||
+    money.totals === null ||
+    couponError !== null ||
+    couponCheck.isFetching ||
+    waitFee ||
+    badSize ||
+    badDeclared;
+  const show = (k: AddressField) => (tried ? errors[k] : undefined);
+
+  const variantIds = [...new Set(lines.map((l) => l.variantId))];
+  const dupQuery = { variantIds, ...(pickedId === "" ? { phone: fullPhone ?? "" } : { customerId: pickedId }) };
+  const duplicates = useQuery({
+    queryKey: queryKey(ORDER_TOPIC, "duplicates", dupQuery),
+    enabled: can("order.create") && variantIds.length > 0 && (pickedId !== "" || fullPhone !== undefined),
+    queryFn: () => unwrap(checkOrderDuplicates({ query: dupQuery })),
+  });
+  const twins = (duplicates.data?.items ?? []).filter((x) => x.id !== order?.id);
+
+  const create = useWriteAction((key, body: CreateOrderRequest) =>
+    unwrap(createOrder({ body, headers: { "Idempotency-Key": key } })),
+  );
+  const act = useWriteAction(sendAct);
+  const reopen = useWriteAction(reopenOrder);
+  const note = useWriteAction((key, b: { id: string; body: string }) =>
+    unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
+  );
+  const saving = create.pending || act.pending || reopen.pending || note.pending;
+  const [failed, setFailed] = useState<unknown>(null);
+
+  const state: FormState = {
+    customer:
+      customer.kind === "existing" && profile.data !== undefined
+        ? { ...customer, hasPhone: hasPhoneIdentity(profile.data) }
+        : customer,
+    lines: lines.map((l) => ({
+      ...(l.itemId === undefined ? {} : { itemId: l.itemId }),
+      variantId: l.variantId,
+      qty: qtyOf(l),
+      ...(l.price === l.base ? {} : { unitPrice: l.price }),
+      lineDiscount: money.lineDiscount.get(l.key) ?? 0,
+    })),
+    address,
+    phoneIsCustomers: true,
+    orderDiscount: money.orderDiscount,
+    couponCode: coupon,
+    shippingFee: money.shippingFee,
+    trafficSourceId: sourceId,
+    carrierNote: printNote,
+  };
+
+  /** Lệnh chính: đơn đã lưu, hoặc null khi lỗi (đã ghi vào `failed`). */
+  const saveMain = async (): Promise<Order | null> => {
+    if (order === undefined) {
+      const body = {
+        ...buildRequest(state, target === "confirmed" ? "confirmed" : "new"),
+        ...(careBy === "" ? {} : { careBy }),
+      };
+      const r = await create.run(body);
+      if (r.ok) return r.data;
+      failToast("Chưa tạo được đơn", r.error);
+      setFailed(r.error);
+      return null;
+    }
+    const patch = scope === undefined ? null : buildUpdate(state, order, scope);
+    const care = scope?.careBy === true && careBy !== "" && careBy !== order.careBy?.id ? { careBy } : {};
+    if (patch === null && Object.keys(care).length === 0) return order;
+    const r = await act.run({ kind: "update", id: order.id, req: { version: order.version ?? 0, ...patch, ...care } });
+    if (r.ok) return r.data;
+    failToast(`Chưa lưu được đơn ${order.code}`, r.error);
+    setFailed(r.error);
+    return null;
+  };
+
+  const save = async (print: boolean) => {
+    setTried(true);
+    setFailed(null);
+    if (blocked) {
+      toast.warning("Chưa lưu được đơn", { description: "Còn ô chưa đúng, xem chữ đỏ ở từng ô." });
+      // Chờ câu lỗi vẽ xong rồi cuộn tới ô sai đầu tiên.
+      setTimeout(() => {
+        const bad = root.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-bad="true"]');
+        bad?.scrollIntoView({ block: "center", behavior: "smooth" });
+        bad?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    let saved = await saveMain();
+    if (saved === null) return;
+    keepParcel(saved.id, parcel);
+    const problems: string[] = [];
+    if (order?.label === "cancelled" && target === "confirmed") {
+      const r = await reopen.run({ id: saved.id, version: saved.version ?? 0 });
+      if (!r.ok) {
+        // Nội dung đã lưu nhưng đơn chưa mở lại: ở lại form để sửa tiếp trên bản vừa lưu.
+        failToast(`Đã lưu nội dung nhưng chưa mở lại được đơn ${saved.code}`, reopenError(order, r.error) ?? r.error);
+        setFailed(r.error);
+        setOrder({ ...order, ...saved });
+        reloadOrder(qc, saved.id);
+        return;
+      }
+      saved = r.data;
+    } else if (order !== undefined && target === "confirmed") {
+      const r = await act.run({ kind: "confirm", id: saved.id, version: saved.version ?? 0 });
+      if (r.ok) saved = r.data;
+      else problems.push(`Chưa xác nhận được: ${errorMessage(r.error)}`);
+    } else if (target === "awaiting_customer" || (target === "new" && order !== undefined)) {
+      const r = await act.run({
+        kind: "pending",
+        id: saved.id,
+        version: saved.version ?? 0,
+        ...(target === "awaiting_customer" ? { reason: "awaiting_customer" as const } : {}),
+      });
+      if (r.ok) saved = r.data;
+      else problems.push(`Chưa đổi được trạng thái: ${errorMessage(r.error)}`);
+    }
+    if (staffNote.trim() !== "") {
+      const r = await note.run({ id: saved.id, body: staffNote.trim() });
+      if (!r.ok) problems.push(`Chưa lưu được ghi chú CSKH: ${errorMessage(r.error)}`);
+    }
+    if (saved.pendingReason === "discount_approval") problems.push(PENDING_TEXT.discount_approval);
+    problems.push(...(saved.warnings ?? []).flatMap((w) => warningText(w) ?? []));
+    onDirty(false);
+    void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+    void qc.invalidateQueries({ queryKey: queryKey("catalog.changed") });
+    if (problems.length === 0) toast.success(`Đã lưu đơn ${saved.code}`);
+    else {
+      toast.warning(`Đã lưu đơn ${saved.code}`, {
+        description: problems.join("\n"),
+        duration: 15_000,
+        className: "whitespace-pre-line",
+      });
+    }
+    onSaved(saved, print);
+  };
+
+  const setLine = (key: number, patch: Partial<EditLine>) => {
+    onDirty(true);
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  };
+  const addVariant = (hit: VariantHit) => {
+    onDirty(true);
+    setLines((ls) => {
+      const same = ls.find((l) => l.variantId === hit.variantId);
+      if (same !== undefined) return ls.map((l) => (l === same ? { ...l, qty: String(qtyOf(l) + 1) } : l));
+      return [...ls, lineOf(hit, nextKey.current++)];
+    });
+  };
+  const moved = !saving && live !== undefined && order !== undefined && (live.version ?? 0) > (order.version ?? 0);
+  const noLines = scope !== undefined && !scope.lines;
+
+  return (
+    <>
+      <div ref={root} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-[90rem] gap-4 p-4 md:gap-6 md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+            {moved && (
+              <Alert>
+                <TriangleAlert />
+                <AlertTitle>Đơn vừa đổi ở chỗ khác</AlertTitle>
+                <AlertDescription className="flex flex-wrap items-center gap-3">
+                  Tải bản mới thì mất những gì đang gõ.
+                  <Button variant="outline" size="sm" onClick={onReload}>
+                    Xem bản mới
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+            {twins.length > 0 && <Twins items={twins} />}
+            <CustomerSection
+              address={address}
+              onAddress={edit(setAddress)}
+              customer={customer}
+              profile={profile.data}
+              canPick={order === undefined}
+              disabled={scope !== undefined && !scope.address}
+              onPick={(id) => {
+                onDirty(true);
+                if (id === null) filledFor.current = "";
+                setCustomer(id === null ? { kind: "new" } : { kind: "existing", id });
+              }}
+              error={show}
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field className="gap-1.5">
+                  <FieldLabel htmlFor="don-ghi-chu-in">Ghi chú khách hàng (để in)</FieldLabel>
+                  <Textarea
+                    id="don-ghi-chu-in"
+                    placeholder="In trên phiếu gửi, shipper đọc được"
+                    rows={2}
+                    maxLength={500}
+                    disabled={scope !== undefined && !scope.carrierNote}
+                    value={printNote}
+                    onChange={edit((e: { target: { value: string } }) => {
+                      setPrintNote(e.target.value);
+                    })}
+                  />
+                </Field>
+                <Field className="gap-1.5">
+                  <FieldLabel htmlFor="don-ghi-chu-nv">Ghi chú CSKH (nội bộ)</FieldLabel>
+                  <Textarea
+                    id="don-ghi-chu-nv"
+                    placeholder="Chỉ nhân viên shop đọc được"
+                    rows={2}
+                    maxLength={2000}
+                    disabled={!can("order.update")}
+                    value={staffNote}
+                    onChange={edit((e: { target: { value: string } }) => {
+                      setStaffNote(e.target.value);
+                    })}
+                  />
+                </Field>
+              </div>
+            </CustomerSection>
+            <ProductSection
+              lines={known}
+              money={money}
+              disabled={noLines}
+              missing={tried && lines.length === 0}
+              onAdd={addVariant}
+              onLine={setLine}
+              onRemove={edit((key: number) => {
+                setLines((ls) => ls.filter((l) => l.key !== key));
+              })}
+            />
+            <Section
+              title="Vận chuyển"
+              className="flex flex-col gap-4"
+              aside={<LockedMenu items={["Hãng khác", "Tự vận chuyển", "Ngày giao hàng", "Mã khuyến mại của hãng"]} />}
+            >
+              <ParcelFields
+                value={parcel}
+                onChange={edit(setParcel)}
+                declare={money.totals === null ? 0 : money.totals.subtotal - money.totals.discountTotal}
+              >
+                <ShipFeeField
+                  id="don-ship"
+                  value={waitFee ? "" : shipFee}
+                  error={waitFee && tried ? "Chưa có phí HVC mới. Bấm Tính lại phí hoặc bỏ tích." : money.shipError}
+                  disabled={scope !== undefined && !scope.shipping}
+                  follow={follow}
+                  followHint={follow || carrierFee !== null ? null : "Tích được khi đơn đã có phí SPX."}
+                  onChange={edit(setTypedFee)}
+                  onFollow={edit((on: boolean) => {
+                    // Bỏ tích thì giữ số đang hiện để sửa tiếp.
+                    if (!on) setTypedFee(shipFee);
+                    setFollow(on);
+                  })}
+                />
+              </ParcelFields>
+              {badSize && (
+                <FieldError data-bad="true">Kích thước: điền đủ dài, rộng, cao bằng số, hoặc bỏ trống.</FieldError>
+              )}
+              {order === undefined ? (
+                <p className="text-muted-foreground">Bảng giá SPX hiện ngay sau khi lưu đơn.</p>
+              ) : order.currentShipmentId === undefined && order.label !== "cancelled" ? (
+                <>
+                  <Separator />
+                  <QuoteList
+                    order={order}
+                    parcel={parcel}
+                    onPick={edit((pick: string) => {
+                      setParcel((p) => ({ ...p, pick }));
+                    })}
+                    onFee={setCarrierFee}
+                  />
+                </>
+              ) : (
+                <p className="text-muted-foreground">Mở lại đơn rồi mới chọn được hãng vận chuyển.</p>
+              )}
+            </Section>
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+            <Section title="Đơn hàng" className="flex flex-col gap-3">
+              <PickField
+                label="Nguồn đơn hàng"
+                empty="Chọn nguồn đơn hàng"
+                value={sourceId}
+                options={sources.items.filter((s) => s.active || s.id === sourceId)}
+                disabled={scope !== undefined && !scope.trafficSource}
+                onChange={edit(setSourceId)}
+                className="max-md:data-[size=default]:h-11"
+              />
+              <PickField
+                label="Nhân viên bán hàng"
+                empty="Chọn nhân viên"
+                value={careBy}
+                options={withCurrent(staff, order, userId)}
+                disabled={scope !== undefined && !scope.careBy}
+                onChange={edit(setCareBy)}
+                className="max-md:data-[size=default]:h-11"
+              />
+              <LockedItems items={["Thêm nguồn", "Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý"]} />
+            </Section>
+            <Section title="Thanh toán" className="flex flex-col gap-3">
+              <DiscountField
+                id="don-giam"
+                label="Chiết khấu cả đơn"
+                value={orderDiscount}
+                error={money.orderError}
+                disabled={scope !== undefined && !scope.discounts}
+                onChange={edit(setOrderDiscount)}
+              />
+              <Field className="gap-1.5" data-invalid={couponError !== null}>
+                <FieldLabel htmlFor="don-ma">Mã giảm giá</FieldLabel>
+                <InputGroup className={INPUT}>
+                  <InputGroupInput
+                    id="don-ma"
+                    placeholder="Nhập mã giảm giá"
+                    autoCapitalize="characters"
+                    aria-invalid={couponError !== null}
+                    disabled={scope !== undefined && !scope.coupon}
+                    value={couponText}
+                    onChange={edit((e: { target: { value: string } }) => {
+                      setCouponText(e.target.value.toUpperCase());
+                    })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") setCoupon(couponText.trim());
+                    }}
+                    onBlur={() => {
+                      setCoupon(couponText.trim());
+                    }}
+                  />
+                  <InputGroupAddon align="inline-end">
+                    {couponCheck.isFetching && <Spinner />}
+                    {coupon !== "" && (
+                      <InputGroupButton
+                        size="icon-xs"
+                        aria-label="Bỏ mã giảm giá"
+                        disabled={scope !== undefined && !scope.coupon}
+                        onClick={edit(() => {
+                          setCoupon("");
+                          setCouponText("");
+                        })}
+                      >
+                        <X />
+                      </InputGroupButton>
+                    )}
+                  </InputGroupAddon>
+                </InputGroup>
+                {couponError !== null && <FieldError>{couponError}</FieldError>}
+              </Field>
+              <Separator />
+              <Sums money={money} couponDiscount={couponDiscount} prepaid={order?.prepaidTotal ?? 0} />
+              <LockedItems items={["Đặt cọc", "Chuyển khoản", "Quẹt thẻ"]} />
+            </Section>
+            {pickedId !== "" && <RecentOrders customerId={pickedId} except={order?.id} />}
+          </div>
+        </div>
+      </div>
+      <footer className="shrink-0 border-t bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6">
+        {failed !== null && (
+          <div
+            role="alert"
+            className="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg"
+          >
+            <span className="min-w-0 flex-1">
+              {(order !== undefined ? reopenError(order, failed) : null) ??
+                (isConflict(failed) ? TEXT_CONFLICT : errorMessage(failed))}
+            </span>
+            {isConflict(failed) && onReload !== undefined && (
+              <Button variant="outline" size="sm" onClick={onReload}>
+                Xem bản mới
+              </Button>
+            )}
+          </div>
+        )}
+        <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-4 gap-y-3">
+          <div className="flex items-center gap-3 max-md:min-w-0 max-md:flex-1">
+            <span className="text-small font-semibold text-foreground-mid max-md:sr-only">Trạng thái đơn hàng</span>
+            <Select
+              value={target}
+              disabled={targets.length < 2 || saving}
+              onValueChange={(v) => {
+                const t = targets.find((x) => x.key === v);
+                if (t !== undefined) edit(setTarget)(t.key);
+              }}
+            >
+              <SelectTrigger
+                aria-label="Trạng thái đơn hàng"
+                className="data-[size=default]:h-11 max-md:w-full md:min-w-52"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {targets.map((t) => (
+                  <SelectItem key={t.key} value={t.key} className="py-2">
+                    <StatusBadge hue={t.hue}>{t.text}</StatusBadge>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <dl className="ml-auto flex h-11 items-stretch overflow-hidden rounded-lg border border-st-green-line">
+            {carrierFee !== null && money.totals !== null && (
+              <div className="flex items-center gap-2 bg-background px-4 max-md:hidden">
+                <dt className="text-small text-foreground-mid">Trả shop</dt>
+                <dd>
+                  <Money
+                    value={money.totals.grandTotal - (order?.prepaidTotal ?? 0) - carrierFee}
+                    className="font-semibold"
+                  />
+                </dd>
+              </div>
+            )}
+            <div className="flex items-center gap-2 bg-st-green-bg px-4 text-st-green-fg max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-0 max-md:px-3">
+              <dt className="text-small font-semibold max-md:text-xs">Thu khách</dt>
+              <dd className="text-2xl font-bold tracking-tight max-md:text-base">
+                {money.totals === null ? (
+                  "—"
+                ) : (
+                  <Money
+                    value={money.totals.grandTotal - (order?.prepaidTotal ?? 0)}
+                    className="[&>span]:text-st-green-fg"
+                  />
+                )}
+              </dd>
+            </div>
+          </dl>
+          <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+            <Button size="lg" variant="outline" className="h-11 px-4" disabled={saving} onClick={() => void save(true)}>
+              <Printer /> Lưu và in
+            </Button>
+            <Button size="lg" className="h-11 px-6 md:min-w-32" disabled={saving} onClick={() => void save(false)}>
+              {saving ? <Spinner /> : <Save />} Lưu
+            </Button>
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+/** Danh sách chọn người phụ trách, luôn có người đang phụ trách và chính mình. */
+function withCurrent(staff: readonly { id: string; name: string }[], o: Order | undefined, me: string) {
+  const all = new Map(staff.map((s) => [s.id, s.name]));
+  if (o?.careBy !== undefined && !all.has(o.careBy.id)) all.set(o.careBy.id, o.careBy.name);
+  if (me !== "" && !all.has(me)) all.set(me, "Tôi");
+  return [...all].map(([id, name]) => ({ id, name }));
+}
+
+function Twins({ items }: { items: readonly { id: string; code: string }[] }) {
+  return (
+    <Alert>
+      <TriangleAlert />
+      <AlertTitle>Khách vừa có đơn giống đơn này</AlertTitle>
+      <AlertDescription className="flex flex-wrap gap-x-3">
+        <span>Kiểm tra để tránh lên trùng đơn. Vẫn lưu được:</span>
+        {items.map((x) => (
+          <a
+            key={x.id}
+            href={`/don?don=${encodeURIComponent(x.id)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-primary-strong tabular-nums"
+          >
+            {x.code}
+          </a>
+        ))}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function CustomerSection({
+  address,
+  onAddress,
+  customer,
+  profile,
+  canPick,
+  disabled,
+  onPick,
+  error,
+  children,
+}: {
+  address: AddressInput;
+  onAddress: (a: AddressInput) => void;
+  customer: PickedCustomer;
+  profile: { code: string; fullName: string; stats: CustomerStats } | undefined;
+  canPick: boolean;
+  disabled: boolean;
+  onPick: (id: string | null) => void;
+  error: (k: AddressField) => string | undefined;
+  children: ReactNode;
+}) {
+  const set = (patch: Partial<AddressInput>) => {
+    onAddress({ ...address, ...patch });
+  };
+  const q = customerQuery(useDebounced(address.phone));
+  const searching = canPick && customer.kind === "new" && q.kind === "query";
+  const found = useQuery({
+    queryKey: queryKey("customer.changed", "search", searching ? q.q : ""),
+    enabled: searching,
+    queryFn: () => unwrap(listCustomers({ query: { q: searching ? q.q : "", limit: 6 } })),
+  });
+  const text = (k: "name" | "line", label: string, hint: string, max: number) => (
+    <Field className="gap-1.5" data-invalid={error(k) !== undefined}>
+      <FieldLabel htmlFor={`khach-${k}`}>{label}</FieldLabel>
+      <Input
+        id={`khach-${k}`}
+        placeholder={hint}
+        className={INPUT}
+        maxLength={max}
+        autoComplete="off"
+        disabled={disabled}
+        aria-invalid={error(k) !== undefined}
+        value={address[k]}
+        onChange={(e) => {
+          set({ [k]: e.target.value });
+        }}
+      />
+      {error(k) !== undefined && <FieldError>{error(k)}</FieldError>}
+    </Field>
+  );
+  return (
+    <Section
+      title="Khách hàng"
+      className="flex flex-col gap-3"
+      aside={
+        customer.kind === "existing" ? (
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            Khách cũ {profile?.code}
+            {canPick && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  onPick(null);
+                }}
+              >
+                Đổi khách
+              </Button>
+            )}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">Khách mới</span>
+        )
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field className="gap-1.5" data-invalid={error("phone") !== undefined}>
+          <FieldLabel htmlFor="khach-sdt">Số điện thoại</FieldLabel>
+          <Suggest
+            id="khach-sdt"
+            inputMode="tel"
+            placeholder="Nhập SĐT để tìm khách cũ"
+            look="search"
+            disabled={disabled}
+            aria-invalid={error("phone") !== undefined}
+            value={address.phone}
+            onValue={(phone) => {
+              set({ phone });
+            }}
+            items={searching ? found.data?.items : undefined}
+            loading={searching && found.isFetching}
+            itemKey={(c) => c.id}
+            render={(c) => (
+              <span className="flex w-full items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{c.fullName}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{maskPhone(c.phones[0] ?? "")}</span>
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {formatCount(c.stats.deliveredCount)} thành công · {formatCount(c.stats.returnedCount)} hoàn
+                </span>
+              </span>
+            )}
+            onPick={(c) => {
+              onPick(c.id);
+            }}
+          />
+          {error("phone") !== undefined && <FieldError>{error("phone")}</FieldError>}
+        </Field>
+        {text("name", "Tên khách hàng", "Nhập tên khách hàng", 120)}
+      </div>
+      {text("line", "Địa chỉ", "Số nhà, tên đường", 300)}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <AreaField
+          label="Tỉnh, thành phố"
+          value={address.provinceCode}
+          disabled={disabled}
+          error={error("province")}
+          onChange={(u) => {
+            // Bỏ tên xã cũ: xã thuộc tỉnh trước.
+            onAddress({
+              name: address.name,
+              phone: address.phone,
+              line: address.line,
+              provinceCode: u.code,
+              wardCode: "",
+            });
+          }}
+        />
+        <AreaField
+          label="Xã, phường"
+          parent={address.provinceCode}
+          value={address.wardCode}
+          valueName={address.wardName}
+          disabled={disabled || address.provinceCode === ""}
+          error={error("ward")}
+          onChange={(u) => {
+            set({ wardCode: u.code, wardName: u.name });
+          }}
+        />
+      </div>
+      {profile !== undefined && <CustomerBar stats={profile.stats} />}
+      {children}
+      <LockedItems items={["Cấp độ khách"]} />
+    </Section>
+  );
+}
+
+/** Ô chọn tỉnh hoặc xã, gõ để lọc. */
+function AreaField({
+  label,
+  parent,
+  value,
+  valueName,
+  disabled,
+  error,
+  onChange,
+}: {
+  label: string;
+  /** undefined: danh sách tỉnh. */
+  parent?: string;
+  value: string;
+  valueName?: string | undefined;
+  disabled: boolean;
+  error: string | undefined;
+  onChange: (u: { code: string; name: string }) => void;
+}) {
+  const id = parent === undefined ? "khach-tinh" : "khach-xa";
+  const [text, setText] = useState<string | null>(null);
+  const units = useQuery({
+    queryKey: queryKey("customer.admin-units", parent ?? ""),
+    enabled: parent !== "",
+    staleTime: Infinity,
+    queryFn: () => unwrap(listAdminUnits(parent === undefined ? {} : { query: { parent } })),
+  });
+  const chosen = units.data?.items.find((u) => u.code === value)?.name ?? valueName ?? "";
+  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
+  const items = units.data?.items.filter((u) => text === null || plain(u.name).includes(plain(text.trim())));
+  return (
+    <Field className="gap-1.5" data-invalid={error !== undefined}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Suggest
+        id={id}
+        disabled={disabled}
+        aria-invalid={error !== undefined}
+        look="select"
+        placeholder={
+          parent === undefined ? "Chọn tỉnh, thành phố" : parent === "" ? "Chọn tỉnh trước" : "Chọn xã, phường"
+        }
+        value={text ?? (value === "" ? "" : chosen)}
+        onValue={setText}
+        items={items}
+        loading={units.isPending}
+        empty={units.isError ? "Chưa tải được danh sách, thử lại sau" : "Không có tên này"}
+        itemKey={(u) => u.code}
+        render={(u) => u.name}
+        onBlurCapture={() => {
+          // Gõ dở mà không chọn: trả ô về lựa chọn đang có.
+          setText(null);
+        }}
+        onPick={(u) => {
+          setText(null);
+          onChange(u);
+        }}
+      />
+      {error !== undefined && <FieldError>{error}</FieldError>}
+    </Field>
+  );
+}
+
+function ProductSection({
+  lines,
+  money,
+  disabled,
+  missing,
+  onAdd,
+  onLine,
+  onRemove,
+}: {
+  lines: readonly EditLine[];
+  money: ReturnType<typeof formMoney>;
+  disabled: boolean;
+  missing: boolean;
+  onAdd: (v: VariantHit) => void;
+  onLine: (key: number, patch: Partial<EditLine>) => void;
+  onRemove: (key: number) => void;
+}) {
+  const [text, setText] = useState("");
+  const q = useDebounced(text.trim());
+  const hits = useQuery({
+    queryKey: queryKey("catalog.changed", "variant-search", q, 20),
+    enabled: q !== "",
+    queryFn: () => unwrap(searchVariants({ query: { q, limit: 20 } })),
+  });
+  // Chưa gõ thì vẫn mở danh sách với câu nhắc, để biết ô đang nhận chữ.
+  const found: readonly VariantHit[] | undefined = q === "" || hits.isError ? [] : hits.data;
+  const goods = lines.reduce((n, l) => n + qtyOf(l) * l.price, 0);
+  const net = lines.reduce((n, l) => n + qtyOf(l) * l.price - (money.lineDiscount.get(l.key) ?? 0), 0);
+  const count = lines.reduce((n, l) => n + qtyOf(l), 0);
+  // Rộng theo khối, không theo màn: đủ 768px thì thành bảng, hẹp hơn thì mỗi sản phẩm một thẻ có nhãn trên từng ô.
+  const cols =
+    "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_8.5rem_7rem_8.5rem_7.5rem_2rem] @3xl:items-center @3xl:gap-3 @3xl:px-4";
+  const label = "text-xs text-foreground-mid @3xl:hidden";
+  return (
+    <Section
+      title="Sản phẩm"
+      className="flex flex-col gap-3"
+      aside={
+        <LockedMenu
+          items={["Quét mã", "Giá sỉ", "VAT", "Combo", "Chọn kho", "Thêm nhanh sản phẩm", "Ghi chú từng sản phẩm"]}
+        />
+      }
+    >
+      <Suggest
+        id="don-san-pham"
+        aria-label="Tìm sản phẩm"
+        aria-invalid={missing}
+        placeholder="Tìm sản phẩm theo mã hoặc tên"
+        look="search"
+        disabled={disabled}
+        value={text}
+        onValue={setText}
+        items={found}
+        loading={q !== "" && hits.isFetching}
+        empty={
+          q === ""
+            ? "Nhập mã hoặc tên sản phẩm, gõ không dấu cũng được."
+            : hits.isError
+              ? "Chưa tìm được sản phẩm. Thử lại sau."
+              : `Không có sản phẩm nào khớp "${q}".`
+        }
+        itemKey={(v) => v.variantId}
+        disabledItem={(v) => !v.sellable || v.available === 0}
+        render={(v) => (
+          <span className="flex w-full items-center gap-3">
+            <Thumb src={thumbSrc(v.thumbnail)} />
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 font-medium">
+                {[v.productName, v.color, v.size].filter((x) => x !== "").join(" - ")}
+              </span>
+              <span className="text-xs text-muted-foreground">{v.sku}</span>
+            </span>
+            <span className="shrink-0 text-right">
+              <Money value={v.price} />
+              <span className="block text-xs text-muted-foreground tabular-nums">
+                {!v.sellable
+                  ? "Ngừng bán"
+                  : v.available === undefined
+                    ? ""
+                    : v.available === 0
+                      ? "Hết hàng"
+                      : `Tồn ${formatCount(v.available)}`}
+              </span>
+            </span>
+          </span>
+        )}
+        onPick={(v) => {
+          onAdd(v);
+          setText("");
+        }}
+      />
+      {missing && <FieldError>Thêm ít nhất một sản phẩm.</FieldError>}
+      {lines.length > 0 && (
+        <div className="@container overflow-hidden rounded-lg border">
+          <div className={cn("hidden border-b bg-muted py-2 text-small font-semibold text-foreground-mid", cols)}>
+            <span>Sản phẩm</span>
+            <span>Giá bán</span>
+            <span>Số lượng</span>
+            <span>Chiết khấu</span>
+            <span className="text-right">Thành tiền</span>
+            <span />
+          </div>
+          <div className="divide-y">
+            {lines.map((l) => {
+              const qty = qtyOf(l);
+              const off = money.lineDiscount.get(l.key) ?? 0;
+              const total = qty * l.price - off;
+              const bad = money.lineErrors.get(l.key);
+              const badPrice = parseMoney(l.priceText) === null;
+              return (
+                <div key={l.key} className={cn("grid grid-cols-2 gap-3 p-3 @3xl:py-3", cols)}>
+                  <div className="flex min-w-0 items-center gap-3 @max-3xl:col-span-2">
+                    <Thumb src={l.thumb} className="size-12" />
+                    <div className="min-w-0 flex-1">
+                      <div className="line-clamp-2 font-medium">{l.name}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-foreground-mid">
+                        <span className="truncate">{l.sku}</span>
+                        {l.available !== undefined && (
+                          <span
+                            className={cn(
+                              "rounded-full px-2 font-semibold tabular-nums",
+                              l.available >= qty ? "bg-st-green-bg text-st-green-fg" : "bg-st-red-bg text-st-red-fg",
+                            )}
+                          >
+                            Tồn {formatCount(l.available)}
+                          </span>
+                        )}
+                      </div>
+                      {bad !== undefined && (
+                        <div data-bad="true" className="mt-0.5 text-xs text-destructive">
+                          {bad}
+                        </div>
+                      )}
+                    </div>
+                    <RemoveButton
+                      name={l.name}
+                      disabled={disabled}
+                      className="self-start @3xl:hidden"
+                      onClick={() => {
+                        onRemove(l.key);
+                      }}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className={label}>Giá bán</span>
+                    <MoneyInput
+                      label={`Giá bán ${l.name}`}
+                      placeholder="VD: 399.000"
+                      value={l.priceText}
+                      disabled={disabled}
+                      invalid={badPrice}
+                      onChange={(priceText) => {
+                        onLine(l.key, { priceText, price: parseMoney(priceText) ?? l.price });
+                      }}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className={label}>Số lượng</span>
+                    <Stepper
+                      name={l.name}
+                      value={l.qty}
+                      disabled={disabled}
+                      invalid={bad !== undefined && !badPrice}
+                      onChange={(qtyText) => {
+                        onLine(l.key, { qty: qtyText });
+                      }}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className={label}>Chiết khấu</span>
+                    <DiscountInput
+                      label={`Chiết khấu ${l.name}`}
+                      value={l.discount}
+                      disabled={disabled}
+                      onChange={(discount) => {
+                        onLine(l.key, { discount });
+                      }}
+                    />
+                  </div>
+                  <div className="flex flex-col text-right">
+                    <span className={label}>Thành tiền</span>
+                    <Money value={total} className="font-semibold @max-3xl:mt-1" />
+                    {off > 0 && (
+                      <span className="text-xs text-foreground-mid">
+                        <Money value={qty * l.price} className="line-through" />
+                      </span>
+                    )}
+                    {qty > 1 && (
+                      <span className="text-xs text-foreground-mid">
+                        <Money value={Math.floor(total / qty)} />
+                        /cái
+                      </span>
+                    )}
+                  </div>
+                  <RemoveButton
+                    name={l.name}
+                    disabled={disabled}
+                    className="@max-3xl:hidden"
+                    onClick={() => {
+                      onRemove(l.key);
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 border-t bg-muted px-4 py-2.5 @max-3xl:px-3">
+            <span className="mr-auto text-foreground-mid">
+              <b className="font-semibold text-foreground tabular-nums">{formatCount(count)}</b> sản phẩm
+            </span>
+            {goods !== net && (
+              <>
+                <span className="text-foreground-mid">
+                  Tiền hàng <Money value={goods} className="font-semibold text-foreground" />
+                </span>
+                <span className="text-foreground-mid">
+                  Chiết khấu{" "}
+                  <Money value={net - goods} className="font-semibold text-st-orange-fg [&>span]:text-st-orange-fg" />
+                </span>
+              </>
+            )}
+            <span className="text-foreground-mid">
+              Thành tiền <Money value={net} className="text-base font-semibold text-foreground" />
+            </span>
+          </div>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function RemoveButton({
+  name,
+  disabled,
+  className,
+  onClick,
+}: {
+  name: string;
+  disabled: boolean;
+  className: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={cn("text-muted-foreground", className)}
+      aria-label={`Bỏ ${name}`}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Trash2 />
+    </Button>
+  );
+}
+
+function Stepper({
+  name,
+  value,
+  disabled,
+  invalid,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  disabled: boolean;
+  invalid: boolean;
+  onChange: (v: string) => void;
+}) {
+  const n = qtyOf({ qty: value });
+  return (
+    <InputGroup className={INPUT}>
+      <InputGroupAddon className="pl-1.5">
+        <InputGroupButton
+          size="icon-xs"
+          aria-label={`Bớt ${name}`}
+          disabled={disabled}
+          onClick={() => {
+            // Không khóa nút ở 1: InputGroup có nút khóa là mờ cả ô.
+            onChange(String(Math.max(1, n - 1)));
+          }}
+        >
+          <Minus />
+        </InputGroupButton>
+      </InputGroupAddon>
+      <InputGroupInput
+        aria-label={`Số lượng ${name}`}
+        placeholder="SL"
+        inputMode="numeric"
+        className="px-0 text-center tabular-nums"
+        maxLength={4}
+        disabled={disabled}
+        aria-invalid={invalid}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value.replace(/\D/gu, ""));
+        }}
+      />
+      <InputGroupAddon align="inline-end" className="pr-1.5">
+        <InputGroupButton
+          size="icon-xs"
+          aria-label={`Thêm ${name}`}
+          disabled={disabled}
+          onClick={() => {
+            onChange(String(n + 1));
+          }}
+        >
+          <Plus />
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+function DiscountInput({
+  id,
+  label,
+  value,
+  disabled,
+  invalid = false,
+  onChange,
+}: {
+  id?: string;
+  label: string;
+  value: Discount;
+  disabled: boolean;
+  invalid?: boolean;
+  onChange: (d: Discount) => void;
+}) {
+  return (
+    <InputGroup className={INPUT}>
+      <InputGroupInput
+        id={id}
+        aria-label={label}
+        inputMode="decimal"
+        placeholder="0"
+        className="text-right tabular-nums"
+        disabled={disabled}
+        aria-invalid={invalid}
+        value={value.text}
+        onChange={(e) => {
+          onChange({ ...value, text: e.target.value });
+        }}
+        onBlur={() => {
+          // "50000" → "50.000" khi rời ô, để đọc số không nhầm.
+          if (value.unit === "đ" && /^\d+$/u.test(value.text))
+            onChange({ ...value, text: moneyInput(Number(value.text)) });
+        }}
+      />
+      <InputGroupAddon align="inline-end" className="gap-0.5 pr-1">
+        {(["đ", "%"] as const).map((unit) => (
+          <InputGroupButton
+            key={unit}
+            size="icon-xs"
+            aria-pressed={value.unit === unit}
+            aria-label={`${label} theo ${unit === "đ" ? "đồng" : "phần trăm"}`}
+            className={cn(value.unit === unit && "bg-primary-soft text-primary-strong")}
+            disabled={disabled}
+            onClick={() => {
+              if (value.unit !== unit) onChange({ text: "", unit });
+            }}
+          >
+            {unit}
+          </InputGroupButton>
+        ))}
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+function DiscountField({
+  id,
+  label,
+  error,
+  ...p
+}: { id: string; label: string; error: string | null } & Omit<
+  Parameters<typeof DiscountInput>[0],
+  "id" | "label" | "invalid"
+>) {
+  return (
+    <Field className="gap-1.5" data-invalid={error !== null}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <DiscountInput id={id} label={label} invalid={error !== null} {...p} />
+      {error !== null && <FieldError>{error}</FieldError>}
+    </Field>
+  );
+}
+
+function Sums({
+  money,
+  couponDiscount,
+  prepaid,
+}: {
+  money: ReturnType<typeof formMoney>;
+  couponDiscount: number;
+  prepaid: number;
+}) {
+  const t = money.totals;
+  if (t === null) return <p className="text-muted-foreground">Tổng tiền hiện khi các ô trên đã đúng.</p>;
+  const rows: { k: string; v: number; sale?: boolean }[] = [{ k: "Tiền hàng", v: t.subtotal }];
+  if (t.lineDiscountTotal > 0) rows.push({ k: "Chiết khấu sản phẩm", v: -t.lineDiscountTotal, sale: true });
+  if (t.orderDiscount > 0) rows.push({ k: "Chiết khấu cả đơn", v: -t.orderDiscount, sale: true });
+  if (couponDiscount > 0) rows.push({ k: "Mã giảm giá", v: -couponDiscount, sale: true });
+  rows.push({ k: "Phí ship báo khách", v: t.shippingFee });
+  if (prepaid > 0) rows.push({ k: "Đã trả trước", v: -prepaid });
+  return (
+    <dl className="flex flex-col gap-2">
+      {rows.map((r) => (
+        <div key={r.k} className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">{r.k}</dt>
+          <dd className={cn(r.sale === true && "text-st-orange-fg")}>
+            <Money value={r.v} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function RecentOrders({ customerId, except }: { customerId: string; except: string | undefined }) {
+  const today = vnMidnight(useNow(), 0);
+  const q = useQuery({
+    queryKey: queryKey(ORDER_TOPIC, "recent", customerId),
+    queryFn: () => unwrap(listOrders({ query: { customerId, limit: 6 } })),
+  });
+  const items: readonly OrderRow[] = (q.data?.items ?? []).filter((o) => o.id !== except).slice(0, 5);
+  return (
+    <Section title="Đơn hàng gần đây" className="flex flex-col gap-3">
+      {q.isPending ? (
+        <Spinner />
+      ) : q.isError ? (
+        <p className="text-muted-foreground">Chưa tải được đơn cũ của khách.</p>
+      ) : items.length === 0 ? (
+        <p className="text-muted-foreground">Khách chưa có đơn nào khác.</p>
+      ) : (
+        items.map((o) => (
+          <div key={o.id} className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <a
+                href={`/don?don=${encodeURIComponent(o.id)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-primary-strong tabular-nums"
+              >
+                {o.code}
+              </a>
+              <div className="text-xs text-muted-foreground tabular-nums">
+                {listTime(o.createdAt, today)} · <Money value={o.grandTotal} />
+              </div>
+            </div>
+            <OrderStatusBadge o={o} />
+          </div>
+        ))
+      )}
+    </Section>
+  );
+}
+
+const LOCKED_TABS = ["Xuất hóa đơn", "Quà tặng"];
+
+/** Hộp Thêm mới. */
+export function NewOrder({
+  customerId,
+  onClose,
+  onSaved,
+}: {
+  customerId: string | undefined;
+  onClose: () => void;
+  onSaved: (o: Order, print: boolean) => void;
+}) {
+  const leave = useLeaveGuard("Đơn");
+  const close = () => {
+    leave.guard(onClose);
+  };
+  return (
+    <FullDialog title="Thêm đơn hàng" text="Nhập khách, sản phẩm rồi lưu" onClose={close}>
+      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5 md:px-6">
+        <h2 className="text-2xl font-bold tracking-tight max-md:text-base">Thêm đơn hàng</h2>
+        <div className="flex gap-2 max-md:hidden">
+          {LOCKED_TABS.map((t) => (
+            <Button key={t} variant="ghost" size="sm" disabled>
+              <Lock /> {t}
+            </Button>
+          ))}
+        </div>
+        <Button variant="ghost" size="icon-lg" className="ml-auto" aria-label="Đóng" onClick={close}>
+          <X />
+        </Button>
+      </div>
+      <OrderForm customerId={customerId} onDirty={leave.setDirty} onSaved={onSaved} />
+      {leave.ask}
+    </FullDialog>
+  );
+}

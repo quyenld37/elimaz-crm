@@ -1,4 +1,4 @@
-// Luật hiện của màn Nhật ký thao tác (kế hoạch M5 Task 462; mockup docs/mockups/m5/audit.html; HV24): nhãn tiếng Việt
+// Luật hiện của màn Nhật ký thao tác: nhãn tiếng Việt
 // của mã hành động, loại thực thể, loại người làm, tên trường đổi mà máy chủ ghi (mã lấy từ các chỗ gọi audit trong
 // internal/); mã chưa có nhãn hiện nguyên mã. Khoảng ngày VN → mốc giờ [from, to) của listAuditLogs.
 import type { AuditActor, AuditLog } from "../../api";
@@ -168,7 +168,7 @@ const SHOP_WIDE = new Set([
 ]);
 
 /**
- * Cột "Mục": nhãn loại thực thể và tên dễ đọc máy chủ trả (mã YC…, mã phiếu, tên tài khoản hãng, tên khóa; Task 488),
+ * Cột "Mục": nhãn loại thực thể và tên dễ đọc máy chủ trả,
  * không có tên thì mã thực thể (vắng với thực thể toàn shop hay khi không có).
  */
 export function entityText(r: Pick<AuditLog, "entityType" | "entityId" | "entityName">): {

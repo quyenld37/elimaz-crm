@@ -1,4 +1,4 @@
-// Phiếu đổi đã tạo ra đơn đổi o (o.replacedReturnId; Task 116, 138): dùng ở khối Tiền đã thu (kho nhận thiếu) và khối
+// Phiếu đổi đã tạo ra đơn đổi o: dùng ở khối Tiền đã thu (kho nhận thiếu) và khối
 // Vận chuyển (chỉ gửi hãng sau khi có phiếu cấn trừ). Cùng khóa truy vấn với phiếu trả của chi tiết đơn.
 import { useQuery } from "@tanstack/react-query";
 import { getReturn, type Order } from "../../api";

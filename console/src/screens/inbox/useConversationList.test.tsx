@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useConversationList (Task 174, CH01 phía màn hình): trang đầu; báo hiệu conversation.changed → đúng một lần tải phần
+// useConversationList: trang đầu; báo hiệu conversation.changed → đúng một lần tải phần
 // đổi (updatedSince = lần tải trước − 30 s), gộp theo id, sắp lại; resync → tải lại từ đầu; hội thoại đổi mà không có
 // tin mới → tải lại cả danh sách.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

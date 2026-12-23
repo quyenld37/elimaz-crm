@@ -1,4 +1,4 @@
-// Luật hiện của màn Sự kiện lỗi (kế hoạch M1 Task 330): giờ theo múi Việt Nam, số lần có dấu chấm nghìn, mã nhận
+// Luật hiện của màn Sự kiện lỗi: giờ theo múi Việt Nam, số lần có dấu chấm nghìn, mã nhận
 // diện 6 ký tự đầu.
 import { describe, expect, it } from "vitest";
 import { clockTime, copyText, countText, errorCopyText, shortId } from "./errorsRules";
@@ -10,7 +10,7 @@ describe("clockTime", () => {
 });
 
 describe("countText", () => {
-  it("dấu chấm ngăn nghìn như mockup", () => {
+  it("dấu chấm ngăn nghìn", () => {
     expect(countText(1204)).toBe("1.204");
     expect(countText(9)).toBe("9");
     expect(countText(1234567)).toBe("1.234.567");

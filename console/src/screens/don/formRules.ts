@@ -1,0 +1,125 @@
+// Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
+// len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
+import { type AddressInput } from "../len-don/orderRules";
+import { PricingError, compute, type Totals } from "../len-don/pricing";
+import { cleanPhone, parseMoney } from "../../shared/khung";
+
+export type Unit = "đ" | "%";
+export interface Discount {
+  text: string;
+  unit: Unit;
+}
+export const NO_DISCOUNT: Discount = { text: "", unit: "đ" };
+
+/** Số tiền giảm của ô chiết khấu trên `base`; phần trăm làm tròn xuống; ô sai dạng hay quá 100% → null. */
+export function discountOf(d: Discount, base: number): number | null {
+  if (d.text.trim() === "") return 0;
+  if (d.unit === "đ") return parseMoney(d.text);
+  const pct = Number(d.text.trim().replace(",", "."));
+  if (!Number.isFinite(pct) || pct < 0 || pct > 100) return null;
+  // Tính bằng phần vạn: 12,5% của 399.000 không dính số lẻ của dấu phẩy động.
+  return Math.floor((base * Math.round(pct * 100)) / 10_000);
+}
+
+export interface EditLine {
+  key: number;
+  itemId?: string;
+  variantId: string;
+  sku: string;
+  name: string;
+  thumb: string | undefined;
+  /** Giá bán đang tính. */
+  price: number;
+  /** Giá đang có ở sản phẩm hoặc ở dòng đã lưu; khác `price` là nhân viên vừa sửa. */
+  base: number;
+  /** Chữ trong ô giá bán. */
+  priceText: string;
+  /** Bán được tối đa bao nhiêu cho đơn này (gồm phần đơn đang giữ); không biết → undefined. */
+  available?: number | undefined;
+  qty: string;
+  discount: Discount;
+}
+
+export const qtyOf = (l: Pick<EditLine, "qty">) => (/^\d{1,4}$/u.test(l.qty.trim()) ? Number(l.qty) : 0);
+
+export interface FormMoney {
+  totals: Totals | null;
+  /** Tiền giảm từng dòng, theo key. */
+  lineDiscount: ReadonlyMap<number, number>;
+  lineErrors: ReadonlyMap<number, string>;
+  orderDiscount: number;
+  /** Tiền còn lại để tính mã giảm giá: sau giảm dòng và giảm cả đơn. */
+  couponBase: number;
+  orderError: string | null;
+  shipError: string | null;
+  shippingFee: number;
+}
+
+export function formMoney(
+  lines: readonly EditLine[],
+  order: Discount,
+  couponDiscount: number,
+  shipText: string,
+): FormMoney {
+  const lineErrors = new Map<number, string>();
+  const lineDiscount = new Map<number, number>();
+  for (const l of lines) {
+    const qty = qtyOf(l);
+    const gross = qty * l.price;
+    const d = discountOf(l.discount, gross);
+    lineDiscount.set(l.key, d ?? 0);
+    if (parseMoney(l.priceText) === null) lineErrors.set(l.key, "Nhập giá bán bằng số, ví dụ 399.000");
+    else if (qty < 1) lineErrors.set(l.key, "Số lượng từ 1 trở lên");
+    else if (l.available !== undefined && qty > l.available) {
+      lineErrors.set(l.key, l.available > 0 ? `Chỉ còn ${String(l.available)}` : "Đã hết hàng");
+    } else if (d === null) lineErrors.set(l.key, "Chiết khấu chưa đúng");
+    else if (d > gross) lineErrors.set(l.key, "Chiết khấu lớn hơn tiền hàng");
+  }
+  const goods = lines.reduce((n, l) => n + qtyOf(l) * l.price - (lineDiscount.get(l.key) ?? 0), 0);
+  const od = discountOf(order, Math.max(0, goods));
+  const fee = shipText.trim() === "" ? 0 : parseMoney(shipText);
+  const orderDiscount = od ?? 0;
+  const couponBase = Math.max(0, goods - orderDiscount);
+  const orderError =
+    od === null
+      ? "Chiết khấu chưa đúng"
+      : orderDiscount + couponDiscount > Math.max(0, goods)
+        ? "Chiết khấu lớn hơn tiền hàng"
+        : null;
+  const shipError = fee === null ? "Phí ship chưa đúng" : null;
+  const out = { lineDiscount, lineErrors, orderDiscount, couponBase, orderError, shipError, shippingFee: fee ?? 0 };
+  if (lineErrors.size > 0 || orderError !== null || shipError !== null) return { ...out, totals: null };
+  try {
+    const totals = compute({
+      lines: lines.map((l) => ({
+        key: l.key,
+        qty: qtyOf(l),
+        unitPrice: l.price,
+        lineDiscount: lineDiscount.get(l.key) ?? 0,
+      })),
+      orderDiscount,
+      couponDiscount,
+      shippingFee: fee ?? 0,
+    });
+    return { ...out, totals };
+  } catch (e) {
+    if (e instanceof PricingError) return { ...out, totals: null, orderError: "Số tiền quá lớn, xem lại" };
+    throw e;
+  }
+}
+
+export type AddressField = "phone" | "name" | "line" | "province" | "ward";
+
+/** Ô địa chỉ còn thiếu và câu nói cách sửa. `full`: đơn sẽ thành Đã xác nhận, hoặc đơn đang có địa chỉ. */
+export function addressErrors(a: AddressInput, full: boolean): Partial<Record<AddressField, string>> {
+  const e: Partial<Record<AddressField, string>> = {};
+  const phone = cleanPhone(a.phone);
+  if (phone === "") e.phone = "Nhập số điện thoại";
+  else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
+  if (a.name.trim() === "") e.name = "Nhập tên khách";
+  const started = a.line.trim() !== "" || a.provinceCode !== "";
+  if ((full || started) && a.line.trim() === "") e.line = "Nhập số nhà, tên đường";
+  if (full && a.provinceCode === "") e.province = "Chọn tỉnh, thành phố";
+  if (full && a.wardCode === "") e.ward = "Chọn xã, phường";
+  return e;
+}

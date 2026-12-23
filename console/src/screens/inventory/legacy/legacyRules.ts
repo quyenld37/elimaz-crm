@@ -1,4 +1,4 @@
-// Luật thuần của màn Hàng hoàn đơn cũ (Task 273, M7-28; mockup docs/mockups/m7/hang-hoan-don-cu.html, HV10, HV11).
+// Luật thuần của màn Hàng hoàn đơn cũ.
 // Ngày luôn theo giờ Việt Nam (app/time.ts), không theo múi của máy.
 import type { LegacyReturn, LegacyReturnCondition } from "../../../api";
 import { VN_TIME_ZONE } from "../../../app/time";
@@ -45,7 +45,7 @@ interface ScanHit {
   size: string;
 }
 
-/** Quét một món: cộng 1 vào dòng "Bán lại được" của biến thể, chưa có thì tạo dòng mới (HV11). */
+/** Quét một món: cộng 1 vào dòng "Bán lại được" của biến thể, chưa có thì tạo dòng mới. */
 export function addScan(lines: readonly FormLine[], hit: ScanHit, newId: () => string): FormLine[] {
   const i = lines.findIndex((l) => l.variantId === hit.variantId && l.condition === "sellable");
   if (i >= 0) return lines.map((l, j) => (j === i ? { ...l, qty: Math.min(QTY_MAX, l.qty + 1) } : l));

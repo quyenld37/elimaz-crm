@@ -1,4 +1,4 @@
-// Hàng đợi quét của Kiểm kho mở sổ (Task 273, HV03, HV05; mockup trạng thái B).
+// Hàng đợi quét của Kiểm kho mở sổ.
 //
 // - Mỗi lần quét là một yêu cầu incrementStocktakeLine (+1 hoặc −1) với `Idempotency-Key` RIÊNG sinh lúc quét. Không
 //   dùng useWriteAction ở đây: nó nhớ một khóa theo nội dung nên ba lần quét cùng mã sẽ chung một khóa (bị coi là một).

@@ -1,4 +1,4 @@
-// Menu 12 mục của khung (K1, Task 577; mockup docs/mockups/ux-2911/man-chinh.html, HV7, HV8, HV10, HV13).
+// Menu 12 mục của khung.
 // Mỗi màn vẫn tự khai `group` và `path` trong route.tsx (src/app/loadScreens.ts); bảng ở đây chỉ ánh xạ chúng sang mục
 // mới, nên màn mới chưa biết gì về menu vẫn có chỗ: nhóm cũ → mục theo MENU_OF_GROUP, đường cài đặt → Cài đặt.
 import type { Grant } from "../api";
@@ -25,7 +25,7 @@ interface MenuSpec {
   label: string;
 }
 
-/** Bốn khu của menu (mockup): khu đầu và khu cuối không có tiêu đề. */
+/** Bốn khu của menu: khu đầu và khu cuối không có tiêu đề. */
 const LAYOUT: readonly { title?: string; items: readonly MenuSpec[] }[] = [
   {
     items: [
@@ -78,11 +78,11 @@ const MENU_OF_GROUP: Record<Screen["group"], MenuKey> = {
   "Quản trị": "settings",
 };
 
-/** Trang tổng hợp mọi cài đặt (HV8). */
+/** Trang tổng hợp mọi cài đặt. */
 export const SETTINGS_PATH = "/cai-dat";
-/** Màn Tổng quan (HV13). */
+/** Màn Tổng quan. */
 export const OVERVIEW_PATH = "/bao-cao/tong-quan";
-/** Màn Lên đơn: không có trên menu, thành nút cố định ở thanh trên (HV10). */
+/** Màn Lên đơn: không có trên menu, thành nút cố định ở thanh trên. */
 export const NEW_ORDER_PATH = "/don/moi";
 
 /** Đường của một màn cài đặt (kể cả chính trang tổng hợp). */
@@ -146,7 +146,7 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]):
   return sections;
 }
 
-/** Trang mở đầu (HV13): Tổng quan nếu được thấy, không thì màn đầu tiên của menu; không có gì thì undefined. */
+/** Trang mở đầu: Tổng quan nếu được thấy, không thì màn đầu tiên của menu; không có gì thì undefined. */
 export function homePath(screens: readonly Screen[], grants: readonly Grant[]): string | undefined {
   const items = buildMenu(screens, grants).flatMap((s) => s.items);
   const home = items.find((i) => i.key === "home");

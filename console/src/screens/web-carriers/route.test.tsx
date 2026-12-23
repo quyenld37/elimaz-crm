@@ -1,4 +1,4 @@
-// Mục menu "Hãng trên web" (nhóm Website) tự đăng ký đúng đường, quyền, chỗ trên menu (Task 389). Nó mở màn Kết nối
+// Mục menu "Hãng trên web" (nhóm Website) tự đăng ký đúng đường, quyền, chỗ trên menu. Nó mở màn Kết nối
 // vận chuyển (cần cùng quyền) và cuộn tới thẻ Hãng trên website, không phải màn thứ hai.
 import { expect, it } from "vitest";
 import { routeRows } from "../../app/routeTestkit";

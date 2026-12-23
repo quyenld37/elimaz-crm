@@ -1,4 +1,4 @@
-// Số đỏ cạnh mục "Hộp chat" của menu (rà UI 29/11, Task 592): tổng số hội thoại còn tin chưa đọc trên các Page người xem
+// Số đỏ cạnh mục "Hộp chat" của menu: tổng số hội thoại còn tin chưa đọc trên các Page người xem
 // được thấy (countConversations, tải lại theo báo hiệu conversation.changed). Chưa đọc được số (đang tải, lỗi) → không
 // vẽ gì, không vẽ 0 giả.
 import { NavCount } from "../../shared";

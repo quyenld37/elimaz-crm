@@ -1,4 +1,4 @@
-// Màn Kênh kết nối và Cài đặt hộp chat tự đăng ký đúng đường, quyền, chỗ trên menu (khung của Task 174; Task 178).
+// Màn Kênh kết nối và Cài đặt hộp chat tự đăng ký đúng đường, quyền, chỗ trên menu.
 import { expect, it } from "vitest";
 import { canSee, isCurrent } from "../../app/nav";
 import { routeRows } from "../../app/routeTestkit";

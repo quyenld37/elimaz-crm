@@ -1,4 +1,4 @@
-// Bảng câu lỗi tiếng Việt (kế hoạch M1 Task 48): mọi mã trong x-error-codes của openapi.yaml có câu; đổi kết quả
+// Bảng câu lỗi tiếng Việt: mọi mã trong x-error-codes của openapi.yaml có câu; đổi kết quả
 // của client sinh thành dữ liệu hoặc ApiError, NetworkError.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

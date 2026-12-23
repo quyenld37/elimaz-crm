@@ -1,28 +1,33 @@
-// Dữ liệu dùng chung của màn Đơn: khóa truy vấn theo chủ đề realtime order.changed (src/app/queryClient.ts), quyền của
-// người xem, nguồn đơn. Truy vấn của một đơn mang meta realtimeEntity để báo hiệu của đơn khác không tải lại nó.
-import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { getMe, getOrder, getOrderSettings, getReturn, listTrafficSources } from "../../api";
+// Dữ liệu dùng chung của màn Đơn: khóa truy vấn theo chủ đề realtime order.changed (src/app/queryClient.ts), nguồn
+// đơn. Truy vấn của một đơn mang meta realtimeEntity để báo hiệu của đơn khác không tải lại nó.
+import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
+import { getOrder, getOrderSettings, getOrderTimeline, getReturn, listTrafficSources, searchVariants } from "../../api";
 import { unwrap } from "../../app/errors";
-import { hasPermission } from "../../app/nav";
 import { queryKey, type RealtimeMeta } from "../../app/queryClient";
-import { ORDER_TOPIC } from "../len-don/OrderForm";
-
-export { ORDER_TOPIC };
+/** Chủ đề realtime của đơn (cùng chữ với máy chủ). */
+export const ORDER_TOPIC = "order.changed";
 
 export const orderKey = (id: string) => queryKey(ORDER_TOPIC, "detail", id);
 export const timelineKey = (id: string) => queryKey(ORDER_TOPIC, "timeline", id);
-export const entityMeta = (id: string): RealtimeMeta => ({ realtimeEntity: id });
 
-/** Quyền của người xem (đọc từ /api/v1/me); máy chủ vẫn là nơi chặn. */
-export function usePerms() {
-  const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
-  const grants = me.data?.grants ?? [];
-  return {
-    loaded: me.isSuccess,
-    userId: me.data?.userId ?? "",
-    can: (p: string) => hasPermission(grants, p),
-  };
+/** Lịch sử của đơn id (mục Hoạt động, ngày giao thành công của hộp Trả/đổi). */
+export function useTimeline(id: string) {
+  return useQuery({
+    queryKey: timelineKey(id),
+    meta: entityMeta(id),
+    queryFn: () => unwrap(getOrderTimeline({ path: { id } })),
+  });
 }
+/** Tồn của từng món trong đơn, cùng thứ tự với items. */
+export function useItemStock(items: readonly { sku: string }[]) {
+  return useQueries({
+    queries: items.map((it) => ({
+      queryKey: queryKey("catalog.changed", "variant-search", it.sku, 5),
+      queryFn: () => unwrap(searchVariants({ query: { q: it.sku, limit: 5 } })),
+    })),
+  });
+}
+export const entityMeta = (id: string): RealtimeMeta => ({ realtimeEntity: id });
 
 /** Một đơn; chỉ tải lại khi báo hiệu order.changed đúng đơn này. */
 export function useOrder(id: string) {
@@ -54,7 +59,7 @@ export function useSources() {
   };
 }
 
-/** `enabled` = false: chưa đọc (Tổng quan chỉ đọc khi người xem có order.read, Task 700). */
+/** `enabled` = false: chưa đọc. */
 export function useOrderSettings(enabled = true) {
   return useQuery({ queryKey: queryKey(ORDER_TOPIC, "settings"), queryFn: () => unwrap(getOrderSettings()), enabled });
 }

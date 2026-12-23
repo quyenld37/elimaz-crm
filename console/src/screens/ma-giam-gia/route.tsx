@@ -1,9 +1,7 @@
-// Màn Mã giảm giá: danh sách, chi tiết (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). Mockup
-// docs/mockups/m2/ma-giam-gia.html; nhóm menu "Khuyến mãi" theo khung docs/mockups/m2/khung.js.
+// Màn Mã giảm giá: danh sách, chi tiết (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). mẫu
+//; nhóm menu "Khuyến mãi" theo khung
+import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { CouponDetail } from "./CouponDetail";
-import { CreateBatchPage, CreateCouponPage } from "./CreatePages";
-import { CouponList } from "./CouponList";
 
 export const screens: readonly ScreenRoute[] = [
   // Task 87 (M2-30). Mọi API đọc của màn cần promotion.read; nút ghi hiện theo promotion.manage.
@@ -14,7 +12,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "promotion.read",
     order: 10,
     also: ["/ma-giam-gia/:id"],
-    element: <CouponList />,
+    element: <DangLamLai />,
   },
   // W2 (ux-2911): Tạo mã, Tạo đợt mã là trang riêng, đứng trước ":id" để "tao" không bị đọc thành id.
   {
@@ -24,7 +22,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "promotion.manage",
     hidden: true,
     order: 800,
-    element: <CreateCouponPage />,
+    element: <DangLamLai />,
   },
   {
     path: "/ma-giam-gia/tao-dot",
@@ -33,7 +31,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "promotion.manage",
     hidden: true,
     order: 801,
-    element: <CreateBatchPage />,
+    element: <DangLamLai />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order.
   {
@@ -43,6 +41,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "promotion.read",
     hidden: true,
     order: 900,
-    element: <CouponDetail />,
+    element: <DangLamLai />,
   },
 ];

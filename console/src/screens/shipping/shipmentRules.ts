@@ -1,4 +1,4 @@
-// Luật thuần của khối Vận chuyển sau khi gửi (kế hoạch M3 Task 134; mockup docs/mockups/m3/don-van-chuyen.html trạng
+// Luật thuần của khối Vận chuyển sau khi gửi (kế hoạch M3 Task 134 trạng
 // thái D–G): nguồn và lý do bỏ qua của sự kiện, nhãn chip, giờ kẹt, câu lỗi đồng bộ, việc làm được theo trạng thái, giờ
 // nhập tay theo múi Việt Nam. Máy chủ vẫn kiểm mọi việc; ở đây chỉ để vẽ nút và câu.
 import type { Order, Shipment, ShipmentEvent, ShipmentStatus } from "../../api";
@@ -27,10 +27,9 @@ const IGNORED_TEXT: Readonly<Record<string, string>> = {
   review: "chờ người xem",
 };
 
-/** Sự kiện bị bỏ qua (applied false): câu "Bỏ qua: …"; sự kiện đã áp hoặc chưa xét → null. */
-export function ignoredText(e: ShipmentEvent): string | null {
-  if (e.applied !== false) return null;
-  const r = e.ignoredReason ?? "";
+/** Mã lý do bỏ qua một sự kiện của hãng → câu "Bỏ qua: …"; không có mã (sự kiện đã áp) → null. */
+export function ignoredText(r: string | undefined): string | null {
+  if (r === undefined || r === "") return null;
   return `Bỏ qua: ${Object.hasOwn(IGNORED_TEXT, r) ? (IGNORED_TEXT[r] ?? r) : "không đổi trạng thái"}`;
 }
 
@@ -51,7 +50,7 @@ export function statusChip(status: ShipmentStatus): string {
   }
 }
 
-/** Nhãn trạng thái khi máy chủ không gửi label (nhãn chính của máy chủ luôn ưu tiên). */
+/** Nhãn trạng thái vận đơn trên màn, cùng từ với nhãn đơn (DESIGN.md mục 1). */
 export const STATUS_TEXT: Readonly<Record<ShipmentStatus, string>> = {
   creating: "Đang gửi hãng",
   awaiting_pickup: "Chờ thu gom",
@@ -64,8 +63,7 @@ export const STATUS_TEXT: Readonly<Record<ShipmentStatus, string>> = {
   cancelled: "Đã hủy",
 };
 
-export const statusText = (s: Pick<Shipment, "status" | "label">) =>
-  s.label === undefined || s.label === "" ? STATUS_TEXT[s.status] : s.label;
+export const statusText = (s: Pick<Shipment, "status">) => STATUS_TEXT[s.status];
 
 const SYNC_ERROR_TEXT: Readonly<Record<string, string>> = {
   timeout: "hãng không trả lời",
@@ -137,7 +135,7 @@ export function cancelledText(kind: string | undefined): string {
   return Object.hasOwn(CANCEL_KIND_TEXT, k) ? `Đã hủy (${CANCEL_KIND_TEXT[k] ?? k})` : "Đã hủy";
 }
 
-/** Băng yêu cầu hoàn (Task 622, "Khách hủy — yêu cầu hoàn"); null: chưa yêu cầu. */
+/** Băng yêu cầu hoàn; null: chưa yêu cầu. */
 export function returnRequestText(r: Shipment["returnRequest"]): { text: string; err: boolean } | null {
   switch (r) {
     case "pending":
@@ -151,7 +149,7 @@ export function returnRequestText(r: Shipment["returnRequest"]): { text: string;
   }
 }
 
-/** Lý do chép vào tin yêu cầu hoàn (Task 630): lý do nhân viên ghi lúc yêu cầu; không có thì lý do hủy đơn (kèm ghi chú);
+/** Lý do chép vào tin yêu cầu hoàn: lý do nhân viên ghi lúc yêu cầu; không có thì lý do hủy đơn (kèm ghi chú);
  * không có nữa thì "Khách hủy đơn". */
 export function returnReasonText(
   s: Pick<Shipment, "returnReason">,
@@ -164,7 +162,7 @@ export function returnReasonText(
   return note === "" ? CANCEL_REASON_TEXT[o.cancelReason] : `${CANCEL_REASON_TEXT[o.cancelReason]}: ${note}`;
 }
 
-/** Nội dung tin nhắn nhóm chung với hãng yêu cầu hoàn (Task 630): mã vận đơn của hãng, mã đơn, lý do. */
+/** Nội dung tin nhắn nhóm chung với hãng yêu cầu hoàn: mã vận đơn của hãng, mã đơn, lý do. */
 export function returnMessageText(
   s: Pick<Shipment, "trackingCode" | "code" | "returnReason">,
   o: Pick<Order, "code" | "cancelReason" | "cancelNote">,

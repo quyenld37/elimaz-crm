@@ -1,4 +1,4 @@
-// Luật thuần của màn Kiểm kho mở sổ (Task 273, M7-28; mockup docs/mockups/m7/kiem-kho-mo-so.html, HV03–HV09). Số liệu
+// Luật thuần của màn Kiểm kho mở sổ. Số liệu
 // do máy chủ tính (view inventory.opening_status_v); màn chỉ phân loại và viết câu.
 import type { CountImportRowError, OpeningStocktake } from "../../../api";
 
@@ -7,7 +7,7 @@ export function remaining(o: Pick<OpeningStocktake, "linesExpected" | "linesCoun
   return Math.max(0, o.linesExpected - o.linesCounted);
 }
 
-/** Lý do nút "Đăng mở sổ" khóa; null khi đăng được (HV06: phải có số cho mọi mã đang bán). */
+/** Lý do nút "Đăng mở sổ" khóa; null khi đăng được. */
 export function postBlockedReason(o: OpeningStocktake): string | null {
   if (o.status === "applied") return "Phiên này đã đăng.";
   if (o.status === "cancelled") return "Phiên này đã hủy.";
@@ -28,7 +28,7 @@ const ROW_ERRORS: Readonly<Record<CountImportRowError["code"], string>> = {
   formula: "Ô có công thức: dán giá trị",
 };
 
-/** Lỗi một dòng của tệp số đếm: chỉ số dòng và câu theo mã, không bao giờ nội dung ô (HV09). */
+/** Lỗi một dòng của tệp số đếm: chỉ số dòng và câu theo mã, không bao giờ nội dung ô. */
 export function importRowText(e: CountImportRowError): string {
   return `Dòng ${String(e.row)}: ${ROW_ERRORS[e.code]}`;
 }

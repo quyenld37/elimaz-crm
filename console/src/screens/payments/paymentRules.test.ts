@@ -1,4 +1,4 @@
-// Luật tiền của màn (kế hoạch M3 Task 138; mockup docs/mockups/m3/tien-tren-don.html, tra-doi.html).
+// Luật tiền của màn.
 import { describe, expect, it } from "vitest";
 import type { RefundObligation } from "../../api";
 import { TEXT_COD_LOCKED, codAfter, exchangeMoney, obligationState, paymentBlock, shortCredit } from "./paymentRules";
@@ -47,8 +47,8 @@ describe("obligationState", () => {
       remaining: 200_000,
     });
     expect(obligationState(ob({ amount: 620_000, paidAmount: 300_000 }))).toEqual({
-      chip: "Còn 320.000 ₫",
-      note: "Đã chi 300.000 ₫, còn nợ khách 320.000 ₫",
+      chip: "Còn 320.000đ",
+      note: "Đã chi 300.000đ, còn nợ khách 320.000đ",
       remaining: 320_000,
     });
     expect(obligationState(ob({ status: "paid", paidAmount: 200_000 })).chip).toBe("Đã chi đủ");

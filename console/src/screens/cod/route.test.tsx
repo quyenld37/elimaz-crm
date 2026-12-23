@@ -1,4 +1,4 @@
-// Màn Đối soát COD tự đăng ký đúng đường, quyền, chỗ trên menu (nhóm "Tiền", HV01 của mockup M3).
+// Màn Đối soát COD tự đăng ký đúng đường, quyền, chỗ trên menu.
 import { expect, it } from "vitest";
 import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";

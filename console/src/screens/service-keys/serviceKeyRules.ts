@@ -1,4 +1,4 @@
-// Luật thuần của màn Khóa dịch vụ (kế hoạch M5 Task 208, M5-25; mockup docs/mockups/m5/service-keys.html; ADR-18,
+// Luật thuần của màn Khóa dịch vụ (kế hoạch M5 Task 208, M5-25; ADR-18,
 // Task 189). Máy chủ vẫn kiểm: quyền ngoài web.* → 422 permission_not_allowed_for_key, CIDR sai → 400 invalid_input.
 import type { ServiceKey } from "../../api";
 
@@ -7,7 +7,7 @@ export interface KeyPermission {
   key: string;
   label: string;
   hint?: string;
-  /** Tích sẵn khi tạo khóa (mockup B: mọi quyền trừ Mua flash sale của đợt 2). */
+  /** Tích sẵn khi tạo khóa. */
   byDefault: boolean;
 }
 

@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/theme.css",
+    "css": "src/shared/khung/theme.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""

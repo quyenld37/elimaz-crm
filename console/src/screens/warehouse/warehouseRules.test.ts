@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Quy tắc thuần của màn Kho (HV23): câu vận đơn bỏ qua khi in nhãn, đường dẫn tệp nhãn an toàn.
+// Quy tắc thuần của màn Kho: câu vận đơn bỏ qua khi in nhãn, đường dẫn tệp nhãn an toàn.
 import { describe, expect, it } from "vitest";
 import { safeFileUrl, skippedMessages } from "./warehouseRules";
 

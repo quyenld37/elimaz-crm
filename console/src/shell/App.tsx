@@ -16,7 +16,6 @@ import { createRealtimeClient, type RealtimeState } from "../realtime/client";
 import { watchApiLive } from "./apiHealth";
 import { Banner } from "./Banner";
 import { Layout } from "./Layout";
-import { DialogHost, ToastHost } from "../ui";
 import { RealtimeStateContext } from "./realtimeState";
 
 export interface AppProps {
@@ -32,7 +31,7 @@ export function App({ queryClient, screens = SCREENS }: AppProps) {
   return <QueryClientProvider client={qc}>{router !== null && <RouterProvider router={router} />}</QueryClientProvider>;
 }
 
-// Router dạng dữ liệu (Task 568): useUnsavedGuard cần useBlocker, không chạy trong BrowserRouter. Không dùng loader.
+// Router dạng dữ liệu: useUnsavedGuard cần useBlocker, không chạy trong BrowserRouter. Không dùng loader.
 // Task 606: router sống đúng khoảng subscribe..unsubscribe của useSyncExternalStore, nên dispose() khi unmount và
 // StrictMode (đăng ký, hủy, đăng ký lại) mỗi lần tạo một router mới rồi dọn đúng nó, không để lại listener popstate.
 // Khung đầu tiên chưa có router.
@@ -93,8 +92,6 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
           nhầm "chưa được giao màn hình" hay "không tìm thấy"; băng báo nói lý do. */}
         {me.data !== undefined && <AppRoutes screens={screens} grants={grants} />}
       </Layout>
-      <ToastHost />
-      <DialogHost />
     </RealtimeStateContext>
   );
 }

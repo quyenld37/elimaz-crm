@@ -4,16 +4,13 @@
 import type {
   CancelReason,
   OrderCancelKind,
-  OrderCounts,
-  OrderGroup,
   OrderLabel,
-  OrderPackStep,
   OrderStatus,
   PendingReason,
   ReturnKind,
   ReturnStatus,
 } from "../../api";
-import { statusTone, type Tone } from "../../ui";
+import { cancelKindOf } from "./orderMenu";
 
 /** 17 nhãn theo thứ tự thanh nhãn (orderview.Labels()). */
 export const LABEL_ORDER: readonly OrderLabel[] = [
@@ -41,7 +38,7 @@ export const LABEL_TEXT: Readonly<Record<OrderLabel, string>> = {
   new: "Mới",
   awaiting_discount_approval: "Chờ duyệt giảm giá",
   awaiting_customer: "Chờ khách xác nhận",
-  out_of_stock: "Chờ hàng",
+  out_of_stock: "Hết hàng",
   confirmed: "Đã xác nhận",
   packing: "Đang đóng gói",
   packed: "Đã đóng gói",
@@ -56,49 +53,7 @@ export const LABEL_TEXT: Readonly<Record<OrderLabel, string>> = {
   returned: "Đã hoàn",
 };
 
-/** 6 nhóm của Nhanh theo thứ tự thanh (Task 635: máy chủ trả số, nhãn con, số cần xử lý của từng nhóm; màn chỉ giữ tên). */
-export type OrderGroupKey = OrderGroup;
-export const GROUP_TEXT: Readonly<Record<OrderGroupKey, string>> = {
-  confirm: "Xác nhận",
-  pack: "Đóng gói",
-  ship: "Đang chuyển",
-  done: "Thành công",
-  returns: "Chuyển hoàn",
-  cancel: "Hủy",
-};
-/** Ba ô con của tab Đóng gói theo thứ tự làm (orderview.PackSteps, Task 693). */
-export const PACK_STEP_TEXT: Readonly<Record<OrderPackStep, string>> = {
-  to_send: "Chưa gửi hãng",
-  to_pack: "Chờ đóng gói",
-  to_pickup: "Chờ SPX lấy",
-};
-export const PACK_STEPS: readonly OrderPackStep[] = ["to_send", "to_pack", "to_pickup"];
-
-export const GROUP_KEYS: readonly OrderGroupKey[] = ["confirm", "pack", "ship", "done", "returns", "cancel"];
-
-type CountGroup = OrderCounts["groups"][number];
-
-/** Nhóm mở đầu của danh sách đơn theo ?nhom= (Task 700): một trong GROUP_KEYS hay "all"; khác thì "confirm". */
-export function groupParam(v: string | null): OrderGroupKey | "all" {
-  if (v === "all") return "all";
-  return GROUP_KEYS.find((k) => k === v) ?? "confirm";
-}
-
-/** Một nhóm trong câu trả lời đếm của máy chủ; chưa có số đếm hoặc nhóm lạ → undefined. */
-export const findGroup = (c: Pick<OrderCounts, "groups"> | undefined, k: OrderGroupKey): CountGroup | undefined =>
-  c?.groups.find((g) => g.group === k);
-
-// Nhãn cần người xử lý (tô đỏ số ở nhãn con). Máy chủ chỉ trả tổng cần xử lý của cả nhóm (groups[].attention), chưa trả
-// theo từng nhãn nên bảng nhỏ này còn ở màn (xem "Việc phát hiện thêm" của Task 648).
-const ATTENTION: ReadonlySet<OrderLabel> = new Set([
-  "awaiting_discount_approval",
-  "out_of_stock",
-  "delivery_failed",
-  "cancel_requested",
-]);
-export const isAttention = (l: OrderLabel): boolean => ATTENTION.has(l);
-
-/** Loại hủy theo Nhanh (máy chủ: orderview.CancelKind, Task 635). */
+/** Loại hủy theo Nhanh. */
 export const CANCEL_KIND_TEXT: Readonly<Record<OrderCancelKind, string>> = {
   customer: "Khách hủy",
   out_of_stock: "Hết hàng",
@@ -106,51 +61,20 @@ export const CANCEL_KIND_TEXT: Readonly<Record<OrderCancelKind, string>> = {
   carrier: "HVC hủy",
 };
 
-// Chi tiết đơn (getOrder) chưa trả cancelKind nên suy từ lý do + cờ hãng như máy chủ (QĐ-635-2); danh sách dùng
-// cancelKind của máy chủ, không suy.
-function deriveCancelKind(reason: CancelReason | undefined, viaCarrier: boolean | undefined): OrderCancelKind {
-  if (viaCarrier === true) return "carrier";
-  if (reason === "out_of_stock") return "out_of_stock";
-  if (reason === "draft_expired" || reason === "duplicate") return "system";
-  return "customer";
-}
-
-export interface RowChip {
-  text: string;
-  tone: Tone;
-}
-
-/**
- * Chip trạng thái của một dòng đơn. Đơn hủy hiện theo loại hủy (Khách hủy, Hết hàng, Hệ thống hủy, HVC hủy); đơn Mới
- * đã có người nhận hiện "Đang xác nhận" (suy ra, không đổi dữ liệu, không thêm trạng thái); còn lại là nhãn của máy chủ.
- */
-export function rowChip(o: {
+/** Chữ trên nhãn trạng thái của một đơn (plan, Bảng trạng thái); màu theo ORDER_HUE của khung. */
+export function chipText(o: {
   label: OrderLabel;
   cancelKind?: OrderCancelKind | undefined;
   cancelReason?: CancelReason | undefined;
   cancelledViaCarrier?: boolean | undefined;
   careBy?: unknown;
-  resendNeeded?: boolean | undefined;
-  packingStatus?: string | undefined;
-  /** Vận đơn hiện hành đã in nhãn chưa; bỏ trống khi không biết (chi tiết đơn). */
-  labelPrinted?: boolean | undefined;
-  /** Vận đơn hiện hành đang chờ hãng xác nhận hủy. */
-  cancelPending?: boolean | undefined;
-}): RowChip {
-  if (o.label === "cancelled") {
-    const kind = o.cancelKind ?? deriveCancelKind(o.cancelReason, o.cancelledViaCarrier);
-    return { text: CANCEL_KIND_TEXT[kind], tone: statusTone("order", "cancelled") };
-  }
-  if (o.label === "new" && o.careBy !== undefined) return { text: "Đang xác nhận", tone: "current" };
-  // Task 693: ở tab Đóng gói chip nói việc còn phải làm (suy ra, không thêm trạng thái).
-  if (o.resendNeeded === true) return { text: "Cần gửi lại", tone: "attention" };
-  if (o.cancelPending === true && o.label !== "cancel_requested") return { text: "Chờ hãng hủy", tone: "attention" };
-  if (o.label === "awaiting_pickup") {
-    if (o.packingStatus === "packed") return { text: "Đã đóng gói", tone: statusTone("order", "packed") };
-    if (o.labelPrinted === false) return { text: "Chưa in nhãn", tone: "attention" };
-    return { text: o.labelPrinted === true ? "Đã in nhãn" : "Chờ đóng gói", tone: statusTone("order", o.label) };
-  }
-  return { text: LABEL_TEXT[o.label], tone: statusTone("order", o.label) };
+  /** Hãng đã trả hàng về shop, kho chưa nhận. */
+  backAtShop?: boolean;
+}): string {
+  if (o.label === "cancelled") return CANCEL_KIND_TEXT[cancelKindOf(o)];
+  if (o.label === "new" && o.careBy !== undefined) return "Đang xác nhận";
+  if (o.label === "returning" && o.backAtShop === true) return "Xác nhận hoàn";
+  return LABEL_TEXT[o.label];
 }
 
 export const STATUS_TEXT: Readonly<Record<OrderStatus, string>> = {
@@ -179,7 +103,7 @@ export const CANCEL_REASON_TEXT: Readonly<Record<CancelReason, string>> = {
   duplicate: "Đơn trùng",
 };
 
-/** Lý do nhân viên chọn khi hủy (CancelOrderRequest.reason), thứ tự của mockup. */
+/** Lý do nhân viên chọn khi hủy (CancelOrderRequest.reason), thứ tự. */
 export const STAFF_CANCEL_REASONS = [
   "customer_changed_mind",
   "out_of_stock",
@@ -209,6 +133,7 @@ export const RETURN_STATUS_TEXT: Readonly<Record<ReturnStatus, string>> = {
 const SERVER_REASON_TEXT: Readonly<Record<string, string>> = {
   manual_discount_over_threshold: "Giảm tay vượt mức duyệt",
   discount_approved: "Đã duyệt giảm giá",
+  reopened: "Mở lại đơn đã hủy",
   carrier_rejected_cancel: "Hãng từ chối hủy",
   carrier_returned: "Hãng hoàn hàng",
   carrier_corrected: "Hãng sửa trạng thái từ Thành công sang Đang hoàn",
@@ -230,6 +155,6 @@ export const FIELD_TEXT: Readonly<Record<string, string>> = {
   shippingFee: "Phí ship",
   shipAddress: "Địa chỉ giao",
   carrierNote: "Ghi chú cho hãng",
-  careBy: "Người phụ trách",
-  trafficSourceId: "Nguồn đơn",
+  careBy: "Nhân viên bán hàng",
+  trafficSourceId: "Nguồn đơn hàng",
 };

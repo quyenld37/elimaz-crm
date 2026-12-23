@@ -1,4 +1,4 @@
-// Giờ hiện trên màn hình (gom từ màn Sự kiện lỗi, Task 330, khi màn Kiểm kho Task 329 cần cùng cách viết). Giờ theo
+// Giờ hiện trên màn hình. Giờ theo
 // múi Việt Nam cố định: shop ở Việt Nam; không phụ thuộc múi của máy đang mở.
 
 /** Múi giờ hiện trên màn hình. */
@@ -37,7 +37,7 @@ export function shortTime(iso: string): string {
   return `${p.hour ?? ""}:${p.minute ?? ""} ${p.day ?? ""}/${p.month ?? ""}`;
 }
 
-/** "06:12 · 18/11/2026" (có năm, giờ Việt Nam; màn Nhận đơn web, Task 462). Chuỗi không phải giờ → "". */
+/** "06:12 · 18/11/2026". Chuỗi không phải giờ → "". */
 export function fullTime(iso: string): string {
   const p = parts(FULL, iso);
   if (p === null) return "";

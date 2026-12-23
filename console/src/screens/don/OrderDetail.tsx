@@ -1,796 +1,788 @@
-// Chi tiết đơn /don/:id (kế hoạch M2 Task M2-28; mockup docs/mockups/m2/don-chi-tiet.html trạng thái A–F; HV16–HV24).
-// Nút hiện theo trạng thái đơn, editScope và quyền trong /api/v1/me; máy chủ vẫn chặn. Nút áp dụng nhưng đang bị chặn
-// hiện mờ kèm lý do bằng chữ. Đổi trạng thái và sửa gửi version đã đọc; 409 version_conflict → câu báo và "Tải lại
-// đơn", không tự ghi đè. Đơn, lịch sử, phiếu trả chỉ tải lại khi báo hiệu order.changed đúng đơn này.
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
-import {
-  ActionMenu,
-  Button,
-  DataTable,
-  Money,
-  ProductThumb,
-  Notice,
-  PageState,
-  Segmented,
-  Select,
-  TextField,
-  type DataColumn,
-  PageHeader,
-  Stack,
-  StatusChip,
-  Steps,
-  type ActionMenuItem,
-  Card,
-  Tip,
-} from "../../ui";
-import {
-  addOrderNote,
-  getOrderTimeline,
-  getReturn,
-  listStaff,
-  type Order,
-  type OrderItem,
-  type Return,
-  type TimelineItem,
-} from "../../api";
-import { sendAct, type Act } from "./orderActions";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
+// Chi tiết đơn (plan việc 4): khung to trên danh sách, mở bằng ?don=<id>&tab=<tab>. Tab theo Nhanh: Thông tin, Xác nhận
+// (form sửa), In & đóng gói, Gửi vận chuyển, Lịch trình. Lệnh ghi gửi version đã đọc; đơn vừa bị người khác đổi thì đọc
+// lại bản mới và báo, không ghi đè.
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { ChevronDown, ChevronLeft, ChevronRight, Lock, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
+import { toast } from "sonner";
+import { addOrderNote, type Order, type OrderItem } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { shortTime } from "../../app/time";
-import { displayPhone } from "../len-don/orderRules";
-import { manualDiscountBP } from "../len-don/pricing";
-import { coverPicture, formatMoney } from "../products/productRules";
-import { CancelDialog } from "./CancelDialog";
-import { EditOrderDialog } from "./EditOrderDialog";
-import { FIELD_TEXT, PENDING_REASON_TEXT, STATUS_TEXT, historyReasonText, rowChip } from "./labels";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "cn";
 import {
-  ORDER_TOPIC,
-  entityMeta,
-  reloadOrder,
-  timelineKey,
-  useOrder,
-  useOrderSettings,
+  EmptyBlock,
+  ErrorBlock,
+  FullDialog,
+  LoadingLines,
+  LockedItems,
+  Money,
+  PickField,
+  RETURN_HUE,
+  Section,
+  StatusBadge,
+  Thumb,
+  displayPhone,
+  formatCount,
+  formatDateTime,
+  isConflict,
+  thumbSrc,
+  useLeaveGuard,
   usePerms,
-  useSources,
-} from "./orderData";
-import { nextStep } from "./orderStep";
-import { ReturnDialog } from "./ReturnDialog";
-import { ReturnsCard } from "./ReturnsCard";
-import { DeliveryStatsBadge } from "../len-don/DeliveryStatsBadge";
-import { usePhone } from "../inventory/m7Parts";
-import { OrderRefundsCard } from "../payments/OrderRefundsCard";
-import { PaymentsBox } from "../payments/PaymentsBox";
-import { ShippingPanel } from "../shipping/ShippingPanel";
-import { OrderShipmentCards } from "../shipping/Timeline";
-import "../len-don/len-don.css";
-import "./don.css";
+} from "../../shared/khung";
+import { useCurrentShipment } from "../shipping/useShipment";
+import { CarrierSim } from "./CarrierSim";
+import { CustomerBar } from "./CustomerBar";
+import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
+import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
+import { OrderStatusBadge, PayBadge } from "./orderBits";
+import { ORDER_TOPIC, reloadOrder, timelineKey, useOrder, useSources, useTimeline } from "./orderData";
+import { OrderForm } from "./OrderForm";
+import { cancelKindOf, orderMenu, type ActKey, type MenuOrder } from "./orderMenu";
+import { OrderShipment } from "./OrderShipment";
+import { PackTab } from "./PackTab";
+import { ShipPanel } from "./ShipPanel";
+import { StatusMenu } from "./StatusMenu";
+import { historyRows, type HistoryRow } from "./timelineRules";
+import type { DetailTab, useOrderJobs } from "./useOrderJobs";
+import { useStaff } from "./useStaff";
 
-export const TEXT_CONFLICT = "Đơn đã thay đổi, tải lại để xem bản mới.";
+export interface OrderDetailProps {
+  id: string;
+  tab: DetailTab;
+  /** Các đơn của trang đang xem, để sang đơn trước / sau. */
+  ids: readonly string[];
+  jobs: ReturnType<typeof useOrderJobs>;
+  onTab: (tab: DetailTab) => void;
+  onGo: (id: string) => void;
+  onClose: () => void;
+  onPrint: (ids: readonly string[]) => void;
+}
 
-// Cột tên chiếm phần còn lại của bảng, cột tiền vừa đủ; điện thoại: thẻ tên + "đơn giá × SL" (trái) + thành tiền (phải).
-// Cột "Giảm dòng" chỉ hiện khi có dòng được giảm.
-function itemColumns(items: readonly OrderItem[]): DataColumn<OrderItem>[] {
-  const hasLineDiscount = items.some((it) => (it.lineDiscount ?? 0) !== 0);
-  return [
-    {
-      key: "sp",
-      header: "Sản phẩm",
-      width: "100%",
-      phone: "title",
-      // Ảnh món của dòng (Task 593, getOrder.items[].thumbnail); dòng không có ảnh hiện ô trống "chưa có ảnh".
-      cell: (it) => {
-        const pic = it.thumbnail === undefined ? undefined : coverPicture(it.thumbnail);
-        return (
-          <span className="o-line">
-            <ProductThumb src={pic?.kind === "ready" ? pic.src : undefined} alt={`Ảnh ${it.sku}`} />
-            {/* ux-0312 don-chi-tiet: tên một dòng cắt "…", mã SKU ở dòng phụ. */}
-            <span className="o-line-txt">
-              <Tip text={it.name}>
-                <span className="o-line-nm">{it.name}</span>
-              </Tip>
-              <span className="small muted num">{it.sku}</span>
-            </span>
-          </span>
-        );
-      },
+export function OrderDetail(p: OrderDetailProps) {
+  const leave = useLeaveGuard("Đơn");
+  const q = useOrder(p.id);
+  // Rời form sửa bằng đường nào (đóng, sang tab, sang đơn khác) cũng hỏi lại khi còn chữ đang gõ.
+  const safe = {
+    ...p,
+    onTab: (tab: DetailTab) => {
+      leave.guard(() => {
+        p.onTab(tab);
+      });
     },
-    {
-      key: "gia",
-      header: "Đơn giá",
-      kind: "money",
-      phone: "meta",
-      cell: (it) => (
-        <>
-          <Money amount={it.unitPrice} />
-          <span className="o-ph-only">{` × ${String(it.qty)}`}</span>
-        </>
-      ),
+    onGo: (id: string) => {
+      leave.guard(() => {
+        p.onGo(id);
+      });
     },
-    { key: "sl", header: "SL", kind: "number", phone: "hide", cell: (it) => it.qty },
-    ...(hasLineDiscount
-      ? [
-          {
-            key: "giam",
-            header: "Giảm dòng",
-            kind: "money" as const,
-            phone: "hide" as const,
-            cell: (it: OrderItem) => <Money amount={it.lineDiscount ?? 0} />,
-          },
-        ]
-      : []),
-    {
-      key: "tt",
-      header: "Thành tiền",
-      kind: "money",
-      phone: "value",
-      cell: (it) => <Money amount={it.netAmount + (it.allocatedOrderDiscount ?? 0)} />,
+    onClose: () => {
+      leave.guard(p.onClose);
     },
-  ];
-}
-
-const timeText = (iso: string) => shortTime(iso).replace(" ", " · ");
-const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
-const bpText = (bp: number) => `${percent.format(bp / 100)}%`;
-const minus = (v: number) => (v === 0 ? formatMoney(0) : `−${formatMoney(v)}`);
-const FORM_SCOPE = ["lines", "discounts", "coupon", "address", "shipping", "carrierNote"] as const;
-
-// Chữ của một khóa trong bảng; khóa lạ (chuỗi mở của máy chủ) → "".
-const textOf = (m: Readonly<Record<string, string>>, k: string | undefined) =>
-  k !== undefined && Object.hasOwn(m, k) ? (m[k] ?? "") : "";
-
-function statusTitle(s: Readonly<Record<string, string>>): string {
-  const to = textOf(STATUS_TEXT, s.to);
-  const pending = textOf(PENDING_REASON_TEXT, s.toPending);
-  if (s.from === undefined) return pending === "" ? `Tạo đơn → ${to}` : `Tạo đơn → ${to} · ${pending}`;
-  if (s.from === s.to) return pending === "" ? "Bỏ lý do chờ" : `Chờ: ${pending}`;
-  const from = textOf(STATUS_TEXT, s.from);
-  return pending === "" ? `${from} → ${to}` : `${from} → ${to} · ${pending}`;
-}
-
-function TimelineRow({ t }: { t: TimelineItem }) {
-  const s = t.summary ?? {};
-  let title: string;
-  let detail: string | null;
-  if (t.kind === "status") {
-    title = statusTitle(s);
-    detail = historyReasonText(s.reason);
-  } else if (t.kind === "edit") {
-    title = "Sửa đơn";
-    const fields = Object.keys(FIELD_TEXT).filter((k) => s[k] !== undefined);
-    detail = fields.length === 0 ? null : fields.map((k) => `${FIELD_TEXT[k] ?? k}: đã đổi`).join(" · ");
-  } else if (t.kind === "note") {
-    title = "Ghi chú nội bộ";
-    detail = t.note ?? null;
-  } else {
-    return null;
-  }
-  return (
-    <li>
-      <span className="at">{timeText(t.at)}</span>
-      <div>
-        <b>{title}</b>
-        {t.actor !== undefined && (
-          <>
-            {" · "}
-            <span className="who">{t.actor.name}</span>
-          </>
-        )}
-        {detail !== null && (
-          <>
-            <br />
-            <span className="small">{detail}</span>
-          </>
-        )}
-      </div>
-    </li>
-  );
-}
-
-export function OrderDetail() {
-  const { id = "" } = useParams();
-  const order = useOrder(id);
-  return (
-    <PageState
-      query={order}
-      label="Đang tải đơn"
-      what="tải đơn"
-      notFound={{ title: "Không tìm thấy đơn", back: { label: "Về danh sách đơn", to: "/don" } }}
-    >
-      {(data) => <OrderView o={data} refetch={() => void order.refetch()} />}
-    </PageState>
-  );
-}
-
-/** Mọi phiếu trả của đơn; items null khi còn phiếu chưa đọc xong; error là lỗi đọc đầu tiên (nếu có). */
-function useReturns(o: Order): { items: readonly Return[] | null; error: unknown } {
-  return useQueries({
-    queries: (o.returns ?? []).map((r) => ({
-      queryKey: queryKey(ORDER_TOPIC, "return", r.id),
-      meta: entityMeta(o.id),
-      queryFn: () => unwrap(getReturn({ path: { returnId: r.id } })),
-    })),
-    // Chỉ có items khi đủ mọi phiếu (tiền hoàn dự kiến cần đủ phiếu đang mở); thiếu một phiếu → null.
-    combine: (rs) => {
-      const error = rs.find((r) => r.isError)?.error ?? null;
-      const out: Return[] = [];
-      for (const r of rs) {
-        if (r.data === undefined) return { items: null, error };
-        out.push(r.data);
-      }
-      return { items: out, error };
-    },
-  });
-}
-
-function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
-  const qc = useQueryClient();
-  const perms = usePerms();
-  const { can } = perms;
-  const sources = useSources();
-  const settings = useOrderSettings();
-  const timeline = useQuery({
-    queryKey: timelineKey(o.id),
-    meta: entityMeta(o.id),
-    queryFn: () => unwrap(getOrderTimeline({ path: { id: o.id } })),
-  });
-  const { items: returns, error: returnsError } = useReturns(o);
-  const canStaff = can("identity.users.manage");
-  const staff = useQuery({
-    queryKey: queryKey("identity.staff"),
-    enabled: canStaff,
-    queryFn: () => unwrap(listStaff()),
-  });
-  const [dialog, setDialog] = useState<"edit" | "cancel" | "return" | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [noteText, setNoteText] = useState("");
-  const [feed, setFeed] = useState<"all" | "notes">("all");
-  const [changing, setChanging] = useState<"care" | "source" | null>(null);
-
-  const act = useWriteAction(sendAct);
-  const phone = usePhone();
-  const note = useWriteAction((key, b: { id: string; body: string }) =>
-    unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
-  );
-  const run = async (a: Act) => {
-    setNotice(null);
-    const r = await act.run(a);
-    if (r.ok) reloadOrder(qc, o.id);
   };
-  const version = o.version ?? 0;
+  return (
+    <FullDialog title="Chi tiết đơn" text="Thông tin và thao tác của một đơn" onClose={safe.onClose}>
+      {q.data !== undefined ? (
+        <View key={q.data.id} o={q.data} {...safe} onDirty={leave.setDirty} afterSave={p.onTab} />
+      ) : (
+        <>
+          <TopBar {...safe} />
+          <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
+            {q.error instanceof ApiError && q.error.status === 404 ? (
+              <EmptyBlock
+                title="Không tìm thấy đơn"
+                text="Đơn đã bị xóa hoặc đường link sai."
+                action={
+                  <Button variant="outline" onClick={p.onClose}>
+                    Về danh sách
+                  </Button>
+                }
+              />
+            ) : q.isError ? (
+              <ErrorBlock error={q.error} what="đơn này" onRetry={() => void q.refetch()} />
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]" role="status" aria-label="Đang tải">
+                <div className="flex flex-col gap-6">
+                  <Skeleton className="h-32 rounded-xl" />
+                  <Skeleton className="h-64 rounded-xl" />
+                </div>
+                <Skeleton className="h-80 rounded-xl" />
+              </div>
+            )}
+          </div>
+        </>
+      )}
+      {leave.ask}
+    </FullDialog>
+  );
+}
 
-  const st = o.status;
-  const pr = o.pendingReason;
-  const scope = o.editScope;
-  const label = o.label ?? "new";
-  const open = st === "draft" || st === "new";
-  const waitsApproval = pr === "discount_approval";
-
-  const canEdit = can("order.update") && scope !== undefined && FORM_SCOPE.some((k) => scope[k]);
-  // Một nút chính theo bước đang tới; việc ít dùng (Chờ khách, Hủy đơn) vào menu "Thêm" (HV16); nút không dùng được thì
-  // không hiện trên thanh, lý do hiện cạnh mục khóa khi mở "Thêm".
-  let primary: ReactNode = null;
-  const more: ActionMenuItem[] = [];
-  const step = nextStep(o, can);
-  if (step !== null && step.kind !== "blocked") {
-    primary = (
-      <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: step.kind, id: o.id, version })}>
-        {step.text}
-      </Button>
-    );
-  } else if (step !== null) {
-    more.push({ label: step.text, disabledReason: step.why, onSelect: () => undefined });
-  } else if (st === "delivered" && can("order.return")) {
-    primary = (
+function TopBar({
+  id,
+  ids,
+  onGo,
+  onClose,
+  children,
+}: Pick<OrderDetailProps, "id" | "ids" | "onGo" | "onClose"> & { children?: ReactNode }) {
+  const at = ids.indexOf(id);
+  const go = (d: number, label: string, icon: ReactNode) => {
+    const to = at < 0 ? undefined : ids[at + d];
+    return (
       <Button
-        variant="primary"
-        disabled={returns === null}
-        disabledReason={
-          returns !== null ? undefined : returnsError === null ? "Đang tải phiếu trả" : "Chưa đọc được phiếu trả"
-        }
+        variant="ghost"
+        size="icon-lg"
+        aria-label={label}
+        disabled={to === undefined}
         onClick={() => {
-          setDialog("return");
+          if (to !== undefined) onGo(to);
         }}
       >
-        Tạo phiếu trả/đổi
+        {icon}
       </Button>
     );
-  }
-  if (st === "new" && can("order.confirm")) {
-    const waiting = pr === "awaiting_customer" || pr === "out_of_stock";
-    more.push({
-      label: waiting ? "Bỏ chờ" : "Chờ khách",
-      ...(waitsApproval ? { disabledReason: "Đơn đang chờ duyệt giảm giá" } : {}),
-      onSelect: () => {
-        void run(
-          waiting
-            ? { kind: "pending", id: o.id, version }
-            : { kind: "pending", id: o.id, version, reason: "awaiting_customer" },
-        );
-      },
-    });
-  }
-  if ((open || st === "confirmed") && can("order.cancel")) {
-    more.push({
-      label: "Hủy đơn",
-      danger: true,
-      onSelect: () => {
-        setDialog("cancel");
-      },
-    });
-  }
-  // H3 (chủ shop duyệt 03/12): trên điện thoại nút phụ "Sửa đơn" vào menu "…".
-  const editInMenu = canEdit && phone;
-  if (editInMenu) {
-    more.unshift({
-      label: "Sửa đơn",
-      onSelect: () => {
-        setDialog("edit");
-      },
-    });
-  }
-  const hasActions = primary !== null || canEdit || more.length > 0;
-
-  const conflict = act.error instanceof ApiError && act.error.code === "version_conflict";
-  const t = { subtotal: o.subtotal, lineDiscountTotal: o.lineDiscountTotal ?? 0, orderDiscount: o.orderDiscount ?? 0 };
-  const bp = manualDiscountBP(t);
-  const notes = (timeline.data?.items ?? []).filter((x) => x.kind === "note");
-  const items = o.items;
-  const qtyTotal = items.reduce((s, i) => s + i.qty, 0);
-  const a = o.shipAddress;
-  const where =
-    a === undefined ? "" : [a.line, a.wardName, a.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
-  const stats = o.customer?.stats;
-  const canCare = can("order.update") && scope?.careBy === true;
-  const canSource = can("order.update") && scope?.trafficSource === true;
-  const careOptions = [
-    ...(o.careBy === undefined ? [] : [{ id: o.careBy.id, name: o.careBy.name }]),
-    ...(perms.userId !== "" && perms.userId !== o.careBy?.id
-      ? [{ id: perms.userId, name: "Tôi (người đang xem)" }]
-      : []),
-    ...(staff.data ?? [])
-      .filter((u) => u.status === "active" && u.id !== o.careBy?.id && u.id !== perms.userId)
-      .map((u) => ({ id: u.id, name: u.displayName })),
-  ];
-  const sourceOptions = sources.items.filter((s) => s.active || s.id === o.trafficSourceId);
-  const chip = rowChip({ ...o, label });
-  const steps = orderSteps(st, label, waitsApproval);
-  const channel = o.channel === "manual" ? "Nhập tay" : (o.channel ?? "");
-  const sub = [
-    `Tạo ${timeText(o.createdAt)}${o.createdBy === undefined ? "" : ` bởi ${o.createdBy.name}`}`,
-    o.trafficSourceId === undefined ? "" : `Nguồn ${sources.nameOf(o.trafficSourceId)}`,
-    channel,
-  ].filter((x) => x !== "" && x !== "Nguồn ");
-
-  const hasNotices =
-    (perms.loaded && !hasActions) ||
-    (waitsApproval && perms.loaded && !can("order.discount.approve")) ||
-    conflict ||
-    act.message !== null ||
-    notice !== null;
-
+  };
   return (
-    <div className="o-detail">
-      <Stack gap="lg">
-        <Stack gap="md">
-          <PageHeader
-            title={o.code}
-            crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: o.code }]}
-            status={
-              <>
-                <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
-                {o.duplicateSuspect === true && (
-                  <Link className="ui-chip ui-chip-danger o-chip-link" to="/don/trung">
-                    Nghi trùng
-                  </Link>
-                )}
-              </>
-            }
-            meta={<span className="o-sub">{sub.join(" · ")}</span>}
-            actions={
-              <div
-                role="group"
-                aria-label="Thao tác đơn"
-                data-ready={perms.loaded ? "true" : "false"}
-                className="o-acts"
-              >
-                {canEdit && !editInMenu && (
-                  <Button
-                    onClick={() => {
-                      setDialog("edit");
-                    }}
-                  >
-                    Sửa đơn
-                  </Button>
-                )}
-                {primary}
-                {more.length > 0 && <ActionMenu label="Thêm" items={more} disabled={act.pending} />}
-              </div>
-            }
-          />
-          {steps !== null && <Steps label="Tiến trình đơn" steps={steps.names} current={steps.current} />}
-        </Stack>
-        {hasNotices && (
-          <Stack gap="sm">
-            {perms.loaded && !hasActions && (
-              <p className="muted">Không còn thao tác nào cho đơn ở trạng thái này với quyền của bạn.</p>
-            )}
-            {waitsApproval && perms.loaded && !can("order.discount.approve") && (
-              <Notice tone="warn">Đang chờ Chủ hoặc Quản lý duyệt giảm giá</Notice>
-            )}
-            {conflict ? (
-              <Notice
-                tone="err"
-                title={TEXT_CONFLICT}
-                action={{
-                  label: "Tải lại đơn",
-                  onClick: () => {
-                    act.reset();
-                    refetch();
-                  },
-                }}
-              >
-                Thao tác chưa được lưu.
-              </Notice>
-            ) : (
-              act.message !== null && <Notice tone="err">{act.message}</Notice>
-            )}
-            {notice !== null && <Notice tone="ok">{notice}</Notice>}
-          </Stack>
-        )}
-
-        <div className="cols">
-          <div className="stack">
-            <Card as="section" aria-label="Sản phẩm">
-              <div className="row-between">
-                <h2>Sản phẩm</h2>
-                <span className="small muted">{`${String(items.length)} dòng · ${String(qtyTotal)} món`}</span>
-              </div>
-              <div className="o-items">
-                <DataTable<OrderItem>
-                  caption="Dòng sản phẩm"
-                  columns={itemColumns(items)}
-                  rows={items}
-                  rowKey={(it) => it.id}
-                />
-              </div>
-            </Card>
-            {/* Thanh toán là thẻ riêng (ux-0312 don-chi-tiet.html), không gộp vào cuối thẻ Sản phẩm. */}
-            <Card as="section" aria-label="Thanh toán">
-              <h2>Thanh toán</h2>
-              <div className="sum o-pay">
-                <div className="sum-r">
-                  <span>Tạm tính</span>
-                  <span className="money">{formatMoney(o.subtotal)}</span>
-                </div>
-                {(o.lineDiscountTotal ?? 0) !== 0 && (
-                  <div className="sum-r">
-                    <span>Giảm theo món</span>
-                    <span className="money">{minus(o.lineDiscountTotal ?? 0)}</span>
-                  </div>
-                )}
-                {(o.orderDiscount ?? 0) !== 0 && (
-                  <div className="sum-r">
-                    <span>Giảm giá đơn</span>
-                    <span className="money">{minus(o.orderDiscount ?? 0)}</span>
-                  </div>
-                )}
-                {o.couponCode !== undefined && o.couponCode !== "" && (
-                  <div className="sum-r">
-                    <span className="o-pay-l">
-                      <span>Mã giảm giá</span>
-                      <span className="small muted num">{o.couponCode}</span>
-                    </span>
-                    <span className="money">{minus(o.couponDiscount ?? 0)}</span>
-                  </div>
-                )}
-                <div className="sum-r">
-                  <span>Phí ship khách trả</span>
-                  <span className="money">{formatMoney(o.shippingFee)}</span>
-                </div>
-                <div className="sum-r is-total">
-                  <span>Tổng</span>
-                  <span className="money">{formatMoney(o.grandTotal)}</span>
-                </div>
-                {(o.prepaidTotal ?? 0) !== 0 && (
-                  <div className="sum-r">
-                    <span>Đã trả trước</span>
-                    <span className="money">{formatMoney(o.prepaidTotal ?? 0)}</span>
-                  </div>
-                )}
-                <div className="sum-r">
-                  <span>Thu hộ (COD)</span>
-                  <span className="money">{formatMoney(o.codAmount)}</span>
-                </div>
-              </div>
-              {waitsApproval && settings.data !== undefined && (
-                <Tip text={"Mỗi dòng giữ giá lúc đặt kể cả khi giá sản phẩm đổi sau."}>
-                  <p className="small muted">
-                    {`Giảm tay ${bpText(bp)} · vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop (${formatMoney(t.lineDiscountTotal + t.orderDiscount)})`}
-                  </p>
-                </Tip>
-              )}
-            </Card>
-
-            {(st === "delivered" || (o.returns ?? []).length > 0) && (
-              <ReturnsCard order={o} returns={returns} error={returnsError} can={can} />
-            )}
-            <OrderShipmentCards order={o} />
-            <Card as="section" aria-label="Hoạt động">
-              <div className="row-between">
-                <h2>Hoạt động</h2>
-                <Segmented
-                  label="Lọc hoạt động"
-                  value={feed}
-                  onChange={(v) => {
-                    setFeed(v === "notes" ? "notes" : "all");
-                  }}
-                  options={[
-                    { value: "all", label: "Tất cả" },
-                    { value: "notes", label: `Ghi chú ${String(notes.length)}` },
-                  ]}
-                />
-              </div>
-              {can("order.update") && (
-                <div className="stack-sm">
-                  <TextField
-                    label="Thêm ghi chú"
-                    maxLength={2000}
-                    placeholder="Thêm ghi chú nội bộ (không gửi hãng)…"
-                    value={noteText}
-                    onChange={setNoteText}
-                  />
-                  {note.message !== null && <Notice tone="err">{note.message}</Notice>}
-                  {noteText.trim() !== "" && (
-                    <div className="row o-end">
-                      <Button
-                        disabled={note.pending}
-                        onClick={() => {
-                          void note.run({ id: o.id, body: noteText.trim() }).then((r) => {
-                            if (!r.ok) return;
-                            setNoteText("");
-                            void qc.invalidateQueries({ queryKey: timelineKey(o.id) });
-                          });
-                        }}
-                      >
-                        Thêm ghi chú
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-              {timeline.isError ? (
-                <Notice tone="err">{errorMessage(timeline.error)}</Notice>
-              ) : (
-                <ul className="tl" aria-label="Lịch sử thao tác">
-                  {(timeline.data?.items ?? [])
-                    .filter((x) => feed === "all" || x.kind === "note")
-                    .map((x) => (
-                      <TimelineRow key={`${x.kind}-${x.refId}`} t={x} />
-                    ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-
-          <div className="stack">
-            <Card as="section">
-              <div className="row-between">
-                <h2>Khách</h2>
-                {o.customer !== undefined && (
-                  <Button variant="text" size="sm" to={`/khach/${o.customer.rootId}`}>
-                    Hồ sơ
-                  </Button>
-                )}
-              </div>
-              <Stack gap="ms">
-                <Stack gap="xs">
-                  <p className="bold clamp2">{o.customer?.fullName ?? ""}</p>
-                  <div className="o-cus-id">
-                    <span className="small muted num">{o.customer?.code ?? ""}</span>
-                    {/* Có số đơn của khách thì chỉ còn nhãn "Hay hoàn"/"Có hoàn"; số nhận/hoàn ở hàng ba số bên dưới. */}
-                    <DeliveryStatsBadge customerId={o.customerId} chipOnly={stats !== undefined} />
-                  </div>
-                </Stack>
-                {stats !== undefined && (
-                  <>
-                    {/* Một hàng ba số nhỏ (ux-0312 don-chi-tiet.html `.mini`): Đơn · Hoàn · Tỷ lệ hoàn. */}
-                    <div className="o-mini">
-                      <div>
-                        <span className="label">Đơn</span>
-                        <b className="num">{stats.orderCount}</b>
-                      </div>
-                      <div>
-                        <span className="label">Hoàn</span>
-                        <b className="num">{stats.returnedCount}</b>
-                      </div>
-                      <div>
-                        <span className="label">Tỷ lệ hoàn</span>
-                        <b className="num">{bpText(stats.returnRateBp)}</b>
-                      </div>
-                    </div>
-                    <p className="small muted">
-                      Đã chi <span className="money">{formatMoney(stats.totalSpent)}</span>
-                      {stats.lastOrderAt === undefined
-                        ? ""
-                        : ` · mua gần nhất ${shortTime(stats.lastOrderAt).split(" ")[1] ?? ""}`}
-                    </p>
-                  </>
-                )}
-              </Stack>
-            </Card>
-            <Card as="section" aria-label="Giao tới">
-              <div className="row-between">
-                <h2>Giao tới</h2>
-                {canEdit && (
-                  <Button
-                    variant="text"
-                    size="sm"
-                    onClick={() => {
-                      setDialog("edit");
-                    }}
-                  >
-                    Sửa
-                  </Button>
-                )}
-              </div>
-              <Stack gap="ms">
-                {a === undefined ? (
-                  <p className="small muted">Chưa có địa chỉ giao.</p>
-                ) : (
-                  <Stack gap="xs">
-                    <p>
-                      <b>{a.name}</b> · <span className="num">{displayPhone(a.phone)}</span>
-                    </p>
-                    <p className="small">{where}</p>
-                  </Stack>
-                )}
-                {o.carrierNote !== undefined && o.carrierNote !== "" && (
-                  <Stack gap="xs">
-                    <p className="label">Ghi chú cho hãng</p>
-                    <p className="small">{o.carrierNote}</p>
-                  </Stack>
-                )}
-              </Stack>
-            </Card>
-            <ShippingPanel
-              order={o}
-              {...(canEdit
-                ? {
-                    onEdit: () => {
-                      setDialog("edit");
-                    },
-                  }
-                : {})}
-            />
-            {can("cash.payments.record") && <PaymentsBox order={o} />}
-            {can("cash.cod.read") && <OrderRefundsCard order={o} />}
-            <Card as="section" aria-label="Phụ trách, nguồn">
-              <h2>Phụ trách, nguồn</h2>
-              <div className="stack-sm">
-                <div className="row-between">
-                  <p>
-                    <span className="small muted">Phụ trách </span>
-                    <b>{o.careBy?.name ?? "Chưa giao ai"}</b>
-                  </p>
-                  {canCare && changing !== "care" && (
-                    <Button
-                      variant="text"
-                      size="sm"
-                      aria-label="Đổi người phụ trách"
-                      disabled={act.pending}
-                      onClick={() => {
-                        setChanging("care");
-                      }}
-                    >
-                      Đổi
-                    </Button>
-                  )}
-                </div>
-                {changing === "care" && (
-                  <Select
-                    label="Người phụ trách"
-                    disabled={!canCare || act.pending}
-                    value={o.careBy?.id ?? ""}
-                    placeholder={o.careBy === undefined ? "Chưa giao ai" : undefined}
-                    onChange={(v) => {
-                      setChanging(null);
-                      if (v !== "") void run({ kind: "update", id: o.id, req: { version, careBy: v } });
-                    }}
-                    options={careOptions.map((u) => ({ value: u.id, label: u.name }))}
-                  />
-                )}
-                <div className="row-between">
-                  <p>
-                    <span className="small muted">Nguồn </span>
-                    <b>{o.trafficSourceId === undefined ? "Chưa có" : sources.nameOf(o.trafficSourceId)}</b>
-                  </p>
-                  {canSource && changing !== "source" && (
-                    <Button
-                      variant="text"
-                      size="sm"
-                      aria-label="Đổi nguồn đơn"
-                      disabled={act.pending}
-                      onClick={() => {
-                        setChanging("source");
-                      }}
-                    >
-                      Đổi
-                    </Button>
-                  )}
-                </div>
-                {changing === "source" && (
-                  <Select
-                    label="Nguồn đơn"
-                    disabled={!canSource || act.pending}
-                    value={o.trafficSourceId ?? ""}
-                    placeholder={o.trafficSourceId === undefined ? "Chưa có" : undefined}
-                    onChange={(v) => {
-                      setChanging(null);
-                      if (v !== "") void run({ kind: "update", id: o.id, req: { version, trafficSourceId: v } });
-                    }}
-                    options={sourceOptions.map((x) => ({ value: x.id, label: x.name }))}
-                  />
-                )}
-                {!canStaff && canCare && (
-                  <p className="hint">Chỉ người quản lý nhân viên thấy đủ danh sách; bạn có thể nhận đơn về mình.</p>
-                )}
-              </div>
-            </Card>
-          </div>
-        </div>
-      </Stack>
-
-      {dialog === "edit" && (
-        <EditOrderDialog
-          order={o}
-          onClose={() => {
-            setDialog(null);
-          }}
-        />
-      )}
-      {dialog === "cancel" && (
-        <CancelDialog
-          order={o}
-          onClose={() => {
-            setDialog(null);
-          }}
-        />
-      )}
-      {dialog === "return" && returns !== null && (
-        <ReturnDialog
-          order={o}
-          returns={returns}
-          timeline={timeline.data?.items ?? []}
-          canReadStock={can("inventory.read")}
-          canExchange={can("order.create")}
-          onClose={() => {
-            setDialog(null);
-          }}
-          onCreated={(r) => {
-            setNotice(`Đã tạo phiếu ${r.code}, hoàn dự kiến ${formatMoney(r.refundAmount)}.`);
-          }}
-        />
-      )}
+    <div className="flex shrink-0 items-center gap-2 bg-background px-4 py-2.5 md:px-6">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">{children}</div>
+      <div className="flex items-center">
+        {go(-1, "Đơn trước", <ChevronLeft />)}
+        {go(1, "Đơn sau", <ChevronRight />)}
+        <Button variant="ghost" size="icon-lg" aria-label="Đóng" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
     </div>
   );
 }
 
-const AFTER_CONFIRM: ReadonlySet<string> = new Set(["awaiting_pickup", "shipping", "delivery_failed", "returning"]);
+/** Đơn đầy đủ nhìn từ menu trạng thái. */
+const menuOf = (o: Order): MenuOrder => ({
+  label: o.label ?? "new",
+  cancelKind: cancelKindOf(o),
+  shipped: o.currentShipmentId !== undefined || o.cancelledViaCarrier === true,
+});
 
-/** Các bước của đơn (mockup man-chinh mục 4); đơn hủy, đã hoàn không vẽ bước. current = bước đang tới. */
-export function orderSteps(
-  status: string,
-  label: string,
-  waitsApproval: boolean,
-): { names: string[]; current: number } | null {
-  if (status === "cancelled" || status === "cancel_requested" || status === "returned") return null;
-  const names = ["Tạo đơn", ...(waitsApproval ? ["Duyệt giảm giá"] : []), "Xác nhận", "Gửi hãng", "Giao xong"];
-  const confirmAt = names.indexOf("Xác nhận");
-  if (status === "delivered") return { names, current: names.length };
-  if (status === "draft" || status === "new") return { names, current: waitsApproval ? 1 : confirmAt };
-  if (AFTER_CONFIRM.has(label) || label === "sending") return { names, current: names.indexOf("Giao xong") };
-  return { names, current: names.indexOf("Gửi hãng") };
+const PRIMARY: readonly ActKey[] = ["approve", "confirm", "ship", "receive"];
+const PRIMARY_TEXT: Partial<Readonly<Record<ActKey, string>>> = { ship: "Gửi hãng vận chuyển" };
+const WAITING: readonly (Order["label"] | undefined)[] = ["awaiting_discount_approval"];
+
+function View({
+  o,
+  onDirty,
+  afterSave,
+  ...p
+}: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
+  const { can } = usePerms();
+  const shipment = useCurrentShipment(o.currentShipmentId).data;
+  const menu = menuOf(o);
+  const items = orderMenu(menu, can);
+  const has = (act: ActKey) => items.some((m) => m.act === act);
+  const tabs = [
+    { key: "tin", text: "Thông tin", on: true },
+    { key: "sua", text: "Xác nhận", on: has("edit") },
+    { key: "in", text: "In & đóng gói", on: true },
+    // Gửi xong vẫn đứng ở tab này để thấy mã vận đơn và in ngay.
+    {
+      key: "gui",
+      text: "Gửi vận chuyển",
+      on: has("ship") || WAITING.includes(o.label) || (p.tab === "gui" && menu.shipped),
+    },
+    { key: "lich", text: "Lịch trình", on: true },
+  ] as const;
+  const tab: DetailTab = tabs.find((t) => t.key === p.tab && t.on)?.key ?? "tin";
+  const main = items.find((m) => m.act !== undefined && PRIMARY.includes(m.act));
+  const mainAct = main?.act;
+  const act = (a: ActKey) => {
+    p.jobs.run(a, o);
+  };
+  const busy = p.jobs.busy === o.id;
+  const primary = mainAct !== undefined && (tab === "tin" || (tab === "gui" && mainAct !== "ship")) && (
+    <Button
+      size="lg"
+      className="h-10 max-md:h-11 max-md:flex-1"
+      disabled={busy}
+      onClick={() => {
+        act(mainAct);
+      }}
+    >
+      {busy && <Spinner />}
+      {PRIMARY_TEXT[mainAct] ?? main?.text}
+    </Button>
+  );
+  const more = (
+    <StatusMenu o={menu} can={can} hide={["view", ...(mainAct === undefined ? [] : [mainAct])]} onAct={act}>
+      <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
+        Thao tác <ChevronDown />
+      </Button>
+    </StatusMenu>
+  );
+  const print = tab !== "in" && (
+    <Button
+      variant="outline"
+      size="lg"
+      className="h-10 max-md:size-11"
+      onClick={() => {
+        p.onPrint([o.id]);
+      }}
+    >
+      <Printer /> <span className="max-md:sr-only">In đơn</span>
+    </Button>
+  );
+  return (
+    <>
+      <TopBar {...p}>
+        <h2 className="text-2xl font-bold tracking-tight tabular-nums">{o.code}</h2>
+        <OrderStatusBadge o={{ ...o, backAtShop: shipment?.status === "returned" }} />
+        <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />
+        {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
+        <span className="ml-auto flex gap-2 max-md:hidden">
+          {print}
+          {more}
+          {primary}
+        </span>
+      </TopBar>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          const t = tabs.find((x) => x.key === v);
+          if (t !== undefined) p.onTab(t.key);
+        }}
+      >
+        <div className="no-scrollbar shrink-0 overflow-x-auto border-b bg-background">
+          <TabsList
+            variant="line"
+            aria-label="Phần của đơn"
+            className="h-11 min-w-max justify-start px-2 group-data-horizontal/tabs:h-11 md:px-4"
+          >
+            {tabs
+              .filter((t) => t.on)
+              .map((t) => (
+                <TabsTrigger key={t.key} value={t.key} className={TAB} ref={t.key === tab ? showTab : undefined}>
+                  {t.text}
+                </TabsTrigger>
+              ))}
+            {["Thanh toán", "API"].map((t) => (
+              <TabsTrigger key={t} value={t} disabled className={TAB}>
+                {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+      </Tabs>
+      {tab === "sua" ? (
+        <EditTab
+          o={o}
+          onDirty={onDirty}
+          onSaved={(saved, print_) => {
+            // Đơn hủy vừa mở lại thì việc kế là gửi hãng, như đơn mới.
+            afterSave(o.label !== "confirmed" && saved.label === "confirmed" ? "gui" : "tin");
+            if (print_) p.onPrint([saved.id]);
+          }}
+        />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
+            {import.meta.env.MODE === "gia" && <CarrierSim o={o} />}
+            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} />}
+            {tab === "in" && <PackTab o={o} />}
+            {tab === "gui" && (
+              <ShipPanel
+                o={o}
+                can={can}
+                onPrint={() => {
+                  p.onPrint([o.id]);
+                }}
+              />
+            )}
+            {tab === "lich" && (
+              <div className="mx-auto w-full max-w-5xl">
+                <History o={o} canNote={can("order.update")} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {tab !== "sua" && (
+        <div className="flex shrink-0 gap-2 border-t bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
+          {print}
+          {more}
+          {primary}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Điện thoại: tab đang mở luôn nằm trong tầm nhìn của hàng tab cuộn ngang. */
+const showTab = (el: HTMLElement | null) => {
+  el?.scrollIntoView({ block: "nearest", inline: "center" });
+};
+
+const TAB =
+  "flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong";
+
+/** Form sửa: đơn đổi ở chỗ khác thì tự lấy bản mới, trừ khi đang gõ dở (khi đó form báo và chờ bấm). */
+function EditTab({
+  o,
+  onDirty,
+  onSaved,
+}: {
+  o: Order;
+  onDirty: (v: boolean) => void;
+  onSaved: (o: Order, print: boolean) => void;
+}) {
+  const qc = useQueryClient();
+  const { can, userId } = usePerms();
+  const [dirty, setDirty] = useState(false);
+  const [shown, setShown] = useState(o.version);
+  // Như Nhanh: mở tab Xác nhận của đơn Mới là đơn sang "Đang xác nhận", đứng tên người mở. Chờ xong mới hiện form, để
+  // nhân viên không gõ trên bản cũ. Không chuyển được thì vẫn cho sửa.
+  const claim = useWriteAction(sendAct);
+  const [claiming, setClaiming] = useState(
+    o.label === "new" && o.careBy === undefined && o.editScope?.careBy === true && can("order.update") && userId !== "",
+  );
+  const take = useEffectEvent(async () => {
+    const r = await claim.run({ kind: "update", id: o.id, req: { version: o.version ?? 0, careBy: userId } });
+    if (!r.ok) failToast(`Chưa chuyển được đơn ${o.code} sang Đang xác nhận`, r.error);
+    await qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+    if (r.ok) toast.success(`Đơn ${o.code} chuyển sang Đang xác nhận`);
+    setClaiming(false);
+  });
+  useEffect(() => {
+    if (!claiming) return undefined;
+    const t = setTimeout(() => void take(), 0);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [claiming]);
+  if (!dirty && shown !== o.version) setShown(o.version);
+  const note = (v: boolean) => {
+    setDirty(v);
+    onDirty(v);
+  };
+  if (claiming) {
+    return (
+      <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
+        <LoadingLines />
+      </div>
+    );
+  }
+  return (
+    <OrderForm
+      key={shown}
+      order={o}
+      onDirty={note}
+      onSaved={onSaved}
+      onReload={() => {
+        note(false);
+      }}
+    />
+  );
+}
+
+function Info({ o, can, fee }: { o: Order; can: (p: string) => boolean; fee: number | undefined }) {
+  const qc = useQueryClient();
+  const write = useWriteAction(sendAct);
+  const save = async (req: { careBy?: string; trafficSourceId?: string }, done: string) => {
+    const r = await write.run({ kind: "update", id: o.id, req: { version: o.version ?? 0, ...req } });
+    if (r.ok) toast.success(done);
+    else failToast("Chưa lưu được thay đổi", r.error);
+    if (r.ok || isConflict(r.error)) {
+      reloadOrder(qc, o.id);
+      void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC, "list") });
+    }
+  };
+  return (
+    <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        <Customer o={o} />
+        <Products items={o.items} />
+        <OrderShipment o={o} can={can} />
+        {(o.returns ?? []).length > 0 && (
+          <Section title="Hàng hoàn, trả hàng" className="flex flex-col gap-3">
+            {(o.returns ?? []).map((r) => (
+              <div key={r.id} className="flex items-center gap-3">
+                <span className="font-semibold tabular-nums">{r.code}</span>
+                <span className="text-muted-foreground">{RETURN_KIND_TEXT[r.kind]}</span>
+                <span className="ml-auto">
+                  <StatusBadge hue={RETURN_HUE[r.status]}>{RETURN_STATUS_TEXT[r.status]}</StatusBadge>
+                </span>
+              </div>
+            ))}
+          </Section>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        <Total o={o} fee={fee} />
+        <Owner o={o} busy={write.pending} onSave={(req, done) => void save(req, done)}>
+          {write.message !== null && (
+            <p role="alert" className="text-destructive">
+              {isConflict(write.error) ? TEXT_CONFLICT : write.message}
+            </p>
+          )}
+        </Owner>
+        <History o={o} canNote={can("order.update")} narrow />
+      </div>
+    </div>
+  );
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/u)
+    .slice(-2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("");
+
+function Customer({ o }: { o: Order }) {
+  const a = o.shipAddress;
+  const c = o.customer;
+  const s = c?.stats;
+  const name = c?.fullName ?? a?.name ?? "Khách";
+  const where = [a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
+  return (
+    <Section
+      title="Khách hàng"
+      aside={
+        c !== undefined && (
+          <Button asChild variant="link" className="h-auto p-0">
+            <Link to={`/khach/${c.id}`}>Xem hồ sơ</Link>
+          </Button>
+        )
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex min-w-0 gap-3">
+          <Avatar className="size-10">
+            <AvatarFallback className="bg-primary-soft font-semibold text-primary-strong">
+              {initials(name)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span className="max-w-full truncate font-semibold">{name}</span>
+            {s !== undefined && s.totalSpent > 0 && (
+              <span className="text-xs text-muted-foreground">
+                Đã mua <Money value={s.totalSpent} />
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          {a !== undefined && a.phone !== "" && (
+            <a
+              href={`tel:${a.phone}`}
+              className="flex items-center gap-2 font-medium text-primary-strong tabular-nums hover:underline"
+            >
+              <Phone className="size-4 shrink-0" aria-hidden />
+              {displayPhone(a.phone)}
+              {a.name !== name && <span className="font-normal text-muted-foreground">· {a.name}</span>}
+            </a>
+          )}
+          <span className={cn("flex gap-2", o.addressComplete === false && "text-destructive")}>
+            <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 break-words">
+              {where === "" ? "Chưa có địa chỉ giao" : where}
+              {where !== "" && o.addressComplete === false && " (thiếu tỉnh hoặc xã/phường)"}
+            </span>
+          </span>
+          {o.carrierNote !== undefined && o.carrierNote !== "" && (
+            <span className="flex gap-2 text-muted-foreground">
+              <StickyNote className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">Ghi chú in: {o.carrierNote}</span>
+            </span>
+          )}
+        </div>
+      </div>
+      {s !== undefined && (
+        <div className="mt-4">
+          <CustomerBar stats={s} />
+        </div>
+      )}
+      <div className="mt-4">
+        <LockedItems items={["Nhãn", "Tệp đính kèm", "Nhà mạng"]} />
+      </div>
+    </Section>
+  );
+}
+
+function Products({ items }: { items: readonly OrderItem[] }) {
+  const qty = items.reduce((n, i) => n + i.qty, 0);
+  return (
+    <Section
+      title="Sản phẩm"
+      aside={<span className="text-xs text-muted-foreground">{formatCount(qty)} sản phẩm</span>}
+      className="py-0"
+    >
+      <Table className="-mx-2 w-[calc(100%+1rem)]">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Tên</TableHead>
+            <TableHead className="text-right max-sm:hidden">Giá bán</TableHead>
+            <TableHead className="text-right">SL</TableHead>
+            <TableHead className="text-right">Thành tiền</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((it) => (
+            <TableRow key={it.id} className="hover:bg-transparent">
+              <TableCell className="w-full py-3 whitespace-normal">
+                <div className="flex items-center gap-3">
+                  <Thumb src={thumbSrc(it.thumbnail)} className="size-12" />
+                  <div className="min-w-0">
+                    <div className="font-medium">{it.name}</div>
+                    <div className="text-xs break-all text-muted-foreground">
+                      {it.sku}
+                      <span className="sm:hidden">
+                        {" · "}
+                        <Money value={it.unitPrice} />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                <Money value={it.unitPrice} />
+              </TableCell>
+              <TableCell
+                className={cn("text-right tabular-nums", it.qty > 1 ? "font-semibold" : "text-muted-foreground")}
+              >
+                {formatCount(it.qty)}
+              </TableCell>
+              <TableCell className="text-right">
+                <Money value={it.unitPrice * it.qty - (it.lineDiscount ?? 0)} className="font-semibold" />
+                {(it.lineDiscount ?? 0) > 0 && (
+                  <div className="text-xs text-st-orange-fg">
+                    giảm <Money value={it.lineDiscount ?? 0} />
+                  </div>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Section>
+  );
+}
+
+function Total({ o, fee }: { o: Order; fee: number | undefined }) {
+  const discount = o.discountTotal ?? 0;
+  const prepaid = o.prepaidTotal ?? 0;
+  const rows = [
+    { k: "Tiền hàng", v: o.subtotal },
+    { k: o.couponCode === undefined ? "Chiết khấu" : `Chiết khấu (mã ${o.couponCode})`, v: -discount, sale: true },
+    { k: "Phí ship báo khách", v: o.shippingFee },
+    { k: "Đã trả trước", v: -prepaid, hide: prepaid === 0 },
+  ].filter((r) => r.hide !== true && !(r.sale === true && discount === 0));
+  return (
+    <Section title="Thu người nhận" className="flex flex-col gap-3">
+      <Money value={o.codAmount} className="text-big font-bold tracking-tight [&>span]:ml-1 [&>span]:text-base" />
+      <Separator />
+      <dl className="flex flex-col gap-2">
+        {rows.map(({ k, v, sale }) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="min-w-0 truncate text-muted-foreground">{k}</dt>
+            <dd className={cn(sale === true && "text-st-orange-fg")}>
+              <Money value={v} />
+            </dd>
+          </div>
+        ))}
+        {/* Tiền hãng trả về shop: thu của khách trừ cước. */}
+        {fee !== undefined && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Trả người gửi</dt>
+            <dd>
+              <Money value={o.codAmount - fee} />
+            </dd>
+          </div>
+        )}
+      </dl>
+      <LockedItems items={["Tạo link thanh toán", "Sửa COD"]} />
+    </Section>
+  );
+}
+
+const CHANNEL_TEXT: Readonly<Record<string, string>> = {
+  manual: "Nhân viên tạo",
+  web: "Website",
+  facebook: "Facebook",
+  zalo: "Zalo",
+};
+
+function Owner({
+  o,
+  busy,
+  onSave,
+  children,
+}: {
+  o: Order;
+  busy: boolean;
+  onSave: (req: { careBy?: string; trafficSourceId?: string }, done: string) => void;
+  children: ReactNode;
+}) {
+  const { can, userId } = usePerms();
+  const sources = useSources();
+  const staff = useStaff();
+  const people = new Map<string, string>();
+  if (o.careBy !== undefined) people.set(o.careBy.id, o.careBy.name);
+  for (const u of staff) people.set(u.id, u.name);
+  if (userId !== "" && !people.has(userId)) people.set(userId, "Tôi");
+  const edit = can("order.update");
+  return (
+    <Section title="Thông tin" className="flex flex-col gap-4">
+      <dl className="flex flex-col gap-2">
+        {[
+          { k: "Cửa hàng", v: "ELIMAZ" },
+          { k: "Kênh", v: CHANNEL_TEXT[o.channel ?? ""] ?? o.channel ?? "" },
+          { k: "Người tạo", v: o.createdBy?.name ?? "" },
+          { k: "Giờ tạo", v: formatDateTime(o.createdAt) },
+        ].map(({ k, v }) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-right">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <PickField
+        label="Nhân viên bán hàng"
+        empty="Chưa giao ai"
+        value={o.careBy?.id ?? ""}
+        options={[...people].map(([id, name]) => ({ id, name }))}
+        disabled={busy || !edit || o.editScope?.careBy !== true}
+        onChange={(careBy) => {
+          onSave({ careBy }, "Đã đổi nhân viên bán hàng");
+        }}
+      />
+      <PickField
+        label="Nguồn đơn hàng"
+        empty="Chưa có"
+        value={o.trafficSourceId ?? ""}
+        options={sources.items.filter((s) => s.active || s.id === o.trafficSourceId)}
+        disabled={busy || !edit || o.editScope?.trafficSource !== true}
+        onChange={(trafficSourceId) => {
+          onSave({ trafficSourceId }, "Đã đổi nguồn đơn hàng");
+        }}
+      />
+      {children}
+      <LockedItems items={["Đổi kho", "Gửi lại email"]} />
+    </Section>
+  );
+}
+
+// Ghi chú đang gõ dở của từng đơn, giữ trong bộ nhớ tab để đóng nhầm hay sang đơn khác không mất.
+const drafts = new Map<string, string>();
+
+function History({
+  o,
+  canNote,
+  narrow = false,
+}: {
+  o: Order;
+  canNote: boolean;
+  /** Hai cột ở cột phải của tab Thông tin. */
+  narrow?: boolean;
+}) {
+  const qc = useQueryClient();
+  const [text, setText] = useState(() => drafts.get(o.id) ?? "");
+  const timeline = useTimeline(o.id);
+  const note = useWriteAction((key, b: { id: string; body: string }) =>
+    unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
+  );
+  const write = (v: string) => {
+    setText(v);
+    if (v.trim() === "") drafts.delete(o.id);
+    else drafts.set(o.id, v);
+  };
+  const add = async () => {
+    const r = await note.run({ id: o.id, body: text.trim() });
+    if (!r.ok) {
+      failToast("Chưa thêm được ghi chú", r.error);
+      return;
+    }
+    write("");
+    toast.success("Đã thêm ghi chú");
+    void qc.invalidateQueries({ queryKey: timelineKey(o.id) });
+  };
+  const list = historyRows(timeline.data?.items ?? []);
+  return (
+    <Section title="Lịch trình" className="flex flex-col gap-4">
+      {canNote && (
+        <div className="flex flex-col gap-2">
+          <Textarea
+            aria-label="Thêm ghi chú"
+            placeholder="Ghi chú nội bộ, chỉ nhân viên shop đọc được"
+            rows={2}
+            maxLength={2000}
+            disabled={note.pending}
+            value={text}
+            onChange={(e) => {
+              write(e.target.value);
+            }}
+          />
+          {note.message !== null && <p className="text-destructive">{note.message}</p>}
+          {text.trim() !== "" && (
+            <Button className="self-end" disabled={note.pending} onClick={() => void add()}>
+              {note.pending && <Spinner />}
+              Thêm ghi chú
+            </Button>
+          )}
+        </div>
+      )}
+      {timeline.isPending ? (
+        <LoadingLines />
+      ) : timeline.isError ? (
+        <ErrorBlock error={timeline.error} what="lịch sử" onRetry={() => void timeline.refetch()} />
+      ) : list.length === 0 ? (
+        <p className="text-muted-foreground">Chưa có hoạt động.</p>
+      ) : (
+        <HistoryTable list={list} narrow={narrow} />
+      )}
+    </Section>
+  );
+}
+
+/** Cả lịch trình như Nhanh: Người thao tác + giờ, Hành động, Trạng thái trước → sau. */
+function HistoryTable({ list, narrow }: { list: readonly HistoryRow[]; narrow: boolean }) {
+  const phone = useIsMobile();
+  const small = narrow || phone;
+  const change = (r: HistoryRow) => (
+    <>
+      {r.change !== null && <div className="break-words">{r.change}</div>}
+      {r.detail !== null && <div className="text-xs break-words text-foreground-mid">{r.detail}</div>}
+    </>
+  );
+  return (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow className="bg-muted hover:bg-muted">
+          <TableHead className={small ? "w-2/5" : "w-56"}>Người thao tác</TableHead>
+          <TableHead className={small ? undefined : "w-64"}>Hành động</TableHead>
+          {!small && <TableHead>Trạng thái</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {list.map((r) => (
+          <TableRow key={`${r.item.kind}-${r.item.refId}-${r.item.at}`} className="hover:bg-transparent">
+            <TableCell className="py-2.5 align-top whitespace-normal">
+              <div className="break-words">{r.who}</div>
+              <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(r.item.at)}</div>
+            </TableCell>
+            <TableCell className="py-2.5 align-top whitespace-normal">
+              <div className="font-semibold">{r.action}</div>
+              {small && change(r)}
+            </TableCell>
+            {!small && <TableCell className="py-2.5 align-top whitespace-normal">{change(r)}</TableCell>}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
 }

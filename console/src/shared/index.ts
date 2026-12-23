@@ -1,6 +1,8 @@
 // Mã dùng chung của màn hình (luật console 6). tools/catalog đọc các export ở đây vào docs/danh-muc-dung-chung.md;
 // ghi chú "khi nào không dùng" ở docs/danh-muc-ghi-chu.yaml (khóa console/src/shared).
 
+/** Hàm đăng ký cho useSyncExternalStore theo mốc màn hình (matchMedia); khung và màn cũ cùng dùng. */
+export { subscribeMedia } from "./media";
 /** Lớp realtime: báo hiệu "đối tượng vừa đổi" qua SSE, tự canh im lặng, nối lại, nhận ra phiên hết hạn. */
 export { createRealtimeClient } from "../realtime/client";
 export type { ChangedEvent, RealtimeClient, RealtimeOptions, RealtimeState } from "../realtime/client";
@@ -42,59 +44,6 @@ export { VN_TIME_ZONE, shortTime } from "../app/time";
 /** Menu và định tuyến: mỗi màn tự đăng ký bằng src/screens/<tên>/route.tsx (src/app/loadScreens.ts); menu chỉ hiện màn có quyền. */
 export { NAV_GROUPS, allowedScreens, hasPermission, navSections } from "../app/nav";
 export type { NavGroup, NavSection, Screen } from "../app/nav";
-/** Khung điều hướng theo mockup M1: menu trái, thanh trên 56 px, menu trượt trên điện thoại. */
-export { Layout } from "../shell/Layout";
-export type { LayoutProps } from "../shell/Layout";
-/** Số đếm cạnh mục menu (HV02 M3): màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx. */
+/** Số đếm cạnh mục menu: màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx. */
 export { NavCount } from "../shell/NavCount";
 export type { NavCountProps } from "../shell/NavCount";
-/** Form lên đơn nhanh (màn /don/moi, Task 84): dùng lại nguyên khối ở M4 cạnh hội thoại; gửi đơn qua useWriteAction. */
-export { OrderForm } from "../screens/len-don/OrderForm";
-export type { OrderFormProps } from "../screens/len-don/OrderForm";
-/** Bộ component nền (Task 562, C1; mockup docs/mockups/ux-2911/bo-component.html): nút, menu thao tác, nhãn trạng thái và bảng trạng thái→tông, số đếm, ảnh, tiền, tiến độ, danh sách thông tin, hộp thông báo, băng đầu trang, toast, trạng thái cả trang (khung xương sau 0,3 s, trống, lỗi có Thử lại và mã lỗi, không quyền, không tìm thấy, mất mạng). */
-export {
-  ActionMenu,
-  Avatar,
-  Banner as TopBanner,
-  Button,
-  Count,
-  Dialog,
-  DialogHost,
-  Drawer,
-  EmptyState,
-  ErrorState,
-  ForbiddenState,
-  FormDialog,
-  IconButton,
-  InfoList,
-  LoadingState,
-  Money,
-  NotFoundState,
-  Notice,
-  OfflineBanner,
-  PageState,
-  ProductThumb,
-  Progress,
-  STATUS_TONE,
-  StatusChip,
-  ToastHost,
-  confirm,
-  confirmDelete,
-  formatMoney,
-  isVersionConflict,
-  statusTone,
-  toast,
-  useConflict,
-  useOnline,
-  useUnsavedGuard,
-} from "../ui";
-export type {
-  ActionMenuItem,
-  ButtonProps,
-  EmptyAction,
-  InfoItem,
-  NoticeTone,
-  PageQuery,
-  StatusDomain,
-  Tone,
-} from "../ui";

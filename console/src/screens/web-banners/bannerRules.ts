@@ -1,5 +1,5 @@
-// Luật thuần của màn Banner trang chủ (kế hoạch M5 Task 459; mockup docs/mockups/m5/web-banners.html, HV18, HV19).
-// Hiện/ẩn và lý do do máy chủ tính (getBanners, previewBanners của Task 453); ở đây chỉ dựng chữ, đổi danh sách đang sửa
+// Luật thuần của màn Banner trang chủ.
+// Hiện/ẩn và lý do do máy chủ tính; ở đây chỉ dựng chữ, đổi danh sách đang sửa
 // và dựng thân HomeBanner theo loại. Máy chủ kiểm lại mọi luật (≤ 8 banner, độ dài chữ, ghim, ảnh, giờ).
 import { moveTo } from "../products/imageRules";
 import type { HomeBanner, HomeBannerHidden, HomeBannerKind, HomeBannerStatus, HomeBannerTheme } from "../../api";
@@ -39,7 +39,7 @@ export const THEME_TEXT: Readonly<Record<HomeBannerTheme, string>> = {
   light: "Sáng",
 };
 
-/** 9 lý do ẩn (đúng thứ tự, chữ của mockup trạng thái D). */
+/** 9 lý do ẩn. */
 export const HIDDEN_TEXT: Readonly<Record<HomeBannerHidden, string>> = {
   disabled: "Đang tắt",
   scheduled: "Chưa tới giờ hiện",
@@ -160,7 +160,7 @@ export interface ImageState {
 const SLOT_TEXT: Readonly<Record<Slot, string>> = { desktop: "máy tính", mobile: "điện thoại" };
 
 /**
- * Lý do nút Lưu khóa vì ảnh (HV18): ảnh đang tải, đang xử lý, bị từ chối, không còn; null khi lưu được. state(b, ô)
+ * Lý do nút Lưu khóa vì ảnh: ảnh đang tải, đang xử lý, bị từ chối, không còn; null khi lưu được. state(b, ô)
  * trả trạng thái ô ảnh của banner b (null khi ô trống). Chỉ banner ảnh có ảnh.
  */
 export function blockReason(

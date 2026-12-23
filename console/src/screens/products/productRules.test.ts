@@ -1,23 +1,22 @@
-// Luật hiển thị của màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html).
+// Luật hiển thị của màn Danh sách sản phẩm.
 import { describe, expect, it } from "vitest";
 import type { Category, ProductListItem } from "../../api";
 import {
   availableView,
   categoryOptions,
   coverPicture,
-  coverUrl,
   DEFAULT_FILTERS,
   filterSummary,
-  formatMoney,
   hasFilters,
   priceText,
   readFilters,
   readTab,
-  readView,
   sizeChips,
   warehouseOptions,
   writeFilters,
+  turnPage,
 } from "./productRules";
+import { formatMoney } from "../../shared/khung";
 
 const item = (extra: Partial<ProductListItem> = {}): ProductListItem => ({
   id: "0195f3b2-0000-7000-8000-0000000000p1",
@@ -35,13 +34,13 @@ const UUID_B = "0195f3b2-0000-7000-8000-00000000a002";
 
 describe("formatMoney, priceText", () => {
   it("định dạng đồng theo kiểu Việt Nam, không làm tròn", () => {
-    expect(formatMoney(350000)).toBe("350.000 ₫");
-    expect(formatMoney(0)).toBe("0 ₫");
-    expect(formatMoney(1234567891)).toBe("1.234.567.891 ₫");
+    expect(formatMoney(350000)).toBe("350.000đ");
+    expect(formatMoney(0)).toBe("0đ");
+    expect(formatMoney(1234567891)).toBe("1.234.567.891đ");
   });
   it("một giá hay khoảng giá; chưa có biến thể → gạch", () => {
-    expect(priceText(item({ minPrice: 289000, maxPrice: 289000 }))).toBe("289.000 ₫");
-    expect(priceText(item({ minPrice: 350000, maxPrice: 420000 }))).toBe("350.000 ₫ – 420.000 ₫");
+    expect(priceText(item({ minPrice: 289000, maxPrice: 289000 }))).toBe("289.000đ");
+    expect(priceText(item({ minPrice: 350000, maxPrice: 420000 }))).toBe("350.000đ – 420.000đ");
     expect(priceText(item({ variantCount: 0 }))).toBe("—");
   });
 });
@@ -192,22 +191,6 @@ describe("coverPicture", () => {
   });
 });
 
-describe("coverUrl (Task 572, lưới ảnh HV17)", () => {
-  const cover = (widths: number[]): ProductListItem["cover"] => ({
-    imageId: "i1",
-    status: "ready",
-    variants: widths.map((w) => ({ width: w, format: "jpeg", url: `/f/${String(w)}.jpeg` })),
-  });
-  it("lấy bản nhỏ nhất đủ rộng; không bản nào đủ thì lấy bản to nhất", () => {
-    expect(coverUrl(cover([160, 480, 960]), 400)).toBe("/f/480.jpeg");
-    expect(coverUrl(cover([160, 320]), 600)).toBe("/f/320.jpeg");
-  });
-  it("chưa có ảnh hoặc ảnh mất → undefined", () => {
-    expect(coverUrl(undefined, 400)).toBeUndefined();
-    expect(coverUrl({ imageId: "i", status: "lost" }, 400)).toBeUndefined();
-  });
-});
-
 describe("sizeChips (Task 572, cột Size còn bán được)", () => {
   it("size hết (0) gạch, size ≤ 2 là sắp hết, âm là thiếu", () => {
     expect(
@@ -229,18 +212,28 @@ describe("sizeChips (Task 572, cột Size còn bán được)", () => {
   });
 });
 
-describe("view và tab trên URL (Task 572)", () => {
-  it("xem=luoi → lưới ảnh; không có hay lạ → bảng; tab=da-xoa → Đã xóa", () => {
-    expect(readView(new URLSearchParams("xem=luoi"))).toBe("grid");
-    expect(readView(new URLSearchParams("xem=x"))).toBe("table");
-    expect(readView(new URLSearchParams(""))).toBe("table");
+describe("tab trên URL (Task 572)", () => {
+  it("tab=da-xoa → Đã xóa; không có hay lạ → danh sách", () => {
     expect(readTab(new URLSearchParams("tab=da-xoa"))).toBe("deleted");
+    expect(readTab(new URLSearchParams("tab=x"))).toBe("list");
     expect(readTab(new URLSearchParams(""))).toBe("list");
   });
-  it("writeFilters giữ xem và tab", () => {
-    const sp = writeFilters({ ...DEFAULT_FILTERS, q: "đầm" }, { view: "grid", tab: "deleted" });
-    expect(sp.get("xem")).toBe("luoi");
+  it("writeFilters giữ tab và dòng đang mở (?mo=), bỏ tham số khác", () => {
+    const sp = writeFilters(
+      { ...DEFAULT_FILTERS, q: "đầm" },
+      { tab: "deleted", keep: new URLSearchParams("mo=moi&xem=luoi") },
+    );
     expect(sp.get("tab")).toBe("da-xoa");
+    expect(sp.get("mo")).toBe("moi");
+    expect(sp.get("xem")).toBeNull();
     expect(writeFilters(DEFAULT_FILTERS).toString()).toBe("");
+  });
+});
+
+describe("turnPage", () => {
+  it("tới thì thêm con trỏ kế, lùi thì cắt, hết trang thì giữ", () => {
+    expect(turnPage([""], 1, "c2")).toEqual(["", "c2"]);
+    expect(turnPage(["", "c2", "c3"], 0, "c4")).toEqual([""]);
+    expect(turnPage(["", "c2"], 2, undefined)).toEqual(["", "c2"]);
   });
 });
