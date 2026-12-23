@@ -1,6 +1,8 @@
 # Plan module Hộp chat
 
-Trạng thái: **bản 1 (23/12/2026), chờ chủ shop duyệt.** Chưa code. Giao diện: `DESIGN.md`. Thêm đơn trong khung chat dùng lại form ở `don-hang.md`, việc 3. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
+Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt 24/12/2026 kèm quyết định xây lại cả module trên Pancake; plan này phải viết lại theo quyết định đó trước khi dựng.** Chưa code. Giao diện: `DESIGN.md`. Thêm đơn trong khung chat dùng lại form ở `don-hang.md`, việc 3.
+
+**Chủ shop 23/12 (đêm): đập đi xây lại cả module Hộp chat.** Chỉ cần thông luồng đa kênh **Facebook và Zalo OA qua Pancake**; **luồng cũ xóa hết**. Nghĩa là: màn Hộp chat cũ và các phần nối thẳng Facebook, Zalo OA không giữ lại, không sửa tiếp; dựng mới theo plan này trên nền Pancake. Việc gỡ mã cũ là xóa code ở vùng có dữ liệu khách: làm thành một việc riêng, liệt kê trước những gì sẽ xóa cho chủ shop xem, rồi mới xóa. Việc 7 (Kênh kết nối) bỏ mọi mục nối thẳng Facebook, Zalo OA. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
 **Mục tiêu:** khách nhắn → nhân viên nhận → trả lời → lên đơn ngay cạnh khung chat → gắn nhãn → xong. Không chuyển trang, không chuyển ứng dụng.

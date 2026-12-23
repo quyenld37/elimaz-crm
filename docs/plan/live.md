@@ -1,6 +1,12 @@
 # Plan module Live
 
-Trạng thái: **chủ shop đã duyệt plan và cả ba đề nghị (23/12/2026)**; **dựng sau khi module Đơn hàng nối xong API thật** (việc 9 của `don-hang.md`), vì Live dùng lại form đơn, ô tìm sản phẩm, hộp hủy đơn. Nội dung và nguồn từng mục: `docs/luong-nhanh/live.md`. Giao diện: `DESIGN.md`.
+Trạng thái: **chủ shop sửa lại tối 23/12/2026: việc 3 và việc 4 phải viết lại trước khi dựng** (xem đoạn ngay dưới); **dựng sau khi module Đơn hàng nối xong API thật** (việc 9 của `don-hang.md`), vì Live dùng lại form đơn, ô tìm sản phẩm, hộp hủy đơn. Nội dung và nguồn từng mục: `docs/luong-nhanh/live.md`. Giao diện: `DESIGN.md`.
+
+**Chủ shop sửa tối 23/12/2026.** Thay cho phần trái với nó ở việc 3, việc 4 và mục "Chủ shop đã quyết":
+- Đơn nhân viên tạo từ bình luận ở trạng thái **Mới** như Nhanh, không phải đơn nháp.
+- Không làm luồng riêng "Thiếu địa chỉ" và nút "Hoàn tất đơn". Làm đồng bộ với Đơn hàng: đơn thiếu địa chỉ mà bấm Xác nhận thì báo thiếu địa chỉ; khách gửi địa chỉ thì cập nhật ở module Khách hàng.
+- Phải kiểm trước khi viết lại: máy chủ có cho tạo đơn Mới chưa có địa chỉ không; đơn Mới giữ hàng bao lâu; đơn nhận địa chỉ mới của khách: **đã chốt 23/12 (tối)**, đơn chưa có địa chỉ thì lúc mở hoặc bấm Xác nhận lấy địa chỉ mặc định của khách (`khach-hang.md`, việc 3).
+- Live: **khóa** (chủ shop nhắc lại đêm 23/12).
 Làm lần lượt từ việc 1, xong việc nào đánh dấu `[x]`. Phát sinh khác plan thì dừng và hỏi.
 
 **Mục tiêu:** trong ca live, nhân viên nhìn bình luận, bấm, chọn món, xong một đơn nháp có giữ hàng và tin xin địa chỉ đã gửi. Hết ca, không sót khách nào thiếu địa chỉ.

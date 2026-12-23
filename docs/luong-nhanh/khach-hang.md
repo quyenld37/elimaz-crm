@@ -27,3 +27,10 @@ Chụp từ Nhanh ngày 23/12/2026 (chỉ xem). Không ghi dữ liệu khách th
 - **Cấp độ khách hàng (5):** Tên, Cách tính, Nhỏ nhất, Lớn nhất, Sắp xếp, Hạn mức điểm tối thiểu, Trạng thái, Người tạo. Form: Tên*, Kiểu (Mức trung bình theo tháng, Tổng tiền tích lũy, Tổng tiền mỗi tháng), Nhỏ nhất, Lớn nhất, Trạng thái. Có nút Cập nhật lại cấp độ.
 - **Nhóm khách hàng (4):** ID, Tên, Người tạo, Ngày tạo; popup chỉ có ô Tên.
 - **Hình thức chăm sóc (1), Lý do chăm sóc (0 dòng):** popup Hình thức, Tên.
+
+## Xem lại tối 23/12/2026 (chỉ xem)
+
+- **Danh sách:** cột đang hiện là Khách hàng, Loại, Số điện thoại, Cấp độ, Nhóm, Tổng tiền, Điểm, Lần mua, SL, Chu kỳ mua hàng. 50 dòng đầu (khách mới nhất) đều trống các cột số.
+- **Chi tiết khách** mở bằng popup trên danh sách. Tab Thông tin: tên, SĐT, địa chỉ, Loại, Nhóm, Mã thẻ, Cấp độ; khối Lịch sử giao dịch (Tổng số hóa đơn, Tổng số ngày mua, Tổng sản phẩm đã mua, Điểm tích lũy, Tổng tiền tích lũy, Ngày bắt đầu mua hàng, Ngày mua cuối cùng); File đính kèm; khối Thanh toán (Tên công ty, Mã số thuế); Nhãn.
+- **Tab Lịch sử mua hàng là danh sách hóa đơn, không phải danh sách đơn.** Lọc Thời gian, Loại, Kiểu. Cột: ID và ngày, Loại, Khách hàng, Sản phẩm, Giá, SL, Chiết khấu, Tiền TĐ, Tổng tiền, Ghi chú. Có nút Thêm mới, Xuất dữ liệu. Khách đã mở có một đơn đang chuyển: tab này trống và các số ở Lịch sử giao dịch cũng trống. (Mới xem một khách.)
+- **Form Thêm khách hàng** (đã mở tối 23/12): khối Khách hàng: Loại khách, Nhóm khách hàng, Họ và tên, Mã khách hàng, Số điện thoại, Email, Ngày sinh, Giới tính, Địa chỉ 3 cấp, Địa chỉ 2 cấp, Địa chỉ, Facebook, Khách giới thiệu, Nhân viên bán hàng. Khối Thông tin: Tên công ty, Mã số thuế, Địa chỉ công ty, Căn cước, Ghi chú. Khối Nhãn. Không ô nào có dấu bắt buộc. Mỗi khách một địa chỉ.

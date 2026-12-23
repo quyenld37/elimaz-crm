@@ -145,3 +145,55 @@ XẾ" thay vì số tiền. Đơn SPX đã xem có đủ 4 kiểu in như mọi 
   giao dịch, Ngân hàng, Số tài khoản. Cột: ID đơn hàng, Khách chuyển khoản, Mã giao dịch, Số tài khoản, Ngày giao dịch, Cửa hàng, Nội dung giao dịch, Người
   xác nhận. Nút: Tải giao dịch, Xuất dữ liệu. Lúc xem: 0 dòng.
 - **Lịch sử sửa xóa.** Lọc: Kênh bán, ID đơn hàng, Ngày, Khách hàng, Thao tác, Người thao tác. Cột: ID đơn hàng, Người thao tác, Hành động, Khách hàng, Trạng thái.
+
+## Form thêm đơn, xem tối 23/12/2026 (mở form, thử rồi rời đi, không lưu)
+
+- Đầu form có băng: "Tính năng sẽ ngừng hỗ trợ… Bạn cần sử dụng phiên bản mới v2". Bản đã xem là bản cũ (`/order/manage/add`); **bản V2 chưa mở xem**.
+- **Món hết hàng:** gõ đúng mã một màu, size đang có thể bán âm thì dòng vẫn được thêm vào đơn. Cột T cạnh ô SL hiện số tồn màu đỏ. Không có câu báo, nút Lưu vẫn bấm được.
+- **Chọn khách cũ:** gõ SĐT hiện gợi ý tên kèm SĐT; chọn thì Tên, Địa chỉ, Phường xã của khách được chép vào các ô của đơn, hiện thanh số đơn, cấp độ và khối Đơn hàng gần đây. Cạnh ô Điện thoại có nút lưu khách. Địa chỉ sau đó là của riêng đơn, sửa ngay trong form.
+- Giá bán ở từng dòng là ô nhập. Cạnh ô trạng thái có dấu hỏi: "Trạng thái được ghi nhớ và chọn sẵn cho lần tiếp theo".
+- Trong trang có câu "Lưu đơn nháp khi khách chưa chốt mua sản phẩm, chỉ cung cấp tên, số điện thoại"; chưa tìm ra nó gắn với nút nào.
+
+## Form thêm đơn V2 và đơn trả hàng, xem tối 23/12/2026 (chỉ xem, không lưu)
+
+**Form thêm đơn V2** (`/order/manage/add2`, mục "Thêm mới V2" ở nút dấu cộng trên đầu trang):
+- Cùng bố cục với mục "Form thêm, sửa đơn" ở trên: Khách hàng (tab Xuất hóa đơn), Đơn hàng, Sản phẩm (tab Quà tặng), Vận chuyển, Thanh toán, thanh dưới. Plan Đơn hàng đang theo đúng bản này.
+- Cột bảng sản phẩm: Sản phẩm, khối lượng, Giá bán (kèm VAT), SL, T, Tiền hàng, Chiết khấu (% hoặc $), Đơn giá sau CK, Thành tiền, Thanh toán.
+- Món hết hàng: như bản cũ, vẫn thêm được, cột T hiện số màu đỏ, không báo, không chặn.
+- Ô Trạng thái đơn hàng lúc thêm có 7 lựa chọn: Mới, Đã xác nhận, Đang xác nhận, Chờ xác nhận, Hết hàng, Hệ thống hủy, Thất bại.
+- Mũi tên cạnh nút Lưu: một công tắc "Gửi sang hãng vận chuyển".
+
+**Đơn trả hàng** (xem một phiếu trả, đơn trả và đơn gốc của nó):
+- Mỗi phiếu trả sinh **một đơn riêng**, có ID trong dãy ID đơn hàng. Loại đơn: "Khách trả lại hàng". Trạng thái **Thành công ngay lúc tạo** (lịch trình chỉ có một dòng "Tạo đơn hàng → Thành công"). Hãng: "Tự Vận Chuyển". Nguồn đơn giống đơn gốc.
+- Đơn trả chỉ chứa món khách trả, giá và chiết khấu như lúc mua. Khối Thanh toán: Chuyển khoản bằng số tiền trả khách, **Thu người nhận là số âm** bằng số đó. Chi tiết chỉ có tab Thông tin và API.
+- Đơn trả có dòng "Từ đơn hàng <ID đơn gốc>". Đơn gốc giữ nguyên Thành công, có thêm dòng "Đơn khách trả lại hàng <ID đơn trả>"; lịch trình đơn gốc không thêm dòng nào.
+- Cùng giây đó sinh phiếu kho "Nhập giao hàng" (màn "Hóa đơn trả hàng"), ghi chú "Trả từ đơn: <ID đơn gốc>", có dòng "Từ đơn hàng <ID đơn trả>" và "Tiền chuyển khoản từ đơn hàng".
+- Màn Trả hàng (`/pos/return/index`): nút Tìm hóa đơn, Thêm mới, Thao tác. Cột: Người tạo, ID (kèm kho và ký hiệu [G]), Khách hàng, Sản phẩm, Giá bán, SL, VAT, chiết khấu, Trả lại, Phí trả hàng, Tổng tiền, ghi chú kèm "ID đơn hàng" (link tới đơn trả). Tháng 12 có 221 phiếu.
+- Đơn gốc của 5 phiếu mở xem tối 23/12 đều Thành công; cộng 4 phiếu xem lần trước là 9 trên 9.
+- Mục "Tạo phiếu trả hàng" ở menu trạng thái là lệnh chạy tại chỗ, không phải đường dẫn; **chưa bấm** vì không chắc nó có tạo phiếu luôn không.
+
+## Tab của chi tiết đơn, xem lại tối 23/12/2026
+
+- Đơn Đã xác nhận, chưa gửi hãng: Thông tin, Xác nhận, In & đóng gói, Gửi vận chuyển, API.
+- Đơn Đang chuyển và đơn Thành công (mỗi loại mở một đơn): Thông tin, In & đóng gói, Thanh toán, API. **Không thấy tab Lịch trình**; lịch trình là một khối trong tab Thông tin. Điều này khác dòng "Đang chuyển = Thông tin, Lịch trình, …" ghi ở trên; cần xem lại trước khi dựng.
+- Đơn chưa gửi hãng đã có sẵn hãng, tài khoản kết nối, dịch vụ và phí vận chuyển (chọn lúc lên đơn).
+- Chiết khấu dòng ở các đơn tối 23/12: 99.000 đến 209.000 trên giá 339.000 đến 389.000, tức khoảng 29% đến 54%.
+
+## Tab Gửi vận chuyển, In & đóng gói và form trả hàng, xem lại tối 23/12/2026 (chỉ xem)
+
+- **Gửi vận chuyển** (đơn Đã xác nhận): trái là khối Đơn hàng (thanh số đơn; Tiền hàng, Khối lượng, Tổng cước, ô tích Lấy theo phí HVC, Phí ship báo khách, Thu người nhận, Thanh toán cho người gửi). Phải là Bảng giá vận chuyển: Mã khuyến mại; công tắc Giao hàng một phần, Hàng dễ vỡ, Gộp kiện; **Khai giá là công tắc kèm ô Giá trị khai giá** (điền sẵn bằng tiền thu); công tắc Thu phí khi khách từ chối nhận hàng kèm ô Giá trị phí cần thu (30.000); KL, dài, rộng, cao; bảng Hãng, Cước của Nhanh.vn, Cước tự kết nối; ô đồng ý quy định; nút Gửi hãng vận chuyển; 4 dòng ghi chú. Khớp plan việc 5.
+- **In & đóng gói** (đơn Đã xác nhận): khối In phiếu gửi (câu "Đơn sẽ chuyển trạng thái thành Đang đóng gói"; Khổ A4 | A5, Khổ 80mm, In 4 phiếu gửi 1 trang A4, In nhãn; Lý do không nhặt được hàng có hai lựa chọn Hết hàng, Lý do khác, nút Lưu); khối Thống kê trạng thái đơn hàng của khách (Sản phẩm, ĐVT, khối lượng, Giá bán, IMEI, VAT, SL, chiết khấu, Thành tiền, Mô tả, dòng Tổng); khối Đổi kho hàng. Khớp plan việc 6.
+- **Màn Trả hàng, nút Tìm hóa đơn:** popup lọc ID hóa đơn, SĐT khách hàng, Ngày tạo; câu "Bạn vui lòng điền ID hóa đơn hoặc Số điện thoại khách hàng"; cột ID, Người tạo, Khách hàng, Sản phẩm, Tổng tiền, Ghi chú.
+- **Màn Trả hàng, nút Thêm mới** mở màn **"Trả hàng không cần hóa đơn"**: ô tìm sản phẩm trả lại (Giá bán, Số lượng, Thành tiền, Chiết khấu, Tổng); ô Sản phẩm mua mới; tab Khách hàng, Xuất hóa đơn, Quà tặng; bên phải Tổng trả (Tổng tiền trả hàng, Phí trả hàng, Ghi chú hóa đơn trả), Cần trả khách (Tiền mặt, Chuyển khoản, Quẹt thẻ), Còn thiếu, Loại phiếu* (Bán lẻ, Bán sỉ), nút Lưu.
+
+## Đổi trả theo tài liệu chính thức của Nhanh (đọc 24/12/2026)
+
+Nguồn: `pos.manual.nhanh.vn/pos/don-hang/quy-trinh-xu-ly-don/doi-tra-don-hang` và `pos.manual.nhanh.vn/pos/kenh-ban/cua-hang/tra-hang`.
+
+- Từ đơn gốc, chọn "Tạo phiếu trả hàng", loại trả hàng **"Tại quầy"** hoặc **"Chuyển hàng"**. (Trong menu Thao tác của chi tiết đơn, hai mục này mang tên "Trả lại (Tại quầy)" và "Trả lại (Đơn hàng)"; thấy cả hai ở một đơn Đang chuyển.)
+- **Chuyển hàng:** sinh một đơn "Tự vận chuyển", loại "Khách trả lại hàng". Trạng thái mặc định là Đang chuyển khi chưa nhận hàng, chọn được trạng thái khác trước khi Lưu; đổi sang Thành công khi đã nhận hàng, lúc đó hệ thống sinh phiếu nhập kho [G]. Trạng thái mặc định đặt ở Cài đặt đơn hàng. Doanh thu đơn gốc không đổi. Tiền trả khách điền ở ô tiền mặt hoặc chuyển khoản.
+- **Tại quầy:** sinh hóa đơn trả hàng kiểu [L] bán lẻ, ghi chú ID đơn gốc; đơn gốc được ghi chú đã bị trả lại tại quầy.
+- Khách đổi sang sản phẩm khác: lập đơn trả cho món cũ rồi lập đơn mới cho món mới.
+- Tài liệu **không nêu điều kiện nào về trạng thái của đơn gốc**.
+- Màn Trả hàng: "Trả hàng không cần hóa đơn" dùng khi không có hóa đơn cũ; "Tìm hóa đơn" lọc theo ID hóa đơn, SĐT khách, ngày tạo.
+- Bấm thử "Trả lại (Đơn hàng)" trên Nhanh ngày 24/12: lớp kiểm tra tự động của phiên chặn, chưa xem được bước sau.

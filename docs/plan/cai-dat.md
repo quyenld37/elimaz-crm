@@ -1,6 +1,6 @@
 # Plan module Cài đặt
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1 đầy đủ, 23/12/2026). Riêng Mẫu in (22/12) và Nguồn đơn hàng (23/12) chủ shop đã chốt. Nội dung của Nhanh: `docs/luong-nhanh/cai-dat.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1 đầy đủ, 23/12/2026). Riêng Mẫu in (22/12) và Nguồn đơn hàng (23/12) chủ shop đã chốt. Nội dung của Nhanh: `docs/luong-nhanh/cai-dat.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** Chủ shop tự thêm nhân viên, nối SPX, sửa mẫu in, sửa nguồn đơn mà không cần nhờ kỹ thuật.
 
@@ -33,10 +33,10 @@ Phần B:
 | Mục của Nhanh | CRM | Ghi chú |
 |---|---|---|
 | Nhân viên: danh sách, thêm, vai trò | Làm | Việc 2 |
-| Phân quyền nhóm | Khóa | Việc 9. Nhanh có 14 nhóm × khoảng 555 chức năng; CRM có 6 vai trò mẫu |
+| Phân quyền nhóm | Theo `phan-quyen.md` | Chủ shop chốt 23/12: đúng như Nhanh, đủ 14 nhóm; không dùng 6 vai trò mẫu |
 | Phòng ban, Phân quyền một người, Phân quyền xem dữ liệu, Log profile | Khóa | |
 | Cài đặt chung | Làm một phần | Việc 4, chỉ thông tin shop và địa chỉ lấy hàng |
-| Bán hàng và xuất nhập kho | Khóa | CRM có luật cố định: không bán âm, không xuất âm |
+| Bán hàng và xuất nhập kho | Khóa | Nhanh của shop đang tắt "Chặn bán âm"; chủ shop 23/12 (tối): CRM cũng cho bán âm ở đơn nhân viên lên (`don-hang.md`, việc 9). Phiếu xuất tay không được vượt tồn, như Nhanh |
 | Đơn hàng và vận chuyển: Kết nối dịch vụ | Làm SPX, khóa các hãng khác | Việc 3 |
 | Cài đặt đơn hàng, Cài đặt vận chuyển, Cài đặt phí ship báo khách | Làm | Việc 3 |
 | Khuyến mại vận chuyển, Tài khoản ngân hàng nhận COD, Hóa đơn phí vận chuyển | Khóa | |
@@ -58,7 +58,7 @@ Không mục nào bị bỏ.
 
 **Khóa gì:** các mục khóa ở bảng trên. **Khi lỗi:** không có quyền thì mục đó ẩn.
 
-**API và cách kiểm:** không cần API. Kiểm với Chủ, Quản lý, Bán hàng: mỗi vai trò thấy đúng mục của mình.
+**API và cách kiểm:** không cần API. Kiểm với ba nhóm quyền khác nhau (ví dụ Giám đốc, NV bán hàng, Thủ kho): mỗi nhóm thấy đúng mục của mình.
 
 ## Việc 2. Nhân viên và vai trò
 
@@ -68,7 +68,7 @@ Không mục nào bị bỏ.
 - Tab: Nhân viên; Phòng ban, Phân quyền, Phân quyền nhóm, Phân quyền xem dữ liệu, Log profile (khóa).
 - Bộ lọc: Kho, Thông tin nhân viên, Quyền, Khóa. ID, Đặc điểm, Phòng ban: khóa.
 - Bảng: Nhân viên (tên, email đăng nhập), Nhóm quyền, Kho, Trạng thái, menu. ID, Phòng ban, Đăng nhập 2 yếu tố: khóa trong nút Cột.
-- Popup Thêm nhân viên: Tên*, Email đăng nhập*, Vai trò*, Phạm vi (toàn shop, hoặc chọn kho). Mỗi vai trò có một câu nói làm được gì: Chủ, Quản lý, Bán hàng, Kho, Kế toán, Quản lý CTV.
+- Popup Thêm nhân viên: Tên đầy đủ*, Email đăng nhập*, Phân quyền* (chọn một trong 14 nhóm quyền của Nhanh, theo `phan-quyen.md`; bản trước ghi 6 vai trò là đã cũ), Cửa hàng (kho), Phòng ban (khóa). Form của Nhanh (xem tối 23/12): Phân quyền*, Cửa hàng, Phòng ban, Tên đăng nhập*, Mật khẩu*, Tên đầy đủ*; Chủ shop 24/12: đăng nhập làm giống Nhanh, nên form có đủ Tên đăng nhập* và Mật khẩu* khi máy chủ làm xong phần đăng nhập mới (`phan-quyen.md`).
 
 **Bấm từng bước:**
 1. Thêm mới → nhập tên, email → chọn vai trò → Lưu.
@@ -87,8 +87,8 @@ Không mục nào bị bỏ.
 
 **Hiện gì,** ba khối làm, các khối còn lại khóa:
 - **Kết nối dịch vụ vận chuyển:** SPX (tên tài khoản, trạng thái, lần kiểm tra gần nhất, tài khoản mặc định của kho). Các hãng còn lại của Nhanh: khóa.
-- **Cài đặt vận chuyển:** mặc định cho khách xem hàng, ai trả phí, cách lấy hàng, ghi chú cho hãng; cân nặng mặc định mỗi món; sau bao nhiêu giờ thì coi là chuyển chậm.
-- **Cài đặt đơn hàng:** giữ đơn nháp bao lâu, giảm tay quá bao nhiêu % thì phải duyệt, đơn giống nhau trong bao nhiêu phút thì coi là trùng.
+- **Cài đặt vận chuyển,** đúng các mục của Nhanh (đã xem từng ô tối 23/12, `docs/luong-nhanh/cai-dat.md`): Khai giá hàng hóa; Hàng dễ vỡ; Giao hàng một phần; Tự động thêm ghi chú khi gửi sang hãng; Cho khách xem hàng; Lấy SĐT của nhân viên tạo đơn; Chọn kho lấy hàng khác; Trạng thái đơn khi gửi hãng bị lỗi; Trạng thái đơn sau khi gửi hãng; Trạng thái đơn sau khi hãng báo Đã chuyển hoàn; Shop tự mang hàng ra bưu cục; Thu phí khi khách từ chối nhận hàng. Mục nào máy chủ CRM đã có thì làm, chưa có thì hiện khóa. **Bản trước của plan ghi "ai trả phí, cân nặng mặc định mỗi món, sau bao nhiêu giờ thì coi là chuyển chậm": ba mục này Nhanh không có**, không đưa vào màn này khi chủ shop chưa bảo.
+- **Cài đặt đơn hàng,** đúng các mục của Nhanh: Số ngày tạm giữ; Số ngày đang chuyển; Số ngày cho phép nhân viên sửa đơn từ ngày tạo; Chặn đặt hàng theo số có thể bán (shop đang tắt); Cho cập nhật đơn thành công về trước ngày hiện tại; Hiện "Chờ nhập", "Đặt trước" khi xem tồn; Yêu cầu nhập thông tin khách hàng; Tắt tự nhận diện địa chỉ khi dán; Trạng thái đơn khi tạo đơn trả lại; ba mục tự gắn nhân viên bán hàng; Chỉ cho nhân viên xem báo cáo đơn của mình; Tạo phiếu xuất kho thủ công. Mục nào máy chủ CRM đã có thì làm, chưa có thì hiện khóa. **Bản trước của plan ghi "giữ đơn nháp bao lâu, giảm tay quá bao nhiêu % thì phải duyệt, đơn giống nhau trong bao nhiêu phút thì coi là trùng": ba mục này Nhanh không có.** Riêng duyệt giảm giá: **chủ shop 23/12 (tối): không bắt duyệt, không có trạng thái chờ duyệt**; màn Cài đặt không có ô này (`don-hang.md`, việc 9).
 - **Cài đặt phí ship báo khách:** bảng Tên, Điều kiện, Phí, Độ ưu tiên, Trạng thái; menu Sửa, Xóa, Copy.
 
 **Bấm từng bước, nối SPX:**
@@ -102,7 +102,7 @@ Không mục nào bị bỏ.
 **Khi lỗi:** sai khóa → "SPX không nhận khóa này", không hiện lại khóa. Khóa đã lưu không bao giờ hiện ra màn hình. Số ngoài khoảng cho phép → đỏ dưới ô. Kho chưa có địa chỉ lấy hàng → nhắc, kèm link sang việc 4.
 
 **API và cách kiểm:** `listCarrierAccounts`, `createCarrierAccount`, `updateCarrierAccount`, `putCarrierCredentials`, `checkCarrierAccount`, `setCarrierAccountStatus`, `syncCarrierLocations`, `getFulfillmentSettings`, `updateFulfillmentSettings`, `getOrderSettings`, `updateOrderSettings`.
-Thiếu: bảng phí ship báo khách (việc 8). Kiểm: sai khóa, hai tài khoản một kho, tạm dừng khi còn đơn đang đi. Từng ô trong Cài đặt đơn hàng, Cài đặt vận chuyển của Nhanh **chưa mở xem**, phải xem trước khi dựng.
+Thiếu: bảng phí ship báo khách (việc 8). Kiểm: sai khóa, hai tài khoản một kho, tạm dừng khi còn đơn đang đi. Từng ô trong Cài đặt đơn hàng, Cài đặt vận chuyển của Nhanh đã xem tối 23/12 và chép ở `docs/luong-nhanh/cai-dat.md`. Shop đang nối ba hãng trên Nhanh (Viettel Post, SPX Express, Best Express); chủ shop 23/12 (tối): CRM hiện chỉ tích hợp SPX.
 
 ## Việc 4. Cài đặt chung
 
@@ -152,7 +152,7 @@ Shop tự thêm, sửa tên, ẩn nguồn đơn (Facebook, Zalo, Live…). Nút 
 
 **Bấm từng bước:** Thêm mới → gõ tên → Lưu → chọn được ngay ở form đơn. Sửa tên → đơn cũ hiện tên mới. Ẩn → không chọn được cho đơn mới, đơn cũ giữ nguyên.
 
-**Khóa gì:** Xóa (máy chủ chỉ cho ẩn), Nhập excel.
+**Khóa gì:** Xóa (máy chủ chỉ cho ẩn), Nhập excel, Xuất dữ liệu. Đã xem lại màn này trên Nhanh tối 23/12: lọc "Tên hoặc mã", Ngày tạo, Trạng thái; cột ID, Tên, Người tạo, Ngày tạo, Trạng thái; 16 nguồn.
 
 **Khi lỗi:** tên trống, trùng tên → đỏ dưới ô.
 
@@ -165,7 +165,7 @@ Dữ liệu giả, ở 1512, 768 và 375: thêm nhân viên Bán hàng → nối
 ## Việc 8. Nối API thật
 
 - **Phải làm mới ở máy chủ:** thông tin shop (thiết kế sẵn chỗ cho thông tin hộ kinh doanh); bảng phí ship báo khách; chỗ lưu mẫu in và lịch sử.
-- **Đăng nhập:** thêm nhân viên trong CRM chỉ mở quyền; việc người đó đăng nhập được vào địa chỉ web hay không còn tùy lớp khóa ở máy chủ. Kiểm lúc chạy thử thật.
+- **Đăng nhập:** thêm nhân viên trong CRM chỉ mở quyền; việc người đó đăng nhập được vào địa chỉ web hay không còn tùy lớp khóa ở máy chủ. Kiểm lúc chạy thử thật. **Chủ shop 24/12: đổi sang đăng nhập bằng tên đăng nhập và mật khẩu như Nhanh;** chi tiết và việc máy chủ ở `phan-quyen.md`.
 - Quyền là vùng rủi ro: viết test trước, agent `reviewer` ĐẠT rồi mới commit.
 - Nối SPX thật, tạo tài khoản thật: cần OK riêng của chủ shop, chủ shop tự nhập khóa.
 
@@ -203,4 +203,4 @@ Cài đặt riêng của Hộp chat, Live, CTV nằm trong plan của từng mod
 |---|---|
 | Form Thêm nhân viên, từng ô của Cài đặt đơn hàng, Cài đặt vận chuyển, Business Tools trên Nhanh | Chưa mở; xem trước khi dựng việc 2, 3 |
 | Bảng phí ship báo khách shop đang để giá nào | Dựng bảng trống; chủ shop đưa số lúc nối API |
-| 14 nhóm quyền của Nhanh có cần đủ trong CRM không | Dùng 6 vai trò mẫu. **Hỏi chủ shop** |
+| 14 nhóm quyền của Nhanh có cần đủ trong CRM không | **Chủ shop chốt 23/12:** đúng như Nhanh, đủ 14 nhóm. Theo `phan-quyen.md`, không dùng 6 vai trò mẫu |

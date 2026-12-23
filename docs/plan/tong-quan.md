@@ -1,6 +1,6 @@
 # Plan module Tổng quan
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/tong-quan-bao-cao.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/tong-quan-bao-cao.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** mở CRM là biết hôm nay bán được bao nhiêu và có bao nhiêu đơn đang chờ, bấm một cái là tới đúng tab.
 
@@ -41,7 +41,7 @@ Không mục nào bị bỏ.
 
 **Hiện gì:**
 - Trên cùng: chọn Cửa hàng, chọn kỳ (Hôm nay, 7 ngày, Tháng này).
-- Bảng: Kênh bán, Doanh thu, Số đơn, Giá trị trung bình, SL SP trung bình, Ads (khóa), Lợi nhuận, % doanh thu. Mỗi số kèm mũi tên và % so kỳ trước: tăng xanh lá, giảm đỏ, chưa có kỳ trước thì "—".
+- Bảng, đúng như Nhanh (xem lại tối 23/12): Kênh bán; Doanh thu (% so kỳ trước, số tiền, tỷ trọng %); Số đơn (% so kỳ trước, số đơn, tỷ trọng %); GTTB (% so kỳ trước, số tiền); Ads (khóa); Lợi nhuận (% so kỳ trước, số tiền); **%DT = Lợi nhuận chia Doanh thu** (đã đối chiếu số trên Nhanh; bản trước ghi "% doanh thu" là chưa đúng nghĩa). Cột SL SP trung bình không thấy ở màn mặc định của Nhanh, để trong nút Cột. Mỗi số kèm mũi tên và % so kỳ trước: tăng xanh lá, giảm đỏ, chưa có kỳ trước thì "—".
 - Dòng đầu là Tổng, chữ to nhất màn. Các dòng sau là từng kênh; dòng Đơn hàng mở ra Admin, Facebook, API như Nhanh.
 - Lợi nhuận kèm dòng nhỏ "n dòng chưa có giá vốn" nếu có. Không dòng nào có giá vốn thì ghi "Chưa có giá vốn", không ghi 0đ.
 - Điện thoại: Tổng là một khối; mỗi kênh một dòng gọn (doanh thu, số đơn), bấm mở thêm.
@@ -99,4 +99,4 @@ Dữ liệu giả, ở 1512, 768 và 375: đổi 3 kỳ, 4 kiểu biểu đồ, 
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Doanh thu ở Tổng quan của Nhanh tính trên đơn vừa lên hay đơn thành công | Tính trên đơn đã lên, chưa hủy; ghi rõ dưới tiêu đề. So lại với số trên Nhanh lúc nối API |
-| Yêu cầu 16/12 (việc cần làm, mục tiêu ngày, so theo giờ, khách sinh nhật) có giữ không, vì bản 20/12 chỉ còn các khối của Nhanh | Theo bản 20/12, không hiện. **Hỏi chủ shop** |
+| Yêu cầu 16/12 (việc cần làm, mục tiêu ngày, so theo giờ, khách sinh nhật) có giữ không, vì bản 20/12 chỉ còn các khối của Nhanh | **Chủ shop 23/12:** không giữ. Làm mới giống Nhanh, thể hiện được các con số và linh hoạt hơn Nhanh. "Linh hoạt hơn" gồm những gì thì ghi vào plan này cho chủ shop xem trước khi dựng |

@@ -129,7 +129,7 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
 - Chi tiết đơn: hộp thoại toàn màn trên máy tính (`?don=`), ngăn kéo trên điện thoại.
 - Một ô tìm cho mã đơn, SĐT, tên, mã sản phẩm. Gõ không dấu vẫn ra.
 - Gửi hãng chưa rõ kết quả: ghi "Chưa rõ hãng đã nhận", nút "Kiểm tra với hãng", không tự gửi lại. Chỉ tích hợp SPX.
-- Thiếu quyền xem thì ẩn mục; thiếu quyền làm thì khóa nút và nói cần quyền gì.
+- Thiếu quyền thì ẩn hẳn, cả mục lẫn nút; ổ khóa chỉ dùng cho chức năng chưa làm.
 - Cách viết: nút là động từ ("Xác nhận đơn"), tiền 1.137.000đ, SĐT 0987 112 233, ngày dd/mm, giờ 24h.
 - Từ dùng: Đơn, Khách, Hãng vận chuyển, Vận đơn, Thu hộ (COD), Hoàn, CTV.
 - Ảnh chụp, mẫu dùng khách giả (repo công khai).

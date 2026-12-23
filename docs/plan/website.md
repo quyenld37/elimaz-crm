@@ -1,6 +1,6 @@
 # Plan module Website
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/website.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/website.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** đổi banner, bộ phối và cách nhận đơn của website ELIMAZ ngay trong CRM.
 
@@ -87,5 +87,5 @@ Nội dung, Cài đặt, Menu, Tin tức, Tag, Album, Liên hệ, Newsletter, Ja
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Các mục Website của Nhanh (việc 7): bỏ hẳn hay vẫn hiện khóa | Chưa đưa vào menu, vì hiện ra dễ hiểu nhầm là sửa được website. **Hỏi chủ shop** |
+| Các mục Website của Nhanh (việc 7): bỏ hẳn hay vẫn hiện khóa | **Chủ shop 23/12:** khóa lại đã, tức hiện trong menu Website và có ổ khóa; việc 1 thêm các mục này |
 | Khi nào website chuyển sang lấy dữ liệu từ CRM | Chưa có ngày; tới đó mới mở khóa |
