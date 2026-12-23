@@ -2,7 +2,7 @@
 
 Trạng thái: **bản 1 (23/12/2026), đã ghi plan, chưa code.** Chủ shop dặn 23/12: gộp nhánh giao diện này vào main xong mới bắt đầu code; phiên làm sau tách từ main và hỏi chủ shop trước khi bắt đầu việc 1. Nội dung của Nhanh và bằng chứng thử thật:
 `docs/luong-nhanh/phan-quyen.md`. Giao diện: `DESIGN.md`. Khi được duyệt, plan này thay phần vai trò của việc 2 và cả việc 9
-trong `cai-dat.md`; `DESIGN.md` mục 5 và `tong.md` (câu "khóa nút, nói cần quyền gì") sửa theo việc 1.
+trong `cai-dat.md`; `DESIGN.md` mục 5 và `tong.md` (câu "khóa nút, nói cần quyền gì") đã sửa thành "thiếu quyền thì ẩn hẳn" ngày 24/12.
 
 **Chủ shop chốt 23/12/2026:** làm đúng như luồng phân quyền của CRM Nhanh; không có quyền thì ẩn, không hiện khóa.
 
