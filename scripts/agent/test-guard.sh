@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Báo test Go bị xóa, bị tắt, hoặc bớt câu kiểm trong vùng rủi ro cao mà chưa có lý do. Test giao diện không soát (chủ
-# shop 22/12/2026). Lý do là dòng `Bỏ test: <tệp> — <lý do>` ở một commit trong BASE..HEAD, hoặc biến CRM_BO_TEST lúc
-# chạy ci-task (remote-test.sh chép vào commit tạm, vì ci-task chạy trước khi commit).
+# shop 22/12/2026). Lý do là dòng `Bỏ test: <tệp> — <lý do>` ở một commit trong BASE..HEAD, hoặc trong biến CRM_BO_TEST.
 # Dùng: test-guard.sh [BASE]   (mặc định HEAD; CI truyền main)
 # Thoát 0: sạch hoặc mọi mục đã được ghi. Thoát 1: có mục chưa ghi.
 set -u

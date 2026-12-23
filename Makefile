@@ -61,8 +61,7 @@ perf-reports-load: ## Thử tải BC05: tạo đơn 5/giây, thêm 4 người xe
 	loadtest/reports_run.sh
 
 # Thử tải M2 (kế hoạch M2 Task 88, ngoài make ci): 1 triệu khách, 5 triệu đơn nạp bằng tools/seedperf, tìm khách và lên
-# đơn 10× bằng k6; cần compose dev riêng (make db-up), database mới. Chủ shop 26/11: máy Mac không chạy tải nặng — chạy ở
-# bể từ xa: CRM_CI_LOADTEST=m2 scripts/ci/remote-test.sh … (loadtest/README.md, mục "Bộ thử tải M2").
+# đơn 10× bằng k6; cần compose dev riêng (make db-up), database mới. Chủ shop 26/11: máy Mac không chạy tải nặng.
 perf-m2: ## Thử tải M2: tìm khách trên 1 triệu khách (p95 < 300 ms) và lên đơn 10× (loadtest/m2_run.sh)
 	loadtest/m2_run.sh
 
@@ -131,7 +130,7 @@ console-deps: ## Cài đúng phụ thuộc đã ghim của console (bỏ qua khi
 	@if [ ! -f console/node_modules/.package-lock.json ] || [ console/package-lock.json -nt console/node_modules/.package-lock.json ]; then \
 		cd console && npm ci --no-audit --no-fund; fi
 
-# VITEST_ARGS: cổng của một lượt (static-gates.sh) truyền --changed=<BASE> để chỉ chạy test liên quan tệp đổi (Task 720).
+# VITEST_ARGS: truyền --changed=<BASE> để chỉ chạy test liên quan tệp đổi.
 VITEST_ARGS ?=
 console-check: console-deps ## tsc (TypeScript 7), eslint, prettier, vitest, bản dựng, gitleaks trên console/dist
 	cd console && npx tsc --noEmit
@@ -169,9 +168,9 @@ lint: ## golangci-lint theo .golangci.yml
 test: ## Mọi test, có -race, với PostgreSQL dev (make db-up trước)
 	go test -race -count=1 -timeout 30m ./...
 
-# Một phần của test từ xa (Task 493, .github/workflows/test-remote.yml): qua make để có đủ biến test như make test
+# Một phần của bộ test (các phần chạy song song của .github/workflows/ci.yml): qua make để có đủ biến test như make test
 # (CRM_TEST_DATABASE_URL, cổng kho S3…). RACE: gói chạy -race; PLAIN: gói chạy test thường.
-test-part: ## Test một phần của CI từ xa: make test-part RACE="<gói…>" PLAIN="<gói…>" (make db-up trước)
+test-part: ## Test một phần của bộ test: make test-part RACE="<gói…>" PLAIN="<gói…>" (make db-up trước)
 	@rc=0; \
 	if [ -n "$(RACE)" ]; then go test -race -count=1 -timeout 30m $(RACE) || rc=1; fi; \
 	if [ -n "$(PLAIN)" ]; then go test -count=1 -timeout 30m $(PLAIN) || rc=1; fi; \

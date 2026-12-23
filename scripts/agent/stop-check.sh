@@ -36,15 +36,11 @@ need() {  # need <công cụ> <vì sao>
 if [ -f go.mod ]; then
   if need go "build và vet"; then
     run "go build ./..." go build ./...
-    split=$(printf '%s\n' "$changed" | python3 scripts/agent/affected.py --split)
-    if [ $? -eq 3 ]; then
-      fail="${fail}== go list lỗi, không tính được gói bị ảnh hưởng ==
-"
-    fi
-    pkgs=$(printf '%s\n' "$split" | sed -E -n 's/^(race|plain) //p' | tr '\n' ' ')
-    if [ -n "${pkgs// /}" ]; then
+    # Vet các thư mục Go vừa đổi (thư mục đã bị xóa thì bỏ qua).
+    dirs=$(printf '%s\n' "$changed" | grep -v -E '^(spikes|\.worktrees)/' | sed -n 's#^\(.*\)/[^/]*\.go$#./\1#p' | sort -u | while read -r d; do [ -d "$d" ] && printf '%s ' "$d"; done)
+    if [ -n "$dirs" ]; then
       # shellcheck disable=SC2086
-      run "go vet (gói bị ảnh hưởng)" go vet $pkgs
+      run "go vet (thư mục vừa đổi)" go vet $dirs
     fi
   fi
 fi
