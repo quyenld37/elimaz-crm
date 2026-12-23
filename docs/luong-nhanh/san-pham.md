@@ -61,3 +61,15 @@ Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, X
 ## Chưa mở xem
 
 Nội dung "Tất cả bộ lọc" của danh sách; Đánh giá sản phẩm (tài khoản không có quyền).
+
+## Xem lại tối 23/12/2026 (chỉ xem)
+
+- Form thêm sản phẩm chỉ có **một ô Giá nhập** (cùng Giá bán lẻ, Giá bán sỉ, VAT); không có ô Giá vốn. Trạng thái mặc định là "Mới". Chỉ Tên và Loại sản phẩm có dấu bắt buộc; Mã không bắt buộc. Form này có băng báo sẽ ngừng, có bản V2; **bản V2 chưa mở xem**.
+- Chi tiết sản phẩm mở bằng popup trên danh sách, đủ 8 tab như đã ghi. Khối giá của sản phẩm cha: Giá nhập có số, Giá vốn trống, Giá bán kèm % lãi.
+- **Sản phẩm ở trạng thái "Mới" vẫn đang bán bình thường:** mẫu đã mở có trạng thái Mới, tồn 45, đang giao 30.
+- **Form thêm sản phẩm bản V2** (`/product/item/add2`, đã mở tối 23/12): giống bản cũ, chỉ khác khối giá: Giá nhập kèm ô chọn "Giá chưa bao gồm VAT" và VAT; Giá bán lẻ, Giá bán sỉ kèm ô chọn "Giá chưa bao gồm VAT" và VAT.
+- **Tab Tạo sản phẩm con** (sau khi chọn danh mục Sơ mi nữ): công tắc "Copy ảnh đại diện cho các phân loại"; liệt kê đủ 10 thuộc tính của danh mục (Màu sắc, Kích thước, Chất liệu vải, Form dáng, Kiểu cổ áo, Kiểu tay áo, Nẹp cúc, Túi ngực, Vạt áo, Họa tiết), mỗi thuộc tính có ô chọn nhiều giá trị, nút thêm giá trị, ô Thứ tự, nút xóa. Sản phẩm con sinh từ các giá trị đã chọn.
+- **Danh mục, xem lại tối 23/12:** danh sách, menu dòng và form thêm khớp phần đã chép ở trên. Shop có 14 danh mục, hai cấp, có dòng Tổng số SP. Form thêm: Trạng thái, Tên*, Mã*, Chọn danh mục cha, Hiển thị trang chủ, Thứ tự, Mô tả, Tag website; khối Meta tag (Tiêu đề trang, Mô tả trang, Từ khóa trang); khối Ảnh (Ảnh, Icon); Mô tả chi tiết. Màn Thuộc tính có ô lọc Danh mục; chưa tìm thấy chỗ gắn thuộc tính với danh mục.
+- **Tab Lịch sử sửa xóa** (xem tối 23/12): 8.115 dòng log. Ô Loại log có: Sửa sản phẩm, Xóa sản phẩm, Xóa links sản phẩm, Thêm hàng lỗi, Sửa hàng lỗi, Xóa hàng lỗi. Lọc "Xóa sản phẩm": 39 dòng, gần nhất 12/12. Nút: In mã vạch, Xuất dữ liệu, In thông tin sản phẩm.
+- **Thuộc tính** (xem tối 23/12): 10 thuộc tính; Màu sắc 88 giá trị (bản chép buổi chiều ghi 87), Kích thước 5, Chất liệu vải 16. Ô lọc: Nhóm thuộc tính, Danh mục, ID, Tên, Mã. Trong form sản phẩm, cạnh từng thuộc tính có nút + để thêm giá trị.
+- **Form thuộc tính** (thêm, sửa; xem đêm 23/12): Danh mục, Nhóm thuộc tính, Thuộc tính cha, Tên thuộc tính*, Mã thuộc tính* (viết liền không dấu), Đơn vị, Thứ tự, Mô tả, công tắc Phải nhập, công tắc Có thể tìm kiếm (bật sẵn). Thuộc tính Màu sắc đang để trống ô Danh mục và vẫn hiện khi tạo sản phẩm thuộc danh mục Sơ mi nữ.

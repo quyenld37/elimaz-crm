@@ -29,3 +29,49 @@ Báo cáo nào cũng có bộ lọc, Xuất dữ liệu, In báo cáo, Tùy ch�
 ## Chưa mở xem
 
 Báo cáo Bán lẻ, Bán sỉ, Zalo, SMS, quà tặng, hoa hồng; doanh thu theo phòng ban, danh mục nội bộ, nhà cung cấp, tỷ lệ tồn; tồn theo nhà cung cấp, danh mục, từng kho, chuyển kho; sản phẩm theo kho, kênh, IMEI. Sổ kế toán: phiên Kế toán ghi riêng.
+
+## Bốn báo cáo chính, xem lại tối 23/12/2026 (chỉ xem)
+
+Không ghi số của shop, chỉ ghi cách bày và cách tính.
+
+**Doanh thu → Theo thời gian**
+- Bộ lọc: Hiển thị (đang để Theo ngày), Khoảng ngày, Kho hàng, Thương hiệu, Danh mục.
+- Biểu đồ: cột Bán sỉ, Bán lẻ, Đơn thành công; đường Lợi nhuận.
+- 19 cột theo thứ tự: #, Thời gian, Đơn đặt, VAT, Đơn đặt + VAT, Đơn thành công, Bán lẻ, Bán sỉ, BHMR, Phí trả hàng, Doanh số, Chiết khấu, Tiêu điểm, Doanh thu, VAT, Doanh thu + VAT, Doanh thu dự kiến, Giá vốn, Lợi nhuận. Mặc định hiện: Đơn thành công, Bán lẻ, Bán sỉ, Phí trả hàng, Chiết khấu, Tiêu điểm, Doanh thu, Giá vốn, Lợi nhuận. Doanh thu, Giá vốn, Lợi nhuận không ẩn được.
+- Ba dòng đầu: Tổng, Trung bình, Tỷ lệ / Tổng; rồi mỗi ngày một dòng.
+- Chú thích của Nhanh dưới bảng:
+  - Các cột chuyển hàng, bán sỉ, bán lẻ là số bán đã trừ đơn trả hàng, chưa trừ chiết khấu.
+  - Lợi nhuận = Doanh thu đã trừ chiết khấu − tổng giá trị sản phẩm xuất nhập kho tính theo giá vốn + Phí trả hàng − điểm đã dùng.
+  - Doanh thu dự kiến = Doanh thu đơn đặt − chiết khấu − điểm đã dùng.
+  - Đơn đặt = đơn ở các trạng thái Mới, Chờ xác nhận, Đang xác nhận, Đã xác nhận, Đổi kho hàng, Đang đóng gói, Đã đóng gói, Chờ thu gom, Đang chuyển, Thành công, Thất bại, Hết hàng; đã trừ đơn trả lại.
+- Đối chiếu trên số tháng 12: Đơn thành công − Chiết khấu = Doanh thu; Doanh thu − Giá vốn = Lợi nhuận; khớp tới từng đồng.
+
+**Đơn hàng → Theo trạng thái**
+- Tab: Thời gian, Kho hàng, Nhân viên, Kênh bán. Chỉ xem tab Thời gian.
+- Khối Lưu ý trên bảng, đóng được: đơn tạo lâu vẫn ở đang xác nhận, đóng gói thì kiểm tra lại; đơn gửi hãng lâu chưa thành công hay hoàn về thì kiểm tra, khiếu nại.
+- Bộ lọc: Hiển thị (Theo ngày), Khoảng ngày, Kho hàng, Lọc theo ngày (đang để Ngày tạo), Chế độ hiển thị (đang để Xem rút gọn…). Chưa mở các lựa chọn của hai ô cuối.
+- Cột: Thời gian, Xác nhận, Đóng gói, Đang chuyển, Thất bại, Thành công, Hủy, Chuyển hoàn, Tổng. Mỗi ô hai dòng: số đơn kèm % của dòng, và số tiền. Số đơn bấm được.
+- Ba dòng đầu: Tổng, Trung bình, %.
+
+**Đơn hàng → Theo kênh bán** (tên màn: theo kênh bán và nguồn đơn hàng)
+- Bộ lọc: Lọc theo ngày (đang để Ngày tạo đơn), Thời gian, Kho hàng, Kênh bán hàng, Fanpage, Nguồn đơn hàng.
+- Bốn nhóm cột: Đơn tạo, Đơn hoàn hủy, Đơn tạo − Hoàn hủy, Đơn thành công. Mỗi nhóm: Đơn, %, Doanh thu, VAT, Doanh thu + VAT, %. Cuối bảng: %, CVR. CVR = đơn thành công chia đơn tạo (đối chiếu một dòng: khớp).
+- Dòng Tổng ở đầu; các dòng là từng nguồn đơn. Có nút Tùy chỉnh hiển thị, chưa mở.
+
+**Sản phẩm → Bán chạy nhất**
+- Tab: Bộ lọc, Báo cáo đã lưu (0).
+- Bộ lọc: Ngày, Kho hàng, Kiểu xuất kho, Sản phẩm, Danh mục, ô tích Sản phẩm cha. Phải bấm Lọc mới ra báo cáo.
+- Cột: #, Sản phẩm, Ảnh, Tồn, SL bán, Tổng bán, Tổng trả, Chiết khấu, Doanh thu, VAT, Doanh thu + VAT, Lợi nhuận. Sắp xếp được theo SL bán, Chiết khấu, Doanh thu, Lợi nhuận.
+- Chú thích của Nhanh: Doanh thu = Tổng bán − Tổng trả − chiết khấu. Doanh số = Tổng bán − Tổng trả, chưa trừ chiết khấu. Tổng bán = số lượng xuất × giá bán (loại xuất bán lẻ, bán buôn, giao hàng). Tổng trả = số lượng nhập × giá bán (loại nhập bán lẻ, bán buôn, giao hàng).
+- Chưa bấm Lọc để xem số.
+
+**Kho hàng → Theo trạng thái từng sản phẩm**
+- Bộ lọc: Kho hàng, Nhà cung cấp, Sản phẩm, Tồn kho. Không có ô chọn ngày.
+- Cột: #, Sản phẩm, Tồn, Tạm giữ, Đang Giao hàng, Có thể bán, Giá vốn (= giá vốn sản phẩm × Có thể bán), Giá bán (= giá bán sản phẩm × Có thể bán). Mỗi màu, size một dòng, 100 dòng một trang.
+- Dòng Tổng ở đầu, có nút "Hiển thị tổng tất cả các trang". Có Xuất dữ liệu, In báo cáo.
+
+## Tổng quan, xem lại tối 23/12/2026 (chỉ xem)
+
+- Bảng Kênh bán: Doanh thu (ba số: % so kỳ trước, số tiền, **tỷ trọng %**), Số đơn (ba số tương tự), GTTB (% so kỳ trước, số tiền), Ads, Lợi nhuận (% so kỳ trước, số tiền), **%DT**. Dòng "Đơn hàng" mở ra Admin, Facebook, API.
+- **%DT là Lợi nhuận chia Doanh thu**, không phải tỷ trọng doanh thu: đối chiếu cả 4 dòng đều khớp.
+- Biểu đồ Doanh thu theo thời gian: cột chồng theo kênh, đang để 14 ngày. Cột phải: Đơn mới (5 đơn), Danh sách thông báo.

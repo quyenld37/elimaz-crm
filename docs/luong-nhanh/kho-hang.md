@@ -39,3 +39,55 @@ Như Nhập kho, khác: Loại trả hàng* (Nhà cung cấp, Khác), thêm cộ
 - **Tồn tổng công ty (0 dòng).**
 - **Hàng lỗi (0 dòng):** ID, Kho, Mã, Tên, NCC, Số tồn, Số lỗi, Giá nhập, Giá bán, Ghi chú; Lập phiếu xuất, phiếu nháp.
 - **Lịch sử sửa xóa:** tab phiếu, sản phẩm; lọc Kiểu log, Loại, Kiểu, Ngày, Người thao tác, Thời gian.
+
+## Cách Kho chạy trên Nhanh (xem tối 23/12/2026, chỉ xem)
+
+**Các con số tồn của một sản phẩm.** Đối chiếu trên số thật của một mẫu: cả 6 màu, size và dòng Tổng đều khớp hai phép tính dưới.
+- **Tồn:** số trên sổ, còn gồm cả hàng đã gửi đi chưa giao xong.
+- **Đang giao hàng:** hàng của đơn đã gửi hãng, chưa Thành công.
+- **Tồn trong kho** = Tồn − Đang giao hàng.
+- **Tạm giữ:** hàng của đơn chưa gửi hãng (theo tên cột và link "Tìm đơn hàng đang chuyển, tạm giữ"; chưa đối chiếu từng đơn).
+- **Có thể bán** = Tồn trong kho − Tạm giữ.
+- Số âm có thật: một màu, size đang Tồn trong kho −2, Có thể bán −3.
+
+**Tồn đổi khi nào.**
+
+| Việc | Phiếu sinh ra | Ai tạo |
+|---|---|---|
+| Đơn sang Thành công | "Xuất giao hàng", có dòng "Từ đơn hàng …". Phiếu mẫu tạo đúng phút hãng báo Thành công; lúc gửi hãng chưa có phiếu | Máy |
+| Khách trả hàng (phiếu trả) | "Nhập giao hàng", ghi chú "Trả từ đơn: …" | Máy, theo phiếu trả |
+| Đơn hoàn về, chưa từng Thành công | Không thấy phiếu; hàng chỉ rời cột Đang giao hàng. Đây là suy ra, chưa mở một đơn hoàn để đối chiếu | |
+| Thêm sản phẩm mới có nhập Tồn đầu | "Nhập nhà cung cấp", ghi chú "Nhập tồn đầu khi thêm sản phẩm mới có thuộc tính" | Máy, từ form sản phẩm |
+| Hàng về thêm cho mẫu đã có | "Nhập khác" | Nhân viên lập tay |
+| Kiểm kho rồi bấm Bù trừ | "Nhập bù trừ kiểm kho", "Xuất bù trừ kiểm kho", ghi chú "Phiếu nhập bù kiểm kho số …" | Máy |
+| Xuất tay | "Xuất khác", "Xuất nhà cung cấp" | Nhân viên lập tay |
+
+Phiếu do đơn sinh ra: menu dòng chỉ có In mã vạch, In IMEI, không có Sửa phiếu. Phiếu nhập tay có Sửa phiếu. Chi tiết phiếu xuất giao hàng là màn "Chi tiết hóa đơn": khách, sản phẩm, tổng tiền, chiết khấu, **lợi nhuận tính ngay trên phiếu**, link đơn gốc, tab Lịch sử sửa.
+
+**Shop dùng gì.** 90 ngày, 23/9 đến 23/12/2026, tổng 12.585 phiếu:
+
+| Kiểu | Nhập | Xuất |
+|---|---|---|
+| Giao hàng | 1.065 | 11.213 |
+| Nhà cung cấp | 98, các phiếu đã xem đều là tồn đầu từ form sản phẩm | 1 |
+| Khác | 108 | 13 |
+| Bù trừ kiểm kho | 29 | 58 |
+| Bán lẻ, Chuyển kho, Tặng kèm, Bán sỉ và các kiểu còn lại | 0 | 0 |
+
+Kiểm kho: 131 phiếu từ trước tới nay, tất cả loại "Theo sản phẩm", gần như phiếu nào cũng bù trừ trong vài phút sau khi tạo. Tháng 12 có 9 phiếu.
+
+**Cài đặt đang bật, tắt** (Cài đặt → Bán hàng và XNK):
+- "Chặn bán âm" khi lập đơn: **tắt**. Shop đang lên đơn được cả khi hết hàng.
+- Xuất âm trả nhà cung cấp, chuyển kho, bán sỉ, khác: tắt, tức phiếu xuất tay không được vượt tồn.
+- Ẩn cột giá nhập khi lập phiếu: tắt. Bắt nhập nhà cung cấp khi lập phiếu nhà cung cấp: tắt.
+- Có hai cài đặt số ngày được sửa, được xóa phiếu XNK; chưa mở xem số ngày.
+
+**Form thêm sản phẩm, tab Tồn đầu:** ô Tồn đầu, Cửa hàng, Nhà cung cấp (không bắt buộc, có nút thêm). Lưới tồn đầu theo từng màu, size chưa xem, vì phải chọn danh mục mới hiện.
+
+**Menu Kho hàng có thêm:** Gói sản phẩm (Thêm gói, Bung gói). Chưa mở xem.
+
+**Chưa xem:** một đơn hoàn để chắc không sinh phiếu; phiếu "Xuất khác" dùng cho việc gì (không có ghi chú); form Kiểm kho lúc đang đếm.
+
+**Tab Sản phẩm xuất nhập kho** (xem đêm 23/12): lọc Kho hàng, ID, Ngày, Loại, Kiểu, Sản phẩm; nút Thêm mới, Thao tác; cột ID và ngày, Kho hàng kèm chữ Xuất [G] hoặc Nhập [N], Sản phẩm, SL, Giá, chiết khấu, Tổng tiền, ghi chú. 10 ngày (13/12 đến 23/12) có 1.873 dòng. Không có số liệu nào cho biết nhân viên mở màn này nhiều hay ít.
+
+**Form Nhập kho, Xuất kho, Kiểm kho** (mở đêm 23/12, không lưu): khớp phần đã chép ở trên. Thêm ba điều: ô Loại của form Nhập kho và Xuất kho mặc định là "Nhà cung cấp"; form có nút chọn file Excel ngay giữa bảng khi chưa có dòng nào; form Kiểm kho giải thích "Kiểm kho theo sản phẩm: sẽ chỉ giới hạn bù trừ các sản phẩm được thêm vào phiếu kiểm kho", còn "Kiểm kho toàn bộ" thì cân đối tồn của toàn bộ sản phẩm.

@@ -6,6 +6,8 @@ Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung c�
 
 **Phạm vi luồng chính** (chủ shop chốt 20/12): danh sách, thêm, sửa, xem tồn theo từng màu và size. Phần còn lại của Nhanh vẫn hiện, có ổ khóa.
 
+**Chủ shop 23/12 (tối) xác nhận vẫn khóa:** In mã vạch (việc 12); Xuất dữ liệu ra Excel (việc 11); tab Website của sản phẩm (việc 13); Đổi trạng thái nhiều sản phẩm (7b; trên Nhanh sản phẩm gần như để Mới hết). **Dữ liệu Nhanh chỉ kéo về để thử, không chuyển toàn bộ sang CRM.**
+
 **Cách làm:** dựng màn mới ở `console/src/screens/products/`, dùng lại bảng, popup, bộ lọc của màn Đơn hàng và luật đã có (`productRules.ts`, `editRules.ts`, `imageRules.ts`).
 
 ## Tiến độ
@@ -15,6 +17,9 @@ Phần A, dữ liệu giả:
 - [ ] 1. Danh sách, bộ lọc, phân trang
 - [ ] 2. Thêm sản phẩm, sửa sản phẩm
 - [ ] 3. Chi tiết sản phẩm: Thông tin, Tồn kho, Ảnh
+- [ ] 8. Danh mục (chủ shop 23/12 tối: làm, luồng nghiệp vụ như Nhanh)
+- [ ] 9. Thuộc tính: xem, thêm thuộc tính, thêm giá trị như màu, size mới (chủ shop 23/12 tối: mở khóa)
+- [ ] 7. Xóa sản phẩm, Đã xóa (chủ shop 23/12 tối: mở khóa)
 - [ ] 4. Menu Sản phẩm, các mục phụ khóa
 - [ ] 5. Tự kiểm trọn luồng → chủ shop chốt giao diện
 
@@ -24,9 +29,7 @@ Phần B:
 
 **Để sau, đang khóa:**
 
-- [ ] 7. Xóa, Đã xóa, Đổi trạng thái nhiều sản phẩm
-- [ ] 8. Danh mục
-- [ ] 9. Thuộc tính
+- [ ] 7b. Đổi trạng thái nhiều sản phẩm
 - [ ] 10. Nhà cung cấp
 - [ ] 11. Nhập từ Excel, Xuất dữ liệu
 - [ ] 12. In mã vạch
@@ -40,11 +43,15 @@ Phần B:
 | Danh sách, bộ lọc, cột tồn | Làm | Việc 1 |
 | Thêm mới, Sửa: thông tin cơ bản, giá, ảnh, sản phẩm con | Làm | Việc 2 |
 | Chi tiết: Thông tin, Tồn kho, Ảnh | Làm | Việc 3 |
-| Chi tiết: Khuyến mại, Website, Lịch sử sửa, XNK, API | Khóa | |
+| Chi tiết: XNK | Làm | Chủ shop 23/12 đêm: mở khóa; cùng dữ liệu với `kho-hang.md`, việc 9 |
+| Chi tiết: Khuyến mại, Website, Lịch sử sửa, API | Khóa | |
 | Menu dòng: Sửa | Làm | |
-| Menu dòng: Khuyến mại, Xem trên website, Xóa | Khóa | Xóa: việc 7 |
+| Menu dòng: Xóa | Làm | Việc 7. Log của Nhanh có 39 lần xóa sản phẩm |
+| Menu dòng: Khuyến mại, Xem trên website | Khóa | |
 | Nhập file, Xuất, Excel combo, In mã vạch, Đổi trạng thái, Set SP hot, new, cha con, Gắn nhãn, Gỡ nhãn, Xóa nhiều, Giá theo chi nhánh, Cập nhật danh mục | Khóa | |
-| Danh mục, Thuộc tính, Nhà cung cấp | Khóa | Việc 8, 9, 10. Trong form vẫn chọn được từ danh sách có sẵn |
+| Danh mục | Làm | Việc 8 (chủ shop 23/12 tối) |
+| Thuộc tính | Làm | Việc 9. Trên Nhanh, Màu sắc có 87 giá trị lúc chiều 23/12 và 88 lúc tối: shop thêm màu mới thường xuyên |
+| Nhà cung cấp | Khóa | Việc 10. Trên Nhanh shop có 0 nhà cung cấp |
 | Thương hiệu, Lô, Thời gian lưu kho, Tồn kho, In mã vạch, Lịch sử sửa xóa | Khóa | Việc 12, 14 |
 
 Không mục nào bị bỏ.
@@ -86,12 +93,12 @@ Bật thêm được trong nút Cột: ID, Lỗi.
 **Mở từ đâu:** nút Thêm mới; menu dòng → Sửa; nút Sửa trong chi tiết. Popup lớn trên danh sách, điện thoại là ngăn kéo từ dưới lên.
 
 **Hiện gì:** tab **Thông tin cơ bản**; tab Website, Bảo hành, Giá chi nhánh (khóa). Trong Thông tin cơ bản, các khối theo thứ tự của Nhanh:
-- **Thông tin** (trái): Tên*, Loại sản phẩm (chỉ "Sản phẩm", các loại khác khóa), Mã sản phẩm*, Trạng thái, Danh mục, Nhãn, Chiều dài, rộng, cao (cm), Khối lượng (gram). Có chỗ nhưng khóa: Đơn vị tính, Mã vạch chung, Sản phẩm cha (CRM tạo màu, size ngay trong sản phẩm nên không cần chọn cha), Danh mục nội bộ, Thương hiệu, Lấy số lượng đến số thập phân; nút thêm nhanh danh mục, nhãn.
+- **Thông tin** (trái): Tên*, Loại sản phẩm (chỉ "Sản phẩm", các loại khác khóa), Mã sản phẩm*, Trạng thái, Danh mục, Nhãn, Chiều dài, rộng, cao (cm), Khối lượng (gram). Có chỗ nhưng khóa: Đơn vị tính, Mã vạch chung, Sản phẩm cha (CRM tạo màu, size ngay trong sản phẩm nên không cần chọn cha), Danh mục nội bộ, Thương hiệu, Lấy số lượng đến số thập phân; nút thêm nhanh nhãn. Nút thêm nhanh danh mục: làm (việc 8).
 - **Giá** (phải): Giá nhập, Giá bán lẻ; Giá bán sỉ, VAT, Giá đã gồm VAT, Danh mục ngành nghề, Thuế, Giảm VAT (khóa). Có hai ô "Đặt giá cho mọi dòng" để khỏi gõ từng size.
 - **Ảnh** (phải): tải ảnh lên, kéo đổi thứ tự, gắn ảnh vào màu. Tối đa 50 ảnh.
-- **Thuộc tính:** chọn giá trị từ danh sách có sẵn của shop (Chất liệu vải, Form dáng…). Tạo thuộc tính mới: khóa.
+- **Thuộc tính:** chọn giá trị từ danh sách có sẵn của shop (Chất liệu vải, Form dáng…). Cạnh từng thuộc tính có nút + để **thêm giá trị mới** (màu, size) ngay trong form, như Nhanh: làm. **Chủ shop 23/12 (tối): thao tác phải linh hoạt, đơn giản, nhanh, hợp lý.** Cách làm: ô chọn nhiều giá trị; gõ là lọc ngay trong danh sách (shop có 88 màu); gõ tên chưa có thì dòng đầu là "Thêm màu '…'", bấm hoặc Enter là thêm và chọn luôn, không mở hộp khác, không rời form; giá trị vừa thêm dùng được ngay cho sản phẩm sau; gõ trùng tên đã có (kể cả khác hoa thường, dấu) thì chọn cái đã có, không tạo trùng. Tạo thuộc tính mới: làm ở màn Thuộc tính (việc 9).
 - **Sản phẩm con:** chọn các màu, chọn các size → bảng tự sinh mỗi màu × size một dòng: Màu, Size, Mã, Mã vạch, Giá nhập, Giá bán, Trạng thái. Mã gợi ý sẵn "MÃ-MÀU-SIZE", sửa được. Mã vạch để trống thì máy tự sinh.
-- **Tồn đầu:** khóa, ghi "Nhập tồn bằng phiếu Nhập kho" kèm link sang Nhập kho.
+- **Tồn đầu:** **làm** (chủ shop 23/12: giống Nhanh, chức năng chính). Trên Nhanh đây là một tab có ô Tồn đầu, Cửa hàng, Nhà cung cấp; lưu sản phẩm thì máy tự lập phiếu "Nhập nhà cung cấp", ghi chú "Nhập tồn đầu khi thêm sản phẩm mới có thuộc tính". 90 ngày qua shop có 98 phiếu sinh theo cách này. CRM: lưu sản phẩm xong thì lập và ghi một phiếu Nhập kho cho các màu, size có số (`createStockDocument`, `replaceStockDocumentLines`, `postStockDocument`); sản phẩm lưu được mà phiếu lỗi thì báo rõ và cho nhập lại tồn, không tạo sản phẩm lần hai. Lưới tồn đầu theo từng màu, size của Nhanh chưa xem (phải chọn danh mục mới hiện): xem trước khi dựng.
 - Chân popup đứng yên: Hủy, Lưu. Lưu xong hỏi đi tiếp như Nhanh: Thêm mới, Danh sách sản phẩm; In mã vạch (khóa).
 
 **Bấm từng bước, thêm mới:**
@@ -122,7 +129,8 @@ Kiểm: 1 màu 1 size, 10 màu × 5 size, chỉ có size, giá khác nhau theo s
   đúng khối Sản phẩm con).
 - **Tồn kho:** mỗi kho một dòng: Kho, Tồn, Lỗi, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán. Chọn được một màu, size hoặc cả sản phẩm.
 - **Ảnh:** ảnh theo từng màu, bấm xem lớn.
-- Khuyến mại, Website, Lịch sử sửa, XNK, API: khóa.
+- **XNK:** các lần nhập, xuất của sản phẩm này, cột như tab Sản phẩm xuất nhập kho (`kho-hang.md`, việc 9). Ở danh sách sản phẩm, mỗi dòng có biểu tượng mở thẳng lịch sử nhập xuất của dòng đó, như Nhanh.
+- Khuyến mại, Website, Lịch sử sửa, API: khóa.
 
 **Bấm từng bước:** mở → xem tab Thông tin → bấm Tồn kho để xem từng kho → đóng. Chỉ xem, không đổi gì.
 
@@ -137,7 +145,7 @@ Các mục "Tính lại số…" của Nhanh cũng khóa: CRM tính tồn từ s
 
 **Mở từ đâu:** menu trái, mở mục Sản phẩm.
 
-**Hiện gì:** Danh sách sản phẩm (bấm được); rồi Danh mục, Thuộc tính, Thương hiệu, Nhà cung cấp, Lô sản phẩm, Thời gian lưu kho, Tồn kho, In mã vạch: chữ mờ, có ổ khóa, không bấm được. Gõ thẳng đường dẫn cũ cũng không mở ra màn làm dở.
+**Hiện gì:** Danh sách sản phẩm, Danh mục, Thuộc tính (bấm được); rồi Thương hiệu, Nhà cung cấp, Lô sản phẩm, Thời gian lưu kho, Tồn kho, In mã vạch: chữ mờ, có ổ khóa, không bấm được. Gõ thẳng đường dẫn cũ cũng không mở ra màn làm dở.
 
 **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm.
 
@@ -160,7 +168,9 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 ---
 
-## Việc 7 (khóa, để sau). Xóa, Đã xóa, Đổi trạng thái nhiều sản phẩm
+## Việc 7. Xóa sản phẩm, Đã xóa (làm, chủ shop 23/12 tối); Đổi trạng thái nhiều sản phẩm (khóa)
+
+Mở khóa phần Xóa và Đã xóa: log sản phẩm của Nhanh có 39 lần "Xóa sản phẩm" (gần nhất 12/12), và máy chủ CRM đã có sẵn API. Đổi trạng thái nhiều sản phẩm một lượt: chưa có bằng chứng shop dùng, để khóa.
 
 **Mở từ đâu:** menu dòng → Xóa; tích nhiều dòng → Thao tác → Đổi trạng thái sản phẩm, Xóa các dòng đã chọn.
 
@@ -172,21 +182,34 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 **API và cách kiểm:** `deleteProduct`, `restoreProduct`, `listDeletedProducts` đã có. Đổi trạng thái nhiều sản phẩm: gọi `updateProduct` từng cái. Kiểm: sản phẩm còn tồn, đang nằm trong đơn chưa giao, vừa bị người khác sửa.
 
-## Việc 8 (khóa, để sau). Danh mục
+## Việc 8. Danh mục (làm, chủ shop 23/12 tối)
 
-**Mở từ đâu:** menu Sản phẩm → Danh mục.
+Chủ shop: luồng nghiệp vụ giống Nhanh, có thể làm thông minh hơn nhưng phải quản lý được như Nhanh. Màn của Nhanh đã xem lại tối 23/12 (danh sách, menu dòng, form thêm): khớp bản chép ở `docs/luong-nhanh/san-pham.md`.
 
-**Hiện gì:** tab Danh mục sản phẩm, Danh mục nội bộ (khóa). Lọc Tên, Mã. Bảng dạng cây, tối đa 3 cấp: Tên, Mã, Trạng thái, Thứ tự (sửa tại dòng), Số SP. Popup Thêm, Sửa: Trạng thái, Tên*, Mã*, Danh mục cha, Thứ tự.
+**Mở từ đâu:** menu Sản phẩm → Danh mục; nút thêm nhanh cạnh ô Danh mục ở form sản phẩm.
 
-**Bấm từng bước:** Thêm mới → nhập tên, chọn danh mục cha → Lưu. Menu dòng: Sửa, Thêm danh mục con, Xóa. Đổi danh mục thì menu và trang danh mục trên website đổi theo.
+**Hiện gì,** như Nhanh:
+- Tab Danh mục sản phẩm; Danh mục nội bộ (khóa, trên Nhanh 0 dòng).
+- Lọc Tên, Mã. Nút Thêm mới; Nhập excel (khóa). Nút Thao tác: Đổi trạng thái; Xuất dữ liệu, Xoá cache, Xóa nhiều dòng (khóa).
+- Bảng dạng cây, danh mục con thụt vào dưới danh mục cha: #, Tên, Mã, Ảnh (khóa), Icon (khóa), Trạng thái, Thứ tự (sửa ngay tại dòng), Số SP (bấm ra danh sách sản phẩm đã lọc theo danh mục đó), menu. Cuối bảng có dòng Tổng số SP. Shop đang có 14 danh mục, hai cấp.
+- Popup Thêm, Sửa, các ô theo thứ tự của Nhanh: Trạng thái (Hoạt động, Ẩn), Tên*, Mã*, Danh mục cha, Thứ tự. Có chỗ nhưng khóa: Hiển thị trang chủ, Mô tả, Tag website, ba ô Meta tag, Ảnh, Icon, Mô tả chi tiết.
 
-**Khóa gì:** Ảnh, Icon, Hiển thị trang chủ, Mô tả, Tag, 3 ô meta, Nhập Excel, Xuất, Xoá cache, Chuyển SP sang danh mục khác, Gỡ SP, Link website.
+**Bấm từng bước:**
+1. Thêm mới → nhập Tên, Mã, chọn Danh mục cha (nếu là danh mục con) → Lưu → danh mục hiện đúng chỗ trong cây và chọn được ngay ở form sản phẩm.
+2. Menu dòng → Thêm danh mục con → popup mở với Danh mục cha điền sẵn.
+3. Menu dòng → Sửa → đổi tên, mã, cha, trạng thái → Lưu. Gõ số vào ô Thứ tự rồi Lưu để sắp lại.
+4. Đổi trạng thái sang Ẩn → danh mục không chọn được cho sản phẩm mới; sản phẩm đang thuộc danh mục giữ nguyên.
+5. Menu dòng → Xóa → hỏi lại.
 
-**Khi lỗi:** danh mục còn sản phẩm đang bán hoặc còn danh mục con → không cho xóa, nói còn bao nhiêu.
+**Khóa gì:** trong menu dòng: Up ảnh, Up icon, Link trên website, Chuyển sản phẩm sang danh mục khác, Gỡ sản phẩm thuộc danh mục (hai mục cuối cần máy chủ làm hàng loạt, chưa có). Các ô và nút khóa đã ghi ở trên.
 
-**API và cách kiểm:** `listCategories`, `createCategory`, `updateCategory`, `archiveCategory`. "Xóa" ở CRM là cất đi, chưa có nút lấy lại. Thiếu: số SP mỗi danh mục. Kiểm: đủ 3 cấp, kéo thành con của chính nó, tên dài.
+**Khi lỗi:** trùng Mã → đỏ dưới ô. Danh mục còn sản phẩm hoặc còn danh mục con → không cho xóa, nói còn bao nhiêu. Chọn chính nó hoặc con của nó làm cha → chặn.
 
-## Việc 9 (khóa, để sau). Thuộc tính
+**API và cách kiểm:** `listCategories`, `createCategory`, `updateCategory`, `archiveCategory`. "Xóa" ở CRM là cất đi, chưa có nút lấy lại. Thiếu: số SP mỗi danh mục, dòng tổng (việc 6). Trên Nhanh, thuộc tính và khối Tạo sản phẩm con chỉ hiện sau khi chọn danh mục; chỗ gắn là **ô Danh mục ở đầu form thuộc tính** (đã kiểm tối 23/12): để trống thì thuộc tính hiện ở mọi danh mục; Màu sắc của shop đang để trống và vẫn hiện ở Sơ mi nữ. Máy chủ CRM có gắn thuộc tính theo danh mục hay không: kiểm ở việc 6; chưa có thì mọi thuộc tính hiện ở mọi danh mục, đúng cách shop đang để. Kiểm: hai cấp như shop đang dùng, ba cấp, tên dài, 0 sản phẩm, danh mục đang Ẩn.
+
+## Việc 9. Thuộc tính (làm, chủ shop 23/12 tối)
+
+Mở khóa: không thêm được màu, size mới thì không tạo được sản phẩm có màu chưa có. Form thuộc tính của Nhanh (xem tối 23/12), theo thứ tự: Danh mục, Nhóm thuộc tính, Thuộc tính cha, Tên thuộc tính*, Mã thuộc tính* (viết liền không dấu), Đơn vị, Thứ tự, Mô tả, công tắc Phải nhập, công tắc Có thể tìm kiếm (bật sẵn); lưu xong chọn Tiếp tục thêm hoặc Hiện danh sách thuộc tính. Máy chủ đã có API xem, thêm thuộc tính, thêm giá trị; Sửa, Xóa thì chưa có nên vẫn khóa.
 
 **Mở từ đâu:** menu Sản phẩm → Thuộc tính.
 
@@ -268,9 +291,9 @@ Hiện đúng chỗ, có ổ khóa. Cột, bộ lọc, nút đã chép ở `docs
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Trạng thái: Nhanh có Mới, Đang bán, Ngừng bán, Hết hàng; máy chủ CRM có nháp, đang bán, ngừng bán | Hiện "Mới" cho nháp (chưa bán, chưa lên website). "Hết hàng" không chọn tay, tự hiện khi có thể bán bằng 0. **Hỏi chủ shop** |
-| Nhanh có cả Giá nhập và Giá vốn (tự tính); CRM chỉ có một số, gõ tay | Một số dùng chung, tên "Giá vốn". Trong form và chi tiết, ô Giá nhập và Giá vốn cùng hiện số này. **Hỏi chủ shop** |
-| Nhân viên bán hàng có được thấy giá vốn không | Hiện như Nhanh đang hiện. **Hỏi chủ shop** |
+| Trạng thái sản phẩm | **Chủ shop chốt 23/12 (tối): giống Nhanh, không có trạng thái "Nháp".** Bốn trạng thái: Mới (mặc định khi thêm), Đang bán, Ngừng bán, Hết hàng. Sản phẩm Mới vẫn lên đơn và bán bình thường, như trên Nhanh (mẫu đã mở tối 23/12 đang Mới, tồn 45, đang giao 30). Máy chủ CRM đang có nháp, đang bán, ngừng bán: đổi cho khớp ở việc 6, và phải kiểm sản phẩm Mới lên đơn được. Việc hiện lên website là chuyện riêng của tab Website (việc 13), không gắn vào chữ "Mới" |
+| Nhanh có cả Giá nhập và Giá vốn (tự tính); CRM chỉ có một số, gõ tay | Một số dùng chung, tên "Giá vốn". Trong form và chi tiết, ô Giá nhập và Giá vốn cùng hiện số này. **Chủ shop 23/12:** giống Nhanh; cái quan trọng thì làm, không thì hiện khóa. Nhanh có hai số: Giá nhập gõ tay, Giá vốn tự tính. Đề xuất của phiên rà soát: đây là mục quan trọng vì Lợi nhuận ở Tổng quan và Báo cáo tính từ giá vốn; phiên làm Sản phẩm chốt cách làm ở việc 6 và báo chủ shop |
+| Nhân viên bán hàng có được thấy giá vốn không | **Chủ shop 23/12:** giống Nhanh. Bảng quyền của Nhanh (`docs/luong-nhanh/phan-quyen.md`, dòng "Xem giá nhập sản phẩm"): chỉ NV thu mua, Thủ kho, Giám đốc có; NV bán hàng không thấy. Thiếu quyền thì ẩn |
 | Cột "Bán" của Nhanh tính trong bao lâu | Dùng số 30 ngày, ghi rõ "Bán 30 ngày" ở chú thích cột |
 | Phân trang của Nhanh đếm theo dòng con hay sản phẩm cha | Đếm theo sản phẩm cha, để một sản phẩm không bị cắt sang hai trang |
 | Bộ lọc trong "Tất cả bộ lọc" của Nhanh | Chưa mở, xem khi dựng việc 1 |

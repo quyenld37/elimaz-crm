@@ -83,4 +83,4 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Chủ shop
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Menu đang hiện "Giao hàng" và "Tiền COD" là mục riêng, bản 20/12 thì gộp | Gộp theo bản 20/12. **Hỏi chủ shop** (câu chung với Tiền COD) |
+| Menu đang hiện "Giao hàng" và "Tiền COD" là mục riêng, bản 20/12 thì gộp | **Chủ shop 23/12:** gỡ mục Giao hàng, luồng làm giống Nhanh. Tiền COD: khóa lại đã (`tien-cod.md`) |

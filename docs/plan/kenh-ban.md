@@ -20,4 +20,4 @@ Chưa viết sáu mục: shop chưa dùng màn nào nên chưa có mẫu thật 
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Có cho "Kênh bán" hiện trên menu không, vì bên trong chưa bấm được gì và menu chốt 20/12 không có mục này | Chưa hiện. **Hỏi chủ shop** |
+| Có cho "Kênh bán" hiện trên menu không, vì bên trong chưa bấm được gì và menu chốt 20/12 không có mục này | **Chủ shop 23/12 (tối, đổi lại):** hiện trên menu, khóa hết, tức làm việc 1 như đã viết |

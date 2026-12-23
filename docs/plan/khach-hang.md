@@ -6,6 +6,8 @@ Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung c�
 
 **Phạm vi luồng chính** (chủ shop chốt 20/12): danh sách, xem khách, thêm, sửa, tạo đơn cho khách. Phần còn lại vẫn hiện, có ổ khóa.
 
+**Chủ shop 23/12 (tối):** mỗi khách **nhiều địa chỉ** là đúng, giữ (Nhanh chỉ có một địa chỉ cho mỗi khách). Sau này website có đăng nhập thì khách đăng ký từ website cũng phải quản lý được ở module này; lúc này chưa làm, nhưng không thiết kế gì chặn đường đó.
+
 **Cách làm:** dựng màn mới ở `console/src/screens/khach/`, dùng lại bảng, popup, thanh nhận/hoàn của màn Đơn hàng.
 
 ## Tiến độ
@@ -16,6 +18,7 @@ Phần A, dữ liệu giả:
 - [ ] 2. Xem một khách
 - [ ] 3. Thêm khách, sửa khách
 - [ ] 4. Tạo đơn cho khách này
+- [ ] 11. Xóa khách, Đã xóa (chủ shop 24/12: giống Nhanh, mở khóa)
 - [ ] 5. Menu Khách hàng, các mục phụ khóa
 - [ ] 6. Tự kiểm trọn luồng → chủ shop chốt giao diện
 
@@ -28,7 +31,6 @@ Phần B:
 - [ ] 8. Nhãn khách
 - [ ] 9. Ngưỡng của các tab
 - [ ] 10. Gộp khách trùng
-- [ ] 11. Xóa khách, Đã xóa
 - [ ] 12. Nhập, xuất Excel
 - [ ] 13. Chăm sóc khách hàng
 - [ ] 14. Góp ý từ website
@@ -44,7 +46,8 @@ Phần B:
 | Lọc Mã thẻ, Loại, Cấp độ, Nhóm | Khóa | Máy chủ chưa có |
 | Thêm, Sửa, chi tiết: Thông tin, Lịch sử mua hàng, ghi chú | Làm | Việc 2, 3 |
 | Chi tiết: Lịch sử chăm sóc, Bảo hành, Lịch sử sửa | Khóa | |
-| Xóa, Nhập excel, Xuất dữ liệu, Gắn nhãn, Gỡ nhãn | Khóa | Việc 8, 11, 12 |
+| Xóa | Làm | Việc 11. Nhanh có Xóa ở menu dòng và trong Thao tác; máy chủ CRM đã có API |
+| Nhập excel, Xuất dữ liệu, Gắn nhãn, Gỡ nhãn | Khóa | Việc 8, 12 |
 | Tính lại điểm, Gửi SMS, Gửi Email, Cập nhật nhóm, Tặng/trừ điểm, tiền tích lũy, Nhắn tin, Nhận cuộc gọi, Tạo tài khoản | Khóa | |
 | Gọi điện | Làm | Mở trình gọi của máy, như ở màn Đơn hàng |
 | Thẻ, Cấp độ, Nhóm, Hình thức và Lý do chăm sóc | Khóa | Việc 15 |
@@ -65,7 +68,7 @@ Không mục nào bị bỏ.
 - Nổi bật: tên khách và tổng tiền. Khách hay hoàn hàng có nhãn vàng cạnh tên, cùng cách tính với màn Đơn hàng.
 - Chân bảng, phân trang, bảng vừa màn hình như màn Đơn hàng. Điện thoại: mỗi khách một thẻ.
 
-**Bấm từng bước:** gõ đuôi SĐT hoặc tên không dấu → ra khách. Bấm dòng → xem khách (việc 2). Menu dòng: Sửa; Xóa (khóa). Bấm SĐT → menu như màn Đơn hàng: Lọc đơn của khách, Tạo đơn cho khách, Gọi điện.
+**Bấm từng bước:** gõ đuôi SĐT hoặc tên không dấu → ra khách. Bấm dòng → xem khách (việc 2). Menu dòng: Sửa; Xóa (việc 11). Bấm SĐT → menu như màn Đơn hàng: Lọc đơn của khách, Tạo đơn cho khách, Gọi điện.
 
 **Khóa gì:** theo bảng trên.
 
@@ -80,7 +83,7 @@ Không mục nào bị bỏ.
 **Hiện gì:**
 - Đầu popup: tên, SĐT, nút **Tạo đơn**, nút Sửa, Thao tác ▾.
 - Tab **Thông tin:** Tổng tiền tích lũy, Tổng số hóa đơn, Ngày mua cuối, và tỷ lệ nhận, hoàn (chủ shop chốt 20/12, Nhanh không có); SĐT, Email, Ngày sinh; các địa chỉ, có đánh dấu mặc định; Ghi chú: danh sách và ô viết thêm.
-- Tab **Lịch sử mua hàng:** các đơn của khách, mới nhất trước: ID, ngày, sản phẩm (ảnh, tên, màu, size, SL), tiền, trạng thái.
+- Tab **Lịch sử mua hàng:** **làm theo Nhanh** (chủ shop 23/12 tối: nghiệp vụ giống Nhanh). Bản trước ghi "các đơn của khách kèm trạng thái"; trên Nhanh tab này là danh sách **hóa đơn** (lọc Thời gian, Loại, Kiểu; cột ID và ngày, Loại, Khách hàng, Sản phẩm, Giá, SL, Chiết khấu, Tiền TĐ, Tổng tiền, Ghi chú), tức chỉ có hàng đã giao xong và hàng trả; khách có một đơn đang chuyển thì tab trống và các số tổng cũng trống (mới xem một khách, `docs/luong-nhanh/khach-hang.md`). Vậy tab này và các số Tổng tiền, Tổng số hóa đơn chỉ tính đơn Thành công và hàng trả. Đơn đang xử lý của khách vẫn xem được qua menu SĐT → Lọc đơn của khách.
 - Lịch sử chăm sóc, Bảo hành, Lịch sử sửa: khóa.
 
 **Bấm từng bước:** bấm một đơn → mở chi tiết đơn. Viết ghi chú → Lưu → hiện ngay kèm tên người viết. Ghi chú không sửa, không xóa được.
@@ -100,7 +103,7 @@ Không mục nào bị bỏ.
 - **Thông tin:** Ghi chú. Khóa: Tên công ty, Mã số thuế, Địa chỉ công ty, Căn cước. **Nhãn:** khóa.
 - Các ô khóa gom vào phần "Hiện thêm thông tin", mặc định đóng, để form ngắn.
 
-**Bấm từng bước:** nhập tên, SĐT → Lưu → toast "Đã thêm khách", mở popup khách đó. Lúc sửa: thêm, sửa, xóa địa chỉ; đặt địa chỉ mặc định; thêm SĐT thứ hai. Sửa địa chỉ khách **không đổi** địa chỉ của đơn đã tạo.
+**Bấm từng bước:** nhập tên, SĐT → Lưu → toast "Đã thêm khách", mở popup khách đó. Lúc sửa: thêm, sửa, xóa địa chỉ; đặt địa chỉ mặc định; thêm SĐT thứ hai. Sửa địa chỉ khách **không đổi** địa chỉ của đơn đã tạo. Nhanh cũng chạy theo kiểu này (đã xem form lên đơn tối 23/12): chọn khách thì tên, địa chỉ, phường xã của khách được **chép vào đơn**, từ đó đơn giữ bản riêng và sửa ngay trong đơn. **Chủ shop chốt 23/12 (tối):** riêng đơn **chưa có địa chỉ** (đơn Mới lên từ chat, live) thì lúc mở hoặc bấm Xác nhận lấy địa chỉ mặc định của khách điền vào; đơn đã có địa chỉ thì giữ nguyên.
 
 **Khóa gì:** đã ghi trên.
 
@@ -129,7 +132,7 @@ Không mục nào bị bỏ.
 ## Việc 6. Tự kiểm trọn luồng
 
 Bằng dữ liệu giả, ở 1512, 768 và 375:
-1. Thêm khách → tạo đơn từ khách đó → đơn hiện ở Lịch sử mua hàng.
+1. Thêm khách → tạo đơn từ khách đó → thấy đơn khi bấm Lọc đơn của khách; chuyển đơn sang Thành công (bằng công tắc giả lập) → đơn mới hiện ở Lịch sử mua hàng và các số tổng mới tăng.
 2. Thêm khách trùng SĐT → bị chặn, mở được khách cũ.
 3. Tìm bằng đuôi SĐT, bằng tên không dấu; sửa địa chỉ; viết ghi chú.
 
@@ -176,7 +179,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 **API và cách kiểm:** `listCustomerMergeCandidates`, `mergeCustomer`, `undoCustomerMerge`. Kiểm: gộp rồi tách, gộp ba khách.
 
-## Việc 11 (khóa, để sau). Xóa khách, Đã xóa
+## Việc 11. Xóa khách, Đã xóa (làm, chủ shop 24/12)
 
 **Mở từ đâu:** menu dòng → Xóa. **Hiện gì:** hộp hỏi lại; tab Đã xóa có nút Khôi phục.
 
@@ -234,6 +237,6 @@ Nhanh không có. Nguồn: khách gửi góp ý trên website, máy chủ CRM đ
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Cấp độ và Nhóm trên Nhanh: shop có đang dùng để giảm giá hay chăm khách không | Khóa. **Hỏi chủ shop** |
+| Cấp độ và Nhóm trên Nhanh: shop có đang dùng để giảm giá hay chăm khách không | Khóa. **Chủ shop 23/12:** shop không dùng, khóa lại |
 | Tab "Mua nhiều" của Nhanh tính theo tiền hay số lần | Tính theo tổng tiền; "Mua thường xuyên" theo số đơn đã nhận |
 | Bao nhiêu thì vào từng tab trên Nhanh | Dùng ngưỡng mặc định của máy chủ CRM, đổi được ở việc 9 |

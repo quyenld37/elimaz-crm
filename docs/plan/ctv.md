@@ -3,6 +3,8 @@
 Trạng thái: **bản 1 (23/12/2026), chờ chủ shop duyệt.** Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
+**Chủ shop 23/12 (đêm):** làm đúng đề bài; **luồng chính trước, chạy được và vận hành thật được, không cần quá phức tạp.** Luồng chính là dòng Mục tiêu ngay dưới: đăng ký → duyệt, có mã và link → đơn web qua mã, link → hoa hồng tự tính → chi theo kỳ. Phiên làm CTV rà lại từng việc: việc nào máy chủ bắt buộc phải có thì mới chạy được một kỳ chi thì giữ, phần còn lại hiện khóa; Báo cáo CTV (việc 7) là phần phụ, khóa trước.
+
 **Mục tiêu:** một người đăng ký → shop xác thực và duyệt → có mã, có link → khách mua qua mã hoặc link → hoa hồng tự tính → mỗi tháng chi một lần, không chi sai, không chi hai lần.
 
 **Nguồn của plan này:** Nhanh không có module này, nên theo bản thiết kế CTV và kế hoạch chủ shop đã duyệt (16/12). Tên gọi, ô nhập lấy từ màn CTV cũ. **Máy chủ đã làm xong gần hết;** việc còn lại là giao diện mới.

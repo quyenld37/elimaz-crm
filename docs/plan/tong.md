@@ -18,15 +18,17 @@ Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ t�
 | Cùng Cài đặt | Phân quyền | `phan-quyen.md` | Đã ghi plan, chưa code; code sau khi gộp nhánh vào main (chủ shop 23/12) | Đúng như Nhanh: nhóm quyền, bảng tích ô, quyền riêng, thiếu quyền thì ẩn. Thay phần vai trò của việc 2 và việc 9 trong `cai-dat.md` |
 | Sau 7 module | Hộp chat | `hop-chat.md` | Chờ duyệt | Đọc, trả lời, lên đơn cạnh khung chat |
 | Sau khi Đơn hàng nối API | Live | `live.md` | Đã duyệt plan | Chốt đơn từ bình luận live |
-| Sau 7 module | Khuyến mãi | `khuyen-mai.md` | Chờ duyệt | Đề xuất: chỉ Coupon |
+| Ưu tiên (chủ shop 23/12) | Khuyến mãi | `khuyen-mai.md` | Chủ shop chốt luồng chính 23/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
 | Sau 7 module | CTV | `ctv.md` | Chờ duyệt | Duyệt CTV, hoa hồng, kỳ chi |
 | Nhóm cuối | Sổ kế toán | `ke-toan.md` | Chỉ vẽ màn, chưa dùng (chủ shop 23/12) | Ba sổ doanh thu, dữ liệu giả |
 | Khóa hết | Tiền COD | `tien-cod.md` | Chờ duyệt | Để sau |
 | Khóa hết | Website | `website.md` | Chờ duyệt | Để sau |
-| Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Chờ duyệt | Để sau |
+| Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Chờ duyệt | Hiện trên menu, khóa hết (chủ shop 23/12 tối) |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Chờ duyệt | Đưa từng màn về đúng chỗ |
 
 Thứ tự 1 đến 7 là bản chủ shop chốt 20/12. Cài đặt đứng cuối, nhưng mẫu in và SPX là thứ Đơn hàng cần khi chạy thật; nếu muốn bán thử sớm thì đưa việc 3 của Cài đặt lên trước.
+
+**Chủ shop 23/12 (tối), thứ tự làm:** Đơn hàng, Sản phẩm, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt. Live chưa làm. Kho hàng xếp **ngay sau Sản phẩm, trước Khách hàng** (đã rà Nhanh tối 23/12: phiếu kho phải chọn sản phẩm đã có; tồn của sản phẩm mới đi vào từ ô Tồn đầu của form sản phẩm; chi tiết ở `docs/luong-nhanh/kho-hang.md`). Kiểm kho chuyển sang nhóm làm.
 
 ## Làm gì trước, khóa gì (chủ shop nhắc lại 23/12/2026)
 
@@ -38,14 +40,14 @@ Thứ tự 1 đến 7 là bản chủ shop chốt 20/12. Cài đặt đứng cu�
 |---|---|---|
 | Đơn hàng | 10, 11, rồi 9 | 12 đến 16 |
 | Menu | `giao-hang.md` việc 1, `tien-cod.md` việc 1, `website.md` việc 1: chỉ sắp menu và đặt ổ khóa, làm cùng việc 11 của Đơn hàng | Các việc còn lại của ba tệp đó |
-| Sản phẩm | 1 đến 6 | 7 đến 14 |
-| Kho hàng | 1 đến 7 | 8 đến 15 |
-| Khách hàng | 1 đến 7 | 8 đến 15 |
+| Sản phẩm | 1 đến 9 (Danh mục, Thuộc tính, Xóa sản phẩm mở khóa tối 23/12) | 7b, 10 đến 14 |
+| Kho hàng | 1 đến 9 | 10 đến 15 |
+| Khách hàng | 1 đến 7, và 11 (Xóa khách) | 8 đến 10, 12 đến 15 |
 | Tổng quan | 1 đến 5 | Ads, thông báo, gian hàng |
 | Báo cáo | 1 đến 7 | 8 đến 10 |
 | Cài đặt | 1 đến 8 | 9 đến 11 |
 
-**Đợt 2, sau khi xong đợt 1.** Hộp chat, Live, Khuyến mãi, CTV. Plan đã viết sẵn. Tới lượt thì mới làm; trước đó mục trên menu có ổ khóa. Riêng Live chỉ cần chờ Đơn hàng nối xong API thật, theo `live.md`, nhưng vẫn xếp sau đợt 1.
+**Đợt 2, sau khi xong đợt 1.** Hộp chat, Live, CTV. Khuyến mãi (phần Coupon) chủ shop đưa lên nhóm ưu tiên 23/12. Plan đã viết sẵn. Tới lượt thì mới làm; trước đó mục trên menu có ổ khóa. Riêng Live chỉ cần chờ Đơn hàng nối xong API thật, theo `live.md`, nhưng vẫn xếp sau đợt 1.
 
 **Chỉ vẽ, chưa dùng:** Sổ kế toán.
 
@@ -91,11 +93,11 @@ Các mảnh đã dời khỏi màn Đơn hàng ngày 23/12 để mọi module d�
 - **Lỗi chung:**
   - Đang tải: khung xám, không vẽ như "0 dòng".
   - Mất mạng, máy chủ lỗi: một câu và nút Thử lại, giữ nguyên thứ đang gõ.
-  - Không có quyền: ẩn mục không được xem; nút không được làm thì khóa, nói cần quyền gì.
+  - Không có quyền: ẩn hẳn, cả mục không được xem lẫn nút không được làm (chủ shop 23/12, `phan-quyen.md`). Ổ khóa chỉ dùng cho chức năng chưa làm.
   - Người khác vừa sửa: báo và cho tải lại, không đè.
   - Bấm Lưu hai lần: chỉ ghi một lần.
 - **Component:** chỉ dùng shadcn, màu và chữ theo `DESIGN.md`. Không thao tác nào chỉ hiện khi rê chuột.
-- **Kiểm:** 1512, 768, 375; tên dài, nhiều dòng, 0 dòng. Giao diện không viết test; máy chủ giữ đủ test, chỉ chạy ca bị ảnh hưởng.
+- **Kiểm:** 1512, 768, 375; tên dài, nhiều dòng, 0 dòng. Riêng Đơn hàng Phần A đã được chủ shop chốt ở 1512 và 375. Giao diện không viết test; máy chủ giữ đủ test, chỉ chạy ca bị ảnh hưởng.
 
 ## Máy chủ còn thiếu, làm ở bước nối API
 
@@ -129,16 +131,29 @@ Mỗi câu có sẵn cách tạm làm; chủ shop chưa trả lời thì làm th
 
 | # | Câu hỏi | Tạm làm | Ảnh hưởng |
 |---|---|---|---|
-| 1 | Menu: gộp "Giao hàng" vào Đơn hàng, "Tiền COD" vào Báo cáo như bản 20/12, hay để riêng như màn đang có? Nhanh để Đối soát trong Đơn hàng | Gộp như bản 20/12 | Mọi module |
-| 2 | Giá vốn: gõ tay một số, hay nhập hàng giá mới thì tự đổi? Máy chủ chưa tự đổi | Gõ tay | Sản phẩm, Kho, lợi nhuận |
-| 3 | Nhân viên bán hàng có được thấy giá vốn không? | Có | Sản phẩm, quyền |
-| 4 | Trạng thái sản phẩm: "Mới" nghĩa là chưa bán, "Hết hàng" máy tự hiện khi còn 0, được không? | Được | Sản phẩm |
-| 5 | Phiếu kho đã lưu: Nhanh cho sửa, xóa; CRM không cho, sai thì lập phiếu ngược. Chấp nhận không? | Không cho sửa | Kho |
-| 6 | Có mở sớm Kiểm kho không? Shop đang dùng trên Nhanh, máy chủ có sẵn | Khóa | Kho |
-| 7 | Khuyến mãi: luồng chính chỉ Coupon, đúng không? | Chỉ Coupon | Khuyến mãi |
-| 8 | Cấp độ và Nhóm khách trên Nhanh: shop có đang dùng thật không? | Khóa | Khách hàng |
-| 9 | Tổng quan: bỏ việc cần làm, mục tiêu ngày, khách sinh nhật (yêu cầu 16/12), chỉ giữ các khối của Nhanh? | Chỉ giữ khối của Nhanh | Tổng quan |
-| 10 | 5 tab đối soát dành cho đơn gửi qua Nhanh, các mục dựng web của Nhanh, và Kênh bán: bỏ hẳn, hay hiện khóa? | Tab đối soát hiện khóa; hai mục kia chưa đưa vào menu | Tiền COD, Website, Kênh bán |
-| 11 | Dùng 6 vai trò của CRM thay 14 nhóm quyền của Nhanh? | 6 vai trò | Cài đặt |
+| 1 | Menu: gộp "Giao hàng" vào Đơn hàng, "Tiền COD" vào Báo cáo như bản 20/12, hay để riêng như màn đang có? Nhanh để Đối soát trong Đơn hàng | **Chốt 23/12:** gỡ mục Giao hàng, gộp vào Đơn hàng, luồng như Nhanh. Tiền COD: khóa lại đã, chưa dời chỗ | Mọi module |
+| 2 | Giá vốn: gõ tay một số, hay nhập hàng giá mới thì tự đổi? Máy chủ chưa tự đổi | **Chốt 23/12:** giống Nhanh; cái quan trọng thì làm, không thì hiện khóa. Chi tiết ở `san-pham.md`, mục Chưa rõ | Sản phẩm, Kho, lợi nhuận |
+| 3 | Nhân viên bán hàng có được thấy giá vốn không? | **Chốt 23/12:** giống Nhanh. Bảng quyền của Nhanh: "Xem giá nhập sản phẩm" chỉ NV thu mua, Thủ kho, Giám đốc có; NV bán hàng không | Sản phẩm, quyền |
+| 4 | Trạng thái sản phẩm: "Mới" nghĩa là chưa bán, "Hết hàng" máy tự hiện khi còn 0, được không? | **Chốt 23/12:** giống Nhanh, đủ bốn tên Mới, Đang bán, Ngừng bán, Hết hàng | Sản phẩm |
+| 5 | Phiếu kho đã lưu: Nhanh cho sửa, xóa; CRM không cho, sai thì lập phiếu ngược. Chấp nhận không? | **Chốt 24/12:** làm giống Nhanh, cho sửa, xóa phiếu lập tay; máy chủ phải bổ sung | Kho |
+| 6 | Có mở sớm Kiểm kho không? Shop đang dùng trên Nhanh, máy chủ có sẵn | **Chốt 23/12 (tối):** làm. Trên Nhanh shop có 131 phiếu kiểm kho; 90 ngày có 87 phiếu bù trừ | Kho |
+| 7 | Khuyến mãi: luồng chính chỉ Coupon, đúng không? | **Chốt 23/12:** tạo coupon và áp được coupon đó; phần phụ khóa hết | Khuyến mãi |
+| 8 | Cấp độ và Nhóm khách trên Nhanh: shop có đang dùng thật không? | **Chốt 23/12:** shop không dùng, khóa | Khách hàng |
+| 9 | Tổng quan: bỏ việc cần làm, mục tiêu ngày, khách sinh nhật (yêu cầu 16/12), chỉ giữ các khối của Nhanh? | **Chốt 23/12:** không giữ; làm mới giống Nhanh, thể hiện được các con số, linh hoạt hơn Nhanh | Tổng quan |
+| 10 | 5 tab đối soát dành cho đơn gửi qua Nhanh, các mục dựng web của Nhanh, và Kênh bán: bỏ hẳn, hay hiện khóa? | **Chốt 23/12:** 5 tab đối soát bỏ; các mục dựng web của Nhanh hiện khóa; Kênh bán hiện trên menu, có khóa (chủ shop đổi lại tối 23/12); mọi thứ liên quan Tiền COD khóa hết | Tiền COD, Website, Kênh bán |
+| 11 | Dùng 6 vai trò của CRM thay 14 nhóm quyền của Nhanh? | **Chốt 23/12:** đúng như Nhanh, đủ 14 nhóm, theo `phan-quyen.md` | Cài đặt |
 
 Chủ shop đã trả lời 23/12: Sổ kế toán chỉ vẽ, chưa dùng; CTV làm giống các bên khác (hoa hồng 10%, đã chốt); Hộp chat gửi ảnh, video thẳng qua Pancake, không lưu trên máy chủ. Câu còn lại của từng module nằm ở cuối tệp của nó.
+
+Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm giống Nhanh, cái quan trọng thì làm, cái không thì hiện khóa. Báo cáo: không mang số cũ của Nhanh sang, nhưng luồng, nghiệp vụ và UI/UX báo cáo phải giống Nhanh, **quan trọng**. Các câu 1, 2, 3, 4, 6, 7, 8, 9, 10 ở bảng trên đã chốt; câu 5 (sửa, xóa phiếu kho) chưa trả lời riêng. **Cho bán âm:** đơn nhân viên lên trong CRM được bán vượt tồn như Nhanh; việc máy chủ ở `don-hang.md`, việc 9.
+
+**Chủ shop 23/12 (đêm):**
+- Dữ liệu Nhanh chỉ kéo về để thử, **không chuyển toàn bộ dữ liệu sang CRM**.
+- Khóa: Live; Website; Tiền COD; In mã vạch; Xuất Excel; tab Website của sản phẩm; đặt cọc, chuyển khoản trước ở đơn bán; đổi trạng thái nhiều sản phẩm; gắn nhãn đơn.
+- Mở khóa ở Sản phẩm: Danh mục, Thuộc tính (thêm màu, size mới), Xóa sản phẩm. Mở khóa ở Đơn hàng: Copy đơn hàng, lọc theo Mã vận đơn và Sản phẩm.
+- Hộp chat: **đập đi xây lại cả module**; chỉ nối đa kênh Facebook, Zalo OA qua Pancake; xóa hết luồng cũ (`hop-chat.md`).
+- CTV: làm đúng đề bài, luồng chính trước, chạy và vận hành thật được, không cần phức tạp (`ctv.md`).
+
+**Chủ shop 24/12: các chỗ còn khác Nhanh thì làm cho giống hết, trừ những gì đã chốt giữ.** Đổi theo Nhanh: sửa, xóa phiếu kho lập tay; kiểm kho nhiều phiếu mở; tên trạng thái đơn chỉ dùng của Nhanh; đơn trả có trạng thái như Nhanh; mở khóa Xóa khách. Giữ nguyên vì chủ shop đã chốt: không có Xóa đơn; mỗi khách nhiều địa chỉ; tab Lịch trình; chỉ nối SPX. **Chưa đổi được:** đăng nhập (CRM vào bằng email qua lớp đăng nhập chung, không có tên đăng nhập và mật khẩu như Nhanh; đổi là làm lại phần bảo mật đăng nhập). Lập phiếu trả ở đơn chưa giao xong: chủ shop 24/12 chốt hiện như Nhanh nhưng khóa, vì shop không dùng.
+
+**Trạng thái 24/12:** phiên rà soát đã đối chiếu với Nhanh các plan Đơn hàng, Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt. Mọi câu hỏi nêu ra chủ shop đã trả lời; riêng Đăng nhập chưa có câu trả lời nên giữ như đang có. Plan nào còn ghi "chờ chủ shop duyệt" thì vẫn chờ chủ shop nói chốt mới dựng màn.

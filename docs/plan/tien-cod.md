@@ -19,7 +19,7 @@ Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung c�
 - [ ] 4. Lệch đối soát
 - [ ] 5. Chưa chuyển tiền
 - [ ] 6. Tiền phải hoàn khách
-- [ ] 7. Các tab không áp dụng cho CRM
+- 7. Các tab không áp dụng cho CRM: **bỏ** (chủ shop 23/12)
 
 ## Việc 1. Menu
 
@@ -86,12 +86,12 @@ Trạng thái: **chờ chủ shop duyệt** (bản 1, 23/12/2026). Nội dung c�
 
 ## Việc 7 (khóa, để sau). Các tab không áp dụng cho CRM
 
-Đơn gửi qua Nhanh, Đã thanh toán, Đơn hàng đã thanh toán, Nợ cước: dành cho đơn gửi bằng tài khoản của Nhanh. Sàn TMĐT: shop chưa có gian hàng. CRM gửi thẳng SPX nên không bao giờ có số ở đây. Tạm vẫn hiện, khóa.
+Đơn gửi qua Nhanh, Đã thanh toán, Đơn hàng đã thanh toán, Nợ cước: dành cho đơn gửi bằng tài khoản của Nhanh. Sàn TMĐT: shop chưa có gian hàng. CRM gửi thẳng SPX nên không bao giờ có số ở đây. **Chủ shop 23/12: bỏ, không hiện.**
 
 ## Chưa rõ
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Đối soát đặt ở đâu: Nhanh để trong Đơn hàng, bản 20/12 gộp vào Báo cáo, menu hiện là mục riêng "Tiền COD" | Theo bản 20/12. **Hỏi chủ shop** |
+| Đối soát đặt ở đâu: Nhanh để trong Đơn hàng, bản 20/12 gộp vào Báo cáo, menu hiện là mục riêng "Tiền COD" | **Chủ shop 23/12:** khóa lại đã, chưa quyết chỗ đặt; để mục có khóa như đang có. Nhắc lại tối 23/12: mọi thứ liên quan Tiền COD, ở module nào cũng khóa hết |
 | Tệp đối soát của SPX có những cột nào | Cần một tệp thật, đã xóa tên và SĐT khách |
-| Bỏ hẳn 5 tab ở việc 7 hay vẫn hiện khóa | Vẫn hiện khóa. **Hỏi chủ shop** |
+| Bỏ hẳn 5 tab ở việc 7 hay vẫn hiện khóa | **Chủ shop 23/12:** bỏ, không hiện |
