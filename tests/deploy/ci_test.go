@@ -682,3 +682,29 @@ func TestCI_PRDoneNeedsEveryPRJob(t *testing.T) {
 		}
 	}
 }
+
+// pr-test chỉ được bỏ qua test mà một job pull request khác làm đúng việc đó: TestLintCleanOnRealCode chạy
+// golangci-lint trên cả repo, trùng job pr-lint. Nới cờ -skip để giấu test khác thì đỏ ở đây. make test (job ci trên
+// main) không nhận TEST_FLAGS nên luôn chạy đủ.
+func TestCI_PRTestSkipsOnlyDuplicatedLint(t *testing.T) {
+	w := readWorkflow(t)
+	var flags string
+	for _, s := range needJob(t, w, "pr-test").Steps {
+		if v, ok := s.Env["TEST_FLAGS"]; ok {
+			flags = v
+		}
+	}
+	skipped := regexp.MustCompile(`-skip[= ](\S+)`).FindAllStringSubmatch(flags, -1)
+	if len(skipped) != 1 || skipped[0][1] != "^TestLintCleanOnRealCode" {
+		t.Fatalf("TEST_FLAGS của pr-test là %q: chỉ được bỏ qua ^TestLintCleanOnRealCode", flags)
+	}
+	if len(runs(needJob(t, w, "pr-lint"), regexp.MustCompile(`^make lint$`))) == 0 {
+		t.Error("pr-test bỏ qua TestLintCleanOnRealCode thì job pr-lint phải chạy make lint")
+	}
+	if out := makeDry(t, "test", "TEST_FLAGS=-run=X"); strings.Contains(out, "-run=X") {
+		t.Errorf("make test không được nhận TEST_FLAGS:\n%s", out)
+	}
+	if out := makeDry(t, "test-part", "RACE=./x", "TEST_FLAGS=-run=X"); !strings.Contains(out, "-run=X") {
+		t.Errorf("make test-part phải chuyển TEST_FLAGS cho go test:\n%s", out)
+	}
+}
