@@ -398,6 +398,22 @@ func (e *payEnv) amounts(id uuid.UUID) map[string]int64 {
 	return m
 }
 
+// payAllOpen chi hết mọi khoản hoàn còn mở của đơn đã hủy id (ca name) rồi kiểm đơn về refunded, không còn tiền đã thu.
+func (e *payEnv) payAllOpen(name string, id uuid.UUID) {
+	e.t.Helper()
+	for _, ob := range e.obligations(id) {
+		if ob.Status != cash.RefundOpen {
+			continue
+		}
+		if _, err := e.pay(ob.ID, ob.Amount); err != nil {
+			e.t.Fatalf("%s: chi %s: %v", name, ob.Source, err)
+		}
+	}
+	if m := e.money(id); m.prepaid != 0 || m.paymentStatus != order.PaymentRefunded {
+		e.t.Errorf("%s: chi hết mà đơn %+v", name, m)
+	}
+}
+
 // Đơn vừa có phiếu khách trả vừa bị hủy: mỗi đồng chỉ hoàn một lần (chủ shop 25/12/2026). D2 (2 cái 300.000, ship 30.000)
 // thu paid, trả 1 cái (300.000), hủy; giao sự kiện theo cả hai thứ tự, mỗi sự kiện hai lần.
 func TestRefundsConsumer_ReturnAndCancelOnce(t *testing.T) {
@@ -431,14 +447,7 @@ func TestRefundsConsumer_ReturnAndCancelOnce(t *testing.T) {
 		if m := e.amounts(o.ID); m[cash.RefundOrderCancel] != c.wantCancel || m[cash.RefundCustomerReturn] != c.wantReturns {
 			t.Errorf("%s: nghĩa vụ %v, mong hủy %d, trả %d", c.name, m, c.wantCancel, c.wantReturns)
 		}
-		for _, ob := range e.obligations(o.ID) {
-			if _, err := e.pay(ob.ID, ob.Amount); err != nil {
-				t.Fatalf("%s: chi %s: %v", c.name, ob.Source, err)
-			}
-		}
-		if m := e.money(o.ID); m.prepaid != 0 || m.paymentStatus != order.PaymentRefunded {
-			t.Errorf("%s: chi hết mà đơn %+v", c.name, m)
-		}
+		e.payAllOpen(c.name, o.ID)
 	}
 }
 
@@ -477,20 +486,7 @@ func TestRefundsConsumer_CancelAfterReturnPaid(t *testing.T) {
 		if again := e.money(o.ID); again != m {
 			t.Errorf("%s: giao lại sự kiện hủy đổi đơn: %+v → %+v", c.name, m, again)
 		}
-		if c.wantCancel == 0 {
-			continue
-		}
-		for _, ob := range e.obligations(o.ID) {
-			if ob.Source != cash.RefundOrderCancel {
-				continue
-			}
-			if _, err := e.pay(ob.ID, ob.Amount); err != nil {
-				t.Fatalf("%s: chi khoản hủy: %v", c.name, err)
-			}
-		}
-		if m := e.money(o.ID); m.prepaid != 0 || m.paymentStatus != order.PaymentRefunded {
-			t.Errorf("%s: chi hết mà đơn %+v", c.name, m)
-		}
+		e.payAllOpen(c.name, o.ID)
 	}
 }
 
