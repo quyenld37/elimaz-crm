@@ -1,5 +1,5 @@
 // Nút "Cột": tích để hiện, bấm mũi tên để ghim trái hoặc phải, bấm lại để bỏ ghim.
-import { ArrowLeftToLine, ArrowRightToLine, Columns3 } from "lucide-react";
+import { ArrowLeftToLine, ArrowRightToLine, Columns3, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,14 @@ import type { Columns } from "./useColumns";
 
 const ON = "size-8 p-0 data-[state=on]:bg-primary-soft data-[state=on]:text-primary-strong";
 
-export function ColumnMenu<Id extends string>({ c }: { c: Columns<Id> }) {
+export function ColumnMenu<Id extends string>({
+  c,
+  later = [],
+}: {
+  c: Columns<Id>;
+  /** Cột chưa làm được: vẫn hiện tên, có khóa. */
+  later?: readonly string[];
+}) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -58,6 +65,15 @@ export function ColumnMenu<Id extends string>({ c }: { c: Columns<Id> }) {
                 </li>
               );
             })}
+          {later.map((text) => (
+            <li key={text} className="flex min-h-9 items-center justify-between gap-3 pr-3 pl-4 text-muted-foreground">
+              <span className="flex items-center gap-2">
+                <Checkbox disabled aria-label={text} />
+                {text}
+              </span>
+              <Lock aria-label="Đang khóa" className="size-3.5" />
+            </li>
+          ))}
         </ul>
         <div className="flex shrink-0 items-center justify-between gap-3 border-t py-2 pr-3 pl-4">
           <span className="text-xs text-foreground-mid">Lưu trên máy này</span>

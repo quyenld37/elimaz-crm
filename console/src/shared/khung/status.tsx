@@ -1,5 +1,6 @@
 // Nhãn trạng thái (DESIGN.md mục 1): mỗi trạng thái của máy chủ một sắc, chọn ở bảng dưới, không màn nào tự chọn màu.
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import type { OrderLabel, ReturnStatus, ShipmentStatus } from "../../api";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "cn";
@@ -58,10 +59,25 @@ export const RETURN_HUE: Readonly<Record<ReturnStatus, Hue>> = {
   cancelled: "gray",
 };
 
-export function StatusBadge({ hue, children, className }: { hue: Hue; children: ReactNode; className?: string }) {
+export function StatusBadge({
+  hue,
+  children,
+  className,
+  icon: Icon,
+}: {
+  hue: Hue;
+  children: ReactNode;
+  className?: string;
+  /** Biểu tượng thay cho chấm tròn. */
+  icon?: LucideIcon;
+}) {
   return (
     <Badge className={cn("h-6 gap-1.5 rounded-full px-2.5 text-xs font-semibold", HUE_CLASS[hue], className)}>
-      <span data-dot aria-hidden className="size-1.5 shrink-0 rounded-full" />
+      {Icon === undefined ? (
+        <span data-dot aria-hidden className="size-1.5 shrink-0 rounded-full" />
+      ) : (
+        <Icon aria-hidden />
+      )}
       <span className="truncate">{children}</span>
     </Badge>
   );

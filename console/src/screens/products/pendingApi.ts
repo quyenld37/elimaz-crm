@@ -1,0 +1,54 @@
+// Chỗ màn Sản phẩm cần mà API chưa có (plan docs/plan/ky-thuat/san-pham-man-hinh.md, việc 6): danh sách kèm từng màu,
+// size, giá vốn, năm số tồn, trạng thái "Hết hàng", sắp xếp, lọc tồn, tổng số sản phẩm. Làm việc 6: thay bằng client
+// sinh rồi xóa phần tương ứng.
+import type { ProductListItem, VariantStatus } from "../../api";
+import { client } from "../../api/client.gen";
+import { unwrap } from "../../app/errors";
+
+export type SaleStatus = "draft" | "active" | "discontinued" | "out_of_stock"; // Mới, Đang bán, Ngừng bán, Hết hàng
+export interface VariantStock {
+  onHand: number;
+  inTransit: number;
+  onShelf: number;
+  held: number;
+  damaged: number;
+  available: number;
+}
+export interface VariantRowApi {
+  id: string;
+  sku: string;
+  barcode: string;
+  color: string;
+  size: string;
+  price: number;
+  /** Giá nhập gõ tay. Thiếu quyền xem giá: không có trường. */
+  costPrice?: number;
+  /** Giá vốn máy chủ tính; chưa nhập kho lần nào hay thiếu quyền: không có trường. */
+  avgCost?: number;
+  status: VariantStatus;
+  /** Thiếu quyền xem kho: không có trường. */
+  stock?: VariantStock;
+}
+export type ProductRowApi = Omit<ProductListItem, "status"> & { status: SaleStatus; variants: VariantRowApi[] };
+export type ProductSort = "updated" | "code" | "name" | "cost" | "price" | "onHand";
+export interface ProductQuery {
+  q?: string;
+  code?: string;
+  status?: SaleStatus[];
+  categoryId?: string;
+  warehouseId?: string;
+  stock?: "in_stock" | "available";
+  sort?: ProductSort;
+  dir?: "asc" | "desc";
+  cursor?: string;
+  limit: number;
+}
+
+/** Không truyền `status` thì máy chủ bỏ sản phẩm Ngừng bán, như Nhanh. */
+export const listProductRows = (q: ProductQuery) =>
+  unwrap(
+    client.get<{ 200: { items: ProductRowApi[]; total: number; nextCursor?: string } }>({
+      url: "/api/v1/catalog/products",
+      query: { include: "variants", ...q },
+    }),
+  );

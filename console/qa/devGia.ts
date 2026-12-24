@@ -3,6 +3,7 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { donGia } from "./fakeDon.ts";
+import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 
@@ -40,6 +41,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
+      pathname !== "/api/v1/gia/san-pham" &&
       /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
         pathname,
       )
@@ -49,7 +51,17 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
-    send(fakeResponse(spec, req.method ?? "GET", pathname, profile));
+    if (
+      profile === "thuong" &&
+      /^\/api\/v1\/(gia\/san-pham|catalog\/products|catalog\/categories|inventory\/warehouses)$/u.test(pathname)
+    ) {
+      void readJSON(req).then((body) => {
+        send(sanPhamGia(req.method ?? "GET", url, body) ?? fakeResponse(spec, req.method ?? "GET", pathname, profile));
+      });
+      return;
+    }
+    const reply = fakeResponse(spec, req.method ?? "GET", pathname, profile);
+    send(pathname === "/api/v1/me" ? { ...reply, body: sanPhamGrants(reply.body) } : reply);
 
     function send(r: FakeResult) {
       if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời

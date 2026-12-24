@@ -5,15 +5,11 @@ import {
   availableView,
   categoryOptions,
   coverPicture,
-  DEFAULT_FILTERS,
-  filterSummary,
-  hasFilters,
+  priceRange,
   priceText,
-  readFilters,
   readTab,
-  sizeChips,
+  sumStock,
   warehouseOptions,
-  writeFilters,
   turnPage,
 } from "./productRules";
 import { formatMoney } from "../../shared/khung";
@@ -46,22 +42,32 @@ describe("formatMoney, priceText", () => {
 });
 
 describe("availableView", () => {
-  it("không gửi kho → không có", () => {
-    expect(availableView(item())).toBeNull();
+  it("âm → đỏ kèm số thiếu", () => {
+    expect(availableView(-3)).toEqual({ text: "−3", tone: "short", note: "Thiếu 3" });
   });
-  it("âm → đỏ kèm câu thiếu so với phần giữ", () => {
-    expect(availableView(item({ available: -2 }))).toEqual({
-      text: "−2",
-      tone: "short",
-      note: "Thiếu 2 so với phần giữ",
-    });
-  });
-  it("0 của mẫu đang bán → Hết hàng; mẫu đang nhập chỉ số 0", () => {
-    expect(availableView(item({ available: 0 }))).toEqual({ text: "0", tone: "zero", note: "Hết hàng" });
-    expect(availableView(item({ available: 0, status: "draft" }))).toEqual({ text: "0", tone: "normal" });
+  it("0 → Hết hàng", () => {
+    expect(availableView(0)).toEqual({ text: "Hết hàng", tone: "zero" });
   });
   it("số dương có dấu chấm nghìn", () => {
-    expect(availableView(item({ available: 1200 }))).toEqual({ text: "1.200", tone: "normal" });
+    expect(availableView(1200)).toEqual({ text: "1.200", tone: "normal" });
+  });
+});
+
+describe("số của dòng cha", () => {
+  it("tồn cộng các con; con không có số tồn thì bỏ qua", () => {
+    const stock = { onHand: 5, inTransit: 1, onShelf: 4, held: 7, damaged: 0, available: -3 };
+    expect(sumStock([{ stock }, { stock }, {}])).toEqual({
+      onHand: 10,
+      inTransit: 2,
+      onShelf: 8,
+      held: 14,
+      damaged: 0,
+      available: -6,
+    });
+  });
+  it("giá là khoảng của các con có số", () => {
+    expect(priceRange([200_000, undefined, 100_000])).toEqual({ minPrice: 100_000, maxPrice: 200_000 });
+    expect(priceRange([undefined])).toEqual({});
   });
 });
 
@@ -118,49 +124,6 @@ describe("warehouseOptions", () => {
   });
 });
 
-describe("readFilters, writeFilters", () => {
-  it("mặc định: mọi trạng thái, kho đầu tiên có quyền", () => {
-    expect(readFilters(new URLSearchParams(), [UUID_A, UUID_B])).toEqual({ ...DEFAULT_FILTERS, warehouseId: UUID_A });
-    expect(readFilters(new URLSearchParams(), [])).toEqual(DEFAULT_FILTERS);
-  });
-  it("đọc lại đúng thứ đã ghi", () => {
-    const f = { q: "đầm nhung", quick: "shortage", categoryId: UUID_A, tagId: UUID_B, warehouseId: UUID_B } as const;
-    expect(readFilters(writeFilters(f), [UUID_A, UUID_B])).toEqual(f);
-  });
-  it("bỏ giá trị lạ trên URL (trạng thái lạ, mã không phải uuid, kho không có quyền, tìm quá 100 ký tự)", () => {
-    const sp = new URLSearchParams({
-      loc: "deleted",
-      category: "x' or 1=1",
-      tag: "abc",
-      kho: UUID_B,
-      q: "a".repeat(150),
-    });
-    expect(readFilters(sp, [UUID_A])).toEqual({ ...DEFAULT_FILTERS, q: "a".repeat(100), warehouseId: UUID_A });
-  });
-  it("S1: nhãn thiếu ảnh và trạng thái không cần kho; ba nhãn theo tồn bị bỏ khi không có kho", () => {
-    const sp = (loc: string) => new URLSearchParams({ loc });
-    expect(readFilters(sp("thieu-anh"), []).quick).toBe("noimage");
-    expect(readFilters(sp("nhap"), []).quick).toBe("draft");
-    expect(readFilters(sp("sap-het"), []).quick).toBe("");
-    expect(readFilters(sp("sap-het"), [UUID_A]).quick).toBe("low");
-    expect(writeFilters({ ...DEFAULT_FILTERS, quick: "out" }).get("loc")).toBe("het-hang");
-  });
-  it("hasFilters không tính kho", () => {
-    expect(hasFilters({ ...DEFAULT_FILTERS, warehouseId: UUID_A })).toBe(false);
-    expect(hasFilters({ ...DEFAULT_FILTERS, q: " " })).toBe(false);
-    expect(hasFilters({ ...DEFAULT_FILTERS, tagId: UUID_A })).toBe(true);
-  });
-});
-
-describe("filterSummary", () => {
-  it("câu Đang lọc của trạng thái E", () => {
-    const f = { ...DEFAULT_FILTERS, quick: "active", categoryId: "c1", tagId: "t1" } as const;
-    const names = { category: new Map([["c1", "Váy"]]), tag: new Map([["t1", "Hàng mới"]]) };
-    expect(filterSummary(f, names)).toBe("Đang bán, danh mục Váy, nhãn Hàng mới");
-    expect(filterSummary(DEFAULT_FILTERS, names)).toBe("");
-  });
-});
-
 describe("coverPicture", () => {
   const v = (width: number, format: "avif" | "webp" | "jpeg") => ({
     width,
@@ -191,42 +154,11 @@ describe("coverPicture", () => {
   });
 });
 
-describe("sizeChips (Task 572, cột Size còn bán được)", () => {
-  it("size hết (0) gạch, size ≤ 2 là sắp hết, âm là thiếu", () => {
-    expect(
-      sizeChips([
-        { size: "S", available: 12 },
-        { size: "M", available: 2 },
-        { size: "L", available: 0 },
-        { size: "XL", available: -2 },
-      ]),
-    ).toEqual([
-      { size: "S", text: "S 12", tone: "ok" },
-      { size: "M", text: "M 2", tone: "low" },
-      { size: "L", text: "L 0", tone: "out" },
-      { size: "XL", text: "XL −2", tone: "low" },
-    ]);
-  });
-  it("thiếu mảng sizes → rỗng", () => {
-    expect(sizeChips(undefined)).toEqual([]);
-  });
-});
-
 describe("tab trên URL (Task 572)", () => {
   it("tab=da-xoa → Đã xóa; không có hay lạ → danh sách", () => {
     expect(readTab(new URLSearchParams("tab=da-xoa"))).toBe("deleted");
     expect(readTab(new URLSearchParams("tab=x"))).toBe("list");
     expect(readTab(new URLSearchParams(""))).toBe("list");
-  });
-  it("writeFilters giữ tab và dòng đang mở (?mo=), bỏ tham số khác", () => {
-    const sp = writeFilters(
-      { ...DEFAULT_FILTERS, q: "đầm" },
-      { tab: "deleted", keep: new URLSearchParams("mo=moi&xem=luoi") },
-    );
-    expect(sp.get("tab")).toBe("da-xoa");
-    expect(sp.get("mo")).toBe("moi");
-    expect(sp.get("xem")).toBeNull();
-    expect(writeFilters(DEFAULT_FILTERS).toString()).toBe("");
   });
 });
 
