@@ -119,7 +119,17 @@ export const PENDING_REASON_TEXT: Readonly<Record<PendingReason, string>> = {
   discount_approval: "Chờ duyệt giảm giá",
 };
 
-export const CANCEL_REASON_TEXT: Readonly<Record<CancelReason, string>> = {
+/** Lý do hủy sắp có trong hợp đồng API (PR máy chủ "Kiểu hủy và lý do hủy của Nhanh"); khai sẵn để bảng đủ chữ ở cả hai bản. */
+type NewCancelReason =
+  "wrong_product" | "shipping_fee_high" | "no_prepay" | "slow_delivery" | "bought_in_store" | "deleted";
+
+export const CANCEL_REASON_TEXT: Readonly<Record<CancelReason | NewCancelReason, string>> = {
+  wrong_product: REASON_TEXT.wrong_product,
+  shipping_fee_high: REASON_TEXT.shipping_fee_high,
+  no_prepay: REASON_TEXT.no_prepay,
+  slow_delivery: REASON_TEXT.slow_delivery,
+  bought_in_store: REASON_TEXT.bought_in_store,
+  deleted: "Đơn bị xóa",
   customer_changed_mind: "Khách đổi ý",
   out_of_stock: "Hết hàng",
   unreachable: "Không liên lạc được",
