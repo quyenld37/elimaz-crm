@@ -9337,6 +9337,43 @@ paths:
                 $ref: "#/components/schemas/InventoryStockResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/inventory/stock/totals:
+    get:
+      operationId: getInventoryStockTotals
+      summary: 'Tổng tồn và giá trị tồn hôm nay của mọi kho người xem được thấy (Tổng quan, PR TQ-3)'
+      description: |
+        Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có thể bán × giá; Có thể bán âm thì
+        cộng số âm. Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost.
+      x-permission: report.inventory.read
+      parameters:
+        - name: warehouseIds
+          in: query
+          required: false
+          description: Kho (lặp tham số cho nhiều kho); không gửi là mọi kho trong phạm vi report.inventory.read. Chỉ thu hẹp; có kho ngoài phạm vi → 403 forbidden
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+          explode: true
+        - $ref: "#/components/parameters/ReportSKUPrefix"
+        - name: productId
+          in: query
+          required: false
+          description: Chỉ các biến thể của sản phẩm này
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: getInventoryStockTotals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryStockTotals"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/reports/inventory/movements:
     get:
       operationId: getInventoryMovements
@@ -25469,6 +25506,30 @@ components:
         mapping:
           ready: "#/components/schemas/InventoryStock"
           run_in_background: "#/components/schemas/RunInBackground"
+    InventoryStockTotals:
+      type: object
+      required: [quantity, held, inTransit, available, saleValue]
+      properties:
+        quantity:
+          $ref: "#/components/schemas/ReportCount"
+          description: Tổng tồn (onHand)
+        held:
+          $ref: "#/components/schemas/ReportCount"
+        inTransit:
+          $ref: "#/components/schemas/ReportCount"
+        available:
+          type: integer
+          format: int64
+          description: Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm
+        saleValue:
+          $ref: "#/components/schemas/SignedMoney"
+          description: Tổng Có thể bán × giá bán; có thể âm
+        costValue:
+          $ref: "#/components/schemas/SignedMoney"
+          description: Tổng Có thể bán × Giá vốn của các biến thể đã có Giá vốn; có thể âm. Vắng mặt khi thiếu quyền catalog.cost.read
+        missingCost:
+          $ref: "#/components/schemas/ReportCount"
+          description: Số biến thể chưa có Giá vốn (không cộng vào costValue; một biến thể ở nhiều kho đếm một lần). Vắng mặt khi thiếu quyền catalog.cost.read
     InventoryMovementRow:
       type: object
       required: [variantId, sku, productName, color, size, warehouseId, opening, imported, returnedIn, sold, exportedOther, adjusted, closing, damagedClosing]

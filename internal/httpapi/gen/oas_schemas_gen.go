@@ -22632,6 +22632,7 @@ func (*ErrorStatusCode) getInventoryMovementsRes()          {}
 func (*ErrorStatusCode) getInventoryReportRunFileRes()      {}
 func (*ErrorStatusCode) getInventoryReportRunRes()          {}
 func (*ErrorStatusCode) getInventoryStockRes()              {}
+func (*ErrorStatusCode) getInventoryStockTotalsRes()        {}
 func (*ErrorStatusCode) getLabelBatchRes()                  {}
 func (*ErrorStatusCode) getLaunchReadinessRes()             {}
 func (*ErrorStatusCode) getLaunchRunRes()                   {}
@@ -27785,6 +27786,96 @@ func (s *InventoryStockStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/InventoryStockTotals
+type InventoryStockTotals struct {
+	// Tổng tồn (onHand).
+	Quantity  ReportCount `json:"quantity"`
+	Held      ReportCount `json:"held"`
+	InTransit ReportCount `json:"inTransit"`
+	// Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm.
+	Available int64 `json:"available"`
+	// Tổng Có thể bán × giá bán; có thể âm.
+	SaleValue SignedMoney `json:"saleValue"`
+	// Tổng Có thể bán × Giá vốn của các biến thể đã có Giá vốn; có thể âm.
+	// Vắng mặt khi thiếu quyền catalog.cost.read.
+	CostValue OptSignedMoney `json:"costValue"`
+	// Số biến thể chưa có Giá vốn (không cộng vào costValue; một biến thể ở nhiều
+	// kho đếm một lần). Vắng mặt khi thiếu quyền catalog.cost.read.
+	MissingCost OptReportCount `json:"missingCost"`
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *InventoryStockTotals) GetQuantity() ReportCount {
+	return s.Quantity
+}
+
+// GetHeld returns the value of Held.
+func (s *InventoryStockTotals) GetHeld() ReportCount {
+	return s.Held
+}
+
+// GetInTransit returns the value of InTransit.
+func (s *InventoryStockTotals) GetInTransit() ReportCount {
+	return s.InTransit
+}
+
+// GetAvailable returns the value of Available.
+func (s *InventoryStockTotals) GetAvailable() int64 {
+	return s.Available
+}
+
+// GetSaleValue returns the value of SaleValue.
+func (s *InventoryStockTotals) GetSaleValue() SignedMoney {
+	return s.SaleValue
+}
+
+// GetCostValue returns the value of CostValue.
+func (s *InventoryStockTotals) GetCostValue() OptSignedMoney {
+	return s.CostValue
+}
+
+// GetMissingCost returns the value of MissingCost.
+func (s *InventoryStockTotals) GetMissingCost() OptReportCount {
+	return s.MissingCost
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *InventoryStockTotals) SetQuantity(val ReportCount) {
+	s.Quantity = val
+}
+
+// SetHeld sets the value of Held.
+func (s *InventoryStockTotals) SetHeld(val ReportCount) {
+	s.Held = val
+}
+
+// SetInTransit sets the value of InTransit.
+func (s *InventoryStockTotals) SetInTransit(val ReportCount) {
+	s.InTransit = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *InventoryStockTotals) SetAvailable(val int64) {
+	s.Available = val
+}
+
+// SetSaleValue sets the value of SaleValue.
+func (s *InventoryStockTotals) SetSaleValue(val SignedMoney) {
+	s.SaleValue = val
+}
+
+// SetCostValue sets the value of CostValue.
+func (s *InventoryStockTotals) SetCostValue(val OptSignedMoney) {
+	s.CostValue = val
+}
+
+// SetMissingCost sets the value of MissingCost.
+func (s *InventoryStockTotals) SetMissingCost(val OptReportCount) {
+	s.MissingCost = val
+}
+
+func (*InventoryStockTotals) getInventoryStockTotalsRes() {}
 
 // Ref: #/components/schemas/Job
 type Job struct {

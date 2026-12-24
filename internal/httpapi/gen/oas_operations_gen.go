@@ -179,6 +179,7 @@ const (
 	GetInventoryReportRunOperation          OperationName = "GetInventoryReportRun"
 	GetInventoryReportRunFileOperation      OperationName = "GetInventoryReportRunFile"
 	GetInventoryStockOperation              OperationName = "GetInventoryStock"
+	GetInventoryStockTotalsOperation        OperationName = "GetInventoryStockTotals"
 	GetLabelBatchOperation                  OperationName = "GetLabelBatch"
 	GetLaunchReadinessOperation             OperationName = "GetLaunchReadiness"
 	GetLaunchRunOperation                   OperationName = "GetLaunchRun"

@@ -1195,6 +1195,14 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/inventory/stock
 	GetInventoryStock(ctx context.Context, params GetInventoryStockParams) (GetInventoryStockRes, error)
+	// GetInventoryStockTotals implements getInventoryStockTotals operation.
+	//
+	// Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
+	// thể bán × giá; Có thể bán âm thì cộng số âm. Người gọi thiếu quyền
+	// catalog.cost.read thì câu trả lời không có costValue, missingCost.
+	//
+	// GET /api/v1/reports/inventory/stock/totals
+	GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (GetInventoryStockTotalsRes, error)
 	// GetLabelBatch implements getLabelBatch operation.
 	//
 	// Trạng thái lô nhãn; url ký sẵn 5 phút khi ready (Task M3-16).
