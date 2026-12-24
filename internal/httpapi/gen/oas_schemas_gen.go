@@ -29955,12 +29955,158 @@ type ListPermissionsOKApplicationJSON []PermissionInfo
 
 func (*ListPermissionsOKApplicationJSON) listPermissionsRes() {}
 
+type ListProductsDir string
+
+const (
+	ListProductsDirAsc  ListProductsDir = "asc"
+	ListProductsDirDesc ListProductsDir = "desc"
+)
+
+// AllValues returns all ListProductsDir values.
+func (ListProductsDir) AllValues() []ListProductsDir {
+	return []ListProductsDir{
+		ListProductsDirAsc,
+		ListProductsDirDesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListProductsDir) MarshalText() ([]byte, error) {
+	switch s {
+	case ListProductsDirAsc:
+		return []byte(s), nil
+	case ListProductsDirDesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListProductsDir) UnmarshalText(data []byte) error {
+	switch ListProductsDir(data) {
+	case ListProductsDirAsc:
+		*s = ListProductsDirAsc
+		return nil
+	case ListProductsDirDesc:
+		*s = ListProductsDirDesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListProductsInclude string
+
+const (
+	ListProductsIncludeVariants ListProductsInclude = "variants"
+)
+
+// AllValues returns all ListProductsInclude values.
+func (ListProductsInclude) AllValues() []ListProductsInclude {
+	return []ListProductsInclude{
+		ListProductsIncludeVariants,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListProductsInclude) MarshalText() ([]byte, error) {
+	switch s {
+	case ListProductsIncludeVariants:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListProductsInclude) UnmarshalText(data []byte) error {
+	switch ListProductsInclude(data) {
+	case ListProductsIncludeVariants:
+		*s = ListProductsIncludeVariants
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListProductsSort string
+
+const (
+	ListProductsSortUpdated ListProductsSort = "updated"
+	ListProductsSortCode    ListProductsSort = "code"
+	ListProductsSortName    ListProductsSort = "name"
+	ListProductsSortCost    ListProductsSort = "cost"
+	ListProductsSortPrice   ListProductsSort = "price"
+	ListProductsSortOnHand  ListProductsSort = "onHand"
+)
+
+// AllValues returns all ListProductsSort values.
+func (ListProductsSort) AllValues() []ListProductsSort {
+	return []ListProductsSort{
+		ListProductsSortUpdated,
+		ListProductsSortCode,
+		ListProductsSortName,
+		ListProductsSortCost,
+		ListProductsSortPrice,
+		ListProductsSortOnHand,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListProductsSort) MarshalText() ([]byte, error) {
+	switch s {
+	case ListProductsSortUpdated:
+		return []byte(s), nil
+	case ListProductsSortCode:
+		return []byte(s), nil
+	case ListProductsSortName:
+		return []byte(s), nil
+	case ListProductsSortCost:
+		return []byte(s), nil
+	case ListProductsSortPrice:
+		return []byte(s), nil
+	case ListProductsSortOnHand:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListProductsSort) UnmarshalText(data []byte) error {
+	switch ListProductsSort(data) {
+	case ListProductsSortUpdated:
+		*s = ListProductsSortUpdated
+		return nil
+	case ListProductsSortCode:
+		*s = ListProductsSortCode
+		return nil
+	case ListProductsSortName:
+		*s = ListProductsSortName
+		return nil
+	case ListProductsSortCost:
+		*s = ListProductsSortCost
+		return nil
+	case ListProductsSortPrice:
+		*s = ListProductsSortPrice
+		return nil
+	case ListProductsSortOnHand:
+		*s = ListProductsSortOnHand
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ListProductsStock string
 
 const (
-	ListProductsStockLow      ListProductsStock = "low"
-	ListProductsStockOut      ListProductsStock = "out"
-	ListProductsStockShortage ListProductsStock = "shortage"
+	ListProductsStockLow       ListProductsStock = "low"
+	ListProductsStockOut       ListProductsStock = "out"
+	ListProductsStockShortage  ListProductsStock = "shortage"
+	ListProductsStockInStock   ListProductsStock = "in_stock"
+	ListProductsStockAvailable ListProductsStock = "available"
 )
 
 // AllValues returns all ListProductsStock values.
@@ -29969,6 +30115,8 @@ func (ListProductsStock) AllValues() []ListProductsStock {
 		ListProductsStockLow,
 		ListProductsStockOut,
 		ListProductsStockShortage,
+		ListProductsStockInStock,
+		ListProductsStockAvailable,
 	}
 }
 
@@ -29980,6 +30128,10 @@ func (s ListProductsStock) MarshalText() ([]byte, error) {
 	case ListProductsStockOut:
 		return []byte(s), nil
 	case ListProductsStockShortage:
+		return []byte(s), nil
+	case ListProductsStockInStock:
+		return []byte(s), nil
+	case ListProductsStockAvailable:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -29997,6 +30149,12 @@ func (s *ListProductsStock) UnmarshalText(data []byte) error {
 		return nil
 	case ListProductsStockShortage:
 		*s = ListProductsStockShortage
+		return nil
+	case ListProductsStockInStock:
+		*s = ListProductsStockInStock
+		return nil
+	case ListProductsStockAvailable:
+		*s = ListProductsStockAvailable
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36957,6 +37115,144 @@ func (o OptListOrdersPackingStatus) Or(d ListOrdersPackingStatus) ListOrdersPack
 	return d
 }
 
+// NewOptListProductsDir returns new OptListProductsDir with value set to v.
+func NewOptListProductsDir(v ListProductsDir) OptListProductsDir {
+	return OptListProductsDir{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListProductsDir is optional ListProductsDir.
+type OptListProductsDir struct {
+	Value ListProductsDir
+	Set   bool
+}
+
+// IsSet returns true if OptListProductsDir was set.
+func (o OptListProductsDir) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListProductsDir) Reset() {
+	var v ListProductsDir
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListProductsDir) SetTo(v ListProductsDir) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListProductsDir) Get() (v ListProductsDir, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListProductsDir) Or(d ListProductsDir) ListProductsDir {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListProductsInclude returns new OptListProductsInclude with value set to v.
+func NewOptListProductsInclude(v ListProductsInclude) OptListProductsInclude {
+	return OptListProductsInclude{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListProductsInclude is optional ListProductsInclude.
+type OptListProductsInclude struct {
+	Value ListProductsInclude
+	Set   bool
+}
+
+// IsSet returns true if OptListProductsInclude was set.
+func (o OptListProductsInclude) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListProductsInclude) Reset() {
+	var v ListProductsInclude
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListProductsInclude) SetTo(v ListProductsInclude) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListProductsInclude) Get() (v ListProductsInclude, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListProductsInclude) Or(d ListProductsInclude) ListProductsInclude {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListProductsSort returns new OptListProductsSort with value set to v.
+func NewOptListProductsSort(v ListProductsSort) OptListProductsSort {
+	return OptListProductsSort{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListProductsSort is optional ListProductsSort.
+type OptListProductsSort struct {
+	Value ListProductsSort
+	Set   bool
+}
+
+// IsSet returns true if OptListProductsSort was set.
+func (o OptListProductsSort) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListProductsSort) Reset() {
+	var v ListProductsSort
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListProductsSort) SetTo(v ListProductsSort) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListProductsSort) Get() (v ListProductsSort, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListProductsSort) Or(d ListProductsSort) ListProductsSort {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListProductsStock returns new OptListProductsStock with value set to v.
 func NewOptListProductsStock(v ListProductsStock) OptListProductsStock {
 	return OptListProductsStock{
@@ -40627,6 +40923,52 @@ func (o OptVariantStatus) Get() (v VariantStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptVariantStatus) Or(d VariantStatus) VariantStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVariantStock returns new OptVariantStock with value set to v.
+func NewOptVariantStock(v VariantStock) OptVariantStock {
+	return OptVariantStock{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVariantStock is optional VariantStock.
+type OptVariantStock struct {
+	Value VariantStock
+	Set   bool
+}
+
+// IsSet returns true if OptVariantStock was set.
+func (o OptVariantStock) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVariantStock) Reset() {
+	var v VariantStock
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVariantStock) SetTo(v VariantStock) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVariantStock) Get() (v VariantStock, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVariantStock) Or(d VariantStock) VariantStock {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -47860,6 +48202,9 @@ type ProductListItem struct {
 	// Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587).
 	ColorCount OptInt32  `json:"colorCount"`
 	UpdatedAt  time.Time `json:"updatedAt"`
+	// Mọi biến thể (cả ngừng bán) theo thứ tự của mẫu; chỉ có khi gửi
+	// include=variants.
+	Variants []ProductListVariant `json:"variants"`
 }
 
 // GetID returns the value of ID.
@@ -47937,6 +48282,11 @@ func (s *ProductListItem) GetUpdatedAt() time.Time {
 	return s.UpdatedAt
 }
 
+// GetVariants returns the value of Variants.
+func (s *ProductListItem) GetVariants() []ProductListVariant {
+	return s.Variants
+}
+
 // SetID sets the value of ID.
 func (s *ProductListItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -48012,11 +48362,136 @@ func (s *ProductListItem) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
+// SetVariants sets the value of Variants.
+func (s *ProductListItem) SetVariants(val []ProductListVariant) {
+	s.Variants = val
+}
+
+// Ref: #/components/schemas/ProductListVariant
+type ProductListVariant struct {
+	ID      uuid.UUID `json:"id"`
+	Sku     string    `json:"sku"`
+	Barcode string    `json:"barcode"`
+	Color   string    `json:"color"`
+	Size    string    `json:"size"`
+	Price   Money     `json:"price"`
+	// Giá nhập, gõ tay. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền
+	// catalog.cost.read.
+	CostPrice OptMoney `json:"costPrice"`
+	// Giá vốn. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read.
+	AvgCost OptMoney      `json:"avgCost"`
+	Status  VariantStatus `json:"status"`
+	// Vắng mặt khi người gọi thiếu quyền xem kho.
+	Stock OptVariantStock `json:"stock"`
+}
+
+// GetID returns the value of ID.
+func (s *ProductListVariant) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetSku returns the value of Sku.
+func (s *ProductListVariant) GetSku() string {
+	return s.Sku
+}
+
+// GetBarcode returns the value of Barcode.
+func (s *ProductListVariant) GetBarcode() string {
+	return s.Barcode
+}
+
+// GetColor returns the value of Color.
+func (s *ProductListVariant) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *ProductListVariant) GetSize() string {
+	return s.Size
+}
+
+// GetPrice returns the value of Price.
+func (s *ProductListVariant) GetPrice() Money {
+	return s.Price
+}
+
+// GetCostPrice returns the value of CostPrice.
+func (s *ProductListVariant) GetCostPrice() OptMoney {
+	return s.CostPrice
+}
+
+// GetAvgCost returns the value of AvgCost.
+func (s *ProductListVariant) GetAvgCost() OptMoney {
+	return s.AvgCost
+}
+
+// GetStatus returns the value of Status.
+func (s *ProductListVariant) GetStatus() VariantStatus {
+	return s.Status
+}
+
+// GetStock returns the value of Stock.
+func (s *ProductListVariant) GetStock() OptVariantStock {
+	return s.Stock
+}
+
+// SetID sets the value of ID.
+func (s *ProductListVariant) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetSku sets the value of Sku.
+func (s *ProductListVariant) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetBarcode sets the value of Barcode.
+func (s *ProductListVariant) SetBarcode(val string) {
+	s.Barcode = val
+}
+
+// SetColor sets the value of Color.
+func (s *ProductListVariant) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *ProductListVariant) SetSize(val string) {
+	s.Size = val
+}
+
+// SetPrice sets the value of Price.
+func (s *ProductListVariant) SetPrice(val Money) {
+	s.Price = val
+}
+
+// SetCostPrice sets the value of CostPrice.
+func (s *ProductListVariant) SetCostPrice(val OptMoney) {
+	s.CostPrice = val
+}
+
+// SetAvgCost sets the value of AvgCost.
+func (s *ProductListVariant) SetAvgCost(val OptMoney) {
+	s.AvgCost = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ProductListVariant) SetStatus(val VariantStatus) {
+	s.Status = val
+}
+
+// SetStock sets the value of Stock.
+func (s *ProductListVariant) SetStock(val OptVariantStock) {
+	s.Stock = val
+}
+
 // Ref: #/components/schemas/ProductPage
 type ProductPage struct {
 	Items []ProductListItem `json:"items"`
 	// Có khi còn trang sau; gửi lại nguyên ở tham số cursor.
 	NextCursor OptString `json:"nextCursor"`
+	// Số sản phẩm cha khớp bộ lọc (mọi trang).
+	Total int32 `json:"total"`
 }
 
 // GetItems returns the value of Items.
@@ -48029,6 +48504,11 @@ func (s *ProductPage) GetNextCursor() OptString {
 	return s.NextCursor
 }
 
+// GetTotal returns the value of Total.
+func (s *ProductPage) GetTotal() int32 {
+	return s.Total
+}
+
 // SetItems sets the value of Items.
 func (s *ProductPage) SetItems(val []ProductListItem) {
 	s.Items = val
@@ -48037,6 +48517,11 @@ func (s *ProductPage) SetItems(val []ProductListItem) {
 // SetNextCursor sets the value of NextCursor.
 func (s *ProductPage) SetNextCursor(val OptString) {
 	s.NextCursor = val
+}
+
+// SetTotal sets the value of Total.
+func (s *ProductPage) SetTotal(val int32) {
+	s.Total = val
 }
 
 func (*ProductPage) listProductsRes() {}
@@ -63835,6 +64320,84 @@ func (s *VariantStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Tồn của biến thể, cộng các kho của bộ lọc (kho warehouseId, hoặc mọi kho
+// người gọi được xem).
+// Ref: #/components/schemas/VariantStock
+type VariantStock struct {
+	// Tồn.
+	OnHand int64 `json:"onHand"`
+	// Đang giao hàng.
+	InTransit int64 `json:"inTransit"`
+	// Tồn trong kho = onHand − inTransit.
+	OnShelf int64 `json:"onShelf"`
+	// Tạm giữ.
+	Held int64 `json:"held"`
+	// Lỗi.
+	Damaged int64 `json:"damaged"`
+	// Có thể bán (có thể âm).
+	Available int64 `json:"available"`
+}
+
+// GetOnHand returns the value of OnHand.
+func (s *VariantStock) GetOnHand() int64 {
+	return s.OnHand
+}
+
+// GetInTransit returns the value of InTransit.
+func (s *VariantStock) GetInTransit() int64 {
+	return s.InTransit
+}
+
+// GetOnShelf returns the value of OnShelf.
+func (s *VariantStock) GetOnShelf() int64 {
+	return s.OnShelf
+}
+
+// GetHeld returns the value of Held.
+func (s *VariantStock) GetHeld() int64 {
+	return s.Held
+}
+
+// GetDamaged returns the value of Damaged.
+func (s *VariantStock) GetDamaged() int64 {
+	return s.Damaged
+}
+
+// GetAvailable returns the value of Available.
+func (s *VariantStock) GetAvailable() int64 {
+	return s.Available
+}
+
+// SetOnHand sets the value of OnHand.
+func (s *VariantStock) SetOnHand(val int64) {
+	s.OnHand = val
+}
+
+// SetInTransit sets the value of InTransit.
+func (s *VariantStock) SetInTransit(val int64) {
+	s.InTransit = val
+}
+
+// SetOnShelf sets the value of OnShelf.
+func (s *VariantStock) SetOnShelf(val int64) {
+	s.OnShelf = val
+}
+
+// SetHeld sets the value of Held.
+func (s *VariantStock) SetHeld(val int64) {
+	s.Held = val
+}
+
+// SetDamaged sets the value of Damaged.
+func (s *VariantStock) SetDamaged(val int64) {
+	s.Damaged = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *VariantStock) SetAvailable(val int64) {
+	s.Available = val
 }
 
 // Ref: #/components/schemas/VerifyFilesAccepted

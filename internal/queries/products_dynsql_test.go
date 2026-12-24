@@ -51,7 +51,7 @@ func list(t *testing.T, f *fixture, tenant uuid.UUID, pf queries.ProductFilter) 
 	var next *queries.Cursor
 	f.inTenant(t, tenant, func(tx pgx.Tx) error {
 		var err error
-		rows, next, err = queries.ListProducts(t.Context(), tx, pf)
+		rows, next, _, err = queries.ListProducts(t.Context(), tx, pf)
 		return err //nolint:wrapcheck // test
 	})
 	return rows, next
@@ -344,7 +344,7 @@ func testListInvalid(t *testing.T, f *fixture) {
 		{SellerID: f.sellerA, Limit: 10, Q: strings.Repeat("a", 101)},
 	} {
 		f.inTenant(t, f.tenantA, func(tx pgx.Tx) error {
-			_, _, err := queries.ListProducts(t.Context(), tx, pf)
+			_, _, _, err := queries.ListProducts(t.Context(), tx, pf)
 			if !errors.Is(err, queries.ErrInvalidInput) {
 				t.Errorf("%+v: muốn ErrInvalidInput, nhận %v", pf, err)
 			}

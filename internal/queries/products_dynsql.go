@@ -28,43 +28,132 @@ const (
 	maxQMatches    = 1000 // số mẫu khớp ProductFilter.Q tối đa (catalog.search_products)
 )
 
-// Cursor là vị trí sau dòng cuối của một trang danh sách mẫu (thứ tự updated_at giảm, rồi id giảm).
+// ProductSort là kiểu xếp của ListProducts.
+type ProductSort string
+
+// Các kiểu xếp. cost là Giá vốn (bảng inventory.variant_costs); cost, price xếp theo số nhỏ nhất của các biến thể,
+// onHand theo tổng tồn trong phạm vi kho. Chưa có giá vốn (hay mẫu chưa có biến thể) đứng cuối ở cả hai chiều.
+const (
+	SortUpdated ProductSort = "updated"
+	SortCode    ProductSort = "code"
+	SortName    ProductSort = "name" // theo tên không dấu (name_search)
+	SortCost    ProductSort = "cost"
+	SortPrice   ProductSort = "price"
+	SortOnHand  ProductSort = "onHand"
+)
+
+// cursorV2 mở đầu con trỏ có ghi kiểu xếp. Con trỏ cũ (updated giảm) bắt đầu bằng chữ số rồi dấu chấm.
+const cursorV2 = "2|"
+
+// Cursor là vị trí sau dòng cuối của một trang danh sách mẫu: kiểu xếp, chiều, giá trị xếp và id của dòng đó. Giá trị
+// không (Sort rỗng, Asc sai) là thứ tự mặc định: updated_at giảm, rồi id giảm.
 type Cursor struct {
-	UpdatedAt time.Time
+	Sort      ProductSort // rỗng: updated
+	Asc       bool
+	UpdatedAt time.Time // giá trị xếp của updated
+	Text      string    // giá trị xếp của code, name
+	Num       *int64    // giá trị xếp của cost, price, onHand; nil: chưa có giá trị
 	ID        uuid.UUID
 }
 
-// String mã hóa con trỏ thành chuỗi mờ cho API (base64url của "<unix micro>.<id>").
+func (c Cursor) sort() ProductSort {
+	if c.Sort == "" {
+		return SortUpdated
+	}
+	return c.Sort
+}
+
+// String mã hóa con trỏ thành chuỗi mờ cho API. Thứ tự mặc định giữ dạng cũ (base64url của "<unix micro>.<id>"); kiểu
+// khác là base64url của "2|<kiểu>|<a tăng, d giảm>|<id>|<giá trị>".
 func (c Cursor) String() string {
-	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(c.UpdatedAt.UnixMicro(), 10) + "." + c.ID.String()))
+	micros := strconv.FormatInt(c.UpdatedAt.UnixMicro(), 10)
+	s := c.sort()
+	if s == SortUpdated && !c.Asc {
+		return base64.RawURLEncoding.EncodeToString([]byte(micros + "." + c.ID.String()))
+	}
+	dir := "d"
+	if c.Asc {
+		dir = "a"
+	}
+	var value string
+	switch {
+	case s == SortUpdated:
+		value = micros
+	case s == SortCode || s == SortName:
+		value = c.Text
+	case c.Num != nil:
+		value = strconv.FormatInt(*c.Num, 10)
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte(cursorV2 + string(s) + "|" + dir + "|" + c.ID.String() + "|" + value))
 }
 
 // ParseCursor đọc chuỗi do Cursor.String tạo. Hỏng → ErrInvalidInput.
 func ParseCursor(s string) (Cursor, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err == nil {
+		var c Cursor
+		var ok bool
+		if rest, v2 := strings.CutPrefix(string(raw), cursorV2); v2 {
+			c, ok = parseSortCursor(rest)
+		} else {
+			c, ok = parseUpdatedCursor(string(raw))
+		}
+		if ok {
+			return c, nil
+		}
+	}
+	return Cursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
+}
+
+func parseUpdatedCursor(raw string) (Cursor, bool) {
+	ts, id, ok := strings.Cut(raw, ".")
+	micros, errTS := strconv.ParseInt(ts, 10, 64)
+	u, errID := uuid.Parse(id)
+	if !ok || errTS != nil || errID != nil {
+		return Cursor{}, false
+	}
+	return Cursor{UpdatedAt: time.UnixMicro(micros).UTC(), ID: u}, true
+}
+
+func parseSortCursor(raw string) (Cursor, bool) {
+	parts := strings.SplitN(raw, "|", 4) // kiểu, chiều, id, giá trị (giá trị có thể chứa "|")
+	if len(parts) != 4 || (parts[1] != "a" && parts[1] != "d") {
+		return Cursor{}, false
+	}
+	id, err := uuid.Parse(parts[2])
 	if err != nil {
-		return Cursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
+		return Cursor{}, false
 	}
-	ts, id, ok := strings.Cut(string(raw), ".")
-	if !ok {
-		return Cursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
+	c := Cursor{Sort: ProductSort(parts[0]), Asc: parts[1] == "a", ID: id}
+	value := parts[3]
+	switch c.Sort {
+	case SortUpdated:
+		micros, err := strconv.ParseInt(value, 10, 64)
+		c.UpdatedAt = time.UnixMicro(micros).UTC()
+		return c, err == nil
+	case SortCode, SortName:
+		c.Text = value
+		// PostgreSQL từ chối byte 0 và chuỗi không phải UTF-8: chặn ở đây để thành 400, không phải 500.
+		return c, utf8.ValidString(value) && !strings.ContainsRune(value, 0)
+	case SortCost, SortPrice, SortOnHand:
+		if value == "" {
+			return c, c.Sort != SortOnHand // tổng tồn luôn có số
+		}
+		n, err := strconv.ParseInt(value, 10, 64)
+		c.Num = &n
+		return c, err == nil
 	}
-	micros, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil {
-		return Cursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
-	}
-	u, err := uuid.Parse(id)
-	if err != nil {
-		return Cursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
-	}
-	return Cursor{UpdatedAt: time.UnixMicro(micros).UTC(), ID: u}, nil
+	return Cursor{}, false
 }
 
 // ProductFilter là bộ lọc của ListProducts. SellerID bắt buộc (ADR-29). Q: tìm theo mã mẫu, SKU (tiền tố), barcode
 // (đúng), tên không dấu (khớp hơn 1.000 mẫu: chỉ 1.000 mẫu sửa gần nhất). Status rỗng: mọi trạng thái trừ ngừng bán
 // (discontinued), riêng Stock = StockShortage thì gồm cả ngừng bán (thiếu hàng của mẫu nào cũng phải xử lý, và khớp số
 // đếm ProductCounts). CategoryID: danh mục đó và mọi danh mục con, cháu. WarehouseID khác uuid.Nil: thêm cột Available ở kho đó (bên gọi đã kiểm
-// quyền xem kho). Cursor: trang sau. Limit 1–100.
+// quyền xem kho). Code: khớp đúng mã mẫu, SKU (không phân biệt hoa thường) hoặc barcode; rỗng không lọc. Sort rỗng:
+// updated giảm (bỏ qua Desc); khác rỗng: chiều theo Desc. SeeCost: người gọi được xem Giá vốn (Sort cost cần). Phạm vi
+// kho của StockInStock, StockAvailable và SortOnHand: đúng WarehouseID nếu có, không thì AllWarehouses hay WarehouseIDs.
+// Cursor: trang sau, phải cùng kiểu và chiều xếp. Limit 1–100.
 type ProductFilter struct {
 	SellerID    uuid.UUID
 	Q           string
@@ -72,12 +161,26 @@ type ProductFilter struct {
 	CategoryID  *uuid.UUID
 	TagID       *uuid.UUID
 	WarehouseID uuid.UUID
-	// Stock: một trong StockLow, StockOut, StockShortage ở kho WarehouseID (bắt buộc đi cùng); rỗng không lọc. MissingImage:
-	// chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576).
-	Stock        string
-	MissingImage bool
-	Cursor       *Cursor
-	Limit        int
+	// Stock: StockLow, StockOut, StockShortage ở kho WarehouseID (bắt buộc đi cùng), hoặc StockInStock, StockAvailable
+	// trong phạm vi kho; rỗng không lọc. MissingImage: chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576).
+	Stock         string
+	MissingImage  bool
+	Sort          ProductSort
+	Desc          bool
+	Code          string
+	AllWarehouses bool
+	WarehouseIDs  []uuid.UUID
+	SeeCost       bool
+	Cursor        *Cursor
+	Limit         int
+}
+
+// order trả kiểu xếp và chiều có hiệu lực.
+func (f ProductFilter) order() (ProductSort, bool) {
+	if f.Sort == "" {
+		return SortUpdated, true
+	}
+	return f.Sort, f.Desc
 }
 
 // ProductRow là một mẫu của danh sách. CategoryPath: tên danh mục từ gốc tới lá (rỗng khi chưa gán). MinPrice,
@@ -102,46 +205,59 @@ type ProductRow struct {
 	CoverFileID  *uuid.UUID
 }
 
-// ListProducts trả một trang mẫu (chưa xóa) của người bán f.SellerID, sửa gần nhất trước, và con trỏ trang sau (nil
-// khi hết). Chạy trong tenancy.WithTenant. Lỗi: ErrInvalidInput.
-func ListProducts(ctx context.Context, tx pgx.Tx, f ProductFilter) ([]ProductRow, *Cursor, error) {
+// productRecord là một dòng của câu trang: mẫu, giá trị xếp (cho con trỏ) và tổng số mẫu khớp bộ lọc.
+type productRecord struct {
+	ProductRow
+	sortNum  *int64
+	sortText *string
+	total    int64
+}
+
+// ListProducts trả một trang mẫu (chưa xóa) của người bán f.SellerID theo f.Sort (mặc định sửa gần nhất trước), con trỏ
+// trang sau (nil khi hết) và tổng số mẫu khớp bộ lọc (không tính con trỏ). Chạy trong tenancy.WithTenant. Lỗi:
+// ErrInvalidInput.
+func ListProducts(ctx context.Context, tx pgx.Tx, f ProductFilter) ([]ProductRow, *Cursor, int, error) {
 	var tree categoryTree
 	var inCategory []uuid.UUID
 	if f.CategoryID != nil {
 		var err error
 		if tree, err = readCategoryTree(ctx, tx); err != nil {
-			return nil, nil, err
+			return nil, nil, 0, err
 		}
 		inCategory = tree.subtree(*f.CategoryID)
 	}
-	sql, args, err := productsSQL(f, inCategory)
+	recs, err := readProducts(ctx, tx, f, inCategory)
 	if err != nil {
-		return nil, nil, err
-	}
-	rows, err := tx.Query(ctx, sql, args...)
-	if err != nil {
-		return nil, nil, fmt.Errorf("đọc danh sách mẫu: %w", err)
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProductRow, error) {
-		var p ProductRow
-		var n int64
-		err := r.Scan(&p.ProductID, &p.Code, &p.Name, &p.Status, &p.CategoryID, &n, &p.MinPrice, &p.MaxPrice,
-			&p.Available, &p.UpdatedAt, &p.CoverImageID, &p.CoverFileID)
-		p.VariantCount = int(n)
-		return p, err //nolint:wrapcheck // bọc ở dưới
-	})
-	if err != nil {
-		return nil, nil, fmt.Errorf("đọc danh sách mẫu: %w", err)
+		return nil, nil, 0, err
 	}
 	var next *Cursor
-	if len(out) > f.Limit {
-		out = out[:f.Limit]
-		last := out[len(out)-1]
-		next = &Cursor{UpdatedAt: last.UpdatedAt, ID: last.ProductID}
+	if len(recs) > f.Limit {
+		recs = recs[:f.Limit]
+		next = cursorAfter(f, recs[len(recs)-1])
+	}
+	total := 0
+	switch {
+	case len(recs) > 0:
+		total = int(recs[0].total)
+	case f.Cursor != nil:
+		// Trang sau rỗng (mẫu vừa bị xóa hay đổi): tổng đi theo dòng, nên đọc lại từ đầu một dòng.
+		first := f
+		first.Cursor, first.Limit = nil, 1
+		head, err := readProducts(ctx, tx, first, inCategory)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		if len(head) > 0 {
+			total = int(head[0].total)
+		}
+	}
+	out := make([]ProductRow, 0, len(recs))
+	for _, r := range recs {
+		out = append(out, r.ProductRow)
 	}
 	if tree == nil && slices.ContainsFunc(out, func(p ProductRow) bool { return p.CategoryID != nil }) {
 		if tree, err = readCategoryTree(ctx, tx); err != nil {
-			return nil, nil, err
+			return nil, nil, 0, err
 		}
 	}
 	for i := range out {
@@ -149,7 +265,47 @@ func ListProducts(ctx context.Context, tx pgx.Tx, f ProductFilter) ([]ProductRow
 			out[i].CategoryPath = tree.path(*out[i].CategoryID)
 		}
 	}
-	return out, next, nil
+	return out, next, total, nil
+}
+
+// readProducts chạy câu trang của f (tối đa Limit + 1 dòng).
+func readProducts(ctx context.Context, tx pgx.Tx, f ProductFilter, inCategory []uuid.UUID) ([]productRecord, error) {
+	q, err := buildProductsQuery(f, inCategory)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, q.statement(), q.args...)
+	if err != nil {
+		return nil, fmt.Errorf("đọc danh sách mẫu: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (productRecord, error) {
+		var p productRecord
+		var n int64
+		err := r.Scan(&p.ProductID, &p.Code, &p.Name, &p.Status, &p.CategoryID, &n, &p.MinPrice, &p.MaxPrice,
+			&p.Available, &p.UpdatedAt, &p.CoverImageID, &p.CoverFileID, &p.sortNum, &p.sortText, &p.total)
+		p.VariantCount = int(n)
+		return p, err //nolint:wrapcheck // bọc ở dưới
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đọc danh sách mẫu: %w", err)
+	}
+	return out, nil
+}
+
+// cursorAfter là con trỏ đứng sau dòng last của danh sách lọc f.
+func cursorAfter(f ProductFilter, last productRecord) *Cursor {
+	sort, desc := f.order()
+	c := &Cursor{ID: last.ProductID, Asc: !desc, Num: last.sortNum}
+	if sort != SortUpdated || c.Asc {
+		c.Sort = sort // thứ tự mặc định để trống: con trỏ giữ dạng cũ
+	}
+	if sort == SortUpdated {
+		c.UpdatedAt = last.UpdatedAt
+	}
+	if last.sortText != nil {
+		c.Text = *last.sortText
+	}
+	return c
 }
 
 // categoryTree là cây danh mục của shop (catalog.categories_v, mọi trạng thái), theo mã. Cây nhỏ và có giới hạn (tối
@@ -212,85 +368,266 @@ func (t categoryTree) path(id uuid.UUID) []string {
 	return out
 }
 
-// productsSQL dựng câu của ListProducts (lấy Limit + 1 dòng để biết còn trang sau). inCategory: danh mục của bộ lọc
-// cùng con, cháu (chỉ dùng khi f.CategoryID khác nil).
+// productsQuery là câu trang của ListProducts, tách phần để thêm cột tổng số.
+type productsQuery struct {
+	cols, count, from string
+	args              []any
+}
+
+// page là câu trang không có cột tổng (explain_test đọc phần này qua productsSQL).
+func (q productsQuery) page() string { return q.cols + "\n" + q.from }
+
+// statement là câu ListProducts chạy: thêm tổng số mẫu khớp bộ lọc làm cột cuối. Câu con đó không tương quan nên
+// PostgreSQL chỉ tính một lần cho cả trang.
+func (q productsQuery) statement() string { return q.cols + ", (" + q.count + ")\n" + q.from }
+
+// productsSQL trả phần trang của câu ListProducts (không có cột tổng) và tham số.
 func productsSQL(f ProductFilter, inCategory []uuid.UUID) (string, []any, error) {
+	q, err := buildProductsQuery(f, inCategory)
+	if err != nil {
+		return "", nil, err
+	}
+	return q.page(), q.args, nil
+}
+
+// productKey là biểu thức xếp của một kiểu: lateral (rỗng khi xếp theo cột của mẫu) đặt bí danh sk, cột k.
+type productKey struct {
+	expr, cast, lateral string
+	nullable            bool
+}
+
+// productSortKey lấy biểu thức xếp từ bảng cố định (không ghép chữ của người gọi). scope trả điều kiện phạm vi kho.
+func productSortKey(sort ProductSort, scope func(col string) string) (productKey, error) {
+	switch sort {
+	case SortUpdated:
+		return productKey{expr: "p.updated_at", cast: "timestamptz"}, nil
+	case SortCode:
+		return productKey{expr: "p.code", cast: "text"}, nil
+	case SortName:
+		return productKey{expr: "p.name_search", cast: "text"}, nil
+	case SortPrice:
+		return productKey{expr: "sk.k", cast: "bigint", nullable: true, lateral: `SELECT min(pv.price) AS k
+		FROM catalog.variants_v AS pv
+		WHERE pv.seller_id = p.seller_id AND pv.product_id = p.product_id`}, nil
+	case SortCost:
+		return productKey{expr: "sk.k", cast: "bigint", nullable: true, lateral: `SELECT min(cc.avg_cost) AS k
+		FROM catalog.variants_v AS cv
+		JOIN inventory.variant_costs_v AS cc ON cc.variant_id = cv.variant_id
+		WHERE cv.seller_id = p.seller_id AND cv.product_id = p.product_id`}, nil
+	case SortOnHand:
+		return productKey{expr: "sk.k", cast: "bigint", lateral: `SELECT coalesce(sum(ha.on_hand), 0)::bigint AS k
+		FROM catalog.variants_v AS hv
+		JOIN inventory.stock_available_v AS ha ON ha.variant_id = hv.variant_id
+		WHERE hv.seller_id = p.seller_id AND hv.product_id = p.product_id` + scope("ha.warehouse_id")}, nil
+	}
+	return productKey{}, fmt.Errorf("kiểu xếp %q: %w", sort, ErrInvalidInput)
+}
+
+// cursorCond là điều kiện "đứng sau con trỏ c" theo key, chiều desc. arg thêm một tham số.
+func cursorCond(c Cursor, key productKey, desc bool, arg func(any) string) string {
+	op := " > "
+	if desc {
+		op = " < "
+	}
+	id := arg(c.ID) + "::uuid"
+	if key.nullable {
+		// Dòng không có giá trị đứng cuối ở cả hai chiều.
+		if c.Num == nil {
+			return "(" + key.expr + " IS NULL AND p.product_id" + op + id + ")"
+		}
+		v := arg(*c.Num) + "::bigint"
+		return "(" + key.expr + op + v + " OR (" + key.expr + " = " + v + " AND p.product_id" + op + id + ") OR " +
+			key.expr + " IS NULL)"
+	}
+	var value any
+	switch {
+	case key.cast == "timestamptz":
+		value = c.UpdatedAt
+	case key.cast == "text":
+		value = c.Text
+	default:
+		value = c.Num
+	}
+	return "(" + key.expr + ", p.product_id)" + op + "(" + arg(value) + "::" + key.cast + ", " + id + ")"
+}
+
+// buildProductsQuery dựng câu của ListProducts (lấy Limit + 1 dòng để biết còn trang sau). Câu con k chọn mã và thứ tự
+// của đúng một trang; số biến thể, giá, ảnh bìa, tồn chỉ tính cho các dòng của trang. inCategory: danh mục của bộ lọc
+// cùng con, cháu (chỉ dùng khi f.CategoryID khác nil).
+func buildProductsQuery(f ProductFilter, inCategory []uuid.UUID) (productsQuery, error) {
+	none := productsQuery{}
+	sort, desc, err := checkProductFilter(f)
+	if err != nil {
+		return none, err
+	}
+	args := &sqlArgs{}
+	args.add(f.SellerID) // $1
+	conds, err := productConds(f, inCategory, args)
+	if err != nil {
+		return none, err
+	}
+	key, err := productSortKey(sort, func(col string) string { return warehouseCond(f, col, args) })
+	if err != nil {
+		return none, err
+	}
+	dir, last := " ASC", ""
+	if desc {
+		dir = " DESC"
+	}
+	if key.nullable {
+		last = " NULLS LAST"
+	}
+	where := "p.seller_id = $1 AND p.deleted_at IS NULL" + conds
+	var page strings.Builder
+	page.WriteString("SELECT p.seller_id, p.product_id, p.code, p.name, p.status, p.category_id, p.updated_at, " + key.expr +
+		" AS sk\n\tFROM catalog.products_v AS p")
+	if key.lateral != "" {
+		page.WriteString("\n\tCROSS JOIN LATERAL (" + key.lateral + ") AS sk")
+	}
+	page.WriteString("\n\tWHERE " + where)
+	if f.Cursor != nil {
+		page.WriteString("\n\tAND " + cursorCond(*f.Cursor, key, desc, args.add))
+	}
+	page.WriteString("\n\tORDER BY " + key.expr + dir + last + ", p.product_id" + dir + "\n\tLIMIT " + strconv.Itoa(f.Limit+1))
+	return productsQuery{
+		cols:  productCols(f, key, args),
+		count: "SELECT count(*) FROM catalog.products_v AS p WHERE " + where,
+		from:  productsFrom(page.String(), "ORDER BY k.sk"+dir+last+", k.product_id"+dir),
+		args:  args.args,
+	}, nil
+}
+
+// checkProductFilter kiểm giới hạn, trạng thái, quyền xếp theo giá vốn và con trỏ; trả kiểu và chiều xếp.
+func checkProductFilter(f ProductFilter) (ProductSort, bool, error) {
 	if f.Limit < 1 || f.Limit > MaxListLimit {
-		return "", nil, fmt.Errorf("giới hạn %d: %w", f.Limit, ErrInvalidInput)
+		return "", false, fmt.Errorf("giới hạn %d: %w", f.Limit, ErrInvalidInput)
 	}
 	for _, s := range f.Status {
 		if !slices.Contains([]string{"draft", "active", "out_of_stock", "discontinued"}, s) {
-			return "", nil, fmt.Errorf("trạng thái %q: %w", s, ErrInvalidInput)
+			return "", false, fmt.Errorf("trạng thái %q: %w", s, ErrInvalidInput)
 		}
 	}
-	args := []any{f.SellerID}
-	arg := func(v any) string {
-		args = append(args, v)
-		return "$" + strconv.Itoa(len(args))
+	sort, desc := f.order()
+	if sort == SortCost && !f.SeeCost {
+		return "", false, fmt.Errorf("xếp theo giá vốn khi không được xem giá: %w", ErrInvalidInput)
 	}
-	var b strings.Builder
+	if c := f.Cursor; c != nil && (c.sort() != sort || c.Asc == desc) {
+		return "", false, fmt.Errorf("con trỏ của thứ tự khác: %w", ErrInvalidInput)
+	}
+	return sort, desc, nil
+}
+
+// warehouseCond là điều kiện phạm vi kho của bộ lọc trên cột col (rỗng khi mọi kho).
+func warehouseCond(f ProductFilter, col string, args *sqlArgs) string {
+	ids := f.WarehouseIDs
+	switch {
+	case f.WarehouseID != uuid.Nil:
+		ids = []uuid.UUID{f.WarehouseID}
+	case f.AllWarehouses:
+		return ""
+	}
+	return " AND " + col + " = ANY(" + args.add(ids) + "::uuid[])"
+}
+
+// productConds trả các điều kiện "AND …" của bộ lọc trên bí danh p (người bán $1 và chưa xóa do bên gọi đặt).
+func productConds(f ProductFilter, inCategory []uuid.UUID, args *sqlArgs) (string, error) {
+	var where strings.Builder
+	and := func(cond string) { where.WriteString("\n\tAND " + cond) }
+	switch {
+	case len(f.Status) > 0:
+		and("p.status = ANY(" + args.add(f.Status) + "::text[])")
+	case f.Stock != StockShortage:
+		and("p.status <> 'discontinued'")
+	}
+	if f.CategoryID != nil {
+		and("p.category_id = ANY(" + args.add(inCategory) + "::uuid[])")
+	}
+	if f.TagID != nil {
+		and("EXISTS (SELECT 1 FROM catalog.product_tags_v AS t WHERE t.product_id = p.product_id AND t.tag_id = " +
+			args.add(*f.TagID) + ")")
+	}
+	if f.Stock != "" {
+		cond, err := productStockCond(f, args)
+		if err != nil {
+			return "", err
+		}
+		and(cond)
+	}
+	if f.MissingImage {
+		and(missingImageCond)
+	}
+	if q := strings.TrimSpace(f.Q); q != "" {
+		folded, err := foldQuery(q)
+		if err != nil {
+			return "", err
+		}
+		and("p.product_id IN (SELECT catalog.search_products($1, " + args.add(folded) + ", " + args.add(q) + ", " +
+			strconv.Itoa(maxQMatches) + "))")
+	}
+	if code := strings.TrimSpace(f.Code); code != "" {
+		and(codeCond(code, args))
+	}
+	return where.String(), nil
+}
+
+// productStockCond: lọc tồn theo phạm vi kho (in_stock, available) hoặc ở đúng một kho (low, out, shortage).
+func productStockCond(f ProductFilter, args *sqlArgs) (string, error) {
+	if f.Stock == StockInStock || f.Stock == StockAvailable {
+		return stockSumCond(f.Stock, warehouseCond(f, "ta.warehouse_id", args))
+	}
+	if f.WarehouseID == uuid.Nil {
+		return "", fmt.Errorf("lọc tồn thiếu kho: %w", ErrInvalidInput)
+	}
+	return stockCond(f.Stock, args.add(f.WarehouseID))
+}
+
+// codeCond khớp đúng mã mẫu, SKU (lưu chữ hoa) hoặc barcode. Ba nhánh UNION để mỗi nhánh đi đúng index duy nhất.
+func codeCond(code string, args *sqlArgs) string {
+	upper := args.add(strings.ToUpper(code))
+	return `p.product_id IN (
+		SELECT cp.product_id FROM catalog.products_v AS cp WHERE cp.seller_id = $1 AND cp.code = ` + upper + `
+		UNION SELECT cs.product_id FROM catalog.variants_v AS cs WHERE cs.seller_id = $1 AND cs.sku = ` + upper + `
+		UNION SELECT cb.product_id FROM catalog.variants_v AS cb WHERE cb.seller_id = $1 AND cb.barcode = ` + args.add(code) + `)`
+}
+
+// productCols là danh sách cột của câu trang (không gồm cột tổng); hai cột cuối là giá trị xếp cho con trỏ.
+func productCols(f ProductFilter, key productKey, args *sqlArgs) string {
 	available := "NULL::bigint"
 	if f.WarehouseID != uuid.Nil {
 		available = `(SELECT coalesce(sum(a.available), 0)
 		FROM catalog.variants_v AS v
 		JOIN inventory.stock_available_v AS a ON a.variant_id = v.variant_id
-		WHERE v.seller_id = p.seller_id AND v.product_id = p.product_id AND a.warehouse_id = ` + arg(f.WarehouseID) + `)`
+		WHERE v.seller_id = k.seller_id AND v.product_id = k.product_id AND a.warehouse_id = ` + args.add(f.WarehouseID) + `)`
 	}
-	b.WriteString(`SELECT p.product_id, p.code, p.name, p.status, p.category_id, vs.n, coalesce(vs.min_price, 0), coalesce(vs.max_price, 0), ` + available + `, p.updated_at, cov.image_id, cov.file_id
-FROM catalog.products_v AS p
+	num, text := "NULL::bigint", "NULL::text"
+	switch key.cast {
+	case "bigint":
+		num = "k.sk"
+	case "text":
+		text = "k.sk"
+	}
+	return `SELECT k.product_id, k.code, k.name, k.status, k.category_id, vs.n, coalesce(vs.min_price, 0), coalesce(vs.max_price, 0), ` +
+		available + `, k.updated_at, cov.image_id, cov.file_id, ` + num + `, ` + text
+}
+
+// productsFrom ghép phần FROM: trang k rồi số biến thể, giá, ảnh bìa của từng dòng.
+func productsFrom(page, order string) string {
+	return `FROM (
+	` + page + `
+) AS k
 CROSS JOIN LATERAL (
 	SELECT count(*) AS n, min(v.price) AS min_price, max(v.price) AS max_price
 	FROM catalog.variants_v AS v
-	WHERE v.seller_id = p.seller_id AND v.product_id = p.product_id
+	WHERE v.seller_id = k.seller_id AND v.product_id = k.product_id
 ) AS vs
 LEFT JOIN LATERAL (
 	SELECT i.image_id, i.file_id
 	FROM catalog.product_images_v AS i
-	WHERE i.product_id = p.product_id
+	WHERE i.product_id = k.product_id
 	ORDER BY i.position, i.image_id
 	LIMIT 1
 ) AS cov ON true
-WHERE p.seller_id = $1 AND p.deleted_at IS NULL`)
-	switch {
-	case len(f.Status) > 0:
-		b.WriteString("\n\tAND p.status = ANY(" + arg(f.Status) + "::text[])")
-	case f.Stock != StockShortage:
-		b.WriteString("\n\tAND p.status <> 'discontinued'")
-	}
-	if f.CategoryID != nil {
-		b.WriteString("\n\tAND p.category_id = ANY(" + arg(inCategory) + "::uuid[])")
-	}
-	if f.TagID != nil {
-		b.WriteString("\n\tAND EXISTS (SELECT 1 FROM catalog.product_tags_v AS t WHERE t.product_id = p.product_id AND t.tag_id = " +
-			arg(*f.TagID) + ")")
-	}
-	if f.Stock != "" {
-		if f.WarehouseID == uuid.Nil {
-			return "", nil, fmt.Errorf("lọc tồn thiếu kho: %w", ErrInvalidInput)
-		}
-		cond, err := stockCond(f.Stock, arg(f.WarehouseID))
-		if err != nil {
-			return "", nil, err
-		}
-		b.WriteString("\n\tAND " + cond)
-	}
-	if f.MissingImage {
-		b.WriteString("\n\tAND " + missingImageCond)
-	}
-	if q := strings.TrimSpace(f.Q); q != "" {
-		folded, err := foldQuery(q)
-		if err != nil {
-			return "", nil, err
-		}
-		b.WriteString("\n\tAND p.product_id IN (SELECT catalog.search_products($1, " + arg(folded) + ", " + arg(q) + ", " +
-			strconv.Itoa(maxQMatches) + "))")
-	}
-	if f.Cursor != nil {
-		b.WriteString("\n\tAND (p.updated_at, p.product_id) < (" + arg(f.Cursor.UpdatedAt) + "::timestamptz, " +
-			arg(f.Cursor.ID) + "::uuid)")
-	}
-	b.WriteString("\nORDER BY p.updated_at DESC, p.product_id DESC\nLIMIT " + strconv.Itoa(f.Limit+1))
-	return b.String(), args, nil
+` + order
 }
 
 // foldQuery kiểm độ dài chuỗi tìm (1–100 ký tự sau khi bỏ khoảng trắng đầu cuối) và trả dạng không dấu.
