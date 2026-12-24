@@ -79,6 +79,14 @@ export type Error = {
      */
     existingId?: string;
     /**
+     * Chỉ có ở category_in_use — số sản phẩm cha chưa xóa còn gắn danh mục
+     */
+    products?: number;
+    /**
+     * Chỉ có ở category_in_use — số danh mục con đang dùng
+     */
+    children?: number;
+    /**
      * Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
      */
     candidates?: Array<AmbiguousCodeCandidate>;
@@ -2636,6 +2644,10 @@ export type Category = {
     position: Position;
     status: 'active' | 'archived';
     version: number;
+    /**
+     * Chỉ có ở listCategories — số sản phẩm cha chưa xóa gắn thẳng danh mục này (không cộng danh mục con)
+     */
+    productCount?: number;
 };
 
 export type CreateCategoryRequest = {

@@ -173,55 +173,93 @@ func TestCategory_Duplicates(t *testing.T) {
 	}
 }
 
+// productInCategory tạo mẫu Mới mã code trong danh mục category.
+func (e *catalogEnv) productInCategory(code string, category uuid.UUID) catalog.Product {
+	e.t.Helper()
+	in := dam01(e.seller)
+	in.Code = code
+	for i := range in.Variants {
+		in.Variants[i].SKU = code + in.Variants[i].SKU
+	}
+	p, err := e.create(in)
+	if err != nil {
+		e.t.Fatalf("tạo mẫu %s: %v", code, err)
+	}
+	cls, err := e.setClassification(p.ID, p.Version, catalog.Classification{CategoryID: &category})
+	if err != nil {
+		e.t.Fatalf("gán danh mục cho %s: %v", code, err)
+	}
+	p.Version = cls.Version
+	return p
+}
+
+// checkInUse: lưu trữ danh mục id bị chặn, lỗi mang đúng số mẫu và số danh mục con.
+func (e *catalogEnv) checkInUse(id uuid.UUID, products, children int) {
+	e.t.Helper()
+	_, err := e.archiveCategory(id, 1)
+	inUse, ok := errors.AsType[*catalog.CategoryInUseError](err)
+	if !ok || !errors.Is(err, catalog.ErrCategoryInUse) || inUse.Products != products || inUse.Children != children {
+		e.t.Errorf("mong CategoryInUseError{Products: %d, Children: %d}, có %#v", products, children, err)
+	}
+}
+
 func TestCategory_Archive(t *testing.T) {
 	t.Parallel()
 	e := newCatalogEnv(t)
 	vay := e.mustCategory("Váy", nil)
 	dai := e.mustCategory("Váy dài", &vay.ID)
-	in := dam01(e.seller)
-	in.Status = catalog.StatusActive
-	p, err := e.create(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.setClassification(p.ID, p.Version, catalog.Classification{CategoryID: &vay.ID}); err != nil {
-		t.Fatalf("gán danh mục: %v", err)
-	}
-	if _, err := e.archiveCategory(vay.ID, 1); !errors.Is(err, catalog.ErrCategoryInUse) {
-		t.Errorf("còn mẫu active: mong ErrCategoryInUse, có %v", err)
-	}
-	// Bỏ mẫu ra: vẫn còn danh mục con active → vẫn ErrCategoryInUse.
-	if _, err := e.setClassification(p.ID, p.Version+1, catalog.Classification{}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.archiveCategory(vay.ID, 1); !errors.Is(err, catalog.ErrCategoryInUse) {
-		t.Errorf("còn danh mục con active: mong ErrCategoryInUse, có %v", err)
-	}
-	// Mẫu nháp trong danh mục không chặn lưu trữ.
-	draft := dam01(e.seller)
-	draft.Code = "DAM02"
-	for i := range draft.Variants {
-		draft.Variants[i].SKU = "X" + draft.Variants[i].SKU
-	}
-	d, err := e.create(draft)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.setClassification(d.ID, d.Version, catalog.Classification{CategoryID: &dai.ID}); err != nil {
-		t.Fatal(err)
+	ngan := e.mustCategory("Váy ngắn", &vay.ID)
+	e.checkInUse(vay.ID, 0, 2)
+	// Một mẫu Mới cũng chặn lưu trữ.
+	p := e.productInCategory("DAM01", dai.ID)
+	e.checkInUse(dai.ID, 1, 0)
+	// Mẫu đã xóa không chặn.
+	if _, err := e.deleteProduct(p.ID, p.Version); err != nil {
+		t.Fatalf("xóa mẫu: %v", err)
 	}
 	if a, err := e.archiveCategory(dai.ID, 1); err != nil || a.Status != "archived" || a.Version != 2 {
-		t.Fatalf("lưu trữ Váy dài (chỉ có mẫu nháp): %+v, %v", a, err)
+		t.Fatalf("lưu trữ Váy dài (chỉ còn mẫu đã xóa): %+v, %v", a, err)
+	}
+	// Danh mục con đã lưu trữ không tính.
+	e.checkInUse(vay.ID, 0, 1)
+	if _, err := e.archiveCategory(ngan.ID, 1); err != nil {
+		t.Fatalf("lưu trữ Váy ngắn: %v", err)
 	}
 	if a, err := e.archiveCategory(vay.ID, 1); err != nil || a.Status != "archived" {
 		t.Fatalf("lưu trữ Váy: %+v, %v", a, err)
 	}
 	// Không gán, không thêm con vào danh mục đã lưu trữ.
-	if _, err := e.setClassification(p.ID, p.Version+2, catalog.Classification{CategoryID: &vay.ID}); !errors.Is(err, catalog.ErrNotFound) {
+	other := e.productInCategory("DAM02", e.mustCategory("Đầm", nil).ID)
+	if _, err := e.setClassification(other.ID, other.Version, catalog.Classification{CategoryID: &vay.ID}); !errors.Is(err, catalog.ErrNotFound) {
 		t.Errorf("gán danh mục đã lưu trữ: mong ErrNotFound, có %v", err)
 	}
 	if _, err := e.createCategory(catalog.CategoryInput{Name: "Con", ParentID: &vay.ID}); !errors.Is(err, catalog.ErrNotFound) {
 		t.Errorf("thêm con vào danh mục đã lưu trữ: mong ErrNotFound, có %v", err)
+	}
+}
+
+func TestCategory_ProductCount(t *testing.T) {
+	t.Parallel()
+	e := newCatalogEnv(t)
+	vay := e.mustCategory("Váy", nil)
+	dai := e.mustCategory("Váy dài", &vay.ID)
+	empty := e.mustCategory("Đầm", nil)
+	for i := range 2 {
+		e.productInCategory(fmt.Sprintf("CHA%d", i), vay.ID)
+	}
+	for i := range 3 {
+		e.productInCategory(fmt.Sprintf("CON%d", i), dai.ID)
+	}
+	gone := e.productInCategory("XOA", dai.ID)
+	if _, err := e.deleteProduct(gone.ID, gone.Version); err != nil {
+		t.Fatalf("xóa mẫu: %v", err)
+	}
+	got := map[uuid.UUID]int{}
+	for _, c := range e.listCategories() {
+		got[c.ID] = c.ProductCount
+	}
+	if got[vay.ID] != 2 || got[dai.ID] != 3 || got[empty.ID] != 0 {
+		t.Errorf("số mẫu trực tiếp: Váy %d (mong 2), Váy dài %d (mong 3), Đầm %d (mong 0)", got[vay.ID], got[dai.ID], got[empty.ID])
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -331,7 +332,9 @@ func (h *handler) ListCategories(ctx context.Context) (gen.ListCategoriesRes, er
 	}
 	out := make(gen.ListCategoriesOKApplicationJSON, 0, len(cs))
 	for _, c := range cs {
-		out = append(out, *categoryOut(c))
+		item := *categoryOut(c)
+		item.ProductCount = gen.NewOptInt32(int32(min(c.ProductCount, math.MaxInt32))) //nolint:gosec // đã chặn trên
+		out = append(out, item)
 	}
 	return &out, nil
 }
