@@ -14,17 +14,23 @@ export function carriedSearch(sp: URLSearchParams): string {
 export function useReportFilter() {
   const r = useReportPeriod();
   const period: Period = r.sp.has("ky") ? r.period : presetPeriod("7d", r.today);
-  /** Đổi một tham số của riêng màn (tab, cách xem…); "" là bỏ. */
-  const setParam = (key: string, value: string) => {
+  /** Đổi vài tham số của riêng màn một lượt; "" là bỏ. */
+  const setParams = (values: Readonly<Record<string, string>>) => {
     r.setSp(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (value === "") next.delete(key);
-        else next.set(key, value);
+        for (const [key, value] of Object.entries(values)) {
+          if (value === "") next.delete(key);
+          else next.set(key, value);
+        }
         return next;
       },
       { replace: true },
     );
+  };
+  /** Đổi một tham số của riêng màn (tab, cách xem…); "" là bỏ. */
+  const setParam = (key: string, value: string) => {
+    setParams({ [key]: value });
   };
   return {
     sp: r.sp,
@@ -41,5 +47,6 @@ export function useReportFilter() {
       r.setSp(next);
     },
     setParam,
+    setParams,
   };
 }

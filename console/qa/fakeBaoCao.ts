@@ -22,7 +22,7 @@ import {
   type StatusCol,
 } from "../src/shared/orderReport.ts";
 import type { FakeResult } from "./fakeApi.ts";
-import { inPeriod, PAGES, reportFacts, WAREHOUSE, type ReportFact } from "./fakeDon.ts";
+import { CATEGORIES, inPeriod, PAGES, reportFacts, reportGoods, WAREHOUSE, type ReportFact } from "./fakeDon.ts";
 
 const LONG_DAYS = 90;
 const RUN_MS = 3000;
@@ -213,29 +213,84 @@ function variant(i: number) {
   return { code, goods, sku: `${code}-${color}-${size}`, name: `${goods}, ${color}, ${size}` };
 }
 
+/** Một dòng hàng của báo cáo Bán chạy trước khi tính số. */
+interface Item {
+  productId: string;
+  categoryId: string;
+  sku: string;
+  productName: string;
+  color: string;
+  size: string;
+  price: number;
+  available: number;
+  thumbnail?: string;
+}
+
+const LONG_PRODUCT =
+  "Chân váy xếp ly dáng dài qua gối phối đai da bản to, vải tuyết mưa dày dặn không nhăn, hợp đi làm và dự tiệc cuối năm";
+
+/** Hàng của đơn giả (tìm được ở ô Sản phẩm) rồi thêm 7 mẫu quần, váy, đầm cho đủ nhiều trang. */
+function sellerItems(): Item[] {
+  const goods: readonly Item[] = reportGoods();
+  const names = [LONG_PRODUCT, "Quần ống rộng cạp cao", "Quần âu nữ ống đứng", "Chân váy bút chì"];
+  const dresses = ["Đầm suông cổ tròn", "Đầm xòe tay lỡ", "Đầm sơ mi thắt eo"];
+  const extra = [...names, ...dresses].flatMap((productName, p) =>
+    COLORS.slice(0, 3).flatMap((color) =>
+      SIZES.slice(0, 2).map((size): Item => {
+        const code = `EH26.${String(p).padStart(3, "0")}`;
+        const sku = `${code}-${color}-${size}`;
+        return {
+          productId: `0195f3b2-0025-7000-8000-${String(p).padStart(12, "0")}`,
+          categoryId: CATEGORIES[p < names.length ? 2 : 3]?.id ?? "",
+          sku,
+          productName,
+          color,
+          size,
+          price: 299_000 + seeded(`pr${code}`, 6) * 30_000,
+          available: seeded(`oh${sku}`, 50),
+        };
+      }),
+    ),
+  );
+  return [...goods, ...extra];
+}
+
+const productCode = (sku: string) => sku.split("-")[0] ?? "";
+
 function sellers(q: Query): PendingReports["sellers"] {
-  const n = daysOf(q).length;
-  const all = Array.from({ length: n === 0 ? 0 : 60 }, (_, i): SellerRow => {
-    const v = variant(i * 7);
-    const price = 299_000 + seeded(`pr${v.code}`, 6) * 30_000;
-    // Dòng 3 bị trả nhiều hơn bán (số âm); dòng 1 bán nhiều mà hết hàng.
-    const sold = i === 2 ? 1 : (i === 0 ? 40 : 0) + 1 + seeded(`sq${v.sku}${q.from ?? ""}`, 30);
-    const returned = i === 2 ? 4 : seeded(`rt${v.sku}`, 3);
-    const discount = seeded(`sc${v.sku}`, 10) * 10_000;
-    const net = (sold - returned) * price - discount;
+  const none = daysOf(q).length === 0 || (str(q.warehouseId) !== "" && q.warehouseId !== WAREHOUSE.id);
+  const category = str(q.categoryId);
+  const categories = CATEGORIES.filter((c) => c.id === category || c.parentId === category).map((c) => c.id);
+  const needle = str(q.q);
+  const items = (none ? [] : sellerItems()).filter(
+    (v) =>
+      (category === "" || categories.includes(v.categoryId)) &&
+      (needle === "" || v.sku === needle || v.sku.startsWith(`${needle}-`)),
+  );
+  const all = items.map((v): SellerRow & { productId: string; sku: string } => {
+    const period = `${v.sku}${q.from ?? ""}${q.to ?? ""}`;
+    // Hai ca khó: mẫu đầu bán nhiều nhất mà hết hàng; một mẫu trả nhiều hơn bán (số âm).
+    const best = v.sku === "EA27.044-XANH-S";
+    const back = v.sku === "EA27.043-BE-S";
+    const sold = back ? 1 : (best ? 60 : 0) + 1 + seeded(`sq${period}`, 30);
+    const returned = back ? 4 : Math.min(sold, seeded(`rt${period}`, 3));
+    const discount = back ? 0 : seeded(`sc${period}`, 10) * 10_000;
+    const revenue = (sold - returned) * v.price - discount;
     return {
       key: v.sku,
-      name: v.name,
+      productId: v.productId,
+      name: `${v.productName}, ${v.color}, ${v.size}`,
       sku: v.sku,
-      onHand: i === 0 ? 0 : seeded(`oh${v.sku}`, 50),
+      ...(v.thumbnail === undefined ? {} : { thumbnail: v.thumbnail }),
+      onHand: best ? 0 : v.available,
       sold,
       returned,
-      soldAmount: sold * price,
-      returnedAmount: returned * price,
+      soldAmount: sold * v.price,
+      returnedAmount: returned * v.price,
       discount,
-      revenue: net,
-      profit: Math.round(net * 0.45),
-      missingCost: i % 17 === 5 ? 1 : 0,
+      revenue,
+      profit: Math.round(revenue * 0.45),
+      missingCost: seeded(`ms${v.sku}`, 12) === 0 ? 1 : 0,
     };
   });
   const zero: SellerRow = {
@@ -251,17 +306,28 @@ function sellers(q: Query): PendingReports["sellers"] {
     profit: 0,
     missingCost: 0,
   };
-  let rows = all;
+  let rows: SellerRow[] = all;
   if (q.parent === "1") {
-    rows = [...new Set(all.map((r) => r.key.split("-")[0] ?? ""))].map((code) => {
-      const own = all.filter((r) => r.key.startsWith(`${code}-`));
-      const name = (own[0]?.name ?? "").split(",")[0] ?? "";
-      return { ...add(own, zero), key: code, sku: code, name };
+    rows = [...new Set(all.map((r) => productCode(r.sku)))].map((code) => {
+      const own = all.filter((r) => productCode(r.sku) === code);
+      const first = own[0];
+      return {
+        ...add<SellerRow>(own, zero),
+        key: code,
+        sku: code,
+        name: (first?.name ?? "").replace(/(, [^,]+){2}$/u, ""),
+        productId: first?.productId ?? "",
+        ...(first?.thumbnail === undefined ? {} : { thumbnail: first.thumbnail }),
+      };
     });
   }
   const sort = q.sort === "discount" || q.sort === "revenue" || q.sort === "profit" ? q.sort : "sold";
-  rows = [...rows].sort((a, b) => (b[sort] ?? 0) - (a[sort] ?? 0));
-  return { rows, total: add(rows, zero) };
+  const value = (r: SellerRow) => (sort === "sold" ? r.sold - r.returned : (r[sort] ?? 0));
+  const sign = q.dir === "asc" ? 1 : -1;
+  rows = [...rows].sort((a, b) => sign * (value(a) - value(b)) || a.key.localeCompare(b.key));
+  const size = Math.max(1, Number(q.size ?? "20") || 20);
+  const page = Math.max(1, Number(q.page ?? "1") || 1);
+  return { rows: rows.slice((page - 1) * size, page * size), total: add<SellerRow>(all, zero), count: rows.length };
 }
 
 function stock(q: Query): PendingReports["stock"] {

@@ -147,6 +147,42 @@ function lineOf(v: Variant, qty: number, lineDiscount: number, itemId: string, p
 
 const STAFF_ROWS = STAFF.map((name, i) => ({ id: i === 0 ? ME : id(0x30, i), name }));
 
+// Danh mục của mẫu trên: ô lọc Danh mục của báo cáo Bán chạy. Con đứng dưới cha.
+const category = (n: number, name: string, parent?: number) => ({
+  id: id(0x24, n),
+  ...(parent === undefined ? {} : { parentId: id(0x24, parent) }),
+  name,
+  slug: `danh-muc-${String(n)}`,
+  depth: parent === undefined ? 1 : 2,
+  position: n,
+  status: "active",
+  version: 1,
+});
+export const CATEGORIES = [
+  category(0, "Áo sơ mi"),
+  category(1, "Sơ mi tơ gấm, satin dáng công sở", 0),
+  category(2, "Quần, chân váy"),
+  category(3, "Đầm"),
+];
+/** Mẫu thứ g (theo GOODS) thuộc danh mục nào. */
+const GOODS_CATEGORY = [0, 0, 1, 0, 1, 0];
+const productIdOf = (vid: string) => id(0x23, Math.floor(VARIANTS.findIndex((v) => v.id === vid) / SIZES.length));
+
+/** Hàng của đơn giả cho báo cáo Bán chạy: tìm được ở ô Sản phẩm, mở được theo mã mẫu. */
+export function reportGoods() {
+  return VARIANTS.map((v, i) => ({
+    productId: productIdOf(v.id),
+    categoryId: id(0x24, GOODS_CATEGORY[Math.floor(i / SIZES.length)] ?? 0),
+    sku: v.sku,
+    productName: v.name,
+    color: v.color,
+    size: v.size,
+    price: v.price,
+    available: v.available,
+    thumbnail: IMG + (GOODS[Math.floor(i / SIZES.length)]?.[3] ?? ""),
+  }));
+}
+
 // ---- Khách
 interface Person {
   id: string;
@@ -987,6 +1023,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       return ok(counts(q));
     case "POST /gia/hang":
       return carrierMove(body);
+    case "GET /catalog/categories":
+      return ok(CATEGORIES);
     case "GET /traffic-sources":
       return ok({
         items: SOURCES.map((name, i) => ({ id: id(0x31, i), name, active: true, position: i, version: 1 })),
@@ -1035,7 +1073,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
           .slice(0, Number(q.get("limit") ?? "20"))
           .map((v) => ({
             variantId: v.id,
-            productId: id(0x23, 0),
+            productId: productIdOf(v.id),
             sku: v.sku,
             barcode: "",
             productCode: v.sku.split("-")[0],

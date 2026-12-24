@@ -10,7 +10,7 @@ import {
   type OrderReportFilter,
 } from "../src/shared/orderReport.ts";
 import { baoCaoGia } from "./fakeBaoCao.ts";
-import { donGia } from "./fakeDon.ts";
+import { CATEGORIES, donGia } from "./fakeDon.ts";
 
 const day = (back: number) => new Date(Date.now() + 7 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
 const period = { from: day(40), to: day(0) };
@@ -80,5 +80,42 @@ describe("số của báo cáo bằng danh sách đơn mở ra", () => {
     const d = get("status", { tab: "staff", basis: "created" });
     const row = d.rows.find((r) => r.key === NO_STAFF);
     expect(row).toBeDefined();
+  });
+});
+
+describe("Bán chạy: máy chủ giả sắp, lọc cả kỳ rồi mới cắt trang", () => {
+  const net = (r: { sold: number; returned: number }) => r.sold - r.returned;
+  const all = (q: Record<string, string> = {}) => get("sellers", { size: "1000", ...q });
+
+  it("Doanh thu = Tổng bán − Tổng trả − Chiết khấu ở mọi dòng và dòng Tổng", () => {
+    for (const parent of ["", "1"]) {
+      const d = all({ parent });
+      for (const r of [...d.rows, d.total]) expect(r.revenue).toBe(r.soldAmount - r.returnedAmount - r.discount);
+      expect(d.total.revenue).toBe(d.rows.reduce((n, r) => n + r.revenue, 0));
+    }
+  });
+
+  it("trang 2 nối tiếp trang 1, dòng Tổng không đổi", () => {
+    for (const sort of ["sold", "discount", "revenue", "profit"]) {
+      const whole = all({ sort, dir: "asc" });
+      const pages = [1, 2, 3].map((p) => get("sellers", { sort, dir: "asc", size: "20", page: String(p) }));
+      expect(whole.count).toBeGreaterThan(20);
+      expect(pages.flatMap((p) => p.rows).map((r) => r.key)).toEqual(whole.rows.slice(0, 60).map((r) => r.key));
+      expect(pages[1]?.total).toEqual(whole.total);
+    }
+    expect(net(all().rows[0] ?? { sold: 0, returned: 0 })).toBeGreaterThan(0);
+    expect(net(all({ dir: "asc" }).rows[0] ?? { sold: 0, returned: 0 })).toBeLessThan(0);
+    expect(all().rows[0]?.onHand).toBe(0);
+  });
+
+  it("mọi ô lọc đều đổi số", () => {
+    const d = all();
+    const first = d.rows[0];
+    expect(all({ q: first?.sku ?? "" }).rows.map((r) => r.sku)).toEqual([first?.sku]);
+    expect(all({ categoryId: CATEGORIES[0]?.id ?? "" }).count).toBeGreaterThan(0);
+    expect(all({ categoryId: CATEGORIES[0]?.id ?? "" }).count).toBeLessThan(d.count);
+    expect(all({ parent: "1" }).count).toBeLessThan(d.count);
+    expect(all({ warehouseId: "kho-khac" }).count).toBe(0);
+    expect(all({ to: day(1) }).total.sold).not.toBe(d.total.sold);
   });
 });

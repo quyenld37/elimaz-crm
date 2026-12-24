@@ -2,7 +2,7 @@
 // khi cuộn ngang; nhóm cột; mở một dòng ra dòng con. Cuộn trong khung của nó, không cuộn cả trang.
 import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,7 +15,16 @@ export interface TableColumn<R, Id extends string = string> extends ColumnSpec<I
   /** Các cột liền nhau cùng `group` đứng dưới một tiêu đề nhóm. */
   group?: string;
   align?: "right";
+  /** Bấm tiêu đề cột để sắp xếp (bảng phải có `sort`). */
+  sortable?: boolean;
   cell: (row: R) => ReactNode;
+}
+
+/** Cột đang sắp và việc bấm tiêu đề; thứ tự dòng do nơi gọi lo (máy chủ). */
+export interface TableSort<Id extends string = string> {
+  by: Id;
+  dir: "asc" | "desc";
+  onSort: (id: Id) => void;
 }
 
 /** Dòng đứng yên đầu bảng; ô nào không khai thì để trống. */
@@ -60,6 +69,8 @@ export function ReportTable<R, Id extends string>({
   rowKey,
   summary = [],
   subRows,
+  sort,
+  footer,
 }: {
   /** Kết quả useReportColumns(khóa lưu, specs). */
   c: Columns<Id>;
@@ -69,6 +80,9 @@ export function ReportTable<R, Id extends string>({
   summary?: readonly SummaryRow<Id>[];
   /** Dòng con của một dòng; rỗng thì dòng đó không mở được. */
   subRows?: (row: R) => readonly R[];
+  sort?: TableSort<Id>;
+  /** Dưới bảng, trong cùng thẻ: phân trang. */
+  footer?: ReactNode;
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const { measure, shown, total } = c;
@@ -93,10 +107,36 @@ export function ReportTable<R, Id extends string>({
   }
   const grouped = runs.some((r) => r.group !== undefined);
 
+  const sortHead = (col: Col, s: TableSort<Id>) => {
+    const active = s.by === col.id;
+    const Icon = !active ? ArrowUpDown : s.dir === "asc" ? ArrowUp : ArrowDown;
+    return (
+      <Button
+        variant="ghost"
+        className={cn(
+          "-mx-2 h-8 gap-1 px-2 text-small font-semibold text-foreground-mid max-md:h-9",
+          active && "text-foreground",
+        )}
+        onClick={() => {
+          s.onSort(col.id);
+        }}
+      >
+        {col.spec.head ?? col.label}
+        <Icon className={cn("size-3.5", !active && "text-muted-foreground")} aria-hidden />
+      </Button>
+    );
+  };
+  const ariaSort = (col: Col) => {
+    if (sort === undefined || col.spec.sortable !== true) return undefined;
+    if (sort.by !== col.id) return "none";
+    return sort.dir === "asc" ? "ascending" : "descending";
+  };
+
   const head = (col: Col, rowSpan?: number) => (
     <TableHead
       key={col.id}
       rowSpan={rowSpan}
+      aria-sort={ariaSort(col)}
       className={cn(
         CELL,
         "h-10 text-small font-semibold whitespace-normal text-foreground-mid",
@@ -105,7 +145,7 @@ export function ReportTable<R, Id extends string>({
       )}
       style={col.style}
     >
-      {col.spec.head ?? col.label}
+      {sort !== undefined && col.spec.sortable === true ? sortHead(col, sort) : (col.spec.head ?? col.label)}
     </TableHead>
   );
 
@@ -205,6 +245,7 @@ export function ReportTable<R, Id extends string>({
           <TableBody>{rows.map((row) => line(row, 0))}</TableBody>
         </Table>
       </div>
+      {footer}
     </Card>
   );
 }

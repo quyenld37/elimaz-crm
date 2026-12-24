@@ -57,6 +57,8 @@ export interface SourceReport {
 export interface SellerRow {
   key: string;
   name: string;
+  /** Mã mẫu, để mở chi tiết; dòng Tổng không có. */
+  productId?: string;
   sku?: string;
   thumbnail?: string;
   onHand?: number;
@@ -70,8 +72,11 @@ export interface SellerRow {
   missingCost?: number;
 }
 export interface SellersReport {
+  /** Một trang, đã sắp xếp cả kỳ. */
   rows: SellerRow[];
+  /** Tổng cả kỳ, mọi trang. */
   total: SellerRow;
+  count: number;
 }
 
 export interface StockRow {
@@ -100,7 +105,7 @@ export interface PendingReports {
   revenue: RevenueReport; // from, to, warehouseId, group = day | month
   status: StatusReport; // from, to, warehouseId, tab = StatusTab, basis = DateBasis, group = day | month (tab time)
   sources: SourceReport; // from, to, warehouseId, basis, channel, sourceId, pageId
-  sellers: SellersReport; // from, to, warehouseId, parent = 1, sort = sold | discount | revenue | profit
+  sellers: SellersReport; // from, to, warehouseId, parent = 1, categoryId, q, sort = sold | discount | revenue | profit, dir, page, size
   stock: StockReport; // warehouseId, page, q
 }
 

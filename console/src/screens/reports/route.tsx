@@ -4,15 +4,12 @@ import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { MovedTo, ReportIndex, ReportPending } from "./ReportIndex";
 import { RevenueReport } from "./revenue/RevenueReport";
+import { SellersReport } from "./sellers/SellersReport";
 import { SourceReport } from "./source/SourceReport";
 import { StatusReport } from "./status/StatusReport";
 
 const SALES = { group: "Báo cáo", permission: "report.sales.read", hidden: true } as const;
 const STOCK = { group: "Báo cáo", permission: "report.inventory.read", hidden: true } as const;
-
-function report(path: string, label: string, order: number): ScreenRoute {
-  return { ...SALES, path, label, order, element: <ReportPending title={label} /> };
-}
 
 /** Đường cũ của màn trước, còn trong đường link đã lưu. */
 function moved(path: string, to: string, order: number): ScreenRoute {
@@ -29,7 +26,7 @@ const REPORTS: readonly ScreenRoute[] = [
     order: 23,
     element: <SourceReport />,
   },
-  report("/bao-cao/ban-chay", "Sản phẩm bán chạy", 40),
+  { ...SALES, path: "/bao-cao/ban-chay", label: "Sản phẩm bán chạy", order: 40, element: <SellersReport /> },
   {
     ...STOCK,
     path: "/bao-cao/ton-kho",
