@@ -39,7 +39,8 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(str) : []);
 let fail: { loi?: string; sau?: boolean } = {};
 const log: { call: string; key: string }[] = [];
 const replies = new Map<string, FormReply>();
-let seq = 0;
+// Bắt đầu cao hơn số dòng có sẵn (0 đến 154): mã của sản phẩm mới không trùng sản phẩm cũ.
+let seq = 1000;
 const newId = (kind: number) => id(kind, ++seq);
 
 const TAGS = ["Hàng mới", "Bán chạy", "Hè 2027"].map((name, i) => ({ id: id(0x82, i), code: `n${String(i)}`, name }));
@@ -196,6 +197,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       version: 1,
       ...(isObj(b.measureCm) ? { measureCm: b.measureCm } : {}),
       images: [],
+      moves: [],
       variants: list(b.variants).map(newVariant),
     };
     PRODUCTS.unshift(p);
@@ -313,8 +315,18 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       d.doc.status = "posted";
       const at = WAREHOUSES.findIndex((w) => w.id === d.doc.warehouseId);
       for (const l of d.lines) {
-        const v = PRODUCTS.flatMap((p) => p.variants).find((x) => x.id === l.variantId);
+        const p = PRODUCTS.find((x) => x.variants.some((y) => y.id === l.variantId));
+        const v = p?.variants.find((x) => x.id === l.variantId);
         if (v === undefined || at < 0) continue;
+        p?.moves?.push({
+          at: new Date().toISOString(),
+          code: str(d.doc.code),
+          warehouseId: str(d.doc.warehouseId),
+          variantId: v.id,
+          quantity: Number(l.quantity),
+          ...(typeof l.unitCost === "number" ? { unitPrice: l.unitCost } : {}),
+          note: str(d.doc.note),
+        });
         v.at = v.at.map((s, i) => (i === at ? stockOf(s.onHand + Number(l.quantity)) : s));
         if (typeof l.unitCost === "number") v.avgCost = l.unitCost;
       }

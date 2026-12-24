@@ -45,6 +45,7 @@ import type { FormImage } from "./saveSteps";
 import { useUploads } from "./useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
 import type { Choice } from "./ValuePicker";
+import { useLeaveBlock } from "./useLeaveBlock";
 
 interface Loaded {
   product: EditProduct;
@@ -91,6 +92,7 @@ export function ProductForm({
   const close = () => {
     if (!busy.current) leave.guard(onClose);
   };
+  useLeaveBlock(leave);
   const title = id === undefined ? "Thêm sản phẩm" : "Sửa sản phẩm";
   const ready = loaded && (id === undefined || data.data !== undefined);
   return (

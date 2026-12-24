@@ -104,6 +104,15 @@ export interface Variant {
   /** Tồn theo từng kho, cùng thứ tự WAREHOUSES. */
   at: readonly Stock[];
 }
+interface PostedMove {
+  at: string;
+  code: string;
+  warehouseId: string;
+  variantId: string;
+  quantity: number;
+  unitPrice?: number;
+  note: string;
+}
 export interface Product {
   id: string;
   code: string;
@@ -117,6 +126,8 @@ export interface Product {
   tagIds?: string[];
   attributeValueIds?: string[];
   images?: { id: string; fileId: string; color?: string; url: string }[];
+  /** Sản phẩm vừa thêm trên màn: đúng các dòng nhập đã ghi sổ, không bịa thêm. */
+  moves?: PostedMove[];
   variants: Variant[];
 }
 
@@ -354,7 +365,26 @@ function moves(q: URLSearchParams): Obj {
   const p = PRODUCTS.find((x) => x.id === q.get("productId"));
   const sources = ["supplier", "delivery", "delivery", "stocktake", "other"] as const;
   const variants = (p?.variants ?? []).filter((v) => q.get("variantId") === null || v.id === q.get("variantId"));
-  const all = variants.flatMap((v, i) =>
+  const posted = (p?.moves ?? []).flatMap((m, n) => {
+    const v = variants.find((x) => x.id === m.variantId);
+    if (v === undefined) return [];
+    const { unitPrice, ...move } = m;
+    return {
+      ...move,
+      id: `${v.id}:${String(n)}`,
+      warehouseName: WAREHOUSES.find((w) => w.id === m.warehouseId)?.name ?? "",
+      direction: "in",
+      source: "supplier",
+      sku: v.sku,
+      productName: p?.name ?? "",
+      color: v.color,
+      size: v.size,
+      ...(unitPrice === undefined || view.gia === false ? {} : { unitPrice, total: unitPrice * m.quantity }),
+      createdByName: "Quyên",
+      moveKey: `doc:${m.code}`,
+    };
+  });
+  const made = (p?.moves === undefined ? variants : []).flatMap((v, i) =>
     Array.from({ length: p?.status === "draft" && i > 0 ? 0 : 3 + (i % 3) }, (_, n) => {
       const source = sources[(i + n) % sources.length] ?? "other";
       const direction = source === "supplier" || (source === "stocktake" && i % 2 === 0) ? "in" : "out";
@@ -385,6 +415,7 @@ function moves(q: URLSearchParams): Obj {
       };
     }),
   );
+  const all = [...posted, ...made];
   all.sort((a, b) => b.at.localeCompare(a.at));
   const from = Number(q.get("cursor") ?? "0");
   const end = from + Number(q.get("limit") ?? "50");

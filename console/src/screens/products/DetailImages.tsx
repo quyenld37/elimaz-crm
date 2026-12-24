@@ -10,10 +10,16 @@ type Image = EditProduct["images"][number];
 /** Bản rộng nhất, để xem lớn. */
 const largeSrc = (i: Image) => [...(i.variants ?? [])].sort((a, b) => b.width - a.width).at(0)?.url;
 
-export function DetailImages({ product }: { product: EditProduct }) {
+export function DetailImages({ product, canManage }: { product: EditProduct; canManage: boolean }) {
   const [open, setOpen] = useState<Image | null>(null);
   if (product.images.length === 0) {
-    return <EmptyBlock icon={ImageOff} title="Sản phẩm chưa có ảnh" text="Bấm Sửa để tải ảnh lên." />;
+    return (
+      <EmptyBlock
+        icon={ImageOff}
+        title="Sản phẩm chưa có ảnh"
+        {...(canManage ? { text: "Bấm Sửa để tải ảnh lên." } : {})}
+      />
+    );
   }
   const colors = [...new Set(product.images.map((i) => i.color ?? ""))].sort(
     (a, b) => Number(a !== "") - Number(b !== ""),

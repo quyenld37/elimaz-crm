@@ -42,8 +42,12 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       return;
     }
     if (pathname === "/api/v1/stream") {
-      // Kênh realtime: mở rồi để im (không có báo hiệu nào), màn tự làm mới theo lịch.
+      // Kênh realtime: không có báo hiệu nào, chỉ nhịp tim 20 s như máy chủ (im 60 s thì màn báo "Mất kết nối").
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      const beat = setInterval(() => res.write(": nhip-tim\n\n"), 20_000);
+      res.on("close", () => {
+        clearInterval(beat);
+      });
       return;
     }
     const image = /^\/api\/v1\/gia\/san-pham\/anh\/([^/]+)$/u.exec(pathname)?.[1];

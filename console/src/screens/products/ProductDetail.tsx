@@ -163,7 +163,7 @@ export function ProductDetail(p: ProductDetailProps) {
           ) : tab === "kho" ? (
             <DetailStock product={data} variantId={p.variantId} onVariant={p.onVariant} />
           ) : tab === "anh" ? (
-            <DetailImages product={data} />
+            <DetailImages product={data} canManage={canManage} />
           ) : (
             <DetailMoves product={data} variantId={p.variantId} onVariant={p.onVariant} />
           )}

@@ -1,6 +1,8 @@
 // Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
 // Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
+import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
+
 type Obj = Record<string, unknown>;
 
 const HOUR = 3_600_000;
@@ -99,7 +101,9 @@ interface Variant {
   size: string;
   price: number;
   available: number;
-  thumbnail: Obj;
+  /** Vắng: bán được. */
+  sellable?: boolean;
+  thumbnail: Obj | undefined;
 }
 const VARIANTS: Variant[] = GOODS.flatMap(([name, sku, price, file], g) =>
   SIZES.map((size, z) => ({
@@ -117,7 +121,31 @@ const VARIANTS: Variant[] = GOODS.flatMap(([name, sku, price, file], g) =>
     },
   })),
 );
-const variantOf = (vid: string) => VARIANTS.find((v) => v.id === vid);
+/** Hàng của màn Sản phẩm (vừa thêm, vừa sửa cũng có), để lên đơn được. Giữ hàng cho đơn thì tăng Tạm giữ ở kho đầu. */
+const catalogVariants = (): Variant[] =>
+  PRODUCTS.flatMap((p) =>
+    p.variants.map((v) => ({
+      id: v.id,
+      sku: v.sku,
+      name: p.name,
+      color: v.color,
+      size: v.size,
+      price: v.price,
+      get available() {
+        return sum(v.at.map((s) => s.available));
+      },
+      set available(n: number) {
+        const change = this.available - n;
+        v.at = v.at.map((s, i) => (i === 0 ? stockOf(s.onHand, s.inTransit, s.held + change, s.damaged) : s));
+      },
+      sellable: (p.status === "draft" || p.status === "active") && v.status === "active",
+      thumbnail:
+        p.photo === undefined || p.photo === ""
+          ? undefined
+          : { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] },
+    })),
+  );
+const variantOf = (vid: string) => VARIANTS.find((v) => v.id === vid) ?? catalogVariants().find((v) => v.id === vid);
 const fullName = (v: Variant) => `${v.name} - ${v.color} - ${v.size}`;
 
 function lineOf(v: Variant, qty: number, lineDiscount: number, itemId: string, position: number, price = v.price): Obj {
@@ -951,7 +979,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
     case "GET /catalog/variants/search": {
       const words = fold(q.get("q") ?? "").split(/\s+/u);
       return ok(
-        VARIANTS.filter((v) => words.every((w) => fold(`${v.sku} ${fullName(v)}`).includes(w)))
+        [...VARIANTS, ...catalogVariants()]
+          .filter((v) => words.every((w) => fold(`${v.sku} ${fullName(v)}`).includes(w)))
           .slice(0, Number(q.get("limit") ?? "20"))
           .map((v) => ({
             variantId: v.id,
@@ -963,7 +992,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
             color: v.color,
             size: v.size,
             price: v.price,
-            sellable: true,
+            sellable: v.sellable !== false,
             thumbnail: v.thumbnail,
             available: v.available,
           })),

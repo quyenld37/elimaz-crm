@@ -390,7 +390,13 @@ export function FormVariants({
             {draft.rows.map((r) => (
               <TableRow key={r.key}>
                 {columns.map((c) => (
-                  <TableCell key={c.id} className="px-1.5 py-1.5 align-top whitespace-normal">
+                  <TableCell
+                    key={c.id}
+                    className={cn(
+                      "px-1.5 py-1.5 whitespace-normal",
+                      ["photo", "color", "size"].includes(c.id) ? "align-middle" : "align-top",
+                    )}
+                  >
                     {c.cell(r)}
                   </TableCell>
                 ))}

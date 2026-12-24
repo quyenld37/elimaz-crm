@@ -309,7 +309,7 @@ export function ProductList() {
           }}
         />
       )}
-      {(f.adding || f.editing !== "") && (
+      {can("catalog.manage") && (f.adding || f.editing !== "") && (
         <ProductForm
           key={`${f.editing}:${String(round)}`}
           {...(f.editing === "" ? {} : { id: f.editing })}
