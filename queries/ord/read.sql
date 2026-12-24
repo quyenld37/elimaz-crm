@@ -26,7 +26,11 @@ WHERE seller_id = @seller_id AND id = @id;
 
 -- name: OrderListExtras :many
 -- Địa chỉ giao và ghi chú gửi hãng của các đơn ids của người bán, cho dòng danh sách đơn (một câu cho cả trang; đơn đã
--- xóa không có).
-SELECT id, ship_address, carrier_note
-FROM ord.orders
-WHERE seller_id = @seller_id AND id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
+-- xóa không có). Tên tỉnh, xã tra theo mã trong danh mục công bố customer.admin_units_v (rỗng khi đơn không có mã hay
+-- mã không còn trong danh mục).
+SELECT o.id, o.ship_address, o.carrier_note,
+       coalesce(p.name, '')::text AS province_name, coalesce(w.name, '')::text AS ward_name
+FROM ord.orders AS o
+LEFT JOIN customer.admin_units_v AS p ON p.code = o.ship_address ->> 'provinceCode'
+LEFT JOIN customer.admin_units_v AS w ON w.code = o.ship_address ->> 'wardCode'
+WHERE o.seller_id = @seller_id AND o.id = ANY(@ids::uuid[]) AND o.deleted_at IS NULL;

@@ -12,10 +12,12 @@ import (
 )
 
 // ListExtra là phần của dòng danh sách đơn mà view công bố không có: địa chỉ giao (có SĐT, địa chỉ: chỉ đưa vào thân
-// trả về, không vào log hay audit) và ghi chú gửi hãng.
+// trả về, không vào log hay audit) kèm tên tỉnh, xã theo danh mục (rỗng khi không có mã hay mã không còn trong danh
+// mục), và ghi chú gửi hãng.
 type ListExtra struct {
-	ShipAddress ShipAddress
-	CarrierNote string
+	ShipAddress            ShipAddress
+	ProvinceName, WardName string
+	CarrierNote            string
 }
 
 // ListExtras trả ListExtra của các đơn ids của người bán sellerID, một câu cho cả trang (đơn của người bán, tenant
@@ -30,7 +32,7 @@ func ListExtras(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.U
 		return nil, fmt.Errorf("đọc địa chỉ giao của các đơn: %w", err)
 	}
 	for _, r := range rows {
-		x := ListExtra{CarrierNote: r.CarrierNote}
+		x := ListExtra{CarrierNote: r.CarrierNote, ProvinceName: r.ProvinceName, WardName: r.WardName}
 		if err := json.Unmarshal(r.ShipAddress, &x.ShipAddress); err != nil {
 			return nil, fmt.Errorf("đọc địa chỉ giao của đơn: %w", err)
 		}

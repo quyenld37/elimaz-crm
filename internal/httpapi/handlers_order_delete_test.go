@@ -73,6 +73,7 @@ func TestOrderAPI_Delete(t *testing.T) {
 	addr, _ := it["shipAddress"].(map[string]any)
 	if it["id"] != o["id"] || it["orderCode"] != o["code"] || it["label"] != "confirmed" || it["deletedAt"] == nil ||
 		by["id"] == nil || it["customerName"] == "" || addr["name"] == nil || addr["phone"] == nil ||
+		addr["provinceName"] != "Thành phố Thử Một" || addr["wardName"] != "Phường Bến Thử" ||
 		it["cancelKind"] != nil || it["cancelReason"] != nil {
 		t.Errorf("dòng lịch sử sửa xóa: %v", it)
 	}

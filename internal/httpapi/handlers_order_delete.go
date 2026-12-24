@@ -86,10 +86,7 @@ func (h *handler) ListDeletedOrders(ctx context.Context, params gen.ListDeletedO
 func deletedOrderOut(r order.DeletedOrderRow, names map[uuid.UUID]string) gen.DeletedOrder {
 	item := gen.DeletedOrder{
 		ID: r.ID, OrderCode: r.Code, DeletedAt: r.DeletedAt, CustomerName: r.CustomerName, Label: gen.OrderLabel(r.Label),
-		ShipAddress: gen.NewOptAddress(gen.Address{
-			Name: r.ShipAddress.Name, Phone: string(r.ShipAddress.Phone), Line: string(r.ShipAddress.Line),
-			ProvinceCode: nonEmpty(r.ShipAddress.ProvinceCode), WardCode: nonEmpty(r.ShipAddress.WardCode),
-		}),
+		ShipAddress: gen.NewOptAddress(shipAddressOut(r.ShipAddress, r.ProvinceName, r.WardName)),
 	}
 	if r.DeletedBy != nil {
 		item.DeletedBy = gen.NewOptActor(gen.Actor{ID: *r.DeletedBy, Name: names[*r.DeletedBy]})

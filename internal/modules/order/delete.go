@@ -45,9 +45,11 @@ type DeletedOrderRow struct {
 	DeletedBy    *uuid.UUID
 	CustomerName string
 	ShipAddress  ShipAddress
-	Label        string
-	CancelKind   string
-	CancelReason string
+	// ProvinceName, WardName là tên tỉnh, xã của địa chỉ giao theo danh mục (rỗng khi không tra được).
+	ProvinceName, WardName string
+	Label                  string
+	CancelKind             string
+	CancelReason           string
 }
 
 // Delete xóa mềm đơn id của người bán sellerID ở version, trong tx của bên gọi (không khôi phục được; đơn rời mọi danh
@@ -181,6 +183,7 @@ func ListDeleted(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, after Curso
 		row := DeletedOrderRow{
 			ID: r.ID, Code: r.Code, DeletedAt: r.DeletedAt.Time, DeletedBy: uuidPtr(r.DeletedBy), CustomerName: r.CustomerName,
 			Label: r.DeletedLabel.String, CancelKind: r.DeletedCancelKind.String, CancelReason: r.CancelReason,
+			ProvinceName: r.ProvinceName, WardName: r.WardName,
 		}
 		if err := json.Unmarshal(r.ShipAddress, &row.ShipAddress); err != nil {
 			return nil, Cursor{}, fmt.Errorf("đọc địa chỉ giao của đơn đã xóa: %w", err)

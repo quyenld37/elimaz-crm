@@ -16,10 +16,13 @@ import (
 const listDeletedOrders = `-- name: ListDeletedOrders :many
 SELECT o.id, o.code, o.deleted_at, o.deleted_by, o.deleted_label, o.deleted_cancel_kind,
        (CASE WHEN o.deleted_label = 'cancelled' THEN COALESCE(o.cancel_reason, '') ELSE '' END)::text AS cancel_reason,
-       o.ship_address, r.full_name AS customer_name
+       o.ship_address, r.full_name AS customer_name,
+       coalesce(p.name, '')::text AS province_name, coalesce(w.name, '')::text AS ward_name
 FROM ord.orders AS o
 JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS r ON r.id = c.root_id
+LEFT JOIN customer.admin_units_v AS p ON p.code = o.ship_address ->> 'provinceCode'
+LEFT JOIN customer.admin_units_v AS w ON w.code = o.ship_address ->> 'wardCode'
 WHERE o.seller_id = $1 AND o.deleted_at IS NOT NULL
   AND (NOT $2::boolean OR (o.deleted_at, o.id) < ($3::timestamptz, $4::uuid))
 ORDER BY o.deleted_at DESC, o.id DESC
@@ -44,10 +47,13 @@ type ListDeletedOrdersRow struct {
 	CancelReason      string
 	ShipAddress       []byte
 	CustomerName      string
+	ProvinceName      string
+	WardName          string
 }
 
 // Đơn đã xóa của người bán, mới xóa trước (keyset deleted_at, id; chỉ mục orders_deleted). Tên khách là tên hồ sơ
-// gốc như danh sách đơn; lý do hủy chỉ của đơn đã hủy sẵn trước khi xóa (đơn xóa lúc còn sống có lý do deleted).
+// gốc như danh sách đơn; lý do hủy chỉ của đơn đã hủy sẵn trước khi xóa (đơn xóa lúc còn sống có lý do deleted). Tên
+// tỉnh, xã tra theo mã trong customer.admin_units_v (rỗng khi không có mã hay mã không còn trong danh mục).
 func (q *Queries) ListDeletedOrders(ctx context.Context, arg ListDeletedOrdersParams) ([]ListDeletedOrdersRow, error) {
 	rows, err := q.db.Query(ctx, listDeletedOrders,
 		arg.SellerID,
@@ -73,6 +79,8 @@ func (q *Queries) ListDeletedOrders(ctx context.Context, arg ListDeletedOrdersPa
 			&i.CancelReason,
 			&i.ShipAddress,
 			&i.CustomerName,
+			&i.ProvinceName,
+			&i.WardName,
 		); err != nil {
 			return nil, err
 		}

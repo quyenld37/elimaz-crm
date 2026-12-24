@@ -346,13 +346,24 @@ func TestOrderAPI_ListLines(t *testing.T) {
 	}
 	addr, _ := it["shipAddress"].(map[string]any)
 	if it["discountTotal"] != float64(20000) || it["discountTotal"] != o["discountTotal"] || addr["name"] != "Chị Lan" ||
-		addr["line"] != "12 Lê Lợi" || addr["provinceCode"] != "T01" || it["carrierNote"] != "Gọi trước khi giao" ||
+		addr["line"] != "12 Lê Lợi" || addr["provinceCode"] != "T01" || addr["provinceName"] != "Thành phố Thử Một" ||
+		addr["wardCode"] != "T01001" || addr["wardName"] != "Phường Bến Thử" || it["carrierNote"] != "Gọi trước khi giao" ||
 		it["labelBefore"] != nil {
 		t.Errorf("dòng danh sách: discountTotal %v, shipAddress %v, carrierNote %v, labelBefore %v", it["discountTotal"],
 			it["shipAddress"], it["carrierNote"], it["labelBefore"])
 	}
 	if x := e.listItemOf(other["id"]); x["carrierNote"] != nil || x["discountTotal"] != float64(0) {
 		t.Errorf("đơn không ghi chú, không giảm: carrierNote %v, discountTotal %v", x["carrierNote"], x["discountTotal"])
+	}
+	// Mã xã không còn trong danh mục: vẫn trả mã, không có wardName; tên tỉnh vẫn tra được.
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE ord.orders SET ship_address = jsonb_set(ship_address, '{wardCode}', '"KHONGCO"')
+			WHERE id = $1`, other["id"])
+		return err //nolint:wrapcheck // test
+	})
+	if a, _ := e.listItemOf(other["id"])["shipAddress"].(map[string]any); a["wardCode"] != "KHONGCO" || a["wardName"] != nil ||
+		a["provinceName"] != "Thành phố Thử Một" {
+		t.Errorf("mã xã lạ: %v, mong có wardCode, không wardName, còn provinceName", a)
 	}
 
 	byVariant := mustOK(t, "lọc variantId", e.get(orderViewer, fmt.Sprintf("/api/v1/orders?variantId=%s", v1)), http.StatusOK)

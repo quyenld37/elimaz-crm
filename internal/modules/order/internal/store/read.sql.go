@@ -130,9 +130,12 @@ func (q *Queries) OrderExists(ctx context.Context, arg OrderExistsParams) (bool,
 }
 
 const orderListExtras = `-- name: OrderListExtras :many
-SELECT id, ship_address, carrier_note
-FROM ord.orders
-WHERE seller_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL
+SELECT o.id, o.ship_address, o.carrier_note,
+       coalesce(p.name, '')::text AS province_name, coalesce(w.name, '')::text AS ward_name
+FROM ord.orders AS o
+LEFT JOIN customer.admin_units_v AS p ON p.code = o.ship_address ->> 'provinceCode'
+LEFT JOIN customer.admin_units_v AS w ON w.code = o.ship_address ->> 'wardCode'
+WHERE o.seller_id = $1 AND o.id = ANY($2::uuid[]) AND o.deleted_at IS NULL
 `
 
 type OrderListExtrasParams struct {
@@ -141,13 +144,16 @@ type OrderListExtrasParams struct {
 }
 
 type OrderListExtrasRow struct {
-	ID          uuid.UUID
-	ShipAddress []byte
-	CarrierNote string
+	ID           uuid.UUID
+	ShipAddress  []byte
+	CarrierNote  string
+	ProvinceName string
+	WardName     string
 }
 
 // Địa chỉ giao và ghi chú gửi hãng của các đơn ids của người bán, cho dòng danh sách đơn (một câu cho cả trang; đơn đã
-// xóa không có).
+// xóa không có). Tên tỉnh, xã tra theo mã trong danh mục công bố customer.admin_units_v (rỗng khi đơn không có mã hay
+// mã không còn trong danh mục).
 func (q *Queries) OrderListExtras(ctx context.Context, arg OrderListExtrasParams) ([]OrderListExtrasRow, error) {
 	rows, err := q.db.Query(ctx, orderListExtras, arg.SellerID, arg.Ids)
 	if err != nil {
@@ -157,7 +163,13 @@ func (q *Queries) OrderListExtras(ctx context.Context, arg OrderListExtrasParams
 	items := []OrderListExtrasRow{}
 	for rows.Next() {
 		var i OrderListExtrasRow
-		if err := rows.Scan(&i.ID, &i.ShipAddress, &i.CarrierNote); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ShipAddress,
+			&i.CarrierNote,
+			&i.ProvinceName,
+			&i.WardName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

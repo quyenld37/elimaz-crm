@@ -78,7 +78,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 	for _, r := range rows {
 		item := orderPageItemOut(r, names, lines[r.ID])
 		if x, ok := extras[r.ID]; ok {
-			item.ShipAddress = gen.NewOptAddress(shipAddressOut(x.ShipAddress))
+			item.ShipAddress = gen.NewOptAddress(shipAddressOut(x.ShipAddress, x.ProvinceName, x.WardName))
 			item.CarrierNote = nonEmpty(x.CarrierNote)
 		}
 		item.CustomerOftenReturns = gen.NewOptBool(customer.RiskOfCounts(r.CustomerDelivered, r.CustomerReturned, rr) == customer.RiskHigh)
@@ -91,10 +91,11 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 }
 
 // shipAddressOut là địa chỉ giao của đơn trong thân trả về (có SĐT, địa chỉ: không ghi log).
-func shipAddressOut(a order.ShipAddress) gen.Address {
+func shipAddressOut(a order.ShipAddress, provinceName, wardName string) gen.Address {
 	return gen.Address{
 		Name: a.Name, Phone: string(a.Phone), Line: string(a.Line),
-		ProvinceCode: nonEmpty(a.ProvinceCode), WardCode: nonEmpty(a.WardCode),
+		ProvinceCode: nonEmpty(a.ProvinceCode), ProvinceName: nonEmpty(provinceName),
+		WardCode: nonEmpty(a.WardCode), WardName: nonEmpty(wardName),
 	}
 }
 
