@@ -21,13 +21,9 @@ import (
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CancelOrder(ctx context.Context, req *gen.CancelOrderRequest, params gen.CancelOrderParams) (gen.CancelOrderRes, error) {
 	note, kind := req.Note.Or(""), string(req.Kind.Or(""))
-	out, err := h.orderWriteAsDefaultSeller(ctx, http.StatusOK, isOrderCancelRefusal, "hủy đơn", func(tx pgx.Tx,
-		w order.Writer, u identity.AuthUser, seller uuid.UUID, a order.Actor,
+	out, err := h.orderWriteWithBefore(ctx, http.StatusOK, "hủy đơn", params.ID, func(tx pgx.Tx, w order.Writer,
+		u identity.AuthUser, a order.Actor, before order.Order, seller uuid.UUID,
 	) (any, error) {
-		before, err := order.Get(ctx, tx, seller, params.ID)
-		if err != nil {
-			return nil, err //nolint:wrapcheck // sentinel của order
-		}
 		o, err := w.Cancel(ctx, tx, seller, params.ID, req.Version, kind, string(req.Reason), note, a, h.now().UTC())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order

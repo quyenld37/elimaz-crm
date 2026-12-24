@@ -47,15 +47,20 @@ func TestCancel_Parallel50SameVersion(t *testing.T) {
 	if ok != 1 {
 		t.Errorf("%d lần hủy được, mong 1", ok)
 	}
-	if n := e.count(`SELECT count(*) FROM ord.order_status_history WHERE order_id = $1 AND to_status = 'cancelled'`,
-		o.ID); n != 1 {
-		t.Errorf("%d dòng lịch sử sang cancelled", n)
-	}
-	if n := e.usedCount(cid); n != 0 {
-		t.Errorf("used_count = %d, mong 0", n)
-	}
+	e.wantCancelledOnceCouponBack(o.ID, cid)
 	if b := e.balance(v1); b.Held != 2 {
 		t.Errorf("held V1 = %d, mong 2 (đơn còn lại)", b.Held)
+	}
+}
+
+// wantCancelledOnceCouponBack đòi đơn o có đúng một dòng lịch sử sang cancelled và mã cid không còn lượt dùng nào.
+func (e *orderEnv) wantCancelledOnceCouponBack(o, cid uuid.UUID) {
+	e.t.Helper()
+	if n := e.history(o, "to_status = 'cancelled'"); n != 1 {
+		e.t.Errorf("%d dòng lịch sử sang cancelled", n)
+	}
+	if n := e.usedCount(cid); n != 0 {
+		e.t.Errorf("used_count = %d, mong 0", n)
 	}
 }
 

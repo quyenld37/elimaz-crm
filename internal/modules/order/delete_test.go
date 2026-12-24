@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/queries"
 )
@@ -73,9 +72,7 @@ func TestDeleteOrder_ReleasesStock(t *testing.T) {
 	if b := e.balance(v); b.Held != 0 || b.Available != 5 {
 		t.Errorf("sau xóa: %+v, mong held 0, available 5", b)
 	}
-	if n := e.heldOf(o.ID, inventory.StateHeld); n != 0 {
-		t.Errorf("đơn còn giữ %d", n)
-	}
+	e.wantNoneHeld(o.ID)
 	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND status = 'cancelled' AND cancel_reason = 'deleted'
 		AND cancel_kind IS NULL AND deleted_at IS NOT NULL AND deleted_by = $2 AND deleted_label = 'new'
 		AND deleted_cancel_kind IS NULL AND version = $3`, o.ID, e.actor.UserID, o.Version+2); n != 1 {
@@ -103,9 +100,7 @@ func TestDeleteOrder_ReleasesCoupon(t *testing.T) {
 	if e.usedCount(cid) != 0 || e.redemption(o.ID) != "released" {
 		t.Errorf("sau xóa: used_count %d, lượt %s", e.usedCount(cid), e.redemption(o.ID))
 	}
-	if n := e.heldOf(o.ID, inventory.StateHeld); n != 0 {
-		t.Errorf("đơn còn giữ %d", n)
-	}
+	e.wantNoneHeld(o.ID)
 }
 
 // Đơn đã hủy, không vận đơn → xóa được; tồn không đổi lần hai, không thêm dòng lịch sử hay sự kiện hủy; giữ lý do hủy
@@ -148,13 +143,7 @@ func TestDeleteOrder_Refuses(t *testing.T) {
 	shipped, _ := e.attachedDH01()
 	requested, _ := e.attachedDH01()
 	requested = e.mustCancel(requested)
-	delivered, _, _ := e.confirmedDH01()
-	s := uuid.New()
-	if err := e.attachBy(delivered.ID, s); err != nil {
-		t.Fatal(err)
-	}
-	e.mustOnEvent(delivered.ID, s, order.StepDelivered, true)
-	delivered = e.get(delivered.ID)
+	delivered := e.deliveredDH01()
 	for name, o := range map[string]order.Order{"có vận đơn": shipped, "đang yêu cầu hủy": requested, "đã giao": delivered} {
 		if _, err := e.deleteAt(o.ID, o.Version); !errors.Is(err, order.ErrOrderNotDeletable) {
 			t.Errorf("%s: %v; mong ErrOrderNotDeletable", name, err)

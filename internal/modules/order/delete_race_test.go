@@ -41,12 +41,7 @@ func TestDeleteOrder_ConcurrentOnce(t *testing.T) {
 	if ok != 1 {
 		t.Errorf("%d lệnh xóa được, mong 1", ok)
 	}
-	if n := e.history(o.ID, "to_status = 'cancelled'"); n != 1 {
-		t.Errorf("%d dòng lịch sử sang cancelled", n)
-	}
-	if n := e.usedCount(cid); n != 0 {
-		t.Errorf("used_count = %d, mong 0", n)
-	}
+	e.wantCancelledOnceCouponBack(o.ID, cid)
 	if b := e.balance(v1); held == 0 || b.Held != 0 || b.Available != 10 {
 		t.Errorf("V1 trước giữ %d, sau xóa %+v; mong held 0, available 10", held, b)
 	}

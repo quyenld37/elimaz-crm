@@ -32,9 +32,7 @@ func (e *reqEnv) requestSignals(id uuid.UUID) int {
 // đơn khác không đổi. Xóa lại → ErrNotFound, không đóng thêm lần nào.
 func TestDeleteOrder_ClosesOpenRequests(t *testing.T) {
 	t.Parallel()
-	e := newReqEnv(t)
-	v := e.variant(200000, 10)
-	o := e.webOrder("W-1", false, ln(v, 1, 0))
+	e, v, o := newReqWithOpenOrder(t)
 	e.webOrder("W-2", false, ln(v, 1, 0))
 	question := order.CreateRequestInput{Kind: order.RequestQuestion, ReasonCode: "OTHER", Note: "Khi nào có hàng lại ạ?"}
 

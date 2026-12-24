@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -95,15 +94,10 @@ func TestOrderAPI_Delete(t *testing.T) {
 func TestOrderAPI_DeleteSameKey50(t *testing.T) {
 	t.Parallel()
 	e, v := newDeleteAPIEnv(t, 100)
-	body := withFields(m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)), `"couponCode":"SALE10"`)
-	o := e.mustCreate("c1", body)
-	e.mustCreate("c2", body) // lượt thứ hai của mã: không bị đụng
-	recs := make([]*httptest.ResponseRecorder, 50)
-	var wg sync.WaitGroup
-	for i := range recs {
-		wg.Go(func() { recs[i] = e.deleteOrder(orderDeleter, "k-delete", o["id"], o["version"]) })
-	}
-	wg.Wait()
+	o := e.twoSale10Orders(v)
+	recs := fire50(func() *httptest.ResponseRecorder {
+		return e.deleteOrder(orderDeleter, "k-delete", o["id"], o["version"])
+	})
 	done := 0
 	for _, r := range recs {
 		switch {
@@ -117,13 +111,7 @@ func TestOrderAPI_DeleteSameKey50(t *testing.T) {
 	if done == 0 {
 		t.Errorf("không lệnh nào trả 204")
 	}
-	if n := e.count(`SELECT count(*) FROM ord.order_status_history WHERE order_id = $1 AND to_status = 'cancelled'`,
-		o["id"]); n != 1 {
-		t.Errorf("%d dòng lịch sử sang cancelled, mong 1", n)
-	}
-	if n := e.count(`SELECT used_count FROM promotion.coupons WHERE code = 'SALE10'`); n != 1 {
-		t.Errorf("used_count = %d, mong 1", n)
-	}
+	e.wantCancelledOnceSale10Used1(o["id"])
 	if n := e.count(`SELECT held FROM inventory.stock_available_v WHERE variant_id = $1`, v); n != 1 {
 		t.Errorf("held = %d, mong 1 (đơn còn lại)", n)
 	}

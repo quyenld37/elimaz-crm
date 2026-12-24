@@ -51,12 +51,7 @@ func TestOrderRead_DeliveryCountsCarrierCancelThumbnails(t *testing.T) {
 		return err //nolint:wrapcheck // test
 	})
 
-	rec := e.get(orderViewer, "/api/v1/orders?limit=10")
-	items, _ := decodeJSON(t, rec)["items"].([]any)
-	if rec.Code != http.StatusOK || len(items) != 1 {
-		t.Fatalf("danh sách: %d %s", rec.Code, rec.Body.String())
-	}
-	row := items[0].(map[string]any)
+	row := e.soleListRow()
 	if row["customerDeliveredCount"] != float64(3) || row["customerReturnedCount"] != float64(2) ||
 		row["cancelledViaCarrier"] != true || row["customerOftenReturns"] != true { // 2/5 = 40% ≥ 30% mặc định (Task 594)
 		t.Errorf("dòng danh sách: nhận %v, hoàn %v, qua hãng %v", row["customerDeliveredCount"],
@@ -69,13 +64,11 @@ func TestOrderRead_DeliveryCountsCarrierCancelThumbnails(t *testing.T) {
 			WHERE id = (SELECT c.root_id FROM customer.customers c JOIN ord.orders o ON o.customer_id = c.id WHERE o.id = $1)`, id)
 		return err //nolint:wrapcheck // test
 	})
-	rec = e.get(orderViewer, "/api/v1/orders?limit=10")
-	items, _ = decodeJSON(t, rec)["items"].([]any)
-	if row, _ := items[0].(map[string]any); row["customerOftenReturns"] != false {
+	if row := e.soleListRow(); row["customerOftenReturns"] != false {
 		t.Errorf("2/11 đơn hoàn không phải Hay hoàn: %v", row["customerOftenReturns"])
 	}
 
-	rec = e.get(orderViewer, "/api/v1/orders/"+id)
+	rec := e.get(orderViewer, "/api/v1/orders/"+id)
 	body := decodeJSON(t, rec)
 	if rec.Code != http.StatusOK || body["cancelledViaCarrier"] != true {
 		t.Fatalf("getOrder: %d qua hãng %v", rec.Code, body["cancelledViaCarrier"])
@@ -171,12 +164,7 @@ func TestOrderRead_ListLineThumbnails(t *testing.T) {
 	imgA, imgB := e.productImageOf(a), e.productImageOf(b)
 	e.mustCreate("rl1", m2Body("new", fullAddr, 0, m2Line(none, 1, 0), m2Line(a, 1, 0), m2Line(b, 1, 0)))
 
-	rec := e.get(orderViewer, "/api/v1/orders?limit=10")
-	items, _ := decodeJSON(t, rec)["items"].([]any)
-	if rec.Code != http.StatusOK || len(items) != 1 {
-		t.Fatalf("danh sách: %d %s", rec.Code, rec.Body.String())
-	}
-	row, _ := items[0].(map[string]any)
+	row := e.soleListRow()
 	lines, _ := row["lines"].([]any)
 	if len(lines) != 3 || row["lineCount"] != float64(3) {
 		t.Fatalf("lines: %v, lineCount %v", row["lines"], row["lineCount"])

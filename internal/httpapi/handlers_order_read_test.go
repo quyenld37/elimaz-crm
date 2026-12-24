@@ -32,6 +32,18 @@ func (e *orderAPIEnv) get(email, path string) *httptest.ResponseRecorder {
 	return serveAs(e.srv, e.keys, http.MethodGet, path, email, "", "")
 }
 
+// soleListRow gọi GET /orders?limit=10 (người chỉ xem), đòi 200 và đúng một dòng, trả dòng đó.
+func (e *orderAPIEnv) soleListRow() map[string]any {
+	e.t.Helper()
+	rec := e.get(orderViewer, "/api/v1/orders?limit=10")
+	items, _ := decodeJSON(e.t, rec)["items"].([]any)
+	if rec.Code != http.StatusOK || len(items) != 1 {
+		e.t.Fatalf("danh sách: %d %s", rec.Code, rec.Body.String())
+	}
+	row, _ := items[0].(map[string]any)
+	return row
+}
+
 func listCodes(t *testing.T, body map[string]any) []string {
 	t.Helper()
 	items, _ := body["items"].([]any)

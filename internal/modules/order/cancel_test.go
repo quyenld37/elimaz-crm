@@ -81,6 +81,21 @@ func (e *orderEnv) heldOf(o uuid.UUID, state string) int {
 		JOIN ord.order_items oi ON oi.id = r.order_item_id WHERE oi.order_id = $1 AND r.state = $2`, o, state)
 }
 
+// wantNoneHeld đòi đơn o không còn dòng giữ hàng nào ở trạng thái held.
+func (e *orderEnv) wantNoneHeld(o uuid.UUID) {
+	e.t.Helper()
+	if n := e.heldOf(o, inventory.StateHeld); n != 0 {
+		e.t.Errorf("đơn còn giữ %d", n)
+	}
+}
+
+// deliveredDH01 tạo đơn DH01 không mã (confirmedDH01), gắn vận đơn mới và hãng báo đã giao; trả đơn đọc lại.
+func (e *orderEnv) deliveredDH01() order.Order {
+	e.t.Helper()
+	o, _, _ := e.confirmedDH01()
+	return e.markDelivered(o.ID)
+}
+
 // sale10Order tạo mã SALE10 và đơn DH01 dùng mã đó (V1, V2 tồn 10); trả đơn, mã của mã và đầu vào đã gửi.
 func (e *orderEnv) sale10Order() (order.Order, uuid.UUID, order.CreateInput) {
 	e.t.Helper()
@@ -121,9 +136,7 @@ func TestCancel_TD01ReleasesStock(t *testing.T) {
 	if b := e.balance(v2); b.Available != 1 || b.Held != 0 {
 		t.Errorf("sau hủy V2: %+v, mong Available 1, held 0", b)
 	}
-	if n := e.heldOf(o.ID, inventory.StateHeld); n != 0 {
-		t.Errorf("đơn còn giữ %d", n)
-	}
+	e.wantNoneHeld(o.ID)
 	if n := e.count(`SELECT count(*) FROM ord.order_status_history WHERE order_id = $1 AND from_status = 'confirmed'
 		AND to_status = 'cancelled' AND reason = 'out_of_stock' AND actor_id = $2`, o.ID, e.actor.UserID); n != 1 {
 		t.Errorf("lịch sử confirmed → cancelled: %d", n)
@@ -428,13 +441,7 @@ func TestCancel_KindKeptThroughCarrierConfirm(t *testing.T) {
 func TestCancel_Refusals(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
-	delivered, _, _ := e.confirmedDH01()
-	s := uuid.New()
-	if err := e.attachBy(delivered.ID, s); err != nil {
-		t.Fatal(err)
-	}
-	e.mustOnEvent(delivered.ID, s, order.StepDelivered, true)
-	d := e.get(delivered.ID)
+	d := e.deliveredDH01()
 	if _, err := e.cancel(d); !errors.Is(err, order.ErrInvalidTransition) {
 		t.Errorf("hủy đơn delivered: %v; mong ErrInvalidTransition", err)
 	}

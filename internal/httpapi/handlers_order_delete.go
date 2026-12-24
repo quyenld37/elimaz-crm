@@ -20,13 +20,9 @@ import (
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteOrder(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteOrderParams) (gen.DeleteOrderRes, error) {
-	if _, err := h.orderWriteAsDefaultSeller(ctx, http.StatusNoContent, isOrderCancelRefusal, "xóa đơn", func(tx pgx.Tx,
-		w order.Writer, u identity.AuthUser, seller uuid.UUID, a order.Actor,
+	if _, err := h.orderWriteWithBefore(ctx, http.StatusNoContent, "xóa đơn", params.ID, func(tx pgx.Tx, w order.Writer,
+		u identity.AuthUser, a order.Actor, before order.Order, seller uuid.UUID,
 	) (any, error) {
-		before, err := order.Get(ctx, tx, seller, params.ID)
-		if err != nil {
-			return nil, err //nolint:wrapcheck // sentinel của order
-		}
 		d, err := w.Delete(ctx, tx, seller, params.ID, req.Version, a, h.now().UTC())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order

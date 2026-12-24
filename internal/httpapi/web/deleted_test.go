@@ -13,21 +13,13 @@ import (
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/order"
-	"elimaz.com.vn/crm/internal/platform/events"
-	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
 // deleteOrder xóa đơn id bằng order.Writer.Delete (nhân viên chủ shop của env), như lệnh deleteOrder của CRM.
 func (c *cancelEnv) deleteOrder(id uuid.UUID) {
 	c.t.Helper()
-	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
-	a := order.Actor{TenantID: c.tenant, UserID: c.owner.UserID, Type: "staff"}
-	c.app(func(tx pgx.Tx) error {
-		o, err := order.Get(c.t.Context(), tx, c.seller, id)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = w.Delete(c.t.Context(), tx, c.seller, id, o.Version, a, time.Now().UTC())
+	c.asOwner(id, func(tx pgx.Tx, w order.Writer, a order.Actor, version int64) error {
+		_, err := w.Delete(c.t.Context(), tx, c.seller, id, version, a, time.Now().UTC())
 		return err //nolint:wrapcheck // test
 	})
 }
