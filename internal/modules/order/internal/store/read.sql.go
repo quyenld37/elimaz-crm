@@ -85,22 +85,29 @@ func (q *Queries) ListOrderReturns(ctx context.Context, orderID uuid.UUID) ([]Li
 	return items, nil
 }
 
-const orderCancelledViaCarrier = `-- name: OrderCancelledViaCarrier :one
-SELECT cancelled_via_carrier FROM ord.orders WHERE seller_id = $1 AND id = $2
+const orderCancelFlags = `-- name: OrderCancelFlags :one
+SELECT cancelled_via_carrier, COALESCE(cancel_kind, '')::text AS cancel_kind
+FROM ord.orders
+WHERE seller_id = $1 AND id = $2
 `
 
-type OrderCancelledViaCarrierParams struct {
+type OrderCancelFlagsParams struct {
 	SellerID uuid.UUID
 	ID       uuid.UUID
 }
 
-// Cờ "HVC hủy" của đơn (Task 593, 0551). Câu riêng, không nằm trong GetOrderBase: test migrate dữ liệu cũ (trước
-// 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
-func (q *Queries) OrderCancelledViaCarrier(ctx context.Context, arg OrderCancelledViaCarrierParams) (bool, error) {
-	row := q.db.QueryRow(ctx, orderCancelledViaCarrier, arg.SellerID, arg.ID)
-	var cancelled_via_carrier bool
-	err := row.Scan(&cancelled_via_carrier)
-	return cancelled_via_carrier, err
+type OrderCancelFlagsRow struct {
+	CancelledViaCarrier bool
+	CancelKind          string
+}
+
+// Cờ "HVC hủy" (Task 593, 0551) và kiểu hủy nhân viên chọn (0801; ” khi không có) của đơn. Câu riêng, không nằm
+// trong GetOrderBase: test migrate dữ liệu cũ (trước 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
+func (q *Queries) OrderCancelFlags(ctx context.Context, arg OrderCancelFlagsParams) (OrderCancelFlagsRow, error) {
+	row := q.db.QueryRow(ctx, orderCancelFlags, arg.SellerID, arg.ID)
+	var i OrderCancelFlagsRow
+	err := row.Scan(&i.CancelledViaCarrier, &i.CancelKind)
+	return i, err
 }
 
 const orderExists = `-- name: OrderExists :one

@@ -20218,6 +20218,12 @@ func (s *CancelOrderRequest) encodeFields(e *jx.Encoder) {
 		e.Int64(s.Version)
 	}
 	{
+		if s.Kind.Set {
+			e.FieldStart("kind")
+			s.Kind.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -20229,10 +20235,11 @@ func (s *CancelOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCancelOrderRequest = [3]string{
+var jsonFieldsNameOfCancelOrderRequest = [4]string{
 	0: "version",
-	1: "reason",
-	2: "note",
+	1: "kind",
+	2: "reason",
+	3: "note",
 }
 
 // Decode decodes CancelOrderRequest from json.
@@ -20256,8 +20263,18 @@ func (s *CancelOrderRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
+		case "kind":
+			if err := func() error {
+				s.Kind.Reset()
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
 		case "reason":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -20286,7 +20303,7 @@ func (s *CancelOrderRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -20332,6 +20349,46 @@ func (s *CancelOrderRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CancelOrderRequestKind as json.
+func (s CancelOrderRequestKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CancelOrderRequestKind from json.
+func (s *CancelOrderRequestKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CancelOrderRequestKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CancelOrderRequestKind(v) {
+	case CancelOrderRequestKindCustomer:
+		*s = CancelOrderRequestKindCustomer
+	case CancelOrderRequestKindOutOfStock:
+		*s = CancelOrderRequestKindOutOfStock
+	default:
+		*s = CancelOrderRequestKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CancelOrderRequestKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CancelOrderRequestKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CancelOrderRequestReason as json.
 func (s CancelOrderRequestReason) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -20358,6 +20415,18 @@ func (s *CancelOrderRequestReason) Decode(d *jx.Decoder) error {
 		*s = CancelOrderRequestReasonWrongInfo
 	case CancelOrderRequestReasonOther:
 		*s = CancelOrderRequestReasonOther
+	case CancelOrderRequestReasonWrongProduct:
+		*s = CancelOrderRequestReasonWrongProduct
+	case CancelOrderRequestReasonShippingFeeHigh:
+		*s = CancelOrderRequestReasonShippingFeeHigh
+	case CancelOrderRequestReasonNoPrepay:
+		*s = CancelOrderRequestReasonNoPrepay
+	case CancelOrderRequestReasonDuplicate:
+		*s = CancelOrderRequestReasonDuplicate
+	case CancelOrderRequestReasonSlowDelivery:
+		*s = CancelOrderRequestReasonSlowDelivery
+	case CancelOrderRequestReasonBoughtInStore:
+		*s = CancelOrderRequestReasonBoughtInStore
 	default:
 		*s = CancelOrderRequestReason(v)
 	}
@@ -20408,6 +20477,18 @@ func (s *CancelReason) Decode(d *jx.Decoder) error {
 		*s = CancelReasonDraftExpired
 	case CancelReasonDuplicate:
 		*s = CancelReasonDuplicate
+	case CancelReasonWrongProduct:
+		*s = CancelReasonWrongProduct
+	case CancelReasonShippingFeeHigh:
+		*s = CancelReasonShippingFeeHigh
+	case CancelReasonNoPrepay:
+		*s = CancelReasonNoPrepay
+	case CancelReasonSlowDelivery:
+		*s = CancelReasonSlowDelivery
+	case CancelReasonBoughtInStore:
+		*s = CancelReasonBoughtInStore
+	case CancelReasonDeleted:
+		*s = CancelReasonDeleted
 	default:
 		*s = CancelReason(v)
 	}
@@ -71169,6 +71250,39 @@ func (s *OptBool) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CancelOrderRequestKind as json.
+func (o OptCancelOrderRequestKind) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CancelOrderRequestKind from json.
+func (o *OptCancelOrderRequestKind) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptCancelOrderRequestKind to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptCancelOrderRequestKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptCancelOrderRequestKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CancelReason as json.
 func (o OptCancelReason) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -75741,6 +75855,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CancelKind.Set {
+			e.FieldStart("cancelKind")
+			s.CancelKind.Encode(e)
+		}
+	}
+	{
 		if s.DuplicateSuspect.Set {
 			e.FieldStart("duplicateSuspect")
 			s.DuplicateSuspect.Encode(e)
@@ -75770,7 +75890,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [45]string{
+var jsonFieldsNameOfOrder = [46]string{
 	0:  "id",
 	1:  "code",
 	2:  "status",
@@ -75812,10 +75932,11 @@ var jsonFieldsNameOfOrder = [45]string{
 	38: "cancelReason",
 	39: "cancelNote",
 	40: "cancelledViaCarrier",
-	41: "duplicateSuspect",
-	42: "editScope",
-	43: "replacedReturnId",
-	44: "returns",
+	41: "cancelKind",
+	42: "duplicateSuspect",
+	43: "editScope",
+	44: "replacedReturnId",
+	45: "returns",
 }
 
 // Decode decodes Order from json.
@@ -76259,6 +76380,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cancelledViaCarrier\"")
+			}
+		case "cancelKind":
+			if err := func() error {
+				s.CancelKind.Reset()
+				if err := s.CancelKind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cancelKind\"")
 			}
 		case "duplicateSuspect":
 			if err := func() error {

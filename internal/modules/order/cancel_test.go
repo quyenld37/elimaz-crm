@@ -13,12 +13,13 @@ import (
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
-// cancelAt hủy đơn id ở version với lý do reason, ghi chú note (người làm e.actor, giờ e.now()).
-func (e *orderEnv) cancelAt(id uuid.UUID, version int64, reason, note string) (order.Order, error) {
+// cancelAt hủy đơn id ở version với kiểu hủy kind ("" không kèm kiểu), lý do reason, ghi chú note (người làm e.actor,
+// giờ e.now()).
+func (e *orderEnv) cancelAt(id uuid.UUID, version int64, kind, reason, note string) (order.Order, error) {
 	var o order.Order
 	err := e.app(func(tx pgx.Tx) error {
 		var err error
-		o, err = e.writer().Cancel(e.t.Context(), tx, e.seller, id, version, reason, note, e.actor, e.now())
+		o, err = e.writer().Cancel(e.t.Context(), tx, e.seller, id, version, kind, reason, note, e.actor, e.now())
 		return err //nolint:wrapcheck // test
 	})
 	return o, err
@@ -26,7 +27,7 @@ func (e *orderEnv) cancelAt(id uuid.UUID, version int64, reason, note string) (o
 
 // cancel hủy đơn o ở version hiện tại của nó, lý do customer_changed_mind.
 func (e *orderEnv) cancel(o order.Order) (order.Order, error) {
-	return e.cancelAt(o.ID, o.Version, order.CancelCustomerChangedMind, "")
+	return e.cancelAt(o.ID, o.Version, "", order.CancelCustomerChangedMind, "")
 }
 
 func (e *orderEnv) mustCancel(o order.Order) order.Order {
@@ -108,7 +109,7 @@ func TestCancel_TD01ReleasesStock(t *testing.T) {
 	if b := e.balance(v2); b.Available != 0 {
 		t.Fatalf("trước hủy Available(V2) = %d", b.Available)
 	}
-	got, err := e.cancelAt(o.ID, o.Version, order.CancelOutOfStock, "khách báo hết tiền")
+	got, err := e.cancelAt(o.ID, o.Version, "", order.CancelOutOfStock, "khách báo hết tiền")
 	if err != nil {
 		t.Fatalf("hủy: %v", err)
 	}
@@ -212,7 +213,7 @@ func TestCancel_TD03RequestThenCarrierConfirms(t *testing.T) {
 		t.Fatal(err)
 	}
 	o = e.get(o.ID)
-	got, err := e.cancelAt(o.ID, o.Version, order.CancelUnreachable, "gọi ba lần")
+	got, err := e.cancelAt(o.ID, o.Version, "", order.CancelUnreachable, "gọi ba lần")
 	if err != nil {
 		t.Fatalf("hủy đơn đã gửi hãng: %v", err)
 	}
@@ -343,6 +344,85 @@ func TestCancel_CarrierConfirmsOnConfirmedOrderDetaches(t *testing.T) {
 	}
 }
 
+// Kiểu hủy và lý do của Nhanh: lý do phải thuộc kiểu đã chọn, cả hai được lưu (cancel_kind, cancel_reason); kiểu lạ hay
+// lý do không thuộc kiểu → ErrInvalidInput, đơn không đổi; không kèm kiểu (màn cũ, bước xử lý khác) nhận lý do cũ và
+// lý do của "Khách hủy", cancel_kind để NULL (draft_expired không kèm kiểu là đường của hệ thống, API chặn bằng enum:
+// TestOrderAPI_Cancel).
+func TestCancel_KindAndReason(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	v := e.variant(100000, 50)
+	cases := []struct {
+		kind, reason string
+		ok           bool
+	}{
+		{order.CancelKindCustomer, order.CancelWrongProduct, true},
+		{order.CancelKindCustomer, order.CancelShippingFee, true},
+		{order.CancelKindCustomer, order.CancelNoPrepay, true},
+		{order.CancelKindCustomer, order.CancelDuplicate, true},
+		{order.CancelKindCustomer, order.CancelUnreachable, true},
+		{order.CancelKindCustomer, order.CancelCustomerChangedMind, true},
+		{order.CancelKindCustomer, order.CancelSlowDelivery, true},
+		{order.CancelKindCustomer, order.CancelBoughtInStore, true},
+		{order.CancelKindCustomer, order.CancelOther, true},
+		{order.CancelKindOutOfStock, order.CancelOutOfStock, true},
+		{order.CancelKindOutOfStock, order.CancelOther, true},
+		{"", order.CancelWrongInfo, true},
+		{"", order.CancelOutOfStock, true},
+		{"", order.CancelWrongProduct, true},
+		{order.CancelKindCustomer, order.CancelOutOfStock, false},
+		{order.CancelKindCustomer, order.CancelWrongInfo, false},
+		{order.CancelKindOutOfStock, order.CancelWrongProduct, false},
+		{order.CancelKindOutOfStock, order.CancelWrongInfo, false},
+		{order.CancelKindCustomer, order.CancelDraftExpired, false},
+		{order.CancelKindCustomer, order.CancelDeleted, false},
+		{"", order.CancelDeleted, false},
+		{"system", order.CancelOther, false},
+		{"carrier", order.CancelOther, false},
+	}
+	for _, c := range cases {
+		in := e.m2Input(0, ln(v, 1, 0))
+		in.Intent = order.IntentNew
+		o := e.mustCreateM2(in).Order
+		got, err := e.cancelAt(o.ID, o.Version, c.kind, c.reason, "")
+		if !c.ok {
+			if !errors.Is(err, order.ErrInvalidInput) {
+				t.Errorf("kiểu %q lý do %q: %v; mong ErrInvalidInput", c.kind, c.reason, err)
+			}
+			if now := e.get(o.ID); now.Status != order.StatusNew || now.Version != o.Version {
+				t.Errorf("kiểu %q lý do %q: đơn bị đổi sau từ chối: %+v", c.kind, c.reason, now)
+			}
+			continue
+		}
+		if err != nil || got.Status != order.StatusCancelled || got.CancelReason == nil || *got.CancelReason != c.reason {
+			t.Errorf("kiểu %q lý do %q: %v, đơn %+v", c.kind, c.reason, err, got)
+			continue
+		}
+		if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND cancel_reason = $2
+			AND COALESCE(cancel_kind, '') = $3`, o.ID, c.reason, c.kind); n != 1 {
+			t.Errorf("kiểu %q lý do %q: cột cancel_kind, cancel_reason chưa đúng", c.kind, c.reason)
+		}
+	}
+}
+
+// Đơn đã gửi hãng: kiểu hủy lưu ngay lúc yêu cầu hủy và còn nguyên sau khi hãng xác nhận hủy.
+func TestCancel_KindKeptThroughCarrierConfirm(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	o, s := e.attachedDH01()
+	req, err := e.cancelAt(o.ID, o.Version, order.CancelKindOutOfStock, order.CancelOther, "")
+	if err != nil || req.Status != order.StatusCancelRequested {
+		t.Fatalf("yêu cầu hủy: %v, đơn %+v", err, req)
+	}
+	if _, err := e.carrierCancel(o.ID, s, true); err != nil {
+		t.Fatalf("hãng xác nhận hủy: %v", err)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND status = 'cancelled'
+		AND cancel_kind = 'out_of_stock' AND cancel_reason = 'other'`, o.ID); n != 1 {
+		t.Errorf("sau khi hãng xác nhận: kiểu hủy, lý do không còn nguyên")
+	}
+}
+
 // Từ chối: đơn delivered, đơn đã hủy, đơn đang yêu cầu hủy → ErrInvalidTransition; version cũ → ErrVersionConflict;
 // lý do ngoài Q18, ghi chú quá 500 ký tự → ErrInvalidInput; người bán khác, đơn không có → ErrNotFound. Không đổi gì.
 func TestCancel_Refusals(t *testing.T) {
@@ -363,21 +443,21 @@ func TestCancel_Refusals(t *testing.T) {
 	}
 
 	o, _, _ := e.confirmedDH01()
-	if _, err := e.cancelAt(o.ID, o.Version-1, order.CancelOther, ""); !errors.Is(err, order.ErrVersionConflict) {
+	if _, err := e.cancelAt(o.ID, o.Version-1, "", order.CancelOther, ""); !errors.Is(err, order.ErrVersionConflict) {
 		t.Errorf("version cũ: %v; mong ErrVersionConflict", err)
 	}
 	for _, c := range []struct{ reason, note string }{
 		{"khong_co", ""}, {"", ""}, {order.CancelOther, strings.Repeat("ă", 501)},
 	} {
-		if _, err := e.cancelAt(o.ID, o.Version, c.reason, c.note); !errors.Is(err, order.ErrInvalidInput) {
+		if _, err := e.cancelAt(o.ID, o.Version, "", c.reason, c.note); !errors.Is(err, order.ErrInvalidInput) {
 			t.Errorf("lý do %q, ghi chú %d ký tự: %v; mong ErrInvalidInput", c.reason, len(c.note), err)
 		}
 	}
-	if _, err := e.cancelAt(uuid.New(), 1, order.CancelOther, ""); !errors.Is(err, order.ErrNotFound) {
+	if _, err := e.cancelAt(uuid.New(), 1, "", order.CancelOther, ""); !errors.Is(err, order.ErrNotFound) {
 		t.Errorf("đơn không có: %v", err)
 	}
 	if err := e.app(func(tx pgx.Tx) error {
-		_, err := e.writer().Cancel(t.Context(), tx, e.partner, o.ID, o.Version, order.CancelOther, "", e.actor, e.now())
+		_, err := e.writer().Cancel(t.Context(), tx, e.partner, o.ID, o.Version, "", order.CancelOther, "", e.actor, e.now())
 		return err //nolint:wrapcheck // test
 	}); !errors.Is(err, order.ErrNotFound) {
 		t.Errorf("người bán khác: %v; mong ErrNotFound", err)

@@ -108,7 +108,7 @@ func (w Writer) CompleteFlashDraft(ctx context.Context, tx pgx.Tx, in CompleteFl
 	}
 	a.TenantID = locked.TenantID
 	if cur.DraftExpiresAt != nil && !now.Before(*cur.DraftExpiresAt) {
-		if _, err := w.Cancel(ctx, tx, seller, cur.ID, cur.Version, CancelDraftExpired, "", a, now); err != nil {
+		if _, err := w.Cancel(ctx, tx, seller, cur.ID, cur.Version, "", CancelDraftExpired, "", a, now); err != nil {
 			return WebOrderResult{}, fmt.Errorf("hủy đơn nháp flash sale quá hạn: %w", err)
 		}
 		return WebOrderResult{}, ErrHoldExpired

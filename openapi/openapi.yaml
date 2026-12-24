@@ -13305,6 +13305,8 @@ components:
         cancelledViaCarrier:
           type: boolean
           description: Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy; cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593)
+        cancelKind:
+          $ref: "#/components/schemas/OrderCancelKind"
         duplicateSuspect:
           type: boolean
         editScope:
@@ -17279,7 +17281,7 @@ components:
       enum: [to_send, to_pack, to_pickup]
     OrderCancelKind:
       type: string
-      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)'
+      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có)'
       enum: [customer, out_of_stock, system, carrier]
     PendingReason:
       type: string
@@ -17287,8 +17289,8 @@ components:
       enum: [awaiting_customer, out_of_stock, discount_approval]
     CancelReason:
       type: string
-      description: Lý do hủy (Q18); draft_expired, duplicate do hệ thống đặt
-      enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, draft_expired, duplicate]
+      description: Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy
+      enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, draft_expired, duplicate, wrong_product, shipping_fee_high, no_prepay, slow_delivery, bought_in_store, deleted]
     CouponRejectReason:
       type: string
       enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller, zero_discount]
@@ -18088,9 +18090,14 @@ components:
         version:
           type: integer
           format: int64
+        kind:
+          type: string
+          description: 'Kiểu hủy nhân viên chọn theo Nhanh: customer Khách hủy, out_of_stock Hết hàng. Bỏ trống (màn cũ) thì không lưu kiểu, loại hủy suy từ lý do. Lý do phải thuộc kiểu đã chọn, sai → 400'
+          enum: [customer, out_of_stock]
         reason:
           type: string
-          enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other]
+          description: 'Lý do hủy. Kiểu customer: wrong_product, shipping_fee_high, no_prepay, duplicate, unreachable, customer_changed_mind, slow_delivery, bought_in_store, other. Kiểu out_of_stock: out_of_stock, other. Không gửi kiểu: các lý do của customer cộng out_of_stock, wrong_info'
+          enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, wrong_product, shipping_fee_high, no_prepay, duplicate, slow_delivery, bought_in_store]
         note:
           type: string
           maxLength: 500

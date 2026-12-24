@@ -62,7 +62,8 @@ func (e *orderAPIEnv) deliver(id uuid.UUID) {
 }
 
 // cancelOrder qua API: 200 cancelled (nhãn cancelled), hàng nhả, lượt mã trả, audit order.cancel không có nội dung ghi
-// chú; version cũ → 409 version_conflict; đơn delivered → 422 invalid_transition; lý do hệ thống (draft_expired) → 400;
+// chú, có cancelKind rỗng khi không gửi kiểu; version cũ → 409 version_conflict; đơn delivered → 422
+// invalid_transition; lý do hệ thống (draft_expired) → 400;
 // không quyền order.cancel → 403; đơn không có → 404.
 func TestOrderAPI_Cancel(t *testing.T) {
 	t.Parallel()
@@ -102,6 +103,61 @@ func TestOrderAPI_Cancel(t *testing.T) {
 	e.deliver(uuid.MustParse(d["id"].(string)))
 	expect(t, "đơn delivered", e.cancelOrder(orderCanceller, "x5", d["id"], d["version"].(float64)+2, "other", ""),
 		http.StatusUnprocessableEntity, "invalid_transition")
+}
+
+// Kiểu hủy qua API: kind + lý do thuộc kiểu → 200, GET đơn và danh sách trả cancelKind theo kiểu đã chọn (Hết hàng +
+// "Lý do khác" vẫn là out_of_stock), audit ghi cancelKind; lý do không thuộc kiểu → 400 invalid_input, kiểu hay lý do ngoài enum → 400 bad_request, đơn không đổi;
+// không gửi kind (màn cũ) vẫn hủy được, loại hủy suy từ lý do.
+func TestOrderAPI_CancelKind(t *testing.T) {
+	t.Parallel()
+	e, v := newCancelAPIEnv(t, 9)
+	mk := func(key string) map[string]any {
+		return e.mustCreate(key, m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
+	}
+	post := func(key string, o map[string]any, fields string) *httptest.ResponseRecorder {
+		return serveAs(e.srv, e.keys, http.MethodPost, fmt.Sprintf("/api/v1/orders/%v/cancel", o["id"]), orderCanceller, key,
+			fmt.Sprintf(`{"version":%v,%s}`, o["version"], fields))
+	}
+	a := mk("k1")
+	expect(t, "lý do không thuộc kiểu", post("b1", a, `"kind":"customer","reason":"out_of_stock"`), http.StatusBadRequest,
+		"invalid_input")
+	expect(t, "lý do không thuộc kiểu Hết hàng", post("b2", a, `"kind":"out_of_stock","reason":"wrong_product"`),
+		http.StatusBadRequest, "invalid_input")
+	expect(t, "kiểu ngoài enum", post("b3", a, `"kind":"system","reason":"other"`), http.StatusBadRequest, "bad_request")
+	expect(t, "lý do hệ thống", post("b4", a, `"kind":"customer","reason":"deleted"`), http.StatusBadRequest, "bad_request")
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND status = 'confirmed' AND cancel_kind IS NULL`,
+		a["id"]); n != 1 {
+		t.Fatalf("đơn bị đổi sau các lần từ chối")
+	}
+	cases := []struct{ fields, wantKind, wantReason string }{
+		{`"kind":"out_of_stock","reason":"other"`, "out_of_stock", "other"},
+		{`"kind":"customer","reason":"duplicate"`, "customer", "duplicate"},
+		{`"kind":"customer","reason":"wrong_product"`, "customer", "wrong_product"},
+		{`"reason":"out_of_stock"`, "out_of_stock", "out_of_stock"},
+		{`"reason":"shipping_fee_high"`, "customer", "shipping_fee_high"},
+	}
+	for i, c := range cases {
+		o := a
+		if i > 0 {
+			o = mk(fmt.Sprintf("k%d", i+1))
+		}
+		if rec := post(fmt.Sprintf("c%d", i), o, c.fields); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", c.fields, rec.Code, rec.Body.String())
+		}
+		got := decodeJSON(t, e.get(orderViewer, fmt.Sprintf("/api/v1/orders/%v", o["id"])))
+		if got["status"] != "cancelled" || got["cancelKind"] != c.wantKind || got["cancelReason"] != c.wantReason {
+			t.Errorf("%s: GET đơn trả status %v, cancelKind %v, cancelReason %v", c.fields, got["status"], got["cancelKind"],
+				got["cancelReason"])
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'order.cancel' AND entity_id = $1
+		AND after->>'cancelKind' = 'out_of_stock' AND after->>'cancelReason' = 'other'`, a["id"]); n != 1 {
+		t.Errorf("audit order.cancel thiếu cancelKind: %d dòng", n)
+	}
+	list := decodeJSON(t, e.get(orderViewer, "/api/v1/orders?cancelKind=out_of_stock"))
+	if items, _ := list["items"].([]any); len(items) != 2 {
+		t.Errorf("danh sách lọc cancelKind=out_of_stock: %d dòng, muốn 2 (%v)", len(items), list)
+	}
 }
 
 // 50 lần hủy song song cùng Idempotency-Key → một lần hủy thật: 1 dòng lịch sử sang cancelled, used_count giảm đúng 1;

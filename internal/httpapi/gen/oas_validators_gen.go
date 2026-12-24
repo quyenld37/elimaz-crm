@@ -4887,6 +4887,24 @@ func (s *CancelOrderRequest) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Kind.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Reason.Validate(); err != nil {
 			return err
 		}
@@ -4933,6 +4951,17 @@ func (s *CancelOrderRequest) Validate() error {
 	return nil
 }
 
+func (s CancelOrderRequestKind) Validate() error {
+	switch s {
+	case "customer":
+		return nil
+	case "out_of_stock":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s CancelOrderRequestReason) Validate() error {
 	switch s {
 	case "customer_changed_mind":
@@ -4944,6 +4973,18 @@ func (s CancelOrderRequestReason) Validate() error {
 	case "wrong_info":
 		return nil
 	case "other":
+		return nil
+	case "wrong_product":
+		return nil
+	case "shipping_fee_high":
+		return nil
+	case "no_prepay":
+		return nil
+	case "duplicate":
+		return nil
+	case "slow_delivery":
+		return nil
+	case "bought_in_store":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -4965,6 +5006,18 @@ func (s CancelReason) Validate() error {
 	case "draft_expired":
 		return nil
 	case "duplicate":
+		return nil
+	case "wrong_product":
+		return nil
+	case "shipping_fee_high":
+		return nil
+	case "no_prepay":
+		return nil
+	case "slow_delivery":
+		return nil
+	case "bought_in_store":
+		return nil
+	case "deleted":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -18446,6 +18499,24 @@ func (s *Order) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "cancelReason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.CancelKind.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cancelKind",
 			Error: err,
 		})
 	}

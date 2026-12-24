@@ -123,7 +123,7 @@ func TestTimeline_DH06(t *testing.T) {
 	if err := e.app(func(tx pgx.Tx) error {
 		var err error
 		cancelled, err = e.writer().Cancel(e.t.Context(), tx, e.seller, o.ID, confirmed.Version,
-			order.CancelCustomerChangedMind, "Khách đổi ý", order.Actor{TenantID: e.tenant, UserID: editor}, e.dbNow())
+			"", order.CancelCustomerChangedMind, "Khách đổi ý", order.Actor{TenantID: e.tenant, UserID: editor}, e.dbNow())
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		t.Fatalf("Cancel: %v", err)

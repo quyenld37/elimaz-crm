@@ -614,6 +614,7 @@ export type Order = {
      * Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy; cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593)
      */
     cancelledViaCarrier?: boolean;
+    cancelKind?: OrderCancelKind;
     duplicateSuspect?: boolean;
     editScope?: EditScope;
     replacedReturnId?: string;
@@ -3027,7 +3028,7 @@ export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'can
 export type OrderPackStep = 'to_send' | 'to_pack' | 'to_pickup';
 
 /**
- * Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)
+ * Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có)
  */
 export type OrderCancelKind = 'customer' | 'out_of_stock' | 'system' | 'carrier';
 
@@ -3037,9 +3038,9 @@ export type OrderCancelKind = 'customer' | 'out_of_stock' | 'system' | 'carrier'
 export type PendingReason = 'awaiting_customer' | 'out_of_stock' | 'discount_approval';
 
 /**
- * Lý do hủy (Q18); draft_expired, duplicate do hệ thống đặt
+ * Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy
  */
-export type CancelReason = 'customer_changed_mind' | 'out_of_stock' | 'unreachable' | 'wrong_info' | 'other' | 'draft_expired' | 'duplicate';
+export type CancelReason = 'customer_changed_mind' | 'out_of_stock' | 'unreachable' | 'wrong_info' | 'other' | 'draft_expired' | 'duplicate' | 'wrong_product' | 'shipping_fee_high' | 'no_prepay' | 'slow_delivery' | 'bought_in_store' | 'deleted';
 
 export type CouponRejectReason = 'not_found' | 'disabled' | 'not_started' | 'expired' | 'exhausted' | 'min_subtotal' | 'channel' | 'bound_other' | 'customer_limit' | 'seller' | 'zero_discount';
 
@@ -3477,7 +3478,14 @@ export type SetOrderPendingRequest = {
 
 export type CancelOrderRequest = {
     version: number;
-    reason: 'customer_changed_mind' | 'out_of_stock' | 'unreachable' | 'wrong_info' | 'other';
+    /**
+     * Kiểu hủy nhân viên chọn theo Nhanh: customer Khách hủy, out_of_stock Hết hàng. Bỏ trống (màn cũ) thì không lưu kiểu, loại hủy suy từ lý do. Lý do phải thuộc kiểu đã chọn, sai → 400
+     */
+    kind?: 'customer' | 'out_of_stock';
+    /**
+     * Lý do hủy. Kiểu customer: wrong_product, shipping_fee_high, no_prepay, duplicate, unreachable, customer_changed_mind, slow_delivery, bought_in_store, other. Kiểu out_of_stock: out_of_stock, other. Không gửi kiểu: các lý do của customer cộng out_of_stock, wrong_info
+     */
+    reason: 'customer_changed_mind' | 'out_of_stock' | 'unreachable' | 'wrong_info' | 'other' | 'wrong_product' | 'shipping_fee_high' | 'no_prepay' | 'duplicate' | 'slow_delivery' | 'bought_in_store';
     note?: string;
 };
 

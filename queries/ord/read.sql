@@ -17,7 +17,9 @@ FROM ord.returns
 WHERE order_id = @order_id
 ORDER BY created_at, id;
 
--- name: OrderCancelledViaCarrier :one
--- Cờ "HVC hủy" của đơn (Task 593, 0551). Câu riêng, không nằm trong GetOrderBase: test migrate dữ liệu cũ (trước
--- 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
-SELECT cancelled_via_carrier FROM ord.orders WHERE seller_id = @seller_id AND id = @id;
+-- name: OrderCancelFlags :one
+-- Cờ "HVC hủy" (Task 593, 0551) và kiểu hủy nhân viên chọn (0801; '' khi không có) của đơn. Câu riêng, không nằm
+-- trong GetOrderBase: test migrate dữ liệu cũ (trước 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
+SELECT cancelled_via_carrier, COALESCE(cancel_kind, '')::text AS cancel_kind
+FROM ord.orders
+WHERE seller_id = @seller_id AND id = @id;

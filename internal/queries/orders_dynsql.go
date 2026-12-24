@@ -177,14 +177,14 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 		stuck, printed                             pgtype.Timestamptz
 		review                                     pgtype.Bool
 		toCollect, holding, received               pgtype.Int8
-		cancelReason                               pgtype.Text
+		cancelReason, cancelKind                   pgtype.Text
 		delivered, returned                        int32
 	)
 	if err := r.Scan(&o.ID, &o.Code, &o.Status, &o.PendingReason, &o.PackingStatus, &o.CustomerRootID, &o.CustomerName,
 		&o.ShipPhone, &o.GrandTotal, &o.CodAmount, &items, &o.Channel, &o.TrafficSource, &o.CareBy, &o.CreatedAt,
 		&o.DuplicateSuspect, &shipID, &code, &carrier, &tracking, &status, &sub, &stuck, &review,
 		&toCollect, &holding, &received, &accountID, &mode, &printed, &cancelReason, &o.CancelledViaCarrier,
-		&delivered, &returned, &o.ResendNeeded); err != nil {
+		&delivered, &returned, &o.ResendNeeded, &cancelKind); err != nil {
 		return OrderListRow{}, err //nolint:wrapcheck // bên gọi bọc
 	}
 	o.ItemCount = int(items)
@@ -212,7 +212,7 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 	}
 	o.Label = orderview.Label(axes)
 	if o.Status == "cancelled" {
-		o.CancelKind = orderview.CancelKindOf(o.CancelReason, o.CancelledViaCarrier)
+		o.CancelKind = orderview.CancelKindOf(cancelKind.String, o.CancelReason, o.CancelledViaCarrier)
 	}
 	return o, nil
 }
@@ -294,23 +294,27 @@ func packStepCond(st orderview.PackStep) (string, error) {
 	return "", fmt.Errorf("ô con đóng gói lạ: %w", ErrInvalidOrderFilter)
 }
 
-// cancelKindCond trả điều kiện SQL (trên bí danh o) của loại hủy k, khớp từng nhánh của orderview.CancelKindOf; chỉ
-// đơn cancelled. Loại lạ → ErrInvalidOrderFilter.
+// cancelKindCond trả điều kiện SQL (trên bí danh o) của loại hủy k, khớp từng nhánh của orderview.CancelKindOf (kiểu
+// hủy đã lưu o.cancel_kind đọc trước, rỗng thì luật cũ theo lý do; deleted vào nhóm hệ thống); chỉ đơn cancelled. Loại
+// lạ → ErrInvalidOrderFilter.
 func cancelKindCond(k orderview.CancelKind) (string, error) {
 	const (
 		cancelled = "o.status = 'cancelled' AND "
 		notVia    = cancelled + "NOT o.cancelled_via_carrier AND "
-		system    = "('draft_expired', 'duplicate')"
+		kind      = "COALESCE(o.cancel_kind, '')"
+		reason    = "COALESCE(o.cancel_reason, '')"
+		system    = "(" + reason + " IN ('draft_expired', 'deleted') OR (" + reason + " = 'duplicate' AND " + kind + " = ''))"
+		outOf     = "(" + kind + " = 'out_of_stock' OR (" + kind + " <> 'customer' AND " + reason + " = 'out_of_stock'))"
 	)
 	switch k {
 	case orderview.CancelByCarrier:
 		return "(" + cancelled + "o.cancelled_via_carrier)", nil
-	case orderview.CancelOutOfStock:
-		return "(" + notVia + "o.cancel_reason = 'out_of_stock')", nil
 	case orderview.CancelBySystem:
-		return "(" + notVia + "COALESCE(o.cancel_reason, '') IN " + system + ")", nil
+		return "(" + notVia + system + ")", nil
+	case orderview.CancelOutOfStock:
+		return "(" + notVia + "NOT " + system + " AND " + outOf + ")", nil
 	case orderview.CancelByCustomer:
-		return "(" + notVia + "COALESCE(o.cancel_reason, '') NOT IN ('out_of_stock', 'draft_expired', 'duplicate'))", nil
+		return "(" + notVia + "NOT " + system + " AND NOT " + outOf + ")", nil
 	}
 	return "", fmt.Errorf("loại hủy lạ: %w", ErrInvalidOrderFilter)
 }
@@ -502,7 +506,8 @@ const orderListSelect = `SELECT o.id, o.code, o.status, o.pending_reason, o.pack
        CASE WHEN o.status = 'confirmed' AND o.current_shipment_id IS NULL THEN COALESCE((
            SELECT true FROM fulfillment.shipments_v AS x
            WHERE x.tenant_id = o.tenant_id AND x.order_id = o.id AND x.seller_id = o.seller_id AND x.status = 'cancelled'
-           LIMIT 1), false) ELSE false END
+           LIMIT 1), false) ELSE false END,
+       o.cancel_kind
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS r ON r.id = c.root_id

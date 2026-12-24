@@ -703,7 +703,7 @@ func (e *applyEnv) requestOrderCancel(o order.Order) {
 	cur := e.getOrder(o.ID)
 	if err := e.app(func(tx pgx.Tx) error {
 		w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: e.bus}
-		_, err := w.Cancel(e.t.Context(), tx, e.seller, o.ID, cur.Version, order.CancelCustomerChangedMind, "",
+		_, err := w.Cancel(e.t.Context(), tx, e.seller, o.ID, cur.Version, "", order.CancelCustomerChangedMind, "",
 			order.Actor{TenantID: e.tenant, UserID: e.actor.UserID}, time.Now())
 		return err //nolint:wrapcheck // test
 	}); err != nil {

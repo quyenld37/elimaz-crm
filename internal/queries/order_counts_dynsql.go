@@ -63,18 +63,19 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 	var (
 		a      orderview.Axes
 		reason string
+		kind   string
 		via    bool
 		noLbl  bool
 		n      int64
 	)
-	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &via, &noLbl, &n}
+	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &kind, &via, &noLbl, &n}
 	if _, err := pgx.ForEachRow(rows, dest, func() error {
 		l := orderview.Label(a)
 		if l != "" {
 			out.Labels[l] += n
 		}
 		if l == orderview.LabelCancelled {
-			out.CancelKinds[orderview.CancelKindOf(reason, via)] += n
+			out.CancelKinds[orderview.CancelKindOf(kind, reason, via)] += n
 		}
 		if st := orderview.PackStepOf(a); st != "" {
 			out.PackSteps[st] += n
@@ -89,7 +90,7 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 	return out, nil
 }
 
-// orderCountSQL dựng câu đếm theo bốn trục (cộng lý do hủy, cờ hủy qua hãng chỉ của đơn cancelled, để nhóm khác không
+// orderCountSQL dựng câu đếm theo bốn trục (cộng lý do hủy, kiểu hủy, cờ hủy qua hãng chỉ của đơn cancelled, để nhóm khác không
 // tách thêm; cờ chưa in nhãn chỉ của vận đơn chờ thu gom, Task 693) trên cùng bộ điều kiện với danh sách (orderWhere,
 // bỏ nhãn, loại hủy, ô con). Không nối khách
 // (điều kiện tìm theo khách là câu con trên o.customer_id); số dư COD chỉ nối khi lọc CODState. Vận đơn hiện hành đọc
@@ -106,6 +107,7 @@ func orderCountSQL(f OrderFilter) (string, []any, error) {
 	var b strings.Builder
 	b.WriteString(`SELECT o.status, o.pending_reason, o.packing_status, COALESCE(s.status, ''),
        CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_reason, '') ELSE '' END,
+       CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_kind, '') ELSE '' END,
        o.status = 'cancelled' AND o.cancelled_via_carrier,
        COALESCE(s.status, '') = 'awaiting_pickup' AND s.label_printed_at IS NULL, count(*)
 FROM ord.orders_v AS o
@@ -124,7 +126,7 @@ LEFT JOIN LATERAL (
 ) AS cod ON true
 `)
 	}
-	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7")
+	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7, 8")
 	return b.String(), a.args, nil
 }
 

@@ -8770,14 +8770,26 @@ func (*CampaignTargetPage) listCampaignTargetsRes() {}
 
 // Ref: #/components/schemas/CancelOrderRequest
 type CancelOrderRequest struct {
-	Version int64                    `json:"version"`
-	Reason  CancelOrderRequestReason `json:"reason"`
-	Note    OptString                `json:"note"`
+	Version int64 `json:"version"`
+	// Kiểu hủy nhân viên chọn theo Nhanh: customer Khách hủy, out_of_stock Hết hàng. Bỏ
+	// trống (màn cũ) thì không lưu kiểu, loại hủy suy từ lý do. Lý do phải thuộc
+	// kiểu đã chọn, sai → 400.
+	Kind OptCancelOrderRequestKind `json:"kind"`
+	// Lý do hủy. Kiểu customer: wrong_product, shipping_fee_high, no_prepay, duplicate, unreachable,
+	// customer_changed_mind, slow_delivery, bought_in_store, other. Kiểu out_of_stock: out_of_stock,
+	// other. Không gửi kiểu: các lý do của customer cộng out_of_stock, wrong_info.
+	Reason CancelOrderRequestReason `json:"reason"`
+	Note   OptString                `json:"note"`
 }
 
 // GetVersion returns the value of Version.
 func (s *CancelOrderRequest) GetVersion() int64 {
 	return s.Version
+}
+
+// GetKind returns the value of Kind.
+func (s *CancelOrderRequest) GetKind() OptCancelOrderRequestKind {
+	return s.Kind
 }
 
 // GetReason returns the value of Reason.
@@ -8795,6 +8807,11 @@ func (s *CancelOrderRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
+// SetKind sets the value of Kind.
+func (s *CancelOrderRequest) SetKind(val OptCancelOrderRequestKind) {
+	s.Kind = val
+}
+
 // SetReason sets the value of Reason.
 func (s *CancelOrderRequest) SetReason(val CancelOrderRequestReason) {
 	s.Reason = val
@@ -8805,6 +8822,53 @@ func (s *CancelOrderRequest) SetNote(val OptString) {
 	s.Note = val
 }
 
+// Kiểu hủy nhân viên chọn theo Nhanh: customer Khách hủy, out_of_stock Hết hàng. Bỏ
+// trống (màn cũ) thì không lưu kiểu, loại hủy suy từ lý do. Lý do phải thuộc
+// kiểu đã chọn, sai → 400.
+type CancelOrderRequestKind string
+
+const (
+	CancelOrderRequestKindCustomer   CancelOrderRequestKind = "customer"
+	CancelOrderRequestKindOutOfStock CancelOrderRequestKind = "out_of_stock"
+)
+
+// AllValues returns all CancelOrderRequestKind values.
+func (CancelOrderRequestKind) AllValues() []CancelOrderRequestKind {
+	return []CancelOrderRequestKind{
+		CancelOrderRequestKindCustomer,
+		CancelOrderRequestKindOutOfStock,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CancelOrderRequestKind) MarshalText() ([]byte, error) {
+	switch s {
+	case CancelOrderRequestKindCustomer:
+		return []byte(s), nil
+	case CancelOrderRequestKindOutOfStock:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CancelOrderRequestKind) UnmarshalText(data []byte) error {
+	switch CancelOrderRequestKind(data) {
+	case CancelOrderRequestKindCustomer:
+		*s = CancelOrderRequestKindCustomer
+		return nil
+	case CancelOrderRequestKindOutOfStock:
+		*s = CancelOrderRequestKindOutOfStock
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Lý do hủy. Kiểu customer: wrong_product, shipping_fee_high, no_prepay, duplicate, unreachable,
+// customer_changed_mind, slow_delivery, bought_in_store, other. Kiểu out_of_stock: out_of_stock,
+// other. Không gửi kiểu: các lý do của customer cộng out_of_stock, wrong_info.
 type CancelOrderRequestReason string
 
 const (
@@ -8813,6 +8877,12 @@ const (
 	CancelOrderRequestReasonUnreachable         CancelOrderRequestReason = "unreachable"
 	CancelOrderRequestReasonWrongInfo           CancelOrderRequestReason = "wrong_info"
 	CancelOrderRequestReasonOther               CancelOrderRequestReason = "other"
+	CancelOrderRequestReasonWrongProduct        CancelOrderRequestReason = "wrong_product"
+	CancelOrderRequestReasonShippingFeeHigh     CancelOrderRequestReason = "shipping_fee_high"
+	CancelOrderRequestReasonNoPrepay            CancelOrderRequestReason = "no_prepay"
+	CancelOrderRequestReasonDuplicate           CancelOrderRequestReason = "duplicate"
+	CancelOrderRequestReasonSlowDelivery        CancelOrderRequestReason = "slow_delivery"
+	CancelOrderRequestReasonBoughtInStore       CancelOrderRequestReason = "bought_in_store"
 )
 
 // AllValues returns all CancelOrderRequestReason values.
@@ -8823,6 +8893,12 @@ func (CancelOrderRequestReason) AllValues() []CancelOrderRequestReason {
 		CancelOrderRequestReasonUnreachable,
 		CancelOrderRequestReasonWrongInfo,
 		CancelOrderRequestReasonOther,
+		CancelOrderRequestReasonWrongProduct,
+		CancelOrderRequestReasonShippingFeeHigh,
+		CancelOrderRequestReasonNoPrepay,
+		CancelOrderRequestReasonDuplicate,
+		CancelOrderRequestReasonSlowDelivery,
+		CancelOrderRequestReasonBoughtInStore,
 	}
 }
 
@@ -8838,6 +8914,18 @@ func (s CancelOrderRequestReason) MarshalText() ([]byte, error) {
 	case CancelOrderRequestReasonWrongInfo:
 		return []byte(s), nil
 	case CancelOrderRequestReasonOther:
+		return []byte(s), nil
+	case CancelOrderRequestReasonWrongProduct:
+		return []byte(s), nil
+	case CancelOrderRequestReasonShippingFeeHigh:
+		return []byte(s), nil
+	case CancelOrderRequestReasonNoPrepay:
+		return []byte(s), nil
+	case CancelOrderRequestReasonDuplicate:
+		return []byte(s), nil
+	case CancelOrderRequestReasonSlowDelivery:
+		return []byte(s), nil
+	case CancelOrderRequestReasonBoughtInStore:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8862,12 +8950,31 @@ func (s *CancelOrderRequestReason) UnmarshalText(data []byte) error {
 	case CancelOrderRequestReasonOther:
 		*s = CancelOrderRequestReasonOther
 		return nil
+	case CancelOrderRequestReasonWrongProduct:
+		*s = CancelOrderRequestReasonWrongProduct
+		return nil
+	case CancelOrderRequestReasonShippingFeeHigh:
+		*s = CancelOrderRequestReasonShippingFeeHigh
+		return nil
+	case CancelOrderRequestReasonNoPrepay:
+		*s = CancelOrderRequestReasonNoPrepay
+		return nil
+	case CancelOrderRequestReasonDuplicate:
+		*s = CancelOrderRequestReasonDuplicate
+		return nil
+	case CancelOrderRequestReasonSlowDelivery:
+		*s = CancelOrderRequestReasonSlowDelivery
+		return nil
+	case CancelOrderRequestReasonBoughtInStore:
+		*s = CancelOrderRequestReasonBoughtInStore
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Lý do hủy (Q18); draft_expired, duplicate do hệ thống đặt.
+// Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt;
+// duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy.
 // Ref: #/components/schemas/CancelReason
 type CancelReason string
 
@@ -8879,6 +8986,12 @@ const (
 	CancelReasonOther               CancelReason = "other"
 	CancelReasonDraftExpired        CancelReason = "draft_expired"
 	CancelReasonDuplicate           CancelReason = "duplicate"
+	CancelReasonWrongProduct        CancelReason = "wrong_product"
+	CancelReasonShippingFeeHigh     CancelReason = "shipping_fee_high"
+	CancelReasonNoPrepay            CancelReason = "no_prepay"
+	CancelReasonSlowDelivery        CancelReason = "slow_delivery"
+	CancelReasonBoughtInStore       CancelReason = "bought_in_store"
+	CancelReasonDeleted             CancelReason = "deleted"
 )
 
 // AllValues returns all CancelReason values.
@@ -8891,6 +9004,12 @@ func (CancelReason) AllValues() []CancelReason {
 		CancelReasonOther,
 		CancelReasonDraftExpired,
 		CancelReasonDuplicate,
+		CancelReasonWrongProduct,
+		CancelReasonShippingFeeHigh,
+		CancelReasonNoPrepay,
+		CancelReasonSlowDelivery,
+		CancelReasonBoughtInStore,
+		CancelReasonDeleted,
 	}
 }
 
@@ -8910,6 +9029,18 @@ func (s CancelReason) MarshalText() ([]byte, error) {
 	case CancelReasonDraftExpired:
 		return []byte(s), nil
 	case CancelReasonDuplicate:
+		return []byte(s), nil
+	case CancelReasonWrongProduct:
+		return []byte(s), nil
+	case CancelReasonShippingFeeHigh:
+		return []byte(s), nil
+	case CancelReasonNoPrepay:
+		return []byte(s), nil
+	case CancelReasonSlowDelivery:
+		return []byte(s), nil
+	case CancelReasonBoughtInStore:
+		return []byte(s), nil
+	case CancelReasonDeleted:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8939,6 +9070,24 @@ func (s *CancelReason) UnmarshalText(data []byte) error {
 		return nil
 	case CancelReasonDuplicate:
 		*s = CancelReasonDuplicate
+		return nil
+	case CancelReasonWrongProduct:
+		*s = CancelReasonWrongProduct
+		return nil
+	case CancelReasonShippingFeeHigh:
+		*s = CancelReasonShippingFeeHigh
+		return nil
+	case CancelReasonNoPrepay:
+		*s = CancelReasonNoPrepay
+		return nil
+	case CancelReasonSlowDelivery:
+		*s = CancelReasonSlowDelivery
+		return nil
+	case CancelReasonBoughtInStore:
+		*s = CancelReasonBoughtInStore
+		return nil
+	case CancelReasonDeleted:
+		*s = CancelReasonDeleted
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -33390,6 +33539,52 @@ func (o OptBool) Or(d bool) bool {
 	return d
 }
 
+// NewOptCancelOrderRequestKind returns new OptCancelOrderRequestKind with value set to v.
+func NewOptCancelOrderRequestKind(v CancelOrderRequestKind) OptCancelOrderRequestKind {
+	return OptCancelOrderRequestKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCancelOrderRequestKind is optional CancelOrderRequestKind.
+type OptCancelOrderRequestKind struct {
+	Value CancelOrderRequestKind
+	Set   bool
+}
+
+// IsSet returns true if OptCancelOrderRequestKind was set.
+func (o OptCancelOrderRequestKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCancelOrderRequestKind) Reset() {
+	var v CancelOrderRequestKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCancelOrderRequestKind) SetTo(v CancelOrderRequestKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCancelOrderRequestKind) Get() (v CancelOrderRequestKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCancelOrderRequestKind) Or(d CancelOrderRequestKind) CancelOrderRequestKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCancelReason returns new OptCancelReason with value set to v.
 func NewOptCancelReason(v CancelReason) OptCancelReason {
 	return OptCancelReason{
@@ -40792,11 +40987,12 @@ type Order struct {
 	CancelNote        OptString             `json:"cancelNote"`
 	// Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy;
 	// cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593).
-	CancelledViaCarrier OptBool         `json:"cancelledViaCarrier"`
-	DuplicateSuspect    OptBool         `json:"duplicateSuspect"`
-	EditScope           OptEditScope    `json:"editScope"`
-	ReplacedReturnId    OptUUID         `json:"replacedReturnId"`
-	Returns             []ReturnSummary `json:"returns"`
+	CancelledViaCarrier OptBool            `json:"cancelledViaCarrier"`
+	CancelKind          OptOrderCancelKind `json:"cancelKind"`
+	DuplicateSuspect    OptBool            `json:"duplicateSuspect"`
+	EditScope           OptEditScope       `json:"editScope"`
+	ReplacedReturnId    OptUUID            `json:"replacedReturnId"`
+	Returns             []ReturnSummary    `json:"returns"`
 }
 
 // GetID returns the value of ID.
@@ -41002,6 +41198,11 @@ func (s *Order) GetCancelNote() OptString {
 // GetCancelledViaCarrier returns the value of CancelledViaCarrier.
 func (s *Order) GetCancelledViaCarrier() OptBool {
 	return s.CancelledViaCarrier
+}
+
+// GetCancelKind returns the value of CancelKind.
+func (s *Order) GetCancelKind() OptOrderCancelKind {
+	return s.CancelKind
 }
 
 // GetDuplicateSuspect returns the value of DuplicateSuspect.
@@ -41229,6 +41430,11 @@ func (s *Order) SetCancelledViaCarrier(val OptBool) {
 	s.CancelledViaCarrier = val
 }
 
+// SetCancelKind sets the value of CancelKind.
+func (s *Order) SetCancelKind(val OptOrderCancelKind) {
+	s.CancelKind = val
+}
+
 // SetDuplicateSuspect sets the value of DuplicateSuspect.
 func (s *Order) SetDuplicateSuspect(val OptBool) {
 	s.DuplicateSuspect = val
@@ -41257,8 +41463,10 @@ func (*Order) setOrderPendingRes()      {}
 func (*Order) updateOrderRes()          {}
 
 // Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách
-// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier
-// HVC hủy (hủy qua hãng, dù lý do là gì).
+// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ
+// thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có
+// kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ
+// getOrder điền (phản hồi của lệnh ghi không có).
 // Ref: #/components/schemas/OrderCancelKind
 type OrderCancelKind string
 

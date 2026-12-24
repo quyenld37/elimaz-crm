@@ -78,7 +78,7 @@ func (w Writer) ExpireDrafts(ctx context.Context, tx pgx.Tx, now time.Time, limi
 	}
 	a := Actor{TenantID: tenantID, Type: inventory.ActorSystem}
 	err = trySavepoint(ctx, tx, func(sp pgx.Tx) error {
-		return w.cancelAll(ctx, sp, plans, CancelDraftExpired, "", a, now)
+		return w.cancelAll(ctx, sp, plans, cancelWhy{reason: CancelDraftExpired}, a, now)
 	})
 	if err == nil {
 		return len(plans), nil
@@ -97,7 +97,7 @@ func (w Writer) expireOneByOne(ctx context.Context, tx pgx.Tx, plans []cancelPla
 	n := 0
 	for _, p := range plans {
 		err := trySavepoint(ctx, tx, func(sp pgx.Tx) error {
-			return w.cancelAll(ctx, sp, []cancelPlan{p}, CancelDraftExpired, "", a, now)
+			return w.cancelAll(ctx, sp, []cancelPlan{p}, cancelWhy{reason: CancelDraftExpired}, a, now)
 		})
 		switch {
 		case err == nil:

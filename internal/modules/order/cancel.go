@@ -20,8 +20,9 @@ import (
 // 7, khóa trước) → lượt mã (nhóm 10, promotion.Release) → đợt flash sale FOR SHARE, claims (nhóm 10, đơn có dòng
 // flash, M5 Task 202) → số dư tồn (nhóm 11, ReleaseHeldByItems) → đơn vị suất (nhóm 11) → lịch sử, sự kiện.
 
-// Lý do hủy (Q18, CHECK orders_cancel_reason_q18_check). Năm lý do đầu nhân viên chọn; CancelDraftExpired,
-// CancelDuplicate do hệ thống đặt (hợp đồng API không nhận).
+// Lý do hủy (Q18, CHECK orders_cancel_reason_q18_check, nới ở 0801). Năm lý do đầu là danh sách cũ nhân viên chọn;
+// CancelDraftExpired do hệ thống đặt; CancelDuplicate do hệ thống đặt (xử lý đơn trùng) và nhân viên cũng chọn được
+// ("Đơn trùng" của kiểu Khách hủy).
 const (
 	CancelCustomerChangedMind = "customer_changed_mind"
 	CancelOutOfStock          = "out_of_stock"
@@ -30,6 +31,24 @@ const (
 	CancelOther               = "other"
 	CancelDraftExpired        = "draft_expired"
 	CancelDuplicate           = "duplicate"
+)
+
+// Lý do hủy theo danh sách của Nhanh (chủ shop 23/12/2026, migration 0801), thuộc kiểu Khách hủy. CancelDeleted do hệ
+// thống đặt khi xóa đơn còn sống; lệnh hủy của nhân viên không nhận.
+const (
+	CancelWrongProduct  = "wrong_product"
+	CancelShippingFee   = "shipping_fee_high"
+	CancelNoPrepay      = "no_prepay"
+	CancelSlowDelivery  = "slow_delivery"
+	CancelBoughtInStore = "bought_in_store"
+	CancelDeleted       = "deleted"
+)
+
+// Kiểu hủy nhân viên chọn khi hủy đơn (cột cancel_kind, 0801). "" là lệnh hủy không kèm kiểu: đơn đã gửi hãng (màn
+// không hỏi kiểu), màn cũ, hệ thống hủy; khi đó loại hủy suy từ lý do (orderview.CancelKindOf).
+const (
+	CancelKindCustomer   = "customer"
+	CancelKindOutOfStock = "out_of_stock"
 )
 
 const (
@@ -41,8 +60,10 @@ const (
 	reasonCarrierRejected = "carrier_rejected_cancel"
 )
 
-// Cancel hủy đơn id của người bán sellerID ở version (khác version hiện tại → ErrVersionConflict), lý do reason (Q18;
-// sai → ErrInvalidInput), ghi chú note (tối đa 500 ký tự, có thể rỗng), trong tx của bên gọi:
+// Cancel hủy đơn id của người bán sellerID ở version (khác version hiện tại → ErrVersionConflict), kiểu hủy kind
+// (CancelKindCustomer, CancelKindOutOfStock, hay "" khi không kèm kiểu), lý do reason phải thuộc kiểu đó
+// (validCancelReason; ghép sai → ErrInvalidInput, không đổi gì), ghi chú note (tối đa 500 ký tự, có thể rỗng), trong
+// tx của bên gọi. Kiểu hủy được lưu cùng lý do (cancel_kind; "" → NULL):
 //
 //   - draft, new, confirmed chưa có vận đơn hiện hành → cancelled: nhả mọi giữ hàng held của đơn, trả lượt mã (Q2:
 //     promotion.Release, mã tắt release_on_cancel thì giữ lượt), ghi cancel_reason, cancel_note, cancelled_at; sự kiện
@@ -55,26 +76,30 @@ const (
 //   - cancel_requested, cancelled, delivered, returned → ErrInvalidTransition (đơn đã giao dùng phiếu trả).
 //
 // Trả đơn sau khi hủy (như Get). Không có đơn → ErrNotFound. Audit do bên gọi ghi (Order.AuditFields).
-func (w Writer) Cancel(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, reason, note string,
-	a Actor, now time.Time,
+func (w Writer) Cancel(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, kind, reason,
+	note string, a Actor, now time.Time,
 ) (Order, error) {
 	if err := w.wired(); err != nil {
 		return Order{}, err
 	}
-	if !validCancelReason(reason) || !optText(note, maxCancelNoteRunes) {
-		return Order{}, fmt.Errorf("%w: lý do, ghi chú hủy", ErrInvalidInput)
+	if !validCancelReason(kind, reason) || !optText(note, maxCancelNoteRunes) {
+		return Order{}, fmt.Errorf("%w: kiểu hủy, lý do, ghi chú hủy", ErrInvalidInput)
 	}
+	why := cancelWhy{kind: kind, reason: reason, note: note}
 	now = now.UTC()
 	return changeLocked(ctx, tx, sellerID, id, version, func(o *Order) error {
 		switch {
 		case o.Status == StatusCancelRequested: // chờ hãng trả lời: cancel_requested → cancelled chỉ ở đường của hãng
 			return fmt.Errorf("%w: đơn đang chờ hãng xác nhận hủy", ErrInvalidTransition)
 		case o.Status == StatusConfirmed && o.CurrentShipmentID != nil:
-			return w.requestCancel(ctx, tx, o, reason, note, a, now)
+			return w.requestCancel(ctx, tx, o, why, a, now)
 		}
-		return w.finishCancel(ctx, tx, o, reason, note, a, now)
+		return w.finishCancel(ctx, tx, o, why, a, now)
 	})
 }
+
+// cancelWhy là kiểu hủy (rỗng khi không có), lý do và ghi chú hủy của một lần hủy, ghi nguyên vào đơn.
+type cancelWhy struct{ kind, reason, note string }
 
 // OnShipmentCancelConfirmed là phía đơn khi hãng xác nhận đã hủy vận đơn shipmentID của đơn orderID (người bán
 // sellerID), trong tx của fulfillment. Khóa đơn trước; vận đơn không phải hiện hành (vận đơn cũ, báo lần hai) →
@@ -105,8 +130,8 @@ func (w Writer) OnShipmentCancelConfirmed(ctx context.Context, tx pgx.Tx, seller
 }
 
 // confirmRequestedCancel đưa đơn o đã khóa đang cancel_requested sang cancelled khi hãng chắc chắn không còn kiện (hãng
-// xác nhận hủy, hay lệnh tạo vận đơn chết — DetachShipment): finishCancel với lý do, ghi chú lúc yêu cầu (gỡ vận đơn,
-// nhả held, trả lượt mã). Hàng đã in_transit → ErrInvalidTransition.
+// xác nhận hủy, hay lệnh tạo vận đơn chết — DetachShipment): finishCancel với kiểu hủy, lý do, ghi chú lúc yêu cầu (gỡ
+// vận đơn, nhả held, trả lượt mã). Hàng đã in_transit → ErrInvalidTransition.
 func (w Writer) confirmRequestedCancel(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, o store.LockOrderRow,
 	a Actor, now time.Time,
 ) (bool, error) {
@@ -114,16 +139,20 @@ func (w Writer) confirmRequestedCancel(ctx context.Context, tx pgx.Tx, sellerID 
 	if err != nil {
 		return false, err
 	}
-	reason, note := CancelOther, ""
+	flags, err := store.New(tx).OrderCancelFlags(ctx, store.OrderCancelFlagsParams{SellerID: sellerID, ID: o.ID})
+	if err != nil {
+		return false, fmt.Errorf("đọc kiểu hủy lúc yêu cầu: %w", err)
+	}
+	why := cancelWhy{kind: flags.CancelKind, reason: CancelOther}
 	if saved.CancelReason != nil {
-		reason = *saved.CancelReason
+		why.reason = *saved.CancelReason
 	}
 	if saved.CancelNote != nil {
-		note = *saved.CancelNote
+		why.note = *saved.CancelNote
 	}
 	cur := lockedOrder(o)
 	a.TenantID = o.TenantID
-	if err := w.finishCancel(ctx, tx, &cur, reason, note, a, now.UTC()); err != nil {
+	if err := w.finishCancel(ctx, tx, &cur, why, a, now.UTC()); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -159,28 +188,28 @@ func (w Writer) rejectRequestedCancel(ctx context.Context, tx pgx.Tx, q *store.Q
 	if err := w.applyTransition(ctx, tx, o, state.Confirmed, "", reasonCarrierRejected, a, now); err != nil {
 		return err
 	}
-	return setCancelReason(ctx, q, o, "", "")
+	return setCancelReason(ctx, q, o, cancelWhy{})
 }
 
 // requestCancel đổi đơn o (đã khóa) confirmed có vận đơn hiện hành sang cancel_requested và ghi lý do; không đụng
 // tồn, mã.
-func (w Writer) requestCancel(ctx context.Context, tx pgx.Tx, o *Order, reason, note string, a Actor, now time.Time,
+func (w Writer) requestCancel(ctx context.Context, tx pgx.Tx, o *Order, why cancelWhy, a Actor, now time.Time,
 ) error {
-	if err := w.applyTransition(ctx, tx, o, state.CancelRequested, "", reason, a, now); err != nil {
+	if err := w.applyTransition(ctx, tx, o, state.CancelRequested, "", why.reason, a, now); err != nil {
 		return err
 	}
-	return setCancelReason(ctx, store.New(tx), o, reason, note)
+	return setCancelReason(ctx, store.New(tx), o, why)
 }
 
 // finishCancel đổi đơn o đã khóa (phần lockedOrder; cập nhật như applyTransition) sang cancelled: prepareCancel rồi
 // cancelAll với một đơn.
-func (w Writer) finishCancel(ctx context.Context, tx pgx.Tx, o *Order, reason, note string, a Actor, now time.Time,
+func (w Writer) finishCancel(ctx context.Context, tx pgx.Tx, o *Order, why cancelWhy, a Actor, now time.Time,
 ) error {
 	p, err := prepareCancel(ctx, tx, o)
 	if err != nil {
 		return err
 	}
-	return w.cancelAll(ctx, tx, []cancelPlan{p}, reason, note, a, now)
+	return w.cancelAll(ctx, tx, []cancelPlan{p}, why, a, now)
 }
 
 // cancelPlan là một đơn đã khóa sẽ hủy: mã dòng đơn, có giữ hàng held, có vận đơn hiện hành (đơn từ cancel_requested),
@@ -218,16 +247,16 @@ func prepareCancel(ctx context.Context, tx pgx.Tx, o *Order) (cancelPlan, error)
 // của từng đơn theo thứ tự plans (nhóm 10; bên gọi nhiều đơn khóa trước mọi mã bằng promotion.LockCoupons), khóa chia
 // sẻ đợt flash sale và trừ lại claims của dòng flash đợt còn mở (nhóm 10, lockFlashSales), nhả giữ hàng held của mọi
 // dòng còn lại một lần (nhóm 11, inventory khóa số dư theo biến thể tăng dần), trả đơn vị suất (nhóm 11), rồi mới đổi
-// trạng thái từng đơn (lịch sử, order.cancelled, báo hiệu), ghi lý do, ghi chú, gỡ vận đơn hiện hành.
-func (w Writer) cancelAll(ctx context.Context, tx pgx.Tx, plans []cancelPlan, reason, note string, a Actor,
-	now time.Time,
+// trạng thái từng đơn (lịch sử, order.cancelled, báo hiệu), ghi kiểu hủy, lý do, ghi chú (why, chung cho mọi đơn), gỡ
+// vận đơn hiện hành.
+func (w Writer) cancelAll(ctx context.Context, tx pgx.Tx, plans []cancelPlan, why cancelWhy, a Actor, now time.Time,
 ) error {
 	stock, err := w.stock()
 	if err != nil {
 		return err
 	}
 	release := releaseCancelled
-	if reason == CancelDraftExpired {
+	if why.reason == CancelDraftExpired {
 		release = CancelDraftExpired
 	}
 	for _, p := range plans {
@@ -249,7 +278,7 @@ func (w Writer) cancelAll(ctx context.Context, tx pgx.Tx, plans []cancelPlan, re
 	}
 	q := store.New(tx)
 	for _, p := range plans {
-		if err := w.applyCancelled(ctx, tx, q, p, reason, note, a, now); err != nil {
+		if err := w.applyCancelled(ctx, tx, q, p, why, a, now); err != nil {
 			return err
 		}
 	}
@@ -273,15 +302,15 @@ func heldItemsToRelease(plans []cancelPlan, fr flashRelease) []uuid.UUID {
 	return held
 }
 
-// applyCancelled đổi trạng thái đơn của p sang cancelled, ghi lý do, ghi chú, gỡ vận đơn hiện hành nếu có.
-func (w Writer) applyCancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, p cancelPlan, reason, note string,
+// applyCancelled đổi trạng thái đơn của p sang cancelled, ghi kiểu hủy, lý do, ghi chú, gỡ vận đơn hiện hành nếu có.
+func (w Writer) applyCancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, p cancelPlan, why cancelWhy,
 	a Actor, now time.Time,
 ) error {
 	o := p.o
-	if err := w.applyTransition(ctx, tx, o, state.Cancelled, "", reason, a, now); err != nil {
+	if err := w.applyTransition(ctx, tx, o, state.Cancelled, "", why.reason, a, now); err != nil {
 		return err
 	}
-	if err := setCancelReason(ctx, q, o, reason, note); err != nil {
+	if err := setCancelReason(ctx, q, o, why); err != nil {
 		return err
 	}
 	if !p.hadShipment {
@@ -318,10 +347,12 @@ func reservationsOf(ctx context.Context, tx pgx.Tx, q *store.Queries, o *Order) 
 	return items, states, nil
 }
 
-// setCancelReason ghi lý do, ghi chú hủy của đơn o (version là version sau lần đổi trạng thái vừa xong); rỗng → NULL.
-func setCancelReason(ctx context.Context, q *store.Queries, o *Order, reason, note string) error {
+// setCancelReason ghi kiểu hủy, lý do, ghi chú hủy của đơn o (version là version sau lần đổi trạng thái vừa xong);
+// rỗng → NULL.
+func setCancelReason(ctx context.Context, q *store.Queries, o *Order, why cancelWhy) error {
+	text := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
 	n, err := q.SetCancelReason(ctx, store.SetCancelReasonParams{
-		Reason: pgtype.Text{String: reason, Valid: reason != ""}, Note: pgtype.Text{String: note, Valid: note != ""},
+		Reason: text(why.reason), Note: text(why.note), Kind: text(why.kind),
 		SellerID: o.SellerID, ID: o.ID, Version: o.Version,
 	})
 	if err != nil {
@@ -333,9 +364,26 @@ func setCancelReason(ctx context.Context, q *store.Queries, o *Order, reason, no
 	return nil
 }
 
-func validCancelReason(r string) bool {
-	return slices.Contains([]string{
-		CancelCustomerChangedMind, CancelOutOfStock, CancelUnreachable, CancelWrongInfo, CancelOther,
-		CancelDraftExpired, CancelDuplicate,
-	}, r)
+// validCancelReason báo lý do reason có thuộc kiểu hủy kind (danh sách của Nhanh, chủ shop 23/12/2026):
+//   - CancelKindCustomer: 9 lý do của "Khách hủy".
+//   - CancelKindOutOfStock: out_of_stock, other.
+//   - "" (không kèm kiểu): 7 lý do cũ (5 của nhân viên, draft_expired và duplicate của hệ thống) cộng 9 lý do của "Khách
+//     hủy", vì màn báo hãng hủy đơn đã gửi hãng chọn trong danh sách đó mà không gửi kiểu (phiên điều phối 24/12/2026).
+//
+// CancelDeleted không thuộc kiểu nào: chỉ đường xóa đơn đặt (không qua Cancel). Kiểu lạ → false.
+func validCancelReason(kind, reason string) bool {
+	customer := []string{
+		CancelWrongProduct, CancelShippingFee, CancelNoPrepay, CancelDuplicate, CancelUnreachable,
+		CancelCustomerChangedMind, CancelSlowDelivery, CancelBoughtInStore, CancelOther,
+	}
+	switch kind {
+	case CancelKindCustomer:
+		return slices.Contains(customer, reason)
+	case CancelKindOutOfStock:
+		return reason == CancelOutOfStock || reason == CancelOther
+	case "":
+		return slices.Contains(customer, reason) ||
+			slices.Contains([]string{CancelOutOfStock, CancelWrongInfo, CancelDraftExpired}, reason)
+	}
+	return false
 }

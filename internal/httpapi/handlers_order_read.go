@@ -409,6 +409,14 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 	if d.CancelReason != nil {
 		out.CancelReason = gen.NewOptCancelReason(gen.CancelReason(*d.CancelReason))
 	}
+	if d.Status == order.StatusCancelled { // cùng luật với danh sách đơn: kiểu đã lưu, đơn cũ suy từ lý do
+		reason := ""
+		if d.CancelReason != nil {
+			reason = *d.CancelReason
+		}
+		out.CancelKind = gen.NewOptOrderCancelKind(gen.OrderCancelKind(
+			orderview.CancelKindOf(d.CancelKind, reason, d.CancelledViaCarrier)))
+	}
 	if d.CancelNote != nil {
 		out.CancelNote = gen.NewOptString(*d.CancelNote)
 	}

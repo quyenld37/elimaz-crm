@@ -22,7 +22,7 @@ func (d *dupEnv) cancelPlain(id uuid.UUID) order.Order {
 	var got order.Order
 	if err := d.app(func(tx pgx.Tx) error {
 		var err error
-		got, err = d.w().Cancel(d.t.Context(), tx, d.seller, id, d.get(id).Version, order.CancelCustomerChangedMind, "",
+		got, err = d.w().Cancel(d.t.Context(), tx, d.seller, id, d.get(id).Version, "", order.CancelCustomerChangedMind, "",
 			d.actor, at(14))
 		return err //nolint:wrapcheck // test
 	}); err != nil {

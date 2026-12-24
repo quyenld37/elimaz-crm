@@ -153,7 +153,7 @@ func (w Writer) CancelFromWeb(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID
 		if err != nil {
 			return CancelOutcome{}, err
 		}
-		after, err := w.Cancel(ctx, tx, sellerID, snap.ID, snap.Version, CancelCustomerChangedMind, note, a, now)
+		after, err := w.Cancel(ctx, tx, sellerID, snap.ID, snap.Version, "", CancelCustomerChangedMind, note, a, now)
 		if err != nil {
 			return CancelOutcome{}, err
 		}

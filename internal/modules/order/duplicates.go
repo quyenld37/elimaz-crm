@@ -409,7 +409,7 @@ func (w Writer) ResolveDuplicate(ctx context.Context, tx pgx.Tx, sellerID, order
 		if action == DuplicateCancelThis {
 			target = orderID
 		}
-		got, err := w.Cancel(ctx, tx, sellerID, target, *version, CancelDuplicate, "", a, now)
+		got, err := w.Cancel(ctx, tx, sellerID, target, *version, "", CancelDuplicate, "", a, now)
 		if err != nil {
 			return err
 		}

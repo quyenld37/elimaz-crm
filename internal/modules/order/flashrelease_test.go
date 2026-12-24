@@ -66,7 +66,7 @@ func (f *flashEnv) getOrder(id uuid.UUID) order.Order {
 func (f *flashEnv) cancelOrder(id uuid.UUID) error {
 	o := f.getOrder(id)
 	return f.app(func(tx pgx.Tx) error {
-		_, err := f.writer().Cancel(f.t.Context(), tx, f.seller, id, o.Version, order.CancelCustomerChangedMind, "", f.actor,
+		_, err := f.writer().Cancel(f.t.Context(), tx, f.seller, id, o.Version, "", order.CancelCustomerChangedMind, "", f.actor,
 			f.start.Add(2*time.Minute))
 		return err //nolint:wrapcheck // test
 	})
