@@ -547,7 +547,7 @@ func TestInventoryAPI_Party(t *testing.T) {
 	if d := mustOK(t, "supplier", create("pt2", `,"party":"supplier"`), http.StatusCreated); d["party"] != "supplier" {
 		t.Errorf("party supplier: %v", d["party"])
 	}
-	expect(t, "party lạ", create("pt3", `,"party":"customer"`), http.StatusBadRequest, "invalid_input")
+	expect(t, "party lạ", create("pt3", `,"party":"customer"`), http.StatusBadRequest, "bad_request")
 }
 
 func (b *lockedBuffer) text() string {
