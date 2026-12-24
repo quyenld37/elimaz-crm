@@ -99,12 +99,14 @@ func TestCustomerListAPI(t *testing.T) {
 		{"q": {"hong"}, "sort": {"created"}},
 		{"segment": {"prospect"}, "purchasesFrom": {"4"}},
 		{"segment": {"prospect"}, "sort": {"last_purchase"}},
-		{"purchasesFrom": {"-1"}},
 		{"cursor": {next}},
 	} {
 		expect(t, q.Encode(), e.send(http.MethodGet, "/api/v1/customers?"+q.Encode(), customerReader, ""),
 			http.StatusBadRequest, "invalid_input")
 	}
+	// Dưới minimum của openapi: ogen chặn trước handler, mã bad_request như các endpoint khác.
+	expect(t, "purchasesFrom âm", e.send(http.MethodGet, "/api/v1/customers?purchasesFrom=-1", customerReader, ""),
+		http.StatusBadRequest, "bad_request")
 }
 
 // Địa chỉ của dòng danh sách: mặc định của gốc trước, rồi của hồ sơ con; không có mặc định thì địa chỉ thêm gần nhất;
