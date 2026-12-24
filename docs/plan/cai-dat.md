@@ -68,21 +68,21 @@ Không mục nào bị bỏ.
 **Mở từ đâu:** Cài đặt → Nhân viên.
 
 **Hiện gì:**
-- Tab: Nhân viên; Phòng ban, Phân quyền, Phân quyền nhóm, Phân quyền xem dữ liệu, Log profile (khóa).
+- Tab: Nhân viên, Phân quyền, Phân quyền nhóm, Phân quyền xem dữ liệu; Phòng ban, Log profile (khóa).
 - Bộ lọc: Kho, Thông tin nhân viên, Quyền, Khóa. ID, Đặc điểm, Phòng ban: khóa.
-- Bảng: Nhân viên (tên, email đăng nhập), Nhóm quyền, Kho, Trạng thái, menu. ID, Phòng ban, Đăng nhập 2 yếu tố: khóa trong nút Cột.
-- Popup Thêm nhân viên: Tên đầy đủ*, Email đăng nhập*, Phân quyền* (chọn một trong 14 nhóm quyền của Nhanh, theo `phan-quyen.md`; bản trước ghi 6 vai trò là đã cũ), Cửa hàng (kho), Phòng ban (khóa). Form của Nhanh (xem tối 23/12): Phân quyền*, Cửa hàng, Phòng ban, Tên đăng nhập*, Mật khẩu*, Tên đầy đủ*; Chủ shop 24/12: đăng nhập làm giống Nhanh, nên form có đủ Tên đăng nhập* và Mật khẩu* khi máy chủ làm xong phần đăng nhập mới (`phan-quyen.md`).
+- Bảng: Nhân viên (tên), Tên đăng nhập, Nhóm quyền, Kho, Trạng thái, menu. ID, Phòng ban, Đăng nhập 2 yếu tố: khóa trong nút Cột.
+- Popup Thêm nhân viên, đủ ô như Nhanh (chủ shop 24/12): Phân quyền* (một nhóm quyền, theo `phan-quyen.md`), Cửa hàng (kho), Phòng ban (khóa), Tên đăng nhập*, Mật khẩu*, Tên đầy đủ*.
 
 **Bấm từng bước:**
-1. Thêm mới → nhập tên, email → chọn vai trò → Lưu.
-2. Menu dòng → Sửa → đổi vai trò, phạm vi → Lưu.
+1. Thêm mới → nhập tên đăng nhập, mật khẩu, tên đầy đủ → chọn nhóm quyền, kho → Lưu.
+2. Menu dòng → Sửa → đổi nhóm quyền, kho → Lưu.
 3. Menu dòng → **Khóa** → hỏi lại → người đó không vào CRM được nữa. Mở khóa thì vào lại được.
 
 **Khóa gì:** Xóa (CRM chỉ khóa, để giữ tên người làm trên đơn cũ); Gắn thêm kho hàng loạt, Gỡ toàn bộ cửa hàng, Xuất dữ liệu, Log phân quyền.
 
-**Khi lỗi:** email đã có → đỏ dưới ô. Không tự khóa hay tự đổi quyền của mình. Không khóa được Chủ cuối cùng. Các nút đó khóa sẵn, kèm một câu lý do.
+**Khi lỗi:** tên đăng nhập đã có → đỏ dưới ô. Không tự khóa hay tự đổi quyền của mình. Không khóa được tài khoản chủ. Các nút đó khóa sẵn, kèm một câu lý do.
 
-**API và cách kiểm:** `listStaff`, `createStaff`, `checkStaffEmail`, `replaceStaffGrants`, `lockStaff`, `unlockStaff`, `listRoles`, `listWarehouses`. Kiểm: một người hai vai trò, chỉ còn một Chủ, tự sửa mình, email viết hoa.
+**API và cách kiểm:** `listStaff`, `createStaff`, `checkStaffEmail`, `replaceStaffGrants`, `lockStaff`, `unlockStaff`, `listRoles`, `listWarehouses`. `createStaff`, `checkStaffEmail` đang theo email, phải đổi theo `phan-quyen.md`, việc 7. Kiểm: một người hai vai trò từ trước, khóa tài khoản chủ, tự sửa mình, tên đăng nhập trùng.
 
 ## Việc 3. Đơn hàng và vận chuyển (SPX)
 

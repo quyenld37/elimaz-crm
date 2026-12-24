@@ -177,7 +177,7 @@ Chủ shop: "chốt bản final toàn bộ plan của từng module, còn vấn 
 - **Đơn hàng:** đọc menu thật của mọi trạng thái shop có đơn. Sửa: đơn hãng hủy không còn mã vận đơn thì gửi lại hãng được; đơn hủy còn mã vận đơn có Báo hãng vận chuyển hủy đơn; Khiếu nại chỉ có ở Đang hoàn và Thất bại.
 - **Sản phẩm:** Nhanh phân trang theo mọi dòng; CRM theo sản phẩm cha (khác cách bày).
 - **Khách hàng:** Số lần mua là số hóa đơn mua hàng.
-- **Phân quyền:** không thấy mũi tên đỏ, không dựng.
+- **Phân quyền:** mũi tên đỏ có ở tab Phân quyền (một người), bấm thì chép sẵn các ô của nhóm; dựng theo `phan-quyen.md` việc 4.
 
 Năm điều không thể xem bằng cách chỉ đọc. Mỗi điều đã có cách làm, không điều nào chặn việc dựng màn:
 
