@@ -4,8 +4,8 @@
 
 -- name: FlashOrderByExternalRef :one
 -- Đơn web của mã ngoài external_ref (unique orders_external_ref_key) kèm khách, trạng thái, hạn nháp và món flash của
--- dòng đầu (uuid 0: không phải đơn flash); deleted: đơn đã bị xóa.
-SELECT o.id, o.code, o.customer_id, o.status, o.draft_expires_at, (o.deleted_at IS NOT NULL)::boolean AS deleted,
+-- dòng đầu (uuid 0: không phải đơn flash). Không lọc đơn đã xóa: bên gọi đọc deleted_at của dòng đã khóa (LockOrder).
+SELECT o.id, o.code, o.customer_id, o.status, o.draft_expires_at,
        coalesce((SELECT i.flash_sale_item_id FROM ord.order_items AS i
                  WHERE i.seller_id = o.seller_id AND i.order_id = o.id ORDER BY i.position LIMIT 1),
                 '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS flash_sale_item_id

@@ -38,7 +38,9 @@ func orderReadersKeepDeleted() map[string]string {
 		"queries/ord/shiphooks.sql":                    "ghi sau LockOrder, gồm tiền hoàn của đơn đã xóa",
 		"queries/ord/shipping.sql":                     "khóa và ghi đóng gói: chỉ đơn confirmed đi tiếp, đơn đã xóa là cancelled",
 		"queries/ord/transition.sql":                   "ghi sau LockOrder",
-		"queries/ord/web_orders.sql":                   "mã ngoài unique kể cả đơn đã xóa; ghi đơn vừa chèn hoặc đã khóa",
+		"queries/ord/flash.sql":                        "mã ngoài unique kể cả đơn đã xóa; hoàn tất flash đọc deleted_at của dòng đã khóa để báo website trạng thái deleted",
+		"queries/weborders/weborders.sql":              "dòng thay đổi gửi website: đơn đã xóa báo trạng thái deleted (cột deleted)",
+		"queries/ord/web_orders.sql":                   "mã ngoài unique kể cả đơn đã xóa (website tra đơn nhận trạng thái deleted qua cột deleted); ghi đơn vừa chèn hoặc đã khóa",
 		"queries/reporting/launch.sql":                 "bằng chứng nghiệm thu đêm mở: việc đã từng xảy ra",
 		// Tệp đã lọc ở các câu danh sách; từng câu dưới đây cố ý không lọc.
 		"queries/affiliate/orders.sql#GetOrder":                          "consumer hoa hồng đọc đơn của sự kiện, gồm sự kiện hủy của đơn vừa xóa",
@@ -65,6 +67,7 @@ func orderReadersKeepDeleted() map[string]string {
 var (
 	orderTableRe    = regexp.MustCompile(`\bord\.orders(_v)?\b`)
 	deletedFilterRe = regexp.MustCompile(`deleted_at IS (NOT )?NULL`)
+	deletedFlagRe   = regexp.MustCompile(`\([^()]*deleted_at IS NOT NULL\)::boolean AS \w+`)
 	goLineCmtRe     = regexp.MustCompile(`(?m)^\s*//[^\n]*`)
 )
 
@@ -115,7 +118,9 @@ func TestOrderReadersFilterDeleted(t *testing.T) {
 			continue
 		}
 		seen++
-		if deletedFilterRe.MatchString(body) { // chỉ chọn cột deleted_at (LockOrder) không tính là lọc
+		// Chỉ chọn cột deleted_at (LockOrder) hay chiếu thành cờ "(… deleted_at IS NOT NULL)::boolean AS deleted" không
+		// tính là lọc: bỏ đoạn chiếu cờ trước khi so.
+		if deletedFilterRe.MatchString(deletedFlagRe.ReplaceAllString(body, "")) {
 			continue
 		}
 		file, _, _ := strings.Cut(key, "#")

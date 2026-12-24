@@ -59,13 +59,19 @@ func GetWebOrder(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef
 		return WebOrderView{}, err
 	case !found:
 		return WebOrderView{}, ErrNotFound
-	case ref.Deleted:
-		return WebOrderView{
-			ExternalRef: strings.TrimSpace(externalRef), Code: ref.Code, Status: WebStatusDeleted, CreatedAt: ref.CreatedAt,
-			Deleted: true,
-		}, nil
+	}
+	deleted := WebOrderView{
+		ExternalRef: strings.TrimSpace(externalRef), Code: ref.Code, Status: WebStatusDeleted, CreatedAt: ref.CreatedAt,
+		Deleted: true,
+	}
+	if ref.Deleted {
+		return deleted, nil
 	}
 	o, err := Get(ctx, tx, sellerID, ref.OrderID)
+	if errors.Is(err, ErrNotFound) {
+		// Đơn vừa thấy theo mã ngoài mà Get (lọc đơn đã xóa) không còn thấy: lệnh xóa commit giữa hai câu đọc.
+		return deleted, nil
+	}
 	if err != nil {
 		return WebOrderView{}, err
 	}
