@@ -64,19 +64,34 @@ func MigrateBefore(t testing.TB, ownerURL, before string) {
 	}
 }
 
-// SeedBeforeSoftDelete chạy seed trên database đang ở mốc trước 0803 (sau MigrateBefore): mã tạo và đọc đơn hiện tại lọc
-// ord.orders.deleted_at, cột mà mốc cũ chưa có. Hàm thêm tạm cột đó, chạy seed, rồi bỏ đi để db.Migrate thật thêm lại.
+// SeedOnOldSchema chạy seed trên database đang ở mốc cũ (sau MigrateBefore): mã order hiện tại đọc những cột mà mốc cũ
+// chưa có. Hàm thêm tạm các cột đó, chạy seed, rồi trả schema về như cũ để db.Migrate thật chạy trên đúng mốc cũ:
+//   - ord.orders.deleted_at (0803): thêm rồi bỏ cột;
+//   - catalog.variants_v.staff_sellable (0806): cất view cũ sang tên khác, dựng view tạm đọc từ nó, xong thì đổi tên lại
+//     (view cũ giữ nguyên quyền và các view, hàm phụ thuộc). Ở mốc cũ mọi mẫu bán được đều là Đang bán, nên hai cột bằng nhau.
 //
 // Khi nào không dùng: test dựng dữ liệu cũ bằng INSERT thẳng (không gọi mã order) thì không cần.
-func SeedBeforeSoftDelete(t testing.TB, owner *db.DB, seed func()) {
+func SeedOnOldSchema(t testing.TB, owner *db.DB, seed func()) {
 	t.Helper()
-	if _, err := owner.Pool.Exec(t.Context(), "ALTER TABLE ord.orders ADD COLUMN deleted_at timestamptz NULL"); err != nil {
-		t.Fatalf("thêm tạm cột deleted_at: %v", err)
+	exec := func(what string, stmts ...string) {
+		t.Helper()
+		for _, q := range stmts {
+			if _, err := owner.Pool.Exec(t.Context(), q); err != nil {
+				t.Fatalf("%s: %v", what, err)
+			}
+		}
 	}
+	exec("thêm tạm cột của bản mới",
+		"ALTER TABLE ord.orders ADD COLUMN deleted_at timestamptz NULL",
+		"ALTER VIEW catalog.variants_v RENAME TO variants_v_cu",
+		`CREATE VIEW catalog.variants_v WITH (security_invoker = true) AS
+			SELECT o.*, o.sellable AS staff_sellable FROM catalog.variants_v_cu AS o`,
+		"GRANT SELECT ON catalog.variants_v TO crm_app")
 	seed()
-	if _, err := owner.Pool.Exec(t.Context(), "ALTER TABLE ord.orders DROP COLUMN deleted_at"); err != nil {
-		t.Fatalf("bỏ cột deleted_at tạm: %v", err)
-	}
+	exec("trả schema về mốc cũ",
+		"DROP VIEW catalog.variants_v",
+		"ALTER VIEW catalog.variants_v_cu RENAME TO variants_v",
+		"ALTER TABLE ord.orders DROP COLUMN deleted_at")
 }
 
 // OpenDB mở pool tới url (owner hay crm_app của database thử), đóng khi test xong; lỗi làm test dừng.
