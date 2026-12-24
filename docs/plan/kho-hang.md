@@ -92,7 +92,7 @@ Không mục nào bị bỏ.
 2. Gõ SL và giá nhập. Giá điền sẵn theo giá vốn đang có.
 3. Lưu → **tồn tăng ngay**, như Nhanh → popup báo xong: Xem chi tiết phiếu, Tiếp tục thêm.
 
-**Lưu rồi vẫn sửa, xóa được như Nhanh** (chủ shop 24/12), với phiếu lập tay: menu dòng và chi tiết phiếu có Sửa phiếu, Xóa phiếu; sửa hay xóa thì tồn tính lại theo phiếu mới và có ghi log. Nhanh có hai cài đặt "số ngày được sửa phiếu XNK", "số ngày được xóa phiếu XNK" (trên Nhanh mỗi cài đặt chỉ có nút Sửa, số ngày nằm trong form sửa nên không xem. Chốt 24/12: CRM chưa có hai cài đặt này, ô cài đặt hiện khóa; phiếu lập tay sửa, xóa được không giới hạn ngày). Chừng nào máy chủ chưa làm xong thì hai nút hiện khóa.
+**Lưu rồi vẫn sửa, xóa được như Nhanh** (chủ shop 24/12), với phiếu lập tay: menu dòng và chi tiết phiếu có Sửa phiếu, Xóa phiếu; sửa hay xóa thì tồn tính lại theo phiếu mới và có ghi log. Nhanh có hai cài đặt "số ngày được sửa phiếu XNK", "số ngày được xóa phiếu XNK" (đã mở xem 24/12, không lưu: shop để trống cả hai ô, tức không giới hạn ngày. CRM: phiếu lập tay sửa, xóa được không giới hạn ngày; hai ô cài đặt hiện khóa). Chừng nào máy chủ chưa làm xong thì hai nút hiện khóa.
 
 **Khóa gì:** đã ghi ở từng khối; thêm: từ file Excel; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" (xem Chưa rõ); chiết khấu dòng, cột Thanh toán; Lô, Đơn giá sau chiết khấu, Đơn vị tính, VAT, Khối lượng, Ghi chú từng dòng.
 

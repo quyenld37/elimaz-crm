@@ -68,7 +68,8 @@ Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, X
 - Danh sách sản phẩm mặc định **không hiện sản phẩm Ngừng bán**; ô lọc Trạng thái bán có: Tất cả trạng thái, Chưa có trạng thái, Mới, Đang bán, Ngừng bán, Hết hàng.
 - Sản phẩm Ngừng bán **không tìm được** trong ô tìm sản phẩm của phiếu nhập kho; đổi sang Mới thì tìm được.
 - Sản phẩm mới tạo, đã gõ Giá nhập: cột Giá vốn để trống. Sau hai phiếu nhập nhà cung cấp (10 cái giá 100.000, 10 cái giá 200.000): Giá vốn 150.000, Tồn 20. Phiếu nhập tự điền ô Giá bằng Giá nhập của sản phẩm; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" mặc định tắt.
-- Chưa thử: nhập số lượng khác nhau, nhập sau khi đã xuất.
+- Nhập thêm 30 cái giá 300.000: Giá vốn 240.000, Tồn 50. Lập phiếu xuất loại Khác 10 cái (phiếu tự điền giá bán lẻ 200.000), rồi nhập 10 cái giá 500.000: Giá vốn 292.000, Tồn 50. Cột Giá nhập vẫn 100.000.
+- **Công thức giá vốn:** sau mỗi phiếu nhập, Giá vốn mới = (tồn trước khi nhập × Giá vốn cũ + số lượng nhập × giá của phiếu nhập) / tồn sau khi nhập (bình quân gia quyền, tính lại sau mỗi lần nhập). Phiếu xuất có hai loại: Nhà cung cấp, Khác; loại Khác có thêm ô Khách hàng, Số điện thoại.
 
 ## Xem lại tối 23/12/2026 (chỉ xem)
 

@@ -183,14 +183,16 @@ Năm điều không thể xem bằng cách chỉ đọc. Mỗi điều đã có 
 
 | Điều không xem được | Vì sao | CRM làm | Ai gỡ được |
 |---|---|---|---|
-| Bấm "Tạo phiếu trả hàng" ở Nhanh ra gì | Bấm có thể tạo phiếu thật | Mở form phiếu trả theo form của Nhanh đã xem | Chủ shop bấm một lần |
-| Công thức giá vốn tự tính của Nhanh | Tài liệu của Nhanh không ghi | Giá vốn = Giá nhập; việc máy chủ "giá vốn tự tính" chưa được làm khi chưa đối công thức | Phiên làm Sản phẩm, so một sản phẩm có hai lần nhập khác giá |
+| Bấm "Tạo phiếu trả hàng" ở Nhanh ra gì | Bấm có thể tạo phiếu thật | **Đã bấm trên đơn test 24/12:** popup chọn Hình thức, rồi mở form đơn trả điền sẵn; chưa Lưu thì chưa tạo gì (`don-hang.md`) | Xong |
+| Công thức giá vốn tự tính của Nhanh | Tài liệu của Nhanh không ghi | **Đã thử đủ bằng dữ liệu test 24/12:** bình quân gia quyền, tính lại sau mỗi lần nhập (`san-pham.md`). CRM làm giống | Xong |
 | Bật công tắc xem dữ liệu thì màn nhân viên đổi ra sao | Bật là đổi quyền nhân viên thật | Làm theo câu mô tả của từng công tắc | Chủ shop cho phép thì thử trên tài khoản [TEST] |
-| Số ngày được sửa, xóa phiếu kho shop đang đặt | Số nằm trong form Sửa | Ô cài đặt khóa; phiếu lập tay sửa, xóa không giới hạn ngày | Chủ shop mở form xem |
+| Số ngày được sửa, xóa phiếu kho shop đang đặt | Số nằm trong form Sửa | **Đã mở xem 24/12:** shop để trống, không giới hạn. CRM: không giới hạn ngày, ô cài đặt khóa | Xong |
 | Nút "Khởi tạo phân quyền mặc định" làm gì | Bấm là ghi ngay | Đưa về bảng quyền mặc định đã chép, hỏi lại trước khi ghi | Không cần |
 
 Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của từng module: tab khách hàng lọc như Nhanh (`khach-hang.md` việc 7); bỏ điều kiện tiền thu hộ khi duyệt hoa hồng (`ctv.md` việc 9); sửa, xóa thuộc tính (`san-pham.md`); lưu giá vốn lúc xuất kho (`bao-cao.md` việc 7).
 
 **Chủ shop trả lời 24/12 (tối), sau bản chốt cuối.** Giá vốn: làm giống Nhanh. CTV: xóa chỉ là chuyển cờ đã xóa, không xóa sạch. Hộp chat: đồng ý, giao diện dùng component dùng chung. Menu đơn với các mục CRM thêm: đồng ý. Không cần mở từng đơn trên Nhanh để so menu. Các module đang khóa không rà lại. **Từ nay chỉ tập trung luồng chính, không rà kỹ các luồng shop không dùng.** Chủ shop cho phép tạo dữ liệu test trên Nhanh để thử rồi xóa, không đụng dữ liệu có sẵn.
 
-**Dữ liệu test đang nằm trên Nhanh, chưa xóa (24/12 tối):** sản phẩm mã `TESTCRM-GV1` (mã vạch 2000000033716, tên bắt đầu bằng "[TEST-CRM]", không màu không size nên website không hiện); hai phiếu nhập nhà cung cấp ID 44731 và 44732 (mỗi phiếu 10 cái). Việc còn lại của phần thử: hai phép thử giá vốn còn thiếu; tạo một đơn test rồi bấm "Tạo phiếu trả hàng"; xóa hết dữ liệu test (xóa phiếu trước, sản phẩm sau).
+**Thử xong bằng dữ liệu test, 24/12 (đêm).** Giá vốn: bình quân gia quyền, tính lại sau mỗi lần nhập. Tạo phiếu trả hàng: popup chọn Hình thức rồi mở form đơn trả điền sẵn. Số ngày sửa, xóa phiếu kho: shop để trống. Điểm mới: form Thêm đơn của Nhanh bắt nhập địa chỉ khách, nên form Thêm đơn của CRM cũng bắt (`don-hang.md`, việc 2).
+
+**Dữ liệu test đang nằm trên Nhanh, chờ chủ shop gật mới xóa:** đơn ID 910858697 (khách "TEST CRM KHONG GIAO", trạng thái Mới, tự vận chuyển) và hồ sơ khách test đi kèm; năm phiếu kho ID 44731, 44732, 44733, 44735 (nhập) và 44734 (xuất khác); sản phẩm mã `TESTCRM-GV1`. Thứ tự xóa: đơn, khách, phiếu kho, sản phẩm.

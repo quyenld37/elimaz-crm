@@ -177,7 +177,8 @@ XẾ" thay vì số tiền. Đơn SPX đã xem có đủ 4 kiểu in như mọi 
 - Cùng giây đó sinh phiếu kho "Nhập giao hàng" (màn "Hóa đơn trả hàng"), ghi chú "Trả từ đơn: <ID đơn gốc>", có dòng "Từ đơn hàng <ID đơn trả>" và "Tiền chuyển khoản từ đơn hàng".
 - Màn Trả hàng (`/pos/return/index`): nút Tìm hóa đơn, Thêm mới, Thao tác. Cột: Người tạo, ID (kèm kho và ký hiệu [G]), Khách hàng, Sản phẩm, Giá bán, SL, VAT, chiết khấu, Trả lại, Phí trả hàng, Tổng tiền, ghi chú kèm "ID đơn hàng" (link tới đơn trả). Tháng 12 có 221 phiếu.
 - Đơn gốc của 5 phiếu mở xem tối 23/12 đều Thành công; cộng 4 phiếu xem lần trước là 9 trên 9.
-- Mục "Tạo phiếu trả hàng" ở menu trạng thái là lệnh chạy tại chỗ, không phải đường dẫn; **chưa bấm** vì không chắc nó có tạo phiếu luôn không.
+- Mục "Tạo phiếu trả hàng" ở menu trạng thái (bấm trên đơn test 24/12, chủ shop cho phép): hiện popup "Tạo phiếu trả hàng" có ô Hình thức (mặc định Đơn giao hàng) và nút Tạo phiếu. Bấm Tạo phiếu thì mở form Thêm đơn hàng điền sẵn khách, địa chỉ, ghi chú, sản phẩm và giá của đơn gốc; Loại đơn "Khách trả lại hàng" kèm ID đơn gốc; trạng thái chọn được Mới, Đã xác nhận, Đang chuyển (mặc định), Thành công; chân form ghi "Trả khách" và "Thu shop"; đầu form có khối hướng dẫn hai bước (làm đơn trả, rồi trả tiền hoặc làm đơn đổi hàng). Chưa bấm Lưu thì chưa có gì được tạo.
+- Form Thêm đơn hàng (bản V2) **bắt nhập địa chỉ khách**: thiếu thì báo "Bạn chưa nhập địa chỉ khách hàng", không lưu. Ô Phí ship báo khách tự điền theo cài đặt. Đơn tích "Tự vận chuyển" thì menu trạng thái không có mục Gửi sang hãng vận chuyển.
 
 ## Tab của chi tiết đơn, xem lại tối 23/12/2026
 
