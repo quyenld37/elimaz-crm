@@ -127,6 +127,7 @@ func (UnimplementedHandler) AddVariant(ctx context.Context, req *AddVariantReque
 
 // ApplyCatalogImport implements applyCatalogImport operation.
 //
+// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
 // Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc
 // catalog.import.apply. Việc khóa và kiểm lại plan với dữ liệu hiện tại rồi ghi
 // mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu
@@ -731,10 +732,11 @@ func (UnimplementedHandler) CreateCarrierAccount(ctx context.Context, req *Creat
 
 // CreateCatalogImport implements createCatalogImport operation.
 //
-// Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp
-// (catalog.import.validate); đọc kết quả bằng getCatalogImport. Tệp không có, của shop
-// khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409
-// file_not_ready. Bước áp dụng ở applyCatalogImport.
+// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden. Tạo
+// bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate);
+// đọc kết quả bằng getCatalogImport. Tệp không có, của shop khác, đã xóa → 404
+// not_found; sai mục đích hay chưa tải lên xong → 409 file_not_ready. Bước áp dụng ở
+// applyCatalogImport.
 //
 // POST /api/v1/catalog/imports
 func (UnimplementedHandler) CreateCatalogImport(ctx context.Context, req *CreateCatalogImportRequest, params CreateCatalogImportParams) (r CreateCatalogImportRes, _ error) {
