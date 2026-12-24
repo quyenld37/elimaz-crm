@@ -1,8 +1,8 @@
 # Plan module Hộp chat
 
-Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt 24/12/2026 kèm quyết định xây lại cả module trên Pancake; plan này phải viết lại theo quyết định đó trước khi dựng.** Chưa code. Giao diện: `DESIGN.md`. Thêm đơn trong khung chat dùng lại form ở `don-hang.md`, việc 3.
+Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt 24/12/2026 và nói "hộp chat là làm luôn".** Plan này vốn đã viết trên nền Pancake (xem Nguồn); ngày 24/12 sửa các chỗ còn theo luồng cũ (đơn nháp, mục nối thẳng Facebook, Zalo OA, thiếu quyền). Chưa code. Giao diện: `DESIGN.md`. Thêm đơn trong khung chat dùng lại form ở `don-hang.md`, việc 3.
 
-**Chủ shop 23/12 (đêm): đập đi xây lại cả module Hộp chat.** Chỉ cần thông luồng đa kênh **Facebook và Zalo OA qua Pancake**; **luồng cũ xóa hết**. Nghĩa là: màn Hộp chat cũ và các phần nối thẳng Facebook, Zalo OA không giữ lại, không sửa tiếp; dựng mới theo plan này trên nền Pancake. Việc gỡ mã cũ là xóa code ở vùng có dữ liệu khách: làm thành một việc riêng, liệt kê trước những gì sẽ xóa cho chủ shop xem, rồi mới xóa. Việc 7 (Kênh kết nối) bỏ mọi mục nối thẳng Facebook, Zalo OA. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
+**Chủ shop 23/12 (đêm): đập đi xây lại cả module Hộp chat.** Chỉ cần thông luồng đa kênh **Facebook và Zalo OA qua Pancake**; **luồng cũ xóa hết**. Nghĩa là: màn Hộp chat cũ và các phần nối thẳng Facebook, Zalo OA không giữ lại, không sửa tiếp; dựng mới theo plan này trên nền Pancake. Việc gỡ mã cũ là xóa code ở vùng có dữ liệu khách: làm thành một việc riêng, liệt kê trước những gì sẽ xóa cho chủ shop xem, rồi mới xóa. Việc 7 (Kênh kết nối) bỏ mọi mục nối thẳng Facebook, Zalo OA. **Thứ tự (chủ shop 24/12): làm luôn,** xếp sau các module ưu tiên (Đơn hàng, Sản phẩm, Kho, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt) theo `tong.md`. Việc 4 (Tạo đơn trong khung chat) cần form đơn của `don-hang.md` xong trước.
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
 **Mục tiêu:** khách nhắn → nhân viên nhận → trả lời → lên đơn ngay cạnh khung chat → gắn nhãn → xong. Không chuyển trang, không chuyển ứng dụng.
@@ -10,7 +10,7 @@ Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 **Nguồn của plan này:**
 - Quyết định của chủ shop: mọi kênh chat đi qua **Pancake** (15/12); bố cục 3 cột kiểu Pancake, ô chọn nền tảng, khung phải hai tab Thông tin và Tạo đơn (chốt 16/12); ảnh, video **chỉ lưu link**, không lưu tệp (16/12); gửi đi thì **chuyển thẳng qua Pancake, không lưu trên máy chủ** (chốt 23/12).
 - Tên gọi, bộ lọc, câu báo: lấy từ màn Hộp chat cũ của CRM. Danh sách tính năng: đối chiếu với Vpage của Nhanh hồi tháng 11.
-- **Chưa mở lại màn chat của Nhanh và Pancake để so từng chi tiết**, vì mở một hội thoại thật là đánh dấu đã đọc.
+- **Chưa mở lại màn chat của Nhanh và Pancake để so từng chi tiết**, vì mở một hội thoại thật là đánh dấu đã đọc. Chốt 24/12: Hộp chat không phải bản chép màn của Nhanh (chủ shop: đi qua Pancake, xây lại cả module); nội dung theo đề bài của chủ shop và dữ liệu Pancake trả về; giao diện chủ shop chốt ở bước dựng màn. Chủ shop 24/12 (tối): đồng ý; giao diện dùng component dùng chung (`console/src/shared/khung`, shadcn), không viết component riêng cho Hộp chat.
 
 **Khóa nghĩa là:** hiện đúng chỗ, chữ mờ, có ổ khóa, không bấm được.
 
@@ -30,6 +30,7 @@ Phần A, dữ liệu giả (luồng chính):
 Phần B:
 
 - [ ] 9. Nối API thật, mở gửi tin thật (cần OK riêng của chủ shop)
+- [ ] 9b. Gỡ luồng cũ: màn Hộp chat cũ và phần nối thẳng Facebook, Zalo OA. Liệt kê trước những gì sẽ xóa cho chủ shop xem, được OK mới xóa
 
 **Khóa, để sau:**
 
@@ -45,6 +46,7 @@ Phần B:
 | Ẩn bình luận | Tài liệu Pancake chưa thấy lệnh ẩn | Khóa, không hẹn ngày |
 | Tốc độ nhận tin | CRM hỏi Pancake mỗi 15 giây, tin về sau khoảng 20 giây | Muốn nhanh hơn phải mua gói Pancake có webhook, và làm khóa bảo vệ cho đường nhận tin |
 | TikTok | Chưa nối, cần chủ shop lấy mã | Ô nền tảng chỉ hiện nền tảng đã nối |
+| Zalo OA | **Chủ shop 24/12: Zalo OA đã nối vào Pancake.** Facebook và Zalo OA đều đi qua Pancake | Ô nền tảng có cả Facebook và Zalo OA; lúc nối API thật (việc 9) kiểm tin Zalo về tới CRM |
 
 ---
 
@@ -125,7 +127,7 @@ Phần B:
 
 **Hiện gì,** từ trên xuống, các khối ngăn bằng kẻ mảnh, không lồng thẻ trong thẻ:
 1. **Khách:** tên, SĐT (bấm để gọi hoặc sao chép), nút Mở hồ sơ. Dòng số liệu: số đơn và tỷ lệ hoàn, đã chi, mua gần nhất, gọi gần nhất. Nhãn cần chú ý đứng trước: Không liên hệ, Hay hoàn, Khách tiềm năng mới.
-2. **Đơn nháp đang mở** (chỉ hiện khi có): mã đơn, giữ hàng tới lúc nào, nút Tiếp tục.
+2. **Đơn chưa xác nhận** (chỉ hiện khi khách có đơn đang ở trạng thái Mới): mã đơn, tiền, nút Mở đơn. CRM không có đơn nháp (chủ shop 23/12, 24/12).
 3. **Người phụ trách:** tên, nút Giao cho…, Trả lại.
 4. **Nhãn:** nhãn đang gắn, nút Thêm.
 5. **Nhắc việc:** việc và giờ nhắc của tôi, nút Thêm nhắc, nút Xong.
@@ -148,7 +150,7 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 
 **Hiện gì:** đúng form Thêm đơn của `don-hang.md`, việc 3: cùng ô, cùng cách tính tiền, chỉ xếp **một cột** cho vừa khung 400. Thứ tự: Khách hàng, Sản phẩm, Vận chuyển, Đơn hàng, Thanh toán. Thu khách và nút Lưu dính đáy.
 - Tự điền sẵn: khách của hội thoại, nguồn đơn theo trang, nhân viên bán hàng là người đang mở.
-- Tin mới nhất của khách giống một địa chỉ → nút "Lấy địa chỉ từ tin 14:05 của khách".
+- Tin mới nhất của khách giống một địa chỉ → nút "Lấy địa chỉ từ tin 14:05 của khách". Địa chỉ lấy được **lưu vào hồ sơ khách** (thêm một địa chỉ, `khach-hang.md` việc 3) rồi điền vào đơn, đúng luật chủ shop 23/12: khách gửi địa chỉ thì cập nhật ở Khách hàng. Đơn thiếu địa chỉ vẫn lưu được ở trạng thái Mới; bấm Xác nhận mới báo thiếu (`don-hang.md`, việc 2).
 
 **Bấm từng bước:**
 1. Bấm tab Tạo đơn → form mở, khung chat vẫn đọc và gõ được.
@@ -158,7 +160,7 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 
 **Khóa gì:** như danh sách khóa ở việc 3 của Đơn hàng.
 
-**Khi lỗi:** như việc 3 của Đơn hàng. Đổi hội thoại khi đơn đang gõ dở → giữ lại, hội thoại đó hiện chữ "Đang soạn đơn". Không có quyền tạo đơn → tab khóa, ghi cần quyền gì.
+**Khi lỗi:** như việc 3 của Đơn hàng. Đổi hội thoại khi đơn đang gõ dở → giữ lại, hội thoại đó hiện chữ "Đang soạn đơn". Không có quyền tạo đơn → ẩn tab Tạo đơn (thiếu quyền thì ẩn, `DESIGN.md`).
 
 **API và cách kiểm:** `getConversationOrderContext`, `createOrder`, `updateOrder`, `confirmOrder` đã có. Kiểm: khách mới từ chat, khách cũ, 1 và 5 món, địa chỉ lấy từ tin sai xã phường, đổi hội thoại giữa chừng.
 
@@ -206,7 +208,7 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 2. **Bật gửi thật** → hỏi lại, ghi rõ tên trang và "Khách sẽ nhận tin từ CRM" → bật. Tắt lại lúc nào cũng được.
 3. Ngắt kết nối → hỏi lại → tin cũ vẫn giữ.
 
-**Khóa gì:** nút **Thêm trang** (hiện phải nối bằng lệnh ở máy chủ, chưa có màn); nối thẳng Facebook, Zalo OA (đã chuyển sang Pancake).
+**Khóa gì:** nút **Thêm trang** (hiện phải nối bằng lệnh ở máy chủ, chưa có màn). **Bỏ, không hiện:** mục nối thẳng Facebook, Zalo OA (chủ shop 23/12: luồng cũ xóa hết; gỡ ở việc 9b).
 
 **Khi lỗi:** mã kết nối hết hạn → ghi rõ và cách làm lại. Bật gửi thật khi Pancake còn đang tự trả lời → nhắc tắt bên Pancake trước, vì khách sẽ nhận hai tin.
 
@@ -275,5 +277,5 @@ Dữ liệu giả, ở 1512 và 375:
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Cửa sổ trả lời của TikTok, Zalo OA qua Pancake | Đang tính 24 giờ như Facebook; kiểm lại khi nối trang thật |
-| Khi nào ngừng dùng công cụ chat cũ | Chưa ngừng trước khi việc 9 xong |
+| Cửa sổ trả lời của Zalo OA qua Pancake | **Chốt:** tính 24 giờ như Facebook cho tới khi thử bằng tin thật ở việc 9 (gửi tin thật cần OK riêng của chủ shop). TikTok chưa nối, ngoài phạm vi |
+| Khi nào ngừng dùng công cụ chat cũ | **Chốt:** chưa ngừng trước khi việc 9 xong |

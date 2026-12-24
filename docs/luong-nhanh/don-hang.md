@@ -38,7 +38,14 @@ giảm + tiền thu; ghi chú; nút trạng thái có menu.
 | Hệ thống hủy | Gửi sang hãng, Sửa, Xóa, Tạo phiếu trả hàng |
 
 Thêm ở mọi trạng thái: Copy đơn hàng, Hóa đơn điện tử nháp, Phát hành hóa đơn điện tử; phần lớn có Tạo link thanh toán.
-Chưa thấy đơn ở Mới, Đang xác nhận, Hết hàng, HVC hủy, Đang/Đã đóng gói nên chưa đọc được menu của chúng.
+Menu thật của Nhanh theo từng trạng thái (đọc 24/12 từ menu của mọi đơn trên trang danh sách, không bấm mục nào). Mục có ở mọi trạng thái: Tạo phiếu trả hàng, Copy đơn hàng, Tạo hóa đơn điện tử nháp, Phát hành hóa đơn điện tử; phần lớn có Tạo link thanh toán. Thêm vào đó:
+- Mới, Chờ xác nhận, Đã xác nhận: Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Tạo hóa đơn bán lẻ, Tạo hóa đơn bán sỉ, Sửa, Xóa.
+- Chờ thu gom, Đang chuyển: Báo hãng vận chuyển hủy đơn.
+- Thất bại: Khiếu nại. Đang hoàn: Khiếu nại. Xác nhận hoàn, Đã hoàn: không thêm gì.
+- Thành công: Đã đối soát đơn hàng.
+- Khách hủy, HVC hủy: đơn **còn mã vận đơn** thì có Báo hãng vận chuyển hủy đơn; đơn **không còn mã vận đơn** thì có Gửi sang hãng vận chuyển, Sửa, Xóa (Khách hủy thêm Xác nhận đơn hàng). Đối trên 50 đơn HVC hủy: khớp cả 50.
+- Hệ thống hủy: Gửi sang hãng vận chuyển, Sửa, Xóa.
+- Hết hàng, Đang đóng gói, Đã đóng gói: shop có 0 đơn từ 01/06 đến 24/12/2026, không đọc được menu. Đang xác nhận: 0 đơn, chủ shop không dùng.
 
 ## Chi tiết đơn: popup trên danh sách, có tab
 
@@ -170,7 +177,8 @@ XẾ" thay vì số tiền. Đơn SPX đã xem có đủ 4 kiểu in như mọi 
 - Cùng giây đó sinh phiếu kho "Nhập giao hàng" (màn "Hóa đơn trả hàng"), ghi chú "Trả từ đơn: <ID đơn gốc>", có dòng "Từ đơn hàng <ID đơn trả>" và "Tiền chuyển khoản từ đơn hàng".
 - Màn Trả hàng (`/pos/return/index`): nút Tìm hóa đơn, Thêm mới, Thao tác. Cột: Người tạo, ID (kèm kho và ký hiệu [G]), Khách hàng, Sản phẩm, Giá bán, SL, VAT, chiết khấu, Trả lại, Phí trả hàng, Tổng tiền, ghi chú kèm "ID đơn hàng" (link tới đơn trả). Tháng 12 có 221 phiếu.
 - Đơn gốc của 5 phiếu mở xem tối 23/12 đều Thành công; cộng 4 phiếu xem lần trước là 9 trên 9.
-- Mục "Tạo phiếu trả hàng" ở menu trạng thái là lệnh chạy tại chỗ, không phải đường dẫn; **chưa bấm** vì không chắc nó có tạo phiếu luôn không.
+- Mục "Tạo phiếu trả hàng" ở menu trạng thái (bấm trên đơn test 24/12, chủ shop cho phép): hiện popup "Tạo phiếu trả hàng" có ô Hình thức (mặc định Đơn giao hàng) và nút Tạo phiếu. Bấm Tạo phiếu thì mở form Thêm đơn hàng điền sẵn khách, địa chỉ, ghi chú, sản phẩm và giá của đơn gốc; Loại đơn "Khách trả lại hàng" kèm ID đơn gốc; trạng thái chọn được Mới, Đã xác nhận, Đang chuyển (mặc định), Thành công; chân form ghi "Trả khách" và "Thu shop"; đầu form có khối hướng dẫn hai bước (làm đơn trả, rồi trả tiền hoặc làm đơn đổi hàng). Chưa bấm Lưu thì chưa có gì được tạo. Bấm Lưu trên đơn gốc đang ở trạng thái Mới: Nhanh không chặn, sinh đơn trả trạng thái Đang chuyển, tiền thu âm, ghi chú tự thêm "Trả từ đơn: <ID>". Menu của đơn trả đang Đang chuyển: Xóa, Copy đơn hàng, Tạo link thanh toán, hai mục hóa đơn điện tử.
+- Form Thêm đơn hàng (bản V2) **bắt nhập địa chỉ khách**: thiếu thì báo "Bạn chưa nhập địa chỉ khách hàng", không lưu. Ô Phí ship báo khách tự điền theo cài đặt. Đơn tích "Tự vận chuyển" thì menu trạng thái không có mục Gửi sang hãng vận chuyển.
 
 ## Tab của chi tiết đơn, xem lại tối 23/12/2026
 
@@ -197,3 +205,32 @@ Nguồn: `pos.manual.nhanh.vn/pos/don-hang/quy-trinh-xu-ly-don/doi-tra-don-hang`
 - Tài liệu **không nêu điều kiện nào về trạng thái của đơn gốc**.
 - Màn Trả hàng: "Trả hàng không cần hóa đơn" dùng khi không có hóa đơn cũ; "Tìm hóa đơn" lọc theo ID hóa đơn, SĐT khách, ngày tạo.
 - Bấm thử "Trả lại (Đơn hàng)" trên Nhanh ngày 24/12: lớp kiểm tra tự động của phiên chặn, chưa xem được bước sau.
+
+## Thấy thêm khi xóa dữ liệu test, 24/12/2026
+
+- **Không xóa được đơn đang chuyển, thành công hoặc đã chuyển hoàn:** Nhanh báo đúng câu đó. Phải đổi trạng thái trước (đã đổi đơn trả test sang Hệ thống hủy rồi mới xóa được). Đơn Mới xóa được.
+- **Đổi sang trạng thái hủy bắt chọn lý do:** thiếu thì báo "Bạn chưa chọn lý do thay đổi trạng thái". Lý do của Hệ thống hủy gồm: Đơn trùng, Không gọi được khách, Hết hàng, Lý do khác, và vài lý do của gian hàng.
+- **Chi tiết đơn, nút Thao tác:** Xóa, Đổi trạng thái, Đổi kho hàng, Copy đơn hàng, Gửi lại Email đơn hàng, Gửi trạng thái cho Open API, hai mục hóa đơn điện tử.
+- **Lịch sử sửa xóa của đơn hàng:** cột ID đơn hàng, Người thao tác, Hành động, Khách hàng, Trạng thái.
+- **Phiếu kho, menu dòng:** In phiếu, Sửa phiếu, In mã vạch sản phẩm trong phiếu, In IMEI sản phẩm phiếu XNK, Xuất Excel in mã vạch bằng Bartender, Xóa phiếu. Phiếu do đơn hàng sinh ra không có Sửa phiếu.
+
+## Thử lần hai bằng dữ liệu test, 24/12/2026 (chủ shop cho phép tạo rồi xóa)
+
+Một sản phẩm test không nhập kho (tồn 0), một đơn test Tự vận chuyển, hai đơn trả test. Xong đã xóa hết.
+
+- **Lưu đơn khi tồn 0:** Nhanh cho lưu đơn Mới và cho chuyển sang Đang chuyển. Khi đó sản phẩm hiện Đang giao hàng 1, Tồn trong kho −1, Có thể bán −1. Hủy và xóa đơn thì các số về lại 0.
+- **Địa chỉ:** đơn Tự vận chuyển chỉ cần gõ ô Địa chỉ, không bắt chọn Tỉnh, Quận, Phường.
+- **Hộp Đổi trạng thái** (chi tiết đơn → Thao tác): chọn được cả 18 trạng thái. Lý do theo trạng thái:
+  - Khách hủy: Đặt nhầm sản phẩm; Phí vận chuyển cao; Không muốn chuyển khoản; Đơn trùng; Không gọi được khách; Khách không mua nữa; Thời gian giao hàng lâu; Đã mua tại quầy; Lý do khác.
+  - Hết hàng: Hết hàng; Lý do khác.
+  - Hệ thống hủy: Đơn trùng; Không gọi được khách; Hết hàng; Lý do khác; Không liên hệ được với gian hàng; Gian hàng không bán hàng online/bán lẻ/ngoại tỉnh; Gian hàng không bàn giao hàng cho HVC; HVC đến lấy hàng muộn; Sai địa chỉ kho lấy hàng; Tự vận chuyển.
+  - HVC hủy và các trạng thái không phải hủy: không có ô Lý do.
+  - Chọn "Lý do khác" không hiện ô gõ thêm.
+- **Đơn Tự vận chuyển đổi thẳng Mới → Đang chuyển → Khách hủy được.** Sau khi Khách hủy, chi tiết đơn có lại tab Xác nhận.
+- **Menu Thao tác của chi tiết đơn** khi Đang chuyển: Xóa, Đổi trạng thái, Đổi kho hàng, Copy đơn hàng, Gửi lại Email đơn hàng, **Trả lại (Đơn hàng)**, **Trả lại (Tại quầy)**, Gửi trạng thái cho Open API, hai mục hóa đơn điện tử. Khi Khách hủy có thêm Sửa. Hai mục Trả lại không có ở đơn Mới.
+- **Trả hàng:** bấm Trả lại (Đơn hàng) mở thẳng form đơn trả (không qua popup chọn Hình thức). Đơn gốc Đang chuyển vẫn lưu được đơn trả. Bấm lần hai cho cùng đơn gốc (đơn chỉ có 1 món) vẫn điền sẵn số lượng 1 và **vẫn lưu được**: Nhanh không chặn trả quá số đã mua. Đơn gốc hiện thêm dòng "Đơn khách trả lại hàng: Có 2 Đơn hàng". Chi tiết đơn trả chỉ có tab Thông tin và API; menu Thao tác không có Trả lại.
+- **Xóa đơn:** hộp "Thông báo: Bạn có chắc chắn muốn xóa?", một nút Xóa đỏ, không hỏi lý do. Đơn Đang chuyển: báo "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn". Đơn Khách hủy, Hệ thống hủy: "Xóa thành công". Đơn gốc có hai đơn trả vẫn xóa được, đơn trả còn nguyên và vẫn ghi "Từ đơn hàng <ID đã xóa>".
+- **Lịch sử sửa xóa** (tab cạnh danh sách đơn): cột ID đơn hàng, Người thao tác kèm giờ, Hành động (Xóa đơn hàng), Khách hàng (tên, SĐT, địa chỉ), Trạng thái lúc xóa; lọc theo Kênh bán.
+- **Hồ sơ khách:** lần này Nhanh có tạo hồ sơ khách (loại Khách lẻ, các cột tiền và lần mua để trống) sau khi đơn sang Đang chuyển; lần thử trước đơn chỉ ở Mới thì không thấy hồ sơ. Đã xóa hồ sơ test.
+- **Phân quyền xem dữ liệu:** các công tắc áp cho **cả shop**, không bật riêng cho một tài khoản được; shop đang tắt hết. Vì vậy không thử được bằng dữ liệu test mà không đổi quyền của nhân viên thật. Muốn thấy màn của nhân viên đổi ra sao còn phải đăng nhập bằng tài khoản nhân viên.
+

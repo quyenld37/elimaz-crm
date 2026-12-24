@@ -1,6 +1,6 @@
 # Plan module CTV (cộng tác viên)
 
-Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt plan 24/12/2026; để sau, làm luồng chính trước.** Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
+Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt plan 24/12/2026 và nói "CTV là làm luôn".** Làm luồng chính của CTV trước, phần phụ khóa. Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Thứ tự:** làm luôn, xếp sau các module ưu tiên và sau Hộp chat theo `tong.md`. Chương trình CTV vẫn để **Tắt** tới khi chủ shop tự bật.
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
 **Chủ shop 23/12 (đêm):** làm đúng đề bài; **luồng chính trước, chạy được và vận hành thật được, không cần quá phức tạp.** Luồng chính là dòng Mục tiêu ngay dưới: đăng ký → duyệt, có mã và link → đơn web qua mã, link → hoa hồng tự tính → chi theo kỳ. Phiên làm CTV rà lại từng việc: việc nào máy chủ bắt buộc phải có thì mới chạy được một kỳ chi thì giữ, phần còn lại hiện khóa; Báo cáo CTV (việc 7) là phần phụ, khóa trước.
@@ -46,7 +46,7 @@ Phần A, dữ liệu giả:
 - [ ] 4. Sổ hoa hồng và mục Cần xem
 - [ ] 5. Kỳ chi
 - [ ] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
-- [ ] 7. Báo cáo CTV
+- [ ] 7. Báo cáo CTV (khóa, để sau: phần phụ, chủ shop 23/12)
 - [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 → gửi chủ shop chốt
 
 Phần B:
@@ -54,7 +54,30 @@ Phần B:
 - [ ] 9. Nối API thật, chạy một kỳ thử
 - [ ] 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test (không phải màn hình; làm trước khi chạy kỳ thử)
 
-**Khóa, để sau:** chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
+**Khóa, để sau:** Báo cáo CTV (việc 7); chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
+
+## Duyệt hoa hồng không phụ thuộc hãng vận chuyển (chủ shop 24/12)
+
+**Chủ shop 24/12:** "các bên khác làm thế nào thì làm giống; CRM của mình chủ động, không phụ thuộc hãng vận chuyển".
+
+**Các bên khác làm thế nào** (đọc tài liệu công khai 24/12; không bên nào chờ hãng vận chuyển chuyển tiền về):
+
+| Bên | Hoa hồng được duyệt khi | Đơn hủy, hoàn |
+|---|---|---|
+| UpPromote (app affiliate cho shop) | Tự duyệt sau N ngày kể từ khi ghi nhận đơn; N đặt bằng số ngày cho đổi trả | Trong thời gian chờ mà hoàn tiền thì hoa hồng bị điều chỉnh |
+| GoAffPro (app affiliate cho shop) | Theo trạng thái đơn của shop: đơn đã thanh toán hoặc đang xử lý thì duyệt | Đơn hoàn tiền, đơn hủy thì từ chối |
+| Shopline (nền tảng bán hàng) | Đơn đã thanh toán, qua hết thời gian khóa | Sửa đơn hoặc hoàn tiền trong thời gian khóa thì tính lại |
+| Shopee Affiliate (Trung tâm trợ giúp Shopee) | Đơn Hoàn thành, tức đã giao thành công; đơn đang chờ xử lý chưa được tính | Đơn hủy, khách từ chối nhận, trả hàng hoàn tiền thì không tính |
+
+**CRM làm:** hoa hồng sang "Được duyệt" khi đủ ba điều, đều là dữ liệu của chính CRM:
+1. Đơn ở trạng thái **Thành công** (với đơn thu hộ, Thành công nghĩa là hãng đã giao và khách đã trả tiền).
+2. Hết **14 ngày** kể từ ngày giao (số ngày chỉnh được ở Cài đặt CTV).
+3. Đơn không có phiếu trả hàng đang mở. Khách trả hàng trong 14 ngày thì hoa hồng của phần trả bị trừ, như đang có.
+
+**Bỏ điều kiện "tiền thu hộ đã về shop".** Lý do: điều kiện này đọc sổ đối soát Tiền COD (`queries/affiliate/orders.sql`, cột `cod_settled`), mà module Tiền COD đang khóa nên không ai ghi tiền về; để nguyên thì mọi đơn thu hộ nằm mãi ở "Chờ duyệt". Hãng chuyển tiền chậm là việc giữa shop với hãng, không liên quan CTV.
+
+**Việc máy chủ** (làm ở việc 9, vùng tiền: test trước, reviewer ĐẠT): đổi mặc định của cài đặt `requireCodSettled` từ bật sang **tắt**. Ô "Cần tiền thu hộ đã về" ở Cài đặt CTV: **khóa**, mở lại cùng lúc với module Tiền COD nếu sau này shop muốn.
+
 
 ## Menu
 
@@ -73,7 +96,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 |---|---|---|
 | Dự kiến | Đơn vừa đặt | tím |
 | Chờ duyệt | Đơn đã giao, đang trong 14 ngày chờ đổi trả | vàng |
-| Được duyệt | Hết 14 ngày, tiền thu hộ đã về shop | xanh trời |
+| Được duyệt | Đơn Thành công, hết 14 ngày kể từ ngày giao, không có trả hàng đang mở | xanh trời |
 | Đã trả | Đã chuyển khoản trong kỳ chi | xanh lá |
 | Đã hủy | Đơn hủy, hoàn, hoặc không được tính | xám |
 
@@ -198,7 +221,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 **Tab Chương trình:**
 - Chế độ: **Tắt** (mặc định), Thử (tối đa 30 CTV), Mở. Bên cạnh là danh sách điều kiện để mở, có dấu tích: có quy tắc mặc định đã duyệt; điều khoản đã phát hành; đã xong một kỳ thử; đã xác nhận thuế.
 - Ghi nhận đơn: nhớ link 7 ngày, link cuối hay link đầu, mã thắng link, cho CTV lên đơn hộ khách, ngưỡng đơn dồn dập 3.
-- Duyệt và chi: chờ 14 ngày sau giao, cần tiền thu hộ đã về, ngưỡng chi 200.000đ, hai người duyệt kỳ chi.
+- Duyệt và chi: chờ 14 ngày sau giao, ngưỡng chi 200.000đ, hai người duyệt kỳ chi. Ô "Cần tiền thu hộ đã về": khóa, mặc định tắt (chủ shop 24/12, xem mục "Duyệt hoa hồng không phụ thuộc hãng vận chuyển").
 - Thuế: 10% khi một lần chi từ 5.000.000đ. Nút **Xác nhận sau khi hỏi kế toán**, bắt ghi đã hỏi ai, ngày nào. Sửa số thuế thì mất xác nhận.
 
 **Tab Quy tắc hoa hồng:** bảng Tên, Phạm vi (Mặc định, Nhóm, Sản phẩm, Riêng CTV), Áp cho, Tỷ lệ, Hiệu lực, Trạng thái, Phiên bản. Nút Tạo quy tắc. Ô **Thử quy tắc**: chọn CTV, sản phẩm, ngày → hiện quy tắc nào được áp và vì sao.
@@ -273,7 +296,7 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
   - Đơn đã giao, hủy hoặc hoàn mà không có quyền ghi đè → `ErrAttributionLocked`; có quyền → được.
   - CTV không hoạt động → `ErrInvalidTransition`. Đơn chưa có ghi nhận mà bỏ CTV → `ErrNotFound`.
   - Đơn chưa có ghi nhận, gắn CTV → ghi nhận mới nguồn `SourceStaff`, `ReviewOK`.
-  - Đọc tiếp sau dòng 575 (nhánh đổi và bỏ CTV khi đã có ghi nhận), thêm mỗi nhánh một ca. Phần này lúc viết plan chưa đọc.
+  - Đơn đã có ghi nhận, bỏ CTV → giữ CTV cũ, `ReviewRejected`, lý do `manual`. Đơn đã có ghi nhận, đổi CTV → CTV mới, nguồn `SourceStaff`, `ReviewOK`. Phiên bản lệch → `ErrVersionConflict`. (Đã đọc mã 24/12, hàm `changeAttribution`.)
 - [ ] **`ErasePersonalData`** (`affiliates.go:409`), xóa dữ liệu cá nhân của CTV đã đóng
   - CTV đang hoạt động → `ErrInvalidTransition`. Đã đóng nhưng còn số dư hoặc còn kỳ chi mở → `ErrBalanceOpen`.
   - Đã đóng, hết số dư → số điện thoại thành `ERASED-<id>`; email, kênh, ghi chú danh tính rỗng; có `ErasedAt`; họ tên và mã số thuế còn nguyên.
@@ -296,5 +319,5 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Kế toán có cần CRM in chứng từ khấu trừ thuế không | Khóa; kế toán làm ở phần mềm của họ, lấy số từ trang Bảng kê thuế của tệp xuất |
-| Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | Giữ họ tên, mã số thuế, lịch sử chi; hỏi kế toán |
-| Khi nào mở module này | Sau khi Đơn hàng, Sản phẩm, Kho, Khách hàng chạy thật |
+| Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | **Chủ shop 24/12 (tối): xóa chỉ là chuyển cờ "đã xóa", không xóa sạch dữ liệu.** CRM không tự xóa. Nhân viên bấm Xóa ở hồ sơ CTV đã đóng và hết số dư thì hồ sơ được đánh dấu đã xóa và ẩn khỏi các màn, dữ liệu vẫn còn trong database. Máy chủ hiện đang ghi đè số điện thoại, xóa email, kênh, ghi chú (hàm `ErasePersonalData`): **phải đổi thành đánh dấu đã xóa**, việc máy chủ ở việc 9; ca test của hàm này ở việc 10 viết theo hành vi mới |
+| Khi nào mở module này | **Chủ shop 24/12: làm luôn.** Dựng và nối API theo thứ tự ở `tong.md`; chương trình vẫn Tắt tới khi chủ shop bật |

@@ -56,7 +56,7 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
 **Đơn hàng → Theo kênh bán** (tên màn: theo kênh bán và nguồn đơn hàng)
 - Bộ lọc: Lọc theo ngày (đang để Ngày tạo đơn), Thời gian, Kho hàng, Kênh bán hàng, Fanpage, Nguồn đơn hàng.
 - Bốn nhóm cột: Đơn tạo, Đơn hoàn hủy, Đơn tạo − Hoàn hủy, Đơn thành công. Mỗi nhóm: Đơn, %, Doanh thu, VAT, Doanh thu + VAT, %. Cuối bảng: %, CVR. CVR = đơn thành công chia đơn tạo (đối chiếu một dòng: khớp).
-- Dòng Tổng ở đầu; các dòng là từng nguồn đơn. Có nút Tùy chỉnh hiển thị, chưa mở.
+- Dòng Tổng ở đầu; các dòng là từng nguồn đơn. Nút Tùy chỉnh hiển thị (mở xem 24/12, không lưu): cột luôn hiện là Kênh bán, tên nhóm, Đơn, %, Doanh thu, % của doanh thu, CVR; shop đang bật thêm Nguồn, VAT, Doanh thu + VAT; đang tắt SP, TB SP/Đơn, Giá trị TB, Chiết khấu và %, Giá vốn, Lợi nhuận, và nhóm "Doanh thu + Trả" (Đơn tạo, Đơn thành công).
 
 **Sản phẩm → Bán chạy nhất**
 - Tab: Bộ lọc, Báo cáo đã lưu (0).
@@ -75,3 +75,73 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
 - Bảng Kênh bán: Doanh thu (ba số: % so kỳ trước, số tiền, **tỷ trọng %**), Số đơn (ba số tương tự), GTTB (% so kỳ trước, số tiền), Ads, Lợi nhuận (% so kỳ trước, số tiền), **%DT**. Dòng "Đơn hàng" mở ra Admin, Facebook, API.
 - **%DT là Lợi nhuận chia Doanh thu**, không phải tỷ trọng doanh thu: đối chiếu cả 4 dòng đều khớp.
 - Biểu đồ Doanh thu theo thời gian: cột chồng theo kênh, đang để 14 ngày. Cột phải: Đơn mới (5 đơn), Danh sách thông báo.
+
+## Tổng quan và báo cáo trạng thái, xem lại sáng 24/12/2026 (chỉ xem)
+
+**Tổng quan, cuộn hết trang.** Màn có 8 khối; lần xem tối 23/12 mới thấy nửa trên.
+
+- **Tổng quan (bảng Kênh bán):** ô Tất cả cửa hàng; ô kỳ có 9 lựa chọn: Hôm qua, Hôm nay, 7 ngày, Tuần trước, Tuần này, 14 ngày, Tháng trước, Tháng này, 30 ngày (đang để Hôm nay); nút Cột.
+- **Doanh thu tính trên đơn tạo trong kỳ:** lúc 08:40, kỳ Hôm nay đã ghi 11 đơn kèm doanh thu và lợi nhuận, trong khi khối Đơn mới cho thấy các đơn sáng nay đang Mới hoặc Đã xác nhận.
+- **Doanh thu theo thời gian:** ô số ngày (đang để 14 ngày, chưa mở được danh sách lựa chọn); nút bánh răng có 4 cách xem: Biểu đồ đường: Tổng doanh thu; Biểu đồ đường: Từng kênh bán; Biểu đồ cột: Từng kênh bán (đang chọn); Biểu đồ cột: Từng kênh bán, so sánh kỳ trước.
+- **Đơn hàng:** ô kỳ (Hôm nay, Hôm qua, 2 ngày đang chọn, 3 ngày, 5 ngày, 7 ngày, còn nữa chưa cuộn). Bảng Gian hàng × Đơn mới / Chờ xử lý, Đang đóng gói, Đang chuyển, Đơn hoàn hủy, Trả hàng hoàn tiền. Shop có một dòng "Ngoại sàn": 8, 76, 127, 10, trống; vài phút sau là trống, 88, 127, 10. Bấm số Đang đóng gói → danh sách đơn lọc `fromDate`, `toDate` theo kỳ (ngày tạo) và ba `statuses` (42, 40, 73). Chưa bấm ba số còn lại.
+- **Số dư:** Zalo OA 0 (có link Nạp tiền), Ví doanh thu 0, Ví Ads 0; bảng Gian hàng, Ví doanh thu, Ví Ads: "Chưa có dữ liệu".
+- **Sản phẩm bán chạy:** ô kỳ (Hôm nay, 7 ngày đang chọn, Tuần này, 14 ngày, Tháng này, 30 ngày), ô Top 10 (chưa mở được lựa chọn). Cột #, Tên sản phẩm (mã, tên, màu, size), SL bán, SL trả (chữ đỏ), Doanh thu. 10 dòng có số thật.
+- **Tồn kho:** ba số: Số lượng tồn; Giá trị tồn theo giá vốn; Giá trị tồn theo giá bán.
+- **Đơn mới** (cột phải): 5 đơn mới nhất, mỗi đơn có biểu tượng nguồn, tên khách, giờ, tiền, nhãn trạng thái. **Danh sách thông báo** ở dưới.
+
+**Báo cáo Đơn hàng → Theo trạng thái** (`/report/order/status`).
+
+- Lọc theo ngày: Ngày tạo, Ngày gửi hãng vận chuyển, Ngày giao hàng. Chế độ hiển thị: Xem rút gọn các trạng thái, Xem chi tiết các trạng thái (chưa chọn thử chế độ chi tiết).
+- Tab Nhân viên: cùng bộ lọc, cùng 8 cột; cột đầu là Nhân viên; ba dòng đầu Tổng, Trung bình, %.
+- Tab Kênh bán: cùng bộ lọc, cùng 8 cột; cột đầu là Kênh bán, mỗi dòng một nguồn đơn; có dòng Tổng; có thêm nút Cột.
+- Có nút Xuất dữ liệu. Tab Kho hàng chưa mở.
+
+## Xem tiếp 24/12/2026, lần hai (chỉ xem), theo lời chủ shop "rà kỹ"
+
+**Tổng quan.**
+
+- Ô Cửa hàng: tích chọn nhiều; shop có một lựa chọn "Elimaz".
+- Ô số ngày của biểu đồ, 5 lựa chọn: 7 ngày, 14 ngày, 30 ngày, Tháng trước, Tháng này.
+- Khối Đơn hàng, ô kỳ có đúng 6 lựa chọn: Hôm nay, Hôm qua, 2 ngày, 3 ngày, 5 ngày, 7 ngày (đoạn trên ghi "còn nữa" là sai).
+- Link của từng số trong khối Đơn hàng (đọc `href`, rồi mở danh sách đơn xem ô Trạng thái): Đang đóng gói = Đang đóng gói, Đã đóng gói, Đổi kho hàng (`statuses` 42, 40, 73); Đang chuyển = Chờ thu gom, Đang chuyển (43, 59); Đơn hoàn hủy = Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn (63, 64, 58, 71, 74, 72). Cả ba link đều lọc ngày tạo theo kỳ và 4 loại đơn (`type` 1, 3, 17, 20).
+- Ô "Đơn mới / Chờ xử lý" và "Trả hàng hoàn tiền" trống ở cả 6 kỳ lúc 09:30, không có link, nên chưa đọc được nhóm trạng thái.
+- Sản phẩm bán chạy, ô Top: Top 10, Top 30, Top 50.
+- ~~Doanh thu trừ đơn hủy~~ **Sai, đã đối lại trưa 24/12, xem đoạn dưới.** Kỳ Hôm qua (23/12) Tổng quan ghi 98 đơn; danh sách đơn lọc ngày tạo 23/12 có 104 đơn, trong đó 6 đơn hủy. 104 − 6 = 98 chỉ là trùng số.
+
+**Báo cáo Đơn hàng → Theo trạng thái.**
+
+- Chế độ "Xem chi tiết các trạng thái", 18 cột: Mới, Chờ xác nhận, Đang xác nhận, Đã xác nhận, Hết hàng, Đổi kho hàng, Đang đóng gói, Đã đóng gói, Chờ thu gom, Đang chuyển, Thành công, Thất bại, Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn.
+- Tab Kho hàng: cột Kho hàng, Tổng Đơn, rồi các cột trạng thái; dòng Tổng và một dòng cho kho "Elimaz".
+- Mục "Chú ý" cuối trang, chép nguyên ý:
+  - Báo cáo chỉ tính đơn hàng loại Chuyển hàng tận nhà và Đặt trước, không tính đơn mua tại quầy và đơn trả.
+  - Doanh thu = Tổng (đã trừ chiết khấu) − (Khách hủy + Hệ thống hủy + HVC hủy đơn + Đang hoàn + Đã hoàn).
+  - Xác nhận (rút gọn) = Mới + Chờ xác nhận + Đang xác nhận.
+  - Đóng gói (rút gọn) = Đã xác nhận + Đang đóng gói + Đã đóng gói + Đổi kho hàng.
+  - Đang chuyển (rút gọn) = Chờ thu gom + Đang chuyển.
+  - Hủy (rút gọn) = Hết hàng + Khách hủy + Hệ thống hủy + HVC hủy đơn.
+  - Chuyển hoàn (rút gọn) = Đang hoàn + Xác nhận hoàn + Đã hoàn.
+  - Số đang chuyển ở báo cáo này không khớp số đang chuyển ở danh sách, vì đơn Đang hoàn và Xác nhận hoàn được xếp vào cột Chuyển hoàn để đánh giá tỷ lệ hoàn hủy.
+
+**Cửa hàng.** Menu Cài đặt có 14 mục: Nhân viên, Cài đặt chung, Bán hàng và XNK, Đơn hàng và vận chuyển, Cài đặt nhãn, Mẫu in, Gửi Zalo, Gửi email, Gửi SMS, Thanh toán, Chi nhánh, Đại lý, Hạn sử dụng, Business Tools. Không có mục danh sách cửa hàng. Chi nhánh: bảng ID, Mã, Tên, Người tạo, Ngày tạo, 0 dòng. Chỗ tạo cửa hàng chưa tìm thấy.
+
+## Đối số trưa 24/12/2026 (chỉ xem)
+
+- **4 loại đơn của Tổng quan** (`type` 1, 3, 17, 20; mở ô Loại ở danh sách đơn): Giao hàng tận nhà, Đặt trước, Đền bù mất hàng, Đơn gửi hàng mẫu. Ô Loại có 11 lựa chọn: Giao hàng tận nhà, Mua tại quầy, Đặt trước, Đổi quà, Xin báo giá, Đổi trả sản phẩm, Khách trả lại hàng, Hàng chuyển kho, Đơn hoàn một phần, Đền bù mất hàng, Đơn gửi hàng mẫu.
+- **Số đơn ở bảng Tổng quan = mọi đơn 4 loại tạo trong kỳ, không trừ hủy, không trừ hoàn.** Ngày 23/12: Tổng quan 98; danh sách đơn 4 loại tạo 23/12: 98; mọi loại: 104. Tháng 11: số ở Tổng quan lệch 1 so với danh sách đơn 4 loại tạo trong tháng; trong danh sách đó, đơn hủy (Khách hủy, Hệ thống hủy, HVC hủy) và đơn hoàn (Đang hoàn, Xác nhận hoàn, Đã hoàn) cộng lại hơn một nghìn đơn, nên chắc chắn không bị trừ. Chưa cộng tay được tiền doanh thu.
+- **Ô "Đơn mới / Chờ xử lý"** vẫn trống ở kỳ 2 ngày và 7 ngày, trong khi tab Xác nhận của danh sách đơn có 16 đơn, các đơn đầu là Chờ xác nhận tạo ngày 20 đến 22/12. Vậy ô này không đếm Chờ xác nhận. Sáng 08:40 ô có số lúc còn đơn Mới.
+- **Ô "Trả hàng hoàn tiền"** trống ở mọi kỳ.
+
+## Chốt số Tổng quan, trưa 24/12/2026 (chỉ xem)
+
+Cách kiểm: đọc số trên Tổng quan, rồi so với báo cáo Đơn hàng → Theo trạng thái (chế độ chi tiết, lọc Ngày tạo) và danh sách đơn lọc 4 loại đơn, cùng khoảng ngày.
+
+- **Tiền doanh thu bảng Kênh bán.** Kỳ Hôm qua và kỳ Tháng trước: doanh thu ở Tổng quan = tổng tiền mọi cột trạng thái của báo cáo, kể cả Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn. Khớp từng đồng ở cả hai kỳ.
+- **Kỳ của bảng Kênh bán.** "7 ngày" xem ngày 24/12 = số đơn của danh sách đơn tạo 18 đến 24/12 (7 ngày lịch).
+- **Khối Đơn hàng, ba kỳ:**
+  - Hôm qua (23/12): ô Đang đóng gói = cột Đã xác nhận của báo cáo; ô Đang chuyển = Chờ thu gom + Đang chuyển; ô Đơn hoàn hủy = ba cột hủy; ô Đơn mới trống, báo cáo cũng không có đơn Mới.
+  - 7 ngày: bốn ô bằng đúng báo cáo của 17 đến 24/12 (8 ngày lịch): Mới; Đã xác nhận; Chờ thu gom + Đang chuyển; ba cột hủy + ba cột hoàn. 14 đơn Chờ xác nhận trong khoảng này không nằm trong ô nào.
+  - 2 ngày: bằng danh sách đơn tạo 22 đến 24/12 (lệch 1 đơn ở hai ô, do đơn đổi trạng thái trong lúc xem).
+  - Hôm nay: chỉ gồm đơn tạo hôm nay.
+- **Link của các ô lệch với số.** Link ô Đơn mới lọc `statuses` 54, 55, 56 (Mới, Đang xác nhận, Đã xác nhận) và ngày 23 đến 24/12 cho kỳ 2 ngày: ô ghi 1, bấm ra 33 đơn. Link ô Đang đóng gói lọc 42, 40, 73, không có Đã xác nhận: ô ghi 78, bấm ra 0 đơn. Con số mới là cái đúng với báo cáo.
+- **Báo cáo theo trạng thái, số tiền dưới cột Tổng Đơn.** Tháng 11: bằng tiền của các cột Chờ thu gom + Đang chuyển + Thành công (các cột xác nhận, đóng gói, thất bại đều 0), tức đã trừ cả Hết hàng và Xác nhận hoàn, dù mục Chú ý không nhắc hai cột này.
+- **Trả hàng hoàn tiền.** Tài liệu hướng dẫn của Nhanh có mục "Trả hàng hoàn tiền đơn sàn" (Kênh bán → Tài chính sàn TMĐT); tài liệu API ghi chỉ hỗ trợ Shopee, TikTok, Lazada.

@@ -23,7 +23,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 ## Việc 1. Menu
 
-**Mở từ đâu:** menu trái "Website". **Hiện gì:** Banner, Bộ phối, Hãng giao, Nhận đơn, Khóa kết nối: chữ mờ, có ổ khóa. **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm. **API và cách kiểm:** không cần.
+**Mở từ đâu:** menu trái "Website". **Hiện gì:** Banner, Bộ phối, Hãng giao, Nhận đơn, Khóa kết nối; rồi các mục Website của Nhanh (chủ shop 23/12: hiện, khóa): Nội dung, Cài đặt, Menu, Tin tức, Tag, Album, Liên hệ, Newsletter, Javascript, Ngôn ngữ, User đăng nhập. Tất cả chữ mờ, có ổ khóa. **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm. **API và cách kiểm:** không cần.
 
 ## Việc 2 (khóa, để sau). Banner trang chủ
 

@@ -7,7 +7,8 @@ Không ghi dữ liệu khách, nhân viên thật. "(0 dòng)" nghĩa là shop c
 
 - **Tab:** Sản phẩm, Lịch sử sửa xóa.
 - **Bộ lọc hiện sẵn:** Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn (Còn tồn, Còn có thể bán). Có nút Lọc, mũi tên mở thêm bộ lọc, Lưu bộ lọc hiện tại, Bộ lọc đã lưu.
-- **Cột đang hiện:** ô tích, Ảnh, Mã vạch, Mã, Tên, Giá vốn, Giá bán, Tồn, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán, Bán, menu. Sắp xếp được theo Mã, Tên, Giá vốn, Giá bán, Tồn.
+- **Tất cả bộ lọc** (mở xem 24/12): Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn, Danh mục nội bộ, ID từ API, ô tích "Tồn theo SP cha", IMEI, ID cha, Tồn từ – đến, Ngày tạo, Cha con, Trạng thái tồn, Thương hiệu, Loại, Nhà cung cấp, Nhãn, Giá, Đặc điểm, Tag website, Giá từ – đến, Trạng thái bán, Cân nặng. Tab thứ hai "Bộ lọc hay dùng": trống.
+- **Cột đang hiện:** ô tích, Ảnh, Mã vạch, Mã, Tên, Giá vốn, Giá bán, Tồn, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán, Bán, menu. Sắp xếp được theo Mã, Tên, Giá vốn, Giá bán, Tồn. Phân trang đếm mọi dòng, cha lẫn con (trang đầu 50 dòng gồm 42 con, 8 cha); dòng con đứng trên dòng cha (xem 24/12). Cột "Bán" là biểu tượng trạng thái bán; bấm vào mở popup "Sửa trạng thái sản phẩm" (ô Trạng thái bán, nút Cập nhật), xem 24/12, không bấm Cập nhật.
 - **Mọi cột có thể bật:** ID, Ảnh, Mã vạch, Mã, Tên, Đơn vị tính, Giá nhập, Giá nhập + VAT, Giá vốn, Giá bán, Giá bán + VAT, Giá sỉ, Giá sỉ + VAT, Tổng tồn, Đang chuyển kho, Tồn, Đang giao hàng, Tồn trong kho, Lỗi, Tạm giữ, Có thể bán, Bảo hành, Tạm giữ linh kiện, Địa chỉ
   bảo hành, Chờ nhập, Đặt trước, Bán.
 - **Dòng:** mỗi dòng là một sản phẩm con (một màu, một size). Sản phẩm cha là một dòng riêng, chữ đậm. 50 dòng một trang.
@@ -60,7 +61,15 @@ Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, X
 
 ## Chưa mở xem
 
-Nội dung "Tất cả bộ lọc" của danh sách; Đánh giá sản phẩm (tài khoản không có quyền).
+Đánh giá sản phẩm (tài khoản không có quyền).
+
+## Thử bằng dữ liệu test, 24/12/2026 (chủ shop cho phép tạo rồi xóa)
+
+- Danh sách sản phẩm mặc định **không hiện sản phẩm Ngừng bán**; ô lọc Trạng thái bán có: Tất cả trạng thái, Chưa có trạng thái, Mới, Đang bán, Ngừng bán, Hết hàng.
+- Sản phẩm Ngừng bán **không tìm được** trong ô tìm sản phẩm của phiếu nhập kho; đổi sang Mới thì tìm được.
+- Sản phẩm mới tạo, đã gõ Giá nhập: cột Giá vốn để trống. Sau hai phiếu nhập nhà cung cấp (10 cái giá 100.000, 10 cái giá 200.000): Giá vốn 150.000, Tồn 20. Phiếu nhập tự điền ô Giá bằng Giá nhập của sản phẩm; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" mặc định tắt.
+- Nhập thêm 30 cái giá 300.000: Giá vốn 240.000, Tồn 50. Lập phiếu xuất loại Khác 10 cái (phiếu tự điền giá bán lẻ 200.000), rồi nhập 10 cái giá 500.000: Giá vốn 292.000, Tồn 50. Cột Giá nhập vẫn 100.000. Xuất thêm 10 cái nữa: Giá vốn vẫn 292.000, Tồn 40 (phiếu xuất không đổi giá vốn).
+- **Công thức giá vốn:** sau mỗi phiếu nhập, Giá vốn mới = (tồn trước khi nhập × Giá vốn cũ + số lượng nhập × giá của phiếu nhập) / tồn sau khi nhập (bình quân gia quyền, tính lại sau mỗi lần nhập). Phiếu xuất có hai loại: Nhà cung cấp, Khác; loại Khác có thêm ô Khách hàng, Số điện thoại.
 
 ## Xem lại tối 23/12/2026 (chỉ xem)
 

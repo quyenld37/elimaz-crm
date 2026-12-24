@@ -14,19 +14,19 @@ Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ t�
 | 4 | Khách hàng | `khach-hang.md` | Đã duyệt 24/12 | Danh sách, xem, thêm, sửa, tạo đơn cho khách |
 | 5 | Tổng quan | `tong-quan.md` | Đã duyệt 24/12 | Doanh thu theo kênh, biểu đồ, đơn đang chờ |
 | 6 | Báo cáo | `bao-cao.md` | Đã duyệt 24/12 | Doanh thu, đơn hàng, bán chạy, tồn kho |
-| 7 | Cài đặt | `cai-dat.md` | Đã duyệt 24/12 | Nhân viên, SPX, mẫu in, nguồn đơn |
+| 8 | Cài đặt | `cai-dat.md` | Đã duyệt 24/12 | Nhân viên, SPX, mẫu in, nguồn đơn |
 | Cùng Cài đặt | Phân quyền | `phan-quyen.md` | Đã ghi plan, chưa code; code sau khi gộp nhánh vào main (chủ shop 23/12) | Đúng như Nhanh: nhóm quyền, bảng tích ô, quyền riêng, thiếu quyền thì ẩn. Thay phần vai trò của việc 2 và việc 9 trong `cai-dat.md` |
-| Sau 7 module | Hộp chat | `hop-chat.md` | Đã duyệt 24/12; viết lại plan theo quyết định xây lại trên Pancake | Đọc, trả lời, lên đơn cạnh khung chat |
-| Sau khi Đơn hàng nối API | Live | `live.md` | Đã duyệt plan | Chốt đơn từ bình luận live |
-| Ưu tiên (chủ shop 23/12) | Khuyến mãi | `khuyen-mai.md` | Đã duyệt 24/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
-| Sau 7 module | CTV | `ctv.md` | Đã duyệt 24/12 | Duyệt CTV, hoa hồng, kỳ chi |
-| Nhóm cuối | Sổ kế toán | `ke-toan.md` | Chỉ vẽ màn, chưa dùng (chủ shop 23/12) | Ba sổ doanh thu, dữ liệu giả |
+| 9 (chủ shop 24/12: làm luôn) | Hộp chat | `hop-chat.md` | Đã duyệt 24/12; plan đã theo Pancake, sửa chỗ còn theo luồng cũ 24/12 | Đọc, trả lời, lên đơn cạnh khung chat |
+| Khóa (chủ shop 24/12: chưa làm, khóa menu) | Live | `live.md` | Khóa (chủ shop 23/12 đêm); việc 3, 4 phải viết lại trước khi dựng | Chốt đơn từ bình luận live |
+| 7 (chủ shop 23/12: sau Báo cáo, trước Cài đặt) | Khuyến mãi | `khuyen-mai.md` | Đã duyệt 24/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
+| 10 (chủ shop 24/12: làm luôn) | CTV | `ctv.md` | Đã duyệt 24/12; luồng chính trước, chương trình vẫn Tắt | Duyệt CTV, hoa hồng, kỳ chi |
+| Khóa (chủ shop 24/12: khóa menu, chưa làm) | Sổ kế toán | `ke-toan.md` | Khóa, không dựng màn | Plan giữ để sau |
 | Khóa hết | Tiền COD | `tien-cod.md` | Đã duyệt 24/12 | Để sau |
 | Khóa hết | Website | `website.md` | Đã duyệt 24/12 | Để sau |
 | Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Đã duyệt 24/12 | Hiện trên menu, khóa hết (chủ shop 23/12 tối) |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
 
-Thứ tự 1 đến 7 là bản chủ shop chốt 20/12. Cài đặt đứng cuối, nhưng mẫu in và SPX là thứ Đơn hàng cần khi chạy thật; nếu muốn bán thử sớm thì đưa việc 3 của Cài đặt lên trước.
+Thứ tự làm là số ở cột Thứ tự (bản chủ shop chốt 20/12, sửa 23/12 và 24/12). Mẫu in và SPX là thứ Đơn hàng cần khi chạy thật; nếu muốn bán thử sớm thì đưa việc 3 của Cài đặt lên trước.
 
 **Chủ shop 23/12 (tối), thứ tự làm:** Đơn hàng, Sản phẩm, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt. Live chưa làm. Kho hàng xếp **ngay sau Sản phẩm, trước Khách hàng** (đã rà Nhanh tối 23/12: phiếu kho phải chọn sản phẩm đã có; tồn của sản phẩm mới đi vào từ ô Tồn đầu của form sản phẩm; chi tiết ở `docs/luong-nhanh/kho-hang.md`). Kiểm kho chuyển sang nhóm làm.
 
@@ -39,17 +39,20 @@ Thứ tự 1 đến 7 là bản chủ shop chốt 20/12. Cài đặt đứng cu�
 | Module | Các việc làm | Các việc khóa |
 |---|---|---|
 | Đơn hàng | 10, 11, rồi 9 | 12 đến 16 |
-| Menu | `giao-hang.md` việc 1, `tien-cod.md` việc 1, `website.md` việc 1: chỉ sắp menu và đặt ổ khóa, làm cùng việc 11 của Đơn hàng | Các việc còn lại của ba tệp đó |
+| Menu | `giao-hang.md` việc 1, `tien-cod.md` việc 1, `website.md` việc 1, `kenh-ban.md` việc 1: chỉ sắp menu và đặt ổ khóa, làm cùng việc 11 của Đơn hàng | Các việc còn lại của bốn tệp đó |
 | Sản phẩm | 1 đến 9 (Danh mục, Thuộc tính, Xóa sản phẩm mở khóa tối 23/12) | 7b, 10 đến 14 |
 | Kho hàng | 1 đến 9 | 10 đến 15 |
 | Khách hàng | 1 đến 7, và 11 (Xóa khách) | 8 đến 10, 12 đến 15 |
-| Tổng quan | 1 đến 5 | Ads, thông báo, gian hàng |
+| Tổng quan | 1 đến 5 | Ads, thông báo, cột "Trả hàng hoàn tiền" của khối Đơn hàng. Khối Số dư ẩn hẳn (chủ shop 24/12) |
 | Báo cáo | 1 đến 7 | 8 đến 10 |
-| Cài đặt | 1 đến 8 | 9 đến 11 |
+| Khuyến mãi | 1 đến 5 | 6 đến 9 |
+| Cài đặt | 1 đến 8; phần quyền theo `phan-quyen.md` (thay việc 9) | 10, 11; Cài đặt → Cửa hàng |
+| Hộp chat | 1 đến 9, 9b | 10, 11 |
+| CTV | 1 đến 6, 8 đến 10 | 7 và các mục khóa ghi trong plan |
 
-**Đợt 2, sau khi xong đợt 1.** Hộp chat, Live, CTV. Khuyến mãi (phần Coupon) chủ shop đưa lên nhóm ưu tiên 23/12. Plan đã viết sẵn. Tới lượt thì mới làm; trước đó mục trên menu có ổ khóa. Riêng Live chỉ cần chờ Đơn hàng nối xong API thật, theo `live.md`, nhưng vẫn xếp sau đợt 1.
+**Hộp chat và CTV: làm luôn** (chủ shop 24/12), nằm trong đợt 1, sau Cài đặt: Hộp chat trước, CTV sau. Khuyến mãi (phần Coupon) làm sau Báo cáo, trước Cài đặt (chủ shop 23/12).
 
-**Chỉ vẽ, chưa dùng:** Sổ kế toán.
+**Khóa menu, chưa làm:** Live và Sổ kế toán (chủ shop 24/12). Tới lượt Live thì dùng `live.md`, sau khi Đơn hàng nối xong API thật.
 
 **Khóa, chưa hẹn ngày:** Tiền COD, Website, Kênh bán.
 
@@ -105,7 +108,7 @@ Các mảnh đã dời khỏi màn Đơn hàng ngày 23/12 để mọi module d�
 |---|---|
 | Sản phẩm | Danh sách kèm từng màu, size với giá vốn và tồn; sắp xếp |
 | Kho hàng | Phiếu do đơn hàng sinh ra; lọc theo ID, ngày; tên và ảnh sản phẩm trong phiếu |
-| Khách hàng | Địa chỉ, ngày sinh ở danh sách |
+| Khách hàng | Địa chỉ, ngày sinh ở danh sách; các tab lọc như Nhanh (số lần mua, chu kỳ mua, số ngày chưa mua) |
 | Tổng quan | Lợi nhuận, kỳ trước, số từng ngày theo từng kênh |
 | Báo cáo | Chiết khấu, giá vốn, lợi nhuận theo ngày và tháng; bảng trạng thái hai chiều |
 | Cài đặt | Thông tin shop, phí ship báo khách, mẫu in |
@@ -115,7 +118,7 @@ Phần thiếu của Đơn hàng, Hộp chat, Live, CTV, Sổ kế toán: xem tr
 
 ## Đang khóa nhưng máy chủ đã làm sẵn
 
-Mở khóa chỉ tốn phần giao diện: Kiểm kho, Hàng lỗi, Danh mục, Nhà cung cấp, Xóa và khôi phục sản phẩm, khách; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Chiến dịch, Flash sale, Quà sinh nhật; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn; Sửa quyền vai trò.
+Mở khóa chỉ tốn phần giao diện: Hàng lỗi, Nhà cung cấp; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Chiến dịch, Flash sale, Quà sinh nhật; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn. (Kiểm kho, Danh mục, Xóa và khôi phục sản phẩm, khách đã chuyển sang nhóm làm 23–24/12; quyền của nhóm làm theo `phan-quyen.md`.)
 
 ## Phải mở khóa trước một mốc
 
@@ -143,9 +146,9 @@ Mỗi câu có sẵn cách tạm làm; chủ shop chưa trả lời thì làm th
 | 10 | 5 tab đối soát dành cho đơn gửi qua Nhanh, các mục dựng web của Nhanh, và Kênh bán: bỏ hẳn, hay hiện khóa? | **Chốt 23/12:** 5 tab đối soát bỏ; các mục dựng web của Nhanh hiện khóa; Kênh bán hiện trên menu, có khóa (chủ shop đổi lại tối 23/12); mọi thứ liên quan Tiền COD khóa hết | Tiền COD, Website, Kênh bán |
 | 11 | Dùng 6 vai trò của CRM thay 14 nhóm quyền của Nhanh? | **Chốt 23/12:** đúng như Nhanh, đủ 14 nhóm, theo `phan-quyen.md` | Cài đặt |
 
-Chủ shop đã trả lời 23/12: Sổ kế toán chỉ vẽ, chưa dùng; CTV làm giống các bên khác (hoa hồng 10%, đã chốt); Hộp chat gửi ảnh, video thẳng qua Pancake, không lưu trên máy chủ. Câu còn lại của từng module nằm ở cuối tệp của nó.
+Chủ shop đã trả lời 23/12: Sổ kế toán chỉ vẽ, chưa dùng (24/12 đổi lại: khóa menu, không vẽ); CTV làm giống các bên khác (hoa hồng 10%, đã chốt); Hộp chat gửi ảnh, video thẳng qua Pancake, không lưu trên máy chủ. Câu còn lại của từng module nằm ở cuối tệp của nó.
 
-Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm giống Nhanh, cái quan trọng thì làm, cái không thì hiện khóa. Báo cáo: không mang số cũ của Nhanh sang, nhưng luồng, nghiệp vụ và UI/UX báo cáo phải giống Nhanh, **quan trọng**. Các câu 1, 2, 3, 4, 6, 7, 8, 9, 10 ở bảng trên đã chốt; câu 5 (sửa, xóa phiếu kho) chưa trả lời riêng. **Cho bán âm:** đơn nhân viên lên trong CRM được bán vượt tồn như Nhanh; việc máy chủ ở `don-hang.md`, việc 9.
+Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm giống Nhanh, cái quan trọng thì làm, cái không thì hiện khóa. Báo cáo: không mang số cũ của Nhanh sang, nhưng luồng, nghiệp vụ và UI/UX báo cáo phải giống Nhanh, **quan trọng**. Các câu 1, 2, 3, 4, 6, 7, 8, 9, 10 ở bảng trên đã chốt; câu 5 (sửa, xóa phiếu kho) chốt 24/12: làm giống Nhanh. **Cho bán âm:** đơn nhân viên lên trong CRM được bán vượt tồn như Nhanh; việc máy chủ ở `don-hang.md`, việc 9.
 
 **Chủ shop 23/12 (đêm):**
 - Dữ liệu Nhanh chỉ kéo về để thử, **không chuyển toàn bộ dữ liệu sang CRM**.
@@ -157,3 +160,59 @@ Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm 
 **Chủ shop 24/12: các chỗ còn khác Nhanh thì làm cho giống hết, trừ những gì đã chốt giữ.** Đổi theo Nhanh: sửa, xóa phiếu kho lập tay; kiểm kho nhiều phiếu mở; tên trạng thái đơn chỉ dùng của Nhanh; đơn trả có trạng thái như Nhanh; mở khóa Xóa khách. Giữ nguyên vì chủ shop đã chốt: không có Xóa đơn; mỗi khách nhiều địa chỉ; tab Lịch trình; chỉ nối SPX. **Đăng nhập:** chủ shop 24/12 chốt làm giống Nhanh (tên đăng nhập và mật khẩu; đăng nhập 2 lớp chưa làm, để sau). Là việc máy chủ ở vùng quyền và bảo mật, cần yêu cầu riêng và ADR mới; chi tiết ở `phan-quyen.md`. Lập phiếu trả ở đơn chưa giao xong: chủ shop 24/12 chốt hiện như Nhanh nhưng khóa, vì shop không dùng.
 
 **Trạng thái 24/12:** phiên rà soát đã đối chiếu với Nhanh các plan Đơn hàng, Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt. Mọi câu hỏi nêu ra chủ shop đã trả lời, kể cả Đăng nhập (làm giống Nhanh). **Chủ shop duyệt các plan ngày 24/12/2026** (lời trong chat: "Duyệt"): Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt, Giao hàng, Tiền COD, Website, Kênh bán, CTV, Hộp chat. Dựng màn theo thứ tự ở trên; mỗi màn dựng xong vẫn cần chủ shop chốt giao diện.
+
+**Rà lại lần cuối 24/12 (sáng), sau khi chủ shop duyệt.** Đọc lại toàn bộ plan và mở lại Nhanh (chỉ xem). Đã sửa: Tổng quan thiếu ba khối của Nhanh (Sản phẩm bán chạy, Tồn kho: làm; Số dư: sau đó chủ shop bảo ẩn), khối Đơn hàng theo gian hàng có số thật ở dòng "Ngoại sàn" nên chuyển sang làm, ô chọn kỳ có 9 lựa chọn chứ không phải 3, Doanh thu ở Tổng quan tính trên đơn tạo trong kỳ; Báo cáo đơn theo trạng thái: chép đủ lựa chọn của hai ô lọc và hai tab; Đơn hàng: ghi luật đơn chưa có địa chỉ, sửa chỗ còn ghi đơn trả "Thành công ngay"; Sản phẩm: xóa nhiều dòng vẫn khóa, ô Danh mục của thuộc tính khóa vì máy chủ chưa có; Kho, Cài đặt, Tiền COD, Website: sửa các câu còn theo bản cũ. Chi tiết trong từng tệp.
+
+**Chủ shop trả lời 24/12 (sáng), sau lần rà cuối.** Đã kéo `main` về nhánh này trước khi sửa: `main` không có nội dung nào mới hơn (chỉ hơn 3 lần gộp pull request của chính nhánh này). Tổng quan: Số dư ẩn, khối Đơn hàng làm, Đơn mới không cố định 5 dòng, doanh thu tính như Nhanh (mọi đơn tạo trong kỳ thuộc 4 loại đơn giao hàng, không trừ hủy, không trừ hoàn; bản sáng ghi "trừ đơn hủy" là sai, đã sửa trưa 24/12), không thêm khối ngoài của Nhanh. Báo cáo đơn theo trạng thái: chép đủ 18 cột chi tiết và công thức gộp của Nhanh. Thuộc tính: Sửa, Xóa chuyển sang làm. Đơn thiếu địa chỉ: đã kiểm máy chủ, ghi phần còn thiếu. Hộp chat, CTV: làm luôn. Live: khóa menu. Cửa hàng (kho): ghi ở `cai-dat.md`. **Chủ shop trả lời tiếp 24/12 (trưa):** hoa hồng CTV duyệt theo trạng thái đơn và số ngày chờ của chính CRM, bỏ điều kiện tiền thu hộ đã về (`ctv.md`); Zalo OA đã nối Pancake; Sổ kế toán khóa menu, chưa làm; cột "Trả hàng hoàn tiền" của khối Đơn hàng ở Tổng quan khóa.
+
+**Chốt dứt điểm Tổng quan, 24/12 (trưa).** Đối từng số với báo cáo và danh sách đơn của Nhanh: doanh thu bảng Kênh bán khớp cả số đơn lẫn tiền (mọi đơn 4 loại giao hàng tạo trong kỳ, không trừ hủy, hoàn); khối Đơn hàng: ô Đang đóng gói gồm cả Đã xác nhận, ô Đơn mới là đơn Mới, Chờ xác nhận không ô nào tính, "N ngày" là hôm nay cộng N ngày trước; cột Trả hàng hoàn tiền là của đơn sàn, khóa. Báo cáo đơn theo trạng thái: Doanh thu trừ cả Hết hàng và Xác nhận hoàn. Chi tiết ở `tong-quan.md` việc 1, 3 và `bao-cao.md` việc 3.
+
+**Rà cuối để chốt, 24/12 (chiều).** Chủ shop: trạng thái "Đang xác nhận" không dùng, nên CRM không có trạng thái này ở đâu cả (Đơn hàng, Tổng quan, Báo cáo). Mở lại Nhanh (chỉ xem) các chỗ plan còn ghi "chưa mở": khung "Tất cả bộ lọc" của Sản phẩm; Tùy chỉnh hiển thị của báo cáo Kênh bán; các tab của Khách hàng. Hai chỗ plan ghi sai, đã sửa: cột "Bán" của Sản phẩm là biểu tượng trạng thái bán, không phải số đã bán; tab "Mua nhiều" của Khách hàng tính theo số lần mua (từ 4), không theo tiền, và máy chủ đang chia nhóm khác Nhanh nên phải sửa ở bước nối API. Sửa các dòng còn theo bản cũ: số thứ tự trong bảng trên, quyền một người và quyền xem dữ liệu ở `cai-dat.md` (làm, theo `phan-quyen.md`), Sổ kế toán (khóa menu, không vẽ).
+
+## Bản chốt cuối, 24/12 (tối)
+
+Chủ shop: "chốt bản final toàn bộ plan của từng module, còn vấn đề gì thì chốt dứt điểm". Mọi dòng "Chưa rõ" của các plan đã có một trong ba: đã xem Nhanh, chủ shop đã quyết, hoặc chốt theo luật chung kèm lý do. Không còn dòng nào làm theo đoán.
+
+Đã mở Nhanh (chỉ xem) và sửa plan theo:
+- **Đơn hàng:** đọc menu thật của mọi trạng thái shop có đơn. Sửa: đơn hãng hủy không còn mã vận đơn thì gửi lại hãng được; đơn hủy còn mã vận đơn có Báo hãng vận chuyển hủy đơn; Khiếu nại chỉ có ở Đang hoàn và Thất bại.
+- **Sản phẩm:** Nhanh phân trang theo mọi dòng; CRM theo sản phẩm cha (khác cách bày).
+- **Khách hàng:** Số lần mua là số hóa đơn mua hàng.
+- **Phân quyền:** không thấy mũi tên đỏ, không dựng.
+
+Năm điều không thể xem bằng cách chỉ đọc. Mỗi điều đã có cách làm, không điều nào chặn việc dựng màn:
+
+| Điều không xem được | Vì sao | CRM làm | Ai gỡ được |
+|---|---|---|---|
+| Bấm "Tạo phiếu trả hàng" ở Nhanh ra gì | Bấm có thể tạo phiếu thật | **Đã bấm trên đơn test 24/12:** popup chọn Hình thức, rồi mở form đơn trả điền sẵn; chưa Lưu thì chưa tạo gì (`don-hang.md`) | Xong |
+| Công thức giá vốn tự tính của Nhanh | Tài liệu của Nhanh không ghi | **Đã thử đủ bằng dữ liệu test 24/12:** bình quân gia quyền, tính lại sau mỗi lần nhập (`san-pham.md`). CRM làm giống | Xong |
+| Bật công tắc xem dữ liệu thì màn nhân viên đổi ra sao | Bật là đổi quyền nhân viên thật | **Đã bật thử 24/12 bằng tài khoản [TEST]**, 5 công tắc; kết quả ở `docs/luong-nhanh/phan-quyen.md` mục 5. Công tắc "Báo cáo đơn hàng theo kênh bán" không thấy tác dụng: chủ shop chốt khóa | Xong |
+| Số ngày được sửa, xóa phiếu kho shop đang đặt | Số nằm trong form Sửa | **Đã mở xem 24/12:** shop để trống, không giới hạn. CRM: không giới hạn ngày, ô cài đặt khóa | Xong |
+| Nút "Khởi tạo phân quyền mặc định" làm gì | Bấm là ghi ngay | Đưa về bảng quyền mặc định đã chép, hỏi lại trước khi ghi | Không cần |
+
+Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của từng module: tab khách hàng lọc như Nhanh (`khach-hang.md` việc 7); bỏ điều kiện tiền thu hộ khi duyệt hoa hồng (`ctv.md` việc 9); sửa, xóa thuộc tính (`san-pham.md`); lưu giá vốn lúc xuất kho (`bao-cao.md` việc 7).
+
+**Chủ shop trả lời 24/12 (tối), sau bản chốt cuối.** Giá vốn: làm giống Nhanh. CTV: xóa chỉ là chuyển cờ đã xóa, không xóa sạch. Hộp chat: đồng ý, giao diện dùng component dùng chung. Menu đơn với các mục CRM thêm: đồng ý. Không cần mở từng đơn trên Nhanh để so menu. Các module đang khóa không rà lại. **Từ nay chỉ tập trung luồng chính, không rà kỹ các luồng shop không dùng.** Chủ shop cho phép tạo dữ liệu test trên Nhanh để thử rồi xóa, không đụng dữ liệu có sẵn.
+
+**Thử xong bằng dữ liệu test, 24/12 (đêm).** Giá vốn: bình quân gia quyền, tính lại sau mỗi lần nhập. Tạo phiếu trả hàng: popup chọn Hình thức rồi mở form đơn trả điền sẵn. Số ngày sửa, xóa phiếu kho: shop để trống. Điểm mới: form Thêm đơn của Nhanh bắt nhập địa chỉ khách, nên form Thêm đơn của CRM cũng bắt (`don-hang.md`, việc 2).
+
+**Kiểm thêm 24/12 (đêm):** phiếu xuất không đổi giá vốn; Nhanh cho lưu phiếu trả hàng cả khi đơn gốc còn ở trạng thái Mới (CRM vẫn khóa ở đơn chưa Thành công như chủ shop đã chốt).
+
+**Dữ liệu test đã xóa hết khỏi Nhanh, 24/12 (đêm), chủ shop cho phép.** Đã xóa: đơn trả 910862999, đơn 910858697, sáu phiếu kho test (44731 đến 44735 và 44739), sản phẩm `TESTCRM-GV1`. Nhanh không giữ hồ sơ khách nào của đơn test. Kiểm lại: Lịch sử sửa xóa của đơn hàng chỉ ghi đúng hai đơn test; danh sách phiếu kho, sản phẩm, khách hàng không còn dòng test; các phiếu và đơn thật không đổi.
+
+**Chủ shop trả lời 24/12, lượt chốt tiếp.** Xóa đơn: CRM phải có, làm như Nhanh (`don-hang.md`, việc 7e). Tạo phiếu trả hàng: làm giống Nhanh, bỏ khóa ở đơn chưa Thành công (dòng "CRM vẫn khóa" ở đoạn trên hết hiệu lực). Đang xác nhận: Nhanh có tên trạng thái nhưng shop không dùng, CRM không dùng. Duyệt giảm giá: Nhanh không có, CRM bỏ (đã ghi ở `don-hang.md`, việc 9). Hộp chat, CTV theo đề bài của chủ shop: đồng ý.
+
+**Thử lần hai bằng dữ liệu test, 24/12, đã xóa hết.** Tạo một sản phẩm test, một đơn test, hai đơn trả test; kết quả ở `docs/luong-nhanh/don-hang.md`, mục cuối. Đưa vào plan: danh sách lý do hủy chép của Nhanh; luật Xóa đơn và tab Lịch sử sửa xóa; phiếu trả hàng mở ở mọi trạng thái; bán âm đúng như Nhanh. Một chỗ CRM cố ý chặt hơn Nhanh: Nhanh cho trả quá số đã mua, CRM chặn (chủ shop chốt 24/12: "Giữ chặn"). Đã xóa: đơn 910886990, hai đơn trả 910888466 và 910888697, sản phẩm `TESTCRM-GV2`, hồ sơ khách test. Kiểm lại: Lịch sử sửa xóa chỉ có các đơn test; danh sách đơn, sản phẩm, khách, phiếu kho không còn dòng test.
+
+**Hai điều vẫn không thử được, đã rõ vì sao.** Công tắc "Phân quyền xem dữ liệu" áp cho cả shop, bật là đổi quyền của nhân viên thật, và muốn thấy kết quả phải đăng nhập bằng tài khoản nhân viên (phiên rà soát không được nhập mật khẩu). Nút "Khởi tạo phân quyền mặc định" ghi đè bảng quyền của cả shop. CRM làm theo câu mô tả Nhanh ghi trên màn (`phan-quyen.md`, việc 5). Chưa thử đưa đơn test tới Thành công, vì Nhanh không cho xóa đơn Thành công.
+
+**Việc máy chủ của lượt này, đã ghi trong plan từng module:** Xóa đơn, lý do hủy, bỏ chặn phiếu trả (`don-hang.md` việc 9); giá vốn tự tính (`san-pham.md` việc 6, `kho-hang.md` việc 7); lọc sản phẩm theo trạng thái bán (`san-pham.md` việc 6).
+
+
+**Bật thử công tắc xem dữ liệu, 24/12, đã trả về như cũ.** Chủ shop cho phép và tự đăng nhập tài khoản [TEST]. Kết quả ở `docs/luong-nhanh/phan-quyen.md`, mục 5. Sau khi thử: 18 công tắc đều tắt, tài khoản [TEST] về nhóm Thủ kho với một quyền riêng như trước, dữ liệu test đã xóa. Sáu điểm dưới đây đã sửa vào plan Phân quyền (`phan-quyen.md`) ngày 24/12, chủ shop đồng ý ("Sửa luôn, khóa"); CRM còn làm 4 công tắc, khóa 14:
+
+1. Việc 5, "Bấm từng bước": Nhanh bấm công tắc là lưu ngay, không hỏi lại. Plan đã bỏ bước hỏi lại, theo Nhanh.
+2. Việc 5, Cài đặt nâng cao: bật một nhóm rồi Lưu là đủ giới hạn nhóm đó, không cần bật công tắc chính.
+3. Việc 5 và việc 7 mục 4, công tắc "nhân viên bán hàng chỉ thấy đơn gắn cho mình": chỉ áp cho tài khoản thuộc nhóm "Nhân viên bán hàng", lọc theo ô "Nhân viên bán hàng" của đơn. Cả hai công tắc đơn hàng đều chặn luôn trang chi tiết đơn của người khác và lọc cả số đếm trên tab.
+4. Việc 5, công tắc khách hàng: quyền "Xem toàn bộ khách hàng" miễn giới hạn này; khi bật, ô gợi ý khách chỉ hiện khách khi gõ từ 8 số điện thoại.
+5. Việc 5, công tắc "Báo cáo đơn hàng theo kênh bán": không thấy tác dụng trong cách đã thử. Chủ shop chốt 24/12: khóa.
+6. Việc 2 và việc 4: đổi nhóm của một người thì quyền riêng của người đó bị xóa, về quyền nhóm. Mục "Chưa rõ" dòng "Bật công tắc xem dữ liệu…" đổi thành đã thử.
