@@ -1,6 +1,6 @@
 # Plan module Live
 
-Trạng thái: **chủ shop sửa lại tối 23/12/2026: việc 3 và việc 4 phải viết lại trước khi dựng** (xem đoạn ngay dưới); **dựng sau khi module Đơn hàng nối xong API thật** (việc 9 của `don-hang.md`), vì Live dùng lại form đơn, ô tìm sản phẩm, hộp hủy đơn. Nội dung và nguồn từng mục: `docs/luong-nhanh/live.md`. Giao diện: `DESIGN.md`.
+Trạng thái: **KHÓA (chủ shop 24/12/2026: Live chưa làm, mục Live trên menu để khóa).** Phần dưới giữ để tới lượt thì dùng. **Chủ shop sửa lại tối 23/12/2026: việc 3 và việc 4 phải viết lại trước khi dựng** (xem đoạn ngay dưới); **dựng sau khi module Đơn hàng nối xong API thật** (việc 9 của `don-hang.md`), vì Live dùng lại form đơn, ô tìm sản phẩm, hộp hủy đơn. Nội dung và nguồn từng mục: `docs/luong-nhanh/live.md`. Giao diện: `DESIGN.md`.
 
 **Chủ shop sửa tối 23/12/2026.** Thay cho phần trái với nó ở việc 3, việc 4 và mục "Chủ shop đã quyết":
 - Đơn nhân viên tạo từ bình luận ở trạng thái **Mới** như Nhanh, không phải đơn nháp.

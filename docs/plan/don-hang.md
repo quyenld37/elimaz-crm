@@ -64,18 +64,11 @@ Tên theo Nhanh. Cột "Của CRM" là khóa backend trả về.
 
 | Tình huống của máy chủ | Khi nào | Hiện trên màn | Tab |
 |---|---|---|---|
-| Đơn nháp | Đơn lưu dở do máy chủ sinh; đợt 1 không màn nào tạo ra | Mới | Xác nhận |
+| Trạng thái `draft` của máy chủ (đơn lưu dở) | CRM **không có trạng thái Nháp** (chủ shop 23/12, 24/12). Không màn nào tạo ra; đơn nhân viên tạo luôn là Mới. Nếu máy chủ còn sót đơn loại này thì hiện là Mới | Mới | Xác nhận |
 | Đang gửi hãng | Vài giây chờ SPX trả lời, hoặc chưa rõ kết quả | Trạng thái trước khi gửi (Đã xác nhận…), dòng nhỏ "Đang gửi hãng" hoặc "Chưa rõ hãng đã nhận" | Đang chuyển |
 | Đang yêu cầu hủy | Đã báo hãng hủy, chờ hãng trả lời | Trạng thái đang có (Chờ thu gom, Đang chuyển), dòng nhỏ "Đã báo hãng hủy" | Cần xử lý, tab con Cần xử lý |
 
-Bảng cũ, giữ để đối chiếu:
-
-| Tên | Khi nào | Tab |
-|---|---|---|
-| Nháp | Đơn lưu dở. Nhanh không có trạng thái này trong 18 trạng thái của đơn, và chủ shop đã nói đơn nhân viên tạo là Mới (23/12, mục Live). Ở đợt 1 không màn nào tạo ra đơn Nháp; dòng này chỉ để đơn nháp do máy chủ sinh, nếu có, không biến mất khỏi danh sách | Xác nhận |
-| ~~Chờ duyệt giảm giá~~ | **Bỏ** (chủ shop 23/12 tối: không bắt duyệt, không có trạng thái này; Nhanh không có). Máy chủ đang mặc định bắt duyệt khi giảm quá 10%: sửa ở việc 9 | |
-| Đang gửi hãng | Vài giây chờ SPX trả lời, hoặc chưa rõ kết quả | Đang chuyển |
-| Đang yêu cầu hủy | Đã báo hãng hủy, chờ hãng trả lời | Cần xử lý, tab con Cần xử lý |
+Bản trước còn hai tên "Nháp" và "Chờ duyệt giảm giá": **đã bỏ cả hai** (chủ shop 23/12 tối: đơn nhân viên tạo là Mới; không bắt duyệt giảm giá). Máy chủ đang mặc định bắt duyệt khi giảm quá 10%: sửa ở việc 9.
 
 ---
 
@@ -132,7 +125,7 @@ dài, giảm giá, chưa có địa chỉ, 0 đơn, hơn 1 trang.
 
 "Tạo phiếu trả hàng" ở trạng thái khác Thành công: hiện như Nhanh nhưng khóa, ghi "Chỉ tạo khi khách đã nhận hàng" (lý do ở việc 7).
 
-**Đơn chưa có địa chỉ** (chủ shop 23/12 tối, cùng luật ở `khach-hang.md`, việc 3): lúc mở đơn hoặc bấm Xác nhận, đơn chưa có địa chỉ thì lấy địa chỉ mặc định của khách điền vào; khách cũng chưa có địa chỉ thì Xác nhận và Gửi sang hãng báo "Đơn thiếu địa chỉ" và mở form sửa ngay ô địa chỉ. Đơn đã có địa chỉ thì giữ nguyên, sửa địa chỉ khách không đổi đơn. Việc máy chủ: việc 9.
+**Đơn chưa có địa chỉ** (chủ shop 23/12 tối, cùng luật ở `khach-hang.md`, việc 3): lúc mở đơn hoặc bấm Xác nhận, đơn chưa có địa chỉ thì lấy địa chỉ mặc định của khách điền vào; khách cũng chưa có địa chỉ thì Xác nhận và Gửi sang hãng báo "Đơn thiếu địa chỉ" và mở form sửa ngay ô địa chỉ. Đơn đã có địa chỉ thì giữ nguyên, sửa địa chỉ khách không đổi đơn. Lưu đơn Mới không bắt địa chỉ; khách gửi địa chỉ sau thì nhân viên thêm vào hồ sơ khách (module Khách hàng), mở lại đơn là đơn có địa chỉ. **Đã kiểm máy chủ 24/12:** cho tạo đơn Mới chưa có địa chỉ (chỉ bắt địa chỉ khi tạo thẳng đơn Đã xác nhận); bấm Xác nhận đơn thiếu địa chỉ thì từ chối với lỗi địa chỉ chưa đủ (`ErrAddressIncomplete`, `internal/modules/order/confirm.go`). Còn thiếu: tự lấy địa chỉ mặc định của khách (việc 9).
 
 **Copy đơn hàng: làm, ở mọi trạng thái** (mở khóa tối 23/12). Shop dùng nhiều: trong 50 phiếu xuất kho mới nhất ngày 23/12 có hơn 10 phiếu ghi "Copy từ đơn hàng …", và tháng 12 có 72 đơn thuộc hai nguồn "lên_lại_đơn". Bấm thì mở form Thêm đơn điền sẵn khách, sản phẩm, giá, chiết khấu của đơn gốc; ghi chú CSKH tự có dòng "Copy từ đơn hàng <ID>" như Nhanh; lưu thành đơn mới, đơn gốc không đổi.
 
@@ -448,7 +441,7 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 - **Sửa giá bán từng dòng:** máy chủ nhận giá mới, ghi lại ai đổi và đổi từ bao nhiêu. API hiện chưa có trường này, nên giá sửa trên màn mới chạy với dữ liệu giả.
 - Ô tìm sản phẩm: thêm ảnh và số còn bán được.
 - Ghi vào lịch trình lúc nhận đơn (mở tab Xác nhận); cho bỏ người phụ trách.
-- **Đơn chưa có địa chỉ:** lúc mở đơn hoặc Xác nhận thì lấy địa chỉ mặc định của khách; khách chưa có thì từ chối Xác nhận với lý do thiếu địa chỉ (việc 2). Phải kiểm trước: máy chủ có cho tạo đơn Mới chưa có địa chỉ không.
+- **Đơn chưa có địa chỉ:** lúc mở đơn hoặc Xác nhận thì lấy địa chỉ mặc định của khách; khách chưa có thì từ chối Xác nhận với lý do thiếu địa chỉ (việc 2). Đã kiểm 24/12: phần từ chối máy chủ có sẵn; **phần phải thêm** là điền địa chỉ mặc định của khách vào đơn chưa có địa chỉ lúc mở đơn và lúc Xác nhận, cùng một chỗ cho cả Gửi sang hãng.
 - **Bỏ duyệt giảm giá** (chủ shop 23/12 tối): đơn giảm bao nhiêu cũng không vào "Chờ duyệt giảm giá". Máy chủ đang có ngưỡng mặc định 10% (`discount_approval_threshold_bp`); đặt để không bao giờ chặn và không trả lý do chờ `discount_approval` nữa. Vùng đơn: test trước, reviewer ĐẠT.
 - **Cho bán âm** (chủ shop 23/12 tối: "Cho bán âm", giống cài đặt Nhanh của shop đang tắt "Chặn bán âm"). Máy chủ đang chặn ở ba bước của một đơn: lúc giữ hàng (`inventory.Reserve` chỉ giữ khi có thể bán ≥ số đặt, thiếu thì trả `out_of_stock`); lúc hãng lấy hàng (`StartTransit` giữ luật hàng đang giao không vượt tồn); lúc giao xong (`Consume` chỉ trừ khi tồn ≥ số giao, và bảng số dư có ràng buộc `on_hand >= 0`, migration 0115). Trên Nhanh cả hai đều cho: có mẫu đang Tồn trong kho −2, Có thể bán −3. Phạm vi là đơn nhân viên lên trong CRM (form đơn, hộp chat, khách hàng). Đơn từ website, chốt live, flash sale và phiếu xuất kho tay **vẫn chặn như cũ** cho tới khi chủ shop nói khác. Vùng tồn kho: yêu cầu có ca, test trước (hai người cùng bán món cuối, kiểm kho khi đang âm, hàng về làm số dương lại), reviewer ĐẠT.
 - **Mở lại đơn đã hủy:** backend hiện không cho. Thêm đường từ đã hủy về Đã xác nhận: giữ hàng lại, kiểm mã giảm giá lại, ghi lịch sử, chặn đơn từng gửi hãng. Test gồm hai người bấm cùng lúc và đơn vừa hết hàng.

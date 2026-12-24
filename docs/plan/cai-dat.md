@@ -201,6 +201,13 @@ Phòng ban (Nhanh có 7), Cài đặt nhãn, Zalo gửi tin mẫu, Email, SMS, T
 
 Cài đặt riêng của Hộp chat, Live, CTV nằm trong plan của từng module đó.
 
+## Cửa hàng (kho) khai báo ở đâu (chủ shop hỏi 24/12)
+
+- **Trên Nhanh** (xem 24/12): shop có đúng một cửa hàng tên "Elimaz". Ô lọc Cửa hàng ở Tổng quan, Đơn hàng, Sản phẩm, Báo cáo chỉ có một lựa chọn này. Trong menu Cài đặt không có màn danh sách cửa hàng; mục Chi nhánh đang trống, 0 dòng. Chỗ tạo cửa hàng trên Nhanh chưa tìm thấy trong trang quản trị (đã mở Cài đặt chung, Chi nhánh).
+- **Trên CRM:** máy chủ tự tạo một kho "Kho chính" lúc cài đặt và có API xem danh sách kho (`listWarehouses`). **Chưa có API và chưa có màn để tạo, đổi tên, đóng kho.** Plan trước đây chưa ghi mục này.
+- **Làm:** mọi ô lọc Cửa hàng, ô Kho hàng trên các màn hiện và chọn sẵn kho duy nhất; có kho thứ hai thì tự thành danh sách chọn.
+- **Khóa:** Cài đặt → Cửa hàng (thêm, đổi tên, đóng kho). Lý do: shop chỉ có một cửa hàng, cả trên Nhanh. Mở khi shop cần kho thứ hai hoặc muốn đổi tên kho; lúc đó phải thêm API ở máy chủ.
+
 ## Chưa rõ
 
 | Điều chưa rõ | Tạm làm |

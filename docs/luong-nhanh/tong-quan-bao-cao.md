@@ -95,3 +95,31 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
 - Tab Nhân viên: cùng bộ lọc, cùng 8 cột; cột đầu là Nhân viên; ba dòng đầu Tổng, Trung bình, %.
 - Tab Kênh bán: cùng bộ lọc, cùng 8 cột; cột đầu là Kênh bán, mỗi dòng một nguồn đơn; có dòng Tổng; có thêm nút Cột.
 - Có nút Xuất dữ liệu. Tab Kho hàng chưa mở.
+
+## Xem tiếp 24/12/2026, lần hai (chỉ xem), theo lời chủ shop "rà kỹ"
+
+**Tổng quan.**
+
+- Ô Cửa hàng: tích chọn nhiều; shop có một lựa chọn "Elimaz".
+- Ô số ngày của biểu đồ, 5 lựa chọn: 7 ngày, 14 ngày, 30 ngày, Tháng trước, Tháng này.
+- Khối Đơn hàng, ô kỳ có đúng 6 lựa chọn: Hôm nay, Hôm qua, 2 ngày, 3 ngày, 5 ngày, 7 ngày (đoạn trên ghi "còn nữa" là sai).
+- Link của từng số trong khối Đơn hàng (đọc `href`, rồi mở danh sách đơn xem ô Trạng thái): Đang đóng gói = Đang đóng gói, Đã đóng gói, Đổi kho hàng (`statuses` 42, 40, 73); Đang chuyển = Chờ thu gom, Đang chuyển (43, 59); Đơn hoàn hủy = Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn (63, 64, 58, 71, 74, 72). Cả ba link đều lọc ngày tạo theo kỳ và 4 loại đơn (`type` 1, 3, 17, 20).
+- Ô "Đơn mới / Chờ xử lý" và "Trả hàng hoàn tiền" trống ở cả 6 kỳ lúc 09:30, không có link, nên chưa đọc được nhóm trạng thái.
+- Sản phẩm bán chạy, ô Top: Top 10, Top 30, Top 50.
+- **Doanh thu trừ đơn hủy:** kỳ Hôm qua (23/12) Tổng quan ghi 98 đơn; danh sách đơn lọc ngày tạo 23/12 có 104 đơn, trong đó 6 đơn Khách hủy, Hệ thống hủy, HVC hủy. 104 − 6 = 98.
+
+**Báo cáo Đơn hàng → Theo trạng thái.**
+
+- Chế độ "Xem chi tiết các trạng thái", 18 cột: Mới, Chờ xác nhận, Đang xác nhận, Đã xác nhận, Hết hàng, Đổi kho hàng, Đang đóng gói, Đã đóng gói, Chờ thu gom, Đang chuyển, Thành công, Thất bại, Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn.
+- Tab Kho hàng: cột Kho hàng, Tổng Đơn, rồi các cột trạng thái; dòng Tổng và một dòng cho kho "Elimaz".
+- Mục "Chú ý" cuối trang, chép nguyên ý:
+  - Báo cáo chỉ tính đơn hàng loại Chuyển hàng tận nhà và Đặt trước, không tính đơn mua tại quầy và đơn trả.
+  - Doanh thu = Tổng (đã trừ chiết khấu) − (Khách hủy + Hệ thống hủy + HVC hủy đơn + Đang hoàn + Đã hoàn).
+  - Xác nhận (rút gọn) = Mới + Chờ xác nhận + Đang xác nhận.
+  - Đóng gói (rút gọn) = Đã xác nhận + Đang đóng gói + Đã đóng gói + Đổi kho hàng.
+  - Đang chuyển (rút gọn) = Chờ thu gom + Đang chuyển.
+  - Hủy (rút gọn) = Hết hàng + Khách hủy + Hệ thống hủy + HVC hủy đơn.
+  - Chuyển hoàn (rút gọn) = Đang hoàn + Xác nhận hoàn + Đã hoàn.
+  - Số đang chuyển ở báo cáo này không khớp số đang chuyển ở danh sách, vì đơn Đang hoàn và Xác nhận hoàn được xếp vào cột Chuyển hoàn để đánh giá tỷ lệ hoàn hủy.
+
+**Cửa hàng.** Menu Cài đặt có 14 mục: Nhân viên, Cài đặt chung, Bán hàng và XNK, Đơn hàng và vận chuyển, Cài đặt nhãn, Mẫu in, Gửi Zalo, Gửi email, Gửi SMS, Thanh toán, Chi nhánh, Đại lý, Hạn sử dụng, Business Tools. Không có mục danh sách cửa hàng. Chi nhánh: bảng ID, Mã, Tên, Người tạo, Ngày tạo, 0 dòng. Chỗ tạo cửa hàng chưa tìm thấy.

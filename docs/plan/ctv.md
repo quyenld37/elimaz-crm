@@ -1,6 +1,6 @@
 # Plan module CTV (cộng tác viên)
 
-Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt plan 24/12/2026; để sau, làm luồng chính trước.** Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Đợt 2:** chưa làm, mục trên menu để khóa cho tới khi xong 7 module chính (`tong.md`).
+Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt plan 24/12/2026 và nói "CTV là làm luôn".** Làm luồng chính của CTV trước, phần phụ khóa. Chưa code giao diện mới. Giao diện: `DESIGN.md`. **Thứ tự:** làm luôn, xếp sau các module ưu tiên và sau Hộp chat theo `tong.md`. Chương trình CTV vẫn để **Tắt** tới khi chủ shop tự bật.
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
 **Chủ shop 23/12 (đêm):** làm đúng đề bài; **luồng chính trước, chạy được và vận hành thật được, không cần quá phức tạp.** Luồng chính là dòng Mục tiêu ngay dưới: đăng ký → duyệt, có mã và link → đơn web qua mã, link → hoa hồng tự tính → chi theo kỳ. Phiên làm CTV rà lại từng việc: việc nào máy chủ bắt buộc phải có thì mới chạy được một kỳ chi thì giữ, phần còn lại hiện khóa; Báo cáo CTV (việc 7) là phần phụ, khóa trước.
@@ -46,7 +46,7 @@ Phần A, dữ liệu giả:
 - [ ] 4. Sổ hoa hồng và mục Cần xem
 - [ ] 5. Kỳ chi
 - [ ] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
-- [ ] 7. Báo cáo CTV
+- [ ] 7. Báo cáo CTV (khóa, để sau: phần phụ, chủ shop 23/12)
 - [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 → gửi chủ shop chốt
 
 Phần B:
@@ -54,7 +54,18 @@ Phần B:
 - [ ] 9. Nối API thật, chạy một kỳ thử
 - [ ] 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test (không phải màn hình; làm trước khi chạy kỳ thử)
 
-**Khóa, để sau:** chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
+**Khóa, để sau:** Báo cáo CTV (việc 7); chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
+
+## Vướng với Tiền COD đang khóa (rà 24/12, cần chủ shop chọn)
+
+Hoa hồng chỉ chuyển sang "Được duyệt" khi hết 14 ngày **và tiền thu hộ của đơn đã về shop**. Máy chủ biết tiền đã về nhờ sổ đối soát COD (`queries/affiliate/orders.sql`, cột `cod_settled`; cài đặt `RequireCODSettled`, mặc định bật). Module Tiền COD đang khóa hết, nên không ai ghi tiền về: **mọi đơn thu hộ sẽ nằm mãi ở "Chờ duyệt", kỳ chi không có khoản nào.** Đơn đã chuyển khoản trước thì không vướng.
+
+| Cách | Được | Mất, rủi ro | Tốn |
+|---|---|---|---|
+| **A. Tắt ô "cần tiền thu hộ đã về"** ở Cài đặt CTV (ô này có sẵn) | CTV chạy được ngay, không đụng Tiền COD | Có thể trả hoa hồng cho đơn mà hãng chưa chuyển tiền về; shop tự đối chiếu với hãng ở ngoài | Không tốn code |
+| B. Mở phần ghi tiền hãng chuyển về của Tiền COD | Đúng thiết kế gốc | Phải làm thêm một phần của module đang khóa | Thêm màn và thời gian |
+
+Tạm ghi theo A cho tới khi chủ shop chọn; chọn B thì mở việc tương ứng ở `tien-cod.md`.
 
 ## Menu
 
@@ -297,4 +308,4 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 |---|---|
 | Kế toán có cần CRM in chứng từ khấu trừ thuế không | Khóa; kế toán làm ở phần mềm của họ, lấy số từ trang Bảng kê thuế của tệp xuất |
 | Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | Giữ họ tên, mã số thuế, lịch sử chi; hỏi kế toán |
-| Khi nào mở module này | Sau khi Đơn hàng, Sản phẩm, Kho, Khách hàng chạy thật |
+| Khi nào mở module này | **Chủ shop 24/12: làm luôn.** Dựng và nối API theo thứ tự ở `tong.md`; chương trình vẫn Tắt tới khi chủ shop bật |

@@ -6,7 +6,9 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 **Phạm vi luồng chính** (chủ shop chốt 20/12): bảng theo kênh bán, biểu đồ doanh thu, đơn mới nhất, số đơn đang chờ. Phần còn lại vẫn hiện, có ổ khóa.
 
-**Rà lại sáng 24/12, sau khi chủ shop duyệt.** Mở lại màn Tổng quan của Nhanh và cuộn hết trang (lần xem tối 23/12 mới thấy nửa trên). Màn có 8 khối: Tổng quan (bảng Kênh bán), Doanh thu theo thời gian, Đơn hàng, Số dư, Sản phẩm bán chạy, Tồn kho, Đơn mới, Danh sách thông báo. Plan thiếu ba khối và ghi sai hai chỗ; đã sửa ở dưới theo lời chủ shop 23/12 "làm mới lại giống Nhanh, thể hiện được các con số": Sản phẩm bán chạy và Tồn kho làm, Số dư khóa (đều 0, là ví của Zalo và sàn), khối Đơn hàng làm vì dòng "Ngoại sàn" có số thật. Chủ shop muốn khóa khối nào thì nói lại.
+**Rà lại sáng 24/12, sau khi chủ shop duyệt.** Mở lại màn Tổng quan của Nhanh và cuộn hết trang (lần xem tối 23/12 mới thấy nửa trên). Màn có 8 khối: Tổng quan (bảng Kênh bán), Doanh thu theo thời gian, Đơn hàng, Số dư, Sản phẩm bán chạy, Tồn kho, Đơn mới, Danh sách thông báo. Plan thiếu ba khối và ghi sai hai chỗ; đã sửa ở dưới theo lời chủ shop 23/12 "làm mới lại giống Nhanh, thể hiện được các con số": Sản phẩm bán chạy và Tồn kho làm, Số dư ẩn hẳn (đều 0, là ví của Zalo và sàn), khối Đơn hàng làm vì dòng "Ngoại sàn" có số thật.
+
+**Chủ shop trả lời 24/12 (sáng):** khối Đơn hàng đưa vào làm; khối Số dư **ẩn đi**; Đơn mới không cần đúng 5 dòng, miễn đẹp, trực quan, có giá trị; doanh thu tính giống Nhanh; "trực quan, có value, bố trí đẹp thì làm, đừng cái gì cũng nhét vào Tổng quan". Vì vậy Tổng quan **chỉ có các khối của Nhanh** (trừ Số dư), không thêm khối mới. Đã mở lại Nhanh lần nữa để chép đủ các ô chọn và nhóm trạng thái; kết quả ở việc 1 đến 3.
 
 ## Tiến độ
 
@@ -29,14 +31,14 @@ Phần B:
 | Bảng Kênh bán: Số lượng SP trung bình, % doanh thu | Làm | Cột có trên Nhanh; máy chủ thiếu số SP (việc 5) |
 | Ads | Khóa | Chưa nối quảng cáo |
 | Biểu đồ: đường tổng, đường từng kênh, cột từng kênh, cột so kỳ trước | Làm | Việc 2 |
-| Khối Đơn hàng: bảng theo gian hàng, 5 cột trạng thái | Làm dòng "Ngoại sàn"; dòng gian hàng sàn khóa | Việc 3. Sáng 24/12 dòng Ngoại sàn có số thật (76, 127, 10 đơn) |
-| Khối Số dư: Zalo OA, Ví doanh thu, Ví Ads, bảng theo gian hàng | Khóa | Đều 0, "Chưa có dữ liệu" |
+| Khối Đơn hàng: bảng theo gian hàng, 5 cột trạng thái | Làm (chủ shop 24/12) | Việc 3. "Ngoại sàn" là đơn không qua sàn (Shopee, TikTok, Lazada, Tiki): đơn Facebook, website, nhân viên tạo. Shop không bán trên sàn nên mọi đơn đều là ngoại sàn |
+| Khối Số dư: Zalo OA, Ví doanh thu, Ví Ads, bảng theo gian hàng | **Ẩn** (chủ shop 24/12) | Đều 0, "Chưa có dữ liệu"; không vẽ khối này |
 | Khối Sản phẩm bán chạy | Làm | Việc 3 |
 | Khối Tồn kho: ba số | Làm | Việc 3 |
 | Đơn mới | Làm | Việc 3 |
 | Danh sách thông báo | Khóa | Để sau (20/12) |
 
-Không mục nào bị bỏ.
+Chỉ khối Số dư không hiện (chủ shop 24/12: ẩn đi). Các mục khác không bỏ.
 
 ---
 
@@ -45,7 +47,7 @@ Không mục nào bị bỏ.
 **Mở từ đâu:** menu trái "Tổng quan"; cũng là màn đầu tiên sau khi đăng nhập.
 
 **Hiện gì:**
-- Trên cùng: chọn Cửa hàng, chọn kỳ. Kỳ có 9 lựa chọn như Nhanh (xem sáng 24/12): Hôm qua, Hôm nay, 7 ngày; Tuần trước, Tuần này, 14 ngày; Tháng trước, Tháng này, 30 ngày. Mặc định Hôm nay.
+- Trên cùng: ô Cửa hàng, ô kỳ, nút Cột. **Ô Cửa hàng** trên Nhanh ghi "Tất cả cửa hàng", tích chọn được nhiều; shop có đúng một cửa hàng "Elimaz". CRM hiện ô này với danh sách kho của máy chủ (hiện có một kho), để trống là tất cả. Cửa hàng khai báo ở đâu: `cai-dat.md`, mục "Cửa hàng (kho)". Kỳ có 9 lựa chọn như Nhanh (xem sáng 24/12): Hôm qua, Hôm nay, 7 ngày; Tuần trước, Tuần này, 14 ngày; Tháng trước, Tháng này, 30 ngày. Mặc định Hôm nay.
 - Bảng, đúng như Nhanh (xem lại tối 23/12): Kênh bán; Doanh thu (% so kỳ trước, số tiền, tỷ trọng %); Số đơn (% so kỳ trước, số đơn, tỷ trọng %); GTTB (% so kỳ trước, số tiền); Ads (khóa); Lợi nhuận (% so kỳ trước, số tiền); **%DT = Lợi nhuận chia Doanh thu** (đã đối chiếu số trên Nhanh; bản trước ghi "% doanh thu" là chưa đúng nghĩa). Cột SL SP trung bình không thấy ở màn mặc định của Nhanh, để trong nút Cột. Mỗi số kèm mũi tên và % so kỳ trước: tăng xanh lá, giảm đỏ, chưa có kỳ trước thì "—".
 - Dòng đầu là Tổng, chữ to nhất màn. Các dòng sau là từng kênh; dòng Đơn hàng mở ra Admin, Facebook, API như Nhanh.
 - Lợi nhuận kèm dòng nhỏ "n dòng chưa có giá vốn" nếu có. Không dòng nào có giá vốn thì ghi "Chưa có giá vốn", không ghi 0đ.
@@ -63,7 +65,7 @@ Không mục nào bị bỏ.
 
 **Mở từ đâu:** ngay dưới bảng Kênh bán.
 
-**Hiện gì:** 4 cách xem như Nhanh, chọn ở nút bánh răng: Biểu đồ đường: Tổng doanh thu; Biểu đồ đường: Từng kênh bán; Biểu đồ cột: Từng kênh bán (mặc định); Biểu đồ cột: Từng kênh bán, so sánh kỳ trước. Mặc định 14 ngày; các lựa chọn khác của ô số ngày chưa mở được, xem trước khi dựng. Có chú thích màu, bấm vào một ngày hiện số của ngày đó. Cột hôm nay màu chính, theo `DESIGN.md`.
+**Hiện gì:** 4 cách xem như Nhanh, chọn ở nút bánh răng: Biểu đồ đường: Tổng doanh thu; Biểu đồ đường: Từng kênh bán; Biểu đồ cột: Từng kênh bán (mặc định); Biểu đồ cột: Từng kênh bán, so sánh kỳ trước. Ô số ngày có 5 lựa chọn (xem 24/12): 7 ngày, 14 ngày (mặc định), 30 ngày, Tháng trước, Tháng này. Có chú thích màu, bấm vào một ngày hiện số của ngày đó. Cột hôm nay màu chính, theo `DESIGN.md`.
 
 **Bấm từng bước:** đổi cách xem → biểu đồ đổi; bấm một ngày → hiện số, có link xem đơn ngày đó.
 
@@ -75,17 +77,30 @@ Không mục nào bị bỏ.
 
 ## Việc 3. Khối Đơn hàng, Đơn mới, Sản phẩm bán chạy, Tồn kho
 
-**Mở từ đâu:** cột phải trên máy tính; trên điện thoại nằm trên cùng, vì đây là việc cần làm ngay.
+**Mở từ đâu:** như Nhanh: Đơn mới ở cột phải; khối Đơn hàng, Sản phẩm bán chạy, Tồn kho nối tiếp dưới biểu đồ ở cột trái. Trên điện thoại khối Đơn hàng và Đơn mới đứng trên cùng, vì đây là việc cần làm ngay.
 
 **Hiện gì:**
-- **Khối Đơn hàng,** như Nhanh: ô chọn kỳ (Hôm nay, Hôm qua, 2 ngày mặc định, 3 ngày, 5 ngày, 7 ngày; các lựa chọn dài hơn chưa cuộn xem) và 5 số: Đơn mới / Chờ xử lý, Đang đóng gói, Đang chuyển, Đơn hoàn hủy, Trả hàng hoàn tiền. Mỗi số là số đơn **tạo trong kỳ** đang ở nhóm trạng thái đó; bấm số ra danh sách đơn đã lọc sẵn ngày tạo và nhóm trạng thái (đã bấm thử số Đang đóng gói trên Nhanh: danh sách lọc theo ngày tạo của kỳ và ba trạng thái). Nhóm trạng thái của bốn số còn lại chưa bấm xem: bấm từng số trên Nhanh và chép đúng trước khi dựng. Trên Nhanh đây là bảng mỗi gian hàng một dòng; shop chỉ có dòng "Ngoại sàn", CRM hiện dòng này, các gian hàng sàn khóa. Bản trước ghi ba ô Xác nhận, In & đóng gói, Cần xử lý là tự đặt, không phải của Nhanh.
-- **Đơn mới:** 5 đơn mới nhất như Nhanh: biểu tượng nguồn, khách, giờ, tiền, nhãn trạng thái.
-- **Sản phẩm bán chạy,** như Nhanh: ô chọn kỳ (Hôm nay, 7 ngày mặc định, Tuần này, 14 ngày, Tháng này, 30 ngày), ô Top 10 (các lựa chọn khác chưa mở được); bảng #, Tên sản phẩm (mã, tên, màu, size), SL bán, SL trả (chữ đỏ), Doanh thu. Bấm dòng → chi tiết sản phẩm.
+- **Khối Đơn hàng,** như Nhanh (xem lại 24/12, đã mở từng số):
+  - Ô chọn kỳ có đúng 6 lựa chọn: Hôm nay, Hôm qua, 2 ngày (mặc định), 3 ngày, 5 ngày, 7 ngày.
+  - 5 số. Mỗi số là số đơn **tạo trong kỳ** đang ở một nhóm trạng thái; bấm số ra danh sách đơn đã lọc sẵn ngày tạo của kỳ và đúng nhóm đó:
+
+    | Số | Gồm các trạng thái |
+    |---|---|
+    | Đang đóng gói | Đang đóng gói, Đã đóng gói, Đổi kho hàng |
+    | Đang chuyển | Chờ thu gom, Đang chuyển |
+    | Đơn hoàn hủy | Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn |
+    | Đơn mới / Chờ xử lý | **Chưa đọc được.** Ô này trống ở cả 6 kỳ lúc 09:30 (lúc 08:40 có số, sau đó nhân viên xử lý hết), mà ô trống thì không có link để xem nhóm. Đọc lại lúc ô có số, trước khi dựng |
+    | Trả hàng hoàn tiền | **Chưa đọc được**, ô trống ở cả 6 kỳ. Đọc lại trước khi dựng |
+
+  - Danh sách mở ra còn lọc sẵn 4 loại đơn (ô Loại ghi "(4) Giao hàng t…", chưa mở xem đủ 4 tên).
+  - Trên Nhanh đây là bảng mỗi gian hàng một dòng. Shop chỉ có một dòng "Ngoại sàn" (đơn không qua sàn). CRM chưa nối sàn nào nên hiện 5 số thành một hàng, không cần cột Gian hàng; khi nối sàn thì thêm dòng. Bản trước ghi ba ô Xác nhận, In & đóng gói, Cần xử lý là tự đặt, không phải của Nhanh.
+- **Đơn mới:** các đơn mới nhất: biểu tượng nguồn, khách, giờ, tiền, nhãn trạng thái. Nhanh hiện 5 đơn; CRM không cố định 5 (chủ shop 24/12), hiện vừa chiều cao khối, khoảng 5 đến 8 đơn, cuối khối có link "Xem tất cả đơn".
+- **Sản phẩm bán chạy,** như Nhanh: ô chọn kỳ (Hôm nay, 7 ngày mặc định, Tuần này, 14 ngày, Tháng này, 30 ngày), ô Top 10, Top 30, Top 50 (mặc định Top 10); bảng #, Tên sản phẩm (mã, tên, màu, size), SL bán, SL trả (chữ đỏ), Doanh thu. Bấm dòng → chi tiết sản phẩm.
 - **Tồn kho,** ba số như Nhanh: Số lượng tồn, Giá trị tồn theo giá vốn, Giá trị tồn theo giá bán. Người thiếu quyền xem giá nhập thì ẩn ô giá vốn.
-- **Số dư** (Zalo OA, Ví doanh thu, Ví Ads): khóa.
+- **Số dư:** không hiện (chủ shop 24/12).
 - **Danh sách thông báo:** khóa.
 
-**Bấm từng bước:** bấm ô → màn Đơn hàng đúng tab đó. Bấm đơn → mở chi tiết đơn ngay trên Tổng quan.
+**Bấm từng bước:** bấm một số → danh sách đơn đã lọc đúng kỳ và nhóm trạng thái đó. Bấm đơn → mở chi tiết đơn ngay trên Tổng quan.
 
 **Khóa gì:** thông báo. **Khi lỗi:** như việc 1.
 
@@ -98,7 +113,7 @@ Dữ liệu giả, ở 1512, 768 và 375: đổi 3 kỳ, 4 kiểu biểu đồ, 
 ## Việc 5. Nối API thật
 
 - **Theo từng kênh, thêm:** lợi nhuận, số sản phẩm, số kỳ trước, số theo từng ngày. Hiện máy chủ chỉ có số đơn và tiền hàng theo kênh.
-- **"Doanh thu" ở đây là đơn tạo trong kỳ** (xem Chưa rõ); máy chủ có sẵn số đơn đã lên chưa hủy.
+- **"Doanh thu" ở đây là đơn tạo trong kỳ, đã trừ đơn hủy,** như Nhanh (xem Chưa rõ); máy chủ có sẵn số đơn đã lên chưa hủy.
 - **Khối Đơn hàng:** đếm đơn theo ngày tạo và nhóm trạng thái. **Khối Tồn kho:** tổng số lượng tồn, giá trị theo giá vốn, theo giá bán. **Sản phẩm bán chạy:** kiểm SL bán, SL trả tính trên đơn nào so với Nhanh.
 - Lợi nhuận = tiền hàng sau giảm trừ **giá vốn hiện tại**, chưa trừ phí ship và chi phí khác. Sửa giá vốn thì số cũ đổi theo. Đơn ở Tổng quan phần lớn chưa xuất kho nên chưa có giá vốn lúc xuất; Nhanh lấy giá vốn nào cho các đơn này thì chưa rõ, so số lúc nối API.
 - Vùng tiền: viết test trước, agent `reviewer` ĐẠT rồi mới commit.
@@ -107,5 +122,5 @@ Dữ liệu giả, ở 1512, 768 và 375: đổi 3 kỳ, 4 kiểu biểu đồ, 
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Doanh thu ở Tổng quan của Nhanh tính trên đơn vừa lên hay đơn thành công | **Đã xem Nhanh sáng 24/12:** tính trên đơn tạo trong kỳ. Lúc 08:40, kỳ Hôm nay đã ghi 11 đơn kèm doanh thu, trong khi các đơn đó vừa tạo sáng nay, đang Mới hoặc Đã xác nhận, chưa đơn nào giao. Còn chưa rõ: có trừ đơn hủy không; so số lúc nối API |
-| Yêu cầu 16/12 (việc cần làm, mục tiêu ngày, so theo giờ, khách sinh nhật) có giữ không, vì bản 20/12 chỉ còn các khối của Nhanh | **Chủ shop 23/12:** không giữ. Làm mới giống Nhanh, thể hiện được các con số và linh hoạt hơn Nhanh. **"Linh hoạt hơn" trong plan này gồm** (đều là cách bấm, không đổi con số): bấm một kênh ra danh sách đơn của kênh và kỳ đó; bấm một ngày trên biểu đồ ra số và đơn của ngày đó; bấm đơn mới mở chi tiết ngay trên Tổng quan; nút Cột để ẩn, hiện cột; trên điện thoại khối Đơn hàng và Đơn mới đứng trên cùng. Chưa có: chọn khoảng ngày bất kỳ (Nhanh cũng không có ở Tổng quan; dùng ở Báo cáo) |
+| Doanh thu ở Tổng quan của Nhanh tính trên đơn vừa lên hay đơn thành công | **Đã xem Nhanh 24/12:** tính trên **đơn tạo trong kỳ, trừ đơn hủy.** Kỳ Hôm nay lúc 08:40 đã có đơn và doanh thu dù chưa đơn nào giao. Kỳ Hôm qua (23/12): danh sách đơn có 104 đơn tạo trong ngày, 6 đơn hủy (Khách hủy, Hệ thống hủy, HVC hủy), Tổng quan ghi 98 đơn. Chưa kiểm: đơn Đang hoàn, Đã hoàn có bị trừ không (báo cáo đơn theo trạng thái của Nhanh thì trừ, xem `bao-cao.md` việc 3); so số lúc nối API |
+| Yêu cầu 16/12 (việc cần làm, mục tiêu ngày, so theo giờ, khách sinh nhật) có giữ không, vì bản 20/12 chỉ còn các khối của Nhanh | **Chủ shop 23/12:** không giữ. Làm mới giống Nhanh, thể hiện được các con số và linh hoạt hơn Nhanh. **Chủ shop 24/12:** trực quan, có giá trị, bố trí đẹp thì làm, không nhét thêm thứ gì vào Tổng quan. **"Linh hoạt hơn" vì vậy chỉ gồm cách bấm trên các khối sẵn có của Nhanh,** không thêm khối, không thêm con số: bấm một kênh hay một số ra đúng danh sách đơn; bấm một ngày trên biểu đồ ra số của ngày đó; bấm đơn mới mở chi tiết tại chỗ; nút Cột để ẩn, hiện cột; trên điện thoại khối Đơn hàng và Đơn mới đứng trên cùng. Chưa có: chọn khoảng ngày bất kỳ (Nhanh cũng không có ở Tổng quan; dùng ở Báo cáo) |

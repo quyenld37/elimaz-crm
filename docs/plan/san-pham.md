@@ -166,7 +166,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 - **Giá vốn là số nhạy cảm:** hiện ai có quyền xem sản phẩm đều đọc được giá vốn. Chủ shop 23/12: giống Nhanh, tức người không có quyền "Xem giá nhập sản phẩm" thì máy chủ không trả giá nhập, giá vốn (không chỉ ẩn ở màn); đi cùng `phan-quyen.md`, việc 7.
 - **Trạng thái sản phẩm:** máy chủ đang có nháp, đang bán, ngừng bán; đổi thành bốn tên của Nhanh (Mới, Đang bán, Ngừng bán, Hết hàng), sản phẩm Mới lên đơn được (mục Chưa rõ).
 - **Danh mục:** số sản phẩm của từng danh mục và dòng tổng (việc 8).
-- **Thuộc tính:** máy chủ chưa gắn thuộc tính theo danh mục và chưa cho sửa, xóa thuộc tính hay giá trị (đã đọc migration 0120 ngày 24/12: bảng thuộc tính không có cột danh mục, chỉ có quyền thêm). Gõ sai tên màu thì hiện chưa sửa lại được: cần thêm API sửa tên giá trị trước khi dùng thật.
+- **Thuộc tính:** máy chủ chưa gắn thuộc tính theo danh mục và chưa cho sửa, xóa thuộc tính hay giá trị (đã đọc migration 0120 ngày 24/12: bảng thuộc tính không có cột danh mục, chỉ có quyền thêm). **Việc phải làm (chủ shop 24/12):** API sửa tên thuộc tính, sửa tên giá trị, xóa thuộc tính và giá trị chưa sản phẩm nào dùng; kèm migration cấp quyền sửa, xóa. Vùng database: test trước, reviewer ĐẠT.
 - **Tab XNK và biểu tượng lịch sử nhập xuất:** dùng API từng lần nhập xuất của `kho-hang.md`, việc 7.
 - Tồn, giá là vùng rủi ro: viết test trước, agent `reviewer` ĐẠT rồi mới commit. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
 
@@ -219,13 +219,13 @@ Mở khóa: không thêm được màu, size mới thì không tạo được s�
 
 **Hiện gì:** tab Thuộc tính, Nhóm thuộc tính (khóa). Cột ID, Tên, Giá trị (số lượng), Mã, Thứ tự. Bấm một thuộc tính → popup danh sách giá trị.
 
-**Bấm từng bước:** Thêm mới → Tên, Mã → Lưu. Mở thuộc tính → thêm giá trị.
+**Bấm từng bước:** Thêm mới → Tên, Mã → Lưu. Mở thuộc tính → thêm giá trị. **Sửa** (Nhanh có ở menu dòng; chủ shop 24/12: phải làm): đổi tên thuộc tính, đổi tên một giá trị → Lưu → tên mới hiện ở mọi sản phẩm đang dùng, để gõ sai tên màu thì sửa lại được. **Xóa** (Nhanh có ở menu dòng): xóa được thuộc tính hoặc giá trị chưa sản phẩm nào dùng; đang dùng thì chặn và nói đang dùng ở bao nhiêu sản phẩm. Nhanh xử lý ra sao khi xóa cái đang dùng thì chưa biết, vì không được bấm xóa trên Nhanh; chặn là cách không làm mất dữ liệu.
 
-**Khóa gì:** Sửa, Xóa (máy chủ chỉ cho thêm), ô Danh mục (máy chủ chưa gắn thuộc tính theo danh mục; để trống nghĩa là hiện ở mọi danh mục, đúng cách shop đang để trên Nhanh), Nhóm thuộc tính, Bắt buộc nhập, Tìm kiếm, Đơn vị, Mô tả, Thuộc tính cha, Nhập excel.
+**Khóa gì:** ô Danh mục (máy chủ chưa gắn thuộc tính theo danh mục; để trống nghĩa là hiện ở mọi danh mục, đúng cách shop đang để trên Nhanh), Nhóm thuộc tính, Bắt buộc nhập, Tìm kiếm, Đơn vị, Mô tả, Thuộc tính cha, Nhập excel.
 
 **Khi lỗi:** giá trị trùng → báo ngay dưới ô.
 
-**API và cách kiểm:** `listAttributes`, `createAttribute`, `addAttributeValue`. Thiếu: sửa, xóa. Kiểm: thuộc tính 87 giá trị như Màu sắc của shop.
+**API và cách kiểm:** `listAttributes`, `createAttribute`, `addAttributeValue`. Thiếu, phải làm ở việc 6: sửa tên thuộc tính, sửa tên giá trị, xóa khi chưa dùng. Trong lúc máy chủ chưa xong thì Sửa, Xóa hiện khóa. Kiểm: thuộc tính 87 giá trị như Màu sắc của shop.
 
 ## Việc 10 (khóa, để sau). Nhà cung cấp
 
