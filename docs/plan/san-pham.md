@@ -318,6 +318,6 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - **Sản phẩm chỉ có size:** đợt 1 form bắt chọn đủ Màu và Size, báo đỏ dưới ô; ca chỉ có size để sau (kỹ thuật: máy chủ bắt có màu).
 
 **Xem lại Nhanh ở bước 2 của module (chỉ xem), không cần chủ shop:**
-- Đường mở lịch sử nhập xuất từ danh sách sản phẩm: bấm Mã hay biểu tượng trên dòng. Hai bản ghi về Nhanh lệch nhau; thấy sao làm vậy.
+- Đường mở lịch sử nhập xuất từ danh sách sản phẩm: đã xem lại 24/12, bấm **Mã**; bấm Tên thì mở popup chi tiết. Khi chưa có màn Kho, CRM mở tab XNK của popup, lọc đúng dòng đó.
 
 **Còn chờ chủ shop:** không.
