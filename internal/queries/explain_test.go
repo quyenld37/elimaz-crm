@@ -1,6 +1,7 @@
 package queries_test
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -123,5 +124,28 @@ func extraPlanCases(t *testing.T, f *fixture) []struct {
 		// Ô tóm tắt cộng MỌI mã của một kho: kho chiếm gần hết bảng (kho A của fixture: 50.000/50.000 dòng) thì đọc
 		// tuần tự là kế hoạch đúng (QĐ-597-2, không ở đây); kho nhỏ trong bảng lớn phải đi index, không đọc cả bảng.
 		{"đếm tồn kho nhỏ", queries.BalanceCountsSQL(), []any{f.sellerA, uuid.Must(uuid.NewV7())}},
+	}
+}
+
+// Lịch sử mua của một khách ít đơn giữa 5.000 đơn của khách khác (plan khách hàng máy chủ, PR KH-3): đi theo index,
+// không đọc tuần tự bảng đơn, dòng đơn, lịch sử đơn.
+func TestPlanCustomerPurchases(t *testing.T) {
+	t.Parallel()
+	p := newPurchaseSeed(t)
+	p.seed.Bulk(5000, rand.New(rand.NewPCG(1, 2)), p.at.AddDate(0, -6, 0), p.at)
+	cust := p.customer()
+	p.exec(`UPDATE ord.orders SET customer_id = $1
+		WHERE id IN (SELECT id FROM ord.orders WHERE status = 'delivered' ORDER BY id LIMIT 20)`, cust)
+	p.exec("ANALYZE ord.orders")
+	page, count := queries.CustomerPurchasesSQL(cust, queries.PurchaseFilter{})
+	for name, q := range map[string]queries.BuiltSQL{"trang đầu": page, "tổng số dòng": count} {
+		scanned, _, err := testkit.SeqScanTables(t.Context(), p.staff.App, p.tenant,
+			[]string{"orders", "order_items", "order_status_history"}, q.SQL, q.Args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(scanned) > 0 {
+			t.Errorf("%s: Seq Scan %v", name, scanned)
+		}
 	}
 }
