@@ -1,5 +1,6 @@
-// Số liệu báo cáo giả cho dev:gia (đường /api/v1/gia/bao-cao/*, kiểu ở src/screens/reports/pendingApi.ts). Tất định: cùng
-// tham số ra cùng số; dòng Tổng luôn bằng tổng các dòng. Tên nhân viên, sản phẩm đều bịa (repo công khai).
+// Số liệu báo cáo giả cho dev:gia (đường /api/v1/gia/bao-cao/*, kiểu ở src/screens/reports/pendingApi.ts). Trạng thái và
+// Kênh bán tính từ chính các đơn của fakeDon.ts, nên số ở ô bằng số đơn mở ra. Các báo cáo khác tất định: cùng tham số ra
+// cùng số. Dòng Tổng luôn bằng tổng các dòng. Tên nhân viên, sản phẩm đều bịa (repo công khai).
 //
 // Để thử trạng thái: khoảng ngày kết thúc trước 2026 → không có số; bắt đầu đúng 01/01/2020 → lỗi; dài hơn 90 ngày →
 // máy chủ tính nền, vài giây sau mới xong.
@@ -9,12 +10,19 @@ import type {
   RevenueRow,
   SellerRow,
   SourceRow,
-  StatusCol,
   StatusRow,
   StockRow,
 } from "../src/screens/reports/pendingApi.ts";
-import { STATUS_COLS } from "../src/screens/reports/statusCols.ts";
+import {
+  DATE_BASES,
+  LOST_COLS,
+  NO_STAFF,
+  ORDER_CHANNEL_TEXT,
+  STATUS_COLS,
+  type StatusCol,
+} from "../src/shared/orderReport.ts";
 import type { FakeResult } from "./fakeApi.ts";
+import { inPeriod, PAGES, reportFacts, WAREHOUSE, type ReportFact } from "./fakeDon.ts";
 
 const LONG_DAYS = 90;
 const RUN_MS = 3000;
@@ -55,7 +63,21 @@ function add<T extends object>(rows: readonly T[], zero: T): T {
 }
 
 const cell = (orders: number, amount: number): Cell => ({ orders, amount });
-const sumCells = (cells: readonly Cell[]) => add(cells, cell(0, 0));
+/** Số đơn và tiền của một nhóm đơn giả. */
+const cellOf = (facts: readonly ReportFact[]) =>
+  cell(
+    facts.length,
+    facts.reduce((n, x) => n + x.amount, 0),
+  );
+
+/** Đơn của kỳ, theo mốc ngày và kho đang lọc. */
+function factsOf(q: Query): ReportFact[] {
+  const basis = DATE_BASES.find((b) => b === q.basis) ?? "created";
+  return reportFacts().filter(
+    (x) =>
+      inPeriod(x, basis, q.from ?? "", q.to ?? "") && (str(q.warehouseId) === "" || x.warehouseId === q.warehouseId),
+  );
+}
 
 function revenue(q: Query): PendingReports["revenue"] {
   const byDay = daysOf(q).map((key): RevenueRow => {
@@ -101,80 +123,74 @@ function revenue(q: Query): PendingReports["revenue"] {
   return { rows, total: add(rows, zero) };
 }
 
-const STAFF = ["Thu Hà", "Minh Anh", "Công Tằng Tôn Nữ Huyền Trân Ngọc Anh"];
-const SOURCES: readonly { channel: string; label: string; sources: readonly string[] }[] = [
-  { channel: "facebook", label: "Facebook", sources: ["ELIMAZ Fanpage", "ELIMAZ Sale cuối mùa, đồ công sở nữ"] },
-  { channel: "web", label: "Website", sources: ["elimaz.vn"] },
-  { channel: "manual", label: "Nhập tay", sources: ["Zalo", "Khách quen"] },
-];
-
 const dayText = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
-function statusRow(key: string, label: string, seed: string): StatusRow {
-  // Mọi ô theo seed; hai cột CRM chưa có (đổi kho, xác nhận hoàn) luôn 0.
-  const one = (col: StatusCol): Cell => {
-    const n =
-      col === "transfer" || col === "return_confirm" ? 0 : seeded(`${seed}${col}`, col === "delivered" ? 25 : 4);
-    return cell(n, n * 389_000);
-  };
-  return { key, label, cells: Object.fromEntries(STATUS_COLS.map((c) => [c, one(c)])) as Record<StatusCol, Cell> };
+/** Khóa và tên dòng của một đơn theo tab. */
+function statusKey(x: ReportFact, q: Query): [string, string] {
+  if (q.tab === "warehouse") return [x.warehouseId, WAREHOUSE.name];
+  if (q.tab === "staff") return x.careBy === "" ? [NO_STAFF, "Chưa gán"] : [x.careBy, x.careName];
+  if (q.tab === "channel") return [x.sourceId, x.sourceName];
+  const basis = DATE_BASES.find((b) => b === q.basis) ?? "created";
+  const day = x.days[basis];
+  return q.group === "month" ? [day.slice(0, 7), `${day.slice(5, 7)}/${day.slice(0, 4)}`] : [day, dayText(day)];
 }
 
-function status(q: Query): PendingReports["status"] {
-  const days = daysOf(q);
-  const seed = `st${q.from ?? ""}${q.to ?? ""}${q.basis ?? ""}`;
-  let rows: StatusRow[] = [];
-  if (days.length > 0) {
-    if (q.tab === "warehouse") rows = [statusRow("kho-1", "Kho chính", seed)];
-    else if (q.tab === "staff") rows = STAFF.map((s) => statusRow(s, s, `${seed}${s}`));
-    else if (q.tab === "channel") {
-      rows = SOURCES.flatMap((c) => c.sources).map((s) => statusRow(s, s, `${seed}${s}`));
-    } else rows = days.map((d) => statusRow(d, dayText(d), `${q.basis ?? ""}${d}`));
-  }
-  const cells = Object.fromEntries(STATUS_COLS.map((c) => [c, sumCells(rows.map((r) => r.cells[c]))])) as Record<
+function statusRow(key: string, label: string, facts: readonly ReportFact[]): StatusRow {
+  const cells = Object.fromEntries(STATUS_COLS.map((c) => [c, cellOf(facts.filter((x) => x.col === c))])) as Record<
     StatusCol,
     Cell
   >;
-  return { rows, total: { key: "total", label: "Tổng", cells } };
+  return { key, label, cells };
 }
 
-function sumSources(rows: readonly SourceRow[], channel: string, label: string): SourceRow {
+function status(q: Query): PendingReports["status"] {
+  const facts = factsOf(q);
+  const groups = new Map<string, { label: string; facts: ReportFact[] }>();
+  for (const x of facts) {
+    const [key, label] = statusKey(x, q);
+    const g = groups.get(key) ?? { label, facts: [] };
+    g.facts.push(x);
+    groups.set(key, g);
+  }
+  const rows = [...groups].map(([key, g]) => statusRow(key, g.label, g.facts));
+  rows.sort((a, b) =>
+    q.tab === "staff" || q.tab === "channel" ? a.label.localeCompare(b.label, "vi") : b.key.localeCompare(a.key),
+  );
+  return { rows, total: statusRow("total", "Tổng", facts) };
+}
+
+function sourceRow(channel: string, label: string, facts: readonly ReportFact[]): SourceRow {
+  const lost = facts.filter((x) => LOST_COLS.includes(x.col));
   return {
     channel,
     label,
-    created: sumCells(rows.map((r) => r.created)),
-    lost: sumCells(rows.map((r) => r.lost)),
-    net: sumCells(rows.map((r) => r.net)),
-    delivered: sumCells(rows.map((r) => r.delivered)),
+    created: cellOf(facts),
+    lost: cellOf(lost),
+    net: cellOf(facts.filter((x) => !LOST_COLS.includes(x.col))),
+    delivered: cellOf(facts.filter((x) => x.col === "delivered")),
   };
 }
 
 function sources(q: Query): PendingReports["sources"] {
-  const n = daysOf(q).length;
-  const children = SOURCES.flatMap((c) =>
-    n === 0 || (str(q.channel) !== "" && q.channel !== c.channel)
-      ? []
-      : c.sources.map((label): SourceRow => {
-          const made = n * (1 + seeded(`sm${label}${q.from ?? ""}`, 9));
-          const lost = Math.floor((made * seeded(`sl${label}`, 20)) / 100);
-          const done = Math.floor(((made - lost) * (50 + seeded(`sd${label}`, 45))) / 100);
-          const at = (k: number) => cell(k, k * 389_000);
-          return {
-            channel: c.channel,
-            sourceId: label,
-            label,
-            created: at(made),
-            lost: at(lost),
-            net: at(made - lost),
-            delivered: at(done),
-          };
-        }),
-  ).filter((r) => str(q.sourceId) === "" || r.sourceId === q.sourceId);
-  const channels = SOURCES.flatMap((c) => {
-    const own = children.filter((r) => r.channel === c.channel);
-    return own.length === 0 ? [] : [sumSources(own, c.channel, c.label)];
+  const facts = factsOf(q).filter(
+    (x) =>
+      (str(q.channel) === "" || x.channel === q.channel) &&
+      (str(q.sourceId) === "" || x.sourceId === q.sourceId) &&
+      (str(q.pageId) === "" || x.pageId === q.pageId),
+  );
+  const channels = [...new Set(facts.map((x) => x.channel))].sort();
+  const rows = channels.flatMap((channel) => {
+    const own = facts.filter((x) => x.channel === channel);
+    const ids = [...new Set(own.map((x) => x.sourceId))].sort();
+    return [
+      sourceRow(channel, ORDER_CHANNEL_TEXT[channel] ?? channel, own),
+      ...ids.map((sourceId): SourceRow => {
+        const mine = own.filter((x) => x.sourceId === sourceId);
+        return { ...sourceRow(channel, mine[0]?.sourceName ?? "", mine), sourceId };
+      }),
+    ];
   });
-  return { rows: [...channels, ...children], total: sumSources(channels, "", "Tổng") };
+  return { rows, total: sourceRow("", "Tổng", facts) };
 }
 
 const GOODS = [
@@ -338,6 +354,7 @@ export function baoCaoGia(method: string, url: URL, body: Record<string, unknown
     return runBody(id, now);
   }
   if (path.startsWith("runs/")) return runBody(path.slice("runs/".length), now);
+  if (path === "pages") return { status: 200, body: { items: PAGES } };
   const query = Object.fromEntries(url.searchParams);
   if (query.from === "2020-01-01") return { status: 500, body: { code: "internal", message: "Lỗi thử" } };
   if (isLong(query) && !done.has(keyOf(path, query))) {

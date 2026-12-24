@@ -3,7 +3,7 @@
 import type { ReportParams, ReportRun, RunInBackground } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
-import { STATUS_COLS, type StatusCol } from "./statusCols";
+import type { DateBasis, StatusCol } from "../../shared/orderReport";
 import { useReport, type RunApi } from "./useReport";
 
 export interface RevenueRow {
@@ -24,12 +24,11 @@ export interface RevenueReport {
 }
 
 export type StatusTab = "time" | "warehouse" | "staff" | "channel";
-export type DateBasis = "created" | "handed_over" | "delivered";
 export interface Cell {
   orders: number;
   amount: number;
 }
-export { STATUS_COLS, type StatusCol };
+export type { DateBasis, StatusCol };
 export interface StatusRow {
   key: string;
   label: string;
@@ -99,8 +98,8 @@ export interface StockReport {
 /** Tên báo cáo giả → dạng trả về và tham số (đều là chuỗi, "" được bỏ). */
 export interface PendingReports {
   revenue: RevenueReport; // from, to, warehouseId, group = day | month
-  status: StatusReport; // from, to, warehouseId, tab = StatusTab, basis = DateBasis
-  sources: SourceReport; // from, to, warehouseId, basis, channel, sourceId
+  status: StatusReport; // from, to, warehouseId, tab = StatusTab, basis = DateBasis, group = day | month (tab time)
+  sources: SourceReport; // from, to, warehouseId, basis, channel, sourceId, pageId
   sellers: SellersReport; // from, to, warehouseId, parent = 1, sort = sold | discount | revenue | profit
   stock: StockReport; // warehouseId, page, q
 }
@@ -132,6 +131,13 @@ const runApi: RunApi = {
     }
   },
 };
+
+export interface ReportPage {
+  id: string;
+  name: string;
+}
+/** Fanpage cho ô lọc của báo cáo Kênh bán. */
+export const listReportPages = () => unwrap(client.get<{ 200: { items: ReportPage[] } }>({ url: `${BASE}/pages` }));
 
 /** Số của một báo cáo, kèm trạng thái đang tải / lỗi / đang tính nền (useReport). Đưa thẳng vào ReportBody. */
 export function usePendingReport<K extends keyof PendingReports>(

@@ -1570,6 +1570,8 @@ export { NAV_GROUPS, allowedScreens, hasPermission, navSections } from "../app/n
 export type { NavGroup, NavSection, Screen } from "../app/nav";
 export { NavCount } from "../shell/NavCount"; // Số đếm cạnh mục menu: màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx.
 export type { NavCountProps } from "../shell/NavCount";
+export { orderReportLink, readOrderReport, statusColsText } from "./orderReport"; // Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái.
+export type { OrderReportFilter } from "./orderReport";
 ```
 
 ## `console/src/shared/khung` (màn hình, TypeScript)
@@ -1584,6 +1586,7 @@ export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, form
 export { ORDER_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";
 export { ColumnMenu } from "./ColumnMenu"; // Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu.
+export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
 export type { Columns } from "./useColumns";

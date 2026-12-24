@@ -1,6 +1,8 @@
 // Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
 // Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
+import { DATE_BASES, STATUS_COLS, type DateBasis, type StatusCol } from "../src/shared/orderReport.ts";
+
 type Obj = Record<string, unknown>;
 
 const HOUR = 3_600_000;
@@ -30,7 +32,14 @@ const PEOPLE = [
   ["Hoàng Mai", "0949001122", "15 Trần Phú", "Phường Nha Trang", "Khánh Hòa"],
 ] as const;
 const SOURCES = ["Facebook", "Website", "Zalo", "Khách quen"];
-const STAFF = ["Quyên", "Thu Hà", "Minh Anh"];
+/** Kênh bán của từng nguồn ở trên. */
+const SOURCE_CHANNELS = ["facebook", "web", "manual", "manual"];
+export const PAGES = [
+  { id: "trang-1", name: "ELIMAZ Fanpage" },
+  { id: "trang-2", name: "ELIMAZ Sale cuối mùa, đồ công sở nữ" },
+];
+export const WAREHOUSE = { id: "0195f3b2-0071-7000-8000-000000000000", code: "ELIMAZ", name: "ELIMAZ" };
+const STAFF = ["Quyên", "Thu Hà", "Minh Anh", "Công Tằng Tôn Nữ Huyền Trân Ngọc Anh"];
 const PROVINCES = ["TP Hồ Chí Minh", "Hà Nội", "Ninh Bình", "Huế", "Hưng Yên", "Đà Nẵng", "Khánh Hòa"];
 const WARDS: readonly string[][] = [
   ["Phường Sài Gòn", "Phường Long Bình", "Phường Bến Thành", "Phường Tân Định", "Phường Bình Thạnh", "Phường Gò Vấp"],
@@ -296,8 +305,9 @@ function buildRow(i: number, now: number): Row {
       : {}),
     customerId: p.id,
     createdAt: at,
-    channel: "manual",
-    warehouseId: id(0x71, 0),
+    channel: pick(SOURCE_CHANNELS, i % SOURCES.length),
+    ...(i % SOURCES.length === 0 ? { pageId: pick(PAGES, i % 8 === 0 ? 0 : 1).id } : {}),
+    warehouseId: WAREHOUSE.id,
     trafficSourceId: id(0x31, i % SOURCES.length),
     ...(care === undefined ? {} : { careBy: care }),
     createdBy: pick(STAFF_ROWS, i + 1),
@@ -459,6 +469,65 @@ const fold = (t: string) =>
 const inStep = (r: Row, step: string) =>
   step === "to_send" ? r.label === "confirmed" : step === "to_pickup" ? r.label === "packed" : r.label === "packing";
 
+// ---- Số của báo cáo trạng thái, kênh bán: tính từ chính các đơn này, cùng một điều kiện với danh sách đơn.
+/** Cột trạng thái của đơn; đang gửi hãng hay đang yêu cầu hủy thì tính ở nhãn trước đó. */
+function statusColOf(r: Row): StatusCol {
+  const label = ["sending", "cancel_requested"].includes(r.label) ? str(r.order.labelBefore, "confirmed") : r.label;
+  if (label === "cancelled") {
+    const kind = cancelKind(r.order);
+    return STATUS_COLS.find((c) => c === `cancel_${kind}`) ?? "out_of_stock";
+  }
+  if (label === "awaiting_customer") return "awaiting";
+  if (label === "delivery_failed") return "failed";
+  return STATUS_COLS.find((c) => c === label) ?? "new";
+}
+const vnDay = (at: string) => (at === "" ? "" : new Date(Date.parse(at) + 7 * HOUR).toISOString().slice(0, 10));
+
+function factOf(r: Row) {
+  const o = r.order;
+  const done = r.timeline.find((t) => t.kind === "shipment" && obj(t.summary).status === "delivered");
+  return {
+    col: statusColOf(r),
+    days: {
+      created: vnDay(str(o.createdAt)),
+      handed_over: vnDay(str(r.shipment?.createdAt)),
+      delivered: vnDay(str(done?.at)),
+    },
+    amount: num(o.subtotal) - num(o.discountTotal),
+    warehouseId: str(o.warehouseId),
+    careBy: str(obj(o.careBy).id),
+    careName: str(obj(o.careBy).name),
+    sourceId: str(o.trafficSourceId),
+    sourceName: SOURCES[Number.parseInt(str(o.trafficSourceId).slice(-12), 16)] ?? "Không rõ nguồn",
+    channel: str(o.channel),
+    pageId: str(o.pageId),
+  };
+}
+export type ReportFact = ReturnType<typeof factOf>;
+
+/** Đơn báo cáo tính: đơn chuyển hàng (không tính đơn trả); đơn đã xóa không còn trong ROWS. */
+export const reportFacts = (): ReportFact[] => ROWS.filter((r) => r.order.kind === undefined).map(factOf);
+
+export function inPeriod(x: ReportFact, basis: DateBasis, from: string, to: string): boolean {
+  const day = x.days[basis];
+  return day !== "" && day >= from && day <= to;
+}
+
+function inReport(r: Row, q: URLSearchParams): boolean {
+  const cols = q.getAll("reportColumn");
+  if (cols.length === 0) return true;
+  if (r.order.kind !== undefined) return false;
+  const x = factOf(r);
+  const basis = DATE_BASES.find((b) => b === q.get("dateBasis")) ?? "created";
+  const page = q.get("pageId");
+  return (
+    cols.includes(x.col) &&
+    inPeriod(x, basis, q.get("reportFrom") ?? "", q.get("reportTo") ?? "9999") &&
+    (q.get("unassigned") !== "true" || x.careBy === "") &&
+    (page === null || x.pageId === page)
+  );
+}
+
 function match(q: URLSearchParams) {
   const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
   const to = Date.parse(q.get("createdTo") ?? "2100-01-01");
@@ -469,6 +538,8 @@ function match(q: URLSearchParams) {
   const carrier = q.get("carrierKey");
   const tracking = (q.get("trackingCode") ?? "").trim().toUpperCase();
   const variant = q.get("variantId");
+  const warehouse = q.get("warehouseId");
+  const channels = q.getAll("channel");
   return ROWS.filter((r) => {
     const o = r.order;
     const at = Date.parse(str(o.createdAt));
@@ -483,7 +554,10 @@ function match(q: URLSearchParams) {
       (carrier === null || r.shipment?.carrierKey === carrier) &&
       (tracking === "" || str(r.shipment?.trackingCode).toUpperCase() === tracking) &&
       (variant === null || objs(o.items).some((x) => x.variantId === variant)) &&
-      (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true)
+      (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true) &&
+      (warehouse === null || warehouse === o.warehouseId) &&
+      (channels.length === 0 || channels.includes(str(o.channel))) &&
+      inReport(r, q)
     );
   });
 }
@@ -927,6 +1001,12 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
           grants: [],
         })),
       );
+    case "GET /inventory/warehouses":
+      // Kho của mọi đơn giả, thêm một kho trống để thử ô lọc kho.
+      return ok([
+        { ...WAREHOUSE, status: "active" },
+        { id: "0195f3b2-0071-7000-8000-000000000001", code: "PHU", name: "Kho phụ", status: "active" },
+      ]);
     case "GET /admin-units": {
       const text = fold(q.get("q") ?? "");
       const parent = q.get("parent");
@@ -1042,7 +1122,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
 
   if (/^\/inventory\/warehouses\/[^/]+\/pickup$/u.test(path) && method === "GET") {
     return ok({
-      warehouseId: id(0x71, 0),
+      warehouseId: WAREHOUSE.id,
       name: "ELIMAZ",
       phone: "0900000000",
       line: "Số 1 đường Thử, phường Mẫu, Hà Nội",

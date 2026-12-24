@@ -2,12 +2,14 @@
 // không cộng dòng.
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LockedItems, Money, type LaterColumn } from "../../../shared/khung";
+import { orderReportLink } from "../../../shared/orderReport";
 import { dayLabel } from "../format";
 import { usePendingReport, type RevenueRow } from "../pendingApi";
+import { addDays } from "../period";
 import { useReportAccess } from "../reportAccess";
 import { ReportBody, ReportFrame } from "../ReportFrame";
 import { averagePerDay, fillRevenue, shareOfTotal, visibleColumns, type MoneyField } from "../reportRules";
-import { ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
+import { CellLink, ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
 import { useReportFilter } from "../useReportFilter";
 import { RevenueChart, type RevenuePoint } from "./RevenueChart";
 import { revenueColumns } from "./revenueColumns";
@@ -49,6 +51,18 @@ const SPECS: readonly TableColumn<Line>[] = revenueColumns
     if (field !== undefined) return { ...c, align: "right", cell: (row) => moneyCell(row, field) };
     return { ...c, cell: (row) => (c.id === "no" ? row.no : rowLabel(row.key)) };
   });
+
+/** Đơn Thành công theo ngày giao của một ngày (hay một tháng, cắt theo kỳ đang xem). */
+function deliveredLink(key: string, from: string, to: string, warehouseId: string): string {
+  let [first, last] = [key, key];
+  if (key.length === 7) {
+    const next = addDays(`${key}-01`, 31).slice(0, 7);
+    [first, last] = [`${key}-01`, addDays(`${next}-01`, -1)];
+    if (first < from) first = from;
+    if (last > to) last = to;
+  }
+  return orderReportLink({ cols: ["delivered"], basis: "delivered", from: first, to: last, warehouseId });
+}
 
 /** Ba dòng đứng yên đầu bảng. */
 function summaryRows(total: RevenueRow, periods: number): SummaryRow[] {
@@ -102,7 +116,19 @@ export function RevenueReport() {
   const f = useReportFilter();
   const access = useReportAccess();
   const group = f.sp.get("theo") === "thang" ? "month" : "day";
-  const specs = visibleColumns(SPECS, access.can);
+  const linked = SPECS.map((s): TableColumn<Line> =>
+    s.id !== "time" || !access.can("order.read")
+      ? s
+      : {
+          ...s,
+          cell: (row) => (
+            <CellLink to={deliveredLink(row.key, f.period.from, f.period.to, f.warehouseId)}>
+              {rowLabel(row.key)}
+            </CellLink>
+          ),
+        },
+  );
+  const specs = visibleColumns(linked, access.can);
   const columns = useReportColumns("bao-cao.doanh-thu", specs);
   const report = usePendingReport(
     "revenue",
