@@ -183,7 +183,8 @@ type newReturnBase struct {
 // lockForNewReturn khóa đơn orderID rồi dòng đơn, đọc dòng phiếu chưa hủy cho phiếu mới loại kind; đơn đã xóa →
 // ErrNotFound. Phiếu khách trả: đơn ở trạng thái nào cũng được, và phiếu hoàn của hãng không tính là khách đã trả (nó
 // luôn đủ mọi dòng, tính vào thì đơn đang hoàn, đã hoàn không tạo được phiếu nào). Loại khác: đơn không delivered →
-// ErrReturnNotAllowed.
+// ErrReturnNotAllowed. Phiếu giao một phần không tính phiếu khách trả tạo từ trước khi giao: số chưa giao là việc của
+// hãng, tính vào thì không ghi được lần giao.
 func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID uuid.UUID, kind string,
 ) (newReturnBase, error) {
 	o, err := lockLiveOrder(ctx, q, sellerID, orderID)
@@ -202,8 +203,8 @@ func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID u
 	if b.prior, err = q.ReturnedLinesOfOrder(ctx, orderID); err != nil {
 		return newReturnBase{}, fmt.Errorf("đọc phiếu trả của đơn: %w", err)
 	}
-	if kind == ReturnCustomer {
-		b.prior = slices.DeleteFunc(b.prior, func(p store.ReturnedLinesOfOrderRow) bool { return p.Kind == ReturnCarrier })
+	if other, ok := map[string]string{ReturnCustomer: ReturnCarrier, ReturnPartialDelivery: ReturnCustomer}[kind]; ok {
+		b.prior = slices.DeleteFunc(b.prior, func(p store.ReturnedLinesOfOrderRow) bool { return p.Kind == other })
 	}
 	return b, nil
 }

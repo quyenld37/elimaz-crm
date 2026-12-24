@@ -352,6 +352,18 @@ func TestReceiveReturn_UndeliveredUnpaid(t *testing.T) {
 		m.paymentStatus != before.paymentStatus {
 		t.Errorf("đơn gốc đổi: %+v (trước %+v)", m, before)
 	}
+	// Phiếu chi hoàn không trừ vào tiền khách trả cho đơn gốc: thu 100.000 rồi 300.000 là đủ, thêm 1 đồng là vượt.
+	e.mustRecord(o.ID, cash.MethodDeposit, 100000)
+	if m := e.money(o.ID); m.prepaid != 100000 || m.cod != 300000 {
+		t.Errorf("thu 100.000 sau khi chi hoàn: %+v", m)
+	}
+	e.mustRecord(o.ID, cash.MethodDeposit, 300000)
+	if m := e.money(o.ID); m.prepaid != 400000 || m.cod != 0 || m.paymentStatus != order.PaymentPaid {
+		t.Errorf("thu đủ sau khi chi hoàn: %+v", m)
+	}
+	if _, err := e.record(o.ID, cash.MethodDeposit, 1); !errors.Is(err, cash.ErrPaymentExceedsTotal) {
+		t.Errorf("thu vượt tổng đơn: %v; muốn ErrPaymentExceedsTotal", err)
+	}
 }
 
 // receivedReturn dựng đơn D1 (vA ×1 245.902, vB ×2 177.049) đã giao bằng vận đơn thật, phiếu khách trả 2 vB và kho
