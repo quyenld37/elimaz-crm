@@ -67,7 +67,7 @@ Phần B:
 | UpPromote (app affiliate cho shop) | Tự duyệt sau N ngày kể từ khi ghi nhận đơn; N đặt bằng số ngày cho đổi trả | Trong thời gian chờ mà hoàn tiền thì hoa hồng bị điều chỉnh |
 | GoAffPro (app affiliate cho shop) | Theo trạng thái đơn của shop: đơn đã thanh toán hoặc đang xử lý thì duyệt | Đơn hoàn tiền, đơn hủy thì từ chối |
 | Shopline (nền tảng bán hàng) | Đơn đã thanh toán, qua hết thời gian khóa | Sửa đơn hoặc hoàn tiền trong thời gian khóa thì tính lại |
-| Shopee Affiliate | Đối soát theo tháng trên đơn hoàn thành | Đơn hoàn, hủy bị loại |
+| Shopee Affiliate (Trung tâm trợ giúp Shopee) | Đơn Hoàn thành, tức đã giao thành công; đơn đang chờ xử lý chưa được tính | Đơn hủy, khách từ chối nhận, trả hàng hoàn tiền thì không tính |
 
 **CRM làm:** hoa hồng sang "Được duyệt" khi đủ ba điều, đều là dữ liệu của chính CRM:
 1. Đơn ở trạng thái **Thành công** (với đơn thu hộ, Thành công nghĩa là hãng đã giao và khách đã trả tiền).

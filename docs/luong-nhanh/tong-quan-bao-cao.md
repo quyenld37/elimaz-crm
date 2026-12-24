@@ -130,3 +130,18 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
 - **Số đơn ở bảng Tổng quan = mọi đơn 4 loại tạo trong kỳ, không trừ hủy, không trừ hoàn.** Ngày 23/12: Tổng quan 98; danh sách đơn 4 loại tạo 23/12: 98; mọi loại: 104. Tháng 11: số ở Tổng quan lệch 1 so với danh sách đơn 4 loại tạo trong tháng; trong danh sách đó, đơn hủy (Khách hủy, Hệ thống hủy, HVC hủy) và đơn hoàn (Đang hoàn, Xác nhận hoàn, Đã hoàn) cộng lại hơn một nghìn đơn, nên chắc chắn không bị trừ. Chưa cộng tay được tiền doanh thu.
 - **Ô "Đơn mới / Chờ xử lý"** vẫn trống ở kỳ 2 ngày và 7 ngày, trong khi tab Xác nhận của danh sách đơn có 16 đơn, các đơn đầu là Chờ xác nhận tạo ngày 20 đến 22/12. Vậy ô này không đếm Chờ xác nhận. Sáng 08:40 ô có số lúc còn đơn Mới.
 - **Ô "Trả hàng hoàn tiền"** trống ở mọi kỳ.
+
+## Chốt số Tổng quan, trưa 24/12/2026 (chỉ xem)
+
+Cách kiểm: đọc số trên Tổng quan, rồi so với báo cáo Đơn hàng → Theo trạng thái (chế độ chi tiết, lọc Ngày tạo) và danh sách đơn lọc 4 loại đơn, cùng khoảng ngày.
+
+- **Tiền doanh thu bảng Kênh bán.** Kỳ Hôm qua và kỳ Tháng trước: doanh thu ở Tổng quan = tổng tiền mọi cột trạng thái của báo cáo, kể cả Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn. Khớp từng đồng ở cả hai kỳ.
+- **Kỳ của bảng Kênh bán.** "7 ngày" xem ngày 24/12 = số đơn của danh sách đơn tạo 18 đến 24/12 (7 ngày lịch).
+- **Khối Đơn hàng, ba kỳ:**
+  - Hôm qua (23/12): ô Đang đóng gói = cột Đã xác nhận của báo cáo; ô Đang chuyển = Chờ thu gom + Đang chuyển; ô Đơn hoàn hủy = ba cột hủy; ô Đơn mới trống, báo cáo cũng không có đơn Mới.
+  - 7 ngày: bốn ô bằng đúng báo cáo của 17 đến 24/12 (8 ngày lịch): Mới; Đã xác nhận; Chờ thu gom + Đang chuyển; ba cột hủy + ba cột hoàn. 14 đơn Chờ xác nhận trong khoảng này không nằm trong ô nào.
+  - 2 ngày: bằng danh sách đơn tạo 22 đến 24/12 (lệch 1 đơn ở hai ô, do đơn đổi trạng thái trong lúc xem).
+  - Hôm nay: chỉ gồm đơn tạo hôm nay.
+- **Link của các ô lệch với số.** Link ô Đơn mới lọc `statuses` 54, 55, 56 (Mới, Đang xác nhận, Đã xác nhận) và ngày 23 đến 24/12 cho kỳ 2 ngày: ô ghi 1, bấm ra 33 đơn. Link ô Đang đóng gói lọc 42, 40, 73, không có Đã xác nhận: ô ghi 78, bấm ra 0 đơn. Con số mới là cái đúng với báo cáo.
+- **Báo cáo theo trạng thái, số tiền dưới cột Tổng Đơn.** Tháng 11: bằng tiền của các cột Chờ thu gom + Đang chuyển + Thành công (các cột xác nhận, đóng gói, thất bại đều 0), tức đã trừ cả Hết hàng và Xác nhận hoàn, dù mục Chú ý không nhắc hai cột này.
+- **Trả hàng hoàn tiền.** Tài liệu hướng dẫn của Nhanh có mục "Trả hàng hoàn tiền đơn sàn" (Kênh bán → Tài chính sàn TMĐT); tài liệu API ghi chỉ hỗ trợ Shopee, TikTok, Lazada.
