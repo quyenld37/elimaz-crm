@@ -148,6 +148,7 @@ func TestM7Contract_LockOrder(t *testing.T) {
 	inv := []string{
 		"inventory.warehouses", "inventory.suppliers", "inventory.stock_documents", "inventory.stock_document_lines",
 		"inventory.legacy_returns", "inventory.stocktakes", "inventory.stocktake_lines", "inventory.count_imports",
+		"inventory.variant_costs", // SP-2 (0808): khóa trước số dư
 		"inventory.stock_balances", "inventory.stock_reservations", "inventory.flash_sale_units", "inventory.reconcile_runs",
 	}
 	if !slices.Equal(tables["11"], inv) {
