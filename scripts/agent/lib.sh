@@ -15,15 +15,6 @@ is_generated_path() {
   return 1
 }
 
-# Tệp đổi so với HEAD, kể cả tệp mới chưa theo dõi và tệp đã xóa. Mỗi dòng một đường dẫn tương đối.
-changed_files() {
-  if git rev-parse --verify -q HEAD >/dev/null; then
-    { git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u
-  else
-    { git ls-files; git ls-files --others --exclude-standard; } | sort -u
-  fi
-}
-
 # Đường dẫn tương đối so với gốc repo. Chuẩn hóa Unicode (NFC) cả hai phía, vì macOS và git có thể
 # trả cùng một tên thư mục có dấu ("Thời trang") theo hai cách mã hóa khác nhau.
 # In ra rỗng nếu tệp nằm ngoài repo.
@@ -36,17 +27,3 @@ if path == root or path.startswith(root + os.sep):
     print(os.path.relpath(path, root))
 PY
 }
-
-# Mã băm của phần MÃ đã stage (không tính tài liệu), dùng cho dấu duyệt reviewer.
-CODE_PATHS="internal cmd tools tests console/src migrations queries openapi spikes docker scripts/backup deploy go.mod go.sum Makefile sqlc.yaml .golangci.yml"
-# Mẫu grep -E khớp đúng CODE_PATHS (dùng ở cổng commit), sinh từ cùng danh sách để hai nơi không lệch nhau.
-code_paths_regex() { printf '%s\n' $CODE_PATHS | sed 's/\./\\./g' | awk '{printf "%s^%s(/|$)", (NR>1?"|":""), $0}'; }
-# Vùng rủi ro cho cổng commit việc nhỏ (06/12/2026): HIGH_RISK_DIRS + migration, câu SQL, hợp đồng API.
-risky_paths_regex() { printf '%s\n' $HIGH_RISK_DIRS migrations queries openapi | sed 's/\./\\./g' | awk '{printf "%s^%s(/|$)", (NR>1?"|":""), $0}'; }
-staged_code_hash() {
-  # shellcheck disable=SC2086
-  git ls-files --stage -- $CODE_PATHS 2>/dev/null | shasum -a 256 | cut -c1-40
-}
-
-# Thư mục lưu dấu duyệt reviewer, đúng cả trong git worktree (ở đó .git là một tệp).
-review_dir() { echo "$(git rev-parse --git-dir)/crm-review"; }

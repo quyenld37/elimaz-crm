@@ -20,11 +20,14 @@ sửa tệp vùng đó. Màn hình trông thế nào: `DESIGN.md`.
 
 Giao diện làm nhanh và gọn. Backend giữ đủ test. Chỉ test ca bị ảnh hưởng.
 
+Hook chỉ còn (chủ shop 24/12/2026): chặn sửa mã sinh, migration đã commit, tệp hook; chặn `git push`, `--no-verify`,
+`pkill`; tự format; quét bí mật lúc commit. Build và vet tự chạy trước khi báo xong phần Go, không còn hook nhắc.
+
 | Việc | Các bước |
 |---|---|
 | Giao diện | 5 bước ở mục "Làm một module giao diện" ngay dưới |
 | Backend Go | Đổi hành vi thì viết test thất bại trước → sửa → commit → mở pull request. CI xanh mới gộp vào `main` |
-| Vùng rủi ro: tiền, đơn, tồn, quyền, database (`HIGH_RISK_DIRS` ở `scripts/agent/lib.sh`, `migrations/`, `queries/`, `openapi/`) | Như backend Go, thêm agent `reviewer` ĐẠT trước khi commit. Hook chặn nếu thiếu |
+| Vùng rủi ro: tiền, đơn, tồn, quyền, database (`HIGH_RISK_DIRS` ở `scripts/agent/lib.sh`, `migrations/`, `queries/`, `openapi/`) | Như backend Go. Trước khi mở pull request, chạy agent `reviewer` một lần trên cả nhánh; chép dòng kết luận vào mô tả pull request. ĐẠT mới mở |
 
 ### Làm một module giao diện
 
@@ -53,8 +56,8 @@ Chủ shop duyệt, không đọc code.
 
 ## Commit, gộp nhánh, đưa lên
 
-- Commit: `git add <tệp>` (không `-A`), không `--no-verify`. Commit không chờ test; riêng vùng rủi ro cần `reviewer`
-  ĐẠT trước, hook chặn nếu thiếu.
+- Commit: `git add <tệp>` (không `-A`), không `--no-verify`. Commit không chờ test, không chờ review; vùng rủi ro
+  qua `reviewer` một lần trước khi mở pull request.
 - Gộp vào `main` chỉ qua pull request đã có CI xanh.
 - Xóa hay tắt test Go: ghi `Bỏ test: <tệp> — <lý do>` vào thông điệp commit; CI kiểm dòng này.
 - Tối đa 2 phiên viết code cùng lúc. Chỉ phiên điều phối gộp nhánh, push, deploy.

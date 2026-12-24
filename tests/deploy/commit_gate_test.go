@@ -4,11 +4,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
-// Cổng commit (chủ shop 22/12/2026): giao diện commit luôn; mã backend commit không chờ test (test chạy trên pull request), riêng vùng rủi ro bị chặn khi chưa có reviewer ĐẠT. Xóa test giao diện không cần lý do; xóa test Go cần, lý do lấy từ thông điệp commit hoặc CRM_BO_TEST.
+// Cổng commit (chủ shop 24/12/2026): commit không chờ test, không chờ review, kể cả vùng rủi ro; test và review nằm ở pull request. Xóa test giao diện không cần lý do; xóa test Go cần, lý do lấy từ thông điệp commit hoặc CRM_BO_TEST.
 func TestCommitGate(t *testing.T) {
 	const orderTest = "internal/modules/order/a_test.go"
 	dir := newRepo(t)
@@ -46,33 +45,10 @@ func TestCommitGate(t *testing.T) {
 	git(t, dir, "commit", "-q", "-m", "x")
 
 	git(t, dir, "rm", "-q", orderTest)
-	if out := run(1, nil, ".githooks/pre-commit"); !strings.Contains(out, "chạm vùng rủi ro") {
-		t.Errorf("phải nói cần reviewer cho vùng rủi ro:\n%s", out)
-	}
+	run(0, nil, ".githooks/pre-commit") // vùng rủi ro cũng commit luôn; reviewer soát cả nhánh trước khi mở pull request
 	reason := "Bỏ test: " + orderTest + " — thử"
 	run(1, nil, "scripts/agent/test-guard.sh", base)
 	run(0, []string{"CRM_BO_TEST=" + reason}, "scripts/agent/test-guard.sh", base)
 	git(t, dir, "commit", "-q", "-m", "ci: ảnh chụp", "-m", reason)
 	run(0, nil, "scripts/agent/test-guard.sh", base)
-}
-
-// Hook Stop chỉ giữ agent một lần mỗi lượt, để agent dừng hỏi chủ shop được khi build đang hỏng.
-func TestStopHookLetsAgentAsk(t *testing.T) {
-	dir := newRepo(t)
-	if err := os.CopyFS(filepath.Join(dir, "scripts/agent"), os.DirFS(filepath.Join(repoRoot(t), "scripts/agent"))); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("hỏng"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for input, want := range map[string]int{`{"stop_hook_active":false}`: 2, `{"stop_hook_active":true}`: 0} {
-		cmd := exec.CommandContext(t.Context(), "bash", "scripts/agent/stop-check.sh")
-		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "CLAUDE_PROJECT_DIR="+dir)
-		cmd.Stdin = strings.NewReader(input)
-		out, _ := cmd.CombinedOutput()
-		if got := cmd.ProcessState.ExitCode(); got != want {
-			t.Errorf("%s: mã %d, muốn %d\n%s", input, got, want, out)
-		}
-	}
 }

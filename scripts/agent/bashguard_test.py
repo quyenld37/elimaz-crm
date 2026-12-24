@@ -1,29 +1,26 @@
 #!/usr/bin/env python3
-"""Ca kiểm bashguard.py (chủ shop 05/12/2026, sau nhiều lần soát bảo mật tìm ra đường lách). Chạy: python3 scripts/agent/bashguard_test.py
-từ apps/crm. Thoát 0 khi mọi ca đúng."""
+"""Ca kiểm bashguard.py. Chạy: python3 scripts/agent/bashguard_test.py. Thoát 0 khi mọi ca đúng."""
 import json, os, subprocess, sys
 
-P = os.getcwd()
+GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bashguard.py")
 BLOCK = [
-    'echo x > "x y"/.claude/z', 'echo hi > "x"/.claude/settings.json', f'echo x > "{P}/.claude/settings.json"',
-    "echo x >.claude/settings.json", "echo x>>.claude/settings.json", "cat .claude/settings.json > $HOME/../x/.claude/a",
-    "echo x > /tmp/l && ln -s x .claude/y", "IMPECCABLE_BIN=/tmp/e .claude/skills/impeccable/scripts/impeccable context",
-    ".claude/skills/impeccable/scripts/impeccable shot --out .claude/agents/x", "touch .claude/x",
-    'echo hi > "/x/.agents/skills/impeccable/scripts/impeccable"', "pkill -f ci-task.sh",
-    "cat .claude/a > /tmp/y; cd .claude && echo x > settings.json", ".claude/skills/impeccable/scripts/impeccable context",
-    "scripts/agent/new-task.sh 1 x", "echo x > .clau*/settings.json", "echo x > .cl''aude/settings.json",
+    "git push", "git push origin main", "git -C x push", "cd a && git push", "FOO=1 git push", "bash -c 'git push'",
+    "git commit --no-verify -m x", "git commit -n -m x", "git add a && git commit --no-verify -m x",
+    "git config core.hooksPath /tmp/h", "git -c core.hooksPath=/tmp/h commit -m x",
+    "pkill -f ci-task.sh", "killall node",
 ]
 ALLOW = [
-    "cat .claude/settings.json", "grep -n x .claude/settings.json > /tmp/out.txt 2>&1", 'go test ./... > "/tmp/a b.log" 2>&1',
-    "cat .claude/settings.json >/dev/null", "CLAUDE_PROJECT_DIR=$(pwd) scripts/agent/stop-check.sh",
-    "git status",
+    "git status", "git add a b", "git add a && git commit -m x", "git commit -m 'nhắc tới push và --no-verify'",
+    "git log --grep push", "echo 'git push sau' > /tmp/x", "kill 123", "kill $(lsof -tiTCP:5163 -sTCP:LISTEN)",
+    "cat .claude/settings.json", "ls scripts/agent; git worktree list", "git rev-parse --git-dir",
+    "python3 - <<'E'\nprint('it's ok')\nE", "go test ./... > /tmp/a.log 2>&1", "bash -c 'go build ./...'",
 ]
-REVIEWER_ALLOW = ["ocr delegate preview --format json", "git --no-pager diff --cached -- a.go", "git diff --cached --name-only"]
+REVIEWER_ALLOW = ["ocr delegate preview --format json", "git --no-pager diff --cached -- a.go", "git diff main...HEAD --name-only"]
 REVIEWER_BLOCK = ["ocr review", "git --no-pager commit -m x", "rm -rf internal"]
 
 def code(cmd, agent=""):
     d = {"tool_input": {"command": cmd}, "agent_type": agent}
-    return subprocess.run([sys.executable, "scripts/agent/bashguard.py"], input=json.dumps(d), capture_output=True, text=True).returncode
+    return subprocess.run([sys.executable, GUARD], input=json.dumps(d), capture_output=True, text=True).returncode
 
 bad = [(c, 2) for c in BLOCK if code(c) != 2] + [(c, 0) for c in ALLOW if code(c) != 0]
 bad += [(c, 0) for c in REVIEWER_ALLOW if code(c, "reviewer") != 0] + [(c, 2) for c in REVIEWER_BLOCK if code(c, "reviewer") != 2]
