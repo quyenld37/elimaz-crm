@@ -306,7 +306,8 @@ lệnh `make mutation` sẽ chạy cho mục đó: `gremlins unleash --config .g
 
 **Nơi chạy:** máy Mac không chạy test nặng (chủ shop 27/11), nên mỗi nhóm tệp là một test Go tạm (`tests/mutationrun/<nhóm>`,
 gọi lệnh trên, luôn đỏ để log hiện, hạn 27 phút) đẩy lên GitHub Actions bằng `scripts/ci/remote-test.sh <tree> HEAD <tệp
-gói>` (`CRM_CI_STATIC=false`, máy `ubuntu-24.04`, `--workers 4 --timeout-coefficient 10`, `GOFLAGS=-count=1`); kết quả đọc
+gói>` (script này đã gỡ ngày 23/12/2026; nay GitHub chỉ còn job `mutation` của `ci.yml`, chạy `make mutation` cho vùng
+trong `HIGH_RISK_DIRS`) (`CRM_CI_STATIC=false`, máy `ubuntu-24.04`, `--workers 4 --timeout-coefficient 10`, `GOFLAGS=-count=1`); kết quả đọc
 bằng `gh run view <run> --log-failed`. Bộ chạy không commit. Ngưỡng tính theo gói (tổng các nhóm).
 
 Hai điều chỉnh khi đọc số: (1) gremlins chỉ chạy test **của chính gói** bị đột biến — đột biến do test gói khác bắt
@@ -517,7 +518,7 @@ Mỗi test mới được kiểm bằng `go test -overlay` (bản có đột bi�
 Vùng cao M6 theo kế hoạch M6 Task 244 Step 1: `internal/modules/reporting/{scope.go,runs.go,customers_export.go,
 customers_export_dynsql.go}` và cả gói `internal/platform/xlsx` (gồm bộ đọc của M1). Chưa có trong `HIGH_RISK_DIRS`
 (QĐ-244-7), nên chạy như lần M4: bộ chạy tạm `tests/mutationrun/<nhóm>` (không commit) đẩy bằng `scripts/ci/remote-test.sh
-<tree> HEAD <tệp gói>` (`CRM_CI_STATIC=false`, máy `ubuntu-24.04` của GitHub, `--workers 4 --timeout-coefficient 10`,
+<tree> HEAD <tệp gói>` (script này đã gỡ ngày 23/12/2026) (`CRM_CI_STATIC=false`, máy `ubuntu-24.04` của GitHub, `--workers 4 --timeout-coefficient 10`,
 `GOFLAGS=-count=1`, dừng ở 27 phút). Mỗi đột biến chạy lại cả bộ test của gói reporting (~1 phút 45 giây trên máy đó),
 nên `runs.go` tách hai nhóm theo loại đột biến (`--conditionals-negation` riêng; các loại còn lại riêng) và
 `customers_export*` tách theo tệp ở lượt 2.

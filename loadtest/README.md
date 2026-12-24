@@ -65,17 +65,8 @@ Bài ngâm chạy ngắn hơn hai giờ thì hai tiêu chí cuối là CHƯA ĐO
 
 ## Chạy
 
-Chủ shop 26/11: máy Mac không chạy tải nặng. Bài chính chạy ở bể từ xa (job `loadtest` của
-`.github/workflows/test-remote.yml`, máy Blacksmith 4 vCPU):
-
-```sh
-CRM_CI_RUNNER=blacksmith CRM_CI_STATIC=false CRM_CI_LOADTEST=live  scripts/ci/remote-test.sh <tree|commit> <base> <tệp gói rỗng>
-CRM_CI_RUNNER=blacksmith CRM_CI_STATIC=false CRM_CI_LOADTEST=chaos scripts/ci/remote-test.sh …
-CRM_CI_LOADTEST=live:1m …                      # chạy khói 1 phút
-```
-
-Bảng chấm nằm trong tóm tắt của run (và log bước "Bài thử tải": `gh run view <id> --log`). Hai bài cùng lúc thì đặt
-`CRM_CI_LABEL` khác nhau (nhánh `ci/<nhãn>`; cùng nhánh thì lượt sau hủy lượt trước).
+Chủ shop 26/11: máy Mac không chạy tải nặng. GitHub hiện không có job chạy tải: job `loadtest` đã gỡ ngày 23/12/2026
+cùng workflow test từ xa. Các số đo trong `docs/do-luong/` là từ job đó, máy Blacksmith 4 vCPU.
 
 Trên một máy có compose dev riêng: `make db-up` rồi `loadtest/fb_run.sh live|chaos` (biến ở đầu tệp). Chạy khói trên bộ
 chung `crm-shared`: tạo database riêng (`PG_DB`), `CRM_PG_PORT=5600 CRM_S3_PORT=20600 COMPOSE_PROJECT=crm-shared RATE=5
@@ -130,13 +121,8 @@ gửi là đúng thiết kế, CH18); mọi tiêu chí "đúng một lần", "kh
 
 ## Chạy
 
-Chủ shop 26/11: máy Mac không chạy tải nặng. Bài chạy ở bể từ xa (job `loadtest` của `.github/workflows/test-remote.yml`,
-runner `ubuntu-24.04` 4 vCPU, PostgreSQL 18 của compose dev cấu hình mặc định như production):
-
-```sh
-CRM_CI_RUNNER=github CRM_CI_STATIC=false CRM_CI_LOADTEST=m2   CRM_CI_LABEL=<nhãn> scripts/ci/remote-test.sh <tree|commit> <base> <tệp gói rỗng>
-CRM_CI_LOADTEST=m2:1m …     # chạy khói: tải 1 phút, cỡ nhỏ (20.000 khách, 50.000 đơn)
-```
+Chủ shop 26/11: máy Mac không chạy tải nặng. GitHub hiện không có job chạy tải (gỡ ngày 23/12/2026). Số đo đã ghi là
+từ runner `ubuntu-24.04` 4 vCPU, PostgreSQL 18 của compose dev cấu hình mặc định như production.
 
 Trên một máy có compose dev riêng (không phải bộ chung `crm-shared`: script từ chối): `make db-up` rồi `make perf-m2`
 (biến ở đầu `loadtest/m2_run.sh`).
@@ -184,12 +170,7 @@ Trên một máy có compose dev riêng (không phải bộ chung `crm-shared`: 
 
 ## Chạy
 
-Máy Mac không chạy tải nặng: bài chạy ở bể từ xa (job `loadtest` của `.github/workflows/test-remote.yml`):
-
-```sh
-CRM_CI_STATIC=false CRM_CI_LOADTEST=carrier    scripts/ci/remote-test.sh <tree|commit> <base> <tệp gói rỗng>
-CRM_CI_STATIC=false CRM_CI_LOADTEST=carrier:1m scripts/ci/remote-test.sh …   # chạy khói 1 phút (200 vận đơn)
-```
+Máy Mac không chạy tải nặng. GitHub hiện không có job chạy tải (gỡ ngày 23/12/2026).
 
 Trên máy có compose dev riêng: `make db-up` rồi `loadtest/carrier_run.sh` (biến ở đầu tệp; `DURATION`, `SHIPMENTS` cho
 chạy khói, `SHIPMENTS` = `RATE` × giây / 6).
@@ -228,13 +209,7 @@ chạy khói, `SHIPMENTS` = `RATE` × giây / 6).
 
 ## Chạy
 
-Máy Mac không chạy tải. Bài chính chạy ở bể từ xa (job `loadtest` của `.github/workflows/test-remote.yml`):
-
-```sh
-CRM_CI_STATIC=false CRM_CI_LOADTEST=m5:all scripts/ci/remote-test.sh <tree|commit> <base> <tệp gói rỗng>
-CRM_CI_LOADTEST=m5:flash_spike,web_read …      # một số bài
-CRM_CI_LOADTEST=m5:flash_spike@20s …           # chạy khói: rút phần giữ tải (spike, sustained, web_read)
-```
+Máy Mac không chạy tải. GitHub hiện không có job chạy tải (gỡ ngày 23/12/2026).
 
 Trên một máy có compose dev riêng: `make dev` (cần profile `valkey`) rồi `loadtest/m5_run.sh all|<bài>[,<bài>…]` (biến ở
 đầu tệp). Không chạy trên bộ chung `crm-shared` (bài đổi giới hạn, đẩy tải vào PostgreSQL dùng chung).
@@ -282,5 +257,4 @@ Hai phần, ngoài `make ci`. Số đo và kết luận ghi ở `docs/do-luong/b
   cộng 4 người, mỗi người cứ 5 giây một báo cáo kỳ 366 ngày (báo cáo ra `run_in_background` thì tạo lần chạy nền và chờ tới
   `ready`/`failed`). Chấm (`report.md`): p95 tạo đơn B dưới 400 ms và không quá 1,25 lần A; không lần tạo đơn nào ra mã ngoài
   201/409/422; số phiên `application_name = 'crm-report'` (lấy mẫu mỗi giây) không quá 4 (2 cho `api` cộng 2 cho `worker`);
-  mọi lần chạy nền kết thúc. `A_DUR`, `B_DUR` (ví dụ `20s`) rút ngắn hai giai đoạn để chạy khói; bể từ xa:
-  `CRM_CI_LOADTEST=reports[:<tỉ lệ>]` (đo Go, `make perf-reports`) hay `reportsload[:<thời lượng>]` (k6), như bài M2.
+  mọi lần chạy nền kết thúc. `A_DUR`, `B_DUR` (ví dụ `20s`) rút ngắn hai giai đoạn để chạy khói.
