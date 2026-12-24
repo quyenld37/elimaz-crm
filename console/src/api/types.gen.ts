@@ -1879,10 +1879,27 @@ export type ProductCounts = {
 };
 
 /**
- * Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
+ * total, tags, tabs đếm khách gốc chưa xóa. common, lapsed, frequent, bigSpender, prospect, thresholds không còn dùng ở màn mới (mỗi khách thuộc đúng một nhóm, cộng năm nhóm bằng total)
  */
 export type CustomerCounts = {
     total: number;
+    /**
+     * Ba tab như Nhanh; một khách được đếm ở nhiều tab
+     */
+    tabs: {
+        /**
+         * Mua nhiều (mua từ 4 lần)
+         */
+        buyMany: number;
+        /**
+         * Mua thường xuyên (từ 4 lần, chu kỳ đến 60 ngày)
+         */
+        buyOften: number;
+        /**
+         * Lâu chưa mua (từ 4 lần, chu kỳ đến 60 ngày, chưa mua từ 60 ngày)
+         */
+        buyLapsed: number;
+    };
     /**
      * Phổ thông (đã mua, không thuộc nhóm nào khác)
      */
@@ -3307,11 +3324,17 @@ export type CustomerListItem = {
     phones: Array<string>;
     matchedBy?: 'code' | 'phone' | 'phone_tail' | 'name';
     stats: CustomerStats;
+    birthday?: string;
+    defaultAddress?: CustomerAddress;
 };
 
 export type CustomerPage = {
     items: Array<CustomerListItem>;
     nextCursor?: string;
+    /**
+     * Số khách khớp bộ lọc, mọi trang; không có khi gửi segment
+     */
+    total?: number;
 };
 
 export type CreateCustomerRequest = {
@@ -12241,9 +12264,37 @@ export type ListCustomersData = {
          */
         segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
         /**
-         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
+         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước, last_purchase = ngày mua (đơn Thành công) mới nhất trước, chưa mua ở cuối. Có q thì mặc định mua gần nhất trước và chỉ nhận thêm last_purchase (khác → 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
          */
-        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count';
+        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count' | 'last_purchase';
+        /**
+         * Số lần mua (đơn Thành công) từ; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        purchasesFrom?: number;
+        /**
+         * Số lần mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        purchasesTo?: number;
+        /**
+         * Chu kỳ mua (ngày, số thực) từ; khách mua dưới 2 lần không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        cycleFrom?: number;
+        /**
+         * Chu kỳ mua (ngày) đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        cycleTo?: number;
+        /**
+         * Số ngày trọn chưa mua từ; khách chưa mua không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        idleFrom?: number;
+        /**
+         * Số ngày chưa mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        idleTo?: number;
+        /**
+         * Khớp đúng mã khách (ô ID), không phân biệt hoa thường; không đi cùng segment
+         */
+        code?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

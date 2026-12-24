@@ -19,7 +19,7 @@ import (
 
 const oneDay = 24 * time.Hour
 
-var tabNow = time.Date(2027, time.March, 1, 0, 0, 0, 0, time.UTC)
+func tabNow() time.Time { return time.Date(2027, time.March, 1, 0, 0, 0, 0, time.UTC) }
 
 // khach là một khách thử: số lần mua, chu kỳ và số ngày chưa mua đặt thẳng vào cột (như KH-1 ghi).
 type khach struct {
@@ -32,7 +32,7 @@ type khach struct {
 
 // bought dựng khách mua n lần, lần cuối cách tabNow idle, hai lần liên tiếp cách nhau cycle.
 func bought(name string, n int, cycle, idle time.Duration) khach {
-	last := tabNow.Add(-idle)
+	last := tabNow().Add(-idle)
 	return khach{name: name, delivered: n, first: last.Add(-time.Duration(max(n-1, 0)) * cycle), last: last}
 }
 
@@ -63,7 +63,7 @@ func (e *tabEnv) add(list ...*khach) {
 			if err := tx.QueryRow(e.t.Context(), `INSERT INTO customer.customers (tenant_id, full_name, name_search,
 					order_count, delivered_count, first_purchase_at, last_purchase_at, last_order_at, created_at)
 				VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $3, $4, $5, $5, $6) RETURNING id, code`,
-				k.name, customer.NormalizeName(k.name), k.delivered, nullTime(k.first), nullTime(k.last), tabNow).
+				k.name, customer.NormalizeName(k.name), k.delivered, nullTime(k.first), nullTime(k.last), tabNow()).
 				Scan(&k.id, &k.code); err != nil {
 				return err //nolint:wrapcheck // test
 			}
@@ -74,10 +74,7 @@ func (e *tabEnv) add(list ...*khach) {
 
 func (e *tabEnv) exec(sql string, args ...any) {
 	e.t.Helper()
-	e.s.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(e.t.Context(), sql, args...)
-		return err //nolint:wrapcheck // test
-	})
+	e.s.ExecSQL(e.t, e.tenant, sql, args...)
 }
 
 func (e *tabEnv) phone(k *khach, value string) {
@@ -97,7 +94,7 @@ func (e *tabEnv) in(fn func(tx pgx.Tx) error) {
 // all đi hết mọi trang của f (mỗi trang limit dòng), kiểm total không đổi, trả mã khách theo thứ tự.
 func (e *tabEnv) all(f queries.CustomerFilter, limit int) (ids []uuid.UUID, total int) {
 	e.t.Helper()
-	f.Now, f.Limit = tabNow, limit
+	f.Now, f.Limit = tabNow(), limit
 	total = -1
 	for {
 		var rows []queries.CustomerRow
@@ -160,7 +157,7 @@ func TestCustomerTabs_CountMatchesList(t *testing.T) {
 
 	var counts queries.CustomerTabCounts
 	e.in(func(tx pgx.Tx) (err error) {
-		counts, err = queries.CountCustomerTabs(t.Context(), tx, tabNow)
+		counts, err = queries.CountCustomerTabs(t.Context(), tx, tabNow())
 		return err //nolint:wrapcheck // test
 	})
 	want := map[string]int{"buyMany": counts.BuyMany, "buyOften": counts.BuyOften, "buyLapsed": counts.BuyLapsed}
@@ -241,7 +238,7 @@ func matchInGo(k *khach, f queries.CustomerFilter) bool {
 	if !k.last.IsZero() {
 		s.LastPurchaseAt = &k.last
 	}
-	cycle, idle := s.CycleDays(), s.IdleDays(tabNow)
+	cycle, idle := s.CycleDays(), s.IdleDays(tabNow())
 	return (f.PurchasesFrom == nil || k.delivered >= *f.PurchasesFrom) &&
 		(f.PurchasesTo == nil || k.delivered <= *f.PurchasesTo) &&
 		(f.CycleFrom == nil || cycle != nil && *cycle >= float64(*f.CycleFrom)) &&
@@ -262,7 +259,7 @@ func TestCustomers_QueryInsideTab(t *testing.T) {
 	e.phone(&out, "+84987695678")
 	e.exec(`INSERT INTO customer.customers (tenant_id, full_name, name_search, order_count, delivered_count, last_order_at)
 		SELECT current_setting('app.tenant_id')::uuid, 'Trần ' || g, 'tran ' || g, 1, 1, $1::timestamptz
-		FROM generate_series(1, 600) AS g`, tabNow)
+		FROM generate_series(1, 600) AS g`, tabNow())
 
 	for _, q := range []string{"95678", "5678", "nguyen"} {
 		roots := e.resolve(q)
@@ -326,7 +323,7 @@ func TestCustomers_FromGreaterThanTo(t *testing.T) {
 		"con trỏ của cách xếp khác": {Sort: queries.SortCustomerSearch, After: &queries.CustomerCursor{}},
 	} {
 		e.in(func(tx pgx.Tx) error {
-			f.Now = tabNow
+			f.Now = tabNow()
 			if _, _, _, err := queries.Customers(t.Context(), tx, f); !errors.Is(err, queries.ErrInvalidInput) {
 				t.Errorf("%s: muốn ErrInvalidInput, nhận %v", name, err)
 			}
@@ -382,7 +379,7 @@ func testCustomerPlans(t *testing.T) {
 		SELECT current_setting('app.tenant_id')::uuid, 'khach ' || g, 'khach ' || g, g % 10, g % 10,
 			$1::timestamptz - interval '300 days', $1::timestamptz - (g % 200) * interval '1 day',
 			$1::timestamptz - g * interval '1 second'
-		FROM generate_series(1, 50000) AS g`, tabNow)
+		FROM generate_series(1, 50000) AS g`, tabNow())
 	e.exec("ANALYZE customer.customers")
 	var id uuid.UUID
 	var code string
@@ -398,7 +395,7 @@ func testCustomerPlans(t *testing.T) {
 		cases["tab "+name] = f
 	}
 	for name, f := range cases {
-		f.Now, f.Limit = tabNow, 50
+		f.Now, f.Limit = tabNow(), 50
 		sql, args, err := queries.CustomerListSQL(f)
 		if err != nil {
 			t.Fatal(err)

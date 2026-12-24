@@ -39,17 +39,38 @@ WHERE code = @code::text;
 SELECT s.id::uuid AS id, s.root_id::uuid AS root_id
 FROM customer.search_by_name(@words::text[], @lim::int) AS s (id, root_id);
 
+-- name: SearchPhoneTailAll :many
+-- Như SearchPhoneTail nhưng không cắt (listCustomers: lọc và đếm phải thấy mọi khách khớp).
+WITH hit AS MATERIALIZED (
+    SELECT i.tenant_id, i.customer_id
+    FROM customer.customer_identities AS i
+    WHERE i.kind = 'phone'
+      AND i.value_reversed ~>=~ @lo::text
+      AND i.value_reversed ~<~ @hi::text
+)
+SELECT DISTINCT c.root_id
+FROM hit
+JOIN customer.customers AS c ON c.tenant_id = hit.tenant_id AND c.id = hit.customer_id;
+
+-- name: SearchNameAll :many
+-- Mọi gốc có hồ sơ mà tên chứa đủ các mẫu (cùng cách khớp customer.search_by_name, không cắt 500; listCustomers).
+-- Giới hạn đã biết: LIKE dưới RLS không đi index, câu quét mọi khách của shop; khi lên cỡ hàng trăm nghìn khách thì
+-- xem lại (đo: TestCustomerListAPI_PageUnder300ms, 50.000 khách).
+SELECT DISTINCT root_id
+FROM customer.customers
+WHERE name_search LIKE ALL (@patterns::text[]);
+
 -- name: ListSearchRoots :many
 -- Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. tag_id: chỉ nhóm có nhãn ở
 -- bất kỳ hồ sơ nào trong nhóm (như ListRoots). Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
 -- "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp
 -- id = root_id) và lọc id trên index của cả tenant (380 ms trên 1 triệu khách).
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
-       c.first_purchase_at, c.last_purchase_at
+       c.first_purchase_at, c.last_purchase_at, c.birthday
 FROM (SELECT DISTINCT u.id FROM unnest(@root_ids::uuid[]) AS u (id)) AS r
 CROSS JOIN LATERAL (
     SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at,
-           g.first_purchase_at, g.last_purchase_at
+           g.first_purchase_at, g.last_purchase_at, g.birthday
     FROM customer.customers AS g
     WHERE g.id = r.id
       AND g.id = g.root_id

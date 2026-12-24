@@ -5421,8 +5421,8 @@ func (s *Server) handleCountCouponsRequest(args [0]string, argsEscaped bool, w h
 
 // handleCountCustomersRequest handles countCustomers operation.
 //
-// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
-// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
+// Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng
+// ở màn mới).
 //
 // GET /api/v1/customers/counts
 func (s *Server) handleCountCustomersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5441,7 +5441,7 @@ func (s *Server) handleCountCustomersRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CountCustomersOperation,
-			OperationSummary: "Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19)",
+			OperationSummary: "Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng ở màn mới)",
 			OperationID:      "countCustomers",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -23539,7 +23539,7 @@ func (s *Server) handleListCustomerTagsRequest(args [0]string, argsEscaped bool,
 // handleListCustomersRequest handles listCustomers operation.
 //
 // Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay
-// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn.
+// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab.
 //
 // GET /api/v1/customers
 func (s *Server) handleListCustomersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -23572,7 +23572,7 @@ func (s *Server) handleListCustomersRequest(args [0]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListCustomersOperation,
-			OperationSummary: "Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn",
+			OperationSummary: "Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab",
 			OperationID:      "listCustomers",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -23593,6 +23593,34 @@ func (s *Server) handleListCustomersRequest(args [0]string, argsEscaped bool, w 
 					Name: "sort",
 					In:   "query",
 				}: params.Sort,
+				{
+					Name: "purchasesFrom",
+					In:   "query",
+				}: params.PurchasesFrom,
+				{
+					Name: "purchasesTo",
+					In:   "query",
+				}: params.PurchasesTo,
+				{
+					Name: "cycleFrom",
+					In:   "query",
+				}: params.CycleFrom,
+				{
+					Name: "cycleTo",
+					In:   "query",
+				}: params.CycleTo,
+				{
+					Name: "idleFrom",
+					In:   "query",
+				}: params.IdleFrom,
+				{
+					Name: "idleTo",
+					In:   "query",
+				}: params.IdleTo,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
 				{
 					Name: "cursor",
 					In:   "query",

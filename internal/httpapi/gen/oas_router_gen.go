@@ -21463,7 +21463,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ListCustomersOperation
-									r.summary = "Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn"
+									r.summary = "Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab"
 									r.operationID = "listCustomers"
 									r.operationGroup = ""
 									r.pathPattern = "/api/v1/customers"
@@ -21509,7 +21509,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = CountCustomersOperation
-											r.summary = "Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19)"
+											r.summary = "Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng ở màn mới)"
 											r.operationID = "countCustomers"
 											r.operationGroup = ""
 											r.pathPattern = "/api/v1/customers/counts"

@@ -146,25 +146,32 @@ func (h *handler) CountBalances(ctx context.Context, params gen.CountBalancesPar
 	}, nil
 }
 
-// CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo nhóm dựng sẵn (ngưỡng của shop, chưa
-// sửa thì mặc định) và theo nhãn.
+// CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo tab (plan KH-2), theo nhãn, và theo
+// nhóm dựng sẵn cũ (ngưỡng của shop, chưa sửa thì mặc định).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CountCustomers(ctx context.Context) (gen.CountCustomersRes, error) {
 	var th customer.SegmentThresholds
 	var c customer.SegmentCounts
+	var tabs queries.CustomerTabCounts
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
 		if th, _, err = customer.LoadSegmentSettings(ctx, tx); err != nil {
 			return err //nolint:wrapcheck // customer đã bọc
 		}
-		c, err = customer.CountSegments(ctx, tx, h.now(), th)
-		return err //nolint:wrapcheck // customer đã bọc
+		if c, err = customer.CountSegments(ctx, tx, h.now(), th); err != nil {
+			return err //nolint:wrapcheck // customer đã bọc
+		}
+		tabs, err = queries.CountCustomerTabs(ctx, tx, h.now())
+		return err //nolint:wrapcheck // queries đã bọc
 	}); err != nil {
 		return nil, fmt.Errorf("đếm nhóm khách: %w", err)
 	}
 	out := &gen.CustomerCounts{
 		Total: int32n(c.Total), Common: int32n(c.Common), Lapsed: int32n(c.Lapsed), Frequent: int32n(c.Frequent),
 		BigSpender: int32n(c.BigSpender), Prospect: int32n(c.Prospect), Tags: make([]gen.CustomerCountsTagsItem, 0, len(c.Tags)),
+		Tabs: gen.CustomerCountsTabs{
+			BuyMany: int32n(tabs.BuyMany), BuyOften: int32n(tabs.BuyOften), BuyLapsed: int32n(tabs.BuyLapsed),
+		},
 		Thresholds: gen.CustomerSegmentThresholds{
 			FrequentMinDelivered: int32n(th.FrequentMinDelivered), BigSpendMin: th.BigSpendMin, LapsedDays: int32n(th.LapsedDays),
 		},

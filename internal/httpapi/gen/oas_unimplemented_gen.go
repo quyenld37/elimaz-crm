@@ -555,8 +555,8 @@ func (UnimplementedHandler) CountCoupons(ctx context.Context) (r CountCouponsRes
 
 // CountCustomers implements countCustomers operation.
 //
-// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
-// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
+// Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng
+// ở màn mới).
 //
 // GET /api/v1/customers/counts
 func (UnimplementedHandler) CountCustomers(ctx context.Context) (r CountCustomersRes, _ error) {
@@ -2577,7 +2577,7 @@ func (UnimplementedHandler) ListCustomerTags(ctx context.Context) (r ListCustome
 // ListCustomers implements listCustomers operation.
 //
 // Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay
-// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn.
+// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab.
 //
 // GET /api/v1/customers
 func (UnimplementedHandler) ListCustomers(ctx context.Context, params ListCustomersParams) (r ListCustomersRes, _ error) {

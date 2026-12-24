@@ -8,18 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
 // sql chạy một câu trong tenant A.
 func (e *customerAPIEnv) sql(q string, args ...any) {
 	e.t.Helper()
-	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(e.t.Context(), q, args...)
-		return err //nolint:wrapcheck // test
-	})
+	e.staff.ExecSQL(e.t, e.tenant, q, args...)
 }
 
 // newCustomer tạo khách qua API, trả mã.
@@ -127,7 +122,7 @@ func TestCustomers_Address(t *testing.T) {
 		e.sql(`INSERT INTO customer.customer_addresses (tenant_id, customer_id, recipient_name, phone, province_code, ward_code,
 				street, is_default, created_at, deleted_at)
 			VALUES (current_setting('app.tenant_id')::uuid, $1, 'Người nhận', '+84912345678', 'T01', 'T01001', $2, $3,
-				timestamptz '2026-01-01' + $4 * interval '1 day', CASE WHEN $5 THEN now() END)`,
+				timestamptz '2026-01-01' + $4::int * interval '1 day', CASE WHEN $5 THEN now() END)`,
 			customerID, street, isDefault, day, deleted)
 	}
 	add(ids["root_default"], "cũ, mặc định", true, 1, false)

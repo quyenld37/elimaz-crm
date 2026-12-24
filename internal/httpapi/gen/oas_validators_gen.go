@@ -16590,6 +16590,8 @@ func (s ListCustomersSort) Validate() error {
 		return nil
 	case "order_count":
 		return nil
+	case "last_purchase":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
