@@ -46,7 +46,7 @@ Phần B:
 | Ẩn bình luận | Tài liệu Pancake chưa thấy lệnh ẩn | Khóa, không hẹn ngày |
 | Tốc độ nhận tin | CRM hỏi Pancake mỗi 15 giây, tin về sau khoảng 20 giây | Muốn nhanh hơn phải mua gói Pancake có webhook, và làm khóa bảo vệ cho đường nhận tin |
 | TikTok | Chưa nối, cần chủ shop lấy mã | Ô nền tảng chỉ hiện nền tảng đã nối |
-| Zalo OA | Chủ shop muốn Facebook và Zalo OA đều đi qua Pancake. **Chưa kiểm** Zalo OA của shop đã nối vào Pancake chưa | Kiểm trước việc 9; chưa nối thì chủ shop nối trong Pancake |
+| Zalo OA | **Chủ shop 24/12: Zalo OA đã nối vào Pancake.** Facebook và Zalo OA đều đi qua Pancake | Ô nền tảng có cả Facebook và Zalo OA; lúc nối API thật (việc 9) kiểm tin Zalo về tới CRM |
 
 ---
 

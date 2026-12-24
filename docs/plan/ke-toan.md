@@ -1,6 +1,6 @@
 # Plan Sổ kế toán
 
-Trạng thái: **chủ shop 23/12/2026: "chỉ vẽ đã chứ chưa dùng".** Nghĩa là chỉ dựng màn bằng dữ liệu giả (việc 1, 2) để xem; không nối số thật, không làm phần máy chủ. Trong CRM chạy thật, mục này trên menu có ổ khóa, để không ai lấy số giả đi kê khai. Chưa code. Nội dung của Nhanh và mẫu gốc: `docs/luong-nhanh/ke-toan.md`. Giao diện: `DESIGN.md`.
+Trạng thái: **KHÓA MENU, CHƯA LÀM (chủ shop 24/12/2026: "khóa menu lại đã, chưa làm đâu").** Không dựng màn, kể cả bằng dữ liệu giả; mục Sổ kế toán trên menu hiện có ổ khóa. Phần dưới giữ để tới lượt thì dùng. Lời cũ, **chủ shop 23/12/2026: "chỉ vẽ đã chứ chưa dùng".** Nghĩa là chỉ dựng màn bằng dữ liệu giả (việc 1, 2) để xem; không nối số thật, không làm phần máy chủ. Trong CRM chạy thật, mục này trên menu có ổ khóa, để không ai lấy số giả đi kê khai. Chưa code. Nội dung của Nhanh và mẫu gốc: `docs/luong-nhanh/ke-toan.md`. Giao diện: `DESIGN.md`.
 
 **Phạm vi, đang tạm chọn:** làm như Nhanh, là phần **Báo cáo → Sổ kế toán**, không thành module riêng trên menu. CRM **không thay phần mềm kế toán**: chỉ lấy số có sẵn trong đơn và kho, dựng thành sổ để in, xuất Excel, đưa kế toán.
 

@@ -56,16 +56,28 @@ Phần B:
 
 **Khóa, để sau:** Báo cáo CTV (việc 7); chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
 
-## Vướng với Tiền COD đang khóa (rà 24/12, cần chủ shop chọn)
+## Duyệt hoa hồng không phụ thuộc hãng vận chuyển (chủ shop 24/12)
 
-Hoa hồng chỉ chuyển sang "Được duyệt" khi hết 14 ngày **và tiền thu hộ của đơn đã về shop**. Máy chủ biết tiền đã về nhờ sổ đối soát COD (`queries/affiliate/orders.sql`, cột `cod_settled`; cài đặt `RequireCODSettled`, mặc định bật). Module Tiền COD đang khóa hết, nên không ai ghi tiền về: **mọi đơn thu hộ sẽ nằm mãi ở "Chờ duyệt", kỳ chi không có khoản nào.** Đơn đã chuyển khoản trước thì không vướng.
+**Chủ shop 24/12:** "các bên khác làm thế nào thì làm giống; CRM của mình chủ động, không phụ thuộc hãng vận chuyển".
 
-| Cách | Được | Mất, rủi ro | Tốn |
-|---|---|---|---|
-| **A. Tắt ô "cần tiền thu hộ đã về"** ở Cài đặt CTV (ô này có sẵn) | CTV chạy được ngay, không đụng Tiền COD | Có thể trả hoa hồng cho đơn mà hãng chưa chuyển tiền về; shop tự đối chiếu với hãng ở ngoài | Không tốn code |
-| B. Mở phần ghi tiền hãng chuyển về của Tiền COD | Đúng thiết kế gốc | Phải làm thêm một phần của module đang khóa | Thêm màn và thời gian |
+**Các bên khác làm thế nào** (đọc tài liệu công khai 24/12; không bên nào chờ hãng vận chuyển chuyển tiền về):
 
-Tạm ghi theo A cho tới khi chủ shop chọn; chọn B thì mở việc tương ứng ở `tien-cod.md`.
+| Bên | Hoa hồng được duyệt khi | Đơn hủy, hoàn |
+|---|---|---|
+| UpPromote (app affiliate cho shop) | Tự duyệt sau N ngày kể từ khi ghi nhận đơn; N đặt bằng số ngày cho đổi trả | Trong thời gian chờ mà hoàn tiền thì hoa hồng bị điều chỉnh |
+| GoAffPro (app affiliate cho shop) | Theo trạng thái đơn của shop: đơn đã thanh toán hoặc đang xử lý thì duyệt | Đơn hoàn tiền, đơn hủy thì từ chối |
+| Shopline (nền tảng bán hàng) | Đơn đã thanh toán, qua hết thời gian khóa | Sửa đơn hoặc hoàn tiền trong thời gian khóa thì tính lại |
+| Shopee Affiliate | Đối soát theo tháng trên đơn hoàn thành | Đơn hoàn, hủy bị loại |
+
+**CRM làm:** hoa hồng sang "Được duyệt" khi đủ ba điều, đều là dữ liệu của chính CRM:
+1. Đơn ở trạng thái **Thành công** (với đơn thu hộ, Thành công nghĩa là hãng đã giao và khách đã trả tiền).
+2. Hết **14 ngày** kể từ ngày giao (số ngày chỉnh được ở Cài đặt CTV).
+3. Đơn không có phiếu trả hàng đang mở. Khách trả hàng trong 14 ngày thì hoa hồng của phần trả bị trừ, như đang có.
+
+**Bỏ điều kiện "tiền thu hộ đã về shop".** Lý do: điều kiện này đọc sổ đối soát Tiền COD (`queries/affiliate/orders.sql`, cột `cod_settled`), mà module Tiền COD đang khóa nên không ai ghi tiền về; để nguyên thì mọi đơn thu hộ nằm mãi ở "Chờ duyệt". Hãng chuyển tiền chậm là việc giữa shop với hãng, không liên quan CTV.
+
+**Việc máy chủ** (làm ở việc 9, vùng tiền: test trước, reviewer ĐẠT): đổi mặc định của cài đặt `requireCodSettled` từ bật sang **tắt**. Ô "Cần tiền thu hộ đã về" ở Cài đặt CTV: **khóa**, mở lại cùng lúc với module Tiền COD nếu sau này shop muốn.
+
 
 ## Menu
 
@@ -84,7 +96,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 |---|---|---|
 | Dự kiến | Đơn vừa đặt | tím |
 | Chờ duyệt | Đơn đã giao, đang trong 14 ngày chờ đổi trả | vàng |
-| Được duyệt | Hết 14 ngày, tiền thu hộ đã về shop | xanh trời |
+| Được duyệt | Đơn Thành công, hết 14 ngày kể từ ngày giao, không có trả hàng đang mở | xanh trời |
 | Đã trả | Đã chuyển khoản trong kỳ chi | xanh lá |
 | Đã hủy | Đơn hủy, hoàn, hoặc không được tính | xám |
 
@@ -209,7 +221,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 **Tab Chương trình:**
 - Chế độ: **Tắt** (mặc định), Thử (tối đa 30 CTV), Mở. Bên cạnh là danh sách điều kiện để mở, có dấu tích: có quy tắc mặc định đã duyệt; điều khoản đã phát hành; đã xong một kỳ thử; đã xác nhận thuế.
 - Ghi nhận đơn: nhớ link 7 ngày, link cuối hay link đầu, mã thắng link, cho CTV lên đơn hộ khách, ngưỡng đơn dồn dập 3.
-- Duyệt và chi: chờ 14 ngày sau giao, cần tiền thu hộ đã về, ngưỡng chi 200.000đ, hai người duyệt kỳ chi.
+- Duyệt và chi: chờ 14 ngày sau giao, ngưỡng chi 200.000đ, hai người duyệt kỳ chi. Ô "Cần tiền thu hộ đã về": khóa, mặc định tắt (chủ shop 24/12, xem mục "Duyệt hoa hồng không phụ thuộc hãng vận chuyển").
 - Thuế: 10% khi một lần chi từ 5.000.000đ. Nút **Xác nhận sau khi hỏi kế toán**, bắt ghi đã hỏi ai, ngày nào. Sửa số thuế thì mất xác nhận.
 
 **Tab Quy tắc hoa hồng:** bảng Tên, Phạm vi (Mặc định, Nhóm, Sản phẩm, Riêng CTV), Áp cho, Tỷ lệ, Hiệu lực, Trạng thái, Phiên bản. Nút Tạo quy tắc. Ô **Thử quy tắc**: chọn CTV, sản phẩm, ngày → hiện quy tắc nào được áp và vì sao.

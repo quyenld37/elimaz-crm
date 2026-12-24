@@ -106,7 +106,7 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
 - Link của từng số trong khối Đơn hàng (đọc `href`, rồi mở danh sách đơn xem ô Trạng thái): Đang đóng gói = Đang đóng gói, Đã đóng gói, Đổi kho hàng (`statuses` 42, 40, 73); Đang chuyển = Chờ thu gom, Đang chuyển (43, 59); Đơn hoàn hủy = Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn (63, 64, 58, 71, 74, 72). Cả ba link đều lọc ngày tạo theo kỳ và 4 loại đơn (`type` 1, 3, 17, 20).
 - Ô "Đơn mới / Chờ xử lý" và "Trả hàng hoàn tiền" trống ở cả 6 kỳ lúc 09:30, không có link, nên chưa đọc được nhóm trạng thái.
 - Sản phẩm bán chạy, ô Top: Top 10, Top 30, Top 50.
-- **Doanh thu trừ đơn hủy:** kỳ Hôm qua (23/12) Tổng quan ghi 98 đơn; danh sách đơn lọc ngày tạo 23/12 có 104 đơn, trong đó 6 đơn Khách hủy, Hệ thống hủy, HVC hủy. 104 − 6 = 98.
+- ~~Doanh thu trừ đơn hủy~~ **Sai, đã đối lại trưa 24/12, xem đoạn dưới.** Kỳ Hôm qua (23/12) Tổng quan ghi 98 đơn; danh sách đơn lọc ngày tạo 23/12 có 104 đơn, trong đó 6 đơn hủy. 104 − 6 = 98 chỉ là trùng số.
 
 **Báo cáo Đơn hàng → Theo trạng thái.**
 
@@ -123,3 +123,10 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
   - Số đang chuyển ở báo cáo này không khớp số đang chuyển ở danh sách, vì đơn Đang hoàn và Xác nhận hoàn được xếp vào cột Chuyển hoàn để đánh giá tỷ lệ hoàn hủy.
 
 **Cửa hàng.** Menu Cài đặt có 14 mục: Nhân viên, Cài đặt chung, Bán hàng và XNK, Đơn hàng và vận chuyển, Cài đặt nhãn, Mẫu in, Gửi Zalo, Gửi email, Gửi SMS, Thanh toán, Chi nhánh, Đại lý, Hạn sử dụng, Business Tools. Không có mục danh sách cửa hàng. Chi nhánh: bảng ID, Mã, Tên, Người tạo, Ngày tạo, 0 dòng. Chỗ tạo cửa hàng chưa tìm thấy.
+
+## Đối số trưa 24/12/2026 (chỉ xem)
+
+- **4 loại đơn của Tổng quan** (`type` 1, 3, 17, 20; mở ô Loại ở danh sách đơn): Giao hàng tận nhà, Đặt trước, Đền bù mất hàng, Đơn gửi hàng mẫu. Ô Loại có 11 lựa chọn: Giao hàng tận nhà, Mua tại quầy, Đặt trước, Đổi quà, Xin báo giá, Đổi trả sản phẩm, Khách trả lại hàng, Hàng chuyển kho, Đơn hoàn một phần, Đền bù mất hàng, Đơn gửi hàng mẫu.
+- **Số đơn ở bảng Tổng quan = mọi đơn 4 loại tạo trong kỳ, không trừ hủy, không trừ hoàn.** Ngày 23/12: Tổng quan 98; danh sách đơn 4 loại tạo 23/12: 98; mọi loại: 104. Tháng 11: số ở Tổng quan lệch 1 so với danh sách đơn 4 loại tạo trong tháng; trong danh sách đó, đơn hủy (Khách hủy, Hệ thống hủy, HVC hủy) và đơn hoàn (Đang hoàn, Xác nhận hoàn, Đã hoàn) cộng lại hơn một nghìn đơn, nên chắc chắn không bị trừ. Chưa cộng tay được tiền doanh thu.
+- **Ô "Đơn mới / Chờ xử lý"** vẫn trống ở kỳ 2 ngày và 7 ngày, trong khi tab Xác nhận của danh sách đơn có 16 đơn, các đơn đầu là Chờ xác nhận tạo ngày 20 đến 22/12. Vậy ô này không đếm Chờ xác nhận. Sáng 08:40 ô có số lúc còn đơn Mới.
+- **Ô "Trả hàng hoàn tiền"** trống ở mọi kỳ.
