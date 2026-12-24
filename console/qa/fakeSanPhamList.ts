@@ -66,7 +66,7 @@ const NAME_120 =
     120,
   );
 
-const id = (kind: number, i: number) =>
+export const id = (kind: number, i: number) =>
   `0195f3b2-0000-7000-8000-${kind.toString(16).padStart(2, "0")}${i.toString(16).padStart(10, "0")}`;
 
 const CATEGORIES = [
@@ -87,7 +87,7 @@ const CATEGORIES = [
   version: 1,
   ...(parent === undefined ? {} : { parentId: id(0x61, Number(parent)) }),
 }));
-const WAREHOUSES = [
+export const WAREHOUSES = [
   { id: id(0x71, 0), code: "ELIMAZ", name: "ELIMAZ", status: "active" },
   { id: id(0x71, 1), code: "HD", name: "Kho Hà Đông", status: "active" },
 ];
@@ -100,7 +100,7 @@ interface Stock {
   damaged: number;
   available: number;
 }
-interface Variant {
+export interface Variant {
   id: string;
   sku: string;
   barcode: string;
@@ -110,10 +110,12 @@ interface Variant {
   costPrice?: number;
   avgCost?: number;
   status: string;
+  version?: number;
+  weightGrams?: number;
   /** Tồn theo từng kho, cùng thứ tự WAREHOUSES. */
   at: readonly Stock[];
 }
-interface Product {
+export interface Product {
   id: string;
   code: string;
   name: string;
@@ -121,11 +123,16 @@ interface Product {
   categoryId: string;
   updatedAt: string;
   photo?: string;
+  version?: number;
+  measureCm?: Obj;
+  tagIds?: string[];
+  attributeValueIds?: string[];
+  images?: { id: string; fileId: string; color?: string; url: string }[];
   variants: Variant[];
 }
 
 /** available = tồn - đang giao - tạm giữ - lỗi. */
-function stockOf(onHand: number, inTransit = 0, held = 0, damaged = 0): Stock {
+export function stockOf(onHand: number, inTransit = 0, held = 0, damaged = 0): Stock {
   return {
     onHand,
     inTransit,
@@ -196,7 +203,7 @@ function product(n: number): Product {
     variants,
   };
 }
-const PRODUCTS = Array.from({ length: 65 }, (_, n) => product(n));
+export const PRODUCTS = Array.from({ length: 65 }, (_, n) => product(n));
 
 const fold = (s: string) =>
   s
@@ -205,7 +212,7 @@ const fold = (s: string) =>
     .replace(/đ/giu, "d")
     .toLowerCase();
 
-let view: { kho?: boolean; gia?: boolean; che?: string } = {};
+export let view: { kho?: boolean; gia?: boolean; che?: string } = {};
 
 function sumOf(stocks: readonly Stock[]): Stock {
   return stocks.reduce(
@@ -281,7 +288,7 @@ function page(q: URLSearchParams): Obj {
         minPrice: Math.min(...prices),
         maxPrice: Math.max(...prices),
         updatedAt: p.updatedAt,
-        ...(p.photo === undefined
+        ...(p.photo === undefined || p.photo === ""
           ? {}
           : {
               cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] },

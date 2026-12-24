@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -50,6 +51,7 @@ import {
   TIGHT_HIDDEN,
 } from "./productColumns";
 import { MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
+import { ProductForm } from "./ProductForm";
 import { DesktopTable, PhoneCard, type RowProps, type SortState } from "./ProductTable";
 
 const ALL = "all";
@@ -101,6 +103,9 @@ function useFilters() {
     stock: (["in_stock", "available"] as const).find((s) => s === sp.get("ton")),
     status: STATUS_OPTIONS.find((s) => s.id === sp.get("tt") && s.locked !== true)?.id ?? "",
     sorted,
+    /** Form đang mở: thêm mới hay sửa một sản phẩm. */
+    adding: sp.get("moi") === "1",
+    editing: sp.get("sua") ?? "",
     size: SIZES.find((s) => s === sp.get("dong")) ?? "50",
   };
 }
@@ -187,9 +192,18 @@ export function ProductList() {
     scroller.current?.scrollTo({ top: 0 });
   }, [filterKey, cursor]);
 
+  // "Thêm mới" sau khi lưu: dựng lại form trống.
+  const [round, setRound] = useState(0);
+  const closeForm = () => {
+    f.set({ moi: "", sua: "" });
+  };
+
   const row: RowProps = {
     canManage: can("catalog.manage"),
     canStock,
+    onEdit: (id) => {
+      f.set({ sua: id });
+    },
     picked,
     // Tính từ trạng thái mới nhất: bấm dồn dập vẫn đủ.
     toggle: (id, on) => {
@@ -230,7 +244,32 @@ export function ProductList() {
 
   return (
     <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
-      <PageHeader title="Sản phẩm" actions={can("catalog.manage") && <CreateMenu />} />
+      <PageHeader
+        title="Sản phẩm"
+        actions={
+          can("catalog.manage") && (
+            <CreateMenu
+              onAdd={() => {
+                f.set({ moi: "1" });
+              }}
+            />
+          )
+        }
+      />
+      {(f.adding || f.editing !== "") && (
+        <ProductForm
+          key={`${f.editing}:${String(round)}`}
+          {...(f.editing === "" ? {} : { id: f.editing })}
+          onClose={closeForm}
+          onNew={() => {
+            setRound(round + 1);
+            f.set({ moi: "1", sua: "" });
+          }}
+          onEdit={(id) => {
+            f.set({ moi: "", sua: id });
+          }}
+        />
+      )}
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <Tabs value="list">
           <div className="no-scrollbar shrink-0 overflow-x-auto border-b">
@@ -349,7 +388,7 @@ export function ProductList() {
   );
 }
 
-function CreateMenu() {
+function CreateMenu({ onAdd }: { onAdd: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -358,7 +397,7 @@ function CreateMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        <LockedItem text="Thêm sản phẩm" />
+        <DropdownMenuItem onSelect={onAdd}>Thêm sản phẩm</DropdownMenuItem>
         <LockedItem text="Nhập từ file" />
         <LockedItem text="Nhập từ Excel sản phẩm Combo" />
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>

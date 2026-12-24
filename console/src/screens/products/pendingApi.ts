@@ -1,7 +1,13 @@
 // Chỗ màn Sản phẩm cần mà API chưa có (plan docs/plan/ky-thuat/san-pham-man-hinh.md, việc 6): danh sách kèm từng màu,
 // size, giá vốn, năm số tồn, trạng thái "Hết hàng", sắp xếp, lọc tồn, tổng số sản phẩm. Làm việc 6: thay bằng client
 // sinh rồi xóa phần tương ứng.
-import type { ProductListItem, VariantStatus } from "../../api";
+import type {
+  CreateProductRequest,
+  Product,
+  ProductListItem,
+  UpdateProductRequest,
+  VariantStatus,
+} from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
 
@@ -50,5 +56,30 @@ export const listProductRows = (q: ProductQuery) =>
     client.get<{ 200: { items: ProductRowApi[]; total: number; nextCursor?: string } }>({
       url: "/api/v1/catalog/products",
       query: { include: "variants", ...q },
+    }),
+  );
+
+// Form thêm, sửa: máy chủ chưa nhận trạng thái "Hết hàng".
+export type EditProduct = Omit<Product, "status"> & { status: SaleStatus };
+export type NewProductBody = Omit<CreateProductRequest, "status"> & { status?: SaleStatus };
+export type ProductPatch = Omit<UpdateProductRequest, "status"> & { status?: SaleStatus };
+
+export const getEditProduct = (id: string) =>
+  unwrap(client.get<{ 200: EditProduct }>({ url: "/api/v1/catalog/products/{id}", path: { id } }));
+export const createEditProduct = (key: string, body: NewProductBody) =>
+  unwrap(
+    client.post<{ 201: EditProduct }>({
+      url: "/api/v1/catalog/products",
+      body,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    }),
+  );
+export const updateEditProduct = (key: string, id: string, body: ProductPatch) =>
+  unwrap(
+    client.patch<{ 200: EditProduct }>({
+      url: "/api/v1/catalog/products/{id}",
+      path: { id },
+      body,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     }),
   );

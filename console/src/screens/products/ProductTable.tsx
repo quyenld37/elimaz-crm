@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -47,6 +48,7 @@ export interface RowProps {
   /** Quyền sửa sản phẩm: không có thì menu dòng không có Sửa, Xóa. */
   canManage: boolean;
   canStock: boolean;
+  onEdit: (id: string) => void;
   picked: ReadonlySet<string>;
   toggle: (id: string, on: boolean) => void;
   /** Sản phẩm đang đổi trạng thái đóng, mở so với mặc định (máy tính mở, điện thoại đóng). */
@@ -80,7 +82,15 @@ function RowMenu({ p, row }: { p: RowProps; row: ProductRowApi }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <LockedItem text="Khuyến mại" />
-        {p.canManage && <LockedItem text="Sửa" />}
+        {p.canManage && (
+          <DropdownMenuItem
+            onSelect={() => {
+              p.onEdit(row.id);
+            }}
+          >
+            Sửa
+          </DropdownMenuItem>
+        )}
         <LockedItem text="Xem trên website" />
         {p.canManage && <LockedItem text="Xóa" />}
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>

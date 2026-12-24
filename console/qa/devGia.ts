@@ -3,6 +3,7 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { donGia } from "./fakeDon.ts";
+import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
@@ -17,6 +18,12 @@ export function profileFrom(name: string | undefined): ProfileName {
     throw new Error(`CRM_HO_SO="${name}" không có; chọn một trong: ${Object.keys(PROFILES).join(", ")}`);
   }
   return name;
+}
+
+async function readBytes(req: IncomingMessage): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  for await (const chunk of req) parts.push(Buffer.from(chunk as Buffer));
+  return Buffer.concat(parts);
 }
 
 async function readJSON(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -39,24 +46,47 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       return;
     }
+    const image = /^\/api\/v1\/gia\/san-pham\/anh\/([^/]+)$/u.exec(pathname)?.[1];
+    if (image !== undefined) {
+      if (req.method === "PUT") {
+        void readBytes(req).then((bytes) => {
+          putFile(image, bytes);
+          res.writeHead(200);
+          res.end();
+        });
+      } else {
+        const file = fileBytes(image);
+        res.writeHead(file?.bytes === undefined ? 404 : 200, { "content-type": file?.type ?? "text/plain" });
+        res.end(file?.bytes);
+      }
+      return;
+    }
     if (
       profile === "thuong" &&
-      pathname !== "/api/v1/gia/san-pham" &&
+      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|categories|attributes|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents))/u.test(
+        pathname,
+      )
+    ) {
+      void readJSON(req).then((body) => {
+        const method = req.method ?? "GET";
+        const key = String(req.headers["idempotency-key"] ?? "");
+        const r =
+          sanPhamFormGia(method, url, body, key) ??
+          sanPhamGia(method, url, body) ??
+          fakeResponse(spec, method, pathname, profile);
+        if ("drop" in r) req.socket.destroy();
+        else send(r);
+      });
+      return;
+    }
+    if (
+      profile === "thuong" &&
       /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
         pathname,
       )
     ) {
       void readJSON(req).then((body) => {
         send(donGia(req.method ?? "GET", url, body) ?? fakeResponse(spec, req.method ?? "GET", pathname, profile));
-      });
-      return;
-    }
-    if (
-      profile === "thuong" &&
-      /^\/api\/v1\/(gia\/san-pham|catalog\/products|catalog\/categories|inventory\/warehouses)$/u.test(pathname)
-    ) {
-      void readJSON(req).then((body) => {
-        send(sanPhamGia(req.method ?? "GET", url, body) ?? fakeResponse(spec, req.method ?? "GET", pathname, profile));
       });
       return;
     }
