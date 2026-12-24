@@ -1,0 +1,141 @@
+package order_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"elimaz.com.vn/crm/internal/modules/order"
+)
+
+// orderInStatus tạo đơn một dòng v ×2 rồi đưa tới trạng thái status bằng đúng đường của nó; trả đơn đọc lại.
+func (e *orderEnv) orderInStatus(status string, v uuid.UUID) order.Order {
+	e.t.Helper()
+	var o order.Order
+	switch status {
+	case order.StatusDraft:
+		o = e.draftWith(v, 2, "")
+	case order.StatusNew:
+		o = e.newOrderOf(v, 2)
+	case order.StatusDelivered:
+		o = e.deliveredOrder(ln(v, 2, 0))
+	default:
+		o = e.mustCreateM2(e.m2Input(0, ln(v, 2, 0))).Order
+		e.leaveConfirmed(o, status)
+	}
+	if o = e.get(o.ID); o.Status != status {
+		e.t.Fatalf("dựng đơn %s, có %s", status, o.Status)
+	}
+	return o
+}
+
+// leaveConfirmed đưa đơn confirmed o sang cancelled, cancel_requested hoặc returned (confirmed: để nguyên).
+func (e *orderEnv) leaveConfirmed(o order.Order, status string) {
+	e.t.Helper()
+	if status == order.StatusConfirmed {
+		return
+	}
+	if status != order.StatusCancelled {
+		s := uuid.New()
+		if err := e.attachBy(o.ID, s); err != nil {
+			e.t.Fatal(err)
+		}
+		if status == order.StatusReturned {
+			e.mustOnEvent(o.ID, s, order.StepPickedUp, true)
+			r := e.openCarrierReturn(o.ID, s)
+			e.mustReceive(r, receiveAll(r, order.ConditionSellable)...)
+			return
+		}
+		o = e.get(o.ID)
+	}
+	if _, err := e.cancel(o); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// Phiếu khách trả tạo được ở mọi trạng thái đơn, như Nhanh (chủ shop 24/12/2026): đơn 2 cái giá 200.000, trả 1 → phiếu
+// requested, tiền hoàn 200.000; đơn gốc giữ trạng thái, version; tồn không đổi. Trả quá số đã mua vẫn chặn. Đơn
+// returned: phiếu hoàn của hãng (đủ mọi dòng) không tính là khách đã trả.
+func TestCreateReturn_AnyStatus(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	for _, status := range []string{
+		order.StatusDraft, order.StatusNew, order.StatusConfirmed, order.StatusCancelRequested, order.StatusCancelled,
+		order.StatusDelivered, order.StatusReturned,
+	} {
+		v := e.variant(200000, 5)
+		o := e.orderInStatus(status, v)
+		it, stock := o.Items[0].ID, e.balance(v)
+		if _, err := e.createReturn(o.ID, custReturn(rl(it, 3))); !errors.Is(err, order.ErrReturnQtyExceeds) {
+			t.Errorf("%s: trả 3 của 2: %v, mong ErrReturnQtyExceeds", status, err)
+		}
+		r, err := e.createReturn(o.ID, custReturn(rl(it, 1)))
+		if err != nil {
+			t.Errorf("%s: %v", status, err)
+			continue
+		}
+		if r.Status != order.ReturnRequested || r.Kind != order.ReturnCustomer || r.RefundAmount != 200000 {
+			t.Errorf("%s: phiếu %+v", status, r)
+		}
+		if g := e.get(o.ID); g.Status != status || g.Version != o.Version {
+			t.Errorf("%s: đơn gốc đổi thành %s version %d (trước %d)", status, g.Status, g.Version, o.Version)
+		}
+		if b := e.balance(v); b != stock {
+			t.Errorf("%s: tồn %+v → %+v", status, stock, b)
+		}
+		if _, err := e.createReturn(o.ID, custReturn(rl(it, 2))); !errors.Is(err, order.ErrReturnQtyExceeds) {
+			t.Errorf("%s: phiếu hai trả 2 khi còn 1: %v, mong ErrReturnQtyExceeds", status, err)
+		}
+	}
+}
+
+// Đơn đã xóa → ErrNotFound, không có phiếu nào.
+func TestCreateReturn_DeletedOrder(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	o := e.newOrderOf(e.variant(200000, 5), 2)
+	e.mustDelete(o)
+	if _, err := e.createReturn(o.ID, custReturn(rl(o.Items[0].ID, 1))); !errors.Is(err, order.ErrNotFound) {
+		t.Errorf("đơn đã xóa: %v, mong ErrNotFound", err)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.returns WHERE order_id = $1`, o.ID); n != 0 {
+		t.Errorf("%d phiếu của đơn đã xóa", n)
+	}
+}
+
+// Sửa đơn chưa giao khi có phiếu khách trả A ×2 (đơn A ×3, B ×1): bỏ dòng A, giảm A còn 1 → ErrReturnNotAllowed, đơn
+// không đổi; giảm A còn 2, bỏ dòng B → được. Hủy phiếu rồi: giảm A còn 1 được, bỏ dòng A vẫn chặn (phiếu đã hủy còn trỏ
+// tới dòng).
+func TestEdit_KeepsReturnedLines(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	a, b := e.variant(200000, 5), e.variant(100000, 5)
+	o := e.mustCreateM2(e.m2Input(0, ln(a, 3, 0), ln(b, 1, 0))).Order
+	ia, ib := itemOf(t, o, a), itemOf(t, o, b)
+	r := e.mustReturn(o.ID, custReturn(rl(ia.ID, 2)))
+	refused := func(name string, lines *[]order.EditLine) {
+		t.Helper()
+		before := e.get(o.ID)
+		_, err := e.editOrder(o.ID, order.EditInput{Version: before.Version, Lines: lines}, e.actor)
+		if !errors.Is(err, order.ErrReturnNotAllowed) {
+			t.Errorf("%s: %v, mong ErrReturnNotAllowed", name, err)
+		}
+		if got := e.get(o.ID); !sameOrder(got, before) {
+			t.Errorf("%s: đơn đổi: %+v", name, got)
+		}
+	}
+	refused("bỏ dòng A", editLines(editKeep(ib, 1, 0)))
+	refused("giảm A còn 1", editLines(editKeep(ia, 1, 0), editKeep(ib, 1, 0)))
+	got := e.mustEdit(o.ID, order.EditInput{Version: o.Version, Lines: editLines(editKeep(ia, 2, 0))}, e.actor)
+	if len(got.Items) != 1 || got.Items[0].Qty != 2 {
+		t.Fatalf("giảm A còn 2, bỏ B: %+v", got.Items)
+	}
+	if _, err := e.cancelReturn(r); err != nil {
+		t.Fatal(err)
+	}
+	refused("bỏ dòng A sau khi hủy phiếu", editLines(editAdd(b, 1, 0)))
+	if got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, Lines: editLines(editKeep(ia, 1, 0))}, e.actor); got.Items[0].Qty != 1 {
+		t.Errorf("giảm A còn 1 sau khi hủy phiếu: %+v", got.Items)
+	}
+}

@@ -936,8 +936,8 @@ func (UnimplementedHandler) CreateReplyTemplate(ctx context.Context, req *Create
 
 // CreateReturn implements createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn
-// đã giao; chưa đổi tồn (Task M2-22).
+// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
+// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
 //
 // POST /api/v1/orders/{id}/returns
 func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (r CreateReturnRes, _ error) {

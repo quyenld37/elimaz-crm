@@ -83,7 +83,8 @@ type EditResult struct {
 //  1. Kiểm đầu vào không cần database (ErrInvalidInput). Khóa đơn FOR UPDATE (không có → ErrNotFound); version khác →
 //     ErrVersionConflict; khóa mọi dòng đơn theo id (nhóm 7).
 //  2. So với đơn hiện tại: chỉ trường khác giá trị hiện tại là sửa. state.Editable: trường không sửa được →
-//     ErrLockedByShipment khi đơn có vận đơn hiện hành, ngược lại ErrInvalidTransition.
+//     ErrLockedByShipment khi đơn có vận đơn hiện hành, ngược lại ErrInvalidTransition. Bỏ dòng có phiếu trả, giảm dòng
+//     xuống dưới số khách đã trả → ErrReturnNotAllowed.
 //  3. Dòng giữ nguyên giữ đơn giá cũ (KH11); dòng mới chụp giá hiện hành, cùng người bán, còn bán (ErrNotForSale,
 //     ErrMixedSellers, ErrVariantNotFound). Đơn confirmed đổi địa chỉ phải đủ tỉnh, xã (ErrAddressIncomplete).
 //  4. Tiền bằng pricing.Compute. Ngưỡng duyệt giảm giá (khi dòng hoặc giảm giá đổi, tỷ lệ giảm tay mới vượt ngưỡng và
@@ -136,6 +137,9 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 		return EditResult{}, err
 	}
 	if err := checkFlashLinesKept(ctx, q, cur, p.fields); err != nil {
+		return EditResult{}, err
+	}
+	if err := checkReturnedLinesKept(ctx, q, cur.ID, p); err != nil {
 		return EditResult{}, err
 	}
 	noCoupon, err := noCouponItems(ctx, q, cur)
@@ -360,6 +364,26 @@ func checkEditable(cur Order, fields []string) error {
 			return fmt.Errorf("%w: %s", ErrLockedByShipment, f)
 		default:
 			return fmt.Errorf("%w: sửa %s của đơn %s", ErrInvalidTransition, f, cur.Status)
+		}
+	}
+	return nil
+}
+
+// checkReturnedLinesKept: lần sửa p của đơn orderID (đã khóa) giữ mọi dòng có phiếu trả trỏ tới, số lượng không dưới số
+// khách trả của phiếu chưa hủy; không thì ErrReturnNotAllowed (bỏ dòng sẽ vỡ khóa ngoại của phiếu, giảm số thì lách
+// được luật chặn trả quá số đã mua).
+func checkReturnedLinesKept(ctx context.Context, q *store.Queries, orderID uuid.UUID, p editPlan) error {
+	if !p.has(EditFieldLines) {
+		return nil
+	}
+	rows, err := q.ReturnUseOfItems(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("đọc phiếu trả của dòng đơn: %w", err)
+	}
+	for _, r := range rows {
+		i := slices.IndexFunc(p.lines, func(l editedLine) bool { return l.item != nil && l.item.ID == r.OrderItemID })
+		if i < 0 || p.lines[i].qty < r.Returned {
+			return fmt.Errorf("%w: dòng %s có phiếu trả (khách trả %d)", ErrReturnNotAllowed, r.OrderItemID, r.Returned)
 		}
 	}
 	return nil

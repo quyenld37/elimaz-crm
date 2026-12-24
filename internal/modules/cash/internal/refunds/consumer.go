@@ -36,8 +36,8 @@ const topicCancelled = "order." + order.StatusCancelled
 // Consumer mở nghĩa vụ hoàn theo sự kiện đơn:
 //
 //   - order.cancelled: tổng phiếu của đơn trừ bù đổi hàng (exchange_credit) > 0 → nghĩa vụ order_cancel bằng số đó.
-//   - order.returned, order.partially_returned của phiếu customer_return có refundAmount > 0, khi đơn đã thu tiền (đã
-//     giao — COD khách trả qua hãng — hoặc có trả trước) → nghĩa vụ customer_return gắn phiếu bằng refundAmount.
+//   - order.returned, order.partially_returned của phiếu customer_return có refundAmount > 0 → nghĩa vụ customer_return
+//     gắn phiếu bằng refundAmount, không xét đơn gốc đã giao hay đã thu tiền chưa (như Nhanh, chủ shop 24/12/2026).
 //   - order.created của đơn order_type exchange: cấn trừ tiền hoàn của phiếu đổi vào đơn thay thế (phiếu exchange_credit,
 //     COD còn thu = tổng đơn − cấn trừ, không âm); order.returned, order.partially_returned của phiếu exchange: phần dư
 //     tiền hoàn cuối − cấn trừ > 0 → nghĩa vụ exchange của đơn gốc gắn phiếu (exchange.go, Task M3-25).
@@ -91,13 +91,6 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 		return nil
 	}
 	if p.RefundAmount <= 0 || p.ReturnID == uuid.Nil {
-		return nil
-	}
-	o, err := orderOf(ctx, q, p.OrderID)
-	if err != nil {
-		return err
-	}
-	if o.Status != order.StatusDelivered && o.Status != order.StatusReturned && o.PrepaidTotal <= 0 {
 		return nil
 	}
 	return open(ctx, q, p.OrderID, &p.ReturnID, SourceCustomerReturn, p.RefundAmount)

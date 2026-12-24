@@ -8995,8 +8995,8 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 
 // handleCreateReturnRequest handles createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn
-// đã giao; chưa đổi tồn (Task M2-22).
+// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
+// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9044,7 +9044,7 @@ func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateReturnOperation,
-			OperationSummary: "Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn đã giao; chưa đổi tồn (Task M2-22)",
+			OperationSummary: "Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)",
 			OperationID:      "createReturn",
 			Body:             request,
 			RawBody:          rawBody,

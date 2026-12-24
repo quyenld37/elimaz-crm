@@ -1290,7 +1290,7 @@ export const resolveOrderDuplicate = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn đã giao; chưa đổi tồn (Task M2-22)
+ * Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)
  */
 export const createReturn = <ThrowOnError extends boolean = false>(options: Options<CreateReturnData, ThrowOnError>): RequestResult<CreateReturnResponses, CreateReturnErrors, ThrowOnError> => (options.client ?? client).post<CreateReturnResponses, CreateReturnErrors, ThrowOnError>({
     url: '/api/v1/orders/{id}/returns',
