@@ -142961,6 +142961,78 @@ func (s *WebOrderCreated) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes WebOrderLabel as json.
+func (s WebOrderLabel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebOrderLabel from json.
+func (s *WebOrderLabel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebOrderLabel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebOrderLabel(v) {
+	case WebOrderLabelDraft:
+		*s = WebOrderLabelDraft
+	case WebOrderLabelNew:
+		*s = WebOrderLabelNew
+	case WebOrderLabelAwaitingDiscountApproval:
+		*s = WebOrderLabelAwaitingDiscountApproval
+	case WebOrderLabelAwaitingCustomer:
+		*s = WebOrderLabelAwaitingCustomer
+	case WebOrderLabelOutOfStock:
+		*s = WebOrderLabelOutOfStock
+	case WebOrderLabelConfirmed:
+		*s = WebOrderLabelConfirmed
+	case WebOrderLabelPacking:
+		*s = WebOrderLabelPacking
+	case WebOrderLabelPacked:
+		*s = WebOrderLabelPacked
+	case WebOrderLabelSending:
+		*s = WebOrderLabelSending
+	case WebOrderLabelAwaitingPickup:
+		*s = WebOrderLabelAwaitingPickup
+	case WebOrderLabelShipping:
+		*s = WebOrderLabelShipping
+	case WebOrderLabelDeliveryFailed:
+		*s = WebOrderLabelDeliveryFailed
+	case WebOrderLabelReturning:
+		*s = WebOrderLabelReturning
+	case WebOrderLabelCancelRequested:
+		*s = WebOrderLabelCancelRequested
+	case WebOrderLabelCancelled:
+		*s = WebOrderLabelCancelled
+	case WebOrderLabelDelivered:
+		*s = WebOrderLabelDelivered
+	case WebOrderLabelReturned:
+		*s = WebOrderLabelReturned
+	case WebOrderLabelDeleted:
+		*s = WebOrderLabelDeleted
+	default:
+		*s = WebOrderLabel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebOrderLabel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebOrderLabel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *WebOrderLine) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -143966,6 +144038,58 @@ func (s *WebOrderShipment) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *WebOrderShipment) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebOrderStatus as json.
+func (s WebOrderStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebOrderStatus from json.
+func (s *WebOrderStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebOrderStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebOrderStatus(v) {
+	case WebOrderStatusDraft:
+		*s = WebOrderStatusDraft
+	case WebOrderStatusNew:
+		*s = WebOrderStatusNew
+	case WebOrderStatusConfirmed:
+		*s = WebOrderStatusConfirmed
+	case WebOrderStatusCancelRequested:
+		*s = WebOrderStatusCancelRequested
+	case WebOrderStatusCancelled:
+		*s = WebOrderStatusCancelled
+	case WebOrderStatusDelivered:
+		*s = WebOrderStatusDelivered
+	case WebOrderStatusReturned:
+		*s = WebOrderStatusReturned
+	case WebOrderStatusDeleted:
+		*s = WebOrderStatusDeleted
+	default:
+		*s = WebOrderStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebOrderStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebOrderStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

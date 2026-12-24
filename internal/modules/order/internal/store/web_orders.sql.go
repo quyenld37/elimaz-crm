@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -101,7 +102,7 @@ func (q *Queries) SetOrderWebFields(ctx context.Context, arg SetOrderWebFieldsPa
 
 const webOrderByExternalRef = `-- name: WebOrderByExternalRef :one
 
-SELECT id, code, status, grand_total, price_review
+SELECT id, code, status, grand_total, price_review, created_at, (deleted_at IS NOT NULL)::boolean AS deleted
 FROM ord.orders
 WHERE seller_id = $1 AND channel = 'web' AND external_ref = $2
 `
@@ -117,10 +118,13 @@ type WebOrderByExternalRefRow struct {
 	Status      string
 	GrandTotal  int64
 	PriceReview bool
+	CreatedAt   time.Time
+	Deleted     bool
 }
 
 // Đơn từ website (kế hoạch M5, Task 193 / M5-10).
-// Đơn web đã có của mã ngoài external_ref (khóa nghiệp vụ, unique orders_external_ref_key của M2).
+// Đơn web đã có của mã ngoài external_ref (khóa nghiệp vụ, unique orders_external_ref_key của M2), kể cả đơn đã xóa
+// (deleted: website tra đơn nhận trạng thái deleted).
 func (q *Queries) WebOrderByExternalRef(ctx context.Context, arg WebOrderByExternalRefParams) (WebOrderByExternalRefRow, error) {
 	row := q.db.QueryRow(ctx, webOrderByExternalRef, arg.SellerID, arg.ExternalRef)
 	var i WebOrderByExternalRefRow
@@ -130,6 +134,8 @@ func (q *Queries) WebOrderByExternalRef(ctx context.Context, arg WebOrderByExter
 		&i.Status,
 		&i.GrandTotal,
 		&i.PriceReview,
+		&i.CreatedAt,
+		&i.Deleted,
 	)
 	return i, err
 }

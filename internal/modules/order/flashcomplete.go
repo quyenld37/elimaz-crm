@@ -96,6 +96,9 @@ func (w Writer) CompleteFlashDraft(ctx context.Context, tx pgx.Tx, in CompleteFl
 	if !owned {
 		return WebOrderResult{}, ErrNotFound
 	}
+	if ref.Deleted { // đơn đã bị shop xóa: chỉ báo mã và trạng thái, sau khi đã kiểm SĐT (không lộ đơn có tồn tại)
+		return WebOrderResult{OrderID: ref.ID, Code: ref.Code, Status: WebStatusDeleted, Replayed: true, Deleted: true}, nil
+	}
 	cur, err := Get(ctx, tx, seller, ref.ID)
 	if err != nil {
 		return WebOrderResult{}, err

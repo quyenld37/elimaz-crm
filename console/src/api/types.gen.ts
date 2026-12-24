@@ -1187,7 +1187,7 @@ export type WebFlashCompleted = {
      * Mã đơn
      */
     code: string;
-    status: OrderStatus;
+    status: WebOrderStatus;
     grandTotal: Money;
 };
 
@@ -2280,8 +2280,8 @@ export type WebIntakeStatus = {
 export type WebOrderView = {
     externalRef: string;
     code: string;
-    status: OrderStatus;
-    displayStatus: OrderLabel;
+    status: WebOrderStatus;
+    displayStatus: WebOrderLabel;
     shipment?: WebOrderShipment;
     lines: Array<WebOrderLine>;
     merchandise: Money;
@@ -2336,12 +2336,22 @@ export type WebOrderChanges = {
 export type WebOrderChange = {
     id: string;
     externalRef: string;
-    status: OrderStatus;
-    displayStatus: OrderLabel;
+    status: WebOrderStatus;
+    displayStatus: WebOrderLabel;
     shipmentStatus?: string;
     deliveredAt?: string;
     changedAt: string;
 };
+
+/**
+ * Trạng thái đơn gửi website — OrderStatus cộng deleted (đơn đã bị shop xóa; khác cancelled). Đơn deleted chỉ còn mã đơn và trạng thái.
+ */
+export type WebOrderStatus = 'draft' | 'new' | 'confirmed' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned' | 'deleted';
+
+/**
+ * Nhãn gộp gửi website — OrderLabel cộng deleted (đơn đã bị shop xóa). Giữ đủ giá trị của OrderLabel (TestWebOrderEnumsCoverOrder).
+ */
+export type WebOrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'awaiting_customer' | 'out_of_stock' | 'confirmed' | 'packing' | 'packed' | 'sending' | 'awaiting_pickup' | 'shipping' | 'delivery_failed' | 'returning' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned' | 'deleted';
 
 export type WebCancelOrderBody = {
     /**

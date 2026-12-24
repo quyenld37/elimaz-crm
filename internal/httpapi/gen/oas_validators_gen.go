@@ -38028,6 +38028,49 @@ func (s *WebOrderCreated) Validate() error {
 	return nil
 }
 
+func (s WebOrderLabel) Validate() error {
+	switch s {
+	case "draft":
+		return nil
+	case "new":
+		return nil
+	case "awaiting_discount_approval":
+		return nil
+	case "awaiting_customer":
+		return nil
+	case "out_of_stock":
+		return nil
+	case "confirmed":
+		return nil
+	case "packing":
+		return nil
+	case "packed":
+		return nil
+	case "sending":
+		return nil
+	case "awaiting_pickup":
+		return nil
+	case "shipping":
+		return nil
+	case "delivery_failed":
+		return nil
+	case "returning":
+		return nil
+	case "cancel_requested":
+		return nil
+	case "cancelled":
+		return nil
+	case "delivered":
+		return nil
+	case "returned":
+		return nil
+	case "deleted":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *WebOrderLine) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -38486,6 +38529,29 @@ func (s WebOrderRequestSubmittedVia) Validate() error {
 	case "sync":
 		return nil
 	case "queued":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s WebOrderStatus) Validate() error {
+	switch s {
+	case "draft":
+		return nil
+	case "new":
+		return nil
+	case "confirmed":
+		return nil
+	case "cancel_requested":
+		return nil
+	case "cancelled":
+		return nil
+	case "delivered":
+		return nil
+	case "returned":
+		return nil
+	case "deleted":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

@@ -91,6 +91,7 @@ SET deleted_at          = $1,
     deleted_by          = $2::uuid,
     deleted_label       = $3,
     deleted_cancel_kind = $4::text,
+    updated_at          = $1::timestamptz,
     version             = version + 1
 WHERE seller_id = $5 AND id = $6 AND version = $7 AND status = 'cancelled' AND deleted_at IS NULL
 `
@@ -108,7 +109,8 @@ type SoftDeleteOrderParams struct {
 // Xóa đơn và "Lịch sử sửa xóa" (plan don-hang-may-chu, PR 3; cột ở migration 0803). Chạy trong tenancy.WithTenant,
 // trong tx của bên gọi; đơn đã khóa bằng LockOrder (ADR-46 nhóm 7).
 // Đánh dấu xóa đơn đã cancelled (đơn còn sống đã qua đường hủy ngay trước, cùng tx) ở đúng version, tăng version để
-// lệnh ghi cũ đang giữ version trước bị từ chối. Đơn đã xóa (deleted_at IS NOT NULL) không khớp.
+// lệnh ghi cũ đang giữ version trước bị từ chối. Đơn đã xóa (deleted_at IS NOT NULL) không khớp. Ghi updated_at để
+// luồng thay đổi gửi website (weborders.Changes) báo trạng thái deleted, kể cả khi đơn đã hủy sẵn từ trước.
 func (q *Queries) SoftDeleteOrder(ctx context.Context, arg SoftDeleteOrderParams) (int64, error) {
 	result, err := q.db.Exec(ctx, softDeleteOrder,
 		arg.Now,

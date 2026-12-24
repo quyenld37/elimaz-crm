@@ -43,10 +43,14 @@ type WebOrderView struct {
 	CreatedAt                                               time.Time
 	DeliveredAt, ExchangeUntil                              *time.Time
 	Cancellable, PriceReview                                bool
+	// Deleted: đơn đã bị xóa. Khi đó Status là WebStatusDeleted và chỉ có ExternalRef, Code, CreatedAt; không dòng,
+	// không tiền, không vận đơn.
+	Deleted bool
 }
 
 // GetWebOrder trả đơn kênh web có mã ngoài externalRef của người bán sellerID (đọc không khóa) lúc now (tính số còn
-// đổi được). Không có, không phải kênh web, của tenant khác → ErrNotFound.
+// đổi được). Không có, không phải kênh web, của tenant khác → ErrNotFound. Đơn đã xóa → bản xem chỉ có mã và trạng thái
+// WebStatusDeleted (Deleted = true).
 func GetWebOrder(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef string, now time.Time) (WebOrderView, error) {
 	q := store.New(tx)
 	ref, found, err := webOrderByRef(ctx, tx, sellerID, strings.TrimSpace(externalRef))
@@ -55,6 +59,11 @@ func GetWebOrder(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef
 		return WebOrderView{}, err
 	case !found:
 		return WebOrderView{}, ErrNotFound
+	case ref.Deleted:
+		return WebOrderView{
+			ExternalRef: strings.TrimSpace(externalRef), Code: ref.Code, Status: WebStatusDeleted, CreatedAt: ref.CreatedAt,
+			Deleted: true,
+		}, nil
 	}
 	o, err := Get(ctx, tx, sellerID, ref.OrderID)
 	if err != nil {

@@ -126,3 +126,43 @@ func TestDeleteOrder_NoOpenRequests(t *testing.T) {
 		t.Errorf("lệnh xóa bị từ chối vẫn đóng yêu cầu: %q, version %d", got.Status, got.Version)
 	}
 }
+
+// Website tra đơn đã xóa (chủ shop chốt 24/12/2026): cả đơn còn sống bị xóa lẫn đơn đã hủy rồi xóa trả bản xem chỉ có
+// mã ngoài, mã đơn, lúc tạo và trạng thái deleted; không dòng, không tiền, không vận đơn, không hủy được. Đơn chưa xóa
+// không đổi.
+func TestGetWebOrder_Deleted(t *testing.T) {
+	t.Parallel()
+	e := newReqEnv(t)
+	v := e.variant(200000, 10)
+	live := e.webOrder("W-1", false, ln(v, 1, 0))
+	cancelled := e.webOrder("W-2", false, ln(v, 2, 0))
+	e.webOrder("W-3", false, ln(v, 1, 0))
+	if _, err := e.cancelWeb("W-2", ""); err != nil {
+		t.Fatalf("khách hủy W-2: %v", err)
+	}
+	if err := e.app(func(tx pgx.Tx) error {
+		o, err := order.Get(t.Context(), tx, e.seller, cancelled.ID)
+		cancelled.Version = o.Version
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range []order.Order{live, cancelled} {
+		if _, err := e.deleteWith(o); err != nil {
+			t.Fatalf("xóa đơn %s: %v", o.Code, err)
+		}
+	}
+	for ref, o := range map[string]order.Order{"W-1": live, "W-2": cancelled} {
+		got := e.mustGetWeb(ref, e.now())
+		if !got.Deleted || got.Status != order.WebStatusDeleted || got.Code != o.Code || got.ExternalRef != ref ||
+			got.CreatedAt.IsZero() || len(got.Lines) != 0 || got.GrandTotal != 0 || got.Merchandise != 0 ||
+			got.ShippingFee != 0 || got.Discount != 0 || got.Cancellable || got.CurrentShipmentID != nil ||
+			got.PendingReason != "" || got.PackingStatus != "" {
+			t.Errorf("tra đơn đã xóa %s: %+v", ref, got)
+		}
+	}
+	if kept := e.mustGetWeb("W-3", e.now()); kept.Deleted || kept.Status != order.StatusConfirmed || len(kept.Lines) != 1 ||
+		kept.GrandTotal == 0 || !kept.Cancellable {
+		t.Errorf("đơn chưa xóa đổi hành vi: %+v", kept)
+	}
+}

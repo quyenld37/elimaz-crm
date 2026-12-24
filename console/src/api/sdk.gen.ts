@@ -2882,7 +2882,8 @@ export const webFlashCurrent = <ThrowOnError extends boolean = false>(options?: 
  * Đơn nháp của lượt mua (externalRef của lượt mua) thành đơn new (COD, không mã giảm): ghi địa chỉ, phí ship, lựa
  * chọn giao hàng (cùng dạng đơn web, đối chiếu như webCreateOrder), ghi chú; suất đang giữ thành đã bán. phone phải
  * là SĐT của khách đã mua (SĐT khác, mã không có, không phải đơn flash → 404 not_found, không lộ đơn có tồn tại).
- * Quá hạn giữ → đơn bị hủy (suất trả lại đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Lưu
+ * Quá hạn giữ → đơn bị hủy (suất trả lại đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Đơn đã bị shop xóa (đúng SĐT) → 200 với
+ * status deleted, grandTotal 0. Lưu
  * theo khóa: 200, 422 hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa chỉ, giao hàng,
  * 503.
  *
@@ -2924,7 +2925,8 @@ export const webFlashBuy = <ThrowOnError extends boolean = false>(options: Optio
  * changedAt là lúc muộn hơn của lần đổi đơn và lần đổi trạng thái vận đơn hiện hành. Trả đơn có (changedAt, id) >
  * (since, afterId) — afterId bỏ trống là lấy cả đơn đúng mốc since. hasMore = true thì gọi tiếp ngay với
  * nextSince, nextAfterId; hết thì lần sau gọi với nextSince lùi 30 s (đơn ghi chậm) — đơn có thể lặp lại, website
- * ghi đè theo externalRef. since sai định dạng, limit ngoài 1–500 → 400 bad_request.
+ * ghi đè theo externalRef. Đơn bị shop xóa báo status và displayStatus là deleted (không phải cancelled), không
+ * shipmentStatus. since sai định dạng, limit ngoài 1–500 → 400 bad_request.
  *
  */
 export const webOrderChanges = <ThrowOnError extends boolean = false>(options: Options<WebOrderChangesData, ThrowOnError>): RequestResult<WebOrderChangesResponses, WebOrderChangesErrors, ThrowOnError> => (options.client ?? client).get<WebOrderChangesResponses, WebOrderChangesErrors, ThrowOnError>({ url: '/api/v1/web/orders/changes', ...options });
@@ -2935,6 +2937,8 @@ export const webOrderChanges = <ThrowOnError extends boolean = false>(options: O
  * Chỉ đơn kênh web; đơn nhập tay, đơn của shop khác → 404 not_found. displayStatus là nhãn gộp (OrderLabel) đã bỏ
  * các nhãn chỉ nội bộ (nháp, chờ duyệt giảm, chờ khách, hết hàng → new). deliveredAt, exchangeUntil,
  * lines[].exchangeableQty cho nút "Yêu cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn).
+ * Đơn đã bị shop xóa: 200 với status và displayStatus là deleted, chỉ còn externalRef, code, createdAt; lines rỗng,
+ * các số tiền 0, không shipment.
  *
  */
 export const webGetOrder = <ThrowOnError extends boolean = false>(options: Options<WebGetOrderData, ThrowOnError>): RequestResult<WebGetOrderResponses, WebGetOrderErrors, ThrowOnError> => (options.client ?? client).get<WebGetOrderResponses, WebGetOrderErrors, ThrowOnError>({ url: '/api/v1/web/orders/{externalRef}', ...options });

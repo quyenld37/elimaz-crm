@@ -44524,9 +44524,10 @@ func (s *Server) handleWebFlashBuyRequest(args [2]string, argsEscaped bool, w ht
 // chiếu như webCreateOrder), ghi chú; suất đang giữ thành đã bán. phone phải là SĐT
 // của khách đã mua (SĐT khác, mã không có, không phải đơn flash → 404 not_found,
 // không lộ đơn có tồn tại). Quá hạn giữ → đơn bị hủy (suất trả lại
-// đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Lưu theo
-// khóa: 200, 422 hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa
-// chỉ, giao hàng, 503.
+// đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Đơn đã
+// bị shop xóa (đúng SĐT) → 200 với status deleted, grandTotal 0. Lưu theo khóa: 200, 422
+// hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa chỉ, giao hàng,
+// 503.
 //
 // POST /api/v1/web/flash-orders/{externalRef}/complete
 func (s *Server) handleWebFlashCompleteRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -44703,7 +44704,9 @@ func (s *Server) handleWebFlashCurrentRequest(args [0]string, argsEscaped bool, 
 // Chỉ đơn kênh web; đơn nhập tay, đơn của shop khác → 404 not_found. displayStatus là
 // nhãn gộp (OrderLabel) đã bỏ các nhãn chỉ nội bộ (nháp, chờ duyệt giảm, chờ
 // khách, hết hàng → new). deliveredAt, exchangeUntil, lines[].exchangeableQty cho nút "Yêu
-// cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn).
+// cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn). Đơn đã bị
+// shop xóa: 200 với status và displayStatus là deleted, chỉ còn externalRef, code, createdAt;
+// lines rỗng, các số tiền 0, không shipment.
 //
 // GET /api/v1/web/orders/{externalRef}
 func (s *Server) handleWebGetOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -45594,8 +45597,9 @@ func (s *Server) handleWebMarkCouponGivenRequest(args [1]string, argsEscaped boo
 // hiện hành. Trả đơn có (changedAt, id) > (since, afterId) — afterId bỏ trống là lấy
 // cả đơn đúng mốc since. hasMore = true thì gọi tiếp ngay với nextSince, nextAfterId;
 // hết thì lần sau gọi với nextSince lùi 30 s (đơn ghi chậm) — đơn có thể lặp
-// lại, website ghi đè theo externalRef. since sai định dạng, limit ngoài 1–500 → 400
-// bad_request.
+// lại, website ghi đè theo externalRef. Đơn bị shop xóa báo status và displayStatus là
+// deleted (không phải cancelled), không shipmentStatus. since sai định dạng, limit ngoài
+// 1–500 → 400 bad_request.
 //
 // GET /api/v1/web/orders/changes
 func (s *Server) handleWebOrderChangesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

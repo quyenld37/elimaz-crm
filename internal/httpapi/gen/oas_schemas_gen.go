@@ -68121,9 +68121,9 @@ func (s *WebFlashCompleteRequest) SetNote(val OptString) {
 // Ref: #/components/schemas/WebFlashCompleted
 type WebFlashCompleted struct {
 	// Mã đơn.
-	Code       string      `json:"code"`
-	Status     OrderStatus `json:"status"`
-	GrandTotal Money       `json:"grandTotal"`
+	Code       string         `json:"code"`
+	Status     WebOrderStatus `json:"status"`
+	GrandTotal Money          `json:"grandTotal"`
 }
 
 // GetCode returns the value of Code.
@@ -68132,7 +68132,7 @@ func (s *WebFlashCompleted) GetCode() string {
 }
 
 // GetStatus returns the value of Status.
-func (s *WebFlashCompleted) GetStatus() OrderStatus {
+func (s *WebFlashCompleted) GetStatus() WebOrderStatus {
 	return s.Status
 }
 
@@ -68147,7 +68147,7 @@ func (s *WebFlashCompleted) SetCode(val string) {
 }
 
 // SetStatus sets the value of Status.
-func (s *WebFlashCompleted) SetStatus(val OrderStatus) {
+func (s *WebFlashCompleted) SetStatus(val WebOrderStatus) {
 	s.Status = val
 }
 
@@ -69286,13 +69286,13 @@ func (s *WebLookPhoto) SetVariants(val []WebImageVariant) {
 
 // Ref: #/components/schemas/WebOrderChange
 type WebOrderChange struct {
-	ID             uuid.UUID   `json:"id"`
-	ExternalRef    string      `json:"externalRef"`
-	Status         OrderStatus `json:"status"`
-	DisplayStatus  OrderLabel  `json:"displayStatus"`
-	ShipmentStatus OptString   `json:"shipmentStatus"`
-	DeliveredAt    OptDateTime `json:"deliveredAt"`
-	ChangedAt      time.Time   `json:"changedAt"`
+	ID             uuid.UUID      `json:"id"`
+	ExternalRef    string         `json:"externalRef"`
+	Status         WebOrderStatus `json:"status"`
+	DisplayStatus  WebOrderLabel  `json:"displayStatus"`
+	ShipmentStatus OptString      `json:"shipmentStatus"`
+	DeliveredAt    OptDateTime    `json:"deliveredAt"`
+	ChangedAt      time.Time      `json:"changedAt"`
 }
 
 // GetID returns the value of ID.
@@ -69306,12 +69306,12 @@ func (s *WebOrderChange) GetExternalRef() string {
 }
 
 // GetStatus returns the value of Status.
-func (s *WebOrderChange) GetStatus() OrderStatus {
+func (s *WebOrderChange) GetStatus() WebOrderStatus {
 	return s.Status
 }
 
 // GetDisplayStatus returns the value of DisplayStatus.
-func (s *WebOrderChange) GetDisplayStatus() OrderLabel {
+func (s *WebOrderChange) GetDisplayStatus() WebOrderLabel {
 	return s.DisplayStatus
 }
 
@@ -69341,12 +69341,12 @@ func (s *WebOrderChange) SetExternalRef(val string) {
 }
 
 // SetStatus sets the value of Status.
-func (s *WebOrderChange) SetStatus(val OrderStatus) {
+func (s *WebOrderChange) SetStatus(val WebOrderStatus) {
 	s.Status = val
 }
 
 // SetDisplayStatus sets the value of DisplayStatus.
-func (s *WebOrderChange) SetDisplayStatus(val OrderLabel) {
+func (s *WebOrderChange) SetDisplayStatus(val WebOrderLabel) {
 	s.DisplayStatus = val
 }
 
@@ -69476,6 +69476,162 @@ func (s *WebOrderCreated) SetPriceReview(val bool) {
 }
 
 func (*WebOrderCreated) webCreateOrderRes() {}
+
+// Nhãn gộp gửi website — OrderLabel cộng deleted (đơn đã bị shop xóa). Giữ đủ
+// giá trị của OrderLabel (TestWebOrderEnumsCoverOrder).
+// Ref: #/components/schemas/WebOrderLabel
+type WebOrderLabel string
+
+const (
+	WebOrderLabelDraft                    WebOrderLabel = "draft"
+	WebOrderLabelNew                      WebOrderLabel = "new"
+	WebOrderLabelAwaitingDiscountApproval WebOrderLabel = "awaiting_discount_approval"
+	WebOrderLabelAwaitingCustomer         WebOrderLabel = "awaiting_customer"
+	WebOrderLabelOutOfStock               WebOrderLabel = "out_of_stock"
+	WebOrderLabelConfirmed                WebOrderLabel = "confirmed"
+	WebOrderLabelPacking                  WebOrderLabel = "packing"
+	WebOrderLabelPacked                   WebOrderLabel = "packed"
+	WebOrderLabelSending                  WebOrderLabel = "sending"
+	WebOrderLabelAwaitingPickup           WebOrderLabel = "awaiting_pickup"
+	WebOrderLabelShipping                 WebOrderLabel = "shipping"
+	WebOrderLabelDeliveryFailed           WebOrderLabel = "delivery_failed"
+	WebOrderLabelReturning                WebOrderLabel = "returning"
+	WebOrderLabelCancelRequested          WebOrderLabel = "cancel_requested"
+	WebOrderLabelCancelled                WebOrderLabel = "cancelled"
+	WebOrderLabelDelivered                WebOrderLabel = "delivered"
+	WebOrderLabelReturned                 WebOrderLabel = "returned"
+	WebOrderLabelDeleted                  WebOrderLabel = "deleted"
+)
+
+// AllValues returns all WebOrderLabel values.
+func (WebOrderLabel) AllValues() []WebOrderLabel {
+	return []WebOrderLabel{
+		WebOrderLabelDraft,
+		WebOrderLabelNew,
+		WebOrderLabelAwaitingDiscountApproval,
+		WebOrderLabelAwaitingCustomer,
+		WebOrderLabelOutOfStock,
+		WebOrderLabelConfirmed,
+		WebOrderLabelPacking,
+		WebOrderLabelPacked,
+		WebOrderLabelSending,
+		WebOrderLabelAwaitingPickup,
+		WebOrderLabelShipping,
+		WebOrderLabelDeliveryFailed,
+		WebOrderLabelReturning,
+		WebOrderLabelCancelRequested,
+		WebOrderLabelCancelled,
+		WebOrderLabelDelivered,
+		WebOrderLabelReturned,
+		WebOrderLabelDeleted,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebOrderLabel) MarshalText() ([]byte, error) {
+	switch s {
+	case WebOrderLabelDraft:
+		return []byte(s), nil
+	case WebOrderLabelNew:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingDiscountApproval:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingCustomer:
+		return []byte(s), nil
+	case WebOrderLabelOutOfStock:
+		return []byte(s), nil
+	case WebOrderLabelConfirmed:
+		return []byte(s), nil
+	case WebOrderLabelPacking:
+		return []byte(s), nil
+	case WebOrderLabelPacked:
+		return []byte(s), nil
+	case WebOrderLabelSending:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingPickup:
+		return []byte(s), nil
+	case WebOrderLabelShipping:
+		return []byte(s), nil
+	case WebOrderLabelDeliveryFailed:
+		return []byte(s), nil
+	case WebOrderLabelReturning:
+		return []byte(s), nil
+	case WebOrderLabelCancelRequested:
+		return []byte(s), nil
+	case WebOrderLabelCancelled:
+		return []byte(s), nil
+	case WebOrderLabelDelivered:
+		return []byte(s), nil
+	case WebOrderLabelReturned:
+		return []byte(s), nil
+	case WebOrderLabelDeleted:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebOrderLabel) UnmarshalText(data []byte) error {
+	switch WebOrderLabel(data) {
+	case WebOrderLabelDraft:
+		*s = WebOrderLabelDraft
+		return nil
+	case WebOrderLabelNew:
+		*s = WebOrderLabelNew
+		return nil
+	case WebOrderLabelAwaitingDiscountApproval:
+		*s = WebOrderLabelAwaitingDiscountApproval
+		return nil
+	case WebOrderLabelAwaitingCustomer:
+		*s = WebOrderLabelAwaitingCustomer
+		return nil
+	case WebOrderLabelOutOfStock:
+		*s = WebOrderLabelOutOfStock
+		return nil
+	case WebOrderLabelConfirmed:
+		*s = WebOrderLabelConfirmed
+		return nil
+	case WebOrderLabelPacking:
+		*s = WebOrderLabelPacking
+		return nil
+	case WebOrderLabelPacked:
+		*s = WebOrderLabelPacked
+		return nil
+	case WebOrderLabelSending:
+		*s = WebOrderLabelSending
+		return nil
+	case WebOrderLabelAwaitingPickup:
+		*s = WebOrderLabelAwaitingPickup
+		return nil
+	case WebOrderLabelShipping:
+		*s = WebOrderLabelShipping
+		return nil
+	case WebOrderLabelDeliveryFailed:
+		*s = WebOrderLabelDeliveryFailed
+		return nil
+	case WebOrderLabelReturning:
+		*s = WebOrderLabelReturning
+		return nil
+	case WebOrderLabelCancelRequested:
+		*s = WebOrderLabelCancelRequested
+		return nil
+	case WebOrderLabelCancelled:
+		*s = WebOrderLabelCancelled
+		return nil
+	case WebOrderLabelDelivered:
+		*s = WebOrderLabelDelivered
+		return nil
+	case WebOrderLabelReturned:
+		*s = WebOrderLabelReturned
+		return nil
+	case WebOrderLabelDeleted:
+		*s = WebOrderLabelDeleted
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/WebOrderLine
 type WebOrderLine struct {
@@ -69895,14 +70051,100 @@ func (s *WebOrderShipment) SetDeliveredAt(val OptDateTime) {
 	s.DeliveredAt = val
 }
 
+// Trạng thái đơn gửi website — OrderStatus cộng deleted (đơn đã bị shop xóa; khác
+// cancelled). Đơn deleted chỉ còn mã đơn và trạng thái.
+// Ref: #/components/schemas/WebOrderStatus
+type WebOrderStatus string
+
+const (
+	WebOrderStatusDraft           WebOrderStatus = "draft"
+	WebOrderStatusNew             WebOrderStatus = "new"
+	WebOrderStatusConfirmed       WebOrderStatus = "confirmed"
+	WebOrderStatusCancelRequested WebOrderStatus = "cancel_requested"
+	WebOrderStatusCancelled       WebOrderStatus = "cancelled"
+	WebOrderStatusDelivered       WebOrderStatus = "delivered"
+	WebOrderStatusReturned        WebOrderStatus = "returned"
+	WebOrderStatusDeleted         WebOrderStatus = "deleted"
+)
+
+// AllValues returns all WebOrderStatus values.
+func (WebOrderStatus) AllValues() []WebOrderStatus {
+	return []WebOrderStatus{
+		WebOrderStatusDraft,
+		WebOrderStatusNew,
+		WebOrderStatusConfirmed,
+		WebOrderStatusCancelRequested,
+		WebOrderStatusCancelled,
+		WebOrderStatusDelivered,
+		WebOrderStatusReturned,
+		WebOrderStatusDeleted,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebOrderStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case WebOrderStatusDraft:
+		return []byte(s), nil
+	case WebOrderStatusNew:
+		return []byte(s), nil
+	case WebOrderStatusConfirmed:
+		return []byte(s), nil
+	case WebOrderStatusCancelRequested:
+		return []byte(s), nil
+	case WebOrderStatusCancelled:
+		return []byte(s), nil
+	case WebOrderStatusDelivered:
+		return []byte(s), nil
+	case WebOrderStatusReturned:
+		return []byte(s), nil
+	case WebOrderStatusDeleted:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebOrderStatus) UnmarshalText(data []byte) error {
+	switch WebOrderStatus(data) {
+	case WebOrderStatusDraft:
+		*s = WebOrderStatusDraft
+		return nil
+	case WebOrderStatusNew:
+		*s = WebOrderStatusNew
+		return nil
+	case WebOrderStatusConfirmed:
+		*s = WebOrderStatusConfirmed
+		return nil
+	case WebOrderStatusCancelRequested:
+		*s = WebOrderStatusCancelRequested
+		return nil
+	case WebOrderStatusCancelled:
+		*s = WebOrderStatusCancelled
+		return nil
+	case WebOrderStatusDelivered:
+		*s = WebOrderStatusDelivered
+		return nil
+	case WebOrderStatusReturned:
+		*s = WebOrderStatusReturned
+		return nil
+	case WebOrderStatusDeleted:
+		*s = WebOrderStatusDeleted
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Đơn web cho khách (Task 196, QĐ25) — không địa chỉ, SĐT, tên, ghi chú nội bộ,
 // tên nhân viên.
 // Ref: #/components/schemas/WebOrderView
 type WebOrderView struct {
 	ExternalRef   string              `json:"externalRef"`
 	Code          string              `json:"code"`
-	Status        OrderStatus         `json:"status"`
-	DisplayStatus OrderLabel          `json:"displayStatus"`
+	Status        WebOrderStatus      `json:"status"`
+	DisplayStatus WebOrderLabel       `json:"displayStatus"`
 	Shipment      OptWebOrderShipment `json:"shipment"`
 	Lines         []WebOrderLine      `json:"lines"`
 	Merchandise   Money               `json:"merchandise"`
@@ -69930,12 +70172,12 @@ func (s *WebOrderView) GetCode() string {
 }
 
 // GetStatus returns the value of Status.
-func (s *WebOrderView) GetStatus() OrderStatus {
+func (s *WebOrderView) GetStatus() WebOrderStatus {
 	return s.Status
 }
 
 // GetDisplayStatus returns the value of DisplayStatus.
-func (s *WebOrderView) GetDisplayStatus() OrderLabel {
+func (s *WebOrderView) GetDisplayStatus() WebOrderLabel {
 	return s.DisplayStatus
 }
 
@@ -70005,12 +70247,12 @@ func (s *WebOrderView) SetCode(val string) {
 }
 
 // SetStatus sets the value of Status.
-func (s *WebOrderView) SetStatus(val OrderStatus) {
+func (s *WebOrderView) SetStatus(val WebOrderStatus) {
 	s.Status = val
 }
 
 // SetDisplayStatus sets the value of DisplayStatus.
-func (s *WebOrderView) SetDisplayStatus(val OrderLabel) {
+func (s *WebOrderView) SetDisplayStatus(val WebOrderLabel) {
 	s.DisplayStatus = val
 }
 

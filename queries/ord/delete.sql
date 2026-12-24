@@ -3,12 +3,14 @@
 
 -- name: SoftDeleteOrder :execrows
 -- Đánh dấu xóa đơn đã cancelled (đơn còn sống đã qua đường hủy ngay trước, cùng tx) ở đúng version, tăng version để
--- lệnh ghi cũ đang giữ version trước bị từ chối. Đơn đã xóa (deleted_at IS NOT NULL) không khớp.
+-- lệnh ghi cũ đang giữ version trước bị từ chối. Đơn đã xóa (deleted_at IS NOT NULL) không khớp. Ghi updated_at để
+-- luồng thay đổi gửi website (weborders.Changes) báo trạng thái deleted, kể cả khi đơn đã hủy sẵn từ trước.
 UPDATE ord.orders
 SET deleted_at          = @now,
     deleted_by          = sqlc.narg(deleted_by)::uuid,
     deleted_label       = @label,
     deleted_cancel_kind = sqlc.narg(cancel_kind)::text,
+    updated_at          = @now::timestamptz,
     version             = version + 1
 WHERE seller_id = @seller_id AND id = @id AND version = @version AND status = 'cancelled' AND deleted_at IS NULL;
 

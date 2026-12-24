@@ -69,7 +69,7 @@ func (q *Queries) FlashLinesOfOrder(ctx context.Context, arg FlashLinesOfOrderPa
 
 const flashOrderByExternalRef = `-- name: FlashOrderByExternalRef :one
 
-SELECT o.id, o.code, o.customer_id, o.status, o.draft_expires_at,
+SELECT o.id, o.code, o.customer_id, o.status, o.draft_expires_at, (o.deleted_at IS NOT NULL)::boolean AS deleted,
        coalesce((SELECT i.flash_sale_item_id FROM ord.order_items AS i
                  WHERE i.seller_id = o.seller_id AND i.order_id = o.id ORDER BY i.position LIMIT 1),
                 '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS flash_sale_item_id
@@ -88,6 +88,7 @@ type FlashOrderByExternalRefRow struct {
 	CustomerID      uuid.UUID
 	Status          string
 	DraftExpiresAt  pgtype.Timestamptz
+	Deleted         bool
 	FlashSaleItemID uuid.UUID
 }
 
@@ -95,7 +96,7 @@ type FlashOrderByExternalRefRow struct {
 // nháp của lượt mua chèn bằng InsertOrder (create.sql); dòng đơn flash chèn ở đây (có flash_sale_item_id). Dòng mới,
 // không khóa dòng có sẵn (ADR-46: sau flash_sale_claims nhóm 10 và flash_sale_units nhóm 11).
 // Đơn web của mã ngoài external_ref (unique orders_external_ref_key) kèm khách, trạng thái, hạn nháp và món flash của
-// dòng đầu (uuid 0: không phải đơn flash).
+// dòng đầu (uuid 0: không phải đơn flash); deleted: đơn đã bị xóa.
 func (q *Queries) FlashOrderByExternalRef(ctx context.Context, arg FlashOrderByExternalRefParams) (FlashOrderByExternalRefRow, error) {
 	row := q.db.QueryRow(ctx, flashOrderByExternalRef, arg.SellerID, arg.ExternalRef)
 	var i FlashOrderByExternalRefRow
@@ -105,6 +106,7 @@ func (q *Queries) FlashOrderByExternalRef(ctx context.Context, arg FlashOrderByE
 		&i.CustomerID,
 		&i.Status,
 		&i.DraftExpiresAt,
+		&i.Deleted,
 		&i.FlashSaleItemID,
 	)
 	return i, err
