@@ -7,7 +7,8 @@ import { ApiError } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Popup, PopupBody, PopupError, PopupFooter } from "../../shared/khung";
-import { failToast } from "./orderActions";
+import { isConflict } from "../../shared/khung";
+import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { OrderBrief } from "./OrderBrief";
 import { deleteOrder } from "./pendingApi";
@@ -21,8 +22,8 @@ export function DeleteOrder({ o, onDone, onClose }: { o: Order; onDone: () => vo
     const r = await write.run({ id: o.id, version: o.version ?? 0 });
     if (!r.ok) {
       failToast(`Chưa xóa được đơn ${o.code}`, r.error);
-      // Đơn đã sang trạng thái không xóa được: đọc lại để menu và nhãn đúng.
-      if (notDeletable(r.error)) reloadOrder(qc, o.id);
+      // Đơn vừa đổi ở chỗ khác, hoặc đã sang trạng thái không xóa được: đọc lại để version, menu và nhãn đúng.
+      if (isConflict(r.error) || notDeletable(r.error)) reloadOrder(qc, o.id);
       return;
     }
     toast.success("Xóa thành công");
@@ -40,7 +41,7 @@ export function DeleteOrder({ o, onDone, onClose }: { o: Order; onDone: () => vo
     >
       <PopupBody>
         <OrderBrief o={o} />
-        {write.error !== null && <PopupError>{write.message}</PopupError>}
+        {write.error !== null && <PopupError>{isConflict(write.error) ? TEXT_CONFLICT : write.message}</PopupError>}
       </PopupBody>
       <PopupFooter
         confirm="Xóa"

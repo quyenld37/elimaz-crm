@@ -718,21 +718,9 @@ const err = (status: number, error: string, extra: Obj = {}): Reply => ({
   body: { error, request_id: "gia-1", ...extra },
 });
 
-/** Tổng số giữ của từng biến thể trong đơn, để biết còn đủ hàng khi thêm, sửa, mở lại. */
-const held = (r: Row | undefined, variantId: string) =>
-  r === undefined || r.label === "cancelled"
-    ? 0
-    : sum(objs(r.order.items).map((x) => (x.variantId === variantId ? num(x.qty) : 0)));
-function short(lines: readonly Obj[], r: Row | undefined): Reply | null {
-  for (const l of lines) {
-    const v = variantOf(str(l.variantId));
-    if (v === undefined) return err(404, "not_found");
-    if (num(l.qty) > v.available + held(r, v.id)) {
-      return err(422, "out_of_stock", { available: v.available + held(r, v.id), variantId: v.id });
-    }
-  }
-  return null;
-}
+/** Đơn nhân viên lên được bán âm (chủ shop 23/12): chỉ chặn biến thể không có. */
+const short = (lines: readonly Obj[]): Reply | null =>
+  lines.some((l) => variantOf(str(l.variantId)) === undefined) ? err(404, "not_found") : null;
 function hold(r: Row, sign: 1 | -1): void {
   for (const l of objs(r.order.items)) {
     const v = variantOf(str(l.variantId));
@@ -783,7 +771,7 @@ function applyFields(o: Obj, body: Obj): void {
 let made = 0;
 function create(body: Obj): Reply {
   const lines = objs(body.items);
-  const bad = short(lines, undefined);
+  const bad = short(lines);
   if (bad !== null) return bad;
   let p = PEOPLE_ROWS.find((x) => x.id === body.customerId);
   if (p === undefined) {
@@ -1157,7 +1145,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       return ok({ items: r.timeline });
     case "PATCH ": {
       const lines = body.lines === undefined ? undefined : objs(body.lines);
-      const bad = lines === undefined ? null : short(lines, r);
+      const bad = lines === undefined ? null : short(lines);
       if (bad !== null) return bad;
       const live = r.label !== "cancelled";
       if (lines !== undefined) {
@@ -1183,7 +1171,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       return ok(relabel(r, to));
     }
     case "POST reopen": {
-      const bad = short(objs(o.items), r);
+      const bad = short(objs(o.items));
       if (bad !== null) return bad;
       // Mã của đơn số chẵn coi như hết lượt, để thử hộp "bỏ mã rồi mở lại".
       if (o.couponCode !== undefined && body.dropCoupon !== true && n % 2 === 0) {

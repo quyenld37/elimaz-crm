@@ -42,7 +42,7 @@ var (
 	ErrCategoryCycle = errors.New("catalog: danh mục thành con của chính nó")
 	// ErrCategoryTooDeep: danh mục (hay cây con sau khi chuyển) quá MaxCategoryDepth cấp.
 	ErrCategoryTooDeep = errors.New("catalog: danh mục quá số cấp cho phép")
-	// ErrCategoryInUse: danh mục còn danh mục con active hay mẫu active, chưa lưu trữ được.
+	// ErrCategoryInUse: danh mục còn danh mục con active hay mẫu chưa xóa, chưa lưu trữ được (CategoryInUseError).
 	ErrCategoryInUse = errors.New("catalog: danh mục đang được dùng")
 	// ErrAlreadyExists: trùng slug hay tên cùng cha của danh mục, mã thuộc tính, giá trị trong một thuộc tính, mã nhãn.
 	ErrAlreadyExists = errors.New("catalog: đã có mục cùng tên hoặc cùng mã")
@@ -56,6 +56,14 @@ var (
 	// ErrInvalidArticle: bài viết sai lược đồ hay vượt giới hạn (cùng giá trị với lỗi của gói article).
 	ErrInvalidArticle = article.ErrInvalid
 )
+
+// CategoryInUseError là ErrCategoryInUse kèm số mẫu chưa xóa và số danh mục con active đang chặn.
+type CategoryInUseError struct{ Products, Children int }
+
+func (e *CategoryInUseError) Error() string { return ErrCategoryInUse.Error() }
+
+// Is cho errors.Is(err, ErrCategoryInUse).
+func (e *CategoryInUseError) Is(target error) bool { return target == ErrCategoryInUse }
 
 // Tên ràng buộc unique trong migrations/0114_catalog.sql, 0120_catalog_classification.sql → sentinel.
 const (

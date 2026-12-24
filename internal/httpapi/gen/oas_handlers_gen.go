@@ -1954,7 +1954,7 @@ func (s *Server) handleApproveOrderDiscountRequest(args [1]string, argsEscaped b
 
 // handleArchiveCategoryRequest handles archiveCategory operation.
 //
-// Lưu trữ danh mục khi không còn danh mục con active hay mẫu active.
+// Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa.
 //
 // POST /api/v1/catalog/categories/{id}/archive
 func (s *Server) handleArchiveCategoryRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -2002,7 +2002,7 @@ func (s *Server) handleArchiveCategoryRequest(args [1]string, argsEscaped bool, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ArchiveCategoryOperation,
-			OperationSummary: "Lưu trữ danh mục khi không còn danh mục con active hay mẫu active",
+			OperationSummary: "Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa",
 			OperationID:      "archiveCategory",
 			Body:             request,
 			RawBody:          rawBody,
