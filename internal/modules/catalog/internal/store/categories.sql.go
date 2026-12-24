@@ -51,17 +51,23 @@ func (q *Queries) ArchiveCategory(ctx context.Context, arg ArchiveCategoryParams
 }
 
 const categoryInUse = `-- name: CategoryInUse :one
-SELECT (EXISTS (SELECT 1 FROM catalog.categories AS c WHERE c.parent_id = $1::uuid AND c.status = 'active')
-    OR EXISTS (SELECT 1 FROM catalog.products AS p
-               WHERE p.category_id = $1::uuid AND p.status = 'active' AND p.deleted_at IS NULL))::bool AS in_use
+SELECT (SELECT count(*) FROM catalog.products AS p
+        WHERE p.category_id = $1::uuid AND p.deleted_at IS NULL)::int AS products,
+       (SELECT count(*) FROM catalog.categories AS c
+        WHERE c.parent_id = $1::uuid AND c.status = 'active')::int AS children
 `
 
-// Danh mục còn con active hoặc còn mẫu active chưa xóa.
-func (q *Queries) CategoryInUse(ctx context.Context, id uuid.UUID) (bool, error) {
+type CategoryInUseRow struct {
+	Products int32
+	Children int32
+}
+
+// Số mẫu chưa xóa (mọi trạng thái) gắn thẳng danh mục và số danh mục con active; khác 0 thì không lưu trữ được.
+func (q *Queries) CategoryInUse(ctx context.Context, id uuid.UUID) (CategoryInUseRow, error) {
 	row := q.db.QueryRow(ctx, categoryInUse, id)
-	var in_use bool
-	err := row.Scan(&in_use)
-	return in_use, err
+	var i CategoryInUseRow
+	err := row.Scan(&i.Products, &i.Children)
+	return i, err
 }
 
 const categorySubtree = `-- name: CategorySubtree :one
@@ -149,22 +155,26 @@ func (q *Queries) InsertCategory(ctx context.Context, arg InsertCategoryParams) 
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, parent_id, name, slug, depth, position, status, version
-FROM catalog.categories
-ORDER BY depth, position, name, id
+SELECT c.id, c.parent_id, c.name, c.slug, c.depth, c.position, c.status, c.version,
+       (SELECT count(*) FROM catalog.products AS p
+        WHERE p.category_id = c.id AND p.deleted_at IS NULL)::int AS product_count
+FROM catalog.categories AS c
+ORDER BY c.depth, c.position, c.name, c.id
 `
 
 type ListCategoriesRow struct {
-	ID       uuid.UUID
-	ParentID *uuid.UUID
-	Name     string
-	Slug     string
-	Depth    int16
-	Position int32
-	Status   string
-	Version  int64
+	ID           uuid.UUID
+	ParentID     *uuid.UUID
+	Name         string
+	Slug         string
+	Depth        int16
+	Position     int32
+	Status       string
+	Version      int64
+	ProductCount int32
 }
 
+// product_count: số mẫu chưa xóa (mọi trạng thái, mọi người bán) gắn thẳng danh mục, không cộng danh mục con.
 func (q *Queries) ListCategories(ctx context.Context) ([]ListCategoriesRow, error) {
 	rows, err := q.db.Query(ctx, listCategories)
 	if err != nil {
@@ -183,6 +193,7 @@ func (q *Queries) ListCategories(ctx context.Context) ([]ListCategoriesRow, erro
 			&i.Position,
 			&i.Status,
 			&i.Version,
+			&i.ProductCount,
 		); err != nil {
 			return nil, err
 		}

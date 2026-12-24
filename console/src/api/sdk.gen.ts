@@ -505,7 +505,7 @@ export const updateCategory = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Lưu trữ danh mục khi không còn danh mục con active hay mẫu active
+ * Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa
  */
 export const archiveCategory = <ThrowOnError extends boolean = false>(options: Options<ArchiveCategoryData, ThrowOnError>): RequestResult<ArchiveCategoryResponses, ArchiveCategoryErrors, ThrowOnError> => (options.client ?? client).post<ArchiveCategoryResponses, ArchiveCategoryErrors, ThrowOnError>({
     url: '/api/v1/catalog/categories/{id}/archive',

@@ -201,7 +201,7 @@ func (UnimplementedHandler) ApproveOrderDiscount(ctx context.Context, req *Versi
 
 // ArchiveCategory implements archiveCategory operation.
 //
-// Lưu trữ danh mục khi không còn danh mục con active hay mẫu active.
+// Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa.
 //
 // POST /api/v1/catalog/categories/{id}/archive
 func (UnimplementedHandler) ArchiveCategory(ctx context.Context, req *VersionRequest, params ArchiveCategoryParams) (r ArchiveCategoryRes, _ error) {
