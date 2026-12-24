@@ -2,7 +2,6 @@ package customer_test
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -405,9 +404,9 @@ func (e *statsEnv) expectRawPurchases(label string, id uuid.UUID, first, last *t
 	}
 }
 
-// KH-1: ngày mua = lúc đơn sang Thành công (lịch sử trạng thái), chỉ tính đơn đang delivered và chưa xóa. Đơn Thành
-// công không xóa được (order.ErrOrderNotDeletable, CHECK orders_deleted_is_cancelled), nên "đơn mua cuối mất đi" chỉ
-// xảy ra khi hãng đảo "đã giao".
+// KH-1: ngày mua = lúc đơn sang Thành công (lịch sử trạng thái), chỉ tính đơn đang delivered. Không có ca xóa đơn mua
+// cuối: đơn Thành công không xóa được (CHECK orders_deleted_is_cancelled; đơn delivered thật luôn còn vận đơn nên
+// order.Writer.Delete chặn từ đó), "đơn mua cuối mất đi" chỉ xảy ra khi hãng đảo "đã giao".
 func TestStats_PurchaseDates(t *testing.T) {
 	t.Parallel()
 	e := newStatsEnv(t)
@@ -463,7 +462,7 @@ func TestStats_PurchaseDates(t *testing.T) {
 	e.expectPurchases("tạo tháng 1, Thành công tháng 2", late, &feb, &feb)
 }
 
-// KH-1: hãng đảo "đã giao" thì ngày mua cuối lùi lại; đơn Thành công không xóa được; đơn không có lịch sử Thành công lấy
+// KH-1: hãng đảo "đã giao" thì ngày mua cuối lùi lại, giao lại thì lấy lần giao sau; đơn không có lịch sử Thành công lấy
 // ngày tạo đơn.
 func TestStats_PurchaseDatesReversedAndLegacy(t *testing.T) {
 	t.Parallel()
@@ -472,7 +471,7 @@ func TestStats_PurchaseDatesReversedAndLegacy(t *testing.T) {
 	rev := e.newCustomer("Khách bị đảo")
 	a, b := day(time.March, 1), day(time.March, 11)
 	e.now = a
-	kept := e.delivered(rev, 100000)
+	e.delivered(rev, 100000)
 	o := e.confirmed(rev, 100000)
 	ship := e.attach(o)
 	e.now = b
@@ -490,17 +489,21 @@ func TestStats_PurchaseDatesReversedAndLegacy(t *testing.T) {
 	e.feed(false)
 	e.expectPurchases("đơn mua cuối bị hãng đảo", rev, &a, &a)
 
-	err := tenancy.WithTenant(t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {
-		var version int64
-		if err := tx.QueryRow(t.Context(), `SELECT version FROM ord.orders_v WHERE id = $1`, kept.ID).Scan(&version); err != nil {
+	// Giao lại sau khi đảo: ngày mua là lần sang Thành công sau cùng. Đường ghi thật chưa giao lại được đơn đã đảo (sổ
+	// tồn chặn bước trừ kho lần hai), nên ghi thẳng trạng thái và dòng lịch sử.
+	c := day(time.March, 21)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), `UPDATE ord.orders SET status = 'delivered' WHERE id = $1`, o.ID); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err := e.ow().Delete(t.Context(), tx, e.shop.Seller, kept.ID, version, e.oa, e.now)
+		_, err := tx.Exec(t.Context(), `INSERT INTO ord.order_status_history
+			(tenant_id, order_id, from_status, to_status, actor_type, occurred_at)
+			VALUES ($1, $2, 'confirmed', 'delivered', 'carrier', $3)`, e.tenant, o.ID, c)
 		return err //nolint:wrapcheck // test
 	})
-	if !errors.Is(err, order.ErrOrderNotDeletable) {
-		t.Errorf("xóa đơn Thành công: %v, mong ErrOrderNotDeletable", err)
-	}
+	e.now = c
+	e.app(func(tx pgx.Tx) error { return e.cw.RecomputeStats(t.Context(), tx, rev, e.now) })
+	e.expectPurchases("giao lại sau khi đảo", rev, &a, &c)
 
 	// Đơn delivered không có dòng lịch sử (dữ liệu nhập cũ): lấy created_at của đơn.
 	old := e.newCustomer("Khách đơn cũ")

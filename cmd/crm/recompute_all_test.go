@@ -82,11 +82,54 @@ type backfillTarget struct {
 	first, last time.Time
 }
 
-// seedOldCustomers dựng 3 khách cũ: một ở tenant A, hai ở tenant B.
-func seedOldCustomers(t *testing.T, s *testkit.Staff) []backfillTarget {
+// buyerTagRule tạo ở tenant một quy tắc "đã mua ≥ 1 đơn → nhãn" (chưa áp cho ai).
+func buyerTagRule(t *testing.T, s *testkit.Staff, tenant uuid.UUID) {
+	t.Helper()
+	w := customer.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
+	actor := customer.Actor{Type: customer.ActorSystem}
+	at := time.Date(2027, time.January, 1, 3, 0, 0, 0, time.UTC)
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		tag, err := w.CreateTag(t.Context(), tx, "Đã mua", "red", actor, at)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = w.PutTagRule(t.Context(), tx, tag.ID, customer.TagRuleInput{Enabled: true, Conditions: []customer.TagCondition{
+			{Field: customer.FieldOrderCount, Op: customer.OpGte, Value: 1},
+		}}, actor, at)
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// tagLinks là dấu của mọi dòng nhãn trên khách c (ctid đổi khi dòng bị ghi lại).
+func tagLinks(t *testing.T, s *testkit.Staff, c backfillTarget) string {
+	t.Helper()
+	var out string
+	s.Exec(t, c.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT coalesce(string_agg(tag_id::text || ':' || source || ':' || ctid::text, ','
+			ORDER BY tag_id), '') FROM customer.customer_tag_links WHERE customer_id = $1`, c.id).Scan(&out)
+	})
+	return out
+}
+
+// mergeOldChild gộp vào root một khách cũ đã mua lúc at; trả hồ sơ con.
+func mergeOldChild(t *testing.T, s *testkit.Staff, root backfillTarget, shop *invtest.Shop, user uuid.UUID, at time.Time,
+) backfillTarget {
+	t.Helper()
+	child := backfillTarget{tenant: root.tenant, id: oldCustomer(t, s, root.tenant, shop, user, at)}
+	w := customer.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
+	s.Exec(t, root.tenant, func(tx pgx.Tx) error {
+		_, err := w.MergeCustomers(t.Context(), tx, root.id, child.id, customer.MatchedByStaff,
+			customer.Actor{Type: customer.ActorStaff, ID: user}, at)
+		return err //nolint:wrapcheck // test
+	})
+	return child
+}
+
+// seedOldCustomers dựng 3 khách gốc cũ (một ở tenant A, hai ở tenant B), mỗi tenant một quy tắc nhãn; khách đầu của B
+// gộp thêm một hồ sơ con đã mua trước đó. Trả khách gốc và hồ sơ con.
+func seedOldCustomers(t *testing.T, s *testkit.Staff) (targets []backfillTarget, child backfillTarget) {
 	t.Helper()
 	day := func(d int) time.Time { return time.Date(2027, time.January, d, 3, 0, 0, 0, time.UTC) }
-	var targets []backfillTarget
 	for code, orders := range map[string][][]time.Time{"A": {{day(2)}}, "B": {{day(3), day(13)}, {day(4)}}} {
 		tenant := s.Tenant(t, code)
 		user := s.User(t, tenant, "nv-kh1-"+code+"@elimaz.test", "active")
@@ -95,12 +138,17 @@ func seedOldCustomers(t *testing.T, s *testkit.Staff) []backfillTarget {
 			shop = invtest.NewShop(t, tx, tenant)
 			return order.EnsureDefaults(t.Context(), tx, tenant)
 		})
+		buyerTagRule(t, s, tenant)
 		for _, at := range orders {
 			id := oldCustomer(t, s, tenant, shop, user, at...)
 			targets = append(targets, backfillTarget{tenant, id, at[0], at[len(at)-1]})
+			if len(at) == 2 { // khách đầu của B: ngày mua đầu của nhóm là của hồ sơ con
+				child = mergeOldChild(t, s, targets[len(targets)-1], shop, user, day(1))
+				targets[len(targets)-1].first = day(1)
+			}
 		}
 	}
-	return targets
+	return targets, child
 }
 
 type numbers struct {
@@ -119,40 +167,66 @@ func sameNumbers(t *testing.T, run, i int, first *[]numbers, orders int, spent i
 	}
 }
 
+// sameLinks: lần chạy đầu phải gắn nhãn theo quy tắc (ghi vào first), các lần sau giữ nguyên dòng đó.
+func sameLinks(t *testing.T, run, i int, first *[]string, got string) {
+	t.Helper()
+	if run > 0 {
+		if got != (*first)[i] {
+			t.Errorf("khách %d: chạy lần hai đổi nhãn: %q → %q", i, (*first)[i], got)
+		}
+		return
+	}
+	if !strings.Contains(got, ":rule:") {
+		t.Errorf("khách %d: lệnh chưa gắn nhãn theo quy tắc (%q)", i, got)
+	}
+	*first = append(*first, got)
+}
+
+// purchaseRow: phần của hồ sơ khách mà lệnh điền ngày mua không được làm lệch.
+type purchaseRow struct {
+	First, Last *time.Time
+	Orders      int
+	Spent       int64
+	Version     int64
+	Updated     time.Time
+}
+
+func readPurchaseRow(t *testing.T, s *testkit.Staff, c backfillTarget) purchaseRow {
+	t.Helper()
+	var r purchaseRow
+	s.Exec(t, c.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT first_purchase_at, last_purchase_at, order_count, total_spent, version,
+			updated_at FROM customer.customers WHERE id = $1`, c.id).
+			Scan(&r.First, &r.Last, &r.Orders, &r.Spent, &r.Version, &r.Updated)
+	})
+	return r
+}
+
+// rowsBeforeBackfill đọc các khách trước lệnh và đòi chưa có ngày mua.
+func rowsBeforeBackfill(t *testing.T, s *testkit.Staff, targets []backfillTarget) []purchaseRow {
+	t.Helper()
+	out := make([]purchaseRow, len(targets))
+	for i, c := range targets {
+		if out[i] = readPurchaseRow(t, s, c); out[i].First != nil || out[i].Last != nil {
+			t.Fatalf("trước lệnh đã có ngày mua: %+v", out[i])
+		}
+	}
+	return out
+}
+
 // KH-1: khách có sẵn số cũ → `crm recompute-all-customer-stats` điền đủ ngày mua ở mọi tenant; chạy lần hai không đổi gì,
 // không tăng version.
 func TestBackfillPurchaseDates(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
 	s.SeedAdminUnits(t)
-	targets := seedOldCustomers(t, s)
+	targets, child := seedOldCustomers(t, s)
 
-	type row struct {
-		First, Last *time.Time
-		Orders      int
-		Spent       int64
-		Version     int64
-		Updated     time.Time
-	}
-	read := func(c backfillTarget) row {
-		t.Helper()
-		var r row
-		s.Exec(t, c.tenant, func(tx pgx.Tx) error {
-			return tx.QueryRow(t.Context(), `SELECT first_purchase_at, last_purchase_at, order_count, total_spent, version,
-				updated_at FROM customer.customers WHERE id = $1`, c.id).
-				Scan(&r.First, &r.Last, &r.Orders, &r.Spent, &r.Version, &r.Updated)
-		})
-		return r
-	}
-	before := make([]row, len(targets))
-	for i, c := range targets {
-		if before[i] = read(c); before[i].First != nil || before[i].Last != nil {
-			t.Fatalf("trước lệnh đã có ngày mua: %+v", before[i])
-		}
-	}
+	before := rowsBeforeBackfill(t, s, targets)
 
 	getenv := recomputeEnvVars(s.App.Pool.Config().ConnString())
 	var first []numbers
+	var tags []string
 	for run1 := range 2 {
 		var out, errOut bytes.Buffer
 		if code := run(t.Context(), []string{recomputeAllCommand}, getenv, &out, &errOut); code != exitOK {
@@ -162,7 +236,7 @@ func TestBackfillPurchaseDates(t *testing.T) {
 			t.Errorf("lần %d: kết quả %q, mong 3 khách", run1+1, out.String())
 		}
 		for i, c := range targets {
-			r := read(c)
+			r := readPurchaseRow(t, s, c)
 			if r.First == nil || r.Last == nil || !r.First.Equal(c.first) || !r.Last.Equal(c.last) {
 				t.Errorf("lần %d, khách %d: ngày mua %v, %v; muốn %v, %v", run1+1, i, r.First, r.Last, c.first, c.last)
 			}
@@ -170,6 +244,10 @@ func TestBackfillPurchaseDates(t *testing.T) {
 				t.Errorf("lần %d, khách %d: version hay updated_at đổi", run1+1, i)
 			}
 			sameNumbers(t, run1, i, &first, r.Orders, r.Spent)
+			sameLinks(t, run1, i, &tags, tagLinks(t, s, c))
+		}
+		if r := readPurchaseRow(t, s, child); r.First != nil || r.Last != nil {
+			t.Errorf("lần %d: hồ sơ con phải trống ngày: %v, %v", run1+1, r.First, r.Last)
 		}
 	}
 }
