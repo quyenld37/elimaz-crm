@@ -214,3 +214,23 @@ Nguồn: `pos.manual.nhanh.vn/pos/don-hang/quy-trinh-xu-ly-don/doi-tra-don-hang`
 - **Lịch sử sửa xóa của đơn hàng:** cột ID đơn hàng, Người thao tác, Hành động, Khách hàng, Trạng thái.
 - **Phiếu kho, menu dòng:** In phiếu, Sửa phiếu, In mã vạch sản phẩm trong phiếu, In IMEI sản phẩm phiếu XNK, Xuất Excel in mã vạch bằng Bartender, Xóa phiếu. Phiếu do đơn hàng sinh ra không có Sửa phiếu.
 
+## Thử lần hai bằng dữ liệu test, 24/12/2026 (chủ shop cho phép tạo rồi xóa)
+
+Một sản phẩm test không nhập kho (tồn 0), một đơn test Tự vận chuyển, hai đơn trả test. Xong đã xóa hết.
+
+- **Lưu đơn khi tồn 0:** Nhanh cho lưu đơn Mới và cho chuyển sang Đang chuyển. Khi đó sản phẩm hiện Đang giao hàng 1, Tồn trong kho −1, Có thể bán −1. Hủy và xóa đơn thì các số về lại 0.
+- **Địa chỉ:** đơn Tự vận chuyển chỉ cần gõ ô Địa chỉ, không bắt chọn Tỉnh, Quận, Phường.
+- **Hộp Đổi trạng thái** (chi tiết đơn → Thao tác): chọn được cả 18 trạng thái. Lý do theo trạng thái:
+  - Khách hủy: Đặt nhầm sản phẩm; Phí vận chuyển cao; Không muốn chuyển khoản; Đơn trùng; Không gọi được khách; Khách không mua nữa; Thời gian giao hàng lâu; Đã mua tại quầy; Lý do khác.
+  - Hết hàng: Hết hàng; Lý do khác.
+  - Hệ thống hủy: Đơn trùng; Không gọi được khách; Hết hàng; Lý do khác; Không liên hệ được với gian hàng; Gian hàng không bán hàng online/bán lẻ/ngoại tỉnh; Gian hàng không bàn giao hàng cho HVC; HVC đến lấy hàng muộn; Sai địa chỉ kho lấy hàng; Tự vận chuyển.
+  - HVC hủy và các trạng thái không phải hủy: không có ô Lý do.
+  - Chọn "Lý do khác" không hiện ô gõ thêm.
+- **Đơn Tự vận chuyển đổi thẳng Mới → Đang chuyển → Khách hủy được.** Sau khi Khách hủy, chi tiết đơn có lại tab Xác nhận.
+- **Menu Thao tác của chi tiết đơn** khi Đang chuyển: Xóa, Đổi trạng thái, Đổi kho hàng, Copy đơn hàng, Gửi lại Email đơn hàng, **Trả lại (Đơn hàng)**, **Trả lại (Tại quầy)**, Gửi trạng thái cho Open API, hai mục hóa đơn điện tử. Khi Khách hủy có thêm Sửa. Hai mục Trả lại không có ở đơn Mới.
+- **Trả hàng:** bấm Trả lại (Đơn hàng) mở thẳng form đơn trả (không qua popup chọn Hình thức). Đơn gốc Đang chuyển vẫn lưu được đơn trả. Bấm lần hai cho cùng đơn gốc (đơn chỉ có 1 món) vẫn điền sẵn số lượng 1 và **vẫn lưu được**: Nhanh không chặn trả quá số đã mua. Đơn gốc hiện thêm dòng "Đơn khách trả lại hàng: Có 2 Đơn hàng". Chi tiết đơn trả chỉ có tab Thông tin và API; menu Thao tác không có Trả lại.
+- **Xóa đơn:** hộp "Thông báo: Bạn có chắc chắn muốn xóa?", một nút Xóa đỏ, không hỏi lý do. Đơn Đang chuyển: báo "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn". Đơn Khách hủy, Hệ thống hủy: "Xóa thành công". Đơn gốc có hai đơn trả vẫn xóa được, đơn trả còn nguyên và vẫn ghi "Từ đơn hàng <ID đã xóa>".
+- **Lịch sử sửa xóa** (tab cạnh danh sách đơn): cột ID đơn hàng, Người thao tác kèm giờ, Hành động (Xóa đơn hàng), Khách hàng (tên, SĐT, địa chỉ), Trạng thái lúc xóa; lọc theo Kênh bán.
+- **Hồ sơ khách:** lần này Nhanh có tạo hồ sơ khách (loại Khách lẻ, các cột tiền và lần mua để trống) sau khi đơn sang Đang chuyển; lần thử trước đơn chỉ ở Mới thì không thấy hồ sơ. Đã xóa hồ sơ test.
+- **Phân quyền xem dữ liệu:** các công tắc áp cho **cả shop**, không bật riêng cho một tài khoản được; shop đang tắt hết. Vì vậy không thử được bằng dữ liệu test mà không đổi quyền của nhân viên thật. Muốn thấy màn của nhân viên đổi ra sao còn phải đăng nhập bằng tài khoản nhân viên.
+

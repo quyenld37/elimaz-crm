@@ -149,6 +149,8 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 ## Việc 7. Nối API thật
 
+**Thêm 24/12:** phiếu nhập kho ghi sổ xong thì máy chủ tính lại Giá vốn của từng sản phẩm trong phiếu theo công thức bình quân của Nhanh (`san-pham.md`, việc 6); phiếu xuất không đổi Giá vốn; xóa phiếu nhập thì tính lại. Ô tìm sản phẩm của phiếu nhập không trả sản phẩm Ngừng bán. Vùng kho và tiền: test trước, reviewer ĐẠT.
+
 - **Phiếu do đơn hàng sinh ra:** `listStockDocuments` chỉ có phiếu nhân viên lập. Hàng gửi theo đơn nằm ở sổ kho khác. Cần một API gộp cả hai, có kiểu và link đơn. Phiếu bù trừ kiểm kho cũng vậy.
 - **Lọc theo ID, theo khoảng ngày:** chưa có. Kèm số loại sản phẩm (SP) và tổng số phiếu để hiện "1 - 50 / tổng số".
 - **Dòng phiếu:** thêm tên, màu, size, ảnh (hiện chỉ có mã nội bộ, SL, giá).
@@ -274,5 +276,5 @@ Cột, bộ lọc, nút đã chép ở `docs/luong-nhanh/kho-hang.md`.
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Nhanh cho Sửa, Xóa phiếu đã lưu; máy chủ CRM không cho, để giữ dấu vết tồn | **Chủ shop 24/12: làm giống Nhanh.** Cho sửa, xóa phiếu lập tay, có log; việc máy chủ ở việc 7 |
-| Nhập hàng với giá mới: Nhanh có công tắc cập nhật giá nhập; máy chủ CRM chưa tự đổi giá vốn sau khi nhập | Khóa công tắc; đổi giá vốn bằng tay ở Sản phẩm. Đi cùng việc Giá nhập, Giá vốn của `san-pham.md`; mở khi máy chủ có giá vốn tự tính như Nhanh |
+| Nhập hàng với giá mới: Nhanh có công tắc cập nhật giá nhập; máy chủ CRM chưa tự đổi giá vốn sau khi nhập | **Chủ shop 24/12: làm giống Nhanh.** Máy chủ tự tính Giá vốn sau mỗi phiếu nhập (công thức ở `san-pham.md`, việc 6; việc máy chủ ở việc 7 của tệp này). Công tắc "Cập nhật giá nhập" khóa cho tới khi việc đó xong, rồi mở: tắt thì Giá nhập của sản phẩm giữ nguyên, bật thì Giá nhập đổi theo giá của phiếu |
 | Cài đặt Nhanh của shop có đang cho xuất, bán âm kho không | Đã xem 23/12: Nhanh của shop **tắt** "Chặn bán âm" khi lập đơn (có mẫu đang Có thể bán −3); phiếu xuất tay thì không được vượt tồn. CRM đang chặn cả hai. **Chủ shop 23/12 (tối): cho bán âm.** Việc máy chủ ghi ở `don-hang.md`, việc 9. Phiếu xuất kho tay vẫn không được vượt tồn, như Nhanh |

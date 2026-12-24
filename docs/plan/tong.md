@@ -198,3 +198,12 @@ Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của
 **Kiểm thêm 24/12 (đêm):** phiếu xuất không đổi giá vốn; Nhanh cho lưu phiếu trả hàng cả khi đơn gốc còn ở trạng thái Mới (CRM vẫn khóa ở đơn chưa Thành công như chủ shop đã chốt).
 
 **Dữ liệu test đã xóa hết khỏi Nhanh, 24/12 (đêm), chủ shop cho phép.** Đã xóa: đơn trả 910862999, đơn 910858697, sáu phiếu kho test (44731 đến 44735 và 44739), sản phẩm `TESTCRM-GV1`. Nhanh không giữ hồ sơ khách nào của đơn test. Kiểm lại: Lịch sử sửa xóa của đơn hàng chỉ ghi đúng hai đơn test; danh sách phiếu kho, sản phẩm, khách hàng không còn dòng test; các phiếu và đơn thật không đổi.
+
+**Chủ shop trả lời 24/12, lượt chốt tiếp.** Xóa đơn: CRM phải có, làm như Nhanh (`don-hang.md`, việc 7e). Tạo phiếu trả hàng: làm giống Nhanh, bỏ khóa ở đơn chưa Thành công (dòng "CRM vẫn khóa" ở đoạn trên hết hiệu lực). Đang xác nhận: Nhanh có tên trạng thái nhưng shop không dùng, CRM không dùng. Duyệt giảm giá: Nhanh không có, CRM bỏ (đã ghi ở `don-hang.md`, việc 9). Hộp chat, CTV theo đề bài của chủ shop: đồng ý.
+
+**Thử lần hai bằng dữ liệu test, 24/12, đã xóa hết.** Tạo một sản phẩm test, một đơn test, hai đơn trả test; kết quả ở `docs/luong-nhanh/don-hang.md`, mục cuối. Đưa vào plan: danh sách lý do hủy chép của Nhanh; luật Xóa đơn và tab Lịch sử sửa xóa; phiếu trả hàng mở ở mọi trạng thái; bán âm đúng như Nhanh. Một chỗ CRM cố ý chặt hơn Nhanh, chờ chủ shop quyết: Nhanh cho trả quá số đã mua, CRM chặn. Đã xóa: đơn 910886990, hai đơn trả 910888466 và 910888697, sản phẩm `TESTCRM-GV2`, hồ sơ khách test. Kiểm lại: Lịch sử sửa xóa chỉ có các đơn test; danh sách đơn, sản phẩm, khách, phiếu kho không còn dòng test.
+
+**Hai điều vẫn không thử được, đã rõ vì sao.** Công tắc "Phân quyền xem dữ liệu" áp cho cả shop, bật là đổi quyền của nhân viên thật, và muốn thấy kết quả phải đăng nhập bằng tài khoản nhân viên (phiên rà soát không được nhập mật khẩu). Nút "Khởi tạo phân quyền mặc định" ghi đè bảng quyền của cả shop. CRM làm theo câu mô tả Nhanh ghi trên màn (`phan-quyen.md`, việc 5). Chưa thử đưa đơn test tới Thành công, vì Nhanh không cho xóa đơn Thành công.
+
+**Việc máy chủ của lượt này, đã ghi trong plan từng module:** Xóa đơn, lý do hủy, bỏ chặn phiếu trả (`don-hang.md` việc 9); giá vốn tự tính (`san-pham.md` việc 6, `kho-hang.md` việc 7); lọc sản phẩm theo trạng thái bán (`san-pham.md` việc 6).
+

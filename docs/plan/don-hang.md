@@ -22,6 +22,7 @@ Phần A, dữ liệu giả:
 - [x] 5. Gửi hãng SPX
 - [x] 6. In đơn: 4 kiểu như Nhanh
 - [x] 7. Hủy đơn, mở lại đơn hủy, hàng hoàn, phiếu trả hàng
+- [ ] 7 bổ sung (chủ shop 24/12): Xóa đơn và Lịch sử sửa xóa (7e); mở Tạo phiếu trả hàng ở mọi trạng thái (7d); lý do hủy theo danh sách của Nhanh (7a)
 - [x] 8. Tự kiểm trọn luồng ở 1512 và 375 → chủ shop chốt giao diện 23/12/2026
 - [ ] 10. Lịch trình dạng đường kẻ, link "Xem hành trình đơn" (dữ liệu giả, làm trước việc 9)
 - [ ] 11. Hiện các mục phụ của menu Đơn hàng, **tất cả đều khóa** (chỉ làm menu, không dựng màn)
@@ -112,21 +113,21 @@ dài, giảm giá, chưa có địa chỉ, 0 đơn, hơn 1 trang.
 
 | Trạng thái | Làm ngay | Khóa |
 |---|---|---|
-| Mới, Chờ xác nhận, Hết hàng (đơn chưa hủy) | Xác nhận đơn hàng, Gửi sang hãng vận chuyển (tự xác nhận trước), Chờ xác nhận, Sửa, Hủy đơn | Xóa, Tạo phiếu trả hàng |
-| Đã xác nhận, Đang đóng gói, Đã đóng gói | Gửi sang hãng vận chuyển, Sửa, Hủy đơn | Xóa, Tạo phiếu trả hàng |
-| Chờ thu gom, Đang chuyển | Báo hãng vận chuyển hủy đơn | Tạo phiếu trả hàng |
-| Thất bại | Xem vận đơn, Báo hãng hoàn hàng | Khiếu nại, Tạo phiếu trả hàng |
-| Đang hoàn, Xác nhận hoàn | Nhận hàng hoàn | Khiếu nại (chỉ ở Đang hoàn, như Nhanh), Tạo phiếu trả hàng |
+| Mới, Chờ xác nhận, Hết hàng (đơn chưa hủy) | Xác nhận đơn hàng, Gửi sang hãng vận chuyển (tự xác nhận trước), Chờ xác nhận, Sửa, Hủy đơn, Xóa, Tạo phiếu trả hàng | — |
+| Đã xác nhận, Đang đóng gói, Đã đóng gói | Gửi sang hãng vận chuyển, Sửa, Hủy đơn, Xóa, Tạo phiếu trả hàng | — |
+| Chờ thu gom, Đang chuyển | Báo hãng vận chuyển hủy đơn, Tạo phiếu trả hàng | — |
+| Thất bại | Xem vận đơn, Báo hãng hoàn hàng, Tạo phiếu trả hàng | Khiếu nại |
+| Đang hoàn, Xác nhận hoàn | Nhận hàng hoàn, Tạo phiếu trả hàng | Khiếu nại (chỉ ở Đang hoàn, như Nhanh) |
 | Thành công | Tạo phiếu trả hàng | Đã đối soát đơn hàng |
 | Đơn có dòng nhỏ "Đang gửi hãng", "Chưa rõ hãng đã nhận", "Đã báo hãng hủy" | Kiểm tra với hãng, Xem chi tiết | Sửa, Hủy đơn, Xóa |
-| Khách hủy, Hết hàng (đơn đã hủy), **chưa có hoặc không còn mã vận đơn** | Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Sửa | Xóa, Tạo phiếu trả hàng |
-| Hệ thống hủy; HVC hủy **không còn mã vận đơn** | Gửi sang hãng vận chuyển, Sửa | Xóa, Tạo phiếu trả hàng |
-| Khách hủy, HVC hủy **còn mã vận đơn** | Báo hãng vận chuyển hủy đơn, Xem chi tiết | Tạo phiếu trả hàng |
-| Đã hoàn | Xem chi tiết | Tạo phiếu trả hàng |
+| Khách hủy, Hết hàng (đơn đã hủy), **chưa có hoặc không còn mã vận đơn** | Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Sửa, Xóa, Tạo phiếu trả hàng | — |
+| Hệ thống hủy; HVC hủy **không còn mã vận đơn** | Gửi sang hãng vận chuyển, Sửa, Xóa, Tạo phiếu trả hàng | — |
+| Khách hủy, HVC hủy **còn mã vận đơn** | Báo hãng vận chuyển hủy đơn, Xem chi tiết, Tạo phiếu trả hàng | — |
+| Đã hoàn | Xem chi tiết, Tạo phiếu trả hàng | — |
 
 **Bảng trên đã đối với menu thật của Nhanh ngày 24/12** (`docs/luong-nhanh/don-hang.md`). Sửa theo Nhanh: đơn hãng hủy mà không còn mã vận đơn thì gửi lại hãng được; đơn hủy còn mã vận đơn thì có Báo hãng vận chuyển hủy đơn. Các mục Chờ xác nhận, Hủy đơn, Nhận hàng hoàn, Xem vận đơn, Báo hãng hoàn hàng, Kiểm tra với hãng, Xem chi tiết không nằm trong menu dòng của Nhanh; CRM đưa ra menu cho nhanh tay, nghiệp vụ không đổi, đã có trên màn chủ shop chốt 23/12. Hết hàng, Đang đóng gói, Đã đóng gói: shop có 0 đơn từ 01/06 đến 24/12 nên dùng menu của nhóm cùng dòng.
 
-"Tạo phiếu trả hàng" ở trạng thái khác Thành công: hiện như Nhanh nhưng khóa, ghi "Chỉ tạo khi khách đã nhận hàng" (lý do ở việc 7).
+**Xóa và Tạo phiếu trả hàng: làm, giống Nhanh** (chủ shop 24/12, sau khi thử lại trên Nhanh bằng đơn test). **Xóa** có ở đúng các trạng thái menu của Nhanh có: đơn chưa gửi hãng và đơn hủy không còn mã vận đơn; chỉ người có quyền "Xóa đơn đặt hàng" mới thấy (bảng quyền của Nhanh: chỉ Giám đốc). **Tạo phiếu trả hàng** bấm được ở mọi trạng thái, không còn khóa ở đơn chưa Thành công. Chi tiết ở việc 7d và 7e.
 
 **Đơn chưa có địa chỉ** (chủ shop 23/12 tối, cùng luật ở `khach-hang.md`, việc 3): lúc mở đơn hoặc bấm Xác nhận, đơn chưa có địa chỉ thì lấy địa chỉ mặc định của khách điền vào; khách cũng chưa có địa chỉ thì Xác nhận và Gửi sang hãng báo "Đơn thiếu địa chỉ" và mở form sửa ngay ô địa chỉ. Đơn đã có địa chỉ thì giữ nguyên, sửa địa chỉ khách không đổi đơn. Đơn đến từ website, hộp chat thì lưu đơn Mới không bắt địa chỉ; **riêng form Thêm đơn của nhân viên thì bắt nhập địa chỉ, như Nhanh** (thử trên Nhanh 24/12: thiếu địa chỉ thì form báo "Bạn chưa nhập địa chỉ khách hàng" và không lưu, kể cả đơn Mới tự vận chuyển); khách gửi địa chỉ sau thì nhân viên thêm vào hồ sơ khách (module Khách hàng), mở lại đơn là đơn có địa chỉ. **Đã kiểm máy chủ 24/12:** cho tạo đơn Mới chưa có địa chỉ (chỉ bắt địa chỉ khi tạo thẳng đơn Đã xác nhận); bấm Xác nhận đơn thiếu địa chỉ thì từ chối với lỗi địa chỉ chưa đủ (`ErrAddressIncomplete`, `internal/modules/order/confirm.go`). Còn thiếu: tự lấy địa chỉ mặc định của khách (việc 9).
 
@@ -264,8 +265,13 @@ cho shop tự sửa mẫu làm ở module Cài đặt (`docs/plan/cai-dat.md`), 
 **Mở từ đâu:** menu trạng thái hoặc Thao tác trong chi tiết. Phiếu trả có thêm màn danh sách riêng: menu trái "Trả hàng".
 
 ### 7a. Hủy đơn
-- **Lý do là bắt buộc, như Nhanh** (thử 24/12 đêm: thiếu thì Nhanh báo "Bạn chưa chọn lý do thay đổi trạng thái"). Chưa chọn lý do thì nút Hủy đơn chưa bấm được. Danh sách lý do mới đọc được của trạng thái Hệ thống hủy trên Nhanh (Đơn trùng, Không gọi được khách, Hết hàng, Lý do khác); danh sách của Khách hủy chưa đọc, vì muốn đọc phải mở hộp đổi trạng thái trên một đơn thật. CRM dùng danh sách ở dòng dưới.
-- **Chưa gửi hãng:** Hủy đơn → chọn lý do (khách đổi ý, hết hàng, không liên lạc được, sai thông tin, khác) → đơn thành Khách hủy hoặc Hết hàng, hàng về kho bán ngay.
+- **Lý do là bắt buộc, như Nhanh** (thiếu thì Nhanh báo "Bạn chưa chọn lý do thay đổi trạng thái"). Chưa chọn lý do thì nút Hủy đơn chưa bấm được. Không có ô gõ thêm khi chọn "Lý do khác", như Nhanh.
+- **Danh sách lý do chép đúng của Nhanh** (đọc 24/12 trong hộp Đổi trạng thái của một đơn test), mỗi trạng thái hủy một danh sách:
+  - Khách hủy: Đặt nhầm sản phẩm; Phí vận chuyển cao; Không muốn chuyển khoản; Đơn trùng; Không gọi được khách; Khách không mua nữa; Thời gian giao hàng lâu; Đã mua tại quầy; Lý do khác.
+  - Hết hàng: Hết hàng; Lý do khác.
+  - Hệ thống hủy: Đơn trùng; Không gọi được khách; Hết hàng; Lý do khác; Không liên hệ được với gian hàng; Gian hàng không bán hàng online/bán lẻ/ngoại tỉnh; Gian hàng không bàn giao hàng cho HVC; HVC đến lấy hàng muộn; Sai địa chỉ kho lấy hàng; Tự vận chuyển.
+  - HVC hủy: Nhanh không hỏi lý do.
+- **Chưa gửi hãng:** Hủy đơn → chọn kiểu hủy (Khách hủy hoặc Hết hàng) → chọn lý do trong danh sách của kiểu đó → đơn sang trạng thái đã chọn, hàng về kho bán ngay. Bản trước ghi 5 lý do do CRM tự đặt (khách đổi ý, hết hàng, không liên lạc được, sai thông tin, khác): bỏ, dùng danh sách của Nhanh.
 - **Đã gửi hãng:** Báo hãng vận chuyển hủy đơn → chọn lý do → đơn giữ trạng thái đang có, kèm dòng nhỏ "Đã báo hãng hủy" → hãng đồng ý thì hủy; hãng từ chối thì đơn quay về trạng thái cũ và báo lý do.
 
 ### 7b. Mở lại đơn đã hủy, như Nhanh
@@ -283,16 +289,17 @@ cho shop tự sửa mẫu làm ở module Cài đặt (`docs/plan/cai-dat.md`), 
 dòng. Bộ lọc: ID, sản phẩm, thời gian, khách hàng. Menu dòng: In, Sửa, Xóa (chỉ khi chưa nhập kho).
 
 **Tạo phiếu:**
-1. Mở từ đơn Thành công (mục Tạo phiếu trả hàng), hoặc bấm **Tìm hóa đơn** ở danh sách Trả hàng rồi tìm theo ID hóa đơn hoặc SĐT khách, như Nhanh (đã xem tối 23/12). Nút **Thêm mới** ở danh sách Trả hàng của Nhanh là màn "Trả hàng không cần hóa đơn": hiện, khóa. Khi bấm Tạo phiếu trả hàng, Nhanh cho chọn hình thức **Đơn giao hàng** hoặc **Mua tại quầy** (chủ shop cho biết tối 23/12; phiên rà soát không bấm thử). CRM làm **Đơn giao hàng**, tức sinh đơn trả như mục "Đơn trả, làm giống Nhanh" bên dưới; **Mua tại quầy** hiện, khóa: shop không bán tại quầy, 90 ngày qua kho không có phiếu kiểu Bán lẻ nào, cả nhập lẫn xuất.
+1. Mở từ mục Tạo phiếu trả hàng của một đơn, **ở trạng thái nào cũng mở được như Nhanh**, hoặc bấm **Tìm hóa đơn** ở danh sách Trả hàng rồi tìm theo ID hóa đơn hoặc SĐT khách, như Nhanh (đã xem tối 23/12). Nút **Thêm mới** ở danh sách Trả hàng của Nhanh là màn "Trả hàng không cần hóa đơn": hiện, khóa. Khi bấm Tạo phiếu trả hàng, Nhanh cho chọn hình thức **Đơn giao hàng** hoặc **Mua tại quầy** (chủ shop cho biết tối 23/12; phiên rà soát không bấm thử). CRM làm **Đơn giao hàng**, tức sinh đơn trả như mục "Đơn trả, làm giống Nhanh" bên dưới; **Mua tại quầy** hiện, khóa: shop không bán tại quầy, 90 ngày qua kho không có phiếu kiểu Bán lẻ nào, cả nhập lẫn xuất.
 2. Món của đơn tự hiện → tích món trả, nhập số lượng. Tổng tiền trả tự tính theo giá khách đã mua.
 3. Nhập phí trả hàng nếu có, ghi chú.
 4. Khối **Cần trả khách**: số tiền, chọn Tiền mặt hoặc Chuyển khoản.
 5. Chọn **trạng thái của đơn trả** như Nhanh: "Thành công" khi hàng đã về (shop đang để mặc định này: các đơn trả đã xem đều Thành công ngay lúc tạo) thì nhập tình trạng → Lưu → hàng vào kho, ghi tiền hoàn; "Đang chuyển" khi hàng chưa về → nhận sau, lúc đổi sang Thành công mới nhập kho. Trạng thái mặc định đặt ở Cài đặt đơn hàng, mục "Trạng thái đơn hàng khi tạo đơn hàng trả lại" (Nhanh mặc định là Đang chuyển).
 
-**Khóa gì:** Xóa đơn (backend chưa có); sản phẩm mua mới trên phiếu trả (đổi hàng: tạm tạo đơn mới cho khách); quẹt thẻ; trả hàng không có đơn; khiếu nại; xuất dữ liệu; hóa đơn điện tử.
+**Khóa gì:** sản phẩm mua mới trên phiếu trả (đổi hàng: tạm tạo đơn mới cho khách); quẹt thẻ; trả hàng không có đơn; khiếu nại; xuất dữ liệu; hóa đơn điện tử.
 
 **Khác Nhanh:**
-- **Tạo phiếu trả hàng ở đơn chưa giao xong:** mục này hiện ở mọi trạng thái như Nhanh, nhưng **khóa** ở đơn chưa Thành công, ghi "Chỉ tạo khi khách đã nhận hàng" (chủ shop 24/12: làm giống Nhanh, không quan trọng thì khóa). Xếp là không quan trọng vì cả 9 phiếu trả đã mở trên Nhanh đều có đơn gốc Thành công. Tài liệu của Nhanh không nêu điều kiện về trạng thái đơn gốc. Đã bấm trên đơn test 24/12: đơn gốc đang ở trạng thái Mới vẫn mở được form trả hàng và **bấm Lưu vẫn lưu được, Nhanh không chặn**: sinh một đơn trả trạng thái Đang chuyển, tiền thu là số âm, ghi chú tự thêm "Trả từ đơn: <ID đơn gốc>"; đơn gốc vẫn ở trạng thái Mới. CRM vẫn khóa ở đơn chưa Thành công như chủ shop đã chốt.
+- **Tạo phiếu trả hàng ở đơn chưa giao xong: làm giống Nhanh, không khóa** (chủ shop 24/12: "làm giống CRM nhanh"; bản trước khóa ở đơn chưa Thành công, nay bỏ). Đã thử trên Nhanh bằng đơn test, hai lần: đơn gốc đang Mới và đơn gốc đang Đang chuyển đều lưu được phiếu trả; sinh một đơn trả trạng thái Đang chuyển, tiền thu là số âm bằng tiền hàng (không gồm phí ship), ghi chú tự thêm "Trả từ đơn: <ID đơn gốc>"; đơn gốc giữ nguyên trạng thái và có thêm dòng "Đơn khách trả lại hàng: Có n Đơn hàng". Trong chi tiết đơn, menu Thao tác của Nhanh có hai mục "Trả lại (Đơn hàng)" và "Trả lại (Tại quầy)" từ lúc đơn Đang chuyển; CRM làm "Trả lại (Đơn hàng)", mục kia hiện khóa. Khi đơn gốc chưa Thành công, form trả hàng của CRM hiện một dòng nhắc "Đơn gốc chưa giao xong", không chặn.
+- **Trả quá số đã mua: CRM vẫn chặn, chặt hơn Nhanh.** Thử 24/12: Nhanh cho lưu hai phiếu trả cho cùng một đơn chỉ có 1 món, form lần hai vẫn điền sẵn số lượng 1, không cảnh báo. CRM giữ luật ở mục "Khi lỗi" (trả quá số đã mua thì không cho lưu) vì trả quá là hoàn tiền quá số khách đã trả. Chủ shop muốn bỏ chặn cho giống hẳn Nhanh thì báo lại.
 - **Đơn trả, làm giống Nhanh** (chủ shop 23/12 tối; chi tiết đã xem ở `docs/luong-nhanh/don-hang.md`, mục "Đơn trả hàng"). Mỗi phiếu trả sinh một **đơn trả**: có ID riêng và nằm trong danh sách đơn; Loại đơn "Khách trả lại hàng"; trạng thái chọn lúc tạo (Nhanh mặc định "Đang chuyển" khi chưa nhận hàng, đổi sang Thành công khi đã nhận; shop đang ra Thành công ngay), và **kho chỉ nhập hàng khi đơn trả Thành công**; doanh thu đơn gốc không đổi (theo tài liệu của Nhanh); hãng "Tự vận chuyển"; nguồn đơn giống đơn gốc; chỉ chứa món khách trả với giá và chiết khấu lúc mua; **Thu người nhận là số âm** bằng tiền trả khách; có dòng "Từ đơn hàng <đơn gốc>". Đơn gốc giữ Thành công, có thêm dòng "Đơn khách trả lại hàng <đơn trả>". Chi tiết đơn trả chỉ có tab Thông tin. Ở danh sách Trả hàng, ghi chú của phiếu có "Trả từ đơn: <đơn gốc>" và link "ID đơn hàng" tới đơn trả. Kho ghi phiếu "Nhập giao hàng". Báo cáo tính đơn trả là số âm theo nguồn đơn, như Nhanh.
 
 **Khi lỗi:** hãng đã lấy hàng, không hủy được → nói rõ, gợi ý Báo hãng hoàn hàng. Trả quá số đã mua, hoặc tổng bán được + hỏng + thiếu khác số trả → không cho lưu. Lưu phiếu xong mà ghi tiền hoàn lỗi →
@@ -300,6 +307,25 @@ phiếu vẫn còn, hiện "Chưa ghi hoàn tiền" và nút ghi lại, không t
 
 **API và cách kiểm:** `cancelOrder`, `requestShipmentReturn`, `createReturn`, `receiveReturn`, `listReturns`, `cancelReturn`, `listRefundObligations`, `payRefundObligation`; dùng lại `returnRules.ts`, `receiveRules.ts`. Thiếu: mở lại đơn đã hủy, phí trả hàng
 (việc 9). Kiểm: hủy trước và sau khi gửi hãng; mở lại khi còn hàng, hết hàng, mã hết lượt; hoàn đủ, hoàn thiếu 1 món; trả 1 trong 2 món; trả hai lần; có phí trả hàng.
+
+### 7e. Xóa đơn, như Nhanh (chủ shop 24/12: "CRM mới phải có chứ")
+**Mở từ đâu:** mục Xóa (chữ đỏ) trong menu trạng thái ở danh sách và trong menu Thao tác của chi tiết đơn. Tab **Lịch sử sửa xóa** cạnh danh sách đơn.
+
+**Hiện gì:** hộp hỏi lại "Bạn có chắc chắn muốn xóa?" với một nút Xóa màu đỏ; Nhanh không hỏi lý do. Tab Lịch sử sửa xóa, cột như Nhanh: ID đơn hàng, Người thao tác kèm giờ, Hành động ("Xóa đơn hàng"), Khách hàng (tên, SĐT, địa chỉ), Trạng thái của đơn lúc bị xóa.
+
+**Bấm từng bước:** Xóa → hỏi lại → Xóa → báo "Xóa thành công", đơn biến khỏi danh sách, số đếm trên tab và báo cáo; có một dòng mới ở Lịch sử sửa xóa.
+
+**Luật của Nhanh, đã thử bằng đơn test 24/12:**
+- Xóa được đơn Mới, Khách hủy, Hệ thống hủy. Đơn Đang chuyển thì Nhanh từ chối: "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn". Muốn xóa đơn đang chuyển phải đổi sang trạng thái hủy trước.
+- Xóa đơn thì hàng đơn đang giữ hoặc đã xuất về lại kho: sản phẩm test đang Tồn trong kho −1, Có thể bán −1; sau khi hủy và xóa các đơn thì về 0.
+- Đơn gốc đã có đơn trả vẫn xóa được; các đơn trả còn nguyên và vẫn ghi "Từ đơn hàng <ID đã xóa>".
+- Quyền: dòng "Xóa đơn đặt hàng" trong bảng quyền của Nhanh, mặc định chỉ Giám đốc (`docs/luong-nhanh/phan-quyen.md`).
+
+**CRM:** mục Xóa chỉ hiện ở trạng thái xóa được (bảng ở việc 2), nên không cần câu từ chối như Nhanh; nếu trạng thái vừa đổi vì người khác thao tác thì báo đúng câu của Nhanh. Đơn đang có dòng nhỏ "Đang gửi hãng", "Chưa rõ hãng đã nhận", "Đã báo hãng hủy" thì mục Xóa khóa.
+
+**Khóa gì:** xóa nhiều đơn một lượt; khôi phục đơn đã xóa (Nhanh không có). **Khi lỗi:** mất mạng → bấm lại, không xóa hai lần; người không có quyền không thấy mục Xóa.
+
+**API và cách kiểm:** máy chủ chưa có, thêm ở việc 9. Kiểm: xóa đơn Mới đang giữ hàng (hàng về kho), xóa đơn đã hủy, bấm Xóa ở đơn vừa bị người khác chuyển Đang chuyển (bị từ chối), người không phải Giám đốc (không thấy mục Xóa), đơn có đơn trả.
 
 ## Việc 8. Tự kiểm trọn luồng
 
@@ -436,6 +462,11 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 
 ## Việc 9. Nối API thật
 
+**Thêm 24/12, sau lượt thử hai trên Nhanh** (vùng đơn và kho: test trước, reviewer ĐẠT)
+- **Xóa đơn** (việc 7e): API xóa đơn và API danh sách Lịch sử sửa xóa. Máy chủ chỉ đánh dấu đơn đã xóa, không xóa dòng dữ liệu, để còn lịch sử; đơn đã xóa không hiện ở danh sách, số đếm, báo cáo. Kho và mã giảm giá xử lý như lúc Hủy đơn (7a). Từ chối khi đơn Đang chuyển, Thành công hoặc đã chuyển hoàn. Quyền riêng "Xóa đơn đặt hàng".
+- **Lý do hủy** (việc 7a): lưu lý do theo danh sách của Nhanh, mỗi trạng thái hủy một danh sách.
+- **Phiếu trả hàng ở đơn chưa Thành công** (việc 7d): kiểm `createReturn` có chặn theo trạng thái đơn gốc không; có thì bỏ chặn. Vẫn giữ chặn trả quá số đã mua.
+
 **Danh sách và đếm**
 - `listOrders`: mỗi đơn thêm dòng sản phẩm (ảnh, tên, màu, size, đơn giá, số giảm, SL), tổng giảm, địa chỉ, ghi chú. Đo lại tốc độ danh sách vì mỗi trang đọc nhiều dữ liệu hơn.
 - **Lọc đơn theo Mã vận đơn và theo Sản phẩm** (mở khóa tối 23/12).
@@ -447,7 +478,7 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 - Ghi vào lịch trình lúc nhận đơn (mở tab Xác nhận); cho bỏ người phụ trách.
 - **Đơn chưa có địa chỉ:** lúc mở đơn hoặc Xác nhận thì lấy địa chỉ mặc định của khách; khách chưa có thì từ chối Xác nhận với lý do thiếu địa chỉ (việc 2). Đã kiểm 24/12: phần từ chối máy chủ có sẵn; **phần phải thêm** là điền địa chỉ mặc định của khách vào đơn chưa có địa chỉ lúc mở đơn và lúc Xác nhận, cùng một chỗ cho cả Gửi sang hãng.
 - **Bỏ duyệt giảm giá** (chủ shop 23/12 tối): đơn giảm bao nhiêu cũng không vào "Chờ duyệt giảm giá". Máy chủ đang có ngưỡng mặc định 10% (`discount_approval_threshold_bp`); đặt để không bao giờ chặn và không trả lý do chờ `discount_approval` nữa. Vùng đơn: test trước, reviewer ĐẠT.
-- **Cho bán âm** (chủ shop 23/12 tối: "Cho bán âm", giống cài đặt Nhanh của shop đang tắt "Chặn bán âm"). Máy chủ đang chặn ở ba bước của một đơn: lúc giữ hàng (`inventory.Reserve` chỉ giữ khi có thể bán ≥ số đặt, thiếu thì trả `out_of_stock`); lúc hãng lấy hàng (`StartTransit` giữ luật hàng đang giao không vượt tồn); lúc giao xong (`Consume` chỉ trừ khi tồn ≥ số giao, và bảng số dư có ràng buộc `on_hand >= 0`, migration 0115). Trên Nhanh cả hai đều cho: có mẫu đang Tồn trong kho −2, Có thể bán −3. Phạm vi là đơn nhân viên lên trong CRM (form đơn, hộp chat, khách hàng). Đơn từ website, chốt live, flash sale và phiếu xuất kho tay **vẫn chặn như cũ** cho tới khi chủ shop nói khác. Vùng tồn kho: yêu cầu có ca, test trước (hai người cùng bán món cuối, kiểm kho khi đang âm, hàng về làm số dương lại), reviewer ĐẠT.
+- **Cho bán âm** (chủ shop 23/12 tối: "Cho bán âm", giống cài đặt Nhanh của shop đang tắt "Chặn bán âm"). Thử lại 24/12 bằng đơn test: sản phẩm tồn 0 vẫn lưu được đơn Mới và chuyển được sang Đang chuyển; khi đó Đang giao hàng 1, Tồn trong kho −1, Có thể bán −1. Máy chủ đang chặn ở ba bước của một đơn: lúc giữ hàng (`inventory.Reserve` chỉ giữ khi có thể bán ≥ số đặt, thiếu thì trả `out_of_stock`); lúc hãng lấy hàng (`StartTransit` giữ luật hàng đang giao không vượt tồn); lúc giao xong (`Consume` chỉ trừ khi tồn ≥ số giao, và bảng số dư có ràng buộc `on_hand >= 0`, migration 0115). Trên Nhanh cả hai đều cho: có mẫu đang Tồn trong kho −2, Có thể bán −3. Phạm vi là đơn nhân viên lên trong CRM (form đơn, hộp chat, khách hàng). Đơn từ website, chốt live, flash sale và phiếu xuất kho tay **vẫn chặn như cũ** cho tới khi chủ shop nói khác. Vùng tồn kho: yêu cầu có ca, test trước (hai người cùng bán món cuối, kiểm kho khi đang âm, hàng về làm số dương lại), reviewer ĐẠT.
 - **Mở lại đơn đã hủy:** backend hiện không cho. Thêm đường từ đã hủy về Đã xác nhận: giữ hàng lại, kiểm mã giảm giá lại, ghi lịch sử, chặn đơn từng gửi hãng. Test gồm hai người bấm cùng lúc và đơn vừa hết hàng.
 
 **Gửi SPX**
