@@ -19,6 +19,22 @@ describe("presetPeriod", () => {
     expect(presetPeriod("7d", TODAY)).toEqual({ preset: "7d", from: "2026-11-21", to: TODAY });
     expect(presetPeriod("month", TODAY)).toEqual({ preset: "month", from: "2026-11-01", to: TODAY });
   });
+  it("Tuần này, Tuần trước, Tháng trước, 7 ngày (thứ Sáu 25/12/2026)", () => {
+    const fri = "2026-12-25";
+    expect(presetPeriod("week", fri)).toEqual({ preset: "week", from: "2026-12-21", to: fri });
+    expect(presetPeriod("last_week", fri)).toEqual({ preset: "last_week", from: "2026-12-14", to: "2026-12-20" });
+    expect(presetPeriod("last_month", fri)).toEqual({ preset: "last_month", from: "2026-11-01", to: "2026-11-30" });
+    expect(presetPeriod("7d", fri)).toEqual({ preset: "7d", from: "2026-12-19", to: fri });
+  });
+  it("Chủ nhật vẫn thuộc tuần bắt đầu từ thứ Hai trước đó; Tháng trước qua ranh năm", () => {
+    expect(presetPeriod("week", "2026-12-27").from).toBe("2026-12-21");
+    expect(presetPeriod("week", "2026-12-21").from).toBe("2026-12-21");
+    expect(presetPeriod("last_month", "2026-01-15")).toEqual({
+      preset: "last_month",
+      from: "2025-12-01",
+      to: "2025-12-31",
+    });
+  });
   it("qua ranh tháng và năm", () => {
     expect(presetPeriod("yesterday", "2026-01-01").from).toBe("2025-12-31");
     expect(presetPeriod("7d", "2026-01-03").from).toBe("2025-12-28");

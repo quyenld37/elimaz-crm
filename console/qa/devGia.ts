@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { donGia } from "./fakeDon.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
+import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 
 export const DEFAULT_PROFILE: ProfileName = "thuong";
@@ -36,6 +37,11 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     if (pathname === "/api/v1/stream") {
       // Kênh realtime: mở rồi để im (không có báo hiệu nào), màn tự làm mới theo lịch.
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      return;
+    }
+    if (profile === "thuong" && /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$)/u.test(pathname)) {
+      const base = () => fakeResponse(spec, req.method ?? "GET", pathname, profile);
+      send(tongQuanGia(url, req.headers.referer, base) ?? base());
       return;
     }
     if (

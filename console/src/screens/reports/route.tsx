@@ -4,6 +4,7 @@
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { ExportsNavCount } from "./ExportsNavCount";
+import { Overview } from "./overview/Overview";
 
 const TABS = [
   "/bao-cao/don",
@@ -23,7 +24,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "report.sales.read",
     orPermissions: ["order.read"],
     order: 10,
-    element: <DangLamLai />,
+    element: <Overview />,
   },
   {
     path: "/bao-cao",

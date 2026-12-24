@@ -4,8 +4,9 @@
 import { dayLabel } from "./format";
 import { VN_TIME_ZONE } from "../../app/time";
 
-/** "14d", "30d": chỉ Báo cáo bán chạy hiện hai nút này (PeriodPicker `longer`). */
-export type PeriodPreset = "today" | "yesterday" | "7d" | "14d" | "30d" | "month" | "custom";
+/** "14d", "30d": Báo cáo bán chạy và Tổng quan. "week", "last_week", "last_month": Tổng quan. */
+export type PeriodPreset =
+  "today" | "yesterday" | "7d" | "14d" | "30d" | "week" | "last_week" | "month" | "last_month" | "custom";
 
 export interface Period {
   preset: PeriodPreset;
@@ -15,7 +16,18 @@ export interface Period {
 
 export const MAX_DAYS = 366;
 const DAY_MS = 86_400_000;
-const PRESETS: readonly PeriodPreset[] = ["today", "yesterday", "7d", "14d", "30d", "month", "custom"];
+const PRESETS: readonly PeriodPreset[] = [
+  "today",
+  "yesterday",
+  "7d",
+  "14d",
+  "30d",
+  "week",
+  "last_week",
+  "month",
+  "last_month",
+  "custom",
+];
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const VN_DAY = new Intl.DateTimeFormat("en-CA", {
@@ -61,6 +73,12 @@ export function daysBetween(from: string, to: string): number {
   return a === null || b === null ? 0 : Math.round((b - a) / DAY_MS) + 1;
 }
 
+/** Thứ Hai của tuần chứa ngày này. */
+function mondayOf(iso: string): string {
+  const ms = utc(iso);
+  return ms === null ? iso : addDays(iso, -((new Date(ms).getUTCDay() + 6) % 7));
+}
+
 /** Kỳ mẫu tính từ ngày hôm nay (today). "custom" ở đây là chính hôm nay (người dùng sửa sau). */
 export function presetPeriod(preset: PeriodPreset, today: string): Period {
   switch (preset) {
@@ -74,8 +92,18 @@ export function presetPeriod(preset: PeriodPreset, today: string): Period {
       return { preset, from: addDays(today, -13), to: today };
     case "30d":
       return { preset, from: addDays(today, -29), to: today };
+    case "week":
+      return { preset, from: mondayOf(today), to: today };
+    case "last_week": {
+      const monday = mondayOf(today);
+      return { preset, from: addDays(monday, -7), to: addDays(monday, -1) };
+    }
     case "month":
       return { preset, from: `${today.slice(0, 7)}-01`, to: today };
+    case "last_month": {
+      const end = addDays(`${today.slice(0, 7)}-01`, -1);
+      return { preset, from: `${end.slice(0, 7)}-01`, to: end };
+    }
     default:
       return { preset, from: today, to: today };
   }
