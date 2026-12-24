@@ -148,10 +148,8 @@ func newListFixture(e *orderEnv) listFixture {
 	f.o2 = e.createAt(i2, listBase().Add(2*time.Second))
 	i3 := in(f.c)
 	i3.TrafficSourceID, i3.OrderDiscount = &f.source, 500000
-	f.o3 = e.createAt(i3, listBase().Add(3*time.Second))
-	if f.o3.PendingReason != order.PendingDiscountApproval {
-		e.t.Fatalf("o3 không chờ duyệt: %s %q", f.o3.Status, f.o3.PendingReason)
-	}
+	i3.Intent = order.IntentNew
+	f.o3 = e.pendDiscount(e.createAt(i3, listBase().Add(3*time.Second)).ID)
 	if err := e.app(func(tx pgx.Tx) error {
 		_, err := customerWriter().MergeCustomers(e.t.Context(), tx, f.a.ID, f.b.ID, customer.MatchedByStaff,
 			customer.Actor{ID: e.actor.UserID}, e.now())

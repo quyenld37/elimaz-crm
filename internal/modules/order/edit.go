@@ -86,8 +86,7 @@ type EditResult struct {
 //  3. Dòng giữ nguyên giữ đơn giá cũ (KH11); dòng mới chụp giá hiện hành, cùng người bán, còn bán (ErrNotForSale,
 //     ErrMixedSellers, ErrVariantNotFound). Đơn confirmed đổi địa chỉ phải đủ tỉnh, xã (ErrAddressIncomplete).
 //  4. Tiền bằng pricing.Compute. Ngưỡng duyệt giảm giá (khi dòng hoặc giảm giá đổi, tỷ lệ giảm tay mới vượt ngưỡng và
-//     lớn hơn tỷ lệ cũ): người có quyền duyệt → ghi người duyệt; đơn confirmed → ErrDiscountNeedsApproval; đơn new,
-//     draft → chờ duyệt (applyTransition cùng trạng thái, lý do discount_approval).
+//     lớn hơn tỷ lệ cũ): ghi người sửa vào cột người duyệt. Không còn chờ duyệt (NeedsApproval luôn false từ 23/12/2026).
 //  5. Mã (nhóm 10): đổi mã → promotion.LockCoupons(cũ, mới) (id tăng dần, cùng thứ tự với ExpireDrafts), rồi Detach,
 //     Redeem (đủ luật hiện hành); "" → Detach; giữ mã mà tạm tính sau giảm đổi → promotion.Reprice (chỉ luật theo tiền:
 //     min_subtotal, phần giảm > 0). Bị từ chối → *promotion.RejectError.
@@ -491,8 +490,9 @@ func (e *editRun) pricingInput() pricing.Input {
 
 // decideApproval xét ngưỡng duyệt khi dòng hoặc giảm cấp đơn đổi (t là tiền sau sửa, chưa có mã; Quyết định 9 của
 // Task 77, siết ở Task M2-32 theo review độc lập C-02): tỷ lệ giảm tay mới vượt ngưỡng và lớn hơn tỷ lệ cũ, hoặc số tiền
-// giảm tay tăng → người có quyền duyệt: ghi người duyệt; đơn confirmed: ErrDiscountNeedsApproval; đơn new, draft chưa
-// chờ duyệt: chờ duyệt. Chỉ bỏ qua khi cả tỷ lệ lẫn số tiền giảm tay không tăng.
+// giảm tay tăng → không cần duyệt (NeedsApproval, luôn thế từ 23/12/2026): ghi người sửa vào cột người duyệt; hai nhánh
+// sau (đơn confirmed: ErrDiscountNeedsApproval; đơn new, draft: chờ duyệt) không còn tới được, giữ tới khi thu hẹp. Chỉ
+// bỏ qua khi cả tỷ lệ lẫn số tiền giảm tay không tăng.
 func (e *editRun) decideApproval(ctx context.Context, t pricing.Totals) error {
 	if !e.p.has(EditFieldLines) && !e.p.has(EditFieldOrderDiscount) {
 		return nil
@@ -511,7 +511,7 @@ func (e *editRun) decideApproval(ctx context.Context, t pricing.Totals) error {
 	}
 	switch {
 	case !overThreshold(t, s):
-	case e.a.CanApproveDiscount:
+	case !NeedsApproval(t, s, e.a.CanApproveDiscount):
 		e.record = e.a.UserID != uuid.Nil && e.cur.PendingReason != PendingDiscountApproval
 	case e.cur.Status == StatusConfirmed:
 		return ErrDiscountNeedsApproval

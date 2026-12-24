@@ -156,12 +156,7 @@ func TestCancel_DraftAndNew(t *testing.T) {
 			t.Errorf("%s: còn giữ %d", intent, n)
 		}
 	}
-	a := e.actor
-	a.CanApproveDiscount = false
-	pending := e.createAs(e.dh16(e.variant(1000000, 5), order.IntentConfirmed, 100001), a)
-	if pending.PendingReason != order.PendingDiscountApproval {
-		t.Fatalf("đơn chờ duyệt: %+v", pending)
-	}
+	pending := e.pendDiscount(e.createAs(e.dh16(e.variant(1000000, 5), order.IntentNew, 100001), e.actor).ID)
 	if got := e.mustCancel(pending); got.Status != order.StatusCancelled || got.PendingReason != "" {
 		t.Errorf("hủy đơn chờ duyệt: %+v", got)
 	}

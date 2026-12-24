@@ -94,6 +94,19 @@ func (e *orderAPIEnv) mustCreate(key, body string) map[string]any {
 	return decodeJSON(e.t, rec)
 }
 
+// mustCreatePending tạo đơn (ý định new) rồi đặt về chờ duyệt giảm giá bằng chủ bảng. Từ 23/12/2026 API không tạo ra
+// trạng thái này nữa (order.NeedsApproval luôn false); đơn cũ còn chờ vẫn phải đếm, lọc, duyệt được.
+func (e *orderAPIEnv) mustCreatePending(key, body string) map[string]any {
+	e.t.Helper()
+	o := e.mustCreate(key, body)
+	e.staff.ExecSQL(e.t, e.shop.Tenant, `UPDATE ord.orders SET pending_reason = 'discount_approval',
+		discount_approved_by = NULL, discount_approved_at = NULL WHERE id = $1 AND status = 'new'`, o["id"])
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND pending_reason = 'discount_approval'`, o["id"]); n != 1 {
+		e.t.Fatalf("đơn %v chưa về chờ duyệt (status %v)", o["code"], o["status"])
+	}
+	return o
+}
+
 func TestOrderAPI_CreateGet(t *testing.T) {
 	t.Parallel()
 	e := newOrderAPIEnv(t)

@@ -112,8 +112,8 @@ type CreateResult struct {
 //     ErrVariantNotFound), đơn giá hiện hành; tiền bằng pricing.Compute (ErrLineDiscountExceeds,
 //     ErrOrderDiscountExceeds, ErrTotalOverflow); địa chỉ (customer.ValidateUnits khi đủ tỉnh, xã); ý định confirmed cần
 //     địa chỉ đủ (ErrAddressIncomplete).
-//     Ngưỡng duyệt giảm giá (decideApproval, Task M2-17): giảm tay vượt ngưỡng mà người gọi không có quyền duyệt →
-//     status new (ý định draft giữ draft), lý do chờ discount_approval; có quyền → ghi discount_approved_by.
+//     Ngưỡng giảm giá (decideApproval): giảm tay vượt ngưỡng → ghi người tạo vào discount_approved_by; không đơn nào
+//     phải chờ duyệt (NeedsApproval luôn false từ 23/12/2026).
 //  4. customer.Writer.FindOrCreateForOrder; SĐT thuộc nhóm khác → cảnh báo WarningPhoneBelongsToOtherCustomer.
 //  5. Chèn đơn (mã từ nextCode, cod_amount = grand_total; nháp hạn now + DraftTTL), dòng theo thứ tự nhập.
 //  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),

@@ -52,8 +52,21 @@ func (e *orderEnv) manager() order.Actor {
 	}
 }
 
+// pendDiscount đặt đơn id (đang draft hoặc new) về chờ duyệt giảm giá bằng chủ bảng. Từ 23/12/2026 không đường ghi nào
+// tạo ra trạng thái này nữa (NeedsApproval luôn false); đơn cũ còn chờ vẫn phải duyệt, xác nhận, hủy được.
+func (e *orderEnv) pendDiscount(id uuid.UUID) order.Order {
+	e.t.Helper()
+	e.staff.ExecSQL(e.t, e.tenant, `UPDATE ord.orders SET pending_reason = 'discount_approval',
+		discount_approved_by = NULL, discount_approved_at = NULL WHERE id = $1 AND status IN ('draft', 'new')`, id)
+	o := e.get(id)
+	if o.PendingReason != order.PendingDiscountApproval {
+		e.t.Fatalf("đơn %s chưa về chờ duyệt: %s %q", id, o.Status, o.PendingReason)
+	}
+	return o
+}
+
 // createIntent tạo đơn ý định intent, địa chỉ addr (nil: không địa chỉ), giảm cấp đơn discount trên một biến thể
-// 1.000.000 đồng (giảm 100.001 vượt ngưỡng mặc định 10%: đơn của nhân viên chờ duyệt).
+// 1.000.000 đồng.
 func (e *orderEnv) createIntent(intent string, addr *order.ShipAddress, discount int64) order.Order {
 	e.t.Helper()
 	v := e.variant(1000000, 5)
@@ -131,8 +144,8 @@ func TestConfirm_OtherSeller(t *testing.T) {
 func TestApproveDiscount_New(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
-	o := e.createIntent(order.IntentConfirmed, fullAddress(), 100001)
-	if o.Status != order.StatusNew || o.PendingReason != order.PendingDiscountApproval {
+	o := e.pendDiscount(e.createIntent(order.IntentNew, fullAddress(), 100001).ID)
+	if o.Status != order.StatusNew || o.Version != 1 {
 		t.Fatalf("đơn chờ duyệt: %+v", o)
 	}
 	if _, err := e.confirm(o.ID, 1, e.actor, e.now()); !errors.Is(err, order.ErrNeedsApproval) {
@@ -174,7 +187,7 @@ func TestApproveDiscount_New(t *testing.T) {
 func TestConfirm_ApproverConfirmsPending(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
-	o := e.createIntent(order.IntentNew, fullAddress(), 100001)
+	o := e.pendDiscount(e.createIntent(order.IntentNew, fullAddress(), 100001).ID)
 	mgr := e.manager()
 	got, err := e.confirm(o.ID, 1, mgr, e.now())
 	if err != nil {
@@ -224,8 +237,8 @@ func TestConfirm_Draft(t *testing.T) {
 		t.Errorf("lịch sử draft → confirmed: %d", n)
 	}
 
-	d3 := e.createIntent(order.IntentDraft, fullAddress(), 100001)
-	if d3.Status != order.StatusDraft || d3.PendingReason != order.PendingDiscountApproval {
+	d3 := e.pendDiscount(e.createIntent(order.IntentDraft, fullAddress(), 100001).ID)
+	if d3.Status != order.StatusDraft || d3.Version != 1 {
 		t.Fatalf("nháp chờ duyệt: %+v", d3)
 	}
 	if _, err := e.confirm(d3.ID, 1, e.actor, e.now()); !errors.Is(err, order.ErrNeedsApproval) {

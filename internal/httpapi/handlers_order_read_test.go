@@ -49,7 +49,7 @@ func TestOrderRead_List(t *testing.T) {
 	e := newOrderReadEnv(t)
 	v := e.variant(e.shop.Seller, 1000000, 50)
 	o1 := e.mustCreate("l1", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
-	o2 := e.mustCreate("l2", withFields(m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)), `"orderDiscount":500000`))
+	o2 := e.mustCreatePending("l2", withFields(m2Body("new", fullAddr, 0, m2Line(v, 2, 0)), `"orderDiscount":500000`))
 	o3 := e.mustCreate("l3", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
 
 	rec := e.get(orderViewer, "/api/v1/orders?label=awaiting_discount_approval")

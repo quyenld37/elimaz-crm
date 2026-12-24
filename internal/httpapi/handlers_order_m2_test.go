@@ -271,10 +271,10 @@ func optUses(n int32) *int32 {
 	return &n
 }
 
-// Mã giảm giá và ngưỡng duyệt qua API (Task M2-17): SALE10 → 201 couponDiscount 50.000, grandTotal 640.000; hết lượt
-// → 422 coupon_rejected reason exhausted, không đơn mới; hết hạn → reason expired; nhân viên chỉ có order.create giảm
-// tay 100.001/1.000.000 → new, chờ duyệt (nhãn awaiting_discount_approval); quản lý (vai trò mẫu manager) → confirmed.
-func TestOrderAPI_CouponAndDiscountApproval(t *testing.T) {
+// Mã giảm giá và giảm tay qua API (Task M2-17; bỏ duyệt giảm giá 23/12/2026): SALE10 → 201 couponDiscount 50.000,
+// grandTotal 640.000; hết lượt → 422 coupon_rejected reason exhausted, không đơn mới; hết hạn → reason expired; nhân
+// viên chỉ có order.create giảm tay 50% → confirmed, không chờ duyệt (nhãn confirmed); quản lý cũng vậy.
+func TestOrderAPI_CouponAndNoDiscountApproval(t *testing.T) {
 	t.Parallel()
 	e := newOrderAPIEnv(t)
 	e.m2Prepare()
@@ -307,10 +307,14 @@ func TestOrderAPI_CouponAndDiscountApproval(t *testing.T) {
 	}
 
 	v := e.variant(e.shop.Seller, 1000000, 10)
-	dh16 := withFields(m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)), `"orderDiscount":100001`)
+	dh16 := withFields(m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)), `"orderDiscount":500000`)
 	s := e.mustCreate("a1", dh16)
-	if s["status"] != "new" || s["pendingReason"] != "discount_approval" || s["label"] != "awaiting_discount_approval" {
-		t.Errorf("nhân viên giảm vượt ngưỡng: %v", s)
+	if s["status"] != "confirmed" || s["pendingReason"] != nil || s["label"] != "confirmed" ||
+		s["grandTotal"] != float64(500000) {
+		t.Errorf("nhân viên giảm 50%%: %v", s)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE pending_reason = 'discount_approval'`); n != 0 {
+		t.Errorf("%d đơn kẹt ở discount_approval", n)
 	}
 	rec := serveAs(e.srv, e.keys, http.MethodPost, "/api/v1/orders", mgr, "a2", dh16)
 	m := decodeJSON(t, rec)

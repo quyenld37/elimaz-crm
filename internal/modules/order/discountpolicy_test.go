@@ -11,33 +11,15 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 )
 
-// NeedsApproval (Q3): giảm tay (giảm dòng + cấp đơn, không tính mã) vượt ngưỡng và người gọi không có quyền duyệt.
-func TestNeedsApproval(t *testing.T) {
+// Chủ shop 23/12/2026 bỏ duyệt giảm giá: NeedsApproval không bao giờ bắt chờ, giảm bao nhiêu và ai giảm cũng vậy.
+func TestNeedsApproval_NeverBlocks(t *testing.T) {
 	t.Parallel()
-	ten := order.Settings{DiscountApprovalThresholdBP: 1000}
-	twenty := order.Settings{DiscountApprovalThresholdBP: 2000}
-	tot := func(line, ord, coupon int64) pricing.Totals {
-		return pricing.Totals{Subtotal: 1000000, LineDiscountTotal: line, OrderDiscount: ord, CouponDiscount: coupon}
-	}
-	for _, c := range []struct {
-		name       string
-		t          pricing.Totals
-		s          order.Settings
-		canApprove bool
-		want       bool
-	}{
-		{"giảm tay đúng 10%", tot(0, 100000, 0), ten, false, false},
-		{"giảm tay 100.001", tot(0, 100001, 0), ten, false, true},
-		{"giảm dòng + cấp đơn cộng lại vượt", tot(60000, 40001, 0), ten, false, true},
-		{"có quyền duyệt", tot(0, 100001, 0), ten, true, false},
-		{"mã 200.000, giảm tay 0", tot(0, 0, 200000), ten, false, false},
-		{"mã không tính vào giảm tay", tot(0, 100000, 200000), ten, false, false},
-		{"ngưỡng 20%, giảm tay 150.000", tot(0, 150000, 0), twenty, false, false},
-		{"ngưỡng 0, giảm 1 đồng", tot(1, 0, 0), order.Settings{}, false, true},
-		{"không giảm, tạm tính 0", pricing.Totals{}, order.Settings{}, false, false},
-	} {
-		if got := order.NeedsApproval(c.t, c.s, c.canApprove); got != c.want {
-			t.Errorf("%s: NeedsApproval = %v, mong %v", c.name, got, c.want)
+	for _, bp := range []int64{0, 1000, 5000, 10000} {
+		totals := pricing.Totals{Subtotal: 1_000_000, LineDiscountTotal: 1_000_000 * bp / 10000}
+		for _, s := range []order.Settings{{}, {DiscountApprovalThresholdBP: 1000}} {
+			if order.NeedsApproval(totals, s, false) {
+				t.Fatalf("giảm %d bp, ngưỡng %d: vẫn bắt duyệt", bp, s.DiscountApprovalThresholdBP)
+			}
 		}
 	}
 }
@@ -63,47 +45,44 @@ func (e *orderEnv) createAs(in order.CreateInput, a order.Actor) order.Order {
 	return res.Order
 }
 
-// DH16/AT29: sale giảm tay 100.000 → confirmed; 100.001 → new, chờ duyệt giảm giá (lịch sử có lý do, chỉ
-// order.created); manager cùng đầu vào → confirmed, discountApprovedBy = manager; mã giảm 200.000, giảm tay 0 →
-// confirmed; ý định draft vượt ngưỡng → draft chờ duyệt, ý định new → new chờ duyệt.
-func TestCreate_DiscountApproval(t *testing.T) {
+// Bỏ duyệt giảm giá (23/12/2026): nhân viên không có quyền order.discount.approve giảm tay 50% → đơn đi đúng ý định
+// (confirmed, new, draft), không lý do chờ, lịch sử tạo không ghi chờ duyệt, vẫn giữ hàng; cột người duyệt ghi người
+// tạo. Giảm trong ngưỡng không ghi người duyệt. Mã giảm 200.000, giảm tay 0 → confirmed.
+func TestCreate_NoDiscountApproval(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
 	v := e.variant(1000000, 100)
 	sale := e.actor
-	manager := order.Actor{
-		TenantID: e.tenant, UserID: e.staff.User(t, e.tenant, "quanly@elimaz.test", "active"), CanApproveDiscount: true,
-	}
+	sale.CanApproveDiscount = false
 
 	if o := e.createAs(e.dh16(v, order.IntentConfirmed, 100000), sale); o.Status != order.StatusConfirmed ||
 		o.PendingReason != "" || o.DiscountApprovedBy != nil {
 		t.Errorf("giảm đúng ngưỡng: %+v", o)
 	}
 
-	o := e.createAs(e.dh16(v, order.IntentConfirmed, 100001), sale)
-	if o.Status != order.StatusNew || o.PendingReason != order.PendingDiscountApproval || o.ConfirmedAt != nil ||
-		o.DiscountApprovedBy != nil || o.Version != 1 || o.GrandTotal != 899999 {
-		t.Errorf("vượt ngưỡng: %+v", o)
+	o := e.createAs(e.dh16(v, order.IntentConfirmed, 500000), sale)
+	if o.Status != order.StatusConfirmed || o.PendingReason != "" || o.ConfirmedAt == nil || o.GrandTotal != 500000 ||
+		o.DiscountApprovedBy == nil || *o.DiscountApprovedBy != sale.UserID || o.DiscountApprovedAt == nil ||
+		!o.DiscountApprovedAt.Equal(e.now()) {
+		t.Errorf("giảm 50%%, ý định confirmed: %+v", o)
 	}
-	if n := e.count(`SELECT count(*) FROM ord.order_status_history WHERE order_id = $1 AND from_status IS NULL
-		AND to_status = 'new' AND to_pending = 'discount_approval' AND reason = 'manual_discount_over_threshold'`,
-		o.ID); n != 1 {
-		t.Errorf("lịch sử chờ duyệt: %d", n)
-	}
-	if n := e.count(`SELECT count(*) FROM platform.domain_events WHERE aggregate_id = $1`, o.ID.String()); n != 1 {
-		t.Errorf("%d sự kiện, mong 1 (order.created)", n)
+	if n := e.count(`SELECT count(*) FROM ord.order_status_history WHERE order_id = $1
+		AND (to_pending <> '' OR reason = 'manual_discount_over_threshold')`, o.ID); n != 0 {
+		t.Errorf("lịch sử còn ghi chờ duyệt: %d dòng", n)
 	}
 	if b := e.balance(v); b.Held != 2 {
-		t.Errorf("đơn chờ duyệt vẫn giữ hàng: %+v", b)
+		t.Errorf("hai đơn phải giữ 2: %+v", b)
 	}
 
-	m := e.createAs(e.dh16(v, order.IntentConfirmed, 100001), manager)
-	if m.Status != order.StatusConfirmed || m.PendingReason != "" || m.DiscountApprovedBy == nil ||
-		*m.DiscountApprovedBy != manager.UserID || m.DiscountApprovedAt == nil || !m.DiscountApprovedAt.Equal(e.now()) {
-		t.Errorf("manager: %+v", m)
+	if n := e.createAs(e.dh16(v, order.IntentNew, 500000), sale); n.Status != order.StatusNew || n.PendingReason != "" {
+		t.Errorf("giảm 50%%, ý định new: %+v", n)
 	}
-	if mm := e.createAs(e.dh16(v, order.IntentConfirmed, 100000), manager); mm.DiscountApprovedBy != nil {
-		t.Errorf("manager không vượt ngưỡng vẫn ghi người duyệt: %+v", mm)
+	if d := e.createAs(e.dh16(v, order.IntentDraft, 500000), sale); d.Status != order.StatusDraft ||
+		d.PendingReason != "" || d.DraftExpiresAt == nil {
+		t.Errorf("giảm 50%%, ý định draft: %+v", d)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE pending_reason = 'discount_approval'`); n != 0 {
+		t.Errorf("%d đơn kẹt ở discount_approval", n)
 	}
 
 	fixed := couponTerms{
@@ -115,19 +94,10 @@ func TestCreate_DiscountApproval(t *testing.T) {
 	if c := e.createAs(in, sale); c.Status != order.StatusConfirmed || c.CouponDiscount != 200000 || c.GrandTotal != 800000 {
 		t.Errorf("mã 200.000: %+v", c)
 	}
-
-	if d := e.createAs(e.dh16(v, order.IntentDraft, 100001), sale); d.Status != order.StatusDraft ||
-		d.PendingReason != order.PendingDiscountApproval || d.DraftExpiresAt == nil {
-		t.Errorf("nháp vượt ngưỡng: %+v", d)
-	}
-	if n := e.createAs(e.dh16(v, order.IntentNew, 100001), sale); n.Status != order.StatusNew ||
-		n.PendingReason != order.PendingDiscountApproval {
-		t.Errorf("new vượt ngưỡng: %+v", n)
-	}
 }
 
-// Ngưỡng đổi thành 2000 (Task M2-15) → sale giảm tay 150.000 → confirmed; 200.001 → chờ duyệt.
-func TestCreate_DiscountApprovalThresholdSetting(t *testing.T) {
+// Ngưỡng trong cài đặt không còn chặn: đặt ngưỡng 0 (mọi giảm tay đều vượt), nhân viên giảm 1 đồng → vẫn confirmed.
+func TestCreate_ThresholdSettingNoLongerBlocks(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
 	v := e.variant(1000000, 10)
@@ -136,18 +106,17 @@ func TestCreate_DiscountApprovalThresholdSetting(t *testing.T) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		bp := 2000
+		bp := 0
 		_, err = order.Writer{}.UpdateSettings(t.Context(), tx, s.Version,
 			order.SettingsPatch{DiscountApprovalThresholdBP: &bp}, e.actor)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if o := e.createAs(e.dh16(v, order.IntentConfirmed, 150000), e.actor); o.Status != order.StatusConfirmed {
-		t.Errorf("ngưỡng 20%%, giảm 15%%: %+v", o)
-	}
-	if o := e.createAs(e.dh16(v, order.IntentConfirmed, 200001), e.actor); o.Status != order.StatusNew ||
-		o.PendingReason != order.PendingDiscountApproval {
-		t.Errorf("ngưỡng 20%%, giảm 20,0001%%: %+v", o)
+	sale := e.actor
+	sale.CanApproveDiscount = false
+	if o := e.createAs(e.dh16(v, order.IntentConfirmed, 1), sale); o.Status != order.StatusConfirmed ||
+		o.PendingReason != "" {
+		t.Errorf("ngưỡng 0, giảm 1 đồng: %+v", o)
 	}
 }

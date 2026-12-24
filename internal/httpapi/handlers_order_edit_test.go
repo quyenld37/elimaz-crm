@@ -61,8 +61,9 @@ func TestOrderEdit_Quantity(t *testing.T) {
 }
 
 // DH11/AT28 qua API: hai người cùng đọc một version; người A lưu → 200; người B lưu → 409 version_conflict, dữ liệu là
-// của A. Sale tăng giảm cấp đơn của đơn confirmed vượt ngưỡng → 403 discount_needs_approval; manager → 200.
-func TestOrderEdit_ConflictAndApproval(t *testing.T) {
+// của A. Bỏ duyệt giảm giá (23/12/2026): sale sửa đơn confirmed thành giảm 50% → 200, đơn vẫn confirmed; manager sửa
+// tiếp → 200.
+func TestOrderEdit_ConflictAndNoApproval(t *testing.T) {
 	t.Parallel()
 	e := newOrderConfirmEnv(t)
 	v := e.variant(e.shop.Seller, 1000000, 5)
@@ -78,10 +79,13 @@ func TestOrderEdit_ConflictAndApproval(t *testing.T) {
 		t.Errorf("dữ liệu không phải của A")
 	}
 	next := ver.(float64) + 1
-	expect(t, "sale vượt ngưỡng", e.patchOrder(confirmSale, "c", o["id"],
-		fmt.Sprintf(`{"version":%v,"orderDiscount":100001}`, next)), http.StatusForbidden, "discount_needs_approval")
-	m := e.patchOrder(confirmManager, "d", o["id"], fmt.Sprintf(`{"version":%v,"orderDiscount":100001}`, next))
+	c := e.patchOrder(confirmSale, "c", o["id"], fmt.Sprintf(`{"version":%v,"orderDiscount":500000}`, next))
+	if got := decodeJSON(t, c); c.Code != http.StatusOK || got["grandTotal"] != float64(500000) ||
+		got["status"] != "confirmed" || got["pendingReason"] != nil {
+		t.Errorf("sale giảm 50%% trên đơn confirmed: %d %s", c.Code, c.Body.String())
+	}
+	m := e.patchOrder(confirmManager, "d", o["id"], fmt.Sprintf(`{"version":%v,"orderDiscount":100001}`, next+1))
 	if m.Code != http.StatusOK || decodeJSON(t, m)["grandTotal"] != float64(899999) {
-		t.Errorf("manager vượt ngưỡng: %d %s", m.Code, m.Body.String())
+		t.Errorf("manager sửa tiếp: %d %s", m.Code, m.Body.String())
 	}
 }

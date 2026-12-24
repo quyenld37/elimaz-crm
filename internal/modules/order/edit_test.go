@@ -384,75 +384,63 @@ func TestEdit_LockedByShipment(t *testing.T) {
 	}
 }
 
-// Ngưỡng duyệt (mặc định 10%): đơn confirmed, nhân viên không có quyền duyệt tăng giảm tay vượt ngưỡng →
-// ErrDiscountNeedsApproval, không đổi gì; người có quyền → được, ghi người duyệt; đơn new → chờ duyệt (lý do
-// discount_approval, lịch sử, version + 2); giảm tay vượt ngưỡng không tăng thêm (tăng số lượng) → không đòi duyệt lại.
-func TestEdit_DiscountApproval(t *testing.T) {
+// Bỏ duyệt giảm giá (23/12/2026). Đơn confirmed: nhân viên không có quyền order.discount.approve sửa thành giảm 50% →
+// lưu được, đơn vẫn confirmed, không lý do chờ, cột người duyệt ghi người sửa. Đơn new: giảm vượt ngưỡng → vẫn new,
+// không chờ duyệt, version + 1 (không còn bước chuyển sang chờ duyệt), lịch sử không có dòng chờ duyệt.
+func TestEdit_NoDiscountApproval(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
+	sale := e.actor
+	sale.CanApproveDiscount = false
 	o := e.discountOrder()
-	if _, err := e.editOrder(o.ID, order.EditInput{Version: o.Version, OrderDiscount: editPtr(int64(100001))},
-		e.actor); !errors.Is(err, order.ErrDiscountNeedsApproval) {
-		t.Fatalf("nhân viên vượt ngưỡng: %v, mong ErrDiscountNeedsApproval", err)
+	got := e.mustEdit(o.ID, order.EditInput{Version: o.Version, OrderDiscount: editPtr(int64(500000))}, sale)
+	if got.OrderDiscount != 500000 || got.GrandTotal != 500000 || got.Status != order.StatusConfirmed ||
+		got.PendingReason != "" || got.Version != o.Version+1 || got.DiscountApprovedBy == nil ||
+		*got.DiscountApprovedBy != sale.UserID {
+		t.Errorf("nhân viên sửa đơn confirmed thành giảm 50%%: %+v", got)
 	}
-	if got := e.get(o.ID); !sameOrder(got, o) {
-		t.Fatalf("bị chặn mà đơn đổi: %+v", got)
+	got = e.mustEdit(o.ID, order.EditInput{
+		Version: got.Version, Lines: editLines(editKeep(got.Items[0], 2, 0)), OrderDiscount: editPtr(int64(1000000)),
+	}, sale)
+	if got.Subtotal != 2000000 || got.OrderDiscount != 1000000 || got.Status != order.StatusConfirmed {
+		t.Errorf("tăng số lượng, giữ tỷ lệ 50%%: %+v", got)
 	}
-	m := e.manager()
-	got := e.mustEdit(o.ID, order.EditInput{Version: o.Version, OrderDiscount: editPtr(int64(200000))}, m)
-	if got.OrderDiscount != 200000 || got.GrandTotal != 800000 || got.DiscountApprovedBy == nil ||
-		*got.DiscountApprovedBy != m.UserID || got.Status != order.StatusConfirmed {
-		t.Errorf("người duyệt sửa: %+v", got)
-	}
-	got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, Lines: editLines(editKeep(got.Items[0], 2, 0))}, e.actor)
-	if got.Subtotal != 2000000 {
-		t.Errorf("tăng số lượng (giảm tay nhẹ đi): %+v", got)
+	// Tăng số lượng và tăng tiền giảm tay theo cùng tỷ lệ 50% (tỷ lệ không tăng, tiền tăng; review độc lập M2, C-02 từng
+	// chặn ca này) → cũng lưu được.
+	got = e.mustEdit(o.ID, order.EditInput{
+		Version: got.Version, Lines: editLines(editKeep(got.Items[0], 4, 0)), OrderDiscount: editPtr(int64(2000000)),
+	}, sale)
+	if got.Subtotal != 4000000 || got.OrderDiscount != 2000000 || got.GrandTotal != 2000000 ||
+		got.Status != order.StatusConfirmed || got.PendingReason != "" {
+		t.Errorf("tăng tiền giảm tay cùng tỷ lệ: %+v", got)
 	}
 
 	n := e.createIntent(order.IntentNew, fullAddress(), 0)
-	got = e.mustEdit(n.ID, order.EditInput{Version: n.Version, OrderDiscount: editPtr(int64(100001))}, e.actor)
-	if got.Status != order.StatusNew || got.PendingReason != order.PendingDiscountApproval || got.Version != n.Version+2 {
+	got = e.mustEdit(n.ID, order.EditInput{Version: n.Version, OrderDiscount: editPtr(int64(100001))}, sale)
+	if got.Status != order.StatusNew || got.PendingReason != "" || got.Version != n.Version+1 {
 		t.Errorf("đơn new vượt ngưỡng: %+v", got)
 	}
-	if c := e.history(n.ID, `from_status = 'new' AND to_status = 'new' AND to_pending = 'discount_approval'
-		AND reason = 'manual_discount_over_threshold'`); c != 1 {
-		t.Errorf("lịch sử chờ duyệt: %d", c)
+	if c := e.history(n.ID, `(to_pending = 'discount_approval' OR reason = 'manual_discount_over_threshold')`); c != 0 {
+		t.Errorf("lịch sử còn dòng chờ duyệt: %d", c)
 	}
 	if c := e.events(n.ID, order.TopicOrderUpdated, n.Version+1); c != 1 {
 		t.Errorf("order.updated seq %d: %d", n.Version+1, c)
 	}
+	if c := e.count(`SELECT count(*) FROM ord.orders WHERE pending_reason = 'discount_approval'`); c != 0 {
+		t.Errorf("%d đơn kẹt ở discount_approval", c)
+	}
 }
 
-// Review độc lập M2, C-02: đơn đã được duyệt giảm 20%; nhân viên không có quyền duyệt tăng số lượng và tăng tiền giảm
-// tay theo cùng tỷ lệ (tỷ lệ không tăng nhưng số tiền tăng) → ErrDiscountNeedsApproval, không đổi gì; giảm bớt tiền giảm
-// tay, hay đổi chỗ giữa giảm dòng và giảm đơn với tổng không đổi, thì vẫn được, không đòi duyệt lại.
-func TestEdit_DiscountApprovalAmountUp(t *testing.T) {
+// Đơn cũ còn chờ duyệt giảm giá (đặt bằng pendDiscount): nhân viên sửa tăng giảm tay → lưu được, đơn giữ nguyên lý do
+// chờ (chỉ người có quyền duyệt gỡ), không ghi đè người duyệt.
+func TestEdit_LegacyPendingDiscountKeepsPending(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
-	o := e.discountOrder()
-	m := e.manager()
-	o = e.mustEdit(o.ID, order.EditInput{Version: o.Version, OrderDiscount: editPtr(int64(200000))}, m)
-	if o.DiscountApprovedBy == nil || o.Status != order.StatusConfirmed {
-		t.Fatalf("người duyệt giảm 20%%: %+v", o)
-	}
-	if _, err := e.editOrder(o.ID, order.EditInput{
-		Version: o.Version, Lines: editLines(editKeep(o.Items[0], 2, 0)), OrderDiscount: editPtr(int64(400000)),
-	}, e.actor); !errors.Is(err, order.ErrDiscountNeedsApproval) {
-		t.Fatalf("tăng tiền giảm tay cùng tỷ lệ: %v, mong ErrDiscountNeedsApproval", err)
-	}
-	if got := e.get(o.ID); !sameOrder(got, o) {
-		t.Fatalf("bị chặn mà đơn đổi: %+v", got)
-	}
-	got := e.mustEdit(o.ID, order.EditInput{Version: o.Version, OrderDiscount: editPtr(int64(150000))}, e.actor)
-	if got.OrderDiscount != 150000 || got.Status != order.StatusConfirmed {
-		t.Errorf("giảm bớt tiền giảm tay: %+v", got)
-	}
-	// Chuyển một phần giảm đơn sang giảm dòng, tổng giảm tay (và tỷ lệ) giữ nguyên → không đòi duyệt lại.
-	got = e.mustEdit(o.ID, order.EditInput{
-		Version: got.Version, Lines: editLines(editKeep(got.Items[0], 1, 50000)), OrderDiscount: editPtr(int64(100000)),
-	}, e.actor)
-	if got.LineDiscountTotal != 50000 || got.OrderDiscount != 100000 || got.Status != order.StatusConfirmed {
-		t.Errorf("đổi chỗ giảm tay, tổng không đổi: %+v", got)
+	n := e.pendDiscount(e.createIntent(order.IntentNew, fullAddress(), 100001).ID)
+	got := e.mustEdit(n.ID, order.EditInput{Version: n.Version, OrderDiscount: editPtr(int64(200000))}, e.actor)
+	if got.Status != order.StatusNew || got.PendingReason != order.PendingDiscountApproval ||
+		got.OrderDiscount != 200000 || got.DiscountApprovedBy != nil {
+		t.Errorf("sửa đơn cũ đang chờ duyệt: %+v", got)
 	}
 }
 
