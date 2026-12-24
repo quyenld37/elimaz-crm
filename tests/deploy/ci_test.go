@@ -224,8 +224,47 @@ func TestCI_ImageBuiltOnceTaggedByCommit(t *testing.T) {
 	if !strings.Contains(tag, "${{ github.sha }}") {
 		t.Errorf("image phải gắn nhãn theo mã commit (CRM_IMAGE chứa ${{ github.sha }}), đang là %q", tag)
 	}
-	if !needs(j, "ci") {
-		t.Error("job image phải chờ job ci xanh (needs: ci)")
+	for _, gate := range []string{"pr-changes", "pr-static", "pr-lint", "pr-test"} {
+		if !needs(j, gate) {
+			t.Errorf("job image phải chờ %s xanh (needs)", gate)
+		}
+	}
+	if !strings.Contains(j.If, "github.event_name == 'push'") || !strings.Contains(j.If, backendChanged) {
+		t.Errorf("job image chỉ chạy trên main khi có đổi backend, if đang là %q", j.If)
+	}
+}
+
+const backendChanged = "needs.pr-changes.outputs.backend == 'true'"
+
+// Chủ shop 24/12/2026: lượt `make ci` nối tiếp sau mỗi lần gộp mất 30–40 phút. Main chạy như pull request: xếp nhóm
+// theo phần đổi (pr-changes chạy cả ở push), job backend chỉ chạy khi nhóm backend bị chạm; `make ci` đầy đủ chỉ
+// chạy khi bấm tay với luot=toan-bo.
+func TestCI_MainRunsOnlyTouchedGroups(t *testing.T) {
+	w := readWorkflow(t)
+	for _, name := range []string{"pr-changes", "pr-secrets"} {
+		if j := needJob(t, w, name); strings.Contains(j.If, "pull_request") {
+			t.Errorf("job %s phải chạy cả khi push lên main, if đang là %q", name, j.If)
+		}
+	}
+	for _, name := range []string{"pr-static", "pr-lint", "pr-test", "e2e", "image"} {
+		j := needJob(t, w, name)
+		if !strings.Contains(j.If, backendChanged) || !needs(j, "pr-changes") {
+			t.Errorf("job %s chỉ chạy khi có đổi backend (needs pr-changes, if chứa %s), if đang là %q", name, backendChanged, j.If)
+		}
+	}
+	if j := needJob(t, w, "e2e"); !strings.Contains(j.If, "github.event_name == 'push'") {
+		t.Errorf("job e2e chỉ chạy trên main, if đang là %q", j.If)
+	}
+	changes := needJob(t, w, "pr-changes")
+	if indexOf(changes, regexp.MustCompile(`base=\$BEFORE\b`)) < 0 || changes.Steps[len(changes.Steps)-1].Env["BEFORE"] != "${{ github.event.before }}" {
+		t.Error("pr-changes khi push phải so với commit đứng đầu main trước lần đẩy (BEFORE: github.event.before)")
+	}
+	full := needJob(t, w, "ci")
+	if !strings.Contains(full.If, "github.event_name == 'workflow_dispatch'") || !strings.Contains(full.If, "inputs.luot == 'toan-bo'") {
+		t.Errorf("job ci (make ci đầy đủ) chỉ chạy khi bấm tay với luot=toan-bo, if đang là %q", full.If)
+	}
+	if len(runs(full, regexp.MustCompile(`test-part RACE=\./tests/e2e/`))) != 1 {
+		t.Error("lượt toàn bộ bấm tay phải chạy cả bộ e2e")
 	}
 }
 
@@ -240,14 +279,15 @@ func TestCI_MutationManualOnly(t *testing.T) {
 		t.Fatal("ci.yml thiếu workflow_dispatch cho mutation testing")
 	}
 	j := needJob(t, w, "mutation")
-	if !strings.Contains(j.If, "github.event_name == 'workflow_dispatch'") {
-		t.Errorf("job mutation chỉ chạy bằng tay, if đang là %q", j.If)
+	if !strings.Contains(j.If, "github.event_name == 'workflow_dispatch'") || !strings.Contains(j.If, "inputs.luot == 'mutation'") {
+		t.Errorf("job mutation chỉ chạy bằng tay với luot=mutation, if đang là %q", j.If)
 	}
 	if len(runs(j, regexp.MustCompile(`^make mutation\b`))) != 1 {
 		t.Error("job mutation phải chạy make mutation")
 	}
 	for name, other := range w.Jobs {
-		if name != "mutation" && !strings.Contains(other.If, "github.event_name != 'workflow_dispatch'") {
+		// Job ci là lượt bấm tay thứ hai (luot=toan-bo), TestCI_MainRunsOnlyTouchedGroups giữ điều kiện của nó.
+		if name != "mutation" && name != "ci" && !strings.Contains(other.If, "github.event_name != 'workflow_dispatch'") {
 			t.Errorf("job %s không được chạy lại khi bấm chạy mutation (if: github.event_name != 'workflow_dispatch')", name)
 		}
 	}
@@ -683,7 +723,7 @@ func TestCI_PRDoneNeedsEveryPRJob(t *testing.T) {
 	}
 }
 
-// Cache Go và cache công cụ chỉ do job ci trên main ghi. Pull request đọc được cache của main nhưng không đọc được
+// Cache Go và cache công cụ chỉ được ghi ở lượt push lên main. Pull request đọc được cache của main nhưng không đọc được
 // của nhau; cache có sẵn của setup-go dùng một khóa chung, job nào xong trước thì quyết định nội dung và không ai ghi
 // lại (24/12/2026: bản duy nhất trên main đã 13 ngày tuổi, job nào cũng biên dịch lại gần hết).
 func TestCI_GoAndToolCachesWrittenOnlyByMainGate(t *testing.T) {
@@ -694,9 +734,11 @@ func TestCI_GoAndToolCachesWrittenOnlyByMainGate(t *testing.T) {
 				if on, ok := s.With["cache"].(bool); !ok || on {
 					t.Errorf("job %s: setup-go phải có cache: false", name)
 				}
-			case strings.HasPrefix(s.Uses, "actions/cache@"), strings.HasPrefix(s.Uses, "actions/cache/save@"):
-				if name != "ci" {
-					t.Errorf("job %s ghi cache (%s): chỉ job ci được ghi, job khác dùng actions/cache/restore", name, s.Uses)
+			case strings.HasPrefix(s.Uses, "actions/cache@"):
+				t.Errorf("job %s dùng %s (đọc rồi tự ghi, kể cả ở pull request): dùng actions/cache/restore", name, s.Uses)
+			case strings.HasPrefix(s.Uses, "actions/cache/save@"):
+				if !strings.Contains(s.If, "github.event_name == 'push'") {
+					t.Errorf("job %s ghi cache ở bước %q: chỉ ghi khi push lên main (if: github.event_name == 'push')", name, s.Name)
 				}
 			}
 		}
