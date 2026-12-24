@@ -10,6 +10,8 @@ type Obj = Record<string, unknown>;
 export interface FormReply {
   status: number;
   body: unknown;
+  /** Không bao giờ trả lời. */
+  hang?: true;
   /** Cắt kết nối, không trả lời. */
   drop?: true;
 }
@@ -33,7 +35,11 @@ const value = (a: number, v: string, i: number) => ({
 });
 const ATTRIBUTES = (
   [
-    ["color", "Màu sắc", "Đen,Trắng,Be,Xanh,Đỏ,Hồng,Vàng,Nâu,Xám,Tím,Cam,Rêu,Kem,Ghi,Xanh than,Xanh ngọc,Đỏ đô,Hồng phấn,Vàng bơ,Nâu tây,Be sữa,Trắng ngà,Xanh bơ,Xanh baby"],
+    [
+      "color",
+      "Màu sắc",
+      "Đen,Trắng,Be,Xanh,Đỏ,Hồng,Vàng,Nâu,Xám,Tím,Cam,Rêu,Kem,Ghi,Xanh than,Xanh ngọc,Đỏ đô,Hồng phấn,Vàng bơ,Nâu tây,Be sữa,Trắng ngà,Xanh bơ,Xanh baby",
+    ],
     ["size", "Kích thước", "S,M,L,XL,XXL"],
     ["chat-lieu", "Chất liệu vải", "Linen,Cotton,Lụa,Satin,Thô boi,Dạ tweed"],
     ["form-dang", "Form dáng", "Suông,Ôm,Rộng,Chữ A"],
@@ -83,8 +89,7 @@ function variantOf(p: Product, v: Variant): Obj {
 
 /** Ảnh sẵn có của dữ liệu danh sách thành một ảnh của sản phẩm. */
 function imagesOfProduct(p: Product) {
-  p.images ??=
-    p.photo === undefined || p.photo === "" ? [] : [{ id: newId(0x83), fileId: newId(0x84), url: p.photo }];
+  p.images ??= p.photo === undefined || p.photo === "" ? [] : [{ id: newId(0x83), fileId: newId(0x84), url: p.photo }];
   return p.images;
 }
 
@@ -310,9 +315,16 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     return ok({ ...d.doc, lines: d.lines });
   }
   if (path === "/files/uploads") {
+    // Giới hạn của mục đích product_image (platform/files).
+    if (Number(b.sizeBytes) > 20 * 1024 * 1024) return err(422, "file_too_large");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(str(b.contentType)))
+      return err(422, "file_type_not_allowed");
     const fileId = newId(0x87);
     FILES.set(fileId, { type: str(b.contentType) });
-    return ok({ fileId, putUrl: fileUrl(fileId), headers: {}, expiresAt: new Date(Date.now() + 3_600_000).toISOString() }, 201);
+    return ok(
+      { fileId, putUrl: fileUrl(fileId), headers: {}, expiresAt: new Date(Date.now() + 3_600_000).toISOString() },
+      201,
+    );
   }
   if ((m = /^\/files\/([^/]+)\/complete$/u.exec(path)) !== null) {
     return FILES.has(m[1] ?? "") ? ok(fileInfo(m[1] ?? "")) : undefined;
@@ -341,6 +353,8 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
     if (file !== undefined) return FILES.has(file) ? ok(fileInfo(file)) : undefined;
     const m = /^\/catalog\/products\/([^/]+)(\/classification)?$/u.exec(path);
     if (m === null) return undefined;
+    if (view.che === "tai-chi-tiet") return { status: 0, body: null, hang: true };
+    if (view.che === "loi-chi-tiet") return err(500, "internal");
     const p = PRODUCTS.find((x) => x.id === m[1]);
     if (p === undefined) return err(404, "not_found");
     return ok(m[2] === undefined ? productOf(p) : classificationOf(p));

@@ -51,6 +51,7 @@ import {
   TIGHT_HIDDEN,
 } from "./productColumns";
 import { MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
+import { ProductDetail } from "./ProductDetail";
 import { ProductForm } from "./ProductForm";
 import { DesktopTable, PhoneCard, type RowProps, type SortState } from "./ProductTable";
 
@@ -106,6 +107,12 @@ function useFilters() {
     /** Form đang mở: thêm mới hay sửa một sản phẩm. */
     adding: sp.get("moi") === "1",
     editing: sp.get("sua") ?? "",
+    /** Form sửa mở tại khối Sản phẩm con. */
+    atVariants: sp.get("khoi") === "con",
+    /** Popup chi tiết đang mở, tab của nó và sản phẩm con đang lọc. */
+    viewing: sp.get("xem") ?? "",
+    tab: sp.get("tab") ?? "",
+    variant: sp.get("con") ?? "",
     size: SIZES.find((s) => s === sp.get("dong")) ?? "50",
   };
 }
@@ -195,7 +202,7 @@ export function ProductList() {
   // "Thêm mới" sau khi lưu: dựng lại form trống.
   const [round, setRound] = useState(0);
   const closeForm = () => {
-    f.set({ moi: "", sua: "" });
+    f.set({ moi: "", sua: "", khoi: "" });
   };
 
   const row: RowProps = {
@@ -203,6 +210,9 @@ export function ProductList() {
     canStock,
     onEdit: (id) => {
       f.set({ sua: id });
+    },
+    onOpen: (id) => {
+      f.set({ xem: id, tab: "", con: "" });
     },
     picked,
     // Tính từ trạng thái mới nhất: bấm dồn dập vẫn đủ.
@@ -256,10 +266,35 @@ export function ProductList() {
           )
         }
       />
+      {/* Form sửa mở từ popup chi tiết: đóng form thì về lại popup. */}
+      {f.viewing !== "" && !f.adding && f.editing === "" && (
+        <ProductDetail
+          key={f.viewing}
+          id={f.viewing}
+          tab={f.tab}
+          variantId={f.variant}
+          onTab={(tab) => {
+            f.set({ tab: tab === "tin" ? "" : tab });
+          }}
+          onVariant={(con) => {
+            f.set({ con });
+          }}
+          onClose={() => {
+            f.set({ xem: "", tab: "", con: "" });
+          }}
+          onEdit={() => {
+            f.set({ sua: f.viewing });
+          }}
+          onAddVariant={() => {
+            f.set({ sua: f.viewing, khoi: "con" });
+          }}
+        />
+      )}
       {(f.adding || f.editing !== "") && (
         <ProductForm
           key={`${f.editing}:${String(round)}`}
           {...(f.editing === "" ? {} : { id: f.editing })}
+          atVariants={f.atVariants}
           onClose={closeForm}
           onNew={() => {
             setRound(round + 1);

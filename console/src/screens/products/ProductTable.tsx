@@ -14,6 +14,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
+import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -49,11 +50,19 @@ export interface RowProps {
   canManage: boolean;
   canStock: boolean;
   onEdit: (id: string) => void;
+  /** Mở chi tiết: bấm một dòng. */
+  onOpen: (id: string) => void;
   picked: ReadonlySet<string>;
   toggle: (id: string, on: boolean) => void;
   /** Sản phẩm đang đổi trạng thái đóng, mở so với mặc định (máy tính mở, điện thoại đóng). */
   flipped: ReadonlySet<string>;
   flip: (id: string) => void;
+}
+
+/** Bấm chỗ trống của dòng thì mở chi tiết. Nút, ô tích, menu (kể cả menu vẽ ngoài dòng) và cột chứa chúng thì không. */
+function opens(e: MouseEvent<HTMLElement>): boolean {
+  const t = e.target;
+  return t instanceof Element && e.currentTarget.contains(t) && t.closest("button, a, input, [data-no-open]") === null;
 }
 
 const STATUS_ICON: Readonly<Record<SaleStatus, LucideIcon>> = {
@@ -99,7 +108,7 @@ function RowMenu({ p, row }: { p: RowProps; row: ProductRowApi }) {
   );
 }
 
-function Available({ value }: { value: number }) {
+export function Available({ value }: { value: number }) {
   const v = availableView(value);
   return (
     <div className={cn(v.tone !== "normal" && "text-destructive")}>
@@ -111,7 +120,7 @@ function Available({ value }: { value: number }) {
   );
 }
 
-function Count({ n }: { n: number }) {
+export function Count({ n }: { n: number }) {
   return <span className={cn("tabular-nums", n < 0 && "text-destructive")}>{formatCount(n)}</span>;
 }
 
@@ -201,7 +210,16 @@ function Cell({
             <Arrow />
           </Button>
           <div className="min-w-0">
-            <div className="line-clamp-3 font-semibold">{row.name}</div>
+            {/* Nút để mở chi tiết bằng bàn phím. */}
+            <Button
+              variant="ghost"
+              className="h-auto w-full shrink justify-start p-0 text-left font-semibold whitespace-normal hover:bg-transparent"
+              onClick={() => {
+                p.onOpen(row.id);
+              }}
+            >
+              <span className="line-clamp-3">{row.name}</span>
+            </Button>
             {/* Cột Mã, Bán màn tự ẩn vì hẹp: nội dung nằm ở đây. */}
             {c.folded("code") && <div className="text-xs break-all text-foreground-mid tabular-nums">{row.code}</div>}
             {c.folded("sale") && <SaleBadge status={row.status} />}
@@ -349,12 +367,16 @@ export function DesktopTable({
               {lines.map((v, i) => (
                 <TableRow
                   key={v?.id ?? row.id}
-                  className="border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit has-aria-expanded:hover:bg-muted"
+                  className="cursor-pointer border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit has-aria-expanded:hover:bg-muted"
+                  onClick={(e) => {
+                    if (opens(e)) p.onOpen(row.id);
+                  }}
                 >
                   {c.shown.map((col) => (
                     <TableCell
                       key={col.id}
                       style={col.style}
+                      data-no-open={col.id === "pick" || col.id === "menu" ? true : undefined}
                       className={cn(
                         "align-middle whitespace-normal",
                         v === undefined ? "py-2.5" : "py-1.5",
@@ -386,10 +408,9 @@ export function PhoneCard({ row, ...p }: RowProps & { row: ProductRowApi }) {
       <div className="flex items-start gap-2">
         <Button
           variant="ghost"
-          aria-expanded={open}
-          className="h-auto min-w-0 flex-1 shrink items-start justify-start gap-3 p-0 text-left font-normal whitespace-normal hover:bg-transparent aria-expanded:bg-transparent"
+          className="h-auto min-w-0 flex-1 shrink items-start justify-start gap-3 p-0 text-left font-normal whitespace-normal hover:bg-transparent"
           onClick={() => {
-            p.flip(row.id);
+            p.onOpen(row.id);
           }}
         >
           <Thumb src={thumbSrc(row.cover)} className="size-14" />
@@ -398,7 +419,18 @@ export function PhoneCard({ row, ...p }: RowProps & { row: ProductRowApi }) {
             <span className="block text-xs break-all text-foreground-mid tabular-nums">{row.code}</span>
             <span className="block tabular-nums">{priceText(priceRange(row.variants.map((v) => v.price)))}</span>
           </span>
-          <Arrow className="mt-1 text-muted-foreground" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="size-9"
+          aria-expanded={open}
+          aria-label={`${open ? "Thu gọn" : "Mở"} ${row.code}`}
+          onClick={() => {
+            p.flip(row.id);
+          }}
+        >
+          <Arrow className="text-muted-foreground" />
         </Button>
         <RowMenu p={p} row={row} />
       </div>
@@ -413,7 +445,13 @@ export function PhoneCard({ row, ...p }: RowProps & { row: ProductRowApi }) {
       {open && (
         <ul className="mt-2 divide-y border-t">
           {row.variants.map((v) => (
-            <li key={v.id} className="flex items-center justify-between gap-3 py-2">
+            <li
+              key={v.id}
+              className="flex cursor-pointer items-center justify-between gap-3 py-2"
+              onClick={() => {
+                p.onOpen(row.id);
+              }}
+            >
               <div className="min-w-0">
                 <div>{[v.color, v.size].filter((x) => x !== "").join(" · ")}</div>
                 <div className="text-xs break-all text-foreground-mid tabular-nums">{v.sku}</div>

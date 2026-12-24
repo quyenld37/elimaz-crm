@@ -1,15 +1,10 @@
 // Chỗ màn Sản phẩm cần mà API chưa có (plan docs/plan/ky-thuat/san-pham-man-hinh.md, việc 6): danh sách kèm từng màu,
 // size, giá vốn, năm số tồn, trạng thái "Hết hàng", sắp xếp, lọc tồn, tổng số sản phẩm. Làm việc 6: thay bằng client
 // sinh rồi xóa phần tương ứng.
-import type {
-  CreateProductRequest,
-  Product,
-  ProductListItem,
-  UpdateProductRequest,
-  VariantStatus,
-} from "../../api";
+import type { CreateProductRequest, Product, ProductListItem, UpdateProductRequest, VariantStatus } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
+import type { MoveLine } from "../../shared/moveLine";
 
 export type SaleStatus = "draft" | "active" | "discontinued" | "out_of_stock"; // Mới, Đang bán, Ngừng bán, Hết hàng
 export interface VariantStock {
@@ -81,5 +76,21 @@ export const updateEditProduct = (key: string, id: string, body: ProductPatch) =
       path: { id },
       body,
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    }),
+  );
+
+// Tab XNK: máy chủ chưa có (plan kho-hang-may-chu.md, KHO-4: listStockMoveLines). `from`, `to` bỏ trống thì máy chủ lấy
+// 30 ngày gần nhất.
+export const listProductMoves = (q: {
+  productId: string;
+  variantId?: string;
+  from?: string;
+  cursor?: string;
+  limit: number;
+}) =>
+  unwrap(
+    client.get<{ 200: { items: MoveLine[]; total: number; nextCursor?: string } }>({
+      url: "/api/v1/inventory/move-lines",
+      query: q,
     }),
   );

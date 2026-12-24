@@ -58,7 +58,10 @@ export function ProductForm({
   onClose,
   onNew,
   onEdit,
+  atVariants = false,
 }: {
+  /** Mở ra cuộn sẵn tới khối Sản phẩm con. */
+  atVariants?: boolean;
   /** Sản phẩm đang sửa; không có: thêm mới. */
   id?: string;
   onClose: () => void;
@@ -97,14 +100,20 @@ export function ProductForm({
       <header className="flex shrink-0 items-center gap-3 border-b bg-card px-4 py-3 md:px-6">
         <h2 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">
           {title}
-          {data.data !== undefined && <span className="ml-2 text-sm font-normal text-foreground-mid">{data.data.product.code}</span>}
+          {data.data !== undefined && (
+            <span className="ml-2 text-sm font-normal text-foreground-mid">{data.data.product.code}</span>
+          )}
         </h2>
         <Button variant="ghost" size="icon-lg" aria-label="Đóng" onClick={close}>
           <X />
         </Button>
       </header>
       <Tabs value="basic" className="shrink-0 border-b bg-card">
-        <TabsList variant="line" aria-label="Phần của form" className="no-scrollbar h-11 w-full justify-start overflow-x-auto px-2 group-data-horizontal/tabs:h-11 md:px-4">
+        <TabsList
+          variant="line"
+          aria-label="Phần của form"
+          className="no-scrollbar h-11 w-full justify-start overflow-x-auto px-2 group-data-horizontal/tabs:h-11 md:px-4"
+        >
           <TabsTrigger value="basic" className="flex-none px-3 after:bg-primary data-active:text-primary-strong">
             Thông tin cơ bản
           </TabsTrigger>
@@ -116,7 +125,11 @@ export function ProductForm({
         </TabsList>
       </Tabs>
       {loaded && !can("catalog.manage") ? (
-        <ErrorBlock error={new ApiError({ status: 403, code: "forbidden", details: {} })} what="form sản phẩm" onRetry={onClose} />
+        <ErrorBlock
+          error={new ApiError({ status: 403, code: "forbidden", details: {} })}
+          what="form sản phẩm"
+          onRetry={onClose}
+        />
       ) : data.isError ? (
         <ErrorBlock error={data.error} what="sản phẩm" onRetry={() => void data.refetch()} />
       ) : !ready ? (
@@ -126,6 +139,7 @@ export function ProductForm({
       ) : (
         <Editor
           key={round}
+          atVariants={atVariants}
           loaded={data.data}
           onDirty={leave.setDirty}
           onBusy={(v) => {
@@ -163,7 +177,10 @@ function start(loaded: Loaded | undefined): { draft: Draft; images: FormImage[] 
   return { draft: draftFromProduct(loaded.product, loaded.classification), images: imagesOf(loaded.product) };
 }
 
+const showBlock = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "start" });
+
 function Editor({
+  atVariants,
   loaded,
   onDirty,
   onBusy,
@@ -172,6 +189,7 @@ function Editor({
   onNew,
   onReload,
 }: {
+  atVariants: boolean;
   loaded: Loaded | undefined;
   onDirty: (v: boolean) => void;
   onBusy: (v: boolean) => void;
@@ -216,7 +234,10 @@ function Editor({
   const root = useRef<HTMLDivElement>(null);
   const { progress } = save;
 
-  const categories = useQuery({ queryKey: queryKey(TOPICS.product, "categories"), queryFn: () => unwrap(listCategories()) });
+  const categories = useQuery({
+    queryKey: queryKey(TOPICS.product, "categories"),
+    queryFn: () => unwrap(listCategories()),
+  });
   const attributesKey = queryKey(TOPICS.product, "attributes");
   const attributes = useQuery({ queryKey: attributesKey, queryFn: () => unwrap(listAttributes()) });
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
@@ -474,18 +495,20 @@ function Editor({
                 adding={addValue.pending}
                 onAddValue={onAddValue}
               />
-              <FormVariants
-                draft={draft}
-                onDraft={change}
-                attributes={attributes.data}
-                adding={addValue.pending}
-                onAddValue={onAddValue}
-                canCost={canCost}
-                withOpening={withOpening}
-                lockOpening={progress.linesSaved === true}
-                errors={shown}
-                thumbOf={thumbOf}
-              />
+              <div ref={atVariants ? showBlock : undefined}>
+                <FormVariants
+                  draft={draft}
+                  onDraft={change}
+                  attributes={attributes.data}
+                  adding={addValue.pending}
+                  onAddValue={onAddValue}
+                  canCost={canCost}
+                  withOpening={withOpening}
+                  lockOpening={progress.linesSaved === true}
+                  errors={shown}
+                  thumbOf={thumbOf}
+                />
+              </div>
             </>
           )}
         </fieldset>
