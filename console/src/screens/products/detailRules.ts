@@ -3,10 +3,10 @@ import { formatCount } from "../../shared/khung";
 import type { VariantRowApi, VariantStock } from "./pendingApi";
 import { sumStock } from "./productRules";
 
-/** Phần trăm lãi trên giá bán, làm tròn. Giá bán 0 hay chưa có giá để so: không tính. */
+/** Phần trăm lãi trên giá bán, hai số lẻ như Nhanh. Giá bán 0 hay chưa có giá để so: không tính. */
 export function profitPercent(price: number, cost: number | undefined): number | undefined {
   if (cost === undefined || price <= 0) return undefined;
-  return Math.round(((price - cost) / price) * 100);
+  return Math.round(((price - cost) / price) * 10_000) / 100;
 }
 
 /** "12" hay "12 – 30" kèm đơn vị; không có số nào: "—". */

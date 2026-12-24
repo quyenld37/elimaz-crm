@@ -214,6 +214,9 @@ export function ProductList() {
     onOpen: (id) => {
       f.set({ xem: id, tab: "", con: "" });
     },
+    onMoves: (id, con) => {
+      f.set({ xem: id, tab: "xnk", con });
+    },
     picked,
     // Tính từ trạng thái mới nhất: bấm dồn dập vẫn đủ.
     toggle: (id, on) => {

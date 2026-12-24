@@ -20,6 +20,11 @@ describe("% lãi", () => {
     expect(profitPercent(200_000, 0)).toBe(100);
   });
 
+  it("hai số lẻ, bỏ số 0 thừa", () => {
+    expect(rangeText([profitPercent(379_000, 110_000)], "%")).toBe("70,98%");
+    expect(rangeText([profitPercent(200_000, 59_000)], "%")).toBe("70,5%");
+  });
+
   it("ưu tiên Giá vốn, chưa có thì Giá nhập; dòng không tính được bỏ khỏi khoảng", () => {
     const rows = [
       { price: 200_000, avgCost: 100_000, costPrice: 50_000 },

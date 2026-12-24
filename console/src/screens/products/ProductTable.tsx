@@ -52,6 +52,8 @@ export interface RowProps {
   onEdit: (id: string) => void;
   /** Mở chi tiết: bấm một dòng. */
   onOpen: (id: string) => void;
+  /** Bấm Mã (có quyền kho): mở tab XNK của cả sản phẩm (variantId ""), hay của đúng một màu, size. */
+  onMoves: (id: string, variantId: string) => void;
   picked: ReadonlySet<string>;
   toggle: (id: string, on: boolean) => void;
   /** Sản phẩm đang đổi trạng thái đóng, mở so với mặc định (máy tính mở, điện thoại đóng). */
@@ -140,6 +142,24 @@ function Range({ values }: { values: readonly (number | undefined)[] }) {
   );
 }
 
+/** Mã của một dòng: có quyền xem kho thì bấm ra lịch sử xuất nhập; không thì là chữ thường. */
+function Code({ p, row, v }: { p: RowProps; row: ProductRowApi; v?: VariantRowApi | undefined }) {
+  const code = v === undefined ? row.code : v.sku;
+  if (!p.canStock) return code;
+  return (
+    <Button
+      variant="link"
+      aria-label={`Xem xuất nhập kho của ${code}`}
+      className="h-auto max-w-full shrink justify-start p-0 text-left font-[inherit] break-all whitespace-normal text-primary-strong [font-size:inherit]"
+      onClick={() => {
+        p.onMoves(row.id, v?.id ?? "");
+      }}
+    >
+      {code}
+    </Button>
+  );
+}
+
 const STOCK_CELLS: Partial<Record<ProductColumnId, keyof VariantStock>> = {
   onHand: "onHand",
   inTransit: "inTransit",
@@ -188,7 +208,7 @@ function Cell({
       return (
         <>
           <div className={cn("break-all tabular-nums", v === undefined ? "font-semibold" : "text-xs")}>
-            {v === undefined ? row.code : v.sku}
+            <Code p={p} row={row} v={v} />
           </div>
           {v !== undefined && !c.has("barcode") && (
             <div className="text-xs break-all text-foreground-mid tabular-nums">{v.barcode}</div>
@@ -221,14 +241,22 @@ function Cell({
               <span className="line-clamp-3">{row.name}</span>
             </Button>
             {/* Cột Mã, Bán màn tự ẩn vì hẹp: nội dung nằm ở đây. */}
-            {c.folded("code") && <div className="text-xs break-all text-foreground-mid tabular-nums">{row.code}</div>}
+            {c.folded("code") && (
+              <div className="text-xs break-all text-foreground-mid tabular-nums">
+                <Code p={p} row={row} />
+              </div>
+            )}
             {c.folded("sale") && <SaleBadge status={row.status} />}
           </div>
         </div>
       ) : (
         <div className="pl-7">
           {[v.color, v.size].filter((x) => x !== "").join(" · ")}
-          {c.folded("code") && <div className="text-xs break-all text-foreground-mid tabular-nums">{v.sku}</div>}
+          {c.folded("code") && (
+            <div className="text-xs break-all text-foreground-mid tabular-nums">
+              <Code p={p} row={row} v={v} />
+            </div>
+          )}
           {v.status === "discontinued" && <div className="text-xs text-foreground-mid">Ngừng bán</div>}
         </div>
       );
