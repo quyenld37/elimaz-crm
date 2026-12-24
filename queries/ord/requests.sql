@@ -193,3 +193,12 @@ SELECT from_status, to_status, actor_type, actor_id, created_at
 FROM ord.order_request_events
 WHERE request_id = @request_id
 ORDER BY created_at, id;
+
+-- name: LockOpenRequestsOfOrder :many
+-- Khóa các yêu cầu còn mở của đơn order_id (nhóm 7, sau orders; theo id để hai lệnh cùng đơn khóa cùng thứ tự), cho
+-- lệnh xóa đơn đóng chúng.
+SELECT id, order_id, ref, kind, status, version
+FROM ord.order_requests
+WHERE order_id = @order_id AND status NOT IN ('resolved', 'rejected', 'cancelled')
+ORDER BY id
+FOR UPDATE;

@@ -1182,7 +1182,7 @@ export const cancelOrder = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa
  *
- * Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Khác → 422 order_not_deletable. Sai version → 409 version_conflict.
+ * Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict.
  */
 export const deleteOrder = <ThrowOnError extends boolean = false>(options: Options<DeleteOrderData, ThrowOnError>): RequestResult<DeleteOrderResponses, DeleteOrderErrors, ThrowOnError> => (options.client ?? client).post<DeleteOrderResponses, DeleteOrderErrors, ThrowOnError>({
     url: '/api/v1/orders/{id}/delete',

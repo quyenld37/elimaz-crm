@@ -31,7 +31,9 @@ func (h *handler) DeleteOrder(ctx context.Context, req *gen.SoftDeleteRequest, p
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order
 		}
-		after := map[string]any{"deleted": true, "label": d.Label, "cancelKind": d.CancelKind}
+		after := map[string]any{
+			"deleted": true, "label": d.Label, "cancelKind": d.CancelKind, "closedRequests": d.ClosedRequests,
+		}
 		return nil, h.audit(ctx, tx, u, "order.delete", "order", d.ID, before.AuditFields(), after)
 	}); err != nil {
 		return nil, err

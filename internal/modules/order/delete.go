@@ -29,7 +29,12 @@ type DeletedOrder struct {
 	DeletedBy  uuid.UUID
 	Label      string
 	CancelKind string
+	// ClosedRequests là số yêu cầu của khách còn mở đã bị đóng cùng lệnh xóa.
+	ClosedRequests int
 }
+
+// DeletedRequestReason là lý do ghi vào yêu cầu của khách bị đóng vì đơn bị xóa (hiện cho khách như lý do từ chối).
+const DeletedRequestReason = "Đơn đã xóa"
 
 // DeletedOrderRow là một dòng "Lịch sử sửa xóa": đơn lúc bị xóa. DeletedBy nil khi không rõ người xóa; CancelReason
 // chỉ có ở đơn đã hủy sẵn trước khi xóa. ShipAddress có SĐT, địa chỉ: chỉ đưa vào thân trả về, không vào log hay audit.
@@ -52,6 +57,10 @@ type DeletedOrderRow struct {
 //     nhả giữ hàng, trả lượt mã, trả suất flash sale, phát order.cancelled; rồi đánh dấu xóa.
 //   - cancelled không còn vận đơn hiện hành: chỉ đánh dấu xóa (hàng, mã đã trả lúc hủy).
 //   - trạng thái khác, hay còn vận đơn hiện hành → ErrOrderNotDeletable, không đổi gì.
+//
+// Mọi yêu cầu của khách còn mở trên đơn (received, in_review, needs_info, confirmed, items_received) đóng thành
+// rejected với lý do DeletedRequestReason, người đóng là a, trong cùng tx (khóa order_requests ngay sau đơn, trước các
+// bảng của đường hủy; ADR-46 nhóm 7).
 //
 // Không có đơn hay đơn đã xóa → ErrNotFound; version khác → ErrVersionConflict. Lưu nhãn và loại hủy của đơn ngay trước
 // bước hủy nội bộ. Thứ tự khóa như Cancel (đơn nhóm 7 trước). Audit do bên gọi ghi.
@@ -76,10 +85,18 @@ func (w Writer) Delete(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 	out := DeletedOrder{ID: id, Code: before.Code, DeletedAt: now, DeletedBy: a.UserID, Label: string(orderview.Label(
 		orderview.Axes{Status: before.Status, PendingReason: before.PendingReason, PackingStatus: before.PackingStatus}))}
 	cur := lockedOrder(r)
+	a.TenantID = r.TenantID
 	switch {
 	case before.CurrentShipmentID != nil:
 		return DeletedOrder{}, fmt.Errorf("%w: đơn còn vận đơn", ErrOrderNotDeletable)
-	case before.Status == StatusCancelled:
+	case before.Status != StatusCancelled && before.Status != StatusDraft && before.Status != StatusNew &&
+		before.Status != StatusConfirmed:
+		return DeletedOrder{}, fmt.Errorf("%w: đơn %s", ErrOrderNotDeletable, before.Status)
+	}
+	if out.ClosedRequests, err = w.closeRequestsOfDeleted(ctx, tx, q, id, a, now); err != nil {
+		return DeletedOrder{}, err
+	}
+	if before.Status == StatusCancelled {
 		flags, err := q.OrderCancelFlags(ctx, store.OrderCancelFlagsParams{SellerID: sellerID, ID: id})
 		if err != nil {
 			return DeletedOrder{}, fmt.Errorf("đọc loại hủy của đơn sắp xóa: %w", err)
@@ -89,13 +106,8 @@ func (w Writer) Delete(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 			reason = *before.CancelReason
 		}
 		out.CancelKind = string(orderview.CancelKindOf(flags.CancelKind, reason, flags.CancelledViaCarrier))
-	case before.Status == StatusDraft || before.Status == StatusNew || before.Status == StatusConfirmed:
-		a.TenantID = r.TenantID
-		if err := w.finishCancel(ctx, tx, &cur, cancelWhy{reason: CancelDeleted}, a, now); err != nil {
-			return DeletedOrder{}, err
-		}
-	default:
-		return DeletedOrder{}, fmt.Errorf("%w: đơn %s", ErrOrderNotDeletable, before.Status)
+	} else if err := w.finishCancel(ctx, tx, &cur, cancelWhy{reason: CancelDeleted}, a, now); err != nil {
+		return DeletedOrder{}, err
 	}
 	n, err := q.SoftDeleteOrder(ctx, store.SoftDeleteOrderParams{
 		Now: pgtype.Timestamptz{Time: now, Valid: true}, DeletedBy: a.id(), Label: pgtype.Text{String: out.Label, Valid: true},
@@ -109,6 +121,36 @@ func (w Writer) Delete(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 		return DeletedOrder{}, ErrVersionConflict // không thể xảy ra: đơn đang khóa, version vừa đọc trong cùng tx
 	}
 	return out, nil
+}
+
+// closeRequestsOfDeleted đóng các yêu cầu của khách còn mở trên đơn orderID (đã khóa) thành rejected với lý do
+// DeletedRequestReason, người đóng a; mỗi yêu cầu một dòng lịch sử và một báo hiệu (moveRequest). Trả số yêu cầu đã
+// đóng; đơn không có yêu cầu mở → 0, không ghi gì.
+func (w Writer) closeRequestsOfDeleted(ctx context.Context, tx pgx.Tx, q *store.Queries, orderID uuid.UUID, a Actor,
+	now time.Time,
+) (int, error) {
+	open, err := q.LockOpenRequestsOfOrder(ctx, orderID)
+	if err != nil {
+		return 0, fmt.Errorf("khóa yêu cầu còn mở của đơn sắp xóa: %w", err)
+	}
+	if len(open) == 0 {
+		return 0, nil
+	}
+	outcome, err := json.Marshal(Outcome{Reason: DeletedRequestReason})
+	if err != nil {
+		return 0, fmt.Errorf("mã hóa lý do đóng yêu cầu: %w", err)
+	}
+	for _, r := range open {
+		cur := Request{ID: r.ID, OrderID: r.OrderID, Ref: r.Ref, Kind: r.Kind, Status: r.Status, Version: int(r.Version)}
+		if _, err := w.moveRequest(ctx, q, tx, a.TenantID, cur, RequestRejected, store.UpdateOrderRequestStatusParams{
+			Outcome:    outcome,
+			ResolvedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			ResolvedBy: pgtype.UUID{Bytes: a.UserID, Valid: a.UserID != uuid.Nil},
+		}, AuthorStaff, a.UserID.String(), now); err != nil {
+			return 0, err
+		}
+	}
+	return len(open), nil
 }
 
 // ListDeleted trả một trang "Lịch sử sửa xóa" của người bán sellerID: đơn đã xóa, mới xóa trước, sau vị trí after

@@ -10949,7 +10949,8 @@ func (s *Server) handleDeleteFlashSaleRequest(args [1]string, argsEscaped bool, 
 // handleDeleteOrderRequest handles deleteOrder operation.
 //
 // Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
-// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Khác → 422
+// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
+// mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
 // order_not_deletable. Sai version → 409 version_conflict.
 //
 // POST /api/v1/orders/{id}/delete

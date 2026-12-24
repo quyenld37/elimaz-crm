@@ -167,3 +167,33 @@ func TestOrderAPI_DeleteShipped(t *testing.T) {
 		t.Errorf("lịch sử sửa xóa có %d dòng", len(items))
 	}
 }
+
+// Xóa đơn đóng yêu cầu của khách còn mở, đúng một lần dù gọi lại cùng Idempotency-Key: yêu cầu thành rejected với lý do
+// "Đơn đã xóa", một dòng lịch sử, version 2; audit order.delete ghi số yêu cầu đã đóng; lần gọi lại trả 204 như lần đầu.
+func TestOrderAPI_DeleteClosesRequestsOnce(t *testing.T) {
+	t.Parallel()
+	e, v := newDeleteAPIEnv(t, 5)
+	o := e.mustCreate("c1", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO ord.order_requests (tenant_id, order_id, ref, kind, reason_code, source)
+			VALUES ($1, $2, 'YC-0000DEL1', 'question', 'OTHER', 'web')`, e.shop.Tenant, o["id"])
+		return err //nolint:wrapcheck // test
+	})
+	for i := range 2 {
+		if rec := e.deleteOrder(orderDeleter, "k-close", o["id"], o["version"]); rec.Code != http.StatusNoContent {
+			t.Fatalf("xóa lần %d cùng khóa: %d %s", i+1, rec.Code, rec.Body.String())
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM ord.order_requests WHERE order_id = $1 AND status = 'rejected' AND version = 2
+		AND outcome ->> 'reason' = 'Đơn đã xóa' AND resolved_at IS NOT NULL AND resolved_by IS NOT NULL`, o["id"]); n != 1 {
+		t.Errorf("%d yêu cầu đã đóng đúng lý do ở version 2, mong 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.order_request_events e JOIN ord.order_requests r ON r.id = e.request_id
+		WHERE r.order_id = $1 AND e.to_status = 'rejected'`, o["id"]); n != 1 {
+		t.Errorf("%d dòng lịch sử đóng yêu cầu, mong 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'order.delete' AND entity_id = $1
+		AND after ->> 'closedRequests' = '1'`, o["id"]); n != 1 {
+		t.Errorf("%d dòng audit order.delete có closedRequests = 1, mong 1", n)
+	}
+}
