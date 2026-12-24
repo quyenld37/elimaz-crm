@@ -3559,6 +3559,29 @@ export type OrderListItem = {
      * Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); dòng không có ảnh thì bỏ (Task 576)
      */
     thumbnails?: Array<ProductCover>;
+    /**
+     * Tối đa 20 dòng đầu của đơn theo thứ tự dòng; tổng số dòng ở lineCount
+     */
+    lines?: Array<OrderListLine>;
+    discountTotal?: Money;
+    shipAddress?: Address;
+    /**
+     * Ghi chú gửi hãng của đơn
+     */
+    carrierNote?: string;
+    labelBefore?: OrderLabel;
+};
+
+/**
+ * Một dòng sản phẩm của đơn trong danh sách (tên, SKU chụp lúc lên đơn)
+ */
+export type OrderListLine = {
+    name: string;
+    sku: string;
+    qty: number;
+    unitPrice: Money;
+    lineDiscount?: Money;
+    thumbnail?: ProductCover;
 };
 
 export type OrderPage = {
@@ -11540,6 +11563,14 @@ export type ListOrdersData = {
          */
         cancelKind?: Array<OrderCancelKind>;
         /**
+         * Chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này; khớp cả chuỗi, không phân biệt hoa thường, khoảng trắng
+         */
+        trackingCode?: string;
+        /**
+         * Chỉ đơn có dòng của biến thể này
+         */
+        variantId?: string;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -11620,6 +11651,18 @@ export type CountOrdersData = {
         q?: string;
         duplicateSuspect?: boolean;
         warehouseId?: string;
+        /**
+         * Hãng của vận đơn hiện hành, như listOrders
+         */
+        carrierKey?: string;
+        /**
+         * Chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này; khớp cả chuỗi, không phân biệt hoa thường, khoảng trắng
+         */
+        trackingCode?: string;
+        /**
+         * Chỉ đơn có dòng của biến thể này
+         */
+        variantId?: string;
     };
     url: '/api/v1/orders/counts';
 };

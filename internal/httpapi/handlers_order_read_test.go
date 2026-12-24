@@ -304,3 +304,91 @@ func checkTimelineItems(t *testing.T, items []any, want []timelineItemWant) {
 		}
 	}
 }
+
+// listItemOf trả dòng của đơn id trong GET /api/v1/orders (không lọc).
+func (e *orderAPIEnv) listItemOf(id any) map[string]any {
+	e.t.Helper()
+	body := mustOK(e.t, "listOrders", e.get(orderViewer, "/api/v1/orders"), http.StatusOK)
+	items, _ := body["items"].([]any)
+	for _, it := range items {
+		if m, _ := it.(map[string]any); m["id"] == id {
+			return m
+		}
+	}
+	e.t.Fatalf("danh sách không có đơn %v", id)
+	return nil
+}
+
+// Dòng danh sách có dòng sản phẩm (PR 4 của plan đơn hàng máy chủ): đơn 3 món → lines đủ 3 theo thứ tự, đúng qty,
+// unitPrice, lineDiscount, tên và SKU; discountTotal bằng tổng giảm; có shipAddress, carrierNote; đơn thường không có
+// labelBefore; lọc variantId, trackingCode qua tham số.
+func TestOrderAPI_ListLines(t *testing.T) {
+	t.Parallel()
+	e := newOrderAPIEnv(t)
+	e.m2Prepare()
+	v1, v2, v3 := e.variant(e.shop.Seller, 250000, 9), e.variant(e.shop.Seller, 180000, 9), e.variant(e.shop.Seller, 90000, 9)
+	o := e.mustCreate("c1", withFields(m2Body("confirmed", fullAddr, 0, m2Line(v1, 2, 20000), m2Line(v2, 1, 0), m2Line(v3, 3, 0)),
+		`"carrierNote":"Gọi trước khi giao"`))
+	other := e.mustCreate("c2", m2Body("confirmed", fullAddr, 0, m2Line(v2, 1, 0)))
+	it := e.listItemOf(o["id"])
+	lines, _ := it["lines"].([]any)
+	if len(lines) != 3 || it["lineCount"] != float64(3) {
+		t.Fatalf("lines: %v, lineCount %v", it["lines"], it["lineCount"])
+	}
+	for i, want := range []struct {
+		qty, price, discount float64
+	}{{2, 250000, 20000}, {1, 180000, 0}, {3, 90000, 0}} {
+		l, _ := lines[i].(map[string]any)
+		if l["qty"] != want.qty || l["unitPrice"] != want.price || l["lineDiscount"] != want.discount || l["name"] == "" ||
+			l["name"] == nil || l["sku"] == "" || l["sku"] == nil {
+			t.Errorf("dòng %d: %v, mong qty %v, unitPrice %v, lineDiscount %v", i+1, l, want.qty, want.price, want.discount)
+		}
+	}
+	addr, _ := it["shipAddress"].(map[string]any)
+	if it["discountTotal"] != float64(20000) || it["discountTotal"] != o["discountTotal"] || addr["name"] != "Chị Lan" ||
+		addr["line"] != "12 Lê Lợi" || addr["provinceCode"] != "T01" || it["carrierNote"] != "Gọi trước khi giao" ||
+		it["labelBefore"] != nil {
+		t.Errorf("dòng danh sách: discountTotal %v, shipAddress %v, carrierNote %v, labelBefore %v", it["discountTotal"],
+			it["shipAddress"], it["carrierNote"], it["labelBefore"])
+	}
+	if x := e.listItemOf(other["id"]); x["carrierNote"] != nil || x["discountTotal"] != float64(0) {
+		t.Errorf("đơn không ghi chú, không giảm: carrierNote %v, discountTotal %v", x["carrierNote"], x["discountTotal"])
+	}
+
+	byVariant := mustOK(t, "lọc variantId", e.get(orderViewer, fmt.Sprintf("/api/v1/orders?variantId=%s", v1)), http.StatusOK)
+	if codes := listCodes(t, byVariant); len(codes) != 1 || codes[0] != o["code"] {
+		t.Errorf("lọc variantId: %v, mong chỉ %v", codes, o["code"])
+	}
+	counts := labelCounts(t, mustOK(t, "đếm variantId", e.get(orderViewer, fmt.Sprintf("/api/v1/orders/counts?variantId=%s", v2)), http.StatusOK))
+	if counts["confirmed"] != 2 {
+		t.Errorf("đếm theo variantId v2: %v, mong confirmed 2", counts)
+	}
+	byTracking := mustOK(t, "lọc trackingCode", e.get(orderViewer, "/api/v1/orders?trackingCode=KHONGCO"), http.StatusOK)
+	if codes := listCodes(t, byTracking); len(codes) != 0 {
+		t.Errorf("mã vận đơn lạ: %v, mong rỗng", codes)
+	}
+	expect(t, "trackingCode quá dài", e.get(orderViewer, "/api/v1/orders?trackingCode="+strings.Repeat("A", 65)),
+		http.StatusBadRequest, "bad_request")
+}
+
+// Đơn 25 món → lines chỉ 20 dòng đầu, lineCount vẫn 25, itemCount là tổng số lượng.
+func TestOrderAPI_ListLinesCap(t *testing.T) {
+	t.Parallel()
+	e := newOrderAPIEnv(t)
+	e.m2Prepare()
+	items := make([]string, 0, 25)
+	for i := range 25 {
+		items = append(items, m2Line(e.variant(e.shop.Seller, int64(10000*(i+1)), 5), 1, 0))
+	}
+	o := e.mustCreate("c1", m2Body("confirmed", fullAddr, 0, items...))
+	it := e.listItemOf(o["id"])
+	lines, _ := it["lines"].([]any)
+	if len(lines) != 20 || it["lineCount"] != float64(25) || it["itemCount"] != float64(25) {
+		t.Fatalf("%d dòng, lineCount %v, itemCount %v; mong 20, 25, 25", len(lines), it["lineCount"], it["itemCount"])
+	}
+	first, _ := lines[0].(map[string]any)
+	last, _ := lines[19].(map[string]any)
+	if first["unitPrice"] != float64(10000) || last["unitPrice"] != float64(200000) {
+		t.Errorf("dòng đầu %v, dòng thứ 20 %v: mong đơn giá 10.000 và 200.000 (đúng thứ tự dòng)", first, last)
+	}
+}

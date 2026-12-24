@@ -7204,6 +7204,13 @@ type CountOrdersParams struct {
 	Q                OptString `json:",omitempty,omitzero"`
 	DuplicateSuspect OptBool   `json:",omitempty,omitzero"`
 	WarehouseId      OptUUID   `json:",omitempty,omitzero"`
+	// Hãng của vận đơn hiện hành, như listOrders.
+	CarrierKey OptString `json:",omitempty,omitzero"`
+	// Chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này; khớp cả chuỗi,
+	// không phân biệt hoa thường, khoảng trắng.
+	TrackingCode OptString `json:",omitempty,omitzero"`
+	// Chỉ đơn có dòng của biến thể này.
+	VariantId OptUUID `json:",omitempty,omitzero"`
 }
 
 func unpackCountOrdersParams(packed middleware.Parameters) (params CountOrdersParams) {
@@ -7286,6 +7293,33 @@ func unpackCountOrdersParams(packed middleware.Parameters) (params CountOrdersPa
 		}
 		if v, ok := packed[key]; ok {
 			params.WarehouseId = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "carrierKey",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.CarrierKey = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "trackingCode",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.TrackingCode = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "variantId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.VariantId = v.(OptUUID)
 		}
 	}
 	return params
@@ -7747,6 +7781,183 @@ func decodeCountOrdersParams(args [0]string, argsEscaped bool, r *http.Request) 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "warehouseId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: carrierKey.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "carrierKey",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCarrierKeyVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCarrierKeyVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.CarrierKey.SetTo(paramsDotCarrierKeyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.CarrierKey.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     32,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "carrierKey",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: trackingCode.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "trackingCode",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotTrackingCodeVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTrackingCodeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.TrackingCode.SetTo(paramsDotTrackingCodeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.TrackingCode.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     64,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "trackingCode",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: variantId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "variantId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotVariantIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotVariantIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.VariantId.SetTo(paramsDotVariantIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "variantId",
 			In:   "query",
 			Err:  err,
 		}
@@ -34491,6 +34702,11 @@ type ListOrdersParams struct {
 	// Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều
 	// loại; Task 635).
 	CancelKind []OrderCancelKind `json:",omitempty"`
+	// Chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này; khớp cả chuỗi,
+	// không phân biệt hoa thường, khoảng trắng.
+	TrackingCode OptString `json:",omitempty,omitzero"`
+	// Chỉ đơn có dòng của biến thể này.
+	VariantId OptUUID `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -34666,6 +34882,24 @@ func unpackListOrdersParams(packed middleware.Parameters) (params ListOrdersPara
 		}
 		if v, ok := packed[key]; ok {
 			params.CancelKind = v.([]OrderCancelKind)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "trackingCode",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.TrackingCode = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "variantId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.VariantId = v.(OptUUID)
 		}
 	}
 	{
@@ -35807,6 +36041,115 @@ func decodeListOrdersParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "cancelKind",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: trackingCode.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "trackingCode",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotTrackingCodeVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTrackingCodeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.TrackingCode.SetTo(paramsDotTrackingCodeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.TrackingCode.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     64,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "trackingCode",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: variantId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "variantId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotVariantIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotVariantIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.VariantId.SetTo(paramsDotVariantIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "variantId",
 			In:   "query",
 			Err:  err,
 		}

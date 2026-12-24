@@ -151,9 +151,11 @@ func (c *countSeed) checkOtherTenant(t *testing.T) {
 	})
 }
 
-// Ảnh món (Task 576): tối đa 2 dòng đầu theo position; ảnh cùng màu với biến thể trước ảnh đứng đầu; dòng của mẫu
-// không ảnh thì bỏ; LineCount là số dòng; đơn của người bán khác không có kết quả.
-func TestOrderLineThumbs(t *testing.T) {
+// Dòng sản phẩm của danh sách (PR 4 của plan đơn hàng máy chủ): mỗi đơn tối đa perOrder dòng đầu theo position, đủ
+// số lượng, đơn giá, tên, SKU đã chụp; LineCount là tổng số dòng dù đã cắt; ảnh cùng màu với biến thể trước ảnh đứng
+// đầu, dòng của mẫu không ảnh thì Thumb nil (Task 576); đơn
+// của người bán khác không có kết quả; danh sách đơn rỗng → rỗng.
+func TestOrderLineRows(t *testing.T) {
 	t.Parallel()
 	c := newCountSeed(t)
 	three := c.threeLineOrder()
@@ -161,20 +163,34 @@ func TestOrderLineThumbs(t *testing.T) {
 		Items:   []reportseed.Item{{Variant: c.shirt, Qty: 1, Price: 50000}},
 		History: []reportseed.Step{{To: "new", At: c.at}},
 	})
-	black, sameColor := c.productImages(t, c.dress)
+	_, sameColor := c.productImages(t, c.dress)
 	c.read(t, c.tenant, func(tx pgx.Tx) error {
-		got, err := queries.OrderLineThumbs(t.Context(), tx, c.own, []uuid.UUID{three, noImage, c.partnerOrder})
+		got, err := queries.OrderLineRows(t.Context(), tx, c.own, []uuid.UUID{three, noImage, c.partnerOrder}, queries.MaxListLines)
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if l := got[three]; l.LineCount != 3 || len(l.Thumbs) != 1 || l.Thumbs[0].ImageID != sameColor {
-			t.Errorf("đơn 3 dòng: %+v (ảnh cùng màu %s, ảnh đầu %s)", l, sameColor, black)
+		l := got[three]
+		if _, ok := got[c.partnerOrder]; ok || len(got) != 2 || l.LineCount != 3 || len(l.Lines) != 3 {
+			t.Fatalf("đơn 3 dòng: %+v (kết quả %d đơn)", l, len(got))
 		}
-		if l := got[noImage]; l.LineCount != 1 || len(l.Thumbs) != 0 {
-			t.Errorf("đơn không ảnh: %+v", l)
+		if l := got[noImage]; l.LineCount != 1 || len(l.Lines) != 1 || l.Lines[0].Thumb != nil {
+			t.Errorf("đơn của mẫu không ảnh: %+v", l)
 		}
-		if _, ok := got[c.partnerOrder]; ok || len(got) != 2 {
-			t.Errorf("đơn của người bán khác có trong kết quả: %v", got)
+		if a, b := l.Lines[0], l.Lines[1]; a.Quantity != 2 || a.UnitPrice != 100000 || a.LineDiscount != 0 || a.Name == "" ||
+			a.SKU == "" || a.Thumb == nil || a.Thumb.ImageID != sameColor || b.Quantity != 1 || b.UnitPrice != 50000 ||
+			b.Thumb != nil {
+			t.Errorf("dòng 1, 2: %+v, %+v (ảnh cùng màu %s)", a, b, sameColor)
+		}
+		capped, err := queries.OrderLineRows(t.Context(), tx, c.own, []uuid.UUID{three}, 2)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if l := capped[three]; l.LineCount != 3 || len(l.Lines) != 2 || l.Lines[1].UnitPrice != 50000 {
+			t.Errorf("cắt 2 dòng: %+v", l)
+		}
+		none, err := queries.OrderLineRows(t.Context(), tx, c.own, nil, queries.MaxListLines)
+		if err != nil || len(none) != 0 {
+			t.Errorf("không đơn: %v, %v", none, err)
 		}
 		return nil
 	})

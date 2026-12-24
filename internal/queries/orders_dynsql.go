@@ -74,7 +74,29 @@ type OrderFilter struct {
 	// CancelKinds: chỉ đơn cancelled có loại hủy (orderview.CancelKindOf) thuộc danh sách (Task 635); loại lạ →
 	// ErrInvalidOrderFilter.
 	CancelKinds []orderview.CancelKind
-	Search      OrderSearch
+	// TrackingCode: chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này, so sau NormalizeTrackingCode (khớp cả
+	// chuỗi); chuẩn hóa ra rỗng → không lọc. OrderList, OrderCounts tự tra vận đơn (ShipmentIDsByTrackingCode) trước
+	// khi dựng câu.
+	TrackingCode string
+	// VariantID: chỉ đơn có dòng của biến thể này (index order_items_variant).
+	VariantID *uuid.UUID
+	Search    OrderSearch
+	// trackingShipments: vận đơn khớp TrackingCode, do resolveTracking điền (rỗng: không đơn nào khớp).
+	trackingShipments []uuid.UUID
+}
+
+// resolveTracking tra các vận đơn khớp f.TrackingCode (một lần, trước khi dựng câu) vào f.trackingShipments. Mã chuẩn
+// hóa ra rỗng: bỏ lọc.
+func (f *OrderFilter) resolveTracking(ctx context.Context, tx pgx.Tx) error {
+	if f.TrackingCode = NormalizeTrackingCode(f.TrackingCode); f.TrackingCode == "" {
+		return nil
+	}
+	ids, err := ShipmentIDsByTrackingCode(ctx, tx, f.SellerID, f.TrackingCode)
+	if err != nil {
+		return err
+	}
+	f.trackingShipments = ids
+	return nil
 }
 
 // OrderShipment là vận đơn hiện hành của một đơn (fulfillment.shipments_v). TrackingCode "" khi hãng chưa cấp. Mode:
@@ -132,6 +154,11 @@ type OrderListRow struct {
 	CustomerDelivered, CustomerReturned int
 	// ResendNeeded: đơn đã xác nhận, không còn vận đơn hiện hành mà từng có vận đơn bị hủy ("Cần gửi lại", Task 693).
 	ResendNeeded bool
+	// DiscountTotal là tổng giảm của đơn (giảm dòng + giảm cả đơn + mã), đồng.
+	DiscountTotal int64
+	// LabelBefore là nhãn của đơn trước bước đang chờ hãng (orderview.LabelBefore): có khi Label là sending hay
+	// cancel_requested, rỗng với nhãn khác.
+	LabelBefore orderview.LabelKey
 }
 
 // LogValue chỉ ghi mã đơn (không tên khách, SĐT).
@@ -146,6 +173,9 @@ func (r OrderListRow) LogValue() slog.Value {
 // trong tenancy.WithTenant.
 func OrderList(ctx context.Context, tx pgx.Tx, f OrderFilter, cursor OrderCursor, limit int) ([]OrderListRow, OrderCursor, error) {
 	limit = clampOrderLimit(limit)
+	if err := f.resolveTracking(ctx, tx); err != nil {
+		return nil, OrderCursor{}, err
+	}
 	sql, args, err := orderListSQL(f, cursor, limit)
 	if err != nil {
 		return nil, OrderCursor{}, err
@@ -184,7 +214,7 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 		&o.ShipPhone, &o.GrandTotal, &o.CodAmount, &items, &o.Channel, &o.TrafficSource, &o.CareBy, &o.CreatedAt,
 		&o.DuplicateSuspect, &shipID, &code, &carrier, &tracking, &status, &sub, &stuck, &review,
 		&toCollect, &holding, &received, &accountID, &mode, &printed, &cancelReason, &o.CancelledViaCarrier,
-		&delivered, &returned, &o.ResendNeeded, &cancelKind); err != nil {
+		&delivered, &returned, &o.ResendNeeded, &cancelKind, &o.DiscountTotal); err != nil {
 		return OrderListRow{}, err //nolint:wrapcheck // bên gọi bọc
 	}
 	o.ItemCount = int(items)
@@ -211,6 +241,7 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 		o.COD = &OrderCOD{ToCollect: toCollect.Int64, CarrierHolding: holding.Int64, ShopReceived: received.Int64}
 	}
 	o.Label = orderview.Label(axes)
+	o.LabelBefore = orderview.LabelBefore(axes)
 	if o.Status == "cancelled" {
 		o.CancelKind = orderview.CancelKindOf(cancelKind.String, o.CancelReason, o.CancelledViaCarrier)
 	}
@@ -441,6 +472,15 @@ func orderFieldConds(f OrderFilter, a *sqlArgs) []string {
 	if f.WarehouseID != nil {
 		where = append(where, "o.warehouse_id = "+a.add(*f.WarehouseID))
 	}
+	if f.VariantID != nil {
+		where = append(where, "EXISTS (SELECT 1 FROM ord.order_items_v AS vi WHERE vi.tenant_id = o.tenant_id"+
+			" AND vi.seller_id = o.seller_id AND vi.order_id = o.id AND vi.variant_id = "+a.add(*f.VariantID)+")")
+	}
+	if f.TrackingCode != "" {
+		// Đơn của các vận đơn đã tra (khóa chính của vận đơn rồi khóa chính của đơn); mảng rỗng: không đơn nào.
+		where = append(where, "o.id IN (SELECT ts.order_id FROM fulfillment.shipments_v AS ts WHERE ts.seller_id = o.seller_id"+
+			" AND ts.id = ANY("+a.add(append([]uuid.UUID{}, f.trackingShipments...))+"::uuid[]))")
+	}
 	return where
 }
 
@@ -508,7 +548,7 @@ const orderListSelect = `SELECT o.id, o.code, o.status, o.pending_reason, o.pack
            SELECT true FROM fulfillment.shipments_v AS x
            WHERE x.tenant_id = o.tenant_id AND x.order_id = o.id AND x.seller_id = o.seller_id AND x.status = 'cancelled'
            LIMIT 1), false) ELSE false END,
-       o.cancel_kind
+       o.cancel_kind, o.discount_total
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS r ON r.id = c.root_id

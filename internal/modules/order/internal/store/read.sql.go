@@ -128,3 +128,42 @@ func (q *Queries) OrderExists(ctx context.Context, arg OrderExistsParams) (bool,
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+const orderListExtras = `-- name: OrderListExtras :many
+SELECT id, ship_address, carrier_note
+FROM ord.orders
+WHERE seller_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL
+`
+
+type OrderListExtrasParams struct {
+	SellerID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type OrderListExtrasRow struct {
+	ID          uuid.UUID
+	ShipAddress []byte
+	CarrierNote string
+}
+
+// Địa chỉ giao và ghi chú gửi hãng của các đơn ids của người bán, cho dòng danh sách đơn (một câu cho cả trang; đơn đã
+// xóa không có).
+func (q *Queries) OrderListExtras(ctx context.Context, arg OrderListExtrasParams) ([]OrderListExtrasRow, error) {
+	rows, err := q.db.Query(ctx, orderListExtras, arg.SellerID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderListExtrasRow{}
+	for rows.Next() {
+		var i OrderListExtrasRow
+		if err := rows.Scan(&i.ID, &i.ShipAddress, &i.CarrierNote); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

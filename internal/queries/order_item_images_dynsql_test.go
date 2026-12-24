@@ -51,7 +51,7 @@ func (c *countSeed) itemIDs(t *testing.T, o uuid.UUID) []uuid.UUID {
 	return ids
 }
 
-// threeLineOrder dựng một đơn ba dòng (váy ×2, áo, váy màu khác) cho test ảnh món (OrderLineThumbs, OrderItemImages).
+// threeLineOrder dựng một đơn ba dòng (váy ×2, áo, váy màu khác) cho test ảnh món (OrderLineRows, OrderItemImages).
 func (c *countSeed) threeLineOrder() uuid.UUID {
 	return c.seed.Order(reportseed.OrderSpec{Items: []reportseed.Item{
 		{Variant: c.dress, Qty: 2, Price: 100000},
@@ -61,7 +61,7 @@ func (c *countSeed) threeLineOrder() uuid.UUID {
 }
 
 // Ảnh từng dòng của chi tiết đơn (Task 593): mọi dòng (không giới hạn 2), ảnh cùng màu với biến thể trước ảnh đứng
-// đầu (cùng luật OrderLineThumbs); dòng của mẫu không ảnh không có khóa; đơn của người bán khác, tenant khác: rỗng.
+// đầu (cùng luật OrderLineRows); dòng của mẫu không ảnh không có khóa; đơn của người bán khác, tenant khác: rỗng.
 func TestOrderItemImages(t *testing.T) {
 	t.Parallel()
 	c := newCountSeed(t)

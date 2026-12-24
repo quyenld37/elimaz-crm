@@ -127,6 +127,7 @@ func listExplainFixture(t *testing.T) (app *db.DB, a, seller, cust uuid.UUID) {
 func TestOrderListPlans(t *testing.T) {
 	app, a, seller, cust := listExplainFixture(t)
 	mid := queries.OrderCursor{CreatedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), ID: uuid.Max}
+	variant := uuid.New()
 	cases := []struct {
 		name   string
 		f      queries.OrderFilter
@@ -146,6 +147,11 @@ func TestOrderListPlans(t *testing.T) {
 		{"COD hãng đang giữ", queries.OrderFilter{CODState: queries.CODHolding}, queries.OrderCursor{}},
 		{"nhãn đang chuyển", queries.OrderFilter{Labels: []orderview.LabelKey{orderview.LabelShipping}}, queries.OrderCursor{}},
 		{"nhãn đang gửi hãng", queries.OrderFilter{Labels: []orderview.LabelKey{orderview.LabelSending}}, queries.OrderCursor{}},
+		// PR 4 của plan đơn hàng máy chủ: lọc theo sản phẩm, theo mã vận đơn (vận đơn đã tra sẵn).
+		{"lọc sản phẩm", queries.OrderFilter{VariantID: &variant}, queries.OrderCursor{}},
+		{"lọc sản phẩm trang sau", queries.OrderFilter{VariantID: &variant}, mid},
+		{"lọc mã vận đơn", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", []uuid.UUID{uuid.New(), uuid.New()}), queries.OrderCursor{}},
+		{"lọc mã vận đơn không khớp", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", nil), queries.OrderCursor{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -205,6 +211,7 @@ type explainNode struct {
 // làm); bán 30 ngày đọc đơn theo người bán + ngày; ảnh món chỉ đọc dòng của các đơn trong trang.
 func TestOrderCountPlans(t *testing.T) {
 	app, a, seller, _ := listExplainFixture(t)
+	variant := uuid.New()
 	from, to := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 8, 0, 0, 0, 0, time.UTC)
 	count := func(f queries.OrderFilter) (string, []any) {
 		f.SellerID = seller
@@ -228,13 +235,16 @@ func TestOrderCountPlans(t *testing.T) {
 		{"đếm 7 ngày, kênh web", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to, Channels: []string{"web"}}},
 		{"đếm việc chờ (mới)", queries.OrderFilter{Statuses: []string{"new"}}},
 		{"đếm đuôi SĐT", queries.OrderFilter{Search: queries.OrderSearch{PhoneTail: "8765"}}},
+		{"đếm 7 ngày, lọc sản phẩm", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to, VariantID: &variant}},
+		{"đếm 7 ngày, hãng fake_b", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to, CarrierKey: "fake_b"}},
+		{"đếm theo mã vận đơn", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", []uuid.UUID{uuid.New()})},
 	} {
 		sql, args := count(c.f)
 		cases = append(cases, plan{c.name, sql, args})
 	}
 	cases = append(cases,
 		plan{"bán 30 ngày", queries.ProductSold30SQL, []any{seller, from, from.Add(queries.SoldWindow), []uuid.UUID{uuid.New()}}},
-		plan{"ảnh món", queries.OrderThumbsSQL, []any{seller, []uuid.UUID{uuid.New(), uuid.New()}, queries.MaxThumbs}},
+		plan{"dòng sản phẩm của trang", queries.OrderLineRowsSQL, []any{seller, []uuid.UUID{uuid.New(), uuid.New()}, queries.MaxListLines}},
 		plan{"ảnh dòng chi tiết đơn", queries.OrderItemImagesSQL, []any{seller, uuid.New()}},
 	)
 	for _, c := range cases {

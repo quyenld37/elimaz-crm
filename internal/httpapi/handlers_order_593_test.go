@@ -151,3 +151,48 @@ func TestOrderRead_ThumbnailFallsBackToFirstProductImage(t *testing.T) {
 		}
 	}
 }
+
+// Ảnh trong danh sách đơn (PR 4 của plan đơn hàng máy chủ): mỗi dòng của lines mang ảnh của đúng mẫu mình (dòng của mẫu
+// không ảnh: không có thumbnail); thumbnails chỉ lấy ảnh của 2 dòng đầu, bỏ dòng không ảnh (Task 576).
+func TestOrderRead_ListLineThumbnails(t *testing.T) {
+	t.Parallel()
+	e := newOrderReadEnv(t)
+	a := e.variant(e.shop.Seller, 250000, 5)
+	var none, b uuid.UUID // biến thể của hai mẫu khác: một không ảnh, một có ảnh riêng
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		p := catalogtest.Product(t, tx, e.shop.Tenant, e.shop.Seller, "KHONGANH")
+		none = catalogtest.Variant(t, tx, e.shop.Tenant, e.shop.Seller, p, 910, 180000)
+		p2 := catalogtest.Product(t, tx, e.shop.Tenant, e.shop.Seller, "COANH2")
+		b = catalogtest.Variant(t, tx, e.shop.Tenant, e.shop.Seller, p2, 911, 120000)
+		invtest.SeedStock(t, tx, none, e.shop.Warehouse, 5)
+		invtest.SeedStock(t, tx, b, e.shop.Warehouse, 5)
+		return nil
+	})
+	imgA, imgB := e.productImageOf(a), e.productImageOf(b)
+	e.mustCreate("rl1", m2Body("new", fullAddr, 0, m2Line(none, 1, 0), m2Line(a, 1, 0), m2Line(b, 1, 0)))
+
+	rec := e.get(orderViewer, "/api/v1/orders?limit=10")
+	items, _ := decodeJSON(t, rec)["items"].([]any)
+	if rec.Code != http.StatusOK || len(items) != 1 {
+		t.Fatalf("danh sách: %d %s", rec.Code, rec.Body.String())
+	}
+	row, _ := items[0].(map[string]any)
+	lines, _ := row["lines"].([]any)
+	if len(lines) != 3 || row["lineCount"] != float64(3) {
+		t.Fatalf("lines: %v, lineCount %v", row["lines"], row["lineCount"])
+	}
+	for i, want := range []string{"", imgA.String(), imgB.String()} {
+		l, _ := lines[i].(map[string]any)
+		th, has := l["thumbnail"].(map[string]any)
+		if (want == "") == has || (has && (th["imageId"] != want || th["status"] != "ready")) {
+			t.Errorf("dòng %d: thumbnail %v, mong ảnh %q", i+1, l["thumbnail"], want)
+		}
+	}
+	thumbs, _ := row["thumbnails"].([]any)
+	if len(thumbs) != 1 {
+		t.Fatalf("thumbnails: %v, mong đúng một ảnh (2 dòng đầu, dòng 1 không ảnh)", row["thumbnails"])
+	}
+	if m, _ := thumbs[0].(map[string]any); m["imageId"] != imgA.String() {
+		t.Errorf("thumbnails[0]: %v, mong ảnh %s", m["imageId"], imgA)
+	}
+}

@@ -5911,6 +5911,18 @@ func (s *Server) handleCountOrdersRequest(args [0]string, argsEscaped bool, w ht
 					Name: "warehouseId",
 					In:   "query",
 				}: params.WarehouseId,
+				{
+					Name: "carrierKey",
+					In:   "query",
+				}: params.CarrierKey,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "variantId",
+					In:   "query",
+				}: params.VariantId,
 			},
 			Raw: r,
 		}
@@ -25672,6 +25684,14 @@ func (s *Server) handleListOrdersRequest(args [0]string, argsEscaped bool, w htt
 					Name: "cancelKind",
 					In:   "query",
 				}: params.CancelKind,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "variantId",
+					In:   "query",
+				}: params.VariantId,
 				{
 					Name: "cursor",
 					In:   "query",

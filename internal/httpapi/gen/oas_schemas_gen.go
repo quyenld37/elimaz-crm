@@ -42592,6 +42592,13 @@ type OrderListItem struct {
 	// Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh
 	// đầu của mẫu); dòng không có ảnh thì bỏ (Task 576).
 	Thumbnails []ProductCover `json:"thumbnails"`
+	// Tối đa 20 dòng đầu của đơn theo thứ tự dòng; tổng số dòng ở lineCount.
+	Lines         []OrderListLine `json:"lines"`
+	DiscountTotal OptMoney        `json:"discountTotal"`
+	ShipAddress   OptAddress      `json:"shipAddress"`
+	// Ghi chú gửi hãng của đơn.
+	CarrierNote OptString     `json:"carrierNote"`
+	LabelBefore OptOrderLabel `json:"labelBefore"`
 }
 
 // GetID returns the value of ID.
@@ -42734,6 +42741,31 @@ func (s *OrderListItem) GetThumbnails() []ProductCover {
 	return s.Thumbnails
 }
 
+// GetLines returns the value of Lines.
+func (s *OrderListItem) GetLines() []OrderListLine {
+	return s.Lines
+}
+
+// GetDiscountTotal returns the value of DiscountTotal.
+func (s *OrderListItem) GetDiscountTotal() OptMoney {
+	return s.DiscountTotal
+}
+
+// GetShipAddress returns the value of ShipAddress.
+func (s *OrderListItem) GetShipAddress() OptAddress {
+	return s.ShipAddress
+}
+
+// GetCarrierNote returns the value of CarrierNote.
+func (s *OrderListItem) GetCarrierNote() OptString {
+	return s.CarrierNote
+}
+
+// GetLabelBefore returns the value of LabelBefore.
+func (s *OrderListItem) GetLabelBefore() OptOrderLabel {
+	return s.LabelBefore
+}
+
 // SetID sets the value of ID.
 func (s *OrderListItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -42874,6 +42906,31 @@ func (s *OrderListItem) SetThumbnails(val []ProductCover) {
 	s.Thumbnails = val
 }
 
+// SetLines sets the value of Lines.
+func (s *OrderListItem) SetLines(val []OrderListLine) {
+	s.Lines = val
+}
+
+// SetDiscountTotal sets the value of DiscountTotal.
+func (s *OrderListItem) SetDiscountTotal(val OptMoney) {
+	s.DiscountTotal = val
+}
+
+// SetShipAddress sets the value of ShipAddress.
+func (s *OrderListItem) SetShipAddress(val OptAddress) {
+	s.ShipAddress = val
+}
+
+// SetCarrierNote sets the value of CarrierNote.
+func (s *OrderListItem) SetCarrierNote(val OptString) {
+	s.CarrierNote = val
+}
+
+// SetLabelBefore sets the value of LabelBefore.
+func (s *OrderListItem) SetLabelBefore(val OptOrderLabel) {
+	s.LabelBefore = val
+}
+
 // Trạng thái đóng gói (Task M3-45).
 type OrderListItemPackingStatus string
 
@@ -42921,6 +42978,77 @@ func (s *OrderListItemPackingStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Một dòng sản phẩm của đơn trong danh sách (tên, SKU chụp lúc lên đơn).
+// Ref: #/components/schemas/OrderListLine
+type OrderListLine struct {
+	Name         string          `json:"name"`
+	Sku          string          `json:"sku"`
+	Qty          int32           `json:"qty"`
+	UnitPrice    Money           `json:"unitPrice"`
+	LineDiscount OptMoney        `json:"lineDiscount"`
+	Thumbnail    OptProductCover `json:"thumbnail"`
+}
+
+// GetName returns the value of Name.
+func (s *OrderListLine) GetName() string {
+	return s.Name
+}
+
+// GetSku returns the value of Sku.
+func (s *OrderListLine) GetSku() string {
+	return s.Sku
+}
+
+// GetQty returns the value of Qty.
+func (s *OrderListLine) GetQty() int32 {
+	return s.Qty
+}
+
+// GetUnitPrice returns the value of UnitPrice.
+func (s *OrderListLine) GetUnitPrice() Money {
+	return s.UnitPrice
+}
+
+// GetLineDiscount returns the value of LineDiscount.
+func (s *OrderListLine) GetLineDiscount() OptMoney {
+	return s.LineDiscount
+}
+
+// GetThumbnail returns the value of Thumbnail.
+func (s *OrderListLine) GetThumbnail() OptProductCover {
+	return s.Thumbnail
+}
+
+// SetName sets the value of Name.
+func (s *OrderListLine) SetName(val string) {
+	s.Name = val
+}
+
+// SetSku sets the value of Sku.
+func (s *OrderListLine) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetQty sets the value of Qty.
+func (s *OrderListLine) SetQty(val int32) {
+	s.Qty = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *OrderListLine) SetUnitPrice(val Money) {
+	s.UnitPrice = val
+}
+
+// SetLineDiscount sets the value of LineDiscount.
+func (s *OrderListLine) SetLineDiscount(val OptMoney) {
+	s.LineDiscount = val
+}
+
+// SetThumbnail sets the value of Thumbnail.
+func (s *OrderListLine) SetThumbnail(val OptProductCover) {
+	s.Thumbnail = val
 }
 
 type OrderOrderType string

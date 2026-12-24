@@ -67,7 +67,7 @@ func ItemExtras(ctx context.Context, tx pgx.Tx, sellerID, warehouseID uuid.UUID,
 }
 
 // itemExtrasSQL: $1 người bán, $2 mẫu, $3 biến thể (uuid.Nil: cả mẫu) cùng thứ tự, $4 kho (chỉ khi withWarehouse).
-// Ảnh chọn như orderThumbsSQL; có thể bán như cột available của productsSQL (lọc thêm biến thể ở mức biến thể).
+// Ảnh chọn như orderLineRowsSQL; có thể bán như cột available của productsSQL (lọc thêm biến thể ở mức biến thể).
 func itemExtrasSQL(withWarehouse bool) string {
 	available := "NULL::bigint"
 	if withWarehouse {

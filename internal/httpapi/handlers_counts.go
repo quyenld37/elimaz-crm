@@ -33,7 +33,8 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 	f := listOrdersFilter(gen.ListOrdersParams{
 		Channel: params.Channel, TrafficSourceId: params.TrafficSourceId, CareBy: params.CareBy,
 		CreatedFrom: params.CreatedFrom, CreatedTo: params.CreatedTo, DuplicateSuspect: params.DuplicateSuspect,
-		WarehouseId: params.WarehouseId,
+		WarehouseId: params.WarehouseId, CarrierKey: params.CarrierKey, TrackingCode: params.TrackingCode,
+		VariantId: params.VariantId,
 	})
 	var counts queries.OrderCountsResult
 	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {

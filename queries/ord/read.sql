@@ -23,3 +23,10 @@ ORDER BY created_at, id;
 SELECT cancelled_via_carrier, COALESCE(cancel_kind, '')::text AS cancel_kind
 FROM ord.orders
 WHERE seller_id = @seller_id AND id = @id;
+
+-- name: OrderListExtras :many
+-- Địa chỉ giao và ghi chú gửi hãng của các đơn ids của người bán, cho dòng danh sách đơn (một câu cho cả trang; đơn đã
+-- xóa không có).
+SELECT id, ship_address, carrier_note
+FROM ord.orders
+WHERE seller_id = @seller_id AND id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
