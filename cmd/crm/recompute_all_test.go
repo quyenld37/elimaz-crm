@@ -17,7 +17,6 @@ import (
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
-	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
@@ -30,14 +29,8 @@ func oldCustomer(t *testing.T, s *testkit.Staff, tenant uuid.UUID, shop *invtest
 	ow := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
 	staff := order.Actor{TenantID: tenant, UserID: user}
 	carrier := order.Actor{TenantID: tenant, Type: inventory.ActorCarrier}
-	app := func(fn func(tx pgx.Tx) error) {
-		t.Helper()
-		if err := tenancy.WithTenant(t.Context(), s.App, tenant, fn); err != nil {
-			t.Fatal(err)
-		}
-	}
 	var id uuid.UUID
-	app(func(tx pgx.Tx) error {
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
 		c, err := cw.CreateCustomer(t.Context(), tx, customer.CreateInput{FullName: "Khách cũ"},
 			customer.Actor{Type: customer.ActorSystem}, at[0])
 		id = c.ID
@@ -50,7 +43,7 @@ func oldCustomer(t *testing.T, s *testkit.Staff, tenant uuid.UUID, shop *invtest
 			return nil
 		})
 		var o order.Order
-		app(func(tx pgx.Tx) error {
+		s.Exec(t, tenant, func(tx pgx.Tx) error {
 			res, err := ow.Create(t.Context(), tx, order.CreateInput{
 				IdempotencyKey: uuid.New(), Channel: order.ChannelManual, Intent: order.IntentConfirmed, SellerID: shop.Seller,
 				WarehouseID: shop.Warehouse, Customer: customer.OrderCustomerInput{CustomerID: &id},
@@ -67,10 +60,10 @@ func oldCustomer(t *testing.T, s *testkit.Staff, tenant uuid.UUID, shop *invtest
 			testkit.StubShipment(t, tx, o.ID, shipment)
 			return nil
 		})
-		app(func(tx pgx.Tx) error {
+		s.Exec(t, tenant, func(tx pgx.Tx) error {
 			return ow.AttachShipmentBy(t.Context(), tx, shop.Seller, o.ID, shipment, staff, now)
 		})
-		app(func(tx pgx.Tx) error {
+		s.Exec(t, tenant, func(tx pgx.Tx) error {
 			_, err := ow.OnShipmentEvent(t.Context(), tx, shop.Seller, o.ID, shipment, order.StepDelivered, carrier, now)
 			return err //nolint:wrapcheck // test
 		})
@@ -83,19 +76,18 @@ func oldCustomer(t *testing.T, s *testkit.Staff, tenant uuid.UUID, shop *invtest
 	return id
 }
 
-// KH-1: khách có sẵn số cũ → `crm recompute-all-customer-stats` điền đủ ngày mua ở mọi tenant; chạy lần hai không đổi gì,
-// không tăng version.
-func TestBackfillPurchaseDates(t *testing.T) {
-	t.Parallel()
-	s := testkit.OpenStaff(t)
-	s.SeedAdminUnits(t)
-	type target struct {
-		tenant, id  uuid.UUID
-		first, last time.Time
-	}
+// backfillTarget: khách cũ cần điền ngày mua, kèm ngày mong đợi.
+type backfillTarget struct {
+	tenant, id  uuid.UUID
+	first, last time.Time
+}
+
+// seedOldCustomers dựng 3 khách cũ: một ở tenant A, hai ở tenant B.
+func seedOldCustomers(t *testing.T, s *testkit.Staff) []backfillTarget {
+	t.Helper()
 	day := func(d int) time.Time { return time.Date(2027, time.January, d, 3, 0, 0, 0, time.UTC) }
-	var targets []target
-	for i, code := range []string{"A", "B"} {
+	var targets []backfillTarget
+	for code, orders := range map[string][][]time.Time{"A": {{day(2)}}, "B": {{day(3), day(13)}, {day(4)}}} {
 		tenant := s.Tenant(t, code)
 		user := s.User(t, tenant, "nv-kh1-"+code+"@elimaz.test", "active")
 		var shop *invtest.Shop
@@ -103,16 +95,37 @@ func TestBackfillPurchaseDates(t *testing.T) {
 			shop = invtest.NewShop(t, tx, tenant)
 			return order.EnsureDefaults(t.Context(), tx, tenant)
 		})
-		add := func(at ...time.Time) {
-			targets = append(targets, target{tenant, oldCustomer(t, s, tenant, shop, user, at...), at[0], at[len(at)-1]})
+		for _, at := range orders {
+			id := oldCustomer(t, s, tenant, shop, user, at...)
+			targets = append(targets, backfillTarget{tenant, id, at[0], at[len(at)-1]})
 		}
-		if i == 0 {
-			add(day(2))
-			continue
-		}
-		add(day(3), day(13))
-		add(day(4))
 	}
+	return targets
+}
+
+type numbers struct {
+	orders int
+	spent  int64
+}
+
+// sameNumbers ghi số của lần chạy đầu vào first, các lần sau phải giống.
+func sameNumbers(t *testing.T, run, i int, first *[]numbers, orders int, spent int64) {
+	t.Helper()
+	got := numbers{orders, spent}
+	if run == 0 {
+		*first = append(*first, got)
+	} else if got != (*first)[i] {
+		t.Errorf("khách %d: chạy lần hai đổi số: %+v → %+v", i, (*first)[i], got)
+	}
+}
+
+// KH-1: khách có sẵn số cũ → `crm recompute-all-customer-stats` điền đủ ngày mua ở mọi tenant; chạy lần hai không đổi gì,
+// không tăng version.
+func TestBackfillPurchaseDates(t *testing.T) {
+	t.Parallel()
+	s := testkit.OpenStaff(t)
+	s.SeedAdminUnits(t)
+	targets := seedOldCustomers(t, s)
 
 	type row struct {
 		First, Last *time.Time
@@ -121,7 +134,7 @@ func TestBackfillPurchaseDates(t *testing.T) {
 		Version     int64
 		Updated     time.Time
 	}
-	read := func(c target) row {
+	read := func(c backfillTarget) row {
 		t.Helper()
 		var r row
 		s.Exec(t, c.tenant, func(tx pgx.Tx) error {
@@ -139,7 +152,7 @@ func TestBackfillPurchaseDates(t *testing.T) {
 	}
 
 	getenv := recomputeEnvVars(s.App.Pool.Config().ConnString())
-	var first []row
+	var first []numbers
 	for run1 := range 2 {
 		var out, errOut bytes.Buffer
 		if code := run(t.Context(), []string{recomputeAllCommand}, getenv, &out, &errOut); code != exitOK {
@@ -156,11 +169,7 @@ func TestBackfillPurchaseDates(t *testing.T) {
 			if r.Version != before[i].Version || !r.Updated.Equal(before[i].Updated) {
 				t.Errorf("lần %d, khách %d: version hay updated_at đổi", run1+1, i)
 			}
-			if run1 == 0 {
-				first = append(first, r)
-			} else if r.Orders != first[i].Orders || r.Spent != first[i].Spent {
-				t.Errorf("khách %d: chạy lần hai đổi số: %+v → %+v", i, first[i], r)
-			}
+			sameNumbers(t, run1, i, &first, r.Orders, r.Spent)
 		}
 	}
 }

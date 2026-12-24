@@ -461,11 +461,19 @@ func TestStats_PurchaseDates(t *testing.T) {
 	e.feed(false)
 	feb := day(time.February, 9)
 	e.expectPurchases("tạo tháng 1, Thành công tháng 2", late, &feb, &feb)
+}
 
+// KH-1: hãng đảo "đã giao" thì ngày mua cuối lùi lại; đơn Thành công không xóa được; đơn không có lịch sử Thành công lấy
+// ngày tạo đơn.
+func TestStats_PurchaseDatesReversedAndLegacy(t *testing.T) {
+	t.Parallel()
+	e := newStatsEnv(t)
+	day := func(month time.Month, d int) time.Time { return time.Date(2027, month, d, 3, 0, 0, 0, time.UTC) }
 	rev := e.newCustomer("Khách bị đảo")
 	a, b := day(time.March, 1), day(time.March, 11)
-	kept := at(a, rev)
-	o = e.confirmed(rev, 100000)
+	e.now = a
+	kept := e.delivered(rev, 100000)
+	o := e.confirmed(rev, 100000)
 	ship := e.attach(o)
 	e.now = b
 	e.step(o, ship, order.StepDelivered)

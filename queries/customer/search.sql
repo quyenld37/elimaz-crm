@@ -44,10 +44,12 @@ FROM customer.search_by_name(@words::text[], @lim::int) AS s (id, root_id);
 -- bất kỳ hồ sơ nào trong nhóm (như ListRoots). Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
 -- "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp
 -- id = root_id) và lọc id trên index của cả tenant (380 ms trên 1 triệu khách).
-SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at
+SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
+       c.first_purchase_at, c.last_purchase_at
 FROM (SELECT DISTINCT u.id FROM unnest(@root_ids::uuid[]) AS u (id)) AS r
 CROSS JOIN LATERAL (
-    SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at
+    SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at,
+           g.first_purchase_at, g.last_purchase_at
     FROM customer.customers AS g
     WHERE g.id = r.id
       AND g.id = g.root_id
@@ -67,7 +69,7 @@ LIMIT @lim::int;
 -- nhãn ở bất kỳ hồ sơ nào trong nhóm. Nhóm dựng sẵn (Task 576, 573; đúng biểu thức CASE của CountSegments,
 -- segments.sql): segment khác NULL thì chỉ khách thuộc nhóm đó, với ngưỡng lapsed_before, big_spend_min, frequent_min.
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
-       c.created_at
+       c.created_at, c.first_purchase_at, c.last_purchase_at
 FROM customer.customers AS c
 WHERE c.id = c.root_id
   AND c.deleted_at IS NULL
@@ -93,7 +95,7 @@ LIMIT @lim::int;
 -- 'order_count'. Không dùng được index customers_roots_created nên chỉ gọi cho cách xếp khác mặc định; lọc nhãn, nhóm
 -- giữ đúng như ListRoots.
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
-       c.created_at, k.sort_key::bigint AS sort_key
+       c.created_at, k.sort_key::bigint AS sort_key, c.first_purchase_at, c.last_purchase_at
 FROM customer.customers AS c
 CROSS JOIN LATERAL (SELECT CASE @sort::text
                               WHEN 'last_order' THEN coalesce((extract(epoch FROM c.last_order_at) * 1000000)::bigint, -1)

@@ -17675,6 +17675,22 @@ components:
           type: integer
           format: int32
           description: Tỷ lệ hoàn theo phần vạn = hoàn × 10000 / (giao xong + hoàn)
+        firstPurchaseAt:
+          type: string
+          format: date-time
+          description: Ngày mua đầu (lúc đơn sang Thành công); trống khi chưa mua
+        lastPurchaseAt:
+          type: string
+          format: date-time
+          description: Ngày mua cuối; trống khi chưa mua
+        cycleDays:
+          type: number
+          format: double
+          description: Chu kỳ mua (ngày) = (ngày mua cuối − ngày mua đầu) / (số lần mua − 1); trống khi mua dưới 2 lần
+        idleDays:
+          type: integer
+          format: int32
+          description: Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua
     CustomerIdentityKind:
       type: string
       enum: [phone, fb_psid, zalo_uid, email, web_account]

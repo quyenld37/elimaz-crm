@@ -60,7 +60,7 @@ func (h *handler) ListCustomerMergeCandidates(ctx context.Context, params gen.Li
 			phones = append(phones, string(p))
 		}
 		out.Items = append(out.Items, gen.MergeCandidate{
-			RootId: c.RootID, Code: c.Code, FullName: string(c.FullName), MatchedPhones: phones, Stats: statsOut(c.Stats),
+			RootId: c.RootID, Code: c.Code, FullName: string(c.FullName), MatchedPhones: phones, Stats: statsOut(c.Stats, h.now()),
 		})
 	}
 	return out, nil

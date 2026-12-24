@@ -3168,6 +3168,22 @@ export type CustomerStats = {
      * Tỷ lệ hoàn theo phần vạn = hoàn × 10000 / (giao xong + hoàn)
      */
     returnRateBp: number;
+    /**
+     * Ngày mua đầu (lúc đơn sang Thành công); trống khi chưa mua
+     */
+    firstPurchaseAt?: string;
+    /**
+     * Ngày mua cuối; trống khi chưa mua
+     */
+    lastPurchaseAt?: string;
+    /**
+     * Chu kỳ mua (ngày) = (ngày mua cuối − ngày mua đầu) / (số lần mua − 1); trống khi mua dưới 2 lần
+     */
+    cycleDays?: number;
+    /**
+     * Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua
+     */
+    idleDays?: number;
 };
 
 export type CustomerIdentityKind = 'phone' | 'fb_psid' | 'zalo_uid' | 'email' | 'web_account';
