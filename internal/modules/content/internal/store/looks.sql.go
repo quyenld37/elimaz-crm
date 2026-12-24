@@ -270,7 +270,7 @@ func (q *Queries) LockLookSet(ctx context.Context) (int32, error) {
 const lookProductColors = `-- name: LookProductColors :many
 SELECT v.product_id, v.color, coalesce(max(v.color_hex), '')::text AS color_hex
 FROM catalog.variants_v AS v
-WHERE v.product_id = ANY($1::uuid[]) AND v.web_sellable AND v.price > 0
+WHERE v.product_id = ANY($1::uuid[]) AND v.sellable AND v.price > 0
 GROUP BY v.product_id, v.color
 ORDER BY v.product_id, min(v.sku), v.color
 `
@@ -281,8 +281,8 @@ type LookProductColorsRow struct {
 	ColorHex  string
 }
 
-// Màu của các mẫu cho ô màu của món (Task 488): màu của biến thể website bán được giá > 0, bỏ trùng, theo SKU nhỏ
-// nhất của màu; mã màu lấy một giá trị khác rỗng nếu có.
+// Màu của các mẫu cho ô màu của món (Task 488): màu của biến thể bán được giá > 0, bỏ trùng, theo SKU nhỏ nhất của
+// màu; mã màu lấy một giá trị khác rỗng nếu có.
 func (q *Queries) LookProductColors(ctx context.Context, ids []uuid.UUID) ([]LookProductColorsRow, error) {
 	rows, err := q.db.Query(ctx, lookProductColors, ids)
 	if err != nil {
@@ -348,7 +348,7 @@ SELECT p.product_id, p.code, p.name, p.category_id,
        (p.status = 'active'
         AND EXISTS (SELECT 1 FROM catalog.sellers_v AS s WHERE s.seller_id = p.seller_id AND s.status = 'active')
         AND EXISTS (SELECT 1 FROM catalog.variants_v AS v
-                    WHERE v.product_id = p.product_id AND v.web_sellable AND v.price > 0))::boolean AS on_sale
+                    WHERE v.product_id = p.product_id AND v.sellable AND v.price > 0))::boolean AS on_sale
 FROM catalog.products_v AS p
 WHERE p.product_id = ANY($1::uuid[]) AND p.deleted_at IS NULL
 ORDER BY p.product_id
@@ -362,8 +362,8 @@ type LookProductsRow struct {
 	OnSale     bool
 }
 
-// Mẫu (chưa xóa) theo mã kèm "đang bán": status active, người bán hoạt động, có biến thể website bán được giá > 0 (như
-// mẫu có trong danh mục đang bán của website; 0 ₫ không bán). Mã không có, đã xóa → không có dòng.
+// Mẫu (chưa xóa) theo mã kèm "đang bán": status active, người bán hoạt động, có biến thể bán được giá > 0 (như mẫu có
+// trong danh mục đang bán của website; 0 ₫ không bán). Mã không có, đã xóa → không có dòng.
 func (q *Queries) LookProducts(ctx context.Context, ids []uuid.UUID) ([]LookProductsRow, error) {
 	rows, err := q.db.Query(ctx, lookProducts, ids)
 	if err != nil {

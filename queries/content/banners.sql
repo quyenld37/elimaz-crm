@@ -62,11 +62,11 @@ WHERE status = 'active'
 ORDER BY depth, position, category_id;
 
 -- name: ProductsByIDs :many
--- Mẫu đang bán (chưa xóa, status active, người bán hoạt động) theo mã; showable = có biến thể website bán được giá > 0
--- và có ảnh đã xử lý (như item() của website: mẫu không ảnh, không giá không lên banner).
+-- Mẫu đang bán (chưa xóa, status active, người bán hoạt động) theo mã; showable = có biến thể bán được giá > 0 và có
+-- ảnh đã xử lý (như item() của website: mẫu không ảnh, không giá không lên banner).
 SELECT p.product_id, p.code, p.name, p.category_id,
        (EXISTS (SELECT 1 FROM catalog.variants_v AS v
-                WHERE v.product_id = p.product_id AND v.web_sellable AND v.price > 0)
+                WHERE v.product_id = p.product_id AND v.sellable AND v.price > 0)
         AND EXISTS (SELECT 1 FROM catalog.product_images_v AS i
                     JOIN platform.file_variants_v AS f ON f.file_id = i.file_id
                     WHERE i.product_id = p.product_id))::boolean AS showable
@@ -84,7 +84,7 @@ SELECT EXISTS (
     WHERE p.deleted_at IS NULL AND p.status = 'active'
       AND (@whole_shop::boolean OR p.category_id = ANY(@category_ids::uuid[]) OR p.product_id = ANY(@product_ids::uuid[]))
       AND EXISTS (SELECT 1 FROM catalog.variants_v AS v
-                  WHERE v.product_id = p.product_id AND v.web_sellable AND v.price > 0)
+                  WHERE v.product_id = p.product_id AND v.sellable AND v.price > 0)
       AND EXISTS (SELECT 1 FROM catalog.product_images_v AS i
                   JOIN platform.file_variants_v AS f ON f.file_id = i.file_id
                   WHERE i.product_id = p.product_id)

@@ -182,8 +182,8 @@ func assemble(ctx context.Context, tx pgx.Tx, rows []store.ProductPageRow, view 
 			CreatedAt: r.CreatedAt.UTC(), Version: r.Version,
 			MeasureMm: measureOf(r), Preview: r.Status == "draft",
 		}
-		// Hết hàng (out_of_stock) với khách vẫn là mẫu đang bán, chỉ không mua được (web_sellable của biến thể là false):
-		// website chỉ biết draft, active, discontinued.
+		// Hết hàng (out_of_stock) với khách vẫn là mẫu đang bán, chỉ không mua được (VariantsOf trả mọi biến thể
+		// của mẫu là hết hàng): website chỉ biết draft, active, discontinued.
 		if r.Status == "out_of_stock" {
 			out[i].Status = "active"
 		}
@@ -217,7 +217,7 @@ func attachVariants(ctx context.Context, q *store.Queries, ids []uuid.UUID, at m
 	for _, v := range vs {
 		wv := WebVariant{
 			ID: v.VariantID, SKU: v.Sku, Barcode: v.Barcode, Color: v.Color, Size: v.Size, Price: v.Price,
-			Status: v.VariantStatus, Sellable: v.WebSellable.Valid && v.WebSellable.Bool, Available: v.Available > 0,
+			Status: v.VariantStatus, Sellable: v.Sellable, Available: v.Available > 0,
 			LowQuantity: lowQuantity(v.Available),
 		}
 		if v.WeightGrams.Valid {

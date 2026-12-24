@@ -150,7 +150,7 @@ func LowStockVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, allWar
 	if err := tx.QueryRow(ctx, `SELECT count(*)
 FROM inventory.stock_available_v AS a
 JOIN catalog.variants_v AS v ON v.variant_id = a.variant_id AND v.seller_id = $1
-WHERE v.sellable AND a.available BETWEEN 1 AND $2
+WHERE v.staff_sellable AND a.available BETWEEN 1 AND $2
   AND ($3::bool OR a.warehouse_id = ANY ($4::uuid[]))`, sellerID, LowStockMax, allWarehouses, warehouseIDs).Scan(&n); err != nil {
 		return 0, fmt.Errorf("đếm mã sắp hết: %w", err)
 	}

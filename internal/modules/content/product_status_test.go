@@ -43,7 +43,7 @@ func (e *env) lookReason(product, photo uuid.UUID) string {
 }
 
 // Hàng Mới (draft) nhân viên bán được nhưng không lên banner, bộ phối của website; Hết hàng cũng vậy (SP-1).
-func TestWebSellable_DraftStaysHidden(t *testing.T) {
+func TestWeb_DraftStaysHidden(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	p, photo := e.piece(uuid.Nil)

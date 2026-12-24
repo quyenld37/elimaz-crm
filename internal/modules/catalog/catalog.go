@@ -74,9 +74,9 @@ type VariantInput struct {
 type Audience int
 
 const (
-	// ForStaff là nhân viên lên đơn (cột sellable của catalog.variants_v): mẫu Mới và Đang bán.
+	// ForStaff là nhân viên lên đơn (cột staff_sellable của catalog.variants_v): mẫu Mới và Đang bán.
 	ForStaff Audience = iota
-	// ForWeb là website bán (cột web_sellable): chỉ mẫu Đang bán. Mọi đường của khách trên website dùng giá trị này.
+	// ForWeb là website bán (cột sellable): chỉ mẫu Đang bán. Mọi đường của khách trên website dùng giá trị này.
 	ForWeb
 )
 

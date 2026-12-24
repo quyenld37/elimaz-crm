@@ -31,16 +31,19 @@ WHERE p.product_id = ANY(@ids::uuid[]) AND p.deleted_at IS NULL AND p.seller_id 
 ORDER BY p.product_id;
 
 -- name: VariantsOf :many
--- Biến thể của các mẫu (theo vị trí nhân viên đặt rồi mã, Task 513) kèm số có thể bán ở kho warehouse_id (không có dòng số dư → 0). Đọc từng mẫu
+-- Biến thể của các mẫu (theo vị trí nhân viên đặt rồi mã, Task 513) kèm số có thể bán ở kho warehouse_id (không có
+-- dòng số dư → 0). Mẫu Hết hàng (out_of_stock): biến thể đang bán vẫn sellable để website giữ trang mẫu, nhưng luôn hết
+-- hàng (available 0); báo giá, đặt đơn từ chối riêng (catalog.ForWeb). Đọc từng mẫu
 -- (LATERAL … OFFSET 0 giữ vòng lặp theo mẫu: index biến thể theo mẫu, khóa chính của mẫu và của số dư).
-SELECT v.variant_id, v.product_id, v.sku, v.barcode, v.color, v.size, v.price, v.variant_status, v.web_sellable,
+SELECT v.variant_id, v.product_id, v.sku, v.barcode, v.color, v.size, v.price, v.variant_status,
+       (v.sellable OR (v.product_status = 'out_of_stock' AND v.variant_status = 'active'))::boolean AS sellable,
        v.weight_grams,
-       coalesce((SELECT sa.available FROM inventory.stock_available_v AS sa
-                 WHERE sa.variant_id = v.variant_id AND sa.warehouse_id = @warehouse_id::uuid), 0)::int AS available
+       (CASE WHEN v.product_status = 'out_of_stock' THEN 0 ELSE coalesce((SELECT sa.available FROM inventory.stock_available_v AS sa
+                 WHERE sa.variant_id = v.variant_id AND sa.warehouse_id = @warehouse_id::uuid), 0) END)::int AS available
 FROM unnest(@product_ids::uuid[]) AS pid (id)
 CROSS JOIN LATERAL (
-    SELECT x.variant_id, x.product_id, x.sku, x.barcode, x.color, x.size, x.price, x.variant_status, x.web_sellable,
-           x.weight_grams, x.position
+    SELECT x.variant_id, x.product_id, x.sku, x.barcode, x.color, x.size, x.price, x.variant_status, x.product_status,
+           x.sellable, x.weight_grams, x.position
     FROM catalog.variants_v AS x
     WHERE x.product_id = pid.id
     OFFSET 0

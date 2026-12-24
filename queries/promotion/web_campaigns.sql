@@ -104,12 +104,12 @@ FROM promotion.web_campaigns
 WHERE link_key = @link_key AND deleted_at IS NULL;
 
 -- name: CoveredVariants :many
--- Biến thể website bán được của người bán thuộc phạm vi (all; mẫu trong product_ids; danh mục của mẫu trong category_ids),
+-- Biến thể đang bán của người bán thuộc phạm vi (all; mẫu trong product_ids; danh mục của mẫu trong category_ids),
 -- theo mẫu rồi biến thể. Xem trước, bật chiến dịch đếm trên tập này.
 SELECT v.product_id, v.product_name, v.variant_id, v.sku, v.price
 FROM catalog.variants_v AS v
 JOIN catalog.products_v AS p ON p.product_id = v.product_id AND p.seller_id = v.seller_id
-WHERE v.seller_id = @seller_id AND v.web_sellable AND p.deleted_at IS NULL
+WHERE v.seller_id = @seller_id AND v.sellable AND p.deleted_at IS NULL
   AND (@scope::text = 'all'
        OR (@scope::text = 'products' AND v.product_id = ANY(sqlc.arg(product_ids)::uuid[]))
        OR (@scope::text = 'categories' AND p.category_id = ANY(sqlc.arg(category_ids)::uuid[])))

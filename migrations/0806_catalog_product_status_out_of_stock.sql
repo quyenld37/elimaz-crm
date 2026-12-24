@@ -1,14 +1,16 @@
 -- Bốn trạng thái bán của mẫu như Nhanh (plan docs/plan/ky-thuat/san-pham-may-chu.md, SP-1; chủ shop 24/12/2026): Mới
 -- (draft), Đang bán (active), Hết hàng (out_of_stock, giá trị mới), Ngừng bán (discontinued). Pha mở rộng: chỉ nới danh
 -- sách và thay view, thân hàm; không viết lại bảng.
--- - catalog.variants_v: sellable là nhân viên lên đơn được (Mới, Đang bán); web_sellable (cột mới, nối cuối) là website
---   bán được (chỉ Đang bán, đúng điều kiện sellable cũ). Mọi câu của website phải đọc web_sellable: đọc sellable là lộ
---   hàng Mới. Các cột cũ giữ thứ tự, kiểu, security_invoker; CREATE OR REPLACE giữ GRANT.
--- - catalog.search_variants: thân như 0129, cột sellable theo nghĩa của nhân viên. Chữ ký, chủ (crm_search), quyền
---   EXECUTE giữ nguyên.
+-- - catalog.variants_v: sellable giữ đúng nghĩa cũ (website bán được: chỉ Đang bán), vì migrate chạy trước và lùi bản
+--   không lùi database: bản cũ vẫn đọc cột này cho website. staff_sellable (cột mới, nối cuối) là nhân viên lên đơn được
+--   (Mới, Đang bán); câu của website không được đọc staff_sellable: đọc là lộ hàng Mới. Các cột cũ giữ thứ tự, kiểu,
+--   security_invoker; CREATE OR REPLACE giữ GRANT.
+-- - catalog.search_variants (chỉ phục vụ nhân viên): thân như 0129, cột sellable trả về theo nghĩa của nhân viên. Chữ ký,
+--   chủ (crm_search), quyền EXECUTE giữ nguyên.
 -- - inventory.opening_status_v: như 0704, dòng phải đếm gồm cả mẫu Hết hàng (hàng còn trong kho vẫn phải đếm; cùng điều
 --   kiện với câu CountOpeningUncounted của queries/inventory/opening.sql).
--- - Thứ tự khóa: không bảng mới (ADR-46 không đổi). CHECK mới thêm NOT VALID rồi VALIDATE (khóa nhẹ, không chặn ghi lâu).
+-- - Thứ tự khóa: không bảng mới (ADR-46 không đổi). DROP CONSTRAINT giữ ACCESS EXCLUSIVE trên catalog.products tới hết
+--   transaction của migration (chặn cả đọc lẫn ghi, kể cả lúc VALIDATE quét bảng); bảng nhỏ nên chấp nhận.
 
 -- +goose Up
 -- contract: chỉ mở rộng danh sách (3 giá trị cũ giữ nguyên, thêm 1); bỏ ràng buộc cũ để thêm bản rộng hơn ngay dưới
@@ -20,9 +22,9 @@ ALTER TABLE catalog.products VALIDATE CONSTRAINT products_status_check;
 CREATE OR REPLACE VIEW catalog.variants_v WITH (security_invoker = true) AS
 SELECT v.id AS variant_id, v.seller_id, v.product_id, v.sku, v.barcode, p.code AS product_code, p.name AS product_name,
        v.color, v.color_hex, v.size, v.price, v.cost_price, v.status AS variant_status, p.status AS product_status,
-       (p.status IN ('draft', 'active') AND v.status = 'active' AND p.deleted_at IS NULL) AS sellable, v.updated_at,
+       (p.status = 'active' AND v.status = 'active' AND p.deleted_at IS NULL) AS sellable, v.updated_at,
        v.weight_grams, v.position,
-       (p.status = 'active' AND v.status = 'active' AND p.deleted_at IS NULL) AS web_sellable
+       (p.status IN ('draft', 'active') AND v.status = 'active' AND p.deleted_at IS NULL) AS staff_sellable
 FROM catalog.variants AS v
 JOIN catalog.products AS p ON p.tenant_id = v.tenant_id AND p.seller_id = v.seller_id AND p.id = v.product_id;
 

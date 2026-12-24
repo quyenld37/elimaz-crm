@@ -47405,6 +47405,8 @@ func (*ProductClassification) setProductClassificationRes() {}
 
 // Ref: #/components/schemas/ProductCounts
 type ProductCounts struct {
+	// Mọi mẫu chưa xóa, gồm cả Ngừng bán (listProducts không gửi status thì không có
+	// Ngừng bán).
 	Total  int32 `json:"total"`
 	Draft  int32 `json:"draft"`
 	Active int32 `json:"active"`
@@ -65153,8 +65155,10 @@ func (*WebAvailability) webAvailabilityRes() {}
 // Ref: #/components/schemas/WebAvailabilityItem
 type WebAvailabilityItem struct {
 	VariantId uuid.UUID `json:"variantId"`
-	Available bool      `json:"available"`
-	Low       bool      `json:"low"`
+	// Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false
+	// dù kho còn.
+	Available bool `json:"available"`
+	Low       bool `json:"low"`
 	// Số có thể bán khi low (1–3), null khi không low. Không bắt buộc để bản đệm cũ
 	// (trước Task 676) vẫn đọc được; thiếu khóa thì hiểu như null.
 	LowStockQuantity OptNilInt32 `json:"lowStockQuantity"`
@@ -71974,10 +71978,11 @@ type WebVariant struct {
 	Size    string        `json:"size"`
 	Price   Money         `json:"price"`
 	Status  VariantStatus `json:"status"`
-	// Website bán được (mẫu và biến thể đang bán; false → website ẩn, không đặt
-	// được).
+	// Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false
+	// → website ẩn, không đặt được. Mua được hay không xem thêm available.
 	Sellable bool `json:"sellable"`
-	// Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng).
+	// Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu
+	// Hết hàng luôn false.
 	Available bool `json:"available"`
 	// Task 676: số có thể bán ở kho mặc định khi còn 1–3 (như low của
 	// /web/availability), null khi không. Theo bộ đệm danh mục (60 s); số mới hơn ở

@@ -45,7 +45,7 @@ func TestCreate_DraftProductSellable(t *testing.T) {
 }
 
 // Hàng Mới còn trong kho: website báo giá không bán được, gửi đơn thì bị từ chối đúng biến thể đó. Hết hàng cũng vậy.
-func TestWebSellable_DraftStaysHidden(t *testing.T) {
+func TestWeb_DraftStaysHidden(t *testing.T) {
 	t.Parallel()
 	e := newWebEnv(t)
 	for i, status := range []string{"draft", "out_of_stock"} {
@@ -66,13 +66,16 @@ func TestWebSellable_DraftStaysHidden(t *testing.T) {
 	}
 }
 
-// Món flash sale đã lên lịch mà mẫu bị đưa về Mới: khách không mua được.
-func TestFlashBuy_DraftProduct(t *testing.T) {
+// Món flash sale đã lên lịch mà mẫu bị đưa về Mới hay chuyển Hết hàng: khách không mua được.
+func TestFlashBuy_ProductNotOnSale(t *testing.T) {
 	t.Parallel()
 	f := newFlashEnv(t)
 	s := f.schedule(3, 1, 10)
-	f.productStatus(s.variant, "draft")
-	if _, err := f.buyOnce(t.Context(), f.in(s, f.customers(1)[0], 1)); !errors.Is(err, order.ErrNotForSale) {
-		t.Errorf("mua flash mẫu Mới: mong ErrNotForSale, có %v", err)
+	c := f.customers(1)[0]
+	for _, status := range []string{"draft", "out_of_stock"} {
+		f.productStatus(s.variant, status)
+		if _, err := f.buyOnce(t.Context(), f.in(s, c, 1)); !errors.Is(err, order.ErrNotForSale) {
+			t.Errorf("mua flash mẫu %s: mong ErrNotForSale, có %v", status, err)
+		}
 	}
 }

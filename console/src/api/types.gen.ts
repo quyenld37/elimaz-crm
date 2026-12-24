@@ -1004,11 +1004,11 @@ export type WebVariant = {
     price: Money;
     status: VariantStatus;
     /**
-     * Website bán được (mẫu và biến thể đang bán; false → website ẩn, không đặt được)
+     * Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false → website ẩn, không đặt được. Mua được hay không xem thêm available
      */
     sellable: boolean;
     /**
-     * Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng)
+     * Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu Hết hàng luôn false
      */
     available: boolean;
     /**
@@ -1853,6 +1853,9 @@ export type OrderCounts = {
 };
 
 export type ProductCounts = {
+    /**
+     * Mọi mẫu chưa xóa, gồm cả Ngừng bán (listProducts không gửi status thì không có Ngừng bán)
+     */
     total: number;
     draft: number;
     active: number;
@@ -2443,6 +2446,9 @@ export type WebAvailability = {
 
 export type WebAvailabilityItem = {
     variantId: string;
+    /**
+     * Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false dù kho còn
+     */
     available: boolean;
     low: boolean;
     /**

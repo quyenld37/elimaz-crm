@@ -161,6 +161,8 @@ func TestLowStockVariants(t *testing.T) {
 	t.Parallel()
 	c := newCountSeed(t)
 	p := newProductSeed(t, c)
+	// Hàng Mới nhân viên bán được nên vẫn tính là sắp hết.
+	c.exec(t, "UPDATE catalog.products SET status = 'draft' WHERE name = 'Sắp hết 1'")
 	c.read(t, c.tenant, func(tx pgx.Tx) error {
 		for _, k := range []struct {
 			all  bool

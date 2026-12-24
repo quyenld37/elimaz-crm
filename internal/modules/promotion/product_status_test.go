@@ -11,7 +11,7 @@ import (
 )
 
 // Hàng Mới (draft) nhân viên bán được nhưng không vào chiến dịch, flash sale của website; Hết hàng cũng vậy (SP-1).
-func TestWebSellable_DraftStaysHidden(t *testing.T) {
+func TestWeb_DraftStaysHidden(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	_, onSale := e.webProduct(uuid.Nil, 100000)

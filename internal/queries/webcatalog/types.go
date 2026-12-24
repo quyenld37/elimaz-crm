@@ -67,9 +67,9 @@ type WebImageVariant struct {
 	URL    string
 }
 
-// WebVariant là một biến thể cho website. Sellable: website bán được (web_sellable). Available: còn hàng có thể
-// bán ở kho mặc định; LowQuantity: số có thể bán khi còn 1..LowStockMax, 0 khi không (Task 676); WeightGrams nil là
-// chưa nhập.
+// WebVariant là một biến thể cho website. Sellable: website hiện biến thể (mẫu Đang bán hay Hết hàng, biến
+// thể đang bán). Available: còn hàng có thể bán ở kho mặc định, luôn false ở mẫu Hết hàng; LowQuantity: số có thể bán
+// khi còn 1..LowStockMax, 0 khi không (Task 676); WeightGrams nil là chưa nhập.
 type WebVariant struct {
 	ID                        uuid.UUID
 	SKU, Barcode, Color, Size string

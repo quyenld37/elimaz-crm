@@ -2486,8 +2486,9 @@ export const listDispatchReviews = <ThrowOnError extends boolean = false>(option
  * Mẫu cho website theo trang (cursor, limit ≤ 200) hoặc theo danh sách mã (ids ≤ 100); có ETag
  *
  * Task 190 (M5-07). Chỉ mẫu chưa xóa của người bán đang hoạt động; mọi trạng thái (draft, active, discontinued)
- * để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả status active với mọi biến thể sellable false. Mã trong ids không có trong kết quả là mẫu đã xóa, của người bán ngừng hay không có: website
- * gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
+ * để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả status active, biến thể đang bán vẫn sellable true nhưng
+ * available false dù kho còn hàng: trang vẫn xem được, báo giá và đặt đơn bị từ chối. Mã trong ids không có trong
+ * kết quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
  *
  */
 export const webCatalogProducts = <ThrowOnError extends boolean = false>(options?: Options<WebCatalogProductsData, ThrowOnError>): RequestResult<WebCatalogProductsResponses, WebCatalogProductsErrors, ThrowOnError> => (options?.client ?? client).get<WebCatalogProductsResponses, WebCatalogProductsErrors, ThrowOnError>({

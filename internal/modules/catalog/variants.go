@@ -178,9 +178,9 @@ func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUI
 	if err != nil {
 		return SaleVariant{}, fmt.Errorf("đọc biến thể để bán: %w", err)
 	}
-	ok := row.Sellable.Bool
+	ok := row.StaffSellable.Bool
 	if who == ForWeb {
-		ok = row.WebSellable.Bool
+		ok = row.Sellable.Bool
 	}
 	if !ok {
 		return SaleVariant{}, ErrNotForSale

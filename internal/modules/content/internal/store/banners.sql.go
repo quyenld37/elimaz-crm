@@ -259,7 +259,7 @@ func (q *Queries) LockBannerSet(ctx context.Context) (int32, error) {
 const productsByIDs = `-- name: ProductsByIDs :many
 SELECT p.product_id, p.code, p.name, p.category_id,
        (EXISTS (SELECT 1 FROM catalog.variants_v AS v
-                WHERE v.product_id = p.product_id AND v.web_sellable AND v.price > 0)
+                WHERE v.product_id = p.product_id AND v.sellable AND v.price > 0)
         AND EXISTS (SELECT 1 FROM catalog.product_images_v AS i
                     JOIN platform.file_variants_v AS f ON f.file_id = i.file_id
                     WHERE i.product_id = p.product_id))::boolean AS showable
@@ -277,8 +277,8 @@ type ProductsByIDsRow struct {
 	Showable   bool
 }
 
-// Mẫu đang bán (chưa xóa, status active, người bán hoạt động) theo mã; showable = có biến thể website bán được giá > 0
-// và có ảnh đã xử lý (như item() của website: mẫu không ảnh, không giá không lên banner).
+// Mẫu đang bán (chưa xóa, status active, người bán hoạt động) theo mã; showable = có biến thể bán được giá > 0 và có
+// ảnh đã xử lý (như item() của website: mẫu không ảnh, không giá không lên banner).
 func (q *Queries) ProductsByIDs(ctx context.Context, ids []uuid.UUID) ([]ProductsByIDsRow, error) {
 	rows, err := q.db.Query(ctx, productsByIDs, ids)
 	if err != nil {
@@ -313,7 +313,7 @@ SELECT EXISTS (
     WHERE p.deleted_at IS NULL AND p.status = 'active'
       AND ($1::boolean OR p.category_id = ANY($2::uuid[]) OR p.product_id = ANY($3::uuid[]))
       AND EXISTS (SELECT 1 FROM catalog.variants_v AS v
-                  WHERE v.product_id = p.product_id AND v.web_sellable AND v.price > 0)
+                  WHERE v.product_id = p.product_id AND v.sellable AND v.price > 0)
       AND EXISTS (SELECT 1 FROM catalog.product_images_v AS i
                   JOIN platform.file_variants_v AS f ON f.file_id = i.file_id
                   WHERE i.product_id = p.product_id)

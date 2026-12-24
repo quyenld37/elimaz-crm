@@ -49,14 +49,14 @@ WHERE v.seller_id = @seller_id AND v.product_id = @product_id AND v.id = o.id;
 SELECT EXISTS (SELECT 1 FROM catalog.variants WHERE seller_id = @seller_id AND barcode = @barcode);
 
 -- name: GetSaleVariant :one
--- sellable: nhân viên lên đơn được (Mới, Đang bán); web_sellable: website bán được (chỉ Đang bán).
-SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable, web_sellable
+-- sellable: website bán được (chỉ Đang bán); staff_sellable: nhân viên lên đơn được (Mới, Đang bán).
+SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable, staff_sellable
 FROM catalog.variants_v
 WHERE seller_id = @seller_id AND variant_id = @variant_id;
 
 -- name: ListSaleVariants :many
--- web: lọc theo web_sellable, không thì theo sellable (như GetSaleVariant).
+-- web: lọc theo sellable, không thì theo staff_sellable (như GetSaleVariant).
 SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price
 FROM catalog.variants_v
 WHERE seller_id = @seller_id AND variant_id = ANY(@variant_ids::uuid[])
-    AND (CASE WHEN @web::boolean THEN web_sellable ELSE sellable END);
+    AND (CASE WHEN @web::boolean THEN sellable ELSE staff_sellable END);
