@@ -2,6 +2,7 @@ package customer_test
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -336,6 +337,10 @@ func TestStatsFromSource(t *testing.T) {
 	e.feed(false)
 	e.expect("A sau khi khách trả một món", a, wantStats{2, 1, 1, 440000, 5000})
 
+	t0 := e.now
+	e.expectPurchases("A một đơn giao", a, &t0, &t0)
+	e.now = t0.Add(48 * time.Hour)
+	t1 := e.now
 	e.delivered(b, 270000)
 	e.feed(true)
 	e.expect("B", b, wantStats{1, 1, 0, 300000, 0})
@@ -346,11 +351,15 @@ func TestStatsFromSource(t *testing.T) {
 	if r := e.rawStats(b); r != [4]int64{} {
 		t.Errorf("hồ sơ con B phải về 0: %v", r)
 	}
+	e.expectPurchases("A sau gộp", a, &t0, &t1)
+	e.expectRawPurchases("hồ sơ con B", b, nil, nil)
 
 	e.app(func(tx pgx.Tx) error { return e.cw.UndoMerge(t.Context(), tx, m.ID, e.actor, e.now) })
 	e.feed(false)
 	e.expect("A sau hoàn tác", a, wantStats{2, 1, 1, 440000, 5000})
 	e.expect("B sau hoàn tác", b, wantStats{1, 1, 0, 300000, 0})
+	e.expectPurchases("A sau hoàn tác", a, &t0, &t0)
+	e.expectPurchases("B sau hoàn tác", b, &t1, &t1)
 
 	// Sửa tay chỉ số (mô phỏng số lệch), rồi sự kiện giả order.delivery_reversed của đơn 1 → tính lại từ đơn, phiếu.
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
@@ -366,6 +375,137 @@ func TestStatsFromSource(t *testing.T) {
 		Topic: customer.TopicOrderDeliveryReversed, Payload: p,
 	})
 	e.expect("A sau order.delivery_reversed", a, wantStats{2, 1, 1, 440000, 5000})
+}
+
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
+}
+
+func (e *statsEnv) expectPurchases(label string, id uuid.UUID, first, last *time.Time) {
+	e.t.Helper()
+	s := e.stats(id)
+	if !sameTime(s.FirstPurchaseAt, first) || !sameTime(s.LastPurchaseAt, last) {
+		e.t.Errorf("%s: ngày mua đầu %v, cuối %v; muốn %v, %v", label, s.FirstPurchaseAt, s.LastPurchaseAt, first, last)
+	}
+}
+
+// expectRawPurchases kiểm hai cột ngày mua của chính hồ sơ id (không theo gốc).
+func (e *statsEnv) expectRawPurchases(label string, id uuid.UUID, first, last *time.Time) {
+	e.t.Helper()
+	var f, l *time.Time
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(e.t.Context(), `SELECT first_purchase_at, last_purchase_at FROM customer.customers_v
+			WHERE id = $1`, id).Scan(&f, &l)
+	})
+	if !sameTime(f, first) || !sameTime(l, last) {
+		e.t.Errorf("%s: cột ngày mua %v, %v; muốn %v, %v", label, f, l, first, last)
+	}
+}
+
+// KH-1: ngày mua = lúc đơn sang Thành công (lịch sử trạng thái), chỉ tính đơn đang delivered và chưa xóa. Đơn Thành
+// công không xóa được (order.ErrOrderNotDeletable, CHECK orders_deleted_is_cancelled), nên "đơn mua cuối mất đi" chỉ
+// xảy ra khi hãng đảo "đã giao".
+func TestStats_PurchaseDates(t *testing.T) {
+	t.Parallel()
+	e := newStatsEnv(t)
+	day := func(month time.Month, d int) time.Time { return time.Date(2027, month, d, 3, 0, 0, 0, time.UTC) }
+	cycle := func(label string, id uuid.UUID, want float64) {
+		t.Helper()
+		got := e.stats(id).CycleDays()
+		switch {
+		case want == 0 && got != nil:
+			t.Errorf("%s: chu kỳ %v, muốn trống", label, *got)
+		case want != 0 && (got == nil || *got != want):
+			t.Errorf("%s: chu kỳ %v, muốn %v", label, got, want)
+		}
+	}
+	at := func(d time.Time, c uuid.UUID) order.Order {
+		t.Helper()
+		e.now = d
+		o := e.delivered(c, 100000)
+		e.feed(false)
+		return o
+	}
+
+	shipping := e.newCustomer("Khách đang chuyển")
+	e.now = day(time.January, 1)
+	o := e.confirmed(shipping, 100000)
+	e.step(o, e.attach(o), order.StepPickedUp)
+	e.feed(false)
+	e.expectPurchases("một đơn đang chuyển", shipping, nil, nil)
+	e.expectRawPurchases("một đơn đang chuyển", shipping, nil, nil)
+	cycle("một đơn đang chuyển", shipping, 0)
+
+	once := e.newCustomer("Khách một lần")
+	first := day(time.January, 2)
+	at(first, once)
+	e.expectPurchases("một đơn Thành công", once, &first, &first)
+	cycle("một đơn Thành công", once, 0)
+
+	thrice := e.newCustomer("Khách ba lần")
+	d1, d31 := day(time.January, 1), day(time.January, 31)
+	at(d1, thrice)
+	at(day(time.January, 11), thrice)
+	at(d31, thrice)
+	e.expectPurchases("ba đơn Thành công", thrice, &d1, &d31)
+	cycle("ba đơn Thành công", thrice, 15)
+
+	late := e.newCustomer("Khách giao chậm")
+	e.now = day(time.January, 20)
+	o = e.confirmed(late, 100000)
+	e.now = day(time.February, 9)
+	e.step(o, e.attach(o), order.StepDelivered)
+	e.feed(false)
+	feb := day(time.February, 9)
+	e.expectPurchases("tạo tháng 1, Thành công tháng 2", late, &feb, &feb)
+
+	rev := e.newCustomer("Khách bị đảo")
+	a, b := day(time.March, 1), day(time.March, 11)
+	kept := at(a, rev)
+	o = e.confirmed(rev, 100000)
+	ship := e.attach(o)
+	e.now = b
+	e.step(o, ship, order.StepDelivered)
+	e.feed(false)
+	e.expectPurchases("trước khi đảo", rev, &a, &b)
+	e.app(func(tx pgx.Tx) error {
+		applied, err := e.ow().ReverseDelivery(t.Context(), tx, e.shop.Seller, o.ID, ship, uuid.New(), "carrier_corrected",
+			e.oa, e.now)
+		if err == nil && !applied {
+			t.Error("không đảo được đơn đã giao")
+		}
+		return err //nolint:wrapcheck // test
+	})
+	e.feed(false)
+	e.expectPurchases("đơn mua cuối bị hãng đảo", rev, &a, &a)
+
+	err := tenancy.WithTenant(t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {
+		var version int64
+		if err := tx.QueryRow(t.Context(), `SELECT version FROM ord.orders_v WHERE id = $1`, kept.ID).Scan(&version); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err := e.ow().Delete(t.Context(), tx, e.shop.Seller, kept.ID, version, e.oa, e.now)
+		return err //nolint:wrapcheck // test
+	})
+	if !errors.Is(err, order.ErrOrderNotDeletable) {
+		t.Errorf("xóa đơn Thành công: %v, mong ErrOrderNotDeletable", err)
+	}
+
+	// Đơn delivered không có dòng lịch sử (dữ liệu nhập cũ): lấy created_at của đơn.
+	old := e.newCustomer("Khách đơn cũ")
+	created := day(time.April, 5)
+	e.now = created
+	o = e.confirmed(old, 100000)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE ord.orders SET status = 'delivered' WHERE id = $1`, o.ID)
+		return err //nolint:wrapcheck // test
+	})
+	e.now = day(time.April, 20)
+	e.app(func(tx pgx.Tx) error { return e.cw.RecomputeStats(t.Context(), tx, old, e.now) })
+	e.expectPurchases("không có lịch sử Thành công", old, &created, &created)
 }
 
 // Review độc lập M2, A-03: gộp B (đã mua, customer) vào gốc A còn lead (tạo tay, chưa đơn) → sau khi tính lại chỉ số,
