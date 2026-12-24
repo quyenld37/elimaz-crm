@@ -52,7 +52,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-3 | Danh sách gộp mọi phiếu | Opus | ⬜ Chưa | | |
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ⬜ Chưa | | |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ⬜ Chưa | | |
-| KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ⬜ Chưa | | |
+| KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | 🔄 Đang làm | 25/12 | Pull request 24: reviewer ĐẠT, chờ CI |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |
 
 ## Khách hàng
