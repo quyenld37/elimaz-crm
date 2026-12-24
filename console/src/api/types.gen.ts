@@ -1841,6 +1841,13 @@ export type OrderCounts = {
     }>;
     total: number;
     /**
+     * Chỉ có khi gửi createdFrom. Đủ 4 nhóm trạng thái theo thứ tự cột (orderview.StatusGroups); số của mỗi nhóm bằng số dòng của listOrders cùng bộ lọc và statusGroup đó. Đơn nháp, chờ khách, chờ hàng, thất bại, thành công, hủy loại Hết hàng không thuộc nhóm nào
+     */
+    statusGroups?: Array<{
+        group: OrderStatusGroup;
+        count: number;
+    }>;
+    /**
      * Đủ 3 ô con của nhóm Đóng gói theo thứ tự làm (Task 693, orderview.PackSteps); cộng lại bằng số của nhóm pack
      */
     packSteps?: Array<{
@@ -3081,6 +3088,16 @@ export type OrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'await
  * Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)
  */
 export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'cancel';
+
+/**
+ * Nhóm trạng thái của khối Đơn hàng ở Tổng quan: new Đơn mới / Chờ xử lý, packing Đang đóng gói, shipping Đang chuyển, cancelled_returned Đơn hoàn hủy
+ */
+export type OrderStatusGroup = 'new' | 'packing' | 'shipping' | 'cancelled_returned';
+
+/**
+ * ship đơn giao hàng, exchange đơn đổi, customer_return khách trả hàng
+ */
+export type OrderType = 'ship' | 'exchange' | 'customer_return';
 
 /**
  * Ô con của nhóm Đóng gói (Task 693, orderview.PackStepOf): to_send Chưa gửi hãng (chưa có vận đơn còn sống), to_pack Chờ đóng gói (chờ thu gom, chưa gói), to_pickup Chờ hãng lấy (chờ thu gom, đã gói)
@@ -11774,6 +11791,14 @@ export type ListOrdersData = {
          */
         variantId?: string;
         /**
+         * Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)
+         */
+        statusGroup?: OrderStatusGroup;
+        /**
+         * Chỉ đơn thuộc loại đơn này
+         */
+        orderType?: OrderType;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -11866,6 +11891,14 @@ export type CountOrdersData = {
          * Chỉ đơn có dòng của biến thể này
          */
         variantId?: string;
+        /**
+         * Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)
+         */
+        statusGroup?: OrderStatusGroup;
+        /**
+         * Chỉ đơn thuộc loại đơn này
+         */
+        orderType?: OrderType;
     };
     url: '/api/v1/orders/counts';
 };

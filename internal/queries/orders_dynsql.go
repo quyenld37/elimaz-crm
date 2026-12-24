@@ -81,6 +81,11 @@ type OrderFilter struct {
 	// VariantID: chỉ đơn có dòng của biến thể này (index order_items_variant).
 	VariantID *uuid.UUID
 	Search    OrderSearch
+	// StatusGroup: chỉ đơn thuộc nhóm trạng thái này (orderview.StatusGroupOf); "" không lọc, nhóm lạ →
+	// ErrInvalidOrderFilter.
+	StatusGroup orderview.StatusGroup
+	// OrderType: ship, exchange, customer_return (cột order_type); "" không lọc, loại lạ → ErrInvalidOrderFilter.
+	OrderType string
 	// trackingShipments: vận đơn khớp TrackingCode, do resolveTracking điền (rỗng: không đơn nào khớp).
 	trackingShipments []uuid.UUID
 }
@@ -263,11 +268,9 @@ func clampOrderLimit(n int) int {
 // fulfillment.shipments_v của vận đơn hiện hành (LEFT JOIN; NULL khi chưa có); câu của bên gọi phải dựng đúng hai bí
 // danh đó. Nhãn lạ → ErrInvalidOrderFilter.
 func OrderLabelCond(l orderview.LabelKey) (string, error) {
-	const (
-		confirmed = "o.status = 'confirmed' AND "
-		ss        = "COALESCE(s.status, '')"
-		noShipLbl = ss + " NOT IN " + shipmentLabelStatuses
-	)
+	if c, ok := confirmedLabelCond(l, "o.status = 'confirmed' AND ", "COALESCE(s.status, '')"); ok {
+		return c, nil
+	}
 	switch l {
 	case orderview.LabelDraft, orderview.LabelCancelRequested, orderview.LabelCancelled, orderview.LabelDelivered,
 		orderview.LabelReturned:
@@ -278,21 +281,64 @@ func OrderLabelCond(l orderview.LabelKey) (string, error) {
 		return "(o.status = 'new' AND o.pending_reason = 'discount_approval')", nil
 	case orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock:
 		return "(o.status = 'new' AND o.pending_reason = '" + string(l) + "')", nil
-	case orderview.LabelSending:
-		return "(" + confirmed + ss + " = 'creating')", nil
-	case orderview.LabelAwaitingPickup, orderview.LabelShipping, orderview.LabelDeliveryFailed:
-		return "(" + confirmed + ss + " = '" + string(l) + "')", nil
-	case orderview.LabelReturning:
-		return "(" + confirmed + ss + " IN ('returning', 'returned'))", nil
-	case orderview.LabelPacking:
-		return "(" + confirmed + noShipLbl + " AND o.packing_status = 'picking')", nil
-	case orderview.LabelPacked:
-		return "(" + confirmed + "o.packing_status = 'packed' AND " + ss + " = '')", nil
-	case orderview.LabelConfirmed:
-		return "(" + confirmed + noShipLbl + " AND o.packing_status <> 'picking' AND NOT (o.packing_status = 'packed' AND " +
-			ss + " = ''))", nil
 	}
 	return "", fmt.Errorf("nhãn đơn lạ: %w", ErrInvalidOrderFilter)
+}
+
+// confirmedLabelCond trả điều kiện của các nhãn suy từ đơn đã xác nhận (trục vận đơn, đóng gói); false với nhãn khác.
+// status là điều kiện trạng thái đơn (kết thúc bằng AND), ss là biểu thức trạng thái vận đơn; cả hai là chuỗi hằng.
+func confirmedLabelCond(l orderview.LabelKey, status, ss string) (string, bool) {
+	noShipLbl := ss + " NOT IN " + shipmentLabelStatuses
+	switch l {
+	case orderview.LabelSending:
+		return "(" + status + ss + " = 'creating')", true
+	case orderview.LabelAwaitingPickup, orderview.LabelShipping, orderview.LabelDeliveryFailed:
+		return "(" + status + ss + " = '" + string(l) + "')", true
+	case orderview.LabelReturning:
+		return "(" + status + ss + " IN ('returning', 'returned'))", true
+	case orderview.LabelPacking:
+		return "(" + status + noShipLbl + " AND o.packing_status = 'picking')", true
+	case orderview.LabelPacked:
+		return "(" + status + "o.packing_status = 'packed' AND " + ss + " = '')", true
+	case orderview.LabelConfirmed:
+		return "(" + status + noShipLbl + " AND o.packing_status <> 'picking' AND NOT (o.packing_status = 'packed' AND " +
+			ss + " = ''))", true
+	}
+	return "", false
+}
+
+// statusGroupCond trả điều kiện SQL (bí danh o, s như OrderLabelCond) của nhóm g, khớp orderview.StatusGroupOf: các
+// nhãn của nhóm (đơn hủy trừ loại Hết hàng), cộng đơn đang yêu cầu hủy có nhãn trước đó thuộc nhóm (như
+// orderview.LabelBefore: xét như đơn đã xác nhận, vận đơn đã báo hãng hủy tính là chờ thu gom). Nhóm lạ →
+// ErrInvalidOrderFilter. Danh sách lọc và số đếm theo nhóm cùng dùng hàm này.
+func statusGroupCond(g orderview.StatusGroup) (string, error) {
+	const (
+		requested = "o.status = 'cancel_requested' AND "
+		before    = "CASE COALESCE(s.status, '') WHEN 'cancel_requested' THEN 'awaiting_pickup' ELSE COALESCE(s.status, '') END"
+	)
+	labels := orderview.StatusGroupLabels(g)
+	if labels == nil {
+		return "", fmt.Errorf("nhóm trạng thái lạ: %w", ErrInvalidOrderFilter)
+	}
+	var conds []string
+	for _, l := range labels {
+		c, err := OrderLabelCond(l)
+		if err != nil {
+			return "", err
+		}
+		if l == orderview.LabelCancelled {
+			outOf, err := cancelKindCond(orderview.CancelOutOfStock)
+			if err != nil {
+				return "", err
+			}
+			c = "(" + c + " AND NOT " + outOf + ")"
+		}
+		conds = append(conds, c)
+		if c, ok := confirmedLabelCond(l, requested, before); ok {
+			conds = append(conds, c)
+		}
+	}
+	return "(" + strings.Join(conds, " OR ") + ")", nil
 }
 
 // packStepCond trả điều kiện SQL (bí danh o, s như OrderLabelCond) của ô con st, khớp orderview.PackStepOf: Chưa gửi
@@ -430,12 +476,37 @@ func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 		}
 		where = append(where, cond)
 	}
+	groupType, err := groupAndTypeConds(f, a)
+	if err != nil {
+		return nil, err
+	}
+	where = append(where, groupType...)
 	where = append(where, orderFieldConds(f, a)...)
 	ship, err := shipmentConds(f, a)
 	if err != nil {
 		return nil, err
 	}
 	return append(append(where, ship...), searchConds(f.Search, a)...), nil
+}
+
+// groupAndTypeConds: điều kiện của nhóm trạng thái và loại đơn; giá trị lạ → ErrInvalidOrderFilter.
+func groupAndTypeConds(f OrderFilter, a *sqlArgs) ([]string, error) {
+	var where []string
+	if f.StatusGroup != "" {
+		cond, err := statusGroupCond(f.StatusGroup)
+		if err != nil {
+			return nil, err
+		}
+		where = append(where, cond)
+	}
+	switch f.OrderType {
+	case "":
+	case "ship", "exchange", "customer_return":
+		where = append(where, "o.order_type = "+a.add(f.OrderType))
+	default:
+		return nil, fmt.Errorf("loại đơn lạ: %w", ErrInvalidOrderFilter)
+	}
+	return where, nil
 }
 
 // orderFieldConds: điều kiện trên cột của đơn (trạng thái, lý do chờ, kênh, nguồn, người phụ trách, ngày, nghi trùng,
