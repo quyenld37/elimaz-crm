@@ -166,6 +166,32 @@ báo cáo "Theo kênh bán". Dữ liệu test: một sản phẩm, một đơn d
 **Trả về như cũ, đã kiểm:** tải lại trang Phân quyền xem dữ liệu, cả 18 công tắc chính và mọi công tắc nhóm đều tắt. Tài khoản [TEST] về
 nhóm Thủ kho, quyền riêng chỉ còn "In nhãn đơn hàng" như trước lúc thử. Sản phẩm test, đơn test và khách test đã xóa; tìm lại không còn.
 
+### 18 dòng chưa rõ của bảng khớp, đã rà (24/12/2026)
+
+Cách rà: đọc đường dẫn gắn trên từng dòng ở tab Phân quyền nhóm, tìm chỗ dùng trong mã giao diện của Nhanh, mở trang tương ứng bằng tài
+khoản chủ; hai dòng Tổng quan và dòng SĐT thử thật bằng tài khoản [TEST].
+
+| Dòng | Đường dẫn | Thấy gì |
+|---|---|---|
+| Chia sản phẩm theo thuộc tính | `/product/item/createattrchild` | Nút "Chia thuộc tính" ở màn Sản phẩm |
+| Hiển thị số điện thoại khách hàng trang danh sách phiếu XNK | `/inventory/bill/viewcustomer` | **Thử thật:** không tích thì cả 50 phiếu trên trang che SĐT, tích vào thì hiện đủ cả 50 |
+| Sửa nhập/xuất kho | `/inventory/imex/editsupplier` | Sửa phiếu nhà cung cấp. "Sửa hóa đơn XNK" (`/inventory/bill/edit`) là phiếu loại khác |
+| Hóa đơn trả hàng | `/pos/bill/returns` | Trang báo 404. Danh sách Trả hàng đang dùng là `/pos/return/index` |
+| Nhập kho đơn hàng, Xuất kho đơn hàng | `/order/depot/import`, `/order/depot/export` | Gác nút "Tạo phiếu nhập kho", "Tạo phiếu xuất kho" của đơn. Hai nút chỉ hiện khi bật cài đặt "Tạo phiếu xuất kho thủ công cho đơn hàng"; shop đang tắt, nên không bật thử (cài đặt áp cả shop) |
+| Suggest | `/customer/code/suggest` | Không thấy trong mã giao diện đã đọc |
+| Addcode | `/customer/code/addcode` | Form thêm mã thẻ khách hàng |
+| Đổi trạng thái, Xóa quy định khuyến mại | `/promotion/rule/changestatus`, `/promotion/rule/delete` | Quy định của chiết khấu. Ngừng, xóa coupon gọi đường dẫn của "Cài đặt Coupon" |
+| Tổng quan (doanh thu), Tổng quan (đơn hàng) | `/report/revenue/dashboard`, `/report/order/dashboard` | Trang báo 404. **Thử thật:** tích cả hai, thêm cả "Báo cáo doanh thu", bảng doanh thu ở màn Tổng quan của [TEST] vẫn trống số |
+| Tồn kho | `/report/inventory/index` | Báo cáo Xuất nhập tồn theo sản phẩm |
+| Product, Sản phẩm | `/report/product/index` | Báo cáo Bán chạy nhất |
+| /store/setting/updatedepotorder | như tên | Lưu thứ tự kho |
+| Load | `/store/category/load` | Tải danh sách danh mục |
+| Download, Upload (Media) | `/media/manage/download`, `/media/manage/upload` | Không thấy trong mã giao diện đã đọc |
+
+Thấy thêm: "Chi tiết phiếu XNK" (`/inventory/bill/viewbill`) được gọi khi in phiếu kho; "Chi tiết hóa đơn xuất nhập kho" là trang chi tiết.
+Chưa biết dòng nào làm bảng doanh thu ở Tổng quan có số. Đã trả tài khoản [TEST] về một quyền riêng "In nhãn đơn hàng", tải lại trang để
+kiểm. Không tạo đơn, phiếu hay khách nào.
+
 ## 6. Chưa xem, chưa biết (không suy đoán)
 
 - Mới thử một nhóm (Thủ kho) và chủ yếu ở màn Đơn hàng. Các nhóm khác, các module khác chưa thử.

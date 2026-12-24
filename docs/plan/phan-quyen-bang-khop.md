@@ -4,11 +4,10 @@ Lập 24/12/2026, đi cùng `phan-quyen.md` (việc 3, 7). Dòng lấy từ `doc
 
 | Loại | Nghĩa là | Ô trên màn | Số dòng |
 |---|---|---|---|
-| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 11 |
-| Tách quyền | CRM làm được việc này nhưng quyền đang gộp với việc khác; thêm quyền mới, quyền cũ giữ tên | Tích được khi tách xong | 41 |
-| Chờ máy chủ | Plan đã chốt làm, máy chủ chưa có | Tích được khi máy chủ xong | 14 |
-| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 354 |
-| Chưa rõ | Chưa biết dòng này chặn gì trên Nhanh | Ổ khóa, xem Nhanh rồi mới xếp | 18 |
+| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 12 |
+| Tách quyền | CRM làm được việc này nhưng quyền đang gộp với việc khác; thêm quyền mới, quyền cũ giữ tên | Tích được khi tách xong | 40 |
+| Chờ máy chủ | Plan đã chốt làm, máy chủ chưa có | Tích được khi máy chủ xong | 15 |
+| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 371 |
 | **Tổng** | | | **438** |
 
 Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng kia, nên dòng "Tách quyền" không được cho tích trước khi tách.
@@ -31,7 +30,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Thời gian lưu kho | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
 | Xem giá nhập sản phẩm | Tách quyền | `catalog.read` | Thiếu quyền thì máy chủ không trả giá nhập, giá vốn |
 | Xem giá sỉ | Khóa |  | CRM chưa có bán sỉ |
-| Chia sản phẩm theo thuộc tính | Chưa rõ |  | Chưa biết màn nào của Nhanh dùng dòng này |
+| Chia sản phẩm theo thuộc tính | Khóa |  | Nút "Chia thuộc tính" ở màn Sản phẩm của Nhanh; CRM chưa làm |
 | Chi tiết sản phẩm | Tách quyền | `catalog.read` |  |
 | Sản phẩm chi nhánh | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
 | Log sửa xóa sản phẩm | Khóa | `audit.read` | Màn Lịch sử sửa xóa đang khóa |
@@ -57,9 +56,9 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | **Phiếu XNK** | | | |
 | Danh sách phiếu XNK | Tách quyền | `inventory.read` |  |
 | Xuất excel danh sách phiếu XNK | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`kho-hang.md`) |
-| Chi tiết hóa đơn xuất nhập kho | Tách quyền | `inventory.read` | Chưa rõ khác gì dòng "Chi tiết phiếu XNK" |
-| Chi tiết phiếu XNK | Tách quyền | `inventory.read` |  |
-| Sửa hóa đơn XNK | Chờ máy chủ |  | Sửa phiếu lập tay, kho-hang.md việc 7 |
+| Chi tiết hóa đơn xuất nhập kho | Tách quyền | `inventory.read` | Mở chi tiết một phiếu |
+| Chi tiết phiếu XNK | Khóa |  | Nhanh dùng khi in phiếu kho; In phiếu đang khóa, kho-hang.md việc 10 |
+| Sửa hóa đơn XNK | Chờ máy chủ |  | Sửa phiếu không phải của nhà cung cấp, kho-hang.md việc 7 |
 | Sửa ghi chú hóa đơn / phiếu XNK | Chờ máy chủ |  | Nằm trong Sửa phiếu, kho-hang.md việc 7 |
 | Thêm phiếu trả nhà cung cấp | Tách quyền | `inventory.documents.create`, `inventory.documents.post` | Phiếu xuất |
 | Gắn nhãn cho hóa đơn XNK | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`kho-hang.md`) |
@@ -67,9 +66,9 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Xóa phiếu XNK | Chờ máy chủ |  | Xóa phiếu lập tay, kho-hang.md việc 7 |
 | In các phiếu xnk đã chọn | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`kho-hang.md`) |
 | Sửa VAT XNK | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`kho-hang.md`) |
-| Hiển thị số điện thoại khách hàng trang danh sách phiếu XNK | Chưa rõ |  | Chưa rõ danh sách phiếu của CRM có hiện SĐT khách không |
+| Hiển thị số điện thoại khách hàng trang danh sách phiếu XNK | Khóa |  | Đã thử 24/12: thiếu dòng này thì cột Khách hàng che SĐT. Danh sách phiếu của CRM chỉ hiện tên khách, không có SĐT để che |
 | **Sản phẩm XNK** | | | |
-| Sửa nhập/xuất kho | Chưa rõ |  | Chưa rõ khác gì "Sửa hóa đơn XNK" |
+| Sửa nhập/xuất kho | Chờ máy chủ |  | Sửa phiếu nhập, trả nhà cung cấp, kho-hang.md việc 7 |
 | Danh sách sản phẩm XNK | Chờ máy chủ |  | kho-hang.md việc 9 |
 | Sửa sản phẩm XNK | Chờ máy chủ |  | Nằm trong Sửa phiếu, kho-hang.md việc 7 |
 | Xóa sản phẩm XNK | Chờ máy chủ |  | Nằm trong Sửa phiếu, kho-hang.md việc 7 |
@@ -153,7 +152,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Sửa hóa đơn bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Sửa hóa đơn bán sỉ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Chi tiết hóa đơn | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
-| Hóa đơn trả hàng | Chưa rõ |  | Chưa rõ khác gì "Danh sách hóa đơn trả hàng" |
+| Hóa đơn trả hàng | Khóa |  | Trang cũ của Nhanh, mở ra báo 404. Trang đang dùng là "Danh sách hóa đơn trả hàng" |
 | Xuất excel danh sách hóa đơn bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Xuất excel danh sách hóa đơn bán sỉ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Bán hàng giữa 2 doanh nghiệp | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
@@ -197,7 +196,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Chức năng | Loại | Quyền CRM đang có | Ghi chú |
 |---|---|---|---|
 | **Quản lý đơn hàng** | | | |
-| Danh sách đơn đặt hàng | Tách quyền | `order.read` |  |
+| Danh sách đơn đặt hàng | Tách quyền | `order.read` | Gồm mở chi tiết đơn; kèm fulfillment.read để xem vận đơn trong đơn |
 | Thêm đơn hàng | Tách quyền | `order.create` |  |
 | Lưu đơn nháp | Khóa |  | CRM không có trạng thái Nháp (chủ shop 24/12) |
 | Cho phép sửa giá sản phẩm khi tạo đơn hàng | Chờ máy chủ |  | don-hang.md việc 9 |
@@ -219,7 +218,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Hủy đơn hàng đã gửi HVC | Có sẵn quyền | `fulfillment.cancel` |  |
 | Danh sách đơn hàng đã thanh toán (Doanh nghiệp) | Khóa |  | Đang khóa ở `don-hang.md` |
 | Import đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
-| Thông tin chi tiết đơn hàng | Tách quyền | `order.read` | Trên Nhanh, Thủ kho không có ô này vẫn mở được chi tiết: chưa rõ dòng này chặn gì |
+| Thông tin chi tiết đơn hàng | Khóa |  | Trên Nhanh thiếu ô này vẫn mở được chi tiết. CRM: xem được danh sách đơn thì mở được chi tiết |
 | Danh sách khiếu nại đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
 | Thêm khiếu nại đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
 | Import trạng thái đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
@@ -239,8 +238,8 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | **Khiếu nại đơn hàng** | | | |
 | Import khiếu nại | Khóa |  | Đang khóa ở `don-hang.md` |
 | **/order/depot** | | | |
-| Nhập kho đơn hàng | Chưa rõ |  | Có thể là nhận hàng hoàn (order.return.receive), chưa thấy trên Nhanh |
-| Xuất kho đơn hàng | Chưa rõ |  | Chưa thấy trên Nhanh |
+| Nhập kho đơn hàng | Có sẵn quyền | `order.return.receive` | Nhận hàng hoàn. Nhanh không tích sẵn cho nhóm nào |
+| Xuất kho đơn hàng | Khóa |  | Nút "Tạo phiếu xuất kho" chỉ hiện khi bật cài đặt "Tạo phiếu xuất kho thủ công cho đơn hàng"; shop đang tắt |
 | **/order/permission** | | | |
 | Hiển thị số điện thoại khách hàng | Chờ máy chủ |  | Che ở máy chủ, việc 7 mục 5 |
 
@@ -266,10 +265,10 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Chức năng | Loại | Quyền CRM đang có | Ghi chú |
 |---|---|---|---|
 | **Thẻ khách hàng thân thiết** | | | |
-| Suggest | Chưa rõ |  | Tên kỹ thuật của Nhanh, chưa biết dùng ở đâu |
+| Suggest | Khóa |  | Không thấy trong giao diện Nhanh. CRM: tìm, gợi ý khách đi theo quyền xem khách |
 | Xóa khách hàng | Tách quyền | `customer.write` |  |
 | Đổi mã thẻ khách hàng | Khóa |  | Đang khóa ở `khach-hang.md` |
-| Addcode | Chưa rõ |  | Tên kỹ thuật của Nhanh, chưa biết dùng ở đâu |
+| Addcode | Khóa |  | Thêm mã thẻ khách hàng; CRM không có thẻ khách |
 | Sửa thông tin khách hàng | Tách quyền | `customer.write` |  |
 | Danh sách khách hàng | Tách quyền | `customer.read` |  |
 | Xuất excel danh sách khách hàng | Khóa | `customer.export` | Nút Xuất dữ liệu đang khóa |
@@ -356,11 +355,11 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Cài đặt hoa hồng bán hàng | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | Cài đặt khuyến mại theo bảng giá | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | **Quản lý quy định khuyến mại** | | | |
-| Đổi trạng thái quy định khuyến mại | Chưa rõ |  | Chưa rõ có áp cho coupon không |
+| Đổi trạng thái quy định khuyến mại | Khóa |  | Quy định của chiết khấu, không áp cho coupon. Ngừng coupon đi theo dòng Cài đặt Coupon |
 | Import sản phẩm khuyến mại | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | Xóa sản phẩm khuyến mại | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | Thêm sản phẩm khuyến mại | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
-| Xóa quy định khuyến mại | Chưa rõ |  | Chưa rõ có áp cho coupon không |
+| Xóa quy định khuyến mại | Khóa |  | Quy định của chiết khấu, không áp cho coupon. Xóa coupon đi theo dòng Cài đặt Coupon |
 | **/promotion/engine** | | | |
 | Đổi điểm lấy quà | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 
@@ -380,7 +379,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 |---|---|---|---|
 | **Báo cáo doanh thu** | | | |
 | Theo nhân viên | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
-| Tổng quan | Chưa rõ |  | Chưa rõ là màn Tổng quan hay một báo cáo riêng |
+| Tổng quan | Khóa |  | Trang cũ của Nhanh, mở ra báo 404; đã tích thử, màn Tổng quan không đổi |
 | Doanh thu theo nhà cung cấp | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Theo thương hiệu | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Theo danh mục sản phẩm | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
@@ -393,7 +392,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Theo khách hàng | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Thêm chỉ tiêu cửa hàng | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | **Báo cáo đơn hàng** | | | |
-| Tổng quan | Chưa rõ |  | Chưa rõ là màn nào |
+| Tổng quan | Khóa |  | Trang cũ của Nhanh, mở ra báo 404; đã tích thử, màn Tổng quan không đổi |
 | Trạng thái đơn hàng | Tách quyền | `report.sales.read` |  |
 | Theo sản phẩm | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Theo tỉnh thành, quận huyện | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
@@ -422,9 +421,9 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Báo cáo tỉ lệ hóa đơn / khách vào cửa hàng | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Báo cáo kết ca | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | **Báo cáo tồn kho** | | | |
-| Tồn kho | Chưa rõ |  | Chưa rõ khác gì "Theo trạng thái từng sản phẩm" |
+| Tồn kho | Khóa | `report.inventory.read` | Báo cáo Xuất nhập tồn theo sản phẩm, đang khóa, máy chủ đã có số (bao-cao.md việc 9) |
 | Chi tiết XNK | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
-| Tổng XNK | Khóa | `report.inventory.read` | Báo cáo đang khóa, máy chủ đã có số |
+| Tổng XNK | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Báo cáo hàng tồn theo thời gian | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Danh mục sản phẩm | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Số lượng hàng tồn kho | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
@@ -439,7 +438,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Lượng hàng bán chi tiết | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Theo ngày | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Theo khoảng giá | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
-| Sản phẩm | Chưa rõ |  | Có thể là báo cáo Bán chạy (CRM làm), phải đối trên Nhanh |
+| Sản phẩm | Tách quyền | `report.sales.read` | Báo cáo Bán chạy |
 | Tốc độ bán hàng | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Theo cửa hàng | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
 | Top sản phẩm theo cửa hàng | Khóa |  | Báo cáo đang khóa (`bao-cao.md`) |
@@ -474,7 +473,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 |---|---|---|---|
 | **/store/setting** | | | |
 | Hạn sử dụng | Khóa |  | Đang khóa ở `cai-dat.md` |
-| /store/setting/updatedepotorder | Chưa rõ |  | Tên kỹ thuật của Nhanh, chưa biết dùng ở đâu |
+| /store/setting/updatedepotorder | Khóa |  | Lưu thứ tự kho; CRM chưa có |
 | **Nhân viên** | | | |
 | Phân quyền nhân viên | Có sẵn quyền | `identity.roles.manage` | 3 tab phân quyền. Trên Nhanh không nhóm nào có, kể cả Giám đốc |
 | Danh sách nhân viên | Có sẵn quyền | `identity.users.manage` |  |
@@ -491,7 +490,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Quản lý nguồn đơn hàng | Tách quyền | `order.settings.manage` |  |
 | **Danh mục sản phẩm** | | | |
 | Quản lý danh mục sản phẩm | Tách quyền | `catalog.manage` |  |
-| Load | Chưa rõ |  | Tên kỹ thuật của Nhanh, chưa biết dùng ở đâu |
+| Load | Khóa |  | Tải danh sách danh mục cho ô lọc. CRM: đi theo quyền xem sản phẩm |
 | Quản lý danh mục nội bộ | Khóa |  | Đang khóa ở `cai-dat.md` |
 | **Nhập dữ liệu từ Excel** | | | |
 | Danh mục dữ liệu có thể nhập từ excel | Khóa |  | Đang khóa ở `cai-dat.md` |
@@ -595,8 +594,8 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Chức năng | Loại | Quyền CRM đang có | Ghi chú |
 |---|---|---|---|
 | **Manage** | | | |
-| Download | Chưa rõ |  | Chưa rõ áp cho màn nào |
-| Upload | Chưa rõ | `files.upload` | Chưa rõ áp cho màn nào |
+| Download | Khóa |  | Không thấy trong giao diện Nhanh |
+| Upload | Khóa |  | Không thấy trong giao diện Nhanh. CRM: tải ảnh sản phẩm đi theo "Upload ảnh sản phẩm" |
 
 ## Hóa đơn điện tử
 
@@ -619,9 +618,20 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | **/business/tool** | | | |
 | Tool doanh nghiệp | Khóa |  | CRM chưa có |
 
+## Dòng thêm ở cuối bảng, Nhanh không có
+
+CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền hoàn, vì Nhanh không có dòng nào cho việc này:
+
+| Dòng | Quyền CRM | Tích sẵn cho |
+|---|---|---|
+| Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | Kế toán, Giám đốc |
+| Ghi hoàn tiền cho khách | `cash.refunds.record` | Kế toán |
+
+Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt Coupon (Mã giảm giá)", `fulfillment.read` đi kèm dòng "Danh sách đơn đặt hàng".
+
 ## Quyền CRM có mà Nhanh không có dòng
 
-58 quyền. Theo plan, CTV, Hộp chat, Live thêm ở cuối bảng. Các quyền còn lại: đi kèm một dòng khác (ghi ở cột Ghi chú phía trên) hoặc thuộc màn đang khóa; xếp chỗ khi dựng việc 3. Chưa xếp thì chỉ tài khoản chủ có. Phải xếp trước vì màn sắp làm cần tới: `order.return.receive` (nhận hàng hoàn), `cash.cod.read` và `cash.refunds.record` (xem, ghi hoàn tiền khi trả hàng), `fulfillment.read` (xem vận đơn trong đơn), `promotion.read` (xem coupon). `realtime.subscribe` mọi nhân viên đều có, không hiện.
+53 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.
 
 | Quyền | Việc |
 |---|---|
@@ -630,24 +640,19 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | `conversation.read` | Đọc hội thoại của Page được giao (Bán hàng nhận từ M4) |
 | `catalog.import` | Nhập sản phẩm bằng tệp Excel |
 | `platform.files.manage` | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
-| `fulfillment.read` | Xem vận đơn của kho được giao |
 | `customer.merge` | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | Tạo, sửa nhãn khách và quy tắc nhãn |
 | `order.discount.approve` | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
-| `order.return.receive` | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
-| `promotion.read` | Xem mã giảm giá, đợt mã (M5 dùng lại) |
 | `fulfillment.auto_dispatch.manage` | Cài đặt tự gửi hãng (bật/tắt toàn shop, theo hãng, theo kênh; giữ đơn, khung giờ, ngưỡng luật, thẻ chặn/ưu tiên) và xem nhật ký đổi cài đặt |
 | `fulfillment.auto_dispatch.go_live` | Chuyển tự gửi từ chạy thử bóng sang gửi thật (chỉ Chủ; Quản lý vẫn tắt, bật chạy bóng, sửa ngưỡng) |
 | `fulfillment.quote` | So phí các hãng cho đơn giao từ kho được giao |
 | `fulfillment.callbacks.work` | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
 | `inventory.aged.read` | Xem hàng giữ quá hạn của kho được giao |
-| `cash.cod.read` | Xem tiền COD theo vận đơn, bảng kê, lệch đối soát, quá hạn, khoản phải hoàn |
 | `cash.statements.import` | Nhập bảng kê COD của hãng |
 | `cash.statements.confirm` | Chốt bảng kê COD (ghi tiền về sổ) |
 | `cash.adjust` | Điều chỉnh sổ COD có xem trước và lý do |
 | `cash.payments.record` | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
-| `cash.refunds.record` | Ghi phiếu chi trả khoản hoàn tiền cho khách |
 | `cash.refunds.waive` | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |
 | `identity.service_keys.manage` | Tạo, xem, thu hồi khóa dịch vụ của website (khóa hiện một lần) |
 | `order.requests.read` | Xem yêu cầu về đơn của khách (hủy, đổi, trả, câu hỏi), ảnh kèm (link có hạn); nhận báo hiệu yêu cầu mới |

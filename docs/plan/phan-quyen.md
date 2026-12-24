@@ -118,7 +118,7 @@ Không mục nào bị bỏ.
 **Hiện gì:**
 - Dải chú ý: "Hệ thống sẽ lưu phân quyền ngay khi bạn tích chọn các ô bên dưới". Nút "Khởi tạo phân quyền mặc định".
 - Bảng: cột đầu "Chức năng", rồi 14 cột nhóm đúng tên và thứ tự của Nhanh: Nhập liệu, Kiểm soát viên, Đối soát viên, Kế toán, Cửa hàng trưởng, Nhân viên thu ngân, Trưởng nhóm CSKH, Chăm sóc khách hàng, Nhân viên thu mua, Nhân viên bán hàng, Thủ kho, Nhân viên kho, Giám đốc, Nhà cung cấp. Tiêu đề bảng đứng yên khi cuộn.
-- Dòng: 3 cấp như Nhanh (module in đậm → nhóm chức năng in đậm thụt vào → chức năng). Tên và thứ tự dòng theo bảng 438 dòng ở mục 7 của tệp nội dung. Cuối bảng thêm 3 module chỉ CRM có: Cộng tác viên, Hộp chat, Live.
+- Dòng: 3 cấp như Nhanh (module in đậm → nhóm chức năng in đậm thụt vào → chức năng). Tên và thứ tự dòng theo bảng 438 dòng ở mục 7 của tệp nội dung. Cuối bảng thêm 3 module chỉ CRM có (Cộng tác viên, Hộp chat, Live) và hai dòng tiền hoàn (xem cuối `phan-quyen-bang-khop.md`).
 - Dòng CRM đã có chức năng: ô tích được. Dòng CRM chưa có: chữ mờ, ổ khóa, không có ô.
 
 **Bấm từng bước:**
@@ -225,6 +225,6 @@ Tạo 4 tài khoản thật trên bản thử, lặp các phép thử của vi�
 | Bật công tắc xem dữ liệu thì màn nhân viên Nhanh đổi ra sao | **Đã bật thử 24/12** bằng tài khoản [TEST]: kết quả ở tệp nội dung mục 5, luật ở việc 5. Chưa thử: công tắc chính "đơn do mình tạo" (áp mọi nhóm), ô số ngày, gắn khách cho một nhân viên rồi xem; ba điểm này làm theo câu mô tả của Nhanh |
 | Máy chủ CRM đang cho một người giữ nhiều vai trò; Nhanh mỗi người một nhóm | **Chốt:** theo Nhanh, màn chỉ cho chọn một nhóm |
 | Nhóm "Nhân viên vận chuyển" có trong ô chọn của form Nhanh nhưng không có cột trong bảng quyền | **Chốt:** y như Nhanh, có trong ô chọn, không có cột |
-| Dòng nào của bảng 438 khớp quyền nào của CRM, cho các module ngoài Đơn hàng | **Đã lập 24/12:** `phan-quyen-bang-khop.md`, đủ 438 dòng. Dòng ghi "Chưa rõ" trong đó phải xem trên Nhanh trước khi làm |
+| Dòng nào của bảng 438 khớp quyền nào của CRM, cho các module ngoài Đơn hàng | **Đã lập 24/12:** `phan-quyen-bang-khop.md`, đủ 438 dòng. 18 dòng "Chưa rõ" đã xem và thử trên Nhanh cùng ngày, không còn dòng nào chưa rõ (kết quả ở tệp nội dung mục 5) |
 | Nhóm "Thành viên bình thường" và "Nhập liệu website" chỉ thấy ở Cài đặt nâng cao; chưa rõ "Nhập liệu website" có phải nhóm Nhập liệu của bảng quyền không | Hiện đủ 15 tên như Nhanh; hỏi hoặc xem lại Nhanh trước khi nối API |
 | Mới thử Nhanh bằng một nhóm (Thủ kho), một màn (Đơn hàng) | Thử thêm nhóm khác trên tài khoản [TEST] nếu chủ shop cần |
