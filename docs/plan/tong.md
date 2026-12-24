@@ -190,3 +190,7 @@ Năm điều không thể xem bằng cách chỉ đọc. Mỗi điều đã có 
 | Nút "Khởi tạo phân quyền mặc định" làm gì | Bấm là ghi ngay | Đưa về bảng quyền mặc định đã chép, hỏi lại trước khi ghi | Không cần |
 
 Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của từng module: tab khách hàng lọc như Nhanh (`khach-hang.md` việc 7); bỏ điều kiện tiền thu hộ khi duyệt hoa hồng (`ctv.md` việc 9); sửa, xóa thuộc tính (`san-pham.md`); lưu giá vốn lúc xuất kho (`bao-cao.md` việc 7).
+
+**Chủ shop trả lời 24/12 (tối), sau bản chốt cuối.** Giá vốn: làm giống Nhanh. CTV: xóa chỉ là chuyển cờ đã xóa, không xóa sạch. Hộp chat: đồng ý, giao diện dùng component dùng chung. Menu đơn với các mục CRM thêm: đồng ý. Không cần mở từng đơn trên Nhanh để so menu. Các module đang khóa không rà lại. **Từ nay chỉ tập trung luồng chính, không rà kỹ các luồng shop không dùng.** Chủ shop cho phép tạo dữ liệu test trên Nhanh để thử rồi xóa, không đụng dữ liệu có sẵn.
+
+**Dữ liệu test đang nằm trên Nhanh, chưa xóa (24/12 tối):** sản phẩm mã `TESTCRM-GV1` (mã vạch 2000000033716, tên bắt đầu bằng "[TEST-CRM]", không màu không size nên website không hiện); hai phiếu nhập nhà cung cấp ID 44731 và 44732 (mỗi phiếu 10 cái). Việc còn lại của phần thử: hai phép thử giá vốn còn thiếu; tạo một đơn test rồi bấm "Tạo phiếu trả hàng"; xóa hết dữ liệu test (xóa phiếu trước, sản phẩm sau).

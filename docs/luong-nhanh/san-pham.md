@@ -63,6 +63,13 @@ Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, X
 
 Đánh giá sản phẩm (tài khoản không có quyền).
 
+## Thử bằng dữ liệu test, 24/12/2026 (chủ shop cho phép tạo rồi xóa)
+
+- Danh sách sản phẩm mặc định **không hiện sản phẩm Ngừng bán**; ô lọc Trạng thái bán có: Tất cả trạng thái, Chưa có trạng thái, Mới, Đang bán, Ngừng bán, Hết hàng.
+- Sản phẩm Ngừng bán **không tìm được** trong ô tìm sản phẩm của phiếu nhập kho; đổi sang Mới thì tìm được.
+- Sản phẩm mới tạo, đã gõ Giá nhập: cột Giá vốn để trống. Sau hai phiếu nhập nhà cung cấp (10 cái giá 100.000, 10 cái giá 200.000): Giá vốn 150.000, Tồn 20. Phiếu nhập tự điền ô Giá bằng Giá nhập của sản phẩm; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" mặc định tắt.
+- Chưa thử: nhập số lượng khác nhau, nhập sau khi đã xuất.
+
 ## Xem lại tối 23/12/2026 (chỉ xem)
 
 - Form thêm sản phẩm chỉ có **một ô Giá nhập** (cùng Giá bán lẻ, Giá bán sỉ, VAT); không có ô Giá vốn. Trạng thái mặc định là "Mới". Chỉ Tên và Loại sản phẩm có dấu bắt buộc; Mã không bắt buộc. Form này có băng báo sẽ ngừng, có bản V2; **bản V2 chưa mở xem**.

@@ -319,5 +319,5 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Kế toán có cần CRM in chứng từ khấu trừ thuế không | Khóa; kế toán làm ở phần mềm của họ, lấy số từ trang Bảng kê thuế của tệp xuất |
-| Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | **Chốt 24/12:** CRM không tự xóa. Chỉ xóa khi nhân viên bấm Xóa dữ liệu cá nhân ở hồ sơ CTV đã đóng và hết số dư; khi đó vẫn giữ họ tên, mã số thuế, lịch sử chi (đúng hàm `ErasePersonalData`). Giữ bao nhiêu năm theo luật là việc của kế toán, không chặn việc nào của plan |
+| Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | **Chủ shop 24/12 (tối): xóa chỉ là chuyển cờ "đã xóa", không xóa sạch dữ liệu.** CRM không tự xóa. Nhân viên bấm Xóa ở hồ sơ CTV đã đóng và hết số dư thì hồ sơ được đánh dấu đã xóa và ẩn khỏi các màn, dữ liệu vẫn còn trong database. Máy chủ hiện đang ghi đè số điện thoại, xóa email, kênh, ghi chú (hàm `ErasePersonalData`): **phải đổi thành đánh dấu đã xóa**, việc máy chủ ở việc 9; ca test của hàm này ở việc 10 viết theo hành vi mới |
 | Khi nào mở module này | **Chủ shop 24/12: làm luôn.** Dựng và nối API theo thứ tự ở `tong.md`; chương trình vẫn Tắt tới khi chủ shop bật |
