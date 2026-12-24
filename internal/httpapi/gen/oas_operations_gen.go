@@ -265,6 +265,7 @@ const (
 	ListCustomerConversationsOperation      OperationName = "ListCustomerConversations"
 	ListCustomerExportsOperation            OperationName = "ListCustomerExports"
 	ListCustomerMergeCandidatesOperation    OperationName = "ListCustomerMergeCandidates"
+	ListCustomerPurchasesOperation          OperationName = "ListCustomerPurchases"
 	ListCustomerTagsOperation               OperationName = "ListCustomerTags"
 	ListCustomersOperation                  OperationName = "ListCustomers"
 	ListDeletedCustomersOperation           OperationName = "ListDeletedCustomers"
