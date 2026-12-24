@@ -453,6 +453,10 @@ type DeleteFlashSaleRes interface {
 	deleteFlashSaleRes()
 }
 
+type DeleteOrderRes interface {
+	deleteOrderRes()
+}
+
 type DeleteProductImageRes interface {
 	deleteProductImageRes()
 }
@@ -1031,6 +1035,10 @@ type ListCustomersRes interface {
 
 type ListDeletedCustomersRes interface {
 	listDeletedCustomersRes()
+}
+
+type ListDeletedOrdersRes interface {
+	listDeletedOrdersRes()
 }
 
 type ListDeletedProductsRes interface {

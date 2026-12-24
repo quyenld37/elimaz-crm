@@ -27,6 +27,8 @@ func TestDefaultRoles_Content(t *testing.T) {
 		// CTV (Task 282): tiền, tỷ lệ, hồ sơ nhận tiền, cài đặt chỉ Chủ (Kế toán có phần chi trả).
 		"affiliate.attribution.override", "affiliate.rules.approve", "affiliate.adjust", "affiliate.payout.approve",
 		"affiliate.payout_profile.read", "affiliate.settings.manage",
+		// Xóa đơn (plan đơn hàng máy chủ, PR 3): chỉ Chủ.
+		"order.delete",
 	}
 	for _, p := range all {
 		// M7 (Task 260): quyết đêm mở chỉ Chủ.

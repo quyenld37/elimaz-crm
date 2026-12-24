@@ -108,11 +108,11 @@ func (w Writer) approve(ctx context.Context, tx pgx.Tx, o *Order, a Actor, now t
 	return nil
 }
 
-// changeLocked khóa đơn id của người bán sellerID (lockOrder: không có → ErrNotFound), so version người gọi gửi lên
+// changeLocked khóa đơn id của người bán sellerID (lockLiveOrder: không có hay đã xóa → ErrNotFound), so version người gọi gửi lên
 // (khác → ErrVersionConflict), chạy change trên phần Order mà applyTransition cần (lockedOrder) rồi đọc lại đơn như Get.
 func changeLocked(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, change func(o *Order) error,
 ) (Order, error) {
-	r, err := lockOrder(ctx, store.New(tx), sellerID, id)
+	r, err := lockLiveOrder(ctx, store.New(tx), sellerID, id)
 	if err != nil {
 		return Order{}, err
 	}

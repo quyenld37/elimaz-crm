@@ -46,7 +46,7 @@ lines AS MATERIALIZED (
 	UNION ALL
 	SELECT i.variant_id, NULL::uuid, 0, 0, (ri.sellable_qty + ri.damaged_qty)::bigint
 	FROM ord.returns_v r
-	JOIN ord.orders_v o ON o.id = r.order_id AND o.seller_id = {seller}
+	JOIN ord.orders_v o ON o.id = r.order_id AND o.seller_id = {seller} AND o.deleted_at IS NULL
 	JOIN ord.return_items_v ri ON ri.return_id = r.id
 	JOIN ord.order_items_v i ON i.id = ri.order_item_id AND i.seller_id = {seller}
 	WHERE {return_conds}

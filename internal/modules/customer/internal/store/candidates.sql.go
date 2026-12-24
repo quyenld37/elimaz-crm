@@ -23,7 +23,7 @@ WITH grp AS (SELECT id FROM customer.customers WHERE root_id = $1),
                 SELECT o.ship_phone
                 FROM (SELECT ov.ship_phone
                       FROM ord.orders_v ov
-                      WHERE ov.customer_id IN (SELECT id FROM grp)
+                      WHERE ov.customer_id IN (SELECT id FROM grp) AND ov.deleted_at IS NULL
                       ORDER BY ov.created_at DESC, ov.id DESC
                       LIMIT 50) o
                 WHERE o.ship_phone <> '')

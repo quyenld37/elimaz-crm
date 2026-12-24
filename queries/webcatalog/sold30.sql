@@ -9,6 +9,6 @@ FROM ord.orders_v AS o
 JOIN ord.order_items_v AS i ON i.order_id = o.id
 JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id
 WHERE o.created_at >= @since::timestamptz AND o.created_at < @until::timestamptz
-  AND o.status <> ALL(@excluded::text[])
+  AND o.status <> ALL(@excluded::text[]) AND o.deleted_at IS NULL
 GROUP BY v.product_id, i.variant_id
 ORDER BY i.variant_id;

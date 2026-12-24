@@ -19,7 +19,7 @@ const discountsTemplate = `WITH {order_set_cte},
 base AS (
 	SELECT o.id, o.subtotal, o.discount_total, o.coupon_discount
 	FROM {order_set} os
-	JOIN ord.orders_v o ON o.id = os.order_id AND o.seller_id = {seller}
+	JOIN ord.orders_v o ON o.id = os.order_id AND o.seller_id = {seller} AND o.deleted_at IS NULL
 ),
 camp AS (
 	SELECT cl.order_id, cl.web_campaign_id, sum(cl.web_campaign_discount)::bigint AS discount

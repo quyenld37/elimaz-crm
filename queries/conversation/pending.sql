@@ -32,7 +32,7 @@ JOIN conversation.conversations AS c ON c.id = f.conversation_id
 LEFT JOIN customer.customers_v AS cu ON cu.id = o.customer_id
 LEFT JOIN identity.users_v AS u ON u.id = f.claimed_by
 LEFT JOIN conversation.messages AS am ON am.id = f.ask_message_id
-WHERE o.status = 'draft'
+WHERE o.status = 'draft' AND o.deleted_at IS NULL
 ORDER BY f.claimed_at, f.order_id
 LIMIT 500;
 
@@ -42,7 +42,7 @@ SELECT count(*) FILTER (WHERE o.confirmed_at IS NOT NULL AND o.status <> 'cancel
        count(*) FILTER (WHERE o.status = 'cancelled' AND o.cancel_reason = 'draft_expired')::int AS expired
 FROM (SELECT DISTINCT cl.order_id FROM conversation.live_comment_claims AS cl
       WHERE cl.live_session_id = @live_session_id) AS d
-JOIN ord.orders_v AS o ON o.id = d.order_id;
+JOIN ord.orders_v AS o ON o.id = d.order_id AND o.deleted_at IS NULL;
 
 -- name: SessionOrderClaims :many
 -- Ghi nhận chính của các đơn có ghi nhận trong phiên live_session_id (order_ids rỗng: mọi đơn còn draft; không: đúng
@@ -57,7 +57,7 @@ WITH firsts AS (
 SELECT f.order_id, f.message_id, f.conversation_id, f.last_reminded_at, o.status
 FROM firsts AS f
 JOIN ord.orders_v AS o ON o.id = f.order_id
-WHERE cardinality(@order_ids::uuid[]) > 0 OR o.status = 'draft'
+WHERE (cardinality(@order_ids::uuid[]) > 0 OR o.status = 'draft') AND o.deleted_at IS NULL
 ORDER BY f.claimed_at, f.order_id
 LIMIT 500;
 
@@ -84,4 +84,4 @@ JOIN conversation.live_sessions AS s ON s.id = cl.live_session_id
 JOIN ord.orders_v AS o ON o.id = cl.order_id
 WHERE s.started_at >= @since::timestamptz
   AND (@all_pages::boolean OR s.channel_account_id = ANY(@ids::uuid[]))
-  AND o.status = 'draft';
+  AND o.status = 'draft' AND o.deleted_at IS NULL;

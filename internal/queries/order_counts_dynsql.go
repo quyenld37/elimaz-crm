@@ -240,7 +240,8 @@ func DeliveredGoods(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, orderIDs
 	}
 	if err := idAmounts(ctx, tx, out, `SELECT o.id, o.subtotal - o.discount_total
 FROM ord.orders_v AS o
-WHERE o.seller_id = $1 AND o.id = ANY ($2::uuid[]) AND o.status = 'delivered'`, sellerID, orderIDs); err != nil {
+WHERE o.seller_id = $1 AND o.id = ANY ($2::uuid[]) AND o.status = 'delivered'
+  AND o.deleted_at IS NULL`, sellerID, orderIDs); err != nil {
 		return nil, fmt.Errorf("đọc tiền hàng của đơn đã giao: %w", err)
 	}
 	return out, nil

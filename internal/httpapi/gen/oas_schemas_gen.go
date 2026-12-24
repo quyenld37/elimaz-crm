@@ -21000,6 +21000,11 @@ type DeleteFlashSaleNoContent struct{}
 
 func (*DeleteFlashSaleNoContent) deleteFlashSaleRes() {}
 
+// DeleteOrderNoContent is response for DeleteOrder operation.
+type DeleteOrderNoContent struct{}
+
+func (*DeleteOrderNoContent) deleteOrderRes() {}
+
 // DeleteReplyTemplateNoContent is response for DeleteReplyTemplate operation.
 type DeleteReplyTemplateNoContent struct{}
 
@@ -21117,6 +21122,138 @@ func (s *DeletedItem) SetDeletedBy(val OptUUID) {
 func (*DeletedItem) deleteCustomerRes() {}
 func (*DeletedItem) deleteProductRes()  {}
 func (*DeletedItem) deleteSupplierRes() {}
+
+// Một dòng của Lịch sử sửa xóa, là đơn lúc bị xóa.
+// Ref: #/components/schemas/DeletedOrder
+type DeletedOrder struct {
+	ID           uuid.UUID          `json:"id"`
+	OrderCode    string             `json:"orderCode"`
+	DeletedAt    time.Time          `json:"deletedAt"`
+	DeletedBy    OptActor           `json:"deletedBy"`
+	CustomerName string             `json:"customerName"`
+	ShipAddress  OptAddress         `json:"shipAddress"`
+	Label        OrderLabel         `json:"label"`
+	CancelKind   OptOrderCancelKind `json:"cancelKind"`
+	CancelReason OptCancelReason    `json:"cancelReason"`
+}
+
+// GetID returns the value of ID.
+func (s *DeletedOrder) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *DeletedOrder) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetDeletedAt returns the value of DeletedAt.
+func (s *DeletedOrder) GetDeletedAt() time.Time {
+	return s.DeletedAt
+}
+
+// GetDeletedBy returns the value of DeletedBy.
+func (s *DeletedOrder) GetDeletedBy() OptActor {
+	return s.DeletedBy
+}
+
+// GetCustomerName returns the value of CustomerName.
+func (s *DeletedOrder) GetCustomerName() string {
+	return s.CustomerName
+}
+
+// GetShipAddress returns the value of ShipAddress.
+func (s *DeletedOrder) GetShipAddress() OptAddress {
+	return s.ShipAddress
+}
+
+// GetLabel returns the value of Label.
+func (s *DeletedOrder) GetLabel() OrderLabel {
+	return s.Label
+}
+
+// GetCancelKind returns the value of CancelKind.
+func (s *DeletedOrder) GetCancelKind() OptOrderCancelKind {
+	return s.CancelKind
+}
+
+// GetCancelReason returns the value of CancelReason.
+func (s *DeletedOrder) GetCancelReason() OptCancelReason {
+	return s.CancelReason
+}
+
+// SetID sets the value of ID.
+func (s *DeletedOrder) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *DeletedOrder) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetDeletedAt sets the value of DeletedAt.
+func (s *DeletedOrder) SetDeletedAt(val time.Time) {
+	s.DeletedAt = val
+}
+
+// SetDeletedBy sets the value of DeletedBy.
+func (s *DeletedOrder) SetDeletedBy(val OptActor) {
+	s.DeletedBy = val
+}
+
+// SetCustomerName sets the value of CustomerName.
+func (s *DeletedOrder) SetCustomerName(val string) {
+	s.CustomerName = val
+}
+
+// SetShipAddress sets the value of ShipAddress.
+func (s *DeletedOrder) SetShipAddress(val OptAddress) {
+	s.ShipAddress = val
+}
+
+// SetLabel sets the value of Label.
+func (s *DeletedOrder) SetLabel(val OrderLabel) {
+	s.Label = val
+}
+
+// SetCancelKind sets the value of CancelKind.
+func (s *DeletedOrder) SetCancelKind(val OptOrderCancelKind) {
+	s.CancelKind = val
+}
+
+// SetCancelReason sets the value of CancelReason.
+func (s *DeletedOrder) SetCancelReason(val OptCancelReason) {
+	s.CancelReason = val
+}
+
+// Ref: #/components/schemas/DeletedOrderList
+type DeletedOrderList struct {
+	Items      []DeletedOrder `json:"items"`
+	NextCursor OptString      `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *DeletedOrderList) GetItems() []DeletedOrder {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *DeletedOrderList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *DeletedOrderList) SetItems(val []DeletedOrder) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *DeletedOrderList) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*DeletedOrderList) listDeletedOrdersRes() {}
 
 // Ref: #/components/schemas/DeliveryStats
 type DeliveryStats struct {
@@ -22288,6 +22425,7 @@ func (*ErrorStatusCode) deleteCustomerAddressRes()          {}
 func (*ErrorStatusCode) deleteCustomerRes()                 {}
 func (*ErrorStatusCode) deleteCustomerTagRes()              {}
 func (*ErrorStatusCode) deleteFlashSaleRes()                {}
+func (*ErrorStatusCode) deleteOrderRes()                    {}
 func (*ErrorStatusCode) deleteProductImageRes()             {}
 func (*ErrorStatusCode) deleteProductRes()                  {}
 func (*ErrorStatusCode) deleteReplyTemplateRes()            {}
@@ -22432,6 +22570,7 @@ func (*ErrorStatusCode) listCustomerMergeCandidatesRes()    {}
 func (*ErrorStatusCode) listCustomerTagsRes()               {}
 func (*ErrorStatusCode) listCustomersRes()                  {}
 func (*ErrorStatusCode) listDeletedCustomersRes()           {}
+func (*ErrorStatusCode) listDeletedOrdersRes()              {}
 func (*ErrorStatusCode) listDeletedProductsRes()            {}
 func (*ErrorStatusCode) listDeletedSuppliersRes()           {}
 func (*ErrorStatusCode) listDispatchReviewsRes()            {}

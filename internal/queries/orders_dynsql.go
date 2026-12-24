@@ -368,7 +368,8 @@ func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 	if f.SellerID == uuid.Nil {
 		return nil, fmt.Errorf("danh sách đơn thiếu người bán: %w", ErrInvalidOrderFilter)
 	}
-	where := []string{"o.seller_id = " + a.add(f.SellerID)}
+	// Đơn đã xóa (deleted_at, migration 0803) không thuộc danh sách hay số đếm nào: chỉ còn ở "Lịch sử sửa xóa".
+	where := []string{"o.seller_id = " + a.add(f.SellerID), "o.deleted_at IS NULL"}
 	if len(f.Labels) > 0 {
 		conds := make([]string, 0, len(f.Labels))
 		for _, l := range f.Labels {

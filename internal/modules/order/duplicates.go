@@ -435,11 +435,11 @@ func (w Writer) ResolveDuplicate(ctx context.Context, tx pgx.Tx, sellerID, order
 	return nil
 }
 
-// lockOpenPair khóa hai đơn lo < hi của người bán (theo id tăng dần) rồi dòng cặp. Đơn không có → ErrNotFound; không
-// có cặp → ErrNotFound; cặp đã xử lý → ErrInvalidTransition.
+// lockOpenPair khóa hai đơn lo < hi của người bán (theo id tăng dần) rồi dòng cặp. Đơn không có hay đã xóa →
+// ErrNotFound (lệnh của nhân viên: lockLiveOrder); không có cặp → ErrNotFound; cặp đã xử lý → ErrInvalidTransition.
 func lockOpenPair(ctx context.Context, q *store.Queries, sellerID, lo, hi uuid.UUID) error {
 	for _, id := range []uuid.UUID{lo, hi} {
-		if _, err := lockOrder(ctx, q, sellerID, id); err != nil {
+		if _, err := lockLiveOrder(ctx, q, sellerID, id); err != nil {
 			return err
 		}
 	}

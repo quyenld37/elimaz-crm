@@ -34,6 +34,8 @@ var (
 	ErrVersionConflict = errors.New("order: đơn đã đổi phiên bản")
 	// ErrInvalidTransition: cặp trạng thái không có trong sơ đồ (05 mục 2), hoặc trường không sửa được ở trạng thái này.
 	ErrInvalidTransition = errors.New("order: không chuyển được trạng thái")
+	// ErrOrderNotDeletable: đơn không xóa được (đã có vận đơn, đang yêu cầu hủy, đã giao, đã hoàn; PR 3 plan đơn hàng).
+	ErrOrderNotDeletable = errors.New("order: đơn không xóa được")
 	// ErrAddressIncomplete: chốt đơn khi địa chỉ giao chưa đủ tỉnh, xã, số nhà.
 	ErrAddressIncomplete = errors.New("order: địa chỉ giao chưa đủ")
 	// ErrNeedsApproval: đơn đang chờ duyệt giảm giá, chưa xác nhận được.

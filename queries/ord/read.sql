@@ -2,7 +2,7 @@
 -- (ADR-29) qua OrderExists/GetOrderBase trước khi đọc bảng con của đơn.
 
 -- name: OrderExists :one
-SELECT EXISTS (SELECT 1 FROM ord.orders WHERE seller_id = @seller_id AND id = @id);
+SELECT EXISTS (SELECT 1 FROM ord.orders WHERE seller_id = @seller_id AND id = @id AND deleted_at IS NULL);
 
 -- name: ListOrderDuplicateLinks :many
 -- Cặp đơn nghi trùng chưa xử lý của đơn @id (đơn ở bên nào của cặp cũng được), cũ trước.

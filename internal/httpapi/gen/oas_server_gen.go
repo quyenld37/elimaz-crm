@@ -786,6 +786,14 @@ type Handler interface {
 	//
 	// DELETE /api/v1/flash-sales/{flashSaleId}
 	DeleteFlashSale(ctx context.Context, params DeleteFlashSaleParams) (DeleteFlashSaleRes, error)
+	// DeleteOrder implements deleteOrder operation.
+	//
+	// Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
+	// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Khác → 422
+	// order_not_deletable. Sai version → 409 version_conflict.
+	//
+	// POST /api/v1/orders/{id}/delete
+	DeleteOrder(ctx context.Context, req *SoftDeleteRequest, params DeleteOrderParams) (DeleteOrderRes, error)
 	// DeleteProduct implements deleteProduct operation.
 	//
 	// Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
@@ -1779,6 +1787,12 @@ type Handler interface {
 	//
 	// GET /api/v1/deleted-customers
 	ListDeletedCustomers(ctx context.Context) (ListDeletedCustomersRes, error)
+	// ListDeletedOrders implements listDeletedOrders operation.
+	//
+	// Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước.
+	//
+	// GET /api/v1/deleted-orders
+	ListDeletedOrders(ctx context.Context, params ListDeletedOrdersParams) (ListDeletedOrdersRes, error)
 	// ListDeletedProducts implements listDeletedProducts operation.
 	//
 	// "Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570).

@@ -560,7 +560,7 @@ func (q *Queries) ListOrderRequestsOfOrder(ctx context.Context, orderID uuid.UUI
 const lockOrderForRequest = `-- name: LockOrderForRequest :one
 SELECT id, status, current_shipment_id
 FROM ord.orders
-WHERE seller_id = $1 AND id = $2 AND channel = 'web'
+WHERE seller_id = $1 AND id = $2 AND channel = 'web' AND deleted_at IS NULL
 FOR UPDATE
 `
 
@@ -654,7 +654,7 @@ const lockWebOrderForRequest = `-- name: LockWebOrderForRequest :one
 
 SELECT id, status, current_shipment_id
 FROM ord.orders
-WHERE seller_id = $1 AND channel = 'web' AND external_ref = $2::text
+WHERE seller_id = $1 AND channel = 'web' AND external_ref = $2::text AND deleted_at IS NULL
 FOR UPDATE
 `
 

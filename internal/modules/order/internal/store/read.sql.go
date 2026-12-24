@@ -112,7 +112,7 @@ func (q *Queries) OrderCancelFlags(ctx context.Context, arg OrderCancelFlagsPara
 
 const orderExists = `-- name: OrderExists :one
 
-SELECT EXISTS (SELECT 1 FROM ord.orders WHERE seller_id = $1 AND id = $2)
+SELECT EXISTS (SELECT 1 FROM ord.orders WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL)
 `
 
 type OrderExistsParams struct {

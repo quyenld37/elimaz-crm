@@ -18,7 +18,7 @@ const computeGroupStats = `-- name: ComputeGroupStats :one
 WITH o AS (
     SELECT id, status, grand_total, created_at
     FROM ord.orders_v
-    WHERE customer_id = ANY ($1::uuid[])
+    WHERE customer_id = ANY ($1::uuid[]) AND deleted_at IS NULL
 ),
 refunds AS (
     SELECT coalesce(sum(r.refund_amount), 0)::bigint AS total

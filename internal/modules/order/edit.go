@@ -109,7 +109,7 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 		return EditResult{}, err
 	}
 	q := store.New(tx)
-	locked, err := lockOrder(ctx, q, sellerID, id)
+	locked, err := lockLiveOrder(ctx, q, sellerID, id)
 	if err != nil {
 		return EditResult{}, err
 	}

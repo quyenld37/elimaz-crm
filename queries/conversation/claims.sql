@@ -27,7 +27,7 @@ SELECT cl.message_id, cl.live_session_id, cl.order_id, cl.claimed_by, cl.claimed
        cl.ask_message_id, coalesce(u.display_name, '')::text AS claimed_by_name, coalesce(o.code, '')::text AS order_code
 FROM conversation.live_comment_claims AS cl
 LEFT JOIN identity.users_v AS u ON u.id = cl.claimed_by
-LEFT JOIN ord.orders_v AS o ON o.id = cl.order_id
+LEFT JOIN ord.orders_v AS o ON o.id = cl.order_id AND o.deleted_at IS NULL
 WHERE cl.message_id = @message_id;
 
 -- name: OpenDraftsOfRootInSession :many
@@ -36,7 +36,7 @@ WHERE cl.message_id = @message_id;
 SELECT o.id, o.code, o.grand_total, o.version, o.draft_expires_at
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS cu ON cu.id = o.customer_id
-WHERE o.status = 'draft'
+WHERE o.status = 'draft' AND o.deleted_at IS NULL
   AND cu.root_id = @root_id
   AND EXISTS (SELECT 1 FROM conversation.live_comment_claims AS cl
               WHERE cl.order_id = o.id AND cl.live_session_id = @live_session_id)
@@ -80,7 +80,7 @@ SELECT m.id, m.conversation_id, m.external_id, coalesce(m.body, '')::text AS bod
        EXISTS (SELECT 1 FROM conversation.live_comment_claims AS cl2
                JOIN ord.orders_v AS o2 ON o2.id = cl2.order_id
                JOIN customer.customers_v AS cu2 ON cu2.id = o2.customer_id
-               WHERE cl2.live_session_id = @live_session_id AND o2.status = 'draft'
+               WHERE cl2.live_session_id = @live_session_id AND o2.status = 'draft' AND o2.deleted_at IS NULL
                  AND cu2.root_id = cu.root_id) AS customer_has_open_draft
 FROM conversation.messages AS m
 JOIN conversation.posts AS p ON p.id = m.post_id

@@ -1130,6 +1130,17 @@ func (UnimplementedHandler) DeleteFlashSale(ctx context.Context, params DeleteFl
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteOrder implements deleteOrder operation.
+//
+// Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
+// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Khác → 422
+// order_not_deletable. Sai version → 409 version_conflict.
+//
+// POST /api/v1/orders/{id}/delete
+func (UnimplementedHandler) DeleteOrder(ctx context.Context, req *SoftDeleteRequest, params DeleteOrderParams) (r DeleteOrderRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteProduct implements deleteProduct operation.
 //
 // Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
@@ -2558,6 +2569,15 @@ func (UnimplementedHandler) ListCustomers(ctx context.Context, params ListCustom
 //
 // GET /api/v1/deleted-customers
 func (UnimplementedHandler) ListDeletedCustomers(ctx context.Context) (r ListDeletedCustomersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDeletedOrders implements listDeletedOrders operation.
+//
+// Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước.
+//
+// GET /api/v1/deleted-orders
+func (UnimplementedHandler) ListDeletedOrders(ctx context.Context, params ListDeletedOrdersParams) (r ListDeletedOrdersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

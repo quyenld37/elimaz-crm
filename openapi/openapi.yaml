@@ -3222,6 +3222,43 @@ paths:
                 $ref: "#/components/schemas/Order"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/delete:
+    post:
+      operationId: deleteOrder
+      summary: 'Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa'
+      description: 'Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Khác → 422 order_not_deletable. Sai version → 409 version_conflict.'
+      x-permission: order.delete
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "204":
+          description: deleteOrder
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/deleted-orders:
+    get:
+      operationId: listDeletedOrders
+      summary: 'Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước'
+      x-permission: order.read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listDeletedOrders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedOrderList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/timeline:
     get:
       operationId: getOrderTimeline
@@ -12103,6 +12140,7 @@ components:
         - merge_same_customer
         - merge_window_expired
         - needs_approval
+        - order_not_deletable
         - order_discount_exceeds
         - order_locked_by_shipment
         - qty_mismatch
@@ -18209,6 +18247,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderListItem"
+    DeletedOrderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeletedOrder"
+        nextCursor:
+          type: string
+    DeletedOrder:
+      type: object
+      required: [id, orderCode, deletedAt, customerName, label]
+      description: Một dòng của Lịch sử sửa xóa, là đơn lúc bị xóa
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        deletedAt:
+          type: string
+          format: date-time
+        deletedBy:
+          $ref: "#/components/schemas/Actor"
+        customerName:
+          type: string
+        shipAddress:
+          $ref: "#/components/schemas/Address"
+        label:
+          $ref: "#/components/schemas/OrderLabel"
+        cancelKind:
+          $ref: "#/components/schemas/OrderCancelKind"
+        cancelReason:
+          $ref: "#/components/schemas/CancelReason"
     OrderTimeline:
       type: object
       required: [items]

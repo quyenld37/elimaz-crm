@@ -5,7 +5,7 @@
 -- đơn đang bị khóa (nhân viên đang chốt, sửa) bị bỏ qua tới kỳ sau. Index orders_draft_expires.
 SELECT id, seller_id
 FROM ord.orders
-WHERE status = 'draft' AND draft_expires_at <= @now::timestamptz
+WHERE status = 'draft' AND draft_expires_at <= @now::timestamptz AND deleted_at IS NULL
 ORDER BY id
 LIMIT @max_rows
 FOR UPDATE SKIP LOCKED;

@@ -40,6 +40,8 @@ func defaultRoles() []RoleDef {
 	notManager := []Permission{
 		"identity.users.manage", "identity.roles.manage", "identity.service_keys.manage",
 		"cash.statements.import", "cash.statements.confirm", "cash.adjust", "cash.refunds.record", "cash.refunds.waive",
+		// Xóa đơn (plan đơn hàng máy chủ, PR 3): không khôi phục được nên chỉ Chủ.
+		"order.delete",
 		// M7 (Task 260): quyết đêm mở (tạo lượt, đi/dừng, mở bán, đóng theo dõi) chỉ Chủ (Q25).
 		"reporting.launch.decide",
 		// Tự gửi hãng (Task 580): bật gửi thật (hết chạy bóng) chỉ Chủ.
@@ -634,6 +636,7 @@ func launchPermissionLabels() map[Permission][3]string {
 		"conversation.t2.read":           {groupChat, "Xem báo cáo đối chiếu tin (chạy chỉ xem)", ScopePage},
 		"channel.golive":                 {groupChat, "Mở gửi Page, trả Page về chỉ xem", ScopePage},
 		"order.fallback.import":          {groupOrder, "Tải mẫu, nhập lại bảng tính đơn dự phòng", ""},
+		"order.delete":                   {groupOrder, "Xóa đơn (không khôi phục)", ""},
 		"reporting.launch.read":          {groupPromo, "Xem báo cáo sẵn sàng, đêm mở, theo dõi sau mở", ""},
 		"reporting.launch.run":           {groupPromo, "Chạy các bước của đêm mở", ""},
 		"reporting.launch.decide":        {groupPromo, "Quyết đi/dừng, mở bán đêm mở", ""},

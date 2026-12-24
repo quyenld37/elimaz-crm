@@ -3560,6 +3560,26 @@ export type OrderList = {
     items: Array<OrderListItem>;
 };
 
+export type DeletedOrderList = {
+    items: Array<DeletedOrder>;
+    nextCursor?: string;
+};
+
+/**
+ * Một dòng của Lịch sử sửa xóa, là đơn lúc bị xóa
+ */
+export type DeletedOrder = {
+    id: string;
+    orderCode: string;
+    deletedAt: string;
+    deletedBy?: Actor;
+    customerName: string;
+    shipAddress?: Address;
+    label: OrderLabel;
+    cancelKind?: OrderCancelKind;
+    cancelReason?: CancelReason;
+};
+
 export type OrderTimeline = {
     items: Array<TimelineItem>;
 };
@@ -13173,6 +13193,70 @@ export type CancelOrderResponses = {
 };
 
 export type CancelOrderResponse = CancelOrderResponses[keyof CancelOrderResponses];
+
+export type DeleteOrderData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/delete';
+};
+
+export type DeleteOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteOrderError = DeleteOrderErrors[keyof DeleteOrderErrors];
+
+export type DeleteOrderResponses = {
+    /**
+     * deleteOrder
+     */
+    204: void;
+};
+
+export type DeleteOrderResponse = DeleteOrderResponses[keyof DeleteOrderResponses];
+
+export type ListDeletedOrdersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/deleted-orders';
+};
+
+export type ListDeletedOrdersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDeletedOrdersError = ListDeletedOrdersErrors[keyof ListDeletedOrdersErrors];
+
+export type ListDeletedOrdersResponses = {
+    /**
+     * listDeletedOrders
+     */
+    200: DeletedOrderList;
+};
+
+export type ListDeletedOrdersResponse = ListDeletedOrdersResponses[keyof ListDeletedOrdersResponses];
 
 export type GetOrderTimelineData = {
     body?: never;

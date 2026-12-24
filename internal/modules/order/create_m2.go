@@ -399,6 +399,9 @@ func replay(ctx context.Context, tx pgx.Tx, p prepared) (CreateResult, bool, err
 		return CreateResult{}, false, fmt.Errorf("đọc đơn theo khóa nghiệp vụ: %w", err)
 	}
 	o, err := Get(ctx, tx, p.seller, id)
+	if errors.Is(err, ErrNotFound) { // đơn của khóa này đã bị xóa: khóa vẫn giữ chỗ (unique), không tạo lại được
+		return CreateResult{}, false, ErrDuplicateOrder
+	}
 	if err != nil {
 		return CreateResult{}, false, err
 	}
