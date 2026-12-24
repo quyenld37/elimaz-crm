@@ -1008,6 +1008,10 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
   `pr-console` (tsc, eslint, prettier, vitest, vite build); chỉ đổi `console/` thì thêm `pr-cross` (`make jscpd` và
   `TestNoNhanh` của `tests/arch`, hai bước phía Go quét cả mã màn hình). `pr-secrets` (gitleaks) chạy ở mọi pull
   request. `pr-xong` gom kết quả.
+- Luật của `main` trên GitHub (chủ shop 25/12/2026, Settings → Rules → Rulesets, "main: qua PR va CI xanh"): chỉ vào
+  `main` qua pull request, `pr-xong` và `imager-vips` phải xanh, không ai được bỏ qua. Bật tự gộp cho một pull request:
+  `gh pr merge <số> --auto --merge`; tắt: `gh pr merge <số> --disable-auto`. Đổi tên hai job này thì sửa luật cùng lúc,
+  nếu không mọi pull request sẽ chờ mãi. Đường lui: tắt luật và tắt "Allow auto-merge" trong Settings.
 - Tài liệu (`docs/`, `.claude/`, tệp `.md` ở mọi nơi) không chạy test Go, trừ các tệp mà mã Go đọc: danh sách
   `cross_re` trong bước xếp nhóm, test `TestCI_CrossFilesDeclared` đòi khai tệp mới.
 - Sau khi gộp vào `main` (chủ shop 24/12/2026, lượt `make ci` nối tiếp cũ mất 30–40 phút): chạy đúng các job

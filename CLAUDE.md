@@ -62,10 +62,13 @@ Chủ shop duyệt, không đọc code.
   qua `reviewer` một lần trước khi mở pull request.
 - Một việc một pull request, không xếp chồng nhiều nhánh (chủ shop 24/12/2026). Agent tự commit, push, mở pull
   request và sửa tới khi CI xanh, không hỏi từng bước; báo ngắn: xong gì, chưa kiểm gì, cần chủ shop quyết gì.
-- Gộp vào `main` chỉ qua pull request đã có CI xanh, và chỉ chủ shop gộp.
+- Gộp vào `main` chỉ qua pull request, GitHub chặn khi `pr-xong` hoặc `imager-vips` chưa xanh (chủ shop 25/12/2026):
+  - Pull request thường: mở xong thì bật tự gộp, `gh pr merge <số> --auto --merge`. CI xanh là GitHub gộp.
+  - Có đổi vùng rủi ro (bảng trên): không bật tự gộp, chủ shop gộp. Pull request đang bật mà sau đó đổi thêm vùng
+    rủi ro thì tắt: `gh pr merge <số> --disable-auto`.
 - Xóa hay tắt test Go: ghi `Bỏ test: <tệp> — <lý do>` vào thông điệp commit; CI kiểm dòng này.
 - Tối đa 2 phiên viết code cùng lúc.
-- Hỏi chủ shop trước ở ba chỗ: quyết định về sản phẩm, gộp vào `main`, deploy. Không deploy, vào máy chủ, tạo tài
+- Hỏi chủ shop trước ở ba chỗ: quyết định về sản phẩm, gộp vùng rủi ro vào `main`, deploy. Không deploy, vào máy chủ, tạo tài
   khoản khi chưa có OK riêng của chủ shop trong chat.
 - Mã sinh (`internal/httpapi/gen/**`, `**/internal/store/**`, `internal/httpapi/routes_gen.go`, `console/src/api/**`)
   không sửa tay: sửa nguồn (`openapi/openapi.yaml`, `queries/**/*.sql`) rồi `make gen`. Migration đã commit không
