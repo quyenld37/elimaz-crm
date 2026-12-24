@@ -1875,6 +1875,7 @@ paths:
     post:
       operationId: createStockDocument
       summary: Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà cung cấp chỉ cho phiếu nhập
+      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1913,6 +1914,7 @@ paths:
     put:
       operationId: replaceStockDocumentLines
       summary: Thay toàn bộ dòng của phiếu nháp khi version còn khớp
+      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -1936,6 +1938,7 @@ paths:
     post:
       operationId: postStockDocument
       summary: Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
+      description: Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu
       x-permission: inventory.documents.post
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
