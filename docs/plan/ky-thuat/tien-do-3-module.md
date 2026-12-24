@@ -38,7 +38,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách phiếu | Sonnet | ⬜ Chưa | | |
+| Màn 1 | Danh sách phiếu | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
 | Màn 2 | Nhập kho | Sonnet | ⬜ Chưa | | |
 | Màn 3 | Xuất kho | Sonnet | ⬜ Chưa | | |
 | Màn 4 | Xem một phiếu | Sonnet | ⬜ Chưa | | |
