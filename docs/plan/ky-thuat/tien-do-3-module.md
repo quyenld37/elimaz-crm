@@ -49,7 +49,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | Màn 5 | Menu Kho hàng | Haiku | ⬜ Chưa | | |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
 | KHO-1 | Loại phiếu, dòng phiếu, quyền ghi sổ | Sonnet | 🔄 Đang làm | 25/12 | PR 44, reviewer ĐẠT, chờ CI rồi tự gộp |
-| KHO-2 | Giá vốn bình quân | Opus | ⬜ Chưa | | |
+| KHO-2 | Giá vốn bình quân | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-2-gia-von-2512` |
 | KHO-3 | Danh sách gộp mọi phiếu | Opus | ⬜ Chưa | | |
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ⬜ Chưa | | |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ⬜ Chưa | | |
