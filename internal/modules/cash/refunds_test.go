@@ -366,6 +366,110 @@ func TestReceiveReturn_UndeliveredUnpaid(t *testing.T) {
 	}
 }
 
+// returnOne tạo phiếu khách trả 1 cái của dòng đầu đơn o và kho nhận tốt; trả mã phiếu và sự kiện của lần nhận.
+func (e *payEnv) returnOne(o order.Order, topic string) (uuid.UUID, events.StoredEvent) {
+	e.t.Helper()
+	ctx, a, now, item := e.t.Context(), e.orderActor(), time.Now().UTC(), o.Items[0].ID
+	var id uuid.UUID
+	if err := e.app(func(tx pgx.Tx) error {
+		r, err := e.w.CreateReturn(ctx, tx, e.seller, o.ID, order.CreateReturnInput{
+			Kind: order.ReturnCustomer, Lines: []order.ReturnLineInput{{OrderItemID: item, Quantity: 1}},
+		}, a, now)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		id = r.ID
+		_, err = e.w.ReceiveReturn(ctx, tx, e.seller, r.ID, r.Version,
+			[]order.ReceiveLine{{OrderItemID: item, Condition: order.ConditionSellable}}, a, now)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatalf("tạo rồi nhận phiếu trả: %v", err)
+	}
+	return id, e.orderEvent(o.ID, topic)
+}
+
+// amounts là số tiền nghĩa vụ của đơn id theo nguồn.
+func (e *payEnv) amounts(id uuid.UUID) map[string]int64 {
+	e.t.Helper()
+	m := map[string]int64{}
+	for _, ob := range e.obligations(id) {
+		m[ob.Source] += ob.Amount
+	}
+	return m
+}
+
+// Đơn vừa có phiếu khách trả vừa bị hủy: mỗi đồng chỉ hoàn một lần (chủ shop 25/12/2026). D2 (2 cái 300.000, ship 30.000)
+// thu paid, trả 1 cái (300.000), hủy; giao sự kiện theo cả hai thứ tự, mỗi sự kiện hai lần.
+func TestRefundsConsumer_ReturnAndCancelOnce(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	for _, c := range []struct {
+		name                    string
+		paid                    int64
+		cancelFirst             bool
+		wantCancel, wantReturns int64
+	}{
+		{"trả rồi hủy, đã thu đủ", 630000, false, 330000, 300000},
+		{"trả rồi hủy, cọc ít hơn tiền hoàn", 200000, false, 0, 300000},
+		{"hủy rồi trả, đã thu đủ", 630000, true, 630000, 0},
+		{"hủy rồi trả, cọc ít hơn tiền hoàn", 200000, true, 200000, 100000},
+	} {
+		o := e.orderD2()
+		e.mustRecord(o.ID, cash.MethodDeposit, c.paid)
+		if c.cancelFirst {
+			e.cancel(o.ID)
+			e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+		}
+		_, ev := e.returnOne(o, order.TopicOrderPartiallyReturned)
+		e.mustDeliver(ev)
+		if !c.cancelFirst {
+			e.cancel(o.ID)
+			e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+		}
+		e.mustDeliver(ev)
+		e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+		if m := e.amounts(o.ID); m[cash.RefundOrderCancel] != c.wantCancel || m[cash.RefundCustomerReturn] != c.wantReturns {
+			t.Errorf("%s: nghĩa vụ %v, mong hủy %d, trả %d", c.name, m, c.wantCancel, c.wantReturns)
+		}
+		for _, ob := range e.obligations(o.ID) {
+			if _, err := e.pay(ob.ID, ob.Amount); err != nil {
+				t.Fatalf("%s: chi %s: %v", c.name, ob.Source, err)
+			}
+		}
+		if m := e.money(o.ID); m.prepaid != 0 || m.paymentStatus != order.PaymentRefunded {
+			t.Errorf("%s: chi hết mà đơn %+v", c.name, m)
+		}
+	}
+}
+
+// Hủy đơn và nhận phiếu trả giao song song cho consumer → tổng nghĩa vụ vẫn đúng số đã thu; phiếu thứ hai trên đơn đã
+// hủy không mở thêm khi tiền hủy đã tính đủ.
+func TestRefundsConsumer_ReturnAndCancelConcurrent(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	for i := range 10 {
+		o := e.orderD2()
+		e.mustRecord(o.ID, cash.MethodDeposit, 630000)
+		_, ret := e.returnOne(o, order.TopicOrderPartiallyReturned)
+		e.cancel(o.ID)
+		evs := []events.StoredEvent{ret, e.orderEvent(o.ID, "order.cancelled")}
+		errs := make([]error, len(evs))
+		var wg sync.WaitGroup
+		for j, ev := range evs {
+			wg.Go(func() { errs[j] = e.deliver(ev) })
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatalf("lần %d: %v", i, err)
+		}
+		_, second := e.returnOne(o, order.TopicOrderReturned)
+		e.mustDeliver(second)
+		if m := e.amounts(o.ID); m[cash.RefundOrderCancel]+m[cash.RefundCustomerReturn] != 630000 {
+			t.Fatalf("lần %d: nghĩa vụ %v, mong tổng 630.000", i, m)
+		}
+	}
+}
+
 // receivedReturn dựng đơn D1 (vA ×1 245.902, vB ×2 177.049) đã giao bằng vận đơn thật, phiếu khách trả 2 vB và kho
 // nhận 1 tốt 1 thiếu; trả đơn và mã phiếu.
 func (e *payEnv) receivedReturn() (order.Order, uuid.UUID) {

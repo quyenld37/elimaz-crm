@@ -105,7 +105,8 @@ func TestCreateReturn_DeletedOrder(t *testing.T) {
 }
 
 // Sửa đơn chưa giao khi có phiếu khách trả A ×2 (đơn A ×3, B ×1): bỏ dòng A, giảm A còn 1 → ErrReturnNotAllowed, đơn
-// không đổi; giảm A còn 2, bỏ dòng B → được. Hủy phiếu rồi: giảm A còn 1 được, bỏ dòng A vẫn chặn (phiếu đã hủy còn trỏ
+// không đổi; giảm A còn 2, bỏ dòng B → được; đổi giá sau giảm của A (giảm dòng, giảm giá đơn) → chặn, đổi phí ship →
+// được. Hủy phiếu rồi: giảm A còn 1, giảm giá đơn được, bỏ dòng A vẫn chặn (phiếu đã hủy còn trỏ
 // tới dòng).
 func TestEdit_KeepsReturnedLines(t *testing.T) {
 	t.Parallel()
@@ -131,11 +132,24 @@ func TestEdit_KeepsReturnedLines(t *testing.T) {
 	if len(got.Items) != 1 || got.Items[0].Qty != 2 {
 		t.Fatalf("giảm A còn 2, bỏ B: %+v", got.Items)
 	}
+	refused("giảm dòng A", editLines(editKeep(ia, 2, 10000)))
+	if _, err := e.editOrder(o.ID, order.EditInput{Version: got.Version, OrderDiscount: editPtr(int64(100000))},
+		e.actor); !errors.Is(err, order.ErrReturnNotAllowed) {
+		t.Errorf("giảm giá đơn: %v, mong ErrReturnNotAllowed", err)
+	}
+	if g := e.get(o.ID); !sameOrder(g, got) {
+		t.Errorf("giảm giá đơn bị chặn mà đơn đổi: %+v", g)
+	}
+	got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, ShippingFee: editPtr(int64(20000))}, e.actor)
 	if _, err := e.cancelReturn(r); err != nil {
 		t.Fatal(err)
 	}
 	refused("bỏ dòng A sau khi hủy phiếu", editLines(editAdd(b, 1, 0)))
 	if got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, Lines: editLines(editKeep(ia, 1, 0))}, e.actor); got.Items[0].Qty != 1 {
 		t.Errorf("giảm A còn 1 sau khi hủy phiếu: %+v", got.Items)
+	}
+	got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, OrderDiscount: editPtr(int64(10000))}, e.actor)
+	if got.OrderDiscount != 10000 {
+		t.Errorf("giảm giá đơn sau khi hủy phiếu: %+v", got)
 	}
 }
