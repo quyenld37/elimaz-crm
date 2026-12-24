@@ -6,7 +6,7 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Sản phẩm | 2/8 | ⬜ | 1/5 | ⬜ |
+| Sản phẩm | 2/8 | ⬜ | 2/5 | ⬜ |
 | Kho hàng | 0/9 | ⬜ | 0/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 0/3 | ⬜ |
 | **Cả ba** | **1/24** | **0/3** | **1/14** | **0/3** |
@@ -28,7 +28,7 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | SP-1 | Bốn trạng thái bán | Opus | 🔄 Đang làm | 24/12 | |
 | SP-2 | Quyền xem giá nhập, giá vốn | Opus | ⬜ Chưa | | |
 | SP-3 | Danh sách kèm màu, size, tồn | Sonnet | ⬜ Chưa | | |
-| SP-4 | Sửa, xóa thuộc tính | Sonnet | 🔄 Đang làm | 24/12 | |
+| SP-4 | Sửa, xóa thuộc tính | Sonnet | ✅ Đã pass | 24/12 | Pull request 20: reviewer ĐẠT, CI xanh; chờ gộp sau pull request 17 |
 | SP-5 | Số sản phẩm theo danh mục | Sonnet | ✅ Đã pass | 24/12 | Pull request 17: reviewer ĐẠT, CI xanh đủ 8 phần test; chờ chủ shop gộp |
 | Màn 6 | Nối API thật | Sonnet | ⬜ Chưa | | |
 
