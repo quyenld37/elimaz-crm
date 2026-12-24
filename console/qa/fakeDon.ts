@@ -287,6 +287,8 @@ function buildRow(i: number, now: number): Row {
     code: `DH${String(26_004_812 - i * 3)}`,
     version: 1,
     label,
+    ...(label === "sending" ? { labelBefore: "confirmed" } : {}),
+    ...(label === "cancel_requested" ? { labelBefore: "shipping" } : {}),
     status,
     ...(label in PENDING ? { pendingReason: PENDING[label] } : {}),
     ...(label === "cancelled"
@@ -367,13 +369,15 @@ const START = Date.now();
 const ROWS = Array.from({ length: TOTAL }, (_, i) => buildRow(i, START));
 
 const cancelKind = (o: Obj) =>
-  o.cancelledViaCarrier === true
-    ? "carrier"
-    : o.cancelReason === "out_of_stock"
-      ? "out_of_stock"
-      : o.cancelReason === "duplicate"
-        ? "system"
-        : "customer";
+  typeof o.cancelKind === "string"
+    ? o.cancelKind
+    : o.cancelledViaCarrier === true
+      ? "carrier"
+      : o.cancelReason === "out_of_stock"
+        ? "out_of_stock"
+        : o.cancelReason === "duplicate"
+          ? "system"
+          : "customer";
 
 function itemOf(r: Row): Obj {
   const o = r.order;
@@ -385,6 +389,10 @@ function itemOf(r: Row): Obj {
     id: o.id,
     code: o.code,
     label: r.label,
+    labelBefore: o.labelBefore,
+    kind: o.kind,
+    sourceOrderId: o.sourceOrderId,
+    sourceOrderCode: o.sourceOrderCode,
     status: o.status,
     pendingReason: o.pendingReason,
     cancelReason: o.cancelReason,
@@ -424,8 +432,11 @@ function itemOf(r: Row): Obj {
 }
 
 function relabel(r: Row, label: string, extra: Obj = {}): Obj {
+  // Đơn sang chờ hãng trả lời (đang gửi, đã báo hủy) thì nhớ nhãn trước đó để màn vẫn hiện tên trạng thái của Nhanh.
+  const waiting = label === "sending" || label === "cancel_requested";
+  const labelBefore = waiting ? (r.label === label ? r.order.labelBefore : r.label) : undefined;
   r.label = label;
-  Object.assign(r.order, { label, status: statusOf(label), pendingReason: PENDING[label], ...extra });
+  Object.assign(r.order, { label, labelBefore, status: statusOf(label), pendingReason: PENDING[label], ...extra });
   r.order.version = num(r.order.version) + 1;
   return orderOut(r);
 }
@@ -456,6 +467,8 @@ function match(q: URLSearchParams) {
   const care = q.get("careBy");
   const customer = q.get("customerId");
   const carrier = q.get("carrierKey");
+  const tracking = (q.get("trackingCode") ?? "").trim().toUpperCase();
+  const variant = q.get("variantId");
   return ROWS.filter((r) => {
     const o = r.order;
     const at = Date.parse(str(o.createdAt));
@@ -468,6 +481,8 @@ function match(q: URLSearchParams) {
       (care === null || care === obj(o.careBy).id) &&
       (customer === null || customer === o.customerId) &&
       (carrier === null || r.shipment?.carrierKey === carrier) &&
+      (tracking === "" || str(r.shipment?.trackingCode).toUpperCase() === tracking) &&
+      (variant === null || objs(o.items).some((x) => x.variantId === variant)) &&
       (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true)
     );
   });
@@ -506,6 +521,9 @@ function page(q: URLSearchParams): Obj {
   const end = at + Number(q.get("limit") ?? "50");
   return { items: hits.slice(at, end).map(itemOf), ...(end < hits.length ? { nextCursor: String(end) } : {}) };
 }
+
+/** Đơn đã xóa, mới nhất trước (màn Lịch sử sửa xóa). */
+const DELETED: Obj[] = [];
 
 // ---- Trả hàng
 interface ReturnRow {
@@ -550,7 +568,12 @@ function addReturn(r: Row, body: Obj): ReturnRow {
     status: "requested",
     ...(body.reason === undefined ? {} : { reason: body.reason }),
     returnFee: fee,
-    refundAmount: body.kind === "carrier_return" ? 0 : Math.max(0, sum(items.map((x) => x.refundAmount)) - fee),
+    refundAmount:
+      body.kind === "carrier_return"
+        ? 0
+        : typeof body.refundAmount === "number"
+          ? body.refundAmount
+          : Math.max(0, sum(items.map((x) => x.refundAmount)) - fee),
     items,
     createdBy: HOANG,
     createdAt: nowISO(),
@@ -558,12 +581,75 @@ function addReturn(r: Row, body: Obj): ReturnRow {
   };
   const row = { ret, row: r };
   RETURNS.unshift(row);
+  if (ret.kind === "customer_return") returnOrder(r, ret);
   if (booted) log(r, { kind: "return", summary: { ...returnStep(ret), step: "created" } });
   r.order.returns = [...objs(r.order.returns), { id: ret.id, code: ret.code, kind: ret.kind, status: ret.status }];
   return row;
 }
+/** Đơn khách trả lại hàng sinh từ phiếu trả, như Nhanh: chỉ có món trả, tiền thu âm, đang chuyển cho tới khi kho nhận. */
+function returnOrder(r: Row, ret: Obj): void {
+  const o = r.order;
+  const at = booted ? nowISO() : o.createdAt;
+  const items: Obj[] = objs(ret.items).map((it, k) => ({
+    ...objs(o.items).find((x) => x.id === it.orderItemId),
+    id: nextId(0x21),
+    position: k + 1,
+    qty: it.qty,
+    lineDiscount: it.discount,
+    netAmount: it.refundAmount,
+  }));
+  const total = -num(ret.refundAmount);
+  const order: Obj = {
+    id: nextId(0x15),
+    code: `DT${String(2_600_100 + RETURNS.length)}`,
+    version: 1,
+    kind: "customer_return",
+    sourceOrderId: o.id,
+    sourceOrderCode: o.code,
+    label: "shipping",
+    status: statusOf("shipping"),
+    customerId: o.customerId,
+    customer: o.customer,
+    createdAt: at,
+    channel: "manual",
+    warehouseId: o.warehouseId,
+    trafficSourceId: o.trafficSourceId,
+    careBy: o.careBy,
+    createdBy: HOANG,
+    packingStatus: "none",
+    shippingFee: 0,
+    orderDiscount: 0,
+    couponDiscount: 0,
+    prepaidTotal: 0,
+    items,
+    addressComplete: true,
+    shipAddress: o.shipAddress,
+    carrierNote: `Trả từ đơn: ${str(o.code)}`,
+    returns: [],
+    subtotal: sum(items.map((x) => num(x.unitPrice) * num(x.qty))),
+    discountTotal: sum(items.map((x) => num(x.lineDiscount))),
+    grandTotal: total,
+    codAmount: total,
+  };
+  const row: Row = {
+    order,
+    label: "shipping",
+    shipment: undefined,
+    timeline: [
+      { at, kind: "status", refId: nextId(0x40), summary: { to: "shipping" }, actor: HOANG, actorType: "staff" },
+    ],
+  };
+  // Dữ liệu dựng sẵn: đơn trả nằm ngay trên đơn gốc; lúc bấm thử: lên đầu danh sách.
+  if (booted) ROWS.unshift(row);
+  else ROWS.splice(ROWS.indexOf(r), 0, row);
+  Object.assign(ret, { returnOrderId: order.id, returnOrderCode: order.code });
+  o.returnOrders = [...objs(o.returnOrders), { id: order.id, code: order.code }];
+}
 function setReturn(x: ReturnRow, status: string): Obj {
   Object.assign(x.ret, { status, version: num(x.ret.version) + 1 });
+  // Kho đã nhận hàng: đơn trả sang Thành công.
+  const back = status === "restocked" ? ROWS.find((n) => n.order.id === x.ret.returnOrderId) : undefined;
+  if (back !== undefined) relabel(back, "delivered");
   x.row.order.returns = objs(x.row.order.returns).map((s) => (s.id === x.ret.id ? { ...s, status } : s));
   return x.ret;
 }
@@ -694,6 +780,7 @@ function applyFields(o: Obj, body: Obj): void {
   money(o);
 }
 
+let made = 0;
 function create(body: Obj): Reply {
   const lines = objs(body.items);
   const bad = short(lines, undefined);
@@ -712,7 +799,8 @@ function create(body: Obj): Reply {
     };
     PEOPLE_ROWS.push(p);
   }
-  const n = ROWS.length;
+  // Đếm riêng: ROWS co lại khi xóa đơn và dài ra khi có đơn trả, không dùng làm số thứ tự được.
+  const n = TOTAL + made++;
   const label = str(body.intent, "new");
   const order: Obj = {
     id: id(0x10, n),
@@ -953,6 +1041,11 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       const end = at + Number(q.get("limit") ?? "50");
       return ok({ items: hits.slice(at, end), ...(end < hits.length ? { nextCursor: String(end) } : {}) });
     }
+    case "GET /deleted-orders": {
+      const at = Number(q.get("cursor") ?? "0");
+      const end = at + Number(q.get("limit") ?? "50");
+      return ok({ items: DELETED.slice(at, end), ...(end < DELETED.length ? { nextCursor: String(end) } : {}) });
+    }
     case "GET /refund-obligations":
       return ok({ items: DEBTS.filter((d) => q.get("orderId") === null || d.orderId === q.get("orderId")) });
     default:
@@ -1021,6 +1114,23 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
           relabel(r, "awaiting_pickup");
         }
         return ok(s, 202);
+      case "events": {
+        // Chỉ chặng của vận đơn này: đơn gửi lại lần hai không lẫn chặng của vận đơn cũ.
+        const all = r.timeline
+          .filter((t) => t.kind === "shipment" && obj(t.summary).shipmentCode === s.code)
+          .map((t) => ({
+            id: t.refId,
+            occurredAt: t.at,
+            recordedAt: t.at,
+            source: t.actorType === "carrier" ? "carrier_webhook" : "staff",
+            rawStatus: obj(t.summary).status,
+            status: obj(t.summary).status,
+            applied: true,
+          }));
+        const at = Number(q.get("cursor") ?? "0");
+        const end = at + Number(q.get("limit") ?? "50");
+        return ok({ items: all.slice(at, end), ...(end < all.length ? { nextCursor: String(end) } : {}) });
+      }
       case "return-request":
         return ok(Object.assign(s, { returnMessage: "to_message", returnReason: body.reason }));
       case "return-request/messaged":
@@ -1067,7 +1177,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       logStatus(r, r.label, "confirmed");
       return ok(relabel(r, "confirmed"));
     case "POST pending": {
-      const to = body.reason === undefined ? "new" : "awaiting_customer";
+      const to =
+        body.reason === "out_of_stock" ? "out_of_stock" : body.reason === undefined ? "new" : "awaiting_customer";
       log(r, { kind: "status", summary: { from: "new", to: "new", ...(to === "new" ? {} : { toPending: to }) } });
       return ok(relabel(r, to));
     }
@@ -1082,6 +1193,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       logStatus(r, "cancelled", "confirmed", { reason: "reopened" });
       const out = relabel(r, "confirmed", {
         cancelReason: undefined,
+        cancelKind: undefined,
         cancelledViaCarrier: undefined,
         currentShipmentId: undefined,
       });
@@ -1098,7 +1210,31 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       }
       logStatus(r, r.label, "cancelled", { reason });
       hold(r, -1);
-      return ok(relabel(r, "cancelled", { cancelReason: reason }));
+      return ok(
+        relabel(r, "cancelled", {
+          cancelReason: reason,
+          cancelKind: body.kind === "out_of_stock" ? body.kind : "customer",
+        }),
+      );
+    }
+    case "POST delete": {
+      const free = ["new", "draft", "awaiting_customer", "awaiting_discount_approval", "out_of_stock", "confirmed"];
+      const packed = ["packing", "packed"].includes(r.label) && r.shipment === undefined;
+      const dead = r.label === "cancelled" && (r.shipment?.trackingCode ?? "") === "";
+      if (!free.includes(r.label) && !packed && !dead) return err(422, "order_not_deletable");
+      if (r.label !== "cancelled") hold(r, -1);
+      ROWS.splice(i, 1);
+      DELETED.unshift({
+        id: nextId(0x52),
+        orderCode: o.code,
+        deletedAt: nowISO(),
+        deletedBy: HOANG,
+        customerName: obj(o.customer).fullName,
+        shipAddress: o.shipAddress,
+        label: r.label,
+        ...(r.label === "cancelled" ? { cancelKind: cancelKind(o) } : {}),
+      });
+      return { status: 204, body: undefined };
     }
     case "POST notes":
       log(r, { kind: "note", note: body.body });

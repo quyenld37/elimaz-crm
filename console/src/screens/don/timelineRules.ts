@@ -1,5 +1,5 @@
 // Lịch trình của đơn như Nhanh: mỗi mục của máy chủ → người thao tác, hành động, trạng thái trước → sau.
-import type { TimelineItem } from "../../api";
+import type { ShipmentEvent, TimelineItem } from "../../api";
 import { formatMoney } from "../../shared/khung";
 import { ignoredText, STATUS_TEXT as SHIP_TEXT } from "../shipping/shipmentRules";
 import {
@@ -88,20 +88,9 @@ export function historyRows(items: readonly TimelineItem[]): HistoryRow[] {
   const many = new Set(items.flatMap((t) => t.summary?.shipmentCode ?? [])).size > 1;
   const last = new Map<string, string>();
   const out: HistoryRow[] = [];
-  let status: string | undefined;
-  let taken = false;
   for (const t of [...items].reverse()) {
     const code = t.summary?.shipmentCode ?? "";
-    if (t.kind === "status") status = t.summary?.to ?? status;
-    // Lần đầu có người nhận đơn Mới: đó là lúc đơn sang "Đang xác nhận".
-    // shortcut: đơn tạo ra đã có nhân viên rồi mới đổi người cũng ghi như vậy, sửa khi máy chủ ghi riêng việc này.
-    const take = t.kind === "edit" && t.summary?.careBy !== undefined && status === "new" && !taken;
-    if (t.summary?.careBy !== undefined) taken = true;
-    const only = Object.keys(t.summary ?? {}).length === 1;
-    const said: Said | null =
-      take && only
-        ? { action: "Xác nhận", change: "Mới → Đang xác nhận", detail: null }
-        : rowOf(t, last.get(code), many);
+    const said = rowOf(t, last.get(code), many);
     // Tin đến muộn bị bỏ qua thì không phải trạng thái trước của tin sau.
     if (t.kind === "shipment" && t.summary?.status !== undefined && t.summary.ignoredReason === undefined) {
       last.set(code, t.summary.status);
@@ -110,4 +99,21 @@ export function historyRows(items: readonly TimelineItem[]): HistoryRow[] {
     out.push({ item: t, who: t.actor?.name ?? (t.actorType === "carrier" ? "HVC" : "Hệ thống"), ...said });
   }
   return out.reverse();
+}
+
+export interface JourneyStep {
+  key: string;
+  at: string;
+  text: string;
+}
+
+/** Các chặng hãng báo của một vận đơn, mới nhất trước; bỏ tin có ignoredReason và tin không có status. */
+export function journeySteps(events: readonly ShipmentEvent[]): JourneyStep[] {
+  return events
+    .flatMap((e) =>
+      e.status === undefined || e.ignoredReason !== undefined
+        ? []
+        : [{ key: e.id ?? `${e.occurredAt}-${e.status}`, at: e.occurredAt, text: SHIP_TEXT[e.status] }],
+    )
+    .sort((x, y) => y.at.localeCompare(x.at));
 }

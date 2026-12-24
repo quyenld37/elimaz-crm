@@ -31,6 +31,7 @@ import { OrderStatusBadge } from "./orderBits";
 import type { OrderColumnId } from "./orderColumns";
 import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
 import type { ListLine, OrderRow } from "./pendingApi";
+import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
 
 export interface RowProps {
@@ -53,8 +54,26 @@ export interface RowProps {
 export const menuOrder = (o: OrderRow): MenuOrder => ({
   label: o.label,
   cancelKind: cancelKindOf(o),
-  shipped: o.shipment !== undefined,
+  tracking: (o.shipment?.trackingCode ?? "") !== "",
+  backAtShop: o.shipment?.status === "returned",
+  isReturn: returnLinkOf(o).isReturn,
 });
+
+/** Dòng dưới mã đơn của đơn khách trả lại hàng: tên loại đơn và đường về đơn gốc. */
+function FromOrder({ o, p }: { o: OrderRow; p: RowProps }) {
+  const link = returnLinkOf(o);
+  if (!link.isReturn) return null;
+  return (
+    <div className="text-xs text-foreground-mid">
+      <div>Khách trả lại hàng</div>
+      {link.sourceId !== undefined && (
+        <Link to={p.linkTo(link.sourceId)} className="text-primary-strong hover:underline" onClick={stop}>
+          Từ đơn hàng <span className="tabular-nums">{link.sourceCode}</span>
+        </Link>
+      )}
+    </div>
+  );
+}
 
 const linesOf = (o: OrderRow): readonly (ListLine | undefined)[] =>
   o.lines === undefined || o.lines.length === 0 ? [undefined] : o.lines;
@@ -215,6 +234,7 @@ function Collect({ o, discount = true, paid: showPaid = true }: { o: OrderRow; d
 }
 
 function Parcel({ o }: { o: OrderRow }) {
+  if (returnLinkOf(o).isReturn) return <span className="text-foreground-mid">Tự vận chuyển</span>;
   if (o.shipment === undefined) return <span className="text-foreground-mid">Chưa gửi</span>;
   return (
     <div className="min-w-0">
@@ -283,6 +303,7 @@ function OrderCell({
           >
             {o.code}
           </Link>
+          <FromOrder o={o} p={p} />
           {!c.has("created") && (
             <div className="text-xs text-foreground-mid tabular-nums">{listTime(o.createdAt, p.today)}</div>
           )}
@@ -479,6 +500,7 @@ export function PhoneRow({ o, ...p }: RowProps & { o: OrderRow }) {
         </span>
         <Status o={o} p={p} className="-mr-1 shrink-0" />
       </div>
+      <FromOrder o={o} p={p} />
       <div>
         <div className="flex items-center gap-2">
           <span

@@ -62,7 +62,7 @@ Không mục nào bị bỏ.
 
 **Hiện gì:**
 - Tiêu đề, nút **Thêm mới ▾**: Thêm khách hàng, Nhập excel (khóa).
-- Tab có số đếm: Tất cả, Mua nhiều, Mua nhiều + sinh nhật trong tháng (khóa), Mua thường xuyên, Lâu chưa mua.
+- Tab có số đếm: Tất cả, Mua nhiều, Mua nhiều + sinh nhật trong tháng (khóa), Mua thường xuyên, Lâu chưa mua. Thêm tab Đã xóa (việc 11).
 - **Mỗi tab là một bộ lọc dựng sẵn, đúng như Nhanh (xem 24/12).** Mua nhiều = Số lần mua từ 4. Mua nhiều + sinh nhật trong tháng = Số lần mua từ 4 và sinh nhật trong tháng này. Mua thường xuyên = Số lần mua từ 4 và Chu kỳ mua hàng đến 60 ngày. Lâu chưa mua = Số lần mua từ 4, Chu kỳ mua hàng đến 60 ngày và Số ngày chưa mua từ 60. Một khách có thể nằm ở nhiều tab. Chú thích của Nhanh: Chu kỳ mua hàng = (ngày mua cuối − ngày mua đầu) / (tổng số đơn đã mua không tính đơn trả − 1); Thời gian chưa mua là số ngày từ lần mua cuối tới hiện tại; một ngày mua 2 hóa đơn thì Số lần mua hàng là 2, Số ngày mua hàng là 1. Đứng ở tab nào thì hàng lọc hiện thêm đúng các ô số của tab đó (Số lần mua từ – đến; Chu kỳ mua hàng từ – đến; Số ngày chưa mua từ – đến), sửa số rồi bấm Lọc được, như Nhanh.
 - Bộ lọc: ID, Mã thẻ (khóa), Khách hàng (tên, SĐT), Loại, Cấp độ, Nhóm (khóa); nút Thao tác ▾, nút Cột.
 - Bảng mặc định: ID, Khách hàng, Địa chỉ, SĐT, Tổng tiền, Lần mua, Ngày mua gần nhất, Số ngày chưa mua, menu. Bật thêm được: Ngày sinh, Chu kỳ mua (máy chủ phải tính số này cho tab Mua thường xuyên, việc 7). Có ổ khóa trong nút Cột: Loại, Email, Mã, Cấp độ, Nhóm, Điểm, Số ngày mua hàng, SL, Mô tả.
@@ -83,7 +83,7 @@ Không mục nào bị bỏ.
 
 **Hiện gì:**
 - Đầu popup: tên, SĐT, nút **Tạo đơn**, nút Sửa, Thao tác ▾.
-- Tab **Thông tin:** Tổng tiền tích lũy, Tổng số hóa đơn, Ngày mua cuối, và tỷ lệ nhận, hoàn (chủ shop chốt 20/12, Nhanh không có); SĐT, Email, Ngày sinh; các địa chỉ, có đánh dấu mặc định; Ghi chú: danh sách và ô viết thêm.
+- Tab **Thông tin:** Tổng tiền tích lũy, Tổng số hóa đơn, Ngày mua cuối, và tỷ lệ nhận, hoàn (chủ shop chốt 20/12, Nhanh không có); SĐT, Email (khóa, vì ô Email ở form đang khóa, việc 3), Ngày sinh; các địa chỉ, có đánh dấu mặc định; Ghi chú: danh sách và ô viết thêm.
 - Tab **Lịch sử mua hàng:** **làm theo Nhanh** (chủ shop 23/12 tối: nghiệp vụ giống Nhanh). Bản trước ghi "các đơn của khách kèm trạng thái"; trên Nhanh tab này là danh sách **hóa đơn** (lọc Thời gian, Loại, Kiểu; cột ID và ngày, Loại, Khách hàng, Sản phẩm, Giá, SL, Chiết khấu, Tiền TĐ, Tổng tiền, Ghi chú), tức chỉ có hàng đã giao xong và hàng trả; khách có một đơn đang chuyển thì tab trống và các số tổng cũng trống (mới xem một khách, `docs/luong-nhanh/khach-hang.md`). Vậy tab này và các số Tổng tiền, Tổng số hóa đơn chỉ tính đơn Thành công và hàng trả. Đơn đang xử lý của khách vẫn xem được qua menu SĐT → Lọc đơn của khách.
 - Lịch sử chăm sóc, Bảo hành, Lịch sử sửa: khóa.
 
@@ -93,7 +93,7 @@ Không mục nào bị bỏ.
 
 **Khi lỗi:** khách đã được gộp vào người khác → mở thẳng khách gốc. Phần đơn tải lỗi thì phần thông tin vẫn xem được, có nút Thử lại riêng.
 
-**API và cách kiểm:** `getCustomer`, `getCustomerDeliveryStats`, `getCustomerTimeline`, `addCustomerNote`, `listOrders`. Kiểm: khách 0 đơn, 200 đơn, 5 địa chỉ, tỷ lệ hoàn cao, ghi chú dài.
+**API và cách kiểm:** `getCustomer`, `getCustomerDeliveryStats`, `getCustomerTimeline`, `addCustomerNote`, `listOrders`. Tab Lịch sử mua hàng: các API này chỉ trả theo đơn, không theo dòng hàng và không gồm phiếu trả; thiếu API, xem việc 7. Kiểm: khách 0 đơn, 200 đơn, 5 địa chỉ, tỷ lệ hoàn cao, ghi chú dài.
 
 ## Việc 3. Thêm khách, sửa khách
 
@@ -140,9 +140,13 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 ## Việc 7. Nối API thật
 
 - `listCustomers`: thêm địa chỉ mặc định và ngày sinh cho danh sách.
-- `listOrders` lọc đúng theo một khách: kiểm lại lúc nối; hiện ô tìm chung nhận SĐT, tên, mã đơn.
-- Số đếm của bốn tab lấy từ `countCustomers`. **Máy chủ đang chia nhóm khác Nhanh** (`queries/customer/segments.sql`: mỗi khách chỉ thuộc một nhóm; "Mua nhiều" theo tiền đã chi; "Lâu chưa mua" theo ngày của đơn cuối). Phải đổi cho giống Nhanh: lọc theo số lần mua, chu kỳ mua hàng, số ngày chưa mua, một khách vào được nhiều tab. Việc máy chủ, kèm test.
-- **Lịch sử mua hàng và các số Tổng tiền, Tổng số hóa đơn** (việc 2): chỉ tính đơn Thành công và đơn trả, như Nhanh. Kiểm máy chủ đang tính trên đơn nào; lệch thì sửa cho khớp.
+- `listOrders` lọc theo một khách: đã có tham số `customerId`, dùng luôn.
+- Số đếm của bốn tab lấy từ `countCustomers`. **Máy chủ đang chia nhóm khác Nhanh** (`queries/customer/segments.sql`: mỗi khách chỉ thuộc một nhóm; "Mua nhiều" theo tiền đã chi; "Lâu chưa mua" theo ngày của đơn cuối). Phải đổi cho giống Nhanh: lọc theo số lần mua, chu kỳ mua hàng, số ngày chưa mua, một khách vào được nhiều tab. Việc máy chủ, kèm test. Gồm (rà 24/12):
+  - **Ngày mua đầu:** Chu kỳ mua hàng cần ngày mua đầu; bảng khách mới có ngày của đơn cuối (`last_order_at`). Thêm cột bằng migration mới; vùng database: test trước, reviewer ĐẠT.
+  - **Tab đi cùng ô tìm:** `listCustomers` đang từ chối khi gửi `segment` cùng `q` (400). Phải cho gõ tìm và sửa các ô số ngay trong tab, như việc 1.
+  - **Đổi hợp đồng `CustomerCounts`:** đang ghi "mỗi khách thuộc đúng một nhóm, cộng các nhóm bằng total". Đổi thành số đếm riêng từng tab, một khách được đếm ở nhiều tab.
+  - **Số lần mua = số đơn Thành công** (`delivered_count`), không phải `order_count` (mọi đơn trừ nháp, đã hủy).
+- **Lịch sử mua hàng và các số Tổng tiền, Tổng số hóa đơn** (việc 2): chỉ tính đơn Thành công và đơn trả, như Nhanh. Kiểm máy chủ đang tính trên đơn nào; lệch thì sửa cho khớp. **Thiếu API:** tab cần danh sách theo dòng hàng (ID và ngày, Loại, Sản phẩm, Giá, SL, Chiết khấu, Tổng tiền) của một khách, gồm cả phiếu trả, lọc Thời gian, Loại, Kiểu; `listOrders` và `getCustomerTimeline` chỉ trả theo đơn. Thêm API này, kèm test.
 - Dữ liệu khách là dữ liệu riêng tư: không vào log, không vào đường link. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
 
 ---
@@ -183,7 +187,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 ## Việc 11. Xóa khách, Đã xóa (làm, chủ shop 24/12)
 
-**Mở từ đâu:** menu dòng → Xóa. **Hiện gì:** hộp hỏi lại; tab Đã xóa có nút Khôi phục.
+**Mở từ đâu:** menu dòng → Xóa. **Hiện gì:** hộp hỏi lại; tab Đã xóa (trong hàng tab ở việc 1) có nút Khôi phục.
 
 **Bấm từng bước:** Xóa → khách vào Đã xóa, đơn cũ còn nguyên, SĐT được dùng lại cho khách mới. Khôi phục trong 30 ngày.
 

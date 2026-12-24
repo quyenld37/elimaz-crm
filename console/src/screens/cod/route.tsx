@@ -1,8 +1,9 @@
 // Màn Đối soát COD (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M3 Task 137
 //; nhóm menu "Tiền". Đường dẫn theo Interfaces của kế hoạch.
-import { DangLamLai } from "../../shell/DangLamLai";
+import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
+// Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [
   {
     path: "/cod/statements",
@@ -11,7 +12,8 @@ export const screens: readonly ScreenRoute[] = [
     permission: "cash.cod.read",
     also: ["/cod/statements/:id"],
     order: 10,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
   {
     path: "/cod/discrepancies",
@@ -19,7 +21,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Tiền",
     permission: "cash.cod.read",
     order: 20,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
   {
     path: "/cod/overdue",
@@ -27,7 +30,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Tiền",
     permission: "cash.cod.read",
     order: 30,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
   // Trang ẩn: một bảng kê, order lớn để /cod/statements khớp trước.
   {
@@ -37,6 +41,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "cash.cod.read",
     hidden: true,
     order: 900,
-    element: <DangLamLai />,
+    element: <Navigate to="/don" replace />,
   },
 ];

@@ -83,6 +83,7 @@ import {
   type AddressField,
   type Discount,
   type EditLine,
+  type FormDraft,
 } from "./formRules";
 import { chipText } from "./labels";
 import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
@@ -96,14 +97,18 @@ import { reopenError } from "./ReopenOrder";
 import { useStaff } from "./useStaff";
 
 /** Trạng thái chọn được khi lưu; "keep": giữ trạng thái đang có của đơn. */
-type Target = "keep" | "confirmed" | "new" | "awaiting_customer";
+type Target = "keep" | "confirmed" | "new" | "awaiting_customer" | "out_of_stock";
+
+/** Trạng thái của Nhanh có trong ô chọn khi thêm đơn nhưng nhân viên không tự đặt được. */
+const LOCKED_TARGETS = ["Hệ thống hủy", "Thất bại"];
 
 /** Đơn đang ở trạng thái nào thì lưu sang được trạng thái nào. */
 function targetsOf(o: Order | undefined): readonly { key: Target; text: string; hue: Hue }[] {
   const confirmed = { key: "confirmed" as const, text: "Đã xác nhận", hue: ORDER_HUE.confirmed };
   const fresh = { key: "new" as const, text: "Mới", hue: ORDER_HUE.new };
-  const wait = { key: "awaiting_customer" as const, text: "Chờ khách xác nhận", hue: ORDER_HUE.awaiting_customer };
-  if (o === undefined) return [confirmed, fresh, wait];
+  const wait = { key: "awaiting_customer" as const, text: "Chờ xác nhận", hue: ORDER_HUE.awaiting_customer };
+  const out = { key: "out_of_stock" as const, text: "Hết hàng", hue: ORDER_HUE.out_of_stock };
+  if (o === undefined) return [confirmed, fresh, wait, out];
   const keep = { key: "keep" as const, text: chipText({ ...o, label: o.label ?? "new" }), hue: orderHue(o) };
   switch (o.label) {
     case "new":
@@ -143,6 +148,7 @@ const asDiscount = (n: number | undefined): Discount =>
 export function OrderForm({
   order: live,
   customerId,
+  draft,
   onDirty,
   onSaved,
   onReload,
@@ -151,6 +157,8 @@ export function OrderForm({
   order?: Order;
   /** Đơn mới cho khách có sẵn. */
   customerId?: string | undefined;
+  /** Đơn mới copy từ một đơn có sẵn. */
+  draft?: FormDraft | undefined;
   onDirty: (v: boolean) => void;
   /** print: nhân viên bấm Lưu và in. */
   onSaved: (o: Order, print: boolean) => void;
@@ -168,28 +176,34 @@ export function OrderForm({
   const [customer, setCustomer] = useState<PickedCustomer>(
     order !== undefined
       ? { kind: "existing", id: order.customerId }
-      : customerId === undefined
-        ? { kind: "new" }
-        : { kind: "existing", id: customerId },
+      : draft !== undefined
+        ? { kind: "existing", id: draft.customerId }
+        : customerId === undefined
+          ? { kind: "new" }
+          : { kind: "existing", id: customerId },
   );
-  const [address, setAddress] = useState<AddressInput>(() => addressOf(order?.shipAddress));
-  const [lines, setLines] = useState<readonly EditLine[]>(() =>
-    (order?.items ?? []).map((it, i) => ({
-      key: i,
-      itemId: it.id,
-      variantId: it.variantId,
-      sku: it.sku,
-      name: it.name,
-      thumb: thumbSrc(it.thumbnail),
-      price: it.unitPrice,
-      base: it.unitPrice,
-      priceText: moneyInput(it.unitPrice),
-      qty: String(it.qty),
-      discount: asDiscount(it.lineDiscount),
-    })),
+  const [address, setAddress] = useState<AddressInput>(() => draft?.address ?? addressOf(order?.shipAddress));
+  const [lines, setLines] = useState<readonly EditLine[]>(
+    () =>
+      draft?.lines ??
+      (order?.items ?? []).map((it, i) => ({
+        key: i,
+        itemId: it.id,
+        variantId: it.variantId,
+        sku: it.sku,
+        name: it.name,
+        thumb: thumbSrc(it.thumbnail),
+        price: it.unitPrice,
+        base: it.unitPrice,
+        priceText: moneyInput(it.unitPrice),
+        qty: String(it.qty),
+        discount: asDiscount(it.lineDiscount),
+      })),
   );
   const nextKey = useRef(1_000);
-  const [orderDiscount, setOrderDiscount] = useState<Discount>(() => asDiscount(order?.orderDiscount));
+  const [orderDiscount, setOrderDiscount] = useState<Discount>(
+    () => draft?.orderDiscount ?? asDiscount(order?.orderDiscount),
+  );
   const [couponText, setCouponText] = useState(order?.couponCode ?? "");
   const [coupon, setCoupon] = useState(order?.couponCode ?? "");
   const [typedFee, setTypedFee] = useState(moneyInput(order?.shippingFee ?? 30_000));
@@ -198,10 +212,10 @@ export function OrderForm({
   const [follow, setFollow] = useState(false);
   const waitFee = follow && carrierFee === null;
   const shipFee = follow && carrierFee !== null ? moneyInput(carrierFee) : typedFee;
-  const [sourceId, setSourceId] = useState(order?.trafficSourceId ?? "");
-  const [careBy, setCareBy] = useState(order?.careBy?.id ?? "");
-  const [printNote, setPrintNote] = useState(order?.carrierNote ?? "");
-  const [staffNote, setStaffNote] = useState("");
+  const [sourceId, setSourceId] = useState(draft?.trafficSourceId ?? order?.trafficSourceId ?? "");
+  const [careBy, setCareBy] = useState(draft?.careBy ?? order?.careBy?.id ?? "");
+  const [printNote, setPrintNote] = useState(draft?.carrierNote ?? order?.carrierNote ?? "");
+  const [staffNote, setStaffNote] = useState(draft?.staffNote ?? "");
   const [parcel, setParcel] = useState<ParcelDraft>(() => (order === undefined ? EMPTY_PARCEL : parcelOf(order.id)));
   const targets = targetsOf(order);
   const [target, setTarget] = useState<Target>(targets[0]?.key ?? "keep");
@@ -222,7 +236,8 @@ export function OrderForm({
     enabled: pickedId !== "",
     queryFn: () => unwrap(getCustomer({ path: { id: pickedId } })),
   });
-  const filledFor = useRef(order === undefined ? "" : order.customerId);
+  // Đơn copy đã có sẵn địa chỉ của đơn gốc: không điền đè bằng địa chỉ mặc định của khách.
+  const filledFor = useRef(order?.customerId ?? draft?.customerId ?? "");
   useEffect(() => {
     const c = profile.data;
     if (c?.id !== pickedId || filledFor.current === c.id) return;
@@ -282,10 +297,13 @@ export function OrderForm({
           ? couponReasonText(couponCheck.data.reason)
           : null;
   const money = formMoney(known, orderDiscount, couponDiscount, shipFee);
+  // Nhân viên thêm đơn mới thì bắt nhập đủ địa chỉ ở mọi trạng thái (plan việc 3); sửa đơn có sẵn giữ luật cũ.
   const full =
+    order === undefined ||
     target === "confirmed" ||
-    (target === "keep" && order?.shipAddress?.line !== undefined && order.shipAddress.line !== "");
+    (target === "keep" && order.shipAddress?.line !== undefined && order.shipAddress.line !== "");
   const errors = addressErrors(address, full);
+  if (order === undefined && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
   const badSize = sizeOf(parcel) === null;
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
   const blocked =
@@ -395,12 +413,16 @@ export function OrderForm({
       const r = await act.run({ kind: "confirm", id: saved.id, version: saved.version ?? 0 });
       if (r.ok) saved = r.data;
       else problems.push(`Chưa xác nhận được: ${errorMessage(r.error)}`);
-    } else if (target === "awaiting_customer" || (target === "new" && order !== undefined)) {
+    } else if (
+      target === "awaiting_customer" ||
+      target === "out_of_stock" ||
+      (target === "new" && order !== undefined)
+    ) {
       const r = await act.run({
         kind: "pending",
         id: saved.id,
         version: saved.version ?? 0,
-        ...(target === "awaiting_customer" ? { reason: "awaiting_customer" as const } : {}),
+        ...(target === "new" ? {} : { reason: target }),
       });
       if (r.ok) saved = r.data;
       else problems.push(`Chưa đổi được trạng thái: ${errorMessage(r.error)}`);
@@ -679,6 +701,14 @@ export function OrderForm({
                     <StatusBadge hue={t.hue}>{t.text}</StatusBadge>
                   </SelectItem>
                 ))}
+                {order === undefined &&
+                  LOCKED_TARGETS.map((t) => (
+                    <SelectItem key={t} value={t} disabled className="py-2">
+                      <span className="flex items-center gap-2">
+                        {t} <Lock aria-label="Đang khóa" className="size-3.5" />
+                      </span>
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>
@@ -1426,10 +1456,13 @@ const LOCKED_TABS = ["Xuất hóa đơn", "Quà tặng"];
 /** Hộp Thêm mới. */
 export function NewOrder({
   customerId,
+  draft,
   onClose,
   onSaved,
 }: {
   customerId: string | undefined;
+  /** Đơn copy từ một đơn có sẵn. */
+  draft?: FormDraft | undefined;
   onClose: () => void;
   onSaved: (o: Order, print: boolean) => void;
 }) {
@@ -1452,7 +1485,7 @@ export function NewOrder({
           <X />
         </Button>
       </div>
-      <OrderForm customerId={customerId} onDirty={leave.setDirty} onSaved={onSaved} />
+      <OrderForm customerId={customerId} draft={draft} onDirty={leave.setDirty} onSaved={onSaved} />
       {leave.ask}
     </FullDialog>
   );

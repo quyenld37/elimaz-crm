@@ -5,8 +5,6 @@ import type { OrderRow } from "./pendingApi";
 
 export const EMPTY_HINT: Partial<Readonly<Record<OrderLabel, string>>> = {
   cancel_requested: "Đơn đã gửi hãng mà bị hủy sẽ nằm ở đây cho tới khi hãng xác nhận.",
-  awaiting_discount_approval: "Đơn giảm tay vượt mức của shop sẽ nằm ở đây chờ Chủ hoặc Quản lý duyệt.",
-  draft: "Đơn nháp giữ hàng tới khi hết hạn rồi tự hủy.",
 };
 
 /** "Nhận d/n": d giao xong, n giao xong + hoàn; khách chưa có đơn kết thúc thì không có. */

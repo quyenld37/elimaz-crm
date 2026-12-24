@@ -2,9 +2,9 @@
 // Mục và màn con theo quyền (src/app/menu.ts); màn con hiện dưới mục đang mở.
 import { useCallback, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Link, useLocation } from "react-router";
-import { Menu, PanelLeft } from "lucide-react";
+import { ChevronDown, Lock, Menu, PanelLeft } from "lucide-react";
 import type { Grant } from "../api";
-import { buildMenu, isSettingsPath, menuItemFor, type MenuItem, type MenuKey } from "../app/menu";
+import { buildMenu, isSettingsPath, menuItemFor, type LockedGroup, type MenuItem, type MenuKey } from "../app/menu";
 import { currentScreen, isCurrent, type Screen } from "../app/nav";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TEXT_LATER } from "../shared/khung";
 import { cn } from "cn";
 import { MENU_ICON } from "./icons";
 import { NavCountSink } from "./NavCount";
@@ -143,6 +144,11 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
                 </SidebarGroupContent>
               </SidebarGroup>
             ))}
+            {items.some((i) => i.locked.length > 0) && (
+              <p className="flex items-center gap-1.5 px-4 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+                <Lock aria-hidden className="size-3.5 shrink-0" /> {TEXT_LATER}
+              </p>
+            )}
           </SidebarContent>
           <User grants={grants} email={email} userId={userId} />
         </Sidebar>
@@ -153,7 +159,9 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
         <PhoneTabs
           tabs={TABS.flatMap((t) => {
             const item = items.find((i) => i.key === t.key);
-            return item === undefined ? [] : [{ item, label: t.label, active: isActive(item), count: countOf(item) }];
+            return item === undefined || item.path === null
+              ? []
+              : [{ item, to: item.path, label: t.label, active: isActive(item), count: countOf(item) }];
           })}
         />
       </SidebarProvider>
@@ -222,21 +230,42 @@ function MainItem({
   const close = () => {
     setOpenMobile(false);
   };
-  const expanded = active && item.key !== "settings" && item.children.length > 1;
+  // Mục chỉ có dòng khóa (chưa có màn nào): bấm để mở, đóng danh sách khóa, không đi đâu.
+  const [open, setOpen] = useState(false);
+  const sub = item.key !== "settings" && (item.children.length > 1 || item.locked.length > 0);
+  const expanded = sub && (item.path === null ? open : active);
+  const body = (
+    <>
+      <Icon />
+      <span className="flex-1">{item.label}</span>
+      <CountChip c={count} className="group-data-[collapsible=icon]:hidden" />
+    </>
+  );
+  const box = "h-9 gap-2.5 px-2.5 font-medium data-active:font-semibold";
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        asChild
-        isActive={active}
-        tooltip={item.label}
-        className="h-9 gap-2.5 px-2.5 font-medium data-active:font-semibold"
-      >
-        <Link to={item.path} onClick={close} aria-current={active && !expanded ? "page" : undefined}>
-          <Icon />
-          <span className="flex-1">{item.label}</span>
-          <CountChip c={count} className="group-data-[collapsible=icon]:hidden" />
-        </Link>
-      </SidebarMenuButton>
+      {item.path === null ? (
+        <SidebarMenuButton
+          tooltip={item.label}
+          className={box}
+          aria-expanded={open}
+          onClick={() => {
+            setOpen((v) => !v);
+          }}
+        >
+          {body}
+          <ChevronDown
+            aria-hidden
+            className={cn("text-muted-foreground group-data-[collapsible=icon]:hidden", open && "rotate-180")}
+          />
+        </SidebarMenuButton>
+      ) : (
+        <SidebarMenuButton asChild isActive={active} tooltip={item.label} className={box}>
+          <Link to={item.path} onClick={close} aria-current={active && !expanded ? "page" : undefined}>
+            {body}
+          </Link>
+        </SidebarMenuButton>
+      )}
       {expanded && (
         <SidebarMenuSub className="my-1">
           {item.children.map((c) => (
@@ -249,9 +278,31 @@ function MainItem({
               </SidebarMenuSubButton>
             </SidebarMenuSubItem>
           ))}
+          {item.locked.map((g, i) => (
+            <LockedRows key={g.title ?? String(i)} group={g} />
+          ))}
         </SidebarMenuSub>
       )}
     </SidebarMenuItem>
+  );
+}
+
+/** Dòng khóa dưới một mục menu: chữ mờ, ổ khóa, không bấm được. */
+function LockedRows({ group }: { group: LockedGroup }) {
+  return (
+    <>
+      {group.title !== undefined && (
+        <li className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{group.title}</li>
+      )}
+      {group.items.map((t) => (
+        <SidebarMenuSubItem key={t}>
+          <span aria-disabled="true" className="flex h-8 items-center gap-2 px-2 text-sm text-muted-foreground/70">
+            <span className="flex-1 truncate">{t}</span>
+            <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
+          </span>
+        </SidebarMenuSubItem>
+      ))}
+    </>
   );
 }
 
@@ -278,7 +329,11 @@ function User({ grants, email, userId }: { grants: readonly Grant[]; email: stri
   );
 }
 
-function PhoneTabs({ tabs }: { tabs: readonly { item: MenuItem; label: string; active: boolean; count: Count }[] }) {
+function PhoneTabs({
+  tabs,
+}: {
+  tabs: readonly { item: MenuItem; to: string; label: string; active: boolean; count: Count }[];
+}) {
   const { setOpenMobile } = useSidebar();
   const box = "relative h-14 flex-1 flex-col gap-1 rounded-none px-0 text-xs font-medium text-muted-foreground";
   return (
@@ -286,11 +341,11 @@ function PhoneTabs({ tabs }: { tabs: readonly { item: MenuItem; label: string; a
       aria-label="Mục chính"
       className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {tabs.map(({ item, label, active, count }) => {
+      {tabs.map(({ item, to, label, active, count }) => {
         const Icon = MENU_ICON[item.key];
         return (
           <Button key={item.key} asChild variant="ghost" className={cn(box, active && "text-primary-strong")}>
-            <Link to={item.path} aria-current={active ? "page" : undefined}>
+            <Link to={to} aria-current={active ? "page" : undefined}>
               <Icon className="size-5" />
               {label}
               <CountChip c={count} className="absolute top-1 left-1/2 ml-1.5 h-4 min-w-4 px-1" />

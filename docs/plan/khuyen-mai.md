@@ -39,7 +39,17 @@ Làm (chủ shop đồng ý 23/12):
 
 **Hiện gì:**
 - Nút **Thêm mới ▾**: Thêm Coupon; Thêm Voucher (khóa).
-- Tab: Tất cả, Đang khuyến mại, Sắp khuyến mại, Chưa kích hoạt, Ngừng khuyến mại.
+- Tab: Tất cả, Đang khuyến mại, Sắp khuyến mại, Chưa kích hoạt, Ngừng khuyến mại. Khớp với `state` của máy chủ (`listCoupons`, `countCoupons`; rà 24/12):
+
+  | Tab | `state` của máy chủ |
+  |---|---|
+  | Tất cả | không gửi `state` |
+  | Đang khuyến mại | `running` (gồm cả `nearly_used_up`, là nhãn vàng "sắp hết lượt") |
+  | Sắp khuyến mại | `upcoming` |
+  | Chưa kích hoạt | chưa khớp: máy chủ có `disabled` (mã bị tắt) và `ended` (hết hạn hoặc hết lượt), chưa rõ cái nào |
+  | Ngừng khuyến mại | chưa khớp, như dòng trên |
+
+  Hai tab chưa khớp: xem mục Rà 24/12 ở cuối tệp.
 - Bộ lọc như Nhanh: Kho hàng (khóa), ID, Ngày thực hiện, Tên, Sản phẩm (khóa). Bảng: Chương trình (tên, mã hoặc tiền tố), Sản phẩm/Mô tả máy tự viết ("Giảm 10%, tối đa 50.000đ, đơn từ 300.000đ"), Thời hạn, Số coupon, Số lần đã sử dụng, Đã tặng, Giá trị, Giá trị tối đa, Độ dài, Tiền tố, Trạng thái, menu. Khóa trong nút Cột: Ảnh, Hậu tố, Người tạo.
 - Mã sắp hết lượt có nhãn vàng.
 
@@ -49,7 +59,7 @@ Làm (chủ shop đồng ý 23/12):
 
 **Khi lỗi:** như quy ước chung.
 
-**API và cách kiểm:** `listCoupons`, `countCoupons`, `listCouponBatches`. Máy chủ để mã dùng chung và đợt mã hàng loạt ở hai danh sách; cần gộp lại để ra một bảng như Nhanh (việc 5). Kiểm: mã hết hạn hôm nay, mã không giới hạn lượt, đợt 1.000 mã.
+**API và cách kiểm:** `listCoupons`, `countCoupons`, `listCouponBatches`; Xóa mã lẻ: `deleteCoupon` (máy chủ từ chối khi mã đã dùng hoặc đã trao); Ngừng mã lẻ: `updateCoupon` đổi trạng thái. Sửa, Ngừng, Xóa một đợt mã: máy chủ chưa có (việc 5). Máy chủ để mã dùng chung và đợt mã hàng loạt ở hai danh sách; cần gộp lại để ra một bảng như Nhanh (việc 5). Kiểm: mã hết hạn hôm nay, mã không giới hạn lượt, đợt 1.000 mã.
 
 ## Việc 2. Thêm, sửa coupon
 
@@ -81,7 +91,7 @@ Bên phải là câu tóm tắt đổi theo ô đang gõ: "Đơn 500.000đ đư�
 
 **Khi lỗi:** như quy ước chung.
 
-**API và cách kiểm:** `getCoupon`, `getCouponBatch`, `listCouponRedemptions`. Màn Danh sách coupon của Nhanh đã xem tối 23/12: lọc Ngày thực hiện, Mã, Trạng thái (Mới, Đã sử dụng, Đã bị hủy, Đã tặng); cột Chương trình, Mã, Giá trị, Giá trị tối đa, Số lần có thể dùng, Số lần đã sử dụng, Số lần đã tặng, Trạng thái; nút Thêm mới, Xuất dữ liệu (khóa), Đổi các coupon sang trạng thái đã tặng. Bảng các mã trong đợt làm theo đúng các cột và bốn trạng thái này. Kiểm: đợt 1.000 mã, đơn đã hủy.
+**API và cách kiểm:** `getCoupon`, `getCouponBatch`, `listCouponRedemptions`. Màn Danh sách coupon của Nhanh đã xem tối 23/12: lọc Ngày thực hiện, Mã, Trạng thái (Mới, Đã sử dụng, Đã bị hủy, Đã tặng); cột Chương trình, Mã, Giá trị, Giá trị tối đa, Số lần có thể dùng, Số lần đã sử dụng, Số lần đã tặng, Trạng thái; nút Thêm mới, Xuất dữ liệu (khóa), Đổi các coupon sang trạng thái đã tặng. Bảng các mã trong đợt làm theo đúng các cột và bốn trạng thái này. Nút "Đổi sang đã tặng" và trạng thái "Đã bị hủy": máy chủ chưa có cho nhân viên (việc 5), làm hay khóa thì chờ quyết (mục Rà 24/12 ở cuối tệp). Kiểm: đợt 1.000 mã, đơn đã hủy.
 
 ## Việc 4. Menu Khuyến mãi, tự kiểm
 
@@ -90,7 +100,14 @@ Tự kiểm ở 1512, 768, 375: tạo mã → lên đơn có mã đó → số l
 
 ## Việc 5. Nối API thật
 
-Gộp mã lẻ và đợt mã thành một danh sách. Kiểm lại ba con số: đã dùng, còn lại, doanh số. Vùng tiền: test trước, `reviewer` ĐẠT rồi mới commit.
+Vùng tiền: test trước, `reviewer` ĐẠT rồi mới commit. Việc máy chủ còn thiếu (rà 24/12, đối chiếu `openapi/openapi.yaml`):
+
+- **Gộp mã lẻ và đợt mã thành một danh sách**, có đếm và phân trang chung, để ra một bảng như Nhanh (việc 1).
+- **Số lần sử dụng của mã trong đợt:** mẫu của đợt (`CouponTemplate`) chưa có số lượt dùng mỗi mã (`maxUses`); form (việc 2) có ô Số lần sử dụng* dùng chung cho cả ba cách tạo mã.
+- **Sửa, Ngừng, Xóa một đợt mã:** chưa có API (chỉ có `createCouponBatch`, `getCouponBatch`, `listCouponBatches`). Mã lẻ thì đã có `updateCoupon`, `deleteCoupon`.
+- **Trạng thái của từng mã trong đợt** (việc 3: Mới, Đã sử dụng, Đã bị hủy, Đã tặng): máy chủ chỉ có `active`, `disabled`, kèm lúc trao (`givenAt`) và số lượt đã dùng. "Đã bị hủy" và nút "Đổi sang đã tặng" chưa có cho nhân viên (đánh dấu đã trao hiện chỉ website gọi được, chỉ cho lô của website): **chờ quyết**.
+- **Tab Chưa kích hoạt, Ngừng khuyến mại:** khớp với `state` nào của máy chủ (việc 1): **chờ quyết**.
+- Kiểm lại ba con số: đã dùng, còn lại, doanh số.
 
 ---
 
@@ -141,3 +158,16 @@ Chiết khấu nhiều điều kiện, Bảng giá, Tích điểm, Đổi điể
 | Luồng chính của Khuyến mãi gồm những gì | **Chủ shop 23/12:** tạo coupon, áp dụng được coupon đó; phần phụ khóa hết |
 | Tên: menu Nhanh ghi "Khuyến mại", danh sách menu chốt 20/12 ghi "Khuyến mãi" | Theo bản 20/12: Khuyến mãi; chữ bên trong màn theo Nhanh |
 | Mã đang chạy trên Nhanh có cần mang sang CRM không | Không mang: chủ shop 23/12 không chuyển dữ liệu Nhanh sang, và 5 mã đang có trên Nhanh đều là mã thử hoặc do website tạo |
+
+## Rà 24/12: đã chốt và còn chờ
+
+Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
+
+**Đã chốt:**
+- **Nút "Đổi các coupon sang trạng thái đã tặng":** khóa (luật: phần phụ của Khuyến mãi khóa).
+- **Trạng thái "Đã bị hủy" của một mã trong đợt:** ô lọc hiện đủ lựa chọn như Nhanh; nút hủy từng mã khóa (luật).
+
+**Xem lại Nhanh ở bước 2 của module (chỉ xem), không cần chủ shop:**
+- Tab "Chưa kích hoạt" và "Ngừng khuyến mại" gồm những chương trình nào. Tạm khi dựng dữ liệu giả: Chưa kích hoạt là mã đang tắt (`disabled`), Ngừng khuyến mại là mã hết hạn hoặc hết lượt (`ended`).
+
+**Còn chờ chủ shop:** không.

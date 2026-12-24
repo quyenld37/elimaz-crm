@@ -2,7 +2,7 @@
 // (form sửa), In & đóng gói, Gửi vận chuyển, Lịch trình. Lệnh ghi gửi version đã đọc; đơn vừa bị người khác đổi thì đọc
 // lại bản mới và báo, không ghi đè.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,6 @@ import { addOrderNote, type Order, type OrderItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -53,7 +52,10 @@ import { OrderShipment } from "./OrderShipment";
 import { PackTab } from "./PackTab";
 import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
-import { historyRows, type HistoryRow } from "./timelineRules";
+import { historyRows } from "./timelineRules";
+import { Journey } from "./Journey";
+import { returnLinkOf } from "./returnRules";
+import { Steps } from "./Steps";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
@@ -164,16 +166,32 @@ function TopBar({
   );
 }
 
+function GoOrder({ id, code, onGo }: { id: string; code: string; onGo: (id: string) => void }) {
+  return (
+    <Button
+      variant="link"
+      className="h-auto p-0 font-semibold tabular-nums"
+      onClick={() => {
+        onGo(id);
+      }}
+    >
+      {code}
+    </Button>
+  );
+}
+
 /** Đơn đầy đủ nhìn từ menu trạng thái. */
-const menuOf = (o: Order): MenuOrder => ({
+const menuOf = (o: Order, shipment: { trackingCode?: string; status?: string } | undefined): MenuOrder => ({
   label: o.label ?? "new",
   cancelKind: cancelKindOf(o),
-  shipped: o.currentShipmentId !== undefined || o.cancelledViaCarrier === true,
+  // Vận đơn chưa tải xong thì coi như còn mã: không để lộ Xóa, Sửa ở đơn đã gửi hãng.
+  tracking: shipment === undefined ? o.currentShipmentId !== undefined : (shipment.trackingCode ?? "") !== "",
+  backAtShop: shipment?.status === "returned",
+  isReturn: returnLinkOf(o).isReturn,
 });
 
-const PRIMARY: readonly ActKey[] = ["approve", "confirm", "ship", "receive"];
+const PRIMARY: readonly ActKey[] = ["confirm", "ship", "receive"];
 const PRIMARY_TEXT: Partial<Readonly<Record<ActKey, string>>> = { ship: "Gửi hãng vận chuyển" };
-const WAITING: readonly (Order["label"] | undefined)[] = ["awaiting_discount_approval"];
 
 function View({
   o,
@@ -183,20 +201,23 @@ function View({
 }: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
   const { can } = usePerms();
   const shipment = useCurrentShipment(o.currentShipmentId).data;
-  const menu = menuOf(o);
+  const menu = menuOf(o, shipment);
   const items = orderMenu(menu, can);
   const has = (act: ActKey) => items.some((m) => m.act === act);
+  // Đơn khách trả lại hàng chỉ có tab Thông tin (plan 7d).
+  const link = returnLinkOf(o);
+  const full = !link.isReturn;
   const tabs = [
     { key: "tin", text: "Thông tin", on: true },
     { key: "sua", text: "Xác nhận", on: has("edit") },
-    { key: "in", text: "In & đóng gói", on: true },
+    { key: "in", text: "In & đóng gói", on: full },
     // Gửi xong vẫn đứng ở tab này để thấy mã vận đơn và in ngay.
     {
       key: "gui",
       text: "Gửi vận chuyển",
-      on: has("ship") || WAITING.includes(o.label) || (p.tab === "gui" && menu.shipped),
+      on: has("ship") || (p.tab === "gui" && o.currentShipmentId !== undefined),
     },
-    { key: "lich", text: "Lịch trình", on: true },
+    { key: "lich", text: "Lịch trình", on: full },
   ] as const;
   const tab: DetailTab = tabs.find((t) => t.key === p.tab && t.on)?.key ?? "tin";
   const main = items.find((m) => m.act !== undefined && PRIMARY.includes(m.act));
@@ -218,14 +239,14 @@ function View({
       {PRIMARY_TEXT[mainAct] ?? main?.text}
     </Button>
   );
-  const more = (
+  const more = full && (
     <StatusMenu o={menu} can={can} hide={["view", ...(mainAct === undefined ? [] : [mainAct])]} onAct={act}>
       <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
         Thao tác <ChevronDown />
       </Button>
     </StatusMenu>
   );
-  const print = tab !== "in" && (
+  const print = full && tab !== "in" && (
     <Button
       variant="outline"
       size="lg"
@@ -241,9 +262,12 @@ function View({
     <>
       <TopBar {...p}>
         <h2 className="text-2xl font-bold tracking-tight tabular-nums">{o.code}</h2>
-        <OrderStatusBadge o={{ ...o, backAtShop: shipment?.status === "returned" }} />
+        <OrderStatusBadge
+          o={{ ...o, backAtShop: shipment?.status === "returned", createState: shipment?.createState }}
+        />
         <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />
         {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
+        {link.isReturn && <StatusBadge hue="gray">Khách trả lại hàng</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
           {print}
           {more}
@@ -270,7 +294,7 @@ function View({
                   {t.text}
                 </TabsTrigger>
               ))}
-            {["Thanh toán", "API"].map((t) => (
+            {(full ? ["Thanh toán", "API"] : []).map((t) => (
               <TabsTrigger key={t} value={t} disabled className={TAB}>
                 {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
               </TabsTrigger>
@@ -292,7 +316,7 @@ function View({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
             {import.meta.env.MODE === "gia" && <CarrierSim o={o} />}
-            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} />}
+            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
             {tab === "in" && <PackTab o={o} />}
             {tab === "gui" && (
               <ShipPanel
@@ -311,7 +335,7 @@ function View({
           </div>
         </div>
       )}
-      {tab !== "sua" && (
+      {tab !== "sua" && full && (
         <div className="flex shrink-0 gap-2 border-t bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
           {print}
           {more}
@@ -340,42 +364,13 @@ function EditTab({
   onDirty: (v: boolean) => void;
   onSaved: (o: Order, print: boolean) => void;
 }) {
-  const qc = useQueryClient();
-  const { can, userId } = usePerms();
   const [dirty, setDirty] = useState(false);
   const [shown, setShown] = useState(o.version);
-  // Như Nhanh: mở tab Xác nhận của đơn Mới là đơn sang "Đang xác nhận", đứng tên người mở. Chờ xong mới hiện form, để
-  // nhân viên không gõ trên bản cũ. Không chuyển được thì vẫn cho sửa.
-  const claim = useWriteAction(sendAct);
-  const [claiming, setClaiming] = useState(
-    o.label === "new" && o.careBy === undefined && o.editScope?.careBy === true && can("order.update") && userId !== "",
-  );
-  const take = useEffectEvent(async () => {
-    const r = await claim.run({ kind: "update", id: o.id, req: { version: o.version ?? 0, careBy: userId } });
-    if (!r.ok) failToast(`Chưa chuyển được đơn ${o.code} sang Đang xác nhận`, r.error);
-    await qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
-    if (r.ok) toast.success(`Đơn ${o.code} chuyển sang Đang xác nhận`);
-    setClaiming(false);
-  });
-  useEffect(() => {
-    if (!claiming) return undefined;
-    const t = setTimeout(() => void take(), 0);
-    return () => {
-      clearTimeout(t);
-    };
-  }, [claiming]);
   if (!dirty && shown !== o.version) setShown(o.version);
   const note = (v: boolean) => {
     setDirty(v);
     onDirty(v);
   };
-  if (claiming) {
-    return (
-      <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
-        <LoadingLines />
-      </div>
-    );
-  }
   return (
     <OrderForm
       key={shown}
@@ -389,7 +384,18 @@ function EditTab({
   );
 }
 
-function Info({ o, can, fee }: { o: Order; can: (p: string) => boolean; fee: number | undefined }) {
+function Info({
+  o,
+  can,
+  fee,
+  onGo,
+}: {
+  o: Order;
+  can: (p: string) => boolean;
+  fee: number | undefined;
+  onGo: (id: string) => void;
+}) {
+  const link = returnLinkOf(o);
   const qc = useQueryClient();
   const write = useWriteAction(sendAct);
   const save = async (req: { careBy?: string; trafficSourceId?: string }, done: string) => {
@@ -404,9 +410,27 @@ function Info({ o, can, fee }: { o: Order; can: (p: string) => boolean; fee: num
   return (
     <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        {(link.sourceId !== undefined || link.returnOrders.length > 0) && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-muted px-3 py-2.5">
+            {link.sourceId !== undefined && (
+              <>
+                Trả từ đơn:
+                <GoOrder id={link.sourceId} code={link.sourceCode ?? ""} onGo={onGo} />
+              </>
+            )}
+            {link.returnOrders.length > 0 && (
+              <>
+                Đơn khách trả lại hàng:
+                {link.returnOrders.map((r) => (
+                  <GoOrder key={r.id} id={r.id} code={r.code} onGo={onGo} />
+                ))}
+              </>
+            )}
+          </div>
+        )}
         <Customer o={o} />
         <Products items={o.items} />
-        <OrderShipment o={o} can={can} />
+        {!link.isReturn && <OrderShipment o={o} can={can} />}
         {(o.returns ?? []).length > 0 && (
           <Section title="Hàng hoàn, trả hàng" className="flex flex-col gap-3">
             {(o.returns ?? []).map((r) => (
@@ -430,7 +454,7 @@ function Info({ o, can, fee }: { o: Order; can: (p: string) => boolean; fee: num
             </p>
           )}
         </Owner>
-        <History o={o} canNote={can("order.update")} narrow />
+        <History o={o} canNote={can("order.update")} />
       </div>
     </div>
   );
@@ -680,16 +704,9 @@ function Owner({
 // Ghi chú đang gõ dở của từng đơn, giữ trong bộ nhớ tab để đóng nhầm hay sang đơn khác không mất.
 const drafts = new Map<string, string>();
 
-function History({
-  o,
-  canNote,
-  narrow = false,
-}: {
-  o: Order;
-  canNote: boolean;
-  /** Hai cột ở cột phải của tab Thông tin. */
-  narrow?: boolean;
-}) {
+function History({ o, canNote }: { o: Order; canNote: boolean }) {
+  const [journey, setJourney] = useState(false);
+  const shipmentId = o.currentShipmentId;
   const qc = useQueryClient();
   const [text, setText] = useState(() => drafts.get(o.id) ?? "");
   const timeline = useTimeline(o.id);
@@ -713,7 +730,23 @@ function History({
   };
   const list = historyRows(timeline.data?.items ?? []);
   return (
-    <Section title="Lịch trình" className="flex flex-col gap-4">
+    <Section
+      title="Lịch trình"
+      className="flex flex-col gap-4"
+      aside={
+        shipmentId !== undefined && (
+          <Button
+            variant="link"
+            className="h-auto p-0"
+            onClick={() => {
+              setJourney(true);
+            }}
+          >
+            Xem hành trình đơn
+          </Button>
+        )
+      }
+    >
       {canNote && (
         <div className="flex flex-col gap-2">
           <Textarea
@@ -743,46 +776,33 @@ function History({
       ) : list.length === 0 ? (
         <p className="text-muted-foreground">Chưa có hoạt động.</p>
       ) : (
-        <HistoryTable list={list} narrow={narrow} />
+        <Steps
+          items={list.map((r) => ({
+            key: `${r.item.kind}-${r.item.refId}-${r.item.at}`,
+            title: r.action,
+            meta: `${r.who} · ${formatDateTime(r.item.at)}`,
+            ...(r.change === null && r.detail === null
+              ? {}
+              : {
+                  body: (
+                    <>
+                      {r.change}
+                      {r.detail !== null && <span className="block text-xs text-foreground-mid">{r.detail}</span>}
+                    </>
+                  ),
+                }),
+          }))}
+        />
+      )}
+      {journey && shipmentId !== undefined && (
+        <Journey
+          o={o}
+          shipmentId={shipmentId}
+          onClose={() => {
+            setJourney(false);
+          }}
+        />
       )}
     </Section>
-  );
-}
-
-/** Cả lịch trình như Nhanh: Người thao tác + giờ, Hành động, Trạng thái trước → sau. */
-function HistoryTable({ list, narrow }: { list: readonly HistoryRow[]; narrow: boolean }) {
-  const phone = useIsMobile();
-  const small = narrow || phone;
-  const change = (r: HistoryRow) => (
-    <>
-      {r.change !== null && <div className="break-words">{r.change}</div>}
-      {r.detail !== null && <div className="text-xs break-words text-foreground-mid">{r.detail}</div>}
-    </>
-  );
-  return (
-    <Table className="table-fixed">
-      <TableHeader>
-        <TableRow className="bg-muted hover:bg-muted">
-          <TableHead className={small ? "w-2/5" : "w-56"}>Người thao tác</TableHead>
-          <TableHead className={small ? undefined : "w-64"}>Hành động</TableHead>
-          {!small && <TableHead>Trạng thái</TableHead>}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {list.map((r) => (
-          <TableRow key={`${r.item.kind}-${r.item.refId}-${r.item.at}`} className="hover:bg-transparent">
-            <TableCell className="py-2.5 align-top whitespace-normal">
-              <div className="break-words">{r.who}</div>
-              <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(r.item.at)}</div>
-            </TableCell>
-            <TableCell className="py-2.5 align-top whitespace-normal">
-              <div className="font-semibold">{r.action}</div>
-              {small && change(r)}
-            </TableCell>
-            {!small && <TableCell className="py-2.5 align-top whitespace-normal">{change(r)}</TableCell>}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }

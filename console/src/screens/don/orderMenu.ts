@@ -5,7 +5,6 @@ import type { CancelReason, OrderCancelKind, OrderLabel } from "../../api";
 export type ActKey =
   | "view"
   | "confirm"
-  | "approve"
   | "wait"
   | "unwait"
   | "ship"
@@ -17,14 +16,20 @@ export type ActKey =
   | "makeReturn"
   | "check"
   | "reopen"
-  | "reopenShip";
+  | "reopenShip"
+  | "delete"
+  | "copy";
 
 /** Đơn nhìn từ menu: cả dòng danh sách lẫn đơn đầy đủ đều đọc ra được. */
 export interface MenuOrder {
   label: OrderLabel;
   cancelKind: OrderCancelKind;
-  /** Đơn từng có vận đơn. */
-  shipped: boolean;
+  /** Đơn đang còn mã vận đơn. */
+  tracking: boolean;
+  /** Hãng đã trả hàng về shop, kho chưa nhận. */
+  backAtShop?: boolean;
+  /** Đơn khách trả lại hàng: chỉ xem. */
+  isReturn?: boolean;
 }
 
 export interface MenuItem {
@@ -36,29 +41,30 @@ export interface MenuItem {
   danger?: boolean;
 }
 
-const PERM: Readonly<Record<ActKey, { key: string; name: string } | null>> = {
+/** Quyền của từng việc; thiếu quyền thì mục biến mất khỏi menu (chủ shop 24/12), ổ khóa chỉ cho việc chưa làm. */
+const PERM: Readonly<Record<ActKey, string | null>> = {
   view: null,
-  confirm: { key: "order.confirm", name: "xác nhận đơn" },
-  approve: { key: "order.discount.approve", name: "duyệt giảm giá" },
-  wait: { key: "order.confirm", name: "xác nhận đơn" },
-  unwait: { key: "order.confirm", name: "xác nhận đơn" },
-  ship: { key: "fulfillment.ship", name: "gửi hãng" },
-  edit: { key: "order.update", name: "sửa đơn" },
-  cancel: { key: "order.cancel", name: "hủy đơn" },
-  carrierCancel: { key: "order.cancel", name: "hủy đơn" },
-  askReturn: { key: "fulfillment.cancel", name: "hủy vận đơn" },
-  receive: { key: "order.return.receive", name: "nhận hàng hoàn" },
-  makeReturn: { key: "order.return", name: "trả hàng" },
-  check: { key: "fulfillment.read", name: "xem vận đơn" },
-  reopen: { key: "order.confirm", name: "xác nhận đơn" },
-  reopenShip: { key: "fulfillment.ship", name: "gửi hãng" },
+  confirm: "order.confirm",
+  wait: "order.confirm",
+  unwait: "order.confirm",
+  ship: "fulfillment.ship",
+  edit: "order.update",
+  cancel: "order.cancel",
+  carrierCancel: "order.cancel",
+  askReturn: "fulfillment.cancel",
+  receive: "order.return.receive",
+  makeReturn: "order.return",
+  check: "fulfillment.read",
+  reopen: "order.confirm",
+  reopenShip: "fulfillment.ship",
+  delete: "order.delete",
+  copy: "order.create",
 };
 
 const TEXT: Readonly<Record<ActKey, string>> = {
   view: "Xem chi tiết",
   confirm: "Xác nhận đơn hàng",
-  approve: "Duyệt giảm giá",
-  wait: "Chờ khách xác nhận",
+  wait: "Chờ xác nhận",
   unwait: "Bỏ chờ khách",
   ship: "Gửi sang hãng vận chuyển",
   edit: "Sửa",
@@ -70,14 +76,15 @@ const TEXT: Readonly<Record<ActKey, string>> = {
   check: "Kiểm tra với hãng",
   reopen: "Xác nhận đơn hàng",
   reopenShip: "Gửi sang hãng vận chuyển",
+  delete: "Xóa",
+  copy: "Copy đơn hàng",
 };
 
-const RETURN_LOCK: MenuItem = { text: TEXT.makeReturn, why: "Chỉ tạo khi khách đã nhận hàng" };
-const DELETE_LOCK: MenuItem = { text: "Xóa" };
+const DANGER: readonly ActKey[] = ["cancel", "carrierCancel", "delete"];
+const COMPLAINT: MenuItem = { text: "Khiếu nại" };
 
 /** Mục khóa ở mọi trạng thái, cuối menu. */
 export const LATER: readonly MenuItem[] = [
-  "Copy đơn hàng",
   "Tạo link thanh toán",
   "Hóa đơn bán lẻ",
   "Hóa đơn bán sỉ",
@@ -87,10 +94,13 @@ export const LATER: readonly MenuItem[] = [
 
 type Entry = ActKey | MenuItem;
 
+/** Phiếu trả hàng và Copy đơn có ở mọi trạng thái (Nhanh, plan việc 2, 7d). */
 function entries(o: MenuOrder): readonly Entry[] {
+  if (o.isReturn === true) return ["view"];
   switch (o.label) {
     case "draft":
     case "new":
+    case "awaiting_discount_approval":
     case "awaiting_customer":
     case "out_of_stock":
       return [
@@ -100,47 +110,53 @@ function entries(o: MenuOrder): readonly Entry[] {
         o.label === "awaiting_customer" ? "unwait" : "wait",
         "edit",
         "cancel",
-        DELETE_LOCK,
-        RETURN_LOCK,
+        "delete",
+        "makeReturn",
+        "copy",
       ];
-    case "awaiting_discount_approval":
-      return ["approve", { text: TEXT.confirm, why: "Phải duyệt giảm giá trước" }, "edit", "cancel", DELETE_LOCK];
     case "confirmed":
     case "packing":
     case "packed":
-      return ["ship", "edit", "cancel", DELETE_LOCK, RETURN_LOCK];
+      return ["ship", "edit", "cancel", "delete", "makeReturn", "copy"];
     case "awaiting_pickup":
     case "shipping":
-      return ["carrierCancel", RETURN_LOCK];
+      return ["carrierCancel", "makeReturn", "copy"];
     case "delivery_failed":
-      return ["view", "askReturn", { text: "Khiếu nại" }, RETURN_LOCK];
+      return ["view", "askReturn", "makeReturn", "copy", COMPLAINT];
     case "returning":
-      return ["receive", { text: "Khiếu nại" }, RETURN_LOCK];
+      return ["receive", "makeReturn", "copy", ...(o.backAtShop === true ? [] : [COMPLAINT])];
     case "delivered":
-      return ["makeReturn", { text: "Đã đối soát đơn hàng" }];
+      return ["makeReturn", "copy", { text: "Đã đối soát đơn hàng" }];
     case "sending":
     case "cancel_requested":
-      return ["check", "view", ...["Sửa", "Hủy đơn", "Xóa"].map((text) => ({ text, why: "Đang chờ hãng trả lời" }))];
-    case "returned":
-      return ["view", RETURN_LOCK];
-    case "cancelled":
-      if (o.shipped || o.cancelKind === "carrier") return ["view", RETURN_LOCK];
       return [
-        ...(o.cancelKind === "system" ? [] : ["reopen" as const]),
+        "check",
+        "view",
+        "copy",
+        ...["Sửa", "Hủy đơn", "Xóa"].map((text) => ({ text, why: "Đang chờ hãng trả lời" })),
+      ];
+    case "returned":
+      return ["view", "makeReturn", "copy"];
+    case "cancelled":
+      // Còn mã vận đơn: hàng có thể đang ở hãng, không xóa, không sửa, không xác nhận lại.
+      if (o.tracking) return ["carrierCancel", "view", "makeReturn", "copy"];
+      return [
+        ...(o.cancelKind === "customer" || o.cancelKind === "out_of_stock" ? ["reopen" as const] : []),
         "reopenShip",
         "edit",
-        DELETE_LOCK,
-        RETURN_LOCK,
+        "delete",
+        "makeReturn",
+        "copy",
       ];
   }
 }
 
 export function orderMenu(o: MenuOrder, can: (perm: string) => boolean): MenuItem[] {
-  return entries(o).map((e) => {
-    if (typeof e !== "string") return e;
+  return entries(o).flatMap((e): MenuItem[] => {
+    if (typeof e !== "string") return [e];
     const p = PERM[e];
-    if (p !== null && !can(p.key)) return { text: TEXT[e], why: `Cần quyền ${p.name}` };
-    return { text: TEXT[e], act: e, ...(e === "cancel" || e === "carrierCancel" ? { danger: true } : {}) };
+    if (p !== null && !can(p)) return [];
+    return [{ text: TEXT[e], act: e, ...(DANGER.includes(e) ? { danger: true } : {}) }];
   });
 }
 

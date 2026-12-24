@@ -3,6 +3,10 @@
 Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt 24/12/2026 và nói "hộp chat là làm luôn".** Plan này vốn đã viết trên nền Pancake (xem Nguồn); ngày 24/12 sửa các chỗ còn theo luồng cũ (đơn nháp, mục nối thẳng Facebook, Zalo OA, thiếu quyền). Chưa code. Giao diện: `DESIGN.md`. Thêm đơn trong khung chat dùng lại form ở `don-hang.md`, việc 3.
 
 **Chủ shop 23/12 (đêm): đập đi xây lại cả module Hộp chat.** Chỉ cần thông luồng đa kênh **Facebook và Zalo OA qua Pancake**; **luồng cũ xóa hết**. Nghĩa là: màn Hộp chat cũ và các phần nối thẳng Facebook, Zalo OA không giữ lại, không sửa tiếp; dựng mới theo plan này trên nền Pancake. Việc gỡ mã cũ là xóa code ở vùng có dữ liệu khách: làm thành một việc riêng, liệt kê trước những gì sẽ xóa cho chủ shop xem, rồi mới xóa. Việc 7 (Kênh kết nối) bỏ mọi mục nối thẳng Facebook, Zalo OA. **Thứ tự (chủ shop 24/12): làm luôn,** xếp sau các module ưu tiên (Đơn hàng, Sản phẩm, Kho, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt) theo `tong.md`. Việc 4 (Tạo đơn trong khung chat) cần form đơn của `don-hang.md` xong trước.
+**"Xây lại" nghĩa là (rà 24/12):** dựng lại màn và gỡ đường nối thẳng Facebook, Zalo OA. Backend `conversation`, `channel` và adapter `pancake` (`internal/adapters/pancake`, có từ Task 703) **giữ**, nên các việc 1 đến 7 ghi API "đã có". Giữ gì, xóa gì: bảng ở việc 9b.
+
+**Trước việc 1:** đọc thật một page Zalo OA qua Pancake (chỉ đọc) và viết ADR Pancake (polling hay webhook, auth bằng `page_access_token`, endpoint dùng), theo luật "gọi API thật một lần trước khi thiết kế". Hiện `docs/adr/` chưa có ADR nào về Pancake. Chủ shop 24/12: Zalo OA qua Pancake đã test, API thông; không cần xin phép gọi thử nữa.
+
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
 **Mục tiêu:** khách nhắn → nhân viên nhận → trả lời → lên đơn ngay cạnh khung chat → gắn nhãn → xong. Không chuyển trang, không chuyển ứng dụng.
@@ -46,7 +50,8 @@ Phần B:
 | Ẩn bình luận | Tài liệu Pancake chưa thấy lệnh ẩn | Khóa, không hẹn ngày |
 | Tốc độ nhận tin | CRM hỏi Pancake mỗi 15 giây, tin về sau khoảng 20 giây | Muốn nhanh hơn phải mua gói Pancake có webhook, và làm khóa bảo vệ cho đường nhận tin |
 | TikTok | Chưa nối, cần chủ shop lấy mã | Ô nền tảng chỉ hiện nền tảng đã nối |
-| Zalo OA | **Chủ shop 24/12: Zalo OA đã nối vào Pancake.** Facebook và Zalo OA đều đi qua Pancake | Ô nền tảng có cả Facebook và Zalo OA; lúc nối API thật (việc 9) kiểm tin Zalo về tới CRM |
+| Zalo OA | **Chủ shop 24/12: Zalo OA đã nối vào Pancake.** Facebook và Zalo OA đều đi qua Pancake | Ô nền tảng có cả Facebook và Zalo OA; lúc nối API thật (việc 9) kiểm tin Zalo về tới CRM. **Còn là giả định** tới khi đọc thật một page Zalo OA: tiền tố mã page Zalo trong `internal/adapters/pancake/adapter.go` ghi là "đoán", mới thấy thật Facebook và TikTok (15/12); luật 24 giờ đang áp tạm cho mọi nền tảng |
+| Gửi ảnh, video | Máy chủ chỉ gửi được **ảnh**, lấy từ URL kho tệp của shop (`internal/adapters/pancake/send.go`); **chưa có video**; hợp đồng API upload thẳng qua Pancake chưa chốt | Nút Ảnh/Video dựng ở Phần A nhưng **khóa** tới khi chốt hợp đồng (việc 9, mục Rà 24/12 ở cuối tệp) |
 
 ---
 
@@ -98,17 +103,17 @@ Phần B:
 - **Tin:** khách bên trái nền xám, shop bên phải nền xanh nhạt. Tin liền nhau của một người gom thành nhóm, chỉ tin cuối ghi giờ. Có dòng ngày ngăn giữa các ngày. Tin shop ghi tên nhân viên; tin tự động ghi "Tin tự động".
 - **Ghi chú nội bộ:** nền vàng nhạt, ghi "Chỉ nhân viên thấy".
 - **Ảnh, video:** hiện thẳng trong khung, bấm để xem to.
-- **Ô soạn, dính đáy:** hai tab Trả lời và Ghi chú nội bộ; ô gõ tự cao theo chữ; nút Ảnh/Video, nút Mẫu; nút **Gửi** là nút đặc duy nhất của màn. Bên phải ghi "Còn 19 giờ để trả lời" khi Facebook giới hạn 24 giờ; còn dưới 1 giờ thì chữ vàng.
+- **Ô soạn, dính đáy:** hai tab Trả lời và Ghi chú nội bộ; ô gõ tự cao theo chữ; nút Ảnh/Video (khóa tới khi chốt hợp đồng upload, việc 9), nút Mẫu; nút **Gửi** là nút đặc duy nhất của màn. Bên phải ghi "Còn 19 giờ để trả lời" khi Facebook giới hạn 24 giờ; còn dưới 1 giờ thì chữ vàng.
 - **Thanh nhãn nhanh** ngay trên ô soạn: tối đa 10 nhãn, bấm là gắn, bấm lại là gỡ.
 
 **Bấm từng bước:**
 1. Mở hội thoại → đứng ở tin mới nhất, tự đánh dấu đã đọc trong CRM (khách không thấy "đã xem").
 2. Gõ, bấm Gửi (máy tính: Enter cũng gửi, Shift + Enter xuống dòng) → tin hiện ngay, dưới ghi "Đang gửi" rồi "Đã gửi".
-3. Bấm Ảnh/Video, chọn tệp → thấy ảnh thu nhỏ trước khi gửi, bỏ được. Mỗi lần gửi một tệp. Có kèm chữ thì khách nhận hai tin: ảnh trước, chữ sau, vì Pancake không nhận cả hai trong một tin.
+3. (Khi nút Ảnh/Video mở khóa) Bấm Ảnh/Video, chọn tệp → thấy ảnh thu nhỏ trước khi gửi, bỏ được. Mỗi lần gửi một tệp. Có kèm chữ thì khách nhận hai tin: ảnh trước, chữ sau, vì Pancake không nhận cả hai trong một tin.
 4. Kéo lên → "Xem tin cũ hơn".
 5. Xong việc → bấm trạng thái, chọn Xong. Khách nhắn lại thì hội thoại tự mở lại.
 
-**Khóa gì:** gửi nhãn dán, gửi nhiều ảnh một lượt; thả cảm xúc; gửi nhiều khách một lúc.
+**Khóa gì:** nút Ảnh/Video (tới khi chốt hợp đồng upload ở việc 9); gửi nhãn dán, gửi nhiều ảnh một lượt; thả cảm xúc; gửi nhiều khách một lúc.
 
 **Khi lỗi:**
 - Gửi lỗi → tin đổi viền đỏ, ghi lý do, hai nút Bỏ và Gửi lại. Chữ đã gõ không mất.
@@ -121,32 +126,36 @@ Phần B:
 - Ảnh hết hạn → ô xám "Ảnh đã hết hạn", nút Mở trên Pancake.
 - Người khác vừa nhận trước → báo tên người đó, không giành.
 
-**API và cách kiểm:** `getConversation`, `listMessages`, `sendMessage`, `resendMessage`, `discardMessage`, `markConversationRead`, `setConversationStatus`, `claimConversation`, `addConversationNote`, `getPresence`, `setPresence` đã có. Ảnh gửi đi không lưu ở máy chủ của shop: việc 9. Kiểm: tin 1 chữ, tin 2.000 chữ, 200 tin, 5 ảnh, mất mạng lúc gửi, hai người cùng mở.
+**API và cách kiểm:** `getConversation`, `listMessages`, `sendMessage`, `resendMessage`, `discardMessage`, `markConversationRead`, `setConversationStatus`, `claimConversation`, `addConversationNote`, `getPresence`, `setPresence` đã có. Ảnh, video gửi đi không lưu ở máy chủ của shop: chưa có đường này, làm ở việc 9; `sendMessage` hiện chỉ nhận ảnh đã nằm trong kho tệp. Kiểm: tin 1 chữ, tin 2.000 chữ, 200 tin, 5 ảnh, mất mạng lúc gửi, hai người cùng mở.
 
 ## Việc 3. Khung phải, tab Thông tin
 
+**Mở từ đâu:** bấm một hội thoại; khung phải mở sẵn tab Thông tin. Điện thoại: nút "Thông tin khách" trong khung chat (việc 1).
+
 **Hiện gì,** từ trên xuống, các khối ngăn bằng kẻ mảnh, không lồng thẻ trong thẻ:
-1. **Khách:** tên, SĐT (bấm để gọi hoặc sao chép), nút Mở hồ sơ. Dòng số liệu: số đơn và tỷ lệ hoàn, đã chi, mua gần nhất, gọi gần nhất. Nhãn cần chú ý đứng trước: Không liên hệ, Hay hoàn, Khách tiềm năng mới.
+1. **Khách:** tên, SĐT (bấm để gọi hoặc sao chép), nút Mở hồ sơ. Dòng số liệu: số đơn và tỷ lệ hoàn, đã chi, mua gần nhất, gọi gần nhất. Nhãn cần chú ý đứng trước: Không liên hệ, Hay hoàn, Khách tiềm năng mới; nhãn khách chỉ hiện khi máy chủ trả về, không có màn gắn nhãn khách ở đây (`khach-hang.md` việc 8 đang khóa).
 2. **Đơn chưa xác nhận** (chỉ hiện khi khách có đơn đang ở trạng thái Mới): mã đơn, tiền, nút Mở đơn. CRM không có đơn nháp (chủ shop 23/12, 24/12).
 3. **Người phụ trách:** tên, nút Giao cho…, Trả lại.
 4. **Nhãn:** nhãn đang gắn, nút Thêm.
 5. **Nhắc việc:** việc và giờ nhắc của tôi, nút Thêm nhắc, nút Xong.
 6. **Đơn gần đây:** mã đơn, ngày, trạng thái, tiền; bấm mở popup chi tiết đơn (`don-hang.md`, việc 4) ngay trên khung chat. Có "Xem cả n đơn".
 
-Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi, Đặt không liên hệ, Xem hai hồ sơ trùng.
+Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi, Đặt không liên hệ, Xem hai hồ sơ trùng (khóa).
 
 **Bấm từng bước:**
-1. Khách chưa có SĐT → bấm Thêm SĐT → gõ tại chỗ → Lưu. SĐT đã có ở hồ sơ khác → báo và cho gộp.
-2. Giao cho… → chọn nhân viên có quyền ở trang này → Lưu → tên đổi ngay.
+1. Khách chưa có SĐT → bấm Thêm SĐT → gõ tại chỗ → Lưu. SĐT đã có ở hồ sơ khác → chỉ báo trùng, kèm link hồ sơ đó; không gộp ở đây.
+2. Giao cho… → chọn nhân viên có quyền đọc hội thoại của trang này (`conversation.*`, theo `phan-quyen.md`; nhóm nào nhận quyền nào chưa xếp, xem mục Rà 24/12 ở cuối tệp) → Lưu → tên đổi ngay.
 3. Ghi kết quả cuộc gọi → chọn một: Đã chốt, Không nghe máy, Hẹn gọi lại (phải chọn giờ, tự tạo nhắc việc), Sai số, Khách từ chối, Khác → ghi chú → Lưu.
 
-**Khóa gì:** gọi điện trong trình duyệt; bấm Gọi điện chỉ mở ứng dụng gọi trên máy.
+**Khóa gì:** gọi điện trong trình duyệt; bấm Gọi điện chỉ mở ứng dụng gọi trên máy. Gộp khách và Xem hai hồ sơ trùng (`khach-hang.md` việc 10 đang khóa).
 
 **Khi lỗi:** đang tải hiện khung xám, không vẽ như khách chưa có đơn. Thiếu quyền xem khách → ẩn SĐT và số liệu. Giờ nhắc đã qua → báo dưới ô.
 
 **API và cách kiểm:** `getConversationCustomerCard`, `assignConversation`, `addConversationTag`, `removeConversationTag`, `createReminder`, `completeReminder`, `createCallLog`, `setCustomerDoNotContact` đã có. Kiểm: khách mới chưa có gì, khách 40 đơn, 8 nhãn, tên dài, không có quyền xem khách.
 
 ## Việc 4. Khung phải, tab Tạo đơn
+
+**Mở từ đâu:** khung phải của hội thoại đang mở, bấm tab Tạo đơn. Điện thoại: tab Tạo đơn trong ngăn kéo "Thông tin khách".
 
 **Hiện gì:** đúng form Thêm đơn của `don-hang.md`, việc 3: cùng ô, cùng cách tính tiền, chỉ xếp **một cột** cho vừa khung 400. Thứ tự: Khách hàng, Sản phẩm, Vận chuyển, Đơn hàng, Thanh toán. Thu khách và nút Lưu dính đáy.
 - Tự điền sẵn: khách của hội thoại, nguồn đơn theo trang, nhân viên bán hàng là người đang mở.
@@ -208,11 +217,11 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 2. **Bật gửi thật** → hỏi lại, ghi rõ tên trang và "Khách sẽ nhận tin từ CRM" → bật. Tắt lại lúc nào cũng được.
 3. Ngắt kết nối → hỏi lại → tin cũ vẫn giữ.
 
-**Khóa gì:** nút **Thêm trang** (hiện phải nối bằng lệnh ở máy chủ, chưa có màn). **Bỏ, không hiện:** mục nối thẳng Facebook, Zalo OA (chủ shop 23/12: luồng cũ xóa hết; gỡ ở việc 9b).
+**Khóa gì:** nút **Thêm trang** (nối bằng lệnh `crm pancake-connect` ở máy chủ, chưa có màn; làm màn hay giữ khóa: mục Rà 24/12 ở cuối tệp). **Bỏ, không hiện:** mục nối thẳng Facebook, Zalo OA (chủ shop 23/12: luồng cũ xóa hết; gỡ ở việc 9b).
 
 **Khi lỗi:** mã kết nối hết hạn → ghi rõ và cách làm lại. Bật gửi thật khi Pancake còn đang tự trả lời → nhắc tắt bên Pancake trước, vì khách sẽ nhận hai tin.
 
-**API và cách kiểm:** `listChannelAccounts`, `setChannelSendMode`, `runChannelHealthCheck`, `disconnectChannel` đã có. Thiếu: nối trang Pancake từ màn.
+**API và cách kiểm:** `listChannelAccounts`, `setChannelSendMode`, `runChannelHealthCheck`, `disconnectChannel` đã có. Nối trang Pancake từ màn: chưa có ở máy chủ, để sau, chờ chủ shop. Quyền: `channel.manage` (theo `phan-quyen.md`).
 
 ## Việc 8. Tự kiểm trọn luồng
 
@@ -222,15 +231,64 @@ Dữ liệu giả, ở 1512 và 375:
 3. Gửi tin bị lỗi → gửi lại; quá 24 giờ → ô soạn khóa đúng lý do.
 4. Bình luận → trả lời công khai.
 
-**Mức "mượt" phải đạt:** đổi hội thoại dưới 0,2 giây khi đã tải; gõ không giật khi có 200 tin; tin mới không làm nhảy chỗ đang đọc.
+**Mức "mượt" phải đạt:** đổi hội thoại dưới 0,2 giây khi đã tải; gõ không giật khi có 200 tin; tin mới không làm nhảy chỗ đang đọc. Cách đo: chưa có; con số 0,2 giây là mục tiêu tự xem bằng mắt với dữ liệu giả 200 tin ở 1512 và 375, không phải ngưỡng có test.
 
 ## Việc 9. Nối API thật
 
-- Nhắn riêng người bình luận qua Pancake (làm trước tiên). Module Live cũng cần đúng phần này (`live.md`, việc 8), làm một lần dùng cho cả hai. Ẩn bình luận: chỉ làm nếu Pancake có lệnh.
-- **Gửi ảnh, video thẳng qua Pancake, không lưu ở máy chủ** (chủ shop chốt 23/12, cách A của yêu cầu 16/12): tệp đi qua bộ nhớ máy chủ vài giây rồi bỏ, vì gửi thẳng từ trình duyệt thì lộ khóa của trang; CRM chỉ giữ link Pancake. Hiện máy chủ mới gửi được ảnh và còn lưu vào kho, phải làm đường mới cho cả ảnh và video. Kiểm: gửi 1 ảnh, 1 video 12 MB, kho tệp không thêm dòng nào.
-- Lọc theo nền tảng có nhiều trang. Nối trang Pancake từ màn Kênh kết nối.
-- Không ghi SĐT, địa chỉ, nội dung tin vào log. Vùng rủi ro: test trước, reviewer ĐẠT.
+Việc máy chủ và nối màn với API, không có màn mới.
+
+**Mở từ đâu:** các màn của việc 1 đến 7, đổi từ dữ liệu giả sang API thật.
+
+**Hiện gì:** như việc 1 đến 7. Mở khóa khi xong phần tương ứng: Nhắn riêng (việc 5), nút Ảnh/Video (việc 2).
+
+**Bấm từng bước** (thứ tự làm):
+1. Nhắn riêng người bình luận qua Pancake (làm trước tiên). Module Live cũng cần đúng phần này (`live.md`, việc 8), làm một lần dùng cho cả hai. Hiện adapter Pancake từ chối nhắn riêng và ẩn (`SendPolicy` trong `internal/adapters/pancake/adapter.go`). Ẩn bình luận: chỉ làm nếu Pancake có lệnh.
+2. **Gửi ảnh, video thẳng qua Pancake, không lưu ở máy chủ** (chủ shop chốt 23/12, cách A của yêu cầu 16/12): tệp đi qua bộ nhớ máy chủ vài giây rồi bỏ, vì gửi thẳng từ trình duyệt thì lộ khóa của trang; CRM chỉ giữ link Pancake. Hiện máy chủ chỉ gửi được ảnh, lấy từ URL kho tệp (`uploadImage` trong `internal/adapters/pancake/send.go`), chưa có video: phải làm đường mới cho cả ảnh và video. **Dạng API (thêm vào `sendMessage` hay đường mới, giới hạn, `Idempotency-Key`) chưa chốt:** là việc thiết kế, xem mục Rà 24/12 ở cuối tệp; chưa chốt thì chưa sửa `openapi/openapi.yaml`.
+3. Lọc theo nền tảng có nhiều trang (việc 1).
+4. Nối màn với API thật, kiểm tin Zalo OA về tới CRM.
+
+**Khóa gì:** nối trang Pancake từ màn Kênh kết nối: để sau, chờ chủ shop (việc 7 đang khóa nút Thêm trang; vẫn nối bằng lệnh `crm pancake-connect`). Ẩn bình luận nếu Pancake không có lệnh.
+
+**Khi lỗi:** Pancake báo quá giới hạn (5 lần gọi mỗi giây một page) → chờ rồi thử lại, không gửi hai lần. Token page hỏng → trang hiện Mất kết nối (việc 7). Không rõ đã gửi chưa → hỏi lại như việc 2. Test lộ ra lỗi thật của máy chủ → dừng, báo chủ shop.
+
+**API và cách kiểm:**
+- Đổi hành vi máy chủ: viết test thất bại trước, rồi sửa. Đổi `openapi/openapi.yaml` thì `make gen`, không sửa tay mã sinh.
+- Không ghi SĐT, địa chỉ, nội dung tin, token vào log. Vùng rủi ro: test trước, reviewer ĐẠT. Hook chưa ép vì các thư mục này (`internal/modules/conversation`, `internal/modules/channel`, `internal/adapters`) có thể chưa nằm trong `HIGH_RISK_DIRS`; phiên code tự gọi reviewer.
+- Kiểm: gửi 1 ảnh, 1 video 12 MB, kho tệp không thêm dòng nào; nhắn riêng một bình luận, lần hai bị từ chối đúng lý do; lọc nền tảng có 2 trang.
 - Gửi tin thật chỉ thử vào hội thoại của chủ shop, và chỉ khi chủ shop cho phép riêng.
+
+## Việc 9b. Gỡ luồng cũ
+
+Xóa code ở vùng có dữ liệu khách. **Chưa xóa gì khi chủ shop chưa duyệt bảng dưới** (mục Rà 24/12 ở cuối tệp). Làm sau việc 9.
+
+**Mở từ đâu:** không có màn. Việc máy chủ và dọn mã màn cũ.
+
+**Hiện gì:** sau khi gỡ, menu và Cài đặt không còn mục nào nối thẳng Facebook, Zalo OA (việc 7); Hộp chat chỉ còn màn mới.
+
+| Nhóm | Gì | Ghi chú |
+|---|---|---|
+| **Giữ** | `internal/modules/conversation`, `internal/modules/channel`, `internal/adapters/pancake`, `cmd/crm/pancake_connect.go`, `migrations/0754_channel_pancake.sql` | Nền của plan này |
+| **Giữ** | Dữ liệu hội thoại, tin, nhãn, mẫu đã có trong database | Plan không xóa dữ liệu; "Ngắt kết nối → tin cũ vẫn giữ" (việc 7) |
+| **Ứng viên xóa** | `internal/adapters/facebook`, `internal/adapters/zalo`; chỗ đăng ký ở `cmd/crm/wire_m4.go`, `cmd/crm/main.go` | Đường nối thẳng |
+| **Ứng viên xóa** | 5 operation: `startFacebookOAuth`, `exchangeFacebookOAuth`, `connectFacebookPage`, `startZaloOAuth`, `connectZaloOA` | Sửa `openapi/openapi.yaml` rồi `make gen` |
+| **Ứng viên xóa** | Màn cũ `console/src/screens/inbox`, `console/src/screens/kenh` | Sau khi màn mới được chốt |
+| **Phải xử lý trước khi xóa** | `cmd/crm/datadeletion.go` dùng `facebook.ParseSignedRequest` | Callback xóa dữ liệu của Meta: bỏ hay dời chỗ |
+| **Phải xử lý trước khi xóa** | Phần Live nằm trong adapter Facebook (`live_detect.go`, `live_poll.go`, `live_stream.go`) | Live chỉ khóa, chưa bỏ (`live.md`) |
+| **Phải xử lý trước khi xóa** | `tests/arch/m4contract_test.go` ghim 3 operation Facebook | Sửa cùng lúc với OpenAPI |
+| **Phải xử lý trước khi xóa** | ADR-21 lấy test của adapter Facebook làm "Kiểm bằng" | Cập nhật ADR, trỏ sang test của Pancake |
+| **Phải xử lý trước khi xóa** | Test của `conversation` dùng `internal/testkit/fbtest` | Chuyển sang kênh giả hoặc Pancake |
+| **Phải xử lý trước khi xóa** | Ràng buộc `'facebook'`, `'zalo'` ở `migrations/0754` | Migration đã commit không sửa: thêm migration mới nếu cần thu hẹp |
+
+**Bấm từng bước:**
+1. Rà lại bảng trên bằng mã thật, bổ sung dòng còn sót, gửi chủ shop.
+2. Chủ shop OK → xử lý hết nhóm "Phải xử lý trước" → xóa nhóm "Ứng viên xóa".
+3. Xóa hay tắt test Go: ghi `Bỏ test: <tệp> — <lý do>` vào thông điệp commit; CI kiểm dòng này.
+
+**Khóa gì:** không xóa bảng, không xóa dữ liệu trong database ở việc này.
+
+**Khi lỗi:** build hoặc test kiến trúc (`tests/arch`) đỏ vì còn chỗ nhập gói đã xóa → sửa chỗ nhập, không tắt test. Phát hiện thứ ngoài bảng phụ thuộc mã cũ → dừng, báo chủ shop.
+
+**API và cách kiểm:** bỏ 5 operation ở trên; không thêm API. Kiểm: build xanh, CI xanh trên pull request; Hộp chat qua Pancake vẫn nhận và gửi như trước khi gỡ; trang Kênh kết nối không còn mục nối thẳng. Vùng có dữ liệu khách: reviewer ĐẠT trước khi commit (phiên code tự gọi, hook có thể chưa ép).
 
 ## Việc 10 (khóa, để sau). Khách chưa trả lời
 
@@ -261,7 +319,8 @@ Dữ liệu giả, ở 1512 và 375:
 | Mục | CRM | Ở đâu |
 |---|---|---|
 | Hộp thư gộp tin nhắn và bình luận, nhiều trang | Làm | Việc 1 |
-| Trả lời, gửi ảnh, ghi chú nội bộ | Làm | Việc 2 |
+| Trả lời, ghi chú nội bộ | Làm | Việc 2 |
+| Gửi ảnh, video | Khóa tới khi chốt hợp đồng upload ở việc 9 | Việc 2 |
 | Thông tin khách, lịch sử mua, nhãn, nhắc việc, kết quả gọi | Làm | Việc 3 |
 | Tạo đơn trong khung chat | Làm | Việc 4 |
 | Trả lời bình luận | Làm | Việc 5 |
@@ -279,3 +338,18 @@ Dữ liệu giả, ở 1512 và 375:
 |---|---|
 | Cửa sổ trả lời của Zalo OA qua Pancake | **Chốt:** tính 24 giờ như Facebook cho tới khi thử bằng tin thật ở việc 9 (gửi tin thật cần OK riêng của chủ shop). TikTok chưa nối, ngoài phạm vi |
 | Khi nào ngừng dùng công cụ chat cũ | **Chốt:** chưa ngừng trước khi việc 9 xong |
+
+## Rà 24/12: đã chốt và còn chờ
+
+Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
+
+**Đã chốt:**
+- **Zalo OA qua Pancake:** chủ shop 24/12: "trước test ok rồi, API thông rồi". Không cần xin phép gọi thử nữa. ADR Pancake vẫn viết trước việc 1 (kỹ thuật). Tiền tố mã page Zalo trong adapter còn ghi là đoán: kiểm bằng page thật lúc nối.
+- **Việc 9b, giữ gì xóa gì** (kỹ thuật): đợt này xóa màn cũ (`console/src/screens/inbox`, `kenh`) và mọi đường nối thẳng Facebook, Zalo trên giao diện. Giữ adapter Facebook, Zalo và 5 operation ở máy chủ, vì Live (đang khóa, chưa bỏ) và callback xóa dữ liệu của Meta còn dùng. Xóa code máy chủ khi chủ shop quyết về Live.
+- **Nút Thêm trang (việc 7):** khóa, nối trang bằng lệnh `crm pancake-connect` (luật).
+- **Gửi ảnh, video (việc 9):** dạng API là việc thiết kế của phiên làm việc 9, gọi thật Pancake trước khi thiết kế; nút Ảnh/Video khóa tới lúc đó (kỹ thuật).
+- **Quyền:** bảng mặc định ở `phan-quyen.md`, mục Rà 24/12.
+- **Đường vào Cài đặt:** trang Cài đặt thêm nhóm "Hộp chat" với hai mục Hộp chat và Kênh kết nối.
+- **"Đang xem / đang trả lời", Nhắc việc, Ghi kết quả cuộc gọi:** giữ là làm (plan đã duyệt, máy chủ có API).
+
+**Còn chờ chủ shop:** không.

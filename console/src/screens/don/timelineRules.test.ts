@@ -61,13 +61,12 @@ it("vận đơn: đủ các lần hãng báo, trạng thái trước lấy từ 
   expect(rows[0]?.detail).toBe("Vận đơn E1");
 });
 
-it("nhận đơn Mới ghi là sang Đang xác nhận; đổi nhân viên lần sau hay lúc đã xác nhận là sửa đơn", () => {
+it("đổi nhân viên bán hàng là sửa đơn, không có trạng thái Đang xác nhận", () => {
   const care = e("edit", { careBy: "x" });
   // Mới nhất trước.
-  expect(historyRows([care, care, e("status", { to: "new" })]).map((r) => r.change)).toEqual([
-    "Nhân viên bán hàng",
-    "Mới → Đang xác nhận",
-    "Mới",
+  expect(historyRows([care, care, e("status", { to: "new" })]).map((r) => [r.action, r.change])).toEqual([
+    ["Sửa đơn hàng", "Nhân viên bán hàng"],
+    ["Sửa đơn hàng", "Nhân viên bán hàng"],
+    ["Tạo đơn hàng", "Mới"],
   ]);
-  expect(historyRows([care, e("status", { from: "new", to: "confirmed" })])[0]?.action).toBe("Sửa đơn hàng");
 });

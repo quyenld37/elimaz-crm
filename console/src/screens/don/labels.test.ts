@@ -1,5 +1,6 @@
 // Chữ của nhãn đơn, lý do hủy, lý do chờ, phiếu trả (kế hoạch M2 Task M2-28): mọi giá trị enum của hợp đồng
 // (openapi.yaml, nguồn của client sinh) có chữ; 17 nhãn đúng thứ tự orderview.Labels() (Task M2-08; sending của M3 Task M3-28).
+import { REASON_TEXT, STAFF_REASONS } from "./cancelReasons";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,9 +15,9 @@ import {
   PENDING_REASON_TEXT,
   RETURN_KIND_TEXT,
   RETURN_STATUS_TEXT,
-  STAFF_CANCEL_REASONS,
   STATUS_TEXT,
   historyReasonText,
+  chipNote,
   chipText,
 } from "./labels";
 
@@ -75,15 +76,19 @@ describe("labels", () => {
     expect(Object.keys(LABEL_TEXT).sort()).toEqual([...GO_LABELS].sort());
   });
 
-  it("chữ nhãn theo Nhanh (plan, Bảng trạng thái)", () => {
-    expect(LABEL_TEXT.awaiting_discount_approval).toBe("Chờ duyệt giảm giá");
-    expect(LABEL_TEXT.awaiting_customer).toBe("Chờ khách xác nhận");
+  it("chữ nhãn theo Nhanh (plan, Bảng trạng thái, bản 24/12)", () => {
+    expect(LABEL_TEXT.draft).toBe("Mới");
+    expect(LABEL_TEXT.awaiting_discount_approval).toBe("Mới");
+    expect(LABEL_TEXT.awaiting_customer).toBe("Chờ xác nhận");
     expect(LABEL_TEXT.out_of_stock).toBe("Hết hàng");
     expect(LABEL_TEXT.delivery_failed).toBe("Thất bại");
     expect(LABEL_TEXT.returning).toBe("Đang hoàn");
     expect(LABEL_TEXT.delivered).toBe("Thành công");
     expect(LABEL_TEXT.returned).toBe("Đã hoàn");
-    expect(LABEL_TEXT.sending).toBe("Đang gửi hãng");
+    const shown = Object.values(LABEL_TEXT).join(" ");
+    for (const old of ["Nháp", "Chờ duyệt giảm giá", "Chờ khách xác nhận", "Đang xác nhận"]) {
+      expect(shown).not.toContain(old);
+    }
   });
 
   it("chip theo loại hủy của máy chủ (cancelKind), không suy lại ở danh sách", () => {
@@ -102,17 +107,23 @@ describe("labels", () => {
     expect(Object.keys(CANCEL_KIND_TEXT).sort()).toEqual(schemaEnum("OrderCancelKind").sort());
   });
 
-  it("chip dòng đơn: Đang xác nhận suy ra từ người phụ trách, nhãn khác giữ nhãn", () => {
-    const by = { id: "u1", name: "Lan" };
+  it("chip dòng đơn: chỉ tên của Nhanh; đơn chờ hãng giữ nhãn trước đó kèm dòng chữ nhỏ", () => {
     expect(chipText({ label: "confirmed", cancelledViaCarrier: true })).toBe("Đã xác nhận");
-    expect(chipText({ label: "new", careBy: by })).toBe("Đang xác nhận");
     expect(chipText({ label: "new" })).toBe("Mới");
+    expect(chipText({ label: "draft" })).toBe("Mới");
+    expect(chipText({ label: "awaiting_discount_approval" })).toBe("Mới");
+    expect(chipText({ label: "awaiting_customer" })).toBe("Chờ xác nhận");
+    expect(chipText({ label: "out_of_stock" })).toBe("Hết hàng");
     expect(chipText({ label: "returning" })).toBe("Đang hoàn");
     expect(chipText({ label: "returning", backAtShop: true })).toBe("Xác nhận hoàn");
-    // Không đổi dữ liệu, chỉ suy ra: chờ duyệt / chờ hàng có người nhận vẫn giữ nhãn của chúng.
-    expect(chipText({ label: "awaiting_discount_approval", careBy: by })).toBe("Chờ duyệt giảm giá");
-    expect(chipText({ label: "out_of_stock", careBy: by })).toBe("Hết hàng");
-    expect(chipText({ label: "cancel_requested", cancelReason: "other" })).toBe("Đang yêu cầu hủy");
+    expect(chipText({ label: "sending", labelBefore: "packed" })).toBe("Đã đóng gói");
+    expect(chipText({ label: "sending" })).toBe("Đã xác nhận");
+    expect(chipText({ label: "cancel_requested", labelBefore: "awaiting_pickup" })).toBe("Chờ thu gom");
+    expect(chipText({ label: "cancel_requested", cancelReason: "other" })).toBe("Đang chuyển");
+    expect(chipNote({ label: "sending" })).toBe("Đang gửi hãng");
+    expect(chipNote({ label: "sending", createState: "unknown" })).toBe("Chưa rõ hãng đã nhận");
+    expect(chipNote({ label: "cancel_requested" })).toBe("Đã báo hãng hủy");
+    expect(chipNote({ label: "shipping" })).toBeNull();
   });
 
   it("mọi giá trị của OrderStatus, PendingReason, CancelReason, ReturnKind, ReturnStatus, tình trạng nhận có chữ", () => {
@@ -129,26 +140,25 @@ describe("labels", () => {
     expect(filled(COUPON_REASON_MESSAGES, schemaEnum("CouponRejectReason"))).toEqual([]);
   });
 
-  it("5 lý do nhân viên chọn khi hủy theo đúng thứ tự mockup; draft_expired, duplicate chỉ hệ thống đặt", () => {
-    expect(STAFF_CANCEL_REASONS).toEqual([
-      "customer_changed_mind",
-      "out_of_stock",
-      "unreachable",
-      "wrong_info",
-      "other",
-    ]);
-    expect(STAFF_CANCEL_REASONS.map((r) => CANCEL_REASON_TEXT[r])).toEqual([
-      "Khách đổi ý",
-      "Hết hàng",
-      "Không liên lạc được",
-      "Sai thông tin",
+  it("lý do nhân viên chọn khi hủy: đúng danh sách và thứ tự của Nhanh theo từng kiểu", () => {
+    expect(STAFF_REASONS.customer.map((r) => REASON_TEXT[r])).toEqual([
+      "Đặt nhầm sản phẩm",
+      "Phí vận chuyển cao",
+      "Không muốn chuyển khoản",
+      "Đơn trùng",
+      "Không gọi được khách",
+      "Khách không mua nữa",
+      "Thời gian giao hàng lâu",
+      "Đã mua tại quầy",
       "Lý do khác",
     ]);
+    expect(STAFF_REASONS.out_of_stock.map((r) => REASON_TEXT[r])).toEqual(["Hết hàng", "Lý do khác"]);
   });
 
   it("lý do trong lịch sử trạng thái: lý do hủy, lý do của máy chủ; lạ → không chữ", () => {
     expect(historyReasonText("manual_discount_over_threshold")).toBe("Giảm tay vượt mức duyệt");
     expect(historyReasonText("duplicate")).toBe("Đơn trùng");
+    expect(historyReasonText("bought_in_store")).toBe("Đã mua tại quầy");
     expect(historyReasonText("discount_approved")).toBe("Đã duyệt giảm giá");
     expect(historyReasonText("carrier_corrected")).toBe("Hãng sửa trạng thái từ Thành công sang Đang hoàn");
     expect(historyReasonText("staff_corrected")).toBe("Nhân viên đổi Thành công sang Đang hoàn");

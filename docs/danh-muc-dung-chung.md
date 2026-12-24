@@ -1592,7 +1592,7 @@ export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
 export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
-export { Pager, SIZES, pageNav } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { Pager, SIZES, pageNav, pageRange } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
 export { INPUT, MoneyInput } from "./MoneyInput";

@@ -1,6 +1,6 @@
 # Plan module Phân quyền
 
-Trạng thái: **bản 1 (23/12/2026), đã ghi plan, chưa code.** Chủ shop dặn 23/12: gộp nhánh giao diện này vào main xong mới bắt đầu code; phiên làm sau tách từ main và hỏi chủ shop trước khi bắt đầu việc 1. Nội dung của Nhanh và bằng chứng thử thật:
+Trạng thái: **bản 1 (23/12/2026), chủ shop duyệt 24/12 ("nếu làm giống CRM Nhanh thì duyệt"), chưa code.** Chủ shop dặn 23/12: gộp nhánh giao diện này vào main xong mới bắt đầu code; phiên làm sau tách từ main và hỏi chủ shop trước khi bắt đầu việc 1. Nội dung của Nhanh và bằng chứng thử thật:
 `docs/luong-nhanh/phan-quyen.md`. Giao diện: `DESIGN.md`. Khi được duyệt, plan này thay phần vai trò của việc 2 và cả việc 9
 trong `cai-dat.md`; `DESIGN.md` mục 5 và `tong.md` (câu "khóa nút, nói cần quyền gì") đã sửa thành "thiếu quyền thì ẩn hẳn" ngày 24/12.
 
@@ -50,7 +50,7 @@ Phần B:
 | Dòng chức năng của module CRM không có (bán tại quầy, sàn, bảo hành, IMEI, hóa đơn điện tử…) | Tích được | Vẫn hiện, khóa | CRM chưa có chức năng đó để mà chặn |
 | Module chỉ CRM có (CTV, Hộp chat, Live) | Không có dòng | Thêm nhóm dòng ở cuối bảng | Không thêm thì không phân quyền được các module này |
 
-**Chủ shop 24/12: đăng nhập làm giống Nhanh.** Tên đăng nhập và mật khẩu; người quản lý đặt mật khẩu lúc tạo tài khoản, nhân viên tự đổi sau trong mục Sửa thông tin tài khoản. **Đăng nhập 2 lớp (OTP) chưa làm:** chủ shop 24/12 nói làm tên đăng nhập và mật khẩu đơn giản trước; cột "Đăng nhập 2 yếu tố" vẫn hiện khóa. Đây là việc máy chủ ở vùng quyền và bảo mật: hiện CRM vào bằng email qua lớp khóa ở máy chủ và không giữ mật khẩu (ADR-10, ADR-35). Đổi sang tự giữ mật khẩu cần một yêu cầu riêng (băm mật khẩu, khóa khi gõ sai nhiều lần, đặt lại mật khẩu, quản lý phiên đăng nhập), một ADR mới thay ADR-10, test trước và reviewer ĐẠT. Màn dựng form theo Nhanh ngay từ phần dữ liệu giả (việc 2); chỉ nối thật khi máy chủ xong phần này (việc 7, mục 7).
+**Chủ shop 24/12: đăng nhập làm giống Nhanh.** Tên đăng nhập và mật khẩu; người quản lý đặt mật khẩu lúc tạo tài khoản, nhân viên tự đổi sau trong mục Sửa thông tin tài khoản. **Đăng nhập 2 lớp (OTP) chưa làm:** chủ shop 24/12 nói làm tên đăng nhập và mật khẩu đơn giản trước; cột "Đăng nhập 2 yếu tố" vẫn hiện khóa. Đây là việc máy chủ ở vùng quyền và bảo mật: hiện CRM vào bằng email qua Cloudflare Access và không giữ mật khẩu (ADR-35, đã thay ADR-10). ADR-35 quy định đường mật khẩu riêng của CRM phải kèm bước hai, tắt sẵn, không tự viết phần mật mã; "mật khẩu trước, 2 lớp sau" trái ADR-35, nên cần **một ADR mới thay ADR-35**. Đổi sang tự giữ mật khẩu cần một yêu cầu riêng (băm mật khẩu, khóa khi gõ sai nhiều lần, đặt lại mật khẩu, quản lý phiên đăng nhập), test trước và reviewer ĐẠT. Máy chủ chưa có: cột tên đăng nhập (`identity.users` chỉ có `email`, bắt buộc và không trùng; định tuyến shop theo `staff_email`), các bảng `user_credentials`, `user_sessions`, `login_attempts`. Cloudflare Access còn đứng trước hay bỏ: chờ quyết (cuối tệp). Màn dựng form theo Nhanh ngay từ phần dữ liệu giả (việc 2); chỉ nối thật khi máy chủ xong phần này (việc 7, mục 7).
 
 ## Từng mục của Nhanh: làm hay khóa
 
@@ -65,7 +65,7 @@ Phần B:
 | Tab Phân quyền nhóm, 14 nhóm | Làm | 3 |
 | Nút "Khởi tạo phân quyền mặc định" | Làm: đưa bảng về bản gốc, có hỏi lại | 3, 4 |
 | Tab Phân quyền (một người, có so sánh) | Làm | 4 |
-| Tab Phân quyền xem dữ liệu, 18 công tắc | Làm 4, khóa 14 (bảng ở việc 5) | 5 |
+| Tab Phân quyền xem dữ liệu, 18 công tắc | Làm 3, khóa 15 (bảng ở việc 5; chủ shop 24/12 khóa thêm công tắc khách hàng) | 5 |
 | Tab Phòng ban, Log profile | Khóa | |
 
 Không mục nào bị bỏ.
@@ -160,10 +160,10 @@ Không mục nào bị bỏ.
 
 | Công tắc | CRM |
 |---|---|
-| Danh sách đơn hàng: chỉ thấy đơn do mình tạo (có Cài đặt nâng cao) | Làm |
+| Danh sách đơn hàng: chỉ thấy đơn do mình tạo (có Cài đặt nâng cao) | Làm. **Chờ quyết:** đơn không có người tạo (đơn website, đơn từ Hộp chat; `created_by` trống) thì ai thấy |
 | Danh sách đơn hàng: nhân viên bán hàng chỉ thấy đơn gắn cho mình | Làm. Chỉ áp cho người thuộc nhóm Nhân viên bán hàng, lọc theo ô "Nhân viên bán hàng" của đơn |
 | Chi tiết đơn hàng: cho xem chi tiết đơn của người khác | Làm. Chỉ mở trang chi tiết; danh sách vẫn bị giới hạn |
-| Danh sách khách hàng: chỉ thấy khách gắn cho mình phụ trách | Làm. Người có quyền "Xem toàn bộ khách hàng" được miễn |
+| Danh sách khách hàng: chỉ thấy khách gắn cho mình phụ trách | **Khóa** (chủ shop 24/12; bản trước ghi Làm): bảng khách của CRM chưa có ô người phụ trách |
 | Báo cáo đơn hàng theo kênh bán: cho xem doanh số mọi nhân viên | Khóa (chủ shop 24/12): bật thử trên Nhanh không thấy tác dụng |
 | 13 công tắc còn lại (phiếu XNK, hóa đơn bán sỉ, bán lẻ, công nợ, sản phẩm trên sàn, tồn kho theo kho, báo cáo theo cửa hàng, giờ xem của thu ngân…) | Khóa |
 
@@ -180,7 +180,7 @@ Cài đặt nâng cao (của "Danh sách đơn hàng"): ô "Mặc định ngày 
 
 **Bấm từng bước:** bật hoặc tắt công tắc → lưu ngay, báo "Lưu cài đặt thành công", không hỏi lại (như Nhanh) → áp cho cả shop từ lần tải màn kế tiếp của nhân viên. Mở Cài đặt nâng cao → bật nhóm, nhập số ngày → Lưu; bật riêng một nhóm là đủ giới hạn nhóm đó, không cần bật công tắc chính.
 
-**Khóa gì:** 14 công tắc ở bảng trên: 13 công tắc của module chưa có và công tắc báo cáo theo kênh bán.
+**Khóa gì:** 15 công tắc ở bảng trên: 13 công tắc của module chưa có, công tắc báo cáo theo kênh bán và công tắc khách hàng phụ trách (chủ shop 24/12).
 
 **Khi lỗi:** số ngày không phải số dương → đỏ dưới ô.
 
@@ -197,10 +197,32 @@ Quyền là vùng rủi ro: mỗi mục viết test thất bại trước, agent
 1. **14 nhóm của Nhanh** thay hẳn 6 vai trò mẫu cũ của CRM (Chủ, Quản lý, Bán hàng, Kho, Kế toán, Quản lý CTV): đúng tên, đúng thứ tự, ô tích mặc định chép từ bảng Nhanh ngày 23/12. Không thêm nhóm nào ngoài Nhanh. Riêng vai trò `owner` đang có trong mã được giữ lại làm **tài khoản chủ**: luôn đủ quyền, không hiện thành cột, không hiện trong ô chọn nhóm; nhóm Giám đốc là nhóm mới, bình thường như các nhóm khác. Tài khoản nào là tài khoản chủ: hỏi chủ shop trước khi đưa nhân viên vào. Nhân viên đưa vào CRM giữ đúng nhóm họ đang có trên Nhanh; không tự xếp nhóm thay chủ shop.
 2. **Tách quyền theo dòng của Nhanh** cho module đã có. Đơn hàng là module đầu. Theo `docs/quyen.md`, các dòng của Nhanh mà CRM chưa có quyền riêng: Sửa ghi chú đơn (đang chung với Sửa đơn), Copy đơn (đang chung với Tạo đơn), Cho sửa giá khi tạo đơn, Cho tự sửa chiết khấu, Hiển thị số điện thoại khách hàng. Lưu đơn nháp và Xuất excel danh sách đơn: dòng khóa, vì CRM không có trạng thái Nháp và nút Xuất dữ liệu đang khóa (`don-hang.md`). Đủ 438 dòng ở `phan-quyen-bang-khop.md`. Quyền cũ giữ nguyên tên, chỉ thêm quyền mới (luật của `docs/quyen.md`).
 3. **Quyền riêng từng người:** lưu danh sách quyền của riêng một người; có thì thay hẳn quyền nhóm; có lệnh đưa về quyền nhóm; đổi nhóm của một người thì xóa quyền riêng của người đó (như Nhanh, thử 24/12); ghi nhật ký ai đổi.
-4. **Giới hạn xem dữ liệu:** 4 công tắc của việc 5, lọc ngay trong câu truy vấn (danh sách, số đếm, xuất tệp đều theo). Chi tiết đơn ngoài phạm vi: từ chối, trừ khi bật công tắc "Chi tiết đơn hàng". "Đơn do mình tạo" lưu được theo từng nhóm kèm số ngày. Công tắc nhân viên bán hàng chỉ áp cho nhóm Nhân viên bán hàng, theo ô "Nhân viên bán hàng" của đơn. Công tắc khách hàng miễn cho người có quyền "Xem toàn bộ khách hàng"; khi bật, API gợi ý khách chỉ trả kết quả khi gõ từ 8 số điện thoại.
+4. **Giới hạn xem dữ liệu:** 3 công tắc làm của việc 5 (công tắc khách hàng phụ trách đã khóa 24/12), lọc ngay trong câu truy vấn (danh sách, số đếm, xuất tệp đều theo). Chi tiết đơn ngoài phạm vi: từ chối, trừ khi bật công tắc "Chi tiết đơn hàng". "Đơn do mình tạo" lưu được theo từng nhóm kèm số ngày. Công tắc nhân viên bán hàng chỉ áp cho nhóm Nhân viên bán hàng, theo ô "Nhân viên bán hàng" của đơn. Công tắc khách hàng miễn cho người có quyền "Xem toàn bộ khách hàng"; khi bật, API gợi ý khách chỉ trả kết quả khi gõ từ 8 số điện thoại.
 5. **Che SĐT ở máy chủ:** thiếu quyền thì API chỉ trả 4 số cuối; không che ở màn.
 6. `getMe` trả đủ để màn ẩn đúng; mọi đường ghi vẫn tự kiểm quyền ở máy chủ.
-7. **Đăng nhập bằng tên đăng nhập và mật khẩu:** làm theo yêu cầu riêng và ADR mới đã nêu ở phần "Chỗ buộc phải khác Nhanh".
+7. **Đăng nhập bằng tên đăng nhập và mật khẩu:** làm theo yêu cầu riêng và ADR mới (thay ADR-35) đã nêu ở phần "Chỗ buộc phải khác Nhanh".
+8. **Tách quyền "Xem giá nhập sản phẩm"** khỏi `catalog.read`: thiếu quyền thì máy chủ không trả giá nhập, giá vốn. `san-pham.md`, `tong-quan.md` (khối Tồn kho), `bao-cao.md` việc 5 đều cần.
+
+### Phải thiết kế trước khi code việc 7 (rà 24/12)
+
+Hai mục dưới chỉ nêu việc phải chốt, chưa có đáp án. Chưa chốt thì không code mục 1 đến 4.
+
+**a. Phạm vi.** Máy chủ đang gán vai trò theo phạm vi `all | page | warehouse` và cho một người giữ nhiều vai trò (`identity.user_role_grants`). Quyền loại "toàn shop" (quản lý nhân viên, cài đặt đơn, khuyến mại, xuất báo cáo…, danh sách ở `docs/quyen.md`) chỉ có hiệu lực khi gán `all`. Luật L1 "một nhóm và các cửa hàng được làm" phải khớp vào mô hình này:
+
+- Ô Cửa hàng để trống có phải là `all` không?
+- Chọn một hay nhiều kho thì các quyền "toàn shop" đã tích cho nhóm có hiệu lực không?
+- Page của Hộp chat (quyền `conversation.*` theo từng Page) gán cho người ở đâu? Form của Nhanh không có ô này.
+- Giữ hay bỏ luật đang có "không cấp, không tích quyền mà chính mình không có ở toàn shop" (`docs/quyen.md`)? Giữ thì người nhóm Giám đốc không tích được ô mình không có.
+- Người đang giữ nhiều vai trò từ trước: chuyển về một nhóm theo cách nào.
+
+**b. Chuyển đổi từ mô hình cũ.** Mục 1 mới ghi "thay hẳn 6 vai trò mẫu"; còn phải nêu rõ từng thứ sau đổi ra sao:
+
+- 6 vai trò mẫu (`owner`, `manager`, `sale`, `warehouse`, `accountant`, `affiliate_manager`) và người đang giữ chúng.
+- Vai trò tự định nghĩa `custom_*` và 5 API của nó (`listRolesToManage`, `createRole`, `updateRole`, `archiveRole`, `listPermissions`): giữ, sửa hay bỏ; việc 3 đang dùng `updateRole` cho từng ô tích.
+- `identity.DefaultRoles`, `SyncDefaultRoles` (chạy sau mỗi lần migrate, tự thêm quyền mới vào vai trò mẫu chưa sửa).
+- Test `TestPermissionsDoc_MatchesCode` và bảng `docs/quyen.md` (cột "Vai trò mẫu nhận").
+- `console/src/screens/staff/staffRules.ts` còn danh sách khóa vai trò cũ.
+- **40 dòng "Tách quyền" của `phan-quyen-bang-khop.md` chưa có tên khóa mới.** Phải đặt tên khóa và ghi API nào kiểm khóa nào (mỗi API hiện kiểm một khóa) trước khi code; chưa có thì bỏ tích ô mới không chặn được gì.
 
 ## Việc 8. Chạy thử trọn luồng
 
@@ -228,3 +250,32 @@ Tạo 4 tài khoản thật trên bản thử, lặp các phép thử của vi�
 | Dòng nào của bảng 438 khớp quyền nào của CRM, cho các module ngoài Đơn hàng | **Đã lập 24/12:** `phan-quyen-bang-khop.md`, đủ 438 dòng. 18 dòng "Chưa rõ" đã xem và thử trên Nhanh cùng ngày, không còn dòng nào chưa rõ (kết quả ở tệp nội dung mục 5) |
 | Nhóm "Thành viên bình thường" và "Nhập liệu website" chỉ thấy ở Cài đặt nâng cao; chưa rõ "Nhập liệu website" có phải nhóm Nhập liệu của bảng quyền không | Hiện đủ 15 tên như Nhanh; hỏi hoặc xem lại Nhanh trước khi nối API |
 | Mới thử Nhanh bằng một nhóm (Thủ kho), một màn (Đơn hàng) | Thử thêm nhóm khác trên tài khoản [TEST] nếu chủ shop cần |
+
+## Rà 24/12: đã chốt và còn chờ
+
+Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
+
+**Chủ shop duyệt plan này 24/12:** "nếu làm giống CRM Nhanh thì duyệt". Chỗ nào khác Nhanh thì phải hỏi lại.
+
+**Đã chốt:**
+- **Công tắc "chỉ thấy đơn do mình tạo":** đơn không có người tạo (website, Hộp chat) thì người bị giới hạn không thấy (kỹ thuật: đúng nghĩa của công tắc).
+- **Ba nhóm chưa có cột:** hiện đúng như Nhanh. "Nhân viên vận chuyển" có trong ô chọn nhóm, không có cột trong bảng nên không có ô tích nào. "Thành viên bình thường", "Nhập liệu website" chỉ là dòng trong Cài đặt nâng cao, đang khóa.
+- **Phạm vi (việc 7, mục a)** (kỹ thuật, theo Nhanh): ô Cửa hàng để trống là toàn shop. Chọn kho thì chỉ lọc dữ liệu theo kho; các ô quyền của nhóm vẫn có hiệu lực đủ. Hộp chat: người có quyền thì thấy mọi Page; gán theo từng Page khóa. Giữ luật không cấp quá quyền của mình; tài khoản chủ đủ quyền nên không vướng.
+- **Chuyển đổi (việc 7, mục b):** tên khóa mới của 40 dòng "Tách quyền" và bảng chuyển 6 vai trò cũ sang nhóm mới do phiên Phân quyền viết trong yêu cầu riêng (kỹ thuật).
+- **Bảng nút → dòng bảng khớp:** phiên dựng mỗi module lập trước khi dựng màn của module đó (kỹ thuật).
+- **Mục Nhân viên trước khi phiên này chạy:** giữ màn đang có.
+- **Quyền của Hộp chat và CTV** (Nhanh không có; mặc định, sửa được ở bảng tích ô):
+
+| Quyền | Nhóm có sẵn ô tích |
+|---|---|
+| `conversation.read`, `conversation.reply` | Giám đốc, Cửa hàng trưởng, Trưởng nhóm CSKH, Chăm sóc khách hàng, Nhân viên bán hàng |
+| `conversation.assign`, `conversation.settings`, `channel.manage` | Giám đốc, Trưởng nhóm CSKH |
+| `affiliate.*` trừ kỳ chi | Giám đốc, Cửa hàng trưởng |
+| `affiliate.payout.prepare` (lập kỳ chi) | Kế toán, Giám đốc |
+| `affiliate.payout.approve` (duyệt kỳ chi) | Giám đốc; máy chủ vẫn bắt người duyệt khác người lập |
+
+**Chủ shop chốt 24/12 ("OK theo đề xuất"):**
+- **Công tắc "chỉ thấy khách gắn cho mình phụ trách" (việc 5):** khóa, vì CRM chưa có ô người phụ trách của khách. Công tắc xem dữ liệu còn 3 làm, 15 khóa.
+- **Đăng nhập:** nhân viên đăng nhập thẳng bằng tên đăng nhập và mật khẩu như Nhanh, không qua Cloudflare Access; có khóa tài khoản khi gõ sai nhiều lần, giới hạn tần suất, mật khẩu băm bằng thư viện chuẩn; 2 lớp làm sau. Trước khi code việc 7 mục 7 phải viết ADR mới thay ADR-35 và yêu cầu riêng (vùng quyền và bảo mật: test trước, reviewer ĐẠT). ADR chưa viết.
+
+**Còn chờ chủ shop:** không.

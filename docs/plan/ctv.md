@@ -16,6 +16,8 @@ Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 - CTV tự mua bằng SĐT của mình: đơn vẫn giao, không tính hoa hồng. Trùng địa chỉ, hoặc 3 đơn một ngày: giữ lại để người xem.
 - Chỉ tính đơn đặt trên website. Đơn chốt trong chat không tính.
 
+**Phụ thuộc module Website đang khóa (rà 24/12):** hoa hồng chỉ sinh từ đơn web, mà Website đang khóa (`tong.md`: nhận đơn web thật cần mở `website.md` việc 4, 5 và `don-hang.md` việc 15). Nhân viên gắn CTV cho đơn cũng chỉ được với đơn kênh web hoặc đơn đổi (`SetOrderAttribution`). Kỳ chạy thử lấy đơn web từ đâu: mục Rà 24/12 ở cuối tệp.
+
 ## Làm giống các bên khác (chủ shop 23/12/2026)
 
 | Mục | Các bên khác | ELIMAZ | Nguồn |
@@ -32,7 +34,7 @@ Tỷ lệ trên bản nháp cũ là 3%, 4%, 5%; nay đổi thành 10% để bằ
 **Các ý của bản điều khoản nháp:** ai được tham gia; đơn nào được tính, đơn nào không; tỷ lệ, ngày duyệt, ngày trả; trừ lại khi khách hoàn; khấu trừ thuế; không giả làm shop, không chạy quảng cáo bằng tên ELIMAZ, không tự hứa giảm giá; shop dùng thông tin cá nhân vào việc gì; khi nào tạm dừng, chấm dứt.
 Ý "chạy quảng cáo bằng tên shop" là đề xuất, chưa có nguồn đối chiếu. Phần chữ đầy đủ viết ở việc 6.
 
-**Ai lập, ai duyệt kỳ chi:** theo quyền máy chủ đang có: **Quản lý CTV lập, Kế toán hoặc Chủ duyệt.** Không để một người làm cả hai.
+**Ai lập, ai duyệt kỳ chi:** theo quyền ở `phan-quyen.md`: người có `affiliate.payout.prepare` lập, người có `affiliate.payout.approve` duyệt. **Không để một người làm cả hai** (máy chủ chặn). Vai trò "Quản lý CTV" của bản cũ không còn (14 nhóm như Nhanh thay 6 vai trò); nhóm nào nhận quyền `affiliate.*` nào chưa xếp, chưa xếp thì chỉ tài khoản chủ có: mục Rà 24/12 ở cuối tệp.
 
 **Khóa nghĩa là:** hiện đúng chỗ, chữ mờ, có ổ khóa, không bấm được.
 
@@ -76,7 +78,7 @@ Phần B:
 
 **Bỏ điều kiện "tiền thu hộ đã về shop".** Lý do: điều kiện này đọc sổ đối soát Tiền COD (`queries/affiliate/orders.sql`, cột `cod_settled`), mà module Tiền COD đang khóa nên không ai ghi tiền về; để nguyên thì mọi đơn thu hộ nằm mãi ở "Chờ duyệt". Hãng chuyển tiền chậm là việc giữa shop với hãng, không liên quan CTV.
 
-**Việc máy chủ** (làm ở việc 9, vùng tiền: test trước, reviewer ĐẠT): đổi mặc định của cài đặt `requireCodSettled` từ bật sang **tắt**. Ô "Cần tiền thu hộ đã về" ở Cài đặt CTV: **khóa**, mở lại cùng lúc với module Tiền COD nếu sau này shop muốn.
+**Việc máy chủ** (làm ở việc 9, vùng tiền: test trước, reviewer ĐẠT): đổi mặc định của cài đặt `requireCodSettled` từ bật sang **tắt** (`DefaultSettings` trong `internal/modules/affiliate/settings.go` đang là `true`), và tắt luôn ở bản cài đặt đã lưu trong database nếu có, vì đổi mặc định không đổi bản đã lưu. Ô "Cần tiền thu hộ đã về" ở Cài đặt CTV: **khóa**, mở lại cùng lúc với module Tiền COD nếu sau này shop muốn.
 
 
 ## Menu
@@ -145,13 +147,13 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 3. Đổi mã → hỏi lại, ghi rõ "Link cũ sẽ không còn tác dụng".
 4. Tạm dừng, Đóng, Từ chối → bắt nhập lý do. Kích hoạt lại được từ Tạm dừng.
 5. Điều chỉnh số dư → Cộng thêm hoặc Trừ bớt, số tiền, lý do ít nhất 10 chữ; dưới ô ghi sẵn số dư trước và sau → Lưu. Không sửa, không xóa được dòng cũ, chỉ ghi thêm dòng mới.
-6. Xóa dữ liệu cá nhân → chỉ khi CTV Đã đóng hoặc Từ chối, và hết số dư; phải gõ lại mã để xác nhận.
+6. Xóa → chỉ khi CTV Đã đóng hoặc Từ chối, và hết số dư; phải gõ lại mã để xác nhận. Xóa là gắn cờ "đã xóa": hồ sơ ẩn khỏi các màn, dữ liệu vẫn còn trong database (chủ shop 24/12 tối, xem mục Chưa rõ).
 
 **Khóa gì:** nhắn tin cho CTV từ đây; gộp hai CTV.
 
 **Khi lỗi:** chưa xác thực mà bấm Duyệt → nút khóa, ghi "Cần xác thực danh tính trước". Người khác vừa sửa → tải bản mới, phần đang gõ hỏi trước. Mã đã từng dùng → báo dưới ô, không cấp lại.
 
-**API và cách kiểm:** `getAffiliate`, `updateAffiliate`, `verifyAffiliateIdentity`, `approveAffiliate`, `setAffiliateStatus`, `changeAffiliateCode`, `createAffiliateAdjustment`, `getAffiliateLedger`, `eraseAffiliatePersonalData` đã có. Kiểm: từng trạng thái đúng nút; đổi SĐT thì phải xác thực lại; hồ sơ đã xóa dữ liệu.
+**API và cách kiểm:** `getAffiliate`, `updateAffiliate`, `verifyAffiliateIdentity`, `approveAffiliate`, `setAffiliateStatus`, `changeAffiliateCode`, `createAffiliateAdjustment`, `getAffiliateLedger`, `eraseAffiliatePersonalData` đã có; riêng `eraseAffiliatePersonalData` hiện còn ghi đè dữ liệu, đổi sang gắn cờ ở việc 9. Kiểm: từng trạng thái đúng nút; đổi SĐT thì phải xác thực lại; hồ sơ đã xóa.
 
 ## Việc 3. Thông tin nhận tiền
 
@@ -227,7 +229,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 **Tab Quy tắc hoa hồng:** bảng Tên, Phạm vi (Mặc định, Nhóm, Sản phẩm, Riêng CTV), Áp cho, Tỷ lệ, Hiệu lực, Trạng thái, Phiên bản. Nút Tạo quy tắc. Ô **Thử quy tắc**: chọn CTV, sản phẩm, ngày → hiện quy tắc nào được áp và vì sao.
 - Màn cũ bắt dán mã dài của sản phẩm, danh mục. Bản mới **chọn bằng ô tìm** tên hoặc mã sản phẩm.
 - Quy tắc đã duyệt không sửa được: Tạo phiên bản mới, hoặc Ngừng. Đơn cũ giữ tỷ lệ cũ.
-- Tỷ lệ tối đa 30%, không lùi ngày bắt đầu về quá khứ. Quy tắc nháp: mặc định 10%, CTV 10%; KOC và Đối tác chiến lược đặt riêng từng người. Máy chủ đang có sẵn bản nháp 3%, 4%, 5%, đổi lại ở việc 9. **Nháp thì chưa có hiệu lực.**
+- Tỷ lệ tối đa 30%, không lùi ngày bắt đầu về quá khứ. Quy tắc nháp: mặc định 10%, CTV 10%; KOC và Đối tác chiến lược đặt riêng từng người. Migration và code không seed quy tắc nào (rà 24/12; bản trước ghi "máy chủ có sẵn bản nháp 3%, 4%, 5%" là chưa đúng với mã): tạo quy tắc mặc định 10% qua API ở việc 9; server có dòng nháp cũ thì Ngừng (chưa kiểm database server). **Nháp thì chưa có hiệu lực.**
 
 **Tab Điều khoản:** các phiên bản, trạng thái Nháp, Đang dùng, Bản cũ. Soạn bản mới → Lưu nháp → Phát hành (hỏi lại, vì phát hành rồi không sửa được; **mọi CTV phải chấp nhận lại, ai chưa chấp nhận thì kỳ chi sau bị chặn**).
 
@@ -263,10 +265,13 @@ Dữ liệu giả, ở 1512 và 375:
 
 ## Việc 9. Nối API thật
 
-- Thêm ở máy chủ: lọc danh sách theo nhóm, tổng số dòng. Đổi quy tắc nháp 3%, 4%, 5% thành 10%. Còn lại dùng API đã có.
-- Kiểm lại phần CTV trên website (trang của CTV trong tài khoản khách, ô mã giới thiệu ở trang đặt hàng) khớp với CRM.
+- Thêm ở máy chủ: lọc danh sách theo nhóm, tổng số dòng. Còn lại dùng API đã có.
+- **Tắt điều kiện tiền thu hộ** (mục "Duyệt hoa hồng không phụ thuộc hãng vận chuyển"): đổi mặc định `requireCodSettled` thành tắt (`internal/modules/affiliate/settings.go`, đang `true`), kể cả bản cài đặt đã lưu trong database. Test trước: đơn thu hộ Thành công, hết 14 ngày, tiền chưa về → hoa hồng vẫn sang Được duyệt.
+- **Đổi `ErasePersonalData` sang gắn cờ đã xóa**, không ghi đè số điện thoại, không xóa email, kênh, ghi chú (chủ shop 24/12 tối). Ba điểm chưa chốt (cột cờ, hồ sơ nhận tiền, danh sách ẩn ra sao) ở mục Rà 24/12 ở cuối tệp; chưa chốt thì chưa sửa hàm này. Ca test ở việc 10.
+- Quy tắc hoa hồng: migration và code không seed quy tắc nào. Tạo quy tắc mặc định 10% (nháp) qua API; server có dòng nháp cũ 3%, 4%, 5% thì Ngừng (chưa kiểm database server). Chủ bấm duyệt mới có hiệu lực.
+- Kiểm lại phần CTV trên website (trang của CTV trong tài khoản khách, ô mã giới thiệu ở trang đặt hàng) khớp với CRM. Website đang khóa: đơn web cho kỳ thử lấy từ đâu ở mục Rà 24/12 ở cuối tệp.
 - Chạy một kỳ thử với đơn thử, kế toán so số. **Chương trình vẫn để Tắt** tới khi chủ shop tự bật.
-- Tiền là vùng rủi ro: test trước, reviewer ĐẠT rồi mới commit.
+- Tiền là vùng rủi ro: test trước, reviewer ĐẠT rồi mới commit. Hook chưa ép vì `internal/modules/affiliate` có thể chưa nằm trong `HIGH_RISK_DIRS` (`queries/`, `migrations/`, `openapi/` thì có); phiên code tự gọi reviewer.
 
 ## Việc 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test
 
@@ -274,7 +279,7 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 
 **Hiện tại:** tìm cả kho, không tệp test nào gọi 6 hàm dưới đây. Module CTV có tỷ lệ test trên code 0,30; các module khác 1,0 đến 1,8.
 
-**Tệp:** tạo `internal/modules/affiliate/payout_edge_test.go` và `attribution_staff_test.go`; dùng lại phần dựng dữ liệu của `flow_test.go`. Không sửa code chạy thật. Test lộ ra lỗi thật thì dừng, báo chủ shop.
+**Tệp:** tạo `internal/modules/affiliate/payout_edge_test.go` và `attribution_staff_test.go`; dùng lại phần dựng dữ liệu của `flow_test.go`. Không sửa code chạy thật, trừ `ErasePersonalData` (đổi sang gắn cờ ở việc 9; ca test của hàm này viết theo hành vi mới, thất bại trước rồi mới sửa hàm). Test lộ ra lỗi thật thì dừng, báo chủ shop.
 
 - [ ] **`CancelRun`** (`payouts.go:272`), hủy kỳ chi
   - Kỳ chưa có khoản đã trả → `RunCancelled`, có `ClosedAt`; lập kỳ mới thì các dòng hoa hồng đó hiện lại đúng một lần.
@@ -297,13 +302,14 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
   - CTV không hoạt động → `ErrInvalidTransition`. Đơn chưa có ghi nhận mà bỏ CTV → `ErrNotFound`.
   - Đơn chưa có ghi nhận, gắn CTV → ghi nhận mới nguồn `SourceStaff`, `ReviewOK`.
   - Đơn đã có ghi nhận, bỏ CTV → giữ CTV cũ, `ReviewRejected`, lý do `manual`. Đơn đã có ghi nhận, đổi CTV → CTV mới, nguồn `SourceStaff`, `ReviewOK`. Phiên bản lệch → `ErrVersionConflict`. (Đã đọc mã 24/12, hàm `changeAttribution`.)
-- [ ] **`ErasePersonalData`** (`affiliates.go:409`), xóa dữ liệu cá nhân của CTV đã đóng
+- [ ] **`ErasePersonalData`** (`affiliates.go:409`), xóa CTV đã đóng: **gắn cờ đã xóa, không ghi đè** (chủ shop 24/12 tối; hành vi mới, sửa hàm ở việc 9)
   - CTV đang hoạt động → `ErrInvalidTransition`. Đã đóng nhưng còn số dư hoặc còn kỳ chi mở → `ErrBalanceOpen`.
-  - Đã đóng, hết số dư → số điện thoại thành `ERASED-<id>`; email, kênh, ghi chú danh tính rỗng; có `ErasedAt`; họ tên và mã số thuế còn nguyên.
+  - Đã đóng hoặc Từ chối, hết số dư → hồ sơ có cờ đã xóa kèm thời điểm; số điện thoại, email, kênh, ghi chú danh tính, họ tên, mã số thuế **còn nguyên** trong database. Mã hiện tại còn ghi đè số điện thoại thành `ERASED-<id>` và xóa email, kênh, ghi chú: ca này phải thất bại trước khi sửa.
   - Gọi lần hai → trả về như cũ, không đổi gì.
+  - Đã chốt 24/12 (mục Rà 24/12 ở cuối tệp): cờ là `erased_at`; hồ sơ nhận tiền giữ nguyên, không gọi `EraseProfile`; CTV đã xóa ẩn khỏi danh sách CTV, có ô lọc Đã xóa.
 - [ ] Kiểm: `scripts/agent/ci-task.sh` xanh (test cần database, chạy trên GitHub); reviewer một lượt vì là vùng tiền.
 
-**Được:** hủy kỳ, chi lỗi, mở khóa chi, gán và duyệt đơn cho CTV, xóa dữ liệu cá nhân có test canh trước khi bật chương trình. **Mất / rủi ro:** không đổi hành vi; tốn lượt chạy GitHub. **Tốn:** khoảng 300 đến 400 dòng test, nửa ngày (ước, chưa đo). **Cách khác:** không làm, để 6 đường này chạy thật khi chưa ai thử; không chọn vì là tiền trả cho người ngoài.
+**Được:** hủy kỳ, chi lỗi, mở khóa chi, gán và duyệt đơn cho CTV, xóa dữ liệu cá nhân có test canh trước khi bật chương trình. **Mất / rủi ro:** không đổi hành vi (trừ `ErasePersonalData`, đổi ở việc 9); tốn lượt chạy GitHub. **Tốn:** khoảng 300 đến 400 dòng test, nửa ngày (ước, chưa đo). **Cách khác:** không làm, để 6 đường này chạy thật khi chưa ai thử; không chọn vì là tiền trả cho người ngoài.
 
 ## Việc chủ shop phải tự bấm trước khi mở chương trình
 
@@ -312,7 +318,7 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 | Bấm duyệt quy tắc 10% (mức đã chốt 23/12) | Máy chủ chỉ cho Chủ duyệt; nên so với giá vốn trước khi bấm |
 | Hỏi kế toán về thuế | Mức 10% từ 5 triệu là luật chung; chưa rõ hoa hồng CTV được xếp là tiền công hay thu nhập kinh doanh, và hộ kinh doanh chi trả thì làm thế nào |
 | Nội dung điều khoản CTV | Nên có người biết luật đọc |
-| Chỉ định hai người: Quản lý CTV và Kế toán | Máy chủ không cho một người vừa lập vừa duyệt |
+| Chỉ định hai người khác nhau: một người có quyền lập kỳ chi (`affiliate.payout.prepare`), một người có quyền duyệt (`affiliate.payout.approve`), theo `phan-quyen.md` | Máy chủ không cho một người vừa lập vừa duyệt. Nhóm nào nhận quyền nào chưa xếp (mục Rà 24/12 ở cuối tệp) |
 
 ## Chưa rõ
 
@@ -321,3 +327,18 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 | Kế toán có cần CRM in chứng từ khấu trừ thuế không | Khóa; kế toán làm ở phần mềm của họ, lấy số từ trang Bảng kê thuế của tệp xuất |
 | Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | **Chủ shop 24/12 (tối): xóa chỉ là chuyển cờ "đã xóa", không xóa sạch dữ liệu.** CRM không tự xóa. Nhân viên bấm Xóa ở hồ sơ CTV đã đóng và hết số dư thì hồ sơ được đánh dấu đã xóa và ẩn khỏi các màn, dữ liệu vẫn còn trong database. Máy chủ hiện đang ghi đè số điện thoại, xóa email, kênh, ghi chú (hàm `ErasePersonalData`): **phải đổi thành đánh dấu đã xóa**, việc máy chủ ở việc 9; ca test của hàm này ở việc 10 viết theo hành vi mới |
 | Khi nào mở module này | **Chủ shop 24/12: làm luôn.** Dựng và nối API theo thứ tự ở `tong.md`; chương trình vẫn Tắt tới khi chủ shop bật |
+
+## Rà 24/12: đã chốt và còn chờ
+
+Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
+
+**Đã chốt:**
+- **Xóa CTV bằng cờ** (kỹ thuật): dùng lại cột `erased_at` làm cờ đã xóa. CTV đã xóa ẩn khỏi danh sách CTV, có ô lọc "Đã xóa" để xem lại; Sổ hoa hồng, Kỳ chi cũ và Báo cáo vẫn hiện tên.
+- **Quyền:** bảng mặc định ở `phan-quyen.md`, mục Rà 24/12. Lập kỳ chi: Kế toán, Giám đốc. Duyệt: Giám đốc, khác người lập.
+- **Kỳ chạy thử khi Website đang khóa** (kỹ thuật): thử bằng test tích hợp và một đơn kênh web tạo qua API web ở máy thử. Chạy với đơn thật chờ Website mở nhận đơn (`website.md` việc 4, 5).
+- **4 tab của việc 6, Điều chỉnh số dư, Đổi mã:** giữ là làm (plan đã duyệt, máy chủ có API).
+
+**Chủ shop chốt 24/12 ("OK theo đề xuất"):**
+- **Xóa CTV: giữ hồ sơ nhận tiền** (số CCCD, mã số thuế, số tài khoản). Mã hiện tại xóa hồ sơ này (`EraseProfile`): việc 9 bỏ bước xóa đó, chỉ gắn cờ `erased_at`.
+
+**Còn chờ chủ shop:** không.

@@ -71,7 +71,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 ## Việc 6 (khóa, để sau). Khóa kết nối
 
-**Mở từ đâu:** Website → Khóa kết nối. Việc kỹ thuật, chỉ Chủ thấy. **Hiện gì:** tên khóa, quyền, ngày tạo, lần dùng cuối.
+**Mở từ đâu:** Website → Khóa kết nối. Việc kỹ thuật, chỉ người có quyền mới thấy, theo `phan-quyen.md` (bản trước ghi "chỉ Chủ thấy", là vai trò cũ). **Hiện gì:** tên khóa, quyền, ngày tạo, lần dùng cuối.
 
 **Bấm từng bước:** Tạo khóa → **chỉ hiện một lần** → sao chép. Thu hồi → website mất kết nối ngay, hỏi lại trước.
 

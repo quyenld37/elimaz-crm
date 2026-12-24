@@ -18,7 +18,7 @@ Phần A, dữ liệu giả:
 - [ ] 2. Thêm sản phẩm, sửa sản phẩm
 - [ ] 3. Chi tiết sản phẩm: Thông tin, Tồn kho, Ảnh
 - [ ] 8. Danh mục (chủ shop 23/12 tối: làm, luồng nghiệp vụ như Nhanh)
-- [ ] 9. Thuộc tính: xem, thêm thuộc tính, thêm giá trị như màu, size mới (chủ shop 23/12 tối: mở khóa)
+- [ ] 9. Thuộc tính: xem, thêm thuộc tính, thêm giá trị như màu, size mới (chủ shop 23/12 tối: mở khóa); sửa, xóa thuộc tính và giá trị (chủ shop 24/12)
 - [ ] 7. Xóa sản phẩm, Đã xóa (chủ shop 23/12 tối: mở khóa)
 - [ ] 4. Menu Sản phẩm, các mục phụ khóa
 - [ ] 5. Tự kiểm trọn luồng → chủ shop chốt giao diện
@@ -65,7 +65,7 @@ Không mục nào bị bỏ.
 **Hiện gì,** từ trên xuống:
 - Tiêu đề, nút **Thêm mới ▾** góc phải: Thêm sản phẩm; Nhập từ file (khóa); Nhập từ Excel sản phẩm Combo (khóa).
 - Tab: Sản phẩm; Lịch sử sửa xóa (khóa).
-- Một hàng bộ lọc: Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn (Còn tồn, Còn có thể bán), nút Lọc thêm, nút Thao tác ▾ và nút Cột. Nút Lọc thêm mở khung "Tất cả bộ lọc" như Nhanh (mở xem 24/12): Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn, Danh mục nội bộ, ID từ API, ô tích "Tồn theo SP cha", IMEI, ID cha, Tồn từ – đến, Ngày tạo, Cha con, Trạng thái tồn, Thương hiệu, Loại, Nhà cung cấp, Nhãn, Giá, Đặc điểm, Tag website, Giá từ – đến, Trạng thái bán, Cân nặng; tab thứ hai "Bộ lọc hay dùng" của shop đang trống. CRM: năm ô đầu đã nằm trên hàng lọc; trong khung làm thêm **Trạng thái bán**; các ô còn lại hiện có ổ khóa (Nhãn khóa vì gắn nhãn sản phẩm đang khóa; Nhà cung cấp khóa vì shop có 0 nhà cung cấp).
+- Một hàng bộ lọc: Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn (Còn tồn, Còn có thể bán), nút Lọc thêm, nút Thao tác ▾ và nút Cột. Nút Lọc thêm mở khung "Tất cả bộ lọc" như Nhanh (mở xem 24/12): Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn, Danh mục nội bộ, ID từ API, ô tích "Tồn theo SP cha", IMEI, ID cha, Tồn từ – đến, Ngày tạo, Cha con, Trạng thái tồn, Thương hiệu, Loại, Nhà cung cấp, Nhãn, Giá, Đặc điểm, Tag website, Giá từ – đến, Trạng thái bán, Cân nặng; tab thứ hai "Bộ lọc hay dùng" của shop đang trống. CRM: năm ô đầu đã nằm trên hàng lọc; trong khung làm thêm **Trạng thái bán**; các ô còn lại hiện có ổ khóa (Nhãn khóa vì gắn nhãn sản phẩm đang khóa, xem mục Rà 24/12 ở cuối tệp; Nhà cung cấp khóa vì shop có 0 nhà cung cấp).
 - **Mặc định không hiện sản phẩm Ngừng bán, như Nhanh** (thử 24/12 đêm bằng sản phẩm test). Muốn xem thì chọn ô Trạng thái bán: Tất cả trạng thái, Chưa có trạng thái, Mới, Đang bán, Ngừng bán, Hết hàng. Khi đang lọc khác mặc định, hàng lọc hiện rõ ô này để người dùng biết vì sao thiếu hay thừa dòng.
 - Bảng, cột theo thứ tự của Nhanh: ô tích, Ảnh, Mã vạch, Mã, Tên, Giá vốn, Giá bán, Tồn, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán, Bán, menu. **Cột "Bán" là biểu tượng trạng thái bán của sản phẩm** (Mới, Đang bán, Ngừng bán, Hết hàng), không phải số đã bán (xem Nhanh 24/12). Trên Nhanh bấm vào biểu tượng thì mở popup "Sửa trạng thái sản phẩm" (một ô Trạng thái bán, nút Cập nhật): CRM hiện biểu tượng, bấm để sửa nhanh thì khóa; đổi trạng thái làm trong form Sửa (việc 2).
 - **Mỗi sản phẩm một nhóm dòng:** dòng cha chữ đậm (ảnh, mã, tên, số cộng của các con); bên dưới mỗi màu và size một dòng. Nút mũi tên ở dòng cha để thu gọn, mở ra; mặc định mở như Nhanh.
@@ -111,7 +111,7 @@ Bật thêm được trong nút Cột: ID, Lỗi.
 
 **Sửa thì khác gì:**
 - **Mã sản phẩm cha không đổi được** sau khi lưu; mã, mã vạch của từng dòng con thì đổi được.
-- Đổi giá bán chỉ áp cho đơn tạo sau, đơn cũ giữ giá cũ. Đổi giá vốn thì **số lợi nhuận của đơn cũ cũng đổi theo**, vì đơn không lưu giá vốn lúc bán; dưới ô có một dòng nhắc. Dòng nhắc bỏ đi khi máy chủ lưu giá vốn lúc xuất kho (`bao-cao.md`, việc 7).
+- Đổi giá bán chỉ áp cho đơn tạo sau, đơn cũ giữ giá cũ. Form không có ô Giá vốn (máy chủ tự tính, việc 6), nên không có dòng nhắc nào về đổi giá vốn.
 - Màu, size đã lưu không xóa được, chỉ chuyển Ngừng bán.
 
 **Khóa gì:** đã ghi ở từng khối. Mô tả, bài viết nằm ở tab Website (việc 13).
@@ -119,7 +119,7 @@ Bật thêm được trong nút Cột: ID, Lỗi.
 **Khi lỗi:** thiếu tên, mã, giá → đỏ dưới ô, nói cách sửa. Trùng mã hoặc mã vạch → chỉ đúng dòng trùng. Người khác vừa sửa → báo và cho tải lại, không đè. Ảnh hỏng, quá nặng → báo ở đúng ảnh đó, không mất các ô đã nhập. Đóng khi chưa lưu → hỏi "Bỏ thay đổi?".
 
 **API và cách kiểm:** `createProduct`, `updateProduct`, `addVariant`, `updateVariant`, `reorderProductVariants`, `setProductClassification`, `createUpload`, `completeUpload`, `attachProductImage`, `reorderProductImages`, `setProductImageColor`, `deleteProductImage`, `listAttributes`, `listTags`: đủ.
-Kiểm: 1 màu 1 size, 10 màu × 5 size, chỉ có size, giá khác nhau theo size, trùng mã, mất mạng giữa lúc lưu, hai người cùng sửa.
+Kiểm: 1 màu 1 size, 10 màu × 5 size, chỉ có size (xem mục Rà 24/12 ở cuối tệp), giá khác nhau theo size, trùng mã, mất mạng giữa lúc lưu, hai người cùng sửa.
 
 ## Việc 3. Chi tiết sản phẩm
 
@@ -130,7 +130,7 @@ Kiểm: 1 màu 1 size, 10 màu × 5 size, chỉ có size, giá khác nhau theo s
   đúng khối Sản phẩm con).
 - **Tồn kho:** mỗi kho một dòng: Kho, Tồn, Lỗi, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán. Chọn được một màu, size hoặc cả sản phẩm.
 - **Ảnh:** ảnh theo từng màu, bấm xem lớn.
-- **XNK:** các lần nhập, xuất của sản phẩm này, cột như tab Sản phẩm xuất nhập kho (`kho-hang.md`, việc 9). Ở danh sách sản phẩm, mỗi dòng có biểu tượng mở thẳng lịch sử nhập xuất của dòng đó, như Nhanh.
+- **XNK:** các lần nhập, xuất của sản phẩm này, cột như tab Sản phẩm xuất nhập kho (`kho-hang.md`, việc 9). Từ danh sách sản phẩm cũng mở thẳng được lịch sử nhập xuất của một dòng, như Nhanh; bấm vào đâu (Mã sản phẩm hay biểu tượng trên dòng): hai bản ghi về Nhanh đang lệch nhau, xem mục Rà 24/12 ở cuối tệp.
 - Khuyến mại, Website, Lịch sử sửa, API: khóa.
 
 **Bấm từng bước:** mở → xem tab Thông tin → bấm Tồn kho để xem từng kho → đóng. Chỉ xem, không đổi gì.
@@ -140,7 +140,7 @@ Các mục "Tính lại số…" của Nhanh cũng khóa: CRM tính tồn từ s
 
 **Khi lỗi:** sản phẩm vừa bị người khác xóa → một câu, đóng popup, tải lại danh sách.
 
-**API và cách kiểm:** `getProduct`, `getProductClassification`, `listBalances`: đủ cho các mục làm. Kiểm: 1 kho, 2 kho, 50 dòng con, không có quyền xem kho, sản phẩm chưa có ảnh.
+**API và cách kiểm:** `getProduct`, `getProductClassification`, `listBalances`: đủ cho tab Thông tin, Tồn kho, Ảnh. Tab XNK chưa có API: dựng ở đây bằng dữ liệu giả, nối thật khi làm `kho-hang.md`, việc 7. Kiểm: 1 kho, 2 kho, 50 dòng con, không có quyền xem kho, sản phẩm chưa có ảnh.
 
 ## Việc 4. Menu Sản phẩm, các mục phụ khóa
 
@@ -161,16 +161,16 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 ## Việc 6. Nối API thật
 
-- **Danh sách theo từng màu, size như Nhanh:** `listProducts` hiện trả theo sản phẩm cha (khoảng giá, tổng có thể bán), chưa có dòng con. Cần trả kèm các dòng con: mã, mã vạch, giá vốn, giá bán, 5 số tồn, số đã bán. Đo lại tốc độ.
+- **Danh sách theo từng màu, size như Nhanh:** `listProducts` hiện trả theo sản phẩm cha (khoảng giá, tổng có thể bán), chưa có dòng con. Cần trả kèm các dòng con: mã, mã vạch, giá vốn, giá bán, 5 số tồn, trạng thái bán. Đo lại tốc độ.
 - **Sắp xếp** theo Mã, Tên, Giá vốn, Giá bán, Tồn: chưa có (hiện luôn xếp theo sửa gần nhất). Lọc Còn tồn: chưa có đúng kiểu này.
 - **Cột "Bán":** là trạng thái bán, đã có sẵn trong dữ liệu sản phẩm; không dùng số bán 30 ngày của máy chủ.
-- **Giá vốn tự tính như Nhanh** (chủ shop 24/12; vùng tiền và kho: test trước, reviewer ĐẠT): tách hai số Giá nhập (gõ tay) và Giá vốn (máy chủ tính). Sau mỗi phiếu nhập: Giá vốn mới = (tồn trước khi nhập × Giá vốn cũ + số lượng nhập × giá của phiếu) / tồn sau khi nhập. Phiếu xuất không đổi Giá vốn. Sản phẩm chưa nhập kho lần nào thì Giá vốn để trống (thử lại 24/12: sản phẩm test gõ Giá nhập 100.000, chưa nhập kho, cột Giá vốn trống). Làm cùng việc 7 của `kho-hang.md`.
-- **Lọc theo trạng thái bán:** `listProducts` phải lọc được theo trạng thái bán, và khi không truyền gì thì bỏ sản phẩm Ngừng bán, như Nhanh. Ô tìm sản phẩm của phiếu nhập kho cũng không trả sản phẩm Ngừng bán (`kho-hang.md`, việc 2).
-- **Giá vốn là số nhạy cảm:** hiện ai có quyền xem sản phẩm đều đọc được giá vốn. Chủ shop 23/12: giống Nhanh, tức người không có quyền "Xem giá nhập sản phẩm" thì máy chủ không trả giá nhập, giá vốn (không chỉ ẩn ở màn); đi cùng `phan-quyen.md`, việc 7.
+- **Giá vốn tự tính như Nhanh** (chủ shop 24/12; vùng tiền và kho: test trước, reviewer ĐẠT): tách hai số Giá nhập (gõ tay) và Giá vốn (máy chủ tính). Sau mỗi phiếu nhập: Giá vốn mới = (tồn trước khi nhập × Giá vốn cũ + số lượng nhập × giá của phiếu) / tồn sau khi nhập. Phiếu xuất không đổi Giá vốn. Sản phẩm chưa nhập kho lần nào thì Giá vốn để trống (thử lại 24/12: sản phẩm test gõ Giá nhập 100.000, chưa nhập kho, cột Giá vốn trống). **Máy chủ chưa có gì** (rà 24/12): chỉ có một cột `cost_price` gõ tay ở variant và `unit_cost` ở dòng phiếu; cần migration tách Giá nhập và Giá vốn. Ở module Sản phẩm dựng cột và ô Giá vốn bằng dữ liệu giả; phần tính nối thật khi làm việc 7 của `kho-hang.md`. **Chờ quyết** bốn ca của công thức (mục Rà 24/12 ở cuối tệp): chưa quyết thì không code phần tính.
+- **Lọc theo trạng thái bán:** `listProducts` đã có tham số lọc `status`. Thiếu: khi không truyền gì thì bỏ sản phẩm Ngừng bán, như Nhanh; và trạng thái thứ tư "Hết hàng" (máy chủ mới có `draft`, `active`, `discontinued`). Ô tìm sản phẩm của phiếu nhập kho cũng không trả sản phẩm Ngừng bán (`kho-hang.md`, việc 2).
+- **Giá vốn là số nhạy cảm:** hiện ai có quyền xem sản phẩm đều đọc được giá vốn. Chủ shop 23/12: giống Nhanh, tức người không có quyền "Xem giá nhập sản phẩm" thì máy chủ không trả giá nhập, giá vốn (không chỉ ẩn ở màn). Quyền này ghi ở `phan-quyen-bang-khop.md`, dòng "Xem giá nhập sản phẩm": tách từ `catalog.read`. Rủi ro: cho tới khi tách quyền, ai có `catalog.read` đều đọc được `costPrice`. Tách lúc nào: **chờ quyết** (mục Rà 24/12 ở cuối tệp).
 - **Trạng thái sản phẩm:** máy chủ đang có nháp, đang bán, ngừng bán; đổi thành bốn tên của Nhanh (Mới, Đang bán, Ngừng bán, Hết hàng), sản phẩm Mới lên đơn được (mục Chưa rõ).
-- **Danh mục:** số sản phẩm của từng danh mục và dòng tổng (việc 8).
-- **Thuộc tính:** máy chủ chưa gắn thuộc tính theo danh mục và chưa cho sửa, xóa thuộc tính hay giá trị (đã đọc migration 0120 ngày 24/12: bảng thuộc tính không có cột danh mục, chỉ có quyền thêm). **Việc phải làm (chủ shop 24/12):** API sửa tên thuộc tính, sửa tên giá trị, xóa thuộc tính và giá trị chưa sản phẩm nào dùng; kèm migration cấp quyền sửa, xóa. Vùng database: test trước, reviewer ĐẠT.
-- **Tab XNK và biểu tượng lịch sử nhập xuất:** dùng API từng lần nhập xuất của `kho-hang.md`, việc 7.
+- **Danh mục:** số sản phẩm của từng danh mục và dòng tổng (việc 8). Rà 24/12: máy chủ không có Mã danh mục (chỉ có `slug`), trạng thái chỉ `active`, `archived`, `updateCategory` không đổi được trạng thái, chưa có API mở lại danh mục đã cất. Mã, Ẩn, Xóa làm thế nào: **chờ quyết** (mục Rà 24/12 ở cuối tệp).
+- **Thuộc tính:** máy chủ chưa gắn thuộc tính theo danh mục và chưa cho sửa, xóa thuộc tính hay giá trị (đã đọc migration 0120 ngày 24/12: bảng thuộc tính không có cột danh mục, chỉ có quyền thêm). **Việc phải làm (chủ shop 24/12):** API sửa tên thuộc tính, sửa tên giá trị, xóa thuộc tính và giá trị chưa sản phẩm nào dùng; kèm migration cấp quyền sửa, xóa. Vùng database: test trước, reviewer ĐẠT. Rà 24/12: màu, size của sản phẩm con đang lưu là chữ tự do ở variant (`variants.color`, `variants.size`), không nối với bảng giá trị thuộc tính. Nối thế nào, đổi tên có đổi theo không, "đang dùng" đếm theo đâu: **chờ quyết** (mục Rà 24/12 ở cuối tệp).
+- **Tab XNK và đường mở lịch sử nhập xuất từ danh sách:** dùng API từng lần nhập xuất của `kho-hang.md`, việc 7. API đó làm ở module Kho; ở module Sản phẩm chỉ dựng bằng dữ liệu giả.
 - Tồn, giá là vùng rủi ro: viết test trước, agent `reviewer` ĐẠT rồi mới commit. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
 
 ---
@@ -216,7 +216,7 @@ Chủ shop: luồng nghiệp vụ giống Nhanh, có thể làm thông minh hơn
 
 ## Việc 9. Thuộc tính (làm, chủ shop 23/12 tối)
 
-Mở khóa: không thêm được màu, size mới thì không tạo được sản phẩm có màu chưa có. Form thuộc tính của Nhanh (xem tối 23/12), theo thứ tự: Danh mục, Nhóm thuộc tính, Thuộc tính cha, Tên thuộc tính*, Mã thuộc tính* (viết liền không dấu), Đơn vị, Thứ tự, Mô tả, công tắc Phải nhập, công tắc Có thể tìm kiếm (bật sẵn); lưu xong chọn Tiếp tục thêm hoặc Hiện danh sách thuộc tính. Máy chủ đã có API xem, thêm thuộc tính, thêm giá trị; Sửa, Xóa thì chưa có nên vẫn khóa.
+Mở khóa: không thêm được màu, size mới thì không tạo được sản phẩm có màu chưa có. Form thuộc tính của Nhanh (xem tối 23/12), theo thứ tự: Danh mục, Nhóm thuộc tính, Thuộc tính cha, Tên thuộc tính*, Mã thuộc tính* (viết liền không dấu), Đơn vị, Thứ tự, Mô tả, công tắc Phải nhập, công tắc Có thể tìm kiếm (bật sẵn); lưu xong chọn Tiếp tục thêm hoặc Hiện danh sách thuộc tính. Máy chủ đã có API xem, thêm thuộc tính, thêm giá trị; Sửa, Xóa thì chưa có: phải làm ở việc 6 (chủ shop 24/12).
 
 **Mở từ đâu:** menu Sản phẩm → Thuộc tính.
 
@@ -299,8 +299,25 @@ Hiện đúng chỗ, có ổ khóa. Cột, bộ lọc, nút đã chép ở `docs
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Trạng thái sản phẩm | **Chủ shop chốt 23/12 (tối): giống Nhanh, không có trạng thái "Nháp".** Bốn trạng thái: Mới (mặc định khi thêm), Đang bán, Ngừng bán, Hết hàng. Sản phẩm Mới vẫn lên đơn và bán bình thường, như trên Nhanh (mẫu đã mở tối 23/12 đang Mới, tồn 45, đang giao 30). Máy chủ CRM đang có nháp, đang bán, ngừng bán: đổi cho khớp ở việc 6, và phải kiểm sản phẩm Mới lên đơn được. Việc hiện lên website là chuyện riêng của tab Website (việc 13), không gắn vào chữ "Mới" |
-| Nhanh có cả Giá nhập và Giá vốn (tự tính); CRM chỉ có một số, gõ tay | Một số dùng chung, tên "Giá vốn". Trong form và chi tiết, ô Giá nhập và Giá vốn cùng hiện số này. **Chủ shop 23/12:** giống Nhanh; cái quan trọng thì làm, không thì hiện khóa. Nhanh có hai số: Giá nhập gõ tay, Giá vốn tự tính. Đề xuất của phiên rà soát: đây là mục quan trọng vì Lợi nhuận ở Tổng quan và Báo cáo tính từ giá vốn; **Chốt 24/12:** form chỉ có ô Giá nhập (form của Nhanh không có ô Giá vốn); Giá vốn chỉ hiện, không gõ. **Chủ shop 24/12 (tối): làm giống Nhanh.** Đã thử trên Nhanh bằng sản phẩm test: lúc mới tạo, gõ Giá nhập 100.000 thì Giá vốn vẫn để trống; nhập kho 10 cái giá 100.000 rồi 10 cái giá 200.000 thì Giá vốn hiện 150.000. Tức Giá vốn là giá bình quân của hàng đã nhập kho, không phải số Giá nhập gõ tay. CRM: Giá nhập gõ tay; Giá vốn do máy chủ tự tính theo cách của Nhanh sau mỗi phiếu nhập (việc máy chủ vùng tiền, việc 6; công tắc "Cập nhật giá nhập theo lần nhập này" ở `kho-hang.md` mở cùng lúc). **Đã thử đủ 24/12:** nhập thêm 30 cái giá 300.000 thì Giá vốn 240.000 (bình quân theo số lượng, không theo số lần nhập); xuất 10 cái rồi nhập 10 cái giá 500.000 thì Giá vốn 292.000. **Công thức:** sau mỗi phiếu nhập, Giá vốn mới = (tồn trước khi nhập × Giá vốn cũ + số lượng nhập × giá của phiếu nhập) / tồn sau khi nhập; phiếu xuất không làm đổi Giá vốn (đã thử: xuất thêm 10 cái, Giá vốn vẫn 292.000). Giá nhập của sản phẩm vẫn là 100.000 suốt các lần nhập, vì công tắc "Cập nhật giá nhập" để tắt |
+| Nhanh có cả Giá nhập và Giá vốn (tự tính); CRM chỉ có một số, gõ tay | **Chủ shop 23/12:** giống Nhanh; cái quan trọng thì làm, không thì hiện khóa. Nhanh có hai số: Giá nhập gõ tay, Giá vốn tự tính. Đề xuất của phiên rà soát: đây là mục quan trọng vì Lợi nhuận ở Tổng quan và Báo cáo tính từ giá vốn; **Chốt 24/12:** form chỉ có ô Giá nhập (form của Nhanh không có ô Giá vốn); Giá vốn chỉ hiện, không gõ. **Chủ shop 24/12 (tối): làm giống Nhanh.** Đã thử trên Nhanh bằng sản phẩm test: lúc mới tạo, gõ Giá nhập 100.000 thì Giá vốn vẫn để trống; nhập kho 10 cái giá 100.000 rồi 10 cái giá 200.000 thì Giá vốn hiện 150.000. Tức Giá vốn là giá bình quân của hàng đã nhập kho, không phải số Giá nhập gõ tay. CRM: Giá nhập gõ tay; Giá vốn do máy chủ tự tính theo cách của Nhanh sau mỗi phiếu nhập (việc máy chủ vùng tiền, việc 6; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" ở `kho-hang.md` khóa cho tới khi việc giá vốn tự tính của máy chủ xong, rồi mở). **Đã thử đủ 24/12:** nhập thêm 30 cái giá 300.000 thì Giá vốn 240.000 (bình quân theo số lượng, không theo số lần nhập); xuất 10 cái rồi nhập 10 cái giá 500.000 thì Giá vốn 292.000. **Công thức:** sau mỗi phiếu nhập, Giá vốn mới = (tồn trước khi nhập × Giá vốn cũ + số lượng nhập × giá của phiếu nhập) / tồn sau khi nhập; phiếu xuất không làm đổi Giá vốn (đã thử: xuất thêm 10 cái, Giá vốn vẫn 292.000). Giá nhập của sản phẩm vẫn là 100.000 suốt các lần nhập, vì công tắc "Cập nhật giá nhập" để tắt |
 | Nhân viên bán hàng có được thấy giá vốn không | **Chủ shop 23/12:** giống Nhanh. Bảng quyền của Nhanh (`docs/luong-nhanh/phan-quyen.md`, dòng "Xem giá nhập sản phẩm"): chỉ NV thu mua, Thủ kho, Giám đốc có; NV bán hàng không thấy. Thiếu quyền thì ẩn |
 | Cột "Bán" của Nhanh là gì | **Đã xem Nhanh 24/12:** là biểu tượng trạng thái bán, không phải số đã bán. Bản trước ghi "số bán 30 ngày" là sai, đã sửa ở việc 1 và việc 6 |
 | Phân trang của Nhanh đếm theo dòng con hay sản phẩm cha | **Đã xem Nhanh 24/12:** Nhanh đếm mọi dòng, cha lẫn con (trang đầu 50 dòng gồm 42 dòng con và 8 dòng cha), dòng con đứng trên dòng cha, nên một sản phẩm có thể bị cắt giữa hai trang. CRM đếm theo sản phẩm cha và để dòng cha ở trên: khác về cách bày, không đổi nghiệp vụ |
 | Bộ lọc trong "Tất cả bộ lọc" của Nhanh | **Đã mở xem 24/12:** 24 ô, ghi ở việc 1 |
+
+## Rà 24/12: đã chốt và còn chờ
+
+Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
+
+**Đã chốt:**
+- **Màu, size và bảng Thuộc tính** (kỹ thuật): thuộc tính mã `color` và `size` là danh sách để chọn; variant vẫn lưu chữ. Đổi tên một giá trị thì máy chủ đổi luôn `variants.color`, `variants.size` đang mang tên cũ, trong cùng một transaction. "Đang dùng" là còn variant chưa xóa mang giá trị đó, hoặc sản phẩm cha đang gắn nó.
+- **Giá vốn bình quân, bốn ca** (kỹ thuật, theo công thức Nhanh đã thử; bốn ca này chưa thử trên Nhanh): tồn trước khi nhập bằng 0 hoặc âm thì Giá vốn mới bằng giá của phiếu nhập; "tồn" là tổng tồn mọi kho, mỗi sản phẩm con một Giá vốn; sửa hay xóa phiếu nhập thì tính lại từ các phiếu nhập còn lại theo thứ tự ngày; dòng nhập không có giá thì không đổi Giá vốn, form điền sẵn Giá nhập nên ít gặp.
+- **Danh mục** (luật: máy chủ chưa có thì khóa): ô Mã dùng `slug` sẵn có; ô Trạng thái Hoạt động, Ẩn hiện khóa; Xóa là cất đi (`archiveCategory`), bị chặn khi còn danh mục con hoặc sản phẩm đang bán, đúng như máy chủ.
+- **Quyền "Xem giá nhập sản phẩm":** tách ngay khi nối API Sản phẩm (việc 6), không chờ module Phân quyền (luật: chủ shop 23/12 chốt nhân viên bán hàng không thấy giá nhập).
+- **Ô lọc Nhãn ở danh sách:** giữ khóa (luật).
+- **Sản phẩm chỉ có size:** đợt 1 form bắt chọn đủ Màu và Size, báo đỏ dưới ô; ca chỉ có size để sau (kỹ thuật: máy chủ bắt có màu).
+
+**Xem lại Nhanh ở bước 2 của module (chỉ xem), không cần chủ shop:**
+- Đường mở lịch sử nhập xuất từ danh sách sản phẩm: bấm Mã hay biểu tượng trên dòng. Hai bản ghi về Nhanh lệch nhau; thấy sao làm vậy.
+
+**Còn chờ chủ shop:** không.

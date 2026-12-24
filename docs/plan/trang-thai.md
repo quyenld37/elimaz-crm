@@ -1,0 +1,79 @@
+# Trạng thái triển khai
+
+Tệp này để phiên sau nối việc ngay, không phải hỏi lại. Nội dung từng việc nằm ở plan module (`docs/plan/<module>.md`)
+và plan kỹ thuật (`docs/plan/ky-thuat/`). Thứ tự làm và luật chung: `tong.md`.
+
+## Luật ghi tệp này
+
+- Phiên code **chỉ được** làm hai việc ở đây: đổi một ô trong bảng "Đang ở đâu" theo đúng các giá trị cho phép, và thêm
+  một dòng vào cuối "Nhật ký". Không sửa, không xóa dòng cũ, không sửa plan module để cho khớp với code.
+- Chỉ ghi "xong" khi có bằng chứng ở cùng dòng nhật ký: lệnh đã chạy và kết quả, hoặc số pull request đã gộp.
+  "Đã viết code" chưa phải "xong".
+- Khác plan, gặp câu chưa ai quyết, hoặc sửa một lỗi 2 lần không được: dừng, ghi một dòng nhật ký bắt đầu bằng
+  **DỪNG**, rồi báo phiên điều phối.
+- Chỉ phiên điều phối đổi cột "Chủ shop chốt màn" và cột "Gộp vào main".
+
+## Đầu mỗi phiên đọc theo thứ tự này
+
+1. `CLAUDE.md` và tệp luật vùng trong `.claude/rules/` (tự nạp).
+2. `docs/plan/tong.md`, từ đầu tới hết mục "Chờ chủ shop quyết".
+3. Tệp này: bảng "Đang ở đâu" và 10 dòng cuối của "Nhật ký".
+4. Plan của **một** module đang làm, và plan kỹ thuật của nó. Không nạp plan của module khác.
+5. Màn hình: thêm `DESIGN.md` và `docs/luong-nhanh/<module>.md`.
+
+## Hai làn
+
+Tối đa 2 phiên viết code cùng lúc, mỗi phiên một worktree và một nhánh.
+
+| Làn | Được sửa | Không được sửa |
+|---|---|---|
+| A, màn hình | `console/` trừ `console/src/api/**` | `internal/`, `openapi/`, `queries/`, `migrations/` |
+| B, máy chủ | `internal/`, `cmd/`, `openapi/`, `queries/`, `migrations/`, và `console/src/api/**` qua `make gen` | Phần còn lại của `console/` |
+
+Làn A cần API mới thì ghi vào `console/src/screens/<màn>/pendingApi.ts` và dữ liệu giả, không tự sửa `openapi.yaml`.
+Thay đổi `openapi/openapi.yaml` và migration của một module gộp vào `main` trước, làn A mới nối API.
+
+**Làn A đi trước một module** (bản gọt 24/12): dựng xong màn giả module N thì gửi gói bằng chứng cho chủ shop và làm luôn
+màn giả module N+1. Chỉ được có **một** module đang chờ chốt: module N chưa chốt thì không sang N+2. Chủ shop yêu cầu
+sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
+
+## Đang ở đâu
+
+Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n)` · `khóa` · `chờ chủ shop`.
+
+| # | Module | Plan duyệt | Plan kỹ thuật | Dựng màn giả | Chủ shop chốt màn | Máy chủ bổ sung | Nối API, chạy thử | Gộp vào main |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Đơn hàng | xong 23/12 | màn hình: xong 24/12 (`ky-thuat/don-hang-man-hinh.md`); máy chủ: PR 1–4 có bước chi tiết, PR 5 làm ngay được (bước viết trước khi làm), PR 6–12 chờ việc kỹ thuật (ADR, yêu cầu có ca, gọi API thật), không chờ chủ shop (`ky-thuat/don-hang-may-chu.md`) | việc 1–8 xong; còn 11, 10, 7 bổ sung | Phần A chốt 23/12; phần còn lại chưa | chưa | chưa | chưa |
+| 2 | Sản phẩm | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 3 | Kho hàng | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 4 | Khách hàng | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 5 | Tổng quan | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 6 | Báo cáo | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 7 | Khuyến mãi | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 8 | Cài đặt | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 8 | Phân quyền | đã ghi plan | chưa | chưa | chưa | chưa | chưa | chưa |
+| 9 | Hộp chat | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 10 | CTV | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| | Live, Sổ kế toán, Tiền COD, Website, Kênh bán | | | khóa | | khóa | khóa | |
+
+Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
+Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục), cột "Plan kỹ thuật" ghi `không cần`.
+Giao diện không viết test, trừ luật mà sai là đụng tiền, tồn, quyền.
+
+## Đang chặn
+
+Chín câu ở `tong.md`, mục "Chờ chủ shop quyết". Câu nào chặn việc nào của Đơn hàng thì plan kỹ thuật ghi ngay ở việc đó.
+
+## Nhật ký
+
+Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòng mới thêm ở cuối.
+
+- 24/12/2026 · điều phối · Đơn hàng · viết plan kỹ thuật cho phần màn hình còn lại và phần máy chủ · tệp ở `docs/plan/ky-thuat/`, chưa code dòng nào.
+- 24/12/2026 · điều phối · quy trình · gọt plan theo lời chủ shop "Sửa theo bản gọt": plan màn hình Đơn hàng 10 việc còn 6, bỏ test giao diện trừ luật quyền và tiền; làn A đi trước một module · chưa code dòng nào.
+- 24/12/2026 · làn A · Đơn hàng · việc 1 của plan màn hình (menu) xong trên nhánh `feat/don-hang-menu-2412` · `tsc` sạch, `eslint` sạch, `vitest run src` 865/865 qua; tự xem ở 1512 và 375; 15 đường dẫn cũ đều về `/don`. Chưa có gói ảnh.
+- 24/12/2026 · làn A · Đơn hàng · việc 2 của plan màn hình xong · `tsc`, `eslint` sạch; `vitest run src qa` 880/880 qua; xem danh sách ở 1512: không còn tên trạng thái cũ, đơn chờ hãng có dòng chữ nhỏ.
+- 24/12/2026 · làn A · Đơn hàng · việc 3 của plan màn hình xong · `tsc`, `eslint` sạch; `vitest run src qa` 880/880 qua; xem Copy đơn ở 1512 trên màn giả. Chưa xem ở 375, chưa bấm thử Hết hàng và hai ô lọc trên màn.
+- 24/12/2026 · làn A · Đơn hàng · việc 4 của plan màn hình xong · `tsc`, `eslint` sạch; `vitest run src qa` 880/880 qua; xem ở 1512 và 375: hủy đơn Mới kiểu Hết hàng, xóa đơn Mới và đơn Khách hủy, đơn Đang chuyển trả 422, màn Lịch sử sửa xóa. Khác plan: câu lỗi `order_not_deletable` để trong `DeleteOrder.tsx` vì mã chưa có trong openapi; bản giả cấp sẵn quyền `order.delete`. Chưa thử ngắt mạng lúc xóa.
+- 24/12/2026 · làn A · Đơn hàng · việc 5 của plan màn hình xong · test viết trước (`returnNotice`, `returnErrors`) FAIL rồi PASS; `tsc`, `eslint` sạch; `vitest run src qa` 882/882 qua; xem ở 1512: trả 1 trong 2 món của đơn Đang chuyển sinh đơn trả DT, tồn không đổi, đơn gốc giữ nhãn; danh sách Trả hàng có hai đường link. Chưa bấm thử trạng thái Thành công trên màn.
+- 24/12/2026 · làn A · Đơn hàng · việc 6 của plan màn hình xong · `tsc`, `eslint` sạch; `vitest run src qa` 882/882 qua; xem lịch trình đường kẻ ở 1512 và 375, popup hành trình đơn Đang chuyển ở 1512. Chưa xem: popup hành trình ở 375, đơn gửi lại lần hai, đơn 0 chặng. Màn hình Đơn hàng xong 6/6 việc, chờ chủ shop chốt.
+- 24/12/2026 · làn A · Đơn hàng · kiểm bù trên màn giả, không sửa code · phiếu trả trạng thái Thành công: tồn +1, đơn trả sang Thành công, khoản hoàn ghi đã trả; trả quá số bị chặn; form phiếu trả ở 375; thêm đơn thiếu địa chỉ có câu báo; lưu đơn Hết hàng; lọc mã vận đơn ra 1 đơn; lọc sản phẩm 33/33 khớp API giả; thiếu `order.delete` thì mất mục Xóa (test `orderMenu.test.ts`). Không thử được trên màn giả: hành trình đơn gửi lại lần hai (bản giả sinh trùng mã vận đơn), ngắt mạng lúc Xóa. Hai ca này thử ở bước nối API thật.

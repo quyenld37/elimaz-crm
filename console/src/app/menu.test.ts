@@ -1,7 +1,7 @@
-// Menu 12 mục của khung.
+// Menu của khung.
 import { describe, expect, it } from "vitest";
 import type { Grant } from "../api";
-import { buildMenu, homePath, isSettingsPath, menuItemFor, type MenuItem } from "./menu";
+import { buildMenu, homePath, isSettingsPath, LOCKED, menuItemFor, type MenuItem } from "./menu";
 import type { NavGroup, Screen } from "./nav";
 
 const all = { type: "all" as const, id: "" };
@@ -21,17 +21,18 @@ const SCREENS: Screen[] = [
   scr("/live", "Live", "Hộp chat"),
   scr("/live/thieu-dia-chi", "Đã chốt, thiếu địa chỉ", "Hộp chat"),
   scr("/don", "Danh sách đơn", "Đơn hàng"),
-  scr("/don/trung", "Đơn trùng", "Đơn hàng"),
+  scr("/don/tra-hang", "Trả hàng", "Đơn hàng"),
+  scr("/don/trung", "Đơn trùng", "Đơn hàng", "p", { hidden: true }),
   scr("/don/moi", "Lên đơn", "Đơn hàng"),
   scr("/cai-dat/don", "Cài đặt đơn", "Đơn hàng"),
-  scr("/ops/callbacks", "Cần gọi lại", "Vận chuyển"),
-  scr("/ops/stuck", "Đơn kẹt", "Vận chuyển"),
+  scr("/ops/callbacks", "Cần gọi lại", "Vận chuyển", "p", { hidden: true }),
+  scr("/ops/stuck", "Đơn kẹt", "Vận chuyển", "p", { hidden: true }),
   scr("/settings/carriers", "Kết nối vận chuyển", "Vận chuyển"),
-  scr("/cod/statements", "Đối soát COD", "Tiền"),
+  scr("/cod/statements", "Đối soát COD", "Tiền", "p", { hidden: true }),
   scr("/san-pham", "Danh sách sản phẩm", "Sản phẩm"),
   scr("/kho/ton", "Tồn kho", "Kho"),
   scr("/khach", "Khách hàng", "Khách hàng"),
-  scr("/website/banner", "Banner trang chủ", "Website"),
+  scr("/website/banner", "Banner trang chủ", "Website", "p", { hidden: true }),
   scr("/website/khoa-dich-vu", "Khóa dịch vụ", "Website"),
   scr("/bao-cao/tong-quan", "Tổng quan", "Báo cáo"),
   scr("/bao-cao/don", "Báo cáo đơn", "Báo cáo"),
@@ -47,17 +48,48 @@ describe("buildMenu", () => {
   it("bốn khu: không tiêu đề, Hàng hóa, Khách và bán, Tiền và số liệu, rồi Cài đặt", () => {
     const sections = buildMenu(SCREENS, ALL_GRANTS);
     expect(sections.map((s) => s.title)).toEqual([undefined, "Hàng hóa", "Khách và bán", "Tiền và số liệu", undefined]);
-    expect(keys(sections[0]?.items ?? [])).toEqual(["home", "chat", "orders", "delivery", "live"]);
+    expect(keys(sections[0]?.items ?? [])).toEqual(["home", "chat", "orders", "live"]);
     expect(keys(sections[1]?.items ?? [])).toEqual(["products", "stock"]);
-    expect(keys(sections[2]?.items ?? [])).toEqual(["customers", "website"]);
+    expect(keys(sections[2]?.items ?? [])).toEqual(["customers", "website", "channels"]);
     expect(keys(sections[3]?.items ?? [])).toEqual(["cod", "reports"]);
     expect(keys(sections[4]?.items ?? [])).toEqual(["settings"]);
   });
 
-  it("đổi tên: Vận chuyển → Giao hàng, Tiền → Tiền COD", () => {
+  it("không còn mục Giao hàng; Tiền → Tiền COD; có mục Kênh bán", () => {
     const items = flat(buildMenu(SCREENS, ALL_GRANTS));
-    expect(items.find((i) => i.key === "delivery")?.label).toBe("Giao hàng");
+    expect(items.some((i) => (i.key as string) === "delivery")).toBe(false);
     expect(items.find((i) => i.key === "cod")?.label).toBe("Tiền COD");
+    expect(items.find((i) => i.key === "channels")?.label).toBe("Kênh bán");
+  });
+
+  it("mục chỉ có dòng khóa: không có đường để bấm, dòng khóa đúng chữ và thứ tự", () => {
+    const items = flat(buildMenu(SCREENS, ALL_GRANTS));
+    for (const k of ["cod", "website", "channels"] as const) {
+      const item = items.find((i) => i.key === k);
+      expect(item?.path).toBeNull();
+      expect(item?.children).toEqual([]);
+      expect(item?.locked).toBe(LOCKED[k]);
+    }
+    expect(items.find((i) => i.key === "orders")?.locked[0]?.items).toEqual([
+      "Đơn trùng",
+      "Đóng gói",
+      "Biên bản bàn giao",
+      "Chờ gửi vận chuyển",
+      "Chờ duyệt gửi",
+      "Khiếu nại",
+      "Xác nhận thanh toán",
+      "Yêu cầu về đơn hàng",
+    ]);
+    expect(items.find((i) => i.key === "channels")?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
+  });
+
+  it("thiếu order.read thì không thấy mục Đơn hàng", () => {
+    const list = [
+      scr("/don", "Danh sách đơn", "Đơn hàng", "order.read"),
+      scr("/kho/ton", "Tồn kho", "Kho", "inventory.read"),
+    ];
+    expect(flat(buildMenu(list, [grant("inventory.read")])).some((i) => i.key === "orders")).toBe(false);
+    expect(flat(buildMenu(list, [grant("order.read")])).some((i) => i.key === "orders")).toBe(true);
   });
 
   it("HV10: Lên đơn không có trên menu", () => {
@@ -65,12 +97,10 @@ describe("buildMenu", () => {
     expect(children).not.toContain("/don/moi");
   });
 
-  it("HV7: mục có nhiều màn con thì mở xuống; Đơn hàng chỉ còn danh sách và đơn trùng", () => {
+  it("HV7: mục có nhiều màn con thì mở xuống; Đơn hàng còn danh sách và trả hàng", () => {
     const orders = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "orders");
-    expect(orders?.children.map((c) => c.label)).toEqual(["Danh sách đơn", "Đơn trùng"]);
+    expect(orders?.children.map((c) => c.label)).toEqual(["Danh sách đơn", "Trả hàng"]);
     expect(orders?.path).toBe("/don");
-    const delivery = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "delivery");
-    expect(delivery?.children.map((c) => c.path)).toEqual(["/ops/callbacks", "/ops/stuck"]);
   });
 
   it("Tổng quan là màn /bao-cao/tong-quan, không lẫn trong Báo cáo", () => {
@@ -97,12 +127,12 @@ describe("buildMenu", () => {
   });
 
   it("chỉ mục có quyền; không quyền nào thì không mục nào, kể cả Cài đặt", () => {
-    expect(buildMenu(SCREENS, [])).toEqual([]);
+    // Mục chỉ có dòng khóa không lộ gì nên vẫn hiện; không mục nào có đường để bấm.
+    expect(flat(buildMenu(SCREENS, [])).every((i) => i.path === null && i.children.length === 0)).toBe(true);
     const only = buildMenu(SCREENS, [grant("p")]);
     expect(flat(only).length).toBeGreaterThan(0);
     const sections = buildMenu([scr("/kho/ton", "Tồn kho", "Kho", "inventory.read")], [grant("inventory.read")]);
-    expect(sections.map((s) => s.title)).toEqual(["Hàng hóa"]);
-    expect(keys(flat(sections))).toEqual(["stock"]);
+    expect(keys(flat(sections)).filter((k) => LOCKED[k] === undefined)).toEqual(["stock"]);
   });
 
   it("màn ẩn không có trên menu; màn thuộc nhóm lạ vẫn có chỗ (Hệ thống, Quản trị → Cài đặt)", () => {
@@ -110,7 +140,7 @@ describe("buildMenu", () => {
       scr("/nhan-vien/:id/quyen", "Nhân viên", "Quản trị", "p", { hidden: true }),
       scr("/vai-tro", "Vai trò", "Quản trị"),
     ];
-    const settings = flat(buildMenu(list, [grant("p")]))[0];
+    const settings = flat(buildMenu(list, [grant("p")])).find((i) => i.key === "settings");
     expect(settings?.children.map((c) => c.path)).toEqual(["/vai-tro"]);
   });
 });

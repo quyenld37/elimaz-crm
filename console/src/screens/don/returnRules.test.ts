@@ -2,7 +2,7 @@
 // (pricing.RefundFor, order.priceReturnLines của Task M2-22). Ca lấy từ Step 1 của Task M2-22.
 import { describe, expect, it } from "vitest";
 import type { OrderItem, Return, TimelineItem } from "../../api";
-import { deliveredAt, daysSince, refundFor, returnableLines } from "./returnRules";
+import { deliveredAt, daysSince, refundFor, returnErrors, returnNotice, returnableLines } from "./returnRules";
 
 const item = (id: string, qty: number, netAmount: number): OrderItem => ({
   id,
@@ -128,5 +128,18 @@ describe("ngày giao thành công", () => {
   it("số ngày đã qua (làm tròn xuống)", () => {
     expect(daysSince("2026-11-10T03:00:00Z", new Date("2026-11-19T02:00:00Z"))).toBe(8);
     expect(daysSince("2026-11-10T03:00:00Z", new Date("2026-11-19T04:00:00Z"))).toBe(9);
+  });
+});
+
+describe("phiếu trả ở mọi trạng thái (plan 7d)", () => {
+  it("đơn gốc chưa Thành công: có dòng nhắc, không chặn", () => {
+    expect(returnNotice("new")).toBe("Đơn gốc chưa giao xong");
+    expect(returnNotice("shipping")).toBe("Đơn gốc chưa giao xong");
+    expect(returnNotice("delivered")).toBeNull();
+  });
+  it("trả quá số còn trả được thì chặn; chưa chọn món nào cũng chặn", () => {
+    expect(returnErrors([{ remaining: 1, qty: 2 }])).toHaveLength(1);
+    expect(returnErrors([{ remaining: 1, qty: 1 }])).toEqual([]);
+    expect(returnErrors([{ remaining: 2, qty: 0 }])).toHaveLength(1);
   });
 });

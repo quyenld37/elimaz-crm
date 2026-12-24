@@ -24,6 +24,12 @@ export function pageNav(cursors: readonly string[], next: string | undefined, go
   };
 }
 
+/** Dòng đang xem của danh sách phân trang theo con trỏ: đã qua mấy trang, mỗi trang mấy dòng, trang này có mấy dòng. */
+export function pageRange(pagesBefore: number, size: string, count: number) {
+  const start = pagesBefore * Number(size);
+  return { from: start + 1, to: start + count, total: undefined };
+}
+
 export function Pager({
   from,
   to,

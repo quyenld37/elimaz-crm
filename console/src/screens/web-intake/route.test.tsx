@@ -6,6 +6,6 @@ import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
   expect(routeRows(screens)).toEqual([
-    ["/website/nhan-don-web", "Nhận đơn web", "Website", "order.read", false, [], 40],
+    ["/website/nhan-don-web", "Nhận đơn web", "Website", "order.read", true, [], 40],
   ]);
 });

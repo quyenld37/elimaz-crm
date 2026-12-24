@@ -1,7 +1,7 @@
 // Luật của hộp thoại Trả/đổi (kế hoạch M2 Task M2-28; máy chủ: pricing.RefundFor và order.priceReturnLines của Task
 // M2-22; dòng thiếu một phần và phiếu giao một phần theo M3 Task 138). Tiền hoàn ở đây chỉ để hiện trước; máy chủ tính
 // lại và số của máy chủ là số cuối.
-import type { OrderItem, Return, TimelineItem } from "../../api";
+import type { OrderItem, OrderLabel, Return, TimelineItem } from "../../api";
 
 // floor(a × b / c) không tràn: nhân bằng BigInt như mulDiv (128 bit) của Go.
 const mulDiv = (a: number, b: number, c: number): number => Number((BigInt(a) * BigInt(b)) / BigInt(c));
@@ -89,4 +89,48 @@ export function daysSince(iso: string, now: Date): number {
  */
 export function returnCancellable(r: Pick<Return, "kind">): boolean {
   return r.kind !== "carrier_return" && r.kind !== "partial_delivery";
+}
+
+/** Dòng nhắc trên phiếu trả: Nhanh cho tạo phiếu ở mọi trạng thái, đơn chưa Thành công thì chỉ nhắc, không chặn. */
+export function returnNotice(label: OrderLabel): string | null {
+  return label === "delivered" ? null : "Đơn gốc chưa giao xong";
+}
+
+/** Vì sao chưa lưu được phiếu trả; rỗng là lưu được. Máy chủ kiểm lại. */
+export function returnErrors(lines: readonly { remaining: number; qty: number }[]): string[] {
+  const errors = lines.filter((l) => l.qty > l.remaining).map((l) => `Chỉ còn trả được ${String(l.remaining)}`);
+  if (!lines.some((l) => l.qty > 0)) errors.push("Chưa chọn sản phẩm trả");
+  return errors;
+}
+
+/** Đơn trả sinh từ phiếu trả và đơn gốc của nó: trường tạm (pendingApi.ts), đọc an toàn từ dòng danh sách hay đơn đầy đủ. */
+export interface ReturnLink {
+  /** Đơn này là đơn khách trả lại hàng. */
+  isReturn: boolean;
+  sourceId?: string;
+  sourceCode?: string;
+  /** Các đơn trả sinh từ đơn này. */
+  returnOrders: { id: string; code: string }[];
+}
+export function returnLinkOf(o: object): ReturnLink {
+  const kind: unknown = "kind" in o ? o.kind : undefined;
+  const sourceId: unknown = "sourceOrderId" in o ? o.sourceOrderId : undefined;
+  const sourceCode: unknown = "sourceOrderCode" in o ? o.sourceOrderCode : undefined;
+  const list: unknown = "returnOrders" in o ? o.returnOrders : undefined;
+  const returnOrders = (Array.isArray(list) ? list : []).flatMap((x: unknown) =>
+    typeof x === "object" &&
+    x !== null &&
+    "id" in x &&
+    "code" in x &&
+    typeof x.id === "string" &&
+    typeof x.code === "string"
+      ? [{ id: x.id, code: x.code }]
+      : [],
+  );
+  return {
+    isReturn: kind === "customer_return",
+    ...(typeof sourceId === "string" ? { sourceId } : {}),
+    ...(typeof sourceCode === "string" ? { sourceCode } : {}),
+    returnOrders,
+  };
 }

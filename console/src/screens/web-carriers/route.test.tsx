@@ -7,7 +7,7 @@ import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm Website, quyền như màn Kết nối vận chuyển, order", () => {
   expect(routeRows(screens)).toEqual([
-    ["/website/hang-tren-web", "Hãng trên web", "Website", "fulfillment.carrier_accounts.read", false, [], 30],
+    ["/website/hang-tren-web", "Hãng trên web", "Website", "fulfillment.carrier_accounts.read", true, [], 30],
   ]);
   expect(screens[0]?.alsoRequires).toEqual(carrierScreens[0]?.alsoRequires);
 });

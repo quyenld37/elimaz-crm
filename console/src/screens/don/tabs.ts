@@ -59,7 +59,11 @@ export const TABS: readonly Tab[] = [
   { key: "gh1p", text: "GH1P" },
 ];
 
-const one = (l: OrderLabel) => ({ key: l, text: LABEL_TEXT[l], slice: { labels: [l] } });
+const one = (l: OrderLabel, ...more: OrderLabel[]) => ({
+  key: l,
+  text: LABEL_TEXT[l],
+  slice: { labels: [l, ...more] },
+});
 const cancelled = (k: OrderCancelKind) => ({
   key: `huy-${k}`,
   text: k === "out_of_stock" ? "Hết hàng (đã hủy)" : CANCEL_KIND_TEXT[k],
@@ -67,9 +71,12 @@ const cancelled = (k: OrderCancelKind) => ({
 });
 /** Ô lọc Trạng thái: từng trạng thái một, theo đường đi của đơn. */
 export const STATUS_FILTERS: readonly Required<SubTab>[] = [
-  ...(["draft", "new", "awaiting_customer", "awaiting_discount_approval", "out_of_stock"] as const).map(one),
-  ...(["confirmed", "packing", "packed", "sending", "awaiting_pickup", "shipping"] as const).map(one),
-  ...(["delivered", "delivery_failed", "returning", "returned", "cancel_requested"] as const).map(one),
+  // Tên trạng thái của Nhanh: nháp và chờ duyệt giảm giá nằm trong Mới; đơn đang gửi hãng nằm trong Đã xác nhận.
+  one("new", "draft", "awaiting_discount_approval"),
+  ...(["awaiting_customer", "out_of_stock"] as const).map((l) => one(l)),
+  one("confirmed", "sending"),
+  ...(["packing", "packed", "awaiting_pickup", "shipping"] as const).map((l) => one(l)),
+  ...(["delivered", "delivery_failed", "returning", "returned", "cancel_requested"] as const).map((l) => one(l)),
   ...(["customer", "out_of_stock", "system", "carrier"] as const).map(cancelled),
 ];
 

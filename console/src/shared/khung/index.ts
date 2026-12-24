@@ -30,7 +30,7 @@ export { FullDialog, useLeaveGuard } from "./FullDialog";
 /** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedMenu nút "Tùy chọn khác". */
 export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked";
 /** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */
-export { Pager, SIZES, pageNav } from "./Pager";
+export { Pager, SIZES, pageNav, pageRange } from "./Pager";
 /** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */
 export { Suggest, useDebounced } from "./Suggest";
 /** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
