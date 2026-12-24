@@ -2,6 +2,7 @@
 // không cần máy chủ api, không gọi ra ngoài, không dữ liệu thật. Để chủ shop duyệt màn trên Mac bằng trình duyệt thường.
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
@@ -36,6 +37,13 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     if (pathname === "/api/v1/stream") {
       // Kênh realtime: mở rồi để im (không có báo hiệu nào), màn tự làm mới theo lịch.
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      return;
+    }
+    if (pathname.startsWith("/api/v1/gia/bao-cao/")) {
+      // Số báo cáo máy chủ chưa có: mọi hồ sơ đều dùng bộ giả riêng (không có trong openapi).
+      void readJSON(req).then((body) => {
+        send(baoCaoGia(req.method ?? "GET", url, body));
+      });
       return;
     }
     if (

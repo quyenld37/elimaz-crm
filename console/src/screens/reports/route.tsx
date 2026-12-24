@@ -1,17 +1,40 @@
-// Mục Báo cáo (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M6 Task 239 (M6-16); HV21 rà UI 29/11:
-// menu chỉ còn "Tổng quan" và MỘT mục "Báo cáo" (/bao-cao, chuyển tới thẻ đầu tiên có quyền); các báo cáo là thẻ trong
-// trang Báo cáo, vẫn có đường dẫn riêng (ẩn khỏi menu, sáng mục "Báo cáo"). Quyền từng thẻ giữ nguyên.
+// Mục Báo cáo (tự đăng ký, quy ước src/app/loadScreens.ts). Menu chỉ có "Tổng quan" và một mục "Báo cáo" (trang danh
+// sách /bao-cao); mỗi báo cáo có đường riêng, ẩn khỏi menu, sáng mục "Báo cáo" (plan docs/plan/bao-cao.md).
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { ExportsNavCount } from "./ExportsNavCount";
+import { MovedTo, ReportIndex, ReportPending } from "./ReportIndex";
 
-const TABS = [
-  "/bao-cao/don",
-  "/bao-cao/ban-chay",
-  "/bao-cao/van-chuyen",
-  "/bao-cao/chiet-khau",
-  "/bao-cao/ton-kho",
-  "/bao-cao/tep-xuat",
+const SALES = { group: "Báo cáo", permission: "report.sales.read", hidden: true } as const;
+const STOCK = { group: "Báo cáo", permission: "report.inventory.read", hidden: true } as const;
+
+function report(path: string, label: string, order: number): ScreenRoute {
+  return { ...SALES, path, label, order, element: <ReportPending title={label} /> };
+}
+
+/** Đường cũ của màn trước, còn trong đường link đã lưu. */
+function moved(path: string, to: string, order: number): ScreenRoute {
+  return { ...SALES, path, label: "Báo cáo", order, element: <MovedTo to={to} /> };
+}
+
+const REPORTS: readonly ScreenRoute[] = [
+  report("/bao-cao/doanh-thu", "Doanh thu theo thời gian", 21),
+  report("/bao-cao/trang-thai", "Đơn hàng theo trạng thái", 22),
+  report("/bao-cao/kenh-ban", "Đơn hàng theo kênh bán và nguồn", 23),
+  report("/bao-cao/ban-chay", "Sản phẩm bán chạy", 40),
+  {
+    ...STOCK,
+    path: "/bao-cao/ton-kho",
+    label: "Tồn kho theo sản phẩm",
+    order: 50,
+    element: <ReportPending title="Tồn kho theo sản phẩm" noDate />,
+  },
+];
+
+const MOVED: readonly ScreenRoute[] = [
+  moved("/bao-cao/don", "/bao-cao/trang-thai", 60),
+  moved("/bao-cao/van-chuyen", "/bao-cao", 61),
+  moved("/bao-cao/chiet-khau", "/bao-cao", 62),
+  { ...moved("/bao-cao/tep-xuat", "/bao-cao", 63), orPermissions: ["report.inventory.read"] },
 ];
 
 export const screens: readonly ScreenRoute[] = [
@@ -31,67 +54,10 @@ export const screens: readonly ScreenRoute[] = [
     group: "Báo cáo",
     permission: "report.sales.read",
     orPermissions: ["report.inventory.read"],
-    also: TABS,
-    badge: <ExportsNavCount />,
+    also: [...REPORTS, ...MOVED].map((s) => s.path),
     order: 20,
-    element: <DangLamLai />,
+    element: <ReportIndex />,
   },
-  {
-    path: "/bao-cao/don",
-    label: "Báo cáo đơn",
-    group: "Báo cáo",
-    permission: "report.sales.read",
-    hidden: true,
-    order: 21,
-    element: <DangLamLai />,
-  },
-  {
-    path: "/bao-cao/van-chuyen",
-    label: "Hãng vận chuyển",
-    group: "Báo cáo",
-    permission: "report.sales.read",
-    hidden: true,
-    order: 30,
-    element: <DangLamLai />,
-  },
-  {
-    path: "/bao-cao/chiet-khau",
-    label: "Chiết khấu",
-    group: "Báo cáo",
-    permission: "report.sales.read",
-    hidden: true,
-    order: 35,
-    element: <DangLamLai />,
-  },
-  {
-    path: "/bao-cao/ban-chay",
-    label: "Bán chạy",
-    group: "Báo cáo",
-    permission: "report.sales.read",
-    hidden: true,
-    order: 40,
-    element: <DangLamLai />,
-  },
-  {
-    path: "/bao-cao/ton-kho",
-    label: "Tồn và xuất nhập tồn",
-    group: "Báo cáo",
-    permission: "report.inventory.read",
-    hidden: true,
-    order: 50,
-    element: <DangLamLai />,
-  },
-  {
-    // Quyền chính report.sales.read: mọi vai có report.export (chủ, quản lý, kế toán) đều có.
-    // Vai kho chỉ có report.inventory.read vẫn vào để tải tệp tồn của mình; trang chỉ hiện họ có quyền.
-    // Nút "Tệp đã xuất" ở góc phải trang Báo cáo, không còn mục menu riêng.
-    path: "/bao-cao/tep-xuat",
-    label: "Tệp xuất",
-    group: "Báo cáo",
-    permission: "report.sales.read",
-    orPermissions: ["report.inventory.read"],
-    hidden: true,
-    order: 60,
-    element: <DangLamLai />,
-  },
+  ...REPORTS,
+  ...MOVED,
 ];
