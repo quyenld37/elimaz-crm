@@ -10,7 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ColumnMenu, EmptyBlock, LoadingLines, LockedItems, PageHeader, type Columns } from "../../shared/khung";
+import {
+  ColumnMenu,
+  EmptyBlock,
+  LoadingLines,
+  LockedItems,
+  PageHeader,
+  type Columns,
+  type LaterColumn,
+} from "../../shared/khung";
 import { periodText } from "./format";
 import { useReportWarehouses } from "./inventoryData";
 import { periodError, presetPeriod, type PeriodPreset } from "./period";
@@ -139,6 +147,7 @@ export function ReportFrame<Id extends string>({
   title,
   noDate = false,
   columns,
+  laterColumns,
   filters,
   top,
   children,
@@ -148,6 +157,8 @@ export function ReportFrame<Id extends string>({
   noDate?: boolean;
   /** Có thì hiện nút Cột. */
   columns?: Columns<Id>;
+  /** Cột chưa làm, liệt kê có khóa trong nút Cột. */
+  laterColumns?: readonly LaterColumn<Id>[];
   /** Ô lọc riêng của báo cáo, đứng sau ngày và kho. */
   filters?: ReactNode;
   /** Trên bộ lọc: tab, khối Lưu ý. */
@@ -173,7 +184,7 @@ export function ReportFrame<Id extends string>({
         {filters}
         {columns !== undefined && (
           <div className="ml-auto">
-            <ColumnMenu c={columns} />
+            <ColumnMenu c={columns} later={laterColumns} />
           </div>
         )}
       </div>

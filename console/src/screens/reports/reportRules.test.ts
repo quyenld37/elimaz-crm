@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { averagePerDay, ratio, visibleColumns, visibleReports } from "./reportRules";
+import { averagePerDay, fillRevenue, ratio, shareOfTotal, visibleColumns, visibleReports } from "./reportRules";
+import { revenueColumns } from "./revenue/revenueColumns";
 
 const only =
   (...p: string[]) =>
@@ -71,5 +72,99 @@ describe("visibleReports", () => {
         expect(locked).toEqual([...locked].sort((a, b) => Number(a) - Number(b)));
       }
     }
+  });
+});
+
+const money = { placed: 500, delivered: 400, returnFee: 20, discount: 40, revenue: 360, cost: 200, profit: 180 };
+
+describe("revenueColumns", () => {
+  it("đủ 19 cột đúng thứ tự của Nhanh", () => {
+    expect(revenueColumns.map((c) => c.label)).toEqual([
+      "#",
+      "Thời gian",
+      "Đơn đặt",
+      "VAT",
+      "Đơn đặt + VAT",
+      "Đơn thành công",
+      "Bán lẻ",
+      "Bán sỉ",
+      "BHMR",
+      "Phí trả hàng",
+      "Doanh số",
+      "Chiết khấu",
+      "Tiêu điểm",
+      "Doanh thu",
+      "VAT",
+      "Doanh thu + VAT",
+      "Doanh thu dự kiến",
+      "Giá vốn",
+      "Lợi nhuận",
+    ]);
+    expect(new Set(revenueColumns.map((c) => c.id)).size).toBe(19);
+  });
+  it("cột chưa làm thì khóa", () => {
+    expect(revenueColumns.filter((c) => c.later === true).map((c) => c.id)).toEqual([
+      "placedVat",
+      "placedWithVat",
+      "retail",
+      "wholesale",
+      "bhmr",
+      "points",
+      "vat",
+      "revenueWithVat",
+      "expected",
+    ]);
+  });
+  it("mặc định # , Thời gian và 6 cột số", () => {
+    expect(revenueColumns.filter((c) => c.later !== true && c.optional !== true).map((c) => c.label)).toEqual([
+      "#",
+      "Thời gian",
+      "Đơn thành công",
+      "Phí trả hàng",
+      "Chiết khấu",
+      "Doanh thu",
+      "Giá vốn",
+      "Lợi nhuận",
+    ]);
+  });
+  it("Doanh thu, Giá vốn, Lợi nhuận không ẩn được", () => {
+    const locked = revenueColumns.filter((c) => c.locked === true).map((c) => c.id);
+    expect(locked).toEqual(["time", "revenue", "cost", "profit"]);
+  });
+});
+
+describe("shareOfTotal", () => {
+  it("Đơn thành công là 100%, cột khác chia cho Đơn thành công", () => {
+    expect(shareOfTotal({ key: "", ...money })).toEqual({
+      placed: 1.25,
+      delivered: 1,
+      returnFee: 0.05,
+      discount: 0.1,
+      revenue: 0.9,
+      cost: 0.5,
+      profit: 0.45,
+    });
+  });
+  it("Đơn thành công bằng 0 thì không có tỷ lệ; không có giá vốn thì để trống", () => {
+    const none = shareOfTotal({ key: "", placed: 5, delivered: 0, returnFee: 0, discount: 0, revenue: 0 });
+    expect(Object.values(none)).toEqual([null, null, null, null, null, null, null]);
+  });
+});
+
+describe("fillRevenue", () => {
+  const row = (key: string) => ({ key, ...money });
+  it("điền 0 cho ngày không có số, mới nhất trước", () => {
+    const out = fillRevenue([row("2026-03-01")], "2026-02-27", "2026-03-01", "day");
+    expect(out.map((r) => r.key)).toEqual(["2026-03-01", "2026-02-28", "2026-02-27"]);
+    expect(out[0]).toEqual(row("2026-03-01"));
+    expect(out[1]).toMatchObject({ delivered: 0, revenue: 0, profit: 0 });
+  });
+  it("theo tháng: mỗi tháng chạm vào kỳ là một dòng", () => {
+    const out = fillRevenue([row("2025-12")], "2025-11-30", "2026-01-01", "month");
+    expect(out.map((r) => r.key)).toEqual(["2026-01", "2025-12", "2025-11"]);
+    expect(out[1]?.delivered).toBe(400);
+  });
+  it("kỳ 366 ngày ra đủ 366 dòng", () => {
+    expect(fillRevenue([], "2025-12-26", "2026-12-26", "day")).toHaveLength(366);
   });
 });
