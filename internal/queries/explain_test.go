@@ -127,16 +127,23 @@ func extraPlanCases(t *testing.T, f *fixture) []struct {
 	}
 }
 
-// Lịch sử mua của một khách ít đơn giữa 5.000 đơn của khách khác (plan khách hàng máy chủ, PR KH-3): đi theo index,
-// không đọc tuần tự bảng đơn, dòng đơn, lịch sử đơn.
+// Lịch sử mua của một khách giữa 2.000 khách, 20.000 đơn (plan khách hàng máy chủ, PR KH-3): đi theo index, không
+// đọc tuần tự bảng đơn, dòng đơn, lịch sử đơn.
 func TestPlanCustomerPurchases(t *testing.T) {
 	t.Parallel()
 	p := newPurchaseSeed(t)
-	p.seed.Bulk(5000, rand.New(rand.NewPCG(1, 2)), p.at.AddDate(0, -6, 0), p.at)
-	cust := p.customer()
-	p.exec(`UPDATE ord.orders SET customer_id = $1
-		WHERE id IN (SELECT id FROM ord.orders WHERE status = 'delivered' ORDER BY id LIMIT 20)`, cust)
+	p.seed.Bulk(20000, rand.New(rand.NewPCG(1, 2)), p.at.AddDate(0, -6, 0), p.at) //nolint:gosec // G404: dữ liệu thử, cần lặp lại được
+	p.exec(`WITH c AS (
+			INSERT INTO customer.customers (tenant_id, full_name)
+			SELECT $1::uuid, 'Khách ' || g FROM generate_series(1, 2000) AS g RETURNING id
+		), n AS (SELECT array_agg(id) AS ids FROM c)
+		UPDATE ord.orders AS o SET customer_id = n.ids[1 + (hashtext(o.id::text) & 2147483647) % 2000] FROM n`, p.tenant)
 	p.exec("ANALYZE ord.orders")
+	p.exec("ANALYZE customer.customers")
+	var cust uuid.UUID
+	p.staff.Exec(t, p.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT customer_id FROM ord.orders WHERE status = 'delivered' LIMIT 1").Scan(&cust)
+	})
 	page, count := queries.CustomerPurchasesSQL(cust, queries.PurchaseFilter{})
 	for name, q := range map[string]queries.BuiltSQL{"trang đầu": page, "tổng số dòng": count} {
 		scanned, _, err := testkit.SeqScanTables(t.Context(), p.staff.App, p.tenant,

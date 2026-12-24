@@ -272,7 +272,8 @@ func TestCustomerPurchases_Paging(t *testing.T) {
 	p := newPurchaseSeed(t)
 	cust := p.customer()
 	items := []reportseed.Item{
-		{Variant: p.dress, Qty: 1, Price: 100000}, {Variant: p.shirt, Qty: 1, Price: 150000},
+		{Variant: p.dress, Qty: 1, Price: 100000},
+		{Variant: p.shirt, Qty: 1, Price: 150000},
 		{Variant: p.skirt, Qty: 1, Price: 200000},
 	}
 	for i := range 200 {
