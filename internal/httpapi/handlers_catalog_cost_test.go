@@ -37,7 +37,7 @@ func (e *catalogAPIEnv) version(table, id string) int {
 	return e.staff.CountIn(e.t, e.tenant, "SELECT version FROM catalog."+table+" WHERE id = $1", id)
 }
 
-// TestCatalogAPI_CostHidden (SP-2): mọi đường trả biến thể kèm giá. Người thiếu catalog.cost.read nhận thân không có
+// TestCatalogAPI_CostHidden (SP-2): sáu thao tác sản phẩm, biến thể trả kèm giá. Người thiếu catalog.cost.read nhận thân không có
 // khóa costPrice, avgCost (không phải null hay 0); người có quyền nhận đúng số. Mỗi thao tác chạy cho cả hai người.
 func TestCatalogAPI_CostHidden(t *testing.T) {
 	t.Parallel()
