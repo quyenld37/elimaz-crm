@@ -490,13 +490,17 @@ func TestStocktake_LineWithoutAppliedBefore(t *testing.T) {
 	want(t, e.balance(v), inventory.Balance{OnHand: 7, Available: 7})
 }
 
-// Hai phiên cùng các mã bù trừ song song → như chạy lần lượt: mọi mã ra số đếm của cùng một phiên (phiên chạy sau), kể
-// cả mã chưa có dòng số dư.
+// Hai phiên cùng các mã bù trừ song song → như chạy lần lượt: mọi mã ra số đếm của cùng một phiên (phiên chạy sau).
+// Lượt chẵn: mã đã có số dư, canh khóa số dư trước khi đọc tổng bù trừ. Lượt lẻ: mã chưa có dòng số dư, canh việc chèn
+// dòng 0. Không trộn hai loại: câu chèn dòng thiếu tự xếp hàng hai phiên, che mất việc thiếu khóa.
 func TestStocktake_ConcurrentApplies(t *testing.T) {
 	t.Parallel()
 	e := newInvEnv(t)
 	for round := range 10 {
-		vs := append(e.variants(2), e.stock(10), e.stock(10))
+		vs := []uuid.UUID{e.stock(10), e.stock(10)}
+		if round%2 == 1 {
+			vs = e.variants(2)
+		}
 		ss := []inventory.Stocktake{e.mustStart(), e.mustStart()}
 		for _, v := range vs {
 			e.mustCount(ss[0].ID, v, 8)
