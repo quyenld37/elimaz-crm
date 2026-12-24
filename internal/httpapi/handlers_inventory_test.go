@@ -384,12 +384,12 @@ func TestInventoryAPI_AdjustNeedsStocktakeApply(t *testing.T) {
 	v := e.variant(e.w1, 10)
 	lines := fmt.Sprintf(`[{"variantId":%q,"quantity":5}]`, v)
 	id, ver := e.draft(boss, "adjust", e.w1, "", lines)
-	for _, who := range []string{keeper, applyElsewhere} {
-		expect(t, who+" tạo phiếu điều chỉnh", e.do(http.MethodPost, "/api/v1/inventory/documents", who, "ac-"+who,
+	for i, who := range []string{keeper, applyElsewhere} {
+		expect(t, who+" tạo phiếu điều chỉnh", e.do(http.MethodPost, "/api/v1/inventory/documents", who, fmt.Sprintf("ac-%d", i),
 			fmt.Sprintf(`{"warehouseId":%q,"kind":"adjust"}`, e.w1)), http.StatusForbidden, "forbidden")
 		expect(t, who+" ghi dòng phiếu điều chỉnh", e.do(http.MethodPut, "/api/v1/inventory/documents/"+id+"/lines", who,
-			"al-"+who, fmt.Sprintf(`{"version":%d,"lines":%s}`, ver, lines)), http.StatusForbidden, "forbidden")
-		expect(t, who+" ghi sổ phiếu điều chỉnh", e.post(id, ver, who, "ap-"+who), http.StatusForbidden, "forbidden")
+			fmt.Sprintf("al-%d", i), fmt.Sprintf(`{"version":%d,"lines":%s}`, ver, lines)), http.StatusForbidden, "forbidden")
+		expect(t, who+" ghi sổ phiếu điều chỉnh", e.post(id, ver, who, fmt.Sprintf("ap-%d", i)), http.StatusForbidden, "forbidden")
 	}
 	if got := e.onHand(v, e.w1); got != 10 {
 		t.Fatalf("bị từ chối mà tồn đổi: %d, mong 10", got)
@@ -483,7 +483,7 @@ func TestInventoryAPI_LineDetails(t *testing.T) {
 		for i, color := range []any{nil, "Đỏ"} {
 			if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, position, color)
 				VALUES ($1, $2, $3, $4, $5) RETURNING id`, e.tenant, e.product,
-				filestest.Image(t, tx, e.tenant, "product_image"), i, color).Scan(&red); err != nil {
+				filestest.Image(t, tx, e.tenant, "product_image"), i+1, color).Scan(&red); err != nil {
 				return err //nolint:wrapcheck // test
 			}
 		}

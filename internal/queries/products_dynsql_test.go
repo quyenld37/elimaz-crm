@@ -390,10 +390,10 @@ func TestSearchVariants_ActiveOnly(t *testing.T) {
 		for i := range 30 {
 			add(fmt.Sprintf("LOC%02d", i), fmt.Sprintf("ao loc %02d", i), "discontinued", "active", fmt.Sprintf("BCN%02d", i))
 		}
-		add("LOC90", "ao loc dang ban ten dai", "active", "active", "BCA")
-		add("LOC91", "ao loc moi ten rat dai", "draft", "active", "BCD")
-		add("LOC92", "ao loc het hang ten dai", "out_of_stock", "active", "BCH")
-		add("LOC93", "ao loc bien the ngung ban", "active", "discontinued", "BCV")
+		add("LOC90", "ao loc dang ban ten dai", "active", "active", "BCBAN")
+		add("LOC91", "ao loc moi ten rat dai", "draft", "active", "BCMOI")
+		add("LOC92", "ao loc het hang ten dai", "out_of_stock", "active", "BCHET")
+		add("LOC93", "ao loc bien the ngung ban", "active", "discontinued", "BCBIEN")
 		return nil
 	})
 	find := func(q string, activeOnly bool, limit int) (out []string) {
@@ -415,8 +415,8 @@ func TestSearchVariants_ActiveOnly(t *testing.T) {
 	}
 	for q, want := range map[string]string{
 		"LOC00-S": "LOC00-S discontinued false", "loc05-s": "LOC05-S discontinued false", "BCN07": "LOC07-S discontinued false",
-		"LOC92-S": "LOC92-S out_of_stock false", "BCH": "LOC92-S out_of_stock false",
-		"LOC93-S": "LOC93-S active false", "BCV": "LOC93-S active false",
+		"LOC92-S": "LOC92-S out_of_stock false", "BCHET": "LOC92-S out_of_stock false",
+		"LOC93-S": "LOC93-S active false", "BCBIEN": "LOC93-S active false",
 	} {
 		if got := find(q, true, 10); !slices.Equal(got, []string{want}) {
 			t.Errorf("gõ đúng %q: %v, mong %q", q, got, want)
