@@ -10191,7 +10191,7 @@ export type ListProductsData = {
     query?: {
         q?: string;
         /**
-         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán
+         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc có code, thì gồm cả Ngừng bán
          */
         status?: Array<ProductStatus>;
         categoryId?: string;
@@ -10218,7 +10218,7 @@ export type ListProductsData = {
          */
         dir?: 'asc' | 'desc';
         /**
-         * Khớp đúng mã mẫu, SKU hoặc barcode
+         * Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng bán
          */
         code?: string;
         /**

@@ -37245,8 +37245,8 @@ func decodeListPendingDraftsParams(args [1]string, argsEscaped bool, r *http.Req
 // ListProductsParams is parameters of listProducts operation.
 type ListProductsParams struct {
 	Q OptString `json:",omitempty,omitzero"`
-	// Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì
-	// gồm cả Ngừng bán.
+	// Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc
+	// có code, thì gồm cả Ngừng bán.
 	Status      []ProductStatus `json:",omitempty"`
 	CategoryId  OptUUID         `json:",omitempty,omitzero"`
 	TagId       OptUUID         `json:",omitempty,omitzero"`
@@ -37267,7 +37267,8 @@ type ListProductsParams struct {
 	Sort OptListProductsSort `json:",omitempty,omitzero"`
 	// Chiều xếp. Không gửi thì updated giảm dần, kiểu khác tăng dần.
 	Dir OptListProductsDir `json:",omitempty,omitzero"`
-	// Khớp đúng mã mẫu, SKU hoặc barcode.
+	// Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng
+	// bán.
 	Code OptString `json:",omitempty,omitzero"`
 	// NextCursor của trang trước, cùng sort và dir (khác → 400).
 	Cursor OptString `json:",omitempty,omitzero"`

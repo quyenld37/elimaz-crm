@@ -746,7 +746,7 @@ paths:
         - name: status
           in: query
           required: false
-          description: 'Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán'
+          description: 'Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc có code, thì gồm cả Ngừng bán'
           explode: true
           schema:
             type: array
@@ -816,7 +816,7 @@ paths:
         - name: code
           in: query
           required: false
-          description: Khớp đúng mã mẫu, SKU hoặc barcode
+          description: Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng bán
           schema:
             type: string
             maxLength: 64

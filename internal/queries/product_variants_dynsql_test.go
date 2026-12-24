@@ -330,7 +330,7 @@ func TestProducts_StockFilters(t *testing.T) {
 }
 
 // TestProducts_Total: total đếm mọi mẫu khớp bộ lọc (danh mục), giống nhau ở mọi trang (walk kiểm); lọc Code khớp đúng
-// mã mẫu, SKU (không phân biệt hoa thường) hoặc barcode, không khớp một phần.
+// mã mẫu, SKU (không phân biệt hoa thường) hoặc barcode, không khớp một phần, ra cả mẫu ngừng bán khi không chọn trạng thái.
 func TestProducts_Total(t *testing.T) {
 	t.Parallel()
 	e := newSortEnv(t)
@@ -346,8 +346,15 @@ func TestProducts_Total(t *testing.T) {
 	if got := e.walk(queries.ProductFilter{CategoryID: &cat}, 2); !slices.Equal(got, []string{"M3", "M2", "M1"}) {
 		t.Errorf("lọc danh mục: %v", got)
 	}
+	e.exec("UPDATE catalog.products SET status = 'discontinued' WHERE code = 'M5'")
+	if got := e.walk(queries.ProductFilter{}, 2); slices.Contains(got, "M5") || len(got) != 4 {
+		t.Errorf("không lọc gì phải bỏ mẫu ngừng bán: %v", got)
+	}
+	if got := e.walk(queries.ProductFilter{Code: "M5", Status: []string{"active"}}, 2); len(got) != 0 {
+		t.Errorf("có chọn trạng thái thì theo trạng thái: %v", got)
+	}
 	for code, want := range map[string][]string{
-		"m2": {"M2"}, " M4-14 ": {"M4"}, "m4-14": {"M4"}, "Bc0015": {"M5"}, "bc0015": nil, "M": nil, "M4-1": nil,
+		"m2": {"M2"}, "M5": {"M5"}, " M4-14 ": {"M4"}, "m4-14": {"M4"}, "Bc0015": {"M5"}, "bc0015": nil, "M": nil, "M4-1": nil,
 	} {
 		if got := e.walk(queries.ProductFilter{Code: code}, 2); !slices.Equal(got, want) {
 			t.Errorf("code %q: %v, muốn %v", code, got, want)

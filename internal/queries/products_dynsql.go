@@ -150,7 +150,8 @@ func parseSortCursor(raw string) (Cursor, bool) {
 // (đúng), tên không dấu (khớp hơn 1.000 mẫu: chỉ 1.000 mẫu sửa gần nhất). Status rỗng: mọi trạng thái trừ ngừng bán
 // (discontinued), riêng Stock = StockShortage thì gồm cả ngừng bán (thiếu hàng của mẫu nào cũng phải xử lý, và khớp số
 // đếm ProductCounts). CategoryID: danh mục đó và mọi danh mục con, cháu. WarehouseID khác uuid.Nil: thêm cột Available ở kho đó (bên gọi đã kiểm
-// quyền xem kho). Code: khớp đúng mã mẫu, SKU (không phân biệt hoa thường) hoặc barcode; rỗng không lọc. Sort rỗng:
+// quyền xem kho). Code: khớp đúng mã mẫu, SKU (không phân biệt hoa thường) hoặc barcode; rỗng không lọc; có Code mà
+// Status rỗng thì gồm cả ngừng bán (chủ shop 25/12/2026: gõ hay quét đúng mã thì phải ra). Sort rỗng:
 // updated giảm (bỏ qua Desc); khác rỗng: chiều theo Desc. SeeCost: người gọi được xem Giá vốn (Sort cost cần). Phạm vi
 // kho của StockInStock, StockAvailable và SortOnHand: đúng WarehouseID nếu có, không thì AllWarehouses hay WarehouseIDs.
 // Cursor: trang sau, phải cùng kiểu và chiều xếp. Limit 1–100.
@@ -536,7 +537,7 @@ func productConds(f ProductFilter, inCategory []uuid.UUID, args *sqlArgs) (strin
 	switch {
 	case len(f.Status) > 0:
 		and("p.status = ANY(" + args.add(f.Status) + "::text[])")
-	case f.Stock != StockShortage:
+	case f.Stock != StockShortage && strings.TrimSpace(f.Code) == "":
 		and("p.status <> 'discontinued'")
 	}
 	if f.CategoryID != nil {
