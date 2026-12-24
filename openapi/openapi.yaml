@@ -1420,6 +1420,90 @@ paths:
                 $ref: "#/components/schemas/AttributeValue"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/catalog/attributes/{id}:
+    patch:
+      operationId: updateAttribute
+      summary: Sửa tên, vị trí của thuộc tính khi version còn khớp
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/AttributeID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAttributeRequest"
+      responses:
+        "200":
+          description: Thuộc tính sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribute"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/attributes/{id}/delete:
+    post:
+      operationId: deleteAttribute
+      summary: Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size, thuộc tính bắt buộc để lên kệ)
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/AttributeID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "204":
+          description: Đã xóa
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/attribute-values/{id}:
+    patch:
+      operationId: updateAttributeValue
+      summary: Sửa giá trị khi version còn khớp; đổi tên màu, size thì đổi cả biến thể và ảnh gắn màu
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/AttributeValueID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAttributeValueRequest"
+      responses:
+        "200":
+          description: Giá trị sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeValue"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/attribute-values/{id}/delete:
+    post:
+      operationId: deleteAttributeValue
+      summary: Xóa giá trị khi không sản phẩm chưa xóa nào dùng
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/AttributeValueID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "204":
+          description: Đã xóa
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/catalog/tags:
     get:
       operationId: listTags
@@ -11569,6 +11653,13 @@ components:
       schema:
         type: string
         format: uuid
+    AttributeValueID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     SupplierID:
       name: id
       in: path
@@ -12126,6 +12217,8 @@ components:
         - permission_not_allowed_for_key
         # Sản phẩm, danh mục (M1-27, M1-34)
         - already_exists
+        - attribute_in_use
+        - attribute_protected
         - barcode_taken
         - category_cycle
         - category_in_use
@@ -12444,7 +12537,7 @@ components:
         products:
           type: integer
           format: int32
-          description: Chỉ có ở category_in_use — số sản phẩm cha chưa xóa còn gắn danh mục
+          description: Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
         children:
           type: integer
           format: int32
@@ -16754,7 +16847,7 @@ components:
           format: int64
     AttributeValue:
       type: object
-      required: [id, attributeId, value, position]
+      required: [id, attributeId, value, position, version, productCount]
       properties:
         id:
           type: string
@@ -16766,9 +16859,17 @@ components:
           type: string
         position:
           $ref: "#/components/schemas/Position"
+        version:
+          type: integer
+          format: int64
+        productCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Số sản phẩm cha chưa xóa đang dùng
     Attribute:
       type: object
-      required: [id, code, name, position, values]
+      required: [id, code, name, position, version, productCount, values]
       properties:
         id:
           type: string
@@ -16779,6 +16880,14 @@ components:
           type: string
         position:
           $ref: "#/components/schemas/Position"
+        version:
+          type: integer
+          format: int64
+        productCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Số sản phẩm cha chưa xóa đang dùng
         values:
           type: array
           items:
@@ -16797,6 +16906,30 @@ components:
       type: object
       required: [value]
       properties:
+        value:
+          $ref: "#/components/schemas/ClassName"
+        position:
+          $ref: "#/components/schemas/Position"
+    UpdateAttributeRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          $ref: "#/components/schemas/ClassName"
+        position:
+          $ref: "#/components/schemas/Position"
+    UpdateAttributeValueRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
         value:
           $ref: "#/components/schemas/ClassName"
         position:

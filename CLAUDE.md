@@ -16,6 +16,7 @@ sửa tệp vùng đó. Màn hình trông thế nào: `DESIGN.md`.
   `gh workflow run ci.yml --ref main -f luot=toan-bo`.
 - Máy Mac chỉ build, typecheck, unit test thuần. Docker, test cần database và e2e chạy trên GitHub. CRM không có
   test trình duyệt.
+- Không chạy `golangci-lint` cả repo hay `go test ./tests/arch/` trên máy Mac; để CI chạy.
 
 ## Cách làm việc
 

@@ -3878,11 +3878,14 @@ func (*AttachmentUrl) getAttachmentUrlRes() {}
 
 // Ref: #/components/schemas/Attribute
 type Attribute struct {
-	ID       uuid.UUID        `json:"id"`
-	Code     string           `json:"code"`
-	Name     string           `json:"name"`
-	Position Position         `json:"position"`
-	Values   []AttributeValue `json:"values"`
+	ID       uuid.UUID `json:"id"`
+	Code     string    `json:"code"`
+	Name     string    `json:"name"`
+	Position Position  `json:"position"`
+	Version  int64     `json:"version"`
+	// Số sản phẩm cha chưa xóa đang dùng.
+	ProductCount int32            `json:"productCount"`
+	Values       []AttributeValue `json:"values"`
 }
 
 // GetID returns the value of ID.
@@ -3903,6 +3906,16 @@ func (s *Attribute) GetName() string {
 // GetPosition returns the value of Position.
 func (s *Attribute) GetPosition() Position {
 	return s.Position
+}
+
+// GetVersion returns the value of Version.
+func (s *Attribute) GetVersion() int64 {
+	return s.Version
+}
+
+// GetProductCount returns the value of ProductCount.
+func (s *Attribute) GetProductCount() int32 {
+	return s.ProductCount
 }
 
 // GetValues returns the value of Values.
@@ -3930,12 +3943,23 @@ func (s *Attribute) SetPosition(val Position) {
 	s.Position = val
 }
 
+// SetVersion sets the value of Version.
+func (s *Attribute) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetProductCount sets the value of ProductCount.
+func (s *Attribute) SetProductCount(val int32) {
+	s.ProductCount = val
+}
+
 // SetValues sets the value of Values.
 func (s *Attribute) SetValues(val []AttributeValue) {
 	s.Values = val
 }
 
 func (*Attribute) createAttributeRes() {}
+func (*Attribute) updateAttributeRes() {}
 
 // Ref: #/components/schemas/AttributeValue
 type AttributeValue struct {
@@ -3943,6 +3967,9 @@ type AttributeValue struct {
 	AttributeId uuid.UUID `json:"attributeId"`
 	Value       string    `json:"value"`
 	Position    Position  `json:"position"`
+	Version     int64     `json:"version"`
+	// Số sản phẩm cha chưa xóa đang dùng.
+	ProductCount int32 `json:"productCount"`
 }
 
 // GetID returns the value of ID.
@@ -3965,6 +3992,16 @@ func (s *AttributeValue) GetPosition() Position {
 	return s.Position
 }
 
+// GetVersion returns the value of Version.
+func (s *AttributeValue) GetVersion() int64 {
+	return s.Version
+}
+
+// GetProductCount returns the value of ProductCount.
+func (s *AttributeValue) GetProductCount() int32 {
+	return s.ProductCount
+}
+
 // SetID sets the value of ID.
 func (s *AttributeValue) SetID(val uuid.UUID) {
 	s.ID = val
@@ -3985,7 +4022,18 @@ func (s *AttributeValue) SetPosition(val Position) {
 	s.Position = val
 }
 
-func (*AttributeValue) addAttributeValueRes() {}
+// SetVersion sets the value of Version.
+func (s *AttributeValue) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetProductCount sets the value of ProductCount.
+func (s *AttributeValue) SetProductCount(val int32) {
+	s.ProductCount = val
+}
+
+func (*AttributeValue) addAttributeValueRes()    {}
+func (*AttributeValue) updateAttributeValueRes() {}
 
 // Ref: #/components/schemas/Attribution
 type Attribution struct {
@@ -20993,6 +21041,16 @@ func (s *DeepHealth) SetLastFileSyncAgeM(val OptInt64) {
 	s.LastFileSyncAgeM = val
 }
 
+// DeleteAttributeNoContent is response for DeleteAttribute operation.
+type DeleteAttributeNoContent struct{}
+
+func (*DeleteAttributeNoContent) deleteAttributeRes() {}
+
+// DeleteAttributeValueNoContent is response for DeleteAttributeValue operation.
+type DeleteAttributeValueNoContent struct{}
+
+func (*DeleteAttributeValueNoContent) deleteAttributeValueRes() {}
+
 // DeleteConversationTagNoContent is response for DeleteConversationTag operation.
 type DeleteConversationTagNoContent struct{}
 
@@ -22008,7 +22066,8 @@ type Error struct {
 	Count OptInt32 `json:"count"`
 	// Chỉ có ở legacy_return_exists, import_exists — bản ghi đã có (M7, Task 264, 268).
 	ExistingId OptUUID `json:"existingId"`
-	// Chỉ có ở category_in_use — số sản phẩm cha chưa xóa còn gắn danh mục.
+	// Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh
+	// mục hay thuộc tính.
 	Products OptInt32 `json:"products"`
 	// Chỉ có ở category_in_use — số danh mục con đang dùng.
 	Children OptInt32 `json:"children"`
@@ -22456,6 +22515,8 @@ func (*ErrorStatusCode) createTrafficSourceRes()            {}
 func (*ErrorStatusCode) createUploadRes()                   {}
 func (*ErrorStatusCode) createWebCampaignRes()              {}
 func (*ErrorStatusCode) decideLaunchRunRes()                {}
+func (*ErrorStatusCode) deleteAttributeRes()                {}
+func (*ErrorStatusCode) deleteAttributeValueRes()           {}
 func (*ErrorStatusCode) deleteConversationTagRes()          {}
 func (*ErrorStatusCode) deleteCouponRes()                   {}
 func (*ErrorStatusCode) deleteCustomerAddressRes()          {}
@@ -22767,6 +22828,8 @@ func (*ErrorStatusCode) unlockStaffRes()                    {}
 func (*ErrorStatusCode) unpublishProductsRes()              {}
 func (*ErrorStatusCode) updateAffiliateRes()                {}
 func (*ErrorStatusCode) updateAffiliateSettingsRes()        {}
+func (*ErrorStatusCode) updateAttributeRes()                {}
+func (*ErrorStatusCode) updateAttributeValueRes()           {}
 func (*ErrorStatusCode) updateAutoDispatchSettingsRes()     {}
 func (*ErrorStatusCode) updateAutomationRuleRes()           {}
 func (*ErrorStatusCode) updateCarrierAccountRes()           {}
@@ -61335,6 +61398,80 @@ func (s *UpdateAffiliateRequest) SetWebAccountId(val OptString) {
 // SetVersion sets the value of Version.
 func (s *UpdateAffiliateRequest) SetVersion(val int64) {
 	s.Version = val
+}
+
+// Ref: #/components/schemas/UpdateAttributeRequest
+type UpdateAttributeRequest struct {
+	Version  int64        `json:"version"`
+	Name     OptClassName `json:"name"`
+	Position OptPosition  `json:"position"`
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateAttributeRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetName returns the value of Name.
+func (s *UpdateAttributeRequest) GetName() OptClassName {
+	return s.Name
+}
+
+// GetPosition returns the value of Position.
+func (s *UpdateAttributeRequest) GetPosition() OptPosition {
+	return s.Position
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateAttributeRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetName sets the value of Name.
+func (s *UpdateAttributeRequest) SetName(val OptClassName) {
+	s.Name = val
+}
+
+// SetPosition sets the value of Position.
+func (s *UpdateAttributeRequest) SetPosition(val OptPosition) {
+	s.Position = val
+}
+
+// Ref: #/components/schemas/UpdateAttributeValueRequest
+type UpdateAttributeValueRequest struct {
+	Version  int64        `json:"version"`
+	Value    OptClassName `json:"value"`
+	Position OptPosition  `json:"position"`
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateAttributeValueRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetValue returns the value of Value.
+func (s *UpdateAttributeValueRequest) GetValue() OptClassName {
+	return s.Value
+}
+
+// GetPosition returns the value of Position.
+func (s *UpdateAttributeValueRequest) GetPosition() OptPosition {
+	return s.Position
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateAttributeValueRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetValue sets the value of Value.
+func (s *UpdateAttributeValueRequest) SetValue(val OptClassName) {
+	s.Value = val
+}
+
+// SetPosition sets the value of Position.
+func (s *UpdateAttributeValueRequest) SetPosition(val OptPosition) {
+	s.Position = val
 }
 
 // Ref: #/components/schemas/UpdateAutoDispatchSettingsRequest

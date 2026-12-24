@@ -79,7 +79,7 @@ export type Error = {
      */
     existingId?: string;
     /**
-     * Chỉ có ở category_in_use — số sản phẩm cha chưa xóa còn gắn danh mục
+     * Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
      */
     products?: number;
     /**
@@ -2690,6 +2690,11 @@ export type AttributeValue = {
     attributeId: string;
     value: string;
     position: Position;
+    version: number;
+    /**
+     * Số sản phẩm cha chưa xóa đang dùng
+     */
+    productCount: number;
 };
 
 export type Attribute = {
@@ -2697,6 +2702,11 @@ export type Attribute = {
     code: string;
     name: string;
     position: Position;
+    version: number;
+    /**
+     * Số sản phẩm cha chưa xóa đang dùng
+     */
+    productCount: number;
     values: Array<AttributeValue>;
 };
 
@@ -2708,6 +2718,18 @@ export type CreateAttributeRequest = {
 
 export type AddAttributeValueRequest = {
     value: ClassName;
+    position?: Position;
+};
+
+export type UpdateAttributeRequest = {
+    version: number;
+    name?: ClassName;
+    position?: Position;
+};
+
+export type UpdateAttributeValueRequest = {
+    version: number;
+    value?: ClassName;
     position?: Position;
 };
 
@@ -8897,6 +8919,8 @@ export type CategoryId = string;
 
 export type AttributeId = string;
 
+export type AttributeValueId = string;
+
 export type SupplierId = string;
 
 export type ShipmentId = string;
@@ -10959,6 +10983,138 @@ export type AddAttributeValueResponses = {
 };
 
 export type AddAttributeValueResponse = AddAttributeValueResponses[keyof AddAttributeValueResponses];
+
+export type UpdateAttributeData = {
+    body: UpdateAttributeRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/attributes/{id}';
+};
+
+export type UpdateAttributeErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateAttributeError = UpdateAttributeErrors[keyof UpdateAttributeErrors];
+
+export type UpdateAttributeResponses = {
+    /**
+     * Thuộc tính sau khi sửa
+     */
+    200: Attribute;
+};
+
+export type UpdateAttributeResponse = UpdateAttributeResponses[keyof UpdateAttributeResponses];
+
+export type DeleteAttributeData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/attributes/{id}/delete';
+};
+
+export type DeleteAttributeErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteAttributeError = DeleteAttributeErrors[keyof DeleteAttributeErrors];
+
+export type DeleteAttributeResponses = {
+    /**
+     * Đã xóa
+     */
+    204: void;
+};
+
+export type DeleteAttributeResponse = DeleteAttributeResponses[keyof DeleteAttributeResponses];
+
+export type UpdateAttributeValueData = {
+    body: UpdateAttributeValueRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/attribute-values/{id}';
+};
+
+export type UpdateAttributeValueErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateAttributeValueError = UpdateAttributeValueErrors[keyof UpdateAttributeValueErrors];
+
+export type UpdateAttributeValueResponses = {
+    /**
+     * Giá trị sau khi sửa
+     */
+    200: AttributeValue;
+};
+
+export type UpdateAttributeValueResponse = UpdateAttributeValueResponses[keyof UpdateAttributeValueResponses];
+
+export type DeleteAttributeValueData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/attribute-values/{id}/delete';
+};
+
+export type DeleteAttributeValueErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteAttributeValueError = DeleteAttributeValueErrors[keyof DeleteAttributeValueErrors];
+
+export type DeleteAttributeValueResponses = {
+    /**
+     * Đã xóa
+     */
+    204: void;
+};
+
+export type DeleteAttributeValueResponse = DeleteAttributeValueResponses[keyof DeleteAttributeValueResponses];
 
 export type ListTagsData = {
     body?: never;

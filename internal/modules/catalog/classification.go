@@ -71,12 +71,14 @@ type CategoryPatch struct {
 	ParentID   *uuid.UUID
 }
 
-// Attribute là một thuộc tính kèm giá trị (theo vị trí).
+// Attribute là một thuộc tính kèm giá trị (theo vị trí). ProductCount: số mẫu chưa xóa đang dùng.
 type Attribute struct {
-	ID         uuid.UUID
-	Code, Name string
-	Position   int32
-	Values     []AttributeValue
+	ID           uuid.UUID
+	Code, Name   string
+	Position     int32
+	Version      int64
+	ProductCount int
+	Values       []AttributeValue
 }
 
 // AttributeValue là một giá trị của thuộc tính.
@@ -84,6 +86,8 @@ type AttributeValue struct {
 	ID, AttributeID uuid.UUID
 	Value           string
 	Position        int32
+	Version         int64
+	ProductCount    int
 }
 
 // AttributeInput là thuộc tính khi tạo; Code chuẩn hóa chữ thường.
@@ -310,7 +314,9 @@ func (w Writer) CreateAttribute(ctx context.Context, tx pgx.Tx, in AttributeInpu
 	if err != nil {
 		return Attribute{}, fmt.Errorf("ghi thuộc tính: %w", mapWriteError(err))
 	}
-	a := Attribute{ID: row.ID, Code: row.Code, Name: row.Name, Position: row.Position, Values: []AttributeValue{}}
+	a := Attribute{
+		ID: row.ID, Code: row.Code, Name: row.Name, Position: row.Position, Version: row.Version, Values: []AttributeValue{},
+	}
 	if err := w.audit(ctx, tx, actor, "catalog.attribute.create", "catalog.attribute", a.ID, nil,
 		map[string]any{"code": a.Code, "name": a.Name}); err != nil {
 		return Attribute{}, err
@@ -319,7 +325,7 @@ func (w Writer) CreateAttribute(ctx context.Context, tx pgx.Tx, in AttributeInpu
 }
 
 // AddAttributeValue thêm giá trị vào thuộc tính attributeID. Lỗi: ErrInvalidInput, ErrNotFound (thuộc tính không có
-// trong shop), ErrAlreadyExists (thuộc tính đã có giá trị này).
+// trong shop), ErrAlreadyExists (thuộc tính đã có giá trị này, kể cả khác hoa thường hay dấu).
 func (w Writer) AddAttributeValue(ctx context.Context, tx pgx.Tx, attributeID uuid.UUID, in AttributeValueInput,
 	actor identity.AuthUser,
 ) (AttributeValue, error) {
@@ -327,16 +333,24 @@ func (w Writer) AddAttributeValue(ctx context.Context, tx pgx.Tx, attributeID uu
 		return AttributeValue{}, err
 	}
 	value := strings.TrimSpace(in.Value)
-	if !validLine(value, maxClassName) || strings.Contains(value, ";") { // ";" tách nhiều giá trị trong ô Excel
+	if !validValue(value, maxClassName) {
 		return AttributeValue{}, ErrInvalidInput
 	}
-	row, err := store.New(tx).InsertAttributeValue(ctx, store.InsertAttributeValueParams{
+	q := store.New(tx)
+	// Khóa thuộc tính để hai lần thêm cùng lúc so trùng lần lượt.
+	if _, err := lockAttributeRow(ctx, q, attributeID); err != nil {
+		return AttributeValue{}, err
+	}
+	if err := valueNameFree(ctx, q, attributeID, uuid.Nil, value); err != nil {
+		return AttributeValue{}, err
+	}
+	row, err := q.InsertAttributeValue(ctx, store.InsertAttributeValueParams{
 		TenantID: actor.TenantID, AttributeID: attributeID, Value: value, Position: in.Position,
 	})
 	if err != nil {
 		return AttributeValue{}, fmt.Errorf("ghi giá trị thuộc tính: %w", mapWriteError(err))
 	}
-	v := AttributeValue(row)
+	v := valueFromRow(store.LockAttributeValueRow(row))
 	if err := w.audit(ctx, tx, actor, "catalog.attribute.add_value", "catalog.attribute", attributeID, nil,
 		map[string]any{"valueId": v.ID.String(), "value": v.Value}); err != nil {
 		return AttributeValue{}, err
@@ -344,7 +358,7 @@ func (w Writer) AddAttributeValue(ctx context.Context, tx pgx.Tx, attributeID uu
 	return v, nil
 }
 
-// ListAttributes trả mọi thuộc tính của shop kèm giá trị, theo vị trí.
+// ListAttributes trả mọi thuộc tính của shop kèm giá trị, theo vị trí, kèm số mẫu đang dùng.
 func ListAttributes(ctx context.Context, tx pgx.Tx) ([]Attribute, error) {
 	q := store.New(tx)
 	attrs, err := q.ListAttributes(ctx)
@@ -355,9 +369,15 @@ func ListAttributes(ctx context.Context, tx pgx.Tx) ([]Attribute, error) {
 	if err != nil {
 		return nil, fmt.Errorf("đọc giá trị thuộc tính: %w", err)
 	}
+	counts, err := attributeUsage(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	byAttr := map[uuid.UUID][]AttributeValue{}
-	for _, v := range values {
-		byAttr[v.AttributeID] = append(byAttr[v.AttributeID], AttributeValue(v))
+	for _, r := range values {
+		v := valueFromRow(store.LockAttributeValueRow(r))
+		v.ProductCount = counts[v.ID]
+		byAttr[v.AttributeID] = append(byAttr[v.AttributeID], v)
 	}
 	out := make([]Attribute, 0, len(attrs))
 	for _, a := range attrs {
@@ -365,7 +385,9 @@ func ListAttributes(ctx context.Context, tx pgx.Tx) ([]Attribute, error) {
 		if vs == nil {
 			vs = []AttributeValue{}
 		}
-		out = append(out, Attribute{ID: a.ID, Code: a.Code, Name: a.Name, Position: a.Position, Values: vs})
+		out = append(out, Attribute{
+			ID: a.ID, Code: a.Code, Name: a.Name, Position: a.Position, Version: a.Version, ProductCount: counts[a.ID], Values: vs,
+		})
 	}
 	return out, nil
 }
