@@ -90,7 +90,7 @@ func search(ctx context.Context, tx pgx.Tx, q string, tag *uuid.UUID, limit int)
 	hits := make([]SearchHit, 0, len(rows))
 	for _, r := range rows {
 		hits = append(hits, hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent,
-			r.LastOrderAt, matched))
+			r.LastOrderAt, matched).withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt))
 	}
 	return hits, fillPhones(ctx, tx, hits)
 }
@@ -183,6 +183,12 @@ func hitOf(id uuid.UUID, code, name string, orders, delivered, returned int32, s
 	if done := h.Stats.DeliveredCount + h.Stats.ReturnedCount; done > 0 {
 		h.Stats.ReturnRateBP = h.Stats.ReturnedCount * 10000 / done
 	}
+	return h
+}
+
+// withPurchases gắn hai ngày mua vào kết quả tìm.
+func (h SearchHit) withPurchases(first, last pgtype.Timestamptz) SearchHit {
+	h.Stats = h.Stats.withPurchases(first, last)
 	return h
 }
 
@@ -360,9 +366,13 @@ func listByCreated(ctx context.Context, tx pgx.Tx, p store.ListRootsParams, afte
 	rows, next := pageOf(rows, limit, func(r store.ListRootsRow) ListCursor {
 		return ListCursor{CreatedAt: r.CreatedAt, ID: r.ID}
 	})
-	return hitsOf(rows, func(r store.ListRootsRow) SearchHit {
-		return hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt, "")
-	}), next, nil
+	return hitsOf(rows, rootHit), next, nil
+}
+
+// rootHit đổi một dòng danh sách khách gốc thành SearchHit.
+func rootHit(r store.ListRootsRow) SearchHit {
+	return hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt, "").
+		withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt)
 }
 
 // listSorted là các cách xếp khác mặc định: trang theo (khóa xếp, id); khóa xếp do chính câu SQL tính và trả về nên
@@ -386,6 +396,10 @@ func listSorted(ctx context.Context, tx pgx.Tx, base store.ListRootsParams, f Li
 		return ListCursor{CreatedAt: r.CreatedAt, ID: r.ID, Sort: f.Sort, Key: r.SortKey}
 	})
 	return hitsOf(rows, func(r store.ListRootsSortedRow) SearchHit {
-		return hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt, "")
+		return rootHit(store.ListRootsRow{
+			ID: r.ID, Code: r.Code, FullName: r.FullName, OrderCount: r.OrderCount, DeliveredCount: r.DeliveredCount,
+			ReturnedCount: r.ReturnedCount, TotalSpent: r.TotalSpent, LastOrderAt: r.LastOrderAt, CreatedAt: r.CreatedAt,
+			FirstPurchaseAt: r.FirstPurchaseAt, LastPurchaseAt: r.LastPurchaseAt,
+		})
 	}), next, nil
 }

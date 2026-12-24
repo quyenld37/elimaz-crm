@@ -12937,6 +12937,24 @@ func (s *CustomerStats) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.CycleDays.Get(); ok {
+			if err := func() error {
+				if err := (validate.Float{}).Validate(float64(value)); err != nil {
+					return errors.Wrap(err, "float")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cycleDays",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -22627,6 +22645,8 @@ func (s ProductStatus) Validate() error {
 	case "draft":
 		return nil
 	case "active":
+		return nil
+	case "out_of_stock":
 		return nil
 	case "discontinued":
 		return nil

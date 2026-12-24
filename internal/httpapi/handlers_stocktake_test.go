@@ -49,7 +49,8 @@ func version(t *testing.T, m map[string]any) int {
 	return int(f)
 }
 
-// Luồng đủ qua API: mở, đếm, xem trước, áp dụng (thiếu so với phần giữ → shortages), audit; mở trùng kho → 409.
+// Luồng đủ qua API: mở, đếm, xem trước, áp dụng (thiếu so với phần giữ → shortages), audit; mở phiên thứ hai
+// cùng kho được.
 func TestStocktakeAPI_Flow(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
@@ -57,7 +58,7 @@ func TestStocktakeAPI_Flow(t *testing.T) {
 	if s["status"] != "open" || s["warehouseId"] != e.w1.String() {
 		t.Fatalf("phiên tạo sai: %v", s)
 	}
-	expect(t, "mở phiên thứ hai cùng kho", e.startStk(stkApply, e.w1, "s2"), http.StatusConflict, "stocktake_open")
+	mustOK(t, "mở phiên thứ hai cùng kho", e.startStk(stkApply, e.w1, "s2"), http.StatusCreated)
 
 	l := mustOK(t, "recordStocktakeCount", e.countStk(stkCountW1, id, v, `{"counted":7}`, "c1"), http.StatusOK)
 	if l["expectedOnShelf"] != float64(5) || l["delta"] != float64(2) || l["version"] != float64(1) {

@@ -434,11 +434,11 @@ type Handler interface {
 	CountOrders(ctx context.Context, params CountOrdersParams) (CountOrdersRes, error)
 	// CountProducts implements countProducts operation.
 	//
-	// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp
-	// hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không
-	// biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so
-	// với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó,
-	// không có → 403.
+	// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock của stock chỉ đếm mẫu chưa
+	// ngừng bán: sắp hết là có ít nhất một biến thể còn 1–2 cái có thể bán;
+	// hết hàng là không biến thể nào còn có thể bán. shortage: có biến thể có thể
+	// bán âm (thiếu so với phần giữ). stock chỉ có khi gửi warehouseId; cần
+	// inventory.read ở kho đó, không có → 403.
 	//
 	// GET /api/v1/catalog/products/counts
 	CountProducts(ctx context.Context, params CountProductsParams) (CountProductsRes, error)
@@ -1519,7 +1519,8 @@ type Handler interface {
 	//
 	// Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm
 	// candidates); số đếm âm → 422 negative_count; phiên không mở → 409 stocktake_not_open.
-	// Mỗi lần quét một khóa chống trùng riêng.
+	// Mỗi lần quét một khóa chống trùng riêng. Phiên kiểm thường: mỗi lần cộng
+	// tăng version phiên.
 	//
 	// POST /api/v1/inventory/stocktakes/{id}/increments
 	IncrementStocktakeLine(ctx context.Context, req *IncrementStocktakeLineRequest, params IncrementStocktakeLineParams) (IncrementStocktakeLineRes, error)
@@ -2837,8 +2838,8 @@ type Handler interface {
 	StartLiveSessionManually(ctx context.Context, req *StartLiveSessionRequest, params StartLiveSessionManuallyParams) (StartLiveSessionManuallyRes, error)
 	// StartStocktake implements startStocktake operation.
 	//
-	// Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng →
-	// invalid_input).
+	// Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên
+	// mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input).
 	//
 	// POST /api/v1/inventory/stocktakes
 	StartStocktake(ctx context.Context, req *StartStocktakeRequest, params StartStocktakeParams) (StartStocktakeRes, error)
@@ -3283,10 +3284,12 @@ type Handler interface {
 	// WebCatalogProducts implements webCatalogProducts operation.
 	//
 	// Task 190 (M5-07). Chỉ mẫu chưa xóa của người bán đang hoạt động; mọi trạng
-	// thái (draft, active, discontinued) để website tự ẩn. Mã trong ids không có trong kết
-	// quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ khỏi bản
-	// sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo
-	// sự kiện sản phẩm.
+	// thái (draft, active, discontinued) để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả
+	// status active, biến thể đang bán vẫn sellable true nhưng available false dù kho còn
+	// hàng: trang vẫn xem được, báo giá và đặt đơn bị từ chối. Mã trong ids không
+	// có trong kết quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ
+	// khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s,
+	// làm mới theo sự kiện sản phẩm.
 	//
 	// GET /api/v1/web/catalog/products
 	WebCatalogProducts(ctx context.Context, params WebCatalogProductsParams) (WebCatalogProductsRes, error)

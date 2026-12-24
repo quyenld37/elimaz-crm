@@ -20596,6 +20596,15 @@ type CustomerStats struct {
 	LastOrderAt    OptDateTime `json:"lastOrderAt"`
 	// Tỷ lệ hoàn theo phần vạn = hoàn × 10000 / (giao xong + hoàn).
 	ReturnRateBp int32 `json:"returnRateBp"`
+	// Ngày mua đầu (lúc đơn sang Thành công); trống khi chưa mua.
+	FirstPurchaseAt OptDateTime `json:"firstPurchaseAt"`
+	// Ngày mua cuối; trống khi chưa mua.
+	LastPurchaseAt OptDateTime `json:"lastPurchaseAt"`
+	// Chu kỳ mua (ngày) = (ngày mua cuối − ngày mua đầu) / (số lần mua − 1); trống khi
+	// mua dưới 2 lần.
+	CycleDays OptFloat64 `json:"cycleDays"`
+	// Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua.
+	IdleDays OptInt32 `json:"idleDays"`
 }
 
 // GetOrderCount returns the value of OrderCount.
@@ -20628,6 +20637,26 @@ func (s *CustomerStats) GetReturnRateBp() int32 {
 	return s.ReturnRateBp
 }
 
+// GetFirstPurchaseAt returns the value of FirstPurchaseAt.
+func (s *CustomerStats) GetFirstPurchaseAt() OptDateTime {
+	return s.FirstPurchaseAt
+}
+
+// GetLastPurchaseAt returns the value of LastPurchaseAt.
+func (s *CustomerStats) GetLastPurchaseAt() OptDateTime {
+	return s.LastPurchaseAt
+}
+
+// GetCycleDays returns the value of CycleDays.
+func (s *CustomerStats) GetCycleDays() OptFloat64 {
+	return s.CycleDays
+}
+
+// GetIdleDays returns the value of IdleDays.
+func (s *CustomerStats) GetIdleDays() OptInt32 {
+	return s.IdleDays
+}
+
 // SetOrderCount sets the value of OrderCount.
 func (s *CustomerStats) SetOrderCount(val int32) {
 	s.OrderCount = val
@@ -20656,6 +20685,26 @@ func (s *CustomerStats) SetLastOrderAt(val OptDateTime) {
 // SetReturnRateBp sets the value of ReturnRateBp.
 func (s *CustomerStats) SetReturnRateBp(val int32) {
 	s.ReturnRateBp = val
+}
+
+// SetFirstPurchaseAt sets the value of FirstPurchaseAt.
+func (s *CustomerStats) SetFirstPurchaseAt(val OptDateTime) {
+	s.FirstPurchaseAt = val
+}
+
+// SetLastPurchaseAt sets the value of LastPurchaseAt.
+func (s *CustomerStats) SetLastPurchaseAt(val OptDateTime) {
+	s.LastPurchaseAt = val
+}
+
+// SetCycleDays sets the value of CycleDays.
+func (s *CustomerStats) SetCycleDays(val OptFloat64) {
+	s.CycleDays = val
+}
+
+// SetIdleDays sets the value of IdleDays.
+func (s *CustomerStats) SetIdleDays(val OptInt32) {
+	s.IdleDays = val
 }
 
 // Ref: #/components/schemas/CustomerTag
@@ -47468,11 +47517,15 @@ func (*ProductClassification) setProductClassificationRes() {}
 
 // Ref: #/components/schemas/ProductCounts
 type ProductCounts struct {
-	Total        int32 `json:"total"`
-	Draft        int32 `json:"draft"`
-	Active       int32 `json:"active"`
-	Discontinued int32 `json:"discontinued"`
-	// Mẫu nháp hay đang bán chưa có ảnh nào.
+	// Mọi mẫu chưa xóa, gồm cả Ngừng bán (listProducts không gửi status thì không có
+	// Ngừng bán).
+	Total  int32 `json:"total"`
+	Draft  int32 `json:"draft"`
+	Active int32 `json:"active"`
+	// Mẫu ở trạng thái Hết hàng (khác stock.outOfStock, đếm theo tồn).
+	OutOfStock   OptInt32 `json:"outOfStock"`
+	Discontinued int32    `json:"discontinued"`
+	// Mẫu chưa ngừng bán chưa có ảnh nào.
 	MissingImage int32 `json:"missingImage"`
 	// Chỉ khi gửi warehouseId.
 	Stock OptProductCountsStock `json:"stock"`
@@ -47491,6 +47544,11 @@ func (s *ProductCounts) GetDraft() int32 {
 // GetActive returns the value of Active.
 func (s *ProductCounts) GetActive() int32 {
 	return s.Active
+}
+
+// GetOutOfStock returns the value of OutOfStock.
+func (s *ProductCounts) GetOutOfStock() OptInt32 {
+	return s.OutOfStock
 }
 
 // GetDiscontinued returns the value of Discontinued.
@@ -47521,6 +47579,11 @@ func (s *ProductCounts) SetDraft(val int32) {
 // SetActive sets the value of Active.
 func (s *ProductCounts) SetActive(val int32) {
 	s.Active = val
+}
+
+// SetOutOfStock sets the value of OutOfStock.
+func (s *ProductCounts) SetOutOfStock(val OptInt32) {
+	s.OutOfStock = val
 }
 
 // SetDiscontinued sets the value of Discontinued.
@@ -48128,12 +48191,16 @@ func (s *ProductSizeStock) SetAvailable(val int64) {
 	s.Available = val
 }
 
+// Trạng thái bán: draft Mới (nhân viên bán được, ẩn với khách), active Đang bán,
+// out_of_stock Hết hàng (không lên đơn được, trang mẫu trên website vẫn xem được),
+// discontinued Ngừng bán.
 // Ref: #/components/schemas/ProductStatus
 type ProductStatus string
 
 const (
 	ProductStatusDraft        ProductStatus = "draft"
 	ProductStatusActive       ProductStatus = "active"
+	ProductStatusOutOfStock   ProductStatus = "out_of_stock"
 	ProductStatusDiscontinued ProductStatus = "discontinued"
 )
 
@@ -48142,6 +48209,7 @@ func (ProductStatus) AllValues() []ProductStatus {
 	return []ProductStatus{
 		ProductStatusDraft,
 		ProductStatusActive,
+		ProductStatusOutOfStock,
 		ProductStatusDiscontinued,
 	}
 }
@@ -48152,6 +48220,8 @@ func (s ProductStatus) MarshalText() ([]byte, error) {
 	case ProductStatusDraft:
 		return []byte(s), nil
 	case ProductStatusActive:
+		return []byte(s), nil
+	case ProductStatusOutOfStock:
 		return []byte(s), nil
 	case ProductStatusDiscontinued:
 		return []byte(s), nil
@@ -48168,6 +48238,9 @@ func (s *ProductStatus) UnmarshalText(data []byte) error {
 		return nil
 	case ProductStatusActive:
 		*s = ProductStatusActive
+		return nil
+	case ProductStatusOutOfStock:
+		*s = ProductStatusOutOfStock
 		return nil
 	case ProductStatusDiscontinued:
 		*s = ProductStatusDiscontinued
@@ -59492,7 +59565,9 @@ type StocktakeLine struct {
 	// On_hand − in_transit lúc ghi số đếm.
 	ExpectedOnShelf int32 `json:"expectedOnShelf"`
 	Counted         int32 `json:"counted"`
-	// Counted − expectedOnShelf; cộng vào tồn khi áp dụng.
+	// Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ
+	// phần phiên kiểm khác đã bù trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số
+	// đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
 	Delta     int32     `json:"delta"`
 	CountedAt time.Time `json:"countedAt"`
 	Version   int64     `json:"version"`
@@ -59767,7 +59842,7 @@ type StocktakeSummary struct {
 	StartedBy   OptActor        `json:"startedBy"`
 	// Số mã đã đếm (dòng đếm của phiên).
 	LinesCounted int32 `json:"linesCounted"`
-	// Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf).
+	// Tổng chênh (cái), cộng có dấu delta của các dòng.
 	UnitsDelta int32 `json:"unitsDelta"`
 	// Số mã có chênh khác 0.
 	LinesDiff int32 `json:"linesDiff"`
@@ -63596,7 +63671,7 @@ type VariantSearchHit struct {
 	Color       string    `json:"color"`
 	Size        string    `json:"size"`
 	Price       Money     `json:"price"`
-	// Mẫu và biến thể đều đang bán.
+	// Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán).
 	Sellable bool `json:"sellable"`
 }
 
@@ -65268,8 +65343,10 @@ func (*WebAvailability) webAvailabilityRes() {}
 // Ref: #/components/schemas/WebAvailabilityItem
 type WebAvailabilityItem struct {
 	VariantId uuid.UUID `json:"variantId"`
-	Available bool      `json:"available"`
-	Low       bool      `json:"low"`
+	// Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false
+	// dù kho còn.
+	Available bool `json:"available"`
+	Low       bool `json:"low"`
 	// Số có thể bán khi low (1–3), null khi không low. Không bắt buộc để bản đệm cũ
 	// (trước Task 676) vẫn đọc được; thiếu khóa thì hiểu như null.
 	LowStockQuantity OptNilInt32 `json:"lowStockQuantity"`
@@ -72089,9 +72166,11 @@ type WebVariant struct {
 	Size    string        `json:"size"`
 	Price   Money         `json:"price"`
 	Status  VariantStatus `json:"status"`
-	// Mẫu và biến thể đang bán (false → website ẩn, không đặt được).
+	// Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false
+	// → website ẩn, không đặt được. Mua được hay không xem thêm available.
 	Sellable bool `json:"sellable"`
-	// Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng).
+	// Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu
+	// Hết hàng luôn false.
 	Available bool `json:"available"`
 	// Task 676: số có thể bán ở kho mặc định khi còn 1–3 (như low của
 	// /web/availability), null khi không. Theo bộ đệm danh mục (60 s); số mới hơn ở

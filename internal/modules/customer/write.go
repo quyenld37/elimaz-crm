@@ -100,6 +100,27 @@ type Stats struct {
 	TotalSpent                                int64
 	LastOrderAt                               *time.Time
 	ReturnRateBP                              int
+	// FirstPurchaseAt, LastPurchaseAt: lúc đơn Thành công đầu, cuối sang Thành công; nil khi chưa mua.
+	FirstPurchaseAt, LastPurchaseAt *time.Time
+}
+
+// CycleDays là chu kỳ mua (ngày, số thực, không làm tròn): (ngày mua cuối − ngày mua đầu) / (số lần mua − 1). nil khi
+// mua dưới 2 lần hay thiếu ngày.
+func (s Stats) CycleDays() *float64 {
+	if s.DeliveredCount < 2 || s.FirstPurchaseAt == nil || s.LastPurchaseAt == nil {
+		return nil
+	}
+	days := s.LastPurchaseAt.Sub(*s.FirstPurchaseAt).Hours() / 24 / float64(s.DeliveredCount-1)
+	return &days
+}
+
+// IdleDays là số ngày chưa mua: số ngày trọn từ ngày mua cuối tới now; nil khi chưa mua.
+func (s Stats) IdleDays(now time.Time) *int {
+	if s.LastPurchaseAt == nil {
+		return nil
+	}
+	days := max(int(now.Sub(*s.LastPurchaseAt)/(24*time.Hour)), 0)
+	return &days
 }
 
 // Customer là một hồ sơ khách. Lifecycle là "lead" hay "customer".

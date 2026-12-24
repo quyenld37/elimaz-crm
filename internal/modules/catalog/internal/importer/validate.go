@@ -207,7 +207,10 @@ func (v *validator) status(l *line, s string) string {
 			return x.status
 		}
 	}
-	v.fail(l, ColStatus, CodeInvalidStatus, "Trạng thái"+quoted(s)+" không có: chọn Đang nhập, Đang bán hoặc Ngừng bán")
+	if strings.EqualFold(s, legacyDraftLabel) {
+		return StatusDraft
+	}
+	v.fail(l, ColStatus, CodeInvalidStatus, "Trạng thái"+quoted(s)+" không có: chọn Mới, Đang bán, Hết hàng hoặc Ngừng bán")
 	return ""
 }
 

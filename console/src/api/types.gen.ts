@@ -796,7 +796,10 @@ export type OptionText = string;
  */
 export type ColorHex = string;
 
-export type ProductStatus = 'draft' | 'active' | 'discontinued';
+/**
+ * Trạng thái bán: draft Mới (nhân viên bán được, ẩn với khách), active Đang bán, out_of_stock Hết hàng (không lên đơn được, trang mẫu trên website vẫn xem được), discontinued Ngừng bán
+ */
+export type ProductStatus = 'draft' | 'active' | 'out_of_stock' | 'discontinued';
 
 export type VariantStatus = 'active' | 'discontinued';
 
@@ -1001,11 +1004,11 @@ export type WebVariant = {
     price: Money;
     status: VariantStatus;
     /**
-     * Mẫu và biến thể đang bán (false → website ẩn, không đặt được)
+     * Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false → website ẩn, không đặt được. Mua được hay không xem thêm available
      */
     sellable: boolean;
     /**
-     * Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng)
+     * Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu Hết hàng luôn false
      */
     available: boolean;
     /**
@@ -1850,12 +1853,19 @@ export type OrderCounts = {
 };
 
 export type ProductCounts = {
+    /**
+     * Mọi mẫu chưa xóa, gồm cả Ngừng bán (listProducts không gửi status thì không có Ngừng bán)
+     */
     total: number;
     draft: number;
     active: number;
+    /**
+     * Mẫu ở trạng thái Hết hàng (khác stock.outOfStock, đếm theo tồn)
+     */
+    outOfStock?: number;
     discontinued: number;
     /**
-     * Mẫu nháp hay đang bán chưa có ảnh nào
+     * Mẫu chưa ngừng bán chưa có ảnh nào
      */
     missingImage: number;
     /**
@@ -2436,6 +2446,9 @@ export type WebAvailability = {
 
 export type WebAvailabilityItem = {
     variantId: string;
+    /**
+     * Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false dù kho còn
+     */
     available: boolean;
     low: boolean;
     /**
@@ -2607,7 +2620,7 @@ export type VariantSearchHit = {
     size: string;
     price: Money;
     /**
-     * Mẫu và biến thể đều đang bán
+     * Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán)
      */
     sellable: boolean;
 };
@@ -2950,7 +2963,9 @@ export type StocktakeLine = {
     expectedOnShelf: number;
     counted: number;
     /**
-     * counted − expectedOnShelf; cộng vào tồn khi áp dụng
+     * Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ phần phiên kiểm khác đã bù
+     * trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
+     *
      */
     delta: number;
     countedAt: string;
@@ -2996,7 +3011,7 @@ export type StocktakeSummary = {
      */
     linesCounted: number;
     /**
-     * Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf)
+     * Tổng chênh (cái), cộng có dấu delta của các dòng
      */
     unitsDelta: number;
     /**
@@ -3168,6 +3183,22 @@ export type CustomerStats = {
      * Tỷ lệ hoàn theo phần vạn = hoàn × 10000 / (giao xong + hoàn)
      */
     returnRateBp: number;
+    /**
+     * Ngày mua đầu (lúc đơn sang Thành công); trống khi chưa mua
+     */
+    firstPurchaseAt?: string;
+    /**
+     * Ngày mua cuối; trống khi chưa mua
+     */
+    lastPurchaseAt?: string;
+    /**
+     * Chu kỳ mua (ngày) = (ngày mua cuối − ngày mua đầu) / (số lần mua − 1); trống khi mua dưới 2 lần
+     */
+    cycleDays?: number;
+    /**
+     * Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua
+     */
+    idleDays?: number;
 };
 
 export type CustomerIdentityKind = 'phone' | 'fb_psid' | 'zalo_uid' | 'email' | 'web_account';
@@ -10073,16 +10104,19 @@ export type ListProductsData = {
     path?: never;
     query?: {
         q?: string;
+        /**
+         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán
+         */
         status?: Array<ProductStatus>;
         categoryId?: string;
         tagId?: string;
         warehouseId?: string;
         /**
-         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task 576)
+         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576)
          */
         stock?: 'low' | 'out' | 'shortage';
         /**
-         * true = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576)
+         * true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)
          */
         missingImage?: boolean;
         cursor?: string;

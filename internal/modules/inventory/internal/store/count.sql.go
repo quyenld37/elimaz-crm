@@ -15,13 +15,15 @@ import (
 
 const addToStocktakeLine = `-- name: AddToStocktakeLine :one
 INSERT INTO inventory.stocktake_lines
-    (tenant_id, stocktake_id, variant_id, seller_id, expected_on_shelf, counted, counted_at, counted_by)
-SELECT s.tenant_id, s.id, $1::uuid, $2::uuid, $3, $4::int, $5, $6::uuid
+    (tenant_id, stocktake_id, variant_id, seller_id, expected_on_shelf, applied_before, counted, counted_at, counted_by)
+SELECT s.tenant_id, s.id, $1::uuid, $2::uuid, $3, $4::bigint, $5::int,
+       $6, $7::uuid
 FROM inventory.stocktakes AS s
-WHERE s.id = $7
+WHERE s.id = $8
 ON CONFLICT ON CONSTRAINT stocktake_lines_variant_key DO UPDATE
 SET counted = stocktake_lines.counted + EXCLUDED.counted, expected_on_shelf = EXCLUDED.expected_on_shelf,
-    counted_at = EXCLUDED.counted_at, counted_by = EXCLUDED.counted_by, version = stocktake_lines.version + 1
+    applied_before = EXCLUDED.applied_before, counted_at = EXCLUDED.counted_at, counted_by = EXCLUDED.counted_by,
+    version = stocktake_lines.version + 1
 WHERE stocktake_lines.counted + EXCLUDED.counted <= 1000000
 RETURNING counted
 `
@@ -30,19 +32,21 @@ type AddToStocktakeLineParams struct {
 	VariantID       uuid.UUID
 	SellerID        uuid.UUID
 	ExpectedOnShelf int32
+	AppliedBefore   int64
 	By              int32
 	Now             time.Time
 	CountedBy       pgtype.UUID
 	StocktakeID     uuid.UUID
 }
 
-// Cộng by (> 0) vào dòng đếm của biến thể (chưa có dòng thì chèn với counted = by), chụp lại expected_on_shelf. Vượt
-// 1 000 000 → không dòng nào (bên gọi trả lỗi). Trigger stocktake_lines_open_only của M1 là lớp sau.
+// Cộng by (> 0) vào dòng đếm của biến thể (chưa có dòng thì chèn với counted = by), chụp lại expected_on_shelf,
+// applied_before. Vượt 1 000 000 → không dòng nào (bên gọi trả lỗi). Trigger stocktake_lines_open_only của M1 là lớp sau.
 func (q *Queries) AddToStocktakeLine(ctx context.Context, arg AddToStocktakeLineParams) (int32, error) {
 	row := q.db.QueryRow(ctx, addToStocktakeLine,
 		arg.VariantID,
 		arg.SellerID,
 		arg.ExpectedOnShelf,
+		arg.AppliedBefore,
 		arg.By,
 		arg.Now,
 		arg.CountedBy,
@@ -184,7 +188,7 @@ func (q *Queries) InsertCountImport(ctx context.Context, arg InsertCountImportPa
 
 const shareStocktake = `-- name: ShareStocktake :one
 
-SELECT id, warehouse_id, status, kind
+SELECT id, warehouse_id, status, version, kind
 FROM inventory.stocktakes
 WHERE id = $1
 FOR SHARE
@@ -194,13 +198,14 @@ type ShareStocktakeRow struct {
 	ID          uuid.UUID
 	WarehouseID uuid.UUID
 	Status      string
+	Version     int64
 	Kind        string
 }
 
 // Đếm cộng dồn nhiều người và nhập số đếm bằng Excel (kế hoạch M7, Task 263 = M7-18). Chạy trong tenancy.WithTenant:
-// RLS giới hạn trong tenant. Thứ tự khóa (ADR-46 nhóm 11): stocktakes (FOR SHARE) → stocktake_lines (theo variant_id
+// RLS giới hạn trong tenant. Thứ tự khóa (ADR-46 nhóm 11): stocktakes (phiên mở sổ FOR SHARE, phiên thường FOR UPDATE) → stocktake_lines (theo variant_id
 // tăng dần) → count_imports.
-// Khóa chia sẻ phiên: nhiều lần cộng chạy song song, PostOpening/ApplyStocktake (FOR UPDATE) chờ chúng xong và ngược
+// Khóa chia sẻ phiên mở sổ: nhiều lần cộng chạy song song, PostOpening/ApplyStocktake (FOR UPDATE) chờ chúng xong và ngược
 // lại, nên không dòng nào đổi sau khi phiên đã đăng.
 func (q *Queries) ShareStocktake(ctx context.Context, id uuid.UUID) (ShareStocktakeRow, error) {
 	row := q.db.QueryRow(ctx, shareStocktake, id)
@@ -209,6 +214,7 @@ func (q *Queries) ShareStocktake(ctx context.Context, id uuid.UUID) (ShareStockt
 		&i.ID,
 		&i.WarehouseID,
 		&i.Status,
+		&i.Version,
 		&i.Kind,
 	)
 	return i, err
@@ -216,15 +222,16 @@ func (q *Queries) ShareStocktake(ctx context.Context, id uuid.UUID) (ShareStockt
 
 const subtractFromStocktakeLine = `-- name: SubtractFromStocktakeLine :one
 UPDATE inventory.stocktake_lines
-SET counted = counted + $1::int, expected_on_shelf = $2, counted_at = $3,
-    counted_by = $4::uuid, version = version + 1
-WHERE stocktake_id = $5 AND variant_id = $6 AND counted + $1::int >= 0
+SET counted = counted + $1::int, expected_on_shelf = $2, applied_before = $3::bigint,
+    counted_at = $4, counted_by = $5::uuid, version = version + 1
+WHERE stocktake_id = $6 AND variant_id = $7 AND counted + $1::int >= 0
 RETURNING counted
 `
 
 type SubtractFromStocktakeLineParams struct {
 	By              int32
 	ExpectedOnShelf int32
+	AppliedBefore   int64
 	Now             time.Time
 	CountedBy       pgtype.UUID
 	StocktakeID     uuid.UUID
@@ -236,6 +243,7 @@ func (q *Queries) SubtractFromStocktakeLine(ctx context.Context, arg SubtractFro
 	row := q.db.QueryRow(ctx, subtractFromStocktakeLine,
 		arg.By,
 		arg.ExpectedOnShelf,
+		arg.AppliedBefore,
 		arg.Now,
 		arg.CountedBy,
 		arg.StocktakeID,
@@ -248,30 +256,33 @@ func (q *Queries) SubtractFromStocktakeLine(ctx context.Context, arg SubtractFro
 
 const upsertStocktakeLines = `-- name: UpsertStocktakeLines :many
 INSERT INTO inventory.stocktake_lines
-    (tenant_id, stocktake_id, variant_id, seller_id, expected_on_shelf, counted, counted_at, counted_by)
-SELECT s.tenant_id, s.id, x.variant_id, x.seller_id, x.expected, x.total, $1, $2::uuid
+    (tenant_id, stocktake_id, variant_id, seller_id, expected_on_shelf, applied_before, counted, counted_at, counted_by)
+SELECT s.tenant_id, s.id, x.variant_id, x.seller_id, x.expected, x.applied_before, x.total, $1,
+       $2::uuid
 FROM inventory.stocktakes AS s
 CROSS JOIN (SELECT unnest($3::uuid[]) AS variant_id, unnest($4::uuid[]) AS seller_id,
-                   unnest($5::int[]) AS expected, unnest($6::int[]) AS total) AS x
-WHERE s.id = $7
+                   unnest($5::int[]) AS expected,
+                   unnest($6::bigint[]) AS applied_before, unnest($7::int[]) AS total) AS x
+WHERE s.id = $8
 ORDER BY x.variant_id
 ON CONFLICT ON CONSTRAINT stocktake_lines_variant_key DO UPDATE
-SET counted = CASE WHEN $8::bool THEN stocktake_lines.counted + EXCLUDED.counted ELSE EXCLUDED.counted END,
-    expected_on_shelf = EXCLUDED.expected_on_shelf, counted_at = EXCLUDED.counted_at,
-    counted_by = EXCLUDED.counted_by, version = stocktake_lines.version + 1
-WHERE NOT $8::bool OR stocktake_lines.counted + EXCLUDED.counted <= 1000000
+SET counted = CASE WHEN $9::bool THEN stocktake_lines.counted + EXCLUDED.counted ELSE EXCLUDED.counted END,
+    expected_on_shelf = EXCLUDED.expected_on_shelf, applied_before = EXCLUDED.applied_before,
+    counted_at = EXCLUDED.counted_at, counted_by = EXCLUDED.counted_by, version = stocktake_lines.version + 1
+WHERE NOT $9::bool OR stocktake_lines.counted + EXCLUDED.counted <= 1000000
 RETURNING variant_id
 `
 
 type UpsertStocktakeLinesParams struct {
-	Now         time.Time
-	CountedBy   pgtype.UUID
-	VariantIds  []uuid.UUID
-	SellerIds   []uuid.UUID
-	Expected    []int32
-	Totals      []int32
-	StocktakeID uuid.UUID
-	AddMode     bool
+	Now           time.Time
+	CountedBy     pgtype.UUID
+	VariantIds    []uuid.UUID
+	SellerIds     []uuid.UUID
+	Expected      []int32
+	AppliedBefore []int64
+	Totals        []int32
+	StocktakeID   uuid.UUID
+	AddMode       bool
 }
 
 // Áp một bản nhập: mỗi biến thể một dòng (mảng cùng độ dài), chèn hoặc ghi theo variant_id tăng dần. add_mode: cộng
@@ -283,6 +294,7 @@ func (q *Queries) UpsertStocktakeLines(ctx context.Context, arg UpsertStocktakeL
 		arg.VariantIds,
 		arg.SellerIds,
 		arg.Expected,
+		arg.AppliedBefore,
 		arg.Totals,
 		arg.StocktakeID,
 		arg.AddMode,

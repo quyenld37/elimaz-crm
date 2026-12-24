@@ -396,7 +396,7 @@ func checkFlashItemInput(in FlashItemInput) error {
 	return nil
 }
 
-// flashVariant đọc biến thể variantID bán được (người bán của chính biến thể) và kiểm price nhỏ hơn giá thường.
+// flashVariant đọc biến thể variantID website bán được (người bán của chính biến thể) và kiểm price nhỏ hơn giá thường.
 func flashVariant(ctx context.Context, tx pgx.Tx, q *store.Queries, variantID uuid.UUID, price int64) (catalog.SaleVariant, error) {
 	seller, err := q.VariantSeller(ctx, variantID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -405,7 +405,7 @@ func flashVariant(ctx context.Context, tx pgx.Tx, q *store.Queries, variantID uu
 	if err != nil {
 		return catalog.SaleVariant{}, fmt.Errorf("đọc người bán của biến thể: %w", err)
 	}
-	sv, err := catalog.VariantForSale(ctx, tx, seller, variantID)
+	sv, err := catalog.VariantForSale(ctx, tx, seller, variantID, catalog.ForWeb)
 	if errors.Is(err, catalog.ErrNotFound) || errors.Is(err, catalog.ErrNotForSale) {
 		return catalog.SaleVariant{}, ErrVariantNotForSale
 	}

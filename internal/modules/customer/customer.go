@@ -166,7 +166,8 @@ func getOne(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Customer, error) {
 	c := Customer{
 		ID: r.ID, RootID: r.RootID, Code: r.Code, FullName: Name(r.FullName), Lifecycle: r.Lifecycle,
 		Birthday: birthdayOf(r.Birthday), Version: r.Version, CreatedAt: r.CreatedAt,
-		Stats: statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt),
+		Stats: statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt).
+			withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt),
 	}
 	if r.DeletedAt.Valid {
 		at := r.DeletedAt.Time
@@ -184,6 +185,12 @@ func statsOf(orders, delivered, returned int32, spent int64, last pgtype.Timesta
 	if done := s.DeliveredCount + s.ReturnedCount; done > 0 {
 		s.ReturnRateBP = s.ReturnedCount * 10000 / done
 	}
+	return s
+}
+
+// withPurchases gắn hai ngày mua (cột NULL → nil).
+func (s Stats) withPurchases(first, last pgtype.Timestamptz) Stats {
+	s.FirstPurchaseAt, s.LastPurchaseAt = timeOf(first), timeOf(last)
 	return s
 }
 

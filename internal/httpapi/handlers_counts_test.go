@@ -145,7 +145,7 @@ func TestCountsAPI_Products(t *testing.T) {
 	e.variant(e.w1, 9)
 	e.listUsers(true, "catalog.read")
 	noWh := mustOK(t, "countProducts", e.do(http.MethodGet, "/api/v1/catalog/products/counts", listCatalogOnly, "", ""), http.StatusOK)
-	if _, ok := noWh["stock"]; ok || noWh["total"] == float64(0) {
+	if _, ok := noWh["stock"]; ok || noWh["total"] == float64(0) || noWh["outOfStock"] != float64(0) {
 		t.Errorf("không kho: %v", noWh)
 	}
 	expect(t, "kho w2 bằng quyền kho w1", e.do(http.MethodGet, "/api/v1/catalog/products/counts?warehouseId="+e.w2.String(),

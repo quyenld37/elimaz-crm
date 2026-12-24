@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"elimaz.com.vn/crm/internal/modules/inventory/internal/store"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -18,12 +17,14 @@ import (
 // đếm từng biến thể (RecordCount), xem trước (GetStocktake), áp dụng (Writer.ApplyStocktake) hoặc hủy
 // (CancelStocktake).
 //
-// So với phần trên kệ = on_hand − in_transit chụp lúc ghi dòng (hàng đang giao không bị coi là thiếu); áp dụng cộng
-// delta = counted − expected_on_shelf vào on_hand, không đụng held, in_transit, giữ hàng hay đơn. Đếm thiếu dưới phần
-// đang giữ: vẫn ghi ("có thể bán" âm), trả Shortages và ghi lệnh cảnh báo (quyết định Q8 của kế hoạch M1).
+// So với phần trên kệ = on_hand − in_transit chụp lúc ghi dòng (hàng đang giao không bị coi là thiếu). Một kho có nhiều
+// phiên cùng mở, cùng đếm một mã (KHO-6): áp dụng cộng delta = counted − (expected_on_shelf + tổng bù trừ hiện nay −
+// applied_before) vào on_hand để không trừ hai lần phần phiên khác đã bù trừ sau lúc đếm; không đụng held, in_transit,
+// giữ hàng hay đơn. Đếm thiếu dưới phần đang giữ: vẫn ghi ("có thể bán" âm), trả Shortages và ghi lệnh cảnh báo (quyết
+// định Q8 của kế hoạch M1).
 //
-// Thứ tự khóa (docs/adr/0046-thu-tu-khoa.md nhóm 11): stocktakes (dòng phiên) → stocktake_lines → stock_balances theo
-// variant_id tăng dần (một kho mỗi phiên). RecordCount đọc số dư không khóa.
+// Thứ tự khóa (docs/adr/0046-thu-tu-khoa.md nhóm 11): warehouses (chỉ lúc mở phiên) → stocktakes (dòng phiên) →
+// stocktake_lines → stock_balances theo variant_id tăng dần (một kho mỗi phiên). RecordCount đọc số dư không khóa.
 
 // Trạng thái phiên kiểm (M7 dùng đúng các tên này).
 const (
@@ -39,11 +40,10 @@ const (
 )
 
 const (
-	docStocktake      = "stocktake"
-	stepApply         = "apply"
-	maxCounted        = 1_000_000
-	warehouseActive   = "active"
-	stocktakeOpenUniq = "stocktakes_one_open"
+	docStocktake    = "stocktake"
+	stepApply       = "apply"
+	maxCounted      = 1_000_000
+	warehouseActive = "active"
 )
 
 // Stocktake là một phiên kiểm kho.
@@ -56,7 +56,8 @@ type Stocktake struct {
 	Version              int64
 }
 
-// StocktakeLine là một dòng đếm kèm xem trước: Current là số dư hiện tại của biến thể ở kho của phiên;
+// StocktakeLine là một dòng đếm kèm xem trước: Delta là chênh của dòng (phiên mở: nếu áp dụng ngay; phiên đã áp dụng:
+// số đã ghi vào sổ; phiên đã hủy: lúc đếm); Current là số dư hiện tại của biến thể ở kho của phiên;
 // AvailableAfter = Current.Available + Delta (có thể bán sau khi áp dụng nếu số dư không đổi tiếp).
 type StocktakeLine struct {
 	VariantID                       uuid.UUID
@@ -90,22 +91,25 @@ type ApplyResult struct {
 	Shortages []Shortage
 }
 
-// StartStocktake mở phiên kiểm ở kho warehouseID (mã KK-<số> từ sequence). Lỗi: ErrNotFound (kho không có hoặc của
-// tenant khác), ErrInvalidInput (kho đã đóng, tác nhân lạ), ErrStocktakeOpen (kho đã có phiên mở; vi phạm unique làm
-// hỏng tx: bên gọi lùi transaction).
+// StartStocktake mở phiên kiểm ở kho warehouseID (mã KK-<số> từ sequence); kho có thể đang có phiên kiểm thường khác mở.
+// Khóa dòng kho như CreateOpening rồi mới kiểm phiên mở sổ. Lỗi: ErrNotFound (kho không có hoặc của tenant khác),
+// ErrInvalidInput (kho đã đóng, tác nhân lạ), ErrStocktakeOpen (kho đang có phiên mở sổ mở).
 func StartStocktake(ctx context.Context, tx pgx.Tx, warehouseID uuid.UUID, a Actor) (Stocktake, error) {
 	if !a.valid() {
 		return Stocktake{}, fmt.Errorf("%w: tác nhân %q", ErrInvalidInput, a.Type)
 	}
 	q := store.New(tx)
-	status, err := q.GetWarehouseStatus(ctx, warehouseID)
+	status, err := q.LockWarehouseForOpening(ctx, warehouseID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Stocktake{}, ErrNotFound
 	case err != nil:
-		return Stocktake{}, fmt.Errorf("đọc kho: %w", err)
+		return Stocktake{}, fmt.Errorf("khóa kho: %w", err)
 	case status != warehouseActive:
 		return Stocktake{}, fmt.Errorf("%w: kho đã đóng", ErrInvalidInput)
+	}
+	if err := checkNoOpen(ctx, q, warehouseID, StocktakeKindOpening); err != nil {
+		return Stocktake{}, err
 	}
 	n, err := q.NextStocktakeNumber(ctx)
 	if err != nil {
@@ -114,18 +118,38 @@ func StartStocktake(ctx context.Context, tx pgx.Tx, warehouseID uuid.UUID, a Act
 	id, err := q.InsertStocktake(ctx, store.InsertStocktakeParams{
 		Code: fmt.Sprintf("KK-%06d", n), StartedBy: actorUUID(a), WarehouseID: warehouseID,
 	})
-	if pe, ok := errors.AsType[*pgconn.PgError](err); ok && pe.Code == "23505" && pe.ConstraintName == stocktakeOpenUniq {
-		return Stocktake{}, ErrStocktakeOpen
-	}
 	if err != nil {
 		return Stocktake{}, fmt.Errorf("ghi phiên kiểm: %w", err)
 	}
 	return getStocktake(ctx, q, id)
 }
 
+// checkNoOpen trả ErrStocktakeOpen khi kho warehouseID (dòng kho đã khóa) có phiên loại kind đang mở.
+func checkNoOpen(ctx context.Context, q *store.Queries, warehouseID uuid.UUID, kind string) error {
+	open, err := q.OpenStocktakeExists(ctx, store.OpenStocktakeExistsParams{WarehouseID: warehouseID, Kind: kind})
+	if err != nil {
+		return fmt.Errorf("kiểm phiên đang mở của kho: %w", err)
+	}
+	if open {
+		return ErrStocktakeOpen
+	}
+	return nil
+}
+
+// countSnapshots chụp tồn trên kệ và tổng bù trừ đã ghi sổ của variantIDs (không trùng) trong một câu đọc, theo
+// variant_id tăng dần.
+func countSnapshots(ctx context.Context, q *store.Queries, warehouseID uuid.UUID, variantIDs []uuid.UUID,
+) ([]store.SnapshotForCountRow, error) {
+	rows, err := q.SnapshotForCount(ctx, store.SnapshotForCountParams{WarehouseID: warehouseID, VariantIds: variantIDs})
+	if err != nil {
+		return nil, fmt.Errorf("chụp tồn lúc đếm: %w", err)
+	}
+	return rows, nil
+}
+
 // RecordCount ghi số đếm counted (0…1 000 000) của biến thể variantID vào phiên mở stocktakeID, chụp
-// expected_on_shelf = on_hand − in_transit hiện tại (đọc thường, không khóa); version phiên tăng 1. lineVersion nil:
-// dòng mới (dòng đã có → ErrVersionConflict); khác nil: ghi lại dòng đã có đúng version (chụp lại). Lỗi: ErrNotFound,
+// expected_on_shelf = on_hand − in_transit và applied_before hiện tại (đọc thường, không khóa); version phiên
+// tăng 1. lineVersion nil: dòng mới (dòng đã có → ErrVersionConflict); khác nil: ghi lại dòng đã có đúng version (chụp lại). Lỗi: ErrNotFound,
 // ErrStocktakeNotOpen, ErrVersionConflict, ErrInvalidInput (số sai, biến thể không có).
 func RecordCount(ctx context.Context, tx pgx.Tx, stocktakeID, variantID uuid.UUID, counted int32, lineVersion *int64,
 	a Actor,
@@ -143,11 +167,10 @@ func RecordCount(ctx context.Context, tx pgx.Tx, stocktakeID, variantID uuid.UUI
 	if err != nil {
 		return StocktakeLine{}, err
 	}
-	bs, err := Availability(ctx, tx, st.WarehouseID, []uuid.UUID{variantID})
+	snap, err := countSnapshots(ctx, q, st.WarehouseID, []uuid.UUID{variantID})
 	if err != nil {
 		return StocktakeLine{}, err
 	}
-	expected := bs[0].OnHand - bs[0].InTransit
 	cur, err := q.GetStocktakeLine(ctx, store.GetStocktakeLineParams{StocktakeID: stocktakeID, VariantID: variantID})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -155,8 +178,8 @@ func RecordCount(ctx context.Context, tx pgx.Tx, stocktakeID, variantID uuid.UUI
 			return StocktakeLine{}, ErrVersionConflict
 		}
 		n, err := q.InsertStocktakeLine(ctx, store.InsertStocktakeLineParams{
-			ExpectedOnShelf: expected, Counted: counted, CountedBy: actorUUID(a), VariantID: variantID,
-			StocktakeID: stocktakeID,
+			ExpectedOnShelf: snap[0].ExpectedOnShelf, AppliedBefore: snap[0].AppliedBefore, Counted: counted,
+			CountedBy: actorUUID(a), VariantID: variantID, StocktakeID: stocktakeID,
 		})
 		if err != nil {
 			return StocktakeLine{}, fmt.Errorf("ghi dòng đếm: %w", err)
@@ -170,8 +193,8 @@ func RecordCount(ctx context.Context, tx pgx.Tx, stocktakeID, variantID uuid.UUI
 		return StocktakeLine{}, ErrVersionConflict
 	default:
 		if _, err := q.UpdateStocktakeLine(ctx, store.UpdateStocktakeLineParams{
-			ExpectedOnShelf: expected, Counted: counted, CountedBy: actorUUID(a), StocktakeID: stocktakeID,
-			VariantID: variantID, Version: cur,
+			ExpectedOnShelf: snap[0].ExpectedOnShelf, AppliedBefore: snap[0].AppliedBefore, Counted: counted,
+			CountedBy: actorUUID(a), StocktakeID: stocktakeID, VariantID: variantID, Version: cur,
 		}); err != nil {
 			return StocktakeLine{}, fmt.Errorf("ghi lại dòng đếm: %w", err)
 		}
@@ -189,8 +212,9 @@ func RecordCount(ctx context.Context, tx pgx.Tx, stocktakeID, variantID uuid.UUI
 	return ls[0], nil
 }
 
-// ApplyStocktake áp dụng phiên mở id đúng version trong tx của bên gọi: đổi trạng thái (một câu UPDATE có điều kiện:
-// hai yêu cầu song song → một thắng), rồi mỗi dòng delta ≠ 0 theo variant_id tăng dần cộng delta vào on_hand qua
+// ApplyStocktake áp dụng phiên mở id đúng version trong tx của bên gọi: khóa phiên (hai yêu cầu song song → một
+// thắng), khóa số dư mọi mã của phiên rồi mới đọc tổng bù trừ để tính delta, đổi trạng thái, rồi mỗi dòng delta ≠ 0
+// theo variant_id tăng dần cộng delta vào on_hand qua
 // applyDelta (sổ doc_type stocktake, doc_id = id phiên, step apply) và phát stock.changed. Giảm chỉ khi
 // on_hand − in_transit ≥ |delta| (hàng đang giao vẫn trừ được khi giao xong); không đủ → *InsufficientError (Available
 // = on_hand − in_transit), bên gọi lùi transaction. Không đụng held, in_transit, giữ hàng. Biến thể vừa chỉnh có
@@ -209,23 +233,27 @@ func (w Writer) apply(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int6
 		return ApplyResult{}, errNotWired
 	}
 	q := store.New(tx)
-	row, err := q.ApplyStocktake(ctx, store.ApplyStocktakeParams{AppliedBy: actorUUID(a), ID: id, Version: version, Kind: kind})
-	if errors.Is(err, pgx.ErrNoRows) {
-		s, err := lockOpen(ctx, q, id, &version)
-		switch {
-		case err == nil && s.Kind != kind:
-			err = fmt.Errorf("%w: phiên loại %s không áp dụng bằng đường %s", ErrInvalidInput, s.Kind, kind)
-		case err == nil:
-			err = ErrVersionConflict // đã khóa mà vẫn khớp: không xảy ra; giữ để an toàn
-		}
+	s, err := lockOpen(ctx, q, id, &version)
+	if err != nil {
 		return ApplyResult{}, err
 	}
-	if err != nil {
-		return ApplyResult{}, fmt.Errorf("áp dụng phiên kiểm: %w", err)
+	if s.Kind != kind {
+		return ApplyResult{}, fmt.Errorf("%w: phiên loại %s không áp dụng bằng đường %s", ErrInvalidInput, s.Kind, kind)
 	}
+	if err := q.EnsureStocktakeBalances(ctx, id); err != nil {
+		return ApplyResult{}, fmt.Errorf("chèn số dư: %w", err)
+	}
+	if _, err := q.LockStocktakeBalances(ctx, store.LockStocktakeBalancesParams{WarehouseID: s.WarehouseID, StocktakeID: id}); err != nil {
+		return ApplyResult{}, fmt.Errorf("khóa số dư của phiên kiểm: %w", err)
+	}
+	// Đọc trước khi đổi trạng thái: phiên đã áp dụng đọc delta từ sổ, lúc này sổ chưa có dòng nào của phiên.
 	lines, err := listLines(ctx, q, id, nil)
 	if err != nil {
 		return ApplyResult{}, err
+	}
+	row, err := q.ApplyStocktake(ctx, store.ApplyStocktakeParams{AppliedBy: actorUUID(a), ID: id, Version: version, Kind: kind})
+	if err != nil {
+		return ApplyResult{}, fmt.Errorf("áp dụng phiên kiểm: %w", err) // đã khóa và kiểm: 0 dòng không xảy ra
 	}
 	changed, tenant, err := w.applyLines(ctx, tx, row.WarehouseID, id, lines, a)
 	if err != nil {
@@ -249,21 +277,10 @@ func (w Writer) apply(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int6
 	return res, nil
 }
 
-// applyLines chèn dòng số dư còn thiếu (theo variant_id tăng dần) rồi áp các dòng delta ≠ 0; trả biến thể đã chỉnh và
-// tenant của chúng.
+// applyLines áp các dòng delta ≠ 0 theo variant_id tăng dần (số dư đã khóa); trả biến thể đã chỉnh và tenant của chúng.
 func (w Writer) applyLines(ctx context.Context, tx pgx.Tx, warehouseID, id uuid.UUID, lines []StocktakeLine, a Actor,
 ) ([]uuid.UUID, uuid.UUID, error) {
-	q := store.New(tx)
 	var changed []uuid.UUID
-	for _, l := range lines {
-		if l.Delta == 0 {
-			continue
-		}
-		if err := q.EnsureBalance(ctx, store.EnsureBalanceParams{VariantID: l.VariantID, WarehouseID: warehouseID}); err != nil {
-			return nil, uuid.Nil, fmt.Errorf("chèn số dư: %w", err)
-		}
-		changed = append(changed, l.VariantID)
-	}
 	var tenant uuid.UUID
 	for _, l := range lines {
 		if l.Delta == 0 {
@@ -273,7 +290,7 @@ func (w Writer) applyLines(ctx context.Context, tx pgx.Tx, warehouseID, id uuid.
 		if err != nil {
 			return nil, uuid.Nil, err
 		}
-		tenant = r.TenantID
+		changed, tenant = append(changed, l.VariantID), r.TenantID
 	}
 	return changed, tenant, nil
 }
