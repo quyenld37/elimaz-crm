@@ -2579,6 +2579,18 @@ func (UnimplementedHandler) ListCustomerMergeCandidates(ctx context.Context, par
 	return r, ht.ErrNotImplemented
 }
 
+// ListCustomerPurchases implements listCustomerPurchases operation.
+//
+// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+// công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
+// đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
+// 404 not_found; con trỏ hỏng → 400 invalid_input.
+//
+// GET /api/v1/customers/{id}/purchases
+func (UnimplementedHandler) ListCustomerPurchases(ctx context.Context, params ListCustomerPurchasesParams) (r ListCustomerPurchasesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCustomerTags implements listCustomerTags operation.
 //
 // Mọi nhãn khách của shop (Task M2-12).
