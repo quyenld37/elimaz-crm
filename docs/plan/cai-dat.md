@@ -24,7 +24,7 @@ Phần B:
 
 **Để sau, đang khóa:**
 
-- [ ] 9. Sửa quyền của vai trò
+- [ ] 9. Sửa quyền của vai trò: không còn khóa, đã thay bằng `phan-quyen.md` việc 3 (làm)
 - [ ] 10. Nhật ký thao tác, Việc nền lỗi
 - [ ] 11. Các mục máy chủ chưa có gì
 
@@ -34,7 +34,8 @@ Phần B:
 |---|---|---|
 | Nhân viên: danh sách, thêm, vai trò | Làm | Việc 2 |
 | Phân quyền nhóm | Theo `phan-quyen.md` | Chủ shop chốt 23/12: đúng như Nhanh, đủ 14 nhóm; không dùng 6 vai trò mẫu |
-| Phòng ban, Phân quyền một người, Phân quyền xem dữ liệu, Log profile | Khóa | |
+| Phân quyền một người, Phân quyền xem dữ liệu | Theo `phan-quyen.md`, việc 4, 5 | Làm (chủ shop 23/12); bản trước ghi khóa |
+| Phòng ban, Log profile | Khóa | |
 | Cài đặt chung | Làm một phần | Việc 4, chỉ thông tin shop và địa chỉ lấy hàng |
 | Bán hàng và xuất nhập kho | Khóa | Nhanh của shop đang tắt "Chặn bán âm"; chủ shop 23/12 (tối): CRM cũng cho bán âm ở đơn nhân viên lên (`don-hang.md`, việc 9). Phiếu xuất tay không được vượt tồn, như Nhanh. Riêng hai ô "số ngày được sửa phiếu XNK", "số ngày được xóa phiếu XNK" của nhóm này mở cùng lúc với Sửa, Xóa phiếu kho (`kho-hang.md`, việc 7) |
 | Đơn hàng và vận chuyển: Kết nối dịch vụ | Làm SPX, khóa các hãng khác | Việc 3 |
@@ -112,7 +113,7 @@ Thiếu: bảng phí ship báo khách (việc 8). Kiểm: sai khóa, hai tài kh
 
 **Hiện gì:**
 - **Thông tin shop:** tên shop, SĐT, địa chỉ; dùng để in lên phiếu.
-- **Thông tin hộ kinh doanh:** tên hộ, địa chỉ, mã số thuế, địa điểm kinh doanh; dùng để in sổ kế toán (`ke-toan.md`). Khóa: Sổ kế toán mới chỉ vẽ, chưa dùng.
+- **Thông tin hộ kinh doanh:** tên hộ, địa chỉ, mã số thuế, địa điểm kinh doanh; dùng để in sổ kế toán (`ke-toan.md`). Khóa: Sổ kế toán đang khóa menu, chưa làm (chủ shop 24/12).
 - **Địa chỉ lấy hàng của kho:** người giao, SĐT, địa chỉ, tỉnh, phường xã.
 - Các nhóm của Nhanh, khóa: Sản phẩm, Kế toán, Bảo hành, Xác thực SĐT, Open API, Bảo mật, Doanh nghiệp.
 
@@ -213,5 +214,5 @@ Cài đặt riêng của Hộp chat, Live, CTV nằm trong plan của từng mod
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Form Thêm nhân viên, từng ô của Cài đặt đơn hàng, Cài đặt vận chuyển, Business Tools trên Nhanh | Form Thêm nhân viên, Cài đặt đơn hàng, Cài đặt vận chuyển: đã xem tối 23/12 (`docs/luong-nhanh/cai-dat.md`). Business Tools: chưa mở, đang khóa |
-| Bảng phí ship báo khách shop đang để giá nào | Dựng bảng trống; chủ shop đưa số lúc nối API |
+| Bảng phí ship báo khách shop đang để giá nào | Trên Nhanh shop có đúng 1 dòng phí cố định (`docs/luong-nhanh/cai-dat.md`). Không chuyển dữ liệu Nhanh sang, nên CRM dựng bảng trống; chủ shop tự thêm dòng lúc chạy thử |
 | 14 nhóm quyền của Nhanh có cần đủ trong CRM không | **Chủ shop chốt 23/12:** đúng như Nhanh, đủ 14 nhóm. Theo `phan-quyen.md`, không dùng 6 vai trò mẫu |

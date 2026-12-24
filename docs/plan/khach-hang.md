@@ -63,8 +63,9 @@ Không mục nào bị bỏ.
 **Hiện gì:**
 - Tiêu đề, nút **Thêm mới ▾**: Thêm khách hàng, Nhập excel (khóa).
 - Tab có số đếm: Tất cả, Mua nhiều, Mua nhiều + sinh nhật trong tháng (khóa), Mua thường xuyên, Lâu chưa mua.
+- **Mỗi tab là một bộ lọc dựng sẵn, đúng như Nhanh (xem 24/12).** Mua nhiều = Số lần mua từ 4. Mua nhiều + sinh nhật trong tháng = Số lần mua từ 4 và sinh nhật trong tháng này. Mua thường xuyên = Số lần mua từ 4 và Chu kỳ mua hàng đến 60 ngày. Lâu chưa mua = Số lần mua từ 4, Chu kỳ mua hàng đến 60 ngày và Số ngày chưa mua từ 60. Một khách có thể nằm ở nhiều tab. Chú thích của Nhanh: Chu kỳ mua hàng = (ngày mua cuối − ngày mua đầu) / (tổng số đơn đã mua không tính đơn trả − 1); Thời gian chưa mua là số ngày từ lần mua cuối tới hiện tại; một ngày mua 2 hóa đơn thì Số lần mua hàng là 2, Số ngày mua hàng là 1. Đứng ở tab nào thì hàng lọc hiện thêm đúng các ô số của tab đó (Số lần mua từ – đến; Chu kỳ mua hàng từ – đến; Số ngày chưa mua từ – đến), sửa số rồi bấm Lọc được, như Nhanh.
 - Bộ lọc: ID, Mã thẻ (khóa), Khách hàng (tên, SĐT), Loại, Cấp độ, Nhóm (khóa); nút Thao tác ▾, nút Cột.
-- Bảng mặc định: ID, Khách hàng, Địa chỉ, SĐT, Tổng tiền, Lần mua, Ngày mua gần nhất, Số ngày chưa mua, menu. Bật thêm được: Ngày sinh. Có ổ khóa trong nút Cột: Loại, Email, Mã, Cấp độ, Nhóm, Điểm, Số ngày mua hàng, SL, Chu kỳ mua, Mô tả.
+- Bảng mặc định: ID, Khách hàng, Địa chỉ, SĐT, Tổng tiền, Lần mua, Ngày mua gần nhất, Số ngày chưa mua, menu. Bật thêm được: Ngày sinh, Chu kỳ mua (máy chủ phải tính số này cho tab Mua thường xuyên, việc 7). Có ổ khóa trong nút Cột: Loại, Email, Mã, Cấp độ, Nhóm, Điểm, Số ngày mua hàng, SL, Mô tả.
 - Nổi bật: tên khách và tổng tiền. Khách hay hoàn hàng có nhãn vàng cạnh tên, cùng cách tính với màn Đơn hàng.
 - Chân bảng, phân trang, bảng vừa màn hình như màn Đơn hàng. Điện thoại: mỗi khách một thẻ.
 
@@ -140,7 +141,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 - `listCustomers`: thêm địa chỉ mặc định và ngày sinh cho danh sách.
 - `listOrders` lọc đúng theo một khách: kiểm lại lúc nối; hiện ô tìm chung nhận SĐT, tên, mã đơn.
-- Số đếm của bốn tab lấy từ `countCustomers`.
+- Số đếm của bốn tab lấy từ `countCustomers`. **Máy chủ đang chia nhóm khác Nhanh** (`queries/customer/segments.sql`: mỗi khách chỉ thuộc một nhóm; "Mua nhiều" theo tiền đã chi; "Lâu chưa mua" theo ngày của đơn cuối). Phải đổi cho giống Nhanh: lọc theo số lần mua, chu kỳ mua hàng, số ngày chưa mua, một khách vào được nhiều tab. Việc máy chủ, kèm test.
 - **Lịch sử mua hàng và các số Tổng tiền, Tổng số hóa đơn** (việc 2): chỉ tính đơn Thành công và đơn trả, như Nhanh. Kiểm máy chủ đang tính trên đơn nào; lệch thì sửa cho khớp.
 - Dữ liệu khách là dữ liệu riêng tư: không vào log, không vào đường link. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
 
@@ -160,7 +161,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 ## Việc 9 (khóa, để sau). Ngưỡng của các tab
 
-**Mở từ đâu:** nút Cài đặt cạnh hàng tab. Nhanh không có nút này; máy chủ CRM có sẵn.
+**Mở từ đâu:** nút Cài đặt cạnh hàng tab. Nhanh không có nút này (trên Nhanh sửa thẳng các ô số ở hàng lọc của tab, việc 1); máy chủ CRM có sẵn. Khi mở khóa thì ba số dưới đây đổi thành số mặc định của các tab theo Nhanh: 4 lần mua, chu kỳ 60 ngày, 60 ngày chưa mua.
 
 **Hiện gì:** ba số: Mua thường xuyên từ bao nhiêu đơn đã nhận; Mua nhiều từ bao nhiêu tiền; Lâu chưa mua sau bao nhiêu ngày.
 
@@ -239,5 +240,6 @@ Nhanh không có. Nguồn: khách gửi góp ý trên website, máy chủ CRM đ
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Cấp độ và Nhóm trên Nhanh: shop có đang dùng để giảm giá hay chăm khách không | Khóa. **Chủ shop 23/12:** shop không dùng, khóa lại |
-| Tab "Mua nhiều" của Nhanh tính theo tiền hay số lần | Tính theo tổng tiền; "Mua thường xuyên" theo số đơn đã nhận |
-| Bao nhiêu thì vào từng tab trên Nhanh | Dùng ngưỡng mặc định của máy chủ CRM, đổi được ở việc 9 |
+| Tab "Mua nhiều" của Nhanh tính theo tiền hay số lần | **Đã xem Nhanh 24/12:** theo số lần mua (từ 4), không theo tiền. Bản trước ghi "theo tổng tiền" là sai, đã sửa ở việc 1 và việc 7 |
+| Bao nhiêu thì vào từng tab trên Nhanh | **Đã xem Nhanh 24/12:** 4 lần mua; chu kỳ mua đến 60 ngày; chưa mua từ 60 ngày. Ghi ở việc 1 |
+| "Số lần mua" của Nhanh đếm đơn ở trạng thái nào | Chưa đối được (phải mở hồ sơ từng khách). Tạm: đếm như Tổng số hóa đơn ở việc 2 (đơn Thành công); kiểm lại lúc nối API |

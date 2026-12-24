@@ -87,7 +87,7 @@ Chỉ khối Số dư không hiện (chủ shop 24/12: ẩn đi). Các mục kh�
 
     | Cột | Gồm các trạng thái |
     |---|---|
-    | Đơn mới / Chờ xử lý | Mới. Đang xác nhận cũng xếp vào đây (Nhanh gộp nó với Mới trong link của ô); shop không có đơn nào ở trạng thái này nên không đối số được |
+    | Đơn mới / Chờ xử lý | Mới. CRM không có trạng thái "Đang xác nhận" (chủ shop 24/12: không dùng; trên Nhanh tháng 12 cũng không có đơn nào ở trạng thái này) |
     | Đang đóng gói | **Đã xác nhận**, Đang đóng gói, Đã đóng gói, Đổi kho hàng. Bản trước thiếu Đã xác nhận; ở shop gần như cả ô là đơn Đã xác nhận |
     | Đang chuyển | Chờ thu gom, Đang chuyển |
     | Đơn hoàn hủy | Khách hủy, Hệ thống hủy, HVC hủy, Đang hoàn, Xác nhận hoàn, Đã hoàn |

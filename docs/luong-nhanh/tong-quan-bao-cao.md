@@ -56,7 +56,7 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
 **Đơn hàng → Theo kênh bán** (tên màn: theo kênh bán và nguồn đơn hàng)
 - Bộ lọc: Lọc theo ngày (đang để Ngày tạo đơn), Thời gian, Kho hàng, Kênh bán hàng, Fanpage, Nguồn đơn hàng.
 - Bốn nhóm cột: Đơn tạo, Đơn hoàn hủy, Đơn tạo − Hoàn hủy, Đơn thành công. Mỗi nhóm: Đơn, %, Doanh thu, VAT, Doanh thu + VAT, %. Cuối bảng: %, CVR. CVR = đơn thành công chia đơn tạo (đối chiếu một dòng: khớp).
-- Dòng Tổng ở đầu; các dòng là từng nguồn đơn. Có nút Tùy chỉnh hiển thị, chưa mở.
+- Dòng Tổng ở đầu; các dòng là từng nguồn đơn. Nút Tùy chỉnh hiển thị (mở xem 24/12, không lưu): cột luôn hiện là Kênh bán, tên nhóm, Đơn, %, Doanh thu, % của doanh thu, CVR; shop đang bật thêm Nguồn, VAT, Doanh thu + VAT; đang tắt SP, TB SP/Đơn, Giá trị TB, Chiết khấu và %, Giá vốn, Lợi nhuận, và nhóm "Doanh thu + Trả" (Đơn tạo, Đơn thành công).
 
 **Sản phẩm → Bán chạy nhất**
 - Tab: Bộ lọc, Báo cáo đã lưu (0).

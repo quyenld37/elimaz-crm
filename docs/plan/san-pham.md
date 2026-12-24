@@ -65,8 +65,8 @@ Không mục nào bị bỏ.
 **Hiện gì,** từ trên xuống:
 - Tiêu đề, nút **Thêm mới ▾** góc phải: Thêm sản phẩm; Nhập từ file (khóa); Nhập từ Excel sản phẩm Combo (khóa).
 - Tab: Sản phẩm; Lịch sử sửa xóa (khóa).
-- Một hàng bộ lọc: Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn (Còn tồn, Còn có thể bán), nút Lọc thêm (Trạng thái, Nhãn), nút Thao tác ▾ và nút Cột.
-- Bảng, cột theo thứ tự của Nhanh: ô tích, Ảnh, Mã vạch, Mã, Tên, Giá vốn, Giá bán, Tồn, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán, Bán, menu.
+- Một hàng bộ lọc: Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn (Còn tồn, Còn có thể bán), nút Lọc thêm, nút Thao tác ▾ và nút Cột. Nút Lọc thêm mở khung "Tất cả bộ lọc" như Nhanh (mở xem 24/12): Cửa hàng, ID, Tên/mã sản phẩm, Danh mục, Tồn, Danh mục nội bộ, ID từ API, ô tích "Tồn theo SP cha", IMEI, ID cha, Tồn từ – đến, Ngày tạo, Cha con, Trạng thái tồn, Thương hiệu, Loại, Nhà cung cấp, Nhãn, Giá, Đặc điểm, Tag website, Giá từ – đến, Trạng thái bán, Cân nặng; tab thứ hai "Bộ lọc hay dùng" của shop đang trống. CRM: năm ô đầu đã nằm trên hàng lọc; trong khung làm thêm **Trạng thái bán**; các ô còn lại hiện có ổ khóa (Nhãn khóa vì gắn nhãn sản phẩm đang khóa; Nhà cung cấp khóa vì shop có 0 nhà cung cấp).
+- Bảng, cột theo thứ tự của Nhanh: ô tích, Ảnh, Mã vạch, Mã, Tên, Giá vốn, Giá bán, Tồn, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán, Bán, menu. **Cột "Bán" là biểu tượng trạng thái bán của sản phẩm** (Mới, Đang bán, Ngừng bán, Hết hàng), không phải số đã bán (xem Nhanh 24/12). Trên Nhanh bấm vào biểu tượng thì mở popup "Sửa trạng thái sản phẩm" (một ô Trạng thái bán, nút Cập nhật): CRM hiện biểu tượng, bấm để sửa nhanh thì khóa; đổi trạng thái làm trong form Sửa (việc 2).
 - **Mỗi sản phẩm một nhóm dòng:** dòng cha chữ đậm (ảnh, mã, tên, số cộng của các con); bên dưới mỗi màu và size một dòng. Nút mũi tên ở dòng cha để thu gọn, mở ra; mặc định mở như Nhanh.
 - Cột số căn phải. Có thể bán là số nổi nhất: 0 thì đỏ "Hết hàng", âm thì đỏ kèm số thiếu.
 - Chân bảng và phân trang như màn Đơn hàng. Bảng vừa màn hình, chỉ các dòng cuộn.
@@ -162,7 +162,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 - **Danh sách theo từng màu, size như Nhanh:** `listProducts` hiện trả theo sản phẩm cha (khoảng giá, tổng có thể bán), chưa có dòng con. Cần trả kèm các dòng con: mã, mã vạch, giá vốn, giá bán, 5 số tồn, số đã bán. Đo lại tốc độ.
 - **Sắp xếp** theo Mã, Tên, Giá vốn, Giá bán, Tồn: chưa có (hiện luôn xếp theo sửa gần nhất). Lọc Còn tồn: chưa có đúng kiểu này.
-- **Số "Bán":** máy chủ có số bán 30 ngày; Nhanh không ghi rõ kỳ (xem Chưa rõ).
+- **Cột "Bán":** là trạng thái bán, đã có sẵn trong dữ liệu sản phẩm; không dùng số bán 30 ngày của máy chủ.
 - **Giá vốn là số nhạy cảm:** hiện ai có quyền xem sản phẩm đều đọc được giá vốn. Chủ shop 23/12: giống Nhanh, tức người không có quyền "Xem giá nhập sản phẩm" thì máy chủ không trả giá nhập, giá vốn (không chỉ ẩn ở màn); đi cùng `phan-quyen.md`, việc 7.
 - **Trạng thái sản phẩm:** máy chủ đang có nháp, đang bán, ngừng bán; đổi thành bốn tên của Nhanh (Mới, Đang bán, Ngừng bán, Hết hàng), sản phẩm Mới lên đơn được (mục Chưa rõ).
 - **Danh mục:** số sản phẩm của từng danh mục và dòng tổng (việc 8).
@@ -298,6 +298,6 @@ Hiện đúng chỗ, có ổ khóa. Cột, bộ lọc, nút đã chép ở `docs
 | Trạng thái sản phẩm | **Chủ shop chốt 23/12 (tối): giống Nhanh, không có trạng thái "Nháp".** Bốn trạng thái: Mới (mặc định khi thêm), Đang bán, Ngừng bán, Hết hàng. Sản phẩm Mới vẫn lên đơn và bán bình thường, như trên Nhanh (mẫu đã mở tối 23/12 đang Mới, tồn 45, đang giao 30). Máy chủ CRM đang có nháp, đang bán, ngừng bán: đổi cho khớp ở việc 6, và phải kiểm sản phẩm Mới lên đơn được. Việc hiện lên website là chuyện riêng của tab Website (việc 13), không gắn vào chữ "Mới" |
 | Nhanh có cả Giá nhập và Giá vốn (tự tính); CRM chỉ có một số, gõ tay | Một số dùng chung, tên "Giá vốn". Trong form và chi tiết, ô Giá nhập và Giá vốn cùng hiện số này. **Chủ shop 23/12:** giống Nhanh; cái quan trọng thì làm, không thì hiện khóa. Nhanh có hai số: Giá nhập gõ tay, Giá vốn tự tính. Đề xuất của phiên rà soát: đây là mục quan trọng vì Lợi nhuận ở Tổng quan và Báo cáo tính từ giá vốn; phiên làm Sản phẩm chốt cách làm ở việc 6 và báo chủ shop |
 | Nhân viên bán hàng có được thấy giá vốn không | **Chủ shop 23/12:** giống Nhanh. Bảng quyền của Nhanh (`docs/luong-nhanh/phan-quyen.md`, dòng "Xem giá nhập sản phẩm"): chỉ NV thu mua, Thủ kho, Giám đốc có; NV bán hàng không thấy. Thiếu quyền thì ẩn |
-| Cột "Bán" của Nhanh tính trong bao lâu | Dùng số 30 ngày, ghi rõ "Bán 30 ngày" ở chú thích cột |
+| Cột "Bán" của Nhanh là gì | **Đã xem Nhanh 24/12:** là biểu tượng trạng thái bán, không phải số đã bán. Bản trước ghi "số bán 30 ngày" là sai, đã sửa ở việc 1 và việc 6 |
 | Phân trang của Nhanh đếm theo dòng con hay sản phẩm cha | Đếm theo sản phẩm cha, để một sản phẩm không bị cắt sang hai trang |
-| Bộ lọc trong "Tất cả bộ lọc" của Nhanh | Chưa mở, xem khi dựng việc 1 |
+| Bộ lọc trong "Tất cả bộ lọc" của Nhanh | **Đã mở xem 24/12:** 24 ô, ghi ở việc 1 |

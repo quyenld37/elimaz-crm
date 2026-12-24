@@ -107,7 +107,7 @@ Tổng trong kỳ                                         …          …      
 
 ## Chưa rõ, cần hỏi kế toán
 
-Chỉ cần trả lời trước khi mở việc 3. Vẽ màn thì chưa cần.
+Chỉ cần trả lời khi mở khóa module này (đang khóa menu, không dựng màn).
 
 | Câu hỏi | Vì sao cần | Tạm làm |
 |---|---|---|

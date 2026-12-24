@@ -46,7 +46,7 @@ Tên theo Nhanh. Cột "Của CRM" là khóa backend trả về.
 
 | Tên hiện trên màn | Của CRM | Tab | Tab con |
 |---|---|---|---|
-| Mới; mở tab Xác nhận thì thành "Đang xác nhận", đứng tên người mở (ghi vào nhân viên bán hàng) | `new` | Xác nhận | |
+| Mới. Mở đơn ra xem không đổi trạng thái: CRM **không có trạng thái "Đang xác nhận"** (chủ shop 24/12: không dùng). Nhân viên bán hàng chọn ở form, đổi được trong chi tiết đơn (việc 3, 4) | `new` | Xác nhận | |
 | Chờ xác nhận (tên đúng của Nhanh; bản trước ghi "Chờ khách xác nhận") | `awaiting_customer` | Xác nhận | |
 | Đã xác nhận | `confirmed` | In & đóng gói | In vận đơn |
 | Đang đóng gói | `packing` | In & đóng gói | Đóng gói |
@@ -112,7 +112,7 @@ dài, giảm giá, chưa có địa chỉ, 0 đơn, hơn 1 trang.
 
 | Trạng thái | Làm ngay | Khóa |
 |---|---|---|
-| Mới, Đang xác nhận, Chờ xác nhận, Hết hàng (đơn chưa hủy) | Xác nhận đơn hàng, Gửi sang hãng vận chuyển (tự xác nhận trước), Chờ xác nhận, Sửa, Hủy đơn | Xóa, Tạo phiếu trả hàng |
+| Mới, Chờ xác nhận, Hết hàng (đơn chưa hủy) | Xác nhận đơn hàng, Gửi sang hãng vận chuyển (tự xác nhận trước), Chờ xác nhận, Sửa, Hủy đơn | Xóa, Tạo phiếu trả hàng |
 | Đã xác nhận, Đang đóng gói, Đã đóng gói | Gửi sang hãng vận chuyển, Sửa, Hủy đơn | Xóa, Tạo phiếu trả hàng |
 | Chờ thu gom, Đang chuyển | Báo hãng vận chuyển hủy đơn | Tạo phiếu trả hàng |
 | Thất bại | Xem vận đơn, Báo hãng hoàn hàng | Khiếu nại, Tạo phiếu trả hàng |
@@ -160,7 +160,7 @@ trong hộp thoại trên danh sách. Điện thoại: ngăn kéo toàn màn.
 1. Gõ SĐT → tìm khách cũ → bấm chọn → tự điền tên, địa chỉ, hiện đơn gần đây. Không có thì gõ tiếp thành khách mới.
 2. Gõ mã hoặc tên sản phẩm → chọn màu, size → thêm một dòng. Chọn lại món đã có thì tăng SL.
 3. Đổi SL, chiết khấu → tiền tính lại ngay.
-4. Chọn trạng thái, đủ như form V2 của Nhanh (xem tối 23/12): Mới, Đã xác nhận (mặc định, như nhân viên đang làm), Đang xác nhận, Chờ xác nhận, Hết hàng; Hệ thống hủy, Thất bại có trong danh sách nhưng khóa. Đây cũng là đường đưa đơn vào "Hết hàng" khi chưa hủy.
+4. Chọn trạng thái, đủ như form V2 của Nhanh (xem tối 23/12): Mới, Đã xác nhận (mặc định, như nhân viên đang làm), Chờ xác nhận, Hết hàng (Nhanh còn có "Đang xác nhận": CRM không có, chủ shop 24/12); Hệ thống hủy, Thất bại có trong danh sách nhưng khóa. Đây cũng là đường đưa đơn vào "Hết hàng" khi chưa hủy.
 5. Bấm Lưu → hộp đóng → đơn mới ở đầu danh sách, sáng nền một lát.
 6. Bấm Lưu và in → lưu xong mở bản in (việc 6).
 
@@ -488,6 +488,6 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 |---|---|
 | Mã khu vực trên phiếu SPX lấy từ đâu | Để trống ô này; hỏi SPX hoặc so với đơn thật lúc nối API |
 | Bấm "Tạo phiếu trả hàng" từ một đơn trên Nhanh hiện gì | Chưa bấm trên đơn thật vì không chắc có tạo phiếu luôn không; theo form Thêm mới của Nhanh |
-| Menu của Mới, Đang xác nhận, Hết hàng, HVC hủy, Đang/Đã đóng gói trên Nhanh | Dùng menu của trạng thái gần nhất như bảng ở việc 2 |
+| Menu của Mới, Hết hàng, HVC hủy, Đang/Đã đóng gói trên Nhanh | Dùng menu của trạng thái gần nhất như bảng ở việc 2 |
 | Form Thêm biên bản bàn giao, form tạo khiếu nại trên Nhanh | Chưa mở, vì hai màn này đang khóa; xem khi tới lúc làm |
 | Kho có dùng màn Đóng gói quét mã không. Ngày 22/12 hai tab con Đóng gói và Đơn đã đóng gói đều 0 đơn | Đang khóa (việc 13); hỏi lại khi mở khóa |
