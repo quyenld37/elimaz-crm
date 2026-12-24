@@ -1,4 +1,4 @@
-// Menu 12 mục của khung.
+// Menu của khung.
 // Mỗi màn vẫn tự khai `group` và `path` trong route.tsx (src/app/loadScreens.ts); bảng ở đây chỉ ánh xạ chúng sang mục
 // mới, nên màn mới chưa biết gì về menu vẫn có chỗ: nhóm cũ → mục theo MENU_OF_GROUP, đường cài đặt → Cài đặt.
 import type { Grant } from "../api";
@@ -8,7 +8,6 @@ export type MenuKey =
   | "home"
   | "chat"
   | "orders"
-  | "delivery"
   | "live"
   | "products"
   | "stock"
@@ -16,6 +15,7 @@ export type MenuKey =
   | "promo"
   | "affiliate"
   | "website"
+  | "channels"
   | "cod"
   | "reports"
   | "settings";
@@ -32,7 +32,6 @@ const LAYOUT: readonly { title?: string; items: readonly MenuSpec[] }[] = [
       { key: "home", label: "Tổng quan" },
       { key: "chat", label: "Hộp chat" },
       { key: "orders", label: "Đơn hàng" },
-      { key: "delivery", label: "Giao hàng" },
       { key: "live", label: "Live" },
     ],
   },
@@ -50,6 +49,7 @@ const LAYOUT: readonly { title?: string; items: readonly MenuSpec[] }[] = [
       { key: "promo", label: "Khuyến mãi" },
       { key: "affiliate", label: "CTV" },
       { key: "website", label: "Website" },
+      { key: "channels", label: "Kênh bán" },
     ],
   },
   {
@@ -65,7 +65,8 @@ const LAYOUT: readonly { title?: string; items: readonly MenuSpec[] }[] = [
 const MENU_OF_GROUP: Record<Screen["group"], MenuKey> = {
   "Hộp chat": "chat",
   "Đơn hàng": "orders",
-  "Vận chuyển": "delivery",
+  // Mục Giao hàng đã gỡ (chủ shop 24/12): việc giao hàng làm ngay trên màn Đơn hàng.
+  "Vận chuyển": "orders",
   Tiền: "cod",
   "Khách hàng": "customers",
   "Khuyến mãi": "promo",
@@ -76,6 +77,60 @@ const MENU_OF_GROUP: Record<Screen["group"], MenuKey> = {
   "Báo cáo": "reports",
   "Hệ thống": "settings",
   "Quản trị": "settings",
+};
+
+/** Một nhóm dòng khóa dưới một mục menu; nhóm có tiêu đề thì tiêu đề đứng trên các dòng. */
+export interface LockedGroup {
+  title?: string;
+  items: readonly string[];
+}
+
+/** Mục phụ của Nhanh chưa làm: vẫn hiện dưới mục menu, có ổ khóa, không bấm được. Đúng chữ và thứ tự của plan. */
+export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> = {
+  orders: [
+    {
+      items: [
+        "Đơn trùng",
+        "Đóng gói",
+        "Biên bản bàn giao",
+        "Chờ gửi vận chuyển",
+        "Chờ duyệt gửi",
+        "Khiếu nại",
+        "Xác nhận thanh toán",
+        "Yêu cầu về đơn hàng",
+      ],
+    },
+  ],
+  cod: [{ items: ["Đối soát", "Lệch đối soát", "Chưa chuyển tiền", "Tiền phải hoàn khách"] }],
+  website: [
+    {
+      items: [
+        "Banner",
+        "Bộ phối",
+        "Hãng giao",
+        "Nhận đơn",
+        "Khóa kết nối",
+        "Nội dung",
+        "Cài đặt",
+        "Menu",
+        "Tin tức",
+        "Tag",
+        "Album",
+        "Liên hệ",
+        "Newsletter",
+        "Javascript",
+        "Ngôn ngữ",
+        "User đăng nhập",
+      ],
+    },
+  ],
+  channels: [
+    {
+      title: "Cửa hàng",
+      items: ["Tìm hóa đơn", "Bán lẻ", "Bán sỉ", "Hóa đơn nháp", "Hóa đơn điện tử", "Nợ quà tặng"],
+    },
+    { title: "Sàn TMĐT", items: ["Shopee", "Tiktok", "Lazada", "Tiki", "Facebook Shop"] },
+  ],
 };
 
 /** Trang tổng hợp mọi cài đặt. */
@@ -107,10 +162,12 @@ export function menuItemFor(s: Screen): MenuKey | null {
 export interface MenuItem {
   key: MenuKey;
   label: string;
-  /** Nơi bấm vào mục đến: màn con đầu tiên, riêng Cài đặt là trang tổng hợp. */
-  path: string;
+  /** Nơi bấm vào mục đến: màn con đầu tiên, riêng Cài đặt là trang tổng hợp. null: mục chỉ có dòng khóa, bấm để mở. */
+  path: string | null;
   /** Màn con được thấy (không kể màn ẩn), theo thứ tự đã xếp của danh sách màn. */
   children: Screen[];
+  /** Dòng khóa hiện sau các màn con. */
+  locked: readonly LockedGroup[];
 }
 
 export interface MenuSection {
@@ -118,7 +175,10 @@ export interface MenuSection {
   items: MenuItem[];
 }
 
-/** Menu theo quyền: khu và mục không còn màn nào được thấy thì bỏ. */
+/**
+ * Menu theo quyền: khu và mục không còn màn nào được thấy thì bỏ. Mục có dòng khóa mà không có màn con vẫn hiện (không
+ * có gì để lộ); riêng Đơn hàng cần ít nhất một màn con được thấy.
+ */
 export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]): MenuSection[] {
   const visible = allowedScreens(screens, grants).filter((s) => s.hidden !== true);
   const byKey = new Map<MenuKey, Screen[]>();
@@ -133,12 +193,14 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]):
     for (const spec of sec.items) {
       const children = byKey.get(spec.key) ?? [];
       const first = children[0];
-      if (first === undefined) continue;
+      const locked = LOCKED[spec.key] ?? [];
+      if (first === undefined && (locked.length === 0 || spec.key === "orders")) continue;
       items.push({
         key: spec.key,
         label: spec.label,
-        path: spec.key === "settings" ? SETTINGS_PATH : first.path,
+        path: spec.key === "settings" ? SETTINGS_PATH : (first?.path ?? null),
         children,
+        locked,
       });
     }
     if (items.length > 0) sections.push({ ...(sec.title === undefined ? {} : { title: sec.title }), items });
@@ -150,7 +212,8 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]):
 export function homePath(screens: readonly Screen[], grants: readonly Grant[]): string | undefined {
   const items = buildMenu(screens, grants).flatMap((s) => s.items);
   const home = items.find((i) => i.key === "home");
-  if (home !== undefined) return home.path;
-  const first = items.find((i) => i.key !== "settings") ?? items[0];
+  if (home?.path != null) return home.path;
+  const first =
+    items.find((i) => i.key !== "settings" && i.children.length > 0) ?? items.find((i) => i.children.length > 0);
   return first?.children.find((c) => !c.path.includes(":"))?.path;
 }

@@ -79,10 +79,10 @@ export interface MenuItem { key: MenuKey; label: string; path: string | null; ch
 
 - `LAYOUT`: bỏ `delivery`; thêm `{ key: "channels", label: "Kênh bán" }` sau `website` trong khu "Khách và bán".
 - `buildMenu`: mục có `LOCKED` mà không còn màn con vẫn hiện, `path: null`. Riêng `orders` cần ít nhất một màn con được thấy.
-- Màn nhóm "Vận chuyển", "Tiền", "Website" (trừ đường cài đặt theo `isSettingsPath`), `/don/trung`, màn của `order-requests`: `hidden: true`, `element: <Navigate to="/don" replace />`. `MENU_OF_GROUP["Vận chuyển"]` → `"orders"`.
+- Màn nhóm "Vận chuyển", "Tiền", "Website" (trừ đường cài đặt theo `isSettingsPath`), `/don/trung`, màn của `order-requests`, và `/warehouse/pack`, `/warehouse/picking-list` (màn Đóng gói làm dở, thêm 24/12 khi dựng): `hidden: true`, `element: <Navigate to="/don" replace />`. `MENU_OF_GROUP["Vận chuyển"]` → `"orders"`.
 - `Layout.tsx` `MainItem`: `path === null` thì là `button` mở, đóng danh sách khóa, không điều hướng. Mục `orders` đang mở: sau các màn con vẽ các dòng khóa (`aria-disabled`, chữ mờ, `Lock` cỡ `size-3.5`, không `Link`). Cuối sidebar có dòng `TEXT_LATER`.
 
-- [ ] **Bước 1:** sửa các tệp trên. Trong `menu.test.ts` sửa kỳ vọng cũ cho khớp và thêm **một** ca quyền:
+- [x] **Bước 1:** sửa các tệp trên. Trong `menu.test.ts` sửa kỳ vọng cũ cho khớp và thêm **một** ca quyền:
 
 ```ts
 it("thiếu order.read thì không thấy mục Đơn hàng; mục khóa hết thì không có đường để bấm", () => {
@@ -93,8 +93,8 @@ it("thiếu order.read thì không thấy mục Đơn hàng; mục khóa hết t
 });
 ```
 
-- [ ] **Bước 2:** kiểm chung. Xem tay ở 1512 và 375: gõ `/ops/callbacks`, `/ops/stuck`, `/ops/review`, `/ops/carrier-cancelled`, `/ops/aged-holds`, `/ops/dispatch-review`, `/cod/statements`, `/cod/discrepancies`, `/cod/overdue`, `/refund-obligations`, `/don/trung`, `/website/banner` → đều về `/don`, không trang trắng.
-- [ ] **Bước 3: commit** "Menu: gỡ Giao hàng; mục phụ Đơn hàng, Tiền COD, Website, Kênh bán hiện có khóa".
+- [x] **Bước 2:** kiểm chung. Xem tay ở 1512 và 375: gõ `/ops/callbacks`, `/ops/stuck`, `/ops/review`, `/ops/carrier-cancelled`, `/ops/aged-holds`, `/ops/dispatch-review`, `/cod/statements`, `/cod/discrepancies`, `/cod/overdue`, `/refund-obligations`, `/don/trung`, `/website/banner` → đều về `/don`, không trang trắng.
+- [x] **Bước 3: commit** "Menu: gỡ Giao hàng; mục phụ Đơn hàng, Tiền COD, Website, Kênh bán hiện có khóa".
 
 ### Việc 2. Tên trạng thái và menu trạng thái theo bản 24/12
 

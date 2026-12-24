@@ -1,8 +1,9 @@
 // Danh sách vận hành (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M3 Task 135 (M3-44)
 // (màn 4); nhóm menu "Vận chuyển", số đếm cạnh mục.
-import { DangLamLai } from "../../shell/DangLamLai";
+import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
+// Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [
   {
     path: "/ops/callbacks",
@@ -10,7 +11,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Vận chuyển",
     permission: "fulfillment.callbacks.work",
     order: 40,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
   {
     path: "/ops/stuck",
@@ -18,7 +20,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Vận chuyển",
     permission: "fulfillment.read",
     order: 41,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
   {
     path: "/ops/review",
@@ -26,7 +29,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Vận chuyển",
     permission: "fulfillment.read",
     order: 42,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
   {
     path: "/ops/carrier-cancelled",
@@ -34,7 +38,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Vận chuyển",
     permission: "fulfillment.read",
     order: 43,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
   {
     path: "/ops/aged-holds",
@@ -42,6 +47,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Vận chuyển",
     permission: "inventory.aged.read",
     order: 44,
-    element: <DangLamLai />,
+    hidden: true,
+    element: <Navigate to="/don" replace />,
   },
 ];

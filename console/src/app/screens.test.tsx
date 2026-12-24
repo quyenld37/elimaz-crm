@@ -106,7 +106,8 @@ describe("quy ước trên mọi src/screens/*/route.tsx", () => {
       navSections(SCREENS, all)
         .find((x) => x.group === g)
         ?.items.map((s) => s.label);
-    expect(labels("Website")).toEqual(["Banner trang chủ", "Bộ phối", "Hãng trên web", "Nhận đơn web", "Khóa dịch vụ"]);
+    // Chủ shop 24/12: bốn màn Website thành dòng khóa trên menu, chỉ còn Khóa dịch vụ (nằm trong Cài đặt).
+    expect(labels("Website")).toEqual(["Khóa dịch vụ"]);
     expect(labels("Quản trị")?.at(-1)).toBe("Nhật ký thao tác");
     // M4: nhóm "Hộp chat" đứng đầu menu, mục.
     expect(navSections(SCREENS, all)[0]?.group).toBe("Hộp chat");

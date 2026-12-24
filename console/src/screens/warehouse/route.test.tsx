@@ -5,7 +5,7 @@ import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order (Đóng gói, Phiếu nhặt ở menu Đơn hàng 25–26; menu Kho: Tồn kho 10, Nhận hàng hoàn, Phiếu kho 20)", () => {
   expect(routeRows(screens)).toEqual([
-    ["/warehouse/pack", "Đóng gói", "Đơn hàng", "fulfillment.pack", false, ["/warehouse/picking-list"], 25],
+    ["/warehouse/pack", "Đóng gói", "Đơn hàng", "fulfillment.pack", true, ["/warehouse/picking-list"], 25],
     ["/warehouse/picking-list", "Phiếu nhặt hàng", "Đơn hàng", "fulfillment.print", true, [], 26],
     [
       "/warehouse/returns/receive",

@@ -70,3 +70,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 
 - 24/12/2026 · điều phối · Đơn hàng · viết plan kỹ thuật cho phần màn hình còn lại và phần máy chủ · tệp ở `docs/plan/ky-thuat/`, chưa code dòng nào.
 - 24/12/2026 · điều phối · quy trình · gọt plan theo lời chủ shop "Sửa theo bản gọt": plan màn hình Đơn hàng 10 việc còn 6, bỏ test giao diện trừ luật quyền và tiền; làn A đi trước một module · chưa code dòng nào.
+- 24/12/2026 · làn A · Đơn hàng · việc 1 của plan màn hình (menu) xong trên nhánh `feat/don-hang-menu-2412` · `tsc` sạch, `eslint` sạch, `vitest run src` 865/865 qua; tự xem ở 1512 và 375; 15 đường dẫn cũ đều về `/don`. Chưa có gói ảnh.

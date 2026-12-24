@@ -7,7 +7,7 @@ it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order",
   expect(routeRows(screens)).toEqual([
     ["/don", "Danh sách đơn", "Đơn hàng", "order.read", false, [], 20],
     ["/don/tra-hang", "Trả hàng", "Đơn hàng", "order.read", false, [], 23],
-    ["/don/trung", "Đơn trùng", "Đơn hàng", "order.read", false, [], 30],
+    ["/don/trung", "Đơn trùng", "Đơn hàng", "order.read", true, [], 30],
     // Trang ẩn đứng sau mọi màn /don/<chữ> của nhóm: currentScreen lấy màn khớp đầu tiên theo order.
     ["/don/:id", "Chi tiết đơn", "Đơn hàng", "order.read", true, [], 900],
   ]);
