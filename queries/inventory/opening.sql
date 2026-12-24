@@ -2,8 +2,8 @@
 -- khóa (ADR-46 nhóm 11): warehouses (chỉ lúc mở phiên) → stocktakes → stocktake_lines → stock_balances.
 
 -- name: LockWarehouseForOpening :one
--- Hai lần mở phiên mở sổ cùng kho chạy lần lượt (kiểm phiên đã có rồi mới mở). FOR NO KEY UPDATE không chặn khóa
--- ngoại (FOR KEY SHARE) của các bảng trỏ tới kho.
+-- Mọi lần mở phiên (mở sổ, kiểm thường) cùng kho chạy lần lượt: kiểm phiên đã có rồi mới mở. FOR NO KEY UPDATE không
+-- chặn khóa ngoại (FOR KEY SHARE) của các bảng trỏ tới kho.
 SELECT status FROM inventory.warehouses WHERE id = @id FOR NO KEY UPDATE;
 
 -- name: OpeningExists :one

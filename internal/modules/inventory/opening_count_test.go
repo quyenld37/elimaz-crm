@@ -14,7 +14,7 @@ import (
 )
 
 // Đếm cộng dồn nhiều người (kế hoạch M7, Task 263 = M7-18): IncrementLine cộng/trừ theo mã quét (SKU hoặc barcode)
-// vào phiên mở sổ.
+// vào phiên kiểm đang mở.
 
 func (e *invEnv) increment(id uuid.UUID, code string, by int32) (uuid.UUID, int32, error) {
 	var v uuid.UUID
@@ -150,14 +150,52 @@ func checkAmbiguous(t *testing.T, e *invEnv, id, dupA, dupB uuid.UUID, sellers [
 	}
 }
 
-// Phiên kiểm thường (M1) không nhận đếm cộng dồn: không tăng version phiên nên phá "áp dụng đúng bản đã xem trước".
-func TestIncrementLine_RegularStocktakeRejected(t *testing.T) {
+// Phiên kiểm thường: hai người mỗi người quét 20 lần cùng mã → 40, không ai bị báo xung đột. Mỗi lần cộng tăng version
+// phiên nên bản xem trước cũ không áp dụng được; chụp lại tồn và tổng bù trừ nên không trừ hai lần.
+func TestIncrementLine_RegularConcurrent(t *testing.T) {
 	t.Parallel()
 	e := newInvEnv(t)
-	e.openingFixture()
-	reg := e.mustStart()
-	if _, _, err := e.increment(reg.ID, "MS1-1", 1); !errors.Is(err, inventory.ErrInvalidInput) {
-		t.Fatalf("phiên thường: %v", err)
+	v := e.openingFixture()[0]
+	e.seed(v, 10)
+	reg, other := e.mustStart(), e.mustStart()
+	e.mustCount(other.ID, v, 8)
+	var wg sync.WaitGroup
+	errs := make(chan error, 40)
+	for range 2 {
+		wg.Go(func() {
+			for range 20 {
+				if _, _, err := e.increment(reg.ID, "MS1-1", 1); err != nil {
+					errs <- err
+				}
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("IncrementLine song song: %v", err)
+	}
+	if got := e.countedOf(reg.ID, v); got != 40 {
+		t.Fatalf("counted = %d, mong 40", got)
+	}
+	if _, err := e.applyAt(reg.ID, reg.Version); !errors.Is(err, inventory.ErrVersionConflict) {
+		t.Fatalf("áp dụng version trước khi quét: mong ErrVersionConflict, có %v", err)
+	}
+	if _, err := e.applyStocktake(other.ID); err != nil {
+		t.Fatalf("bù trừ phiên kia: %v", err)
+	}
+	if got := e.lineDelta(reg.ID, v); got != 32 {
+		t.Fatalf("lệch %d, mong 32", got)
+	}
+	if _, n, err := e.increment(reg.ID, "MS1-1", -1); err != nil || n != 39 {
+		t.Fatalf("sửa quét thừa: %d %v", n, err)
+	}
+	if _, err := e.applyStocktake(reg.ID); err != nil {
+		t.Fatalf("bù trừ: %v", err)
+	}
+	want(t, e.balance(v), inventory.Balance{OnHand: 39, Available: 39})
+	if _, _, err := e.increment(reg.ID, "MS1-1", 1); !errors.Is(err, inventory.ErrStocktakeNotOpen) {
+		t.Fatalf("quét sau khi bù trừ: %v", err)
 	}
 	if _, _, err := e.increment(uuid.New(), "MS1-1", 1); !errors.Is(err, inventory.ErrNotFound) {
 		t.Fatalf("phiên không có: %v", err)

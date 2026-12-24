@@ -334,16 +334,209 @@ func TestStocktake_Cancel(t *testing.T) {
 	}
 }
 
-func TestStocktake_OneOpenPerWarehouse(t *testing.T) {
+// Một kho có nhiều phiên kiểm thường cùng mở; hủy hay áp dụng phiên này không đụng phiên kia.
+func TestStocktake_ManyOpenPerWarehouse(t *testing.T) {
 	t.Parallel()
 	e := newInvEnv(t)
-	s := e.mustStart()
-	if !strings.HasPrefix(s.Code, "KK-") || s.Status != inventory.StocktakeOpen || s.WarehouseID != e.warehouse {
-		t.Fatalf("phiên sai: %+v", s)
+	a, b, c := e.mustStart(), e.mustStart(), e.mustStart()
+	if !strings.HasPrefix(a.Code, "KK-") || a.Code == b.Code || b.Code == c.Code || a.WarehouseID != e.warehouse {
+		t.Fatalf("phiên sai: %+v %+v %+v", a, b, c)
 	}
+	if err := e.cancelStocktake(a.ID, a.Version); err != nil {
+		t.Fatalf("CancelStocktake: %v", err)
+	}
+	if _, err := e.applyStocktake(b.ID); err != nil {
+		t.Fatalf("ApplyStocktake: %v", err)
+	}
+	for id, st := range map[uuid.UUID]string{
+		a.ID: inventory.StocktakeCancelled, b.ID: inventory.StocktakeApplied, c.ID: inventory.StocktakeOpen,
+	} {
+		if got, _ := e.getStocktake(id); got.Status != st {
+			t.Fatalf("phiên %s: %s, mong %s", id, got.Status, st)
+		}
+	}
+}
+
+// Tồn 10, hai phiên cùng đếm một mã trước khi bù trừ → bù trừ cả hai ra số đếm của phiên sau, không trừ hai lần; hàng
+// xuất giữa hai lần vẫn được trừ; phiên đếm sau khi phiên kia đã bù trừ không cộng ngược lại.
+func TestStocktake_TwoOpenSameVariant(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	for _, c := range []struct {
+		name                   string
+		first, second          int32
+		export                 int32
+		countSecondAfterFirst  bool
+		wantDelta, wantOnHand2 int32
+	}{
+		{"cùng đếm 8", 8, 8, 0, false, 0, 8},
+		{"phiên hai đếm 7", 8, 7, 0, false, -1, 7},
+		{"xuất 1 giữa hai lần", 8, 8, 1, false, 0, 7},
+		{"đếm thừa rồi thiếu", 12, 9, 0, false, -3, 9},
+		{"đếm lại sau khi bù trừ", 8, 7, 0, true, -1, 7},
+	} {
+		v := e.stock(10)
+		a, b := e.mustStart(), e.mustStart()
+		e.mustCount(a.ID, v, c.first)
+		if !c.countSecondAfterFirst {
+			e.mustCount(b.ID, v, c.second)
+		}
+		if _, err := e.applyStocktake(a.ID); err != nil {
+			t.Fatalf("%s: bù trừ phiên một: %v", c.name, err)
+		}
+		want(t, e.balance(v), inventory.Balance{OnHand: c.first, Available: c.first})
+		if c.countSecondAfterFirst {
+			e.mustCount(b.ID, v, c.second)
+		}
+		if c.export > 0 {
+			d := e.newDoc(inventory.DocumentInput{Kind: inventory.KindExport}, line(v, c.export))
+			if _, err := e.post(d, staffActor()); err != nil {
+				t.Fatalf("%s: PostDocument: %v", c.name, err)
+			}
+		}
+		if got := e.lineDelta(b.ID, v); got != c.wantDelta {
+			t.Fatalf("%s: phiên hai xem trước lệch %d, mong %d", c.name, got, c.wantDelta)
+		}
+		if _, err := e.applyStocktake(b.ID); err != nil {
+			t.Fatalf("%s: bù trừ phiên hai: %v", c.name, err)
+		}
+		want(t, e.balance(v), inventory.Balance{OnHand: c.wantOnHand2, Available: c.wantOnHand2})
+		if msg := e.checkLedgerAndHolds(v); msg != "" {
+			t.Fatalf("%s: %s", c.name, msg)
+		}
+	}
+}
+
+// lineDelta trả Lệch của biến thể v ở phiên id (GetStocktake) và đòi danh sách phiên ra cùng số (phiên đếm một mã).
+func (e *invEnv) lineDelta(id, v uuid.UUID) int32 {
+	e.t.Helper()
+	_, ls := e.getStocktake(id)
+	if len(ls) != 1 || ls[0].VariantID != v {
+		e.t.Fatalf("mong một dòng của %s, có %+v", v, ls)
+	}
+	var page []inventory.StocktakeSummary
+	if err := e.app(func(tx pgx.Tx) error {
+		var err error
+		page, _, err = inventory.ListStocktakes(e.t.Context(), tx, inventory.StocktakeFilter{AllWarehouses: true, Limit: 200})
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatalf("ListStocktakes: %v", err)
+	}
+	for _, s := range page {
+		if s.ID != id {
+			continue
+		}
+		if s.UnitsDelta != ls[0].Delta || (s.LinesDiff == 1) != (ls[0].Delta != 0) || s.LinesCounted != 1 {
+			e.t.Fatalf("danh sách khác phiếu: %+v, dòng %+v", s, ls[0])
+		}
+		return ls[0].Delta
+	}
+	e.t.Fatalf("danh sách thiếu phiên %s", id)
+	return 0
+}
+
+// Lệch của phiên đã bù trừ đọc từ sổ nên không đổi sau khi phiên khác bù trừ; phiên đã hủy giữ Lệch lúc đếm.
+func TestStocktake_DiffAfterApply(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	v := e.stock(10)
+	a, b, c := e.mustStart(), e.mustStart(), e.mustStart()
+	e.mustCount(a.ID, v, 8)
+	e.mustCount(b.ID, v, 7)
+	e.mustCount(c.ID, v, 9)
+	cur, _ := e.getStocktake(c.ID)
+	if err := e.cancelStocktake(c.ID, cur.Version); err != nil {
+		t.Fatalf("CancelStocktake: %v", err)
+	}
+	check := func(step string, wantA, wantB int32) {
+		t.Helper()
+		if gotA, gotB, gotC := e.lineDelta(a.ID, v), e.lineDelta(b.ID, v), e.lineDelta(c.ID, v); gotA != wantA || gotB != wantB || gotC != -1 {
+			t.Fatalf("%s: lệch %d, %d, %d, mong %d, %d, -1", step, gotA, gotB, gotC, wantA, wantB)
+		}
+	}
+	check("chưa bù trừ", -2, -3)
+	if _, err := e.applyStocktake(a.ID); err != nil {
+		t.Fatalf("bù trừ phiên một: %v", err)
+	}
+	check("sau phiên một", -2, -1)
+	if _, err := e.applyStocktake(b.ID); err != nil {
+		t.Fatalf("bù trừ phiên hai: %v", err)
+	}
+	check("sau phiên hai", -2, -1)
+	want(t, e.balance(v), inventory.Balance{OnHand: 7, Available: 7})
+}
+
+// Dòng đếm trước migration 0807 (applied_before trống) tính như cũ: chênh = đếm − tồn lúc đếm, bỏ qua phiên khác.
+func TestStocktake_LineWithoutAppliedBefore(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	v := e.stock(10)
+	a, b := e.mustStart(), e.mustStart()
+	e.mustCount(a.ID, v, 9)
+	e.mustCount(b.ID, v, 8)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "UPDATE inventory.stocktake_lines SET applied_before = NULL WHERE stocktake_id = $1", b.ID)
+		return err //nolint:wrapcheck // test
+	})
+	if _, err := e.applyStocktake(a.ID); err != nil {
+		t.Fatalf("bù trừ phiên một: %v", err)
+	}
+	if got := e.lineDelta(b.ID, v); got != -2 {
+		t.Fatalf("lệch dòng cũ %d, mong -2", got)
+	}
+	if _, err := e.applyStocktake(b.ID); err != nil {
+		t.Fatalf("bù trừ phiên hai: %v", err)
+	}
+	want(t, e.balance(v), inventory.Balance{OnHand: 7, Available: 7})
+}
+
+// Hai phiên cùng các mã bù trừ song song → như chạy lần lượt: mọi mã ra số đếm của cùng một phiên (phiên chạy sau), kể
+// cả mã chưa có dòng số dư.
+func TestStocktake_ConcurrentApplies(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	for round := range 10 {
+		vs := append(e.variants(2), e.stock(10), e.stock(10))
+		ss := []inventory.Stocktake{e.mustStart(), e.mustStart()}
+		for _, v := range vs {
+			e.mustCount(ss[0].ID, v, 8)
+			e.mustCount(ss[1].ID, v, 7)
+		}
+		errs := make([]error, len(ss))
+		var wg sync.WaitGroup
+		for i, s := range ss {
+			cur, _ := e.getStocktake(s.ID)
+			wg.Go(func() { _, errs[i] = e.applyAt(s.ID, cur.Version) })
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatalf("lượt %d: %v", round, err)
+		}
+		last := e.balance(vs[0]).OnHand
+		if last != 7 && last != 8 {
+			t.Fatalf("lượt %d: tồn %d, mong 7 hoặc 8", round, last)
+		}
+		for _, v := range vs {
+			want(t, e.balance(v), inventory.Balance{OnHand: last, Available: last})
+			if msg := e.checkLedgerAndHolds(v); msg != "" {
+				t.Fatalf("lượt %d: %s", round, msg)
+			}
+		}
+	}
+}
+
+// Kho đang có phiên mở sổ mở → không mở được phiên thường; hủy phiên mở sổ thì mở được.
+func TestStocktake_BlockedByOpening(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	o := e.mustCreateOpening(e.warehouse)
 	if _, err := e.startStocktake(); !errors.Is(err, inventory.ErrStocktakeOpen) {
-		t.Fatalf("mở phiên thứ hai: mong ErrStocktakeOpen, có %v", err)
+		t.Fatalf("mong ErrStocktakeOpen, có %v", err)
 	}
+	if err := e.cancelStocktake(o.ID, o.Version); err != nil {
+		t.Fatalf("CancelStocktake: %v", err)
+	}
+	e.mustStart()
 }
 
 // Kho đã đóng không mở được phiên; kho của tenant khác → ErrNotFound.

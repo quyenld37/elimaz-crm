@@ -55,10 +55,10 @@ type CheckResult struct {
 }
 
 // CreateOpening mở phiên mở sổ ở kho warehouseID trong tx của bên gọi; trả phiên và số biến thể phải đếm. Khóa dòng kho
-// (hai lần mở cùng kho chạy lần lượt), kiểm chưa có phiên mở sổ chưa hủy, kho trống, rồi StartStocktake của M1 và đặt
-// kind = opening. Lỗi: ErrNotFound (kho không có, của tenant khác), ErrInvalidInput (kho đóng, tác nhân lạ),
-// ErrOpeningExists, ErrWarehouseNotEmpty, ErrStocktakeOpen (kho đang có phiên kiểm thường mở). Vi phạm unique làm hỏng
-// tx: bên gọi lùi transaction.
+// (hai lần mở cùng kho chạy lần lượt), kiểm chưa có phiên mở sổ chưa hủy, kho trống, không có phiên kiểm
+// thường đang mở, rồi StartStocktake của M1 và đặt kind = opening. Lỗi: ErrNotFound (kho không có, của tenant khác), ErrInvalidInput (kho đóng, tác nhân lạ),
+// ErrOpeningExists, ErrWarehouseNotEmpty, ErrStocktakeOpen (kho đang có phiên kiểm thường mở). Vi phạm
+// stocktakes_one_opening làm hỏng tx: bên gọi lùi transaction.
 func CreateOpening(ctx context.Context, tx pgx.Tx, warehouseID uuid.UUID, a Actor) (Stocktake, int, error) {
 	if !a.valid() {
 		return Stocktake{}, 0, fmt.Errorf("%w: tác nhân %q", ErrInvalidInput, a.Type)
@@ -77,6 +77,9 @@ func CreateOpening(ctx context.Context, tx pgx.Tx, warehouseID uuid.UUID, a Acto
 		return Stocktake{}, 0, ErrOpeningExists
 	}
 	if err := checkEmpty(ctx, q, warehouseID, nil); err != nil {
+		return Stocktake{}, 0, err
+	}
+	if err := checkNoOpen(ctx, q, warehouseID, StocktakeKindRegular); err != nil {
 		return Stocktake{}, 0, err
 	}
 	s, err := StartStocktake(ctx, tx, warehouseID, a)
@@ -99,7 +102,7 @@ func CreateOpening(ctx context.Context, tx pgx.Tx, warehouseID uuid.UUID, a Acto
 }
 
 // PostOpening đăng phiên mở sổ id trong tx của bên gọi: khóa phiên (còn mở), đòi đếm đủ mọi biến thể phải đếm và kho
-// vẫn trống, chèn dòng số dư 0 cho mọi dòng đếm (theo variant_id tăng dần), áp dụng bằng đường của ApplyStocktake
+// vẫn trống, áp dụng bằng đường của ApplyStocktake, kể cả chèn dòng số dư 0 cho mọi dòng đếm
 // (delta = số đếm, sổ doc_type stocktake, stock.changed), rồi kiểm lại kho trống bỏ qua sổ của phiên (phiếu ghi sổ
 // chen giữa → lùi). Lỗi: ErrNotFound (không có, không phải phiên mở sổ), ErrStocktakeNotOpen (đã đăng, đã hủy),
 // *UncountedLinesError, ErrWarehouseNotEmpty, ErrInvalidInput (tác nhân lạ). Lỗi nào bên gọi cũng lùi transaction.
@@ -139,9 +142,6 @@ func (w Writer) PostOpening(ctx context.Context, tx pgx.Tx, id uuid.UUID, a Acto
 	}
 	res := PostResult{CountedLines: len(lines)}
 	for _, l := range lines {
-		if err := q.EnsureBalance(ctx, store.EnsureBalanceParams{VariantID: l.VariantID, WarehouseID: st.WarehouseID}); err != nil {
-			return PostResult{}, fmt.Errorf("chèn số dư: %w", err)
-		}
 		res.Units += int64(l.Counted)
 	}
 	r, err := w.apply(ctx, tx, id, st.Version, StocktakeKindOpening, a)

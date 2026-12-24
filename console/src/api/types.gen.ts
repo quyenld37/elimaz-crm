@@ -2950,7 +2950,9 @@ export type StocktakeLine = {
     expectedOnShelf: number;
     counted: number;
     /**
-     * counted − expectedOnShelf; cộng vào tồn khi áp dụng
+     * Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ phần phiên kiểm khác đã bù
+     * trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
+     *
      */
     delta: number;
     countedAt: string;
@@ -2996,7 +2998,7 @@ export type StocktakeSummary = {
      */
     linesCounted: number;
     /**
-     * Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf)
+     * Tổng chênh (cái), cộng có dấu delta của các dòng
      */
     unitsDelta: number;
     /**
