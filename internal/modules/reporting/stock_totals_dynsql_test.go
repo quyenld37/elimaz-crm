@@ -13,7 +13,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/testkit"
-	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
 // totalsNums là StockTotals với CostValue không con trỏ (-1: nil) để so bằng ==.
@@ -182,14 +181,8 @@ func TestStockTotals_EqualsRows(t *testing.T) {
 	s := testkit.OpenStaff(t)
 	rep := reporting.NewInteractive(s.App, reporting.InteractiveOptions{})
 	rapid.Check(t, func(rt *rapid.T) {
-		e := stockEnv{snapEnv: &snapEnv{s: s, tenant: s.Tenant(t, "tot-"+uuid.NewString())}, rep: rep}
-		e.seed = reportseed.New(t, s.Owner, e.tenant)
-		whs := []uuid.UUID{e.seed.Warehouse("W1"), e.seed.Warehouse("W2")}
-		vars := []uuid.UUID{
-			e.seed.Variant(e.seed.Own(), "Áo", "P-1"), e.seed.Variant(e.seed.Own(), "Áo", "P-2"),
-			e.seed.Variant(e.seed.Own(), "Quần", "Q-3"),
-		}
-		insertLedger(t, e.snapEnv, whs, vars, drawLedger(rt, 10, 5))
+		env, whs, vars := newLedgerEnv(t, s, drawLedger(rt, 10, 5))
+		e := stockEnv{snapEnv: env, rep: rep}
 		prices, costs := map[uuid.UUID]int64{}, map[uuid.UUID]*int64{}
 		for _, v := range vars {
 			prices[v] = rapid.Int64Range(0, 2_000_000).Draw(rt, "price")
