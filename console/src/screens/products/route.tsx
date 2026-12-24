@@ -1,9 +1,9 @@
 // Màn Sản phẩm (tự đăng ký, quy ước src/app/loadScreens.ts).
-import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { AttributeList } from "./AttributeList";
 import { CategoryList } from "./CategoryList";
 import { ProductList } from "./ProductList";
+import { ProductRedirect } from "./ProductRedirect";
 
 export const screens: readonly ScreenRoute[] = [
   // Task 50: Sản phẩm — danh sách; Task 723: thêm, sửa, xem mẫu ngay trong màn này (khung phải, ?mo=).
@@ -41,6 +41,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "catalog.read",
     hidden: true,
     order: 10,
-    element: <DangLamLai />,
+    element: <ProductRedirect />,
   },
 ];
