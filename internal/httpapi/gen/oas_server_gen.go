@@ -746,6 +746,19 @@ type Handler interface {
 	//
 	// POST /api/v1/reports/launch-runs/{id}/decision
 	DecideLaunchRun(ctx context.Context, req *DecideLaunchRunRequest, params DecideLaunchRunParams) (DecideLaunchRunRes, error)
+	// DeleteAttribute implements deleteAttribute operation.
+	//
+	// Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa
+	// được màu, size).
+	//
+	// POST /api/v1/catalog/attributes/{id}/delete
+	DeleteAttribute(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeParams) (DeleteAttributeRes, error)
+	// DeleteAttributeValue implements deleteAttributeValue operation.
+	//
+	// Xóa giá trị khi không sản phẩm chưa xóa nào dùng.
+	//
+	// POST /api/v1/catalog/attribute-values/{id}/delete
+	DeleteAttributeValue(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeValueParams) (DeleteAttributeValueRes, error)
 	// DeleteConversationTag implements deleteConversationTag operation.
 	//
 	// Xóa mềm nhãn hội thoại (Task 160).
@@ -2898,6 +2911,19 @@ type Handler interface {
 	//
 	// PUT /api/v1/affiliate-settings
 	UpdateAffiliateSettings(ctx context.Context, req *AffiliateSettings, params UpdateAffiliateSettingsParams) (UpdateAffiliateSettingsRes, error)
+	// UpdateAttribute implements updateAttribute operation.
+	//
+	// Sửa tên, vị trí của thuộc tính khi version còn khớp.
+	//
+	// PATCH /api/v1/catalog/attributes/{id}
+	UpdateAttribute(ctx context.Context, req *UpdateAttributeRequest, params UpdateAttributeParams) (UpdateAttributeRes, error)
+	// UpdateAttributeValue implements updateAttributeValue operation.
+	//
+	// Sửa giá trị khi version còn khớp; đổi tên màu, size thì đổi cả biến thể và
+	// ảnh gắn màu.
+	//
+	// PATCH /api/v1/catalog/attribute-values/{id}
+	UpdateAttributeValue(ctx context.Context, req *UpdateAttributeValueRequest, params UpdateAttributeValueParams) (UpdateAttributeValueRes, error)
 	// UpdateAutoDispatchSettings implements updateAutoDispatchSettings operation.
 	//
 	// Mỗi lần đổi ghi nhật ký (ai, khi nào, trường đổi cũ/mới) và audit. Không

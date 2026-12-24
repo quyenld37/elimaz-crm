@@ -429,6 +429,14 @@ type DecideLaunchRunRes interface {
 	decideLaunchRunRes()
 }
 
+type DeleteAttributeRes interface {
+	deleteAttributeRes()
+}
+
+type DeleteAttributeValueRes interface {
+	deleteAttributeValueRes()
+}
+
 type DeleteConversationTagRes interface {
 	deleteConversationTagRes()
 }
@@ -1675,6 +1683,14 @@ type UpdateAffiliateRes interface {
 
 type UpdateAffiliateSettingsRes interface {
 	updateAffiliateSettingsRes()
+}
+
+type UpdateAttributeRes interface {
+	updateAttributeRes()
+}
+
+type UpdateAttributeValueRes interface {
+	updateAttributeValueRes()
 }
 
 type UpdateAutoDispatchSettingsRes interface {

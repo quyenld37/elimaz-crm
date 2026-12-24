@@ -4,6 +4,8 @@ package httpapi
 // này và x-error-codes của openapi.yaml khi có mã mới; thứ tự kiểm giữa các vùng ở domainErrorMappers, errors.go).
 
 import (
+	"errors"
+	"math"
 	"net/http"
 
 	"elimaz.com.vn/crm/internal/httpapi/web"
@@ -24,7 +26,18 @@ const (
 	codeCategoryInUse      = "category_in_use"
 	codeImportNotReady     = "import_not_ready"
 	codeProductCodeDeleted = "product_code_deleted"
+	codeAttributeInUse     = "attribute_in_use"
+	codeAttributeProtected = "attribute_protected"
 )
+
+// catalogDetail: attribute_in_use kèm số mẫu (products) để màn hình nói rõ còn gì.
+func catalogDetail(err error) (errorBody, int, bool) {
+	if e, ok := errors.AsType[*catalog.AttributeInUseError](err); ok {
+		products := int32(min(e.Products, math.MaxInt32)) //nolint:gosec // đã chặn trên
+		return errorBody{Error: codeAttributeInUse, Products: &products}, http.StatusConflict, true
+	}
+	return errorBody{}, 0, false
+}
 
 // catalogError đổi lỗi nghiệp vụ của catalog sang mã HTTP. ErrNotFound: không có, của người bán hay tenant khác (không
 // cho biết là có).
@@ -47,6 +60,8 @@ func catalogError(err error) (status int, code string, ok bool) {
 		{catalog.ErrCategoryTooDeep, http.StatusUnprocessableEntity, codeCategoryTooDeep},
 		{catalog.ErrCategoryInUse, http.StatusConflict, codeCategoryInUse},
 		{catalog.ErrAlreadyExists, http.StatusConflict, codeAlreadyExists},
+		{catalog.ErrAttributeInUse, http.StatusConflict, codeAttributeInUse},
+		{catalog.ErrAttributeProtected, http.StatusConflict, codeAttributeProtected},
 		{catalog.ErrFileNotReady, http.StatusConflict, codeFileNotReady},
 		{catalog.ErrImportNotReady, http.StatusConflict, codeImportNotReady},
 		{catalog.ErrRestoreExpired, http.StatusGone, codeRestoreExpired},

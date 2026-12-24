@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -441,6 +442,78 @@ func (h *handler) AddAttributeValue(ctx context.Context, req *gen.AddAttributeVa
 	return out.(*gen.AttributeValue), nil //nolint:forcetypeassert // fn trên trả *gen.AttributeValue
 }
 
+// UpdateAttribute (PATCH /api/v1/catalog/attributes/{id}, catalog.manage).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) UpdateAttribute(ctx context.Context, req *gen.UpdateAttributeRequest, params gen.UpdateAttributeParams) (gen.UpdateAttributeRes, error) {
+	p := catalog.AttributePatch{Name: optClassName(req.Name), Position: optPosition(req.Position)}
+	out, err := h.catalogWrite(ctx, http.StatusOK, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (any, error) {
+		a, err := w.UpdateAttribute(ctx, tx, params.ID, req.Version, p, u)
+		return attributeOut(a), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.Attribute), nil //nolint:forcetypeassert // fn trên trả *gen.Attribute
+}
+
+// DeleteAttribute (POST /api/v1/catalog/attributes/{id}/delete, catalog.manage) → 204.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) DeleteAttribute(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteAttributeParams) (gen.DeleteAttributeRes, error) {
+	if _, err := h.catalogWrite(ctx, http.StatusNoContent, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (any, error) {
+		return nil, w.DeleteAttribute(ctx, tx, params.ID, req.Version, u)
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.DeleteAttributeNoContent{}, nil
+}
+
+// UpdateAttributeValue (PATCH /api/v1/catalog/attribute-values/{id}, catalog.manage).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) UpdateAttributeValue(ctx context.Context, req *gen.UpdateAttributeValueRequest, params gen.UpdateAttributeValueParams) (gen.UpdateAttributeValueRes, error) {
+	p := catalog.AttributeValuePatch{Value: optClassName(req.Value), Position: optPosition(req.Position)}
+	out, err := h.catalogWrite(ctx, http.StatusOK, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (any, error) {
+		v, err := w.UpdateAttributeValue(ctx, tx, params.ID, req.Version, p, u)
+		return attributeValueOut(v), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.AttributeValue), nil //nolint:forcetypeassert // fn trên trả *gen.AttributeValue
+}
+
+// DeleteAttributeValue (POST /api/v1/catalog/attribute-values/{id}/delete, catalog.manage) → 204.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) DeleteAttributeValue(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteAttributeValueParams) (gen.DeleteAttributeValueRes, error) {
+	if _, err := h.catalogWrite(ctx, http.StatusNoContent, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (any, error) {
+		return nil, w.DeleteAttributeValue(ctx, tx, params.ID, req.Version, u)
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.DeleteAttributeValueNoContent{}, nil
+}
+
+func optClassName(o gen.OptClassName) *string {
+	v, ok := o.Get()
+	if !ok {
+		return nil
+	}
+	s := string(v)
+	return &s
+}
+
+func optPosition(o gen.OptPosition) *int {
+	v, ok := o.Get()
+	if !ok {
+		return nil
+	}
+	n := int(v)
+	return &n
+}
+
 // ListTags (GET /api/v1/catalog/tags, catalog.read).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -555,11 +628,17 @@ func attributeOut(a catalog.Attribute) *gen.Attribute {
 	for _, v := range a.Values {
 		values = append(values, *attributeValueOut(v))
 	}
-	return &gen.Attribute{ID: a.ID, Code: a.Code, Name: a.Name, Position: gen.Position(a.Position), Values: values}
+	return &gen.Attribute{
+		ID: a.ID, Code: a.Code, Name: a.Name, Position: gen.Position(a.Position), Version: a.Version,
+		ProductCount: int32(min(a.ProductCount, math.MaxInt32)), Values: values, //nolint:gosec // đã chặn trên
+	}
 }
 
 func attributeValueOut(v catalog.AttributeValue) *gen.AttributeValue {
-	return &gen.AttributeValue{ID: v.ID, AttributeId: v.AttributeID, Value: v.Value, Position: gen.Position(v.Position)}
+	return &gen.AttributeValue{
+		ID: v.ID, AttributeId: v.AttributeID, Value: v.Value, Position: gen.Position(v.Position), Version: v.Version,
+		ProductCount: int32(min(v.ProductCount, math.MaxInt32)), //nolint:gosec // đã chặn trên
+	}
 }
 
 // readAsDefaultSeller chạy fn trong một transaction đọc của tenant người gọi với người bán mặc định của shop (đường đọc

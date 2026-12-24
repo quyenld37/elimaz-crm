@@ -108,6 +108,8 @@ type errorBody struct {
 	// Chỉ có ở legacy_return_exists (M7, Task 264): phiếu hàng hoàn đã có cùng tham chiếu; import_exists (Task 268): bản
 	// nhập đơn dự phòng đã có của cùng tệp.
 	ExistingID *string `json:"existingId,omitempty"`
+	// Chỉ có ở attribute_in_use: số mẫu chưa xóa đang dùng.
+	Products *int32 `json:"products,omitempty"`
 	// Chỉ có ở ambiguous_code (M7, Task 263): các biến thể trùng mã quét giữa người bán (AmbiguousCodeCandidate).
 	Candidates []ambiguousCandidateBody `json:"candidates,omitempty"`
 }
@@ -288,6 +290,9 @@ func detailedError(err error) (errorBody, int, bool) {
 		return errorBody{Error: codeTemplateVariableMissing, Name: &name}, http.StatusUnprocessableEntity, true
 	}
 	if body, status, ok := conversationDetail(err); ok {
+		return body, status, true
+	}
+	if body, status, ok := catalogDetail(err); ok {
 		return body, status, true
 	}
 	if body, status, ok := inventoryDetail(err); ok {
