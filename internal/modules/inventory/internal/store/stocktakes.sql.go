@@ -68,6 +68,22 @@ func (q *Queries) CancelStocktake(ctx context.Context, arg CancelStocktakeParams
 	return version, err
 }
 
+const ensureStocktakeBalances = `-- name: EnsureStocktakeBalances :exec
+INSERT INTO inventory.stock_balances (tenant_id, variant_id, warehouse_id, seller_id)
+SELECT l.tenant_id, l.variant_id, s.warehouse_id, l.seller_id
+FROM inventory.stocktake_lines AS l
+JOIN inventory.stocktakes AS s ON s.tenant_id = l.tenant_id AND s.id = l.stocktake_id
+WHERE l.stocktake_id = $1
+ORDER BY l.variant_id
+ON CONFLICT (tenant_id, variant_id, warehouse_id) DO NOTHING
+`
+
+// Chèn dòng số dư 0 còn thiếu cho mọi mã của phiên, để LockStocktakeBalances khóa được đủ.
+func (q *Queries) EnsureStocktakeBalances(ctx context.Context, stocktakeID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, ensureStocktakeBalances, stocktakeID)
+	return err
+}
+
 const getStocktake = `-- name: GetStocktake :one
 SELECT id, warehouse_id, code, status, started_by, applied_by, applied_at, created_at, version, kind
 FROM inventory.stocktakes
@@ -121,17 +137,6 @@ func (q *Queries) GetStocktakeLine(ctx context.Context, arg GetStocktakeLinePara
 	return version, err
 }
 
-const getWarehouseStatus = `-- name: GetWarehouseStatus :one
-SELECT status FROM inventory.warehouses WHERE id = $1
-`
-
-func (q *Queries) GetWarehouseStatus(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, getWarehouseStatus, id)
-	var status string
-	err := row.Scan(&status)
-	return status, err
-}
-
 const insertStocktake = `-- name: InsertStocktake :one
 INSERT INTO inventory.stocktakes (tenant_id, warehouse_id, code, started_by)
 SELECT w.tenant_id, w.id, $1, $2::uuid
@@ -146,7 +151,7 @@ type InsertStocktakeParams struct {
 	WarehouseID uuid.UUID
 }
 
-// Tenant lấy từ kho. Một phiên mở mỗi kho: vi phạm stocktakes_one_open → bên gọi trả ErrStocktakeOpen.
+// Tenant lấy từ kho.
 func (q *Queries) InsertStocktake(ctx context.Context, arg InsertStocktakeParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertStocktake, arg.Code, arg.StartedBy, arg.WarehouseID)
 	var id uuid.UUID
@@ -156,15 +161,17 @@ func (q *Queries) InsertStocktake(ctx context.Context, arg InsertStocktakeParams
 
 const insertStocktakeLine = `-- name: InsertStocktakeLine :execrows
 INSERT INTO inventory.stocktake_lines
-    (tenant_id, stocktake_id, variant_id, seller_id, expected_on_shelf, counted, counted_at, counted_by)
-SELECT s.tenant_id, s.id, v.variant_id, v.seller_id, $1, $2, now(), $3::uuid
+    (tenant_id, stocktake_id, variant_id, seller_id, expected_on_shelf, applied_before, counted, counted_at, counted_by)
+SELECT s.tenant_id, s.id, v.variant_id, v.seller_id, $1, $2::bigint, $3, now(),
+       $4::uuid
 FROM inventory.stocktakes AS s
-JOIN catalog.variants_v AS v ON v.variant_id = $4::uuid
-WHERE s.id = $5
+JOIN catalog.variants_v AS v ON v.variant_id = $5::uuid
+WHERE s.id = $6
 `
 
 type InsertStocktakeLineParams struct {
 	ExpectedOnShelf int32
+	AppliedBefore   int64
 	Counted         int32
 	CountedBy       pgtype.UUID
 	VariantID       uuid.UUID
@@ -176,6 +183,7 @@ type InsertStocktakeLineParams struct {
 func (q *Queries) InsertStocktakeLine(ctx context.Context, arg InsertStocktakeLineParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertStocktakeLine,
 		arg.ExpectedOnShelf,
+		arg.AppliedBefore,
 		arg.Counted,
 		arg.CountedBy,
 		arg.VariantID,
@@ -188,7 +196,19 @@ func (q *Queries) InsertStocktakeLine(ctx context.Context, arg InsertStocktakeLi
 }
 
 const listStocktakeLines = `-- name: ListStocktakeLines :many
-SELECT l.variant_id, l.expected_on_shelf, l.counted, (l.counted - l.expected_on_shelf)::int AS delta, l.counted_at, l.counted_by, l.version,
+SELECT l.variant_id, l.expected_on_shelf, l.counted,
+       (CASE s.status
+           WHEN 'applied' THEN (
+               SELECT coalesce(sum(g.delta), 0) FROM inventory.stock_ledger AS g
+               WHERE g.tenant_id = l.tenant_id AND g.variant_id = l.variant_id AND g.warehouse_id = s.warehouse_id
+                 AND g.doc_type = 'stocktake' AND g.bucket = 'on_hand' AND g.doc_id = s.id)
+           WHEN 'open' THEN l.counted - l.expected_on_shelf - coalesce((
+               SELECT coalesce(sum(g.delta), 0) FROM inventory.stock_ledger AS g
+               WHERE g.tenant_id = l.tenant_id AND g.variant_id = l.variant_id AND g.warehouse_id = s.warehouse_id
+                 AND g.doc_type = 'stocktake' AND g.bucket = 'on_hand') - l.applied_before, 0)
+           ELSE l.counted - l.expected_on_shelf
+       END)::int AS delta,
+       l.counted_at, l.counted_by, l.version,
        coalesce(b.on_hand, 0)::int AS on_hand, coalesce(b.held, 0)::int AS held,
        coalesce(b.in_transit, 0)::int AS in_transit, coalesce(b.damaged, 0)::int AS damaged,
        coalesce(b.on_hand - b.damaged - b.held - b.in_transit, 0)::int AS available
@@ -222,6 +242,9 @@ type ListStocktakeLinesRow struct {
 
 // Theo variant_id tăng dần (thứ tự khóa số dư khi áp dụng); kèm số dư hiện tại để xem trước (0 khi chưa có dòng số dư).
 // variant_id NULL: mọi dòng; khác NULL: chỉ dòng của biến thể đó.
+// delta (ListStocktakes tính y hệt, sửa thì sửa cả hai): phiên mở = counted − (expected_on_shelf + tổng bù trừ hiện nay
+// − applied_before), applied_before trống thì counted − expected_on_shelf; phiên đã bù trừ đọc từ sổ, vì tổng bù trừ
+// khi đó đã gồm chính nó; phiên đã hủy giữ chênh lúc đếm.
 func (q *Queries) ListStocktakeLines(ctx context.Context, arg ListStocktakeLinesParams) ([]ListStocktakeLinesRow, error) {
 	rows, err := q.db.Query(ctx, listStocktakeLines, arg.StocktakeID, arg.VariantID)
 	if err != nil {
@@ -261,10 +284,22 @@ SELECT s.id, s.warehouse_id, s.code, s.status, s.started_by, s.applied_at, s.cre
        coalesce(l.lines_diff, 0)::int AS lines_diff
 FROM inventory.stocktakes AS s
 LEFT JOIN LATERAL (
-    SELECT count(*) AS lines_counted, sum(x.counted - x.expected_on_shelf) AS units_delta,
-           count(*) FILTER (WHERE x.counted <> x.expected_on_shelf) AS lines_diff
-    FROM inventory.stocktake_lines AS x
-    WHERE x.tenant_id = s.tenant_id AND x.stocktake_id = s.id
+    SELECT count(*) AS lines_counted, sum(d.delta) AS units_delta, count(*) FILTER (WHERE d.delta <> 0) AS lines_diff
+    FROM (
+        SELECT CASE s.status
+            WHEN 'applied' THEN (
+                SELECT coalesce(sum(g.delta), 0) FROM inventory.stock_ledger AS g
+                WHERE g.tenant_id = x.tenant_id AND g.variant_id = x.variant_id AND g.warehouse_id = s.warehouse_id
+                  AND g.doc_type = 'stocktake' AND g.bucket = 'on_hand' AND g.doc_id = s.id)
+            WHEN 'open' THEN x.counted - x.expected_on_shelf - coalesce((
+                SELECT coalesce(sum(g.delta), 0) FROM inventory.stock_ledger AS g
+                WHERE g.tenant_id = x.tenant_id AND g.variant_id = x.variant_id AND g.warehouse_id = s.warehouse_id
+                  AND g.doc_type = 'stocktake' AND g.bucket = 'on_hand') - x.applied_before, 0)
+            ELSE x.counted - x.expected_on_shelf
+        END AS delta
+        FROM inventory.stocktake_lines AS x
+        WHERE x.tenant_id = s.tenant_id AND x.stocktake_id = s.id
+    ) AS d
 ) AS l ON true
 WHERE s.kind = 'regular'
   AND ($1::bool OR s.warehouse_id = ANY ($2::uuid[]))
@@ -294,7 +329,8 @@ type ListStocktakesRow struct {
 }
 
 // Task 695: lần kiểm thường (không gồm mở sổ), mới nhất trước (id uuidv7 giảm dần), trang sau id con trỏ;
-// all_warehouses = false → chỉ các kho warehouse_ids. Số gộp từ dòng đếm (phiên chưa đếm: 0).
+// all_warehouses = false → chỉ các kho warehouse_ids. Số gộp từ dòng đếm (phiên chưa đếm: 0), chênh từng dòng theo
+// ListStocktakeLines.
 func (q *Queries) ListStocktakes(ctx context.Context, arg ListStocktakesParams) ([]ListStocktakesRow, error) {
 	rows, err := q.db.Query(ctx, listStocktakes,
 		arg.AllWarehouses,
@@ -359,18 +395,117 @@ func (q *Queries) LockStocktake(ctx context.Context, id uuid.UUID) (LockStocktak
 	return i, err
 }
 
+const lockStocktakeBalances = `-- name: LockStocktakeBalances :many
+SELECT b.variant_id
+FROM inventory.stock_balances AS b
+WHERE b.warehouse_id = $1
+  AND b.variant_id IN (SELECT l.variant_id FROM inventory.stocktake_lines AS l WHERE l.stocktake_id = $2)
+ORDER BY b.variant_id
+FOR UPDATE
+`
+
+type LockStocktakeBalancesParams struct {
+	WarehouseID uuid.UUID
+	StocktakeID uuid.UUID
+}
+
+// Khóa số dư mọi mã của phiên theo variant_id tăng dần, trước khi đọc tổng bù trừ (ListStocktakeLines): phiên khác
+// cùng mã phải commit xong hoặc chờ.
+func (q *Queries) LockStocktakeBalances(ctx context.Context, arg LockStocktakeBalancesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockStocktakeBalances, arg.WarehouseID, arg.StocktakeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var variant_id uuid.UUID
+		if err := rows.Scan(&variant_id); err != nil {
+			return nil, err
+		}
+		items = append(items, variant_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nextStocktakeNumber = `-- name: NextStocktakeNumber :one
 
 SELECT nextval('inventory.stocktake_code_seq')::bigint
 `
 
 // Kiểm kho (kế hoạch M1, Task M1-35). Chạy trong tenancy.WithTenant: RLS giới hạn trong tenant. Thứ tự khóa
-// (ADR-46 nhóm 11): stocktakes → stocktake_lines → stock_balances (theo variant_id tăng dần, một kho mỗi phiên).
+// (ADR-46 nhóm 11): warehouses (chỉ lúc mở phiên) → stocktakes → stocktake_lines → stock_balances (theo variant_id tăng dần, một kho mỗi phiên).
 func (q *Queries) NextStocktakeNumber(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, nextStocktakeNumber)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const openStocktakeExists = `-- name: OpenStocktakeExists :one
+SELECT EXISTS (
+    SELECT 1 FROM inventory.stocktakes WHERE warehouse_id = $1 AND status = 'open' AND kind = $2
+)::bool
+`
+
+type OpenStocktakeExistsParams struct {
+	WarehouseID uuid.UUID
+	Kind        string
+}
+
+// Kho có phiên loại kind đang mở; bên gọi đã khóa dòng kho.
+func (q *Queries) OpenStocktakeExists(ctx context.Context, arg OpenStocktakeExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, openStocktakeExists, arg.WarehouseID, arg.Kind)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const snapshotForCount = `-- name: SnapshotForCount :many
+SELECT x.variant_id::uuid AS variant_id, coalesce(b.on_hand - b.in_transit, 0)::int AS expected_on_shelf,
+       coalesce((
+           SELECT sum(g.delta) FROM inventory.stock_ledger AS g
+           WHERE g.variant_id = x.variant_id AND g.warehouse_id = $1::uuid
+             AND g.doc_type = 'stocktake' AND g.bucket = 'on_hand'), 0)::bigint AS applied_before
+FROM unnest($2::uuid[]) AS x(variant_id)
+LEFT JOIN inventory.stock_balances AS b ON b.variant_id = x.variant_id AND b.warehouse_id = $1::uuid
+ORDER BY x.variant_id
+`
+
+type SnapshotForCountParams struct {
+	WarehouseID uuid.UUID
+	VariantIds  []uuid.UUID
+}
+
+type SnapshotForCountRow struct {
+	VariantID       uuid.UUID
+	ExpectedOnShelf int32
+	AppliedBefore   int64
+}
+
+// Tồn trên kệ (on_hand − in_transit) và tổng bù trừ kiểm kho đã ghi vào sổ của từng biến thể ở kho, theo variant_id
+// tăng dần. Phải cùng một câu: hai số cùng một ảnh chụp thì bù trừ của phiên khác không bị tính sót hay tính hai lần.
+func (q *Queries) SnapshotForCount(ctx context.Context, arg SnapshotForCountParams) ([]SnapshotForCountRow, error) {
+	rows, err := q.db.Query(ctx, snapshotForCount, arg.WarehouseID, arg.VariantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SnapshotForCountRow{}
+	for rows.Next() {
+		var i SnapshotForCountRow
+		if err := rows.Scan(&i.VariantID, &i.ExpectedOnShelf, &i.AppliedBefore); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const touchStocktake = `-- name: TouchStocktake :exec
@@ -387,13 +522,14 @@ func (q *Queries) TouchStocktake(ctx context.Context, id uuid.UUID) error {
 
 const updateStocktakeLine = `-- name: UpdateStocktakeLine :execrows
 UPDATE inventory.stocktake_lines
-SET expected_on_shelf = $1, counted = $2, counted_at = now(),
-    counted_by = $3::uuid, version = version + 1
-WHERE stocktake_id = $4 AND variant_id = $5 AND version = $6
+SET expected_on_shelf = $1, applied_before = $2::bigint, counted = $3,
+    counted_at = now(), counted_by = $4::uuid, version = version + 1
+WHERE stocktake_id = $5 AND variant_id = $6 AND version = $7
 `
 
 type UpdateStocktakeLineParams struct {
 	ExpectedOnShelf int32
+	AppliedBefore   int64
 	Counted         int32
 	CountedBy       pgtype.UUID
 	StocktakeID     uuid.UUID
@@ -401,10 +537,11 @@ type UpdateStocktakeLineParams struct {
 	Version         int64
 }
 
-// Ghi lại số đếm khi version dòng còn khớp; chụp lại expected_on_shelf.
+// Ghi lại số đếm khi version dòng còn khớp; chụp lại expected_on_shelf, applied_before.
 func (q *Queries) UpdateStocktakeLine(ctx context.Context, arg UpdateStocktakeLineParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateStocktakeLine,
 		arg.ExpectedOnShelf,
+		arg.AppliedBefore,
 		arg.Counted,
 		arg.CountedBy,
 		arg.StocktakeID,

@@ -105,7 +105,7 @@ func (w Writer) BuyFlash(ctx context.Context, tx pgx.Tx, in FlashBuyInput, a Act
 	if err != nil {
 		return FlashBuyResult{}, err
 	}
-	sale, err := catalog.VariantsForSale(ctx, tx, it.SellerID, []uuid.UUID{it.VariantID})
+	sale, err := catalog.VariantsForSale(ctx, tx, it.SellerID, []uuid.UUID{it.VariantID}, catalog.ForWeb)
 	if err != nil {
 		return FlashBuyResult{}, fmt.Errorf("biến thể của món flash sale: %w", err)
 	}

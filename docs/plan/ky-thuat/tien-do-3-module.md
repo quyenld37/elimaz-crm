@@ -6,7 +6,7 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Sản phẩm | 5/8 | ⬜ | 2/5 | ⬜ |
+| Sản phẩm | 8/8 | ⬜ | 3/5 | ⬜ |
 | Kho hàng | 0/9 | ⬜ | 0/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 0/3 | ⬜ |
 | **Cả ba** | **1/24** | **0/3** | **1/14** | **0/3** |
@@ -22,10 +22,10 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | Màn 3 | Chi tiết sản phẩm | Sonnet | ✅ Đã pass | 24/12 | Commit `0343bb76`; tsc, eslint sạch; vitest 250 test đạt; điều phối tự xem 1512, 375 và đối chiếu Nhanh |
 | Màn 8 | Danh mục | Sonnet | ✅ Đã pass | 24/12 | Commit `6fbe1a58`, `35696725`; tsc, eslint sạch; vitest 257 test đạt; điều phối tự xem 1512, 1000, 375 |
 | Màn 9 | Thuộc tính | Sonnet | ✅ Đã pass | 24/12 | Commit `afa6fbf1`; tsc, eslint sạch; vitest 263 test đạt; điều phối tự xem 1512, 375 |
-| Màn 7 | Xóa sản phẩm, Đã xóa | Sonnet | 🔄 Đang làm | 24/12 | |
-| Màn 4 | Menu Sản phẩm | Haiku | ⬜ Chưa | | |
-| Màn 5 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
-| SP-1 | Bốn trạng thái bán | Opus | 🔄 Đang làm | 24/12 | |
+| Màn 7 | Xóa sản phẩm, Đã xóa | Sonnet | ✅ Đã pass | 25/12 | Commit `66d51aa1`; tsc, eslint sạch; vitest 265 test đạt; điều phối tự xem 1512, 375. Máy chủ chưa trả ảnh ở danh sách đã xóa: bổ sung khi nối API |
+| Màn 4 | Menu Sản phẩm | Haiku | ✅ Đã pass | 25/12 | Commit `209ecc8c`; tsc, eslint sạch; vitest 266 test đạt; điều phối tự xem 1512, 768 |
+| Màn 5 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Commit `5ef66ab0`; tsc, eslint sạch; vitest 884 test đạt; đủ 3 luồng ở 1512, 768, 375; điều phối bấm lại phần sửa ở 1512. Chờ chủ shop chốt giao diện |
+| SP-1 | Bốn trạng thái bán | Opus | ✅ Đã pass | 25/12 | Pull request 23: reviewer ĐẠT, CI xanh đủ 8 phần test; chờ chủ shop gộp |
 | SP-2 | Quyền xem giá nhập, giá vốn | Opus | ⬜ Chưa | | |
 | SP-3 | Danh sách kèm màu, size, tồn | Sonnet | ⬜ Chưa | | |
 | SP-4 | Sửa, xóa thuộc tính | Sonnet | ✅ Đã pass | 24/12 | Pull request 20: reviewer ĐẠT, CI xanh; đã gộp |

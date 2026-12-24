@@ -118,7 +118,8 @@ func TestAddVariant_ProductVersion(t *testing.T) {
 	}
 }
 
-// KH12: mẫu ngừng bán vẫn xem được nhưng không bán được; mẫu nháp không bán được; VariantsForSale lọc trong một câu.
+// KH12: mẫu ngừng bán vẫn xem được nhưng không bán được; VariantsForSale lọc trong một câu. Mẫu nháp (Mới), Hết hàng và
+// khác nhau giữa nhân viên với website: TestVariantForSale_ByAudience.
 func TestVariantForSale_Discontinued(t *testing.T) {
 	t.Parallel()
 	e := newCatalogEnv(t)
@@ -130,15 +131,12 @@ func TestVariantForSale_Discontinued(t *testing.T) {
 		var out catalog.SaleVariant
 		err := e.app(func(tx pgx.Tx) error {
 			var err error
-			out, err = catalog.VariantForSale(t.Context(), tx, seller, id)
+			out, err = catalog.VariantForSale(t.Context(), tx, seller, id, catalog.ForStaff)
 			return err //nolint:wrapcheck // test
 		})
 		return out, err
 	}
 	v := p.Variants[0]
-	if _, err := forSale(e.seller, v.ID); !errors.Is(err, catalog.ErrNotForSale) {
-		t.Errorf("mẫu draft: mong ErrNotForSale, có %v", err)
-	}
 	p = e.setProductStatus(p, "active")
 	sv, err := forSale(e.seller, v.ID)
 	if err != nil || sv.ID != v.ID || sv.SKU != "DAM01-DO-S" || sv.Price != 350000 || sv.Name != "Đầm lụa xòe - Đỏ / S" || sv.ProductID != p.ID {
@@ -171,7 +169,7 @@ func TestVariantForSale_Discontinued(t *testing.T) {
 	var m map[uuid.UUID]catalog.SaleVariant
 	err = e.app(func(tx pgx.Tx) error {
 		var err error
-		m, err = catalog.VariantsForSale(t.Context(), tx, e.seller, []uuid.UUID{v.ID, stopped.ID, p3.Variants[0].ID})
+		m, err = catalog.VariantsForSale(t.Context(), tx, e.seller, []uuid.UUID{v.ID, stopped.ID, p3.Variants[0].ID}, catalog.ForStaff)
 		return err //nolint:wrapcheck // test
 	})
 	if err != nil || len(m) != 1 || m[v.ID].SKU != "DAM01-DO-S" {

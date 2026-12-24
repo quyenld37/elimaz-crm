@@ -289,7 +289,7 @@ export const createProduct = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Số mẫu (chưa xóa) theo trạng thái, thiếu ảnh và, khi có warehouseId, theo tồn ở kho đó (Task 576)
  *
- * Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó, không có → 403.
+ * Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock của stock chỉ đếm mẫu chưa ngừng bán: sắp hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó, không có → 403.
  */
 export const countProducts = <ThrowOnError extends boolean = false>(options?: Options<CountProductsData, ThrowOnError>): RequestResult<CountProductsResponses, CountProductsErrors, ThrowOnError> => (options?.client ?? client).get<CountProductsResponses, CountProductsErrors, ThrowOnError>({ url: '/api/v1/catalog/products/counts', ...options });
 
@@ -837,7 +837,7 @@ export const getShipment = <ThrowOnError extends boolean = false>(options: Optio
 export const listStocktakes = <ThrowOnError extends boolean = false>(options?: Options<ListStocktakesData, ThrowOnError>): RequestResult<ListStocktakesResponses, ListStocktakesErrors, ThrowOnError> => (options?.client ?? client).get<ListStocktakesResponses, ListStocktakesErrors, ThrowOnError>({ url: '/api/v1/inventory/stocktakes', ...options });
 
 /**
- * Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng → invalid_input)
+ * Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input)
  */
 export const startStocktake = <ThrowOnError extends boolean = false>(options: Options<StartStocktakeData, ThrowOnError>): RequestResult<StartStocktakeResponses, StartStocktakeErrors, ThrowOnError> => (options.client ?? client).post<StartStocktakeResponses, StartStocktakeErrors, ThrowOnError>({
     url: '/api/v1/inventory/stocktakes',
@@ -2534,8 +2534,9 @@ export const listDispatchReviews = <ThrowOnError extends boolean = false>(option
  * Mẫu cho website theo trang (cursor, limit ≤ 200) hoặc theo danh sách mã (ids ≤ 100); có ETag
  *
  * Task 190 (M5-07). Chỉ mẫu chưa xóa của người bán đang hoạt động; mọi trạng thái (draft, active, discontinued)
- * để website tự ẩn. Mã trong ids không có trong kết quả là mẫu đã xóa, của người bán ngừng hay không có: website
- * gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
+ * để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả status active, biến thể đang bán vẫn sellable true nhưng
+ * available false dù kho còn hàng: trang vẫn xem được, báo giá và đặt đơn bị từ chối. Mã trong ids không có trong
+ * kết quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
  *
  */
 export const webCatalogProducts = <ThrowOnError extends boolean = false>(options?: Options<WebCatalogProductsData, ThrowOnError>): RequestResult<WebCatalogProductsResponses, WebCatalogProductsErrors, ThrowOnError> => (options?.client ?? client).get<WebCatalogProductsResponses, WebCatalogProductsErrors, ThrowOnError>({
@@ -3831,10 +3832,11 @@ export const postOpeningStocktake = <ThrowOnError extends boolean = false>(optio
 export const checkOpeningStocktake = <ThrowOnError extends boolean = false>(options: Options<CheckOpeningStocktakeData, ThrowOnError>): RequestResult<CheckOpeningStocktakeResponses, CheckOpeningStocktakeErrors, ThrowOnError> => (options.client ?? client).get<CheckOpeningStocktakeResponses, CheckOpeningStocktakeErrors, ThrowOnError>({ url: '/api/v1/inventory/opening-stocktakes/{id}/check', ...options });
 
 /**
- * Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm; nhiều người đếm cùng lúc (Task 263)
+ * Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm đang mở (thường hoặc mở sổ); nhiều người đếm cùng lúc (Task 263)
  *
  * Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm candidates); số đếm âm → 422
  * negative_count; phiên không mở → 409 stocktake_not_open. Mỗi lần quét một khóa chống trùng riêng.
+ * Phiên kiểm thường: mỗi lần cộng tăng version phiên.
  *
  */
 export const incrementStocktakeLine = <ThrowOnError extends boolean = false>(options: Options<IncrementStocktakeLineData, ThrowOnError>): RequestResult<IncrementStocktakeLineResponses, IncrementStocktakeLineErrors, ThrowOnError> => (options.client ?? client).post<IncrementStocktakeLineResponses, IncrementStocktakeLineErrors, ThrowOnError>({

@@ -428,6 +428,23 @@ func TestMergeCellErrors(t *testing.T) {
 	}
 }
 
+// Bốn chữ trạng thái của tệp mẫu (SP-1); tệp tải trước đó ghi "Đang nhập" vẫn đọc thành Mới.
+func TestValidate_StatusLabels(t *testing.T) {
+	for label, want := range map[string]string{
+		"Mới": "draft", "Đang bán": "active", "Hết hàng": "out_of_stock", "Ngừng bán": "discontinued",
+		"đang nhập": "draft", "": "",
+	} {
+		plan, errs := importer.Validate([]xlsx.Row{row(2, map[string]string{"Trạng thái": label})}, fixtureRefs())
+		if len(errs) != 0 || len(plan.Products) != 1 || plan.Products[0].Status != want {
+			t.Errorf("%q: mong %q, có %+v, lỗi %v", label, want, plan.Products, errs)
+		}
+	}
+	_, errs := importer.Validate([]xlsx.Row{row(2, map[string]string{"Trạng thái": "Hết"})}, fixtureRefs())
+	if !slices.Equal(codes(errs), []string{"2:Trạng thái:invalid_status"}) {
+		t.Errorf("chữ lạ: có %v", codes(errs))
+	}
+}
+
 func TestTemplateRoundTrip(t *testing.T) {
 	refs := fixtureRefs()
 	b, err := importer.Template(refs)
