@@ -78,8 +78,8 @@ func ParsePurchaseCursor(s string) (PurchaseCursor, bool) {
 	return c, true
 }
 
-// purchaseLinesSQL là phần WITH … lines của câu; $1 là khách (gốc hay hồ sơ con). Là hàm, không phải hằng cấp gói, để
-// tests/arch/sellerfilter_test.go quét được.
+// purchaseLinesSQL dựng câu đọc cols từ các dòng mua, trả thỏa where; $1 là khách (gốc hay hồ sơ con). cols, where là
+// chữ của mã, giá trị đi qua tham số. Một chuỗi trong hàm để tests/arch (sellerfilter, sqlusage) quét được.
 //
 // Ngày mua (at của dòng mua) là max(occurred_at) của to_status = 'delivered', không có dòng nào thì created_at của đơn:
 // định nghĩa này phải giống ComputeGroupStats (queries/customer/stats.sql) khi câu đó tính ngày mua đầu, cuối.
@@ -89,8 +89,8 @@ func ParsePurchaseCursor(s string) (PurchaseCursor, bool) {
 // tiền dòng. numeric để tích không tràn bigint. Phí ship không thuộc dòng nào.
 //
 // Số trả bỏ món thiếu (không về kho, không hoàn).
-func purchaseLinesSQL() string {
-	return `
+func purchaseLinesSQL(cols, where string) string {
+	return fmt.Sprintf(`
 WITH o AS (
     SELECT o.id, o.seller_id, o.code,
            coalesce((SELECT max(h.occurred_at) FROM ord.order_status_history_v AS h
@@ -132,7 +132,7 @@ lines AS (
     LEFT JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id AND v.seller_id = i.seller_id
     WHERE ri.quantity > ri.missing_qty OR ri.refund_amount > 0
 )
-`
+SELECT %s FROM lines WHERE %s`, cols, where)
 }
 
 // builtSQL là một câu đã dựng cùng tham số.
@@ -158,15 +158,14 @@ func customerPurchasesSQL(customerID uuid.UUID, f PurchaseFilter) (page, count b
 	if f.Type != "" {
 		where = append(where, "type = "+add(f.Type))
 	}
-	count = builtSQL{SQL: purchaseLinesSQL() + "SELECT count(*) FROM lines WHERE " + strings.Join(where, " AND "), Args: args}
+	count = builtSQL{SQL: purchaseLinesSQL("count(*)", strings.Join(where, " AND ")), Args: args}
 	if f.Cursor != nil {
 		at := add(f.Cursor.At)
 		where = append(where, "(at < "+at+" OR (at = "+at+" AND row_id > "+add(f.Cursor.ID)+"))")
 	}
 	page = builtSQL{
-		SQL: purchaseLinesSQL() + `SELECT type, at, row_id, code, order_id, order_code, variant_id, sku_snapshot, name_snapshot,
-    color, size, quantity, unit_price, discount, total
-FROM lines WHERE ` + strings.Join(where, " AND ") + " ORDER BY at DESC, row_id LIMIT " + add(purchaseLimit(f.Limit)+1),
+		SQL: purchaseLinesSQL(`type, at, row_id, code, order_id, order_code, variant_id, sku_snapshot, name_snapshot,
+    color, size, quantity, unit_price, discount, total`, strings.Join(where, " AND ")) + " ORDER BY at DESC, row_id LIMIT " + add(purchaseLimit(f.Limit)+1),
 		Args: args,
 	}
 	return page, count
