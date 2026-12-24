@@ -77,6 +77,13 @@ Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, X
 - Vẫn hiện ở danh sách sản phẩm mặc định; cột Bán là biểu tượng đồng hồ cát.
 - Trước khi thử, shop có 0 sản phẩm ở trạng thái này.
 
+**Tồn đầu trong form thêm V2, xem tối 24/12** (chọn danh mục Sơ mi nữ, hai màu, hai size; không lưu):
+
+- Ba tab cạnh nhau dưới khối Ảnh: Tồn đầu, Thuộc tính, Tạo sản phẩm con.
+- Tab Tồn đầu: một ô số Tồn đầu, ô Cửa hàng, ô Nhà cung cấp có nút thêm.
+- Tab Tạo sản phẩm con: chọn màu, size xong thì hiện bảng, mỗi màu × size một dòng. Cột: ảnh, Tên mở rộng ("- BE - S"), Mã mở rộng ("-BE-S"), **Tồn đầu**, Khối lượng (g), nút xóa dòng. Tiêu đề cột Tồn đầu có ô số và nút mũi tên xuống để điền cho mọi dòng.
+- Nút ẩn hiện cột của bảng này: Mã vạch, Giá nhập, Giá bán, Giá sỉ, Kích thước (mặc định đều tắt).
+
 ## Xem lại tối 23/12/2026 (chỉ xem)
 
 - Form thêm sản phẩm chỉ có **một ô Giá nhập** (cùng Giá bán lẻ, Giá bán sỉ, VAT); không có ô Giá vốn. Trạng thái mặc định là "Mới". Chỉ Tên và Loại sản phẩm có dấu bắt buộc; Mã không bắt buộc. Form này có băng báo sẽ ngừng, có bản V2; **bản V2 chưa mở xem**.
