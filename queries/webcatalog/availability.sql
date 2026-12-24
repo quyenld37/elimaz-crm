@@ -4,10 +4,10 @@
 
 -- name: AvailabilityOf :many
 -- Số có thể bán ở kho warehouse_id của các biến thể có trong variant_ids (mã lạ không có dòng; không có dòng số dư →
--- 0), theo mã biến thể. Đọc theo khóa chính biến thể và khóa chính số dư.
+-- 0; mẫu Hết hàng → 0 dù kho còn), theo mã biến thể. Đọc theo khóa chính biến thể và khóa chính số dư.
 SELECT v.variant_id,
-       coalesce((SELECT sa.available FROM inventory.stock_available_v AS sa
-                 WHERE sa.variant_id = v.variant_id AND sa.warehouse_id = @warehouse_id::uuid), 0)::int AS available
+       (CASE WHEN v.product_status = 'out_of_stock' THEN 0 ELSE coalesce((SELECT sa.available FROM inventory.stock_available_v AS sa
+                 WHERE sa.variant_id = v.variant_id AND sa.warehouse_id = @warehouse_id::uuid), 0) END)::int AS available
 FROM catalog.variants_v AS v
 WHERE v.variant_id = ANY(@variant_ids::uuid[])
 ORDER BY v.variant_id;

@@ -20,6 +20,7 @@ JOIN ord.order_items_v AS i ON i.order_id = o.id
 JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id
 WHERE o.created_at >= $1::timestamptz AND o.created_at < $2::timestamptz
   AND o.status <> ALL($3::text[]) AND o.deleted_at IS NULL
+  AND v.product_status <> 'draft'
 GROUP BY v.product_id, i.variant_id
 ORDER BY i.variant_id
 `
@@ -39,7 +40,8 @@ type Sold30Row struct {
 // "Đã bán 30 ngày" cho website (kế hoạch M5, Task 191 / M5-08; định nghĩa ở docs/m5/doi-chieu-gia-dinh.md mục 4):
 // tổng số lượng các dòng đơn theo biến thể, của đơn tạo trong [since, until), mọi kênh, trừ đơn nháp, đã hủy, đã hoàn.
 // Chỉ đọc view _v đã công bố.
-// Đơn lọc theo index orders_status_created (tenant_id, status, created_at); dòng đơn theo đơn.
+// Đơn lọc theo index orders_status_created (tenant_id, status, created_at); dòng đơn theo đơn. Mẫu Mới (draft) nhân viên bán
+// được nhưng website không được biết tới, nên không có dòng.
 func (q *Queries) Sold30(ctx context.Context, arg Sold30Params) ([]Sold30Row, error) {
 	rows, err := q.db.Query(ctx, sold30, arg.Since, arg.Until, arg.Excluded)
 	if err != nil {

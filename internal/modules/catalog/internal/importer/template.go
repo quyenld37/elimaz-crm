@@ -49,6 +49,7 @@ const (
 
 	StatusDraft        = "draft"
 	StatusActive       = "active"
+	StatusOutOfStock   = "out_of_stock"
 	StatusDiscontinued = "discontinued"
 )
 
@@ -59,10 +60,14 @@ var (
 	ColorHexPattern = regexp.MustCompile(`^#[0-9A-F]{6}$`)
 )
 
+// legacyDraftLabel là chữ của trạng thái Mới (draft) trong tệp mẫu tải trước SP-1: vẫn đọc được, không còn trong danh
+// sách chọn.
+const legacyDraftLabel = "Đang nhập"
+
 // statusLabels: chữ của cột Trạng thái → trạng thái mẫu (thứ tự là thứ tự trong danh sách chọn).
 func statusLabels() []struct{ label, status string } {
 	return []struct{ label, status string }{
-		{"Đang nhập", StatusDraft}, {"Đang bán", StatusActive}, {"Ngừng bán", StatusDiscontinued},
+		{"Mới", StatusDraft}, {"Đang bán", StatusActive}, {"Hết hàng", StatusOutOfStock}, {"Ngừng bán", StatusDiscontinued},
 	}
 }
 
@@ -103,7 +108,7 @@ func CategoryPath(names ...string) string {
 // Template sinh tệp mẫu sản phẩm: trang "Sản phẩm" (tiêu đề Columns(refs), danh sách chọn cho Trạng thái và Danh mục)
 // và trang "Hướng dẫn".
 func Template(refs Refs) ([]byte, error) {
-	labels := make([]string, 0, 3)
+	labels := make([]string, 0, 4)
 	for _, s := range statusLabels() {
 		labels = append(labels, s.label)
 	}
@@ -113,7 +118,8 @@ func Template(refs Refs) ([]byte, error) {
 		{ColName, "Có", fmt.Sprintf("Tên mẫu, tối đa %d ký tự.", MaxName)},
 		{ColCategory, "Không", "Chọn trong danh sách, dạng \"Váy > Váy dài\"."},
 		{ColDescription, "Không", fmt.Sprintf("Mô tả ngắn, tối đa %d ký tự, được xuống dòng.", MaxDescription)},
-		{ColStatus, "Không", "Đang nhập (ẩn với khách), Đang bán hoặc Ngừng bán. Để trống: mẫu mới là Đang nhập."},
+		{ColStatus, "Không", "Mới (nhân viên bán được, ẩn với khách trên website), Đang bán, Hết hàng hoặc Ngừng bán. " +
+			"Để trống: mẫu mới là Mới."},
 		{ColTags, "Không", "Mã nhãn kệ hàng, cách nhau bởi dấu ; (ví dụ: moi-ve;sale)."},
 		{ColLengthCm, "Không", "Số đo của mẫu: cm từ 0,1 đến 1000, tối đa một chữ số thập phân (ví dụ 72,5). Để trống: " +
 			"mẫu mới không có số này, mẫu đã có giữ số cũ. Rộng (cm), Cao (cm) điền như vậy."},

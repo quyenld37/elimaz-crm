@@ -84,6 +84,10 @@ INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, sta
 INSERT INTO catalog.variants (tenant_id, seller_id, product_id, sku, barcode, color, size, price)
 SELECT tenant_id, seller_id, id, 'NOSTOCK-S', 'Ab12Cd', 'Đỏ', 'S', 90000 FROM catalog.products WHERE code = 'NOSTOCK';
 
+-- Mẫu HETHANG ở trạng thái Hết hàng, chưa có biến thể (ghi sau mọi khối biến thể).
+INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, status) VALUES
+	($1, $4, 'HETHANG', 'Mẫu hết hàng', 'mau het hang', 'out_of_stock');
+
 INSERT INTO catalog.product_tags (tenant_id, product_id, tag_id)
 SELECT tenant_id, id, $11 FROM catalog.products WHERE tenant_id = $1 AND code LIKE 'P%' AND substr(code, 2)::int % 7 = 0;
 

@@ -745,10 +745,11 @@ paths:
         - name: status
           in: query
           required: false
+          description: 'Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán'
           explode: true
           schema:
             type: array
-            maxItems: 3
+            maxItems: 4
             items:
               $ref: "#/components/schemas/ProductStatus"
         - name: categoryId
@@ -772,14 +773,14 @@ paths:
         - name: stock
           in: query
           required: false
-          description: 'Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task 576)'
+          description: 'Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576)'
           schema:
             type: string
             enum: [low, out, shortage]
         - name: missingImage
           in: query
           required: false
-          description: 'true = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576)'
+          description: 'true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)'
           schema:
             type: boolean
         - name: cursor
@@ -832,7 +833,7 @@ paths:
       operationId: countProducts
       summary: 'Số mẫu (chưa xóa) theo trạng thái, thiếu ảnh và, khi có warehouseId, theo tồn ở kho đó (Task 576)'
       description: >-
-        Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp hết là có ít nhất một biến thể
+        Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock của stock chỉ đếm mẫu chưa ngừng bán: sắp hết là có ít nhất một biến thể
         còn 1–2 cái có thể bán; hết hàng là không biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu
         so với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó, không có → 403.
       x-permission: catalog.read
@@ -6551,8 +6552,9 @@ paths:
       summary: Mẫu cho website theo trang (cursor, limit ≤ 200) hoặc theo danh sách mã (ids ≤ 100); có ETag
       description: |
         Task 190 (M5-07). Chỉ mẫu chưa xóa của người bán đang hoạt động; mọi trạng thái (draft, active, discontinued)
-        để website tự ẩn. Mã trong ids không có trong kết quả là mẫu đã xóa, của người bán ngừng hay không có: website
-        gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
+        để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả status active, biến thể đang bán vẫn sellable true nhưng
+        available false dù kho còn hàng: trang vẫn xem được, báo giá và đặt đơn bị từ chối. Mã trong ids không có trong
+        kết quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
       x-auth: service_key
       x-permission: web.catalog.read
       parameters:
@@ -13738,7 +13740,10 @@ components:
       description: Mã màu cho ô màu (#RRGGBB); rỗng là không có
     ProductStatus:
       type: string
-      enum: [draft, active, discontinued]
+      description: >-
+        Trạng thái bán: draft Mới (nhân viên bán được, ẩn với khách), active Đang bán, out_of_stock Hết hàng (không lên
+        đơn được, trang mẫu trên website vẫn xem được), discontinued Ngừng bán
+      enum: [draft, active, out_of_stock, discontinued]
     VariantStatus:
       type: string
       enum: [active, discontinued]
@@ -14087,10 +14092,10 @@ components:
           $ref: "#/components/schemas/VariantStatus"
         sellable:
           type: boolean
-          description: Mẫu và biến thể đang bán (false → website ẩn, không đặt được)
+          description: Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false → website ẩn, không đặt được. Mua được hay không xem thêm available
         available:
           type: boolean
-          description: Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng)
+          description: Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu Hết hàng luôn false
         lowStockQuantity:
           type: integer
           format: int32
@@ -15479,19 +15484,24 @@ components:
         total:
           type: integer
           format: int32
+          description: Mọi mẫu chưa xóa, gồm cả Ngừng bán (listProducts không gửi status thì không có Ngừng bán)
         draft:
           type: integer
           format: int32
         active:
           type: integer
           format: int32
+        outOfStock:
+          type: integer
+          format: int32
+          description: Mẫu ở trạng thái Hết hàng (khác stock.outOfStock, đếm theo tồn)
         discontinued:
           type: integer
           format: int32
         missingImage:
           type: integer
           format: int32
-          description: Mẫu nháp hay đang bán chưa có ảnh nào
+          description: Mẫu chưa ngừng bán chưa có ảnh nào
         stock:
           type: object
           required: [lowStock, outOfStock, shortage]
@@ -16443,6 +16453,7 @@ components:
           format: uuid
         available:
           type: boolean
+          description: Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false dù kho còn
         low:
           type: boolean
         lowStockQuantity:
@@ -16746,7 +16757,7 @@ components:
           $ref: "#/components/schemas/Money"
         sellable:
           type: boolean
-          description: Mẫu và biến thể đều đang bán
+          description: Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán)
     ClassName:
       type: string
       minLength: 1

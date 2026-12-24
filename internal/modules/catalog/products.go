@@ -233,7 +233,7 @@ func newProduct(in ProductInput) (Product, []byte, error) {
 	}
 	switch {
 	case !ok, !validLine(name, maxName), !validDescription(in.Description),
-		status != StatusDraft && status != StatusActive && status != StatusDiscontinued:
+		status != StatusDraft && status != StatusActive && status != StatusOutOfStock && status != StatusDiscontinued:
 		return Product{}, nil, ErrInvalidInput
 	case !in.Measure.valid():
 		return Product{}, nil, ErrInvalidMeasure

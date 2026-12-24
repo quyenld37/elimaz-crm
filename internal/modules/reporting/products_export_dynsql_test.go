@@ -2,11 +2,26 @@ package reporting
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// Lọc và chữ trạng thái mẫu có đủ bốn trạng thái bán (SP-1); trạng thái lạ → ErrBadParams.
+func TestProductsExportParams_Status(t *testing.T) {
+	t.Parallel()
+	for st, label := range map[string]string{"draft": "Mới", "active": "Đang bán", "out_of_stock": "Hết hàng", "discontinued": "Ngừng bán"} {
+		if err := (&ProductsExportParams{Status: &st}).Validate(); err != nil || productStatusLabels[st] != label {
+			t.Errorf("%s: chữ %q, mong %q; lỗi %v", st, productStatusLabels[st], label, err)
+		}
+	}
+	bad := "deleted"
+	if err := (&ProductsExportParams{Status: &bad}).Validate(); !errors.Is(err, ErrBadParams) {
+		t.Errorf("trạng thái lạ: mong ErrBadParams, có %v", err)
+	}
+}
 
 // Câu danh sách sản phẩm trên PostgreSQL thật: đọc theo trang 2 dòng (keyset mã mẫu, SKU theo thứ tự byte) ra đúng tập
 // và thứ tự của một lần đọc cả bảng; mẫu đã xóa và mẫu của người bán khác không có; phạm vi kho rỗng → Có thể bán 0.

@@ -61,8 +61,9 @@ func ParseCursor(s string) (Cursor, error) {
 }
 
 // ProductFilter là bộ lọc của ListProducts. SellerID bắt buộc (ADR-29). Q: tìm theo mã mẫu, SKU (tiền tố), barcode
-// (đúng), tên không dấu (khớp hơn 1.000 mẫu: chỉ 1.000 mẫu sửa gần nhất). Status rỗng: mọi trạng thái. CategoryID:
-// danh mục đó và mọi danh mục con, cháu. WarehouseID khác uuid.Nil: thêm cột Available ở kho đó (bên gọi đã kiểm
+// (đúng), tên không dấu (khớp hơn 1.000 mẫu: chỉ 1.000 mẫu sửa gần nhất). Status rỗng: mọi trạng thái trừ ngừng bán
+// (discontinued), riêng Stock = StockShortage thì gồm cả ngừng bán (thiếu hàng của mẫu nào cũng phải xử lý, và khớp số
+// đếm ProductCounts). CategoryID: danh mục đó và mọi danh mục con, cháu. WarehouseID khác uuid.Nil: thêm cột Available ở kho đó (bên gọi đã kiểm
 // quyền xem kho). Cursor: trang sau. Limit 1–100.
 type ProductFilter struct {
 	SellerID    uuid.UUID
@@ -72,7 +73,7 @@ type ProductFilter struct {
 	TagID       *uuid.UUID
 	WarehouseID uuid.UUID
 	// Stock: một trong StockLow, StockOut, StockShortage ở kho WarehouseID (bắt buộc đi cùng); rỗng không lọc. MissingImage:
-	// chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576).
+	// chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576).
 	Stock        string
 	MissingImage bool
 	Cursor       *Cursor
@@ -218,7 +219,7 @@ func productsSQL(f ProductFilter, inCategory []uuid.UUID) (string, []any, error)
 		return "", nil, fmt.Errorf("giới hạn %d: %w", f.Limit, ErrInvalidInput)
 	}
 	for _, s := range f.Status {
-		if !slices.Contains([]string{"draft", "active", "discontinued"}, s) {
+		if !slices.Contains([]string{"draft", "active", "out_of_stock", "discontinued"}, s) {
 			return "", nil, fmt.Errorf("trạng thái %q: %w", s, ErrInvalidInput)
 		}
 	}
@@ -250,8 +251,11 @@ LEFT JOIN LATERAL (
 	LIMIT 1
 ) AS cov ON true
 WHERE p.seller_id = $1 AND p.deleted_at IS NULL`)
-	if len(f.Status) > 0 {
+	switch {
+	case len(f.Status) > 0:
 		b.WriteString("\n\tAND p.status = ANY(" + arg(f.Status) + "::text[])")
+	case f.Stock != StockShortage:
+		b.WriteString("\n\tAND p.status <> 'discontinued'")
 	}
 	if f.CategoryID != nil {
 		b.WriteString("\n\tAND p.category_id = ANY(" + arg(inCategory) + "::uuid[])")
@@ -298,7 +302,8 @@ func foldQuery(q string) (string, error) {
 	return textnorm.Fold(q), nil
 }
 
-// VariantHit là một biến thể tìm được. Sellable: mẫu và biến thể đều đang bán.
+// VariantHit là một biến thể tìm được. Sellable: nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể
+// đang bán).
 type VariantHit struct {
 	VariantID   uuid.UUID
 	ProductID   uuid.UUID

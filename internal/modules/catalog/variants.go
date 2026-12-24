@@ -167,9 +167,10 @@ func (w Writer) ReorderVariants(ctx context.Context, tx pgx.Tx, sellerID, produc
 		map[string]any{"order": before}, map[string]any{"order": after})
 }
 
-// VariantForSale trả biến thể variantID của người bán sellerID nếu bán được (mẫu và biến thể active, mẫu chưa xóa).
+// VariantForSale trả biến thể variantID của người bán sellerID nếu who bán được (biến thể active, mẫu chưa xóa, trạng
+// thái mẫu theo Audience).
 // Không có (hay của người bán, tenant khác) → ErrNotFound; có mà không bán được → ErrNotForSale (KH12).
-func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUID) (SaleVariant, error) {
+func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUID, who Audience) (SaleVariant, error) {
 	row, err := store.New(tx).GetSaleVariant(ctx, store.GetSaleVariantParams{SellerID: sellerID, VariantID: variantID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SaleVariant{}, ErrNotFound
@@ -177,20 +178,25 @@ func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUI
 	if err != nil {
 		return SaleVariant{}, fmt.Errorf("đọc biến thể để bán: %w", err)
 	}
-	if !row.Sellable.Bool {
+	ok := row.StaffSellable.Bool
+	if who == ForWeb {
+		ok = row.Sellable.Bool
+	}
+	if !ok {
 		return SaleVariant{}, ErrNotForSale
 	}
 	return saleVariant(row.VariantID, row.SellerID, row.ProductID, row.Sku, row.ProductName, row.Color, row.Size, row.Price), nil
 }
 
-// VariantsForSale trả trong một câu các biến thể bán được của người bán sellerID trong ids (M2, M5); id không có,
+// VariantsForSale trả trong một câu các biến thể who bán được của người bán sellerID trong ids (M2, M5); id không có,
 // không bán được hay của người bán khác thì không có trong map.
-func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]SaleVariant, error) {
+func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID, who Audience,
+) (map[uuid.UUID]SaleVariant, error) {
 	out := make(map[uuid.UUID]SaleVariant, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := store.New(tx).ListSaleVariants(ctx, store.ListSaleVariantsParams{SellerID: sellerID, VariantIds: ids})
+	rows, err := store.New(tx).ListSaleVariants(ctx, store.ListSaleVariantsParams{SellerID: sellerID, VariantIds: ids, Web: who == ForWeb})
 	if err != nil {
 		return nil, fmt.Errorf("đọc biến thể để bán: %w", err)
 	}
