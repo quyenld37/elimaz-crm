@@ -44,10 +44,11 @@ export function availableView(p: ProductListItem): AvailableView | null {
 export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; hue: Hue }>> = {
   active: { label: "Đang bán", hue: "green" },
   draft: { label: "Nháp · ẩn với khách", hue: "amber" },
+  out_of_stock: { label: "Hết hàng", hue: "red" },
   discontinued: { label: "Ngừng bán", hue: "gray" },
 };
 
-export const STATUSES: readonly ProductStatus[] = ["active", "draft", "discontinued"];
+export const STATUSES: readonly ProductStatus[] = ["active", "draft", "out_of_stock", "discontinued"];
 
 export interface Option {
   id: string;
@@ -86,7 +87,7 @@ export function warehouseOptions(warehouses: readonly Warehouse[]): Option[] {
 }
 
 /** Nhãn lọc nhanh (S1): "" là tất cả; ba trạng thái; ba lọc theo tồn ở kho đang chọn; thiếu ảnh. */
-export type QuickKey = "" | ProductStatus | "low" | "out" | "shortage" | "noimage";
+export type QuickKey = "" | Exclude<ProductStatus, "out_of_stock"> | "low" | "out" | "shortage" | "noimage";
 export const QUICK_KEYS: readonly QuickKey[] = [
   "",
   "active",

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order/internal/pricing"
@@ -449,7 +450,7 @@ func (e *editRun) readMore(ctx context.Context) error {
 		}
 	}
 	if len(fresh) > 0 {
-		ls, err := saleLines(ctx, e.tx, e.cur.SellerID, fresh)
+		ls, err := saleLines(ctx, e.tx, e.cur.SellerID, fresh, catalog.ForStaff)
 		if err != nil {
 			return err
 		}

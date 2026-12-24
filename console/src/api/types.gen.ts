@@ -788,7 +788,10 @@ export type OptionText = string;
  */
 export type ColorHex = string;
 
-export type ProductStatus = 'draft' | 'active' | 'discontinued';
+/**
+ * Trạng thái bán: draft Mới (nhân viên bán được, ẩn với khách), active Đang bán, out_of_stock Hết hàng (không lên đơn được, trang mẫu trên website vẫn xem được), discontinued Ngừng bán
+ */
+export type ProductStatus = 'draft' | 'active' | 'out_of_stock' | 'discontinued';
 
 export type VariantStatus = 'active' | 'discontinued';
 
@@ -993,7 +996,7 @@ export type WebVariant = {
     price: Money;
     status: VariantStatus;
     /**
-     * Mẫu và biến thể đang bán (false → website ẩn, không đặt được)
+     * Website bán được (mẫu và biến thể đang bán; false → website ẩn, không đặt được)
      */
     sellable: boolean;
     /**
@@ -1845,9 +1848,13 @@ export type ProductCounts = {
     total: number;
     draft: number;
     active: number;
+    /**
+     * Mẫu ở trạng thái Hết hàng (khác stock.outOfStock, đếm theo tồn)
+     */
+    outOfStock?: number;
     discontinued: number;
     /**
-     * Mẫu nháp hay đang bán chưa có ảnh nào
+     * Mẫu chưa ngừng bán chưa có ảnh nào
      */
     missingImage: number;
     /**
@@ -2599,7 +2606,7 @@ export type VariantSearchHit = {
     size: string;
     price: Money;
     /**
-     * Mẫu và biến thể đều đang bán
+     * Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán)
      */
     sellable: boolean;
 };
@@ -10037,16 +10044,19 @@ export type ListProductsData = {
     path?: never;
     query?: {
         q?: string;
+        /**
+         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán
+         */
         status?: Array<ProductStatus>;
         categoryId?: string;
         tagId?: string;
         warehouseId?: string;
         /**
-         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task 576)
+         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576)
          */
         stock?: 'low' | 'out' | 'shortage';
         /**
-         * true = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576)
+         * true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)
          */
         missingImage?: boolean;
         cursor?: string;

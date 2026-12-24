@@ -27,7 +27,7 @@ type WebProduct struct {
 	ShortDescription string // cột description
 	ArticleHTML      string
 	Article          json.RawMessage `json:"-"` // cột article nguyên dạng, chỉ để dựng ArticleHTML
-	Status           string          // draft | active | discontinued
+	Status           string          // draft | active | discontinued (Hết hàng trả active)
 	CategoryIDs      []uuid.UUID
 	Tags             []string // mã nhãn
 	Attributes       []WebAttr
@@ -67,8 +67,9 @@ type WebImageVariant struct {
 	URL    string
 }
 
-// WebVariant là một biến thể cho website. Available: còn hàng có thể bán ở kho mặc định; LowQuantity: số có thể bán khi
-// còn 1..LowStockMax, 0 khi không (Task 676); WeightGrams nil là chưa nhập.
+// WebVariant là một biến thể cho website. Sellable: website bán được (web_sellable). Available: còn hàng có thể
+// bán ở kho mặc định; LowQuantity: số có thể bán khi còn 1..LowStockMax, 0 khi không (Task 676); WeightGrams nil là
+// chưa nhập.
 type WebVariant struct {
 	ID                        uuid.UUID
 	SKU, Barcode, Color, Size string

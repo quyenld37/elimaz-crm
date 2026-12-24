@@ -24,7 +24,8 @@ var (
 	ErrCodeDeleted = errors.New("catalog: mã mẫu thuộc mẫu đã xóa")
 	// ErrVersionConflict: version gửi lên khác version hiện tại (người khác vừa sửa).
 	ErrVersionConflict = errors.New("catalog: vừa được người khác sửa")
-	// ErrNotForSale: biến thể có nhưng không bán được (mẫu nháp, mẫu hay biến thể ngừng bán, mẫu đã xóa; KH12).
+	// ErrNotForSale: biến thể có nhưng không bán được (mẫu Hết hàng, mẫu hay biến thể ngừng bán, mẫu đã xóa;
+	// với website cả mẫu Mới; KH12).
 	ErrNotForSale = errors.New("catalog: biến thể không bán được")
 	// ErrInvalidPrice: giá bán hay giá nhập ngoài [0, 9007199254740991].
 	ErrInvalidPrice = errors.New("catalog: giá không hợp lệ")

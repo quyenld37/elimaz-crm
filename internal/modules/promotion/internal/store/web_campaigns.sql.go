@@ -17,7 +17,7 @@ const coveredVariants = `-- name: CoveredVariants :many
 SELECT v.product_id, v.product_name, v.variant_id, v.sku, v.price
 FROM catalog.variants_v AS v
 JOIN catalog.products_v AS p ON p.product_id = v.product_id AND p.seller_id = v.seller_id
-WHERE v.seller_id = $1 AND v.sellable AND p.deleted_at IS NULL
+WHERE v.seller_id = $1 AND v.web_sellable AND p.deleted_at IS NULL
   AND ($2::text = 'all'
        OR ($2::text = 'products' AND v.product_id = ANY($3::uuid[]))
        OR ($2::text = 'categories' AND p.category_id = ANY($4::uuid[])))
@@ -39,7 +39,7 @@ type CoveredVariantsRow struct {
 	Price       int64
 }
 
-// Biến thể đang bán của người bán thuộc phạm vi (all; mẫu trong product_ids; danh mục của mẫu trong category_ids),
+// Biến thể website bán được của người bán thuộc phạm vi (all; mẫu trong product_ids; danh mục của mẫu trong category_ids),
 // theo mẫu rồi biến thể. Xem trước, bật chiến dịch đếm trên tập này.
 func (q *Queries) CoveredVariants(ctx context.Context, arg CoveredVariantsParams) ([]CoveredVariantsRow, error) {
 	rows, err := q.db.Query(ctx, coveredVariants,

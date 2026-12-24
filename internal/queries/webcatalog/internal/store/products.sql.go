@@ -282,13 +282,13 @@ func (q *Queries) TagIDsOf(ctx context.Context, productIds []uuid.UUID) ([]Catal
 }
 
 const variantsOf = `-- name: VariantsOf :many
-SELECT v.variant_id, v.product_id, v.sku, v.barcode, v.color, v.size, v.price, v.variant_status, v.sellable,
+SELECT v.variant_id, v.product_id, v.sku, v.barcode, v.color, v.size, v.price, v.variant_status, v.web_sellable,
        v.weight_grams,
        coalesce((SELECT sa.available FROM inventory.stock_available_v AS sa
                  WHERE sa.variant_id = v.variant_id AND sa.warehouse_id = $1::uuid), 0)::int AS available
 FROM unnest($2::uuid[]) AS pid (id)
 CROSS JOIN LATERAL (
-    SELECT x.variant_id, x.product_id, x.sku, x.barcode, x.color, x.size, x.price, x.variant_status, x.sellable,
+    SELECT x.variant_id, x.product_id, x.sku, x.barcode, x.color, x.size, x.price, x.variant_status, x.web_sellable,
            x.weight_grams, x.position
     FROM catalog.variants_v AS x
     WHERE x.product_id = pid.id
@@ -311,7 +311,7 @@ type VariantsOfRow struct {
 	Size          string
 	Price         int64
 	VariantStatus string
-	Sellable      pgtype.Bool
+	WebSellable   pgtype.Bool
 	WeightGrams   pgtype.Int4
 	Available     int32
 }
@@ -336,7 +336,7 @@ func (q *Queries) VariantsOf(ctx context.Context, arg VariantsOfParams) ([]Varia
 			&i.Size,
 			&i.Price,
 			&i.VariantStatus,
-			&i.Sellable,
+			&i.WebSellable,
 			&i.WeightGrams,
 			&i.Available,
 		); err != nil {

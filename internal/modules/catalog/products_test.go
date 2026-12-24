@@ -472,8 +472,8 @@ func TestCatalog_TenantIsolation(t *testing.T) {
 	if err := e.staff.App.Pool.QueryRow(t.Context(), "SELECT count(*) FROM catalog.variants_v").Scan(&n); err != nil || n != 0 {
 		t.Errorf("variants_v ngoài ngữ cảnh: mong 0 dòng, có %d, %v", n, err)
 	}
-	if c := e.count("SELECT count(*) FROM catalog.variants_v WHERE product_id = $1 AND sellable = false", p.ID); c != 6 {
-		t.Errorf("mẫu draft: 6 biến thể không bán được trong variants_v, có %d", c)
+	if c := e.count("SELECT count(*) FROM catalog.variants_v WHERE product_id = $1 AND sellable AND NOT web_sellable", p.ID); c != 6 {
+		t.Errorf("mẫu Mới: 6 biến thể nhân viên bán được, website thì không, có %d", c)
 	}
 }
 

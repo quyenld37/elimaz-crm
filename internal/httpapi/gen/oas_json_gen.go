@@ -89230,6 +89230,12 @@ func (s *ProductCounts) encodeFields(e *jx.Encoder) {
 		e.Int32(s.Active)
 	}
 	{
+		if s.OutOfStock.Set {
+			e.FieldStart("outOfStock")
+			s.OutOfStock.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("discontinued")
 		e.Int32(s.Discontinued)
 	}
@@ -89245,13 +89251,14 @@ func (s *ProductCounts) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProductCounts = [6]string{
+var jsonFieldsNameOfProductCounts = [7]string{
 	0: "total",
 	1: "draft",
 	2: "active",
-	3: "discontinued",
-	4: "missingImage",
-	5: "stock",
+	3: "outOfStock",
+	4: "discontinued",
+	5: "missingImage",
+	6: "stock",
 }
 
 // Decode decodes ProductCounts from json.
@@ -89299,8 +89306,18 @@ func (s *ProductCounts) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"active\"")
 			}
+		case "outOfStock":
+			if err := func() error {
+				s.OutOfStock.Reset()
+				if err := s.OutOfStock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"outOfStock\"")
+			}
 		case "discontinued":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int32()
 				s.Discontinued = int32(v)
@@ -89312,7 +89329,7 @@ func (s *ProductCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"discontinued\"")
 			}
 		case "missingImage":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int32()
 				s.MissingImage = int32(v)
@@ -89343,7 +89360,7 @@ func (s *ProductCounts) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00110111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -90888,6 +90905,8 @@ func (s *ProductStatus) Decode(d *jx.Decoder) error {
 		*s = ProductStatusDraft
 	case ProductStatusActive:
 		*s = ProductStatusActive
+	case ProductStatusOutOfStock:
+		*s = ProductStatusOutOfStock
 	case ProductStatusDiscontinued:
 		*s = ProductStatusDiscontinued
 	default:

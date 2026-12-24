@@ -22529,6 +22529,8 @@ func (s ProductStatus) Validate() error {
 		return nil
 	case "active":
 		return nil
+	case "out_of_stock":
+		return nil
 	case "discontinued":
 		return nil
 	default:

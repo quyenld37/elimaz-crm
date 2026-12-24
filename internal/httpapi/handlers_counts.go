@@ -111,7 +111,7 @@ func (h *handler) CountProducts(ctx context.Context, params gen.CountProductsPar
 	}
 	out := &gen.ProductCounts{
 		Total: int32n(c.Total), Draft: int32n(c.Draft), Active: int32n(c.Active), Discontinued: int32n(c.Discontinued),
-		MissingImage: int32n(c.MissingImage),
+		OutOfStock: gen.NewOptInt32(int32n(c.OutOfStock)), MissingImage: int32n(c.MissingImage),
 	}
 	if s := c.Stock; s != nil {
 		out.Stock = gen.NewOptProductCountsStock(gen.ProductCountsStock{

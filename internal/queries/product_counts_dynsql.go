@@ -13,8 +13,8 @@ import (
 
 // Lọc tồn của ProductFilter.Stock (ở một kho).
 const (
-	StockLow      = "low"      // mẫu đang bán có ít nhất một biến thể đang bán còn 1..LowStockMax cái có thể bán
-	StockOut      = "out"      // mẫu đang bán không biến thể đang bán nào còn có thể bán > 0
+	StockLow      = "low"      // mẫu chưa ngừng bán có ít nhất một biến thể đang bán còn 1..LowStockMax cái có thể bán
+	StockOut      = "out"      // mẫu chưa ngừng bán không biến thể đang bán nào còn có thể bán > 0
 	StockShortage = "shortage" // mẫu có biến thể có thể bán âm (thiếu so với phần giữ)
 )
 
@@ -36,18 +36,18 @@ func variantAt(w string) string {
 func stockCond(st, w string) (string, error) {
 	switch st {
 	case StockLow:
-		return "(p.status = 'active' AND EXISTS (" + variantAt(w) + " AND sv.variant_status = 'active' AND sa.available BETWEEN 1 AND " +
+		return "(p.status <> 'discontinued' AND EXISTS (" + variantAt(w) + " AND sv.variant_status = 'active' AND sa.available BETWEEN 1 AND " +
 			fmt.Sprint(LowStockMax) + "))", nil
 	case StockOut:
-		return "(p.status = 'active' AND NOT EXISTS (" + variantAt(w) + " AND sv.variant_status = 'active' AND sa.available > 0))", nil
+		return "(p.status <> 'discontinued' AND NOT EXISTS (" + variantAt(w) + " AND sv.variant_status = 'active' AND sa.available > 0))", nil
 	case StockShortage:
 		return "EXISTS (" + variantAt(w) + " AND sa.available < 0)", nil
 	}
 	return "", fmt.Errorf("lọc tồn %q: %w", st, ErrInvalidInput)
 }
 
-// missingImageCond: mẫu nháp hay đang bán chưa có ảnh nào (ảnh chưa xóa của catalog.product_images_v).
-const missingImageCond = "(p.status IN ('draft', 'active') AND NOT EXISTS (SELECT 1 FROM catalog.product_images_v AS mi " +
+// missingImageCond: mẫu chưa ngừng bán chưa có ảnh nào (ảnh chưa xóa của catalog.product_images_v).
+const missingImageCond = "(p.status <> 'discontinued' AND NOT EXISTS (SELECT 1 FROM catalog.product_images_v AS mi " +
 	"WHERE mi.product_id = p.product_id))"
 
 // ProductStockCounts là số mẫu theo lọc tồn ở một kho.
@@ -55,10 +55,11 @@ type ProductStockCounts struct {
 	Low, Out, Shortage int
 }
 
-// ProductCountsResult là số mẫu chưa xóa của một người bán theo trạng thái, thiếu ảnh, và (khi có kho) theo tồn.
+// ProductCountsResult là số mẫu chưa xóa của một người bán theo trạng thái, thiếu ảnh, và (khi có kho) theo tồn. Total
+// gồm cả ngừng bán.
 type ProductCountsResult struct {
-	Total, Draft, Active, Discontinued, MissingImage int
-	Stock                                            *ProductStockCounts
+	Total, Draft, Active, OutOfStock, Discontinued, MissingImage int
+	Stock                                                        *ProductStockCounts
 }
 
 // ProductCounts đếm mẫu chưa xóa của người bán sellerID; warehouseID khác uuid.Nil thêm số theo tồn ở kho đó (bên gọi
@@ -78,16 +79,20 @@ func ProductCounts(ctx context.Context, tx pgx.Tx, sellerID, warehouseID uuid.UU
 		}
 	}
 	sql := `SELECT count(*), count(*) FILTER (WHERE p.status = 'draft'), count(*) FILTER (WHERE p.status = 'active'),
-	count(*) FILTER (WHERE p.status = 'discontinued'), count(*) FILTER (WHERE ` + missingImageCond + `)` + stock + `
+	count(*) FILTER (WHERE p.status = 'out_of_stock'), count(*) FILTER (WHERE p.status = 'discontinued'),
+	count(*) FILTER (WHERE ` + missingImageCond + `)` + stock + `
 FROM catalog.products_v AS p
 WHERE p.seller_id = $1 AND p.deleted_at IS NULL`
-	var n [8]int64
-	if err := tx.QueryRow(ctx, sql, args...).Scan(&n[0], &n[1], &n[2], &n[3], &n[4], &n[5], &n[6], &n[7]); err != nil {
+	var n [9]int64
+	if err := tx.QueryRow(ctx, sql, args...).Scan(&n[0], &n[1], &n[2], &n[3], &n[4], &n[5], &n[6], &n[7], &n[8]); err != nil {
 		return ProductCountsResult{}, fmt.Errorf("đếm mẫu: %w", err)
 	}
-	out := ProductCountsResult{Total: int(n[0]), Draft: int(n[1]), Active: int(n[2]), Discontinued: int(n[3]), MissingImage: int(n[4])}
+	out := ProductCountsResult{
+		Total: int(n[0]), Draft: int(n[1]), Active: int(n[2]), OutOfStock: int(n[3]), Discontinued: int(n[4]),
+		MissingImage: int(n[5]),
+	}
 	if warehouseID != uuid.Nil {
-		out.Stock = &ProductStockCounts{Low: int(n[5]), Out: int(n[6]), Shortage: int(n[7])}
+		out.Stock = &ProductStockCounts{Low: int(n[6]), Out: int(n[7]), Shortage: int(n[8])}
 	}
 	return out, nil
 }
@@ -135,7 +140,7 @@ WHERE o.seller_id = $1 AND o.created_at >= $2 AND o.created_at < $3
   AND v.product_id = ANY ($4::uuid[])
 GROUP BY v.product_id`
 
-// LowStockVariants đếm cặp (biến thể đang bán, kho) của người bán sellerID còn 1..LowStockMax cái có thể bán, trong
+// LowStockVariants đếm cặp (biến thể nhân viên bán được, kho) của người bán sellerID còn 1..LowStockMax cái có thể bán, trong
 // phạm vi kho: allWarehouses, hoặc đúng các kho warehouseIDs (rỗng: 0). Chạy trong tenancy.WithTenant.
 func LowStockVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, allWarehouses bool, warehouseIDs []uuid.UUID) (int, error) {
 	if !allWarehouses && len(warehouseIDs) == 0 {

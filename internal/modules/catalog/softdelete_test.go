@@ -100,7 +100,7 @@ func TestDeleteProduct_HidesThenRestores(t *testing.T) {
 	if _, err := e.get(p.ID); err != nil {
 		t.Fatalf("đọc mẫu đã khôi phục: %v", err)
 	}
-	if n := e.count("SELECT count(*) FROM catalog.variants_v WHERE product_id = $1 AND sellable = (product_status = 'active')", p.ID); n != 6 {
+	if n := e.count("SELECT count(*) FROM catalog.variants_v WHERE product_id = $1 AND web_sellable = (product_status = 'active')", p.ID); n != 6 {
 		t.Fatalf("biến thể sau khôi phục: %d/6 trở về như trước", n)
 	}
 	if got := e.listDeleted(); len(got) != 0 {

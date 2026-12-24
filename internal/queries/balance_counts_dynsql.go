@@ -21,10 +21,10 @@ const (
 // balanceShortCond: có thể bán âm (thiếu so với phần giữ, Q8), mọi mã kể cả ngừng bán.
 const balanceShortCond = "a.available < 0"
 
-// balanceOutCond: mã đang bán có thể bán đúng 0.
+// balanceOutCond: mã nhân viên bán được (mẫu Mới hay Đang bán) có thể bán đúng 0.
 const balanceOutCond = "(v.sellable AND a.available = 0)"
 
-// balanceLowCond: mã đang bán còn 1..LowStockMax cái có thể bán.
+// balanceLowCond: mã nhân viên bán được còn 1..LowStockMax cái có thể bán.
 func balanceLowCond() string {
 	return fmt.Sprintf("(v.sellable AND a.available BETWEEN 1 AND %d)", LowStockMax)
 }

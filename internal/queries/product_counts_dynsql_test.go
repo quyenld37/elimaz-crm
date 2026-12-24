@@ -69,7 +69,11 @@ func newProductSeed(t *testing.T, c *countSeed) productSeed {
 	c.exec(t, "UPDATE catalog.products SET status = 'discontinued' WHERE id = $1", stopped)
 	draft, _ := mk("Nháp", 0)
 	c.exec(t, "UPDATE catalog.products SET status = 'draft' WHERE id = $1", draft)
-	// Ảnh: mọi mẫu có ảnh trừ "Còn 3", "Nháp" (thiếu ảnh) và "Ngừng bán" (không tính); mẫu Đầm, Áo của countSeed cũng thiếu.
+	// Trạng thái Hết hàng (nhân viên đặt) vẫn còn 5 cái trong kho: không vào lọc hết hàng theo tồn, vẫn tính thiếu ảnh.
+	marked, _ := mk("Hết hàng (trạng thái)", 5)
+	c.exec(t, "UPDATE catalog.products SET status = 'out_of_stock' WHERE id = $1", marked)
+	// Ảnh: mọi mẫu có ảnh trừ "Còn 3", "Nháp", "Hết hàng (trạng thái)" (thiếu ảnh) và "Ngừng bán"
+	// (không tính); mẫu Đầm, Áo của countSeed cũng thiếu.
 	c.staff.Exec(t, c.tenant, func(tx pgx.Tx) error {
 		for _, id := range []uuid.UUID{low2, low1, out, outInactive, short} {
 			f := filestest.Image(t, tx, c.tenant, "product_image")
@@ -83,9 +87,9 @@ func newProductSeed(t *testing.T, c *countSeed) productSeed {
 	dress, shirt := c.productOf(t, c.dress), c.productOf(t, c.shirt)
 	p.want = map[string]map[uuid.UUID]bool{
 		queries.StockLow:      {low2: true, low1: true},
-		queries.StockOut:      {out: true, outInactive: true, dress: true, shirt: true},
+		queries.StockOut:      {out: true, outInactive: true, draft: true, dress: true, shirt: true},
 		queries.StockShortage: {short: true},
-		"missingImage":        {not3: true, draft: true, dress: true, shirt: true},
+		"missingImage":        {not3: true, draft: true, marked: true, dress: true, shirt: true},
 	}
 	return p
 }
@@ -122,8 +126,9 @@ func TestProductCountsAndStockFilters(t *testing.T) {
 	p := newProductSeed(t, c)
 	c.read(t, c.tenant, func(tx pgx.Tx) error {
 		got, err := queries.ProductCounts(t.Context(), tx, c.own, p.wh)
-		// 8 mẫu của test + Đầm, Áo; mẫu của người bán đối tác không tính.
-		if err != nil || got.Total != 10 || got.Active != 8 || got.Draft != 1 || got.Discontinued != 1 || got.Stock == nil {
+		// 9 mẫu của test + Đầm, Áo; mẫu của người bán đối tác không tính.
+		if err != nil || got.Total != 11 || got.Active != 8 || got.Draft != 1 || got.OutOfStock != 1 ||
+			got.Discontinued != 1 || got.Stock == nil {
 			t.Fatalf("số đếm: %+v %v", got, err)
 		}
 		cells := map[string]int{
@@ -136,7 +141,7 @@ func TestProductCountsAndStockFilters(t *testing.T) {
 			}
 			p.checkFilter(t, tx, c.own, k, ids)
 		}
-		if noWh, err := queries.ProductCounts(t.Context(), tx, c.own, uuid.Nil); err != nil || noWh.Stock != nil || noWh.Total != 10 {
+		if noWh, err := queries.ProductCounts(t.Context(), tx, c.own, uuid.Nil); err != nil || noWh.Stock != nil || noWh.Total != 11 {
 			t.Errorf("không kho: %+v %v", noWh, err)
 		}
 		for _, f := range []queries.ProductFilter{

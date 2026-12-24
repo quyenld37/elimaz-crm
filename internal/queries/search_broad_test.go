@@ -191,7 +191,7 @@ func testListBroadQNewest(t *testing.T, f *fixture) {
 	}
 	want = want[:1000]
 	var got []uuid.UUID
-	pf := queries.ProductFilter{SellerID: f.sellerA, Q: "dam", Limit: 100}
+	pf := queries.ProductFilter{SellerID: f.sellerA, Q: "dam", Status: allStatuses(), Limit: 100}
 	for pages := 0; ; pages++ {
 		if pages > 11 {
 			t.Fatal("quá nhiều trang")
