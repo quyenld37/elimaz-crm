@@ -7,9 +7,9 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 3/5 | ⬜ |
-| Kho hàng | 0/9 | ⬜ | 1/6 | ⬜ |
+| Kho hàng | 1/9 | ⬜ | 1/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 0/3 | ⬜ |
-| **Cả ba** | **8/24** | **0/3** | **4/14** | **0/3** |
+| **Cả ba** | **9/24** | **0/3** | **4/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -38,8 +38,8 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách phiếu | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
-| Màn 2 | Nhập kho | Sonnet | ⬜ Chưa | | |
+| Màn 1 | Danh sách phiếu | Sonnet | ✅ Đã pass | 25/12 | Commit `2ffa1427`; tsc, eslint sạch; vitest 348 test đạt; điều phối tự xem 1512, 375 |
+| Màn 2 | Nhập kho | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
 | Màn 3 | Xuất kho | Sonnet | ⬜ Chưa | | |
 | Màn 4 | Xem một phiếu | Sonnet | ⬜ Chưa | | |
 | Màn 4b | Sửa, xóa phiếu | Sonnet | ⬜ Chưa | | |
