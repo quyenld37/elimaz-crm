@@ -6,6 +6,7 @@ import {
   fromApiLines,
   hasSupplier,
   sameLines,
+  setQuantities,
   stepQty,
   toApiLines,
   totals,
@@ -27,6 +28,41 @@ describe("addScanned", () => {
   });
   it("ô số lượng đang sai dạng: quét lại đặt về 1", () => {
     expect(addScanned([line(A, "abc")], A)).toEqual([line(A, "1")]);
+  });
+});
+
+describe("addScanned: máy quét gõ liền", () => {
+  const scan = (codes: readonly string[]) => codes.reduce((ls: EditLine[], c) => addScanned(ls, c), []);
+  it("20 lần cùng mã ra SL 20", () => {
+    expect(scan(Array<string>(20).fill(A))).toEqual([line(A, "20")]);
+  });
+  it("hai mã xen kẽ ra 10 và 10", () => {
+    expect(scan(Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? A : B)))).toEqual([line(A, "10"), line(B, "10")]);
+  });
+  it("giá điền sẵn chỉ đặt cho dòng mới, không đè giá đã gõ", () => {
+    expect(addScanned([], A, "180.000")).toEqual([line(A, "1", "180.000")]);
+    expect(addScanned([line(A, "1", "150.000")], A, "180.000")).toEqual([line(A, "2", "150.000")]);
+  });
+});
+
+describe("setQuantities: số gõ ở lưới màu, size", () => {
+  it("đặt đúng số cho dòng cũ, thêm dòng mới kèm giá, ô để trống thì bỏ dòng", () => {
+    const before = [line(A, "2", "150.000"), line(B, "1")];
+    expect(
+      setQuantities(before, [
+        { variantId: A, qty: "5", cost: "180.000" },
+        { variantId: B, qty: "", cost: "" },
+      ]),
+    ).toEqual([line(A, "5", "150.000")]);
+    expect(
+      setQuantities(
+        [],
+        [
+          { variantId: A, qty: "3", cost: "180.000" },
+          { variantId: B, qty: "0", cost: "" },
+        ],
+      ),
+    ).toEqual([line(A, "3", "180.000")]);
   });
 });
 

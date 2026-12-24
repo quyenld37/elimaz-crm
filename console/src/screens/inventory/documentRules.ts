@@ -56,13 +56,25 @@ const QTY_RE = /^-?\d+$/;
 const intOf = (s: string): number | null => (QTY_RE.test(s.trim()) ? Number(s.trim()) : null);
 
 /** Quét (hay chọn) một mã: đã có dòng thì cộng 1, chưa có thì thêm dòng 1 cái ở cuối. */
-export function addScanned(lines: readonly EditLine[], variantId: string): EditLine[] {
-  if (!lines.some((l) => l.variantId === variantId)) return [...lines, { variantId, qty: "1", cost: "" }];
+export function addScanned(lines: readonly EditLine[], variantId: string, cost = ""): EditLine[] {
+  if (!lines.some((l) => l.variantId === variantId)) return [...lines, { variantId, qty: "1", cost }];
   return lines.map((l) => {
     if (l.variantId !== variantId) return l;
     const n = intOf(l.qty);
     return { ...l, qty: n === null ? "1" : String(n + 1) };
   });
+}
+
+/** Số gõ ở lưới màu, size: dòng cũ đổi số (giữ giá đã gõ), ô trống hay 0 thì bỏ dòng, mã mới thêm ở cuối. */
+export function setQuantities(lines: readonly EditLine[], entries: readonly EditLine[]): EditLine[] {
+  const want = new Map(entries.map((e) => [e.variantId, e]));
+  const none = (qty: string) => qty.trim() === "" || intOf(qty) === 0;
+  const kept = lines.flatMap((l) => {
+    const e = want.get(l.variantId);
+    if (e === undefined) return [l];
+    return none(e.qty) ? [] : [{ ...l, qty: e.qty }];
+  });
+  return [...kept, ...entries.filter((e) => !none(e.qty) && !lines.some((l) => l.variantId === e.variantId))];
 }
 
 /** Nút −/+ của ô số lượng: phiếu thường không dưới 1; phiếu điều chỉnh bỏ qua 0 (1 − 1 → −1). */

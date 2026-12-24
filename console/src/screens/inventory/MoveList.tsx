@@ -47,6 +47,7 @@ import {
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { MOVE_SOURCE_TEXT, type MoveSource } from "../../shared/moveLine";
+import { DocForm, type DocHead } from "./DocForm";
 import { LATER_COLUMNS, MOVE_COLUMNS, MOVE_COLUMNS_KEY, NARROW_HIDDEN, TIGHT_HIDDEN } from "./moveColumns";
 import { DesktopTable, PhoneCard, type RowProps } from "./MoveTable";
 import { listStockMoves, type MoveQuery } from "./pendingApi";
@@ -99,15 +100,21 @@ function useFilters() {
     source: SOURCES.find((s) => s === sp.get("kieu")),
     range: RANGES.find((r) => r === sp.get("ky")) ?? DEFAULT_RANGE,
     size: SIZES.find((s) => s === sp.get("dong")) ?? "50",
+    /** Đang lập phiếu nhập. Phiếu xuất: việc 3. */
+    adding: sp.get("moi") === "nhap",
   };
 }
 type Filters = ReturnType<typeof useFilters>;
+const NEW_HEAD: DocHead = { warehouseId: "", party: "other" };
 const NO_FILTER = { kho: "", loai: "", kieu: "", ky: "" };
 
 export function MoveList() {
   const f = useFilters();
   const { can, loaded } = usePerms();
   const canPost = can("inventory.documents.post");
+  const canAdd = can("inventory.documents.create") && canPost;
+  // "Tiếp tục thêm": form mới, giữ kho và loại.
+  const [doc, setDoc] = useState({ round: 0, head: NEW_HEAD });
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const tight = useSyncExternalStore(onTight, isTight);
@@ -180,12 +187,12 @@ export function MoveList() {
       <PageHeader
         title="Xuất nhập kho"
         actions={
-          can("inventory.documents.create") &&
-          canPost && (
+          canAdd && (
             <CreateMenu
               onNew={(kind) => {
-                // Việc 2, 3 dựng form Nhập kho, Xuất kho theo ?moi=.
-                f.set({ moi: kind });
+                // Form Nhập kho mở theo ?moi=; Xuất kho: việc 3.
+                setDoc((d) => ({ round: d.round + 1, head: NEW_HEAD }));
+                f.set({ moi: kind, xem: "" });
               }}
             />
           )
@@ -305,6 +312,22 @@ export function MoveList() {
           </>
         )}
       </Card>
+      {loaded && canAdd && f.adding && (
+        <DocForm
+          key={doc.round}
+          direction="in"
+          initial={doc.head}
+          onClose={() => {
+            f.set({ moi: "" });
+          }}
+          onNew={(head) => {
+            setDoc((d) => ({ round: d.round + 1, head }));
+          }}
+          onView={(key) => {
+            f.set({ moi: "", xem: key });
+          }}
+        />
+      )}
     </div>
   );
 }

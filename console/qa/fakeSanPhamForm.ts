@@ -305,12 +305,14 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     DOCS.set(doc.id, { doc, lines: [] });
     return ok(doc, 201);
   }
-  if ((m = /^\/inventory\/documents\/([^/]+)\/(lines|post)$/u.exec(path)) !== null) {
+  if ((m = /^\/inventory\/documents\/([^/]+)\/(lines|post|cancel)$/u.exec(path)) !== null) {
     const d = DOCS.get(m[1] ?? "");
     if (d === undefined) return err(404, "not_found");
     if (Number(b.version) !== d.doc.version) return err(409, "version_conflict");
+    if (d.doc.status !== "draft") return err(409, "not_draft");
     d.doc.version = d.doc.version + 1;
     if (m[2] === "lines") d.lines = list(b.lines);
+    else if (m[2] === "cancel") d.doc.status = "cancelled";
     else {
       d.doc.status = "posted";
       const lines = d.lines.map((l) => ({
@@ -382,6 +384,11 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
     }
     if (path === "/catalog/tags") return ok(TAGS);
     if (path === "/inventory/suppliers") return ok(SUPPLIERS);
+    const doc = /^\/inventory\/documents\/([^/]+)$/u.exec(path)?.[1];
+    if (doc !== undefined) {
+      const d = DOCS.get(doc);
+      return d === undefined ? err(404, "not_found") : ok({ ...d.doc, lines: d.lines });
+    }
     const file = /^\/files\/([^/]+)$/u.exec(path)?.[1];
     if (file !== undefined) return FILES.has(file) ? ok(fileInfo(file)) : undefined;
     const m = /^\/catalog\/products\/([^/]+)(\/classification)?$/u.exec(path);

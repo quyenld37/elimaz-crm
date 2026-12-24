@@ -10,61 +10,24 @@ import type {
   DeletedItem,
   Product,
   ProductCover,
-  ProductListItem,
   UpdateProductRequest,
-  VariantStatus,
 } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
 import type { MoveLine } from "../../shared/moveLine";
+import {
+  listProductRows,
+  type ProductQuery,
+  type ProductRowApi,
+  type ProductSort,
+  type SaleStatus,
+  type VariantRowApi,
+  type VariantStock,
+} from "../../shared/productRows";
 
-export type SaleStatus = "draft" | "active" | "discontinued" | "out_of_stock"; // Mới, Đang bán, Ngừng bán, Hết hàng
-export interface VariantStock {
-  onHand: number;
-  inTransit: number;
-  onShelf: number;
-  held: number;
-  damaged: number;
-  available: number;
-}
-export interface VariantRowApi {
-  id: string;
-  sku: string;
-  barcode: string;
-  color: string;
-  size: string;
-  price: number;
-  /** Giá nhập gõ tay. Thiếu quyền xem giá: không có trường. */
-  costPrice?: number;
-  /** Giá vốn máy chủ tính; chưa nhập kho lần nào hay thiếu quyền: không có trường. */
-  avgCost?: number;
-  status: VariantStatus;
-  /** Thiếu quyền xem kho: không có trường. */
-  stock?: VariantStock;
-}
-export type ProductRowApi = Omit<ProductListItem, "status"> & { status: SaleStatus; variants: VariantRowApi[] };
-export type ProductSort = "updated" | "code" | "name" | "cost" | "price" | "onHand";
-export interface ProductQuery {
-  q?: string;
-  code?: string;
-  status?: SaleStatus[];
-  categoryId?: string;
-  warehouseId?: string;
-  stock?: "in_stock" | "available";
-  sort?: ProductSort;
-  dir?: "asc" | "desc";
-  cursor?: string;
-  limit: number;
-}
-
-/** Không truyền `status` thì máy chủ bỏ sản phẩm Ngừng bán, như Nhanh. */
-export const listProductRows = (q: ProductQuery) =>
-  unwrap(
-    client.get<{ 200: { items: ProductRowApi[]; total: number; nextCursor?: string } }>({
-      url: "/api/v1/catalog/products",
-      query: { include: "variants", ...q },
-    }),
-  );
+// Danh sách kèm màu, size nằm ở shared: màn Kho cũng đọc để chọn hàng.
+export { listProductRows };
+export type { ProductQuery, ProductRowApi, ProductSort, SaleStatus, VariantRowApi, VariantStock };
 
 // Tab Đã xóa: hợp đồng chưa có ảnh bìa (việc 6 bổ sung; chưa có thì hiện ô không ảnh). Máy chủ trả cả danh sách, tối đa
 // DELETED_MAX dòng xóa trong 30 ngày, không có `nextCursor`: màn tự chia trang.

@@ -52,8 +52,14 @@ export function FullDialog({
   );
 }
 
-/** Còn chữ đang gõ thì hỏi trước khi rời; không thì đi luôn. `what`: thứ đang sửa, đứng đầu câu ("Đơn"). */
-export function useLeaveGuard(what: string): {
+/**
+ * Còn chữ đang gõ thì hỏi trước khi rời; không thì đi luôn. `what`: thứ đang sửa, đứng đầu câu ("Đơn").
+ * `title`: câu hỏi riêng của màn.
+ */
+export function useLeaveGuard(
+  what: string,
+  title = `${what} có thay đổi chưa lưu`,
+): {
   setDirty: (v: boolean) => void;
   isDirty: () => boolean;
   guard: (go: () => void) => void;
@@ -74,7 +80,7 @@ export function useLeaveGuard(what: string): {
       <Popup
         icon={TriangleAlert}
         tone="warning"
-        title={`${what} có thay đổi chưa lưu`}
+        title={title}
         text="Thoát bây giờ thì các thay đổi vừa nhập sẽ mất"
         onClose={() => {
           setLeave(null);
