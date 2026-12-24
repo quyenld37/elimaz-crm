@@ -10,6 +10,7 @@ import type {
   ReturnKind,
   ReturnStatus,
 } from "../../api";
+import { REASON_TEXT } from "./cancelReasons";
 import { cancelKindOf } from "./orderMenu";
 
 /** 17 nhãn theo thứ tự thanh nhãn (orderview.Labels()). */
@@ -128,16 +129,6 @@ export const CANCEL_REASON_TEXT: Readonly<Record<CancelReason, string>> = {
   duplicate: "Đơn trùng",
 };
 
-/** Lý do nhân viên chọn khi hủy (CancelOrderRequest.reason), thứ tự. */
-export const STAFF_CANCEL_REASONS = [
-  "customer_changed_mind",
-  "out_of_stock",
-  "unreachable",
-  "wrong_info",
-  "other",
-] as const;
-export type StaffCancelReason = (typeof STAFF_CANCEL_REASONS)[number];
-
 export const RETURN_KIND_TEXT: Readonly<Record<ReturnKind, string>> = {
   carrier_return: "Hãng hoàn",
   customer_return: "Khách trả",
@@ -168,7 +159,7 @@ const SERVER_REASON_TEXT: Readonly<Record<string, string>> = {
 /** Chữ của lý do ở mục đổi trạng thái; lý do lạ → null (không hiện mã máy). */
 export function historyReasonText(reason: string | undefined): string | null {
   if (reason === undefined) return null;
-  const all: Readonly<Record<string, string>> = { ...CANCEL_REASON_TEXT, ...SERVER_REASON_TEXT };
+  const all: Readonly<Record<string, string>> = { ...CANCEL_REASON_TEXT, ...REASON_TEXT, ...SERVER_REASON_TEXT };
   return Object.hasOwn(all, reason) ? (all[reason] ?? null) : null;
 }
 

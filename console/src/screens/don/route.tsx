@@ -1,5 +1,6 @@
 // Màn Đơn: danh sách, chi tiết, đơn trùng (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). mẫu
 //, don-chi-tiet.html, don-trung.html.
+import { DeleteLog } from "./DeleteLog";
 import { OrderList } from "./OrderList";
 import { OrderRedirect } from "./OrderRedirect";
 import { ReturnList } from "./ReturnList";
@@ -24,6 +25,14 @@ export const screens: readonly ScreenRoute[] = [
     permission: "order.read",
     order: 23,
     element: <ReturnList />,
+  },
+  {
+    path: "/don/lich-su-sua-xoa",
+    label: "Lịch sử sửa xóa",
+    group: "Đơn hàng",
+    permission: "order.read",
+    order: 26,
+    element: <DeleteLog />,
   },
   {
     path: "/don/trung",

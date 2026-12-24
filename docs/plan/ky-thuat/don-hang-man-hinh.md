@@ -227,9 +227,9 @@ export const STAFF_REASONS: Readonly<Record<CancelKind, readonly CancelReasonKey
 - `DeleteLog`: màn `/don/lich-su-sua-xoa`, nhãn "Lịch sử sửa xóa", `group: "Đơn hàng"`, `permission: "order.read"`, `order: 26`, `khung: true`. Bảng theo quy ước chung (`Pager`, `LoadingLines`, `EmptyBlock`, `ErrorBlock`; còn `nextCursor` thì chưa phải hết). Cột: ID đơn hàng · Người thao tác (tên, `formatDateTime`) · Hành động ("Xóa đơn hàng") · Khách hàng (tên, `displayPhone`, địa chỉ) · Trạng thái (`chipText`). Điện thoại: mỗi dòng một thẻ. Trống: "Chưa có đơn nào bị xóa".
 - `fakeDon.ts`: `POST /orders/{id}/delete` chỉ nhận nhãn `new`, `draft`, `awaiting_customer`, `awaiting_discount_approval`, `out_of_stock`, `confirmed`, `packing`, `packed`, hoặc `cancelled` không còn mã vận đơn; khác → `422 order_not_deletable`. Xóa: trả hàng đang giữ (`hold(r, -1)` nếu đơn chưa hủy), gỡ khỏi `ROWS`, thêm vào `DELETED`, trả `204`. `GET /deleted-orders`: mới nhất trước, có `nextCursor`.
 
-- [ ] **Bước 1:** làm phần Hủy đơn. **Bước 2:** làm phần Xóa đơn, thêm màn vào `route.tsx`, nối `run("delete")`; `menu.test.ts` thêm `/don/lich-su-sua-xoa` vào kỳ vọng màn con của `orders` nếu có ca ghim.
-- [ ] **Bước 3:** kiểm chung. Xem tay ở 1512 và 375: hủy đơn Mới kiểu Hết hàng (chưa chọn lý do thì nút mờ; đơn sang tab con Hết hàng; lịch trình đúng chữ lý do); xóa đơn Mới và đơn Khách hủy; đơn Đang chuyển không có mục Xóa; đổi hồ sơ quyền của máy chủ giả sang người không có `order.delete` → không thấy Xóa; ngắt mạng lúc bấm Xóa rồi bấm lại → một dòng lịch sử.
-- [ ] **Bước 4: commit** "Đơn hàng: hủy đơn theo lý do của Nhanh; Xóa đơn và Lịch sử sửa xóa (dữ liệu giả)".
+- [x] **Bước 1:** làm phần Hủy đơn. **Bước 2:** làm phần Xóa đơn, thêm màn vào `route.tsx`, nối `run("delete")`; `menu.test.ts` thêm `/don/lich-su-sua-xoa` vào kỳ vọng màn con của `orders` nếu có ca ghim.
+- [x] **Bước 3:** kiểm chung. Xem tay ở 1512 và 375: hủy đơn Mới kiểu Hết hàng (chưa chọn lý do thì nút mờ; đơn sang tab con Hết hàng; lịch trình đúng chữ lý do); xóa đơn Mới và đơn Khách hủy; đơn Đang chuyển không có mục Xóa; đổi hồ sơ quyền của máy chủ giả sang người không có `order.delete` → không thấy Xóa; ngắt mạng lúc bấm Xóa rồi bấm lại → một dòng lịch sử.
+- [x] **Bước 4: commit** "Đơn hàng: hủy đơn theo lý do của Nhanh; Xóa đơn và Lịch sử sửa xóa (dữ liệu giả)".
 
 ### Việc 5. Phiếu trả hàng ở mọi trạng thái, sinh đơn trả (7d)
 

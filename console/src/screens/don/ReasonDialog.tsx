@@ -18,6 +18,11 @@ export function ReasonDialog<K extends string>({
   next,
   confirm,
   reasons,
+  kinds,
+  kind,
+  onKind,
+  note = true,
+  pick = "first",
   busy,
   error,
   onConfirm,
@@ -31,17 +36,55 @@ export function ReasonDialog<K extends string>({
   next: readonly (readonly [string, ReactNode])[];
   confirm: string;
   reasons: readonly { key: K; text: string }[];
+  /** Có thì vẽ hàng chọn kiểu trước danh sách lý do; đổi kiểu thì bỏ lý do đã chọn. */
+  kinds?: readonly { key: string; text: string }[];
+  kind?: string;
+  onKind?: (key: string) => void;
+  /** Có ô ghi chú hay không. */
+  note?: boolean;
+  /** none: chưa chọn sẵn lý do nào, chưa chọn thì chưa bấm xác nhận được. */
+  pick?: "first" | "none";
   busy: boolean;
   error: string | null;
   onConfirm: (reason: K | undefined, note: string) => void;
   onClose: () => void;
 }) {
-  const [reason, setReason] = useState<K | undefined>(reasons[0]?.key);
+  const [reason, setReason] = useState<K | undefined>(pick === "first" ? reasons[0]?.key : undefined);
   const [value, setValue] = useState("");
   return (
     <Popup icon={icon} tone="danger" title={title} text={text} busy={busy} onClose={onClose}>
       <PopupBody>
         <OrderBrief o={o} />
+        {kinds !== undefined && (
+          <div className="flex flex-col gap-2">
+            <span id="kieu-ten" className="text-sm font-medium">
+              Kiểu hủy
+            </span>
+            <RadioGroup
+              aria-labelledby="kieu-ten"
+              className="grid grid-cols-2 gap-2"
+              value={kind ?? ""}
+              disabled={busy}
+              onValueChange={(v) => {
+                setReason(undefined);
+                onKind?.(v);
+              }}
+            >
+              {kinds.map((k) => (
+                <Label
+                  key={k.key}
+                  className={cn(
+                    "min-h-11 cursor-pointer gap-2.5 rounded-lg border px-3 py-2 font-normal hover:bg-muted",
+                    kind === k.key && "border-primary bg-primary-soft font-medium hover:bg-primary-soft",
+                  )}
+                >
+                  <RadioGroupItem value={k.key} />
+                  {k.text}
+                </Label>
+              ))}
+            </RadioGroup>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <span id="ly-do-ten" className="text-sm font-medium">
             Lý do
@@ -69,22 +112,24 @@ export function ReasonDialog<K extends string>({
             ))}
           </RadioGroup>
         </div>
-        <Field className="gap-2">
-          <FieldLabel htmlFor="ly-do">
-            Ghi chú <span className="font-normal text-foreground-mid">(không bắt buộc)</span>
-          </FieldLabel>
-          <Textarea
-            id="ly-do"
-            placeholder="VD: Khách muốn đổi sang màu khác"
-            rows={2}
-            maxLength={500}
-            disabled={busy}
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-            }}
-          />
-        </Field>
+        {note && (
+          <Field className="gap-2">
+            <FieldLabel htmlFor="ly-do">
+              Ghi chú <span className="font-normal text-foreground-mid">(không bắt buộc)</span>
+            </FieldLabel>
+            <Textarea
+              id="ly-do"
+              placeholder="VD: Khách muốn đổi sang màu khác"
+              rows={2}
+              maxLength={500}
+              disabled={busy}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+              }}
+            />
+          </Field>
+        )}
         <dl className="flex flex-col gap-1.5 rounded-lg bg-muted px-3 py-2.5 text-small">
           {next.map(([when, then]) => (
             <div key={when} className="flex gap-3">
@@ -101,6 +146,7 @@ export function ReasonDialog<K extends string>({
         icon={icon}
         danger
         busy={busy}
+        disabled={reason === undefined}
         onCancel={onClose}
         onConfirm={() => {
           onConfirm(reason, value.trim());

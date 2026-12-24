@@ -6,8 +6,10 @@
 import type {
   Actor,
   Address,
+  CancelReason,
   CreateReturnRequest,
   Order,
+  OrderCancelKind,
   OrderItem,
   OrderLabel,
   OrderListItem,
@@ -19,6 +21,7 @@ import type {
 } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
+import type { CancelKind, CancelReasonKey } from "./cancelReasons";
 
 export interface ListLine {
   name: string;
@@ -69,3 +72,48 @@ export const reopenOrder = (key: string, b: { id: string; version: number; dropC
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     }),
   );
+
+/** Hủy đơn theo kiểu và lý do của Nhanh. Đơn đã gửi hãng thì không gửi kind: máy chủ báo hãng hủy. */
+export const cancelOrderV2 = (
+  key: string,
+  b: { id: string; version: number; kind?: CancelKind; reason: CancelReasonKey; note?: string },
+) =>
+  unwrap(
+    client.post<{ 200: Order }>({
+      url: "/api/v1/orders/{id}/cancel",
+      path: { id: b.id },
+      body: {
+        version: b.version,
+        reason: b.reason,
+        ...(b.kind === undefined ? {} : { kind: b.kind }),
+        ...(b.note === undefined ? {} : { note: b.note }),
+      },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    }),
+  );
+
+/** Xóa đơn: chỉ đơn chưa gửi hãng hoặc đơn hủy không còn mã vận đơn; khác thì 422 order_not_deletable. */
+export const deleteOrder = (key: string, b: { id: string }) =>
+  unwrap(
+    client.post<{ 204: undefined }>({
+      url: "/api/v1/orders/{id}/delete",
+      path: { id: b.id },
+      headers: { "Idempotency-Key": key },
+    }),
+  );
+
+/** Một dòng của Lịch sử sửa xóa: đơn lúc bị xóa. */
+export interface DeletedOrder {
+  id: string;
+  orderCode: string;
+  deletedAt: string;
+  deletedBy?: Actor;
+  customerName: string;
+  shipAddress?: Address;
+  label: OrderLabel;
+  labelBefore?: OrderLabel;
+  cancelKind?: OrderCancelKind;
+  cancelReason?: CancelReason;
+}
+export const listOrderDeleteLog = (query: { limit: number; cursor?: string }) =>
+  unwrap(client.get<{ 200: { items: DeletedOrder[]; nextCursor?: string } }>({ url: "/api/v1/deleted-orders", query }));

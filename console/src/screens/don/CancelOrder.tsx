@@ -1,25 +1,26 @@
-// Hộp hủy đơn. Chưa gửi hãng: hủy ngay, hàng về kho. Đã gửi hãng: báo hãng, chờ hãng trả lời.
+// Hộp hủy đơn (plan 7a). Chưa gửi hãng: chọn kiểu (Khách hủy, Hết hàng) rồi lý do, hủy ngay, hàng về kho. Đã gửi hãng:
+// báo hãng, đơn giữ trạng thái đang có và chờ hãng trả lời.
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { CircleX, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { cancelOrder, type CancelOrderRequest, type Order } from "../../api";
-import { unwrap } from "../../app/errors";
+import type { Order } from "../../api";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { CANCEL_REASON_TEXT, STAFF_CANCEL_REASONS } from "./labels";
+import { KIND_TEXT, REASON_TEXT, STAFF_REASONS, type CancelKind } from "./cancelReasons";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
+import { cancelOrderV2 } from "./pendingApi";
 import { ReasonDialog } from "./ReasonDialog";
 import { isConflict } from "../../shared/khung";
 
-const REASONS = STAFF_CANCEL_REASONS.map((key) => ({ key, text: CANCEL_REASON_TEXT[key] }));
+const KINDS = (["customer", "out_of_stock"] as const).map((key) => ({ key, text: KIND_TEXT[key] }));
 
 export function CancelOrder({ o, onClose }: { o: Order; onClose: () => void }) {
   const qc = useQueryClient();
   const shipped = o.currentShipmentId !== undefined;
-  const write = useWriteAction((key, b: { id: string; req: CancelOrderRequest }) =>
-    unwrap(cancelOrder({ path: { id: b.id }, body: b.req, headers: { "Idempotency-Key": key } })),
-  );
+  const [kind, setKind] = useState<CancelKind>("customer");
+  const write = useWriteAction(cancelOrderV2);
   return (
     <ReasonDialog
       o={o}
@@ -29,21 +30,31 @@ export function CancelOrder({ o, onClose }: { o: Order; onClose: () => void }) {
       next={
         shipped
           ? [
-              ["Ngay bây giờ", "Đơn sang Đang yêu cầu hủy"],
+              ["Ngay bây giờ", "Đơn giữ trạng thái đang có, có dòng Đã báo hãng hủy"],
               ["Hãng đồng ý", "Đơn bị hủy"],
-              ["Hãng từ chối", "Đơn về trạng thái cũ"],
+              ["Hãng từ chối", "Đơn giữ nguyên trạng thái"],
             ]
           : [["Sau khi hủy", "Hàng của đơn trả lại kho để bán tiếp"]]
       }
       confirm={shipped ? "Báo hãng hủy" : "Hủy đơn"}
-      reasons={REASONS}
+      {...(shipped
+        ? {}
+        : {
+            kinds: KINDS,
+            kind,
+            onKind: (v: string) => {
+              setKind(KINDS.find((k) => k.key === v)?.key ?? "customer");
+            },
+          })}
+      reasons={STAFF_REASONS[shipped ? "customer" : kind].map((key) => ({ key, text: REASON_TEXT[key] }))}
+      note={false}
+      pick="none"
       busy={write.pending}
       error={isConflict(write.error) ? TEXT_CONFLICT : write.message}
       onClose={onClose}
-      onConfirm={(reason, note) => {
+      onConfirm={(reason) => {
         if (reason === undefined) return;
-        const req = { version: o.version ?? 0, reason, ...(note === "" ? {} : { note }) };
-        void write.run({ id: o.id, req }).then((r) => {
+        void write.run({ id: o.id, version: o.version ?? 0, reason, ...(shipped ? {} : { kind }) }).then((r) => {
           if (r.ok) {
             void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
             if (shipped) toast.info(`Đã báo hãng hủy đơn ${o.code}`, { description: "Đang chờ hãng trả lời." });

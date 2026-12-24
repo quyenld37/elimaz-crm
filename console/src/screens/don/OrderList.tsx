@@ -198,6 +198,9 @@ export function OrderList() {
       setCopying(draft);
       f.set({ don: "", tab: "", moi: "1" });
     },
+    (id) => {
+      if (f.open === id) f.set({ don: "", tab: "" });
+    },
   );
   useLiveReload();
   const customer = useQuery({

@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ErrorBlock } from "../../shared/khung";
 import { SHIPMENT_TOPIC } from "../shipping/useShipment";
 import { CancelOrder } from "./CancelOrder";
+import { DeleteOrder } from "./DeleteOrder";
 import { copyDraft, type FormDraft } from "./formRules";
 import { failToast, sendAct, type Act } from "./orderActions";
 import { ORDER_TOPIC, orderKey, useOrder } from "./orderData";
@@ -24,7 +25,7 @@ import { ReturnForm } from "./ReturnForm";
 /** Tab của chi tiết đơn (đường link ?don=…&tab=…). */
 export type DetailTab = "tin" | "sua" | "in" | "gui" | "lich";
 
-type DialogKey = "cancel" | "askReturn" | "receive" | "makeReturn" | "reopen" | "reopenShip";
+type DialogKey = "cancel" | "delete" | "askReturn" | "receive" | "makeReturn" | "reopen" | "reopenShip";
 type QuickKey = "confirm" | "wait" | "unwait";
 
 const QUICK: Readonly<Record<QuickKey, { done: string; fail: string; act: (id: string, version: number) => Act }>> = {
@@ -56,6 +57,8 @@ export function useOrderJobs(
   go: (id: string, tab: DetailTab) => void,
   /** Mở form Thêm đơn với nội dung của đơn gốc. */
   onCopy: (draft: FormDraft) => void,
+  /** Đơn vừa bị xóa: đóng chi tiết nếu đang mở đơn đó. */
+  onDeletedOrder: (id: string) => void,
 ): {
   run: (act: ActKey, o: { id: string; code: string }) => void;
   busy: string | null;
@@ -127,15 +130,16 @@ export function useOrderJobs(
           }),
         );
         return;
-      case "delete":
-        // Nối ở việc 4 (Xóa đơn).
-        return;
       default:
         setDialog({ key: act, id });
     }
   };
   const close = () => {
     setDialog(null);
+  };
+  const onDeleted = () => {
+    if (dialog !== null) onDeletedOrder(dialog.id);
+    close();
   };
   return {
     run,
@@ -146,6 +150,8 @@ export function useOrderJobs(
           switch (dialog.key) {
             case "cancel":
               return <CancelOrder o={o} onClose={close} />;
+            case "delete":
+              return <DeleteOrder o={o} onClose={close} onDone={onDeleted} />;
             case "askReturn":
               return <AskReturn o={o} onClose={close} />;
             case "receive":

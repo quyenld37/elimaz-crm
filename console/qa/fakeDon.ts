@@ -369,13 +369,15 @@ const START = Date.now();
 const ROWS = Array.from({ length: TOTAL }, (_, i) => buildRow(i, START));
 
 const cancelKind = (o: Obj) =>
-  o.cancelledViaCarrier === true
-    ? "carrier"
-    : o.cancelReason === "out_of_stock"
-      ? "out_of_stock"
-      : o.cancelReason === "duplicate"
-        ? "system"
-        : "customer";
+  typeof o.cancelKind === "string"
+    ? o.cancelKind
+    : o.cancelledViaCarrier === true
+      ? "carrier"
+      : o.cancelReason === "out_of_stock"
+        ? "out_of_stock"
+        : o.cancelReason === "duplicate"
+          ? "system"
+          : "customer";
 
 function itemOf(r: Row): Obj {
   const o = r.order;
@@ -516,6 +518,9 @@ function page(q: URLSearchParams): Obj {
   const end = at + Number(q.get("limit") ?? "50");
   return { items: hits.slice(at, end).map(itemOf), ...(end < hits.length ? { nextCursor: String(end) } : {}) };
 }
+
+/** Đơn đã xóa, mới nhất trước (màn Lịch sử sửa xóa). */
+const DELETED: Obj[] = [];
 
 // ---- Trả hàng
 interface ReturnRow {
@@ -963,6 +968,11 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       const end = at + Number(q.get("limit") ?? "50");
       return ok({ items: hits.slice(at, end), ...(end < hits.length ? { nextCursor: String(end) } : {}) });
     }
+    case "GET /deleted-orders": {
+      const at = Number(q.get("cursor") ?? "0");
+      const end = at + Number(q.get("limit") ?? "50");
+      return ok({ items: DELETED.slice(at, end), ...(end < DELETED.length ? { nextCursor: String(end) } : {}) });
+    }
     case "GET /refund-obligations":
       return ok({ items: DEBTS.filter((d) => q.get("orderId") === null || d.orderId === q.get("orderId")) });
     default:
@@ -1093,6 +1103,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       logStatus(r, "cancelled", "confirmed", { reason: "reopened" });
       const out = relabel(r, "confirmed", {
         cancelReason: undefined,
+        cancelKind: undefined,
         cancelledViaCarrier: undefined,
         currentShipmentId: undefined,
       });
@@ -1109,7 +1120,31 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       }
       logStatus(r, r.label, "cancelled", { reason });
       hold(r, -1);
-      return ok(relabel(r, "cancelled", { cancelReason: reason }));
+      return ok(
+        relabel(r, "cancelled", {
+          cancelReason: reason,
+          cancelKind: body.kind === "out_of_stock" ? body.kind : "customer",
+        }),
+      );
+    }
+    case "POST delete": {
+      const free = ["new", "draft", "awaiting_customer", "awaiting_discount_approval", "out_of_stock", "confirmed"];
+      const packed = ["packing", "packed"].includes(r.label) && r.shipment === undefined;
+      const dead = r.label === "cancelled" && (r.shipment?.trackingCode ?? "") === "";
+      if (!free.includes(r.label) && !packed && !dead) return err(422, "order_not_deletable");
+      if (r.label !== "cancelled") hold(r, -1);
+      ROWS.splice(i, 1);
+      DELETED.unshift({
+        id: nextId(0x52),
+        orderCode: o.code,
+        deletedAt: nowISO(),
+        deletedBy: HOANG,
+        customerName: obj(o.customer).fullName,
+        shipAddress: o.shipAddress,
+        label: r.label,
+        ...(r.label === "cancelled" ? { cancelKind: cancelKind(o) } : {}),
+      });
+      return { status: 204, body: undefined };
     }
     case "POST notes":
       log(r, { kind: "note", note: body.body });
