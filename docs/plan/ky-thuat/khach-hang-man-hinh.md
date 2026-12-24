@@ -1,7 +1,7 @@
 # Khách hàng, phần màn hình: plan kỹ thuật
 
 > **Cho phiên code:** làm lần lượt, mỗi việc một commit. Nội dung màn nằm ở `docs/plan/khach-hang.md`, không chép lại ở đây.
-> Đọc trước: `luat-chung-3-module.md`. Xong việc nào đánh ✅ ở `tien-do-3-module.md` ngay việc đó.
+> Đọc trước: `luat-chung-3-module.md`. Xong việc nào báo điều phối đánh ✅ ở `tien-do-3-module.md` ngay việc đó.
 
 **Mục tiêu:** màn Khách hàng chạy bằng dữ liệu giả, khớp việc 1, 2, 3, 4, 5, 11 của plan module; chủ shop chốt rồi mới nối API.
 
@@ -54,38 +54,38 @@ export function urlOf(s: { tab: TabKey; ranges: Ranges; page: number }): URLSear
 ```
 
   Ca: ba bộ số đúng plan; đổi tab trả về số dựng sẵn của tab mới; `urlOf` không bao giờ có chữ tìm.
-- [ ] **Bước 2: dữ liệu giả** 120 khách: chưa mua, 200 đơn, 3 SĐT, tên và địa chỉ dài, hay hoàn, chưa có ngày sinh. Dựng màn; các ô số hiện theo tab, bấm Lọc mới chạy. Menu SĐT đủ ba mục như màn Đơn hàng. Kiểm, commit, đánh ✅.
+- [ ] **Bước 2: dữ liệu giả** 120 khách: chưa mua, 200 đơn, 3 SĐT, tên và địa chỉ dài, hay hoàn, chưa có ngày sinh. Dựng màn; các ô số hiện theo tab, bấm Lọc mới chạy. Menu SĐT đủ ba mục như màn Đơn hàng. Kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 2. Xem một khách
 
 **Tệp:** tạo `CustomerDetail.tsx`, `DetailInfo.tsx`, `DetailPurchases.tsx`, `CustomerNotes.tsx`.
 
-- [ ] Dựng popup, hai tab chạy, ba tab khóa. Ghi chú thêm xong hiện ngay. Dòng trả có chữ "Trả hàng" và số âm. Kiểm khách 0 đơn, 200 đơn, 5 địa chỉ, khách đã gộp. Commit, đánh ✅.
+- [ ] Dựng popup, hai tab chạy, ba tab khóa. Ghi chú thêm xong hiện ngay. Dòng trả có chữ "Trả hàng" và số âm. Kiểm khách 0 đơn, 200 đơn, 5 địa chỉ, khách đã gộp. Commit, báo điều phối đánh ✅.
 
 ### Việc 3. Thêm, sửa khách
 
 **Tệp:** tạo `CustomerForm.tsx`, `AddressList.tsx`, `customerFormRules.ts`, `customerFormRules.test.ts`.
 
 - [ ] **Bước 1: test đỏ trước.** `validateCustomer(d: CustomerDraft, today: Date): Partial<Record<"fullName" | "phone" | "birthday" | "address", string>>`: thiếu tên; SĐT `+84…`, `0…` hợp lệ, 9 số bị chặn; ngày sinh ngày mai bị chặn; có địa chỉ mà thiếu phường xã bị chặn.
-- [ ] **Bước 2:** dựng form; ô khóa gom vào "Hiện thêm thông tin". Trùng SĐT: câu của plan và nút Mở khách đó. Xóa địa chỉ mặc định: hỏi lại, địa chỉ còn lại thêm gần nhất thành mặc định nếu máy chủ trả về như vậy; màn không tự đoán. Kiểm, commit, đánh ✅.
+- [ ] **Bước 2:** dựng form; ô khóa gom vào "Hiện thêm thông tin". Trùng SĐT: câu của plan và nút Mở khách đó. Xóa địa chỉ mặc định: hỏi lại, địa chỉ còn lại thêm gần nhất thành mặc định nếu máy chủ trả về như vậy; màn không tự đoán. Kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 4. Tạo đơn cho khách này
 
 **Tệp:** `CustomerDetail.tsx`, `CustomerTable.tsx`; `console/src/screens/don/OrderForm.tsx` (nhận khách điền sẵn từ `state`).
 
-- [ ] Nút Tạo đơn điền tên, SĐT, địa chỉ mặc định; đóng form về đúng khách đang xem. Kiểm khách chưa có địa chỉ, khách 3 địa chỉ; form Thêm đơn thường vẫn trống. `npx vitest run src/screens/don`. Commit, đánh ✅.
+- [ ] Nút Tạo đơn điền tên, SĐT, địa chỉ mặc định; đóng form về đúng khách đang xem. Kiểm khách chưa có địa chỉ, khách 3 địa chỉ; form Thêm đơn thường vẫn trống. `npx vitest run src/screens/don`. Commit, báo điều phối đánh ✅.
 
 ### Việc 11. Xóa khách, Đã xóa
 
 **Tệp:** tạo `DeleteCustomer.tsx`, `DeletedCustomers.tsx`. API đã có đủ.
 
-- [ ] Hộp hỏi lại nói rõ số đơn còn nguyên; tab Đã xóa; Khôi phục báo khi SĐT đã thuộc khách mới. Kiểm khách có đơn chưa giao. Commit, đánh ✅.
+- [ ] Hộp hỏi lại nói rõ số đơn còn nguyên; tab Đã xóa; Khôi phục báo khi SĐT đã thuộc khách mới. Kiểm khách có đơn chưa giao. Commit, báo điều phối đánh ✅.
 
 ### Việc 5. Menu Khách hàng
 
 **Tệp:** `console/src/app/menu.ts`, `menu.test.ts`, `route.tsx`, `screens/feedback/route.tsx`.
 
-- [ ] `LOCKED.customers` đúng chữ và thứ tự ở plan việc 5; Góp ý từ website thành dòng khóa, đường cũ chuyển về `/khach`; `/khach/:id/gop` chuyển về `/khach`. Kiểm, commit, đánh ✅.
+- [ ] `LOCKED.customers` đúng chữ và thứ tự ở plan việc 5; Góp ý từ website thành dòng khóa, đường cũ chuyển về `/khach`; `/khach/:id/gop` chuyển về `/khach`. Kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 6. Tự kiểm trọn luồng
 
@@ -95,4 +95,4 @@ export function urlOf(s: { tab: TabKey; ranges: Ranges; page: number }): URLSear
 
 - [ ] **Bước 1:** thay `pendingApi.ts` bằng client sinh.
 - [ ] **Bước 2:** so số trên từng tab với số dòng; mở một khách, đếm số đơn Thành công so với Lần mua.
-- [ ] **Bước 3:** tsc, eslint, `npx vitest run src/screens/khach src/screens/don src/app qa`; chạy lại các luồng. Commit, pull request, CI xanh → đánh ✅.
+- [ ] **Bước 3:** tsc, eslint, `npx vitest run src/screens/khach src/screens/don src/app qa`; chạy lại các luồng. Commit, pull request, CI xanh → báo điều phối đánh ✅.

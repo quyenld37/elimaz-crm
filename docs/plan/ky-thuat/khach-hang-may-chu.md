@@ -1,7 +1,7 @@
 # Khách hàng, phần máy chủ (việc 7): plan kỹ thuật
 
 > **Cho phiên code:** mỗi mục "PR" là một nhánh và một pull request. Làm lần lượt, bước nào xong đánh dấu `- [x]`.
-> Dùng superpowers:executing-plans hoặc superpowers:subagent-driven-development.
+> Model làm và model soát của từng PR: `luat-chung-3-module.md`, mục "Điều phối và chia model".
 > Đọc trước: `luat-chung-3-module.md`. Tiến độ ghi ở `tien-do-3-module.md`.
 
 **Mục tiêu:** máy chủ có đủ API để màn Khách hàng bỏ được `console/src/screens/khach/pendingApi.ts`; tab và lần mua tính đúng như Nhanh.
@@ -61,7 +61,7 @@ func (s Stats) IdleDays(now time.Time) *int      // nil khi chưa mua
   - `TestStatsFromSource`: thêm hai ngày; gộp khách thì hồ sơ con về trống, hoàn tác thì đúng lại.
   - `TestBackfillPurchaseDates`: 3 khách có sẵn số cũ → chạy lệnh → đủ ngày; chạy lần hai không đổi gì, không tăng `version` khách.
 - [ ] **Bước 2:** vet → sửa (`ComputeGroupStats`, `SetRootStats`, `ZeroMemberStats` cùng sửa) → `make gen` → `go build ./...`. Ghi lệnh vào RUNBOOK, chạy thật một lần trên dữ liệu mẫu.
-- [ ] **Bước 3:** reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 3:** reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KH-2. Tab lọc như Nhanh, danh sách đủ cột
 
@@ -101,7 +101,7 @@ func CountCustomerTabs(ctx context.Context, tx pgx.Tx, now time.Time) (CustomerT
   - `TestCustomers_Address`: có mặc định; không có mặc định; địa chỉ nằm ở hồ sơ đã gộp; không địa chỉ; địa chỉ đã xóa không hiện.
   - `TestCustomerListAPI_NoPersonalDataInLog`: gọi với `q` là SĐT, có địa chỉ trong kết quả, kể cả khi lỗi → log không có SĐT, tên, địa chỉ.
   - `TestPlansHaveNoSeqScan` thêm câu mới; 50.000 khách: một trang dưới 300 ms.
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KH-3. Lịch sử mua theo từng món
 
@@ -127,4 +127,4 @@ type PurchaseFilter struct { From, To *time.Time; Type string; Cursor *PurchaseC
 ```
 
 - [ ] **Bước 1: test thất bại.** `TestCustomerPurchases` (bảng): đơn đang chuyển, đã hủy, hoàn về qua hãng, đã xóa → không có dòng; đơn Thành công 3 món → 3 dòng; trả 1 món → thêm 1 dòng trả, dòng mua giữ nguyên; giao một phần 1 trên 2 → SL 1, đúng nửa tiền, không có dòng trả 0 đồng. `TestCustomerPurchases_MergedGroup`: mở hồ sơ con hay gốc đều ra đủ. `TestCustomerPurchases_CountMatchesStats`: số đơn khác nhau loại `sale` bằng `delivered_count`. Khách của tenant khác → 404. Trang 50 trên 200 đơn. Thiếu một trong hai quyền → 403.
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
