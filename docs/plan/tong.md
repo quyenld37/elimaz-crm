@@ -195,4 +195,6 @@ Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của
 
 **Thử xong bằng dữ liệu test, 24/12 (đêm).** Giá vốn: bình quân gia quyền, tính lại sau mỗi lần nhập. Tạo phiếu trả hàng: popup chọn Hình thức rồi mở form đơn trả điền sẵn. Số ngày sửa, xóa phiếu kho: shop để trống. Điểm mới: form Thêm đơn của Nhanh bắt nhập địa chỉ khách, nên form Thêm đơn của CRM cũng bắt (`don-hang.md`, việc 2).
 
-**Dữ liệu test đang nằm trên Nhanh, chờ chủ shop gật mới xóa:** đơn ID 910858697 (khách "TEST CRM KHONG GIAO", trạng thái Mới, tự vận chuyển) và hồ sơ khách test đi kèm; năm phiếu kho ID 44731, 44732, 44733, 44735 (nhập) và 44734 (xuất khác); sản phẩm mã `TESTCRM-GV1`. Thứ tự xóa: đơn, khách, phiếu kho, sản phẩm.
+**Kiểm thêm 24/12 (đêm):** phiếu xuất không đổi giá vốn; Nhanh cho lưu phiếu trả hàng cả khi đơn gốc còn ở trạng thái Mới (CRM vẫn khóa ở đơn chưa Thành công như chủ shop đã chốt).
+
+**Dữ liệu test CÒN NẰM trên Nhanh, chưa xóa được.** Chủ shop đã đồng ý xóa, nhưng chế độ tự động của Claude chặn thao tác xóa trên Nhanh. Cần xóa tay, theo thứ tự: đơn trả ID 910862999; đơn ID 910858697; hồ sơ khách "TEST CRM KHONG GIAO"; sáu phiếu kho có ghi chú bắt đầu bằng "TEST CRM" (ID 44731, 44732, 44733, 44734, 44735 và một phiếu xuất lập sau đó); sản phẩm mã `TESTCRM-GV1` (trong danh sách sản phẩm phải lọc Trạng thái bán = Tất cả trạng thái mới thấy).
