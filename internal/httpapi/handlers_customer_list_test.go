@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
@@ -191,10 +194,20 @@ func TestCustomerListAPI_NoPersonalDataInLog(t *testing.T) {
 	testkit.AssertNoPersonalData(t, "log và span", text)
 }
 
-// 50.000 khách: một trang dưới 300 ms, kể cả tìm tên phổ biến trong tab và ở tab Tất cả (plan PR KH-2). Lấy lần nhanh
-// nhất trong năm lần để máy CI bận không làm sai.
+// 50.000 khách: một trang dưới 300 ms, kể cả tìm tên phổ biến trong tab và ở tab Tất cả (plan PR KH-2). Một kết nối
+// database, mỗi yêu cầu chạy 12 lần, lấy lần nhanh nhất từ lần thứ 7: sau 5 lần PostgreSQL có thể đổi sang kế hoạch
+// chung của prepared statement.
 func TestCustomerListAPI_PageUnder300ms(t *testing.T) {
 	e := newCustomerAPIEnv(t)
+	cfg := e.staff.App.Pool.Config()
+	cfg.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	e.staff.App = &db.DB{Pool: pool}
+	e.serve()
 	e.sql(`INSERT INTO customer.customers (tenant_id, full_name, name_search, order_count, delivered_count,
 			first_purchase_at, last_purchase_at, last_order_at)
 		SELECT current_setting('app.tenant_id')::uuid, n, n, g % 10, g % 10,
@@ -217,10 +230,12 @@ func TestCustomerListAPI_PageUnder300ms(t *testing.T) {
 		{"q": {"0123"}},
 	} {
 		best := time.Hour
-		for range 5 {
+		for i := range 12 {
 			start := time.Now()
 			page := e.page(query)
-			best = min(best, time.Since(start))
+			if i >= 6 {
+				best = min(best, time.Since(start))
+			}
 			if page["total"] == float64(0) {
 				t.Fatalf("%v: không có khách nào", query)
 			}

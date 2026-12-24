@@ -61,8 +61,7 @@ FROM customer.customers
 WHERE name_search LIKE ALL (@patterns::text[]);
 
 -- name: ListSearchRoots :many
--- Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. tag_id: chỉ nhóm có nhãn ở
--- bất kỳ hồ sơ nào trong nhóm (như ListRoots). Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
+-- Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
 -- "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp
 -- id = root_id) và lọc id trên index của cả tenant (380 ms trên 1 triệu khách).
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
@@ -75,11 +74,6 @@ CROSS JOIN LATERAL (
     WHERE g.id = r.id
       AND g.id = g.root_id
       AND g.deleted_at IS NULL
-      AND (sqlc.narg(tag_id)::uuid IS NULL
-           OR EXISTS (SELECT 1
-                      FROM customer.customer_tag_links AS l
-                      JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
-                      WHERE l.tag_id = sqlc.narg(tag_id)::uuid AND m.root_id = g.id))
     LIMIT 1
 ) AS c
 ORDER BY c.last_order_at DESC NULLS LAST, c.id

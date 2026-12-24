@@ -65,15 +65,6 @@ type SearchHit struct {
 //
 // Không ghi q vào log hay lỗi (có thể là SĐT, tên).
 func Search(ctx context.Context, tx pgx.Tx, q string, limit int) ([]SearchHit, error) {
-	return search(ctx, tx, q, nil, limit)
-}
-
-// SearchTagged như Search nhưng chỉ giữ nhóm có nhãn tagID ở bất kỳ hồ sơ nào trong nhóm (lọc trước khi cắt limit).
-func SearchTagged(ctx context.Context, tx pgx.Tx, q string, tagID uuid.UUID, limit int) ([]SearchHit, error) {
-	return search(ctx, tx, q, &tagID, limit)
-}
-
-func search(ctx context.Context, tx pgx.Tx, q string, tag *uuid.UUID, limit int) ([]SearchHit, error) {
 	limit = clampLimit(limit, DefaultSearchLimit)
 	q = strings.TrimSpace(q)
 	if utf8.RuneCountInString(q) > maxQueryRunes {
@@ -86,12 +77,12 @@ func search(ctx context.Context, tx pgx.Tx, q string, tag *uuid.UUID, limit int)
 	if len(roots) == 0 {
 		return []SearchHit{}, nil
 	}
-	return readRoots(ctx, tx, roots, tag, matched, limit)
+	return readRoots(ctx, tx, roots, matched, limit)
 }
 
 // readRoots đọc dòng gốc (chưa xóa) của roots cùng SĐT, mua gần nhất trước, tối đa limit.
-func readRoots(ctx context.Context, tx pgx.Tx, roots []uuid.UUID, tag *uuid.UUID, matched string, limit int) ([]SearchHit, error) {
-	rows, err := store.New(tx).ListSearchRoots(ctx, store.ListSearchRootsParams{RootIds: roots, TagID: db.NullUUID(tag), Lim: int32(limit)}) //nolint:gosec // bên gọi đã chặn
+func readRoots(ctx context.Context, tx pgx.Tx, roots []uuid.UUID, matched string, limit int) ([]SearchHit, error) {
+	rows, err := store.New(tx).ListSearchRoots(ctx, store.ListSearchRootsParams{RootIds: roots, Lim: int32(limit)}) //nolint:gosec // bên gọi đã chặn
 	if err != nil {
 		return nil, fmt.Errorf("đọc khách gốc của kết quả tìm: %w", err)
 	}
@@ -135,7 +126,7 @@ func ListHits(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, matched string) (
 	if len(ids) == 0 {
 		return []SearchHit{}, nil
 	}
-	hits, err := readRoots(ctx, tx, ids, nil, matched, len(ids))
+	hits, err := readRoots(ctx, tx, ids, matched, len(ids))
 	if err != nil {
 		return nil, err
 	}
@@ -393,6 +384,10 @@ func ParseListCursor(s string) (ListCursor, error) {
 		return ListCursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
 	}
 	c := ListCursor{CreatedAt: time.UnixMicro(int64(binary.BigEndian.Uint64(raw[:8]))).UTC()} //nolint:gosec // bit do String ghi
+	// Con trỏ bịa: thời điểm PostgreSQL không nhận sẽ thành lỗi 500 ở câu đọc.
+	if y := c.CreatedAt.Year(); y < 1 || y > 9999 {
+		return ListCursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
+	}
 	copy(c.ID[:], raw[8:cursorLen])
 	if len(raw) == keyedCursorLen {
 		code := int(raw[cursorLen])

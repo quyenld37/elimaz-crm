@@ -26,6 +26,10 @@ const (
 const (
 	defaultCustomerListLimit = 50
 	maxCustomerListLimit     = 100
+	// customerExecMode: câu dựng lúc chạy không dùng prepared statement có tên, để PostgreSQL lập kế hoạch theo đúng giá
+	// trị mỗi lần. Kế hoạch chung (từ lần chạy thứ 6) không băm được mảng của "c.id = ANY($n)": mỗi khách so với hàng chục
+	// nghìn mã.
+	customerExecMode = pgx.QueryExecModeCacheDescribe
 	// customerRootsLookup: kết quả tìm tới cỡ này thì đọc từng gốc theo khóa chính; lớn hơn thì lọc trên cả bảng (tên phổ
 	// biến khớp hàng chục nghìn khách: đọc từng mã chậm hơn quét một lần).
 	customerRootsLookup = 1000
@@ -86,10 +90,10 @@ func Customers(ctx context.Context, tx pgx.Tx, f CustomerFilter) (rows []Custome
 		return nil, nil, 0, err
 	}
 	count := "SELECT count(*) FROM " + from + " WHERE " + customerBase + conds
-	if err := tx.QueryRow(ctx, count, a.args...).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, count, append([]any{customerExecMode}, a.args...)...).Scan(&total); err != nil {
 		return nil, nil, 0, fmt.Errorf("đếm khách: %w", err)
 	}
-	res, err := tx.Query(ctx, sql, args...)
+	res, err := tx.Query(ctx, sql, append([]any{customerExecMode}, args...)...)
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("đọc danh sách khách: %w", err)
 	}
@@ -127,7 +131,7 @@ func CountCustomerTabs(ctx context.Context, tx pgx.Tx, now time.Time) (CustomerT
 	}
 	var c CustomerTabCounts
 	sql := "SELECT " + strings.Join(cols, ", ") + " FROM customer.customers_v AS c WHERE " + customerBase
-	if err := tx.QueryRow(ctx, sql, a.args...).Scan(&c.BuyMany, &c.BuyOften, &c.BuyLapsed); err != nil {
+	if err := tx.QueryRow(ctx, sql, append([]any{customerExecMode}, a.args...)...).Scan(&c.BuyMany, &c.BuyOften, &c.BuyLapsed); err != nil {
 		return CustomerTabCounts{}, fmt.Errorf("đếm tab khách: %w", err)
 	}
 	return c, nil

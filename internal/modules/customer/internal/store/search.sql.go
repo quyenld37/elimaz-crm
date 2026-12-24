@@ -252,20 +252,14 @@ CROSS JOIN LATERAL (
     WHERE g.id = r.id
       AND g.id = g.root_id
       AND g.deleted_at IS NULL
-      AND ($2::uuid IS NULL
-           OR EXISTS (SELECT 1
-                      FROM customer.customer_tag_links AS l
-                      JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
-                      WHERE l.tag_id = $2::uuid AND m.root_id = g.id))
     LIMIT 1
 ) AS c
 ORDER BY c.last_order_at DESC NULLS LAST, c.id
-LIMIT $3::int
+LIMIT $2::int
 `
 
 type ListSearchRootsParams struct {
 	RootIds []uuid.UUID
-	TagID   pgtype.UUID
 	Lim     int32
 }
 
@@ -283,12 +277,11 @@ type ListSearchRootsRow struct {
 	Birthday        pgtype.Date
 }
 
-// Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. tag_id: chỉ nhóm có nhãn ở
-// bất kỳ hồ sơ nào trong nhóm (như ListRoots). Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
+// Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
 // "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp
 // id = root_id) và lọc id trên index của cả tenant (380 ms trên 1 triệu khách).
 func (q *Queries) ListSearchRoots(ctx context.Context, arg ListSearchRootsParams) ([]ListSearchRootsRow, error) {
-	rows, err := q.db.Query(ctx, listSearchRoots, arg.RootIds, arg.TagID, arg.Lim)
+	rows, err := q.db.Query(ctx, listSearchRoots, arg.RootIds, arg.Lim)
 	if err != nil {
 		return nil, err
 	}

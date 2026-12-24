@@ -400,10 +400,13 @@ func testCustomerPlans(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		nodes, err := testkit.ExplainAsApp(t.Context(), e.s.App, e.tenant, sql, args...)
+		// SeqScanTables thay ExplainAsApp: câu tìm có unnest (Function Scan), ExplainAsApp đòi auto_explain cho nút đó.
+		scanned, _, err := testkit.SeqScanTables(t.Context(), e.s.App, e.tenant, []string{"customers"}, sql, args...)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Run("khách: "+name, func(t *testing.T) { testkit.RequireNoSeqScan(t, nodes) })
+		if len(scanned) != 0 {
+			t.Errorf("khách: %s: kế hoạch quét tuần tự %v", name, scanned)
+		}
 	}
 }
