@@ -431,7 +431,9 @@ func (h *handler) AddOrderNote(ctx context.Context, req *gen.AddOrderNoteRequest
 
 // orderDetailOut là thân getOrder (Task M2-24): orderOut của đơn cộng nhãn, phạm vi sửa, khách, mã, cảnh báo, phiếu trả,
 // lý do hủy, người phụ trách, người tạo (tên từ names), ảnh từng dòng (thumbs theo mã dòng, Task 593).
-func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[uuid.UUID]catalog.Image) *gen.Order {
+func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[uuid.UUID]catalog.Image,
+	now time.Time,
+) *gen.Order {
 	out := orderOut(d.Order)
 	out.CancelledViaCarrier = gen.NewOptBool(d.CancelledViaCarrier)
 	for i := range out.Items {
@@ -446,14 +448,8 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 		CarrierNote: s.CarrierNote, CareBy: s.CareBy, TrafficSource: s.TrafficSource,
 	})
 	c := d.Customer
-	st := gen.CustomerStats{
-		OrderCount: int32(c.Stats.OrderCount), DeliveredCount: int32(c.Stats.DeliveredCount), //nolint:gosec // đếm đơn của một khách
-		ReturnedCount: int32(c.Stats.ReturnedCount), TotalSpent: gen.Money(c.Stats.TotalSpent), //nolint:gosec // như trên
-		ReturnRateBp: int32(c.Stats.ReturnRateBP), //nolint:gosec // phần vạn ≤ 10000
-	}
-	setOptTime(&st.LastOrderAt, c.Stats.LastOrderAt)
 	out.Customer = gen.NewOptOrderCustomer(gen.OrderCustomer{
-		ID: c.ID, RootId: c.RootID, Code: c.Code, FullName: string(c.FullName), Stats: gen.NewOptCustomerStats(st),
+		ID: c.ID, RootId: c.RootID, Code: c.Code, FullName: string(c.FullName), Stats: gen.NewOptCustomerStats(statsOut(c.Stats, now)),
 	})
 	out.CouponCode = nonEmpty(d.CouponCode)
 	out.Warnings = make([]gen.OrderWarning, 0, len(d.Warnings))

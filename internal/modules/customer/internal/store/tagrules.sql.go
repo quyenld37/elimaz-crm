@@ -167,7 +167,8 @@ func (q *Queries) ListTagRules(ctx context.Context) ([]ListTagRulesRow, error) {
 }
 
 const lockRootsAfter = `-- name: LockRootsAfter :many
-SELECT id, tenant_id, order_count, delivered_count, returned_count, total_spent, last_order_at
+SELECT id, tenant_id, order_count, delivered_count, returned_count, total_spent, last_order_at, first_purchase_at,
+       last_purchase_at
 FROM customer.customers
 WHERE id = root_id
   AND deleted_at IS NULL
@@ -183,13 +184,15 @@ type LockRootsAfterParams struct {
 }
 
 type LockRootsAfterRow struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
 }
 
 // Lô gốc của lịch đêm: hồ sơ gốc có id > @after, theo id tăng dần, khóa dòng (ADR-46 nhóm 5); kèm chỉ số.
@@ -210,6 +213,8 @@ func (q *Queries) LockRootsAfter(ctx context.Context, arg LockRootsAfterParams) 
 			&i.ReturnedCount,
 			&i.TotalSpent,
 			&i.LastOrderAt,
+			&i.FirstPurchaseAt,
+			&i.LastPurchaseAt,
 		); err != nil {
 			return nil, err
 		}

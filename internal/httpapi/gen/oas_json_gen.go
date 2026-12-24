@@ -46440,15 +46440,43 @@ func (s *CustomerStats) encodeFields(e *jx.Encoder) {
 		e.FieldStart("returnRateBp")
 		e.Int32(s.ReturnRateBp)
 	}
+	{
+		if s.FirstPurchaseAt.Set {
+			e.FieldStart("firstPurchaseAt")
+			s.FirstPurchaseAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.LastPurchaseAt.Set {
+			e.FieldStart("lastPurchaseAt")
+			s.LastPurchaseAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.CycleDays.Set {
+			e.FieldStart("cycleDays")
+			s.CycleDays.Encode(e)
+		}
+	}
+	{
+		if s.IdleDays.Set {
+			e.FieldStart("idleDays")
+			s.IdleDays.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCustomerStats = [6]string{
+var jsonFieldsNameOfCustomerStats = [10]string{
 	0: "orderCount",
 	1: "deliveredCount",
 	2: "returnedCount",
 	3: "totalSpent",
 	4: "lastOrderAt",
 	5: "returnRateBp",
+	6: "firstPurchaseAt",
+	7: "lastPurchaseAt",
+	8: "cycleDays",
+	9: "idleDays",
 }
 
 // Decode decodes CustomerStats from json.
@@ -46456,7 +46484,7 @@ func (s *CustomerStats) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CustomerStats to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -46528,6 +46556,46 @@ func (s *CustomerStats) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"returnRateBp\"")
 			}
+		case "firstPurchaseAt":
+			if err := func() error {
+				s.FirstPurchaseAt.Reset()
+				if err := s.FirstPurchaseAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"firstPurchaseAt\"")
+			}
+		case "lastPurchaseAt":
+			if err := func() error {
+				s.LastPurchaseAt.Reset()
+				if err := s.LastPurchaseAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lastPurchaseAt\"")
+			}
+		case "cycleDays":
+			if err := func() error {
+				s.CycleDays.Reset()
+				if err := s.CycleDays.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cycleDays\"")
+			}
+		case "idleDays":
+			if err := func() error {
+				s.IdleDays.Reset()
+				if err := s.IdleDays.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"idleDays\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -46537,8 +46605,9 @@ func (s *CustomerStats) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00101111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

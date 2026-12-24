@@ -41,7 +41,8 @@ func MergeCandidates(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]Candidate,
 		}
 		out = append(out, Candidate{
 			RootID: r.RootID, Code: r.Code, FullName: Name(r.FullName), MatchedPhones: phones,
-			Stats: statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt),
+			Stats: statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt).
+				withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt),
 		})
 	}
 	return out, nil
