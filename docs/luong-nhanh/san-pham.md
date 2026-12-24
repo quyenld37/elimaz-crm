@@ -42,7 +42,8 @@ Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, X
 - **Lịch sử sửa:** Ngày tạo, Người tạo, Thao tác, Dữ liệu.
 - **XNK:** ID và ngày, Kho, Kiểu, Sản phẩm, Lô, SL, Đơn vị tính, Giá, Giá vốn, Tiền, Chiết khấu, Tổng tiền, Ghi chú.
 - **Thao tác:** In mã vạch, Sửa, Sửa trên website, Chia thuộc tính, và các mục "Tính lại số…" (không bấm: làm đổi dữ liệu).
-- Bấm mã sản phẩm ở danh sách → màn Sản phẩm xuất nhập kho, lọc sẵn sản phẩm đó.
+- Bấm mã sản phẩm ở danh sách → màn Sản phẩm xuất nhập kho, lọc sẵn sản phẩm đó (xem lại 24/12: đúng; bấm Tên thì mở popup chi tiết).
+- % lãi = (Giá bán − Giá vốn) / Giá bán, hiện 2 số lẻ (xem 24/12: bán 379.000, Giá nhập và Giá vốn cùng 110.000, ghi "Lãi: 70,98%"; chưa gặp ca Giá nhập khác Giá vốn).
 
 ## Các màn khác trong menu Sản phẩm
 
