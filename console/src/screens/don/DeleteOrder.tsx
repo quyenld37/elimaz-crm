@@ -12,8 +12,6 @@ import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { OrderBrief } from "./OrderBrief";
 import { deleteOrder } from "./pendingApi";
 
-// Mã lỗi này chưa có trong openapi.yaml (máy chủ làm ở plan máy chủ), nên câu chữ để ở đây thay vì bảng lỗi chung.
-const TEXT_NOT_DELETABLE = "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn";
 const notDeletable = (e: unknown) => e instanceof ApiError && e.code === "order_not_deletable";
 
 export function DeleteOrder({ o, onDone, onClose }: { o: Order; onDone: () => void; onClose: () => void }) {
@@ -22,7 +20,7 @@ export function DeleteOrder({ o, onDone, onClose }: { o: Order; onDone: () => vo
   const submit = async () => {
     const r = await write.run({ id: o.id, version: o.version ?? 0 });
     if (!r.ok) {
-      failToast(`Chưa xóa được đơn ${o.code}`, notDeletable(r.error) ? TEXT_NOT_DELETABLE : r.error);
+      failToast(`Chưa xóa được đơn ${o.code}`, r.error);
       // Đơn đã sang trạng thái không xóa được: đọc lại để menu và nhãn đúng.
       if (notDeletable(r.error)) reloadOrder(qc, o.id);
       return;
@@ -42,9 +40,7 @@ export function DeleteOrder({ o, onDone, onClose }: { o: Order; onDone: () => vo
     >
       <PopupBody>
         <OrderBrief o={o} />
-        {write.error !== null && (
-          <PopupError>{notDeletable(write.error) ? TEXT_NOT_DELETABLE : write.message}</PopupError>
-        )}
+        {write.error !== null && <PopupError>{write.message}</PopupError>}
       </PopupBody>
       <PopupFooter
         confirm="Xóa"
