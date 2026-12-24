@@ -1114,6 +1114,23 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
           relabel(r, "awaiting_pickup");
         }
         return ok(s, 202);
+      case "events": {
+        // Chỉ chặng của vận đơn này: đơn gửi lại lần hai không lẫn chặng của vận đơn cũ.
+        const all = r.timeline
+          .filter((t) => t.kind === "shipment" && obj(t.summary).shipmentCode === s.code)
+          .map((t) => ({
+            id: t.refId,
+            occurredAt: t.at,
+            recordedAt: t.at,
+            source: t.actorType === "carrier" ? "carrier_webhook" : "staff",
+            rawStatus: obj(t.summary).status,
+            status: obj(t.summary).status,
+            applied: true,
+          }));
+        const at = Number(q.get("cursor") ?? "0");
+        const end = at + Number(q.get("limit") ?? "50");
+        return ok({ items: all.slice(at, end), ...(end < all.length ? { nextCursor: String(end) } : {}) });
+      }
       case "return-request":
         return ok(Object.assign(s, { returnMessage: "to_message", returnReason: body.reason }));
       case "return-request/messaged":

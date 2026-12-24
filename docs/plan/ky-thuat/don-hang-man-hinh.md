@@ -284,8 +284,8 @@ export function journeySteps(events: readonly ShipmentEvent[]): JourneyStep[];
 - Đang tải `LoadingLines`; 0 chặng → "Hãng chưa cập nhật hành trình"; lỗi → `ErrorBlock` có Thử lại.
 - `fakeDon.ts`: thêm `GET /shipments/{id}/events`, trả chặng của **vận đơn đó** (dựng từ `shipSteps`), có `nextCursor`.
 
-- [ ] **Bước 1:** làm. **Bước 2:** kiểm chung. Xem tay ở 1512 và 375: đơn chưa gửi (không có link), đơn Đang chuyển nhiều chặng, đơn Đã hoàn, đơn gửi lại hãng lần hai (chỉ chặng của vận đơn hiện tại), đơn 0 chặng.
-- [ ] **Bước 3: commit** "Đơn hàng: lịch trình dạng đường kẻ, popup hành trình đơn".
+- [x] **Bước 1:** làm. **Bước 2:** kiểm chung. Xem tay ở 1512 và 375: đơn chưa gửi (không có link), đơn Đang chuyển nhiều chặng, đơn Đã hoàn, đơn gửi lại hãng lần hai (chỉ chặng của vận đơn hiện tại), đơn 0 chặng.
+- [x] **Bước 3: commit** "Đơn hàng: lịch trình dạng đường kẻ, popup hành trình đơn".
 
 ---
 

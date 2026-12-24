@@ -1,5 +1,5 @@
 // Lịch trình của đơn như Nhanh: mỗi mục của máy chủ → người thao tác, hành động, trạng thái trước → sau.
-import type { TimelineItem } from "../../api";
+import type { ShipmentEvent, TimelineItem } from "../../api";
 import { formatMoney } from "../../shared/khung";
 import { ignoredText, STATUS_TEXT as SHIP_TEXT } from "../shipping/shipmentRules";
 import {
@@ -99,4 +99,21 @@ export function historyRows(items: readonly TimelineItem[]): HistoryRow[] {
     out.push({ item: t, who: t.actor?.name ?? (t.actorType === "carrier" ? "HVC" : "Hệ thống"), ...said });
   }
   return out.reverse();
+}
+
+export interface JourneyStep {
+  key: string;
+  at: string;
+  text: string;
+}
+
+/** Các chặng hãng báo của một vận đơn, mới nhất trước; bỏ tin có ignoredReason và tin không có status. */
+export function journeySteps(events: readonly ShipmentEvent[]): JourneyStep[] {
+  return events
+    .flatMap((e) =>
+      e.status === undefined || e.ignoredReason !== undefined
+        ? []
+        : [{ key: e.id ?? `${e.occurredAt}-${e.status}`, at: e.occurredAt, text: SHIP_TEXT[e.status] }],
+    )
+    .sort((x, y) => y.at.localeCompare(x.at));
 }

@@ -10,7 +10,6 @@ import { addOrderNote, type Order, type OrderItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -53,8 +52,10 @@ import { OrderShipment } from "./OrderShipment";
 import { PackTab } from "./PackTab";
 import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
-import { historyRows, type HistoryRow } from "./timelineRules";
+import { historyRows } from "./timelineRules";
+import { Journey } from "./Journey";
 import { returnLinkOf } from "./returnRules";
+import { Steps } from "./Steps";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
@@ -453,7 +454,7 @@ function Info({
             </p>
           )}
         </Owner>
-        <History o={o} canNote={can("order.update")} narrow />
+        <History o={o} canNote={can("order.update")} />
       </div>
     </div>
   );
@@ -703,16 +704,9 @@ function Owner({
 // Ghi chú đang gõ dở của từng đơn, giữ trong bộ nhớ tab để đóng nhầm hay sang đơn khác không mất.
 const drafts = new Map<string, string>();
 
-function History({
-  o,
-  canNote,
-  narrow = false,
-}: {
-  o: Order;
-  canNote: boolean;
-  /** Hai cột ở cột phải của tab Thông tin. */
-  narrow?: boolean;
-}) {
+function History({ o, canNote }: { o: Order; canNote: boolean }) {
+  const [journey, setJourney] = useState(false);
+  const shipmentId = o.currentShipmentId;
   const qc = useQueryClient();
   const [text, setText] = useState(() => drafts.get(o.id) ?? "");
   const timeline = useTimeline(o.id);
@@ -736,7 +730,23 @@ function History({
   };
   const list = historyRows(timeline.data?.items ?? []);
   return (
-    <Section title="Lịch trình" className="flex flex-col gap-4">
+    <Section
+      title="Lịch trình"
+      className="flex flex-col gap-4"
+      aside={
+        shipmentId !== undefined && (
+          <Button
+            variant="link"
+            className="h-auto p-0"
+            onClick={() => {
+              setJourney(true);
+            }}
+          >
+            Xem hành trình đơn
+          </Button>
+        )
+      }
+    >
       {canNote && (
         <div className="flex flex-col gap-2">
           <Textarea
@@ -766,46 +776,33 @@ function History({
       ) : list.length === 0 ? (
         <p className="text-muted-foreground">Chưa có hoạt động.</p>
       ) : (
-        <HistoryTable list={list} narrow={narrow} />
+        <Steps
+          items={list.map((r) => ({
+            key: `${r.item.kind}-${r.item.refId}-${r.item.at}`,
+            title: r.action,
+            meta: `${r.who} · ${formatDateTime(r.item.at)}`,
+            ...(r.change === null && r.detail === null
+              ? {}
+              : {
+                  body: (
+                    <>
+                      {r.change}
+                      {r.detail !== null && <span className="block text-xs text-foreground-mid">{r.detail}</span>}
+                    </>
+                  ),
+                }),
+          }))}
+        />
+      )}
+      {journey && shipmentId !== undefined && (
+        <Journey
+          o={o}
+          shipmentId={shipmentId}
+          onClose={() => {
+            setJourney(false);
+          }}
+        />
       )}
     </Section>
-  );
-}
-
-/** Cả lịch trình như Nhanh: Người thao tác + giờ, Hành động, Trạng thái trước → sau. */
-function HistoryTable({ list, narrow }: { list: readonly HistoryRow[]; narrow: boolean }) {
-  const phone = useIsMobile();
-  const small = narrow || phone;
-  const change = (r: HistoryRow) => (
-    <>
-      {r.change !== null && <div className="break-words">{r.change}</div>}
-      {r.detail !== null && <div className="text-xs break-words text-foreground-mid">{r.detail}</div>}
-    </>
-  );
-  return (
-    <Table className="table-fixed">
-      <TableHeader>
-        <TableRow className="bg-muted hover:bg-muted">
-          <TableHead className={small ? "w-2/5" : "w-56"}>Người thao tác</TableHead>
-          <TableHead className={small ? undefined : "w-64"}>Hành động</TableHead>
-          {!small && <TableHead>Trạng thái</TableHead>}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {list.map((r) => (
-          <TableRow key={`${r.item.kind}-${r.item.refId}-${r.item.at}`} className="hover:bg-transparent">
-            <TableCell className="py-2.5 align-top whitespace-normal">
-              <div className="break-words">{r.who}</div>
-              <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(r.item.at)}</div>
-            </TableCell>
-            <TableCell className="py-2.5 align-top whitespace-normal">
-              <div className="font-semibold">{r.action}</div>
-              {small && change(r)}
-            </TableCell>
-            {!small && <TableCell className="py-2.5 align-top whitespace-normal">{change(r)}</TableCell>}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }
