@@ -16,7 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/xlsx"
 )
 
-const catalogImporter = "nhap@elimaz.test" // tenant A, có catalog.import
+const catalogImporter = "nhap@elimaz.test" // tenant A, có catalog.import, catalog.cost.read
 
 // createCatalogImport → 202 validating, một lệnh catalog.import.validate, gửi lại cùng khóa → cùng bản nhập;
 // getCatalogImport trả {status, summary, errors}; tệp sai mục đích → 409 file_not_ready; tệp của tenant B → 404;
@@ -24,7 +24,7 @@ const catalogImporter = "nhap@elimaz.test" // tenant A, có catalog.import
 func TestCatalogAPI_Imports(t *testing.T) {
 	t.Parallel()
 	e := newCatalogAPIEnv(t)
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, catalogImporter, "active"), []string{"catalog.import"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, catalogImporter, "active"), []string{"catalog.import", "catalog.cost.read"}, "all", "")
 	var fileID, image, foreign uuid.UUID
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		fileID = filestest.Uploaded(t, tx, e.tenant, "catalog_import")
@@ -123,7 +123,7 @@ func (e *catalogAPIEnv) readyImport(status string) (uuid.UUID, int64) {
 func TestCatalogAPI_ImportApply(t *testing.T) {
 	t.Parallel()
 	e := newCatalogAPIEnv(t)
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, catalogImporter, "active"), []string{"catalog.import"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, catalogImporter, "active"), []string{"catalog.import", "catalog.cost.read"}, "all", "")
 	id, version := e.readyImport("ready")
 	path := "/api/v1/catalog/imports/" + id.String() + "/apply"
 	body := fmt.Sprintf(`{"version":%d}`, version)
@@ -173,5 +173,40 @@ func TestCatalogAPI_ImportApply(t *testing.T) {
 		if rec.Code != c.code || errCode(t, rec) != c.err {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
 		}
+	}
+}
+
+// Người có catalog.import mà thiếu catalog.cost.read (SP-2): tải tệp lên hay áp bản nhập đều 403, không bản nhập nào
+// được tạo hay đổi trạng thái; người đủ hai quyền thì áp được.
+func TestCatalogAPI_ImportNeedsCostRead(t *testing.T) {
+	t.Parallel()
+	e := newCatalogAPIEnv(t)
+	const who = "nhap-thieu-gia@elimaz.test"
+	user := e.staff.User(t, e.tenant, who, "active")
+	e.staff.Grant(t, e.tenant, user, []string{"catalog.import"}, "all", "")
+	id, version := e.readyImport("ready")
+	var file uuid.UUID
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		file = filestest.Uploaded(t, tx, e.tenant, "catalog_import")
+		return nil
+	})
+	apply, applyBody := "/api/v1/catalog/imports/"+id.String()+"/apply", fmt.Sprintf(`{"version":%d}`, version)
+	for _, r := range []struct{ key, path, body string }{
+		{"thieu-tao", "/api/v1/catalog/imports", `{"fileId":"` + file.String() + `"}`},
+		{"thieu-ap", apply, applyBody},
+	} {
+		if rec := e.do(http.MethodPost, r.path, who, r.key, r.body); rec.Code != http.StatusForbidden || errCode(t, rec) != "forbidden" {
+			t.Errorf("%s: mong 403 forbidden, có %d %s", r.path, rec.Code, rec.Body)
+		}
+	}
+	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM catalog.imports"); n != 1 {
+		t.Errorf("có %d bản nhập, mong chỉ bản dựng sẵn", n)
+	}
+	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM catalog.imports WHERE id = $1 AND status = 'ready' AND version = $2", id, version); n != 1 {
+		t.Error("bản nhập dựng sẵn đã bị đổi")
+	}
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, catalogImporter, "active"), []string{"catalog.import", "catalog.cost.read"}, "all", "")
+	if rec := e.do(http.MethodPost, apply, catalogImporter, "du-quyen", applyBody); rec.Code != http.StatusAccepted {
+		t.Errorf("đủ hai quyền: mong 202, có %d %s", rec.Code, rec.Body)
 	}
 }

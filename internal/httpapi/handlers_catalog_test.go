@@ -21,6 +21,7 @@ const (
 	catalogManager = "ql@elimaz.test"
 	catalogViewer  = "xem@elimaz.test"
 	catalogOtherB  = "b@elimaz.test"
+	catalogNoCost  = "khonggia@elimaz.test" // sửa được sản phẩm, không xem được giá nhập, giá vốn (SP-2)
 )
 
 type catalogAPIEnv struct {
@@ -44,11 +45,13 @@ func newCatalogAPIEnv(t *testing.T) *catalogAPIEnv {
 		})
 	}
 	m := e.staff.User(t, e.tenant, catalogManager, "active")
-	e.staff.Grant(t, e.tenant, m, []string{"catalog.manage", "catalog.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, m, []string{"catalog.manage", "catalog.read", "catalog.cost.read"}, "all", "")
+	nc := e.staff.User(t, e.tenant, catalogNoCost, "active")
+	e.staff.Grant(t, e.tenant, nc, []string{"catalog.manage", "catalog.read"}, "all", "")
 	v := e.staff.User(t, e.tenant, catalogViewer, "active")
 	e.staff.Grant(t, e.tenant, v, []string{"catalog.read"}, "all", "")
 	ub := e.staff.User(t, b, catalogOtherB, "active")
-	e.staff.Grant(t, b, ub, []string{"catalog.manage", "catalog.read"}, "all", "")
+	e.staff.Grant(t, b, ub, []string{"catalog.manage", "catalog.read", "catalog.cost.read"}, "all", "")
 	e.srv = testServer(t, e.staff, e.keys, 0)
 	return e
 }

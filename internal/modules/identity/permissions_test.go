@@ -88,7 +88,8 @@ func TestPermissionsList(t *testing.T) {
 		"identity.users.manage": identity.ScopeShop, "conversation.read": identity.ScopeByTarget,
 		// M1 (kế hoạch Task M1-26).
 		"catalog.read": identity.ScopeNone, "catalog.manage": identity.ScopeNone, "catalog.import": identity.ScopeNone,
-		"order.create": identity.ScopeNone, "order.read": identity.ScopeNone, "files.upload": identity.ScopeNone,
+		"catalog.cost.read": identity.ScopeNone, // SP-2
+		"order.create":      identity.ScopeNone, "order.read": identity.ScopeNone, "files.upload": identity.ScopeNone,
 		"platform.files.manage": identity.ScopeShop, "inventory.suppliers.manage": identity.ScopeNone,
 		"identity.roles.manage": identity.ScopeShop,
 		"inventory.read":        identity.ScopeByTarget, "inventory.documents.create": identity.ScopeByTarget,

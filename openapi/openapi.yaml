@@ -1136,6 +1136,7 @@ paths:
       operationId: createCatalogImport
       summary: Tạo bản nhập sản phẩm từ tệp Excel đã tải lên (mục đích catalog_import); kiểm chạy nền
       description: >-
+        Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
         Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate); đọc kết quả bằng
         getCatalogImport. Tệp không có, của shop khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409
         file_not_ready. Bước áp dụng ở applyCatalogImport.
@@ -1197,6 +1198,7 @@ paths:
       operationId: applyCatalogImport
       summary: Áp bản nhập ready (ghi tất cả hoặc không); việc chạy nền
       description: >-
+        Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
         Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc catalog.import.apply. Việc khóa và kiểm lại
         plan với dữ liệu hiện tại rồi ghi mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu
         đổi từ lúc kiểm (SKU vừa bị mẫu khác lấy…) → failed với lỗi từng dòng, không ghi gì; tệp cùng nội dung vừa được
@@ -13792,6 +13794,7 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
     CreateProductRequest:
       type: object
       required: [code, name, variants]
@@ -13893,6 +13896,7 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
     UpdateVariantRequest:
       type: object
       required: [version]
@@ -13918,7 +13922,7 @@ components:
           minimum: 0
           maximum: 9007199254740991
           nullable: true
-          description: Giá nhập; null bỏ giá nhập
+          description: Giá nhập; null bỏ giá nhập; vắng mặt thì giữ nguyên. Gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
         status:
           $ref: "#/components/schemas/VariantStatus"
         weightGrams:
@@ -13950,6 +13954,12 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập, gõ tay. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read (SP-2)
+        avgCost:
+          $ref: "#/components/schemas/Money"
+          description: >-
+            Giá vốn bình quân theo phiếu nhập kho. Vắng mặt khi chưa nhập kho lần nào có giá, hoặc khi người gọi thiếu
+            quyền catalog.cost.read (SP-2)
         status:
           $ref: "#/components/schemas/VariantStatus"
         version:
