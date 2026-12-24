@@ -76,6 +76,17 @@ func newPropWorld(t *testing.T, e setEnv, n int) propWorld {
 	return w
 }
 
+// checkPropWorlds chạy fn bằng rapid trên một database, mỗi lượt một propWorld mới.
+func checkPropWorlds(t *testing.T, fn func(rt *rapid.T, e setEnv, w propWorld)) {
+	t.Helper()
+	e := newSetEnv(t)
+	n := 0
+	rapid.Check(t, func(rt *rapid.T) {
+		n++
+		fn(rt, e, newPropWorld(t, e, n))
+	})
+}
+
 // history sinh lịch sử của đơn i theo một diễn biến hợp lệ, bắt đầu sát biên ngày hay bất kỳ, và ghi mô hình.
 func (w propWorld) history(rt *rapid.T, i int, po *propOrder) []reportseed.Step {
 	start := w.day0.Add(time.Duration(rapid.IntRange(-24*60, 4*24*60).Draw(rt, fmt.Sprintf("min%d", i))) * time.Minute)
@@ -190,11 +201,7 @@ func (w propWorld) query(rt *rapid.T) (DataScope, OrderFilter, Dimension) {
 // (4) không đơn nào nằm ở hai dòng của cùng một cột, hợp các dòng = danh sách của dòng tổng.
 func TestOrdersProperty(t *testing.T) {
 	t.Parallel()
-	e := newSetEnv(t)
-	n := 0
-	rapid.Check(t, func(rt *rapid.T) {
-		n++
-		w := newPropWorld(t, e, n)
+	checkPropWorlds(t, func(rt *rapid.T, e setEnv, w propWorld) {
 		count := rapid.IntRange(0, 60).Draw(rt, "orders")
 		orders := make([]*propOrder, 0, count)
 		for i := range count {

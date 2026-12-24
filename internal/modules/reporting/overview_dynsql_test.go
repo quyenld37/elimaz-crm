@@ -14,7 +14,6 @@ import (
 
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
-	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
@@ -180,11 +179,7 @@ func TestOverview_Previous(t *testing.T) {
 // cách đếm độc lập bằng Go trên dữ liệu đã sinh (mọi trạng thái, kể cả nháp; bỏ đơn đổi hàng).
 func TestOverview_DaysSumToTotal(t *testing.T) {
 	t.Parallel()
-	e := newSetEnv(t)
-	n := 0
-	rapid.Check(t, func(rt *rapid.T) {
-		n++
-		w := newPropWorld(t, e, n)
+	checkPropWorlds(t, func(rt *rapid.T, e setEnv, w propWorld) {
 		orders := make([]*propOrder, 0, 12)
 		for i := range rapid.IntRange(0, 12).Draw(rt, "orders") {
 			o := w.order(rt, i)
@@ -315,13 +310,6 @@ func TestOverview_ExplainNoSeqScan(t *testing.T) {
 	} {
 		b := &sqlBuilder{}
 		q, err := overviewSQL(c.s, c.p, b)
-		if err != nil {
-			t.Fatal(err)
-		}
-		nodes, err := testkit.ExplainAsApp(t.Context(), report, e.tenant, q, b.args...)
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		testkit.RequireNoSeqScan(t, nodes)
+		explainNoSeqScanOn(t, report, e.tenant, c.name, q, err, b.args)
 	}
 }

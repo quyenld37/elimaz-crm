@@ -12,7 +12,6 @@ import (
 
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
-	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
@@ -298,14 +297,7 @@ func TestDashboard_ExplainNoSeqScan(t *testing.T) {
 		} {
 			b := &sqlBuilder{}
 			q, err := build(s, period, b)
-			if err != nil {
-				t.Fatal(err)
-			}
-			nodes, err := testkit.ExplainAsApp(t.Context(), report, e.tenant, q, b.args...)
-			if err != nil {
-				t.Fatalf("%s: %v", name, err)
-			}
-			testkit.RequireNoSeqScan(t, nodes)
+			explainNoSeqScanOn(t, report, e.tenant, name, q, err, b.args)
 		}
 	}
 }

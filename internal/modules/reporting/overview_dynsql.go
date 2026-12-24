@@ -40,22 +40,10 @@ ORDER BY 1, 2`, nil
 
 // overviewRows chạy câu của Tổng quan.
 func overviewRows(ctx context.Context, tx pgx.Tx, s DataScope, p OverviewParams) ([]overviewRow, error) {
-	b := &sqlBuilder{}
-	q, err := overviewSQL(s, p, b)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, q, b.args...)
-	if err != nil {
-		return nil, fmt.Errorf("đọc tổng quan theo kênh: %w", err)
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (overviewRow, error) {
+	build := func(s DataScope, _ Period, b *sqlBuilder) (string, error) { return overviewSQL(s, p, b) }
+	return dashboardQuery(ctx, tx, s, p.Period, build, "tổng quan theo kênh", func(r pgx.CollectableRow) (overviewRow, error) {
 		var x overviewRow
 		err := r.Scan(&x.Day, &x.Channel, &x.Trio.Revenue, &x.Trio.Orders, &x.Trio.Items)
-		return x, err //nolint:wrapcheck // CollectRows trả lỗi, bên ngoài bọc
+		return x, err //nolint:wrapcheck // dashboardQuery bọc
 	})
-	if err != nil {
-		return nil, fmt.Errorf("đọc dòng tổng quan theo kênh: %w", err)
-	}
-	return out, nil
 }

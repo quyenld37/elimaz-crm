@@ -8,8 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
-	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
@@ -17,9 +15,7 @@ import (
 // from sau to → 400 bad_date; 367 ngày → 400 range_too_long; mã kho sai → 400 bad_params; thiếu quyền → 403.
 func TestReportsAPI_Overview(t *testing.T) {
 	t.Parallel()
-	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
-	tenant := staff.Tenant(t, "A")
-	seed := reportseed.New(t, staff.Owner, tenant)
+	staff, keys, tenant, seed := newReportSeed(t)
 	page := seed.Page("P1")
 	v := seed.Variant(seed.Own(), "Áo A", "AOA-S")
 	at := time.Date(2026, 11, 17, 3, 0, 0, 0, time.UTC)
