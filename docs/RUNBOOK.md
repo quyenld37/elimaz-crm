@@ -401,6 +401,22 @@ Lệnh làm đúng hai bước của consumer `customer_stats` trong một trans
 `lead` có đơn sang `customer`), rồi áp quy tắc nhãn; chạy lại bao nhiêu lần cũng cho cùng số. Mã thoát 0 xong; 1 khi
 khách không có ở tenant nào hay database lỗi (chạy lại); 2 khi thiếu mã hay mã sai dạng.
 
+**Ngày mua của khách cũ (KH-1, migration 0809).** Migration chỉ thêm hai cột `first_purchase_at`, `last_purchase_at`
+(rỗng). Sau khi triển khai bản có 0809, chạy một lần để khách cũ có ngày mua:
+
+```sh
+docker compose -f /srv/crm/compose.prod.yml --env-file /srv/crm/crm.env exec -T crm-worker \
+  /crm recompute-all-customer-stats
+# đã tính lại <số> khách
+```
+
+Lệnh duyệt mọi khách gốc của mọi tenant, mỗi khách một transaction: tính lại chỉ số từ đơn, phiếu rồi áp quy tắc nhãn
+(như `recompute-customer-stats`, gồm cả khách đã xóa mềm: cũng được gắn, gỡ nhãn theo quy tắc). Không tăng `version`
+khách, trừ một ngoại lệ: gốc còn `lead` mà nhóm đã có đơn thì được đổi sang `customer`, có tăng `version` và ghi audit.
+Không gửi báo hiệu màn. Lệnh này chưa chạy tay (máy dev không chạy database); bằng chứng là `TestBackfillPurchaseDates`
+trên CI. Mã thoát 0 xong; 1 khi database lỗi: khách đã xong giữ nguyên, chạy lại cả lệnh. Đường lui: lệnh chỉ ghi lại số suy ra từ đơn, phiếu nên không có gì phải
+hoàn; hai cột mới không ảnh hưởng bản cũ, lùi bản ứng dụng được mà không cần lùi migration.
+
 **Pha thu hẹp sau khi bản M2 chạy ổn trên staging (Q30).** Lớp bọc M1 `customer.Create(ctx, tx, fullName)` (gọi
 `CreateCustomer` với nguồn `staff`, người làm `system`) còn để giữ chữ ký M1; khi `grep -rn "customer.Create(" internal
 cmd` không còn chỗ gọi ngoài test thì xóa trong một task thu hẹp (cùng test của nó). Mã đơn và mã phiếu trả dùng

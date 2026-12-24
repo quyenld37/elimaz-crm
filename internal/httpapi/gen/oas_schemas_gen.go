@@ -20598,6 +20598,15 @@ type CustomerStats struct {
 	LastOrderAt    OptDateTime `json:"lastOrderAt"`
 	// Tỷ lệ hoàn theo phần vạn = hoàn × 10000 / (giao xong + hoàn).
 	ReturnRateBp int32 `json:"returnRateBp"`
+	// Ngày mua đầu (lúc đơn sang Thành công); trống khi chưa mua.
+	FirstPurchaseAt OptDateTime `json:"firstPurchaseAt"`
+	// Ngày mua cuối; trống khi chưa mua.
+	LastPurchaseAt OptDateTime `json:"lastPurchaseAt"`
+	// Chu kỳ mua (ngày) = (ngày mua cuối − ngày mua đầu) / (số lần mua − 1); trống khi
+	// mua dưới 2 lần.
+	CycleDays OptFloat64 `json:"cycleDays"`
+	// Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua.
+	IdleDays OptInt32 `json:"idleDays"`
 }
 
 // GetOrderCount returns the value of OrderCount.
@@ -20630,6 +20639,26 @@ func (s *CustomerStats) GetReturnRateBp() int32 {
 	return s.ReturnRateBp
 }
 
+// GetFirstPurchaseAt returns the value of FirstPurchaseAt.
+func (s *CustomerStats) GetFirstPurchaseAt() OptDateTime {
+	return s.FirstPurchaseAt
+}
+
+// GetLastPurchaseAt returns the value of LastPurchaseAt.
+func (s *CustomerStats) GetLastPurchaseAt() OptDateTime {
+	return s.LastPurchaseAt
+}
+
+// GetCycleDays returns the value of CycleDays.
+func (s *CustomerStats) GetCycleDays() OptFloat64 {
+	return s.CycleDays
+}
+
+// GetIdleDays returns the value of IdleDays.
+func (s *CustomerStats) GetIdleDays() OptInt32 {
+	return s.IdleDays
+}
+
 // SetOrderCount sets the value of OrderCount.
 func (s *CustomerStats) SetOrderCount(val int32) {
 	s.OrderCount = val
@@ -20658,6 +20687,26 @@ func (s *CustomerStats) SetLastOrderAt(val OptDateTime) {
 // SetReturnRateBp sets the value of ReturnRateBp.
 func (s *CustomerStats) SetReturnRateBp(val int32) {
 	s.ReturnRateBp = val
+}
+
+// SetFirstPurchaseAt sets the value of FirstPurchaseAt.
+func (s *CustomerStats) SetFirstPurchaseAt(val OptDateTime) {
+	s.FirstPurchaseAt = val
+}
+
+// SetLastPurchaseAt sets the value of LastPurchaseAt.
+func (s *CustomerStats) SetLastPurchaseAt(val OptDateTime) {
+	s.LastPurchaseAt = val
+}
+
+// SetCycleDays sets the value of CycleDays.
+func (s *CustomerStats) SetCycleDays(val OptFloat64) {
+	s.CycleDays = val
+}
+
+// SetIdleDays sets the value of IdleDays.
+func (s *CustomerStats) SetIdleDays(val OptInt32) {
+	s.IdleDays = val
 }
 
 // Ref: #/components/schemas/CustomerTag
@@ -59518,7 +59567,9 @@ type StocktakeLine struct {
 	// On_hand − in_transit lúc ghi số đếm.
 	ExpectedOnShelf int32 `json:"expectedOnShelf"`
 	Counted         int32 `json:"counted"`
-	// Counted − expectedOnShelf; cộng vào tồn khi áp dụng.
+	// Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ
+	// phần phiên kiểm khác đã bù trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số
+	// đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
 	Delta     int32     `json:"delta"`
 	CountedAt time.Time `json:"countedAt"`
 	Version   int64     `json:"version"`
@@ -59793,7 +59844,7 @@ type StocktakeSummary struct {
 	StartedBy   OptActor        `json:"startedBy"`
 	// Số mã đã đếm (dòng đếm của phiên).
 	LinesCounted int32 `json:"linesCounted"`
-	// Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf).
+	// Tổng chênh (cái), cộng có dấu delta của các dòng.
 	UnitsDelta int32 `json:"unitsDelta"`
 	// Số mã có chênh khác 0.
 	LinesDiff int32 `json:"linesDiff"`

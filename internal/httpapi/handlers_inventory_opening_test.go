@@ -100,6 +100,7 @@ func TestOpeningAPI_Refused(t *testing.T) {
 	v := e.variant(e.w1, 0)
 	expect(t, "kho có hàng", e.createOpening(openAll, e.w2, "o1"), http.StatusConflict, "warehouse_not_empty")
 	o := mustOK(t, "mở w1", e.createOpening(openAll, e.w1, "o2"), http.StatusCreated)
+	expect(t, "phiên thường khi đang mở sổ", e.startStk(stkApply, e.w1, "s1"), http.StatusConflict, "stocktake_open")
 	id := o["stocktakeId"].(string) //nolint:forcetypeassert // test
 	mustOK(t, "đếm", e.countStk(openAll, id, v, `{"counted":1}`, "c1"), http.StatusOK)
 	g := mustOK(t, "getStocktake", e.do(http.MethodGet, "/api/v1/inventory/stocktakes/"+id, stkApply, "", ""), http.StatusOK)

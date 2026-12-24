@@ -17,31 +17,33 @@ const getCustomerBase = `-- name: GetCustomerBase :one
 
 SELECT id, root_id, code, full_name, name_search, lifecycle, birthday, level_id, order_count, delivered_count,
        returned_count, total_spent, last_order_at, stats_updated_at, created_by, created_at, updated_at, version,
-       deleted_at
+       deleted_at, first_purchase_at, last_purchase_at
 FROM customer.customers
 WHERE id = $1
 `
 
 type GetCustomerBaseRow struct {
-	ID             uuid.UUID
-	RootID         uuid.UUID
-	Code           string
-	FullName       string
-	NameSearch     string
-	Lifecycle      string
-	Birthday       pgtype.Date
-	LevelID        pgtype.UUID
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
-	StatsUpdatedAt pgtype.Timestamptz
-	CreatedBy      pgtype.UUID
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	Version        int64
-	DeletedAt      pgtype.Timestamptz
+	ID              uuid.UUID
+	RootID          uuid.UUID
+	Code            string
+	FullName        string
+	NameSearch      string
+	Lifecycle       string
+	Birthday        pgtype.Date
+	LevelID         pgtype.UUID
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	StatsUpdatedAt  pgtype.Timestamptz
+	CreatedBy       pgtype.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Version         int64
+	DeletedAt       pgtype.Timestamptz
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
 }
 
 // Hồ sơ khách M2 (kế hoạch M2, Task M2-03; 05 mục 1): câu đọc nền theo id, cho Get của Task M2-09. Chạy trong
@@ -69,6 +71,8 @@ func (q *Queries) GetCustomerBase(ctx context.Context, id uuid.UUID) (GetCustome
 		&i.UpdatedAt,
 		&i.Version,
 		&i.DeletedAt,
+		&i.FirstPurchaseAt,
+		&i.LastPurchaseAt,
 	)
 	return i, err
 }

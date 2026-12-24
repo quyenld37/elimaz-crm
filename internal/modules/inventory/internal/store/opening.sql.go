@@ -158,8 +158,8 @@ SELECT status FROM inventory.warehouses WHERE id = $1 FOR NO KEY UPDATE
 
 // Kiểm kho mở sổ (kế hoạch M7, Task 262 = M7-17). Chạy trong tenancy.WithTenant: RLS giới hạn trong tenant. Thứ tự
 // khóa (ADR-46 nhóm 11): warehouses (chỉ lúc mở phiên) → stocktakes → stocktake_lines → stock_balances.
-// Hai lần mở phiên mở sổ cùng kho chạy lần lượt (kiểm phiên đã có rồi mới mở). FOR NO KEY UPDATE không chặn khóa
-// ngoại (FOR KEY SHARE) của các bảng trỏ tới kho.
+// Mọi lần mở phiên (mở sổ, kiểm thường) cùng kho chạy lần lượt: kiểm phiên đã có rồi mới mở. FOR NO KEY UPDATE không
+// chặn khóa ngoại (FOR KEY SHARE) của các bảng trỏ tới kho.
 func (q *Queries) LockWarehouseForOpening(ctx context.Context, id uuid.UUID) (string, error) {
 	row := q.db.QueryRow(ctx, lockWarehouseForOpening, id)
 	var status string

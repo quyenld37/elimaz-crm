@@ -271,7 +271,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn: %w", err)
 	}
-	return orderDetailOut(d, names, thumbs), nil
+	return orderDetailOut(d, names, thumbs, h.now()), nil
 }
 
 // orderOut là thân đơn (createOrder, xác nhận…): trường M1 và trường M2 đọc được từ order.Order (Task M2-16); getOrder

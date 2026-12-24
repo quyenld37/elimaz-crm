@@ -837,7 +837,7 @@ export const getShipment = <ThrowOnError extends boolean = false>(options: Optio
 export const listStocktakes = <ThrowOnError extends boolean = false>(options?: Options<ListStocktakesData, ThrowOnError>): RequestResult<ListStocktakesResponses, ListStocktakesErrors, ThrowOnError> => (options?.client ?? client).get<ListStocktakesResponses, ListStocktakesErrors, ThrowOnError>({ url: '/api/v1/inventory/stocktakes', ...options });
 
 /**
- * Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng → invalid_input)
+ * Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input)
  */
 export const startStocktake = <ThrowOnError extends boolean = false>(options: Options<StartStocktakeData, ThrowOnError>): RequestResult<StartStocktakeResponses, StartStocktakeErrors, ThrowOnError> => (options.client ?? client).post<StartStocktakeResponses, StartStocktakeErrors, ThrowOnError>({
     url: '/api/v1/inventory/stocktakes',
@@ -3832,10 +3832,11 @@ export const postOpeningStocktake = <ThrowOnError extends boolean = false>(optio
 export const checkOpeningStocktake = <ThrowOnError extends boolean = false>(options: Options<CheckOpeningStocktakeData, ThrowOnError>): RequestResult<CheckOpeningStocktakeResponses, CheckOpeningStocktakeErrors, ThrowOnError> => (options.client ?? client).get<CheckOpeningStocktakeResponses, CheckOpeningStocktakeErrors, ThrowOnError>({ url: '/api/v1/inventory/opening-stocktakes/{id}/check', ...options });
 
 /**
- * Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm; nhiều người đếm cùng lúc (Task 263)
+ * Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm đang mở (thường hoặc mở sổ); nhiều người đếm cùng lúc (Task 263)
  *
  * Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm candidates); số đếm âm → 422
  * negative_count; phiên không mở → 409 stocktake_not_open. Mỗi lần quét một khóa chống trùng riêng.
+ * Phiên kiểm thường: mỗi lần cộng tăng version phiên.
  *
  */
 export const incrementStocktakeLine = <ThrowOnError extends boolean = false>(options: Options<IncrementStocktakeLineData, ThrowOnError>): RequestResult<IncrementStocktakeLineResponses, IncrementStocktakeLineErrors, ThrowOnError> => (options.client ?? client).post<IncrementStocktakeLineResponses, IncrementStocktakeLineErrors, ThrowOnError>({

@@ -325,7 +325,8 @@ func (w Writer) CreateAttribute(ctx context.Context, tx pgx.Tx, in AttributeInpu
 }
 
 // AddAttributeValue thêm giá trị vào thuộc tính attributeID. Lỗi: ErrInvalidInput, ErrNotFound (thuộc tính không có
-// trong shop), ErrAlreadyExists (thuộc tính đã có giá trị này, kể cả khác hoa thường hay dấu).
+// trong shop), ErrAlreadyExists (thuộc tính đã có giá trị này theo sameValueName: khác hoa thường,
+// hoặc gõ không dấu).
 func (w Writer) AddAttributeValue(ctx context.Context, tx pgx.Tx, attributeID uuid.UUID, in AttributeValueInput,
 	actor identity.AuthUser,
 ) (AttributeValue, error) {

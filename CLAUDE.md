@@ -58,17 +58,23 @@ Chủ shop duyệt, không đọc code.
 
 ## Commit, gộp nhánh, đưa lên
 
+- Mỗi nhánh một worktree, luôn bắt đầu từ mã mới nhất (chủ shop 25/12/2026):
+  - Mở nhánh mới: `git fetch origin`, rồi tách từ `origin/main`, không từ `main` ở máy: `git worktree add --no-track
+    -b <nhánh> .worktrees/<tên> origin/main`.
+  - Làm tiếp nhánh đang có (như task màn hình cùng module): ở lại worktree đó, không tách nhánh mới. `git fetch
+    origin`, ghép `origin/main` vào nếu `main` đã đổi phần liên quan.
+  - Thư mục chính đang ở `main`: `git pull --ff-only`; lệnh báo lỗi thì dừng, hỏi chủ shop.
 - Commit: `git add <tệp>` (không `-A`), không `--no-verify`. Commit không chờ test, không chờ review; vùng rủi ro
   qua `reviewer` một lần trước khi mở pull request.
 - Một việc một pull request, không xếp chồng nhiều nhánh (chủ shop 24/12/2026). Agent tự commit, push, mở pull
   request và sửa tới khi CI xanh, không hỏi từng bước; báo ngắn: xong gì, chưa kiểm gì, cần chủ shop quyết gì.
 - Gộp vào `main` chỉ qua pull request, GitHub chặn khi `pr-xong` hoặc `imager-vips` chưa xanh (chủ shop 25/12/2026):
-  - Pull request thường: mở xong thì bật tự gộp, `gh pr merge <số> --auto --merge`. CI xanh là GitHub gộp.
-  - Có đổi vùng rủi ro (bảng trên): không bật tự gộp, chủ shop gộp. Pull request đang bật mà sau đó đổi thêm vùng
-    rủi ro thì tắt: `gh pr merge <số> --disable-auto`.
+  - Mở xong thì bật tự gộp, `gh pr merge <số> --auto --merge`. CI xanh là GitHub gộp.
+  - Vùng rủi ro (bảng trên) cũng tự gộp khi CRM còn ở môi trường dev, sau khi `reviewer` ĐẠT. Trước khi CRM chạy
+    thật: hỏi chủ shop có đưa vùng này về chủ shop tự gộp không.
 - Xóa hay tắt test Go: ghi `Bỏ test: <tệp> — <lý do>` vào thông điệp commit; CI kiểm dòng này.
 - Tối đa 2 phiên viết code cùng lúc.
-- Hỏi chủ shop trước ở ba chỗ: quyết định về sản phẩm, gộp vùng rủi ro vào `main`, deploy. Không deploy, vào máy chủ, tạo tài
+- Hỏi chủ shop trước ở hai chỗ: quyết định về sản phẩm, deploy. Không deploy, vào máy chủ, tạo tài
   khoản khi chưa có OK riêng của chủ shop trong chat.
 - Mã sinh (`internal/httpapi/gen/**`, `**/internal/store/**`, `internal/httpapi/routes_gen.go`, `console/src/api/**`)
   không sửa tay: sửa nguồn (`openapi/openapi.yaml`, `queries/**/*.sql`) rồi `make gen`. Migration đã commit không

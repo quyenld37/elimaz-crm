@@ -136,7 +136,7 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - **Sản phẩm bán chạy, cách đếm ngày** (kỹ thuật): đếm như bảng Kênh bán cùng màn, N ngày lịch tính cả hôm nay.
 
 **Xem lại Nhanh ở bước 2 của module (chỉ xem), không cần chủ shop:**
-- **Lợi nhuận và %DT của bảng Kênh bán:** so số Lợi nhuận ở Tổng quan của Nhanh với báo cáo Doanh thu cùng kỳ. Khớp thì dùng đúng công thức của báo cáo (`bao-cao.md` việc 7). Không khớp thì cột Lợi nhuận và %DT hiện khóa và báo chủ shop.
-- **Sản phẩm bán chạy, SL bán và SL trả** tính trên đơn tạo trong kỳ hay đơn Thành công: so số với Nhanh. Tạm khi dựng dữ liệu giả: đơn tạo trong kỳ.
+- **Lợi nhuận và %DT của bảng Kênh bán:** so số Lợi nhuận ở Tổng quan của Nhanh với báo cáo Doanh thu cùng kỳ. Khớp thì dùng đúng công thức của báo cáo (`bao-cao.md` việc 7). Không khớp thì cột Lợi nhuận và %DT hiện khóa và báo chủ shop. **Đã đối 25/12: không khớp, nên hai cột hiện khóa** (`docs/luong-nhanh/tong-quan-bao-cao.md`, mục Đối số 25/12).
+- **Sản phẩm bán chạy, SL bán và SL trả** tính trên đơn tạo trong kỳ hay đơn Thành công: so số với Nhanh. **Đã đối 25/12: tính trên đơn Thành công và hàng khách trả,** cùng cách với báo cáo Bán chạy.
 
 **Còn chờ chủ shop:** không.

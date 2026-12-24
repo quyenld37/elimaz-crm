@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -44,7 +45,7 @@ func (h *handler) ListCustomers(ctx context.Context, params gen.ListCustomersPar
 	if err != nil {
 		return nil, fmt.Errorf("tìm khách: %w", err)
 	}
-	out := &gen.CustomerPage{Items: customerItems(hits)}
+	out := &gen.CustomerPage{Items: customerItems(hits, h.now())}
 	if next != nil {
 		out.NextCursor = gen.NewOptString(next.String())
 	}
@@ -83,12 +84,12 @@ func (h *handler) listRootCustomers(ctx context.Context, tx pgx.Tx, params gen.L
 	return customer.List(ctx, tx, f) //nolint:wrapcheck // lỗi của customer đã bọc
 }
 
-func customerItems(hits []customer.SearchHit) []gen.CustomerListItem {
+func customerItems(hits []customer.SearchHit, now time.Time) []gen.CustomerListItem {
 	items := make([]gen.CustomerListItem, 0, len(hits))
 	for _, hit := range hits {
 		item := gen.CustomerListItem{
 			ID: hit.RootID, Code: hit.Code, FullName: string(hit.FullName), Phones: make([]string, 0, len(hit.Phones)),
-			Stats: statsOut(hit.Stats),
+			Stats: statsOut(hit.Stats, now),
 		}
 		for _, p := range hit.Phones {
 			item.Phones = append(item.Phones, string(p))
