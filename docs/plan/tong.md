@@ -36,7 +36,7 @@ Thứ tự làm là số ở cột Thứ tự (bản chủ shop chốt 20/12, s�
 
 "Chỉ làm những task quan trọng, luồng chính trước; các task phụ để khóa đã, phát triển sau."
 
-**Đợt 1, luồng chính.** Làm lần lượt, xong module này mới sang module kế:
+**Đợt 1, luồng chính.** Làm lần lượt theo thứ tự. Chủ shop 24/12 (bản gọt): làn màn hình được dựng màn giả của module kế trong lúc module trước chờ chốt, tối đa một module đang chờ chốt; nối API vẫn chờ chốt (`trang-thai.md`):
 
 | Module | Các việc làm | Các việc khóa |
 |---|---|---|
