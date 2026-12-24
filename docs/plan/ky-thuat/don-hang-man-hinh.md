@@ -135,7 +135,7 @@ export interface MenuOrder { label: OrderLabel; cancelKind: OrderCancelKind; /**
 - "Khiếu nại" (khóa): có ở `delivery_failed` và `returning` khi `backAtShop !== true`.
 - Nơi gọi truyền `tracking: o.shipment?.trackingCode !== undefined`.
 
-- [ ] **Bước 1: test thất bại** (luật quyền, giữ). Thay bảng `it.each` và ca "đơn đã hủy" trong `orderMenu.test.ts`:
+- [x] **Bước 1: test thất bại** (luật quyền, giữ). Thay bảng `it.each` và ca "đơn đã hủy" trong `orderMenu.test.ts`:
 
 ```ts
 const acts = (o: Partial<MenuOrder> & { label: OrderLabel }, can = all) =>
@@ -175,10 +175,10 @@ it("thiếu quyền thì mục biến mất, không hiện mờ", () => {
 });
 ```
 
-- [ ] **Bước 2:** `npx vitest run src/screens/don/orderMenu.test.ts` → FAIL.
-- [ ] **Bước 3:** sửa các tệp. Nhánh `delete`, `copy` của các `switch` trên `ActKey` tạm chưa mở hộp nào (việc 3, 4 nối).
-- [ ] **Bước 4:** kiểm chung; sửa kỳ vọng các ca cũ của `labels.test.ts`, `timelineRules.test.ts` còn đòi tên đã bỏ.
-- [ ] **Bước 5: commit** "Đơn hàng: tên trạng thái của Nhanh; menu trạng thái có Xóa, Copy, phiếu trả ở mọi trạng thái".
+- [x] **Bước 2:** `npx vitest run src/screens/don/orderMenu.test.ts` → FAIL.
+- [x] **Bước 3:** sửa các tệp. Nhánh `delete`, `copy` của các `switch` trên `ActKey` tạm chưa mở hộp nào (việc 3, 4 nối).
+- [x] **Bước 4:** kiểm chung; sửa kỳ vọng các ca cũ của `labels.test.ts`, `timelineRules.test.ts` còn đòi tên đã bỏ.
+- [x] **Bước 5: commit** "Đơn hàng: tên trạng thái của Nhanh; menu trạng thái có Xóa, Copy, phiếu trả ở mọi trạng thái".
 
 ### Việc 3. Form: Copy đơn, bắt địa chỉ, trạng thái Hết hàng, hai ô lọc
 

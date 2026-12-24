@@ -102,7 +102,7 @@ type Target = "keep" | "confirmed" | "new" | "awaiting_customer";
 function targetsOf(o: Order | undefined): readonly { key: Target; text: string; hue: Hue }[] {
   const confirmed = { key: "confirmed" as const, text: "Đã xác nhận", hue: ORDER_HUE.confirmed };
   const fresh = { key: "new" as const, text: "Mới", hue: ORDER_HUE.new };
-  const wait = { key: "awaiting_customer" as const, text: "Chờ khách xác nhận", hue: ORDER_HUE.awaiting_customer };
+  const wait = { key: "awaiting_customer" as const, text: "Chờ xác nhận", hue: ORDER_HUE.awaiting_customer };
   if (o === undefined) return [confirmed, fresh, wait];
   const keep = { key: "keep" as const, text: chipText({ ...o, label: o.label ?? "new" }), hue: orderHue(o) };
   switch (o.label) {

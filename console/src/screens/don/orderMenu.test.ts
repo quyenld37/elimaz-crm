@@ -7,49 +7,95 @@ import { STATUS_FILTERS, TABS, sliceCount, sliceQuery } from "./tabs";
 
 const all = () => true;
 const acts = (o: Partial<MenuOrder> & { label: OrderLabel }, can = all) =>
-  orderMenu({ cancelKind: "customer", shipped: false, ...o }, can).flatMap((m) => m.act ?? []);
+  orderMenu({ cancelKind: "customer", tracking: false, ...o }, can).flatMap((m) => m.act ?? []);
 
 describe("orderMenu", () => {
   it.each<[OrderLabel, string[]]>([
-    ["draft", ["confirm", "ship", "wait", "edit", "cancel"]],
-    ["new", ["confirm", "ship", "wait", "edit", "cancel"]],
-    ["awaiting_customer", ["confirm", "ship", "unwait", "edit", "cancel"]],
-    ["out_of_stock", ["confirm", "ship", "wait", "edit", "cancel"]],
-    ["awaiting_discount_approval", ["approve", "edit", "cancel"]],
-    ["confirmed", ["ship", "edit", "cancel"]],
-    ["packing", ["ship", "edit", "cancel"]],
-    ["packed", ["ship", "edit", "cancel"]],
-    ["awaiting_pickup", ["carrierCancel"]],
-    ["shipping", ["carrierCancel"]],
-    ["delivery_failed", ["view", "askReturn"]],
-    ["returning", ["receive"]],
-    ["delivered", ["makeReturn"]],
-    ["sending", ["check", "view"]],
-    ["cancel_requested", ["check", "view"]],
-    ["returned", ["view"]],
+    ["draft", ["confirm", "ship", "wait", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["new", ["confirm", "ship", "wait", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["awaiting_discount_approval", ["confirm", "ship", "wait", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["awaiting_customer", ["confirm", "ship", "unwait", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["out_of_stock", ["confirm", "ship", "wait", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["confirmed", ["ship", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["packing", ["ship", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["packed", ["ship", "edit", "cancel", "delete", "makeReturn", "copy"]],
+    ["awaiting_pickup", ["carrierCancel", "makeReturn", "copy"]],
+    ["shipping", ["carrierCancel", "makeReturn", "copy"]],
+    ["delivery_failed", ["view", "askReturn", "makeReturn", "copy"]],
+    ["returning", ["receive", "makeReturn", "copy"]],
+    ["delivered", ["makeReturn", "copy"]],
+    ["sending", ["check", "view", "copy"]],
+    ["cancel_requested", ["check", "view", "copy"]],
+    ["returned", ["view", "makeReturn", "copy"]],
   ])("%s", (label, want) => {
     expect(acts({ label })).toEqual(want);
   });
 
-  it("đơn đã hủy: chỉ mở lại được khi chưa từng gửi hãng", () => {
-    expect(acts({ label: "cancelled" })).toEqual(["reopen", "reopenShip", "edit"]);
-    expect(acts({ label: "cancelled", cancelKind: "out_of_stock" })).toEqual(["reopen", "reopenShip", "edit"]);
-    expect(acts({ label: "cancelled", cancelKind: "system" })).toEqual(["reopenShip", "edit"]);
-    expect(acts({ label: "cancelled", shipped: true })).toEqual(["view"]);
-    expect(acts({ label: "cancelled", cancelKind: "carrier" })).toEqual(["view"]);
+  it("đơn đã hủy theo loại hủy và mã vận đơn", () => {
+    expect(acts({ label: "cancelled" })).toEqual(["reopen", "reopenShip", "edit", "delete", "makeReturn", "copy"]);
+    expect(acts({ label: "cancelled", cancelKind: "out_of_stock" })).toEqual([
+      "reopen",
+      "reopenShip",
+      "edit",
+      "delete",
+      "makeReturn",
+      "copy",
+    ]);
+    expect(acts({ label: "cancelled", cancelKind: "system" })).toEqual([
+      "reopenShip",
+      "edit",
+      "delete",
+      "makeReturn",
+      "copy",
+    ]);
+    expect(acts({ label: "cancelled", cancelKind: "carrier" })).toEqual([
+      "reopenShip",
+      "edit",
+      "delete",
+      "makeReturn",
+      "copy",
+    ]);
+    // Còn mã vận đơn: không Xóa, không Sửa, không Xác nhận, dù hủy kiểu nào.
+    for (const cancelKind of ["customer", "carrier", "system", "out_of_stock"] as const) {
+      expect(acts({ label: "cancelled", cancelKind, tracking: true })).toEqual([
+        "carrierCancel",
+        "view",
+        "makeReturn",
+        "copy",
+      ]);
+    }
   });
 
-  it("tạo phiếu trả chỉ mở ở đơn Thành công", () => {
-    const open = LABEL_ORDER.filter((label) => acts({ label }).includes("makeReturn"));
-    expect(open).toEqual(["delivered"]);
+  it("thiếu quyền thì mục biến mất, không hiện mờ", () => {
+    const menu = orderMenu({ label: "new", cancelKind: "customer", tracking: false }, (p) => p !== "order.delete");
+    expect(menu.map((m) => m.text)).not.toContain("Xóa");
+    expect(menu.some((m) => m.why?.startsWith("Cần quyền") === true)).toBe(false);
+    expect(orderMenu({ label: "new", cancelKind: "customer", tracking: false }, () => false)).toEqual([]);
   });
 
-  it("thiếu quyền: mục còn đó, khóa và nói cần quyền gì", () => {
-    const menu = orderMenu(
-      { label: "confirmed", cancelKind: "customer", shipped: false },
-      (p) => p !== "fulfillment.ship",
-    );
-    expect(menu[0]).toEqual({ text: "Gửi sang hãng vận chuyển", why: "Cần quyền gửi hãng" });
+  it("Xóa chỉ có ở đơn chưa gửi hãng hoặc đã hủy không còn mã vận đơn", () => {
+    const open = LABEL_ORDER.filter((label) => acts({ label }).includes("delete"));
+    expect(open).toEqual([
+      "draft",
+      "new",
+      "awaiting_discount_approval",
+      "awaiting_customer",
+      "out_of_stock",
+      "confirmed",
+      "packing",
+      "packed",
+      "cancelled",
+    ]);
+  });
+
+  it("Khiếu nại (khóa) có ở Thất bại và Đang hoàn chưa về shop", () => {
+    const locked = (o: Partial<MenuOrder> & { label: OrderLabel }) =>
+      orderMenu({ cancelKind: "customer", tracking: false, ...o }, all).flatMap((m) =>
+        m.act === undefined ? m.text : [],
+      );
+    expect(locked({ label: "delivery_failed" })).toContain("Khiếu nại");
+    expect(locked({ label: "returning" })).toContain("Khiếu nại");
+    expect(locked({ label: "returning", backAtShop: true })).not.toContain("Khiếu nại");
   });
 });
 

@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import {
-  EmptyBlock,
   LockedMenu,
   Money,
   Popup,
@@ -46,9 +45,6 @@ export function ShipPanel({ o, can, onPrint }: { o: Order; can: (p: string) => b
         </Button>
       </div>
     );
-  }
-  if (o.label === "awaiting_discount_approval") {
-    return <EmptyBlock title="Đơn chờ duyệt giảm giá" text="Duyệt giảm giá rồi mới gửi hãng được." />;
   }
   return <Send o={o} can={can} />;
 }

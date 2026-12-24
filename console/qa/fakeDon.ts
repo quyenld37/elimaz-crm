@@ -287,6 +287,8 @@ function buildRow(i: number, now: number): Row {
     code: `DH${String(26_004_812 - i * 3)}`,
     version: 1,
     label,
+    ...(label === "sending" ? { labelBefore: "confirmed" } : {}),
+    ...(label === "cancel_requested" ? { labelBefore: "shipping" } : {}),
     status,
     ...(label in PENDING ? { pendingReason: PENDING[label] } : {}),
     ...(label === "cancelled"
@@ -385,6 +387,7 @@ function itemOf(r: Row): Obj {
     id: o.id,
     code: o.code,
     label: r.label,
+    labelBefore: o.labelBefore,
     status: o.status,
     pendingReason: o.pendingReason,
     cancelReason: o.cancelReason,
@@ -424,8 +427,11 @@ function itemOf(r: Row): Obj {
 }
 
 function relabel(r: Row, label: string, extra: Obj = {}): Obj {
+  // Đơn sang chờ hãng trả lời (đang gửi, đã báo hủy) thì nhớ nhãn trước đó để màn vẫn hiện tên trạng thái của Nhanh.
+  const waiting = label === "sending" || label === "cancel_requested";
+  const labelBefore = waiting ? (r.label === label ? r.order.labelBefore : r.label) : undefined;
   r.label = label;
-  Object.assign(r.order, { label, status: statusOf(label), pendingReason: PENDING[label], ...extra });
+  Object.assign(r.order, { label, labelBefore, status: statusOf(label), pendingReason: PENDING[label], ...extra });
   r.order.version = num(r.order.version) + 1;
   return orderOut(r);
 }

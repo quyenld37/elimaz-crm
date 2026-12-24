@@ -2,7 +2,7 @@
 // (form sửa), In & đóng gói, Gửi vận chuyển, Lịch trình. Lệnh ghi gửi version đã đọc; đơn vừa bị người khác đổi thì đọc
 // lại bản mới và báo, không ghi đè.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
 import { toast } from "sonner";
@@ -165,15 +165,16 @@ function TopBar({
 }
 
 /** Đơn đầy đủ nhìn từ menu trạng thái. */
-const menuOf = (o: Order): MenuOrder => ({
+const menuOf = (o: Order, shipment: { trackingCode?: string; status?: string } | undefined): MenuOrder => ({
   label: o.label ?? "new",
   cancelKind: cancelKindOf(o),
-  shipped: o.currentShipmentId !== undefined || o.cancelledViaCarrier === true,
+  // Vận đơn chưa tải xong thì coi như còn mã: không để lộ Xóa, Sửa ở đơn đã gửi hãng.
+  tracking: shipment === undefined ? o.currentShipmentId !== undefined : (shipment.trackingCode ?? "") !== "",
+  backAtShop: shipment?.status === "returned",
 });
 
-const PRIMARY: readonly ActKey[] = ["approve", "confirm", "ship", "receive"];
+const PRIMARY: readonly ActKey[] = ["confirm", "ship", "receive"];
 const PRIMARY_TEXT: Partial<Readonly<Record<ActKey, string>>> = { ship: "Gửi hãng vận chuyển" };
-const WAITING: readonly (Order["label"] | undefined)[] = ["awaiting_discount_approval"];
 
 function View({
   o,
@@ -183,7 +184,7 @@ function View({
 }: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
   const { can } = usePerms();
   const shipment = useCurrentShipment(o.currentShipmentId).data;
-  const menu = menuOf(o);
+  const menu = menuOf(o, shipment);
   const items = orderMenu(menu, can);
   const has = (act: ActKey) => items.some((m) => m.act === act);
   const tabs = [
@@ -194,7 +195,7 @@ function View({
     {
       key: "gui",
       text: "Gửi vận chuyển",
-      on: has("ship") || WAITING.includes(o.label) || (p.tab === "gui" && menu.shipped),
+      on: has("ship") || (p.tab === "gui" && o.currentShipmentId !== undefined),
     },
     { key: "lich", text: "Lịch trình", on: true },
   ] as const;
@@ -241,7 +242,9 @@ function View({
     <>
       <TopBar {...p}>
         <h2 className="text-2xl font-bold tracking-tight tabular-nums">{o.code}</h2>
-        <OrderStatusBadge o={{ ...o, backAtShop: shipment?.status === "returned" }} />
+        <OrderStatusBadge
+          o={{ ...o, backAtShop: shipment?.status === "returned", createState: shipment?.createState }}
+        />
         <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />
         {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
@@ -340,42 +343,13 @@ function EditTab({
   onDirty: (v: boolean) => void;
   onSaved: (o: Order, print: boolean) => void;
 }) {
-  const qc = useQueryClient();
-  const { can, userId } = usePerms();
   const [dirty, setDirty] = useState(false);
   const [shown, setShown] = useState(o.version);
-  // Như Nhanh: mở tab Xác nhận của đơn Mới là đơn sang "Đang xác nhận", đứng tên người mở. Chờ xong mới hiện form, để
-  // nhân viên không gõ trên bản cũ. Không chuyển được thì vẫn cho sửa.
-  const claim = useWriteAction(sendAct);
-  const [claiming, setClaiming] = useState(
-    o.label === "new" && o.careBy === undefined && o.editScope?.careBy === true && can("order.update") && userId !== "",
-  );
-  const take = useEffectEvent(async () => {
-    const r = await claim.run({ kind: "update", id: o.id, req: { version: o.version ?? 0, careBy: userId } });
-    if (!r.ok) failToast(`Chưa chuyển được đơn ${o.code} sang Đang xác nhận`, r.error);
-    await qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
-    if (r.ok) toast.success(`Đơn ${o.code} chuyển sang Đang xác nhận`);
-    setClaiming(false);
-  });
-  useEffect(() => {
-    if (!claiming) return undefined;
-    const t = setTimeout(() => void take(), 0);
-    return () => {
-      clearTimeout(t);
-    };
-  }, [claiming]);
   if (!dirty && shown !== o.version) setShown(o.version);
   const note = (v: boolean) => {
     setDirty(v);
     onDirty(v);
   };
-  if (claiming) {
-    return (
-      <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
-        <LoadingLines />
-      </div>
-    );
-  }
   return (
     <OrderForm
       key={shown}

@@ -53,7 +53,8 @@ export interface RowProps {
 export const menuOrder = (o: OrderRow): MenuOrder => ({
   label: o.label,
   cancelKind: cancelKindOf(o),
-  shipped: o.shipment !== undefined,
+  tracking: (o.shipment?.trackingCode ?? "") !== "",
+  backAtShop: o.shipment?.status === "returned",
 });
 
 const linesOf = (o: OrderRow): readonly (ListLine | undefined)[] =>

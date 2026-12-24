@@ -1,16 +1,27 @@
 // Mảnh hiện của một đơn, dùng ở cả danh sách và chi tiết: nhãn trạng thái, nhãn thanh toán.
 import type { OrderLabel } from "../../api";
 import { ORDER_HUE, StatusBadge, type Hue } from "../../shared/khung";
-import { chipText } from "./labels";
+import { chipNote, chipText, shownLabel } from "./labels";
 
-type ChipInput = Omit<Parameters<typeof chipText>[0], "label"> & { label?: OrderLabel | undefined };
+type ChipInput = Omit<Parameters<typeof chipText>[0], "label"> & {
+  label?: OrderLabel | undefined;
+  /** Vận đơn đang tạo: "unknown" là chưa rõ hãng đã nhận. */
+  createState?: string | undefined;
+};
 
-// Đơn mới đã có người nhận: đang gọi khách, nên là sắc "cần chú ý" chứ không còn là "vừa vào".
-export const orderHue = (o: ChipInput): Hue =>
-  (o.label ?? "new") === "new" && o.careBy !== undefined ? "amber" : ORDER_HUE[o.label ?? "new"];
+export const orderHue = (o: ChipInput): Hue => ORDER_HUE[shownLabel({ ...o, label: o.label ?? "new" })];
 
 export function OrderStatusBadge({ o }: { o: ChipInput }) {
-  return <StatusBadge hue={orderHue(o)}>{chipText({ ...o, label: o.label ?? "new" })}</StatusBadge>;
+  const full = { ...o, label: o.label ?? "new" };
+  const note = chipNote(full);
+  const badge = <StatusBadge hue={orderHue(o)}>{chipText(full)}</StatusBadge>;
+  if (note === null) return badge;
+  return (
+    <span className="inline-flex flex-col items-start gap-0.5">
+      {badge}
+      <span className="text-xs text-foreground-mid">{note}</span>
+    </span>
+  );
 }
 
 /** Thanh toán là nhãn riêng, không gộp với trạng thái đơn. */

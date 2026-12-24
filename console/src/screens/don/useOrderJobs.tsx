@@ -24,7 +24,7 @@ import { ReturnForm } from "./ReturnForm";
 export type DetailTab = "tin" | "sua" | "in" | "gui" | "lich";
 
 type DialogKey = "cancel" | "askReturn" | "receive" | "makeReturn" | "reopen" | "reopenShip";
-type QuickKey = "confirm" | "approve" | "wait" | "unwait";
+type QuickKey = "confirm" | "wait" | "unwait";
 
 const QUICK: Readonly<Record<QuickKey, { done: string; fail: string; act: (id: string, version: number) => Act }>> = {
   confirm: {
@@ -32,14 +32,9 @@ const QUICK: Readonly<Record<QuickKey, { done: string; fail: string; act: (id: s
     fail: "Chưa xác nhận được đơn",
     act: (id, version) => ({ kind: "confirm", id, version }),
   },
-  approve: {
-    done: "Đã duyệt giảm giá đơn",
-    fail: "Chưa duyệt được giảm giá đơn",
-    act: (id, version) => ({ kind: "approve", id, version }),
-  },
   wait: {
-    done: "Đã chuyển sang Chờ khách xác nhận, đơn",
-    fail: "Chưa chuyển được sang Chờ khách xác nhận, đơn",
+    done: "Đã chuyển sang Chờ xác nhận, đơn",
+    fail: "Chưa chuyển được sang Chờ xác nhận, đơn",
     act: (id, version) => ({ kind: "pending", id, version, reason: "awaiting_customer" }),
   },
   unwait: {
@@ -108,7 +103,6 @@ export function useOrderJobs(go: (id: string, tab: DetailTab) => void): {
         go(id, "sua");
         return;
       case "confirm":
-      case "approve":
       case "wait":
       case "unwait":
         now(id, quick(act, id));
@@ -119,6 +113,10 @@ export function useOrderJobs(go: (id: string, tab: DetailTab) => void): {
       case "carrierCancel":
       case "cancel":
         setDialog({ key: "cancel", id });
+        return;
+      case "delete":
+      case "copy":
+        // Nối ở việc 3 (Copy đơn) và việc 4 (Xóa đơn).
         return;
       default:
         setDialog({ key: act, id });

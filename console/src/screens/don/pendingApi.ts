@@ -9,6 +9,7 @@ import type {
   CreateReturnRequest,
   Order,
   OrderItem,
+  OrderLabel,
   OrderListItem,
   ProductCover,
   Return,
@@ -32,6 +33,8 @@ export type OrderRow = OrderListItem & {
   discountTotal?: number;
   shipAddress?: Address;
   carrierNote?: string;
+  /** Nhãn trước khi gửi hãng (label = sending) hoặc trước khi báo hãng hủy (label = cancel_requested). */
+  labelBefore?: OrderLabel;
 };
 /** Khối lượng một cái, gram: bảng sản phẩm ở tab In & đóng gói. */
 export type PackItem = OrderItem & { weightGrams?: number };
