@@ -425,6 +425,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/reports/sales/filters", OperationID: "getSalesReportFilters", Permission: "report.sales.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/sales/orders", OperationID: "getSalesOrdersReport", Permission: "report.sales.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/sales/orders/drilldown", OperationID: "listSalesOrdersDrilldown", Permission: "report.sales.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/reports/sales/overview", OperationID: "getSalesOverview", Permission: "report.sales.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/sales/runs", OperationID: "listSalesReportRuns", Permission: "report.sales.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/reports/sales/runs", OperationID: "createSalesReportRun", Permission: "report.sales.read", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/sales/runs/{id}", OperationID: "getSalesReportRun", Permission: "report.sales.read", Auth: "access"},

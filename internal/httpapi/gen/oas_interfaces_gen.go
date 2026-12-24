@@ -793,6 +793,10 @@ type GetSalesOrdersReportRes interface {
 	getSalesOrdersReportRes()
 }
 
+type GetSalesOverviewRes interface {
+	getSalesOverviewRes()
+}
+
 type GetSalesReportFiltersRes interface {
 	getSalesReportFiltersRes()
 }

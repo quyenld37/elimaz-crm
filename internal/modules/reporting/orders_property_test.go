@@ -37,6 +37,7 @@ var propShipStatuses = []string{
 
 // propOrder là một đơn sinh ngẫu nhiên và mô hình Go của nó (để so số của báo cáo với cách đếm độc lập).
 type propOrder struct {
+	id     uuid.UUID
 	spec   reportseed.OrderSpec
 	placed *time.Time             // mốc lên đơn: bước đầu vào new/confirmed từ ” hay draft
 	done   map[string][]time.Time // mốc giao xong, hoàn
@@ -144,7 +145,7 @@ func (w propWorld) order(rt *rapid.T, i int) *propOrder {
 	}
 	po.goods = int64(spec.Items[0].Qty)*spec.Items[0].Price - spec.Discount
 	po.spec = spec
-	w.seed.Order(spec)
+	po.id = w.seed.Order(spec)
 	return po
 }
 

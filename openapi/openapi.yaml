@@ -9107,6 +9107,38 @@ paths:
                 $ref: "#/components/schemas/SalesDashboardResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/overview:
+    get:
+      operationId: getSalesOverview
+      summary: 'Tổng quan theo kênh bán và theo ngày, kèm kỳ liền trước cùng số ngày (Tổng quan, PR TQ-1)'
+      description: |
+        Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam, ở mọi trạng thái, kể cả đơn
+        hủy và đơn hoàn (như Tổng quan của Nhanh); khác getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền
+        trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.sales.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - name: warehouseIds
+          in: query
+          required: false
+          description: Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+          explode: true
+      responses:
+        "200":
+          description: getSalesOverview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOverview"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/todo:
     get:
       operationId: getTodo
@@ -24985,6 +25017,73 @@ components:
           $ref: "#/components/schemas/ReportAmounts"
         active:
           $ref: "#/components/schemas/ReportAmounts"
+    SalesOverviewTrio:
+      type: object
+      required: [revenue, orders, items]
+      description: 'revenue: tiền hàng sau mọi giảm giá, không gồm phí ship; orders: số đơn; items: tổng số lượng sản phẩm của các dòng đơn'
+      properties:
+        revenue:
+          $ref: "#/components/schemas/Money"
+        orders:
+          $ref: "#/components/schemas/ReportCount"
+        items:
+          $ref: "#/components/schemas/ReportCount"
+    SalesOverviewTotal:
+      type: object
+      required: [now, previous]
+      properties:
+        now:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+        previous:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+    SalesOverviewChannelKey:
+      type: string
+      enum: [facebook, web, manual, unknown]
+    SalesOverviewChannelRow:
+      type: object
+      required: [channel, now, previous]
+      properties:
+        channel:
+          $ref: "#/components/schemas/SalesOverviewChannelKey"
+        now:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+        previous:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+    SalesOverviewDayRow:
+      type: object
+      required: [date, channel, revenue, orders]
+      properties:
+        date:
+          type: string
+          format: date
+        channel:
+          $ref: "#/components/schemas/SalesOverviewChannelKey"
+        revenue:
+          $ref: "#/components/schemas/Money"
+        orders:
+          $ref: "#/components/schemas/ReportCount"
+    SalesOverview:
+      type: object
+      required: [from, to, total, channels, days]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        total:
+          $ref: "#/components/schemas/SalesOverviewTotal"
+        channels:
+          type: array
+          description: facebook, web, manual luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
+          items:
+            $ref: "#/components/schemas/SalesOverviewChannelRow"
+        days:
+          type: array
+          description: Số của kỳ đang xem theo ngày giờ Việt Nam và kênh; ngày, kênh không có đơn thì không có dòng
+          items:
+            $ref: "#/components/schemas/SalesOverviewDayRow"
     SalesDashboardHourRow:
       type: object
       required: [hour, active]

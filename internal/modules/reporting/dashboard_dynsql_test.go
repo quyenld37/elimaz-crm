@@ -267,13 +267,9 @@ func TestDashboard_ByDay(t *testing.T) {
 	expectAmounts(t, "Delivered", r.Delivered, Amounts{3, 850_000, 90_000})
 }
 
-// EXPLAIN bằng crm_app (thiết lập của TxReport) của hai câu tổng quan 31 ngày trên 100.000 đơn, phạm vi all: không Seq
-// Scan. Phạm vi một Page: nhánh giao thành công của orderSet (Task 227) có thể ra Hash Join + Seq Scan đơn (chi phí sát
-// nhau), ghi ở "Việc phát hiện thêm" của Task 229.
-func TestDashboard_ExplainNoSeqScan(t *testing.T) {
-	t.Parallel()
-	e := newBulkEnv(t)
-	// EXPLAIN trên kết nối có đúng thiết lập của TxReport (không chạy song song, work_mem 32MB) như lúc chạy thật.
+// reportDB là pool crm_app có đúng thiết lập của TxReport (không chạy song song, work_mem 32MB) để EXPLAIN như lúc chạy thật.
+func reportDB(t *testing.T, e setEnv) *db.DB {
+	t.Helper()
 	cfg := e.st.App.Pool.Config()
 	for _, set := range TxReport(time.Minute, time.Second).Settings {
 		if set.Name != "transaction_read_only" {
@@ -285,7 +281,16 @@ func TestDashboard_ExplainNoSeqScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	report := &db.DB{Pool: pool}
+	return &db.DB{Pool: pool}
+}
+
+// EXPLAIN bằng crm_app (thiết lập của TxReport) của hai câu tổng quan 31 ngày trên 100.000 đơn, phạm vi all: không Seq
+// Scan. Phạm vi một Page: nhánh giao thành công của orderSet (Task 227) có thể ra Hash Join + Seq Scan đơn (chi phí sát
+// nhau), ghi ở "Việc phát hiện thêm" của Task 229.
+func TestDashboard_ExplainNoSeqScan(t *testing.T) {
+	t.Parallel()
+	e := newBulkEnv(t)
+	report := reportDB(t, e)
 	period := mustPeriod(t, "2026-03-01", "2026-03-31")
 	for _, s := range []DataScope{e.all} {
 		for name, build := range map[string]func(DataScope, Period, *sqlBuilder) (string, error){
