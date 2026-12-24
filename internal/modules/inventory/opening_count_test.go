@@ -27,6 +27,27 @@ func (e *invEnv) increment(id uuid.UUID, code string, by int32) (uuid.UUID, int3
 	return v, n, err
 }
 
+// scanTogether cho mỗi mã trong codes một người quét, chạy song song, mỗi người times lần +1.
+func (e *invEnv) scanTogether(id uuid.UUID, times int, codes ...string) {
+	e.t.Helper()
+	var wg sync.WaitGroup
+	errs := make(chan error, times*len(codes))
+	for _, code := range codes {
+		wg.Go(func() {
+			for range times {
+				if _, _, err := e.increment(id, code, 1); err != nil {
+					errs <- err
+				}
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		e.t.Fatalf("IncrementLine song song: %v", err)
+	}
+}
+
 // countedOpening dựng biến thể mẫu, mở phiên mở sổ ở kho mặc định và đếm mọi dòng bằng 0.
 func (e *invEnv) countedOpening() ([]uuid.UUID, inventory.Stocktake) {
 	e.t.Helper()
@@ -49,26 +70,7 @@ func TestIncrementLine_ConcurrentCounters(t *testing.T) {
 	e := newInvEnv(t)
 	vs := e.openingFixture()
 	s := e.mustCreateOpening(e.warehouse)
-	var wg sync.WaitGroup
-	errs := make(chan error, 300)
-	for p := range 3 {
-		code := "MS1-1"
-		if p == 0 {
-			code = "ms1-1"
-		}
-		wg.Go(func() {
-			for range 100 {
-				if _, _, err := e.increment(s.ID, code, 1); err != nil {
-					errs <- err
-				}
-			}
-		})
-	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		t.Fatalf("IncrementLine song song: %v", err)
-	}
+	e.scanTogether(s.ID, 100, "ms1-1", "MS1-1", "MS1-1")
 	if got := e.countedOf(s.ID, vs[0]); got != 300 {
 		t.Fatalf("counted = %d, mong 300", got)
 	}
@@ -159,22 +161,7 @@ func TestIncrementLine_RegularConcurrent(t *testing.T) {
 	e.seed(v, 10)
 	reg, other := e.mustStart(), e.mustStart()
 	e.mustCount(other.ID, v, 8)
-	var wg sync.WaitGroup
-	errs := make(chan error, 40)
-	for range 2 {
-		wg.Go(func() {
-			for range 20 {
-				if _, _, err := e.increment(reg.ID, "MS1-1", 1); err != nil {
-					errs <- err
-				}
-			}
-		})
-	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		t.Fatalf("IncrementLine song song: %v", err)
-	}
+	e.scanTogether(reg.ID, 20, "MS1-1", "MS1-1")
 	if got := e.countedOf(reg.ID, v); got != 40 {
 		t.Fatalf("counted = %d, mong 40", got)
 	}
