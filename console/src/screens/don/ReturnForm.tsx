@@ -9,6 +9,9 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Lock } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +38,7 @@ import type { NewReturn } from "./pendingApi";
 import { parseQty } from "./receiveRules";
 import { PayMethodPick, usePayRefund, type PayMethod } from "./refund";
 import { failToast } from "./orderActions";
-import { returnableLines, type ReturnableLine } from "./returnRules";
+import { returnErrors, returnNotice, returnableLines, type ReturnableLine } from "./returnRules";
 
 export function ReturnForm({ o, onClose }: { o: Order; onClose: () => void }) {
   // Phiếu cũ của đơn: để biết mỗi món còn trả được bao nhiêu.
@@ -47,6 +50,39 @@ export function ReturnForm({ o, onClose }: { o: Order; onClose: () => void }) {
     })),
   });
   const failed = old.find((q) => q.isError);
+  // Bước đầu như Nhanh: chọn hình thức rồi mới mở phiếu.
+  const [picked, setPicked] = useState(false);
+  if (!picked) {
+    return (
+      <Popup icon={Undo2} title="Tạo phiếu trả hàng" text={`Đơn ${o.code}`} onClose={onClose}>
+        <PopupBody>
+          <div className="flex flex-col gap-2">
+            <span id="hinh-thuc-ten" className="text-sm font-medium">
+              Hình thức
+            </span>
+            <RadioGroup aria-labelledby="hinh-thuc-ten" value="ship" className="grid grid-cols-1 gap-2">
+              <Label className="min-h-11 cursor-pointer gap-2.5 rounded-lg border border-primary bg-primary-soft px-3 py-2 font-medium">
+                <RadioGroupItem value="ship" />
+                Đơn giao hàng
+              </Label>
+              <Label className="min-h-11 gap-2.5 rounded-lg border px-3 py-2 font-normal text-muted-foreground">
+                <RadioGroupItem value="store" disabled />
+                Mua tại quầy
+                <Lock aria-label="Đang khóa, sẽ làm sau" className="ml-auto size-3.5" />
+              </Label>
+            </RadioGroup>
+          </div>
+        </PopupBody>
+        <PopupFooter
+          confirm="Tạo phiếu"
+          onCancel={onClose}
+          onConfirm={() => {
+            setPicked(true);
+          }}
+        />
+      </Popup>
+    );
+  }
   return (
     <Popup
       icon={Undo2}
@@ -91,7 +127,11 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const [fee, setFee] = useState("");
   const [note, setNote] = useState("");
   const canReceive = can("order.return.receive");
-  const [here, setHere] = useState(canReceive);
+  // Trạng thái đơn trả: Thành công là hàng đã về, nhập kho và ghi tiền hoàn luôn; Đang chuyển chỉ tạo phiếu. Mặc định
+  // Đang chuyển như Nhanh.
+  const [here, setHere] = useState(false);
+  // Số cần trả khách nhân viên sửa tay; null: theo tiền hàng trả trừ phí.
+  const [refundText, setRefundText] = useState<string | null>(null);
   const [method, setMethod] = useState<PayMethod>("Tiền mặt");
   const [saved, setSaved] = useState<{ ret: Return; received: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,9 +162,17 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const goods = chosen.reduce((n, r) => n + r.money, 0);
   const feeNum = fee.trim() === "" ? 0 : parseMoney(fee);
   const feeError = feeNum === null ? "Phí chưa đúng" : feeNum > goods ? "Phí lớn hơn tiền hàng trả" : null;
-  const refund = goods - (feeNum ?? 0);
+  const auto = Math.max(0, goods - (feeNum ?? 0));
+  const typed = refundText === null ? auto : parseMoney(refundText);
+  const refundError = typed === null ? "Số tiền chưa đúng" : typed > goods ? "Lớn hơn tiền hàng trả" : null;
+  const refund = typed ?? 0;
   const canPay = can("cash.refunds.record");
-  const ok = chosen.length > 0 && chosen.every((r) => r.bad === null) && feeError === null;
+  const ok =
+    returnErrors(rows.map((r) => ({ remaining: r.l.remaining, qty: r.qty }))).length === 0 &&
+    chosen.every((r) => r.bad === null) &&
+    feeError === null &&
+    refundError === null;
+  const notice = returnNotice(o.label ?? "new");
 
   // Mới xong một phần: hộp còn mở để làm nốt.
   const part = (text: string) => {
@@ -142,6 +190,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
           lines: chosen.map((x) => ({ orderItemId: x.l.item.id, qty: x.qty })),
           ...(note.trim() === "" ? {} : { reason: note.trim() }),
           ...(feeNum === null || feeNum === 0 ? {} : { returnFee: feeNum }),
+          ...(refundText === null ? {} : { refundAmount: refund }),
         });
         if (!r.ok) {
           setError(errorMessage(r.error));
@@ -201,6 +250,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   return (
     <>
       <PopupBody className="gap-4">
+        {notice !== null && <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">{notice}</p>}
         {rows.map(({ l, pick, bad, money }) => (
           <div key={l.item.id} className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center">
             <Label className="flex min-w-0 flex-1 items-center gap-3 font-normal">
@@ -288,23 +338,49 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
             </Field>
           </div>
           <div className="flex flex-col gap-3 rounded-lg bg-muted p-3">
-            <Label className="font-normal">
-              <Checkbox
-                checked={here}
-                disabled={locked || !canReceive}
-                onCheckedChange={(v) => {
-                  setHere(v === true);
+            <Field className="gap-1.5">
+              <FieldLabel htmlFor="tra-trang-thai">Trạng thái đơn trả</FieldLabel>
+              <Select
+                value={here ? "delivered" : "shipping"}
+                disabled={locked}
+                onValueChange={(v) => {
+                  setHere(v === "delivered");
+                }}
+              >
+                <SelectTrigger id="tra-trang-thai" className="w-full bg-background data-[size=default]:h-10">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="shipping">Đang chuyển</SelectItem>
+                  <SelectItem value="delivered" disabled={!canReceive}>
+                    Thành công
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Separator />
+            <Field className="gap-1.5" data-invalid={refundError !== null}>
+              <FieldLabel htmlFor="tra-tien" className="font-semibold">
+                Cần trả khách
+              </FieldLabel>
+              <Input
+                id="tra-tien"
+                inputMode="numeric"
+                className={`${INPUT} bg-background text-right font-semibold tabular-nums`}
+                aria-invalid={refundError !== null}
+                disabled={locked}
+                value={refundText ?? moneyInput(auto)}
+                onChange={(e) => {
+                  setRefundText(e.target.value);
+                }}
+                onBlur={() => {
+                  if (refundText !== null && /^\d+$/u.test(refundText)) setRefundText(moneyInput(Number(refundText)));
                 }}
               />
-              Đã nhận hàng, nhập kho luôn
-            </Label>
-            <Separator />
-            <div className="flex items-baseline justify-between">
-              <span className="font-semibold">Cần trả khách</span>
-              <Money value={Math.max(0, refund)} className="text-base font-semibold" />
-            </div>
+              {refundError !== null && <FieldError>{refundError}</FieldError>}
+            </Field>
             {!here ? (
-              <p className="text-muted-foreground">Phiếu ở Chờ nhận hàng. Trả tiền khi nhận hàng.</p>
+              <p className="text-muted-foreground">Chỉ tạo phiếu, hàng chưa nhập kho. Trả tiền khi nhận hàng.</p>
             ) : canPay ? (
               <PayMethodPick value={method} disabled={busy} onChange={setMethod} />
             ) : (

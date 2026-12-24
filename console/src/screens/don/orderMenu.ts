@@ -28,6 +28,8 @@ export interface MenuOrder {
   tracking: boolean;
   /** Hãng đã trả hàng về shop, kho chưa nhận. */
   backAtShop?: boolean;
+  /** Đơn khách trả lại hàng: chỉ xem. */
+  isReturn?: boolean;
 }
 
 export interface MenuItem {
@@ -94,6 +96,7 @@ type Entry = ActKey | MenuItem;
 
 /** Phiếu trả hàng và Copy đơn có ở mọi trạng thái (Nhanh, plan việc 2, 7d). */
 function entries(o: MenuOrder): readonly Entry[] {
+  if (o.isReturn === true) return ["view"];
   switch (o.label) {
     case "draft":
     case "new":

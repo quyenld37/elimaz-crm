@@ -38,6 +38,10 @@ export type OrderRow = OrderListItem & {
   carrierNote?: string;
   /** Nhãn trước khi gửi hãng (label = sending) hoặc trước khi báo hãng hủy (label = cancel_requested). */
   labelBefore?: OrderLabel;
+  /** Đơn khách trả lại hàng, sinh từ phiếu trả; đọc qua returnLinkOf (returnRules.ts). */
+  kind?: "customer_return";
+  sourceOrderId?: string;
+  sourceOrderCode?: string;
 };
 /** Khối lượng một cái, gram: bảng sản phẩm ở tab In & đóng gói. */
 export type PackItem = OrderItem & { weightGrams?: number };
@@ -59,8 +63,12 @@ export type ReturnRow = Omit<Return, "items"> & {
   customerName?: string;
   customerPhone?: string;
   createdBy?: Actor;
+  /** Đơn trả sinh từ phiếu này. */
+  returnOrderId?: string;
+  returnOrderCode?: string;
 };
-export type NewReturn = CreateReturnRequest & { returnFee?: number };
+/** refundAmount: số cần trả khách nhân viên sửa tay; bỏ trống thì máy chủ tính từ tiền hàng trả trừ phí. */
+export type NewReturn = CreateReturnRequest & { returnFee?: number; refundAmount?: number };
 
 /** Mở lại đơn đã hủy, đơn về Đã xác nhận. dropCoupon: bỏ mã giảm giá cũ (mã hết hạn hoặc hết lượt). */
 export const reopenOrder = (key: string, b: { id: string; version: number; dropCoupon?: boolean }) =>

@@ -247,7 +247,7 @@ export function returnErrors(lines: readonly { remaining: number; qty: number }[
 - Danh sách đơn: dòng đơn trả có chữ "Khách trả lại hàng" và link "Từ đơn hàng <mã>". Chi tiết đơn trả chỉ có tab Thông tin. Chi tiết đơn gốc có dòng "Đơn khách trả lại hàng: <mã>".
 - `ReturnList`: cột Ghi chú có "Trả từ đơn: <mã đơn gốc>" và link "ID đơn hàng" tới đơn trả.
 
-- [ ] **Bước 1: test thất bại** (luật tiền, giữ) trong `returnRules.test.ts`:
+- [x] **Bước 1: test thất bại** (luật tiền, giữ) trong `returnRules.test.ts`:
 
 ```ts
 it("đơn gốc chưa Thành công: có dòng nhắc, không chặn", () => {
@@ -262,8 +262,8 @@ it("trả quá số còn trả được thì chặn; chưa chọn món nào cũn
 });
 ```
 
-- [ ] **Bước 2:** chạy → FAIL. **Bước 3:** sửa các tệp. **Bước 4:** kiểm chung. Xem tay: trả 1 trong 2 món của đơn Đang chuyển, trạng thái Đang chuyển → có đơn trả, tồn chưa đổi; đơn Thành công, trạng thái Thành công → tồn tăng, có tiền hoàn; trả lần hai quá số → không lưu được.
-- [ ] **Bước 5: commit** "Đơn hàng: phiếu trả hàng ở mọi trạng thái, sinh đơn trả như Nhanh (dữ liệu giả)".
+- [x] **Bước 2:** chạy → FAIL. **Bước 3:** sửa các tệp. **Bước 4:** kiểm chung. Xem tay: trả 1 trong 2 món của đơn Đang chuyển, trạng thái Đang chuyển → có đơn trả, tồn chưa đổi; đơn Thành công, trạng thái Thành công → tồn tăng, có tiền hoàn; trả lần hai quá số → không lưu được.
+- [x] **Bước 5: commit** "Đơn hàng: phiếu trả hàng ở mọi trạng thái, sinh đơn trả như Nhanh (dữ liệu giả)".
 
 ### Việc 6. Lịch trình dạng đường kẻ, Xem hành trình đơn (việc 10)
 

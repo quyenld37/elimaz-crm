@@ -54,6 +54,7 @@ import { PackTab } from "./PackTab";
 import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
 import { historyRows, type HistoryRow } from "./timelineRules";
+import { returnLinkOf } from "./returnRules";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
@@ -164,6 +165,20 @@ function TopBar({
   );
 }
 
+function GoOrder({ id, code, onGo }: { id: string; code: string; onGo: (id: string) => void }) {
+  return (
+    <Button
+      variant="link"
+      className="h-auto p-0 font-semibold tabular-nums"
+      onClick={() => {
+        onGo(id);
+      }}
+    >
+      {code}
+    </Button>
+  );
+}
+
 /** Đơn đầy đủ nhìn từ menu trạng thái. */
 const menuOf = (o: Order, shipment: { trackingCode?: string; status?: string } | undefined): MenuOrder => ({
   label: o.label ?? "new",
@@ -171,6 +186,7 @@ const menuOf = (o: Order, shipment: { trackingCode?: string; status?: string } |
   // Vận đơn chưa tải xong thì coi như còn mã: không để lộ Xóa, Sửa ở đơn đã gửi hãng.
   tracking: shipment === undefined ? o.currentShipmentId !== undefined : (shipment.trackingCode ?? "") !== "",
   backAtShop: shipment?.status === "returned",
+  isReturn: returnLinkOf(o).isReturn,
 });
 
 const PRIMARY: readonly ActKey[] = ["confirm", "ship", "receive"];
@@ -187,17 +203,20 @@ function View({
   const menu = menuOf(o, shipment);
   const items = orderMenu(menu, can);
   const has = (act: ActKey) => items.some((m) => m.act === act);
+  // Đơn khách trả lại hàng chỉ có tab Thông tin (plan 7d).
+  const link = returnLinkOf(o);
+  const full = !link.isReturn;
   const tabs = [
     { key: "tin", text: "Thông tin", on: true },
     { key: "sua", text: "Xác nhận", on: has("edit") },
-    { key: "in", text: "In & đóng gói", on: true },
+    { key: "in", text: "In & đóng gói", on: full },
     // Gửi xong vẫn đứng ở tab này để thấy mã vận đơn và in ngay.
     {
       key: "gui",
       text: "Gửi vận chuyển",
       on: has("ship") || (p.tab === "gui" && o.currentShipmentId !== undefined),
     },
-    { key: "lich", text: "Lịch trình", on: true },
+    { key: "lich", text: "Lịch trình", on: full },
   ] as const;
   const tab: DetailTab = tabs.find((t) => t.key === p.tab && t.on)?.key ?? "tin";
   const main = items.find((m) => m.act !== undefined && PRIMARY.includes(m.act));
@@ -219,14 +238,14 @@ function View({
       {PRIMARY_TEXT[mainAct] ?? main?.text}
     </Button>
   );
-  const more = (
+  const more = full && (
     <StatusMenu o={menu} can={can} hide={["view", ...(mainAct === undefined ? [] : [mainAct])]} onAct={act}>
       <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
         Thao tác <ChevronDown />
       </Button>
     </StatusMenu>
   );
-  const print = tab !== "in" && (
+  const print = full && tab !== "in" && (
     <Button
       variant="outline"
       size="lg"
@@ -247,6 +266,7 @@ function View({
         />
         <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />
         {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
+        {link.isReturn && <StatusBadge hue="gray">Khách trả lại hàng</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
           {print}
           {more}
@@ -273,7 +293,7 @@ function View({
                   {t.text}
                 </TabsTrigger>
               ))}
-            {["Thanh toán", "API"].map((t) => (
+            {(full ? ["Thanh toán", "API"] : []).map((t) => (
               <TabsTrigger key={t} value={t} disabled className={TAB}>
                 {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
               </TabsTrigger>
@@ -295,7 +315,7 @@ function View({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
             {import.meta.env.MODE === "gia" && <CarrierSim o={o} />}
-            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} />}
+            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
             {tab === "in" && <PackTab o={o} />}
             {tab === "gui" && (
               <ShipPanel
@@ -314,7 +334,7 @@ function View({
           </div>
         </div>
       )}
-      {tab !== "sua" && (
+      {tab !== "sua" && full && (
         <div className="flex shrink-0 gap-2 border-t bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
           {print}
           {more}
@@ -363,7 +383,18 @@ function EditTab({
   );
 }
 
-function Info({ o, can, fee }: { o: Order; can: (p: string) => boolean; fee: number | undefined }) {
+function Info({
+  o,
+  can,
+  fee,
+  onGo,
+}: {
+  o: Order;
+  can: (p: string) => boolean;
+  fee: number | undefined;
+  onGo: (id: string) => void;
+}) {
+  const link = returnLinkOf(o);
   const qc = useQueryClient();
   const write = useWriteAction(sendAct);
   const save = async (req: { careBy?: string; trafficSourceId?: string }, done: string) => {
@@ -378,9 +409,27 @@ function Info({ o, can, fee }: { o: Order; can: (p: string) => boolean; fee: num
   return (
     <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        {(link.sourceId !== undefined || link.returnOrders.length > 0) && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-muted px-3 py-2.5">
+            {link.sourceId !== undefined && (
+              <>
+                Trả từ đơn:
+                <GoOrder id={link.sourceId} code={link.sourceCode ?? ""} onGo={onGo} />
+              </>
+            )}
+            {link.returnOrders.length > 0 && (
+              <>
+                Đơn khách trả lại hàng:
+                {link.returnOrders.map((r) => (
+                  <GoOrder key={r.id} id={r.id} code={r.code} onGo={onGo} />
+                ))}
+              </>
+            )}
+          </div>
+        )}
         <Customer o={o} />
         <Products items={o.items} />
-        <OrderShipment o={o} can={can} />
+        {!link.isReturn && <OrderShipment o={o} can={can} />}
         {(o.returns ?? []).length > 0 && (
           <Section title="Hàng hoàn, trả hàng" className="flex flex-col gap-3">
             {(o.returns ?? []).map((r) => (

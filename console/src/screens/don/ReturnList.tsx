@@ -224,7 +224,7 @@ export function ReturnList() {
           ) : rows.length === 0 ? (
             <EmptyBlock
               title="Không có phiếu trả nào"
-              text="Phiếu trả tạo từ đơn Thành công. Thử chọn khoảng ngày dài hơn."
+              text="Phiếu trả tạo từ menu trạng thái của đơn. Thử chọn khoảng ngày dài hơn."
             />
           ) : (
             <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
@@ -284,14 +284,28 @@ function Goods({ l }: { l: ReturnLine | undefined }) {
   );
 }
 
+const orderHref = (id: string) => `/don?ky=all&don=${encodeURIComponent(id)}`;
+const LINK = "text-primary-strong tabular-nums hover:underline";
+
+/** "Trả từ đơn: <mã đơn gốc>" và đường tới đơn trả sinh từ phiếu. */
 function OrderLink({ r }: { r: ReturnRow }) {
   return (
-    <Link
-      to={`/don?ky=all&don=${encodeURIComponent(r.orderId)}`}
-      className="text-primary-strong tabular-nums hover:underline"
-    >
-      Đơn {r.orderCode}
-    </Link>
+    <div>
+      <div>
+        Trả từ đơn:{" "}
+        <Link to={orderHref(r.orderId)} className={LINK}>
+          {r.orderCode}
+        </Link>
+      </div>
+      {r.returnOrderId !== undefined && (
+        <div>
+          ID đơn hàng:{" "}
+          <Link to={orderHref(r.returnOrderId)} className={LINK}>
+            {r.returnOrderCode}
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -423,13 +437,14 @@ function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose:
   const found = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "return-pick", q),
     enabled: q.length >= 3,
-    queryFn: () => unwrap(listOrders({ query: { q, label: ["delivered"], limit: 10 } })),
+    // Nhanh cho tạo phiếu trả ở mọi trạng thái (plan 7d).
+    queryFn: () => unwrap(listOrders({ query: { q, limit: 10 } })),
   });
   return (
     <Popup
       icon={Undo2}
       title="Tạo phiếu trả hàng"
-      text="Tìm đơn khách đã nhận, theo ID đơn hoặc số điện thoại"
+      text="Tìm đơn khách trả, theo ID đơn hoặc số điện thoại"
       onClose={onClose}
     >
       <PopupBody className="gap-3 pb-6">
@@ -441,7 +456,7 @@ function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose:
           onValue={setText}
           items={q.length >= 3 ? found.data?.items : undefined}
           loading={q.length >= 3 && found.isFetching}
-          empty={found.isError ? "Chưa tìm được, thử lại sau" : "Không có đơn Thành công nào khớp"}
+          empty={found.isError ? "Chưa tìm được, thử lại sau" : "Không có đơn nào khớp"}
           itemKey={(o) => o.id}
           render={(o) => (
             <span className="flex w-full items-center justify-between gap-3">
