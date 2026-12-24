@@ -20497,6 +20497,249 @@ func (s *CustomerPage) SetNextCursor(val OptString) {
 
 func (*CustomerPage) listCustomersRes() {}
 
+// Ref: #/components/schemas/CustomerPurchase
+type CustomerPurchase struct {
+	Type CustomerPurchaseType `json:"type"`
+	At   time.Time            `json:"at"`
+	// Mã đơn (sale) hay mã phiếu trả (return).
+	Code        string    `json:"code"`
+	OrderId     uuid.UUID `json:"orderId"`
+	OrderCode   string    `json:"orderCode"`
+	VariantId   uuid.UUID `json:"variantId"`
+	Sku         string    `json:"sku"`
+	ProductName string    `json:"productName"`
+	Color       string    `json:"color"`
+	Size        string    `json:"size"`
+	// Số khách nhận (sale) hay số trả (return).
+	Quantity  int32 `json:"quantity"`
+	UnitPrice Money `json:"unitPrice"`
+	// Mọi khoản giảm của dòng; không có ở dòng trả.
+	Discount OptMoney    `json:"discount"`
+	Total    SignedMoney `json:"total"`
+}
+
+// GetType returns the value of Type.
+func (s *CustomerPurchase) GetType() CustomerPurchaseType {
+	return s.Type
+}
+
+// GetAt returns the value of At.
+func (s *CustomerPurchase) GetAt() time.Time {
+	return s.At
+}
+
+// GetCode returns the value of Code.
+func (s *CustomerPurchase) GetCode() string {
+	return s.Code
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *CustomerPurchase) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *CustomerPurchase) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *CustomerPurchase) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetSku returns the value of Sku.
+func (s *CustomerPurchase) GetSku() string {
+	return s.Sku
+}
+
+// GetProductName returns the value of ProductName.
+func (s *CustomerPurchase) GetProductName() string {
+	return s.ProductName
+}
+
+// GetColor returns the value of Color.
+func (s *CustomerPurchase) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *CustomerPurchase) GetSize() string {
+	return s.Size
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *CustomerPurchase) GetQuantity() int32 {
+	return s.Quantity
+}
+
+// GetUnitPrice returns the value of UnitPrice.
+func (s *CustomerPurchase) GetUnitPrice() Money {
+	return s.UnitPrice
+}
+
+// GetDiscount returns the value of Discount.
+func (s *CustomerPurchase) GetDiscount() OptMoney {
+	return s.Discount
+}
+
+// GetTotal returns the value of Total.
+func (s *CustomerPurchase) GetTotal() SignedMoney {
+	return s.Total
+}
+
+// SetType sets the value of Type.
+func (s *CustomerPurchase) SetType(val CustomerPurchaseType) {
+	s.Type = val
+}
+
+// SetAt sets the value of At.
+func (s *CustomerPurchase) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCode sets the value of Code.
+func (s *CustomerPurchase) SetCode(val string) {
+	s.Code = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *CustomerPurchase) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *CustomerPurchase) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *CustomerPurchase) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetSku sets the value of Sku.
+func (s *CustomerPurchase) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetProductName sets the value of ProductName.
+func (s *CustomerPurchase) SetProductName(val string) {
+	s.ProductName = val
+}
+
+// SetColor sets the value of Color.
+func (s *CustomerPurchase) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *CustomerPurchase) SetSize(val string) {
+	s.Size = val
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *CustomerPurchase) SetQuantity(val int32) {
+	s.Quantity = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *CustomerPurchase) SetUnitPrice(val Money) {
+	s.UnitPrice = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *CustomerPurchase) SetDiscount(val OptMoney) {
+	s.Discount = val
+}
+
+// SetTotal sets the value of Total.
+func (s *CustomerPurchase) SetTotal(val SignedMoney) {
+	s.Total = val
+}
+
+// Ref: #/components/schemas/CustomerPurchasePage
+type CustomerPurchasePage struct {
+	Items      []CustomerPurchase `json:"items"`
+	NextCursor OptString          `json:"nextCursor"`
+	// Tổng số dòng theo bộ lọc.
+	Total int32 `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *CustomerPurchasePage) GetItems() []CustomerPurchase {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *CustomerPurchasePage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// GetTotal returns the value of Total.
+func (s *CustomerPurchasePage) GetTotal() int32 {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *CustomerPurchasePage) SetItems(val []CustomerPurchase) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *CustomerPurchasePage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+// SetTotal sets the value of Total.
+func (s *CustomerPurchasePage) SetTotal(val int32) {
+	s.Total = val
+}
+
+func (*CustomerPurchasePage) listCustomerPurchasesRes() {}
+
+// Ref: #/components/schemas/CustomerPurchaseType
+type CustomerPurchaseType string
+
+const (
+	CustomerPurchaseTypeSale   CustomerPurchaseType = "sale"
+	CustomerPurchaseTypeReturn CustomerPurchaseType = "return"
+)
+
+// AllValues returns all CustomerPurchaseType values.
+func (CustomerPurchaseType) AllValues() []CustomerPurchaseType {
+	return []CustomerPurchaseType{
+		CustomerPurchaseTypeSale,
+		CustomerPurchaseTypeReturn,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CustomerPurchaseType) MarshalText() ([]byte, error) {
+	switch s {
+	case CustomerPurchaseTypeSale:
+		return []byte(s), nil
+	case CustomerPurchaseTypeReturn:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CustomerPurchaseType) UnmarshalText(data []byte) error {
+	switch CustomerPurchaseType(data) {
+	case CustomerPurchaseTypeSale:
+		*s = CustomerPurchaseTypeSale
+		return nil
+	case CustomerPurchaseTypeReturn:
+		*s = CustomerPurchaseTypeReturn
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ngưỡng nhóm khách của shop; chưa lưu lần nào → mặc định, version 0.
 // Ref: #/components/schemas/CustomerSegmentSettings
 type CustomerSegmentSettings struct {
@@ -22716,6 +22959,7 @@ func (*ErrorStatusCode) listCustomerCallsRes()              {}
 func (*ErrorStatusCode) listCustomerConversationsRes()      {}
 func (*ErrorStatusCode) listCustomerExportsRes()            {}
 func (*ErrorStatusCode) listCustomerMergeCandidatesRes()    {}
+func (*ErrorStatusCode) listCustomerPurchasesRes()          {}
 func (*ErrorStatusCode) listCustomerTagsRes()               {}
 func (*ErrorStatusCode) listCustomersRes()                  {}
 func (*ErrorStatusCode) listDeletedCustomersRes()           {}
@@ -35387,6 +35631,52 @@ func (o OptCustomerListItemMatchedBy) Get() (v CustomerListItemMatchedBy, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCustomerListItemMatchedBy) Or(d CustomerListItemMatchedBy) CustomerListItemMatchedBy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCustomerPurchaseType returns new OptCustomerPurchaseType with value set to v.
+func NewOptCustomerPurchaseType(v CustomerPurchaseType) OptCustomerPurchaseType {
+	return OptCustomerPurchaseType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCustomerPurchaseType is optional CustomerPurchaseType.
+type OptCustomerPurchaseType struct {
+	Value CustomerPurchaseType
+	Set   bool
+}
+
+// IsSet returns true if OptCustomerPurchaseType was set.
+func (o OptCustomerPurchaseType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCustomerPurchaseType) Reset() {
+	var v CustomerPurchaseType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCustomerPurchaseType) SetTo(v CustomerPurchaseType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCustomerPurchaseType) Get() (v CustomerPurchaseType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCustomerPurchaseType) Or(d CustomerPurchaseType) CustomerPurchaseType {
 	if v, ok := o.Get(); ok {
 		return v
 	}

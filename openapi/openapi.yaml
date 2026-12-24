@@ -2948,6 +2948,47 @@ paths:
                 $ref: "#/components/schemas/TimelinePage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/purchases:
+    get:
+      operationId: listCustomerPurchases
+      summary: 'Món đã mua, đã trả của cả nhóm khách, mới nhất trước (KH-3)'
+      description: |
+        Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
+        công); dòng return là món trả của phiếu khách trả, đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào.
+        Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
+      x-permission: customer.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - name: from
+          in: query
+          required: false
+          description: Từ lúc này (tính cả)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Trước lúc này (không tính)
+          schema:
+            type: string
+            format: date-time
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CustomerPurchaseType"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCustomerPurchases
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPurchasePage"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/notes:
     post:
       operationId: addCustomerNote
@@ -17677,6 +17718,63 @@ components:
         nextCursor:
           type: string
     # --- Khách (customer) ---
+    CustomerPurchaseType:
+      type: string
+      enum: [sale, return]
+    CustomerPurchase:
+      type: object
+      required: [type, at, code, orderId, orderCode, variantId, sku, productName, color, size, quantity, unitPrice, total]
+      properties:
+        type:
+          $ref: "#/components/schemas/CustomerPurchaseType"
+        at:
+          type: string
+          format: date-time
+        code:
+          type: string
+          description: Mã đơn (sale) hay mã phiếu trả (return)
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        variantId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        productName:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          description: Số khách nhận (sale) hay số trả (return)
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+        discount:
+          $ref: "#/components/schemas/Money"
+          description: Mọi khoản giảm của dòng; không có ở dòng trả
+        total:
+          $ref: "#/components/schemas/SignedMoney"
+    CustomerPurchasePage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPurchase"
+        nextCursor:
+          type: string
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Tổng số dòng theo bộ lọc
     CustomerStats:
       type: object
       required: [orderCount, deliveredCount, returnedCount, totalSpent, returnRateBp]
