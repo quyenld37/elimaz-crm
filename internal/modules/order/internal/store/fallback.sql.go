@@ -118,7 +118,7 @@ const fallbackSellableVariants = `-- name: FallbackSellableVariants :many
 
 SELECT sku, product_name, color, size, price
 FROM catalog.variants_v
-WHERE seller_id = $1 AND sellable
+WHERE seller_id = $1 AND staff_sellable
 ORDER BY sku
 `
 
@@ -133,7 +133,7 @@ type FallbackSellableVariantsRow struct {
 // Bảng tính đơn dự phòng và nhập lại (kế hoạch M7, Task 268 = M7-23). Chạy trong tenancy.WithTenant; RLS lọc theo
 // tenant. Thứ tự khóa ADR-46 nhóm 7: fallback_imports → fallback_import_rows (cuối nhóm); transaction tạo từng đơn chỉ
 // chèn fallback_import_rows, không khóa fallback_imports.
-// Trang "Mã hàng" của mẫu: biến thể bán được của người bán, theo SKU.
+// Trang "Mã hàng" của mẫu: biến thể nhân viên bán được (gồm hàng Mới) của người bán, theo SKU.
 func (q *Queries) FallbackSellableVariants(ctx context.Context, sellerID uuid.UUID) ([]FallbackSellableVariantsRow, error) {
 	rows, err := q.db.Query(ctx, fallbackSellableVariants, sellerID)
 	if err != nil {

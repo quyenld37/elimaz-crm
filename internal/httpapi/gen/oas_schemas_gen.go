@@ -47468,11 +47468,15 @@ func (*ProductClassification) setProductClassificationRes() {}
 
 // Ref: #/components/schemas/ProductCounts
 type ProductCounts struct {
-	Total        int32 `json:"total"`
-	Draft        int32 `json:"draft"`
-	Active       int32 `json:"active"`
-	Discontinued int32 `json:"discontinued"`
-	// Mẫu nháp hay đang bán chưa có ảnh nào.
+	// Mọi mẫu chưa xóa, gồm cả Ngừng bán (listProducts không gửi status thì không có
+	// Ngừng bán).
+	Total  int32 `json:"total"`
+	Draft  int32 `json:"draft"`
+	Active int32 `json:"active"`
+	// Mẫu ở trạng thái Hết hàng (khác stock.outOfStock, đếm theo tồn).
+	OutOfStock   OptInt32 `json:"outOfStock"`
+	Discontinued int32    `json:"discontinued"`
+	// Mẫu chưa ngừng bán chưa có ảnh nào.
 	MissingImage int32 `json:"missingImage"`
 	// Chỉ khi gửi warehouseId.
 	Stock OptProductCountsStock `json:"stock"`
@@ -47491,6 +47495,11 @@ func (s *ProductCounts) GetDraft() int32 {
 // GetActive returns the value of Active.
 func (s *ProductCounts) GetActive() int32 {
 	return s.Active
+}
+
+// GetOutOfStock returns the value of OutOfStock.
+func (s *ProductCounts) GetOutOfStock() OptInt32 {
+	return s.OutOfStock
 }
 
 // GetDiscontinued returns the value of Discontinued.
@@ -47521,6 +47530,11 @@ func (s *ProductCounts) SetDraft(val int32) {
 // SetActive sets the value of Active.
 func (s *ProductCounts) SetActive(val int32) {
 	s.Active = val
+}
+
+// SetOutOfStock sets the value of OutOfStock.
+func (s *ProductCounts) SetOutOfStock(val OptInt32) {
+	s.OutOfStock = val
 }
 
 // SetDiscontinued sets the value of Discontinued.
@@ -48128,12 +48142,16 @@ func (s *ProductSizeStock) SetAvailable(val int64) {
 	s.Available = val
 }
 
+// Trạng thái bán: draft Mới (nhân viên bán được, ẩn với khách), active Đang bán,
+// out_of_stock Hết hàng (không lên đơn được, trang mẫu trên website vẫn xem được),
+// discontinued Ngừng bán.
 // Ref: #/components/schemas/ProductStatus
 type ProductStatus string
 
 const (
 	ProductStatusDraft        ProductStatus = "draft"
 	ProductStatusActive       ProductStatus = "active"
+	ProductStatusOutOfStock   ProductStatus = "out_of_stock"
 	ProductStatusDiscontinued ProductStatus = "discontinued"
 )
 
@@ -48142,6 +48160,7 @@ func (ProductStatus) AllValues() []ProductStatus {
 	return []ProductStatus{
 		ProductStatusDraft,
 		ProductStatusActive,
+		ProductStatusOutOfStock,
 		ProductStatusDiscontinued,
 	}
 }
@@ -48152,6 +48171,8 @@ func (s ProductStatus) MarshalText() ([]byte, error) {
 	case ProductStatusDraft:
 		return []byte(s), nil
 	case ProductStatusActive:
+		return []byte(s), nil
+	case ProductStatusOutOfStock:
 		return []byte(s), nil
 	case ProductStatusDiscontinued:
 		return []byte(s), nil
@@ -48168,6 +48189,9 @@ func (s *ProductStatus) UnmarshalText(data []byte) error {
 		return nil
 	case ProductStatusActive:
 		*s = ProductStatusActive
+		return nil
+	case ProductStatusOutOfStock:
+		*s = ProductStatusOutOfStock
 		return nil
 	case ProductStatusDiscontinued:
 		*s = ProductStatusDiscontinued
@@ -63598,7 +63622,7 @@ type VariantSearchHit struct {
 	Color       string    `json:"color"`
 	Size        string    `json:"size"`
 	Price       Money     `json:"price"`
-	// Mẫu và biến thể đều đang bán.
+	// Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán).
 	Sellable bool `json:"sellable"`
 }
 
@@ -65270,8 +65294,10 @@ func (*WebAvailability) webAvailabilityRes() {}
 // Ref: #/components/schemas/WebAvailabilityItem
 type WebAvailabilityItem struct {
 	VariantId uuid.UUID `json:"variantId"`
-	Available bool      `json:"available"`
-	Low       bool      `json:"low"`
+	// Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false
+	// dù kho còn.
+	Available bool `json:"available"`
+	Low       bool `json:"low"`
 	// Số có thể bán khi low (1–3), null khi không low. Không bắt buộc để bản đệm cũ
 	// (trước Task 676) vẫn đọc được; thiếu khóa thì hiểu như null.
 	LowStockQuantity OptNilInt32 `json:"lowStockQuantity"`
@@ -72091,9 +72117,11 @@ type WebVariant struct {
 	Size    string        `json:"size"`
 	Price   Money         `json:"price"`
 	Status  VariantStatus `json:"status"`
-	// Mẫu và biến thể đang bán (false → website ẩn, không đặt được).
+	// Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false
+	// → website ẩn, không đặt được. Mua được hay không xem thêm available.
 	Sellable bool `json:"sellable"`
-	// Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng).
+	// Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu
+	// Hết hàng luôn false.
 	Available bool `json:"available"`
 	// Task 676: số có thể bán ở kho mặc định khi còn 1–3 (như low của
 	// /web/availability), null khi không. Theo bộ đệm danh mục (60 s); số mới hơn ở

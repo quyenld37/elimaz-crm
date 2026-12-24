@@ -29,7 +29,7 @@ func (q *Queries) BarcodeExists(ctx context.Context, arg BarcodeExistsParams) (b
 }
 
 const getSaleVariant = `-- name: GetSaleVariant :one
-SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable
+SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable, staff_sellable
 FROM catalog.variants_v
 WHERE seller_id = $1 AND variant_id = $2
 `
@@ -40,17 +40,19 @@ type GetSaleVariantParams struct {
 }
 
 type GetSaleVariantRow struct {
-	VariantID   uuid.UUID
-	SellerID    uuid.UUID
-	ProductID   uuid.UUID
-	Sku         string
-	ProductName string
-	Color       string
-	Size        string
-	Price       int64
-	Sellable    pgtype.Bool
+	VariantID     uuid.UUID
+	SellerID      uuid.UUID
+	ProductID     uuid.UUID
+	Sku           string
+	ProductName   string
+	Color         string
+	Size          string
+	Price         int64
+	Sellable      pgtype.Bool
+	StaffSellable pgtype.Bool
 }
 
+// sellable: website bán được (chỉ Đang bán); staff_sellable: nhân viên lên đơn được (Mới, Đang bán).
 func (q *Queries) GetSaleVariant(ctx context.Context, arg GetSaleVariantParams) (GetSaleVariantRow, error) {
 	row := q.db.QueryRow(ctx, getSaleVariant, arg.SellerID, arg.VariantID)
 	var i GetSaleVariantRow
@@ -64,6 +66,7 @@ func (q *Queries) GetSaleVariant(ctx context.Context, arg GetSaleVariantParams) 
 		&i.Size,
 		&i.Price,
 		&i.Sellable,
+		&i.StaffSellable,
 	)
 	return i, err
 }
@@ -205,12 +208,14 @@ func (q *Queries) ListProductVariants(ctx context.Context, arg ListProductVarian
 const listSaleVariants = `-- name: ListSaleVariants :many
 SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price
 FROM catalog.variants_v
-WHERE seller_id = $1 AND variant_id = ANY($2::uuid[]) AND sellable
+WHERE seller_id = $1 AND variant_id = ANY($2::uuid[])
+    AND (CASE WHEN $3::boolean THEN sellable ELSE staff_sellable END)
 `
 
 type ListSaleVariantsParams struct {
 	SellerID   uuid.UUID
 	VariantIds []uuid.UUID
+	Web        bool
 }
 
 type ListSaleVariantsRow struct {
@@ -224,8 +229,9 @@ type ListSaleVariantsRow struct {
 	Price       int64
 }
 
+// web: lọc theo sellable, không thì theo staff_sellable (như GetSaleVariant).
 func (q *Queries) ListSaleVariants(ctx context.Context, arg ListSaleVariantsParams) ([]ListSaleVariantsRow, error) {
-	rows, err := q.db.Query(ctx, listSaleVariants, arg.SellerID, arg.VariantIds)
+	rows, err := q.db.Query(ctx, listSaleVariants, arg.SellerID, arg.VariantIds, arg.Web)
 	if err != nil {
 		return nil, err
 	}

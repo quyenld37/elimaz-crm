@@ -36848,16 +36848,18 @@ func decodeListPendingDraftsParams(args [1]string, argsEscaped bool, r *http.Req
 
 // ListProductsParams is parameters of listProducts operation.
 type ListProductsParams struct {
-	Q           OptString       `json:",omitempty,omitzero"`
+	Q OptString `json:",omitempty,omitzero"`
+	// Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì
+	// gồm cả Ngừng bán.
 	Status      []ProductStatus `json:",omitempty"`
 	CategoryId  OptUUID         `json:",omitempty,omitzero"`
 	TagId       OptUUID         `json:",omitempty,omitzero"`
 	WarehouseId OptUUID         `json:",omitempty,omitzero"`
 	// Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out
-	// hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task
-	// 576).
+	// hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ
+	// (Task 576).
 	Stock OptListProductsStock `json:",omitempty,omitzero"`
-	// True = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576).
+	// True = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576).
 	MissingImage OptBool   `json:",omitempty,omitzero"`
 	Cursor       OptString `json:",omitempty,omitzero"`
 	Limit        OptInt32  `json:",omitempty,omitzero"`
@@ -37060,7 +37062,7 @@ func decodeListProductsParams(args [0]string, argsEscaped bool, r *http.Request)
 				if err := (validate.Array{
 					MinLength:    0,
 					MinLengthSet: false,
-					MaxLength:    3,
+					MaxLength:    4,
 					MaxLengthSet: true,
 				}).ValidateLength(len(params.Status)); err != nil {
 					return errors.Wrap(err, "array")

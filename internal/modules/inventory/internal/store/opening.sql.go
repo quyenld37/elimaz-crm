@@ -77,14 +77,14 @@ const countOpeningUncounted = `-- name: CountOpeningUncounted :one
 SELECT count(*)::int
 FROM catalog.variants_v AS v
 JOIN catalog.products_v AS p ON p.seller_id = v.seller_id AND p.product_id = v.product_id
-WHERE v.variant_status = 'active' AND v.product_status IN ('draft', 'active') AND p.deleted_at IS NULL
+WHERE v.variant_status = 'active' AND v.product_status IN ('draft', 'active', 'out_of_stock') AND p.deleted_at IS NULL
   AND NOT EXISTS (
       SELECT 1 FROM inventory.stocktake_lines AS l
       WHERE l.stocktake_id = $1 AND l.variant_id = v.variant_id
   )
 `
 
-// Biến thể phải đếm (active, của mẫu draft hoặc active chưa xóa; cùng điều kiện với opening_status_v) mà phiên chưa có
+// Biến thể phải đếm (active, của mẫu draft, active hay out_of_stock chưa xóa; cùng điều kiện với opening_status_v) mà phiên chưa có
 // dòng đếm.
 func (q *Queries) CountOpeningUncounted(ctx context.Context, stocktakeID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countOpeningUncounted, stocktakeID)

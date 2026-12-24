@@ -3,10 +3,10 @@
 -- chèn fallback_import_rows, không khóa fallback_imports.
 
 -- name: FallbackSellableVariants :many
--- Trang "Mã hàng" của mẫu: biến thể bán được của người bán, theo SKU.
+-- Trang "Mã hàng" của mẫu: biến thể nhân viên bán được (gồm hàng Mới) của người bán, theo SKU.
 SELECT sku, product_name, color, size, price
 FROM catalog.variants_v
-WHERE seller_id = @seller_id AND sellable
+WHERE seller_id = @seller_id AND staff_sellable
 ORDER BY sku;
 
 -- name: FallbackVariantsBySKU :many

@@ -296,7 +296,7 @@ func (o *webOrder) quote(ctx context.Context, tx pgx.Tx) (WebQuote, error) {
 		if l.Problem != ProblemUnavailable {
 			continue
 		}
-		switch err := missingVariant(ctx, tx, o.seller, l.VariantID); {
+		switch err := missingVariant(ctx, tx, o.seller, l.VariantID, catalog.ForWeb); {
 		case errors.Is(err, ErrMixedSellers):
 			return WebQuote{}, fmt.Errorf("đơn web: %w", err)
 		case errors.Is(err, ErrNotForSale), errors.Is(err, ErrVariantNotFound):

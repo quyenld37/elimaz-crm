@@ -435,7 +435,11 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 			return drafted{}, err
 		}
 	}
-	lines, err := saleLines(ctx, tx, p.seller, p.lines)
+	who := catalog.ForStaff
+	if p.web != nil {
+		who = catalog.ForWeb
+	}
+	lines, err := saleLines(ctx, tx, p.seller, p.lines, who)
 	if err != nil {
 		return drafted{}, err
 	}
@@ -590,15 +594,15 @@ type line struct {
 	discount int64
 }
 
-// saleLines đọc các biến thể của đơn trong một câu (catalog.VariantsForSale); biến thể thiếu trong kết quả được hỏi
-// lại từng cái theo thứ tự nhập để biết lý do: ngừng bán → ErrNotForSale; có ở người bán khác của shop →
+// saleLines đọc các biến thể của đơn mà who bán được trong một câu (catalog.VariantsForSale); biến thể thiếu trong kết quả được hỏi
+// lại từng cái theo thứ tự nhập để biết lý do: không bán được → ErrNotForSale; có ở người bán khác của shop →
 // ErrMixedSellers (KH14); không có trong shop (kể cả của tenant khác) → ErrVariantNotFound.
-func saleLines(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, in []LineInput) ([]line, error) {
+func saleLines(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, in []LineInput, who catalog.Audience) ([]line, error) {
 	ids := make([]uuid.UUID, len(in))
 	for i, l := range in {
 		ids[i] = l.VariantID
 	}
-	sale, err := catalog.VariantsForSale(ctx, tx, sellerID, ids)
+	sale, err := catalog.VariantsForSale(ctx, tx, sellerID, ids, who)
 	if err != nil {
 		return nil, fmt.Errorf("kiểm biến thể: %w", err)
 	}
@@ -606,16 +610,16 @@ func saleLines(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, in []LineInpu
 	for i, l := range in {
 		v, ok := sale[l.VariantID]
 		if !ok {
-			return nil, missingVariant(ctx, tx, sellerID, l.VariantID)
+			return nil, missingVariant(ctx, tx, sellerID, l.VariantID, who)
 		}
 		out[i] = line{variant: v, qty: l.Quantity, discount: l.LineDiscount}
 	}
 	return out, nil
 }
 
-// missingVariant trả lý do biến thể id không bán được cho người bán sellerID.
-func missingVariant(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) error {
-	_, err := catalog.VariantForSale(ctx, tx, sellerID, id)
+// missingVariant trả lý do who không bán được biến thể id của người bán sellerID.
+func missingVariant(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, who catalog.Audience) error {
+	_, err := catalog.VariantForSale(ctx, tx, sellerID, id, who)
 	switch {
 	case errors.Is(err, catalog.ErrNotForSale):
 		return ErrNotForSale

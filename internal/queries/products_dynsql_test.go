@@ -125,7 +125,8 @@ func testSearchByBarcode(t *testing.T, f *fixture) {
 	}
 }
 
-// Mã mẫu theo tiền tố: "p0420" ra 5 biến thể của P04200…P04209 đứng trước; trạng thái bán được đúng theo mẫu.
+// Mã mẫu theo tiền tố: "p0420" ra 5 biến thể của P04200…P04209 đứng trước; nhân viên bán được mẫu Mới và
+// Đang bán, không bán được mẫu ngừng bán.
 func testSearchByProductCode(t *testing.T, f *fixture) {
 	hits := search(t, f, f.tenantA, f.sellerA, "p0420", 100)
 	codes := hitCodes(hits)
@@ -137,7 +138,7 @@ func testSearchByProductCode(t *testing.T, f *fixture) {
 	for _, h := range hits {
 		// status theo g % 4: 1 → active; 2 → draft; 3 → discontinued; 0 → active.
 		n := int(h.ProductCode[5] - '0')
-		if wantSellable := n%4 == 0 || n%4 == 1; h.Sellable != wantSellable {
+		if wantSellable := n%4 != 3; h.Sellable != wantSellable {
 			t.Fatalf("%s: sellable %v, muốn %v", h.SKU, h.Sellable, wantSellable)
 		}
 	}
@@ -242,7 +243,7 @@ func testPagesAll(t *testing.T, f *fixture) {
 
 // Cột của một mẫu: số biến thể, giá nhỏ nhất/lớn nhất, tổng có thể bán ở kho, đường danh mục.
 func testListColumns(t *testing.T, f *fixture) {
-	rows, next := list(t, f, f.tenantA, queries.ProductFilter{SellerID: f.sellerA, Q: "P00003", WarehouseID: f.warehouseA, Limit: 10})
+	rows, next := list(t, f, f.tenantA, queries.ProductFilter{SellerID: f.sellerA, Q: "P00003", Status: []string{"discontinued"}, WarehouseID: f.warehouseA, Limit: 10})
 	if len(rows) != 1 || next != nil {
 		t.Fatalf("muốn đúng 1 mẫu P00003, nhận %d (next %v)", len(rows), next)
 	}
@@ -288,6 +289,9 @@ func testListColumns(t *testing.T, f *fixture) {
 	}
 }
 
+// allStatuses là mọi trạng thái mẫu (bốn giá trị, như màn hình gửi khi muốn thấy cả ngừng bán).
+func allStatuses() []string { return []string{"draft", "active", "out_of_stock", "discontinued"} }
+
 // Lọc trạng thái, danh mục (gồm con), nhãn, Q; đếm bằng duyệt hết trang 100.
 func testListFilters(t *testing.T, f *fixture) {
 	count := func(pf queries.ProductFilter) int {
@@ -309,14 +313,19 @@ func testListFilters(t *testing.T, f *fixture) {
 		pf   queries.ProductFilter
 		want int
 	}{
-		// 10.000 mẫu P + DAM01, DAM011, NOSTOCK.
-		{"tất cả", queries.ProductFilter{}, 10003},
+		// Không gửi trạng thái: 10.000 mẫu P + DAM01, DAM011, NOSTOCK, HETHANG, trừ 2.500 mẫu P ngừng bán.
+		{"không gửi trạng thái", queries.ProductFilter{}, 7504},
+		{"mọi trạng thái", queries.ProductFilter{Status: allStatuses()}, 10004},
 		// draft: g % 4 = 1 → (1 + g%4) = 2? ARRAY[active, active, draft, discontinued][1 + g%4]: draft khi g%4 = 2.
 		{"nháp", queries.ProductFilter{Status: []string{"draft"}}, 2500},
+		{"hết hàng", queries.ProductFilter{Status: []string{"out_of_stock"}}, 1},
+		{"hết hàng, không gửi trạng thái", queries.ProductFilter{Q: "HETHANG"}, 1},
+		{"ngừng bán, không gửi trạng thái", queries.ProductFilter{Q: "P00003"}, 0},
 		{"nháp hoặc ngừng", queries.ProductFilter{Status: []string{"draft", "discontinued"}}, 5000},
-		// Váy gồm Váy dài: g % 3 = 0 → 3333 mẫu.
-		{"danh mục cha", queries.ProductFilter{CategoryID: &dress}, 3333},
-		{"nhãn", queries.ProductFilter{TagID: &tag}, 1428},
+		// Váy gồm Váy dài: g % 3 = 0 → 3333 mẫu, 834 mẫu ngừng bán (g % 4 = 3). Nhãn: g % 7 = 0 → 1428, 357 mẫu ngừng bán.
+		{"danh mục cha", queries.ProductFilter{CategoryID: &dress}, 2499},
+		{"danh mục cha, mọi trạng thái", queries.ProductFilter{CategoryID: &dress, Status: allStatuses()}, 3333},
+		{"nhãn", queries.ProductFilter{TagID: &tag}, 1071},
 		{"tìm đầm lụa", queries.ProductFilter{Q: "đầm lụa"}, 500},
 		{"tìm đầm lụa nháp", queries.ProductFilter{Q: "đầm lụa", Status: []string{"draft"}}, 0},
 		{"tìm theo SKU", queries.ProductFilter{Q: "DAM01-"}, 1},

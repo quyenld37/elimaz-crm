@@ -35,7 +35,7 @@ func TestMigrateM1Data(t *testing.T) {
 	testkit.MigrateBefore(t, ownerURL, "0300")
 	owner, app := testkit.OpenDB(t, ownerURL), testkit.OpenDB(t, appURL)
 	var s m1Seeded
-	testkit.SeedBeforeSoftDelete(t, owner, func() { s = seedM1Shipments(t, owner, app) })
+	testkit.SeedOnOldSchema(t, owner, func() { s = seedM1Shipments(t, owner, app) })
 	if _, err := db.Migrate(t.Context(), ownerURL); err != nil {
 		t.Fatalf("migrate 0300–0302 trên dữ liệu M1: %v", err)
 	}

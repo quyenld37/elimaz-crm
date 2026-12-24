@@ -26,6 +26,7 @@ func TestImporterRulesMatchCatalog(t *testing.T) {
 		{"số đo lớn nhất", importer.MaxMeasureMm, MaxMeasureMm},
 		{"draft", importer.StatusDraft, string(StatusDraft)},
 		{"active", importer.StatusActive, string(StatusActive)},
+		{"out_of_stock", importer.StatusOutOfStock, string(StatusOutOfStock)},
 		{"discontinued", importer.StatusDiscontinued, string(StatusDiscontinued)},
 	} {
 		if c.got != c.want {

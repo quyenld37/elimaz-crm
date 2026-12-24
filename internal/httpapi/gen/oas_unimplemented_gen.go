@@ -625,11 +625,11 @@ func (UnimplementedHandler) CountOrders(ctx context.Context, params CountOrdersP
 
 // CountProducts implements countProducts operation.
 //
-// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp
-// hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không
-// biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so
-// với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó,
-// không có → 403.
+// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock của stock chỉ đếm mẫu chưa
+// ngừng bán: sắp hết là có ít nhất một biến thể còn 1–2 cái có thể bán;
+// hết hàng là không biến thể nào còn có thể bán. shortage: có biến thể có thể
+// bán âm (thiếu so với phần giữ). stock chỉ có khi gửi warehouseId; cần
+// inventory.read ở kho đó, không có → 403.
 //
 // GET /api/v1/catalog/products/counts
 func (UnimplementedHandler) CountProducts(ctx context.Context, params CountProductsParams) (r CountProductsRes, _ error) {
@@ -4714,10 +4714,12 @@ func (UnimplementedHandler) WebCatalogChanges(ctx context.Context, params WebCat
 // WebCatalogProducts implements webCatalogProducts operation.
 //
 // Task 190 (M5-07). Chỉ mẫu chưa xóa của người bán đang hoạt động; mọi trạng
-// thái (draft, active, discontinued) để website tự ẩn. Mã trong ids không có trong kết
-// quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ khỏi bản
-// sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo
-// sự kiện sản phẩm.
+// thái (draft, active, discontinued) để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả
+// status active, biến thể đang bán vẫn sellable true nhưng available false dù kho còn
+// hàng: trang vẫn xem được, báo giá và đặt đơn bị từ chối. Mã trong ids không
+// có trong kết quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ
+// khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s,
+// làm mới theo sự kiện sản phẩm.
 //
 // GET /api/v1/web/catalog/products
 func (UnimplementedHandler) WebCatalogProducts(ctx context.Context, params WebCatalogProductsParams) (r WebCatalogProductsRes, _ error) {
