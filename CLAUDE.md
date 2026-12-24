@@ -20,8 +20,8 @@ sửa tệp vùng đó. Màn hình trông thế nào: `DESIGN.md`.
 
 Giao diện làm nhanh và gọn. Backend giữ đủ test. Chỉ test ca bị ảnh hưởng.
 
-Hook chỉ còn (chủ shop 24/12/2026): chặn sửa mã sinh, migration đã commit, tệp hook; chặn `git push`, `--no-verify`,
-`pkill`; tự format; quét bí mật lúc commit. Build và vet tự chạy trước khi báo xong phần Go, không còn hook nhắc.
+Hook chỉ còn (chủ shop 24/12/2026): chặn sửa mã sinh, migration đã commit, tệp hook; chặn push đè lịch sử hoặc xóa nhánh
+từ xa, `--no-verify`, `pkill`; tự format; quét bí mật lúc commit. Build và vet tự chạy trước khi báo xong phần Go, không còn hook nhắc.
 
 | Việc | Các bước |
 |---|---|

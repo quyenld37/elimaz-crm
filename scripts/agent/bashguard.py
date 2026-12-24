@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hook PreToolUse/Bash: chặn vài lệnh agent không được tự chạy. Thoát 2 + thông báo ở stderr = chặn.
-Chặn: git push, git commit --no-verify, đổi core.hooksPath, pkill/killall; agent reviewer chỉ chạy lệnh đọc.
+Chặn: git push đè lịch sử (--force), git commit --no-verify, đổi core.hooksPath, pkill/killall; agent reviewer chỉ chạy lệnh đọc.
 Lưới chống lỡ tay, không phải hàng rào chống người cố lách."""
 import json, re, shlex, sys
 
@@ -61,8 +61,10 @@ def check(argv, depth=0):
     sub, rest = (argv[i] if i < len(argv) else ""), argv[i + 1:]
     if any("hooksPath" in o for o in opts) or (sub == "config" and any("hooksPath" in r for r in rest)):
         block("không đổi core.hooksPath.")
-    if sub == "push":
-        block("push cần OK riêng của chủ shop trong chat.")
+    # Push thường được phép (chủ shop 24/12/2026); chặn push đè lịch sử và xóa nhánh trên máy chủ git,
+    # kể cả cờ ngắn gộp (-uf), cờ dài viết tắt (--force-w) và refspec xóa (:nhánh).
+    if sub == "push" and any(re.match(r"^-[nquv46]*[fd]", r) or r.startswith(("--for", "--m", "--de", "--pru", "+", ":")) for r in rest):
+        block("không push đè lịch sử hoặc xóa nhánh từ xa (--force, --delete, +nhánh, :nhánh). Gộp nhánh gốc vào rồi push thường.")
     if sub == "commit" and any(r in ("--no-verify", "-n") for r in rest):
         block("không dùng --no-verify; cổng commit (quét bí mật) phải chạy.")
 
