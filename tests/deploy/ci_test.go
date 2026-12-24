@@ -158,7 +158,7 @@ func TestCI_NoSecrets(t *testing.T) {
 // Mọi action bên thứ ba ghim theo mã commit 40 ký tự: thẻ phiên bản (v7) có thể bị dời sang mã khác.
 func TestCI_ActionsPinnedBySHA(t *testing.T) {
 	w := readWorkflow(t)
-	pinned := regexp.MustCompile(`^[\w.-]+/[\w.-]+@[0-9a-f]{40}$`)
+	pinned := regexp.MustCompile(`^[\w.-]+/[\w.-]+(/[\w.-]+)*@[0-9a-f]{40}$`) // có thể kèm thư mục con: actions/cache/restore
 	n := 0
 	for name, j := range w.Jobs {
 		for _, s := range j.Steps {
@@ -679,6 +679,26 @@ func TestCI_PRDoneNeedsEveryPRJob(t *testing.T) {
 	for name := range w.Jobs {
 		if strings.HasPrefix(name, "pr-") && name != "pr-xong" && !needs(done, name) {
 			t.Errorf("pr-xong thiếu %s trong needs", name)
+		}
+	}
+}
+
+// Cache Go và cache công cụ chỉ do job ci trên main ghi. Pull request đọc được cache của main nhưng không đọc được
+// của nhau; cache có sẵn của setup-go dùng một khóa chung, job nào xong trước thì quyết định nội dung và không ai ghi
+// lại (24/12/2026: bản duy nhất trên main đã 13 ngày tuổi, job nào cũng biên dịch lại gần hết).
+func TestCI_GoAndToolCachesWrittenOnlyByMainGate(t *testing.T) {
+	for name, j := range readWorkflow(t).Jobs {
+		for _, s := range j.Steps {
+			switch {
+			case strings.HasPrefix(s.Uses, "actions/setup-go@"):
+				if on, ok := s.With["cache"].(bool); !ok || on {
+					t.Errorf("job %s: setup-go phải có cache: false", name)
+				}
+			case strings.HasPrefix(s.Uses, "actions/cache@"), strings.HasPrefix(s.Uses, "actions/cache/save@"):
+				if name != "ci" {
+					t.Errorf("job %s ghi cache (%s): chỉ job ci được ghi, job khác dùng actions/cache/restore", name, s.Uses)
+				}
+			}
 		}
 	}
 }

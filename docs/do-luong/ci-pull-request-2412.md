@@ -103,6 +103,16 @@ Mỗi mục đo lại bằng một lượt CI trước khi làm mục kế, đ�
 
 - 24/12, lượt 1 trên pull request #5: mục 2 (bỏ lượt lint trùng, cờ `TEST_FLAGS` của `pr-test`), mục 3
   (`make db-ci-fast`) và mục 4 của danh sách (`-vet=off`). Tác dụng tách theo gói: `tests/arch` cho mục 2, các gói
-  dùng database (`cash`, `reporting`, `fulfillment`, `queries`) cho mục 3. Số đo: điền sau lượt chạy.
+  dùng database (`cash`, `reporting`, `fulfillment`, `queries`) cho mục 3.
+- Kết quả lượt đó (pull request #6, run 51531088227, đã gộp): cả lượt 10 phút 12 giây (trước 11 phút 41 giây).
+  `tests/arch` 416 → 124 giây. Các gói còn lại cộng dồn 3.537 → 3.070 giây (giảm 13%), không đều: `cash` 322 → 374,
+  `httpapi/web` 160 → 98, `fulfillment` 161 → 125, `inventory` 148 → 109, `queries` 152 → 169. Log có `SHOW fsync` =
+  `off`. Bảy phần test 5,5–7 phút; phần chứa `cash` 9 phút 53 giây (chạy lại: 8 phút 11 giây). Lint 7 phút 12 giây.
+  Chỗ nghẽn còn lại: gói `internal/modules/cash`, và khoảng 2,5 phút chuẩn bị mỗi job.
+- `TestDo_HangAfterReadTimesOut` (`internal/adapters/facebook`) đỏ một lần ở lượt đó, chạy lại thì xanh; chưa tìm
+  nguyên nhân gốc.
 - Mục 1 (cache biên dịch) làm ở pull request riêng: pull request chỉ đọc cache của `main`, nên tác dụng chỉ đo được ở
-  pull request kế sau khi `main` đã lưu cache.
+  pull request kế sau khi `main` đã lưu cache. Lượt CI của chính pull request đó chạy không có cache Go (chậm hơn một
+  lần). Cùng lúc sửa khóa cache công cụ: trước gắn cả `Makefile`, sửa `Makefile` là mất cache; nay chỉ theo
+  `tools/versions.mk`. Sau khi gộp cần xem `gh cache list`: kích thước bản `go-Linux-…` và thời gian bước khôi phục; nếu
+  khôi phục lâu hơn phần biên dịch tiết kiệm được thì bỏ lại.

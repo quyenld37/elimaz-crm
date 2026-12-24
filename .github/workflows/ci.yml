@@ -84,17 +84,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Cache công cụ đã ghim (tools/versions.mk)
         id: tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/bin
             ~/.npm-global
-          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk', 'Makefile') }}
+          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk') }}
       - name: Cài công cụ đã ghim (bỏ qua khi cache trúng)
         run: |
           npm config set prefix "$HOME/.npm-global"
@@ -115,17 +126,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Cache công cụ đã ghim (tools/versions.mk)
         id: tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/bin
             ~/.npm-global
-          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk', 'Makefile') }}
+          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk') }}
       - name: Cài công cụ đã ghim (bỏ qua khi cache trúng)
         run: |
           npm config set prefix "$HOME/.npm-global"
@@ -153,17 +175,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Cache công cụ đã ghim (tools/versions.mk)
         id: tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/bin
             ~/.npm-global
-          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk', 'Makefile') }}
+          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk') }}
       - name: Cài công cụ đã ghim (test của tools/, tests/ gọi sqlc, oasdiff…; bỏ qua khi cache trúng)
         run: |
           npm config set prefix "$HOME/.npm-global"
@@ -228,17 +261,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Cache công cụ đã ghim (tools/versions.mk)
         id: tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/bin
             ~/.npm-global
-          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk', 'Makefile') }}
+          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk') }}
       - name: Cài công cụ đã ghim (bỏ qua khi cache trúng)
         run: |
           npm config set prefix "$HOME/.npm-global"
@@ -261,17 +305,18 @@ jobs:
           fetch-depth: 0
       - name: Cache công cụ đã ghim (tools/versions.mk)
         id: tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/bin
             ~/.npm-global
-          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk', 'Makefile') }}
+          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk') }}
       # gitleaks là tệp chạy sẵn trong cache: cache trúng thì không cần cài Go và Node (bớt khoảng 1 phút).
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.tools.outputs.cache-hit != 'true'
         with:
           go-version-file: go.mod
+          cache: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.tools.outputs.cache-hit != 'true'
         with:
@@ -322,6 +367,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -333,7 +389,7 @@ jobs:
           path: |
             ~/go/bin
             ~/.npm-global
-          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk', 'Makefile') }}
+          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk') }}
       - name: Cài công cụ đã ghim (bỏ qua khi cache trúng)
         run: |
           npm config set prefix "$HOME/.npm-global"
@@ -347,6 +403,17 @@ jobs:
         run: make db-up
       - name: Cổng kiểm
         run: make ci
+      # Cache Go cho mọi pull request: chỉ job này lưu (pull request đọc được cache của main, không đọc được của
+      # nhau), và chỉ khi cổng kiểm xanh. Bỏ trước phần không dùng tới trong lượt này để cache không phình dần.
+      - name: Bỏ phần cache Go không dùng tới trong lượt này
+        run: find "$(go env GOCACHE)" -type f -mmin +120 -delete
+      - name: Lưu cache Go cho các pull request
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
       - name: Dọn compose
         if: always()
         run: make db-reset
@@ -389,6 +456,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -418,6 +496,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - name: Compose dev đủ profile (make dev; dựng imager, fakecarrier, filesync)
         run: make dev
       - name: Kéo sẵn image Valkey (testkit.StartValkey)
