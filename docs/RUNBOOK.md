@@ -1003,7 +1003,8 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
 
 - `.github/workflows/ci.yml`, pull request: `pr-changes` xếp tệp đổi vào nhóm. Đổi backend thì chạy song song
   `pr-static` (`make build vet gen-check vuln oasdiff catalog-check jscpd test-guard hook-test`), `pr-lint`
-  (`make lint`) và `pr-test` (mọi gói Go trừ `tests/e2e`, chia 8 phần, có `-race`). Đổi `console/` thì chạy
+  (`make lint`) và `pr-test` (mọi gói Go trừ `tests/e2e`, chia 8 phần, có `-race`; PostgreSQL thử chạy `make db-up
+  db-ci-fast`, bỏ qua `TestLintCleanOnRealCode` vì trùng `pr-lint`). Đổi `console/` thì chạy
   `pr-console` (tsc, eslint, prettier, vitest, vite build); chỉ đổi `console/` thì thêm `pr-cross` (`make jscpd` và
   `TestNoNhanh` của `tests/arch`, hai bước phía Go quét cả mã màn hình). `pr-secrets` (gitleaks) chạy ở mọi pull
   request. `pr-xong` gom kết quả.

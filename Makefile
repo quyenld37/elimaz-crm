@@ -32,10 +32,18 @@ DEV_PROFILES := $(if $(wildcard docker/imager/Dockerfile),--profile imager) \
 	$(if $(wildcard docker/filesync/Dockerfile),--profile filesync) \
 	--profile valkey
 
-.PHONY: db-up db-down db-reset dev probe-test perf-test perf-m2 perf-reports perf-reports-load spike-test test-imager test-imager-compose image app-up app-down image-check verify-drill demo-mot-don
+.PHONY: db-up db-ci-fast db-down db-reset devprobe-test perf-test perf-m2 perf-reports perf-reports-load spike-test test-imager test-imager-compose image app-up app-down image-check verify-drill demo-mot-don
 
 db-up: ## Dựng PostgreSQL 18, Jaeger, SeaweedFS (kho chính, kho ngoài giả, tạo bucket), chờ tới khi sẵn sàng
 	$(COMPOSE) up -d --wait
+
+# Test tạo và xóa một database cho gần như mỗi ca; PostgreSQL mặc định ghi đĩa cẩn thận từng lần. Tắt ba thiết lập này
+# (tài liệu PostgreSQL, mục Non-Durable Settings) không đổi kết quả câu SQL, chỉ mất dữ liệu khi máy sập, mà database
+# của CI bỏ đi sau mỗi lượt. Lưu vào postgresql.auto.conf của volume: không chạy trên máy dev có dữ liệu cần giữ.
+db-ci-fast: ## CHỈ TRÊN CI, sau db-up: PostgreSQL thử không ghi đĩa cẩn thận (fsync, synchronous_commit, full_page_writes)
+	$(COMPOSE) exec -T postgres psql -U postgres -d crm -v ON_ERROR_STOP=1 \
+		-c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" \
+		-c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf(), pg_sleep(1)" -c "SHOW fsync"
 
 dev: ## Như db-up, cộng các dịch vụ M1 đã có mã (imager, fakecarrier, filesync)
 	$(COMPOSE) $(DEV_PROFILES) up -d --wait --build
@@ -170,10 +178,11 @@ test: ## Mọi test, có -race, với PostgreSQL dev (make db-up trước)
 
 # Một phần của bộ test (các phần chạy song song của .github/workflows/ci.yml): qua make để có đủ biến test như make test
 # (CRM_TEST_DATABASE_URL, cổng kho S3…). RACE: gói chạy -race; PLAIN: gói chạy test thường.
+# TEST_FLAGS: cờ thêm cho go test (job pr-test đặt qua biến môi trường). make test không nhận biến này: luôn chạy đủ.
 test-part: ## Test một phần của bộ test: make test-part RACE="<gói…>" PLAIN="<gói…>" (make db-up trước)
 	@rc=0; \
-	if [ -n "$(RACE)" ]; then go test -race -count=1 -timeout 30m $(RACE) || rc=1; fi; \
-	if [ -n "$(PLAIN)" ]; then go test -count=1 -timeout 30m $(PLAIN) || rc=1; fi; \
+	if [ -n "$(RACE)" ]; then go test -race -count=1 -timeout 30m $(TEST_FLAGS) $(RACE) || rc=1; fi; \
+	if [ -n "$(PLAIN)" ]; then go test -count=1 -timeout 30m $(TEST_FLAGS) $(PLAIN) || rc=1; fi; \
 	exit $$rc
 
 vuln:
