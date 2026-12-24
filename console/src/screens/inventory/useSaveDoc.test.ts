@@ -38,10 +38,10 @@ describe("useSaveDoc", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
-  const save = async (hook: { current: ReturnType<typeof useSaveDoc> }, lines = LINES) => {
+  const save = async (hook: { current: ReturnType<typeof useSaveDoc> }, lines = LINES, head = HEAD) => {
     let r: Awaited<ReturnType<ReturnType<typeof useSaveDoc>["save"]>> | undefined;
     await act(async () => {
-      r = await hook.current.save(HEAD, lines);
+      r = await hook.current.save(head, lines);
     });
     return r;
   };
@@ -102,5 +102,76 @@ describe("useSaveDoc", () => {
       await Promise.resolve();
     });
     expect(calls(api.cancelStockDocument)[0]).toMatchObject({ path: { id: "d1" }, body: { version: 1 } });
+  });
+
+  const OTHER = { ...HEAD, warehouseId: "w2", note: "Hỏng" };
+  const refused = async () => {
+    answer(api.createStockDocument, ok(doc(1)));
+    answer(api.replaceStockDocumentLines, ok(doc(2)));
+    answer(api.postStockDocument, fail(409, "insufficient_stock"));
+    const { result } = renderHook(() => useSaveDoc());
+    expect((await save(result))?.ok).toBe(false);
+    return result;
+  };
+
+  it("ghi sổ bị từ chối: đầu phiếu mở khóa; đổi đầu phiếu thì hủy phiếu nháp rồi lập phiếu mới", async () => {
+    const result = await refused();
+    expect(result.current.headLocked).toBe(false);
+    answer(api.getStockDocument, ok(doc(2)));
+    answer(api.cancelStockDocument, ok(doc(3, "cancelled")));
+    answer(api.createStockDocument, ok({ ...doc(1), id: "d2" }));
+    answer(api.replaceStockDocumentLines, ok({ ...doc(2), id: "d2" }));
+    answer(api.postStockDocument, ok({ ...doc(3, "posted"), id: "d2" }));
+    expect(await save(result, LINES, OTHER)).toMatchObject({ ok: true, late: false, doc: { id: "d2" } });
+    expect(calls(api.cancelStockDocument)).toMatchObject([{ path: { id: "d1" }, body: { version: 2 } }]);
+    expect(calls(api.createStockDocument)[1]?.body).toEqual(OTHER);
+    expect(calls(api.postStockDocument)[1]).toMatchObject({ path: { id: "d2" } });
+    expect(api.postStockDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it("đầu phiếu không đổi: đi tiếp phiếu nháp cũ, không hủy", async () => {
+    const result = await refused();
+    answer(api.getStockDocument, ok(doc(2)));
+    answer(api.replaceStockDocumentLines, ok(doc(3)));
+    answer(api.postStockDocument, ok(doc(4, "posted")));
+    expect((await save(result))?.ok).toBe(true);
+    expect(api.cancelStockDocument).not.toHaveBeenCalled();
+    expect(api.createStockDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it("đổi đầu phiếu mà phiếu cũ đã vào tồn: không lập phiếu thứ hai", async () => {
+    const result = await refused();
+    answer(api.getStockDocument, ok(doc(3, "posted")));
+    expect(await save(result, LINES, OTHER)).toMatchObject({ ok: true, late: true });
+    expect(api.cancelStockDocument).not.toHaveBeenCalled();
+    expect(api.createStockDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it("hủy phiếu cũ chưa rõ kết quả: chưa lập phiếu mới; bấm lại đọc thấy đã hủy mới lập", async () => {
+    const result = await refused();
+    answer(api.getStockDocument, ok(doc(2)), ok(doc(2)), ok(doc(3, "cancelled")));
+    answer(api.cancelStockDocument, fail(500, "internal"));
+    expect((await save(result, LINES, OTHER))?.ok).toBe(false);
+    expect(result.current.headLocked).toBe(true);
+    expect(api.createStockDocument).toHaveBeenCalledTimes(1);
+    answer(api.createStockDocument, ok({ ...doc(1), id: "d2" }));
+    answer(api.replaceStockDocumentLines, ok(doc(2)));
+    answer(api.postStockDocument, ok(doc(3, "posted")));
+    // Lần đọc thứ hai còn thấy nháp thì hủy lại; ở đây máy chủ đã hủy xong.
+    answer(api.cancelStockDocument, fail(409, "version_conflict"));
+    expect((await save(result, LINES, OTHER))?.ok).toBe(false);
+    expect(api.createStockDocument).toHaveBeenCalledTimes(1);
+    expect((await save(result, LINES, OTHER))?.ok).toBe(true);
+    expect(api.createStockDocument).toHaveBeenCalledTimes(2);
+    expect(api.postStockDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it("ghi sổ chưa rõ kết quả: đầu phiếu vẫn khóa", async () => {
+    answer(api.createStockDocument, ok(doc(1)));
+    answer(api.replaceStockDocumentLines, ok(doc(2)));
+    answer(api.postStockDocument, fail(500, "internal"));
+    const { result } = renderHook(() => useSaveDoc());
+    await save(result);
+    expect(result.current.headLocked).toBe(true);
   });
 });

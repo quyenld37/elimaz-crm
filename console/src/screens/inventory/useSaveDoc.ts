@@ -1,5 +1,5 @@
 // Một nút Lưu cho ba lệnh của phiếu kho: tạo phiếu, ghi dòng, ghi sổ. Dừng giữa chừng thì phiếu còn dở, chưa đụng tồn;
-// bấm Lưu lại đi tiếp đúng phiếu đó.
+// bấm Lưu lại đi tiếp đúng phiếu đó. Đầu phiếu (kho, loại, ghi chú) đã đổi thì hủy phiếu dở rồi lập phiếu mới.
 import { useRef, useState } from "react";
 import {
   cancelStockDocument,
@@ -27,9 +27,12 @@ export function useSaveDoc() {
   const done = useRef<DocProgress>({});
   const version = useRef(0);
   const written = useRef("");
+  /** Đầu phiếu đã gửi lúc lập phiếu dở. */
+  const headSent = useRef("");
   /** Lần trước lỗi sau khi đã có phiếu: hỏi lại máy chủ phiếu đang ra sao. */
   const stale = useRef(false);
-  const [headUnsure, setHeadUnsure] = useState(false);
+  /** Lệnh ghi vừa rồi chưa rõ máy chủ đã nhận chưa. */
+  const [unsure, setUnsure] = useState(false);
   const [pending, setPending] = useState(false);
   const running = useRef(false);
 
@@ -41,6 +44,9 @@ export function useSaveDoc() {
   );
   const post = useWriteAction((k, { id, ...body }: PostDocument & { id: string }) =>
     unwrap(postStockDocument({ path: { id }, body, headers: hdr(k) })),
+  );
+  const discard = useWriteAction((k, b: { id: string; version: number }) =>
+    unwrap(cancelStockDocument({ path: { id: b.id }, body: { version: b.version }, headers: hdr(k) })),
   );
   // Đọc lại rồi mới hủy: không biết chắc version, và phiếu có thể đã vào tồn.
   const cancel = useWriteAction(async (k, id: string) => {
@@ -56,11 +62,14 @@ export function useSaveDoc() {
 
   const run = async (head: NewDocument, lines: StockDocumentLine[]): Promise<SaveDocResult> => {
     const body = JSON.stringify(lines);
-    const fail = (error: unknown): SaveDocResult => {
-      const step = nextStep(done.current);
-      if (step === "document") setHeadUnsure(outcomeUnknown(error));
-      else stale.current = true;
+    const headBody = JSON.stringify(head);
+    const fail = (error: unknown, step = nextStep(done.current)): SaveDocResult => {
+      if (done.current.documentId !== undefined) stale.current = true;
       return { ok: false, step, error };
+    };
+    const failWrite = (error: unknown, step?: DocStep) => {
+      setUnsure(outcomeUnknown(error));
+      return fail(error, step);
     };
 
     const open = done.current.documentId;
@@ -71,13 +80,19 @@ export function useSaveDoc() {
       } catch (error) {
         return fail(error);
       }
-      stale.current = false;
       version.current = d.version;
       if (d.status === "posted") {
+        stale.current = false;
         mark({ ...done.current, posted: true });
-        return { ok: true, doc: d, late: written.current !== body };
+        return { ok: true, doc: d, late: written.current !== body || headSent.current !== headBody };
       }
-      mark(d.status === "cancelled" ? {} : linesChanged(done.current));
+      const replace = d.status === "draft" && headSent.current !== headBody;
+      if (replace) {
+        const r = await discard.run({ id: open, version: d.version });
+        if (!r.ok) return failWrite(r.error, "document");
+      }
+      stale.current = false;
+      mark(replace || d.status === "cancelled" ? {} : linesChanged(done.current));
     }
     if (done.current.linesSaved === true && written.current !== body) mark(linesChanged(done.current));
 
@@ -86,13 +101,13 @@ export function useSaveDoc() {
       const id = done.current.documentId ?? "";
       if (step === "document") {
         const r = await create.run(head);
-        if (!r.ok) return fail(r.error);
+        if (!r.ok) return failWrite(r.error);
         version.current = r.data.version;
-        setHeadUnsure(false);
+        headSent.current = headBody;
         mark({ documentId: r.data.id });
       } else if (step === "lines") {
         const r = await write.run({ id, version: version.current, lines });
-        if (!r.ok) return fail(r.error);
+        if (!r.ok) return failWrite(r.error);
         version.current = r.data.version;
         written.current = body;
         mark({ ...done.current, linesSaved: true });
@@ -100,7 +115,7 @@ export function useSaveDoc() {
         // "done" chỉ tới được khi bấm Lưu sau khi đã xong: đọc lại phiếu để trả về.
         if (step === "done") return { ok: true, doc: await read(id), late: false };
         const r = await post.run({ id, version: version.current });
-        if (!r.ok) return fail(r.error);
+        if (!r.ok) return failWrite(r.error);
         mark({ ...done.current, posted: true });
         return { ok: true, doc: r.data, late: false };
       }
@@ -129,8 +144,8 @@ export function useSaveDoc() {
     save,
     abandon,
     pending,
-    /** Đã có phiếu, hay chưa rõ máy chủ đã lập chưa: không đổi kho, loại, ghi chú được nữa. */
-    headLocked: progress.documentId !== undefined || headUnsure,
+    /** Chưa rõ máy chủ đã nhận lệnh trước chưa: chưa cho đổi kho, loại, ghi chú. */
+    headLocked: unsure,
     documentCreated: progress.documentId !== undefined,
   };
 }

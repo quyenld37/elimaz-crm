@@ -414,7 +414,7 @@ function Editor({
               ))}
               {save.headLocked && (
                 <p className="col-span-full text-xs text-foreground-mid">
-                  Phiếu đang lưu dở nên không đổi được kho, loại, ghi chú. Muốn đổi thì đóng rồi lập phiếu mới.
+                  Chưa rõ máy chủ đã nhận chưa nên chưa đổi được kho, loại, ghi chú. Bấm Lưu để kiểm lại.
                 </p>
               )}
             </Section>
