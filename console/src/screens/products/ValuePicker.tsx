@@ -1,7 +1,7 @@
 // Ô chọn nhiều giá trị (màu, size, chất liệu, nhãn): gõ là lọc ngay, không kể hoa thường và dấu. Gõ trùng tên đã có
 // (luật findValue) thì dòng đầu là cái đã có. Gõ một phần tên thì Enter chọn giá trị khớp đầu tiên chưa chọn; dòng
-// "Thêm màu '…'" nằm cuối, chỉ đứng đầu (Enter là thêm và chọn luôn) khi không giá trị nào khớp. Enter không bỏ chọn:
-// bỏ chọn bằng cách bấm vào dòng hay nút × trên nhãn.
+// "Thêm màu '…'" nằm cuối, chỉ đứng đầu (Enter là thêm và chọn luôn) khi không giá trị nào khớp, hoặc chữ gõ chỉ khác một
+// giá trị đã có ở dấu ("Đô" khi có "Đỏ"). Enter không bỏ chọn: bỏ chọn bằng cách bấm vào dòng hay nút × trên nhãn.
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +61,20 @@ export function ValuePicker({
     typed,
   );
   const canAdd = onAdd !== undefined && typed !== "" && match === null && taken === null;
+  // Chỉ khác một giá trị đã có ở dấu ("Đô", đã có "Đỏ"): người gõ muốn tên mới, Enter không được chọn nhầm cái cũ.
+  const addFirst = found.some((o) => foldText(o.value) === foldText(typed));
+  const addRow = (
+    <CommandItem
+      value="__add"
+      disabled={busy}
+      onSelect={() => {
+        onAdd?.(typed);
+        setText("");
+      }}
+    >
+      <Plus /> <span className="truncate">{`Thêm ${noun} '${typed}'`}</span>
+    </CommandItem>
+  );
   return (
     <Field className="gap-1.5" data-invalid={error !== undefined}>
       <FieldLabel>{label}</FieldLabel>
@@ -114,9 +128,14 @@ export function ValuePicker({
                 byKey.current = false;
               }}
             >
-              <CommandInput placeholder={onAdd ? `Gõ để tìm hoặc thêm ${noun}` : `Gõ để tìm ${noun}`} value={text} onValueChange={setText} />
+              <CommandInput
+                placeholder={onAdd ? `Gõ để tìm hoặc thêm ${noun}` : `Gõ để tìm ${noun}`}
+                value={text}
+                onValueChange={setText}
+              />
               <CommandList className="max-h-64">
                 <CommandEmpty>Không có {noun} nào</CommandEmpty>
+                {canAdd && addFirst && addRow}
                 {shown.map((o) => {
                   const on = has(o.value);
                   return (
@@ -134,18 +153,7 @@ export function ValuePicker({
                     </CommandItem>
                   );
                 })}
-                {canAdd && (
-                  <CommandItem
-                    value="__add"
-                    disabled={busy}
-                    onSelect={() => {
-                      onAdd(typed);
-                      setText("");
-                    }}
-                  >
-                    <Plus /> <span className="truncate">{`Thêm ${noun} '${typed}'`}</span>
-                  </CommandItem>
-                )}
+                {canAdd && !addFirst && addRow}
               </CommandList>
             </Command>
           </PopoverContent>

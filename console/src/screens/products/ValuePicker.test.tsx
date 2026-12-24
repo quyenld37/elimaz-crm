@@ -50,6 +50,17 @@ it("không giá trị nào khớp: dòng Thêm đứng đầu, Enter là thêm",
   expect(p.add).toHaveBeenCalledWith("Cốm");
 });
 
+it("chỉ khác giá trị đã có ở dấu: dòng Thêm đứng đầu, Enter không chọn nhầm cái cũ", async () => {
+  const p = open();
+  p.type("Đèn");
+  await vi.waitFor(() => {
+    expect(p.rows()).toEqual(["Thêm màu 'Đèn'", "Đen"]);
+  });
+  p.enter();
+  expect(p.add).toHaveBeenCalledWith("Đèn");
+  expect(p.pick).not.toHaveBeenCalled();
+});
+
 it("giá trị đã chọn không chiếm dòng Enter; Enter vào nó không bỏ chọn, bấm thì bỏ", async () => {
   const p = open(["Đỏ ruby"]);
   p.type("ruby");
