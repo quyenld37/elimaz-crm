@@ -20013,7 +20013,8 @@ func (s *Server) handleImportCodStatementRequest(args [0]string, argsEscaped boo
 //
 // Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm
 // candidates); số đếm âm → 422 negative_count; phiên không mở → 409 stocktake_not_open.
-// Mỗi lần quét một khóa chống trùng riêng.
+// Mỗi lần quét một khóa chống trùng riêng. Phiên kiểm thường: mỗi lần cộng
+// tăng version phiên.
 //
 // POST /api/v1/inventory/stocktakes/{id}/increments
 func (s *Server) handleIncrementStocktakeLineRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20061,7 +20062,7 @@ func (s *Server) handleIncrementStocktakeLineRequest(args [1]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    IncrementStocktakeLineOperation,
-			OperationSummary: "Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm; nhiều người đếm cùng lúc (Task 263)",
+			OperationSummary: "Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm đang mở (thường hoặc mở sổ); nhiều người đếm cùng lúc (Task 263)",
 			OperationID:      "incrementStocktakeLine",
 			Body:             request,
 			RawBody:          rawBody,
@@ -38103,8 +38104,8 @@ func (s *Server) handleStartLiveSessionManuallyRequest(args [1]string, argsEscap
 
 // handleStartStocktakeRequest handles startStocktake operation.
 //
-// Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng →
-// invalid_input).
+// Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên
+// mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input).
 //
 // POST /api/v1/inventory/stocktakes
 func (s *Server) handleStartStocktakeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38152,7 +38153,7 @@ func (s *Server) handleStartStocktakeRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    StartStocktakeOperation,
-			OperationSummary: "Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng → invalid_input)",
+			OperationSummary: "Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input)",
 			OperationID:      "startStocktake",
 			Body:             request,
 			RawBody:          rawBody,

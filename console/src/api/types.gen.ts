@@ -2963,7 +2963,9 @@ export type StocktakeLine = {
     expectedOnShelf: number;
     counted: number;
     /**
-     * counted − expectedOnShelf; cộng vào tồn khi áp dụng
+     * Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ phần phiên kiểm khác đã bù
+     * trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
+     *
      */
     delta: number;
     countedAt: string;
@@ -3009,7 +3011,7 @@ export type StocktakeSummary = {
      */
     linesCounted: number;
     /**
-     * Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf)
+     * Tổng chênh (cái), cộng có dấu delta của các dòng
      */
     unitsDelta: number;
     /**
@@ -3215,6 +3217,22 @@ export type CustomerStats = {
      * Tỷ lệ hoàn theo phần vạn = hoàn × 10000 / (giao xong + hoàn)
      */
     returnRateBp: number;
+    /**
+     * Ngày mua đầu (lúc đơn sang Thành công); trống khi chưa mua
+     */
+    firstPurchaseAt?: string;
+    /**
+     * Ngày mua cuối; trống khi chưa mua
+     */
+    lastPurchaseAt?: string;
+    /**
+     * Chu kỳ mua (ngày) = (ngày mua cuối − ngày mua đầu) / (số lần mua − 1); trống khi mua dưới 2 lần
+     */
+    cycleDays?: number;
+    /**
+     * Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua
+     */
+    idleDays?: number;
 };
 
 export type CustomerIdentityKind = 'phone' | 'fb_psid' | 'zalo_uid' | 'email' | 'web_account';

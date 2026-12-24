@@ -24089,7 +24089,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "POST":
 										r.name = StartStocktakeOperation
-										r.summary = "Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng → invalid_input)"
+										r.summary = "Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input)"
 										r.operationID = "startStocktake"
 										r.operationGroup = ""
 										r.pathPattern = "/api/v1/inventory/stocktakes"
@@ -24248,7 +24248,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = IncrementStocktakeLineOperation
-													r.summary = "Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm; nhiều người đếm cùng lúc (Task 263)"
+													r.summary = "Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm đang mở (thường hoặc mở sổ); nhiều người đếm cùng lúc (Task 263)"
 													r.operationID = "incrementStocktakeLine"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/inventory/stocktakes/{id}/increments"

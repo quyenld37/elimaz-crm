@@ -378,11 +378,11 @@ func isImportWebsiteCommand(args []string) bool {
 func isOneOffCommand(args []string) bool {
 	return isServiceKeyCommand(args) || isSeedFixtureCommand(args) || isImportWebsiteCommand(args) ||
 		isSeedStagingCommand(args) || isVerifyFlashCommand(args) || isNhanhImportProductsCommand(args) ||
-		isNhanhImportCustomersCommand(args) || isPancakeConnectCommand(args)
+		isNhanhImportCustomersCommand(args) || isPancakeConnectCommand(args) || isRecomputeAllCommand(args)
 }
 
 // runOneOffCommand chạy một lệnh chạy một lần rồi thoát: import-website-data, seed-staging, verify-flash (vận hành),
-// nhanh-import-products (ADR-48), còn lại là lệnh dev (runDevCommand: service-key, seed-web-fixture); trả mã thoát.
+// nhanh-import-products (ADR-48), recompute-all-customer-stats, còn lại là lệnh dev (runDevCommand: service-key, seed-web-fixture); trả mã thoát.
 func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, getenv func(string) string, stdout, stderr io.Writer, logger *slog.Logger) int {
 	if isImportWebsiteCommand(args) {
 		return importWebsiteExit(runImportWebsite(ctx, cfg, args[1:], stdout, logger), stderr)
@@ -395,6 +395,9 @@ func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, get
 	}
 	if isNhanhImportCustomersCommand(args) {
 		return nhanhCustomersExit(runNhanhImportCustomers(ctx, cfg, args[1:], stdout, logger), stderr)
+	}
+	if isRecomputeAllCommand(args) {
+		return oneOffExit(recomputeAllCommand, nil, runRecomputeAll(ctx, cfg, stdout, logger), stderr)
 	}
 	if isVerifyFlashCommand(args) {
 		return runVerifyFlash(ctx, cfg, args[2], stdout, stderr)

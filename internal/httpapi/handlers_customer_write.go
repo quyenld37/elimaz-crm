@@ -48,7 +48,7 @@ func (h *handler) GetCustomer(ctx context.Context, params gen.GetCustomerParams)
 	if err != nil {
 		return nil, fmt.Errorf("đọc khách: %w", err)
 	}
-	return customerOut(p), nil
+	return customerOut(p, h.now()), nil
 }
 
 // UpdateCustomer (PATCH /api/v1/customers/{id}, customer.write): sửa tên, ngày sinh khi version còn khớp (409
@@ -147,7 +147,7 @@ func (h *handler) customerWrite(ctx context.Context, status int,
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của customer
 		}
-		return customerOut(p), nil
+		return customerOut(p, h.now()), nil
 	})
 	if err != nil {
 		return nil, err
@@ -167,10 +167,10 @@ func addressIn(a gen.AddressInput) customer.AddressInput {
 }
 
 // customerOut đổi hồ sơ theo gốc sang Customer của hợp đồng (nhãn của cả nhóm: Task M2-12).
-func customerOut(p customer.Profile) *gen.Customer {
+func customerOut(p customer.Profile, now time.Time) *gen.Customer {
 	out := &gen.Customer{
 		ID: p.ID, RootId: p.RootID, Code: p.Code, FullName: string(p.FullName),
-		Lifecycle: gen.CustomerLifecycle(p.Lifecycle), Stats: statsOut(p.Stats), MemberIds: p.MemberIDs,
+		Lifecycle: gen.CustomerLifecycle(p.Lifecycle), Stats: statsOut(p.Stats, now), MemberIds: p.MemberIDs,
 		Identities: make([]gen.CustomerIdentity, 0, len(p.Identities)),
 		Addresses:  make([]gen.CustomerAddress, 0, len(p.Addresses)),
 		Tags:       make([]gen.CustomerTagLink, 0, len(p.Tags)), Version: p.Version, CreatedAt: p.CreatedAt,
@@ -215,7 +215,8 @@ func customerOut(p customer.Profile) *gen.Customer {
 	return out
 }
 
-func statsOut(s customer.Stats) gen.CustomerStats {
+// statsOut đổi chỉ số sang hợp đồng; now là mốc tính số ngày chưa mua.
+func statsOut(s customer.Stats, now time.Time) gen.CustomerStats {
 	out := gen.CustomerStats{
 		OrderCount: int32(min(s.OrderCount, 1<<31-1)), DeliveredCount: int32(min(s.DeliveredCount, 1<<31-1)), //nolint:gosec // đã chặn
 		ReturnedCount: int32(min(s.ReturnedCount, 1<<31-1)), TotalSpent: gen.Money(s.TotalSpent), //nolint:gosec // đã chặn
@@ -223,6 +224,14 @@ func statsOut(s customer.Stats) gen.CustomerStats {
 	}
 	if s.LastOrderAt != nil {
 		out.LastOrderAt = gen.NewOptDateTime(*s.LastOrderAt)
+	}
+	setOptTime(&out.FirstPurchaseAt, s.FirstPurchaseAt)
+	setOptTime(&out.LastPurchaseAt, s.LastPurchaseAt)
+	if days := s.CycleDays(); days != nil {
+		out.CycleDays = gen.NewOptFloat64(*days)
+	}
+	if days := s.IdleDays(now); days != nil {
+		out.IdleDays = gen.NewOptInt32(int32(min(*days, 1<<31-1))) //nolint:gosec // đã chặn
 	}
 	return out
 }

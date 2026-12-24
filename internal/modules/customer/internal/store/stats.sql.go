@@ -26,6 +26,13 @@ refunds AS (
     JOIN o ON o.id = r.order_id AND o.status = 'delivered'
     WHERE r.kind IN ('customer_return', 'exchange')
       AND r.status IN ('restocked', 'closed')
+),
+bought AS (
+    SELECT coalesce((SELECT max(h.occurred_at)
+                     FROM ord.order_status_history_v AS h
+                     WHERE h.order_id = o.id AND h.to_status = 'delivered'), o.created_at) AS at
+    FROM o
+    WHERE o.status = 'delivered'
 )
 SELECT
     (count(*) FILTER (WHERE o.status NOT IN ('draft', 'cancelled')))::int AS order_count,
@@ -35,16 +42,21 @@ SELECT
         - (SELECT total FROM refunds), 0)::bigint                         AS total_spent,
     -- Không đơn được đếm → 'epoch' (bên gọi dùng order_count = 0 để ghi NULL; sqlc không sinh kiểu rỗng cho max()).
     coalesce(max(o.created_at) FILTER (WHERE o.status NOT IN ('draft', 'cancelled')), 'epoch')::timestamptz
-                                                                          AS last_order_at
+                                                                          AS last_order_at,
+    -- Chưa có đơn delivered → 'epoch' (bên gọi dùng delivered_count = 0 để ghi NULL).
+    coalesce((SELECT min(at) FROM bought), 'epoch')::timestamptz          AS first_purchase_at,
+    coalesce((SELECT max(at) FROM bought), 'epoch')::timestamptz          AS last_purchase_at
 FROM o
 `
 
 type ComputeGroupStatsRow struct {
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    time.Time
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     time.Time
+	FirstPurchaseAt time.Time
+	LastPurchaseAt  time.Time
 }
 
 // Chỉ số mua hàng của khách (kế hoạch M2, Task M2-25; Q19, 05 mục 1). Tính lại toàn bộ từ dữ liệu gốc — đơn qua
@@ -53,7 +65,8 @@ type ComputeGroupStatsRow struct {
 // order_count: đơn không draft, không cancelled; delivered_count: delivered; returned_count: returned (hoàn qua hãng —
 // khách trả đủ đơn đã giao vẫn để đơn delivered); total_spent: Σ grand_total đơn delivered − Σ refund_amount phiếu
 // customer_return/exchange đã restocked hoặc closed của các đơn đó, không âm; last_order_at: created_at lớn nhất của
-// các đơn được đếm.
+// các đơn được đếm. first_purchase_at, last_purchase_at: ngày mua đầu, cuối của đơn delivered chưa xóa; ngày mua của
+// một đơn = lần sang 'delivered' cuối trong lịch sử trạng thái, không có dòng nào thì created_at của đơn.
 func (q *Queries) ComputeGroupStats(ctx context.Context, ids []uuid.UUID) (ComputeGroupStatsRow, error) {
 	row := q.db.QueryRow(ctx, computeGroupStats, ids)
 	var i ComputeGroupStatsRow
@@ -63,22 +76,26 @@ func (q *Queries) ComputeGroupStats(ctx context.Context, ids []uuid.UUID) (Compu
 		&i.ReturnedCount,
 		&i.TotalSpent,
 		&i.LastOrderAt,
+		&i.FirstPurchaseAt,
+		&i.LastPurchaseAt,
 	)
 	return i, err
 }
 
 const getStats = `-- name: GetStats :one
-SELECT order_count, delivered_count, returned_count, total_spent, last_order_at
+SELECT order_count, delivered_count, returned_count, total_spent, last_order_at, first_purchase_at, last_purchase_at
 FROM customer.customers
 WHERE id = $1
 `
 
 type GetStatsRow struct {
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
 }
 
 func (q *Queries) GetStats(ctx context.Context, id uuid.UUID) (GetStatsRow, error) {
@@ -90,8 +107,45 @@ func (q *Queries) GetStats(ctx context.Context, id uuid.UUID) (GetStatsRow, erro
 		&i.ReturnedCount,
 		&i.TotalSpent,
 		&i.LastOrderAt,
+		&i.FirstPurchaseAt,
+		&i.LastPurchaseAt,
 	)
 	return i, err
+}
+
+const listRootIDsAfter = `-- name: ListRootIDsAfter :many
+SELECT id
+FROM customer.customers
+WHERE id = root_id
+  AND id > $1
+ORDER BY id
+LIMIT $2
+`
+
+type ListRootIDsAfterParams struct {
+	After   uuid.UUID
+	MaxRows int32
+}
+
+// Lô gốc (cả khách đã xóa) có id > @after, theo id tăng dần; lệnh recompute-all-customer-stats duyệt bằng câu này.
+func (q *Queries) ListRootIDsAfter(ctx context.Context, arg ListRootIDsAfterParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listRootIDsAfter, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setRootStats = `-- name: SetRootStats :exec
@@ -101,18 +155,22 @@ SET order_count      = $1,
     returned_count   = $3,
     total_spent      = $4,
     last_order_at    = $5::timestamptz,
-    stats_updated_at = $6::timestamptz
-WHERE id = $7
+    first_purchase_at = $6::timestamptz,
+    last_purchase_at = $7::timestamptz,
+    stats_updated_at = $8::timestamptz
+WHERE id = $9
 `
 
 type SetRootStatsParams struct {
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
-	Now            time.Time
-	ID             uuid.UUID
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
+	Now             time.Time
+	ID              uuid.UUID
 }
 
 // Ghi chỉ số vào hồ sơ gốc. Không tăng version (version là của người sửa hồ sơ; chỉ số đổi không làm hỏng lần sửa
@@ -124,6 +182,8 @@ func (q *Queries) SetRootStats(ctx context.Context, arg SetRootStatsParams) erro
 		arg.ReturnedCount,
 		arg.TotalSpent,
 		arg.LastOrderAt,
+		arg.FirstPurchaseAt,
+		arg.LastPurchaseAt,
 		arg.Now,
 		arg.ID,
 	)
@@ -137,9 +197,12 @@ SET order_count      = 0,
     returned_count   = 0,
     total_spent      = 0,
     last_order_at    = NULL,
+    first_purchase_at = NULL,
+    last_purchase_at = NULL,
     stats_updated_at = $1::timestamptz
 WHERE id = ANY ($2::uuid[])
-  AND (order_count <> 0 OR delivered_count <> 0 OR returned_count <> 0 OR total_spent <> 0 OR last_order_at IS NOT NULL)
+  AND (order_count <> 0 OR delivered_count <> 0 OR returned_count <> 0 OR total_spent <> 0 OR last_order_at IS NOT NULL
+       OR first_purchase_at IS NOT NULL OR last_purchase_at IS NOT NULL)
 `
 
 type ZeroMemberStatsParams struct {

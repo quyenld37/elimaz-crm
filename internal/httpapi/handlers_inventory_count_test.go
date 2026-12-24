@@ -98,7 +98,7 @@ func (e *invAPIEnv) uploadXlsx(store *files.MemStore, purpose, name string, body
 
 // 3 người × 30 lần +1 song song qua API (mỗi lần một khóa) → 90; quét barcode; mã lạ 422 unknown_code; trừ quá 422
 // negative_count (số giữ nguyên); quyền chỉ kho w1 → 403 ở w2; sau khi đăng 409 stocktake_not_open; tenant khác 404;
-// phiên kiểm thường 400; mỗi lần cộng một dòng audit.
+// phiên kiểm thường cũng cộng được; mỗi lần cộng một dòng audit.
 func TestCountAPI_Increment(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
@@ -146,8 +146,9 @@ func TestCountAPI_Increment(t *testing.T) {
 		t.Fatalf("tồn mở sổ: %d, mong 92", e.onHand(v, e.w1))
 	}
 	reg := mustOK(t, "phiên thường w1", e.startStk(stkApply, e.w1, "s1"), http.StatusCreated)
-	expect(t, "phiên thường", e.do(http.MethodPost, "/api/v1/inventory/stocktakes/"+reg["id"].(string)+"/increments", stkApply, //nolint:forcetypeassert // test
-		"r1", `{"code":"QK01-1","by":1}`), http.StatusBadRequest, "invalid_input")
+	if r := e.increment(stkApply, reg["id"].(string), "r1", `{"code":"QK01-1","by":1}`); r["counted"] != float64(1) { //nolint:forcetypeassert // test
+		t.Fatalf("phiên thường: %v", r)
+	}
 }
 
 // Tạo bản nhập → 202 queued; việc nền áp → đọc lại done, lỗi từng dòng không nội dung ô; replace lần hai → cùng bản;

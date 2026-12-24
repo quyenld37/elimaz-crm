@@ -50,7 +50,7 @@ func (q *Queries) ListGroupPhones(ctx context.Context, rootIds []uuid.UUID) ([]L
 
 const listRoots = `-- name: ListRoots :many
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
-       c.created_at
+       c.created_at, c.first_purchase_at, c.last_purchase_at
 FROM customer.customers AS c
 WHERE c.id = c.root_id
   AND c.deleted_at IS NULL
@@ -83,15 +83,17 @@ type ListRootsParams struct {
 }
 
 type ListRootsRow struct {
-	ID             uuid.UUID
-	Code           string
-	FullName       string
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
-	CreatedAt      time.Time
+	ID              uuid.UUID
+	Code            string
+	FullName        string
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	CreatedAt       time.Time
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
 }
 
 // Danh sách khách gốc mới nhất trước, trang theo (created_at, id) (index customers_roots_created); tag_id: chỉ nhóm có
@@ -125,6 +127,8 @@ func (q *Queries) ListRoots(ctx context.Context, arg ListRootsParams) ([]ListRoo
 			&i.TotalSpent,
 			&i.LastOrderAt,
 			&i.CreatedAt,
+			&i.FirstPurchaseAt,
+			&i.LastPurchaseAt,
 		); err != nil {
 			return nil, err
 		}
@@ -138,7 +142,7 @@ func (q *Queries) ListRoots(ctx context.Context, arg ListRootsParams) ([]ListRoo
 
 const listRootsSorted = `-- name: ListRootsSorted :many
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
-       c.created_at, k.sort_key::bigint AS sort_key
+       c.created_at, k.sort_key::bigint AS sort_key, c.first_purchase_at, c.last_purchase_at
 FROM customer.customers AS c
 CROSS JOIN LATERAL (SELECT CASE $1::text
                               WHEN 'last_order' THEN coalesce((extract(epoch FROM c.last_order_at) * 1000000)::bigint, -1)
@@ -176,16 +180,18 @@ type ListRootsSortedParams struct {
 }
 
 type ListRootsSortedRow struct {
-	ID             uuid.UUID
-	Code           string
-	FullName       string
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
-	CreatedAt      time.Time
-	SortKey        int64
+	ID              uuid.UUID
+	Code            string
+	FullName        string
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	CreatedAt       time.Time
+	SortKey         int64
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
 }
 
 // Như ListRoots nhưng xếp theo khóa sort_key giảm dần rồi id giảm dần (Task 647), trang theo (sort_key, id):
@@ -222,6 +228,8 @@ func (q *Queries) ListRootsSorted(ctx context.Context, arg ListRootsSortedParams
 			&i.LastOrderAt,
 			&i.CreatedAt,
 			&i.SortKey,
+			&i.FirstPurchaseAt,
+			&i.LastPurchaseAt,
 		); err != nil {
 			return nil, err
 		}
@@ -234,10 +242,12 @@ func (q *Queries) ListRootsSorted(ctx context.Context, arg ListRootsSortedParams
 }
 
 const listSearchRoots = `-- name: ListSearchRoots :many
-SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at
+SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
+       c.first_purchase_at, c.last_purchase_at
 FROM (SELECT DISTINCT u.id FROM unnest($1::uuid[]) AS u (id)) AS r
 CROSS JOIN LATERAL (
-    SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at
+    SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at,
+           g.first_purchase_at, g.last_purchase_at
     FROM customer.customers AS g
     WHERE g.id = r.id
       AND g.id = g.root_id
@@ -260,14 +270,16 @@ type ListSearchRootsParams struct {
 }
 
 type ListSearchRootsRow struct {
-	ID             uuid.UUID
-	Code           string
-	FullName       string
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
+	ID              uuid.UUID
+	Code            string
+	FullName        string
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
 }
 
 // Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. tag_id: chỉ nhóm có nhãn ở
@@ -292,6 +304,8 @@ func (q *Queries) ListSearchRoots(ctx context.Context, arg ListSearchRootsParams
 			&i.ReturnedCount,
 			&i.TotalSpent,
 			&i.LastOrderAt,
+			&i.FirstPurchaseAt,
+			&i.LastPurchaseAt,
 		); err != nil {
 			return nil, err
 		}

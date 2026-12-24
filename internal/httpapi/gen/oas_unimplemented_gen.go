@@ -2184,7 +2184,8 @@ func (UnimplementedHandler) ImportCodStatement(ctx context.Context, req *ImportC
 //
 // Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm
 // candidates); số đếm âm → 422 negative_count; phiên không mở → 409 stocktake_not_open.
-// Mỗi lần quét một khóa chống trùng riêng.
+// Mỗi lần quét một khóa chống trùng riêng. Phiên kiểm thường: mỗi lần cộng
+// tăng version phiên.
 //
 // POST /api/v1/inventory/stocktakes/{id}/increments
 func (UnimplementedHandler) IncrementStocktakeLine(ctx context.Context, req *IncrementStocktakeLineRequest, params IncrementStocktakeLineParams) (r IncrementStocktakeLineRes, _ error) {
@@ -4084,8 +4085,8 @@ func (UnimplementedHandler) StartLiveSessionManually(ctx context.Context, req *S
 
 // StartStocktake implements startStocktake operation.
 //
-// Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng →
-// invalid_input).
+// Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên
+// mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input).
 //
 // POST /api/v1/inventory/stocktakes
 func (UnimplementedHandler) StartStocktake(ctx context.Context, req *StartStocktakeRequest, params StartStocktakeParams) (r StartStocktakeRes, _ error) {

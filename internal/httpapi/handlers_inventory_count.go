@@ -15,8 +15,8 @@ import (
 )
 
 // Kho: đếm cộng dồn nhiều người, nhập số đếm bằng Excel (Task M7-18 = 263). Quyền inventory.stocktake ở kho của phiên
-// (guard kiểm có grant; handler kiểm đích bằng stocktakeAt trong cùng transaction). Chỉ phiên mở sổ (phiên thường của
-// M1 đếm bằng recordStocktakeCount). Chống trùng, lỗi nghiệp vụ không lưu, audit: inventoryWrite, h.audit như kiểm kho.
+// (guard kiểm có grant; handler kiểm đích bằng stocktakeAt trong cùng transaction). Cả phiên mở sổ và phiên kiểm
+// thường. Chống trùng, lỗi nghiệp vụ không lưu, audit: inventoryWrite, h.audit như kiểm kho.
 
 // IncrementStocktakeLine (POST /api/v1/inventory/stocktakes/{id}/increments, inventory.stocktake ở kho của phiên):
 // cộng hoặc trừ số đếm của một mã quét.

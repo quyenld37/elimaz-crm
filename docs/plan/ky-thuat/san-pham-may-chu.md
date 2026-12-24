@@ -197,7 +197,7 @@ var ErrAttributeProtected = errors.New("thuộc tính màu, size không xóa đ�
   - `TestAttributeEdit_VersionConflict`; `TestRenameValue_RaceWithUpdateVariant`: hai đường song song không deadlock.
   - `TestCatalogAPI_AttributeEdit`: 403 khi thiếu quyền; hai mã lỗi mới có trong `errors_snapshot_test.go`.
 - [ ] **Bước 2:** `go vet ./internal/modules/catalog ./internal/httpapi`.
-- [ ] **Bước 3: sửa mã.** So trùng bằng `textnorm.Fold`; `AddAttributeValue` dùng cùng phép so.
+- [ ] **Bước 3: sửa mã.** So trùng bằng `textnorm.Fold`; `AddAttributeValue` dùng cùng phép so. Chủ shop 25/12: gõ có dấu mà khác dấu thì không trùng (có "Đỏ" vẫn thêm được "Đô"); gõ không dấu vẫn so bỏ dấu (`sameValueName`).
 - [ ] **Bước 4:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → báo điều phối đánh ✅.
 
 ## PR SP-5. Số sản phẩm theo danh mục
