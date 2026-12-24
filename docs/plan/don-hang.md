@@ -264,6 +264,7 @@ cho shop tự sửa mẫu làm ở module Cài đặt (`docs/plan/cai-dat.md`), 
 **Mở từ đâu:** menu trạng thái hoặc Thao tác trong chi tiết. Phiếu trả có thêm màn danh sách riêng: menu trái "Trả hàng".
 
 ### 7a. Hủy đơn
+- **Lý do là bắt buộc, như Nhanh** (thử 24/12 đêm: thiếu thì Nhanh báo "Bạn chưa chọn lý do thay đổi trạng thái"). Chưa chọn lý do thì nút Hủy đơn chưa bấm được. Danh sách lý do mới đọc được của trạng thái Hệ thống hủy trên Nhanh (Đơn trùng, Không gọi được khách, Hết hàng, Lý do khác); danh sách của Khách hủy chưa đọc, vì muốn đọc phải mở hộp đổi trạng thái trên một đơn thật. CRM dùng danh sách ở dòng dưới.
 - **Chưa gửi hãng:** Hủy đơn → chọn lý do (khách đổi ý, hết hàng, không liên lạc được, sai thông tin, khác) → đơn thành Khách hủy hoặc Hết hàng, hàng về kho bán ngay.
 - **Đã gửi hãng:** Báo hãng vận chuyển hủy đơn → chọn lý do → đơn giữ trạng thái đang có, kèm dòng nhỏ "Đã báo hãng hủy" → hãng đồng ý thì hủy; hãng từ chối thì đơn quay về trạng thái cũ và báo lý do.
 

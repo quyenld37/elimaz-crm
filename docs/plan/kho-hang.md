@@ -83,7 +83,7 @@ Không mục nào bị bỏ.
 
 **Hiện gì,** theo thứ tự của Nhanh:
 - **Đầu form:** Kho hàng* (chọn sẵn nếu chỉ có một kho), Loại nhập hàng* (Nhà cung cấp, Khác; cả hai chọn được, Khác chọn sẵn), Nhà cung cấp (khóa), Nhãn (khóa). Đã xem form của Nhanh đêm 23/12: loại "Nhà cung cấp" không bắt chọn nhà cung cấp (shop tắt cài đặt bắt buộc), và phiếu Tồn đầu từ form sản phẩm cũng mang loại này; bản trước khóa loại này là chưa đúng.
-- **Sản phẩm:** ô Tìm sản phẩm nhận tên, mã, và máy quét mã vạch. Bảng: ảnh, Sản phẩm (tên, màu, size, mã), Số tồn, Giá, SL, Thành tiền, nút xóa dòng. Chọn một sản phẩm nhiều size thì mở lưới màu × size để gõ số lượng một lượt.
+- **Sản phẩm:** ô Tìm sản phẩm nhận tên, mã, và máy quét mã vạch. Bảng: ảnh, Sản phẩm (tên, màu, size, mã), Số tồn, Giá, SL, Thành tiền, nút xóa dòng. Chọn một sản phẩm nhiều size thì mở lưới màu × size để gõ số lượng một lượt. **Sản phẩm Ngừng bán không tìm được ở ô này, như Nhanh** (thử 24/12 đêm: đổi sản phẩm sang Mới thì tìm được); gõ đúng mã của sản phẩm Ngừng bán thì báo một câu "Sản phẩm đang Ngừng bán, đổi trạng thái ở Sản phẩm để nhập kho".
 - **Bên phải:** Tổng số lượng, Tổng tiền hàng, Ghi chú. Khóa: Chiết khấu, Số hóa đơn VAT, Ngày xuất hóa đơn, VAT, Tiền mặt, Chuyển khoản.
 - **Chân:** Hủy, Lưu; Lưu và in (khóa).
 
