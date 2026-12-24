@@ -65,7 +65,7 @@ export type PostDocument = StockDocumentVersion & { updateImportPrice?: boolean 
 **Tệp:** tạo `DocForm.tsx`, `DocLines.tsx`, `VariantFinder.tsx`, `SizeGrid.tsx`, `useSaveDoc.ts`; tạo `console/src/shared/stockDocSteps.ts` và test; sửa `documentRules.ts` và test.
 
 - [ ] **Bước 1: test đỏ trước.** `nextStep` cho phiếu kho: lỗi ở từng bước thì đi tiếp đúng bước đó, dùng lại `documentId`; sửa dòng sau khi đã ghi dòng thì quay lại bước ghi dòng. `addScanned` 20 lần liền cùng mã → SL 20; hai mã xen kẽ → 10 và 10.
-- [ ] **Bước 2: dựng form.** Loại: "Khác" chọn sẵn. Giá điền sẵn bằng Giá nhập của sản phẩm. Quét mã không có: tiếng báo và một câu; mã Ngừng bán: câu của plan. Công tắc cập nhật giá nhập: khóa cho tới việc 7. Thiếu `inventory.documents.create` hoặc `inventory.documents.post`: không hiện nút Nhập kho, Xuất kho.
+- [ ] **Bước 2: dựng form.** Loại: "Khác" chọn sẵn. Giá điền sẵn bằng Giá nhập của sản phẩm. Quét mã không có: tiếng báo và một câu; mã Ngừng bán, Hết hàng: câu của plan, đúng tên trạng thái. Công tắc cập nhật giá nhập: khóa cho tới việc 7. Thiếu `inventory.documents.create` hoặc `inventory.documents.post`: không hiện nút Nhập kho, Xuất kho.
 - [ ] **Bước 3:** kiểm 1 món, 60 món, dừng ở từng bước. Commit, báo điều phối đánh ✅.
 
 ### Việc 3. Xuất kho

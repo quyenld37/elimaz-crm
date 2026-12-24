@@ -71,6 +71,12 @@ Tab: Thông tin, Tồn kho, Ảnh, Khuyến mại, Website, Lịch sử sửa, X
 - Nhập thêm 30 cái giá 300.000: Giá vốn 240.000, Tồn 50. Lập phiếu xuất loại Khác 10 cái (phiếu tự điền giá bán lẻ 200.000), rồi nhập 10 cái giá 500.000: Giá vốn 292.000, Tồn 50. Cột Giá nhập vẫn 100.000. Xuất thêm 10 cái nữa: Giá vốn vẫn 292.000, Tồn 40 (phiếu xuất không đổi giá vốn).
 - **Công thức giá vốn:** sau mỗi phiếu nhập, Giá vốn mới = (tồn trước khi nhập × Giá vốn cũ + số lượng nhập × giá của phiếu nhập) / tồn sau khi nhập (bình quân gia quyền, tính lại sau mỗi lần nhập). Phiếu xuất có hai loại: Nhà cung cấp, Khác; loại Khác có thêm ô Khách hàng, Số điện thoại.
 
+**Trạng thái "Hết hàng", thử tối 24/12** (một sản phẩm [TEST] tồn 0, không lưu đơn hay phiếu nào, đã xóa):
+
+- Không tìm được trong ô tìm sản phẩm của form thêm đơn V2 ("Không tìm thấy sản phẩm"), kể cả gõ đủ mã; phiếu nhập kho cũng vậy. Đổi sang "Mới" thì tìm ra và thêm được vào đơn dù tồn 0; đổi lại "Hết hàng" thì lại không tìm được.
+- Vẫn hiện ở danh sách sản phẩm mặc định; cột Bán là biểu tượng đồng hồ cát.
+- Trước khi thử, shop có 0 sản phẩm ở trạng thái này.
+
 ## Xem lại tối 23/12/2026 (chỉ xem)
 
 - Form thêm sản phẩm chỉ có **một ô Giá nhập** (cùng Giá bán lẻ, Giá bán sỉ, VAT); không có ô Giá vốn. Trạng thái mặc định là "Mới". Chỉ Tên và Loại sản phẩm có dấu bắt buộc; Mã không bắt buộc. Form này có băng báo sẽ ngừng, có bản V2; **bản V2 chưa mở xem**.

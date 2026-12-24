@@ -24,7 +24,7 @@
 
 | PR | Việc | Màn nào chờ | Cổng |
 |---|---|---|---|
-| KHO-1 | Loại phiếu, dòng phiếu có tên và ảnh, quyền ghi sổ, ô tìm bỏ Ngừng bán | Việc 2, 3, 4 | SP-1, SP-2 |
+| KHO-1 | Loại phiếu, dòng phiếu có tên và ảnh, quyền ghi sổ, ô tìm bỏ Ngừng bán, Hết hàng | Việc 2, 3, 4 | SP-1, SP-2 |
 | KHO-2 | Giá vốn bình quân | Việc 2; cột Giá vốn của Sản phẩm; Lợi nhuận | SP-2, KHO-1 |
 | KHO-3 | Danh sách gộp mọi phiếu, xem một phiếu | Việc 1, 4 | KHO-1 |
 | KHO-4 | Từng lần nhập xuất của từng sản phẩm | Việc 9; tab XNK của Sản phẩm | KHO-3 |
@@ -40,7 +40,7 @@
 - `stock_documents.party text NOT NULL DEFAULT 'other' CHECK (party IN ('supplier','other'))`. API: `party` không bắt buộc khi tạo, luôn có khi đọc. "Nhà cung cấp" không bắt chọn `supplierId`, như Nhanh.
 - `StockDocumentLine` khi đọc thêm `sku, barcode, productName, color, size, productId, image?`. `unitCost`, `totalValue` chỉ trả cho người có `catalog.cost.read`. Người thiếu quyền **được lưu** phiếu có `unitCost`, vì họ gõ số đó từ giấy của nhà cung cấp.
 - Vai trò mẫu `warehouse` thêm `inventory.documents.post`: hiện chỉ có quyền soạn, nên bấm Lưu phiếu nhập sẽ bị 403. `phan-quyen-bang-khop.md` ghi thêm phiếu cần cả hai quyền.
-- `searchVariants` thêm `activeOnly`: bỏ sản phẩm và biến thể Ngừng bán, **trừ khi** chữ tìm khớp đúng SKU hay mã vạch; `VariantHit` thêm `saleStatus` để màn báo câu "Sản phẩm đang Ngừng bán…". Hàm `catalog.search_variants` cắt LIMIT trong từng nhóm khớp và không trả trạng thái, nên phải lọc **trong** hàm: tạo hàm mới `catalog.search_variants_v2` (thêm tham số `active_only`, cột `product_status`), Go chuyển sang gọi hàm mới, hàm cũ để lại.
+- `searchVariants` thêm `activeOnly`: bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, **trừ khi** chữ tìm khớp đúng SKU hay mã vạch; `VariantHit` thêm `saleStatus` để màn báo câu "Sản phẩm đang Ngừng bán…" (Hết hàng: cùng câu, thay tên trạng thái). Hàm `catalog.search_variants` cắt LIMIT trong từng nhóm khớp và không trả trạng thái, nên phải lọc **trong** hàm: tạo hàm mới `catalog.search_variants_v2` (thêm tham số `active_only`, cột `product_status`), Go chuyển sang gọi hàm mới, hàm cũ để lại.
 
 ```go
 const ( PartySupplier = "supplier"; PartyOther = "other" )
@@ -49,7 +49,7 @@ type SearchOpts struct{ ActiveOnly bool; Limit int }
 func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string, o SearchOpts) ([]VariantHit, error)
 ```
 
-- [ ] **Bước 1: test thất bại.** `TestCreateDocument_Party` (mặc định, supplier không kèm nhà cung cấp được, giá trị lạ → `ErrInvalidInput`). `TestSearchVariants_ActiveOnly`: tìm theo tên không ra hàng Ngừng bán, gõ đúng SKU thì ra kèm `saleStatus=discontinued`; 30 hàng Ngừng bán đứng trước không che mất hàng đang bán. `TestInventoryAPI_LineDetails`: có tên, màu, size, ảnh; thiếu `catalog.cost.read` thì không có khóa `unitCost`, `totalValue`. `TestDefaultRoles_WarehousePosts`.
+- [ ] **Bước 1: test thất bại.** `TestCreateDocument_Party` (mặc định, supplier không kèm nhà cung cấp được, giá trị lạ → `ErrInvalidInput`). `TestSearchVariants_ActiveOnly`: tìm theo tên không ra hàng Ngừng bán, Hết hàng, gõ đúng SKU thì ra kèm `saleStatus=discontinued`; 30 hàng Ngừng bán đứng trước không che mất hàng đang bán. `TestInventoryAPI_LineDetails`: có tên, màu, size, ảnh; thiếu `catalog.cost.read` thì không có khóa `unitCost`, `totalValue`. `TestDefaultRoles_WarehousePosts`.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KHO-2. Giá vốn bình quân

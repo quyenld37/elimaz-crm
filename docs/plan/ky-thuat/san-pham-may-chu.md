@@ -42,7 +42,7 @@ Tính Giá vốn bình quân nằm ở `kho-hang-may-chu.md`, PR KHO-2.
 |---|---|---|---|
 | Mới (mặc định) | `draft` | Được | Không |
 | Đang bán | `active` | Được | Được |
-| Hết hàng | `out_of_stock` (mới) | Được, còn chặn tồn như thường | Trang vẫn xem được, không mua được |
+| Hết hàng | `out_of_stock` (mới) | Không, như Nhanh | Trang vẫn xem được, không mua được |
 | Ngừng bán | `discontinued` | Không | Như hiện nay |
 
 Giữ `draft` vì đổi tên giá trị là thay đổi phá vỡ hợp đồng, còn chữ nhân viên thấy do màn quyết định.
@@ -59,24 +59,24 @@ const StatusOutOfStock ProductStatus = "out_of_stock"
 
 type Audience int // kênh hỏi "bán được không"
 const (
-	ForStaff Audience = iota // sellable: mọi trạng thái trừ discontinued
+	ForStaff Audience = iota // sellable: draft, active
 	ForWeb                   // web_sellable: chỉ active
 )
 func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUID, who Audience) (SaleVariant, error)
 func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID, who Audience) (map[uuid.UUID]SaleVariant, error)
 ```
 
-**Cổng trước khi code:** "Hết hàng" vẫn lên đơn được là điều plan này chọn, chưa ai thử trên Nhanh. Phải thử một lần bằng sản phẩm [TEST] (chủ shop OK trước, vì phải ghi trên Nhanh). Nhanh khác thì sửa bảng trên theo Nhanh rồi mới làm.
+**Đã thử trên Nhanh 24/12** (`docs/luong-nhanh/san-pham.md`): sản phẩm "Hết hàng" không tìm được ở form thêm đơn và phiếu nhập kho, giống "Ngừng bán"; vẫn hiện ở danh sách sản phẩm mặc định.
 
-**Migration:** thay CHECK `products_status_check` (thêm `out_of_stock`); `CREATE OR REPLACE VIEW catalog.variants_v`: `sellable` = `p.status <> 'discontinued' AND v.status = 'active' AND p.deleted_at IS NULL`, nối cuối cột `web_sellable` = biểu thức `sellable` cũ; `CREATE OR REPLACE FUNCTION catalog.search_variants` (thân 0129) dùng biểu thức `sellable` mới; view `inventory.opening_status_v` thêm `out_of_stock` vào danh sách trạng thái.
+**Migration:** thay CHECK `products_status_check` (thêm `out_of_stock`); `CREATE OR REPLACE VIEW catalog.variants_v`: `sellable` = `p.status IN ('draft', 'active') AND v.status = 'active' AND p.deleted_at IS NULL`, nối cuối cột `web_sellable` = biểu thức `sellable` cũ; `CREATE OR REPLACE FUNCTION catalog.search_variants` (thân 0129) dùng biểu thức `sellable` mới; view `inventory.opening_status_v` thêm `out_of_stock` vào danh sách trạng thái.
 
 - [ ] **Bước 1: test thất bại.**
   - `TestProductStatuses`: tạo không truyền trạng thái → `draft`; sửa sang `out_of_stock` được; `"abc"` → `ErrInvalidInput`.
-  - `TestVariantForSale_ByAudience` (bảng): `draft` staff được, web `ErrNotForSale`; `active` cả hai được; `out_of_stock` staff được, web `ErrNotForSale`; `discontinued` cả hai `ErrNotForSale`; biến thể ngừng bán cả hai `ErrNotForSale`; sản phẩm đã xóa cả hai `ErrNotForSale`.
+  - `TestVariantForSale_ByAudience` (bảng): `draft` staff được, web `ErrNotForSale`; `active` cả hai được; `out_of_stock` cả hai `ErrNotForSale`; `discontinued` cả hai `ErrNotForSale`; biến thể ngừng bán cả hai `ErrNotForSale`; sản phẩm đã xóa cả hai `ErrNotForSale`.
   - `TestCreate_DraftProductSellable`: nhân viên lên đơn sản phẩm Mới còn 3 cái, mua 1 → đơn tạo được, có thể bán còn 2.
   - `TestWebSellable_DraftStaysHidden`: sản phẩm Mới còn hàng không có trong danh sách web, không có ở "còn hàng", báo giá web từ chối, không vào banner, bộ phối, chiến dịch.
   - `TestWebProduct_OutOfStockStatus`: API web trả trạng thái `active` với mọi biến thể `sellable=false`, để website không gặp giá trị lạ.
-  - `TestProducts`: thêm ca lọc `out_of_stock`; ca không truyền `status` thì không có sản phẩm Ngừng bán.
+  - `TestProducts`: thêm ca lọc `out_of_stock`; ca không truyền `status` thì không có sản phẩm Ngừng bán, vẫn có sản phẩm Hết hàng.
 - [ ] **Bước 2:** `go vet ./internal/modules/catalog ./internal/modules/order ./internal/queries/...` sạch.
 - [ ] **Bước 3: sửa mã.** Nơi truyền `ForWeb`: `webquote.go`, `flashbuy.go`, `flash.go`, và `create_m2.go` khi `p.web != nil` (thêm tham số `who Audience` vào `saleLines` và `missingVariant`); còn lại `ForStaff`. Câu SQL của `webcatalog`, `content`, `web_campaigns` đổi `sellable` thành `web_sellable`. `queries/ord/fallback.sql` **giữ** `sellable`: đó là mẫu đơn dự phòng cho nhân viên, phải có cả hàng Mới. `ProductCountsResult` thêm `OutOfStock int`. `missingImageCond` và điều kiện sắp hết, hết hàng: `status <> 'discontinued'`. Mẫu Excel: nhãn "Mới", "Hết hàng"; vẫn nhận nhãn cũ "Đang nhập".
 - [ ] **Bước 4:** tìm nơi sót: `grep -rnE "sellable|['\"]draft['\"]|status = 'active'|StatusDraft|Đang nhập" queries internal --include="*.sql" --include="*.go"` (bỏ `store/`, `gen/`); mỗi dòng còn lại phải giải thích được trong mô tả pull request.
