@@ -6,10 +6,10 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Sản phẩm | 0/8 | ⬜ | 0/5 | ⬜ |
+| Sản phẩm | 1/8 | ⬜ | 0/5 | ⬜ |
 | Kho hàng | 0/9 | ⬜ | 0/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 0/3 | ⬜ |
-| **Cả ba** | **0/24** | **0/3** | **0/14** | **0/3** |
+| **Cả ba** | **1/24** | **0/3** | **0/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -17,8 +17,8 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách, bộ lọc, phân trang | Sonnet | ⬜ Chưa | | |
-| Màn 2 | Thêm, sửa sản phẩm | Sonnet | ⬜ Chưa | | |
+| Màn 1 | Danh sách, bộ lọc, phân trang | Sonnet | ✅ Đã pass | 24/12 | Commit `1e3490e5`; tsc, eslint sạch; vitest 221 test đạt; điều phối tự xem 1512, 768, 375 |
+| Màn 2 | Thêm, sửa sản phẩm | Sonnet | 🔄 Đang làm | 24/12 | |
 | Màn 3 | Chi tiết sản phẩm | Sonnet | ⬜ Chưa | | |
 | Màn 8 | Danh mục | Sonnet | ⬜ Chưa | | |
 | Màn 9 | Thuộc tính | Sonnet | ⬜ Chưa | | |
@@ -28,8 +28,8 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | SP-1 | Bốn trạng thái bán | Opus | ⬜ Chưa | | |
 | SP-2 | Quyền xem giá nhập, giá vốn | Opus | ⬜ Chưa | | |
 | SP-3 | Danh sách kèm màu, size, tồn | Sonnet | ⬜ Chưa | | |
-| SP-4 | Sửa, xóa thuộc tính | Sonnet | ⬜ Chưa | | |
-| SP-5 | Số sản phẩm theo danh mục | Sonnet | ⬜ Chưa | | |
+| SP-4 | Sửa, xóa thuộc tính | Sonnet | 🔄 Đang làm | 24/12 | |
+| SP-5 | Số sản phẩm theo danh mục | Sonnet | 🔄 Đang làm | 24/12 | Pull request 17, reviewer ĐẠT, chờ CI xanh |
 | Màn 6 | Nối API thật | Sonnet | ⬜ Chưa | | |
 
 ## Kho hàng
