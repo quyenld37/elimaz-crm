@@ -8,7 +8,7 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 |---|---|---|---|---|
 | Sản phẩm | 5/8 | ⬜ | 2/5 | ⬜ |
 | Kho hàng | 0/9 | ⬜ | 0/6 | ⬜ |
-| Khách hàng | 0/7 | ⬜ | 0/3 | ⬜ |
+| Khách hàng | 0/7 | ⬜ | 1/3 | ⬜ |
 | **Cả ba** | **1/24** | **0/3** | **1/14** | **0/3** |
 
 ## Sản phẩm
@@ -68,7 +68,7 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 | Màn 11 | Xóa khách, Đã xóa | Sonnet | ⬜ Chưa | | |
 | Màn 5 | Menu Khách hàng | Haiku | ⬜ Chưa | | |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
-| KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ⬜ Chưa | | |
+| KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ✅ Đã pass | 25/12 | Pull request 28: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ⬜ Chưa | | |
-| KH-3 | Lịch sử mua theo từng món | Sonnet | ⬜ Chưa | | |
+| KH-3 | Lịch sử mua theo từng món | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kh-3-lich-su-mua-2512` |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |
