@@ -45,7 +45,7 @@ func (h *handler) RestoreProduct(ctx context.Context, req *gen.SoftDeleteRequest
 		if _, err := w.RestoreProduct(ctx, tx, seller, params.ID, req.Version, u); err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của catalog
 		}
-		return h.productWithImages(ctx, tx, seller, params.ID)
+		return h.productWithImages(ctx, tx, u, seller, params.ID)
 	})
 	if err != nil {
 		return nil, err

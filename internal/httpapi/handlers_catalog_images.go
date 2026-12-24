@@ -96,7 +96,7 @@ func (h *handler) imageWrite(ctx context.Context, status int, productID uuid.UUI
 		if err := change(tx, w, u, seller); err != nil {
 			return nil, err
 		}
-		return h.productWithImages(ctx, tx, seller, productID)
+		return h.productWithImages(ctx, tx, u, seller, productID)
 	})
 	if err != nil {
 		return nil, err
@@ -105,8 +105,8 @@ func (h *handler) imageWrite(ctx context.Context, status int, productID uuid.UUI
 }
 
 // productWithImages đọc mẫu id của người bán sellerID kèm biến thể, ảnh đang hiện và ảnh trong bài viết (đường dẫn
-// theo FILES_PUBLIC_BASE_URL, IMAGE_PRESET_VERSION) trong tx.
-func (h *handler) productWithImages(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (*gen.Product, error) {
+// theo FILES_PUBLIC_BASE_URL, IMAGE_PRESET_VERSION) trong tx; giá nhập, giá vốn chỉ có khi u được xem (costsOf).
+func (h *handler) productWithImages(ctx context.Context, tx pgx.Tx, u identity.AuthUser, sellerID, id uuid.UUID) (*gen.Product, error) {
 	p, err := catalog.GetProduct(ctx, tx, sellerID, id)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // sentinel của catalog
@@ -118,7 +118,11 @@ func (h *handler) productWithImages(ctx context.Context, tx pgx.Tx, sellerID, id
 	if err := catalog.ResolveArticleImages(ctx, tx, p.Article, h.imageView()); err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của catalog
 	}
-	return productOut(p, imgs)
+	costs, err := costsOf(ctx, tx, u, p.Variants...)
+	if err != nil {
+		return nil, err
+	}
+	return productOut(p, imgs, costs)
 }
 
 func (h *handler) imageView() catalog.ImageView {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/httpapi/web"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
@@ -24,6 +26,11 @@ import (
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductRequest, _ gen.CreateProductParams) (gen.CreateProductRes, error) {
+	if slices.ContainsFunc(req.Variants, func(v gen.VariantInput) bool { return v.CostPrice.Set }) {
+		if err := requireCostRead(ctx); err != nil {
+			return nil, err
+		}
+	}
 	in := catalog.ProductInput{
 		Code: string(req.Code), Name: req.Name, Description: req.Description.Value, Article: rawArticle(req.Article),
 		Status: catalog.ProductStatus(req.Status.Value),
@@ -48,7 +55,7 @@ func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductReque
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của catalog
 		}
-		return h.productWithImages(ctx, tx, p.SellerID, p.ID) // gắn ảnh trong bài viết (Task M1-44b)
+		return h.productWithImages(ctx, tx, u, p.SellerID, p.ID) // gắn ảnh trong bài viết (Task M1-44b)
 	})
 	if err != nil {
 		return nil, err
@@ -69,7 +76,7 @@ func (h *handler) GetProduct(ctx context.Context, params gen.GetProductParams) (
 	var out *gen.Product
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		out, err = h.productWithImages(ctx, tx, seller, params.ID)
+		out, err = h.productWithImages(ctx, tx, u, seller, params.ID)
 		return err
 	})
 	if err != nil {
@@ -113,7 +120,7 @@ func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductReque
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của catalog
 		}
-		return h.productWithImages(ctx, tx, p.SellerID, p.ID)
+		return h.productWithImages(ctx, tx, u, p.SellerID, p.ID)
 	})
 	if err != nil {
 		return nil, err
@@ -125,28 +132,30 @@ func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductReque
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) AddVariant(ctx context.Context, req *gen.AddVariantRequest, params gen.AddVariantParams) (gen.AddVariantRes, error) {
+	if req.CostPrice.Set {
+		if err := requireCostRead(ctx); err != nil {
+			return nil, err
+		}
+	}
 	in := catalog.VariantInput{
 		SKU: string(req.Sku), Barcode: string(req.Barcode.Value), Color: string(req.Color),
 		ColorHex: string(req.ColorHex.Value), Size: string(req.Size), Price: int64(req.Price), CostPrice: optMoney(req.CostPrice),
 	}
-	out, err := h.catalogWriteAsDefaultSeller(ctx, http.StatusCreated, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (any, error) {
-		v, err := w.AddVariant(ctx, tx, seller, params.ID, req.ProductVersion, in, u)
-		if err != nil {
-			return nil, err //nolint:wrapcheck // sentinel của catalog
-		}
-		return variantOut(v), nil
+	return h.variantWrite(ctx, http.StatusCreated, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (catalog.Variant, error) {
+		return w.AddVariant(ctx, tx, seller, params.ID, req.ProductVersion, in, u)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return out.(*gen.Variant), nil //nolint:forcetypeassert // fn trên trả *gen.Variant
 }
 
 // UpdateVariant (PATCH /api/v1/catalog/variants/{id}, catalog.manage) sửa biến thể khi version còn khớp; costPrice
-// null bỏ giá nhập.
+// null bỏ giá nhập, vắng mặt thì giữ nguyên; gửi costPrice (kể cả null) cần catalog.cost.read.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateVariant(ctx context.Context, req *gen.UpdateVariantRequest, params gen.UpdateVariantParams) (gen.UpdateVariantRes, error) {
+	if req.CostPrice.Set {
+		if err := requireCostRead(ctx); err != nil {
+			return nil, err
+		}
+	}
 	patch := catalog.VariantPatch{
 		SKU: optString(req.Sku.Set, string(req.Sku.Value)), Barcode: optString(req.Barcode.Set, string(req.Barcode.Value)),
 		Color: optString(req.Color.Set, string(req.Color.Value)), ColorHex: optString(req.ColorHex.Set, string(req.ColorHex.Value)),
@@ -174,12 +183,26 @@ func (h *handler) UpdateVariant(ctx context.Context, req *gen.UpdateVariantReque
 		g := int(req.WeightGrams.Value)
 		patch.WeightGrams = &g
 	}
-	out, err := h.catalogWriteAsDefaultSeller(ctx, http.StatusOK, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (any, error) {
-		v, err := w.UpdateVariant(ctx, tx, seller, params.ID, req.Version, patch, u)
+	return h.variantWrite(ctx, http.StatusOK, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (catalog.Variant, error) {
+		return w.UpdateVariant(ctx, tx, seller, params.ID, req.Version, patch, u)
+	})
+}
+
+// variantWrite chạy change trong catalogWriteAsDefaultSeller rồi trả biến thể sau khi ghi; giá nhập, giá vốn chỉ có khi
+// người gọi được xem (costsOf).
+func (h *handler) variantWrite(ctx context.Context, status int,
+	change func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (catalog.Variant, error),
+) (*gen.Variant, error) {
+	out, err := h.catalogWriteAsDefaultSeller(ctx, status, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (any, error) {
+		v, err := change(tx, w, u, seller)
 		if err != nil {
-			return nil, err //nolint:wrapcheck // sentinel của catalog
+			return nil, err
 		}
-		return variantOut(v), nil
+		costs, err := costsOf(ctx, tx, u, v)
+		if err != nil {
+			return nil, err
+		}
+		return variantOut(v, costs), nil
 	})
 	if err != nil {
 		return nil, err
@@ -245,8 +268,8 @@ func optString(set bool, v string) *string {
 }
 
 // productOut đổi mẫu sang kiểu API; khối ảnh của p.Article phải đã qua catalog.ResolveArticleImages (không thì bị bỏ
-// khỏi articleHtml).
-func productOut(p catalog.Product, imgs []catalog.Image) (*gen.Product, error) {
+// khỏi articleHtml). costs: xem variantOut.
+func productOut(p catalog.Product, imgs []catalog.Image, costs costView) (*gen.Product, error) {
 	html, err := catalog.RenderArticleHTML(p.Article)
 	if err != nil {
 		return nil, fmt.Errorf("dựng HTML bài viết của mẫu %s: %w", p.ID, err)
@@ -257,7 +280,7 @@ func productOut(p catalog.Product, imgs []catalog.Image) (*gen.Product, error) {
 	}
 	variants := make([]gen.Variant, 0, len(p.Variants))
 	for _, v := range p.Variants {
-		variants = append(variants, *variantOut(v))
+		variants = append(variants, *variantOut(v, costs))
 	}
 	return &gen.Product{
 		ID: p.ID, Code: p.Code, Name: p.Name, Description: p.Description, Article: blocks, ArticleHtml: html,
@@ -302,7 +325,48 @@ func articleBlockOut(b catalog.ArticleBlock) gen.ArticleBlock {
 	return out
 }
 
-func variantOut(v catalog.Variant) *gen.Variant {
+// permCostRead là quyền xem giá nhập, giá vốn; gửi giá nhập cũng cần quyền này (SP-2, docs/quyen.md).
+const permCostRead = identity.Permission("catalog.cost.read")
+
+// costView là phần giá nhập, giá vốn người gọi được xem. Allowed sai (cả giá trị rỗng): câu trả lời không có costPrice,
+// avgCost. Avg là Giá vốn theo biến thể; biến thể chưa có Giá vốn không có khóa. Dựng bằng costsOf.
+type costView struct {
+	Allowed bool
+	Avg     map[uuid.UUID]int64
+}
+
+// costsOf dựng costView của người gọi u cho các biến thể vs; thiếu quyền thì không đọc Giá vốn.
+func costsOf(ctx context.Context, tx pgx.Tx, u identity.AuthUser, vs ...catalog.Variant) (costView, error) {
+	if !identity.Can(u, permCostRead, nil) {
+		return costView{}, nil
+	}
+	ids := make([]uuid.UUID, 0, len(vs))
+	for _, v := range vs {
+		ids = append(ids, v.ID)
+	}
+	avg, err := inventory.AverageCosts(ctx, tx, ids)
+	if err != nil {
+		return costView{}, err //nolint:wrapcheck // inventory đã bọc
+	}
+	return costView{Allowed: true, Avg: avg}, nil
+}
+
+// requireCostRead chặn yêu cầu có gửi giá nhập của người thiếu catalog.cost.read → errForbiddenTarget (403). Gọi trước
+// transaction: không ghi trường nào, không lưu theo Idempotency-Key.
+func requireCostRead(ctx context.Context) error {
+	u, ok := authUser(ctx)
+	switch {
+	case !ok:
+		return errNoAuthUser
+	case !identity.Can(u, permCostRead, nil):
+		return fmt.Errorf("gửi giá nhập: %w", errForbiddenTarget)
+	}
+	return nil
+}
+
+// variantOut đổi biến thể sang kiểu API. costs là tham số bắt buộc để chỗ gọi mới không quên quyền xem giá: chỉ
+// costs.Allowed mới có costPrice, avgCost.
+func variantOut(v catalog.Variant, costs costView) *gen.Variant {
 	out := &gen.Variant{
 		ID: v.ID, ProductId: v.ProductID, Sku: v.SKU, Barcode: v.Barcode, Color: v.Color, Size: v.Size,
 		Price: gen.Money(v.Price), Status: gen.VariantStatus(v.Status), Version: v.Version,
@@ -310,8 +374,13 @@ func variantOut(v catalog.Variant) *gen.Variant {
 	if v.ColorHex != "" {
 		out.ColorHex = gen.NewOptString(v.ColorHex)
 	}
-	if v.CostPrice != nil {
-		out.CostPrice = gen.NewOptMoney(gen.Money(*v.CostPrice))
+	if costs.Allowed {
+		if v.CostPrice != nil {
+			out.CostPrice = gen.NewOptMoney(gen.Money(*v.CostPrice))
+		}
+		if avg, ok := costs.Avg[v.ID]; ok {
+			out.AvgCost = gen.NewOptMoney(gen.Money(avg))
+		}
 	}
 	if v.WeightGrams != nil {
 		out.WeightGrams = gen.NewOptInt32(int32(*v.WeightGrams)) //nolint:gosec // G115: ≤ 50.000 (CHECK)
