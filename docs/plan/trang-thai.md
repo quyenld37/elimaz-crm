@@ -43,12 +43,12 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 
 | # | Module | Plan duyệt | Plan kỹ thuật | Dựng màn giả | Chủ shop chốt màn | Máy chủ bổ sung | Nối API, chạy thử | Gộp vào main |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Đơn hàng | xong 23/12 | màn hình: xong 24/12 (`ky-thuat/don-hang-man-hinh.md`); máy chủ: PR 1–4 có bước chi tiết, PR 5 làm ngay được (bước viết trước khi làm), PR 6–12 chờ việc kỹ thuật (ADR, yêu cầu có ca, gọi API thật), không chờ chủ shop (`ky-thuat/don-hang-may-chu.md`) | xong 24/12: 6 việc của plan màn hình | Phần A chốt 23/12; phần còn lại chưa | PR 1–4 code xong 24/12, reviewer ĐẠT, pull request #13 chờ CI xanh; PR 5–12 chưa | chưa | màn hình: gộp 24/12 (#11); máy chủ PR 1–4: chưa |
-| 2 | Sản phẩm | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
-| 3 | Kho hàng | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
-| 4 | Khách hàng | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
-| 5 | Tổng quan | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 1 | Đơn hàng | xong 23/12 | xong 25/12 (`ky-thuat/don-hang-man-hinh.md`, `don-hang-may-chu.md`: đủ PR 1–13 và nối API) | xong 24/12: 6 việc của plan màn hình | Phần A chốt 23/12; phần còn lại chưa | PR 1–4 xong (PR #13); PR 5–13 chưa | chưa | màn hình: #11, #18; máy chủ PR 1–4: #13 |
+| 2 | Sản phẩm | xong 24/12 | xong (PR #15) | xong 25/12: 8/8 | chờ chủ shop | đang: SP-1, SP-4, SP-5 xong; SP-2, SP-3 chưa | chưa | chưa |
+| 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
+| 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
+| 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | chưa | chưa | chưa | chưa | chưa |
+| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 7 | Khuyến mãi | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | 8 | Cài đặt | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | 8 | Phân quyền | đã ghi plan | chưa | chưa | chưa | chưa | chưa | chưa |
@@ -59,10 +59,13 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
 Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục), cột "Plan kỹ thuật" ghi `không cần`.
 Giao diện không viết test, trừ luật mà sai là đụng tiền, tồn, quyền.
+Từ 25/12 chủ shop cho viết trước theo đợt: phiên code phải rà lại plan với `main` mới nhất trước khi làm mỗi PR.
 
 ## Đang chặn
 
-Chín câu ở `tong.md`, mục "Chờ chủ shop quyết". Câu nào chặn việc nào của Đơn hàng thì plan kỹ thuật ghi ngay ở việc đó.
+`tong.md` không còn câu nào chờ chủ shop. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
+
+Tiến độ từng task: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng) và `ky-thuat/tien-do-cac-module-con-lai.md` (còn lại).
 
 ## Nhật ký
 
@@ -81,3 +84,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 24/12/2026 · điều phối · quy trình · chủ shop chốt: một việc một pull request, agent tự push và sửa tới khi CI xanh, chủ shop gộp; `main` sau gộp chạy CI theo phần đổi · `CLAUDE.md`, pull request #12 (CI xanh, chờ gộp).
 - 24/12/2026 · làn B · Đơn hàng · máy chủ PR 1–4 của plan kỹ thuật code xong, thêm theo lời chủ shop: xóa đơn tự đóng yêu cầu còn mở, đơn đã xóa có trạng thái `deleted` riêng với website, danh sách trả tên tỉnh và xã · gộp thành một pull request #13; reviewer cả nhánh ĐẠT; `go build`, `go vet`, lint, oasdiff, jscpd qua ở máy. Test cần database: lượt CI đầu đỏ 2 ca (test dựng dữ liệu trên schema cũ), đã sửa, chờ lượt chạy lại. Chưa làm: website hiểu `deleted` (phải xong trước khi lên production).
 - 24/12/2026 · làn A · Đơn hàng · gói bằng chứng phần màn hình còn lại (việc 7 bổ sung, 10, 11; giao-hang việc 1) · đi ba đường của việc 8, các thao tác thêm và các ca lỗi ở 1512 và 375 trên màn giả; ảnh ở `docs/plan/bang-chung/don-hang/`, có mục Chưa kiểm. Sửa 2 lỗi tìm được khi đi ca lỗi, mở chọn món hết hàng, hành trình dùng tên của Nhanh. Kết quả test ghi ở pull request. Chờ chủ shop chốt.
+- 25/12/2026 · điều phối · Đơn hàng, Tổng quan, Báo cáo · viết plan chi tiết: Đơn hàng PR 5–13 và nối API; Tổng quan, Báo cáo đủ màn hình và máy chủ; thêm bảng tiến độ 8 module · đối số trên Nhanh (chỉ xem): Lợi nhuận ở Tổng quan không khớp báo cáo Doanh thu nên khóa hai cột Lợi nhuận, %DT theo luật đã chốt; chưa code dòng nào.
