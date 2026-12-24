@@ -36,7 +36,7 @@ Phần B:
 | Phân quyền nhóm | Theo `phan-quyen.md` | Chủ shop chốt 23/12: đúng như Nhanh, đủ 14 nhóm; không dùng 6 vai trò mẫu |
 | Phòng ban, Phân quyền một người, Phân quyền xem dữ liệu, Log profile | Khóa | |
 | Cài đặt chung | Làm một phần | Việc 4, chỉ thông tin shop và địa chỉ lấy hàng |
-| Bán hàng và xuất nhập kho | Khóa | Nhanh của shop đang tắt "Chặn bán âm"; chủ shop 23/12 (tối): CRM cũng cho bán âm ở đơn nhân viên lên (`don-hang.md`, việc 9). Phiếu xuất tay không được vượt tồn, như Nhanh |
+| Bán hàng và xuất nhập kho | Khóa | Nhanh của shop đang tắt "Chặn bán âm"; chủ shop 23/12 (tối): CRM cũng cho bán âm ở đơn nhân viên lên (`don-hang.md`, việc 9). Phiếu xuất tay không được vượt tồn, như Nhanh. Riêng hai ô "số ngày được sửa phiếu XNK", "số ngày được xóa phiếu XNK" của nhóm này mở cùng lúc với Sửa, Xóa phiếu kho (`kho-hang.md`, việc 7) |
 | Đơn hàng và vận chuyển: Kết nối dịch vụ | Làm SPX, khóa các hãng khác | Việc 3 |
 | Cài đặt đơn hàng, Cài đặt vận chuyển, Cài đặt phí ship báo khách | Làm | Việc 3 |
 | Khuyến mại vận chuyển, Tài khoản ngân hàng nhận COD, Hóa đơn phí vận chuyển | Khóa | |
@@ -61,6 +61,8 @@ Không mục nào bị bỏ.
 **API và cách kiểm:** không cần API. Kiểm với ba nhóm quyền khác nhau (ví dụ Giám đốc, NV bán hàng, Thủ kho): mỗi nhóm thấy đúng mục của mình.
 
 ## Việc 2. Nhân viên và vai trò
+
+**Chữ "vai trò" ở việc này nay là "nhóm quyền" của Nhanh** (chủ shop 23/12): mỗi người một nhóm trong 14 nhóm. Các tab Phân quyền, Phân quyền nhóm, Phân quyền xem dữ liệu không còn khóa mà làm theo `phan-quyen.md`, việc 3 đến 5; chỗ nào ở dưới khác `phan-quyen.md` thì theo `phan-quyen.md`.
 
 **Mở từ đâu:** Cài đặt → Nhân viên.
 
@@ -173,6 +175,8 @@ Dữ liệu giả, ở 1512, 768 và 375: thêm nhân viên Bán hàng → nối
 
 ## Việc 9 (khóa, để sau). Sửa quyền của vai trò
 
+**Đã thay bằng `phan-quyen.md`, việc 3** (bảng tích ô của 14 nhóm quyền, như Nhanh). Phần dưới giữ để đối chiếu, không dựng theo.
+
 **Mở từ đâu:** Nhân viên → tab Phân quyền nhóm. **Hiện gì:** các vai trò, số người giữ; bảng quyền chia theo module, mỗi quyền một câu dễ hiểu.
 
 **Bấm từng bước:** Thêm vai trò → đặt tên → tích quyền → Lưu. Sửa quyền áp ngay cho mọi người đang giữ. Cất vai trò không còn ai giữ.
@@ -201,6 +205,6 @@ Cài đặt riêng của Hộp chat, Live, CTV nằm trong plan của từng mod
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Form Thêm nhân viên, từng ô của Cài đặt đơn hàng, Cài đặt vận chuyển, Business Tools trên Nhanh | Chưa mở; xem trước khi dựng việc 2, 3 |
+| Form Thêm nhân viên, từng ô của Cài đặt đơn hàng, Cài đặt vận chuyển, Business Tools trên Nhanh | Form Thêm nhân viên, Cài đặt đơn hàng, Cài đặt vận chuyển: đã xem tối 23/12 (`docs/luong-nhanh/cai-dat.md`). Business Tools: chưa mở, đang khóa |
 | Bảng phí ship báo khách shop đang để giá nào | Dựng bảng trống; chủ shop đưa số lúc nối API |
 | 14 nhóm quyền của Nhanh có cần đủ trong CRM không | **Chủ shop chốt 23/12:** đúng như Nhanh, đủ 14 nhóm. Theo `phan-quyen.md`, không dùng 6 vai trò mẫu |

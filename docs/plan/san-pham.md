@@ -93,7 +93,7 @@ Bật thêm được trong nút Cột: ID, Lỗi.
 **Mở từ đâu:** nút Thêm mới; menu dòng → Sửa; nút Sửa trong chi tiết. Popup lớn trên danh sách, điện thoại là ngăn kéo từ dưới lên.
 
 **Hiện gì:** tab **Thông tin cơ bản**; tab Website, Bảo hành, Giá chi nhánh (khóa). Trong Thông tin cơ bản, các khối theo thứ tự của Nhanh:
-- **Thông tin** (trái): Tên*, Loại sản phẩm (chỉ "Sản phẩm", các loại khác khóa), Mã sản phẩm*, Trạng thái, Danh mục, Nhãn, Chiều dài, rộng, cao (cm), Khối lượng (gram). Có chỗ nhưng khóa: Đơn vị tính, Mã vạch chung, Sản phẩm cha (CRM tạo màu, size ngay trong sản phẩm nên không cần chọn cha), Danh mục nội bộ, Thương hiệu, Lấy số lượng đến số thập phân; nút thêm nhanh nhãn. Nút thêm nhanh danh mục: làm (việc 8).
+- **Thông tin** (trái): Tên*, Loại sản phẩm (chỉ "Sản phẩm", các loại khác khóa), Mã sản phẩm*, Trạng thái (Mới chọn sẵn, Đang bán, Ngừng bán, Hết hàng, đúng bốn tên của Nhanh), Danh mục, Nhãn, Chiều dài, rộng, cao (cm), Khối lượng (gram). Có chỗ nhưng khóa: Đơn vị tính, Mã vạch chung, Sản phẩm cha (CRM tạo màu, size ngay trong sản phẩm nên không cần chọn cha), Danh mục nội bộ, Thương hiệu, Lấy số lượng đến số thập phân; nút thêm nhanh nhãn. Nút thêm nhanh danh mục: làm (việc 8).
 - **Giá** (phải): Giá nhập, Giá bán lẻ; Giá bán sỉ, VAT, Giá đã gồm VAT, Danh mục ngành nghề, Thuế, Giảm VAT (khóa). Có hai ô "Đặt giá cho mọi dòng" để khỏi gõ từng size.
 - **Ảnh** (phải): tải ảnh lên, kéo đổi thứ tự, gắn ảnh vào màu. Tối đa 50 ảnh.
 - **Thuộc tính:** chọn giá trị từ danh sách có sẵn của shop (Chất liệu vải, Form dáng…). Cạnh từng thuộc tính có nút + để **thêm giá trị mới** (màu, size) ngay trong form, như Nhanh: làm. **Chủ shop 23/12 (tối): thao tác phải linh hoạt, đơn giản, nhanh, hợp lý.** Cách làm: ô chọn nhiều giá trị; gõ là lọc ngay trong danh sách (shop có 88 màu); gõ tên chưa có thì dòng đầu là "Thêm màu '…'", bấm hoặc Enter là thêm và chọn luôn, không mở hộp khác, không rời form; giá trị vừa thêm dùng được ngay cho sản phẩm sau; gõ trùng tên đã có (kể cả khác hoa thường, dấu) thì chọn cái đã có, không tạo trùng. Tạo thuộc tính mới: làm ở màn Thuộc tính (việc 9).
@@ -106,11 +106,11 @@ Bật thêm được trong nút Cột: ID, Lỗi.
 2. Chọn màu, chọn size → bảng sản phẩm con hiện ra.
 3. Đặt giá nhập, giá bán cho mọi dòng, sửa riêng dòng nào khác giá.
 4. Tải ảnh, gắn ảnh vào màu.
-5. Lưu → toast "Đã thêm sản phẩm", danh sách có dòng mới, tồn bằng 0.
+5. Lưu → toast "Đã thêm sản phẩm", danh sách có dòng mới; tồn bằng số đã gõ ở Tồn đầu, không gõ thì bằng 0.
 
 **Sửa thì khác gì:**
 - **Mã sản phẩm cha không đổi được** sau khi lưu; mã, mã vạch của từng dòng con thì đổi được.
-- Đổi giá bán chỉ áp cho đơn tạo sau, đơn cũ giữ giá cũ. Đổi giá vốn thì **số lợi nhuận của đơn cũ cũng đổi theo**, vì đơn không lưu giá vốn lúc bán; dưới ô có một dòng nhắc.
+- Đổi giá bán chỉ áp cho đơn tạo sau, đơn cũ giữ giá cũ. Đổi giá vốn thì **số lợi nhuận của đơn cũ cũng đổi theo**, vì đơn không lưu giá vốn lúc bán; dưới ô có một dòng nhắc. Dòng nhắc bỏ đi khi máy chủ lưu giá vốn lúc xuất kho (`bao-cao.md`, việc 7).
 - Màu, size đã lưu không xóa được, chỉ chuyển Ngừng bán.
 
 **Khóa gì:** đã ghi ở từng khối. Mô tả, bài viết nằm ở tab Website (việc 13).
@@ -163,7 +163,11 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 - **Danh sách theo từng màu, size như Nhanh:** `listProducts` hiện trả theo sản phẩm cha (khoảng giá, tổng có thể bán), chưa có dòng con. Cần trả kèm các dòng con: mã, mã vạch, giá vốn, giá bán, 5 số tồn, số đã bán. Đo lại tốc độ.
 - **Sắp xếp** theo Mã, Tên, Giá vốn, Giá bán, Tồn: chưa có (hiện luôn xếp theo sửa gần nhất). Lọc Còn tồn: chưa có đúng kiểu này.
 - **Số "Bán":** máy chủ có số bán 30 ngày; Nhanh không ghi rõ kỳ (xem Chưa rõ).
-- **Giá vốn là số nhạy cảm:** hiện ai có quyền xem sản phẩm đều đọc được giá vốn. Có cần giấu với nhân viên bán hàng không: xem Chưa rõ.
+- **Giá vốn là số nhạy cảm:** hiện ai có quyền xem sản phẩm đều đọc được giá vốn. Chủ shop 23/12: giống Nhanh, tức người không có quyền "Xem giá nhập sản phẩm" thì máy chủ không trả giá nhập, giá vốn (không chỉ ẩn ở màn); đi cùng `phan-quyen.md`, việc 7.
+- **Trạng thái sản phẩm:** máy chủ đang có nháp, đang bán, ngừng bán; đổi thành bốn tên của Nhanh (Mới, Đang bán, Ngừng bán, Hết hàng), sản phẩm Mới lên đơn được (mục Chưa rõ).
+- **Danh mục:** số sản phẩm của từng danh mục và dòng tổng (việc 8).
+- **Thuộc tính:** máy chủ chưa gắn thuộc tính theo danh mục và chưa cho sửa, xóa thuộc tính hay giá trị (đã đọc migration 0120 ngày 24/12: bảng thuộc tính không có cột danh mục, chỉ có quyền thêm). Gõ sai tên màu thì hiện chưa sửa lại được: cần thêm API sửa tên giá trị trước khi dùng thật.
+- **Tab XNK và biểu tượng lịch sử nhập xuất:** dùng API từng lần nhập xuất của `kho-hang.md`, việc 7.
 - Tồn, giá là vùng rủi ro: viết test trước, agent `reviewer` ĐẠT rồi mới commit. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
 
 ---
@@ -172,13 +176,13 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 Mở khóa phần Xóa và Đã xóa: log sản phẩm của Nhanh có 39 lần "Xóa sản phẩm" (gần nhất 12/12), và máy chủ CRM đã có sẵn API. Đổi trạng thái nhiều sản phẩm một lượt: chưa có bằng chứng shop dùng, để khóa.
 
-**Mở từ đâu:** menu dòng → Xóa; tích nhiều dòng → Thao tác → Đổi trạng thái sản phẩm, Xóa các dòng đã chọn.
+**Mở từ đâu:** menu dòng → Xóa. Tích nhiều dòng → Thao tác → Đổi trạng thái sản phẩm, Xóa các dòng đã chọn: hai mục này hiện, khóa.
 
 **Hiện gì:** hộp hỏi lại có ảnh, tên, số còn tồn. Danh sách thêm tab Đã xóa: Ảnh, Mã, Tên, Ngày xóa, nút Khôi phục.
 
 **Bấm từng bước:** Xóa → hỏi lại → sản phẩm vào Đã xóa, website gỡ xuống. Khôi phục được trong 30 ngày. Đơn cũ vẫn xem được sản phẩm. Mã vẫn giữ chỗ, chưa dùng lại được.
 
-**Khóa gì:** không có. **Khi lỗi:** quá 30 ngày → báo không khôi phục được. Đổi trạng thái nhiều sản phẩm mà có dòng lỗi → nói rõ dòng nào.
+**Khóa gì:** Đổi trạng thái nhiều sản phẩm (7b), Xóa nhiều dòng. **Khi lỗi:** quá 30 ngày → báo không khôi phục được.
 
 **API và cách kiểm:** `deleteProduct`, `restoreProduct`, `listDeletedProducts` đã có. Đổi trạng thái nhiều sản phẩm: gọi `updateProduct` từng cái. Kiểm: sản phẩm còn tồn, đang nằm trong đơn chưa giao, vừa bị người khác sửa.
 
@@ -217,7 +221,7 @@ Mở khóa: không thêm được màu, size mới thì không tạo được s�
 
 **Bấm từng bước:** Thêm mới → Tên, Mã → Lưu. Mở thuộc tính → thêm giá trị.
 
-**Khóa gì:** Sửa, Xóa (máy chủ chỉ cho thêm), Bắt buộc nhập, Tìm kiếm, Đơn vị, Mô tả, Thuộc tính cha, Nhập excel.
+**Khóa gì:** Sửa, Xóa (máy chủ chỉ cho thêm), ô Danh mục (máy chủ chưa gắn thuộc tính theo danh mục; để trống nghĩa là hiện ở mọi danh mục, đúng cách shop đang để trên Nhanh), Nhóm thuộc tính, Bắt buộc nhập, Tìm kiếm, Đơn vị, Mô tả, Thuộc tính cha, Nhập excel.
 
 **Khi lỗi:** giá trị trùng → báo ngay dưới ô.
 

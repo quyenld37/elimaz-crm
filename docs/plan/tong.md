@@ -17,7 +17,7 @@ Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ t�
 | 7 | Cài đặt | `cai-dat.md` | Đã duyệt 24/12 | Nhân viên, SPX, mẫu in, nguồn đơn |
 | Cùng Cài đặt | Phân quyền | `phan-quyen.md` | Đã ghi plan, chưa code; code sau khi gộp nhánh vào main (chủ shop 23/12) | Đúng như Nhanh: nhóm quyền, bảng tích ô, quyền riêng, thiếu quyền thì ẩn. Thay phần vai trò của việc 2 và việc 9 trong `cai-dat.md` |
 | Sau 7 module | Hộp chat | `hop-chat.md` | Đã duyệt 24/12; viết lại plan theo quyết định xây lại trên Pancake | Đọc, trả lời, lên đơn cạnh khung chat |
-| Sau khi Đơn hàng nối API | Live | `live.md` | Đã duyệt plan | Chốt đơn từ bình luận live |
+| Sau khi Đơn hàng nối API | Live | `live.md` | Khóa (chủ shop 23/12 đêm); việc 3, 4 phải viết lại trước khi dựng | Chốt đơn từ bình luận live |
 | Ưu tiên (chủ shop 23/12) | Khuyến mãi | `khuyen-mai.md` | Đã duyệt 24/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
 | Sau 7 module | CTV | `ctv.md` | Đã duyệt 24/12 | Duyệt CTV, hoa hồng, kỳ chi |
 | Nhóm cuối | Sổ kế toán | `ke-toan.md` | Chỉ vẽ màn, chưa dùng (chủ shop 23/12) | Ba sổ doanh thu, dữ liệu giả |
@@ -39,15 +39,16 @@ Thứ tự 1 đến 7 là bản chủ shop chốt 20/12. Cài đặt đứng cu�
 | Module | Các việc làm | Các việc khóa |
 |---|---|---|
 | Đơn hàng | 10, 11, rồi 9 | 12 đến 16 |
-| Menu | `giao-hang.md` việc 1, `tien-cod.md` việc 1, `website.md` việc 1: chỉ sắp menu và đặt ổ khóa, làm cùng việc 11 của Đơn hàng | Các việc còn lại của ba tệp đó |
+| Menu | `giao-hang.md` việc 1, `tien-cod.md` việc 1, `website.md` việc 1, `kenh-ban.md` việc 1: chỉ sắp menu và đặt ổ khóa, làm cùng việc 11 của Đơn hàng | Các việc còn lại của bốn tệp đó |
 | Sản phẩm | 1 đến 9 (Danh mục, Thuộc tính, Xóa sản phẩm mở khóa tối 23/12) | 7b, 10 đến 14 |
 | Kho hàng | 1 đến 9 | 10 đến 15 |
 | Khách hàng | 1 đến 7, và 11 (Xóa khách) | 8 đến 10, 12 đến 15 |
-| Tổng quan | 1 đến 5 | Ads, thông báo, gian hàng |
+| Tổng quan | 1 đến 5 | Ads, thông báo, Số dư, dòng gian hàng sàn |
 | Báo cáo | 1 đến 7 | 8 đến 10 |
+| Khuyến mãi | 1 đến 5 | 6 đến 9 |
 | Cài đặt | 1 đến 8 | 9 đến 11 |
 
-**Đợt 2, sau khi xong đợt 1.** Hộp chat, Live, CTV. Khuyến mãi (phần Coupon) chủ shop đưa lên nhóm ưu tiên 23/12. Plan đã viết sẵn. Tới lượt thì mới làm; trước đó mục trên menu có ổ khóa. Riêng Live chỉ cần chờ Đơn hàng nối xong API thật, theo `live.md`, nhưng vẫn xếp sau đợt 1.
+**Đợt 2, sau khi xong đợt 1.** Hộp chat, Live, CTV. Khuyến mãi (phần Coupon) đã lên đợt 1, làm sau Báo cáo, trước Cài đặt (chủ shop 23/12). Plan đã viết sẵn. Tới lượt thì mới làm; trước đó mục trên menu có ổ khóa. Riêng Live chỉ cần chờ Đơn hàng nối xong API thật, theo `live.md`, nhưng vẫn xếp sau đợt 1.
 
 **Chỉ vẽ, chưa dùng:** Sổ kế toán.
 
@@ -115,7 +116,7 @@ Phần thiếu của Đơn hàng, Hộp chat, Live, CTV, Sổ kế toán: xem tr
 
 ## Đang khóa nhưng máy chủ đã làm sẵn
 
-Mở khóa chỉ tốn phần giao diện: Kiểm kho, Hàng lỗi, Danh mục, Nhà cung cấp, Xóa và khôi phục sản phẩm, khách; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Chiến dịch, Flash sale, Quà sinh nhật; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn; Sửa quyền vai trò.
+Mở khóa chỉ tốn phần giao diện: Hàng lỗi, Nhà cung cấp; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Chiến dịch, Flash sale, Quà sinh nhật; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn; Sửa quyền vai trò. (Kiểm kho, Danh mục, Xóa và khôi phục sản phẩm, khách đã chuyển sang nhóm làm 23–24/12.)
 
 ## Phải mở khóa trước một mốc
 
@@ -145,7 +146,7 @@ Mỗi câu có sẵn cách tạm làm; chủ shop chưa trả lời thì làm th
 
 Chủ shop đã trả lời 23/12: Sổ kế toán chỉ vẽ, chưa dùng; CTV làm giống các bên khác (hoa hồng 10%, đã chốt); Hộp chat gửi ảnh, video thẳng qua Pancake, không lưu trên máy chủ. Câu còn lại của từng module nằm ở cuối tệp của nó.
 
-Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm giống Nhanh, cái quan trọng thì làm, cái không thì hiện khóa. Báo cáo: không mang số cũ của Nhanh sang, nhưng luồng, nghiệp vụ và UI/UX báo cáo phải giống Nhanh, **quan trọng**. Các câu 1, 2, 3, 4, 6, 7, 8, 9, 10 ở bảng trên đã chốt; câu 5 (sửa, xóa phiếu kho) chưa trả lời riêng. **Cho bán âm:** đơn nhân viên lên trong CRM được bán vượt tồn như Nhanh; việc máy chủ ở `don-hang.md`, việc 9.
+Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm giống Nhanh, cái quan trọng thì làm, cái không thì hiện khóa. Báo cáo: không mang số cũ của Nhanh sang, nhưng luồng, nghiệp vụ và UI/UX báo cáo phải giống Nhanh, **quan trọng**. Các câu 1, 2, 3, 4, 6, 7, 8, 9, 10 ở bảng trên đã chốt; câu 5 (sửa, xóa phiếu kho) chốt 24/12: làm giống Nhanh. **Cho bán âm:** đơn nhân viên lên trong CRM được bán vượt tồn như Nhanh; việc máy chủ ở `don-hang.md`, việc 9.
 
 **Chủ shop 23/12 (đêm):**
 - Dữ liệu Nhanh chỉ kéo về để thử, **không chuyển toàn bộ dữ liệu sang CRM**.
@@ -157,3 +158,5 @@ Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm 
 **Chủ shop 24/12: các chỗ còn khác Nhanh thì làm cho giống hết, trừ những gì đã chốt giữ.** Đổi theo Nhanh: sửa, xóa phiếu kho lập tay; kiểm kho nhiều phiếu mở; tên trạng thái đơn chỉ dùng của Nhanh; đơn trả có trạng thái như Nhanh; mở khóa Xóa khách. Giữ nguyên vì chủ shop đã chốt: không có Xóa đơn; mỗi khách nhiều địa chỉ; tab Lịch trình; chỉ nối SPX. **Đăng nhập:** chủ shop 24/12 chốt làm giống Nhanh (tên đăng nhập và mật khẩu; đăng nhập 2 lớp chưa làm, để sau). Là việc máy chủ ở vùng quyền và bảo mật, cần yêu cầu riêng và ADR mới; chi tiết ở `phan-quyen.md`. Lập phiếu trả ở đơn chưa giao xong: chủ shop 24/12 chốt hiện như Nhanh nhưng khóa, vì shop không dùng.
 
 **Trạng thái 24/12:** phiên rà soát đã đối chiếu với Nhanh các plan Đơn hàng, Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt. Mọi câu hỏi nêu ra chủ shop đã trả lời, kể cả Đăng nhập (làm giống Nhanh). **Chủ shop duyệt các plan ngày 24/12/2026** (lời trong chat: "Duyệt"): Sản phẩm, Kho hàng, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt, Giao hàng, Tiền COD, Website, Kênh bán, CTV, Hộp chat. Dựng màn theo thứ tự ở trên; mỗi màn dựng xong vẫn cần chủ shop chốt giao diện.
+
+**Rà lại lần cuối 24/12 (sáng), sau khi chủ shop duyệt.** Đọc lại toàn bộ plan và mở lại Nhanh (chỉ xem). Đã sửa: Tổng quan thiếu ba khối của Nhanh (Sản phẩm bán chạy, Tồn kho: làm; Số dư: khóa), khối Đơn hàng theo gian hàng có số thật ở dòng "Ngoại sàn" nên chuyển sang làm, ô chọn kỳ có 9 lựa chọn chứ không phải 3, Doanh thu ở Tổng quan tính trên đơn tạo trong kỳ; Báo cáo đơn theo trạng thái: chép đủ lựa chọn của hai ô lọc và hai tab; Đơn hàng: ghi luật đơn chưa có địa chỉ, sửa chỗ còn ghi đơn trả "Thành công ngay"; Sản phẩm: xóa nhiều dòng vẫn khóa, ô Danh mục của thuộc tính khóa vì máy chủ chưa có; Kho, Cài đặt, Tiền COD, Website: sửa các câu còn theo bản cũ. Chi tiết trong từng tệp.

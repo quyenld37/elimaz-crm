@@ -141,6 +141,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 - `listCustomers`: thêm địa chỉ mặc định và ngày sinh cho danh sách.
 - `listOrders` lọc đúng theo một khách: kiểm lại lúc nối; hiện ô tìm chung nhận SĐT, tên, mã đơn.
 - Số đếm của bốn tab lấy từ `countCustomers`.
+- **Lịch sử mua hàng và các số Tổng tiền, Tổng số hóa đơn** (việc 2): chỉ tính đơn Thành công và đơn trả, như Nhanh. Kiểm máy chủ đang tính trên đơn nào; lệch thì sửa cho khớp.
 - Dữ liệu khách là dữ liệu riêng tư: không vào log, không vào đường link. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
 
 ---

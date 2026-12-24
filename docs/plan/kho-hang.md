@@ -124,7 +124,7 @@ Không mục nào bị bỏ.
 
 **Hiện gì:** đầu popup: ID, loại, kho, người tạo, ngày giờ. Bảng: #, Ảnh, Sản phẩm, Mã, SL, Giá, Tổng. Dưới: tổng SL, tổng tiền, ghi chú. Phiếu xuất không ghi giá thì cột Giá để "—".
 
-**Bấm từng bước:** chỉ xem. Bấm sản phẩm → mở chi tiết sản phẩm. Phiếu của đơn hàng → link mở đơn.
+**Bấm từng bước:** bấm sản phẩm → mở chi tiết sản phẩm. Phiếu của đơn hàng → chỉ xem, có link mở đơn. Phiếu lập tay → có Sửa phiếu, Xóa phiếu như việc 2 (hiện khóa cho tới khi máy chủ làm xong, việc 7).
 
 **Khóa gì:** In phiếu, Xuất dữ liệu; Nhãn; Ảnh, Upload; cột VAT, Đơn vị tính, Chiết khấu, Ghi chú dòng.
 
@@ -173,7 +173,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 **Khóa gì:** Loại theo danh mục, lọc Phiếu bù trừ và Ngày bù trừ, Tìm sản phẩm thiếu, Giá trị lệch, Gộp phiếu, In, Xuất Excel, Báo cáo, Xóa.
 
-**Khi lỗi:** kho đang có phiếu mở → mở phiếu đó. Đếm thiếu so với hàng đang giữ cho khách → sau khi bù trừ hiện danh sách đơn bị thiếu hàng để xử lý.
+**Khi lỗi:** kho đang có phiếu mở → chừng nào máy chủ còn giới hạn một phiếu mỗi kho thì mở phiếu đó; sửa xong (việc 7) thì lập phiếu mới bình thường như Nhanh. Đếm thiếu so với hàng đang giữ cho khách → sau khi bù trừ hiện danh sách đơn bị thiếu hàng để xử lý.
 
 **API và cách kiểm:** `startStocktake`, `incrementStocktakeLine`, `recordStocktakeCount`, `applyStocktake`, `cancelStocktake`, `listStocktakes`, `getStocktake`, `createStocktakeCountImport`: đủ. Kiểm: hai người cùng quét, có đơn mới trong lúc đếm, đếm 200 mã, mất mạng giữa chừng.
 

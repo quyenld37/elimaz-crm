@@ -23,7 +23,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 ## Việc 1. Menu
 
-**Mở từ đâu:** theo bản 20/12: menu Báo cáo → Đối soát. **Hiện gì:** Đối soát, Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn khách: chữ mờ, có ổ khóa.
+**Mở từ đâu:** mục "Tiền COD" trên menu trái như đang có (chủ shop 23/12: khóa lại đã, chưa dời chỗ; bản 20/12 định gộp vào Báo cáo → Đối soát). **Hiện gì:** Đối soát, Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn khách: chữ mờ, có ổ khóa.
 **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm; đường dẫn cũ không mở ra màn làm dở. **API và cách kiểm:** không cần.
 
 ## Việc 2 (khóa, để sau). Danh sách đối soát, nhập tệp
@@ -84,7 +84,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 **API và cách kiểm:** `listRefundObligations`, `countRefundObligations`, `payRefundObligation`, `waiveRefundObligation`. Kiểm: hoàn hai lần, hoàn một phần.
 
-## Việc 7 (khóa, để sau). Các tab không áp dụng cho CRM
+## Việc 7 (bỏ, chủ shop 23/12). Các tab không áp dụng cho CRM
 
 Đơn gửi qua Nhanh, Đã thanh toán, Đơn hàng đã thanh toán, Nợ cước: dành cho đơn gửi bằng tài khoản của Nhanh. Sàn TMĐT: shop chưa có gian hàng. CRM gửi thẳng SPX nên không bao giờ có số ở đây. **Chủ shop 23/12: bỏ, không hiện.**
 

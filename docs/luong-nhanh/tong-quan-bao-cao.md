@@ -75,3 +75,23 @@ Không ghi số của shop, chỉ ghi cách bày và cách tính.
 - Bảng Kênh bán: Doanh thu (ba số: % so kỳ trước, số tiền, **tỷ trọng %**), Số đơn (ba số tương tự), GTTB (% so kỳ trước, số tiền), Ads, Lợi nhuận (% so kỳ trước, số tiền), **%DT**. Dòng "Đơn hàng" mở ra Admin, Facebook, API.
 - **%DT là Lợi nhuận chia Doanh thu**, không phải tỷ trọng doanh thu: đối chiếu cả 4 dòng đều khớp.
 - Biểu đồ Doanh thu theo thời gian: cột chồng theo kênh, đang để 14 ngày. Cột phải: Đơn mới (5 đơn), Danh sách thông báo.
+
+## Tổng quan và báo cáo trạng thái, xem lại sáng 24/12/2026 (chỉ xem)
+
+**Tổng quan, cuộn hết trang.** Màn có 8 khối; lần xem tối 23/12 mới thấy nửa trên.
+
+- **Tổng quan (bảng Kênh bán):** ô Tất cả cửa hàng; ô kỳ có 9 lựa chọn: Hôm qua, Hôm nay, 7 ngày, Tuần trước, Tuần này, 14 ngày, Tháng trước, Tháng này, 30 ngày (đang để Hôm nay); nút Cột.
+- **Doanh thu tính trên đơn tạo trong kỳ:** lúc 08:40, kỳ Hôm nay đã ghi 11 đơn kèm doanh thu và lợi nhuận, trong khi khối Đơn mới cho thấy các đơn sáng nay đang Mới hoặc Đã xác nhận.
+- **Doanh thu theo thời gian:** ô số ngày (đang để 14 ngày, chưa mở được danh sách lựa chọn); nút bánh răng có 4 cách xem: Biểu đồ đường: Tổng doanh thu; Biểu đồ đường: Từng kênh bán; Biểu đồ cột: Từng kênh bán (đang chọn); Biểu đồ cột: Từng kênh bán, so sánh kỳ trước.
+- **Đơn hàng:** ô kỳ (Hôm nay, Hôm qua, 2 ngày đang chọn, 3 ngày, 5 ngày, 7 ngày, còn nữa chưa cuộn). Bảng Gian hàng × Đơn mới / Chờ xử lý, Đang đóng gói, Đang chuyển, Đơn hoàn hủy, Trả hàng hoàn tiền. Shop có một dòng "Ngoại sàn": 8, 76, 127, 10, trống; vài phút sau là trống, 88, 127, 10. Bấm số Đang đóng gói → danh sách đơn lọc `fromDate`, `toDate` theo kỳ (ngày tạo) và ba `statuses` (42, 40, 73). Chưa bấm ba số còn lại.
+- **Số dư:** Zalo OA 0 (có link Nạp tiền), Ví doanh thu 0, Ví Ads 0; bảng Gian hàng, Ví doanh thu, Ví Ads: "Chưa có dữ liệu".
+- **Sản phẩm bán chạy:** ô kỳ (Hôm nay, 7 ngày đang chọn, Tuần này, 14 ngày, Tháng này, 30 ngày), ô Top 10 (chưa mở được lựa chọn). Cột #, Tên sản phẩm (mã, tên, màu, size), SL bán, SL trả (chữ đỏ), Doanh thu. 10 dòng có số thật.
+- **Tồn kho:** ba số: Số lượng tồn; Giá trị tồn theo giá vốn; Giá trị tồn theo giá bán.
+- **Đơn mới** (cột phải): 5 đơn mới nhất, mỗi đơn có biểu tượng nguồn, tên khách, giờ, tiền, nhãn trạng thái. **Danh sách thông báo** ở dưới.
+
+**Báo cáo Đơn hàng → Theo trạng thái** (`/report/order/status`).
+
+- Lọc theo ngày: Ngày tạo, Ngày gửi hãng vận chuyển, Ngày giao hàng. Chế độ hiển thị: Xem rút gọn các trạng thái, Xem chi tiết các trạng thái (chưa chọn thử chế độ chi tiết).
+- Tab Nhân viên: cùng bộ lọc, cùng 8 cột; cột đầu là Nhân viên; ba dòng đầu Tổng, Trung bình, %.
+- Tab Kênh bán: cùng bộ lọc, cùng 8 cột; cột đầu là Kênh bán, mỗi dòng một nguồn đơn; có dòng Tổng; có thêm nút Cột.
+- Có nút Xuất dữ liệu. Tab Kho hàng chưa mở.

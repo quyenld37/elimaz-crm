@@ -6,7 +6,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 **Phạm vi luồng chính** (chủ shop chốt 20/12): 4 nhóm báo cáo ở việc 2 đến 5. Phần còn lại vẫn hiện, có ổ khóa.
 
-**Chủ shop 23/12 (tối):** luồng nghiệp vụ báo cáo giống Nhanh, rà kỹ; CRM chỉ khác ở UI/UX (đẹp, gọn, linh hoạt, trực quan). Đã mở lại bốn báo cáo chính trên Nhanh và sửa mục "Hiện gì" của việc 2 đến 5 theo đúng những gì thấy; bằng chứng ở `docs/luong-nhanh/tong-quan-bao-cao.md`, mục "Bốn báo cáo chính". Chưa rà: tab Nhân viên và Kênh bán của báo cáo trạng thái, các lựa chọn trong ô Lọc theo ngày và Chế độ hiển thị, các báo cáo đang khóa.
+**Chủ shop 23/12 (tối):** luồng nghiệp vụ báo cáo giống Nhanh, rà kỹ; CRM chỉ khác ở UI/UX (đẹp, gọn, linh hoạt, trực quan). Đã mở lại bốn báo cáo chính trên Nhanh và sửa mục "Hiện gì" của việc 2 đến 5 theo đúng những gì thấy; bằng chứng ở `docs/luong-nhanh/tong-quan-bao-cao.md`, mục "Bốn báo cáo chính". Rà thêm sáng 24/12: tab Nhân viên và Kênh bán của báo cáo trạng thái, các lựa chọn của ô Lọc theo ngày và Chế độ hiển thị (đã ghi ở việc 3). Chưa rà: tab Kho hàng, các cột của chế độ "Xem chi tiết các trạng thái", nút Tùy chỉnh hiển thị, các báo cáo đang khóa.
 
 ## Tiến độ
 
@@ -86,7 +86,7 @@ Mọi báo cáo: Xuất dữ liệu, In báo cáo đều khóa. Không mục nà
 **Mở từ đâu:** Báo cáo → Đơn hàng → Trạng thái, hoặc Kênh bán và nguồn.
 
 **Hiện gì:**
-- **Trạng thái:** tab Thời gian, Kho hàng (khóa), Nhân viên, Kênh bán. Bộ lọc như Nhanh: Hiển thị, Khoảng ngày, Kho hàng, Lọc theo ngày (mặc định Ngày tạo), Chế độ hiển thị. Cột Xác nhận, Đóng gói, Đang chuyển, Thất bại, Thành công, Hủy, Chuyển hoàn, Tổng; **mỗi ô hai dòng: số đơn kèm % của dòng, và số tiền**. Ba dòng đầu đứng yên: Tổng, Trung bình, %. Trên bảng có khối Lưu ý của Nhanh (đơn nằm lâu ở xác nhận, đóng gói; đơn gửi hãng lâu chưa xong), đóng được. Các lựa chọn trong Lọc theo ngày và Chế độ hiển thị chưa mở xem: xem trước khi dựng.
+- **Trạng thái:** tab Thời gian, Kho hàng (khóa), Nhân viên, Kênh bán. Bộ lọc như Nhanh: Hiển thị, Khoảng ngày, Kho hàng, Lọc theo ngày (mặc định Ngày tạo), Chế độ hiển thị. Cột Xác nhận, Đóng gói, Đang chuyển, Thất bại, Thành công, Hủy, Chuyển hoàn, Tổng; **mỗi ô hai dòng: số đơn kèm % của dòng, và số tiền**. Ba dòng đầu đứng yên: Tổng, Trung bình, %. Trên bảng có khối Lưu ý của Nhanh (đơn nằm lâu ở xác nhận, đóng gói; đơn gửi hãng lâu chưa xong), đóng được. Lọc theo ngày có ba lựa chọn: Ngày tạo, Ngày gửi hãng vận chuyển, Ngày giao hàng. Chế độ hiển thị có hai: Xem rút gọn các trạng thái (mặc định, là các cột trên), Xem chi tiết các trạng thái (các cột của chế độ này chưa xem: xem trước khi dựng). Tab Nhân viên và tab Kênh bán (xem sáng 24/12): cùng bộ lọc và cùng các cột, chỉ đổi cột đầu thành Nhân viên, hoặc Kênh bán (mỗi dòng một nguồn đơn); tab Kênh bán có thêm nút Cột.
 - **Kênh bán và nguồn:** bộ lọc như Nhanh: Lọc theo ngày (mặc định Ngày tạo đơn), Thời gian, Kho hàng, Kênh bán hàng, Fanpage, Nguồn đơn hàng. Bốn nhóm cột: Đơn tạo, Đơn hoàn hủy, Đơn tạo − Hoàn hủy, Đơn thành công; mỗi nhóm có Đơn, %, Doanh thu, VAT (khóa), Doanh thu + VAT (khóa), %. Cuối bảng: % và CVR (đơn thành công chia đơn tạo). Dòng Tổng ở đầu; mở một kênh ra từng nguồn đơn. Các cột có thêm trong Tùy chỉnh hiển thị của Nhanh chưa mở xem: xem trước khi dựng.
 
 **Bấm từng bước:** bấm một ô số → danh sách đúng các đơn đó → bấm đơn mở chi tiết.
@@ -107,7 +107,7 @@ Mọi báo cáo: Xuất dữ liệu, In báo cáo đều khóa. Không mục nà
 
 **Khóa gì:** tốc độ bán, danh mục theo cửa hàng, khoảng giá, theo ngày, theo thuộc tính.
 
-**Khi lỗi:** không có quyền xem kho → ẩn cột Còn.
+**Khi lỗi:** không có quyền xem kho → ẩn cột Tồn.
 
 **API và cách kiểm:** `getSalesBestSellers` đã có; phải kiểm lại nó có đủ Tổng bán, Tổng trả, Chiết khấu, Lợi nhuận theo cách tính của Nhanh không (việc 7). Kiểm: tên dài, sản phẩm bán nhiều nhưng hết hàng, sản phẩm bị trả nhiều.
 
@@ -168,7 +168,7 @@ Doanh thu theo cửa hàng, nhân viên, phòng ban, chỉ tiêu, danh mục, s�
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Nhanh tính "Doanh số" và "Doanh thu" khác nhau thế nào | **Đã xem Nhanh tối 23/12:** Doanh số = bán trừ trả, chưa trừ chiết khấu; Doanh thu = Doanh số trừ chiết khấu. Số tháng 12 trên Nhanh: Đơn thành công − Chiết khấu = Doanh thu, Doanh thu − Giá vốn = Lợi nhuận, khớp tới từng đồng |
-| Đơn thành công tính theo ngày lên đơn hay ngày giao xong | Có nút chọn, mặc định ngày giao xong. Nhanh: báo cáo doanh thu tính trên phiếu xuất kho, mà phiếu sinh lúc đơn Thành công (`docs/luong-nhanh/kho-hang.md`), tức theo ngày giao xong; báo cáo đơn hàng có ô Lọc theo ngày, mặc định Ngày tạo |
+| Đơn thành công tính theo ngày lên đơn hay ngày giao xong | Theo ngày giao xong như Nhanh, không thêm nút chọn. Nhanh: báo cáo doanh thu tính trên phiếu xuất kho, mà phiếu sinh lúc đơn Thành công (`docs/luong-nhanh/kho-hang.md`), tức theo ngày giao xong; báo cáo đơn hàng có ô Lọc theo ngày (Ngày tạo, Ngày gửi hãng vận chuyển, Ngày giao hàng), mặc định Ngày tạo |
 | CRM chưa có bán sỉ, bán tại quầy | Cột Bán lẻ, Bán sỉ hiện nhưng khóa cho tới khi có màn bán tại quầy |
 | Báo cáo cũ của Nhanh có cần mang sang không | **Chủ shop 23/12:** không mang. Nhưng luồng, nghiệp vụ báo cáo và UI/UX phải giống Nhanh, **quan trọng**: báo cáo nào còn ghi "Chưa mở xem" thì xem Nhanh trước khi dựng. Nhắc lại tối 23/12: luồng nghiệp vụ giống Nhanh, rà kỹ; CRM chỉ khác ở UI/UX: đẹp, gọn, linh hoạt, trực quan |
 | Giá vốn dùng để tính Lợi nhuận | Nhanh lấy giá vốn ghi trên phiếu xuất lúc bán (phiếu có sẵn dòng Lợi nhuận). CRM đang lấy giá vốn hiện tại, sửa giá vốn thì lợi nhuận cũ đổi theo. Chủ shop 23/12 (tối): nghiệp vụ báo cáo giống Nhanh, nên **phải lưu giá vốn lúc xuất kho** thì Lợi nhuận mới đúng kiểu Nhanh: việc máy chủ, vùng tiền, làm ở việc 7 |
