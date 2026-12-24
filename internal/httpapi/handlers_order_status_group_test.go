@@ -22,7 +22,7 @@ func statusGroups(body map[string]any) []string {
 }
 
 // statusGroup, orderType của listOrders và countOrders (plan TQ-2): statusGroups chỉ có khi gửi createdFrom (đủ 4 nhóm,
-// cả khi q không khớp đơn nào); danh sách lọc nhóm khớp số đếm; giá trị lạ → 400 invalid_input.
+// cả khi q không khớp đơn nào); danh sách lọc nhóm khớp số đếm; giá trị lạ → 400 bad_request.
 func TestOrderAPI_StatusGroup(t *testing.T) {
 	t.Parallel()
 	e := newOrderReadEnv(t)
@@ -61,6 +61,6 @@ func TestOrderAPI_StatusGroup(t *testing.T) {
 		"/api/v1/orders?statusGroup=la", "/api/v1/orders?orderType=la",
 		"/api/v1/orders/counts?statusGroup=la", "/api/v1/orders/counts?orderType=la",
 	} {
-		expect(t, path, e.get(orderViewer, path), http.StatusBadRequest, "invalid_input")
+		expect(t, path, e.get(orderViewer, path), http.StatusBadRequest, "bad_request")
 	}
 }
