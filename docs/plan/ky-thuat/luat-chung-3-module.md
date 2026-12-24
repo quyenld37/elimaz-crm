@@ -2,18 +2,39 @@
 
 Áp cho sáu plan: `san-pham-*`, `kho-hang-*`, `khach-hang-*`. `CLAUDE.md` và `.claude/rules/` vẫn đứng trên tệp này.
 
+## Điều phối và chia model (chủ shop chốt 24/12)
+
+**Phiên điều phối** đứng ở thư mục chính `apps/crm`, nhánh `main` mới nhất, không viết code. Nó giao việc, tự kiểm bằng chứng, đánh ✅, báo chủ shop. Model: Opus.
+
+- Trước khi giao mỗi việc: `git fetch`, tách nhánh từ `origin/main` mới nhất, mỗi nhánh một worktree riêng. Máy chủ: mỗi PR một nhánh. Màn hình: mỗi module một nhánh, mỗi việc một commit; nối API là nhánh và PR riêng.
+- PR sau cần PR trước thì chờ PR trước gộp vào `main` rồi mới tách nhánh.
+- Tối đa hai agent viết code cùng lúc: một làn A, một làn B.
+- `tien-do-3-module.md` và `trang-thai.md` chỉ phiên điều phối sửa, qua PR tài liệu nhỏ, để hai làn không ghi đè nhau. Agent code báo lại lệnh, kết quả, ảnh, số PR; không tự đánh ✅.
+- Mỗi agent chỉ nhận: tệp này, plan module, plan kỹ thuật và đúng một task.
+
+| Model | Task |
+|---|---|
+| Haiku | Menu: Sản phẩm màn 4, Kho màn 5, Khách màn 5 |
+| Sonnet | 18 việc màn hình còn lại; 3 lần nối API; SP-3, SP-4, SP-5, KHO-1, KHO-4, KH-1, KH-2, KH-3 |
+| Opus | SP-1, SP-2, KHO-2, KHO-3, KHO-5, KHO-6; tự kiểm trọn luồng: Sản phẩm màn 5, Kho màn 6, Khách màn 6 |
+
+- **Soát:** mỗi PR máy chủ, agent `reviewer` chạy một lần. Sáu PR máy chủ của Opus thì gọi `reviewer` với `model: opus`; còn lại giữ Sonnet mặc định.
+- **Không tự đổi model giữa chừng.** Sửa một lỗi hai lần không được: dừng, báo chủ shop kèm đề xuất có nên chuyển lên model cao hơn không.
+
+**Trước khi bắt đầu code:** PR chứa plan này đã gộp vào `main`; thư mục chính đã chuyển về `main` (giữ nguyên các tệp chưa theo dõi đang có); chủ shop đã OK bắt đầu.
+
 ## Đánh trạng thái (chủ shop 24/12)
 
 "Làm xong task nào thì phải đánh trạng thái đã pass, để nắm tổng quan tiến độ."
 
 - Bảng tiến độ duy nhất của ba module: `tien-do-3-module.md`. Bốn trạng thái: `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng`.
-- Bắt đầu một task: đổi sang 🔄, ghi nhánh. **Xong task nào đánh ✅ ngay task đó**, không gom cuối ngày.
-- Chỉ đánh ✅ khi đã kiểm, kèm ngày và bằng chứng trong cùng dòng:
+- Phiên điều phối đánh. Bắt đầu một task: đổi sang 🔄, ghi nhánh. **Xong task nào báo điều phối đánh ✅ ngay task đó**, không gom cuối ngày.
+- Chỉ báo điều phối đánh ✅ khi đã kiểm, kèm ngày và bằng chứng trong cùng dòng:
   - Task màn hình: lệnh kiểm và kết quả, ảnh đã xem ở 1512 và 375.
   - Task máy chủ: số pull request và CI xanh. Viết code xong mà CI chưa xanh vẫn là 🔄.
 - Hỏng lại sau khi đã ✅: đổi về 🔄, ghi lý do.
 - Sửa dòng "Tổng" đầu tệp cùng lúc. Xong cả một phần thì đổi thêm ô của module trong `docs/plan/trang-thai.md`.
-- Chỉ chủ shop chốt giao diện; phiên code không tự đánh cột đó.
+- Cột "Chủ shop chốt giao diện" chỉ đánh sau khi chủ shop nói chốt.
 
 ## Mọi task màn hình (làn A)
 
@@ -38,7 +59,7 @@
 
 ## Khác plan
 
-Gặp code khác plan, hoặc câu plan chưa trả lời: dừng, đổi task sang ⛔, ghi dòng **DỪNG** vào `trang-thai.md`, hỏi. Sửa một lỗi hai lần không được cũng dừng.
+Gặp code khác plan, hoặc câu plan chưa trả lời: agent dừng và báo phiên điều phối; phiên điều phối đổi task sang ⛔, ghi dòng **DỪNG** vào `trang-thai.md`, hỏi chủ shop. Sửa một lỗi hai lần không được cũng dừng.
 
 ## Thứ tự
 

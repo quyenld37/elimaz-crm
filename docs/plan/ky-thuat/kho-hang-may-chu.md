@@ -1,7 +1,7 @@
 # Kho hàng, phần máy chủ (việc 7): plan kỹ thuật
 
 > **Cho phiên code:** mỗi mục "PR" là một nhánh và một pull request. Làm lần lượt, bước nào xong đánh dấu `- [x]`.
-> Dùng superpowers:executing-plans hoặc superpowers:subagent-driven-development.
+> Model làm và model soát của từng PR: `luat-chung-3-module.md`, mục "Điều phối và chia model".
 > Đọc trước: `luat-chung-3-module.md`. Tiến độ ghi ở `tien-do-3-module.md`.
 
 **Mục tiêu:** máy chủ có đủ API để màn Kho hàng bỏ được `console/src/screens/inventory/pendingApi.ts`, và Giá vốn tự tính đúng như Nhanh.
@@ -50,7 +50,7 @@ func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string
 ```
 
 - [ ] **Bước 1: test thất bại.** `TestCreateDocument_Party` (mặc định, supplier không kèm nhà cung cấp được, giá trị lạ → `ErrInvalidInput`). `TestSearchVariants_ActiveOnly`: tìm theo tên không ra hàng Ngừng bán, gõ đúng SKU thì ra kèm `saleStatus=discontinued`; 30 hàng Ngừng bán đứng trước không che mất hàng đang bán. `TestInventoryAPI_LineDetails`: có tên, màu, size, ảnh; thiếu `catalog.cost.read` thì không có khóa `unitCost`, `totalValue`. `TestDefaultRoles_WarehousePosts`.
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KHO-2. Giá vốn bình quân
 
@@ -98,7 +98,7 @@ func (w Writer) SetImportCosts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUI
   - `TestDashboardProfit_UsesAverageCost`: lợi nhuận tính bằng Giá vốn; mã chưa có Giá vốn vào số dòng thiếu, dù có Giá nhập.
   - `TestPost_UpdateImportPrice_NoDeadlock`: chạy song song với sửa sản phẩm.
 - [ ] **Bước 3:** vet → sửa mã. Lệnh `crm recompute-variant-costs` dựng lại cho mọi mã đã có phiếu nhập từ trước; chạy hai lần ra cùng kết quả; ghi cách chạy vào RUNBOOK, chạy thật một lần trên dữ liệu mẫu.
-- [ ] **Bước 4:** `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 4:** `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KHO-3. Danh sách gộp mọi phiếu, xem một phiếu
 
@@ -144,7 +144,7 @@ Tiền: phiếu nhập, xuất tay lấy giá dòng (thiếu `catalog.cost.read`
   - `TestStockMoves_Paging`: 120 phiếu trộn nguồn, nhiều phiếu cùng một thời điểm, `limit=50` → 3 trang, không lặp, không mất, `total=120`.
   - `TestStockMoves_Filters`; `TestStockMovesAPI_Scope`: người của kho 1 không thấy phiếu kho 2, mở thẳng `key` kho 2 → 404; thiếu quyền giá, thiếu `customer.read` thì hai trường tương ứng vắng.
   - `TestPlansHaveNoSeqScan` thêm câu mới; đo với 50.000 dòng sổ: một trang 30 ngày dưới 300 ms.
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KHO-4. Từng lần nhập xuất của từng sản phẩm
 
@@ -159,7 +159,7 @@ type MoveWithLine struct { Move; Line MoveLineRow }
 ```
 
 - [ ] **Bước 1: test thất bại.** `TestStockMoveLines_MatchMoves`: gom dòng theo `key` ra đúng số mã, số cái của `StockMoves`. `TestStockMoveLines_Product`: 200 lần của một mã, 4 trang, đúng thứ tự mới nhất trước. `TestStockMovesAPI_Scope` thêm đường này.
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KHO-5. Sửa, xóa phiếu đã ghi sổ
 
@@ -196,7 +196,7 @@ Người thiếu `catalog.cost.read` sửa phiếu: màn không có giá để g
   - `TestEditDocument_NotEditable` (bảng): phiếu nháp, phiếu đã xóa, phiếu hàng lỗi, hàng hoàn đơn cũ; phiếu Tồn đầu từ form sản phẩm thì **sửa được**.
   - `TestEditDocument_Concurrent`: hai người cùng version → một người được, người kia `ErrVersionConflict`; sửa song song với đơn giữ hàng: không deadlock, không âm.
   - `TestEditDocument_KeepsHiddenCost`; `TestStockMoves_HidesDeleted`; `TestDraftOnlyTrigger_StillBlocks` (đổi dòng thẳng bằng SQL vẫn bị chặn).
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KHO-6. Nhiều phiếu kiểm kho cùng mở
 
@@ -217,4 +217,4 @@ Phiên mở sổ (`opening`): vẫn không mở được khi kho đang có phi�
   - `TestIncrementLine_RegularConcurrent`: hai người mỗi người quét 20 lần cùng mã → 40.
   - `TestStocktake_ConcurrentApplies`: hai phiếu cùng mã bù trừ song song → như chạy lần lượt.
   - `TestOpening_BlockedByOpenStocktake`, `TestStocktake_BlockedByOpening`, `TestOpening_RaceWithStart`.
-- [ ] **Bước 2:** vet → sửa. Khóa số dư của mã **trước** khi đọc tổng bù trừ. `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet → sửa. Khóa số dư của mã **trước** khi đọc tổng bù trừ. `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
