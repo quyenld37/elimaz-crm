@@ -290,9 +290,9 @@ func TestCatalogAPI_Classification(t *testing.T) {
 		http.StatusConflict, "version_conflict")
 	e.checkReadClassification(pid, vayID, valID, len(tagIDs))
 	used := e.do(http.MethodPost, "/api/v1/catalog/categories/"+vayID+"/archive", catalogManager, "r1", `{"version":1}`)
-	expect(t, "lưu trữ khi còn mẫu và danh mục con", used, http.StatusConflict, "category_in_use")
-	if b := decodeJSON(t, used); b["products"] != float64(1) || b["children"] != float64(1) {
-		t.Errorf("thân category_in_use: %v (mong products 1, children 1)", b)
+	if b := decodeJSON(t, used); used.Code != http.StatusConflict || b["error"] != "category_in_use" ||
+		b["products"] != float64(1) || b["children"] != float64(1) {
+		t.Errorf("lưu trữ khi còn mẫu và danh mục con: %d %v (mong 409 category_in_use, products 1, children 1)", used.Code, b)
 	}
 	e.checkProductCounts(map[any]float64{vayID: 1, dai["id"]: 0, maxiID: 0})
 
