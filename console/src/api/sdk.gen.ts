@@ -558,7 +558,7 @@ export const updateAttribute = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size)
+ * Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size, thuộc tính bắt buộc để lên kệ)
  */
 export const deleteAttribute = <ThrowOnError extends boolean = false>(options: Options<DeleteAttributeData, ThrowOnError>): RequestResult<DeleteAttributeResponses, DeleteAttributeErrors, ThrowOnError> => (options.client ?? client).post<DeleteAttributeResponses, DeleteAttributeErrors, ThrowOnError>({
     url: '/api/v1/catalog/attributes/{id}/delete',

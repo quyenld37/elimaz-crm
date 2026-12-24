@@ -92,20 +92,25 @@ func (w Writer) UpdateAttribute(ctx context.Context, tx pgx.Tx, id uuid.UUID, ve
 }
 
 // DeleteAttribute xóa thuộc tính id cùng mọi giá trị khi version còn khớp và không mẫu chưa xóa nào dùng; dòng nối
-// của mẫu đã xóa bị bỏ theo. Lỗi: ErrNotFound, ErrVersionConflict, ErrAttributeProtected (màu, size),
-// *AttributeInUseError.
+// của mẫu đã xóa bị bỏ theo. Lỗi: ErrNotFound, ErrVersionConflict, ErrAttributeProtected (màu, size, thuộc tính bắt
+// buộc để lên kệ), *AttributeInUseError.
 func (w Writer) DeleteAttribute(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, actor identity.AuthUser) error {
 	if err := w.check(); err != nil {
 		return err
 	}
 	q := store.New(tx)
-	before, err := lockAttribute(ctx, q, id, version)
+	row, err := lockAttributeRow(ctx, q, id)
 	if err != nil {
 		return err
 	}
-	if before.Code == codeColor || before.Code == codeSize {
+	if row.Version != version {
+		return ErrVersionConflict
+	}
+	// Xóa thuộc tính bắt buộc để lên kệ (catalog.product_readiness_v) là mất điều kiện mà không ai biết.
+	if row.Code == codeColor || row.Code == codeSize || row.RequiredForShelf {
 		return ErrAttributeProtected
 	}
+	before := attributeFromRow(row)
 	values, err := q.LockValuesOfAttribute(ctx, id)
 	if err != nil {
 		return fmt.Errorf("khóa giá trị của thuộc tính: %w", err)
@@ -304,7 +309,11 @@ func lockAttribute(ctx context.Context, q *store.Queries, id uuid.UUID, version 
 	if row.Version != version {
 		return Attribute{}, ErrVersionConflict
 	}
-	return Attribute{ID: row.ID, Code: row.Code, Name: row.Name, Position: row.Position, Version: row.Version}, nil
+	return attributeFromRow(row), nil
+}
+
+func attributeFromRow(r store.LockAttributeRow) Attribute {
+	return Attribute{ID: r.ID, Code: r.Code, Name: r.Name, Position: r.Position, Version: r.Version}
 }
 
 // lockValue khóa thuộc tính rồi giá trị id (ADR-46 nhóm 4) và so version của giá trị.

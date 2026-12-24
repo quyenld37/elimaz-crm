@@ -342,15 +342,16 @@ func (q *Queries) ListValuesOfAttribute(ctx context.Context, attributeID uuid.UU
 
 const lockAttribute = `-- name: LockAttribute :one
 
-SELECT id, code, name, position, version FROM catalog.attributes WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, code, name, position, version, required_for_shelf FROM catalog.attributes WHERE id = $1 FOR NO KEY UPDATE
 `
 
 type LockAttributeRow struct {
-	ID       uuid.UUID
-	Code     string
-	Name     string
-	Position int32
-	Version  int64
+	ID               uuid.UUID
+	Code             string
+	Name             string
+	Position         int32
+	Version          int64
+	RequiredForShelf bool
 }
 
 // Sửa, xóa thuộc tính và giá trị (SP-4). Khóa theo ADR-46 nhóm 4. Dòng thuộc tính, giá trị khóa FOR NO KEY UPDATE để
@@ -365,6 +366,7 @@ func (q *Queries) LockAttribute(ctx context.Context, id uuid.UUID) (LockAttribut
 		&i.Name,
 		&i.Position,
 		&i.Version,
+		&i.RequiredForShelf,
 	)
 	return i, err
 }

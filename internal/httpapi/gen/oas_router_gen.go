@@ -18205,7 +18205,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "POST":
 														r.name = DeleteAttributeOperation
-														r.summary = "Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size)"
+														r.summary = "Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size, thuộc tính bắt buộc để lên kệ)"
 														r.operationID = "deleteAttribute"
 														r.operationGroup = ""
 														r.pathPattern = "/api/v1/catalog/attributes/{id}/delete"

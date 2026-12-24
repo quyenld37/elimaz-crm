@@ -10410,7 +10410,7 @@ func (s *Server) handleDecideLaunchRunRequest(args [1]string, argsEscaped bool, 
 // handleDeleteAttributeRequest handles deleteAttribute operation.
 //
 // Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa
-// được màu, size).
+// được màu, size, thuộc tính bắt buộc để lên kệ).
 //
 // POST /api/v1/catalog/attributes/{id}/delete
 func (s *Server) handleDeleteAttributeRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -10458,7 +10458,7 @@ func (s *Server) handleDeleteAttributeRequest(args [1]string, argsEscaped bool, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeleteAttributeOperation,
-			OperationSummary: "Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size)",
+			OperationSummary: "Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size, thuộc tính bắt buộc để lên kệ)",
 			OperationID:      "deleteAttribute",
 			Body:             request,
 			RawBody:          rawBody,

@@ -291,6 +291,18 @@ func TestDeleteAttribute(t *testing.T) {
 			t.Errorf("xóa %s: mong ErrAttributeProtected, có %v", code, err)
 		}
 	}
+	// Thuộc tính bắt buộc để lên kệ (0703) không xóa được dù chưa mẫu nào dùng; xóa một giá trị của nó thì được.
+	shelf, shelfValues := e.attribute("kieu-dang", "Suông", "Ôm")
+	e.staff.ExecSQL(t, e.tenant, "UPDATE catalog.attributes SET required_for_shelf = true WHERE id = $1", shelf.ID)
+	if err := e.deleteAttribute(shelf.ID, 1); !errors.Is(err, catalog.ErrAttributeProtected) {
+		t.Errorf("xóa thuộc tính bắt buộc để lên kệ: mong ErrAttributeProtected, có %v", err)
+	}
+	if n := e.count("SELECT count(*) FROM catalog.attributes WHERE id = $1", shelf.ID); n != 1 {
+		t.Errorf("thuộc tính bắt buộc để lên kệ phải còn, có %d dòng", n)
+	}
+	if err := e.deleteValue(shelfValues[0].ID, 1); err != nil {
+		t.Errorf("xóa một giá trị của thuộc tính bắt buộc: %v", err)
+	}
 	a, vals := e.attribute("chat-lieu", "Lụa", "Thun")
 	p := e.coloured("SP4H", [2]string{"Đỏ", "S"})
 	e.link(p, vals[0].ID, vals[1].ID)

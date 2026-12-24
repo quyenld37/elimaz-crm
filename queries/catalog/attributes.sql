@@ -32,7 +32,7 @@ ORDER BY attribute_value_id;
 -- khóa xong các mẫu.
 
 -- name: LockAttribute :one
-SELECT id, code, name, position, version FROM catalog.attributes WHERE id = @id FOR NO KEY UPDATE;
+SELECT id, code, name, position, version, required_for_shelf FROM catalog.attributes WHERE id = @id FOR NO KEY UPDATE;
 
 -- name: LockAttributeForDelete :one
 SELECT id FROM catalog.attributes WHERE id = @id FOR UPDATE;

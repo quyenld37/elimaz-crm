@@ -381,9 +381,9 @@ func TestCatalogAPI_AttributeEdit(t *testing.T) {
 		t.Errorf("biến thể chưa đổi màu: %s", got.Body.String())
 	}
 	inUse := e.do(http.MethodPost, red+"/delete", catalogManager, "d1", `{"version":2}`)
-	expect(t, "màu đang dùng", inUse, http.StatusConflict, "attribute_in_use")
-	if decodeJSON(t, inUse)["products"] != float64(1) {
-		t.Errorf("thiếu số sản phẩm: %s", inUse.Body.String())
+	if b := decodeJSON(t, inUse); inUse.Code != http.StatusConflict || b["error"] != "attribute_in_use" ||
+		b["products"] != float64(1) {
+		t.Errorf("màu đang dùng: %d %v (mong 409 attribute_in_use, products 1)", inUse.Code, b)
 	}
 	expect(t, "xóa thuộc tính màu", e.do(http.MethodPost, color+"/delete", catalogManager, "d2", `{"version":1}`),
 		http.StatusConflict, "attribute_protected")

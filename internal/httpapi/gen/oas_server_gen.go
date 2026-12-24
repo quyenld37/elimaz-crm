@@ -749,7 +749,7 @@ type Handler interface {
 	// DeleteAttribute implements deleteAttribute operation.
 	//
 	// Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa
-	// được màu, size).
+	// được màu, size, thuộc tính bắt buộc để lên kệ).
 	//
 	// POST /api/v1/catalog/attributes/{id}/delete
 	DeleteAttribute(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeParams) (DeleteAttributeRes, error)
