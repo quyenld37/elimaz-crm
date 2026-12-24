@@ -191,15 +191,18 @@ func TestCatalogAPI_ImportNeedsCostRead(t *testing.T) {
 		return nil
 	})
 	apply, applyBody := "/api/v1/catalog/imports/"+id.String()+"/apply", fmt.Sprintf(`{"version":%d}`, version)
-	for path, body := range map[string]string{"/api/v1/catalog/imports": `{"fileId":"` + file.String() + `"}`, apply: applyBody} {
-		if rec := e.do(http.MethodPost, path, who, "thieu-"+path, body); rec.Code != http.StatusForbidden || errCode(t, rec) != "forbidden" {
-			t.Errorf("%s: mong 403 forbidden, có %d %s", path, rec.Code, rec.Body)
+	for _, r := range []struct{ key, path, body string }{
+		{"thieu-tao", "/api/v1/catalog/imports", `{"fileId":"` + file.String() + `"}`},
+		{"thieu-ap", apply, applyBody},
+	} {
+		if rec := e.do(http.MethodPost, r.path, who, r.key, r.body); rec.Code != http.StatusForbidden || errCode(t, rec) != "forbidden" {
+			t.Errorf("%s: mong 403 forbidden, có %d %s", r.path, rec.Code, rec.Body)
 		}
 	}
-	if n := e.staff.Count(t, "SELECT count(*) FROM catalog.imports WHERE tenant_id = $1", e.tenant); n != 1 {
+	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM catalog.imports"); n != 1 {
 		t.Errorf("có %d bản nhập, mong chỉ bản dựng sẵn", n)
 	}
-	if n := e.staff.Count(t, "SELECT count(*) FROM catalog.imports WHERE id = $1 AND status = 'ready' AND version = $2", id, version); n != 1 {
+	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM catalog.imports WHERE id = $1 AND status = 'ready' AND version = $2", id, version); n != 1 {
 		t.Error("bản nhập dựng sẵn đã bị đổi")
 	}
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, catalogImporter, "active"), []string{"catalog.import", "catalog.cost.read"}, "all", "")
