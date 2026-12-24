@@ -93,7 +93,8 @@ func TestReturnItemsQty_BackfillM2(t *testing.T) {
 	_, ownerURL, appURL := testkit.CreateDatabase(t)
 	testkit.MigrateBefore(t, ownerURL, "0302")
 	owner, app := testkit.OpenDB(t, ownerURL), testkit.OpenDB(t, appURL)
-	q := seedQtyOrder(t, owner, app)
+	var q qtyOrder
+	testkit.SeedBeforeSoftDelete(t, owner, func() { q = seedQtyOrder(t, owner, app) })
 	received := insertReturn(t, owner, q, "TH0000001", "received", map[uuid.UUID]qtyLine{
 		q.items[0]: {2, "sellable"}, q.items[1]: {1, "damaged"},
 	})
