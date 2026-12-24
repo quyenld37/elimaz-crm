@@ -408,8 +408,8 @@ sequence (`ord.order_code_seq`, `ord.return_code_seq`), không có bảng bộ �
 
 ## Flash sale: Valkey ngừng, đóng đợt khẩn cấp, số liệu lệch (Task M5-37; FS10, FS11, FS12, HT27)
 
-Kết quả thử hỏng giữa tải: `docs/do-luong/thu-tai-m5.md` (chạy lại: `CRM_CI_LOADTEST=m5:chaos scripts/ci/remote-test.sh …`,
-hay `loadtest/m5_run.sh chaos` trên máy có compose dev riêng; không bao giờ trên bộ chung `crm-shared`).
+Kết quả thử hỏng giữa tải: `docs/do-luong/thu-tai-m5.md` (chạy lại: `loadtest/m5_run.sh chaos` trên máy có compose dev
+riêng; không bao giờ trên bộ chung `crm-shared`. GitHub hiện không có job chạy tải).
 
 - **Valkey ngừng hay bị xóa sạch** (`valkey-cache` hay `valkey-gate`): không cần làm gì. Cầu dao mở, `api` chạy dự phòng
   (chậm hơn, không sai: số suất do PostgreSQL giữ), cờ và bộ đếm dựng lại từ PostgreSQL khi Valkey trở lại. Chỉ theo dõi
@@ -1001,14 +1001,14 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
 
 ## CI (Task 23)
 
-- `.github/workflows/ci.yml`: job `ci` (`make ci-tools`, `make db-up`, `make ci`), `image` (dựng một lần
-  `crm:<mã commit>` và `make image-check`), `mutation` (chỉ chạy bằng tay: `gh workflow run ci.yml --ref main`, Task 493 bỏ lịch tuần vì tốn phút). Test từ xa của task: `.github/workflows/test-remote.yml` qua `scripts/ci/remote-test.sh`; máy chạy do
-  `scripts/ci/pool.py` chọn (Task 494, 495): blacksmith → ubicloud (`ubicloud-standard-2`, dừng ở 1.100 phút/tháng) →
-  github (vps tắt mặc định từ Task 498, `CRM_CI_POOL_SLOTS=vps=1` bật lại); máy Mac chỉ dự phòng cuối (dòng `== DỰ PHÒNG CUỐI: chạy trên máy Mac (lý do: …)`). Xem chỗ bận và sổ
-  phút: `python3 scripts/ci/pool.py status`.
-  Gộp mốc (m4 vào main): test toàn bộ + e2e một lệnh `CRM_CI_E2E=1 scripts/ci/merge-test.sh <commit gộp>` (Task 499):
-  thêm job `e2e` (`make dev` rồi `go test -race ./tests/e2e/...`); chỉ ở bể từ xa (không Mac, không vps). Lượt đầu 27/11: job e2e ~1,5 phút máy blacksmith.
-  Luật của tệp nằm ở `tests/deploy/ci_test.go`. Chưa chạy trên GitHub: cần chủ shop OK tạo repo, push, branch
-  protection, đẩy image lên registry.
+- `.github/workflows/ci.yml`, pull request: `pr-changes` xếp tệp đổi vào nhóm. Đổi backend thì chạy `pr-static`
+  (`make build vet lint gen-check sqlc-vet vuln oasdiff catalog-check jscpd test-guard`) và `pr-test` (mọi gói Go trừ
+  `tests/e2e`, chia 6 phần song song, có `-race`). Đổi `console/` thì chạy `pr-console` (tsc, eslint, prettier, vitest,
+  vite build). `pr-secrets` (gitleaks) chạy ở mọi pull request. `pr-xong` gom kết quả. Chỉ đổi `console/`, `docs/`,
+  `.claude/` hay tệp `.md` ở gốc thì không chạy test Go.
+- Sau khi gộp vào `main`: `ci` (`make ci-tools`, `make db-up`, `make ci`), `image` (dựng một lần `crm:<mã commit>` và
+  `make image-check`), `imager-vips` (`make test-imager`), `e2e` (`make dev` rồi `go test -race ./tests/e2e/...`).
+  `mutation` chỉ chạy bằng tay: `gh workflow run ci.yml --ref main` (Task 493 bỏ lịch tuần vì tốn phút).
+- Luật của tệp nằm ở `tests/deploy/ci_test.go`. GitHub không có job chạy tải (`loadtest/`).
 - Mutation testing vùng cao: `make mutation` (vài giờ trên máy dev), kết quả và lý do đột biến còn sống ở
   `docs/mutation.md`.
