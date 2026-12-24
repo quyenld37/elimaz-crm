@@ -1,8 +1,10 @@
 package deploy_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -281,7 +283,7 @@ func TestMakeCI_RunsEveryGate(t *testing.T) {
 	for _, want := range []string{
 		"go build", "go vet ./...", "go vet -tags drill,probe", "golangci-lint run ./...", "sqlc generate", "git diff --exit-code",
 		"TestSqlcVet", "go test -race -count=1 -timeout 30m ./...", "govulncheck ./...", "tools/apicheck", "tools/catalog",
-		"jscpd", "test-guard.sh main", "gitleaks git", "gitleaks dir", "npx tsc --noEmit", "npx vitest run",
+		"jscpd", "test-guard.sh main", "bashguard_test.py", "gitleaks git", "gitleaks dir", "npx tsc --noEmit", "npx vitest run",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("make ci thiếu bước %q", want)
@@ -517,5 +519,166 @@ func TestMutationSource_OnlyMutationRecipeAndItsVars(t *testing.T) {
 				t.Errorf("copiedHighRisk = %q, muốn %q", got, c.copied)
 			}
 		})
+	}
+}
+
+// ---- Luật xếp nhóm và chia phần của các job pull request (bản chốt 24/12/2026).
+
+// groupRegexps lấy hai mẫu của bước xếp nhóm trong pr-changes: tài liệu (không mã nào đọc) và tệp mà mã Go đọc.
+func groupRegexps(t *testing.T) (docs, cross *regexp.Regexp) {
+	t.Helper()
+	var run string
+	for _, s := range needJob(t, readWorkflow(t), "pr-changes").Steps {
+		run += s.Run
+	}
+	find := func(name string) *regexp.Regexp {
+		m := regexp.MustCompile(name + `='([^']+)'`).FindStringSubmatch(run)
+		if m == nil {
+			t.Fatalf("pr-changes không còn dòng %s='<mẫu>'", name)
+		}
+		return regexp.MustCompile(m[1])
+	}
+	return find("docs_re"), find("cross_re")
+}
+
+// Tệp nào kích các job backend (cổng tĩnh, lint, test Go). Tệp .md ở đâu cũng là tài liệu (24/12/2026:
+// loadtest/README.md từng kích cả bộ test, 11 phút); tệp trong docs/ hay console/ mà mã Go đọc thì vẫn là backend.
+func TestCI_PRChangesGroups(t *testing.T) {
+	docs, cross := groupRegexps(t)
+	backend := func(p string) bool {
+		return cross.MatchString(p) || (!docs.MatchString(p) && !strings.HasPrefix(p, "console/"))
+	}
+	for path, want := range map[string]bool{
+		"loadtest/README.md": false, "internal/modules/order/README.md": false, "CLAUDE.md": false,
+		"docs/plan/don-hang.md": false, "docs/anh.png": false, "console/src/App.tsx": false,
+		".claude/rules/console.md":   false,
+		"internal/httpapi/errors.go": true, "Makefile": true, "migrations/0001.sql": true,
+		".github/workflows/ci.yml": true, "internal/x.md.go": true, "loadtest/m5_run.sh": true,
+		"scripts/agent/bashguard.py": true, "docs/views.md": true, "docs/danh-muc-ghi-chu.yaml": true,
+		"console/src/api/client.ts": true, "console/src/shared/khung/index.ts": true,
+	} {
+		if got := backend(path); got != want {
+			t.Errorf("%s: kích job backend = %v, muốn %v", path, got, want)
+		}
+	}
+}
+
+// crossReaders: tệp Go có chuỗi đường dẫn vào docs/ hay console/, kèm các tệp của repo mà nó đọc. Pull request chỉ đổi
+// một tệp như vậy vẫn phải chạy như backend, nên từng tệp phải khớp cross_re của pr-changes. nil: nhắc đường dẫn nhưng
+// không đọc tệp thật (tệp tạm, bảng ca); phần quét cả console/ của test cấm gọi Nhanh do job pr-cross chạy.
+func crossReaders() map[string][]string {
+	return map[string][]string{
+		"cmd/crm/seed_staging_test.go":                                       {"docs/khoi-dong/t1-kich-ban.md", "docs/khoi-dong/t1-ket-qua.md"},
+		"internal/modules/identity/permissions_doc_test.go":                  {"docs/quyen.md"},
+		"internal/modules/fulfillment/internal/lists/review_console_test.go": {"console/src/screens/ops-lists/opsRules.ts"},
+		"tests/deploy/manual_suites_test.go":                                 {"docs/ca-chay-tay.md"},
+		"tests/arch/lockorder_test.go":                                       {"docs/adr/0046-thu-tu-khoa.md"},
+		"tests/arch/lockorder_m3_test.go":                                    {"docs/adr/0046-thu-tu-khoa.md"},
+		"tests/arch/lockorder_frame_test.go":                                 {"docs/adr/0046-thu-tu-khoa.md"},
+		"tests/arch/viewsdoc_test.go":                                        {"docs/views.md"},
+		"tests/arch/sqlusage_test.go":                                        {"docs/views.md"},
+		"tools/catalog/main.go": {
+			"docs/danh-muc-ghi-chu.yaml", "docs/danh-muc-dung-chung.md", "console/src/shared/index.ts",
+			"console/src/shared/khung/index.ts",
+		},
+		// Tên tệp ghép từ hai mẩu: viết liền thì chính test cấm gọi Nhanh (tests/arch) bắt nhầm tệp này.
+		"tests/arch/no_nh" + "anh_test.go": nil,
+		"tests/arch/skipdirs_test.go":      nil,
+		"tests/deploy/commit_gate_test.go": nil,
+		"tests/deploy/ci_test.go":          nil,
+	}
+}
+
+// Tệp Go mới đọc docs/ hay console/ mà chưa khai thì đỏ ở đây, trước khi một pull request "chỉ tài liệu" làm main đỏ.
+// Chỉ xét tệp git theo dõi; tests/e2e không tính: bộ đó chỉ chạy trên main.
+func TestCI_CrossFilesDeclared(t *testing.T) {
+	root := repoRoot(t)
+	_, cross := groupRegexps(t)
+	readers := crossReaders()
+	const pathLit = `"(\.\./)*(docs|console)/[^"[:space:]]*"|"(docs|console)",[[:space:]]*"`
+	found := map[string]bool{}
+	for f := range strings.SplitSeq(git(t, root, "grep", "-l", "-E", pathLit, "--", "cmd", "internal", "tests", "tools"), "\n") {
+		if !strings.HasSuffix(f, ".go") || strings.HasPrefix(f, "tests/e2e/") || strings.Contains(f, "/testdata/") {
+			continue
+		}
+		found[f] = true
+		if _, ok := readers[f]; !ok {
+			t.Errorf("%s nhắc đường dẫn docs/ hay console/: khai nó trong crossReaders kèm tệp nó đọc, và thêm tệp đó vào cross_re của pr-changes (.github/workflows/ci.yml)", f)
+		}
+	}
+	for f, reads := range readers {
+		if !found[f] {
+			t.Errorf("crossReaders còn %s nhưng tệp không còn nhắc docs/ hay console/: bỏ dòng đó", f)
+		}
+		for _, p := range reads {
+			if !cross.MatchString(p) {
+				t.Errorf("%s đọc %s nhưng cross_re của pr-changes không khớp: đổi riêng tệp đó sẽ không chạy test", f, p)
+			}
+			if _, err := os.Stat(filepath.Join(root, p)); err != nil {
+				t.Errorf("%s khai đọc %s nhưng tệp không có: %v", f, p, err)
+			}
+		}
+	}
+}
+
+// Các phần của pr-test cộng lại phải đúng bằng mọi gói Go (trừ tests/e2e), không sót, không trùng: chạy chính đoạn
+// lệnh chia phần của ci.yml cho từng phần của matrix, chỉ thay lệnh chạy test bằng lệnh in danh sách gói.
+func TestCI_PRTestShardsCoverEveryPackageOnce(t *testing.T) {
+	j := needJob(t, readWorkflow(t), "pr-test")
+	matrix, _ := j.Strategy["matrix"].(map[string]any)
+	shards, _ := matrix["shard"].([]any)
+	const call = `make --no-print-directory test-part RACE="$pkgs"`
+	var script string
+	for _, s := range j.Steps {
+		if strings.Contains(s.Run, call) {
+			script = strings.Replace(s.Run, call, `printf '%s\n' $pkgs`, 1)
+		}
+	}
+	if script == "" || len(shards) == 0 {
+		t.Fatalf("pr-test phải có matrix.shard (%d phần) và bước gọi %q", len(shards), call)
+	}
+	root := repoRoot(t)
+	seen := map[string]int{}
+	for _, sh := range shards {
+		cmd := exec.CommandContext(t.Context(), "bash", "-c", script)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), fmt.Sprintf("SHARD=%v", sh))
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("phần %v: %v\n%s", sh, err, out)
+		}
+		for p := range strings.FieldsSeq(string(out)) {
+			seen[p]++
+		}
+	}
+	list := exec.CommandContext(t.Context(), "go", "list", "./...")
+	list.Dir = root
+	out, err := list.Output()
+	if err != nil {
+		t.Fatalf("go list ./...: %v", err)
+	}
+	n := 0
+	for p := range strings.FieldsSeq(string(out)) {
+		if strings.HasSuffix(p, "/tests/e2e") {
+			continue
+		}
+		n++
+		if seen[p] != 1 {
+			t.Errorf("gói %s nằm trong %d phần, muốn đúng 1", p, seen[p])
+		}
+	}
+	if len(seen) != n {
+		t.Errorf("các phần có %d gói, go list có %d gói (trừ tests/e2e)", len(seen), n)
+	}
+}
+
+// pr-xong là kết quả duy nhất của pull request: job pr-* nào không nằm trong needs của nó thì đỏ cũng không ai thấy.
+func TestCI_PRDoneNeedsEveryPRJob(t *testing.T) {
+	w := readWorkflow(t)
+	done := needJob(t, w, "pr-xong")
+	for name := range w.Jobs {
+		if strings.HasPrefix(name, "pr-") && name != "pr-xong" && !needs(done, name) {
+			t.Errorf("pr-xong thiếu %s trong needs", name)
+		}
 	}
 }

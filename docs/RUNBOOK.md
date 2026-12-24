@@ -1001,11 +1001,14 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
 
 ## CI (Task 23)
 
-- `.github/workflows/ci.yml`, pull request: `pr-changes` xếp tệp đổi vào nhóm. Đổi backend thì chạy `pr-static`
-  (`make build vet lint gen-check sqlc-vet vuln oasdiff catalog-check jscpd test-guard`) và `pr-test` (mọi gói Go trừ
-  `tests/e2e`, chia 6 phần song song, có `-race`). Đổi `console/` thì chạy `pr-console` (tsc, eslint, prettier, vitest,
-  vite build). `pr-secrets` (gitleaks) chạy ở mọi pull request. `pr-xong` gom kết quả. Chỉ đổi `console/`, `docs/`,
-  `.claude/` hay tệp `.md` ở gốc thì không chạy test Go.
+- `.github/workflows/ci.yml`, pull request: `pr-changes` xếp tệp đổi vào nhóm. Đổi backend thì chạy song song
+  `pr-static` (`make build vet gen-check vuln oasdiff catalog-check jscpd test-guard hook-test`), `pr-lint`
+  (`make lint`) và `pr-test` (mọi gói Go trừ `tests/e2e`, chia 8 phần, có `-race`). Đổi `console/` thì chạy
+  `pr-console` (tsc, eslint, prettier, vitest, vite build); chỉ đổi `console/` thì thêm `pr-cross` (`make jscpd` và
+  `TestNoNhanh` của `tests/arch`, hai bước phía Go quét cả mã màn hình). `pr-secrets` (gitleaks) chạy ở mọi pull
+  request. `pr-xong` gom kết quả.
+- Tài liệu (`docs/`, `.claude/`, tệp `.md` ở mọi nơi) không chạy test Go, trừ các tệp mà mã Go đọc: danh sách
+  `cross_re` trong bước xếp nhóm, test `TestCI_CrossFilesDeclared` đòi khai tệp mới.
 - Sau khi gộp vào `main`: `ci` (`make ci-tools`, `make db-up`, `make ci`), `image` (dựng một lần `crm:<mã commit>` và
   `make image-check`), `imager-vips` (`make test-imager`), `e2e` (`make dev` rồi `go test -race ./tests/e2e/...`).
   `mutation` chỉ chạy bằng tay: `gh workflow run ci.yml --ref main` (Task 493 bỏ lịch tuần vì tốn phút).
