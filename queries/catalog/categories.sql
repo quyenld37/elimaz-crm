@@ -51,10 +51,11 @@ WHERE id = @id AND version = @version
 RETURNING id, parent_id, name, slug, depth, position, status, version;
 
 -- name: CategoryInUse :one
--- Danh mục còn con active hoặc còn mẫu active chưa xóa.
-SELECT (EXISTS (SELECT 1 FROM catalog.categories AS c WHERE c.parent_id = @id::uuid AND c.status = 'active')
-    OR EXISTS (SELECT 1 FROM catalog.products AS p
-               WHERE p.category_id = @id::uuid AND p.status = 'active' AND p.deleted_at IS NULL))::bool AS in_use;
+-- Số mẫu chưa xóa (mọi trạng thái) gắn thẳng danh mục và số danh mục con active; khác 0 thì không lưu trữ được.
+SELECT (SELECT count(*) FROM catalog.products AS p
+        WHERE p.category_id = @id::uuid AND p.deleted_at IS NULL)::int AS products,
+       (SELECT count(*) FROM catalog.categories AS c
+        WHERE c.parent_id = @id::uuid AND c.status = 'active')::int AS children;
 
 -- name: ArchiveCategory :one
 UPDATE catalog.categories
@@ -63,6 +64,9 @@ WHERE id = @id AND version = @version
 RETURNING id, parent_id, name, slug, depth, position, status, version;
 
 -- name: ListCategories :many
-SELECT id, parent_id, name, slug, depth, position, status, version
-FROM catalog.categories
-ORDER BY depth, position, name, id;
+-- product_count: số mẫu chưa xóa (mọi trạng thái, mọi người bán) gắn thẳng danh mục, không cộng danh mục con.
+SELECT c.id, c.parent_id, c.name, c.slug, c.depth, c.position, c.status, c.version,
+       (SELECT count(*) FROM catalog.products AS p
+        WHERE p.category_id = c.id AND p.deleted_at IS NULL)::int AS product_count
+FROM catalog.categories AS c
+ORDER BY c.depth, c.position, c.name, c.id;

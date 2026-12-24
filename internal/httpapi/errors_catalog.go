@@ -4,6 +4,8 @@ package httpapi
 // này và x-error-codes của openapi.yaml khi có mã mới; thứ tự kiểm giữa các vùng ở domainErrorMappers, errors.go).
 
 import (
+	"errors"
+	"math"
 	"net/http"
 
 	"elimaz.com.vn/crm/internal/httpapi/web"
@@ -25,6 +27,16 @@ const (
 	codeImportNotReady     = "import_not_ready"
 	codeProductCodeDeleted = "product_code_deleted"
 )
+
+// catalogDetail: category_in_use kèm số mẫu (products) và số danh mục con (children) để màn hình nói rõ còn gì.
+func catalogDetail(err error) (errorBody, int, bool) {
+	if e, ok := errors.AsType[*catalog.CategoryInUseError](err); ok {
+		products := int32(min(e.Products, math.MaxInt32)) //nolint:gosec // đã chặn trên
+		children := int32(min(e.Children, math.MaxInt32)) //nolint:gosec // đã chặn trên
+		return errorBody{Error: codeCategoryInUse, Products: &products, Children: &children}, http.StatusConflict, true
+	}
+	return errorBody{}, 0, false
+}
 
 // catalogError đổi lỗi nghiệp vụ của catalog sang mã HTTP. ErrNotFound: không có, của người bán hay tenant khác (không
 // cho biết là có).

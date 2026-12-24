@@ -289,8 +289,12 @@ func TestCatalogAPI_Classification(t *testing.T) {
 	expect(t, "version cũ", e.do(http.MethodPut, "/api/v1/catalog/products/"+pid+"/classification", catalogManager, "c3", classBody),
 		http.StatusConflict, "version_conflict")
 	e.checkReadClassification(pid, vayID, valID, len(tagIDs))
-	expect(t, "lưu trữ khi còn mẫu active", e.do(http.MethodPost, "/api/v1/catalog/categories/"+vayID+"/archive", catalogManager, "r1",
-		`{"version":1}`), http.StatusConflict, "category_in_use")
+	used := e.do(http.MethodPost, "/api/v1/catalog/categories/"+vayID+"/archive", catalogManager, "r1", `{"version":1}`)
+	expect(t, "lưu trữ khi còn mẫu và danh mục con", used, http.StatusConflict, "category_in_use")
+	if b := decodeJSON(t, used); b["products"] != float64(1) || b["children"] != float64(1) {
+		t.Errorf("thân category_in_use: %v (mong products 1, children 1)", b)
+	}
+	e.checkProductCounts(map[any]float64{vayID: 1, dai["id"]: 0, maxiID: 0})
 
 	// Tenant B: không thấy, không gán được giá trị của A.
 	expect(t, "B gán giá trị của A", e.do(http.MethodPost, "/api/v1/catalog/attributes/"+attrID+"/values", catalogOtherB, "b1", `{"value":"X"}`),
@@ -300,6 +304,22 @@ func TestCatalogAPI_Classification(t *testing.T) {
 		t.Errorf("tenant B thấy danh mục của A: %d %s", listB.Code, listB.Body.String())
 	}
 	e.checkClassificationLists()
+}
+
+// checkProductCounts: listCategories trả productCount của từng danh mục (cả số 0).
+func (e *catalogAPIEnv) checkProductCounts(want map[any]float64) {
+	t := e.t
+	t.Helper()
+	rec := e.do(http.MethodGet, "/api/v1/catalog/categories", catalogViewer, "", "")
+	var items []map[string]any
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &items) != nil || len(items) != len(want) {
+		t.Fatalf("listCategories: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, c := range items {
+		if n, ok := c["productCount"].(float64); !ok || n != want[c["id"]] {
+			t.Errorf("productCount của %v: %v (mong %v)", c["name"], c["productCount"], want[c["id"]])
+		}
+	}
 }
 
 // checkClassificationLists: người chỉ có catalog.read đọc được 3 danh mục, 1 thuộc tính (kèm giá trị), 3 nhãn.
