@@ -100,8 +100,8 @@ function useFilters() {
     source: SOURCES.find((s) => s === sp.get("kieu")),
     range: RANGES.find((r) => r === sp.get("ky")) ?? DEFAULT_RANGE,
     size: SIZES.find((s) => s === sp.get("dong")) ?? "50",
-    /** Đang lập phiếu nhập. Phiếu xuất: việc 3. */
-    adding: sp.get("moi") === "nhap",
+    /** Đang lập phiếu nhập hay xuất. */
+    adding: DIRECTIONS.find((d) => d.id === sp.get("moi"))?.value,
   };
 }
 type Filters = ReturnType<typeof useFilters>;
@@ -190,7 +190,7 @@ export function MoveList() {
           canAdd && (
             <CreateMenu
               onNew={(kind) => {
-                // Form Nhập kho mở theo ?moi=; Xuất kho: việc 3.
+                // Form mở theo ?moi=.
                 setDoc((d) => ({ round: d.round + 1, head: NEW_HEAD }));
                 f.set({ moi: kind, xem: "" });
               }}
@@ -312,10 +312,10 @@ export function MoveList() {
           </>
         )}
       </Card>
-      {loaded && canAdd && f.adding && (
+      {loaded && canAdd && f.adding !== undefined && (
         <DocForm
-          key={doc.round}
-          direction="in"
+          key={`${f.adding}-${String(doc.round)}`}
+          direction={f.adding}
           initial={doc.head}
           onClose={() => {
             f.set({ moi: "" });

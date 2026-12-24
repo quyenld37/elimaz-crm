@@ -6,7 +6,7 @@
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
-import { ghiPhieu } from "./fakeKho.ts";
+import { ghiPhieu, thieuHang } from "./fakeKho.ts";
 import {
   DELETED,
   PRODUCTS,
@@ -291,7 +291,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
   if (path === "/inventory/documents" && method === "POST") {
     const doc = {
       id: newId(0x86),
-      code: `PN${String(seq)}`,
+      code: `${b.kind === "export" ? "PX" : "PN"}${String(seq)}`,
       warehouseId: str(b.warehouseId),
       kind: str(b.kind),
       status: "draft",
@@ -310,6 +310,12 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     if (d === undefined) return err(404, "not_found");
     if (Number(b.version) !== d.doc.version) return err(409, "version_conflict");
     if (d.doc.status !== "draft") return err(409, "not_draft");
+    // Xuất quá số có thể bán: cả phiếu không ghi, phiếu giữ nguyên như giao dịch máy chủ lùi lại.
+    if (m[2] === "post" && d.doc.kind === "export") {
+      const short = thieuHang(str(d.doc.warehouseId), d.lines);
+      if (short !== undefined)
+        return { status: 409, body: { error: "insufficient_stock", ...short, request_id: "qa-7f3a2c" } };
+    }
     d.doc.version = d.doc.version + 1;
     if (m[2] === "lines") d.lines = list(b.lines);
     else if (m[2] === "cancel") d.doc.status = "cancelled";

@@ -1,10 +1,12 @@
 // Luật của màn Phiếu kho: cộng dòng khi quét, bước số lượng, kiểm dòng, tổng, đổi sang API.
 import { describe, expect, it } from "vitest";
+import { ApiError, NetworkError } from "../../app/errors";
 import {
   addScanned,
   checkLines,
   fromApiLines,
   hasSupplier,
+  insufficientLine,
   sameLines,
   setQuantities,
   stepQty,
@@ -122,5 +124,28 @@ describe("hasSupplier, formatTime", () => {
   });
   it("giờ Việt Nam kiểu 15:10 18/11", () => {
     expect(formatTime("2026-11-18T08:10:00Z")).toBe("15:10 18/11");
+  });
+});
+
+describe("insufficientLine: xuất quá số có thể bán", () => {
+  const lines = [line(A, "2"), line(B, "5")];
+  const err = (code: string, details: Record<string, unknown>) => new ApiError({ status: 409, code, details });
+  it("chỉ đúng dòng thiếu, kèm số còn (âm cũng giữ nguyên)", () => {
+    expect(insufficientLine(err("insufficient_stock", { variantId: B, available: 3 }), lines)).toEqual({
+      variantId: B,
+      available: 3,
+    });
+    expect(insufficientLine(err("insufficient_stock", { variantId: A, available: -1 }), lines)).toEqual({
+      variantId: A,
+      available: -1,
+    });
+  });
+  it("lỗi khác, thân thiếu trường hay mã không có trên phiếu: null", () => {
+    expect(insufficientLine(err("version_conflict", { variantId: B, available: 3 }), lines)).toBeNull();
+    expect(insufficientLine(err("insufficient_stock", { available: 3 }), lines)).toBeNull();
+    expect(insufficientLine(err("insufficient_stock", { variantId: B }), lines)).toBeNull();
+    expect(insufficientLine(err("insufficient_stock", { variantId: "khac", available: 3 }), lines)).toBeNull();
+    expect(insufficientLine(new NetworkError(), lines)).toBeNull();
+    expect(insufficientLine(null, lines)).toBeNull();
   });
 });

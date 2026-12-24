@@ -3,8 +3,9 @@ import { X } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Money, MoneyInput, Thumb, formatCount } from "../../shared/khung";
-import { lineCost, type EditLine } from "./documentRules";
+import { Money, MoneyInput, Thumb } from "../../shared/khung";
+import type { VariantStock } from "../../shared/productRows";
+import { formatUnits, lineCost, type EditLine } from "./documentRules";
 
 export interface LineItem {
   productCode: string;
@@ -21,16 +22,19 @@ export function DocLines({
   stock,
   errors,
   showPrice,
+  showAvailable,
   disabled,
   onChange,
   onRemove,
 }: {
   lines: readonly EditLine[];
   items: Readonly<Record<string, LineItem>>;
-  /** Số tồn ở kho đã chọn; chưa biết thì không có. */
-  stock: Readonly<Record<string, number>>;
+  /** Tồn ở kho đã chọn; chưa biết thì không có. */
+  stock: Readonly<Record<string, VariantStock>>;
   errors: Readonly<Record<string, string>>;
   showPrice: boolean;
+  /** Phiếu xuất: thêm cột Có thể bán cạnh SL. */
+  showAvailable: boolean;
   disabled: boolean;
   onChange: (variantId: string, patch: Partial<EditLine>) => void;
   onRemove: (variantId: string) => void;
@@ -39,7 +43,9 @@ export function DocLines({
     "@2xl:grid @2xl:items-center @2xl:gap-3 @2xl:px-3",
     showPrice
       ? "@2xl:grid-cols-[minmax(0,1fr)_3.5rem_8.5rem_5rem_7rem_2rem]"
-      : "@2xl:grid-cols-[minmax(0,1fr)_3.5rem_5rem_2rem]",
+      : showAvailable
+        ? "@2xl:grid-cols-[minmax(0,1fr)_3.5rem_6rem_5rem_2rem]"
+        : "@2xl:grid-cols-[minmax(0,1fr)_3.5rem_5rem_2rem]",
   );
   const label = "text-xs text-foreground-mid @2xl:hidden";
   return (
@@ -47,6 +53,7 @@ export function DocLines({
       <div className={cn("hidden border-b bg-muted py-2 text-small font-semibold text-foreground-mid", cols)}>
         <span>Sản phẩm</span>
         <span className="text-right">Số tồn</span>
+        {showAvailable && <span className="text-right">Có thể bán</span>}
         {showPrice && <span className="text-right">Giá</span>}
         <span className="text-center">SL</span>
         {showPrice && <span className="text-right">Thành tiền</span>}
@@ -60,6 +67,14 @@ export function DocLines({
           const name = [item?.name, option].filter((x) => x !== undefined && x !== "").join(" - ");
           const bad = errors[l.variantId];
           const have = stock[l.variantId];
+          const count = (title: string, n: number | undefined) => (
+            <div className="flex flex-col gap-1 @2xl:text-right">
+              <span className={label}>{title}</span>
+              <span className="flex h-9 items-center tabular-nums max-md:h-11 @2xl:justify-end">
+                {n === undefined ? "—" : formatUnits(n)}
+              </span>
+            </div>
+          );
           const total = lineCost(l);
           const remove = (className: string) => (
             <Button
@@ -81,7 +96,11 @@ export function DocLines({
               key={l.variantId}
               className={cn(
                 "grid gap-2 p-3",
-                showPrice ? "grid-cols-[3.5rem_minmax(0,1fr)_4.5rem]" : "grid-cols-[3.5rem_minmax(0,1fr)]",
+                showPrice
+                  ? "grid-cols-[3.5rem_minmax(0,1fr)_4.5rem]"
+                  : showAvailable
+                    ? "grid-cols-[3.5rem_5.5rem_minmax(0,1fr)]"
+                    : "grid-cols-[3.5rem_minmax(0,1fr)]",
                 cols,
               )}
             >
@@ -96,12 +115,8 @@ export function DocLines({
                 </div>
                 {remove("self-start @2xl:hidden")}
               </div>
-              <div className="flex flex-col gap-1 @2xl:text-right">
-                <span className={label}>Số tồn</span>
-                <span className="flex h-9 items-center tabular-nums max-md:h-11 @2xl:justify-end">
-                  {have === undefined ? "—" : formatCount(have)}
-                </span>
-              </div>
+              {count("Số tồn", have?.onHand)}
+              {showAvailable && count("Có thể bán", have?.available)}
               {showPrice && (
                 <div className="flex flex-col gap-1">
                   <span className={label}>Giá</span>

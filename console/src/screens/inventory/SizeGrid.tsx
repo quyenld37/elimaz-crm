@@ -6,12 +6,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Popup, PopupBody, PopupFooter, formatCount } from "../../shared/khung";
 import type { ProductRowApi } from "../../shared/productRows";
 import { costText } from "./docProducts";
-import type { EditLine } from "./documentRules";
+import { formatUnits, type EditLine } from "./documentRules";
 
 export function SizeGrid({
   product,
   lines,
   showStock,
+  sellable,
   onClose,
   onDone,
 }: {
@@ -19,6 +20,8 @@ export function SizeGrid({
   lines: readonly EditLine[];
   /** Đã chọn kho: số tồn trên sản phẩm là của kho đó. */
   showStock: boolean;
+  /** Phiếu xuất: hiện số có thể bán thay số tồn. */
+  sellable: boolean;
   onClose: () => void;
   onDone: (entries: EditLine[]) => void;
 }) {
@@ -86,7 +89,9 @@ export function SizeGrid({
                           ? "Ngừng bán"
                           : !showStock || v.stock === undefined
                             ? ""
-                            : `Tồn ${formatCount(v.stock.onHand)}`}
+                            : sellable
+                              ? `Bán được ${formatUnits(v.stock.available)}`
+                              : `Tồn ${formatCount(v.stock.onHand)}`}
                       </div>
                     </TableCell>
                   );

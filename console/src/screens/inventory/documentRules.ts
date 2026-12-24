@@ -1,6 +1,7 @@
 // Luật của màn Phiếu kho. Luật thật (đủ hàng, quyền
 // theo kho, phiếu nháp mới sửa được) ở API chứng từ kho; ở đây chỉ soạn dòng, kiểm dạng số và dựng chữ.
 import type { StockDocumentKind, StockDocumentLine, StockDocumentStatus } from "../../api";
+import { ApiError } from "../../app/errors";
 import { moneyInput, parseMoney } from "../../shared/khung";
 
 export const KINDS: readonly StockDocumentKind[] = ["import", "export", "damage", "damage_export", "adjust"];
@@ -107,6 +108,26 @@ export function checkLines(lines: readonly EditLine[], kind: StockDocumentKind):
       errs[l.variantId] = "Giá nhập không đúng dạng";
   }
   return errs;
+}
+
+/** Dòng mà máy chủ báo không đủ hàng để xuất (nó chỉ báo một dòng mỗi lần); lỗi khác ra null. */
+export function insufficientLine(
+  err: unknown,
+  lines: readonly EditLine[],
+): { variantId: string; available: number } | null {
+  if (!(err instanceof ApiError) || err.code !== "insufficient_stock") return null;
+  const { variantId, available } = err.details;
+  if (typeof available !== "number") return null;
+  const line = lines.find((l) => l.variantId === variantId);
+  return line === undefined ? null : { variantId: line.variantId, available };
+}
+
+/** Nút lý do xuất: nối vào sau chữ đã gõ; đã có hay không còn chỗ thì giữ nguyên. */
+export function addReason(note: string, reason: string, max: number): string {
+  const old = note.trimEnd();
+  if (old.split(/[,.;\n]/u).some((x) => x.trim() === reason)) return note;
+  const next = old === "" ? reason : `${old}${/[,.;]$/u.test(old) ? "" : ","} ${reason}`;
+  return next.length > max ? note : next;
 }
 
 /** Dòng gửi API (gọi sau checkLines rỗng). Giá nhập chỉ gửi ở phiếu nhập, ô trống thì không gửi. */

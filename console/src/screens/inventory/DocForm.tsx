@@ -35,10 +35,21 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
-import { listProductRows, type ProductRowApi, type VariantRowApi } from "../../shared/productRows";
+import { listProductRows, type ProductRowApi, type VariantRowApi, type VariantStock } from "../../shared/productRows";
 import { DocLines, type LineItem } from "./DocLines";
 import { ALL_STATUSES, costText } from "./docProducts";
-import { MAX_LINES, addScanned, checkLines, setQuantities, toApiLines, totals, type EditLine } from "./documentRules";
+import {
+  MAX_LINES,
+  addReason,
+  addScanned,
+  checkLines,
+  formatUnits,
+  insufficientLine,
+  setQuantities,
+  toApiLines,
+  totals,
+  type EditLine,
+} from "./documentRules";
 import { listStockMoves, type Party } from "./pendingApi";
 import { SizeGrid } from "./SizeGrid";
 import { useSaveDoc } from "./useSaveDoc";
@@ -51,9 +62,22 @@ export interface DocHead {
 }
 
 const TEXT = {
-  in: { title: "Nhập kho", verb: "nhập", party: "Loại nhập hàng", done: "Đã nhập kho" },
-  out: { title: "Xuất kho", verb: "xuất", party: "Loại trả hàng", done: "Đã xuất kho" },
+  in: {
+    title: "Nhập kho",
+    verb: "nhập",
+    party: "Loại nhập hàng",
+    done: "Đã nhập kho",
+    note: "VD: Hàng xưởng giao đợt 2",
+  },
+  out: {
+    title: "Xuất kho",
+    verb: "xuất",
+    party: "Loại trả hàng",
+    done: "Đã xuất kho",
+    note: "VD: Áo bị rách khi đóng gói",
+  },
 } as const;
+const REASONS = ["Hỏng", "Mất", "Dùng nội bộ"];
 const PARTIES: readonly { id: Party; label: string }[] = [
   { id: "supplier", label: "Nhà cung cấp" },
   { id: "other", label: "Khác" },
@@ -132,8 +156,8 @@ export function DocForm({
   );
 }
 
-/** Số tồn ở kho đã chọn của các mẫu đang có trên phiếu. */
-function useStock(codes: readonly string[], warehouseId: string): Record<string, number> {
+/** Tồn ở kho đã chọn của các mẫu đang có trên phiếu. */
+function useStock(codes: readonly string[], warehouseId: string): Record<string, VariantStock> {
   return useQueries({
     queries: codes.map((code) => ({
       queryKey: queryKey(TOPICS.balance, "doc-stock", code, warehouseId),
@@ -144,7 +168,7 @@ function useStock(codes: readonly string[], warehouseId: string): Record<string,
       Object.fromEntries(
         results.flatMap((r) =>
           (r.data?.items ?? []).flatMap((p) =>
-            p.variants.flatMap((v) => (v.stock === undefined ? [] : [[v.id, v.stock.onHand] as const])),
+            p.variants.flatMap((v) => (v.stock === undefined ? [] : [[v.id, v.stock] as const])),
           ),
         ),
       ),
@@ -177,7 +201,7 @@ function Editor({
   const qc = useQueryClient();
   const phone = useIsMobile();
   const { can } = usePerms();
-  const { verb, party: partyLabel, done } = TEXT[direction];
+  const { verb, party: partyLabel, done, note: noteHint } = TEXT[direction];
   const kind = direction === "in" ? "import" : "export";
   const showPrice = direction === "in" && can("catalog.cost.read");
 
@@ -228,7 +252,11 @@ function Editor({
     setLines((old) => old.map((l) => (l.variantId === variantId ? { ...l, ...patch } : l)));
   };
 
-  const errors = tried ? checkLines(lines, kind) : {};
+  // Thiếu hàng: tô đỏ đúng dòng tới khi số gõ không còn vượt.
+  const short = fail === null ? null : insufficientLine(fail.error, lines);
+  const errors: Record<string, string> = tried ? checkLines(lines, kind) : {};
+  if (short !== null && lines.some((l) => l.variantId === short.variantId && Number(l.qty) > short.available))
+    errors[short.variantId] ??= `Không đủ hàng: có thể bán còn ${formatUnits(short.available)}`;
   const warehouseError = tried && warehouseId === "" ? "Chọn kho" : undefined;
   const linesError = !tried
     ? undefined
@@ -261,6 +289,13 @@ function Editor({
     if (!r.ok) {
       setFail(r);
       failToast(`Chưa ${STEP_TEXT[r.step]} được`, r.error);
+      if (insufficientLine(r.error, lines) !== null) {
+        // Có đơn hay phiếu khác vừa lấy hàng: đọc lại số trên các dòng rồi kéo tới dòng thiếu.
+        void qc.invalidateQueries({ queryKey: [TOPICS.balance] });
+        requestAnimationFrame(() => {
+          root.current?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: "center" });
+        });
+      }
       return;
     }
     onDirty(false);
@@ -289,7 +324,11 @@ function Editor({
           <Alert variant="destructive">
             <AlertTitle>Chưa {STEP_TEXT[fail.step]} được</AlertTitle>
             <AlertDescription>
-              <p>{errorMessage(fail.error)}</p>
+              <p>
+                {short === null
+                  ? errorMessage(fail.error)
+                  : `${items[short.variantId]?.sku ?? "Một món"}: có thể bán còn ${formatUnits(short.available)}. Sửa dòng báo đỏ rồi bấm Lưu.`}
+              </p>
               {save.documentCreated && (
                 <p>
                   {fail.step === "post" && outcomeUnknown(fail.error)
@@ -394,6 +433,7 @@ function Editor({
                     "VAT",
                     "Khối lượng",
                     "Ghi chú từng dòng",
+                    ...(direction === "out" ? ["SL lỗi", "Tìm IMEI"] : []),
                   ]}
                 />
               }
@@ -426,6 +466,7 @@ function Editor({
                   stock={stock}
                   errors={errors}
                   showPrice={showPrice}
+                  showAvailable={direction === "out"}
                   disabled={save.pending}
                   onChange={change}
                   onRemove={(variantId) => {
@@ -451,7 +492,7 @@ function Editor({
               <FieldLabel htmlFor="phieu-ghi-chu">Ghi chú</FieldLabel>
               <Textarea
                 id="phieu-ghi-chu"
-                placeholder="VD: Hàng xưởng giao đợt 2"
+                placeholder={noteHint}
                 maxLength={NOTE_MAX}
                 disabled={locked}
                 value={note}
@@ -460,6 +501,26 @@ function Editor({
                   setNote(e.target.value);
                 }}
               />
+              {direction === "out" && (
+                <div role="group" aria-label="Lý do xuất" className="flex flex-wrap gap-2">
+                  {REASONS.map((r) => (
+                    <Button
+                      key={r}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="max-md:h-11"
+                      disabled={locked}
+                      onClick={() => {
+                        touch();
+                        setNote((old) => addReason(old, r, NOTE_MAX));
+                      }}
+                    >
+                      {r}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </Field>
             <LockedItems
               items={["Chiết khấu", "Số hóa đơn VAT", "Ngày xuất hóa đơn", "VAT", "Tiền mặt", "Chuyển khoản"]}
@@ -487,6 +548,7 @@ function Editor({
           product={grid}
           lines={lines}
           showStock={warehouseId !== ""}
+          sellable={direction === "out"}
           onClose={() => {
             setGrid(null);
           }}

@@ -54,6 +54,20 @@ export function congTon(warehouseId: string, lines: readonly Dong[], sign: 1 | -
   }
 }
 
+/** Dòng đầu tiên xuất quá số có thể bán ở kho đó. */
+export function thieuHang(
+  warehouseId: string,
+  lines: readonly Obj[],
+): { variantId: string; available: number } | undefined {
+  const at = WAREHOUSES.findIndex((w) => w.id === warehouseId);
+  for (const l of lines) {
+    const variantId = String(l.variantId);
+    const available = find(variantId)?.v.at[at]?.available ?? 0;
+    if (Number(l.quantity) > available) return { variantId, available };
+  }
+  return undefined;
+}
+
 /** Ghi một phiếu mới: vào đầu danh sách và đổi tồn. */
 export function ghiPhieu(p: Omit<Phieu, "key" | "version">): Phieu {
   const phieu = { ...p, key: `doc:${p.code}`, version: 1 };
