@@ -24,16 +24,22 @@ export const foldText = (s: string) =>
     .replace(/\p{M}/gu, "")
     .replace(/đ/gu, "d");
 
-/** Giá trị đã có trùng với chữ gõ, không kể hoa thường, dấu, khoảng trắng thừa; trùng đúng dấu thì ưu tiên. */
+/** Cùng một chữ: không kể hoa thường, khoảng trắng thừa, CÓ kể dấu. */
+export const sameValue = (a: string, b: string) => lower(a) === lower(b);
+
+/**
+ * Giá trị đã có trùng với chữ gõ (máy chủ theo cùng luật): cùng chữ, có kể dấu; riêng chữ gõ hoàn toàn không dấu thì
+ * còn trùng với giá trị bỏ dấu ra bằng nhau ("den" là "Đen", còn "Đô" không phải "Đỏ"). Trùng đúng dấu được ưu tiên.
+ */
 export function findValue(
   values: readonly { id: string; value: string }[],
   text: string,
 ): { id: string; value: string } | null {
-  const want = foldText(text);
+  const want = lower(text);
   if (want === "") return null;
-  return (
-    values.find((v) => lower(v.value) === lower(text)) ?? values.find((v) => foldText(v.value) === want) ?? null
-  );
+  const exact = values.find((v) => lower(v.value) === want);
+  if (exact !== undefined || foldText(text) !== want) return exact ?? null;
+  return values.find((v) => foldText(v.value) === want) ?? null;
 }
 
 export interface FormImage {

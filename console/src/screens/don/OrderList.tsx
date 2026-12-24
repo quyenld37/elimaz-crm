@@ -57,6 +57,7 @@ import {
   useDebounced,
   usePerms,
   vnMidnight,
+  forgetLeave,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { BulkBar } from "./BulkBar";
@@ -199,7 +200,10 @@ export function OrderList() {
       f.set({ don: "", tab: "", moi: "1" });
     },
     (id) => {
-      if (f.open === id) f.set({ don: "", tab: "" });
+      if (f.open !== id) return;
+      // Đơn không còn: chữ đang gõ dở không giữ lại được, khỏi hỏi.
+      forgetLeave();
+      f.set({ don: "", tab: "" });
     },
   );
   useLiveReload();

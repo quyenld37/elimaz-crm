@@ -33,9 +33,15 @@ describe("lọc", () => {
 });
 
 describe("tên giá trị", () => {
-  it("chặn trùng khác dấu, hoa thường; đổi dấu của chính nó thì được", () => {
+  it("gõ không dấu trùng giá trị có dấu; gõ khác dấu thì thêm được", () => {
     expect(valueError(colors, "do  do", "color")).toBe('Đã có giá trị "Đỏ đô"');
+    expect(valueError(colors, "ĐỎ ĐÔ", "color")).toBe('Đã có giá trị "Đỏ đô"');
+    expect(valueError(colors, "Đỏ đỏ", "color")).toBeUndefined();
+  });
+  it("đổi tên: đổi dấu, hoa thường của chính nó thì được; trùng giá trị khác thì chặn theo cùng luật", () => {
     expect(valueError(colors, "Đỏ Đô", "color", "1")).toBeUndefined();
+    expect(valueError(colors, "be sua", "color", "1")).toBe('Đã có giá trị "Be sữa"');
+    expect(valueError(colors, "Be sửa", "color", "1")).toBeUndefined();
   });
   it("màu, size tối đa 50 ký tự; không nhận dấu chấm phẩy, không để trống", () => {
     expect(valueError([], "a".repeat(51), "size")).toBe("Tối đa 50 ký tự");

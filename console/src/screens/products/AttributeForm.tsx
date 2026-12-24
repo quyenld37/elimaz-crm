@@ -19,6 +19,7 @@ import {
   PopupFooter,
   failToast,
   isConflict,
+  useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
 import { attributesKey, attributesQuery, reloadAttributes, useAttributes } from "./attributeQuery";
@@ -81,6 +82,7 @@ export function AttributeForm({
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const leave = useLeaveGuard("Thuộc tính");
+  useLeaveBlock(leave);
   const create = useWriteAction(createAttributeRow);
   const update = useWriteAction(updateAttributeRow);
   const busy = create.pending || update.pending;

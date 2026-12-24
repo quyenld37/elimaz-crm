@@ -34,6 +34,18 @@ describe("findValue", () => {
   });
   it("hai giá trị chỉ khác dấu thì lấy đúng cái gõ", () => {
     expect(findValue(values, "be")).toEqual(values[2]);
+    expect(findValue(values, "bé")).toEqual(values[1]);
+  });
+  it("gõ có dấu mà khác dấu thì không trùng", () => {
+    const red = [{ id: "1", value: "Đỏ" }];
+    expect(findValue(red, "Đô")).toBeNull();
+    expect(findValue(red, "đỏ")).toEqual(red[0]);
+    expect(findValue(red, "Do")).toEqual(red[0]);
+    // "đ" cũng là dấu: "đo" không phải chữ hoàn toàn không dấu.
+    expect(findValue(red, "đo")).toBeNull();
+  });
+  it("chữ có dấu gõ kiểu tổ hợp vẫn là một", () => {
+    expect(findValue([{ id: "1", value: "Đỏ" }], "Đỏ".normalize("NFD"))).not.toBeNull();
   });
 });
 

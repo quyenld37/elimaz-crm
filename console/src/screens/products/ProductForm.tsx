@@ -28,6 +28,7 @@ import {
   isConflict,
   moneyInput,
   thumbSrc,
+  useLeaveBlock,
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
@@ -45,7 +46,6 @@ import type { FormImage } from "./saveSteps";
 import { useUploads } from "./useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
 import type { Choice } from "./ValuePicker";
-import { useLeaveBlock } from "./useLeaveBlock";
 
 interface Loaded {
   product: EditProduct;

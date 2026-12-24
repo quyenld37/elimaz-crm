@@ -40,3 +40,24 @@ export function stockByWarehouse(
   }));
   return { lines, total: sumStock(lines) };
 }
+
+/** Thuộc tính đã chọn của sản phẩm, theo thứ tự của shop; thuộc tính không chọn giá trị nào thì không có dòng. */
+export function chosenAttributes(
+  attributes: readonly {
+    id: string;
+    name: string;
+    position: number;
+    values: readonly { id: string; value: string; position: number }[];
+  }[],
+  valueIds: readonly string[],
+): { id: string; name: string; text: string }[] {
+  const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
+  return [...attributes].sort(byPosition).flatMap((a) => {
+    const text = a.values
+      .filter((v) => valueIds.includes(v.id))
+      .sort(byPosition)
+      .map((v) => v.value)
+      .join(", ");
+    return text === "" ? [] : [{ id: a.id, name: a.name, text }];
+  });
+}

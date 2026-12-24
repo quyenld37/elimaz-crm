@@ -26,6 +26,7 @@ import {
   PopupFooter,
   failToast,
   isConflict,
+  useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
 import { categoriesKey, categoriesQuery, useCategories } from "./categoryQuery";
@@ -91,6 +92,7 @@ function Editor({
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const leave = useLeaveGuard("Danh mục");
+  useLeaveBlock(leave);
   const create = useWriteAction((key, body: CreateCategoryRequest) =>
     unwrap(createCategory({ body, headers: { "Idempotency-Key": key } })),
   );

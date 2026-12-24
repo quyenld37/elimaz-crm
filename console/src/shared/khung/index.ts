@@ -27,6 +27,8 @@ export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 /** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
 export { FullDialog, useLeaveGuard } from "./FullDialog";
+/** Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần. */
+export { forgetLeave, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
 /** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedMenu nút "Tùy chọn khác". */
 export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked";
 /** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */

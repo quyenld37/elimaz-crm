@@ -36,6 +36,7 @@ import {
   formatDateTime,
   isConflict,
   thumbSrc,
+  useLeaveBlock,
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
@@ -73,6 +74,7 @@ export interface OrderDetailProps {
 
 export function OrderDetail(p: OrderDetailProps) {
   const leave = useLeaveGuard("Đơn");
+  useLeaveBlock(leave);
   const q = useOrder(p.id);
   // Rời form sửa bằng đường nào (đóng, sang tab, sang đơn khác) cũng hỏi lại khi còn chữ đang gõ.
   const safe = {

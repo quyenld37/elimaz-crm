@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ErrorBlock, LoadingLines, Money, Section, StatusBadge } from "../../shared/khung";
+import { useAttributes } from "./attributeQuery";
+import { isProtected } from "./attributeRules";
 import { useCategories } from "./categoryQuery";
-import { profits, rangeText } from "./detailRules";
+import { chosenAttributes, profits, rangeText } from "./detailRules";
 import type { EditProduct, VariantStock } from "./pendingApi";
 import { Available, Count } from "./ProductTable";
 import { fetchProductRow } from "./productRow";
@@ -55,6 +57,7 @@ export function DetailInfo({
     queryFn: () => unwrap(getProductClassification({ path: { id: product.id } })),
   });
   const categories = useCategories();
+  const attributes = useAttributes();
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
   // Giá vốn và số tồn không nằm trong getProduct.
   const row = useQuery({
@@ -62,15 +65,25 @@ export function DetailInfo({
     queryFn: () => fetchProductRow(product),
   });
 
-  const failed = [classification, categories, tags].find((q) => q.isError);
+  const failed = [classification, categories, tags, attributes].find((q) => q.isError);
   if (failed !== undefined) {
     return <ErrorBlock error={failed.error} what="thông tin sản phẩm" onRetry={() => void failed.refetch()} />;
   }
-  if (classification.data === undefined || categories.data === undefined || tags.data === undefined) {
+  if (
+    classification.data === undefined ||
+    categories.data === undefined ||
+    tags.data === undefined ||
+    attributes.data === undefined
+  ) {
     return <LoadingLines n={8} />;
   }
 
-  const { categoryId, tagIds } = classification.data;
+  const { categoryId, tagIds, attributeValueIds } = classification.data;
+  // Màu, size đã nằm ở bảng sản phẩm con.
+  const chosen = chosenAttributes(
+    attributes.data.filter((a) => !isProtected(a.code)),
+    attributeValueIds,
+  );
   const category = categoryOptions(categories.data).find((c) => c.id === categoryId)?.label;
   const myTags = tags.data.filter((t) => tagIds.includes(t.id));
   const m = product.measureCm;
@@ -99,6 +112,11 @@ export function DetailInfo({
                 <Locked />
               </Info>
               <Info label="Danh mục">{category ?? "—"}</Info>
+              {chosen.map((a) => (
+                <Info key={a.id} label={a.name}>
+                  {a.text}
+                </Info>
+              ))}
               {["Thương hiệu", "Loại", "Nhà cung cấp", "Người tạo", "Đơn vị tính", "Ngày tạo"].map((t) => (
                 <Info key={t} label={t}>
                   <Locked />

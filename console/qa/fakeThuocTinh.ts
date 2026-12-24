@@ -3,6 +3,7 @@
 // Thử ca lỗi: POST /api/v1/gia/san-pham {"che": "tai-tt" | "loi-tt" | "rong-tt"}, {"sua": false} (chỉ xem),
 // {"loi": "thuoc-tinh"} (mất kết nối khi lưu);
 // POST /api/v1/gia/san-pham/nguoi-khac {"code": "<mã thuộc tính hoặc tên giá trị>"} (lần lưu sau báo 409).
+import { findValue } from "../src/screens/products/saveSteps.ts";
 import { PRODUCTS, id } from "./fakeSanPhamList.ts";
 
 type Obj = Record<string, unknown>;
@@ -94,9 +95,11 @@ const err = (status: number, error: string, more: Obj = {}) => ({
 });
 const ok = (body: unknown, status = 200) => ({ status, body });
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
 const nameTaken = (a: FakeAttribute, value: string, self = "") =>
-  a.values.some((v) => v.id !== self && fold(v.value) === fold(value));
+  findValue(
+    a.values.filter((v) => v.id !== self),
+    value,
+  ) !== null;
 
 /** Các lệnh ghi của thuộc tính và giá trị; undefined: đường khác. */
 export function writeAttribute(method: string, path: string, b: Obj) {
