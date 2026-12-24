@@ -1,6 +1,6 @@
 # Plan module Đơn hàng
 
-Trạng thái: **chủ shop đã chốt giao diện Phần A (23/12/2026)**; còn việc 10, 11 rồi việc 9. Bản 3 (22/12/2026: mở lại đơn hủy, 4 kiểu in, phiếu gửi theo mẫu SPX của Nhanh, phiếu trả hàng). Nội dung của Nhanh: `docs/luong-nhanh/don-hang.md`. Giao diện: `DESIGN.md`.
+Trạng thái: **chủ shop đã chốt giao diện Phần A (23/12/2026)**; còn việc 10, 11, 7 bổ sung (dựng màn sau việc 11; tạm xếp, chủ shop chưa xếp thứ tự) rồi việc 9. Bản 3 (22/12/2026: mở lại đơn hủy, 4 kiểu in, phiếu gửi theo mẫu SPX của Nhanh, phiếu trả hàng). Nội dung của Nhanh: `docs/luong-nhanh/don-hang.md`. Giao diện: `DESIGN.md`.
 Làm lần lượt từ việc 1. Xong việc nào đánh dấu `[x]` ở mục "Tiến độ". Phát sinh khác plan thì dừng và hỏi.
 
 **Mục tiêu:** một đơn đi hết: Thêm đơn → Đã xác nhận → Gửi SPX → In → Chờ thu gom → Đang chuyển → Thành công, hoặc Thất bại →
@@ -96,7 +96,7 @@ Bản trước còn hai tên "Nháp" và "Chờ duyệt giảm giá": **đã b�
 2. Chọn bộ lọc → bảng và số đếm trên tab đổi ngay. Bộ lọc đang bật hiện thành chip, bấm x để bỏ, có "Xóa lọc".
 3. Bấm ID hoặc dòng đơn → mở chi tiết (việc 4). Đóng lại vẫn đúng chỗ đang xem.
 
-**Khóa gì:** tab Xác nhận thanh toán, Thanh toán, Khiếu nại, GH1P; tab con Vượt cân, Chuyển chậm, Đơn đặt trước; lọc theo Cửa hàng; lưu bộ lọc; nút kênh sàn (Shopee, Tiktok, Lazada, Tiki); nhập từ file.
+**Khóa gì:** tab Xác nhận thanh toán, Thanh toán, Khiếu nại, GH1P; tab con Vượt cân, Chuyển chậm (màn Đơn kẹt cũ), Đơn đặt trước; trong tab Cần xử lý thêm hai tab con dời từ mục Giao hàng, đều khóa: Cần gọi lại, Cần xem (`giao-hang.md`, việc 1, 2, 3); lọc theo Cửa hàng; lưu bộ lọc; nút kênh sàn (Shopee, Tiktok, Lazada, Tiki); nhập từ file.
 
 **Lọc theo Sản phẩm và Mã vận đơn: làm** (mở khóa tối 23/12). Hai ô này nằm ngay hàng lọc mặc định của Nhanh, và tìm đơn theo mã vận đơn là cách nhận ra đơn khi hàng hoàn về hay khi hãng gọi. Máy chủ chưa có: việc 9.
 
@@ -252,13 +252,13 @@ trong đó 1 đơn lỗi.
 **Mẫu in:** nội dung mẫu để ở **một chỗ riêng**, dùng từ khóa như Nhanh (tên khách, mã vận đơn, tiền thu…), không viết cứng trong màn Đơn hàng. Lúc này mẫu cố định. Màn
 cho shop tự sửa mẫu làm ở module Cài đặt (`docs/plan/cai-dat.md`), khi đó không phải làm lại phần in.
 
-**Bấm từng bước:** một đơn: bấm kiểu in → hộp in của trình duyệt. Nhiều đơn: chọn kiểu → xem trước → In. Đơn Mới (tự xác nhận) hoặc Đã xác nhận, chưa gửi hãng: in xong chuyển sang Đang đóng gói như Nhanh. Đơn đã gửi hãng: in không đổi trạng thái.
+**Bấm từng bước:** một đơn: bấm kiểu in → hộp in của trình duyệt. Nhiều đơn: chọn kiểu → xem trước → In. Đơn Mới (tự xác nhận) hoặc Đã xác nhận, chưa gửi hãng: in xong chuyển sang Đang đóng gói như Nhanh. Đơn đã gửi hãng: in không đổi trạng thái. Máy chủ chỉ cho đơn Đã xác nhận sang Đang đóng gói (`setPackingStatus` trả `not_allowed` với đơn khác), nên đơn Mới thì màn gọi `confirmOrder` trước, xong mới gọi `setPackingStatus`.
 
 **Khóa gì:** lý do không nhặt được hàng, đổi kho, sửa mẫu in.
 
-**Khi lỗi:** đơn chưa có mã vận đơn vẫn in được như Nhanh, chỗ mã vạch trên phiếu ghi "Chưa gửi hãng", màn không cảnh báo. In nhiều đơn, đơn lỗi được liệt kê, các đơn khác vẫn in.
+**Khi lỗi:** đơn chưa có mã vận đơn vẫn in được như Nhanh, chỗ mã vạch trên phiếu ghi "Chưa gửi hãng", màn không cảnh báo. In nhiều đơn, đơn lỗi được liệt kê, các đơn khác vẫn in. Đơn Mới mà Xác nhận bị từ chối (ví dụ đơn thiếu địa chỉ) → vẫn in, đơn giữ trạng thái Mới, báo "Đơn chưa xác nhận được" kèm lý do; thiếu địa chỉ thì có nút mở form sửa ngay ô địa chỉ (việc 2).
 
-**API và cách kiểm:** `getOrder`, `getShipment`, `setPackingStatus`. Kiểm bản in cả 4 khổ, đơn 1 món và 6 món, tên và địa chỉ dài, quét thử mã vạch bằng điện thoại.
+**API và cách kiểm:** `getOrder`, `getShipment`, `confirmOrder` (đơn Mới, gọi trước), `setPackingStatus`. Kiểm thêm: in đơn Mới đủ địa chỉ (sang Đang đóng gói), in đơn Mới thiếu địa chỉ (giữ Mới, có câu báo). Kiểm bản in cả 4 khổ, đơn 1 món và 6 món, tên và địa chỉ dài, quét thử mã vạch bằng điện thoại.
 
 ## Việc 7. Hủy đơn, mở lại đơn hủy, hàng hoàn, phiếu trả hàng
 
@@ -300,7 +300,7 @@ dòng. Bộ lọc: ID, sản phẩm, thời gian, khách hàng. Menu dòng: In, 
 **Khác Nhanh:**
 - **Tạo phiếu trả hàng ở đơn chưa giao xong: làm giống Nhanh, không khóa** (chủ shop 24/12: "làm giống CRM nhanh"; bản trước khóa ở đơn chưa Thành công, nay bỏ). Đã thử trên Nhanh bằng đơn test, hai lần: đơn gốc đang Mới và đơn gốc đang Đang chuyển đều lưu được phiếu trả; sinh một đơn trả trạng thái Đang chuyển, tiền thu là số âm bằng tiền hàng (không gồm phí ship), ghi chú tự thêm "Trả từ đơn: <ID đơn gốc>"; đơn gốc giữ nguyên trạng thái và có thêm dòng "Đơn khách trả lại hàng: Có n Đơn hàng". Trong chi tiết đơn, menu Thao tác của Nhanh có hai mục "Trả lại (Đơn hàng)" và "Trả lại (Tại quầy)" từ lúc đơn Đang chuyển; CRM làm "Trả lại (Đơn hàng)", mục kia hiện khóa. Khi đơn gốc chưa Thành công, form trả hàng của CRM hiện một dòng nhắc "Đơn gốc chưa giao xong", không chặn.
 - **Trả quá số đã mua: CRM chặn, chặt hơn Nhanh (chủ shop chốt 24/12: "Giữ chặn").** Thử 24/12: Nhanh cho lưu hai phiếu trả cho cùng một đơn chỉ có 1 món, form lần hai vẫn điền sẵn số lượng 1, không cảnh báo. CRM giữ luật ở mục "Khi lỗi" (trả quá số đã mua thì không cho lưu) vì trả quá là hoàn tiền quá số khách đã trả.
-- **Đơn trả, làm giống Nhanh** (chủ shop 23/12 tối; chi tiết đã xem ở `docs/luong-nhanh/don-hang.md`, mục "Đơn trả hàng"). Mỗi phiếu trả sinh một **đơn trả**: có ID riêng và nằm trong danh sách đơn; Loại đơn "Khách trả lại hàng"; trạng thái chọn lúc tạo (Nhanh mặc định "Đang chuyển" khi chưa nhận hàng, đổi sang Thành công khi đã nhận; shop đang ra Thành công ngay), và **kho chỉ nhập hàng khi đơn trả Thành công**; doanh thu đơn gốc không đổi (theo tài liệu của Nhanh); hãng "Tự vận chuyển"; nguồn đơn giống đơn gốc; chỉ chứa món khách trả với giá và chiết khấu lúc mua; **Thu người nhận là số âm** bằng tiền trả khách; có dòng "Từ đơn hàng <đơn gốc>". Đơn gốc giữ Thành công, có thêm dòng "Đơn khách trả lại hàng <đơn trả>". Chi tiết đơn trả chỉ có tab Thông tin. Ở danh sách Trả hàng, ghi chú của phiếu có "Trả từ đơn: <đơn gốc>" và link "ID đơn hàng" tới đơn trả. Kho ghi phiếu "Nhập giao hàng". Báo cáo tính đơn trả là số âm theo nguồn đơn, như Nhanh.
+- **Đơn trả, làm giống Nhanh** (chủ shop 23/12 tối; chi tiết đã xem ở `docs/luong-nhanh/don-hang.md`, mục "Đơn trả hàng"). Mỗi phiếu trả sinh một **đơn trả**: có ID riêng và nằm trong danh sách đơn; Loại đơn "Khách trả lại hàng"; trạng thái chọn lúc tạo (Nhanh mặc định "Đang chuyển" khi chưa nhận hàng, đổi sang Thành công khi đã nhận; shop đang ra Thành công ngay), và **kho chỉ nhập hàng khi đơn trả Thành công**; doanh thu đơn gốc không đổi (theo tài liệu của Nhanh); hãng "Tự vận chuyển"; nguồn đơn giống đơn gốc; chỉ chứa món khách trả với giá và chiết khấu lúc mua; **Thu người nhận là số âm** bằng tiền trả khách; có dòng "Từ đơn hàng <đơn gốc>". Đơn gốc giữ nguyên trạng thái, có thêm dòng "Đơn khách trả lại hàng <đơn trả>". Chi tiết đơn trả chỉ có tab Thông tin. Ở danh sách Trả hàng, ghi chú của phiếu có "Trả từ đơn: <đơn gốc>" và link "ID đơn hàng" tới đơn trả. Kho ghi phiếu "Nhập giao hàng". Báo cáo tính đơn trả là số âm theo nguồn đơn, như Nhanh.
 
 **Khi lỗi:** hãng đã lấy hàng, không hủy được → nói rõ, gợi ý Báo hãng hoàn hàng. Trả quá số đã mua, hoặc tổng bán được + hỏng + thiếu khác số trả → không cho lưu. Lưu phiếu xong mà ghi tiền hoàn lỗi →
 phiếu vẫn còn, hiện "Chưa ghi hoàn tiền" và nút ghi lại, không tạo phiếu thứ hai.
@@ -309,7 +309,7 @@ phiếu vẫn còn, hiện "Chưa ghi hoàn tiền" và nút ghi lại, không t
 (việc 9). Kiểm: hủy trước và sau khi gửi hãng; mở lại khi còn hàng, hết hàng, mã hết lượt; hoàn đủ, hoàn thiếu 1 món; trả 1 trong 2 món; trả hai lần; có phí trả hàng.
 
 ### 7e. Xóa đơn, như Nhanh (chủ shop 24/12: "CRM mới phải có chứ")
-**Mở từ đâu:** mục Xóa (chữ đỏ) trong menu trạng thái ở danh sách và trong menu Thao tác của chi tiết đơn. Tab **Lịch sử sửa xóa** cạnh danh sách đơn.
+**Mở từ đâu:** mục Xóa (chữ đỏ) trong menu trạng thái ở danh sách và trong menu Thao tác của chi tiết đơn. Tab **Lịch sử sửa xóa** cạnh danh sách đơn (là mục trong menu phụ Đơn hàng hay một tab trên hàng tab của danh sách: xem mục Rà 24/12 ở cuối tệp).
 
 **Hiện gì:** hộp hỏi lại "Bạn có chắc chắn muốn xóa?" với một nút Xóa màu đỏ; Nhanh không hỏi lý do. Tab Lịch sử sửa xóa, cột như Nhanh: ID đơn hàng, Người thao tác kèm giờ, Hành động ("Xóa đơn hàng"), Khách hàng (tên, SĐT, địa chỉ), Trạng thái của đơn lúc bị xóa.
 
@@ -369,15 +369,23 @@ tên, SĐT. Muốn có tên kho như Nhanh thì việc 9 lọc bỏ tên, SĐT r
 | Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán | **Khóa** | Việc 16 |
 | Đối soát | Chuyển sang module Tiền COD | Plan Tiền COD |
 | Nguồn đơn hàng | Chuyển sang module Cài đặt | `docs/plan/cai-dat.md` |
-| Lịch sử sửa xóa | **Để sau** (chủ shop 23/12): dữ liệu đã lưu, khi cần thì làm màn | |
+| Lịch sử sửa xóa | Làm (chủ shop 24/12; bản 23/12 ghi "Để sau") | Việc 7e |
 | Nhanh không có: Yêu cầu về đơn hàng | **Khóa** | Việc 15 |
 
 ## Việc 11. Các mục phụ của menu Đơn hàng, khóa hết
 
 **Mở từ đâu:** menu trái, mở mục Đơn hàng.
 
-**Hiện gì:** Danh sách đơn, Trả hàng (bấm được); rồi Đơn trùng, Đóng gói, Biên bản bàn giao, Chờ gửi vận chuyển, Khiếu nại, Xác nhận thanh toán, Yêu cầu về đơn hàng: chữ mờ, có ổ khóa, không bấm được. Gõ thẳng đường dẫn cũ của các màn này cũng không mở ra
-màn làm dở.
+**Hiện gì:** Danh sách đơn, Trả hàng (bấm được); rồi Đơn trùng, Đóng gói, Biên bản bàn giao, Chờ gửi vận chuyển, Chờ duyệt gửi (dời từ mục Giao hàng, `giao-hang.md` việc 1, 4), Khiếu nại, Xác nhận thanh toán, Yêu cầu về đơn hàng: chữ mờ, có ổ khóa, không bấm được. Gõ thẳng đường dẫn cũ của các màn này cũng không mở ra
+màn làm dở. Làm cùng lúc phần menu của bốn tệp kia (`tong.md`): gỡ mục Giao hàng (`giao-hang.md` việc 1); Tiền COD, Website, Kênh bán hiện, khóa hết (việc 1 của `tien-cod.md`, `website.md`, `kenh-ban.md`).
+
+**Bấm từng bước:** mở mục Đơn hàng trên menu → bấm Danh sách đơn hoặc Trả hàng thì mở màn; bấm mục có khóa thì không có gì xảy ra.
+
+**Khóa gì:** mọi mục phụ trừ Danh sách đơn và Trả hàng; các mục của Tiền COD, Website, Kênh bán.
+
+**Khi lỗi:** đường dẫn cũ của màn đã dời hoặc đã khóa (Giao hàng, Tiền COD) dẫn về đúng chỗ mới hoặc về Danh sách đơn, không ra trang trắng, không mở màn làm dở.
+
+**API và cách kiểm:** không cần API. Kiểm: gõ từng đường dẫn cũ của nhóm Giao hàng (`delivery`) và Tiền COD (`cod`) trong `console/src/app/menu.ts`; menu không còn mục Giao hàng; dòng "Mục có khóa sẽ làm sau" ở cuối menu; xem ở 1512 và 375; người thiếu quyền xem đơn không thấy cả mục Đơn hàng.
 
 **Chỗ cần để ý khi khóa:**
 - Đơn gửi hãng bị lỗi vẫn xem và gửi lại được ở từng đơn (việc 5), chỉ thiếu danh sách gom chung.
@@ -463,14 +471,14 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 ## Việc 9. Nối API thật
 
 **Thêm 24/12, sau lượt thử hai trên Nhanh** (vùng đơn và kho: test trước, reviewer ĐẠT)
-- **Xóa đơn** (việc 7e): API xóa đơn và API danh sách Lịch sử sửa xóa. Máy chủ chỉ đánh dấu đơn đã xóa, không xóa dòng dữ liệu, để còn lịch sử; đơn đã xóa không hiện ở danh sách, số đếm, báo cáo. Kho và mã giảm giá xử lý như lúc Hủy đơn (7a). Từ chối khi đơn Đang chuyển, Thành công hoặc đã chuyển hoàn. Quyền riêng "Xóa đơn đặt hàng".
-- **Lý do hủy** (việc 7a): lưu lý do theo danh sách của Nhanh, mỗi trạng thái hủy một danh sách.
-- **Phiếu trả hàng ở đơn chưa Thành công** (việc 7d): kiểm `createReturn` có chặn theo trạng thái đơn gốc không; có thì bỏ chặn. Vẫn giữ chặn trả quá số đã mua.
+- **Xóa đơn** (việc 7e): API xóa đơn và API danh sách Lịch sử sửa xóa. Máy chủ chỉ đánh dấu đơn đã xóa, không xóa dòng dữ liệu, để còn lịch sử; đơn đã xóa không hiện ở danh sách, số đếm, báo cáo. Kho và mã giảm giá xử lý như lúc Hủy đơn (7a). Chỉ cho xóa đúng các trạng thái có mục Xóa ở bảng việc 2: đơn chưa gửi hãng (Mới, Chờ xác nhận, Hết hàng, Đã xác nhận, Đang đóng gói, Đã đóng gói), hoặc đơn đã hủy và không còn mã vận đơn. Mọi trạng thái khác từ chối (Chờ thu gom, Đang chuyển, Thất bại, Đang hoàn, Đã hoàn, Thành công, đơn hủy còn mã vận đơn, đơn đang gửi hãng hoặc đang báo hãng hủy), báo câu của Nhanh ở 7e. Quyền riêng "Xóa đơn đặt hàng".
+- **Lý do hủy** (việc 7a): lưu lý do theo danh sách của Nhanh, mỗi trạng thái hủy một danh sách. `cancelOrder` nhận cả kiểu hủy và lý do: hiện loại hủy được suy từ lý do, mà "Hết hàng", "Đơn trùng", "Lý do khác" có ở nhiều kiểu hủy. Đổi enum `reason` là đổi hợp đồng OpenAPI (hiện 5 giá trị do CRM đặt): mở rộng trước, màn chuyển xong mới thu hẹp; sửa `openapi/openapi.yaml` rồi `make gen`.
+- **Phiếu trả hàng ở đơn chưa Thành công** (việc 7d): máy chủ đang chặn, `createReturn` chỉ nhận đơn `delivered` (`internal/modules/order/returns.go`, `lockForNewReturn`). Bỏ chặn. Vẫn giữ chặn trả quá số đã mua. **Rà 24/12 ở cuối tệp cách tính tiền hoàn và tồn** khi đơn gốc chưa thu tiền, hàng chưa xuất: xem mục Rà 24/12 ở cuối tệp; chưa quyết thì chưa bỏ chặn.
 
 **Danh sách và đếm**
 - `listOrders`: mỗi đơn thêm dòng sản phẩm (ảnh, tên, màu, size, đơn giá, số giảm, SL), tổng giảm, địa chỉ, ghi chú. Đo lại tốc độ danh sách vì mỗi trang đọc nhiều dữ liệu hơn.
 - **Lọc đơn theo Mã vận đơn và theo Sản phẩm** (mở khóa tối 23/12).
-- Lọc đơn hủy theo loại hủy; đếm đơn theo hãng; nhớ cột đã chọn theo tài khoản (nay chỉ nhớ trên máy).
+- Lọc đơn hủy theo loại hủy: máy chủ đã có (`cancelKind` của `listOrders`, `cancelKinds` của `countOrders`), không phải thêm. Đếm đơn theo hãng; nhớ cột đã chọn theo tài khoản (nay chỉ nhớ trên máy).
 
 **Thêm và sửa đơn** (vùng tiền)
 - **Sửa giá bán từng dòng:** máy chủ nhận giá mới, ghi lại ai đổi và đổi từ bao nhiêu. API hiện chưa có trường này, nên giá sửa trên màn mới chạy với dữ liệu giả.
@@ -479,7 +487,7 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 - **Đơn chưa có địa chỉ:** lúc mở đơn hoặc Xác nhận thì lấy địa chỉ mặc định của khách; khách chưa có thì từ chối Xác nhận với lý do thiếu địa chỉ (việc 2). Đã kiểm 24/12: phần từ chối máy chủ có sẵn; **phần phải thêm** là điền địa chỉ mặc định của khách vào đơn chưa có địa chỉ lúc mở đơn và lúc Xác nhận, cùng một chỗ cho cả Gửi sang hãng.
 - **Bỏ duyệt giảm giá** (chủ shop 23/12 tối): đơn giảm bao nhiêu cũng không vào "Chờ duyệt giảm giá". Máy chủ đang có ngưỡng mặc định 10% (`discount_approval_threshold_bp`); đặt để không bao giờ chặn và không trả lý do chờ `discount_approval` nữa. Vùng đơn: test trước, reviewer ĐẠT.
 - **Cho bán âm** (chủ shop 23/12 tối: "Cho bán âm", giống cài đặt Nhanh của shop đang tắt "Chặn bán âm"). Thử lại 24/12 bằng đơn test: sản phẩm tồn 0 vẫn lưu được đơn Mới và chuyển được sang Đang chuyển; khi đó Đang giao hàng 1, Tồn trong kho −1, Có thể bán −1. Máy chủ đang chặn ở ba bước của một đơn: lúc giữ hàng (`inventory.Reserve` chỉ giữ khi có thể bán ≥ số đặt, thiếu thì trả `out_of_stock`); lúc hãng lấy hàng (`StartTransit` giữ luật hàng đang giao không vượt tồn); lúc giao xong (`Consume` chỉ trừ khi tồn ≥ số giao, và bảng số dư có ràng buộc `on_hand >= 0`, migration 0115). Trên Nhanh cả hai đều cho: có mẫu đang Tồn trong kho −2, Có thể bán −3. Phạm vi là đơn nhân viên lên trong CRM (form đơn, hộp chat, khách hàng). Đơn từ website, chốt live, flash sale và phiếu xuất kho tay **vẫn chặn như cũ** cho tới khi chủ shop nói khác. Vùng tồn kho: yêu cầu có ca, test trước (hai người cùng bán món cuối, kiểm kho khi đang âm, hàng về làm số dương lại), reviewer ĐẠT.
-- **Mở lại đơn đã hủy:** backend hiện không cho. Thêm đường từ đã hủy về Đã xác nhận: giữ hàng lại, kiểm mã giảm giá lại, ghi lịch sử, chặn đơn từng gửi hãng. Test gồm hai người bấm cùng lúc và đơn vừa hết hàng.
+- **Mở lại đơn đã hủy:** backend hiện không cho. Thêm đường từ đã hủy về Đã xác nhận: giữ hàng lại, kiểm mã giảm giá lại, ghi lịch sử. Chặn đơn còn vận đơn đang sống (còn mã vận đơn); đơn hãng đã hủy vận đơn, không còn mã vận đơn, thì cho mở lại và gửi lại hãng, đúng bảng việc 2. Test gồm hai người bấm cùng lúc và đơn vừa hết hàng.
 
 **Gửi SPX**
 - Bảng giá cho đơn chưa lưu; gửi kèm kích thước khi hỏi giá.
@@ -493,6 +501,7 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 **Trả hàng**
 - Phí trả hàng, trừ vào tiền hoàn. Danh sách phiếu trả: thêm tên khách, tên sản phẩm, giá; tìm theo chữ, theo ngày, theo đơn.
 - **Đơn trả như Nhanh** (việc 7d): máy chủ hiện chỉ có phiếu trả gắn với đơn gốc. Thêm đơn loại "Khách trả lại hàng" sinh cùng lúc với phiếu trả (trạng thái chọn lúc tạo như việc 7d: Thành công thì nhập kho ngay, Đang chuyển thì nhập kho khi đổi sang Thành công; thu người nhận âm, liên kết hai chiều với đơn gốc), hiện trong `listOrders`, và báo cáo theo nguồn đơn trừ số này. Vùng đơn và tiền: yêu cầu có ca, test trước, reviewer ĐẠT.
+- **Đơn trả "Đang chuyển" không có vận đơn:** việc thiết kế máy chủ, phải chốt trước khi viết. Trạng thái đơn của máy chủ chỉ có `draft, new, confirmed, cancel_requested, cancelled, delivered, returned`; nhãn `shipping` suy ra từ vận đơn, mà đơn trả đi "Tự vận chuyển", không có vận đơn. Ghi rõ lưu trạng thái này bằng gì và đổi sang Thành công ra sao.
 
 **Màn phụ (chỉ làm khi mở khóa màn đó)**
 - Đơn trùng: gom đơn theo khách trong khoảng ngày. Đóng gói: tìm đơn theo mã vận đơn. Chờ gửi vận chuyển: danh sách đơn gửi lỗi kèm lý do.
@@ -508,6 +517,7 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 |---|---|---|
 | Giao diện | Việc 10: Lịch trình, hành trình đơn | Chủ shop bảo làm |
 | Giao diện | Việc 11: hiện các mục phụ, khóa hết | Làm cùng việc 10 |
+| Giao diện | Việc 7 bổ sung (thêm 24/12): Xóa đơn, Lịch sử sửa xóa (7e); Tạo phiếu trả hàng ở mọi trạng thái (7d); lý do hủy của Nhanh (7a). Dựng màn bằng dữ liệu giả | Sau việc 11; nối API ở việc 9. Tạm xếp, chủ shop chưa xếp thứ tự |
 | Để sau | Việc 12 đến 16: dựng các màn phụ | Chủ shop bảo mở khóa |
 | Máy chủ | Việc 9: các mục trên | Xong việc 10; OK riêng để chạy test trên GitHub |
 | Thử thật | In 4 kiểu ra giấy, quét mã vạch bằng điện thoại, in phiếu trả hàng | Máy in của shop |
@@ -526,3 +536,14 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 | Menu của Mới, Hết hàng, HVC hủy, Đang/Đã đóng gói trên Nhanh | **Đã xem Nhanh 24/12:** đọc được menu của mọi trạng thái shop có đơn, bảng việc 2 đã sửa theo. Hết hàng, Đang đóng gói, Đã đóng gói: 0 đơn từ 01/06, dùng menu của nhóm cùng dòng |
 | Form Thêm biên bản bàn giao, form tạo khiếu nại trên Nhanh | **Chốt:** khóa. Xem Nhanh khi mở khóa |
 | Kho có dùng màn Đóng gói quét mã không. Ngày 22/12 hai tab con Đóng gói và Đơn đã đóng gói đều 0 đơn | **Chốt 24/12:** khóa (việc 13). Từ 01/06 đến 24/12 shop có 0 đơn ở Đang đóng gói và Đã đóng gói |
+
+## Rà 24/12: đã chốt và còn chờ
+
+Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
+
+**Đã chốt:**
+- **Phiếu trả hàng ở đơn chưa Thành công:** làm đúng như Nhanh (luật: chủ shop 24/12 "làm giống Nhanh"; luồng shop không dùng thì không rà kỹ). Đơn trả là một đơn riêng; "Cần trả khách" điền sẵn tiền hàng trả, nhân viên sửa được; kho chỉ nhập khi đơn trả sang Thành công; máy chủ không đối chiếu đơn gốc đã thu tiền hay đã xuất hàng chưa; vẫn chặn trả quá số đã mua. Việc 9: bỏ chặn theo trạng thái ở `lockForNewReturn`.
+- **Lịch sử sửa xóa:** là một mục trong menu phụ Đơn hàng (việc 11), như Nhanh (Nhanh: `docs/luong-nhanh/don-hang.md`, danh sách màn của menu Đơn hàng).
+- **Thứ tự việc 7 bổ sung:** dựng màn sau việc 11, nối API ở việc 9 (kỹ thuật).
+
+**Còn chờ chủ shop:** không.

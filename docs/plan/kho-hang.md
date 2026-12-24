@@ -20,6 +20,7 @@ Phần A, dữ liệu giả:
 - [ ] 2. Nhập kho
 - [ ] 3. Xuất kho
 - [ ] 4. Xem một phiếu
+- [ ] 4b. Sửa phiếu, Xóa phiếu lập tay (chủ shop 24/12: làm giống Nhanh)
 - [ ] 8. Kiểm kho theo sản phẩm, Bù trừ (chủ shop 23/12: chức năng chính)
 - [ ] 9. Tab Sản phẩm xuất nhập kho (chủ shop 23/12 đêm: mở khóa, nhân viên kho có dùng)
 - [ ] 5. Menu Kho hàng, các mục phụ khóa
@@ -45,7 +46,7 @@ Phần B:
 | Tab Phiếu xuất nhập kho, bộ lọc, chi tiết phiếu | Làm | Việc 1, 4 |
 | Nhập kho, Xuất kho | Làm | Việc 2, 3 |
 | Tab Sản phẩm xuất nhập kho | Làm | Việc 9 (chủ shop 23/12 đêm: nhân viên kho có dùng để tra) |
-| Sửa phiếu, Xóa phiếu | Làm | Chủ shop 24/12: làm giống Nhanh. Chỉ phiếu nhập, xuất lập tay; phiếu do đơn sinh ra thì Nhanh cũng không có Sửa phiếu. Máy chủ chưa có: việc 7 |
+| Sửa phiếu, Xóa phiếu | Làm | Chủ shop 24/12: làm giống Nhanh. Chỉ phiếu nhập, xuất lập tay; phiếu do đơn sinh ra thì Nhanh cũng không có Sửa phiếu. Việc 4b. Máy chủ chưa có: việc 7 |
 | In phiếu, In mã vạch, In IMEI, Excel Bartender, Nhập excel, Xuất dữ liệu, Gắn nhãn, Gỡ nhãn, Upload ảnh | Khóa | |
 | Kiểm kho | Làm | Việc 8. Trên Nhanh shop có 131 phiếu, đều kiểm theo sản phẩm; 90 ngày có 87 phiếu bù trừ |
 | Hàng lỗi | Khóa | Việc 11 |
@@ -89,12 +90,12 @@ Không mục nào bị bỏ.
 
 **Bấm từng bước:**
 1. Tìm hoặc quét sản phẩm → thêm dòng; quét lại cùng mã thì SL tăng 1.
-2. Gõ SL và giá nhập. Giá điền sẵn theo giá vốn đang có.
+2. Gõ SL và giá nhập. Giá điền sẵn: Giá nhập hay Giá vốn của sản phẩm thì chưa chốt (bản chép Nhanh không ghi), xem mục Rà 24/12 ở cuối tệp.
 3. Lưu → **tồn tăng ngay**, như Nhanh → popup báo xong: Xem chi tiết phiếu, Tiếp tục thêm.
 
-**Lưu rồi vẫn sửa, xóa được như Nhanh** (chủ shop 24/12), với phiếu lập tay: menu dòng và chi tiết phiếu có Sửa phiếu, Xóa phiếu; sửa hay xóa thì tồn tính lại theo phiếu mới và có ghi log. Nhanh có hai cài đặt "số ngày được sửa phiếu XNK", "số ngày được xóa phiếu XNK" (đã mở xem 24/12, không lưu: shop để trống cả hai ô, tức không giới hạn ngày. CRM: phiếu lập tay sửa, xóa được không giới hạn ngày; hai ô cài đặt hiện khóa). Chừng nào máy chủ chưa làm xong thì hai nút hiện khóa.
+**Lưu rồi vẫn sửa, xóa được như Nhanh** (chủ shop 24/12), với phiếu lập tay: xem việc 4b.
 
-**Khóa gì:** đã ghi ở từng khối; thêm: từ file Excel; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" (xem Chưa rõ); chiết khấu dòng, cột Thanh toán; Lô, Đơn giá sau chiết khấu, Đơn vị tính, VAT, Khối lượng, Ghi chú từng dòng.
+**Khóa gì:** đã ghi ở từng khối; thêm: từ file Excel; công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" (khóa cho tới khi việc giá vốn tự tính của máy chủ xong, rồi mở; việc 7); chiết khấu dòng, cột Thanh toán; Lô, Đơn giá sau chiết khấu, Đơn vị tính, VAT, Khối lượng, Ghi chú từng dòng.
 
 **Khi lỗi:** SL trống, bằng 0 hay số lẻ → đỏ ở dòng đó. Quét mã không có → tiếng báo và một câu. Mất mạng lúc Lưu → bấm Lưu lại, không sinh hai phiếu. Đóng khi chưa lưu → hỏi "Bỏ thay đổi?".
 
@@ -124,13 +125,31 @@ Không mục nào bị bỏ.
 
 **Hiện gì:** đầu popup: ID, loại, kho, người tạo, ngày giờ. Bảng: #, Ảnh, Sản phẩm, Mã, SL, Giá, Tổng. Dưới: tổng SL, tổng tiền, ghi chú. Phiếu xuất không ghi giá thì cột Giá để "—".
 
-**Bấm từng bước:** bấm sản phẩm → mở chi tiết sản phẩm. Phiếu của đơn hàng → chỉ xem, có link mở đơn. Phiếu lập tay → có Sửa phiếu, Xóa phiếu như việc 2 (hiện khóa cho tới khi máy chủ làm xong, việc 7).
+**Bấm từng bước:** bấm sản phẩm → mở chi tiết sản phẩm. Phiếu của đơn hàng → chỉ xem, có link mở đơn. Phiếu lập tay → có Sửa phiếu, Xóa phiếu (việc 4b).
 
 **Khóa gì:** In phiếu, Xuất dữ liệu; Nhãn; Ảnh, Upload; cột VAT, Đơn vị tính, Chiết khấu, Ghi chú dòng.
 
 **Khi lỗi:** như quy ước chung.
 
 **API và cách kiểm:** `getStockDocument`; thêm tên, ảnh sản phẩm vào dòng (việc 7). Kiểm: 60 dòng, thiếu giá, phiếu dở dang.
+
+## Việc 4b. Sửa phiếu, Xóa phiếu lập tay (làm, chủ shop 24/12)
+
+Làm giống Nhanh. Chỉ phiếu nhập, xuất nhân viên lập tay; phiếu do đơn hàng sinh ra thì Nhanh cũng không có Sửa phiếu. Nhanh có hai cài đặt "số ngày được sửa phiếu XNK", "số ngày được xóa phiếu XNK" (đã mở xem 24/12, không lưu): shop để trống cả hai, tức không giới hạn ngày. CRM: không giới hạn ngày; hai ô cài đặt hiện khóa.
+
+**Mở từ đâu:** menu dòng ở danh sách phiếu (việc 1); nút Sửa phiếu, Xóa phiếu trong chi tiết phiếu (việc 4).
+
+**Hiện gì:** Sửa phiếu mở đúng form Nhập kho hoặc Xuất kho (việc 2, 3), điền sẵn kho, loại, các dòng, ghi chú của phiếu. Xóa phiếu mở hộp hỏi lại: ID phiếu, loại, kho, tổng SL.
+
+**Bấm từng bước:**
+1. Sửa phiếu → đổi SL, giá, thêm bớt dòng, ghi chú → Lưu → tồn tính lại theo phiếu mới, có ghi log ai sửa, sửa gì.
+2. Xóa phiếu → hỏi lại → Xóa → tồn trả về như chưa có phiếu, có ghi log. Xóa phiếu nhập thì Giá vốn tính lại (việc 7).
+
+**Khóa gì:** Sửa, Xóa ở phiếu do đơn hàng sinh ra: không hiện. Hai ô cài đặt số ngày: khóa. Chừng nào máy chủ chưa làm xong (việc 7) thì hai nút hiện khóa. Phiếu Tồn đầu sinh từ form sản phẩm và phiếu Bù trừ kiểm kho có sửa, xóa được không: chờ quyết (mục Rà 24/12 ở cuối tệp).
+
+**Khi lỗi:** người khác vừa sửa phiếu → báo và cho tải lại, không đè. Mất mạng lúc Lưu → bấm Lưu lại, không ghi hai lần. Phiếu xuất sau khi sửa vượt số có thể bán → chỉ rõ dòng nào, còn bao nhiêu, cả phiếu không ghi (như việc 3). Sửa hay xóa phiếu nhập mà làm tồn âm vì hàng đã bán: chờ quyết (mục Rà 24/12 ở cuối tệp).
+
+**API và cách kiểm:** máy chủ chưa có. Hiện chỉ có `cancelStockDocument` cho phiếu nháp và `replaceStockDocumentLines` cho phiếu nháp; phiếu đã ghi sổ không sửa, không xóa được. Việc máy chủ ở việc 7 (vùng kho và tiền: test trước, reviewer ĐẠT). Kiểm: sửa SL lên, sửa SL xuống, xóa phiếu nhập, xóa phiếu xuất, hai người cùng sửa một phiếu, phiếu của đơn hàng không có hai nút.
 
 ## Việc 5. Menu Kho hàng, các mục phụ khóa
 
@@ -149,13 +168,16 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 ## Việc 7. Nối API thật
 
-**Thêm 24/12:** phiếu nhập kho ghi sổ xong thì máy chủ tính lại Giá vốn của từng sản phẩm trong phiếu theo công thức bình quân của Nhanh (`san-pham.md`, việc 6); phiếu xuất không đổi Giá vốn; xóa phiếu nhập thì tính lại. Ô tìm sản phẩm của phiếu nhập không trả sản phẩm Ngừng bán. Vùng kho và tiền: test trước, reviewer ĐẠT.
+**Thêm 24/12:** phiếu nhập kho ghi sổ xong thì máy chủ tính lại Giá vốn của từng sản phẩm trong phiếu theo công thức bình quân của Nhanh (`san-pham.md`, việc 6); phiếu xuất không đổi Giá vốn; xóa phiếu nhập thì tính lại. Ô tìm sản phẩm của phiếu nhập không trả sản phẩm Ngừng bán. Vùng kho và tiền: test trước, reviewer ĐẠT. Máy chủ chưa có gì cho việc này (rà 24/12); cần migration tách Giá nhập và Giá vốn. **Chờ quyết** bốn ca của công thức (tồn bằng 0 hoặc âm lúc nhập; theo kho hay cả shop; sửa phiếu nhập; dòng nhập không giá): xem mục Rà 24/12 ở cuối tệp của `san-pham.md`; chưa quyết thì không code phần tính.
+
+- **Công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này":** khóa cho tới khi việc giá vốn tự tính ở trên xong, rồi mở. Tắt thì Giá nhập của sản phẩm giữ nguyên; bật thì Giá nhập của sản phẩm đổi theo giá của phiếu. Giá vốn vẫn do máy chủ tính, không phụ thuộc công tắc.
+- **Loại nhập hàng, Loại trả hàng, Kiểu của phiếu** (việc 1, 2, 3): máy chủ chưa có chỗ lưu (phiếu chỉ có loại nhập, xuất và nhà cung cấp, không có "Nhà cung cấp" hay "Khác"). Thêm trường hay khóa ô: **chờ quyết** (mục Rà 24/12 ở cuối tệp).
 
 - **Phiếu do đơn hàng sinh ra:** `listStockDocuments` chỉ có phiếu nhân viên lập. Hàng gửi theo đơn nằm ở sổ kho khác. Cần một API gộp cả hai, có kiểu và link đơn. Phiếu bù trừ kiểm kho cũng vậy.
 - **Lọc theo ID, theo khoảng ngày:** chưa có. Kèm số loại sản phẩm (SP) và tổng số phiếu để hiện "1 - 50 / tổng số".
 - **Dòng phiếu:** thêm tên, màu, size, ảnh (hiện chỉ có mã nội bộ, SL, giá).
 - **Danh sách từng lần nhập, xuất của từng sản phẩm** (việc 9): chưa có API; `getInventoryMovements` chỉ có số cộng theo kỳ. Cần trả từng dòng kèm loại, kiểu, số lượng, giá, ghi chú, người tạo, và phiếu hoặc đơn gốc; lọc theo kho, sản phẩm, ngày, loại, kiểu.
-- **Sửa phiếu, Xóa phiếu đã ghi sổ** (phiếu lập tay): tồn tính lại theo phiếu mới, ghi log ai sửa, sửa gì; giới hạn số ngày được sửa, được xóa như cài đặt của Nhanh.
+- **Sửa phiếu, Xóa phiếu đã ghi sổ** (phiếu lập tay, việc 4b): tồn tính lại theo phiếu mới, ghi log ai sửa, sửa gì; không giới hạn số ngày (shop để trống hai ô cài đặt trên Nhanh; hai ô này ở CRM khóa). Ba ca **chờ quyết** (mục Rà 24/12 ở cuối tệp): sửa, xóa phiếu nhập làm tồn âm; phiếu Tồn đầu sinh từ form sản phẩm; phiếu Bù trừ kiểm kho.
 - **Kiểm kho: cho nhiều phiếu mở cùng một kho** như Nhanh; hiện chỉ một.
 - Tồn là vùng rủi ro: viết test trước, agent `reviewer` ĐẠT rồi mới commit. Test chạy trên GitHub, hỏi chủ shop trước khi đẩy.
 
@@ -183,7 +205,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 Chủ shop 23/12 (tối) hỏi tính năng này có dùng nhiều không. Đã mở màn trên Nhanh: lọc Kho hàng, ID, Ngày, Loại, Kiểu, Sản phẩm; cột ID và ngày, Kho hàng kèm chữ Xuất [G] hoặc Nhập [N], Sản phẩm, SL (xuất chữ đỏ, nhập chữ xanh), Giá, chiết khấu, Tổng tiền, ghi chú; mỗi sản phẩm của mỗi phiếu một dòng; 10 ngày có 1.873 dòng. Có ba đường vào: tab thứ hai của Xuất nhập kho, biểu tượng ở từng dòng của danh sách sản phẩm, tab XNK trong chi tiết sản phẩm. **Chủ shop xác nhận đêm 23/12: nhân viên kho có mở màn này để tra, mở khóa.** Làm đủ ba đường vào như Nhanh: tab thứ hai của Xuất nhập kho; biểu tượng ở từng dòng của danh sách sản phẩm, mở ra đã lọc sẵn sản phẩm đó; tab XNK trong chi tiết sản phẩm (`san-pham.md`, việc 3). Mỗi dòng có link mở phiếu hoặc đơn sinh ra nó.
 
-**Mở từ đâu:** tab thứ hai ở việc 1; bấm Mã sản phẩm ở danh sách Sản phẩm.
+**Mở từ đâu:** tab thứ hai ở việc 1; từ một dòng của danh sách Sản phẩm, mở ra đã lọc sẵn sản phẩm đó (bấm Mã sản phẩm hay biểu tượng trên dòng: hai bản ghi về Nhanh đang lệch nhau, xem mục Rà 24/12 ở cuối tệp của `san-pham.md`); tab XNK trong chi tiết sản phẩm.
 
 **Hiện gì:** mỗi dòng một lần nhập hay xuất của một sản phẩm: ID và ngày, Kho, Mã, Sản phẩm, SL, Giá, Tổng tiền, Ghi chú, Người tạo, Khách. Các cột Lô, Đơn vị tính, Giá vốn, Chiết khấu, Số hóa đơn VAT: khóa.
 
@@ -269,12 +291,26 @@ Cột, bộ lọc, nút đã chép ở `docs/luong-nhanh/kho-hang.md`.
 |---|---|
 | Chuyển kho, Phiếu nháp, Hạn mức tồn kho, Vị trí sản phẩm, Tồn tổng công ty | 0 dòng trên Nhanh, máy chủ chưa có |
 | Dự báo nhập hàng | Máy chủ chưa có |
-| Lịch sử sửa xóa | Khóa cho tới khi làm xong Sửa phiếu, Xóa phiếu (việc 7); khi đó có log để hiện |
+| Lịch sử sửa xóa | Khóa cho tới khi làm xong Sửa phiếu, Xóa phiếu (việc 4b, 7); khi đó có log để hiện |
 
 ## Chưa rõ
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Nhanh cho Sửa, Xóa phiếu đã lưu; máy chủ CRM không cho, để giữ dấu vết tồn | **Chủ shop 24/12: làm giống Nhanh.** Cho sửa, xóa phiếu lập tay, có log; việc máy chủ ở việc 7 |
-| Nhập hàng với giá mới: Nhanh có công tắc cập nhật giá nhập; máy chủ CRM chưa tự đổi giá vốn sau khi nhập | **Chủ shop 24/12: làm giống Nhanh.** Máy chủ tự tính Giá vốn sau mỗi phiếu nhập (công thức ở `san-pham.md`, việc 6; việc máy chủ ở việc 7 của tệp này). Công tắc "Cập nhật giá nhập" khóa cho tới khi việc đó xong, rồi mở: tắt thì Giá nhập của sản phẩm giữ nguyên, bật thì Giá nhập đổi theo giá của phiếu |
+| Nhanh cho Sửa, Xóa phiếu đã lưu; máy chủ CRM không cho, để giữ dấu vết tồn | **Chủ shop 24/12: làm giống Nhanh.** Cho sửa, xóa phiếu lập tay, có log; màn ở việc 4b, việc máy chủ ở việc 7 |
+| Nhập hàng với giá mới: Nhanh có công tắc cập nhật giá nhập; máy chủ CRM chưa tự đổi giá vốn sau khi nhập | **Chủ shop 24/12: làm giống Nhanh.** Máy chủ tự tính Giá vốn sau mỗi phiếu nhập (công thức ở `san-pham.md`, việc 6; việc máy chủ ở việc 7 của tệp này). Công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này" khóa cho tới khi việc đó xong, rồi mở: tắt thì Giá nhập của sản phẩm giữ nguyên, bật thì Giá nhập đổi theo giá của phiếu (hành vi ghi ở việc 7) |
 | Cài đặt Nhanh của shop có đang cho xuất, bán âm kho không | Đã xem 23/12: Nhanh của shop **tắt** "Chặn bán âm" khi lập đơn (có mẫu đang Có thể bán −3); phiếu xuất tay thì không được vượt tồn. CRM đang chặn cả hai. **Chủ shop 23/12 (tối): cho bán âm.** Việc máy chủ ghi ở `don-hang.md`, việc 9. Phiếu xuất kho tay vẫn không được vượt tồn, như Nhanh |
+
+## Rà 24/12: đã chốt và còn chờ
+
+Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
+
+**Đã chốt:**
+- **Sửa, xóa phiếu nhập làm tồn âm:** chặn, chỉ rõ dòng nào, thiếu bao nhiêu (kỹ thuật: cùng cách với phiếu xuất vượt số có thể bán ở việc 3).
+- **Phiếu Tồn đầu sinh từ form sản phẩm:** sửa, xóa được như phiếu nhập lập tay (kỹ thuật: cùng là phiếu nhập).
+- **Phiếu Bù trừ kiểm kho:** không sửa, không xóa (plan việc 8: bù trừ không quay lại được).
+- **Loại nhập hàng, Loại trả hàng, Kiểu của phiếu:** thêm trường vào phiếu bằng migration mới, làm ở việc 7 (kỹ thuật: cột và ô lọc Kiểu của Nhanh cần nó).
+- **Giá điền sẵn ở phiếu nhập:** Giá nhập của sản phẩm (Nhanh: `docs/luong-nhanh/san-pham.md`, lượt thử giá vốn).
+- **Giá vốn bình quân, bốn ca; đường mở lịch sử nhập xuất:** xem mục cùng tên ở `san-pham.md`.
+
+**Còn chờ chủ shop:** không.
