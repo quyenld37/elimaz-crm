@@ -22,10 +22,10 @@ Phần A, dữ liệu giả:
 - [x] 5. Gửi hãng SPX
 - [x] 6. In đơn: 4 kiểu như Nhanh
 - [x] 7. Hủy đơn, mở lại đơn hủy, hàng hoàn, phiếu trả hàng
-- [ ] 7 bổ sung (chủ shop 24/12): Xóa đơn và Lịch sử sửa xóa (7e); mở Tạo phiếu trả hàng ở mọi trạng thái (7d); lý do hủy theo danh sách của Nhanh (7a)
+- [x] 7 bổ sung (chủ shop 24/12): Xóa đơn và Lịch sử sửa xóa (7e); mở Tạo phiếu trả hàng ở mọi trạng thái (7d); lý do hủy theo danh sách của Nhanh (7a)
 - [x] 8. Tự kiểm trọn luồng ở 1512 và 375 → chủ shop chốt giao diện 23/12/2026
-- [ ] 10. Lịch trình dạng đường kẻ, link "Xem hành trình đơn" (dữ liệu giả, làm trước việc 9)
-- [ ] 11. Hiện các mục phụ của menu Đơn hàng, **tất cả đều khóa** (chỉ làm menu, không dựng màn)
+- [x] 10. Lịch trình dạng đường kẻ, link "Xem hành trình đơn" (dữ liệu giả, làm trước việc 9)
+- [x] 11. Hiện các mục phụ của menu Đơn hàng, **tất cả đều khóa** (chỉ làm menu, không dựng màn)
 
 **Để sau, chưa làm** (chủ shop 23/12/2026: "ghi vào các task nhưng để khóa hết, chỉ làm luồng chính đã"). Nội dung đã ghi sẵn để khi mở khóa thì làm:
 

@@ -6,7 +6,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 ## Tiến độ
 
-- [ ] 1. Gỡ mục Giao hàng khỏi menu, đưa từng màn về đúng chỗ (làm cùng việc 11 của `don-hang.md`)
+- [x] 1. Gỡ mục Giao hàng khỏi menu, đưa từng màn về đúng chỗ (làm cùng việc 11 của `don-hang.md`)
 
 **Để sau, đang khóa:**
 
