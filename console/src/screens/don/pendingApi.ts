@@ -101,11 +101,12 @@ export const cancelOrderV2 = (
   );
 
 /** Xóa đơn: chỉ đơn chưa gửi hãng hoặc đơn hủy không còn mã vận đơn; khác thì 422 order_not_deletable. */
-export const deleteOrder = (key: string, b: { id: string }) =>
+export const deleteOrder = (key: string, b: { id: string; version: number }) =>
   unwrap(
     client.post<{ 204: undefined }>({
       url: "/api/v1/orders/{id}/delete",
       path: { id: b.id },
+      body: { version: b.version },
       headers: { "Idempotency-Key": key },
     }),
   );

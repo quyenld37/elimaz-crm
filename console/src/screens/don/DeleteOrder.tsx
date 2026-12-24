@@ -20,7 +20,7 @@ export function DeleteOrder({ o, onDone, onClose }: { o: Order; onDone: () => vo
   const qc = useQueryClient();
   const write = useWriteAction(deleteOrder);
   const submit = async () => {
-    const r = await write.run({ id: o.id });
+    const r = await write.run({ id: o.id, version: o.version ?? 0 });
     if (!r.ok) {
       failToast(`Chưa xóa được đơn ${o.code}`, notDeletable(r.error) ? TEXT_NOT_DELETABLE : r.error);
       // Đơn đã sang trạng thái không xóa được: đọc lại để menu và nhãn đúng.
