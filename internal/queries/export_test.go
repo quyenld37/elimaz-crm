@@ -52,3 +52,11 @@ const BalanceProductsSQL = balanceProductsSQL
 
 // StatusGroupCond cho test so điều kiện SQL của nhóm trạng thái với orderview.StatusGroupOf.
 func StatusGroupCond(g orderview.StatusGroup) (string, error) { return statusGroupCond(g) }
+
+// BuiltSQL, CustomerPurchasesSQL cho explain_test đọc hai câu mà CustomerPurchases chạy.
+type BuiltSQL = builtSQL
+
+// CustomerPurchasesSQL trả câu một trang và câu đếm.
+func CustomerPurchasesSQL(id uuid.UUID, f PurchaseFilter) (page, count BuiltSQL) {
+	return customerPurchasesSQL(id, f)
+}
