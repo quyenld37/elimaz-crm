@@ -1,7 +1,7 @@
 # Sản phẩm, phần màn hình: plan kỹ thuật
 
 > **Cho phiên code:** làm lần lượt, mỗi việc một commit. Nội dung màn (cột, ô, chữ, chỗ khóa) nằm ở `docs/plan/san-pham.md`, không chép lại ở đây.
-> Đọc trước: `luat-chung-3-module.md`. Xong việc nào đánh ✅ ở `tien-do-3-module.md` ngay việc đó.
+> Đọc trước: `luat-chung-3-module.md`. Xong việc nào báo điều phối đánh ✅ ở `tien-do-3-module.md` ngay việc đó.
 
 **Mục tiêu:** màn Sản phẩm chạy bằng dữ liệu giả, khớp việc 1, 2, 3, 4, 7, 8, 9 của plan module; chủ shop chốt rồi mới nối API.
 
@@ -109,26 +109,26 @@ export interface MoveLine { id: string; at: string; warehouseId: string; warehou
 
 - [ ] **Bước 1:** `buildTree(rows: readonly CategoryRow[]): TreeRow[]` và `parentChoices(rows, id)` (bỏ chính nó và mọi con cháu). Test: ba cấp, xếp theo Thứ tự rồi tên, không chọn được con cháu làm cha.
 - [ ] **Bước 2:** dựng bảng cây, form, nút thêm nhanh ở form sản phẩm. Lỗi `category_in_use` → câu có số sản phẩm, số danh mục con.
-- [ ] **Bước 3:** kiểm, commit, đánh ✅.
+- [ ] **Bước 3:** kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 9. Thuộc tính
 
 **Tệp:** tạo `AttributeList.tsx`, `AttributeForm.tsx`, `AttributeValues.tsx`, `console/qa/fakeThuocTinh.ts`; sửa `route.tsx` (`/san-pham/thuoc-tinh`).
 
 - [ ] **Bước 1:** dựng danh sách, popup giá trị (88 màu: có ô lọc), sửa tên ngay tại dòng, xóa có hỏi lại. Sửa tên giá trị đang dùng → câu "Đổi tên ở N sản phẩm đang dùng". Đang dùng thì chặn xóa kèm số. Màu sắc, Size: không có mục Xóa.
-- [ ] **Bước 2:** kiểm, commit, đánh ✅.
+- [ ] **Bước 2:** kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 7. Xóa sản phẩm, Đã xóa
 
 **Tệp:** tạo `DeleteProduct.tsx`, `DeletedProducts.tsx`. API đã có đủ (`deleteProduct`, `restoreProduct`, `listDeletedProducts`).
 
-- [ ] Dựng hộp hỏi lại (ảnh, tên, số còn tồn), tab Đã xóa, Khôi phục. Kiểm: còn tồn; vừa bị người khác sửa; quá 30 ngày. Commit, đánh ✅.
+- [ ] Dựng hộp hỏi lại (ảnh, tên, số còn tồn), tab Đã xóa, Khôi phục. Kiểm: còn tồn; vừa bị người khác sửa; quá 30 ngày. Commit, báo điều phối đánh ✅.
 
 ### Việc 4. Menu Sản phẩm
 
 **Tệp:** `console/src/app/menu.ts`, `menu.test.ts`, `route.tsx`.
 
-- [ ] `LOCKED.products`: Thương hiệu, Nhà cung cấp, Lô sản phẩm, Thời gian lưu kho, Tồn kho, In mã vạch. Màn con: Danh sách sản phẩm, Danh mục, Thuộc tính. `/san-pham/:id` mở danh sách kèm popup. Kiểm, commit, đánh ✅.
+- [ ] `LOCKED.products`: Thương hiệu, Nhà cung cấp, Lô sản phẩm, Thời gian lưu kho, Tồn kho, In mã vạch. Màn con: Danh sách sản phẩm, Danh mục, Thuộc tính. `/san-pham/:id` mở danh sách kèm popup. Kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 5. Tự kiểm trọn luồng
 
@@ -138,4 +138,4 @@ export interface MoveLine { id: string; at: string; warehouseId: string; warehou
 
 - [ ] **Bước 1:** thay từng hàm của `pendingApi.ts` bằng client sinh; tệp trống thì xóa. Tab XNK giữ dữ liệu giả tới khi KHO-4 gộp.
 - [ ] **Bước 2:** kiểm hai tài khoản: chủ shop, nhân viên bán hàng. Mở tab Network: nhân viên bán hàng không nhận được `costPrice`, `avgCost`.
-- [ ] **Bước 3:** `npx tsc --noEmit -p .`, eslint, `npx vitest run src/screens/products src/app qa`; chạy lại 3 luồng. Commit, pull request, CI xanh → đánh ✅.
+- [ ] **Bước 3:** `npx tsc --noEmit -p .`, eslint, `npx vitest run src/screens/products src/app qa`; chạy lại 3 luồng. Commit, pull request, CI xanh → báo điều phối đánh ✅.

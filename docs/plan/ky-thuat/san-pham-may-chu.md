@@ -1,7 +1,7 @@
 # Sản phẩm, phần máy chủ (việc 6): plan kỹ thuật
 
 > **Cho phiên code:** mỗi mục "PR" là một nhánh và một pull request. Làm lần lượt, bước nào xong đánh dấu `- [x]`.
-> Dùng superpowers:executing-plans hoặc superpowers:subagent-driven-development.
+> Model làm và model soát của từng PR: `luat-chung-3-module.md`, mục "Điều phối và chia model".
 > Đọc trước: `luat-chung-3-module.md` (luật của mọi PR, cách đánh ✅ Đã pass). Tiến độ ghi ở `tien-do-3-module.md`.
 
 **Mục tiêu:** máy chủ có đủ API để màn Sản phẩm bỏ được `console/src/screens/products/pendingApi.ts`.
@@ -42,7 +42,7 @@ Tính Giá vốn bình quân nằm ở `kho-hang-may-chu.md`, PR KHO-2.
 |---|---|---|---|
 | Mới (mặc định) | `draft` | Được | Không |
 | Đang bán | `active` | Được | Được |
-| Hết hàng | `out_of_stock` (mới) | Được, còn chặn tồn như thường | Trang vẫn xem được, không mua được |
+| Hết hàng | `out_of_stock` (mới) | Không, như Nhanh | Trang vẫn xem được, không mua được |
 | Ngừng bán | `discontinued` | Không | Như hiện nay |
 
 Giữ `draft` vì đổi tên giá trị là thay đổi phá vỡ hợp đồng, còn chữ nhân viên thấy do màn quyết định.
@@ -59,26 +59,28 @@ const StatusOutOfStock ProductStatus = "out_of_stock"
 
 type Audience int // kênh hỏi "bán được không"
 const (
-	ForStaff Audience = iota // sellable: mọi trạng thái trừ discontinued
+	ForStaff Audience = iota // sellable: draft, active
 	ForWeb                   // web_sellable: chỉ active
 )
 func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUID, who Audience) (SaleVariant, error)
 func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID, who Audience) (map[uuid.UUID]SaleVariant, error)
 ```
 
-**Migration:** thay CHECK `products_status_check` (thêm `out_of_stock`); `CREATE OR REPLACE VIEW catalog.variants_v`: `sellable` = `p.status <> 'discontinued' AND v.status = 'active' AND p.deleted_at IS NULL`, nối cuối cột `web_sellable` = biểu thức `sellable` cũ; `CREATE OR REPLACE FUNCTION catalog.search_variants` (thân 0129) dùng biểu thức `sellable` mới; view `inventory.opening_status_v` thêm `out_of_stock` vào danh sách trạng thái.
+**Đã thử trên Nhanh 24/12** (`docs/luong-nhanh/san-pham.md`): sản phẩm "Hết hàng" không tìm được ở form thêm đơn và phiếu nhập kho, giống "Ngừng bán"; vẫn hiện ở danh sách sản phẩm mặc định.
+
+**Migration:** thay CHECK `products_status_check` (thêm `out_of_stock`); `CREATE OR REPLACE VIEW catalog.variants_v`: `sellable` = `p.status IN ('draft', 'active') AND v.status = 'active' AND p.deleted_at IS NULL`, nối cuối cột `web_sellable` = biểu thức `sellable` cũ; `CREATE OR REPLACE FUNCTION catalog.search_variants` (thân 0129) dùng biểu thức `sellable` mới; view `inventory.opening_status_v` thêm `out_of_stock` vào danh sách trạng thái.
 
 - [ ] **Bước 1: test thất bại.**
   - `TestProductStatuses`: tạo không truyền trạng thái → `draft`; sửa sang `out_of_stock` được; `"abc"` → `ErrInvalidInput`.
-  - `TestVariantForSale_ByAudience` (bảng): `draft` staff được, web `ErrNotForSale`; `active` cả hai được; `out_of_stock` staff được, web `ErrNotForSale`; `discontinued` cả hai `ErrNotForSale`; biến thể ngừng bán cả hai `ErrNotForSale`; sản phẩm đã xóa cả hai `ErrNotForSale`.
+  - `TestVariantForSale_ByAudience` (bảng): `draft` staff được, web `ErrNotForSale`; `active` cả hai được; `out_of_stock` cả hai `ErrNotForSale`; `discontinued` cả hai `ErrNotForSale`; biến thể ngừng bán cả hai `ErrNotForSale`; sản phẩm đã xóa cả hai `ErrNotForSale`.
   - `TestCreate_DraftProductSellable`: nhân viên lên đơn sản phẩm Mới còn 3 cái, mua 1 → đơn tạo được, có thể bán còn 2.
   - `TestWebSellable_DraftStaysHidden`: sản phẩm Mới còn hàng không có trong danh sách web, không có ở "còn hàng", báo giá web từ chối, không vào banner, bộ phối, chiến dịch.
   - `TestWebProduct_OutOfStockStatus`: API web trả trạng thái `active` với mọi biến thể `sellable=false`, để website không gặp giá trị lạ.
-  - `TestProducts`: thêm ca lọc `out_of_stock`; ca không truyền `status` thì không có sản phẩm Ngừng bán.
+  - `TestProducts`: thêm ca lọc `out_of_stock`; ca không truyền `status` thì không có sản phẩm Ngừng bán, vẫn có sản phẩm Hết hàng.
 - [ ] **Bước 2:** `go vet ./internal/modules/catalog ./internal/modules/order ./internal/queries/...` sạch.
 - [ ] **Bước 3: sửa mã.** Nơi truyền `ForWeb`: `webquote.go`, `flashbuy.go`, `flash.go`, và `create_m2.go` khi `p.web != nil` (thêm tham số `who Audience` vào `saleLines` và `missingVariant`); còn lại `ForStaff`. Câu SQL của `webcatalog`, `content`, `web_campaigns` đổi `sellable` thành `web_sellable`. `queries/ord/fallback.sql` **giữ** `sellable`: đó là mẫu đơn dự phòng cho nhân viên, phải có cả hàng Mới. `ProductCountsResult` thêm `OutOfStock int`. `missingImageCond` và điều kiện sắp hết, hết hàng: `status <> 'discontinued'`. Mẫu Excel: nhãn "Mới", "Hết hàng"; vẫn nhận nhãn cũ "Đang nhập".
 - [ ] **Bước 4:** tìm nơi sót: `grep -rnE "sellable|['\"]draft['\"]|status = 'active'|StatusDraft|Đang nhập" queries internal --include="*.sql" --include="*.go"` (bỏ `store/`, `gen/`); mỗi dòng còn lại phải giải thích được trong mô tả pull request.
-- [ ] **Bước 5:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → đánh ✅ ở `tien-do-3-module.md`.
+- [ ] **Bước 5:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → báo điều phối đánh ✅ ở `tien-do-3-module.md`.
 
 ## PR SP-2. Quyền xem giá nhập, giá vốn
 
@@ -110,7 +112,7 @@ ADR-46 nhóm 11: chèn `inventory.variant_costs` ngay **trước** `inventory.st
   - `roles_test.go`: đúng ba vai trò mẫu có quyền mới; vai trò nào có `audit.read` thì cũng có `catalog.cost.read`, vì nhật ký sửa sản phẩm ghi cả giá nhập cũ và mới (giữ để tra ai đổi giá).
 - [ ] **Bước 2:** `go vet ./internal/modules/identity ./internal/httpapi`.
 - [ ] **Bước 3: sửa.** `variantOut(v catalog.Variant, c costView)` với `type costView struct { Allowed bool; Avg map[uuid.UUID]int64 }`: tham số bắt buộc để chỗ gọi nào quên thì không biên dịch được. `Avg` lấy một lần cho cả sản phẩm bằng `inventory.AverageCosts(ctx, tx, variantIDs) (map[uuid.UUID]int64, error)`, handler gọi rồi truyền vào; `catalog` không gọi `inventory`.
-- [ ] **Bước 4:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → đánh ✅.
+- [ ] **Bước 4:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → báo điều phối đánh ✅.
 
 ## PR SP-3. Danh sách kèm từng màu, size và tồn
 
@@ -150,7 +152,7 @@ type StockScope struct{ AllWarehouses bool; WarehouseIDs []uuid.UUID; Hidden boo
 - [ ] **Bước 2:** `go vet ./internal/queries ./internal/httpapi`.
 - [ ] **Bước 3: sửa.** Hai câu SQL cho một trang (cha, rồi con của đúng các cha đó), không gọi theo từng sản phẩm.
 - [ ] **Bước 4: đo.** Test với 3.000 sản phẩm × 12 biến thể: một trang 50 dòng dưới 300 ms trên CI. Ghi số đo vào mô tả pull request. Chậm hơn thì thêm chỉ mục trước khi gộp.
-- [ ] **Bước 5:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → đánh ✅.
+- [ ] **Bước 5:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → báo điều phối đánh ✅.
 
 ## PR SP-4. Sửa, xóa thuộc tính và giá trị
 
@@ -190,7 +192,7 @@ var ErrAttributeProtected = errors.New("thuộc tính màu, size không xóa đ�
   - `TestCatalogAPI_AttributeEdit`: 403 khi thiếu quyền; hai mã lỗi mới có trong `errors_snapshot_test.go`.
 - [ ] **Bước 2:** `go vet ./internal/modules/catalog ./internal/httpapi`.
 - [ ] **Bước 3: sửa mã.** So trùng bằng `textnorm.Fold`; `AddAttributeValue` dùng cùng phép so.
-- [ ] **Bước 4:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → đánh ✅.
+- [ ] **Bước 4:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → báo điều phối đánh ✅.
 
 ## PR SP-5. Số sản phẩm theo danh mục
 
@@ -204,4 +206,4 @@ type CategoryInUseError struct{ Products, Children int } // Is ErrCategoryInUse 
 ```
 
 - [ ] **Bước 1: test thất bại.** `TestCategory_ProductCount`: cha 2, con 3, một sản phẩm đã xóa → 2 và 3. `TestCategory_Archive`: thêm ca còn 1 sản phẩm Mới → `CategoryInUseError{Products: 1}`; còn 2 danh mục con → `Children: 2`. `TestCatalogAPI_Classification`: thân 409 có hai số.
-- [ ] **Bước 2:** vet, sửa, `make gen`, `go build ./...`, reviewer ĐẠT, commit, pull request, CI xanh → đánh ✅.
+- [ ] **Bước 2:** vet, sửa, `make gen`, `go build ./...`, reviewer ĐẠT, commit, pull request, CI xanh → báo điều phối đánh ✅.
