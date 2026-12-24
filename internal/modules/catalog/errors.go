@@ -46,6 +46,10 @@ var (
 	ErrCategoryInUse = errors.New("catalog: danh mục đang được dùng")
 	// ErrAlreadyExists: trùng slug hay tên cùng cha của danh mục, mã thuộc tính, giá trị trong một thuộc tính, mã nhãn.
 	ErrAlreadyExists = errors.New("catalog: đã có mục cùng tên hoặc cùng mã")
+	// ErrAttributeInUse: thuộc tính hay giá trị còn mẫu chưa xóa đang dùng (AttributeInUseError mang số mẫu).
+	ErrAttributeInUse = errors.New("catalog: thuộc tính đang được dùng")
+	// ErrAttributeProtected: thuộc tính màu, size (gắn với biến thể) và thuộc tính bắt buộc để lên kệ không xóa được.
+	ErrAttributeProtected = errors.New("catalog: thuộc tính này không xóa được")
 	// ErrFileNotReady: tệp gắn vào mẫu chưa xử lý xong, bị từ chối hay không phải ảnh sản phẩm (Task M1-44); tệp nhập
 	// Excel không phải mục đích catalog_import hay chưa tải lên xong (Task M1-47).
 	ErrFileNotReady = errors.New("catalog: tệp chưa sẵn sàng hoặc không phải ảnh sản phẩm")

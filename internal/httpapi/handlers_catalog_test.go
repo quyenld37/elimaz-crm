@@ -360,3 +360,67 @@ func (e *catalogAPIEnv) checkReadClassification(pid, categoryID, valueID string,
 	expect(t, "mẫu không có", e.do(http.MethodGet, "/api/v1/catalog/products/"+uuid.NewString()+"/classification", catalogViewer, "", ""),
 		http.StatusNotFound, "not_found")
 }
+
+// TestCatalogAPI_AttributeEdit (SP-4): sửa, xóa thuộc tính và giá trị; thiếu quyền → 403; attribute_in_use kèm số mẫu.
+func TestCatalogAPI_AttributeEdit(t *testing.T) {
+	t.Parallel()
+	e := newCatalogAPIEnv(t)
+	p := e.createDam01()
+	create := func(path, key, body string) string {
+		t.Helper()
+		rec := e.do(http.MethodPost, path, catalogManager, key, body)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("POST %s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		return decodeJSON(t, rec)["id"].(string) //nolint:forcetypeassert // test
+	}
+	color := "/api/v1/catalog/attributes/" + create("/api/v1/catalog/attributes", "a1", `{"code":"color","name":"Màu"}`)
+	red := "/api/v1/catalog/attribute-values/" + create(color+"/values", "v1", `{"value":"Đỏ"}`)
+	other := "/api/v1/catalog/attributes/" + create("/api/v1/catalog/attributes", "a2", `{"code":"chat-lieu","name":"Chất liệu"}`)
+	silk := "/api/v1/catalog/attribute-values/" + create(other+"/values", "v2", `{"value":"Lụa"}`)
+
+	for i, c := range []struct{ method, path, body string }{
+		{http.MethodPatch, color, `{"version":1,"name":"x"}`},
+		{http.MethodPost, other + "/delete", `{"version":1}`},
+		{http.MethodPatch, red, `{"version":1,"value":"x"}`},
+		{http.MethodPost, silk + "/delete", `{"version":1}`},
+	} {
+		expect(t, "Xem không sửa được "+c.path, e.do(c.method, c.path, catalogViewer, "f"+strconv.Itoa(i), c.body),
+			http.StatusForbidden, "forbidden")
+	}
+
+	upd := e.do(http.MethodPatch, red, catalogManager, "u1", `{"version":1,"value":"Đỏ mận"}`)
+	if upd.Code != http.StatusOK {
+		t.Fatalf("updateAttributeValue: %d %s", upd.Code, upd.Body.String())
+	}
+	if v := decodeJSON(t, upd); v["value"] != "Đỏ mận" || v["version"] != float64(2) || v["productCount"] != float64(1) {
+		t.Errorf("giá trị sau khi sửa: %v", v)
+	}
+	got := e.do(http.MethodGet, "/api/v1/catalog/products/"+p["id"].(string), catalogViewer, "", "") //nolint:forcetypeassert // test
+	if !strings.Contains(got.Body.String(), `"color":"Đỏ mận"`) {
+		t.Errorf("biến thể chưa đổi màu: %s", got.Body.String())
+	}
+	inUse := e.do(http.MethodPost, red+"/delete", catalogManager, "d1", `{"version":2}`)
+	if b := decodeJSON(t, inUse); inUse.Code != http.StatusConflict || b["error"] != "attribute_in_use" ||
+		b["products"] != float64(1) {
+		t.Errorf("màu đang dùng: %d %v (mong 409 attribute_in_use, products 1)", inUse.Code, b)
+	}
+	expect(t, "xóa thuộc tính màu", e.do(http.MethodPost, color+"/delete", catalogManager, "d2", `{"version":1}`),
+		http.StatusConflict, "attribute_protected")
+	expect(t, "version cũ", e.do(http.MethodPatch, other, catalogManager, "u2", `{"version":9,"name":"Vải"}`),
+		http.StatusConflict, "version_conflict")
+	attr := e.do(http.MethodPatch, other, catalogManager, "u3", `{"version":1,"name":"Vải","position":2}`)
+	if attr.Code != http.StatusOK {
+		t.Fatalf("updateAttribute: %d %s", attr.Code, attr.Body.String())
+	}
+	if a := decodeJSON(t, attr); a["name"] != "Vải" || a["version"] != float64(2) || a["productCount"] != float64(0) {
+		t.Errorf("thuộc tính sau khi sửa: %v", a)
+	}
+	for _, c := range []struct{ path, key, body string }{
+		{silk + "/delete", "d3", `{"version":1}`}, {other + "/delete", "d4", `{"version":2}`},
+	} {
+		if rec := e.do(http.MethodPost, c.path, catalogManager, c.key, c.body); rec.Code != http.StatusNoContent {
+			t.Errorf("POST %s: %d %s", c.path, rec.Code, rec.Body.String())
+		}
+	}
+}

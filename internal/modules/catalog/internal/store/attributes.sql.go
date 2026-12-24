@@ -11,6 +11,89 @@ import (
 	"github.com/google/uuid"
 )
 
+const countAttributeUsage = `-- name: CountAttributeUsage :many
+WITH used AS (
+    SELECT av.attribute_id, av.id AS value_id, p.id AS product_id
+    FROM catalog.attribute_values AS av
+    JOIN catalog.product_attribute_values AS pav ON pav.attribute_value_id = av.id
+    JOIN catalog.products AS p ON p.id = pav.product_id
+    WHERE p.deleted_at IS NULL
+    UNION ALL
+    SELECT av.attribute_id, av.id, p.id
+    FROM catalog.attributes AS a
+    JOIN catalog.attribute_values AS av ON av.attribute_id = a.id
+    JOIN catalog.variants AS v ON v.color = av.value
+    JOIN catalog.products AS p ON p.id = v.product_id
+    WHERE a.code = 'color' AND p.deleted_at IS NULL
+    UNION ALL
+    SELECT av.attribute_id, av.id, p.id
+    FROM catalog.attributes AS a
+    JOIN catalog.attribute_values AS av ON av.attribute_id = a.id
+    JOIN catalog.variants AS v ON v.size = av.value
+    JOIN catalog.products AS p ON p.id = v.product_id
+    WHERE a.code = 'size' AND p.deleted_at IS NULL
+)
+SELECT u.attribute_id AS id, count(DISTINCT u.product_id)::int AS products FROM used AS u GROUP BY u.attribute_id
+UNION ALL
+SELECT u.value_id, count(DISTINCT u.product_id)::int FROM used AS u GROUP BY u.value_id
+`
+
+type CountAttributeUsageRow struct {
+	ID       uuid.UUID
+	Products int32
+}
+
+// Số mẫu chưa xóa dùng mỗi thuộc tính và mỗi giá trị (id là mã thuộc tính hoặc mã giá trị). Màu, size còn lưu bằng chữ
+// ở biến thể. Một mẫu khớp nhiều chỗ tính một lần.
+func (q *Queries) CountAttributeUsage(ctx context.Context) ([]CountAttributeUsageRow, error) {
+	rows, err := q.db.Query(ctx, countAttributeUsage)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAttributeUsageRow{}
+	for rows.Next() {
+		var i CountAttributeUsageRow
+		if err := rows.Scan(&i.ID, &i.Products); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteAttribute = `-- name: DeleteAttribute :exec
+DELETE FROM catalog.attributes WHERE id = $1
+`
+
+func (q *Queries) DeleteAttribute(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAttribute, id)
+	return err
+}
+
+const deleteAttributeValuesByID = `-- name: DeleteAttributeValuesByID :exec
+DELETE FROM catalog.attribute_values WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteAttributeValuesByID(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAttributeValuesByID, ids)
+	return err
+}
+
+const deleteDeletedProductValueLinks = `-- name: DeleteDeletedProductValueLinks :exec
+DELETE FROM catalog.product_attribute_values AS pav
+USING catalog.products AS p
+WHERE p.id = pav.product_id AND p.deleted_at IS NOT NULL AND pav.attribute_value_id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteDeletedProductValueLinks(ctx context.Context, valueIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDeletedProductValueLinks, valueIds)
+	return err
+}
+
 const deleteProductAttributeValues = `-- name: DeleteProductAttributeValues :exec
 DELETE FROM catalog.product_attribute_values WHERE product_id = $1
 `
@@ -20,11 +103,22 @@ func (q *Queries) DeleteProductAttributeValues(ctx context.Context, productID uu
 	return err
 }
 
+const getAttributeValueAttributeID = `-- name: GetAttributeValueAttributeID :one
+SELECT attribute_id FROM catalog.attribute_values WHERE id = $1
+`
+
+func (q *Queries) GetAttributeValueAttributeID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getAttributeValueAttributeID, id)
+	var attribute_id uuid.UUID
+	err := row.Scan(&attribute_id)
+	return attribute_id, err
+}
+
 const insertAttribute = `-- name: InsertAttribute :one
 
 INSERT INTO catalog.attributes (tenant_id, code, name, position)
 VALUES ($1, $2, $3, $4)
-RETURNING id, code, name, position
+RETURNING id, code, name, position, version
 `
 
 type InsertAttributeParams struct {
@@ -39,6 +133,7 @@ type InsertAttributeRow struct {
 	Code     string
 	Name     string
 	Position int32
+	Version  int64
 }
 
 // Thuộc tính và giá trị (kế hoạch M1, Task M1-34). Chạy trong tenancy.WithTenant; dùng chung cả cửa hàng.
@@ -55,6 +150,7 @@ func (q *Queries) InsertAttribute(ctx context.Context, arg InsertAttributeParams
 		&i.Code,
 		&i.Name,
 		&i.Position,
+		&i.Version,
 	)
 	return i, err
 }
@@ -62,7 +158,7 @@ func (q *Queries) InsertAttribute(ctx context.Context, arg InsertAttributeParams
 const insertAttributeValue = `-- name: InsertAttributeValue :one
 INSERT INTO catalog.attribute_values (tenant_id, attribute_id, value, position)
 VALUES ($1, $2, $3, $4)
-RETURNING id, attribute_id, value, position
+RETURNING id, attribute_id, value, position, version
 `
 
 type InsertAttributeValueParams struct {
@@ -77,6 +173,7 @@ type InsertAttributeValueRow struct {
 	AttributeID uuid.UUID
 	Value       string
 	Position    int32
+	Version     int64
 }
 
 func (q *Queries) InsertAttributeValue(ctx context.Context, arg InsertAttributeValueParams) (InsertAttributeValueRow, error) {
@@ -92,6 +189,7 @@ func (q *Queries) InsertAttributeValue(ctx context.Context, arg InsertAttributeV
 		&i.AttributeID,
 		&i.Value,
 		&i.Position,
+		&i.Version,
 	)
 	return i, err
 }
@@ -113,7 +211,7 @@ func (q *Queries) InsertProductAttributeValues(ctx context.Context, arg InsertPr
 }
 
 const listAttributeValues = `-- name: ListAttributeValues :many
-SELECT id, attribute_id, value, position FROM catalog.attribute_values ORDER BY attribute_id, position, value, id
+SELECT id, attribute_id, value, position, version FROM catalog.attribute_values ORDER BY attribute_id, position, value, id
 `
 
 type ListAttributeValuesRow struct {
@@ -121,6 +219,7 @@ type ListAttributeValuesRow struct {
 	AttributeID uuid.UUID
 	Value       string
 	Position    int32
+	Version     int64
 }
 
 func (q *Queries) ListAttributeValues(ctx context.Context) ([]ListAttributeValuesRow, error) {
@@ -137,6 +236,7 @@ func (q *Queries) ListAttributeValues(ctx context.Context) ([]ListAttributeValue
 			&i.AttributeID,
 			&i.Value,
 			&i.Position,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -149,7 +249,7 @@ func (q *Queries) ListAttributeValues(ctx context.Context) ([]ListAttributeValue
 }
 
 const listAttributes = `-- name: ListAttributes :many
-SELECT id, code, name, position FROM catalog.attributes ORDER BY position, code, id
+SELECT id, code, name, position, version FROM catalog.attributes ORDER BY position, code, id
 `
 
 type ListAttributesRow struct {
@@ -157,6 +257,7 @@ type ListAttributesRow struct {
 	Code     string
 	Name     string
 	Position int32
+	Version  int64
 }
 
 func (q *Queries) ListAttributes(ctx context.Context) ([]ListAttributesRow, error) {
@@ -173,6 +274,7 @@ func (q *Queries) ListAttributes(ctx context.Context) ([]ListAttributesRow, erro
 			&i.Code,
 			&i.Name,
 			&i.Position,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -207,4 +309,388 @@ func (q *Queries) ListProductAttributeValueIDs(ctx context.Context, productID uu
 		return nil, err
 	}
 	return items, nil
+}
+
+const listValuesOfAttribute = `-- name: ListValuesOfAttribute :many
+SELECT id, value FROM catalog.attribute_values WHERE attribute_id = $1 ORDER BY id
+`
+
+type ListValuesOfAttributeRow struct {
+	ID    uuid.UUID
+	Value string
+}
+
+func (q *Queries) ListValuesOfAttribute(ctx context.Context, attributeID uuid.UUID) ([]ListValuesOfAttributeRow, error) {
+	rows, err := q.db.Query(ctx, listValuesOfAttribute, attributeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListValuesOfAttributeRow{}
+	for rows.Next() {
+		var i ListValuesOfAttributeRow
+		if err := rows.Scan(&i.ID, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAttribute = `-- name: LockAttribute :one
+
+SELECT id, code, name, position, version, required_for_shelf FROM catalog.attributes WHERE id = $1 FOR NO KEY UPDATE
+`
+
+type LockAttributeRow struct {
+	ID               uuid.UUID
+	Code             string
+	Name             string
+	Position         int32
+	Version          int64
+	RequiredForShelf bool
+}
+
+// Sửa, xóa thuộc tính và giá trị (SP-4). Khóa theo ADR-46 nhóm 4. Dòng thuộc tính, giá trị khóa FOR NO KEY UPDATE để
+// không chặn khóa ngoại (FOR KEY SHARE) của SetClassification đang giữ dòng mẫu; chỉ nâng lên FOR UPDATE sau khi đã
+// khóa xong các mẫu.
+func (q *Queries) LockAttribute(ctx context.Context, id uuid.UUID) (LockAttributeRow, error) {
+	row := q.db.QueryRow(ctx, lockAttribute, id)
+	var i LockAttributeRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Position,
+		&i.Version,
+		&i.RequiredForShelf,
+	)
+	return i, err
+}
+
+const lockAttributeForDelete = `-- name: LockAttributeForDelete :one
+SELECT id FROM catalog.attributes WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockAttributeForDelete(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAttributeForDelete, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockAttributeValue = `-- name: LockAttributeValue :one
+SELECT id, attribute_id, value, position, version FROM catalog.attribute_values WHERE id = $1 FOR NO KEY UPDATE
+`
+
+type LockAttributeValueRow struct {
+	ID          uuid.UUID
+	AttributeID uuid.UUID
+	Value       string
+	Position    int32
+	Version     int64
+}
+
+func (q *Queries) LockAttributeValue(ctx context.Context, id uuid.UUID) (LockAttributeValueRow, error) {
+	row := q.db.QueryRow(ctx, lockAttributeValue, id)
+	var i LockAttributeValueRow
+	err := row.Scan(
+		&i.ID,
+		&i.AttributeID,
+		&i.Value,
+		&i.Position,
+		&i.Version,
+	)
+	return i, err
+}
+
+const lockAttributeValuesForDelete = `-- name: LockAttributeValuesForDelete :many
+SELECT id FROM catalog.attribute_values WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockAttributeValuesForDelete(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockAttributeValuesForDelete, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDeletedProductsByValues = `-- name: LockDeletedProductsByValues :many
+SELECT p.id
+FROM catalog.products AS p
+WHERE p.deleted_at IS NOT NULL AND EXISTS (
+    SELECT 1 FROM catalog.product_attribute_values AS pav
+    WHERE pav.product_id = p.id AND pav.attribute_value_id = ANY($1::uuid[]))
+ORDER BY p.id
+FOR UPDATE OF p
+`
+
+// Mẫu đã xóa còn dòng nối tới các giá trị: khóa để không ai khôi phục giữa lúc đếm và lúc xóa.
+func (q *Queries) LockDeletedProductsByValues(ctx context.Context, valueIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockDeletedProductsByValues, valueIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockImagesByColor = `-- name: LockImagesByColor :many
+SELECT id FROM catalog.product_images
+WHERE product_id = ANY($1::uuid[]) AND color = $2::text
+ORDER BY id
+FOR UPDATE
+`
+
+type LockImagesByColorParams struct {
+	ProductIds []uuid.UUID
+	Color      string
+}
+
+func (q *Queries) LockImagesByColor(ctx context.Context, arg LockImagesByColorParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockImagesByColor, arg.ProductIds, arg.Color)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockProductsByOptionName = `-- name: LockProductsByOptionName :many
+SELECT p.id, p.seller_id, p.version
+FROM catalog.products AS p
+WHERE EXISTS (
+        SELECT 1 FROM catalog.variants AS v
+        WHERE v.product_id = p.id
+          AND (($1::text = 'color' AND v.color = $2::text) OR ($1::text = 'size' AND v.size = $2::text)))
+   OR ($1::text = 'color' AND EXISTS (
+        SELECT 1 FROM catalog.product_images AS i WHERE i.product_id = p.id AND i.color = $2::text))
+ORDER BY p.id
+FOR UPDATE OF p
+`
+
+type LockProductsByOptionNameParams struct {
+	Code string
+	Name string
+}
+
+type LockProductsByOptionNameRow struct {
+	ID       uuid.UUID
+	SellerID uuid.UUID
+	Version  int64
+}
+
+// Mẫu (cả đã xóa, còn khôi phục được) có biến thể hay ảnh mang đúng tên màu, size name; code là 'color' hoặc 'size'.
+func (q *Queries) LockProductsByOptionName(ctx context.Context, arg LockProductsByOptionNameParams) ([]LockProductsByOptionNameRow, error) {
+	rows, err := q.db.Query(ctx, lockProductsByOptionName, arg.Code, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockProductsByOptionNameRow{}
+	for rows.Next() {
+		var i LockProductsByOptionNameRow
+		if err := rows.Scan(&i.ID, &i.SellerID, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockValuesOfAttribute = `-- name: LockValuesOfAttribute :many
+SELECT id FROM catalog.attribute_values WHERE attribute_id = $1 ORDER BY id FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockValuesOfAttribute(ctx context.Context, attributeID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockValuesOfAttribute, attributeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockVariantsByOptionName = `-- name: LockVariantsByOptionName :many
+SELECT id FROM catalog.variants
+WHERE product_id = ANY($1::uuid[])
+  AND (($2::text = 'color' AND color = $3::text) OR ($2::text = 'size' AND size = $3::text))
+ORDER BY id
+FOR UPDATE
+`
+
+type LockVariantsByOptionNameParams struct {
+	ProductIds []uuid.UUID
+	Code       string
+	Name       string
+}
+
+func (q *Queries) LockVariantsByOptionName(ctx context.Context, arg LockVariantsByOptionNameParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockVariantsByOptionName, arg.ProductIds, arg.Code, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const renameImageColor = `-- name: RenameImageColor :exec
+UPDATE catalog.product_images SET color = $1::text
+WHERE product_id = ANY($2::uuid[]) AND color = $3::text
+`
+
+type RenameImageColorParams struct {
+	NewName    string
+	ProductIds []uuid.UUID
+	OldName    string
+}
+
+func (q *Queries) RenameImageColor(ctx context.Context, arg RenameImageColorParams) error {
+	_, err := q.db.Exec(ctx, renameImageColor, arg.NewName, arg.ProductIds, arg.OldName)
+	return err
+}
+
+const renameVariantColor = `-- name: RenameVariantColor :exec
+UPDATE catalog.variants SET color = $1, version = version + 1, updated_at = now()
+WHERE product_id = ANY($2::uuid[]) AND color = $3
+`
+
+type RenameVariantColorParams struct {
+	NewName    string
+	ProductIds []uuid.UUID
+	OldName    string
+}
+
+func (q *Queries) RenameVariantColor(ctx context.Context, arg RenameVariantColorParams) error {
+	_, err := q.db.Exec(ctx, renameVariantColor, arg.NewName, arg.ProductIds, arg.OldName)
+	return err
+}
+
+const renameVariantSize = `-- name: RenameVariantSize :exec
+UPDATE catalog.variants SET size = $1, version = version + 1, updated_at = now()
+WHERE product_id = ANY($2::uuid[]) AND size = $3
+`
+
+type RenameVariantSizeParams struct {
+	NewName    string
+	ProductIds []uuid.UUID
+	OldName    string
+}
+
+func (q *Queries) RenameVariantSize(ctx context.Context, arg RenameVariantSizeParams) error {
+	_, err := q.db.Exec(ctx, renameVariantSize, arg.NewName, arg.ProductIds, arg.OldName)
+	return err
+}
+
+const updateAttribute = `-- name: UpdateAttribute :one
+UPDATE catalog.attributes SET name = $1, position = $2, version = version + 1
+WHERE id = $3 AND version = $4
+RETURNING version
+`
+
+type UpdateAttributeParams struct {
+	Name     string
+	Position int32
+	ID       uuid.UUID
+	Version  int64
+}
+
+func (q *Queries) UpdateAttribute(ctx context.Context, arg UpdateAttributeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, updateAttribute,
+		arg.Name,
+		arg.Position,
+		arg.ID,
+		arg.Version,
+	)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
+}
+
+const updateAttributeValue = `-- name: UpdateAttributeValue :one
+UPDATE catalog.attribute_values SET value = $1, position = $2, version = version + 1
+WHERE id = $3 AND version = $4
+RETURNING version
+`
+
+type UpdateAttributeValueParams struct {
+	Value    string
+	Position int32
+	ID       uuid.UUID
+	Version  int64
+}
+
+func (q *Queries) UpdateAttributeValue(ctx context.Context, arg UpdateAttributeValueParams) (int64, error) {
+	row := q.db.QueryRow(ctx, updateAttributeValue,
+		arg.Value,
+		arg.Position,
+		arg.ID,
+		arg.Version,
+	)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
 }

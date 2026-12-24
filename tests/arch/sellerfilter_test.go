@@ -31,6 +31,13 @@ var (
 // sellerExempt: câu được miễn, khóa "<tệp>#<tên câu hoặc hàm>", giá trị là lý do. Mỗi dòng phải còn được dùng.
 func sellerExempt() map[string]string {
 	return map[string]string{
+		"queries/catalog/attributes.sql#CountAttributeUsage":            "thuộc tính dùng chung cả shop (spec 05): đếm mẫu dùng trên mẫu của mọi người bán",
+		"queries/catalog/attributes.sql#LockProductsByOptionName":       "thuộc tính dùng chung cả shop (spec 05): đổi tên màu, size trên mẫu của mọi người bán",
+		"queries/catalog/attributes.sql#LockVariantsByOptionName":       "thuộc tính dùng chung cả shop (spec 05): đổi tên màu, size trên mẫu của mọi người bán",
+		"queries/catalog/attributes.sql#RenameVariantColor":             "thuộc tính dùng chung cả shop (spec 05): đổi tên màu trên mẫu của mọi người bán",
+		"queries/catalog/attributes.sql#RenameVariantSize":              "thuộc tính dùng chung cả shop (spec 05): đổi tên size trên mẫu của mọi người bán",
+		"queries/catalog/attributes.sql#LockDeletedProductsByValues":    "thuộc tính dùng chung cả shop (spec 05): xóa giá trị trên mẫu của mọi người bán",
+		"queries/catalog/attributes.sql#DeleteDeletedProductValueLinks": "thuộc tính dùng chung cả shop (spec 05): xóa giá trị trên mẫu của mọi người bán",
 		"queries/catalog/categories.sql#CategoryInUse": "danh mục dùng chung cả shop (spec 05: không có seller_id): " +
 			"đếm mẫu của mọi người bán còn dùng danh mục trước khi lưu trữ",
 		"queries/catalog/categories.sql#ListCategories": "danh mục dùng chung cả shop (spec 05: không có seller_id): " +

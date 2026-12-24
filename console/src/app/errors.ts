@@ -44,6 +44,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   permission_not_allowed_for_key: "Khóa cho website chỉ nhận các quyền web.*",
   // Sản phẩm, danh mục
   already_exists: "Đã có mục cùng tên hoặc cùng mã",
+  attribute_in_use: "Chưa xóa được vì đang có sản phẩm dùng: còn {products}",
+  attribute_protected: "Không xóa được màu, size và thuộc tính bắt buộc khi lên kệ",
   barcode_taken: "Mã vạch đã dùng cho biến thể khác",
   category_cycle: "Không đặt danh mục làm con của chính nó hay của danh mục con",
   category_in_use: "Danh mục đang có sản phẩm hoặc danh mục con",
