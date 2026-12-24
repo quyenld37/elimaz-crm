@@ -18329,7 +18329,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = ArchiveCategoryOperation
-												r.summary = "Lưu trữ danh mục khi không còn danh mục con active hay mẫu active"
+												r.summary = "Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa"
 												r.operationID = "archiveCategory"
 												r.operationGroup = ""
 												r.pathPattern = "/api/v1/catalog/categories/{id}/archive"

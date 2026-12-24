@@ -139,7 +139,7 @@ type Handler interface {
 	ApproveOrderDiscount(ctx context.Context, req *VersionRequest, params ApproveOrderDiscountParams) (ApproveOrderDiscountRes, error)
 	// ArchiveCategory implements archiveCategory operation.
 	//
-	// Lưu trữ danh mục khi không còn danh mục con active hay mẫu active.
+	// Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa.
 	//
 	// POST /api/v1/catalog/categories/{id}/archive
 	ArchiveCategory(ctx context.Context, req *VersionRequest, params ArchiveCategoryParams) (ArchiveCategoryRes, error)

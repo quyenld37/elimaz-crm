@@ -30,8 +30,14 @@ const (
 	codeAttributeProtected = "attribute_protected"
 )
 
-// catalogDetail: attribute_in_use kèm số mẫu (products) để màn hình nói rõ còn gì.
+// catalogDetail: category_in_use kèm số mẫu (products) và số danh mục con (children), attribute_in_use kèm số mẫu, để
+// màn hình nói rõ còn gì.
 func catalogDetail(err error) (errorBody, int, bool) {
+	if e, ok := errors.AsType[*catalog.CategoryInUseError](err); ok {
+		products := int32(min(e.Products, math.MaxInt32)) //nolint:gosec // đã chặn trên
+		children := int32(min(e.Children, math.MaxInt32)) //nolint:gosec // đã chặn trên
+		return errorBody{Error: codeCategoryInUse, Products: &products, Children: &children}, http.StatusConflict, true
+	}
 	if e, ok := errors.AsType[*catalog.AttributeInUseError](err); ok {
 		products := int32(min(e.Products, math.MaxInt32)) //nolint:gosec // đã chặn trên
 		return errorBody{Error: codeAttributeInUse, Products: &products}, http.StatusConflict, true

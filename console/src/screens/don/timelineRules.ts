@@ -1,7 +1,7 @@
 // Lịch trình của đơn như Nhanh: mỗi mục của máy chủ → người thao tác, hành động, trạng thái trước → sau.
 import type { ShipmentEvent, TimelineItem } from "../../api";
 import { formatMoney } from "../../shared/khung";
-import { ignoredText, STATUS_TEXT as SHIP_TEXT } from "../shipping/shipmentRules";
+import { ignoredText, STATUS_TEXT as SHIPMENT_TEXT } from "../shipping/shipmentRules";
 import {
   FIELD_TEXT,
   PENDING_REASON_TEXT,
@@ -10,6 +10,9 @@ import {
   STATUS_TEXT,
   historyReasonText,
 } from "./labels";
+
+// Màn Đơn chỉ dùng tên trạng thái của Nhanh (chủ shop 23/12): Nhanh ghi "Đã hoàn", không có "về kho".
+const SHIP_TEXT: typeof SHIPMENT_TEXT = { ...SHIPMENT_TEXT, returned: "Đã hoàn" };
 
 const textOf = (m: Readonly<Record<string, string>>, k: string | undefined) =>
   k !== undefined && Object.hasOwn(m, k) ? (m[k] ?? "") : "";

@@ -23003,9 +23003,15 @@ func (s *Category) encodeFields(e *jx.Encoder) {
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
+	{
+		if s.ProductCount.Set {
+			e.FieldStart("productCount")
+			s.ProductCount.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCategory = [8]string{
+var jsonFieldsNameOfCategory = [9]string{
 	0: "id",
 	1: "parentId",
 	2: "name",
@@ -23014,6 +23020,7 @@ var jsonFieldsNameOfCategory = [8]string{
 	5: "position",
 	6: "status",
 	7: "version",
+	8: "productCount",
 }
 
 // Decode decodes Category from json.
@@ -23021,7 +23028,7 @@ func (s *Category) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Category to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -23115,6 +23122,16 @@ func (s *Category) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
+		case "productCount":
+			if err := func() error {
+				s.ProductCount.Reset()
+				if err := s.ProductCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"productCount\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -23124,8 +23141,9 @@ func (s *Category) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b11111101,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -49805,6 +49823,12 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Children.Set {
+			e.FieldStart("children")
+			s.Children.Encode(e)
+		}
+	}
+	{
 		if s.Candidates != nil {
 			e.FieldStart("candidates")
 			e.ArrStart()
@@ -49816,7 +49840,7 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfError = [24]string{
+var jsonFieldsNameOfError = [25]string{
 	0:  "error",
 	1:  "request_id",
 	2:  "variantId",
@@ -49840,7 +49864,8 @@ var jsonFieldsNameOfError = [24]string{
 	20: "count",
 	21: "existingId",
 	22: "products",
-	23: "candidates",
+	23: "children",
+	24: "candidates",
 }
 
 // Decode decodes Error from json.
@@ -49848,7 +49873,7 @@ func (s *Error) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Error to nil")
 	}
-	var requiredBitSet [3]uint8
+	var requiredBitSet [4]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -50109,6 +50134,16 @@ func (s *Error) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"products\"")
 			}
+		case "children":
+			if err := func() error {
+				s.Children.Reset()
+				if err := s.Children.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"children\"")
+			}
 		case "candidates":
 			if err := func() error {
 				s.Candidates = make([]AmbiguousCodeCandidate, 0)
@@ -50135,8 +50170,9 @@ func (s *Error) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [3]uint8{
+	for i, mask := range [4]uint8{
 		0b00000011,
+		0b00000000,
 		0b00000000,
 		0b00000000,
 	} {

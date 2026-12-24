@@ -36,9 +36,14 @@ describe("formMoney", () => {
     expect(m.couponBase).toBe(646_380);
     expect(m.totals?.grandTotal).toBe(626_380);
   });
-  it("quá tồn, chiết khấu quá tiền hàng, số lượng 0: có câu ở dòng và không có tổng", () => {
-    expect(formMoney([line({ available: 1 })], NO_DISCOUNT, 0, "").lineErrors.get(1)).toBe("Chỉ còn 1");
-    expect(formMoney([line({ available: 0 })], NO_DISCOUNT, 0, "").lineErrors.get(1)).toBe("Đã hết hàng");
+  it("quá tồn hay hết hàng: vẫn tính tổng và không có câu lỗi (cho bán âm)", () => {
+    for (const available of [1, 0, -2]) {
+      const m = formMoney([line({ available })], NO_DISCOUNT, 0, "");
+      expect(m.lineErrors.size).toBe(0);
+      expect(m.totals).not.toBeNull();
+    }
+  });
+  it("chiết khấu quá tiền hàng, số lượng 0: không có tổng", () => {
     expect(formMoney([line({ discount: { text: "900.000", unit: "đ" } })], NO_DISCOUNT, 0, "").totals).toBeNull();
     expect(formMoney([line({ qty: "" })], NO_DISCOUNT, 0, "").totals).toBeNull();
   });

@@ -71,9 +71,7 @@ export function formMoney(
     lineDiscount.set(l.key, d ?? 0);
     if (parseMoney(l.priceText) === null) lineErrors.set(l.key, "Nhập giá bán bằng số, ví dụ 399.000");
     else if (qty < 1) lineErrors.set(l.key, "Số lượng từ 1 trở lên");
-    else if (l.available !== undefined && qty > l.available) {
-      lineErrors.set(l.key, l.available > 0 ? `Chỉ còn ${String(l.available)}` : "Đã hết hàng");
-    } else if (d === null) lineErrors.set(l.key, "Chiết khấu chưa đúng");
+    else if (d === null) lineErrors.set(l.key, "Chiết khấu chưa đúng");
     else if (d > gross) lineErrors.set(l.key, "Chiết khấu lớn hơn tiền hàng");
   }
   const goods = lines.reduce((n, l) => n + qtyOf(l) * l.price - (lineDiscount.get(l.key) ?? 0), 0);

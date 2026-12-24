@@ -51,6 +51,8 @@ type Category struct {
 	Position   int32
 	Status     string
 	Version    int64
+	// ProductCount là số mẫu chưa xóa gắn thẳng danh mục; chỉ ListCategories điền.
+	ProductCount int
 }
 
 // CategoryInput là danh mục khi tạo. Slug rỗng → sinh từ tên (bỏ dấu, chữ thường, gạch nối). ID: như VariantInput.ID.
@@ -249,8 +251,8 @@ func moveTarget(ctx context.Context, q *store.Queries, c Category, parentID *uui
 }
 
 // ArchiveCategory lưu trữ danh mục id khi version còn khớp (đã lưu trữ → trả nguyên, không đổi). Còn danh mục con
-// active hay mẫu active chưa xóa → ErrCategoryInUse (mẫu nháp, ngừng bán không chặn). Danh mục đã lưu trữ không gán
-// được cho mẫu, không thêm con được. Lỗi khác: ErrNotFound, ErrVersionConflict.
+// active hay mẫu chưa xóa (mọi trạng thái) → *CategoryInUseError. Danh mục đã lưu trữ không gán được cho mẫu, không
+// thêm con được. Lỗi khác: ErrNotFound, ErrVersionConflict.
 func (w Writer) ArchiveCategory(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, actor identity.AuthUser) (Category, error) {
 	if err := w.check(); err != nil {
 		return Category{}, err
@@ -260,12 +262,12 @@ func (w Writer) ArchiveCategory(ctx context.Context, tx pgx.Tx, id uuid.UUID, ve
 	if err != nil || before.Status == CategoryArchived {
 		return before, err
 	}
-	inUse, err := q.CategoryInUse(ctx, id)
+	use, err := q.CategoryInUse(ctx, id)
 	if err != nil {
 		return Category{}, fmt.Errorf("kiểm danh mục đang dùng: %w", err)
 	}
-	if inUse {
-		return Category{}, ErrCategoryInUse
+	if use.Products > 0 || use.Children > 0 {
+		return Category{}, &CategoryInUseError{Products: int(use.Products), Children: int(use.Children)}
 	}
 	row, err := q.ArchiveCategory(ctx, store.ArchiveCategoryParams{ID: id, Version: version})
 	if err != nil {
@@ -286,7 +288,12 @@ func ListCategories(ctx context.Context, tx pgx.Tx) ([]Category, error) {
 	}
 	out := make([]Category, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, categoryFromRow(store.LockCategoryRow(r)))
+		c := categoryFromRow(store.LockCategoryRow{
+			ID: r.ID, ParentID: r.ParentID, Name: r.Name, Slug: r.Slug, Depth: r.Depth, Position: r.Position,
+			Status: r.Status, Version: r.Version,
+		})
+		c.ProductCount = int(r.ProductCount)
+		out = append(out, c)
 	}
 	return out, nil
 }

@@ -10373,6 +10373,9 @@ type Category struct {
 	Position Position       `json:"position"`
 	Status   CategoryStatus `json:"status"`
 	Version  int64          `json:"version"`
+	// Chỉ có ở listCategories — số sản phẩm cha chưa xóa gắn thẳng danh mục này
+	// (không cộng danh mục con).
+	ProductCount OptInt32 `json:"productCount"`
 }
 
 // GetID returns the value of ID.
@@ -10415,6 +10418,11 @@ func (s *Category) GetVersion() int64 {
 	return s.Version
 }
 
+// GetProductCount returns the value of ProductCount.
+func (s *Category) GetProductCount() OptInt32 {
+	return s.ProductCount
+}
+
 // SetID sets the value of ID.
 func (s *Category) SetID(val uuid.UUID) {
 	s.ID = val
@@ -10453,6 +10461,11 @@ func (s *Category) SetStatus(val CategoryStatus) {
 // SetVersion sets the value of Version.
 func (s *Category) SetVersion(val int64) {
 	s.Version = val
+}
+
+// SetProductCount sets the value of ProductCount.
+func (s *Category) SetProductCount(val OptInt32) {
+	s.ProductCount = val
 }
 
 func (*Category) archiveCategoryRes() {}
@@ -22053,8 +22066,11 @@ type Error struct {
 	Count OptInt32 `json:"count"`
 	// Chỉ có ở legacy_return_exists, import_exists — bản ghi đã có (M7, Task 264, 268).
 	ExistingId OptUUID `json:"existingId"`
-	// Chỉ có ở attribute_in_use — số sản phẩm cha chưa xóa đang dùng.
+	// Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh
+	// mục hay thuộc tính.
 	Products OptInt32 `json:"products"`
+	// Chỉ có ở category_in_use — số danh mục con đang dùng.
+	Children OptInt32 `json:"children"`
 	// Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task
 	// 263).
 	Candidates []AmbiguousCodeCandidate `json:"candidates"`
@@ -22175,6 +22191,11 @@ func (s *Error) GetProducts() OptInt32 {
 	return s.Products
 }
 
+// GetChildren returns the value of Children.
+func (s *Error) GetChildren() OptInt32 {
+	return s.Children
+}
+
 // GetCandidates returns the value of Candidates.
 func (s *Error) GetCandidates() []AmbiguousCodeCandidate {
 	return s.Candidates
@@ -22293,6 +22314,11 @@ func (s *Error) SetExistingId(val OptUUID) {
 // SetProducts sets the value of Products.
 func (s *Error) SetProducts(val OptInt32) {
 	s.Products = val
+}
+
+// SetChildren sets the value of Children.
+func (s *Error) SetChildren(val OptInt32) {
+	s.Children = val
 }
 
 // SetCandidates sets the value of Candidates.

@@ -1339,7 +1339,7 @@ paths:
   /api/v1/catalog/categories/{id}/archive:
     post:
       operationId: archiveCategory
-      summary: Lưu trữ danh mục khi không còn danh mục con active hay mẫu active
+      summary: Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa
       x-permission: catalog.manage
       parameters:
         - $ref: "#/components/parameters/CategoryID"
@@ -12535,7 +12535,11 @@ components:
         products:
           type: integer
           format: int32
-          description: Chỉ có ở attribute_in_use — số sản phẩm cha chưa xóa đang dùng
+          description: Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
+        children:
+          type: integer
+          format: int32
+          description: Chỉ có ở category_in_use — số danh mục con đang dùng
         candidates:
           type: array
           description: Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
@@ -16787,6 +16791,11 @@ components:
         version:
           type: integer
           format: int64
+        productCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Chỉ có ở listCategories — số sản phẩm cha chưa xóa gắn thẳng danh mục này (không cộng danh mục con)
     CreateCategoryRequest:
       type: object
       required: [name]

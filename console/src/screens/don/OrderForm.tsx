@@ -1055,7 +1055,7 @@ function ProductSection({
               : `Không có sản phẩm nào khớp "${q}".`
         }
         itemKey={(v) => v.variantId}
-        disabledItem={(v) => !v.sellable || v.available === 0}
+        disabledItem={(v) => !v.sellable}
         render={(v) => (
           <span className="flex w-full items-center gap-3">
             <Thumb src={thumbSrc(v.thumbnail)} />
@@ -1072,7 +1072,7 @@ function ProductSection({
                   ? "Ngừng bán"
                   : v.available === undefined
                     ? ""
-                    : v.available === 0
+                    : v.available <= 0
                       ? "Hết hàng"
                       : `Tồn ${formatCount(v.available)}`}
               </span>
