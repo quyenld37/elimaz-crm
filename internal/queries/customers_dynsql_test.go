@@ -118,14 +118,23 @@ func (e *tabEnv) all(f queries.CustomerFilter, limit int) (ids []uuid.UUID, tota
 	}
 }
 
-func (e *tabEnv) resolve(q string) []uuid.UUID {
+// search là bộ lọc "tìm q, xếp như kết quả tìm".
+func (e *tabEnv) search(q string) queries.CustomerFilter {
 	e.t.Helper()
 	var s customer.ListSearch
 	e.in(func(tx pgx.Tx) (err error) {
 		s, err = customer.ResolveSearch(e.t.Context(), tx, q)
 		return err //nolint:wrapcheck // test
 	})
-	return s.Roots
+	return queries.CustomerFilter{Roots: s.Roots, NamePatterns: s.NamePatterns, Sort: queries.SortCustomerSearch}
+}
+
+// searchFrom là search thêm "mua từ n lần".
+func (e *tabEnv) searchFrom(q string, n int) queries.CustomerFilter {
+	e.t.Helper()
+	f := e.search(q)
+	f.PurchasesFrom = &n
+	return f
 }
 
 func ptr(n int) *int { return &n }
@@ -262,8 +271,7 @@ func TestCustomers_QueryInsideTab(t *testing.T) {
 		FROM generate_series(1, 600) AS g`, tabNow())
 
 	for _, q := range []string{"95678", "5678", "nguyen"} {
-		roots := e.resolve(q)
-		got, total := e.all(queries.CustomerFilter{Roots: roots, PurchasesFrom: ptr(4), Sort: queries.SortCustomerSearch}, 10)
+		got, total := e.all(e.searchFrom(q, 4), 10)
 		want := []uuid.UUID{in.id}
 		if q == "95678" {
 			want = nil
@@ -271,20 +279,65 @@ func TestCustomers_QueryInsideTab(t *testing.T) {
 		if !slices.Equal(got, want) || total != len(want) {
 			t.Errorf("%s trong tab: %v (total %d), muốn %v", q, got, total, want)
 		}
-		if got, _ := e.all(queries.CustomerFilter{Roots: roots, PurchasesFrom: ptr(2), Sort: queries.SortCustomerSearch}, 10); !slices.Contains(got, out.id) {
+		if got, _ := e.all(e.searchFrom(q, 2), 10); !slices.Contains(got, out.id) {
 			t.Errorf("%s hạ còn 2 lần mua: thiếu khách, %v", q, got)
 		}
 	}
-	got, total := e.all(queries.CustomerFilter{Roots: e.resolve("tran"), PurchasesFrom: ptr(4), Sort: queries.SortCustomerSearch}, 10)
+	got, total := e.all(e.searchFrom("tran", 4), 10)
 	if !slices.Equal(got, []uuid.UUID{old.id}) || total != 1 {
 		t.Errorf("tên phổ biến trong tab: %v total %d", got, total)
 	}
-	if _, total := e.all(queries.CustomerFilter{Roots: e.resolve("tran"), Sort: queries.SortCustomerSearch}, 100); total != 601 {
+	if _, total := e.all(e.search("tran"), 100); total != 601 {
 		t.Errorf("tên phổ biến: total %d, muốn 601", total)
 	}
 	// Không khớp ai: rỗng, không phải "không lọc".
-	if got, total := e.all(queries.CustomerFilter{Roots: e.resolve("khongco")}, 10); len(got) != 0 || total != 0 {
-		t.Errorf("tìm không ra: %v %d", got, total)
+	for _, q := range []string{"khongco", "00000"} {
+		if got, total := e.all(e.search(q), 10); len(got) != 0 || total != 0 {
+			t.Errorf("tìm %s không ra: %v %d", q, got, total)
+		}
+	}
+}
+
+// Tên khớp ở hồ sơ con ra gốc; khách đã xóa không hiện; trang cuối, trang rỗng vẫn đúng total.
+func TestCustomers_SearchName(t *testing.T) {
+	t.Parallel()
+	e := newTabEnv(t)
+	root, child := khach{name: "Lê Hoa"}, khach{name: "Đặng Thị Gộp"}
+	a, b, gone := khach{name: "Mai Một"}, khach{name: "Mai Hai"}, khach{name: "Mai Đã Xóa"}
+	e.add(&root, &child, &a, &b, &gone)
+	e.exec("UPDATE customer.customers SET root_id = $1 WHERE id = $2", root.id, child.id)
+	e.exec("UPDATE customer.customers SET deleted_at = now() WHERE id = $1", gone.id)
+
+	if got, total := e.all(e.search("dang gop"), 10); !slices.Equal(got, []uuid.UUID{root.id}) || total != 1 {
+		t.Errorf("tên ở hồ sơ con: %v %d", got, total)
+	}
+	f := e.search("mai")
+	got, total := e.all(f, 1)
+	if total != 2 || len(got) != 2 || !slices.Contains(got, a.id) || !slices.Contains(got, b.id) {
+		t.Errorf("đi từng trang: %v %d", got, total)
+	}
+	// Con trỏ đứng sau mọi khách khớp: trang rỗng, total giữ nguyên.
+	f.Now, f.After = tabNow(), &queries.CustomerCursor{Sort: queries.SortCustomerSearch, Key: -2}
+	e.in(func(tx pgx.Tx) error {
+		rows, next, total, err := queries.Customers(t.Context(), tx, f)
+		if len(rows) != 0 || next != nil || total != 2 {
+			t.Errorf("trang rỗng: %v %v total %d", rows, next, total)
+		}
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// % và _ gõ vào ô tìm là ký tự thường.
+func TestCustomers_SearchNoWildcard(t *testing.T) {
+	t.Parallel()
+	e := newTabEnv(t)
+	percent, plain := khach{name: "Lan 100%"}, khach{name: "Lan 1000"}
+	under, other := khach{name: "an_xa"}, khach{name: "anyxa"}
+	e.add(&percent, &plain, &under, &other)
+	for q, want := range map[string]uuid.UUID{"100%": percent.id, "n_x": under.id} {
+		if got, total := e.all(e.search(q), 10); !slices.Equal(got, []uuid.UUID{want}) || total != 1 {
+			t.Errorf("%s: %v %d", q, got, total)
+		}
 	}
 }
 
@@ -386,6 +439,7 @@ func testCustomerPlans(t *testing.T) {
 	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT id, code FROM customer.customers WHERE name_search = 'khach 7'").Scan(&id, &code)
 	})
+	// Tìm theo tên quét cả bảng là kế hoạch đúng (LIKE dưới RLS) nên không ở đây.
 	cases := map[string]queries.CustomerFilter{
 		"trang đầu":   {},
 		"kết quả tìm": {Roots: []uuid.UUID{id}, Sort: queries.SortCustomerSearch},

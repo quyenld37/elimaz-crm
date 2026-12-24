@@ -96,19 +96,28 @@ func readRoots(ctx context.Context, tx pgx.Tx, roots []uuid.UUID, matched string
 	return hits, fillPhones(ctx, tx, hits)
 }
 
-// ListSearch là phần tìm của listCustomers đã giải sẵn: mọi gốc khớp q (không cắt) và cách khớp. Roots khác nil, kể cả
-// khi không khớp ai.
+// ListSearch là phần tìm của listCustomers đã giải. Tìm theo tên: NamePatterns (mẫu LIKE, tên phải khớp đủ), câu danh
+// sách tự lọc (tên phổ biến khớp hàng chục nghìn khách, không kéo mã về Go), Roots nil. Tìm theo mã, SĐT, đuôi SĐT:
+// Roots là mọi gốc khớp (không cắt), khác nil kể cả khi không khớp ai.
 type ListSearch struct {
-	Roots     []uuid.UUID
-	MatchedBy string
+	Roots        []uuid.UUID
+	NamePatterns []string
+	MatchedBy    string
 }
 
-// ResolveSearch phân loại q như Search nhưng trả mọi gốc khớp, để bên gọi lọc, đếm, phân trang trên đủ tập. Không ghi q
-// vào log hay lỗi.
+// ResolveSearch phân loại q như Search nhưng không cắt số khách khớp, để bên gọi lọc, đếm, phân trang trên đủ tập. Không
+// ghi q vào log hay lỗi.
 func ResolveSearch(ctx context.Context, tx pgx.Tx, q string) (ListSearch, error) {
 	q = strings.TrimSpace(q)
 	if utf8.RuneCountInString(q) > maxQueryRunes {
 		return ListSearch{}, ErrInvalidInput
+	}
+	if _, digits := phoneDigits(q); !digits && !codePattern.MatchString(q) {
+		words, err := nameWords(q)
+		if err != nil {
+			return ListSearch{}, err
+		}
+		return ListSearch{NamePatterns: likePatterns(words), MatchedBy: MatchedByName}, nil
 	}
 	roots, matched, err := matchRoots(ctx, store.New(tx), q, true)
 	if err != nil {
@@ -183,7 +192,8 @@ func pickAddress(root uuid.UUID, rows []Address) *Address {
 	return best
 }
 
-// matchRoots phân loại q và trả các gốc khớp (không trùng) cùng cách khớp. all = false: tối đa searchCandidates.
+// matchRoots phân loại q và trả các gốc khớp (không trùng) cùng cách khớp. all = false: tối đa searchCandidates; all chỉ
+// đổi cách tìm đuôi số.
 func matchRoots(ctx context.Context, s *store.Queries, q string, all bool) ([]uuid.UUID, string, error) {
 	if codePattern.MatchString(q) {
 		roots, err := s.SearchCode(ctx, strings.ToUpper(q))
@@ -206,12 +216,21 @@ func matchRoots(ctx context.Context, s *store.Queries, q string, all bool) ([]uu
 		roots, err := searchTail(ctx, s, digits, all)
 		return roots, MatchedByPhoneTail, err
 	}
+	words, err := nameWords(q)
+	if err != nil {
+		return nil, "", err
+	}
+	roots, err := searchName(ctx, s, words)
+	return roots, MatchedByName, err
+}
+
+// nameWords đổi q thành các từ tìm theo tên; quá ngắn → ErrQueryTooShort.
+func nameWords(q string) ([]string, error) {
 	folded := NormalizeName(q)
 	if utf8.RuneCountInString(folded) < minNameRunes {
-		return nil, "", ErrQueryTooShort
+		return nil, ErrQueryTooShort
 	}
-	roots, err := searchName(ctx, s, strings.Fields(folded), all)
-	return roots, MatchedByName, err
+	return strings.Fields(folded), nil
 }
 
 // searchTail trả các gốc có SĐT đuôi digits.
@@ -231,15 +250,8 @@ func searchTail(ctx context.Context, s *store.Queries, digits string, all bool) 
 	return roots, nil
 }
 
-// searchName trả các gốc có tên chứa mọi từ words (đã qua NormalizeName).
-func searchName(ctx context.Context, s *store.Queries, words []string, all bool) ([]uuid.UUID, error) {
-	if all {
-		roots, err := s.SearchNameAll(ctx, likePatterns(words))
-		if err != nil {
-			return nil, fmt.Errorf("tìm khách theo tên: %w", err)
-		}
-		return roots, nil
-	}
+// searchName trả tối đa searchCandidates gốc có tên chứa mọi từ words (đã qua NormalizeName).
+func searchName(ctx context.Context, s *store.Queries, words []string) ([]uuid.UUID, error) {
 	rows, err := s.SearchByName(ctx, store.SearchByNameParams{Words: words, Lim: searchCandidates})
 	if err != nil {
 		return nil, fmt.Errorf("tìm khách theo tên: %w", err)
@@ -251,7 +263,7 @@ func searchName(ctx context.Context, s *store.Queries, words []string, all bool)
 	return dedupe(roots), nil
 }
 
-// likePatterns đổi mỗi từ thành mẫu "%từ%" (thoát \ % _), như customer.search_by_name.
+// likePatterns đổi mỗi từ thành mẫu "%từ%" (thoát \ % _ để không thành ký tự đại diện), như customer.search_by_name.
 func likePatterns(words []string) []string {
 	escape := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	out := make([]string, len(words))

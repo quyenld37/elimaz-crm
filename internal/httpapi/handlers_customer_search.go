@@ -107,7 +107,7 @@ func (h *handler) listFilteredCustomers(ctx context.Context, tx pgx.Tx, params g
 		if err != nil {
 			return nil, err //nolint:wrapcheck // lỗi của customer đã bọc
 		}
-		f.Roots, matched = search.Roots, search.MatchedBy
+		f.Roots, f.NamePatterns, matched = search.Roots, search.NamePatterns, search.MatchedBy
 		if f.Sort == "" {
 			f.Sort = queries.SortCustomerSearch
 		}

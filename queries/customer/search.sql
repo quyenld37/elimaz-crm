@@ -52,14 +52,6 @@ SELECT DISTINCT c.root_id
 FROM hit
 JOIN customer.customers AS c ON c.tenant_id = hit.tenant_id AND c.id = hit.customer_id;
 
--- name: SearchNameAll :many
--- Mọi gốc có hồ sơ mà tên chứa đủ các mẫu (cùng cách khớp customer.search_by_name, không cắt 500; listCustomers).
--- Giới hạn đã biết: LIKE dưới RLS không đi index, câu quét mọi khách của shop; khi lên cỡ hàng trăm nghìn khách thì
--- xem lại (đo: TestCustomerListAPI_PageUnder300ms, 50.000 khách).
-SELECT DISTINCT root_id
-FROM customer.customers
-WHERE name_search LIKE ALL (@patterns::text[]);
-
 -- name: ListSearchRoots :many
 -- Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
 -- "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp

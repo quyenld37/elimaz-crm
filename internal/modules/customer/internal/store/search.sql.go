@@ -374,35 +374,6 @@ func (q *Queries) SearchCode(ctx context.Context, code string) ([]uuid.UUID, err
 	return items, nil
 }
 
-const searchNameAll = `-- name: SearchNameAll :many
-SELECT DISTINCT root_id
-FROM customer.customers
-WHERE name_search LIKE ALL ($1::text[])
-`
-
-// Mọi gốc có hồ sơ mà tên chứa đủ các mẫu (cùng cách khớp customer.search_by_name, không cắt 500; listCustomers).
-// Giới hạn đã biết: LIKE dưới RLS không đi index, câu quét mọi khách của shop; khi lên cỡ hàng trăm nghìn khách thì
-// xem lại (đo: TestCustomerListAPI_PageUnder300ms, 50.000 khách).
-func (q *Queries) SearchNameAll(ctx context.Context, patterns []string) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, searchNameAll, patterns)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var root_id uuid.UUID
-		if err := rows.Scan(&root_id); err != nil {
-			return nil, err
-		}
-		items = append(items, root_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const searchPhoneExact = `-- name: SearchPhoneExact :many
 SELECT c.root_id
 FROM customer.customer_identities AS i
