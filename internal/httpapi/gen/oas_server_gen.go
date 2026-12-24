@@ -1519,7 +1519,8 @@ type Handler interface {
 	//
 	// Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm
 	// candidates); số đếm âm → 422 negative_count; phiên không mở → 409 stocktake_not_open.
-	// Mỗi lần quét một khóa chống trùng riêng.
+	// Mỗi lần quét một khóa chống trùng riêng. Phiên kiểm thường: mỗi lần cộng
+	// tăng version phiên.
 	//
 	// POST /api/v1/inventory/stocktakes/{id}/increments
 	IncrementStocktakeLine(ctx context.Context, req *IncrementStocktakeLineRequest, params IncrementStocktakeLineParams) (IncrementStocktakeLineRes, error)
@@ -2837,8 +2838,8 @@ type Handler interface {
 	StartLiveSessionManually(ctx context.Context, req *StartLiveSessionRequest, params StartLiveSessionManuallyParams) (StartLiveSessionManuallyRes, error)
 	// StartStocktake implements startStocktake operation.
 	//
-	// Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng →
-	// invalid_input).
+	// Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên
+	// mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input).
 	//
 	// POST /api/v1/inventory/stocktakes
 	StartStocktake(ctx context.Context, req *StartStocktakeRequest, params StartStocktakeParams) (StartStocktakeRes, error)

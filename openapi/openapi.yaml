@@ -2414,7 +2414,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: startStocktake
-      summary: Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng → invalid_input)
+      summary: 'Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input)'
       x-permission: inventory.stocktake
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -9750,10 +9750,11 @@ paths:
   /api/v1/inventory/stocktakes/{id}/increments:
     post:
       operationId: incrementStocktakeLine
-      summary: 'Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm; nhiều người đếm cùng lúc (Task 263)'
+      summary: 'Cộng (hoặc trừ) số đếm của một mã quét (SKU hoặc barcode) vào phiên kiểm đang mở (thường hoặc mở sổ); nhiều người đếm cùng lúc (Task 263)'
       description: |
         Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm candidates); số đếm âm → 422
         negative_count; phiên không mở → 409 stocktake_not_open. Mỗi lần quét một khóa chống trùng riêng.
+        Phiên kiểm thường: mỗi lần cộng tăng version phiên.
       x-permission: inventory.stocktake
       parameters:
         - $ref: "#/components/parameters/StocktakeID"
@@ -17345,7 +17346,9 @@ components:
         delta:
           type: integer
           format: int32
-          description: counted − expectedOnShelf; cộng vào tồn khi áp dụng
+          description: |
+            Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ phần phiên kiểm khác đã bù
+            trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
         countedAt:
           type: string
           format: date-time
@@ -17429,7 +17432,7 @@ components:
         unitsDelta:
           type: integer
           format: int32
-          description: Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf)
+          description: Tổng chênh (cái), cộng có dấu delta của các dòng
         linesDiff:
           type: integer
           format: int32

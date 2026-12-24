@@ -291,6 +291,45 @@ func TestOpening_CreateRefused(t *testing.T) {
 	e.mustCreateOpening(e.warehouse)
 }
 
+// Kho còn bất kỳ phiên kiểm thường nào mở → không mở sổ được; đóng hết thì mở được.
+func TestOpening_BlockedByOpenStocktake(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	for _, s := range []inventory.Stocktake{e.mustStart(), e.mustStart()} {
+		if _, _, err := e.createOpening(e.warehouse); !errors.Is(err, inventory.ErrStocktakeOpen) {
+			t.Fatalf("mong ErrStocktakeOpen, có %v", err)
+		}
+		if err := e.cancelStocktake(s.ID, s.Version); err != nil {
+			t.Fatalf("CancelStocktake: %v", err)
+		}
+	}
+	e.mustCreateOpening(e.warehouse)
+}
+
+// Mở sổ và mở phiên thường song song ở cùng kho → đúng một bên thắng, bên kia ErrStocktakeOpen.
+func TestOpening_RaceWithStart(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	for round := range 20 {
+		var o, s inventory.Stocktake
+		var openErr, startErr error
+		var wg sync.WaitGroup
+		wg.Go(func() { o, _, openErr = e.createOpening(e.warehouse) })
+		wg.Go(func() { s, startErr = e.startStocktake() })
+		wg.Wait()
+		won, lost := o, startErr
+		if openErr != nil {
+			won, lost = s, openErr
+		}
+		if (openErr == nil) == (startErr == nil) || !errors.Is(lost, inventory.ErrStocktakeOpen) {
+			t.Fatalf("lượt %d: mở sổ %v, mở phiên thường %v", round, openErr, startErr)
+		}
+		if err := e.cancelStocktake(won.ID, won.Version); err != nil {
+			t.Fatalf("CancelStocktake: %v", err)
+		}
+	}
+}
+
 // Phiếu nhập ghi sổ vào kho sau khi mở phiên, trước khi đăng (transaction khác) → đăng bị từ chối, không dòng sổ nào
 // của phiên, phiên còn mở. Kiểm lại phiên chưa đăng → ErrOpeningNotPosted.
 func TestOpening_ImportBeforePost(t *testing.T) {

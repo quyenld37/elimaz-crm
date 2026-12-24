@@ -59516,7 +59516,9 @@ type StocktakeLine struct {
 	// On_hand − in_transit lúc ghi số đếm.
 	ExpectedOnShelf int32 `json:"expectedOnShelf"`
 	Counted         int32 `json:"counted"`
-	// Counted − expectedOnShelf; cộng vào tồn khi áp dụng.
+	// Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ
+	// phần phiên kiểm khác đã bù trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số
+	// đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
 	Delta     int32     `json:"delta"`
 	CountedAt time.Time `json:"countedAt"`
 	Version   int64     `json:"version"`
@@ -59791,7 +59793,7 @@ type StocktakeSummary struct {
 	StartedBy   OptActor        `json:"startedBy"`
 	// Số mã đã đếm (dòng đếm của phiên).
 	LinesCounted int32 `json:"linesCounted"`
-	// Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf).
+	// Tổng chênh (cái), cộng có dấu delta của các dòng.
 	UnitsDelta int32 `json:"unitsDelta"`
 	// Số mã có chênh khác 0.
 	LinesDiff int32 `json:"linesDiff"`
