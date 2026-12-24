@@ -51472,6 +51472,9 @@ func decodeScheduleFlashSaleParams(args [1]string, argsEscaped bool, r *http.Req
 type SearchVariantsParams struct {
 	Q     string
 	Limit OptInt32 `json:",omitempty,omitzero"`
+	// Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm
+	// khớp đúng SKU hay mã vạch (ô tìm của phiếu nhập, xuất).
+	ActiveOnly OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackSearchVariantsParams(packed middleware.Parameters) (params SearchVariantsParams) {
@@ -51489,6 +51492,15 @@ func unpackSearchVariantsParams(packed middleware.Parameters) (params SearchVari
 		}
 		if v, ok := packed[key]; ok {
 			params.Limit = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "activeOnly",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ActiveOnly = v.(OptBool)
 		}
 	}
 	return params
@@ -51619,6 +51631,52 @@ func decodeSearchVariantsParams(args [0]string, argsEscaped bool, r *http.Reques
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: activeOnly.
+	{
+		val := bool(false)
+		params.ActiveOnly.SetTo(val)
+	}
+	// Decode query: activeOnly.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "activeOnly",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotActiveOnlyVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotActiveOnlyVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ActiveOnly.SetTo(paramsDotActiveOnlyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "activeOnly",
 			In:   "query",
 			Err:  err,
 		}
