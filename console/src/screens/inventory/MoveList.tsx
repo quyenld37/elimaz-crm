@@ -47,7 +47,9 @@ import {
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { MOVE_SOURCE_TEXT, type MoveSource } from "../../shared/moveLine";
+import { DeleteMove } from "./DeleteMove";
 import { DocForm, type DocHead } from "./DocForm";
+import { EditMove } from "./EditMove";
 import { MoveDetail } from "./MoveDetail";
 import { LATER_COLUMNS, MOVE_COLUMNS, MOVE_COLUMNS_KEY, NARROW_HIDDEN, TIGHT_HIDDEN } from "./moveColumns";
 import { DesktopTable, PhoneCard, type RowProps } from "./MoveTable";
@@ -103,6 +105,8 @@ function useFilters() {
     size: SIZES.find((s) => s === sp.get("dong")) ?? "50",
     /** Phiếu đang xem. */
     viewing: sp.get("xem") ?? "",
+    /** Phiếu đang sửa. */
+    editing: sp.get("sua") ?? "",
     /** Đang lập phiếu nhập hay xuất. */
     adding: DIRECTIONS.find((d) => d.id === sp.get("moi"))?.value,
   };
@@ -123,6 +127,7 @@ export function MoveList() {
   const tight = useSyncExternalStore(onTight, isTight);
   const columns = useColumns(MOVE_COLUMNS_KEY, MOVE_COLUMNS, tight ? TIGHT_HIDDEN : narrow ? NARROW_HIDDEN : []);
   const [code, setCode] = useState("");
+  const [deleting, setDeleting] = useState("");
   const codeQ = useDebounced(code.trim());
   const today = vnMidnight(useNow(), 0);
 
@@ -168,6 +173,10 @@ export function MoveList() {
     onOpen: (key) => {
       f.set({ xem: key });
     },
+    onEdit: (key) => {
+      f.set({ sua: key });
+    },
+    onDelete: setDeleting,
   };
 
   const clear = () => {
@@ -314,11 +323,38 @@ export function MoveList() {
           </>
         )}
       </Card>
-      {f.viewing !== "" && (
+      {f.viewing !== "" && f.editing === "" && (
         <MoveDetail
           key={f.viewing}
           moveKey={f.viewing}
           onClose={() => {
+            f.set({ xem: "" });
+          }}
+          onEdit={() => {
+            f.set({ sua: f.viewing });
+          }}
+          onDelete={() => {
+            setDeleting(f.viewing);
+          }}
+        />
+      )}
+      {loaded && f.editing !== "" && (
+        <EditMove
+          key={f.editing}
+          moveKey={f.editing}
+          onClose={() => {
+            f.set({ sua: "" });
+          }}
+        />
+      )}
+      {deleting !== "" && (
+        <DeleteMove
+          moveKey={deleting}
+          onClose={() => {
+            setDeleting("");
+          }}
+          onDeleted={() => {
+            setDeleting("");
             f.set({ xem: "" });
           }}
         />

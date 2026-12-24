@@ -76,6 +76,55 @@ export function ghiPhieu(p: Omit<Phieu, "key" | "version">): Phieu {
   return phieu;
 }
 
+const manualSource = (s: MoveSource) => s === "supplier" || s === "other";
+const fail = (status: number, error: string, extra: Obj = {}) => ({
+  status,
+  body: { error, ...extra, request_id: "qa-7f3a2c" },
+});
+
+/** Sửa (PUT /posted) và xóa (POST /delete) phiếu lập tay đã ghi sổ; undefined: đường khác. */
+export function suaXoaPhieu(method: string, path: string, b: Obj): { status: number; body: unknown } | undefined {
+  const m = /^\/inventory\/documents\/([^/]+)\/(posted|delete)$/u.exec(path);
+  if (m === null || method !== (m[2] === "posted" ? "PUT" : "POST")) return undefined;
+  const at = PHIEU.findIndex((x) => x.documentId === m[1]);
+  const p = PHIEU[at];
+  if (p === undefined) return fail(404, "not_found");
+  if (!manualSource(p.source)) return fail(409, "document_not_editable");
+  if (Number(b.version) !== p.version) return fail(409, "version_conflict");
+  const sent: unknown = m[2] === "posted" ? b.lines : [];
+  const lines = (Array.isArray(sent) ? sent : []).map((l: Obj): Dong => {
+    const variantId = String(l.variantId);
+    // Không gửi unitCost: giữ giá cũ; null: bỏ giá.
+    const old = p.lines.find((x) => x.variantId === variantId)?.unitPrice;
+    const unitPrice = !("unitCost" in l) ? old : typeof l.unitCost === "number" ? l.unitCost : undefined;
+    return { variantId, quantity: Number(l.quantity), ...(unitPrice === undefined ? {} : { unitPrice }) };
+  });
+  // Chênh từng mã = mới − cũ; phần làm giảm tồn không được quá số có thể bán.
+  const diff = new Map<string, number>();
+  for (const l of p.lines) diff.set(l.variantId, (diff.get(l.variantId) ?? 0) - l.quantity);
+  for (const l of lines) diff.set(l.variantId, (diff.get(l.variantId) ?? 0) + l.quantity);
+  const sign = p.direction === "in" ? 1 : -1;
+  const change = [...diff].map(([variantId, n]) => ({ variantId, quantity: sign * n }));
+  const short = thieuHang(
+    p.warehouseId,
+    change.map((c) => ({ variantId: c.variantId, quantity: -c.quantity })),
+  );
+  if (short !== undefined) return fail(409, "insufficient_stock", { ...short });
+  congTon(p.warehouseId, change, 1);
+  if (m[2] === "delete") {
+    PHIEU.splice(at, 1);
+    return { status: 204, body: null };
+  }
+  p.lines = lines;
+  p.note = String(b.note);
+  p.source = b.party === "supplier" ? "supplier" : "other";
+  p.version += 1;
+  return {
+    status: 200,
+    body: { id: m[1], code: p.code, warehouseId: p.warehouseId, status: "posted", version: p.version, lines },
+  };
+}
+
 const HOUR = 3_600_000;
 const NOTE_500 = "Hàng về đợt cuối năm, đã đếm lại từng thùng, một số túi rách nên phải đóng gói lại trước khi xếp kệ. "
   .repeat(6)
@@ -135,7 +184,7 @@ function history(): Phieu[] {
     });
     const o = source === "delivery" ? delivered[order++ % Math.max(delivered.length, 1)] : undefined;
     const code = `${direction === "in" ? "PN" : "PX"}${String(9_000 - i)}`;
-    const manual = source === "supplier" || source === "other";
+    const manual = manualSource(source);
     return {
       key: `doc:${code}`,
       code,
@@ -182,7 +231,7 @@ function rowOf(p: Phieu): Obj {
     skus: lines.length,
     units: lines.reduce((n, l) => n + l.quantity, 0),
     ...(priced.length === 0 ? {} : { total: priced.reduce((a, b) => a + b, 0) }),
-    editable: p.source === "supplier" || p.source === "other",
+    editable: manualSource(p.source),
   };
 }
 

@@ -1,7 +1,7 @@
 // Xem một phiếu (plan docs/plan/kho-hang.md việc 4): popup lớn trên danh sách, điện thoại là ngăn kéo, mở bằng ?xem=<key>.
 // Đầu và tổng đứng yên, chỉ các dòng cuộn.
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { Pencil, Trash2, X } from "lucide-react";
 import { Link } from "react-router";
 import { ApiError } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
@@ -13,7 +13,6 @@ import {
   ErrorBlock,
   FullDialog,
   LoadingLines,
-  LockedItems,
   LockedMenu,
   Money,
   Thumb,
@@ -23,6 +22,7 @@ import {
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
 import { Direction, OrderLink, Units } from "./MoveTable";
+import { moveActions } from "./moveActions";
 import { getStockMove, type MoveItem } from "./pendingApi";
 
 const LATER = ["In phiếu", "Xuất dữ liệu", "Nhãn", "Ảnh", "Upload", "VAT", "Đơn vị tính", "Chiết khấu", "Ghi chú dòng"];
@@ -33,13 +33,24 @@ const Price = ({ value }: { value: number | undefined }) => (value === undefined
 
 const optionText = (l: MoveItem) => [l.color, l.size].filter((x) => x !== "").join(" - ");
 
-export function MoveDetail({ moveKey, onClose }: { moveKey: string; onClose: () => void }) {
+export function MoveDetail({
+  moveKey,
+  onClose,
+  onEdit,
+  onDelete,
+}: {
+  moveKey: string;
+  onClose: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const { can } = usePerms();
   const move = useQuery({
     queryKey: queryKey(TOPICS.balance, "move", moveKey),
     queryFn: () => getStockMove(moveKey),
   });
   const data = move.data;
+  const actions = data === undefined ? [] : moveActions(data, { post: can("inventory.documents.post") });
   return (
     <FullDialog title="Chi tiết phiếu" text="Sản phẩm, số lượng và giá của một phiếu kho" onClose={onClose}>
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-4 py-3 md:px-6">
@@ -74,8 +85,16 @@ export function MoveDetail({ moveKey, onClose }: { moveKey: string; onClose: () 
         </Button>
         {data !== undefined && (
           <div className="flex flex-wrap items-center gap-1.5 max-md:w-full max-md:justify-end">
-            {/* Việc 4b gắn Sửa phiếu, Xóa phiếu vào đây. */}
-            {data.editable && can("inventory.documents.post") && <LockedItems items={["Sửa phiếu", "Xóa phiếu"]} />}
+            {actions.includes("edit") && (
+              <Button variant="outline" size="sm" className="max-md:h-9" onClick={onEdit}>
+                <Pencil /> Sửa phiếu
+              </Button>
+            )}
+            {actions.includes("delete") && (
+              <Button variant="outline" size="sm" className="text-destructive max-md:h-9" onClick={onDelete}>
+                <Trash2 /> Xóa phiếu
+              </Button>
+            )}
             <LockedMenu items={LATER} />
           </div>
         )}

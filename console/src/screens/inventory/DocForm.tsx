@@ -1,13 +1,13 @@
 // Form lập phiếu kho (plan docs/plan/kho-hang.md việc 2): popup lớn trên danh sách, điện thoại là ngăn kéo. `direction`
-// chọn chiều nhập, xuất; giá chỉ có ở phiếu nhập.
+// chọn chiều nhập, xuất; giá chỉ có ở phiếu nhập. Có `edit` là sửa phiếu đã ghi sổ: điền sẵn, kho chỉ đọc, một lệnh.
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ArrowRight, Check, Lock, Plus, Printer, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { listWarehouses, type StockDocument, type Warehouse } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
-import { outcomeUnknown } from "../../app/idempotency";
+import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { outcomeUnknown, useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -30,6 +30,7 @@ import {
   Section,
   failToast,
   formatCount,
+  isConflict,
   thumbSrc,
   useLeaveBlock,
   useLeaveGuard,
@@ -37,25 +38,29 @@ import {
 } from "../../shared/khung";
 import { listProductRows, type ProductRowApi, type VariantRowApi, type VariantStock } from "../../shared/productRows";
 import { DocLines, type LineItem } from "./DocLines";
-import { ALL_STATUSES, costText } from "./docProducts";
+import { ALL_STATUSES, costText, moveEditLines } from "./docProducts";
 import {
   MAX_LINES,
   addReason,
   addScanned,
   checkLines,
+  editShortage,
   formatUnits,
   insufficientLine,
   setQuantities,
   toApiLines,
+  toEditLines,
   totals,
   type EditLine,
 } from "./documentRules";
-import { listStockMoves, type Party } from "./pendingApi";
+import { editPostedStockDocument, getStockMove, listStockMoves, type Party } from "./pendingApi";
 import { SizeGrid } from "./SizeGrid";
 import { useSaveDoc } from "./useSaveDoc";
 import { VariantFinder } from "./VariantFinder";
 
 export type Direction = "in" | "out";
+/** Phiếu đã ghi sổ đang sửa, chụp lúc mở form. */
+export type EditedMove = Awaited<ReturnType<typeof getStockMove>> & { documentId: string; version: number };
 export interface DocHead {
   warehouseId: string;
   party: Party;
@@ -82,7 +87,16 @@ const PARTIES: readonly { id: Party; label: string }[] = [
   { id: "supplier", label: "Nhà cung cấp" },
   { id: "other", label: "Khác" },
 ];
-const STEP_TEXT = { document: "lập phiếu", lines: "ghi dòng phiếu", post: "ghi sổ phiếu", done: "đọc phiếu" } as const;
+const STEP_TEXT = {
+  document: "lập phiếu",
+  lines: "ghi dòng phiếu",
+  post: "ghi sổ phiếu",
+  done: "đọc phiếu",
+  edit: "sửa phiếu",
+} as const;
+/** Phiếu trên máy chủ không còn như lúc mở: phải tải lại, không ghi đè. */
+const outdated = (e: unknown) =>
+  isConflict(e) || (e instanceof ApiError && (e.code === "not_found" || e.code === "document_not_editable"));
 const NOTE_MAX = 500;
 
 export function DocForm({
@@ -91,6 +105,8 @@ export function DocForm({
   onClose,
   onNew,
   onView,
+  edit,
+  onReload,
 }: {
   direction: Direction;
   /** Kho, loại giữ lại khi chọn "Tiếp tục thêm". */
@@ -98,6 +114,8 @@ export function DocForm({
   onClose: () => void;
   onNew: (head: DocHead) => void;
   onView: (key: string) => void;
+  edit?: EditedMove;
+  onReload?: () => void;
 }) {
   const leave = useLeaveGuard("Phiếu", "Bỏ thay đổi?");
   const save = useSaveDoc();
@@ -116,7 +134,7 @@ export function DocForm({
   const close = () => {
     if (!busy.current) block.guard(onClose);
   };
-  const { title } = TEXT[direction];
+  const title = edit === undefined ? TEXT[direction].title : `Sửa phiếu ${edit.code}`;
   const warehouses = useQuery({
     queryKey: queryKey(TOPICS.balance, "warehouses"),
     queryFn: () => unwrap(listWarehouses()),
@@ -139,7 +157,9 @@ export function DocForm({
         <Editor
           direction={direction}
           initial={initial}
-          warehouses={warehouses.data.filter((w) => w.status === "active")}
+          warehouses={warehouses.data.filter((w) => w.status === "active" || w.id === edit?.warehouseId)}
+          edit={edit}
+          onReload={onReload}
           save={save}
           onDirty={leave.setDirty}
           onBusy={(v) => {
@@ -153,6 +173,19 @@ export function DocForm({
       )}
       {leave.ask}
     </FullDialog>
+  );
+}
+
+/** Tên, ảnh của các dòng có sẵn. Số tồn tra theo mã, mỗi mẫu chỉ cần mã của một màu, size. */
+function editItems(edit: EditedMove | undefined): Record<string, LineItem> {
+  const codes = new Map<string, string>();
+  return Object.fromEntries(
+    (edit?.lines ?? []).map((l) => {
+      const productCode = codes.get(l.productId) ?? l.sku;
+      codes.set(l.productId, productCode);
+      const image = l.image === undefined ? {} : { image: l.image };
+      return [l.variantId, { productCode, name: l.productName, color: l.color, size: l.size, sku: l.sku, ...image }];
+    }),
   );
 }
 
@@ -186,8 +219,12 @@ function Editor({
   onClose,
   onNew,
   onView,
+  edit,
+  onReload,
 }: {
   direction: Direction;
+  edit: EditedMove | undefined;
+  onReload: (() => void) | undefined;
   initial: DocHead;
   warehouses: readonly Warehouse[];
   save: ReturnType<typeof useSaveDoc>;
@@ -209,15 +246,20 @@ function Editor({
   // Chỉ một kho thì chọn sẵn.
   const warehouseId = picked !== "" ? picked : warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "";
   const [party, setParty] = useState<Party>(initial.party);
-  const [note, setNote] = useState("");
-  const [lines, setLines] = useState<EditLine[]>([]);
-  const [items, setItems] = useState<Readonly<Record<string, LineItem>>>({});
+  const [note, setNote] = useState(edit?.note ?? "");
+  /** Dòng đang nằm trong sổ của phiếu đang sửa. */
+  const [base] = useState(() => (edit === undefined ? [] : moveEditLines(edit.lines, showPrice)));
+  const [lines, setLines] = useState<EditLine[]>(base);
+  const [items, setItems] = useState<Readonly<Record<string, LineItem>>>(() => editItems(edit));
   const [grid, setGrid] = useState<ProductRowApi | null>(null);
   const [scanning, setScanning] = useState(false);
   const [tried, setTried] = useState(false);
   const [fail, setFail] = useState<{ step: keyof typeof STEP_TEXT; error: unknown } | null>(null);
   const [finished, setFinished] = useState<StockDocument | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const change = useWriteAction(editPostedStockDocument);
+  const pending = save.pending || change.pending;
+  const conflict = fail !== null && outdated(fail.error);
   const stock = useStock([...new Set(lines.flatMap((l) => items[l.variantId]?.productCode ?? []))], warehouseId);
 
   const touch = () => {
@@ -247,16 +289,30 @@ function Editor({
     touch();
     setLines((old) => addScanned(old, v.id, showPrice ? costText(v) : ""));
   };
-  const change = (variantId: string, patch: Partial<EditLine>) => {
+  const patchLine = (variantId: string, patch: Partial<EditLine>) => {
     touch();
     setLines((old) => old.map((l) => (l.variantId === variantId ? { ...l, ...patch } : l)));
   };
 
   // Thiếu hàng: tô đỏ đúng dòng tới khi số gõ không còn vượt.
-  const short = fail === null ? null : insufficientLine(fail.error, lines);
+  const short = fail === null || edit !== undefined ? null : insufficientLine(fail.error, lines);
+  const lack = fail === null || edit === undefined ? null : editShortage(fail.error, base, lines, kind);
   const errors: Record<string, string> = tried ? checkLines(lines, kind) : {};
   if (short !== null && lines.some((l) => l.variantId === short.variantId && Number(l.qty) > short.available))
     errors[short.variantId] ??= `Không đủ hàng: có thể bán còn ${formatUnits(short.available)}`;
+  if (lack !== null && !lack.removed && lack.missing > 0)
+    errors[lack.variantId] ??=
+      kind === "import"
+        ? `Thiếu ${formatUnits(lack.missing)}: SL ít nhất ${formatUnits(lack.limit)}`
+        : `Có thể bán còn ${formatUnits(lack.available)}: SL nhiều nhất ${formatUnits(lack.limit)}`;
+  const lackText = (l: NonNullable<typeof lack>) => {
+    const sku = items[l.variantId]?.sku ?? "Một món";
+    if (l.missing <= 0) return `${sku}: số trên phiếu đã đủ, bấm Lưu.`;
+    if (kind === "export")
+      return `${sku}: có thể bán còn ${formatUnits(l.available)}, thiếu ${formatUnits(l.missing)}. Sửa dòng báo đỏ rồi bấm Lưu.`;
+    const fix = l.removed ? "Thêm lại mã này" : "Sửa dòng báo đỏ";
+    return `${sku}: thiếu ${formatUnits(l.missing)} (hàng đã bán hoặc đang giữ), SL ít nhất ${formatUnits(l.limit)}. ${fix} rồi bấm Lưu.`;
+  };
   const warehouseError = tried && warehouseId === "" ? "Chọn kho" : undefined;
   const linesError = !tried
     ? undefined
@@ -283,27 +339,50 @@ function Editor({
       return;
     }
     onBusy(true);
+    if (edit !== undefined) {
+      const r = await change.run({
+        id: edit.documentId,
+        version: edit.version,
+        party,
+        note: note.trim(),
+        lines: toEditLines(lines, base, showPrice),
+      });
+      onBusy(false);
+      if (!r.ok) {
+        failed("edit", r.error, editShortage(r.error, base, lines, kind) !== null);
+        return;
+      }
+      saved(`Đã sửa phiếu ${edit.code}`);
+      onClose();
+      return;
+    }
     const sent = toApiLines(lines, kind).map((l) => (showPrice ? l : { variantId: l.variantId, quantity: l.quantity }));
     const r = await save.save({ warehouseId, kind, note: note.trim(), party }, sent);
     onBusy(false);
     if (!r.ok) {
-      setFail(r);
-      failToast(`Chưa ${STEP_TEXT[r.step]} được`, r.error);
-      if (insufficientLine(r.error, lines) !== null) {
-        // Có đơn hay phiếu khác vừa lấy hàng: đọc lại số trên các dòng rồi kéo tới dòng thiếu.
-        void qc.invalidateQueries({ queryKey: [TOPICS.balance] });
-        requestAnimationFrame(() => {
-          root.current?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: "center" });
-        });
-      }
+      failed(r.step, r.error, insufficientLine(r.error, lines) !== null);
       return;
     }
+    saved(r.late ? undefined : done);
+    setFinished(r.doc);
+  };
+
+  const failed = (step: keyof typeof STEP_TEXT, error: unknown, shortStock: boolean) => {
+    setFail({ step, error });
+    failToast(`Chưa ${STEP_TEXT[step]} được`, error);
+    if (!shortStock) return;
+    // Có đơn hay phiếu khác vừa lấy hàng: đọc lại số trên các dòng rồi kéo tới dòng thiếu.
+    void qc.invalidateQueries({ queryKey: [TOPICS.balance] });
+    requestAnimationFrame(() => {
+      root.current?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: "center" });
+    });
+  };
+  const saved = (message: string | undefined) => {
     onDirty(false);
     void qc.invalidateQueries({ queryKey: [TOPICS.balance] });
     void qc.invalidateQueries({ queryKey: [TOPICS.product] });
-    if (r.late) toast.warning("Phiếu đã vào tồn từ lần lưu trước, các sửa sau đó chưa được ghi");
-    else toast.success(done);
-    setFinished(r.doc);
+    if (message === undefined) toast.warning("Phiếu đã vào tồn từ lần lưu trước, các sửa sau đó chưa được ghi");
+    else toast.success(message);
   };
 
   const view = async (code: string) => {
@@ -315,7 +394,7 @@ function Editor({
     }
   };
 
-  const locked = save.pending || save.headLocked;
+  const locked = pending || save.headLocked;
   return (
     <>
       {fail !== null && (
@@ -325,10 +404,28 @@ function Editor({
             <AlertTitle>Chưa {STEP_TEXT[fail.step]} được</AlertTitle>
             <AlertDescription>
               <p>
-                {short === null
-                  ? errorMessage(fail.error)
-                  : `${items[short.variantId]?.sku ?? "Một món"}: có thể bán còn ${formatUnits(short.available)}. Sửa dòng báo đỏ rồi bấm Lưu.`}
+                {lack !== null
+                  ? lackText(lack)
+                  : short === null
+                    ? errorMessage(fail.error)
+                    : `${items[short.variantId]?.sku ?? "Một món"}: có thể bán còn ${formatUnits(short.available)}. Sửa dòng báo đỏ rồi bấm Lưu.`}
               </p>
+              {edit !== undefined && outcomeUnknown(fail.error) && (
+                <p>Chưa rõ máy chủ đã ghi chưa. Bấm Lưu để gửi lại, không ghi hai lần.</p>
+              )}
+              {conflict && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-1 max-md:h-11"
+                  onClick={() => {
+                    onDirty(false);
+                    onReload?.();
+                  }}
+                >
+                  Tải lại
+                </Button>
+              )}
               {save.documentCreated && (
                 <p>
                   {fail.step === "post" && outcomeUnknown(fail.error)
@@ -342,7 +439,7 @@ function Editor({
       )}
       <div ref={root} className="min-h-0 flex-1 overflow-y-auto p-4 md:px-6">
         <fieldset
-          disabled={save.pending}
+          disabled={pending}
           className="mx-auto grid max-w-[90rem] min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]"
         >
           <div className="flex min-w-0 flex-col gap-4">
@@ -353,7 +450,7 @@ function Editor({
                 </FieldLabel>
                 <Select
                   value={warehouseId}
-                  disabled={locked}
+                  disabled={locked || edit !== undefined}
                   onValueChange={(v) => {
                     touch();
                     setPicked(v);
@@ -441,7 +538,7 @@ function Editor({
               <VariantFinder
                 warehouseId={warehouseId}
                 verb={verb}
-                disabled={save.pending}
+                disabled={pending}
                 invalid={linesError !== undefined}
                 autoFocus={!phone}
                 onVariant={addOne}
@@ -467,8 +564,8 @@ function Editor({
                   errors={errors}
                   showPrice={showPrice}
                   showAvailable={direction === "out"}
-                  disabled={save.pending}
-                  onChange={change}
+                  disabled={pending}
+                  onChange={patchLine}
                   onRemove={(variantId) => {
                     touch();
                     setLines((old) => old.filter((l) => l.variantId !== variantId));
@@ -529,7 +626,7 @@ function Editor({
         </fieldset>
       </div>
       <footer className="flex shrink-0 items-center justify-end gap-2 border-t bg-card px-4 py-3 md:px-6">
-        <Button variant="outline" className="h-10 px-4 max-md:h-11" disabled={save.pending} onClick={onCancel}>
+        <Button variant="outline" className="h-10 px-4 max-md:h-11" disabled={pending} onClick={onCancel}>
           Hủy
         </Button>
         <Button variant="outline" className="h-10 px-4 max-md:h-11" disabled>
@@ -537,10 +634,10 @@ function Editor({
         </Button>
         <Button
           className="h-10 min-w-28 px-4 max-md:h-11 max-md:flex-1"
-          disabled={save.pending || scanning}
+          disabled={pending || scanning || conflict}
           onClick={() => void submit()}
         >
-          {save.pending || scanning ? <Spinner /> : <Save />} Lưu
+          {pending || scanning ? <Spinner /> : <Save />} Lưu
         </Button>
       </footer>
       {grid !== null && (

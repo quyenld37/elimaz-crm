@@ -1,6 +1,8 @@
 // Sản phẩm trên phiếu kho: tìm đúng mã, câu chặn theo trạng thái, giá điền sẵn.
 import { moneyInput } from "../../shared/khung";
 import type { ProductRowApi, SaleStatus, VariantRowApi } from "../../shared/productRows";
+import type { EditLine } from "./documentRules";
+import type { MoveItem } from "./pendingApi";
 
 export const ALL_STATUSES: SaleStatus[] = ["draft", "active", "discontinued", "out_of_stock"];
 
@@ -29,3 +31,7 @@ export function blockedText(p: ProductRowApi, v: VariantRowApi | undefined, verb
 
 /** Giá điền sẵn: Giá nhập của sản phẩm; thiếu quyền xem giá thì máy chủ không trả, để trống. */
 export const costText = (v: VariantRowApi) => moneyInput(v.costPrice);
+
+/** Dòng của phiếu đã ghi sổ thành dòng đang soạn; không thấy giá thì ô giá để trống. */
+export const moveEditLines = (lines: readonly MoveItem[], seeCost: boolean): EditLine[] =>
+  lines.map((l) => ({ variantId: l.variantId, qty: String(l.quantity), cost: seeCost ? moneyInput(l.unitPrice) : "" }));

@@ -3,6 +3,7 @@
 import type { StockDocumentKind, StockDocumentLine, StockDocumentStatus } from "../../api";
 import { ApiError } from "../../app/errors";
 import { moneyInput, parseMoney } from "../../shared/khung";
+import type { EditLineBody } from "./pendingApi";
 
 export const KINDS: readonly StockDocumentKind[] = ["import", "export", "damage", "damage_export", "adjust"];
 
@@ -122,6 +123,30 @@ export function insufficientLine(
   return line === undefined ? null : { variantId: line.variantId, available };
 }
 
+/**
+ * Sửa hay xóa phiếu đã ghi sổ bị từ chối vì tồn sẽ âm. `base` là dòng đang ở trong sổ, `lines` là dòng định ghi (xóa
+ * phiếu: rỗng). `missing` là số còn thiếu; `limit` là SL ít nhất (phiếu nhập) hay nhiều nhất (phiếu xuất) của dòng đó.
+ */
+export function editShortage(
+  err: unknown,
+  base: readonly EditLine[],
+  lines: readonly EditLine[],
+  kind: "import" | "export",
+): { variantId: string; available: number; missing: number; removed: boolean; limit: number } | null {
+  const gone = base.filter((b) => !lines.some((l) => l.variantId === b.variantId));
+  const hit = insufficientLine(err, [...lines, ...gone]);
+  if (hit === null) return null;
+  const qtyOf = (from: readonly EditLine[]) => intOf(from.find((l) => l.variantId === hit.variantId)?.qty ?? "0") ?? 0;
+  const old = qtyOf(base);
+  const sign = kind === "import" ? -1 : 1;
+  return {
+    ...hit,
+    missing: sign * (qtyOf(lines) - old) - hit.available,
+    removed: gone.some((l) => l.variantId === hit.variantId),
+    limit: old + sign * hit.available,
+  };
+}
+
 /** Nút lý do xuất: nối vào sau chữ đã gõ; đã có hay không còn chỗ thì giữ nguyên. */
 export function addReason(note: string, reason: string, max: number): string {
   const old = note.trimEnd();
@@ -135,6 +160,20 @@ export function toApiLines(lines: readonly EditLine[], kind: StockDocumentKind):
   return lines.map((l) => {
     const cost = kind === "import" && l.cost.trim() !== "" ? parseMoney(l.cost) : null;
     return { variantId: l.variantId, quantity: intOf(l.qty) ?? 0, ...(cost !== null && { unitCost: cost }) };
+  });
+}
+
+/**
+ * Dòng gửi khi sửa phiếu đã ghi sổ. Máy chủ: không gửi `unitCost` là giữ giá cũ, null là bỏ giá. Người không thấy giá
+ * (và phiếu xuất) không gửi khóa này; dòng mới để trống giá cũng không gửi.
+ */
+export function toEditLines(lines: readonly EditLine[], base: readonly EditLine[], seeCost: boolean): EditLineBody[] {
+  const old = new Set(base.map((l) => l.variantId));
+  return lines.map((l) => {
+    const body: EditLineBody = { variantId: l.variantId, quantity: intOf(l.qty) ?? 0 };
+    if (!seeCost) return body;
+    const cost = l.cost.trim() === "" ? null : parseMoney(l.cost);
+    return cost === null && !old.has(l.variantId) ? body : { ...body, unitCost: cost };
   });
 }
 

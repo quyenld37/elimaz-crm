@@ -1,12 +1,12 @@
 // API giả cho form thêm, sửa sản phẩm (hồ sơ "thuong" của dev:gia): ghi thật vào dữ liệu của fakeSanPhamList để lưu xong
 // thấy ở danh sách. Thử ca lỗi (rồi bấm Lưu trên màn):
-//   POST /api/v1/gia/san-pham {"loi": "thuoc-tinh" | "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so" | "danh-muc"}
+//   POST /api/v1/gia/san-pham {"loi": "thuoc-tinh" | "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so" | "sua-phieu" | "xoa-phieu" | "danh-muc"}
 //     bước đó mất kết nối tới khi gửi {} ; thêm "sau": true thì máy chủ làm xong rồi mới mất kết nối.
 //   POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"}  người khác vừa sửa (lần lưu sau báo 409).
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
-import { ghiPhieu, thieuHang } from "./fakeKho.ts";
+import { PHIEU, ghiPhieu, suaXoaPhieu, thieuHang } from "./fakeKho.ts";
 import {
   DELETED,
   PRODUCTS,
@@ -164,6 +164,8 @@ function stepOf(method: string, path: string): string {
   if (path.endsWith("/restore")) return "khoi-phuc";
   if (path.includes("/variants")) return "con";
   if (path === "/inventory/documents") return "phieu";
+  if (path.endsWith("/posted")) return "sua-phieu";
+  if (path.startsWith("/inventory/documents/") && path.endsWith("/delete")) return "xoa-phieu";
   if (path.endsWith("/lines")) return "dong";
   if (path.endsWith("/post")) return "ghi-so";
   return method === "PATCH" ? "sua" : "";
@@ -171,6 +173,8 @@ function stepOf(method: string, path: string): string {
 
 function write(method: string, path: string, b: Obj, query: URLSearchParams): FormReply | undefined {
   let m: RegExpExecArray | null;
+  const posted = suaXoaPhieu(method, path, b);
+  if (posted !== undefined) return posted;
   const category = writeCategory(
     method,
     path,
@@ -377,6 +381,8 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
       if (d === undefined) trash(p);
       else untrash(d);
     } else if (p !== undefined) p.version = (p.version ?? 1) + 1;
+    const phieu = PHIEU.find((x) => x.code === body.code);
+    if (phieu !== undefined) phieu.version++;
     const c = CATEGORIES.find((x) => x.slug === body.code);
     if (c !== undefined) c.version++;
     touchAttribute(body.code);

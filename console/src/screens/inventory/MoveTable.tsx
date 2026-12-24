@@ -1,5 +1,5 @@
 // Các dòng của danh sách phiếu. Máy tính: bảng; điện thoại: mỗi phiếu một thẻ.
-import { ArrowDownToLine, ArrowUpFromLine, Ellipsis } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Ellipsis, Eye, Pencil, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "cn";
 import { type Columns, LockedItem, Money, TEXT_LATER, formatCount, formatDateTime } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
+import { moveActions } from "./moveActions";
 import type { MoveColumnId } from "./moveColumns";
 import type { MoveRow } from "./pendingApi";
 
@@ -22,6 +23,8 @@ export interface RowProps {
   canPost: boolean;
   /** Mở một phiếu: bấm dòng hay ID. */
   onOpen: (key: string) => void;
+  onEdit: (key: string) => void;
+  onDelete: (key: string) => void;
 }
 
 /** Bấm chỗ trống của dòng thì mở phiếu; nút, liên kết, menu thì không. */
@@ -87,7 +90,8 @@ function CodeButton({ row, onOpen }: { row: MoveRow; onOpen: (key: string) => vo
   );
 }
 
-function RowMenu({ row, canPost, canOrder }: { row: MoveRow; canPost: boolean; canOrder: boolean }) {
+function RowMenu({ row, canPost, canOrder, onOpen, onEdit, onDelete }: RowProps & { row: MoveRow }) {
+  const actions = moveActions(row, { post: canPost });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -96,22 +100,41 @@ function RowMenu({ row, canPost, canOrder }: { row: MoveRow; canPost: boolean; c
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        <LockedItem text="In phiếu" />
-        <LockedItem text="In mã vạch" />
-        <LockedItem text="In IMEI" />
-        <LockedItem text="Xuất Excel Bartender" />
-        {/* Phiếu do đơn hay kiểm kho sinh ra không có Sửa, Xóa. Việc 4b mở hai mục này. */}
-        {row.editable && canPost && (
-          <>
-            <LockedItem text="Sửa phiếu" />
-            <LockedItem text="Xóa phiếu" />
-          </>
+        <DropdownMenuItem
+          onSelect={() => {
+            onOpen(row.key);
+          }}
+        >
+          <Eye /> Xem phiếu
+        </DropdownMenuItem>
+        {actions.includes("edit") && (
+          <DropdownMenuItem
+            onSelect={() => {
+              onEdit(row.key);
+            }}
+          >
+            <Pencil /> Sửa phiếu
+          </DropdownMenuItem>
         )}
-        {canOrder && row.orderId !== undefined && (
+        {actions.includes("delete") && (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              onDelete(row.key);
+            }}
+          >
+            <Trash2 /> Xóa phiếu
+          </DropdownMenuItem>
+        )}
+        {actions.includes("openOrder") && canOrder && row.orderId !== undefined && (
           <DropdownMenuItem asChild>
             <Link to={orderHref(row.orderId)}>Mở đơn</Link>
           </DropdownMenuItem>
         )}
+        <LockedItem text="In phiếu" />
+        <LockedItem text="In mã vạch" />
+        <LockedItem text="In IMEI" />
+        <LockedItem text="Xuất Excel Bartender" />
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -158,7 +181,7 @@ function Cell({ id, row, c, ...p }: RowProps & { id: MoveColumnId; row: MoveRow;
         </>
       );
     case "menu":
-      return <RowMenu row={row} canPost={p.canPost} canOrder={p.canOrder} />;
+      return <RowMenu row={row} {...p} />;
   }
 }
 
@@ -243,7 +266,7 @@ export function PhoneCard({ row, ...p }: RowProps & { row: MoveRow }) {
           </div>
         </div>
         <div data-no-open>
-          <RowMenu row={row} canPost={p.canPost} canOrder={p.canOrder} />
+          <RowMenu row={row} {...p} />
         </div>
       </div>
       <div className="mt-1 flex items-start justify-between gap-3">

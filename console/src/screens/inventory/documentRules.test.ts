@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from "../../app/errors";
 import {
   addScanned,
   checkLines,
+  editShortage,
   fromApiLines,
   hasSupplier,
   insufficientLine,
@@ -147,5 +148,38 @@ describe("insufficientLine: xuất quá số có thể bán", () => {
     expect(insufficientLine(err("insufficient_stock", { variantId: "khac", available: 3 }), lines)).toBeNull();
     expect(insufficientLine(new NetworkError(), lines)).toBeNull();
     expect(insufficientLine(null, lines)).toBeNull();
+  });
+});
+
+describe("editShortage: sửa, xóa phiếu làm tồn âm", () => {
+  const err = (variantId: string, available: number) =>
+    new ApiError({ status: 409, code: "insufficient_stock", details: { variantId, available } });
+  it("phiếu nhập 10, đã bán 8, sửa còn 5: thiếu 3", () => {
+    expect(editShortage(err(A, 2), [line(A, "10")], [line(A, "5")], "import")).toEqual({
+      variantId: A,
+      available: 2,
+      missing: 3,
+      removed: false,
+      limit: 8,
+    });
+  });
+  it("bỏ hẳn dòng hay xóa cả phiếu: vẫn chỉ đúng mã đó", () => {
+    expect(editShortage(err(B, 2), [line(A, "1"), line(B, "10")], [line(A, "1")], "import")).toEqual({
+      variantId: B,
+      available: 2,
+      missing: 8,
+      removed: true,
+      limit: 8,
+    });
+  });
+  it("phiếu xuất 5 sửa lên 8 khi còn bán được 2: thiếu 1", () => {
+    expect(editShortage(err(A, 2), [line(A, "5")], [line(A, "8")], "export")).toMatchObject({ missing: 1 });
+  });
+  it("mã mới thêm vào phiếu xuất; lỗi khác ra null", () => {
+    expect(editShortage(err(B, 0), [line(A, "1")], [line(A, "1"), line(B, "2")], "export")).toMatchObject({
+      variantId: B,
+      missing: 2,
+    });
+    expect(editShortage(new NetworkError(new Error("x")), [line(A, "1")], [], "import")).toBeNull();
   });
 });

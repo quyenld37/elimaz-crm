@@ -87,8 +87,8 @@ export const editPostedStockDocument = (
   { id, ...body }: { id: string; version: number; party: Party; note: string; lines: EditLineBody[] },
 ) =>
   unwrap(
-    client.post<{ 200: StockDocument }>({
-      url: "/api/v1/inventory/documents/{id}/edit",
+    client.put<{ 200: StockDocument }>({
+      url: "/api/v1/inventory/documents/{id}/posted",
       path: { id },
       body,
       headers: writeHeaders(key),
