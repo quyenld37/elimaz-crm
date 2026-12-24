@@ -442,6 +442,58 @@ func TestRefundsConsumer_ReturnAndCancelOnce(t *testing.T) {
 	}
 }
 
+// Chi hoàn phiếu trả (300.000) xong rồi mới hủy D2: khoản hủy là phần đã thu còn lại; đơn trừ ngay số đã chi, hết tiền
+// thì refunded. Giao lại sự kiện hủy không đổi gì.
+func TestRefundsConsumer_CancelAfterReturnPaid(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	for _, c := range []struct {
+		name          string
+		paid          int64
+		wantCancel    int64
+		wantPrepaid   int64
+		paymentStatus string
+	}{
+		{"cọc bằng tiền hoàn", 300000, 0, 0, order.PaymentRefunded},
+		{"cọc ít hơn tiền hoàn", 200000, 0, 0, order.PaymentRefunded},
+		{"đã thu đủ", 630000, 330000, 330000, order.PaymentPartial},
+	} {
+		o := e.orderD2()
+		e.mustRecord(o.ID, cash.MethodDeposit, c.paid)
+		_, ev := e.returnOne(o, order.TopicOrderPartiallyReturned)
+		e.mustDeliver(ev)
+		if _, err := e.pay(e.obligations(o.ID)[0].ID, 300000); err != nil {
+			t.Fatalf("%s: chi hoàn phiếu trả: %v", c.name, err)
+		}
+		e.cancel(o.ID)
+		cancelled := e.orderEvent(o.ID, "order.cancelled")
+		e.mustDeliver(cancelled)
+		m := e.money(o.ID)
+		if got := e.amounts(o.ID)[cash.RefundOrderCancel]; got != c.wantCancel || m.prepaid != c.wantPrepaid ||
+			m.paymentStatus != c.paymentStatus {
+			t.Errorf("%s: khoản hủy %d, đơn %+v", c.name, got, m)
+		}
+		e.mustDeliver(cancelled)
+		if again := e.money(o.ID); again != m {
+			t.Errorf("%s: giao lại sự kiện hủy đổi đơn: %+v → %+v", c.name, m, again)
+		}
+		if c.wantCancel == 0 {
+			continue
+		}
+		for _, ob := range e.obligations(o.ID) {
+			if ob.Source != cash.RefundOrderCancel {
+				continue
+			}
+			if _, err := e.pay(ob.ID, ob.Amount); err != nil {
+				t.Fatalf("%s: chi khoản hủy: %v", c.name, err)
+			}
+		}
+		if m := e.money(o.ID); m.prepaid != 0 || m.paymentStatus != order.PaymentRefunded {
+			t.Errorf("%s: chi hết mà đơn %+v", c.name, m)
+		}
+	}
+}
+
 // Hủy đơn và nhận phiếu trả giao song song cho consumer → tổng nghĩa vụ vẫn đúng số đã thu; phiếu thứ hai trên đơn đã
 // hủy không mở thêm khi tiền hủy đã tính đủ.
 func TestRefundsConsumer_ReturnAndCancelConcurrent(t *testing.T) {

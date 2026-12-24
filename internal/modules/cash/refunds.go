@@ -89,8 +89,8 @@ func lockObligation(ctx context.Context, tx pgx.Tx, id uuid.UUID,
 // đơn (nhóm 7) rồi nghĩa vụ (nhóm 9); nghĩa vụ không open → ErrObligationClosed; vượt số còn phải hoàn →
 // ErrRefundExceedsRemaining (câu UPDATE cũng có điều kiện paid_amount + amount ≤ amount, status open); chi đủ → paid;
 // chèn phiếu refund số âm gắn nghĩa vụ. Đơn đã hủy (nghĩa vụ order_cancel, phiếu khách trả): tổng phiếu của đơn đẩy về
-// đơn (ApplyPaymentTotals, max(tổng, 0)) và khi chi đủ mà tổng về 0 thì đơn refunded (MarkRefunded). Đơn chưa hủy: tiền của đơn giữ nguyên (Quyết định 1 của Task M3-30). Đầu vào sai → ErrInvalidInput; không có →
-// ErrObligationNotFound. Trả nghĩa vụ sau khi chi.
+// đơn (ApplyPaymentTotals, max(tổng, 0)) và khi chi đủ mà tổng về 0 thì đơn refunded (MarkRefunded). Đơn chưa hủy: tiền
+// của đơn giữ nguyên (Quyết định 1 của Task M3-30). Đầu vào sai → ErrInvalidInput; không có → ErrObligationNotFound. Trả nghĩa vụ sau khi chi.
 func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, amount int64, reference string,
 	a Actor,
 ) (RefundObligation, error) {

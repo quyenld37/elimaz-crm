@@ -36,7 +36,8 @@ const topicCancelled = "order." + order.StatusCancelled
 // Consumer mở nghĩa vụ hoàn theo sự kiện đơn:
 //
 //   - order.cancelled: tổng phiếu của đơn trừ bù đổi hàng (exchange_credit) > 0 → nghĩa vụ order_cancel bằng số đó,
-//     bớt phần chưa chi của các nghĩa vụ customer_return còn mở (mỗi đồng chỉ hoàn một lần, chủ shop 25/12/2026).
+//     bớt phần chưa chi của các nghĩa vụ customer_return còn mở (mỗi đồng chỉ hoàn một lần, chủ shop 25/12/2026);
+//     đơn đã chi hoàn phiếu trả thì đẩy tổng phiếu về đơn, hết tiền thì đơn refunded.
 //   - order.returned, order.partially_returned của phiếu customer_return có refundAmount > 0 → nghĩa vụ customer_return
 //     gắn phiếu bằng refundAmount, không xét đơn gốc đã giao hay đã thu tiền chưa (như Nhanh, chủ shop 24/12/2026).
 //     Đơn đã có nghĩa vụ order_cancel: chỉ mở phần nghĩa vụ đó chưa tính.
@@ -70,21 +71,7 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	q := store.New(tx)
 	switch e.Topic {
 	case topicCancelled:
-		if err := lockOrder(ctx, tx, q, p.OrderID); err != nil {
-			return err
-		}
-		paid, err := q.PaidBeforeCancel(ctx, p.OrderID)
-		if err != nil {
-			return fmt.Errorf("đọc tiền đã thu của đơn hủy: %w", err)
-		}
-		returns, err := q.OpenReturnRefunds(ctx, p.OrderID)
-		if err != nil {
-			return fmt.Errorf("đọc nghĩa vụ phiếu trả của đơn hủy: %w", err)
-		}
-		if paid <= returns {
-			return nil
-		}
-		return open(ctx, q, p.OrderID, nil, SourceOrderCancel, paid-returns)
+		return c.cancelled(ctx, tx, q, e.TenantID, p.OrderID)
 	case order.TopicOrderCreated:
 		o, err := orderOf(ctx, q, p.OrderID)
 		if err != nil || o.OrderType != order.OrderTypeExchange {
@@ -102,7 +89,7 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	if p.RefundAmount <= 0 || p.ReturnID == uuid.Nil {
 		return nil
 	}
-	if err := lockOrder(ctx, tx, q, p.OrderID); err != nil {
+	if _, err := lockOrder(ctx, tx, q, p.OrderID); err != nil {
 		return err
 	}
 	due, err := q.ReturnRefundDue(ctx, store.ReturnRefundDueParams{
@@ -117,17 +104,71 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	return open(ctx, q, p.OrderID, &p.ReturnID, SourceCustomerReturn, due)
 }
 
-// lockOrder khóa đơn id (ADR-46 nhóm 7) trước khi đọc và mở nghĩa vụ: hai sự kiện của cùng đơn (hủy, nhận phiếu trả)
-// chạy lần lượt nên không cùng tính một khoản tiền. Đơn không có → queue.ErrPermanent.
-func lockOrder(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID) error {
-	o, err := orderOf(ctx, q, id)
+// cancelled mở nghĩa vụ order_cancel của đơn id vừa hủy bằng tiền khách đã trả trừ phần chưa chi của các nghĩa vụ phiếu
+// trả, rồi settleReturns.
+func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, id uuid.UUID) error {
+	snap, err := lockOrder(ctx, tx, q, id)
 	if err != nil {
 		return err
 	}
-	if err := order.Lock(ctx, tx, o.SellerID, id); err != nil {
-		return fmt.Errorf("khóa đơn: %w", err)
+	paid, err := q.PaidBeforeCancel(ctx, id)
+	if err != nil {
+		return fmt.Errorf("đọc tiền đã thu của đơn hủy: %w", err)
+	}
+	returns, err := q.OpenReturnRefunds(ctx, id)
+	if err != nil {
+		return fmt.Errorf("đọc nghĩa vụ phiếu trả của đơn hủy: %w", err)
+	}
+	if paid > returns {
+		if err := open(ctx, q, id, nil, SourceOrderCancel, paid-returns); err != nil {
+			return err
+		}
+	}
+	return c.settleReturns(ctx, tx, q, tenantID, snap, returns == 0)
+}
+
+// settleReturns đẩy tổng phiếu về đơn snap vừa hủy (đã khóa) khi đơn có phiếu chi hoàn của phiếu khách trả: chi lúc đơn
+// chưa hủy thì tiền của đơn giữ nguyên (PayRefund), nên lần hủy phải trừ. done (không còn khoản phiếu trả nào chờ chi) và
+// tổng ≤ 0 → đơn refunded. Đơn đã refunded (sự kiện giao lại) → không đổi gì.
+func (c Consumer) settleReturns(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID uuid.UUID, snap order.Snapshot,
+	done bool,
+) error {
+	total, err := q.PaymentsTotal(ctx, snap.ID)
+	if err != nil {
+		return fmt.Errorf("đọc tổng phiếu của đơn hủy: %w", err)
+	}
+	gross, err := q.OrderPaidTotal(ctx, snap.ID)
+	if err != nil {
+		return fmt.Errorf("đọc tiền đã trả của đơn hủy: %w", err)
+	}
+	if gross == total || snap.PaymentStatus == order.PaymentRefunded {
+		return nil
+	}
+	a := order.Actor{TenantID: tenantID, Type: systemActor}
+	if err := c.Orders.ApplyPaymentTotals(ctx, tx, snap.SellerID, snap.ID, max(total, 0), a, c.now()); err != nil {
+		return fmt.Errorf("đẩy tổng đã thanh toán về đơn hủy: %w", err)
+	}
+	if !done || total > 0 {
+		return nil
+	}
+	if err := c.Orders.MarkRefunded(ctx, tx, snap.SellerID, snap.ID, a, c.now()); err != nil {
+		return fmt.Errorf("ghi đơn hủy đã hoàn tiền: %w", err)
 	}
 	return nil
+}
+
+// lockOrder khóa đơn id (ADR-46 nhóm 7) trước khi đọc và mở nghĩa vụ: hai sự kiện của cùng đơn (hủy, nhận phiếu trả)
+// chạy lần lượt nên không cùng tính một khoản tiền. Đơn không có → queue.ErrPermanent.
+func lockOrder(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID) (order.Snapshot, error) {
+	o, err := orderOf(ctx, q, id)
+	if err != nil {
+		return order.Snapshot{}, err
+	}
+	snap, err := order.LockSnapshot(ctx, tx, o.SellerID, id)
+	if err != nil {
+		return order.Snapshot{}, fmt.Errorf("khóa đơn: %w", err)
+	}
+	return snap, nil
 }
 
 // now là lúc xử lý (UTC).

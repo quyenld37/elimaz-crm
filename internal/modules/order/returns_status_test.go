@@ -145,7 +145,8 @@ func TestEdit_KeepsReturnedLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused("bỏ dòng A sau khi hủy phiếu", editLines(editAdd(b, 1, 0)))
-	if got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, Lines: editLines(editKeep(ia, 1, 0))}, e.actor); got.Items[0].Qty != 1 {
+	got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, Lines: editLines(editKeep(ia, 1, 0))}, e.actor)
+	if got.Items[0].Qty != 1 {
 		t.Errorf("giảm A còn 1 sau khi hủy phiếu: %+v", got.Items)
 	}
 	got = e.mustEdit(o.ID, order.EditInput{Version: got.Version, OrderDiscount: editPtr(int64(10000))}, e.actor)
