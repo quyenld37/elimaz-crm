@@ -113,13 +113,65 @@ tồn kho. Mở của "Danh sách đơn hàng" thấy:
   Nhà cung cấp, Thành viên bình thường, Nhập liệu website. Ngày đọc đều tắt, ô ngày trống.
 - Ghi chú trên màn: chọn nhóm quyền cần giới hạn (và số ngày cho phép xem nếu có) rồi bấm Lưu.
 
+### Bật thử công tắc xem dữ liệu bằng tài khoản [TEST] (24/12/2026, đã trả về như cũ)
+
+Chủ shop cho phép. Tài khoản Giám đốc bật công tắc; tài khoản [TEST] đăng nhập ở một profile trình duyệt khác để đọc màn. Trong lúc
+thử, tài khoản [TEST] được cấp tạm quyền riêng: bộ ô của nhóm Thủ kho, thêm "Thông tin chi tiết đơn hàng", "Danh sách khách hàng" và
+báo cáo "Theo kênh bán". Dữ liệu test: một sản phẩm, một đơn do chính tài khoản [TEST] tạo.
+
+**Cách công tắc lưu:**
+
+- 18 công tắc chính: bấm là lưu ngay, hiện "Lưu cài đặt thành công". Nhanh không hỏi lại.
+- Công tắc theo nhóm trong "Cài đặt nâng cao": bật nhóm rồi bấm Lưu mới lưu.
+- Có hiệu lực ngay ở lần tải trang kế tiếp của nhân viên, không cần đăng nhập lại.
+
+**"Danh sách đơn hàng: chỉ thấy đơn do nhân viên đó tạo"** (thử bằng Cài đặt nâng cao, chỉ bật nhóm Thủ kho, công tắc chính vẫn tắt):
+
+- Bật riêng một nhóm trong Cài đặt nâng cao là đủ để giới hạn nhóm đó, không cần bật công tắc chính.
+- Tài khoản [TEST] chưa tạo đơn nào: danh sách trống, các tab (Xác nhận, In & đóng gói, Đang chuyển, Cần xử lý) không còn số đếm.
+- Sau khi tài khoản [TEST] tự tạo một đơn: danh sách còn đúng đơn đó, chân bảng "1 - 1 / 1", tab Xác nhận đếm 1. Số đếm trên tab lọc theo cùng luật.
+- Mở chi tiết đơn của người khác bằng đường dẫn: "Bạn không có quyền truy cập trang này".
+- Chưa thử: bật công tắc chính (áp cho mọi nhóm, sẽ đổi danh sách đơn của nhân viên thật) và ô số ngày.
+
+**"Chi tiết đơn hàng: cho xem chi tiết đơn do nhân viên khác tạo"** (bật trong lúc nhóm Thủ kho đang bị giới hạn như trên):
+
+- Tài khoản [TEST] mở được chi tiết đơn của người khác bằng đường dẫn, đủ các tab theo quyền của nó.
+- Danh sách đơn vẫn chỉ có đơn của chính nó. Công tắc này chỉ mở trang chi tiết, không mở danh sách.
+
+**"Danh sách đơn hàng: nhân viên bán hàng chỉ thấy đơn được gắn cho nhân viên đó":**
+
+- Tài khoản [TEST] ở nhóm Thủ kho: bật công tắc không đổi gì, vẫn thấy toàn bộ đơn.
+- Đổi tài khoản [TEST] sang nhóm "Nhân viên bán hàng" rồi bật: danh sách trống, kể cả đơn do chính nó tạo nhưng ô "Nhân viên bán hàng" của đơn để trống. Mở chi tiết đơn của người khác: "Bạn không có quyền truy cập trang này".
+- Tài khoản Giám đốc điền tài khoản [TEST] vào ô "Nhân viên bán hàng" của đơn test: tài khoản [TEST] thấy đúng một đơn đó.
+- Vậy công tắc này chỉ áp cho tài khoản thuộc nhóm "Nhân viên bán hàng", và lọc theo ô "Nhân viên bán hàng" (NVBH) của đơn, không theo người tạo.
+
+**"Danh sách khách hàng: chỉ thấy khách gắn cho nhân viên đó phụ trách"** (công tắc cả shop, bật khoảng một phút):
+
+- Tài khoản [TEST] (không phụ trách khách nào): danh sách khách trống. Tắt công tắc thì thấy lại toàn bộ.
+- Chú thích cạnh công tắc trên Nhanh: muốn một nhóm hay một người vẫn xem hết thì phân thêm quyền "Xem toàn bộ khách hàng"; và khi bật, lúc nhân viên bán hàng gõ gợi ý thông tin khách, hệ thống chỉ hiện khách khi đã gõ từ 8 số điện thoại trở lên.
+- Chưa thử: gắn một khách cho tài khoản [TEST] rồi xem khách đó có hiện không.
+
+**"Báo cáo đơn hàng theo kênh bán: cho xem doanh số toàn bộ nhân viên":**
+
+- Khi nhóm Thủ kho đang bị giới hạn "đơn do mình tạo" (qua Cài đặt nâng cao) và công tắc này tắt, báo cáo Theo kênh bán của tài khoản [TEST] vẫn là số của cả shop, y như lúc chưa giới hạn.
+- Bật công tắc: không đổi gì (cùng tổng số đơn, cùng số dòng, cùng bộ lọc).
+- Vậy trong cách thử này **không thấy công tắc có tác dụng**. Có thể nó chỉ có tác dụng khi bật công tắc chính "đơn do mình tạo"; chưa thử vì công tắc chính đổi danh sách đơn của nhân viên thật.
+
+**Thấy thêm trong lúc thử:**
+
+- Đổi nhóm quyền của một tài khoản thì quyền riêng của tài khoản đó bị xóa hết; tab Phân quyền hiện lại câu "đang sử dụng các quyền mặc định của nhóm nhân viên".
+- Mũi tên đỏ cạnh tên nhóm ở tab Phân quyền: bấm thì cột "Phân quyền" được tích sẵn đúng các ô của nhóm. Chưa bấm Lưu thì chưa lưu gì.
+- Dòng quyền để vào Danh sách đơn hàng tên là "Danh sách đơn đặt hàng".
+
+**Trả về như cũ, đã kiểm:** tải lại trang Phân quyền xem dữ liệu, cả 18 công tắc chính và mọi công tắc nhóm đều tắt. Tài khoản [TEST] về
+nhóm Thủ kho, quyền riêng chỉ còn "In nhãn đơn hàng" như trước lúc thử. Sản phẩm test, đơn test và khách test đã xóa; tìm lại không còn.
+
 ## 6. Chưa xem, chưa biết (không suy đoán)
 
 - Mới thử một nhóm (Thủ kho) và chủ yếu ở màn Đơn hàng. Các nhóm khác, các module khác chưa thử.
 - Bấm một việc không có quyền thì máy chủ trả gì: chưa thử, vì chỉ xem.
-- Mũi tên đỏ cạnh tên nhóm ở tab Phân quyền: rê chuột không hiện chú thích, chưa bấm nên chưa biết nó làm gì.
 - Nút "Khởi tạo phân quyền mặc định" ở tab Phân quyền của một người: chưa bấm, chưa biết nó chỉ đặt lại người đó hay rộng hơn.
-- "Cài đặt nâng cao" của 3 công tắc còn lại: chưa mở. Chưa bật thử công tắc nào nên chưa thấy dữ liệu bị giới hạn trông ra sao.
+- "Cài đặt nâng cao" của 3 công tắc còn lại: chưa mở. 13 công tắc CRM khóa: chưa bật thử. 5 công tắc CRM làm: đã bật thử 24/12 (mục trên), trừ công tắc chính "đơn do mình tạo", ô số ngày, và việc gắn khách cho một nhân viên.
 - Nút "Khởi tạo phân quyền mặc định" ở tab Phân quyền nhóm: không bấm vì có thể đổi quyền của nhân viên thật; chưa biết chính xác nó làm gì.
 - Tab Phòng ban, Log profile: ngoài phạm vi lượt đọc này.
 
