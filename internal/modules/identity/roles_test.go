@@ -67,6 +67,8 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"report.inventory.read",
 			// M7 (Task 260).
 			"inventory.stocktake.opening", "inventory.legacy_return.create",
+			// SP-2.
+			"catalog.cost.read",
 		},
 		"accountant": {
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -109,6 +111,21 @@ func TestDefaultRoles_Content(t *testing.T) {
 			if !identity.IsKnown(p) {
 				t.Errorf("%s có quyền lạ %s", r.Key, p)
 			}
+		}
+	}
+}
+
+// SP-2: đúng ba vai trò mẫu xem được giá nhập, giá vốn; vai trò nào xem được nhật ký thao tác thì cũng xem được giá, vì
+// nhật ký sửa sản phẩm lưu cả giá nhập cũ và mới.
+func TestDefaultRoles_CostRead(t *testing.T) {
+	t.Parallel()
+	const cost = identity.Permission("catalog.cost.read")
+	if got := rolesWith(cost); !slices.Equal(got, []string{"manager", "owner", "warehouse"}) {
+		t.Errorf("vai trò mẫu có %s = %v, mong manager, owner, warehouse", cost, got)
+	}
+	for _, r := range identity.DefaultRoles {
+		if slices.Contains(r.Permissions, "audit.read") && !slices.Contains(r.Permissions, cost) {
+			t.Errorf("%s có audit.read mà thiếu %s", r.Key, cost)
 		}
 	}
 }

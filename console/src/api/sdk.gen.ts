@@ -423,7 +423,7 @@ export const getOriginalImageUrl = <ThrowOnError extends boolean = false>(option
 /**
  * Tạo bản nhập sản phẩm từ tệp Excel đã tải lên (mục đích catalog_import); kiểm chạy nền
  *
- * Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate); đọc kết quả bằng getCatalogImport. Tệp không có, của shop khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409 file_not_ready. Bước áp dụng ở applyCatalogImport.
+ * Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden. Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate); đọc kết quả bằng getCatalogImport. Tệp không có, của shop khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409 file_not_ready. Bước áp dụng ở applyCatalogImport.
  */
 export const createCatalogImport = <ThrowOnError extends boolean = false>(options: Options<CreateCatalogImportData, ThrowOnError>): RequestResult<CreateCatalogImportResponses, CreateCatalogImportErrors, ThrowOnError> => (options.client ?? client).post<CreateCatalogImportResponses, CreateCatalogImportErrors, ThrowOnError>({
     url: '/api/v1/catalog/imports',
@@ -447,7 +447,7 @@ export const getCatalogImport = <ThrowOnError extends boolean = false>(options: 
 /**
  * Áp bản nhập ready (ghi tất cả hoặc không); việc chạy nền
  *
- * Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc catalog.import.apply. Việc khóa và kiểm lại plan với dữ liệu hiện tại rồi ghi mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu đổi từ lúc kiểm (SKU vừa bị mẫu khác lấy…) → failed với lỗi từng dòng, không ghi gì; tệp cùng nội dung vừa được áp → duplicate. Đọc kết quả bằng getCatalogImport. Bản nhập không ở ready → 409 import_not_ready; version cũ → 409 version_conflict.
+ * Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden. Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc catalog.import.apply. Việc khóa và kiểm lại plan với dữ liệu hiện tại rồi ghi mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu đổi từ lúc kiểm (SKU vừa bị mẫu khác lấy…) → failed với lỗi từng dòng, không ghi gì; tệp cùng nội dung vừa được áp → duplicate. Đọc kết quả bằng getCatalogImport. Bản nhập không ở ready → 409 import_not_ready; version cũ → 409 version_conflict.
  */
 export const applyCatalogImport = <ThrowOnError extends boolean = false>(options: Options<ApplyCatalogImportData, ThrowOnError>): RequestResult<ApplyCatalogImportResponses, ApplyCatalogImportErrors, ThrowOnError> => (options.client ?? client).post<ApplyCatalogImportResponses, ApplyCatalogImportErrors, ThrowOnError>({
     url: '/api/v1/catalog/imports/{id}/apply',
