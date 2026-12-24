@@ -166,6 +166,15 @@ func (c *cancelEnv) shipper() (*fulfillment.Service, uuid.UUID) {
 // confirm xác nhận đơn id (nhân viên Chủ) để Gửi hãng được.
 func (c *cancelEnv) confirm(id uuid.UUID) {
 	c.t.Helper()
+	c.asOwner(id, func(tx pgx.Tx, w order.Writer, a order.Actor, version int64) error {
+		_, err := w.Confirm(c.t.Context(), tx, c.seller, id, version, a, time.Now().UTC())
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// asOwner đọc đơn id rồi chạy change ở version hiện tại của đơn, người làm là nhân viên Chủ của env.
+func (c *cancelEnv) asOwner(id uuid.UUID, change func(tx pgx.Tx, w order.Writer, a order.Actor, version int64) error) {
+	c.t.Helper()
 	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
 	a := order.Actor{TenantID: c.tenant, UserID: c.owner.UserID, Type: "staff"}
 	c.app(func(tx pgx.Tx) error {
@@ -173,8 +182,7 @@ func (c *cancelEnv) confirm(id uuid.UUID) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err = w.Confirm(c.t.Context(), tx, c.seller, id, o.Version, a, time.Now().UTC())
-		return err //nolint:wrapcheck // test
+		return change(tx, w, a, o.Version)
 	})
 }
 

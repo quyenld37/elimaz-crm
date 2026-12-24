@@ -345,7 +345,7 @@ func (s *stagingSeeder) oneOrder(ctx context.Context, tx pgx.Tx, w order.Writer,
 	}
 	switch {
 	case cancel:
-		_, err = w.Cancel(ctx, tx, s.seller, res.Order.ID, res.Order.Version, order.CancelCustomerChangedMind, "", a, now)
+		_, err = w.Cancel(ctx, tx, s.seller, res.Order.ID, res.Order.Version, order.CancelKindCustomer, order.CancelCustomerChangedMind, "", a, now)
 	case packing != "":
 		_, err = w.SetPackingStatus(ctx, tx, s.seller, []uuid.UUID{res.Order.ID}, packing, a, now)
 	}

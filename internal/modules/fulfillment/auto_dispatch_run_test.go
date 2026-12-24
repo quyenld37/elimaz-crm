@@ -517,6 +517,29 @@ func TestAutoDispatchStaleInBatch(t *testing.T) {
 	a.stagesAre(gone.ID, "evaluate:dispatch", "recheck:stale")
 }
 
+// Đơn bị xóa khi đang chờ lô (deleted_at; order.Get không còn thấy đơn): kiểm lại bỏ đơn khỏi lô như đơn bị hủy (stale),
+// lượt không tính lỗi, đơn không sang "Cần duyệt" và không còn là ứng viên ở lượt sau.
+func TestAutoDispatchDeletedInBatch(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	gone := a.webOrder("0901000009", a.now().Add(-50*time.Minute))
+	a.run()
+	a.stateIs(gone.ID, fulfillment.AutoDispatchQueued, "")
+	a.ownerExec(`UPDATE ord.orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'deleted',
+		deleted_at = now(), deleted_label = 'confirmed', version = version + 2 WHERE id = $1`, gone.ID)
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.Stale != 1 || sum.Sent != 0 || sum.Review != 0 || sum.Failed != 0 {
+		t.Fatalf("lượt kiểm lại đơn đã xóa: %+v", sum)
+	}
+	a.stateIs(gone.ID, fulfillment.AutoDispatchExcluded, fulfillment.AutoDispatchReasonStale)
+	a.setNow(vnAt(10, 32))
+	if sum := a.run(); sum.Queued != 0 || sum.Stale != 0 || sum.Failed != 0 {
+		t.Fatalf("lượt sau: %+v", sum)
+	}
+	a.stateIs(gone.ID, fulfillment.AutoDispatchExcluded, fulfillment.AutoDispatchReasonStale)
+}
+
 // Hai lượt chạy cùng lúc trên cùng đơn trong lô: đúng một vận đơn, đúng một lần gửi trong nhật ký.
 func TestAutoDispatchConcurrentBatches(t *testing.T) {
 	t.Parallel()

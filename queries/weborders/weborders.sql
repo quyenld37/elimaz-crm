@@ -11,7 +11,7 @@ WHERE s.id = @id AND s.seller_id = @seller_id;
 
 -- name: WebOrderChanges :many
 -- Đơn web (có mã ngoài; đơn kênh web nhân viên nhập không mã ngoài thì website không biết) của người bán seller_id có (changed_at, id) > (since, after_id), changed_at là lúc muộn hơn của lần đổi đơn
--- và lần đổi trạng thái vận đơn hiện hành; xếp tăng dần, tối đa lim dòng. Ứng viên lấy từ hai index (0509) rồi hợp.
+-- và lần đổi trạng thái vận đơn hiện hành; xếp tăng dần, tối đa lim dòng. Đơn đã xóa vẫn có trong luồng (deleted = true; lệnh xóa ghi updated_at) để website nhận trạng thái deleted. Ứng viên lấy từ hai index (0509) rồi hợp.
 WITH cand AS (
     SELECT o.id
     FROM ord.orders_v AS o
@@ -25,12 +25,13 @@ WITH cand AS (
 ), changed AS (
     SELECT o.id, o.external_ref::text AS external_ref, o.status, o.pending_reason, o.packing_status,
            coalesce(s.status, '')::text AS shipment_status, s.delivered_at,
+           (o.deleted_at IS NOT NULL)::boolean AS deleted,
            greatest(o.updated_at, coalesce(s.last_status_at, o.updated_at))::timestamptz AS changed_at
     FROM cand
     JOIN ord.orders_v AS o ON o.id = cand.id AND o.seller_id = @seller_id
     LEFT JOIN fulfillment.shipments_v AS s ON s.id = o.current_shipment_id AND s.seller_id = o.seller_id
 )
-SELECT id, external_ref, status, pending_reason, packing_status, shipment_status, delivered_at, changed_at
+SELECT id, external_ref, status, pending_reason, packing_status, shipment_status, delivered_at, deleted, changed_at
 FROM changed
 WHERE (changed_at, id) > (@since::timestamptz, @after_id::uuid)
 ORDER BY changed_at, id

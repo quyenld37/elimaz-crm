@@ -85,27 +85,34 @@ func (q *Queries) ListOrderReturns(ctx context.Context, orderID uuid.UUID) ([]Li
 	return items, nil
 }
 
-const orderCancelledViaCarrier = `-- name: OrderCancelledViaCarrier :one
-SELECT cancelled_via_carrier FROM ord.orders WHERE seller_id = $1 AND id = $2
+const orderCancelFlags = `-- name: OrderCancelFlags :one
+SELECT cancelled_via_carrier, COALESCE(cancel_kind, '')::text AS cancel_kind
+FROM ord.orders
+WHERE seller_id = $1 AND id = $2
 `
 
-type OrderCancelledViaCarrierParams struct {
+type OrderCancelFlagsParams struct {
 	SellerID uuid.UUID
 	ID       uuid.UUID
 }
 
-// Cờ "HVC hủy" của đơn (Task 593, 0551). Câu riêng, không nằm trong GetOrderBase: test migrate dữ liệu cũ (trước
-// 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
-func (q *Queries) OrderCancelledViaCarrier(ctx context.Context, arg OrderCancelledViaCarrierParams) (bool, error) {
-	row := q.db.QueryRow(ctx, orderCancelledViaCarrier, arg.SellerID, arg.ID)
-	var cancelled_via_carrier bool
-	err := row.Scan(&cancelled_via_carrier)
-	return cancelled_via_carrier, err
+type OrderCancelFlagsRow struct {
+	CancelledViaCarrier bool
+	CancelKind          string
+}
+
+// Cờ "HVC hủy" (Task 593, 0551) và kiểu hủy nhân viên chọn (0801; ” khi không có) của đơn. Câu riêng, không nằm
+// trong GetOrderBase: test migrate dữ liệu cũ (trước 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
+func (q *Queries) OrderCancelFlags(ctx context.Context, arg OrderCancelFlagsParams) (OrderCancelFlagsRow, error) {
+	row := q.db.QueryRow(ctx, orderCancelFlags, arg.SellerID, arg.ID)
+	var i OrderCancelFlagsRow
+	err := row.Scan(&i.CancelledViaCarrier, &i.CancelKind)
+	return i, err
 }
 
 const orderExists = `-- name: OrderExists :one
 
-SELECT EXISTS (SELECT 1 FROM ord.orders WHERE seller_id = $1 AND id = $2)
+SELECT EXISTS (SELECT 1 FROM ord.orders WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL)
 `
 
 type OrderExistsParams struct {
@@ -120,4 +127,55 @@ func (q *Queries) OrderExists(ctx context.Context, arg OrderExistsParams) (bool,
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const orderListExtras = `-- name: OrderListExtras :many
+SELECT o.id, o.ship_address, o.carrier_note,
+       coalesce(p.name, '')::text AS province_name, coalesce(w.name, '')::text AS ward_name
+FROM ord.orders AS o
+LEFT JOIN customer.admin_units_v AS p ON p.code = o.ship_address ->> 'provinceCode'
+LEFT JOIN customer.admin_units_v AS w ON w.code = o.ship_address ->> 'wardCode'
+WHERE o.seller_id = $1 AND o.id = ANY($2::uuid[]) AND o.deleted_at IS NULL
+`
+
+type OrderListExtrasParams struct {
+	SellerID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type OrderListExtrasRow struct {
+	ID           uuid.UUID
+	ShipAddress  []byte
+	CarrierNote  string
+	ProvinceName string
+	WardName     string
+}
+
+// Địa chỉ giao và ghi chú gửi hãng của các đơn ids của người bán, cho dòng danh sách đơn (một câu cho cả trang; đơn đã
+// xóa không có). Tên tỉnh, xã tra theo mã trong danh mục công bố customer.admin_units_v (rỗng khi đơn không có mã hay
+// mã không còn trong danh mục).
+func (q *Queries) OrderListExtras(ctx context.Context, arg OrderListExtrasParams) ([]OrderListExtrasRow, error) {
+	rows, err := q.db.Query(ctx, orderListExtras, arg.SellerID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderListExtrasRow{}
+	for rows.Next() {
+		var i OrderListExtrasRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ShipAddress,
+			&i.CarrierNote,
+			&i.ProvinceName,
+			&i.WardName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

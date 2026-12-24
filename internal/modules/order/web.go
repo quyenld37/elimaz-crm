@@ -63,6 +63,10 @@ type WebOrderInput struct {
 	Shipping     *WebShipChoice
 }
 
+// WebStatusDeleted là trạng thái gửi website của đơn đã bị xóa (chủ shop chốt 24/12/2026): khác cancelled, chỉ kèm mã
+// đơn. Không phải trạng thái lưu trong ord.orders.status (đơn đã xóa lưu cancelled).
+const WebStatusDeleted = "deleted"
+
 // WebOrderResult là đơn web đã tạo, hoặc đơn đã có của cùng ExternalRef (Replayed).
 type WebOrderResult struct {
 	OrderID     uuid.UUID
@@ -71,6 +75,9 @@ type WebOrderResult struct {
 	GrandTotal  int64
 	PriceReview bool
 	Replayed    bool
+	// CreatedAt, Deleted chỉ có khi kết quả đọc lại từ đơn đã có (webOrderByRef): lúc tạo, đơn đã bị xóa.
+	CreatedAt time.Time
+	Deleted   bool
 }
 
 // QuoteChangedError là lỗi khi đơn gửi thẳng mà giá hay tổng CRM khác số website đã báo; Quote là báo giá CRM hiện tại.
@@ -193,6 +200,7 @@ func webOrderByRef(ctx context.Context, tx pgx.Tx, seller uuid.UUID, ref string)
 	}
 	return WebOrderResult{
 		OrderID: r.ID, Code: r.Code, Status: r.Status, GrandTotal: r.GrandTotal, PriceReview: r.PriceReview, Replayed: true,
+		CreatedAt: r.CreatedAt, Deleted: r.Deleted,
 	}, true, nil
 }
 

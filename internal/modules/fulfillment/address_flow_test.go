@@ -233,6 +233,27 @@ func TestAddress_ManualResolve(t *testing.T) {
 	}
 }
 
+// Đơn bị xóa khi yêu cầu đổi địa chỉ còn mở: order.Get không còn thấy đơn. Nhân viên xác nhận hãng đã nhận thì yêu
+// cầu vẫn đóng (confirmed), không lỗi, không audit đơn.
+func TestAddress_ManualResolveDeletedOrder(t *testing.T) {
+	t.Parallel()
+	e, _ := newAddressEnv(t, "")
+	o, _, s := e.shipped(1)
+	c := e.mustRequestAddress(s.ID)
+	// Dựng thẳng trạng thái "đã xóa" (CHECK orders_deleted_is_cancelled đòi cancelled); đường xóa thật có test ở order.
+	e.ownerExec("UPDATE ord.orders SET status = 'cancelled', deleted_at = now() WHERE id = $1", o.ID)
+	r, err := e.resolveAddress(c.ID, fulfillment.AddressResolveInput{Result: "confirmed"})
+	if err != nil {
+		t.Fatalf("xác nhận khi đơn đã xóa: %v", err)
+	}
+	if r.Change.Status != "confirmed" || r.OrderAudit != nil {
+		t.Fatalf("sau xác nhận = %+v, audit %v; muốn confirmed, không audit đơn", r.Change, r.OrderAudit)
+	}
+	if status, _ := e.changeStatus(c.ID); status != "confirmed" {
+		t.Fatalf("yêu cầu đang %s, muốn confirmed", status)
+	}
+}
+
 // Nhân viên báo hãng không nhận (manual rejected) → rejected, địa chỉ cũ, không audit đơn.
 func TestAddress_ManualRejected(t *testing.T) {
 	t.Parallel()

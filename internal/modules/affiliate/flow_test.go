@@ -537,7 +537,7 @@ func TestFlow_CancelReturnBeforeDelivery_SelfPurchase_Idempotent(t *testing.T) {
 		if err == nil && a.SourceType != affiliate.SourceCode {
 			t.Fatalf("mã nhập: %+v", a)
 		}
-		_, err = e.ow().Cancel(e.t.Context(), tx, e.shop.Seller, o.ID, o.Version, order.CancelCustomerChangedMind, "", e.oa, t0)
+		_, err = e.ow().Cancel(e.t.Context(), tx, e.shop.Seller, o.ID, o.Version, "", order.CancelCustomerChangedMind, "", e.oa, t0)
 		return err //nolint:wrapcheck // test
 	})
 	e.sync(o.ID, t0)

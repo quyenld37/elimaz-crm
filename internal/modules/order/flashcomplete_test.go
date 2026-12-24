@@ -220,3 +220,57 @@ func TestFlashComplete_NotFlashOrder(t *testing.T) {
 		}
 	}
 }
+
+// Đơn nháp flash sale đã bị shop xóa (chủ shop chốt 24/12/2026): đúng SĐT → kết quả chỉ có mã đơn và trạng thái
+// deleted (tổng 0, Replayed, không ghi gì); SĐT khác vẫn ErrNotFound (không lộ đơn có tồn tại). Đơn chưa xóa của khách
+// khác hoàn tất như cũ.
+func TestFlashComplete_DeletedOrder(t *testing.T) {
+	t.Parallel()
+	f := newFlashWebEnv(t)
+	s := f.schedule(3, 1, 10)
+	res := f.mustBuy(f.in(s, f.phoneCustomer("0912345071"), 1))
+	other := f.mustBuy(f.in(s, f.phoneCustomer("0912345072"), 1))
+	at := f.start.Add(5 * time.Minute)
+	draft := f.getOrder(res.OrderID)
+	f.mustApp(func(tx pgx.Tx) error {
+		_, err := f.writer().Delete(t.Context(), tx, f.seller, draft.ID, draft.Version, f.actor, at)
+		return err //nolint:wrapcheck // test
+	})
+	if _, err := f.complete(f.completeIn(res, "0912345079"), at); !errors.Is(err, order.ErrNotFound) {
+		t.Fatalf("đơn đã xóa, SĐT khác: %v; mong ErrNotFound", err)
+	}
+	got, err := f.complete(f.completeIn(res, "0912345071"), at)
+	if err != nil || got.Status != "deleted" || got.Code != draft.Code ||
+		got.GrandTotal != 0 || !got.Replayed || !got.Deleted || got.OrderID != draft.ID {
+		t.Fatalf("đơn đã xóa, đúng SĐT: %+v, %v; mong mã đơn và trạng thái deleted", got, err)
+	}
+	ok, err := f.complete(f.completeIn(other, "0912345072"), at)
+	if err != nil || ok.Status != order.StatusNew || ok.Deleted {
+		t.Fatalf("đơn chưa xóa: %+v, %v; mong hoàn tất thành new", ok, err)
+	}
+}
+
+// Đơn nháp flash sale hết hạn giữ (đã hủy) rồi mới bị shop xóa: hoàn tất đúng SĐT trả trạng thái deleted, không còn
+// ErrHoldExpired (tình huống "đã hủy sẵn rồi xóa").
+func TestFlashComplete_ExpiredThenDeleted(t *testing.T) {
+	t.Parallel()
+	f := newFlashWebEnv(t)
+	s := f.schedule(3, 1, 10)
+	res := f.mustBuy(f.in(s, f.phoneCustomer("0912345081"), 1))
+	late := f.start.Add(30 * time.Minute) // quá 10 phút giữ suất
+	if _, err := f.complete(f.completeIn(res, "0912345081"), late); !errors.Is(err, order.ErrHoldExpired) {
+		t.Fatalf("hoàn tất quá hạn: %v; mong ErrHoldExpired", err)
+	}
+	expired := f.getOrder(res.OrderID)
+	if expired.Status != order.StatusCancelled {
+		t.Fatalf("đơn quá hạn: %s; mong cancelled", expired.Status)
+	}
+	f.mustApp(func(tx pgx.Tx) error {
+		_, err := f.writer().Delete(t.Context(), tx, f.seller, expired.ID, expired.Version, f.actor, late)
+		return err //nolint:wrapcheck // test
+	})
+	got, err := f.complete(f.completeIn(res, "0912345081"), late)
+	if err != nil || got.Status != "deleted" || got.Code != expired.Code || got.GrandTotal != 0 || !got.Deleted {
+		t.Fatalf("đơn hết hạn rồi xóa: %+v, %v; mong trạng thái deleted", got, err)
+	}
+}

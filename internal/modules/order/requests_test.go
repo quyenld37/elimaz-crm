@@ -43,6 +43,14 @@ func newReqWithExchange(t *testing.T) (*reqEnv, uuid.UUID, order.Request) {
 	return e, v, e.mustRequest("W-1", exchange(v, 1, "FIT"), e.now())
 }
 
+// newReqWithOpenOrder: biến thể v (giá 200.000, tồn 10) và đơn web W-1 chưa giao 1 chiếc v.
+func newReqWithOpenOrder(t *testing.T) (*reqEnv, uuid.UUID, order.Order) {
+	t.Helper()
+	e := newReqEnv(t)
+	v := e.variant(200000, 10)
+	return e, v, e.webOrder("W-1", false, ln(v, 1, 0))
+}
+
 func (e *reqEnv) w() order.Writer {
 	return order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: e.bus}
 }
@@ -256,9 +264,7 @@ func TestRequest_Files(t *testing.T) {
 // ErrRequestNotAllowed; quá 5 yêu cầu trong 24 giờ → ErrRequestLimit.
 func TestRequest_CancelAndLimit(t *testing.T) {
 	t.Parallel()
-	e := newReqEnv(t)
-	v := e.variant(200000, 10)
-	o := e.webOrder("W-1", false, ln(v, 1, 0))
+	e, v, o := newReqWithOpenOrder(t)
 	e.mustRequest("W-1", cancelIn(), e.now())
 	_, err := e.create("W-1", cancelIn(), e.now())
 	wantErr(t, "hủy lần hai", err, order.ErrDuplicateOpen)

@@ -108,3 +108,24 @@ func CustomerLabel(a Axes) LabelKey {
 		return l
 	}
 }
+
+// LabelBefore trả nhãn của đơn trước bước đang chờ hãng, để màn hình còn hiện đơn "đang ở đâu": đơn Đang gửi hãng
+// (sending) → nhãn tính bỏ trục vận đơn (đã xác nhận, đang đóng gói, đã đóng gói); đơn Đang yêu cầu hủy
+// (cancel_requested) → nhãn của đơn đã xác nhận với vận đơn hiện hành (chờ thu gom, đang chuyển…); vận đơn đã sang
+// cancel_requested (đã báo hãng hủy) chỉ đi từ chờ thu gom (fulfillment requestCarrierCancel) nên tính là chờ thu gom.
+// Nhãn khác → rỗng.
+func LabelBefore(a Axes) LabelKey {
+	l := Label(a)
+	if l == LabelSending {
+		a.ShipmentStatus = ""
+		return Label(a)
+	}
+	if l != LabelCancelRequested {
+		return ""
+	}
+	a.Status = "confirmed"
+	if a.ShipmentStatus == "cancel_requested" {
+		a.ShipmentStatus = "awaiting_pickup"
+	}
+	return Label(a)
+}

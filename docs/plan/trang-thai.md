@@ -43,7 +43,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 
 | # | Module | Plan duyệt | Plan kỹ thuật | Dựng màn giả | Chủ shop chốt màn | Máy chủ bổ sung | Nối API, chạy thử | Gộp vào main |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Đơn hàng | xong 23/12 | màn hình: xong 24/12 (`ky-thuat/don-hang-man-hinh.md`); máy chủ: PR 1–4 có bước chi tiết, PR 5 làm ngay được (bước viết trước khi làm), PR 6–12 chờ việc kỹ thuật (ADR, yêu cầu có ca, gọi API thật), không chờ chủ shop (`ky-thuat/don-hang-may-chu.md`) | việc 1–8 xong; còn 11, 10, 7 bổ sung | Phần A chốt 23/12; phần còn lại chưa | chưa | chưa | chưa |
+| 1 | Đơn hàng | xong 23/12 | màn hình: xong 24/12 (`ky-thuat/don-hang-man-hinh.md`); máy chủ: PR 1–4 có bước chi tiết, PR 5 làm ngay được (bước viết trước khi làm), PR 6–12 chờ việc kỹ thuật (ADR, yêu cầu có ca, gọi API thật), không chờ chủ shop (`ky-thuat/don-hang-may-chu.md`) | xong 24/12: 6 việc của plan màn hình | Phần A chốt 23/12; phần còn lại chưa | PR 1–4 code xong 24/12, reviewer ĐẠT, pull request #13 chờ CI xanh; PR 5–12 chưa | chưa | màn hình: gộp 24/12 (#11); máy chủ PR 1–4: chưa |
 | 2 | Sản phẩm | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | 3 | Kho hàng | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
@@ -77,4 +77,10 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 24/12/2026 · làn A · Đơn hàng · việc 5 của plan màn hình xong · test viết trước (`returnNotice`, `returnErrors`) FAIL rồi PASS; `tsc`, `eslint` sạch; `vitest run src qa` 882/882 qua; xem ở 1512: trả 1 trong 2 món của đơn Đang chuyển sinh đơn trả DT, tồn không đổi, đơn gốc giữ nhãn; danh sách Trả hàng có hai đường link. Chưa bấm thử trạng thái Thành công trên màn.
 - 24/12/2026 · làn A · Đơn hàng · việc 6 của plan màn hình xong · `tsc`, `eslint` sạch; `vitest run src qa` 882/882 qua; xem lịch trình đường kẻ ở 1512 và 375, popup hành trình đơn Đang chuyển ở 1512. Chưa xem: popup hành trình ở 375, đơn gửi lại lần hai, đơn 0 chặng. Màn hình Đơn hàng xong 6/6 việc, chờ chủ shop chốt.
 - 24/12/2026 · làn A · Đơn hàng · kiểm bù trên màn giả, không sửa code · phiếu trả trạng thái Thành công: tồn +1, đơn trả sang Thành công, khoản hoàn ghi đã trả; trả quá số bị chặn; form phiếu trả ở 375; thêm đơn thiếu địa chỉ có câu báo; lưu đơn Hết hàng; lọc mã vận đơn ra 1 đơn; lọc sản phẩm 33/33 khớp API giả; thiếu `order.delete` thì mất mục Xóa (test `orderMenu.test.ts`). Không thử được trên màn giả: hành trình đơn gửi lại lần hai (bản giả sinh trùng mã vận đơn), ngắt mạng lúc Xóa. Hai ca này thử ở bước nối API thật.
+<<<<<<< HEAD
 - 24/12/2026 · làn A · Đơn hàng · gói bằng chứng phần màn hình còn lại (việc 7 bổ sung, 10, 11; giao-hang việc 1), không sửa code · `tsc`, `eslint` sạch; `vitest run src qa` 882/882 qua; đi ba đường của việc 8 và các thao tác thêm ở 1512 và 375 trên màn giả; 28 ảnh ở `docs/plan/bang-chung/don-hang/`, có mục Chưa kiểm và 2 câu hỏi. Chờ chủ shop chốt.
+=======
+- 24/12/2026 · điều phối · Đơn hàng · nhánh màn hình gộp vào `main` · pull request #11, CI xanh.
+- 24/12/2026 · điều phối · quy trình · chủ shop chốt: một việc một pull request, agent tự push và sửa tới khi CI xanh, chủ shop gộp; `main` sau gộp chạy CI theo phần đổi · `CLAUDE.md`, pull request #12 (CI xanh, chờ gộp).
+- 24/12/2026 · làn B · Đơn hàng · máy chủ PR 1–4 của plan kỹ thuật code xong, thêm theo lời chủ shop: xóa đơn tự đóng yêu cầu còn mở, đơn đã xóa có trạng thái `deleted` riêng với website, danh sách trả tên tỉnh và xã · gộp thành một pull request #13; reviewer cả nhánh ĐẠT; `go build`, `go vet`, lint, oasdiff, jscpd qua ở máy. Test cần database: lượt CI đầu đỏ 2 ca (test dựng dữ liệu trên schema cũ), đã sửa, chờ lượt chạy lại. Chưa làm: website hiểu `deleted` (phải xong trước khi lên production).
+>>>>>>> origin/main

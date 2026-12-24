@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,10 +149,8 @@ func newListFixture(e *orderEnv) listFixture {
 	f.o2 = e.createAt(i2, listBase().Add(2*time.Second))
 	i3 := in(f.c)
 	i3.TrafficSourceID, i3.OrderDiscount = &f.source, 500000
-	f.o3 = e.createAt(i3, listBase().Add(3*time.Second))
-	if f.o3.PendingReason != order.PendingDiscountApproval {
-		e.t.Fatalf("o3 không chờ duyệt: %s %q", f.o3.Status, f.o3.PendingReason)
-	}
+	i3.Intent = order.IntentNew
+	f.o3 = e.pendDiscount(e.createAt(i3, listBase().Add(3*time.Second)).ID)
 	if err := e.app(func(tx pgx.Tx) error {
 		_, err := customerWriter().MergeCustomers(e.t.Context(), tx, f.a.ID, f.b.ID, customer.MatchedByStaff,
 			customer.Actor{ID: e.actor.UserID}, e.now())
@@ -335,6 +334,109 @@ func TestList_KeysetPagination(t *testing.T) {
 	for _, bad := range []string{"x", "!!!", order.Cursor{}.String() + "x"} {
 		if _, err := order.ParseCursor(bad); !errors.Is(err, order.ErrInvalidInput) {
 			t.Errorf("ParseCursor(%q): %v", bad, err)
+		}
+	}
+}
+
+// Lọc theo mã vận đơn (PR 4 của plan đơn hàng máy chủ): mã gõ thường, có khoảng trắng vẫn khớp đúng một đơn; mã lạ →
+// rỗng; mã toàn khoảng trắng → không lọc; số đếm theo nhãn dùng cùng bộ lọc; đơn của người bán kia không lẫn vào.
+func TestList_FilterTrackingCode(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	x := newListM3Fixture(e)
+	code := e.listM3ByID()[x.c.ID].Shipment.TrackingCode
+	other := e.listM3ByID()[x.d.ID].Shipment.TrackingCode
+	if code == "" || code == other {
+		t.Fatalf("mã vận đơn mẫu: %q, %q", code, other)
+	}
+	typed := " " + strings.ToLower(code[:4]) + " " + strings.ToLower(code[4:]) + " "
+	if ids := e.mustListM3(queries.OrderFilter{TrackingCode: typed}); len(ids) != 1 || ids[0] != x.c.ID {
+		t.Errorf("lọc mã %q: %v, mong đúng đơn c", typed, ids)
+	}
+	if ids := e.mustListM3(queries.OrderFilter{TrackingCode: "KHONGCO123"}); len(ids) != 0 {
+		t.Errorf("mã lạ: %v, mong rỗng", ids)
+	}
+	if ids := e.mustListM3(queries.OrderFilter{TrackingCode: code[:len(code)-1]}); len(ids) != 0 {
+		t.Errorf("mã thiếu một ký tự (khớp một phần): %v, mong rỗng", ids)
+	}
+	if ids := e.mustListM3(queries.OrderFilter{TrackingCode: "   "}); len(ids) != 8 {
+		t.Errorf("mã toàn khoảng trắng: %d đơn, mong 8 (không lọc)", len(ids))
+	}
+	if n := e.countTotal(queries.OrderFilter{TrackingCode: typed}); n != 1 {
+		t.Errorf("số đếm theo mã vận đơn: %d, mong 1", n)
+	}
+}
+
+// countTotal trả tổng số đếm theo nhãn của người bán e.seller với bộ lọc f (queries.OrderCounts).
+func (e *orderEnv) countTotal(f queries.OrderFilter) int64 {
+	e.t.Helper()
+	f.SellerID = e.seller
+	var total int64
+	if err := e.app(func(tx pgx.Tx) error {
+		c, err := queries.OrderCounts(e.t.Context(), tx, f)
+		total = 0
+		for _, n := range c.Labels {
+			total += n
+		}
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatalf("OrderCounts(%+v): %v", f, err)
+	}
+	return total
+}
+
+// Lọc theo sản phẩm: đơn có dòng của biến thể đó (kể cả đơn nhiều dòng), không lấy đơn chỉ có biến thể khác; biến thể
+// lạ → rỗng; số đếm dùng cùng bộ lọc.
+func TestList_FilterVariant(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	v1, v2 := e.variant(100000, 20), e.variant(200000, 20)
+	only1 := e.createAt(e.m2Input(0, ln(v1, 1, 0)), listBase())
+	e.createAt(e.m2Input(0, ln(v2, 1, 0)), listBase().Add(time.Second))
+	both := e.createAt(e.m2Input(0, ln(v2, 1, 0), ln(v1, 2, 0)), listBase().Add(2*time.Second))
+	if ids := e.mustListM3(queries.OrderFilter{VariantID: &v1}); len(ids) != 2 || ids[0] != both.ID || ids[1] != only1.ID {
+		t.Errorf("lọc biến thể v1: %v, mong [%s %s]", ids, both.ID, only1.ID)
+	}
+	if n := e.countTotal(queries.OrderFilter{VariantID: &v1}); n != 2 {
+		t.Errorf("số đếm theo biến thể: %d, mong 2", n)
+	}
+	unknown := uuid.New()
+	if ids := e.mustListM3(queries.OrderFilter{VariantID: &unknown}); len(ids) != 0 {
+		t.Errorf("biến thể lạ: %v, mong rỗng", ids)
+	}
+	if n := e.countTotal(queries.OrderFilter{}); n != 3 {
+		t.Errorf("không lọc: %d, mong 3", n)
+	}
+}
+
+// labelBefore: đơn Đang gửi hãng từng Đã đóng gói → packed, từng Đang đóng gói → packing; đơn Đang yêu cầu hủy có vận
+// đơn đang chuyển → shipping, vận đơn đã báo hãng hủy (cancel_requested) → awaiting_pickup; nhãn khác → rỗng.
+func TestList_LabelBefore(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	x := newListM3Fixture(e)
+	packed := e.createAt(e.m2Input(0, ln(e.variant(300000, 5), 1, 0)), listBase().Add(20*time.Second))
+	e.shipM3(packed, m3Ship{carrier: "fake_a", status: "creating", packing: "packed"})
+	e.setStatusOwner(x.c, "cancel_requested")
+	asked := e.createAt(e.m2Input(0, ln(e.variant(300000, 5), 1, 0)), listBase().Add(21*time.Second))
+	e.shipM3(asked, m3Ship{carrier: "fake_a", status: "cancel_requested", packing: "packed"})
+	e.setStatusOwner(asked, "cancel_requested")
+	byID := e.listM3ByID()
+	for _, c := range []struct {
+		name          string
+		id            uuid.UUID
+		label, before orderview.LabelKey
+	}{
+		{"gửi hãng, đã đóng gói", packed.ID, orderview.LabelSending, orderview.LabelPacked},
+		{"gửi hãng, đang đóng gói", x.b.ID, orderview.LabelSending, orderview.LabelPacking},
+		{"yêu cầu hủy, đang chuyển", x.c.ID, orderview.LabelCancelRequested, orderview.LabelShipping},
+		{"yêu cầu hủy, đã báo hãng", asked.ID, orderview.LabelCancelRequested, orderview.LabelAwaitingPickup},
+		{"đã đóng gói", x.a.ID, orderview.LabelPacked, ""},
+		{"đang chuyển", x.d.ID, orderview.LabelShipping, ""},
+		{"chờ thu gom", x.g.ID, orderview.LabelAwaitingPickup, ""},
+	} {
+		if r := byID[c.id]; r.Label != c.label || r.LabelBefore != c.before {
+			t.Errorf("%s: nhãn %q, nhãn trước %q; mong %q, %q", c.name, r.Label, r.LabelBefore, c.label, c.before)
 		}
 	}
 }

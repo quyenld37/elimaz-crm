@@ -52,6 +52,10 @@ func ShipmentOf(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (Shipmen
 	}, nil
 }
 
+// StatusDeleted là Status và DisplayStatus của đơn đã bị shop xóa trong luồng thay đổi (khác cancelled; không kèm trạng
+// thái vận đơn, lúc giao).
+const StatusDeleted = "deleted"
+
 // Change là một đơn web vừa đổi (đơn hay trạng thái vận đơn hiện hành); ChangedAt là lúc muộn hơn của hai.
 // DisplayStatus là orderview.CustomerLabel; ShipmentStatus "" khi chưa có vận đơn hiện hành; DeliveredAt là lúc vận
 // đơn hiện hành giao xong.
@@ -92,6 +96,14 @@ func Changes(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, c Cursor, limit
 	n := min(len(rows), limit)
 	p := Page{Next: c, HasMore: len(rows) > limit, Items: make([]Change, 0, n)}
 	for _, r := range rows[:n] {
+		p.Next = Cursor{Since: r.ChangedAt.UTC(), AfterID: r.ID}
+		if r.Deleted {
+			p.Items = append(p.Items, Change{
+				ID: r.ID, ExternalRef: r.ExternalRef, Status: StatusDeleted, DisplayStatus: StatusDeleted,
+				ChangedAt: r.ChangedAt.UTC(),
+			})
+			continue
+		}
 		p.Items = append(p.Items, Change{
 			ID: r.ID, ExternalRef: r.ExternalRef, Status: r.Status, ShipmentStatus: r.ShipmentStatus,
 			DisplayStatus: string(orderview.CustomerLabel(orderview.Axes{
@@ -100,7 +112,6 @@ func Changes(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, c Cursor, limit
 			})),
 			DeliveredAt: utcPtr(r.DeliveredAt), ChangedAt: r.ChangedAt.UTC(),
 		})
-		p.Next = Cursor{Since: r.ChangedAt.UTC(), AfterID: r.ID}
 	}
 	return p, nil
 }

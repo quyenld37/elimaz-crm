@@ -557,10 +557,56 @@ func (q *Queries) ListOrderRequestsOfOrder(ctx context.Context, orderID uuid.UUI
 	return items, nil
 }
 
+const lockOpenRequestsOfOrder = `-- name: LockOpenRequestsOfOrder :many
+SELECT id, order_id, ref, kind, status, version
+FROM ord.order_requests
+WHERE order_id = $1 AND status NOT IN ('resolved', 'rejected', 'cancelled')
+ORDER BY id
+FOR UPDATE
+`
+
+type LockOpenRequestsOfOrderRow struct {
+	ID      uuid.UUID
+	OrderID uuid.UUID
+	Ref     string
+	Kind    string
+	Status  string
+	Version int32
+}
+
+// Khóa các yêu cầu còn mở của đơn order_id (nhóm 7, sau orders; theo id để hai lệnh cùng đơn khóa cùng thứ tự), cho
+// lệnh xóa đơn đóng chúng.
+func (q *Queries) LockOpenRequestsOfOrder(ctx context.Context, orderID uuid.UUID) ([]LockOpenRequestsOfOrderRow, error) {
+	rows, err := q.db.Query(ctx, lockOpenRequestsOfOrder, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockOpenRequestsOfOrderRow{}
+	for rows.Next() {
+		var i LockOpenRequestsOfOrderRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.Ref,
+			&i.Kind,
+			&i.Status,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOrderForRequest = `-- name: LockOrderForRequest :one
 SELECT id, status, current_shipment_id
 FROM ord.orders
-WHERE seller_id = $1 AND id = $2 AND channel = 'web'
+WHERE seller_id = $1 AND id = $2 AND channel = 'web' AND deleted_at IS NULL
 FOR UPDATE
 `
 
@@ -654,7 +700,7 @@ const lockWebOrderForRequest = `-- name: LockWebOrderForRequest :one
 
 SELECT id, status, current_shipment_id
 FROM ord.orders
-WHERE seller_id = $1 AND channel = 'web' AND external_ref = $2::text
+WHERE seller_id = $1 AND channel = 'web' AND external_ref = $2::text AND deleted_at IS NULL
 FOR UPDATE
 `
 

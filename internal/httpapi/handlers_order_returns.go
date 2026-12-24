@@ -33,6 +33,22 @@ func (h *handler) orderWriter() order.Writer {
 	return order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
 }
 
+// orderWriteWithBefore là orderWriteAsDefaultSeller có đọc đơn id trước khi ghi: change nhận thêm before (đơn lúc chưa
+// đổi, mốc "trước" của audit). Đơn không có → lỗi của order.Get, change không chạy. Từ chối theo isOrderCancelRefusal.
+func (h *handler) orderWriteWithBefore(ctx context.Context, status int, what string, id uuid.UUID,
+	change func(tx pgx.Tx, w order.Writer, u identity.AuthUser, a order.Actor, before order.Order, seller uuid.UUID) (any, error),
+) (any, error) {
+	return h.orderWriteAsDefaultSeller(ctx, status, isOrderCancelRefusal, what, func(tx pgx.Tx, w order.Writer,
+		u identity.AuthUser, seller uuid.UUID, a order.Actor,
+	) (any, error) {
+		before, err := order.Get(ctx, tx, seller, id)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // sentinel của order
+		}
+		return change(tx, w, u, a, before, seller)
+	})
+}
+
 // orderWriteAsDefaultSeller chạy change (một đường ghi của order) trong refusableWrite với người bán mặc định của shop
 // (ADR-29) và người làm dựng từ nhân viên đã xác thực (quyền duyệt giảm giá tính từ grant, không từ thân yêu cầu).
 func (h *handler) orderWriteAsDefaultSeller(ctx context.Context, status int, refusal func(error) bool, what string,

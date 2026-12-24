@@ -250,7 +250,7 @@ const templateLatestOrder = `-- name: TemplateLatestOrder :one
 SELECT id, code
 FROM ord.orders_v
 WHERE customer_id = ANY($1::uuid[])
-  AND status <> 'cancelled'
+  AND status <> 'cancelled' AND deleted_at IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 1
 `
@@ -271,7 +271,7 @@ func (q *Queries) TemplateLatestOrder(ctx context.Context, members []uuid.UUID) 
 const templateOrder = `-- name: TemplateOrder :one
 SELECT code, customer_id
 FROM ord.orders_v
-WHERE id = $1
+WHERE id = $1 AND deleted_at IS NULL
 `
 
 type TemplateOrderRow struct {

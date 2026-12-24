@@ -99,6 +99,7 @@ func TestPermissionsList(t *testing.T) {
 		"customer.read": identity.ScopeNone, "customer.write": identity.ScopeNone, "customer.merge": identity.ScopeNone,
 		"customer.import": identity.ScopeNone, "customer.tags.manage": identity.ScopeNone,
 		"order.update": identity.ScopeNone, "order.confirm": identity.ScopeNone, "order.cancel": identity.ScopeNone,
+		"order.delete":           identity.ScopeNone,
 		"order.discount.approve": identity.ScopeNone, "order.return": identity.ScopeNone,
 		"order.return.receive": identity.ScopeNone, "order.duplicates.resolve": identity.ScopeNone,
 		"order.settings.manage": identity.ScopeShop, "promotion.read": identity.ScopeNone,

@@ -22,7 +22,7 @@ RETURNING id;
 -- Khách của đơn (đọc view của order, Q1).
 SELECT customer_id
 FROM ord.orders_v
-WHERE id = @id;
+WHERE id = @id AND deleted_at IS NULL;
 
 -- name: ListGroupCalls :many
 -- Cuộc gọi của nhóm khách, mới nhất trước, trang theo (created_at, id) giảm dần (index call_logs_customer).
@@ -42,11 +42,12 @@ SELECT c.id, c.channel_account_id, c.customer_id, c.kind, c.status, c.assignee_i
        c.last_snippet, c.post_id, c.version, cu.full_name AS customer_name, p.snippet AS post_snippet,
        p.created_time AS post_created_time, p.permalink AS post_permalink, p.image_file_id AS post_image_file_id,
        EXISTS (SELECT 1 FROM ord.orders_v AS o
-               WHERE o.conversation_id = c.id AND o.status = 'draft')::boolean AS has_open_draft,
+               WHERE o.conversation_id = c.id AND o.status = 'draft' AND o.deleted_at IS NULL)::boolean AS has_open_draft,
        (c.created_customer
         AND NOT EXISTS (SELECT 1 FROM customer.customers_v AS g
                         WHERE g.root_id = cu.root_id AND g.id <> c.customer_id)
-        AND NOT EXISTS (SELECT 1 FROM ord.orders_v AS ao WHERE ao.customer_id = c.customer_id))::boolean AS new_lead
+        AND NOT EXISTS (SELECT 1 FROM ord.orders_v AS ao
+                        WHERE ao.customer_id = c.customer_id AND ao.deleted_at IS NULL))::boolean AS new_lead
 FROM conversation.conversations AS c
 JOIN customer.customers_v AS cu ON cu.id = c.customer_id
 LEFT JOIN conversation.posts AS p ON p.tenant_id = c.tenant_id AND p.id = c.post_id

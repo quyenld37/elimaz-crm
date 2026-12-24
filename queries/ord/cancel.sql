@@ -3,10 +3,12 @@
 -- status (đổi trạng thái chỉ ở transition.sql) và không tăng version (cùng một lần đổi của đơn).
 
 -- name: SetCancelReason :execrows
--- Ghi lý do, ghi chú hủy (yêu cầu hủy, hủy) hoặc bỏ cả hai (NULL: hãng từ chối hủy, đơn về confirmed).
+-- Ghi kiểu hủy, lý do, ghi chú hủy (yêu cầu hủy, hủy) hoặc bỏ cả ba (NULL: hãng từ chối hủy, đơn về confirmed).
+-- Kiểu hủy NULL khi lệnh hủy không kèm kiểu (đơn đã gửi hãng, hệ thống hủy): loại hủy suy từ lý do (0801).
 UPDATE ord.orders
 SET cancel_reason = sqlc.narg(reason)::text,
-    cancel_note   = sqlc.narg(note)::text
+    cancel_note   = sqlc.narg(note)::text,
+    cancel_kind   = sqlc.narg(kind)::text
 WHERE seller_id = @seller_id AND id = @id AND version = @version;
 
 -- name: ClearShipmentOfCancelled :execrows

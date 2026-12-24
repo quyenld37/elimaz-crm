@@ -9,31 +9,43 @@ import (
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
-// Loại hủy theo Nhanh (Task 635, 10-thuat-ngu chốt 29/11): hủy qua hãng → HVC hủy dù lý do là gì; lý do out_of_stock →
-// Hết hàng; nháp quá hạn, đơn trùng → Hệ thống hủy; còn lại (cả lý do rỗng của dữ liệu cũ) → Khách hủy.
+// Loại hủy theo Nhanh (Task 635, 10-thuat-ngu chốt 29/11; kiểu hủy lưu từ migration 0801): hủy qua hãng → HVC hủy dù
+// kiểu, lý do là gì; nháp quá hạn, đơn bị xóa, đơn trùng do hệ thống gộp (không kiểu) → Hệ thống hủy; có kiểu nhân viên
+// chọn → theo kiểu (Hết hàng + "Lý do khác" vẫn là Hết hàng, Khách hủy + "Trùng đơn" vẫn là Khách hủy); đơn cũ không
+// kiểu suy từ lý do: out_of_stock → Hết hàng, còn lại (cả lý do rỗng) → Khách hủy.
 func TestCancelKindOf_Table(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		reason string
-		via    bool
-		want   orderview.CancelKind
+		kind, reason string
+		via          bool
+		want         orderview.CancelKind
 	}{
-		{"customer_changed_mind", false, orderview.CancelByCustomer},
-		{"unreachable", false, orderview.CancelByCustomer},
-		{"wrong_info", false, orderview.CancelByCustomer},
-		{"other", false, orderview.CancelByCustomer},
-		{"", false, orderview.CancelByCustomer},
-		{"out_of_stock", false, orderview.CancelOutOfStock},
-		{"draft_expired", false, orderview.CancelBySystem},
-		{"duplicate", false, orderview.CancelBySystem},
-		{"customer_changed_mind", true, orderview.CancelByCarrier},
-		{"out_of_stock", true, orderview.CancelByCarrier},
-		{"duplicate", true, orderview.CancelByCarrier},
-		{"", true, orderview.CancelByCarrier},
+		{"", "customer_changed_mind", false, orderview.CancelByCustomer},
+		{"", "unreachable", false, orderview.CancelByCustomer},
+		{"", "wrong_info", false, orderview.CancelByCustomer},
+		{"", "other", false, orderview.CancelByCustomer},
+		{"", "wrong_product", false, orderview.CancelByCustomer},
+		{"", "", false, orderview.CancelByCustomer},
+		{"", "out_of_stock", false, orderview.CancelOutOfStock},
+		{"", "draft_expired", false, orderview.CancelBySystem},
+		{"", "duplicate", false, orderview.CancelBySystem},
+		{"", "deleted", false, orderview.CancelBySystem},
+		{"customer", "wrong_product", false, orderview.CancelByCustomer},
+		{"customer", "duplicate", false, orderview.CancelByCustomer},
+		{"customer", "other", false, orderview.CancelByCustomer},
+		{"out_of_stock", "out_of_stock", false, orderview.CancelOutOfStock},
+		{"out_of_stock", "other", false, orderview.CancelOutOfStock},
+		{"customer", "deleted", false, orderview.CancelBySystem},
+		{"", "customer_changed_mind", true, orderview.CancelByCarrier},
+		{"", "out_of_stock", true, orderview.CancelByCarrier},
+		{"", "duplicate", true, orderview.CancelByCarrier},
+		{"", "", true, orderview.CancelByCarrier},
+		{"customer", "other", true, orderview.CancelByCarrier},
+		{"out_of_stock", "other", true, orderview.CancelByCarrier},
 	}
 	for _, c := range cases {
-		if got := orderview.CancelKindOf(c.reason, c.via); got != c.want {
-			t.Errorf("CancelKindOf(%q, %v) = %q, muốn %q", c.reason, c.via, got, c.want)
+		if got := orderview.CancelKindOf(c.kind, c.reason, c.via); got != c.want {
+			t.Errorf("CancelKindOf(%q, %q, %v) = %q, muốn %q", c.kind, c.reason, c.via, got, c.want)
 		}
 	}
 	if got, want := orderview.CancelKinds(), []orderview.CancelKind{
@@ -43,20 +55,21 @@ func TestCancelKindOf_Table(t *testing.T) {
 	}
 }
 
-// Mọi cặp (lý do bất kỳ, cờ hãng) ra đúng một loại thuộc CancelKinds() — tổng các loại luôn bằng số đơn hủy.
+// Mọi bộ (kiểu bất kỳ, lý do bất kỳ, cờ hãng) ra đúng một loại thuộc CancelKinds() — tổng các loại luôn bằng số đơn hủy.
 func TestCancelKindOf_AlwaysKnown(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
+		kind := rapid.OneOf(rapid.SampledFrom([]string{"", "customer", "out_of_stock"}), rapid.String()).Draw(t, "kind")
 		reason := rapid.OneOf(
 			rapid.SampledFrom([]string{
 				"customer_changed_mind", "out_of_stock", "unreachable", "wrong_info", "other",
-				"draft_expired", "duplicate", "",
+				"draft_expired", "duplicate", "deleted", "wrong_product", "",
 			}),
 			rapid.String(),
 		).Draw(t, "reason")
 		via := rapid.Bool().Draw(t, "via")
-		if k := orderview.CancelKindOf(reason, via); !slices.Contains(orderview.CancelKinds(), k) {
-			t.Fatalf("CancelKindOf(%q, %v) = %q không thuộc CancelKinds()", reason, via, k)
+		if k := orderview.CancelKindOf(kind, reason, via); !slices.Contains(orderview.CancelKinds(), k) {
+			t.Fatalf("CancelKindOf(%q, %q, %v) = %q không thuộc CancelKinds()", kind, reason, via, k)
 		}
 	})
 }

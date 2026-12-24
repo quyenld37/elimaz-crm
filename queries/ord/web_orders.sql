@@ -1,8 +1,9 @@
 -- Đơn từ website (kế hoạch M5, Task 193 / M5-10).
 
 -- name: WebOrderByExternalRef :one
--- Đơn web đã có của mã ngoài external_ref (khóa nghiệp vụ, unique orders_external_ref_key của M2).
-SELECT id, code, status, grand_total, price_review
+-- Đơn web đã có của mã ngoài external_ref (khóa nghiệp vụ, unique orders_external_ref_key của M2), kể cả đơn đã xóa
+-- (deleted: website tra đơn nhận trạng thái deleted).
+SELECT id, code, status, grand_total, price_review, created_at, (deleted_at IS NOT NULL)::boolean AS deleted
 FROM ord.orders
 WHERE seller_id = @seller_id AND channel = 'web' AND external_ref = @external_ref;
 

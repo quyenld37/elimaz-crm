@@ -565,29 +565,42 @@ func (r *adRun) batch(ctx context.Context, bound time.Time) error {
 	return nil
 }
 
-// sendOne kiểm lại đơn d ngay trước khi gửi rồi gửi (hay ghi chạy bóng) dưới khóa.
-func (r *adRun) sendOne(ctx context.Context, due store.AutoDispatchDueRow, bound time.Time) error {
-	var f DispatchFacts
-	if err := r.tx(ctx, func(tx pgx.Tx) (err error) {
+// recheck đọc lại dữ kiện của đơn trong lô và kết luận; stay = true khi đơn ở lại lô (nút tắt theo hãng/kênh, cầu dao
+// mở). Đơn đã bị xóa khi đang chờ lô (order.Get không còn thấy: ErrNotFound) → kết luận stale với dữ kiện rỗng, để
+// sendOne bỏ đơn khỏi lô như đơn bị hủy; không tính là lỗi của lượt.
+func (r *adRun) recheck(ctx context.Context, due store.AutoDispatchDueRow) (f DispatchFacts, d DispatchDecision, stay bool, err error) {
+	err = r.tx(ctx, func(tx pgx.Tx) (err error) {
 		f, _, err = r.readFacts(ctx, tx, due.SellerID, due.OrderID)
 		return err
-	}); err != nil {
-		return err
+	})
+	switch {
+	case errors.Is(err, order.ErrNotFound):
+		return DispatchFacts{}, DispatchDecision{Outcome: OutcomeStale}, false, nil
+	case err != nil:
+		return f, d, false, err
+	case r.paused(f.CarrierKey, f.Channel):
+		return f, d, true, nil
 	}
-	if r.paused(f.CarrierKey, f.Channel) {
-		r.sum.Paused++ // nút tắt theo hãng/kênh: ở lại lô
-		return nil
-	}
-	d := RecheckDispatch(r.set, r.ver, due.DecidedVersion, f)
+	d = RecheckDispatch(r.set, r.ver, due.DecidedVersion, f)
 	if d.Outcome == OutcomeDispatch && !r.set.Shadow { // chạy bóng không gọi hãng: không qua cầu dao
 		ok, err := r.gate(ctx, f.CarrierKey)
 		if err != nil {
-			return err
+			return f, d, false, err
 		}
-		if !ok {
-			r.sum.Paused++ // cầu dao mở: ở lại lô
-			return nil
-		}
+		stay = !ok
+	}
+	return f, d, stay, nil
+}
+
+// sendOne kiểm lại đơn d ngay trước khi gửi rồi gửi (hay ghi chạy bóng) dưới khóa.
+func (r *adRun) sendOne(ctx context.Context, due store.AutoDispatchDueRow, bound time.Time) error {
+	f, d, stay, err := r.recheck(ctx, due)
+	if err != nil {
+		return err
+	}
+	if stay {
+		r.sum.Paused++ // nút tắt theo hãng/kênh hay cầu dao mở: ở lại lô
+		return nil
 	}
 	var wrote string
 	if err := r.tx(ctx, func(tx pgx.Tx) error {
@@ -602,7 +615,7 @@ func (r *adRun) sendOne(ctx context.Context, due store.AutoDispatchDueRow, bound
 			return err // lượt khác đã xử lý đơn này
 		}
 		outcome := d.Outcome
-		if snap.Version != f.Version { // đơn đổi sau lúc đọc dữ kiện
+		if snap.Version != f.Version { // đơn đổi sau lúc đọc dữ kiện (đơn đã xóa: dữ kiện rỗng, version 0)
 			outcome = OutcomeStale
 		}
 		wrote, err = r.applyRecheck(ctx, tx, q, snap, cur, f, d, outcome, bound)

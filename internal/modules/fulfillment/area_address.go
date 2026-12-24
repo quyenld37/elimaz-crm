@@ -347,6 +347,9 @@ func (s *Service) applyAddress(ctx context.Context, tx pgx.Tx, q *store.Queries,
 		return nil, fmt.Errorf("ghi địa chỉ giao của vận đơn: %w", err)
 	}
 	before, err := order.Get(ctx, tx, l.SellerID, l.OrderID)
+	if errors.Is(err, order.ErrNotFound) {
+		return nil, nil // đơn đã bị xóa: hãng đã nhận địa chỉ mới, đơn không còn để đổi; yêu cầu vẫn đóng được
+	}
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn của vận đơn: %w", err)
 	}

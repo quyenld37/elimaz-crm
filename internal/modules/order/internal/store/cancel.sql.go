@@ -40,13 +40,15 @@ const setCancelReason = `-- name: SetCancelReason :execrows
 
 UPDATE ord.orders
 SET cancel_reason = $1::text,
-    cancel_note   = $2::text
-WHERE seller_id = $3 AND id = $4 AND version = $5
+    cancel_note   = $2::text,
+    cancel_kind   = $3::text
+WHERE seller_id = $4 AND id = $5 AND version = $6
 `
 
 type SetCancelReasonParams struct {
 	Reason   pgtype.Text
 	Note     pgtype.Text
+	Kind     pgtype.Text
 	SellerID uuid.UUID
 	ID       uuid.UUID
 	Version  int64
@@ -55,11 +57,13 @@ type SetCancelReasonParams struct {
 // Hủy đơn (kế hoạch M2, Task M2-21). Chạy trong tenancy.WithTenant, trong tx của bên gọi; đơn đã khóa bằng LockOrder
 // (ADR-46 nhóm 7) và version là version sau lần đổi trạng thái vừa xong trong cùng tx (applyTransition). Không gán
 // status (đổi trạng thái chỉ ở transition.sql) và không tăng version (cùng một lần đổi của đơn).
-// Ghi lý do, ghi chú hủy (yêu cầu hủy, hủy) hoặc bỏ cả hai (NULL: hãng từ chối hủy, đơn về confirmed).
+// Ghi kiểu hủy, lý do, ghi chú hủy (yêu cầu hủy, hủy) hoặc bỏ cả ba (NULL: hãng từ chối hủy, đơn về confirmed).
+// Kiểu hủy NULL khi lệnh hủy không kèm kiểu (đơn đã gửi hãng, hệ thống hủy): loại hủy suy từ lý do (0801).
 func (q *Queries) SetCancelReason(ctx context.Context, arg SetCancelReasonParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setCancelReason,
 		arg.Reason,
 		arg.Note,
+		arg.Kind,
 		arg.SellerID,
 		arg.ID,
 		arg.Version,

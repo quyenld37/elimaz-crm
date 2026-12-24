@@ -603,7 +603,7 @@ func (w Writer) CancelReturn(ctx context.Context, tx pgx.Tx, sellerID, returnID 
 		if !cancelReplacement {
 			return nil
 		}
-		if _, err := w.Cancel(ctx, tx, sellerID, repl.ID, repl.Version, CancelOther, "phiếu đổi "+l.r.Code+" đã hủy", a,
+		if _, err := w.Cancel(ctx, tx, sellerID, repl.ID, repl.Version, "", CancelOther, "phiếu đổi "+l.r.Code+" đã hủy", a,
 			now); err != nil {
 			return fmt.Errorf("hủy đơn thay thế: %w", err)
 		}

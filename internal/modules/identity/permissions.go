@@ -75,6 +75,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"order.update", ScopeNone},
 	{"order.confirm", ScopeNone},
 	{"order.cancel", ScopeNone},
+	{"order.delete", ScopeNone},
 	{"order.discount.approve", ScopeNone},
 	{"order.return", ScopeNone},
 	{"order.return.receive", ScopeNone},

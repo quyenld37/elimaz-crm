@@ -44,8 +44,8 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		rows   []queries.OrderListRow
 		next   queries.OrderCursor
 		names  map[uuid.UUID]string
-		lines  map[uuid.UUID]queries.OrderLines
-		thumbs map[uuid.UUID][]catalog.Image
+		lines  map[uuid.UUID]orderListLines
+		extras map[uuid.UUID]order.ListExtra
 		rr     customer.ReturnRisk
 	)
 	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
@@ -57,8 +57,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		if err != nil {
 			return err
 		}
-		lines, thumbs, err = h.orderThumbs(ctx, tx, f.SellerID, rows)
-		if err != nil {
+		if lines, extras, err = h.orderPageParts(ctx, tx, f.SellerID, rows); err != nil {
 			return err
 		}
 		// Ngưỡng "Hay hoàn" của cài đặt vận chuyển (cùng nguồn với getCustomerDeliveryStats).
@@ -77,7 +76,11 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 	}
 	out := &gen.OrderPage{Items: make([]gen.OrderListItem, 0, len(rows))}
 	for _, r := range rows {
-		item := orderPageItemOut(r, names, lines[r.ID], thumbs[r.ID])
+		item := orderPageItemOut(r, names, lines[r.ID])
+		if x, ok := extras[r.ID]; ok {
+			item.ShipAddress = gen.NewOptAddress(shipAddressOut(x.ShipAddress, x.ProvinceName, x.WardName))
+			item.CarrierNote = nonEmpty(x.CarrierNote)
+		}
 		item.CustomerOftenReturns = gen.NewOptBool(customer.RiskOfCounts(r.CustomerDelivered, r.CustomerReturned, rr) == customer.RiskHigh)
 		out.Items = append(out.Items, item)
 	}
@@ -87,8 +90,18 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 	return out, nil
 }
 
-// orderPageItemOut là một dòng danh sách đơn: nhãn, hủy, đóng gói, vận đơn, COD, số dòng và ảnh món.
-func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln queries.OrderLines, th []catalog.Image) gen.OrderListItem {
+// shipAddressOut là địa chỉ giao của đơn trong thân trả về (có SĐT, địa chỉ: không ghi log).
+func shipAddressOut(a order.ShipAddress, provinceName, wardName string) gen.Address {
+	return gen.Address{
+		Name: a.Name, Phone: string(a.Phone), Line: string(a.Line),
+		ProvinceCode: nonEmpty(a.ProvinceCode), ProvinceName: nonEmpty(provinceName),
+		WardCode: nonEmpty(a.WardCode), WardName: nonEmpty(wardName),
+	}
+}
+
+// orderPageItemOut là một dòng danh sách đơn: nhãn (và nhãn trước khi chờ hãng), hủy, đóng gói, vận đơn, COD, tổng
+// giảm, số dòng, ảnh món và các dòng sản phẩm.
+func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln orderListLines) gen.OrderListItem {
 	item := gen.OrderListItem{
 		ID: r.ID, Code: r.Code, Label: gen.OrderLabel(r.Label), Status: gen.OrderStatus(r.Status),
 		CustomerId: r.CustomerRootID, CustomerName: r.CustomerName, ShipPhone: nonEmpty(string(r.ShipPhone)),
@@ -123,8 +136,26 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln que
 			ShopReceived: gen.SignedMoney(c.ShopReceived),
 		})
 	}
-	item.LineCount = gen.NewOptInt32(int32n(ln.LineCount))
-	item.Thumbnails = thumbnailsOut(th)
+	item.DiscountTotal = gen.NewOptMoney(gen.Money(r.DiscountTotal))
+	if r.LabelBefore != "" {
+		item.LabelBefore = gen.NewOptOrderLabel(gen.OrderLabel(r.LabelBefore))
+	}
+	item.LineCount = gen.NewOptInt32(int32n(ln.count))
+	item.Thumbnails = []gen.ProductCover{}
+	item.Lines = make([]gen.OrderListLine, 0, len(ln.lines))
+	for i, l := range ln.lines {
+		line := gen.OrderListLine{
+			Name: l.Name, Sku: l.SKU, Qty: int32n(l.Quantity), UnitPrice: gen.Money(l.UnitPrice),
+			LineDiscount: gen.NewOptMoney(gen.Money(l.LineDiscount)),
+		}
+		if img := ln.images[i]; img != nil {
+			line.Thumbnail = gen.NewOptProductCover(coverOut(*img))
+			if i < queries.MaxThumbs { // ảnh của tối đa MaxThumbs dòng đầu, dòng không có ảnh thì bỏ (Task 576)
+				item.Thumbnails = append(item.Thumbnails, coverOut(*img))
+			}
+		}
+		item.Lines = append(item.Lines, line)
+	}
 	return item
 }
 
@@ -147,47 +178,75 @@ func (h *handler) readOrders(ctx context.Context, u identity.AuthUser, q string,
 	})
 }
 
-// thumbnailsOut là ảnh món của một dòng danh sách đơn (mảng rỗng khi không có ảnh).
+// thumbnailsOut là ảnh món của một dòng danh sách (mảng rỗng khi không có ảnh).
 func thumbnailsOut(imgs []catalog.Image) []gen.ProductCover {
 	out := make([]gen.ProductCover, 0, len(imgs))
 	for _, img := range imgs {
-		out = append(out, gen.ProductCover{
-			ImageId: img.ID, Status: gen.ProductCoverStatus(img.Status), Variants: imageVariantsOut(img.Variants),
-		})
+		out = append(out, coverOut(img))
 	}
 	return out
 }
 
-// orderThumbs đọc số dòng và ảnh món của các đơn trong trang (một câu queries.OrderLineThumbs) rồi lấy đường dẫn ảnh
-// bằng một lời gọi catalog.ResolveImages (như ảnh bìa của danh sách mẫu); trả theo mã đơn.
-func (h *handler) orderThumbs(ctx context.Context, tx pgx.Tx, seller uuid.UUID, rows []queries.OrderListRow,
-) (map[uuid.UUID]queries.OrderLines, map[uuid.UUID][]catalog.Image, error) {
+// orderListLines là các dòng đầu của một đơn trong danh sách (tối đa queries.MaxListLines), tổng số dòng, và ảnh đã
+// có đường dẫn của từng dòng (images cùng độ dài với lines; nil khi mẫu chưa có ảnh).
+type orderListLines struct {
+	count  int
+	lines  []queries.OrderLineRow
+	images []*catalog.Image
+}
+
+// orderPageParts đọc phần của trang danh sách nằm ngoài câu chính, mỗi phần một câu cho cả trang: dòng sản phẩm kèm
+// ảnh (orderListLines) và địa chỉ giao, ghi chú gửi hãng (order.ListExtras).
+func (h *handler) orderPageParts(ctx context.Context, tx pgx.Tx, seller uuid.UUID, rows []queries.OrderListRow,
+) (map[uuid.UUID]orderListLines, map[uuid.UUID]order.ListExtra, error) {
 	ids := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
 		ids = append(ids, r.ID)
 	}
-	lines, err := queries.OrderLineThumbs(ctx, tx, seller, ids)
+	lines, err := h.orderListLines(ctx, tx, seller, ids)
 	if err != nil {
-		return nil, nil, err //nolint:wrapcheck // queries đã bọc
+		return nil, nil, err
 	}
-	var (
-		imgs   []catalog.Image
-		owners []uuid.UUID
-	)
+	extras, err := order.ListExtras(ctx, tx, seller, ids)
+	if err != nil {
+		return nil, nil, err //nolint:wrapcheck // order đã bọc
+	}
+	return lines, extras, nil
+}
+
+// orderListLines đọc dòng sản phẩm, số dòng và ảnh món của các đơn trong trang (một câu queries.OrderLineRows) rồi lấy
+// đường dẫn ảnh bằng một lời gọi catalog.ResolveImages (như ảnh bìa của danh sách mẫu); trả theo mã đơn.
+func (h *handler) orderListLines(ctx context.Context, tx pgx.Tx, seller uuid.UUID, ids []uuid.UUID,
+) (map[uuid.UUID]orderListLines, error) {
+	byOrder, err := queries.OrderLineRows(ctx, tx, seller, ids, queries.MaxListLines)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // queries đã bọc
+	}
+	var imgs []catalog.Image
 	for _, id := range ids {
-		for _, t := range lines[id].Thumbs {
-			imgs = append(imgs, catalog.Image{ID: t.ImageID, FileID: t.FileID})
-			owners = append(owners, id)
+		for _, l := range byOrder[id].Lines {
+			if l.Thumb != nil {
+				imgs = append(imgs, catalog.Image{ID: l.Thumb.ImageID, FileID: l.Thumb.FileID})
+			}
 		}
 	}
 	if err := catalog.ResolveImages(ctx, tx, imgs, h.imageView()); err != nil {
-		return nil, nil, err //nolint:wrapcheck // catalog đã bọc
+		return nil, err //nolint:wrapcheck // catalog đã bọc
 	}
-	out := make(map[uuid.UUID][]catalog.Image, len(ids))
-	for i, img := range imgs {
-		out[owners[i]] = append(out[owners[i]], img)
+	out := make(map[uuid.UUID]orderListLines, len(byOrder))
+	next := 0 // imgs xếp đúng thứ tự duyệt ở trên
+	for _, id := range ids {
+		list := byOrder[id]
+		ln := orderListLines{count: list.LineCount, lines: list.Lines, images: make([]*catalog.Image, len(list.Lines))}
+		for i, l := range list.Lines {
+			if l.Thumb != nil {
+				ln.images[i] = &imgs[next]
+				next++
+			}
+		}
+		out[id] = ln
 	}
-	return lines, out, nil
+	return out, nil
 }
 
 // orderItemThumbs đọc ảnh món của từng dòng đơn orderID (queries.OrderItemImages) rồi lấy đường dẫn ảnh bằng một lời
@@ -244,6 +303,7 @@ func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
 		TrafficSourceIDs: p.TrafficSourceId, CareBy: optUUID(p.CareBy), CarrierKey: p.CarrierKey.Or(""),
 		CODState: string(p.CodState.Or("")), PackingStatus: string(p.PackingStatus.Or("")),
 		WarehouseID: optUUID(p.WarehouseId), PackStep: orderview.PackStep(p.PackStep.Or("")),
+		TrackingCode: p.TrackingCode.Or(""), VariantID: optUUID(p.VariantId),
 	}
 	if v, ok := p.LabelPrinted.Get(); ok {
 		f.LabelPrinted = &v
@@ -408,6 +468,14 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 	}
 	if d.CancelReason != nil {
 		out.CancelReason = gen.NewOptCancelReason(gen.CancelReason(*d.CancelReason))
+	}
+	if d.Status == order.StatusCancelled { // cùng luật với danh sách đơn: kiểu đã lưu, đơn cũ suy từ lý do
+		reason := ""
+		if d.CancelReason != nil {
+			reason = *d.CancelReason
+		}
+		out.CancelKind = gen.NewOptOrderCancelKind(gen.OrderCancelKind(
+			orderview.CancelKindOf(d.CancelKind, reason, d.CancelledViaCarrier)))
 	}
 	if d.CancelNote != nil {
 		out.CancelNote = gen.NewOptString(*d.CancelNote)

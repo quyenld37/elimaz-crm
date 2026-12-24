@@ -95,7 +95,7 @@ type FlashOrderByExternalRefRow struct {
 // nháp của lượt mua chèn bằng InsertOrder (create.sql); dòng đơn flash chèn ở đây (có flash_sale_item_id). Dòng mới,
 // không khóa dòng có sẵn (ADR-46: sau flash_sale_claims nhóm 10 và flash_sale_units nhóm 11).
 // Đơn web của mã ngoài external_ref (unique orders_external_ref_key) kèm khách, trạng thái, hạn nháp và món flash của
-// dòng đầu (uuid 0: không phải đơn flash).
+// dòng đầu (uuid 0: không phải đơn flash). Không lọc đơn đã xóa: bên gọi đọc deleted_at của dòng đã khóa (LockOrder).
 func (q *Queries) FlashOrderByExternalRef(ctx context.Context, arg FlashOrderByExternalRefParams) (FlashOrderByExternalRefRow, error) {
 	row := q.db.QueryRow(ctx, flashOrderByExternalRef, arg.SellerID, arg.ExternalRef)
 	var i FlashOrderByExternalRefRow

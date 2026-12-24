@@ -22,17 +22,22 @@ func (e *orderEnv) deliveredOrder(lines ...order.LineInput) order.Order {
 // deliveredFrom tạo đơn confirmed theo in rồi gắn vận đơn mới và báo giao xong → delivered.
 func (e *orderEnv) deliveredFrom(in order.CreateInput) order.Order {
 	e.t.Helper()
-	o := e.mustCreateM2(in).Order
-	s := uuid.New()
-	if err := e.attachBy(o.ID, s); err != nil {
-		e.t.Fatal(err)
-	}
-	e.mustOnEvent(o.ID, s, order.StepDelivered, true)
-	o = e.get(o.ID)
+	o := e.markDelivered(e.mustCreateM2(in).Order.ID)
 	if o.Status != order.StatusDelivered {
 		e.t.Fatalf("đơn chưa delivered: %s", o.Status)
 	}
 	return o
+}
+
+// markDelivered gắn vận đơn mới vào đơn id rồi báo giao xong (đòi bước giao được áp dụng); trả đơn đọc lại.
+func (e *orderEnv) markDelivered(id uuid.UUID) order.Order {
+	e.t.Helper()
+	s := uuid.New()
+	if err := e.attachBy(id, s); err != nil {
+		e.t.Fatal(err)
+	}
+	e.mustOnEvent(id, s, order.StepDelivered, true)
+	return e.get(id)
 }
 
 // orderD là đơn D của kế hoạch (Task M2-22): dòng A ×1 net 250.000, dòng B ×1 net 180.000, đã giao. Trả đơn, A, B.

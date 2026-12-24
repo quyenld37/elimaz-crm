@@ -16,7 +16,7 @@ const lockExpiredDrafts = `-- name: LockExpiredDrafts :many
 
 SELECT id, seller_id
 FROM ord.orders
-WHERE status = 'draft' AND draft_expires_at <= $1::timestamptz
+WHERE status = 'draft' AND draft_expires_at <= $1::timestamptz AND deleted_at IS NULL
 ORDER BY id
 LIMIT $2
 FOR UPDATE SKIP LOCKED

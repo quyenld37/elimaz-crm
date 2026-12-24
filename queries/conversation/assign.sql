@@ -42,11 +42,13 @@ SELECT c.id, c.channel_account_id, c.customer_id, c.kind, c.status, c.assignee_i
        coalesce(cu.full_name, '')::text AS customer_name,
        coalesce(u.display_name, '')::text AS assignee_name,
        p.snippet AS post_snippet, p.created_time AS post_created_time, p.permalink AS post_permalink, p.image_file_id AS post_image_file_id,
-       EXISTS (SELECT 1 FROM ord.orders_v AS o WHERE o.conversation_id = c.id AND o.status = 'draft') AS has_open_draft,
+       EXISTS (SELECT 1 FROM ord.orders_v AS o WHERE o.conversation_id = c.id AND o.status = 'draft'
+                 AND o.deleted_at IS NULL) AS has_open_draft,
        (c.created_customer
         AND NOT EXISTS (SELECT 1 FROM customer.customers_v AS g
                         WHERE g.root_id = cu.root_id AND g.id <> c.customer_id)
-        AND NOT EXISTS (SELECT 1 FROM ord.orders_v AS ao WHERE ao.customer_id = c.customer_id))::boolean AS new_lead
+        AND NOT EXISTS (SELECT 1 FROM ord.orders_v AS ao
+                        WHERE ao.customer_id = c.customer_id AND ao.deleted_at IS NULL))::boolean AS new_lead
 FROM conversation.conversations AS c
 LEFT JOIN customer.customers_v AS cu ON cu.id = c.customer_id
 LEFT JOIN identity.users_v AS u ON u.id = c.assignee_id

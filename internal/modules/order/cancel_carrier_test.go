@@ -22,7 +22,7 @@ func TestCancel_ViaCarrierFlag(t *testing.T) {
 	e.viaCarrierIs("hủy thẳng", direct.ID, order.StatusCancelled, false)
 
 	viaConfirm, s1 := e.attachedDH01()
-	if _, err := e.cancelAt(viaConfirm.ID, viaConfirm.Version, order.CancelWrongInfo, ""); err != nil {
+	if _, err := e.cancelAt(viaConfirm.ID, viaConfirm.Version, "", order.CancelWrongInfo, ""); err != nil {
 		t.Fatal(err)
 	}
 	e.viaCarrierIs("yêu cầu hủy", viaConfirm.ID, order.StatusCancelRequested, false)

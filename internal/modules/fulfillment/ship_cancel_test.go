@@ -39,7 +39,7 @@ func (e *shipEnv) tryRequestCancel(id uuid.UUID) error {
 			return err //nolint:wrapcheck // test
 		}
 		w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
-		_, err = w.Cancel(e.t.Context(), tx, e.seller, id, cur.Version, order.CancelCustomerChangedMind, "",
+		_, err = w.Cancel(e.t.Context(), tx, e.seller, id, cur.Version, "", order.CancelCustomerChangedMind, "",
 			e.orderActor(), time.Now())
 		return err //nolint:wrapcheck // test
 	})

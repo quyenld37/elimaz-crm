@@ -58,14 +58,14 @@ WHERE c.id = @id;
 -- Mã và khách của đơn id.
 SELECT code, customer_id
 FROM ord.orders_v
-WHERE id = @id;
+WHERE id = @id AND deleted_at IS NULL;
 
 -- name: TemplateLatestOrder :one
 -- Đơn chưa hủy mới nhất của nhóm khách (mọi hồ sơ @members).
 SELECT id, code
 FROM ord.orders_v
 WHERE customer_id = ANY(@members::uuid[])
-  AND status <> 'cancelled'
+  AND status <> 'cancelled' AND deleted_at IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 1;
 
