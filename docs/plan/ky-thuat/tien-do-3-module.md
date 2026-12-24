@@ -7,9 +7,9 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 3/5 | ⬜ |
-| Kho hàng | 2/9 | ⬜ | 1/6 | ⬜ |
+| Kho hàng | 3/9 | ⬜ | 1/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 1/3 | ⬜ |
-| **Cả ba** | **10/24** | **0/3** | **5/14** | **0/3** |
+| **Cả ba** | **11/24** | **0/3** | **5/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -41,8 +41,8 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 |---|---|---|---|---|---|
 | Màn 1 | Danh sách phiếu | Sonnet | ✅ Đã pass | 25/12 | Commit `2ffa1427`; tsc, eslint sạch; vitest 348 test đạt; điều phối tự xem 1512, 375 |
 | Màn 2 | Nhập kho | Sonnet | ✅ Đã pass | 25/12 | Commit `53e6c2bc`; tsc, eslint sạch; vitest 361 test đạt; điều phối tự nhập thử một phiếu ở 1512, xem 375 |
-| Màn 3 | Xuất kho | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
-| Màn 4 | Xem một phiếu | Sonnet | ⬜ Chưa | | |
+| Màn 3 | Xuất kho | Sonnet | ✅ Đã pass | 25/12 | Commit `47479e86`; tsc, eslint sạch; vitest 363 test đạt; điều phối tự thử xuất quá số còn ở 1512 |
+| Màn 4 | Xem một phiếu | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
 | Màn 4b | Sửa, xóa phiếu | Sonnet | ⬜ Chưa | | |
 | Màn 8 | Kiểm kho | Sonnet | ⬜ Chưa | | |
 | Màn 9 | Sản phẩm xuất nhập kho | Sonnet | ⬜ Chưa | | |
