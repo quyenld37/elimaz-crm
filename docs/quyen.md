@@ -81,9 +81,10 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `platform.health.read` | toàn shop | M0 | owner | Xem tình trạng hệ thống |
 | `identity.users.manage` | toàn shop | M0 | owner | Quản lý nhân viên: tạo, gán vai trò, khóa, mở |
 | `conversation.read` | theo đích: page | M0 | owner, manager, sale | Đọc hội thoại của Page được giao (Bán hàng nhận từ M4) |
-| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem sản phẩm, biến thể, giá |
+| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem sản phẩm, biến thể, giá bán (giá nhập, giá vốn cần `catalog.cost.read`) |
 | `catalog.manage` | none | M1 | owner, manager | Tạo, sửa, ngừng bán sản phẩm; danh mục, thuộc tính, nhãn |
-| `catalog.import` | none | M1 | owner, manager | Nhập sản phẩm bằng tệp Excel |
+| `catalog.import` | none | M1 | owner, manager | Nhập sản phẩm bằng tệp Excel; tải tệp lên và áp bản nhập cần thêm `catalog.cost.read` vì tệp ghi, xóa được giá nhập |
+| `catalog.cost.read` | none | Sản phẩm SP-2 | owner, manager, warehouse | Xem giá nhập, giá vốn của sản phẩm; gõ, sửa, bỏ giá nhập (cùng `catalog.manage`). Thiếu quyền: API sản phẩm không trả `costPrice`, `avgCost`; gửi `costPrice` → 403, không ghi gì |
 | `order.create` | none | M1 | owner, manager, sale | Tạo đơn |
 | `order.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem đơn (Kho nhận từ M2) |
 | `files.upload` | none | M1 | owner, manager, sale, accountant | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ M3: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |

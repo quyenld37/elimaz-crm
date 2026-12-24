@@ -127797,6 +127797,12 @@ func (s *Variant) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AvgCost.Set {
+			e.FieldStart("avgCost")
+			s.AvgCost.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("status")
 		s.Status.Encode(e)
 	}
@@ -127812,7 +127818,7 @@ func (s *Variant) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfVariant = [12]string{
+var jsonFieldsNameOfVariant = [13]string{
 	0:  "id",
 	1:  "productId",
 	2:  "sku",
@@ -127822,9 +127828,10 @@ var jsonFieldsNameOfVariant = [12]string{
 	6:  "size",
 	7:  "price",
 	8:  "costPrice",
-	9:  "status",
-	10: "version",
-	11: "weightGrams",
+	9:  "avgCost",
+	10: "status",
+	11: "version",
+	12: "weightGrams",
 }
 
 // Decode decodes Variant from json.
@@ -127938,8 +127945,18 @@ func (s *Variant) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"costPrice\"")
 			}
+		case "avgCost":
+			if err := func() error {
+				s.AvgCost.Reset()
+				if err := s.AvgCost.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"avgCost\"")
+			}
 		case "status":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -127949,7 +127966,7 @@ func (s *Variant) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -127981,7 +127998,7 @@ func (s *Variant) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11011111,
-		0b00000110,
+		0b00001100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

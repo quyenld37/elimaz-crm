@@ -96,6 +96,7 @@ func (w Writer) SetImportCosts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUI
   - `TestAverageCost_ReplayEqualsIncremental` (rapid): chuỗi nhập, xuất ngẫu nhiên; số cộng dần bằng số dựng lại.
   - `TestPost_UpdateImportPrice`: tắt → Giá nhập giữ nguyên; bật → bằng giá phiếu; bật mà người gọi thiếu `catalog.cost.read` → 403.
   - `TestDashboardProfit_UsesAverageCost`: lợi nhuận tính bằng Giá vốn; mã chưa có Giá vốn vào số dòng thiếu, dù có Giá nhập.
+  - `TestDashboardProfit_HiddenWithoutCostRead` (chủ shop 25/12/2026): thiếu `catalog.cost.read` thì Tổng quan không trả khóa `profit`, vì doanh thu trừ lợi nhuận ra giá vốn; màn ẩn cột Lợi nhuận, %DT.
   - `TestPost_UpdateImportPrice_NoDeadlock`: chạy song song với sửa sản phẩm.
 - [ ] **Bước 3:** vet → sửa mã. Lệnh `crm recompute-variant-costs` dựng lại cho mọi mã đã có phiếu nhập từ trước; chạy hai lần ra cùng kết quả; ghi cách chạy vào RUNBOOK, chạy thật một lần trên dữ liệu mẫu.
 - [ ] **Bước 4:** `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.

@@ -1237,6 +1237,7 @@ func (s *Server) handleAddVariantRequest(args [1]string, argsEscaped bool, w htt
 
 // handleApplyCatalogImportRequest handles applyCatalogImport operation.
 //
+// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
 // Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc
 // catalog.import.apply. Việc khóa và kiểm lại plan với dữ liệu hiện tại rồi ghi
 // mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu
@@ -6986,10 +6987,11 @@ func (s *Server) handleCreateCarrierAccountRequest(args [0]string, argsEscaped b
 
 // handleCreateCatalogImportRequest handles createCatalogImport operation.
 //
-// Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp
-// (catalog.import.validate); đọc kết quả bằng getCatalogImport. Tệp không có, của shop
-// khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409
-// file_not_ready. Bước áp dụng ở applyCatalogImport.
+// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden. Tạo
+// bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate);
+// đọc kết quả bằng getCatalogImport. Tệp không có, của shop khác, đã xóa → 404
+// not_found; sai mục đích hay chưa tải lên xong → 409 file_not_ready. Bước áp dụng ở
+// applyCatalogImport.
 //
 // POST /api/v1/catalog/imports
 func (s *Server) handleCreateCatalogImportRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

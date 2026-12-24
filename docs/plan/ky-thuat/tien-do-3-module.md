@@ -8,8 +8,8 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 3/5 | ⬜ |
 | Kho hàng | 0/9 | ⬜ | 1/6 | ⬜ |
-| Khách hàng | 0/7 | ⬜ | 0/3 | ⬜ |
-| **Cả ba** | **8/24** | **0/3** | **4/14** | **0/3** |
+| Khách hàng | 0/7 | ⬜ | 1/3 | ⬜ |
+| **Cả ba** | **8/24** | **0/3** | **5/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -25,8 +25,9 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | Màn 7 | Xóa sản phẩm, Đã xóa | Sonnet | ✅ Đã pass | 25/12 | Commit `66d51aa1`; tsc, eslint sạch; vitest 265 test đạt; điều phối tự xem 1512, 375. Máy chủ chưa trả ảnh ở danh sách đã xóa: bổ sung khi nối API |
 | Màn 4 | Menu Sản phẩm | Haiku | ✅ Đã pass | 25/12 | Commit `209ecc8c`; tsc, eslint sạch; vitest 266 test đạt; điều phối tự xem 1512, 768 |
 | Màn 5 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Commit `5ef66ab0`; tsc, eslint sạch; vitest 884 test đạt; đủ 3 luồng ở 1512, 768, 375; điều phối bấm lại phần sửa ở 1512. Chờ chủ shop chốt giao diện |
-| SP-1 | Bốn trạng thái bán | Opus | ✅ Đã pass | 25/12 | Pull request 23: reviewer ĐẠT, CI xanh đủ 8 phần test; chờ chủ shop gộp |
-| SP-2 | Quyền xem giá nhập, giá vốn | Opus | ⬜ Chưa | | |
+| Sửa sau xem thử | Bốn điểm chủ shop duyệt: trùng màu khác dấu, Enter ở ô chọn màu, hỏi khi bấm Back, thuộc tính ở tab Thông tin | Sonnet | ✅ Đã pass | 25/12 | Màn hình: commit `5d6c29d1`, `a26b5ed9`; tsc, eslint sạch; vitest đạt; điều phối tự xem 1512, 375. Máy chủ: pull request 27, CI xanh, đã gộp |
+| SP-1 | Bốn trạng thái bán | Opus | ✅ Đã pass | 25/12 | Pull request 23: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
+| SP-2 | Quyền xem giá nhập, giá vốn | Opus | 🔄 Đang làm | 25/12 | Pull request 34, chờ CI |
 | SP-3 | Danh sách kèm màu, size, tồn | Sonnet | ⬜ Chưa | | |
 | SP-4 | Sửa, xóa thuộc tính | Sonnet | ✅ Đã pass | 24/12 | Pull request 20: reviewer ĐẠT, CI xanh; đã gộp |
 | SP-5 | Số sản phẩm theo danh mục | Sonnet | ✅ Đã pass | 24/12 | Pull request 17: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
@@ -68,7 +69,7 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 | Màn 11 | Xóa khách, Đã xóa | Sonnet | ⬜ Chưa | | |
 | Màn 5 | Menu Khách hàng | Haiku | ⬜ Chưa | | |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
-| KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ⬜ Chưa | | |
-| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ⬜ Chưa | | |
-| KH-3 | Lịch sử mua theo từng món | Sonnet | ⬜ Chưa | | |
+| KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ✅ Đã pass | 25/12 | Pull request 28: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
+| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kh-2-tab-loc-2512` |
+| KH-3 | Lịch sử mua theo từng món | Sonnet | 🔄 Đang làm | 25/12 | Pull request 37: reviewer ĐẠT, chờ CI |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |

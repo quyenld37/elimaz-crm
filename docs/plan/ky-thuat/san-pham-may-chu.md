@@ -110,7 +110,7 @@ CREATE TABLE inventory.variant_costs (
 
 ADR-46 nhóm 11: chèn `inventory.variant_costs` ngay **trước** `inventory.stock_balances`, cùng commit.
 
-**API:** `Variant.costPrice` giữ tên, đổi mô tả thành "Giá nhập"; thêm `Variant.avgCost` ("Giá vốn"). Cả hai chỉ có khi người gọi có `catalog.cost.read`. Gửi `costPrice` khi thiếu quyền → 403 `forbidden`, không ghi gì. Không gửi thì giữ nguyên số cũ.
+**API:** `Variant.costPrice` giữ tên, đổi mô tả thành "Giá nhập"; thêm `Variant.avgCost` ("Giá vốn"). Cả hai chỉ có khi người gọi có `catalog.cost.read`. Gửi `costPrice` khi thiếu quyền → 403 `forbidden`, không ghi gì. Nhập Excel (tải tệp, áp bản nhập) cũng cần quyền này (chủ shop 25/12/2026). Không gửi thì giữ nguyên số cũ.
 
 - [ ] **Bước 1: test thất bại.**
   - `TestCatalogAPI_CostHidden` (bảng theo operation): `getProduct`, `createProduct`, `updateProduct`, `addVariant`, `updateVariant`, `reorderProductVariants`; người chỉ có `catalog.read`, `catalog.manage` nhận thân JSON **không chứa khóa** `costPrice`, `avgCost`; chủ shop nhận `costPrice: 100000`.
