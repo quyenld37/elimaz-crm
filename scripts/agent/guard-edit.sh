@@ -20,8 +20,10 @@ case "$path" in
   */.claude/worktrees/*/*) path=${path#*/.claude/worktrees/*/} ;;
 esac
 
-case "$path" in
-  .claude/*|.git/*|*/.claude/*|*/.agents/skills/*|*/.git/*|*crm-review*)
+# So trên "/$path" để mẫu */… khớp cả đường dẫn tương đối (sau khi cắt phần đầu của worktree); chặn cả chính mục
+# .git, .claude (trong worktree .git là một tệp trỏ về kho chính).
+case "/$path" in
+  */.claude|*/.claude/*|*/.agents/skills/*|*/.git|*/.git/*|*crm-review*)
     echo "Chặn: $path thuộc phần cấu hình hoặc bản ghi của Claude Code, git. Agent không sửa." >&2
     exit 2 ;;
 esac
