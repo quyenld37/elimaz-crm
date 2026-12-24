@@ -2,7 +2,9 @@
 // chạy trong bộ nhớ. Đường chưa có ở máy chủ thật: src/screens/products/pendingApi.ts.
 // Thử thiếu quyền, đang tải, lỗi: POST /api/v1/gia/san-pham {"kho": false, "gia": false, "che": "tai" | "loi"}; gửi {} là
 // về như đầu (rồi tải lại trang). Popup chi tiết: "che": "tai-chi-tiet" | "loi-chi-tiet" (sản phẩm), "tai-xnk" | "loi-xnk";
-// "motKho": true là shop một kho. 404: mở ?xem=<id không có>.
+// "sua": false là chỉ xem; "motKho": true là shop một kho. 404: mở ?xem=<id không có>.
+import { listFake, subtree } from "./fakeDanhMuc.ts";
+
 type Obj = Record<string, unknown>;
 interface Reply {
   status: number;
@@ -70,24 +72,6 @@ const NAME_120 =
 export const id = (kind: number, i: number) =>
   `0195f3b2-0000-7000-8000-${kind.toString(16).padStart(2, "0")}${i.toString(16).padStart(10, "0")}`;
 
-const CATEGORIES = [
-  ["Áo", undefined],
-  ["Áo sơ mi", 0],
-  ["Áo thun", 0],
-  ["Áo khoác", 0],
-  ["Quần", undefined],
-  ["Váy, đầm", undefined],
-  ["Chân váy", 5],
-].map(([name, parent], i) => ({
-  id: id(0x61, i),
-  name: String(name),
-  slug: `dm-${String(i)}`,
-  depth: parent === undefined ? 0 : 1,
-  position: i,
-  status: "active",
-  version: 1,
-  ...(parent === undefined ? {} : { parentId: id(0x61, Number(parent)) }),
-}));
 export const WAREHOUSES = [
   { id: id(0x71, 0), code: "ELIMAZ", name: "ELIMAZ", status: "active" },
   { id: id(0x71, 1), code: "HD", name: "Kho Hà Đông", status: "active" },
@@ -199,7 +183,7 @@ function product(n: number): Product {
     code,
     name: s.name ?? `${NAMES[n % NAMES.length] ?? ""} ${code}`,
     status: s.status ?? (n % 13 === 12 ? "discontinued" : n % 4 === 1 ? "active" : "draft"),
-    categoryId: id(0x61, [1, 2, 3, 4, 5, 6][n % 6] ?? 1),
+    categoryId: id(0x61, [1, 2, 3, 4, 5, 6][n % 6] ?? 1), // thứ tự dòng của CATEGORIES ở fakeDanhMuc
     ...(n % 2 === 0 ? { tagIds: [id(0x82, n % 3)], measureCm: { length: 30, width: 22.5, height: 4 } } : {}),
     updatedAt: new Date(Date.UTC(2026, 11, 24) - n * 3_600_000).toISOString(),
     ...(s.noPhoto === true ? {} : { photo: `${IMG}${PHOTOS[n % PHOTOS.length] ?? ""}` }),
@@ -215,7 +199,7 @@ const fold = (s: string) =>
     .replace(/đ/giu, "d")
     .toLowerCase();
 
-export let view: { kho?: boolean; gia?: boolean; che?: string; motKho?: boolean } = {};
+export let view: { kho?: boolean; gia?: boolean; sua?: boolean; che?: string; motKho?: boolean } = {};
 
 function sumOf(stocks: readonly Stock[]): Stock {
   return stocks.reduce(
@@ -230,7 +214,7 @@ function page(q: URLSearchParams): Obj {
   const code = fold(q.get("code") ?? "");
   const statuses = q.getAll("status");
   const category = q.get("categoryId");
-  const inCategory = new Set(CATEGORIES.filter((c) => c.id === category || c.parentId === category).map((c) => c.id));
+  const inCategory = subtree(category ?? "");
   const stockFilter = q.get("stock");
   const rows = PRODUCTS.map((p) => ({
     p,
@@ -364,7 +348,11 @@ function moves(q: URLSearchParams): Obj {
 /** Bỏ khỏi /api/v1/me các quyền đang thử là thiếu. */
 export function sanPhamGrants(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
-  const off = [...(view.kho === false ? ["inventory.read"] : []), ...(view.gia === false ? ["catalog.cost.read"] : [])];
+  const off = [
+    ...(view.kho === false ? ["inventory.read"] : []),
+    ...(view.gia === false ? ["catalog.cost.read"] : []),
+    ...(view.sua === false ? ["catalog.manage"] : []),
+  ];
   return {
     ...body,
     grants: body.grants.filter(
@@ -386,7 +374,9 @@ export function sanPhamGia(method: string, url: URL, body: Obj): Reply | undefin
       if (view.che === "loi") return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
       return ok(page(url.searchParams));
     case "GET /catalog/categories":
-      return ok(CATEGORIES);
+      if (view.che === "tai-dm") return { status: 0, body: null, hang: true };
+      if (view.che === "loi-dm") return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
+      return ok(view.che === "rong-dm" ? [] : listFake(PRODUCTS.map((p) => p.categoryId)));
     case "GET /inventory/warehouses":
       return ok(view.motKho === true ? WAREHOUSES.slice(0, 1) : WAREHOUSES);
     case "GET /inventory/move-lines":

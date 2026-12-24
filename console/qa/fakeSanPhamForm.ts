@@ -1,9 +1,10 @@
 // API giả cho form thêm, sửa sản phẩm (hồ sơ "thuong" của dev:gia): ghi thật vào dữ liệu của fakeSanPhamList để lưu xong
 // thấy ở danh sách. Thử ca lỗi (rồi bấm Lưu trên màn):
-//   POST /api/v1/gia/san-pham {"loi": "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so"}
+//   POST /api/v1/gia/san-pham {"loi": "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so" | "danh-muc"}
 //     bước đó mất kết nối tới khi gửi {} ; thêm "sau": true thì máy chủ làm xong rồi mới mất kết nối.
 //   POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"}  người khác vừa sửa (lần lưu sau báo 409).
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
+import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { PRODUCTS, WAREHOUSES, id, stockOf, view, type Product, type Variant } from "./fakeSanPhamList.ts";
 
 type Obj = Record<string, unknown>;
@@ -164,6 +165,7 @@ function touchPhoto(p: Product) {
 
 /** Bước để giả lỗi mạng theo đường ghi. */
 function stepOf(method: string, path: string): string {
+  if (path.startsWith("/catalog/categories")) return "danh-muc";
   if (path === "/catalog/products") return "tao";
   if (path.endsWith("/classification")) return "phan-loai";
   if (path.includes("/images")) return "anh";
@@ -176,6 +178,13 @@ function stepOf(method: string, path: string): string {
 
 function write(method: string, path: string, b: Obj, query: URLSearchParams): FormReply | undefined {
   let m: RegExpExecArray | null;
+  const category = writeCategory(
+    method,
+    path,
+    b,
+    PRODUCTS.map((p) => p.categoryId),
+  );
+  if (category !== undefined) return category;
   if (path === "/catalog/products" && method === "POST") {
     const code = str(b.code).toUpperCase();
     if (PRODUCTS.some((p) => p.code.toUpperCase() === code)) return err(409, "code_taken");
@@ -343,6 +352,8 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
   if (path === "/gia/san-pham/nguoi-khac") {
     const p = PRODUCTS.find((x) => x.code === body.code);
     if (p !== undefined) p.version = (p.version ?? 1) + 1;
+    const c = CATEGORIES.find((x) => x.slug === body.code);
+    if (c !== undefined) c.version++;
     return ok({ version: p?.version });
   }
   if (method === "GET") {

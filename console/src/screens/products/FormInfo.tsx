@@ -1,10 +1,12 @@
 // Khối "Thông tin" (trái) của form sản phẩm, ô theo thứ tự của Nhanh (plan việc 2).
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { Category, Tag } from "../../api";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LockedItems, Section } from "../../shared/khung";
+import { CategoryForm } from "./CategoryForm";
 import { MAX_NAME, MEASURE_KEYS, setCode, type Draft, type MeasureKey, type Validation } from "./editRules";
 import { TextField } from "./formFields";
 import type { SaleStatus } from "./pendingApi";
@@ -51,6 +53,7 @@ export function FormInfo({
   onWeight: (v: string) => void;
   onWeightDone: () => void;
 }) {
+  const [addingCategory, setAddingCategory] = useState(false);
   const options = categoryOptions(categories);
   // Sản phẩm đang thuộc danh mục đã cất: vẫn hiện tên, không tự đổi.
   const kept = categories.find((c) => c.id === draft.categoryId && c.status !== "active");
@@ -142,10 +145,29 @@ export function FormInfo({
               ))}
             </SelectContent>
           </Select>
-          <Button type="button" variant="outline" size="icon-lg" disabled aria-label="Thêm nhanh danh mục (đang khóa)">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            aria-label="Thêm nhanh danh mục"
+            onClick={() => {
+              setAddingCategory(true);
+            }}
+          >
             <Plus />
           </Button>
         </div>
+        {addingCategory && (
+          <CategoryForm
+            onClose={() => {
+              setAddingCategory(false);
+            }}
+            onSaved={(c) => {
+              setAddingCategory(false);
+              onDraft({ ...draft, categoryId: c.id });
+            }}
+          />
+        )}
       </Field>
       <div className="sm:col-span-2">
         <ValuePicker
@@ -185,7 +207,9 @@ export function FormInfo({
           onValue={onWeight}
           onBlur={onWeightDone}
         />
-        <FieldDescription className="text-xs">Ghi cho mọi sản phẩm con; dòng nào khác thì sửa trong bảng.</FieldDescription>
+        <FieldDescription className="text-xs">
+          Ghi cho mọi sản phẩm con; dòng nào khác thì sửa trong bảng.
+        </FieldDescription>
       </div>
       <div className="sm:col-span-2">
         <LockedItems

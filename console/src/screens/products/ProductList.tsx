@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { ChevronDown, Lock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
-import { listCategories, listWarehouses } from "../../api";
+import { listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -50,6 +50,7 @@ import {
   STOCK_COLUMNS,
   TIGHT_HIDDEN,
 } from "./productColumns";
+import { useCategories } from "./categoryQuery";
 import { MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
 import { ProductDetail } from "./ProductDetail";
 import { ProductForm } from "./ProductForm";
@@ -143,10 +144,7 @@ export function ProductList() {
   const codeQ = useDebounced(code.trim());
   const q = useDebounced(text.trim());
 
-  const categories = useQuery({
-    queryKey: queryKey(TOPICS.product, "categories"),
-    queryFn: () => unwrap(listCategories()),
-  });
+  const categories = useCategories();
   const warehouses = useQuery({
     queryKey: queryKey(TOPICS.balance, "warehouses"),
     enabled: canStock,

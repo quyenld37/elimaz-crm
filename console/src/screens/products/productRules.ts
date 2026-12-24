@@ -4,6 +4,7 @@
 import type { Hue } from "../../shared/khung";
 import type { Category, FileVariant, ProductCover, ProductListItem, Warehouse } from "../../api";
 import { formatCount, formatMoney } from "../../shared/khung";
+import { buildTree } from "./categoryTree";
 import type { SaleStatus, VariantStock } from "./pendingApi";
 
 /** Một giá, hay khoảng "thấp – cao" khi các biến thể khác giá; mẫu chưa có biến thể → "—". */
@@ -62,27 +63,14 @@ export interface Option {
   label: string;
 }
 
-/** Danh mục đang dùng theo cây (con ngay sau cha, xếp theo position rồi tên), nhãn "Cha > Con". */
+/** Danh mục đang dùng theo cây, nhãn "Cha > Con"; cha đã xóa thì bỏ cả nhánh. */
 export function categoryOptions(cats: readonly Category[]): Option[] {
-  const active = cats.filter((c) => c.status === "active");
-  const byParent = new Map<string, Category[]>();
-  for (const c of active) {
-    const k = c.parentId ?? "";
-    byParent.set(k, [...(byParent.get(k) ?? []), c]);
-  }
-  const out: Option[] = [];
-  const walk = (parent: string, prefix: string) => {
-    const kids = [...(byParent.get(parent) ?? [])].sort(
-      (a, b) => a.position - b.position || a.name.localeCompare(b.name, "vi"),
-    );
-    for (const c of kids) {
-      const label = prefix === "" ? c.name : `${prefix} > ${c.name}`;
-      out.push({ id: c.id, label });
-      walk(c.id, label);
-    }
-  };
-  walk("", "");
-  return out;
+  const dead = new Set<string>();
+  return buildTree(cats).flatMap((c) => {
+    if (c.status === "active" && !dead.has(c.parentId ?? "")) return [{ id: c.id, label: c.path }];
+    dead.add(c.id);
+    return [];
+  });
 }
 
 /**

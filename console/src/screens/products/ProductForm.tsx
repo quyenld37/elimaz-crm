@@ -8,7 +8,6 @@ import {
   addAttributeValue,
   getProductClassification,
   listAttributes,
-  listCategories,
   listSuppliers,
   listTags,
   listWarehouses,
@@ -35,6 +34,7 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
+import { useCategories } from "./categoryQuery";
 import { draftFromProduct, emptyDraft, validate, type Draft } from "./editRules";
 import { commonOf, fillNew, setAll, type Bulk, type BulkKey, type Change } from "./formBlocks";
 import { FormImages, type ImageTile } from "./FormImages";
@@ -234,10 +234,7 @@ function Editor({
   const root = useRef<HTMLDivElement>(null);
   const { progress } = save;
 
-  const categories = useQuery({
-    queryKey: queryKey(TOPICS.product, "categories"),
-    queryFn: () => unwrap(listCategories()),
-  });
+  const categories = useCategories();
   const attributesKey = queryKey(TOPICS.product, "attributes");
   const attributes = useQuery({ queryKey: attributesKey, queryFn: () => unwrap(listAttributes()) });
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Lock, Plus } from "lucide-react";
-import { getProductClassification, listCategories, listTags } from "../../api";
+import { getProductClassification, listTags } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ErrorBlock, LoadingLines, Money, Section, StatusBadge } from "../../shared/khung";
+import { useCategories } from "./categoryQuery";
 import { profits, rangeText } from "./detailRules";
 import type { EditProduct, VariantStock } from "./pendingApi";
 import { Available, Count } from "./ProductTable";
@@ -53,10 +54,7 @@ export function DetailInfo({
     queryKey: queryKey(TOPICS.product, "classification", product.id),
     queryFn: () => unwrap(getProductClassification({ path: { id: product.id } })),
   });
-  const categories = useQuery({
-    queryKey: queryKey(TOPICS.product, "categories"),
-    queryFn: () => unwrap(listCategories()),
-  });
+  const categories = useCategories();
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
   // Giá vốn và số tồn không nằm trong getProduct.
   const row = useQuery({
