@@ -462,6 +462,8 @@ function match(q: URLSearchParams) {
   const care = q.get("careBy");
   const customer = q.get("customerId");
   const carrier = q.get("carrierKey");
+  const tracking = (q.get("trackingCode") ?? "").trim().toUpperCase();
+  const variant = q.get("variantId");
   return ROWS.filter((r) => {
     const o = r.order;
     const at = Date.parse(str(o.createdAt));
@@ -474,6 +476,8 @@ function match(q: URLSearchParams) {
       (care === null || care === obj(o.careBy).id) &&
       (customer === null || customer === o.customerId) &&
       (carrier === null || r.shipment?.carrierKey === carrier) &&
+      (tracking === "" || str(r.shipment?.trackingCode).toUpperCase() === tracking) &&
+      (variant === null || objs(o.items).some((x) => x.variantId === variant)) &&
       (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true)
     );
   });
@@ -1073,7 +1077,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       logStatus(r, r.label, "confirmed");
       return ok(relabel(r, "confirmed"));
     case "POST pending": {
-      const to = body.reason === undefined ? "new" : "awaiting_customer";
+      const to =
+        body.reason === "out_of_stock" ? "out_of_stock" : body.reason === undefined ? "new" : "awaiting_customer";
       log(r, { kind: "status", summary: { from: "new", to: "new", ...(to === "new" ? {} : { toPending: to }) } });
       return ok(relabel(r, to));
     }

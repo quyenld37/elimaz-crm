@@ -6,7 +6,7 @@ import { isConflict, failToast as toastFail } from "../../shared/khung";
 
 export type Act =
   | { kind: "confirm"; id: string; version: number }
-  | { kind: "pending"; id: string; version: number; reason?: "awaiting_customer" }
+  | { kind: "pending"; id: string; version: number; reason?: "awaiting_customer" | "out_of_stock" }
   | { kind: "update"; id: string; req: UpdateOrderRequest };
 
 export function sendAct(key: string, a: Act): Promise<Order> {

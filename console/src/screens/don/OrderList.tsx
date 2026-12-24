@@ -8,6 +8,7 @@ import {
   countOrders,
   getCustomer,
   listOrders,
+  searchVariants,
   type CountOrdersData,
   type ListOrdersData,
   type OrderCounts,
@@ -26,6 +27,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -46,16 +48,19 @@ import {
   RANGE_TEXT,
   type Range,
   SIZES,
+  Suggest,
   TEXT_LATER,
   formatCount,
   pageNav,
   rangeQuery,
   useColumns,
+  useDebounced,
   usePerms,
   vnMidnight,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { BulkBar } from "./BulkBar";
+import type { FormDraft } from "./formRules";
 import { EMPTY_HINT } from "./listRules";
 import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
@@ -110,6 +115,9 @@ function useFilters() {
     carrier: sp.get("hang") === "spx" ? "spx" : "",
     customer: sp.get("khach") ?? "",
     dup: sp.get("trung") === "1",
+    tracking: sp.get("mvd") ?? "",
+    variant: sp.get("sp") ?? "",
+    variantName: sp.get("spten") ?? "",
     size: SIZES.find((s) => s === sp.get("dong")) ?? "50",
     open: sp.get("don"),
     detailTab: DETAIL_TABS.find((t) => t === sp.get("tab")) ?? "tin",
@@ -124,7 +132,7 @@ function useFilters() {
   };
 }
 type Filters = ReturnType<typeof useFilters>;
-const NO_FILTER = { ky: "", nguon: "", nv: "", hang: "", khach: "", trung: "", tt: "" };
+const NO_FILTER = { ky: "", nguon: "", nv: "", hang: "", khach: "", trung: "", tt: "", mvd: "", sp: "", spten: "" };
 
 /** Chữ đang gõ và chữ đem đi tìm (sau khi ngừng gõ 300ms). */
 function useSearchText() {
@@ -180,9 +188,17 @@ export function OrderList() {
   const today = vnMidnight(useNow(), 0);
   const [printing, setPrinting] = useState<readonly string[] | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
-  const jobs = useOrderJobs((id, tab) => {
-    f.set({ don: id, tab: tab === "tin" ? "" : tab });
-  });
+  // Đơn đang copy: nội dung đầu của form Thêm đơn.
+  const [copying, setCopying] = useState<FormDraft | null>(null);
+  const jobs = useOrderJobs(
+    (id, tab) => {
+      f.set({ don: id, tab: tab === "tin" ? "" : tab });
+    },
+    (draft) => {
+      setCopying(draft);
+      f.set({ don: "", tab: "", moi: "1" });
+    },
+  );
   useLiveReload();
   const customer = useQuery({
     queryKey: queryKey("customer.changed", "detail", f.customer),
@@ -199,8 +215,12 @@ export function OrderList() {
     ...(f.customer === "" ? {} : { customerId: f.customer }),
     ...(f.dup ? { duplicateSuspect: true } : {}),
   };
-  const carrier = f.carrier === "" ? {} : { carrierKey: f.carrier };
-  // Số đếm theo hãng: máy chủ thật chưa lọc (pendingApi.ts), gửi kèm để khi có là chạy.
+  // Lọc theo hãng (số đếm), mã vận đơn, sản phẩm: máy chủ thật chưa lọc (pendingApi.ts), gửi kèm để khi có là chạy.
+  const carrier = {
+    ...(f.carrier === "" ? {} : { carrierKey: f.carrier }),
+    ...(f.tracking === "" ? {} : { trackingCode: f.tracking }),
+    ...(f.variant === "" ? {} : { variantId: f.variant }),
+  };
   const countQuery = { ...base, ...carrier };
   const counts = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "counts", countQuery),
@@ -330,7 +350,7 @@ export function OrderList() {
                 className="rounded-full pr-2 pl-3 text-xs"
                 aria-label={`Bỏ lọc ${c.text}`}
                 onClick={() => {
-                  f.set({ [c.key]: "" });
+                  f.set({ [c.key]: "", ...(c.key === "sp" ? { spten: "" } : {}) });
                 }}
               >
                 {c.text} <X />
@@ -430,11 +450,15 @@ export function OrderList() {
       )}
       {f.create !== null && (
         <NewOrder
+          key={copying?.fromCode ?? "moi"}
           customerId={f.create === "1" ? undefined : f.create}
+          draft={copying ?? undefined}
           onClose={() => {
+            setCopying(null);
             f.set({ moi: "" });
           }}
           onSaved={(o, print) => {
+            setCopying(null);
             // Đơn mới phải thấy được ngay ở đầu danh sách, dù đang lọc gì.
             search.clear();
             f.set({
@@ -468,6 +492,8 @@ function filterChips(f: Filters, name: { source: string; care: string; customer:
     f.range !== DEFAULT_RANGE && { key: "ky", text: RANGE_TEXT[f.range] },
     f.status !== undefined && { key: "tt", text: f.status.text },
     f.carrier !== "" && { key: "hang", text: "SPX" },
+    f.tracking !== "" && { key: "mvd", text: `Mã vận đơn: ${f.tracking}` },
+    f.variant !== "" && { key: "sp", text: `Sản phẩm: ${f.variantName === "" ? "đã chọn" : f.variantName}` },
     f.source !== "" && { key: "nguon", text: name.source },
     f.care !== "" && { key: "nv", text: name.care },
     f.dup && { key: "trung", text: "Đơn nghi trùng" },
@@ -618,10 +644,7 @@ function FilterSelect({
 }
 
 /** Bộ lọc của Nhanh mà CRM chưa làm: vẫn hiện, có khóa. */
-const LOCKED_GROUPS = [
-  ["Lọc theo sản phẩm", "Lọc theo mã vận đơn", "Lọc theo cửa hàng"],
-  ["Kênh sàn: Shopee, Tiktok, Lazada, Tiki", "Lưu bộ lọc"],
-];
+const LOCKED_GROUPS = [["Lọc theo cửa hàng"], ["Kênh sàn: Shopee, Tiktok, Lazada, Tiki", "Lưu bộ lọc"]];
 
 function Toolbar({
   f,
@@ -734,6 +757,8 @@ function Toolbar({
               {selects}
             </>
           )}
+          <TrackingFilter key={f.tracking} f={f} />
+          <VariantFilter f={f} />
           <Label htmlFor="loc-trung" className="font-normal">
             <Checkbox
               id="loc-trung"
@@ -759,6 +784,69 @@ function Toolbar({
       </Popover>
       {!phone && menu}
     </div>
+  );
+}
+
+/** Lọc theo mã vận đơn: gõ xong bấm Enter hoặc rời ô thì lọc. */
+function TrackingFilter({ f }: { f: Filters }) {
+  const [text, setText] = useState(f.tracking);
+  const apply = () => {
+    if (text.trim() !== f.tracking) f.set({ mvd: text.trim() });
+  };
+  return (
+    <Label htmlFor="loc-mvd" className="flex-col items-stretch gap-1.5 font-normal">
+      Mã vận đơn
+      <Input
+        id="loc-mvd"
+        placeholder="Nhập mã vận đơn"
+        maxLength={64}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+        }}
+        onBlur={apply}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") apply();
+        }}
+      />
+    </Label>
+  );
+}
+
+/** Lọc theo sản phẩm: tìm theo mã hoặc tên, chọn một sản phẩm. */
+function VariantFilter({ f }: { f: Filters }) {
+  const [text, setText] = useState("");
+  const q = useDebounced(text.trim());
+  const hits = useQuery({
+    queryKey: queryKey("catalog.changed", "variant-search", q, 10),
+    enabled: q !== "",
+    queryFn: () => unwrap(searchVariants({ query: { q, limit: 10 } })),
+  });
+  return (
+    <Label htmlFor="loc-sp" className="flex-col items-stretch gap-1.5 font-normal">
+      Sản phẩm
+      <Suggest
+        id="loc-sp"
+        look="search"
+        placeholder={f.variantName === "" ? "Tìm theo mã hoặc tên" : f.variantName}
+        value={text}
+        onValue={setText}
+        items={q === "" || hits.isError ? undefined : hits.data}
+        loading={q !== "" && hits.isFetching}
+        empty={hits.isError ? "Chưa tìm được sản phẩm. Thử lại sau." : `Không có sản phẩm nào khớp "${q}".`}
+        itemKey={(v) => v.variantId}
+        render={(v) => (
+          <span className="min-w-0">
+            <span className="line-clamp-2">{[v.productName, v.color, v.size].filter((x) => x !== "").join(" - ")}</span>
+            <span className="block text-xs text-muted-foreground">{v.sku}</span>
+          </span>
+        )}
+        onPick={(v) => {
+          setText("");
+          f.set({ sp: v.variantId, spten: v.sku });
+        }}
+      />
+    </Label>
   );
 }
 

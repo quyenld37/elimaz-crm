@@ -195,8 +195,8 @@ export function copyDraft(o: Order): FormDraft;    // FormDraft: kiểu giá tr�
 3. **Ô Trạng thái của form** (plan việc 3 bước 4): Đã xác nhận (mặc định), Mới, Chờ xác nhận, Hết hàng; "Hệ thống hủy", "Thất bại" hiện mà khóa. `Target` thêm `"out_of_stock"`: lưu xong gọi `setOrderPending` lý do `out_of_stock`.
 4. **Lọc theo Mã vận đơn và Sản phẩm** (plan việc 1): hai ô trong khung "Lọc thêm" của `OrderList`: "Mã vận đơn" (ô chữ), "Sản phẩm" (`Suggest` + `searchVariants`); gửi `trackingCode`, `variantId`; hiện thành chip. `fakeDon.ts` `match()` lọc theo hai tham số này.
 
-- [ ] **Bước 1:** làm bốn mục. **Bước 2:** kiểm chung. Xem tay: copy đơn Thành công 4 món → form đủ, Lưu ra đơn Mới; thêm đơn thiếu địa chỉ → không lưu, có câu báo; lưu đơn Hết hàng → nằm ở tab Cần xử lý, tab con Hết hàng; lọc một mã vận đơn → đúng một đơn.
-- [ ] **Bước 3: commit** "Đơn hàng: Copy đơn, form bắt địa chỉ, trạng thái Hết hàng, lọc theo mã vận đơn và sản phẩm".
+- [x] **Bước 1:** làm bốn mục. **Bước 2:** kiểm chung. Xem tay: copy đơn Thành công 4 món → form đủ, Lưu ra đơn Mới; thêm đơn thiếu địa chỉ → không lưu, có câu báo; lưu đơn Hết hàng → nằm ở tab Cần xử lý, tab con Hết hàng; lọc một mã vận đơn → đúng một đơn.
+- [x] **Bước 3: commit** "Đơn hàng: Copy đơn, form bắt địa chỉ, trạng thái Hết hàng, lọc theo mã vận đơn và sản phẩm".
 
 ### Việc 4. Hủy đơn theo lý do của Nhanh (7a), Xóa đơn và Lịch sử sửa xóa (7e)
 

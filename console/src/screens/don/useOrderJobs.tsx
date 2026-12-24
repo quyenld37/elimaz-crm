@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ErrorBlock } from "../../shared/khung";
 import { SHIPMENT_TOPIC } from "../shipping/useShipment";
 import { CancelOrder } from "./CancelOrder";
+import { copyDraft, type FormDraft } from "./formRules";
 import { failToast, sendAct, type Act } from "./orderActions";
 import { ORDER_TOPIC, orderKey, useOrder } from "./orderData";
 import type { ActKey } from "./orderMenu";
@@ -51,7 +52,11 @@ const RETURN_REASONS = [
   { key: "other", text: "Lý do khác" },
 ] as const;
 
-export function useOrderJobs(go: (id: string, tab: DetailTab) => void): {
+export function useOrderJobs(
+  go: (id: string, tab: DetailTab) => void,
+  /** Mở form Thêm đơn với nội dung của đơn gốc. */
+  onCopy: (draft: FormDraft) => void,
+): {
   run: (act: ActKey, o: { id: string; code: string }) => void;
   busy: string | null;
   dialogs: ReactNode;
@@ -114,9 +119,16 @@ export function useOrderJobs(go: (id: string, tab: DetailTab) => void): {
       case "cancel":
         setDialog({ key: "cancel", id });
         return;
-      case "delete":
       case "copy":
-        // Nối ở việc 3 (Copy đơn) và việc 4 (Xóa đơn).
+        now(
+          id,
+          unwrap(getOrder({ path: { id } })).then((o) => {
+            onCopy(copyDraft(o));
+          }),
+        );
+        return;
+      case "delete":
+        // Nối ở việc 4 (Xóa đơn).
         return;
       default:
         setDialog({ key: act, id });

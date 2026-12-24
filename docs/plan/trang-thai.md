@@ -72,3 +72,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 24/12/2026 · điều phối · quy trình · gọt plan theo lời chủ shop "Sửa theo bản gọt": plan màn hình Đơn hàng 10 việc còn 6, bỏ test giao diện trừ luật quyền và tiền; làn A đi trước một module · chưa code dòng nào.
 - 24/12/2026 · làn A · Đơn hàng · việc 1 của plan màn hình (menu) xong trên nhánh `feat/don-hang-menu-2412` · `tsc` sạch, `eslint` sạch, `vitest run src` 865/865 qua; tự xem ở 1512 và 375; 15 đường dẫn cũ đều về `/don`. Chưa có gói ảnh.
 - 24/12/2026 · làn A · Đơn hàng · việc 2 của plan màn hình xong · `tsc`, `eslint` sạch; `vitest run src qa` 880/880 qua; xem danh sách ở 1512: không còn tên trạng thái cũ, đơn chờ hãng có dòng chữ nhỏ.
+- 24/12/2026 · làn A · Đơn hàng · việc 3 của plan màn hình xong · `tsc`, `eslint` sạch; `vitest run src qa` 880/880 qua; xem Copy đơn ở 1512 trên màn giả. Chưa xem ở 375, chưa bấm thử Hết hàng và hai ô lọc trên màn.

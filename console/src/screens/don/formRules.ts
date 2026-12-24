@@ -1,8 +1,9 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import { type AddressInput } from "../len-don/orderRules";
+import type { Order } from "../../api";
+import { addressOf, type AddressInput } from "../len-don/orderRules";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
-import { cleanPhone, parseMoney } from "../../shared/khung";
+import { cleanPhone, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
 
 export type Unit = "đ" | "%";
 export interface Discount {
@@ -122,4 +123,45 @@ export function addressErrors(a: AddressInput, full: boolean): Partial<Record<Ad
   if (full && a.provinceCode === "") e.province = "Chọn tỉnh, thành phố";
   if (full && a.wardCode === "") e.ward = "Chọn xã, phường";
   return e;
+}
+
+/** Giá trị đầu của form Thêm đơn khi copy một đơn (plan việc 2, Copy đơn hàng). */
+export interface FormDraft {
+  /** Mã đơn gốc. */
+  fromCode: string;
+  customerId: string;
+  address: AddressInput;
+  lines: EditLine[];
+  orderDiscount: Discount;
+  trafficSourceId: string;
+  careBy: string;
+  carrierNote: string;
+  staffNote: string;
+}
+
+/** Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước. */
+export function copyDraft(o: Order): FormDraft {
+  return {
+    fromCode: o.code,
+    customerId: o.customerId,
+    address: addressOf(o.shipAddress),
+    lines: o.items.map((it, i) => ({
+      key: i,
+      variantId: it.variantId,
+      sku: it.sku,
+      name: it.name,
+      thumb: thumbSrc(it.thumbnail),
+      price: it.unitPrice,
+      // Giữ đúng đơn giá của đơn gốc: -1 không bao giờ bằng giá bán nên dòng luôn gửi kèm unitPrice.
+      base: -1,
+      priceText: moneyInput(it.unitPrice),
+      qty: String(it.qty),
+      discount: (it.lineDiscount ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(it.lineDiscount), unit: "đ" },
+    })),
+    orderDiscount: (o.orderDiscount ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(o.orderDiscount), unit: "đ" },
+    trafficSourceId: o.trafficSourceId ?? "",
+    careBy: o.careBy?.id ?? "",
+    carrierNote: o.carrierNote ?? "",
+    staffNote: `Copy từ đơn hàng ${o.code}`,
+  };
 }
