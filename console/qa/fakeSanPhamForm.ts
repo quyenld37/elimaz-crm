@@ -6,10 +6,10 @@
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
+import { ghiPhieu } from "./fakeKho.ts";
 import {
   DELETED,
   PRODUCTS,
-  WAREHOUSES,
   deletedItem,
   id,
   restoreExpiredFake,
@@ -197,7 +197,6 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       version: 1,
       ...(isObj(b.measureCm) ? { measureCm: b.measureCm } : {}),
       images: [],
-      moves: [],
       variants: list(b.variants).map(newVariant),
     };
     PRODUCTS.unshift(p);
@@ -298,6 +297,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       status: "draft",
       supplierName: "",
       note: str(b.note),
+      ...(b.party === "other" ? { party: "other" } : {}),
       version: 1,
       createdAt: new Date().toISOString(),
       lines: [],
@@ -313,22 +313,25 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     if (m[2] === "lines") d.lines = list(b.lines);
     else {
       d.doc.status = "posted";
-      const at = WAREHOUSES.findIndex((w) => w.id === d.doc.warehouseId);
-      for (const l of d.lines) {
-        const p = PRODUCTS.find((x) => x.variants.some((y) => y.id === l.variantId));
-        const v = p?.variants.find((x) => x.id === l.variantId);
-        if (v === undefined || at < 0) continue;
-        p?.moves?.push({
-          at: new Date().toISOString(),
-          code: str(d.doc.code),
-          warehouseId: str(d.doc.warehouseId),
-          variantId: v.id,
-          quantity: Number(l.quantity),
-          ...(typeof l.unitCost === "number" ? { unitPrice: l.unitCost } : {}),
-          note: str(d.doc.note),
-        });
-        v.at = v.at.map((s, i) => (i === at ? stockOf(s.onHand + Number(l.quantity)) : s));
-        if (typeof l.unitCost === "number") v.avgCost = l.unitCost;
+      const lines = d.lines.map((l) => ({
+        variantId: str(l.variantId),
+        quantity: Number(l.quantity),
+        ...(typeof l.unitCost === "number" ? { unitPrice: l.unitCost } : {}),
+      }));
+      ghiPhieu({
+        at: new Date().toISOString(),
+        code: str(d.doc.code),
+        warehouseId: str(d.doc.warehouseId),
+        direction: d.doc.kind === "export" ? "out" : "in",
+        source: d.doc.party === "other" ? "other" : "supplier",
+        lines,
+        note: str(d.doc.note),
+        createdByName: "Quyên",
+        documentId: str(d.doc.id),
+      });
+      for (const l of lines) {
+        const v = PRODUCTS.flatMap((p) => p.variants).find((x) => x.id === l.variantId);
+        if (v !== undefined && d.doc.kind === "import" && l.unitPrice !== undefined) v.avgCost = l.unitPrice;
       }
     }
     return ok({ ...d.doc, lines: d.lines });

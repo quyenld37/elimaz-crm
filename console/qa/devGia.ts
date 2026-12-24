@@ -3,6 +3,7 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { donGia } from "./fakeDon.ts";
+import { khoGia } from "./fakeKho.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
@@ -67,7 +68,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|move-lines))/u.test(
+      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|moves(\/|$)|move-lines))/u.test(
         pathname,
       )
     ) {
@@ -76,6 +77,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const key = String(req.headers["idempotency-key"] ?? "");
         const r =
           sanPhamFormGia(method, url, body, key) ??
+          khoGia(method, url) ??
           sanPhamGia(method, url, body) ??
           fakeResponse(spec, method, pathname, profile);
         if ("drop" in r) req.socket.destroy();

@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { ChevronDown, Lock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Lock, Plus, SlidersHorizontal, X } from "lucide-react";
 import { listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
@@ -17,21 +17,22 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import {
+  type Choice,
   ColumnMenu,
   EmptyBlock,
   ErrorBlock,
+  FilterSelect,
   LockedItem,
   PageHeader,
   Pager,
   SIZES,
+  SearchBox,
   TEXT_LATER,
   pageNav,
   useColumns,
@@ -65,8 +66,6 @@ import { ProductForm } from "./ProductForm";
 import { DesktopTable, PhoneCard, type RowProps, type SortState } from "./ProductTable";
 
 const ALL = "all";
-/** Giá trị của ô chọn khi không lọc (Select không nhận chuỗi rỗng). */
-const NONE = "none";
 
 const NARROW = "(width < 1440px)";
 const onNarrow = subscribeMedia(NARROW);
@@ -79,8 +78,6 @@ const STOCK_FILTERS: readonly Option[] = [
   { id: "in_stock", label: "Còn tồn" },
   { id: "available", label: "Còn có thể bán" },
 ];
-/** `locked`: mục của Nhanh chưa làm được, hiện đúng chỗ, có khóa. */
-type Choice = Option & { locked?: boolean };
 const STATUS_OPTIONS: readonly Choice[] = [
   { id: ALL, label: "Tất cả trạng thái" },
   { id: "chua-co", label: "Chưa có trạng thái", locked: true },
@@ -527,88 +524,6 @@ function ActionMenu() {
   );
 }
 
-function FilterSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  /** Tên ô, cũng là dòng "không lọc". */
-  label: string;
-  value: string;
-  options: readonly Choice[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Select
-      value={value === "" ? NONE : value}
-      onValueChange={(v) => {
-        onChange(v === NONE ? "" : v);
-      }}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className={cn("w-full data-[size=default]:h-9 md:w-auto md:max-w-52", value !== "" && "border-primary")}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NONE}>{label}</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={o.id} value={o.id} disabled={o.locked === true}>
-            {o.label}
-            {o.locked === true && <Lock aria-label="Đang khóa" className="size-3.5" />}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function SearchBox({
-  label,
-  placeholder,
-  value,
-  onChange,
-  className,
-}: {
-  label: string;
-  placeholder: string;
-  value: string;
-  onChange: (v: string) => void;
-  className?: string;
-}) {
-  return (
-    <InputGroup className={cn("h-9", className)}>
-      <InputGroupAddon>
-        <Search />
-      </InputGroupAddon>
-      <InputGroupInput
-        aria-label={label}
-        placeholder={placeholder}
-        maxLength={MAX_Q}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
-      {value !== "" && (
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            size="icon-xs"
-            aria-label={`Xóa ô ${label}`}
-            onClick={() => {
-              onChange("");
-            }}
-          >
-            <X />
-          </InputGroupButton>
-        </InputGroupAddon>
-      )}
-    </InputGroup>
-  );
-}
-
 /** Ô trong "Tất cả bộ lọc" của Nhanh mà CRM chưa làm: vẫn hiện, có khóa. */
 const LOCKED_FILTERS = [
   [
@@ -667,7 +582,16 @@ function Toolbar({
       }}
     />
   );
-  const id = <SearchBox label="ID" placeholder="ID" value={code} onChange={onCode} className="w-full md:w-32" />;
+  const id = (
+    <SearchBox
+      label="ID"
+      placeholder="ID"
+      maxLength={MAX_Q}
+      value={code}
+      onChange={onCode}
+      className="w-full md:w-32"
+    />
+  );
   const category = (
     <FilterSelect
       label="Danh mục"
@@ -705,6 +629,7 @@ function Toolbar({
       <SearchBox
         label="Tên, mã sản phẩm"
         placeholder="Tên, mã sản phẩm"
+        maxLength={MAX_Q}
         value={text}
         onChange={onText}
         className="min-w-48 flex-1"

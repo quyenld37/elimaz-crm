@@ -1,6 +1,7 @@
 // Màn Kho (tự đăng ký, quy ước src/app/loadScreens.ts).
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { MoveList } from "./MoveList";
 
 // Kiểm kho còn gọi listWarehouses, getStocktake, listBalances (inventory.read) và searchVariants (catalog.read).
 const STOCKTAKE_ALSO = ["inventory.read", "catalog.read"];
@@ -24,7 +25,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Kho",
     permission: "inventory.read",
     order: 20,
-    element: <DangLamLai />,
+    element: <MoveList />,
   },
   {
     path: "/kho/phieu/:id",

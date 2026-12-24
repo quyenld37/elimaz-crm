@@ -1,0 +1,250 @@
+// Phiếu xuất nhập kho giả cho hồ sơ "thuong" của dev:gia. Tồn nằm ở sản phẩm của fakeSanPhamList; mọi phiếu ghi trong
+// phiên đi qua `ghiPhieu` để cộng trừ đúng số đó. 120 phiếu sẵn là lịch sử, đã nằm trong tồn rồi nên không cộng lại.
+// Danh sách phiếu và tab Sản phẩm xuất nhập kho (move-lines) cùng đọc PHIEU.
+// Thử: POST /api/v1/gia/san-pham {"che": "tai-phieu" | "loi-phieu" | "rong-phieu" | "tai-xnk" | "loi-xnk"};
+// {"gia": false} thiếu quyền giá; {"ghi": false} thiếu quyền ghi sổ; {"lap": false} thiếu quyền lập phiếu; gửi {} là về
+// như đầu (rồi tải lại trang).
+import { donGia } from "./fakeDon.ts";
+import { DELETED, PRODUCTS, WAREHOUSES, id, stockOf, view, type Product, type Variant } from "./fakeSanPhamList.ts";
+import type { MoveSource } from "../src/shared/moveLine.ts";
+
+type Obj = Record<string, unknown>;
+
+export interface Dong {
+  variantId: string;
+  /** Luôn dương, dấu lấy từ direction. */
+  quantity: number;
+  unitPrice?: number;
+}
+export interface Phieu {
+  key: string;
+  code: string;
+  at: string;
+  warehouseId: string;
+  direction: "in" | "out";
+  source: MoveSource;
+  lines: Dong[];
+  note: string;
+  createdByName?: string;
+  customerName?: string;
+  orderCode?: string;
+  orderId?: string;
+  documentId?: string;
+  stocktakeId?: string;
+  version: number;
+}
+
+const owners = (): Product[] => [...PRODUCTS, ...DELETED.map((d) => d.p)];
+function find(variantId: string): { p: Product; v: Variant } | undefined {
+  for (const p of owners()) {
+    const v = p.variants.find((x) => x.id === variantId);
+    if (v !== undefined) return { p, v };
+  }
+  return undefined;
+}
+
+/** Cộng (sign 1) hay trừ (sign -1) các dòng vào tồn của một kho. */
+export function congTon(warehouseId: string, lines: readonly Dong[], sign: 1 | -1): void {
+  const at = WAREHOUSES.findIndex((w) => w.id === warehouseId);
+  if (at < 0) return;
+  for (const l of lines) {
+    const v = find(l.variantId)?.v;
+    if (v === undefined) continue;
+    v.at = v.at.map((s, i) => (i === at ? stockOf(s.onHand + sign * l.quantity, s.inTransit, s.held, s.damaged) : s));
+  }
+}
+
+/** Ghi một phiếu mới: vào đầu danh sách và đổi tồn. */
+export function ghiPhieu(p: Omit<Phieu, "key" | "version">): Phieu {
+  const phieu = { ...p, key: `doc:${p.code}`, version: 1 };
+  congTon(p.warehouseId, p.lines, p.direction === "in" ? 1 : -1);
+  PHIEU.unshift(phieu);
+  return phieu;
+}
+
+const HOUR = 3_600_000;
+const NOTE_500 = "Hàng về đợt cuối năm, đã đếm lại từng thùng, một số túi rách nên phải đóng gói lại trước khi xếp kệ. "
+  .repeat(6)
+  .slice(0, 500);
+
+/** Sản phẩm con có hàng của các mẫu đầu, bỏ mẫu chưa nhập kho lần nào. */
+const POOL = PRODUCTS.slice(0, 24)
+  .filter((p) => p.status !== "draft" || p.variants.some((v) => v.at.some((s) => s.onHand > 0)))
+  .flatMap((p) => p.variants);
+
+function orders(): { id: string; code: string; customerName: string }[] {
+  const body = donGia("GET", new URL("http://gia/api/v1/orders?label=delivered&limit=100"), {})?.body;
+  const items = typeof body === "object" && body !== null && "items" in body ? body.items : [];
+  return (Array.isArray(items) ? items : []).map((o: Obj) => ({
+    id: String(o.id),
+    code: String(o.code),
+    customerName: String(o.customerName),
+  }));
+}
+
+// Đủ bốn kiểu, hai kho. Phiếu 0: 1 món; phiếu 1: 60 món; phiếu 2: ghi chú 500 ký tự; phiếu 3: không giá.
+const KINDS: readonly [MoveSource, "in" | "out"][] = [
+  ["delivery", "out"],
+  ["delivery", "out"],
+  ["supplier", "in"],
+  ["delivery", "out"],
+  ["other", "in"],
+  ["stocktake", "out"],
+  ["delivery", "out"],
+  ["other", "out"],
+  ["stocktake", "in"],
+  ["supplier", "out"],
+  ["delivery", "in"],
+];
+const SPECIAL: readonly [MoveSource, "in" | "out"][] = [
+  ["delivery", "out"],
+  ["supplier", "in"],
+  ["other", "in"],
+  ["other", "out"],
+];
+
+function history(): Phieu[] {
+  const delivered = orders();
+  const now = Date.now();
+  let order = 0;
+  return Array.from({ length: 120 }, (_, i) => {
+    const [source, direction] = SPECIAL[i] ?? KINDS[i % KINDS.length] ?? ["other", "in"];
+    const count = i === 0 ? 1 : i === 1 ? 60 : 1 + (i % 4);
+    const lines = Array.from({ length: count }, (_, n): Dong => {
+      const v = POOL[(i * 7 + n) % POOL.length] ?? POOL[0];
+      const unitPrice = i === 3 || source === "stocktake" ? undefined : source === "delivery" ? v?.price : v?.costPrice;
+      return {
+        variantId: v?.id ?? "",
+        quantity: 1 + ((i + n) % (source === "supplier" ? 48 : 3)),
+        ...(unitPrice === undefined ? {} : { unitPrice }),
+      };
+    });
+    const o = source === "delivery" ? delivered[order++ % Math.max(delivered.length, 1)] : undefined;
+    const code = `${direction === "in" ? "PN" : "PX"}${String(9_000 - i)}`;
+    const manual = source === "supplier" || source === "other";
+    return {
+      key: `doc:${code}`,
+      code,
+      // 100 phiếu gần đây cách nhau 5 giờ (hơn một trang trong 30 ngày), phần còn lại cũ hơn 30 ngày.
+      at: new Date(now - (i < 100 ? i * 5 * HOUR + HOUR : (35 + (i - 100) * 4) * 24 * HOUR)).toISOString(),
+      warehouseId: WAREHOUSES[i % 5 === 4 ? 1 : 0]?.id ?? "",
+      direction,
+      source,
+      lines,
+      note:
+        i === 2
+          ? NOTE_500
+          : source === "stocktake"
+            ? `Phiếu ${direction === "in" ? "nhập" : "xuất"} bù kiểm kho số ${String(130 - (i % 40))}`
+            : o !== undefined
+              ? `${direction === "out" ? "Từ đơn hàng" : "Trả từ đơn:"} ${o.code}`
+              : i % 6 === 0
+                ? "Hỏng"
+                : "",
+      ...(source === "delivery" ? {} : { createdByName: "Thủ kho (giả)" }),
+      ...(o === undefined ? {} : { orderCode: o.code, orderId: o.id, customerName: o.customerName }),
+      ...(manual ? { documentId: id(0x86, 800_000 + i) } : {}),
+      ...(source === "stocktake" ? { stocktakeId: id(0x88, i) } : {}),
+      version: 1,
+    };
+  });
+}
+
+export const PHIEU: Phieu[] = history();
+
+/** Giá của phiếu tay là giá nhập: thiếu quyền xem giá thì không trả. */
+const priceOf = (p: Phieu, l: Dong) => (view.gia === false && p.source !== "delivery" ? undefined : l.unitPrice);
+const warehouseName = (wid: string) => WAREHOUSES.find((w) => w.id === wid)?.name ?? "";
+
+function rowOf(p: Phieu): Obj {
+  const priced = p.lines.flatMap((l) => {
+    const price = priceOf(p, l);
+    return price === undefined ? [] : [price * l.quantity];
+  });
+  const { lines, ...rest } = p;
+  return {
+    ...rest,
+    warehouseName: warehouseName(p.warehouseId),
+    skus: lines.length,
+    units: lines.reduce((n, l) => n + l.quantity, 0),
+    ...(priced.length === 0 ? {} : { total: priced.reduce((a, b) => a + b, 0) }),
+    editable: p.source === "supplier" || p.source === "other",
+  };
+}
+
+function lineRows(p: Phieu): Obj[] {
+  return p.lines.flatMap((l, n) => {
+    const found = find(l.variantId);
+    if (found === undefined) return [];
+    const unitPrice = priceOf(p, l);
+    return {
+      id: `${p.key}:${String(n)}`,
+      at: p.at,
+      warehouseId: p.warehouseId,
+      warehouseName: warehouseName(p.warehouseId),
+      direction: p.direction,
+      source: p.source,
+      variantId: l.variantId,
+      productId: found.p.id,
+      sku: found.v.sku,
+      productName: found.p.name,
+      color: found.v.color,
+      size: found.v.size,
+      quantity: l.quantity,
+      ...(unitPrice === undefined ? {} : { unitPrice, total: unitPrice * l.quantity }),
+      note: p.note,
+      ...(p.createdByName === undefined ? {} : { createdByName: p.createdByName }),
+      ...(p.customerName === undefined ? {} : { customerName: p.customerName }),
+      moveKey: p.key,
+      code: p.code,
+      ...(p.orderCode === undefined ? {} : { orderCode: p.orderCode }),
+    };
+  });
+}
+
+function matches(q: URLSearchParams): Phieu[] {
+  const from = Date.parse(q.get("from") ?? "1970-01-01");
+  const to = Date.parse(q.get("to") ?? "2100-01-01");
+  const code = (q.get("code") ?? "").trim().toUpperCase();
+  const warehouseId = q.get("warehouseId");
+  const direction = q.get("direction");
+  const source = q.get("source");
+  return PHIEU.filter((p) => {
+    const at = Date.parse(p.at);
+    return (
+      at >= from &&
+      at < to &&
+      p.code.includes(code) &&
+      (warehouseId === null || p.warehouseId === warehouseId) &&
+      (direction === null || p.direction === direction) &&
+      (source === null || p.source === source)
+    );
+  }).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+function paged(q: URLSearchParams, all: readonly Obj[]): Obj {
+  const from = Number(q.get("cursor") ?? "0");
+  const end = from + Number(q.get("limit") ?? "50");
+  return { total: all.length, ...(end < all.length ? { nextCursor: String(end) } : {}), items: all.slice(from, end) };
+}
+
+/** Trả lời giả cho danh sách phiếu và dòng xuất nhập; undefined: đường khác. */
+export function khoGia(method: string, url: URL): { status: number; body: unknown; hang?: true } | undefined {
+  const call = `${method} ${url.pathname.replace("/api/v1", "")}`;
+  const lines = call === "GET /inventory/move-lines";
+  if (!lines && call !== "GET /inventory/moves") return undefined;
+  const q = url.searchParams;
+  const tab = lines ? "xnk" : "phieu";
+  if (view.che === `tai-${tab}`) return { status: 0, body: null, hang: true };
+  if (view.che === `loi-${tab}`) return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
+  if (view.kho === false) return { status: 403, body: { error: "forbidden", request_id: "qa-7f3a2c" } };
+  if (!lines) return { status: 200, body: paged(q, view.che === "rong-phieu" ? [] : matches(q).map(rowOf)) };
+  const productId = q.get("productId");
+  const variantId = q.get("variantId");
+  const rows = matches(q)
+    .flatMap(lineRows)
+    .filter(
+      (r) => (productId === null || r.productId === productId) && (variantId === null || r.variantId === variantId),
+    );
+  return { status: 200, body: paged(q, rows) };
+}

@@ -47,3 +47,6 @@ export type { Range } from "./range";
 export { thumbSrc } from "./thumb";
 /** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
 export { failToast, isConflict } from "./failToast";
+/** Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc. */
+export { FilterSelect, SearchBox } from "./filters";
+export type { Choice } from "./filters";
