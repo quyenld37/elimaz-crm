@@ -96,7 +96,7 @@ func TestStockTotals_Values(t *testing.T) {
 	u := e.invUser()
 	var shirt uuid.UUID
 	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), "SELECT product_id FROM catalog.variants WHERE id = $1", missing).Scan(&shirt) //nolint:wrapcheck // test
+		return tx.QueryRow(t.Context(), "SELECT product_id FROM catalog.variants WHERE id = $1", missing).Scan(&shirt)
 	})
 	// Bán: 4×200.000 − 2×200.000 + 6×150.000 + 2×300.000 = 1.900.000; vốn: 4×120.000 − 2×120.000 + 2×100.000 = 440.000.
 	for _, c := range []struct {
