@@ -10,7 +10,7 @@ Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 **Nguồn của plan này:**
 - Quyết định của chủ shop: mọi kênh chat đi qua **Pancake** (15/12); bố cục 3 cột kiểu Pancake, ô chọn nền tảng, khung phải hai tab Thông tin và Tạo đơn (chốt 16/12); ảnh, video **chỉ lưu link**, không lưu tệp (16/12); gửi đi thì **chuyển thẳng qua Pancake, không lưu trên máy chủ** (chốt 23/12).
 - Tên gọi, bộ lọc, câu báo: lấy từ màn Hộp chat cũ của CRM. Danh sách tính năng: đối chiếu với Vpage của Nhanh hồi tháng 11.
-- **Chưa mở lại màn chat của Nhanh và Pancake để so từng chi tiết**, vì mở một hội thoại thật là đánh dấu đã đọc.
+- **Chưa mở lại màn chat của Nhanh và Pancake để so từng chi tiết**, vì mở một hội thoại thật là đánh dấu đã đọc. Chốt 24/12: Hộp chat không phải bản chép màn của Nhanh (chủ shop: đi qua Pancake, xây lại cả module); nội dung theo đề bài của chủ shop và dữ liệu Pancake trả về; giao diện chủ shop chốt ở bước dựng màn.
 
 **Khóa nghĩa là:** hiện đúng chỗ, chữ mờ, có ổ khóa, không bấm được.
 
@@ -277,5 +277,5 @@ Dữ liệu giả, ở 1512 và 375:
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Cửa sổ trả lời của TikTok, Zalo OA qua Pancake | Đang tính 24 giờ như Facebook; kiểm lại khi nối trang thật |
-| Khi nào ngừng dùng công cụ chat cũ | Chưa ngừng trước khi việc 9 xong |
+| Cửa sổ trả lời của Zalo OA qua Pancake | **Chốt:** tính 24 giờ như Facebook cho tới khi thử bằng tin thật ở việc 9 (gửi tin thật cần OK riêng của chủ shop). TikTok chưa nối, ngoài phạm vi |
+| Khi nào ngừng dùng công cụ chat cũ | **Chốt:** chưa ngừng trước khi việc 9 xong |

@@ -5,6 +5,7 @@ Chụp từ Nhanh ngày 23/12/2026 (chỉ xem). Không ghi dữ liệu khách th
 ## Danh sách khách hàng
 
 - **Tab:** Tất cả, Mua nhiều, Mua nhiều + sinh nhật trong tháng, Mua thường xuyên, Lâu chưa mua. Mỗi tab là một bộ lọc dựng sẵn (xem 24/12): Mua nhiều = Số lần mua từ 4. Mua nhiều + sinh nhật trong tháng = Số lần mua từ 4 và sinh nhật trong tháng này. Mua thường xuyên = Số lần mua từ 4 và Chu kỳ mua hàng đến 60 ngày. Lâu chưa mua = Số lần mua từ 4, Chu kỳ mua hàng đến 60 ngày và Số ngày chưa mua từ 60. Một khách có thể nằm ở nhiều tab. Chú thích của Nhanh: Chu kỳ mua hàng = (ngày mua cuối − ngày mua đầu) / (tổng số đơn đã mua không tính đơn trả − 1); Thời gian chưa mua là số ngày từ lần mua cuối tới hiện tại; một ngày mua 2 hóa đơn thì Số lần mua hàng là 2, Số ngày mua hàng là 1.
+- **Cột Lần mua:** là số hóa đơn mua hàng; bấm vào mở chi tiết khách ở tab Lịch sử mua hàng (xem 24/12, một khách: Lần mua 5 = 5 hóa đơn loại Mua hàng).
 - **Bộ lọc hiện sẵn:** ID, Mã thẻ, Khách hàng, Loại (Khách lẻ, Khách sỉ, Đại lý), Cấp độ (Private, Kim cương, Vàng, Bạc, Phổ thông), Nhóm.
 - **Cột:** ID, Khách hàng, Địa chỉ, Loại, SĐT, Email, Ngày sinh, Mã, Cấp độ, Nhóm, Tổng tiền, Điểm, Lần mua, Số ngày mua hàng, SL, Ngày mua gần nhất, Chu kỳ mua, Số ngày chưa mua, Mô tả.
 - **Thêm mới,** Nhập excel. **Thao tác:** Xuất dữ liệu, Xóa, Gửi SMS, Gửi Email, Gắn nhãn, Gỡ nhãn, Cập nhật nhóm, Tặng/trừ điểm, Tặng/trừ tiền tích lũy, Gọi điện, Nhắn tin, Gửi email, Nhận cuộc gọi. **Menu dòng:** Sửa, Xóa.

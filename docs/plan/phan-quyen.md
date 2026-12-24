@@ -213,9 +213,9 @@ Tạo 3 tài khoản thật trên bản thử, lặp các phép thử của vi�
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Nút "Khởi tạo phân quyền mặc định" và mũi tên đỏ cạnh tên nhóm trên Nhanh làm gì chính xác (chưa bấm) | Nút: đưa về mặc định như việc 3, 4. Mũi tên: chưa làm, hỏi lại khi biết |
-| Bật công tắc xem dữ liệu thì màn nhân viên Nhanh đổi ra sao (chưa bật vì ảnh hưởng nhân viên thật) | Làm theo câu mô tả của từng công tắc |
-| Máy chủ CRM đang cho một người giữ nhiều vai trò; Nhanh mỗi người một nhóm | Theo Nhanh: màn chỉ cho chọn một nhóm |
-| Nhóm "Nhân viên vận chuyển" có trong ô chọn của form Nhanh nhưng không có cột trong bảng quyền | Y như Nhanh: có trong ô chọn, không có cột |
-| Dòng nào của bảng 438 khớp quyền nào của CRM, cho các module ngoài Đơn hàng | Lập bảng khớp khi dựng việc 3, soát với mã máy chủ, không đoán theo tên |
+| Nút "Khởi tạo phân quyền mặc định" và mũi tên đỏ cạnh tên nhóm trên Nhanh làm gì chính xác (chưa bấm) | **Chốt 24/12:** nút là thao tác ghi ngay (trang ghi "Hệ thống sẽ lưu phân quyền ngay khi bạn tích chọn"), không bấm thử. CRM: nút đưa bảng quyền của các nhóm về bảng mặc định đã chép của Nhanh, hỏi lại trước khi ghi. Mũi tên đỏ: mở lại tab Phân quyền nhóm 24/12 không thấy, không có chú thích: **không dựng** |
+| Bật công tắc xem dữ liệu thì màn nhân viên Nhanh đổi ra sao (chưa bật vì ảnh hưởng nhân viên thật) | **Chốt:** làm theo câu mô tả của từng công tắc trên Nhanh. Không bật thử vì đổi ngay quyền của nhân viên thật |
+| Máy chủ CRM đang cho một người giữ nhiều vai trò; Nhanh mỗi người một nhóm | **Chốt:** theo Nhanh, màn chỉ cho chọn một nhóm |
+| Nhóm "Nhân viên vận chuyển" có trong ô chọn của form Nhanh nhưng không có cột trong bảng quyền | **Chốt:** y như Nhanh, có trong ô chọn, không có cột |
+| Dòng nào của bảng 438 khớp quyền nào của CRM, cho các module ngoài Đơn hàng | **Chốt:** đây là việc phải làm ở việc 3 (lập bảng khớp, soát với mã máy chủ, không đoán theo tên), không phải điều chưa biết |
 | Mới thử Nhanh bằng một nhóm (Thủ kho), một màn (Đơn hàng) | Thử thêm nhóm khác trên tài khoản [TEST] nếu chủ shop cần |

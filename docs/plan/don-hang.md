@@ -116,12 +116,15 @@ dài, giảm giá, chưa có địa chỉ, 0 đơn, hơn 1 trang.
 | Đã xác nhận, Đang đóng gói, Đã đóng gói | Gửi sang hãng vận chuyển, Sửa, Hủy đơn | Xóa, Tạo phiếu trả hàng |
 | Chờ thu gom, Đang chuyển | Báo hãng vận chuyển hủy đơn | Tạo phiếu trả hàng |
 | Thất bại | Xem vận đơn, Báo hãng hoàn hàng | Khiếu nại, Tạo phiếu trả hàng |
-| Đang hoàn, Xác nhận hoàn | Nhận hàng hoàn | Khiếu nại, Tạo phiếu trả hàng |
+| Đang hoàn, Xác nhận hoàn | Nhận hàng hoàn | Khiếu nại (chỉ ở Đang hoàn, như Nhanh), Tạo phiếu trả hàng |
 | Thành công | Tạo phiếu trả hàng | Đã đối soát đơn hàng |
 | Đơn có dòng nhỏ "Đang gửi hãng", "Chưa rõ hãng đã nhận", "Đã báo hãng hủy" | Kiểm tra với hãng, Xem chi tiết | Sửa, Hủy đơn, Xóa |
-| Khách hủy, Hết hàng (đơn đã hủy), **chưa từng gửi hãng** | Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Sửa | Xóa, Tạo phiếu trả hàng |
-| Hệ thống hủy | Gửi sang hãng vận chuyển, Sửa | Xóa, Tạo phiếu trả hàng |
-| Khách hủy **đã gửi hãng**, HVC hủy, Đã hoàn | Xem chi tiết | Tạo phiếu trả hàng |
+| Khách hủy, Hết hàng (đơn đã hủy), **chưa có hoặc không còn mã vận đơn** | Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Sửa | Xóa, Tạo phiếu trả hàng |
+| Hệ thống hủy; HVC hủy **không còn mã vận đơn** | Gửi sang hãng vận chuyển, Sửa | Xóa, Tạo phiếu trả hàng |
+| Khách hủy, HVC hủy **còn mã vận đơn** | Báo hãng vận chuyển hủy đơn, Xem chi tiết | Tạo phiếu trả hàng |
+| Đã hoàn | Xem chi tiết | Tạo phiếu trả hàng |
+
+**Bảng trên đã đối với menu thật của Nhanh ngày 24/12** (`docs/luong-nhanh/don-hang.md`). Sửa theo Nhanh: đơn hãng hủy mà không còn mã vận đơn thì gửi lại hãng được; đơn hủy còn mã vận đơn thì có Báo hãng vận chuyển hủy đơn. Các mục Chờ xác nhận, Hủy đơn, Nhận hàng hoàn, Xem vận đơn, Báo hãng hoàn hàng, Kiểm tra với hãng, Xem chi tiết không nằm trong menu dòng của Nhanh; CRM đưa ra menu cho nhanh tay, nghiệp vụ không đổi, đã có trên màn chủ shop chốt 23/12. Hết hàng, Đang đóng gói, Đã đóng gói: shop có 0 đơn từ 01/06 đến 24/12 nên dùng menu của nhóm cùng dòng.
 
 "Tạo phiếu trả hàng" ở trạng thái khác Thành công: hiện như Nhanh nhưng khóa, ghi "Chỉ tạo khi khách đã nhận hàng" (lý do ở việc 7).
 
@@ -487,7 +490,7 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Mã khu vực trên phiếu SPX lấy từ đâu | Để trống ô này; hỏi SPX hoặc so với đơn thật lúc nối API |
-| Bấm "Tạo phiếu trả hàng" từ một đơn trên Nhanh hiện gì | Chưa bấm trên đơn thật vì không chắc có tạo phiếu luôn không; theo form Thêm mới của Nhanh |
-| Menu của Mới, Hết hàng, HVC hủy, Đang/Đã đóng gói trên Nhanh | Dùng menu của trạng thái gần nhất như bảng ở việc 2 |
-| Form Thêm biên bản bàn giao, form tạo khiếu nại trên Nhanh | Chưa mở, vì hai màn này đang khóa; xem khi tới lúc làm |
-| Kho có dùng màn Đóng gói quét mã không. Ngày 22/12 hai tab con Đóng gói và Đơn đã đóng gói đều 0 đơn | Đang khóa (việc 13); hỏi lại khi mở khóa |
+| Bấm "Tạo phiếu trả hàng" từ một đơn trên Nhanh hiện gì | **Chốt 24/12:** mục này có ở menu của mọi trạng thái, là lệnh chạy tại chỗ. Không bấm thử vì có thể tạo dữ liệu thật. CRM mở form phiếu trả theo form của Nhanh đã xem (việc 7d). Muốn đối thêm: chủ shop bấm một lần trên Nhanh |
+| Menu của Mới, Hết hàng, HVC hủy, Đang/Đã đóng gói trên Nhanh | **Đã xem Nhanh 24/12:** đọc được menu của mọi trạng thái shop có đơn, bảng việc 2 đã sửa theo. Hết hàng, Đang đóng gói, Đã đóng gói: 0 đơn từ 01/06, dùng menu của nhóm cùng dòng |
+| Form Thêm biên bản bàn giao, form tạo khiếu nại trên Nhanh | **Chốt:** khóa. Xem Nhanh khi mở khóa |
+| Kho có dùng màn Đóng gói quét mã không. Ngày 22/12 hai tab con Đóng gói và Đơn đã đóng gói đều 0 đơn | **Chốt 24/12:** khóa (việc 13). Từ 01/06 đến 24/12 shop có 0 đơn ở Đang đóng gói và Đã đóng gói |

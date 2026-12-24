@@ -242,4 +242,4 @@ Nhanh không có. Nguồn: khách gửi góp ý trên website, máy chủ CRM đ
 | Cấp độ và Nhóm trên Nhanh: shop có đang dùng để giảm giá hay chăm khách không | Khóa. **Chủ shop 23/12:** shop không dùng, khóa lại |
 | Tab "Mua nhiều" của Nhanh tính theo tiền hay số lần | **Đã xem Nhanh 24/12:** theo số lần mua (từ 4), không theo tiền. Bản trước ghi "theo tổng tiền" là sai, đã sửa ở việc 1 và việc 7 |
 | Bao nhiêu thì vào từng tab trên Nhanh | **Đã xem Nhanh 24/12:** 4 lần mua; chu kỳ mua đến 60 ngày; chưa mua từ 60 ngày. Ghi ở việc 1 |
-| "Số lần mua" của Nhanh đếm đơn ở trạng thái nào | Chưa đối được (phải mở hồ sơ từng khách). Tạm: đếm như Tổng số hóa đơn ở việc 2 (đơn Thành công); kiểm lại lúc nối API |
+| "Số lần mua" của Nhanh đếm đơn ở trạng thái nào | **Đã xem Nhanh 24/12:** là số hóa đơn mua hàng của khách, không tính đơn trả. Bấm số ở cột Lần mua thì mở tab Lịch sử mua hàng; một khách có Lần mua 5 thì có đúng 5 hóa đơn loại Mua hàng (mới đối một khách). CRM đếm đơn Thành công, cùng cách với Tổng số hóa đơn ở việc 2 |

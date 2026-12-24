@@ -38,7 +38,14 @@ giảm + tiền thu; ghi chú; nút trạng thái có menu.
 | Hệ thống hủy | Gửi sang hãng, Sửa, Xóa, Tạo phiếu trả hàng |
 
 Thêm ở mọi trạng thái: Copy đơn hàng, Hóa đơn điện tử nháp, Phát hành hóa đơn điện tử; phần lớn có Tạo link thanh toán.
-Chưa thấy đơn ở Mới, Đang xác nhận, Hết hàng, HVC hủy, Đang/Đã đóng gói nên chưa đọc được menu của chúng.
+Menu thật của Nhanh theo từng trạng thái (đọc 24/12 từ menu của mọi đơn trên trang danh sách, không bấm mục nào). Mục có ở mọi trạng thái: Tạo phiếu trả hàng, Copy đơn hàng, Tạo hóa đơn điện tử nháp, Phát hành hóa đơn điện tử; phần lớn có Tạo link thanh toán. Thêm vào đó:
+- Mới, Chờ xác nhận, Đã xác nhận: Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Tạo hóa đơn bán lẻ, Tạo hóa đơn bán sỉ, Sửa, Xóa.
+- Chờ thu gom, Đang chuyển: Báo hãng vận chuyển hủy đơn.
+- Thất bại: Khiếu nại. Đang hoàn: Khiếu nại. Xác nhận hoàn, Đã hoàn: không thêm gì.
+- Thành công: Đã đối soát đơn hàng.
+- Khách hủy, HVC hủy: đơn **còn mã vận đơn** thì có Báo hãng vận chuyển hủy đơn; đơn **không còn mã vận đơn** thì có Gửi sang hãng vận chuyển, Sửa, Xóa (Khách hủy thêm Xác nhận đơn hàng). Đối trên 50 đơn HVC hủy: khớp cả 50.
+- Hệ thống hủy: Gửi sang hãng vận chuyển, Sửa, Xóa.
+- Hết hàng, Đang đóng gói, Đã đóng gói: shop có 0 đơn từ 01/06 đến 24/12/2026, không đọc được menu. Đang xác nhận: 0 đơn, chủ shop không dùng.
 
 ## Chi tiết đơn: popup trên danh sách, có tab
 

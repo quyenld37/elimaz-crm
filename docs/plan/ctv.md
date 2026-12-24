@@ -296,7 +296,7 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
   - Đơn đã giao, hủy hoặc hoàn mà không có quyền ghi đè → `ErrAttributionLocked`; có quyền → được.
   - CTV không hoạt động → `ErrInvalidTransition`. Đơn chưa có ghi nhận mà bỏ CTV → `ErrNotFound`.
   - Đơn chưa có ghi nhận, gắn CTV → ghi nhận mới nguồn `SourceStaff`, `ReviewOK`.
-  - Đọc tiếp sau dòng 575 (nhánh đổi và bỏ CTV khi đã có ghi nhận), thêm mỗi nhánh một ca. Phần này lúc viết plan chưa đọc.
+  - Đơn đã có ghi nhận, bỏ CTV → giữ CTV cũ, `ReviewRejected`, lý do `manual`. Đơn đã có ghi nhận, đổi CTV → CTV mới, nguồn `SourceStaff`, `ReviewOK`. Phiên bản lệch → `ErrVersionConflict`. (Đã đọc mã 24/12, hàm `changeAttribution`.)
 - [ ] **`ErasePersonalData`** (`affiliates.go:409`), xóa dữ liệu cá nhân của CTV đã đóng
   - CTV đang hoạt động → `ErrInvalidTransition`. Đã đóng nhưng còn số dư hoặc còn kỳ chi mở → `ErrBalanceOpen`.
   - Đã đóng, hết số dư → số điện thoại thành `ERASED-<id>`; email, kênh, ghi chú danh tính rỗng; có `ErasedAt`; họ tên và mã số thuế còn nguyên.
@@ -319,5 +319,5 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Kế toán có cần CRM in chứng từ khấu trừ thuế không | Khóa; kế toán làm ở phần mềm của họ, lấy số từ trang Bảng kê thuế của tệp xuất |
-| Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | Giữ họ tên, mã số thuế, lịch sử chi; hỏi kế toán |
+| Giữ dữ liệu nhận tiền của CTV đã đóng bao lâu | **Chốt 24/12:** CRM không tự xóa. Chỉ xóa khi nhân viên bấm Xóa dữ liệu cá nhân ở hồ sơ CTV đã đóng và hết số dư; khi đó vẫn giữ họ tên, mã số thuế, lịch sử chi (đúng hàm `ErasePersonalData`). Giữ bao nhiêu năm theo luật là việc của kế toán, không chặn việc nào của plan |
 | Khi nào mở module này | **Chủ shop 24/12: làm luôn.** Dựng và nối API theo thứ tự ở `tong.md`; chương trình vẫn Tắt tới khi chủ shop bật |

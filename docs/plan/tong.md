@@ -168,3 +168,25 @@ Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm 
 **Chốt dứt điểm Tổng quan, 24/12 (trưa).** Đối từng số với báo cáo và danh sách đơn của Nhanh: doanh thu bảng Kênh bán khớp cả số đơn lẫn tiền (mọi đơn 4 loại giao hàng tạo trong kỳ, không trừ hủy, hoàn); khối Đơn hàng: ô Đang đóng gói gồm cả Đã xác nhận, ô Đơn mới là đơn Mới, Chờ xác nhận không ô nào tính, "N ngày" là hôm nay cộng N ngày trước; cột Trả hàng hoàn tiền là của đơn sàn, khóa. Báo cáo đơn theo trạng thái: Doanh thu trừ cả Hết hàng và Xác nhận hoàn. Chi tiết ở `tong-quan.md` việc 1, 3 và `bao-cao.md` việc 3.
 
 **Rà cuối để chốt, 24/12 (chiều).** Chủ shop: trạng thái "Đang xác nhận" không dùng, nên CRM không có trạng thái này ở đâu cả (Đơn hàng, Tổng quan, Báo cáo). Mở lại Nhanh (chỉ xem) các chỗ plan còn ghi "chưa mở": khung "Tất cả bộ lọc" của Sản phẩm; Tùy chỉnh hiển thị của báo cáo Kênh bán; các tab của Khách hàng. Hai chỗ plan ghi sai, đã sửa: cột "Bán" của Sản phẩm là biểu tượng trạng thái bán, không phải số đã bán; tab "Mua nhiều" của Khách hàng tính theo số lần mua (từ 4), không theo tiền, và máy chủ đang chia nhóm khác Nhanh nên phải sửa ở bước nối API. Sửa các dòng còn theo bản cũ: số thứ tự trong bảng trên, quyền một người và quyền xem dữ liệu ở `cai-dat.md` (làm, theo `phan-quyen.md`), Sổ kế toán (khóa menu, không vẽ).
+
+## Bản chốt cuối, 24/12 (tối)
+
+Chủ shop: "chốt bản final toàn bộ plan của từng module, còn vấn đề gì thì chốt dứt điểm". Mọi dòng "Chưa rõ" của các plan đã có một trong ba: đã xem Nhanh, chủ shop đã quyết, hoặc chốt theo luật chung kèm lý do. Không còn dòng nào làm theo đoán.
+
+Đã mở Nhanh (chỉ xem) và sửa plan theo:
+- **Đơn hàng:** đọc menu thật của mọi trạng thái shop có đơn. Sửa: đơn hãng hủy không còn mã vận đơn thì gửi lại hãng được; đơn hủy còn mã vận đơn có Báo hãng vận chuyển hủy đơn; Khiếu nại chỉ có ở Đang hoàn và Thất bại.
+- **Sản phẩm:** Nhanh phân trang theo mọi dòng; CRM theo sản phẩm cha (khác cách bày).
+- **Khách hàng:** Số lần mua là số hóa đơn mua hàng.
+- **Phân quyền:** không thấy mũi tên đỏ, không dựng.
+
+Năm điều không thể xem bằng cách chỉ đọc. Mỗi điều đã có cách làm, không điều nào chặn việc dựng màn:
+
+| Điều không xem được | Vì sao | CRM làm | Ai gỡ được |
+|---|---|---|---|
+| Bấm "Tạo phiếu trả hàng" ở Nhanh ra gì | Bấm có thể tạo phiếu thật | Mở form phiếu trả theo form của Nhanh đã xem | Chủ shop bấm một lần |
+| Công thức giá vốn tự tính của Nhanh | Tài liệu của Nhanh không ghi | Giá vốn = Giá nhập; việc máy chủ "giá vốn tự tính" chưa được làm khi chưa đối công thức | Phiên làm Sản phẩm, so một sản phẩm có hai lần nhập khác giá |
+| Bật công tắc xem dữ liệu thì màn nhân viên đổi ra sao | Bật là đổi quyền nhân viên thật | Làm theo câu mô tả của từng công tắc | Chủ shop cho phép thì thử trên tài khoản [TEST] |
+| Số ngày được sửa, xóa phiếu kho shop đang đặt | Số nằm trong form Sửa | Ô cài đặt khóa; phiếu lập tay sửa, xóa không giới hạn ngày | Chủ shop mở form xem |
+| Nút "Khởi tạo phân quyền mặc định" làm gì | Bấm là ghi ngay | Đưa về bảng quyền mặc định đã chép, hỏi lại trước khi ghi | Không cần |
+
+Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của từng module: tab khách hàng lọc như Nhanh (`khach-hang.md` việc 7); bỏ điều kiện tiền thu hộ khi duyệt hoa hồng (`ctv.md` việc 9); sửa, xóa thuộc tính (`san-pham.md`); lưu giá vốn lúc xuất kho (`bao-cao.md` việc 7).
