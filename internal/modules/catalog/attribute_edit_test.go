@@ -189,6 +189,35 @@ func TestRenameValue_UpdatesVariantsAndImages(t *testing.T) {
 	}
 }
 
+// Đổi tên size: chỉ biến thể mang size đó đổi, màu giữ nguyên.
+func TestRenameValue_Size(t *testing.T) {
+	t.Parallel()
+	e := newCatalogEnv(t)
+	_, vals := e.attribute("size", "S", "M")
+	p := e.coloured("SP4S", [2]string{"Đen", "S"}, [2]string{"Đen", "M"})
+	before := e.version(p.ID)
+
+	got, err := e.updateValue(vals[0].ID, 1, catalog.AttributeValuePatch{Value: ptr("Free")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Value != "Free" || got.ProductCount != 1 {
+		t.Errorf("giá trị trả về: %+v", got)
+	}
+	after, err := e.get(p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"Free", "M"} {
+		if v := after.Variants[i]; v.Size != want || v.Color != "Đen" {
+			t.Errorf("biến thể %d: %+v, mong size %q màu Đen", i, v, want)
+		}
+	}
+	if after.Version != before+1 {
+		t.Errorf("version mẫu: mong %d, có %d", before+1, after.Version)
+	}
+}
+
 func TestRenameValue_CollisionRollsBack(t *testing.T) {
 	t.Parallel()
 	e := newCatalogEnv(t)

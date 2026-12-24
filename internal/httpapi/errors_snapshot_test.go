@@ -555,6 +555,8 @@ func domainErrorMembership() []membershipCase {
 		{"catalogError", catalogError, catalog.ErrCategoryCycle},
 		{"catalogError", catalogError, catalog.ErrCategoryTooDeep},
 		{"catalogError", catalogError, catalog.ErrCategoryInUse},
+		{"catalogError", catalogError, catalog.ErrAttributeInUse},
+		{"catalogError", catalogError, catalog.ErrAttributeProtected},
 		{"catalogError", catalogError, catalog.ErrAlreadyExists},
 		{"catalogError", catalogError, catalog.ErrFileNotReady},
 		{"catalogError", catalogError, catalog.ErrImportNotReady},
