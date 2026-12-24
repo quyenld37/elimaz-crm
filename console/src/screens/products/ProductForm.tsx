@@ -5,13 +5,10 @@ import { useRef, useState } from "react";
 import { ListPlus, Lock, Plus, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  addAttributeValue,
   getProductClassification,
-  listAttributes,
   listSuppliers,
   listTags,
   listWarehouses,
-  type Attribute,
   type ProductClassification,
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
@@ -34,6 +31,7 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
+import { attributesKey, useAttributes } from "./attributeQuery";
 import { useCategories } from "./categoryQuery";
 import { draftFromProduct, emptyDraft, validate, type Draft } from "./editRules";
 import { commonOf, fillNew, setAll, type Bulk, type BulkKey, type Change } from "./formBlocks";
@@ -42,7 +40,7 @@ import { FormInfo } from "./FormInfo";
 import { FormPrice } from "./FormPrice";
 import { FormAttributes, FormVariants } from "./FormVariants";
 import { OpeningStock } from "./OpeningStock";
-import { getEditProduct, type EditProduct } from "./pendingApi";
+import { addAttributeValueRow, getEditProduct, type AttributeRow, type EditProduct } from "./pendingApi";
 import type { FormImage } from "./saveSteps";
 import { useUploads } from "./useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
@@ -235,8 +233,7 @@ function Editor({
   const { progress } = save;
 
   const categories = useCategories();
-  const attributesKey = queryKey(TOPICS.product, "attributes");
-  const attributes = useQuery({ queryKey: attributesKey, queryFn: () => unwrap(listAttributes()) });
+  const attributes = useAttributes();
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
   const withOpening = adding && canStock;
   const warehouses = useQuery({
@@ -258,16 +255,14 @@ function Editor({
     setDraft((d) => fillNew(d, typeof next === "function" ? next(d) : next, bulk));
   };
 
-  const addValue = useWriteAction((key, b: { id: string; value: string }) =>
-    unwrap(addAttributeValue({ path: { id: b.id }, body: { value: b.value }, headers: { "Idempotency-Key": key } })),
-  );
-  const onAddValue = (attribute: Attribute, text: string, then: (c: Choice) => void) => {
+  const addValue = useWriteAction(addAttributeValueRow);
+  const onAddValue = (attribute: { id: string }, text: string, then: (c: Choice) => void) => {
     void addValue.run({ id: attribute.id, value: text }).then((r) => {
       if (!r.ok) {
         failToast(`Chưa thêm được "${text}"`, r.error);
         return;
       }
-      qc.setQueryData<Attribute[]>(attributesKey, (old) =>
+      qc.setQueryData<AttributeRow[]>(attributesKey, (old) =>
         old?.map((a) => (a.id === attribute.id ? { ...a, values: [...a.values, r.data] } : a)),
       );
       then(r.data);

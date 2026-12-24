@@ -63,7 +63,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|categories|attributes|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|move-lines))/u.test(
+      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|move-lines))/u.test(
         pathname,
       )
     ) {

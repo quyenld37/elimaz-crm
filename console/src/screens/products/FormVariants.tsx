@@ -1,6 +1,6 @@
 // Khối "Thuộc tính" và "Sản phẩm con": chọn màu, size thì mỗi màu × size một dòng. Máy tính là bảng, hẹp thì thẻ.
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowDown, Trash2 } from "lucide-react";
+import { ArrowDown, Plus, Trash2 } from "lucide-react";
 import type { Attribute } from "../../api";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
@@ -9,7 +9,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
-import { INPUT, LockedItems, MoneyInput, Section, Thumb, formatCount } from "../../shared/khung";
+import { INPUT, MoneyInput, Section, Thumb, formatCount } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import {
   addOption,
@@ -23,13 +23,15 @@ import {
   type Validation,
   type VariantRow,
 } from "./editRules";
+import { AttributeForm } from "./AttributeForm";
 import { setAll, type Change } from "./formBlocks";
 import { ValuePicker, type Choice } from "./ValuePicker";
 
 /** Thuộc tính màu, size của shop: chọn ở khối Sản phẩm con. */
 const OPTION_CODES: Readonly<Record<OptionKind, string>> = { color: "color", size: "size" };
 
-const byPosition = <T extends { position: number }>(xs: readonly T[]) => [...xs].sort((a, b) => a.position - b.position);
+const byPosition = <T extends { position: number }>(xs: readonly T[]) =>
+  [...xs].sort((a, b) => a.position - b.position);
 
 export function FormAttributes({
   attributes,
@@ -43,8 +45,9 @@ export function FormAttributes({
   onDraft: Change;
   /** Đang thêm giá trị mới. */
   adding: boolean;
-  onAddValue: (attribute: Attribute, text: string, then: (c: Choice) => void) => void;
+  onAddValue: (attribute: { id: string }, text: string, then: (c: Choice) => void) => void;
 }) {
+  const [creating, setCreating] = useState(false);
   const others = byPosition(attributes).filter((a) => !Object.values(OPTION_CODES).includes(a.code));
   return (
     <Section title="Thuộc tính" className="flex flex-col gap-4">
@@ -75,7 +78,26 @@ export function FormAttributes({
           );
         })}
       </div>
-      <LockedItems items={["Tạo thuộc tính mới"]} />
+      <Button
+        type="button"
+        variant="outline"
+        className="self-start max-md:h-11"
+        onClick={() => {
+          setCreating(true);
+        }}
+      >
+        <Plus /> Tạo thuộc tính mới
+      </Button>
+      {creating && (
+        <AttributeForm
+          onClose={() => {
+            setCreating(false);
+          }}
+          onSaved={() => {
+            setCreating(false);
+          }}
+        />
+      )}
     </Section>
   );
 }
@@ -108,7 +130,7 @@ export function FormVariants({
   onDraft: Change;
   attributes: readonly Attribute[];
   adding: boolean;
-  onAddValue: (attribute: Attribute, text: string, then: (c: Choice) => void) => void;
+  onAddValue: (attribute: { id: string }, text: string, then: (c: Choice) => void) => void;
   canCost: boolean;
   /** Có cột Tồn đầu (chỉ khi thêm mới, đủ quyền). */
   withOpening: boolean;
@@ -224,7 +246,12 @@ export function FormVariants({
         }}
       />
       <InputGroupAddon align="inline-end">
-        <InputGroupButton size="icon-xs" aria-label="Điền tồn đầu cho mọi dòng" disabled={lockOpening} onClick={applyAll}>
+        <InputGroupButton
+          size="icon-xs"
+          aria-label="Điền tồn đầu cho mọi dòng"
+          disabled={lockOpening}
+          onClick={applyAll}
+        >
           <ArrowDown />
         </InputGroupButton>
       </InputGroupAddon>
@@ -252,7 +279,12 @@ export function FormVariants({
           },
         ]
       : []),
-    { id: "weight", label: "Khối lượng (g)", width: "w-24", cell: (r) => text(r, "weight", "Khối lượng", "VD: 250", true) },
+    {
+      id: "weight",
+      label: "Khối lượng (g)",
+      width: "w-24",
+      cell: (r) => text(r, "weight", "Khối lượng", "VD: 250", true),
+    },
     {
       id: "status",
       label: "Trạng thái",
@@ -341,7 +373,10 @@ export function FormVariants({
           <TableHeader className="bg-muted">
             <TableRow>
               {columns.map((c) => (
-                <TableHead key={c.id} className={cn("px-1.5 py-1.5 align-bottom text-small font-semibold text-foreground-mid", c.width)}>
+                <TableHead
+                  key={c.id}
+                  className={cn("px-1.5 py-1.5 align-bottom text-small font-semibold text-foreground-mid", c.width)}
+                >
                   {c.label}
                   {c.head !== undefined && <div className="mt-1 font-normal">{c.head}</div>}
                 </TableHead>

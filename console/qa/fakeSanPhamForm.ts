@@ -1,10 +1,11 @@
 // API giả cho form thêm, sửa sản phẩm (hồ sơ "thuong" của dev:gia): ghi thật vào dữ liệu của fakeSanPhamList để lưu xong
 // thấy ở danh sách. Thử ca lỗi (rồi bấm Lưu trên màn):
-//   POST /api/v1/gia/san-pham {"loi": "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so" | "danh-muc"}
+//   POST /api/v1/gia/san-pham {"loi": "thuoc-tinh" | "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so" | "danh-muc"}
 //     bước đó mất kết nối tới khi gửi {} ; thêm "sau": true thì máy chủ làm xong rồi mới mất kết nối.
 //   POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"}  người khác vừa sửa (lần lưu sau báo 409).
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
+import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
 import { PRODUCTS, WAREHOUSES, id, stockOf, view, type Product, type Variant } from "./fakeSanPhamList.ts";
 
 type Obj = Record<string, unknown>;
@@ -28,31 +29,6 @@ const replies = new Map<string, FormReply>();
 let seq = 0;
 const newId = (kind: number) => id(kind, ++seq);
 
-const value = (a: number, v: string, i: number) => ({
-  id: id(0x81, a * 1000 + i),
-  attributeId: id(0x80, a),
-  value: v,
-  position: i,
-});
-const ATTRIBUTES = (
-  [
-    [
-      "color",
-      "Màu sắc",
-      "Đen,Trắng,Be,Xanh,Đỏ,Hồng,Vàng,Nâu,Xám,Tím,Cam,Rêu,Kem,Ghi,Xanh than,Xanh ngọc,Đỏ đô,Hồng phấn,Vàng bơ,Nâu tây,Be sữa,Trắng ngà,Xanh bơ,Xanh baby",
-    ],
-    ["size", "Kích thước", "S,M,L,XL,XXL"],
-    ["chat-lieu", "Chất liệu vải", "Linen,Cotton,Lụa,Satin,Thô boi,Dạ tweed"],
-    ["form-dang", "Form dáng", "Suông,Ôm,Rộng,Chữ A"],
-    ["co-ao", "Kiểu cổ áo", "Cổ đức,Cổ tròn,Cổ vuông,Cổ V"],
-  ] as const
-).map(([code, name, values], a) => ({
-  id: id(0x80, a),
-  code,
-  name,
-  position: a,
-  values: values.split(",").map((v, i) => value(a, v, i)),
-}));
 const TAGS = ["Hàng mới", "Bán chạy", "Hè 2027"].map((name, i) => ({ id: id(0x82, i), code: `n${String(i)}`, name }));
 const SUPPLIERS: Obj[] = [];
 const DOCS = new Map<string, { doc: Obj; lines: Obj[] }>();
@@ -166,6 +142,7 @@ function touchPhoto(p: Product) {
 /** Bước để giả lỗi mạng theo đường ghi. */
 function stepOf(method: string, path: string): string {
   if (path.startsWith("/catalog/categories")) return "danh-muc";
+  if (path.startsWith("/catalog/attribute")) return "thuoc-tinh";
   if (path === "/catalog/products") return "tao";
   if (path.endsWith("/classification")) return "phan-loai";
   if (path.includes("/images")) return "anh";
@@ -185,6 +162,8 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     PRODUCTS.map((p) => p.categoryId),
   );
   if (category !== undefined) return category;
+  const attribute = writeAttribute(method, path, b);
+  if (attribute !== undefined) return attribute;
   if (path === "/catalog/products" && method === "POST") {
     const code = str(b.code).toUpperCase();
     if (PRODUCTS.some((p) => p.code.toUpperCase() === code)) return err(409, "code_taken");
@@ -224,13 +203,6 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     if (b.weightGrams === null) delete v.weightGrams;
     const owner = PRODUCTS.find((p) => p.variants.includes(v));
     return ok(owner === undefined ? {} : variantOf(owner, v));
-  }
-  if ((m = /^\/catalog\/attributes\/([^/]+)\/values$/u.exec(path)) !== null) {
-    const a = ATTRIBUTES.find((x) => x.id === m?.[1]);
-    if (a === undefined) return err(404, "not_found");
-    const v = { id: newId(0x81), attributeId: a.id, value: str(b.value), position: a.values.length };
-    a.values.push(v);
-    return ok(v, 201);
   }
   if ((m = /^\/catalog\/products\/([^/]+)(\/.*)?$/u.exec(path)) !== null) {
     const p = PRODUCTS.find((x) => x.id === m?.[1]);
@@ -354,10 +326,15 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
     if (p !== undefined) p.version = (p.version ?? 1) + 1;
     const c = CATEGORIES.find((x) => x.slug === body.code);
     if (c !== undefined) c.version++;
+    touchAttribute(body.code);
     return ok({ version: p?.version });
   }
   if (method === "GET") {
-    if (path === "/catalog/attributes") return ok(ATTRIBUTES);
+    if (path === "/catalog/attributes") {
+      if (view.che === "tai-tt") return { status: 0, body: null, hang: true };
+      if (view.che === "loi-tt") return err(500, "internal");
+      return ok(view.che === "rong-tt" ? [] : listAttributesFake());
+    }
     if (path === "/catalog/tags") return ok(TAGS);
     if (path === "/inventory/suppliers") return ok(SUPPLIERS);
     const file = /^\/files\/([^/]+)$/u.exec(path)?.[1];

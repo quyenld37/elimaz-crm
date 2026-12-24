@@ -1,7 +1,17 @@
 // Chỗ màn Sản phẩm cần mà API chưa có (plan docs/plan/ky-thuat/san-pham-man-hinh.md, việc 6): danh sách kèm từng màu,
 // size, giá vốn, năm số tồn, trạng thái "Hết hàng", sắp xếp, lọc tồn, tổng số sản phẩm. Làm việc 6: thay bằng client
 // sinh rồi xóa phần tương ứng.
-import type { CreateProductRequest, Product, ProductListItem, UpdateProductRequest, VariantStatus } from "../../api";
+import type {
+  AddAttributeValueRequest,
+  Attribute,
+  AttributeValue,
+  CreateAttributeRequest,
+  CreateProductRequest,
+  Product,
+  ProductListItem,
+  UpdateProductRequest,
+  VariantStatus,
+} from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
 import type { MoveLine } from "../../shared/moveLine";
@@ -92,5 +102,85 @@ export const listProductMoves = (q: {
     client.get<{ 200: { items: MoveLine[]; total: number; nextCursor?: string } }>({
       url: "/api/v1/inventory/move-lines",
       query: q,
+    }),
+  );
+
+// Thuộc tính: sửa, xóa và `version`, `productCount` đã có ở máy chủ (SP-4, pull request 20) nhưng chưa vào nhánh này nên
+// client chưa sinh. Khớp từng trường với openapi.yaml của pull request đó; gộp rồi thì thay bằng client sinh.
+export type AttributeValueRow = AttributeValue & {
+  version: number;
+  /** Số sản phẩm cha chưa xóa đang dùng. */
+  productCount: number;
+};
+export type AttributeRow = Omit<Attribute, "values"> & {
+  version: number;
+  productCount: number;
+  values: AttributeValueRow[];
+};
+export interface UpdateAttributeBody {
+  version: number;
+  name?: string;
+  position?: number;
+}
+export interface UpdateAttributeValueBody {
+  version: number;
+  value?: string;
+  position?: number;
+}
+/** Sửa, xóa: mã và `version` đi cùng trong một thân để khóa chống trùng đổi theo đúng thứ đang thao tác. */
+export interface Versioned {
+  id: string;
+  version: number;
+}
+
+const writeHeaders = (key: string) => ({ "Content-Type": "application/json", "Idempotency-Key": key });
+
+export const listAttributeRows = () =>
+  unwrap(client.get<{ 200: AttributeRow[] }>({ url: "/api/v1/catalog/attributes" }));
+export const createAttributeRow = (key: string, body: CreateAttributeRequest) =>
+  unwrap(client.post<{ 201: AttributeRow }>({ url: "/api/v1/catalog/attributes", body, headers: writeHeaders(key) }));
+export const addAttributeValueRow = (key: string, { id, ...body }: AddAttributeValueRequest & { id: string }) =>
+  unwrap(
+    client.post<{ 201: AttributeValueRow }>({
+      url: "/api/v1/catalog/attributes/{id}/values",
+      path: { id },
+      body,
+      headers: writeHeaders(key),
+    }),
+  );
+export const updateAttributeRow = (key: string, { id, body }: { id: string; body: UpdateAttributeBody }) =>
+  unwrap(
+    client.patch<{ 200: AttributeRow }>({
+      url: "/api/v1/catalog/attributes/{id}",
+      path: { id },
+      body,
+      headers: writeHeaders(key),
+    }),
+  );
+export const updateAttributeValueRow = (key: string, { id, body }: { id: string; body: UpdateAttributeValueBody }) =>
+  unwrap(
+    client.patch<{ 200: AttributeValueRow }>({
+      url: "/api/v1/catalog/attribute-values/{id}",
+      path: { id },
+      body,
+      headers: writeHeaders(key),
+    }),
+  );
+export const deleteAttributeRow = (key: string, { id, version }: Versioned) =>
+  unwrap(
+    client.post<{ 204: Record<string, never> }>({
+      url: "/api/v1/catalog/attributes/{id}/delete",
+      path: { id },
+      body: { version },
+      headers: writeHeaders(key),
+    }),
+  );
+export const deleteAttributeValueRow = (key: string, { id, version }: Versioned) =>
+  unwrap(
+    client.post<{ 204: Record<string, never> }>({
+      url: "/api/v1/catalog/attribute-values/{id}/delete",
+      path: { id },
+      body: { version },
+      headers: writeHeaders(key),
     }),
   );
