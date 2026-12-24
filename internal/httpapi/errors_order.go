@@ -50,6 +50,7 @@ func orderError(err error) (status int, code string, ok bool) {
 		{order.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
 		{order.ErrLockedByShipment, http.StatusConflict, codeOrderLockedByShipment},
 		{order.ErrInvalidTransition, http.StatusUnprocessableEntity, codeInvalidTransition},
+		{order.ErrOrderNotDeletable, http.StatusUnprocessableEntity, codeOrderNotDeletable},
 		{order.ErrAddressIncomplete, http.StatusUnprocessableEntity, codeAddressIncomplete},
 		{order.ErrNeedsApproval, http.StatusUnprocessableEntity, codeNeedsApproval},
 		{order.ErrDiscountNeedsApproval, http.StatusForbidden, codeDiscountNeedsApproval},

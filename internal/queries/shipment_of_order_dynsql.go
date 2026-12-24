@@ -14,7 +14,7 @@ import (
 const trackingOfOrderSQL = `SELECT s.tracking_code
 FROM ord.orders_v AS o
 JOIN fulfillment.shipments_v AS s ON s.id = o.current_shipment_id
-WHERE o.id = $1
+WHERE o.id = $1 AND o.deleted_at IS NULL
   AND s.tracking_code IS NOT NULL`
 
 // TrackingCodeOfOrder trả mã vận đơn của vận đơn hiện hành của đơn orderID (Task 162, biến {ma_van_don} của mẫu trả

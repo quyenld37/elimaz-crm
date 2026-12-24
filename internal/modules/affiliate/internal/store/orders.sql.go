@@ -362,7 +362,7 @@ SELECT a.id, a.tenant_id, a.seller_id, a.order_id, a.affiliate_id, a.source_type
           AND c.status <> 'cancelled')::bigint AS commission
 FROM affiliate.affiliate_attributions AS a
 JOIN affiliate.affiliates AS f ON f.tenant_id = a.tenant_id AND f.id = a.affiliate_id
-JOIN ord.orders_v AS o ON o.id = a.order_id
+JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
 WHERE ($1::text IS NULL OR a.review_status = $1::text)
   AND ($2::uuid IS NULL OR a.affiliate_id = $2::uuid)
   AND ($3::uuid IS NULL OR a.order_id = $3::uuid)
@@ -446,7 +446,7 @@ SELECT c.id, c.tenant_id, c.seller_id, c.order_id, c.order_item_id, c.affiliate_
 FROM affiliate.commissions AS c
 JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
 JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
-JOIN ord.orders_v AS o ON o.id = c.order_id
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
 LEFT JOIN ord.order_items_v AS i ON i.id = c.order_item_id
 WHERE ($1::text IS NULL OR c.status = $1::text)
   AND (NOT $2::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
@@ -805,7 +805,7 @@ SELECT a.id, o.code AS order_code, a.attributed_at, a.review_status, a.review_re
        coalesce(max(c.cancel_reason), '')::text            AS cancel_reason,
        max(c.approve_after)                                AS approve_after
 FROM affiliate.affiliate_attributions AS a
-JOIN ord.orders_v AS o ON o.id = a.order_id
+JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
 LEFT JOIN affiliate.commissions AS c
        ON c.tenant_id = a.tenant_id AND c.attribution_id = a.id AND c.affiliate_id = a.affiliate_id
 WHERE a.affiliate_id = $1

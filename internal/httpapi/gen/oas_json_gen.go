@@ -20218,6 +20218,12 @@ func (s *CancelOrderRequest) encodeFields(e *jx.Encoder) {
 		e.Int64(s.Version)
 	}
 	{
+		if s.Kind.Set {
+			e.FieldStart("kind")
+			s.Kind.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -20229,10 +20235,11 @@ func (s *CancelOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCancelOrderRequest = [3]string{
+var jsonFieldsNameOfCancelOrderRequest = [4]string{
 	0: "version",
-	1: "reason",
-	2: "note",
+	1: "kind",
+	2: "reason",
+	3: "note",
 }
 
 // Decode decodes CancelOrderRequest from json.
@@ -20256,8 +20263,18 @@ func (s *CancelOrderRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
+		case "kind":
+			if err := func() error {
+				s.Kind.Reset()
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
 		case "reason":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -20286,7 +20303,7 @@ func (s *CancelOrderRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -20332,6 +20349,46 @@ func (s *CancelOrderRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CancelOrderRequestKind as json.
+func (s CancelOrderRequestKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CancelOrderRequestKind from json.
+func (s *CancelOrderRequestKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CancelOrderRequestKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CancelOrderRequestKind(v) {
+	case CancelOrderRequestKindCustomer:
+		*s = CancelOrderRequestKindCustomer
+	case CancelOrderRequestKindOutOfStock:
+		*s = CancelOrderRequestKindOutOfStock
+	default:
+		*s = CancelOrderRequestKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CancelOrderRequestKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CancelOrderRequestKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CancelOrderRequestReason as json.
 func (s CancelOrderRequestReason) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -20358,6 +20415,18 @@ func (s *CancelOrderRequestReason) Decode(d *jx.Decoder) error {
 		*s = CancelOrderRequestReasonWrongInfo
 	case CancelOrderRequestReasonOther:
 		*s = CancelOrderRequestReasonOther
+	case CancelOrderRequestReasonWrongProduct:
+		*s = CancelOrderRequestReasonWrongProduct
+	case CancelOrderRequestReasonShippingFeeHigh:
+		*s = CancelOrderRequestReasonShippingFeeHigh
+	case CancelOrderRequestReasonNoPrepay:
+		*s = CancelOrderRequestReasonNoPrepay
+	case CancelOrderRequestReasonDuplicate:
+		*s = CancelOrderRequestReasonDuplicate
+	case CancelOrderRequestReasonSlowDelivery:
+		*s = CancelOrderRequestReasonSlowDelivery
+	case CancelOrderRequestReasonBoughtInStore:
+		*s = CancelOrderRequestReasonBoughtInStore
 	default:
 		*s = CancelOrderRequestReason(v)
 	}
@@ -20408,6 +20477,18 @@ func (s *CancelReason) Decode(d *jx.Decoder) error {
 		*s = CancelReasonDraftExpired
 	case CancelReasonDuplicate:
 		*s = CancelReasonDuplicate
+	case CancelReasonWrongProduct:
+		*s = CancelReasonWrongProduct
+	case CancelReasonShippingFeeHigh:
+		*s = CancelReasonShippingFeeHigh
+	case CancelReasonNoPrepay:
+		*s = CancelReasonNoPrepay
+	case CancelReasonSlowDelivery:
+		*s = CancelReasonSlowDelivery
+	case CancelReasonBoughtInStore:
+		*s = CancelReasonBoughtInStore
+	case CancelReasonDeleted:
+		*s = CancelReasonDeleted
 	default:
 		*s = CancelReason(v)
 	}
@@ -47706,6 +47787,360 @@ func (s *DeletedItem) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *DeletedOrder) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DeletedOrder) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		json.EncodeUUID(e, s.ID)
+	}
+	{
+		e.FieldStart("orderCode")
+		e.Str(s.OrderCode)
+	}
+	{
+		e.FieldStart("deletedAt")
+		json.EncodeDateTime(e, s.DeletedAt)
+	}
+	{
+		if s.DeletedBy.Set {
+			e.FieldStart("deletedBy")
+			s.DeletedBy.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("customerName")
+		e.Str(s.CustomerName)
+	}
+	{
+		if s.ShipAddress.Set {
+			e.FieldStart("shipAddress")
+			s.ShipAddress.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("label")
+		s.Label.Encode(e)
+	}
+	{
+		if s.CancelKind.Set {
+			e.FieldStart("cancelKind")
+			s.CancelKind.Encode(e)
+		}
+	}
+	{
+		if s.CancelReason.Set {
+			e.FieldStart("cancelReason")
+			s.CancelReason.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfDeletedOrder = [9]string{
+	0: "id",
+	1: "orderCode",
+	2: "deletedAt",
+	3: "deletedBy",
+	4: "customerName",
+	5: "shipAddress",
+	6: "label",
+	7: "cancelKind",
+	8: "cancelReason",
+}
+
+// Decode decodes DeletedOrder from json.
+func (s *DeletedOrder) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeletedOrder to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "orderCode":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.OrderCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderCode\"")
+			}
+		case "deletedAt":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.DeletedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deletedAt\"")
+			}
+		case "deletedBy":
+			if err := func() error {
+				s.DeletedBy.Reset()
+				if err := s.DeletedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deletedBy\"")
+			}
+		case "customerName":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.CustomerName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"customerName\"")
+			}
+		case "shipAddress":
+			if err := func() error {
+				s.ShipAddress.Reset()
+				if err := s.ShipAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"shipAddress\"")
+			}
+		case "label":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Label.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"label\"")
+			}
+		case "cancelKind":
+			if err := func() error {
+				s.CancelKind.Reset()
+				if err := s.CancelKind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cancelKind\"")
+			}
+		case "cancelReason":
+			if err := func() error {
+				s.CancelReason.Reset()
+				if err := s.CancelReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cancelReason\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DeletedOrder")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b01010111,
+		0b00000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDeletedOrder) {
+					name = jsonFieldsNameOfDeletedOrder[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DeletedOrder) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeletedOrder) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *DeletedOrderList) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DeletedOrderList) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.NextCursor.Set {
+			e.FieldStart("nextCursor")
+			s.NextCursor.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfDeletedOrderList = [2]string{
+	0: "items",
+	1: "nextCursor",
+}
+
+// Decode decodes DeletedOrderList from json.
+func (s *DeletedOrderList) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeletedOrderList to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]DeletedOrder, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem DeletedOrder
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "nextCursor":
+			if err := func() error {
+				s.NextCursor.Reset()
+				if err := s.NextCursor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"nextCursor\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DeletedOrderList")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDeletedOrderList) {
+					name = jsonFieldsNameOfDeletedOrderList[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DeletedOrderList) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeletedOrderList) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *DeliveryStats) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -71169,6 +71604,39 @@ func (s *OptBool) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CancelOrderRequestKind as json.
+func (o OptCancelOrderRequestKind) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CancelOrderRequestKind from json.
+func (o *OptCancelOrderRequestKind) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptCancelOrderRequestKind to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptCancelOrderRequestKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptCancelOrderRequestKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CancelReason as json.
 func (o OptCancelReason) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -75741,6 +76209,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CancelKind.Set {
+			e.FieldStart("cancelKind")
+			s.CancelKind.Encode(e)
+		}
+	}
+	{
 		if s.DuplicateSuspect.Set {
 			e.FieldStart("duplicateSuspect")
 			s.DuplicateSuspect.Encode(e)
@@ -75770,7 +76244,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [45]string{
+var jsonFieldsNameOfOrder = [46]string{
 	0:  "id",
 	1:  "code",
 	2:  "status",
@@ -75812,10 +76286,11 @@ var jsonFieldsNameOfOrder = [45]string{
 	38: "cancelReason",
 	39: "cancelNote",
 	40: "cancelledViaCarrier",
-	41: "duplicateSuspect",
-	42: "editScope",
-	43: "replacedReturnId",
-	44: "returns",
+	41: "cancelKind",
+	42: "duplicateSuspect",
+	43: "editScope",
+	44: "replacedReturnId",
+	45: "returns",
 }
 
 // Decode decodes Order from json.
@@ -76259,6 +76734,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cancelledViaCarrier\"")
+			}
+		case "cancelKind":
+			if err := func() error {
+				s.CancelKind.Reset()
+				if err := s.CancelKind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cancelKind\"")
 			}
 		case "duplicateSuspect":
 			if err := func() error {
@@ -78604,9 +79089,43 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 			e.ArrEnd()
 		}
 	}
+	{
+		if s.Lines != nil {
+			e.FieldStart("lines")
+			e.ArrStart()
+			for _, elem := range s.Lines {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		if s.DiscountTotal.Set {
+			e.FieldStart("discountTotal")
+			s.DiscountTotal.Encode(e)
+		}
+	}
+	{
+		if s.ShipAddress.Set {
+			e.FieldStart("shipAddress")
+			s.ShipAddress.Encode(e)
+		}
+	}
+	{
+		if s.CarrierNote.Set {
+			e.FieldStart("carrierNote")
+			s.CarrierNote.Encode(e)
+		}
+	}
+	{
+		if s.LabelBefore.Set {
+			e.FieldStart("labelBefore")
+			s.LabelBefore.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfOrderListItem = [28]string{
+var jsonFieldsNameOfOrderListItem = [33]string{
 	0:  "id",
 	1:  "code",
 	2:  "label",
@@ -78635,6 +79154,11 @@ var jsonFieldsNameOfOrderListItem = [28]string{
 	25: "cod",
 	26: "lineCount",
 	27: "thumbnails",
+	28: "lines",
+	29: "discountTotal",
+	30: "shipAddress",
+	31: "carrierNote",
+	32: "labelBefore",
 }
 
 // Decode decodes OrderListItem from json.
@@ -78642,7 +79166,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode OrderListItem to nil")
 	}
-	var requiredBitSet [4]uint8
+	var requiredBitSet [5]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -78947,6 +79471,63 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"thumbnails\"")
 			}
+		case "lines":
+			if err := func() error {
+				s.Lines = make([]OrderListLine, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem OrderListLine
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Lines = append(s.Lines, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lines\"")
+			}
+		case "discountTotal":
+			if err := func() error {
+				s.DiscountTotal.Reset()
+				if err := s.DiscountTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"discountTotal\"")
+			}
+		case "shipAddress":
+			if err := func() error {
+				s.ShipAddress.Reset()
+				if err := s.ShipAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"shipAddress\"")
+			}
+		case "carrierNote":
+			if err := func() error {
+				s.CarrierNote.Reset()
+				if err := s.CarrierNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"carrierNote\"")
+			}
+		case "labelBefore":
+			if err := func() error {
+				s.LabelBefore.Reset()
+				if err := s.LabelBefore.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"labelBefore\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -78956,10 +79537,11 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [4]uint8{
+	for i, mask := range [5]uint8{
 		0b00001111,
 		0b10000110,
 		0b01100011,
+		0b00000000,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -79044,6 +79626,185 @@ func (s OrderListItemPackingStatus) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OrderListItemPackingStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *OrderListLine) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *OrderListLine) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("sku")
+		e.Str(s.Sku)
+	}
+	{
+		e.FieldStart("qty")
+		e.Int32(s.Qty)
+	}
+	{
+		e.FieldStart("unitPrice")
+		s.UnitPrice.Encode(e)
+	}
+	{
+		if s.LineDiscount.Set {
+			e.FieldStart("lineDiscount")
+			s.LineDiscount.Encode(e)
+		}
+	}
+	{
+		if s.Thumbnail.Set {
+			e.FieldStart("thumbnail")
+			s.Thumbnail.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfOrderListLine = [6]string{
+	0: "name",
+	1: "sku",
+	2: "qty",
+	3: "unitPrice",
+	4: "lineDiscount",
+	5: "thumbnail",
+}
+
+// Decode decodes OrderListLine from json.
+func (s *OrderListLine) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode OrderListLine to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "name":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "sku":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Sku = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sku\"")
+			}
+		case "qty":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int32()
+				s.Qty = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"qty\"")
+			}
+		case "unitPrice":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.UnitPrice.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unitPrice\"")
+			}
+		case "lineDiscount":
+			if err := func() error {
+				s.LineDiscount.Reset()
+				if err := s.LineDiscount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lineDiscount\"")
+			}
+		case "thumbnail":
+			if err := func() error {
+				s.Thumbnail.Reset()
+				if err := s.Thumbnail.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"thumbnail\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode OrderListLine")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfOrderListLine) {
+					name = jsonFieldsNameOfOrderListLine[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *OrderListLine) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OrderListLine) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -142476,6 +143237,78 @@ func (s *WebOrderCreated) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes WebOrderLabel as json.
+func (s WebOrderLabel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebOrderLabel from json.
+func (s *WebOrderLabel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebOrderLabel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebOrderLabel(v) {
+	case WebOrderLabelDraft:
+		*s = WebOrderLabelDraft
+	case WebOrderLabelNew:
+		*s = WebOrderLabelNew
+	case WebOrderLabelAwaitingDiscountApproval:
+		*s = WebOrderLabelAwaitingDiscountApproval
+	case WebOrderLabelAwaitingCustomer:
+		*s = WebOrderLabelAwaitingCustomer
+	case WebOrderLabelOutOfStock:
+		*s = WebOrderLabelOutOfStock
+	case WebOrderLabelConfirmed:
+		*s = WebOrderLabelConfirmed
+	case WebOrderLabelPacking:
+		*s = WebOrderLabelPacking
+	case WebOrderLabelPacked:
+		*s = WebOrderLabelPacked
+	case WebOrderLabelSending:
+		*s = WebOrderLabelSending
+	case WebOrderLabelAwaitingPickup:
+		*s = WebOrderLabelAwaitingPickup
+	case WebOrderLabelShipping:
+		*s = WebOrderLabelShipping
+	case WebOrderLabelDeliveryFailed:
+		*s = WebOrderLabelDeliveryFailed
+	case WebOrderLabelReturning:
+		*s = WebOrderLabelReturning
+	case WebOrderLabelCancelRequested:
+		*s = WebOrderLabelCancelRequested
+	case WebOrderLabelCancelled:
+		*s = WebOrderLabelCancelled
+	case WebOrderLabelDelivered:
+		*s = WebOrderLabelDelivered
+	case WebOrderLabelReturned:
+		*s = WebOrderLabelReturned
+	case WebOrderLabelDeleted:
+		*s = WebOrderLabelDeleted
+	default:
+		*s = WebOrderLabel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebOrderLabel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebOrderLabel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *WebOrderLine) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -143481,6 +144314,58 @@ func (s *WebOrderShipment) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *WebOrderShipment) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebOrderStatus as json.
+func (s WebOrderStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebOrderStatus from json.
+func (s *WebOrderStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebOrderStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebOrderStatus(v) {
+	case WebOrderStatusDraft:
+		*s = WebOrderStatusDraft
+	case WebOrderStatusNew:
+		*s = WebOrderStatusNew
+	case WebOrderStatusConfirmed:
+		*s = WebOrderStatusConfirmed
+	case WebOrderStatusCancelRequested:
+		*s = WebOrderStatusCancelRequested
+	case WebOrderStatusCancelled:
+		*s = WebOrderStatusCancelled
+	case WebOrderStatusDelivered:
+		*s = WebOrderStatusDelivered
+	case WebOrderStatusReturned:
+		*s = WebOrderStatusReturned
+	case WebOrderStatusDeleted:
+		*s = WebOrderStatusDeleted
+	default:
+		*s = WebOrderStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebOrderStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebOrderStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

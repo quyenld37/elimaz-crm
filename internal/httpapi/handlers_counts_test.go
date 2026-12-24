@@ -42,7 +42,7 @@ func TestCountsAPI_Orders(t *testing.T) {
 	e := newOrderReadEnv(t)
 	v := e.variant(e.shop.Seller, 1000000, 50)
 	o1 := e.mustCreate("c1", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
-	e.mustCreate("c2", withFields(m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)), `"orderDiscount":500000`))
+	e.mustCreatePending("c2", withFields(m2Body("new", fullAddr, 0, m2Line(v, 2, 0)), `"orderDiscount":500000`))
 	e.mustCreate("c3", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
 
 	all := labelCounts(t, mustOK(t, "countOrders", e.get(orderViewer, "/api/v1/orders/counts"), http.StatusOK))

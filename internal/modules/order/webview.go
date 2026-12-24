@@ -43,10 +43,14 @@ type WebOrderView struct {
 	CreatedAt                                               time.Time
 	DeliveredAt, ExchangeUntil                              *time.Time
 	Cancellable, PriceReview                                bool
+	// Deleted: đơn đã bị xóa. Khi đó Status là WebStatusDeleted và chỉ có ExternalRef, Code, CreatedAt; không dòng,
+	// không tiền, không vận đơn.
+	Deleted bool
 }
 
 // GetWebOrder trả đơn kênh web có mã ngoài externalRef của người bán sellerID (đọc không khóa) lúc now (tính số còn
-// đổi được). Không có, không phải kênh web, của tenant khác → ErrNotFound.
+// đổi được). Không có, không phải kênh web, của tenant khác → ErrNotFound. Đơn đã xóa → bản xem chỉ có mã và trạng thái
+// WebStatusDeleted (Deleted = true).
 func GetWebOrder(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef string, now time.Time) (WebOrderView, error) {
 	q := store.New(tx)
 	ref, found, err := webOrderByRef(ctx, tx, sellerID, strings.TrimSpace(externalRef))
@@ -56,7 +60,18 @@ func GetWebOrder(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef
 	case !found:
 		return WebOrderView{}, ErrNotFound
 	}
+	deleted := WebOrderView{
+		ExternalRef: strings.TrimSpace(externalRef), Code: ref.Code, Status: WebStatusDeleted, CreatedAt: ref.CreatedAt,
+		Deleted: true,
+	}
+	if ref.Deleted {
+		return deleted, nil
+	}
 	o, err := Get(ctx, tx, sellerID, ref.OrderID)
+	if errors.Is(err, ErrNotFound) {
+		// Đơn vừa thấy theo mã ngoài mà Get (lọc đơn đã xóa) không còn thấy: lệnh xóa commit giữa hai câu đọc.
+		return deleted, nil
+	}
 	if err != nil {
 		return WebOrderView{}, err
 	}
@@ -153,7 +168,7 @@ func (w Writer) CancelFromWeb(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID
 		if err != nil {
 			return CancelOutcome{}, err
 		}
-		after, err := w.Cancel(ctx, tx, sellerID, snap.ID, snap.Version, CancelCustomerChangedMind, note, a, now)
+		after, err := w.Cancel(ctx, tx, sellerID, snap.ID, snap.Version, "", CancelCustomerChangedMind, note, a, now)
 		if err != nil {
 			return CancelOutcome{}, err
 		}

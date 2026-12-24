@@ -96,6 +96,11 @@ func (w Writer) CompleteFlashDraft(ctx context.Context, tx pgx.Tx, in CompleteFl
 	if !owned {
 		return WebOrderResult{}, ErrNotFound
 	}
+	// Đơn đã bị shop xóa: chỉ báo mã và trạng thái, sau khi đã kiểm SĐT (không lộ đơn có tồn tại). Đọc deleted_at của
+	// dòng đã khóa, không phải của lần đọc trước khi khóa (lệnh xóa có thể commit trong lúc chờ khóa).
+	if locked.DeletedAt.Valid {
+		return WebOrderResult{OrderID: ref.ID, Code: ref.Code, Status: WebStatusDeleted, Replayed: true, Deleted: true}, nil
+	}
 	cur, err := Get(ctx, tx, seller, ref.ID)
 	if err != nil {
 		return WebOrderResult{}, err
@@ -108,7 +113,7 @@ func (w Writer) CompleteFlashDraft(ctx context.Context, tx pgx.Tx, in CompleteFl
 	}
 	a.TenantID = locked.TenantID
 	if cur.DraftExpiresAt != nil && !now.Before(*cur.DraftExpiresAt) {
-		if _, err := w.Cancel(ctx, tx, seller, cur.ID, cur.Version, CancelDraftExpired, "", a, now); err != nil {
+		if _, err := w.Cancel(ctx, tx, seller, cur.ID, cur.Version, "", CancelDraftExpired, "", a, now); err != nil {
 			return WebOrderResult{}, fmt.Errorf("hủy đơn nháp flash sale quá hạn: %w", err)
 		}
 		return WebOrderResult{}, ErrHoldExpired

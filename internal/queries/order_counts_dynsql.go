@@ -38,6 +38,9 @@ type OrderCountsResult struct {
 // cancelled, rồi gán nhãn bằng orderview.Label, loại hủy bằng orderview.CancelKindOf — cùng các hàm với cột Label,
 // CancelKind của OrderList. Lỗi: ErrInvalidOrderFilter. Chạy trong tenancy.WithTenant.
 func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResult, error) {
+	if err := f.resolveTracking(ctx, tx); err != nil {
+		return OrderCountsResult{}, err
+	}
 	sql, args, err := orderCountSQL(f)
 	if err != nil {
 		return OrderCountsResult{}, err
@@ -63,18 +66,19 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 	var (
 		a      orderview.Axes
 		reason string
+		kind   string
 		via    bool
 		noLbl  bool
 		n      int64
 	)
-	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &via, &noLbl, &n}
+	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &kind, &via, &noLbl, &n}
 	if _, err := pgx.ForEachRow(rows, dest, func() error {
 		l := orderview.Label(a)
 		if l != "" {
 			out.Labels[l] += n
 		}
 		if l == orderview.LabelCancelled {
-			out.CancelKinds[orderview.CancelKindOf(reason, via)] += n
+			out.CancelKinds[orderview.CancelKindOf(kind, reason, via)] += n
 		}
 		if st := orderview.PackStepOf(a); st != "" {
 			out.PackSteps[st] += n
@@ -89,7 +93,7 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 	return out, nil
 }
 
-// orderCountSQL dựng câu đếm theo bốn trục (cộng lý do hủy, cờ hủy qua hãng chỉ của đơn cancelled, để nhóm khác không
+// orderCountSQL dựng câu đếm theo bốn trục (cộng lý do hủy, kiểu hủy, cờ hủy qua hãng chỉ của đơn cancelled, để nhóm khác không
 // tách thêm; cờ chưa in nhãn chỉ của vận đơn chờ thu gom, Task 693) trên cùng bộ điều kiện với danh sách (orderWhere,
 // bỏ nhãn, loại hủy, ô con). Không nối khách
 // (điều kiện tìm theo khách là câu con trên o.customer_id); số dư COD chỉ nối khi lọc CODState. Vận đơn hiện hành đọc
@@ -106,6 +110,7 @@ func orderCountSQL(f OrderFilter) (string, []any, error) {
 	var b strings.Builder
 	b.WriteString(`SELECT o.status, o.pending_reason, o.packing_status, COALESCE(s.status, ''),
        CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_reason, '') ELSE '' END,
+       CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_kind, '') ELSE '' END,
        o.status = 'cancelled' AND o.cancelled_via_carrier,
        COALESCE(s.status, '') = 'awaiting_pickup' AND s.label_printed_at IS NULL, count(*)
 FROM ord.orders_v AS o
@@ -124,7 +129,7 @@ LEFT JOIN LATERAL (
 ) AS cod ON true
 `)
 	}
-	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7")
+	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7, 8")
 	return b.String(), a.args, nil
 }
 
@@ -137,45 +142,67 @@ type OrderThumb struct {
 	ImageID, FileID uuid.UUID
 }
 
-// OrderLines là số dòng của một đơn và ảnh của tối đa MaxThumbs dòng đầu (theo position; dòng không có ảnh thì bỏ).
-type OrderLines struct {
-	LineCount int
-	Thumbs    []OrderThumb
+// MaxListLines là số dòng sản phẩm tối đa của một đơn trong danh sách.
+const MaxListLines = 20
+
+// OrderLineRow là một dòng sản phẩm của đơn trong danh sách: tên, SKU chụp lúc lên đơn, số lượng, đơn giá, giảm của
+// dòng (đồng); Thumb nil khi mẫu chưa có ảnh (cùng luật chọn ảnh với OrderLineRows).
+type OrderLineRow struct {
+	Name, SKU               string
+	Quantity                int
+	UnitPrice, LineDiscount int64
+	Thumb                   *OrderThumb
 }
 
-// OrderLineThumbs trả số dòng và ảnh món của các đơn orderIDs của người bán sellerID (đơn của người bán khác, tenant
-// khác: không có trong kết quả). Một câu cho cả trang: dòng đơn theo đơn (index của order_items theo đơn), ảnh theo mẫu.
-// Chạy trong tenancy.WithTenant.
-func OrderLineThumbs(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, orderIDs []uuid.UUID) (map[uuid.UUID]OrderLines, error) {
-	out := make(map[uuid.UUID]OrderLines, len(orderIDs))
+// OrderLineList là các dòng đầu của một đơn (theo position, tối đa perOrder) và tổng số dòng của đơn đó.
+type OrderLineList struct {
+	LineCount int
+	Lines     []OrderLineRow
+}
+
+// OrderLineRows trả tối đa perOrder dòng đầu (≤ 0 → MaxListLines) và tổng số dòng của từng đơn orderIDs của người bán
+// sellerID (đơn của người bán, tenant khác: không có trong kết quả). Một câu cho cả trang, như OrderLineThumbs. Chạy
+// trong tenancy.WithTenant.
+func OrderLineRows(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, orderIDs []uuid.UUID, perOrder int,
+) (map[uuid.UUID]OrderLineList, error) {
+	out := make(map[uuid.UUID]OrderLineList, len(orderIDs))
 	if len(orderIDs) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, orderThumbsSQL, sellerID, orderIDs, MaxThumbs)
+	if perOrder <= 0 {
+		perOrder = MaxListLines
+	}
+	rows, err := tx.Query(ctx, orderLineRowsSQL, sellerID, orderIDs, perOrder)
 	if err != nil {
-		return nil, fmt.Errorf("đọc ảnh món của đơn: %w", err)
+		return nil, fmt.Errorf("đọc dòng sản phẩm của các đơn: %w", err)
 	}
 	var (
 		id            uuid.UUID
 		n             int64
+		l             OrderLineRow
+		qty           int32
 		image, fileID *uuid.UUID
 	)
-	if _, err := pgx.ForEachRow(rows, []any{&id, &n, &image, &fileID}, func() error {
-		l := out[id]
-		l.LineCount = int(n)
-		if image != nil && fileID != nil {
-			l.Thumbs = append(l.Thumbs, OrderThumb{ImageID: *image, FileID: *fileID})
-		}
-		out[id] = l
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("đọc ảnh món của đơn: %w", err)
+	if _, err := pgx.ForEachRow(rows, []any{&id, &n, &l.Name, &l.SKU, &qty, &l.UnitPrice, &l.LineDiscount, &image, &fileID},
+		func() error {
+			line := l
+			line.Quantity, line.Thumb = int(qty), nil
+			if image != nil && fileID != nil {
+				line.Thumb = &OrderThumb{ImageID: *image, FileID: *fileID}
+			}
+			list := out[id]
+			list.LineCount = int(n)
+			list.Lines = append(list.Lines, line)
+			out[id] = list
+			return nil
+		}); err != nil {
+		return nil, fmt.Errorf("đọc dòng sản phẩm của các đơn: %w", err)
 	}
 	return out, nil
 }
 
 // variantImageJoin chọn ảnh món của biến thể v (catalog.variants_v): ảnh cùng màu với biến thể trước, rồi theo vị
-// trí; mẫu không ảnh → img NULL. Dùng chung cho ảnh của danh sách đơn (orderThumbsSQL) và của từng dòng chi tiết đơn
+// trí; mẫu không ảnh → img NULL. Dùng chung cho ảnh của danh sách đơn (orderLineRowsSQL) và của từng dòng chi tiết đơn
 // (orderItemImagesSQL).
 const variantImageJoin = `LEFT JOIN LATERAL (
     SELECT pi.image_id, pi.file_id
@@ -185,11 +212,13 @@ const variantImageJoin = `LEFT JOIN LATERAL (
     LIMIT 1
 ) AS img ON true`
 
-// orderThumbsSQL: $1 người bán, $2 mã các đơn, $3 số dòng đầu lấy ảnh. Mỗi dòng kết quả là một trong $3 dòng đầu của
-// một đơn kèm tổng số dòng của đơn đó; ảnh NULL khi mẫu chưa có ảnh (hay dòng không còn biến thể).
-const orderThumbsSQL = `SELECT l.order_id, l.n, img.image_id, img.file_id
+// orderLineRowsSQL: $1 người bán, $2 mã các đơn, $3 số dòng đầu của mỗi đơn. Mỗi dòng kết quả là một trong $3 dòng đầu của một đơn kèm tổng số dòng của đơn đó; ảnh NULL khi mẫu chưa có ảnh (hay dòng không còn biến thể); có tên, SKU, số
+// lượng, đơn giá, giảm của dòng.
+const orderLineRowsSQL = `SELECT l.order_id, l.n, l.name_snapshot, l.sku_snapshot, l.quantity, l.unit_price, l.line_discount,
+       img.image_id, img.file_id
 FROM (
-    SELECT i.order_id, i.variant_id, i.position, i.id,
+    SELECT i.order_id, i.variant_id, i.position, i.id, i.name_snapshot, i.sku_snapshot, i.quantity, i.unit_price,
+           i.line_discount,
            row_number() OVER (PARTITION BY i.order_id ORDER BY i.position, i.id) AS rn,
            count(*) OVER (PARTITION BY i.order_id) AS n
     FROM ord.order_items_v AS i
@@ -209,7 +238,7 @@ WHERE i.seller_id = $1 AND i.order_id = $2 AND img.image_id IS NOT NULL
 ORDER BY i.position, i.id`
 
 // OrderItemImages trả ảnh món của từng dòng đơn orderID của người bán sellerID theo mã dòng (chi tiết đơn, Task 593;
-// cùng luật chọn ảnh với OrderLineThumbs). Dòng của mẫu không ảnh: không có khóa. Đơn của người bán, tenant khác: rỗng.
+// cùng luật chọn ảnh với OrderLineRows). Dòng của mẫu không ảnh: không có khóa. Đơn của người bán, tenant khác: rỗng.
 // Chạy trong tenancy.WithTenant.
 func OrderItemImages(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) (map[uuid.UUID]OrderThumb, error) {
 	rows, err := tx.Query(ctx, orderItemImagesSQL, sellerID, orderID)
@@ -238,7 +267,8 @@ func DeliveredGoods(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, orderIDs
 	}
 	if err := idAmounts(ctx, tx, out, `SELECT o.id, o.subtotal - o.discount_total
 FROM ord.orders_v AS o
-WHERE o.seller_id = $1 AND o.id = ANY ($2::uuid[]) AND o.status = 'delivered'`, sellerID, orderIDs); err != nil {
+WHERE o.seller_id = $1 AND o.id = ANY ($2::uuid[]) AND o.status = 'delivered'
+  AND o.deleted_at IS NULL`, sellerID, orderIDs); err != nil {
 		return nil, fmt.Errorf("đọc tiền hàng của đơn đã giao: %w", err)
 	}
 	return out, nil

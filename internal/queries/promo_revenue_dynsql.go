@@ -18,6 +18,7 @@ FROM (SELECT DISTINCT cl.order_id, cl.web_campaign_id
       FROM ord.order_campaign_lines_v AS cl
       WHERE cl.seller_id = $1 AND cl.web_campaign_id = ANY ($2::uuid[])) AS d
 JOIN ord.orders_v AS o ON o.id = d.order_id AND o.seller_id = $1 AND o.status = 'delivered'
+  AND o.deleted_at IS NULL
 GROUP BY d.web_campaign_id`
 
 const flashGoodsSQL = `SELECT d.flash_sale_id, sum(o.subtotal - o.discount_total)::bigint
@@ -26,6 +27,7 @@ FROM (SELECT DISTINCT fl.order_id, it.flash_sale_id
       JOIN ord.order_flash_lines_v AS fl ON fl.flash_sale_item_id = it.id
       WHERE it.flash_sale_id = ANY ($2::uuid[])) AS d
 JOIN ord.orders_v AS o ON o.id = d.order_id AND o.seller_id = $1 AND o.status = 'delivered'
+  AND o.deleted_at IS NULL
 GROUP BY d.flash_sale_id`
 
 // CampaignDeliveredGoods trả doanh số mang về của các chiến dịch web campaignIDs của người bán sellerID.

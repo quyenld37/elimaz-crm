@@ -107,7 +107,7 @@ SELECT sqlc.embed(a), f.code AS affiliate_code, f.full_name AS affiliate_name, o
           AND c.status <> 'cancelled')::bigint AS commission
 FROM affiliate.affiliate_attributions AS a
 JOIN affiliate.affiliates AS f ON f.tenant_id = a.tenant_id AND f.id = a.affiliate_id
-JOIN ord.orders_v AS o ON o.id = a.order_id
+JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
 WHERE (sqlc.narg(review_status)::text IS NULL OR a.review_status = sqlc.narg(review_status)::text)
   AND (sqlc.narg(affiliate_id)::uuid IS NULL OR a.affiliate_id = sqlc.narg(affiliate_id)::uuid)
   AND (sqlc.narg(order_id)::uuid IS NULL OR a.order_id = sqlc.narg(order_id)::uuid)
@@ -178,7 +178,7 @@ SELECT sqlc.embed(c), f.code AS affiliate_code, f.full_name AS affiliate_name, o
 FROM affiliate.commissions AS c
 JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
 JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
-JOIN ord.orders_v AS o ON o.id = c.order_id
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
 LEFT JOIN ord.order_items_v AS i ON i.id = c.order_item_id
 WHERE (sqlc.narg(status)::text IS NULL OR c.status = sqlc.narg(status)::text)
   AND (NOT @missing_rule::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
@@ -213,7 +213,7 @@ SELECT a.id, o.code AS order_code, a.attributed_at, a.review_status, a.review_re
        coalesce(max(c.cancel_reason), '')::text            AS cancel_reason,
        max(c.approve_after)                                AS approve_after
 FROM affiliate.affiliate_attributions AS a
-JOIN ord.orders_v AS o ON o.id = a.order_id
+JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
 LEFT JOIN affiliate.commissions AS c
        ON c.tenant_id = a.tenant_id AND c.attribution_id = a.id AND c.affiliate_id = a.affiliate_id
 WHERE a.affiliate_id = @affiliate_id

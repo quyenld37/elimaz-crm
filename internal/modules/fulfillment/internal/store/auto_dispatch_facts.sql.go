@@ -125,7 +125,8 @@ SELECT count(DISTINCT o.id)::int
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS m ON m.id = o.customer_id
 JOIN ord.order_status_history_v AS h ON h.order_id = o.id AND h.to_status = 'returned'
-WHERE m.root_id = $1 AND o.status = 'returned' AND h.occurred_at >= $2::timestamptz
+WHERE m.root_id = $1 AND o.status = 'returned' AND o.deleted_at IS NULL
+  AND h.occurred_at >= $2::timestamptz
 `
 
 type DispatchRecentReturnsParams struct {

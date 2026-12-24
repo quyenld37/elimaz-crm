@@ -4887,6 +4887,24 @@ func (s *CancelOrderRequest) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Kind.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Reason.Validate(); err != nil {
 			return err
 		}
@@ -4933,6 +4951,17 @@ func (s *CancelOrderRequest) Validate() error {
 	return nil
 }
 
+func (s CancelOrderRequestKind) Validate() error {
+	switch s {
+	case "customer":
+		return nil
+	case "out_of_stock":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s CancelOrderRequestReason) Validate() error {
 	switch s {
 	case "customer_changed_mind":
@@ -4944,6 +4973,18 @@ func (s CancelOrderRequestReason) Validate() error {
 	case "wrong_info":
 		return nil
 	case "other":
+		return nil
+	case "wrong_product":
+		return nil
+	case "shipping_fee_high":
+		return nil
+	case "no_prepay":
+		return nil
+	case "duplicate":
+		return nil
+	case "slow_delivery":
+		return nil
+	case "bought_in_store":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -4965,6 +5006,18 @@ func (s CancelReason) Validate() error {
 	case "draft_expired":
 		return nil
 	case "duplicate":
+		return nil
+	case "wrong_product":
+		return nil
+	case "shipping_fee_high":
+		return nil
+	case "no_prepay":
+		return nil
+	case "slow_delivery":
+		return nil
+	case "bought_in_store":
+		return nil
+	case "deleted":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -13008,6 +13061,105 @@ func (s *DeleteWebCampaignRequest) Validate() error {
 	return nil
 }
 
+func (s *DeletedOrder) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Label.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "label",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.CancelKind.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cancelKind",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.CancelReason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cancelReason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *DeletedOrderList) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Items == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Items {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *DeliveryStats) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -18450,6 +18602,24 @@ func (s *Order) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.CancelKind.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cancelKind",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		var failures []validate.FieldError
 		for i, elem := range s.Returns {
 			if err := func() error {
@@ -19389,6 +19559,78 @@ func (s *OrderListItem) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if s.Lines == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    20,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Lines)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Lines {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.DiscountTotal.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "discountTotal",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.LabelBefore.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "labelBefore",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -19406,6 +19648,65 @@ func (s OrderListItemPackingStatus) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *OrderListLine) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.UnitPrice.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unitPrice",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.LineDiscount.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lineDiscount",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Thumbnail.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "thumbnail",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s OrderOrderType) Validate() error {
@@ -37858,6 +38159,49 @@ func (s *WebOrderCreated) Validate() error {
 	return nil
 }
 
+func (s WebOrderLabel) Validate() error {
+	switch s {
+	case "draft":
+		return nil
+	case "new":
+		return nil
+	case "awaiting_discount_approval":
+		return nil
+	case "awaiting_customer":
+		return nil
+	case "out_of_stock":
+		return nil
+	case "confirmed":
+		return nil
+	case "packing":
+		return nil
+	case "packed":
+		return nil
+	case "sending":
+		return nil
+	case "awaiting_pickup":
+		return nil
+	case "shipping":
+		return nil
+	case "delivery_failed":
+		return nil
+	case "returning":
+		return nil
+	case "cancel_requested":
+		return nil
+	case "cancelled":
+		return nil
+	case "delivered":
+		return nil
+	case "returned":
+		return nil
+	case "deleted":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *WebOrderLine) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -38316,6 +38660,29 @@ func (s WebOrderRequestSubmittedVia) Validate() error {
 	case "sync":
 		return nil
 	case "queued":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s WebOrderStatus) Validate() error {
+	switch s {
+	case "draft":
+		return nil
+	case "new":
+		return nil
+	case "confirmed":
+		return nil
+	case "cancel_requested":
+		return nil
+	case "cancelled":
+		return nil
+	case "delivered":
+		return nil
+	case "returned":
+		return nil
+	case "deleted":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

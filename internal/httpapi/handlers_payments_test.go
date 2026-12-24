@@ -42,7 +42,7 @@ func (e *m3Env) cancelAndRefund(shop *shiptest.Shop, user uuid.UUID, o order.Ord
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if _, err := w.Cancel(ctx, tx, shop.Seller, o.ID, cur.Version, order.CancelCustomerChangedMind, "",
+		if _, err := w.Cancel(ctx, tx, shop.Seller, o.ID, cur.Version, "", order.CancelCustomerChangedMind, "",
 			order.Actor{TenantID: e.tenant, UserID: user}, time.Now().UTC()); err != nil {
 			return err //nolint:wrapcheck // test
 		}

@@ -113,3 +113,31 @@ func TestLabel_AlwaysKnownForValidStatus(t *testing.T) {
 		}
 	})
 }
+
+// LabelBefore: nhãn trước bước đang chờ hãng. Đang gửi hãng → nhãn bỏ trục vận đơn; Đang yêu cầu hủy → nhãn của đơn đã
+// xác nhận với vận đơn hiện hành (vận đơn cancel_requested tính là chờ thu gom); nhãn khác → rỗng.
+func TestLabelBefore_Table(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		a    orderview.Axes
+		want orderview.LabelKey
+	}{
+		{"gửi hãng, đã đóng gói", orderview.Axes{Status: "confirmed", PackingStatus: "packed", ShipmentStatus: "creating"}, orderview.LabelPacked},
+		{"gửi hãng, đang đóng gói", orderview.Axes{Status: "confirmed", PackingStatus: "picking", ShipmentStatus: "creating"}, orderview.LabelPacking},
+		{"gửi hãng, chưa đóng gói", orderview.Axes{Status: "confirmed", PackingStatus: "none", ShipmentStatus: "creating"}, orderview.LabelConfirmed},
+		{"yêu cầu hủy, chờ thu gom", orderview.Axes{Status: "cancel_requested", PackingStatus: "packed", ShipmentStatus: "awaiting_pickup"}, orderview.LabelAwaitingPickup},
+		{"yêu cầu hủy, đã báo hãng", orderview.Axes{Status: "cancel_requested", PackingStatus: "packed", ShipmentStatus: "cancel_requested"}, orderview.LabelAwaitingPickup},
+		{"yêu cầu hủy, đang chuyển", orderview.Axes{Status: "cancel_requested", PackingStatus: "packed", ShipmentStatus: "shipping"}, orderview.LabelShipping},
+		{"yêu cầu hủy, vận đơn đang tạo", orderview.Axes{Status: "cancel_requested", PackingStatus: "picking", ShipmentStatus: "creating"}, orderview.LabelSending},
+		{"yêu cầu hủy, không vận đơn", orderview.Axes{Status: "cancel_requested", PackingStatus: "packed"}, orderview.LabelPacked},
+		{"đã xác nhận", orderview.Axes{Status: "confirmed", PackingStatus: "none"}, ""},
+		{"đang chuyển", orderview.Axes{Status: "confirmed", PackingStatus: "packed", ShipmentStatus: "shipping"}, ""},
+		{"đã hủy", orderview.Axes{Status: "cancelled"}, ""},
+		{"mới", orderview.Axes{Status: "new", PendingReason: "awaiting_customer"}, ""},
+	} {
+		if got := orderview.LabelBefore(c.a); got != c.want {
+			t.Errorf("%s: LabelBefore = %q, mong %q", c.name, got, c.want)
+		}
+	}
+}

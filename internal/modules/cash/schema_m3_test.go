@@ -35,11 +35,13 @@ func TestMigrateM1CashData(t *testing.T) {
 	owner, app := testkit.OpenDB(t, ownerURL), testkit.OpenDB(t, appURL)
 	var tenants []uuid.UUID
 	var transfers []m1Transfer
-	for _, name := range []string{"A", "B"} {
-		tenant, tr := seedM1Ledger(t, owner, app, name)
-		tenants = append(tenants, tenant)
-		transfers = append(transfers, tr...)
-	}
+	testkit.SeedBeforeSoftDelete(t, owner, func() {
+		for _, name := range []string{"A", "B"} {
+			tenant, tr := seedM1Ledger(t, owner, app, name)
+			tenants = append(tenants, tenant)
+			transfers = append(transfers, tr...)
+		}
+	})
 	if _, err := db.Migrate(t.Context(), ownerURL); err != nil {
 		t.Fatalf("migrate 0303 trên dữ liệu M1: %v", err)
 	}

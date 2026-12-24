@@ -109,7 +109,7 @@ Cả ba vùng trên ngưỡng 80% ngay ở lượt gremlins. "Sau test thêm": �
 
 | Đột biến | Test | Kiểm tay |
 |---|---|---|
-| `order/edit.go:484` (điều kiện `moreMoney` của bản sửa C-02): `+` → `-` hai chỗ, `>` → `>=`, `>` → `<=` | `TestEdit_DiscountApprovalAmountUp` | 4/4 cài → FAIL |
+| `order/edit.go:484` (điều kiện `moreMoney` của bản sửa C-02): `+` → `-` hai chỗ, `>` → `>=`, `>` → `<=` | `TestEdit_DiscountApprovalAmountUp` (đã bỏ 24/12/2026 cùng việc bỏ duyệt giảm giá; điều kiện này giờ chỉ quyết định có ghi người sửa vào cột người duyệt, chưa có test bắt đột biến ở đây) | 4/4 cài → FAIL (số đo cũ) |
 | `order/edit.go:158` (`\|\|` cuối dòng → `&&`), `:159` (`\|\|` → `&&`), `:160` (`\|\|` → `&&`; `*in.TrafficSourceID == uuid.Nil` → `!=`) | `TestEdit_Errors` (ca "giảm đơn âm", "ghi chú hãng quá dài", "người phụ trách rỗng", "nguồn đơn rỗng") | 4/4 cài → FAIL |
 | `order/create_coupon.go:32` (`phone == ""` → `!=`; `p.addr != nil` → `==`; `&&` → `\|\|`): mã gắn SĐT so với SĐT người nhận khi khách chưa có SĐT | `TestCreateCoupon_BoundPhoneUsesRecipient` | 3/3 cài → FAIL |
 | `order/create_coupon.go:38` (nền tính mã: `-` → `+` hai chỗ) — **có ý nghĩa tiền**: mã % tính trên số trước giảm tay | `TestCreateCoupon_BaseAfterManualDiscounts` | 2/2 cài → FAIL |

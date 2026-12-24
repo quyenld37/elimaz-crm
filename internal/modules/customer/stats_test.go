@@ -177,7 +177,7 @@ func (e *statsEnv) cancelled(c uuid.UUID, price int64) order.Order {
 	e.t.Helper()
 	o := e.confirmed(c, price)
 	e.app(func(tx pgx.Tx) error {
-		_, err := e.ow().Cancel(e.t.Context(), tx, e.shop.Seller, o.ID, o.Version, order.CancelCustomerChangedMind, "",
+		_, err := e.ow().Cancel(e.t.Context(), tx, e.shop.Seller, o.ID, o.Version, "", order.CancelCustomerChangedMind, "",
 			e.oa, e.now)
 		return err //nolint:wrapcheck // test
 	})

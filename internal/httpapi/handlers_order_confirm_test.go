@@ -77,14 +77,14 @@ func TestOrderConfirm_New(t *testing.T) {
 	expect(t, "chỉ xem", e.orderAction(orderViewer, "k3", o["id"], "confirm", versionBody(2)), http.StatusForbidden, "")
 }
 
-// DH16: đơn chờ duyệt; sale confirm → 422 needs_approval; sale approve-discount → 403; manager approve-discount →
+// DH16, đơn cũ còn chờ duyệt (mustCreatePending): sale confirm → 422 needs_approval; sale approve-discount → 403; manager approve-discount →
 // confirmed, lịch sử có lý do, audit có discountApprovedBy.
 func TestOrderConfirm_DiscountApproval(t *testing.T) {
 	t.Parallel()
 	e := newOrderConfirmEnv(t)
 	v := e.variant(e.shop.Seller, 1000000, 5)
-	o := e.mustCreate("c-dh16", withFields(m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)), `"orderDiscount":100001`))
-	if o["status"] != "new" || o["pendingReason"] != "discount_approval" {
+	o := e.mustCreatePending("c-dh16", withFields(m2Body("new", fullAddr, 0, m2Line(v, 1, 0)), `"orderDiscount":100001`))
+	if o["status"] != "new" || o["version"] != float64(1) {
 		t.Fatalf("đơn chờ duyệt: %v", o)
 	}
 	expect(t, "sale confirm", e.orderAction(confirmSale, "a1", o["id"], "confirm", versionBody(1)),

@@ -17,13 +17,22 @@ func OrderListSQL(f OrderFilter, c OrderCursor, limit int) (string, []any, error
 	return orderListSQL(f, c, limit)
 }
 
+// WithTrackingShipments trả f đã có kết quả tra mã vận đơn (như OrderList, OrderCounts làm qua resolveTracking), để
+// test kế hoạch dựng câu mà không cần transaction.
+func WithTrackingShipments(f OrderFilter, code string, ids []uuid.UUID) OrderFilter {
+	f.TrackingCode, f.trackingShipments = NormalizeTrackingCode(code), ids
+	return f
+}
+
+// OrderLineRowsSQL: câu cố định của OrderLineRows.
+const OrderLineRowsSQL = orderLineRowsSQL
+
 // OrderCountSQL cho orders_dynsql_test đọc câu mà OrderLabelCounts chạy.
 func OrderCountSQL(f OrderFilter) (string, []any, error) { return orderCountSQL(f) }
 
-// ProductSold30SQL, OrderThumbsSQL: câu cố định của ProductSold30, OrderLineThumbs.
+// ProductSold30SQL: câu cố định của ProductSold30.
 const (
 	ProductSold30SQL = productSold30SQL
-	OrderThumbsSQL   = orderThumbsSQL
 	// OrderItemImagesSQL: câu cố định của OrderItemImages (Task 593).
 	OrderItemImagesSQL = orderItemImagesSQL
 	ProductSizesSQL    = productSizesSQL

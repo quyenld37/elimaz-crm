@@ -171,7 +171,7 @@ func (h *handler) WebFlashComplete(ctx context.Context, req *gen.WebFlashComplet
 		case err != nil:
 			return 0, nil, false, fmt.Errorf("hoàn tất đơn flash sale: %w", err)
 		}
-		out = &gen.WebFlashCompleted{Code: res.Code, Status: gen.OrderStatus(res.Status), GrandTotal: gen.Money(res.GrandTotal)}
+		out = &gen.WebFlashCompleted{Code: res.Code, Status: gen.WebOrderStatus(res.Status), GrandTotal: gen.Money(res.GrandTotal)}
 		return http.StatusOK, out, true, nil
 	})
 	switch {

@@ -60,7 +60,7 @@ PR 1 đến 5 không chờ ai, làm ngay. Không PR nào chờ chủ shop: `tong
 
 **Giao diện mã:** giữ nguyên chữ ký `NeedsApproval(t pricing.Totals, s Settings, actorCanApprove bool) bool`; thân trả `false`. Giữ cột `discount_approval_threshold_bp`, giá trị enum `discount_approval` và `awaiting_discount_approval`, endpoint `approveOrderDiscount` (không còn ai gọi; thu hẹp sau).
 
-- [ ] **Bước 1: test thất bại.** Thêm vào `discountpolicy_test.go`:
+- [x] **Bước 1: test thất bại.** Thêm vào `discountpolicy_test.go`:
 
 ```go
 func TestNeedsApproval_NeverBlocks(t *testing.T) {
@@ -76,10 +76,10 @@ func TestNeedsApproval_NeverBlocks(t *testing.T) {
 
 Tên trường của `pricing.Totals` và `order.Settings` lấy theo mã đang có. Thêm `TestCreate_NoDiscountApproval` (tạo đơn `intent: new` giảm 50%, người không có `order.discount.approve` → `PendingReason == ""`) và `TestEdit_NoDiscountApproval` (sửa đơn `confirmed` thành giảm 50% → không lỗi) theo mẫu `TestCreate_Intents`, `TestEdit_DiscountApproval`.
 
-- [ ] **Bước 2:** `go vet ./internal/modules/order/...` sạch.
-- [ ] **Bước 3:** sửa `NeedsApproval`. Xóa hoặc đổi các ca cũ đang đòi `discount_approval` hay `ErrDiscountNeedsApproval`.
-- [ ] **Bước 4:** `go build ./... && go vet ./internal/modules/order/... ./internal/httpapi/...` sạch.
-- [ ] **Bước 5:** stage → `reviewer` ĐẠT → commit "Đơn hàng: bỏ duyệt giảm giá", kèm dòng `Bỏ test: internal/modules/order/edit_test.go — chủ shop 23/12 bỏ duyệt giảm giá` cho từng tệp test bị đổi.
+- [x] **Bước 2:** `go vet ./internal/modules/order/...` sạch.
+- [x] **Bước 3:** sửa `NeedsApproval`. Xóa hoặc đổi các ca cũ đang đòi `discount_approval` hay `ErrDiscountNeedsApproval`.
+- [x] **Bước 4:** `go build ./... && go vet ./internal/modules/order/... ./internal/httpapi/...` sạch.
+- [x] **Bước 5:** stage → `reviewer` ĐẠT → commit "Đơn hàng: bỏ duyệt giảm giá", kèm dòng `Bỏ test: internal/modules/order/edit_test.go — chủ shop 23/12 bỏ duyệt giảm giá` cho từng tệp test bị đổi.
 
 ## PR 2. Kiểu hủy và lý do hủy của Nhanh
 
@@ -121,15 +121,15 @@ Luật:
 - OpenAPI: `CancelOrderRequest` thêm `kind` (không bắt buộc, enum `[customer, out_of_stock]`); `reason` mở rộng thành 5 cũ + `wrong_product`, `shipping_fee_high`, `no_prepay`, `duplicate`, `slow_delivery`, `bought_in_store`. `CancelReason` (phản hồi) thêm 6 giá trị mới. Mở rộng enum phản hồi: thêm dòng vào `openapi/breaking-approved.yaml` nếu `oasdiff` báo.
 - `cancelKindCond`: đọc `cancel_kind` trước, rỗng thì luật cũ; `deleted` vào nhóm `system`.
 
-- [ ] **Bước 1: test thất bại.**
+- [x] **Bước 1: test thất bại.**
   - `nhanh_test.go`, thêm dòng vào `TestCancelKindOf_Table`: `("out_of_stock","other",false) → out_of_stock`; `("customer","out_of_stock",false)` không xảy ra (bị chặn ở `validCancelReason`); `("customer","duplicate",false) → customer`; `("","duplicate",false) → system`; `("","other",false) → customer` (legacy); `("customer","other",true) → carrier`; `("","deleted",false) → system`.
   - `cancel_test.go`, `TestCancel_KindAndReason` (bảng): `customer`+`wrong_product` → lưu cả hai; `out_of_stock`+`other` → `cancel_kind = out_of_stock`; `customer`+`out_of_stock` → `ErrInvalidInput`, đơn không đổi; `""`+`wrong_info` → hủy được, `cancel_kind` NULL; `""`+`wrong_product` → `ErrInvalidInput`.
   - `order_cancel_kind_dynsql_test.go`, thêm vào `TestOrderCounts_CancelKinds`: một đơn hủy `out_of_stock`+`other` được đếm ở `out_of_stock`, không ở `customer`.
   - `handlers_order_cancel_test.go`, thêm ca vào `TestOrderAPI_Cancel`: gửi `kind: out_of_stock, reason: other` → 200, `cancelKind == "out_of_stock"`; gửi `kind: customer, reason: out_of_stock` → 400.
-- [ ] **Bước 2:** `go vet ./internal/...` (đỏ vì chữ ký chưa đổi là đúng).
-- [ ] **Bước 3:** migration, `openapi.yaml`, `make gen`, sửa `cancel.go`, `SetCancelReason` nhận thêm `cancel_kind`, `nhanh.go`, `cancelKindCond`, handler, mọi nơi gọi `Cancel` và `CancelKindOf` (`grep -rn "CancelKindOf(\|\.Cancel(ctx" internal cmd`).
-- [ ] **Bước 4:** `make gen` không còn khác biệt; `go build ./... && go vet ./...` sạch.
-- [ ] **Bước 5:** stage → `reviewer` ĐẠT → commit "Đơn hàng: hủy đơn theo kiểu hủy và lý do của Nhanh".
+- [x] **Bước 2:** `go vet ./internal/...` (đỏ vì chữ ký chưa đổi là đúng).
+- [x] **Bước 3:** migration, `openapi.yaml`, `make gen`, sửa `cancel.go`, `SetCancelReason` nhận thêm `cancel_kind`, `nhanh.go`, `cancelKindCond`, handler, mọi nơi gọi `Cancel` và `CancelKindOf` (`grep -rn "CancelKindOf(\|\.Cancel(ctx" internal cmd`).
+- [x] **Bước 4:** `make gen` không còn khác biệt; `go build ./... && go vet ./...` sạch.
+- [x] **Bước 5:** stage → `reviewer` ĐẠT → commit "Đơn hàng: hủy đơn theo kiểu hủy và lý do của Nhanh".
 
 ## PR 3. Xóa đơn, Lịch sử sửa xóa
 
@@ -175,7 +175,7 @@ API:
 - `listDeletedOrders`: `GET /api/v1/deleted-orders`, `x-permission: order.read`, tham số `cursor`, `limit` (1–100, mặc định 50). Mỗi dòng: `orderId`, `orderCode`, `at`, `actor`, `action` (`delete`), `customerName`, `customerPhone`, `address`, `label`, `cancelKind`.
 - Quyền `order.delete`: `ScopeNone`; trong `roles.go` chỉ Owner có (thêm vào `notManager`).
 
-- [ ] **Bước 1: test thất bại** `delete_test.go` (mẫu dựng dữ liệu: `newOrderEnv`, `e.mustCreate`, `e.balance` ở `env_test.go`):
+- [x] **Bước 1: test thất bại** `delete_test.go` (mẫu dựng dữ liệu: `newOrderEnv`, `e.mustCreate`, `e.balance` ở `env_test.go`):
 
 ```go
 func TestDeleteOrder_ReleasesStock(t *testing.T)        // đơn new giữ 2 → xóa → held về 0, có thể bán tăng 2
@@ -195,11 +195,11 @@ func TestDeleteOrder_Twice(t *testing.T)                // lần hai → ErrNotF
 
 `tests/arch/order_deleted_test.go`, `TestOrderReadersFilterDeleted`: quét `queries/**/*.sql` và `internal/**/*_dynsql.go`; tệp nào có `ord.orders_v` hoặc `ord.orders` mà không có chuỗi `deleted_at` thì hỏng, trừ tệp nằm trong danh sách cho phép khai ngay trong test, mỗi dòng kèm lý do (ví dụ `queries/ord/delete.sql`: chính nó ghi cột này).
 
-- [ ] **Bước 2:** `go vet ./internal/modules/order/... ./tests/arch/...`.
-- [ ] **Bước 3:** migration 0803 (cột `deleted_at timestamptz`, `deleted_by uuid`, `deleted_label text`, `deleted_cancel_kind text`; chỉ mục riêng phần `WHERE deleted_at IS NOT NULL`; `GRANT UPDATE` bốn cột), 0804 (thêm `deleted_at` cuối `ord.orders_v`, sau `cancel_kind`), `docs/views.md`, `queries/ord/delete.sql` (`SoftDeleteOrder`, `ListDeletedOrders`), `delete.go`, lỗi mới theo đủ năm nơi ở "Luật chung", quyền mới theo đủ năm nơi (`permissions.go`, `roles.go`, `docs/quyen.md`, hai tệp test, `x-permission`), `openapi.yaml`, `make gen`, handler.
-- [ ] **Bước 4: lọc đơn đã xóa ở mọi nơi đọc.** Chạy `grep -rln "ord\.orders_v\|ord\.orders\b" queries internal cmd --include=*.sql --include=*_dynsql.go --include=recompute.go`. Với từng tệp: thêm `deleted_at IS NULL`, hoặc ghi vào danh sách cho phép của test kèm lý do. Nhóm chắc chắn phải lọc: `internal/queries/{orders,order_counts,picking,promo_revenue,shipment_of_order,aged,product_counts}_dynsql.go`, `internal/modules/reporting/{orders,carriers,bestsellers,discounts}_dynsql.go`, `queries/{reporting,customer,affiliate,ord}/`. Đọc theo khóa chính trong lệnh ghi của chính đơn đó (`FOR UPDATE`) cũng lọc, để đơn đã xóa không sửa, không xác nhận được.
-- [ ] **Bước 5:** `make gen` không còn khác biệt; `go build ./... && go vet ./...` sạch; `go test ./tests/arch/ -run TestOrderReadersFilterDeleted` (test thuần, chạy được trên Mac) → PASS.
-- [ ] **Bước 6:** stage → `reviewer` ĐẠT → commit "Đơn hàng: xóa đơn, lịch sử sửa xóa, quyền order.delete".
+- [x] **Bước 2:** `go vet ./internal/modules/order/... ./tests/arch/...`.
+- [x] **Bước 3:** migration 0803 (cột `deleted_at timestamptz`, `deleted_by uuid`, `deleted_label text`, `deleted_cancel_kind text`; chỉ mục riêng phần `WHERE deleted_at IS NOT NULL`; `GRANT UPDATE` bốn cột), 0804 (thêm `deleted_at` cuối `ord.orders_v`, sau `cancel_kind`), `docs/views.md`, `queries/ord/delete.sql` (`SoftDeleteOrder`, `ListDeletedOrders`), `delete.go`, lỗi mới theo đủ năm nơi ở "Luật chung", quyền mới theo đủ năm nơi (`permissions.go`, `roles.go`, `docs/quyen.md`, hai tệp test, `x-permission`), `openapi.yaml`, `make gen`, handler.
+- [x] **Bước 4: lọc đơn đã xóa ở mọi nơi đọc.** Chạy `grep -rln "ord\.orders_v\|ord\.orders\b" queries internal cmd --include=*.sql --include=*_dynsql.go --include=recompute.go`. Với từng tệp: thêm `deleted_at IS NULL`, hoặc ghi vào danh sách cho phép của test kèm lý do. Nhóm chắc chắn phải lọc: `internal/queries/{orders,order_counts,picking,promo_revenue,shipment_of_order,aged,product_counts}_dynsql.go`, `internal/modules/reporting/{orders,carriers,bestsellers,discounts}_dynsql.go`, `queries/{reporting,customer,affiliate,ord}/`. Đọc theo khóa chính trong lệnh ghi của chính đơn đó (`FOR UPDATE`) cũng lọc, để đơn đã xóa không sửa, không xác nhận được.
+- [x] **Bước 5:** `make gen` không còn khác biệt; `go build ./... && go vet ./...` sạch; `go test ./tests/arch/ -run TestOrderReadersFilterDeleted` (test thuần, chạy được trên Mac) → PASS.
+- [x] **Bước 6:** stage → `reviewer` ĐẠT → commit "Đơn hàng: xóa đơn, lịch sử sửa xóa, quyền order.delete".
 
 ## PR 4. Danh sách đơn: thêm trường và bộ lọc
 
@@ -229,10 +229,10 @@ func OrderLines(ctx context.Context, tx pgx.Tx, orderIDs []uuid.UUID, perOrder i
 - `labelBefore`: `sending` → nhãn tính từ `Axes` bỏ `ShipmentStatus`; `cancel_requested` → nhãn tính từ trạng thái vận đơn (`awaiting_pickup`, `shipping`), dùng `orderview.Label`.
 - `OrderLines` đọc một lượt cho cả trang (không đọc từng đơn), theo mẫu `OrderLineThumbs`.
 
-- [ ] **Bước 1: test thất bại.** `list_test.go`: `TestList_FilterTrackingCode` (hai đơn có vận đơn, lọc ra đúng một), `TestList_FilterVariant` (đơn có và không có món đó), `TestList_LabelBefore` (đơn `sending` từng `packed` → `packed`). `orders_dynsql_test.go`: thêm hai bộ lọc mới vào `TestOrderListPlans` và `TestOrderCountPlans`; `explain_test.go` `TestPlansHaveNoSeqScan` phải qua với hai bộ lọc. `handlers_order_read_test.go`: `TestOrderAPI_ListLines` (đơn 3 món: `lines` đủ 3, đúng `unitPrice`, `lineDiscount`; `discountTotal` bằng tổng giảm; có `shipAddress`, `carrierNote`); `TestOrderAPI_ListLinesCap` (đơn 25 món → 20 dòng, `lineCount == 25`).
-- [ ] **Bước 2:** `go vet`. **Bước 3:** `openapi.yaml`, `make gen`, sửa truy vấn và handler.
+- [x] **Bước 1: test thất bại.** `list_test.go`: `TestList_FilterTrackingCode` (hai đơn có vận đơn, lọc ra đúng một), `TestList_FilterVariant` (đơn có và không có món đó), `TestList_LabelBefore` (đơn `sending` từng `packed` → `packed`). `orders_dynsql_test.go`: thêm hai bộ lọc mới vào `TestOrderListPlans` và `TestOrderCountPlans`; `explain_test.go` `TestPlansHaveNoSeqScan` phải qua với hai bộ lọc. `handlers_order_read_test.go`: `TestOrderAPI_ListLines` (đơn 3 món: `lines` đủ 3, đúng `unitPrice`, `lineDiscount`; `discountTotal` bằng tổng giảm; có `shipAddress`, `carrierNote`); `TestOrderAPI_ListLinesCap` (đơn 25 món → 20 dòng, `lineCount == 25`).
+- [x] **Bước 2:** `go vet`. **Bước 3:** `openapi.yaml`, `make gen`, sửa truy vấn và handler.
 - [ ] **Bước 4:** `go build ./... && go vet ./...` sạch. Trên pull request: đọc kết quả `TestPlansHaveNoSeqScan` và thời gian `TestOrderListPlans`; chậm hơn bản trước rõ rệt thì dừng, báo điều phối (plan module yêu cầu đo lại tốc độ danh sách).
-- [ ] **Bước 5:** stage → `reviewer` ĐẠT → commit "Đơn hàng: danh sách có dòng sản phẩm, địa chỉ, ghi chú; lọc theo mã vận đơn và sản phẩm".
+- [x] **Bước 5:** stage → `reviewer` ĐẠT → commit "Đơn hàng: danh sách có dòng sản phẩm, địa chỉ, ghi chú; lọc theo mã vận đơn và sản phẩm".
 
 ## PR 5 đến 12
 

@@ -2066,6 +2066,20 @@ paths:
             items:
               $ref: "#/components/schemas/OrderCancelKind"
           explode: true
+        - name: trackingCode
+          in: query
+          required: false
+          description: 'Chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này; khớp cả chuỗi, không phân biệt hoa thường, khoảng trắng'
+          schema:
+            type: string
+            maxLength: 64
+        - name: variantId
+          in: query
+          required: false
+          description: 'Chỉ đơn có dòng của biến thể này'
+          schema:
+            type: string
+            format: uuid
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2146,6 +2160,27 @@ paths:
         - name: warehouseId
           in: query
           required: false
+          schema:
+            type: string
+            format: uuid
+        - name: carrierKey
+          in: query
+          required: false
+          description: 'Hãng của vận đơn hiện hành, như listOrders'
+          schema:
+            type: string
+            maxLength: 32
+        - name: trackingCode
+          in: query
+          required: false
+          description: 'Chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này; khớp cả chuỗi, không phân biệt hoa thường, khoảng trắng'
+          schema:
+            type: string
+            maxLength: 64
+        - name: variantId
+          in: query
+          required: false
+          description: 'Chỉ đơn có dòng của biến thể này'
           schema:
             type: string
             format: uuid
@@ -3220,6 +3255,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Order"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/delete:
+    post:
+      operationId: deleteOrder
+      summary: 'Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa'
+      description: 'Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict.'
+      x-permission: order.delete
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "204":
+          description: deleteOrder
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/deleted-orders:
+    get:
+      operationId: listDeletedOrders
+      summary: 'Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước'
+      x-permission: order.read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listDeletedOrders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedOrderList"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/timeline:
@@ -7239,7 +7311,8 @@ paths:
         Đơn nháp của lượt mua (externalRef của lượt mua) thành đơn new (COD, không mã giảm): ghi địa chỉ, phí ship, lựa
         chọn giao hàng (cùng dạng đơn web, đối chiếu như webCreateOrder), ghi chú; suất đang giữ thành đã bán. phone phải
         là SĐT của khách đã mua (SĐT khác, mã không có, không phải đơn flash → 404 not_found, không lộ đơn có tồn tại).
-        Quá hạn giữ → đơn bị hủy (suất trả lại đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Lưu
+        Quá hạn giữ → đơn bị hủy (suất trả lại đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Đơn đã bị shop xóa (đúng SĐT) → 200 với
+        status deleted, grandTotal 0. Lưu
         theo khóa: 200, 422 hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa chỉ, giao hàng,
         503.
       x-auth: service_key
@@ -7329,7 +7402,8 @@ paths:
         changedAt là lúc muộn hơn của lần đổi đơn và lần đổi trạng thái vận đơn hiện hành. Trả đơn có (changedAt, id) >
         (since, afterId) — afterId bỏ trống là lấy cả đơn đúng mốc since. hasMore = true thì gọi tiếp ngay với
         nextSince, nextAfterId; hết thì lần sau gọi với nextSince lùi 30 s (đơn ghi chậm) — đơn có thể lặp lại, website
-        ghi đè theo externalRef. since sai định dạng, limit ngoài 1–500 → 400 bad_request.
+        ghi đè theo externalRef. Đơn bị shop xóa báo status và displayStatus là deleted (không phải cancelled), không
+        shipmentStatus. since sai định dạng, limit ngoài 1–500 → 400 bad_request.
       x-auth: service_key
       x-permission: web.orders.read
       parameters:
@@ -7371,6 +7445,8 @@ paths:
         Chỉ đơn kênh web; đơn nhập tay, đơn của shop khác → 404 not_found. displayStatus là nhãn gộp (OrderLabel) đã bỏ
         các nhãn chỉ nội bộ (nháp, chờ duyệt giảm, chờ khách, hết hàng → new). deliveredAt, exchangeUntil,
         lines[].exchangeableQty cho nút "Yêu cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn).
+        Đơn đã bị shop xóa: 200 với status và displayStatus là deleted, chỉ còn externalRef, code, createdAt; lines rỗng,
+        các số tiền 0, không shipment.
       x-auth: service_key
       x-permission: web.orders.read
       parameters:
@@ -12103,6 +12179,7 @@ components:
         - merge_same_customer
         - merge_window_expired
         - needs_approval
+        - order_not_deletable
         - order_discount_exceeds
         - order_locked_by_shipment
         - qty_mismatch
@@ -13305,6 +13382,8 @@ components:
         cancelledViaCarrier:
           type: boolean
           description: Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy; cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593)
+        cancelKind:
+          $ref: "#/components/schemas/OrderCancelKind"
         duplicateSuspect:
           type: boolean
         editScope:
@@ -14234,7 +14313,7 @@ components:
           type: string
           description: Mã đơn
         status:
-          $ref: "#/components/schemas/OrderStatus"
+          $ref: "#/components/schemas/WebOrderStatus"
         grandTotal:
           $ref: "#/components/schemas/Money"
     WebFlashBuyResult:
@@ -16004,9 +16083,9 @@ components:
         code:
           type: string
         status:
-          $ref: "#/components/schemas/OrderStatus"
+          $ref: "#/components/schemas/WebOrderStatus"
         displayStatus:
-          $ref: "#/components/schemas/OrderLabel"
+          $ref: "#/components/schemas/WebOrderLabel"
         shipment:
           $ref: "#/components/schemas/WebOrderShipment"
         lines:
@@ -16104,9 +16183,9 @@ components:
         externalRef:
           type: string
         status:
-          $ref: "#/components/schemas/OrderStatus"
+          $ref: "#/components/schemas/WebOrderStatus"
         displayStatus:
-          $ref: "#/components/schemas/OrderLabel"
+          $ref: "#/components/schemas/WebOrderLabel"
         shipmentStatus:
           type: string
         deliveredAt:
@@ -16115,6 +16194,32 @@ components:
         changedAt:
           type: string
           format: date-time
+    WebOrderStatus:
+      type: string
+      description: Trạng thái đơn gửi website — OrderStatus cộng deleted (đơn đã bị shop xóa; khác cancelled). Đơn deleted chỉ còn mã đơn và trạng thái.
+      enum: [draft, new, confirmed, cancel_requested, cancelled, delivered, returned, deleted]
+    WebOrderLabel:
+      type: string
+      description: Nhãn gộp gửi website — OrderLabel cộng deleted (đơn đã bị shop xóa). Giữ đủ giá trị của OrderLabel (TestWebOrderEnumsCoverOrder).
+      enum:
+        - draft
+        - new
+        - awaiting_discount_approval
+        - awaiting_customer
+        - out_of_stock
+        - confirmed
+        - packing
+        - packed
+        - sending
+        - awaiting_pickup
+        - shipping
+        - delivery_failed
+        - returning
+        - cancel_requested
+        - cancelled
+        - delivered
+        - returned
+        - deleted
     WebCancelOrderBody:
       type: object
       properties:
@@ -17279,7 +17384,7 @@ components:
       enum: [to_send, to_pack, to_pickup]
     OrderCancelKind:
       type: string
-      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)'
+      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có)'
       enum: [customer, out_of_stock, system, carrier]
     PendingReason:
       type: string
@@ -17287,8 +17392,8 @@ components:
       enum: [awaiting_customer, out_of_stock, discount_approval]
     CancelReason:
       type: string
-      description: Lý do hủy (Q18); draft_expired, duplicate do hệ thống đặt
-      enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, draft_expired, duplicate]
+      description: Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy
+      enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, draft_expired, duplicate, wrong_product, shipping_fee_high, no_prepay, slow_delivery, bought_in_store, deleted]
     CouponRejectReason:
       type: string
       enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller, zero_discount]
@@ -18088,9 +18193,14 @@ components:
         version:
           type: integer
           format: int64
+        kind:
+          type: string
+          description: 'Kiểu hủy nhân viên chọn theo Nhanh: customer Khách hủy, out_of_stock Hết hàng. Bỏ trống (màn cũ) thì không lưu kiểu, loại hủy suy từ lý do. Lý do phải thuộc kiểu đã chọn, sai → 400'
+          enum: [customer, out_of_stock]
         reason:
           type: string
-          enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other]
+          description: 'Lý do hủy. Kiểu customer: wrong_product, shipping_fee_high, no_prepay, duplicate, unreachable, customer_changed_mind, slow_delivery, bought_in_store, other. Kiểu out_of_stock: out_of_stock, other. Không gửi kiểu: các lý do của customer cộng out_of_stock, wrong_info'
+          enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, wrong_product, shipping_fee_high, no_prepay, duplicate, slow_delivery, bought_in_store]
         note:
           type: string
           maxLength: 500
@@ -18184,6 +18294,39 @@ components:
           description: Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); dòng không có ảnh thì bỏ (Task 576)
           items:
             $ref: "#/components/schemas/ProductCover"
+        lines:
+          type: array
+          maxItems: 20
+          description: Tối đa 20 dòng đầu của đơn theo thứ tự dòng; tổng số dòng ở lineCount
+          items:
+            $ref: "#/components/schemas/OrderListLine"
+        discountTotal:
+          $ref: "#/components/schemas/Money"
+        shipAddress:
+          $ref: "#/components/schemas/Address"
+        carrierNote:
+          type: string
+          description: Ghi chú gửi hãng của đơn
+        labelBefore:
+          $ref: "#/components/schemas/OrderLabel"
+    OrderListLine:
+      type: object
+      required: [name, sku, qty, unitPrice]
+      description: Một dòng sản phẩm của đơn trong danh sách (tên, SKU chụp lúc lên đơn)
+      properties:
+        name:
+          type: string
+        sku:
+          type: string
+        qty:
+          type: integer
+          format: int32
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+        lineDiscount:
+          $ref: "#/components/schemas/Money"
+        thumbnail:
+          $ref: "#/components/schemas/ProductCover"
     OrderPage:
       type: object
       required: [items]
@@ -18202,6 +18345,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderListItem"
+    DeletedOrderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeletedOrder"
+        nextCursor:
+          type: string
+    DeletedOrder:
+      type: object
+      required: [id, orderCode, deletedAt, customerName, label]
+      description: Một dòng của Lịch sử sửa xóa, là đơn lúc bị xóa
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        deletedAt:
+          type: string
+          format: date-time
+        deletedBy:
+          $ref: "#/components/schemas/Actor"
+        customerName:
+          type: string
+        shipAddress:
+          $ref: "#/components/schemas/Address"
+        label:
+          $ref: "#/components/schemas/OrderLabel"
+        cancelKind:
+          $ref: "#/components/schemas/OrderCancelKind"
+        cancelReason:
+          $ref: "#/components/schemas/CancelReason"
     OrderTimeline:
       type: object
       required: [items]

@@ -5911,6 +5911,18 @@ func (s *Server) handleCountOrdersRequest(args [0]string, argsEscaped bool, w ht
 					Name: "warehouseId",
 					In:   "query",
 				}: params.WarehouseId,
+				{
+					Name: "carrierKey",
+					In:   "query",
+				}: params.CarrierKey,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "variantId",
+					In:   "query",
+				}: params.VariantId,
 			},
 			Raw: r,
 		}
@@ -10938,6 +10950,112 @@ func (s *Server) handleDeleteFlashSaleRequest(args [1]string, argsEscaped bool, 
 	}
 
 	if err := encodeDeleteFlashSaleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleDeleteOrderRequest handles deleteOrder operation.
+//
+// Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
+// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
+// mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
+// order_not_deletable. Sai version → 409 version_conflict.
+//
+// POST /api/v1/orders/{id}/delete
+func (s *Server) handleDeleteOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteOrderOperation,
+			ID:   "deleteOrder",
+		}
+	)
+	params, err := decodeDeleteOrderParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeDeleteOrderRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response DeleteOrderRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteOrderOperation,
+			OperationSummary: "Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa",
+			OperationID:      "deleteOrder",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SoftDeleteRequest
+			Params   = DeleteOrderParams
+			Response = DeleteOrderRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteOrderParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteOrder(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteOrder(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteOrderResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -23380,6 +23498,94 @@ func (s *Server) handleListDeletedCustomersRequest(args [0]string, argsEscaped b
 	}
 }
 
+// handleListDeletedOrdersRequest handles listDeletedOrders operation.
+//
+// Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước.
+//
+// GET /api/v1/deleted-orders
+func (s *Server) handleListDeletedOrdersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListDeletedOrdersOperation,
+			ID:   "listDeletedOrders",
+		}
+	)
+	params, err := decodeListDeletedOrdersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListDeletedOrdersRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListDeletedOrdersOperation,
+			OperationSummary: "Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước",
+			OperationID:      "listDeletedOrders",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListDeletedOrdersParams
+			Response = ListDeletedOrdersRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListDeletedOrdersParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListDeletedOrders(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListDeletedOrders(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListDeletedOrdersResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListDeletedProductsRequest handles listDeletedProducts operation.
 //
 // "Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570).
@@ -25478,6 +25684,14 @@ func (s *Server) handleListOrdersRequest(args [0]string, argsEscaped bool, w htt
 					Name: "cancelKind",
 					In:   "query",
 				}: params.CancelKind,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "variantId",
+					In:   "query",
+				}: params.VariantId,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -44330,9 +44544,10 @@ func (s *Server) handleWebFlashBuyRequest(args [2]string, argsEscaped bool, w ht
 // chiếu như webCreateOrder), ghi chú; suất đang giữ thành đã bán. phone phải là SĐT
 // của khách đã mua (SĐT khác, mã không có, không phải đơn flash → 404 not_found,
 // không lộ đơn có tồn tại). Quá hạn giữ → đơn bị hủy (suất trả lại
-// đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Lưu theo
-// khóa: 200, 422 hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa
-// chỉ, giao hàng, 503.
+// đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Đơn đã
+// bị shop xóa (đúng SĐT) → 200 với status deleted, grandTotal 0. Lưu theo khóa: 200, 422
+// hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa chỉ, giao hàng,
+// 503.
 //
 // POST /api/v1/web/flash-orders/{externalRef}/complete
 func (s *Server) handleWebFlashCompleteRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -44509,7 +44724,9 @@ func (s *Server) handleWebFlashCurrentRequest(args [0]string, argsEscaped bool, 
 // Chỉ đơn kênh web; đơn nhập tay, đơn của shop khác → 404 not_found. displayStatus là
 // nhãn gộp (OrderLabel) đã bỏ các nhãn chỉ nội bộ (nháp, chờ duyệt giảm, chờ
 // khách, hết hàng → new). deliveredAt, exchangeUntil, lines[].exchangeableQty cho nút "Yêu
-// cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn).
+// cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn). Đơn đã bị
+// shop xóa: 200 với status và displayStatus là deleted, chỉ còn externalRef, code, createdAt;
+// lines rỗng, các số tiền 0, không shipment.
 //
 // GET /api/v1/web/orders/{externalRef}
 func (s *Server) handleWebGetOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -45400,8 +45617,9 @@ func (s *Server) handleWebMarkCouponGivenRequest(args [1]string, argsEscaped boo
 // hiện hành. Trả đơn có (changedAt, id) > (since, afterId) — afterId bỏ trống là lấy
 // cả đơn đúng mốc since. hasMore = true thì gọi tiếp ngay với nextSince, nextAfterId;
 // hết thì lần sau gọi với nextSince lùi 30 s (đơn ghi chậm) — đơn có thể lặp
-// lại, website ghi đè theo externalRef. since sai định dạng, limit ngoài 1–500 → 400
-// bad_request.
+// lại, website ghi đè theo externalRef. Đơn bị shop xóa báo status và displayStatus là
+// deleted (không phải cancelled), không shipmentStatus. since sai định dạng, limit ngoài
+// 1–500 → 400 bad_request.
 //
 // GET /api/v1/web/orders/changes
 func (s *Server) handleWebOrderChangesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

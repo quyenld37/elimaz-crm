@@ -4397,6 +4397,38 @@ func encodeDeleteFlashSaleResponse(response DeleteFlashSaleRes, w http.ResponseW
 	}
 }
 
+func encodeDeleteOrderResponse(response DeleteOrderRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *DeleteOrderNoContent:
+		w.WriteHeader(204)
+
+		return nil
+
+	case *ErrorStatusCode:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		code := response.StatusCode
+		if code == 0 {
+			// Set default status code.
+			code = http.StatusOK
+		}
+		w.WriteHeader(code)
+
+		e := new(jx.Encoder)
+		response.Response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		if code >= http.StatusInternalServerError {
+			return errors.Wrapf(ht.ErrInternalServerErrorResponse, "code: %d, message: %s", code, http.StatusText(code))
+		}
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
 func encodeDeleteProductResponse(response DeleteProductRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *DeletedItem:
@@ -10136,6 +10168,45 @@ func encodeListCustomersResponse(response ListCustomersRes, w http.ResponseWrite
 func encodeListDeletedCustomersResponse(response ListDeletedCustomersRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *ListDeletedCustomersOKApplicationJSON:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *ErrorStatusCode:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		code := response.StatusCode
+		if code == 0 {
+			// Set default status code.
+			code = http.StatusOK
+		}
+		w.WriteHeader(code)
+
+		e := new(jx.Encoder)
+		response.Response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		if code >= http.StatusInternalServerError {
+			return errors.Wrapf(ht.ErrInternalServerErrorResponse, "code: %d, message: %s", code, http.StatusText(code))
+		}
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
+func encodeListDeletedOrdersResponse(response ListDeletedOrdersRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *DeletedOrderList:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(200)
 

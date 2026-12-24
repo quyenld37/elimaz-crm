@@ -80,11 +80,12 @@ func QuoteJSON(q order.WebQuote) (json.RawMessage, error) {
 }
 
 // OrderViewOut ghép phần đơn (order.GetWebOrder) với vận đơn hiện hành sh (nil: chưa có; weborders.ShipmentOf) thành
-// WebOrderView của hợp đồng; displayStatus = orderview.CustomerLabel của ba trục cùng trạng thái vận đơn.
+// WebOrderView của hợp đồng; displayStatus = orderview.CustomerLabel của ba trục cùng trạng thái vận đơn (đơn đã xóa:
+// deleted).
 func OrderViewOut(v order.WebOrderView, sh *weborders.Shipment) *gen.WebOrderView {
 	axes := orderview.Axes{Status: v.Status, PendingReason: v.PendingReason, PackingStatus: v.PackingStatus}
 	out := &gen.WebOrderView{
-		ExternalRef: v.ExternalRef, Code: v.Code, Status: gen.OrderStatus(v.Status),
+		ExternalRef: v.ExternalRef, Code: v.Code, Status: gen.WebOrderStatus(v.Status),
 		Lines:       make([]gen.WebOrderLine, 0, len(v.Lines)),
 		Merchandise: gen.Money(v.Merchandise), Discount: gen.Money(v.Discount), ShippingFee: gen.Money(v.ShippingFee),
 		GrandTotal: gen.Money(v.GrandTotal), CreatedAt: v.CreatedAt, DeliveredAt: optTime(v.DeliveredAt),
@@ -101,7 +102,10 @@ func OrderViewOut(v order.WebOrderView, sh *weborders.Shipment) *gen.WebOrderVie
 		}
 		out.Shipment = gen.NewOptWebOrderShipment(s)
 	}
-	out.DisplayStatus = gen.OrderLabel(orderview.CustomerLabel(axes))
+	out.DisplayStatus = gen.WebOrderLabel(orderview.CustomerLabel(axes))
+	if v.Deleted { // đơn đã bị shop xóa: chỉ mã và trạng thái deleted (order.GetWebOrder không trả dòng, tiền)
+		out.DisplayStatus = gen.WebOrderLabelDeleted
+	}
 	for _, l := range v.Lines {
 		out.Lines = append(out.Lines, gen.WebOrderLine{
 			VariantId: l.VariantID, Sku: l.SKU, Name: l.Name, Qty: int32(l.Qty), //nolint:gosec // số lượng dòng đơn nhỏ
@@ -122,8 +126,8 @@ func ChangesOut(p weborders.Page) *gen.WebOrderChanges {
 	}
 	for _, c := range p.Items {
 		it := gen.WebOrderChange{
-			ID: c.ID, ExternalRef: c.ExternalRef, Status: gen.OrderStatus(c.Status),
-			DisplayStatus: gen.OrderLabel(c.DisplayStatus), DeliveredAt: optTime(c.DeliveredAt), ChangedAt: c.ChangedAt,
+			ID: c.ID, ExternalRef: c.ExternalRef, Status: gen.WebOrderStatus(c.Status),
+			DisplayStatus: gen.WebOrderLabel(c.DisplayStatus), DeliveredAt: optTime(c.DeliveredAt), ChangedAt: c.ChangedAt,
 		}
 		if c.ShipmentStatus != "" {
 			it.ShipmentStatus = gen.NewOptString(c.ShipmentStatus)

@@ -193,6 +193,7 @@ func orderSetFrom(s DataScope, f OrderFilter, rule metricRule, b *sqlBuilder) (f
 		at = a.at
 		conds = []string{a.cond, at + " >= " + b.Arg(f.Period.Start), at + " < " + b.Arg(f.Period.End)}
 	}
+	conds = append(conds, "o.deleted_at IS NULL") // đơn đã xóa (0803) không vào báo cáo nào, ở cả hai mốc
 	if rule.cond != "" {
 		conds = append(conds, rule.cond)
 	}

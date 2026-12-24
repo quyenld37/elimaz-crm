@@ -57,6 +57,7 @@ const (
 	codeCodeTaken           = "code_taken"
 	codeAlreadyExists       = "already_exists"
 	codeInvalidTransition   = "invalid_transition"
+	codeOrderNotDeletable   = "order_not_deletable"
 	codeSettingOutOfRange   = "setting_out_of_range"
 	codeQtyMismatch         = "qty_mismatch"
 	codePaymentExceedsTotal = "payment_exceeds_total"

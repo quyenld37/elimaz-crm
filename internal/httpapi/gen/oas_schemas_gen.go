@@ -8770,14 +8770,26 @@ func (*CampaignTargetPage) listCampaignTargetsRes() {}
 
 // Ref: #/components/schemas/CancelOrderRequest
 type CancelOrderRequest struct {
-	Version int64                    `json:"version"`
-	Reason  CancelOrderRequestReason `json:"reason"`
-	Note    OptString                `json:"note"`
+	Version int64 `json:"version"`
+	// Kiểu hủy nhân viên chọn theo Nhanh: customer Khách hủy, out_of_stock Hết hàng. Bỏ
+	// trống (màn cũ) thì không lưu kiểu, loại hủy suy từ lý do. Lý do phải thuộc
+	// kiểu đã chọn, sai → 400.
+	Kind OptCancelOrderRequestKind `json:"kind"`
+	// Lý do hủy. Kiểu customer: wrong_product, shipping_fee_high, no_prepay, duplicate, unreachable,
+	// customer_changed_mind, slow_delivery, bought_in_store, other. Kiểu out_of_stock: out_of_stock,
+	// other. Không gửi kiểu: các lý do của customer cộng out_of_stock, wrong_info.
+	Reason CancelOrderRequestReason `json:"reason"`
+	Note   OptString                `json:"note"`
 }
 
 // GetVersion returns the value of Version.
 func (s *CancelOrderRequest) GetVersion() int64 {
 	return s.Version
+}
+
+// GetKind returns the value of Kind.
+func (s *CancelOrderRequest) GetKind() OptCancelOrderRequestKind {
+	return s.Kind
 }
 
 // GetReason returns the value of Reason.
@@ -8795,6 +8807,11 @@ func (s *CancelOrderRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
+// SetKind sets the value of Kind.
+func (s *CancelOrderRequest) SetKind(val OptCancelOrderRequestKind) {
+	s.Kind = val
+}
+
 // SetReason sets the value of Reason.
 func (s *CancelOrderRequest) SetReason(val CancelOrderRequestReason) {
 	s.Reason = val
@@ -8805,6 +8822,53 @@ func (s *CancelOrderRequest) SetNote(val OptString) {
 	s.Note = val
 }
 
+// Kiểu hủy nhân viên chọn theo Nhanh: customer Khách hủy, out_of_stock Hết hàng. Bỏ
+// trống (màn cũ) thì không lưu kiểu, loại hủy suy từ lý do. Lý do phải thuộc
+// kiểu đã chọn, sai → 400.
+type CancelOrderRequestKind string
+
+const (
+	CancelOrderRequestKindCustomer   CancelOrderRequestKind = "customer"
+	CancelOrderRequestKindOutOfStock CancelOrderRequestKind = "out_of_stock"
+)
+
+// AllValues returns all CancelOrderRequestKind values.
+func (CancelOrderRequestKind) AllValues() []CancelOrderRequestKind {
+	return []CancelOrderRequestKind{
+		CancelOrderRequestKindCustomer,
+		CancelOrderRequestKindOutOfStock,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CancelOrderRequestKind) MarshalText() ([]byte, error) {
+	switch s {
+	case CancelOrderRequestKindCustomer:
+		return []byte(s), nil
+	case CancelOrderRequestKindOutOfStock:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CancelOrderRequestKind) UnmarshalText(data []byte) error {
+	switch CancelOrderRequestKind(data) {
+	case CancelOrderRequestKindCustomer:
+		*s = CancelOrderRequestKindCustomer
+		return nil
+	case CancelOrderRequestKindOutOfStock:
+		*s = CancelOrderRequestKindOutOfStock
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Lý do hủy. Kiểu customer: wrong_product, shipping_fee_high, no_prepay, duplicate, unreachable,
+// customer_changed_mind, slow_delivery, bought_in_store, other. Kiểu out_of_stock: out_of_stock,
+// other. Không gửi kiểu: các lý do của customer cộng out_of_stock, wrong_info.
 type CancelOrderRequestReason string
 
 const (
@@ -8813,6 +8877,12 @@ const (
 	CancelOrderRequestReasonUnreachable         CancelOrderRequestReason = "unreachable"
 	CancelOrderRequestReasonWrongInfo           CancelOrderRequestReason = "wrong_info"
 	CancelOrderRequestReasonOther               CancelOrderRequestReason = "other"
+	CancelOrderRequestReasonWrongProduct        CancelOrderRequestReason = "wrong_product"
+	CancelOrderRequestReasonShippingFeeHigh     CancelOrderRequestReason = "shipping_fee_high"
+	CancelOrderRequestReasonNoPrepay            CancelOrderRequestReason = "no_prepay"
+	CancelOrderRequestReasonDuplicate           CancelOrderRequestReason = "duplicate"
+	CancelOrderRequestReasonSlowDelivery        CancelOrderRequestReason = "slow_delivery"
+	CancelOrderRequestReasonBoughtInStore       CancelOrderRequestReason = "bought_in_store"
 )
 
 // AllValues returns all CancelOrderRequestReason values.
@@ -8823,6 +8893,12 @@ func (CancelOrderRequestReason) AllValues() []CancelOrderRequestReason {
 		CancelOrderRequestReasonUnreachable,
 		CancelOrderRequestReasonWrongInfo,
 		CancelOrderRequestReasonOther,
+		CancelOrderRequestReasonWrongProduct,
+		CancelOrderRequestReasonShippingFeeHigh,
+		CancelOrderRequestReasonNoPrepay,
+		CancelOrderRequestReasonDuplicate,
+		CancelOrderRequestReasonSlowDelivery,
+		CancelOrderRequestReasonBoughtInStore,
 	}
 }
 
@@ -8838,6 +8914,18 @@ func (s CancelOrderRequestReason) MarshalText() ([]byte, error) {
 	case CancelOrderRequestReasonWrongInfo:
 		return []byte(s), nil
 	case CancelOrderRequestReasonOther:
+		return []byte(s), nil
+	case CancelOrderRequestReasonWrongProduct:
+		return []byte(s), nil
+	case CancelOrderRequestReasonShippingFeeHigh:
+		return []byte(s), nil
+	case CancelOrderRequestReasonNoPrepay:
+		return []byte(s), nil
+	case CancelOrderRequestReasonDuplicate:
+		return []byte(s), nil
+	case CancelOrderRequestReasonSlowDelivery:
+		return []byte(s), nil
+	case CancelOrderRequestReasonBoughtInStore:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8862,12 +8950,31 @@ func (s *CancelOrderRequestReason) UnmarshalText(data []byte) error {
 	case CancelOrderRequestReasonOther:
 		*s = CancelOrderRequestReasonOther
 		return nil
+	case CancelOrderRequestReasonWrongProduct:
+		*s = CancelOrderRequestReasonWrongProduct
+		return nil
+	case CancelOrderRequestReasonShippingFeeHigh:
+		*s = CancelOrderRequestReasonShippingFeeHigh
+		return nil
+	case CancelOrderRequestReasonNoPrepay:
+		*s = CancelOrderRequestReasonNoPrepay
+		return nil
+	case CancelOrderRequestReasonDuplicate:
+		*s = CancelOrderRequestReasonDuplicate
+		return nil
+	case CancelOrderRequestReasonSlowDelivery:
+		*s = CancelOrderRequestReasonSlowDelivery
+		return nil
+	case CancelOrderRequestReasonBoughtInStore:
+		*s = CancelOrderRequestReasonBoughtInStore
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Lý do hủy (Q18); draft_expired, duplicate do hệ thống đặt.
+// Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt;
+// duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy.
 // Ref: #/components/schemas/CancelReason
 type CancelReason string
 
@@ -8879,6 +8986,12 @@ const (
 	CancelReasonOther               CancelReason = "other"
 	CancelReasonDraftExpired        CancelReason = "draft_expired"
 	CancelReasonDuplicate           CancelReason = "duplicate"
+	CancelReasonWrongProduct        CancelReason = "wrong_product"
+	CancelReasonShippingFeeHigh     CancelReason = "shipping_fee_high"
+	CancelReasonNoPrepay            CancelReason = "no_prepay"
+	CancelReasonSlowDelivery        CancelReason = "slow_delivery"
+	CancelReasonBoughtInStore       CancelReason = "bought_in_store"
+	CancelReasonDeleted             CancelReason = "deleted"
 )
 
 // AllValues returns all CancelReason values.
@@ -8891,6 +9004,12 @@ func (CancelReason) AllValues() []CancelReason {
 		CancelReasonOther,
 		CancelReasonDraftExpired,
 		CancelReasonDuplicate,
+		CancelReasonWrongProduct,
+		CancelReasonShippingFeeHigh,
+		CancelReasonNoPrepay,
+		CancelReasonSlowDelivery,
+		CancelReasonBoughtInStore,
+		CancelReasonDeleted,
 	}
 }
 
@@ -8910,6 +9029,18 @@ func (s CancelReason) MarshalText() ([]byte, error) {
 	case CancelReasonDraftExpired:
 		return []byte(s), nil
 	case CancelReasonDuplicate:
+		return []byte(s), nil
+	case CancelReasonWrongProduct:
+		return []byte(s), nil
+	case CancelReasonShippingFeeHigh:
+		return []byte(s), nil
+	case CancelReasonNoPrepay:
+		return []byte(s), nil
+	case CancelReasonSlowDelivery:
+		return []byte(s), nil
+	case CancelReasonBoughtInStore:
+		return []byte(s), nil
+	case CancelReasonDeleted:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8939,6 +9070,24 @@ func (s *CancelReason) UnmarshalText(data []byte) error {
 		return nil
 	case CancelReasonDuplicate:
 		*s = CancelReasonDuplicate
+		return nil
+	case CancelReasonWrongProduct:
+		*s = CancelReasonWrongProduct
+		return nil
+	case CancelReasonShippingFeeHigh:
+		*s = CancelReasonShippingFeeHigh
+		return nil
+	case CancelReasonNoPrepay:
+		*s = CancelReasonNoPrepay
+		return nil
+	case CancelReasonSlowDelivery:
+		*s = CancelReasonSlowDelivery
+		return nil
+	case CancelReasonBoughtInStore:
+		*s = CancelReasonBoughtInStore
+		return nil
+	case CancelReasonDeleted:
+		*s = CancelReasonDeleted
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -20851,6 +21000,11 @@ type DeleteFlashSaleNoContent struct{}
 
 func (*DeleteFlashSaleNoContent) deleteFlashSaleRes() {}
 
+// DeleteOrderNoContent is response for DeleteOrder operation.
+type DeleteOrderNoContent struct{}
+
+func (*DeleteOrderNoContent) deleteOrderRes() {}
+
 // DeleteReplyTemplateNoContent is response for DeleteReplyTemplate operation.
 type DeleteReplyTemplateNoContent struct{}
 
@@ -20968,6 +21122,138 @@ func (s *DeletedItem) SetDeletedBy(val OptUUID) {
 func (*DeletedItem) deleteCustomerRes() {}
 func (*DeletedItem) deleteProductRes()  {}
 func (*DeletedItem) deleteSupplierRes() {}
+
+// Một dòng của Lịch sử sửa xóa, là đơn lúc bị xóa.
+// Ref: #/components/schemas/DeletedOrder
+type DeletedOrder struct {
+	ID           uuid.UUID          `json:"id"`
+	OrderCode    string             `json:"orderCode"`
+	DeletedAt    time.Time          `json:"deletedAt"`
+	DeletedBy    OptActor           `json:"deletedBy"`
+	CustomerName string             `json:"customerName"`
+	ShipAddress  OptAddress         `json:"shipAddress"`
+	Label        OrderLabel         `json:"label"`
+	CancelKind   OptOrderCancelKind `json:"cancelKind"`
+	CancelReason OptCancelReason    `json:"cancelReason"`
+}
+
+// GetID returns the value of ID.
+func (s *DeletedOrder) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *DeletedOrder) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetDeletedAt returns the value of DeletedAt.
+func (s *DeletedOrder) GetDeletedAt() time.Time {
+	return s.DeletedAt
+}
+
+// GetDeletedBy returns the value of DeletedBy.
+func (s *DeletedOrder) GetDeletedBy() OptActor {
+	return s.DeletedBy
+}
+
+// GetCustomerName returns the value of CustomerName.
+func (s *DeletedOrder) GetCustomerName() string {
+	return s.CustomerName
+}
+
+// GetShipAddress returns the value of ShipAddress.
+func (s *DeletedOrder) GetShipAddress() OptAddress {
+	return s.ShipAddress
+}
+
+// GetLabel returns the value of Label.
+func (s *DeletedOrder) GetLabel() OrderLabel {
+	return s.Label
+}
+
+// GetCancelKind returns the value of CancelKind.
+func (s *DeletedOrder) GetCancelKind() OptOrderCancelKind {
+	return s.CancelKind
+}
+
+// GetCancelReason returns the value of CancelReason.
+func (s *DeletedOrder) GetCancelReason() OptCancelReason {
+	return s.CancelReason
+}
+
+// SetID sets the value of ID.
+func (s *DeletedOrder) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *DeletedOrder) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetDeletedAt sets the value of DeletedAt.
+func (s *DeletedOrder) SetDeletedAt(val time.Time) {
+	s.DeletedAt = val
+}
+
+// SetDeletedBy sets the value of DeletedBy.
+func (s *DeletedOrder) SetDeletedBy(val OptActor) {
+	s.DeletedBy = val
+}
+
+// SetCustomerName sets the value of CustomerName.
+func (s *DeletedOrder) SetCustomerName(val string) {
+	s.CustomerName = val
+}
+
+// SetShipAddress sets the value of ShipAddress.
+func (s *DeletedOrder) SetShipAddress(val OptAddress) {
+	s.ShipAddress = val
+}
+
+// SetLabel sets the value of Label.
+func (s *DeletedOrder) SetLabel(val OrderLabel) {
+	s.Label = val
+}
+
+// SetCancelKind sets the value of CancelKind.
+func (s *DeletedOrder) SetCancelKind(val OptOrderCancelKind) {
+	s.CancelKind = val
+}
+
+// SetCancelReason sets the value of CancelReason.
+func (s *DeletedOrder) SetCancelReason(val OptCancelReason) {
+	s.CancelReason = val
+}
+
+// Ref: #/components/schemas/DeletedOrderList
+type DeletedOrderList struct {
+	Items      []DeletedOrder `json:"items"`
+	NextCursor OptString      `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *DeletedOrderList) GetItems() []DeletedOrder {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *DeletedOrderList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *DeletedOrderList) SetItems(val []DeletedOrder) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *DeletedOrderList) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*DeletedOrderList) listDeletedOrdersRes() {}
 
 // Ref: #/components/schemas/DeliveryStats
 type DeliveryStats struct {
@@ -22139,6 +22425,7 @@ func (*ErrorStatusCode) deleteCustomerAddressRes()          {}
 func (*ErrorStatusCode) deleteCustomerRes()                 {}
 func (*ErrorStatusCode) deleteCustomerTagRes()              {}
 func (*ErrorStatusCode) deleteFlashSaleRes()                {}
+func (*ErrorStatusCode) deleteOrderRes()                    {}
 func (*ErrorStatusCode) deleteProductImageRes()             {}
 func (*ErrorStatusCode) deleteProductRes()                  {}
 func (*ErrorStatusCode) deleteReplyTemplateRes()            {}
@@ -22283,6 +22570,7 @@ func (*ErrorStatusCode) listCustomerMergeCandidatesRes()    {}
 func (*ErrorStatusCode) listCustomerTagsRes()               {}
 func (*ErrorStatusCode) listCustomersRes()                  {}
 func (*ErrorStatusCode) listDeletedCustomersRes()           {}
+func (*ErrorStatusCode) listDeletedOrdersRes()              {}
 func (*ErrorStatusCode) listDeletedProductsRes()            {}
 func (*ErrorStatusCode) listDeletedSuppliersRes()           {}
 func (*ErrorStatusCode) listDispatchReviewsRes()            {}
@@ -33390,6 +33678,52 @@ func (o OptBool) Or(d bool) bool {
 	return d
 }
 
+// NewOptCancelOrderRequestKind returns new OptCancelOrderRequestKind with value set to v.
+func NewOptCancelOrderRequestKind(v CancelOrderRequestKind) OptCancelOrderRequestKind {
+	return OptCancelOrderRequestKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCancelOrderRequestKind is optional CancelOrderRequestKind.
+type OptCancelOrderRequestKind struct {
+	Value CancelOrderRequestKind
+	Set   bool
+}
+
+// IsSet returns true if OptCancelOrderRequestKind was set.
+func (o OptCancelOrderRequestKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCancelOrderRequestKind) Reset() {
+	var v CancelOrderRequestKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCancelOrderRequestKind) SetTo(v CancelOrderRequestKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCancelOrderRequestKind) Get() (v CancelOrderRequestKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCancelOrderRequestKind) Or(d CancelOrderRequestKind) CancelOrderRequestKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCancelReason returns new OptCancelReason with value set to v.
 func NewOptCancelReason(v CancelReason) OptCancelReason {
 	return OptCancelReason{
@@ -40792,11 +41126,12 @@ type Order struct {
 	CancelNote        OptString             `json:"cancelNote"`
 	// Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy;
 	// cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593).
-	CancelledViaCarrier OptBool         `json:"cancelledViaCarrier"`
-	DuplicateSuspect    OptBool         `json:"duplicateSuspect"`
-	EditScope           OptEditScope    `json:"editScope"`
-	ReplacedReturnId    OptUUID         `json:"replacedReturnId"`
-	Returns             []ReturnSummary `json:"returns"`
+	CancelledViaCarrier OptBool            `json:"cancelledViaCarrier"`
+	CancelKind          OptOrderCancelKind `json:"cancelKind"`
+	DuplicateSuspect    OptBool            `json:"duplicateSuspect"`
+	EditScope           OptEditScope       `json:"editScope"`
+	ReplacedReturnId    OptUUID            `json:"replacedReturnId"`
+	Returns             []ReturnSummary    `json:"returns"`
 }
 
 // GetID returns the value of ID.
@@ -41002,6 +41337,11 @@ func (s *Order) GetCancelNote() OptString {
 // GetCancelledViaCarrier returns the value of CancelledViaCarrier.
 func (s *Order) GetCancelledViaCarrier() OptBool {
 	return s.CancelledViaCarrier
+}
+
+// GetCancelKind returns the value of CancelKind.
+func (s *Order) GetCancelKind() OptOrderCancelKind {
+	return s.CancelKind
 }
 
 // GetDuplicateSuspect returns the value of DuplicateSuspect.
@@ -41229,6 +41569,11 @@ func (s *Order) SetCancelledViaCarrier(val OptBool) {
 	s.CancelledViaCarrier = val
 }
 
+// SetCancelKind sets the value of CancelKind.
+func (s *Order) SetCancelKind(val OptOrderCancelKind) {
+	s.CancelKind = val
+}
+
 // SetDuplicateSuspect sets the value of DuplicateSuspect.
 func (s *Order) SetDuplicateSuspect(val OptBool) {
 	s.DuplicateSuspect = val
@@ -41257,8 +41602,10 @@ func (*Order) setOrderPendingRes()      {}
 func (*Order) updateOrderRes()          {}
 
 // Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách
-// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier
-// HVC hủy (hủy qua hãng, dù lý do là gì).
+// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ
+// thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có
+// kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ
+// getOrder điền (phản hồi của lệnh ghi không có).
 // Ref: #/components/schemas/OrderCancelKind
 type OrderCancelKind string
 
@@ -42245,6 +42592,13 @@ type OrderListItem struct {
 	// Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh
 	// đầu của mẫu); dòng không có ảnh thì bỏ (Task 576).
 	Thumbnails []ProductCover `json:"thumbnails"`
+	// Tối đa 20 dòng đầu của đơn theo thứ tự dòng; tổng số dòng ở lineCount.
+	Lines         []OrderListLine `json:"lines"`
+	DiscountTotal OptMoney        `json:"discountTotal"`
+	ShipAddress   OptAddress      `json:"shipAddress"`
+	// Ghi chú gửi hãng của đơn.
+	CarrierNote OptString     `json:"carrierNote"`
+	LabelBefore OptOrderLabel `json:"labelBefore"`
 }
 
 // GetID returns the value of ID.
@@ -42387,6 +42741,31 @@ func (s *OrderListItem) GetThumbnails() []ProductCover {
 	return s.Thumbnails
 }
 
+// GetLines returns the value of Lines.
+func (s *OrderListItem) GetLines() []OrderListLine {
+	return s.Lines
+}
+
+// GetDiscountTotal returns the value of DiscountTotal.
+func (s *OrderListItem) GetDiscountTotal() OptMoney {
+	return s.DiscountTotal
+}
+
+// GetShipAddress returns the value of ShipAddress.
+func (s *OrderListItem) GetShipAddress() OptAddress {
+	return s.ShipAddress
+}
+
+// GetCarrierNote returns the value of CarrierNote.
+func (s *OrderListItem) GetCarrierNote() OptString {
+	return s.CarrierNote
+}
+
+// GetLabelBefore returns the value of LabelBefore.
+func (s *OrderListItem) GetLabelBefore() OptOrderLabel {
+	return s.LabelBefore
+}
+
 // SetID sets the value of ID.
 func (s *OrderListItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -42527,6 +42906,31 @@ func (s *OrderListItem) SetThumbnails(val []ProductCover) {
 	s.Thumbnails = val
 }
 
+// SetLines sets the value of Lines.
+func (s *OrderListItem) SetLines(val []OrderListLine) {
+	s.Lines = val
+}
+
+// SetDiscountTotal sets the value of DiscountTotal.
+func (s *OrderListItem) SetDiscountTotal(val OptMoney) {
+	s.DiscountTotal = val
+}
+
+// SetShipAddress sets the value of ShipAddress.
+func (s *OrderListItem) SetShipAddress(val OptAddress) {
+	s.ShipAddress = val
+}
+
+// SetCarrierNote sets the value of CarrierNote.
+func (s *OrderListItem) SetCarrierNote(val OptString) {
+	s.CarrierNote = val
+}
+
+// SetLabelBefore sets the value of LabelBefore.
+func (s *OrderListItem) SetLabelBefore(val OptOrderLabel) {
+	s.LabelBefore = val
+}
+
 // Trạng thái đóng gói (Task M3-45).
 type OrderListItemPackingStatus string
 
@@ -42574,6 +42978,77 @@ func (s *OrderListItemPackingStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Một dòng sản phẩm của đơn trong danh sách (tên, SKU chụp lúc lên đơn).
+// Ref: #/components/schemas/OrderListLine
+type OrderListLine struct {
+	Name         string          `json:"name"`
+	Sku          string          `json:"sku"`
+	Qty          int32           `json:"qty"`
+	UnitPrice    Money           `json:"unitPrice"`
+	LineDiscount OptMoney        `json:"lineDiscount"`
+	Thumbnail    OptProductCover `json:"thumbnail"`
+}
+
+// GetName returns the value of Name.
+func (s *OrderListLine) GetName() string {
+	return s.Name
+}
+
+// GetSku returns the value of Sku.
+func (s *OrderListLine) GetSku() string {
+	return s.Sku
+}
+
+// GetQty returns the value of Qty.
+func (s *OrderListLine) GetQty() int32 {
+	return s.Qty
+}
+
+// GetUnitPrice returns the value of UnitPrice.
+func (s *OrderListLine) GetUnitPrice() Money {
+	return s.UnitPrice
+}
+
+// GetLineDiscount returns the value of LineDiscount.
+func (s *OrderListLine) GetLineDiscount() OptMoney {
+	return s.LineDiscount
+}
+
+// GetThumbnail returns the value of Thumbnail.
+func (s *OrderListLine) GetThumbnail() OptProductCover {
+	return s.Thumbnail
+}
+
+// SetName sets the value of Name.
+func (s *OrderListLine) SetName(val string) {
+	s.Name = val
+}
+
+// SetSku sets the value of Sku.
+func (s *OrderListLine) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetQty sets the value of Qty.
+func (s *OrderListLine) SetQty(val int32) {
+	s.Qty = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *OrderListLine) SetUnitPrice(val Money) {
+	s.UnitPrice = val
+}
+
+// SetLineDiscount sets the value of LineDiscount.
+func (s *OrderListLine) SetLineDiscount(val OptMoney) {
+	s.LineDiscount = val
+}
+
+// SetThumbnail sets the value of Thumbnail.
+func (s *OrderListLine) SetThumbnail(val OptProductCover) {
+	s.Thumbnail = val
 }
 
 type OrderOrderType string
@@ -67774,9 +68249,9 @@ func (s *WebFlashCompleteRequest) SetNote(val OptString) {
 // Ref: #/components/schemas/WebFlashCompleted
 type WebFlashCompleted struct {
 	// Mã đơn.
-	Code       string      `json:"code"`
-	Status     OrderStatus `json:"status"`
-	GrandTotal Money       `json:"grandTotal"`
+	Code       string         `json:"code"`
+	Status     WebOrderStatus `json:"status"`
+	GrandTotal Money          `json:"grandTotal"`
 }
 
 // GetCode returns the value of Code.
@@ -67785,7 +68260,7 @@ func (s *WebFlashCompleted) GetCode() string {
 }
 
 // GetStatus returns the value of Status.
-func (s *WebFlashCompleted) GetStatus() OrderStatus {
+func (s *WebFlashCompleted) GetStatus() WebOrderStatus {
 	return s.Status
 }
 
@@ -67800,7 +68275,7 @@ func (s *WebFlashCompleted) SetCode(val string) {
 }
 
 // SetStatus sets the value of Status.
-func (s *WebFlashCompleted) SetStatus(val OrderStatus) {
+func (s *WebFlashCompleted) SetStatus(val WebOrderStatus) {
 	s.Status = val
 }
 
@@ -68939,13 +69414,13 @@ func (s *WebLookPhoto) SetVariants(val []WebImageVariant) {
 
 // Ref: #/components/schemas/WebOrderChange
 type WebOrderChange struct {
-	ID             uuid.UUID   `json:"id"`
-	ExternalRef    string      `json:"externalRef"`
-	Status         OrderStatus `json:"status"`
-	DisplayStatus  OrderLabel  `json:"displayStatus"`
-	ShipmentStatus OptString   `json:"shipmentStatus"`
-	DeliveredAt    OptDateTime `json:"deliveredAt"`
-	ChangedAt      time.Time   `json:"changedAt"`
+	ID             uuid.UUID      `json:"id"`
+	ExternalRef    string         `json:"externalRef"`
+	Status         WebOrderStatus `json:"status"`
+	DisplayStatus  WebOrderLabel  `json:"displayStatus"`
+	ShipmentStatus OptString      `json:"shipmentStatus"`
+	DeliveredAt    OptDateTime    `json:"deliveredAt"`
+	ChangedAt      time.Time      `json:"changedAt"`
 }
 
 // GetID returns the value of ID.
@@ -68959,12 +69434,12 @@ func (s *WebOrderChange) GetExternalRef() string {
 }
 
 // GetStatus returns the value of Status.
-func (s *WebOrderChange) GetStatus() OrderStatus {
+func (s *WebOrderChange) GetStatus() WebOrderStatus {
 	return s.Status
 }
 
 // GetDisplayStatus returns the value of DisplayStatus.
-func (s *WebOrderChange) GetDisplayStatus() OrderLabel {
+func (s *WebOrderChange) GetDisplayStatus() WebOrderLabel {
 	return s.DisplayStatus
 }
 
@@ -68994,12 +69469,12 @@ func (s *WebOrderChange) SetExternalRef(val string) {
 }
 
 // SetStatus sets the value of Status.
-func (s *WebOrderChange) SetStatus(val OrderStatus) {
+func (s *WebOrderChange) SetStatus(val WebOrderStatus) {
 	s.Status = val
 }
 
 // SetDisplayStatus sets the value of DisplayStatus.
-func (s *WebOrderChange) SetDisplayStatus(val OrderLabel) {
+func (s *WebOrderChange) SetDisplayStatus(val WebOrderLabel) {
 	s.DisplayStatus = val
 }
 
@@ -69129,6 +69604,162 @@ func (s *WebOrderCreated) SetPriceReview(val bool) {
 }
 
 func (*WebOrderCreated) webCreateOrderRes() {}
+
+// Nhãn gộp gửi website — OrderLabel cộng deleted (đơn đã bị shop xóa). Giữ đủ
+// giá trị của OrderLabel (TestWebOrderEnumsCoverOrder).
+// Ref: #/components/schemas/WebOrderLabel
+type WebOrderLabel string
+
+const (
+	WebOrderLabelDraft                    WebOrderLabel = "draft"
+	WebOrderLabelNew                      WebOrderLabel = "new"
+	WebOrderLabelAwaitingDiscountApproval WebOrderLabel = "awaiting_discount_approval"
+	WebOrderLabelAwaitingCustomer         WebOrderLabel = "awaiting_customer"
+	WebOrderLabelOutOfStock               WebOrderLabel = "out_of_stock"
+	WebOrderLabelConfirmed                WebOrderLabel = "confirmed"
+	WebOrderLabelPacking                  WebOrderLabel = "packing"
+	WebOrderLabelPacked                   WebOrderLabel = "packed"
+	WebOrderLabelSending                  WebOrderLabel = "sending"
+	WebOrderLabelAwaitingPickup           WebOrderLabel = "awaiting_pickup"
+	WebOrderLabelShipping                 WebOrderLabel = "shipping"
+	WebOrderLabelDeliveryFailed           WebOrderLabel = "delivery_failed"
+	WebOrderLabelReturning                WebOrderLabel = "returning"
+	WebOrderLabelCancelRequested          WebOrderLabel = "cancel_requested"
+	WebOrderLabelCancelled                WebOrderLabel = "cancelled"
+	WebOrderLabelDelivered                WebOrderLabel = "delivered"
+	WebOrderLabelReturned                 WebOrderLabel = "returned"
+	WebOrderLabelDeleted                  WebOrderLabel = "deleted"
+)
+
+// AllValues returns all WebOrderLabel values.
+func (WebOrderLabel) AllValues() []WebOrderLabel {
+	return []WebOrderLabel{
+		WebOrderLabelDraft,
+		WebOrderLabelNew,
+		WebOrderLabelAwaitingDiscountApproval,
+		WebOrderLabelAwaitingCustomer,
+		WebOrderLabelOutOfStock,
+		WebOrderLabelConfirmed,
+		WebOrderLabelPacking,
+		WebOrderLabelPacked,
+		WebOrderLabelSending,
+		WebOrderLabelAwaitingPickup,
+		WebOrderLabelShipping,
+		WebOrderLabelDeliveryFailed,
+		WebOrderLabelReturning,
+		WebOrderLabelCancelRequested,
+		WebOrderLabelCancelled,
+		WebOrderLabelDelivered,
+		WebOrderLabelReturned,
+		WebOrderLabelDeleted,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebOrderLabel) MarshalText() ([]byte, error) {
+	switch s {
+	case WebOrderLabelDraft:
+		return []byte(s), nil
+	case WebOrderLabelNew:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingDiscountApproval:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingCustomer:
+		return []byte(s), nil
+	case WebOrderLabelOutOfStock:
+		return []byte(s), nil
+	case WebOrderLabelConfirmed:
+		return []byte(s), nil
+	case WebOrderLabelPacking:
+		return []byte(s), nil
+	case WebOrderLabelPacked:
+		return []byte(s), nil
+	case WebOrderLabelSending:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingPickup:
+		return []byte(s), nil
+	case WebOrderLabelShipping:
+		return []byte(s), nil
+	case WebOrderLabelDeliveryFailed:
+		return []byte(s), nil
+	case WebOrderLabelReturning:
+		return []byte(s), nil
+	case WebOrderLabelCancelRequested:
+		return []byte(s), nil
+	case WebOrderLabelCancelled:
+		return []byte(s), nil
+	case WebOrderLabelDelivered:
+		return []byte(s), nil
+	case WebOrderLabelReturned:
+		return []byte(s), nil
+	case WebOrderLabelDeleted:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebOrderLabel) UnmarshalText(data []byte) error {
+	switch WebOrderLabel(data) {
+	case WebOrderLabelDraft:
+		*s = WebOrderLabelDraft
+		return nil
+	case WebOrderLabelNew:
+		*s = WebOrderLabelNew
+		return nil
+	case WebOrderLabelAwaitingDiscountApproval:
+		*s = WebOrderLabelAwaitingDiscountApproval
+		return nil
+	case WebOrderLabelAwaitingCustomer:
+		*s = WebOrderLabelAwaitingCustomer
+		return nil
+	case WebOrderLabelOutOfStock:
+		*s = WebOrderLabelOutOfStock
+		return nil
+	case WebOrderLabelConfirmed:
+		*s = WebOrderLabelConfirmed
+		return nil
+	case WebOrderLabelPacking:
+		*s = WebOrderLabelPacking
+		return nil
+	case WebOrderLabelPacked:
+		*s = WebOrderLabelPacked
+		return nil
+	case WebOrderLabelSending:
+		*s = WebOrderLabelSending
+		return nil
+	case WebOrderLabelAwaitingPickup:
+		*s = WebOrderLabelAwaitingPickup
+		return nil
+	case WebOrderLabelShipping:
+		*s = WebOrderLabelShipping
+		return nil
+	case WebOrderLabelDeliveryFailed:
+		*s = WebOrderLabelDeliveryFailed
+		return nil
+	case WebOrderLabelReturning:
+		*s = WebOrderLabelReturning
+		return nil
+	case WebOrderLabelCancelRequested:
+		*s = WebOrderLabelCancelRequested
+		return nil
+	case WebOrderLabelCancelled:
+		*s = WebOrderLabelCancelled
+		return nil
+	case WebOrderLabelDelivered:
+		*s = WebOrderLabelDelivered
+		return nil
+	case WebOrderLabelReturned:
+		*s = WebOrderLabelReturned
+		return nil
+	case WebOrderLabelDeleted:
+		*s = WebOrderLabelDeleted
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/WebOrderLine
 type WebOrderLine struct {
@@ -69548,14 +70179,100 @@ func (s *WebOrderShipment) SetDeliveredAt(val OptDateTime) {
 	s.DeliveredAt = val
 }
 
+// Trạng thái đơn gửi website — OrderStatus cộng deleted (đơn đã bị shop xóa; khác
+// cancelled). Đơn deleted chỉ còn mã đơn và trạng thái.
+// Ref: #/components/schemas/WebOrderStatus
+type WebOrderStatus string
+
+const (
+	WebOrderStatusDraft           WebOrderStatus = "draft"
+	WebOrderStatusNew             WebOrderStatus = "new"
+	WebOrderStatusConfirmed       WebOrderStatus = "confirmed"
+	WebOrderStatusCancelRequested WebOrderStatus = "cancel_requested"
+	WebOrderStatusCancelled       WebOrderStatus = "cancelled"
+	WebOrderStatusDelivered       WebOrderStatus = "delivered"
+	WebOrderStatusReturned        WebOrderStatus = "returned"
+	WebOrderStatusDeleted         WebOrderStatus = "deleted"
+)
+
+// AllValues returns all WebOrderStatus values.
+func (WebOrderStatus) AllValues() []WebOrderStatus {
+	return []WebOrderStatus{
+		WebOrderStatusDraft,
+		WebOrderStatusNew,
+		WebOrderStatusConfirmed,
+		WebOrderStatusCancelRequested,
+		WebOrderStatusCancelled,
+		WebOrderStatusDelivered,
+		WebOrderStatusReturned,
+		WebOrderStatusDeleted,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebOrderStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case WebOrderStatusDraft:
+		return []byte(s), nil
+	case WebOrderStatusNew:
+		return []byte(s), nil
+	case WebOrderStatusConfirmed:
+		return []byte(s), nil
+	case WebOrderStatusCancelRequested:
+		return []byte(s), nil
+	case WebOrderStatusCancelled:
+		return []byte(s), nil
+	case WebOrderStatusDelivered:
+		return []byte(s), nil
+	case WebOrderStatusReturned:
+		return []byte(s), nil
+	case WebOrderStatusDeleted:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebOrderStatus) UnmarshalText(data []byte) error {
+	switch WebOrderStatus(data) {
+	case WebOrderStatusDraft:
+		*s = WebOrderStatusDraft
+		return nil
+	case WebOrderStatusNew:
+		*s = WebOrderStatusNew
+		return nil
+	case WebOrderStatusConfirmed:
+		*s = WebOrderStatusConfirmed
+		return nil
+	case WebOrderStatusCancelRequested:
+		*s = WebOrderStatusCancelRequested
+		return nil
+	case WebOrderStatusCancelled:
+		*s = WebOrderStatusCancelled
+		return nil
+	case WebOrderStatusDelivered:
+		*s = WebOrderStatusDelivered
+		return nil
+	case WebOrderStatusReturned:
+		*s = WebOrderStatusReturned
+		return nil
+	case WebOrderStatusDeleted:
+		*s = WebOrderStatusDeleted
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Đơn web cho khách (Task 196, QĐ25) — không địa chỉ, SĐT, tên, ghi chú nội bộ,
 // tên nhân viên.
 // Ref: #/components/schemas/WebOrderView
 type WebOrderView struct {
 	ExternalRef   string              `json:"externalRef"`
 	Code          string              `json:"code"`
-	Status        OrderStatus         `json:"status"`
-	DisplayStatus OrderLabel          `json:"displayStatus"`
+	Status        WebOrderStatus      `json:"status"`
+	DisplayStatus WebOrderLabel       `json:"displayStatus"`
 	Shipment      OptWebOrderShipment `json:"shipment"`
 	Lines         []WebOrderLine      `json:"lines"`
 	Merchandise   Money               `json:"merchandise"`
@@ -69583,12 +70300,12 @@ func (s *WebOrderView) GetCode() string {
 }
 
 // GetStatus returns the value of Status.
-func (s *WebOrderView) GetStatus() OrderStatus {
+func (s *WebOrderView) GetStatus() WebOrderStatus {
 	return s.Status
 }
 
 // GetDisplayStatus returns the value of DisplayStatus.
-func (s *WebOrderView) GetDisplayStatus() OrderLabel {
+func (s *WebOrderView) GetDisplayStatus() WebOrderLabel {
 	return s.DisplayStatus
 }
 
@@ -69658,12 +70375,12 @@ func (s *WebOrderView) SetCode(val string) {
 }
 
 // SetStatus sets the value of Status.
-func (s *WebOrderView) SetStatus(val OrderStatus) {
+func (s *WebOrderView) SetStatus(val WebOrderStatus) {
 	s.Status = val
 }
 
 // SetDisplayStatus sets the value of DisplayStatus.
-func (s *WebOrderView) SetDisplayStatus(val OrderLabel) {
+func (s *WebOrderView) SetDisplayStatus(val WebOrderLabel) {
 	s.DisplayStatus = val
 }
 

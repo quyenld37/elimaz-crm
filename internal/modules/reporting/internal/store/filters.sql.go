@@ -83,7 +83,7 @@ WHERE ($1::boolean AND ts.active)
    OR ts.id IN (
        SELECT o.traffic_source_id FROM ord.orders_v o
        WHERE o.seller_id = $2 AND o.created_at >= now() - interval '366 days'
-         AND o.traffic_source_id IS NOT NULL
+         AND o.traffic_source_id IS NOT NULL AND o.deleted_at IS NULL
          AND ($1::boolean OR o.channel_account_id = ANY($3::uuid[])))
 ORDER BY ts.position, ts.name, ts.id
 `
@@ -130,6 +130,7 @@ WHERE u.status = 'active'
        SELECT x.id FROM ord.orders_v o
        CROSS JOIN LATERAL (VALUES (o.care_by), (o.created_by)) AS x(id)
        WHERE o.seller_id = $1 AND o.created_at >= now() - interval '366 days' AND x.id IS NOT NULL
+         AND o.deleted_at IS NULL
          AND ($2::boolean OR o.channel_account_id = ANY($3::uuid[])))
 ORDER BY u.display_name, u.id
 `

@@ -242,7 +242,7 @@ func (e *payEnv) cancel(id uuid.UUID) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err = e.w.Cancel(e.t.Context(), tx, e.seller, id, o.Version, order.CancelCustomerChangedMind, "",
+		_, err = e.w.Cancel(e.t.Context(), tx, e.seller, id, o.Version, "", order.CancelCustomerChangedMind, "",
 			e.orderActor(), time.Now().UTC())
 		return err //nolint:wrapcheck // test
 	}); err != nil {

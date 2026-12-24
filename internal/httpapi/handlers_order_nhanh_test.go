@@ -17,7 +17,7 @@ func TestOrderAPI_NhanhGroups(t *testing.T) {
 	e.grantCanceller()
 	v := e.variant(e.shop.Seller, 1000000, 50)
 	e.mustCreate("g1", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
-	e.mustCreate("g2", withFields(m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)), `"orderDiscount":500000`))
+	e.mustCreatePending("g2", withFields(m2Body("new", fullAddr, 0, m2Line(v, 2, 0)), `"orderDiscount":500000`))
 	oos := e.mustCreate("g3", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
 	cus := e.mustCreate("g4", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
 	mustOK(t, "hủy hết hàng", e.cancelOrder(orderCanceller, "h1", oos["id"], oos["version"], "out_of_stock", ""), http.StatusOK)

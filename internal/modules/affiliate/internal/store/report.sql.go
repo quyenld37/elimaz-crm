@@ -182,7 +182,7 @@ LEFT JOIN (
            count(*) FILTER (WHERE m.delivered) AS delivered, count(*) FILTER (WHERE v.status = 'delivered') AS kept,
            sum(m.commission) AS commission
     FROM affiliate.affiliate_attributions AS t
-    JOIN ord.orders_v AS v ON v.id = t.order_id
+    JOIN ord.orders_v AS v ON v.id = t.order_id AND v.deleted_at IS NULL
     LEFT JOIN LATERAL (
         SELECT sum(c.eligible_amount) FILTER (WHERE c.status IN ('pending', 'approved', 'paid')) AS delivered_amount,
                sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'estimated') AS estimated,
@@ -334,11 +334,12 @@ SELECT (count(*))::int                                                AS orders,
        (SELECT count(*) FROM ord.orders_v AS q
         WHERE q.created_at >= $1::timestamptz AND q.created_at < $2::timestamptz AND q.status = 'delivered')::int AS shop_kept,
        (SELECT count(*) FROM ord.orders_v AS q
-        WHERE q.created_at >= $1::timestamptz AND q.created_at < $2::timestamptz)::int AS shop_orders,
+        WHERE q.created_at >= $1::timestamptz AND q.created_at < $2::timestamptz
+          AND q.deleted_at IS NULL)::int AS shop_orders,
        coalesce((SELECT sum(q.subtotal - q.discount_total) FROM ord.orders_v AS q
         WHERE q.created_at >= $1::timestamptz AND q.created_at < $2::timestamptz AND q.status = 'delivered'), 0)::bigint AS shop_delivered
 FROM affiliate.affiliate_attributions AS t
-JOIN ord.orders_v AS v ON v.id = t.order_id
+JOIN ord.orders_v AS v ON v.id = t.order_id AND v.deleted_at IS NULL
 WHERE t.review_status <> 'rejected' AND t.attributed_at >= $1::timestamptz AND t.attributed_at < $2::timestamptz
 `
 

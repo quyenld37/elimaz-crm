@@ -9,7 +9,7 @@ WHERE (@all_pages::boolean AND ts.active)
    OR ts.id IN (
        SELECT o.traffic_source_id FROM ord.orders_v o
        WHERE o.seller_id = @seller_id AND o.created_at >= now() - interval '366 days'
-         AND o.traffic_source_id IS NOT NULL
+         AND o.traffic_source_id IS NOT NULL AND o.deleted_at IS NULL
          AND (@all_pages::boolean OR o.channel_account_id = ANY(@page_ids::uuid[])))
 ORDER BY ts.position, ts.name, ts.id;
 
@@ -21,6 +21,7 @@ WHERE u.status = 'active'
        SELECT x.id FROM ord.orders_v o
        CROSS JOIN LATERAL (VALUES (o.care_by), (o.created_by)) AS x(id)
        WHERE o.seller_id = @seller_id AND o.created_at >= now() - interval '366 days' AND x.id IS NOT NULL
+         AND o.deleted_at IS NULL
          AND (@all_pages::boolean OR o.channel_account_id = ANY(@page_ids::uuid[])))
 ORDER BY u.display_name, u.id;
 

@@ -1130,6 +1130,18 @@ func (UnimplementedHandler) DeleteFlashSale(ctx context.Context, params DeleteFl
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteOrder implements deleteOrder operation.
+//
+// Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
+// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
+// mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
+// order_not_deletable. Sai version → 409 version_conflict.
+//
+// POST /api/v1/orders/{id}/delete
+func (UnimplementedHandler) DeleteOrder(ctx context.Context, req *SoftDeleteRequest, params DeleteOrderParams) (r DeleteOrderRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteProduct implements deleteProduct operation.
 //
 // Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
@@ -2558,6 +2570,15 @@ func (UnimplementedHandler) ListCustomers(ctx context.Context, params ListCustom
 //
 // GET /api/v1/deleted-customers
 func (UnimplementedHandler) ListDeletedCustomers(ctx context.Context) (r ListDeletedCustomersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDeletedOrders implements listDeletedOrders operation.
+//
+// Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước.
+//
+// GET /api/v1/deleted-orders
+func (UnimplementedHandler) ListDeletedOrders(ctx context.Context, params ListDeletedOrdersParams) (r ListDeletedOrdersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4767,9 +4788,10 @@ func (UnimplementedHandler) WebFlashBuy(ctx context.Context, req *WebFlashBuyReq
 // chiếu như webCreateOrder), ghi chú; suất đang giữ thành đã bán. phone phải là SĐT
 // của khách đã mua (SĐT khác, mã không có, không phải đơn flash → 404 not_found,
 // không lộ đơn có tồn tại). Quá hạn giữ → đơn bị hủy (suất trả lại
-// đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Lưu theo
-// khóa: 200, 422 hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa
-// chỉ, giao hàng, 503.
+// đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Đơn đã
+// bị shop xóa (đúng SĐT) → 200 với status deleted, grandTotal 0. Lưu theo khóa: 200, 422
+// hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa chỉ, giao hàng,
+// 503.
 //
 // POST /api/v1/web/flash-orders/{externalRef}/complete
 func (UnimplementedHandler) WebFlashComplete(ctx context.Context, req *WebFlashCompleteRequest, params WebFlashCompleteParams) (r WebFlashCompleteRes, _ error) {
@@ -4796,7 +4818,9 @@ func (UnimplementedHandler) WebFlashCurrent(ctx context.Context) (r WebFlashCurr
 // Chỉ đơn kênh web; đơn nhập tay, đơn của shop khác → 404 not_found. displayStatus là
 // nhãn gộp (OrderLabel) đã bỏ các nhãn chỉ nội bộ (nháp, chờ duyệt giảm, chờ
 // khách, hết hàng → new). deliveredAt, exchangeUntil, lines[].exchangeableQty cho nút "Yêu
-// cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn).
+// cầu đổi hàng" (exchangeableQty = 0 khi đơn chưa giao hay đã quá hạn). Đơn đã bị
+// shop xóa: 200 với status và displayStatus là deleted, chỉ còn externalRef, code, createdAt;
+// lines rỗng, các số tiền 0, không shipment.
 //
 // GET /api/v1/web/orders/{externalRef}
 func (UnimplementedHandler) WebGetOrder(ctx context.Context, params WebGetOrderParams) (r WebGetOrderRes, _ error) {
@@ -4918,8 +4942,9 @@ func (UnimplementedHandler) WebMarkCouponGiven(ctx context.Context, params WebMa
 // hiện hành. Trả đơn có (changedAt, id) > (since, afterId) — afterId bỏ trống là lấy
 // cả đơn đúng mốc since. hasMore = true thì gọi tiếp ngay với nextSince, nextAfterId;
 // hết thì lần sau gọi với nextSince lùi 30 s (đơn ghi chậm) — đơn có thể lặp
-// lại, website ghi đè theo externalRef. since sai định dạng, limit ngoài 1–500 → 400
-// bad_request.
+// lại, website ghi đè theo externalRef. Đơn bị shop xóa báo status và displayStatus là
+// deleted (không phải cancelled), không shipmentStatus. since sai định dạng, limit ngoài
+// 1–500 → 400 bad_request.
 //
 // GET /api/v1/web/orders/changes
 func (UnimplementedHandler) WebOrderChanges(ctx context.Context, params WebOrderChangesParams) (r WebOrderChangesRes, _ error) {

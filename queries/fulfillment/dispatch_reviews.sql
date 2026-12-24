@@ -26,7 +26,7 @@ SELECT r.order_id, o.code AS order_code, o.channel, o.cod_amount, o.version AS o
 FROM fulfillment.dispatch_reviews r
 JOIN ord.orders_v o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
 WHERE r.seller_id = @seller_id
-  AND o.status IN ('new', 'confirmed') AND o.current_shipment_id IS NULL
+  AND o.status IN ('new', 'confirmed') AND o.current_shipment_id IS NULL AND o.deleted_at IS NULL
   AND (sqlc.arg(all_warehouses)::bool OR r.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))
   AND (sqlc.narg(group_name)::text IS NULL OR sqlc.narg(group_name)::text = ANY (r.groups))
   AND (NOT sqlc.arg(stale_only)::bool OR o.version <> r.order_version)
@@ -47,5 +47,5 @@ SELECT count(*) AS total,
 FROM fulfillment.dispatch_reviews r
 JOIN ord.orders_v o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
 WHERE r.seller_id = @seller_id
-  AND o.status IN ('new', 'confirmed') AND o.current_shipment_id IS NULL
+  AND o.status IN ('new', 'confirmed') AND o.current_shipment_id IS NULL AND o.deleted_at IS NULL
   AND (sqlc.arg(all_warehouses)::bool OR r.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]));
