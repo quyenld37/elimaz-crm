@@ -41,9 +41,11 @@ import { failToast } from "./orderActions";
 import { returnErrors, returnNotice, returnableLines, type ReturnableLine } from "./returnRules";
 
 export function ReturnForm({ o, onClose }: { o: Order; onClose: () => void }) {
-  // Phiếu cũ của đơn: để biết mỗi món còn trả được bao nhiêu.
+  // Phiếu cũ của đơn: để biết mỗi món còn trả được bao nhiêu. Chốt lúc mở hộp: lưu xong đơn tải lại kèm phiếu vừa tạo,
+  // đọc thêm phiếu đó sẽ dựng lại phần thân và mất bước đang làm dở (ghi hoàn tiền).
+  const [returns] = useState(o.returns ?? []);
   const old = useQueries({
-    queries: (o.returns ?? []).map((r) => ({
+    queries: returns.map((r) => ({
       queryKey: queryKey(ORDER_TOPIC, "return", r.id),
       meta: entityMeta(o.id),
       queryFn: () => unwrap(getReturn({ path: { returnId: r.id } })),

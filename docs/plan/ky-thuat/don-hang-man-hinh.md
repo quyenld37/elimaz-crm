@@ -291,11 +291,11 @@ export function journeySteps(events: readonly ShipmentEvent[]): JourneyStep[];
 
 ## Kết thúc: gói bằng chứng cho chủ shop
 
-- [ ] Chạy lại kiểm chung cho cả nhánh, ghi số ca qua và hỏng.
-- [ ] Đi lại ba đường của việc 8 trong `don-hang.md`, thêm: xóa đơn, copy đơn, hủy kiểu Hết hàng, trả hàng đơn Đang chuyển, xem hành trình.
-- [ ] Chụp ở 1512 và 375 vào `docs/plan/bang-chung/don-hang/` (`<việc>-<trạng thái>-<rộng>.png`): menu mở Đơn hàng và Kênh bán; menu trạng thái của đơn Mới, Đang chuyển, đã hủy còn mã vận đơn; hộp Hủy đơn; hộp Xóa; Lịch sử sửa xóa (có dòng, trống); form trả hàng (đơn chưa giao xong); danh sách có đơn trả; Lịch trình; popup hành trình (nhiều chặng, 0 chặng).
-- [ ] `docs/plan/bang-chung/don-hang/README.md`: mỗi ảnh một dòng "việc nào, đã kiểm gì"; mục **Chưa kiểm**: in ra giấy, gửi SPX thật, mọi thứ chạy với máy chủ thật.
-- [ ] Đánh dấu `[x]` các việc 7 bổ sung, 10, 11 ở `docs/plan/don-hang.md`; việc 1 ở `giao-hang.md`; thêm dòng nhật ký vào `docs/plan/trang-thai.md`. Commit "Đơn hàng: gói bằng chứng phần màn hình còn lại".
+- [x] Chạy lại kiểm chung cho cả nhánh, ghi số ca qua và hỏng.
+- [x] Đi lại ba đường của việc 8 trong `don-hang.md`, thêm: xóa đơn, copy đơn, hủy kiểu Hết hàng, trả hàng đơn Đang chuyển, xem hành trình.
+- [x] Chụp ở 1512 và 375 vào `docs/plan/bang-chung/don-hang/` (`<việc>-<trạng thái>-<rộng>.png`): menu mở Đơn hàng và Kênh bán; menu trạng thái của đơn Mới, Đang chuyển, đã hủy còn mã vận đơn; hộp Hủy đơn; hộp Xóa; Lịch sử sửa xóa (có dòng, trống); form trả hàng (đơn chưa giao xong); danh sách có đơn trả; Lịch trình; popup hành trình (nhiều chặng, 0 chặng).
+- [x] `docs/plan/bang-chung/don-hang/README.md`: mỗi ảnh một dòng "việc nào, đã kiểm gì"; mục **Chưa kiểm**: in ra giấy, gửi SPX thật, mọi thứ chạy với máy chủ thật.
+- [x] Đánh dấu `[x]` các việc 7 bổ sung, 10, 11 ở `docs/plan/don-hang.md`; việc 1 ở `giao-hang.md`; thêm dòng nhật ký vào `docs/plan/trang-thai.md`. Commit "Đơn hàng: gói bằng chứng phần màn hình còn lại".
 - [ ] Gửi chủ shop chốt. Trong lúc chờ: làn A sang dựng màn giả của Sản phẩm (không chờ). Chưa chốt thì chưa nối API của Đơn hàng.
 
 ## Ngoài plan này

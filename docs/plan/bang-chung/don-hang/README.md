@@ -1,0 +1,91 @@
+# Đơn hàng: bằng chứng phần màn hình còn lại (24/12/2026)
+
+Chụp và đi thử trên **màn giả** (`npm run dev:gia`), khách và SĐT bịa. Ảnh chụp bằng trình duyệt tự động ở 1512×900 và
+375×812. Mỗi ảnh có hai bản: `…-1512.png` và `…-375.png`. **Chủ shop chưa chốt.**
+
+## Kết quả kiểm
+
+- `npx tsc --noEmit -p .`: không lỗi.
+- `npx eslint .`: không lỗi.
+- `npx vitest run src qa`: 884 ca qua, 0 hỏng (91 tệp).
+
+## Đã sửa khi đi thử
+
+| Sửa | Trước đó |
+|---|---|
+| Phiếu trả: ghi hoàn tiền lỗi thì còn nút **Ghi lại hoàn tiền** (test `ReturnForm.test.tsx`) | Hộp tự dựng lại, mất nút, không còn chỗ ghi khoản hoàn |
+| Xóa đơn vừa bị người khác sửa: đọc lại đơn, bấm lại thì xóa được | Báo "Đã tải bản mới" nhưng không tải |
+| Món hết hàng thêm được vào đơn và lưu được (bán âm, chủ shop 23/12) | Mờ trong ô tìm; lưu thì báo "Đã hết hàng" |
+| Lịch trình và hành trình ghi "Đã hoàn", đúng tên Nhanh | "Đã hoàn về kho" |
+
+**Bán âm mới có ở màn.** Máy chủ thật vẫn từ chối bán quá tồn (`don-hang.md` việc 9). Phần đó phải xong trước khi nối
+API, không thì bấm Lưu đơn hết hàng sẽ báo "Không đủ hàng".
+
+## Ảnh
+
+| Ảnh (`-1512`, `-375`) | Việc | Đã kiểm gì |
+|---|---|---|
+| `11-menu-don-hang` | 11 | Menu Đơn hàng: Danh sách đơn, Trả hàng, Lịch sử sửa xóa bấm được; 8 mục còn lại có khóa. Không còn mục Giao hàng |
+| `11-menu-kenh-ban` | 11 | Kênh bán mở ra hai nhóm Cửa hàng, Sàn TMĐT, khóa hết |
+| `2-menu-don-moi` | 2 | Menu đơn Mới: có Xóa, Tạo phiếu trả hàng, Copy đơn hàng |
+| `2-menu-don-dang-chuyen` | 2 | Đơn Đang chuyển: không có Xóa; có Báo hãng hủy, Tạo phiếu trả hàng |
+| `2-menu-don-huy-con-ma-van-don` | 2 | Đơn HVC hủy còn mã vận đơn: không có Xóa, Sửa, Xác nhận |
+| `3-mon-het-hang` | 3 | Món tồn 0 đã nằm trong đơn, số tồn màu đỏ, nút Lưu bấm được |
+| `7a-hop-huy-don` | 7a | Kiểu hủy (Khách hủy, Hết hàng), lý do theo danh sách Nhanh; chưa chọn lý do thì nút Hủy đơn mờ |
+| `7d-form-tra-don-chua-giao-xong` | 7d | Đơn Đang chuyển vẫn mở được phiếu trả; có dòng "Đơn gốc chưa giao xong" |
+| `7d-danh-sach-co-don-tra` | 7d | Đơn trả DT nằm đầu danh sách: tiền thu âm, "Từ đơn hàng …" |
+| `7d-hoan-tien-loi` | 7d | Phiếu đã lưu, ghi hoàn tiền lỗi: còn nút Ghi lại hoàn tiền |
+| `7e-hop-xoa` | 7e | Hộp "Bạn có chắc chắn muốn xóa?", không hỏi lý do |
+| `7e-lich-su-trong` | 7e | Chưa xóa đơn nào |
+| `7e-lich-su-co-dong` | 7e | Hai đơn vừa xóa (Mới, Khách hủy), mới nhất ở trên |
+| `10-lich-trinh` | 10 | Mốc nối bằng đường kẻ, mới nhất ở trên, có link "Xem hành trình đơn" |
+| `10-hanh-trinh-nhieu-chang` | 10 | Đơn Đã hoàn: 5 chặng, SĐT che giữa |
+| `10-hanh-trinh-0-chang` | 10 | "Hãng chưa cập nhật hành trình" |
+
+## Đường đã đi thử, cả 1512 và 375
+
+1. Thêm đơn 2 món → gửi SPX → hãng lấy hàng → Đang chuyển → Thành công → trả 1 món, phiếu trả Thành công. In nhãn:
+   kiểm nội dung bản in ở 1512 (gọi lệnh in, không ra giấy).
+2. Thêm đơn → sửa địa chỉ → hủy → mở lại → gửi SPX. Lịch trình ghi đủ từng bước.
+3. Đơn Thất bại → Đang hoàn → Xác nhận hoàn → Nhận hàng hoàn → Đã hoàn.
+
+Thêm: xóa đơn Mới và đơn Khách hủy (bấm đúp: một dòng lịch sử); Copy đơn; hủy kiểu Hết hàng; trả hàng đơn Đang
+chuyển; báo hãng hủy (1 đơn, ở 375); hành trình đơn chưa gửi, Đang chuyển, Đã hoàn, Chờ thu gom; lọc theo mã vận đơn
+(1 đơn) và theo sản phẩm (33/33).
+
+## Ca lỗi
+
+Cột "Bề rộng" ghi nơi đã bấm thử. Lỗi mạng và lỗi máy chủ được giả bằng cách chặn yêu cầu trong trình duyệt.
+
+| Ca | Kết quả | Bề rộng |
+|---|---|---|
+| Mất mạng lúc Xóa: nút khóa khi đang ghi | Đúng | 1512, 375 |
+| Mất mạng lúc Xóa, hủy đơn, lưu phiếu trả, lưu đơn copy | Gửi lại cùng khóa, bấm lại thì xong, không mất chữ đã gõ | 1512 |
+| Máy chủ đã xóa nhưng mất câu trả lời | Một dòng lịch sử (phần máy chủ nhớ khóa là giả) | 1512 |
+| Xóa bị từ chối (422), thiếu quyền (403), lỗi máy chủ (500) | Đúng câu báo | 1512 |
+| Xóa gặp xung đột phiên bản | Đọc lại đơn, bấm lại thì xóa | 1512, 375 |
+| Người không có quyền xóa | Không thấy mục Xóa | 1512 |
+| Hủy đơn gặp xung đột phiên bản | Đọc lại đơn | 1512 |
+| Tải lỗi ở Lịch sử sửa xóa, hành trình | Có Thử lại | 1512 |
+| Hành trình hai trang; đơn không còn | Đủ hai trang; "Không tìm thấy đơn" | 1512 |
+| Hãng từ chối hủy | Đơn về Đang chuyển; khi chờ thì khóa Sửa, Hủy, Xóa | 1512 |
+| Trả quá số, phí lớn hơn tiền hàng | Chặn lưu | 1512 |
+| Tạo phiếu trả rồi ghi hoàn tiền lỗi | Còn nút ghi lại, chỉ một phiếu | 1512, 375 |
+| Nhận hàng trả rồi ghi hoàn tiền lỗi | Còn nút ghi lại | 1512 |
+
+## Chưa kiểm
+
+- In ra giấy. Lấy điện thoại quét thử mã vạch **in trên phiếu gửi** (không phải màn đóng gói bằng quét mã, màn đó còn
+  khóa).
+- Gửi SPX thật.
+- Mọi thứ chạy với máy chủ thật.
+- Hành trình của đơn gửi lại hãng lần hai: trên màn giả không đi tới được. Mới kiểm là popup chỉ đọc chặng của vận đơn
+  hiện tại.
+
+## Ghi lại cho bước nối API
+
+- Máy chủ phải cho bán âm ở đơn nhân viên lên (việc 9) trước khi nối.
+- Mở lại đơn thiếu hàng: plan yêu cầu ghi món nào thiếu bao nhiêu; màn chưa có, làm cùng việc 9.
+- Đơn chưa rõ hãng đã nhận: chi tiết ghi "Chưa rõ hãng đã nhận", danh sách ghi "Đang gửi hãng" vì dữ liệu danh sách
+  không có `createState`. API danh sách cần trả thêm trường này.
+- Xóa đơn đang mở bằng đường link: màn đọc lại đơn vừa xóa, máy chủ trả 404 (chỉ thấy trong console trình duyệt).
