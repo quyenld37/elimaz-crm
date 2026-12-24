@@ -1,7 +1,7 @@
 // Phiếu xuất nhập kho giả cho hồ sơ "thuong" của dev:gia. Tồn nằm ở sản phẩm của fakeSanPhamList; mọi phiếu ghi trong
 // phiên đi qua `ghiPhieu` để cộng trừ đúng số đó. 120 phiếu sẵn là lịch sử, đã nằm trong tồn rồi nên không cộng lại.
 // Danh sách phiếu và tab Sản phẩm xuất nhập kho (move-lines) cùng đọc PHIEU.
-// Thử: POST /api/v1/gia/san-pham {"che": "tai-phieu" | "loi-phieu" | "rong-phieu" | "tai-xnk" | "loi-xnk"};
+// Thử: POST /api/v1/gia/san-pham {"che": "tai-phieu" | "loi-phieu" | "rong-phieu" | "tai-xem" | "loi-xem" | "tai-xnk" | "loi-xnk"};
 // {"gia": false} thiếu quyền giá; {"ghi": false} thiếu quyền ghi sổ; {"lap": false} thiếu quyền lập phiếu; gửi {} là về
 // như đầu (rồi tải lại trang).
 import { donGia } from "./fakeDon.ts";
@@ -186,6 +186,29 @@ function rowOf(p: Phieu): Obj {
   };
 }
 
+function detailOf(p: Phieu): Obj {
+  return {
+    ...rowOf(p),
+    version: p.version,
+    lines: p.lines.flatMap((l) => {
+      const found = find(l.variantId);
+      if (found === undefined) return [];
+      const unitPrice = priceOf(p, l);
+      return {
+        variantId: l.variantId,
+        productId: found.p.id,
+        sku: found.v.sku,
+        productName: found.p.name,
+        color: found.v.color,
+        size: found.v.size,
+        quantity: l.quantity,
+        ...(unitPrice === undefined ? {} : { unitPrice, total: unitPrice * l.quantity }),
+        ...(found.p.photo === undefined || found.p.photo === "" ? {} : { image: found.p.photo }),
+      };
+    }),
+  };
+}
+
 function lineRows(p: Phieu): Obj[] {
   return p.lines.flatMap((l, n) => {
     const found = find(l.variantId);
@@ -242,9 +265,19 @@ function paged(q: URLSearchParams, all: readonly Obj[]): Obj {
   return { total: all.length, ...(end < all.length ? { nextCursor: String(end) } : {}), items: all.slice(from, end) };
 }
 
-/** Trả lời giả cho danh sách phiếu và dòng xuất nhập; undefined: đường khác. */
+/** Trả lời giả cho danh sách phiếu, một phiếu và dòng xuất nhập; undefined: đường khác. */
 export function khoGia(method: string, url: URL): { status: number; body: unknown; hang?: true } | undefined {
   const call = `${method} ${url.pathname.replace("/api/v1", "")}`;
+  const one = /^GET \/inventory\/moves\/([^/]+)$/u.exec(call)?.[1];
+  if (one !== undefined) {
+    if (view.che === "tai-xem") return { status: 0, body: null, hang: true };
+    if (view.che === "loi-xem") return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
+    if (view.kho === false) return { status: 403, body: { error: "forbidden", request_id: "qa-7f3a2c" } };
+    const p = PHIEU.find((x) => x.key === decodeURIComponent(one));
+    return p === undefined
+      ? { status: 404, body: { error: "not_found", request_id: "qa-7f3a2c" } }
+      : { status: 200, body: detailOf(p) };
+  }
   const lines = call === "GET /inventory/move-lines";
   if (!lines && call !== "GET /inventory/moves") return undefined;
   const q = url.searchParams;

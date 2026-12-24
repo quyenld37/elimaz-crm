@@ -48,6 +48,7 @@ import {
 import { subscribeMedia } from "../../shared/media";
 import { MOVE_SOURCE_TEXT, type MoveSource } from "../../shared/moveLine";
 import { DocForm, type DocHead } from "./DocForm";
+import { MoveDetail } from "./MoveDetail";
 import { LATER_COLUMNS, MOVE_COLUMNS, MOVE_COLUMNS_KEY, NARROW_HIDDEN, TIGHT_HIDDEN } from "./moveColumns";
 import { DesktopTable, PhoneCard, type RowProps } from "./MoveTable";
 import { listStockMoves, type MoveQuery } from "./pendingApi";
@@ -100,6 +101,8 @@ function useFilters() {
     source: SOURCES.find((s) => s === sp.get("kieu")),
     range: RANGES.find((r) => r === sp.get("ky")) ?? DEFAULT_RANGE,
     size: SIZES.find((s) => s === sp.get("dong")) ?? "50",
+    /** Phiếu đang xem. */
+    viewing: sp.get("xem") ?? "",
     /** Đang lập phiếu nhập hay xuất. */
     adding: DIRECTIONS.find((d) => d.id === sp.get("moi"))?.value,
   };
@@ -162,7 +165,6 @@ export function MoveList() {
   const row: RowProps = {
     canOrder: can("order.read"),
     canPost,
-    // Việc 4 dựng popup xem phiếu theo ?xem=.
     onOpen: (key) => {
       f.set({ xem: key });
     },
@@ -312,6 +314,15 @@ export function MoveList() {
           </>
         )}
       </Card>
+      {f.viewing !== "" && (
+        <MoveDetail
+          key={f.viewing}
+          moveKey={f.viewing}
+          onClose={() => {
+            f.set({ xem: "" });
+          }}
+        />
+      )}
       {loaded && canAdd && f.adding !== undefined && (
         <DocForm
           key={`${f.adding}-${String(doc.round)}`}

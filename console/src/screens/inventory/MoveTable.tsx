@@ -33,7 +33,7 @@ function opens(e: MouseEvent<HTMLElement>): boolean {
 const orderHref = (orderId: string) => `/don?ky=all&don=${encodeURIComponent(orderId)}`;
 
 /** Nhập, xuất phân biệt bằng chữ và mũi tên; số kèm dấu ở cột SL. */
-function Direction({ row }: { row: MoveRow }) {
+export function Direction({ row }: { row: MoveRow }) {
   const Arrow = row.direction === "in" ? ArrowDownToLine : ArrowUpFromLine;
   return (
     <span
@@ -48,7 +48,7 @@ function Direction({ row }: { row: MoveRow }) {
   );
 }
 
-function Units({ row }: { row: MoveRow }) {
+export function Units({ row }: { row: MoveRow }) {
   return (
     <span
       className={cn("font-semibold tabular-nums", row.direction === "in" ? "text-st-green-fg" : "text-destructive")}
@@ -62,7 +62,7 @@ function Units({ row }: { row: MoveRow }) {
 const Total = ({ row }: { row: MoveRow }) =>
   row.total === undefined ? <span className="text-foreground-mid">—</span> : <Money value={row.total} />;
 
-function OrderLink({ row, canOrder }: { row: MoveRow; canOrder: boolean }) {
+export function OrderLink({ row, canOrder }: { row: MoveRow; canOrder: boolean }) {
   if (row.orderCode === undefined) return null;
   const text = `Đơn ${row.orderCode}`;
   if (!canOrder || row.orderId === undefined) return <div className="text-xs tabular-nums">{text}</div>;
