@@ -7,9 +7,9 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 3/5 | ⬜ |
-| Kho hàng | 0/9 | ⬜ | 0/6 | ⬜ |
+| Kho hàng | 0/9 | ⬜ | 1/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 0/3 | ⬜ |
-| **Cả ba** | **1/24** | **0/3** | **1/14** | **0/3** |
+| **Cả ba** | **8/24** | **0/3** | **4/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -52,7 +52,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-3 | Danh sách gộp mọi phiếu | Opus | ⬜ Chưa | | |
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ⬜ Chưa | | |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ⬜ Chưa | | |
-| KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | 🔄 Đang làm | 25/12 | Pull request 24: reviewer ĐẠT, chờ CI |
+| KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |
 
 ## Khách hàng
