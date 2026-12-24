@@ -58,6 +58,9 @@ Chủ shop duyệt, không đọc code.
 
 ## Commit, gộp nhánh, đưa lên
 
+- Bắt đầu task nào cũng lấy mã mới nhất trước (chủ shop 25/12/2026): `git fetch origin`, rồi tách nhánh từ
+  `origin/main`, không từ `main` ở máy: `git worktree add --no-track -b <nhánh> .worktrees/<tên> origin/main`. Thư mục
+  chính đang ở `main` thì chạy thêm `git pull --ff-only` ở đó; lệnh báo lỗi thì dừng, hỏi chủ shop.
 - Commit: `git add <tệp>` (không `-A`), không `--no-verify`. Commit không chờ test, không chờ review; vùng rủi ro
   qua `reviewer` một lần trước khi mở pull request.
 - Một việc một pull request, không xếp chồng nhiều nhánh (chủ shop 24/12/2026). Agent tự commit, push, mở pull
