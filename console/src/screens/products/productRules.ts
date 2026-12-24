@@ -127,3 +127,11 @@ export function turnPage(cursors: readonly string[], to: number, next: string | 
   if (to > page && next !== undefined) return [...cursors, next];
   return [...cursors];
 }
+
+/** Số còn tồn để hỏi lại khi xóa. Có dòng không có số (thiếu quyền kho) thì không biết, không tính là 0. */
+export function stockLeft(variants: readonly { stock?: VariantStock }[]): number | undefined {
+  return variants.some((v) => v.stock === undefined) ? undefined : sumStock(variants).onHand;
+}
+
+/** Trong "Đã xóa": còn khôi phục được tới đúng `restoreUntil`. */
+export const restoreExpired = (restoreUntil: string, now = Date.now()) => Date.parse(restoreUntil) <= now;

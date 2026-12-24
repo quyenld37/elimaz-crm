@@ -3,6 +3,10 @@
 // Thử thiếu quyền, đang tải, lỗi: POST /api/v1/gia/san-pham {"kho": false, "gia": false, "che": "tai" | "loi"}; gửi {} là
 // về như đầu (rồi tải lại trang). Popup chi tiết: "che": "tai-chi-tiet" | "loi-chi-tiet" (sản phẩm), "tai-xnk" | "loi-xnk";
 // "sua": false là chỉ xem; "motKho": true là shop một kho. 404: mở ?xem=<id không có>.
+// Xóa, Đã xóa: "che": "tai-xoa" | "loi-xoa" | "rong-xoa" (tab Đã xóa); {"loi": "xoa" | "khoi-phuc"} là mất kết nối khi ghi;
+// POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"} rồi xóa hay khôi phục thì báo 409, thêm "xoa": true là người
+// khác vừa xóa (hay vừa khôi phục) sản phẩm đó. Còn tồn: EA27.001; tồn 0: EA27.005; không ảnh: EA27.004; tên dài: EA27.003.
+// Đã xóa có 55 dòng: EA27.101 tên dài, EA27.102 không ảnh, EA27.155 quá 30 ngày (trang 2).
 import { listFake, subtree } from "./fakeDanhMuc.ts";
 
 type Obj = Record<string, unknown>;
@@ -192,6 +196,52 @@ function product(n: number): Product {
 }
 export const PRODUCTS = Array.from({ length: 65 }, (_, n) => product(n));
 
+const DAY = 86_400_000;
+export interface Deleted {
+  p: Product;
+  deletedAt: number;
+}
+/** "Đã xóa": mới xóa trước. Dòng cuối quá 30 ngày (màn mở lâu; máy chủ thật không còn trả dòng đó). */
+export const DELETED: Deleted[] = Array.from({ length: 55 }, (_, i) => {
+  const p = product(100 + i);
+  if (i === 0) p.name = NAME_120;
+  if (i === 1) delete p.photo;
+  return { p, deletedAt: Date.now() - (i === 54 ? 31 * DAY : i * (DAY / 2) + 60_000) };
+});
+
+/** Chuyển sản phẩm vào "Đã xóa"; version tăng. */
+export function trash(p: Product): Deleted {
+  PRODUCTS.splice(PRODUCTS.indexOf(p), 1);
+  p.version = (p.version ?? 1) + 1;
+  const d = { p, deletedAt: Date.now() };
+  DELETED.unshift(d);
+  return d;
+}
+
+export function untrash(d: Deleted): Product {
+  DELETED.splice(DELETED.indexOf(d), 1);
+  d.p.version = (d.p.version ?? 1) + 1;
+  d.p.updatedAt = new Date().toISOString();
+  PRODUCTS.unshift(d.p);
+  return d.p;
+}
+
+export const restoreExpiredFake = (d: Deleted) => Date.now() - d.deletedAt >= 30 * DAY;
+
+export function deletedItem({ p, deletedAt }: Deleted): Obj {
+  return {
+    id: p.id,
+    code: p.code,
+    name: p.name,
+    version: p.version ?? 1,
+    deletedAt: new Date(deletedAt).toISOString(),
+    restoreUntil: new Date(deletedAt + 30 * DAY).toISOString(),
+    ...(p.photo === undefined || p.photo === ""
+      ? {}
+      : { cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] } }),
+  };
+}
+
 const fold = (s: string) =>
   s
     .normalize("NFD")
@@ -373,6 +423,10 @@ export function sanPhamGia(method: string, url: URL, body: Obj): Reply | undefin
       if (view.che === "tai") return { status: 0, body: null, hang: true };
       if (view.che === "loi") return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
       return ok(page(url.searchParams));
+    case "GET /catalog/deleted-products":
+      if (view.che === "tai-xoa") return { status: 0, body: null, hang: true };
+      if (view.che === "loi-xoa") return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
+      return ok(view.che === "rong-xoa" ? [] : DELETED.map(deletedItem));
     case "GET /catalog/categories":
       if (view.che === "tai-dm") return { status: 0, body: null, hang: true };
       if (view.che === "loi-dm") return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };

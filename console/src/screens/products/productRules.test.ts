@@ -11,6 +11,8 @@ import {
   sumStock,
   warehouseOptions,
   turnPage,
+  restoreExpired,
+  stockLeft,
 } from "./productRules";
 import { formatMoney } from "../../shared/khung";
 
@@ -167,5 +169,22 @@ describe("turnPage", () => {
     expect(turnPage([""], 1, "c2")).toEqual(["", "c2"]);
     expect(turnPage(["", "c2", "c3"], 0, "c4")).toEqual([""]);
     expect(turnPage(["", "c2"], 2, undefined)).toEqual(["", "c2"]);
+  });
+});
+
+describe("xóa sản phẩm", () => {
+  const stock = (onHand: number) => ({ onHand, inTransit: 0, onShelf: onHand, held: 0, damaged: 0, available: onHand });
+
+  it("số còn tồn: cộng mọi dòng; thiếu quyền kho thì không biết, không phải 0", () => {
+    expect(stockLeft([{ stock: stock(3) }, { stock: stock(4) }])).toBe(7);
+    expect(stockLeft([{ stock: stock(0) }])).toBe(0);
+    expect(stockLeft([{}, {}])).toBeUndefined();
+    expect(stockLeft([{ stock: stock(3) }, {}])).toBeUndefined();
+  });
+
+  it("hết hạn khôi phục đúng từ mốc restoreUntil", () => {
+    const until = "2026-12-24T03:00:00Z";
+    expect(restoreExpired(until, Date.parse(until) - 1)).toBe(false);
+    expect(restoreExpired(until, Date.parse(until))).toBe(true);
   });
 });

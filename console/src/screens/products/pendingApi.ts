@@ -7,7 +7,9 @@ import type {
   AttributeValue,
   CreateAttributeRequest,
   CreateProductRequest,
+  DeletedItem,
   Product,
+  ProductCover,
   ProductListItem,
   UpdateProductRequest,
   VariantStatus,
@@ -63,6 +65,13 @@ export const listProductRows = (q: ProductQuery) =>
       query: { include: "variants", ...q },
     }),
   );
+
+// Tab Đã xóa: hợp đồng chưa có ảnh bìa (việc 6 bổ sung; chưa có thì hiện ô không ảnh). Máy chủ trả cả danh sách, tối đa
+// DELETED_MAX dòng xóa trong 30 ngày, không có `nextCursor`: màn tự chia trang.
+export type DeletedRow = DeletedItem & { cover?: ProductCover };
+export const DELETED_MAX = 200;
+export const listDeletedRows = () =>
+  unwrap(client.get<{ 200: DeletedRow[] }>({ url: "/api/v1/catalog/deleted-products" }));
 
 // Form thêm, sửa: máy chủ chưa nhận trạng thái "Hết hàng".
 export type EditProduct = Omit<Product, "status"> & { status: SaleStatus };

@@ -39,7 +39,13 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
-import { listProductRows, type ProductQuery, type ProductSort, type SaleStatus } from "./pendingApi";
+import {
+  listProductRows,
+  type ProductQuery,
+  type ProductRowApi,
+  type ProductSort,
+  type SaleStatus,
+} from "./pendingApi";
 import {
   COST_COLUMNS,
   LATER_COLUMNS,
@@ -52,6 +58,8 @@ import {
 } from "./productColumns";
 import { useCategories } from "./categoryQuery";
 import { MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
+import { DeleteProduct } from "./DeleteProduct";
+import { DeletedProducts } from "./DeletedProducts";
 import { ProductDetail } from "./ProductDetail";
 import { ProductForm } from "./ProductForm";
 import { DesktopTable, PhoneCard, type RowProps, type SortState } from "./ProductTable";
@@ -105,6 +113,8 @@ function useFilters() {
     stock: (["in_stock", "available"] as const).find((s) => s === sp.get("ton")),
     status: STATUS_OPTIONS.find((s) => s.id === sp.get("tt") && s.locked !== true)?.id ?? "",
     sorted,
+    /** Tab Đã xóa đang mở. */
+    deleted: sp.get("muc") === "da-xoa",
     /** Form đang mở: thêm mới hay sửa một sản phẩm. */
     adding: sp.get("moi") === "1",
     editing: sp.get("sua") ?? "",
@@ -177,7 +187,7 @@ export function ProductList() {
   const query: ProductQuery = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
     queryKey: queryKey(TOPICS.product, "rows", query),
-    enabled: loaded,
+    enabled: loaded && !f.deleted,
     placeholderData: keepPreviousData,
     queryFn: () => listProductRows(query),
   });
@@ -203,12 +213,20 @@ export function ProductList() {
     f.set({ moi: "", sua: "", khoi: "" });
   };
 
+  const [deleting, setDeleting] = useState<ProductRowApi | null>(null);
+  const onDeleted = () => {
+    setDeleting(null);
+    // Xóa dòng cuối của một trang sau: lùi một trang, không đứng ở trang trống.
+    setAt({ key: filterKey, cursors: rows.length === 1 ? cursors.slice(0, -1) : cursors, picked: new Set() });
+  };
+
   const row: RowProps = {
     canManage: can("catalog.manage"),
     canStock,
     onEdit: (id) => {
       f.set({ sua: id });
     },
+    onDelete: setDeleting,
     onOpen: (id) => {
       f.set({ xem: id, tab: "", con: "" });
     },
@@ -306,8 +324,24 @@ export function ProductList() {
           }}
         />
       )}
+      {deleting !== null && (
+        <DeleteProduct
+          key={deleting.id}
+          row={deleting}
+          canStock={canStock}
+          onDeleted={onDeleted}
+          onClose={() => {
+            setDeleting(null);
+          }}
+        />
+      )}
       <Card className="min-h-0 flex-1 gap-0 py-0">
-        <Tabs value="list">
+        <Tabs
+          value={f.deleted ? "deleted" : "list"}
+          onValueChange={(v) => {
+            f.set({ muc: v === "deleted" ? "da-xoa" : "" });
+          }}
+        >
           <div className="no-scrollbar shrink-0 overflow-x-auto border-b">
             <TabsList
               variant="line"
@@ -320,104 +354,122 @@ export function ProductList() {
               >
                 Sản phẩm
               </TabsTrigger>
+              <TabsTrigger
+                value="deleted"
+                className="flex-none px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
+              >
+                Đã xóa
+              </TabsTrigger>
               <TabsTrigger value="log" disabled className="flex-none gap-1.5 px-3">
                 Lịch sử sửa xóa <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
               </TabsTrigger>
             </TabsList>
           </div>
         </Tabs>
-        <Toolbar
-          f={f}
-          phone={phone}
-          canStock={canStock}
-          code={code}
-          onCode={setCode}
-          text={text}
-          onText={setText}
-          categories={cats}
-          warehouses={stores}
-          menu={<ColumnMenu c={columns} later={LATER_COLUMNS} />}
-        />
-        {chips.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 pb-3">
-            {chips.map((c) => (
-              <Button
-                key={c.key}
-                variant="secondary"
-                size="sm"
-                className="max-w-full rounded-full pr-2 pl-3 text-xs"
-                aria-label={`Bỏ lọc ${c.text}`}
-                onClick={() => {
-                  f.set({ [c.key]: "" });
-                }}
-              >
-                <span className="truncate">{c.text}</span> <X />
-              </Button>
-            ))}
-            <Button variant="link" size="sm" className="text-xs" onClick={clear}>
-              Xóa lọc
-            </Button>
-          </div>
-        )}
-        <div
-          ref={scroller}
-          className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
-        >
-          {list.data === undefined && list.isError ? (
-            <ErrorBlock error={list.error} what="danh sách sản phẩm" onRetry={() => void list.refetch()} />
-          ) : list.data === undefined ? (
-            <Loading phone={phone} />
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              title="Không có sản phẩm nào"
-              text="Bỏ bớt bộ lọc hoặc đổi chữ tìm."
-              action={
-                <Button variant="outline" onClick={clear}>
-                  Xóa lọc
-                </Button>
-              }
-            />
-          ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y divide-input">
-                  {rows.map((r) => (
-                    <PhoneCard key={r.id} row={r} {...row} />
-                  ))}
-                </ul>
-              ) : (
-                <DesktopTable
-                  rows={rows}
-                  columns={columns}
-                  measure={columns.measure}
-                  sorted={sorted}
-                  onSort={(s: ProductSort) => {
-                    // Bấm lần lượt: tăng, giảm, thôi sắp xếp.
-                    const next = sorted?.sort !== s ? "asc" : sorted.dir === "asc" ? "desc" : "";
-                    f.set({ xep: next === "" ? "" : s, chieu: next === "desc" ? "desc" : "" });
-                  }}
-                  onPickAll={(on) => {
-                    setAt({ key: filterKey, cursors, picked: new Set(on ? rows.map((r) => r.id) : []) });
-                  }}
-                  {...row}
-                />
-              )}
-            </div>
-          )}
-        </div>
-        {rows.length > 0 && (
-          <Pager
-            from={cursors.length * size + 1}
-            to={cursors.length * size + rows.length}
-            total={list.isPlaceholderData ? undefined : list.data?.total}
+        {f.deleted ? (
+          <DeletedProducts
+            canManage={can("catalog.manage")}
             size={f.size}
             onSize={(v) => {
               f.set({ dong: v === "50" ? "" : v });
             }}
-            {...pageNav(cursors, nextCursor, (next) => {
-              setAt({ key: filterKey, cursors: next, picked: new Set() });
-            })}
           />
+        ) : (
+          <>
+            <Toolbar
+              f={f}
+              phone={phone}
+              canStock={canStock}
+              code={code}
+              onCode={setCode}
+              text={text}
+              onText={setText}
+              categories={cats}
+              warehouses={stores}
+              menu={<ColumnMenu c={columns} later={LATER_COLUMNS} />}
+            />
+            {chips.length > 0 && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 pb-3">
+                {chips.map((c) => (
+                  <Button
+                    key={c.key}
+                    variant="secondary"
+                    size="sm"
+                    className="max-w-full rounded-full pr-2 pl-3 text-xs"
+                    aria-label={`Bỏ lọc ${c.text}`}
+                    onClick={() => {
+                      f.set({ [c.key]: "" });
+                    }}
+                  >
+                    <span className="truncate">{c.text}</span> <X />
+                  </Button>
+                ))}
+                <Button variant="link" size="sm" className="text-xs" onClick={clear}>
+                  Xóa lọc
+                </Button>
+              </div>
+            )}
+            <div
+              ref={scroller}
+              className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
+            >
+              {list.data === undefined && list.isError ? (
+                <ErrorBlock error={list.error} what="danh sách sản phẩm" onRetry={() => void list.refetch()} />
+              ) : list.data === undefined ? (
+                <Loading phone={phone} />
+              ) : rows.length === 0 ? (
+                <EmptyBlock
+                  title="Không có sản phẩm nào"
+                  text="Bỏ bớt bộ lọc hoặc đổi chữ tìm."
+                  action={
+                    <Button variant="outline" onClick={clear}>
+                      Xóa lọc
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
+                  {phone ? (
+                    <ul className="divide-y divide-input">
+                      {rows.map((r) => (
+                        <PhoneCard key={r.id} row={r} {...row} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <DesktopTable
+                      rows={rows}
+                      columns={columns}
+                      measure={columns.measure}
+                      sorted={sorted}
+                      onSort={(s: ProductSort) => {
+                        // Bấm lần lượt: tăng, giảm, thôi sắp xếp.
+                        const next = sorted?.sort !== s ? "asc" : sorted.dir === "asc" ? "desc" : "";
+                        f.set({ xep: next === "" ? "" : s, chieu: next === "desc" ? "desc" : "" });
+                      }}
+                      onPickAll={(on) => {
+                        setAt({ key: filterKey, cursors, picked: new Set(on ? rows.map((r) => r.id) : []) });
+                      }}
+                      {...row}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+            {rows.length > 0 && (
+              <Pager
+                from={cursors.length * size + 1}
+                to={cursors.length * size + rows.length}
+                total={list.isPlaceholderData ? undefined : list.data?.total}
+                size={f.size}
+                onSize={(v) => {
+                  f.set({ dong: v === "50" ? "" : v });
+                }}
+                {...pageNav(cursors, nextCursor, (next) => {
+                  setAt({ key: filterKey, cursors: next, picked: new Set() });
+                })}
+              />
+            )}
+          </>
         )}
       </Card>
     </div>

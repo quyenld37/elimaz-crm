@@ -6,7 +6,20 @@
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
-import { PRODUCTS, WAREHOUSES, id, stockOf, view, type Product, type Variant } from "./fakeSanPhamList.ts";
+import {
+  DELETED,
+  PRODUCTS,
+  WAREHOUSES,
+  deletedItem,
+  id,
+  restoreExpiredFake,
+  stockOf,
+  trash,
+  untrash,
+  view,
+  type Product,
+  type Variant,
+} from "./fakeSanPhamList.ts";
 
 type Obj = Record<string, unknown>;
 export interface FormReply {
@@ -146,6 +159,8 @@ function stepOf(method: string, path: string): string {
   if (path === "/catalog/products") return "tao";
   if (path.endsWith("/classification")) return "phan-loai";
   if (path.includes("/images")) return "anh";
+  if (path.startsWith("/catalog/products/") && path.endsWith("/delete")) return "xoa";
+  if (path.endsWith("/restore")) return "khoi-phuc";
   if (path.includes("/variants")) return "con";
   if (path === "/inventory/documents") return "phieu";
   if (path.endsWith("/lines")) return "dong";
@@ -204,10 +219,21 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     const owner = PRODUCTS.find((p) => p.variants.includes(v));
     return ok(owner === undefined ? {} : variantOf(owner, v));
   }
+  if ((m = /^\/catalog\/products\/([^/]+)\/restore$/u.exec(path)) !== null) {
+    const d = DELETED.find((x) => x.p.id === m?.[1]);
+    if (d === undefined) return err(404, "not_found");
+    if (restoreExpiredFake(d)) return err(410, "restore_expired");
+    if (Number(b.version) !== (d.p.version ?? 1)) return err(409, "version_conflict");
+    return ok(productOf(untrash(d)));
+  }
   if ((m = /^\/catalog\/products\/([^/]+)(\/.*)?$/u.exec(path)) !== null) {
     const p = PRODUCTS.find((x) => x.id === m?.[1]);
     const rest = m[2] ?? "";
     if (p === undefined) return err(404, "not_found");
+    if (rest === "/delete" && method === "POST") {
+      if (Number(b.version) !== (p.version ?? 1)) return err(409, "version_conflict");
+      return ok(deletedItem(trash(p)));
+    }
     if (rest === "" && method === "PATCH") {
       const bad = bump(p, b.version);
       if (bad !== undefined) return bad;
@@ -322,8 +348,12 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
   }
   if (path === "/gia/san-pham/nhat-ky") return ok(log);
   if (path === "/gia/san-pham/nguoi-khac") {
-    const p = PRODUCTS.find((x) => x.code === body.code);
-    if (p !== undefined) p.version = (p.version ?? 1) + 1;
+    const d = DELETED.find((x) => x.p.code === body.code);
+    const p = PRODUCTS.find((x) => x.code === body.code) ?? d?.p;
+    if (body.xoa === true && p !== undefined) {
+      if (d === undefined) trash(p);
+      else untrash(d);
+    } else if (p !== undefined) p.version = (p.version ?? 1) + 1;
     const c = CATEGORIES.find((x) => x.slug === body.code);
     if (c !== undefined) c.version++;
     touchAttribute(body.code);

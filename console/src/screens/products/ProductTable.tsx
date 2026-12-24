@@ -50,6 +50,8 @@ export interface RowProps {
   canManage: boolean;
   canStock: boolean;
   onEdit: (id: string) => void;
+  /** Hỏi lại rồi xóa. */
+  onDelete: (row: ProductRowApi) => void;
   /** Mở chi tiết: bấm một dòng. */
   onOpen: (id: string) => void;
   /** Bấm Mã (có quyền kho): mở tab XNK của cả sản phẩm (variantId ""), hay của đúng một màu, size. */
@@ -103,7 +105,16 @@ function RowMenu({ p, row }: { p: RowProps; row: ProductRowApi }) {
           </DropdownMenuItem>
         )}
         <LockedItem text="Xem trên website" />
-        {p.canManage && <LockedItem text="Xóa" />}
+        {p.canManage && (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              p.onDelete(row);
+            }}
+          >
+            Xóa
+          </DropdownMenuItem>
+        )}
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>
