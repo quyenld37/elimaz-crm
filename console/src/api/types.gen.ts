@@ -3191,6 +3191,40 @@ export type TimelinePage = {
     nextCursor?: string;
 };
 
+export type CustomerPurchaseType = 'sale' | 'return';
+
+export type CustomerPurchase = {
+    type: CustomerPurchaseType;
+    at: string;
+    /**
+     * Mã đơn (sale) hay mã phiếu trả (return)
+     */
+    code: string;
+    orderId: string;
+    orderCode: string;
+    variantId: string;
+    sku: string;
+    productName: string;
+    color: string;
+    size: string;
+    /**
+     * Số khách nhận (sale) hay số trả (return)
+     */
+    quantity: number;
+    unitPrice: Money;
+    discount?: Money;
+    total: SignedMoney;
+};
+
+export type CustomerPurchasePage = {
+    items: Array<CustomerPurchase>;
+    nextCursor?: string;
+    /**
+     * Tổng số dòng theo bộ lọc
+     */
+    total: number;
+};
+
 export type CustomerStats = {
     orderCount: number;
     deliveredCount: number;
@@ -12910,6 +12944,48 @@ export type GetCustomerTimelineResponses = {
 };
 
 export type GetCustomerTimelineResponse = GetCustomerTimelineResponses[keyof GetCustomerTimelineResponses];
+
+export type ListCustomerPurchasesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Từ lúc này (tính cả)
+         */
+        from?: string;
+        /**
+         * Trước lúc này (không tính)
+         */
+        to?: string;
+        type?: CustomerPurchaseType;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/customers/{id}/purchases';
+};
+
+export type ListCustomerPurchasesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCustomerPurchasesError = ListCustomerPurchasesErrors[keyof ListCustomerPurchasesErrors];
+
+export type ListCustomerPurchasesResponses = {
+    /**
+     * listCustomerPurchases
+     */
+    200: CustomerPurchasePage;
+};
+
+export type ListCustomerPurchasesResponse = ListCustomerPurchasesResponses[keyof ListCustomerPurchasesResponses];
 
 export type AddCustomerNoteData = {
     body: AddCustomerNoteRequest;

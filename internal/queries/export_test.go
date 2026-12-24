@@ -48,3 +48,11 @@ const BalanceProductsSQL = balanceProductsSQL
 
 // CustomerListSQL cho customers_dynsql_test đọc câu trang mà Customers chạy.
 func CustomerListSQL(f CustomerFilter) (string, []any, error) { return customerListSQL(f) }
+
+// BuiltSQL, CustomerPurchasesSQL cho explain_test đọc hai câu mà CustomerPurchases chạy.
+type BuiltSQL = builtSQL
+
+// CustomerPurchasesSQL trả câu một trang và câu đếm.
+func CustomerPurchasesSQL(id uuid.UUID, f PurchaseFilter) (page, count BuiltSQL) {
+	return customerPurchasesSQL(id, f)
+}
