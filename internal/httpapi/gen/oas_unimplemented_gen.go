@@ -1072,6 +1072,25 @@ func (UnimplementedHandler) DecideLaunchRun(ctx context.Context, req *DecideLaun
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteAttribute implements deleteAttribute operation.
+//
+// Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa
+// được màu, size, thuộc tính bắt buộc để lên kệ).
+//
+// POST /api/v1/catalog/attributes/{id}/delete
+func (UnimplementedHandler) DeleteAttribute(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeParams) (r DeleteAttributeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteAttributeValue implements deleteAttributeValue operation.
+//
+// Xóa giá trị khi không sản phẩm chưa xóa nào dùng.
+//
+// POST /api/v1/catalog/attribute-values/{id}/delete
+func (UnimplementedHandler) DeleteAttributeValue(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeValueParams) (r DeleteAttributeValueRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteConversationTag implements deleteConversationTag operation.
 //
 // Xóa mềm nhãn hội thoại (Task 160).
@@ -4160,6 +4179,25 @@ func (UnimplementedHandler) UpdateAffiliate(ctx context.Context, req *UpdateAffi
 //
 // PUT /api/v1/affiliate-settings
 func (UnimplementedHandler) UpdateAffiliateSettings(ctx context.Context, req *AffiliateSettings, params UpdateAffiliateSettingsParams) (r UpdateAffiliateSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateAttribute implements updateAttribute operation.
+//
+// Sửa tên, vị trí của thuộc tính khi version còn khớp.
+//
+// PATCH /api/v1/catalog/attributes/{id}
+func (UnimplementedHandler) UpdateAttribute(ctx context.Context, req *UpdateAttributeRequest, params UpdateAttributeParams) (r UpdateAttributeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateAttributeValue implements updateAttributeValue operation.
+//
+// Sửa giá trị khi version còn khớp; đổi tên màu, size thì đổi cả biến thể và
+// ảnh gắn màu.
+//
+// PATCH /api/v1/catalog/attribute-values/{id}
+func (UnimplementedHandler) UpdateAttributeValue(ctx context.Context, req *UpdateAttributeValueRequest, params UpdateAttributeValueParams) (r UpdateAttributeValueRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
