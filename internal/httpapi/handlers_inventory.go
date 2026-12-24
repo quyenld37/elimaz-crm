@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/platform/db"
@@ -136,7 +137,9 @@ func (h *handler) UpdateSupplier(ctx context.Context, req *gen.UpdateSupplierReq
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateStockDocument(ctx context.Context, req *gen.CreateStockDocumentRequest, _ gen.CreateStockDocumentParams) (gen.CreateStockDocumentRes, error) {
-	in := inventory.DocumentInput{WarehouseID: req.WarehouseId, Kind: string(req.Kind), Note: req.Note.Value}
+	in := inventory.DocumentInput{
+		WarehouseID: req.WarehouseId, Kind: string(req.Kind), Party: string(req.Party.Value), Note: req.Note.Value,
+	}
 	if req.SupplierId.Set {
 		in.SupplierID = &req.SupplierId.Value
 	}
@@ -253,7 +256,7 @@ func (h *handler) GetStockDocument(ctx context.Context, params gen.GetStockDocum
 		if err := canAt(u, d.WarehouseID, permInvRead); err != nil {
 			return err
 		}
-		out, err = documentNamed(ctx, tx, d)
+		out, err = h.documentNamed(ctx, tx, u, d)
 		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc phiếu kho: %w", err)
@@ -280,9 +283,10 @@ func (h *handler) ListStockDocuments(ctx context.Context, params gen.ListStockDo
 	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách phiếu kho: %w", err)
 	}
+	u, _ := authUser(ctx) // invListPage đã từ chối yêu cầu không có người dùng
 	page := &gen.StockDocumentPage{Items: make([]gen.StockDocument, 0, len(ds))}
 	for _, d := range ds {
-		page.Items = append(page.Items, *documentOut(d, names))
+		page.Items = append(page.Items, *documentOut(d, names, costAccess(u), nil))
 	}
 	if next != nil {
 		page.NextCursor = gen.NewOptUUID(*next)
@@ -409,11 +413,13 @@ func supplierOut(s inventory.Supplier) *gen.Supplier {
 
 // documentOut dựng StockDocument; names là tên hiển thị của người tạo phiếu (staffNames), tên rỗng nếu tài khoản đã bị
 // xóa. Phiếu cũ không có người tạo (created_by NULL) thì không có createdBy.
-func documentOut(d inventory.Document, names map[uuid.UUID]string) *gen.StockDocument {
+// Chỉ costs.Allowed mới có unitCost, totalValue. images là ảnh đã lấy đường dẫn theo mã biến thể.
+func documentOut(d inventory.Document, names map[uuid.UUID]string, costs costView, images map[uuid.UUID]catalog.Image,
+) *gen.StockDocument {
 	out := &gen.StockDocument{
 		ID: d.ID, Code: d.Code, WarehouseId: d.WarehouseID, Kind: gen.StockDocumentKind(d.Kind),
 		Status: gen.StockDocumentStatus(d.Status), SupplierName: d.SupplierName, Note: d.Note, Version: d.Version,
-		CreatedAt: d.CreatedAt, Lines: make([]gen.StockDocumentLine, 0, len(d.Lines)),
+		Party: gen.StockDocumentParty(d.Party), CreatedAt: d.CreatedAt, Lines: make([]gen.StockDocumentLineDetail, 0, len(d.Lines)),
 	}
 	if d.SupplierID != nil {
 		out.SupplierId = gen.NewOptUUID(*d.SupplierID)
@@ -427,31 +433,47 @@ func documentOut(d inventory.Document, names map[uuid.UUID]string) *gen.StockDoc
 	if d.TotalUnits != nil {
 		out.TotalUnits = gen.NewOptInt32(*d.TotalUnits)
 	}
-	if d.TotalValue != nil {
+	if d.TotalValue != nil && costs.Allowed {
 		out.TotalValue = gen.NewOptMoney(gen.Money(*d.TotalValue))
 	}
 	for _, l := range d.Lines {
-		gl := gen.StockDocumentLine{VariantId: l.VariantID, Quantity: l.Quantity}
-		if l.UnitCost != nil {
+		gl := gen.StockDocumentLineDetail{
+			VariantId: l.VariantID, Quantity: l.Quantity, ProductId: l.ProductID, Sku: l.SKU, Barcode: l.Barcode,
+			ProductName: l.ProductName, Color: l.Color, Size: l.Size,
+		}
+		if l.UnitCost != nil && costs.Allowed {
 			gl.UnitCost = gen.NewOptMoney(gen.Money(*l.UnitCost))
+		}
+		if c, ok := images[l.VariantID]; ok {
+			gl.Image = gen.NewOptProductCover(coverOut(c))
 		}
 		out.Lines = append(out.Lines, gl)
 	}
 	return out
 }
 
-// documentNamed là documentOut với tên người tạo đọc cùng tx (đường ghi và đường đọc một phiếu).
-func documentNamed(ctx context.Context, tx pgx.Tx, d inventory.Document) (*gen.StockDocument, error) {
+// documentNamed là documentOut cho người gọi u, với tên người tạo và ảnh của dòng đọc cùng tx (đường ghi và đường đọc một
+// phiếu).
+func (h *handler) documentNamed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, d inventory.Document,
+) (*gen.StockDocument, error) {
 	names, err := actorNamesOf(ctx, tx, []inventory.Document{d}, func(d inventory.Document) *uuid.UUID { return d.CreatedBy })
 	if err != nil {
 		return nil, err
 	}
-	return documentOut(d, names), nil
+	var refs coverRefs
+	for _, l := range d.Lines {
+		refs.add(l.VariantID, l.ImageID, l.ImageFileID)
+	}
+	images, err := h.resolveCovers(ctx, tx, refs)
+	if err != nil {
+		return nil, err
+	}
+	return documentOut(d, names, costAccess(u), images), nil
 }
 
 // documentAudited dựng thân phiếu d (kèm tên người tạo) và ghi audit action của lệnh ghi; before nil khi phiếu mới tạo.
 func (h *handler) documentAudited(ctx context.Context, tx pgx.Tx, u identity.AuthUser, action string, before *inventory.Document, d inventory.Document) (any, error) {
-	body, err := documentNamed(ctx, tx, d)
+	body, err := h.documentNamed(ctx, tx, u, d)
 	if err != nil {
 		return nil, err
 	}

@@ -35600,6 +35600,10 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 					Name: "limit",
 					In:   "query",
 				}: params.Limit,
+				{
+					Name: "activeOnly",
+					In:   "query",
+				}: params.ActiveOnly,
 			},
 			Raw: r,
 		}

@@ -19006,8 +19006,10 @@ func (s *CreateStaffRequest) SetDisplayName(val string) {
 type CreateStockDocumentRequest struct {
 	WarehouseId uuid.UUID         `json:"warehouseId"`
 	Kind        StockDocumentKind `json:"kind"`
-	SupplierId  OptUUID           `json:"supplierId"`
-	Note        OptString         `json:"note"`
+	// Bỏ trống là other.
+	Party      OptStockDocumentParty `json:"party"`
+	SupplierId OptUUID               `json:"supplierId"`
+	Note       OptString             `json:"note"`
 }
 
 // GetWarehouseId returns the value of WarehouseId.
@@ -19018,6 +19020,11 @@ func (s *CreateStockDocumentRequest) GetWarehouseId() uuid.UUID {
 // GetKind returns the value of Kind.
 func (s *CreateStockDocumentRequest) GetKind() StockDocumentKind {
 	return s.Kind
+}
+
+// GetParty returns the value of Party.
+func (s *CreateStockDocumentRequest) GetParty() OptStockDocumentParty {
+	return s.Party
 }
 
 // GetSupplierId returns the value of SupplierId.
@@ -19038,6 +19045,11 @@ func (s *CreateStockDocumentRequest) SetWarehouseId(val uuid.UUID) {
 // SetKind sets the value of Kind.
 func (s *CreateStockDocumentRequest) SetKind(val StockDocumentKind) {
 	s.Kind = val
+}
+
+// SetParty sets the value of Party.
+func (s *CreateStockDocumentRequest) SetParty(val OptStockDocumentParty) {
+	s.Party = val
 }
 
 // SetSupplierId sets the value of SupplierId.
@@ -40173,6 +40185,52 @@ func (o OptStockDocumentKind) Or(d StockDocumentKind) StockDocumentKind {
 	return d
 }
 
+// NewOptStockDocumentParty returns new OptStockDocumentParty with value set to v.
+func NewOptStockDocumentParty(v StockDocumentParty) OptStockDocumentParty {
+	return OptStockDocumentParty{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStockDocumentParty is optional StockDocumentParty.
+type OptStockDocumentParty struct {
+	Value StockDocumentParty
+	Set   bool
+}
+
+// IsSet returns true if OptStockDocumentParty was set.
+func (o OptStockDocumentParty) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStockDocumentParty) Reset() {
+	var v StockDocumentParty
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStockDocumentParty) SetTo(v StockDocumentParty) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStockDocumentParty) Get() (v StockDocumentParty, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStockDocumentParty) Or(d StockDocumentParty) StockDocumentParty {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptStockDocumentStatus returns new OptStockDocumentStatus with value set to v.
 func NewOptStockDocumentStatus(v StockDocumentStatus) OptStockDocumentStatus {
 	return OptStockDocumentStatus{
@@ -58974,6 +59032,7 @@ type StockDocument struct {
 	WarehouseId uuid.UUID           `json:"warehouseId"`
 	Kind        StockDocumentKind   `json:"kind"`
 	Status      StockDocumentStatus `json:"status"`
+	Party       StockDocumentParty  `json:"party"`
 	SupplierId  OptUUID             `json:"supplierId"`
 	// Tên nhà cung cấp (cả khi đã lưu trữ); rỗng khi không có.
 	SupplierName string      `json:"supplierName"`
@@ -58985,11 +59044,11 @@ type StockDocument struct {
 	// Chỉ ở danh sách. Tổng số cái các dòng, cộng có dấu (điều chỉnh âm là
 	// giảm); phiếu chưa có dòng là 0.
 	TotalUnits OptInt32 `json:"totalUnits"`
-	// Chỉ ở danh sách. Tổng số cái × giá nhập; chỉ có khi phiếu có dòng và mọi
-	// dòng có giá nhập.
+	// Chỉ ở danh sách, cho người có catalog.cost.read. Tổng số cái × giá nhập; chỉ có
+	// khi phiếu có dòng và mọi dòng có giá nhập.
 	TotalValue OptMoney `json:"totalValue"`
 	// Rỗng ở danh sách.
-	Lines []StockDocumentLine `json:"lines"`
+	Lines []StockDocumentLineDetail `json:"lines"`
 }
 
 // GetID returns the value of ID.
@@ -59015,6 +59074,11 @@ func (s *StockDocument) GetKind() StockDocumentKind {
 // GetStatus returns the value of Status.
 func (s *StockDocument) GetStatus() StockDocumentStatus {
 	return s.Status
+}
+
+// GetParty returns the value of Party.
+func (s *StockDocument) GetParty() StockDocumentParty {
+	return s.Party
 }
 
 // GetSupplierId returns the value of SupplierId.
@@ -59063,7 +59127,7 @@ func (s *StockDocument) GetTotalValue() OptMoney {
 }
 
 // GetLines returns the value of Lines.
-func (s *StockDocument) GetLines() []StockDocumentLine {
+func (s *StockDocument) GetLines() []StockDocumentLineDetail {
 	return s.Lines
 }
 
@@ -59090,6 +59154,11 @@ func (s *StockDocument) SetKind(val StockDocumentKind) {
 // SetStatus sets the value of Status.
 func (s *StockDocument) SetStatus(val StockDocumentStatus) {
 	s.Status = val
+}
+
+// SetParty sets the value of Party.
+func (s *StockDocument) SetParty(val StockDocumentParty) {
+	s.Party = val
 }
 
 // SetSupplierId sets the value of SupplierId.
@@ -59138,7 +59207,7 @@ func (s *StockDocument) SetTotalValue(val OptMoney) {
 }
 
 // SetLines sets the value of Lines.
-func (s *StockDocument) SetLines(val []StockDocumentLine) {
+func (s *StockDocument) SetLines(val []StockDocumentLineDetail) {
 	s.Lines = val
 }
 
@@ -59249,6 +59318,125 @@ func (s *StockDocumentLine) SetUnitCost(val OptMoney) {
 	s.UnitCost = val
 }
 
+// Dòng phiếu khi đọc.
+// Ref: #/components/schemas/StockDocumentLineDetail
+type StockDocumentLineDetail struct {
+	VariantId uuid.UUID `json:"variantId"`
+	// 	0; phiếu điều chỉnh: khác 0, âm là giảm tồn.
+	Quantity int32 `json:"quantity"`
+	// Giá nhập của dòng; chỉ trả cho người có catalog.cost.read.
+	UnitCost    OptMoney  `json:"unitCost"`
+	ProductId   uuid.UUID `json:"productId"`
+	Sku         string    `json:"sku"`
+	Barcode     string    `json:"barcode"`
+	ProductName string    `json:"productName"`
+	Color       string    `json:"color"`
+	Size        string    `json:"size"`
+	// Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu
+	// chưa có ảnh.
+	Image OptProductCover `json:"image"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *StockDocumentLineDetail) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *StockDocumentLineDetail) GetQuantity() int32 {
+	return s.Quantity
+}
+
+// GetUnitCost returns the value of UnitCost.
+func (s *StockDocumentLineDetail) GetUnitCost() OptMoney {
+	return s.UnitCost
+}
+
+// GetProductId returns the value of ProductId.
+func (s *StockDocumentLineDetail) GetProductId() uuid.UUID {
+	return s.ProductId
+}
+
+// GetSku returns the value of Sku.
+func (s *StockDocumentLineDetail) GetSku() string {
+	return s.Sku
+}
+
+// GetBarcode returns the value of Barcode.
+func (s *StockDocumentLineDetail) GetBarcode() string {
+	return s.Barcode
+}
+
+// GetProductName returns the value of ProductName.
+func (s *StockDocumentLineDetail) GetProductName() string {
+	return s.ProductName
+}
+
+// GetColor returns the value of Color.
+func (s *StockDocumentLineDetail) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *StockDocumentLineDetail) GetSize() string {
+	return s.Size
+}
+
+// GetImage returns the value of Image.
+func (s *StockDocumentLineDetail) GetImage() OptProductCover {
+	return s.Image
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *StockDocumentLineDetail) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *StockDocumentLineDetail) SetQuantity(val int32) {
+	s.Quantity = val
+}
+
+// SetUnitCost sets the value of UnitCost.
+func (s *StockDocumentLineDetail) SetUnitCost(val OptMoney) {
+	s.UnitCost = val
+}
+
+// SetProductId sets the value of ProductId.
+func (s *StockDocumentLineDetail) SetProductId(val uuid.UUID) {
+	s.ProductId = val
+}
+
+// SetSku sets the value of Sku.
+func (s *StockDocumentLineDetail) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetBarcode sets the value of Barcode.
+func (s *StockDocumentLineDetail) SetBarcode(val string) {
+	s.Barcode = val
+}
+
+// SetProductName sets the value of ProductName.
+func (s *StockDocumentLineDetail) SetProductName(val string) {
+	s.ProductName = val
+}
+
+// SetColor sets the value of Color.
+func (s *StockDocumentLineDetail) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *StockDocumentLineDetail) SetSize(val string) {
+	s.Size = val
+}
+
+// SetImage sets the value of Image.
+func (s *StockDocumentLineDetail) SetImage(val OptProductCover) {
+	s.Image = val
+}
+
 // Ref: #/components/schemas/StockDocumentPage
 type StockDocumentPage struct {
 	Items      []StockDocument `json:"items"`
@@ -59276,6 +59464,49 @@ func (s *StockDocumentPage) SetNextCursor(val OptUUID) {
 }
 
 func (*StockDocumentPage) listStockDocumentsRes() {}
+
+// Loại đối tác của phiếu: supplier Nhà cung cấp (không đòi supplierId), other Khác.
+// Ref: #/components/schemas/StockDocumentParty
+type StockDocumentParty string
+
+const (
+	StockDocumentPartySupplier StockDocumentParty = "supplier"
+	StockDocumentPartyOther    StockDocumentParty = "other"
+)
+
+// AllValues returns all StockDocumentParty values.
+func (StockDocumentParty) AllValues() []StockDocumentParty {
+	return []StockDocumentParty{
+		StockDocumentPartySupplier,
+		StockDocumentPartyOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StockDocumentParty) MarshalText() ([]byte, error) {
+	switch s {
+	case StockDocumentPartySupplier:
+		return []byte(s), nil
+	case StockDocumentPartyOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StockDocumentParty) UnmarshalText(data []byte) error {
+	switch StockDocumentParty(data) {
+	case StockDocumentPartySupplier:
+		*s = StockDocumentPartySupplier
+		return nil
+	case StockDocumentPartyOther:
+		*s = StockDocumentPartyOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/StockDocumentStatus
 type StockDocumentStatus string
@@ -63693,6 +63924,9 @@ type VariantSearchHit struct {
 	Price       Money     `json:"price"`
 	// Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán).
 	Sellable bool `json:"sellable"`
+	// Trạng thái bán của mẫu; mẫu Mới hay Đang bán mà sellable sai là biến thể Ngừng
+	// bán.
+	SaleStatus ProductStatus `json:"saleStatus"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -63745,6 +63979,11 @@ func (s *VariantSearchHit) GetSellable() bool {
 	return s.Sellable
 }
 
+// GetSaleStatus returns the value of SaleStatus.
+func (s *VariantSearchHit) GetSaleStatus() ProductStatus {
+	return s.SaleStatus
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *VariantSearchHit) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -63793,6 +64032,11 @@ func (s *VariantSearchHit) SetPrice(val Money) {
 // SetSellable sets the value of Sellable.
 func (s *VariantSearchHit) SetSellable(val bool) {
 	s.Sellable = val
+}
+
+// SetSaleStatus sets the value of SaleStatus.
+func (s *VariantSearchHit) SetSaleStatus(val ProductStatus) {
+	s.SaleStatus = val
 }
 
 // Ref: #/components/schemas/VariantStatus
