@@ -197,4 +197,4 @@ Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của
 
 **Kiểm thêm 24/12 (đêm):** phiếu xuất không đổi giá vốn; Nhanh cho lưu phiếu trả hàng cả khi đơn gốc còn ở trạng thái Mới (CRM vẫn khóa ở đơn chưa Thành công như chủ shop đã chốt).
 
-**Dữ liệu test CÒN NẰM trên Nhanh, chưa xóa được.** Chủ shop đã đồng ý xóa, nhưng chế độ tự động của Claude chặn thao tác xóa trên Nhanh. Cần xóa tay, theo thứ tự: đơn trả ID 910862999; đơn ID 910858697; hồ sơ khách "TEST CRM KHONG GIAO"; sáu phiếu kho có ghi chú bắt đầu bằng "TEST CRM" (ID 44731, 44732, 44733, 44734, 44735 và một phiếu xuất lập sau đó); sản phẩm mã `TESTCRM-GV1` (trong danh sách sản phẩm phải lọc Trạng thái bán = Tất cả trạng thái mới thấy).
+**Dữ liệu test đã xóa hết khỏi Nhanh, 24/12 (đêm), chủ shop cho phép.** Đã xóa: đơn trả 910862999, đơn 910858697, sáu phiếu kho test (44731 đến 44735 và 44739), sản phẩm `TESTCRM-GV1`. Nhanh không giữ hồ sơ khách nào của đơn test. Kiểm lại: Lịch sử sửa xóa của đơn hàng chỉ ghi đúng hai đơn test; danh sách phiếu kho, sản phẩm, khách hàng không còn dòng test; các phiếu và đơn thật không đổi.

@@ -205,3 +205,12 @@ Nguồn: `pos.manual.nhanh.vn/pos/don-hang/quy-trinh-xu-ly-don/doi-tra-don-hang`
 - Tài liệu **không nêu điều kiện nào về trạng thái của đơn gốc**.
 - Màn Trả hàng: "Trả hàng không cần hóa đơn" dùng khi không có hóa đơn cũ; "Tìm hóa đơn" lọc theo ID hóa đơn, SĐT khách, ngày tạo.
 - Bấm thử "Trả lại (Đơn hàng)" trên Nhanh ngày 24/12: lớp kiểm tra tự động của phiên chặn, chưa xem được bước sau.
+
+## Thấy thêm khi xóa dữ liệu test, 24/12/2026
+
+- **Không xóa được đơn đang chuyển, thành công hoặc đã chuyển hoàn:** Nhanh báo đúng câu đó. Phải đổi trạng thái trước (đã đổi đơn trả test sang Hệ thống hủy rồi mới xóa được). Đơn Mới xóa được.
+- **Đổi sang trạng thái hủy bắt chọn lý do:** thiếu thì báo "Bạn chưa chọn lý do thay đổi trạng thái". Lý do của Hệ thống hủy gồm: Đơn trùng, Không gọi được khách, Hết hàng, Lý do khác, và vài lý do của gian hàng.
+- **Chi tiết đơn, nút Thao tác:** Xóa, Đổi trạng thái, Đổi kho hàng, Copy đơn hàng, Gửi lại Email đơn hàng, Gửi trạng thái cho Open API, hai mục hóa đơn điện tử.
+- **Lịch sử sửa xóa của đơn hàng:** cột ID đơn hàng, Người thao tác, Hành động, Khách hàng, Trạng thái.
+- **Phiếu kho, menu dòng:** In phiếu, Sửa phiếu, In mã vạch sản phẩm trong phiếu, In IMEI sản phẩm phiếu XNK, Xuất Excel in mã vạch bằng Bartender, Xóa phiếu. Phiếu do đơn hàng sinh ra không có Sửa phiếu.
+
