@@ -12,7 +12,7 @@ import {
   LoadingLines,
   PageHeader,
   Pager,
-  SIZES,
+  pageRange,
   StatusBadge,
   displayPhone,
   formatDateTime,
@@ -137,13 +137,9 @@ export function DeleteLog() {
         </div>
         {(rows.length > 0 || cursors.length > 0) && (
           <Pager
-            from={cursors.length * Number(size) + 1}
-            to={cursors.length * Number(size) + rows.length}
-            total={undefined}
+            {...pageRange(cursors.length, size, rows.length)}
             size={size}
-            onSize={(v) => {
-              setSize(SIZES.find((s) => s === v) ?? "50");
-            }}
+            onSize={setSize}
             {...pageNav(cursors, nextCursor, (next) => {
               setAt({ key: size, cursors: next });
             })}
