@@ -1010,9 +1010,15 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
   request. `pr-xong` gom kết quả.
 - Tài liệu (`docs/`, `.claude/`, tệp `.md` ở mọi nơi) không chạy test Go, trừ các tệp mà mã Go đọc: danh sách
   `cross_re` trong bước xếp nhóm, test `TestCI_CrossFilesDeclared` đòi khai tệp mới.
-- Sau khi gộp vào `main`: `ci` (`make ci-tools`, `make db-up`, `make ci`), `image` (dựng một lần `crm:<mã commit>` và
-  `make image-check`), `imager-vips` (`make test-imager`), `e2e` (`make dev` rồi `go test -race ./tests/e2e/...`).
-  `mutation` chỉ chạy bằng tay: `gh workflow run ci.yml --ref main` (Task 493 bỏ lịch tuần vì tốn phút).
+- Sau khi gộp vào `main` (chủ shop 24/12/2026, lượt `make ci` nối tiếp cũ mất 30–40 phút): chạy đúng các job
+  `pr-*` như pull request, theo phần mà lần gộp đổi (so với commit đứng đầu `main` trước đó). Có đổi backend thì thêm
+  `e2e` (`make dev` rồi `go test -race ./tests/e2e/...`) và `image` (dựng một lần `crm:<mã commit>` và
+  `make image-check`, sau khi `pr-static`, `pr-lint`, `pr-test` xanh). `imager-vips` (`make test-imager`) chạy mọi lượt.
+- Chạy toàn bộ bằng tay, **trước mỗi lần deploy**: `gh workflow run ci.yml --ref main -f luot=toan-bo` (job `ci`:
+  `make ci-tools`, `make db-up`, `make ci`, rồi bộ e2e). Đường lui của thay đổi này: `git revert` commit sửa
+  `.github/workflows/ci.yml`.
+- `mutation` chỉ chạy bằng tay: `gh workflow run ci.yml --ref main -f luot=mutation` (Task 493 bỏ lịch tuần vì tốn
+  phút).
 - Luật của tệp nằm ở `tests/deploy/ci_test.go`. GitHub không có job chạy tải (`loadtest/`).
 - Mutation testing vùng cao: `make mutation` (vài giờ trên máy dev), kết quả và lý do đột biến còn sống ở
   `docs/mutation.md`.

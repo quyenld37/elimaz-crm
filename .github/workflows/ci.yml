@@ -1,6 +1,8 @@
-# CI của CRM. Pull request: chỉ chạy nhóm bị phần đổi chạm tới (các job pr-*). Sau khi gộp vào main: đúng `make ci` như
-# máy dev, e2e, dựng image chính một lần gắn nhãn theo mã commit. Mutation testing vùng cao chỉ chạy bằng tay (Task 493:
-# lượt tới 6 giờ theo lịch tuần tiêu hết 2.000 phút miễn phí mỗi tháng).
+# CI của CRM. Pull request và main sau khi gộp chạy cùng một kiểu (chủ shop 24/12/2026: lượt `make ci` nối tiếp trên
+# main mất 30–40 phút): chỉ nhóm bị phần đổi chạm tới (các job pr-*), test Go chia 8 phần song song. Trên main, có đổi
+# backend thì thêm e2e và dựng image chính một lần gắn nhãn theo mã commit. Bấm tay: `luot=toan-bo` chạy đúng `make ci`
+# như máy dev cộng e2e (dùng trước khi deploy); `luot=mutation` chạy mutation testing vùng cao (Task 493: lượt tới 6
+# giờ theo lịch tuần tiêu hết 2.000 phút miễn phí mỗi tháng).
 # Luật của tệp này nằm ở tests/deploy/ci_test.go (chạy trong make ci và pr-test). Đẩy image lên registry cần OK riêng
 # của chủ shop.
 name: ci
@@ -9,14 +11,21 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch: # bấm tay (gh workflow run ci.yml --ref main): chỉ job mutation chạy
+  workflow_dispatch: # bấm tay: gh workflow run ci.yml --ref main -f luot=toan-bo (hoặc luot=mutation)
+    inputs:
+      luot:
+        description: "toan-bo: make ci đầy đủ và e2e. mutation: mutation testing vùng cao (tới 6 giờ)."
+        type: choice
+        options: [mutation, toan-bo]
+        default: mutation
 
 permissions:
   contents: read
 
 concurrency:
-  # Tách theo loại sự kiện: lượt bấm tay (mutation, tới 6 giờ) không chặn hay hủy lượt push lên main.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # Tách theo loại sự kiện: lượt bấm tay (mutation, tới 6 giờ) không chặn hay hủy lượt push lên main. Push thêm mã
+  # commit: mỗi lần gộp chỉ chạy nhóm của phần nó đổi, nên lượt đang chờ không được bị lượt sau thế chỗ.
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -25,18 +34,19 @@ env:
   NODE_VERSION: "26"
 
 jobs:
-  # Pull request (chủ shop 23–24/12/2026): chỉ chạy nhóm bị phần đổi chạm tới, mọi job chạy song song.
+  # Pull request và push lên main (chủ shop 23–24/12/2026): chỉ chạy nhóm bị phần đổi chạm tới, mọi job chạy song
+  # song. Pull request so với nhánh gốc; push so với commit đứng đầu main trước lần đẩy.
   #   pr-changes  xếp tệp đổi vào nhóm (luật ở bước "Nhóm bị phần đổi chạm tới").
   #   pr-static   backend: build, vet, mã sinh, lỗ hổng, hợp đồng API, danh mục, trùng mã, test-guard, test của hook.
   #   pr-lint     backend: golangci-lint (bước tĩnh chậm nhất, tách riêng để không ai phải chờ nó).
   #   pr-test     backend: mọi test Go có -race, chia 8 phần.
   #   pr-console  màn hình: tsc, eslint, prettier, vitest, bản dựng.
   #   pr-cross    chỉ đổi màn hình: hai bước kiểm phía Go quét cả mã màn hình (trùng mã, cấm gọi Nhanh).
-  #   pr-secrets  mọi pull request: quét lộ bí mật (gitleaks).
+  #   pr-secrets  mọi lượt: quét lộ bí mật (gitleaks) trên các commit mới.
   #   pr-xong     một kết quả duy nhất cho cả pull request.
-  # Toàn bộ `make ci` (job ci) và e2e chỉ chạy trên main sau khi gộp, không chặn ai.
+  # Trên main, có đổi backend: thêm e2e và image. Toàn bộ `make ci` (job ci) chỉ chạy khi bấm tay.
   pr-changes:
-    if: github.event_name != 'workflow_dispatch' && github.event_name == 'pull_request'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -51,9 +61,16 @@ jobs:
         id: groups
         env:
           BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -eu
-          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          if [ -n "$BASE_REF" ]; then base=$(git merge-base "origin/$BASE_REF" HEAD); else base=$BEFORE; fi
+          # Push không có commit trước dùng được (nhánh mới, lịch sử bị đè): coi như đổi mọi thứ, chạy đủ các nhóm.
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "backend=true" | tee -a "$GITHUB_OUTPUT"
+            echo "console=true" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # --no-renames: tệp bị dời đi vẫn hiện ở đường dẫn cũ; quotePath=false: tên có dấu không bị bọc nháy.
           files=$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD)
           # Tài liệu: không test nào đọc, chỉ quét lộ bí mật. Tệp .md ở đâu cũng là tài liệu.
@@ -80,12 +97,13 @@ jobs:
         with:
           fetch-depth: 0
       - name: Nhánh main cục bộ (oasdiff -base-ref=main, test-guard.sh main)
-        run: git branch -f main origin/main
+        run: |
+          if [ "$(git rev-parse --abbrev-ref HEAD)" != main ]; then git branch -f main origin/main; fi
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -112,6 +130,15 @@ jobs:
           echo "$HOME/.npm-global/bin" >> "$GITHUB_PATH"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           if [ "${{ steps.tools.outputs.cache-hit }}" != true ]; then PATH="$HOME/.npm-global/bin:$PATH" make ci-tools; fi
+      # Cache lưu ở main thì mọi pull request dùng lại được; cache lưu trong một pull request chỉ pull request đó thấy.
+      - name: Lưu cache công cụ cho các pull request (chỉ trên main, khi vừa cài mới)
+        if: github.event_name == 'push' && steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/bin
+            ~/.npm-global
+          key: ci-tools-${{ runner.os }}-${{ hashFiles('tools/versions.mk') }}
       # Không có lint (job pr-lint) và sqlc-vet (TestSqlcVet thuộc tests/arch, đã chạy trong pr-test).
       - name: Cổng tĩnh
         run: make build vet gen-check vuln oasdiff catalog-check jscpd test-guard hook-test
@@ -127,7 +154,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -176,7 +203,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -207,11 +234,11 @@ jobs:
         run: make db-up db-ci-fast
       - name: Kéo sẵn image Valkey (chỉ kéo, không dựng container)
         run: docker compose -p "$COMPOSE_PROJECT" -f docker/compose.dev.yml --profile valkey pull -q valkey-cache
-      - name: go test -race, phần ${{ matrix.shard }}/8 (tests/e2e chạy riêng sau khi gộp)
+      - name: go test -race, phần ${{ matrix.shard }}/8 (tests/e2e chạy ở job e2e trên main)
         env:
           SHARD: ${{ matrix.shard }}
           # -skip: test này chạy golangci-lint trên cả repo, trùng job pr-lint (đo 24/12/2026: tests/arch 416 giây).
-          # -vet=off: vet đã chạy ở pr-static (make vet) và pr-lint (govet). make ci trên main vẫn chạy đủ cả hai.
+          # -vet=off: vet đã chạy ở pr-static (make vet) và pr-lint (govet). make ci bấm tay vẫn chạy đủ cả hai.
           TEST_FLAGS: -vet=off -skip=^TestLintCleanOnRealCode
         run: |
           set -euo pipefail
@@ -226,6 +253,20 @@ jobs:
           pkgs=$(printf '%s\n%s\n' "$first" "$rest" | grep . | awk -v i="$SHARD" 'NR % 8 == i % 8' | tr '\n' ' ')
           if [ -z "${pkgs// /}" ]; then echo "phần $SHARD/8 không có gói nào: dừng, không báo xanh giả" >&2; exit 1; fi
           make --no-print-directory test-part RACE="$pkgs"
+      # Cache Go cho mọi pull request: chỉ phần 1 trên main lưu (phần này có internal/httpapi, gói kéo theo gần hết
+      # mã; pull request đọc được cache của main, không đọc được của nhau), và chỉ khi test xanh. Bỏ trước phần không
+      # dùng tới trong lượt này để cache không phình dần.
+      - name: Bỏ phần cache Go không dùng tới trong lượt này
+        if: github.event_name == 'push' && matrix.shard == 1
+        run: find "$(go env GOCACHE)" -type f -mmin +120 -delete
+      - name: Lưu cache Go cho các pull request
+        if: github.event_name == 'push' && matrix.shard == 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
 
   pr-console:
     if: github.event_name != 'workflow_dispatch' && needs.pr-changes.outputs.console == 'true'
@@ -262,7 +303,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -295,11 +336,11 @@ jobs:
           go test -count=1 -run '^TestNoNhanh' ./tests/arch
 
   pr-secrets:
-    if: github.event_name != 'workflow_dispatch' && github.event_name == 'pull_request'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Lấy mã (cả lịch sử — quét các commit của pull request)
+      - name: Lấy mã (cả lịch sử — quét các commit của pull request hay của lần đẩy)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -329,13 +370,19 @@ jobs:
             export PATH="$HOME/.npm-global/bin:$PATH"
             make ci-tools
           fi
-      - name: gitleaks trên các commit của pull request và thư mục làm việc
+      - name: gitleaks trên các commit mới (pull request hay lần đẩy) và thư mục làm việc
         env:
           BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -eu
-          base=$(git merge-base "origin/$BASE_REF" HEAD)
-          make gitleaks GITLEAKS_LOG_OPTS="$base..HEAD"
+          if [ -n "$BASE_REF" ]; then base=$(git merge-base "origin/$BASE_REF" HEAD); else base=$BEFORE; fi
+          # Push không có commit trước dùng được: quét theo mặc định của make gitleaks.
+          if git cat-file -e "$base^{commit}" 2>/dev/null; then
+            make gitleaks GITLEAKS_LOG_OPTS="$base..HEAD"
+          else
+            make gitleaks
+          fi
 
   # Một kết quả duy nhất cho cả pull request (để đặt làm kiểm bắt buộc trước khi gộp): xanh khi mọi job ở trên xanh
   # hoặc được bỏ qua (nhóm không bị phần đổi chạm tới).
@@ -352,10 +399,14 @@ jobs:
           printf '%s' "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           printf '%s' "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' >/dev/null
 
+  # Lượt toàn bộ bấm tay (trước khi deploy): đúng `make ci` như máy dev, rồi bộ e2e. Không chạy sau mỗi lần gộp.
   ci:
-    if: github.event_name != 'workflow_dispatch' && github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && inputs.luot == 'toan-bo'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 110
+    env:
+      # TestFileSync gọi docker compose không có -p; filestest hỏi cổng kho theo dự án này: trùng dự án của make dev.
+      COMPOSE_PROJECT_NAME: crm-ci
     steps:
       - name: Lấy mã (cả lịch sử)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -368,7 +419,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -381,10 +432,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # Cache lưu ở main thì mọi pull request dùng lại được; cache lưu trong một pull request chỉ pull request đó thấy.
       - name: Cache công cụ đã ghim (tools/versions.mk)
         id: tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/bin
@@ -403,24 +453,20 @@ jobs:
         run: make db-up
       - name: Cổng kiểm
         run: make ci
-      # Cache Go cho mọi pull request: chỉ job này lưu (pull request đọc được cache của main, không đọc được của
-      # nhau), và chỉ khi cổng kiểm xanh. Bỏ trước phần không dùng tới trong lượt này để cache không phình dần.
-      - name: Bỏ phần cache Go không dùng tới trong lượt này
-        run: find "$(go env GOCACHE)" -type f -mmin +120 -delete
-      - name: Lưu cache Go cho các pull request
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+      - name: Compose dev đủ profile cho e2e (make dev; dựng imager, fakecarrier, filesync)
+        run: make dev
+      - name: Kéo sẵn image Valkey (testkit.StartValkey)
+        run: docker compose -p "$COMPOSE_PROJECT" -f docker/compose.dev.yml --profile valkey pull -q valkey-cache
+      - name: go test -race ./tests/e2e/...
+        run: make --no-print-directory test-part RACE=./tests/e2e/...
       - name: Dọn compose
         if: always()
         run: make db-reset
 
+  # Chỉ trên main và khi có đổi backend, sau khi cổng tĩnh, lint và test Go xanh.
   image:
-    if: github.event_name != 'workflow_dispatch'
-    needs: ci
+    if: github.event_name != 'workflow_dispatch' && github.event_name == 'push' && needs.pr-changes.outputs.backend == 'true'
+    needs: [pr-changes, pr-static, pr-lint, pr-test]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -448,7 +494,7 @@ jobs:
         run: make test-imager
 
   mutation:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.luot == 'mutation'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -457,7 +503,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -482,10 +528,11 @@ jobs:
         if: always()
         run: make db-reset
 
-  # Bộ e2e Go (tests/e2e) cần dựng đủ hệ thống nên không chạy ở pull request: chạy trên main sau mỗi lần gộp, không
-  # chặn ai.
+  # Bộ e2e Go (tests/e2e) cần dựng đủ hệ thống nên không chạy ở pull request: chạy trên main sau mỗi lần gộp có đổi
+  # backend, không chặn ai.
   e2e:
-    if: github.event_name != 'workflow_dispatch' && github.event_name == 'push'
+    if: github.event_name != 'workflow_dispatch' && github.event_name == 'push' && needs.pr-changes.outputs.backend == 'true'
+    needs: pr-changes
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -497,7 +544,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go (chỉ job ci trên main lưu; ở đây chỉ đọc)
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

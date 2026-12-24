@@ -11,8 +11,9 @@ sửa tệp vùng đó. Màn hình trông thế nào: `DESIGN.md`.
 
 - Màn hình, chạy trong `console/`: `npx tsc --noEmit -p .` · `npx vitest run <tệp>` · `npx eslint <tệp>`
 - Backend: test chạy trên GitHub khi mở pull request (`.github/workflows/ci.yml`), chia 8 phần chạy song song. Chỉ
-  đổi `console/` hay tài liệu thì không chạy test Go. Không chờ test trước khi commit. `make ci` đầy đủ và e2e chạy
-  trên `main` sau khi gộp.
+  đổi `console/` hay tài liệu thì không chạy test Go. Không chờ test trước khi commit. Sau khi gộp, `main` chạy
+  như pull request (chỉ nhóm bị đổi; có đổi backend thì thêm e2e). `make ci` đầy đủ chạy bằng tay trước khi deploy:
+  `gh workflow run ci.yml --ref main -f luot=toan-bo`.
 - Máy Mac chỉ build, typecheck, unit test thuần. Docker, test cần database và e2e chạy trên GitHub. CRM không có
   test trình duyệt.
 
