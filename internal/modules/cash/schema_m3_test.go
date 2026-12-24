@@ -35,7 +35,7 @@ func TestMigrateM1CashData(t *testing.T) {
 	owner, app := testkit.OpenDB(t, ownerURL), testkit.OpenDB(t, appURL)
 	var tenants []uuid.UUID
 	var transfers []m1Transfer
-	testkit.SeedBeforeSoftDelete(t, owner, func() {
+	testkit.SeedOnOldSchema(t, owner, func() {
 		for _, name := range []string{"A", "B"} {
 			tenant, tr := seedM1Ledger(t, owner, app, name)
 			tenants = append(tenants, tenant)

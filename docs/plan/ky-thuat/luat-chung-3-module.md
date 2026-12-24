@@ -48,7 +48,7 @@
 ## Mọi PR máy chủ (làn B)
 
 - Một PR một nhánh. Test viết trước. Máy Mac chỉ chạy `go build ./...`, `go vet`, `make gen`, test thuần; test cần database đọc đỏ, xanh ở CI của pull request.
-- Trước khi mở pull request: agent `reviewer` một lần trên cả nhánh, ĐẠT mới mở, chép kết luận vào mô tả. Agent tự push và sửa tới CI xanh; chủ shop gộp.
+- Trước khi mở pull request: agent `reviewer` một lần trên cả nhánh, ĐẠT mới mở, chép kết luận vào mô tả. Agent tự push và sửa tới CI xanh; gộp theo `CLAUDE.md` (vùng rủi ro chủ shop gộp, còn lại tự gộp).
 - Migration đánh số tiếp theo số lớn nhất trên `main` lúc mở nhánh (`08xx` trong plan là chỗ trống). Không sửa migration đã commit, không sửa tay mã sinh.
 - Hợp đồng chỉ mở rộng. View chỉ nối cột vào cuối, cập nhật `docs/views.md` cùng commit.
 - Lỗi mới: sentinel trong module → `internal/httpapi/errors_<vùng>.go` → `x-error-codes` → cả hai bảng của `errors_snapshot_test.go`.

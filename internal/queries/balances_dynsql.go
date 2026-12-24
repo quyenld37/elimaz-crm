@@ -52,7 +52,7 @@ type BalanceFilter struct {
 }
 
 // BalanceRow là số dư một biến thể ở một kho. Available = OnHand − Damaged − Held − InTransit (có thể âm).
-// ProductStatus: draft, active, discontinued; VariantStatus: active, discontinued.
+// ProductStatus: draft, active, out_of_stock, discontinued; VariantStatus: active, discontinued.
 type BalanceRow struct {
 	VariantID     uuid.UUID
 	ProductID     uuid.UUID
