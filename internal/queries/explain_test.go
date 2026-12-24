@@ -91,6 +91,7 @@ func TestPlansHaveNoSeqScan(t *testing.T) {
 			testkit.RequireNoSeqScan(t, nodes)
 		})
 	}
+	testCustomerPlans(t)
 }
 
 func withWarehouse(pf queries.ProductFilter, f *fixture) queries.ProductFilter {

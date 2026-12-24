@@ -45,3 +45,6 @@ func ItemExtrasSQL(withWarehouse bool) string { return itemExtrasSQL(withWarehou
 func BalanceCountsSQL() string { return balanceCountsSQL() }
 
 const BalanceProductsSQL = balanceProductsSQL
+
+// CustomerListSQL cho customers_dynsql_test đọc câu trang mà Customers chạy.
+func CustomerListSQL(f CustomerFilter) (string, []any, error) { return customerListSQL(f) }
