@@ -69,6 +69,6 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 | Màn 5 | Menu Khách hàng | Haiku | ⬜ Chưa | | |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
 | KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ✅ Đã pass | 25/12 | Pull request 28: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ⬜ Chưa | | |
-| KH-3 | Lịch sử mua theo từng món | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kh-3-lich-su-mua-2512` |
+| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kh-2-tab-loc-2512` |
+| KH-3 | Lịch sử mua theo từng món | Sonnet | 🔄 Đang làm | 25/12 | Pull request 37: reviewer ĐẠT, chờ CI |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |
