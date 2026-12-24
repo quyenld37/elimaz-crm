@@ -65,7 +65,7 @@ Phần B:
 | Tab Phân quyền nhóm, 14 nhóm | Làm | 3 |
 | Nút "Khởi tạo phân quyền mặc định" | Làm: đưa bảng về bản gốc, có hỏi lại | 3, 4 |
 | Tab Phân quyền (một người, có so sánh) | Làm | 4 |
-| Tab Phân quyền xem dữ liệu, 18 công tắc | Làm 5, khóa 13 (bảng ở việc 5) | 5 |
+| Tab Phân quyền xem dữ liệu, 18 công tắc | Làm 4, khóa 14 (bảng ở việc 5) | 5 |
 | Tab Phòng ban, Log profile | Khóa | |
 
 Không mục nào bị bỏ.
@@ -102,7 +102,7 @@ Không mục nào bị bỏ.
 
 **Bấm từng bước:**
 1. Thêm mới → Thêm nhân viên → chọn nhóm, kho, nhập email, tên → Lưu → về danh sách, có dòng mới.
-2. Menu dòng → Sửa → đổi nhóm, kho → Lưu.
+2. Menu dòng → Sửa → đổi nhóm, kho → Lưu. Đổi nhóm thì quyền riêng của người đó bị xóa, người đó về quyền của nhóm mới (như Nhanh, thử 24/12).
 3. Menu dòng → Khóa → hỏi lại → cột Trạng thái ghi "Khóa", người đó không vào được nữa. Mở khóa thì vào lại.
 
 **Khóa gì:** các mục khóa ở bảng trên.
@@ -138,7 +138,7 @@ Không mục nào bị bỏ.
 **Hiện gì:**
 - Hàng lọc: ô Nhân viên (gõ để tìm), "So sánh với" (Nhóm quyền hoặc Nhân viên), ô chọn nhóm, ô chọn nhân viên, nút Lọc. Chưa chọn ai: "Bạn chưa chọn nhân viên".
 - Người chưa có quyền riêng: dòng chữ đỏ "Nhân viên này hiện chưa được phân quyền và đang sử dụng các quyền mặc định của nhóm nhân viên".
-- Bảng 3 cột: Chức năng; cột tên nhóm của người đó (dấu ✓ xanh ở dòng nhóm có); cột "Phân quyền" có ô tích từng dòng, ô tích ở dòng module và nhóm chức năng để tích cả cụm, ô tích ở tiêu đề để tích hết.
+- Bảng 3 cột: Chức năng; cột tên nhóm của người đó (dấu ✓ xanh ở dòng nhóm có; mũi tên đỏ cạnh tên nhóm: bấm thì cột "Phân quyền" được tích sẵn đúng các ô của nhóm, chưa bấm Lưu thì chưa lưu); cột "Phân quyền" có ô tích từng dòng, ô tích ở dòng module và nhóm chức năng để tích cả cụm, ô tích ở tiêu đề để tích hết.
 - Cuối bảng: nút Lưu. Người đã có quyền riêng: thêm nút "Khởi tạo phân quyền mặc định".
 
 **Bấm từng bước:**
@@ -161,23 +161,30 @@ Không mục nào bị bỏ.
 | Công tắc | CRM |
 |---|---|
 | Danh sách đơn hàng: chỉ thấy đơn do mình tạo (có Cài đặt nâng cao) | Làm |
-| Danh sách đơn hàng: nhân viên bán hàng chỉ thấy đơn gắn cho mình | Làm |
-| Chi tiết đơn hàng: cho xem chi tiết đơn của người khác | Làm |
-| Danh sách khách hàng: chỉ thấy khách gắn cho mình phụ trách | Làm |
-| Báo cáo đơn hàng theo kênh bán: cho xem doanh số mọi nhân viên | Làm |
+| Danh sách đơn hàng: nhân viên bán hàng chỉ thấy đơn gắn cho mình | Làm. Chỉ áp cho người thuộc nhóm Nhân viên bán hàng, lọc theo ô "Nhân viên bán hàng" của đơn |
+| Chi tiết đơn hàng: cho xem chi tiết đơn của người khác | Làm. Chỉ mở trang chi tiết; danh sách vẫn bị giới hạn |
+| Danh sách khách hàng: chỉ thấy khách gắn cho mình phụ trách | Làm. Người có quyền "Xem toàn bộ khách hàng" được miễn |
+| Báo cáo đơn hàng theo kênh bán: cho xem doanh số mọi nhân viên | Khóa (chủ shop 24/12): bật thử trên Nhanh không thấy tác dụng |
 | 13 công tắc còn lại (phiếu XNK, hóa đơn bán sỉ, bán lẻ, công nợ, sản phẩm trên sàn, tồn kho theo kho, báo cáo theo cửa hàng, giờ xem của thu ngân…) | Khóa |
+
+**Luật đã bật thử trên Nhanh 24/12** (bằng chứng ở tệp nội dung, mục 5):
+
+- Hai công tắc đơn hàng lọc cả danh sách lẫn số đếm trên các tab. Mở chi tiết đơn ngoài phạm vi bằng đường dẫn thì ra trang "Bạn không có quyền truy cập trang này", trừ khi bật công tắc "Chi tiết đơn hàng" (đã thử với giới hạn theo người tạo).
+- "Đơn do mình tạo": theo người tạo đơn. "Nhân viên bán hàng chỉ thấy đơn gắn cho mình": đơn tự tạo mà ô "Nhân viên bán hàng" để trống thì cũng không thấy; người ở nhóm khác không bị ảnh hưởng.
+- Công tắc khách hàng: người không phụ trách khách nào thì danh sách trống. Khi bật, ô gợi ý khách chỉ hiện khách khi đã gõ từ 8 số điện thoại.
+- Báo cáo Theo kênh bán không bị giới hạn "đơn do mình tạo" theo nhóm: vẫn là số cả shop.
 
 Chia làm hay khóa ở bảng trên là dự kiến theo module CRM đang có; soát với mã máy chủ trước khi dựng, công tắc nào máy chủ chưa có dữ liệu để lọc thì chuyển sang khóa.
 
 Cài đặt nâng cao (của "Danh sách đơn hàng"): ô "Mặc định ngày xem (trừ giám đốc)", rồi mỗi nhóm một công tắc và một ô số ngày, nút Lưu.
 
-**Bấm từng bước:** bật công tắc → hỏi lại → áp cho cả shop. Mở Cài đặt nâng cao → bật nhóm, nhập số ngày → Lưu.
+**Bấm từng bước:** bật hoặc tắt công tắc → lưu ngay, báo "Lưu cài đặt thành công", không hỏi lại (như Nhanh) → áp cho cả shop từ lần tải màn kế tiếp của nhân viên. Mở Cài đặt nâng cao → bật nhóm, nhập số ngày → Lưu; bật riêng một nhóm là đủ giới hạn nhóm đó, không cần bật công tắc chính.
 
-**Khóa gì:** 13 công tắc ở bảng trên.
+**Khóa gì:** 14 công tắc ở bảng trên: 13 công tắc của module chưa có và công tắc báo cáo theo kênh bán.
 
 **Khi lỗi:** số ngày không phải số dương → đỏ dưới ô.
 
-**API và cách kiểm:** chưa có gì ở máy chủ (việc 7). Kiểm: bật "chỉ thấy đơn do mình tạo" cho Thủ kho → tài khoản Thủ kho chỉ còn đơn của mình, số đếm trên tab cũng đổi theo.
+**API và cách kiểm:** chưa có gì ở máy chủ (việc 7). Kiểm, lặp đúng phép thử đã làm trên Nhanh 24/12: bật "chỉ thấy đơn do mình tạo" cho Thủ kho → tài khoản Thủ kho chỉ còn đơn của mình, số đếm trên tab cũng đổi theo, mở đơn người khác bằng đường dẫn báo không có quyền; bật thêm "Chi tiết đơn hàng" → mở được. Bật công tắc nhân viên bán hàng → người nhóm Thủ kho không đổi, người nhóm Nhân viên bán hàng chỉ thấy đơn có tên mình ở ô "Nhân viên bán hàng". Bật công tắc khách hàng → người không phụ trách khách nào thấy danh sách trống.
 
 ## Việc 6. Tự kiểm → chủ shop chốt
 
@@ -189,8 +196,8 @@ Quyền là vùng rủi ro: mỗi mục viết test thất bại trước, agent
 
 1. **14 nhóm của Nhanh** thay hẳn 6 vai trò mẫu cũ của CRM (Chủ, Quản lý, Bán hàng, Kho, Kế toán, Quản lý CTV): đúng tên, đúng thứ tự, ô tích mặc định chép từ bảng Nhanh ngày 23/12. Không thêm nhóm nào ngoài Nhanh. Nhân viên đưa vào CRM giữ đúng nhóm họ đang có trên Nhanh; không tự xếp nhóm thay chủ shop.
 2. **Tách quyền theo dòng của Nhanh** cho module đã có. Đơn hàng là module đầu. Theo `docs/quyen.md`, các dòng của Nhanh mà CRM chưa có quyền riêng: Sửa ghi chú đơn (đang chung với Sửa đơn), Copy đơn và Lưu đơn nháp (đang chung với Tạo đơn), Cho sửa giá khi tạo đơn, Cho tự sửa chiết khấu, Xuất excel danh sách đơn, Hiển thị số điện thoại khách hàng. Danh sách này soát lại với mã máy chủ trước khi tách. Quyền cũ giữ nguyên tên, chỉ thêm quyền mới (luật của `docs/quyen.md`).
-3. **Quyền riêng từng người:** lưu danh sách quyền của riêng một người; có thì thay hẳn quyền nhóm; có lệnh đưa về quyền nhóm; ghi nhật ký ai đổi.
-4. **Giới hạn xem dữ liệu:** 5 công tắc của việc 5, lọc ngay trong câu truy vấn (danh sách, số đếm, xuất tệp đều theo).
+3. **Quyền riêng từng người:** lưu danh sách quyền của riêng một người; có thì thay hẳn quyền nhóm; có lệnh đưa về quyền nhóm; đổi nhóm của một người thì xóa quyền riêng của người đó (như Nhanh, thử 24/12); ghi nhật ký ai đổi.
+4. **Giới hạn xem dữ liệu:** 4 công tắc của việc 5, lọc ngay trong câu truy vấn (danh sách, số đếm, xuất tệp đều theo). Chi tiết đơn ngoài phạm vi: từ chối, trừ khi bật công tắc "Chi tiết đơn hàng". "Đơn do mình tạo" lưu được theo từng nhóm kèm số ngày. Công tắc nhân viên bán hàng chỉ áp cho nhóm Nhân viên bán hàng, theo ô "Nhân viên bán hàng" của đơn. Công tắc khách hàng miễn cho người có quyền "Xem toàn bộ khách hàng"; khi bật, API gợi ý khách chỉ trả kết quả khi gõ từ 8 số điện thoại.
 5. **Che SĐT ở máy chủ:** thiếu quyền thì API chỉ trả 4 số cuối; không che ở màn.
 6. `getMe` trả đủ để màn ẩn đúng; mọi đường ghi vẫn tự kiểm quyền ở máy chủ.
 
@@ -214,7 +221,7 @@ Tạo 3 tài khoản thật trên bản thử, lặp các phép thử của vi�
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Nút "Khởi tạo phân quyền mặc định" và mũi tên đỏ cạnh tên nhóm trên Nhanh làm gì chính xác (chưa bấm) | **Chốt 24/12:** nút là thao tác ghi ngay (trang ghi "Hệ thống sẽ lưu phân quyền ngay khi bạn tích chọn"), không bấm thử. CRM: nút đưa bảng quyền của các nhóm về bảng mặc định đã chép của Nhanh, hỏi lại trước khi ghi. Mũi tên đỏ: mở lại tab Phân quyền nhóm 24/12 không thấy, không có chú thích: **không dựng** |
-| Bật công tắc xem dữ liệu thì màn nhân viên Nhanh đổi ra sao (chưa bật vì ảnh hưởng nhân viên thật) | **Chốt:** làm theo câu mô tả của từng công tắc trên Nhanh. Không bật thử vì đổi ngay quyền của nhân viên thật |
+| Bật công tắc xem dữ liệu thì màn nhân viên Nhanh đổi ra sao | **Đã bật thử 24/12** bằng tài khoản [TEST]: kết quả ở tệp nội dung mục 5, luật ở việc 5. Chưa thử: công tắc chính "đơn do mình tạo" (áp mọi nhóm), ô số ngày, gắn khách cho một nhân viên rồi xem; ba điểm này làm theo câu mô tả của Nhanh |
 | Máy chủ CRM đang cho một người giữ nhiều vai trò; Nhanh mỗi người một nhóm | **Chốt:** theo Nhanh, màn chỉ cho chọn một nhóm |
 | Nhóm "Nhân viên vận chuyển" có trong ô chọn của form Nhanh nhưng không có cột trong bảng quyền | **Chốt:** y như Nhanh, có trong ô chọn, không có cột |
 | Dòng nào của bảng 438 khớp quyền nào của CRM, cho các module ngoài Đơn hàng | **Chốt:** đây là việc phải làm ở việc 3 (lập bảng khớp, soát với mã máy chủ, không đoán theo tên), không phải điều chưa biết |

@@ -185,7 +185,7 @@ Năm điều không thể xem bằng cách chỉ đọc. Mỗi điều đã có 
 |---|---|---|---|
 | Bấm "Tạo phiếu trả hàng" ở Nhanh ra gì | Bấm có thể tạo phiếu thật | **Đã bấm trên đơn test 24/12:** popup chọn Hình thức, rồi mở form đơn trả điền sẵn; chưa Lưu thì chưa tạo gì (`don-hang.md`) | Xong |
 | Công thức giá vốn tự tính của Nhanh | Tài liệu của Nhanh không ghi | **Đã thử đủ bằng dữ liệu test 24/12:** bình quân gia quyền, tính lại sau mỗi lần nhập (`san-pham.md`). CRM làm giống | Xong |
-| Bật công tắc xem dữ liệu thì màn nhân viên đổi ra sao | Bật là đổi quyền nhân viên thật | **Đã bật thử 24/12 bằng tài khoản [TEST]**, 5 công tắc CRM làm; kết quả ở `docs/luong-nhanh/phan-quyen.md` mục 5. Công tắc "Báo cáo đơn hàng theo kênh bán" không thấy tác dụng | Chủ shop chốt công tắc báo cáo: khóa hay làm |
+| Bật công tắc xem dữ liệu thì màn nhân viên đổi ra sao | Bật là đổi quyền nhân viên thật | **Đã bật thử 24/12 bằng tài khoản [TEST]**, 5 công tắc; kết quả ở `docs/luong-nhanh/phan-quyen.md` mục 5. Công tắc "Báo cáo đơn hàng theo kênh bán" không thấy tác dụng: chủ shop chốt khóa | Xong |
 | Số ngày được sửa, xóa phiếu kho shop đang đặt | Số nằm trong form Sửa | **Đã mở xem 24/12:** shop để trống, không giới hạn. CRM: không giới hạn ngày, ô cài đặt khóa | Xong |
 | Nút "Khởi tạo phân quyền mặc định" làm gì | Bấm là ghi ngay | Đưa về bảng quyền mặc định đã chép, hỏi lại trước khi ghi | Không cần |
 
@@ -208,11 +208,11 @@ Việc máy chủ lòi thêm trong ngày 24/12, làm ở bước nối API của
 **Việc máy chủ của lượt này, đã ghi trong plan từng module:** Xóa đơn, lý do hủy, bỏ chặn phiếu trả (`don-hang.md` việc 9); giá vốn tự tính (`san-pham.md` việc 6, `kho-hang.md` việc 7); lọc sản phẩm theo trạng thái bán (`san-pham.md` việc 6).
 
 
-**Bật thử công tắc xem dữ liệu, 24/12, đã trả về như cũ.** Chủ shop cho phép và tự đăng nhập tài khoản [TEST]. Kết quả ở `docs/luong-nhanh/phan-quyen.md`, mục 5. Sau khi thử: 18 công tắc đều tắt, tài khoản [TEST] về nhóm Thủ kho với một quyền riêng như trước, dữ liệu test đã xóa. Sáu điểm plan Phân quyền (`phan-quyen.md`) cần sửa theo kết quả này; phiên rà soát chưa sửa vì tệp đó đang có phiên khác sửa dở:
+**Bật thử công tắc xem dữ liệu, 24/12, đã trả về như cũ.** Chủ shop cho phép và tự đăng nhập tài khoản [TEST]. Kết quả ở `docs/luong-nhanh/phan-quyen.md`, mục 5. Sau khi thử: 18 công tắc đều tắt, tài khoản [TEST] về nhóm Thủ kho với một quyền riêng như trước, dữ liệu test đã xóa. Sáu điểm dưới đây đã sửa vào plan Phân quyền (`phan-quyen.md`) ngày 24/12, chủ shop đồng ý ("Sửa luôn, khóa"); CRM còn làm 4 công tắc, khóa 14:
 
-1. Việc 5, "Bấm từng bước": Nhanh bấm công tắc là lưu ngay, không hỏi lại. Câu hỏi lại là phần CRM thêm, cần chủ shop đồng ý hoặc bỏ.
+1. Việc 5, "Bấm từng bước": Nhanh bấm công tắc là lưu ngay, không hỏi lại. Plan đã bỏ bước hỏi lại, theo Nhanh.
 2. Việc 5, Cài đặt nâng cao: bật một nhóm rồi Lưu là đủ giới hạn nhóm đó, không cần bật công tắc chính.
 3. Việc 5 và việc 7 mục 4, công tắc "nhân viên bán hàng chỉ thấy đơn gắn cho mình": chỉ áp cho tài khoản thuộc nhóm "Nhân viên bán hàng", lọc theo ô "Nhân viên bán hàng" của đơn. Cả hai công tắc đơn hàng đều chặn luôn trang chi tiết đơn của người khác và lọc cả số đếm trên tab.
 4. Việc 5, công tắc khách hàng: quyền "Xem toàn bộ khách hàng" miễn giới hạn này; khi bật, ô gợi ý khách chỉ hiện khách khi gõ từ 8 số điện thoại.
-5. Việc 5, công tắc "Báo cáo đơn hàng theo kênh bán": không thấy tác dụng trong cách đã thử. Chủ shop chốt: khóa, hay làm theo câu mô tả.
+5. Việc 5, công tắc "Báo cáo đơn hàng theo kênh bán": không thấy tác dụng trong cách đã thử. Chủ shop chốt 24/12: khóa.
 6. Việc 2 và việc 4: đổi nhóm của một người thì quyền riêng của người đó bị xóa, về quyền nhóm. Mục "Chưa rõ" dòng "Bật công tắc xem dữ liệu…" đổi thành đã thử.
