@@ -13791,6 +13791,7 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
     CreateProductRequest:
       type: object
       required: [code, name, variants]
@@ -13892,6 +13893,7 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
     UpdateVariantRequest:
       type: object
       required: [version]
@@ -13917,7 +13919,7 @@ components:
           minimum: 0
           maximum: 9007199254740991
           nullable: true
-          description: Giá nhập; null bỏ giá nhập
+          description: Giá nhập; null bỏ giá nhập; vắng mặt thì giữ nguyên. Gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
         status:
           $ref: "#/components/schemas/VariantStatus"
         weightGrams:
@@ -13949,6 +13951,12 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập, gõ tay. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read (SP-2)
+        avgCost:
+          $ref: "#/components/schemas/Money"
+          description: >-
+            Giá vốn bình quân theo phiếu nhập kho. Vắng mặt khi chưa nhập kho lần nào có giá, hoặc khi người gọi thiếu
+            quyền catalog.cost.read (SP-2)
         status:
           $ref: "#/components/schemas/VariantStatus"
         version:

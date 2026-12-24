@@ -201,7 +201,9 @@ type AddVariantRequest struct {
 	ColorHex       OptColorHex `json:"colorHex"`
 	Size           OptionText  `json:"size"`
 	Price          Money       `json:"price"`
-	CostPrice      OptMoney    `json:"costPrice"`
+	// Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không
+	// ghi gì (SP-2).
+	CostPrice OptMoney `json:"costPrice"`
 }
 
 // GetProductVersion returns the value of ProductVersion.
@@ -63217,7 +63219,8 @@ type UpdateVariantRequest struct {
 	ColorHex OptColorHex    `json:"colorHex"`
 	Size     OptOptionText  `json:"size"`
 	Price    OptMoney       `json:"price"`
-	// Giá nhập; null bỏ giá nhập.
+	// Giá nhập; null bỏ giá nhập; vắng mặt thì giữ nguyên. Gửi trường này mà
+	// thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2).
 	CostPrice OptNilInt64      `json:"costPrice"`
 	Status    OptVariantStatus `json:"status"`
 	// Cân nặng (gam, 1–50.000, ngoài khoảng → 422 invalid_input); null bỏ cân nặng (Task
@@ -63390,17 +63393,22 @@ func (s *UploadHeaders) init() UploadHeaders {
 
 // Ref: #/components/schemas/Variant
 type Variant struct {
-	ID        uuid.UUID     `json:"id"`
-	ProductId uuid.UUID     `json:"productId"`
-	Sku       string        `json:"sku"`
-	Barcode   string        `json:"barcode"`
-	Color     string        `json:"color"`
-	ColorHex  OptString     `json:"colorHex"`
-	Size      string        `json:"size"`
-	Price     Money         `json:"price"`
-	CostPrice OptMoney      `json:"costPrice"`
-	Status    VariantStatus `json:"status"`
-	Version   int64         `json:"version"`
+	ID        uuid.UUID `json:"id"`
+	ProductId uuid.UUID `json:"productId"`
+	Sku       string    `json:"sku"`
+	Barcode   string    `json:"barcode"`
+	Color     string    `json:"color"`
+	ColorHex  OptString `json:"colorHex"`
+	Size      string    `json:"size"`
+	Price     Money     `json:"price"`
+	// Giá nhập, gõ tay. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền
+	// catalog.cost.read (SP-2).
+	CostPrice OptMoney `json:"costPrice"`
+	// Giá vốn bình quân theo phiếu nhập kho. Vắng mặt khi chưa nhập kho lần nào có
+	// giá, hoặc khi người gọi thiếu quyền catalog.cost.read (SP-2).
+	AvgCost OptMoney      `json:"avgCost"`
+	Status  VariantStatus `json:"status"`
+	Version int64         `json:"version"`
 	// Cân nặng (gam); vắng mặt là chưa nhập (Task 190, QĐ30).
 	WeightGrams OptInt32 `json:"weightGrams"`
 }
@@ -63448,6 +63456,11 @@ func (s *Variant) GetPrice() Money {
 // GetCostPrice returns the value of CostPrice.
 func (s *Variant) GetCostPrice() OptMoney {
 	return s.CostPrice
+}
+
+// GetAvgCost returns the value of AvgCost.
+func (s *Variant) GetAvgCost() OptMoney {
+	return s.AvgCost
 }
 
 // GetStatus returns the value of Status.
@@ -63510,6 +63523,11 @@ func (s *Variant) SetCostPrice(val OptMoney) {
 	s.CostPrice = val
 }
 
+// SetAvgCost sets the value of AvgCost.
+func (s *Variant) SetAvgCost(val OptMoney) {
+	s.AvgCost = val
+}
+
 // SetStatus sets the value of Status.
 func (s *Variant) SetStatus(val VariantStatus) {
 	s.Status = val
@@ -63530,13 +63548,15 @@ func (*Variant) updateVariantRes() {}
 
 // Ref: #/components/schemas/VariantInput
 type VariantInput struct {
-	Sku       CatalogCode `json:"sku"`
-	Barcode   OptBarcode  `json:"barcode"`
-	Color     OptionText  `json:"color"`
-	ColorHex  OptColorHex `json:"colorHex"`
-	Size      OptionText  `json:"size"`
-	Price     Money       `json:"price"`
-	CostPrice OptMoney    `json:"costPrice"`
+	Sku      CatalogCode `json:"sku"`
+	Barcode  OptBarcode  `json:"barcode"`
+	Color    OptionText  `json:"color"`
+	ColorHex OptColorHex `json:"colorHex"`
+	Size     OptionText  `json:"size"`
+	Price    Money       `json:"price"`
+	// Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không
+	// ghi gì (SP-2).
+	CostPrice OptMoney `json:"costPrice"`
 }
 
 // GetSku returns the value of Sku.

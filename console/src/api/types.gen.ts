@@ -900,7 +900,7 @@ export type UpdateVariantRequest = {
     size?: OptionText;
     price?: Money;
     /**
-     * Giá nhập; null bỏ giá nhập
+     * Giá nhập; null bỏ giá nhập; vắng mặt thì giữ nguyên. Gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
      */
     costPrice?: number | null;
     status?: VariantStatus;
@@ -920,6 +920,7 @@ export type Variant = {
     size: string;
     price: Money;
     costPrice?: Money;
+    avgCost?: Money;
     status: VariantStatus;
     version: number;
     /**
