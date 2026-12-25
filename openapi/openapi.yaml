@@ -733,7 +733,8 @@ paths:
       summary: Danh sách mẫu (chưa xóa) của người bán, sửa gần nhất trước; lọc trạng thái, danh mục (gồm con), nhãn, tìm theo mã mẫu, SKU, barcode, tên không dấu; trang theo con trỏ
       description: >-
         warehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến thể ở kho đó, có thể âm); cần
-        thêm quyền inventory.read ở kho đó, không có → 403. Mẫu khớp q tối đa 1.000.
+        thêm quyền inventory.read ở kho đó, không có → 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần
+        catalog.cost.read; tồn, stock và sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
       x-permission: catalog.read
       parameters:
         - name: q
@@ -745,7 +746,7 @@ paths:
         - name: status
           in: query
           required: false
-          description: 'Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán'
+          description: 'Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc có code, thì gồm cả Ngừng bán'
           explode: true
           schema:
             type: array
@@ -773,22 +774,59 @@ paths:
         - name: stock
           in: query
           required: false
-          description: 'Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576)'
+          description: >-
+            Lọc theo tồn, cần inventory.read (thiếu → 403). low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng
+            bán), shortage thiếu so với phần giữ (Task 576): ở kho warehouseId, bắt buộc đi cùng (thiếu → 400).
+            in_stock còn tồn (tổng tồn > 0), available còn có thể bán (tổng có thể bán > 0): ở kho warehouseId, không gửi
+            thì tính trên mọi kho người gọi được xem
           schema:
             type: string
-            enum: [low, out, shortage]
+            enum: [low, out, shortage, in_stock, available]
         - name: missingImage
           in: query
           required: false
           description: 'true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)'
           schema:
             type: boolean
+        - name: include
+          in: query
+          required: false
+          description: variants = mỗi mẫu kèm variants (từng màu, size, giá, tồn)
+          schema:
+            type: string
+            enum: [variants]
+        - name: sort
+          in: query
+          required: false
+          description: >-
+            Kiểu xếp. name theo tên không dấu; cost là Giá vốn (cần catalog.cost.read, thiếu → 403), cost và price theo
+            số nhỏ nhất của các biến thể; onHand theo tổng tồn (cần inventory.read, thiếu → 403). Chưa có giá vốn hay
+            giá đứng cuối ở cả hai chiều
+          schema:
+            type: string
+            enum: [updated, code, name, cost, price, onHand]
+            default: updated
+        - name: dir
+          in: query
+          required: false
+          description: Chiều xếp. Không gửi thì updated giảm dần, kiểu khác tăng dần
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: code
+          in: query
+          required: false
+          description: Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng bán
+          schema:
+            type: string
+            maxLength: 64
         - name: cursor
           in: query
           required: false
+          description: nextCursor của trang trước, cùng sort và dir (khác → 400)
           schema:
             type: string
-            maxLength: 200
+            maxLength: 2000
         - name: limit
           in: query
           required: false
@@ -16930,7 +16968,7 @@ components:
             format: uuid
     ProductPage:
       type: object
-      required: [items]
+      required: [items, total]
       properties:
         items:
           type: array
@@ -16939,6 +16977,10 @@ components:
         nextCursor:
           type: string
           description: Có khi còn trang sau; gửi lại nguyên ở tham số cursor
+        total:
+          type: integer
+          format: int32
+          description: Số sản phẩm cha khớp bộ lọc (mọi trang)
     ProductListItem:
       type: object
       required: [id, code, name, status, categoryPath, variantCount, updatedAt]
@@ -16989,6 +17031,68 @@ components:
         updatedAt:
           type: string
           format: date-time
+        variants:
+          type: array
+          description: Mọi biến thể (cả ngừng bán) theo thứ tự của mẫu; chỉ có khi gửi include=variants
+          items:
+            $ref: "#/components/schemas/ProductListVariant"
+    ProductListVariant:
+      type: object
+      required: [id, sku, barcode, color, size, price, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        barcode:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        price:
+          $ref: "#/components/schemas/Money"
+        costPrice:
+          $ref: "#/components/schemas/Money"
+          description: Giá nhập, gõ tay. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read
+        avgCost:
+          $ref: "#/components/schemas/Money"
+          description: Giá vốn. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read
+        status:
+          $ref: "#/components/schemas/VariantStatus"
+        stock:
+          $ref: "#/components/schemas/VariantStock"
+          description: Vắng mặt khi người gọi thiếu quyền xem kho
+    VariantStock:
+      type: object
+      description: Tồn của biến thể, cộng các kho của bộ lọc (kho warehouseId, hoặc mọi kho người gọi được xem)
+      required: [onHand, inTransit, onShelf, held, damaged, available]
+      properties:
+        onHand:
+          type: integer
+          format: int64
+          description: Tồn
+        inTransit:
+          type: integer
+          format: int64
+          description: Đang giao hàng
+        onShelf:
+          type: integer
+          format: int64
+          description: Tồn trong kho = onHand − inTransit
+        held:
+          type: integer
+          format: int64
+          description: Tạm giữ
+        damaged:
+          type: integer
+          format: int64
+          description: Lỗi
+        available:
+          type: integer
+          format: int64
+          description: Có thể bán (có thể âm)
     ProductSizeStock:
       type: object
       required: [size, available]

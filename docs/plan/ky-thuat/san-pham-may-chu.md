@@ -131,7 +131,7 @@ ADR-46 nhóm 11: chèn `inventory.variant_costs` ngay **trước** `inventory.st
 | `include=variants` | Mỗi sản phẩm kèm `variants[]` |
 | `sort` = `updated` (mặc định), `code`, `name`, `cost`, `price`, `onHand`; `dir` = `asc`, `desc` | `cost` là Giá vốn. Dòng cha xếp theo số nhỏ nhất của các con với `cost`, `price`; theo tổng với `onHand`. Chưa có giá vốn luôn đứng cuối |
 | `stock` thêm `in_stock`, `available` | Còn tồn: tổng tồn > 0. Còn có thể bán: tổng có thể bán > 0. Không gửi `warehouseId` thì tính trên mọi kho người gọi được xem |
-| `code` | Khớp đúng mã cha, SKU hoặc mã vạch (ô ID của màn) |
+| `code` | Khớp đúng mã cha, SKU hoặc mã vạch (ô ID của màn). Không gửi `status` thì ra cả sản phẩm Ngừng bán (chủ shop 25/12/2026) |
 
 `ProductPage` thêm `total` (số sản phẩm cha khớp bộ lọc). `variants[]`: `id, sku, barcode, color, size, price, costPrice?, avgCost?, status, stock?{onHand, inTransit, onShelf, held, damaged, available}`.
 
