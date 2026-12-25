@@ -18,6 +18,8 @@ const ORDER_ITEMS = [
   "Tự gắn nhân viên bán hàng theo Facebook page",
   "Tự gắn người tạo đơn làm nhân viên bán hàng",
   "Tự gắn nhân viên phụ trách khách",
+  "Cho phép lọc ID đơn hoặc khách khi đang lọc kho",
+  "Không cho thêm sản phẩm cùng một lô",
   "Chỉ cho nhân viên xem báo cáo đơn của mình",
   "Tạo phiếu xuất kho thủ công cho đơn hàng",
 ];
