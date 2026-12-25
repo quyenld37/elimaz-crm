@@ -54,6 +54,7 @@ import {
   parseMoney,
   thumbSrc,
   useDebounced,
+  useLeaveBlock,
   useLeaveGuard,
   PERM,
   usePerms,
@@ -1509,6 +1510,7 @@ export function NewOrder({
   onOpenOrder?: (o: Order) => void;
 }) {
   const leave = useLeaveGuard("Đơn");
+  useLeaveBlock(leave);
   const close = () => {
     leave.guard(onClose);
   };

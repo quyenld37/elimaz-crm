@@ -146,6 +146,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   preview_required: "Cần xem trước giá của bản hiện tại (hoặc xem lại vì hàng đã đổi) rồi mới bật",
   // Đợt mã của website
   batch_conflict: "Đã có lô mã cùng tên với điều khoản khác",
+  batch_managed_by_website: "Đợt mã do website tạo, không sửa hay xóa ở đây được",
   // Đơn web
   coupon_invalid: "Mã giảm giá không dùng được cho đơn này",
   item_unavailable: "Có sản phẩm đã ngừng bán trên website",

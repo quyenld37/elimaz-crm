@@ -28,6 +28,7 @@ import {
   ColumnHead,
   ColumnTable,
   PERM,
+  PickAll,
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import { areaText, receivedText } from "./listRules";
@@ -405,13 +406,7 @@ export function DesktopTable({
       head={c.shown.map((col) => (
         <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
           {col.id === "pick" ? (
-            <Checkbox
-              aria-label="Chọn cả trang"
-              checked={n === rows.length ? true : n > 0 ? "indeterminate" : false}
-              onCheckedChange={(v) => {
-                onPickAll(v === true);
-              }}
-            />
+            <PickAll picked={n} total={rows.length} onPickAll={onPickAll} />
           ) : col.id === "ship" && !c.has("note") ? (
             "Vận chuyển, ghi chú"
           ) : (

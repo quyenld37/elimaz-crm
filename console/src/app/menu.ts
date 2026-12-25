@@ -87,6 +87,11 @@ export interface LockedGroup {
 
 /** Mục phụ của Nhanh chưa làm: vẫn hiện dưới mục menu, có ổ khóa, không bấm được. Đúng chữ và thứ tự của plan. */
 export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> = {
+  products: [
+    {
+      items: ["Thương hiệu", "Nhà cung cấp", "Lô sản phẩm", "Thời gian lưu kho", "Tồn kho", "In mã vạch"],
+    },
+  ],
   orders: [
     {
       items: [

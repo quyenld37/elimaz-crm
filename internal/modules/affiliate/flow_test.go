@@ -213,6 +213,14 @@ func (e *flowEnv) sync(orderID uuid.UUID, at time.Time) {
 
 func (e *flowEnv) deliver(o order.Order, at time.Time) uuid.UUID {
 	e.t.Helper()
+	s := e.ship(o, order.StepDelivered, at)
+	e.sync(o.ID, at)
+	return s
+}
+
+// ship gắn vận đơn mới cho đơn o rồi báo bước step của hãng; trả mã vận đơn.
+func (e *flowEnv) ship(o order.Order, step order.ShipmentStep, at time.Time) uuid.UUID {
+	e.t.Helper()
 	s := uuid.New()
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error { testkit.StubShipment(e.t, tx, o.ID, s); return nil })
 	carrier := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
@@ -220,10 +228,9 @@ func (e *flowEnv) deliver(o order.Order, at time.Time) uuid.UUID {
 		if err := e.ow().AttachShipmentBy(e.t.Context(), tx, e.shop.Seller, o.ID, s, e.oa, at); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err := e.ow().OnShipmentEvent(e.t.Context(), tx, e.shop.Seller, o.ID, s, order.StepDelivered, carrier, at)
+		_, err := e.ow().OnShipmentEvent(e.t.Context(), tx, e.shop.Seller, o.ID, s, step, carrier, at)
 		return err //nolint:wrapcheck // test
 	})
-	e.sync(o.ID, at)
 	return s
 }
 

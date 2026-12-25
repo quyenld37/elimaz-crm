@@ -30,6 +30,10 @@ const SCREENS: Screen[] = [
   scr("/settings/carriers", "Kết nối vận chuyển", "Vận chuyển"),
   scr("/cod/statements", "Đối soát COD", "Tiền", "p", { hidden: true }),
   scr("/san-pham", "Danh sách sản phẩm", "Sản phẩm"),
+  scr("/san-pham/danh-muc", "Danh mục", "Sản phẩm"),
+  scr("/san-pham/thuoc-tinh", "Thuộc tính", "Sản phẩm"),
+  scr("/san-pham/:id", "Sửa mẫu", "Sản phẩm", "p", { hidden: true }),
+  scr("/nhap-excel", "Nhập Excel", "Sản phẩm", "p", { hidden: true }),
   scr("/kho/ton", "Tồn kho", "Kho"),
   scr("/khach", "Danh sách khách hàng", "Khách hàng"),
   scr("/website/banner", "Banner trang chủ", "Website", "p", { hidden: true }),
@@ -81,6 +85,18 @@ describe("buildMenu", () => {
       "Yêu cầu về đơn hàng",
     ]);
     expect(items.find((i) => i.key === "channels")?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
+  });
+
+  it("Sản phẩm: ba mục bấm được đúng thứ tự, Nhập Excel không hiện; sáu dòng khóa không tiêu đề, đúng thứ tự", () => {
+    const products = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "products");
+    expect(products?.path).toBe("/san-pham");
+    expect(products?.children.map((c) => c.label)).toEqual(["Danh sách sản phẩm", "Danh mục", "Thuộc tính"]);
+    expect(products?.children.map((c) => c.path)).not.toContain("/nhap-excel");
+    expect(products?.locked).toEqual([
+      {
+        items: ["Thương hiệu", "Nhà cung cấp", "Lô sản phẩm", "Thời gian lưu kho", "Tồn kho", "In mã vạch"],
+      },
+    ]);
   });
 
   it("thiếu order.read thì không thấy mục Đơn hàng", () => {
@@ -183,7 +199,7 @@ describe("buildMenu", () => {
     expect(keys(flat(buildMenu(SCREENS, only, false)))).toEqual(["home"]);
     // Chủ, hoặc máy chủ chưa trả isOwner: giữ các mục khóa.
     for (const owner of [true, undefined]) {
-      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual(["home", "website", "channels", "cod"]);
+      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual(["home", "products", "website", "channels", "cod"]);
     }
   });
 

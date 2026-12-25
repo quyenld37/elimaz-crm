@@ -14,6 +14,7 @@ import { createQueryClient, onRealtimeChanged, onRealtimeResync, queryKey } from
 import { AppRoutes } from "../app/router";
 import { SCREENS } from "../app/screens";
 import { createRealtimeClient, type RealtimeState } from "../realtime/client";
+import { useRouterLeaveBlock } from "../shared/khung";
 import { watchApiLive } from "./apiHealth";
 import { Banner } from "./Banner";
 import { Layout } from "./Layout";
@@ -59,6 +60,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
   const qc = useQueryClient();
   const [realtime, setRealtime] = useState<RealtimeState | null>(null);
   const [apiDown, setApiDown] = useState(false);
+  useRouterLeaveBlock();
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
 
   useEffect(() => {

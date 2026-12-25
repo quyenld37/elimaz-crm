@@ -441,6 +441,10 @@ type DeleteConversationTagRes interface {
 	deleteConversationTagRes()
 }
 
+type DeleteCouponBatchRes interface {
+	deleteCouponBatchRes()
+}
+
 type DeleteCouponRes interface {
 	deleteCouponRes()
 }
@@ -835,6 +839,10 @@ type GetShipmentCodRes interface {
 
 type GetShipmentRes interface {
 	getShipmentRes()
+}
+
+type GetShopProfileRes interface {
+	getShopProfileRes()
 }
 
 type GetStockDocumentRes interface {
@@ -1381,6 +1389,10 @@ type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
 }
 
+type PutShopProfileRes interface {
+	putShopProfileRes()
+}
+
 type ReceiveReturnRes interface {
 	receiveReturnRes()
 }
@@ -1751,6 +1763,10 @@ type UpdateCategoryRes interface {
 
 type UpdateConversationTagRes interface {
 	updateConversationTagRes()
+}
+
+type UpdateCouponBatchRes interface {
+	updateCouponBatchRes()
 }
 
 type UpdateCouponRes interface {
