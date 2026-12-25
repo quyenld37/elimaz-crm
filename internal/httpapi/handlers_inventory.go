@@ -267,6 +267,69 @@ func (h *handler) setImportPrices(ctx context.Context, tx pgx.Tx, u identity.Aut
 	return nil
 }
 
+// postedWrite là inventoryWrite trên phiếu id khi người gọi có inventory.documents.post ở kho của phiếu; cur là phiếu trước
+// khi ghi (đọc không khóa).
+func (h *handler) postedWrite(ctx context.Context, status int, id uuid.UUID,
+	change func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error),
+) (any, error) {
+	return h.inventoryWrite(ctx, status, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser) (any, error) {
+		cur, err := documentAt(ctx, tx, u, id, permDocPost)
+		if err != nil {
+			return nil, err
+		}
+		return change(tx, w, u, cur)
+	})
+}
+
+// EditPostedStockDocument (PUT …/documents/{id}/posted, inventory.documents.post ở kho của phiếu): sửa phiếu nhập, xuất đã
+// ghi sổ. Người thiếu catalog.cost.read gửi được giá (gõ từ giấy của nhà cung cấp, như phiếu nháp) nhưng không đọc lại
+// được; dòng không gửi unitCost giữ giá cũ.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) EditPostedStockDocument(ctx context.Context, req *gen.EditPostedStockDocumentRequest,
+	params gen.EditPostedStockDocumentParams,
+) (gen.EditPostedStockDocumentRes, error) {
+	in := inventory.DocumentEdit{
+		Party: string(req.Party), Note: req.Note, Lines: make([]inventory.DocumentLine, 0, len(req.Lines)),
+	}
+	for _, l := range req.Lines {
+		line := inventory.DocumentLine{VariantID: l.VariantId, Quantity: l.Quantity, KeepCost: !l.UnitCost.Set}
+		if v, ok := l.UnitCost.Get(); ok {
+			line.UnitCost = &v
+		}
+		in.Lines = append(in.Lines, line)
+	}
+	out, err := h.postedWrite(ctx, http.StatusOK, params.ID, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error) {
+		d, err := w.EditPosted(ctx, tx, params.ID, req.Version, in, staffActor(u))
+		if err != nil {
+			return nil, err //nolint:wrapcheck // sentinel của inventory
+		}
+		return h.documentAudited(ctx, tx, u, "inventory.document.edit", &cur, d)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.StockDocument), nil //nolint:forcetypeassert // fn trên trả *gen.StockDocument
+}
+
+// DeletePostedStockDocument (POST …/documents/{id}/delete, inventory.documents.post ở kho của phiếu): xóa phiếu nhập, xuất
+// đã ghi sổ → 204.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) DeletePostedStockDocument(ctx context.Context, req *gen.StockDocumentVersion,
+	params gen.DeletePostedStockDocumentParams,
+) (gen.DeletePostedStockDocumentRes, error) {
+	if _, err := h.postedWrite(ctx, http.StatusNoContent, params.ID, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error) {
+		if err := w.DeletePosted(ctx, tx, params.ID, req.Version, staffActor(u)); err != nil {
+			return nil, err //nolint:wrapcheck // sentinel của inventory
+		}
+		return nil, h.audit(ctx, tx, u, "inventory.document.delete", "inventory.stock_document", cur.ID, documentAudit(cur), nil)
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.DeletePostedStockDocumentNoContent{}, nil
+}
+
 // CancelStockDocument (POST …/documents/{id}/cancel, inventory.documents.create ở kho của phiếu): hủy phiếu nháp.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -291,7 +354,7 @@ func (h *handler) CancelStockDocument(ctx context.Context, req *gen.StockDocumen
 	return out.(*gen.StockDocument), nil //nolint:forcetypeassert // fn trên trả *gen.StockDocument
 }
 
-// GetStockDocument (GET …/documents/{id}, inventory.read ở kho của phiếu).
+// GetStockDocument (GET …/documents/{id}, inventory.read ở kho của phiếu); phiếu đã xóa → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetStockDocument(ctx context.Context, params gen.GetStockDocumentParams) (gen.GetStockDocumentRes, error) {
@@ -303,6 +366,9 @@ func (h *handler) GetStockDocument(ctx context.Context, params gen.GetStockDocum
 		}
 		if err := canAt(u, d.WarehouseID, permInvRead); err != nil {
 			return err
+		}
+		if d.DeletedAt != nil {
+			return inventory.ErrNotFound
 		}
 		out, err = h.documentNamed(ctx, tx, u, d)
 		return err
