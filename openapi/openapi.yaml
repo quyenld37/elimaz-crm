@@ -4068,7 +4068,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createCouponBatch
-      summary: 'Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã gắn SĐT đó (Task M2-14)'
+      summary: 'Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng template.maxUses lần (Task M2-14, KM-1)'
       x-permission: promotion.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -12776,6 +12776,11 @@ components:
           description: Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale — mọi món thiếu hàng (Task 200)
           items:
             $ref: "#/components/schemas/FlashShortage"
+        codes:
+          type: array
+          description: Chỉ có ở code_taken của createCouponBatch — tối đa 20 mã tự nhập bị trùng, theo thứ tự nhập (KM-1)
+          items:
+            type: string
         count:
           type: integer
           format: int32
@@ -19523,6 +19528,12 @@ components:
         validTo:
           type: string
           format: date-time
+        maxUses:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: Số lần dùng của mỗi mã, bỏ trống là 1; lô của website chỉ nhận 1 (KM-1)
     CreateCouponRequest:
       type: object
       additionalProperties: false
@@ -19624,7 +19635,7 @@ components:
     CreateCouponBatchRequest:
       type: object
       additionalProperties: false
-      required: [name, quantity, template]
+      required: [name, template]
       properties:
         name:
           type: string
@@ -19638,7 +19649,7 @@ components:
           format: int32
           minimum: 1
           maximum: 100000
-          description: Bằng số SĐT khi có boundPhones
+          description: Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT khi có boundPhones
         template:
           $ref: "#/components/schemas/CouponTemplate"
         boundPhones:
@@ -19646,6 +19657,14 @@ components:
           maxItems: 100000
           items:
             $ref: "#/components/schemas/PhoneInput"
+        codes:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items:
+            type: string
+            pattern: "^[A-Za-z0-9-]{3,32}$"
+          description: Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
     CouponBatch:
       type: object
       required: [id, name, prefix, quantity, template, createdAt]

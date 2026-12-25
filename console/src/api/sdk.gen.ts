@@ -1459,7 +1459,7 @@ export const updateCoupon = <ThrowOnError extends boolean = false>(options: Opti
 export const listCouponBatches = <ThrowOnError extends boolean = false>(options?: Options<ListCouponBatchesData, ThrowOnError>): RequestResult<ListCouponBatchesResponses, ListCouponBatchesErrors, ThrowOnError> => (options?.client ?? client).get<ListCouponBatchesResponses, ListCouponBatchesErrors, ThrowOnError>({ url: '/api/v1/coupon-batches', ...options });
 
 /**
- * Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã gắn SĐT đó (Task M2-14)
+ * Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng template.maxUses lần (Task M2-14, KM-1)
  */
 export const createCouponBatch = <ThrowOnError extends boolean = false>(options: Options<CreateCouponBatchData, ThrowOnError>): RequestResult<CreateCouponBatchResponses, CreateCouponBatchErrors, ThrowOnError> => (options.client ?? client).post<CreateCouponBatchResponses, CreateCouponBatchErrors, ThrowOnError>({
     url: '/api/v1/coupon-batches',

@@ -71,6 +71,10 @@ export type Error = {
      */
     shortages?: Array<FlashShortage>;
     /**
+     * Chỉ có ở code_taken của createCouponBatch — tối đa 20 mã tự nhập bị trùng, theo thứ tự nhập (KM-1)
+     */
+    codes?: Array<string>;
+    /**
      * Chỉ có ở uncounted_lines — số biến thể phải đếm mà chưa có dòng (M7, Task 262)
      */
     count?: number;
@@ -4085,6 +4089,10 @@ export type CouponTemplate = {
     perCustomerLimit?: number;
     validFrom: string;
     validTo: string;
+    /**
+     * Số lần dùng của mỗi mã, bỏ trống là 1; lô của website chỉ nhận 1 (KM-1)
+     */
+    maxUses?: number;
 };
 
 export type CreateCouponRequest = {
@@ -4133,11 +4141,15 @@ export type CreateCouponBatchRequest = {
     name: string;
     prefix?: string;
     /**
-     * Bằng số SĐT khi có boundPhones
+     * Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT khi có boundPhones
      */
-    quantity: number;
+    quantity?: number;
     template: CouponTemplate;
     boundPhones?: Array<PhoneInput>;
+    /**
+     * Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
+     */
+    codes?: Array<string>;
 };
 
 export type CouponBatch = {

@@ -16689,6 +16689,8 @@ type CouponTemplate struct {
 	PerCustomerLimit OptInt32       `json:"perCustomerLimit"`
 	ValidFrom        time.Time      `json:"validFrom"`
 	ValidTo          time.Time      `json:"validTo"`
+	// Số lần dùng của mỗi mã, bỏ trống là 1; lô của website chỉ nhận 1 (KM-1).
+	MaxUses OptInt32 `json:"maxUses"`
 }
 
 // GetName returns the value of Name.
@@ -16736,6 +16738,11 @@ func (s *CouponTemplate) GetValidTo() time.Time {
 	return s.ValidTo
 }
 
+// GetMaxUses returns the value of MaxUses.
+func (s *CouponTemplate) GetMaxUses() OptInt32 {
+	return s.MaxUses
+}
+
 // SetName sets the value of Name.
 func (s *CouponTemplate) SetName(val string) {
 	s.Name = val
@@ -16779,6 +16786,11 @@ func (s *CouponTemplate) SetValidFrom(val time.Time) {
 // SetValidTo sets the value of ValidTo.
 func (s *CouponTemplate) SetValidTo(val time.Time) {
 	s.ValidTo = val
+}
+
+// SetMaxUses sets the value of MaxUses.
+func (s *CouponTemplate) SetMaxUses(val OptInt32) {
+	s.MaxUses = val
 }
 
 // Ref: #/components/schemas/CreateAttributeRequest
@@ -17476,10 +17488,14 @@ func (s *CreateConversationTagRequest) SetSort(val OptInt32) {
 type CreateCouponBatchRequest struct {
 	Name   string    `json:"name"`
 	Prefix OptString `json:"prefix"`
-	// Bằng số SĐT khi có boundPhones.
-	Quantity    int32          `json:"quantity"`
+	// Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT
+	// khi có boundPhones.
+	Quantity    OptInt32       `json:"quantity"`
 	Template    CouponTemplate `json:"template"`
 	BoundPhones []PhoneInput   `json:"boundPhones"`
+	// Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân
+	// biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1).
+	Codes []string `json:"codes"`
 }
 
 // GetName returns the value of Name.
@@ -17493,7 +17509,7 @@ func (s *CreateCouponBatchRequest) GetPrefix() OptString {
 }
 
 // GetQuantity returns the value of Quantity.
-func (s *CreateCouponBatchRequest) GetQuantity() int32 {
+func (s *CreateCouponBatchRequest) GetQuantity() OptInt32 {
 	return s.Quantity
 }
 
@@ -17507,6 +17523,11 @@ func (s *CreateCouponBatchRequest) GetBoundPhones() []PhoneInput {
 	return s.BoundPhones
 }
 
+// GetCodes returns the value of Codes.
+func (s *CreateCouponBatchRequest) GetCodes() []string {
+	return s.Codes
+}
+
 // SetName sets the value of Name.
 func (s *CreateCouponBatchRequest) SetName(val string) {
 	s.Name = val
@@ -17518,7 +17539,7 @@ func (s *CreateCouponBatchRequest) SetPrefix(val OptString) {
 }
 
 // SetQuantity sets the value of Quantity.
-func (s *CreateCouponBatchRequest) SetQuantity(val int32) {
+func (s *CreateCouponBatchRequest) SetQuantity(val OptInt32) {
 	s.Quantity = val
 }
 
@@ -17530,6 +17551,11 @@ func (s *CreateCouponBatchRequest) SetTemplate(val CouponTemplate) {
 // SetBoundPhones sets the value of BoundPhones.
 func (s *CreateCouponBatchRequest) SetBoundPhones(val []PhoneInput) {
 	s.BoundPhones = val
+}
+
+// SetCodes sets the value of Codes.
+func (s *CreateCouponBatchRequest) SetCodes(val []string) {
+	s.Codes = val
 }
 
 // Ref: #/components/schemas/CreateCouponRequest
@@ -22455,6 +22481,9 @@ type Error struct {
 	// Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale — mọi món
 	// thiếu hàng (Task 200).
 	Shortages []FlashShortage `json:"shortages"`
+	// Chỉ có ở code_taken của createCouponBatch — tối đa 20 mã tự nhập bị trùng, theo
+	// thứ tự nhập (KM-1).
+	Codes []string `json:"codes"`
 	// Chỉ có ở uncounted_lines — số biến thể phải đếm mà chưa có dòng (M7, Task 262).
 	Count OptInt32 `json:"count"`
 	// Chỉ có ở legacy_return_exists, import_exists — bản ghi đã có (M7, Task 264, 268).
@@ -22567,6 +22596,11 @@ func (s *Error) GetAssignee() OptActor {
 // GetShortages returns the value of Shortages.
 func (s *Error) GetShortages() []FlashShortage {
 	return s.Shortages
+}
+
+// GetCodes returns the value of Codes.
+func (s *Error) GetCodes() []string {
+	return s.Codes
 }
 
 // GetCount returns the value of Count.
@@ -22692,6 +22726,11 @@ func (s *Error) SetAssignee(val OptActor) {
 // SetShortages sets the value of Shortages.
 func (s *Error) SetShortages(val []FlashShortage) {
 	s.Shortages = val
+}
+
+// SetCodes sets the value of Codes.
+func (s *Error) SetCodes(val []string) {
+	s.Codes = val
 }
 
 // SetCount sets the value of Count.
