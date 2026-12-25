@@ -3207,6 +3207,16 @@ export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'can
 export type OrderStatusGroup = 'new' | 'packing' | 'shipping' | 'cancelled_returned';
 
 /**
+ * Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm nháp, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công, failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn
+ */
+export type OrderReportColumn = 'new' | 'awaiting' | 'confirmed' | 'out_of_stock' | 'transfer' | 'packing' | 'packed' | 'awaiting_pickup' | 'shipping' | 'delivered' | 'failed' | 'cancel_customer' | 'cancel_system' | 'cancel_carrier' | 'returning' | 'return_confirm' | 'returned';
+
+/**
+ * created ngày tạo đơn, handed_over ngày gửi hãng: lúc CRM tạo vận đơn hiện hành, kể cả khi hãng chưa nhận (đang gửi hãng); gửi lại không đổi ngày; đơn không còn vận đơn hiện hành (như đã hủy) không có ngày này. delivered lần giao xong cuối cùng
+ */
+export type OrderDateBasis = 'created' | 'handed_over' | 'delivered';
+
+/**
  * ship đơn giao hàng, exchange đơn đổi, customer_return khách trả hàng
  */
 export type OrderType = 'ship' | 'exchange' | 'customer_return';
@@ -7566,6 +7576,85 @@ export type SalesOverview = {
     days: Array<SalesOverviewDayRow>;
 };
 
+/**
+ * orders: số đơn; amount: tiền hàng sau mọi giảm giá, không gồm phí ship
+ */
+export type OrderStatusCell = {
+    orders: ReportCount;
+    amount: Money;
+};
+
+/**
+ * Đủ 17 cột của OrderReportColumn, cột không có đơn là 0
+ */
+export type OrderStatusCells = {
+    new: OrderStatusCell;
+    awaiting: OrderStatusCell;
+    confirmed: OrderStatusCell;
+    out_of_stock: OrderStatusCell;
+    transfer: OrderStatusCell;
+    packing: OrderStatusCell;
+    packed: OrderStatusCell;
+    awaiting_pickup: OrderStatusCell;
+    shipping: OrderStatusCell;
+    delivered: OrderStatusCell;
+    failed: OrderStatusCell;
+    cancel_customer: OrderStatusCell;
+    cancel_system: OrderStatusCell;
+    cancel_carrier: OrderStatusCell;
+    returning: OrderStatusCell;
+    return_confirm: OrderStatusCell;
+    returned: OrderStatusCell;
+};
+
+export type OrderStatusMatrixRow = {
+    /**
+     * YYYY-MM-DD (day), YYYY-MM (month), mã kho, mã nhân viên hay none (chưa gán), mã nguồn hay none (không rõ nguồn); total ở dòng Tổng
+     */
+    key: string;
+    label: string;
+    cells: OrderStatusCells;
+};
+
+export type OrderStatusMatrix = {
+    from: string;
+    to: string;
+    /**
+     * Chỉ dòng có đơn; ngày, tháng mới nhất trước; kho, nhân viên, nguồn theo tên, none đứng cuối
+     */
+    rows: Array<OrderStatusMatrixRow>;
+    total: OrderStatusMatrixRow;
+};
+
+/**
+ * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công
+ */
+export type OrderSourceFunnelRow = {
+    /**
+     * facebook, web, manual, unknown; rỗng ở dòng Tổng
+     */
+    channel: string;
+    /**
+     * Mã nguồn đơn, hay none (không rõ nguồn); không có ở dòng cả kênh và dòng Tổng
+     */
+    sourceId?: string;
+    label: string;
+    created: OrderStatusCell;
+    lost: OrderStatusCell;
+    net: OrderStatusCell;
+    delivered: OrderStatusCell;
+};
+
+export type OrderSourceFunnel = {
+    from: string;
+    to: string;
+    /**
+     * Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
+     */
+    rows: Array<OrderSourceFunnelRow>;
+    total: OrderSourceFunnelRow;
+};
+
 export type SalesDashboardHourRow = {
     hour: number;
     active: ReportAmounts;
@@ -9295,6 +9384,51 @@ export type ReportTo = string;
  * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)
  */
 export type ReportBasis = 'placed' | 'completed';
+
+/**
+ * Ngày xếp đơn vào kỳ; bỏ trống là ngày tạo
+ */
+export type ReportDateBasis = OrderDateBasis;
+
+/**
+ * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+ */
+export type ReportOrderWarehouseIds = Array<string>;
+
+/**
+ * Chỉ đơn thuộc các cột này của báo cáo Đơn hàng theo trạng thái (lặp tham số cho nhiều cột). Có reportColumn, dateBasis, reportFrom hay reportTo thì chỉ lấy đơn giao hàng, trong phạm vi Page của quyền report.sales.read, đúng điều kiện của getOrderStatusMatrix; thiếu quyền đó → 403 forbidden
+ */
+export type OrderReportColumns = Array<OrderReportColumn>;
+
+/**
+ * Ngày mà reportFrom, reportTo lọc; bỏ trống là ngày tạo
+ */
+export type OrderReportDateBasis = OrderDateBasis;
+
+/**
+ * Ngày đầu (giờ Việt Nam, tính trọn ngày), gửi cùng reportTo; thiếu một trong hai → 400 invalid_input
+ */
+export type OrderReportFrom = string;
+
+/**
+ * Ngày cuối (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+ */
+export type OrderReportTo = string;
+
+/**
+ * true = chỉ đơn chưa gán nhân viên phụ trách; false như không gửi
+ */
+export type OrderUnassigned = boolean;
+
+/**
+ * true = chỉ đơn không rõ nguồn; false như không gửi
+ */
+export type OrderNoTrafficSource = boolean;
+
+/**
+ * Chỉ đơn của Page này (channel_accounts.id)
+ */
+export type OrderPageId = string;
 
 /**
  * Kênh của đơn (lặp tham số cho nhiều kênh)
@@ -12050,6 +12184,34 @@ export type ListOrdersData = {
          */
         orderType?: OrderType;
         /**
+         * Chỉ đơn thuộc các cột này của báo cáo Đơn hàng theo trạng thái (lặp tham số cho nhiều cột). Có reportColumn, dateBasis, reportFrom hay reportTo thì chỉ lấy đơn giao hàng, trong phạm vi Page của quyền report.sales.read, đúng điều kiện của getOrderStatusMatrix; thiếu quyền đó → 403 forbidden
+         */
+        reportColumn?: Array<OrderReportColumn>;
+        /**
+         * Ngày mà reportFrom, reportTo lọc; bỏ trống là ngày tạo
+         */
+        dateBasis?: OrderDateBasis;
+        /**
+         * Ngày đầu (giờ Việt Nam, tính trọn ngày), gửi cùng reportTo; thiếu một trong hai → 400 invalid_input
+         */
+        reportFrom?: string;
+        /**
+         * Ngày cuối (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        reportTo?: string;
+        /**
+         * true = chỉ đơn chưa gán nhân viên phụ trách; false như không gửi
+         */
+        unassigned?: boolean;
+        /**
+         * true = chỉ đơn không rõ nguồn; false như không gửi
+         */
+        noTrafficSource?: boolean;
+        /**
+         * Chỉ đơn của Page này (channel_accounts.id)
+         */
+        pageId?: string;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -12150,6 +12312,34 @@ export type CountOrdersData = {
          * Chỉ đơn thuộc loại đơn này
          */
         orderType?: OrderType;
+        /**
+         * Chỉ đơn thuộc các cột này của báo cáo Đơn hàng theo trạng thái (lặp tham số cho nhiều cột). Có reportColumn, dateBasis, reportFrom hay reportTo thì chỉ lấy đơn giao hàng, trong phạm vi Page của quyền report.sales.read, đúng điều kiện của getOrderStatusMatrix; thiếu quyền đó → 403 forbidden
+         */
+        reportColumn?: Array<OrderReportColumn>;
+        /**
+         * Ngày mà reportFrom, reportTo lọc; bỏ trống là ngày tạo
+         */
+        dateBasis?: OrderDateBasis;
+        /**
+         * Ngày đầu (giờ Việt Nam, tính trọn ngày), gửi cùng reportTo; thiếu một trong hai → 400 invalid_input
+         */
+        reportFrom?: string;
+        /**
+         * Ngày cuối (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        reportTo?: string;
+        /**
+         * true = chỉ đơn chưa gán nhân viên phụ trách; false như không gửi
+         */
+        unassigned?: boolean;
+        /**
+         * true = chỉ đơn không rõ nguồn; false như không gửi
+         */
+        noTrafficSource?: boolean;
+        /**
+         * Chỉ đơn của Page này (channel_accounts.id)
+         */
+        pageId?: string;
     };
     url: '/api/v1/orders/counts';
 };
@@ -21763,6 +21953,106 @@ export type GetSalesOverviewResponses = {
 };
 
 export type GetSalesOverviewResponse = GetSalesOverviewResponses[keyof GetSalesOverviewResponses];
+
+export type GetOrderStatusMatrixData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Ngày xếp đơn vào kỳ; bỏ trống là ngày tạo
+         */
+        basis?: OrderDateBasis;
+        /**
+         * Mỗi dòng là: day ngày, month tháng (cả hai theo basis), warehouse kho, staff nhân viên phụ trách, channel nguồn đơn (tab Kênh bán của Nhanh)
+         */
+        rowBy: 'day' | 'month' | 'warehouse' | 'staff' | 'channel';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+    };
+    url: '/api/v1/reports/sales/status-matrix';
+};
+
+export type GetOrderStatusMatrixErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetOrderStatusMatrixError = GetOrderStatusMatrixErrors[keyof GetOrderStatusMatrixErrors];
+
+export type GetOrderStatusMatrixResponses = {
+    /**
+     * getOrderStatusMatrix
+     */
+    200: OrderStatusMatrix;
+};
+
+export type GetOrderStatusMatrixResponse = GetOrderStatusMatrixResponses[keyof GetOrderStatusMatrixResponses];
+
+export type GetOrderSourceFunnelData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Ngày xếp đơn vào kỳ; bỏ trống là ngày tạo
+         */
+        basis?: OrderDateBasis;
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Page (channel_accounts.id); ngoài phạm vi report.sales.read → 403 forbidden
+         */
+        pageId?: Array<string>;
+        /**
+         * Nguồn đơn (traffic_sources.id)
+         */
+        sourceId?: Array<string>;
+        /**
+         * Kênh của đơn (lặp tham số cho nhiều kênh)
+         */
+        channel?: Array<OrderChannel>;
+    };
+    url: '/api/v1/reports/sales/source-funnel';
+};
+
+export type GetOrderSourceFunnelErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetOrderSourceFunnelError = GetOrderSourceFunnelErrors[keyof GetOrderSourceFunnelErrors];
+
+export type GetOrderSourceFunnelResponses = {
+    /**
+     * getOrderSourceFunnel
+     */
+    200: OrderSourceFunnel;
+};
+
+export type GetOrderSourceFunnelResponse = GetOrderSourceFunnelResponses[keyof GetOrderSourceFunnelResponses];
 
 export type GetTodoData = {
     body?: never;

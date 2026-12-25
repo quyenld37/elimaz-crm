@@ -28,7 +28,7 @@
 | TQ-3 | Tổng tồn, giá trị tồn | Khối Tồn kho; dòng Tổng báo cáo Tồn kho | SP-2 (`variant_costs_v`, quyền giá) |
 | BC-3 | Bán chạy | Khối Bán chạy | Ở `bao-cao-may-chu.md` |
 
-Lợi nhuận, %DT: khóa, không làm máy chủ (xem `tong-quan-man-hinh.md`).
+**TQ-4 (thêm 25/12, chủ shop yêu cầu hiện Lợi nhuận, %DT).** Làm sau khi KHO-2 (giá vốn bình quân) gộp. `getSalesOverview`: mỗi bộ số `now`, `previous` thêm `profit` (Doanh thu trừ số lượng × giá vốn bình quân, trên cùng tập đơn với `revenue`, kể cả đơn chưa xuất kho) và `missingCost` (số dòng hàng chưa có giá vốn, không trừ vào `profit`). Chưa dòng nào có giá vốn: `profit` là null. Thiếu `catalog.cost.read`: không trả hai khóa này, như KHO-2. Test trước: số viết tay, thiếu giá vốn, thiếu quyền, tổng bằng cộng các kênh. Model Opus, `reviewer` ĐẠT mới mở pull request.
 
 ---
 

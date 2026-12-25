@@ -31,14 +31,19 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	f := listOrdersFilter(gen.ListOrdersParams{
+	f, err := listOrdersFilter(u, gen.ListOrdersParams{
 		Channel: params.Channel, TrafficSourceId: params.TrafficSourceId, CareBy: params.CareBy,
 		CreatedFrom: params.CreatedFrom, CreatedTo: params.CreatedTo, DuplicateSuspect: params.DuplicateSuspect,
 		WarehouseId: params.WarehouseId, CarrierKey: params.CarrierKey, TrackingCode: params.TrackingCode,
 		VariantId: params.VariantId, StatusGroup: params.StatusGroup, OrderType: params.OrderType,
+		ReportColumn: params.ReportColumn, DateBasis: params.DateBasis, ReportFrom: params.ReportFrom, ReportTo: params.ReportTo,
+		Unassigned: params.Unassigned, NoTrafficSource: params.NoTrafficSource, PageId: params.PageId,
 	})
+	if err != nil {
+		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
+	}
 	var counts queries.OrderCountsResult
-	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
+	err = h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
 		counts, err = queries.OrderCounts(ctx, tx, f)
 		return orderListErr(err)
 	})

@@ -68,6 +68,7 @@ import {
 } from "../../shared/orderReport";
 import { BulkBar } from "./BulkBar";
 import type { FormDraft } from "./formRules";
+import { linkChips, linkDaysText, linkFilters, linkQuery } from "./linkFilters";
 import { EMPTY_HINT } from "./listRules";
 import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
@@ -77,13 +78,12 @@ import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import { reportListQuery, type OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
 import { STATUS_FILTERS, TABS, sliceCount, sliceQuery, type SubTab } from "./tabs";
-import { useOrderJobs, type DetailTab } from "./useOrderJobs";
+import { DETAIL_TABS, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
 const REFRESH_MS = 20_000;
 const ALL = "all";
 const DEFAULT_RANGE: Range = "30d";
-const DETAIL_TABS: readonly DetailTab[] = ["tin", "sua", "in", "gui", "lich"];
 
 const NARROW = "(width < 1440px)";
 const onNarrow = subscribeMedia(NARROW);
@@ -121,6 +121,7 @@ function useFilters() {
     tab,
     sub,
     status,
+    link: linkFilters(sp),
     range: RANGES.find((r) => r === sp.get("ky")) ?? defaultRange,
     source: sp.get("nguon") ?? "",
     care: sp.get("nv") ?? "",
@@ -145,8 +146,10 @@ function useFilters() {
 }
 type Filters = ReturnType<typeof useFilters>;
 const NO_REPORT = Object.fromEntries(ORDER_REPORT_KEYS.map((k) => [k, ""]));
+const NO_LINK = { statusGroup: "", createdFrom: "", createdTo: "", orderType: "", channel: "" };
 const NO_FILTER = {
   ...NO_REPORT,
+  ...NO_LINK,
   ky: "",
   nguon: "",
   nv: "",
@@ -235,9 +238,12 @@ export function OrderList() {
   });
   const staff = useStaff();
 
+  // Lọc ngày từ link thì thay ô Ngày tạo.
+  const days = linkDaysText(f.link);
   const base: NonNullable<CountOrdersData["query"]> = {
     ...(f.report === undefined ? {} : reportListQuery(f.report)),
-    ...rangeQuery(f.range, today),
+    ...(days === "" ? rangeQuery(f.range, today) : {}),
+    ...linkQuery(f.link),
     ...(search.q === "" ? {} : { q: search.q }),
     ...(f.source === "" ? {} : { trafficSourceId: [f.source] }),
     ...(f.care === "" ? {} : { careBy: f.care }),
@@ -380,7 +386,15 @@ export function OrderList() {
                 className="max-w-full rounded-full pr-2 pl-3 text-xs"
                 aria-label={`Bỏ lọc ${c.text}`}
                 onClick={() => {
-                  f.set(c.key === "bc" ? NO_REPORT : { [c.key]: "", ...(c.key === "sp" ? { spten: "" } : {}) });
+                  f.set(
+                    c.key === "bc"
+                      ? NO_REPORT
+                      : {
+                          [c.key]: "",
+                          ...(c.key === "sp" ? { spten: "" } : {}),
+                          ...(c.key === "createdFrom" ? { createdTo: "" } : {}),
+                        },
+                  );
                 }}
               >
                 <span className="min-w-0 truncate">{c.text}</span> <X />
@@ -406,7 +420,7 @@ export function OrderList() {
                 (slice.labels.length === 1 && slice.labels[0] !== undefined
                   ? EMPTY_HINT[slice.labels[0]]
                   : undefined) ??
-                `Đang xem ${RANGE_TEXT[f.range].toLowerCase()}. Bỏ bớt bộ lọc hoặc chọn khoảng ngày dài hơn.`
+                `Đang xem ${days === "" ? RANGE_TEXT[f.range].toLowerCase() : `ngày tạo ${days}`}. Bỏ bớt bộ lọc hoặc chọn khoảng ngày dài hơn.`
               }
               action={
                 <Button variant="outline" onClick={clear}>
@@ -544,7 +558,8 @@ function filterChips(f: Filters, name: { report: string; source: string; care: s
   return [
     f.report !== undefined && { key: "bc", text: name.report },
     f.customer !== "" && { key: "khach", text: `Khách: ${name.customer}` },
-    f.range !== f.defaultRange && { key: "ky", text: RANGE_TEXT[f.range] },
+    ...linkChips(f.link),
+    linkDaysText(f.link) === "" && f.range !== f.defaultRange && { key: "ky", text: RANGE_TEXT[f.range] },
     f.status !== undefined && { key: "tt", text: f.status.text },
     f.carrier !== "" && { key: "hang", text: "SPX" },
     f.tracking !== "" && { key: "mvd", text: `Mã vận đơn: ${f.tracking}` },
@@ -716,17 +731,19 @@ function Toolbar({
   phone: boolean;
   menu: ReactNode;
 }) {
+  const days = linkDaysText(f.link);
   const range = (
     <Select
-      value={f.range}
+      value={days === "" ? f.range : "link"}
       onValueChange={(v) => {
-        f.set({ ky: v === f.defaultRange ? "" : v });
+        f.set({ ky: v === f.defaultRange ? "" : v, createdFrom: "", createdTo: "" });
       }}
     >
       <SelectTrigger aria-label="Ngày tạo" className="w-full data-[size=default]:h-9 md:w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
+        {days !== "" && <SelectItem value="link">{days}</SelectItem>}
         {RANGES.map((r) => (
           <SelectItem key={r} value={r}>
             {RANGE_TEXT[r]}

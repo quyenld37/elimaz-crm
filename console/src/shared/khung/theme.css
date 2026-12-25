@@ -76,6 +76,11 @@
   --st-gray-line: #dadfe6;
   --st-gray-fg: #475569;
   --st-gray-dot: #94a3b8;
+  /* Đơn Mới: nền đặc như Nhanh, để khác hẳn sắc sky nhạt của Đã xác nhận. */
+  --st-blue-bg: #2563eb;
+  --st-blue-line: #2563eb;
+  --st-blue-fg: #ffffff;
+  --st-blue-dot: #ffffff;
   --st-violet-bg: #f2ecff;
   --st-violet-line: #d6c6fc;
   --st-violet-fg: #6527d6;
@@ -103,6 +108,8 @@
   --st-green-bg: #e2f8ea;
   --st-green-line: #b2ebc7;
   --st-green-fg: #137a3c;
+  /* % tăng so kỳ trước: tươi hơn chữ nhãn (chủ shop 25/12/2026). Chỉ đi cùng mũi tên. */
+  --up: #16a34a;
   --st-green-dot: #22c55e;
   --st-red-bg: #ffe8e8;
   --st-red-line: #fababa;
@@ -165,6 +172,10 @@
   --color-st-gray-line: var(--st-gray-line);
   --color-st-gray-fg: var(--st-gray-fg);
   --color-st-gray-dot: var(--st-gray-dot);
+  --color-st-blue-bg: var(--st-blue-bg);
+  --color-st-blue-line: var(--st-blue-line);
+  --color-st-blue-fg: var(--st-blue-fg);
+  --color-st-blue-dot: var(--st-blue-dot);
   --color-st-violet-bg: var(--st-violet-bg);
   --color-st-violet-line: var(--st-violet-line);
   --color-st-violet-fg: var(--st-violet-fg);
@@ -192,6 +203,7 @@
   --color-st-green-bg: var(--st-green-bg);
   --color-st-green-line: var(--st-green-line);
   --color-st-green-fg: var(--st-green-fg);
+  --color-up: var(--up);
   --color-st-green-dot: var(--st-green-dot);
   --color-st-red-bg: var(--st-red-bg);
   --color-st-red-line: var(--st-red-line);
