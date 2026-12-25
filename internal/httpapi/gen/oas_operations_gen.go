@@ -431,6 +431,7 @@ const (
 	SetProductClassificationOperation       OperationName = "SetProductClassification"
 	SetProductImageColorOperation           OperationName = "SetProductImageColor"
 	SetShipmentManualStatusOperation        OperationName = "SetShipmentManualStatus"
+	SetStaffAccessOperation                 OperationName = "SetStaffAccess"
 	SetWarehousePickupOperation             OperationName = "SetWarehousePickup"
 	SetWebCampaignStateOperation            OperationName = "SetWebCampaignState"
 	SetWebIntakeOperation                   OperationName = "SetWebIntake"

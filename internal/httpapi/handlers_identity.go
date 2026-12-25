@@ -124,16 +124,12 @@ func (h *handler) ListPermissions(context.Context) (gen.ListPermissionsRes, erro
 	return &out, nil
 }
 
-// CreateRole (POST /api/v1/identity/roles, identity.roles.manage) tạo vai trò tự định nghĩa → 201 (luật ở
-// identity.CreateRole).
+// CreateRole (POST /api/v1/identity/roles, identity.roles.manage): không còn dùng, danh sách nhóm là cố định (ADR-50) →
+// 422 roles_fixed.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) CreateRole(ctx context.Context, req *gen.CreateRoleRequest, _ gen.CreateRoleParams) (gen.CreateRoleRes, error) {
-	in := roleInput(req.Name, req.Permissions)
-	return identityWrite(ctx, h, http.StatusCreated, "identity.role.create", "identity.role", func(tx pgx.Tx, u identity.AuthUser) (written[gen.Role], error) {
-		r, err := identity.CreateRole(ctx, tx, u, in)
-		return roleWritten(identity.RoleChange{After: r}), err
-	})
+func (h *handler) CreateRole(context.Context, *gen.CreateRoleRequest, gen.CreateRoleParams) (gen.CreateRoleRes, error) {
+	return nil, identity.ErrRolesFixed //nolint:wrapcheck // sentinel, đổi sang HTTP ở errors_identity.go
 }
 
 // UpdateRole (PUT /api/v1/identity/roles/{id}, identity.roles.manage) sửa tên và quyền của vai trò khi version còn khớp
@@ -148,15 +144,11 @@ func (h *handler) UpdateRole(ctx context.Context, req *gen.UpdateRoleRequest, pa
 	})
 }
 
-// ArchiveRole (POST /api/v1/identity/roles/{id}/archive, identity.roles.manage) lưu trữ vai trò không còn người active
-// giữ (luật ở identity.ArchiveRole).
+// ArchiveRole (POST /api/v1/identity/roles/{id}/archive, identity.roles.manage): không còn dùng như CreateRole.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) ArchiveRole(ctx context.Context, req *gen.ArchiveRoleRequest, params gen.ArchiveRoleParams) (gen.ArchiveRoleRes, error) {
-	return identityWrite(ctx, h, http.StatusOK, "identity.role.archive", "identity.role", func(tx pgx.Tx, u identity.AuthUser) (written[gen.Role], error) {
-		c, err := identity.ArchiveRole(ctx, tx, u, params.ID, req.Version)
-		return roleWritten(c), err
-	})
+func (h *handler) ArchiveRole(context.Context, *gen.ArchiveRoleRequest, gen.ArchiveRoleParams) (gen.ArchiveRoleRes, error) {
+	return nil, identity.ErrRolesFixed //nolint:wrapcheck // sentinel, đổi sang HTTP ở errors_identity.go
 }
 
 func roleInput(name string, perms []string) identity.RoleInput {
@@ -188,11 +180,11 @@ func roleOut(r identity.RoleRow) *gen.Role {
 	}
 	return &gen.Role{
 		ID: r.ID, Key: r.Key, Name: r.Name, Status: gen.RoleStatus(r.Status), Customized: r.Customized,
-		Version: r.Version, HolderCount: r.HolderCount, Permissions: perms,
+		Version: r.Version, HolderCount: r.HolderCount, Permissions: perms, HasColumn: identity.HasColumn(r.Key),
 	}
 }
 
-// CreateStaff (POST /api/v1/identity/users, identity.users.manage) tạo nhân viên chưa có vai trò → 201.
+// CreateStaff (POST /api/v1/identity/users, identity.users.manage) tạo nhân viên chưa xếp nhóm → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateStaff(ctx context.Context, req *gen.CreateStaffRequest, _ gen.CreateStaffParams) (gen.CreateStaffRes, error) {
@@ -201,22 +193,55 @@ func (h *handler) CreateStaff(ctx context.Context, req *gen.CreateStaffRequest, 
 		if err != nil {
 			return identity.Change{}, err //nolint:wrapcheck // sentinel của identity
 		}
-		return identity.Change{After: identity.StaffRow{User: created, Grants: []identity.GrantInput{}}}, nil
+		return identity.Change{After: identity.StaffRow{User: created}}, nil
 	})
 }
 
-// ReplaceStaffGrants (PUT /api/v1/identity/users/{id}/grants, identity.users.manage) thay toàn bộ vai trò theo phạm vi
-// của một nhân viên khi version còn khớp (luật ở identity.ReplaceGrants).
+// SetStaffAccess (PUT /api/v1/identity/staff/{id}/access, identity.users.manage) xếp nhân viên vào một nhóm và các kho khi
+// version còn khớp (luật ở identity.SetAccess); có hiệu lực từ yêu cầu kế tiếp của người đó.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) SetStaffAccess(ctx context.Context, req *gen.SetStaffAccessRequest, params gen.SetStaffAccessParams) (gen.SetStaffAccessRes, error) {
+	in := identity.AccessInput{RoleKey: req.RoleKey, WarehouseIDs: req.WarehouseIds} // null là nil: toàn shop
+	return h.setAccess(ctx, params.ID, req.Version, in)
+}
+
+// ReplaceStaffGrants (PUT /api/v1/identity/users/{id}/grants, identity.users.manage) là dạng cũ của SetStaffAccess, giữ
+// cho màn cũ tới khi màn mới lên: chỉ nhận đúng một nhóm, toàn shop hoặc theo kho (sai → 400 invalid_input).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ReplaceStaffGrants(ctx context.Context, req *gen.ReplaceGrantsRequest, params gen.ReplaceStaffGrantsParams) (gen.ReplaceStaffGrantsRes, error) {
-	grants := make([]identity.GrantInput, 0, len(req.Grants))
-	for _, g := range req.Grants {
-		grants = append(grants, identity.GrantInput{RoleKey: g.RoleKey, Scope: identity.Scope{Type: string(g.ScopeType), ID: g.ScopeId}})
+	in, err := accessFromGrants(req.Grants)
+	if err != nil {
+		return nil, err
 	}
-	return h.staffWrite(ctx, http.StatusOK, "identity.user.grants", func(tx pgx.Tx, u identity.AuthUser) (identity.Change, error) {
-		return identity.ReplaceGrants(ctx, tx, u, params.ID, req.Version, grants)
+	return h.setAccess(ctx, params.ID, req.Version, in)
+}
+
+func (h *handler) setAccess(ctx context.Context, id uuid.UUID, version int64, in identity.AccessInput) (*gen.StaffMember, error) {
+	return h.staffWrite(ctx, http.StatusOK, "identity.user.access", func(tx pgx.Tx, u identity.AuthUser) (identity.Change, error) {
+		return identity.SetAccess(ctx, tx, u, id, version, in)
 	})
+}
+
+// accessFromGrants đổi danh sách gán của màn cũ sang một nhóm: đúng một gán toàn shop, hoặc các gán theo kho của cùng một
+// nhóm. Dạng khác (rỗng, hai nhóm, theo Page) mô hình mới không có → ErrInvalidInput.
+func accessFromGrants(grants []gen.StaffGrant) (identity.AccessInput, error) {
+	if len(grants) == 0 {
+		return identity.AccessInput{}, identity.ErrInvalidInput //nolint:wrapcheck // sentinel của identity
+	}
+	in := identity.AccessInput{RoleKey: grants[0].RoleKey}
+	if len(grants) == 1 && grants[0].ScopeType == gen.StaffGrantScopeTypeAll && grants[0].ScopeId == "" {
+		return in, nil
+	}
+	for _, g := range grants {
+		id, err := uuid.Parse(g.ScopeId)
+		if err != nil || g.RoleKey != in.RoleKey || g.ScopeType != gen.StaffGrantScopeTypeWarehouse {
+			return identity.AccessInput{}, identity.ErrInvalidInput //nolint:wrapcheck // sentinel của identity
+		}
+		in.WarehouseIDs = append(in.WarehouseIDs, id)
+	}
+	return in, nil
 }
 
 // LockStaff (POST /api/v1/identity/users/{id}/lock, identity.users.manage) khóa nhân viên; có hiệu lực từ yêu cầu kế
@@ -326,7 +351,7 @@ func isStaffRefusal(err error) bool {
 	for _, e := range []error{
 		identity.ErrSelfModify, identity.ErrGrantExceedsActor, identity.ErrLastOwner, identity.ErrEmailTaken,
 		identity.ErrVersionConflict, identity.ErrStaffNotFound, identity.ErrInvalidInput, identity.ErrLocked,
-		identity.ErrOwnerRoleLocked, identity.ErrRoleInUse, identity.ErrUnknownPermission, identity.ErrRoleNameTaken,
+		identity.ErrOwnerRoleLocked, identity.ErrUnknownPermission, identity.ErrRoleNameTaken,
 		identity.ErrRoleArchived, identity.ErrRoleNotFound,
 	} {
 		if errors.Is(err, e) {
@@ -338,24 +363,35 @@ func isStaffRefusal(err error) bool {
 
 // staffAudit: trạng thái của nhân viên ghi vào audit — không email, không tên (dữ liệu cá nhân, 04 mục 17).
 func staffAudit(r identity.StaffRow) map[string]any {
-	grants := make([]string, 0, len(r.Grants))
-	for _, g := range r.Grants {
-		s := g.RoleKey + "@" + g.Scope.Type
-		if g.Scope.ID != "" {
-			s += ":" + g.Scope.ID
-		}
-		grants = append(grants, s)
+	return map[string]any{
+		"status": r.Status, "version": r.Version, "role": r.RoleKey, "warehouses": r.WarehouseIDs, "ownPermissions": r.HasOwn,
 	}
-	return map[string]any{"status": r.Status, "version": r.Version, "grants": grants}
 }
 
 func staffOut(r identity.StaffRow) *gen.StaffMember {
-	grants := make([]gen.StaffGrant, 0, len(r.Grants))
-	for _, g := range r.Grants {
-		grants = append(grants, gen.StaffGrant{RoleKey: g.RoleKey, ScopeType: gen.StaffGrantScopeType(g.Scope.Type), ScopeId: g.Scope.ID})
-	}
-	return &gen.StaffMember{
+	out := &gen.StaffMember{
 		ID: r.ID, Email: r.Email, DisplayName: r.DisplayName, Status: gen.StaffMemberStatus(r.Status),
-		Version: r.Version, CreatedAt: r.CreatedAt, Grants: grants, Warnings: scopeWarningsOut(r.Warnings),
+		Version: r.Version, CreatedAt: r.CreatedAt, Grants: staffGrants(r), Warnings: []gen.ScopeWarning{},
+		WarehouseIds: r.WarehouseIDs, HasOwnPermissions: r.HasOwn, IsOwner: r.IsOwner,
 	}
+	out.RoleKey.SetToNull()
+	if r.RoleKey != "" {
+		out.RoleKey.SetTo(r.RoleKey)
+	}
+	return out
+}
+
+// staffGrants là dạng cũ của nhóm và kho (StaffMember.grants) cho màn cũ; chưa xếp nhóm: rỗng.
+func staffGrants(r identity.StaffRow) []gen.StaffGrant {
+	switch {
+	case r.RoleKey == "":
+		return []gen.StaffGrant{}
+	case r.WarehouseIDs == nil:
+		return []gen.StaffGrant{{RoleKey: r.RoleKey, ScopeType: gen.StaffGrantScopeTypeAll}}
+	}
+	out := make([]gen.StaffGrant, 0, len(r.WarehouseIDs))
+	for _, id := range r.WarehouseIDs {
+		out = append(out, gen.StaffGrant{RoleKey: r.RoleKey, ScopeType: gen.StaffGrantScopeTypeWarehouse, ScopeId: id.String()})
+	}
+	return out
 }
