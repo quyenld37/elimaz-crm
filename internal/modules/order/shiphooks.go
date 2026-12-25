@@ -45,6 +45,9 @@ func attachShipment(ctx context.Context, q *store.Queries, sellerID, orderID, sh
 	if err != nil {
 		return o, 0, err
 	}
+	if err := rejectReturnOrder(o); err != nil {
+		return o, 0, err
+	}
 	if o.CurrentShipmentID.Valid {
 		if uuid.UUID(o.CurrentShipmentID.Bytes) == shipmentID {
 			return o, 0, nil
@@ -246,7 +249,7 @@ func lockedOrder(o store.LockOrderRow) Order {
 	return Order{
 		ID: o.ID, SellerID: o.SellerID, CustomerID: o.CustomerID, Status: o.Status, PendingReason: o.PendingReason,
 		CurrentShipmentID: uuidPtr(o.CurrentShipmentID), AddressComplete: o.AddressComplete, Version: o.Version,
-		Channel: o.Channel,
+		Channel: o.Channel, OrderType: o.OrderType,
 	}
 }
 

@@ -626,6 +626,23 @@ export type ShipAddress = {
 };
 
 export type Order = {
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    /**
+     * Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+     */
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     status: OrderStatus;
@@ -3956,6 +3973,23 @@ export type AddOrderNoteRequest = {
 };
 
 export type OrderListItem = {
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    /**
+     * Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+     */
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     label: OrderLabel;
@@ -4115,6 +4149,11 @@ export type ReturnItem = {
     missing?: number;
 };
 
+export type OrderRef = {
+    id: string;
+    code: string;
+};
+
 export type Return = {
     id: string;
     /**
@@ -4131,6 +4170,15 @@ export type Return = {
     status: ReturnStatus;
     reason?: string;
     refundAmount: Money;
+    /**
+     * Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của từng dòng là tiền hàng
+     */
+    returnFee?: Money;
+    /**
+     * Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
+     */
+    returnOrderId?: string;
+    returnOrderCode?: string;
     replacementOrderId?: string;
     items: Array<ReturnItem>;
     receivedAt?: string;
@@ -4150,6 +4198,14 @@ export type CreateReturnRequest = {
         qty: number;
     }>;
     reason?: string;
+    /**
+     * Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là 0
+     */
+    returnFee?: Money;
+    /**
+     * Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là tiền hàng trừ phí
+     */
+    refundAmount?: Money;
     /**
      * Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách)
      */

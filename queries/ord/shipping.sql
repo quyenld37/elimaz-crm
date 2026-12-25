@@ -4,7 +4,7 @@
 -- name: LockOrdersForPacking :many
 -- Khóa nhiều đơn của người bán theo id tăng dần (ADR-46 nhóm 7, luật khóa nhiều dòng một bảng: một câu ORDER BY id).
 SELECT id, tenant_id, seller_id, customer_id, status, pending_reason, current_shipment_id, address_complete, version,
-       packing_status
+       packing_status, order_type
 FROM ord.orders
 WHERE seller_id = @seller_id AND id = ANY(@ids::uuid[])
 ORDER BY id

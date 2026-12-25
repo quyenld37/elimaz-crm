@@ -368,7 +368,7 @@ func orderOut(o order.Order) *gen.Order {
 
 		Version: gen.NewOptInt64(o.Version), AddressComplete: gen.NewOptBool(o.AddressComplete),
 		Label: gen.NewOptOrderLabel(gen.OrderLabel(orderview.Label(orderview.Axes{
-			Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus,
+			Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus, OrderType: o.OrderType,
 		}))),
 		WarehouseId: gen.NewOptUUID(o.WarehouseID), Channel: gen.NewOptString(o.Channel),
 		CarrierNote: gen.NewOptString(o.CarrierNote), OrderType: gen.NewOptOrderOrderType(gen.OrderOrderType(o.OrderType)),

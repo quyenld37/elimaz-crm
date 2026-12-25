@@ -203,7 +203,8 @@ func orderSetFrom(s DataScope, f OrderFilter, rule metricRule, b *sqlBuilder) (f
 		at = a.at
 		conds = []string{a.cond, at + " >= " + b.Arg(f.Period.Start), at + " < " + b.Arg(f.Period.End)}
 	}
-	conds = append(conds, "o.deleted_at IS NULL") // đơn đã xóa (0803) không vào báo cáo nào, ở cả hai mốc
+	// Đơn đã xóa (0803) và đơn trả (ADR-52: hàng trả tính qua phiếu của đơn gốc) không vào báo cáo nào, ở cả hai mốc.
+	conds = append(conds, "o.deleted_at IS NULL", "o.order_type <> 'customer_return'")
 	if rule.cond != "" {
 		conds = append(conds, rule.cond)
 	}

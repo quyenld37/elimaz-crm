@@ -10,7 +10,7 @@ SELECT name_source FROM customer.customers_v WHERE id = @id;
 SELECT o.id, o.code, o.status, o.grand_total, o.created_at, o.draft_expires_at, o.version
 FROM ord.orders_v AS o
 WHERE o.customer_id = ANY(@members::uuid[])
-  AND o.status <> 'draft' AND o.deleted_at IS NULL
+  AND o.status <> 'draft' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
 ORDER BY o.created_at DESC, o.id DESC
 LIMIT @lim::int;
 

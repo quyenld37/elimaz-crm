@@ -18870,6 +18870,12 @@ type CreateReturnRequest struct {
 	Kind   CreateReturnRequestKind        `json:"kind"`
 	Lines  []CreateReturnRequestLinesItem `json:"lines"`
 	Reason OptString                      `json:"reason"`
+	// Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả;
+	// vắng là 0.
+	ReturnFee OptMoney `json:"returnFee"`
+	// Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng
+	// trả; vắng là tiền hàng trừ phí.
+	RefundAmount OptMoney `json:"refundAmount"`
 	// Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách).
 	Replacement OptCreateReturnRequestReplacement `json:"replacement"`
 }
@@ -18887,6 +18893,16 @@ func (s *CreateReturnRequest) GetLines() []CreateReturnRequestLinesItem {
 // GetReason returns the value of Reason.
 func (s *CreateReturnRequest) GetReason() OptString {
 	return s.Reason
+}
+
+// GetReturnFee returns the value of ReturnFee.
+func (s *CreateReturnRequest) GetReturnFee() OptMoney {
+	return s.ReturnFee
+}
+
+// GetRefundAmount returns the value of RefundAmount.
+func (s *CreateReturnRequest) GetRefundAmount() OptMoney {
+	return s.RefundAmount
 }
 
 // GetReplacement returns the value of Replacement.
@@ -18907,6 +18923,16 @@ func (s *CreateReturnRequest) SetLines(val []CreateReturnRequestLinesItem) {
 // SetReason sets the value of Reason.
 func (s *CreateReturnRequest) SetReason(val OptString) {
 	s.Reason = val
+}
+
+// SetReturnFee sets the value of ReturnFee.
+func (s *CreateReturnRequest) SetReturnFee(val OptMoney) {
+	s.ReturnFee = val
+}
+
+// SetRefundAmount sets the value of RefundAmount.
+func (s *CreateReturnRequest) SetRefundAmount(val OptMoney) {
+	s.RefundAmount = val
 }
 
 // SetReplacement sets the value of Replacement.
@@ -40315,6 +40341,52 @@ func (o OptOrderDuplicateResolution) Or(d OrderDuplicateResolution) OrderDuplica
 	return d
 }
 
+// NewOptOrderKind returns new OptOrderKind with value set to v.
+func NewOptOrderKind(v OrderKind) OptOrderKind {
+	return OptOrderKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderKind is optional OrderKind.
+type OptOrderKind struct {
+	Value OrderKind
+	Set   bool
+}
+
+// IsSet returns true if OptOrderKind was set.
+func (o OptOrderKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderKind) Reset() {
+	var v OrderKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderKind) SetTo(v OrderKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderKind) Get() (v OrderKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderKind) Or(d OrderKind) OrderKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderLabel returns new OptOrderLabel with value set to v.
 func NewOptOrderLabel(v OrderLabel) OptOrderLabel {
 	return OptOrderLabel{
@@ -40355,6 +40427,52 @@ func (o OptOrderLabel) Get() (v OrderLabel, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptOrderLabel) Or(d OrderLabel) OrderLabel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptOrderListItemKind returns new OptOrderListItemKind with value set to v.
+func NewOptOrderListItemKind(v OrderListItemKind) OptOrderListItemKind {
+	return OptOrderListItemKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderListItemKind is optional OrderListItemKind.
+type OptOrderListItemKind struct {
+	Value OrderListItemKind
+	Set   bool
+}
+
+// IsSet returns true if OptOrderListItemKind was set.
+func (o OptOrderListItemKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderListItemKind) Reset() {
+	var v OrderListItemKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderListItemKind) SetTo(v OrderListItemKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderListItemKind) Get() (v OrderListItemKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderListItemKind) Or(d OrderListItemKind) OrderListItemKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -44045,6 +44163,16 @@ type OptionText string
 
 // Ref: #/components/schemas/Order
 type Order struct {
+	// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
+	Kind OptOrderKind `json:"kind"`
+	// Đơn gốc của đơn trả hàng.
+	SourceOrderId   OptUUID   `json:"sourceOrderId"`
+	SourceOrderCode OptString `json:"sourceOrderCode"`
+	// Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng
+	// ở đơn thường.
+	CollectAmount OptSignedMoney `json:"collectAmount"`
+	// Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có.
+	ReturnOrders    []OrderRef       `json:"returnOrders"`
 	ID              uuid.UUID        `json:"id"`
 	Code            string           `json:"code"`
 	Status          OrderStatus      `json:"status"`
@@ -44097,6 +44225,31 @@ type Order struct {
 	EditScope           OptEditScope       `json:"editScope"`
 	ReplacedReturnId    OptUUID            `json:"replacedReturnId"`
 	Returns             []ReturnSummary    `json:"returns"`
+}
+
+// GetKind returns the value of Kind.
+func (s *Order) GetKind() OptOrderKind {
+	return s.Kind
+}
+
+// GetSourceOrderId returns the value of SourceOrderId.
+func (s *Order) GetSourceOrderId() OptUUID {
+	return s.SourceOrderId
+}
+
+// GetSourceOrderCode returns the value of SourceOrderCode.
+func (s *Order) GetSourceOrderCode() OptString {
+	return s.SourceOrderCode
+}
+
+// GetCollectAmount returns the value of CollectAmount.
+func (s *Order) GetCollectAmount() OptSignedMoney {
+	return s.CollectAmount
+}
+
+// GetReturnOrders returns the value of ReturnOrders.
+func (s *Order) GetReturnOrders() []OrderRef {
+	return s.ReturnOrders
 }
 
 // GetID returns the value of ID.
@@ -44332,6 +44485,31 @@ func (s *Order) GetReplacedReturnId() OptUUID {
 // GetReturns returns the value of Returns.
 func (s *Order) GetReturns() []ReturnSummary {
 	return s.Returns
+}
+
+// SetKind sets the value of Kind.
+func (s *Order) SetKind(val OptOrderKind) {
+	s.Kind = val
+}
+
+// SetSourceOrderId sets the value of SourceOrderId.
+func (s *Order) SetSourceOrderId(val OptUUID) {
+	s.SourceOrderId = val
+}
+
+// SetSourceOrderCode sets the value of SourceOrderCode.
+func (s *Order) SetSourceOrderCode(val OptString) {
+	s.SourceOrderCode = val
+}
+
+// SetCollectAmount sets the value of CollectAmount.
+func (s *Order) SetCollectAmount(val OptSignedMoney) {
+	s.CollectAmount = val
+}
+
+// SetReturnOrders sets the value of ReturnOrders.
+func (s *Order) SetReturnOrders(val []OrderRef) {
+	s.ReturnOrders = val
 }
 
 // SetID sets the value of ID.
@@ -45414,6 +45592,41 @@ func (s *OrderItem) SetThumbnail(val OptProductCover) {
 	s.Thumbnail = val
 }
 
+// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
+type OrderKind string
+
+const (
+	OrderKindCustomerReturn OrderKind = "customer_return"
+)
+
+// AllValues returns all OrderKind values.
+func (OrderKind) AllValues() []OrderKind {
+	return []OrderKind{
+		OrderKindCustomerReturn,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderKind) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderKindCustomerReturn:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderKind) UnmarshalText(data []byte) error {
+	switch OrderKind(data) {
+	case OrderKindCustomerReturn:
+		*s = OrderKindCustomerReturn
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Nhãn gộp của đơn (internal/queries/orderview, Task M2-08; sending từ M3 Task M3-28), đúng
 // thứ tự thanh nhãn.
 // Ref: #/components/schemas/OrderLabel
@@ -45619,6 +45832,16 @@ func (*OrderList) checkOrderDuplicatesRes() {}
 
 // Ref: #/components/schemas/OrderListItem
 type OrderListItem struct {
+	// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
+	Kind OptOrderListItemKind `json:"kind"`
+	// Đơn gốc của đơn trả hàng.
+	SourceOrderId   OptUUID   `json:"sourceOrderId"`
+	SourceOrderCode OptString `json:"sourceOrderCode"`
+	// Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng
+	// ở đơn thường.
+	CollectAmount OptSignedMoney `json:"collectAmount"`
+	// Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có.
+	ReturnOrders  []OrderRef       `json:"returnOrders"`
 	ID            uuid.UUID        `json:"id"`
 	Code          string           `json:"code"`
 	Label         OrderLabel       `json:"label"`
@@ -45667,6 +45890,31 @@ type OrderListItem struct {
 	// Ghi chú gửi hãng của đơn.
 	CarrierNote OptString     `json:"carrierNote"`
 	LabelBefore OptOrderLabel `json:"labelBefore"`
+}
+
+// GetKind returns the value of Kind.
+func (s *OrderListItem) GetKind() OptOrderListItemKind {
+	return s.Kind
+}
+
+// GetSourceOrderId returns the value of SourceOrderId.
+func (s *OrderListItem) GetSourceOrderId() OptUUID {
+	return s.SourceOrderId
+}
+
+// GetSourceOrderCode returns the value of SourceOrderCode.
+func (s *OrderListItem) GetSourceOrderCode() OptString {
+	return s.SourceOrderCode
+}
+
+// GetCollectAmount returns the value of CollectAmount.
+func (s *OrderListItem) GetCollectAmount() OptSignedMoney {
+	return s.CollectAmount
+}
+
+// GetReturnOrders returns the value of ReturnOrders.
+func (s *OrderListItem) GetReturnOrders() []OrderRef {
+	return s.ReturnOrders
 }
 
 // GetID returns the value of ID.
@@ -45834,6 +46082,31 @@ func (s *OrderListItem) GetLabelBefore() OptOrderLabel {
 	return s.LabelBefore
 }
 
+// SetKind sets the value of Kind.
+func (s *OrderListItem) SetKind(val OptOrderListItemKind) {
+	s.Kind = val
+}
+
+// SetSourceOrderId sets the value of SourceOrderId.
+func (s *OrderListItem) SetSourceOrderId(val OptUUID) {
+	s.SourceOrderId = val
+}
+
+// SetSourceOrderCode sets the value of SourceOrderCode.
+func (s *OrderListItem) SetSourceOrderCode(val OptString) {
+	s.SourceOrderCode = val
+}
+
+// SetCollectAmount sets the value of CollectAmount.
+func (s *OrderListItem) SetCollectAmount(val OptSignedMoney) {
+	s.CollectAmount = val
+}
+
+// SetReturnOrders sets the value of ReturnOrders.
+func (s *OrderListItem) SetReturnOrders(val []OrderRef) {
+	s.ReturnOrders = val
+}
+
 // SetID sets the value of ID.
 func (s *OrderListItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -45997,6 +46270,41 @@ func (s *OrderListItem) SetCarrierNote(val OptString) {
 // SetLabelBefore sets the value of LabelBefore.
 func (s *OrderListItem) SetLabelBefore(val OptOrderLabel) {
 	s.LabelBefore = val
+}
+
+// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
+type OrderListItemKind string
+
+const (
+	OrderListItemKindCustomerReturn OrderListItemKind = "customer_return"
+)
+
+// AllValues returns all OrderListItemKind values.
+func (OrderListItemKind) AllValues() []OrderListItemKind {
+	return []OrderListItemKind{
+		OrderListItemKindCustomerReturn,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderListItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderListItemKindCustomerReturn:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderListItemKind) UnmarshalText(data []byte) error {
+	switch OrderListItemKind(data) {
+	case OrderListItemKindCustomerReturn:
+		*s = OrderListItemKindCustomerReturn
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Trạng thái đóng gói (Task M3-45).
@@ -46348,6 +46656,32 @@ func (s *OrderPaymentStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/OrderRef
+type OrderRef struct {
+	ID   uuid.UUID `json:"id"`
+	Code string    `json:"code"`
+}
+
+// GetID returns the value of ID.
+func (s *OrderRef) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCode returns the value of Code.
+func (s *OrderRef) GetCode() string {
+	return s.Code
+}
+
+// SetID sets the value of ID.
+func (s *OrderRef) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCode sets the value of Code.
+func (s *OrderRef) SetCode(val string) {
+	s.Code = val
 }
 
 // Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm
@@ -56496,11 +56830,18 @@ type Return struct {
 	ShipmentId OptUUID   `json:"shipmentId"`
 	// Mã vận đơn của hãng của vận đơn gắn phiếu; vắng khi phiếu không có vận
 	// đơn hay vận đơn chưa có mã.
-	TrackingCode       OptString    `json:"trackingCode"`
-	Kind               ReturnKind   `json:"kind"`
-	Status             ReturnStatus `json:"status"`
-	Reason             OptString    `json:"reason"`
-	RefundAmount       Money        `json:"refundAmount"`
+	TrackingCode OptString    `json:"trackingCode"`
+	Kind         ReturnKind   `json:"kind"`
+	Status       ReturnStatus `json:"status"`
+	Reason       OptString    `json:"reason"`
+	RefundAmount Money        `json:"refundAmount"`
+	// Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của
+	// từng dòng là tiền hàng.
+	ReturnFee OptMoney `json:"returnFee"`
+	// Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi,
+	// phiếu hoàn của hãng.
+	ReturnOrderId      OptUUID      `json:"returnOrderId"`
+	ReturnOrderCode    OptString    `json:"returnOrderCode"`
 	ReplacementOrderId OptUUID      `json:"replacementOrderId"`
 	Items              []ReturnItem `json:"items"`
 	ReceivedAt         OptDateTime  `json:"receivedAt"`
@@ -56551,6 +56892,21 @@ func (s *Return) GetReason() OptString {
 // GetRefundAmount returns the value of RefundAmount.
 func (s *Return) GetRefundAmount() Money {
 	return s.RefundAmount
+}
+
+// GetReturnFee returns the value of ReturnFee.
+func (s *Return) GetReturnFee() OptMoney {
+	return s.ReturnFee
+}
+
+// GetReturnOrderId returns the value of ReturnOrderId.
+func (s *Return) GetReturnOrderId() OptUUID {
+	return s.ReturnOrderId
+}
+
+// GetReturnOrderCode returns the value of ReturnOrderCode.
+func (s *Return) GetReturnOrderCode() OptString {
+	return s.ReturnOrderCode
 }
 
 // GetReplacementOrderId returns the value of ReplacementOrderId.
@@ -56621,6 +56977,21 @@ func (s *Return) SetReason(val OptString) {
 // SetRefundAmount sets the value of RefundAmount.
 func (s *Return) SetRefundAmount(val Money) {
 	s.RefundAmount = val
+}
+
+// SetReturnFee sets the value of ReturnFee.
+func (s *Return) SetReturnFee(val OptMoney) {
+	s.ReturnFee = val
+}
+
+// SetReturnOrderId sets the value of ReturnOrderId.
+func (s *Return) SetReturnOrderId(val OptUUID) {
+	s.ReturnOrderId = val
+}
+
+// SetReturnOrderCode sets the value of ReturnOrderCode.
+func (s *Return) SetReturnOrderCode(val OptString) {
+	s.ReturnOrderCode = val
 }
 
 // SetReplacementOrderId sets the value of ReplacementOrderId.

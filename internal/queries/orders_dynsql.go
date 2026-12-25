@@ -141,6 +141,7 @@ type OrderListRow struct {
 	Label                 orderview.LabelKey
 	Status, PendingReason string
 	PackingStatus         string
+	OrderType             string // ship, exchange, customer_return
 	CustomerRootID        uuid.UUID
 	CustomerName          string
 	ShipPhone             logging.Phone
@@ -224,13 +225,15 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 		&o.ShipPhone, &o.GrandTotal, &o.CodAmount, &items, &o.Channel, &o.TrafficSource, &o.CareBy, &o.CreatedAt,
 		&o.DuplicateSuspect, &shipID, &code, &carrier, &tracking, &status, &sub, &stuck, &review,
 		&toCollect, &holding, &received, &accountID, &mode, &printed, &cancelReason, &o.CancelledViaCarrier,
-		&delivered, &returned, &o.ResendNeeded, &cancelKind, &o.DiscountTotal); err != nil {
+		&delivered, &returned, &o.ResendNeeded, &cancelKind, &o.DiscountTotal, &o.OrderType); err != nil {
 		return OrderListRow{}, err //nolint:wrapcheck // bên gọi bọc
 	}
 	o.ItemCount = int(items)
 	o.CancelReason = cancelReason.String
 	o.CustomerDelivered, o.CustomerReturned = int(delivered), int(returned)
-	axes := orderview.Axes{Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus}
+	axes := orderview.Axes{
+		Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus, OrderType: o.OrderType,
+	}
 	if shipID.Valid {
 		o.Shipment = &OrderShipment{
 			ID: shipID.Bytes, CarrierAccountID: accountID.Bytes, Code: code.String, CarrierKey: carrier.String,
@@ -273,7 +276,11 @@ func clampOrderLimit(n int) int {
 // fulfillment.shipments_v của vận đơn hiện hành (LEFT JOIN; NULL khi chưa có); câu của bên gọi phải dựng đúng hai bí
 // danh đó. Nhãn lạ → ErrInvalidOrderFilter.
 func OrderLabelCond(l orderview.LabelKey) (string, error) {
-	if c, ok := confirmedLabelCond(l, "o.status = 'confirmed' AND ", "COALESCE(s.status, '')"); ok {
+	const confirmed = "o.status = 'confirmed' AND o.order_type <> 'customer_return' AND "
+	if c, ok := confirmedLabelCond(l, confirmed, "COALESCE(s.status, '')"); ok {
+		if l == orderview.LabelShipping { // đơn trả hàng đang về (ADR-52)
+			c = "(" + c + " OR (o.status = 'confirmed' AND o.order_type = 'customer_return'))"
+		}
 		return c, nil
 	}
 	switch l {
@@ -637,7 +644,7 @@ const orderListSelect = `SELECT o.id, o.code, o.status, o.pending_reason, o.pack
            SELECT true FROM fulfillment.shipments_v AS x
            WHERE x.tenant_id = o.tenant_id AND x.order_id = o.id AND x.seller_id = o.seller_id AND x.status = 'cancelled'
            LIMIT 1), false) ELSE false END,
-       o.cancel_kind, o.discount_total
+       o.cancel_kind, o.discount_total, o.order_type
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS r ON r.id = c.root_id

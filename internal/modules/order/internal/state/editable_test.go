@@ -34,6 +34,8 @@ func TestEditable(t *testing.T) {
 		{"cancelled", orderview.Axes{Status: "cancelled"}, careOnly},
 		{"delivered", orderview.Axes{Status: "delivered", ShipmentStatus: "delivered"}, careOnly},
 		{"returned", orderview.Axes{Status: "returned"}, careOnly},
+		{"đơn trả đang về", orderview.Axes{Status: "confirmed", OrderType: "customer_return"}, state.EditScope{}},
+		{"đơn trả đã nhận", orderview.Axes{Status: "delivered", OrderType: "customer_return"}, state.EditScope{}},
 		{"trạng thái lạ", orderview.Axes{Status: "shipping"}, state.EditScope{}},
 		{"trạng thái rỗng", orderview.Axes{}, state.EditScope{}},
 	}

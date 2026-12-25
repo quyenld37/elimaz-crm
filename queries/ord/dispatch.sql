@@ -32,7 +32,8 @@ SELECT count(*)::int
 FROM ord.orders
 WHERE seller_id = @seller_id AND ship_phone = @ship_phone::text AND @ship_phone::text <> '' AND id <> @id
   AND created_at > @since::timestamptz
-  AND status IN ('new', 'confirmed') AND current_shipment_id IS NULL AND deleted_at IS NULL;
+  AND status IN ('new', 'confirmed') AND current_shipment_id IS NULL AND deleted_at IS NULL
+  AND order_type <> 'customer_return';
 
 -- name: DispatchSameWardOrders :many
 -- Đơn của cùng người bán, của khách KHÁC, cùng tỉnh, xã giao, tạo từ mốc since (cửa sổ K8), không nháp, không hủy;
@@ -42,6 +43,6 @@ FROM ord.orders
 WHERE seller_id = @seller_id AND (ship_address ->> 'wardCode') = @ward_code::text
   AND (ship_address ->> 'provinceCode') = @province_code::text
   AND created_at >= @since::timestamptz AND customer_id <> @customer_id AND id <> @id
-  AND status NOT IN ('draft', 'cancelled') AND deleted_at IS NULL
+  AND status NOT IN ('draft', 'cancelled') AND deleted_at IS NULL AND order_type <> 'customer_return'
 ORDER BY created_at DESC, id
 LIMIT 500;

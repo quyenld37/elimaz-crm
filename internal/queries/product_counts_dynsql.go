@@ -136,7 +136,7 @@ FROM ord.orders_v AS o
 JOIN ord.order_items_v AS i ON i.order_id = o.id AND i.seller_id = o.seller_id
 JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id AND v.seller_id = o.seller_id
 WHERE o.seller_id = $1 AND o.created_at >= $2 AND o.created_at < $3
-  AND o.status NOT IN ('draft', 'cancelled', 'returned') AND o.deleted_at IS NULL
+  AND o.status NOT IN ('draft', 'cancelled', 'returned') AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
   AND v.product_id = ANY ($4::uuid[])
 GROUP BY v.product_id`
 

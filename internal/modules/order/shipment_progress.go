@@ -58,11 +58,14 @@ func Lock(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) error {
 }
 
 // lockLiveOrder là lockOrder cho lệnh ghi của nhân viên (xác nhận, chờ khách, hủy, sửa, xóa): đơn đã xóa (deleted_at,
-// migration 0803) → ErrNotFound như đơn không có.
+// migration 0803) → ErrNotFound như đơn không có; đơn trả hàng → ErrInvalidTransition (ADR-52: chỉ đi theo phiếu trả).
 func lockLiveOrder(ctx context.Context, q *store.Queries, sellerID, id uuid.UUID) (store.LockOrderRow, error) {
 	o, err := lockOrder(ctx, q, sellerID, id)
 	if err == nil && o.DeletedAt.Valid {
 		return store.LockOrderRow{}, ErrNotFound
+	}
+	if err == nil {
+		err = rejectReturnOrder(o)
 	}
 	return o, err
 }

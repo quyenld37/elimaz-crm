@@ -245,7 +245,7 @@ type orderColumns struct {
 
 func drawOrderColumns(rt *rapid.T) orderColumns {
 	draw := func(name string, values ...string) string { return rapid.SampledFrom(values).Draw(rt, name) }
-	return orderColumns{
+	c := orderColumns{
 		axes: orderview.Axes{
 			Status:        draw("status", "draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"),
 			PendingReason: draw("pending", "", "awaiting_customer", "out_of_stock", "discount_approval"),
@@ -257,6 +257,11 @@ func drawOrderColumns(rt *rapid.T) orderColumns {
 		kind:   draw("kind", "", "customer", "out_of_stock"),
 		via:    rapid.Bool().Draw(rt, "via"),
 	}
+	c.axes.OrderType = draw("type", "ship", "exchange", "customer_return")
+	if c.axes.Status == "cancel_requested" { // đơn trả không có vận đơn nên không có bước yêu cầu hủy
+		c.axes.OrderType = "ship"
+	}
+	return c
 }
 
 func (c orderColumns) group() orderview.StatusGroup {
@@ -284,8 +289,8 @@ func condsOf[K any](t *testing.T, keys []K, condOf func(K) (string, error)) []st
 // selectOnColumns tính các biểu thức exprs trên một tổ hợp cột của đơn (o) và vận đơn (s) đưa vào bằng VALUES.
 func selectOnColumns(exprs []string) string {
 	return "SELECT " + strings.Join(exprs, ", ") + `
-FROM (VALUES ($1::text, $2::text, $3::text, NULLIF($4::text, ''), NULLIF($5::text, ''), $6::boolean))
-  AS o (status, pending_reason, packing_status, cancel_reason, cancel_kind, cancelled_via_carrier),
+FROM (VALUES ($1::text, $2::text, $3::text, NULLIF($4::text, ''), NULLIF($5::text, ''), $6::boolean, $8::text))
+  AS o (status, pending_reason, packing_status, cancel_reason, cancel_kind, cancelled_via_carrier, order_type),
   (VALUES (NULLIF($7::text, ''))) AS s (status)`
 }
 
@@ -304,7 +309,7 @@ func TestStatusGroup_SQLMatchesGo(t *testing.T) {
 		}
 		if err := tenancy.WithTenant(t.Context(), s.App, tenant, func(tx pgx.Tx) error {
 			return tx.QueryRow(t.Context(), sql, c.axes.Status, c.axes.PendingReason, c.axes.PackingStatus, c.reason, c.kind,
-				c.via, c.axes.ShipmentStatus).Scan(dest...)
+				c.via, c.axes.ShipmentStatus, c.axes.OrderType).Scan(dest...)
 		}); err != nil {
 			rt.Fatal(err)
 		}
