@@ -1121,6 +1121,15 @@ function quotes(r: Row, i: number): Obj {
 }
 
 /** Trả lời giả cho các đường của Đơn hàng; undefined: đường khác, để bộ sinh theo schema lo. */
+/** PQ-1: tạo đơn có giá khác niêm yết hay có giảm tay mà thiếu quyền thì 403, như máy chủ. */
+export function chanTaoDon(body: Obj, perms: readonly string[]): Reply | undefined {
+  const lines = objs(body.items);
+  const priced = lines.some((l) => l.unitPrice !== undefined && l.unitPrice !== variantOf(str(l.variantId))?.price);
+  const discounted = num(body.orderDiscount) !== 0 || lines.some((l) => num(l.lineDiscount) !== 0);
+  const denied = (priced && !perms.includes("order.price")) || (discounted && !perms.includes("order.discount"));
+  return denied ? err(403, "forbidden") : undefined;
+}
+
 export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
   const path = url.pathname.replace("/api/v1", "");
   const q = url.searchParams;

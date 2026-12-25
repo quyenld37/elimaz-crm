@@ -165,39 +165,58 @@ export interface FormDraft {
   careBy: string;
   carrierNote: string;
   staffNote: string;
+  /** Câu báo vàng: phần đã đổi so với đơn gốc vì người copy thiếu quyền; "": không đổi gì. */
+  notice: string;
 }
 
 /**
  * Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước. SĐT đang che giữ nguyên dạng
  * che trong ô; không gõ lại thì safeCreate bỏ khỏi thân gửi.
- * `keep`: thiếu quyền chiết khấu thì bỏ chiết khấu, thiếu quyền sửa giá thì lấy giá bán (máy chủ từ chối nếu gửi).
+ * `keep`: thiếu quyền chiết khấu thì bỏ giảm tay; thiếu quyền sửa giá thì lấy giá niêm yết hiện tại (`listPrice`, theo
+ * variantId), vì máy chủ từ chối giá khác. Không tìm thấy giá thì giữ giá cũ để xem, không gửi.
  */
-export function copyDraft(o: Order, keep = { discount: true, price: true }): FormDraft {
+export function copyDraft(
+  o: Order,
+  keep = { discount: true, price: true },
+  listPrice: ReadonlyMap<string, number> = new Map(),
+): FormDraft {
   const address = addressOf(o.shipAddress);
   const off = (n: number | undefined): Discount =>
     !keep.discount || (n ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(n), unit: "đ" };
-  return {
-    fromCode: o.code,
-    fromId: o.id,
-    customerId: o.customerId,
-    address,
-    lines: o.items.map((it, i) => ({
+  let repriced = 0;
+  const lines = o.items.map((it, i) => {
+    const price = keep.price ? it.unitPrice : (listPrice.get(it.variantId) ?? it.unitPrice);
+    if (price !== it.unitPrice) repriced += 1;
+    return {
       key: i,
       variantId: it.variantId,
       sku: it.sku,
       name: it.name,
       thumb: thumbSrc(it.thumbnail),
-      price: it.unitPrice,
+      price,
       // Giữ đúng đơn giá của đơn gốc: -1 không bao giờ bằng giá bán nên dòng luôn gửi kèm unitPrice.
-      base: keep.price ? -1 : it.unitPrice,
-      priceText: moneyInput(it.unitPrice),
+      base: keep.price ? -1 : price,
+      priceText: moneyInput(price),
       qty: String(it.qty),
       discount: off(it.lineDiscount),
-    })),
+    };
+  });
+  const dropped = !keep.discount && ((o.orderDiscount ?? 0) > 0 || o.items.some((it) => (it.lineDiscount ?? 0) > 0));
+  const notice = [
+    repriced > 0 ? `Bạn không có quyền sửa giá nên ${String(repriced)} sản phẩm lấy giá bán hiện tại.` : "",
+    dropped ? "Bạn không có quyền sửa chiết khấu nên đơn copy đã bỏ giảm giá của đơn gốc." : "",
+  ];
+  return {
+    fromCode: o.code,
+    fromId: o.id,
+    customerId: o.customerId,
+    address,
+    lines,
     orderDiscount: off(o.orderDiscount),
     trafficSourceId: o.trafficSourceId ?? "",
     careBy: o.careBy?.id ?? "",
     carrierNote: o.carrierNote ?? "",
     staffNote: `Copy từ đơn hàng ${o.code}`,
+    notice: notice.filter((x) => x !== "").join(" "),
   };
 }

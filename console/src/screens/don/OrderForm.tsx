@@ -528,6 +528,12 @@ export function OrderForm({
                 </AlertDescription>
               </Alert>
             )}
+            {draft !== undefined && draft.notice !== "" && (
+              <p role="status" className="flex gap-2 rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {draft.notice}
+              </p>
+            )}
             {twins.length > 0 && <Twins items={twins} />}
             <CustomerSection
               address={address}

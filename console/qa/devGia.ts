@@ -3,7 +3,7 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
-import { donGia } from "./fakeDon.ts";
+import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
@@ -13,7 +13,7 @@ import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
-import { ACCOUNT_COOKIE, accountFromCookie, asAccount, forAccount } from "./taiKhoanGia.ts";
+import { ACCOUNT_COOKIE, accountFromCookie, accountPerms, asAccount, forAccount } from "./taiKhoanGia.ts";
 
 export const DEFAULT_PROFILE: ProfileName = "thuong";
 
@@ -143,8 +143,13 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       void readJSON(req).then((body) => {
         const method = req.method ?? "GET";
         const idem = req.headers["idempotency-key"];
+        const denied =
+          method === "POST" && pathname === "/api/v1/orders"
+            ? chanTaoDon(body, accountPerms(accountFromCookie(req.headers.cookie), []))
+            : undefined;
         send(
-          khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+          denied ??
+            khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             donGia(method, url, body) ??
             fakeResponse(spec, method, pathname, profile),
