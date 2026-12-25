@@ -6,6 +6,7 @@ import { queryKey } from "../../app/queryClient";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { TriangleAlert } from "lucide-react";
+import { PERM, usePerms } from "../../shared/khung";
 
 /** Mã khách đang giữ SĐT, nếu lỗi là "SĐT đã có chủ". */
 export function ownerOf(e: unknown): string | null {
@@ -24,7 +25,10 @@ export function PhoneTaken({
   ownerId: string;
   onOpen: (id: string) => void;
 }) {
+  const { can } = usePerms();
+  const seeDetail = can(PERM.customerDetail);
   const q = useQuery({
+    enabled: seeDetail,
     queryKey: queryKey("customer.changed", "detail", ownerId),
     queryFn: () => unwrap(getCustomer({ path: { id: ownerId } })),
   });
@@ -36,16 +40,18 @@ export function PhoneTaken({
           {lead === undefined ? "" : `${lead} `}SĐT này là của khách{" "}
           {q.data === undefined ? "khác" : `${q.data.fullName} (${q.data.code})`}
         </span>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-foreground max-md:h-9"
-          onClick={() => {
-            onOpen(ownerId);
-          }}
-        >
-          Mở khách đó
-        </Button>
+        {seeDetail && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-foreground max-md:h-9"
+            onClick={() => {
+              onOpen(ownerId);
+            }}
+          >
+            Mở khách đó
+          </Button>
+        )}
       </AlertDescription>
     </Alert>
   );

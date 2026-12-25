@@ -88,7 +88,7 @@ describe("visibleReports", () => {
   });
 
   it("báo cáo khóa vẫn hiện, và đứng sau báo cáo làm được trong nhóm", () => {
-    for (const p of [["report.sales.read"], ["report.inventory.read"]]) {
+    for (const p of [SALES, ["report.inventory.read"]]) {
       expect(items(p).some((i) => i.path === undefined)).toBe(true);
       for (const g of visibleReports(only(...p))) {
         const locked = g.items.map((i) => i.path === undefined);

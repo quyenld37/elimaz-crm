@@ -184,6 +184,7 @@ export function ShipFeeField({
   disabled,
   follow,
   followHint,
+  noFollow = false,
   onChange,
   onDone,
   onFollow,
@@ -198,6 +199,8 @@ export function ShipFeeField({
   follow: boolean;
   /** Vì sao chưa tích được; null: tích được. */
   followHint: string | null;
+  /** Thiếu quyền xem bảng giá: không có ô "Lấy theo phí HVC". */
+  noFollow?: boolean;
   onChange: (v: string) => void;
   onDone?: () => void;
   onFollow: (on: boolean) => void;
@@ -228,17 +231,21 @@ export function ShipFeeField({
           {hint}
         </p>
       )}
-      <Label className="w-fit py-1 font-normal max-md:min-h-11">
-        <Checkbox
-          checked={follow}
-          disabled={disabled || followHint !== null}
-          onCheckedChange={(v) => {
-            onFollow(v === true);
-          }}
-        />
-        Lấy theo phí HVC
-      </Label>
-      {followHint !== null && <p className="text-xs text-foreground-mid">{followHint}</p>}
+      {!noFollow && (
+        <>
+          <Label className="w-fit py-1 font-normal max-md:min-h-11">
+            <Checkbox
+              checked={follow}
+              disabled={disabled || followHint !== null}
+              onCheckedChange={(v) => {
+                onFollow(v === true);
+              }}
+            />
+            Lấy theo phí HVC
+          </Label>
+          {followHint !== null && <p className="text-xs text-foreground-mid">{followHint}</p>}
+        </>
+      )}
     </Field>
   );
 }

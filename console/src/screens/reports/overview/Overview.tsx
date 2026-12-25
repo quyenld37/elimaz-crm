@@ -51,7 +51,7 @@ function Blocks({ blocks, can }: { blocks: readonly BlockKey[]; can: (permission
             <OrderBlock />
           </div>
         )}
-        {has("top") && <TopSellers canOpen={can("catalog.read")} />}
+        {has("top") && <TopSellers canOpen={can("catalog.read")} revenue={can("report.revenue.read")} />}
         {has("stock") && <StockBlock canCost={can("catalog.cost.read")} />}
       </div>
       {side && (

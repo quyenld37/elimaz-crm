@@ -14,7 +14,7 @@ provideOrderSlots({ Badge: OrderListBadge, Peek: OrderPeek });
 
 // Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [
-  // Task 85 (M2-28). Mọi API đọc của màn cần order.read; nút ghi hiện theo quyền riêng của từng việc.
+  // Task 85 (M2-28). Mỗi trang một khóa xem (docs/plan/phan-quyen-nut-don-hang.md); nút ghi hiện theo quyền riêng của từng việc.
   {
     path: "/don",
     label: "Danh sách đơn",
@@ -27,7 +27,7 @@ export const screens: readonly ScreenRoute[] = [
     path: "/don/tra-hang",
     label: "Trả hàng",
     group: "Đơn hàng",
-    permission: "order.read",
+    permission: "order.return.read",
     order: 23,
     element: <ReturnList />,
   },
