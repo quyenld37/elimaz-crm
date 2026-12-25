@@ -5,14 +5,10 @@
 // đơn đang chờ hàng và đơn đã hủy vì hết hàng); listReturns cần q, createdFrom, orderId; countOrders cần carrierKey.
 import type {
   Actor,
-  Address,
-  CancelReason,
   CreateReturnRequest,
   ListOrdersData,
   Order,
-  OrderCancelKind,
   OrderItem,
-  OrderLabel,
   OrderListItem,
   ProductCover,
   Return,
@@ -21,24 +17,9 @@ import type {
 } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
-import { NO_STAFF, type DateBasis, type OrderReportFilter, type StatusCol } from "../../shared/orderReport";
-import type { CancelKind, CancelReasonKey } from "./cancelReasons";
+import { NO_SOURCE, NO_STAFF, type OrderReportFilter } from "../../shared/orderReport";
 
-export interface ListLine {
-  name: string;
-  sku: string;
-  qty: number;
-  unitPrice: number;
-  lineDiscount?: number;
-  thumbnail?: ProductCover;
-}
 export type OrderRow = OrderListItem & {
-  lines?: ListLine[];
-  discountTotal?: number;
-  shipAddress?: Address;
-  carrierNote?: string;
-  /** Nhãn trước khi gửi hãng (label = sending) hoặc trước khi báo hãng hủy (label = cancel_requested). */
-  labelBefore?: OrderLabel;
   /** Đơn khách trả lại hàng, sinh từ phiếu trả; đọc qua returnLinkOf (returnRules.ts). */
   kind?: "customer_return";
   sourceOrderId?: string;
@@ -80,65 +61,21 @@ export const reopenOrder = (key: string, b: { id: string; version: number; dropC
     }),
   );
 
-/** Hủy đơn theo kiểu và lý do của Nhanh. Đơn đã gửi hãng thì không gửi kind: máy chủ báo hãng hủy. */
-export const cancelOrderV2 = (
-  key: string,
-  b: { id: string; version: number; kind?: CancelKind; reason: CancelReasonKey; note?: string },
-) =>
-  unwrap(
-    client.post<{ 200: Order }>({
-      url: "/api/v1/orders/{id}/cancel",
-      path: { id: b.id },
-      body: {
-        version: b.version,
-        reason: b.reason,
-        ...(b.kind === undefined ? {} : { kind: b.kind }),
-        ...(b.note === undefined ? {} : { note: b.note }),
-      },
-      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    }),
-  );
-
-/** Xóa đơn: chỉ đơn chưa gửi hãng hoặc đơn hủy không còn mã vận đơn; khác thì 422 order_not_deletable. */
-export const deleteOrder = (key: string, b: { id: string; version: number }) =>
-  unwrap(
-    client.post<{ 204: undefined }>({
-      url: "/api/v1/orders/{id}/delete",
-      path: { id: b.id },
-      body: { version: b.version },
-      headers: { "Idempotency-Key": key },
-    }),
-  );
-
-/** Một dòng của Lịch sử sửa xóa: đơn lúc bị xóa. */
-export interface DeletedOrder {
-  id: string;
-  orderCode: string;
-  deletedAt: string;
-  deletedBy?: Actor;
-  customerName: string;
-  shipAddress?: Address;
-  label: OrderLabel;
-  labelBefore?: OrderLabel;
-  cancelKind?: OrderCancelKind;
-  cancelReason?: CancelReason;
-}
-export const listOrderDeleteLog = (query: { limit: number; cursor?: string }) =>
-  unwrap(client.get<{ 200: { items: DeletedOrder[]; nextCursor?: string } }>({ url: "/api/v1/deleted-orders", query }));
-
-/** Bộ lọc của một ô báo cáo trên listOrders, countOrders (BC-4 thêm reportColumn, dateBasis; các trường kia đi cùng). */
+/** Bộ lọc của một ô báo cáo trên listOrders, countOrders. */
 export type ReportListQuery = Pick<
   NonNullable<ListOrdersData["query"]>,
-  "warehouseId" | "trafficSourceId" | "channel" | "careBy"
-> & {
-  reportColumn: StatusCol[];
-  dateBasis: DateBasis;
-  /** "2026-12-25", giờ Việt Nam, tính cả hai đầu, theo dateBasis. */
-  reportFrom: string;
-  reportTo: string;
-  unassigned?: boolean;
-  pageId?: string;
-};
+  | "warehouseId"
+  | "trafficSourceId"
+  | "noTrafficSource"
+  | "channel"
+  | "careBy"
+  | "unassigned"
+  | "pageId"
+  | "reportColumn"
+  | "dateBasis"
+  | "reportFrom"
+  | "reportTo"
+>;
 export function reportListQuery(f: OrderReportFilter): ReportListQuery {
   return {
     reportColumn: [...f.cols],
@@ -146,7 +83,11 @@ export function reportListQuery(f: OrderReportFilter): ReportListQuery {
     reportFrom: f.from,
     reportTo: f.to,
     ...(f.warehouseId === undefined ? {} : { warehouseId: f.warehouseId }),
-    ...(f.sourceId === undefined ? {} : { trafficSourceId: [f.sourceId] }),
+    ...(f.sourceId === undefined
+      ? {}
+      : f.sourceId === NO_SOURCE
+        ? { noTrafficSource: true }
+        : { trafficSourceId: [f.sourceId] }),
     ...(f.channel === undefined ? {} : { channel: [f.channel] }),
     ...(f.careBy === undefined ? {} : f.careBy === NO_STAFF ? { unassigned: true } : { careBy: f.careBy }),
     ...(f.pageId === undefined ? {} : { pageId: f.pageId }),

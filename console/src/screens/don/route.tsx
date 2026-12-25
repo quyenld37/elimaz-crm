@@ -35,7 +35,7 @@ export const screens: readonly ScreenRoute[] = [
     path: "/don/lich-su-sua-xoa",
     label: "Lịch sử sửa xóa",
     group: "Đơn hàng",
-    permission: "order.read",
+    permission: "order.deleted.read",
     order: 26,
     element: <DeleteLog />,
   },

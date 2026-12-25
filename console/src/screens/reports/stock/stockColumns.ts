@@ -40,6 +40,9 @@ export const STOCK_FILTERS = [
   ["con-ban", "Còn có thể bán"],
 ] as const;
 
+/** Mức tồn gửi máy chủ của từng lựa chọn trên. */
+export const STOCK_LEVEL = { "": "all", "con-ton": "on_hand", "con-ban": "available" } as const;
+
 export function stockFilterOf(value: string | null): (typeof STOCK_FILTERS)[number][0] {
   return STOCK_FILTERS.find(([id]) => id === value)?.[0] ?? "";
 }

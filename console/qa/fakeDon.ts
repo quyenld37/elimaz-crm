@@ -618,6 +618,7 @@ function inReport(r: Row, q: URLSearchParams): boolean {
     cols.includes(x.col) &&
     inPeriod(x, basis, q.get("reportFrom") ?? "", q.get("reportTo") ?? "9999") &&
     (q.get("unassigned") !== "true" || x.careBy === "") &&
+    (q.get("noTrafficSource") !== "true" || x.sourceId === "") &&
     (page === null || x.pageId === page)
   );
 }
@@ -1435,7 +1436,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       releaseCode(o);
       ROWS.splice(i, 1);
       DELETED.unshift({
-        id: nextId(0x52),
+        id: o.id,
         orderCode: o.code,
         deletedAt: nowISO(),
         deletedBy: HOANG,
