@@ -1136,6 +1136,7 @@ paths:
       operationId: createCatalogImport
       summary: Tạo bản nhập sản phẩm từ tệp Excel đã tải lên (mục đích catalog_import); kiểm chạy nền
       description: >-
+        Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
         Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate); đọc kết quả bằng
         getCatalogImport. Tệp không có, của shop khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409
         file_not_ready. Bước áp dụng ở applyCatalogImport.
@@ -1197,6 +1198,7 @@ paths:
       operationId: applyCatalogImport
       summary: Áp bản nhập ready (ghi tất cả hoặc không); việc chạy nền
       description: >-
+        Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
         Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc catalog.import.apply. Việc khóa và kiểm lại
         plan với dữ liệu hiện tại rồi ghi mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu
         đổi từ lúc kiểm (SKU vừa bị mẫu khác lấy…) → failed với lỗi từng dòng, không ghi gì; tệp cùng nội dung vừa được
@@ -1243,6 +1245,15 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - name: activeOnly
+          in: query
+          required: false
+          description: >-
+            Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch (ô tìm của
+            phiếu nhập, xuất)
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Biến thể khớp
@@ -1864,6 +1875,7 @@ paths:
     post:
       operationId: createStockDocument
       summary: Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà cung cấp chỉ cho phiếu nhập
+      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1902,6 +1914,7 @@ paths:
     put:
       operationId: replaceStockDocumentLines
       summary: Thay toàn bộ dòng của phiếu nháp khi version còn khớp
+      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -1925,6 +1938,7 @@ paths:
     post:
       operationId: postStockDocument
       summary: Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
+      description: Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu
       x-permission: inventory.documents.post
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -2944,6 +2958,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TimelinePage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/purchases:
+    get:
+      operationId: listCustomerPurchases
+      summary: 'Món đã mua, đã trả của cả nhóm khách, mới nhất trước (KH-3)'
+      description: |
+        Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
+        công); dòng return là món trả của phiếu khách trả, đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào.
+        Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
+      x-permission: customer.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - name: from
+          in: query
+          required: false
+          description: Từ lúc này (tính cả)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Trước lúc này (không tính)
+          schema:
+            type: string
+            format: date-time
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CustomerPurchaseType"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCustomerPurchases
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPurchasePage"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/notes:
@@ -13792,6 +13847,7 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
     CreateProductRequest:
       type: object
       required: [code, name, variants]
@@ -13893,6 +13949,7 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập; gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
     UpdateVariantRequest:
       type: object
       required: [version]
@@ -13918,7 +13975,7 @@ components:
           minimum: 0
           maximum: 9007199254740991
           nullable: true
-          description: Giá nhập; null bỏ giá nhập
+          description: Giá nhập; null bỏ giá nhập; vắng mặt thì giữ nguyên. Gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
         status:
           $ref: "#/components/schemas/VariantStatus"
         weightGrams:
@@ -13950,6 +14007,12 @@ components:
           $ref: "#/components/schemas/Money"
         costPrice:
           $ref: "#/components/schemas/Money"
+          description: Giá nhập, gõ tay. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read (SP-2)
+        avgCost:
+          $ref: "#/components/schemas/Money"
+          description: >-
+            Giá vốn bình quân theo phiếu nhập kho. Vắng mặt khi chưa nhập kho lần nào có giá, hoặc khi người gọi thiếu
+            quyền catalog.cost.read (SP-2)
         status:
           $ref: "#/components/schemas/VariantStatus"
         version:
@@ -16734,7 +16797,7 @@ components:
           description: Có thể bán (có thể âm) ở kho của bộ lọc
     VariantSearchHit:
       type: object
-      required: [variantId, productId, sku, barcode, productCode, productName, color, size, price, sellable]
+      required: [variantId, productId, sku, barcode, productCode, productName, color, size, price, sellable, saleStatus]
       properties:
         variantId:
           type: string
@@ -16759,6 +16822,9 @@ components:
         sellable:
           type: boolean
           description: Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán)
+        saleStatus:
+          $ref: "#/components/schemas/ProductStatus"
+          description: Trạng thái bán của mẫu; mẫu Mới hay Đang bán mà sellable sai là biến thể Ngừng bán
     ClassName:
       type: string
       minLength: 1
@@ -17063,6 +17129,10 @@ components:
     StockDocumentStatus:
       type: string
       enum: [draft, posted, cancelled]
+    StockDocumentParty:
+      type: string
+      description: "Loại đối tác của phiếu: supplier Nhà cung cấp (không đòi supplierId), other Khác"
+      enum: [supplier, other]
     StockDocumentLine:
       type: object
       required: [variantId, quantity]
@@ -17078,9 +17148,42 @@ components:
           description: "> 0; phiếu điều chỉnh: khác 0, âm là giảm tồn"
         unitCost:
           $ref: "#/components/schemas/Money"
+    StockDocumentLineDetail:
+      type: object
+      description: Dòng phiếu khi đọc
+      required: [variantId, quantity, productId, sku, barcode, productName, color, size]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          format: int32
+          minimum: -1000000
+          maximum: 1000000
+          description: "> 0; phiếu điều chỉnh: khác 0, âm là giảm tồn"
+        unitCost:
+          $ref: "#/components/schemas/Money"
+          description: Giá nhập của dòng; chỉ trả cho người có catalog.cost.read
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        barcode:
+          type: string
+        productName:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        image:
+          $ref: "#/components/schemas/ProductCover"
+          description: Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
     StockDocument:
       type: object
-      required: [id, code, warehouseId, kind, status, supplierName, note, version, createdAt, lines]
+      required: [id, code, warehouseId, kind, status, party, supplierName, note, version, createdAt, lines]
       properties:
         id:
           type: string
@@ -17094,6 +17197,8 @@ components:
           $ref: "#/components/schemas/StockDocumentKind"
         status:
           $ref: "#/components/schemas/StockDocumentStatus"
+        party:
+          $ref: "#/components/schemas/StockDocumentParty"
         supplierId:
           type: string
           format: uuid
@@ -17119,12 +17224,12 @@ components:
           description: Chỉ ở danh sách. Tổng số cái các dòng, cộng có dấu (điều chỉnh âm là giảm); phiếu chưa có dòng là 0
         totalValue:
           $ref: "#/components/schemas/Money"
-          description: Chỉ ở danh sách. Tổng số cái × giá nhập; chỉ có khi phiếu có dòng và mọi dòng có giá nhập
+          description: Chỉ ở danh sách, cho người có catalog.cost.read. Tổng số cái × giá nhập; chỉ có khi phiếu có dòng và mọi dòng có giá nhập
         lines:
           type: array
           description: Rỗng ở danh sách
           items:
-            $ref: "#/components/schemas/StockDocumentLine"
+            $ref: "#/components/schemas/StockDocumentLineDetail"
     Warehouse:
       type: object
       required: [id, code, name, status]
@@ -17288,6 +17393,9 @@ components:
           format: uuid
         kind:
           $ref: "#/components/schemas/StockDocumentKind"
+        party:
+          $ref: "#/components/schemas/StockDocumentParty"
+          description: Bỏ trống là other
         supplierId:
           type: string
           format: uuid
@@ -17667,6 +17775,63 @@ components:
         nextCursor:
           type: string
     # --- Khách (customer) ---
+    CustomerPurchaseType:
+      type: string
+      enum: [sale, return]
+    CustomerPurchase:
+      type: object
+      required: [type, at, code, orderId, orderCode, variantId, sku, productName, color, size, quantity, unitPrice, total]
+      properties:
+        type:
+          $ref: "#/components/schemas/CustomerPurchaseType"
+        at:
+          type: string
+          format: date-time
+        code:
+          type: string
+          description: Mã đơn (sale) hay mã phiếu trả (return)
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        variantId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        productName:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          description: Số khách nhận (sale) hay số trả (return)
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+        discount:
+          $ref: "#/components/schemas/Money"
+          description: Mọi khoản giảm của dòng; không có ở dòng trả
+        total:
+          $ref: "#/components/schemas/SignedMoney"
+    CustomerPurchasePage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPurchase"
+        nextCursor:
+          type: string
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Tổng số dòng theo bộ lọc
     CustomerStats:
       type: object
       required: [orderCount, deliveredCount, returnedCount, totalSpent, returnRateBp]

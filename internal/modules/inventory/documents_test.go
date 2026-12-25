@@ -409,3 +409,42 @@ func TestListDocuments(t *testing.T) {
 		t.Fatalf("kho MAIN: %+v", page)
 	}
 }
+
+// KHO-1: loại đối tác của phiếu. Bỏ trống là "other"; "supplier" không bắt chọn nhà cung cấp (như Nhanh); giá trị lạ bị
+// từ chối; phiếu đọc lại (cả danh sách) giữ đúng loại.
+func TestCreateDocument_Party(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	for _, c := range []struct{ kind, party, want string }{
+		{inventory.KindImport, "", inventory.PartyOther},
+		{inventory.KindImport, inventory.PartySupplier, inventory.PartySupplier},
+		{inventory.KindExport, inventory.PartySupplier, inventory.PartySupplier},
+		{inventory.KindExport, inventory.PartyOther, inventory.PartyOther},
+	} {
+		d, err := e.createDoc(inventory.DocumentInput{Kind: c.kind, Party: c.party})
+		if err != nil {
+			t.Fatalf("%s/%q: %v", c.kind, c.party, err)
+		}
+		if got := e.getDoc(d.ID); d.Party != c.want || got.Party != c.want || got.SupplierID != nil {
+			t.Errorf("%s/%q: tạo ra %q, đọc lại %q (nhà cung cấp %v), mong %q", c.kind, c.party, d.Party, got.Party, got.SupplierID, c.want)
+		}
+	}
+	if _, err := e.createDoc(inventory.DocumentInput{Kind: inventory.KindImport, Party: "customer"}); !errors.Is(err, inventory.ErrInvalidInput) {
+		t.Errorf("party lạ: mong ErrInvalidInput, có %v", err)
+	}
+	var list []inventory.Document
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		list, _, err = inventory.ListDocuments(t.Context(), tx, inventory.DocumentFilter{AllWarehouses: true, Limit: 50})
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var parties []string
+	for _, d := range list {
+		parties = append(parties, d.Party)
+	}
+	slices.Sort(parties)
+	if want := []string{"other", "other", "supplier", "supplier"}; !slices.Equal(parties, want) {
+		t.Errorf("danh sách: party %v, mong %v", parties, want)
+	}
+}

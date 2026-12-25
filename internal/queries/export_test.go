@@ -45,3 +45,11 @@ func ItemExtrasSQL(withWarehouse bool) string { return itemExtrasSQL(withWarehou
 func BalanceCountsSQL() string { return balanceCountsSQL() }
 
 const BalanceProductsSQL = balanceProductsSQL
+
+// BuiltSQL, CustomerPurchasesSQL cho explain_test đọc hai câu mà CustomerPurchases chạy.
+type BuiltSQL = builtSQL
+
+// CustomerPurchasesSQL trả câu một trang và câu đếm.
+func CustomerPurchasesSQL(id uuid.UUID, f PurchaseFilter) (page, count BuiltSQL) {
+	return customerPurchasesSQL(id, f)
+}
