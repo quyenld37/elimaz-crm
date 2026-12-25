@@ -31,6 +31,7 @@ const (
 	codePrintTemplateKeyword      = "print_template_keyword"
 	codePrintTemplateUnsafe       = "print_template_unsafe"
 	codePrintTemplateTooLong      = "print_template_too_long"
+	codeTooManyFeeRules           = "too_many_fee_rules"
 )
 
 // fulfillmentError đổi lỗi nghiệp vụ của vận chuyển (và thiếu quyền ở kho của tài khoản hãng) sang mã HTTP.
@@ -105,6 +106,11 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		{fulfillment.ErrTemplateUnsafe, http.StatusUnprocessableEntity, codePrintTemplateUnsafe},
 		{fulfillment.ErrTemplateTooLong, http.StatusUnprocessableEntity, codePrintTemplateTooLong},
 		{fulfillment.ErrPrintVersionNotFound, http.StatusNotFound, codeNotFound},
+		// Bảng phí ship báo khách (Cài đặt CD-2).
+		{fulfillment.ErrFeeRuleNotFound, http.StatusNotFound, codeNotFound},
+		{fulfillment.ErrFeeRuleLimit, http.StatusUnprocessableEntity, codeTooManyFeeRules},
+		{fulfillment.ErrVariantNotFound, http.StatusUnprocessableEntity, codeVariantNotFound},
+		{fulfillment.ErrFeeLinesInvalid, http.StatusUnprocessableEntity, codeInvalidInput},
 	})
 }
 
