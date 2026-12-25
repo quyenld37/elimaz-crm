@@ -15,10 +15,16 @@ FOR UPDATE;
 
 -- name: SetReservationState :many
 -- Đổi trạng thái chỉ khi đang ở trạng thái cũ; trả các dòng đã đổi (ít hơn số mã → sai trạng thái).
-UPDATE inventory.stock_reservations
-SET state = @to_state, release_reason = sqlc.narg(release_reason)::text, state_changed_at = now()
-WHERE id = ANY (@ids::uuid[]) AND state = @from_state
-RETURNING id;
+-- unit_cost (BC-1): sang consumed thì chép Giá vốn hiện tại (chưa có → NULL), sang trạng thái khác (cả đảo giao) thì về
+-- NULL. Đọc variant_costs không khóa, sau khi bên gọi đã khóa số dư: lý do ở ADR-46 "Giá vốn lúc giao xong".
+UPDATE inventory.stock_reservations AS r
+SET state = @to_state::text, release_reason = sqlc.narg(release_reason)::text, state_changed_at = now(),
+    unit_cost = CASE WHEN @to_state::text = 'consumed' THEN (
+        SELECT c.avg_cost FROM inventory.variant_costs AS c
+        WHERE c.tenant_id = r.tenant_id AND c.variant_id = r.variant_id
+    ) END
+WHERE r.id = ANY (@ids::uuid[]) AND r.state = @from_state
+RETURNING r.id;
 
 -- name: ReservationIDsByItems :many
 -- Dòng giữ hàng của các dòng đơn đang ở trạng thái state (không khóa: lõi khóa theo thứ tự ADR-46).
