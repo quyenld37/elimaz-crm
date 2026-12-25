@@ -82,9 +82,17 @@ func CustomerPurchasesSQL(id uuid.UUID, f PurchaseFilter) (page, count BuiltSQL)
 }
 
 // StockMovesSQL cho explain_test đọc câu mà StockMoves chạy (không lọc theo mã).
-func StockMovesSQL(f MoveFilter) BuiltSQL {
+func StockMovesSQL(f MoveFilter) BuiltSQL { return movesSQL(f, nil, false) }
+
+// StockMoveLinesSQL cho explain_test đọc câu trang mà StockMoveLines chạy; variants nil là mọi mã.
+func StockMoveLinesSQL(f MoveFilter, variants []uuid.UUID) BuiltSQL {
+	return movesSQL(f, variants, true)
+}
+
+func movesSQL(f MoveFilter, variants []uuid.UUID, perVariant bool) BuiltSQL {
 	sel, _ := scopeOf(f.Scope, f.WarehouseID)
 	sel.from, sel.to, sel.direction, sel.source = f.From, f.To, f.Direction, f.Source
+	sel.variants, sel.perVariant = variants, perVariant
 	q, _ := stockMovesQuery(sel, f.Cursor, f.Limit)
 	return q
 }

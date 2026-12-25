@@ -1241,6 +1241,10 @@ type ListStockDocumentsRes interface {
 	listStockDocumentsRes()
 }
 
+type ListStockMoveLinesRes interface {
+	listStockMoveLinesRes()
+}
+
 type ListStockMovesRes interface {
 	listStockMovesRes()
 }

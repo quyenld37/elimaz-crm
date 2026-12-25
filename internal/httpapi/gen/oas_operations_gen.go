@@ -317,6 +317,7 @@ const (
 	ListShippingQuotesOperation             OperationName = "ListShippingQuotes"
 	ListStaffOperation                      OperationName = "ListStaff"
 	ListStockDocumentsOperation             OperationName = "ListStockDocuments"
+	ListStockMoveLinesOperation             OperationName = "ListStockMoveLines"
 	ListStockMovesOperation                 OperationName = "ListStockMoves"
 	ListStocktakesOperation                 OperationName = "ListStocktakes"
 	ListStuckShipmentsOperation             OperationName = "ListStuckShipments"
