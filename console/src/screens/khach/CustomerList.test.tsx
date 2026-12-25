@@ -17,7 +17,8 @@ it("gõ SĐT: gửi cho máy chủ, không vào đường link; đổi tab thì 
     vi.fn((req: Request) => {
       const url = new URL(req.url);
       if (url.pathname === "/api/v1/me") return Promise.resolve(meReply([]));
-      if (url.pathname === "/api/v1/customers/counts") return Promise.resolve(reply({ total: 0 }));
+      if (url.pathname === "/api/v1/customers/counts")
+        return Promise.resolve(reply({ total: 0, tabs: { buyMany: 0, buyOften: 0, buyLapsed: 0 } }));
       asked.push(url.searchParams);
       return Promise.resolve(reply({ items: [] }));
     }),

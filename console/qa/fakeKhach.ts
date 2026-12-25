@@ -1,17 +1,17 @@
 // Khách giả cho hồ sơ "thuong" của dev:gia (màn Khách hàng): 120 khách tên, SĐT bịa. Tám khách đầu là khách của đơn giả
-// (fakeDon.ts) nên "Lọc đơn của khách" ra đơn. Trường và đường chưa có ở máy chủ: src/screens/khach/pendingApi.ts.
-import { TAB_PRESET, type Ranges } from "../src/screens/khach/tabRules.ts";
+// (fakeDon.ts) nên "Lọc đơn của khách" ra đơn. Luật lọc, tìm, ghi theo máy chủ thật (internal/httpapi, internal/queries).
+import { TAB_PRESET, searchable, type Ranges } from "../src/screens/khach/tabRules.ts";
 import type {
   AddressInput,
   Customer,
   CustomerAddress,
   CustomerIdentity,
+  CustomerListItem as CustomerRow,
   CustomerPurchase,
   DeletedItem,
   Order,
   TimelineItem,
 } from "../src/api/index.ts";
-import type { CustomerRow } from "../src/screens/khach/pendingApi.ts";
 import { donGia, PEOPLE_ROWS } from "./fakeDon.ts";
 
 const DAY = 86_400_000;
@@ -52,7 +52,7 @@ function purchasesOf(i: number, delivered: number, cycle: number, last: number):
       orderCode: code,
       variantId: `0195f3b2-0022-7000-8000-${hex(n, 12)}`,
       sku: `EA27.0${String(30 + n)}-${size}`,
-      productName,
+      productName: `${productName} - ${color} / ${size}`,
       color,
       size,
       quantity: 1,
@@ -93,7 +93,8 @@ function build(i: number): CustomerRow {
   // Khách của đơn giả giữ đúng số của fakeDon để danh sách, popup và màn Đơn khớp nhau.
   const delivered = base?.delivered ?? (i === 10 ? 200 : i % 9 === 0 ? 0 : (i % 7) + 1);
   const returned = base?.returned ?? (i % 13 === 3 ? delivered + 2 : i % 11 === 5 ? 1 : 0);
-  const cycle = i === 10 ? 4 : 10 + ((i * 17) % 100);
+  // Máy chủ trả chu kỳ số lẻ.
+  const cycle = i === 10 ? 4 : 10 + ((i * 17) % 100) + (i % 3) / 3;
   const idle = 1 + ((i * 29) % 150);
   const last = Date.now() - idle * DAY;
   const phones = [base?.phone ?? phoneOf(i)];
@@ -374,6 +375,8 @@ function writeCustomer(
 ): Answer | undefined {
   const row = CUSTOMERS[i];
   if (row === undefined) return undefined;
+  // Khách đã xóa: máy chủ không cho ghi.
+  if (GONE.has(i)) return fail(404, "not_found");
   const d = detailOf(i, row);
   const done = (status = 200): Answer => {
     syncRow(i, d);
@@ -454,7 +457,7 @@ function orderOf(orderId: string) {
       position: k,
       variantId: x.variantId,
       sku: x.sku,
-      name: `${x.productName} - ${x.color} - ${x.size}`,
+      name: x.productName,
       qty: x.quantity,
       unitPrice: x.unitPrice,
       lineDiscount: x.discount,
@@ -520,7 +523,7 @@ function recordDelivery(o: Order) {
   const at = new Date().toISOString();
   const bought = o.items.map((x): CustomerPurchase => {
     // Tên món của đơn giả: "Tên - Màu - Size".
-    const [productName = x.name, color = "", size = ""] = x.name.split(" - ");
+    const [product = x.name, color = "", size = ""] = x.name.split(" - ");
     return {
       type: "sale",
       at,
@@ -529,7 +532,7 @@ function recordDelivery(o: Order) {
       orderCode: o.code,
       variantId: x.variantId,
       sku: x.sku,
-      productName,
+      productName: `${product} - ${color} / ${size}`,
       color,
       size,
       quantity: x.qty,
@@ -559,7 +562,21 @@ function recordDelivery(o: Order) {
 }
 
 const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/gu, "d").toLowerCase();
-const squash = (t: string) => fold(t).replace(/\s/gu, "");
+
+/** Ô tìm như máy chủ: mã đúng; SĐT đúng cả số hay đúng đuôi; tên chứa đủ mọi từ. */
+function found(c: CustomerRow, text: string): boolean {
+  if (text === "") return true;
+  if (/^KH\d+$/iu.test(text)) return c.code === text.toUpperCase();
+  const digits = text.replace(/[\s.+-]/gu, "");
+  if (/^\d+$/u.test(digits)) {
+    const phone = normPhone(text);
+    return c.phones.some((p) => (phone === null ? normPhone(p)?.endsWith(digits) === true : normPhone(p) === phone));
+  }
+  const name = fold(c.fullName);
+  return fold(text)
+    .split(/\s+/u)
+    .every((w) => name.includes(w));
+}
 
 /** Ô số đang lọc mà khách không có số đó (chưa mua, mới mua một lần) thì khách không khớp. */
 function within(v: number | undefined, from: number | undefined, to: number | undefined): boolean {
@@ -632,6 +649,7 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
     const end = at + Number(q.get("limit") ?? "50");
     const next = (n: number) => (end < n ? { nextCursor: String(end) } : {});
     if (method === "POST" && one[2] === "/notes") {
+      if (GONE.has(i)) return fail(404, "not_found");
       const text = typeof body.body === "string" ? body.body : "";
       const actor = { id: "0195f3b2-0000-7000-8000-000000000001", name: "Quyên" };
       const createdAt = new Date().toISOString();
@@ -675,14 +693,16 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
         return v === undefined ? [] : [[k, v]];
       }),
     );
-    const text = squash(q.get("q") ?? "");
-    const code = squash(q.get("code") ?? "");
-    const hits = live().filter(
-      (c) =>
-        matches(c, ranges) &&
-        squash(c.code).includes(code) &&
-        [c.fullName, c.code, ...c.phones].some((x) => squash(x).includes(text)),
-    );
+    const bounds = [
+      ["purchasesFrom", "purchasesTo"],
+      ["cycleFrom", "cycleTo"],
+      ["idleFrom", "idleTo"],
+    ] as const;
+    if (bounds.some(([from, to]) => (num(from) ?? 0) > (num(to) ?? Infinity))) return fail(400, "invalid_input");
+    const text = (q.get("q") ?? "").trim();
+    if (text !== "" && !searchable(text)) return fail(422, "query_too_short");
+    const code = (q.get("code") ?? "").toUpperCase();
+    const hits = live().filter((c) => matches(c, ranges) && (code === "" || c.code === code) && found(c, text));
     const at = Number(q.get("cursor") ?? "0");
     const end = at + Number(q.get("limit") ?? "50");
     return ok({

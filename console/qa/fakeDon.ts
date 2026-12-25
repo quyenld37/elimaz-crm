@@ -1058,11 +1058,9 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
     case "GET /admin-units": {
       const text = fold(q.get("q") ?? "");
       const parent = q.get("parent");
-      return ok({
-        items: ADMIN.filter(
-          (u) => (parent === null ? u.level === "province" : u.parentCode === parent) && fold(u.name).includes(text),
-        ),
-      });
+      const units = ADMIN.filter((u) => (parent === null ? u.level === "province" : u.parentCode === parent));
+      // Máy chủ: tỉnh trả đủ, không lọc; xã lọc theo q, tối đa 50.
+      return ok({ items: parent === null ? units : units.filter((u) => fold(u.name).includes(text)).slice(0, 50) });
     }
     case "GET /customers": {
       const text = fold(q.get("q") ?? "").replace(/\s/gu, "");

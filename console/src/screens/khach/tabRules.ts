@@ -57,9 +57,19 @@ const PARAM: Readonly<Record<keyof Ranges, string>> = {
   idleTo: "nghiDen",
 };
 
+/** Số lớn nhất máy chủ nhận ở ô số của danh sách khách. */
+const MAX_COUNT = 100_000;
+
 /** Chữ trong ô số thành số; để trống hay không phải số nguyên thì không lọc. */
 export function parseCount(text: string): number | undefined {
-  return /^\d{1,6}$/u.test(text.trim()) ? Number(text.trim()) : undefined;
+  return /^\d{1,6}$/u.test(text.trim()) ? Math.min(Number(text.trim()), MAX_COUNT) : undefined;
+}
+
+/** Như máy chủ (customer.ResolveSearch): chỉ chữ số thì từ 4 số, tên và mã từ 2 ký tự; ngắn hơn thì không gửi. */
+export function searchable(q: string): boolean {
+  const t = q.trim();
+  const digits = t.replace(/[\s.+-]/gu, "");
+  return /^\d+$/u.test(digits) ? digits.length >= 4 : Array.from(t).length >= 2;
 }
 
 export interface View {

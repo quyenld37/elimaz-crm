@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NavigationType, useNavigationType, useSearchParams } from "react-router";
 import { ChevronDown, Lock, Plus, Search, UserPlus, UserSearch } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
+import { countCustomers, listCustomers, type CustomerCounts } from "../../api";
+import { unwrap } from "../../app/errors";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,8 +46,17 @@ import { DeletedCustomers, deletedCountText, useDeletedCustomers } from "./Delet
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
 import { openPatch, patchParams } from "./detailParams";
-import { countCustomerTabs, listCustomerRows, type CustomerTabCounts } from "./pendingApi";
-import { TAB_FIELDS, TAB_PRESET, TABS, parseCount, readUrl, urlOf, type Ranges, type TabKey } from "./tabRules";
+import {
+  TAB_FIELDS,
+  TAB_PRESET,
+  TABS,
+  parseCount,
+  readUrl,
+  searchable,
+  urlOf,
+  type Ranges,
+  type TabKey,
+} from "./tabRules";
 
 const NARROW = "(width < 1440px)";
 const onNarrow = subscribeMedia(NARROW);
@@ -82,7 +93,9 @@ export function CustomerList() {
   useEffect(() => {
     kept = { text, code };
   }, [text, code]);
-  const q = useDebounced(text.trim());
+  const typed = useDebounced(text.trim());
+  // Chữ quá ngắn máy chủ từ chối (422 query_too_short): chưa gửi.
+  const q = searchable(typed) ? typed : "";
   const idText = useDebounced(code.trim());
   const [size, setSize] = useState<string>("50");
 
@@ -130,11 +143,11 @@ export function CustomerList() {
     queryKey: queryKey("customer.changed", "list", query),
     placeholderData: keepPreviousData,
     enabled: !deletedTab,
-    queryFn: () => listCustomerRows(query),
+    queryFn: () => unwrap(listCustomers({ query })),
   });
   const counts = useQuery({
     queryKey: queryKey("customer.changed", "tab-counts"),
-    queryFn: countCustomerTabs,
+    queryFn: () => unwrap(countCustomers()),
   });
   const deleted = useDeletedCustomers();
   const rows = list.data?.items ?? [];
@@ -190,6 +203,7 @@ export function CustomerList() {
                 aria-label="ID khách"
                 placeholder="ID, VD: KH1024"
                 autoComplete="off"
+                maxLength={20}
                 className="h-9 w-full md:w-36"
                 value={code}
                 onChange={(e) => {
@@ -205,6 +219,7 @@ export function CustomerList() {
                   aria-label="Khách hàng"
                   placeholder="Khách hàng: tên, SĐT"
                   autoComplete="off"
+                  maxLength={100}
                   value={text}
                   onChange={(e) => {
                     setText(e.target.value);
@@ -375,15 +390,15 @@ function CustomerTabs({
   onTab,
 }: {
   tab: TabKey;
-  counts: CustomerTabCounts | undefined;
+  counts: CustomerCounts | undefined;
   deleted: number | undefined;
   onTab: (tab: TabKey) => void;
 }) {
   const count: Partial<Record<string, number>> = {
     all: counts?.total,
-    many: counts?.tabs?.buyMany,
-    often: counts?.tabs?.buyOften,
-    lapsed: counts?.tabs?.buyLapsed,
+    many: counts?.tabs.buyMany,
+    often: counts?.tabs.buyOften,
+    lapsed: counts?.tabs.buyLapsed,
   };
   // Điện thoại: hàng tab dài hơn màn, mở thẳng đường link thì cuộn tới tab đang đứng. Số đếm về sau làm hàng dài thêm.
   const bar = useRef<HTMLDivElement>(null);

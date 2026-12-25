@@ -32,6 +32,7 @@ import {
   vnMidnight,
 } from "../../shared/khung";
 import { patchParams } from "./detailParams";
+import { purchaseName } from "./purchaseName";
 
 const TYPES = [
   { id: "all", name: "Mua và trả" },
@@ -192,7 +193,7 @@ const Kind = ({ r }: { r: CustomerPurchase }) =>
 function Product({ r }: { r: CustomerPurchase }) {
   return (
     <>
-      <div className="line-clamp-3">{[r.productName, r.color, r.size].filter((x) => x !== "").join(" - ")}</div>
+      <div className="line-clamp-3">{purchaseName(r)}</div>
       <div className="text-xs break-all text-foreground-mid">{r.sku}</div>
     </>
   );

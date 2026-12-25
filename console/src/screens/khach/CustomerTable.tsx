@@ -1,6 +1,7 @@
 // Các dòng của danh sách khách. Máy tính: một bảng; điện thoại: mỗi khách một thẻ.
 import type { MouseEvent } from "react";
 import { Link } from "react-router";
+import type { CustomerListItem } from "../../api";
 import { ChevronDown, Ellipsis, Filter, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +16,6 @@ import { oftenReturns } from "../../shared/CustomerBar";
 import { newOrderLink } from "../../shared/newOrder";
 import { type Columns, Money, StatusBadge, displayPhone, formatCount, formatDate } from "../../shared/khung";
 import type { CustomerColumnId } from "./customerColumns";
-import type { CustomerRow } from "./pendingApi";
 
 interface RowProps {
   can: (perm: string) => boolean;
@@ -33,7 +33,7 @@ function openRow(e: MouseEvent<HTMLElement>, open: () => void) {
   if (t instanceof Element && e.currentTarget.contains(t) && t.closest("a, button") === null) open();
 }
 
-const addressText = (c: CustomerRow) => {
+const addressText = (c: CustomerListItem) => {
   const a = c.defaultAddress?.address;
   const text = [a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
   return text === "" ? "Chưa có địa chỉ" : text;
@@ -42,7 +42,7 @@ const addressText = (c: CustomerRow) => {
 const None = ({ text = "–" }: { text?: string }) => <span className="text-foreground-mid">{text}</span>;
 
 /** Menu của một số như màn Đơn hàng. Đường sang Đơn hàng chỉ mang mã khách, không mang SĐT. */
-function PhoneMenu({ c, phone, can }: RowProps & { c: CustomerRow; phone: string }) {
+function PhoneMenu({ c, phone, can }: RowProps & { c: CustomerListItem; phone: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -79,7 +79,7 @@ function PhoneMenu({ c, phone, can }: RowProps & { c: CustomerRow; phone: string
   );
 }
 
-function Phones({ c, can }: RowProps & { c: CustomerRow }) {
+function Phones({ c, can }: RowProps & { c: CustomerListItem }) {
   if (c.phones.length === 0) return <None text="Chưa có SĐT" />;
   return (
     <div className="flex flex-col items-start gap-0.5">
@@ -90,7 +90,12 @@ function Phones({ c, can }: RowProps & { c: CustomerRow }) {
   );
 }
 
-function RowMenu({ c, can, onEdit, onDelete }: RowProps & Pick<Openable, "onEdit" | "onDelete"> & { c: CustomerRow }) {
+function RowMenu({
+  c,
+  can,
+  onEdit,
+  onDelete,
+}: RowProps & Pick<Openable, "onEdit" | "onDelete"> & { c: CustomerListItem }) {
   if (!can("customer.write")) return null;
   return (
     <DropdownMenu>
@@ -122,7 +127,7 @@ function RowMenu({ c, can, onEdit, onDelete }: RowProps & Pick<Openable, "onEdit
   );
 }
 
-function Name({ c, onOpen }: Pick<Openable, "onOpen"> & { c: CustomerRow }) {
+function Name({ c, onOpen }: Pick<Openable, "onOpen"> & { c: CustomerListItem }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Button
@@ -156,7 +161,7 @@ function CustomerCell({
   onPurchases,
   onEdit,
   onDelete,
-}: RowProps & Openable & { id: CustomerColumnId; c: CustomerRow; columns: Columns<CustomerColumnId> }) {
+}: RowProps & Openable & { id: CustomerColumnId; c: CustomerListItem; columns: Columns<CustomerColumnId> }) {
   const s = c.stats;
   switch (id) {
     case "code":
@@ -177,8 +182,9 @@ function CustomerCell({
     case "total":
       return <Money value={s.totalSpent} className="font-semibold" />;
     case "buys":
-      return s.deliveredCount === 0 ? (
-        <span className="tabular-nums">0</span>
+      // Lịch sử mua cần quyền xem đơn: thiếu thì chỉ hiện số.
+      return s.deliveredCount === 0 || !can("order.read") ? (
+        <span className="tabular-nums">{formatCount(s.deliveredCount)}</span>
       ) : (
         <Button
           variant="link"
@@ -198,7 +204,12 @@ function CustomerCell({
         <span className="tabular-nums">{formatDate(s.lastPurchaseAt)}</span>
       );
     case "cycle":
-      return s.cycleDays === undefined ? <None /> : <span className="tabular-nums">{formatCount(s.cycleDays)}</span>;
+      // Máy chủ trả số lẻ và lọc "đến" trên số lẻ đó: làm tròn lên để số hiện ra khớp với bộ lọc.
+      return s.cycleDays === undefined ? (
+        <None />
+      ) : (
+        <span className="tabular-nums">{formatCount(Math.ceil(s.cycleDays))}</span>
+      );
     case "idle":
       return s.idleDays === undefined ? <None /> : <span className="tabular-nums">{formatCount(s.idleDays)}</span>;
     case "menu":
@@ -217,7 +228,7 @@ export function DesktopTable({
   onDelete,
 }: RowProps &
   Openable & {
-    rows: readonly CustomerRow[];
+    rows: readonly CustomerListItem[];
     columns: Columns<CustomerColumnId>;
     measure: Columns<CustomerColumnId>["measure"];
   }) {
@@ -282,7 +293,7 @@ export function PhoneRow({
   onOpen,
   onEdit,
   onDelete,
-}: RowProps & Omit<Openable, "onPurchases"> & { c: CustomerRow }) {
+}: RowProps & Omit<Openable, "onPurchases"> & { c: CustomerListItem }) {
   const s = c.stats;
   return (
     <li
