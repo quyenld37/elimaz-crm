@@ -76,6 +76,22 @@ describe("số của báo cáo bằng danh sách đơn mở ra", () => {
     }
   });
 
+  it("doanh thu: tiền Đơn thành công của một ngày bằng các đơn mở ra, theo ngày và theo tháng", () => {
+    const d = get("revenue", { group: "day" });
+    const done = get("status", { tab: "time", basis: "delivered" });
+    const cells = new Map(done.rows.map((r) => [r.key, r.cells.delivered]));
+    expect(d.total.revenue).toBeGreaterThan(0);
+    for (const r of d.rows) {
+      const cell = cells.get(r.key) ?? { orders: 0, amount: 0 };
+      expect(r.revenue, r.key).toBe(cell.amount);
+      expect(r.delivered - r.discount).toBe(r.revenue);
+      expect(r.profit).toBe(r.revenue - (r.cost ?? 0) + r.returnFee);
+      const own = { from: r.key, to: r.key };
+      expect(listed({ cols: ["delivered"], basis: "delivered", ...own }), r.key).toBe(cell.orders);
+    }
+    expect(get("revenue", { group: "month" }).total).toEqual(d.total);
+  });
+
   it("đơn chưa gán nhân viên mở được", () => {
     const d = get("status", { tab: "staff", basis: "created" });
     const row = d.rows.find((r) => r.key === NO_STAFF);

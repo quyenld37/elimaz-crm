@@ -43,7 +43,7 @@ function cell(id: string, row: Line, linked: boolean) {
       return (
         <span className="flex flex-col">
           {linked && row.productId !== undefined ? (
-            <Link to={`/san-pham/${row.productId}`} className="text-primary-strong hover:underline">
+            <Link to={`/san-pham?xem=${row.productId}`} className="text-primary-strong hover:underline">
               {name}
             </Link>
           ) : (

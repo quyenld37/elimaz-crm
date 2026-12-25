@@ -1,5 +1,5 @@
-// Số liệu báo cáo giả cho dev:gia (đường /api/v1/gia/bao-cao/*, kiểu ở src/screens/reports/pendingApi.ts). Trạng thái và
-// Kênh bán tính từ chính các đơn của fakeDon.ts, nên số ở ô bằng số đơn mở ra. Các báo cáo khác tất định: cùng tham số ra
+// Số liệu báo cáo giả cho dev:gia (đường /api/v1/gia/bao-cao/*, kiểu ở src/screens/reports/pendingApi.ts). Doanh thu,
+// Trạng thái và Kênh bán tính từ chính các đơn của fakeDon.ts, nên số ở ô bằng số đơn mở ra. Các báo cáo khác tất định: cùng tham số ra
 // cùng số. Dòng Tổng luôn bằng tổng các dòng. Tên nhân viên, sản phẩm đều bịa (repo công khai).
 //
 // Để thử trạng thái: khoảng ngày kết thúc trước 2026 → không có số; bắt đầu đúng 01/01/2020 → lỗi; dài hơn 90 ngày →
@@ -79,23 +79,38 @@ function factsOf(q: Query): ReportFact[] {
   );
 }
 
+const NOT_PLACED: readonly StatusCol[] = [
+  "transfer",
+  "cancel_customer",
+  "cancel_system",
+  "cancel_carrier",
+  "returning",
+  "return_confirm",
+  "returned",
+];
+
+/** Đơn thành công theo ngày giao, Đơn đặt theo ngày tạo, tính từ chính các đơn giả. */
 function revenue(q: Query): PendingReports["revenue"] {
+  const gross = (list: readonly ReportFact[]) => list.reduce((n, x) => n + x.amount + x.discount, 0);
+  const done = factsOf({ ...q, basis: "delivered" }).filter((x) => x.col === "delivered");
+  const placed = factsOf({ ...q, basis: "created" }).filter((x) => !NOT_PLACED.includes(x.col));
   const byDay = daysOf(q).map((key): RevenueRow => {
-    const delivered = (8 + seeded(`rv${key}`, 30)) * 389_000;
-    const discount = seeded(`dc${key}`, 40) * 10_000;
-    const returnFee = seeded(`rf${key}`, 5) * 15_000;
+    const own = done.filter((x) => x.days.delivered === key);
+    const delivered = gross(own);
+    const discount = own.reduce((n, x) => n + x.discount, 0);
+    const returnFee = own.length === 0 ? 0 : seeded(`rf${key}`, 5) * 15_000;
     const net = delivered - discount;
     const cost = Math.round(delivered * 0.52);
     return {
       key,
-      placed: delivered + seeded(`pl${key}`, 20) * 359_000,
+      placed: gross(placed.filter((x) => x.days.created === key)),
       delivered,
       returnFee,
       discount,
       revenue: net,
       cost,
       profit: net - cost + returnFee,
-      missingCost: seeded(`mc${key}`, 6) === 0 ? 1 + seeded(`mn${key}`, 3) : 0,
+      missingCost: own.length > 0 && seeded(`mc${key}`, 6) === 0 ? 1 : 0,
     };
   });
   const zero: RevenueRow = {

@@ -312,13 +312,14 @@ function shipSteps(s: Obj | undefined, step: (h: number) => string): Obj[] {
   ];
 }
 
-function buildRow(i: number, now: number): Row {
-  const raw = pick(LABELS, i);
+/** `done`: đơn đã giao, tạo lúc đó; không có thì trạng thái và giờ tạo theo thứ tự của đơn. */
+function buildRow(i: number, now: number, done?: string): Row {
+  const raw = done === undefined ? pick(LABELS, i) : "delivered";
   const [first = "", reason] = raw.split(":");
   const back = first === "returning_back";
   const label = back ? "returning" : first;
   const p = pick(PEOPLE_ROWS, i * 3 + 1);
-  const at = new Date(now - (i < 6 ? i * 0.6 + 0.2 : i * 5) * HOUR).toISOString();
+  const at = done ?? new Date(now - (i < 6 ? i * 0.6 + 0.2 : i * 5) * HOUR).toISOString();
   const lines = i % 7 === 0 ? 4 : i % 3 === 0 ? 2 : 1;
   const items = Array.from({ length: lines }, (_, k) => {
     const v = pick(VARIANTS, (i + k) * 4);
@@ -530,6 +531,7 @@ function factOf(r: Row) {
       delivered: vnDay(str(done?.at)),
     },
     amount: num(o.subtotal) - num(o.discountTotal),
+    discount: num(o.discountTotal),
     warehouseId: str(o.warehouseId),
     careBy: str(obj(o.careBy).id),
     careName: str(obj(o.careBy).name),
@@ -813,6 +815,14 @@ for (const [n, r] of ROWS.filter((x) => x.label === "delivered").entries()) {
   });
   x.ret.createdAt = r.order.createdAt;
   if (n % 8 === 0) setReturn(x, "restocked");
+}
+
+// Đơn đã giao rải đều 40 ngày, để báo cáo theo ngày có số ở mọi ngày; ngày nhiều ngày ít.
+for (let k = 0; k < 160; k++) {
+  const i = 5000 + k * 7 + (k % 3);
+  const row = buildRow(i, START, new Date(START - (6 + k * 6 + (k % 5) * 3) * HOUR).toISOString());
+  const older = ROWS.findIndex((r) => str(r.order.createdAt) < str(row.order.createdAt));
+  ROWS.splice(older < 0 ? ROWS.length : older, 0, row);
 }
 
 booted = true;
