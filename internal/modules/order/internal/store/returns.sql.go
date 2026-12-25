@@ -517,6 +517,43 @@ func (q *Queries) ReturnOrderRef(ctx context.Context, arg ReturnOrderRefParams) 
 	return i, err
 }
 
+const returnUseOfItems = `-- name: ReturnUseOfItems :many
+SELECT ri.order_item_id,
+       coalesce(sum(ri.quantity) FILTER (WHERE r.kind = 'customer_return' AND r.status <> 'cancelled'), 0)::int
+           AS returned
+FROM ord.return_items AS ri
+JOIN ord.returns AS r ON r.id = ri.return_id
+WHERE r.order_id = $1
+GROUP BY ri.order_item_id
+`
+
+type ReturnUseOfItemsRow struct {
+	OrderItemID uuid.UUID
+	Returned    int32
+}
+
+// Dòng đơn có phiếu trả trỏ tới (kể cả phiếu đã hủy: khóa ngoại vẫn giữ dòng) và số khách trả của phiếu chưa hủy; lần
+// sửa đơn không được bỏ dòng này hay giảm xuống dưới số đó (đơn đã khóa).
+func (q *Queries) ReturnUseOfItems(ctx context.Context, orderID uuid.UUID) ([]ReturnUseOfItemsRow, error) {
+	rows, err := q.db.Query(ctx, returnUseOfItems, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReturnUseOfItemsRow{}
+	for rows.Next() {
+		var i ReturnUseOfItemsRow
+		if err := rows.Scan(&i.OrderItemID, &i.Returned); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const returnedLinesOfOrder = `-- name: ReturnedLinesOfOrder :many
 SELECT ri.order_item_id, ri.quantity, ri.condition, ri.refund_amount, ri.missing_qty, r.status, r.kind
 FROM ord.return_items AS ri
