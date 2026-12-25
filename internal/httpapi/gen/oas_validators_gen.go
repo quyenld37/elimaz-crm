@@ -12043,6 +12043,24 @@ func (s *CreateStockDocumentRequest) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Party.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "party",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Note.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
@@ -30662,6 +30680,17 @@ func (s *StockDocument) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Party.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "party",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.TotalValue.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -30781,6 +30810,75 @@ func (s *StockDocumentLine) Validate() error {
 	return nil
 }
 
+func (s *StockDocumentLineDetail) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -1000000,
+			MaxSet:        true,
+			Max:           1000000,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Quantity)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quantity",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.UnitCost.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unitCost",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Image.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "image",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *StockDocumentPage) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -30819,6 +30917,17 @@ func (s *StockDocumentPage) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s StockDocumentParty) Validate() error {
+	switch s {
+	case "supplier":
+		return nil
+	case "other":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s StockDocumentStatus) Validate() error {
@@ -34504,6 +34613,17 @@ func (s *VariantSearchHit) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "price",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.SaleStatus.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "saleStatus",
 			Error: err,
 		})
 	}
