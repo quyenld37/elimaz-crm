@@ -14055,6 +14055,11 @@ components:
           $ref: "#/components/schemas/Address"
         addressComplete:
           type: boolean
+        suggestedAddress:
+          $ref: "#/components/schemas/Address"
+          description: >-
+            Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được địa chỉ; chỉ getOrder trả, không ghi vào
+            đơn (Đơn hàng PR 8)
         warehouseId:
           type: string
           format: uuid

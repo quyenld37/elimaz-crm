@@ -274,6 +274,14 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	return orderDetailOut(d, names, thumbs, h.now()), nil
 }
 
+// orderAddressOut là địa chỉ giao a dạng trả về của hợp đồng.
+func orderAddressOut(a order.ShipAddress) gen.Address {
+	return gen.Address{
+		Name: a.Name, Phone: string(a.Phone), Line: string(a.Line), ProvinceCode: nonEmpty(a.ProvinceCode),
+		WardCode: nonEmpty(a.WardCode),
+	}
+}
+
 // orderOut là thân đơn (createOrder, xác nhận…): trường M1 và trường M2 đọc được từ order.Order (Task M2-16); getOrder
 // thêm khách, người phụ trách, phạm vi sửa, phiếu trả bằng orderDetailOut (Task M2-24).
 func orderOut(o order.Order) *gen.Order {
@@ -293,10 +301,7 @@ func orderOut(o order.Order) *gen.Order {
 		LineDiscountTotal: gen.NewOptMoney(gen.Money(o.LineDiscountTotal)), OrderDiscount: gen.NewOptMoney(gen.Money(o.OrderDiscount)),
 		CouponDiscount: gen.NewOptMoney(gen.Money(o.CouponDiscount)), DiscountTotal: gen.NewOptMoney(gen.Money(o.DiscountTotal)),
 		PrepaidTotal: gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
-		ShipAddress: gen.NewOptAddress(gen.Address{
-			Name: o.ShipAddress.Name, Phone: string(o.ShipAddress.Phone), Line: string(o.ShipAddress.Line),
-			ProvinceCode: nonEmpty(o.ShipAddress.ProvinceCode), WardCode: nonEmpty(o.ShipAddress.WardCode),
-		}),
+		ShipAddress: gen.NewOptAddress(orderAddressOut(o.ShipAddress)),
 	}
 	if o.PendingReason != "" {
 		out.PendingReason = gen.NewOptPendingReason(gen.PendingReason(o.PendingReason))

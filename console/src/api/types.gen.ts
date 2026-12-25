@@ -599,6 +599,7 @@ export type Order = {
     customer?: OrderCustomer;
     shipAddress?: Address;
     addressComplete?: boolean;
+    suggestedAddress?: Address;
     warehouseId?: string;
     channel?: string;
     trafficSourceId?: string;

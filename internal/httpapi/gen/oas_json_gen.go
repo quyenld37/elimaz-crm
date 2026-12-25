@@ -77762,6 +77762,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SuggestedAddress.Set {
+			e.FieldStart("suggestedAddress")
+			s.SuggestedAddress.Encode(e)
+		}
+	}
+	{
 		if s.WarehouseId.Set {
 			e.FieldStart("warehouseId")
 			s.WarehouseId.Encode(e)
@@ -77941,7 +77947,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [46]string{
+var jsonFieldsNameOfOrder = [47]string{
 	0:  "id",
 	1:  "code",
 	2:  "status",
@@ -77959,35 +77965,36 @@ var jsonFieldsNameOfOrder = [46]string{
 	14: "customer",
 	15: "shipAddress",
 	16: "addressComplete",
-	17: "warehouseId",
-	18: "channel",
-	19: "trafficSourceId",
-	20: "externalRef",
-	21: "webShipping",
-	22: "carrierNote",
-	23: "careBy",
-	24: "createdBy",
-	25: "orderType",
-	26: "packingStatus",
-	27: "paymentStatus",
-	28: "lineDiscountTotal",
-	29: "orderDiscount",
-	30: "couponDiscount",
-	31: "discountTotal",
-	32: "prepaidTotal",
-	33: "couponCode",
-	34: "currentShipmentId",
-	35: "draftExpiresAt",
-	36: "confirmedAt",
-	37: "cancelledAt",
-	38: "cancelReason",
-	39: "cancelNote",
-	40: "cancelledViaCarrier",
-	41: "cancelKind",
-	42: "duplicateSuspect",
-	43: "editScope",
-	44: "replacedReturnId",
-	45: "returns",
+	17: "suggestedAddress",
+	18: "warehouseId",
+	19: "channel",
+	20: "trafficSourceId",
+	21: "externalRef",
+	22: "webShipping",
+	23: "carrierNote",
+	24: "careBy",
+	25: "createdBy",
+	26: "orderType",
+	27: "packingStatus",
+	28: "paymentStatus",
+	29: "lineDiscountTotal",
+	30: "orderDiscount",
+	31: "couponDiscount",
+	32: "discountTotal",
+	33: "prepaidTotal",
+	34: "couponCode",
+	35: "currentShipmentId",
+	36: "draftExpiresAt",
+	37: "confirmedAt",
+	38: "cancelledAt",
+	39: "cancelReason",
+	40: "cancelNote",
+	41: "cancelledViaCarrier",
+	42: "cancelKind",
+	43: "duplicateSuspect",
+	44: "editScope",
+	45: "replacedReturnId",
+	46: "returns",
 }
 
 // Decode decodes Order from json.
@@ -78191,6 +78198,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"addressComplete\"")
+			}
+		case "suggestedAddress":
+			if err := func() error {
+				s.SuggestedAddress.Reset()
+				if err := s.SuggestedAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"suggestedAddress\"")
 			}
 		case "warehouseId":
 			if err := func() error {

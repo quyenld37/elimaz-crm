@@ -25,10 +25,11 @@ type exchangeCase struct {
 	itemB       uuid.UUID
 }
 
-// exchanged dựng D1 đã giao bằng vận đơn thật rồi phiếu đổi 1 vB lấy 1 vB' giá price (createReturn của M2, địa chỉ của
-// đơn gốc → đơn thay thế new) và xác nhận đơn thay thế (confirmed, chưa gửi hãng).
+// exchanged dựng D1 đã giao bằng vận đơn thật rồi phiếu đổi 1 vB lấy 1 vB' giá price (createReturn của M2, địa chỉ
+// đủ tỉnh, xã → đơn thay thế new) và xác nhận đơn thay thế (confirmed, chưa gửi hãng).
 func (e *payEnv) exchanged(price int64) exchangeCase {
 	e.t.Helper()
+	e.staff.SeedAdminUnits(e.t)
 	var va, vb, vb2 uuid.UUID
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		va, vb = e.shop.Variant(e.t, tx, e.seller, 245902, 5), e.shop.Variant(e.t, tx, e.seller, 177049, 5)
@@ -46,6 +47,9 @@ func (e *payEnv) exchanged(price int64) exchangeCase {
 			Kind: order.ReturnExchange, Lines: []order.ReturnLineInput{{OrderItemID: c.itemB, Quantity: 1}},
 			Reason: "Đổi size", Replacement: &order.CreateInput{
 				IdempotencyKey: uuid.New(), Lines: []order.LineInput{{VariantID: vb2, Quantity: 1}},
+				ShipAddress: &order.ShipAddress{
+					Name: "Chị Lan", Phone: "0901234567", Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001",
+				},
 			},
 		}, a, now)
 		if err != nil || c.ret.ReplacementOrderID == nil {

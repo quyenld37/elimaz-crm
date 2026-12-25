@@ -67,8 +67,12 @@ func (w Writer) emitPayload(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, 
 // địa chỉ). Bên gọi (lớp HTTP) ghi audit bằng identity.RecordAudit trong cùng tx, vì order không được nhập identity
 // (04 mục 3, cột "Được gọi").
 func (o Order) AuditFields() map[string]any {
-	return map[string]any{
+	m := map[string]any{
 		"code": o.Code, "status": o.Status, "subtotal": o.Subtotal, "shippingFee": o.ShippingFee,
 		"grandTotal": o.GrandTotal, "codAmount": o.CODAmount, "items": len(o.Items), "version": o.Version,
 	}
+	if o.AddressFilled {
+		m["addressFilled"] = true
+	}
+	return m
 }

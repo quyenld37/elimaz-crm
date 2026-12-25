@@ -42696,23 +42696,26 @@ type OptionText string
 
 // Ref: #/components/schemas/Order
 type Order struct {
-	ID                uuid.UUID             `json:"id"`
-	Code              string                `json:"code"`
-	Status            OrderStatus           `json:"status"`
-	CustomerId        uuid.UUID             `json:"customerId"`
-	Subtotal          Money                 `json:"subtotal"`
-	ShippingFee       Money                 `json:"shippingFee"`
-	GrandTotal        Money                 `json:"grandTotal"`
-	CodAmount         Money                 `json:"codAmount"`
-	CreatedAt         time.Time             `json:"createdAt"`
-	Items             []OrderItem           `json:"items"`
-	Version           OptInt64              `json:"version"`
-	Label             OptOrderLabel         `json:"label"`
-	PendingReason     OptPendingReason      `json:"pendingReason"`
-	Warnings          []OrderWarning        `json:"warnings"`
-	Customer          OptOrderCustomer      `json:"customer"`
-	ShipAddress       OptAddress            `json:"shipAddress"`
-	AddressComplete   OptBool               `json:"addressComplete"`
+	ID              uuid.UUID        `json:"id"`
+	Code            string           `json:"code"`
+	Status          OrderStatus      `json:"status"`
+	CustomerId      uuid.UUID        `json:"customerId"`
+	Subtotal        Money            `json:"subtotal"`
+	ShippingFee     Money            `json:"shippingFee"`
+	GrandTotal      Money            `json:"grandTotal"`
+	CodAmount       Money            `json:"codAmount"`
+	CreatedAt       time.Time        `json:"createdAt"`
+	Items           []OrderItem      `json:"items"`
+	Version         OptInt64         `json:"version"`
+	Label           OptOrderLabel    `json:"label"`
+	PendingReason   OptPendingReason `json:"pendingReason"`
+	Warnings        []OrderWarning   `json:"warnings"`
+	Customer        OptOrderCustomer `json:"customer"`
+	ShipAddress     OptAddress       `json:"shipAddress"`
+	AddressComplete OptBool          `json:"addressComplete"`
+	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
+	// địa chỉ; chỉ getOrder trả, không ghi vào đơn (Đơn hàng PR 8).
+	SuggestedAddress  OptAddress            `json:"suggestedAddress"`
 	WarehouseId       OptUUID               `json:"warehouseId"`
 	Channel           OptString             `json:"channel"`
 	TrafficSourceId   OptUUID               `json:"trafficSourceId"`
@@ -42829,6 +42832,11 @@ func (s *Order) GetShipAddress() OptAddress {
 // GetAddressComplete returns the value of AddressComplete.
 func (s *Order) GetAddressComplete() OptBool {
 	return s.AddressComplete
+}
+
+// GetSuggestedAddress returns the value of SuggestedAddress.
+func (s *Order) GetSuggestedAddress() OptAddress {
+	return s.SuggestedAddress
 }
 
 // GetWarehouseId returns the value of WarehouseId.
@@ -43059,6 +43067,11 @@ func (s *Order) SetShipAddress(val OptAddress) {
 // SetAddressComplete sets the value of AddressComplete.
 func (s *Order) SetAddressComplete(val OptBool) {
 	s.AddressComplete = val
+}
+
+// SetSuggestedAddress sets the value of SuggestedAddress.
+func (s *Order) SetSuggestedAddress(val OptAddress) {
+	s.SuggestedAddress = val
 }
 
 // SetWarehouseId sets the value of WarehouseId.
