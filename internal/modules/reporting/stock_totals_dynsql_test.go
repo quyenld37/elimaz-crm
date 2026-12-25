@@ -112,7 +112,7 @@ func TestStockTotals_Values(t *testing.T) {
 		{"sản phẩm áo", reporting.StockTotalsFilter{ProductID: &shirt}, true, totalsNums{17, 5, 3, 8, 1_300_000, 240_000, 1, 4, 2}},
 		{"chỉ mã thiếu giá vốn", reporting.StockTotalsFilter{Q: "AO-A-M"}, true, totalsNums{6, 0, 0, 6, 900_000, 0, 1, 2, 2}},
 		{"tìm theo tên", reporting.StockTotalsFilter{StockMatch: reporting.StockMatch{Search: "ao a"}}, true, totalsNums{17, 5, 3, 8, 1_300_000, 240_000, 1, 4, 2}},
-		{"tìm theo tên, một kho", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, StockMatch: reporting.StockMatch{Search: "quan", Level: reporting.StockInStock}}, true, totalsNums{2, 0, 0, 2, 600_000, 200_000, 0, 1, 0}},
+		{"tìm theo tên, một kho", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, StockMatch: reporting.StockMatch{Search: "quan"}}, true, totalsNums{2, 0, 0, 2, 600_000, 200_000, 0, 1, 0}},
 		{"tìm không ra", reporting.StockTotalsFilter{StockMatch: reporting.StockMatch{Search: "khong co"}}, true, totalsNums{}},
 	} {
 		if got := e.totals(t, u, c.f, c.seeCost); got != c.want {
@@ -177,7 +177,7 @@ func TestStockTotals_Empty(t *testing.T) {
 	}
 }
 
-// Thuộc tính (rapid): với sổ, giá bán, Giá vốn, phạm vi, bộ lọc (tiền tố, tìm, mức tồn) ngẫu nhiên, tổng tồn bằng tổng
+// Thuộc tính (rapid): với sổ, giá bán, Giá vốn, phạm vi, bộ lọc (tiền tố, tìm) ngẫu nhiên, tổng tồn bằng tổng
 // mọi dòng (đi hết các trang) của báo cáo tồn hôm nay cùng bộ lọc; giá trị từng dòng bằng Có thể bán × giá tính trong Go.
 func TestStockTotals_EqualsRows(t *testing.T) {
 	t.Parallel()
@@ -203,7 +203,6 @@ func TestStockTotals_EqualsRows(t *testing.T) {
 		u := withCost(e.invUser(one...))
 		f := reporting.StockTotalsFilter{Q: rapid.SampledFrom([]string{"", "P-", "p-2", "Q"}).Draw(rt, "q")}
 		f.Search = rapid.SampledFrom([]string{"", "p-", "P-1", "khong-co"}).Draw(rt, "search")
-		f.Level = rapid.SampledFrom([]reporting.StockLevel{"", reporting.StockInStock, reporting.StockOutOfStock, reporting.StockNegative}).Draw(rt, "level")
 		if n := rapid.IntRange(0, len(scope)).Draw(rt, "warehouses"); n > 0 {
 			f.WarehouseIDs = scope[len(scope)-n:]
 		}

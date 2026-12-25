@@ -39940,52 +39940,6 @@ func (o OptReportRunResult) Or(d ReportRunResult) ReportRunResult {
 	return d
 }
 
-// NewOptReportStockLevel returns new OptReportStockLevel with value set to v.
-func NewOptReportStockLevel(v ReportStockLevel) OptReportStockLevel {
-	return OptReportStockLevel{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptReportStockLevel is optional ReportStockLevel.
-type OptReportStockLevel struct {
-	Value ReportStockLevel
-	Set   bool
-}
-
-// IsSet returns true if OptReportStockLevel was set.
-func (o OptReportStockLevel) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptReportStockLevel) Reset() {
-	var v ReportStockLevel
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptReportStockLevel) SetTo(v ReportStockLevel) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptReportStockLevel) Get() (v ReportStockLevel, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptReportStockLevel) Or(d ReportStockLevel) ReportStockLevel {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptReturnItemCondition returns new OptReturnItemCondition with value set to v.
 func NewOptReturnItemCondition(v ReturnItemCondition) OptReturnItemCondition {
 	return OptReturnItemCondition{
@@ -52107,56 +52061,6 @@ func (s *ReportRunStatus) UnmarshalText(data []byte) error {
 		return nil
 	case ReportRunStatusExpired:
 		*s = ReportRunStatusExpired
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// In_stock là onHand > 0, out_of_stock là onHand = 0, negative là onHand < 0.
-// Ref: #/components/schemas/ReportStockLevel
-type ReportStockLevel string
-
-const (
-	ReportStockLevelInStock    ReportStockLevel = "in_stock"
-	ReportStockLevelOutOfStock ReportStockLevel = "out_of_stock"
-	ReportStockLevelNegative   ReportStockLevel = "negative"
-)
-
-// AllValues returns all ReportStockLevel values.
-func (ReportStockLevel) AllValues() []ReportStockLevel {
-	return []ReportStockLevel{
-		ReportStockLevelInStock,
-		ReportStockLevelOutOfStock,
-		ReportStockLevelNegative,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ReportStockLevel) MarshalText() ([]byte, error) {
-	switch s {
-	case ReportStockLevelInStock:
-		return []byte(s), nil
-	case ReportStockLevelOutOfStock:
-		return []byte(s), nil
-	case ReportStockLevelNegative:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ReportStockLevel) UnmarshalText(data []byte) error {
-	switch ReportStockLevel(data) {
-	case ReportStockLevelInStock:
-		*s = ReportStockLevelInStock
-		return nil
-	case ReportStockLevelOutOfStock:
-		*s = ReportStockLevelOutOfStock
-		return nil
-	case ReportStockLevelNegative:
-		*s = ReportStockLevelNegative
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

@@ -78,41 +78,13 @@ type StockPage struct {
 	Limit int `json:"limit,omitempty"`
 }
 
-// StockLevel là mức tồn để lọc theo cột Tồn (onHand).
-type StockLevel string
-
-// Các mức tồn (enum ReportStockLevel của hợp đồng); rỗng là mọi mức.
-const (
-	StockInStock    StockLevel = "in_stock"
-	StockOutOfStock StockLevel = "out_of_stock"
-	StockNegative   StockLevel = "negative"
-)
-
-// cond là điều kiện trên x.on_hand của mức tồn; rỗng khi không lọc.
-func (l StockLevel) cond() (string, error) {
-	switch l {
-	case "":
-		return "", nil
-	case StockInStock:
-		return "x.on_hand > 0", nil
-	case StockOutOfStock:
-		return "x.on_hand = 0", nil
-	case StockNegative:
-		return "x.on_hand < 0", nil
-	default:
-		return "", fmt.Errorf("mức tồn %q: %w", l, ErrBadParams)
-	}
-}
-
 // maxStockSearch là độ dài tối đa (ký tự) của chữ tìm, như ô tìm sản phẩm.
 const maxStockSearch = 100
 
-// StockMatch là chữ tìm và mức tồn của báo cáo tồn và tổng tồn (xuất nhập tồn không có).
+// StockMatch là chữ tìm của báo cáo tồn và tổng tồn (xuất nhập tồn không có).
 type StockMatch struct {
 	// Search: tên không dấu (các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi); rỗng là không tìm.
 	Search string `json:"search,omitempty"`
-	// Level: mức tồn; rỗng là mọi mức.
-	Level StockLevel `json:"stockLevel,omitempty"`
 }
 
 // apply kiểm m và ghi vào a.
@@ -124,9 +96,7 @@ func (m StockMatch) apply(a *stockPage) error {
 	if a.search != "" && textnorm.Fold(a.search) == "" {
 		return fmt.Errorf("chữ tìm không có ký tự nào: %w", ErrBadParams)
 	}
-	var err error
-	a.level, err = m.Level.cond()
-	return err
+	return nil
 }
 
 // stockPage là StockPage (và StockMatch) đã kiểm.
@@ -136,7 +106,6 @@ type stockPage struct {
 	cursor    *StockCursor
 	limit     int
 	search    string // đã bỏ khoảng trắng đầu cuối
-	level     string // điều kiện SQL của mức tồn
 }
 
 func (p StockPage) resolve() (stockPage, error) {
@@ -168,7 +137,7 @@ func (a stockPage) checkWarehouse(s DataScope) error {
 	return fmt.Errorf("kho %s: %w", *a.warehouse, ErrWarehouseForbidden)
 }
 
-// StockParams là tham số của báo cáo tồn: ngày (rỗng là hôm nay) cùng kho, tiền tố SKU, chữ tìm, mức tồn, trang.
+// StockParams là tham số của báo cáo tồn: ngày (rỗng là hôm nay) cùng kho, tiền tố SKU, chữ tìm, trang.
 type StockParams struct {
 	// Date là ngày giờ Việt Nam (YYYY-MM-DD); rỗng là hôm nay.
 	Date string `json:"date,omitempty"`
@@ -200,7 +169,8 @@ func (p *StockParams) resolve(now time.Time) (string, stockPage, error) {
 	if err != nil {
 		return "", stockPage{}, err
 	}
-	return day, a, p.apply(&a)
+	err = p.apply(&a)
+	return day, a, err
 }
 
 // StockRow là một dòng của báo cáo tồn: một biến thể ở một kho; Available = OnHand − Damaged − Held − InTransit.

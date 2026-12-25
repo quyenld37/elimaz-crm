@@ -53,8 +53,8 @@ func stockSearch(s DataScope, search string, b *sqlBuilder) string {
 
 // stockFilter dựng phần WHERE chung của ba câu tồn trên nguồn x (có variant_id, warehouse_id, seller_id) nối
 // catalog.variants_v v: người bán own (ADR-29), phạm vi kho (không AllWarehouses → chỉ WarehouseIDs), kho lọc, tiền tố
-// SKU (khoảng [p, p || U+10FFFF) theo thứ tự byte của text_pattern_ops như catalog.search_variants, 0123), chữ tìm, mức
-// tồn, con trỏ.
+// SKU (khoảng [p, p || U+10FFFF) theo thứ tự byte của text_pattern_ops như catalog.search_variants, 0123), chữ tìm, con
+// trỏ.
 func stockFilter(s DataScope, a stockPage, b *sqlBuilder) (string, error) {
 	if s.SellerID == uuid.Nil {
 		return "", fmt.Errorf("báo cáo tồn thiếu người bán: %w", ErrBadParams)
@@ -71,9 +71,6 @@ func stockFilter(s DataScope, a stockPage, b *sqlBuilder) (string, error) {
 	}
 	if a.search != "" {
 		q += " AND " + stockSearch(s, a.search, b)
-	}
-	if a.level != "" {
-		q += " AND " + a.level
 	}
 	if a.cursor != nil {
 		q += " AND (" + stockKeyOrder + ") > (" + b.Arg(a.cursor.SKU) + ", " + b.Arg(a.cursor.VariantID) + "::uuid, " +

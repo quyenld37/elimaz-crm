@@ -16081,9 +16081,8 @@ func (s *Server) handleGetInventoryReportRunFileRequest(args [1]string, argsEsca
 // Date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn
 // snapshot); ngày tương lai → 400 bad_date; trước bản chụp đầu tiên hay ngày chưa
 // chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU;
-// search, stockLevel lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue
-// (Có thể bán × giá) khi đọc số dư hôm nay; costValue cần thêm quyền
-// catalog.cost.read.
+// search lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể
+// bán × giá) khi đọc số dư hôm nay; costValue cần thêm quyền catalog.cost.read.
 //
 // GET /api/v1/reports/inventory/stock
 func (s *Server) handleGetInventoryStockRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16137,10 +16136,6 @@ func (s *Server) handleGetInventoryStockRequest(args [0]string, argsEscaped bool
 					Name: "search",
 					In:   "query",
 				}: params.Search,
-				{
-					Name: "stockLevel",
-					In:   "query",
-				}: params.StockLevel,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -16243,10 +16238,6 @@ func (s *Server) handleGetInventoryStockTotalsRequest(args [0]string, argsEscape
 					Name: "search",
 					In:   "query",
 				}: params.Search,
-				{
-					Name: "stockLevel",
-					In:   "query",
-				}: params.StockLevel,
 				{
 					Name: "productId",
 					In:   "query",

@@ -7730,11 +7730,6 @@ export type SalesReportFilters = {
     carrierKeys: Array<string>;
 };
 
-/**
- * in_stock là onHand > 0, out_of_stock là onHand = 0, negative là onHand < 0
- */
-export type ReportStockLevel = 'in_stock' | 'out_of_stock' | 'negative';
-
 export type InventoryStockRow = {
     variantId: string;
     sku: string;
@@ -9267,11 +9262,6 @@ export type ReportWarehouseId = string;
  * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
  */
 export type ReportStockSearch = string;
-
-/**
- * Lọc theo cột Tồn (onHand)
- */
-export type ReportStockLevel2 = ReportStockLevel;
 
 /**
  * Tiền tố SKU (không phân biệt dấu cách đầu cuối)
@@ -21990,10 +21980,6 @@ export type GetInventoryStockData = {
          */
         search?: string;
         /**
-         * Lọc theo cột Tồn (onHand)
-         */
-        stockLevel?: ReportStockLevel;
-        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -22036,10 +22022,6 @@ export type GetInventoryStockTotalsData = {
          * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
          */
         search?: string;
-        /**
-         * Lọc theo cột Tồn (onHand)
-         */
-        stockLevel?: ReportStockLevel;
         /**
          * Chỉ các biến thể của sản phẩm này
          */

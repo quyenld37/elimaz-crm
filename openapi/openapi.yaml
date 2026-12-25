@@ -9485,7 +9485,7 @@ paths:
       description: |
         date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn snapshot); ngày tương lai → 400 bad_date;
         trước bản chụp đầu tiên hay ngày chưa chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là
-        tiền tố SKU; search, stockLevel lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể bán
+        tiền tố SKU; search lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể bán
         × giá) khi đọc số dư hôm nay; costValue cần thêm quyền catalog.cost.read.
       x-permission: report.inventory.read
       parameters:
@@ -9498,7 +9498,6 @@ paths:
         - $ref: "#/components/parameters/ReportWarehouseID"
         - $ref: "#/components/parameters/ReportSKUPrefix"
         - $ref: "#/components/parameters/ReportStockSearch"
-        - $ref: "#/components/parameters/ReportStockLevel"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/ReportPageLimit"
       responses:
@@ -9533,7 +9532,6 @@ paths:
           explode: true
         - $ref: "#/components/parameters/ReportSKUPrefix"
         - $ref: "#/components/parameters/ReportStockSearch"
-        - $ref: "#/components/parameters/ReportStockLevel"
         - name: productId
           in: query
           required: false
@@ -12308,13 +12306,6 @@ components:
       schema:
         type: string
         maxLength: 100
-    ReportStockLevel:
-      name: stockLevel
-      in: query
-      required: false
-      description: Lọc theo cột Tồn (onHand)
-      schema:
-        $ref: "#/components/schemas/ReportStockLevel"
     ReportSKUPrefix:
       name: q
       in: query
@@ -25844,10 +25835,6 @@ components:
           type: array
           items:
             type: string
-    ReportStockLevel:
-      type: string
-      description: in_stock là onHand > 0, out_of_stock là onHand = 0, negative là onHand < 0
-      enum: [in_stock, out_of_stock, negative]
     InventoryStockRow:
       type: object
       required: [variantId, productId, sku, productName, color, size, warehouseId, warehouseName, onHand, held, inTransit, damaged, available]

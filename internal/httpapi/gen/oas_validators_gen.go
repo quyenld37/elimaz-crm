@@ -25116,19 +25116,6 @@ func (s ReportRunStatus) Validate() error {
 	}
 }
 
-func (s ReportStockLevel) Validate() error {
-	switch s {
-	case "in_stock":
-		return nil
-	case "out_of_stock":
-		return nil
-	case "negative":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s *RequestAddressChangeRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer

@@ -14,7 +14,7 @@ import (
 // hôm nay (stock.go) với cùng bộ lọc. Câu SQL ở stock_totals_dynsql.go.
 
 // StockTotalsFilter là bộ lọc của tổng tồn: các kho (rỗng: mọi kho trong phạm vi), tiền tố SKU như StockPage.SKUPrefix,
-// một sản phẩm (nil: mọi sản phẩm), chữ tìm và mức tồn như báo cáo tồn.
+// một sản phẩm (nil: mọi sản phẩm), chữ tìm như báo cáo tồn.
 type StockTotalsFilter struct {
 	WarehouseIDs []uuid.UUID
 	Q            string
@@ -33,7 +33,7 @@ type StockTotals struct {
 }
 
 // InventoryTotals tính tổng tồn hôm nay trong phạm vi kho của s. seeCost: người xem có quyền catalog.cost.read; sai thì
-// không đọc Giá vốn. Lọc có kho ngoài phạm vi → ErrWarehouseForbidden; tiền tố SKU hay chữ tìm quá dài, mức tồn lạ →
+// không đọc Giá vốn. Lọc có kho ngoài phạm vi → ErrWarehouseForbidden; tiền tố SKU hay chữ tìm quá dài →
 // ErrBadParams.
 func InventoryTotals(ctx context.Context, tx pgx.Tx, s DataScope, f StockTotalsFilter, seeCost bool) (StockTotals, error) {
 	a, err := StockPage{SKUPrefix: f.Q}.resolve()

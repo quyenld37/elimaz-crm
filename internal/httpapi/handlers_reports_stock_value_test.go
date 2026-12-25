@@ -3,7 +3,6 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -38,19 +37,27 @@ func TestStockAPI_CostHidden(t *testing.T) {
 		}
 		return rec.Body.String()
 	}
-	const live = "/api/v1/reports/inventory/stock?search=dam%20lua&stockLevel=in_stock"
-	owner := get(live, "chu@elimaz.test")
-	if !strings.Contains(owner, `"saleValue":200000`) || !strings.Contains(owner, `"costValue":120000`) || !strings.Contains(owner, `"productId":`) {
-		t.Errorf("người có quyền giá: %s", owner)
+	const live = "/api/v1/reports/inventory/stock?search=dam%20lua"
+	// check giải mã thân rồi so số: kết quả chạy nền qua jsonb có dấu cách khác thân GET.
+	check := func(name, body string, seeCost bool) {
+		var got struct {
+			Rows []map[string]any `json:"rows"`
+		}
+		if err := json.Unmarshal([]byte(body), &got); err != nil || len(got.Rows) != 1 {
+			t.Fatalf("%s: %v %s", name, err, body)
+		}
+		row := got.Rows[0]
+		cost, has := row["costValue"]
+		if row["saleValue"] != 200000.0 || row["productId"] == nil || has != seeCost || seeCost && cost != 120000.0 {
+			t.Errorf("%s (xem giá vốn %v): %s", name, seeCost, body)
+		}
 	}
-	other := get(live, "khonggia@elimaz.test")
-	if !strings.Contains(other, `"saleValue":200000`) || strings.Contains(other, "costValue") {
-		t.Errorf("người thiếu quyền giá: %s", other)
-	}
+	check("người có quyền giá", get(live, "chu@elimaz.test"), true)
+	check("người thiếu quyền giá", get(live, "khonggia@elimaz.test"), false)
 
 	run := func(email, key string) string {
 		rec := e.do(http.MethodPost, "/api/v1/reports/inventory/runs", email, key,
-			`{"report":"stock","format":"json","params":{"search":"dam lua","stockLevel":"in_stock"}}`)
+			`{"report":"stock","format":"json","params":{"search":"dam lua"}}`)
 		if rec.Code != http.StatusAccepted {
 			t.Fatalf("%s tạo lần chạy: %d %s", email, rec.Code, rec.Body.String())
 		}
@@ -70,15 +77,7 @@ func TestStockAPI_CostHidden(t *testing.T) {
 		}
 		return string(got.Result)
 	}
-	if r := result(ownerRun, "chu@elimaz.test"); !strings.Contains(r, `"costValue":120000`) {
-		t.Errorf("kết quả nền của người có quyền giá: %s", r)
-	}
-	for name, r := range map[string]string{
-		"lần chạy của chính mình":   result(otherRun, "khonggia@elimaz.test"),
-		"lần chạy của người có giá": result(ownerRun, "ql@elimaz.test"),
-	} {
-		if !strings.Contains(r, `"saleValue":200000`) || strings.Contains(r, "costValue") {
-			t.Errorf("%s: %s", name, r)
-		}
-	}
+	check("kết quả nền của người có quyền giá", result(ownerRun, "chu@elimaz.test"), true)
+	check("lần chạy của chính mình, thiếu quyền giá", result(otherRun, "khonggia@elimaz.test"), false)
+	check("người thiếu quyền giá mở lần chạy của người có", result(ownerRun, "ql@elimaz.test"), false)
 }

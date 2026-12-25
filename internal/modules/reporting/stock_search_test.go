@@ -42,12 +42,12 @@ func skus(rows []reporting.StockRow) []string {
 	return out
 }
 
-func searching(search string, level reporting.StockLevel) reporting.StockParams {
-	return reporting.StockParams{StockMatch: reporting.StockMatch{Search: search, Level: level}}
+func searching(search string) reporting.StockParams {
+	return reporting.StockParams{StockMatch: reporting.StockMatch{Search: search}}
 }
 
 // Tìm theo tên không dấu (các từ theo thứ tự), SKU và mã mẫu theo tiền tố, mã vạch đúng cả chuỗi; % _ là chữ thường.
-// Mức tồn lọc theo cột Tồn (on_hand); dòng mọi ngăn bằng 0 vẫn ẩn.
+// Dòng Tồn 0 còn tạm giữ vẫn hiện, dòng mọi ngăn bằng 0 vẫn ẩn.
 func TestStock_SearchByName(t *testing.T) {
 	t.Parallel()
 	e := newStockEnv(t)
@@ -65,36 +65,29 @@ func TestStock_SearchByName(t *testing.T) {
 	all := []string{"AT-9", "DL-1"}
 	for _, c := range []struct {
 		search string
-		level  reporting.StockLevel
 		want   []string
 	}{
-		{"", "", all},
-		{"   ", "", all},
-		{"dam lua", "", []string{"DL-1"}},
-		{"  ĐẦM   xoè ", "", []string{"DL-1"}},
-		{"xoe dam", "", []string{}},
-		{"dl-", "", []string{"DL-1"}},
-		{"mau-7", "", []string{"DL-1"}},
-		{"8930001112223", "", []string{"DL-1"}},
-		{"893000111", "", []string{}},
-		{"%", "", []string{}},
-		{"_", "", []string{}},
-		{"ao cu", "", []string{}},
-		{"", reporting.StockInStock, []string{"DL-1"}},
-		{"", reporting.StockOutOfStock, []string{"AT-9"}},
-		{"", reporting.StockNegative, []string{}}, // on_hand có CHECK >= 0
-		{"dam", reporting.StockOutOfStock, []string{}},
+		{"", all},
+		{"   ", all},
+		{"dam lua", []string{"DL-1"}},
+		{"  ĐẦM   xoè ", []string{"DL-1"}},
+		{"xoe dam", []string{}},
+		{"dl-", []string{"DL-1"}},
+		{"mau-7", []string{"DL-1"}},
+		{"8930001112223", []string{"DL-1"}},
+		{"893000111", []string{}},
+		{"%", []string{}},
+		{"_", []string{}},
+		{"ao cu", []string{}},
 	} {
-		if got := skus(e.mustStock(t, u, searching(c.search, c.level)).Rows); !slices.Equal(got, c.want) {
-			t.Errorf("tìm %q mức %q: %v, mong %v", c.search, c.level, got, c.want)
+		if got := skus(e.mustStock(t, u, searching(c.search)).Rows); !slices.Equal(got, c.want) {
+			t.Errorf("tìm %q: %v, mong %v", c.search, got, c.want)
 		}
 	}
-	for _, p := range []reporting.StockParams{searching(strings.Repeat("a", 101), ""), searching("", "het")} {
-		if _, err := e.stock(t, u, p); !errors.Is(err, reporting.ErrBadParams) {
-			t.Errorf("%+v: %v, mong ErrBadParams", p.StockMatch, err)
-		}
+	if _, err := e.stock(t, u, searching(strings.Repeat("a", 101))); !errors.Is(err, reporting.ErrBadParams) {
+		t.Errorf("chữ tìm 101 ký tự: %v, mong ErrBadParams", err)
 	}
-	if _, err := reporting.DecodeParams(reporting.KeyStock, []byte(`{"search":"dam","stockLevel":"in_stock"}`)); err != nil {
+	if _, err := reporting.DecodeParams(reporting.KeyStock, []byte(`{"search":"dam"}`)); err != nil {
 		t.Errorf("tham số lần chạy tồn: %v", err)
 	}
 	if _, err := reporting.DecodeParams(reporting.KeyStockMovements,
@@ -162,7 +155,7 @@ func TestStock_SearchPagination(t *testing.T) {
 		e.seed.Ledger(e.seed.Variant(e.seed.Own(), "Đầm "+sku, sku), e.wh, "on_hand", 1, "import", at)
 		e.seed.Ledger(e.seed.Variant(e.seed.Own(), "Áo "+sku, "A"+sku), e.wh, "on_hand", 1, "import", at)
 	}
-	p := searching("dam", reporting.StockInStock)
+	p := searching("dam")
 	p.Limit = 2
 	var got []string
 	for pages := 0; ; pages++ {
@@ -182,7 +175,7 @@ func TestStock_SearchPagination(t *testing.T) {
 }
 
 // Câu dựng ra (không cần database): Giá vốn chỉ được đọc khi có quyền và đọc số dư hiện tại; % _ \ trong chữ tìm được
-// thoát; mức tồn lạ không vào câu.
+// thoát.
 func TestStockQuery_CostAndSearch(t *testing.T) {
 	t.Parallel()
 	s := reporting.DataScope{SellerID: uuid.New(), AllWarehouses: true}
@@ -197,12 +190,8 @@ func TestStockQuery_CostAndSearch(t *testing.T) {
 			t.Errorf("seeCost %v ngày %q: %v %s", c.seeCost, c.day, err, q)
 		}
 	}
-	q, args, err := reporting.StockMatchQuery(s, reporting.StockMatch{Search: ` Đầm  50%_\ `, Level: reporting.StockOutOfStock})
-	if err != nil || !strings.Contains(q, "x.on_hand = 0") || !slices.Contains(args, any(`%dam%50\%\_\\%`)) ||
-		!slices.Contains(args, any(`Đầm  50%_\`)) {
+	q, args, err := reporting.StockMatchQuery(s, reporting.StockMatch{Search: ` Đầm  50%_\ `})
+	if err != nil || !slices.Contains(args, any(`%dam%50\%\_\\%`)) || !slices.Contains(args, any(`Đầm  50%_\`)) {
 		t.Errorf("câu tìm: %v %v %s", err, args, q)
-	}
-	if _, _, err := reporting.StockMatchQuery(s, reporting.StockMatch{Level: "x.on_hand"}); !errors.Is(err, reporting.ErrBadParams) {
-		t.Errorf("mức tồn lạ: %v", err)
 	}
 }

@@ -23,7 +23,7 @@ func StockQuery(s DataScope, pg StockPage, day string) (string, []any, error) {
 	return q, b.args, err
 }
 
-// StockMatchQuery dựng câu của báo cáo tồn hôm nay với chữ tìm, mức tồn m.
+// StockMatchQuery dựng câu của báo cáo tồn hôm nay với chữ tìm m.
 func StockMatchQuery(s DataScope, m StockMatch) (string, []any, error) {
 	a, err := StockPage{}.resolve()
 	if err != nil {

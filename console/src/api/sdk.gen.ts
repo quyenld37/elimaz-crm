@@ -3677,7 +3677,7 @@ export const getSalesReportFilters = <ThrowOnError extends boolean = false>(opti
  *
  * date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn snapshot); ngày tương lai → 400 bad_date;
  * trước bản chụp đầu tiên hay ngày chưa chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là
- * tiền tố SKU; search, stockLevel lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể bán
+ * tiền tố SKU; search lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể bán
  * × giá) khi đọc số dư hôm nay; costValue cần thêm quyền catalog.cost.read.
  *
  */
