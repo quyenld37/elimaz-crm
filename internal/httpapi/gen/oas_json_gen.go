@@ -40548,12 +40548,19 @@ func (s *CreateOrderRequestItemsItem) encodeFields(e *jx.Encoder) {
 			s.LineDiscount.Encode(e)
 		}
 	}
+	{
+		if s.UnitPrice.Set {
+			e.FieldStart("unitPrice")
+			s.UnitPrice.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCreateOrderRequestItemsItem = [3]string{
+var jsonFieldsNameOfCreateOrderRequestItemsItem = [4]string{
 	0: "variantId",
 	1: "qty",
 	2: "lineDiscount",
+	3: "unitPrice",
 }
 
 // Decode decodes CreateOrderRequestItemsItem from json.
@@ -40598,6 +40605,16 @@ func (s *CreateOrderRequestItemsItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lineDiscount\"")
+			}
+		case "unitPrice":
+			if err := func() error {
+				s.UnitPrice.Reset()
+				if err := s.UnitPrice.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unitPrice\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -50156,13 +50173,20 @@ func (s *EditOrderLine) encodeFields(e *jx.Encoder) {
 			s.LineDiscount.Encode(e)
 		}
 	}
+	{
+		if s.UnitPrice.Set {
+			e.FieldStart("unitPrice")
+			s.UnitPrice.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfEditOrderLine = [4]string{
+var jsonFieldsNameOfEditOrderLine = [5]string{
 	0: "itemId",
 	1: "variantId",
 	2: "qty",
 	3: "lineDiscount",
+	4: "unitPrice",
 }
 
 // Decode decodes EditOrderLine from json.
@@ -50217,6 +50241,16 @@ func (s *EditOrderLine) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lineDiscount\"")
+			}
+		case "unitPrice":
+			if err := func() error {
+				s.UnitPrice.Reset()
+				if err := s.UnitPrice.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unitPrice\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
