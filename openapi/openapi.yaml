@@ -18581,7 +18581,7 @@ components:
           format: int32
         orders:
           type: array
-          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406)
+          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn
           items:
             $ref: "#/components/schemas/StocktakeShortOrder"
     StocktakeShortOrder:
@@ -27000,8 +27000,9 @@ components:
       required: [quantity, held, inTransit, available, saleValue, rowCount]
       properties:
         quantity:
-          $ref: "#/components/schemas/ReportCount"
-          description: Tổng tồn (onHand)
+          type: integer
+          format: int64
+          description: Tổng tồn (onHand); âm được khi có mã đang bán âm
         held:
           $ref: "#/components/schemas/ReportCount"
         inTransit:

@@ -3302,7 +3302,7 @@ export type StocktakeShortage = {
     variantId: string;
     available: number;
     /**
-     * Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406)
+     * Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn
      */
     orders: Array<StocktakeShortOrder>;
 };
@@ -8180,7 +8180,10 @@ export type InventoryStockResponse = ({
 } & RunInBackground);
 
 export type InventoryStockTotals = {
-    quantity: ReportCount;
+    /**
+     * Tổng tồn (onHand); âm được khi có mã đang bán âm
+     */
+    quantity: number;
     held: ReportCount;
     inTransit: ReportCount;
     /**

@@ -28450,8 +28450,8 @@ func (s *InventoryStockStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/InventoryStockTotals
 type InventoryStockTotals struct {
-	// Tổng tồn (onHand).
-	Quantity  ReportCount `json:"quantity"`
+	// Tổng tồn (onHand); âm được khi có mã đang bán âm.
+	Quantity  int64       `json:"quantity"`
 	Held      ReportCount `json:"held"`
 	InTransit ReportCount `json:"inTransit"`
 	// Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm.
@@ -28474,7 +28474,7 @@ type InventoryStockTotals struct {
 }
 
 // GetQuantity returns the value of Quantity.
-func (s *InventoryStockTotals) GetQuantity() ReportCount {
+func (s *InventoryStockTotals) GetQuantity() int64 {
 	return s.Quantity
 }
 
@@ -28519,7 +28519,7 @@ func (s *InventoryStockTotals) GetMissingCostRows() OptReportCount {
 }
 
 // SetQuantity sets the value of Quantity.
-func (s *InventoryStockTotals) SetQuantity(val ReportCount) {
+func (s *InventoryStockTotals) SetQuantity(val int64) {
 	s.Quantity = val
 }
 
@@ -64113,7 +64113,7 @@ type StocktakeShortage struct {
 	Available int32     `json:"available"`
 	// Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy
 	// hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn
-	// (Task 406).
+	// (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn.
 	Orders []StocktakeShortOrder `json:"orders"`
 }
 

@@ -147,15 +147,16 @@ func TestOrderAPI_CreateGet(t *testing.T) {
 		http.StatusBadRequest, "bad_request")
 }
 
-// TestOrderAPI_LastUnitRace: hai đơn khác khóa tranh chiếc cuối → một 201, một 409 out_of_stock; một đơn; held 1.
+// TestOrderAPI_LastUnitRace: hai đơn kênh web khác khóa tranh chiếc cuối → một 201, một 409 out_of_stock; một đơn; held 1.
 func TestOrderAPI_LastUnitRace(t *testing.T) {
 	t.Parallel()
 	e := newOrderAPIEnv(t)
 	v := e.variant(e.shop.Seller, 100000, 1)
+	body := strings.Replace(orderBody(0, line(v, 1)), `{"customer"`, `{"channel":"web","customer"`, 1)
 	recs := make([]*httptest.ResponseRecorder, 2)
 	var wg sync.WaitGroup
 	for i := range recs {
-		wg.Go(func() { recs[i] = e.post(fmt.Sprintf("race-%d", i), orderBody(0, line(v, 1))) })
+		wg.Go(func() { recs[i] = e.post(fmt.Sprintf("race-%d", i), body) })
 	}
 	wg.Wait()
 	created, refused := 0, 0

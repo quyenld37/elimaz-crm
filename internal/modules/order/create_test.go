@@ -97,11 +97,14 @@ func TestCreateManual_CodesUnique(t *testing.T) {
 	}
 }
 
-func TestCreateManual_SecondLineShort(t *testing.T) {
+// Đơn không được vượt tồn: dòng 2 thiếu hàng thì cả đơn không có gì được ghi.
+func TestCreate_SecondLineShort(t *testing.T) {
 	t.Parallel()
-	e := newOrderEnv(t)
+	e := newM2Env(t)
 	a, b := e.variant(1000, 5), e.variant(1000, 1)
-	_, err := e.create(e.input(0, item(a, 2), item(b, 2)))
+	in := e.m2Input(0, ln(a, 2, 0), ln(b, 2, 0))
+	in.Channel, in.Intent = order.ChannelWeb, order.IntentNew
+	_, err := e.createM2(in)
 	var oos *order.OutOfStockError
 	if !errors.As(err, &oos) || !errors.Is(err, order.ErrOutOfStock) || oos.VariantID != b || oos.Available != 1 {
 		t.Fatalf("lỗi = %v, mong OutOfStockError của dòng 2 (có thể bán 1)", err)
