@@ -43,7 +43,7 @@ type BusinessProfile struct {
 	Place   string `json:"place"`
 }
 
-// Validate: tên shop bắt buộc; độ dài tính theo ký tự; mã số thuế rỗng hoặc đúng dạng. Sai → *SettingOutOfRangeError
+// Validate kiểm hồ sơ shop: tên shop bắt buộc; độ dài tính theo ký tự; mã số thuế rỗng hoặc đúng dạng. Sai → *SettingOutOfRangeError
 // của ô đầu tiên. SĐT do lớp HTTP chuẩn hóa và kiểm.
 func (p ShopProfile) Validate() error {
 	if strings.TrimSpace(p.Name) == "" {

@@ -149,7 +149,7 @@ func loadShop(t *testing.T, s *testkit.Staff, tenant uuid.UUID) (p fulfillment.S
 
 func putShop(t *testing.T, s *testkit.Staff, tenant uuid.UUID, version int64, p fulfillment.ShopProfile) error {
 	t.Helper()
-	return s.TryExec(t.Context(), tenant, func(tx pgx.Tx) error {
+	return s.TryExec(t.Context(), tenant, func(tx pgx.Tx) error { //nolint:wrapcheck // test
 		return fulfillment.PutShopProfile(t.Context(), tx, fulfillment.Actor{TenantID: tenant}, version, p)
 	})
 }
