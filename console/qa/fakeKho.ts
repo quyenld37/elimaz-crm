@@ -112,12 +112,15 @@ export function docOut(doc: Obj, lines: readonly Obj[]): Obj {
 }
 
 /** Sửa (PUT /posted) và xóa (POST /delete) phiếu lập tay đã ghi sổ; undefined: đường khác. */
+/** Phiếu đã xóa: máy chủ còn giữ dòng nên trả document_not_editable, không phải not_found. */
+const DA_XOA = new Set<string>();
+
 export function suaXoaPhieu(method: string, path: string, b: Obj): { status: number; body: unknown } | undefined {
   const m = /^\/inventory\/documents\/([^/]+)\/(posted|delete)$/u.exec(path);
   if (m === null || method !== (m[2] === "posted" ? "PUT" : "POST")) return undefined;
   const at = PHIEU.findIndex((x) => x.documentId === m[1]);
   const p = PHIEU[at];
-  if (p === undefined) return fail(404, "not_found");
+  if (p === undefined) return DA_XOA.has(m[1] ?? "") ? fail(409, "document_not_editable") : fail(404, "not_found");
   if (!manualSource(p.source)) return fail(409, "document_not_editable");
   if (Number(b.version) !== p.version) return fail(409, "version_conflict");
   const sent: unknown = m[2] === "posted" ? b.lines : [];
@@ -142,6 +145,7 @@ export function suaXoaPhieu(method: string, path: string, b: Obj): { status: num
   congTon(p.warehouseId, change, 1);
   if (m[2] === "delete") {
     PHIEU.splice(at, 1);
+    DA_XOA.add(m[1] ?? "");
     return { status: 204, body: null };
   }
   p.lines = lines;

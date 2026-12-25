@@ -18,7 +18,7 @@ import {
 } from "../../shared/khung";
 import { moveEditLines } from "./docProducts";
 import { editShortage } from "./documentRules";
-import { deletePostedStockDocument } from "./pendingApi";
+import { deletePosted } from "./useSaveDoc";
 import { useStockMove } from "./useStockMove";
 
 export function DeleteMove({
@@ -32,9 +32,11 @@ export function DeleteMove({
 }) {
   const qc = useQueryClient();
   const move = useStockMove(moveKey, { refetchOnMount: "always" });
-  const remove = useWriteAction(deletePostedStockDocument);
+  const remove = useWriteAction(deletePosted);
   const data = move.isFetchedAfterMount ? move.data : undefined;
-  const conflict = isConflict(remove.error);
+  // Phiếu đã đổi hay đã xóa ở máy khác: bấm Xóa lại cũng vô ích, phải tải lại.
+  const conflict =
+    isConflict(remove.error) || (remove.error instanceof ApiError && remove.error.code === "document_not_editable");
   const gone = [move.error, remove.error].some((e) => e instanceof ApiError && e.status === 404);
   /** Máy chủ chỉ nói còn bao nhiêu; người dùng cần biết mã nào thiếu bao nhiêu. */
   const reason = (error: unknown) => {

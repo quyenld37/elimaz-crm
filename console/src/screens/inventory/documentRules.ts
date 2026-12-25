@@ -1,9 +1,8 @@
 // Luật của màn Phiếu kho. Luật thật (đủ hàng, quyền
 // theo kho, phiếu nháp mới sửa được) ở API chứng từ kho; ở đây chỉ soạn dòng, kiểm dạng số và dựng chữ.
-import type { StockDocumentKind, StockDocumentLine, StockDocumentStatus } from "../../api";
+import type { EditStockDocumentLine, StockDocumentKind, StockDocumentLine, StockDocumentStatus } from "../../api";
 import { ApiError } from "../../app/errors";
 import { moneyInput, parseMoney } from "../../shared/khung";
-import type { EditLineBody } from "./pendingApi";
 
 export const KINDS: readonly StockDocumentKind[] = ["import", "export", "damage", "damage_export", "adjust"];
 
@@ -167,10 +166,14 @@ export function toApiLines(lines: readonly EditLine[], kind: StockDocumentKind):
  * Dòng gửi khi sửa phiếu đã ghi sổ. Máy chủ: không gửi `unitCost` là giữ giá cũ, null là bỏ giá. Người không thấy giá
  * (và phiếu xuất) không gửi khóa này; dòng mới để trống giá cũng không gửi.
  */
-export function toEditLines(lines: readonly EditLine[], base: readonly EditLine[], seeCost: boolean): EditLineBody[] {
+export function toEditLines(
+  lines: readonly EditLine[],
+  base: readonly EditLine[],
+  seeCost: boolean,
+): EditStockDocumentLine[] {
   const old = new Set(base.map((l) => l.variantId));
   return lines.map((l) => {
-    const body: EditLineBody = { variantId: l.variantId, quantity: intOf(l.qty) ?? 0 };
+    const body: EditStockDocumentLine = { variantId: l.variantId, quantity: intOf(l.qty) ?? 0 };
     if (!seeCost) return body;
     const cost = l.cost.trim() === "" ? null : parseMoney(l.cost);
     return cost === null && !old.has(l.variantId) ? body : { ...body, unitCost: cost };

@@ -60,9 +60,8 @@ import {
   totals,
   type EditLine,
 } from "./documentRules";
-import { editPostedStockDocument } from "./pendingApi";
 import { SizeGrid } from "./SizeGrid";
-import { useSaveDoc } from "./useSaveDoc";
+import { editPosted, useSaveDoc } from "./useSaveDoc";
 import { VariantFinder } from "./VariantFinder";
 
 export type Direction = "in" | "out";
@@ -266,7 +265,7 @@ function Editor({
   const [fail, setFail] = useState<{ step: keyof typeof STEP_TEXT; error: unknown } | null>(null);
   const [finished, setFinished] = useState<StockDocument | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const change = useWriteAction(editPostedStockDocument);
+  const change = useWriteAction(editPosted);
   const pending = save.pending || change.pending;
   const conflict = fail !== null && outdated(fail.error);
   const stock = useStock([...new Set(lines.flatMap((l) => items[l.variantId]?.productCode ?? []))], warehouseId);

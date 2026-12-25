@@ -132,6 +132,25 @@ describe("phiếu nhập, xuất giả", () => {
     expect(call("PUT", `/inventory/documents/${id}/posted`, sent).status).toBe(200);
     expect(call("POST", `/inventory/documents/${id}/delete`, { version: 1 }).body.error).toBe("version_conflict");
     expect(call("POST", `/inventory/documents/${id}/delete`, { version: 2 }).status).toBe(204);
+    // Đã xóa: sửa, xóa lần nữa là document_not_editable.
+    expect(call("PUT", `/inventory/documents/${id}/posted`, sent).body.error).toBe("document_not_editable");
+    expect(call("POST", `/inventory/documents/${id}/delete`, { version: 3 }).body.error).toBe("document_not_editable");
+  });
+
+  it("xóa phiếu nhập mà hàng đã xuất bớt: insufficient_stock kèm variantId, available", () => {
+    const v = PRODUCTS[1]?.variants[0];
+    const lines = [{ variantId: v?.id, quantity: 500 }];
+    const post = (kind: string) => {
+      const id = String(call("POST", "/inventory/documents", { warehouseId: main, kind, note: "" }).body.id);
+      call("PUT", `/inventory/documents/${id}/lines`, { version: 1, lines });
+      call("POST", `/inventory/documents/${id}/post`, { version: 2 });
+      return id;
+    };
+    const received = post("import");
+    post("export");
+    const r = call("POST", `/inventory/documents/${received}/delete`, { version: 1 });
+    expect(r.body).toMatchObject({ error: "insufficient_stock", variantId: v?.id });
+    expect(typeof r.body.available).toBe("number");
   });
 });
 

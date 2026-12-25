@@ -4,10 +4,13 @@ import { useRef, useState } from "react";
 import {
   cancelStockDocument,
   createStockDocument,
+  deletePostedStockDocument,
+  editPostedStockDocument,
   getStockDocument,
   postStockDocument,
   replaceStockDocumentLines,
   type CreateStockDocumentRequest,
+  type EditPostedStockDocumentRequest,
   type PostStockDocumentRequest,
   type StockDocument,
   type StockDocumentLine,
@@ -22,6 +25,12 @@ export type SaveDocResult =
 
 const hdr = (key: string) => ({ "Idempotency-Key": key });
 const read = (id: string) => unwrap(getStockDocument({ path: { id } }));
+
+/** Sửa phiếu đã ghi sổ: thay đối tác, ghi chú và toàn bộ dòng. Dùng với useWriteAction. */
+export const editPosted = (key: string, { id, ...body }: EditPostedStockDocumentRequest & { id: string }) =>
+  unwrap(editPostedStockDocument({ path: { id }, body, headers: hdr(key) }));
+export const deletePosted = (key: string, { id, version }: { id: string; version: number }) =>
+  unwrap(deletePostedStockDocument({ path: { id }, body: { version }, headers: hdr(key) }));
 
 export function useSaveDoc() {
   const [progress, setProgress] = useState<DocProgress>({});

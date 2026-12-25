@@ -6,28 +6,12 @@ import { khoGia } from "../../../qa/fakeKho.ts";
 import { view } from "../../../qa/fakeSanPhamList.ts";
 import { meReply, renderScreens, reply } from "../../app/screenTestkit";
 import { screens } from "./route";
+import { stubScreen } from "./screenStubs";
 
 const BAN_HANG = ["inventory.read", "catalog.read", "order.read", "customer.read"];
 const KHO = [...BAN_HANG, "catalog.cost.read", "inventory.documents.create", "inventory.documents.post"];
 
-beforeEach(() => {
-  // Màn máy tính (1600 px): bảng đủ cột.
-  vi.stubGlobal("innerWidth", 1600);
-  Element.prototype.scrollTo = () => undefined;
-  Element.prototype.scrollIntoView = () => undefined;
-  vi.stubGlobal(
-    "ResizeObserver",
-    vi.fn(function () {
-      return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
-    }),
-  );
-  vi.stubGlobal("matchMedia", (media: string) => ({
-    matches: false,
-    media,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }));
-});
+beforeEach(stubScreen);
 afterEach(() => {
   cleanup();
   view.gia = true;
