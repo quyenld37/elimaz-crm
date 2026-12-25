@@ -88,6 +88,17 @@ func (e *env) order(cust uuid.UUID) uuid.UUID {
 	return id
 }
 
+// ordersOfNewCustomers tạo n đơn, mỗi đơn của một khách mới.
+func (e *env) ordersOfNewCustomers(n int) (orders, custs []uuid.UUID) {
+	e.t.Helper()
+	orders, custs = make([]uuid.UUID, n), make([]uuid.UUID, n)
+	for i := range n {
+		custs[i] = e.customer()
+		orders[i] = e.order(custs[i])
+	}
+	return orders, custs
+}
+
 // spec là các cột của một mã thử; trường rỗng lấy mặc định (10%, trần 50000, hạn từ 1 giờ trước tới 30 ngày sau).
 type spec struct {
 	code          string
@@ -236,11 +247,7 @@ func TestRedeem_ConcurrentMaxUses(t *testing.T) {
 	id := e.coupon(spec{maxUses: ptr(int32(1))})
 	code := e.code(id)
 	const n = 20
-	orders, custs := make([]uuid.UUID, n), make([]uuid.UUID, n)
-	for i := range n {
-		custs[i] = e.customer()
-		orders[i] = e.order(custs[i])
-	}
+	orders, custs := e.ordersOfNewCustomers(n)
 	errs := make([]error, n)
 	var wg sync.WaitGroup
 	for i := range n {

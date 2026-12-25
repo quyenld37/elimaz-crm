@@ -60,6 +60,8 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "promotion.coupon.create": "Tạo mã giảm giá",
   "promotion.coupon.update": "Sửa mã giảm giá",
   "promotion.coupon_batch.create": "Tạo đợt mã",
+  "promotion.coupon_batch.update": "Sửa đợt mã",
+  "promotion.coupon_batch.delete": "Xóa đợt mã",
   "promotion.web_campaign.create": "Tạo chiến dịch",
   "promotion.web_campaign.save": "Sửa chiến dịch",
   "promotion.web_campaign.state": "Bật / tạm dừng chiến dịch",

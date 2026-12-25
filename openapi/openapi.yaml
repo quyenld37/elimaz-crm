@@ -4319,6 +4319,47 @@ paths:
                 $ref: "#/components/schemas/CouponBatch"
         default:
           $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateCouponBatch
+      summary: 'Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409 coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2)'
+      x-permission: promotion.manage
+      parameters:
+        - $ref: "#/components/parameters/CouponBatchID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCouponBatchRequest"
+      responses:
+        "200":
+          description: updateCouponBatch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouponBatch"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteCouponBatch
+      summary: 'Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách; không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website (KM-2)'
+      x-permission: promotion.manage
+      parameters:
+        - $ref: "#/components/parameters/CouponBatchID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: version
+          in: query
+          required: true
+          description: version của đợt lúc người dùng xem; đã đổi → 409 version_conflict
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: deleteCouponBatch
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/coupons/{couponId}/redemptions:
     get:
       operationId: listCouponRedemptions
@@ -12946,6 +12987,7 @@ components:
         - web_orders_paused
         # Đợt mã của website (M5, Task 197)
         - batch_conflict
+        - batch_managed_by_website
         # Yêu cầu về đơn hàng (M5, Task 195)
         - window_closed
         - qty_exceeded
@@ -20206,6 +20248,8 @@ components:
         validTo:
           type: string
           format: date-time
+        status:
+          $ref: "#/components/schemas/CouponStatus"
         boundCustomerId:
           type: string
           format: uuid
@@ -20232,7 +20276,12 @@ components:
           minimum: 1
           maximum: 9007199254740991
         maxDiscount:
-          $ref: "#/components/schemas/Money"
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          nullable: true
+          description: Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
         minSubtotal:
           $ref: "#/components/schemas/Money"
         channels:
@@ -20278,6 +20327,8 @@ components:
           description: Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT khi có boundPhones
         template:
           $ref: "#/components/schemas/CouponTemplate"
+        status:
+          $ref: "#/components/schemas/CouponStatus"
         boundPhones:
           type: array
           maxItems: 100000
@@ -20291,6 +20342,49 @@ components:
             type: string
             pattern: "^[A-Za-z0-9-]{3,32}$"
           description: Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
+    UpdateCouponBatchRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      description: Đợt đã có mã dùng chỉ đổi được name, validTo, maxUses, status
+      properties:
+        version:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        discountKind:
+          $ref: "#/components/schemas/DiscountKind"
+        value:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+        maxDiscount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+          nullable: true
+          description: Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+        minSubtotal:
+          $ref: "#/components/schemas/Money"
+        maxUses:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: Số lần dùng của mỗi mã; nhỏ hơn số đã dùng của một mã → 422 max_uses_below_used
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+        status:
+          $ref: "#/components/schemas/CouponStatus"
     CouponBatch:
       type: object
       required: [id, name, prefix, quantity, template, createdAt]
@@ -20312,6 +20406,12 @@ components:
           format: date-time
         purpose:
           $ref: "#/components/schemas/CouponBatchPurpose"
+        status:
+          $ref: "#/components/schemas/CouponStatus"
+        version:
+          type: integer
+          format: int64
+          description: Gửi lại khi sửa, xóa đợt (KM-2)
         givenCount:
           type: integer
           format: int32

@@ -4280,6 +4280,7 @@ export type CreateCouponRequest = {
     releaseOnCancel?: boolean;
     validFrom: string;
     validTo: string;
+    status?: CouponStatus;
     boundCustomerId?: string;
     boundPhone?: PhoneInput;
 };
@@ -4292,7 +4293,10 @@ export type UpdateCouponRequest = {
     name?: string;
     discountKind?: DiscountKind;
     value?: number;
-    maxDiscount?: Money;
+    /**
+     * Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+     */
+    maxDiscount?: number | null;
     minSubtotal?: Money;
     channels?: Array<OrderChannel>;
     maxUses?: number;
@@ -4311,11 +4315,34 @@ export type CreateCouponBatchRequest = {
      */
     quantity?: number;
     template: CouponTemplate;
+    status?: CouponStatus;
     boundPhones?: Array<PhoneInput>;
     /**
      * Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
      */
     codes?: Array<string>;
+};
+
+/**
+ * Đợt đã có mã dùng chỉ đổi được name, validTo, maxUses, status
+ */
+export type UpdateCouponBatchRequest = {
+    version: number;
+    name?: string;
+    discountKind?: DiscountKind;
+    value?: number;
+    /**
+     * Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+     */
+    maxDiscount?: number | null;
+    minSubtotal?: Money;
+    /**
+     * Số lần dùng của mỗi mã; nhỏ hơn số đã dùng của một mã → 422 max_uses_below_used
+     */
+    maxUses?: number;
+    validFrom?: string;
+    validTo?: string;
+    status?: CouponStatus;
 };
 
 export type CouponBatch = {
@@ -4326,6 +4353,11 @@ export type CouponBatch = {
     template: CouponTemplate;
     createdAt: string;
     purpose?: CouponBatchPurpose;
+    status?: CouponStatus;
+    /**
+     * Gửi lại khi sửa, xóa đợt (KM-2)
+     */
+    version?: number;
     /**
      * Số mã website đã trao cho khách (getCouponBatch, listCouponBatches)
      */
@@ -15175,6 +15207,44 @@ export type CreateCouponBatchResponses = {
 
 export type CreateCouponBatchResponse = CreateCouponBatchResponses[keyof CreateCouponBatchResponses];
 
+export type DeleteCouponBatchData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        batchId: string;
+    };
+    query: {
+        /**
+         * version của đợt lúc người dùng xem; đã đổi → 409 version_conflict
+         */
+        version: number;
+    };
+    url: '/api/v1/coupon-batches/{batchId}';
+};
+
+export type DeleteCouponBatchErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCouponBatchError = DeleteCouponBatchErrors[keyof DeleteCouponBatchErrors];
+
+export type DeleteCouponBatchResponses = {
+    /**
+     * deleteCouponBatch
+     */
+    204: void;
+};
+
+export type DeleteCouponBatchResponse = DeleteCouponBatchResponses[keyof DeleteCouponBatchResponses];
+
 export type GetCouponBatchData = {
     body?: never;
     path: {
@@ -15201,6 +15271,39 @@ export type GetCouponBatchResponses = {
 };
 
 export type GetCouponBatchResponse = GetCouponBatchResponses[keyof GetCouponBatchResponses];
+
+export type UpdateCouponBatchData = {
+    body: UpdateCouponBatchRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        batchId: string;
+    };
+    query?: never;
+    url: '/api/v1/coupon-batches/{batchId}';
+};
+
+export type UpdateCouponBatchErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCouponBatchError = UpdateCouponBatchErrors[keyof UpdateCouponBatchErrors];
+
+export type UpdateCouponBatchResponses = {
+    /**
+     * updateCouponBatch
+     */
+    200: CouponBatch;
+};
+
+export type UpdateCouponBatchResponse = UpdateCouponBatchResponses[keyof UpdateCouponBatchResponses];
 
 export type ListCouponRedemptionsData = {
     body?: never;

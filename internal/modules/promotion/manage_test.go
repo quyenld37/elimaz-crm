@@ -230,7 +230,7 @@ func lockedPatches(validFrom time.Time) map[string]promotion.CouponPatch {
 	return map[string]promotion.CouponPatch{
 		"discountKind":     {DiscountKind: ptr(promotion.KindFixed)},
 		"value":            {Value: ptr(int64(2000))},
-		"maxDiscount":      {MaxDiscount: ptr(int64(40000))},
+		"maxDiscount":      {MaxDiscount: ptr(ptr(int64(40000)))},
 		"minSubtotal":      {MinSubtotal: ptr(int64(1))},
 		"channels":         {Channels: []string{"web"}},
 		"perCustomerLimit": {PerCustomerLimit: ptr(int32(1))},
@@ -436,5 +436,28 @@ func TestListRedemptions(t *testing.T) {
 		return err //nolint:wrapcheck // test
 	}); !errors.Is(err, promotion.ErrNotFound) {
 		t.Fatalf("mã không có: %v", err)
+	}
+}
+
+// Bỏ trần giảm của mã lẻ: con trỏ tới nil gỡ trần; mã đã dùng thì khóa như ô khác.
+func TestUpdateCoupon_ClearMaxDiscount(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	c, err := e.create(sale10("BOTRAN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var none *int64
+	ch, err := e.update(c.ID, 1, promotion.CouponPatch{MaxDiscount: &none})
+	if err != nil || ch.Before.MaxDiscount == nil || ch.After.MaxDiscount != nil {
+		t.Fatalf("bỏ trần: %v %+v", err, ch)
+	}
+	if got := e.get(c.ID); got.MaxDiscount != nil {
+		t.Fatalf("đọc lại: %v", *got.MaxDiscount)
+	}
+	id, _, _ := e.redeemed(spec{})
+	limit := ptr(int64(12345))
+	if _, err := e.update(id, e.get(id).Version, promotion.CouponPatch{MaxDiscount: &limit}); !errors.Is(err, promotion.ErrCouponLockedAfterUse) {
+		t.Fatalf("đổi trần sau khi dùng: %v", err)
 	}
 }
