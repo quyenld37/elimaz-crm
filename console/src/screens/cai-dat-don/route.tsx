@@ -1,6 +1,6 @@
 // Màn Đơn hàng và vận chuyển (tự đăng ký, quy ước src/app/loadScreens.ts; docs/plan/cai-dat.md, việc 3).
-import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { ShippingSettings } from "./ShippingSettings";
 
 export const screens: readonly ScreenRoute[] = [
   {
@@ -12,6 +12,7 @@ export const screens: readonly ScreenRoute[] = [
     orPermissions: ["fulfillment.carrier_accounts.read"],
     alsoRequires: ["order.read"],
     order: 40,
-    element: <DangLamLai />,
+    element: <ShippingSettings />,
+    khung: true,
   },
 ];
