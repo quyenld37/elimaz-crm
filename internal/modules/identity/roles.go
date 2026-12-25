@@ -573,14 +573,8 @@ func permissionLabels() map[Permission][3]string {
 		"promotion.flash.manage":     {groupPromo, "Soạn đợt flash sale (tên, giờ, món, giá, số suất)", ""},
 		"content.read":               {groupPromo, "Xem nội dung trang chủ website (banner)", ""},
 		"content.manage":             {groupPromo, "Sửa nội dung trang chủ website (banner)", ""},
-		// M6 (Task 225).
-		"report.sales.read":     {groupPromo, "Xem báo cáo bán hàng", ScopePage},
-		"report.inventory.read": {groupPromo, "Xem báo cáo tồn kho", ScopeWarehouse},
-		"report.export":         {groupPromo, "Xuất báo cáo ra Excel", ""},
-		"report.exports.manage": {groupPromo, "Xem, tải tệp xuất của mọi người", ""},
-		"customer.export":       {groupCustomer, "Xuất danh sách khách ra Excel", ""},
-		"fulfillment.read":      {groupShipping, "Xem vận đơn", ScopeWarehouse},
-		"fulfillment.ship":      {groupShipping, "Tạo vận đơn, giao hàng", ScopeWarehouse},
+		"fulfillment.read":           {groupShipping, "Xem vận đơn", ScopeWarehouse},
+		"fulfillment.ship":           {groupShipping, "Tạo vận đơn, giao hàng", ScopeWarehouse},
 		// M3 (Task M3-04).
 		"fulfillment.carrier_accounts.read":   {groupShipping, "Xem kết nối hãng vận chuyển", ""},
 		"fulfillment.carrier_accounts.manage": {groupShipping, "Quản lý kết nối hãng, khóa API, địa chỉ lấy hàng", ""},
@@ -617,9 +611,22 @@ func permissionLabels() map[Permission][3]string {
 		"identity.roles.manage":        {groupAdmin, "Quản lý vai trò", ""},
 		"identity.service_keys.manage": {groupAdmin, "Quản lý khóa cho website", ""},
 	}
+	maps.Copy(labels, reportPermissionLabels())
 	maps.Copy(labels, launchPermissionLabels())
 	maps.Copy(labels, splitPermissionLabels())
 	return labels
+}
+
+// reportPermissionLabels là nhãn của quyền báo cáo, xuất tệp.
+func reportPermissionLabels() map[Permission][3]string {
+	return map[Permission][3]string{
+		// M6 (Task 225).
+		"report.sales.read":     {groupPromo, "Xem báo cáo bán hàng", ScopePage},
+		"report.inventory.read": {groupPromo, "Xem báo cáo tồn kho", ScopeWarehouse},
+		"report.export":         {groupPromo, "Xuất báo cáo ra Excel", ""},
+		"report.exports.manage": {groupPromo, "Xem, tải tệp xuất của mọi người", ""},
+		"customer.export":       {groupCustomer, "Xuất danh sách khách ra Excel", ""},
+	}
 }
 
 // splitPermissionLabels là nhãn của các khóa tách theo dòng của bảng tích (PQ-1).

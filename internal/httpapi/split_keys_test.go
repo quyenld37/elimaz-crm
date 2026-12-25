@@ -400,7 +400,7 @@ func (e *orderAPIEnv) shipOrder(id uuid.UUID) any {
 	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
 		s := uuid.New()
 		testkit.StubShipment(e.t, tx, id, s)
-		return w.AttachShipmentBy(e.t.Context(), tx, e.shop.Seller, id, s, order.Actor{TenantID: e.shop.Tenant, Type: "carrier"}, time.Now().UTC()) //nolint:wrapcheck // test
+		return w.AttachShipmentBy(e.t.Context(), tx, e.shop.Seller, id, s, order.Actor{TenantID: e.shop.Tenant, Type: "carrier"}, time.Now().UTC())
 	})
 	return decodeJSON(e.t, e.get(orderViewer, "/api/v1/orders/"+id.String()))["version"]
 }

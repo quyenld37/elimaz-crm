@@ -12,14 +12,8 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// Năm vai trò mẫu đúng kế hoạch Task M1-26: owner đủ mọi quyền; manager mọi quyền trừ identity.users.manage,
-// identity.roles.manage, platform.*; ba vai trò còn lại đúng danh sách.
-func TestDefaultRoles_Content(t *testing.T) {
-	t.Parallel()
-	all := make([]identity.Permission, 0, len(identity.Permissions))
-	for _, d := range identity.Permissions {
-		all = append(all, d.Key)
-	}
+// managerPermissions là quyền Quản lý phải có: mọi quyền trong all trừ các quyền chỉ Chủ có.
+func managerPermissions(all []identity.Permission) []identity.Permission {
 	var manager []identity.Permission
 	// M3 (Task M3-04): Quản lý không nhập, chốt bảng kê, không điều chỉnh sổ COD, không ghi hay miễn khoản hoàn tiền.
 	cashOnlyOwner := []identity.Permission{
@@ -37,9 +31,20 @@ func TestDefaultRoles_Content(t *testing.T) {
 			manager = append(manager, p)
 		}
 	}
+	return manager
+}
+
+// Năm vai trò mẫu đúng kế hoạch Task M1-26: owner đủ mọi quyền; manager mọi quyền trừ identity.users.manage,
+// identity.roles.manage, platform.*; ba vai trò còn lại đúng danh sách.
+func TestDefaultRoles_Content(t *testing.T) {
+	t.Parallel()
+	all := make([]identity.Permission, 0, len(identity.Permissions))
+	for _, d := range identity.Permissions {
+		all = append(all, d.Key)
+	}
 	want := map[string][]identity.Permission{
 		"owner":   all,
-		"manager": manager,
+		"manager": managerPermissions(all),
 		"sale": {
 			"catalog.read", "order.create", "order.read", "inventory.read", "fulfillment.read", "fulfillment.ship", "realtime.subscribe",
 			// M2 (Task M2-01).
