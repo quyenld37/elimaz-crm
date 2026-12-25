@@ -243,29 +243,23 @@ func (q *Queries) ListRootsSorted(ctx context.Context, arg ListRootsSortedParams
 
 const listSearchRoots = `-- name: ListSearchRoots :many
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
-       c.first_purchase_at, c.last_purchase_at
+       c.first_purchase_at, c.last_purchase_at, c.birthday
 FROM (SELECT DISTINCT u.id FROM unnest($1::uuid[]) AS u (id)) AS r
 CROSS JOIN LATERAL (
     SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at,
-           g.first_purchase_at, g.last_purchase_at
+           g.first_purchase_at, g.last_purchase_at, g.birthday
     FROM customer.customers AS g
     WHERE g.id = r.id
       AND g.id = g.root_id
       AND g.deleted_at IS NULL
-      AND ($2::uuid IS NULL
-           OR EXISTS (SELECT 1
-                      FROM customer.customer_tag_links AS l
-                      JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
-                      WHERE l.tag_id = $2::uuid AND m.root_id = g.id))
     LIMIT 1
 ) AS c
 ORDER BY c.last_order_at DESC NULLS LAST, c.id
-LIMIT $3::int
+LIMIT $2::int
 `
 
 type ListSearchRootsParams struct {
 	RootIds []uuid.UUID
-	TagID   pgtype.UUID
 	Lim     int32
 }
 
@@ -280,14 +274,14 @@ type ListSearchRootsRow struct {
 	LastOrderAt     pgtype.Timestamptz
 	FirstPurchaseAt pgtype.Timestamptz
 	LastPurchaseAt  pgtype.Timestamptz
+	Birthday        pgtype.Date
 }
 
-// Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. tag_id: chỉ nhóm có nhãn ở
-// bất kỳ hồ sơ nào trong nhóm (như ListRoots). Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
+// Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
 // "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp
 // id = root_id) và lọc id trên index của cả tenant (380 ms trên 1 triệu khách).
 func (q *Queries) ListSearchRoots(ctx context.Context, arg ListSearchRootsParams) ([]ListSearchRootsRow, error) {
-	rows, err := q.db.Query(ctx, listSearchRoots, arg.RootIds, arg.TagID, arg.Lim)
+	rows, err := q.db.Query(ctx, listSearchRoots, arg.RootIds, arg.Lim)
 	if err != nil {
 		return nil, err
 	}
@@ -306,6 +300,7 @@ func (q *Queries) ListSearchRoots(ctx context.Context, arg ListSearchRootsParams
 			&i.LastOrderAt,
 			&i.FirstPurchaseAt,
 			&i.LastPurchaseAt,
+			&i.Birthday,
 		); err != nil {
 			return nil, err
 		}
@@ -440,6 +435,45 @@ type SearchPhoneTailParams struct {
 // khách, Task 88). Trả tối đa lim gốc (không trùng).
 func (q *Queries) SearchPhoneTail(ctx context.Context, arg SearchPhoneTailParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, searchPhoneTail, arg.Lo, arg.Hi, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var root_id uuid.UUID
+		if err := rows.Scan(&root_id); err != nil {
+			return nil, err
+		}
+		items = append(items, root_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchPhoneTailAll = `-- name: SearchPhoneTailAll :many
+WITH hit AS MATERIALIZED (
+    SELECT i.tenant_id, i.customer_id
+    FROM customer.customer_identities AS i
+    WHERE i.kind = 'phone'
+      AND i.value_reversed ~>=~ $1::text
+      AND i.value_reversed ~<~ $2::text
+)
+SELECT DISTINCT c.root_id
+FROM hit
+JOIN customer.customers AS c ON c.tenant_id = hit.tenant_id AND c.id = hit.customer_id
+`
+
+type SearchPhoneTailAllParams struct {
+	Lo string
+	Hi string
+}
+
+// Như SearchPhoneTail nhưng không cắt (listCustomers: lọc và đếm phải thấy mọi khách khớp).
+func (q *Queries) SearchPhoneTailAll(ctx context.Context, arg SearchPhoneTailAllParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, searchPhoneTailAll, arg.Lo, arg.Hi)
 	if err != nil {
 		return nil, err
 	}
