@@ -1,10 +1,12 @@
 // Chữ, màu, tham số đường link và kiểm ô nhập của các màn CTV (plan docs/plan/ctv.md).
 import type {
+  Affiliate,
   AffiliateDetail,
   AffiliateInput,
   AffiliateStatus,
   AffiliateTier,
   LedgerEntry,
+  UpdateAffiliateRequest,
   VerifyIdentityRequest,
 } from "../../api";
 import { cleanPhone, parseMoney, type Hue } from "../../shared/khung";
@@ -91,10 +93,38 @@ export function buildCreate(d: AffiliateDraft): AffiliateInput {
   };
 }
 
+export const draftOf = (a: Affiliate): AffiliateDraft => ({
+  fullName: a.fullName,
+  phone: a.phone === undefined ? "" : a.phone.replace(/^\+84/u, "0"),
+  email: a.email ?? "",
+  tier: a.tier,
+  channels: a.channels ?? "",
+});
+
+/** Máy chủ thay cả hồ sơ: gửi đủ năm ô cùng version, ô trống là xóa. */
+export const buildUpdate = (d: AffiliateDraft, version: number): UpdateAffiliateRequest => ({
+  ...buildCreate(d),
+  version,
+});
+
+const e164 = (phone: string) => cleanPhone(phone).replace(/^(?:\+84|84|0)/u, "+84");
+
+/**
+ * Máy chủ bỏ xác thực danh tính khi đổi họ tên hoặc SĐT (Update của module affiliate). Câu báo trước khi lưu;
+ * null: không mất gì.
+ */
+export function identityWarning(a: Affiliate, d: Pick<AffiliateDraft, "fullName" | "phone">): string | null {
+  if (!a.identityVerified || (spaced(d.fullName) === a.fullName && e164(d.phone) === a.phone)) return null;
+  const lost = "Lưu xong mất xác thực danh tính, ";
+  if (a.status === "closed" || a.status === "rejected") return `${lost}hồ sơ này không xác thực lại được.`;
+  return `${lost}phải xác thực lại mới ${a.status === "pending" ? "duyệt" : "chi"} được.`;
+}
+
 // Hồ sơ CTV (plan việc 2).
 
 /** Việc làm được trên một hồ sơ; `locked`: hiện nhưng chưa bấm được, kèm lý do. */
-export type ActionId = "verify" | "approve" | "resume" | "suspend" | "reject" | "close" | "code" | "adjust" | "erase";
+export type ActionId =
+  "verify" | "approve" | "resume" | "edit" | "suspend" | "reject" | "close" | "code" | "adjust" | "erase";
 export interface Action {
   id: ActionId;
   locked?: string;
@@ -120,6 +150,7 @@ export function actionsOf(
     add(!a.identityVerified && is("pending", "active", "suspended"), "verify");
     add(is("pending"), "approve", a.identityVerified ? noRoom : "Cần xác thực danh tính trước");
     add(is("suspended"), "resume", noRoom);
+    add(true, "edit");
     add(is("active"), "suspend");
     add(is("pending"), "reject");
     add(is("active", "suspended"), "close");
@@ -142,6 +173,7 @@ export const ACTION_TEXT: Readonly<Record<ActionId, string>> = {
   verify: "Xác thực danh tính",
   approve: "Duyệt",
   resume: "Kích hoạt lại",
+  edit: "Sửa thông tin",
   suspend: "Tạm dừng",
   reject: "Từ chối",
   close: "Đóng CTV",

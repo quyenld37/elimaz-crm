@@ -363,6 +363,36 @@ function create(body: Record<string, unknown>): Answer {
   return { status: 201, body: affiliate };
 }
 
+/** Sửa hồ sơ (Writer.Update): thay cả năm ô; đổi họ tên hay SĐT thì mất xác thực danh tính. */
+function update(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  const fullName = text(body.fullName).replace(/\s+/gu, " ");
+  const email = text(body.email);
+  const channels = text(body.channels);
+  const phone = normPhone(body.phone);
+  if (phone === null) return fail(422, "invalid_phone");
+  if (length(fullName) < 2 || length(fullName) > 120 || length(channels) > 1000) return fail(422, "invalid_input");
+  const old = stale(r, body);
+  if (old !== undefined) return old;
+  const a = r.affiliate;
+  if (a.erasedAt !== undefined) return fail(422, "invalid_transition");
+  const owner = CTV_ROWS.find((x) => x !== r && x.affiliate.phone === phone && x.affiliate.erasedAt === undefined);
+  if (owner !== undefined) return fail(409, "affiliate_phone_taken", { affiliateId: owner.affiliate.id });
+  const tier = body.tier === "koc" || body.tier === "strategic" ? body.tier : "ctv";
+  const next: Affiliate = { ...a, fullName, phone, tier };
+  if (email === "") delete next.email;
+  else next.email = email;
+  if (channels === "") delete next.channels;
+  else next.channels = channels;
+  if (fullName !== a.fullName || phone !== a.phone) {
+    next.identityVerified = false;
+    delete next.identityMethod;
+    delete next.identityNote;
+    delete next.identityVerifiedAt;
+  }
+  if (r.profile !== null) r.profile = { ...r.profile, holderMatches: fold(r.profile.accountHolder) === fold(fullName) };
+  return save(r, next);
+}
+
 /** Hồ sơ nhận tiền dạng che: chỉ 4 số cuối. */
 function profileOf({ profile: p }: FakeCtvRow): MaskedPayoutProfile {
   if (p === null) {
@@ -671,6 +701,8 @@ export function ctvGia(
     }
     return { status: 200, body: out };
   }
+  if (method === "PATCH" && sub === undefined)
+    return manage ? once(idem, () => update(row, body)) : fail(403, "forbidden");
   if (method === "GET" && sub === "ledger") return ledger(row, url.searchParams);
   if (sub?.startsWith("payout-profile") === true) {
     const call = `${method} ${sub}`;

@@ -1,7 +1,7 @@
 // Luật của hồ sơ CTV (plan việc 2): nút nào hiện, khóa vì sao; xem trước số dư khi điều chỉnh.
 import { describe, expect, it } from "vitest";
 import type { AffiliateDetail, AffiliateStatus } from "../../api";
-import { actionsOf, adjustPreview, validateAdjust } from "./ctvRules";
+import { actionsOf, adjustPreview, identityWarning, validateAdjust } from "./ctvRules";
 
 const ALL = ["affiliate.manage", "affiliate.adjust", "affiliate.settings.manage"];
 const can = (perms: readonly string[]) => (p: string) => perms.includes(p);
@@ -43,7 +43,7 @@ describe("actionsOf", () => {
   it("Chờ duyệt đã xác thực: Duyệt được, không còn Xác thực", () => {
     const d = detail("pending", { identityVerified: true });
     expect(of(d, "approve")).toEqual({ id: "approve" });
-    expect(ids(d)).toEqual(["approve", "reject", "adjust"]);
+    expect(ids(d)).toEqual(["approve", "edit", "reject", "adjust"]);
   });
 
   it("đủ người giai đoạn thử: Duyệt và Kích hoạt lại khóa", () => {
@@ -53,11 +53,11 @@ describe("actionsOf", () => {
   });
 
   it("Đang hoạt động: Tạm dừng, Đóng, Đổi mã", () => {
-    expect(ids(detail("active"))).toEqual(["suspend", "close", "code", "adjust"]);
+    expect(ids(detail("active"))).toEqual(["edit", "suspend", "close", "code", "adjust"]);
   });
 
   it("Tạm dừng: Kích hoạt lại, Đóng, Đổi mã", () => {
-    expect(ids(detail("suspended"))).toEqual(["resume", "close", "code", "adjust"]);
+    expect(ids(detail("suspended"))).toEqual(["resume", "edit", "close", "code", "adjust"]);
   });
 
   it("đổi SĐT (mất xác thực) thì phải xác thực lại", () => {
@@ -74,6 +74,13 @@ describe("actionsOf", () => {
 
   it("đã xóa: không nút nào", () => {
     expect(ids(detail("closed", { erasedAt: "2026-12-20T00:00:00Z" }))).toEqual([]);
+  });
+
+  it("Sửa thông tin: mọi trạng thái chưa xóa, cần affiliate.manage", () => {
+    for (const status of ["pending", "active", "suspended", "closed", "rejected"] as const)
+      expect(ids(detail(status))).toContain("edit");
+    expect(ids(detail("active"), ["affiliate.adjust", "affiliate.settings.manage"])).not.toContain("edit");
+    expect(ids(detail("rejected", { erasedAt: "2026-12-20T00:00:00Z" }))).not.toContain("edit");
   });
 
   it("thiếu quyền thì ẩn", () => {
@@ -102,5 +109,37 @@ describe("điều chỉnh số dư", () => {
     for (const amount of ["", "0", "abc", "50.000.001"])
       expect(validateAdjust({ sign: "add", amount, reason }).amount).toBeDefined();
     expect(validateAdjust({ sign: "sub", amount: "50.000.000", reason })).toEqual({});
+  });
+});
+
+describe("sửa thông tin: báo mất xác thực", () => {
+  const who = (status: AffiliateStatus, identityVerified = true) =>
+    detail(status, { identityVerified, fullName: "Nguyễn Thị A", phone: "+84912345678" }).affiliate;
+  const same = { fullName: "Nguyễn Thị A", phone: "0912 345 678" };
+
+  it("không đổi họ tên, SĐT (kể cả viết khác dạng) thì không báo", () => {
+    expect(identityWarning(who("active"), same)).toBeNull();
+    expect(identityWarning(who("active"), { fullName: "  Nguyễn   Thị A ", phone: "+84 912.345.678" })).toBeNull();
+    expect(identityWarning(who("active"), { ...same, phone: "84912345678" })).toBeNull();
+  });
+
+  it("đổi họ tên hoặc SĐT thì báo, câu theo trạng thái", () => {
+    expect(identityWarning(who("active"), { ...same, fullName: "Nguyễn Thị B" })).toBe(
+      "Lưu xong mất xác thực danh tính, phải xác thực lại mới chi được.",
+    );
+    expect(identityWarning(who("suspended"), { ...same, phone: "0987654321" })).toBe(
+      "Lưu xong mất xác thực danh tính, phải xác thực lại mới chi được.",
+    );
+    expect(identityWarning(who("pending"), { ...same, phone: "0987654321" })).toBe(
+      "Lưu xong mất xác thực danh tính, phải xác thực lại mới duyệt được.",
+    );
+    for (const status of ["closed", "rejected"] as const)
+      expect(identityWarning(who(status), { ...same, fullName: "Trần B" })).toBe(
+        "Lưu xong mất xác thực danh tính, hồ sơ này không xác thực lại được.",
+      );
+  });
+
+  it("chưa xác thực thì không có gì để mất", () => {
+    expect(identityWarning(who("pending", false), { fullName: "Trần B", phone: "0987654321" })).toBeNull();
   });
 });

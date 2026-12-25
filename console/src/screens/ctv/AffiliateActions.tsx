@@ -10,6 +10,7 @@ import {
   CirclePlay,
   CircleSlash,
   Coins,
+  Pencil,
   RefreshCw,
   ShieldCheck,
   Trash2,
@@ -85,6 +86,7 @@ const ICON: Readonly<Record<ActionId, LucideIcon>> = {
   verify: ShieldCheck,
   approve: BadgeCheck,
   resume: CirclePlay,
+  edit: Pencil,
   suspend: CirclePause,
   reject: Ban,
   close: CircleSlash,
@@ -170,8 +172,8 @@ interface PopupProps {
   onClose: () => void;
 }
 
-/** Popup của việc đang làm. */
-export function ActionPopup({ id, ...p }: PopupProps & { id: ActionId }) {
+/** Popup của việc đang làm; Sửa thông tin dùng bộ ô của Thêm CTV (AffiliateForm). */
+export function ActionPopup({ id, ...p }: PopupProps & { id: Exclude<ActionId, "edit"> }) {
   switch (id) {
     case "verify":
       return <VerifyPopup {...p} />;
@@ -232,7 +234,7 @@ export function useAct<T>(
   };
   const code = write.error instanceof ApiError ? write.error.code : null;
   const message = textOf(write.error) ?? write.message;
-  return { run, busy: write.pending, code, message };
+  return { run, busy: write.pending, error: write.error, code, message };
 }
 
 /** Khung chung của popup thao tác: tên người đang làm, lỗi, chân nút; còn chữ đang gõ thì hỏi trước khi đóng. */

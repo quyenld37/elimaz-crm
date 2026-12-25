@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import { EmptyBlock, ErrorBlock, FullDialog, Money, StatusBadge, patchParams, usePerms } from "../../shared/khung";
 import { ActionButtons, ActionPopup } from "./AffiliateActions";
+import { AffiliateEditForm } from "./AffiliateForm";
 import { BalanceTab } from "./BalanceTab";
 import { copyText } from "./copyText";
 import { STATUS_HUE, STATUS_TEXT, actionsOf, primaryOf, type ActionId } from "./ctvRules";
@@ -135,6 +136,11 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
       </TopBar>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 pt-4 pb-2 md:px-6">
+          {!erased && !a.identityVerified && (a.status === "active" || a.status === "suspended") && (
+            <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+              Chưa xác thực danh tính nên chưa chi được hoa hồng.
+            </p>
+          )}
           {why !== undefined && (
             <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">Chưa kích hoạt lại được. {why}.</p>
           )}
@@ -192,7 +198,20 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
           {bar}
         </div>
       )}
-      {doing !== null && (
+      {doing === "edit" && (
+        <AffiliateEditForm
+          detail={detail}
+          gone={!actions.some((x) => x.id === "edit")}
+          onClose={() => {
+            setDoing(null);
+          }}
+          onOpen={(id) => {
+            setDoing(null);
+            setSp((prev) => patchParams(prev, { ctv: id, the: "" }), { replace: true });
+          }}
+        />
+      )}
+      {doing !== null && doing !== "edit" && (
         <ActionPopup
           id={doing}
           detail={detail}
