@@ -285,15 +285,7 @@ func TestAverageCost_ConcurrentPosts(t *testing.T) {
 		d1 := e.newDoc(inventory.DocumentInput{Kind: inventory.KindImport}, priced(vs[0], 10, 100_000), priced(vs[1], 10, 100_000))
 		d2 := e.newDoc(inventory.DocumentInput{Kind: inventory.KindImport, WarehouseID: w2},
 			priced(vs[1], 30, 300_000), priced(vs[0], 30, 300_000))
-		post := func(d inventory.Document) func() error {
-			return func() error {
-				return e.rawTx(func(ctx context.Context, tx pgx.Tx, w inventory.Writer) error {
-					_, err := w.PostDocument(ctx, tx, d.ID, d.Version, staffActor())
-					return err //nolint:wrapcheck // test
-				})
-			}
-		}
-		if err := both(post(d1), post(d2)); err != nil {
+		if err := both(e.rawPost(d1), e.rawPost(d2)); err != nil {
 			t.Fatalf("lượt %d: %v", round, err)
 		}
 		for _, v := range vs {
@@ -302,6 +294,26 @@ func TestAverageCost_ConcurrentPosts(t *testing.T) {
 		e.wantReplay(vs...)
 	}
 	e.noNewDeadlocks(before)
+}
+
+// rawPost trả hàm ghi sổ phiếu d trong một transaction mở thẳng (rawTx).
+func (e *invEnv) rawPost(d inventory.Document) func() error {
+	return func() error {
+		return e.rawTx(func(ctx context.Context, tx pgx.Tx, w inventory.Writer) error {
+			_, err := w.PostDocument(ctx, tx, d.ID, d.Version, staffActor())
+			return err //nolint:wrapcheck // test
+		})
+	}
+}
+
+// rawEdit trả hàm thay dòng của phiếu đã ghi sổ d trong một transaction mở thẳng.
+func (e *invEnv) rawEdit(d inventory.Document, lines ...inventory.DocumentLine) func() error {
+	return func() error {
+		return e.rawTx(func(ctx context.Context, tx pgx.Tx, w inventory.Writer) error {
+			_, err := w.EditPosted(ctx, tx, d.ID, d.Version, editOf(d, lines...), staffActor())
+			return err //nolint:wrapcheck // test
+		})
+	}
 }
 
 // waitLockWaiter chờ tới khi một phiên của database thử đang chờ khóa (tối đa 10 s).
@@ -314,6 +326,18 @@ func (e *invEnv) waitLockWaiter() {
 		}
 	}
 	e.t.Fatal("không phiên nào chờ khóa")
+}
+
+// postWaiting ghi sổ phiếu d ở một goroutine, chỉ trả về khi lần ghi đó đang chờ khóa; kết quả ghi sổ nằm ở kênh trả về.
+func (e *invEnv) postWaiting(d inventory.Document) <-chan error {
+	e.t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.post(d, staffActor())
+		done <- err
+	}()
+	e.waitLockWaiter()
+	return done
 }
 
 // Phiếu nhập bắt đầu transaction trước nhưng ghi sổ sau một phiếu xuất: created_at của sổ ngược thứ tự thật, dựng lại vẫn
@@ -349,16 +373,12 @@ func TestReplay_WaitingExport(t *testing.T) {
 	e.move(inventory.KindImport, e.warehouse, priced(vs[0], 10, 100_000), priced(vs[1], 10, 100_000))
 	in := e.newDoc(inventory.DocumentInput{Kind: inventory.KindImport}, priced(vs[1], 10, 300_000))
 	out := e.newDoc(inventory.DocumentInput{Kind: inventory.KindExport}, line(vs[0], 10), line(vs[1], 10))
-	exported := make(chan error, 1)
+	var exported <-chan error
 	if err := e.rawTx(func(ctx context.Context, tx pgx.Tx, w inventory.Writer) error {
 		if _, err := tx.Exec(ctx, "SELECT 1 FROM inventory.stock_balances WHERE variant_id = $1 FOR UPDATE", vs[1]); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		go func() { //nolint:contextcheck // transaction riêng, dùng ctx của test
-			_, err := e.post(out, staffActor())
-			exported <- err
-		}()
-		e.waitLockWaiter() //nolint:contextcheck // đọc pg_stat_activity bằng ctx của test
+		exported = e.postWaiting(out) //nolint:contextcheck // transaction riêng, dùng ctx của test
 		_, err := w.PostDocument(ctx, tx, in.ID, in.Version, staffActor())
 		return err //nolint:wrapcheck // test
 	}); err != nil {

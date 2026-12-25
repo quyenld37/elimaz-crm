@@ -130,8 +130,8 @@ func TestM7Contract_PendingList(t *testing.T) {
 // Bảng thứ tự khóa sau khi M7 chèn (kế hoạch Task M7-15, C12, C17, R4): nhóm 6 có conversation.delivery_audits cuối
 // nhóm; nhóm 7 có ord.fallback_imports → ord.fallback_import_rows cuối nhóm; nhóm 8 có
 // fulfillment.unmatched_carrier_events cuối nhóm; nhóm 11 đúng dòng của M1 có thêm legacy_returns ngay sau
-// stock_document_lines và count_imports ngay sau stocktake_lines (giữ inventory.suppliers); nhóm 12a có bốn bảng
-// reporting của M7 cuối nhóm, chỉ một dòng 12a và không bảng reporting nào ở nhóm khác.
+// stock_document_lines (KHO-5 chèn stock_document_revisions vào giữa) và count_imports ngay sau stocktake_lines (giữ
+// inventory.suppliers); nhóm 12a có bốn bảng reporting của M7 cuối nhóm, chỉ một dòng 12a và không bảng reporting nào ở nhóm khác.
 func TestM7Contract_LockOrder(t *testing.T) {
 	t.Parallel()
 	codes, tables := lockGroups(t)
@@ -147,6 +147,7 @@ func TestM7Contract_LockOrder(t *testing.T) {
 	last("12a", "reporting.launch_runs", "reporting.launch_steps", "reporting.launch_checkpoints", "reporting.watch_days")
 	inv := []string{
 		"inventory.warehouses", "inventory.suppliers", "inventory.stock_documents", "inventory.stock_document_lines",
+		"inventory.stock_document_revisions", // KHO-5 (0815)
 		"inventory.legacy_returns", "inventory.stocktakes", "inventory.stocktake_lines", "inventory.count_imports",
 		"inventory.variant_costs", // SP-2 (0808): khóa trước số dư
 		"inventory.stock_balances", "inventory.stock_reservations", "inventory.flash_sale_units", "inventory.reconcile_runs",

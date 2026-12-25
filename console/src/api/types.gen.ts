@@ -3188,6 +3188,22 @@ export type ReplaceStockDocumentLinesRequest = {
     lines: Array<StockDocumentLine>;
 };
 
+export type EditPostedStockDocumentRequest = {
+    version: number;
+    party: StockDocumentParty;
+    note: string;
+    lines: Array<EditStockDocumentLine>;
+};
+
+export type EditStockDocumentLine = {
+    variantId: string;
+    quantity: number;
+    /**
+     * Giá nhập của dòng (đồng); vắng mặt thì giữ giá đang có của mã trong phiếu, null thì bỏ giá
+     */
+    unitCost?: number | null;
+};
+
 export type StartStocktakeRequest = {
     warehouseId: string;
 };
@@ -12234,6 +12250,72 @@ export type PostStockDocumentResponses = {
 };
 
 export type PostStockDocumentResponse = PostStockDocumentResponses[keyof PostStockDocumentResponses];
+
+export type EditPostedStockDocumentData = {
+    body: EditPostedStockDocumentRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/documents/{id}/posted';
+};
+
+export type EditPostedStockDocumentErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type EditPostedStockDocumentError = EditPostedStockDocumentErrors[keyof EditPostedStockDocumentErrors];
+
+export type EditPostedStockDocumentResponses = {
+    /**
+     * Phiếu sau khi sửa
+     */
+    200: StockDocument;
+};
+
+export type EditPostedStockDocumentResponse = EditPostedStockDocumentResponses[keyof EditPostedStockDocumentResponses];
+
+export type DeletePostedStockDocumentData = {
+    body: StockDocumentVersion;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/documents/{id}/delete';
+};
+
+export type DeletePostedStockDocumentErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeletePostedStockDocumentError = DeletePostedStockDocumentErrors[keyof DeletePostedStockDocumentErrors];
+
+export type DeletePostedStockDocumentResponses = {
+    /**
+     * Đã xóa
+     */
+    204: void;
+};
+
+export type DeletePostedStockDocumentResponse = DeletePostedStockDocumentResponses[keyof DeletePostedStockDocumentResponses];
 
 export type CancelStockDocumentData = {
     body: StockDocumentVersion;

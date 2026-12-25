@@ -26,6 +26,9 @@ var (
 	ErrVersionConflict = errors.New("inventory: version không khớp")
 	// ErrDocumentNotDraft: phiếu đã ghi sổ hoặc đã hủy; không sửa, ghi sổ, hủy được nữa.
 	ErrDocumentNotDraft = errors.New("inventory: phiếu không còn nháp")
+	// ErrDocumentNotEditable: chỉ phiếu nhập, xuất đã ghi sổ sửa, xóa được bằng EditPosted, DeletePosted; phiếu nháp, đã
+	// hủy, đã xóa, loại khác và hàng hoàn của đơn cũ thì không.
+	ErrDocumentNotEditable = errors.New("inventory: phiếu này không sửa, xóa được")
 	// ErrSupplierNameTaken: tenant đã có nhà cung cấp cùng tên.
 	ErrSupplierNameTaken = errors.New("inventory: tên nhà cung cấp đã có")
 	// ErrSupplierInUse: nhà cung cấp đang có phiếu nhập nháp, không xóa được (ADR-49 mục 4).

@@ -13,6 +13,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const allowPostedLines = `-- name: AllowPostedLines :exec
+SELECT set_config('app.stock_document_edit', $1::text, true)
+`
+
+// Cho đổi dòng của đúng phiếu đã ghi sổ document_id (trigger stock_document_lines_draft_only, 0815); chuỗi rỗng: đóng
+// lại. Chỉ có hiệu lực trong transaction này.
+func (q *Queries) AllowPostedLines(ctx context.Context, documentID string) error {
+	_, err := q.db.Exec(ctx, allowPostedLines, documentID)
+	return err
+}
+
 const cancelDocument = `-- name: CancelDocument :one
 UPDATE inventory.stock_documents
 SET status = 'cancelled', cancelled_by = $1::uuid, cancelled_at = now(), version = version + 1,
@@ -43,9 +54,30 @@ func (q *Queries) DeleteDocumentLines(ctx context.Context, documentID uuid.UUID)
 	return err
 }
 
+const deletePostedDocument = `-- name: DeletePostedDocument :one
+UPDATE inventory.stock_documents
+SET deleted_at = now(), deleted_by = $1::uuid, revision = revision + 1, version = version + 1,
+    updated_at = now()
+WHERE id = $2 AND status = 'posted' AND deleted_at IS NULL AND version = $3
+RETURNING revision
+`
+
+type DeletePostedDocumentParams struct {
+	DeletedBy pgtype.UUID
+	ID        uuid.UUID
+	Version   int64
+}
+
+func (q *Queries) DeletePostedDocument(ctx context.Context, arg DeletePostedDocumentParams) (int32, error) {
+	row := q.db.QueryRow(ctx, deletePostedDocument, arg.DeletedBy, arg.ID, arg.Version)
+	var revision int32
+	err := row.Scan(&revision)
+	return revision, err
+}
+
 const getDocument = `-- name: GetDocument :one
 SELECT d.id, d.warehouse_id, d.code, d.kind, d.status, d.supplier_id, coalesce(s.name, '')::text AS supplier_name,
-       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party
+       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party, d.deleted_at
 FROM inventory.stock_documents AS d
 LEFT JOIN inventory.suppliers AS s ON s.tenant_id = d.tenant_id AND s.id = d.supplier_id
 WHERE d.id = $1
@@ -66,6 +98,7 @@ type GetDocumentRow struct {
 	CreatedAt    time.Time
 	Version      int64
 	Party        string
+	DeletedAt    pgtype.Timestamptz
 }
 
 func (q *Queries) GetDocument(ctx context.Context, id uuid.UUID) (GetDocumentRow, error) {
@@ -86,6 +119,7 @@ func (q *Queries) GetDocument(ctx context.Context, id uuid.UUID) (GetDocumentRow
 		&i.CreatedAt,
 		&i.Version,
 		&i.Party,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -151,6 +185,32 @@ func (q *Queries) InsertDocumentLine(ctx context.Context, arg InsertDocumentLine
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const insertDocumentRevision = `-- name: InsertDocumentRevision :exec
+INSERT INTO inventory.stock_document_revisions (tenant_id, document_id, revision, action, actor_id, before, after)
+SELECT d.tenant_id, d.id, d.revision, $1, $2::uuid, $3::jsonb, $4::jsonb
+FROM inventory.stock_documents AS d
+WHERE d.id = $5
+`
+
+type InsertDocumentRevisionParams struct {
+	Action     string
+	ActorID    pgtype.UUID
+	Before     []byte
+	After      []byte
+	DocumentID uuid.UUID
+}
+
+func (q *Queries) InsertDocumentRevision(ctx context.Context, arg InsertDocumentRevisionParams) error {
+	_, err := q.db.Exec(ctx, insertDocumentRevision,
+		arg.Action,
+		arg.ActorID,
+		arg.Before,
+		arg.After,
+		arg.DocumentID,
+	)
+	return err
 }
 
 const listDocumentLineDetails = `-- name: ListDocumentLineDetails :many
@@ -304,10 +364,11 @@ func (q *Queries) ListDocumentTotals(ctx context.Context, ids []uuid.UUID) ([]Li
 
 const listDocuments = `-- name: ListDocuments :many
 SELECT d.id, d.warehouse_id, d.code, d.kind, d.status, d.supplier_id, coalesce(s.name, '')::text AS supplier_name,
-       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party
+       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party, d.deleted_at
 FROM inventory.stock_documents AS d
 LEFT JOIN inventory.suppliers AS s ON s.tenant_id = d.tenant_id AND s.id = d.supplier_id
 WHERE ($1::bool OR d.warehouse_id = ANY ($2::uuid[]))
+  AND d.deleted_at IS NULL
   AND ($3::text IS NULL OR d.status = $3::text)
   AND ($4::text IS NULL OR d.kind = $4::text)
   AND ($5::uuid IS NULL OR d.id < $5::uuid)
@@ -339,6 +400,7 @@ type ListDocumentsRow struct {
 	CreatedAt    time.Time
 	Version      int64
 	Party        string
+	DeletedAt    pgtype.Timestamptz
 }
 
 // Mới nhất trước (id uuidv7 giảm dần), trang sau id con trỏ. all_warehouses = false → chỉ các kho warehouse_ids.
@@ -373,6 +435,7 @@ func (q *Queries) ListDocuments(ctx context.Context, arg ListDocumentsParams) ([
 			&i.CreatedAt,
 			&i.Version,
 			&i.Party,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -410,13 +473,51 @@ func (q *Queries) LockDocument(ctx context.Context, id uuid.UUID) (LockDocumentR
 	return i, err
 }
 
+const lockPostedDocument = `-- name: LockPostedDocument :one
+SELECT d.kind, d.status, d.version, d.warehouse_id, d.party, d.note,
+       (d.deleted_at IS NOT NULL)::bool AS deleted,
+       EXISTS (SELECT 1 FROM inventory.legacy_returns AS r WHERE r.stock_document_id = d.id)::bool AS legacy
+FROM inventory.stock_documents AS d
+WHERE d.id = $1
+FOR UPDATE OF d
+`
+
+type LockPostedDocumentRow struct {
+	Kind        string
+	Status      string
+	Version     int64
+	WarehouseID uuid.UUID
+	Party       string
+	Note        string
+	Deleted     bool
+	Legacy      bool
+}
+
+// Đường sửa, xóa phiếu đã ghi sổ (KHO-5). legacy: phiếu của hàng hoàn đơn cũ; câu con không bị khóa.
+func (q *Queries) LockPostedDocument(ctx context.Context, id uuid.UUID) (LockPostedDocumentRow, error) {
+	row := q.db.QueryRow(ctx, lockPostedDocument, id)
+	var i LockPostedDocumentRow
+	err := row.Scan(
+		&i.Kind,
+		&i.Status,
+		&i.Version,
+		&i.WarehouseID,
+		&i.Party,
+		&i.Note,
+		&i.Deleted,
+		&i.Legacy,
+	)
+	return i, err
+}
+
 const nextDocumentNumber = `-- name: NextDocumentNumber :one
 
 SELECT nextval('inventory.stock_document_code_seq')::bigint
 `
 
 // Chứng từ kho (kế hoạch M1, Task M1-29). Chạy trong tenancy.WithTenant: RLS giới hạn trong tenant. Thứ tự khóa
-// (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → variant_costs (phiếu nhập) → stock_balances.
+// (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → stock_document_revisions → variant_costs (phiếu
+// nhập, sửa và xóa phiếu) → stock_balances.
 func (q *Queries) NextDocumentNumber(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, nextDocumentNumber)
 	var column_1 int64
@@ -469,4 +570,31 @@ func (q *Queries) TouchDocument(ctx context.Context, arg TouchDocumentParams) (i
 	var version int64
 	err := row.Scan(&version)
 	return version, err
+}
+
+const updatePostedDocument = `-- name: UpdatePostedDocument :one
+UPDATE inventory.stock_documents
+SET party = $1, note = $2, revision = revision + 1, version = version + 1, updated_at = now()
+WHERE id = $3 AND status = 'posted' AND deleted_at IS NULL AND version = $4
+RETURNING revision
+`
+
+type UpdatePostedDocumentParams struct {
+	Party   string
+	Note    string
+	ID      uuid.UUID
+	Version int64
+}
+
+// Bên gọi đã khóa phiếu và kiểm version.
+func (q *Queries) UpdatePostedDocument(ctx context.Context, arg UpdatePostedDocumentParams) (int32, error) {
+	row := q.db.QueryRow(ctx, updatePostedDocument,
+		arg.Party,
+		arg.Note,
+		arg.ID,
+		arg.Version,
+	)
+	var revision int32
+	err := row.Scan(&revision)
+	return revision, err
 }
