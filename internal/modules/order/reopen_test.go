@@ -78,6 +78,14 @@ func TestReopen_HoldsStockAgain(t *testing.T) {
 	if n := e.history(o.ID, `from_status = 'cancelled' AND to_status = 'confirmed' AND reason = 'reopened'`); n != 1 {
 		t.Errorf("%d dòng lịch sử mở lại", n)
 	}
+	var held bool
+	if err := e.app(func(tx pgx.Tx) error {
+		var err error
+		held, err = order.ReadStockHeld(t.Context(), tx, got)
+		return err //nolint:wrapcheck // test
+	}); err != nil || !held {
+		t.Errorf("tự gửi hãng thấy giữ đủ hàng: %v %v, mong true", held, err)
+	}
 	if e.eventCount(o.ID, order.TopicOrderUpdated, got.Version-1) != 1 ||
 		e.eventCount(o.ID, order.TopicOrderConfirmed, got.Version) != 1 {
 		t.Error("thiếu order.updated hoặc order.confirmed của lần mở lại")
@@ -107,6 +115,9 @@ func TestReopen_TwiceCancelReopen(t *testing.T) {
 		}
 		if h := e.heldOf(o.ID, inventory.StateHeld); h != 3 {
 			t.Fatalf("vòng %d: giữ %d, mong 3", i, h)
+		}
+		if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND edited_fields = '{}'`, o.ID); n != 1 {
+			t.Fatalf("vòng %d: dùng lại đúng mã cũ mà đơn bị ghi là đã sửa tay", i)
 		}
 	}
 }

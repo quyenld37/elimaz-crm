@@ -117,7 +117,7 @@ func (e *editRun) reopenMoney(ctx context.Context, drop bool) error {
 		none := ""
 		req.coupon = &none
 	case !held:
-		req.coupon = &code
+		req.coupon, e.sameCoupon = &code, true
 	}
 	if held {
 		e.p, err = planEdit(e.cur, code, req)
