@@ -270,7 +270,7 @@ export const getPlatformHealth = <ThrowOnError extends boolean = false>(options?
 /**
  * Danh sách mẫu (chưa xóa) của người bán, sửa gần nhất trước; lọc trạng thái, danh mục (gồm con), nhãn, tìm theo mã mẫu, SKU, barcode, tên không dấu; trang theo con trỏ
  *
- * warehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến thể ở kho đó, có thể âm); cần thêm quyền inventory.read ở kho đó, không có → 403. Mẫu khớp q tối đa 1.000.
+ * warehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến thể ở kho đó, có thể âm); cần thêm quyền inventory.read ở kho đó, không có → 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần catalog.cost.read; tồn, stock và sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
  */
 export const listProducts = <ThrowOnError extends boolean = false>(options?: Options<ListProductsData, ThrowOnError>): RequestResult<ListProductsResponses, ListProductsErrors, ThrowOnError> => (options?.client ?? client).get<ListProductsResponses, ListProductsErrors, ThrowOnError>({ url: '/api/v1/catalog/products', ...options });
 

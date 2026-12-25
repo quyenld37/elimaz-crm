@@ -97,6 +97,7 @@ func TestPlansHaveNoSeqScan(t *testing.T) {
 			testkit.RequireNoSeqScan(t, nodes)
 		})
 	}
+	testProductPagePlans(t, f)
 	testCustomerPlans(t)
 }
 

@@ -284,11 +284,11 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 
 Plan kỹ thuật: `ky-thuat/phan-quyen-man-hinh.md`, `ky-thuat/phan-quyen-may-chu.md`. Tên khóa mới của các dòng "Tách quyền" và cách chuyển người cũ nằm trong plan máy chủ.
 
-**Chờ chủ shop xác nhận** (plan đang viết theo cột "Đang chọn"; trước khi code PQ-6, PQ-7 phải có câu trả lời):
+**Chủ shop chốt 25/12:**
 
-| Điểm | Đang chọn |
+| Điểm | Chốt |
 |---|---|
-| SĐT khách: trên Nhanh không nhóm nào được tích sẵn, kể cả Giám đốc | Như Nhanh: chỉ tài khoản chủ thấy đủ số, chủ shop tự tích cho nhóm cần gọi khách |
-| Người không được xem SĐT mà in phiếu gửi hàng | Tờ phiếu vẫn in đủ SĐT, vì shipper cần gọi. Chưa thử được trên Nhanh |
-| Mật khẩu nhân viên | Ít nhất 12 ký tự, vì không còn lớp Cloudflare và chưa có 2 lớp |
+| Ai thấy đủ SĐT khách | Theo đúng ô "Hiển thị số điện thoại khách hàng" ở bảng phân quyền. Mặc định như Nhanh: không nhóm nào được tích, chủ shop tự tích |
+| In phiếu gửi hàng | Cũng theo ô đó, không có ngoại lệ: người in không có quyền thì SĐT trên phiếu bị che. Người in phiếu cho shipper cần được tích ô này |
+| Mật khẩu nhân viên | Ít nhất 12 ký tự |
 | Thời gian đăng nhập | 12 giờ không dùng thì phải đăng nhập lại, tối đa 7 ngày |

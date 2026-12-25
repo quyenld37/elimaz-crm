@@ -2020,7 +2020,8 @@ type Handler interface {
 	//
 	// WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
 	// thể ở kho đó, có thể âm); cần thêm quyền inventory.read ở kho đó, không có →
-	// 403. Mẫu khớp q tối đa 1.000.
+	// 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần catalog.cost.read; tồn, stock và
+	// sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
 	//
 	// GET /api/v1/catalog/products
 	ListProducts(ctx context.Context, params ListProductsParams) (ListProductsRes, error)
