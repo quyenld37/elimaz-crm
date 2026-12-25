@@ -1,7 +1,6 @@
 package cash_test
 
 import (
-	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -26,7 +25,7 @@ type exchangeCase struct {
 }
 
 // exchanged dựng D1 đã giao bằng vận đơn thật rồi phiếu đổi 1 vB lấy 1 vB' giá price (createReturn của M2, địa chỉ
-// đủ tỉnh, xã → đơn thay thế new) và xác nhận đơn thay thế (confirmed, chưa gửi hãng).
+// đủ tỉnh, xã → đơn thay thế confirmed ngay, chưa gửi hãng).
 func (e *payEnv) exchanged(price int64) exchangeCase {
 	e.t.Helper()
 	e.staff.SeedAdminUnits(e.t)
@@ -52,10 +51,7 @@ func (e *payEnv) exchanged(price int64) exchangeCase {
 				},
 			},
 		}, a, now)
-		if err != nil || c.ret.ReplacementOrderID == nil {
-			return err //nolint:wrapcheck // test
-		}
-		return e.confirm(ctx, tx, *c.ret.ReplacementOrderID)
+		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatalf("dựng phiếu đổi: %v", err)
 	}
@@ -67,16 +63,6 @@ func (e *payEnv) exchanged(price int64) exchangeCase {
 		e.t.Fatalf("đơn thay thế trước consumer: %+v", m)
 	}
 	return c
-}
-
-// confirm xác nhận đơn new id trong tx.
-func (e *payEnv) confirm(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	r, err := order.Get(ctx, tx, e.seller, id)
-	if err != nil {
-		return err //nolint:wrapcheck // test
-	}
-	_, err = e.w.Confirm(ctx, tx, e.seller, r.ID, r.Version, e.orderActor(), time.Now().UTC())
-	return err //nolint:wrapcheck // test
 }
 
 // credited là exchanged(price) rồi giao order.created của đơn thay thế một lần; trả cả sự kiện để giao lại.

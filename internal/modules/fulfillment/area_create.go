@@ -154,13 +154,9 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 		return ShipmentView{}, fmt.Errorf("hãng %s không có adapter: %w", acc.CarrierKey, ErrAccountUnavailable)
 	}
 	ow := order.Writer{Events: s.d.Events, Queue: s.d.Queue, Realtime: s.d.Bus}
-	filled, err := ow.FillDefaultAddress(ctx, tx, o.SellerID, o.ID, a, s.d.Now())
+	full, err := s.orderWithAddress(ctx, tx, ow, o, a)
 	if err != nil {
-		return ShipmentView{}, fmt.Errorf("điền địa chỉ mặc định của khách: %w", err)
-	}
-	full, err := order.Get(ctx, tx, o.SellerID, o.ID)
-	if err != nil {
-		return ShipmentView{}, fmt.Errorf("đọc đơn: %w", err)
+		return ShipmentView{}, err
 	}
 	p, err := s.shipPlan(ctx, tx, in, acc, full)
 	if err != nil {
@@ -192,13 +188,37 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 	if isManual {
 		v, err = s.attachManual(ctx, tx, q, id, code, acc, in)
 	} else {
-		if err := s.enqueueCreate(ctx, tx, q, a.TenantID, id, 1); err != nil {
-			return ShipmentView{}, err
-		}
-		v, err = s.ShipmentView(ctx, tx, id)
+		v, err = s.sendCreate(ctx, tx, q, a.TenantID, id)
 	}
-	v.AddressFilled = filled && err == nil
-	return v, err
+	if err != nil {
+		return ShipmentView{}, err
+	}
+	v.AddressFilled = full.AddressFilled
+	return v, nil
+}
+
+// orderWithAddress điền địa chỉ mặc định của khách khi đơn o chưa có địa chỉ, rồi đọc đơn; AddressFilled của đơn trả về
+// báo có điền.
+func (s *Service) orderWithAddress(ctx context.Context, tx pgx.Tx, ow order.Writer, o order.Snapshot, a order.Actor,
+) (order.Order, error) {
+	filled, err := ow.FillDefaultAddress(ctx, tx, o.SellerID, o.ID, a, s.d.Now())
+	if err != nil {
+		return order.Order{}, fmt.Errorf("điền địa chỉ mặc định của khách: %w", err)
+	}
+	full, err := order.Get(ctx, tx, o.SellerID, o.ID)
+	if err != nil {
+		return order.Order{}, fmt.Errorf("đọc đơn: %w", err)
+	}
+	full.AddressFilled = filled
+	return full, nil
+}
+
+// sendCreate ghi lệnh tạo vận đơn id ở hãng (lần 1) rồi đọc lại vận đơn.
+func (s *Service) sendCreate(ctx context.Context, tx pgx.Tx, q *store.Queries, tenant, id uuid.UUID) (ShipmentView, error) {
+	if err := s.enqueueCreate(ctx, tx, q, tenant, id, 1); err != nil {
+		return ShipmentView{}, err
+	}
+	return s.ShipmentView(ctx, tx, id)
 }
 
 // lockShippable khóa đơn của in (người bán đọc từ ord.orders_v), kiểm phạm vi và trạng thái giao được.
