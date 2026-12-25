@@ -9,7 +9,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
-| Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 5/5 | ⬜ Chưa |
+| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | 🔄 Đang làm (PR 152) |
 | Phân quyền | 7/7 | ⬜ Chưa | 3/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
@@ -80,7 +80,7 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 | BC-3 | Bán chạy | Opus | ✅ Xong | 26/12 | Pull request 130 đã gộp, CI xanh (`TestSellers_SumEqualsRevenue`, `TestSellersAPI_CostHidden`); reviewer ĐẠT ở `ba7a7a195`, trước lần sửa luật SQL cuối |
 | BC-4 | Trạng thái; Kênh bán và nguồn | Opus | ✅ Đã pass | 25/12 | Pull request 60: reviewer ĐẠT, CI xanh; đã gộp. Chưa đo kỳ 366 ngày |
 | BC-5 | Tồn kho: tìm theo tên, giá trị | Sonnet | ✅ Đã pass | 25/12 | Pull request 63: reviewer ĐẠT, CI xanh; gộp cùng dòng này. Chưa đo tốc độ tìm theo tên |
-| Màn 7 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
+| Màn 7 | Nối API thật | Sonnet | 🔄 Đang làm | 26/12 | PR 152: 5 màn gọi API thật, mỗi báo cáo mở theo khóa quyền riêng; tsc, eslint sạch, vitest 316 test đạt; tự xem 1512, 375 bằng dữ liệu giả. Chưa kiểm: máy chủ và database thật, đối số 10 đơn, so một tháng với Nhanh, từng vai trò, tốc độ kỳ 1 năm |
 | Việc 8, 9, 10 | Xuất Excel, In; báo cáo khác |  | 🔒 Khóa |  |  |
 
 ## Khuyến mãi

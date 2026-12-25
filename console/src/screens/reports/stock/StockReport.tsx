@@ -4,32 +4,76 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatCount, LockedItems, useDebounced } from "../../../shared/khung";
+import type { InventoryStockRow, InventoryStockTotals } from "../../../api";
+import { formatCount, LockedItems, pageNav, pageRange, Pager, useDebounced } from "../../../shared/khung";
 import { useReportFilter } from "../useReportFilter";
 import { useReportAccess } from "../reportAccess";
-import { usePendingReport, type StockReport as Data, type StockRow } from "../pendingApi";
+import { useStockReport, type StockReportData } from "../reportsApi";
 import { ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
-import { ReportPager, rowsBefore, useReportPage } from "../ReportPager";
 import { AmountCell, CountCell, ProductCell } from "../ReportCells";
 import { ReportBody, ReportFrame } from "../ReportFrame";
 import { FilterSelect } from "../FilterSelect";
-import { STOCK_FILTERS, stockColumnsFor, stockFilterOf, stockWarehouses, type StockColumn } from "./stockColumns";
+import {
+  STOCK_FILTERS,
+  stockColumnsFor,
+  STOCK_LEVEL,
+  stockFilterOf,
+  stockWarehouses,
+  type StockColumn,
+} from "./stockColumns";
 
-interface Line extends StockRow {
-  /** Thứ tự trong cả danh sách; dòng Tổng không có. */
+/** Một dòng của bảng; dòng Tổng không có sản phẩm và số thứ tự. */
+type Sums = Pick<InventoryStockRow, "onHand" | "held" | "inTransit" | "available" | "saleValue" | "costValue">;
+interface Line extends Sums, Partial<Omit<InventoryStockRow, keyof Sums>> {
   no?: number;
+  /** Số dòng chưa có giá vốn (dòng Tổng). */
+  missingCost?: number;
 }
 
-function cell(id: string, row: Line, linked: boolean) {
+/** Tổng các dòng của trang đang xem. */
+function sumPage(rows: readonly InventoryStockRow[]): Line {
+  const sum = (of: (r: InventoryStockRow) => number | undefined) => rows.reduce((n, r) => n + (of(r) ?? 0), 0);
+  return {
+    onHand: sum((r) => r.onHand),
+    held: sum((r) => r.held),
+    inTransit: sum((r) => r.inTransit),
+    available: sum((r) => r.available),
+    saleValue: sum((r) => r.saleValue),
+    costValue: sum((r) => r.costValue),
+    missingCost: rows.filter((r) => r.available > 0 && r.costValue === undefined).length,
+  };
+}
+
+function sumAll(t: InventoryStockTotals): Line {
+  return {
+    onHand: t.quantity,
+    held: t.held,
+    inTransit: t.inTransit,
+    available: t.available,
+    saleValue: t.saleValue,
+    costValue: t.costValue ?? 0,
+    missingCost: t.missingCostRows ?? 0,
+  };
+}
+
+function cell(id: string, row: Line, linked: boolean, byWarehouse: boolean) {
   switch (id) {
     case "no":
       return row.no;
     case "product": {
+      const { productId, variantId, productName, color, size, sku } = row;
       const to =
-        linked && row.productId !== undefined
-          ? `/san-pham?xem=${row.productId}&tab=kho&con=${row.variantId}`
+        linked && productId !== undefined && variantId !== undefined
+          ? `/san-pham?xem=${productId}&tab=kho&con=${variantId}`
           : undefined;
-      return <ProductCell name={row.name} sku={row.sku} to={to} />;
+      const name = [productName, color, size].filter(Boolean).join(", ");
+      return (
+        <ProductCell
+          name={name}
+          sku={byWarehouse ? `${sku ?? ""} · ${row.warehouseName ?? ""}` : (sku ?? "")}
+          to={to}
+        />
+      );
     }
     case "onHand":
       return <CountCell value={row.onHand} />;
@@ -58,24 +102,36 @@ export function StockReport() {
   // Chữ tìm không nằm trên địa chỉ (DESIGN.md).
   const [text, setText] = useState("");
   const q = useDebounced(text.trim());
-  const p = useReportPage([f.warehouseId, stock, q], "100");
+  const [size, setSize] = useState("100");
+  // Con trỏ mở từng trang đã qua, trừ trang đầu; đổi bộ lọc hay số dòng thì về trang đầu.
+  const view = [f.warehouseId, stock, q, size].join("|");
+  const [at, setAt] = useState<{ view: string; cursors: string[] }>({ view, cursors: [] });
+  const cursors = at.view === view ? at.cursors : [];
   const [allPages, setAllPages] = useState(false);
 
-  const report = usePendingReport(
-    "stock",
-    { warehouseId: f.warehouseId, stock, q, page: String(p.page), size: p.size },
+  const report = useStockReport(
+    {
+      warehouseId: f.warehouseId,
+      stockLevel: STOCK_LEVEL[stock],
+      search: q,
+      limit: Number(size),
+      cursor: cursors.at(-1) ?? "",
+    },
     access.known,
   );
 
+  // Xem mọi kho thì mỗi kho một dòng: có từ hai kho thì ghi tên kho để phân biệt.
+  const manyWarehouses = new Set(report.data?.page.rows.map((r) => r.warehouseId)).size > 1;
   const specs = stockColumnsFor(access.can).map((c: StockColumn): TableColumn<Line> => ({
     ...c,
-    cell: (row) => cell(c.id, row, catalog),
+    cell: (row) => cell(c.id, row, catalog, manyWarehouses),
   }));
   const columns = useReportColumns("bao-cao.ton-kho", specs);
 
-  const table = (d: Data) => {
-    const first = rowsBefore(p);
-    const total: Line = allPages ? d.total : d.pageTotal;
+  const table = (d: StockReportData) => {
+    const { rows, nextCursor } = d.page;
+    const range = pageRange(cursors.length, size, rows.length);
+    const total: Line = allPages ? sumAll(d.totals) : sumPage(rows);
     const summary: SummaryRow = { key: "total", cells: {} };
     for (const s of specs) summary.cells[s.id] = s.cell(total);
     summary.cells.product = (
@@ -102,10 +158,20 @@ export function StockReport() {
       <ReportTable
         c={columns}
         specs={specs}
-        rows={d.rows.map((r, i): Line => ({ ...r, no: first + i + 1 }))}
-        rowKey={(r) => r.variantId}
+        rows={rows.map((r, i): Line => ({ ...r, no: range.from + i }))}
+        rowKey={(r) => `${r.variantId ?? ""}/${r.warehouseId ?? ""}`}
         summary={[summary]}
-        footer={<ReportPager p={p} shown={d.rows.length} total={d.count} />}
+        footer={
+          <Pager
+            {...range}
+            total={d.totals.rowCount}
+            size={size}
+            onSize={setSize}
+            {...pageNav(cursors, nextCursor, (next) => {
+              setAt({ view, cursors: next });
+            })}
+          />
+        }
       />
     );
   };
@@ -144,7 +210,12 @@ export function StockReport() {
         </>
       }
     >
-      <ReportBody report={report} noDate emptyTitle="Không có sản phẩm nào khớp bộ lọc" isEmpty={(d) => d.count === 0}>
+      <ReportBody
+        report={report}
+        noDate
+        emptyTitle="Không có sản phẩm nào khớp bộ lọc"
+        isEmpty={(d) => d.page.rows.length === 0 && cursors.length === 0}
+      >
         {table}
       </ReportBody>
     </ReportFrame>
