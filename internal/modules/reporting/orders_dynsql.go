@@ -167,7 +167,7 @@ func orderSetSelect(s DataScope, f OrderFilter, m Metric, cell *Cell, b *sqlBuil
 	if outer == "" {
 		return inner, nil
 	}
-	return "SELECT * FROM (" + inner + ") AS first_event WHERE " + outer, nil
+	return "SELECT * FROM (" + inner + ") AS one_event WHERE " + outer, nil
 }
 
 // ruleFor chọn quy tắc của cột số m theo cơ sở ngày; kiểm cơ sở ngày, cột số, kỳ.
@@ -251,7 +251,7 @@ func filterConds(s DataScope, f OrderFilter, b *sqlBuilder) ([]string, error) {
 }
 
 // cellCond dựng điều kiện của ô: cond trên cột của đơn, hoặc dayCond trên mốc event_at của tập (chiều day: ngày giờ
-// VN của mốc theo cơ sở, xét sau khi đã chọn dòng sự kiện sớm nhất, để ô khớp với cách nhóm theo ngày). Chiều status:
+// VN của mốc theo cơ sở, xét sau khi mỗi đơn đã còn một dòng, để ô khớp với cách nhóm theo ngày). Chiều status:
 // khóa là nhãn gộp (orderview.LabelKey).
 func cellCond(c Cell, b *sqlBuilder) (cond, dayCond string, err error) {
 	bad := func() (string, string, error) {

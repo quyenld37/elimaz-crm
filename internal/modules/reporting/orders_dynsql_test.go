@@ -262,6 +262,8 @@ func TestOrderSet_LastDelivery(t *testing.T) {
 	}
 	sameMonth := order(at(11, 12), at(11, 13), at(11, 15))
 	nextMonth := order(at(11, 12), at(11, 13), at(12, 2))
+	midnight := time.Date(2026, 12, 1, 0, 0, 0, 0, VN).UTC() // đúng 00:00 ngày đầu tháng: chỉ thuộc tháng mới
+	monthEdge := order(at(11, 12), at(11, 13), midnight)
 	sameTime := order(at(11, 20), at(11, 20), at(11, 20)) // hai dòng giao cùng occurred_at: vẫn một dòng
 
 	for _, c := range []struct {
@@ -271,8 +273,10 @@ func TestOrderSet_LastDelivery(t *testing.T) {
 		{"2026-11-01", "2026-11-30", map[uuid.UUID]time.Time{sameMonth: at(11, 15), sameTime: at(11, 20)}},
 		{"2026-11-12", "2026-11-12", nil},
 		{"2026-11-13", "2026-11-30", map[uuid.UUID]time.Time{sameMonth: at(11, 15), sameTime: at(11, 20)}},
-		{"2026-12-01", "2026-12-31", map[uuid.UUID]time.Time{nextMonth: at(12, 2)}},
-		{"2026-11-01", "2026-12-31", map[uuid.UUID]time.Time{sameMonth: at(11, 15), sameTime: at(11, 20), nextMonth: at(12, 2)}},
+		{"2026-12-01", "2026-12-31", map[uuid.UUID]time.Time{nextMonth: at(12, 2), monthEdge: midnight}},
+		{"2026-11-01", "2026-12-31", map[uuid.UUID]time.Time{
+			sameMonth: at(11, 15), sameTime: at(11, 20), nextMonth: at(12, 2), monthEdge: midnight,
+		}},
 	} {
 		e.checkDelivered(t, c.from, c.to, c.want)
 	}
