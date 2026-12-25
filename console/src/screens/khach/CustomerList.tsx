@@ -267,6 +267,9 @@ export function CustomerList() {
                       measure={columns.measure}
                       can={can}
                       onOpen={open}
+                      onPurchases={(id) => {
+                        setSp((prev) => patchParams(prev, { ...openPatch(id), the: "mua" }), { replace: true });
+                      }}
                       onEdit={edit}
                       onDelete={setDeleting}
                     />

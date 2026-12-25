@@ -66,7 +66,7 @@ import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
 import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
-import { fromNewOrderLink } from "../../shared/newOrder";
+import { fromNewOrderLink, fromOrderLink } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import type { OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
@@ -86,7 +86,10 @@ const isNarrow = () => window.matchMedia(NARROW).matches;
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
 function useFilters() {
   const [sp, setSp] = useSearchParams();
+  const from: unknown = useLocation().state;
   const set = (patch: Record<string, string>) => {
+    // Còn mở popup đơn thì giữ dấu "đi từ màn khác", để đổi tab rồi đóng vẫn về đúng chỗ.
+    const keep = (patch.don ?? sp.get("don") ?? "") !== "";
     setSp(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -96,7 +99,7 @@ function useFilters() {
         }
         return next;
       },
-      { replace: true },
+      { replace: true, ...(keep ? { state: from } : {}) },
     );
   };
   const tab = TABS.find((t) => t.key === sp.get("nhom") && t.slice !== undefined) ?? TABS[0];
@@ -183,7 +186,8 @@ export function OrderList() {
   const { can } = usePerms();
   // Form Thêm đơn mở từ màn Khách: đóng hay lưu xong thì lùi về đó. In thì in xong mới về.
   const navigate = useNavigate();
-  const goBack = fromNewOrderLink(useLocation().state);
+  const from: unknown = useLocation().state;
+  const goBack = fromNewOrderLink(from);
   const [backAfterPrint, setBackAfterPrint] = useState(false);
   const sources = useSources();
   const phone = useIsMobile();
@@ -451,7 +455,8 @@ export function OrderList() {
             f.set({ don: id, tab: "" });
           }}
           onClose={() => {
-            f.set({ don: "", tab: "" });
+            if (fromOrderLink(from)) void navigate(-1);
+            else f.set({ don: "", tab: "" });
           }}
           onPrint={setPrinting}
         />

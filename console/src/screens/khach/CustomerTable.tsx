@@ -22,6 +22,7 @@ interface RowProps {
 }
 interface Openable {
   onOpen: (id: string) => void;
+  onPurchases: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
@@ -152,6 +153,7 @@ function CustomerCell({
   columns,
   can,
   onOpen,
+  onPurchases,
   onEdit,
   onDelete,
 }: RowProps & Openable & { id: CustomerColumnId; c: CustomerRow; columns: Columns<CustomerColumnId> }) {
@@ -175,7 +177,20 @@ function CustomerCell({
     case "total":
       return <Money value={s.totalSpent} className="font-semibold" />;
     case "buys":
-      return <span className="tabular-nums">{formatCount(s.deliveredCount)}</span>;
+      return s.deliveredCount === 0 ? (
+        <span className="tabular-nums">0</span>
+      ) : (
+        <Button
+          variant="link"
+          className="h-auto p-0 font-normal text-primary-strong tabular-nums"
+          aria-label={`Lịch sử mua của ${c.fullName}: ${formatCount(s.deliveredCount)} lần`}
+          onClick={() => {
+            onPurchases(c.id);
+          }}
+        >
+          {formatCount(s.deliveredCount)}
+        </Button>
+      );
     case "last":
       return s.lastPurchaseAt === undefined ? (
         <None text="Chưa mua" />
@@ -197,6 +212,7 @@ export function DesktopTable({
   measure,
   can,
   onOpen,
+  onPurchases,
   onEdit,
   onDelete,
 }: RowProps &
@@ -246,6 +262,7 @@ export function DesktopTable({
                     columns={columns}
                     can={can}
                     onOpen={onOpen}
+                    onPurchases={onPurchases}
                     onEdit={onEdit}
                     onDelete={onDelete}
                   />
@@ -259,7 +276,13 @@ export function DesktopTable({
   );
 }
 
-export function PhoneRow({ c, can, onOpen, onEdit, onDelete }: RowProps & Openable & { c: CustomerRow }) {
+export function PhoneRow({
+  c,
+  can,
+  onOpen,
+  onEdit,
+  onDelete,
+}: RowProps & Omit<Openable, "onPurchases"> & { c: CustomerRow }) {
   const s = c.stats;
   return (
     <li

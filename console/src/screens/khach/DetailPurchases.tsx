@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
+import { orderLink } from "../../shared/newOrder";
 import {
   EmptyBlock,
   ErrorBlock,
@@ -166,7 +167,7 @@ function Code({ r }: { r: CustomerPurchase }) {
   return (
     <>
       <Link
-        to={`/don?don=${r.orderId}`}
+        {...orderLink(r.orderId)}
         className="font-semibold text-primary-strong tabular-nums hover:underline max-md:py-1"
       >
         {r.code}
