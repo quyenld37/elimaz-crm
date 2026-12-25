@@ -508,10 +508,10 @@ func TestUpdateBatch_LargeTiming(t *testing.T) {
 	step("xóa", func() error { return e.deleteBatch(b.ID, 4) })
 }
 
-// Migration 0817 trên database đã có đợt: trạng thái bật, version 1, hạn lấy từ template; template thiếu hạn → để trống.
-func TestMigration0817_ExistingBatches(t *testing.T) {
+// Migration 0820 trên database đã có đợt: trạng thái bật, version 1, hạn lấy từ template; template thiếu hạn → để trống.
+func TestMigration0820_ExistingBatches(t *testing.T) {
 	t.Parallel()
-	ownerURL, owner, tenant := databaseBefore(t, "0817")
+	ownerURL, owner, tenant := databaseBefore(t, "0820")
 	ctx := t.Context()
 	testkit.InTenant(t, owner, tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO promotion.coupon_batches (tenant_id, name, quantity, template, created_by)
@@ -520,7 +520,7 @@ func TestMigration0817_ExistingBatches(t *testing.T) {
 		return err //nolint:wrapcheck // test
 	})
 	if _, err := db.Migrate(ctx, ownerURL); err != nil {
-		t.Fatalf("migrate 0817: %v", err)
+		t.Fatalf("migrate 0820: %v", err)
 	}
 	testkit.InTenant(t, owner, tenant, func(tx pgx.Tx) error {
 		var filled, empty int
@@ -531,7 +531,7 @@ func TestMigration0817_ExistingBatches(t *testing.T) {
 			return err //nolint:wrapcheck // test
 		}
 		if filled != 1 || empty != 1 {
-			t.Fatalf("sau 0817: có hạn %d, thiếu hạn %d", filled, empty)
+			t.Fatalf("sau 0820: có hạn %d, thiếu hạn %d", filled, empty)
 		}
 		return nil
 	})
