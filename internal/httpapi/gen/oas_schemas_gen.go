@@ -60382,7 +60382,9 @@ type Stocktake struct {
 	Version     int64           `json:"version"`
 	CreatedAt   time.Time       `json:"createdAt"`
 	AppliedAt   OptDateTime     `json:"appliedAt"`
-	Lines       []StocktakeLine `json:"lines"`
+	// Người tạo phiên; phiên cũ không lưu người mở thì không có.
+	StartedBy OptActor        `json:"startedBy"`
+	Lines     []StocktakeLine `json:"lines"`
 }
 
 // GetID returns the value of ID.
@@ -60418,6 +60420,11 @@ func (s *Stocktake) GetCreatedAt() time.Time {
 // GetAppliedAt returns the value of AppliedAt.
 func (s *Stocktake) GetAppliedAt() OptDateTime {
 	return s.AppliedAt
+}
+
+// GetStartedBy returns the value of StartedBy.
+func (s *Stocktake) GetStartedBy() OptActor {
+	return s.StartedBy
 }
 
 // GetLines returns the value of Lines.
@@ -60458,6 +60465,11 @@ func (s *Stocktake) SetCreatedAt(val time.Time) {
 // SetAppliedAt sets the value of AppliedAt.
 func (s *Stocktake) SetAppliedAt(val OptDateTime) {
 	s.AppliedAt = val
+}
+
+// SetStartedBy sets the value of StartedBy.
+func (s *Stocktake) SetStartedBy(val OptActor) {
+	s.StartedBy = val
 }
 
 // SetLines sets the value of Lines.
@@ -60595,7 +60607,16 @@ func (*StocktakeIncrementResult) incrementStocktakeLineRes() {}
 
 // Ref: #/components/schemas/StocktakeLine
 type StocktakeLine struct {
-	VariantId uuid.UUID `json:"variantId"`
+	VariantId   uuid.UUID `json:"variantId"`
+	ProductId   uuid.UUID `json:"productId"`
+	ProductCode string    `json:"productCode"`
+	Sku         string    `json:"sku"`
+	Barcode     string    `json:"barcode"`
+	ProductName string    `json:"productName"`
+	Color       string    `json:"color"`
+	Size        string    `json:"size"`
+	// Ảnh món (cùng màu trước, rồi theo vị trí); mẫu chưa có ảnh thì không có.
+	Image OptProductCover `json:"image"`
 	// On_hand − in_transit lúc ghi số đếm.
 	ExpectedOnShelf int32 `json:"expectedOnShelf"`
 	Counted         int32 `json:"counted"`
@@ -60619,6 +60640,46 @@ type StocktakeLine struct {
 // GetVariantId returns the value of VariantId.
 func (s *StocktakeLine) GetVariantId() uuid.UUID {
 	return s.VariantId
+}
+
+// GetProductId returns the value of ProductId.
+func (s *StocktakeLine) GetProductId() uuid.UUID {
+	return s.ProductId
+}
+
+// GetProductCode returns the value of ProductCode.
+func (s *StocktakeLine) GetProductCode() string {
+	return s.ProductCode
+}
+
+// GetSku returns the value of Sku.
+func (s *StocktakeLine) GetSku() string {
+	return s.Sku
+}
+
+// GetBarcode returns the value of Barcode.
+func (s *StocktakeLine) GetBarcode() string {
+	return s.Barcode
+}
+
+// GetProductName returns the value of ProductName.
+func (s *StocktakeLine) GetProductName() string {
+	return s.ProductName
+}
+
+// GetColor returns the value of Color.
+func (s *StocktakeLine) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *StocktakeLine) GetSize() string {
+	return s.Size
+}
+
+// GetImage returns the value of Image.
+func (s *StocktakeLine) GetImage() OptProductCover {
+	return s.Image
 }
 
 // GetExpectedOnShelf returns the value of ExpectedOnShelf.
@@ -60679,6 +60740,46 @@ func (s *StocktakeLine) GetAvailableAfter() int32 {
 // SetVariantId sets the value of VariantId.
 func (s *StocktakeLine) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
+}
+
+// SetProductId sets the value of ProductId.
+func (s *StocktakeLine) SetProductId(val uuid.UUID) {
+	s.ProductId = val
+}
+
+// SetProductCode sets the value of ProductCode.
+func (s *StocktakeLine) SetProductCode(val string) {
+	s.ProductCode = val
+}
+
+// SetSku sets the value of Sku.
+func (s *StocktakeLine) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetBarcode sets the value of Barcode.
+func (s *StocktakeLine) SetBarcode(val string) {
+	s.Barcode = val
+}
+
+// SetProductName sets the value of ProductName.
+func (s *StocktakeLine) SetProductName(val string) {
+	s.ProductName = val
+}
+
+// SetColor sets the value of Color.
+func (s *StocktakeLine) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *StocktakeLine) SetSize(val string) {
+	s.Size = val
+}
+
+// SetImage sets the value of Image.
+func (s *StocktakeLine) SetImage(val OptProductCover) {
+	s.Image = val
 }
 
 // SetExpectedOnShelf sets the value of ExpectedOnShelf.

@@ -2992,6 +2992,14 @@ export type StocktakeStatus = 'open' | 'applied' | 'cancelled';
 
 export type StocktakeLine = {
     variantId: string;
+    productId: string;
+    productCode: string;
+    sku: string;
+    barcode: string;
+    productName: string;
+    color: string;
+    size: string;
+    image?: ProductCover;
     /**
      * on_hand − in_transit lúc ghi số đếm
      */
@@ -3030,6 +3038,7 @@ export type Stocktake = {
     version: number;
     createdAt: string;
     appliedAt?: string;
+    startedBy?: Actor;
     lines: Array<StocktakeLine>;
 };
 

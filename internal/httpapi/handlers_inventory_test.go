@@ -121,6 +121,23 @@ func (e *invAPIEnv) variant(wh uuid.UUID, onHand int32) uuid.UUID {
 	return v
 }
 
+// colorImages thêm cho mẫu thử ảnh chung rồi ảnh màu Đỏ; trả ảnh màu Đỏ.
+func (e *invAPIEnv) colorImages() uuid.UUID {
+	e.t.Helper()
+	var red uuid.UUID
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		for i, color := range []any{nil, "Đỏ"} {
+			if err := tx.QueryRow(e.t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, position, color)
+				VALUES ($1, $2, $3, $4, $5) RETURNING id`, e.tenant, e.product,
+				filestest.Image(e.t, tx, e.tenant, "product_image"), i+1, color).Scan(&red); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		return nil
+	})
+	return red
+}
+
 func (e *invAPIEnv) onHand(v, wh uuid.UUID) int {
 	e.t.Helper()
 	return e.staff.CountIn(e.t, e.tenant,
@@ -478,17 +495,7 @@ func TestInventoryAPI_LineDetails(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
 	v := e.variant(e.w1, 0)
-	var red uuid.UUID
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		for i, color := range []any{nil, "Đỏ"} {
-			if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, position, color)
-				VALUES ($1, $2, $3, $4, $5) RETURNING id`, e.tenant, e.product,
-				filestest.Image(t, tx, e.tenant, "product_image"), i+1, color).Scan(&red); err != nil {
-				return err //nolint:wrapcheck // test
-			}
-		}
-		return nil
-	})
+	red := e.colorImages()
 	id, ver := e.draft(invManager, "import", e.w1, "", fmt.Sprintf(`[{"variantId":%q,"quantity":2,"unitCost":50000}]`, v))
 	doc := "/api/v1/inventory/documents/" + id
 
