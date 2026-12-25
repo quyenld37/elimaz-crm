@@ -85,6 +85,11 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
   - `TestRevenue_ReturnInNextMonth`, `TestRevenue_PartialDelivery`, `TestRevenue_MissingCost`, `TestRevenue_MonthEqualsDays`, `TestRevenue_Empty`, `TestRevenue_Scope`, `TestRevenue_VietnamDay`.
   - `TestRevenue_Identity` (`rapid`): Doanh thu = Đơn thành công − Chiết khấu ở mọi dòng và dòng Tổng.
   - `TestReportsAPI_CostHidden`: thân JSON không có `cost`, `profit`; cả ở kết quả chạy nền.
+- **Mã thật khác plan (25/12):**
+  - Đơn giao xong rồi bị hãng đảo không phải dòng bán; chỉ phần khách đã nhận khi giao một phần còn tính (`TestRevenue_Reversed`).
+  - Phiếu đổi hàng không trừ, vì đơn thay thế (`order_type = exchange`) cũng không phải dòng bán: chỉ trừ một vế thì Doanh thu hụt mỗi lần khách đổi. Chờ chủ shop xác nhận.
+  - Chạy nền cần khóa `revenue` riêng trong `report_runs` (migration 0826) và `ReportKey`. Chưa xuất Excel: yêu cầu `xlsx` trả 400.
+  - Cột `cost`, `missing_cost` của `sales_lines`: NULL và 0 khi người xem thiếu `catalog.cost.read`. Hợp đồng cột ghi ở chú thích `salesLinesSQL`; gọi `checkSalesLines` trước.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR BC-3. Bán chạy

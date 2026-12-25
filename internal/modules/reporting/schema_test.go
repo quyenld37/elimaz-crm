@@ -194,6 +194,7 @@ func TestReportingSchema_RunChecks(t *testing.T) {
 		{"report lạ", "sales", "profit", "json", "queued", nil, nil, "23514"},
 		{"status lạ", "sales", "orders", "json", "done", nil, nil, "23514"},
 		{"xlsx có tệp", "sales", "orders", "xlsx", "ready", nil, &fileID, ""},
+		{"revenue json", "sales", "revenue", "json", "queued", nil, nil, ""},
 		{"failed có reason", "sales", "carriers", "json", "failed", &reason, nil, ""},
 		{"customers xlsx", "customers", "customers", "xlsx", "queued", nil, nil, ""},
 		{"products xlsx", "inventory", "products", "xlsx", "queued", nil, nil, ""},

@@ -1,0 +1,114 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+	"testing"
+	"time"
+
+	"elimaz.com.vn/crm/internal/modules/reporting"
+	"elimaz.com.vn/crm/internal/testkit/reportseed"
+)
+
+const (
+	revenuePath = "/api/v1/reports/sales/revenue?from=2026-11-01&to=2026-11-30&groupBy="
+	revenueRun  = `{"report":"revenue","format":"%s","params":{"from":"2026-11-01","to":"2026-11-30","groupBy":"month"%s}}`
+)
+
+// newRevenueEnv: một đơn 200.000đ giao xong ngày 17/11/2026, chưa có Giá vốn lúc giao. chu@ xem được giá, khonggia@ không, ql@ mở
+// được lần chạy của người khác và xuất được tệp nhưng không xem được giá, kho@ chỉ xem báo cáo tồn.
+func newRevenueEnv(t *testing.T) runsHTTPEnv {
+	t.Helper()
+	e, seed := newStockRunsEnv(t, map[string][]string{
+		"chu@elimaz.test":      {"report.sales.read", "catalog.cost.read"},
+		"khonggia@elimaz.test": {"report.sales.read"},
+		"ql@elimaz.test":       {"report.sales.read", "report.exports.manage", "report.export"},
+		"kho@elimaz.test":      {"report.inventory.read"},
+	})
+	at := time.Date(2026, 11, 17, 9, 0, 0, 0, reporting.VN)
+	seed.Order(reportseed.OrderSpec{
+		Items:   []reportseed.Item{{Variant: seed.Variant(seed.Own(), "Áo", "AO-DT"), Qty: 2, Price: 100_000}},
+		History: []reportseed.Step{{To: "new", At: at}, {To: "confirmed", At: at}, {To: "delivered", At: at.Add(time.Hour)}},
+	})
+	return e
+}
+
+// checkRevenueBody kiểm số chung của một thân kết quả, và ba khóa về giá có hay không ở dòng tháng 11 và dòng Tổng.
+func checkRevenueBody(t *testing.T, name string, body map[string]any, seeCost bool) {
+	t.Helper()
+	rows, _ := body["rows"].([]any)
+	if body["status"] != "ready" || len(rows) != 1 {
+		t.Fatalf("%s: %v", name, body)
+	}
+	for _, v := range []any{rows[0], body["total"]} {
+		row, _ := v.(map[string]any)
+		for _, k := range []string{"placed", "delivered", "revenue"} {
+			if row[k] != 200_000.0 {
+				t.Errorf("%s: %s = %v, mong 200000", name, k, row[k])
+			}
+		}
+		for _, k := range []string{"cost", "profit", "missingCost"} {
+			if _, ok := row[k]; ok != seeCost {
+				t.Errorf("%s: có khóa %s là %v, mong %v", name, k, ok, seeCost)
+			}
+		}
+		if _, ok := row["returnFee"]; ok {
+			t.Errorf("%s: có returnFee, phí trả hàng đang tạm khóa", name)
+		}
+	}
+}
+
+// Người thiếu catalog.cost.read không nhận khóa cost, profit, missingCost: đọc thẳng, chạy nền, và khi mở lần chạy nền của
+// người có quyền.
+func TestReportsAPI_CostHidden(t *testing.T) {
+	t.Parallel()
+	e := newRevenueEnv(t)
+	get := func(path, email string) map[string]any {
+		t.Helper()
+		return mustOK(t, email+" "+path, e.do(http.MethodGet, path, email, "", ""), http.StatusOK)
+	}
+	checkRevenueBody(t, "đọc thẳng, có quyền", get(revenuePath+"month", "chu@elimaz.test"), true)
+	checkRevenueBody(t, "đọc thẳng, thiếu quyền", get(revenuePath+"day", "khonggia@elimaz.test"), false)
+
+	start := func(email, key string) string {
+		t.Helper()
+		run := mustOK(t, "tạo lần chạy", e.do(http.MethodPost, "/api/v1/reports/sales/runs", email, key,
+			fmt.Sprintf(revenueRun, "json", "")), http.StatusAccepted)
+		id, _ := run["id"].(string)
+		return "/api/v1/reports/sales/runs/" + id
+	}
+	byBoss, byBlind := start("chu@elimaz.test", "dt-1"), start("khonggia@elimaz.test", "dt-2")
+	e.drain()
+	for _, c := range []struct {
+		name, path, email string
+		seeCost           bool
+	}{
+		{"nền, có quyền", byBoss, "chu@elimaz.test", true},
+		{"nền của người có quyền, người mở thiếu quyền", byBoss, "ql@elimaz.test", false},
+		{"nền, thiếu quyền", byBlind, "khonggia@elimaz.test", false},
+	} {
+		result, ok := get(c.path, c.email)["result"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: lần chạy chưa có result", c.name)
+		}
+		checkRevenueBody(t, c.name, result, c.seeCost)
+	}
+}
+
+// Quyền tồn → 403; cách chia lạ, ngày ngược, trường lạ, xuất tệp Excel (chưa có) → 400.
+func TestReportsRevenue_Errors(t *testing.T) {
+	t.Parallel()
+	e := newRevenueEnv(t)
+	expect(t, "không quyền", e.do(http.MethodGet, revenuePath+"day", "kho@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
+	if rec := e.do(http.MethodGet, revenuePath+"staff", "chu@elimaz.test", "", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("chia theo nhân viên: %d %s", rec.Code, rec.Body.String())
+	}
+	expect(t, "ngày ngược", e.do(http.MethodGet, "/api/v1/reports/sales/revenue?from=2026-11-30&to=2026-11-01&groupBy=day",
+		"chu@elimaz.test", "", ""), http.StatusBadRequest, "bad_date")
+	for key, body := range map[string]string{
+		"truong-la": fmt.Sprintf(revenueRun, "json", `,"kind":"revenue"`), "xuat-tep": fmt.Sprintf(revenueRun, "xlsx", ""),
+	} {
+		expect(t, key, e.do(http.MethodPost, "/api/v1/reports/sales/runs", "ql@elimaz.test", key, body),
+			http.StatusBadRequest, "bad_params")
+	}
+}

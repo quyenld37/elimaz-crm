@@ -13,7 +13,7 @@ import (
 // m6Operations là bảng operation của kế hoạch M6, Task 225 (M6-02; hợp đồng viết một lần cho cả mốc): operationId,
 // "METHOD đường", quyền. Dòng gộp của bảng kế hoạch (bốn operation lần chạy của tồn kho, bốn của xuất danh sách khách)
 // tách thành từng operation; Task 578 thêm getSalesDiscountsReport,
-// Tổng quan PR TQ-1 thêm getSalesOverview, PR TQ-3 thêm getInventoryStockTotals, PR BC-4 thêm getOrderStatusMatrix, getOrderSourceFunnel.
+// Tổng quan PR TQ-1 thêm getSalesOverview, PR TQ-3 thêm getInventoryStockTotals, PR BC-4 thêm getOrderStatusMatrix, getOrderSourceFunnel, PR BC-2 thêm getSalesRevenue.
 func m6Operations() [][3]string {
 	return [][3]string{
 		{"getSalesDashboard", "GET /api/v1/reports/sales/dashboard", "report.sales.read"},
@@ -24,6 +24,7 @@ func m6Operations() [][3]string {
 		{"listSalesOrdersDrilldown", "GET /api/v1/reports/sales/orders/drilldown", "report.sales.read"},
 		{"getSalesCarriersReport", "GET /api/v1/reports/sales/carriers", "report.sales.read"},
 		{"getSalesDiscountsReport", "GET /api/v1/reports/sales/discounts", "report.sales.read"},
+		{"getSalesRevenue", "GET /api/v1/reports/sales/revenue", "report.sales.read"},
 		{"getSalesBestSellers", "GET /api/v1/reports/sales/best-sellers", "report.sales.read"},
 		{"getSalesReportFilters", "GET /api/v1/reports/sales/filters", "report.sales.read"},
 		{"getInventoryStock", "GET /api/v1/reports/inventory/stock", "report.inventory.read"},
@@ -50,8 +51,8 @@ func m6Operations() [][3]string {
 func TestM6Contract_Operations(t *testing.T) {
 	t.Parallel()
 	ops := m6Operations()
-	if len(ops) != 25 {
-		t.Fatalf("bảng M6 có 25 operation (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + tổng tồn TQ-3 + hai báo cáo BC-4), bảng test có %d", len(ops))
+	if len(ops) != 26 {
+		t.Fatalf("bảng M6 có 26 operation (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + tổng tồn TQ-3 + hai báo cáo BC-4 + doanh thu BC-2), bảng test có %d", len(ops))
 	}
 	checkContractOps(t, "M6", ops)
 	writes := 0

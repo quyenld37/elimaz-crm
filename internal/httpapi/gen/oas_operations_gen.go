@@ -213,6 +213,7 @@ const (
 	GetSalesReportFiltersOperation          OperationName = "GetSalesReportFilters"
 	GetSalesReportRunOperation              OperationName = "GetSalesReportRun"
 	GetSalesReportRunFileOperation          OperationName = "GetSalesReportRunFile"
+	GetSalesRevenueOperation                OperationName = "GetSalesRevenue"
 	GetShipmentOperation                    OperationName = "GetShipment"
 	GetShipmentCodOperation                 OperationName = "GetShipmentCod"
 	GetShopProfileOperation                 OperationName = "GetShopProfile"

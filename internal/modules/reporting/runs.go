@@ -220,6 +220,8 @@ func checkRunInput(u identity.AuthUser, in CreateRunInput) (Def, Params, error) 
 		return Def{}, nil, fmt.Errorf("định dạng %q: %w", in.Format, ErrBadParams)
 	case in.Format == FormatJSON && (def.Family == FamilyCustomers || def.JSON == nil):
 		return Def{}, nil, fmt.Errorf("báo cáo %s chỉ xuất tệp: %w", def.Key, ErrBadParams)
+	case in.Format == FormatXLSX && def.Rows == nil:
+		return Def{}, nil, fmt.Errorf("báo cáo %s chưa xuất tệp: %w", def.Key, ErrBadParams)
 	}
 	if !identity.Can(u, def.Read, nil) {
 		return Def{}, nil, fmt.Errorf("tạo lần chạy %s: %w", def.Key, ErrForbidden)
@@ -290,11 +292,8 @@ func GetRun(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id uu
 		FinishedAt: r.FinishedAt, ExpiresAt: r.ExpiresAt, RequestedBy: r.RequestedBy, RequestedByName: r.RequestedByName,
 	})
 	if r.Status == RunReady && len(r.Result) > 0 {
-		out.Result = r.Result
-		if Key(r.Report) == KeyDashboard && !identity.Can(u, permCostRead, nil) {
-			if out.Result, err = withoutProfit(r.Result); err != nil {
-				return Run{}, err
-			}
+		if out.Result, err = visibleResult(u, Key(r.Report), r.Result); err != nil {
+			return Run{}, err
 		}
 	}
 	if r.FileID.Valid {
@@ -302,6 +301,22 @@ func GetRun(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id uu
 		out.FileID = &fid
 	}
 	return out, nil
+}
+
+// visibleResult là kết quả đã lưu của báo cáo k mà u được xem: thiếu catalog.cost.read thì bỏ mọi số suy ra được giá vốn, vì
+// người mở lần chạy có thể không phải người tạo.
+func visibleResult(u identity.AuthUser, k Key, raw json.RawMessage) (json.RawMessage, error) {
+	if identity.Can(u, permCostRead, nil) {
+		return raw, nil
+	}
+	switch k {
+	case KeyDashboard:
+		return withoutProfit(raw)
+	case KeyRevenue:
+		return withoutRevenueCost(raw)
+	default:
+		return raw, nil
+	}
 }
 
 // RunCursor là vị trí sau dòng cuối của một trang lần chạy (created_at giảm, rồi id giảm).
