@@ -62,9 +62,10 @@ func (q *Queries) CarrierReturnOfShipment(ctx context.Context, arg CarrierReturn
 
 const getReturnRow = `-- name: GetReturnRow :one
 SELECT r.id, r.code, r.order_id, r.shipment_id, r.kind, r.status, r.reason, r.refund_amount, r.replacement_order_id,
-       r.received_at, r.created_at, r.version
+       r.received_at, r.created_at, r.version, r.return_fee, r.return_order_id, coalesce(ro.code, '')::text AS return_order_code
 FROM ord.returns AS r
 JOIN ord.orders AS o ON o.id = r.order_id
+LEFT JOIN ord.orders AS ro ON ro.id = r.return_order_id AND ro.seller_id = o.seller_id
 WHERE r.id = $1 AND o.seller_id = $2
 `
 
@@ -86,6 +87,9 @@ type GetReturnRowRow struct {
 	ReceivedAt         pgtype.Timestamptz
 	CreatedAt          time.Time
 	Version            int64
+	ReturnFee          int64
+	ReturnOrderID      pgtype.UUID
+	ReturnOrderCode    string
 }
 
 func (q *Queries) GetReturnRow(ctx context.Context, arg GetReturnRowParams) (GetReturnRowRow, error) {
@@ -104,6 +108,9 @@ func (q *Queries) GetReturnRow(ctx context.Context, arg GetReturnRowParams) (Get
 		&i.ReceivedAt,
 		&i.CreatedAt,
 		&i.Version,
+		&i.ReturnFee,
+		&i.ReturnOrderID,
+		&i.ReturnOrderCode,
 	)
 	return i, err
 }
@@ -143,11 +150,11 @@ func (q *Queries) InsertCarrierReturn(ctx context.Context, arg InsertCarrierRetu
 
 const insertReturn = `-- name: InsertReturn :exec
 INSERT INTO ord.returns
-    (id, tenant_id, code, order_id, shipment_id, kind, reason, refund_amount, replacement_order_id, created_by,
-     created_at, updated_at)
+    (id, tenant_id, code, order_id, shipment_id, kind, reason, refund_amount, return_fee, replacement_order_id,
+     return_order_id, created_by, created_at, updated_at)
 VALUES ($1, NULLIF(current_setting('app.tenant_id', true), '')::uuid, $2, $3, $4::uuid,
-        $5, $6, $7, $8::uuid, $9::uuid,
-        $10::timestamptz, $10::timestamptz)
+        $5, $6, $7, $8, $9::uuid,
+        $10::uuid, $11::uuid, $12::timestamptz, $12::timestamptz)
 `
 
 type InsertReturnParams struct {
@@ -158,7 +165,9 @@ type InsertReturnParams struct {
 	Kind               string
 	Reason             string
 	RefundAmount       int64
+	ReturnFee          int64
 	ReplacementOrderID pgtype.UUID
+	ReturnOrderID      pgtype.UUID
 	CreatedBy          pgtype.UUID
 	Now                time.Time
 }
@@ -172,7 +181,9 @@ func (q *Queries) InsertReturn(ctx context.Context, arg InsertReturnParams) erro
 		arg.Kind,
 		arg.Reason,
 		arg.RefundAmount,
+		arg.ReturnFee,
 		arg.ReplacementOrderID,
+		arg.ReturnOrderID,
 		arg.CreatedBy,
 		arg.Now,
 	)
@@ -254,9 +265,10 @@ func (q *Queries) ListReturnItemsOf(ctx context.Context, returnIds []uuid.UUID) 
 
 const listReturnRows = `-- name: ListReturnRows :many
 SELECT r.id, r.code, r.order_id, r.shipment_id, r.kind, r.status, r.reason, r.refund_amount, r.replacement_order_id,
-       r.received_at, r.created_at, r.version
+       r.received_at, r.created_at, r.version, r.return_fee, r.return_order_id, coalesce(ro.code, '')::text AS return_order_code
 FROM ord.returns AS r
 JOIN ord.orders AS o ON o.id = r.order_id
+LEFT JOIN ord.orders AS ro ON ro.id = r.return_order_id AND ro.seller_id = o.seller_id
 WHERE o.seller_id = $1
   AND ($2::text IS NULL OR r.status = $2::text)
   AND ($3::text IS NULL OR r.kind = $3::text)
@@ -288,6 +300,9 @@ type ListReturnRowsRow struct {
 	ReceivedAt         pgtype.Timestamptz
 	CreatedAt          time.Time
 	Version            int64
+	ReturnFee          int64
+	ReturnOrderID      pgtype.UUID
+	ReturnOrderCode    string
 }
 
 // Phiếu của người bán, mới nhất trước (id uuidv7 giảm dần); lọc trạng thái, loại, vận đơn (G11, Task 649: shipment_ids
@@ -321,6 +336,9 @@ func (q *Queries) ListReturnRows(ctx context.Context, arg ListReturnRowsParams) 
 			&i.ReceivedAt,
 			&i.CreatedAt,
 			&i.Version,
+			&i.ReturnFee,
+			&i.ReturnOrderID,
+			&i.ReturnOrderCode,
 		); err != nil {
 			return nil, err
 		}
@@ -383,7 +401,7 @@ func (q *Queries) LockOrderItemsForReturn(ctx context.Context, arg LockOrderItem
 }
 
 const lockReturn = `-- name: LockReturn :one
-SELECT id, code, order_id, shipment_id, kind, status, replacement_order_id, version
+SELECT id, code, order_id, shipment_id, kind, status, replacement_order_id, version, refund_amount
 FROM ord.returns
 WHERE id = $1 AND order_id = $2
 FOR UPDATE
@@ -403,6 +421,7 @@ type LockReturnRow struct {
 	Status             string
 	ReplacementOrderID pgtype.UUID
 	Version            int64
+	RefundAmount       int64
 }
 
 // Khóa phiếu của đơn đã khóa.
@@ -418,6 +437,7 @@ func (q *Queries) LockReturn(ctx context.Context, arg LockReturnParams) (LockRet
 		&i.Status,
 		&i.ReplacementOrderID,
 		&i.Version,
+		&i.RefundAmount,
 	)
 	return i, err
 }
@@ -492,8 +512,61 @@ func (q *Queries) MarkReturnReceived(ctx context.Context, arg MarkReturnReceived
 	return version, err
 }
 
+const returnLinksOfOrders = `-- name: ReturnLinksOfOrders :many
+SELECT r.order_id, o.code AS order_code, ro.id AS return_order_id, ro.code AS return_order_code, r.refund_amount, r.status
+FROM ord.returns AS r
+JOIN ord.orders AS o ON o.id = r.order_id
+JOIN ord.orders AS ro ON ro.id = r.return_order_id AND ro.seller_id = o.seller_id AND ro.order_type = 'customer_return'
+WHERE o.seller_id = $1
+  AND (r.order_id = ANY ($2::uuid[]) OR r.return_order_id = ANY ($2::uuid[]))
+ORDER BY r.id
+`
+
+type ReturnLinksOfOrdersParams struct {
+	SellerID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type ReturnLinksOfOrdersRow struct {
+	OrderID         uuid.UUID
+	OrderCode       string
+	ReturnOrderID   uuid.UUID
+	ReturnOrderCode string
+	RefundAmount    int64
+	Status          string
+}
+
+// Liên kết hai chiều giữa đơn gốc và đơn trả (ADR-52) của các đơn ids của người bán: order_id thuộc ids là đơn gốc (chỉ
+// phiếu chưa hủy); return_order_id thuộc ids là đơn trả, refund_amount là tiền trả khách của phiếu. Cũ trước.
+func (q *Queries) ReturnLinksOfOrders(ctx context.Context, arg ReturnLinksOfOrdersParams) ([]ReturnLinksOfOrdersRow, error) {
+	rows, err := q.db.Query(ctx, returnLinksOfOrders, arg.SellerID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReturnLinksOfOrdersRow{}
+	for rows.Next() {
+		var i ReturnLinksOfOrdersRow
+		if err := rows.Scan(
+			&i.OrderID,
+			&i.OrderCode,
+			&i.ReturnOrderID,
+			&i.ReturnOrderCode,
+			&i.RefundAmount,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const returnOrderRef = `-- name: ReturnOrderRef :one
-SELECT r.order_id, r.replacement_order_id
+SELECT r.order_id, r.replacement_order_id, r.return_order_id
 FROM ord.returns AS r
 JOIN ord.orders AS o ON o.id = r.order_id
 WHERE r.id = $1 AND o.seller_id = $2
@@ -507,13 +580,14 @@ type ReturnOrderRefParams struct {
 type ReturnOrderRefRow struct {
 	OrderID            uuid.UUID
 	ReplacementOrderID pgtype.UUID
+	ReturnOrderID      pgtype.UUID
 }
 
 // Đơn của phiếu (không khóa): bên gọi khóa đơn trước rồi mới khóa phiếu.
 func (q *Queries) ReturnOrderRef(ctx context.Context, arg ReturnOrderRefParams) (ReturnOrderRefRow, error) {
 	row := q.db.QueryRow(ctx, returnOrderRef, arg.ID, arg.SellerID)
 	var i ReturnOrderRefRow
-	err := row.Scan(&i.OrderID, &i.ReplacementOrderID)
+	err := row.Scan(&i.OrderID, &i.ReplacementOrderID, &i.ReturnOrderID)
 	return i, err
 }
 

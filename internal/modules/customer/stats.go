@@ -116,8 +116,8 @@ func lockGroupsOnce(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (lockedGrou
 // RecomputeStats tính lại chỉ số của nhóm chứa customerID (gốc hay hồ sơ con; tính cho gốc **hiện tại**) trong tx của
 // bên gọi, từ ord.orders_v và ord.returns_v của mọi hồ sơ trong nhóm: order_count = đơn không draft, không cancelled;
 // delivered_count = delivered; returned_count = returned (hoàn qua hãng); total_spent = Σ grand_total đơn delivered −
-// Σ refund_amount phiếu customer_return/exchange đã restocked hoặc closed (không âm); last_order_at = created_at lớn
-// nhất của đơn được đếm; first_purchase_at, last_purchase_at = ngày mua đầu, cuối của đơn delivered. Ghi vào gốc, đặt
+// Σ tiền hàng các dòng của phiếu customer_return/exchange đã restocked hoặc closed (không âm); đơn trả hàng (ADR-52)
+// không tính; last_order_at = created_at lớn nhất của đơn được đếm; first_purchase_at, last_purchase_at = ngày mua đầu, cuối của đơn delivered. Ghi vào gốc, đặt
 // hồ sơ con về 0; báo hiệu customer.changed. Khóa cả nhóm (ADR-46 nhóm 5).
 // Không áp quy tắc nhãn (consumer customer_stats áp ngay sau). Không có → ErrNotFound.
 func (w Writer) RecomputeStats(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, now time.Time) error {

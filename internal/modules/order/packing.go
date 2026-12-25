@@ -85,7 +85,7 @@ func (w Writer) pack(ctx context.Context, tx pgx.Tx, q *store.Queries, r store.L
 	a Actor, now time.Time,
 ) (string, error) {
 	switch {
-	case r.Status != StatusConfirmed:
+	case r.Status != StatusConfirmed, r.OrderType == OrderTypeCustomerReturn:
 		return PackingNotAllowed, nil
 	case packingRank(r.PackingStatus) >= packingRank(to):
 		return PackingAlreadyFurther, nil

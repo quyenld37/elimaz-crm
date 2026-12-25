@@ -391,10 +391,10 @@ func (q *Queries) LaunchSellingPages(ctx context.Context, since time.Time) ([]La
 const launchSmoke = `-- name: LaunchSmoke :one
 SELECT
   EXISTS (SELECT 1 FROM ord.orders_v AS o
-          WHERE o.conversation_id IS NOT NULL AND o.confirmed_at >= $1::timestamptz
+          WHERE o.conversation_id IS NOT NULL AND o.order_type <> 'customer_return' AND o.confirmed_at >= $1::timestamptz
             AND o.confirmed_at <= $2::timestamptz) AS chat_order_confirmed,
   EXISTS (SELECT 1 FROM ord.orders_v AS o
-          WHERE o.channel = 'web' AND o.created_at >= $1::timestamptz
+          WHERE o.channel = 'web' AND o.order_type <> 'customer_return' AND o.created_at >= $1::timestamptz
             AND o.created_at <= $2::timestamptz) AS web_order,
   EXISTS (SELECT 1 FROM fulfillment.shipments_v AS s
           WHERE s.label_printed_at >= $1::timestamptz AND s.label_printed_at <= $2::timestamptz) AS label_printed,
@@ -402,7 +402,7 @@ SELECT
           WHERE s.tracking_code IS NOT NULL AND s.status <> 'creating' AND s.created_at >= $1::timestamptz
             AND s.created_at <= $2::timestamptz) AS carrier_shipment,
   EXISTS (SELECT 1 FROM ord.orders_v AS o
-          WHERE o.cancelled_at >= $1::timestamptz AND o.cancelled_at <= $2::timestamptz) AS cancelled_order
+          WHERE o.order_type <> 'customer_return' AND o.cancelled_at >= $1::timestamptz AND o.cancelled_at <= $2::timestamptz) AS cancelled_order
 `
 
 type LaunchSmokeParams struct {

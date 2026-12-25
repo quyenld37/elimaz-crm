@@ -54,6 +54,8 @@ type OrderDetail struct { //nolint:revive // tên theo Interfaces của kế ho�
 	// CancelKind là kiểu hủy nhân viên chọn lúc hủy (CancelKindCustomer, CancelKindOutOfStock; cột cancel_kind, 0801);
 	// "" khi lệnh hủy không kèm kiểu hay đơn hủy trước 0801. Loại hủy hiển thị: orderview.CancelKindOf.
 	CancelKind string
+	// Links: đơn gốc hay các đơn trả hàng liên quan (ADR-52).
+	Links ReturnLinks
 }
 
 // GetDetail trả chi tiết đơn id của người bán sellerID (ADR-29); không có (hay của người bán, tenant khác) →
@@ -64,7 +66,9 @@ func GetDetail(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (OrderDet
 	if err != nil {
 		return OrderDetail{}, err
 	}
-	axes := orderview.Axes{Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus}
+	axes := orderview.Axes{
+		Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus, OrderType: o.OrderType,
+	}
 	d := OrderDetail{Order: o, Label: orderview.Label(axes)}
 	scopeAxes := axes
 	if o.CurrentShipmentID != nil {
@@ -100,6 +104,11 @@ func GetDetail(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (OrderDet
 	if err != nil {
 		return OrderDetail{}, fmt.Errorf("đọc phiếu trả của đơn: %w", err)
 	}
+	back, err := readReturnLinks(ctx, q, sellerID, []uuid.UUID{o.ID})
+	if err != nil {
+		return OrderDetail{}, err
+	}
+	d.Links = back[o.ID]
 	d.Returns = make([]ReturnSummary, 0, len(rets))
 	for _, r := range rets {
 		d.Returns = append(d.Returns, ReturnSummary{ID: r.ID, Code: r.Code, Kind: r.Kind, Status: r.Status})

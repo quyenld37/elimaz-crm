@@ -125,8 +125,9 @@ func cellsSQL(set []dashboardCell, s DataScope, p Period, b *sqlBuilder) (string
 		if c.m == MetricCustomerReturned {
 			a := anchorSQL[anchorCustomerReturn]
 			refund = "coalesce(sum(rf.amount), 0)::bigint"
-			join = "\n\tLEFT JOIN LATERAL (SELECT sum(ev.refund_amount) AS amount FROM " + a.from +
-				" WHERE ev.order_id = os.order_id AND " + a.cond + " AND " + a.at + " >= " + b.Arg(p.Start) +
+			// Tiền hàng của các dòng trả, không phải số trả khách của phiếu (đã trừ phí trả hàng, ADR-52).
+			join = "\n\tLEFT JOIN LATERAL (SELECT sum(rl.refund_amount) AS amount FROM " + a.from +
+				" JOIN ord.return_items_v rl ON rl.return_id = ev.id WHERE ev.order_id = os.order_id AND " + a.cond + " AND " + a.at + " >= " + b.Arg(p.Start) +
 				" AND " + a.at + " < " + b.Arg(p.End) + ") rf ON true"
 		}
 		parts = append(parts, fmt.Sprintf(cellBranch, sel, b.Arg(string(c.m)), b.Arg(UnknownKey), refund, join))

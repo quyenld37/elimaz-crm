@@ -14640,6 +14640,25 @@ components:
       type: object
       required: [id, code, status, customerId, subtotal, shippingFee, grandTotal, codAmount, items, createdAt]
       properties:
+        kind:
+          type: string
+          enum: [customer_return]
+          description: Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+        sourceOrderId:
+          type: string
+          format: uuid
+          description: Đơn gốc của đơn trả hàng
+        sourceOrderCode:
+          type: string
+        collectAmount:
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+          description: Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+        returnOrders:
+          type: array
+          description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+          items:
+            $ref: "#/components/schemas/OrderRef"
         id:
           type: string
           format: uuid
@@ -20170,6 +20189,25 @@ components:
       type: object
       required: [id, code, label, status, customerId, customerName, grandTotal, codAmount, itemCount, createdAt, duplicateSuspect]
       properties:
+        kind:
+          type: string
+          enum: [customer_return]
+          description: Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+        sourceOrderId:
+          type: string
+          format: uuid
+          description: Đơn gốc của đơn trả hàng
+        sourceOrderCode:
+          type: string
+        collectAmount:
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+          description: Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+        returnOrders:
+          type: array
+          description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+          items:
+            $ref: "#/components/schemas/OrderRef"
         id:
           type: string
           format: uuid
@@ -20421,6 +20459,15 @@ components:
           type: integer
           format: int32
           description: Số món thiếu khi kho nhận; chỉ có sau khi nhận
+    OrderRef:
+      type: object
+      required: [id, code]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
     Return:
       type: object
       required: [id, code, orderId, kind, status, refundAmount, items, createdAt, version]
@@ -20448,6 +20495,16 @@ components:
           type: string
         refundAmount:
           $ref: "#/components/schemas/Money"
+        returnFee:
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của từng dòng là tiền hàng
+        returnOrderId:
+          type: string
+          format: uuid
+          description: Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
+        returnOrderCode:
+          type: string
         replacementOrderId:
           type: string
           format: uuid
@@ -20502,6 +20559,14 @@ components:
         reason:
           type: string
           maxLength: 500
+        returnFee:
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là 0
+        refundAmount:
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là tiền hàng trừ phí
         replacement:
           type: object
           additionalProperties: false

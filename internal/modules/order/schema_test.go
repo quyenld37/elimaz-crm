@@ -727,7 +727,7 @@ func TestSchemaViewsAndRules(t *testing.T) {
 		"order_status_history_v": "id, tenant_id, order_id, from_status, to_status, from_pending, to_pending, " +
 			"actor_type, actor_id, reason, occurred_at, recorded_at",
 		"returns_v": "id, tenant_id, code, order_id, shipment_id, kind, status, refund_amount, replacement_order_id, " +
-			"received_at, created_at",
+			"received_at, created_at, return_fee, return_order_id",
 		"return_items_v": "id, tenant_id, return_id, order_item_id, quantity, condition, refund_amount, " +
 			"sellable_qty, damaged_qty, missing_qty",
 		"traffic_sources_v": "id, tenant_id, key, name, channel_account_id, active, position",

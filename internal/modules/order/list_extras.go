@@ -13,26 +13,32 @@ import (
 
 // ListExtra là phần của dòng danh sách đơn mà view công bố không có: địa chỉ giao (có SĐT, địa chỉ: chỉ đưa vào thân
 // trả về, không vào log hay audit) kèm tên tỉnh, xã theo danh mục (rỗng khi không có mã hay mã không còn trong danh
-// mục), và ghi chú gửi hãng.
+// mục), ghi chú gửi hãng, và liên kết đơn gốc, đơn trả hàng.
 type ListExtra struct {
 	ShipAddress            ShipAddress
 	ProvinceName, WardName string
 	CarrierNote            string
+	Links                  ReturnLinks // đơn gốc, đơn trả hàng liên quan (ADR-52)
 }
 
-// ListExtras trả ListExtra của các đơn ids của người bán sellerID, một câu cho cả trang (đơn của người bán, tenant
+// ListExtras trả ListExtra của các đơn ids của người bán sellerID, hai câu cho cả trang (đơn của người bán, tenant
 // khác hay đã xóa: không có trong kết quả). Chạy trong tenancy.WithTenant.
 func ListExtras(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]ListExtra, error) {
 	out := make(map[uuid.UUID]ListExtra, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := store.New(tx).OrderListExtras(ctx, store.OrderListExtrasParams{SellerID: sellerID, Ids: ids})
+	q := store.New(tx)
+	links, err := readReturnLinks(ctx, q, sellerID, ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.OrderListExtras(ctx, store.OrderListExtrasParams{SellerID: sellerID, Ids: ids})
 	if err != nil {
 		return nil, fmt.Errorf("đọc địa chỉ giao của các đơn: %w", err)
 	}
 	for _, r := range rows {
-		x := ListExtra{CarrierNote: r.CarrierNote, ProvinceName: r.ProvinceName, WardName: r.WardName}
+		x := ListExtra{CarrierNote: r.CarrierNote, ProvinceName: r.ProvinceName, WardName: r.WardName, Links: links[r.ID]}
 		if err := json.Unmarshal(r.ShipAddress, &x.ShipAddress); err != nil {
 			return nil, fmt.Errorf("đọc địa chỉ giao của đơn: %w", err)
 		}

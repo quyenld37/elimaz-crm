@@ -23,12 +23,13 @@ SELECT id, seller_id, code, checkout_group_id, customer_id, channel, channel_acc
        discount_approved_at, cancel_reason, cancel_note, cancelled_at, duplicate_suspect, replaced_return_id,
        created_at, updated_at, version
 FROM ord.orders
-WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL
+WHERE seller_id = $1 AND id = $2 AND (deleted_at IS NULL OR $3::boolean)
 `
 
 type GetOrderBaseParams struct {
-	SellerID uuid.UUID
-	ID       uuid.UUID
+	SellerID    uuid.UUID
+	ID          uuid.UUID
+	WithDeleted bool
 }
 
 type GetOrderBaseRow struct {
@@ -80,9 +81,10 @@ type GetOrderBaseRow struct {
 }
 
 // Đọc đơn đủ cột M2 (kế hoạch M2, Task M2-05). Chạy trong tenancy.WithTenant; điều kiện seller_id ở tầng dưới cùng
-// (ADR-29). order.Get (M1) và các hàm đọc của M2 dùng câu này. Đơn đã xóa (deleted_at, 0803) coi như không có.
+// (ADR-29). order.Get (M1) và các hàm đọc của M2 dùng câu này. Đơn đã xóa (deleted_at, 0803) coi như không có,
+// trừ khi with_deleted (kho nhận phiếu trả của đơn gốc đã xóa, ADR-52).
 func (q *Queries) GetOrderBase(ctx context.Context, arg GetOrderBaseParams) (GetOrderBaseRow, error) {
-	row := q.db.QueryRow(ctx, getOrderBase, arg.SellerID, arg.ID)
+	row := q.db.QueryRow(ctx, getOrderBase, arg.SellerID, arg.ID, arg.WithDeleted)
 	var i GetOrderBaseRow
 	err := row.Scan(
 		&i.ID,

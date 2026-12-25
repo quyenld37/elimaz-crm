@@ -154,6 +154,8 @@ func (s *Service) RecordPayment(ctx context.Context, tx pgx.Tx, tenantID uuid.UU
 		return PaymentView{}, err
 	}
 	switch {
+	case snap.OrderType == order.OrderTypeCustomerReturn:
+		return PaymentView{}, fmt.Errorf("%w: đơn trả hàng", ErrPaymentNotAllowed)
 	case snap.CurrentShipmentID != nil:
 		return PaymentView{}, ErrCODLockedByShipment
 	case snap.Status != order.StatusDraft && snap.Status != order.StatusNew && snap.Status != order.StatusConfirmed:

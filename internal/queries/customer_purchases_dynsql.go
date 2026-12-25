@@ -100,7 +100,7 @@ WITH o AS (
               SELECT m.id FROM customer.customers_v AS c
               JOIN customer.customers_v AS m ON m.root_id = c.root_id
               WHERE c.id = $1))
-      AND o.status = 'delivered' AND o.deleted_at IS NULL
+      AND o.status = 'delivered' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
 ),
 lines AS (
     SELECT 'sale' AS type, o.bought_at AS at, i.id AS row_id, o.code, o.id AS order_id, o.code AS order_code,

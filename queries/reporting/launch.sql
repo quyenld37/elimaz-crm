@@ -127,10 +127,10 @@ ORDER BY w.warehouse_id;
 -- Mốc B: năm việc trong khoảng [from_at, to_at].
 SELECT
   EXISTS (SELECT 1 FROM ord.orders_v AS o
-          WHERE o.conversation_id IS NOT NULL AND o.confirmed_at >= @from_at::timestamptz
+          WHERE o.conversation_id IS NOT NULL AND o.order_type <> 'customer_return' AND o.confirmed_at >= @from_at::timestamptz
             AND o.confirmed_at <= @to_at::timestamptz) AS chat_order_confirmed,
   EXISTS (SELECT 1 FROM ord.orders_v AS o
-          WHERE o.channel = 'web' AND o.created_at >= @from_at::timestamptz
+          WHERE o.channel = 'web' AND o.order_type <> 'customer_return' AND o.created_at >= @from_at::timestamptz
             AND o.created_at <= @to_at::timestamptz) AS web_order,
   EXISTS (SELECT 1 FROM fulfillment.shipments_v AS s
           WHERE s.label_printed_at >= @from_at::timestamptz AND s.label_printed_at <= @to_at::timestamptz) AS label_printed,
@@ -138,7 +138,7 @@ SELECT
           WHERE s.tracking_code IS NOT NULL AND s.status <> 'creating' AND s.created_at >= @from_at::timestamptz
             AND s.created_at <= @to_at::timestamptz) AS carrier_shipment,
   EXISTS (SELECT 1 FROM ord.orders_v AS o
-          WHERE o.cancelled_at >= @from_at::timestamptz AND o.cancelled_at <= @to_at::timestamptz) AS cancelled_order;
+          WHERE o.order_type <> 'customer_return' AND o.cancelled_at >= @from_at::timestamptz AND o.cancelled_at <= @to_at::timestamptz) AS cancelled_order;
 
 -- name: LaunchCarrierWebhooks :one
 -- Bước 4: tài khoản hãng api đang bật; số tài khoản chưa có vận đơn tạo, chưa có sự kiện webhook nhận từ since.

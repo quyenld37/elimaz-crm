@@ -9,7 +9,7 @@ SELECT o.id, o.seller_id, o.created_at, o.version
 FROM ord.orders_v AS o
 LEFT JOIN fulfillment.auto_dispatch_orders AS a ON a.order_id = o.id
 WHERE o.channel = ANY (@channels::text[])
-  AND o.status IN ('new', 'confirmed') AND o.deleted_at IS NULL
+  AND o.status IN ('new', 'confirmed') AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
   AND o.current_shipment_id IS NULL
   AND o.created_at <= @held_before::timestamptz
   AND o.created_at >= @since::timestamptz
