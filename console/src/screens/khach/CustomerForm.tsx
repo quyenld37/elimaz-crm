@@ -27,6 +27,7 @@ import {
   cleanPhone,
   displayPhone,
   isConflict,
+  useLeaveBlock,
   useLeaveGuard,
   useReport,
   type FormReport,
@@ -62,6 +63,7 @@ interface Props {
 
 export function CustomerForm({ id, onClose, onOpen }: Props & { id: string | undefined }) {
   const leave = useLeaveGuard("Khách");
+  useLeaveBlock(leave);
   /** Form đang ghi: chưa cho đóng. */
   const busy = useRef(false);
   const close = () => {
