@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage, MessagePage } from "../../../api";
-import { mergeLatest, placeMessages, prependOlder, statusView } from "./conversationRules";
+import { mergeLatest, placeMessages, prependOlder, statusView, unseenOutgoing } from "./conversationRules";
+import type { Outgoing } from "./drafts";
 
 const m = (n: number, over: Partial<ChatMessage> = {}): ChatMessage => ({
   id: `m${String(n).padStart(3, "0")}`,
@@ -70,4 +71,26 @@ it("kênh từ chối ảnh: báo thử ảnh khác, không cho gửi lại; tin
     text: "Facebook không nhận video này, thử video khác",
   });
   expect(statusView(m(1, no))).toMatchObject({ text: "Facebook từ chối tin này" });
+});
+
+describe("unseenOutgoing", () => {
+  const o = (more: Partial<Outgoing> = {}): Outgoing => ({
+    key: "k",
+    conversationId: "c",
+    box: "reply",
+    text: "Dạ còn ạ",
+    at: Date.parse("2026-12-25T03:00:00Z"),
+    phase: "sending",
+    ...more,
+  });
+  const own = (more: Partial<ChatMessage> = {}) => m(1, { direction: "out", body: "Dạ còn ạ", ...more });
+  it("máy chủ đã có tin mà chưa trả lời: chỉ vẽ bản của máy chủ", () => {
+    for (const sendStatus of ["queued", "sent"] as const)
+      expect(unseenOutgoing([o()], [own({ sendStatus })])).toEqual([]);
+  });
+  it("tin cùng chữ gửi từ trước, tin của khách, tin chưa rõ hay hỏng: vẫn vẽ", () => {
+    expect(unseenOutgoing([o()], [own({ sentAt: "2026-12-25T02:59:00Z" })])).toHaveLength(1);
+    expect(unseenOutgoing([o()], [own({ direction: "in" })])).toHaveLength(1);
+    expect(unseenOutgoing([o({ phase: "unknown" }), o({ phase: "failed" })], [own()])).toHaveLength(2);
+  });
 });

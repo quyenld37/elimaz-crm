@@ -26,7 +26,7 @@ import { channelName } from "../inboxRules";
 import { platformOf } from "../platform";
 import { CommentThread } from "./CommentThread";
 import { Composer } from "./Composer";
-import { canOnPage, lastInbound, placeMessages, prependOlder } from "./conversationRules";
+import { canOnPage, lastInbound, placeMessages, prependOlder, unseenOutgoing } from "./conversationRules";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
 import { MESSAGE_PAGE, detailKey, detailQuery, idem, latestMessagesQuery, messagesKey } from "./messageWrites";
 import { useOutbox } from "./Outbox";
@@ -108,7 +108,7 @@ function Messages({
   canReply: boolean;
 }) {
   const id = detail.conversation.id;
-  const outgoing = useOutbox(id);
+  const outgoing = unseenOutgoing(useOutbox(id), page.items);
   const now = useNow();
   const placed = useMemo(() => placeMessages(page.items, now), [page.items, now]);
   useMarkRead(detail, lastInbound(page.items)?.id);

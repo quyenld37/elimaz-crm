@@ -2,6 +2,7 @@
 // tin, dải ngày và nhóm tin. Ô soạn khóa hay mở: composerRules.ts. Không gọi API, không đụng DOM.
 import type { ChatMessage, Grant, MessagePage, SendDenyReason } from "../../../api";
 import { VN_TIME_ZONE } from "../../../app/time";
+import type { Outgoing } from "./drafts";
 
 /** Có quyền perm ở phạm vi cả shop hoặc đúng Page pageId (máy chủ vẫn kiểm; thiếu → 404/403). */
 export function canOnPage(grants: readonly Grant[], perm: string, pageId: string): boolean {
@@ -239,4 +240,20 @@ export function placeMessages(items: readonly ChatMessage[], nowMs: number): Pla
     out.push({ m, day, cont: day === null && same(prev), last: !same(next) || failed });
   });
   return out;
+}
+
+/** Giờ máy nhân viên và giờ máy chủ lệch nhau chừng này vẫn nhận ra cùng một tin. */
+const CLOCK_SLACK_MS = 5_000;
+
+/**
+ * Tin đang chờ còn phải vẽ. Máy chủ ghi tin rồi báo realtime trước khi trả lời lệnh gửi (mạng chậm thì cách vài giây):
+ * tin đó đã nằm trong danh sách, vẽ thêm bản đang chờ thì nhân viên tưởng gửi hai lần.
+ */
+export function unseenOutgoing(outgoing: readonly Outgoing[], items: readonly ChatMessage[]): readonly Outgoing[] {
+  return outgoing.filter(
+    (o) =>
+      o.phase !== "sending" ||
+      o.media !== undefined ||
+      !items.some((m) => m.direction === "out" && m.body === o.text && Date.parse(m.sentAt) >= o.at - CLOCK_SLACK_MS),
+  );
 }
