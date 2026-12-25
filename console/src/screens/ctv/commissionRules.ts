@@ -172,7 +172,10 @@ export function explain(d: CommissionDetail, now: number): Step[] {
     source(d.attribution),
     {
       title: "Tỷ lệ áp dụng",
-      facts: [{ label: "Tỷ lệ", text: rateText(c.rateBp) }],
+      facts: [
+        ...(d.ruleName === undefined ? [] : [{ label: "Quy tắc", text: d.ruleName }]),
+        { label: "Tỷ lệ", text: rateText(c.rateBp) },
+      ],
       note:
         c.rateBp === undefined ? "Lúc đặt đơn không có quy tắc nào khớp." : "Lấy theo quy tắc hiệu lực lúc đặt đơn.",
     },

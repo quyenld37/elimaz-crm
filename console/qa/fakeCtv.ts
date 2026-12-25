@@ -17,7 +17,7 @@ import type {
   WebAffiliateLink,
 } from "../src/api/index.ts";
 import { caiDatGia } from "./fakeCtvCaiDat.ts";
-import { seedCtvOrder } from "./fakeDon.ts";
+import { deliverCtvOrder, seedCtvOrder } from "./fakeDon.ts";
 import { kyChi, type PastPayout } from "./fakeKyChi.ts";
 
 const DAY = 86_400_000;
@@ -118,6 +118,14 @@ const ATTRIBUTIONS: Attr[] = [];
 const PAST: PastPayout[] = [];
 /** Bút toán thuộc hoa hồng nào. */
 const ENTRY_OF = new Map<string, string>();
+/** Tên quy tắc đã áp cho hoa hồng nào. */
+const RULE_OF = new Map<string, string>();
+
+/** Quy tắc áp lúc đặt đơn, khớp các quy tắc đang dùng của fakeCtvCaiDat: sản phẩm trước nhóm trước mặc định. */
+function ruleFor(productName: string, tier: AffiliateTier): { name: string; rateBp: number } {
+  if (/^sơ mi/iu.test(productName)) return { name: "Áo sơ mi", rateBp: 800 };
+  return tier === "koc" ? { name: "KOC", rateBp: 1500 } : { name: "Mặc định 10%", rateBp: 1000 };
+}
 
 const ITEMS = [
   ["Sơ mi dài tay linen nữ - Xanh - S", "EA27.044-XANH-S"],
@@ -163,6 +171,7 @@ function entry(
   delta: Money,
   commissionId?: string,
   reason = "",
+  by = "Thu Hà",
 ) {
   const id = `${r.affiliate.id}-${String(r.ledger.length)}`;
   if (commissionId !== undefined) ENTRY_OF.set(id, commissionId);
@@ -171,7 +180,7 @@ function entry(
     kind,
     reason,
     actorType: kind === "payout" ? "staff" : "system",
-    ...(kind === "payout" ? { actorName: "Thu Hà" } : {}),
+    ...(kind === "payout" ? { actorName: by } : {}),
     createdAt: at,
     ...(commissionId === undefined ? {} : { commissionId }),
     orderCode,
@@ -224,7 +233,8 @@ function addOrder(r: FakeCtvRow, spec: OrderSpec): Commission[] {
     ...(spec.note === undefined ? {} : { reviewNote: spec.note }),
   });
   return lines.map((l, k) => {
-    const amount = l.noRule === true ? undefined : Math.round(l.eligible / 10);
+    const rule = l.noRule === true ? undefined : ruleFor(l.productName, a.tier);
+    const amount = rule === undefined ? undefined : Math.round((l.eligible * rule.rateBp) / 10_000);
     const c: Commission = {
       id: idOf(10_000 + n * 10 + k),
       orderId,
@@ -237,7 +247,7 @@ function addOrder(r: FakeCtvRow, spec: OrderSpec): Commission[] {
       productName: l.productName,
       quantity: l.qty,
       eligibleAmount: l.eligible,
-      ...(amount === undefined ? {} : { rateBp: 1000, amount }),
+      ...(rule === undefined || amount === undefined ? {} : { rateBp: rule.rateBp, amount }),
       reversedAmount: 0,
       returnedQty: 0,
       status: "estimated",
@@ -246,30 +256,56 @@ function addOrder(r: FakeCtvRow, spec: OrderSpec): Commission[] {
       createdAt,
     };
     COMMISSIONS.push(c);
+    if (rule !== undefined) RULE_OF.set(c.id, rule.name);
     if (review === "rejected") {
       c.status = "cancelled";
       c.cancelReason = "attribution_rejected";
       return c;
     }
-    if (days === undefined || amount === undefined) return c;
-    c.status = "pending";
-    c.deliveredAt = ago(days);
-    c.approveAfter = ago(days - WAIT);
-    entry(r, "accrual", ago(days), spec.code, { pending: amount }, c.id);
-    const back = l.returned ?? 0;
-    if (back > 0) {
-      c.returnedQty = back;
-      c.reversedAmount = Math.round((amount * back) / l.qty);
-      entry(r, "reversal", ago(days - 1), spec.code, { pending: -c.reversedAmount }, c.id);
-    }
-    if (days > WAIT && review === "ok" && spec.returnOpen !== true) {
-      c.status = "approved";
-      c.approvedAt = c.approveAfter;
-      const net = amount - c.reversedAmount;
-      entry(r, "approve", c.approveAfter, spec.code, { pending: -net, approved: net }, c.id);
-    }
+    if (days === undefined) return c;
+    deliver(r, c, days);
+    if (l.returned !== undefined) takeBack(r, c, l.returned, ago(days - 1));
+    if (days > WAIT && review === "ok" && spec.returnOpen !== true) approveLine(r, c);
     return c;
   });
+}
+
+// Vòng đời một hoa hồng, như calc.Advance và State.Approve của máy chủ.
+
+const netOf = (c: Commission) => (c.amount ?? 0) - c.reversedAmount;
+
+/** Đơn giao xong cách đây `days` ngày: Dự kiến → Chờ duyệt. */
+function deliver(r: FakeCtvRow, c: Commission, days: number) {
+  if (c.amount === undefined || c.status !== "estimated") return;
+  c.status = "pending";
+  c.deliveredAt = ago(days);
+  c.approveAfter = ago(days - WAIT);
+  entry(r, "accrual", c.deliveredAt, c.orderCode, { pending: c.amount }, c.id);
+}
+
+/** Hết thời gian chờ: Chờ duyệt → Được duyệt, ghi vào đúng ngày hết hạn. */
+function approveLine(r: FakeCtvRow, c: Commission) {
+  if (c.status !== "pending" || c.approveAfter === undefined) return;
+  c.status = "approved";
+  c.approvedAt = c.approveAfter;
+  entry(r, "approve", c.approvedAt, c.orderCode, { pending: -netOf(c), approved: netOf(c) }, c.id);
+}
+
+/** Khách trả tổng cộng `returned` chiếc; đã chi rồi thì thu hồi. */
+function takeBack(r: FakeCtvRow, c: Commission, returned: number, at: string, reason = "") {
+  if (c.amount === undefined || c.status === "estimated" || c.status === "cancelled") return;
+  const target = Math.round((c.amount * returned) / c.quantity);
+  const amount = target - c.reversedAmount;
+  c.returnedQty = returned;
+  c.reversedAmount = target;
+  if (c.status === "pending") entry(r, "reversal", at, c.orderCode, { pending: -amount }, c.id, reason);
+  else entry(r, c.status === "paid" ? "clawback" : "reversal", at, c.orderCode, { approved: -amount }, c.id, reason);
+  if (returned === c.quantity && c.status !== "paid") {
+    c.status = "cancelled";
+    c.cancelReason = "fully_returned";
+    delete c.approveAfter;
+    delete c.approvedAt;
+  }
 }
 
 /** Kỳ chi đã qua: gom hoa hồng được duyệt từ lâu, đủ ngưỡng thì đã trả. */
@@ -309,19 +345,8 @@ function history(r: FakeCtvRow, i: number, joinedDays: number) {
   );
   payOut(r, made.flat());
   const first = made[0]?.[0];
-  if (i === NEGATIVE && first?.amount !== undefined) {
-    first.returnedQty = first.quantity;
-    first.reversedAmount = first.amount;
-    entry(
-      r,
-      "clawback",
-      ago(2),
-      first.orderCode,
-      { approved: -first.amount },
-      first.id,
-      "Khách trả hàng sau khi đã chi",
-    );
-  }
+  if (i === NEGATIVE && first !== undefined)
+    takeBack(r, first, first.quantity, ago(2), "Khách trả hàng sau khi đã chi");
   const recent = orders.filter((o) => o.daysAgo <= 30);
   r.ordersRecent = recent.length;
   r.deliveredRecent = recent.reduce((n, o) => n + o.eligible, 0);
@@ -712,9 +737,11 @@ function commissionDetail(c: Commission): Answer {
   const row = CTV_ROWS.find((r) => r.affiliate.id === c.affiliateId);
   const attribution = ATTRIBUTIONS.find((a) => a.orderId === c.orderId);
   if (row === undefined || attribution === undefined) return fail(404, "not_found");
+  const ruleName = RULE_OF.get(c.id);
   return {
     status: 200,
     body: {
+      ...(ruleName === undefined ? {} : { ruleName }),
       commission: c,
       attribution: attributionView(attribution),
       ledger: row.ledger.filter((e) => ENTRY_OF.get(e.id) === c.id).reverse(),
@@ -1034,8 +1061,8 @@ const KY_CHI = kyChi({
   entryOf: ENTRY_OF,
   past: PAST,
   settings: ctvSettings,
-  addEntry: (r, kind, at, delta, reason) => {
-    entry(r, kind, at, "", delta, undefined, reason);
+  addEntry: (r, kind, at, delta, reason, by) => {
+    entry(r, kind, at, "", delta, undefined, reason, by);
   },
 });
 
@@ -1047,6 +1074,54 @@ const ACTIONS: Readonly<Record<string, (r: FakeCtvRow, body: Record<string, unkn
   adjustments: adjust,
   "erase-personal-data": erase,
 };
+
+/**
+ * Dựng sẵn bước mà CRM không làm được trong bản giả (plan việc 8): POST /api/v1/gia/ctv {"viec": …}
+ *   dang-ky {fullName, phone}: đăng ký trên website, đã chấp nhận điều khoản
+ *   don {ctv: mã CTV, code, daysAgo, lines: [{eligible, qty}], reason?: self_purchase | same_address}: đơn web
+ *   giao {code, daysAgo} · duyet {code}: hết 14 ngày · hoan {code, line, returned}: khách trả tổng cộng mấy chiếc
+ */
+function stage(body: Record<string, unknown>): Answer {
+  if (body.viec === "dang-ky") {
+    const made = create(body);
+    const row = CTV_ROWS[0];
+    if (made.status !== 201 || row === undefined) return made;
+    row.affiliate = { ...row.affiliate, appliedVia: "web", termsAccepted: true };
+    return { status: 201, body: row.affiliate };
+  }
+  const code = text(body.code);
+  const daysAgo = Number(body.daysAgo);
+  if (body.viec === "don") {
+    const row = CTV_ROWS.find((r) => r.affiliate.code === body.ctv);
+    if (row === undefined) return fail(404, "not_found");
+    const reason = text(body.reason);
+    addOrder(row, {
+      code,
+      placed: daysAgo,
+      source: "code",
+      lines: body.lines as LineSpec[],
+      ...(reason === "" ? {} : { reason, review: reason === "self_purchase" ? "rejected" : "held" }),
+    });
+    row.ordersRecent += daysAgo <= 30 ? 1 : 0;
+    return { status: 201, body: COMMISSIONS.filter((c) => c.orderCode === code) };
+  }
+  const mine = COMMISSIONS.filter((c) => c.orderCode === code);
+  const row = CTV_ROWS.find((r) => r.affiliate.id === mine[0]?.affiliateId);
+  if (row === undefined) return fail(404, "not_found");
+  if (body.viec === "giao") {
+    for (const c of mine) deliver(row, c, daysAgo);
+    for (const a of ATTRIBUTIONS.filter((x) => x.orderCode === code)) {
+      a.orderStatus = "delivered";
+      deliverCtvOrder(a.orderId);
+    }
+  } else if (body.viec === "duyet") for (const c of mine) approveLine(row, c);
+  else if (body.viec === "hoan") {
+    const c = mine[Number(body.line)];
+    if (c !== undefined) takeBack(row, c, Number(body.returned), new Date().toISOString(), "Khách trả hàng");
+  } else return fail(422, "invalid_input");
+  row.ledger.sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+  return { status: 200, body: mine };
+}
 
 /** Câu trả lời đã ghi của từng khóa chống trùng: gửi lại cùng khóa thì không làm lần nữa. Lời từ chối không lưu. */
 const SEEN = new Map<string, Answer>();
@@ -1072,6 +1147,7 @@ export function ctvGia(
   const can = (permission: string) => !off.includes(`bo-${permission}`);
   const manage = can("affiliate.manage");
   const path = url.pathname.replace(/^\/api\/v1/u, "");
+  if (path === "/gia/ctv") return stage(body);
   const cd = CAI_DAT.handle(method, path, url.searchParams, body, off, (work) => once(idem, work));
   if (cd !== undefined) return cd;
   const own = money(method, path, new URLSearchParams(url.searchParams), body, off, idem);

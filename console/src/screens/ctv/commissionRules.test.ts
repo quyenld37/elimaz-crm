@@ -82,6 +82,15 @@ describe("explain", () => {
     ]);
   });
 
+  it("nêu tên quy tắc đã áp; máy chủ không trả tên thì không đoán", () => {
+    const named = explain({ ...detail(), ruleName: "Mặc định 10%" }, NOW);
+    expect(facts(named, "Tỷ lệ áp dụng")).toEqual([
+      { label: "Quy tắc", text: "Mặc định 10%" },
+      { label: "Tỷ lệ", text: "10%" },
+    ]);
+    expect(fact(explain(detail(), NOW), "Tỷ lệ áp dụng", "Quy tắc")).toBeUndefined();
+  });
+
   it("máy chủ làm tròn khác phép nhân thì vẫn hiện số của máy chủ", () => {
     const s = explain(detail({ amount: 40_901, rateBp: 1000 }), NOW);
     expect(fact(s, "Phép tính", "Hoa hồng")?.money).toBe(40_901);

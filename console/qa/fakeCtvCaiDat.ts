@@ -120,7 +120,14 @@ export function caiDatGia(deps: Deps) {
         validTo: ago(20),
       }),
       rule(5, { name: "Mặc định 10%", ruleKey: key, ruleVersion: 2 }),
-      rule(4, { name: "Đối tác chiến lược", scope: "tier", tier: "strategic", rateBp: 1800, status: "retired" }),
+      rule(4, {
+        name: "Đối tác chiến lược",
+        scope: "tier",
+        tier: "strategic",
+        rateBp: 1800,
+        status: "retired",
+        validTo: ago(88),
+      }),
       rule(3, { name: "Mặc định 5%", ruleKey: key, rateBp: 500, validFrom: ago(200), validTo: ago(90) }),
     ];
   };
@@ -283,6 +290,9 @@ export function caiDatGia(deps: Deps) {
     const variant = variants().find((v) => v.variantId === q.get("variantId"));
     if (ctv === undefined || variant === undefined) return fail(404, "not_found");
     const at = Date.parse(q.get("at") ?? new Date().toISOString());
+    // Danh mục "Áo sơ mi": tìm biến thể không trả danh mục, nhận theo tên như ruleFor của fakeCtv.
+    const inCategory = (r: CommissionRule) =>
+      r.categoryId === undefined || (r.categoryId === CATEGORIES[1]?.id && /^sơ mi/iu.test(variant.productName));
     const rank = (r: CommissionRule) =>
       ({ affiliate: 30, product: 20, tier: 10, default: 0 })[r.scope] +
       (r.productId === undefined ? 0 : 4) +
@@ -294,7 +304,7 @@ export function caiDatGia(deps: Deps) {
           activeRule(r, at) &&
           (r.affiliateId === undefined || r.affiliateId === ctv.affiliate.id) &&
           (r.productId === undefined || r.productId === variant.productId) &&
-          r.categoryId === undefined &&
+          inCategory(r) &&
           (r.tier === undefined || r.tier === ctv.affiliate.tier),
       )
       .sort((a, b) => rank(b) - rank(a) || (b.validFrom ?? "").localeCompare(a.validFrom ?? ""))[0];

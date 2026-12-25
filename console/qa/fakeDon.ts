@@ -491,6 +491,14 @@ export function seedCtvOrder(
   return { orderId, itemIds: items.map((x) => String((x as Obj).id)) };
 }
 
+/** Hãng báo đã giao. */
+export function deliverCtvOrder(orderId: string) {
+  const row = CTV_ORDERS.find((r) => r.order.id === orderId);
+  if (row === undefined) return;
+  row.label = "delivered";
+  Object.assign(row.order, { label: "delivered", status: statusOf("delivered") });
+}
+
 const START = Date.now();
 const ROWS = Array.from({ length: TOTAL }, (_, i) => buildRow(i, START));
 

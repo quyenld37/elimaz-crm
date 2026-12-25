@@ -13,7 +13,7 @@ import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
 
 /** Người đang dùng dev:gia (userId của /api/v1/me trong fakeApi) và người lập các kỳ có sẵn. */
 export const ME = "0195f3b2-0000-7000-8000-000000000001";
-const OTHER = "0195f3b2-0000-7000-8000-000000000002";
+export const OTHER = "0195f3b2-0000-7000-8000-000000000002";
 const NAME: Readonly<Record<string, string>> = { [ME]: "Quyên", [OTHER]: "Thu Hà" };
 
 type Item = Pick<LedgerEntry, "id"> & { amount: number };
@@ -52,6 +52,7 @@ interface Deps {
     at: string,
     delta: Partial<LedgerEntry>,
     reason?: string,
+    by?: string,
   ) => void;
 }
 
@@ -265,7 +266,7 @@ export function kyChi(deps: Deps) {
   const trialClosed = () => runs.some((r) => r.run.kind === "trial" && r.run.status === "closed");
   const now = () => new Date().toISOString();
 
-  function create(body: Record<string, unknown>, s: AffiliateSettings): Answer {
+  function create(body: Record<string, unknown>, s: AffiliateSettings, me: string): Answer {
     const period = text(body.period);
     const kind = body.kind;
     if (kind !== "trial" && kind !== "real") return fail(422, "invalid_input");
@@ -275,7 +276,7 @@ export function kyChi(deps: Deps) {
     if (kind === "real" && !trialClosed()) return fail(422, "trial_required");
     if (runs.some((r) => r.run.period === period && r.run.kind === kind && r.run.status !== "cancelled"))
       return fail(409, "run_exists");
-    const r: FakeRun = { run: newRun(period, kind, ME, s, now()), payouts: [] };
+    const r: FakeRun = { run: newRun(period, kind, me, s, now()), payouts: [] };
     r.payouts = build(r.run);
     runs.push(r);
     return { status: 201, body: detail(r) };
@@ -295,7 +296,13 @@ export function kyChi(deps: Deps) {
     );
   const profileError = () => fail(409, "profile_unverified");
 
-  function change(r: FakeRun, act: string, body: Record<string, unknown>, s: AffiliateSettings): Answer | undefined {
+  function change(
+    r: FakeRun,
+    act: string,
+    body: Record<string, unknown>,
+    s: AffiliateSettings,
+    me: string,
+  ): Answer | undefined {
     const { run } = r;
     if (act === "complete-trial") {
       const note = text(body.note);
@@ -310,7 +317,7 @@ export function kyChi(deps: Deps) {
         if (run.status !== "draft") return fail(422, "invalid_transition");
         if (s.payoutsLocked === true) return fail(422, "payouts_locked");
         r.payouts = [];
-        r.run = { ...run, threshold: s.payoutThreshold, tax: { ...s.tax }, preparedBy: ME, preparedAt: now() };
+        r.run = { ...run, threshold: s.payoutThreshold, tax: { ...s.tax }, preparedBy: me, preparedAt: now() };
         r.payouts = build(r.run);
         return saved(r, {});
       case "cancel":
@@ -321,7 +328,7 @@ export function kyChi(deps: Deps) {
         return saved(r, { status: "cancelled", closedAt: now() });
       case "approve": {
         if (run.status !== "draft" || run.kind !== "real") return fail(422, "invalid_transition");
-        if (s.twoPersonPayout && run.preparedBy === ME) return fail(403, "self_approval");
+        if (s.twoPersonPayout && run.preparedBy === me) return fail(403, "self_approval");
         if (run.tax.confirmedAt === undefined) return fail(422, "tax_unconfirmed");
         if (s.payoutsLocked === true) return fail(422, "payouts_locked");
         if (unverified(r)) return profileError();
@@ -337,14 +344,14 @@ export function kyChi(deps: Deps) {
         r.payouts = r.payouts.map((p) =>
           p.status === "draft" ? { ...p, status: "approved", version: p.version + 1 } : p,
         );
-        return saved(r, { status: "approved", approvedBy: ME, approvedAt: now() });
+        return saved(r, { status: "approved", approvedBy: me, approvedAt: now() });
       }
       default:
         return undefined;
     }
   }
 
-  function settle(id: string, act: string, body: Record<string, unknown>): Answer {
+  function settle(id: string, act: string, body: Record<string, unknown>, me: string): Answer {
     const reference = text(body.bankReference);
     const reason = text(body.reason);
     if (act === "paid" && (reference === "" || Buffer.byteLength(reference) > 64)) return fail(422, "invalid_input");
@@ -371,7 +378,14 @@ export function kyChi(deps: Deps) {
         c.paidAt = paidAt;
       }
       if (row !== undefined)
-        deps.addEntry(row, "payout", now(), { approved: -p.gross, paid: p.net, taxWithheld: p.taxWithheld });
+        deps.addEntry(
+          row,
+          "payout",
+          now(),
+          { approved: -p.gross, paid: p.net, taxWithheld: p.taxWithheld },
+          "",
+          NAME[me],
+        );
     }
     if (!r.payouts.some((x) => x.status === "approved" || x.status === "draft"))
       saved(r, { status: "closed", closedAt: now() });
@@ -448,7 +462,7 @@ export function kyChi(deps: Deps) {
 
   /**
    * ?thu= trên màn: rong, loi-ky, cam, cham, lech (sổ khóa), chua-thue, hoan (có hàng hoàn sau khi lập), ho-so (hồ sơ
-   * nhận tiền vừa đổi), 0-khoan, 1-khoan, 40-khoan, bo-<quyền>.
+   * nhận tiền vừa đổi), la-thu-ha (đăng nhập là Thu Hà), 0-khoan, 1-khoan, 40-khoan, bo-<quyền>.
    */
   function handle(
     method: string,
@@ -462,9 +476,10 @@ export function kyChi(deps: Deps) {
     const [, kind, id, act] = m;
     const can = (p: string) => !thu.includes(`bo-${p}`);
     const s = deps.settings(thu);
+    const me = thu.includes("la-thu-ha") ? OTHER : ME;
     if (kind === "payouts") {
       if (method !== "POST" || id === undefined || (act !== "paid" && act !== "failed")) return undefined;
-      return can("affiliate.payout.approve") ? once(() => settle(id, act, body)) : fail(403, "forbidden");
+      return can("affiliate.payout.approve") ? once(() => settle(id, act, body, me)) : fail(403, "forbidden");
     }
     if (method === "GET") {
       if (thu.includes("cham")) return { status: 200, body: null, hang: true };
@@ -473,7 +488,7 @@ export function kyChi(deps: Deps) {
     }
     if (id === undefined) {
       if (method === "POST")
-        return can("affiliate.payout.prepare") ? once(() => create(body, s)) : fail(403, "forbidden");
+        return can("affiliate.payout.prepare") ? once(() => create(body, s, me)) : fail(403, "forbidden");
       const items = thu.includes("rong")
         ? []
         : runs.map(listItem).sort((a, b) => b.period.localeCompare(a.period) || b.id.localeCompare(a.id));
@@ -515,7 +530,7 @@ export function kyChi(deps: Deps) {
       act === "approve" || act === "complete-trial" ? "affiliate.payout.approve" : "affiliate.payout.prepare";
     if (!can(need)) return fail(403, "forbidden");
     if (act === "approve") mishap(thu, r);
-    return once(() => change(r, act, body, s) ?? fail(404, "not_found"));
+    return once(() => change(r, act, body, s, me) ?? fail(404, "not_found"));
   }
 
   /** Khoản chi (kỳ thật, chưa nhả) có dòng sổ của hoa hồng này. */

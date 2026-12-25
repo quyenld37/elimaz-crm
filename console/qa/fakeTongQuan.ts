@@ -8,6 +8,7 @@
 //   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.revenue.read, bo-report.best_sellers.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
 import { donGia, shipOrders } from "./fakeDon.ts";
+import { OTHER } from "./fakeKyChi.ts";
 
 interface Trio {
   revenue: number;
@@ -196,7 +197,9 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
     // Quyền xem giá nhập không nằm trong x-permission của đường nào: cấp thêm ở đây.
     const extra = [{ permission: "catalog.cost.read", scope: { type: "all", id: "" } }];
     const grants = [...body.grants, ...extra].filter((g) => !cases.has(`bo-${g.permission}`));
-    return { ...me, body: { ...body, grants } };
+    // Đăng nhập là người thứ hai, để thử việc cần hai người (kỳ chi CTV).
+    const second = cases.has("la-thu-ha") ? { userId: OTHER } : {};
+    return { ...me, body: { ...body, ...second, grants } };
   }
   if (path === "/inventory/warehouses") {
     // Màn khác vẫn dùng kho của API giả chung.
