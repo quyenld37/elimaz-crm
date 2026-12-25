@@ -1,7 +1,6 @@
 // Màn Đơn hàng và vận chuyển (docs/plan/cai-dat.md, việc 3). Khối nào thiếu quyền thì ẩn hẳn; khối chưa làm hiện đủ tên
 // mục như Nhanh, có ổ khóa.
-import { Lock } from "lucide-react";
-import { LoadingLines, PageHeader, Section, TEXT_LATER, usePerms } from "../../shared/khung";
+import { LoadingLines, LockedSection, PageHeader, usePerms } from "../../shared/khung";
 import { CarrierAccounts } from "./CarrierAccounts";
 import { FeeRules } from "./FeeRuleList";
 
@@ -55,28 +54,9 @@ export function ShippingSettings() {
       <PageHeader title="Đơn hàng và vận chuyển" />
       {can("fulfillment.carrier_accounts.read") && <CarrierAccounts />}
       {shipping && <FeeRules />}
-      {order && <Locked title="Cài đặt đơn hàng" items={ORDER_ITEMS} />}
-      {shipping && <Locked title="Cài đặt vận chuyển" items={SHIPPING_ITEMS} />}
-      {order && <Locked title="Khác" items={OTHER_ITEMS} />}
+      {order && <LockedSection title="Cài đặt đơn hàng" items={ORDER_ITEMS} />}
+      {shipping && <LockedSection title="Cài đặt vận chuyển" items={SHIPPING_ITEMS} />}
+      {order && <LockedSection title="Khác" items={OTHER_ITEMS} />}
     </div>
-  );
-}
-
-function Locked({ title, items }: { title: string; items: readonly string[] }) {
-  return (
-    <Section title={title} aside={<span className="text-xs text-muted-foreground">{TEXT_LATER}</span>}>
-      <ul className="grid gap-x-6 md:grid-cols-2 xl:grid-cols-3">
-        {items.map((t) => (
-          <li
-            key={t}
-            aria-disabled="true"
-            className="flex min-h-9 items-center justify-between gap-3 py-1.5 text-muted-foreground"
-          >
-            {t}
-            <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }

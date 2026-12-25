@@ -1,17 +1,11 @@
 // In đơn (plan việc 6): chọn kiểu, xem trước đúng bản sẽ in, bấm In mở hộp in của trình duyệt. In xong, đơn Đã xác nhận
 // mà chưa gửi hãng chuyển sang Đang đóng gói như Nhanh.
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { Link } from "react-router";
 import { Printer, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  getOrder,
-  getShipment,
-  getWarehousePickup,
-  setPackingStatus,
-  type Order,
-  type SetPackingStatusRequest,
-} from "../../api";
+import { getOrder, getShipment, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -21,23 +15,15 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
 import { ErrorBlock, FullDialog, LockedMenu, Section, formatCount, usePerms } from "../../shared/khung";
 import { shipmentKey } from "../shipping/useShipment";
+import { useShopProfile, type ShopProfile } from "../../shared/shopProfile";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
 import { entityMeta, orderKey } from "./orderData";
 import type { LabelShipment, ReturnRow } from "./pendingApi";
-import { orderValues, returnValues } from "./printData";
+import { DEFAULT_SHOP_NAME, orderValues, returnValues } from "./printData";
 import { ORDER_KINDS, RETURN_KIND_PRINT, printDoc, type PrintKind, type Values } from "./printTemplates";
 
 const PX_PER_MM = 96 / 25.4;
-
-/** Địa chỉ gửi in trên phiếu: địa chỉ lấy hàng của kho. */
-function useSender(warehouseId: string | undefined) {
-  return useQuery({
-    queryKey: queryKey("inventory.pickup", warehouseId ?? ""),
-    enabled: warehouseId !== undefined,
-    queryFn: () => unwrap(getWarehousePickup({ path: { id: warehouseId ?? "" } })),
-  });
-}
 
 /** Thu nhỏ cho vừa khung; giấy cuộn thì đặt chiều dài trang bằng nội dung. Gọi khi khung tải xong, trước khi in. */
 export function fitFrame(f: HTMLIFrameElement, kind: PrintKind) {
@@ -117,7 +103,7 @@ export function Paper({ kind }: { kind: PrintKind }) {
 export interface PrintJob {
   ready: readonly Order[];
   failed: number;
-  senderFailed: boolean;
+  shop: ShopProfile;
   values: readonly Values[];
   /** Đơn sẽ sang Đang đóng gói sau khi in. */
   unsent: readonly Order[];
@@ -144,14 +130,17 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     })),
   });
   const loaded = orders.flatMap((q) => q.data ?? []);
-  const sender = useSender(loaded[0]?.warehouseId);
+  const shop = useShopProfile();
   const act = useWriteAction(sendAct);
   const pack = useWriteAction((key, body: SetPackingStatusRequest) =>
     unwrap(setPackingStatus({ body, headers: { "Idempotency-Key": key } })),
   );
-  if ([...orders, ...ships].some((q) => q.isPending) || sender.isLoading) {
+  if ([...orders, ...ships].some((q) => q.isPending) || shop.isLoading) {
     return { gate: <Skeleton className="h-96 rounded-xl" aria-label="Đang tải đơn để in" /> };
   }
+  // Không đọc được thông tin shop thì không in: phiếu ra sẽ trống người gửi.
+  if (shop.data === undefined) return { gate: <ShopError shop={shop} /> };
+  const sheetShop = shop.data;
   const shipOf = (o: Order): LabelShipment | undefined => ships.find((q) => q.data?.id === o.currentShipmentId)?.data;
   // Đơn có vận đơn mà chưa đọc được mã thì không in: phiếu ra sẽ ghi sai là chưa gửi hãng.
   const ready = loaded.filter((o) => o.currentShipmentId === undefined || shipOf(o) !== undefined);
@@ -190,8 +179,8 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   return {
     ready,
     failed: ids.length - ready.length,
-    senderFailed: sender.isError,
-    values: ready.map((o) => orderValues(o, shipOf(o), sender.data)),
+    shop: sheetShop,
+    values: ready.map((o) => orderValues(o, shipOf(o), sheetShop)),
     unsent,
     busy: pack.pending || act.pending,
     afterPrint: () => void afterPrint(),
@@ -206,12 +195,33 @@ export function PrintWarnings({ job }: { job: PrintJob }) {
           {formatCount(job.failed)} đơn chưa tải được nên không có trong bản in.
         </p>
       )}
-      {job.senderFailed && (
-        <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
-          Chưa đọc được địa chỉ lấy hàng của kho, ô người gửi chỉ có tên shop.
-        </p>
-      )}
+      <ShopWarning shop={job.shop} />
     </>
+  );
+}
+
+function ShopError({ shop }: { shop: { error: unknown; refetch: () => unknown } }) {
+  return <ErrorBlock error={shop.error} what="thông tin shop để in" onRetry={() => void shop.refetch()} />;
+}
+
+/** Shop chưa nhập đủ thông tin: nói trước khi in, kèm chỗ nhập. */
+function ShopWarning({ shop }: { shop: ShopProfile }) {
+  const { can } = usePerms();
+  const noName = shop.name.trim() === "";
+  const missing = [shop.phone === "" ? "SĐT" : "", shop.address === "" ? "địa chỉ" : ""].filter((x) => x !== "");
+  if (!noName && missing.length === 0) return null;
+  return (
+    <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+      {noName && `Chưa có tên shop, phiếu đang ghi ${DEFAULT_SHOP_NAME}. `}
+      {missing.length > 0 && `Chưa có ${missing.join(", ")} của shop, chỗ đó trên phiếu để trống. `}
+      {can("shop.settings.manage") && can("fulfillment.settings.manage") ? (
+        <Link to="/cai-dat/chung" className="font-semibold underline">
+          Nhập ở Cài đặt chung
+        </Link>
+      ) : (
+        "Nhờ Chủ shop nhập ở Cài đặt chung."
+      )}
+    </p>
   );
 }
 
@@ -317,24 +327,18 @@ export function PrintDialog({ ids, onClose }: { ids: readonly string[]; onClose:
   );
 }
 
-export function PrintReturn({
-  r,
-  warehouseId,
-  onClose,
-}: {
-  r: ReturnRow;
-  warehouseId: string | undefined;
-  onClose: () => void;
-}) {
-  const sender = useSender(warehouseId);
+export function PrintReturn({ r, onClose }: { r: ReturnRow; onClose: () => void }) {
+  const shop = useShopProfile();
   const frame = useRef<HTMLIFrameElement>(null);
   return (
     <PrintShell title={`In phiếu ${r.code}`} onClose={onClose}>
       <Section
         title={RETURN_KIND_PRINT.text}
         outer="mx-auto max-w-3xl"
+        className="flex flex-col gap-3"
         aside={
           <Button
+            disabled={shop.data === undefined}
             onClick={() => {
               printFrame(frame.current);
             }}
@@ -343,7 +347,16 @@ export function PrintReturn({
           </Button>
         }
       >
-        <Preview kind={RETURN_KIND_PRINT} values={[returnValues(r, sender.data)]} frame={frame} />
+        {shop.data !== undefined ? (
+          <>
+            <ShopWarning shop={shop.data} />
+            <Preview kind={RETURN_KIND_PRINT} values={[returnValues(r, shop.data)]} frame={frame} />
+          </>
+        ) : shop.isError ? (
+          <ShopError shop={shop} />
+        ) : (
+          <Skeleton className="h-96 rounded-xl" aria-label="Đang tải thông tin shop" />
+        )}
       </Section>
     </PrintShell>
   );

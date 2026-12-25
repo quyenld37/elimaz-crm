@@ -1,5 +1,5 @@
 // Màn Cài đặt giả cho hồ sơ "thuong" của dev:gia: tài khoản SPX, bảng phí ship báo khách, phí gợi ý trên form đơn, địa
-// chỉ lấy hàng. Chạy trong bộ nhớ, khởi động lại là về như đầu. Khóa kết nối không được giữ lại: chỉ nhớ đúng hay sai
+// chỉ lấy hàng, thông tin shop. Chạy trong bộ nhớ, khởi động lại là về như đầu. Khóa kết nối không được giữ lại: chỉ nhớ đúng hay sai
 // (User Secret có chữ "sai" là khóa sai).
 import { donGia, WAREHOUSE } from "./fakeDon.ts";
 
@@ -243,6 +243,48 @@ function withWards(r: Rule): Rule {
   return { ...r, wards: r.wardCodes.flatMap((code) => all.filter((u) => u.code === code)) };
 }
 
+/** Như NormalizePhone của máy chủ: lưu và trả dạng +84…. */
+const vnPhone = (s: unknown) =>
+  String(s)
+    .replace(/[\s.-]/gu, "")
+    .replace(/^(\+84|84|0)(?=\d)/u, "+84");
+
+let SHOP = { name: "", phone: "", address: "", version: 0 };
+
+const PICKUPS = new Map<string, Obj & { version: number }>([
+  [
+    WAREHOUSE.id,
+    {
+      warehouseId: WAREHOUSE.id,
+      version: 1,
+      name: "Kho ELIMAZ",
+      phone: "+84900000000",
+      line: "1 Đường Thử",
+      provinceCode: "T1",
+      wardCode: "T1X0",
+    },
+  ],
+  [OTHER_WAREHOUSE, { warehouseId: OTHER_WAREHOUSE, version: 1 }],
+]);
+
+function shop(method: string, body: Obj): Reply {
+  if (method === "GET") return ok(SHOP);
+  if (body.version !== SHOP.version) return err(409, "version_conflict");
+  const phone = String(body.phone) === "" ? "" : vnPhone(body.phone);
+  SHOP = { name: String(body.name), phone, address: String(body.address), version: SHOP.version + 1 };
+  return ok(SHOP);
+}
+
+function pickup(method: string, id: string, body: Obj): Reply {
+  const old = PICKUPS.get(id);
+  if (old === undefined) return err(404, "not_found");
+  if (method === "GET") return ok(old);
+  if (body.version !== old.version) return err(409, "version_conflict");
+  const next = { ...old, ...body, phone: vnPhone(body.phone), version: old.version + 1 };
+  PICKUPS.set(id, next);
+  return ok(next);
+}
+
 const DONE = new Map<string, Reply>();
 
 export function caiDatGia(method: string, url: URL, body: Obj, key: string | undefined): Reply | undefined {
@@ -251,24 +293,11 @@ export function caiDatGia(method: string, url: URL, body: Obj, key: string | und
   const old = key === undefined ? undefined : DONE.get(key);
   if (old !== undefined) return old;
   let r: Reply | undefined;
-  const pickup = /^\/inventory\/warehouses\/([^/]+)\/pickup$/u.exec(path);
+  const at = /^\/inventory\/warehouses\/([^/]+)\/pickup$/u.exec(path);
   if (method === "POST" && path === "/orders/shipping-fee") r = pick(body);
-  else if (method === "GET" && pickup !== null) {
-    const id = pickup[1] ?? "";
-    r = ok(
-      id === OTHER_WAREHOUSE
-        ? { warehouseId: id, version: 1 }
-        : {
-            warehouseId: id,
-            version: 1,
-            name: "Kho ELIMAZ",
-            phone: "0900000000",
-            line: "1 Đường Thử",
-            provinceCode: "T1",
-            wardCode: "T1X0",
-          },
-    );
-  } else r = accounts(method, path, body) ?? rules(method, url, path, body);
+  else if (at !== null) r = pickup(method, at[1] ?? "", body);
+  else if (path === "/settings/shop") r = shop(method, body);
+  else r = accounts(method, path, body) ?? rules(method, url, path, body);
   if (key !== undefined && r !== undefined && r.status < 500) DONE.set(key, r);
   return r;
 }

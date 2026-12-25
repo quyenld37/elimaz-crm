@@ -33,7 +33,7 @@ export { FullDialog, useLeaveGuard } from "./FullDialog";
 export { FormDialog, useReport } from "./FormDialog";
 export type { FormReport } from "./FormDialog";
 /** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedTabs hàng tab, LockedMenu một nút mở ra danh sách. CreateMenu: nút Thêm mới có mục khóa. */
-export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked";
+export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, TEXT_LATER } from "./Locked";
 /** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */
 export { Pager, SIZES, pageNav, pageRange } from "./Pager";
 /** Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc. */

@@ -303,7 +303,7 @@ function PickupWarning({ warehouse }: { warehouse: Warehouse | undefined }) {
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         Kho chưa có địa chỉ lấy hàng.{" "}
-        <Link to="/cai-dat/chung" className="font-semibold underline">
+        <Link to={`/cai-dat/chung?kho=${id}#dia-chi-lay-hang`} className="font-semibold underline">
           Nhập ở Cài đặt chung
         </Link>
       </span>

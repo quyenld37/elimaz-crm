@@ -1,0 +1,126 @@
+// Khối "Thông tin shop": tên, SĐT, địa chỉ in lên phiếu.
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Save } from "lucide-react";
+import { toast } from "sonner";
+import { useWriteAction } from "../../app/idempotency";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { ErrorBlock, LoadingLines, Section, failToast, isConflict } from "../../shared/khung";
+import { localPhone } from "../../shared/shopProfile";
+import { putShopProfile, shopProfileKey, useShopProfile, type ShopProfile } from "./pendingApi";
+import { MAX, shopBody, validateShop } from "./shopRules";
+import { TextField } from "./TextField";
+import { TypedBefore, useDraft } from "./useDraft";
+
+export function ShopForm() {
+  const shop = useShopProfile();
+  return (
+    <Section title="Thông tin shop" aside={<span className="text-xs text-muted-foreground">In lên phiếu</span>}>
+      {shop.data !== undefined ? (
+        <Fields shop={shop.data} reload={() => shop.refetch()} />
+      ) : shop.isError ? (
+        <ErrorBlock error={shop.error} what="thông tin shop" onRetry={() => void shop.refetch()} />
+      ) : (
+        <LoadingLines />
+      )}
+    </Section>
+  );
+}
+
+function Fields({ shop, reload }: { shop: ShopProfile; reload: () => Promise<unknown> }) {
+  const qc = useQueryClient();
+  const form = useDraft({ name: shop.name, phone: localPhone(shop.phone), address: shop.address }, shop.version);
+  const [tried, setTried] = useState(false);
+  const save = useWriteAction(putShopProfile);
+  const errors = tried ? validateShop(form.values) : {};
+
+  const submit = async () => {
+    setTried(true);
+    if (Object.keys(validateShop(form.values)).length > 0) return;
+    const r = await save.run(shopBody(form.values, form.version));
+    if (r.ok) {
+      qc.setQueryData(shopProfileKey, r.data);
+      form.saved();
+      setTried(false);
+      toast.success("Đã lưu thông tin shop");
+      return;
+    }
+    failToast("Chưa lưu được thông tin shop", r.error);
+    if (isConflict(r.error)) {
+      await reload();
+      form.conflict();
+      setTried(false);
+    }
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      {form.typed !== null && (
+        <TypedBefore
+          rows={(
+            [
+              ["Tên shop", form.typed.name, form.values.name],
+              ["SĐT", form.typed.phone, form.values.phone],
+              ["Địa chỉ", form.typed.address, form.values.address],
+            ] as const
+          ).flatMap(([label, typed, now]) => (typed === now ? [] : [[label, typed] as const]))}
+          onClose={form.forget}
+        />
+      )}
+      {shop.version === 0 && (
+        <p className="text-small text-muted-foreground">Chưa nhập lần nào. Phiếu in cần ít nhất tên shop.</p>
+      )}
+      <div className="grid items-start gap-3 md:grid-cols-2">
+        <TextField
+          id="shop-ten"
+          label="Tên shop"
+          placeholder="VD: ELIMAZ"
+          maxLength={MAX.shopName}
+          disabled={save.pending}
+          value={form.values.name}
+          error={errors.name}
+          onChange={(name) => {
+            form.set({ name });
+          }}
+        />
+        <TextField
+          id="shop-sdt"
+          label="SĐT"
+          inputMode="tel"
+          placeholder="VD: 0900 000 000"
+          maxLength={MAX.phone}
+          disabled={save.pending}
+          value={form.values.phone}
+          error={errors.phone}
+          onChange={(phone) => {
+            form.set({ phone });
+          }}
+        />
+        <TextField
+          id="shop-dia-chi"
+          label="Địa chỉ"
+          className="md:col-span-2"
+          placeholder="VD: Số 1 đường Thử, phường Mẫu, Hà Nội"
+          maxLength={MAX.shopAddress}
+          disabled={save.pending}
+          value={form.values.address}
+          error={errors.address}
+          onChange={(address) => {
+            form.set({ address });
+          }}
+        />
+      </div>
+      <Button type="submit" size="lg" className="self-end max-md:h-11 max-md:w-full" disabled={save.pending}>
+        {save.pending ? <Spinner /> : <Save />} Lưu thông tin shop
+      </Button>
+    </form>
+  );
+}

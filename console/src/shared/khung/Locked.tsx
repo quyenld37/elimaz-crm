@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
+import { Section } from "./blocks";
 
 export const TEXT_LATER = "Mục có khóa sẽ làm sau";
 
@@ -90,5 +91,25 @@ export function CreateMenu({ later, className, children }: { later: string; clas
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** Cả một khối chưa làm: đủ tên mục như Nhanh, mỗi mục một ổ khóa. */
+export function LockedSection({ title, items }: { title: string; items: readonly string[] }) {
+  return (
+    <Section title={title} aside={<span className="text-xs text-muted-foreground">{TEXT_LATER}</span>}>
+      <ul className="grid gap-x-6 md:grid-cols-2 xl:grid-cols-3">
+        {items.map((t) => (
+          <li
+            key={t}
+            aria-disabled="true"
+            className="flex min-h-9 items-center justify-between gap-3 py-1.5 text-muted-foreground"
+          >
+            {t}
+            <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
