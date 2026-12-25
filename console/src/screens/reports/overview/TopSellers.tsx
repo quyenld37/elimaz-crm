@@ -138,12 +138,12 @@ export function TopSellers({ canOpen }: { canOpen: boolean }) {
         <BlockSelect label="Số sản phẩm" value={top} options={TOPS} onChange={setTop} />
         <span className="text-xs text-foreground-mid tabular-nums max-md:w-full">{periodText(from, to)}</span>
       </div>
-      {data.isPending ? (
+      {data.isError ? (
+        <ErrorBlock error={data.error} what="sản phẩm bán chạy" onRetry={() => void data.refetch()} />
+      ) : data.isPending ? (
         <div className="p-4">
           <LoadingLines n={6} />
         </div>
-      ) : data.isError ? (
-        <ErrorBlock error={data.error} what="sản phẩm bán chạy" onRetry={() => void data.refetch()} />
       ) : data.data.length === 0 ? (
         <EmptyBlock icon={PackageOpen} title="Chưa bán được sản phẩm nào trong kỳ" />
       ) : (
