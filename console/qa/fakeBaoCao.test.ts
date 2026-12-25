@@ -159,9 +159,7 @@ describe("tồn kho giả", () => {
     expect(totals(first.pageTotal)).toEqual(sums(first.rows));
     expect(first.count).toBe(all().length);
     expect(totals(first.total)).toEqual(sums(all()));
-    expect(first.total.missingCost).toBe(
-      all().filter((r) => r.available > 0 && r.costValue === undefined).length,
-    );
+    expect(first.total.missingCost).toBe(all().filter((r) => r.available > 0 && r.costValue === undefined).length);
     const last = stock({ page: String(Math.ceil(first.count / 100)) });
     expect(totals(last.pageTotal)).toEqual(sums(last.rows));
   });
