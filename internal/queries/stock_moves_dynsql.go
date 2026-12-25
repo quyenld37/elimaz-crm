@@ -21,7 +21,7 @@ import (
 // biến thể), mọi câu đọc phiếu gom từ đó. TestStockMoves_MatchLedger giữ tổng của phiếu bằng tổng on_hand trong sổ:
 // thêm đường ghi on_hand thì thêm nguồn ở đây.
 
-// ErrMoveNotFound: không có phiếu với khóa đó, hay phiếu ở kho người gọi không được xem.
+// ErrMoveNotFound là lỗi không có phiếu với khóa đó, hay phiếu ở kho người gọi không được xem.
 var ErrMoveNotFound = errors.New("không có phiếu kho")
 
 // Chiều và kiểu của phiếu (openapi.yaml StockMoveDirection, StockMoveSource).
@@ -331,22 +331,26 @@ const moveTotalSQL = `CASE WHEN count(amount) = count(*) AND sum(amount) <= 9007
 
 // stockMovesSQL gom lines (moveLinesSQL) thành phiếu: tổng số phiếu theo bộ lọc và một trang (limit + 1 dòng) sau con
 // trỏ. Luôn trả ít nhất một dòng (trang trống: key NULL) để còn tổng. Thông tin đi kèm chỉ đọc cho các phiếu của trang.
+//
+// r luôn một dòng và tính sẵn mã đơn: viết "n.id = coalesce(…)" thì PostgreSQL coi COALESCE là có thể lộ dữ liệu, không
+// đưa vào chỉ mục của bảng có RLS mà quét cả bảng đơn cho từng phiếu.
 func stockMovesSQL(lines string, a *sqlArgs, cursor *MoveCursor, limit int) string {
 	after := "true"
 	if cursor != nil {
 		at, key := a.add(cursor.At)+"::timestamptz", a.add(cursor.Key)+"::text"
 		after = "(at < " + at + " OR (at = " + at + ` AND key COLLATE "C" < ` + key + "))"
 	}
-	return `WITH lines AS (` + lines + `
+	// Một chuỗi để tests/arch (sqlusage) nhận ra các bảng tạm; chỗ trống là chữ của mã, giá trị đi qua tham số.
+	return fmt.Sprintf(`WITH lines AS (%s
 ), moves AS (
     SELECT key, min(at) AS at, any_value(warehouse_id) AS warehouse_id, any_value(direction) AS direction,
            any_value(source) AS source, any_value(document_id) AS document_id, any_value(stocktake_id) AS stocktake_id,
            any_value(order_id) AS order_id, any_value(return_id) AS return_id, any_value(actor_id) AS actor_id,
-           count(DISTINCT variant_id) AS skus, sum(qty)::bigint AS units, ` + moveTotalSQL + ` AS total
+           count(DISTINCT variant_id) AS skus, sum(qty)::bigint AS units, %s AS total
     FROM lines GROUP BY key
 ), page AS (
-    SELECT * FROM moves WHERE ` + after + `
-    ORDER BY at DESC, key COLLATE "C" DESC LIMIT ` + a.add(limit+1) + `
+    SELECT * FROM moves WHERE %s
+    ORDER BY at DESC, key COLLATE "C" DESC LIMIT %s
 )
 SELECT t.n, p.key, p.at, p.warehouse_id, coalesce(w.name, ''), p.direction, p.source, p.skus, p.units, p.total,
        p.document_id, p.stocktake_id, o.id, p.actor_id, coalesce(u.display_name, ''),
@@ -365,30 +369,31 @@ LEFT JOIN LATERAL (
     SELECT n.code FROM inventory.stocktakes_v AS n WHERE n.stocktake_id = p.stocktake_id LIMIT 1
 ) AS st ON true
 LEFT JOIN LATERAL (
-    SELECT n.code, n.order_id FROM ord.returns_v AS n WHERE n.id = p.return_id LIMIT 1
+    SELECT any_value(n.code) AS code, coalesce(p.order_id, any_value(n.order_id)) AS order_id
+    FROM ord.returns_v AS n WHERE n.id = p.return_id
 ) AS r ON true
 LEFT JOIN LATERAL (
     SELECT n.id, n.code, g.full_name AS customer_name
     FROM ord.orders_v AS n
     LEFT JOIN customer.customers_v AS c ON c.id = n.customer_id
     LEFT JOIN customer.customers_v AS g ON g.id = c.root_id
-    WHERE n.id = coalesce(p.order_id, r.order_id) LIMIT 1
+    WHERE n.id = r.order_id LIMIT 1
 ) AS o ON true
-ORDER BY p.at DESC, p.key COLLATE "C" DESC`
+ORDER BY p.at DESC, p.key COLLATE "C" DESC`, lines, moveTotalSQL, after, a.add(limit+1))
 }
 
 // moveDetailSQL gom lines của một phiếu theo biến thể (cả mẫu đã xóa), kèm ảnh như danh sách đơn.
 func moveDetailSQL(lines string) string {
-	return `WITH lines AS (` + lines + `
+	return fmt.Sprintf(`WITH lines AS (%s
 ), g AS (
-    SELECT variant_id, sum(qty)::bigint AS units, ` + moveTotalSQL + ` AS total FROM lines GROUP BY variant_id
+    SELECT variant_id, sum(qty)::bigint AS units, %s AS total FROM lines GROUP BY variant_id
 )
 SELECT g.variant_id, v.product_id, v.sku, v.product_name, v.color, v.size, g.units,
        round(g.total::numeric / g.units)::bigint, g.total, img.image_id, img.file_id
 FROM g
 JOIN catalog.variants_v AS v ON v.variant_id = g.variant_id
-` + variantImageJoin + `
-ORDER BY v.sku, g.variant_id`
+%s
+ORDER BY v.sku, g.variant_id`, lines, moveTotalSQL, variantImageJoin)
 }
 
 // docsOfCodeSQL tìm chứng từ của mã $1: phiếu kho, phiên kiểm, phiếu trả đúng mã; đơn đúng mã thì mọi giữ hàng, phiếu

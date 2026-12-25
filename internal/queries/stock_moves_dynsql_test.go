@@ -280,7 +280,7 @@ func orderMoveCases() []moveCase {
 				if err := e.send(tx, w, o); err != nil {
 					return err
 				}
-				return w.ConsumePartial(e.t.Context(), tx, []inventory.PartialLine{{OrderItemID: o.items[0], Qty: 1}}, e.who) //nolint:wrapcheck // test
+				return w.ConsumePartial(e.t.Context(), tx, []inventory.PartialLine{{OrderItemID: o.items[0], Qty: 1}}, e.who)
 			})
 			return o.code, []moveWant{{e.outKey(o), o.code, "out", "delivery", 1, 1, 100000, o.code, false}}
 		}},
@@ -293,7 +293,7 @@ func returnMoveCases() []moveCase {
 			o := e.order(e.w1, e.customerReturn(1, 90000), reportseed.Item{Variant: e.dress, Qty: 2, Price: 100000})
 			e.deliver(o)
 			e.app(func(tx pgx.Tx, w inventory.Writer) error {
-				return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret, //nolint:wrapcheck // test
+				return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret,
 					[]inventory.ReturnLine{{VariantID: e.dress, WarehouseID: o.wh, Qty: 1}}, e.who)
 			})
 			return o.code, []moveWant{
@@ -306,7 +306,7 @@ func returnMoveCases() []moveCase {
 			e.deliver(o)
 			ev, out := e.event(o), e.outKey(o)
 			e.app(func(tx pgx.Tx, w inventory.Writer) error {
-				return w.ReverseConsumption(e.t.Context(), tx, o.items, ev, "carrier_corrected", e.who) //nolint:wrapcheck // test
+				return w.ReverseConsumption(e.t.Context(), tx, o.items, ev, "carrier_corrected", e.who)
 			})
 			return o.code, []moveWant{
 				{"back:" + ev.String(), o.code, "in", "delivery", 1, 2, 300000, o.code, false},
@@ -319,7 +319,7 @@ func returnMoveCases() []moveCase {
 				if err := e.sendAndTakeBack(tx, w, o); err != nil {
 					return err
 				}
-				return w.RecordLoss(e.t.Context(), tx, []inventory.LossLine{{VariantID: e.dress, WarehouseID: o.wh, Qty: 1}}, //nolint:wrapcheck // test
+				return w.RecordLoss(e.t.Context(), tx, []inventory.LossLine{{VariantID: e.dress, WarehouseID: o.wh, Qty: 1}},
 					o.ret, "carrier_missing", e.who)
 			})
 			return o.code, []moveWant{{"adj:loss:" + o.ret.String() + ":out", o.retCode, "out", "other", 1, 1, -1, o.code, false}}
@@ -619,7 +619,7 @@ func TestStockMoves_Filters(t *testing.T) {
 	o := e.order(e.w1, e.customerReturn(1, 100000), reportseed.Item{Variant: e.dress, Qty: 1, Price: 100000})
 	e.deliver(o)
 	e.app(func(tx pgx.Tx, w inventory.Writer) error {
-		return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret, //nolint:wrapcheck // test
+		return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret,
 			[]inventory.ReturnLine{{VariantID: e.dress, WarehouseID: e.w1, Qty: 1}}, e.who)
 	})
 	e.stocktake(e.w2, map[uuid.UUID]int32{e.dress: 1})

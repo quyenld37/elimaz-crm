@@ -47,7 +47,7 @@ func (e *invAPIEnv) deliveredOrder(v uuid.UUID) order.Order {
 		if err := w.StartTransitByItems(ctx, tx, items, a); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		return w.ConsumeByItems(ctx, tx, items, a) //nolint:wrapcheck // test
+		return w.ConsumeByItems(ctx, tx, items, a)
 	}); err != nil {
 		e.t.Fatal(err)
 	}
