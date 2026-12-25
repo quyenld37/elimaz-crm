@@ -538,19 +538,27 @@ func (q *Queries) ListCommissions(ctx context.Context, arg ListCommissionsParams
 
 const lockDueCommissions = `-- name: LockDueCommissions :many
 SELECT id, tenant_id, seller_id, order_id, order_item_id, affiliate_id, attribution_id, rule_id, quantity, eligible_amount, rate_bp, amount, reversed_amount, returned_qty, accrual_seq, status, cancel_reason, delivered_at, approve_after, approved_at, paid_at, created_at, updated_at FROM affiliate.commissions
-WHERE affiliate_id = $1 AND status = 'pending' AND approve_after <= $2::timestamptz
+WHERE affiliate_id = $1 AND status = 'pending' AND approve_after <= $2::timestamptz AND id > $3::uuid
 ORDER BY id
-LIMIT 500
+LIMIT $4::int
 FOR UPDATE
 `
 
 type LockDueCommissionsParams struct {
 	AffiliateID uuid.UUID
 	Now         time.Time
+	After       uuid.UUID
+	Lim         int32
 }
 
+// Một trang hoa hồng đến hạn của CTV, sau mã @after: đơn chưa đạt vẫn pending nên phải đi tiếp qua chúng.
 func (q *Queries) LockDueCommissions(ctx context.Context, arg LockDueCommissionsParams) ([]AffiliateCommission, error) {
-	rows, err := q.db.Query(ctx, lockDueCommissions, arg.AffiliateID, arg.Now)
+	rows, err := q.db.Query(ctx, lockDueCommissions,
+		arg.AffiliateID,
+		arg.Now,
+		arg.After,
+		arg.Lim,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -680,6 +688,7 @@ func (q *Queries) OrderAffiliateIDs(ctx context.Context, orderID uuid.UUID) ([]u
 
 const orderApprovable = `-- name: OrderApprovable :one
 SELECT (a.review_status = 'ok')::bool AS review_ok,
+       (o.status = 'delivered' AND o.deleted_at IS NULL)::bool AS delivered,
        EXISTS (SELECT 1 FROM ord.returns_v AS r
                WHERE r.order_id = a.order_id AND r.status IN ('requested', 'received'))::bool AS return_open,
        (o.cod_amount = 0 OR coalesce(
@@ -692,15 +701,22 @@ WHERE a.order_id = $1
 
 type OrderApprovableRow struct {
 	ReviewOk   bool
+	Delivered  bool
 	ReturnOpen bool
 	CodSettled bool
 }
 
-// Điều kiện duyệt của đơn: ghi nhận ổn, không phiếu trả mở, tiền COD đã về shop.
+// Điều kiện duyệt của đơn: ghi nhận ổn, đơn đang Thành công (hãng có thể vừa đảo "đã giao" mà sự kiện chưa chạy tới hoa
+// hồng), không phiếu trả mở, tiền COD đã về shop (chỉ xét khi cài đặt bật).
 func (q *Queries) OrderApprovable(ctx context.Context, orderID uuid.UUID) (OrderApprovableRow, error) {
 	row := q.db.QueryRow(ctx, orderApprovable, orderID)
 	var i OrderApprovableRow
-	err := row.Scan(&i.ReviewOk, &i.ReturnOpen, &i.CodSettled)
+	err := row.Scan(
+		&i.ReviewOk,
+		&i.Delivered,
+		&i.ReturnOpen,
+		&i.CodSettled,
+	)
 	return i, err
 }
 

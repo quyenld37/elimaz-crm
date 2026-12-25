@@ -154,15 +154,18 @@ WHERE status = 'pending' AND approve_after <= @now::timestamptz
 ORDER BY affiliate_id;
 
 -- name: LockDueCommissions :many
+-- Một trang hoa hồng đến hạn của CTV, sau mã @after: đơn chưa đạt vẫn pending nên phải đi tiếp qua chúng.
 SELECT * FROM affiliate.commissions
-WHERE affiliate_id = @affiliate_id AND status = 'pending' AND approve_after <= @now::timestamptz
+WHERE affiliate_id = @affiliate_id AND status = 'pending' AND approve_after <= @now::timestamptz AND id > @after::uuid
 ORDER BY id
-LIMIT 500
+LIMIT @lim::int
 FOR UPDATE;
 
 -- name: OrderApprovable :one
--- Điều kiện duyệt của đơn: ghi nhận ổn, không phiếu trả mở, tiền COD đã về shop.
+-- Điều kiện duyệt của đơn: ghi nhận ổn, đơn đang Thành công (hãng có thể vừa đảo "đã giao" mà sự kiện chưa chạy tới hoa
+-- hồng), không phiếu trả mở, tiền COD đã về shop (chỉ xét khi cài đặt bật).
 SELECT (a.review_status = 'ok')::bool AS review_ok,
+       (o.status = 'delivered' AND o.deleted_at IS NULL)::bool AS delivered,
        EXISTS (SELECT 1 FROM ord.returns_v AS r
                WHERE r.order_id = a.order_id AND r.status IN ('requested', 'received'))::bool AS return_open,
        (o.cod_amount = 0 OR coalesce(
