@@ -1,0 +1,26 @@
+# TẠM: chỉ chạy trên nhánh này, không gộp vào main.
+name: thu-gia-von
+on:
+  push:
+    branches: [ci/thu-gia-von-2612]
+permissions:
+  contents: read
+env:
+  COMPOSE_PROJECT: crm-ci
+  CRM_IMAGE: crm:thu
+jobs:
+  thu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Database và image song song
+        run: |
+          make db-up & a=$!
+          make image & b=$!
+          wait $a; wait $b
+      - name: Chạy thử
+        run: .github/thu-gia-von.sh
+      - name: Nhật ký khi hỏng
+        if: failure()
+        run: docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 30 crm-api crm-worker
