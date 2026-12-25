@@ -126,7 +126,8 @@ hình mới có lại quyền cũ, nên phải rà lại trước khi mở cho n
 `staff_access` trước khi chạy migrate, vì người đã có dòng không được chuyển lại.
 
 Trong lúc đổi bản, tiến trình bản cũ còn chạy sau migrate thấy vai trò đã lưu trữ nên nhân viên (trừ chủ) bị từ chối cho
-tới khi bản mới lên. Đây là phía an toàn: mất quyền tạm thời, không thừa quyền.
+tới khi bản mới lên. Đây là phía an toàn: mất quyền tạm thời, không thừa quyền, trừ trường hợp gỡ quyền bằng bản cũ ghi
+ngay bên dưới.
 
 **Không sửa quyền trong lúc deploy**, từ lúc migrate chạy tới khi không còn tiến trình bản cũ. Bản cũ chỉ ghi
 `user_role_grants`, bản mới chỉ đọc `staff_access`:

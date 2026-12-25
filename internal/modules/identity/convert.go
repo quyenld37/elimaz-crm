@@ -22,7 +22,7 @@ func retiredRoleKeys() []string {
 
 // ConvertAccess (vai trò migrate, sau SyncDefaultRoles; chạy bằng chủ bảng) chuyển nhân viên của mô hình nhiều vai trò
 // sang mỗi người một nhóm, rồi lưu trữ vai trò cũ, mỗi tenant một transaction. Không ai được thêm quyền; người phải xếp
-// lại tay (các gán khác phạm vi nhau) ghi vào log bằng mã người dùng. Chạy lại không đổi gì.
+// lại tay (các gán khác phạm vi nhau, mã kho không đúng dạng chuẩn) ghi vào log bằng mã người dùng. Chạy lại không đổi gì.
 func ConvertAccess(ctx context.Context, owner *db.DB, logger *slog.Logger) error {
 	ids, err := tenancy.ListTenantIDs(ctx, owner)
 	if err != nil {
@@ -38,7 +38,7 @@ func ConvertAccess(ctx context.Context, owner *db.DB, logger *slog.Logger) error
 			return fmt.Errorf("chuyển nhóm quyền của tenant %s: %w", id, err)
 		}
 		if len(res.review) > 0 {
-			logger.Warn("nhân viên phải xếp lại nhóm quyền: các vai trò cũ khác phạm vi nhau, đang không có quyền nào",
+			logger.Warn("nhân viên phải xếp lại nhóm quyền: các vai trò cũ khác phạm vi nhau hoặc mã kho không đúng dạng chuẩn, đang không có quyền nào",
 				slog.String("tenant_id", id.String()), slog.Int("staff", len(res.review)), slog.Any("user_ids", res.review))
 		}
 		logger.Info("chuyển nhóm quyền xong", slog.String("tenant_id", id.String()),

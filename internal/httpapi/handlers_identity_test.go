@@ -17,6 +17,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
@@ -281,16 +282,35 @@ func TestStaffAPI_Permissions(t *testing.T) {
 func TestStaffAudit(t *testing.T) {
 	t.Parallel()
 	id := uuid.New()
-	got, err := json.Marshal(staffAudit(identity.StaffRow{
-		User:         identity.User{Email: staffK, DisplayName: "Tên K", Status: "active", Version: 3},
-		WarehouseIDs: []uuid.UUID{id}, PageIDs: []string{"p1"}, HasOwn: true, OwnPermissions: []string{"order.read"},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"ownPermissions":["order.read"],"pages":["p1"],"role":"","status":"active","version":3,"warehouses":["` + id.String() + `"]}`
-	if string(got) != want {
-		t.Errorf("audit = %s, mong %s", got, want)
+	for name, c := range map[string]struct {
+		warehouses []uuid.UUID
+		pages, own []string
+		want       string
+	}{
+		"có giá trị": {
+			[]uuid.UUID{id}, []string{"p1"}, []string{"order.read"},
+			`{"ownPermissions":["order.read"],"pages":["p1"],"role":"","status":"active","version":3,"warehouses":["` + id.String() + `"]}`,
+		},
+		"nil: theo nhóm, toàn shop": {
+			nil, nil, nil,
+			`{"ownPermissions":null,"pages":null,"role":"","status":"active","version":3,"warehouses":null}`,
+		},
+		"rỗng: không có gì": {
+			[]uuid.UUID{}, []string{}, []string{},
+			`{"ownPermissions":[],"pages":[],"role":"","status":"active","version":3,"warehouses":[]}`,
+		},
+	} {
+		// Qua logging.Redact như RecordAudit: Redact dựng lại slice nil thành [].
+		got, err := json.Marshal(logging.Redact(staffAudit(identity.StaffRow{
+			User:         identity.User{Email: staffK, DisplayName: "Tên K", Status: "active", Version: 3},
+			WarehouseIDs: c.warehouses, PageIDs: c.pages, HasOwn: c.own != nil, OwnPermissions: c.own,
+		}), logging.DefaultDepth))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != c.want {
+			t.Errorf("%s: audit = %s, mong %s", name, got, c.want)
+		}
 	}
 }
 

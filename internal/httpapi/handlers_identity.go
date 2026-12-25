@@ -364,9 +364,17 @@ func isStaffRefusal(err error) bool {
 // staffAudit: trạng thái của nhân viên ghi vào audit, đủ để tra lại quyền riêng (khóa quyền; null: theo nhóm) và Page đã mất — không email, không tên (dữ liệu cá nhân, 04 mục 17).
 func staffAudit(r identity.StaffRow) map[string]any {
 	return map[string]any{
-		"status": r.Status, "version": r.Version, "role": r.RoleKey, "warehouses": r.WarehouseIDs, "pages": r.PageIDs,
-		"ownPermissions": r.OwnPermissions,
+		"status": r.Status, "version": r.Version, "role": r.RoleKey, "warehouses": auditList(r.WarehouseIDs),
+		"pages": auditList(r.PageIDs), "ownPermissions": auditList(r.OwnPermissions),
 	}
+}
+
+// auditList giữ null cho danh sách nil (toàn shop, theo nhóm): logging.Redact dựng slice nil thành [], lẫn với danh sách rỗng.
+func auditList[T any](s []T) any {
+	if s == nil {
+		return nil
+	}
+	return s
 }
 
 func staffOut(r identity.StaffRow) *gen.StaffMember {
