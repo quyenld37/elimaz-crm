@@ -11,11 +11,11 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 3/4 | 🔄 Đang làm |
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 2/5 | ⬜ Chưa |
 | Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
-| Cài đặt | 1/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Cài đặt | 2/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 0/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 0/7 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả tám** | **17/48** | | **10/45** | |
+| **Cả tám** | **18/48** | | **10/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -109,13 +109,13 @@ Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module;
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
 | Màn 1 | Trang Cài đặt và menu | Sonnet | ✅ Đã pass | 25/12 | Commit `f5dc26c4`: tsc, eslint sạch; vitest 149 test đạt; điều phối xem ảnh 1512, 375 |
-| Màn 3 | Đơn hàng và vận chuyển, phí ship báo khách | Sonnet | 🔄 Đang làm | 25/12 | `feat/cai-dat-man-hinh-2512` |
-| Màn 4 | Cài đặt chung | Sonnet | ⬜ Chưa |  |  |
+| Màn 3 | Đơn hàng và vận chuyển, phí ship báo khách | Sonnet | ✅ Đã pass | 25/12 | Commit `de1369f4`: tsc, eslint sạch; vitest 250 test đạt; bấm thử phí ship, SPX, form đơn; điều phối xem ảnh 1512, 375 |
+| Màn 4 | Cài đặt chung | Sonnet | 🔄 Đang làm | 25/12 | `feat/cai-dat-man-hinh-2512` |
 | Màn 5 | Mẫu in | Opus | ⬜ Chưa |  |  |
 | Màn 6 | Nguồn đơn hàng | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| CD-1 | Thông tin shop | Sonnet | 🔄 Đang làm | 25/12 | `feat/cd-1-thong-tin-shop-2512` |
-| CD-2 | Phí ship báo khách | Opus | ⬜ Chưa |  |  |
+| CD-1 | Thông tin shop | Sonnet | 🔄 Đang làm | 25/12 | Pull request 81: reviewer ĐẠT, chờ CI |
+| CD-2 | Phí ship báo khách | Opus | 🔄 Đang làm | 25/12 | `feat/cd-2-phi-ship-2512` |
 | CD-3 | Mẫu in và lịch sử | Opus | ⬜ Chưa |  |  |
 | Màn 8 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
 | Việc 10 | Nhật ký thao tác, Việc nền lỗi |  | 🔒 Khóa |  |  |
