@@ -196,6 +196,22 @@ func (q *Queries) LockRefundObligation(ctx context.Context, id uuid.UUID) (CashR
 	return i, err
 }
 
+const openReturnRefunds = `-- name: OpenReturnRefunds :one
+SELECT coalesce(sum(amount - paid_amount), 0)::bigint AS total
+FROM cash.refund_obligations
+WHERE order_id = $1
+  AND source = 'customer_return'
+  AND status = 'open'
+`
+
+// Phần chưa chi của các nghĩa vụ customer_return còn mở của đơn (đơn đã khóa): lúc hủy đơn, số này không hoàn lần hai.
+func (q *Queries) OpenReturnRefunds(ctx context.Context, orderID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, openReturnRefunds, orderID)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const payRefundObligation = `-- name: PayRefundObligation :one
 UPDATE cash.refund_obligations
 SET paid_amount = paid_amount + $1::bigint,
@@ -282,6 +298,34 @@ func (q *Queries) RefundObligationOrder(ctx context.Context, id uuid.UUID) (Refu
 	var i RefundObligationOrderRow
 	err := row.Scan(&i.OrderID, &i.Source)
 	return i, err
+}
+
+const returnRefundDue = `-- name: ReturnRefundDue :one
+SELECT least($1::bigint, greatest(
+           (SELECT coalesce(sum(v.refund_amount), 0)
+            FROM ord.returns_v AS v
+            WHERE v.order_id = $2 AND v.kind = 'customer_return' AND v.status IN ('restocked', 'closed'))
+           - (SELECT coalesce(sum(o.amount), 0)
+              FROM cash.refund_obligations AS o
+              WHERE o.order_id = $2
+                AND (o.source = 'order_cancel'
+                     OR (o.source = 'customer_return' AND o.return_id <> $3::uuid))), 0))::bigint AS due
+`
+
+type ReturnRefundDueParams struct {
+	Refund   int64
+	OrderID  uuid.UUID
+	ReturnID uuid.UUID
+}
+
+// Phần tiền hoàn refund của phiếu khách trả return_id chưa được nghĩa vụ nào của đơn tính (đơn đã khóa): tổng tiền hoàn
+// mọi phiếu khách trả kho đã nhận trừ nghĩa vụ hủy đơn và nghĩa vụ của các phiếu khác, trong khoảng 0 đến refund. Đơn
+// không có nghĩa vụ hủy → đúng bằng refund.
+func (q *Queries) ReturnRefundDue(ctx context.Context, arg ReturnRefundDueParams) (int64, error) {
+	row := q.db.QueryRow(ctx, returnRefundDue, arg.Refund, arg.OrderID, arg.ReturnID)
+	var due int64
+	err := row.Scan(&due)
+	return due, err
 }
 
 const waiveRefundObligation = `-- name: WaiveRefundObligation :one

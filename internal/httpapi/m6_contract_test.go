@@ -94,7 +94,7 @@ func TestM6Contract_StatusCodes(t *testing.T) {
 			t.Errorf("%s trả 501 mà không còn trong m6_pending.txt", r.OperationID)
 		}
 	}
-	if n != 22 {
-		t.Errorf("thấy %d route M6 trong Routes, mong 22 (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng tồn TQ-3)", n)
+	if n != 23 {
+		t.Errorf("thấy %d route M6 trong Routes, mong 23 (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + tổng tồn TQ-3)", n)
 	}
 }

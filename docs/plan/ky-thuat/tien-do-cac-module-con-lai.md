@@ -7,10 +7,10 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 4/13 | 0/2 |
+| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 5/13 | 0/2 |
 | Tổng quan | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Báo cáo | 0/6 | ⬜ Chưa | 0/5 | ⬜ Chưa |
-| **Cả ba** | **6/16** | | **4/21** | |
+| **Cả ba** | **6/16** | | **5/21** | |
 
 | Module chưa có plan chi tiết | Việc đã pass |
 |---|---|
@@ -39,7 +39,7 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 3 | Xóa đơn, Lịch sử sửa xóa | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 4 | Danh sách đủ thông tin, đếm theo hãng | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | Nối API đợt 1 | Hủy, xóa, lịch sử xóa, danh sách | Sonnet | ⬜ Chưa |  |  |
-| PR 5 | Phiếu trả ở mọi trạng thái | Opus | ⬜ Chưa |  |  |
+| PR 5 | Phiếu trả ở mọi trạng thái | Opus | ✅ Đã pass | 25/12 | Pull request 40: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 7 | Sửa giá bán từng dòng | Opus | ⬜ Chưa |  |  |
 | PR 8 | Điền địa chỉ mặc định | Sonnet | ⬜ Chưa |  |  |
 | PR 10 | Cho bán âm ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |

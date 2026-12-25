@@ -21,6 +21,15 @@ SELECT coalesce(sum(amount), 0)::bigint AS total
 FROM cash.payments
 WHERE order_id = @order_id;
 
+-- name: OrderPaidTotal :one
+-- Tiền khách đã trả cho đơn khi đơn còn thu tiền: như PaymentsTotal nhưng không trừ phiếu chi hoàn của phiếu khách trả
+-- (tiền của đơn gốc giữ nguyên khi chi hoàn phiếu trả); chưa có phiếu → 0.
+SELECT coalesce(sum(p.amount), 0)::bigint AS total
+FROM cash.payments AS p
+LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
+WHERE p.order_id = @order_id
+  AND r.source IS DISTINCT FROM 'customer_return';
+
 -- name: PaidBeforeCancel :one
 -- Tổng tiền khách đã trả cho đơn tính vào nghĩa vụ hoàn khi hủy: mọi phiếu trừ bù đổi hàng (exchange_credit là tiền
 -- của đơn gốc chuyển sang, không phải tiền khách trả cho đơn này); chưa có phiếu → 0.
