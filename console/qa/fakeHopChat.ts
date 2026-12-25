@@ -1,0 +1,262 @@
+// Hộp chat giả cho hồ sơ "thuong" của dev:gia: 2 page Facebook, 1 Zalo OA, hội thoại với tên, SĐT bịa. Trang điều khiển
+// /api/v1/gia/hop-chat đổi số hội thoại (0, 5, 200), bơm tin mới, làm hỏng page, cắt kênh realtime. Chỉ dev server nạp
+// tệp này, bản dựng không có.
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ChannelAccount, ConversationSummary, ConversationTag } from "../src/api/index.ts";
+import { platformOf } from "../src/screens/inbox/platform.ts";
+
+const ME = "0195f3b2-0000-7000-8000-000000000001";
+const id = (group: number, n: number) => `0195f3b2-00${String(group)}-7000-8000-${n.toString(16).padStart(12, "0")}`;
+
+const page = (n: number, name: string, externalId: string): ChannelAccount => ({
+  id: id(81, n),
+  channel: "pancake",
+  externalId,
+  name,
+  status: "active",
+  sendMode: "read_only",
+  humanAgentEnabled: false,
+  subscribedFields: [],
+  version: 1,
+});
+const PAGES = [
+  page(1, "ELIMAZ Official", "100000000000001"),
+  page(2, "ELIMAZ Outlet Hà Nội", "100000000000002"),
+  page(3, "ELIMAZ Zalo OA", "zl_000000000000000001"),
+];
+
+const PEOPLE = [
+  { id: ME, name: "An" },
+  { id: id(82, 2), name: "Bình" },
+  { id: id(82, 3), name: "Chi" },
+];
+
+const TAGS: ConversationTag[] = ["Đã lên đơn", "Hỏi size", "Khách sỉ", "Đổi trả"].map((name, i) => ({
+  id: id(83, i + 1),
+  name,
+  color: "soft",
+  sort: i,
+  version: 1,
+}));
+
+const FAMILY = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đặng", "Bùi", "Đỗ", "Ngô"];
+const GIVEN = ["Hạnh", "Vân", "Trang", "Yến", "Nhung", "Loan", "Thảo", "Quỳnh", "Tâm", "Huệ", "Ly", "Sen", "Xuân"];
+const SNIPPETS = [
+  "Shop ơi mẫu này còn size M không ạ?",
+  "Cho chị xin giá với",
+  "[Tệp đính kèm]",
+  "Ok em, gửi về địa chỉ cũ cho chị nhé",
+  "Chị đổi sang màu be được không em, màu hồng chị mặc hơi chói",
+  "Bao giờ hàng về vậy shop",
+];
+const LONG_NAME = "Công Tằng Tôn Nữ Hoàng Thị Bích Phượng Linh Đan (Shop Sỉ Lẻ Thời Trang Công Sở Biên Hòa)";
+
+interface Row {
+  c: ConversationSummary;
+  phone: string;
+}
+
+function make(i: number, now: number): Row {
+  const pageNo = i % 5 === 3 ? 2 : i % 2;
+  const comment = i % 7 === 4;
+  const out = i % 4 === 2;
+  // Dòng đầu cách nhau vài phút, càng xa càng thưa (tới nhiều ngày trước).
+  const at = now - (i * 4 + Math.max(0, i - 8) ** 2 * 3) * 60_000 - 20_000;
+  const c: ConversationSummary = {
+    id: id(84, i + 1),
+    pageId: PAGES[pageNo]?.id ?? "",
+    kind: comment ? "comment" : "inbox",
+    status: i % 11 === 9 ? "pending" : i % 13 === 12 ? "done" : "open",
+    customer: {
+      id: id(85, i + 1),
+      name: i === 1 ? LONG_NAME : `${FAMILY[i % FAMILY.length] ?? ""} Thị ${GIVEN[(i * 3) % GIVEN.length] ?? ""}`,
+    },
+    ...(i % 3 === 0 ? {} : { assignee: PEOPLE[i % 3 === 1 ? 0 : 1 + (i % 2)] }),
+    tags: i % 4 === 1 ? TAGS.slice(i % 3, (i % 3) + 1) : [],
+    unreadCount: out ? 0 : i === 0 ? 2 : i === 1 ? 120 : i % 6 === 5 ? 1 : 0,
+    lastMessageAt: new Date(at).toISOString(),
+    lastSnippet: SNIPPETS[i % SNIPPETS.length] ?? "",
+    lastDirection: out ? "out" : "in",
+    ...(i % 9 === 2 && out ? { lastSendFailed: true } : {}),
+    ...(comment ? { post: { id: id(86, i + 1), snippet: "Đầm linen mới về" } } : {}),
+    hasOpenDraft: false,
+    version: 1,
+  };
+  return { c, phone: `09${String(10_000_000 + ((i * 7_654_321) % 89_999_999))}` };
+}
+
+const state = {
+  rows: [] as Row[],
+  noPages: false,
+  broken: false,
+  offline: false,
+  pumped: 0,
+  pump: undefined as ReturnType<typeof setInterval> | undefined,
+  streams: new Set<ServerResponse>(),
+};
+const fill = (n: number) => {
+  state.rows = Array.from({ length: n }, (_, i) => make(i, Date.now()));
+};
+fill(200);
+
+/** Kênh realtime: mở và giữ nhịp tim; "mất kết nối" thì từ chối. */
+export function hopChatStream(res: ServerResponse): void {
+  if (state.offline) {
+    res.writeHead(503);
+    res.end();
+    return;
+  }
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+  res.write(":\n\n");
+  state.streams.add(res);
+  const beat = setInterval(() => res.write(":\n\n"), 20_000);
+  res.on("close", () => {
+    clearInterval(beat);
+    state.streams.delete(res);
+  });
+}
+
+/** Một tin khách mới: lần lượt một hội thoại đang mở ở phía dưới, lần thứ tư là một khách chưa từng nhắn. */
+function pumpOne(): void {
+  state.pumped++;
+  const k = state.pumped;
+  const open = state.rows.filter((r) => r.c.status === "open");
+  let row = k % 4 === 0 ? undefined : open[(k * 7) % Math.max(open.length, 1)];
+  if (row === undefined) {
+    row = make(1_000 + k, Date.now());
+    row.c.status = "open";
+    row.c.unreadCount = 0;
+    state.rows.push(row);
+  }
+  row.c.lastMessageAt = new Date().toISOString();
+  row.c.lastSnippet = `Tin mới số ${String(k)}`;
+  row.c.lastDirection = "in";
+  delete row.c.lastSendFailed;
+  row.c.unreadCount++;
+  const data = JSON.stringify({ topic: "conversation.changed", entity: { type: "conversation", id: row.c.id } });
+  for (const s of state.streams) s.write(`event: changed\ndata: ${data}\n\n`);
+}
+
+const ACTIONS: Readonly<Record<string, () => void>> = {
+  "n=0": () => {
+    fill(0);
+  },
+  "n=5": () => {
+    fill(5);
+  },
+  "n=200": () => {
+    fill(200);
+  },
+  tin: pumpOne,
+  "bom=1": () => {
+    state.pump ??= setInterval(pumpOne, 3_000);
+  },
+  "bom=0": () => {
+    clearInterval(state.pump);
+    state.pump = undefined;
+  },
+  "page=hong": () => {
+    state.broken = true;
+  },
+  "page=khong": () => {
+    state.noPages = true;
+  },
+  "page=tot": () => {
+    state.broken = false;
+    state.noPages = false;
+  },
+  "mang=mat": () => {
+    state.offline = true;
+    for (const s of state.streams) s.end();
+  },
+  "mang=co": () => {
+    state.offline = false;
+  },
+};
+
+const BUTTONS: readonly [string, string][] = [
+  ["n=0", "0 hội thoại"],
+  ["n=5", "5 hội thoại"],
+  ["n=200", "200 hội thoại"],
+  ["tin", "Một tin mới"],
+  ["bom=1", "Bơm tin liên tục (3 giây một tin)"],
+  ["bom=0", "Dừng bơm"],
+  ["page=hong", "Một page mất kết nối"],
+  ["page=khong", "Chưa nối page nào (chọn thêm 0 hội thoại)"],
+  ["page=tot", "Page bình thường"],
+  ["mang=mat", "Mất kết nối"],
+  ["mang=co", "Có kết nối lại"],
+];
+
+const PANEL = `<!doctype html><meta charset="utf-8"><title>Điều khiển Hộp chat giả</title>
+<body style="font:16px system-ui;padding:16px">${BUTTONS.map(([k, text]) => `<p><a href="?${k}">${text}</a></p>`).join(
+  "",
+)}<p>Bấm xong quay lại tab Hộp chat (đổi số hội thoại thì tải lại trang).</p>`;
+
+function list(q: URLSearchParams) {
+  const is = (k: string, v: string | undefined) => !q.has(k) || q.get(k) === v;
+  const text = (q.get("q") ?? "").toLocaleLowerCase("vi-VN");
+  const since = Date.parse(q.get("updatedSince") ?? "");
+  const platform = new Map(PAGES.map((p) => [p.id, platformOf(p)]));
+  const all = state.rows
+    .filter(({ c, phone }) => {
+      const who = q.get("assignee");
+      return (
+        is("status", c.status) &&
+        is("kind", c.kind) &&
+        is("pageId", c.pageId) &&
+        is("platform", platform.get(c.pageId)) &&
+        (who === null || (who === "none" ? c.assignee === undefined : c.assignee?.id === (who === "me" ? ME : who))) &&
+        (!q.has("tagId") || c.tags.some((t) => t.id === q.get("tagId"))) &&
+        (!q.has("unread") || c.unreadCount > 0) &&
+        (text === "" ||
+          (/^\d+$/.test(text) ? phone.endsWith(text) : c.customer.name.toLocaleLowerCase("vi-VN").includes(text))) &&
+        (Number.isNaN(since) || Date.parse(c.lastMessageAt) >= since)
+      );
+    })
+    .map((r) => r.c)
+    .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt) || b.id.localeCompare(a.id));
+  const limit = Number(q.get("limit") ?? "50");
+  const from = Number(q.get("cursor") ?? "0");
+  const items = all.slice(from, from + limit);
+  return from + limit < all.length ? { items, nextCursor: String(from + limit) } : { items };
+}
+
+function read(url: URL): unknown {
+  const pages = state.noPages
+    ? []
+    : PAGES.map((p, i) => (state.broken && i === 1 ? { ...p, status: "degraded" as const } : p));
+  const path = url.pathname;
+  if (path === "/api/v1/conversations") return list(url.searchParams);
+  if (path === "/api/v1/conversations/counts") {
+    const open = state.rows.filter((r) => r.c.status === "open").map((r) => r.c);
+    return {
+      byPage: PAGES.map((p) => ({
+        pageId: p.id,
+        open: open.filter((c) => c.pageId === p.id).length,
+        unread: open.filter((c) => c.pageId === p.id && c.unreadCount > 0).length,
+      })),
+      mine: open.filter((c) => c.assignee?.id === ME).length,
+      unassigned: open.filter((c) => c.assignee === undefined).length,
+    };
+  }
+  if (path === "/api/v1/channels") return { items: pages };
+  if (path === "/api/v1/conversation-tags") return { items: TAGS };
+  if (/^\/api\/v1\/channels\/[^/]+\/assignable-users$/u.test(path)) return { items: PEOPLE };
+  return undefined;
+}
+
+/** Trả lời nếu là đường của Hộp chat; đường khác thì false. */
+export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
+  if (url.pathname === "/api/v1/gia/hop-chat") {
+    ACTIONS[url.search.slice(1)]?.();
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(PANEL);
+    return true;
+  }
+  const body = (req.method ?? "GET") === "GET" ? read(url) : undefined;
+  if (body === undefined) return false;
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+  return true;
+}

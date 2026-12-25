@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
+import { hopChatGia, hopChatStream } from "./fakeHopChat.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
@@ -38,10 +39,11 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       return;
     }
     if (pathname === "/api/v1/stream") {
-      // Kênh realtime: mở rồi để im (không có báo hiệu nào), màn tự làm mới theo lịch.
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      // Kênh realtime: im, trừ tin bơm thử của Hộp chat giả.
+      hopChatStream(res);
       return;
     }
+    if (profile === "thuong" && hopChatGia(req, res, url)) return;
     if (pathname.startsWith("/api/v1/gia/bao-cao/")) {
       // Số báo cáo máy chủ chưa có: mọi hồ sơ đều dùng bộ giả riêng (không có trong openapi).
       void readJSON(req).then((body) => {

@@ -1,8 +1,9 @@
 // Nền tảng của tài khoản kênh: mọi kênh về chung Hộp chat, ô chọn nền tảng ở
 // đầu danh sách lọc theo nền tảng; mở Hộp chat là về nền tảng mặc định (Facebook lúc đầu, đổi được).
 import type { ChannelAccount } from "../../api";
+import type { Platform } from "./pendingApi";
 
-export type Platform = "facebook" | "tiktok" | "zalo" | "instagram" | "shopee" | "other";
+export type { Platform };
 export type PlatformChoice = Platform | "all";
 
 export const PLATFORM_LABEL: Readonly<Record<PlatformChoice, string>> = {
@@ -10,12 +11,13 @@ export const PLATFORM_LABEL: Readonly<Record<PlatformChoice, string>> = {
   facebook: "Facebook",
   tiktok: "TikTok",
   zalo: "Zalo OA",
+  zalo_personal: "Zalo cá nhân",
   instagram: "Instagram",
   shopee: "Shopee",
   other: "Khác",
 };
 
-const ORDER: readonly Platform[] = ["facebook", "tiktok", "zalo", "instagram", "shopee", "other"];
+const ORDER: readonly Platform[] = ["facebook", "tiktok", "zalo", "zalo_personal", "instagram", "shopee", "other"];
 
 /** Khóa localStorage: nền tảng mở sẵn khi vào Hộp chat trên máy này. */
 export const DEFAULT_PLATFORM_KEY = "crm.inbox.platform";
@@ -23,7 +25,8 @@ export const FIRST_DEFAULT: PlatformChoice = "facebook";
 
 /**
  * Nền tảng gốc của tài khoản. Kênh pancake: đọc từ tiền tố mã page như máy chủ (pancake.Platform): số thuần = Facebook,
- * "tt_" = TikTok (đã thấy thật 15/12/2026); "pzl_", "igo_", "spo_" là đoán theo cách Pancake đặt.
+ * "tt_", "ttm_", "tts_" = TikTok, "zl_" =
+ * Zalo OA, "pzl_" = Zalo cá nhân (tài liệu Pancake, đọc 25/12/2026); "igo_", "spo_" là đoán theo cách Pancake đặt.
  */
 export function platformOf(a: Pick<ChannelAccount, "channel" | "externalId">): Platform {
   if (a.channel === "facebook") return "facebook";
@@ -31,8 +34,9 @@ export function platformOf(a: Pick<ChannelAccount, "channel" | "externalId">): P
   if (a.channel !== "pancake") return "other";
   const id = a.externalId;
   if (/^\d+$/.test(id)) return "facebook";
-  if (id.startsWith("tt_")) return "tiktok";
-  if (id.startsWith("pzl_") || id.startsWith("zl_")) return "zalo";
+  if (/^tt[ms]?_/.test(id)) return "tiktok";
+  if (id.startsWith("zl_")) return "zalo";
+  if (id.startsWith("pzl_")) return "zalo_personal";
   if (id.startsWith("igo_") || id.startsWith("ig_")) return "instagram";
   if (id.startsWith("spo_")) return "shopee";
   return "other";
@@ -51,13 +55,14 @@ export function pagesOf(accounts: readonly ChannelAccount[], p: PlatformChoice):
 
 const CHOICES: readonly PlatformChoice[] = ["all", ...ORDER];
 
-function parse(v: string | null): PlatformChoice {
-  return CHOICES.find((c) => c === v) ?? FIRST_DEFAULT;
+/** Lựa chọn nền tảng đọc từ URL hay máy; chữ lạ → undefined. */
+export function platformChoice(v: string | null): PlatformChoice | undefined {
+  return CHOICES.find((c) => c === v);
 }
 
 export function readDefaultPlatform(): PlatformChoice {
   try {
-    return parse(localStorage.getItem(DEFAULT_PLATFORM_KEY));
+    return platformChoice(localStorage.getItem(DEFAULT_PLATFORM_KEY)) ?? FIRST_DEFAULT;
   } catch {
     return FIRST_DEFAULT;
   }

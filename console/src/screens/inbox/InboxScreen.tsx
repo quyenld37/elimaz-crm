@@ -1,0 +1,150 @@
+// Màn Hộp chat /inbox (plan docs/plan/hop-chat.md, việc 1): ba cột danh sách, khung chat, khung phải; mỗi cột cuộn riêng,
+// cả màn vừa màn hình. Tới 1100 còn hai cột (khung phải mở bằng nút), dưới 768 một cột. Bộ lọc nằm trên URL, chữ tìm
+// thì không; mở lại màn thì giữ bộ lọc lần trước. Đổi hội thoại không dựng lại danh sách nên nó đứng yên chỗ đang xem.
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { ArrowLeft, UserRound } from "lucide-react";
+import { listChannelAccounts } from "../../api";
+import { unwrap } from "../../app/errors";
+import { queryKey } from "../../app/queryClient";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "cn";
+import { useDebounced } from "../../shared/khung";
+import { subscribeMedia } from "../../shared/media";
+import { Thread } from "./conversation/Thread";
+import { ConversationList } from "./ConversationList";
+import { hasFilterParams, readFilters, writeFilters, type InboxFilters } from "./inboxRules";
+import { platformsOf, readDefaultPlatform, writeDefaultPlatform, type PlatformChoice } from "./platform";
+import { readSavedFilters, saveFilters } from "./prefs";
+import { SidePanel } from "./side-panel/SidePanel";
+
+const TWO_COLUMNS = "(width <= 1100px)";
+const onTwoColumns = subscribeMedia(TWO_COLUMNS);
+const isTwoColumns = () => typeof window.matchMedia === "function" && window.matchMedia(TWO_COLUMNS).matches;
+
+/** Bộ lọc: trên URL; URL trống thì lấy bộ lọc lần trước của máy này. Chữ tìm chỉ ở trong màn. */
+function useInboxFilters() {
+  const [sp, setSp] = useSearchParams();
+  const [text, setText] = useState("");
+  const q = useDebounced(text.trim());
+  const [defaultPlatform, setDefault] = useState(readDefaultPlatform);
+  const saved = hasFilterParams(sp) ? "" : readSavedFilters();
+  const stored = readFilters(saved === "" ? sp : new URLSearchParams(saved));
+  // Mở lại màn: bộ lọc lần trước lên URL.
+  useEffect(() => {
+    if (saved !== "") setSp(writeFilters(readFilters(new URLSearchParams(saved))), { replace: true });
+  }, [saved, setSp]);
+  const filters: InboxFilters = { ...stored, q };
+  const set = (patch: Partial<InboxFilters>) => {
+    const next = writeFilters({ ...filters, ...patch });
+    saveFilters(next.toString());
+    setSp(next, { replace: true });
+  };
+  return {
+    filters,
+    set,
+    text,
+    setText,
+    search: writeFilters(filters).toString(),
+    defaultPlatform,
+    makeDefault: (p: PlatformChoice) => {
+      writeDefaultPlatform(p);
+      setDefault(p);
+      set({ platform: "" });
+    },
+  };
+}
+export type InboxFilterState = ReturnType<typeof useInboxFilters>;
+
+export function InboxScreen() {
+  const { conversationId } = useParams();
+  const state = useInboxFilters();
+  const accounts = useQuery({
+    queryKey: queryKey("channel.accounts"),
+    queryFn: () => unwrap(listChannelAccounts()),
+  });
+  const two = useSyncExternalStore(onTwoColumns, isTwoColumns, () => false);
+  const items = accounts.data?.items;
+  const chosen = state.filters.platform === "" ? state.defaultPlatform : state.filters.platform;
+  // Nền tảng chưa có page nào thì xem tất cả, khỏi ra danh sách trống vô cớ.
+  const platform = items !== undefined && chosen !== "all" && !platformsOf(items).includes(chosen) ? "all" : chosen;
+  const open = conversationId !== undefined;
+  const back = `/inbox${state.search === "" ? "" : `?${state.search}`}`;
+
+  return (
+    <div className="relative min-h-0 flex-1">
+      <h1 className="sr-only">Hộp chat</h1>
+      <div className="absolute inset-0 flex overflow-hidden bg-background">
+        {/* Điện thoại: khung chat phủ lên; danh sách chỉ ẩn đi để giữ chỗ đang cuộn. */}
+        <section
+          aria-label="Danh sách hội thoại"
+          className={cn("flex w-full min-w-0 flex-col md:w-80 md:shrink-0 md:border-r", open && "max-md:invisible")}
+        >
+          <ConversationList state={state} platform={platform} accounts={items} selected={conversationId} />
+        </section>
+        <section
+          aria-label="Khung chat"
+          className={cn(
+            "flex min-w-0 flex-1 flex-col bg-page max-md:absolute max-md:inset-0",
+            !open && "max-md:hidden",
+          )}
+        >
+          <Thread
+            conversationId={conversationId}
+            back={
+              <Button asChild variant="ghost" size="icon-lg" className="md:hidden">
+                <Link to={back} aria-label="Quay lại danh sách">
+                  <ArrowLeft />
+                </Link>
+              </Button>
+            }
+            info={two && open ? <InfoButton key={conversationId} conversationId={conversationId} /> : null}
+          />
+        </section>
+        {!two && (
+          <aside aria-label="Thông tin khách" className="flex w-100 shrink-0 flex-col border-l">
+            <SidePanel conversationId={conversationId} />
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Màn hai cột và điện thoại: khung phải mở bằng nút, điện thoại là ngăn kéo từ dưới. */
+function InfoButton({ conversationId }: { conversationId: string }) {
+  const phone = useIsMobile();
+  const trigger = (
+    <Button variant="outline" className="max-md:h-11">
+      <UserRound /> Thông tin khách
+    </Button>
+  );
+  if (phone) {
+    return (
+      <Drawer>
+        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+        <DrawerContent aria-describedby={undefined} className="h-[80vh]">
+          <DrawerHeader className="sr-only">
+            <DrawerTitle>Thông tin khách</DrawerTitle>
+          </DrawerHeader>
+          <SidePanel conversationId={conversationId} />
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+  return (
+    <Sheet>
+      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <SheetContent aria-describedby={undefined} className="gap-0 data-[side=right]:sm:max-w-100">
+        <SheetHeader className="border-b">
+          <SheetTitle>Thông tin khách</SheetTitle>
+        </SheetHeader>
+        <SidePanel conversationId={conversationId} />
+      </SheetContent>
+    </Sheet>
+  );
+}

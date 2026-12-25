@@ -1,5 +1,5 @@
 // Quy luật thuần của màn Hộp chat: bộ lọc trên URL, gộp
-// các lần tải theo id, chữ số chưa đọc, giờ, nhãn, tên kênh. Không gọi API, không đụng DOM.
+// các lần tải theo id, giữ thứ tự khi đang cuộn, chữ số chưa đọc, giờ, nhãn, tên kênh. Không gọi API, không đụng DOM.
 import type {
   ChannelAccount,
   ConversationKind,
@@ -8,7 +8,8 @@ import type {
   ListConversationsData,
 } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
-import { PLATFORM_LABEL, platformOf, type Platform } from "./platform";
+import type { ListQueryExtra } from "./pendingApi";
+import { PLATFORM_LABEL, platformChoice, platformOf, type Platform, type PlatformChoice } from "./platform";
 
 export const PAGE_SIZE = 50;
 /** Khóa localStorage: bộ lọc lần trước trên máy này. */
@@ -20,6 +21,8 @@ export type StatusFilter = ConversationStatus | "all";
 export type KindFilter = ConversationKind | "all";
 
 export interface InboxFilters {
+  /** "" là nền tảng mặc định của máy. */
+  platform: PlatformChoice | "";
   /** Mã tài khoản kênh (Page); "" là mọi tài khoản. */
   page: string;
   status: StatusFilter;
@@ -29,6 +32,7 @@ export interface InboxFilters {
   tag: string;
   kind: KindFilter;
   unread: boolean;
+  /** Chữ tìm: chỉ giữ trong màn, không lên URL hay máy (có thể là SĐT). */
   q: string;
   /** "Khách chưa trả lời" (CH16, trạng thái D): hiện danh sách nhắn lại thay danh sách hội thoại. */
   followUp: boolean;
@@ -36,6 +40,7 @@ export interface InboxFilters {
 
 /** Bộ lọc mặc định lần đầu: Đang mở, Mọi người, Mọi nhãn, Tin và comment. */
 export const DEFAULT_FILTERS: InboxFilters = {
+  platform: "",
   page: "",
   status: "open",
   assignee: "",
@@ -55,9 +60,9 @@ export const STATUS_OPTIONS: readonly [StatusFilter, string][] = [
 ];
 
 export const KIND_OPTIONS: readonly [KindFilter, string][] = [
-  ["all", "Tin và comment"],
+  ["all", "Tin và bình luận"],
   ["inbox", "Chỉ tin nhắn"],
-  ["comment", "Chỉ comment"],
+  ["comment", "Chỉ bình luận"],
 ];
 
 export const STATUS_TEXT: Readonly<Record<ConversationStatus, string>> = {
@@ -68,20 +73,21 @@ export const STATUS_TEXT: Readonly<Record<ConversationStatus, string>> = {
 };
 
 /** Tham số URL của bộ lọc; có ít nhất một thì URL là nguồn bộ lọc (không lấy bộ lọc đã lưu). */
-export const FILTER_PARAMS = ["page", "status", "assignee", "tag", "kind", "unread", "q", "followup"] as const;
+export const FILTER_PARAMS = ["platform", "page", "status", "assignee", "tag", "kind", "unread", "followup"] as const;
 
 const pick = <T extends string>(opts: readonly [T, string][], v: string | null, dflt: T): T =>
   opts.find(([k]) => k === v)?.[0] ?? dflt;
 
 export function readFilters(sp: URLSearchParams): InboxFilters {
   return {
+    platform: platformChoice(sp.get("platform")) ?? "",
     page: sp.get("page") ?? "",
     status: pick(STATUS_OPTIONS, sp.get("status"), DEFAULT_FILTERS.status),
     assignee: sp.get("assignee") ?? "",
     tag: sp.get("tag") ?? "",
     kind: pick(KIND_OPTIONS, sp.get("kind"), DEFAULT_FILTERS.kind),
     unread: sp.get("unread") === "1",
-    q: sp.get("q") ?? "",
+    q: "",
     followUp: sp.get("followup") === "1",
   };
 }
@@ -90,13 +96,13 @@ export function readFilters(sp: URLSearchParams): InboxFilters {
 export function writeFilters(f: InboxFilters): URLSearchParams {
   const d = DEFAULT_FILTERS;
   const fields: [string, string, string][] = [
+    ["platform", f.platform, d.platform],
     ["page", f.page, d.page],
     ["status", f.status, d.status],
     ["assignee", f.assignee, d.assignee],
     ["tag", f.tag, d.tag],
     ["kind", f.kind, d.kind],
     ["unread", f.unread ? "1" : "", ""],
-    ["q", f.q, d.q],
     ["followup", f.followUp ? "1" : "", ""],
   ];
   return new URLSearchParams(fields.filter(([, v, dv]) => v !== dv).map(([k, v]) => [k, v]));
@@ -121,11 +127,12 @@ export function searchable(q: string): boolean {
   return /^\d+$/.test(t) ? t.length >= MIN_DIGITS : t.length >= MIN_Q;
 }
 
-export type ListQuery = NonNullable<ListConversationsData["query"]>;
+export type ListQuery = NonNullable<ListConversationsData["query"]> & ListQueryExtra;
 
 /** Tham số listConversations của bộ lọc (trang đầu, không con trỏ). */
 export function listQuery(f: InboxFilters): ListQuery {
   const q: ListQuery = {};
+  if (f.platform !== "" && f.platform !== "all") q.platform = f.platform;
   if (f.status !== "all") q.status = f.status;
   if (f.kind !== "all") q.kind = f.kind;
   if (f.assignee !== "") q.assignee = f.assignee;
@@ -161,6 +168,36 @@ export function mergeRows(loads: readonly Stamped[]): ConversationSummary[] {
     }
   }
   return [...best.values()].map((v) => v.row).sort(compareRows);
+}
+
+/** Danh sách đang đứng yên (người xem cuộn xuống): thứ tự và giờ tin cuối lúc rời đầu danh sách. */
+export interface Held {
+  order: readonly string[];
+  at: ReadonlyMap<string, number>;
+  newest: number;
+}
+
+export function holdOrder(rows: readonly ConversationSummary[]): Held {
+  const at = new Map(rows.map((r) => [r.id, Date.parse(r.lastMessageAt)]));
+  return { order: rows.map((r) => r.id), at, newest: Math.max(0, ...at.values()) };
+}
+
+/**
+ * Dòng vẽ khi đang đứng yên: giữ thứ tự cũ (nội dung dòng vẫn mới), hội thoại mới tới chưa chen vào, dòng cũ tải thêm
+ * nối ở cuối. `fresh`: số hội thoại có tin mới từ lúc đứng yên.
+ */
+export function heldRows(held: Held, rows: readonly ConversationSummary[]) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const kept = held.order.flatMap((id) => byId.get(id) ?? []);
+  let fresh = 0;
+  const older: ConversationSummary[] = [];
+  for (const r of rows) {
+    const t = Date.parse(r.lastMessageAt);
+    const before = held.at.get(r.id);
+    if (t > (before ?? held.newest)) fresh++;
+    else if (before === undefined) older.push(r);
+  }
+  return { rows: [...kept, ...older], fresh };
 }
 
 /** Số chưa đọc trên huy hiệu: trên 99 → "99+" (số thật đặt trong aria-label). */
@@ -219,6 +256,7 @@ const BADGE: Readonly<Record<Platform, string>> = {
   facebook: "FB",
   tiktok: "TT",
   zalo: "Z",
+  zalo_personal: "Z",
   instagram: "IG",
   shopee: "SP",
   other: "?",
