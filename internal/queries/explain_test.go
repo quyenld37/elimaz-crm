@@ -96,6 +96,7 @@ func TestPlansHaveNoSeqScan(t *testing.T) {
 		})
 	}
 	testProductPagePlans(t, f)
+	testCustomerPlans(t)
 }
 
 func withWarehouse(pf queries.ProductFilter, f *fixture) queries.ProductFilter {

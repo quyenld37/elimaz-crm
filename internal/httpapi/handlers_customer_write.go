@@ -198,19 +198,7 @@ func customerOut(p customer.Profile, now time.Time) *gen.Customer {
 		out.Identities = append(out.Identities, item)
 	}
 	for _, a := range p.Addresses {
-		addr := gen.Address{
-			Name: string(a.Name), Phone: string(a.Phone), Line: string(a.Line),
-			ProvinceCode: gen.NewOptString(a.ProvinceCode), WardCode: gen.NewOptString(a.WardCode),
-		}
-		if a.ProvinceName != "" {
-			addr.ProvinceName = gen.NewOptString(a.ProvinceName)
-		}
-		if a.WardName != "" {
-			addr.WardName = gen.NewOptString(a.WardName)
-		}
-		out.Addresses = append(out.Addresses, gen.CustomerAddress{
-			ID: a.ID, CustomerId: a.CustomerID, Address: addr, IsDefault: a.IsDefault, Version: a.Version,
-		})
+		out.Addresses = append(out.Addresses, addressOut(a))
 	}
 	return out
 }
@@ -234,4 +222,21 @@ func statsOut(s customer.Stats, now time.Time) gen.CustomerStats {
 		out.IdleDays = gen.NewOptInt32(int32(min(*days, 1<<31-1))) //nolint:gosec // đã chặn
 	}
 	return out
+}
+
+// addressOut đổi địa chỉ của khách sang CustomerAddress của hợp đồng.
+func addressOut(a customer.Address) gen.CustomerAddress {
+	addr := gen.Address{
+		Name: string(a.Name), Phone: string(a.Phone), Line: string(a.Line),
+		ProvinceCode: gen.NewOptString(a.ProvinceCode), WardCode: gen.NewOptString(a.WardCode),
+	}
+	if a.ProvinceName != "" {
+		addr.ProvinceName = gen.NewOptString(a.ProvinceName)
+	}
+	if a.WardName != "" {
+		addr.WardName = gen.NewOptString(a.WardName)
+	}
+	return gen.CustomerAddress{
+		ID: a.ID, CustomerId: a.CustomerID, Address: addr, IsDefault: a.IsDefault, Version: a.Version,
+	}
 }

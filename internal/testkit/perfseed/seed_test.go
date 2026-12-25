@@ -117,10 +117,11 @@ func TestSeed_SmallCounts(t *testing.T) {
 			LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE status NOT IN ('draft', 'cancelled')) AS n,
 			       count(*) FILTER (WHERE status = 'delivered') AS d, count(*) FILTER (WHERE status = 'returned') AS r,
 			       coalesce(sum(grand_total) FILTER (WHERE status = 'delivered'), 0) AS spent,
-			       max(created_at) FILTER (WHERE status NOT IN ('draft', 'cancelled')) AS last
+			       max(created_at) FILTER (WHERE status NOT IN ('draft', 'cancelled')) AS last,
+			       min(created_at) FILTER (WHERE status = 'delivered') AS first_buy, max(created_at) FILTER (WHERE status = 'delivered') AS last_buy
 			       FROM ord.orders o WHERE o.tenant_id = c.tenant_id AND o.customer_id = c.id) s ON true
 			WHERE c.order_count <> s.n OR c.delivered_count <> s.d OR c.returned_count <> s.r OR c.total_spent <> s.spent
-			   OR c.last_order_at IS DISTINCT FROM s.last OR c.lifecycle <> CASE WHEN s.n > 0 THEN 'customer' ELSE 'lead' END`, 0},
+			   OR (c.first_purchase_at, c.last_purchase_at, c.last_order_at) IS DISTINCT FROM (s.first_buy, s.last_buy, s.last) OR c.lifecycle <> CASE WHEN s.n > 0 THEN 'customer' ELSE 'lead' END`, 0},
 	} {
 		args := []any{}
 		if c.what == "đơn ngoài 24 tháng" {
