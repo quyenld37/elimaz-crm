@@ -47,7 +47,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     ) {
       void readJSON(req).then((body) => {
         const method = req.method ?? "GET";
-        send(khachGia(method, url) ?? donGia(method, url, body) ?? fakeResponse(spec, method, pathname, profile));
+        send(khachGia(method, url, body) ?? donGia(method, url, body) ?? fakeResponse(spec, method, pathname, profile));
       });
       return;
     }

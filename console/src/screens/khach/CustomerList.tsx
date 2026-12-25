@@ -36,8 +36,10 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
+import { CustomerDetail } from "./CustomerDetail";
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
+import { openPatch, patchParams } from "./detailParams";
 import { countCustomerTabs, listCustomerRows, type CustomerTabCounts } from "./pendingApi";
 import { TAB_FIELDS, TAB_PRESET, TABS, parseCount, readUrl, urlOf, type Ranges, type TabKey } from "./tabRules";
 
@@ -84,6 +86,11 @@ export function CustomerList() {
     setAt({ key: filterKey, cursors: next });
     show({ tab, ranges, page: next.length + 1 });
   };
+  // Popup một khách nằm trên đường link; tab, ô số, ô tìm của danh sách giữ nguyên khi mở, đóng.
+  const openId = sp.get("khach") ?? "";
+  const open = (id: string) => {
+    setSp((prev) => patchParams(prev, openPatch(id)), { replace: true });
+  };
   const firstPage = () => {
     setAt({ key: "", cursors: [] });
     show({ tab, ranges, page: 1 });
@@ -93,7 +100,7 @@ export function CustomerList() {
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    if (sp.has("trang")) setSp(urlOf({ ...readUrl(sp), page: 1 }), { replace: true });
+    if (sp.has("trang")) setSp(patchParams(sp, { trang: "" }), { replace: true });
   }, [sp, setSp]);
 
   const cursor = cursors.at(-1);
@@ -207,11 +214,11 @@ export function CustomerList() {
               {phone ? (
                 <ul className="divide-y divide-input">
                   {rows.map((c) => (
-                    <PhoneRow key={c.id} c={c} can={can} />
+                    <PhoneRow key={c.id} c={c} can={can} onOpen={open} />
                   ))}
                 </ul>
               ) : (
-                <DesktopTable rows={rows} columns={columns} measure={columns.measure} can={can} />
+                <DesktopTable rows={rows} columns={columns} measure={columns.measure} can={can} onOpen={open} />
               )}
             </div>
           )}
@@ -230,6 +237,15 @@ export function CustomerList() {
           />
         )}
       </Card>
+      {openId !== "" && (
+        <CustomerDetail
+          key={openId}
+          id={openId}
+          onClose={() => {
+            open("");
+          }}
+        />
+      )}
     </div>
   );
 }

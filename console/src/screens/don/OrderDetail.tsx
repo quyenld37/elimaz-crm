@@ -468,6 +468,7 @@ const initials = (name: string) =>
     .join("");
 
 function Customer({ o }: { o: Order }) {
+  const { can } = usePerms();
   const a = o.shipAddress;
   const c = o.customer;
   const s = c?.stats;
@@ -477,7 +478,8 @@ function Customer({ o }: { o: Order }) {
     <Section
       title="Khách hàng"
       aside={
-        c !== undefined && (
+        c !== undefined &&
+        can("customer.read") && (
           <Button asChild variant="link" className="h-auto p-0">
             <Link to={`/khach/${c.id}`}>Xem hồ sơ</Link>
           </Button>
@@ -492,7 +494,13 @@ function Customer({ o }: { o: Order }) {
             </AvatarFallback>
           </Avatar>
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <span className="max-w-full truncate font-semibold">{name}</span>
+            {c !== undefined && can("customer.read") ? (
+              <Link to={`/khach/${c.id}`} className="max-w-full truncate font-semibold hover:underline">
+                {name}
+              </Link>
+            ) : (
+              <span className="max-w-full truncate font-semibold">{name}</span>
+            )}
             {s !== undefined && s.totalSpent > 0 && (
               <span className="text-xs text-muted-foreground">
                 Đã mua <Money value={s.totalSpent} />

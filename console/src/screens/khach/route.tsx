@@ -3,6 +3,7 @@
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { CustomerList } from "./CustomerList";
+import { CustomerRedirect } from "./CustomerRedirect";
 
 export const screens: readonly ScreenRoute[] = [
   // Task 86 (M2-29). Mọi API đọc của màn cần customer.read; nút ghi hiện theo quyền riêng của từng việc.
@@ -23,7 +24,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     hidden: true,
     order: 900,
-    element: <DangLamLai />,
+    element: <CustomerRedirect />,
   },
   {
     path: "/khach/:id/gop",

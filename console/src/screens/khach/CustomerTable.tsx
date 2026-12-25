@@ -1,4 +1,5 @@
 // Các dòng của danh sách khách. Máy tính: một bảng; điện thoại: mỗi khách một thẻ.
+import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import { ChevronDown, Ellipsis, Filter, Phone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,15 @@ import type { CustomerRow } from "./pendingApi";
 
 interface RowProps {
   can: (perm: string) => boolean;
+}
+interface Openable {
+  onOpen: (id: string) => void;
+}
+
+/** Bấm chỗ trống của dòng là mở khách; nút, liên kết và menu (vẽ ngoài dòng) làm việc của chúng. */
+function openRow(e: MouseEvent<HTMLElement>, open: () => void) {
+  const t = e.target;
+  if (t instanceof Element && e.currentTarget.contains(t) && t.closest("a, button") === null) open();
 }
 
 const addressText = (c: CustomerRow) => {
@@ -104,10 +114,18 @@ function RowMenu({ c, can }: RowProps & { c: CustomerRow }) {
   );
 }
 
-function Name({ c }: { c: CustomerRow }) {
+function Name({ c, onOpen }: Openable & { c: CustomerRow }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <span className="truncate font-semibold">{c.fullName}</span>
+      <Button
+        variant="link"
+        className="h-auto min-w-0 shrink justify-start p-0 font-semibold text-foreground"
+        onClick={() => {
+          onOpen(c.id);
+        }}
+      >
+        <span className="truncate">{c.fullName}</span>
+      </Button>
       {oftenReturns(c.stats) && <StatusBadge hue="orange">Hay hoàn</StatusBadge>}
     </div>
   );
@@ -126,7 +144,8 @@ function CustomerCell({
   c,
   columns,
   can,
-}: RowProps & { id: CustomerColumnId; c: CustomerRow; columns: Columns<CustomerColumnId> }) {
+  onOpen,
+}: RowProps & Openable & { id: CustomerColumnId; c: CustomerRow; columns: Columns<CustomerColumnId> }) {
   const s = c.stats;
   switch (id) {
     case "code":
@@ -134,7 +153,7 @@ function CustomerCell({
     case "name":
       return (
         <>
-          <Name c={c} />
+          <Name c={c} onOpen={onOpen} />
           {!columns.has("address") && <div className="line-clamp-2 text-xs text-foreground-mid">{addressText(c)}</div>}
         </>
       );
@@ -168,11 +187,13 @@ export function DesktopTable({
   columns,
   measure,
   can,
-}: RowProps & {
-  rows: readonly CustomerRow[];
-  columns: Columns<CustomerColumnId>;
-  measure: Columns<CustomerColumnId>["measure"];
-}) {
+  onOpen,
+}: RowProps &
+  Openable & {
+    rows: readonly CustomerRow[];
+    columns: Columns<CustomerColumnId>;
+    measure: Columns<CustomerColumnId>["measure"];
+  }) {
   return (
     <div ref={measure}>
       {/* Kẻ nằm ở từng ô (border-separate): kẻ của dòng không đi theo cột ghim khi cuộn. */}
@@ -193,14 +214,22 @@ export function DesktopTable({
         <TableBody>
           {rows.map((c) => (
             // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
-            <TableRow key={c.id} className="border-0 bg-card transition-none hover:bg-muted">
+            <TableRow
+              key={c.id}
+              className="cursor-pointer border-0 bg-card transition-none hover:bg-muted"
+              onClick={(e) => {
+                openRow(e, () => {
+                  onOpen(c.id);
+                });
+              }}
+            >
               {columns.shown.map((col) => (
                 <TableCell
                   key={col.id}
                   style={col.style}
                   className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
                 >
-                  <CustomerCell id={col.id} c={c} columns={columns} can={can} />
+                  <CustomerCell id={col.id} c={c} columns={columns} can={can} onOpen={onOpen} />
                 </TableCell>
               ))}
             </TableRow>
@@ -211,13 +240,20 @@ export function DesktopTable({
   );
 }
 
-export function PhoneRow({ c, can }: RowProps & { c: CustomerRow }) {
+export function PhoneRow({ c, can, onOpen }: RowProps & Openable & { c: CustomerRow }) {
   const s = c.stats;
   return (
-    <li className="flex flex-col gap-1.5 p-3">
+    <li
+      className="flex flex-col gap-1.5 p-3"
+      onClick={(e) => {
+        openRow(e, () => {
+          onOpen(c.id);
+        });
+      }}
+    >
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <Name c={c} />
+          <Name c={c} onOpen={onOpen} />
           <div className="text-xs text-foreground-mid tabular-nums">{c.code}</div>
         </div>
         <RowMenu c={c} can={can} />
