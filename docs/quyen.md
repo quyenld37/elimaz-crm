@@ -182,7 +182,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `fulfillment.unmatched.read` | none | M7 | owner, manager, accountant | Xem sự kiện hãng của vận đơn ngoài hệ thống (mã vận đơn, hãng, số lần; không dữ liệu khách; Task 260, 265) |
 | `conversation.t2.read` | theo đích: page | M7 | owner, manager, sale | Xem báo cáo đối chiếu tin khi chạy chỉ xem (T2) của Page được giao (Task 260, 266) |
 | `channel.golive` | theo đích: page | M7 | owner, manager | Mở gửi Page cùng lúc bật tự động, trả Page về chỉ xem (Task 260, 267) |
-| `order.fallback.import` | none | M7 | owner, manager | Tải mẫu bảng tính đơn dự phòng, nhập lại đơn ghi tay khi CRM gặp sự cố (Task 260, 268) |
+| `order.fallback.import` | none | M7 | owner, manager | Tải mẫu bảng tính đơn dự phòng, nhập lại đơn ghi tay khi CRM gặp sự cố (Task 260, 268). Ngoại lệ của `order.discount`: đơn nhập từ bảng tính nhận giảm dòng mà không cần khóa đó (PQ-1) |
 | `reporting.launch.read` | none | M7 | owner, manager, accountant | Xem báo cáo sẵn sàng dữ liệu, lượt chạy đêm mở, theo dõi 14 ngày sau mở bán (Task 260, 269–271) |
 | `reporting.launch.run` | toàn shop | M7 | owner, manager | Bắt đầu, kết thúc các bước của đêm mở, đánh giá mốc đi/dừng (Task 260, 270) |
 | `reporting.launch.decide` | toàn shop | M7 | owner | Tạo lượt chạy đêm mở, quyết đi/dừng, mở bán, đóng theo dõi; chỉ người quyết của lượt chạy (Q25; Task 260, 270, 271) |
