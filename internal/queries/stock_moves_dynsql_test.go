@@ -789,6 +789,10 @@ func TestStockMoveLines_MatchMoves(t *testing.T) {
 	for _, c := range moveCases() {
 		c.run(e)
 	}
+	// Phiếu đã sửa hiện số mới, phiếu đã xóa không còn dòng nào (KHO-5).
+	e.edit(e.document(inventory.KindImport, inventory.PartyOther, e.w1, e.cost(e.dress, 5, 50000)),
+		e.cost(e.dress, 3, 60000), e.cost(e.shirt, 1, 20000))
+	e.remove(e.document(inventory.KindImport, inventory.PartyOther, e.w1, e.cost(e.shirt, 4, 10000)))
 
 	moves, _, _ := e.list(queries.MoveFilter{Scope: allStock(), Limit: 100})
 	lines, next, total := e.lineList(queries.MoveLineFilter{MoveFilter: queries.MoveFilter{Scope: allStock(), Limit: 100}})
