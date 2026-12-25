@@ -8,7 +8,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 5/13 | 0/2 |
-| Tổng quan | 4/4 | ✅ Chốt 25/12 | 3/4 | 🔄 Đang làm |
+| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 2/5 | ⬜ Chưa |
 | Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
 | Cài đặt | 3/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
@@ -60,8 +60,8 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | 🔄 Đang làm | 25/12 | Pull request 64: đã nối Kênh bán, biểu đồ, Đơn hàng, Đơn mới, Tồn kho. Còn Lợi nhuận (TQ-4), Bán chạy (BC-3), đối số thật |
-| TQ-4 | Lợi nhuận theo kênh | Opus | ⬜ Chưa |  | Chủ shop 25/12: phải hiện Lợi nhuận, %DT. Chờ KHO-2 gộp |
+| Màn 5 | Nối API thật | Sonnet | 🔄 Đang làm | 25/12 | Pull request 64 đã gộp: 5 khối và cột Lợi nhuận đã nối. Còn Bán chạy (chờ BC-3), đối số thật |
+| TQ-4 | Lợi nhuận theo kênh | Opus | ✅ Xong | 25/12 | Pull request 69 đã gộp, reviewer ĐẠT, CI xanh (`TestOverview_Cost`, `TestReportsAPI_OverviewProfit`) |
 
 ## Báo cáo
 
