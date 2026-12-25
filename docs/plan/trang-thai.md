@@ -44,7 +44,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | # | Module | Plan duyệt | Plan kỹ thuật | Dựng màn giả | Chủ shop chốt màn | Máy chủ bổ sung | Nối API, chạy thử | Gộp vào main |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Đơn hàng | xong 23/12 | xong 25/12 (`ky-thuat/don-hang-man-hinh.md`, `don-hang-may-chu.md`: đủ PR 1–13 và nối API) | xong 24/12: 6 việc của plan màn hình | Phần A chốt 23/12; phần còn lại chưa | PR 1–4 xong (PR #13); PR 5–13 chưa | chưa | màn hình: #11, #18; máy chủ PR 1–4: #13 |
-| 2 | Sản phẩm | xong 24/12 | xong (PR #15) | xong 25/12: 8/8 | chờ chủ shop | đang: SP-1, SP-4, SP-5 xong; SP-2, SP-3 chưa | chưa | chưa |
+| 2 | Sản phẩm | xong 24/12 | xong (PR #15) | xong 25/12: 8/8 | chốt 25/12 | xong 25/12: SP-1 đến SP-5 (PR #23, #34, #47, #20, #17) | đang (feat/san-pham-man-hinh-2412) | máy chủ: xong; màn hình: chưa |
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chốt 25/12 | đang: TQ-1, TQ-2, TQ-3 xong (PR #41, #43, #45); TQ-4 chờ KHO-2 | chưa | chưa |

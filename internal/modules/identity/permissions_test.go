@@ -104,7 +104,8 @@ func TestPermissionsList(t *testing.T) {
 		"order.discount.approve": identity.ScopeNone, "order.return": identity.ScopeNone,
 		"order.return.receive": identity.ScopeNone, "order.duplicates.resolve": identity.ScopeNone,
 		"order.settings.manage": identity.ScopeShop, "promotion.read": identity.ScopeNone,
-		"promotion.manage": identity.ScopeShop,
+		"shop.settings.manage": identity.ScopeShop, // CD-1
+		"promotion.manage":     identity.ScopeShop,
 		// Cài đặt (CD-3).
 		"print.templates.read": identity.ScopeNone, "print.templates.manage": identity.ScopeShop,
 		// M3 (kế hoạch M3 Task M3-04; kết nối hãng và cài đặt vận chuyển là chính sách toàn shop: ScopeShop).
