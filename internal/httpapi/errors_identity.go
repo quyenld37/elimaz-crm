@@ -16,9 +16,9 @@ const (
 	codeLastOwner         = "last_owner"
 	codeEmailTaken        = "email_taken"
 	codeOwnerRoleLocked   = "owner_role_locked"
-	codeRoleInUse         = "role_in_use"
 	codeRoleArchived      = "role_archived"
 	codeRoleNameTaken     = "role_name_taken"
+	codeRolesFixed        = "roles_fixed"
 	codeUnknownPermission = "unknown_permission"
 	// Khóa dịch vụ (Task 189).
 	codeIPNotAllowed        = "ip_not_allowed"
@@ -39,7 +39,7 @@ func identityError(err error) (status int, code string, ok bool) {
 		{identity.ErrStaffNotFound, http.StatusNotFound, codeNotFound},
 		{identity.ErrInvalidInput, http.StatusBadRequest, codeInvalidInput},
 		{identity.ErrOwnerRoleLocked, http.StatusConflict, codeOwnerRoleLocked},
-		{identity.ErrRoleInUse, http.StatusConflict, codeRoleInUse},
+		{identity.ErrRolesFixed, http.StatusUnprocessableEntity, codeRolesFixed},
 		{identity.ErrRoleArchived, http.StatusConflict, codeRoleArchived},
 		{identity.ErrRoleNameTaken, http.StatusConflict, codeRoleNameTaken},
 		{identity.ErrUnknownPermission, http.StatusUnprocessableEntity, codeUnknownPermission},

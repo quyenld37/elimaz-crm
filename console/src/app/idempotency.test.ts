@@ -23,6 +23,10 @@ const member: StaffMember = {
   version: 1,
   createdAt: "2026-11-18T00:00:00Z",
   grants: [],
+  roleKey: null,
+  warehouseIds: null,
+  hasOwnPermissions: false,
+  isOwner: false,
 };
 const ok = () => json(201, member);
 const busy = (retryAfter = "1") => json(503, { error: "retry_later", request_id: "r" }, { "retry-after": retryAfter });

@@ -2058,8 +2058,9 @@ func (s *Server) handleArchiveCategoryRequest(args [1]string, argsEscaped bool, 
 
 // handleArchiveRoleRequest handles archiveRole operation.
 //
-// Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ
-// được vai trò Chủ).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles/{id}/archive
 func (s *Server) handleArchiveRoleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -2107,7 +2108,7 @@ func (s *Server) handleArchiveRoleRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ArchiveRoleOperation,
-			OperationSummary: "Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ được vai trò Chủ)",
+			OperationSummary: "Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed",
 			OperationID:      "archiveRole",
 			Body:             request,
 			RawBody:          rawBody,
@@ -9309,8 +9310,9 @@ func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w h
 
 // handleCreateRoleRequest handles createRole operation.
 //
-// Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có
-// mọi quyền đó ở toàn shop).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles
 func (s *Server) handleCreateRoleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9358,7 +9360,7 @@ func (s *Server) handleCreateRoleRequest(args [0]string, argsEscaped bool, w htt
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateRoleOperation,
-			OperationSummary: "Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có mọi quyền đó ở toàn shop)",
+			OperationSummary: "Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed",
 			OperationID:      "createRole",
 			Body:             request,
 			RawBody:          rawBody,
@@ -30774,7 +30776,8 @@ func (s *Server) handleListWebCampaignsRequest(args [0]string, argsEscaped bool,
 
 // handleLockStaffRequest handles lockStaff operation.
 //
-// Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng).
+// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
+// mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30807,7 +30810,7 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    LockStaffOperation,
-			OperationSummary: "Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)",
+			OperationSummary: "Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)",
 			OperationID:      "lockStaff",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -34828,8 +34831,10 @@ func (s *Server) handleReorderWebCarriersRequest(args [0]string, argsEscaped boo
 
 // handleReplaceStaffGrantsRequest handles replaceStaffGrants operation.
 //
-// Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không
-// vượt quyền của mình).
+// Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một
+// hay nhiều kho.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // PUT /api/v1/identity/users/{id}/grants
 func (s *Server) handleReplaceStaffGrantsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -34877,7 +34882,7 @@ func (s *Server) handleReplaceStaffGrantsRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ReplaceStaffGrantsOperation,
-			OperationSummary: "Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không vượt quyền của mình)",
+			OperationSummary: "Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một hay nhiều kho",
 			OperationID:      "replaceStaffGrants",
 			Body:             request,
 			RawBody:          rawBody,
@@ -39972,6 +39977,110 @@ func (s *Server) handleSetShipmentManualStatusRequest(args [1]string, argsEscape
 	}
 
 	if err := encodeSetShipmentManualStatusResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSetStaffAccessRequest handles setStaffAccess operation.
+//
+// Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và
+// kho của mình, không sửa tài khoản chủ).
+//
+// PUT /api/v1/identity/staff/{id}/access
+func (s *Server) handleSetStaffAccessRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SetStaffAccessOperation,
+			ID:   "setStaffAccess",
+		}
+	)
+	params, err := decodeSetStaffAccessParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSetStaffAccessRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SetStaffAccessRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SetStaffAccessOperation,
+			OperationSummary: "Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và kho của mình, không sửa tài khoản chủ)",
+			OperationID:      "setStaffAccess",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SetStaffAccessRequest
+			Params   = SetStaffAccessParams
+			Response = SetStaffAccessRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSetStaffAccessParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SetStaffAccess(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SetStaffAccess(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSetStaffAccessResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

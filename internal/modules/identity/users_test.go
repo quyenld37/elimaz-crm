@@ -129,8 +129,8 @@ func TestGrantScopeCheck(t *testing.T) {
 
 // crm_app không thấy dòng ngoài ngữ cảnh tenant, và từ M1 chỉ ghi được đúng phần quản lý nhân viên (Task M1-26) và vai
 // trò tự định nghĩa (Task M1-56, migration 0128) cần: INSERT users, UPDATE (display_name, status, version) của users,
-// INSERT/DELETE user_role_grants, INSERT roles, UPDATE (name, customized, status, version) của roles, INSERT/DELETE
-// role_permissions. Mọi ghi khác vào bảng identity (đổi email, xóa user, đổi khóa hay tenant của vai trò, xóa vai trò,
+// INSERT/DELETE user_role_grants, INSERT/UPDATE staff_access (ADR-50), INSERT roles, UPDATE (name, customized, status,
+// version) của roles, INSERT/DELETE role_permissions. Mọi ghi khác vào bảng identity (đổi email, xóa user, đổi khóa hay tenant của vai trò, xóa vai trò,
 // sửa dòng quyền) vẫn bị từ chối; RLS chặn ghi vai trò cho tenant khác.
 func TestAppRolePrivilegesAndRLS(t *testing.T) {
 	t.Parallel()
@@ -150,6 +150,7 @@ func TestAppRolePrivilegesAndRLS(t *testing.T) {
 		"DELETE FROM identity.roles",
 		"UPDATE identity.role_permissions SET permission = 'audit.read'",
 		"UPDATE identity.user_role_grants SET scope_type = 'all'",
+		"DELETE FROM identity.staff_access",
 	} {
 		err := tenancy.WithTenant(t.Context(), s.App, a, func(tx pgx.Tx) error {
 			_, err := tx.Exec(t.Context(), q)
@@ -165,6 +166,8 @@ func TestAppRolePrivilegesAndRLS(t *testing.T) {
 		"UPDATE identity.roles SET name = 'y', customized = true, status = 'archived', version = version + 1 WHERE key = 'custom_x'",
 		"INSERT INTO identity.role_permissions (tenant_id, role_id, permission) SELECT tenant_id, id, 'audit.read' FROM identity.roles WHERE key = 'custom_x'",
 		"DELETE FROM identity.role_permissions WHERE permission = 'audit.read'",
+		"INSERT INTO identity.staff_access (tenant_id, user_id) SELECT tenant_id, id FROM identity.users",
+		"UPDATE identity.staff_access SET own_permissions = '{}'",
 		"SELECT id FROM identity.roles FOR UPDATE",
 	} {
 		if err := tenancy.WithTenant(t.Context(), s.App, a, func(tx pgx.Tx) error {

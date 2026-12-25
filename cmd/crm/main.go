@@ -496,7 +496,8 @@ func runMigrate(ctx context.Context, cfg config.Config, logger *slog.Logger) err
 }
 
 // syncDefaultRoles (sau migrate, Task 315) thêm vai trò mẫu và quyền mới của bảng quyền vào vai trò mẫu chưa bị chủ
-// shop sửa ở mọi tenant (identity.SyncDefaultRoles), bằng chuỗi chủ bảng.
+// shop sửa ở mọi tenant (identity.SyncDefaultRoles), rồi chuyển người của mô hình nhiều vai trò sang mỗi người một nhóm
+// (identity.ConvertAccess, ADR-50), bằng chuỗi chủ bảng.
 func syncDefaultRoles(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	owner, err := openOwner(ctx, cfg)
 	if err != nil {
@@ -508,7 +509,7 @@ func syncDefaultRoles(ctx context.Context, cfg config.Config, logger *slog.Logge
 		return err //nolint:wrapcheck // đã bọc trong identity
 	}
 	logger.Info("đồng bộ vai trò mẫu xong", slog.Int("tenants", n))
-	return nil
+	return identity.ConvertAccess(ctx, owner, logger) //nolint:wrapcheck // đã bọc trong identity
 }
 
 // serveHTTP phục vụ HTTP (đo http_ms theo route) tới khi ctx bị hủy, rồi tắt êm trong httpShutdownTimeout. api phục

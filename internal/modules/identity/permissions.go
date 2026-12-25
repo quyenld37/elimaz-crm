@@ -216,7 +216,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"order.source.manage", ScopeShop},
 }
 
-// Loại phạm vi của một grant (cột user_role_grants.scope_type).
+// Loại phạm vi của một grant.
 const (
 	ScopeAll       = "all"
 	ScopePage      = "page"
@@ -253,6 +253,14 @@ type AuthUser struct {
 	Grants       []Grant
 	Kind         string
 	ServiceKeyID uuid.UUID
+	// WarehouseIDs là các kho được giao (ADR-50); nil: toàn shop.
+	WarehouseIDs []uuid.UUID
+}
+
+// InWarehouse cho biết kho id có trong phạm vi của u không (toàn shop thì luôn có). Không trả lời u có quyền gì: dùng cùng
+// Can khi một quyền không theo đích vẫn phải giới hạn theo kho ở một thao tác, như order.create giữ hàng ở kho (Task 411).
+func (u AuthUser) InWarehouse(id uuid.UUID) bool {
+	return u.WarehouseIDs == nil || slices.Contains(u.WarehouseIDs, id)
 }
 
 // IsKnown cho biết p có trong Permissions (quyền nhân viên) hoặc ServiceKeyPermissions (quyền của khóa dịch vụ) không.
@@ -302,7 +310,7 @@ func Can(u AuthUser, p Permission, target *Scope) bool {
 
 // GrantedAt trả lời "u có grant hiệu lực của p ở phạm vi all hoặc đúng target không", không xét loại phạm vi của p
 // (mặc định từ chối). Dùng khi một quyền none (có hiệu lực toàn shop với Can) vẫn phải giới hạn theo đích ở một thao
-// tác cụ thể: order.create giữ hàng ở kho (Task 411, docs/quyen.md). Quyền theo đích dùng Can. Quyền lạ: luôn sai;
+// tác cụ thể. Quyền theo đích dùng Can. Quyền lạ: luôn sai;
 // grant không hiệu lực (Effective sai) không tính. GrantedAt đúng thì Can(u, p, &target) cũng đúng.
 func GrantedAt(u AuthUser, p Permission, target Scope) bool {
 	if !IsKnown(p) {
@@ -317,38 +325,6 @@ func GrantedAt(u AuthUser, p Permission, target Scope) bool {
 // luôn có (phạm vi của chúng do Can kiểm theo đích).
 func Effective(g Grant) bool {
 	return KindOf(g.Permission) != ScopeShop || isAll(g.Scope)
-}
-
-// ScopeWarning là một gán vai trò ở phạm vi hẹp hơn toàn shop mà vai trò có quyền ScopeShop: các quyền đó (đã sắp)
-// không có hiệu lực từ gán này. Gán vẫn lưu (không lỗi); lớp HTTP trả kèm câu báo cho màn hình.
-type ScopeWarning struct {
-	RoleKey     string
-	Scope       Scope
-	Permissions []Permission
-}
-
-// ShopOnlyWarnings trả cảnh báo cho từng gán trong grants (theo thứ tự) có phạm vi khác all mà vai trò (tra trong
-// roles theo khóa) có quyền ScopeShop. Vai trò không có trong roles: bỏ qua. Không cảnh báo nào: lát rỗng khác nil.
-func ShopOnlyWarnings(roles []RoleRow, grants []GrantInput) []ScopeWarning {
-	index := roleIndex(roles)
-	out := []ScopeWarning{}
-	for _, g := range grants {
-		r, ok := index[g.RoleKey]
-		if !ok || isAll(g.Scope) {
-			continue
-		}
-		var perms []Permission
-		for _, p := range r.Permissions {
-			if KindOf(p) == ScopeShop {
-				perms = append(perms, p)
-			}
-		}
-		if len(perms) > 0 {
-			slices.Sort(perms)
-			out = append(out, ScopeWarning{RoleKey: g.RoleKey, Scope: g.Scope, Permissions: slices.Compact(perms)})
-		}
-	}
-	return out
 }
 
 func isAll(s Scope) bool { return s.Type == ScopeAll && s.ID == "" }

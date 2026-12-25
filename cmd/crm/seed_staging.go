@@ -135,15 +135,15 @@ func seedStagingExit(err error, stderr io.Writer) int {
 	return seedCommandExit(seedStagingCommand, err, stderr, errSeedStagingProduction, errSeedStagingUsage, errSeedRole)
 }
 
-// stagingRoles là mỗi vai trò mẫu một nhân viên thử: email <khóa>@thu.elimaz.invalid (chủ: chu@…).
+// stagingRoles là năm nhân viên thử, mỗi người một nhóm quyền: email <local>@thu.elimaz.invalid (chủ: chu@…).
 type stagingRole struct{ key, local, name string }
 
 func stagingRoles() []stagingRole {
 	return []stagingRole{
 		{identity.RoleKeyOwner, "chu", "Chủ (thử)"},
-		{"manager", "manager", "Quản lý (thử)"},
-		{"sale", "sale", "Bán hàng (thử)"},
-		{"warehouse", "warehouse", "Kho (thử)"},
-		{"accountant", "accountant", "Kế toán (thử)"},
+		{"director", "manager", "Quản lý (thử)"},
+		{"sales", "sale", "Bán hàng (thử)"},
+		{"stock_keeper", "warehouse", "Kho (thử)"},
+		{"accounting", "accountant", "Kế toán (thử)"},
 	}
 }

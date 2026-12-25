@@ -1,7 +1,6 @@
 package identity_test
 
 import (
-	"errors"
 	"slices"
 	"testing"
 
@@ -33,31 +32,13 @@ func TestPermissions_M7Targets(t *testing.T) {
 	}
 }
 
-// Vai trò mẫu (kế hoạch Task M7-15, G03): owner mọi quyền M7; manager mọi quyền M7 trừ reporting.launch.decide;
-// warehouse hai quyền kho; sale conversation.t2.read; accountant fulfillment.unmatched.read, reporting.launch.read.
+// Việc của đợt chuyển sang CRM chỉ Chủ có (ADR-50): không dòng nào của bảng tích nói tới.
 func TestDefaultRoles_M7(t *testing.T) {
 	t.Parallel()
-	notDecide := slices.DeleteFunc(m7Permissions(), func(p identity.Permission) bool { return p == "reporting.launch.decide" })
-	want := map[string][]identity.Permission{
-		"owner":      m7Permissions(),
-		"manager":    notDecide,
-		"warehouse":  {"inventory.stocktake.opening", "inventory.legacy_return.create"},
-		"sale":       {"conversation.t2.read"},
-		"accountant": {"fulfillment.unmatched.read", "reporting.launch.read"},
-	}
-	for _, r := range identity.DefaultRoles {
-		var got []identity.Permission
-		for _, p := range r.Permissions {
-			if slices.Contains(m7Permissions(), p) {
-				got = append(got, p)
-			}
+	for _, p := range m7Permissions() {
+		if rs := rolesWith(p); !slices.Equal(rs, []string{"owner"}) {
+			t.Errorf("%s chỉ owner, có %v", p, rs)
 		}
-		if w := want[r.Key]; !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(w))) {
-			t.Errorf("%s: quyền M7 %v, mong %v", r.Key, got, w)
-		}
-	}
-	if rs := rolesWith("reporting.launch.decide"); !slices.Equal(rs, []string{"owner"}) {
-		t.Errorf("reporting.launch.decide chỉ owner, có %v", rs)
 	}
 }
 
@@ -95,22 +76,5 @@ func TestCan_M7(t *testing.T) {
 		if got := identity.Can(c.u, c.p, c.target); got != c.want {
 			t.Errorf("%s: Can = %v, mong %v", c.name, got, c.want)
 		}
-	}
-}
-
-// Tenant mới: owner, manager nhận quyền M7 (manager không có reporting.launch.decide); vai trò tự định nghĩa không nhận
-// web.catalog.preview (ErrUnknownPermission, như mọi quyền web.*).
-func TestEnsureDefaultRoles_M7(t *testing.T) {
-	t.Parallel()
-	s, a := rolesTenant(t)
-	r := rolesByKey(t, s, a)
-	requireRolesHave(t, r, m7Permissions(), "owner")
-	if slices.Contains(r["manager"].Permissions, "reporting.launch.decide") {
-		t.Error("manager không được có reporting.launch.decide")
-	}
-	requireRolesHave(t, r, []identity.Permission{"inventory.stocktake.opening", "inventory.legacy_return.create"}, "warehouse")
-	e := newStaffEnv(t)
-	if _, err := e.createRole(e.actor(emailA), "Web thử", "web.catalog.preview"); !errors.Is(err, identity.ErrUnknownPermission) {
-		t.Fatalf("vai trò tự định nghĩa với web.catalog.preview: mong ErrUnknownPermission, có %v", err)
 	}
 }
