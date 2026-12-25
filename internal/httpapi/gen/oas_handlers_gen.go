@@ -7523,8 +7523,9 @@ func (s *Server) handleCreateCouponRequest(args [0]string, argsEscaped bool, w h
 
 // handleCreateCouponBatchRequest handles createCouponBatch operation.
 //
-// Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã
-// gắn SĐT đó (Task M2-14).
+// Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones
+// một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng
+// template.maxUses lần (Task M2-14, KM-1).
 //
 // POST /api/v1/coupon-batches
 func (s *Server) handleCreateCouponBatchRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -7572,7 +7573,7 @@ func (s *Server) handleCreateCouponBatchRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateCouponBatchOperation,
-			OperationSummary: "Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã gắn SĐT đó (Task M2-14)",
+			OperationSummary: "Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng template.maxUses lần (Task M2-14, KM-1)",
 			OperationID:      "createCouponBatch",
 			Body:             request,
 			RawBody:          rawBody,

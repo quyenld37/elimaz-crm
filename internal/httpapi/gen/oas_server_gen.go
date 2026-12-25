@@ -543,8 +543,9 @@ type Handler interface {
 	CreateCoupon(ctx context.Context, req *CreateCouponRequest, params CreateCouponParams) (CreateCouponRes, error)
 	// CreateCouponBatch implements createCouponBatch operation.
 	//
-	// Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã
-	// gắn SĐT đó (Task M2-14).
+	// Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones
+	// một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng
+	// template.maxUses lần (Task M2-14, KM-1).
 	//
 	// POST /api/v1/coupon-batches
 	CreateCouponBatch(ctx context.Context, req *CreateCouponBatchRequest, params CreateCouponBatchParams) (CreateCouponBatchRes, error)

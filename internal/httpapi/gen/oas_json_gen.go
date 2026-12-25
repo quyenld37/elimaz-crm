@@ -36670,9 +36670,15 @@ func (s *CouponTemplate) encodeFields(e *jx.Encoder) {
 		e.FieldStart("validTo")
 		json.EncodeDateTime(e, s.ValidTo)
 	}
+	{
+		if s.MaxUses.Set {
+			e.FieldStart("maxUses")
+			s.MaxUses.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCouponTemplate = [9]string{
+var jsonFieldsNameOfCouponTemplate = [10]string{
 	0: "name",
 	1: "discountKind",
 	2: "value",
@@ -36682,6 +36688,7 @@ var jsonFieldsNameOfCouponTemplate = [9]string{
 	6: "perCustomerLimit",
 	7: "validFrom",
 	8: "validTo",
+	9: "maxUses",
 }
 
 // Decode decodes CouponTemplate from json.
@@ -36797,6 +36804,16 @@ func (s *CouponTemplate) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"validTo\"")
+			}
+		case "maxUses":
+			if err := func() error {
+				s.MaxUses.Reset()
+				if err := s.MaxUses.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"maxUses\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -38418,8 +38435,10 @@ func (s *CreateCouponBatchRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		e.FieldStart("quantity")
-		e.Int32(s.Quantity)
+		if s.Quantity.Set {
+			e.FieldStart("quantity")
+			s.Quantity.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("template")
@@ -38435,14 +38454,25 @@ func (s *CreateCouponBatchRequest) encodeFields(e *jx.Encoder) {
 			e.ArrEnd()
 		}
 	}
+	{
+		if s.Codes != nil {
+			e.FieldStart("codes")
+			e.ArrStart()
+			for _, elem := range s.Codes {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfCreateCouponBatchRequest = [5]string{
+var jsonFieldsNameOfCreateCouponBatchRequest = [6]string{
 	0: "name",
 	1: "prefix",
 	2: "quantity",
 	3: "template",
 	4: "boundPhones",
+	5: "codes",
 }
 
 // Decode decodes CreateCouponBatchRequest from json.
@@ -38477,11 +38507,9 @@ func (s *CreateCouponBatchRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"prefix\"")
 			}
 		case "quantity":
-			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := d.Int32()
-				s.Quantity = int32(v)
-				if err != nil {
+				s.Quantity.Reset()
+				if err := s.Quantity.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -38515,6 +38543,25 @@ func (s *CreateCouponBatchRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"boundPhones\"")
 			}
+		case "codes":
+			if err := func() error {
+				s.Codes = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Codes = append(s.Codes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"codes\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -38525,7 +38572,7 @@ func (s *CreateCouponBatchRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001101,
+		0b00001001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -50580,6 +50627,16 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Codes != nil {
+			e.FieldStart("codes")
+			e.ArrStart()
+			for _, elem := range s.Codes {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.Count.Set {
 			e.FieldStart("count")
 			s.Count.Encode(e)
@@ -50615,7 +50672,7 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfError = [25]string{
+var jsonFieldsNameOfError = [26]string{
 	0:  "error",
 	1:  "request_id",
 	2:  "variantId",
@@ -50636,11 +50693,12 @@ var jsonFieldsNameOfError = [25]string{
 	17: "name",
 	18: "assignee",
 	19: "shortages",
-	20: "count",
-	21: "existingId",
-	22: "products",
-	23: "children",
-	24: "candidates",
+	20: "codes",
+	21: "count",
+	22: "existingId",
+	23: "products",
+	24: "children",
+	25: "candidates",
 }
 
 // Decode decodes Error from json.
@@ -50878,6 +50936,25 @@ func (s *Error) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"shortages\"")
+			}
+		case "codes":
+			if err := func() error {
+				s.Codes = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Codes = append(s.Codes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"codes\"")
 			}
 		case "count":
 			if err := func() error {
