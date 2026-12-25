@@ -4051,10 +4051,17 @@ type Attribution struct {
 	WindowDays    int32                   `json:"windowDays"`
 	ReviewStatus  AttributionReviewStatus `json:"reviewStatus"`
 	ReviewReason  string                  `json:"reviewReason"`
-	AttributedAt  time.Time               `json:"attributedAt"`
-	GrandTotal    OptMoney                `json:"grandTotal"`
-	Commission    Money                   `json:"commission"`
-	Version       int64                   `json:"version"`
+	// Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi
+	// chưa ai nhập. Chỉ cho nhân viên.
+	ReviewNote OptString `json:"reviewNote"`
+	// Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+	ReviewedBy     OptUUID     `json:"reviewedBy"`
+	ReviewedByName OptString   `json:"reviewedByName"`
+	ReviewedAt     OptDateTime `json:"reviewedAt"`
+	AttributedAt   time.Time   `json:"attributedAt"`
+	GrandTotal     OptMoney    `json:"grandTotal"`
+	Commission     Money       `json:"commission"`
+	Version        int64       `json:"version"`
 }
 
 // GetID returns the value of ID.
@@ -4115,6 +4122,26 @@ func (s *Attribution) GetReviewStatus() AttributionReviewStatus {
 // GetReviewReason returns the value of ReviewReason.
 func (s *Attribution) GetReviewReason() string {
 	return s.ReviewReason
+}
+
+// GetReviewNote returns the value of ReviewNote.
+func (s *Attribution) GetReviewNote() OptString {
+	return s.ReviewNote
+}
+
+// GetReviewedBy returns the value of ReviewedBy.
+func (s *Attribution) GetReviewedBy() OptUUID {
+	return s.ReviewedBy
+}
+
+// GetReviewedByName returns the value of ReviewedByName.
+func (s *Attribution) GetReviewedByName() OptString {
+	return s.ReviewedByName
+}
+
+// GetReviewedAt returns the value of ReviewedAt.
+func (s *Attribution) GetReviewedAt() OptDateTime {
+	return s.ReviewedAt
 }
 
 // GetAttributedAt returns the value of AttributedAt.
@@ -4195,6 +4222,26 @@ func (s *Attribution) SetReviewStatus(val AttributionReviewStatus) {
 // SetReviewReason sets the value of ReviewReason.
 func (s *Attribution) SetReviewReason(val string) {
 	s.ReviewReason = val
+}
+
+// SetReviewNote sets the value of ReviewNote.
+func (s *Attribution) SetReviewNote(val OptString) {
+	s.ReviewNote = val
+}
+
+// SetReviewedBy sets the value of ReviewedBy.
+func (s *Attribution) SetReviewedBy(val OptUUID) {
+	s.ReviewedBy = val
+}
+
+// SetReviewedByName sets the value of ReviewedByName.
+func (s *Attribution) SetReviewedByName(val OptString) {
+	s.ReviewedByName = val
+}
+
+// SetReviewedAt sets the value of ReviewedAt.
+func (s *Attribution) SetReviewedAt(val OptDateTime) {
+	s.ReviewedAt = val
 }
 
 // SetAttributedAt sets the value of AttributedAt.
@@ -18023,13 +18070,17 @@ type CreateOrderRequest struct {
 	// Bỏ trống → kho chính. Kho (kể cả kho chính) phải nằm trong phạm vi order.create
 	// của người gọi (gán toàn shop hoặc theo đúng kho đó), không thì 403 forbidden (Task
 	// 411, docs/quyen.md).
-	WarehouseId     OptUUID                       `json:"warehouseId"`
-	Items           []CreateOrderRequestItemsItem `json:"items"`
-	ShipAddress     OptShipAddress                `json:"shipAddress"`
-	ShippingFee     Money                         `json:"shippingFee"`
-	OrderDiscount   OptMoney                      `json:"orderDiscount"`
-	CouponCode      OptString                     `json:"couponCode"`
-	TrafficSourceId OptUUID                       `json:"trafficSourceId"`
+	WarehouseId OptUUID `json:"warehouseId"`
+	// Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không
+	// có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi
+	// nhật ký thao tác.
+	CopiedFromOrderId OptUUID                       `json:"copiedFromOrderId"`
+	Items             []CreateOrderRequestItemsItem `json:"items"`
+	ShipAddress       OptShipAddress                `json:"shipAddress"`
+	ShippingFee       Money                         `json:"shippingFee"`
+	OrderDiscount     OptMoney                      `json:"orderDiscount"`
+	CouponCode        OptString                     `json:"couponCode"`
+	TrafficSourceId   OptUUID                       `json:"trafficSourceId"`
 	// Ghi chú cho hãng vận chuyển (ghi chú nội bộ là addOrderNote).
 	CarrierNote OptString `json:"carrierNote"`
 	// Nhân viên phụ trách.
@@ -18070,6 +18121,11 @@ func (s *CreateOrderRequest) GetIntent() OptCreateOrderRequestIntent {
 // GetWarehouseId returns the value of WarehouseId.
 func (s *CreateOrderRequest) GetWarehouseId() OptUUID {
 	return s.WarehouseId
+}
+
+// GetCopiedFromOrderId returns the value of CopiedFromOrderId.
+func (s *CreateOrderRequest) GetCopiedFromOrderId() OptUUID {
+	return s.CopiedFromOrderId
 }
 
 // GetItems returns the value of Items.
@@ -18155,6 +18211,11 @@ func (s *CreateOrderRequest) SetIntent(val OptCreateOrderRequestIntent) {
 // SetWarehouseId sets the value of WarehouseId.
 func (s *CreateOrderRequest) SetWarehouseId(val OptUUID) {
 	s.WarehouseId = val
+}
+
+// SetCopiedFromOrderId sets the value of CopiedFromOrderId.
+func (s *CreateOrderRequest) SetCopiedFromOrderId(val OptUUID) {
+	s.CopiedFromOrderId = val
 }
 
 // SetItems sets the value of Items.
@@ -43424,8 +43485,8 @@ type Order struct {
 	ShipAddress     OptAddress       `json:"shipAddress"`
 	AddressComplete OptBool          `json:"addressComplete"`
 	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
-	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.read và order.update; không
-	// ghi vào đơn (Đơn hàng PR 8).
+	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.detail và order.update;
+	// không ghi vào đơn (Đơn hàng PR 8).
 	SuggestedAddress  OptAddress            `json:"suggestedAddress"`
 	WarehouseId       OptUUID               `json:"warehouseId"`
 	Channel           OptString             `json:"channel"`

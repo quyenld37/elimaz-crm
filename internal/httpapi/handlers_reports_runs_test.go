@@ -39,9 +39,9 @@ func newRunsHTTPEnv(t *testing.T) runsHTTPEnv {
 		email string
 		perms []string
 	}{
-		{"chu@elimaz.test", []string{"report.sales.read"}},
-		{"binh@elimaz.test", []string{"report.sales.read"}},
-		{"ql@elimaz.test", []string{"report.sales.read", "report.exports.manage"}},
+		{"chu@elimaz.test", []string{"report.sales.read", "report.revenue.read"}},
+		{"binh@elimaz.test", []string{"report.sales.read", "report.revenue.read"}},
+		{"ql@elimaz.test", []string{"report.sales.read", "report.revenue.read", "report.exports.manage"}},
 		{"kho@elimaz.test", []string{"report.inventory.read"}},
 	} {
 		staff.Grant(t, tenant, staff.User(t, tenant, g.email, "active"), g.perms, "all", "")

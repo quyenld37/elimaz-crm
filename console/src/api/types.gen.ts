@@ -535,6 +535,10 @@ export type CreateOrderRequest = {
      * Bỏ trống → kho chính. Kho (kể cả kho chính) phải nằm trong phạm vi order.create của người gọi (gán toàn shop hoặc theo đúng kho đó), không thì 403 forbidden (Task 411, docs/quyen.md)
      */
     warehouseId?: string;
+    /**
+     * Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+     */
+    copiedFromOrderId?: string;
     items: Array<{
         variantId: string;
         qty: number;
@@ -9325,6 +9329,16 @@ export type Attribution = {
     windowDays: number;
     reviewStatus: AttributionReviewStatus;
     reviewReason: string;
+    /**
+     * Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
+     */
+    reviewNote?: string;
+    /**
+     * Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+     */
+    reviewedBy?: string;
+    reviewedByName?: string;
+    reviewedAt?: string;
     attributedAt: string;
     grandTotal?: Money;
     commission: Money;

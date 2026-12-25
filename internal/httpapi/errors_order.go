@@ -28,13 +28,14 @@ const (
 	codeReturnQtyExceeds        = "return_qty_exceeds"
 	codeReturnNotAllowed        = "return_not_allowed"
 	codeImportExists            = "import_exists"
+	codeSourceOrderNotFound     = "source_order_not_found"
 )
 
 // orderError đổi lỗi nghiệp vụ của lần tạo, đọc đơn (và khách tạo kèm) sang mã HTTP. OutOfStockError có thân riêng ở
 // writeHandlerError (kèm variantId, available). ErrDuplicateOrder: khóa nghiệp vụ của đơn đã dùng — cùng nghĩa với khóa
 // yêu cầu dùng lại. ErrNotFound: không có, của người bán hay tenant khác (không cho biết là có).
 func orderError(err error) (status int, code string, ok bool) {
-	return matchError(err, []errorMapping{
+	if s, c, ok := matchError(err, []errorMapping{
 		{order.ErrOutOfStock, http.StatusConflict, codeOutOfStock},
 		{order.ErrNotForSale, http.StatusUnprocessableEntity, codeVariantNotForSale},
 		{order.ErrMixedSellers, http.StatusUnprocessableEntity, codeMixedSellers},
@@ -66,6 +67,18 @@ func orderError(err error) (status int, code string, ok bool) {
 		{order.ErrTrafficSourceNameTaken, http.StatusConflict, codeAlreadyExists},
 		// M7 (Task 268): tệp bảng tính dự phòng đã nhập; thân kèm existingId ở orderFallbackDetail.
 		{order.ErrFallbackImportExists, http.StatusConflict, codeImportExists},
+	}); ok {
+		return s, c, true
+	}
+	return splitKeyError(err)
+}
+
+// splitKeyError đổi lỗi của tách khóa quyền (PQ-1) sang mã HTTP; orderError gọi khi không khớp lỗi ở bảng trên.
+func splitKeyError(err error) (status int, code string, ok bool) {
+	return matchError(err, []errorMapping{
+		{order.ErrSourceOrderNotFound, http.StatusUnprocessableEntity, codeSourceOrderNotFound},
+		{order.ErrDiscountForbidden, http.StatusForbidden, codeForbidden},
+		{order.ErrPriceForbidden, http.StatusForbidden, codeForbidden},
 	})
 }
 

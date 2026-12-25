@@ -2117,7 +2117,9 @@ paths:
         từ Task M2-16, M2-17. Đúng một trong customerId, customer (sai →
         400 invalid_input). Khóa nghiệp vụ của đơn dựng từ Idempotency-Key và nhân viên (Q-T57-4); cùng khóa nghiệp vụ,
         cùng nội dung sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng (warehouseId, bỏ trống là
-        kho chính) ngoài phạm vi order.create của người gọi → 403 forbidden, không lưu theo khóa (Task 411).
+        kho chính) ngoài phạm vi order.create của người gọi → 403 forbidden, không lưu theo khóa (Task 411). Giảm tay
+        (lineDiscount, orderDiscount khác 0) cần thêm order.discount, unitPrice khác giá niêm yết lúc
+        tạo cần thêm order.price, copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden (PQ-1).
       x-permission: order.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2474,7 +2476,7 @@ paths:
           $ref: "#/components/responses/Error"
     patch:
       operationId: updateOrder
-      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment'
+      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden'
       x-permission: order.update
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -2963,7 +2965,7 @@ paths:
     post:
       operationId: createCustomer
       summary: 'Tạo khách (Task M2-09); SĐT đã thuộc khách khác → 409 identity_taken kèm ownerId'
-      x-permission: customer.write
+      x-permission: customer.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -3034,7 +3036,7 @@ paths:
     post:
       operationId: deleteCustomer
       summary: 'Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn khớp; SĐT, PSID được nhả (Task 570, HV23)'
-      x-permission: customer.write
+      x-permission: customer.delete
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3057,7 +3059,7 @@ paths:
     post:
       operationId: restoreCustomer
       summary: 'Khôi phục nhóm khách đã xóa; SĐT đã thuộc khách khác → 409 identity_taken kèm ownerId; quá 30 ngày → 410 restore_expired (Task 570)'
-      x-permission: customer.write
+      x-permission: customer.delete
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3080,7 +3082,7 @@ paths:
     get:
       operationId: listDeletedCustomers
       summary: '"Đã xóa" của khách (theo gốc): xóa trong 30 ngày gần nhất (Task 570)'
-      x-permission: customer.read
+      x-permission: customer.delete
       responses:
         "200":
           description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
@@ -3096,7 +3098,7 @@ paths:
     get:
       operationId: getCustomer
       summary: 'Hồ sơ khách theo gốc: mọi hồ sơ con, danh tính, địa chỉ, nhãn, chỉ số của gốc (Task M2-09)'
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
       responses:
@@ -3324,7 +3326,7 @@ paths:
     get:
       operationId: getCustomerTimeline
       summary: 'Dòng thời gian của cả nhóm khách: đơn, đổi trạng thái, ghi chú, gộp (Task M2-12)'
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - $ref: "#/components/parameters/Cursor"
@@ -3343,10 +3345,10 @@ paths:
       operationId: listCustomerPurchases
       summary: 'Món đã mua, đã trả của cả nhóm khách, mới nhất trước (KH-3)'
       description: |
-        Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
+        Cần cả customer.detail và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
         công); dòng return là món trả của phiếu khách trả, đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào.
         Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - name: from
@@ -3733,7 +3735,7 @@ paths:
     post:
       operationId: setOrderPending
       summary: 'Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19)'
-      x-permission: order.confirm
+      x-permission: order.cancel
       parameters:
         - $ref: "#/components/parameters/OrderID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3755,7 +3757,7 @@ paths:
   /api/v1/orders/{id}/cancel:
     post:
       operationId: cancelOrder
-      summary: 'Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy (Task M2-21)'
+      summary: 'Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)'
       x-permission: order.cancel
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -3799,7 +3801,7 @@ paths:
     get:
       operationId: listDeletedOrders
       summary: 'Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước'
-      x-permission: order.read
+      x-permission: order.deleted.read
       parameters:
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
@@ -3833,7 +3835,7 @@ paths:
     post:
       operationId: addOrderNote
       summary: 'Thêm ghi chú nội bộ của đơn (không gửi hãng) (Task M2-24)'
-      x-permission: order.update
+      x-permission: order.note
       parameters:
         - $ref: "#/components/parameters/OrderID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3914,6 +3916,7 @@ paths:
       description: >-
         Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có
         resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
+        Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1).
       x-permission: order.duplicates.resolve
       parameters:
         - $ref: "#/components/parameters/DuplicateOrderID"
@@ -3938,6 +3941,9 @@ paths:
     post:
       operationId: createReturn
       summary: 'Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)'
+      description: >-
+        Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần
+        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
       x-permission: order.return
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -3961,7 +3967,7 @@ paths:
     get:
       operationId: listReturns
       summary: 'Phiếu trả, mới nhất trước (Task M2-22)'
-      x-permission: order.read
+      x-permission: order.return.read
       parameters:
         - name: status
           in: query
@@ -3997,7 +4003,7 @@ paths:
     get:
       operationId: getReturn
       summary: 'Một phiếu trả kèm dòng (Task M2-22)'
-      x-permission: order.read
+      x-permission: order.return.read
       parameters:
         - $ref: "#/components/parameters/ReturnID"
       responses:
@@ -4082,7 +4088,7 @@ paths:
     get:
       operationId: listTrafficSources
       summary: 'Nguồn đơn của shop theo vị trí (Task M2-15)'
-      x-permission: order.read
+      x-authenticated: true
       responses:
         "200":
           description: listTrafficSources
@@ -6329,7 +6335,7 @@ paths:
     get:
       operationId: getCustomerDeliveryStats
       summary: 'Số đơn giao xong, hoàn và mức "khách hay hoàn" của khách (Task M3-21)'
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
       responses:
@@ -9779,7 +9785,7 @@ paths:
     get:
       operationId: getSalesDashboard
       summary: 'Tổng quan: đơn lên, doanh số tiền hàng, hủy, thành công, hoàn, khách trả, chờ xử lý, theo kênh, theo ngày (BC01, Task M6-06)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9800,7 +9806,7 @@ paths:
         Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam, ở mọi trạng thái, kể cả đơn
         hủy và đơn hoàn (như Tổng quan của Nhanh); khác getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền
         trên một số Page chỉ thấy đơn của các Page đó.
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9833,7 +9839,7 @@ paths:
         tại; tổng mọi cột theo ngày tạo bằng getSalesOverview. Chỉ có dòng có đơn. Mở danh sách của một ô bằng
         listOrders với reportColumn, dateBasis, reportFrom, reportTo: cùng điều kiện nên cùng số đơn. Người chỉ có quyền
         trên một số Page chỉ thấy đơn của các Page đó.
-      x-permission: report.sales.read
+      x-permission: report.order_status.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9861,7 +9867,9 @@ paths:
       summary: 'Đơn theo kênh bán và nguồn: đơn tạo, hoàn hủy, còn lại, thành công (PR BC-4)'
       description: |
         Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một dòng, ngay sau là các nguồn của
-        kênh. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+        kênh. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó. Dòng nguồn (và lọc sourceId) cần thêm
+        report.source.read, dòng kênh (và lọc channel) cần thêm report.channel.read: thiếu một thì không có dòng của phần
+        đó, thiếu cả hai hay lọc theo phần không có quyền → 403 forbidden (PQ-1).
       x-permission: report.sales.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
@@ -9903,7 +9911,7 @@ paths:
     get:
       operationId: getSalesOrdersReport
       summary: 'Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task M6-07)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9936,7 +9944,7 @@ paths:
         Cùng bộ lọc với getSalesOrdersReport. cellDimension + cellKey chọn một dòng của báo cáo (bỏ trống: cả bảng);
         metric chọn cột. Chỉ mã đơn, mã khách, trạng thái, tiền, kênh, nguồn, nhân viên, hãng; không SĐT, địa chỉ, tên
         khách. total đếm cả tập (trang sau giữ total của trang đầu qua con trỏ).
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9988,7 +9996,7 @@ paths:
     get:
       operationId: getSalesCarriersReport
       summary: 'Báo cáo hãng vận chuyển theo ngày tạo vận đơn: tỷ lệ thành công, hoàn, phí, COD (Task M6-08)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -10005,7 +10013,7 @@ paths:
     get:
       operationId: getSalesDiscountsReport
       summary: 'Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn (Task 578, N5)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -10022,7 +10030,7 @@ paths:
     get:
       operationId: getSalesBestSellers
       summary: 'Sản phẩm bán chạy theo SKU hay theo mẫu, theo đơn lên hay đơn thành công (Task M6-09)'
-      x-permission: report.sales.read
+      x-permission: report.best_sellers.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -13205,6 +13213,7 @@ components:
         - return_qty_exceeds
         - setting_out_of_range
         - shipment_already_attached
+        - source_order_not_found
         - traffic_source_inactive
         - unknown_admin_unit
         - variant_not_found
@@ -14227,6 +14236,12 @@ components:
           description: >-
             Bỏ trống → kho chính. Kho (kể cả kho chính) phải nằm trong phạm vi order.create của người gọi (gán toàn
             shop hoặc theo đúng kho đó), không thì 403 forbidden (Task 411, docs/quyen.md)
+        copiedFromOrderId:
+          type: string
+          format: uuid
+          description: >-
+            Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422
+            source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
         items:
           type: array
           minItems: 1
@@ -14368,7 +14383,7 @@ components:
           $ref: "#/components/schemas/Address"
           description: >-
             Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được địa chỉ; chỉ getOrder trả, cho
-            người có quyền customer.read và order.update; không ghi vào đơn (Đơn hàng PR 8)
+            người có quyền customer.detail và order.update; không ghi vào đơn (Đơn hàng PR 8)
         warehouseId:
           type: string
           format: uuid
@@ -29067,6 +29082,18 @@ components:
           $ref: "#/components/schemas/AttributionReviewStatus"
         reviewReason:
           type: string
+        reviewNote:
+          type: string
+          description: Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
+        reviewedBy:
+          type: string
+          format: uuid
+          description: Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+        reviewedByName:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
         attributedAt:
           type: string
           format: date-time
