@@ -279,7 +279,9 @@ func (h *handler) SearchVariants(ctx context.Context, params gen.SearchVariantsP
 	var hits []queries.VariantHit
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		hits, err = queries.SearchVariants(ctx, tx, seller, params.Q, int(params.Limit.Or(defaultVariantHits)))
+		hits, err = queries.SearchVariants(ctx, tx, seller, params.Q, queries.SearchOpts{
+			ActiveOnly: params.ActiveOnly.Or(false), Limit: int(params.Limit.Or(defaultVariantHits)),
+		})
 		return err //nolint:wrapcheck // sentinel của queries
 	})
 	if err != nil {
@@ -290,6 +292,7 @@ func (h *handler) SearchVariants(ctx context.Context, params gen.SearchVariantsP
 		out = append(out, gen.VariantSearchHit{
 			VariantId: v.VariantID, ProductId: v.ProductID, Sku: v.SKU, Barcode: v.Barcode, ProductCode: v.ProductCode,
 			ProductName: v.ProductName, Color: v.Color, Size: v.Size, Price: gen.Money(v.Price), Sellable: v.Sellable,
+			SaleStatus: gen.ProductStatus(v.SaleStatus),
 		})
 	}
 	return &out, nil

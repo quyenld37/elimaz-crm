@@ -641,7 +641,8 @@ func foldQuery(q string) (string, error) {
 }
 
 // VariantHit là một biến thể tìm được. Sellable: nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể
-// đang bán).
+// đang bán). SaleStatus: trạng thái bán của mẫu (draft, active, out_of_stock, discontinued); mẫu draft, active mà
+// Sellable sai là biến thể Ngừng bán.
 type VariantHit struct {
 	VariantID   uuid.UUID
 	ProductID   uuid.UUID
@@ -653,21 +654,30 @@ type VariantHit struct {
 	Size        string
 	Price       int64
 	Sellable    bool
+	SaleStatus  string
+}
+
+// SearchOpts là tùy chọn của SearchVariants. ActiveOnly bỏ mẫu Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch
+// (ô tìm của phiếu nhập, xuất). Limit 1–100.
+type SearchOpts struct {
+	ActiveOnly bool
+	Limit      int
 }
 
 // SearchVariants tìm biến thể của người bán sellerID theo barcode (đúng cả chuỗi, phân biệt hoa thường), SKU, mã mẫu (tiền tố, không phân biệt hoa
-// thường), tên không dấu (các từ theo thứ tự) qua catalog.search_variants; tối đa limit (1–100) dòng, barcode khớp
+// thường), tên không dấu (các từ theo thứ tự) qua catalog.search_variants_v2; tối đa o.Limit dòng, barcode khớp
 // trước. Chạy trong tenancy.WithTenant. Lỗi: ErrInvalidInput.
-func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string, limit int) ([]VariantHit, error) {
-	if limit < 1 || limit > MaxSearchLimit {
-		return nil, fmt.Errorf("giới hạn %d: %w", limit, ErrInvalidInput)
+func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string, o SearchOpts) ([]VariantHit, error) {
+	if o.Limit < 1 || o.Limit > MaxSearchLimit {
+		return nil, fmt.Errorf("giới hạn %d: %w", o.Limit, ErrInvalidInput)
 	}
 	folded, err := foldQuery(q)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `SELECT variant_id, product_id, sku, barcode, product_code, product_name, color, size,
-	price, sellable FROM catalog.search_variants($1, $2, $3, $4)`, sellerID, folded, strings.TrimSpace(q), limit)
+	price, sellable, product_status FROM catalog.search_variants_v2($1, $2, $3, $4, $5)`,
+		sellerID, folded, strings.TrimSpace(q), o.Limit, o.ActiveOnly)
 	if err != nil {
 		return nil, fmt.Errorf("tìm biến thể: %w", err)
 	}
