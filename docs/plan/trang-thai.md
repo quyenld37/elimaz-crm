@@ -49,9 +49,9 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 7 | Khuyến mãi | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
-| 8 | Cài đặt | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
-| 8 | Phân quyền | đã ghi plan | chưa | chưa | chưa | chưa | chưa | chưa |
+| 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | chưa | chưa | chưa | chưa | chưa |
+| 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
+| 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 9 | Hộp chat | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | 10 | CTV | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | | Live, Sổ kế toán, Tiền COD, Website, Kênh bán | | | khóa | | khóa | khóa | |
@@ -63,7 +63,7 @@ Từ 25/12 chủ shop cho viết trước theo đợt: phiên code phải rà l�
 
 ## Đang chặn
 
-`tong.md` không còn câu nào chờ chủ shop. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
+`tong.md` không còn câu nào chờ chủ shop. Phân quyền: bốn điểm chờ xác nhận ở cuối `phan-quyen.md`, chặn PQ-6 và PQ-7. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
 
 Tiến độ từng task: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng) và `ky-thuat/tien-do-cac-module-con-lai.md` (còn lại).
 
@@ -85,3 +85,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 24/12/2026 · làn B · Đơn hàng · máy chủ PR 1–4 của plan kỹ thuật code xong, thêm theo lời chủ shop: xóa đơn tự đóng yêu cầu còn mở, đơn đã xóa có trạng thái `deleted` riêng với website, danh sách trả tên tỉnh và xã · gộp thành một pull request #13; reviewer cả nhánh ĐẠT; `go build`, `go vet`, lint, oasdiff, jscpd qua ở máy. Test cần database: lượt CI đầu đỏ 2 ca (test dựng dữ liệu trên schema cũ), đã sửa, chờ lượt chạy lại. Chưa làm: website hiểu `deleted` (phải xong trước khi lên production).
 - 24/12/2026 · làn A · Đơn hàng · gói bằng chứng phần màn hình còn lại (việc 7 bổ sung, 10, 11; giao-hang việc 1) · đi ba đường của việc 8, các thao tác thêm và các ca lỗi ở 1512 và 375 trên màn giả; ảnh ở `docs/plan/bang-chung/don-hang/`, có mục Chưa kiểm. Sửa 2 lỗi tìm được khi đi ca lỗi, mở chọn món hết hàng, hành trình dùng tên của Nhanh. Kết quả test ghi ở pull request. Chờ chủ shop chốt.
 - 25/12/2026 · điều phối · Đơn hàng, Tổng quan, Báo cáo · viết plan chi tiết: Đơn hàng PR 5–13 và nối API; Tổng quan, Báo cáo đủ màn hình và máy chủ; thêm bảng tiến độ 8 module · đối số trên Nhanh (chỉ xem): Lợi nhuận ở Tổng quan không khớp báo cáo Doanh thu nên khóa hai cột Lợi nhuận, %DT theo luật đã chốt; chưa code dòng nào.
+- 25/12/2026 · điều phối · Phân quyền, Cài đặt, Khuyến mãi · viết plan kỹ thuật màn hình và máy chủ (17 việc màn hình, 14 PR máy chủ, 3 lần nối API) · xem lại trên Nhanh (chỉ xem): tab coupon, tự nhập mã, form phí ship báo khách, Mẫu in; chưa code dòng nào.

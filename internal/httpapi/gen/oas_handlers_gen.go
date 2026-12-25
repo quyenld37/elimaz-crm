@@ -5924,6 +5924,14 @@ func (s *Server) handleCountOrdersRequest(args [0]string, argsEscaped bool, w ht
 					Name: "variantId",
 					In:   "query",
 				}: params.VariantId,
+				{
+					Name: "statusGroup",
+					In:   "query",
+				}: params.StatusGroup,
+				{
+					Name: "orderType",
+					In:   "query",
+				}: params.OrderType,
 			},
 			Raw: r,
 		}
@@ -26198,6 +26206,14 @@ func (s *Server) handleListOrdersRequest(args [0]string, argsEscaped bool, w htt
 					Name: "variantId",
 					In:   "query",
 				}: params.VariantId,
+				{
+					Name: "statusGroup",
+					In:   "query",
+				}: params.StatusGroup,
+				{
+					Name: "orderType",
+					In:   "query",
+				}: params.OrderType,
 				{
 					Name: "cursor",
 					In:   "query",

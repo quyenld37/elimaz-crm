@@ -171,3 +171,11 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - Tab "Chưa kích hoạt" và "Ngừng khuyến mại" gồm những chương trình nào. Tạm khi dựng dữ liệu giả: Chưa kích hoạt là mã đang tắt (`disabled`), Ngừng khuyến mại là mã hết hạn hoặc hết lượt (`ended`).
 
 **Còn chờ chủ shop:** không.
+
+## Rà 25/12: viết plan kỹ thuật
+
+Plan kỹ thuật: `ky-thuat/khuyen-mai-man-hinh.md`, `ky-thuat/khuyen-mai-may-chu.md`. Xem lại Nhanh (chỉ xem):
+
+- Hai tab đã khớp: Chưa kích hoạt là `disabled`, Ngừng khuyến mại là `ended`.
+- Tự nhập mã: Nhanh cho nhập nhiều mã, mỗi dòng một mã. Làm theo Nhanh, thay câu "gõ một mã dùng chung" ở việc 2.
+- Mục menu dòng "Ngừng khuyến mại" đổi tên thành "Tắt chương trình", vì tắt xong chương trình sang tab Chưa kích hoạt.
