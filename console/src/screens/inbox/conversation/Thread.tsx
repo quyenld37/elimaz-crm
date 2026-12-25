@@ -23,11 +23,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { EmptyBlock, ErrorBlock, failToast } from "../../../shared/khung";
 import { channelName } from "../inboxRules";
+import { platformOf } from "../platform";
+import { CommentThread } from "./CommentThread";
 import { Composer } from "./Composer";
 import { canOnPage, lastInbound, placeMessages, prependOlder } from "./conversationRules";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
 import { MESSAGE_PAGE, detailKey, detailQuery, idem, latestMessagesQuery, messagesKey } from "./messageWrites";
 import { useOutbox } from "./Outbox";
+import { PostCard } from "./PostCard";
 import { PresenceLine, ThreadHeader } from "./ThreadHeader";
 
 export interface ThreadProps {
@@ -78,6 +81,7 @@ function Conversation({ id, back, info }: { id: string; back: ReactNode; info: R
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
       <ThreadHeader detail={d} channel={channel} canReply={canReply} back={back} info={info} />
       <PresenceLine conversationId={id} />
+      {d.conversation.post !== undefined && <PostCard conversationId={id} post={d.conversation.post} />}
       {messages.data !== undefined ? (
         <Messages detail={d} page={messages.data} channel={channel} canReply={canReply} />
       ) : messages.isError ? (
@@ -110,11 +114,16 @@ function Messages({
   useMarkRead(detail, lastInbound(page.items)?.id);
   const pancake = `https://pancake.vn/${encodeURIComponent(detail.page.externalId)}`;
 
+  const comment = detail.conversation.kind === "comment";
   if (placed.length === 0 && outgoing.length === 0) {
     return (
       <div className="flex flex-1 bg-background">
         <div className="m-auto">
-          <EmptyBlock icon={MessageSquare} title="Chưa có tin nào" text="Tin của khách sẽ hiện ở đây." />
+          <EmptyBlock
+            icon={MessageSquare}
+            title={comment ? "Chưa có bình luận nào" : "Chưa có tin nào"}
+            text={comment ? "Bình luận của khách sẽ hiện ở đây." : "Tin của khách sẽ hiện ở đây."}
+          />
         </div>
       </div>
     );
@@ -124,16 +133,31 @@ function Messages({
       <MessageScrollerViewport aria-label="Tin nhắn">
         {page.olderCursor !== undefined && <OlderButton id={id} cursor={page.olderCursor} />}
         <MessageScrollerContent className="justify-end gap-0 px-4 pb-4">
-          {placed.map((p) => (
-            <MessageScrollerItem key={p.m.id} messageId={p.m.id} className="[contain-intrinsic-size:auto_4rem]">
-              <MessageBubble placed={p} channel={channel} pancake={pancake} canReply={canReply} />
-            </MessageScrollerItem>
-          ))}
-          {outgoing.map((o) => (
-            <MessageScrollerItem key={o.key} messageId={o.key}>
-              <OutgoingBubble o={o} />
-            </MessageScrollerItem>
-          ))}
+          {comment ? (
+            <CommentThread
+              conversationId={id}
+              items={page.items}
+              outgoing={outgoing}
+              platform={platformOf(detail.page)}
+              sendMode={detail.page.sendMode}
+              channel={channel}
+              pancake={pancake}
+              canReply={canReply}
+            />
+          ) : (
+            <>
+              {placed.map((p) => (
+                <MessageScrollerItem key={p.m.id} messageId={p.m.id} className="[contain-intrinsic-size:auto_4rem]">
+                  <MessageBubble placed={p} channel={channel} pancake={pancake} canReply={canReply} />
+                </MessageScrollerItem>
+              ))}
+              {outgoing.map((o) => (
+                <MessageScrollerItem key={o.key} messageId={o.key}>
+                  <OutgoingBubble o={o} />
+                </MessageScrollerItem>
+              ))}
+            </>
+          )}
         </MessageScrollerContent>
       </MessageScrollerViewport>
       <JumpButton ids={page.items.filter((m) => m.direction === "in").map((m) => m.id)} />

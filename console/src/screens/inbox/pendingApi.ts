@@ -30,6 +30,12 @@ export type CustomerCard = ConversationCustomerCard & { unconfirmedOrders?: Unco
  */
 export const MEDIA_READY = import.meta.env.VITE_HOP_CHAT_MEDIA === "1";
 
+/**
+ * HC-3: máy chủ nhắn riêng được qua Pancake. Chưa gộp nên nút Nhắn riêng khóa. Xem thử với dữ liệu giả:
+ * `VITE_HOP_CHAT_PRIVATE=1 npm run dev:gia`.
+ */
+export const PRIVATE_REPLY_READY = import.meta.env.VITE_HOP_CHAT_PRIVATE === "1";
+
 export interface UploadedMedia {
   mediaId: string;
   kind: "image" | "video";

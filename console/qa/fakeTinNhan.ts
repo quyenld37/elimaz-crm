@@ -8,6 +8,7 @@ import type {
   ConversationDetail,
   ConversationSummary,
   ConversationTag,
+  MessageRevision,
   PresenceEntry,
   SendDenyReason,
 } from "../src/api/index.ts";
@@ -31,11 +32,16 @@ export const CASES: Readonly<Record<number, string>> = {
   13: "Không rõ đã gửi, gửi lỗi, quá hạn chờ, bị từ chối",
   14: "Trang chỉ xem",
   15: "Ghi chú, tin tự động, hai nhân viên, tin hệ thống",
+  4: "Bình luận: vài bình luận, đã trả lời",
+  25: "Bình luận khó: chỉ có ảnh, đã xóa, đã sửa, đã ẩn, đã nhắn riêng, quá 7 ngày, rất dài, tên dài",
+  32: "Bài 50 bình luận",
+  39: "Bài không có ảnh, link; một bình luận",
+  46: "Bình luận ở trang chỉ xem",
 };
 
 /** Các đường ghi tệp này trả lời. */
 export const WRITES =
-  /^\/api\/v1\/(messages\/[^/]+\/(resend|discard)|conversations\/[^/]+\/(messages|media|notes|read|status|claim|assign|presence|tags\/[^/]+))$/u;
+  /^\/api\/v1\/(messages\/[^/]+\/(resend|discard)|conversations\/[^/]+\/(messages|media|notes|read|status|claim|assign|presence|comment-replies|private-replies|tags\/[^/]+))$/u;
 
 /** Cách máy chủ xử lý tin gửi đi từ giờ. */
 export type SendMode = "tot" | "cham" | "loi" | "tu-choi" | "chua-ro" | "dut";
@@ -68,6 +74,9 @@ interface World {
   caseOf: (id: string) => number;
   page: (id: string) => ChannelAccount | undefined;
   signal: (topic: string, id: string) => void;
+  lacks: (permission: string) => boolean;
+  /** Hội thoại tin nhắn của khách bên hội thoại bình luận c; chưa có thì tạo. */
+  inboxOf: (c: ConversationSummary) => ConversationSummary;
 }
 
 const picture = (n: number) =>
@@ -127,6 +136,75 @@ export function createMessages(w: World) {
     ...over,
   });
 
+  const revisions = new Map<string, MessageRevision[]>();
+
+  /** Hội thoại bình luận: bình luận của khách và trả lời công khai của shop. */
+  function comments(c: ConversationSummary): ChatMessage[] {
+    const end = Date.parse(c.lastMessageAt);
+    const ask = (minutesAgo: number, body: string, over: Partial<ChatMessage> = {}) =>
+      make(c.id, end - minutesAgo * 60_000, {
+        kind: "comment",
+        ...(body === "" ? {} : { body }),
+        privateReply: { state: "none" },
+        ...over,
+      });
+    const answer = (minutesAgo: number, to: ChatMessage, body: string, by = me) =>
+      make(c.id, end - minutesAgo * 60_000, { ...shop(body, by), kind: "comment", parentMessageId: to.id });
+    const day = 24 * 60;
+    switch (w.caseOf(c.id)) {
+      case 25: {
+        const old = ask(9 * day, "Mẫu này còn không shop?");
+        const used = ask(3 * day, "Ib giá em nhé", { privateReply: { state: "sent" } });
+        const photo = ask(2 * day, "", { attachments: [link("image", picture(3))] });
+        const gone = ask(300, "Đắt quá, thôi chị không lấy", { removed: true });
+        const edited = ask(200, "Chị lấy size L màu be nhé", { editedCount: 1 });
+        revisions.set(edited.id, [
+          {
+            body: "Chị lấy size M màu be nhé",
+            isHidden: false,
+            removed: false,
+            source: "customer",
+            recordedAt: new Date(end - 220 * 60_000).toISOString(),
+          },
+        ]);
+        const hidden = ask(100, "Sđt chị 0912 000 345, gọi chị nhé", { isHidden: true, hiddenReason: "auto_phone" });
+        const failed = ask(50, "Ship về Nghệ An mấy ngày em?", { privateReply: { state: "failed" } });
+        return [
+          old,
+          answer(9 * day - 30, old, "Dạ còn chị ơi"),
+          used,
+          photo,
+          gone,
+          edited,
+          hidden,
+          failed,
+          ask(5, LONG),
+          answer(2, edited, `${LONG.slice(0, 300)} ${"https://elimaz.example/san-pham/".padEnd(150, "a")}`, binh),
+          ask(0, c.lastSnippet ?? "Còn size không em?"),
+        ];
+      }
+      case 32: {
+        const all = Array.from({ length: 50 }, (_, i) =>
+          ask((50 - i) * 41, `${CHAT[(i * 2) % CHAT.length] ?? ""} (${String(i + 1)})`),
+        );
+        const replies = all.flatMap((q, i) => (i % 4 === 1 ? [answer((50 - i) * 41 - 7, q, "Dạ còn ạ")] : []));
+        return [...all, ...replies].sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+      }
+      case 39:
+      case 11:
+        return [ask(0, c.lastSnippet ?? "Giá bao nhiêu shop?")];
+      default: {
+        const first = ask(180, "Đầm này có size XL không shop?");
+        return [
+          first,
+          answer(170, first, "Dạ có chị nhé, XL cho 60 đến 66kg ạ"),
+          ask(20, "Chị cao 1m60 nặng 63kg mặc vừa không?"),
+          ask(0, c.lastSnippet ?? "Còn màu đen không em?"),
+        ];
+      }
+    }
+  }
+
   /** Nội dung lúc mở lần đầu; tin cuối khớp dòng ở danh sách, trừ các ca có sẵn. */
   function build(c: ConversationSummary): ChatMessage[] {
     const end = Date.parse(c.lastMessageAt);
@@ -136,6 +214,7 @@ export function createMessages(w: World) {
         const body = CHAT[i % CHAT.length] ?? "";
         return at((n - i) * gap, i % 2 === 0 ? { body } : shop(body, i % 6 === 5 ? binh : me));
       });
+    if (c.kind === "comment") return comments(c);
     const last = at(
       0,
       c.lastDirection === "out"
@@ -144,7 +223,7 @@ export function createMessages(w: World) {
             me,
             c.lastSendFailed === true ? { sendStatus: "failed", failReason: "not_sent" } : {},
           )
-        : { body: c.lastSnippet ?? "", ...(c.kind === "comment" ? { kind: "comment" as const } : {}) },
+        : { body: c.lastSnippet ?? "" },
     );
     switch (w.caseOf(c.id)) {
       case 0:
@@ -200,7 +279,7 @@ export function createMessages(w: World) {
       t = build(c);
       threads.set(c.id, t);
       const end = t.at(-1);
-      if (end?.kind === "message") {
+      if (end?.kind === "message" || end?.kind === "comment") {
         c.lastDirection = end.direction;
         c.lastSnippet = end.body ?? "[Tệp đính kèm]";
       }
@@ -215,10 +294,16 @@ export function createMessages(w: World) {
     const lastIn = thread(c).findLast((m) => m.direction === "in");
     const until = lastIn === undefined ? 0 : Date.parse(lastIn.sentAt) + DAY;
     const deny: SendDenyReason | undefined =
-      n === 14 ? "read_only" : n === 7 ? "blocked_by_user" : until <= Date.now() ? "window_closed" : undefined;
+      n === 14 || n === 46
+        ? "read_only"
+        : n === 7
+          ? "blocked_by_user"
+          : until <= Date.now()
+            ? "window_closed"
+            : undefined;
     return {
       conversation: c,
-      page: n === 14 ? { ...p, sendMode: "read_only" } : p,
+      page: n === 14 || n === 46 ? { ...p, sendMode: "read_only" } : p,
       sendPolicy:
         deny === undefined
           ? { allowed: true, mode: "standard", until: new Date(until).toISOString() }
@@ -233,6 +318,13 @@ export function createMessages(w: World) {
     setTimeout(() => {
       if (m.sendStatus === "discarded") return;
       Object.assign(m, patch);
+      if (m.kind === "private_reply" && patch.sendStatus !== undefined) {
+        const to = [...threads.values()].flat().find((x) => x.id === m.parentMessageId);
+        if (to !== undefined) {
+          to.privateReply = { state: patch.sendStatus, messageId: m.id };
+          w.signal("conversation.changed", to.conversationId);
+        }
+      }
       if (patch.sendStatus === "failed") c.lastSendFailed = true;
       w.signal("conversation.changed", c.id);
     }, ms);
@@ -267,6 +359,34 @@ export function createMessages(w: World) {
     return typeof v === "object" && v !== null ? { ...v } : {};
   };
 
+  /** Trả lời công khai, nhắn riêng: kiểm theo thứ tự của máy chủ (send/comment_reply.go, private_reply.go). */
+  function commentAction(c: ConversationSummary, kind: "comment-replies" | "private-replies", raw: Buffer): Reply {
+    const secret = kind === "private-replies";
+    const b = json(raw);
+    const text = typeof b.text === "string" ? b.text : "";
+    if (c.kind !== "comment" || text === "" || Array.from(text).length > (secret ? 2_000 : 8_000))
+      return error(422, "invalid_input");
+    const to = thread(c).find((x) => x.id === b.commentMessageId);
+    if (to?.kind !== "comment" || to.direction !== "in") return error(422, "invalid_input");
+    const p = w.page(c.pageId);
+    if (detail(c)?.page.sendMode === "read_only") return error(409, "channel_read_only");
+    if (!secret) {
+      if (to.removed) return error(409, "send_not_allowed", { denyReason: "comment_removed" });
+      return lost({ status: 201, body: post(c, { body: text, kind: "comment", parentMessageId: to.id }) });
+    }
+    if (["queued", "sent", "checking", "in_doubt"].includes(to.privateReply?.state ?? ""))
+      return error(409, "private_reply_used");
+    if (Date.now() - Date.parse(to.sentAt) > 7 * DAY)
+      return error(409, "send_not_allowed", { denyReason: "private_reply_expired" });
+    if (p?.externalId.startsWith("zl_") === true)
+      return error(409, "send_not_allowed", { denyReason: "no_permission" });
+    const box = w.inboxOf(c);
+    const m = post(box, { body: text, kind: "private_reply", parentMessageId: to.id });
+    to.privateReply = { state: "queued", messageId: m.id };
+    w.signal("conversation.changed", c.id);
+    return lost({ status: 201, body: m });
+  }
+
   function write(a: Ask): Reply | undefined {
     const fix = /^\/api\/v1\/messages\/([^/]+)\/(resend|discard)$/u.exec(a.path);
     if (fix !== null) {
@@ -283,17 +403,27 @@ export function createMessages(w: World) {
         w.signal("conversation.changed", c.id);
         return { status: 200, body: old };
       }
-      const again = post(c, { ...(old.body === undefined ? {} : { body: old.body }), attachments: old.attachments });
+      const again = post(c, {
+        ...(old.body === undefined ? {} : { body: old.body }),
+        ...(old.parentMessageId === undefined ? {} : { parentMessageId: old.parentMessageId }),
+        kind: old.kind,
+        attachments: old.attachments,
+      });
       return { status: 201, body: { message: again, mayDuplicate } };
     }
     const m =
-      /^\/api\/v1\/conversations\/([^/]+)\/(messages|media|notes|read|status|claim|assign|presence|tags\/([^/]+))$/u.exec(
+      /^\/api\/v1\/conversations\/([^/]+)\/(messages|media|notes|read|status|claim|assign|presence|comment-replies|private-replies|tags\/([^/]+))$/u.exec(
         a.path,
       );
     const c = m === null ? undefined : w.find(m[1] ?? "");
     if (m === null || c === undefined) return undefined;
     const d = detail(c);
+    // Thiếu quyền trả lời thì máy chủ coi như không có hội thoại.
+    if (m[2] !== "read" && m[2] !== "presence" && w.lacks("conversation.reply")) return error(404, "not_found");
     switch (m[2]) {
+      case "comment-replies":
+      case "private-replies":
+        return commentAction(c, m[2], a.body);
       case "messages":
       case "media": {
         if (d?.page.sendMode === "read_only") return error(409, "channel_read_only");
@@ -376,6 +506,14 @@ export function createMessages(w: World) {
   }
 
   function read(a: Ask): Reply | undefined {
+    const file = /^\/api\/v1\/conversations\/[^/]+\/attachments\/([^/]+)\/url$/u.exec(a.path);
+    if (file !== null)
+      return {
+        status: 200,
+        body: { url: picture(2), expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() },
+      };
+    const rev = /^\/api\/v1\/messages\/([^/]+)\/revisions$/u.exec(a.path);
+    if (rev !== null) return { status: 200, body: { items: revisions.get(rev[1] ?? "") ?? [] } };
     const m = /^\/api\/v1\/conversations\/([^/]+)(?:\/(messages|presence))?$/u.exec(a.path);
     const c = m === null ? undefined : w.find(m[1] ?? "");
     if (m === null || m[1] === "counts") return undefined;
@@ -428,7 +566,16 @@ export function createMessages(w: World) {
     },
     /** Khách nhắn tới hội thoại c. */
     inbound(c: ConversationSummary, body: string) {
-      thread(c).push(make(c.id, Date.now(), { body }));
+      const extra: Partial<ChatMessage> =
+        c.kind === "comment" ? { kind: "comment", privateReply: { state: "none" } } : {};
+      thread(c).push(make(c.id, Date.now(), { body, ...extra }));
+    },
+    /** Khách xóa bình luận mới nhất của hội thoại đang mở. */
+    removeComment() {
+      const last = threads.get(opened)?.findLast((x) => x.kind === "comment" && x.direction === "in" && !x.removed);
+      if (last === undefined) return;
+      last.removed = true;
+      w.signal("conversation.changed", opened);
     },
     /** Hội thoại màn đang mở (lần đọc chi tiết gần nhất). */
     opened: () => opened,

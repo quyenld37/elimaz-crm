@@ -2,7 +2,7 @@
 // /api/v1/gia/hop-chat đổi số hội thoại (0, 5, 200), bơm tin mới, làm hỏng page, cắt kênh realtime, đổi kiểu gửi tin, cho
 // đồng nghiệp cùng mở. Nội dung tin: fakeTinNhan.ts. Chỉ dev server nạp tệp này, bản dựng không có.
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { ChannelAccount, ConversationSummary, ConversationTag } from "../src/api/index.ts";
+import type { ChannelAccount, ChatPostRef, ConversationSummary, ConversationTag } from "../src/api/index.ts";
 import { platformOf } from "../src/screens/inbox/platform.ts";
 import { BIG_CUSTOMER, NEW_CUSTOMER, TAKEN_PHONE, createSidePanel } from "./fakeKhungPhai.ts";
 import { CASES, WRITES, createMessages, type Reply } from "./fakeTinNhan.ts";
@@ -71,9 +71,25 @@ interface Row {
   phone: string;
 }
 
+const LONG_POST =
+  "Đầm linen dáng suông cổ vuông mới về, đủ màu be, đen, trắng ngà, size S đến XL, đặt trước hôm nay được tặng kèm thắt lưng";
+
+/** Ca 39: bài chỉ có chữ, không ảnh, không link. */
+function postOf(i: number, at: number): ChatPostRef {
+  const post: ChatPostRef = { id: id(86, i + 1), snippet: i === 25 ? LONG_POST : "Đầm linen mới về" };
+  if (i === 39) return post;
+  return {
+    ...post,
+    postedAt: new Date(at - 2 * 86_400_000).toISOString(),
+    permalink: "https://www.facebook.com/100000000000001",
+    imageFileId: id(87, i + 1),
+  };
+}
+
 function make(i: number, now: number): Row {
   const pageNo = i % 5 === 3 ? 2 : i % 2;
-  const comment = i % 7 === 4;
+  // Zalo OA không có bình luận.
+  const comment = i % 7 === 4 && pageNo !== 2;
   const out = i % 4 === 2;
   // Dòng đầu cách nhau vài phút, càng xa càng thưa (tới nhiều ngày trước).
   const at = now - (i * 4 + Math.max(0, i - 8) ** 2 * 3) * 60_000 - 20_000;
@@ -84,7 +100,10 @@ function make(i: number, now: number): Row {
     status: i % 11 === 9 ? "pending" : i % 13 === 12 ? "done" : "open",
     customer: {
       id: id(85, i + 1),
-      name: i === 1 ? LONG_NAME : `${FAMILY[i % FAMILY.length] ?? ""} Thị ${GIVEN[(i * 3) % GIVEN.length] ?? ""}`,
+      name:
+        i === 1 || i === 25
+          ? LONG_NAME
+          : `${FAMILY[i % FAMILY.length] ?? ""} Thị ${GIVEN[(i * 3) % GIVEN.length] ?? ""}`,
     },
     ...(i % 3 === 0 ? {} : { assignee: PEOPLE[i % 3 === 1 ? 0 : 1 + (i % 2)] }),
     tags: i % 4 === 1 ? TAGS.slice(i % 3, (i % 3) + 1) : [],
@@ -93,7 +112,7 @@ function make(i: number, now: number): Row {
     lastSnippet: SNIPPETS[i % SNIPPETS.length] ?? "",
     lastDirection: out ? "out" : "in",
     ...(i % 9 === 2 && out ? { lastSendFailed: true } : {}),
-    ...(comment ? { post: { id: id(86, i + 1), snippet: "Đầm linen mới về" } } : {}),
+    ...(comment ? { post: postOf(i, at) } : {}),
     hasOpenDraft: false,
     version: 1,
   };
@@ -135,6 +154,20 @@ const messages = createMessages({
   caseOf: (cid) => state.rows.findIndex((r) => r.c.id === cid),
   page: (pid) => PAGES.find((p) => p.id === pid),
   signal,
+  lacks: (p) => without.includes(p),
+  inboxOf: (c) => {
+    let row = state.rows.find((r) => r.c.kind === "inbox" && r.c.customer.id === c.customer.id);
+    if (row === undefined) {
+      row = make(2_000 + state.rows.length, Date.now());
+      row.c.kind = "inbox";
+      row.c.customer = c.customer;
+      row.c.pageId = c.pageId;
+      row.c.unreadCount = 0;
+      delete row.c.post;
+      state.rows.push(row);
+    }
+    return row.c;
+  },
 });
 /** Quyền bị bỏ để thử "thiếu quyền thì ẩn". */
 let without: readonly string[] = [];
@@ -241,6 +274,9 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
     state.offline = false;
   },
   "tin=dang-mo": pumpOpened,
+  "bl=xoa": () => {
+    messages.removeComment();
+  },
   ...Object.fromEntries(
     (["tot", "cham", "loi"] as const).map((m) => [
       `the=${m}`,
@@ -294,6 +330,7 @@ const BUTTONS: readonly [string, string][] = [
   ["mang=mat", "Mất kết nối"],
   ["mang=co", "Có kết nối lại"],
   ["tin=dang-mo", "Khách của hội thoại đang mở nhắn thêm"],
+  ["bl=xoa", "Khách của hội thoại đang mở xóa bình luận mới nhất"],
   ["gui=tot", "Gửi tin: bình thường"],
   ["gui=cham", "Gửi tin: máy chủ trả lời chậm 4 giây"],
   ["gui=loi", "Gửi tin: lỗi, gửi lại được"],

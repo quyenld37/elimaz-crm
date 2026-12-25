@@ -5,8 +5,15 @@
 // - Đăng xuất: gọi clear(). Người khác đăng nhập trên cùng tab: setOwner tự xóa.
 import type { ChatMessage } from "../../../api";
 
-/** Tab của ô soạn. */
-export type Box = "reply" | "note";
+/** Bản nháp của ô soạn: tin trả lời (hộp thư) hay trả lời công khai (bình luận), ghi chú, nhắn riêng. */
+export type Box = "reply" | "note" | "private";
+
+/** Trả lời bình luận nào, ra công khai hay nhắn riêng. */
+export type ReplyMode = "public" | "private";
+export interface ReplyTarget {
+  commentId: string;
+  mode: ReplyMode;
+}
 
 export interface PickedFile {
   kind: "image" | "video";
@@ -22,6 +29,8 @@ export interface Outgoing {
   key: string;
   conversationId: string;
   box: Box;
+  /** Bình luận được trả lời (hội thoại bình luận, trừ ghi chú). */
+  commentId?: string;
   /** Có `media` thì đây là chữ gửi sau khi ảnh đã tới khách. */
   text: string;
   at: number;
@@ -39,7 +48,7 @@ export const DRAFTS_KEY = "crm.inbox.drafts";
 const NONE: readonly Outgoing[] = [];
 const slot = (conversationId: string, box: Box) => `${box}:${conversationId}`;
 
-type SavedItem = Pick<Outgoing, "key" | "conversationId" | "box" | "text" | "at"> & { media: boolean };
+type SavedItem = Pick<Outgoing, "key" | "conversationId" | "box" | "commentId" | "text" | "at"> & { media: boolean };
 interface Saved {
   owner: string;
   texts: [string, string][];
@@ -51,7 +60,8 @@ const isPair = (v: unknown): v is [string, string] => Array.isArray(v) && v.ever
 const isItem = (v: unknown): v is SavedItem =>
   isRecord(v) &&
   [v.key, v.conversationId, v.text].every((x) => typeof x === "string") &&
-  (v.box === "reply" || v.box === "note") &&
+  (v.box === "reply" || v.box === "note" || v.box === "private") &&
+  (v.commentId === undefined || typeof v.commentId === "string") &&
   typeof v.at === "number" &&
   typeof v.media === "boolean";
 
@@ -70,6 +80,8 @@ export function createDrafts(storage: DraftStorage) {
   let owner = "";
   const texts = new Map<string, string>();
   const files = new Map<string, PickedFile>();
+  /** Chỉ ở bộ nhớ: tải lại trang thì phải bấm chọn lại, không tự đoán gửi ra đâu. */
+  const targets = new Map<string, ReplyTarget>();
   /** Mảng của một hội thoại chỉ thay khi hội thoại đó đổi (useSyncExternalStore so theo tham chiếu). */
   const items = new Map<string, readonly Outgoing[]>();
   const listeners = new Set<() => void>();
@@ -88,10 +100,11 @@ export function createDrafts(storage: DraftStorage) {
         const saved: Saved = {
           owner,
           texts: kept,
-          items: all().map(({ key, conversationId, box, text, at, media }) => ({
+          items: all().map(({ key, conversationId, box, commentId, text, at, media }) => ({
             key,
             conversationId,
             box,
+            ...(commentId === undefined ? {} : { commentId }),
             text,
             at,
             media: media !== undefined,
@@ -146,6 +159,7 @@ export function createDrafts(storage: DraftStorage) {
     for (const o of all()) if (o.media !== undefined) URL.revokeObjectURL(o.media.url);
     texts.clear();
     files.clear();
+    targets.clear();
     items.clear();
     changed();
   };
@@ -177,16 +191,27 @@ export function createDrafts(storage: DraftStorage) {
       else files.set(conversationId, file);
       changed();
     },
+    target: (conversationId: string) => targets.get(conversationId),
+    setTarget(conversationId: string, target: ReplyTarget | undefined) {
+      if (target === undefined) targets.delete(conversationId);
+      else targets.set(conversationId, { ...target });
+      changed();
+    },
     /** Tin đang chờ của một hội thoại, cũ trước. */
     outbox: (conversationId: string): readonly Outgoing[] => items.get(conversationId) ?? NONE,
     /** Các hội thoại còn tin đang trên đường gửi. */
     sending: () => sending,
-    /** Bấm Gửi: chữ (và ảnh đang chọn) rời ô soạn, vào hàng chờ của đúng hội thoại này. */
-    queue(conversationId: string, box: Box, text: string, key: string) {
-      const file = box === "reply" ? files.get(conversationId) : undefined;
+    /**
+     * Bấm Gửi: chữ (và ảnh đang chọn) rời ô soạn, vào hàng chờ của đúng hội thoại này. Trả lời bình luận thì bỏ luôn
+     * đích, để Enter lần sau không tự đăng công khai.
+     */
+    queue(conversationId: string, box: Box, text: string, key: string, commentId?: string) {
+      const file = box === "reply" && commentId === undefined ? files.get(conversationId) : undefined;
+      if (commentId !== undefined) targets.delete(conversationId);
       if (file !== undefined) files.delete(conversationId);
       texts.delete(slot(conversationId, box));
       const item: Outgoing = { key, conversationId, box, text, at: Date.now(), phase: "queued" };
+      if (commentId !== undefined) item.commentId = commentId;
       if (file !== undefined) item.media = { ...file, sendKey: crypto.randomUUID() };
       setItems(conversationId, [...(items.get(conversationId) ?? NONE), item]);
       changed();

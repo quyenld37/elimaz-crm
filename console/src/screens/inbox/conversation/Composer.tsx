@@ -1,10 +1,11 @@
 // Ô soạn dính đáy khung chat: Trả lời và Ghi chú nội bộ (hai bản nháp riêng), thanh nhãn nhanh, thời gian còn lại, nút Gửi.
+// Hội thoại bình luận: phải chọn bình luận trước; trả lời công khai và nhắn riêng là hai bản nháp, đổi nhãn rõ.
 // Bấm Gửi là chữ và ảnh rời ô soạn vào hàng chờ của đúng hội thoại này (drafts.ts), Outbox đưa đi.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Check, ImagePlus, Lock, SendHorizontal, StickyNote, X } from "lucide-react";
+import { Check, Globe, ImagePlus, Lock, MessageCircleMore, SendHorizontal, StickyNote, X } from "lucide-react";
 import { toast } from "sonner";
-import { listConversationTags, type ConversationDetail, type ConversationTag } from "../../../api";
+import { listConversationTags, type ChatMessage, type ConversationDetail, type ConversationTag } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
 import { useNow } from "../../../app/useNow";
@@ -17,11 +18,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import { LockedItems, LockedMenu, failToast } from "../../../shared/khung";
 import { subscribeMedia } from "../../../shared/media";
-import { MEDIA_READY } from "../pendingApi";
+import { MEDIA_READY, PRIVATE_REPLY_READY } from "../pendingApi";
 import { useTagWrite } from "../tagWrite";
+import { commentSendLock, targetProblem } from "./commentRules";
 import { keyAction, sendState, textProblem } from "./composerRules";
-import { drafts, type Box } from "./drafts";
-import { refreshConversation } from "./messageWrites";
+import { drafts, type Box, type ReplyMode } from "./drafts";
+import { latestMessagesQuery, refreshConversation } from "./messageWrites";
 import { IMAGE_TYPES, VIDEO_TYPES, fileProblem, shrinkImage } from "./shrinkImage";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 
@@ -43,7 +45,21 @@ export function Composer({
   canReply: boolean;
 }) {
   const id = detail.conversation.id;
-  const [box, setBox] = useState<Box>("reply");
+  const comment = detail.conversation.kind === "comment";
+  const [tab, setTab] = useState<"reply" | "note">("reply");
+  const target = useSyncExternalStore(drafts.subscribe, () => drafts.target(id));
+  // Bấm "Trả lời công khai" hay "Nhắn riêng" ở một bình luận thì về tab trả lời.
+  const [seen, setSeen] = useState(target);
+  if (seen !== target) {
+    setSeen(target);
+    if (target !== undefined) setTab("reply");
+  }
+  const mode: ReplyMode = target?.mode ?? "public";
+  const box: Box = tab === "note" ? "note" : comment && mode === "private" ? "private" : "reply";
+  const kind = comment && box === "reply" ? "comment" : box;
+  const picked = useQuery({ ...latestMessagesQuery(id), enabled: comment }).data?.items.find(
+    (m) => m.id === target?.commentId,
+  );
   const text = useSyncExternalStore(drafts.subscribe, () => drafts.text(id, box));
   const file = useSyncExternalStore(drafts.subscribe, () => drafts.file(id));
   const touch = useSyncExternalStore(onTouch, isTouch, () => false);
@@ -53,24 +69,39 @@ export function Composer({
   const typing = useTyping(id);
   const now = useNow();
 
-  const comment = detail.conversation.kind === "comment";
+  useEffect(() => {
+    if (target !== undefined && !touch) field.current?.focus();
+  }, [target, touch]);
+
   const stateAt = (ms: number) => sendState(detail.sendPolicy, detail.page.sendMode, ms, { canReply, channel });
   const state = stateAt(now);
-  // Trả lời bình luận gửi bằng đường khác (việc 5): ở đây chưa gửi được gì ra ngoài.
-  const lock = state.locked ? state.text : comment ? "Trả lời bình luận đang làm, sẽ mở ở đúng chỗ này" : null;
-  const problem = textProblem(text.trim(), box);
-  const attached = box === "reply" ? file : undefined;
+  // Bình luận không có hạn 24 giờ như hộp thư, chỉ khóa khi chỉ xem hay thiếu quyền.
+  const lock = comment ? commentSendLock(canReply, detail.page.sendMode) : state.locked ? state.text : null;
+  const blocked = comment && box !== "note" && target !== undefined ? targetProblem(picked, mode, now) : null;
+  const unaimed = comment && box !== "note" && target === undefined;
+  const problem = textProblem(text.trim(), kind);
+  const attached = !comment && box === "reply" ? file : undefined;
   const empty = text.trim() === "" && attached === undefined;
 
   const send = () => {
     // Đọc lại từ kho, không dùng chữ của lần vẽ trước: bấm nút lúc bộ gõ vừa chốt chữ vẫn lấy đủ.
     const body = drafts.text(id, box).trim();
-    const picked = box === "reply" && drafts.file(id) !== undefined;
-    if (shrinking || (body === "" && !picked) || textProblem(body, box) !== null) return;
-    if (box === "reply" && (comment || stateAt(Date.now()).locked)) return;
-    drafts.queue(id, box, body, crypto.randomUUID());
+    const hasFile = !comment && box === "reply" && drafts.file(id) !== undefined;
+    if (shrinking || (body === "" && !hasFile) || textProblem(body, kind) !== null) return;
+    let commentId: string | undefined;
+    if (box !== "note") {
+      if (lock !== null || (!comment && stateAt(Date.now()).locked)) return;
+      if (comment) {
+        // Đọc lại đích: vừa bấm "x" hay đổi bình luận thì không gửi theo đích cũ.
+        const aim = drafts.target(id);
+        if (aim?.mode !== mode || targetProblem(picked, mode, Date.now()) !== null) return;
+        commentId = aim.commentId;
+      }
+    }
+    drafts.queue(id, box, body, crypto.randomUUID(), commentId);
     typing.stop();
-    scrollToEnd();
+    // Trả lời bình luận hiện ngay dưới bình luận đó, không kéo xuống cuối.
+    if (commentId === undefined) scrollToEnd();
     if (!touch) field.current?.focus();
   };
 
@@ -100,27 +131,27 @@ export function Composer({
       </footer>
     );
   }
-  const closed = box === "reply" && lock !== null;
+  const closed = box !== "note" && lock !== null;
   return (
     <footer className="@container flex flex-col gap-2 border-t bg-background p-3">
       <QuickTags detail={detail} />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Tabs
-          value={box}
+          value={tab}
           onValueChange={(v) => {
-            setBox(v === "note" ? "note" : "reply");
+            setTab(v === "note" ? "note" : "reply");
           }}
         >
           <TabsList className="max-md:h-10!">
             <TabsTrigger value="reply" className="px-3">
-              Trả lời
+              {!comment ? "Trả lời" : mode === "private" ? "Nhắn riêng" : "Trả lời công khai"}
             </TabsTrigger>
             <TabsTrigger value="note" className="px-3">
               Ghi chú nội bộ
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        {box === "reply" && !state.locked && !comment && state.left !== null && (
+        {box === "reply" && !comment && !state.locked && state.left !== null && (
           <span
             className={cn(
               "text-xs tabular-nums",
@@ -132,6 +163,18 @@ export function Composer({
         )}
       </div>
       {closed && <LockLine text={lock} />}
+      {!closed && comment && box !== "note" && (target !== undefined || text !== "") && (
+        <Aim
+          mode={mode}
+          name={detail.conversation.customer.name}
+          chosen={target !== undefined}
+          picked={picked}
+          problem={blocked}
+          onDrop={() => {
+            drafts.setTarget(id, undefined);
+          }}
+        />
+      )}
       {attached !== undefined && (
         <div className="flex items-center gap-3 rounded-lg border p-2">
           {attached.kind === "image" ? (
@@ -156,21 +199,21 @@ export function Composer({
       {(!closed || text !== "") && (
         <Textarea
           ref={field}
-          aria-label={box === "note" ? "Ghi chú nội bộ" : "Tin trả lời"}
+          aria-label={FIELD[kind]}
           aria-invalid={problem !== null}
           placeholder={
             box === "note"
               ? "Ghi chú cho nhân viên, khách không thấy"
-              : touch
-                ? "Nhập tin trả lời"
-                : "Nhập tin trả lời, Enter để gửi"
+              : unaimed
+                ? PICK_FIRST
+                : `Nhập ${FIELD[kind].toLocaleLowerCase("vi-VN")}${touch ? "" : ", Enter để gửi"}`
           }
           readOnly={closed}
           className={cn("max-h-40 resize-none", box === "note" && "border-st-amber-line bg-st-amber-bg")}
           value={text}
           onChange={(e) => {
             drafts.setText(id, box, e.target.value);
-            if (box === "reply") typing.touch(e.target.value !== "");
+            if (box !== "note") typing.touch(e.target.value !== "");
           }}
           onKeyDown={(e) => {
             // eslint-disable-next-line @typescript-eslint/no-deprecated -- Safari chỉ báo Enter của bộ gõ bằng keyCode 229.
@@ -187,9 +230,9 @@ export function Composer({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {box === "reply" && (
+        {box !== "note" && (
           <>
-            {MEDIA_READY && !closed ? (
+            {MEDIA_READY && !closed && !comment ? (
               <PickMedia busy={shrinking} onPick={(f) => void pick(f)} />
             ) : (
               <LockedItems items={["Ảnh/Video"]} />
@@ -201,14 +244,80 @@ export function Composer({
         {!closed && (
           <Button
             className="ml-auto h-9 px-4 max-md:h-11"
-            disabled={empty || problem !== null || shrinking}
+            disabled={empty || problem !== null || shrinking || unaimed || blocked !== null}
             onClick={send}
           >
-            {box === "note" ? <StickyNote /> : <SendHorizontal />} {box === "note" ? "Lưu ghi chú" : "Gửi"}
+            {box === "note" ? <StickyNote /> : <SendHorizontal />}{" "}
+            {box === "note" ? "Lưu ghi chú" : !comment ? "Gửi" : mode === "private" ? "Gửi tin riêng" : "Gửi công khai"}
           </Button>
         )}
       </div>
     </footer>
+  );
+}
+
+const PICK_FIRST = PRIVATE_REPLY_READY
+  ? "Bấm “Trả lời công khai” hay “Nhắn riêng” dưới một bình luận"
+  : "Bấm “Trả lời công khai” dưới một bình luận";
+
+const FIELD = {
+  reply: "Tin trả lời",
+  comment: "Trả lời công khai",
+  private: "Tin nhắn riêng",
+  note: "Ghi chú nội bộ",
+} as const;
+
+/** Đang trả lời ra đâu, cho bình luận nào. Chưa chọn bình luận thì chỉ cách chọn. */
+function Aim({
+  mode,
+  name,
+  chosen,
+  picked,
+  problem,
+  onDrop,
+}: {
+  mode: ReplyMode;
+  name: string;
+  chosen: boolean;
+  picked: ChatMessage | undefined;
+  problem: string | null;
+  onDrop: () => void;
+}) {
+  if (!chosen) {
+    return (
+      <p role="status" className="rounded-lg bg-muted px-3 py-2.5 text-sm text-foreground-mid">
+        {PICK_FIRST} rồi mới gửi được.
+      </p>
+    );
+  }
+  const secret = mode === "private";
+  const Icon = secret ? MessageCircleMore : Globe;
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3",
+        secret ? "border-st-violet-line bg-st-violet-bg text-st-violet-fg" : "border-input bg-muted",
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <div role="status" className="min-w-0 flex-1">
+        <p className="truncate text-sm">
+          <span className="font-semibold">{secret ? "Nhắn riêng cho:" : "Trả lời công khai cho:"}</span> {name}
+        </p>
+        <p className={cn("truncate text-xs", problem !== null && "font-semibold text-destructive")}>
+          {problem ?? (picked?.body === undefined ? "Bình luận chỉ có ảnh" : `“${picked.body}”`)}
+        </p>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        aria-label={secret ? "Bỏ nhắn riêng" : "Bỏ trả lời công khai"}
+        className="max-md:size-10"
+        onClick={onDrop}
+      >
+        <X />
+      </Button>
+    </div>
   );
 }
 

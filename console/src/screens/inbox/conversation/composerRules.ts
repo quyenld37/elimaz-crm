@@ -23,7 +23,7 @@ export type LockReason = SendDenyReason | "forbidden";
 export type SendState =
   { locked: true; reason: LockReason; text: string } | { locked: false; left: string | null; warn: boolean };
 
-function lockText(reason: LockReason, channel: string): string {
+export function lockText(reason: LockReason, channel: string): string {
   switch (reason) {
     case "forbidden":
       return "Bạn chưa được cấp quyền trả lời ở trang này";
@@ -83,11 +83,20 @@ export function canRetry(o: Pick<Outgoing, "phase" | "at">, now: number): Resend
   return o.phase === "unknown" && now - o.at > KEY_SAFE_MS ? "ask" : "now";
 }
 
-/** Giới hạn của hợp đồng (SendMessageRequest, AddConversationNoteRequest). */
-const TEXT_LIMIT: Readonly<Record<Box, number>> = { reply: 2_000, note: 4_000 };
+/** Loại chữ đang gõ: ba bản nháp của ô soạn, và trả lời công khai dưới bình luận. */
+export type TextKind = Box | "comment";
 
-export function textProblem(text: string, box: Box): string | null {
+/** Giới hạn của hợp đồng (SendMessage, ConversationNote, SendPrivateReply) và máy chủ (trả lời bình luận 8.000). */
+const TEXT_LIMIT: Readonly<Record<TextKind, number>> = { reply: 2_000, private: 2_000, note: 4_000, comment: 8_000 };
+const PIECE: Readonly<Record<TextKind, string>> = {
+  reply: "tin",
+  private: "tin",
+  note: "ghi chú",
+  comment: "bình luận",
+};
+
+export function textProblem(text: string, kind: TextKind): string | null {
   const n = Array.from(text).length;
-  if (n <= TEXT_LIMIT[box]) return null;
-  return `Dài ${thousands(n)} chữ, tối đa ${thousands(TEXT_LIMIT[box])}. Tách thành hai ${box === "note" ? "ghi chú" : "tin"}.`;
+  if (n <= TEXT_LIMIT[kind]) return null;
+  return `Dài ${thousands(n)} chữ, tối đa ${thousands(TEXT_LIMIT[kind])}. Tách thành hai ${PIECE[kind]}.`;
 }

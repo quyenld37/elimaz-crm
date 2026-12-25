@@ -169,3 +169,46 @@ describe("tin đang chờ gửi", () => {
     expect(d.text("A", "reply")).toBe("chữ");
   });
 });
+
+describe("bình luận: trả lời công khai và nhắn riêng", () => {
+  it("hai bản nháp riêng, bỏ đích thì chữ còn ở đúng bản", () => {
+    const d = open();
+    d.setTarget("A", { commentId: "c1", mode: "public" });
+    d.setText("A", "reply", "Dạ còn ạ");
+    d.setTarget("A", { commentId: "c1", mode: "private" });
+    expect(d.text("A", "private")).toBe("");
+    d.setText("A", "private", "giá của chị 350k");
+    d.setTarget("A", undefined);
+    expect([d.text("A", "reply"), d.text("A", "private")]).toEqual(["Dạ còn ạ", "giá của chị 350k"]);
+  });
+
+  it("đích trả lời theo từng hội thoại; đăng xuất thì mất", () => {
+    const d = open();
+    d.setTarget("A", { commentId: "c1", mode: "public" });
+    expect(d.target("B")).toBeUndefined();
+    expect(d.target("A")).toEqual({ commentId: "c1", mode: "public" });
+    d.clear();
+    expect(d.target("A")).toBeUndefined();
+  });
+
+  it("tin mang mã bình luận và hội thoại lúc bấm; gửi rồi thì bỏ đích", () => {
+    const d = open();
+    d.setTarget("A", { commentId: "c1", mode: "private" });
+    d.queue("A", "private", "giá ạ", "k1", "c1");
+    expect(d.target("A")).toBeUndefined();
+    expect(d.outbox("A")).toMatchObject([{ conversationId: "A", box: "private", commentId: "c1" }]);
+  });
+
+  it("tải lại trang lúc chưa rõ: vẫn nhớ bình luận nào, công khai hay riêng, khóa cũ", () => {
+    const s = memory();
+    open(s).queue("A", "private", "giá ạ", "k1", "c1");
+    expect(open(s).outbox("A")).toMatchObject([{ key: "k1", box: "private", commentId: "c1", phase: "unknown" }]);
+  });
+
+  it("trả lời bình luận không cuốn theo ảnh đang chọn", () => {
+    const d = open();
+    d.setFile("A", image());
+    d.queue("A", "reply", "Dạ", "k1", "c1");
+    expect(d.outbox("A")[0]?.media).toBeUndefined();
+  });
+});

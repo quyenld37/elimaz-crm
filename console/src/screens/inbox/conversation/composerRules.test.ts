@@ -110,3 +110,9 @@ it("textProblem: tối đa 2.000 chữ tin, 4.000 chữ ghi chú; đếm theo k�
   expect(textProblem("a".repeat(2_001), "note")).toBeNull();
   expect(textProblem("a".repeat(4_001), "note")).toBe("Dài 4.001 chữ, tối đa 4.000. Tách thành hai ghi chú.");
 });
+
+it("textProblem: trả lời công khai tối đa 8.000 chữ, nhắn riêng 2.000", () => {
+  expect(textProblem("a".repeat(8_000), "comment")).toBeNull();
+  expect(textProblem("a".repeat(8_001), "comment")).toBe("Dài 8.001 chữ, tối đa 8.000. Tách thành hai bình luận.");
+  expect(textProblem("a".repeat(2_001), "private")).toBe("Dài 2.001 chữ, tối đa 2.000. Tách thành hai tin.");
+});

@@ -45,6 +45,7 @@ export const MessageBubble = memo(function MessageBubble({
   channel,
   pancake,
   canReply,
+  start = false,
 }: {
   placed: PlacedMessage;
   /** Tên nền tảng trong câu báo lỗi. */
@@ -52,12 +53,15 @@ export const MessageBubble = memo(function MessageBubble({
   /** Địa chỉ trang trên Pancake, để xem ảnh đã hết hạn. */
   pancake: string;
   canReply: boolean;
+  /** Trả lời nằm dưới bình luận: cả tin của shop cũng canh trái. */
+  start?: boolean;
 }) {
   const out = m.direction === "out";
   const note = m.kind === "note";
   const sender = senderOf(m);
   const status = out && !note ? statusView(m) : null;
   const body = m.body ?? "";
+  const side = out && !start ? "end" : "start";
   return (
     <div className={cont ? "pt-1" : "pt-4"}>
       {day !== null && (
@@ -68,17 +72,17 @@ export const MessageBubble = memo(function MessageBubble({
       {m.kind === "system" ? (
         <p className="text-center text-xs text-muted-foreground">{body}</p>
       ) : (
-        <Message align={out ? "end" : "start"}>
+        <Message align={side}>
           <MessageContent className="gap-1">
             {!cont && sender !== null && (
               <MessageHeader className="font-normal">
                 {note ? `${sender} ghi chú · Chỉ nhân viên thấy` : sender}
               </MessageHeader>
             )}
-            {m.attachments.length > 0 && <Attachments m={m} pancake={pancake} />}
+            {m.attachments.length > 0 && <Attachments m={m} pancake={pancake} end={side === "end"} />}
             {body !== "" && (
               <Bubble
-                align={out ? "end" : "start"}
+                align={side}
                 variant={out ? "tinted" : "muted"}
                 className={cn(
                   "max-w-[min(85%,36rem)]",
@@ -94,7 +98,11 @@ export const MessageBubble = memo(function MessageBubble({
             )}
             {m.removed && <MessageFooter className="font-normal">{out ? "Tin đã xóa" : "Khách đã xóa"}</MessageFooter>}
             {status?.kind === "fix" ? (
-              <Fix title={status.title} text={(status.warn ?? status.text).replaceAll("Facebook", channel)}>
+              <Fix
+                title={status.title}
+                text={(status.warn ?? status.text).replaceAll("Facebook", channel)}
+                start={start}
+              >
                 {canReply && <FixButtons m={m} />}
               </Fix>
             ) : (
@@ -134,9 +142,24 @@ function LongText({ text }: { text: string }) {
 }
 
 /** Tin chưa gửi được: lý do và nút, đứng ngay dưới tin. */
-function Fix({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+function Fix({
+  title,
+  text,
+  start = false,
+  children,
+}: {
+  title: string;
+  text: string;
+  start?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex max-w-[min(85%,36rem)] flex-col items-end gap-1.5 self-end pb-2 text-right">
+    <div
+      className={cn(
+        "flex max-w-[min(85%,36rem)] flex-col gap-1.5 pb-2",
+        start ? "items-start self-start" : "items-end self-end text-right",
+      )}
+    >
       <p className="text-xs text-destructive">
         <span className="font-semibold">{title}</span> {text}
       </p>
@@ -236,7 +259,7 @@ function AskTwice({
 
 const WAIT_TEXT = { queued: "Đang gửi…", sending: "Đang gửi…", waiting: "Chờ ảnh gửi xong…" } as const;
 
-export function OutgoingBubble({ o }: { o: Outgoing }) {
+export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: boolean }) {
   const [ask, setAsk] = useState(false);
   const stuck = o.phase === "unknown" || o.phase === "failed";
   const send = () => {
@@ -245,8 +268,9 @@ export function OutgoingBubble({ o }: { o: Outgoing }) {
   };
   return (
     <div className="pt-4">
-      <Message align="end">
+      <Message align={start ? "start" : "end"}>
         <MessageContent className="gap-1">
+          {o.box === "private" && <MessageHeader className="font-normal">Tin riêng, chỉ khách thấy</MessageHeader>}
           {/* waiting: ảnh đã là tin của máy chủ ở ngay trên, ở đây chỉ còn chữ đang chờ. */}
           {o.media !== undefined &&
             o.phase !== "waiting" &&
@@ -267,7 +291,7 @@ export function OutgoingBubble({ o }: { o: Outgoing }) {
             ))}
           {o.text !== "" && (
             <Bubble
-              align="end"
+              align={start ? "start" : "end"}
               variant="tinted"
               className={cn("max-w-[min(85%,36rem)]", o.box === "note" && NOTE, stuck && BROKEN)}
             >
@@ -280,6 +304,7 @@ export function OutgoingBubble({ o }: { o: Outgoing }) {
             <Fix
               title={o.phase === "unknown" ? "Mất mạng, chưa rõ đã gửi chưa." : "Chưa gửi được."}
               text={o.phase === "unknown" ? "Bấm Gửi lại, khách không nhận hai lần." : (o.why ?? "")}
+              start={start}
             >
               <Button
                 variant="outline"
@@ -326,7 +351,7 @@ export function OutgoingBubble({ o }: { o: Outgoing }) {
 
 const isImage = (a: ChatAttachment) => a.type === "image" || a.type === "sticker";
 
-function Attachments({ m, pancake }: { m: ChatMessage; pancake: string }) {
+function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end: boolean }) {
   const [big, setBig] = useState<string | null>(null);
   const [gone, setGone] = useState(0);
   const images = m.attachments.filter(isImage);
@@ -335,7 +360,7 @@ function Attachments({ m, pancake }: { m: ChatMessage; pancake: string }) {
     setGone((n) => n + 1);
   };
   return (
-    <div className={cn("flex max-w-full flex-col gap-1", m.direction === "out" && "self-end")}>
+    <div className={cn("flex max-w-full flex-col gap-1", end && "self-end")}>
       {images.length > 0 && (
         <div className={cn("grid gap-1", images.length === 1 ? "w-56" : "w-72 max-w-full grid-cols-3")}>
           {images.map((a, i) => (

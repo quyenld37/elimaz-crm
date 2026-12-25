@@ -2,12 +2,28 @@
 // thoại lúc đang gửi không cắt ngang; tin gửi theo mã hội thoại ghi trong chính nó, không theo hội thoại đang mở.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { addConversationNote, sendMessage, type ChatMessage } from "../../../api";
+import { useNavigate } from "react-router";
+import { toast } from "sonner";
+import {
+  addConversationNote,
+  replyToComment,
+  sendMessage,
+  sendPrivateReply,
+  type ChatMessage,
+  type MessagePage,
+} from "../../../api";
 import { ApiError, unwrap } from "../../../app/errors";
 import { outcomeUnknown, useWriteAction } from "../../../app/idempotency";
 import { sendMedia, uploadConversationMedia } from "../pendingApi";
 import { drafts, type Outgoing } from "./drafts";
-import { idem, latestMessagesQuery, putMessages, refreshConversation, sendErrorText } from "./messageWrites";
+import {
+  idem,
+  latestMessagesQuery,
+  messagesKey,
+  putMessages,
+  refreshConversation,
+  sendErrorText,
+} from "./messageWrites";
 
 export const useOutbox = (conversationId: string) =>
   useSyncExternalStore(drafts.subscribe, () => drafts.outbox(conversationId));
@@ -20,9 +36,12 @@ async function post(_key: string, o: Outgoing): Promise<ChatMessage> {
     const { mediaId } = await uploadConversationMedia(o.conversationId, o.media.blob, o.key);
     return sendMedia(o.conversationId, mediaId, o.media.sendKey);
   }
-  return o.box === "note"
-    ? unwrap(addConversationNote({ path, body: { text: o.text }, headers }))
-    : unwrap(sendMessage({ path, body: { text: o.text }, headers }));
+  if (o.box === "note") return unwrap(addConversationNote({ path, body: { text: o.text }, headers }));
+  if (o.commentId === undefined) return unwrap(sendMessage({ path, body: { text: o.text }, headers }));
+  const body = { commentMessageId: o.commentId, text: o.text };
+  return o.box === "private"
+    ? unwrap(sendPrivateReply({ path, body, headers }))
+    : unwrap(replyToComment({ path, body, headers }));
 }
 
 export function Outbox() {
@@ -32,6 +51,7 @@ export function Outbox() {
 
 function Sender({ conversationId }: { conversationId: string }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const items = useOutbox(conversationId);
   const { run } = useWriteAction(post);
   const waiting = items.find((o) => o.phase === "waiting");
@@ -45,7 +65,24 @@ function Sender({ conversationId }: { conversationId: string }) {
       drafts.mark(key, { phase: "sending" });
       const r = await run(next);
       if (r.ok) {
-        putMessages(qc, conversationId, [r.data]);
+        // Tin riêng nằm ở hội thoại tin nhắn của khách, không phải hội thoại bình luận đang gửi.
+        putMessages(qc, r.data.conversationId, [r.data]);
+        if (next.box === "private") {
+          const privateReply = { state: r.data.sendStatus ?? "queued", messageId: r.data.id };
+          qc.setQueryData<MessagePage>(messagesKey(conversationId), (p) =>
+            p === undefined
+              ? p
+              : { ...p, items: p.items.map((m) => (m.id === next.commentId ? { ...m, privateReply } : m)) },
+          );
+          refreshConversation(qc, r.data.conversationId);
+          toast.success("Đã gửi tin riêng", {
+            description: "Tin nằm ở hội thoại tin nhắn của khách.",
+            action: {
+              label: "Mở",
+              onClick: () => void navigate({ pathname: `/inbox/${r.data.conversationId}`, search: location.search }),
+            },
+          });
+        }
         if (media !== undefined && next.text !== "") drafts.mark(key, { phase: "waiting", messageId: r.data.id });
         else drafts.done(key);
       } else {
@@ -60,7 +97,7 @@ function Sender({ conversationId }: { conversationId: string }) {
     return () => {
       clearTimeout(t);
     };
-  }, [next, run, qc, conversationId]);
+  }, [next, run, qc, conversationId, navigate]);
 
   // Có chữ đi kèm ảnh: chờ ảnh tới khách rồi mới gửi chữ (máy chủ không giữ thứ tự hai tin).
   const page = useQuery({
