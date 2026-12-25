@@ -10,7 +10,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 3/5 | ⬜ Chưa |
-| Phân quyền | 4/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
+| Phân quyền | 5/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
 | Cài đặt | 3/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 3/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
@@ -131,8 +131,8 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 | Màn 2 | Tab Nhân viên | Sonnet | ✅ Đã pass | 25/12 | Commit `be9f6717`; tsc, eslint sạch; vitest 1049 test đạt; điều phối xem ảnh 1512, 375 (thêm, sửa, khóa, đặt lại mật khẩu, 409, lỗi, rỗng). Chưa kiểm 768, máy chủ thật |
 | Màn 3 | Tab Phân quyền nhóm | Sonnet | ✅ Đã pass | 25/12 | Commit `90cb5bc8`; tsc, eslint sạch; vitest 1089 test đạt; đủ 438 dòng, Giám đốc 175 ô, Thủ kho 103 ô; mở tab khoảng 0,2 giây; điều phối xem ảnh 1512, 375. Chưa kiểm 768, bàn phím, máy chủ thật |
 | Màn 4 | Tab Phân quyền từng người | Sonnet | ✅ Đã pass | 25/12 | Commit `e19c8fb2`, `b6dc708d` (copy đơn khi thiếu quyền sửa giá); tsc, eslint sạch; vitest 1102 test đạt; thử lại ca Thủ kho chỉ còn quyền in; điều phối xem ảnh 1512, 375. Chưa kiểm 768, nút Back khi đang sửa, máy chủ thật |
-| Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/phan-quyen-man-hinh-2512` |
-| Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | ✅ Đã pass | 25/12 | Commit `d8fcc848`; tsc, eslint sạch; vitest 1142 test đạt; lặp đúng ba phép thử của Nhanh trên dữ liệu giả; điều phối xem ảnh 1512, 375. Chưa kiểm 768, đơn chỉ đọc đã gửi hãng, máy chủ thật |
+| Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/phan-quyen-man-hinh-2512` |
 | Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
 | PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | 🔄 Đang làm | 25/12 | Pull request 88: thêm quyền sửa giá bán, reviewer ĐẠT, chờ CI |
 | PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ⬜ Chưa |  |  |
