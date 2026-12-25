@@ -1,7 +1,7 @@
 // Popup thêm, sửa danh mục (plan việc 8), ô theo thứ tự của Nhanh. Dùng ở màn Danh mục và nút thêm nhanh của form sản phẩm.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FolderPen, FolderPlus, Lock, Save } from "lucide-react";
+import { FolderPen, FolderPlus, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   createCategory,
@@ -12,8 +12,6 @@ import {
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -23,11 +21,8 @@ import {
   Popup,
   PopupBody,
   PopupError,
-  PopupFooter,
   failToast,
   isConflict,
-  useLeaveBlock,
-  useLeaveGuard,
 } from "../../shared/khung";
 import { categoriesKey, categoriesQuery, useCategories } from "./categoryQuery";
 import {
@@ -39,6 +34,7 @@ import {
   takenField,
   type CategoryDraft,
 } from "./categoryTree";
+import { ConflictAlert, EditPopup, PositionField, useDraftForm } from "./editPopup";
 import { TextField } from "./formFields";
 
 const NONE = "none";
@@ -88,11 +84,10 @@ function Editor({
   const qc = useQueryClient();
   // Bản đang sửa giữ nguyên lúc mở: danh sách tự tải lại cũng không đổi version dưới tay người gõ.
   const [base, setBase] = useState(() => rows.find((c) => c.id === id));
-  const [draft, setDraft] = useState(() => draftOf(base, parentId));
-  const [tried, setTried] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const leave = useLeaveGuard("Danh mục");
-  useLeaveBlock(leave);
+  const { draft, setDraft, tried, setTried, problem, setProblem, leave, set } = useDraftForm<CategoryDraft, Problem>(
+    "Danh mục",
+    () => draftOf(base, parentId),
+  );
   const create = useWriteAction((key, body: CreateCategoryRequest) =>
     unwrap(createCategory({ body, headers: { "Idempotency-Key": key } })),
   );
@@ -103,14 +98,6 @@ function Editor({
 
   const errors = tried ? draftErrors(draft) : {};
   const errorOf = (k: keyof CategoryDraft) => errors[k] ?? (problem?.field === k ? problem.text : undefined);
-  const set = (patch: Partial<CategoryDraft>) => {
-    leave.setDirty(true);
-    setProblem(null);
-    setDraft((d) => ({ ...d, ...patch }));
-  };
-  const close = () => {
-    if (!busy) leave.guard(onClose);
-  };
 
   const why = async (error: unknown): Promise<Problem> => {
     if (isConflict(error)) return { text: errorMessage(error), conflict: true };
@@ -185,129 +172,108 @@ function Editor({
 
   const parents = parentChoices(rows, base?.id ?? "");
   return (
-    <>
-      <Popup
-        icon={base === undefined ? FolderPlus : FolderPen}
-        title={title}
-        text={base === undefined ? "Danh mục sản phẩm" : base.name}
-        size="md"
-        busy={busy}
-        onClose={close}
-      >
-        <PopupBody>
-          {problem?.conflict === true && (
-            <Alert ref={show} variant="destructive">
-              <AlertTitle>Người khác vừa sửa danh mục này</AlertTitle>
-              <AlertDescription className="flex flex-col items-start gap-2">
-                Chưa đè lên bản của họ. Tải lại để xem bản mới rồi sửa tiếp; chữ đang gõ sẽ mất.
-                <Button type="button" variant="outline" onClick={() => void reload()}>
-                  Tải lại
-                </Button>
-              </AlertDescription>
-            </Alert>
-          )}
-          {problem !== null && problem.field === undefined && problem.conflict !== true && (
-            <div ref={show}>
-              <PopupError>{problem.text}</PopupError>
-            </div>
-          )}
-          <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <Field className="gap-1.5">
-              <FieldLabel>
-                Trạng thái <Lock aria-label="Đang khóa" className="size-3.5 text-muted-foreground" />
-              </FieldLabel>
-              <Select value="active" disabled>
-                <SelectTrigger aria-label="Trạng thái (đang khóa)" className="w-full data-[size=default]:h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Hoạt động</SelectItem>
-                  <SelectItem value="hidden">Ẩn</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            <TextField
-              label="Tên"
-              required
-              placeholder="VD: Sơ mi nữ"
-              maxLength={100}
-              value={draft.name}
-              error={errorOf("name")}
-              onValue={(name) => {
-                set({ name });
-              }}
-            />
-            <div className="flex flex-col gap-1.5">
-              <TextField
-                label="Mã"
-                required
-                placeholder="VD: so-mi-nu"
-                maxLength={80}
-                value={draft.slug}
-                error={errorOf("slug")}
-                onValue={(slug) => {
-                  set({ slug });
-                }}
-              />
-              <FieldDescription className="text-xs">
-                Chữ không dấu, số, gạch nối. Dùng làm đường dẫn web.
-              </FieldDescription>
-            </div>
-            <Field className="gap-1.5" data-invalid={errorOf("parentId") !== undefined}>
-              <FieldLabel>Danh mục cha</FieldLabel>
-              <Select
-                value={draft.parentId === "" ? NONE : draft.parentId}
-                onValueChange={(v) => {
-                  set({ parentId: v === NONE ? "" : v });
-                }}
-              >
-                <SelectTrigger
-                  aria-label="Danh mục cha"
-                  aria-invalid={errorOf("parentId") !== undefined}
-                  className="w-full min-w-0 data-[size=default]:h-9"
-                >
-                  <SelectValue placeholder="Chọn danh mục cha" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Không có (danh mục gốc)</SelectItem>
-                  {parents.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.path}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errorOf("parentId") !== undefined && <FieldError>{errorOf("parentId")}</FieldError>}
-            </Field>
-            <TextField
-              label="Thứ tự"
-              inputMode="numeric"
-              placeholder="VD: 1 (số nhỏ đứng trước)"
-              maxLength={9}
-              value={draft.position}
-              error={errorOf("position")}
-              onValue={(position) => {
-                set({ position });
-              }}
-            />
-          </fieldset>
-          <LockedItems
-            items={[
-              "Hiển thị trang chủ",
-              "Mô tả",
-              "Tag website",
-              "Tiêu đề trang (meta)",
-              "Mô tả trang (meta)",
-              "Từ khóa trang (meta)",
-              "Ảnh",
-              "Icon",
-              "Mô tả chi tiết",
-            ]}
+    <EditPopup
+      icon={base === undefined ? FolderPlus : FolderPen}
+      title={title}
+      text={base === undefined ? "Danh mục sản phẩm" : base.name}
+      busy={busy}
+      leave={leave}
+      onClose={onClose}
+      onSave={() => void submit()}
+    >
+      {problem?.conflict === true && <ConflictAlert ref={show} what="danh mục" onReload={() => void reload()} />}
+      {problem !== null && problem.field === undefined && problem.conflict !== true && (
+        <div ref={show}>
+          <PopupError>{problem.text}</PopupError>
+        </div>
+      )}
+      <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <Field className="gap-1.5">
+          <FieldLabel>
+            Trạng thái <Lock aria-label="Đang khóa" className="size-3.5 text-muted-foreground" />
+          </FieldLabel>
+          <Select value="active" disabled>
+            <SelectTrigger aria-label="Trạng thái (đang khóa)" className="w-full data-[size=default]:h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">Hoạt động</SelectItem>
+              <SelectItem value="hidden">Ẩn</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+        <TextField
+          label="Tên"
+          required
+          placeholder="VD: Sơ mi nữ"
+          maxLength={100}
+          value={draft.name}
+          error={errorOf("name")}
+          onValue={(name) => {
+            set({ name });
+          }}
+        />
+        <div className="flex flex-col gap-1.5">
+          <TextField
+            label="Mã"
+            required
+            placeholder="VD: so-mi-nu"
+            maxLength={80}
+            value={draft.slug}
+            error={errorOf("slug")}
+            onValue={(slug) => {
+              set({ slug });
+            }}
           />
-        </PopupBody>
-        <PopupFooter confirm="Lưu" icon={Save} busy={busy} onCancel={close} onConfirm={() => void submit()} />
-      </Popup>
-      {leave.ask}
-    </>
+          <FieldDescription className="text-xs">Chữ không dấu, số, gạch nối. Dùng làm đường dẫn web.</FieldDescription>
+        </div>
+        <Field className="gap-1.5" data-invalid={errorOf("parentId") !== undefined}>
+          <FieldLabel>Danh mục cha</FieldLabel>
+          <Select
+            value={draft.parentId === "" ? NONE : draft.parentId}
+            onValueChange={(v) => {
+              set({ parentId: v === NONE ? "" : v });
+            }}
+          >
+            <SelectTrigger
+              aria-label="Danh mục cha"
+              aria-invalid={errorOf("parentId") !== undefined}
+              className="w-full min-w-0 data-[size=default]:h-9"
+            >
+              <SelectValue placeholder="Chọn danh mục cha" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>Không có (danh mục gốc)</SelectItem>
+              {parents.map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.path}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {errorOf("parentId") !== undefined && <FieldError>{errorOf("parentId")}</FieldError>}
+        </Field>
+        <PositionField
+          value={draft.position}
+          error={errorOf("position")}
+          onValue={(position) => {
+            set({ position });
+          }}
+        />
+      </fieldset>
+      <LockedItems
+        items={[
+          "Hiển thị trang chủ",
+          "Mô tả",
+          "Tag website",
+          "Tiêu đề trang (meta)",
+          "Mô tả trang (meta)",
+          "Từ khóa trang (meta)",
+          "Ảnh",
+          "Icon",
+          "Mô tả chi tiết",
+        ]}
+      />
+    </EditPopup>
   );
 }

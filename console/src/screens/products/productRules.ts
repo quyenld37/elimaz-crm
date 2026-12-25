@@ -5,7 +5,7 @@ import type { Hue } from "../../shared/khung";
 import type { Category, FileVariant, ProductCover, ProductListItem, Warehouse } from "../../api";
 import { formatCount, formatMoney } from "../../shared/khung";
 import { buildTree } from "./categoryTree";
-import type { SaleStatus, VariantStock } from "./pendingApi";
+import type { SaleStatus, VariantStock } from "../../shared/productRows";
 
 /** Một giá, hay khoảng "thấp – cao" khi các biến thể khác giá; mẫu chưa có biến thể → "—". */
 export function priceText(p: Pick<ProductListItem, "minPrice" | "maxPrice">): string {
@@ -81,8 +81,9 @@ export function warehouseOptions(warehouses: readonly Warehouse[]): Option[] {
   return warehouses.filter((w) => w.status === "active").map((w) => ({ id: w.id, label: w.name }));
 }
 
-/** Giới hạn của tham số q trong hợp đồng listProducts. */
+/** Giới hạn của tham số q, code trong hợp đồng listProducts. */
 export const MAX_Q = 100;
+export const MAX_CODE = 64;
 
 export type ListTab = "list" | "deleted";
 

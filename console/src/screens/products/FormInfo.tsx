@@ -9,7 +9,7 @@ import { LockedItems, Section } from "../../shared/khung";
 import { CategoryForm } from "./CategoryForm";
 import { MAX_NAME, MEASURE_KEYS, setCode, type Draft, type MeasureKey, type Validation } from "./editRules";
 import { TextField } from "./formFields";
-import type { SaleStatus } from "./pendingApi";
+import type { SaleStatus } from "../../shared/productRows";
 import { STATUSES, STATUS_CHIP, categoryOptions } from "./productRules";
 import { ValuePicker } from "./ValuePicker";
 

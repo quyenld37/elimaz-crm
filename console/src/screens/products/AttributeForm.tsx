@@ -2,26 +2,21 @@
 // sản phẩm.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Lock, Pencil, Save, Tags } from "lucide-react";
+import { Lock, Pencil, Tags } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError } from "../../app/errors";
+import {
+  createAttribute,
+  updateAttribute,
+  type Attribute,
+  type CreateAttributeRequest,
+  type UpdateAttributeRequest,
+} from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import {
-  INPUT,
-  Popup,
-  PopupBody,
-  PopupError,
-  PopupFooter,
-  failToast,
-  isConflict,
-  useLeaveBlock,
-  useLeaveGuard,
-} from "../../shared/khung";
+import { INPUT, PopupError, failToast, isConflict } from "../../shared/khung";
 import { attributesKey, attributesQuery, reloadAttributes, useAttributes } from "./attributeQuery";
 import {
   attributeErrorText,
@@ -32,8 +27,8 @@ import {
   renameNote,
   type AttributeDraft,
 } from "./attributeRules";
+import { ConflictAlert, EditPopup, PositionField, useDraftForm } from "./editPopup";
 import { TextField } from "./formFields";
-import { createAttributeRow, updateAttributeRow, type AttributeRow } from "./pendingApi";
 
 interface Problem {
   field?: keyof AttributeDraft;
@@ -70,34 +65,29 @@ export function AttributeForm({
   onSaved,
 }: {
   /** Thuộc tính đang sửa; không có: thêm mới. */
-  attribute?: AttributeRow | undefined;
+  attribute?: Attribute | undefined;
   onClose: () => void;
-  onSaved: (a: AttributeRow) => void;
+  onSaved: (a: Attribute) => void;
 }) {
   const qc = useQueryClient();
   const attributes = useAttributes();
   // Bản đang sửa giữ nguyên lúc mở.
   const [base, setBase] = useState(attribute);
-  const [draft, setDraft] = useState(() => draftOfAttribute(attribute));
-  const [tried, setTried] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const leave = useLeaveGuard("Thuộc tính");
-  useLeaveBlock(leave);
-  const create = useWriteAction(createAttributeRow);
-  const update = useWriteAction(updateAttributeRow);
+  const { draft, setDraft, tried, setTried, problem, setProblem, leave, set } = useDraftForm<AttributeDraft, Problem>(
+    "Thuộc tính",
+    () => draftOfAttribute(attribute),
+  );
+  const create = useWriteAction((key, body: CreateAttributeRequest) =>
+    unwrap(createAttribute({ body, headers: { "Idempotency-Key": key } })),
+  );
+  const update = useWriteAction((key, b: { id: string; body: UpdateAttributeRequest }) =>
+    unwrap(updateAttribute({ path: { id: b.id }, body: b.body, headers: { "Idempotency-Key": key } })),
+  );
   const busy = create.pending || update.pending;
 
   const taken = (attributes.data ?? []).map((a) => a.code);
   const errors = tried ? attributeErrors(draft, taken, base !== undefined) : {};
   const errorOf = (k: keyof AttributeDraft) => errors[k] ?? (problem?.field === k ? problem.text : undefined);
-  const set = (patch: Partial<AttributeDraft>) => {
-    leave.setDirty(true);
-    setProblem(null);
-    setDraft((d) => ({ ...d, ...patch }));
-  };
-  const close = () => {
-    if (!busy) leave.guard(onClose);
-  };
 
   const submit = async () => {
     setTried(true);
@@ -132,7 +122,7 @@ export function AttributeForm({
     }
     const saved = result.data;
     // Hiện ngay ở khối Thuộc tính của form sản phẩm, rồi mới tải lại.
-    qc.setQueryData<AttributeRow[]>(attributesKey, (old) =>
+    qc.setQueryData<Attribute[]>(attributesKey, (old) =>
       old?.some((a) => a.id === saved.id) === true
         ? old.map((a) => (a.id === saved.id ? saved : a))
         : [...(old ?? []), saved],
@@ -159,85 +149,66 @@ export function AttributeForm({
 
   const note = base !== undefined && draft.name.trim() !== base.name ? renameNote(base.productCount) : undefined;
   return (
-    <>
-      <Popup
-        icon={base === undefined ? Tags : Pencil}
-        title={base === undefined ? "Thêm thuộc tính" : "Sửa thuộc tính"}
-        text={base === undefined ? "Như màu, size, chất liệu" : base.name}
-        size="md"
-        busy={busy}
-        onClose={close}
-      >
-        <PopupBody>
-          {problem?.conflict === true && (
-            <Alert variant="destructive">
-              <AlertTitle>Người khác vừa sửa thuộc tính này</AlertTitle>
-              <AlertDescription className="flex flex-col items-start gap-2">
-                Chưa đè lên bản của họ. Tải lại để xem bản mới rồi sửa tiếp; chữ đang gõ sẽ mất.
-                <Button type="button" variant="outline" onClick={() => void reload()}>
-                  Tải lại
-                </Button>
-              </AlertDescription>
-            </Alert>
-          )}
-          {problem !== null && problem.field === undefined && problem.conflict !== true && (
-            <PopupError>{problem.text}</PopupError>
-          )}
-          <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <LockedField label="Danh mục" placeholder="Mọi danh mục" />
-            <LockedField label="Nhóm thuộc tính" placeholder="Chưa chia nhóm" />
-            <LockedField label="Thuộc tính cha" placeholder="Không có" />
-            <div className="flex flex-col gap-1.5">
-              <TextField
-                label="Tên thuộc tính"
-                required
-                placeholder="VD: Chất liệu vải"
-                maxLength={100}
-                value={draft.name}
-                error={errorOf("name")}
-                onValue={(name) => {
-                  set({ name });
-                }}
-              />
-              {note !== undefined && <FieldDescription className="text-xs text-st-amber-fg">{note}</FieldDescription>}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <TextField
-                label="Mã thuộc tính"
-                required
-                placeholder="VD: chat-lieu"
-                maxLength={40}
-                disabled={base !== undefined}
-                value={draft.code}
-                error={errorOf("code")}
-                onValue={(code) => {
-                  set({ code });
-                }}
-              />
-              <FieldDescription className="text-xs">
-                {base === undefined ? "Viết liền không dấu. Lưu rồi không đổi được." : "Mã không đổi được."}
-              </FieldDescription>
-            </div>
-            <LockedField label="Đơn vị" placeholder="VD: cm" />
-            <TextField
-              label="Thứ tự"
-              inputMode="numeric"
-              placeholder="VD: 1 (số nhỏ đứng trước)"
-              maxLength={9}
-              value={draft.position}
-              error={errorOf("position")}
-              onValue={(position) => {
-                set({ position });
-              }}
-            />
-            <LockedField label="Mô tả" placeholder="Ghi chú về thuộc tính" />
-            <LockedSwitch label="Phải nhập" />
-            <LockedSwitch label="Có thể tìm kiếm" on />
-          </fieldset>
-        </PopupBody>
-        <PopupFooter confirm="Lưu" icon={Save} busy={busy} onCancel={close} onConfirm={() => void submit()} />
-      </Popup>
-      {leave.ask}
-    </>
+    <EditPopup
+      icon={base === undefined ? Tags : Pencil}
+      title={base === undefined ? "Thêm thuộc tính" : "Sửa thuộc tính"}
+      text={base === undefined ? "Như màu, size, chất liệu" : base.name}
+      busy={busy}
+      leave={leave}
+      onClose={onClose}
+      onSave={() => void submit()}
+    >
+      {problem?.conflict === true && <ConflictAlert what="thuộc tính" onReload={() => void reload()} />}
+      {problem !== null && problem.field === undefined && problem.conflict !== true && (
+        <PopupError>{problem.text}</PopupError>
+      )}
+      <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <LockedField label="Danh mục" placeholder="Mọi danh mục" />
+        <LockedField label="Nhóm thuộc tính" placeholder="Chưa chia nhóm" />
+        <LockedField label="Thuộc tính cha" placeholder="Không có" />
+        <div className="flex flex-col gap-1.5">
+          <TextField
+            label="Tên thuộc tính"
+            required
+            placeholder="VD: Chất liệu vải"
+            maxLength={100}
+            value={draft.name}
+            error={errorOf("name")}
+            onValue={(name) => {
+              set({ name });
+            }}
+          />
+          {note !== undefined && <FieldDescription className="text-xs text-st-amber-fg">{note}</FieldDescription>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <TextField
+            label="Mã thuộc tính"
+            required
+            placeholder="VD: chat-lieu"
+            maxLength={40}
+            disabled={base !== undefined}
+            value={draft.code}
+            error={errorOf("code")}
+            onValue={(code) => {
+              set({ code });
+            }}
+          />
+          <FieldDescription className="text-xs">
+            {base === undefined ? "Viết liền không dấu. Lưu rồi không đổi được." : "Mã không đổi được."}
+          </FieldDescription>
+        </div>
+        <LockedField label="Đơn vị" placeholder="VD: cm" />
+        <PositionField
+          value={draft.position}
+          error={errorOf("position")}
+          onValue={(position) => {
+            set({ position });
+          }}
+        />
+        <LockedField label="Mô tả" placeholder="Ghi chú về thuộc tính" />
+        <LockedSwitch label="Phải nhập" />
+        <LockedSwitch label="Có thể tìm kiếm" on />
+      </fieldset>
+    </EditPopup>
   );
 }

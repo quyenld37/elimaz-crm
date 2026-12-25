@@ -6,9 +6,8 @@ import { ApiError } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Button } from "@/components/ui/button";
 import { Popup, PopupBody, PopupError, PopupFooter, failToast, isConflict } from "../../shared/khung";
-import { reloadAttributes } from "./attributeQuery";
+import { reloadAttributes, type Versioned } from "./attributeQuery";
 import { attributeErrorText } from "./attributeRules";
-import type { Versioned } from "./pendingApi";
 
 const refused = (e: unknown) =>
   e instanceof ApiError && (e.code === "attribute_in_use" || e.code === "attribute_protected");

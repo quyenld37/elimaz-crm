@@ -4,6 +4,7 @@
 //     bước đó mất kết nối tới khi gửi {} ; thêm "sau": true thì máy chủ làm xong rồi mới mất kết nối.
 //   POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"}  người khác vừa sửa (lần lưu sau báo 409).
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
+import type { Product as ApiProduct, ProductStatus, Variant as ApiVariant } from "../src/api/index.ts";
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
 import { PHIEU, docOut, ghiPhieu, suaXoaPhieu, thieuHang } from "./fakeKho.ts";
@@ -35,6 +36,8 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(str) : []);
+const STATUS: readonly ProductStatus[] = ["draft", "active", "out_of_stock", "discontinued"];
+const statusOf = (v: unknown) => STATUS.find((s) => s === v);
 
 let fail: { loi?: string; sau?: boolean } = {};
 const log: { call: string; key: string }[] = [];
@@ -62,7 +65,7 @@ const fileInfo = (fileId: string) => ({
   variants: [{ width: 160, format: "jpeg", url: fileUrl(fileId) }],
 });
 
-function variantOf(p: Product, v: Variant): Obj {
+function variantOf(p: Product, v: Variant): ApiVariant {
   return {
     id: v.id,
     productId: p.id,
@@ -84,7 +87,7 @@ function imagesOfProduct(p: Product) {
   return p.images;
 }
 
-function productOf(p: Product): Obj {
+function productOf(p: Product): ApiProduct {
   return {
     id: p.id,
     code: p.code,
@@ -101,7 +104,7 @@ function productOf(p: Product): Obj {
       fileId: i.fileId,
       position,
       status: "ready",
-      variants: [{ width: 160, format: "jpeg", url: i.url }],
+      variants: [{ width: 160, format: "jpeg" as const, url: i.url }],
       ...(i.color === undefined ? {} : { color: i.color }),
     })),
   };
@@ -195,7 +198,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       id: newId(0x63),
       code,
       name: str(b.name),
-      status: str(b.status) || "draft",
+      status: statusOf(b.status) ?? "draft",
       categoryId: "",
       updatedAt: new Date().toISOString(),
       version: 1,
@@ -218,7 +221,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     if (typeof b.barcode === "string") v.barcode = b.barcode;
     if (typeof b.price === "number") v.price = b.price;
     if (typeof b.costPrice === "number") v.costPrice = b.costPrice;
-    if (typeof b.status === "string") v.status = b.status;
+    if (b.status === "active" || b.status === "discontinued") v.status = b.status;
     if (typeof b.weightGrams === "number") v.weightGrams = b.weightGrams;
     if (b.weightGrams === null) delete v.weightGrams;
     const owner = PRODUCTS.find((p) => p.variants.includes(v));
@@ -243,7 +246,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       const bad = bump(p, b.version);
       if (bad !== undefined) return bad;
       if (typeof b.name === "string") p.name = b.name;
-      if (typeof b.status === "string") p.status = b.status;
+      p.status = statusOf(b.status) ?? p.status;
       if (isObj(b.measureCm)) p.measureCm = b.measureCm;
       if (b.measureCm === null) delete p.measureCm;
       return ok(productOf(p));

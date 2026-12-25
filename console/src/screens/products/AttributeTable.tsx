@@ -1,5 +1,5 @@
 // Bảng thuộc tính: máy tính là bảng, điện thoại là danh sách. Bấm tên hay số giá trị mở popup giá trị.
-import { Ellipsis, Lock } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -8,23 +8,30 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cn } from "cn";
-import { LockedItem, TEXT_LATER, formatCount, type Columns } from "../../shared/khung";
+import {
+  ColumnHead,
+  ColumnRows,
+  ColumnTable,
+  LockedItem,
+  TEXT_LATER,
+  formatCount,
+  type Columns,
+} from "../../shared/khung";
 import { LOCKED_COLUMNS, type AttributeColumnId } from "./attributeColumns";
 import { isProtected, shortId } from "./attributeRules";
-import type { AttributeRow } from "./pendingApi";
+import { HeadLabel } from "./HeadLabel";
+import type { Attribute } from "../../api";
 
 export interface AttributeActions {
   canManage: boolean;
-  onOpen: (a: AttributeRow) => void;
-  onEdit: (a: AttributeRow) => void;
-  onDelete: (a: AttributeRow) => void;
+  onOpen: (a: Attribute) => void;
+  onEdit: (a: Attribute) => void;
+  onDelete: (a: Attribute) => void;
 }
 
 const RIGHT: Partial<Record<AttributeColumnId, string>> = { values: "text-right", position: "text-right" };
 
-function Name({ a, act }: { a: AttributeRow; act: AttributeActions }) {
+function Name({ a, act }: { a: Attribute; act: AttributeActions }) {
   return (
     <Button
       variant="link"
@@ -38,7 +45,7 @@ function Name({ a, act }: { a: AttributeRow; act: AttributeActions }) {
   );
 }
 
-function RowMenu({ a, act }: { a: AttributeRow; act: AttributeActions }) {
+function RowMenu({ a, act }: { a: Attribute; act: AttributeActions }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -77,13 +84,13 @@ export function AttributeTable({
   measure,
   ...act
 }: AttributeActions & {
-  rows: readonly AttributeRow[];
+  rows: readonly Attribute[];
   columns: Columns<AttributeColumnId>;
   measure: Columns<AttributeColumnId>["measure"];
 }) {
   const shown = c.shown.filter((col) => act.canManage || col.id !== "menu");
   const withCode = shown.some((col) => col.id === "code");
-  const cell = (id: AttributeColumnId, a: AttributeRow) => {
+  const cell = (id: AttributeColumnId, a: Attribute) => {
     switch (id) {
       case "id":
         return <span className="text-foreground-mid tabular-nums">{shortId(a.id)}</span>;
@@ -120,50 +127,21 @@ export function AttributeTable({
     }
   };
   return (
-    <div ref={measure}>
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
-            {shown.map((col) => (
-              <TableHead
-                key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn("border-b text-small font-semibold text-foreground-mid", RIGHT[col.id], col.className)}
-              >
-                {col.id === "menu" ? (
-                  <span className="sr-only">{col.label}</span>
-                ) : LOCKED_COLUMNS.includes(col.id) ? (
-                  <span className="inline-flex items-center gap-1">
-                    {col.label} <Lock aria-label="Đang khóa" className="size-3.5" />
-                  </span>
-                ) : (
-                  col.label
-                )}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((a) => (
-            <TableRow key={a.id} className="border-0 bg-card">
-              {shown.map((col) => (
-                <TableCell
-                  key={col.id}
-                  style={col.style}
-                  className={cn("border-b py-2 align-middle whitespace-normal", RIGHT[col.id], col.className)}
-                >
-                  {cell(col.id, a)}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={shown.map((col) => (
+        <ColumnHead key={col.id} col={col} align={RIGHT[col.id]}>
+          <HeadLabel id={col.id} label={col.label} locked={LOCKED_COLUMNS.includes(col.id)} />
+        </ColumnHead>
+      ))}
+    >
+      <ColumnRows rows={rows} shown={shown} align={RIGHT} cell={cell} />
+    </ColumnTable>
   );
 }
 
-export function AttributeCards({ rows, ...act }: AttributeActions & { rows: readonly AttributeRow[] }) {
+export function AttributeCards({ rows, ...act }: AttributeActions & { rows: readonly Attribute[] }) {
   return (
     <ul className="divide-y">
       {rows.map((a) => (

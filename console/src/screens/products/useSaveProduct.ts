@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import {
   addVariant,
   attachProductImage,
+  createProduct,
   createStockDocument,
   deleteProductImage,
   postStockDocument,
@@ -12,12 +13,16 @@ import {
   replaceStockDocumentLines,
   setProductClassification,
   setProductImageColor,
+  updateProduct,
   updateVariant,
   type AddVariantRequest,
+  type CreateProductRequest,
   type CreateStockDocumentRequest,
   type ReorderProductImagesRequest,
   type ReorderProductVariantsRequest,
+  type Product,
   type ReplaceStockDocumentLinesRequest,
+  type UpdateProductRequest,
   type UpdateVariantRequest,
 } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -37,13 +42,6 @@ import {
   type Pair,
   type SaveStep,
 } from "./editRules";
-import {
-  createEditProduct,
-  updateEditProduct,
-  type EditProduct,
-  type NewProductBody,
-  type ProductPatch,
-} from "./pendingApi";
 import { imageStep, nextStep, type FormImage, type ImageStep, type SaveProgress } from "./saveSteps";
 
 export const OPENING_NOTE = "Nhập tồn đầu khi thêm sản phẩm mới có thuộc tính";
@@ -73,7 +71,7 @@ export interface ServerState {
   images: FormImage[];
 }
 
-export const imagesOf = (p: EditProduct): FormImage[] =>
+export const imagesOf = (p: Product): FormImage[] =>
   p.images.map((i) => ({ key: i.id, id: i.id, fileId: i.fileId, color: i.color ?? "" }));
 
 const same = (a: string, b: string) => a.trim().toLocaleLowerCase("vi") === b.trim().toLocaleLowerCase("vi");
@@ -92,8 +90,10 @@ export function useSaveProduct(initial?: ServerState) {
   const [pending, setPending] = useState(false);
   const running = useRef(false);
 
-  const create = useWriteAction((k, body: NewProductBody) => createEditProduct(k, body));
-  const patch = useWriteAction((k, b: { id: string; body: ProductPatch }) => updateEditProduct(k, b.id, b.body));
+  const create = useWriteAction((k, body: CreateProductRequest) => unwrap(createProduct({ body, headers: hdr(k) })));
+  const patch = useWriteAction((k, b: { id: string; body: UpdateProductRequest }) =>
+    unwrap(updateProduct({ path: { id: b.id }, body: b.body, headers: hdr(k) })),
+  );
   const classify = useWriteAction((k, b: { id: string; body: ClassificationBody & { version: number } }) =>
     unwrap(setProductClassification({ path: { id: b.id }, body: b.body, headers: hdr(k) })),
   );

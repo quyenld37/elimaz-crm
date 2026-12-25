@@ -4,12 +4,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api";
-import { client } from "../../api/client.gen";
 import { addOption, emptyDraft, setRow } from "./editRules";
 import { fail, ok } from "./productsTestkit";
 import { useSaveProduct, type SaveInput } from "./useSaveProduct";
 
 vi.mock("../../api", () => ({
+  createProduct: vi.fn(),
   createStockDocument: vi.fn(),
   replaceStockDocumentLines: vi.fn(),
   postStockDocument: vi.fn(),
@@ -55,11 +55,9 @@ const keys = (fn: unknown) =>
 const doc = (version: number) => ({ id: "d1", version });
 
 describe("useSaveProduct", () => {
-  let post = vi.spyOn(client, "post");
   beforeEach(() => {
     vi.clearAllMocks();
-    post = vi.spyOn(client, "post");
-    post.mockImplementation(() => ok(PRODUCT, 201));
+    vi.mocked(api.createProduct).mockImplementation(() => ok(PRODUCT, 201) as never);
   });
 
   it.each(["document", "lines", "post"] as const)("lỗi ở bước %s: lưu lại chỉ làm tiếp, giữ khóa", async (bad) => {
@@ -78,8 +76,8 @@ describe("useSaveProduct", () => {
     broken = false;
     const second = await act(() => result.current.save({ ...input(), draft: first.draft }));
     expect(second.ok).toBe(true);
-    expect(post).toHaveBeenCalledTimes(1);
-    expect(keys(post)[0]).toBeTruthy();
+    expect(api.createProduct).toHaveBeenCalledTimes(1);
+    expect(keys(api.createProduct)[0]).toBeTruthy();
     const fn = {
       document: api.createStockDocument,
       lines: api.replaceStockDocumentLines,

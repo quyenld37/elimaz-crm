@@ -1,53 +1,26 @@
-// Danh sách sản phẩm kèm từng màu, size, giá và tồn theo kho: chỗ API chưa có (plan san-pham-man-hinh.md, việc 6). Màn
-// Sản phẩm và form phiếu kho cùng đọc.
-import type { ProductListItem, VariantStatus } from "../api";
-import { client } from "../api/client.gen";
+// Danh sách sản phẩm kèm từng màu, size, giá và tồn (listProducts, include=variants). Màn Sản phẩm và form phiếu kho cùng
+// đọc.
+import {
+  listProducts,
+  type ListProductsData,
+  type ProductListItem,
+  type ProductListVariant,
+  type ProductStatus,
+  type VariantStock,
+} from "../api";
 import { unwrap } from "../app/errors";
 
-export type SaleStatus = "draft" | "active" | "discontinued" | "out_of_stock"; // Mới, Đang bán, Ngừng bán, Hết hàng
-export interface VariantStock {
-  onHand: number;
-  inTransit: number;
-  onShelf: number;
-  held: number;
-  damaged: number;
-  available: number;
-}
-export interface VariantRowApi {
-  id: string;
-  sku: string;
-  barcode: string;
-  color: string;
-  size: string;
-  price: number;
-  /** Giá nhập gõ tay. Thiếu quyền xem giá: không có trường. */
-  costPrice?: number;
-  /** Giá vốn máy chủ tính; chưa nhập kho lần nào hay thiếu quyền: không có trường. */
-  avgCost?: number;
-  status: VariantStatus;
-  /** Thiếu quyền xem kho: không có trường. */
-  stock?: VariantStock;
-}
-export type ProductRowApi = Omit<ProductListItem, "status"> & { status: SaleStatus; variants: VariantRowApi[] };
-export type ProductSort = "updated" | "code" | "name" | "cost" | "price" | "onHand";
-export interface ProductQuery {
-  q?: string;
-  code?: string;
-  status?: SaleStatus[];
-  categoryId?: string;
-  warehouseId?: string;
-  stock?: "in_stock" | "available";
-  sort?: ProductSort;
-  dir?: "asc" | "desc";
-  cursor?: string;
-  limit: number;
-}
+export type SaleStatus = ProductStatus;
+/** Thiếu quyền xem giá: không có costPrice, avgCost. Thiếu quyền xem kho: không có stock. */
+export type VariantRowApi = ProductListVariant;
+export type { VariantStock };
+export type ProductRowApi = ProductListItem & { variants: VariantRowApi[] };
+type ListQuery = NonNullable<ListProductsData["query"]>;
+export type ProductSort = NonNullable<ListQuery["sort"]>;
+export type ProductQuery = Omit<ListQuery, "include" | "limit"> & { limit: number };
 
 /** Không truyền `status` thì máy chủ bỏ sản phẩm Ngừng bán, như Nhanh. */
-export const listProductRows = (q: ProductQuery) =>
-  unwrap(
-    client.get<{ 200: { items: ProductRowApi[]; total: number; nextCursor?: string } }>({
-      url: "/api/v1/catalog/products",
-      query: { include: "variants", ...q },
-    }),
-  );
+export const listProductRows = async (q: ProductQuery) => {
+  const page = await unwrap(listProducts({ query: { include: "variants", ...q } }));
+  return { ...page, items: page.items.map((i): ProductRowApi => ({ ...i, variants: i.variants ?? [] })) };
+};

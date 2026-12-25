@@ -1,5 +1,5 @@
 // Màn Thuộc tính (plan việc 9): bảng, lọc ID, Tên, Mã, thêm, sửa, xóa; bấm tên mở popup giá trị.
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { ListPlus, Lock, Plus, Tags } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -20,20 +20,16 @@ import {
   formatCount,
   useColumns,
   usePerms,
+  useTableFit,
 } from "../../shared/khung";
-import { subscribeMedia } from "../../shared/media";
 import { ATTRIBUTE_COLUMNS, ATTRIBUTE_COLUMNS_KEY, TIGHT_HIDDEN } from "./attributeColumns";
 import { AttributeForm } from "./AttributeForm";
-import { useAttributes } from "./attributeQuery";
+import { removeAttribute, useAttributes } from "./attributeQuery";
 import { filterAttributes, usedText, type AttributeFilter } from "./attributeRules";
 import { AttributeCards, AttributeTable, type AttributeActions } from "./AttributeTable";
 import { AttributeValues } from "./AttributeValues";
+import type { Attribute } from "../../api";
 import { ConfirmDelete } from "./ConfirmDelete";
-import { deleteAttributeRow, type AttributeRow } from "./pendingApi";
-
-const TIGHT = "(width < 1100px)";
-const onTight = subscribeMedia(TIGHT);
-const isTight = () => window.matchMedia(TIGHT).matches;
 
 const NO_FILTER: AttributeFilter = { id: "", name: "", code: "" };
 
@@ -41,7 +37,7 @@ export function AttributeList() {
   const { can, loaded } = usePerms();
   const canManage = can("catalog.manage");
   const phone = useIsMobile();
-  const tight = useSyncExternalStore(onTight, isTight);
+  const { tight } = useTableFit();
   const columns = useColumns(ATTRIBUTE_COLUMNS_KEY, ATTRIBUTE_COLUMNS, tight ? TIGHT_HIDDEN : []);
   const attributes = useAttributes();
   const [filter, setFilter] = useState(NO_FILTER);
@@ -49,8 +45,8 @@ export function AttributeList() {
   const [opened, setOpened] = useState("");
   const [deleting, setDeleting] = useState("");
   /** Form đang mở: bản sửa lấy lúc bấm, thêm mới là {}. */
-  const [editing, setEditing] = useState<{ row?: AttributeRow } | null>(null);
-  const [added, setAdded] = useState<AttributeRow | null>(null);
+  const [editing, setEditing] = useState<{ row?: Attribute } | null>(null);
+  const [added, setAdded] = useState<Attribute | null>(null);
 
   const all = attributes.data ?? [];
   const rows = filterAttributes(all, filter);
@@ -186,7 +182,7 @@ export function AttributeList() {
           warning="Xóa cả các giá trị của thuộc tính, không lấy lại được."
           blocked={doomed.productCount > 0 ? usedText(doomed.productCount) : undefined}
           target={{ id: doomed.id, version: doomed.version }}
-          send={deleteAttributeRow}
+          send={removeAttribute}
           done={`Đã xóa thuộc tính ${doomed.name}`}
           onClose={() => {
             setDeleting("");

@@ -1,23 +1,16 @@
 // Danh sách sản phẩm /san-pham (plan docs/plan/san-pham.md việc 1). Tiêu đề, tab, bộ lọc, chân bảng đứng yên, chỉ các
 // dòng cuộn. Bộ lọc và sắp xếp nằm trong đường link; ô ID và ô tên thì không.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { ChevronDown, Lock, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,28 +18,35 @@ import { cn } from "cn";
 import {
   type Choice,
   ColumnMenu,
+  CreateMenu,
   EmptyBlock,
   ErrorBlock,
   FilterSelect,
   LockedItem,
+  LockedMenu,
+  MoreFilters,
   PageHeader,
   Pager,
+  RowsLoading,
   SIZES,
   SearchBox,
   TEXT_LATER,
   pageNav,
+  patchParams,
+  sizeParam,
   useColumns,
   useDebounced,
   usePerms,
+  usePickedCursors,
+  useTableFit,
 } from "../../shared/khung";
-import { subscribeMedia } from "../../shared/media";
 import {
   listProductRows,
   type ProductQuery,
   type ProductRowApi,
   type ProductSort,
   type SaleStatus,
-} from "./pendingApi";
+} from "../../shared/productRows";
 import {
   COST_COLUMNS,
   LATER_COLUMNS,
@@ -58,7 +58,7 @@ import {
   TIGHT_HIDDEN,
 } from "./productColumns";
 import { useCategories } from "./categoryQuery";
-import { MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
+import { MAX_CODE, MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
 import { DeleteProduct } from "./DeleteProduct";
 import { DeletedProducts } from "./DeletedProducts";
 import { ProductDetail } from "./ProductDetail";
@@ -66,13 +66,6 @@ import { ProductForm } from "./ProductForm";
 import { DesktopTable, PhoneCard, type RowProps, type SortState } from "./ProductTable";
 
 const ALL = "all";
-
-const NARROW = "(width < 1440px)";
-const onNarrow = subscribeMedia(NARROW);
-const isNarrow = () => window.matchMedia(NARROW).matches;
-const TIGHT = "(width < 1100px)";
-const onTight = subscribeMedia(TIGHT);
-const isTight = () => window.matchMedia(TIGHT).matches;
 
 const STOCK_FILTERS: readonly Option[] = [
   { id: "in_stock", label: "Còn tồn" },
@@ -88,17 +81,7 @@ const STATUS_OPTIONS: readonly Choice[] = [
 function useFilters() {
   const [sp, setSp] = useSearchParams();
   const set = (patch: Record<string, string>) => {
-    setSp(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v === "") next.delete(k);
-          else next.set(k, v);
-        }
-        return next;
-      },
-      { replace: true },
-    );
+    setSp((prev) => patchParams(prev, patch), { replace: true });
   };
   const sort = Object.values(SORT_OF).find((s) => s === sp.get("xep"));
   const sorted: SortState | undefined =
@@ -137,8 +120,7 @@ export function ProductList() {
   const canStock = can("inventory.read");
   const canCost = can("catalog.cost.read");
   const phone = useIsMobile();
-  const narrow = useSyncExternalStore(onNarrow, isNarrow);
-  const tight = useSyncExternalStore(onTight, isTight);
+  const { narrow, tight } = useTableFit();
   const specs = useMemo(
     () =>
       PRODUCT_COLUMNS.filter(
@@ -172,15 +154,7 @@ export function ProductList() {
     ...(!canStock || f.stock === undefined ? {} : { stock: f.stock }),
     ...sorted,
   };
-  // Trang và các dòng đã tích thuộc về một bộ lọc: đổi bộ lọc là về trang đầu, bỏ tích.
-  const filterKey = JSON.stringify([filter, f.size]);
-  const [at, setAt] = useState<{ key: string; cursors: string[]; picked: ReadonlySet<string> }>({
-    key: "",
-    cursors: [],
-    picked: new Set(),
-  });
-  const { cursors, picked } = at.key === filterKey ? at : { cursors: [], picked: new Set<string>() };
-  const cursor = cursors.at(-1);
+  const { key: filterKey, cursors, cursor, picked, goTo, pick, toggle } = usePickedCursors([filter, f.size]);
   const size = Number(f.size);
   const query: ProductQuery = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
@@ -215,7 +189,7 @@ export function ProductList() {
   const onDeleted = () => {
     setDeleting(null);
     // Xóa dòng cuối của một trang sau: lùi một trang, không đứng ở trang trống.
-    setAt({ key: filterKey, cursors: rows.length === 1 ? cursors.slice(0, -1) : cursors, picked: new Set() });
+    goTo(rows.length === 1 ? cursors.slice(0, -1) : cursors);
   };
 
   const row: RowProps = {
@@ -234,16 +208,7 @@ export function ProductList() {
       void navigate(`/kho/phieu?${query.toString()}`);
     },
     picked,
-    // Tính từ trạng thái mới nhất: bấm dồn dập vẫn đủ.
-    toggle: (id, on) => {
-      setAt((prev) => {
-        const now = prev.key === filterKey ? prev : { key: filterKey, cursors, picked: new Set<string>() };
-        const next = new Set(now.picked);
-        if (on) next.add(id);
-        else next.delete(id);
-        return { ...now, picked: next };
-      });
-    },
+    toggle,
     flipped: flippedIds,
     flip: (id) => {
       setFlipped((prev) => {
@@ -277,11 +242,16 @@ export function ProductList() {
         title="Sản phẩm"
         actions={
           can("catalog.manage") && (
-            <CreateMenu
-              onAdd={() => {
-                f.set({ moi: "1" });
-              }}
-            />
+            <CreateMenu later="Nhập từ Excel sản phẩm Combo" menuClassName="w-72">
+              <DropdownMenuItem
+                onSelect={() => {
+                  f.set({ moi: "1" });
+                }}
+              >
+                Thêm sản phẩm
+              </DropdownMenuItem>
+              <LockedItem text="Nhập từ file" />
+            </CreateMenu>
           )
         }
       />
@@ -371,7 +341,7 @@ export function ProductList() {
             canManage={can("catalog.manage")}
             size={f.size}
             onSize={(v) => {
-              f.set({ dong: v === "50" ? "" : v });
+              f.set(sizeParam(v));
             }}
           />
         ) : (
@@ -416,7 +386,13 @@ export function ProductList() {
               {list.data === undefined && list.isError ? (
                 <ErrorBlock error={list.error} what="danh sách sản phẩm" onRetry={() => void list.refetch()} />
               ) : list.data === undefined ? (
-                <Loading phone={phone} />
+                <RowsLoading label="Đang tải sản phẩm">
+                  <Skeleton className="size-10 rounded-lg" />
+                  {!phone && <Skeleton className="h-4 w-24" />}
+                  <Skeleton className="h-4 flex-1" />
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                </RowsLoading>
               ) : rows.length === 0 ? (
                 <EmptyBlock
                   title="Không có sản phẩm nào"
@@ -447,7 +423,7 @@ export function ProductList() {
                         f.set({ xep: next === "" ? "" : s, chieu: next === "desc" ? "desc" : "" });
                       }}
                       onPickAll={(on) => {
-                        setAt({ key: filterKey, cursors, picked: new Set(on ? rows.map((r) => r.id) : []) });
+                        pick(new Set(on ? rows.map((r) => r.id) : []));
                       }}
                       {...row}
                     />
@@ -462,35 +438,15 @@ export function ProductList() {
                 total={list.isPlaceholderData ? undefined : list.data?.total}
                 size={f.size}
                 onSize={(v) => {
-                  f.set({ dong: v === "50" ? "" : v });
+                  f.set(sizeParam(v));
                 }}
-                {...pageNav(cursors, nextCursor, (next) => {
-                  setAt({ key: filterKey, cursors: next, picked: new Set() });
-                })}
+                {...pageNav(cursors, nextCursor, goTo)}
               />
             )}
           </>
         )}
       </Card>
     </div>
-  );
-}
-
-function CreateMenu({ onAdd }: { onAdd: () => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="lg" className="h-10">
-          <Plus /> Thêm mới <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuItem onSelect={onAdd}>Thêm sản phẩm</DropdownMenuItem>
-        <LockedItem text="Nhập từ file" />
-        <LockedItem text="Nhập từ Excel sản phẩm Combo" />
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -508,24 +464,6 @@ const ACTIONS = [
   "Xem giá sản phẩm theo chi nhánh",
   "Cập nhật danh mục",
 ];
-
-function ActionMenu() {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="lg">
-          Thao tác <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
-        {ACTIONS.map((t) => (
-          <LockedItem key={t} text={t} />
-        ))}
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 /** Ô trong "Tất cả bộ lọc" của Nhanh mà CRM chưa làm: vẫn hiện, có khóa. */
 const LOCKED_FILTERS = [
@@ -589,7 +527,7 @@ function Toolbar({
     <SearchBox
       label="ID"
       placeholder="ID"
-      maxLength={MAX_Q}
+      maxLength={MAX_CODE}
       value={code}
       onChange={onCode}
       className="w-full md:w-32"
@@ -641,53 +579,30 @@ function Toolbar({
       {!phone && stock}
       {/* Đang lọc khác mặc định thì ô này ra ngoài, để biết vì sao thiếu hay thừa dòng. */}
       {!phone && f.status !== "" && status}
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="outline" size="lg">
-            <SlidersHorizontal /> {phone ? "Lọc" : "Lọc thêm"}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="flex max-h-[70svh] w-72 flex-col gap-3 overflow-y-auto">
-          {phone && (
-            <>
-              {warehouse}
-              {id}
-              {category}
-              {stock}
-            </>
-          )}
-          {status}
-          {LOCKED_FILTERS.map((group) => (
-            <div key={group[0]} className="flex flex-col gap-3">
-              <Separator />
-              {group.map((t) => (
-                <div key={t} className="flex items-center justify-between gap-3 text-muted-foreground">
-                  {t} <Lock aria-label="Đang khóa" className="size-3.5" />
-                </div>
-              ))}
-            </div>
-          ))}
-          <p className="text-xs text-muted-foreground">{TEXT_LATER}</p>
-        </PopoverContent>
-      </Popover>
-      {!phone && <ActionMenu />}
+      <MoreFilters phone={phone}>
+        {phone && (
+          <>
+            {warehouse}
+            {id}
+            {category}
+            {stock}
+          </>
+        )}
+        {status}
+        {LOCKED_FILTERS.map((group) => (
+          <div key={group[0]} className="flex flex-col gap-3">
+            <Separator />
+            {group.map((t) => (
+              <div key={t} className="flex items-center justify-between gap-3 text-muted-foreground">
+                {t} <Lock aria-label="Đang khóa" className="size-3.5" />
+              </div>
+            ))}
+          </div>
+        ))}
+        <p className="text-xs text-muted-foreground">{TEXT_LATER}</p>
+      </MoreFilters>
+      {!phone && <LockedMenu label="Thao tác" size="lg" items={ACTIONS} triggerClassName="" menuClassName="w-72" />}
       {!phone && menu}
-    </div>
-  );
-}
-
-function Loading({ phone }: { phone: boolean }) {
-  return (
-    <div className="divide-y" role="status" aria-label="Đang tải sản phẩm">
-      {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="flex h-20 items-center gap-6 px-4">
-          <Skeleton className="size-10 rounded-lg" />
-          {!phone && <Skeleton className="h-4 w-24" />}
-          <Skeleton className="h-4 flex-1" />
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-6 w-24 rounded-full" />
-        </div>
-      ))}
     </div>
   );
 }

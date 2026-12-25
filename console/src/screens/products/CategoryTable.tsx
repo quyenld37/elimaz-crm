@@ -1,6 +1,6 @@
 // Bảng cây danh mục: máy tính là bảng, điện thoại là danh sách thụt vào theo cấp. Thứ tự sửa ngay tại dòng.
 import { useState } from "react";
-import { Ellipsis, ImageOff, Lock } from "lucide-react";
+import { Ellipsis, ImageOff } from "lucide-react";
 import { Link } from "react-router";
 import type { Category } from "../../api";
 import { Button } from "@/components/ui/button";
@@ -13,10 +13,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableCell, TableFooter, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
-import { LockedItem, StatusBadge, TEXT_LATER, formatCount, type Columns } from "../../shared/khung";
+import {
+  ColumnHead,
+  ColumnRows,
+  ColumnTable,
+  LockedItem,
+  StatusBadge,
+  TEXT_LATER,
+  formatCount,
+  type Columns,
+} from "../../shared/khung";
 import type { CategoryColumnId } from "./categoryColumns";
+import { HeadLabel } from "./HeadLabel";
 import { MAX_LEVEL, type TreeRow } from "./categoryTree";
 
 export interface CategoryActions {
@@ -176,55 +186,26 @@ export function CategoryTable({
   };
   const before = shown.findIndex((col) => col.id === "count");
   return (
-    <div ref={measure}>
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
-            {shown.map((col) => (
-              <TableHead
-                key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn("border-b text-small font-semibold text-foreground-mid", ALIGN[col.id], col.className)}
-              >
-                {col.id === "menu" ? (
-                  <span className="sr-only">{col.label}</span>
-                ) : col.id === "image" || col.id === "icon" ? (
-                  <span className="inline-flex items-center gap-1">
-                    {col.label} <Lock aria-label="Đang khóa" className="size-3.5" />
-                  </span>
-                ) : (
-                  col.label
-                )}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r, i) => (
-            <TableRow key={r.id} className="border-0 bg-card">
-              {shown.map((col) => (
-                <TableCell
-                  key={col.id}
-                  style={col.style}
-                  className={cn("border-b py-2 align-middle whitespace-normal", ALIGN[col.id], col.className)}
-                >
-                  {cell(col.id, r, i)}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-        <TableFooter>
-          <TableRow>
-            <TableCell colSpan={before} className="pl-4 font-semibold">
-              Tổng số SP
-            </TableCell>
-            <TableCell className="text-right font-semibold tabular-nums">{formatCount(total)}</TableCell>
-            {shown.length > before + 1 && <TableCell colSpan={shown.length - before - 1} />}
-          </TableRow>
-        </TableFooter>
-      </Table>
-    </div>
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={shown.map((col) => (
+        <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
+          <HeadLabel id={col.id} label={col.label} locked={col.id === "image" || col.id === "icon"} />
+        </ColumnHead>
+      ))}
+    >
+      <ColumnRows rows={rows} shown={shown} align={ALIGN} cell={cell} />
+      <TableFooter>
+        <TableRow>
+          <TableCell colSpan={before} className="pl-4 font-semibold">
+            Tổng số SP
+          </TableCell>
+          <TableCell className="text-right font-semibold tabular-nums">{formatCount(total)}</TableCell>
+          {shown.length > before + 1 && <TableCell colSpan={shown.length - before - 1} />}
+        </TableRow>
+      </TableFooter>
+    </ColumnTable>
   );
 }
 

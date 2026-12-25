@@ -94,6 +94,15 @@ func (e *orderAPIEnv) mustCreate(key, body string) map[string]any {
 	return decodeJSON(e.t, rec)
 }
 
+// expireKeys xóa mọi khóa gửi lại đã lưu, như khi chúng hết hạn.
+func (e *orderAPIEnv) expireKeys() {
+	e.t.Helper()
+	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.t.Context(), `DELETE FROM platform.idempotency_keys`)
+		return err //nolint:wrapcheck // test
+	})
+}
+
 // mustCreatePending tạo đơn (ý định new) rồi đặt về chờ duyệt giảm giá bằng chủ bảng. Từ 23/12/2026 API không tạo ra
 // trạng thái này nữa (order.NeedsApproval luôn false); đơn cũ còn chờ vẫn phải đếm, lọc, duyệt được.
 func (e *orderAPIEnv) mustCreatePending(key, body string) map[string]any {

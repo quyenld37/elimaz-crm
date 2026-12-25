@@ -10,7 +10,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 )
 
-// ListAdminUnits (GET /api/v1/admin-units, customer.read): parent rỗng → mọi tỉnh; có parent → xã của tỉnh đó có tên
+// ListAdminUnits (GET /api/v1/admin-units, x-authenticated: chỉ cần đăng nhập, CD-1): parent rỗng → mọi tỉnh; có parent → xã của tỉnh đó có tên
 // chứa q (tối đa customer.MaxWardHits). Mã tỉnh không có trong danh mục cho danh sách rỗng.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

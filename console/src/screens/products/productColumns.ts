@@ -1,6 +1,6 @@
 // Các cột của bảng sản phẩm (máy tính), đúng thứ tự của Nhanh. Cột `optional` bật ở nút Cột.
 import type { ColumnSpec, LaterColumn } from "../../shared/khung";
-import type { ProductSort } from "./pendingApi";
+import type { ProductSort } from "../../shared/productRows";
 
 export const PRODUCT_COLUMNS_KEY = "crm.san-pham.cot";
 

@@ -1,6 +1,6 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Product } from "../../api";
 import { variantLabel } from "../../shared/moveLine";
-import type { EditProduct } from "./pendingApi";
 
 const ALL = "all";
 
@@ -10,7 +10,7 @@ export function VariantSelect({
   value,
   onChange,
 }: {
-  variants: EditProduct["variants"];
+  variants: Product["variants"];
   value: string;
   onChange: (id: string) => void;
 }) {

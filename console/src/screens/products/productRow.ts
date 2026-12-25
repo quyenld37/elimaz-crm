@@ -1,9 +1,10 @@
 // Dòng danh sách của đúng một sản phẩm: chỗ có Giá vốn và các số tồn của từng sản phẩm con.
-import { listProductRows, type EditProduct, type ProductRowApi } from "./pendingApi";
+import type { Product } from "../../api";
+import { listProductRows, type ProductRowApi } from "../../shared/productRows";
 import { STATUSES } from "./productRules";
 
 export async function fetchProductRow(
-  product: Pick<EditProduct, "id" | "code">,
+  product: Pick<Product, "id" | "code">,
   warehouseId?: string,
 ): Promise<ProductRowApi | null> {
   const page = await listProductRows({

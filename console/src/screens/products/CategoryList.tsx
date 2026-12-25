@@ -1,6 +1,6 @@
 // Màn Danh mục (plan việc 8): bảng cây, lọc Tên, Mã, thêm, sửa, sửa Thứ tự tại dòng, xóa (cất đi).
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { ChevronDown, FolderTree, Lock, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { archiveCategory, updateCategory, type Category } from "../../api";
@@ -36,22 +36,13 @@ import {
   isConflict,
   useColumns,
   usePerms,
+  useTableFit,
 } from "../../shared/khung";
 import { CATEGORY_COLUMNS, CATEGORY_COLUMNS_KEY, TIGHT_HIDDEN } from "./categoryColumns";
 import { CategoryForm } from "./CategoryForm";
 import { categoriesKey, useCategories } from "./categoryQuery";
 import { CategoryCards, CategoryTable, type CategoryActions } from "./CategoryTable";
 import { activeTree, filterTree, inUseText } from "./categoryTree";
-
-const TIGHT = "(width < 1100px)";
-const onTight = (changed: () => void) => {
-  const media = window.matchMedia(TIGHT);
-  media.addEventListener("change", changed);
-  return () => {
-    media.removeEventListener("change", changed);
-  };
-};
-const isTight = () => window.matchMedia(TIGHT).matches;
 
 /** Popup form đang mở. */
 type Editing = { id?: string; parentId?: string } | null;
@@ -60,7 +51,7 @@ export function CategoryList() {
   const { can, loaded } = usePerms();
   const canManage = can("catalog.manage");
   const phone = useIsMobile();
-  const tight = useSyncExternalStore(onTight, isTight);
+  const { tight } = useTableFit();
   const columns = useColumns(CATEGORY_COLUMNS_KEY, CATEGORY_COLUMNS, tight ? TIGHT_HIDDEN : []);
   const categories = useCategories();
   const qc = useQueryClient();

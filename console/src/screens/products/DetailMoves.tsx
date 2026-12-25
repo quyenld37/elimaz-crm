@@ -1,7 +1,7 @@
 // Tab XNK: từng lần nhập, xuất của sản phẩm trong 12 tháng gần nhất, cột như tab Sản phẩm xuất nhập kho. Chỉ dựng khi có
 // quyền xem kho. Bấm ID mở phiếu ở màn Kho; phiếu do đơn sinh ra có link mở đơn.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   DAY_MS,
@@ -13,22 +13,19 @@ import {
   SIZES,
   formatDateTime,
   pageNav,
+  useCursors,
   usePerms,
+  useTableFit,
 } from "../../shared/khung";
+import { listStockMoveLines, type Product } from "../../api";
+import { unwrap } from "../../app/errors";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { MOVE_SOURCE_TEXT, variantLabel, type MoveLine } from "../../shared/moveLine";
 import { Direction, LinePrice, LineQuantity, MoveLineCard, OrderLink, lineIdClass } from "../../shared/moveLineParts";
-import { subscribeMedia } from "../../shared/media";
-import { listProductMoves, type EditProduct } from "./pendingApi";
 import { VariantSelect } from "./VariantSelect";
-
-/** Mười cột cần màn rộng; hẹp hơn thì mỗi lần nhập, xuất là một thẻ. */
-const CARDS = "(width < 1100px)";
-const onCards = subscribeMedia(CARDS);
-const isCards = () => window.matchMedia(CARDS).matches;
 
 const LATER = ["Lô", "Đơn vị tính", "Giá vốn", "Chiết khấu", "Số hóa đơn VAT"];
 
@@ -52,31 +49,33 @@ export function DetailMoves({
   variantId,
   onVariant,
 }: {
-  product: EditProduct;
+  product: Product;
   variantId: string;
   onVariant: (id: string) => void;
 }) {
-  const cards = useSyncExternalStore(onCards, isCards);
+  // Mười cột cần màn rộng; hẹp hơn thì mỗi lần nhập, xuất là một thẻ.
+  const { tight: cards } = useTableFit();
   const canOrder = usePerms().can("order.read");
   const known = product.variants.some((v) => v.id === variantId) ? variantId : "";
   const [size, setSize] = useState("50");
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const key = `${known}|${size}`;
-  const cursors = at.key === key ? at.cursors : [];
-  const cursor = cursors.at(-1);
+  const { cursors, cursor, page, goTo } = useCursors([known, size]);
   // Mốc cố định trong lúc tab mở, để sang trang không đổi khoảng ngày.
   const [from] = useState(() => new Date(Date.now() - 365 * DAY_MS).toISOString());
   const moves = useQuery({
     queryKey: queryKey(TOPICS.balance, "product-moves", product.id, known, size, cursor),
     placeholderData: keepPreviousData,
     queryFn: () =>
-      listProductMoves({
-        productId: product.id,
-        from,
-        limit: Number(size),
-        ...(known === "" ? {} : { variantId: known }),
-        ...(cursor === undefined ? {} : { cursor }),
-      }),
+      unwrap(
+        listStockMoveLines({
+          query: {
+            productId: product.id,
+            from,
+            limit: Number(size),
+            ...(known === "" ? {} : { variantId: known }),
+            ...page,
+          },
+        }),
+      ),
   });
   const rows = moves.data?.items ?? [];
   return (
@@ -166,9 +165,7 @@ export function DetailMoves({
             total={moves.isPlaceholderData ? undefined : moves.data.total}
             size={SIZES.find((s) => s === size) ?? "50"}
             onSize={setSize}
-            {...pageNav(cursors, moves.isPlaceholderData ? undefined : moves.data.nextCursor, (next) => {
-              setAt({ key, cursors: next });
-            })}
+            {...pageNav(cursors, moves.isPlaceholderData ? undefined : moves.data.nextCursor, goTo)}
           />
         </Card>
       )}

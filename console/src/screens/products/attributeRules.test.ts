@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Attribute } from "../../api";
 import { ApiError } from "../../app/errors";
 import {
   attributeErrorText,
@@ -8,9 +9,8 @@ import {
   filterValues,
   valueError,
 } from "./attributeRules";
-import type { AttributeRow } from "./pendingApi";
 
-const row: AttributeRow = {
+const row: Attribute = {
   id: "0195-abc123",
   code: "chat-lieu",
   name: "Chất liệu vải",
