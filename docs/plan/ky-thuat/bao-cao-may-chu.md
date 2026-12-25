@@ -34,7 +34,7 @@
 | PR | Việc | Màn nào chờ | Cổng |
 |---|---|---|---|
 | BC-1 | Lưu giá vốn lúc giao xong | Lợi nhuận mọi báo cáo | SP-2, KHO-2 |
-| BC-2 | Doanh thu theo ngày, tháng | Việc 2 | BC-1; Đơn hàng PR 6 (phí trả hàng) |
+| BC-2 | Doanh thu theo ngày, tháng | Việc 2 | BC-1. Phí trả hàng thêm sau, khi Đơn hàng PR 6 gộp |
 | BC-3 | Bán chạy | Việc 4; khối Bán chạy của Tổng quan | BC-2 |
 | BC-4 | Trạng thái; Kênh bán và nguồn | Việc 3 | TQ-1, TQ-2 |
 | BC-5 | Tồn kho: tìm theo tên, giá trị | Việc 5 | TQ-3 |
@@ -75,6 +75,7 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
 - API `getSalesRevenue`: `GET /api/v1/reports/sales/revenue`, tham số `from, to, groupBy, warehouseIds`; quyền `report.sales.read`. Thiếu `catalog.cost.read` → không có khóa `cost`, `profit`, `missingCost`.
 - Dòng bán: đơn `ship` đã giao xong (giao một phần thì chỉ phần đã giao). Hàng trả: dòng phiếu trả kho đã nhận, theo số thực nhận, giá lúc mua. Đơn trả (`customer_return`) **không** đọc như một đơn, tránh trừ hai lần.
 - Ngày của dòng bán là **lần giao cuối** của đơn, xét toàn bộ lịch sử (chủ shop chốt 25/12): giao tháng 11, bị đảo, giao lại tháng 12 thì chỉ ở tháng 12. Cùng luật với `anchorDelivered` (`orders_dynsql.go`). Test: `TestRevenue_Redelivered`.
+- **Phí trả hàng tạm khóa** (chủ shop 25/12: làm Doanh thu trước, không chờ Đơn hàng PR 6): API chưa trả `returnFee`, Lợi nhuận = Doanh thu − Giá vốn, màn ghi chú "chưa cộng phí trả hàng". PR 6 gộp thì thêm phí vào đúng một chỗ. `TestRevenue_Worked` tới lúc đó mong Lợi nhuận 240.000, không phải 260.000.
 - `Placed` (Đơn đặt): tiền hàng chưa trừ chiết khấu của đơn `ship` tạo trong kỳ, đang ở các trạng thái plan việc 2 kể, trừ hàng trả nhận trong kỳ. Không lấy đơn hủy, đơn đang hoàn, đã hoàn.
 - Lợi nhuận khi có dòng thiếu giá vốn: tính trên các dòng có giá, bỏ cả doanh thu của dòng thiếu ra khỏi Lợi nhuận, đếm vào `missingCost`. Không coi giá vốn thiếu là 0đ.
 - Kỳ quá giới hạn xem tại chỗ → chạy nền qua `createSalesReportRun` như các báo cáo khác; kết quả chạy nền cũng lọc theo quyền giá.
