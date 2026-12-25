@@ -410,6 +410,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/reports/inventory/runs/{id}", OperationID: "getInventoryReportRun", Permission: "report.inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/inventory/runs/{id}/file", OperationID: "getInventoryReportRunFile", Permission: "report.inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/inventory/stock", OperationID: "getInventoryStock", Permission: "report.inventory.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/reports/inventory/stock/totals", OperationID: "getInventoryStockTotals", Permission: "report.inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/launch-readiness", OperationID: "getLaunchReadiness", Permission: "reporting.launch.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/launch-runs", OperationID: "listLaunchRuns", Permission: "reporting.launch.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/reports/launch-runs", OperationID: "createLaunchRun", Permission: "reporting.launch.decide", Write: true, IdempotencyMode: "required", Auth: "access"},
