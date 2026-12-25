@@ -127,8 +127,8 @@ func ListMessages(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uu
 	return query.Messages(ctx, tx, actor, id, before, after, limit) //nolint:wrapcheck // query đã bọc
 }
 
-// CustomerCard trả thẻ khách của hội thoại id (cần conversation.read trên Page; SĐT, gợi ý gộp chỉ khi có
-// customer.read).
+// CustomerCard trả thẻ khách của hội thoại id (cần conversation.read trên Page; SĐT, chỉ số, gợi ý gộp chỉ
+// khi có customer.read; ba khối đơn chỉ khi có order.read).
 func CustomerCard(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uuid.UUID) (Card, error) {
 	return query.CustomerCard(ctx, tx, actor, id) //nolint:wrapcheck // query đã bọc
 }
