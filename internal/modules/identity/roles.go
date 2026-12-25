@@ -641,6 +641,8 @@ func launchPermissionLabels() map[Permission][3]string {
 		"order.fallback.import":          {groupOrder, "Tải mẫu, nhập lại bảng tính đơn dự phòng", ""},
 		"order.delete":                   {groupOrder, "Xóa đơn (không khôi phục)", ""},
 		"shop.settings.manage":           {groupSystem, "Cài đặt chung: thông tin shop", ""},
+		"print.templates.read":           {groupSystem, "Xem lịch sử mẫu in", ""},
+		"print.templates.manage":         {groupSystem, "Sửa mẫu in", ""},
 		"reporting.launch.read":          {groupPromo, "Xem báo cáo sẵn sàng, đêm mở, theo dõi sau mở", ""},
 		"reporting.launch.run":           {groupPromo, "Chạy các bước của đêm mở", ""},
 		"reporting.launch.decide":        {groupPromo, "Quyết đi/dừng, mở bán đêm mở", ""},

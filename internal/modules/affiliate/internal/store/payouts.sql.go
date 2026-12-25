@@ -13,11 +13,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearCancelledRun = `-- name: ClearCancelledRun :exec
+DELETE FROM affiliate.payouts WHERE run_id = $1 AND status <> 'failed'
+`
+
+// Hủy kỳ nháp hay đã duyệt: xóa các khoản, dòng sổ của chúng về lại cho kỳ sau. Khoản chuyển lỗi giữ lại cùng lý do; dòng sổ
+// của nó đã nhả từ lúc ghi lỗi (ReleaseItems). Bên gọi đã khóa các khoản và chắc không có khoản nào đã trả.
+func (q *Queries) ClearCancelledRun(ctx context.Context, runID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearCancelledRun, runID)
+	return err
+}
+
 const clearRun = `-- name: ClearRun :exec
 DELETE FROM affiliate.payouts WHERE run_id = $1
 `
 
-// Dựng lại kỳ nháp: xóa mọi khoản (dòng mục xóa theo); chỉ gọi khi kỳ còn nháp nên chưa khoản nào được duyệt.
+// Làm mới kỳ nháp: xóa mọi khoản (dòng mục xóa theo) để dựng lại. Kỳ nháp chưa có khoản nào được duyệt, trả hay lỗi. Hủy kỳ
+// dùng ClearCancelledRun.
 func (q *Queries) ClearRun(ctx context.Context, runID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearRun, runID)
 	return err

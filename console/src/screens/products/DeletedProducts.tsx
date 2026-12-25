@@ -1,5 +1,5 @@
-// Tab Đã xóa của danh sách sản phẩm (plan việc 7): Ảnh, Mã, Tên, Ngày xóa, Khôi phục. DeletedItem chưa có ảnh bìa nên
-// cột Ảnh là ô không ảnh.
+// Tab Đã xóa của danh sách sản phẩm (plan việc 7): Ảnh (cover của mẫu; chưa có hay mất ảnh thì ô không ảnh), Mã, Tên,
+// Ngày xóa, Khôi phục.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
@@ -25,6 +25,7 @@ import {
   failToast,
   formatDateTime,
   isConflict,
+  thumbSrc,
   useColumns,
   useTableFit,
   type Columns,
@@ -106,7 +107,7 @@ export function DeletedProducts({
   const cell = (id: DeletedColumnId, row: DeletedItem): ReactNode => {
     switch (id) {
       case "image":
-        return <Thumb src={undefined} />;
+        return <Thumb src={thumbSrc(row.cover)} />;
       case "code":
         return <div className="break-all tabular-nums">{row.code}</div>;
       case "name":
@@ -166,7 +167,7 @@ export function DeletedProducts({
           <ul className="divide-y">
             {rows.map((row) => (
               <li key={row.id} className="flex gap-3 p-3">
-                <Thumb src={undefined} className="size-14" />
+                <Thumb src={thumbSrc(row.cover)} className="size-14" />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                   <p className="line-clamp-2 font-semibold">{row.name}</p>
                   <p className="text-xs break-all text-foreground-mid tabular-nums">{row.code}</p>

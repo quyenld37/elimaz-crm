@@ -199,6 +199,8 @@ func OrderViewOf(u AuthUser, l ViewLimits, now time.Time) OrderView
 - Lưu ở `platform.settings`, khóa `identity.view_limits`. API `getViewLimits`, `putViewLimits`: `GET`, `PUT /api/v1/identity/view-limits`, quyền `identity.view_limits.manage`; số ngày 1 đến 3.650, sai → 422.
 - "Chỉ thấy đơn do mình tạo": bật công tắc chính thì áp cho mọi nhóm; bật riêng một nhóm thì chỉ nhóm đó, không cần công tắc chính. Tài khoản chủ không bao giờ bị giới hạn. Nhóm Giám đốc: vẫn theo người tạo khi công tắc chính bật, nhưng không bị giới hạn ngày.
 - Số ngày: chỉ thấy đơn **của mình** tạo trong n ngày gần nhất, tính cả hôm nay, giờ Việt Nam; trống là không giới hạn ngày. Đây là cách hiểu câu mô tả của Nhanh, chưa thử được trên Nhanh.
+- Nhóm bật mà để trống ô số ngày thì lấy số ở ô "Mặc định ngày xem (trừ giám đốc)"; cả hai trống mới là không giới hạn ngày (điều phối chốt 25/12, chủ shop xem lại khi chốt giao diện).
+- Chi tiết đơn trả thêm `readOnly`: đúng khi đơn ngoài phạm vi nhưng xem được nhờ công tắc "Chi tiết đơn hàng"; màn dựa vào đó để ẩn nút ghi, máy chủ vẫn trả 403 cho lệnh ghi.
 - "Nhân viên bán hàng chỉ thấy đơn gắn cho mình": chỉ nhóm `sales`, lọc `care_by`. Cùng bật với công tắc trên thì phải thỏa cả hai.
 - Đơn `created_by` trống: người bị giới hạn không thấy.
 - Kho: người có `warehouse_ids` chỉ thấy đơn của các kho đó. Công tắc "Chi tiết đơn hàng" không nới giới hạn kho.

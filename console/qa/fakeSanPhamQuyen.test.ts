@@ -1,11 +1,13 @@
 // Thiếu quyền xem giá: máy chủ không gửi costPrice, avgCost, dữ liệu giả cũng vậy.
 import { afterAll, expect, it } from "vitest";
+import { khoGia } from "./fakeKho.ts";
 import { sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { PRODUCTS, sanPhamGia } from "./fakeSanPhamList.ts";
 
 const url = (path: string) => new URL(`http://gia/api/v1${path}`);
 const text = (path: string) => {
-  const reply = sanPhamFormGia("GET", url(path), {}, "") ?? sanPhamGia("GET", url(path), {});
+  const reply =
+    khoGia("GET", url(path)) ?? sanPhamFormGia("GET", url(path), {}, "") ?? sanPhamGia("GET", url(path), {});
   return JSON.stringify(reply?.body);
 };
 const id = PRODUCTS[0]?.id ?? "";
