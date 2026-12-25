@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { OrderStatusCell as Cell, OrderStatusMatrixRow as StatusRow } from "../../../api";
 import { Money } from "../../../shared/khung";
 import {
   DATE_BASES,
@@ -19,8 +20,8 @@ import {
 } from "../../../shared/orderReport";
 import { FilterSelect } from "../FilterSelect";
 import { dayLabel } from "../format";
-import { usePendingReport, type Cell, type StatusRow, type StatusTab } from "../pendingApi";
 import { addDays } from "../period";
+import { useStatusReport } from "../reportsApi";
 import { useReportAccess } from "../reportAccess";
 import { ReportBody, ReportFrame } from "../ReportFrame";
 import { ratio } from "../reportRules";
@@ -28,6 +29,7 @@ import { CellLink, ReportTable, TwoLine, useReportColumns, type SummaryRow, type
 import { useReportFilter } from "../useReportFilter";
 import { compact, fillStatus, rowTotal } from "./statusRules";
 
+type StatusTab = "time" | "warehouse" | "staff" | "channel";
 const TABS: readonly { key: string; tab: StatusTab; text: string; head: string }[] = [
   { key: "", tab: "time", text: "Thời gian", head: "Thời gian" },
   { key: "kho", tab: "warehouse", text: "Kho hàng", head: "Kho hàng" },
@@ -166,15 +168,13 @@ export function StatusReport() {
   const basis = DATE_BASES.find((b) => b === f.sp.get("moc")) ?? "created";
   const full = f.sp.get("xem") === "chi-tiet";
   const group = f.sp.get("theo") === "thang" ? "month" : "day";
-  const report = usePendingReport(
-    "status",
+  const report = useStatusReport(
     {
       from: f.period.from,
       to: f.period.to,
       warehouseId: f.warehouseId,
-      tab,
       basis,
-      group: tab === "time" ? group : "",
+      rowBy: tab === "time" ? group : tab,
     },
     f.bad === null,
   );

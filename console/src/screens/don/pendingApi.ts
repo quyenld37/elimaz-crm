@@ -20,7 +20,7 @@ import type {
 } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
-import { NO_STAFF, type DateBasis, type OrderReportFilter, type StatusCol } from "../../shared/orderReport";
+import { NO_SOURCE, NO_STAFF, type OrderReportFilter } from "../../shared/orderReport";
 
 export type OrderRow = OrderListItem & {
   /** Đơn khách trả lại hàng, sinh từ phiếu trả; đọc qua returnLinkOf (returnRules.ts). */
@@ -102,19 +102,21 @@ export const reopenOrder = (key: string, b: { id: string; version: number; dropC
     }),
   );
 
-/** Bộ lọc của một ô báo cáo trên listOrders, countOrders (BC-4 thêm reportColumn, dateBasis; các trường kia đi cùng). */
+/** Bộ lọc của một ô báo cáo trên listOrders, countOrders. */
 export type ReportListQuery = Pick<
   NonNullable<ListOrdersData["query"]>,
-  "warehouseId" | "trafficSourceId" | "channel" | "careBy"
-> & {
-  reportColumn: StatusCol[];
-  dateBasis: DateBasis;
-  /** "2026-12-25", giờ Việt Nam, tính cả hai đầu, theo dateBasis. */
-  reportFrom: string;
-  reportTo: string;
-  unassigned?: boolean;
-  pageId?: string;
-};
+  | "warehouseId"
+  | "trafficSourceId"
+  | "noTrafficSource"
+  | "channel"
+  | "careBy"
+  | "unassigned"
+  | "pageId"
+  | "reportColumn"
+  | "dateBasis"
+  | "reportFrom"
+  | "reportTo"
+>;
 export function reportListQuery(f: OrderReportFilter): ReportListQuery {
   return {
     reportColumn: [...f.cols],
@@ -122,7 +124,11 @@ export function reportListQuery(f: OrderReportFilter): ReportListQuery {
     reportFrom: f.from,
     reportTo: f.to,
     ...(f.warehouseId === undefined ? {} : { warehouseId: f.warehouseId }),
-    ...(f.sourceId === undefined ? {} : { trafficSourceId: [f.sourceId] }),
+    ...(f.sourceId === undefined
+      ? {}
+      : f.sourceId === NO_SOURCE
+        ? { noTrafficSource: true }
+        : { trafficSourceId: [f.sourceId] }),
     ...(f.channel === undefined ? {} : { channel: [f.channel] }),
     ...(f.careBy === undefined ? {} : f.careBy === NO_STAFF ? { unassigned: true } : { careBy: f.careBy }),
     ...(f.pageId === undefined ? {} : { pageId: f.pageId }),

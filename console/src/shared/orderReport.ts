@@ -87,6 +87,8 @@ export const ORDER_CHANNEL_TEXT: Readonly<Record<string, string>> = {
 
 /** Đơn chưa có nhân viên phụ trách. */
 export const NO_STAFF = "none";
+/** Đơn không rõ nguồn. */
+export const NO_SOURCE = "none";
 
 export interface OrderReportFilter {
   cols: readonly StatusCol[];
@@ -97,6 +99,7 @@ export interface OrderReportFilter {
   warehouseId?: string | undefined;
   /** Mã nhân viên, hay NO_STAFF. */
   careBy?: string | undefined;
+  /** Mã nguồn đơn, hay NO_SOURCE. */
   sourceId?: string | undefined;
   channel?: string | undefined;
   pageId?: string | undefined;

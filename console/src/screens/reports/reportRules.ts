@@ -1,6 +1,6 @@
 // Phép tính và luật ẩn hiện của màn Báo cáo. Màn chỉ hiện số máy chủ trả; phép chia nằm ở đây.
-import { CATALOG, type ReportGroup } from "./catalog";
-import type { RevenueRow } from "./pendingApi";
+import type { SalesRevenueRow } from "../../api";
+import { CATALOG, type ReportAccessRule, type ReportGroup } from "./catalog";
 import { addDays } from "./period";
 
 /** a chia b; mẫu số 0 thì không có tỷ lệ (màn ghi "—"). */
@@ -23,18 +23,23 @@ export function visibleColumns<T extends { id: string }>(
   return can("catalog.cost.read") ? [...cols] : cols.filter((c) => !COST_COLUMNS.has(c.id));
 }
 
+/** Mở được báo cáo: có một quyền chính và mọi quyền đi kèm (cùng luật với canSee của menu). */
+function canOpen(a: ReportAccessRule, can: (permission: string) => boolean): boolean {
+  return [a.permission, ...(a.orPermissions ?? [])].some(can) && (a.alsoRequires ?? []).every(can);
+}
+
 /** Báo cáo làm được mà thiếu quyền thì ẩn hẳn; báo cáo khóa vẫn hiện. */
 export function visibleReports(can: (permission: string) => boolean): ReportGroup[] {
   return CATALOG.map((g) => ({
     title: g.title,
-    items: g.items.filter((i) => i.permission === undefined || i.permission.some(can)),
+    items: g.items.filter((i) => i.access === undefined || canOpen(i.access, can)),
   })).filter((g) => g.items.length > 0);
 }
 
 export type MoneyField = "placed" | "delivered" | "discount" | "revenue" | "cost" | "profit";
 
 /** Dòng "Tỷ lệ / Tổng" của báo cáo Doanh thu: mọi cột chia cho Đơn thành công. */
-export function shareOfTotal(total: RevenueRow): Record<MoneyField, number | null> {
+export function shareOfTotal(total: SalesRevenueRow): Record<MoneyField, number | null> {
   const of = (f: MoneyField) => {
     const v = total[f];
     return v === undefined ? null : ratio(v, total.delivered);
@@ -58,11 +63,11 @@ export function periodKeys(from: string, to: string, group: "day" | "month"): st
 
 /** Đủ mỗi ngày (hay tháng) của kỳ một dòng, mới nhất trước; ngày máy chủ không trả số là 0. */
 export function fillRevenue(
-  rows: readonly RevenueRow[],
+  rows: readonly SalesRevenueRow[],
   from: string,
   to: string,
   group: "day" | "month",
-): RevenueRow[] {
+): SalesRevenueRow[] {
   const byKey = new Map(rows.map((r) => [r.key, r]));
   return periodKeys(from, to, group).map(
     (key) =>

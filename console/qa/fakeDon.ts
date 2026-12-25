@@ -629,6 +629,7 @@ function inReport(r: Row, q: URLSearchParams): boolean {
     cols.includes(x.col) &&
     inPeriod(x, basis, q.get("reportFrom") ?? "", q.get("reportTo") ?? "9999") &&
     (q.get("unassigned") !== "true" || x.careBy === "") &&
+    (q.get("noTrafficSource") !== "true" || x.sourceId === "") &&
     (page === null || x.pageId === page)
   );
 }

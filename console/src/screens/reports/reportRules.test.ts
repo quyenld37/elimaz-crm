@@ -38,17 +38,18 @@ describe("visibleColumns", () => {
   });
 });
 
+const SALES = [
+  "report.sales.read",
+  "report.revenue.read",
+  "report.order_status.read",
+  "report.channel.read",
+  "report.source.read",
+  "report.best_sellers.read",
+];
+
 describe("visibleReports", () => {
   const items = (p: string[]) => visibleReports(only(...p)).flatMap((g) => g.items);
   const paths = (p: string[]) => items(p).flatMap((i) => (i.path === undefined ? [] : [i.path]));
-
-  const SALES = [
-    "report.sales.read",
-    "report.revenue.read",
-    "report.order_status.read",
-    "report.source.read",
-    "report.best_sellers.read",
-  ];
 
   it("bảy nhóm đúng tên và thứ tự", () => {
     expect(visibleReports(only(...SALES, "report.inventory.read")).map((g) => g.title)).toEqual([
@@ -72,10 +73,18 @@ describe("visibleReports", () => {
     expect(paths(["report.inventory.read"])).toEqual(["/bao-cao/ton-kho"]);
   });
 
-  it("mỗi báo cáo theo khóa riêng; kênh bán và nguồn cần một trong hai khóa", () => {
+  it("mỗi báo cáo bán hàng cần khóa riêng của nó, kèm report.sales.read", () => {
+    for (const [key, path] of [
+      ["report.revenue.read", "/bao-cao/doanh-thu"],
+      ["report.order_status.read", "/bao-cao/trang-thai"],
+      ["report.channel.read", "/bao-cao/kenh-ban"],
+      ["report.source.read", "/bao-cao/kenh-ban"],
+      ["report.best_sellers.read", "/bao-cao/ban-chay"],
+    ] as const) {
+      expect(paths([key, "report.sales.read"])).toEqual([path]);
+      expect(paths([key])).toEqual([]);
+    }
     expect(paths(["report.sales.read"])).toEqual([]);
-    expect(paths(["report.sales.read", "report.best_sellers.read"])).toEqual(["/bao-cao/ban-chay"]);
-    expect(paths(["report.sales.read", "report.channel.read"])).toEqual(["/bao-cao/kenh-ban"]);
   });
 
   it("báo cáo khóa vẫn hiện, và đứng sau báo cáo làm được trong nhóm", () => {
