@@ -8,12 +8,12 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 5/13 | 0/2 |
-| Tổng quan | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Tổng quan | 4/4 | ⬜ Chờ chủ shop | 2/3 | ⬜ Chưa |
 | Báo cáo | 0/6 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
 | Cài đặt | 0/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| **Cả sáu** | **6/33** | | **5/35** | |
+| **Cả sáu** | **10/33** | | **7/35** | |
 
 | Module chưa có plan chi tiết | Việc đã pass |
 |---|---|
@@ -56,13 +56,13 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ 
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Khung trang, bảng Kênh bán | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Biểu đồ doanh thu | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Khối Đơn hàng, Đơn mới, Bán chạy, Tồn kho | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| TQ-1 | Số theo kênh, theo ngày | Opus | ⬜ Chưa |  |  |
-| TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ⬜ Chưa |  |  |
-| TQ-3 | Tổng tồn, giá trị tồn | Opus | ⬜ Chưa |  |  |
+| Màn 1 | Khung trang, bảng Kênh bán | Sonnet | ✅ Đã pass | 25/12 | Commit `7fa3fe23`; tsc, eslint sạch; vitest 153 test đạt; điều phối xem ảnh 1512, 375 |
+| Màn 2 | Biểu đồ doanh thu | Sonnet | ✅ Đã pass | 25/12 | Commit `7a10717c`; tsc, eslint sạch; vitest 155 test đạt; điều phối xem ảnh 1512, 375 |
+| Màn 3 | Khối Đơn hàng, Đơn mới, Bán chạy, Tồn kho | Sonnet | ✅ Đã pass | 25/12 | Commit `ea913901`; tsc, eslint sạch; vitest 247 test đạt; số bấm vào bằng số đơn trong danh sách; điều phối xem ảnh 1512, 375 |
+| Màn 4 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Commit `9eacbbcf`; tsc, eslint sạch; vitest 247 test đạt; tự bấm ở 1512, 768, 375, sửa 4 lỗi. Còn: bảng Kênh bán cuộn ngang ở 1512 khi doanh thu một kỳ rất lớn (48 tỷ thì tràn, 9,9 tỷ còn vừa) hoặc bật thêm cột SL SP trung bình |
+| TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
+| TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
+| TQ-3 | Tổng tồn, giá trị tồn | Opus | 🔄 Đang làm | 25/12 | Pull request 45: reviewer ĐẠT, chờ CI |
 | Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
 | Lợi nhuận, %DT | Hai cột của bảng Kênh bán |  | 🔒 Khóa |  | Đối số trên Nhanh 25/12: không khớp báo cáo Doanh thu |
 
