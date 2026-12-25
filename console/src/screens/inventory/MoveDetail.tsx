@@ -21,7 +21,8 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
-import { Direction, OrderLink, Units } from "./MoveTable";
+import { Direction, OrderLink } from "../../shared/moveLineParts";
+import { Units } from "./MoveTable";
 import { moveActions } from "./moveActions";
 import { getStockMove, type MoveItem } from "./pendingApi";
 

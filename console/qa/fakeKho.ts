@@ -213,7 +213,40 @@ function history(): Phieu[] {
   });
 }
 
-export const PHIEU: Phieu[] = history();
+/** Một màu, size được nhập, xuất 200 lần trong 30 ngày, để thử phân trang của tab Sản phẩm xuất nhập kho. */
+export const MA_200 = PRODUCTS[30]?.variants[0];
+function busy(): Phieu[] {
+  const now = Date.now();
+  const kinds: readonly [MoveSource, "in" | "out"][] = [
+    ["supplier", "in"],
+    ["other", "out"],
+    ["other", "out"],
+    ["stocktake", "in"],
+  ];
+  return Array.from({ length: 200 }, (_, i) => {
+    const [source, direction] = kinds[i % kinds.length] ?? ["other", "in"];
+    const code = `${direction === "in" ? "PN" : "PX"}${String(6_000 - i)}`;
+    const price = source === "stocktake" ? undefined : MA_200?.costPrice;
+    return {
+      key: `doc:${code}`,
+      code,
+      at: new Date(now - i * 3.5 * HOUR - 2 * HOUR).toISOString(),
+      warehouseId: WAREHOUSES[i % 7 === 6 ? 1 : 0]?.id ?? "",
+      direction,
+      source,
+      lines: [
+        { variantId: MA_200?.id ?? "", quantity: 1 + (i % 5), ...(price === undefined ? {} : { unitPrice: price }) },
+      ],
+      note: "",
+      createdByName: "Thủ kho (giả)",
+      ...(manualSource(source) ? { documentId: id(0x86, 900_000 + i) } : {}),
+      ...(source === "stocktake" ? { stocktakeId: id(0x88, 1_000 + i) } : {}),
+      version: 1,
+    };
+  });
+}
+
+export const PHIEU: Phieu[] = [...history(), ...busy()];
 
 /** Giá của phiếu tay là giá nhập: thiếu quyền xem giá thì không trả. */
 const priceOf = (p: Phieu, l: Dong) => (view.gia === false && p.source !== "delivery" ? undefined : l.unitPrice);
@@ -259,12 +292,12 @@ function detailOf(p: Phieu): Obj {
 }
 
 function lineRows(p: Phieu): Obj[] {
-  return p.lines.flatMap((l, n) => {
+  return p.lines.flatMap((l) => {
     const found = find(l.variantId);
     if (found === undefined) return [];
     const unitPrice = priceOf(p, l);
     return {
-      id: `${p.key}:${String(n)}`,
+      id: `${p.key}:${l.variantId}`,
       at: p.at,
       warehouseId: p.warehouseId,
       warehouseName: warehouseName(p.warehouseId),
@@ -284,6 +317,7 @@ function lineRows(p: Phieu): Obj[] {
       moveKey: p.key,
       code: p.code,
       ...(p.orderCode === undefined ? {} : { orderCode: p.orderCode }),
+      ...(p.orderId === undefined ? {} : { orderId: p.orderId }),
     };
   });
 }

@@ -1,5 +1,5 @@
 // Các dòng của danh sách phiếu. Máy tính: bảng; điện thoại: mỗi phiếu một thẻ.
-import { ArrowDownToLine, ArrowUpFromLine, Ellipsis, Eye, Pencil, Trash2 } from "lucide-react";
+import { Ellipsis, Eye, Pencil, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "cn";
 import { type Columns, LockedItem, Money, TEXT_LATER, formatCount, formatDateTime } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
+import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { moveActions } from "./moveActions";
 import type { MoveColumnId } from "./moveColumns";
 import type { MoveRow } from "./pendingApi";
@@ -35,22 +36,6 @@ function opens(e: MouseEvent<HTMLElement>): boolean {
 
 const orderHref = (orderId: string) => `/don?ky=all&don=${encodeURIComponent(orderId)}`;
 
-/** Nhập, xuất phân biệt bằng chữ và mũi tên; số kèm dấu ở cột SL. */
-export function Direction({ row }: { row: MoveRow }) {
-  const Arrow = row.direction === "in" ? ArrowDownToLine : ArrowUpFromLine;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 font-semibold",
-        row.direction === "in" ? "text-st-green-fg" : "text-destructive",
-      )}
-    >
-      <Arrow aria-hidden className="size-4" />
-      {row.direction === "in" ? "Nhập" : "Xuất"}
-    </span>
-  );
-}
-
 export function Units({ row }: { row: MoveRow }) {
   return (
     <span
@@ -64,17 +49,6 @@ export function Units({ row }: { row: MoveRow }) {
 
 const Total = ({ row }: { row: MoveRow }) =>
   row.total === undefined ? <span className="text-foreground-mid">—</span> : <Money value={row.total} />;
-
-export function OrderLink({ row, canOrder }: { row: MoveRow; canOrder: boolean }) {
-  if (row.orderCode === undefined) return null;
-  const text = `Đơn ${row.orderCode}`;
-  if (!canOrder || row.orderId === undefined) return <div className="text-xs tabular-nums">{text}</div>;
-  return (
-    <Link to={orderHref(row.orderId)} className="block text-xs text-primary-strong tabular-nums hover:underline">
-      {text}
-    </Link>
-  );
-}
 
 function CodeButton({ row, onOpen }: { row: MoveRow; onOpen: (key: string) => void }) {
   return (

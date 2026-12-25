@@ -1,10 +1,8 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { variantLabel } from "../../shared/moveLine";
 import type { EditProduct } from "./pendingApi";
 
 const ALL = "all";
-
-export const variantLabel = (v: { color: string; size: string }) =>
-  [v.color, v.size].filter((x) => x !== "").join(" · ");
 
 /** Lọc theo một sản phẩm con (một màu, size) hay cả sản phẩm. */
 export function VariantSelect({

@@ -2,7 +2,7 @@
 // dòng cuộn. Bộ lọc và sắp xếp nằm trong đường link; ô ID và ô tên thì không.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { ChevronDown, Lock, Plus, SlidersHorizontal, X } from "lucide-react";
 import { listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -133,6 +133,7 @@ const statusQuery = (s: string): SaleStatus[] | undefined =>
 export function ProductList() {
   const f = useFilters();
   const { can, loaded } = usePerms();
+  const navigate = useNavigate();
   const canStock = can("inventory.read");
   const canCost = can("catalog.cost.read");
   const phone = useIsMobile();
@@ -227,8 +228,10 @@ export function ProductList() {
     onOpen: (id) => {
       f.set({ xem: id, tab: "", con: "" });
     },
+    // Màn Kho lọc sẵn đúng dòng đã bấm (plan san-pham.md, "bấm Mã").
     onMoves: (id, con) => {
-      f.set({ xem: id, tab: "xnk", con });
+      const query = new URLSearchParams({ tab: "san-pham", product: id, ...(con === "" ? {} : { variant: con }) });
+      void navigate(`/kho/phieu?${query.toString()}`);
     },
     picked,
     // Tính từ trạng thái mới nhất: bấm dồn dập vẫn đủ.

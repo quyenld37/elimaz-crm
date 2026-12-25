@@ -31,7 +31,12 @@ export interface MoveLine {
   moveKey: string;
   code: string;
   orderCode?: string;
+  /** Mã nội bộ của đơn, để mở đúng đơn (`/don?don=`). */
+  orderId?: string;
 }
+
+export const variantLabel = (v: { color: string; size: string }) =>
+  [v.color, v.size].filter((x) => x !== "").join(" · ");
 
 export const signedQuantity = (l: Pick<MoveLine, "direction" | "quantity">) =>
   l.direction === "out" ? -l.quantity : l.quantity;

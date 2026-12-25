@@ -18,7 +18,7 @@ import type { EditProduct, VariantStock } from "./pendingApi";
 import { Available, Count } from "./ProductTable";
 import { fetchProductRow } from "./productRow";
 import { STATUS_CHIP, categoryOptions } from "./productRules";
-import { variantLabel } from "./VariantSelect";
+import { variantLabel } from "../../shared/moveLine";
 
 const Locked = () => <Lock aria-label="Đang khóa" className="size-3.5 text-muted-foreground" />;
 
