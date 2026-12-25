@@ -101,6 +101,21 @@ func lockOnHand(ctx context.Context, q *store.Queries, variantIDs []uuid.UUID) (
 	return out, nil
 }
 
+// lockCostsAndStock khóa Giá vốn rồi số dư ở mọi kho của các mã, và trả Giá vốn đang lưu cùng tồn mọi kho. Kho chưa có dòng
+// số dư của mã thì chèn dòng 0: nếu một transaction khác đang đưa mã vào kho đó lần đầu mà chưa commit, lệnh này chờ nó,
+// không thì phần đó bị bỏ sót khỏi "tồn" và Giá vốn lưu khác số dựng lại.
+func lockCostsAndStock(ctx context.Context, q *store.Queries, variantIDs []uuid.UUID,
+) (costs map[uuid.UUID]*int64, onHand map[uuid.UUID]int64, err error) {
+	if costs, err = lockCosts(ctx, q, variantIDs); err != nil {
+		return nil, nil, err
+	}
+	if err := q.EnsureAndLockBalances(ctx, store.EnsureAndLockBalancesParams{VariantIds: variantIDs}); err != nil {
+		return nil, nil, fmt.Errorf("chèn và khóa số dư mọi kho: %w", err)
+	}
+	onHand, err = lockOnHand(ctx, q, variantIDs)
+	return costs, onHand, err
+}
+
 // setCost ghi Giá vốn next của mã khi khác old (đang lưu, đã khóa).
 func setCost(ctx context.Context, q *store.Queries, variantID uuid.UUID, old, next *int64) error {
 	if (old == nil) == (next == nil) && (old == nil || *old == *next) {
@@ -150,7 +165,7 @@ func (w Writer) recomputeCosts(ctx context.Context, tx pgx.Tx, variantIDs []uuid
 
 // RecomputeCostsAfter dựng lại Giá vốn của lô tối đa limit mã > after đã có trong phiếu nhập ghi sổ, trong tx của bên gọi
 // (tenancy.WithTenant), và trả các mã đó theo thứ tự tăng dần (rỗng: hết). Chạy lại cho cùng kết quả. Dùng cho lệnh
-// `crm recompute-variant-costs`; đường ghi sổ phiếu không gọi hàm này.
+// `crm recompute-variant-costs`; đường ghi sổ, sửa, xóa phiếu không gọi hàm này.
 func (w Writer) RecomputeCostsAfter(ctx context.Context, tx pgx.Tx, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	ids, err := store.New(tx).ListImportedVariantsAfter(ctx, store.ListImportedVariantsAfterParams{After: after, MaxRows: limit})
 	if err != nil {

@@ -51,14 +51,15 @@ LEFT JOIN inventory.stock_balances AS b ON b.variant_id = x.variant_id AND b.war
 ORDER BY x.variant_id;
 
 -- name: EnsureStocktakeBalances :exec
--- Chèn dòng số dư 0 còn thiếu cho mọi mã của phiên, để LockStocktakeBalances khóa được đủ.
+-- Chèn dòng số dư 0 còn thiếu cho mọi mã của phiên, để LockStocktakeBalances khóa được đủ. Dòng đã có thì khóa luôn
+-- trong lượt này theo variant_id (không chờ chéo với EnsureAndLockBalances); mã đã đếm ở kho thì hết là placeholder.
 INSERT INTO inventory.stock_balances (tenant_id, variant_id, warehouse_id, seller_id)
 SELECT l.tenant_id, l.variant_id, s.warehouse_id, l.seller_id
 FROM inventory.stocktake_lines AS l
 JOIN inventory.stocktakes AS s ON s.tenant_id = l.tenant_id AND s.id = l.stocktake_id
 WHERE l.stocktake_id = @stocktake_id
 ORDER BY l.variant_id
-ON CONFLICT (tenant_id, variant_id, warehouse_id) DO NOTHING;
+ON CONFLICT (tenant_id, variant_id, warehouse_id) DO UPDATE SET placeholder = false WHERE stock_balances.placeholder;
 
 -- name: LockStocktakeBalances :many
 -- Khóa số dư mọi mã của phiên theo variant_id tăng dần, trước khi đọc tổng bù trừ (ListStocktakeLines): phiên khác

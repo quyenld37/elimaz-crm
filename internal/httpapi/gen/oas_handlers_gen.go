@@ -11310,6 +11310,109 @@ func (s *Server) handleDeleteOrderRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
+// handleDeletePostedStockDocumentRequest handles deletePostedStockDocument operation.
+//
+// Phiếu đã xóa không còn ở danh sách, mở lại → 404. Lỗi như editPostedStockDocument.
+//
+// POST /api/v1/inventory/documents/{id}/delete
+func (s *Server) handleDeletePostedStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeletePostedStockDocumentOperation,
+			ID:   "deletePostedStockDocument",
+		}
+	)
+	params, err := decodeDeletePostedStockDocumentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeDeletePostedStockDocumentRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response DeletePostedStockDocumentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeletePostedStockDocumentOperation,
+			OperationSummary: "Xóa phiếu nhập, xuất đã ghi sổ (KHO-5); tồn và Giá vốn trở lại như khi không có phiếu",
+			OperationID:      "deletePostedStockDocument",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *StockDocumentVersion
+			Params   = DeletePostedStockDocumentParams
+			Response = DeletePostedStockDocumentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeletePostedStockDocumentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeletePostedStockDocument(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeletePostedStockDocument(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeletePostedStockDocumentResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleDeleteProductRequest handles deleteProduct operation.
 //
 // Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
@@ -11972,6 +12075,114 @@ func (s *Server) handleDisconnectChannelRequest(args [1]string, argsEscaped bool
 	}
 
 	if err := encodeDisconnectChannelResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleEditPostedStockDocumentRequest handles editPostedStockDocument operation.
+//
+// Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành
+// xuất. Sổ kho ghi thêm phần chênh của từng mã, Giá vốn của các mã được tính
+// lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi
+// null thì bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm
+// variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409
+// document_not_editable.
+//
+// PUT /api/v1/inventory/documents/{id}/posted
+func (s *Server) handleEditPostedStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: EditPostedStockDocumentOperation,
+			ID:   "editPostedStockDocument",
+		}
+	)
+	params, err := decodeEditPostedStockDocumentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeEditPostedStockDocumentRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response EditPostedStockDocumentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    EditPostedStockDocumentOperation,
+			OperationSummary: "Sửa phiếu nhập, xuất đã ghi sổ khi version còn khớp (KHO-5); thiếu hàng ở một mã thì cả phiếu không đổi",
+			OperationID:      "editPostedStockDocument",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *EditPostedStockDocumentRequest
+			Params   = EditPostedStockDocumentParams
+			Response = EditPostedStockDocumentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackEditPostedStockDocumentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.EditPostedStockDocument(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.EditPostedStockDocument(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeEditPostedStockDocumentResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

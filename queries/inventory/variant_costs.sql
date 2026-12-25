@@ -41,7 +41,7 @@ WHERE variant_id = @variant_id;
 -- name: ListCostEvents :many
 -- Mọi thay đổi on_hand của các mã theo thứ tự id sổ (uuidv7 sinh sau khi đã có khóa; created_at là lúc transaction bắt
 -- đầu nên có thể ngược). Dòng sổ của phiếu nhập, xuất thay bằng dòng phiếu hiện tại, đặt ở dòng sổ post đầu tiên của cả
--- phiếu (mã thêm vào lúc sửa phiếu cũng có chỗ); bút toán bù của lần sửa bị bỏ; phiếu đã xóa (có bước delete) bỏ cả.
+-- phiếu (mã thêm vào lúc sửa phiếu cũng có chỗ); bút toán bù của lần sửa bị bỏ; phiếu đã xóa bỏ cả.
 -- Dòng sổ import, export không có phiếu cùng loại giữ nguyên. priced: chỉ dòng phiếu nhập có giá.
 SELECT e.variant_id::uuid AS variant_id, e.qty::int AS qty, e.priced::bool AS priced, e.unit_cost::bigint AS unit_cost
 FROM (
@@ -66,10 +66,7 @@ FROM (
         LIMIT 1
     ) AS p
     WHERE dl.variant_id = ANY (@variant_ids::uuid[]) AND d.kind IN ('import', 'export') AND d.status = 'posted'
-      AND NOT EXISTS (
-          SELECT 1 FROM inventory.stock_ledger AS x
-          WHERE x.tenant_id = d.tenant_id AND x.doc_type = d.kind AND x.doc_id = d.id AND x.step = 'delete'
-      )
+      AND d.deleted_at IS NULL
 ) AS e
 ORDER BY e.variant_id, e.pos;
 

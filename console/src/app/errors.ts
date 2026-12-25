@@ -58,6 +58,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   sku_taken: "Mã hàng đã có",
   // Kho
   document_not_draft: "Phiếu đã ghi sổ hoặc đã hủy, không sửa được",
+  document_not_editable: "Phiếu này không sửa, xóa được: chỉ phiếu nhập, xuất đã ghi sổ mới sửa, xóa được",
   insufficient_stock: "Không đủ hàng: còn {available}",
   stock_short: "Tồn thực không đủ cho đơn đang giữ: trên kệ còn {available}. Điều chỉnh tồn, đổi kho hoặc hủy đơn",
   stocktake_not_open: "Phiên kiểm kho đã đóng",

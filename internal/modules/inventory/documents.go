@@ -16,7 +16,8 @@ import (
 )
 
 // Chứng từ kho (kế hoạch M1, Task M1-29; 01 mục 3 "có nháp và duyệt", 05 mục 2): soạn nháp (CreateDocument,
-// ReplaceLines), ghi sổ (Writer.PostDocument) hoặc hủy (CancelDocument). Chỉ ghi sổ mới đổi số dư.
+// ReplaceLines), ghi sổ (Writer.PostDocument) hoặc hủy (CancelDocument). Chỉ ghi sổ, và sửa hay xóa phiếu đã ghi sổ
+// (document_edit.go), mới đổi số dư.
 //
 // Thứ tự khóa (docs/adr/0046-thu-tu-khoa.md nhóm 11): suppliers (FOR SHARE khi tạo phiếu nhập) → stock_documents
 // (dòng phiếu) → stock_document_lines → variant_costs (phiếu nhập) → stock_balances theo variant_id tăng dần (phiếu nhập:
@@ -64,6 +65,7 @@ type Document struct {
 	CreatedBy, PostedBy *uuid.UUID
 	PostedAt            *time.Time
 	CreatedAt           time.Time
+	DeletedAt           *time.Time // phiếu đã ghi sổ rồi xóa: chỉ GetDocument còn trả, API đọc trả 404
 	Version             int64
 	Lines               []DocumentLine
 	// Chỉ ListDocuments điền (Task 696): TotalUnits cộng có dấu, 0 khi chưa có dòng; TotalValue (đồng) chỉ khi phiếu có
@@ -86,6 +88,7 @@ type DocumentLine struct {
 	VariantID uuid.UUID
 	Quantity  int32
 	UnitCost  *int64
+	KeepCost  bool // chỉ EditPosted dùng: bên gọi không gửi giá, giữ giá đang có của mã trong phiếu; UnitCost bị bỏ qua
 	// Chỉ đường đọc (GetDocument và các hàm trả nó) điền, đường ghi bỏ qua: người bán, biến thể, mẫu và ảnh (ảnh cùng màu
 	// trước, rồi theo vị trí; nil khi mẫu chưa có ảnh). Bên gọi lấy đường dẫn ảnh bằng catalog.ResolveImages.
 	SellerID, ProductID                    uuid.UUID
@@ -139,15 +142,12 @@ func CreateDocument(ctx context.Context, tx pgx.Tx, in DocumentInput, a Actor) (
 	if in.Party == "" {
 		in.Party = PartyOther
 	}
+	if err := checkHeader(in.Party, in.Note, a); err != nil {
+		return Document{}, err
+	}
 	switch {
-	case !a.valid():
-		return Document{}, fmt.Errorf("%w: tác nhân %q", ErrInvalidInput, a.Type)
-	case in.Party != PartySupplier && in.Party != PartyOther:
-		return Document{}, fmt.Errorf("%w: loại đối tác %q", ErrInvalidInput, in.Party)
 	case !validKind(in.Kind):
 		return Document{}, fmt.Errorf("%w: loại phiếu %q", ErrInvalidInput, in.Kind)
-	case utf8.RuneCountInString(in.Note) > maxNote:
-		return Document{}, fmt.Errorf("%w: ghi chú phiếu", ErrInvalidInput)
 	case in.SupplierID != nil && in.Kind != KindImport:
 		return Document{}, ErrSupplierNotForKind
 	}
@@ -192,8 +192,19 @@ func ReplaceLines(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, l
 	if err := checkLines(d.Kind, lines); err != nil {
 		return Document{}, err
 	}
+	if err := writeLines(ctx, q, id, lines); err != nil {
+		return Document{}, err
+	}
+	if _, err := q.TouchDocument(ctx, store.TouchDocumentParams{ID: id, Version: version}); err != nil {
+		return Document{}, fmt.Errorf("tăng version phiếu: %w", err)
+	}
+	return GetDocument(ctx, tx, id)
+}
+
+// writeLines thay toàn bộ dòng của phiếu id (đã khóa, dòng đã qua checkLines).
+func writeLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []DocumentLine) error {
 	if err := q.DeleteDocumentLines(ctx, id); err != nil {
-		return Document{}, fmt.Errorf("xóa dòng phiếu: %w", err)
+		return fmt.Errorf("xóa dòng phiếu: %w", err)
 	}
 	for _, l := range lines {
 		cost := pgtype.Int8{}
@@ -204,16 +215,30 @@ func ReplaceLines(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, l
 			Quantity: l.Quantity, UnitCost: cost, VariantID: l.VariantID, DocumentID: id,
 		})
 		if err != nil {
-			return Document{}, fmt.Errorf("ghi dòng phiếu: %w", err)
+			return fmt.Errorf("ghi dòng phiếu: %w", err)
 		}
 		if n == 0 {
-			return Document{}, fmt.Errorf("%w: biến thể %s không có", ErrInvalidInput, l.VariantID)
+			return fmt.Errorf("%w: biến thể %s không có", ErrInvalidInput, l.VariantID)
 		}
 	}
-	if _, err := q.TouchDocument(ctx, store.TouchDocumentParams{ID: id, Version: version}); err != nil {
-		return Document{}, fmt.Errorf("tăng version phiếu: %w", err)
+	return nil
+}
+
+// readLines đọc dòng của phiếu id theo variant_id tăng dần (biến thể, số lượng, giá nhập).
+func readLines(ctx context.Context, q *store.Queries, id uuid.UUID) ([]DocumentLine, error) {
+	rows, err := q.ListDocumentLines(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("đọc dòng phiếu: %w", err)
 	}
-	return GetDocument(ctx, tx, id)
+	out := make([]DocumentLine, 0, len(rows))
+	for _, r := range rows {
+		l := DocumentLine{VariantID: r.VariantID, Quantity: r.Quantity}
+		if r.UnitCost.Valid {
+			l.UnitCost = &r.UnitCost.Int64
+		}
+		out = append(out, l)
+	}
+	return out, nil
 }
 
 // PostDocument ghi sổ phiếu nháp id đúng version trong tx của bên gọi: đổi trạng thái (một câu UPDATE có điều kiện:
@@ -243,17 +268,9 @@ func (w Writer) postDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID, versi
 	if err != nil {
 		return Document{}, fmt.Errorf("ghi sổ phiếu: %w", err)
 	}
-	lines, err := q.ListDocumentLines(ctx, id)
+	dl, err := readLines(ctx, q, id)
 	if err != nil {
-		return Document{}, fmt.Errorf("đọc dòng phiếu: %w", err)
-	}
-	dl := make([]DocumentLine, 0, len(lines))
-	for _, l := range lines {
-		line := DocumentLine{VariantID: l.VariantID, Quantity: l.Quantity}
-		if l.UnitCost.Valid {
-			line.UnitCost = &l.UnitCost.Int64
-		}
-		dl = append(dl, line)
+		return Document{}, err
 	}
 	if len(dl) == 0 {
 		return Document{}, fmt.Errorf("%w: phiếu không có dòng", ErrInvalidInput)
@@ -281,30 +298,21 @@ func (w Writer) postDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID, versi
 	return GetDocument(ctx, tx, id)
 }
 
-// lockForPost chèn số dư còn thiếu ở kho của phiếu và khóa mọi số dư của phiếu trước dòng sổ đầu tiên, để thứ tự id trong
-// sổ là thứ tự thật của cả phiếu (ListCostEvents đặt mọi dòng phiếu ở dòng sổ đầu tiên). Phiếu nhập: khóa Giá vốn trước,
-// rồi số dư mọi kho, và trả Giá vốn đang lưu cùng tồn mọi kho trước phiếu của từng mã; phiếu khác trả nil.
+// lockForPost khóa mọi số dư của phiếu (chèn dòng còn thiếu) trước dòng sổ đầu tiên, để thứ tự id trong sổ là thứ tự thật
+// của cả phiếu (ListCostEvents đặt mọi dòng phiếu ở dòng sổ đầu tiên). Phiếu nhập: khóa Giá vốn trước, rồi số dư mọi kho,
+// và trả Giá vốn đang lưu cùng tồn mọi kho trước phiếu của từng mã; phiếu khác chỉ khóa kho của phiếu, trả nil.
 func lockForPost(ctx context.Context, q *store.Queries, kind string, warehouseID uuid.UUID, lines []DocumentLine,
 ) (costs map[uuid.UUID]*int64, onHand map[uuid.UUID]int64, err error) {
-	variants, warehouses := make([]uuid.UUID, len(lines)), make([]uuid.UUID, len(lines))
+	variants := make([]uuid.UUID, len(lines))
 	for i, l := range lines {
-		variants[i], warehouses[i] = l.VariantID, warehouseID
+		variants[i] = l.VariantID
 	}
 	if kind == KindImport {
-		if costs, err = lockCosts(ctx, q, variants); err != nil {
-			return nil, nil, err
-		}
+		return lockCostsAndStock(ctx, q, variants)
 	}
-	for _, v := range variants {
-		if err := q.EnsureBalance(ctx, store.EnsureBalanceParams{VariantID: v, WarehouseID: warehouseID}); err != nil {
-			return nil, nil, fmt.Errorf("chèn số dư: %w", err)
-		}
-	}
-	if kind == KindImport {
-		onHand, err = lockOnHand(ctx, q, variants)
-		return costs, onHand, err
-	}
-	if _, err := q.LockBalancesByKeys(ctx, store.LockBalancesByKeysParams{VariantIds: variants, WarehouseIds: warehouses}); err != nil {
+	if err := q.EnsureAndLockBalances(ctx, store.EnsureAndLockBalancesParams{
+		VariantIds: variants, WarehouseID: pgUUID(&warehouseID),
+	}); err != nil {
 		return nil, nil, fmt.Errorf("khóa số dư của phiếu: %w", err)
 	}
 	return nil, nil, nil
@@ -361,7 +369,7 @@ func CancelDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64,
 	return nil
 }
 
-// GetDocument trả phiếu id kèm dòng (theo variant_id). Không có hoặc của tenant khác → ErrNotFound.
+// GetDocument trả phiếu id kèm dòng (theo variant_id), cả phiếu đã xóa (DeletedAt). Không có hoặc của tenant khác → ErrNotFound.
 func GetDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Document, error) {
 	q := store.New(tx)
 	r, err := q.GetDocument(ctx, id)
@@ -393,7 +401,7 @@ func GetDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Document, error)
 	return d, nil
 }
 
-// ListDocuments trả phiếu theo f, mới nhất trước (không kèm dòng), và id con trỏ của trang sau (nil: hết).
+// ListDocuments trả phiếu chưa xóa theo f, mới nhất trước (không kèm dòng), và id con trỏ của trang sau (nil: hết).
 func ListDocuments(ctx context.Context, tx pgx.Tx, f DocumentFilter) ([]Document, *uuid.UUID, error) {
 	if err := checkLimit(f.Limit); err != nil {
 		return nil, nil, err
@@ -456,6 +464,19 @@ func whyNotDraft(ctx context.Context, q *store.Queries, id uuid.UUID, version in
 	return ErrVersionConflict // đã khóa mà vẫn khớp: không xảy ra; giữ để an toàn
 }
 
+// checkHeader kiểm người làm, loại đối tác và ghi chú của phiếu.
+func checkHeader(party, note string, a Actor) error {
+	switch {
+	case !a.valid():
+		return fmt.Errorf("%w: tác nhân %q", ErrInvalidInput, a.Type)
+	case party != PartySupplier && party != PartyOther:
+		return fmt.Errorf("%w: loại đối tác %q", ErrInvalidInput, party)
+	case utf8.RuneCountInString(note) > maxNote:
+		return fmt.Errorf("%w: ghi chú phiếu", ErrInvalidInput)
+	}
+	return nil
+}
+
 // checkLines kiểm dòng theo loại phiếu: tối đa MaxDocumentLines, số lượng (> 0; adjust ≠ 0) trong giới hạn, không trùng
 // biến thể, giá nhập trong 0…maxMoney.
 func checkLines(kind string, lines []DocumentLine) error {
@@ -487,6 +508,10 @@ func documentOf(r store.ListDocumentsRow) Document {
 	if r.PostedAt.Valid {
 		t := r.PostedAt.Time.UTC()
 		d.PostedAt = &t
+	}
+	if r.DeletedAt.Valid {
+		t := r.DeletedAt.Time.UTC()
+		d.DeletedAt = &t
 	}
 	return d
 }

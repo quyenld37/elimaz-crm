@@ -465,6 +465,10 @@ type DeleteOrderRes interface {
 	deleteOrderRes()
 }
 
+type DeletePostedStockDocumentRes interface {
+	deletePostedStockDocumentRes()
+}
+
 type DeleteProductImageRes interface {
 	deleteProductImageRes()
 }
@@ -491,6 +495,10 @@ type DiscardMessageRes interface {
 
 type DisconnectChannelRes interface {
 	disconnectChannelRes()
+}
+
+type EditPostedStockDocumentRes interface {
+	editPostedStockDocumentRes()
 }
 
 type EndLiveSessionManuallyRes interface {

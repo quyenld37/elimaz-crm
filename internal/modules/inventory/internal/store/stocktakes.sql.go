@@ -75,10 +75,11 @@ FROM inventory.stocktake_lines AS l
 JOIN inventory.stocktakes AS s ON s.tenant_id = l.tenant_id AND s.id = l.stocktake_id
 WHERE l.stocktake_id = $1
 ORDER BY l.variant_id
-ON CONFLICT (tenant_id, variant_id, warehouse_id) DO NOTHING
+ON CONFLICT (tenant_id, variant_id, warehouse_id) DO UPDATE SET placeholder = false WHERE stock_balances.placeholder
 `
 
-// Chèn dòng số dư 0 còn thiếu cho mọi mã của phiên, để LockStocktakeBalances khóa được đủ.
+// Chèn dòng số dư 0 còn thiếu cho mọi mã của phiên, để LockStocktakeBalances khóa được đủ. Dòng đã có thì khóa luôn
+// trong lượt này theo variant_id (không chờ chéo với EnsureAndLockBalances); mã đã đếm ở kho thì hết là placeholder.
 func (q *Queries) EnsureStocktakeBalances(ctx context.Context, stocktakeID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, ensureStocktakeBalances, stocktakeID)
 	return err

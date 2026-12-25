@@ -1,5 +1,6 @@
 -- Chứng từ kho (kế hoạch M1, Task M1-29). Chạy trong tenancy.WithTenant: RLS giới hạn trong tenant. Thứ tự khóa
--- (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → variant_costs (phiếu nhập) → stock_balances.
+-- (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → stock_document_revisions → variant_costs (phiếu
+-- nhập, sửa và xóa phiếu) → stock_balances.
 
 -- name: NextDocumentNumber :one
 SELECT nextval('inventory.stock_document_code_seq')::bigint;
@@ -20,7 +21,7 @@ FOR UPDATE;
 
 -- name: GetDocument :one
 SELECT d.id, d.warehouse_id, d.code, d.kind, d.status, d.supplier_id, coalesce(s.name, '')::text AS supplier_name,
-       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party
+       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party, d.deleted_at
 FROM inventory.stock_documents AS d
 LEFT JOIN inventory.suppliers AS s ON s.tenant_id = d.tenant_id AND s.id = d.supplier_id
 WHERE d.id = @id;
@@ -76,6 +77,40 @@ SET status = 'posted', posted_by = sqlc.narg(posted_by)::uuid, posted_at = now()
 WHERE id = @id AND status = 'draft' AND version = @version
 RETURNING kind, warehouse_id;
 
+-- name: LockPostedDocument :one
+-- Đường sửa, xóa phiếu đã ghi sổ (KHO-5). legacy: phiếu của hàng hoàn đơn cũ; câu con không bị khóa.
+SELECT d.kind, d.status, d.version, d.warehouse_id, d.party, d.note,
+       (d.deleted_at IS NOT NULL)::bool AS deleted,
+       EXISTS (SELECT 1 FROM inventory.legacy_returns AS r WHERE r.stock_document_id = d.id)::bool AS legacy
+FROM inventory.stock_documents AS d
+WHERE d.id = @id
+FOR UPDATE OF d;
+
+-- name: AllowPostedLines :exec
+-- Cho đổi dòng của đúng phiếu đã ghi sổ document_id (trigger stock_document_lines_draft_only, 0815); chuỗi rỗng: đóng
+-- lại. Chỉ có hiệu lực trong transaction này.
+SELECT set_config('app.stock_document_edit', @document_id::text, true);
+
+-- name: UpdatePostedDocument :one
+-- Bên gọi đã khóa phiếu và kiểm version.
+UPDATE inventory.stock_documents
+SET party = @party, note = @note, revision = revision + 1, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'posted' AND deleted_at IS NULL AND version = @version
+RETURNING revision;
+
+-- name: DeletePostedDocument :one
+UPDATE inventory.stock_documents
+SET deleted_at = now(), deleted_by = sqlc.narg(deleted_by)::uuid, revision = revision + 1, version = version + 1,
+    updated_at = now()
+WHERE id = @id AND status = 'posted' AND deleted_at IS NULL AND version = @version
+RETURNING revision;
+
+-- name: InsertDocumentRevision :exec
+INSERT INTO inventory.stock_document_revisions (tenant_id, document_id, revision, action, actor_id, before, after)
+SELECT d.tenant_id, d.id, d.revision, @action, sqlc.narg(actor_id)::uuid, @before::jsonb, sqlc.narg(after)::jsonb
+FROM inventory.stock_documents AS d
+WHERE d.id = @document_id;
+
 -- name: CancelDocument :one
 UPDATE inventory.stock_documents
 SET status = 'cancelled', cancelled_by = sqlc.narg(cancelled_by)::uuid, cancelled_at = now(), version = version + 1,
@@ -86,10 +121,11 @@ RETURNING version;
 -- name: ListDocuments :many
 -- Mới nhất trước (id uuidv7 giảm dần), trang sau id con trỏ. all_warehouses = false → chỉ các kho warehouse_ids.
 SELECT d.id, d.warehouse_id, d.code, d.kind, d.status, d.supplier_id, coalesce(s.name, '')::text AS supplier_name,
-       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party
+       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party, d.deleted_at
 FROM inventory.stock_documents AS d
 LEFT JOIN inventory.suppliers AS s ON s.tenant_id = d.tenant_id AND s.id = d.supplier_id
 WHERE (@all_warehouses::bool OR d.warehouse_id = ANY (@warehouse_ids::uuid[]))
+  AND d.deleted_at IS NULL
   AND (sqlc.narg(status)::text IS NULL OR d.status = sqlc.narg(status)::text)
   AND (sqlc.narg(kind)::text IS NULL OR d.kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(cursor)::uuid IS NULL OR d.id < sqlc.narg(cursor)::uuid)

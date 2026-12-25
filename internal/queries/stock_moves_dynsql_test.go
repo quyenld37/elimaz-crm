@@ -85,6 +85,23 @@ func (e *moveEnv) document(kind, party string, wh uuid.UUID, lines ...inventory.
 	return d
 }
 
+// edit thay dòng của phiếu đã ghi sổ d; remove xóa phiếu đó (KHO-5).
+func (e *moveEnv) edit(d inventory.Document, lines ...inventory.DocumentLine) inventory.Document {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx, w inventory.Writer) (err error) {
+		d, err = w.EditPosted(e.t.Context(), tx, d.ID, d.Version, inventory.DocumentEdit{Party: d.Party, Note: d.Note, Lines: lines}, e.who)
+		return err //nolint:wrapcheck // test
+	})
+	return d
+}
+
+func (e *moveEnv) remove(d inventory.Document) {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx, w inventory.Writer) error {
+		return w.DeletePosted(e.t.Context(), tx, d.ID, d.Version, e.who)
+	})
+}
+
 // moveOrder là một đơn ở kho wh: mã đơn, dòng đơn theo thứ tự, vận đơn, phiếu trả đầu tiên (nếu có).
 type moveOrder struct {
 	id, wh, shipment, ret uuid.UUID
@@ -503,6 +520,9 @@ func TestStockMoves_MatchLedger(t *testing.T) {
 		c.run(e)
 	}
 	e.stocktake(e.w2, map[uuid.UUID]int32{e.shirt: -3})
+	e.edit(e.document(inventory.KindImport, inventory.PartyOther, e.w1, e.cost(e.dress, 5, 50000)),
+		e.cost(e.dress, 3, 50000), e.cost(e.shirt, 4, 70000))
+	e.remove(e.document(inventory.KindExport, inventory.PartyOther, e.w2, e.cost(e.shirt, 2, 0)))
 
 	type cell struct{ variant, warehouse uuid.UUID }
 	ledger, steps := map[cell]int{}, []string{}
@@ -521,8 +541,8 @@ func TestStockMoves_MatchLedger(t *testing.T) {
 			FROM inventory.stock_ledger WHERE bucket = 'on_hand'`).Scan(&steps)
 	})
 	want := []string{
-		"adjust/loss", "adjust/post", "adjust/reverse_consume", "damage/post", "export/post", "import/post",
-		"order/consume", "order/consume_partial", "return/return_receive", "stocktake/apply",
+		"adjust/loss", "adjust/post", "adjust/reverse_consume", "damage/post", "export/delete", "export/post", "import/edit_1",
+		"import/post", "order/consume", "order/consume_partial", "return/return_receive", "stocktake/apply",
 	}
 	slices.Sort(steps)
 	if !slices.Equal(steps, want) {
@@ -553,6 +573,34 @@ func TestStockMoves_MatchLedger(t *testing.T) {
 	}
 	if !maps.Equal(moves, ledger) {
 		t.Errorf("tổng theo phiếu %v\nkhác sổ %v", moves, ledger)
+	}
+}
+
+// TestStockMoves_HidesDeleted (KHO-5): phiếu đã xóa biến khỏi danh sách, tìm theo mã và mở theo khóa; phiếu đã sửa vẫn
+// là một phiếu, hiện số mới, version mới.
+func TestStockMoves_HidesDeleted(t *testing.T) {
+	t.Parallel()
+	e := newMoveEnv(t)
+	kept := e.document(inventory.KindImport, inventory.PartyOther, e.w1, e.cost(e.dress, 5, 50000))
+	gone := e.document(inventory.KindImport, inventory.PartyOther, e.w1, e.cost(e.dress, 7, 50000))
+	_, _, before := e.list(queries.MoveFilter{Scope: allStock()})
+	kept = e.edit(kept, e.cost(e.dress, 3, 60000), e.cost(e.shirt, 1, 20000))
+	e.remove(gone)
+
+	rows, _, total := e.list(queries.MoveFilter{Scope: allStock()})
+	if total != before-1 || slices.ContainsFunc(rows, func(m queries.Move) bool { return m.Code == gone.Code }) {
+		t.Errorf("danh sách có %d phiếu, mong %d và không có %s", total, before-1, gone.Code)
+	}
+	if rows, _, total := e.list(queries.MoveFilter{Scope: allStock(), Code: gone.Code}); len(rows) != 0 || total != 0 {
+		t.Errorf("tìm theo mã phiếu đã xóa: %+v", rows)
+	}
+	if _, _, err := e.byKey(allStock(), "doc:"+gone.ID.String()); !errors.Is(err, queries.ErrMoveNotFound) {
+		t.Errorf("mở phiếu đã xóa: %v, muốn ErrMoveNotFound", err)
+	}
+	rows, _, _ = e.list(queries.MoveFilter{Scope: allStock(), Code: kept.Code})
+	want := []moveWant{{"doc:" + kept.ID.String(), kept.Code, "in", "other", 2, 4, 200000, "", true}}
+	if got := wantOf(rows); !slices.Equal(got, want) || *rows[0].Version != kept.Version {
+		t.Errorf("phiếu đã sửa:\n có %+v\n muốn %+v", got, want)
 	}
 }
 

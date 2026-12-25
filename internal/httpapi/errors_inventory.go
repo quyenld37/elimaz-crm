@@ -15,6 +15,7 @@ import (
 const (
 	codeInsufficientStock  = "insufficient_stock"
 	codeDocumentNotDraft   = "document_not_draft"
+	codeDocNotEditable     = "document_not_editable"
 	codeStocktakeOpen      = "stocktake_open"
 	codeStocktakeNotOpen   = "stocktake_not_open"
 	codeSupplierNameTaken  = "supplier_name_taken"
@@ -42,6 +43,7 @@ func inventoryError(err error) (status int, code string, ok bool) {
 		{inventory.ErrNotFound, http.StatusNotFound, codeNotFound},
 		{inventory.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
 		{inventory.ErrDocumentNotDraft, http.StatusConflict, codeDocumentNotDraft},
+		{inventory.ErrDocumentNotEditable, http.StatusConflict, codeDocNotEditable},
 		{inventory.ErrStocktakeOpen, http.StatusConflict, codeStocktakeOpen},
 		{inventory.ErrStocktakeNotOpen, http.StatusConflict, codeStocktakeNotOpen},
 		{inventory.ErrOpeningExists, http.StatusConflict, codeOpeningExists},
