@@ -9,7 +9,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/reporting"
 )
 
-// Defs có đủ chín khóa như CHECK của report_runs, mỗi khóa đúng họ, quyền đọc; mỗi Def có kiểu tham số; products chỉ
+// Defs có đủ mười một khóa như CHECK của report_runs, mỗi khóa đúng họ, quyền đọc; mỗi Def có kiểu tham số; products chỉ
 // xuất tệp (không có JSON).
 func TestDefs(t *testing.T) {
 	t.Parallel()
@@ -23,6 +23,7 @@ func TestDefs(t *testing.T) {
 		"carriers":        {"sales", "report.revenue.read"},
 		"best_sellers":    {"sales", "report.best_sellers.read"},
 		"discounts":       {"sales", "report.revenue.read"},
+		"revenue":         {"sales", "report.revenue.read"},
 		"stock":           {"inventory", "report.inventory.read"},
 		"stock_movements": {"inventory", "report.inventory.read"},
 		"products":        {"inventory", "report.inventory.read"},
