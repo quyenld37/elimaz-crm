@@ -9854,6 +9854,30 @@ func (s *Attribution) encodeFields(e *jx.Encoder) {
 		e.Str(s.ReviewReason)
 	}
 	{
+		if s.ReviewNote.Set {
+			e.FieldStart("reviewNote")
+			s.ReviewNote.Encode(e)
+		}
+	}
+	{
+		if s.ReviewedBy.Set {
+			e.FieldStart("reviewedBy")
+			s.ReviewedBy.Encode(e)
+		}
+	}
+	{
+		if s.ReviewedByName.Set {
+			e.FieldStart("reviewedByName")
+			s.ReviewedByName.Encode(e)
+		}
+	}
+	{
+		if s.ReviewedAt.Set {
+			e.FieldStart("reviewedAt")
+			s.ReviewedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
 		e.FieldStart("attributedAt")
 		json.EncodeDateTime(e, s.AttributedAt)
 	}
@@ -9873,7 +9897,7 @@ func (s *Attribution) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAttribution = [16]string{
+var jsonFieldsNameOfAttribution = [20]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "orderCode",
@@ -9886,10 +9910,14 @@ var jsonFieldsNameOfAttribution = [16]string{
 	9:  "windowDays",
 	10: "reviewStatus",
 	11: "reviewReason",
-	12: "attributedAt",
-	13: "grandTotal",
-	14: "commission",
-	15: "version",
+	12: "reviewNote",
+	13: "reviewedBy",
+	14: "reviewedByName",
+	15: "reviewedAt",
+	16: "attributedAt",
+	17: "grandTotal",
+	18: "commission",
+	19: "version",
 }
 
 // Decode decodes Attribution from json.
@@ -9897,7 +9925,7 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Attribution to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -10041,8 +10069,48 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"reviewReason\"")
 			}
+		case "reviewNote":
+			if err := func() error {
+				s.ReviewNote.Reset()
+				if err := s.ReviewNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewNote\"")
+			}
+		case "reviewedBy":
+			if err := func() error {
+				s.ReviewedBy.Reset()
+				if err := s.ReviewedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewedBy\"")
+			}
+		case "reviewedByName":
+			if err := func() error {
+				s.ReviewedByName.Reset()
+				if err := s.ReviewedByName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewedByName\"")
+			}
+		case "reviewedAt":
+			if err := func() error {
+				s.ReviewedAt.Reset()
+				if err := s.ReviewedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewedAt\"")
+			}
 		case "attributedAt":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.AttributedAt = v
@@ -10064,7 +10132,7 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"grandTotal\"")
 			}
 		case "commission":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.Commission.Decode(d); err != nil {
 					return err
@@ -10074,7 +10142,7 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"commission\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -10094,9 +10162,10 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b11011111,
+		0b00001111,
+		0b00001101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -40083,6 +40152,12 @@ func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CopiedFromOrderId.Set {
+			e.FieldStart("copiedFromOrderId")
+			s.CopiedFromOrderId.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("items")
 		e.ArrStart()
 		for _, elem := range s.Items {
@@ -40156,24 +40231,25 @@ func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateOrderRequest = [17]string{
+var jsonFieldsNameOfCreateOrderRequest = [18]string{
 	0:  "customer",
 	1:  "customerId",
 	2:  "phoneIsCustomers",
 	3:  "intent",
 	4:  "warehouseId",
-	5:  "items",
-	6:  "shipAddress",
-	7:  "shippingFee",
-	8:  "orderDiscount",
-	9:  "couponCode",
-	10: "trafficSourceId",
-	11: "carrierNote",
-	12: "careBy",
-	13: "conversationId",
-	14: "channel",
-	15: "externalRef",
-	16: "referralRef",
+	5:  "copiedFromOrderId",
+	6:  "items",
+	7:  "shipAddress",
+	8:  "shippingFee",
+	9:  "orderDiscount",
+	10: "couponCode",
+	11: "trafficSourceId",
+	12: "carrierNote",
+	13: "careBy",
+	14: "conversationId",
+	15: "channel",
+	16: "externalRef",
+	17: "referralRef",
 }
 
 // Decode decodes CreateOrderRequest from json.
@@ -40235,8 +40311,18 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"warehouseId\"")
 			}
+		case "copiedFromOrderId":
+			if err := func() error {
+				s.CopiedFromOrderId.Reset()
+				if err := s.CopiedFromOrderId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"copiedFromOrderId\"")
+			}
 		case "items":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Items = make([]CreateOrderRequestItemsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40264,7 +40350,7 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipAddress\"")
 			}
 		case "shippingFee":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.ShippingFee.Decode(d); err != nil {
 					return err
@@ -40373,8 +40459,8 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
-		0b10100000,
-		0b00000000,
+		0b01000000,
+		0b00000001,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -48605,6 +48691,12 @@ func (s *DeletedItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		if s.Cover.Set {
+			e.FieldStart("cover")
+			s.Cover.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
@@ -48624,14 +48716,15 @@ func (s *DeletedItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfDeletedItem = [7]string{
+var jsonFieldsNameOfDeletedItem = [8]string{
 	0: "id",
 	1: "code",
 	2: "name",
-	3: "version",
-	4: "deletedAt",
-	5: "restoreUntil",
-	6: "deletedBy",
+	3: "cover",
+	4: "version",
+	5: "deletedAt",
+	6: "restoreUntil",
+	7: "deletedBy",
 }
 
 // Decode decodes DeletedItem from json.
@@ -48677,8 +48770,18 @@ func (s *DeletedItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "cover":
+			if err := func() error {
+				s.Cover.Reset()
+				if err := s.Cover.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cover\"")
+			}
 		case "version":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -48690,7 +48793,7 @@ func (s *DeletedItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
 		case "deletedAt":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.DeletedAt = v
@@ -48702,7 +48805,7 @@ func (s *DeletedItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"deletedAt\"")
 			}
 		case "restoreUntil":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.RestoreUntil = v
@@ -48733,7 +48836,7 @@ func (s *DeletedItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111101,
+		0b01110101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

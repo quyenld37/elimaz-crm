@@ -17,12 +17,12 @@ func TestDefs(t *testing.T) {
 		f    reporting.Family
 		read identity.Permission
 	}{
-		"dashboard":       {"sales", "report.sales.read"},
-		"orders":          {"sales", "report.sales.read"},
-		"order_drilldown": {"sales", "report.sales.read"},
-		"carriers":        {"sales", "report.sales.read"},
-		"best_sellers":    {"sales", "report.sales.read"},
-		"discounts":       {"sales", "report.sales.read"},
+		"dashboard":       {"sales", "report.revenue.read"},
+		"orders":          {"sales", "report.revenue.read"},
+		"order_drilldown": {"sales", "report.revenue.read"},
+		"carriers":        {"sales", "report.revenue.read"},
+		"best_sellers":    {"sales", "report.best_sellers.read"},
+		"discounts":       {"sales", "report.revenue.read"},
 		"stock":           {"inventory", "report.inventory.read"},
 		"stock_movements": {"inventory", "report.inventory.read"},
 		"products":        {"inventory", "report.inventory.read"},

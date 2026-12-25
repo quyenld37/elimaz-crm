@@ -50,7 +50,7 @@ export interface RowProps {
   onDelete: (row: ProductRowApi) => void;
   /** Mở chi tiết: bấm một dòng. */
   onOpen: (id: string) => void;
-  /** Bấm Mã (có quyền kho): mở tab XNK của cả sản phẩm (variantId ""), hay của đúng một màu, size. */
+  /** Bấm Mã (có quyền kho): mở lịch sử xuất nhập của cả sản phẩm (variantId ""), hay của đúng một màu, size. */
   onMoves: (id: string, variantId: string) => void;
   picked: ReadonlySet<string>;
   toggle: (id: string, on: boolean) => void;

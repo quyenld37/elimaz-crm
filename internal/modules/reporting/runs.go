@@ -1,6 +1,7 @@
 package reporting
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
@@ -272,7 +273,7 @@ func canSeeOthers(u identity.AuthUser, f Family) bool {
 
 // GetRun đọc lần chạy id của họ f cho u trong tx của bên gọi (ngữ cảnh tenant): kèm kết quả bảng khi đã ready. Không
 // có, thuộc họ khác, của tenant khác, hay u không phải người tạo và không xem được lần chạy của người khác (canSeeRun)
-// → ErrRunNotFound (không lộ sự tồn tại).
+// → ErrRunNotFound (không lộ sự tồn tại). Xem được lần chạy mà không có khóa mở báo cáo đó (Def.Read, PQ-1) → ErrForbidden.
 func GetRun(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id uuid.UUID) (Run, error) {
 	r, err := store.New(tx).GetRun(ctx, store.GetRunParams{ID: id, Family: string(f)})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -283,6 +284,9 @@ func GetRun(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id uu
 	}
 	if !canSeeRun(u, f, r.RequestedBy) {
 		return Run{}, fmt.Errorf("lần chạy %s: %w", id, ErrRunNotFound)
+	}
+	if def, err := Lookup(f, Key(r.Report)); err != nil || !identity.Can(u, def.Read, nil) {
+		return Run{}, fmt.Errorf("lần chạy %s: %w", id, cmp.Or(err, ErrForbidden))
 	}
 	out := runOut(store.ListRunsAllRow{
 		ID: r.ID, Family: r.Family, Report: r.Report, Format: r.Format, Status: r.Status, Reason: r.Reason,

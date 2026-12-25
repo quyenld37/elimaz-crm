@@ -23,6 +23,7 @@ const (
 )
 
 // DeletedProduct là một mẫu trong "Đã xóa": RestoreUntil = DeletedAt + RestoreDays ngày; DeletedBy nil khi không rõ.
+// CoverImageID, CoverFileID: ảnh bìa, chỉ ListDeletedProducts điền; nil khi mẫu không có ảnh.
 type DeletedProduct struct {
 	ID           uuid.UUID
 	Code, Name   string
@@ -31,6 +32,8 @@ type DeletedProduct struct {
 	DeletedAt    time.Time
 	RestoreUntil time.Time
 	DeletedBy    *uuid.UUID
+
+	CoverImageID, CoverFileID *uuid.UUID
 }
 
 // DeleteProduct chuyển mẫu id của người bán sellerID vào "Đã xóa" khi version còn khớp (khóa dòng rồi so); version
@@ -116,7 +119,9 @@ func ListDeletedProducts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID) ([]
 	}
 	out := make([]DeletedProduct, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, deletedOf(r.ID, r.Code, r.Name, ProductStatus(r.Status), r.Version, r.DeletedAt.Time, r.DeletedBy))
+		d := deletedOf(r.ID, r.Code, r.Name, ProductStatus(r.Status), r.Version, r.DeletedAt.Time, r.DeletedBy)
+		d.CoverImageID, d.CoverFileID = r.CoverImageID, r.CoverFileID
+		out = append(out, d)
 	}
 	return out, nil
 }
