@@ -14,8 +14,8 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
-// Vai trò tự định nghĩa (kế hoạch M1, Task M1-56; Q35). Bộ dữ liệu như Task M1-26: Chủ A, Chủ B, Quản lý M (phạm vi
-// all) và Kho K (warehouse:w1); M được cấp thêm identity.roles.manage phạm vi all ở các ca cần.
+// Sửa quyền của nhóm (Task M1-56, ADR-50). Bộ dữ liệu của staffEnv: Chủ A, Chủ B, Giám đốc M (toàn shop) và Nhân viên kho
+// K (kho 1); M được cấp thêm identity.roles.manage ở các ca cần.
 
 func perms(ps ...string) []identity.Permission {
 	out := make([]identity.Permission, 0, len(ps))
@@ -23,16 +23,6 @@ func perms(ps ...string) []identity.Permission {
 		out = append(out, identity.Permission(p))
 	}
 	return out
-}
-
-func (e *staffEnv) createRole(actor identity.AuthUser, name string, ps ...string) (identity.RoleRow, error) {
-	var r identity.RoleRow
-	err := e.app(func(tx pgx.Tx) error {
-		var err error
-		r, err = identity.CreateRole(context.Background(), tx, actor, identity.RoleInput{Name: name, Permissions: perms(ps...)})
-		return err //nolint:wrapcheck // test
-	})
-	return r, err
 }
 
 func (e *staffEnv) updateRole(actor identity.AuthUser, id uuid.UUID, version int64, name string, ps ...string) (identity.RoleChange, error) {
@@ -43,13 +33,6 @@ func (e *staffEnv) updateRole(actor identity.AuthUser, id uuid.UUID, version int
 		return err //nolint:wrapcheck // test
 	})
 	return c, err
-}
-
-func (e *staffEnv) archiveRole(actor identity.AuthUser, id uuid.UUID, version int64) error {
-	return e.app(func(tx pgx.Tx) error {
-		_, err := identity.ArchiveRole(context.Background(), tx, actor, id, version)
-		return err //nolint:wrapcheck // test
-	})
 }
 
 // roleByKey đọc vai trò theo khóa (crm_app, ListRoles).
@@ -76,96 +59,62 @@ func (e *staffEnv) withRolesManager() identity.AuthUser {
 	return e.actor(emailM)
 }
 
-func TestCustomRole_CannotExceedActor(t *testing.T) {
+func TestUpdateRole_CannotExceedActor(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
 	m := e.withRolesManager()
-
-	_, err := e.createRole(m, "Tệp", "platform.files.manage")
-	wantErr(t, "M tạo vai trò có platform.files.manage", err, identity.ErrGrantExceedsActor)
-	r, err := e.createRole(m, "Kho phụ", "catalog.read", "inventory.read", "inventory.stocktake")
+	r := e.roleByKey("vendor") // catalog.read, realtime.subscribe
+	c, err := e.updateRole(m, r.ID, r.Version, r.Name, "realtime.subscribe", "catalog.read", "inventory.read")
 	if err != nil {
-		t.Fatalf("M tạo Kho phụ: %v", err)
+		t.Fatalf("M thêm quyền mình có: %v", err)
 	}
-	if !strings.HasPrefix(r.Key, "custom_") || len(r.Key) != len("custom_")+8 || !r.Customized || r.Status != "active" || r.Version != 1 {
-		t.Fatalf("vai trò mới: %+v", r)
-	}
-	if !slices.Equal(r.Permissions, perms("catalog.read", "inventory.read", "inventory.stocktake")) {
-		t.Fatalf("quyền của vai trò mới: %v", r.Permissions)
-	}
-
-	// M đang giữ Kho phụ: thêm quyền M không có → từ chối (không tự nâng quyền qua vai trò mình giữ).
-	e.grantRole(e.tenant, e.ids[emailM], r.Key, identity.ScopeAll, "")
-	m = e.actor(emailM)
-	_, err = e.updateRole(m, r.ID, r.Version, "Kho phụ", "catalog.read", "inventory.read", "inventory.stocktake", "identity.users.manage")
-	wantErr(t, "M thêm identity.users.manage vào Kho phụ", err, identity.ErrGrantExceedsActor)
-	if got := e.roleByKey(r.Key); len(got.Permissions) != 3 || got.Version != 1 {
-		t.Fatalf("Kho phụ bị đổi: %+v", got)
-	}
-	c, err := e.updateRole(m, r.ID, r.Version, "Kho phụ", "catalog.read", "inventory.read")
-	if err != nil {
-		t.Fatalf("M gỡ inventory.stocktake khỏi Kho phụ: %v", err)
-	}
-	if c.After.Version != 2 || !slices.Equal(c.After.Permissions, perms("catalog.read", "inventory.read")) ||
-		!slices.Equal(c.Before.Permissions, perms("catalog.read", "inventory.read", "inventory.stocktake")) {
+	if !c.After.Customized || c.After.Version != 2 || !slices.Equal(c.Before.Permissions, perms("catalog.read", "realtime.subscribe")) ||
+		!slices.Equal(c.After.Permissions, perms("catalog.read", "inventory.read", "realtime.subscribe")) {
 		t.Fatalf("thay đổi: %+v", c)
 	}
-	// Gỡ quyền M không có cũng bị chặn: A tạo "Sức khỏe" có platform.health.read (M không giữ), M gỡ ra → từ chối;
-	// lưu trữ cũng là gỡ mọi quyền nên cũng bị chặn.
-	r2, err := e.createRole(e.actor(emailA), "Sức khỏe", "catalog.read", "platform.health.read")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = e.updateRole(m, r2.ID, r2.Version, "Sức khỏe", "catalog.read")
-	wantErr(t, "M gỡ platform.health.read", err, identity.ErrGrantExceedsActor)
-	wantErr(t, "M lưu trữ Sức khỏe", e.archiveRole(m, r2.ID, r2.Version), identity.ErrGrantExceedsActor)
+	_, err = e.updateRole(m, r.ID, 2, r.Name, "catalog.read", "identity.users.manage")
+	wantErr(t, "M thêm quyền mình thiếu", err, identity.ErrGrantExceedsActor)
+	// Không tự nâng quyền qua nhóm mình đang ở.
+	d := e.roleByKey("director")
+	_, err = e.updateRole(m, d.ID, d.Version, d.Name, append(permStrings(d.Permissions), "audit.read")...)
+	wantErr(t, "M thêm audit.read vào nhóm của mình", err, identity.ErrGrantExceedsActor)
+	// Gỡ quyền M không có cũng bị chặn.
+	ctl := e.roleByKey("controller")
+	_, err = e.updateRole(m, ctl.ID, ctl.Version, ctl.Name, "catalog.read")
+	wantErr(t, "M gỡ quyền mình thiếu", err, identity.ErrGrantExceedsActor)
 
-	// Quyền theo kho chỉ ở một kho không đủ: K' có inventory.documents.post ở w1 và identity.roles.manage.
+	// Quyền theo kho chỉ ở một kho không đủ: sửa nhóm là cho mọi kho.
 	e.s.Grant(t, e.tenant, e.ids[emailK], []string{"identity.roles.manage"}, identity.ScopeAll, "")
-	e.s.Grant(t, e.tenant, e.ids[emailK], []string{"inventory.documents.post"}, identity.ScopeWarehouse, "w1")
-	_, err = e.createRole(e.actor(emailK), "Ghi sổ", "inventory.documents.post")
-	wantErr(t, "K chỉ có ghi sổ ở w1", err, identity.ErrGrantExceedsActor)
-
-	// Không có identity.roles.manage: module tự từ chối (không chỉ guard).
-	_, err = e.createRole(e.actor(emailK), "x", "catalog.read")
-	if err != nil {
-		t.Fatalf("K có roles.manage + catalog.read: %v", err)
+	k := e.actor(emailK)
+	_, err = e.updateRole(k, r.ID, 2, r.Name, "catalog.read", "inventory.read", "inventory.stocktake", "realtime.subscribe")
+	wantErr(t, "K chỉ có đếm kiểm kho ở kho 1", err, identity.ErrGrantExceedsActor)
+	if _, err = e.updateRole(k, r.ID, 2, r.Name, "catalog.read", "inventory.read", "order.read", "realtime.subscribe"); err != nil {
+		t.Fatalf("K thêm quyền không theo kho mình có: %v", err)
 	}
-	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `DELETE FROM identity.user_role_grants g USING identity.role_permissions rp
-			WHERE rp.role_id = g.role_id AND rp.permission = 'identity.roles.manage' AND g.user_id = $1`, e.ids[emailK])
-		return err //nolint:wrapcheck // test
-	})
-	_, err = e.createRole(e.actor(emailK), "y", "catalog.read")
+	// Không có identity.roles.manage: module tự từ chối (không chỉ guard).
+	e.assign(e.tenant, e.ids[emailK], "stock_staff", kho(1))
+	_, err = e.updateRole(e.actor(emailK), r.ID, 3, r.Name, "catalog.read")
 	wantErr(t, "K không có identity.roles.manage", err, identity.ErrGrantExceedsActor)
 }
 
-func TestCustomRole_OwnerLocked(t *testing.T) {
+func TestUpdateRole_OwnerLocked(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
-	a := e.actor(emailA)
 	owner := e.roleByKey("owner")
-	_, err := e.updateRole(a, owner.ID, owner.Version, "Chủ shop", "catalog.read")
+	_, err := e.updateRole(e.actor(emailA), owner.ID, owner.Version, "Chủ shop", "catalog.read")
 	wantErr(t, "A sửa owner", err, identity.ErrOwnerRoleLocked)
-	wantErr(t, "A lưu trữ owner", e.archiveRole(a, owner.ID, owner.Version), identity.ErrOwnerRoleLocked)
 	if got := e.roleByKey("owner"); got.Name != "Chủ" || len(got.Permissions) != len(identity.Permissions) || got.Status != "active" {
 		t.Fatalf("owner bị đổi: %+v", got)
 	}
 }
 
-// Sửa vai trò mẫu warehouse bỏ inventory.stocktake → customized; EnsureDefaultRoles không thêm lại; owner vẫn đủ.
-func TestCustomRole_DefaultRoleCustomized(t *testing.T) {
+// Sửa nhóm mẫu bỏ inventory.stocktake → customized; EnsureDefaultRoles không thêm lại; owner vẫn đủ.
+func TestUpdateRole_DefaultRoleCustomized(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
-	a := e.actor(emailA)
-	w := e.roleByKey("warehouse")
-	var keep []string
-	for _, p := range w.Permissions {
-		if p != "inventory.stocktake" {
-			keep = append(keep, string(p))
-		}
-	}
-	c, err := e.updateRole(a, w.ID, w.Version, w.Name, keep...)
+	w := e.roleByKey("stock_staff")
+	keep := slices.DeleteFunc(permStrings(w.Permissions), func(p string) bool { return p == "inventory.stocktake" })
+	c, err := e.updateRole(e.actor(emailA), w.ID, w.Version, w.Name, keep...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,177 +122,83 @@ func TestCustomRole_DefaultRoleCustomized(t *testing.T) {
 		t.Fatalf("sau khi sửa: %+v", c)
 	}
 	e.seedTenant(e.tenant)
-	if got := e.roleByKey("warehouse"); slices.Contains(got.Permissions, "inventory.stocktake") || !got.Customized {
+	if got := e.roleByKey("stock_staff"); slices.Contains(got.Permissions, "inventory.stocktake") || !got.Customized || got.HolderCount != 1 {
 		t.Fatalf("EnsureDefaultRoles thêm lại quyền đã gỡ: %+v", got)
 	}
 	if got := e.roleByKey("owner"); len(got.Permissions) != len(identity.Permissions) {
 		t.Fatalf("owner không đủ quyền: %d", len(got.Permissions))
 	}
-	// K (đang giữ Kho) mất quyền ngay ở yêu cầu kế tiếp.
-	if identity.Can(e.actor(emailK), "inventory.stocktake", &identity.Scope{Type: identity.ScopeWarehouse, ID: "w1"}) {
+	// K (đang ở nhóm này) mất quyền ngay ở yêu cầu kế tiếp.
+	if identity.Can(e.actor(emailK), "inventory.stocktake", nil) {
 		t.Fatal("K vẫn còn inventory.stocktake")
 	}
 }
 
-// checkRoleInputErrors: lỗi đầu vào khi tạo, sửa vai trò r ("Kho phụ", chưa lưu trữ); giữ nguyên tên chính nó (khác
-// hoa thường) thì sửa được.
-func (e *staffEnv) checkRoleInputErrors(a identity.AuthUser, r identity.RoleRow) {
-	t := e.t
-	t.Helper()
-	_, err := e.createRole(a, "x", "foo.bar")
-	wantErr(t, "quyền lạ", err, identity.ErrUnknownPermission)
-	_, err = e.createRole(a, "  kho PHỤ ", "catalog.read")
-	wantErr(t, "trùng tên (hoa thường, khoảng trắng)", err, identity.ErrRoleNameTaken)
-	_, err = e.createRole(a, "Kho", "catalog.read")
-	wantErr(t, "trùng tên vai trò mẫu", err, identity.ErrRoleNameTaken)
-	_, err = e.createRole(a, "   ", "catalog.read")
-	wantErr(t, "tên rỗng", err, identity.ErrInvalidInput)
-	_, err = e.createRole(a, strings.Repeat("a", 101), "catalog.read")
-	wantErr(t, "tên quá dài", err, identity.ErrInvalidInput)
-	_, err = e.createRole(a, "a\x07b", "catalog.read")
-	wantErr(t, "ký tự điều khiển", err, identity.ErrInvalidInput)
-	_, err = e.updateRole(a, r.ID, r.Version+5, "Kho phụ", "catalog.read")
+func TestUpdateRole_Input(t *testing.T) {
+	t.Parallel()
+	e := newStaffEnv(t)
+	a, r := e.actor(emailA), e.roleByKey("vendor")
+	for _, c := range []struct {
+		name, roleName, perm string
+		want                 error
+	}{
+		{"quyền lạ", "x", "foo.bar", identity.ErrUnknownPermission},
+		{"quyền của khóa dịch vụ", "x", "web.catalog.read", identity.ErrUnknownPermission},
+		{"trùng tên (hoa thường, khoảng trắng)", "  thủ KHO ", "catalog.read", identity.ErrRoleNameTaken},
+		{"tên rỗng", "   ", "catalog.read", identity.ErrInvalidInput},
+		{"tên quá dài", strings.Repeat("a", 101), "catalog.read", identity.ErrInvalidInput},
+		{"ký tự điều khiển", "a\x07b", "catalog.read", identity.ErrInvalidInput},
+	} {
+		_, err := e.updateRole(a, r.ID, r.Version, c.roleName, c.perm)
+		wantErr(t, c.name, err, c.want)
+	}
+	_, err := e.updateRole(a, r.ID, r.Version+5, r.Name, "catalog.read")
 	wantErr(t, "version cũ", err, identity.ErrVersionConflict)
-	_, err = e.updateRole(a, uuid.New(), 1, "Kho phụ", "catalog.read")
-	wantErr(t, "không có vai trò", err, identity.ErrRoleNotFound)
-	_, err = e.updateRole(a, r.ID, r.Version, "Bán hàng", "catalog.read")
-	wantErr(t, "đổi sang tên đã có", err, identity.ErrRoleNameTaken)
+	_, err = e.updateRole(a, uuid.New(), 1, "x", "catalog.read")
+	wantErr(t, "không có nhóm", err, identity.ErrRoleNotFound)
 	// Giữ nguyên tên chính nó (khác hoa thường) được.
-	if _, err := e.updateRole(a, r.ID, r.Version, "KHO PHỤ", "catalog.read", "inventory.read"); err != nil {
+	if _, err := e.updateRole(a, r.ID, r.Version, strings.ToUpper(r.Name), "catalog.read"); err != nil {
 		t.Fatalf("đổi hoa thường tên của chính nó: %v", err)
 	}
-}
-
-func TestCustomRole_ArchiveAndInput(t *testing.T) {
-	t.Parallel()
-	e := newStaffEnv(t)
-	a := e.actor(emailA)
-	r, err := e.createRole(a, "Kho phụ", "catalog.read", "inventory.read")
-	if err != nil {
-		t.Fatal(err)
-	}
-	k := e.ids[emailK]
-	if err := e.replace(a, k, g("warehouse", identity.ScopeWarehouse, "w1"), g(r.Key, identity.ScopeWarehouse, "w1")); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.roleByKey(r.Key); got.HolderCount != 1 {
-		t.Fatalf("người giữ = %d, mong 1", got.HolderCount)
-	}
-	wantErr(t, "lưu trữ khi K active còn giữ", e.archiveRole(a, r.ID, r.Version), identity.ErrRoleInUse)
-
-	e.checkRoleInputErrors(a, r)
-
-	// Khóa K: không còn người active giữ → lưu trữ được.
-	if err := e.lock(a, k, true); err != nil {
-		t.Fatal(err)
-	}
-	cur := e.roleByKey(r.Key)
-	wantErr(t, "lưu trữ version cũ", e.archiveRole(a, r.ID, cur.Version-1), identity.ErrVersionConflict)
-	if err := e.archiveRole(a, r.ID, cur.Version); err != nil {
-		t.Fatalf("lưu trữ: %v", err)
-	}
-	if got := e.roleByKey(r.Key); got.Status != "archived" || got.Version != cur.Version+1 {
-		t.Fatalf("sau lưu trữ: %+v", got)
-	}
-	_, err = e.updateRole(a, r.ID, cur.Version+1, "Kho phụ", "catalog.read")
-	wantErr(t, "sửa vai trò đã lưu trữ", err, identity.ErrRoleArchived)
-	// Mở lại K: quyền của vai trò đã lưu trữ không còn hiệu lực (K vẫn có inventory.read từ vai trò Kho).
-	if err := e.lock(a, k, false); err != nil {
-		t.Fatal(err)
-	}
-	if n := e.s.CountIn(t, e.tenant, `SELECT count(*) FROM identity.user_role_grants g JOIN identity.roles r ON r.id = g.role_id
-		WHERE g.user_id = $1 AND r.status = 'archived'`, k); n != 1 {
-		t.Fatalf("grant cũ của vai trò đã lưu trữ: %d", n)
-	}
-	// Gán mới vai trò đã lưu trữ → ErrRoleArchived; giữ grant cũ (không thêm) thì vẫn sửa được nhân viên.
-	wantErr(t, "gán vai trò đã lưu trữ cho M", e.replace(a, e.ids[emailM], g("manager", identity.ScopeAll, ""), g(r.Key, identity.ScopeAll, "")), identity.ErrRoleArchived)
-	if err := e.replace(a, k, g("warehouse", identity.ScopeWarehouse, "w1"), g(r.Key, identity.ScopeWarehouse, "w1"), g("sale", identity.ScopeWarehouse, "w1")); err != nil {
-		t.Fatalf("giữ grant cũ của vai trò đã lưu trữ: %v", err)
-	}
-	if err := e.replace(a, k, g("warehouse", identity.ScopeWarehouse, "w1")); err != nil {
-		t.Fatalf("gỡ grant của vai trò đã lưu trữ: %v", err)
+	// Đã lưu trữ thì không sửa được, và tên của nó dùng lại được (vai trò Kế toán của mô hình cũ).
+	execAll(t, e.s, e.tenant, "UPDATE identity.roles SET status = 'archived' WHERE key = 'vendor'")
+	_, err = e.updateRole(a, r.ID, r.Version+1, r.Name, "catalog.read")
+	wantErr(t, "nhóm đã lưu trữ", err, identity.ErrRoleArchived)
+	c := e.roleByKey("cashier")
+	if _, err := e.updateRole(a, c.ID, c.Version, r.Name, permStrings(c.Permissions)...); err != nil {
+		t.Fatalf("dùng tên của nhóm đã lưu trữ: %v", err)
 	}
 }
 
-// Vai trò đã lưu trữ không cho quyền: người bị khóa còn giữ nó, được mở lại thì không lấy lại quyền.
-func TestCustomRole_ArchivedGivesNothing(t *testing.T) {
+// Nhóm đã lưu trữ không cho quyền.
+func TestRole_ArchivedGivesNothing(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
-	a := e.actor(emailA)
-	r, err := e.createRole(a, "Nhật ký", "audit.read")
-	if err != nil {
-		t.Fatal(err)
+	if !identity.Can(e.actor(emailK), "inventory.read", nil) {
+		t.Fatal("K phải có inventory.read trước khi lưu trữ")
 	}
-	x := e.user(e.tenant, "x@elimaz.test", r.Key, identity.ScopeAll, "")
-	if !identity.Can(e.actor("x@elimaz.test"), "audit.read", nil) {
-		t.Fatal("X phải có audit.read trước khi lưu trữ")
-	}
-	e.s.SetStatus(t, e.tenant, x, "locked")
-	if err := e.archiveRole(a, r.ID, r.Version); err != nil {
-		t.Fatal(err)
-	}
-	e.s.SetStatus(t, e.tenant, x, "active")
-	if identity.Can(e.actor("x@elimaz.test"), "audit.read", nil) {
-		t.Fatal("vai trò đã lưu trữ vẫn cho quyền")
+	execAll(t, e.s, e.tenant, "UPDATE identity.roles SET status = 'archived' WHERE key = 'stock_staff'")
+	if u := e.actor(emailK); len(u.Grants) != 0 {
+		t.Fatalf("nhóm đã lưu trữ vẫn cho quyền: %v", u.Grants)
 	}
 }
 
-// Song song (50 lượt): lưu trữ vai trò R và gán R cho K cùng lúc → hoặc lưu trữ thành công và gán nhận
-// ErrRoleArchived, hoặc gán thành công và lưu trữ nhận ErrRoleInUse; không deadlock.
-func TestCustomRole_ArchiveVsAssignConcurrent(t *testing.T) {
+// Song song (50 lượt): hai người đặt cùng một tên cho hai nhóm → đúng một lần thành công, lần kia ErrRoleNameTaken.
+func TestUpdateRole_NameTakenConcurrent(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
-	a, b := e.actor(emailA), e.actor(emailB)
-	k := e.ids[emailK]
-	before := e.deadlocks()
-	for round := range 50 {
-		r, err := e.createRole(a, "R"+uuid.NewString()[:8], "catalog.read")
-		if err != nil {
-			t.Fatal(err)
-		}
-		v := e.staff(k).Version
-		var wg sync.WaitGroup
-		start := make(chan struct{})
-		var errArchive, errAssign error
-		wg.Go(func() { <-start; errArchive = e.archiveRole(a, r.ID, r.Version) })
-		wg.Go(func() {
-			<-start
-			errAssign = e.app(func(tx pgx.Tx) error {
-				_, err := identity.ReplaceGrants(context.Background(), tx, b, k, v,
-					[]identity.GrantInput{g("warehouse", identity.ScopeWarehouse, "w1"), g(r.Key, identity.ScopeWarehouse, "w1")})
-				return err //nolint:wrapcheck // test
-			})
-		})
-		close(start)
-		wg.Wait()
-		switch {
-		case errArchive == nil && errors.Is(errAssign, identity.ErrRoleArchived):
-		case errAssign == nil && errors.Is(errArchive, identity.ErrRoleInUse):
-			// Gỡ để lượt sau bắt đầu sạch.
-			if err := e.replace(a, k, g("warehouse", identity.ScopeWarehouse, "w1")); err != nil {
-				t.Fatal(err)
-			}
-		default:
-			t.Fatalf("lượt %d: lưu trữ %v, gán %v", round, errArchive, errAssign)
-		}
-	}
-	if after := e.deadlocks(); after != before {
-		t.Fatalf("deadlock tăng: %d → %d", before, after)
-	}
-}
-
-// Hai lần tạo cùng tên cùng lúc (50 lượt): đúng một lần thành công, lần kia ErrRoleNameTaken.
-func TestCustomRole_NameTakenConcurrent(t *testing.T) {
-	t.Parallel()
-	e := newStaffEnv(t)
-	a, b := e.actor(emailA), e.actor(emailB)
+	actors := []identity.AuthUser{e.actor(emailA), e.actor(emailB)}
 	for round := range 50 {
 		name := "Tên " + uuid.NewString()[:8]
+		roles := []identity.RoleRow{e.roleByKey("vendor"), e.roleByKey("cashier")}
 		errs := make([]error, 2)
 		var wg sync.WaitGroup
 		start := make(chan struct{})
-		for i, actor := range []identity.AuthUser{a, b} {
-			wg.Go(func() { <-start; _, errs[i] = e.createRole(actor, name, "catalog.read") })
+		for i, actor := range actors {
+			wg.Go(func() {
+				<-start
+				_, errs[i] = e.updateRole(actor, roles[i].ID, roles[i].Version, name, permStrings(roles[i].Permissions)...)
+			})
 		}
 		close(start)
 		wg.Wait()
@@ -357,22 +212,9 @@ func TestCustomRole_NameTakenConcurrent(t *testing.T) {
 			}
 		}
 		if ok != 1 {
-			t.Fatalf("lượt %d: %d lần tạo thành công (%v)", round, ok, errs)
+			t.Fatalf("lượt %d: %d lần đặt thành công (%v)", round, ok, errs)
 		}
 	}
-}
-
-func (e *staffEnv) deadlocks() int64 {
-	e.t.Helper()
-	var n int64
-	ctx := e.t.Context()
-	if _, err := e.s.Owner.Pool.Exec(ctx, "SELECT pg_stat_clear_snapshot()"); err != nil {
-		e.t.Fatal(err)
-	}
-	if err := e.s.Owner.Pool.QueryRow(ctx, "SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()").Scan(&n); err != nil {
-		e.t.Fatal(err)
-	}
-	return n
 }
 
 // Mọi quyền có đúng một dòng với nhãn tiếng Việt, nhóm và loại phạm vi; dòng xếp liền theo nhóm.

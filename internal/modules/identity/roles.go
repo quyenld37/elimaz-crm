@@ -155,15 +155,6 @@ func ListRoles(ctx context.Context, tx pgx.Tx) ([]RoleRow, error) {
 	return out, nil
 }
 
-// roleIndex: vai trò theo khóa (để kiểm grant).
-func roleIndex(roles []RoleRow) map[string]RoleRow {
-	m := make(map[string]RoleRow, len(roles))
-	for _, r := range roles {
-		m[r.Key] = r
-	}
-	return m
-}
-
 // Lỗi của nhóm quyền (Task M1-56, ADR-50). Dùng cùng ErrGrantExceedsActor, ErrVersionConflict, ErrInvalidInput,
 // ErrLocked của quản lý nhân viên. Lớp HTTP đổi sang mã ở internal/httpapi/errors.go.
 var (
@@ -317,13 +308,18 @@ func lockRole(ctx context.Context, tx pgx.Tx, q *store.Queries, roleID uuid.UUID
 
 // getRole đọc một vai trò (kèm quyền, số người giữ) theo mã; không có → ErrRoleNotFound.
 func getRole(ctx context.Context, tx pgx.Tx, roleID uuid.UUID) (RoleRow, error) {
+	return findRole(ctx, tx, ErrRoleNotFound, func(r RoleRow) bool { return r.ID == roleID })
+}
+
+// findRole đọc vai trò đầu tiên thỏa match; không có → missing.
+func findRole(ctx context.Context, tx pgx.Tx, missing error, match func(RoleRow) bool) (RoleRow, error) {
 	roles, err := ListRoles(ctx, tx)
 	if err != nil {
 		return RoleRow{}, err
 	}
-	i := slices.IndexFunc(roles, func(r RoleRow) bool { return r.ID == roleID })
+	i := slices.IndexFunc(roles, match)
 	if i < 0 {
-		return RoleRow{}, ErrRoleNotFound
+		return RoleRow{}, missing
 	}
 	return roles[i], nil
 }

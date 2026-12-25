@@ -122,15 +122,7 @@ func assignableRole(ctx context.Context, tx pgx.Tx, key string) (RoleRow, error)
 	if key == RoleKeyOwner {
 		return RoleRow{}, ErrOwnerRoleLocked
 	}
-	roles, err := ListRoles(ctx, tx)
-	if err != nil {
-		return RoleRow{}, err
-	}
-	i := slices.IndexFunc(roles, func(r RoleRow) bool { return r.Key == key })
-	if i < 0 {
-		return RoleRow{}, ErrInvalidInput
-	}
-	return roles[i], nil
+	return findRole(ctx, tx, ErrInvalidInput, func(r RoleRow) bool { return r.Key == key })
 }
 
 // staffTx là trạng thái của một thao tác lên nhân viên sau khi đã khóa dòng users: người thao tác theo yêu cầu (actor) và

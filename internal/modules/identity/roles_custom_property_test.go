@@ -1,32 +1,24 @@
 package identity_test
 
 import (
-	"errors"
+	"maps"
 	"slices"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"pgregory.net/rapid"
 
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
-// Quy luật (rapid, 200 lượt; Task M1-56 nối bộ của Task M1-26): xen kẽ ngẫu nhiên gán, gỡ, khóa, mở, tạo vai trò,
-// sửa vai trò, lưu trữ vai trò → (1) luôn còn ít nhất một Chủ hoạt động; (2) mỗi lần thành công, mọi quyền của mọi
-// grant được thêm hay gỡ nằm trong quyền của người gán lúc gán, và mọi quyền được thêm vào hay gỡ khỏi vai trò nằm
-// trong quyền phạm vi all của người sửa lúc sửa; (3) vai trò owner luôn đủ mọi quyền.
+// Quy luật (rapid, 200 lượt): xen kẽ ngẫu nhiên xếp nhóm, khóa, mở, sửa quyền của nhóm → (1) luôn còn ít nhất một Chủ
+// hoạt động; (2) mọi quyền được thêm vào hay gỡ khỏi nhóm nằm trong quyền phạm vi all của người sửa lúc sửa; (3) nhóm
+// owner luôn đủ mọi quyền.
 func TestRoleInvariantsProperty(t *testing.T) {
 	t.Parallel()
 	e := newPropEnv(t)
 	rapid.Check(t, func(rt *rapid.T) {
 		run := newPropRun(e, rt)
-		// "hr" được thêm quyền quản lý vai trò để có người sửa vai trò không phải Chủ.
-		e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), `INSERT INTO identity.role_permissions (tenant_id, role_id, permission)
-				SELECT tenant_id, id, 'identity.roles.manage' FROM identity.roles WHERE key = 'hr'`)
-			return err //nolint:wrapcheck // test
-		})
 		run.refreshRoles()
 		for range rapid.IntRange(1, 12).Draw(rt, "steps") {
 			run.roleStep(rt)
@@ -36,13 +28,11 @@ func TestRoleInvariantsProperty(t *testing.T) {
 
 func (r *propRun) refreshRoles() {
 	e := r.e
-	r.rolePerms = map[string][]identity.Permission{}
-	r.roleIDs = map[string]identity.RoleRow{}
+	r.roles = map[string]identity.RoleRow{}
 	e.s.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		rows, err := identity.ListRoles(e.t.Context(), tx)
 		for _, row := range rows {
-			r.rolePerms[row.Key] = row.Permissions
-			r.roleIDs[row.Key] = row
+			r.roles[row.Key] = row
 		}
 		return err //nolint:wrapcheck // test
 	})
@@ -56,53 +46,30 @@ func genPerms() *rapid.Generator[[]identity.Permission] {
 	return rapid.SliceOfNDistinct(rapid.SampledFrom(keys), 0, 6, func(p identity.Permission) identity.Permission { return p })
 }
 
-// roleStep: thao tác của Task M1-26 (step) hoặc tạo, sửa, lưu trữ vai trò của một người ngẫu nhiên, rồi kiểm quy luật.
+// roleStep: thao tác lên nhân viên (step) hoặc sửa quyền một nhóm của một người ngẫu nhiên, rồi kiểm quy luật.
 func (r *propRun) roleStep(rt *rapid.T) {
-	op := rapid.IntRange(0, 3).Draw(rt, "roleOp")
-	if op == 0 {
-		r.refreshRoles()
+	if rapid.Bool().Draw(rt, "staffOp") {
 		r.step(rt)
-		r.refreshRoles()
-		r.checkOwnerFull(rt)
 		return
 	}
 	e := r.e
-	ai := rapid.IntRange(0, len(r.ids)-1).Draw(rt, "actor")
-	actor, err := identity.LoadUser(e.t.Context(), e.s.App, r.emails[ai])
-	if errors.Is(err, identity.ErrLocked) {
+	actor, ok := r.load(rt, rapid.IntRange(0, len(r.ids)-1).Draw(rt, "actor"))
+	if !ok {
 		return
 	}
-	if err != nil {
-		rt.Fatalf("nạp người thao tác: %v", err)
-	}
-	keys := make([]string, 0, len(r.roleIDs))
-	for k := range r.roleIDs {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	target := r.roleIDs[rapid.SampledFrom(keys).Draw(rt, "role")]
+	keys := slices.Sorted(maps.Keys(r.roles))
+	target := r.roles[rapid.SampledFrom(keys).Draw(rt, "role")]
 	want := genPerms().Draw(rt, "perms")
-	switch op {
-	case 1:
-		_, err = e.createRole(actor, "R "+uuid.NewString()[:8], permStrings(want)...)
-		if err == nil {
-			r.checkRoleAuthority(rt, actor, nil, want)
-		}
-	case 2:
-		_, err = e.updateRole(actor, target.ID, target.Version, target.Name, permStrings(want)...)
-		if err == nil {
-			r.checkRoleAuthority(rt, actor, target.Permissions, want)
-		}
-	default:
-		err = e.archiveRole(actor, target.ID, target.Version)
+	_, err := e.updateRole(actor, target.ID, target.Version, target.Name, permStrings(want)...)
+	if err == nil {
+		checkRoleAuthority(rt, actor, target.Permissions, want)
 	}
-	if err != nil && !isRoleRefusal(err) {
+	if err != nil && !isRefusal(err) {
 		rt.Fatalf("lỗi lạ: %v", err)
 	}
 	r.refreshRoles()
-	r.checkOwnerFull(rt)
-	if c := e.activeOwners(e.tenant); c < 1 {
-		rt.Fatalf("không còn Chủ hoạt động")
+	if got := r.roles["owner"].Permissions; len(got) != len(identity.Permissions) {
+		rt.Fatalf("owner có %d quyền, mong %d", len(got), len(identity.Permissions))
 	}
 }
 
@@ -115,7 +82,7 @@ func permStrings(ps []identity.Permission) []string {
 }
 
 // checkRoleAuthority: mọi quyền được thêm vào hay gỡ khỏi vai trò nằm trong quyền phạm vi all của actor.
-func (r *propRun) checkRoleAuthority(rt *rapid.T, actor identity.AuthUser, before, after []identity.Permission) {
+func checkRoleAuthority(rt *rapid.T, actor identity.AuthUser, before, after []identity.Permission) {
 	all := identity.Scope{Type: identity.ScopeAll}
 	if !identity.Can(actor, "identity.roles.manage", nil) {
 		rt.Fatalf("%s sửa vai trò mà không có identity.roles.manage", actor.Email)
@@ -128,22 +95,4 @@ func (r *propRun) checkRoleAuthority(rt *rapid.T, actor identity.AuthUser, befor
 			rt.Fatalf("%s thêm/gỡ %s mà không có quyền đó ở toàn shop", actor.Email, p)
 		}
 	}
-}
-
-func (r *propRun) checkOwnerFull(rt *rapid.T) {
-	if got := r.rolePerms["owner"]; len(got) != len(identity.Permissions) {
-		rt.Fatalf("owner có %d quyền, mong %d", len(got), len(identity.Permissions))
-	}
-}
-
-func isRoleRefusal(err error) bool {
-	for _, want := range []error{
-		identity.ErrGrantExceedsActor, identity.ErrOwnerRoleLocked, identity.ErrRoleInUse, identity.ErrRoleArchived,
-		identity.ErrVersionConflict, identity.ErrLocked,
-	} {
-		if errors.Is(err, want) {
-			return true
-		}
-	}
-	return false
 }

@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -18,9 +19,9 @@ func newPropEnv(t *testing.T) *staffEnv {
 	return &staffEnv{t: t, s: testkit.OpenStaff(t), ids: map[string]uuid.UUID{}}
 }
 
-// Quy luật (rapid, 200 lượt, PQ07): chuỗi ngẫu nhiên các lần gán, gỡ, khóa, mở của 2–5 nhân viên →
-// (1) luôn còn ít nhất một Chủ hoạt động; (2) mỗi lần thay grant thành công, mọi quyền của mọi grant được thêm hay
-// gỡ đều nằm trong quyền của người gán lúc gán; (3) không ai sửa được chính mình.
+// Quy luật (rapid, 200 lượt, PQ07, ADR-50): chuỗi ngẫu nhiên các lần xếp nhóm, khóa, mở của 2–5 nhân viên →
+// (1) luôn còn ít nhất một Chủ hoạt động, không ai vào hay ra khỏi nhóm Chủ; (2) mỗi lần xếp nhóm thành công, người thao
+// tác có mọi quyền và mọi kho của người bị đổi cả trước lẫn sau; (3) không ai sửa được chính mình.
 func TestStaffInvariantsProperty(t *testing.T) {
 	t.Parallel()
 	e := newPropEnv(t)
@@ -32,22 +33,20 @@ func TestStaffInvariantsProperty(t *testing.T) {
 	})
 }
 
-// propRun là một lượt rapid: tenant mới, nhân viên 0 là Chủ, người khác có một vai trò ngẫu nhiên.
+// propRun là một lượt rapid: tenant mới, nhân viên 0 là Chủ, người khác ở một nhóm ngẫu nhiên.
 type propRun struct {
-	e         *staffEnv
-	emails    []string
-	ids       []uuid.UUID
-	rolePerms map[string][]identity.Permission
-	roleIDs   map[string]identity.RoleRow // vai trò theo khóa (bộ của Task M1-56)
+	e      *staffEnv
+	emails []string
+	ids    []uuid.UUID
+	roles  map[string]identity.RoleRow
 }
 
-func genGrant() *rapid.Generator[identity.GrantInput] {
-	return rapid.Custom(func(rt *rapid.T) identity.GrantInput {
-		key := rapid.SampledFrom([]string{"owner", "manager", "sale", "warehouse", "accountant", "hr"}).Draw(rt, "role")
-		scope := rapid.SampledFrom([]identity.Scope{
-			{Type: identity.ScopeAll}, {Type: identity.ScopeWarehouse, ID: "w1"}, {Type: identity.ScopeWarehouse, ID: "w2"},
-		}).Draw(rt, "scope")
-		return identity.GrantInput{RoleKey: key, Scope: scope}
+func genAccess() *rapid.Generator[identity.AccessInput] {
+	return rapid.Custom(func(rt *rapid.T) identity.AccessInput {
+		return identity.AccessInput{
+			RoleKey:      rapid.SampledFrom([]string{"owner", "director", "controller", "sales", "stock_staff", "vendor", "hr"}).Draw(rt, "role"),
+			WarehouseIDs: rapid.SampledFrom([][]uuid.UUID{nil, {kho(1)}, {kho(2)}, {kho(1), kho(2)}}).Draw(rt, "warehouses"),
+		}
 	})
 }
 
@@ -55,55 +54,64 @@ func newPropRun(e *staffEnv, rt *rapid.T) *propRun {
 	t, s := e.t, e.s
 	e.tenant = s.Tenant(t, "P")
 	e.seedTenant(e.tenant)
-	// Vai trò "hr": được quản lý nhân viên nhưng ít quyền khác, để có người thao tác không phải Chủ.
+	// Nhóm "hr": được quản lý nhân viên, nhóm quyền nhưng ít quyền khác, để có người thao tác không phải Chủ.
 	s.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(t.Context(), `WITH r AS (INSERT INTO identity.roles (tenant_id, key, name) VALUES ($1, 'hr', 'HR') RETURNING id)
 			INSERT INTO identity.role_permissions (tenant_id, role_id, permission)
-			SELECT $1, r.id, p FROM r, unnest(ARRAY['identity.users.manage', 'catalog.read', 'realtime.subscribe']) AS p`, e.tenant)
+			SELECT $1, r.id, p FROM r, unnest(ARRAY['identity.users.manage', 'identity.roles.manage', 'catalog.read', 'inventory.read',
+				'conversation.read', 'conversation.reply', 'files.upload', 'realtime.subscribe']) AS p`, e.tenant)
 		return err //nolint:wrapcheck // test
 	})
-	run := &propRun{e: e, rolePerms: map[string][]identity.Permission{}}
+	run := &propRun{e: e}
 	for i := range rapid.IntRange(2, 5).Draw(rt, "people") {
-		gr := identity.GrantInput{RoleKey: "owner", Scope: identity.Scope{Type: identity.ScopeAll}}
+		in := identity.AccessInput{RoleKey: "owner"}
 		if i > 0 {
-			gr = genGrant().Draw(rt, "initial")
+			in = genAccess().Draw(rt, "initial")
+		}
+		if in.RoleKey == "owner" {
+			in.WarehouseIDs = nil
 		}
 		email := uuid.NewString() + "@elimaz.test"
 		run.emails = append(run.emails, email)
-		run.ids = append(run.ids, e.user(e.tenant, email, gr.RoleKey, gr.Scope.Type, gr.Scope.ID))
+		run.ids = append(run.ids, e.user(e.tenant, email, in.RoleKey, in.WarehouseIDs...))
 	}
-	s.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		rows, err := identity.ListRoles(t.Context(), tx)
-		for _, r := range rows {
-			run.rolePerms[r.Key] = r.Permissions
-		}
-		return err //nolint:wrapcheck // test
-	})
 	return run
 }
 
-// step: một thao tác ngẫu nhiên (thay grant, khóa, mở) của một người lên một người, rồi kiểm ba quy luật.
+// load nạp nhân viên thứ i; ok = false khi đang bị khóa (lớp HTTP chặn trước khi tới module).
+func (r *propRun) load(rt *rapid.T, i int) (identity.AuthUser, bool) {
+	u, err := identity.LoadUser(r.e.t.Context(), r.e.s.App, r.emails[i])
+	if errors.Is(err, identity.ErrLocked) {
+		return u, false
+	}
+	if err != nil {
+		rt.Fatalf("nạp nhân viên: %v", err)
+	}
+	return u, true
+}
+
+// step: một thao tác ngẫu nhiên (xếp nhóm, khóa, mở) của một người lên một người, rồi kiểm ba quy luật.
 func (r *propRun) step(rt *rapid.T) {
 	e := r.e
 	ai := rapid.IntRange(0, len(r.ids)-1).Draw(rt, "actor")
 	ti := rapid.IntRange(0, len(r.ids)-1).Draw(rt, "target")
-	actor, err := identity.LoadUser(e.t.Context(), e.s.App, r.emails[ai])
-	if errors.Is(err, identity.ErrLocked) {
-		return // lớp HTTP chặn người bị khóa trước khi tới module
+	actor, ok := r.load(rt, ai)
+	if !ok {
+		return
 	}
-	if err != nil {
-		rt.Fatalf("nạp người thao tác: %v", err)
-	}
-	before := e.staff(r.ids[ti])
+	row := e.staff(r.ids[ti])
+	before, wasActive := r.load(rt, ti)
+	var err error
 	switch rapid.IntRange(0, 2).Draw(rt, "op") {
 	case 0:
-		grants := rapid.SliceOfN(genGrant(), 0, 3).Draw(rt, "grants")
-		err = e.app(func(tx pgx.Tx) error {
-			_, err := identity.ReplaceGrants(e.t.Context(), tx, actor, r.ids[ti], before.Version, grants)
-			return err //nolint:wrapcheck // test
-		})
-		if err == nil {
-			r.checkAuthority(rt, actor, before.Grants, e.staff(r.ids[ti]).Grants)
+		in := genAccess().Draw(rt, "access")
+		err = e.setAccessAt(actor, r.ids[ti], row.Version, in)
+		if err == nil && (in.RoleKey == "owner" || row.IsOwner) {
+			rt.Fatalf("nhóm Chủ bị đổi: %+v → %s", row, in.RoleKey)
+		}
+		if after, active := r.load(rt, ti); err == nil && active && wasActive {
+			checkAuthority(rt, actor, before)
+			checkAuthority(rt, actor, after)
 		}
 	case 1:
 		err = e.lock(actor, r.ids[ti], true)
@@ -121,20 +129,25 @@ func (r *propRun) step(rt *rapid.T) {
 	}
 }
 
-// checkAuthority: mọi quyền của mọi grant được thêm hay gỡ nằm trong quyền của actor lúc gán.
-func (r *propRun) checkAuthority(rt *rapid.T, actor identity.AuthUser, before, after []identity.GrantInput) {
-	for _, gr := range identity.SymmetricDiff(before, after) {
-		for _, p := range r.rolePerms[gr.RoleKey] {
-			if !identity.Can(actor, p, &gr.Scope) {
-				rt.Fatalf("%s gán/gỡ %v mà thiếu %s", actor.Email, gr, p)
-			}
+// checkAuthority: actor có mọi quyền của target ở đúng phạm vi, và mọi kho của target.
+func checkAuthority(rt *rapid.T, actor, target identity.AuthUser) {
+	for _, g := range target.Grants {
+		if !identity.Can(actor, g.Permission, &g.Scope) {
+			rt.Fatalf("%s đổi người có %v mà thiếu quyền đó", actor.Email, g)
 		}
+	}
+	if len(target.Grants) == 0 || actor.WarehouseIDs == nil {
+		return
+	}
+	if target.WarehouseIDs == nil || slices.ContainsFunc(target.WarehouseIDs, func(id uuid.UUID) bool { return !actor.InWarehouse(id) }) {
+		rt.Fatalf("%s (kho %v) đổi người ở kho %v", actor.Email, actor.WarehouseIDs, target.WarehouseIDs)
 	}
 }
 
 func isRefusal(err error) bool {
 	for _, want := range []error{
 		identity.ErrSelfModify, identity.ErrGrantExceedsActor, identity.ErrLastOwner, identity.ErrLocked, identity.ErrRoleArchived,
+		identity.ErrOwnerRoleLocked,
 	} {
 		if errors.Is(err, want) {
 			return true
