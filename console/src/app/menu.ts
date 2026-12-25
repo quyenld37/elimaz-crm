@@ -101,6 +101,19 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
       ],
     },
   ],
+  customers: [
+    {
+      items: [
+        "Thẻ khách hàng",
+        "Chăm sóc khách hàng",
+        "Cấp độ khách hàng",
+        "Nhóm khách hàng",
+        "Hình thức chăm sóc",
+        "Lý do chăm sóc",
+        "Góp ý từ website",
+      ],
+    },
+  ],
   cod: [{ items: ["Đối soát", "Lệch đối soát", "Chưa chuyển tiền", "Tiền phải hoàn khách"] }],
   website: [
     {

@@ -4,7 +4,5 @@ import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
-  expect(routeRows(screens)).toEqual([
-    ["/khach/gop-y", "Góp ý", "Khách hàng", "customer.feedback.read", false, [], 20],
-  ]);
+  expect(routeRows(screens)).toEqual([["/khach/gop-y", "Góp ý", "Khách hàng", "customer.feedback.read", true, [], 20]]);
 });
