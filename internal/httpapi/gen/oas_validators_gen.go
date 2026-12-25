@@ -25116,6 +25116,19 @@ func (s ReportRunStatus) Validate() error {
 	}
 }
 
+func (s ReportStockLevel) Validate() error {
+	switch s {
+	case "all":
+		return nil
+	case "on_hand":
+		return nil
+	case "available":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *RequestAddressChangeRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer

@@ -19,7 +19,7 @@ import (
 // Báo cáo tồn và xuất nhập tồn (BC03, Task 234 = M6-11). Tồn hôm nay đọc số dư hiện tại (inventory.stock_available_v);
 // tồn một ngày đã qua đọc bản chụp của Task 233 (reporting.stock_daily_snapshots), không tính lại từ sổ. Xuất nhập tồn
 // đọc ngăn on_hand của sổ (inventory.stock_ledger_v) theo kỳ. Cả hai ẩn dòng mọi số bằng 0, lọc kho theo phạm vi
-// report.inventory.read, trang keyset (SKU theo thứ tự byte, biến thể, kho). Câu SQL ở stock_dynsql.go,
+// report.inventory.read, trang keyset (SKU theo thứ tự byte, biến thể, kho); báo cáo tồn có thêm ba mức lọc dòng (StockLevel). Câu SQL ở stock_dynsql.go,
 // movements_dynsql.go.
 
 // Nguồn số của báo cáo tồn (enum InventoryStock.source của hợp đồng).
@@ -78,13 +78,39 @@ type StockPage struct {
 	Limit int `json:"limit,omitempty"`
 }
 
+// StockLevel là mức tồn để lọc dòng, đúng ba mức của Nhanh (docs/plan/bao-cao.md việc 5).
+type StockLevel string
+
+// Các mức tồn (enum ReportStockLevel của hợp đồng). Rỗng (không gửi) giữ luật cũ: ẩn dòng mọi ngăn bằng 0.
+const (
+	StockAll       StockLevel = "all"       // mọi dòng
+	StockOnHand    StockLevel = "on_hand"   // Tồn khác 0
+	StockAvailable StockLevel = "available" // Có thể bán khác 0
+)
+
+// rowCond là điều kiện chọn dòng của mức tồn trên nguồn x; available là biểu thức Có thể bán của nguồn đó.
+func (l StockLevel) rowCond(available string) string {
+	switch l {
+	case StockAll:
+		return "true"
+	case StockOnHand:
+		return "x.on_hand <> 0"
+	case StockAvailable:
+		return "(" + available + ") <> 0"
+	default:
+		return stockNonZero
+	}
+}
+
 // maxStockSearch là độ dài tối đa (ký tự) của chữ tìm, như ô tìm sản phẩm.
 const maxStockSearch = 100
 
-// StockMatch là chữ tìm của báo cáo tồn và tổng tồn (xuất nhập tồn không có).
+// StockMatch là chữ tìm và mức tồn của báo cáo tồn và tổng tồn (xuất nhập tồn không có).
 type StockMatch struct {
 	// Search: tên không dấu (các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi); rỗng là không tìm.
 	Search string `json:"search,omitempty"`
+	// Level: mức tồn; rỗng là ẩn dòng mọi ngăn bằng 0.
+	Level StockLevel `json:"stockLevel,omitempty"`
 }
 
 // apply kiểm m và ghi vào a.
@@ -96,6 +122,12 @@ func (m StockMatch) apply(a *stockPage) error {
 	if a.search != "" && textnorm.Fold(a.search) == "" {
 		return fmt.Errorf("chữ tìm không có ký tự nào: %w", ErrBadParams)
 	}
+	switch m.Level {
+	case "", StockAll, StockOnHand, StockAvailable:
+		a.level = m.Level
+	default:
+		return fmt.Errorf("mức tồn %q: %w", m.Level, ErrBadParams)
+	}
 	return nil
 }
 
@@ -106,6 +138,7 @@ type stockPage struct {
 	cursor    *StockCursor
 	limit     int
 	search    string // đã bỏ khoảng trắng đầu cuối
+	level     StockLevel
 }
 
 func (p StockPage) resolve() (stockPage, error) {
@@ -137,7 +170,7 @@ func (a stockPage) checkWarehouse(s DataScope) error {
 	return fmt.Errorf("kho %s: %w", *a.warehouse, ErrWarehouseForbidden)
 }
 
-// StockParams là tham số của báo cáo tồn: ngày (rỗng là hôm nay) cùng kho, tiền tố SKU, chữ tìm, trang.
+// StockParams là tham số của báo cáo tồn: ngày (rỗng là hôm nay) cùng kho, tiền tố SKU, chữ tìm, mức tồn, trang.
 type StockParams struct {
 	// Date là ngày giờ Việt Nam (YYYY-MM-DD); rỗng là hôm nay.
 	Date string `json:"date,omitempty"`
@@ -174,7 +207,7 @@ func (p *StockParams) resolve(now time.Time) (string, stockPage, error) {
 }
 
 // StockRow là một dòng của báo cáo tồn: một biến thể ở một kho; Available = OnHand − Damaged − Held − InTransit.
-// SaleValue, CostValue = Available × giá bán, × Giá vốn (đồng, có thể âm). Bản chụp ngày cũ không có cả hai (không biết
+// SaleValue, CostValue = Available × giá bán, × Giá vốn (đồng); Available ≤ 0 thì nil, như Nhanh. Bản chụp ngày cũ không có cả hai (không biết
 // giá ngày đó). CostValue còn nil khi biến thể chưa có Giá vốn hay người xem thiếu catalog.cost.read.
 type StockRow struct {
 	VariantID, ProductID             uuid.UUID

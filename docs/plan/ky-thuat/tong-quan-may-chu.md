@@ -98,8 +98,8 @@ type StockTotalsFilter struct { WarehouseIDs []uuid.UUID; Q string; ProductID *u
 ```
 
 - API `getInventoryStockTotals`: `GET /api/v1/reports/inventory/stock/totals`, quyền `report.inventory.read`. Thiếu `catalog.cost.read` thì không có khóa `costValue`, `missingCost`.
-- Giá trị = **Có thể bán** × giá, đúng cách báo cáo Tồn kho của Nhanh ghi. Khối Tổng quan của Nhanh nhân với Tồn hay Có thể bán thì chưa đối: đối lúc nối API, lệch thì báo chủ shop trước khi đổi.
-- Biến thể chưa có giá vốn: không cộng, đếm vào `missingCost`. Có thể bán âm: cộng số âm.
+- Giá trị = **Có thể bán** × giá, đúng cách báo cáo Tồn kho của Nhanh ghi. Khối Tổng quan của Nhanh nhân với Tồn hay Có thể bán thì chưa đối: đối lúc nối API, lệch thì báo chủ shop trước khi đổi. Số đo 25/12 trên Nhanh: báo cáo "Tồn có thể bán" thành tiền 7.507.419.000, "Tổng tồn" thành tiền 8.558.117.000; khối Tồn kho ở Tổng quan theo giá bán 8.126.383.000, tức Tổng quan của Nhanh dùng cách khác báo cáo, cách nào thì chưa rõ, đối lúc nối API.
+- Biến thể chưa có giá vốn: không cộng, đếm vào `missingCost`. Có thể bán ≤ 0: không tính thành tiền, không đếm thiếu giá vốn (đổi 25/12 ở PR BC-5: chủ shop chọn theo Nhanh, trang Nhanh ghi "Nếu số có thể bán <= 0 thì không tính giá trị thành tiền").
 
 - [ ] **Bước 1: test thất bại.** `TestStockTotals_Values` (hai kho, một mã âm, một mã thiếu giá vốn; số viết tay). `TestStockTotals_Scope`. `TestStockTotals_Empty` → 0. `TestStockTotals_NoCostPermission`: phản hồi không chứa chuỗi `costValue`. `TestStockTotals_EqualsRows` (`rapid`): bằng tổng mọi dòng của `getInventoryStock`.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.

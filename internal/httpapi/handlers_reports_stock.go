@@ -22,7 +22,7 @@ import (
 func (h *handler) GetInventoryStock(ctx context.Context, params gen.GetInventoryStockParams) (gen.GetInventoryStockRes, error) {
 	p := &reporting.StockParams{
 		StockPage:  stockPage(params.WarehouseId, params.Q, params.Cursor, params.Limit),
-		StockMatch: reporting.StockMatch{Search: params.Search.Or("")},
+		StockMatch: stockMatch(params.Search, params.StockLevel),
 	}
 	if d, ok := params.Date.Get(); ok {
 		p.Date = reportDay(d)
@@ -91,7 +91,7 @@ func (h *handler) GetInventoryStockTotals(ctx context.Context, params gen.GetInv
 		return nil, errNoAuthUser
 	}
 	f := reporting.StockTotalsFilter{
-		WarehouseIDs: params.WarehouseIds, Q: params.Q.Or(""), StockMatch: reporting.StockMatch{Search: params.Search.Or("")},
+		WarehouseIDs: params.WarehouseIds, Q: params.Q.Or(""), StockMatch: stockMatch(params.Search, params.StockLevel),
 	}
 	if id, ok := params.ProductId.Get(); ok {
 		f.ProductID = &id
@@ -164,6 +164,11 @@ func stockPage(wh gen.OptUUID, q, cursor gen.OptString, limit gen.OptInt32) repo
 		*pg.WarehouseID = id
 	}
 	return pg
+}
+
+// stockMatch đọc chữ tìm và mức tồn chung của hai GET tồn.
+func stockMatch(search gen.OptString, level gen.OptReportStockLevel) reporting.StockMatch {
+	return reporting.StockMatch{Search: search.Or(""), Level: reporting.StockLevel(level.Or(""))}
 }
 
 // hideStockCost bỏ costValue khỏi kết quả đã lưu của lần chạy nền báo cáo tồn: kết quả theo quyền của người tạo, người

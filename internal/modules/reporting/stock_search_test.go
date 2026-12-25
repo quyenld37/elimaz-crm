@@ -96,7 +96,7 @@ func TestStock_SearchByName(t *testing.T) {
 	}
 }
 
-// Số viết tay trên valuesSeed: giá trị = Có thể bán × giá, có mã âm; mã chưa có Giá vốn không có CostValue; người thiếu
+// Số viết tay trên valuesSeed: giá trị = Có thể bán × giá, dòng Có thể bán âm không có giá trị; mã chưa có Giá vốn không có CostValue; người thiếu
 // catalog.cost.read không nhận CostValue ở dòng nào; bản chụp ngày cũ không có cả hai giá trị.
 func TestStock_Values(t *testing.T) {
 	t.Parallel()
@@ -109,7 +109,7 @@ func TestStock_Values(t *testing.T) {
 	type value struct{ sale, cost *int64 }
 	want := map[key]value{
 		{"AO-A-S", e.wh}:  {new(int64(800_000)), new(int64(480_000))},
-		{"AO-A-S", e.wh2}: {new(int64(-400_000)), new(int64(-240_000))},
+		{"AO-A-S", e.wh2}: {nil, nil},
 		{"AO-A-M", e.wh}:  {new(int64(750_000)), nil},
 		{"AO-A-M", e.wh2}: {new(int64(150_000)), nil},
 		{"QU-1", e.wh2}:   {new(int64(600_000)), new(int64(200_000))},

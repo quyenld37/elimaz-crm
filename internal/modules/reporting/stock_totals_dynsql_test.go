@@ -87,7 +87,7 @@ func (e stockEnv) valuesSeed(t *testing.T) (missing uuid.UUID) {
 	return missing
 }
 
-// Số viết tay: giá trị = Có thể bán × giá, dòng âm cộng số âm; biến thể thiếu Giá vốn (dù có Giá nhập, dù ở hai kho)
+// Số viết tay: giá trị = Có thể bán × giá, dòng Có thể bán ≤ 0 không cộng; biến thể thiếu Giá vốn (dù có Giá nhập, dù ở hai kho)
 // không vào giá trị vốn và đếm một lần; người không xem giá vốn chỉ mất hai số vốn; lọc tiền tố SKU, sản phẩm, kho.
 func TestStockTotals_Values(t *testing.T) {
 	t.Parallel()
@@ -98,20 +98,20 @@ func TestStockTotals_Values(t *testing.T) {
 	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT product_id FROM catalog.variants WHERE id = $1", missing).Scan(&shirt)
 	})
-	// Bán: 4×200.000 − 2×200.000 + 6×150.000 + 2×300.000 = 1.900.000; vốn: 4×120.000 − 2×120.000 + 2×100.000 = 440.000.
+	// Bán: 4×200.000 + 6×150.000 + 2×300.000 = 2.300.000; vốn: 4×120.000 + 2×100.000 = 680.000 (dòng −2 không tính).
 	for _, c := range []struct {
 		name    string
 		f       reporting.StockTotalsFilter
 		seeCost bool
 		want    totalsNums
 	}{
-		{"cả shop", reporting.StockTotalsFilter{}, true, totalsNums{19, 5, 3, 10, 1_900_000, 440_000, 1, 5, 2}},
-		{"không xem giá vốn", reporting.StockTotalsFilter{}, false, totalsNums{19, 5, 3, 10, 1_900_000, -1, 0, 5, 0}},
-		{"kho W2", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}}, true, totalsNums{4, 3, 0, 1, 350_000, -40_000, 1, 3, 1}},
-		{"tiền tố, chỉ dòng âm", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, Q: " ao-a-s "}, true, totalsNums{1, 3, 0, -2, -400_000, -240_000, 0, 1, 0}},
-		{"sản phẩm áo", reporting.StockTotalsFilter{ProductID: &shirt}, true, totalsNums{17, 5, 3, 8, 1_300_000, 240_000, 1, 4, 2}},
+		{"cả shop", reporting.StockTotalsFilter{}, true, totalsNums{19, 5, 3, 10, 2_300_000, 680_000, 1, 5, 2}},
+		{"không xem giá vốn", reporting.StockTotalsFilter{}, false, totalsNums{19, 5, 3, 10, 2_300_000, -1, 0, 5, 0}},
+		{"kho W2", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}}, true, totalsNums{4, 3, 0, 1, 750_000, 200_000, 1, 3, 1}},
+		{"tiền tố, chỉ dòng âm, không giá trị", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, Q: " ao-a-s "}, true, totalsNums{1, 3, 0, -2, 0, 0, 0, 1, 0}},
+		{"sản phẩm áo", reporting.StockTotalsFilter{ProductID: &shirt}, true, totalsNums{17, 5, 3, 8, 1_700_000, 480_000, 1, 4, 2}},
 		{"chỉ mã thiếu giá vốn", reporting.StockTotalsFilter{Q: "AO-A-M"}, true, totalsNums{6, 0, 0, 6, 900_000, 0, 1, 2, 2}},
-		{"tìm theo tên", reporting.StockTotalsFilter{StockMatch: reporting.StockMatch{Search: "ao a"}}, true, totalsNums{17, 5, 3, 8, 1_300_000, 240_000, 1, 4, 2}},
+		{"tìm theo tên", reporting.StockTotalsFilter{StockMatch: reporting.StockMatch{Search: "ao a"}}, true, totalsNums{17, 5, 3, 8, 1_700_000, 480_000, 1, 4, 2}},
 		{"tìm theo tên, một kho", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, StockMatch: reporting.StockMatch{Search: "quan"}}, true, totalsNums{2, 0, 0, 2, 600_000, 200_000, 0, 1, 0}},
 		{"tìm không ra", reporting.StockTotalsFilter{StockMatch: reporting.StockMatch{Search: "khong co"}}, true, totalsNums{}},
 	} {
@@ -177,8 +177,9 @@ func TestStockTotals_Empty(t *testing.T) {
 	}
 }
 
-// Thuộc tính (rapid): với sổ, giá bán, Giá vốn, phạm vi, bộ lọc (tiền tố, tìm) ngẫu nhiên, tổng tồn bằng tổng
-// mọi dòng (đi hết các trang) của báo cáo tồn hôm nay cùng bộ lọc; giá trị từng dòng bằng Có thể bán × giá tính trong Go.
+// Thuộc tính (rapid): với sổ, giá bán, Giá vốn, phạm vi, bộ lọc (tiền tố, tìm, mức tồn) ngẫu nhiên, tổng tồn bằng tổng
+// mọi dòng (đi hết các trang) của báo cáo tồn hôm nay cùng bộ lọc; giá trị từng dòng bằng Có thể bán × giá
+// tính trong Go, vắng khi Có thể bán ≤ 0.
 func TestStockTotals_EqualsRows(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
@@ -202,6 +203,7 @@ func TestStockTotals_EqualsRows(t *testing.T) {
 		}
 		u := withCost(e.invUser(one...))
 		f := reporting.StockTotalsFilter{Q: rapid.SampledFrom([]string{"", "P-", "p-2", "Q"}).Draw(rt, "q")}
+		f.Level = rapid.SampledFrom([]reporting.StockLevel{"", reporting.StockAll, reporting.StockOnHand, reporting.StockAvailable}).Draw(rt, "level")
 		f.Search = rapid.SampledFrom([]string{"", "p-", "P-1", "khong-co"}).Draw(rt, "search")
 		if n := rapid.IntRange(0, len(scope)).Draw(rt, "warehouses"); n > 0 {
 			f.WarehouseIDs = scope[len(scope)-n:]
@@ -234,6 +236,11 @@ func (e stockEnv) sumRows(t *testing.T, u identity.AuthUser, f reporting.StockTo
 				sum.inTransit += row.InTransit
 				sum.available += row.Available
 				sum.rows++
+				if row.Available <= 0 {
+					checkMoney(t, row.SKU+" giá bán", row.SaleValue, nil)
+					checkMoney(t, row.SKU+" giá vốn", row.CostValue, nil)
+					continue
+				}
 				sale := row.Available * prices[row.VariantID]
 				sum.sale += sale
 				checkMoney(t, row.SKU+" giá bán", row.SaleValue, &sale)

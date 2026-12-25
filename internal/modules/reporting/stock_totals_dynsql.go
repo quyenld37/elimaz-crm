@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// stockTotalsSQL dựng câu tổng tồn hôm nay: cùng nguồn, cùng stockFilter, cùng stockNonZero với stockSQL, cộng mọi dòng.
+// stockTotalsSQL dựng câu tổng tồn hôm nay: cùng nguồn, cùng stockFilter, cùng rowCond với stockSQL, cộng mọi dòng.
 // Chỉ nối Giá vốn (inventory.variant_costs_v) khi seeCost; giá NULL thì sum bỏ qua dòng đó.
 func stockTotalsSQL(s DataScope, a stockPage, f StockTotalsFilter, seeCost bool, b *sqlBuilder) (string, error) {
 	where, err := stockFilter(s, a, b)
@@ -23,8 +23,8 @@ func stockTotalsSQL(s DataScope, a stockPage, f StockTotalsFilter, seeCost bool,
 	cost, join := "NULL::bigint, 0::bigint, 0::bigint", ""
 	if seeCost {
 		cost = `coalesce(sum(` + stockCostValue + `), 0)::bigint,
-	count(DISTINCT x.variant_id) FILTER (WHERE c.avg_cost IS NULL),
-	count(*) FILTER (WHERE c.avg_cost IS NULL)`
+	count(DISTINCT x.variant_id) FILTER (WHERE c.avg_cost IS NULL AND x.available > 0),
+	count(*) FILTER (WHERE c.avg_cost IS NULL AND x.available > 0)`
 		join = stockCostJoin
 	}
 	return `SELECT coalesce(sum(x.on_hand), 0)::bigint, coalesce(sum(x.held), 0)::bigint,
@@ -33,7 +33,7 @@ func stockTotalsSQL(s DataScope, a stockPage, f StockTotalsFilter, seeCost bool,
 FROM inventory.stock_available_v x
 ` + stockVariantJoin + join + `
 WHERE ` + where + `
-	AND ` + stockNonZero, nil
+	AND ` + a.level.rowCond("x.available"), nil
 }
 
 // stockTotalsRow đọc dòng tổng tồn.

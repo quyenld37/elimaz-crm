@@ -21,15 +21,15 @@ const stockVariantCols = "x.variant_id, v.sku, v.product_name, v.color, v.size, 
 // stockVariantJoin nối nguồn x với biến thể cùng người bán (ADR-29).
 const stockVariantJoin = "JOIN catalog.variants_v v ON v.variant_id = x.variant_id AND v.seller_id = x.seller_id"
 
-// stockNonZero ẩn dòng mọi ngăn bằng 0; câu trang (stockSQL) và câu tổng (stockTotalsSQL) dùng chung để tổng luôn bằng
-// tổng các dòng.
+// stockNonZero ẩn dòng mọi ngăn bằng 0 (xuất nhập tồn không dùng). Báo cáo tồn chọn dòng bằng StockLevel.rowCond, câu
+// trang (stockSQL) và câu tổng (stockTotalsSQL) dùng chung để tổng luôn bằng tổng các dòng.
 const stockNonZero = "(x.on_hand <> 0 OR x.held <> 0 OR x.in_transit <> 0 OR x.damaged <> 0)"
 
-// Công thức giá trị tồn của một dòng: Có thể bán × giá bán, × Giá vốn (chỉ số dư hiện tại). stockSQL trả theo dòng,
-// stockTotalsSQL cộng lại.
+// Công thức giá trị tồn của một dòng: Có thể bán × giá bán, × Giá vốn (chỉ số dư hiện tại); Có thể bán ≤ 0 thì NULL
+// (không tính thành tiền, như Nhanh). stockSQL trả theo dòng, stockTotalsSQL cộng lại.
 const (
-	stockSaleValue = "x.available::bigint * v.price"
-	stockCostValue = "x.available::bigint * c.avg_cost"
+	stockSaleValue = "CASE WHEN x.available > 0 THEN x.available::bigint * v.price END"
+	stockCostValue = "CASE WHEN x.available > 0 THEN x.available::bigint * c.avg_cost END"
 	stockCostJoin  = "\nLEFT JOIN inventory.variant_costs_v c ON c.variant_id = x.variant_id"
 )
 
@@ -80,8 +80,8 @@ func stockFilter(s DataScope, a stockPage, b *sqlBuilder) (string, error) {
 }
 
 // stockSQL dựng câu một trang (limit + 1 dòng) của báo cáo tồn: day rỗng → số dư hiện tại (inventory.stock_available_v,
-// cột available của view); có ngày → bản chụp của ngày đó (reporting.stock_daily_snapshots). Dòng mọi ngăn bằng 0 bị
-// ẩn ở cả hai nguồn. Giá trị chỉ có ở số dư hiện tại; Giá vốn chỉ đọc khi s.SeeCost.
+// cột available của view); có ngày → bản chụp của ngày đó (reporting.stock_daily_snapshots). Chọn dòng theo a.level ở cả hai
+// nguồn (bản chụp vốn không lưu dòng mọi ngăn bằng 0). Giá trị chỉ có ở số dư hiện tại; Giá vốn chỉ đọc khi s.SeeCost.
 func stockSQL(s DataScope, a stockPage, day string, b *sqlBuilder) (string, error) {
 	src, avail := "inventory.stock_available_v x", "x.available"
 	var where, join string
@@ -106,7 +106,7 @@ FROM ` + src + `
 ` + stockVariantJoin + `
 JOIN inventory.warehouses_v w ON w.warehouse_id = x.warehouse_id` + join + `
 WHERE ` + where + f + `
-	AND ` + stockNonZero + `
+	AND ` + a.level.rowCond(avail) + `
 ORDER BY ` + stockKeyOrder + `
 LIMIT ` + b.Arg(a.limit+1), nil
 }

@@ -117,6 +117,8 @@ Mọi báo cáo: Xuất dữ liệu, In báo cáo đều khóa. Không mục nà
 
 **Hiện gì,** đúng như Nhanh (xem lại tối 23/12): bộ lọc Kho hàng, Nhà cung cấp (khóa), Sản phẩm, Tồn kho. Bảng, mỗi màu, size một dòng: #, Sản phẩm, Tồn, Tạm giữ, Đang giao hàng, Có thể bán, Giá vốn (= giá vốn × Có thể bán), Giá bán (= giá bán × Có thể bán). Dòng Tổng ở đầu, có nút "Hiển thị tổng tất cả các trang". 100 dòng một trang. Nhanh chỉ có số hiện tại, không có ô chọn ngày; xem số của một ngày đã qua là phần CRM có thêm (máy chủ đã có). **Chờ quyết:** chưa có lời chủ shop cho ô chọn ngày này; tạm làm theo Nhanh, không có ô chọn ngày, chỉ số hiện tại.
 
+**Lọc Tồn kho** (xem lại 25/12, chủ shop chọn theo Nhanh): "Tồn kho" (mặc định) là mọi dòng, kể cả dòng mọi ngăn bằng 0; "Còn tồn" là Tồn khác 0, gồm số âm; "Còn có thể bán" là Có thể bán khác 0, gồm số âm. Không có "Hết hàng", không có "Âm". Có thể bán ≤ 0 thì để trống ô Giá vốn, Giá bán và không cộng vào Tổng.
+
 **Bấm từng bước:** đổi bộ lọc → bảng đổi. Bấm sản phẩm → mở chi tiết, tab Tồn kho. (Bước "chọn ngày → số cuối ngày đó" chỉ thêm khi chủ shop đồng ý ô chọn ngày.)
 
 **Khóa gì:** xuất nhập tồn (việc 9). Hai cột giá trị Giá vốn, Giá bán là cột chính trên Nhanh nên làm; người thiếu quyền xem giá nhập thì ẩn cột Giá vốn.
