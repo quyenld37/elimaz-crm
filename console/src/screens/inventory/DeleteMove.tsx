@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, errorMessage } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { TOPICS, queryKey } from "../../app/queryClient";
+import { TOPICS } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import {
   LoadingLines,
