@@ -7769,6 +7769,19 @@ export type InventoryStockResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+export type InventoryStockTotals = {
+    quantity: ReportCount;
+    held: ReportCount;
+    inTransit: ReportCount;
+    /**
+     * Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm
+     */
+    available: number;
+    saleValue: SignedMoney;
+    costValue?: SignedMoney;
+    missingCost?: ReportCount;
+};
+
 export type InventoryMovementRow = {
     variantId: string;
     sku: string;
@@ -21978,6 +21991,44 @@ export type GetInventoryStockResponses = {
 };
 
 export type GetInventoryStockResponse = GetInventoryStockResponses[keyof GetInventoryStockResponses];
+
+export type GetInventoryStockTotalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Kho (lặp tham số cho nhiều kho); không gửi là mọi kho trong phạm vi report.inventory.read. Chỉ thu hẹp; có kho ngoài phạm vi → 403 forbidden
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Tiền tố SKU (không phân biệt dấu cách đầu cuối)
+         */
+        q?: string;
+        /**
+         * Chỉ các biến thể của sản phẩm này
+         */
+        productId?: string;
+    };
+    url: '/api/v1/reports/inventory/stock/totals';
+};
+
+export type GetInventoryStockTotalsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetInventoryStockTotalsError = GetInventoryStockTotalsErrors[keyof GetInventoryStockTotalsErrors];
+
+export type GetInventoryStockTotalsResponses = {
+    /**
+     * getInventoryStockTotals
+     */
+    200: InventoryStockTotals;
+};
+
+export type GetInventoryStockTotalsResponse = GetInventoryStockTotalsResponses[keyof GetInventoryStockTotalsResponses];
 
 export type GetInventoryMovementsData = {
     body?: never;

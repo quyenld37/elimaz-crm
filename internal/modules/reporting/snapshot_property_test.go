@@ -40,14 +40,7 @@ func TestSnapshotProperty(t *testing.T) {
 	h := snapHandler(vnAt(firstDay+nDays, 0, 10, 0), nil) // mốc của ngày cuối + 10 phút
 	rapid.Check(t, func(rt *rapid.T) {
 		rows := drawLedger(rt, firstDay, nDays)
-		e := &snapEnv{s: s, tenant: s.Tenant(t, "prop-"+uuid.NewString())}
-		e.seed = reportseed.New(t, s.Owner, e.tenant)
-		whs := []uuid.UUID{e.seed.Warehouse("W1"), e.seed.Warehouse("W2")}
-		vars := []uuid.UUID{
-			e.seed.Variant(e.seed.Own(), "Áo", "P-1"), e.seed.Variant(e.seed.Own(), "Áo", "P-2"),
-			e.seed.Variant(e.seed.Own(), "Quần", "P-3"),
-		}
-		insertLedger(t, e, whs, vars, rows)
+		e, whs, vars := newLedgerEnv(t, s, rows)
 		r := e.run(t, h)
 		start := slices.MinFunc(rows, func(a, b propRow) int { return a.at.Compare(b.at) }).at.In(reporting.VN).Day()
 		var wantDays []string
@@ -126,6 +119,21 @@ func drawLedger(rt *rapid.T, firstDay, nDays int) []propRow {
 		rows[i].delta = d
 	}
 	return rows
+}
+
+// newLedgerEnv dựng tenant mới trên s có hai kho, ba biến thể (P-1, P-2 cùng mẫu Áo; Q-3 mẫu Quần) và ghi các dòng sổ rows
+// của drawLedger (wh, variant là vị trí trong whs, vars).
+func newLedgerEnv(t *testing.T, s *testkit.Staff, rows []propRow) (e *snapEnv, whs, vars []uuid.UUID) {
+	t.Helper()
+	e = &snapEnv{s: s, tenant: s.Tenant(t, "prop-"+uuid.NewString())}
+	e.seed = reportseed.New(t, s.Owner, e.tenant)
+	whs = []uuid.UUID{e.seed.Warehouse("W1"), e.seed.Warehouse("W2")}
+	vars = []uuid.UUID{
+		e.seed.Variant(e.seed.Own(), "Áo", "P-1"), e.seed.Variant(e.seed.Own(), "Áo", "P-2"),
+		e.seed.Variant(e.seed.Own(), "Quần", "Q-3"),
+	}
+	insertLedger(t, e, whs, vars, rows)
+	return e, whs, vars
 }
 
 // insertLedger ghi số dư cuối (bằng tổng sổ) và mọi dòng sổ trong một transaction của chủ bảng (cùng luật với

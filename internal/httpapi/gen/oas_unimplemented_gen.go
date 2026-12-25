@@ -1719,6 +1719,17 @@ func (UnimplementedHandler) GetInventoryStock(ctx context.Context, params GetInv
 	return r, ht.ErrNotImplemented
 }
 
+// GetInventoryStockTotals implements getInventoryStockTotals operation.
+//
+// Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
+// thể bán × giá; Có thể bán âm thì cộng số âm. Người gọi thiếu quyền
+// catalog.cost.read thì câu trả lời không có costValue, missingCost.
+//
+// GET /api/v1/reports/inventory/stock/totals
+func (UnimplementedHandler) GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (r GetInventoryStockTotalsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetLabelBatch implements getLabelBatch operation.
 //
 // Trạng thái lô nhãn; url ký sẵn 5 phút khi ready (Task M3-16).
