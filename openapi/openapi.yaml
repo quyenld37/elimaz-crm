@@ -21359,6 +21359,9 @@ components:
           type: string
         wardCode:
           type: string
+        wardName:
+          type: string
+          description: Tên xã theo danh mục; không có khi kho chưa có xã hay mã không còn trong danh mục
         version:
           type: integer
           format: int64

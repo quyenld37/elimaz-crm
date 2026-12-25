@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
@@ -28,6 +29,11 @@ func (h *handler) GetWarehousePickup(ctx context.Context, params gen.GetWarehous
 	}); err != nil {
 		return nil, fmt.Errorf("đọc địa chỉ lấy hàng: %w", err)
 	}
+	return pickupOut(params.ID, p), nil
+}
+
+// pickupOut đổi địa chỉ lấy hàng đã lưu sang câu trả lời; trường rỗng thì bỏ.
+func pickupOut(id uuid.UUID, p inventory.WarehousePickup) *gen.WarehousePickup {
 	opt := func(s string) gen.OptString {
 		if s == "" {
 			return gen.OptString{}
@@ -35,9 +41,10 @@ func (h *handler) GetWarehousePickup(ctx context.Context, params gen.GetWarehous
 		return gen.NewOptString(s)
 	}
 	return &gen.WarehousePickup{
-		WarehouseId: params.ID, Name: opt(p.Address.Name), Phone: opt(string(p.Phone)), Line: opt(p.Address.Line),
-		ProvinceCode: opt(p.Address.ProvinceCode), WardCode: opt(p.Address.WardCode), Version: p.Version,
-	}, nil
+		WarehouseId: id, Name: opt(p.Address.Name), Phone: opt(string(p.Phone)), Line: opt(p.Address.Line),
+		ProvinceCode: opt(p.Address.ProvinceCode), WardCode: opt(p.Address.WardCode), WardName: opt(p.WardName),
+		Version: p.Version,
+	}
 }
 
 // SetWarehousePickup (PUT /api/v1/inventory/warehouses/{id}/pickup): ghi khi version còn khớp (sai → 409); SĐT chuẩn
@@ -56,16 +63,15 @@ func (h *handler) SetWarehousePickup(ctx context.Context, req *gen.SetWarehouseP
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của inventory
 			}
-			version, err := inventory.SetWarehousePickup(ctx, tx, params.ID, req.Version, addr, phone)
+			if _, err := inventory.SetWarehousePickup(ctx, tx, params.ID, req.Version, addr, phone); err != nil {
+				return nil, err //nolint:wrapcheck // sentinel của inventory
+			}
+			after, err := inventory.GetWarehousePickup(ctx, tx, params.ID)
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của inventory
 			}
-			b, a := pickupChanges(before, inventory.WarehousePickup{Address: addr, Phone: phone})
-			return &gen.WarehousePickup{
-				WarehouseId: params.ID, Name: gen.NewOptString(addr.Name), Phone: gen.NewOptString(string(phone)),
-				Line: gen.NewOptString(addr.Line), ProvinceCode: gen.NewOptString(addr.ProvinceCode),
-				WardCode: gen.NewOptString(addr.WardCode), Version: version,
-			}, h.audit(ctx, tx, u, "inventory.warehouse.pickup", "warehouse", params.ID, b, a)
+			b, a := pickupChanges(before, after)
+			return pickupOut(params.ID, after), h.audit(ctx, tx, u, "inventory.warehouse.pickup", "warehouse", params.ID, b, a)
 		})
 	if err != nil {
 		return nil, err
