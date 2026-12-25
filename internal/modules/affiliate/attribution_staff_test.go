@@ -12,7 +12,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
-	"elimaz.com.vn/crm/internal/testkit"
 )
 
 // Nhân viên xử lý ghi nhận trên PostgreSQL thật: nhả hay từ chối ghi nhận tạm giữ, gắn, bỏ, đổi CTV của đơn
@@ -77,15 +76,7 @@ func (e *flowEnv) wantStatuses(label string, orderID, id uuid.UUID, n int, statu
 func (e *flowEnv) heldOrder() (f affiliate.Affiliate, first, held order.Order) {
 	e.t.Helper()
 	f = e.ctv(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678")
-	e.app(func(tx pgx.Tx) error {
-		s, v, err := affiliate.LoadSettings(e.t.Context(), tx)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		s.BurstThreshold = 2
-		_, _, err = e.w.SaveSettings(e.t.Context(), tx, s, v, e.sa, t0)
-		return err //nolint:wrapcheck // test
-	})
+	e.changeSettings(t0, func(s *affiliate.Settings) { s.BurstThreshold = 2 })
 	ref := map[string]string{"typedCode": f.Code.String}
 	first = e.webOrder(ref, "0901111222", t0)
 	held = e.webOrder(ref, "0901111222", t0.Add(time.Hour))
@@ -209,12 +200,19 @@ func TestSetAttribution_Remove(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
+// newTwoCTV mở chương trình với hai CTV đang hoạt động: from (người được ghi nhận) và to (người nhân viên đổi sang).
+func newTwoCTV(t *testing.T) (e *flowEnv, from, to affiliate.Affiliate) {
+	t.Helper()
+	e = newFlowEnv(t)
+	terms := e.open()
+	from = e.ctv(terms, "wa_1", "Nguyễn Văn Nam", "0912345678")
+	to = e.ctv(terms, "wa_2", "Trần Thị Lan", "0987654321")
+	return e, from, to
+}
+
 func TestSetAttribution_Change(t *testing.T) {
 	t.Parallel()
-	e := newFlowEnv(t)
-	terms := e.open()
-	from := e.ctv(terms, "wa_1", "Nguyễn Văn Nam", "0912345678")
-	to := e.ctv(terms, "wa_2", "Trần Thị Lan", "0987654321")
+	e, from, to := newTwoCTV(t)
 	o := e.webOrder(map[string]string{"typedCode": from.Code.String}, "0901111222", t0)
 
 	e.app(e.assign(o.ID, &to.ID, e.attribution(o.ID).Version, false))
@@ -236,17 +234,10 @@ func TestSetAttribution_Change(t *testing.T) {
 // carrierReturn: hãng lấy hàng, không giao được, kho nhận lại đủ → đơn returned.
 func (e *flowEnv) carrierReturn(o order.Order, at time.Time) {
 	e.t.Helper()
-	s := uuid.New()
-	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error { testkit.StubShipment(e.t, tx, o.ID, s); return nil })
+	s := e.ship(o, order.StepPickedUp, at)
 	carrier := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
 	e.app(func(tx pgx.Tx) error {
 		ctx, w, seller := e.t.Context(), e.ow(), e.shop.Seller
-		if err := w.AttachShipmentBy(ctx, tx, seller, o.ID, s, e.oa, at); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if _, err := w.OnShipmentEvent(ctx, tx, seller, o.ID, s, order.StepPickedUp, carrier, at); err != nil {
-			return err //nolint:wrapcheck // test
-		}
 		if _, err := w.OnShipmentReturning(ctx, tx, seller, o.ID, s, carrier, at); err != nil {
 			return err //nolint:wrapcheck // test
 		}
@@ -268,10 +259,7 @@ func (e *flowEnv) carrierReturn(o order.Order, at time.Time) {
 // CTV mới.
 func TestSetAttribution_Locked(t *testing.T) {
 	t.Parallel()
-	e := newFlowEnv(t)
-	terms := e.open()
-	from := e.ctv(terms, "wa_1", "Nguyễn Văn Nam", "0912345678")
-	to := e.ctv(terms, "wa_2", "Trần Thị Lan", "0987654321")
+	e, from, to := newTwoCTV(t)
 	at := t0.Add(time.Hour)
 	for _, c := range []struct {
 		status, phone string
@@ -386,10 +374,7 @@ func TestSetAttribution_Refused(t *testing.T) {
 
 func TestSetAttribution_Conflict(t *testing.T) {
 	t.Parallel()
-	e := newFlowEnv(t)
-	terms := e.open()
-	from := e.ctv(terms, "wa_1", "Nguyễn Văn Nam", "0912345678")
-	to := e.ctv(terms, "wa_2", "Trần Thị Lan", "0987654321")
+	e, from, to := newTwoCTV(t)
 	o := e.webOrder(map[string]string{"typedCode": from.Code.String}, "0901111222", t0)
 	stale := e.attribution(o.ID).Version
 	e.app(e.assign(o.ID, &to.ID, stale, false)) // người khác vừa đổi trước

@@ -44,17 +44,11 @@ func (e *flowEnv) payable(n int) []affiliate.Affiliate {
 	if got := e.approveDue(deliveredAt.AddDate(0, 0, 14)); got["approved"] != 2*n {
 		e.t.Fatalf("duyệt hoa hồng: %v, muốn %d", got, 2*n)
 	}
+	e.changeSettings(inFeb, func(s *affiliate.Settings) { s.PayoutThreshold = 10000 })
 	e.app(func(tx pgx.Tx) error {
 		ctx := e.t.Context()
-		s, v, err := affiliate.LoadSettings(ctx, tx)
+		_, v, err := affiliate.LoadSettings(ctx, tx)
 		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		s.PayoutThreshold = 10000
-		if _, _, err = e.w.SaveSettings(ctx, tx, s, v, e.sa, inFeb); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if _, v, err = affiliate.LoadSettings(ctx, tx); err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		if _, err = e.w.ConfirmTax(ctx, tx, v, "kế toán Lan xác nhận 02/02/2027", e.sa, inFeb); err != nil {
@@ -68,6 +62,17 @@ func (e *flowEnv) payable(n int) []affiliate.Affiliate {
 		return err //nolint:wrapcheck // test
 	})
 	return fs
+}
+
+// changeSettings sửa cài đặt chương trình bằng change rồi lưu lúc at.
+func (e *flowEnv) changeSettings(at time.Time, change func(s *affiliate.Settings)) {
+	e.t.Helper()
+	s, v := e.settings()
+	change(&s)
+	e.app(func(tx pgx.Tx) error {
+		_, _, err := e.w.SaveSettings(e.t.Context(), tx, s, v, e.sa, at)
+		return err //nolint:wrapcheck // test
+	})
 }
 
 func (e *flowEnv) approveDue(at time.Time) map[string]int {
@@ -99,6 +104,15 @@ func (e *flowEnv) approvedRun(period string, at time.Time) affiliate.Run {
 		return err //nolint:wrapcheck // test
 	})
 	return r
+}
+
+// approvedPair dựng hai CTV chi được (payable) và kỳ 2027-01 đã duyệt với khoản của cả hai.
+func (e *flowEnv) approvedPair() ([]affiliate.Affiliate, affiliate.Run, map[uuid.UUID]affiliate.Payout) {
+	e.t.Helper()
+	fs := e.payable(2)
+	r := e.approvedRun("2027-01", inFeb)
+	_, ps := e.run(r.ID)
+	return fs, r, ps
 }
 
 // run đọc lại kỳ id và các khoản của nó theo CTV.
@@ -256,9 +270,7 @@ func TestCancelRun_CommissionsReturnOnce(t *testing.T) {
 func TestCancelRun_HasPaid(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
-	fs := e.payable(2)
-	r := e.approvedRun("2027-01", inFeb)
-	_, ps := e.run(r.ID)
+	fs, r, ps := e.approvedPair()
 	e.pay(ps[fs[0].ID], inFeb)
 	r, _ = e.run(r.ID)
 	e.refused("hủy kỳ đã trả một khoản", affiliate.ErrInvalidTransition, e.cancelRun(r.ID, r.Version))
@@ -330,9 +342,7 @@ func TestCancelRun_Conflict(t *testing.T) {
 func TestMarkFailed_Reason(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
-	fs := e.payable(2)
-	r := e.approvedRun("2027-01", inFeb)
-	_, ps := e.run(r.ID)
+	fs, r, ps := e.approvedPair()
 	p := ps[fs[0].ID]
 	for name, reason := range map[string]string{
 		"rỗng": "", "2 ký tự": "ab", "2 ký tự có dấu": "l\u1ed7", "2 ký tự và khoảng trắng": "  ab  ",
@@ -407,9 +417,7 @@ func (e *flowEnv) wantCommissions(label string, id uuid.UUID, status string) {
 func TestMarkFailed_LastOneClosesRun(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
-	fs := e.payable(2)
-	r := e.approvedRun("2027-01", inFeb)
-	_, ps := e.run(r.ID)
+	fs, r, ps := e.approvedPair()
 	e.pay(ps[fs[0].ID], inFeb)
 	if got, _ := e.run(r.ID); got.Status != affiliate.RunApproved {
 		t.Fatalf("còn một khoản mở, kỳ phải mở: %s", got.Status)
@@ -428,9 +436,7 @@ func TestMarkFailed_LastOneClosesRun(t *testing.T) {
 func TestMarkFailed_OthersKeepRunOpen(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
-	fs := e.payable(2)
-	r := e.approvedRun("2027-01", inFeb)
-	_, ps := e.run(r.ID)
+	fs, r, ps := e.approvedPair()
 	e.fail(ps[fs[0].ID], "tài khoản đã đóng", inFeb)
 	got, now := e.run(r.ID)
 	if got.Status != affiliate.RunApproved || got.ClosedAt != nil || now[fs[1].ID].Status != affiliate.PayoutApproved {
@@ -571,7 +577,7 @@ func TestUnlockPayouts_Refused(t *testing.T) {
 			return err //nolint:wrapcheck // test
 		}
 		s.PayoutsLocked = true
-		return settings.Put(e.t.Context(), tx, "affiliate", v, s, "") //nolint:wrapcheck // test
+		return settings.Put(e.t.Context(), tx, "affiliate", v, s, "")
 	})
 	e.refused("chưa đối soát lần nào", affiliate.ErrInvalidTransition, e.unlock)
 	stillLocked("chưa đối soát lần nào")
