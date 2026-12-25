@@ -44,7 +44,7 @@ export function AdvancedDays({ limits, onClose }: { limits: ViewLimits; onClose:
       aria-invalid={errors[key] !== undefined}
       aria-describedby={errors[key] === undefined ? undefined : `loi-ngay-${key}`}
       placeholder="VD: 30"
-      className="h-9 w-24 shrink-0 text-right tabular-nums max-md:h-11"
+      className="ml-auto h-9 w-24 shrink-0 text-right tabular-nums max-md:h-11"
       disabled={locked || busy}
       value={value}
       onChange={(e) => {
