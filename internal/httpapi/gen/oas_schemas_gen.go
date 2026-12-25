@@ -4051,10 +4051,17 @@ type Attribution struct {
 	WindowDays    int32                   `json:"windowDays"`
 	ReviewStatus  AttributionReviewStatus `json:"reviewStatus"`
 	ReviewReason  string                  `json:"reviewReason"`
-	AttributedAt  time.Time               `json:"attributedAt"`
-	GrandTotal    OptMoney                `json:"grandTotal"`
-	Commission    Money                   `json:"commission"`
-	Version       int64                   `json:"version"`
+	// Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi
+	// chưa ai nhập. Chỉ cho nhân viên.
+	ReviewNote OptString `json:"reviewNote"`
+	// Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+	ReviewedBy     OptUUID     `json:"reviewedBy"`
+	ReviewedByName OptString   `json:"reviewedByName"`
+	ReviewedAt     OptDateTime `json:"reviewedAt"`
+	AttributedAt   time.Time   `json:"attributedAt"`
+	GrandTotal     OptMoney    `json:"grandTotal"`
+	Commission     Money       `json:"commission"`
+	Version        int64       `json:"version"`
 }
 
 // GetID returns the value of ID.
@@ -4115,6 +4122,26 @@ func (s *Attribution) GetReviewStatus() AttributionReviewStatus {
 // GetReviewReason returns the value of ReviewReason.
 func (s *Attribution) GetReviewReason() string {
 	return s.ReviewReason
+}
+
+// GetReviewNote returns the value of ReviewNote.
+func (s *Attribution) GetReviewNote() OptString {
+	return s.ReviewNote
+}
+
+// GetReviewedBy returns the value of ReviewedBy.
+func (s *Attribution) GetReviewedBy() OptUUID {
+	return s.ReviewedBy
+}
+
+// GetReviewedByName returns the value of ReviewedByName.
+func (s *Attribution) GetReviewedByName() OptString {
+	return s.ReviewedByName
+}
+
+// GetReviewedAt returns the value of ReviewedAt.
+func (s *Attribution) GetReviewedAt() OptDateTime {
+	return s.ReviewedAt
 }
 
 // GetAttributedAt returns the value of AttributedAt.
@@ -4195,6 +4222,26 @@ func (s *Attribution) SetReviewStatus(val AttributionReviewStatus) {
 // SetReviewReason sets the value of ReviewReason.
 func (s *Attribution) SetReviewReason(val string) {
 	s.ReviewReason = val
+}
+
+// SetReviewNote sets the value of ReviewNote.
+func (s *Attribution) SetReviewNote(val OptString) {
+	s.ReviewNote = val
+}
+
+// SetReviewedBy sets the value of ReviewedBy.
+func (s *Attribution) SetReviewedBy(val OptUUID) {
+	s.ReviewedBy = val
+}
+
+// SetReviewedByName sets the value of ReviewedByName.
+func (s *Attribution) SetReviewedByName(val OptString) {
+	s.ReviewedByName = val
+}
+
+// SetReviewedAt sets the value of ReviewedAt.
+func (s *Attribution) SetReviewedAt(val OptDateTime) {
+	s.ReviewedAt = val
 }
 
 // SetAttributedAt sets the value of AttributedAt.
@@ -18023,13 +18070,17 @@ type CreateOrderRequest struct {
 	// Bỏ trống → kho chính. Kho (kể cả kho chính) phải nằm trong phạm vi order.create
 	// của người gọi (gán toàn shop hoặc theo đúng kho đó), không thì 403 forbidden (Task
 	// 411, docs/quyen.md).
-	WarehouseId     OptUUID                       `json:"warehouseId"`
-	Items           []CreateOrderRequestItemsItem `json:"items"`
-	ShipAddress     OptShipAddress                `json:"shipAddress"`
-	ShippingFee     Money                         `json:"shippingFee"`
-	OrderDiscount   OptMoney                      `json:"orderDiscount"`
-	CouponCode      OptString                     `json:"couponCode"`
-	TrafficSourceId OptUUID                       `json:"trafficSourceId"`
+	WarehouseId OptUUID `json:"warehouseId"`
+	// Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không
+	// có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi
+	// nhật ký thao tác.
+	CopiedFromOrderId OptUUID                       `json:"copiedFromOrderId"`
+	Items             []CreateOrderRequestItemsItem `json:"items"`
+	ShipAddress       OptShipAddress                `json:"shipAddress"`
+	ShippingFee       Money                         `json:"shippingFee"`
+	OrderDiscount     OptMoney                      `json:"orderDiscount"`
+	CouponCode        OptString                     `json:"couponCode"`
+	TrafficSourceId   OptUUID                       `json:"trafficSourceId"`
 	// Ghi chú cho hãng vận chuyển (ghi chú nội bộ là addOrderNote).
 	CarrierNote OptString `json:"carrierNote"`
 	// Nhân viên phụ trách.
@@ -18070,6 +18121,11 @@ func (s *CreateOrderRequest) GetIntent() OptCreateOrderRequestIntent {
 // GetWarehouseId returns the value of WarehouseId.
 func (s *CreateOrderRequest) GetWarehouseId() OptUUID {
 	return s.WarehouseId
+}
+
+// GetCopiedFromOrderId returns the value of CopiedFromOrderId.
+func (s *CreateOrderRequest) GetCopiedFromOrderId() OptUUID {
+	return s.CopiedFromOrderId
 }
 
 // GetItems returns the value of Items.
@@ -18155,6 +18211,11 @@ func (s *CreateOrderRequest) SetIntent(val OptCreateOrderRequestIntent) {
 // SetWarehouseId sets the value of WarehouseId.
 func (s *CreateOrderRequest) SetWarehouseId(val OptUUID) {
 	s.WarehouseId = val
+}
+
+// SetCopiedFromOrderId sets the value of CopiedFromOrderId.
+func (s *CreateOrderRequest) SetCopiedFromOrderId(val OptUUID) {
+	s.CopiedFromOrderId = val
 }
 
 // SetItems sets the value of Items.
@@ -21600,17 +21661,19 @@ func (s *DeleteWebCampaignRequest) SetReason(val string) {
 	s.Reason = val
 }
 
-// Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil.
+// Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng
+// chung cho mẫu, khách, nhà cung cấp; cover chỉ có ở listDeletedProducts.
 // Ref: #/components/schemas/DeletedItem
 type DeletedItem struct {
 	ID uuid.UUID `json:"id"`
 	// Mã mẫu hay mã khách (nhà cung cấp không có).
-	Code         OptString `json:"code"`
-	Name         string    `json:"name"`
-	Version      int64     `json:"version"`
-	DeletedAt    time.Time `json:"deletedAt"`
-	RestoreUntil time.Time `json:"restoreUntil"`
-	DeletedBy    OptUUID   `json:"deletedBy"`
+	Code         OptString       `json:"code"`
+	Name         string          `json:"name"`
+	Cover        OptProductCover `json:"cover"`
+	Version      int64           `json:"version"`
+	DeletedAt    time.Time       `json:"deletedAt"`
+	RestoreUntil time.Time       `json:"restoreUntil"`
+	DeletedBy    OptUUID         `json:"deletedBy"`
 }
 
 // GetID returns the value of ID.
@@ -21626,6 +21689,11 @@ func (s *DeletedItem) GetCode() OptString {
 // GetName returns the value of Name.
 func (s *DeletedItem) GetName() string {
 	return s.Name
+}
+
+// GetCover returns the value of Cover.
+func (s *DeletedItem) GetCover() OptProductCover {
+	return s.Cover
 }
 
 // GetVersion returns the value of Version.
@@ -21661,6 +21729,11 @@ func (s *DeletedItem) SetCode(val OptString) {
 // SetName sets the value of Name.
 func (s *DeletedItem) SetName(val string) {
 	s.Name = val
+}
+
+// SetCover sets the value of Cover.
+func (s *DeletedItem) SetCover(val OptProductCover) {
+	s.Cover = val
 }
 
 // SetVersion sets the value of Version.
@@ -23228,6 +23301,7 @@ func (*ErrorStatusCode) getSalesOverviewRes()               {}
 func (*ErrorStatusCode) getSalesReportFiltersRes()          {}
 func (*ErrorStatusCode) getSalesReportRunFileRes()          {}
 func (*ErrorStatusCode) getSalesReportRunRes()              {}
+func (*ErrorStatusCode) getSalesRevenueRes()                {}
 func (*ErrorStatusCode) getShipmentCodRes()                 {}
 func (*ErrorStatusCode) getShipmentRes()                    {}
 func (*ErrorStatusCode) getShopProfileRes()                 {}
@@ -26813,6 +26887,47 @@ func (s *GetSalesBestSellersLevel) UnmarshalText(data []byte) error {
 		return nil
 	case GetSalesBestSellersLevelProduct:
 		*s = GetSalesBestSellersLevelProduct
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetSalesRevenueGroupBy string
+
+const (
+	GetSalesRevenueGroupByDay   GetSalesRevenueGroupBy = "day"
+	GetSalesRevenueGroupByMonth GetSalesRevenueGroupBy = "month"
+)
+
+// AllValues returns all GetSalesRevenueGroupBy values.
+func (GetSalesRevenueGroupBy) AllValues() []GetSalesRevenueGroupBy {
+	return []GetSalesRevenueGroupBy{
+		GetSalesRevenueGroupByDay,
+		GetSalesRevenueGroupByMonth,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetSalesRevenueGroupBy) MarshalText() ([]byte, error) {
+	switch s {
+	case GetSalesRevenueGroupByDay:
+		return []byte(s), nil
+	case GetSalesRevenueGroupByMonth:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetSalesRevenueGroupBy) UnmarshalText(data []byte) error {
+	switch GetSalesRevenueGroupBy(data) {
+	case GetSalesRevenueGroupByDay:
+		*s = GetSalesRevenueGroupByDay
+		return nil
+	case GetSalesRevenueGroupByMonth:
+		*s = GetSalesRevenueGroupByMonth
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -43412,8 +43527,8 @@ type Order struct {
 	ShipAddress     OptAddress       `json:"shipAddress"`
 	AddressComplete OptBool          `json:"addressComplete"`
 	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
-	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.read và order.update; không
-	// ghi vào đơn (Đơn hàng PR 8).
+	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.detail và order.update;
+	// không ghi vào đơn (Đơn hàng PR 8).
 	SuggestedAddress  OptAddress            `json:"suggestedAddress"`
 	WarehouseId       OptUUID               `json:"warehouseId"`
 	Channel           OptString             `json:"channel"`
@@ -54233,8 +54348,8 @@ func (s *ReportFilterOption) SetName(val string) {
 	s.Name = val
 }
 
-// Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts;
-// họ inventory: stock, stock_movements, products; họ customers: customers.
+// Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts,
+// revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers.
 // Ref: #/components/schemas/ReportKey
 type ReportKey string
 
@@ -54249,6 +54364,7 @@ const (
 	ReportKeyProducts       ReportKey = "products"
 	ReportKeyCustomers      ReportKey = "customers"
 	ReportKeyDiscounts      ReportKey = "discounts"
+	ReportKeyRevenue        ReportKey = "revenue"
 )
 
 // AllValues returns all ReportKey values.
@@ -54264,6 +54380,7 @@ func (ReportKey) AllValues() []ReportKey {
 		ReportKeyProducts,
 		ReportKeyCustomers,
 		ReportKeyDiscounts,
+		ReportKeyRevenue,
 	}
 }
 
@@ -54289,6 +54406,8 @@ func (s ReportKey) MarshalText() ([]byte, error) {
 	case ReportKeyCustomers:
 		return []byte(s), nil
 	case ReportKeyDiscounts:
+		return []byte(s), nil
+	case ReportKeyRevenue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54327,6 +54446,9 @@ func (s *ReportKey) UnmarshalText(data []byte) error {
 		return nil
 	case ReportKeyDiscounts:
 		*s = ReportKeyDiscounts
+		return nil
+	case ReportKeyRevenue:
+		*s = ReportKeyRevenue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54429,9 +54551,9 @@ type ReportMoneyOrNull int64
 
 // Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to,
 // basis, groupBy, channel, sourceId, careBy, createdBy, pageId, carrierKey, cellDimension, cellKey,
-// metric, level, date, warehouseId, q; products: status, q; customers: createdFrom, createdTo,
-// lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã, ngày, khóa lọc; trường
-// lạ hay sai → 400 bad_params.
+// metric, level, date, warehouseId, warehouseIds, q; products: status, q; customers: createdFrom,
+// createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã, ngày, khóa lọc;
+// trường lạ hay sai → 400 bad_params.
 // Ref: #/components/schemas/ReportParams
 type ReportParams map[string]jx.Raw
 
@@ -59049,6 +59171,263 @@ func (s *SalesReportFilters) SetCarrierKeys(val []string) {
 }
 
 func (*SalesReportFilters) getSalesReportFiltersRes() {}
+
+// Ref: #/components/schemas/SalesRevenueReport
+type SalesRevenueReport struct {
+	Status SalesRevenueReportStatus `json:"status"`
+	Period ReportPeriod             `json:"period"`
+	Rows   []SalesRevenueRow        `json:"rows"`
+	Total  SalesRevenueRow          `json:"total"`
+}
+
+// GetStatus returns the value of Status.
+func (s *SalesRevenueReport) GetStatus() SalesRevenueReportStatus {
+	return s.Status
+}
+
+// GetPeriod returns the value of Period.
+func (s *SalesRevenueReport) GetPeriod() ReportPeriod {
+	return s.Period
+}
+
+// GetRows returns the value of Rows.
+func (s *SalesRevenueReport) GetRows() []SalesRevenueRow {
+	return s.Rows
+}
+
+// GetTotal returns the value of Total.
+func (s *SalesRevenueReport) GetTotal() SalesRevenueRow {
+	return s.Total
+}
+
+// SetStatus sets the value of Status.
+func (s *SalesRevenueReport) SetStatus(val SalesRevenueReportStatus) {
+	s.Status = val
+}
+
+// SetPeriod sets the value of Period.
+func (s *SalesRevenueReport) SetPeriod(val ReportPeriod) {
+	s.Period = val
+}
+
+// SetRows sets the value of Rows.
+func (s *SalesRevenueReport) SetRows(val []SalesRevenueRow) {
+	s.Rows = val
+}
+
+// SetTotal sets the value of Total.
+func (s *SalesRevenueReport) SetTotal(val SalesRevenueRow) {
+	s.Total = val
+}
+
+// Ref: #/components/schemas/SalesRevenueReportResponse
+// SalesRevenueReportResponse represents sum type.
+type SalesRevenueReportResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               SalesRevenueReportResponseType
+	SalesRevenueReport SalesRevenueReport
+	RunInBackground    RunInBackground
+}
+
+// SalesRevenueReportResponseType is oneOf type of SalesRevenueReportResponse.
+type SalesRevenueReportResponseType string
+
+// Possible values for SalesRevenueReportResponseType.
+const (
+	SalesRevenueReportSalesRevenueReportResponse SalesRevenueReportResponseType = "ready"
+	RunInBackgroundSalesRevenueReportResponse    SalesRevenueReportResponseType = "run_in_background"
+)
+
+// IsSalesRevenueReport reports whether SalesRevenueReportResponse is SalesRevenueReport.
+func (s SalesRevenueReportResponse) IsSalesRevenueReport() bool {
+	return s.Type == SalesRevenueReportSalesRevenueReportResponse
+}
+
+// IsRunInBackground reports whether SalesRevenueReportResponse is RunInBackground.
+func (s SalesRevenueReportResponse) IsRunInBackground() bool {
+	return s.Type == RunInBackgroundSalesRevenueReportResponse
+}
+
+// SetSalesRevenueReport sets SalesRevenueReportResponse to SalesRevenueReport.
+func (s *SalesRevenueReportResponse) SetSalesRevenueReport(v SalesRevenueReport) {
+	s.Type = SalesRevenueReportSalesRevenueReportResponse
+	s.SalesRevenueReport = v
+}
+
+// GetSalesRevenueReport returns SalesRevenueReport and true boolean if SalesRevenueReportResponse is SalesRevenueReport.
+func (s SalesRevenueReportResponse) GetSalesRevenueReport() (v SalesRevenueReport, ok bool) {
+	if !s.IsSalesRevenueReport() {
+		return v, false
+	}
+	return s.SalesRevenueReport, true
+}
+
+// NewSalesRevenueReportSalesRevenueReportResponse returns new SalesRevenueReportResponse from SalesRevenueReport.
+func NewSalesRevenueReportSalesRevenueReportResponse(v SalesRevenueReport) SalesRevenueReportResponse {
+	var s SalesRevenueReportResponse
+	s.SetSalesRevenueReport(v)
+	return s
+}
+
+// SetRunInBackground sets SalesRevenueReportResponse to RunInBackground.
+func (s *SalesRevenueReportResponse) SetRunInBackground(v RunInBackground) {
+	s.Type = RunInBackgroundSalesRevenueReportResponse
+	s.RunInBackground = v
+}
+
+// GetRunInBackground returns RunInBackground and true boolean if SalesRevenueReportResponse is RunInBackground.
+func (s SalesRevenueReportResponse) GetRunInBackground() (v RunInBackground, ok bool) {
+	if !s.IsRunInBackground() {
+		return v, false
+	}
+	return s.RunInBackground, true
+}
+
+// NewRunInBackgroundSalesRevenueReportResponse returns new SalesRevenueReportResponse from RunInBackground.
+func NewRunInBackgroundSalesRevenueReportResponse(v RunInBackground) SalesRevenueReportResponse {
+	var s SalesRevenueReportResponse
+	s.SetRunInBackground(v)
+	return s
+}
+
+func (*SalesRevenueReportResponse) getSalesRevenueRes() {}
+
+type SalesRevenueReportStatus string
+
+const (
+	SalesRevenueReportStatusReady SalesRevenueReportStatus = "ready"
+)
+
+// AllValues returns all SalesRevenueReportStatus values.
+func (SalesRevenueReportStatus) AllValues() []SalesRevenueReportStatus {
+	return []SalesRevenueReportStatus{
+		SalesRevenueReportStatusReady,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SalesRevenueReportStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case SalesRevenueReportStatusReady:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SalesRevenueReportStatus) UnmarshalText(data []byte) error {
+	switch SalesRevenueReportStatus(data) {
+	case SalesRevenueReportStatusReady:
+		*s = SalesRevenueReportStatusReady
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba
+// trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read.
+// Ref: #/components/schemas/SalesRevenueRow
+type SalesRevenueRow struct {
+	// YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng.
+	Key string `json:"key"`
+	// Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn
+	// hủy, đang hoàn, đã hoàn; trừ hàng khách trả.
+	Placed SignedMoney `json:"placed"`
+	// Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả.
+	Delivered SignedMoney `json:"delivered"`
+	Discount  SignedMoney `json:"discount"`
+	// Delivered trừ discount.
+	Revenue SignedMoney `json:"revenue"`
+	// Giá vốn lúc giao của các dòng có Giá vốn.
+	Cost OptSignedMoney `json:"cost"`
+	// Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không
+	// vào đây.
+	Profit OptSignedMoney `json:"profit"`
+	// Số dòng hàng bán, hàng trả thiếu Giá vốn (không phải 0 đồng).
+	MissingCost OptReportCount `json:"missingCost"`
+}
+
+// GetKey returns the value of Key.
+func (s *SalesRevenueRow) GetKey() string {
+	return s.Key
+}
+
+// GetPlaced returns the value of Placed.
+func (s *SalesRevenueRow) GetPlaced() SignedMoney {
+	return s.Placed
+}
+
+// GetDelivered returns the value of Delivered.
+func (s *SalesRevenueRow) GetDelivered() SignedMoney {
+	return s.Delivered
+}
+
+// GetDiscount returns the value of Discount.
+func (s *SalesRevenueRow) GetDiscount() SignedMoney {
+	return s.Discount
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *SalesRevenueRow) GetRevenue() SignedMoney {
+	return s.Revenue
+}
+
+// GetCost returns the value of Cost.
+func (s *SalesRevenueRow) GetCost() OptSignedMoney {
+	return s.Cost
+}
+
+// GetProfit returns the value of Profit.
+func (s *SalesRevenueRow) GetProfit() OptSignedMoney {
+	return s.Profit
+}
+
+// GetMissingCost returns the value of MissingCost.
+func (s *SalesRevenueRow) GetMissingCost() OptReportCount {
+	return s.MissingCost
+}
+
+// SetKey sets the value of Key.
+func (s *SalesRevenueRow) SetKey(val string) {
+	s.Key = val
+}
+
+// SetPlaced sets the value of Placed.
+func (s *SalesRevenueRow) SetPlaced(val SignedMoney) {
+	s.Placed = val
+}
+
+// SetDelivered sets the value of Delivered.
+func (s *SalesRevenueRow) SetDelivered(val SignedMoney) {
+	s.Delivered = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *SalesRevenueRow) SetDiscount(val SignedMoney) {
+	s.Discount = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *SalesRevenueRow) SetRevenue(val SignedMoney) {
+	s.Revenue = val
+}
+
+// SetCost sets the value of Cost.
+func (s *SalesRevenueRow) SetCost(val OptSignedMoney) {
+	s.Cost = val
+}
+
+// SetProfit sets the value of Profit.
+func (s *SalesRevenueRow) SetProfit(val OptSignedMoney) {
+	s.Profit = val
+}
+
+// SetMissingCost sets the value of MissingCost.
+func (s *SalesRevenueRow) SetMissingCost(val OptReportCount) {
+	s.MissingCost = val
+}
 
 // Ref: #/components/schemas/SaveBannersRequest
 type SaveBannersRequest struct {

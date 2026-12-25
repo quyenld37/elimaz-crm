@@ -89,6 +89,20 @@ func TestAdvance_DeliveryReversedThenRedelivered(t *testing.T) {
 	}
 }
 
+// Đơn hoàn về (Close) khi hoa hồng đã duyệt hay đã chi mà sự kiện đảo giao chưa chạy: đảo hoặc thu hồi đủ, một bút toán.
+func TestAdvance_CarrierReturnAfterApproved(t *testing.T) {
+	for status, kind := range map[string]string{calc.StatusApproved: "reversal", calc.StatusPaid: "clawback"} {
+		s, _ := advance(t, estimated(2, 480000, 400), delivered(0))
+		s, _ = s.Approve(deliveredAt)
+		s.Status = status
+		s, ps := advance(t, s, calc.Want{Close: calc.CancelReturned})
+		one(t, ps, kind, "approved", "accrued", 19200)
+		if s.Status != "cancelled" || s.CancelReason != calc.CancelReturned || s.ApprovedAt == nil {
+			t.Fatalf("%s rồi hoàn về: %+v", status, s)
+		}
+	}
+}
+
 func TestAdvance_EditAndNoRule(t *testing.T) {
 	s, ps := advance(t, estimated(2, 480000, 400), calc.Want{Quantity: 1, Net: 230000})
 	if len(ps) != 0 || *s.Amount != 9200 || s.Quantity != 1 {

@@ -3,7 +3,10 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
+import { caiDatGia } from "./fakeCaiDat.ts";
 import { donGia } from "./fakeDon.ts";
+import { khoGia } from "./fakeKho.ts";
+import { kiemKhoGia } from "./fakeKiemKho.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
@@ -69,17 +72,17 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       }
       return;
     }
-    // Kho và danh mục: màn Báo cáo, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
+    // Kho và danh mục: màn Báo cáo, Cài đặt, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
     const ownLists =
       req.method === "GET" &&
       /^\/api\/v1\/(catalog\/categories|inventory\/warehouses)$/u.test(pathname) &&
-      /^\/(bao-cao|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
+      /^\/(bao-cao|cai-dat|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
         new URL(req.headers.referer ?? "/", "http://gia").pathname,
       );
     if (
       profile === "thuong" &&
       !ownLists &&
-      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|move-lines))/u.test(
+      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|moves(\/|$)|move-lines|balances$|stocktakes))/u.test(
         pathname,
       )
     ) {
@@ -87,7 +90,9 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const method = req.method ?? "GET";
         const key = String(req.headers["idempotency-key"] ?? "");
         const r =
+          kiemKhoGia(method, url, body, key) ??
           sanPhamFormGia(method, url, body, key) ??
+          khoGia(method, url) ??
           sanPhamGia(method, url, body) ??
           fakeResponse(spec, method, pathname, profile);
         if ("drop" in r) req.socket.destroy();
@@ -115,7 +120,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|carrier-accounts|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -123,7 +128,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const method = req.method ?? "GET";
         const idem = req.headers["idempotency-key"];
         send(
-          khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+          caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             donGia(method, url, body) ??
             fakeResponse(spec, method, pathname, profile),

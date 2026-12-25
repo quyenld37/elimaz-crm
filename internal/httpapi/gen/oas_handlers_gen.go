@@ -2579,7 +2579,8 @@ func (s *Server) handleCancelAffiliatePayoutRunRequest(args [1]string, argsEscap
 // handleCancelOrderRequest handles cancelOrder operation.
 //
 // Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy (Task M2-21).
+// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
+// PQ-1).
 //
 // POST /api/v1/orders/{id}/cancel
 func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -2627,7 +2628,7 @@ func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CancelOrderOperation,
-			OperationSummary: "Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy (Task M2-21)",
+			OperationSummary: "Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)",
 			OperationID:      "cancelOrder",
 			Body:             request,
 			RawBody:          rawBody,
@@ -8732,7 +8733,9 @@ func (s *Server) handleCreateOpeningStocktakeRequest(args [0]string, argsEscaped
 // dựng từ Idempotency-Key và nhân viên (Q-T57-4); cùng khóa nghiệp vụ, cùng nội dung
 // sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng
 // (warehouseId, bỏ trống là kho chính) ngoài phạm vi order.create của người gọi →
-// 403 forbidden, không lưu theo khóa (Task 411).
+// 403 forbidden, không lưu theo khóa (Task 411). Giảm tay (lineDiscount, orderDiscount khác 0)
+// cần thêm order.discount, unitPrice khác giá niêm yết lúc tạo cần thêm order.price,
+// copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden (PQ-1).
 //
 // POST /api/v1/orders
 func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9135,8 +9138,9 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 
 // handleCreateReturnRequest handles createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
-// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
+// Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
+// đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
+// không tạo phiếu.
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17680,7 +17684,10 @@ func (s *Server) handleGetOrderSettingsRequest(args [0]string, argsEscaped bool,
 //
 // Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một
 // dòng, ngay sau là các nguồn của kênh. Người chỉ có quyền trên một số Page chỉ
-// thấy đơn của các Page đó.
+// thấy đơn của các Page đó. Dòng nguồn (và lọc sourceId) cần thêm
+// report.source.read, dòng kênh (và lọc channel) cần thêm report.channel.read: thiếu một
+// thì không có dòng của phần đó, thiếu cả hai hay lọc theo phần không có quyền
+// → 403 forbidden (PQ-1).
 //
 // GET /api/v1/reports/sales/source-funnel
 func (s *Server) handleGetOrderSourceFunnelRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19603,6 +19610,108 @@ func (s *Server) handleGetSalesReportRunFileRequest(args [1]string, argsEscaped 
 	}
 
 	if err := encodeGetSalesReportRunFileResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetSalesRevenueRequest handles getSalesRevenue operation.
+//
+// Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách
+// trả trừ ở ngày kho nhận. Đơn đã giao rồi bị hãng đảo không tính, trừ phần
+// khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất trước.
+// Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn,
+// và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi nhuận chưa
+// cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit, missingCost.
+// Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/revenue
+func (s *Server) handleGetSalesRevenueRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSalesRevenueOperation,
+			ID:   "getSalesRevenue",
+		}
+	)
+	params, err := decodeGetSalesRevenueParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSalesRevenueRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSalesRevenueOperation,
+			OperationSummary: "Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)",
+			OperationID:      "getSalesRevenue",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "groupBy",
+					In:   "query",
+				}: params.GroupBy,
+				{
+					Name: "warehouseIds",
+					In:   "query",
+				}: params.WarehouseIds,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSalesRevenueParams
+			Response = GetSalesRevenueRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSalesRevenueParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSalesRevenue(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSalesRevenue(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSalesRevenueResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -24735,7 +24844,7 @@ func (s *Server) handleListCustomerMergeCandidatesRequest(args [1]string, argsEs
 
 // handleListCustomerPurchasesRequest handles listCustomerPurchases operation.
 //
-// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+// Cần cả customer.detail và order.read. Dòng sale là món khách đã nhận của đơn Thành
 // công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
 // đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
 // 404 not_found; con trỏ hỏng → 400 invalid_input.
@@ -35518,7 +35627,9 @@ func (s *Server) handleResolveAddressChangeRequest(args [1]string, argsEscaped b
 //
 // Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
-// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
+// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
+// đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
+// không đổi gì (PQ-1).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (s *Server) handleResolveOrderDuplicateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -43112,7 +43223,10 @@ func (s *Server) handleUpdateFulfillmentSettingsRequest(args [0]string, argsEsca
 // handleUpdateOrderRequest handles updateOrder operation.
 //
 // Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment.
+// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
+// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
+// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
+// 403 forbidden.
 //
 // PATCH /api/v1/orders/{id}
 func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -43160,7 +43274,7 @@ func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    UpdateOrderOperation,
-			OperationSummary: "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment",
+			OperationSummary: "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden",
 			OperationID:      "updateOrder",
 			Body:             request,
 			RawBody:          rawBody,
