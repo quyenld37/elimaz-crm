@@ -3087,6 +3087,17 @@ func (UnimplementedHandler) ListStockDocuments(ctx context.Context, params ListS
 	return r, ht.ErrNotImplemented
 }
 
+// ListStockMoveLines implements listStockMoveLines operation.
+//
+// Mỗi dòng là một biến thể trong một phiếu của listStockMoves; lọc, phạm vi kho,
+// khoảng ngày, con trỏ và phần ẩn giá, ẩn tên khách như ở đó. variantId, productId
+// lọc theo biến thể, theo mẫu (cả hai: phải khớp cả hai).
+//
+// GET /api/v1/inventory/move-lines
+func (UnimplementedHandler) ListStockMoveLines(ctx context.Context, params ListStockMoveLinesParams) (r ListStockMoveLinesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListStockMoves implements listStockMoves operation.
 //
 // Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công,

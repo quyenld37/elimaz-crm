@@ -308,6 +308,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/inventory/legacy-returns", OperationID: "listLegacyReturns", Permission: "inventory.legacy_return.create", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/inventory/legacy-returns", OperationID: "createLegacyReturn", Permission: "inventory.legacy_return.create", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/legacy-returns/{id}", OperationID: "getLegacyReturn", Permission: "inventory.legacy_return.create", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/inventory/move-lines", OperationID: "listStockMoveLines", Permission: "inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/moves", OperationID: "listStockMoves", Permission: "inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/moves/{key}", OperationID: "getStockMove", Permission: "inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/opening-stocktakes", OperationID: "listOpeningStocktakes", Permission: "inventory.read", Auth: "access"},

@@ -52,6 +52,9 @@ func sellerExempt() map[string]string {
 			"đúng mã đơn): việc hệ thống, không thuộc người bán nào; chỉ trả mã món flash để báo hiệu dựng lại cờ hết suất",
 		"internal/queries/stock_moves_dynsql.go#soldItemSQL": "phiếu kho (KHO-3): kho giữ hàng của mọi người bán, phạm vi " +
 			"là kho; dòng đơn tra theo khóa chính từ mã giữ hàng ghi trong sổ",
+		"internal/queries/stock_moves_dynsql.go#lineVariants": "phiếu kho (KHO-4): phạm vi là kho; đổi mẫu thành mã biến thể " +
+			"để lọc sổ, mọi người bán",
+		"internal/queries/stock_moves_dynsql.go#lineVariantRows": "phiếu kho (KHO-4): như moveDetailSQL",
 		"internal/queries/stock_moves_dynsql.go#stockMovesSQL": "phiếu kho (KHO-3): như trên; mã đơn, tên khách tra theo khóa " +
 			"chính của đơn sinh ra phiếu",
 		"internal/queries/stock_moves_dynsql.go#moveDetailSQL": "phiếu kho (KHO-3): như trên; tên hàng tra theo mã biến thể " +
