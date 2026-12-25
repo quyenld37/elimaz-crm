@@ -348,6 +348,10 @@ func TestStatusMatrix_RedeliveredCountsOnce(t *testing.T) {
 			{"2026-12-01", "2026-12-31", dec},
 			{"2026-11-01", "2026-12-31", dec},
 		}},
+		{"đúng 00:00 ngày đầu tháng sau", time.Date(2026, 12, 1, 0, 0, 0, 0, VN).UTC(), []period{
+			{"2026-11-01", "2026-11-30", ""},
+			{"2026-12-01", "2026-12-31", "2026-12-01 01/12/2026: delivered=1"},
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
