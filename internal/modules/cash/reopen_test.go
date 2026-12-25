@@ -12,8 +12,11 @@ import (
 
 // Phần tiền của mở lại đơn đã hủy (ADR-51). D2: tổng 630.000, cọc 200.000.
 
+// reopen bổ sung tỉnh, xã cho đơn mẫu (shop.Order tạo đơn thiếu hai mã này, mở lại đơn thì phải có) rồi mở lại.
 func (e *payEnv) reopen(id uuid.UUID) order.Order {
 	e.t.Helper()
+	e.staff.ExecSQL(e.t, e.tenant, `UPDATE ord.orders SET ship_address = ship_address || '{"provinceCode":"79","wardCode":"26734"}',
+		address_complete = true WHERE id = $1`, id)
 	var o order.Order
 	if err := e.app(func(tx pgx.Tx) (err error) {
 		cur, err := order.Get(e.t.Context(), tx, e.seller, id)

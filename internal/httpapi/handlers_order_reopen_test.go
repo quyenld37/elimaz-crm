@@ -13,6 +13,8 @@ func TestOrderAPI_Reopen(t *testing.T) {
 	e := newM3Env(t)
 	o := e.cancelledDepositOrder(t)
 	path := "/api/v1/orders/" + o.ID.String()
+	e.staff.ExecSQL(t, e.tenant, `UPDATE ord.orders SET ship_address = ship_address || '{"provinceCode":"79","wardCode":"26734"}',
+		address_complete = true WHERE id = $1`, o.ID) // đơn mẫu thiếu tỉnh, xã; mở lại đơn thì phải có
 	code, cur := e.send(http.MethodGet, path, m3Manager, "")
 	if code != http.StatusOK || cur["status"] != "cancelled" {
 		t.Fatalf("đơn hủy: %d %v", code, cur)

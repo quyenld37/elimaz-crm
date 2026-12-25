@@ -163,7 +163,7 @@ func OrderCouponCode(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (string,
 	return code, nil
 }
 
-// HoldsCoupon: đơn orderID còn giữ lượt mã đang hiệu lực; đơn đã hủy chỉ còn giữ khi mã tắt release_on_cancel.
+// HoldsCoupon báo đơn orderID còn giữ lượt mã đang hiệu lực; đơn đã hủy chỉ còn giữ khi mã tắt release_on_cancel.
 func HoldsCoupon(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (bool, error) {
 	_, err := store.New(tx).ActiveRedemptionByOrder(ctx, orderID)
 	if errors.Is(err, pgx.ErrNoRows) {
