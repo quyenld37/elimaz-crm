@@ -17726,11 +17726,29 @@ components:
       enum: [open, applied, cancelled]
     StocktakeLine:
       type: object
-      required: [variantId, expectedOnShelf, counted, delta, countedAt, version, onHand, held, inTransit, damaged, available, availableAfter]
+      required: [variantId, productId, productCode, sku, barcode, productName, color, size, expectedOnShelf, counted, delta, countedAt, version, onHand, held, inTransit, damaged, available, availableAfter]
       properties:
         variantId:
           type: string
           format: uuid
+        productId:
+          type: string
+          format: uuid
+        productCode:
+          type: string
+        sku:
+          type: string
+        barcode:
+          type: string
+        productName:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        image:
+          $ref: "#/components/schemas/ProductCover"
+          description: Ảnh món (cùng màu trước, rồi theo vị trí); mẫu chưa có ảnh thì không có
         expectedOnShelf:
           type: integer
           format: int32
@@ -17794,6 +17812,9 @@ components:
         appliedAt:
           type: string
           format: date-time
+        startedBy:
+          $ref: "#/components/schemas/Actor"
+          description: Người tạo phiên; phiên cũ không lưu người mở thì không có
         lines:
           type: array
           items:
