@@ -61759,7 +61759,7 @@ func (s *InventoryStockTotals) Encode(e *jx.Encoder) {
 func (s *InventoryStockTotals) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("quantity")
-		s.Quantity.Encode(e)
+		e.Int64(s.Quantity)
 	}
 	{
 		e.FieldStart("held")
@@ -61825,7 +61825,9 @@ func (s *InventoryStockTotals) Decode(d *jx.Decoder) error {
 		case "quantity":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Quantity.Decode(d); err != nil {
+				v, err := d.Int64()
+				s.Quantity = int64(v)
+				if err != nil {
 					return err
 				}
 				return nil

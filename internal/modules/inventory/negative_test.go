@@ -166,6 +166,24 @@ func TestReserve_WebStillBlocked(t *testing.T) {
 	want(t, e.balance(v), inventory.Balance{OnHand: 1, Held: 1, InTransit: 1, Available: -1})
 }
 
+// Đơn website đã được hãng lấy hàng, đơn bán âm cùng món giao xong trước: đơn website vẫn giao xong, tồn xuống âm.
+func TestNegativeStock_WebDeliveredAfterPickup(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	v := e.stock(1)
+	web, err := e.reserve(sysActor(), e.line(v, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := e.sell(v, 1)
+	e.must("hãng lấy đơn website", e.startTransit(web, sysActor()))
+	e.must("hãng lấy đơn nhân viên", e.startTransit([]uuid.UUID{id}, sysActor()))
+	e.must("đơn nhân viên giao xong", e.consume([]uuid.UUID{id}, sysActor()))
+	e.must("đơn website giao xong", e.consume(web, sysActor()))
+	want(t, e.balance(v), inventory.Balance{OnHand: -1, Available: -1})
+	e.wantReconciled("sau khi cả hai đơn giao xong")
+}
+
 // Phiếu kho tay làm giảm tồn vẫn bị chặn khi hết hàng, kể cả mã đang âm.
 func TestManualExport_StillBlocked(t *testing.T) {
 	t.Parallel()

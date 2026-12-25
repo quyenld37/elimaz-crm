@@ -112,7 +112,8 @@ func (e *invEnv) runOps(vs []uuid.UUID, ops []propOp) error {
 				err = e.consume(ids, sysActor())
 			}
 		}
-		if err != nil && !errors.Is(err, inventory.ErrInsufficient) && !errors.Is(err, inventory.ErrStateConflict) {
+		if err != nil && !errors.Is(err, inventory.ErrInsufficient) && !errors.Is(err, inventory.ErrStateConflict) &&
+			(!e.negative || !errors.Is(err, inventory.ErrStockShort)) { // bán âm lấy mất hàng của dòng không được vượt tồn
 			return err
 		}
 	}

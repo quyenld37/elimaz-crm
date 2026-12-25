@@ -109,14 +109,15 @@ func (w Writer) Release(ctx context.Context, tx pgx.Tx, reservationIDs []uuid.UU
 
 // StartTransit chuyển các dòng giữ hàng held → in_transit (hãng lấy hàng): held −, in_transit + khi tồn thực còn đủ
 // (on_hand − in_transit ≥ q). Kiểm kho đã làm tồn thực thấp hơn phần giữ (Q8) → *StockShortError (Is ErrStockShort),
-// không đổi gì; giữ bất biến in_transit ≤ on_hand để Consume luôn trừ được. Dòng allow_negative không kiểm tồn thực.
+// không đổi gì; hàng còn trên kệ mới đi được. Dòng allow_negative không kiểm tồn thực.
 func (w Writer) StartTransit(ctx context.Context, tx pgx.Tx, reservationIDs []uuid.UUID, a Actor) error {
 	return w.transition(ctx, tx, reservationIDs, startTransit, a)
 }
 
-// Consume chuyển các dòng giữ hàng in_transit → consumed (giao xong): in_transit −, on_hand − khi on_hand ≥ q; không
-// đủ (số dư đã lệch từ trước) → *StockShortError, không trừ âm; dòng allow_negative thì trừ âm
-// được. Mỗi dòng lưu Giá vốn lúc này của mã (unit_cost, BC-1; chưa có → NULL): sửa Giá vốn sau đó không đổi số đã lưu.
+// Consume chuyển các dòng giữ hàng in_transit → consumed (giao xong): in_transit −, on_hand −. Không
+// kiểm on_hand: hàng đã tới khách, đơn bán âm giao xong trước có thể đã trừ hết tồn, chặn ở đây thì đơn đã giao bị kẹt;
+// thiếu hàng chặn ở StartTransit. Mỗi dòng lưu Giá vốn lúc này của mã (unit_cost, BC-1; chưa có → NULL): sửa Giá vốn sau
+// đó không đổi số đã lưu.
 func (w Writer) Consume(ctx context.Context, tx pgx.Tx, reservationIDs []uuid.UUID, a Actor) error {
 	return w.transition(ctx, tx, reservationIDs, consume, a)
 }
@@ -151,7 +152,7 @@ var (
 	}
 	consume = change{
 		from: StateInTransit, to: StateConsumed, step: stepConsume,
-		moves: []move{{bucketInTransit, -1, condInTransit, false}, {bucketOnHand, -1, condOnHand, true}},
+		moves: []move{{bucketInTransit, -1, condInTransit, false}, {bucketOnHand, -1, condNone, false}},
 	}
 )
 
@@ -231,7 +232,7 @@ func (w Writer) applyMoves(ctx context.Context, tx pgx.Tx, r store.LockReservati
 			return err
 		}
 		if !ok && m.short {
-			return stockShort(ctx, tx, r, m.cond)
+			return stockShort(ctx, tx, r)
 		}
 		if !ok {
 			// Số dư lệch giữ hàng (bất biến hỏng): không xảy ra khi mọi đường đổi tồn đi qua gói này.
@@ -243,17 +244,14 @@ func (w Writer) applyMoves(ctx context.Context, tx pgx.Tx, r store.LockReservati
 }
 
 // stockShort đọc số dư hiện tại (trong tx, sau các bước trước của cùng chuyển trạng thái) để dựng *StockShortError cho
-// dòng giữ hàng r: trên kệ = on_hand − in_transit (lấy hàng, cond on_shelf) hay on_hand (giao, cond on_hand).
-func stockShort(ctx context.Context, tx pgx.Tx, r store.LockReservationsRow, c cond) error {
+// dòng giữ hàng r: trên kệ = on_hand − in_transit.
+func stockShort(ctx context.Context, tx pgx.Tx, r store.LockReservationsRow) error {
 	bs, err := Availability(ctx, tx, r.WarehouseID, []uuid.UUID{r.VariantID})
 	if err != nil {
 		return err
 	}
-	onShelf := bs[0].OnHand
-	if c == condOnShelf {
-		onShelf -= bs[0].InTransit
-	}
 	return &StockShortError{
-		ReservationID: r.ID, VariantID: r.VariantID, WarehouseID: r.WarehouseID, Requested: r.Quantity, OnShelf: onShelf,
+		ReservationID: r.ID, VariantID: r.VariantID, WarehouseID: r.WarehouseID, Requested: r.Quantity,
+		OnShelf: bs[0].OnHand - bs[0].InTransit,
 	}
 }

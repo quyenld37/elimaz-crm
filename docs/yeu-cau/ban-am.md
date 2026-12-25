@@ -32,6 +32,10 @@ Có thể bán = tồn − hỏng − giữ − đang giao.
 
 - Đơn website đã giữ món cuối, nhưng nhân viên bán âm và gửi hàng trước: tới lượt đơn website, hãng lấy hàng thì hệ
   thống báo thiếu hàng (`stock_short`) như khi kiểm kho thiếu. Nhân viên nhập hàng hoặc kiểm kho rồi làm tiếp.
+- Đơn website hãng đã lấy hàng rồi thì luôn giao xong được, kể cả khi đơn bán âm giao trước làm hết tồn; tồn xuống âm.
+- Đơn nhân viên giữ hàng trước migration 0819 không có cờ: tăng số lượng hay lấy hàng khi thiếu vẫn bị chặn như cũ.
+- Đơn nhập từ tệp dự phòng (Excel) kênh thủ công, Facebook cũng là đơn nhân viên lên, được vượt tồn.
+- `crm verify-flash` báo số dư âm khi nhân viên bán âm đúng món đang flash sale; xem đơn của món đó trước khi kết luận.
 - Báo cáo tồn: "Giá trị tồn" của mã có thể bán ≤ 0 để trống, như Nhanh (đã chốt ở báo cáo tồn), không hiện số tiền âm.
 - Bản chụp tồn hằng ngày giữ đúng số âm.
 - Giá vốn khi nhập hàng lúc tồn ≤ 0: lấy giá của phiếu nhập (đã có từ KHO-2).

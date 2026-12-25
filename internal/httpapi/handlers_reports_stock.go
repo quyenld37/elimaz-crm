@@ -101,7 +101,7 @@ func (h *handler) GetInventoryStockTotals(ctx context.Context, params gen.GetInv
 		return nil, fmt.Errorf("báo cáo tồn: %w", err)
 	}
 	out := &gen.InventoryStockTotals{
-		Quantity: gen.ReportCount(t.Quantity), Held: gen.ReportCount(t.Held), InTransit: gen.ReportCount(t.InTransit),
+		Quantity: t.Quantity, Held: gen.ReportCount(t.Held), InTransit: gen.ReportCount(t.InTransit),
 		Available: t.Available, SaleValue: gen.SignedMoney(t.SaleValue), RowCount: gen.ReportCount(t.Rows),
 	}
 	if t.CostValue != nil {
