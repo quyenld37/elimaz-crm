@@ -13,9 +13,9 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Phân quyền | 2/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
 | Cài đặt | 3/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| Hộp chat | 1/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
+| Hộp chat | 2/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 1/7 | ⬜ Chưa | 2/4 | ⬜ Chưa |
-| **Cả tám** | **23/48** | | **17/45** | |
+| **Cả tám** | **24/48** | | **17/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -152,8 +152,8 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 |---|---|---|---|---|---|
 | HC-1 | ADR Pancake | Opus | ⬜ Chưa |  | Đọc thật một page Zalo OA: chủ shop 25/12 cho để tới lúc nối API; HC-2 đến HC-5 chờ, chưa mở pull request |
 | Màn 1 | Khung ba cột, danh sách hội thoại | Sonnet | ✅ Đã pass | 25/12 | Commit `f44e6cef`: tsc, eslint sạch; vitest 171 test đạt; điều phối xem ảnh 1512, 900, 375. Chủ shop 25/12: ba cột từ 1360, sửa cùng Màn 2 |
-| Màn 2 | Đọc và trả lời | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/hop-chat-man-hinh-2512` |
-| Màn 3 | Tab Thông tin | Sonnet | ⬜ Chưa |  | |
+| Màn 2 | Đọc và trả lời | Opus | ✅ Đã pass | 25/12 | Commit `4fce9ccf`, `37669332`, `e02dd4bc`: tsc, eslint sạch; vitest 213 test đạt; bấm thử luồng chữ 41/41 ở 1512, 900, 375; ba cột từ 1360. Khóa: Ảnh/Video chờ HC-5, Mẫu chờ Màn 6. Còn: chưa có nút Đăng xuất nên bản nháp chỉ xóa khi người khác đăng nhập cùng tab |
+| Màn 3 | Tab Thông tin | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/hop-chat-man-hinh-2512` |
 | Màn 5 | Bình luận | Sonnet | ⬜ Chưa |  | |
 | Màn 6 | Mẫu trả lời, nhãn | Sonnet | ⬜ Chưa |  | |
 | Màn 7 | Kênh kết nối, menu | Sonnet | ⬜ Chưa |  | |
