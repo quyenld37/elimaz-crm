@@ -1,7 +1,7 @@
 // Luật chọn kỳ của báo cáo: kỳ mẫu tính theo ngày Việt Nam,
 // khoảng tối đa 366 ngày tính cả hai đầu, không chọn ngày tương lai.
 import { describe, expect, it } from "vitest";
-import { daysBetween, parsePeriod, periodError, presetPeriod, vnToday, writePeriod } from "./period";
+import { daysBetween, parsePeriod, periodError, presetPeriod, sincePeriod, vnToday, writePeriod } from "./period";
 
 const TODAY = "2026-11-27";
 
@@ -18,6 +18,22 @@ describe("presetPeriod", () => {
     expect(presetPeriod("yesterday", TODAY)).toEqual({ preset: "yesterday", from: "2026-11-26", to: "2026-11-26" });
     expect(presetPeriod("7d", TODAY)).toEqual({ preset: "7d", from: "2026-11-21", to: TODAY });
     expect(presetPeriod("month", TODAY)).toEqual({ preset: "month", from: "2026-11-01", to: TODAY });
+  });
+  it("Tuần này, Tuần trước, Tháng trước, 7 ngày (thứ Sáu 25/12/2026)", () => {
+    const fri = "2026-12-25";
+    expect(presetPeriod("week", fri)).toEqual({ preset: "week", from: "2026-12-21", to: fri });
+    expect(presetPeriod("last_week", fri)).toEqual({ preset: "last_week", from: "2026-12-14", to: "2026-12-20" });
+    expect(presetPeriod("last_month", fri)).toEqual({ preset: "last_month", from: "2026-11-01", to: "2026-11-30" });
+    expect(presetPeriod("7d", fri)).toEqual({ preset: "7d", from: "2026-12-19", to: fri });
+  });
+  it("Chủ nhật vẫn thuộc tuần bắt đầu từ thứ Hai trước đó; Tháng trước qua ranh năm", () => {
+    expect(presetPeriod("week", "2026-12-27").from).toBe("2026-12-21");
+    expect(presetPeriod("week", "2026-12-21").from).toBe("2026-12-21");
+    expect(presetPeriod("last_month", "2026-01-15")).toEqual({
+      preset: "last_month",
+      from: "2025-12-01",
+      to: "2025-12-31",
+    });
   });
   it("qua ranh tháng và năm", () => {
     expect(presetPeriod("yesterday", "2026-01-01").from).toBe("2025-12-31");
@@ -73,5 +89,13 @@ describe("parsePeriod / writePeriod (kỳ nằm trên địa chỉ để nút qu
       presetPeriod("today", TODAY),
     );
     expect(parsePeriod(new URLSearchParams("ky=lạ"), TODAY)).toEqual(presetPeriod("today", TODAY));
+  });
+});
+
+// Khối Đơn hàng của Tổng quan đếm khác bảng Kênh bán: "N ngày" là hôm nay CỘNG N ngày trước.
+describe("sincePeriod", () => {
+  it("24/12: 2 ngày là 22–24/12, 7 ngày là 17–24/12", () => {
+    expect(sincePeriod(2, "2026-12-24")).toEqual({ preset: "custom", from: "2026-12-22", to: "2026-12-24" });
+    expect(sincePeriod(7, "2026-12-24")).toEqual({ preset: "custom", from: "2026-12-17", to: "2026-12-24" });
   });
 });

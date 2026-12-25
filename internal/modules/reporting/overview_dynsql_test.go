@@ -295,6 +295,14 @@ func TestOverview_Cost(t *testing.T) {
 	}
 }
 
+// pageScopes trả phạm vi của người chỉ có Page page, và của người không có Page nào.
+func (e setEnv) pageScopes(page uuid.UUID) (onPage, none DataScope) {
+	none = DataScope{TenantID: e.tenant, SellerID: e.all.SellerID}
+	onPage = none
+	onPage.PageIDs = []uuid.UUID{page}
+	return onPage, none
+}
+
 // Phạm vi: người chỉ có một Page chỉ thấy đơn của Page đó (đơn không Page bị loại); không grant thì 0; lọc kho chỉ thu
 // hẹp, không mở thêm Page; người bán khác, tenant khác không lọt vào.
 func TestOverview_Scope(t *testing.T) {
@@ -319,8 +327,7 @@ func TestOverview_Scope(t *testing.T) {
 	})
 	e.outsiders(t, p1)
 
-	onP1 := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID, PageIDs: []uuid.UUID{p1}}
-	none := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID}
+	onP1, none := e.pageScopes(p1)
 	for _, c := range []struct {
 		name       string
 		s          DataScope

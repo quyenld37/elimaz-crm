@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
+import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 
 export const DEFAULT_PROFILE: ProfileName = "thuong";
@@ -45,6 +46,17 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         send(baoCaoGia(req.method ?? "GET", url, body));
       });
       return;
+    }
+    if (
+      profile === "thuong" &&
+      /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$|orders$|orders\/counts$|reports\/)/u.test(pathname)
+    ) {
+      const base = () => fakeResponse(spec, req.method ?? "GET", pathname, profile);
+      const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base) : undefined;
+      if (own !== undefined) {
+        send(own);
+        return;
+      }
     }
     if (
       profile === "thuong" &&
