@@ -13,7 +13,7 @@ import (
 // m6Operations là bảng operation của kế hoạch M6, Task 225 (M6-02; hợp đồng viết một lần cho cả mốc): operationId,
 // "METHOD đường", quyền. Dòng gộp của bảng kế hoạch (bốn operation lần chạy của tồn kho, bốn của xuất danh sách khách)
 // tách thành từng operation; Task 578 thêm getSalesDiscountsReport,
-// Tổng quan PR TQ-1 thêm getSalesOverview, PR BC-4 thêm getOrderStatusMatrix, getOrderSourceFunnel.
+// Tổng quan PR TQ-1 thêm getSalesOverview, PR TQ-3 thêm getInventoryStockTotals, PR BC-4 thêm getOrderStatusMatrix, getOrderSourceFunnel.
 func m6Operations() [][3]string {
 	return [][3]string{
 		{"getSalesDashboard", "GET /api/v1/reports/sales/dashboard", "report.sales.read"},
@@ -27,6 +27,7 @@ func m6Operations() [][3]string {
 		{"getSalesBestSellers", "GET /api/v1/reports/sales/best-sellers", "report.sales.read"},
 		{"getSalesReportFilters", "GET /api/v1/reports/sales/filters", "report.sales.read"},
 		{"getInventoryStock", "GET /api/v1/reports/inventory/stock", "report.inventory.read"},
+		{"getInventoryStockTotals", "GET /api/v1/reports/inventory/stock/totals", "report.inventory.read"},
 		{"getInventoryMovements", "GET /api/v1/reports/inventory/movements", "report.inventory.read"},
 		{"createSalesReportRun", "POST /api/v1/reports/sales/runs", "report.sales.read"},
 		{"listSalesReportRuns", "GET /api/v1/reports/sales/runs", "report.sales.read"},
@@ -49,8 +50,8 @@ func m6Operations() [][3]string {
 func TestM6Contract_Operations(t *testing.T) {
 	t.Parallel()
 	ops := m6Operations()
-	if len(ops) != 24 {
-		t.Fatalf("bảng M6 có 24 operation (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + hai báo cáo BC-4), bảng test có %d", len(ops))
+	if len(ops) != 25 {
+		t.Fatalf("bảng M6 có 25 operation (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + tổng tồn TQ-3 + hai báo cáo BC-4), bảng test có %d", len(ops))
 	}
 	checkContractOps(t, "M6", ops)
 	writes := 0
