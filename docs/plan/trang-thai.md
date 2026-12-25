@@ -48,7 +48,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | chưa | chưa | chưa | chưa | chưa |
+| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chờ chủ shop | chưa | chưa | chưa |
 | 7 | Khuyến mãi | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | 8 | Cài đặt | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
 | 8 | Phân quyền | đã ghi plan | chưa | chưa | chưa | chưa | chưa | chưa |
@@ -85,3 +85,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 24/12/2026 · làn B · Đơn hàng · máy chủ PR 1–4 của plan kỹ thuật code xong, thêm theo lời chủ shop: xóa đơn tự đóng yêu cầu còn mở, đơn đã xóa có trạng thái `deleted` riêng với website, danh sách trả tên tỉnh và xã · gộp thành một pull request #13; reviewer cả nhánh ĐẠT; `go build`, `go vet`, lint, oasdiff, jscpd qua ở máy. Test cần database: lượt CI đầu đỏ 2 ca (test dựng dữ liệu trên schema cũ), đã sửa, chờ lượt chạy lại. Chưa làm: website hiểu `deleted` (phải xong trước khi lên production).
 - 24/12/2026 · làn A · Đơn hàng · gói bằng chứng phần màn hình còn lại (việc 7 bổ sung, 10, 11; giao-hang việc 1) · đi ba đường của việc 8, các thao tác thêm và các ca lỗi ở 1512 và 375 trên màn giả; ảnh ở `docs/plan/bang-chung/don-hang/`, có mục Chưa kiểm. Sửa 2 lỗi tìm được khi đi ca lỗi, mở chọn món hết hàng, hành trình dùng tên của Nhanh. Kết quả test ghi ở pull request. Chờ chủ shop chốt.
 - 25/12/2026 · điều phối · Đơn hàng, Tổng quan, Báo cáo · viết plan chi tiết: Đơn hàng PR 5–13 và nối API; Tổng quan, Báo cáo đủ màn hình và máy chủ; thêm bảng tiến độ 8 module · đối số trên Nhanh (chỉ xem): Lợi nhuận ở Tổng quan không khớp báo cáo Doanh thu nên khóa hai cột Lợi nhuận, %DT theo luật đã chốt; chưa code dòng nào.
+- 25/12/2026 · điều phối · Báo cáo · dựng xong 6 việc màn hình bằng dữ liệu giả: trang danh sách, Doanh thu, Trạng thái, Kênh bán và nguồn, Bán chạy, Tồn kho · tự kiểm ở 1512, 768, 375; bấm ô ra đúng số đơn; sửa menu Cột tràn khỏi màn điện thoại; ảnh ở `docs/plan/bang-chung/bao-cao/`. Chưa kiểm: số thật, điện thoại thật, link sản phẩm (màn Sản phẩm chưa gộp). Chờ chủ shop chốt rồi mới nối API.
