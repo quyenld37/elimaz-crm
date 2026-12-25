@@ -15,7 +15,6 @@ func TestStocktakeAPI_LineProductAndCreator(t *testing.T) {
 	e := newInvAPIEnv(t)
 	e.grantStocktake()
 	v1, v2 := e.variant(e.w1, 5), e.variant(e.w1, 3)
-	red := e.colorImages()
 	var opener uuid.UUID
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT id FROM identity.users WHERE email = $1", stkCountW1).Scan(&opener)
@@ -26,7 +25,10 @@ func TestStocktakeAPI_LineProductAndCreator(t *testing.T) {
 	assertStkCreator(t, "mở phiên", s, opener)
 
 	l := mustOK(t, "đếm v1", e.countStk(stkApply, id, v1, `{"counted":5}`, "c1"), http.StatusOK)
-	e.assertStkLine("đếm v1", l, v1, "QK01-1", "BC000001", "S1", red)
+	if img, ok := l["image"]; ok || l["sku"] != "QK01-1" {
+		t.Fatalf("đếm v1 khi mẫu chưa có ảnh: sku %v, image %v; mong QK01-1, không có image", l["sku"], img)
+	}
+	red := e.colorImages()
 	mustOK(t, "đếm v2", e.countStk(stkApply, id, v2, `{"counted":2}`, "c2"), http.StatusOK)
 
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {

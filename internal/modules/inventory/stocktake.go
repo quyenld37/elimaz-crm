@@ -397,6 +397,11 @@ func GetStocktake(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Stocktake, []St
 	return s, ls, nil
 }
 
+// StocktakeHeader là GetStocktake không kèm dòng, cho nơi chỉ cần biết kho và trạng thái của phiên.
+func StocktakeHeader(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Stocktake, error) {
+	return getStocktake(ctx, store.New(tx), id)
+}
+
 func getStocktake(ctx context.Context, q *store.Queries, id uuid.UUID) (Stocktake, error) {
 	r, err := q.GetStocktake(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {

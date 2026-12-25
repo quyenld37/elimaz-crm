@@ -34,6 +34,15 @@ func stocktakeAt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UU
 	return s, ls, canAt(u, s.WarehouseID, perms...)
 }
 
+// canStocktake kiểm u được kiểm kho ở kho của phiên id. Không đọc dòng: quét mã gọi hàm này mỗi lần.
+func canStocktake(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UUID) error {
+	s, err := inventory.StocktakeHeader(ctx, tx, id)
+	if err != nil {
+		return err //nolint:wrapcheck // sentinel của inventory
+	}
+	return canAt(u, s.WarehouseID, permStocktake)
+}
+
 // StartStocktake (POST /api/v1/inventory/stocktakes, inventory.stocktake ở kho của yêu cầu) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -69,7 +78,7 @@ func (h *handler) RecordStocktakeCount(ctx context.Context, req *gen.RecordStock
 		lineVersion = &req.LineVersion.Value
 	}
 	out, err := h.inventoryWrite(ctx, http.StatusOK, func(tx pgx.Tx, _ inventory.Writer, u identity.AuthUser) (any, error) {
-		if _, _, err := stocktakeAt(ctx, tx, u, params.ID, permStocktake); err != nil {
+		if err := canStocktake(ctx, tx, u, params.ID); err != nil {
 			return nil, err
 		}
 		l, err := inventory.RecordCount(ctx, tx, params.ID, params.VariantId, req.Counted, lineVersion, staffActor(u))
