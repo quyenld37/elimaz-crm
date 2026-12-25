@@ -486,6 +486,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"promotion.ErrPercentTooHigh", promotion.ErrPercentTooHigh, http.StatusUnprocessableEntity, "percent_too_high"},
 		{"promotion.ErrCampaignRunning", promotion.ErrCampaignRunning, http.StatusConflict, "campaign_running"},
 		{"promotion.ErrBatchConflict", promotion.ErrBatchConflict, http.StatusUnprocessableEntity, "batch_conflict"},
+		{"promotion.ErrBatchManagedByWebsite", promotion.ErrBatchManagedByWebsite, http.StatusConflict, "batch_managed_by_website"},
 		{"promotion.ErrRunInProgress", promotion.ErrRunInProgress, http.StatusConflict, "another_run_in_progress"},
 		{"promotion.ErrInvalidGiftSettings", promotion.ErrInvalidGiftSettings, http.StatusUnprocessableEntity, "invalid_gift_settings"},
 		{"promotion.ErrNotEditable", promotion.ErrNotEditable, http.StatusUnprocessableEntity, "not_editable"},

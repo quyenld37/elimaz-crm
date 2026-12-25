@@ -55,12 +55,44 @@ const (
 	externalRefKey        = "orders_external_ref_key"
 )
 
-// LineInput là một dòng đơn nhập: biến thể, số lượng (> 0, int32 như inventory.ReserveLine), giảm giá dòng (đồng).
+// LiveRefPrefix là phần đầu ExternalRef của đơn chốt từ comment live (conversation tạo): giá theo live, không sửa tay.
+const LiveRefPrefix = "fb_comment:"
+
+// LineInput là một dòng đơn nhập: biến thể, số lượng (> 0, int32 như inventory.ReserveLine), giảm giá dòng (đồng),
+// UnitPrice là giá bán nhân viên gõ (nil: giá hiện hành của biến thể), chỉ ở đơn được sửa giá (staffOrder).
 type LineInput struct {
 	VariantID    uuid.UUID
 	Quantity     int32
 	LineDiscount int64
+	UnitPrice    *int64
 }
+
+// PriceChange là một dòng có giá bán gõ tay khác giá trước đó (tạo đơn, dòng mới: giá của biến thể; dòng đang có: giá
+// đang lưu). Bên gọi ghi vào audit.
+type PriceChange struct {
+	SKU  string `json:"sku"`
+	From int64  `json:"from"`
+	To   int64  `json:"to"`
+}
+
+// staffOrder: đơn kênh channel, mã ngoài externalRef là đơn nhân viên lên: được gõ giá bán, được vượt tồn
+// (docs/yeu-cau/ban-am.md). Đơn web (kể cả flash sale) và đơn chốt live theo giá máy chủ, hết hàng thì chặn.
+func staffOrder(channel, externalRef string) bool {
+	return channel != ChannelWeb && !strings.HasPrefix(externalRef, LiveRefPrefix)
+}
+
+// staffMade là staffOrder của đơn đã có.
+func (o Order) staffMade() bool {
+	ref := ""
+	if o.ExternalRef != nil {
+		ref = *o.ExternalRef
+	}
+	return staffOrder(o.Channel, ref)
+}
+
+func validUnitPrice(p *int64) bool { return p == nil || money(*p) }
+
+func samePrice(a, b *int64) bool { return a == b || (a != nil && b != nil && *a == *b) }
 
 // CreateInput là một lần tạo đơn (kế hoạch M2, Task M2-16). SellerID rỗng → catalog.DefaultSeller; WarehouseID rỗng →
 // inventory.DefaultWarehouse; Channel rỗng → manual; OrderType rỗng → ship. ShipAddress nil chỉ được với ý định
@@ -96,11 +128,12 @@ type Warning struct {
 }
 
 // CreateResult là kết quả Create: đơn đủ dòng như Get, cảnh báo, Replayed khi khóa nghiệp vụ đã có đơn cùng nội dung
-// (trả đơn đó, không ghi gì).
+// (trả đơn đó, không ghi gì). PriceChanges: các dòng bán khác giá của biến thể (rỗng khi Replayed).
 type CreateResult struct {
-	Order    Order
-	Warnings []Warning
-	Replayed bool
+	Order        Order
+	Warnings     []Warning
+	Replayed     bool
+	PriceChanges []PriceChange
 }
 
 // Create tạo đơn trong tx của bên gọi (04 mục 3 quy tắc 3: một transaction; mọi lỗi → bên gọi lùi cả transaction, không
@@ -118,7 +151,8 @@ type CreateResult struct {
 //  5. Chèn đơn (mã từ nextCode, cod_amount = grand_total; nháp hạn now + DraftTTL), dòng theo thứ tự nhập.
 //  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),
 //     tính lại tiền bằng pricing.Compute với CouponDiscount, ghi tổng đơn và phần chia về dòng (applyCoupon).
-//  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError).
+//  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError, trừ đơn nhân viên lên:
+//     staffOrder, được vượt tồn).
 //  8. recordCreated: lịch sử, sự kiện order.created (+ order.confirmed), báo hiệu.
 //
 // Audit do bên gọi ghi bằng Order.AuditFields (order không nhập identity). Không giữ trạng thái giữa các lần chạy lại.
@@ -190,7 +224,7 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, web *webP
 	if err := w.recordCreated(ctx, tx, o, a, now); err != nil {
 		return CreateResult{}, err
 	}
-	return CreateResult{Order: o, Warnings: warnings}, nil
+	return CreateResult{Order: o, Warnings: warnings, PriceChanges: priceChanges(d.lines)}, nil
 }
 
 // prepared là đầu vào đã kiểm, chuẩn hóa (dòng đã gộp, địa chỉ đã cắt khoảng trắng, mặc định đã chọn).
@@ -228,10 +262,8 @@ func prepare(in CreateInput) (prepared, error) {
 			return prepared{}, fmt.Errorf("%w: mã giảm giá", ErrInvalidInput)
 		}
 	}
-	for _, l := range in.Lines {
-		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) {
-			return prepared{}, ErrInvalidInput
-		}
+	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef)); err != nil {
+		return prepared{}, err
 	}
 	var err error
 	if p.lines, err = mergeLines(in.Lines); err != nil {
@@ -262,6 +294,19 @@ func prepare(in CreateInput) (prepared, error) {
 		return prepared{}, ErrAddressIncomplete
 	}
 	return p, nil
+}
+
+// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán.
+func checkLines(lines []LineInput, editable bool) error {
+	for _, l := range lines {
+		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) {
+			return ErrInvalidInput
+		}
+		if l.UnitPrice != nil && !editable {
+			return fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
+		}
+	}
+	return nil
 }
 
 // cleanAddress kiểm địa chỉ giao theo luật M1 (tên, SĐT, số nhà) và độ dài mã tỉnh, xã; trả bản đã cắt khoảng trắng.
@@ -332,7 +377,8 @@ func (p prepared) customerInput() customer.OrderCustomerInput {
 // fingerprint là mã băm nội dung của một lần tạo đơn (QĐ1 của Task 73): phần đầu vào còn đọc lại được từ đơn đã lưu.
 // Khách chỉ tính khi đầu vào chọn khách có sẵn (khách mới được tạo trong chính lần đó). Coupon là mã giảm giá viết hoa
 // (mã không phân biệt hoa thường; đơn đã lưu: promotion.OrderCouponCode — lượt đang hiệu lực, hay lượt đã trả khi đơn
-// hủy, Task M2-21).
+// hủy, Task M2-21). Giá bán gõ tay không nằm trong mã băm (đơn đã lưu không biết giá là gõ tay hay của biến thể): replay
+// so riêng (samePrices).
 type fingerprint struct {
 	Coupon                                  string
 	Seller, Warehouse                       uuid.UUID
@@ -356,8 +402,12 @@ func (p prepared) fingerprint() []byte {
 		Seller: p.seller, Warehouse: p.wh, Channel: p.channel, ExternalRef: p.in.ExternalRef,
 		CarrierNote: p.in.CarrierNote, Type: p.oType, TrafficSource: p.in.TrafficSourceID, Customer: p.in.Customer.CustomerID,
 		CareBy: p.in.CareBy, Conversation: p.in.ConversationID, ChannelAccount: p.in.ChannelAccountID,
-		Replaced: p.in.ReplacedReturnID, Lines: p.lines, ShippingFee: p.in.ShippingFee, OrderDiscount: p.in.OrderDiscount,
+		Replaced: p.in.ReplacedReturnID, ShippingFee: p.in.ShippingFee, OrderDiscount: p.in.OrderDiscount,
 		Coupon: strings.ToUpper(p.coupon),
+	}
+	f.Lines = slices.Clone(p.lines)
+	for i := range f.Lines {
+		f.Lines[i].UnitPrice = nil
 	}
 	if p.addr != nil {
 		f.Address = *p.addr
@@ -387,6 +437,20 @@ func storedFingerprint(o Order, coupon string, withCustomer bool) []byte {
 	return f.sum()
 }
 
+// samePrices: mọi dòng gõ giá của p có đúng đơn giá đã lưu ở đơn o (một biến thể một dòng).
+func (p prepared) samePrices(o Order) bool {
+	stored := make(map[uuid.UUID]int64, len(o.Items))
+	for _, it := range o.Items {
+		stored[it.VariantID] = it.UnitPrice
+	}
+	for _, l := range p.lines {
+		if l.UnitPrice != nil && stored[l.VariantID] != *l.UnitPrice {
+			return false
+		}
+	}
+	return true
+}
+
 // replay: khóa nghiệp vụ của p đã có đơn → (đơn, true, nil) khi cùng nội dung, ErrDuplicateOrder khi khác.
 func replay(ctx context.Context, tx pgx.Tx, p prepared) (CreateResult, bool, error) {
 	id, err := store.New(tx).OrderByIdempotencyKey(ctx, store.OrderByIdempotencyKeyParams{
@@ -409,7 +473,8 @@ func replay(ctx context.Context, tx pgx.Tx, p prepared) (CreateResult, bool, err
 	if err != nil {
 		return CreateResult{}, false, fmt.Errorf("mã giảm giá của đơn đã có: %w", err)
 	}
-	if !bytes.Equal(storedFingerprint(o, coupon, p.in.Customer.CustomerID != nil), p.fingerprint()) {
+	if !bytes.Equal(storedFingerprint(o, coupon, p.in.Customer.CustomerID != nil), p.fingerprint()) ||
+		!p.samePrices(o) {
 		return CreateResult{}, false, ErrDuplicateOrder
 	}
 	return CreateResult{Order: o, Replayed: true}, true, nil
@@ -446,7 +511,7 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 	in := pricing.Input{OrderDiscount: p.in.OrderDiscount, ShippingFee: p.in.ShippingFee}
 	for i, l := range lines {
 		in.Lines = append(in.Lines, pricing.Line{
-			Key: i, Qty: int64(l.qty), UnitPrice: l.variant.Price, LineDiscount: l.discount,
+			Key: i, Qty: int64(l.qty), UnitPrice: l.price, LineDiscount: l.discount,
 		})
 	}
 	totals, err := pricing.Compute(in)
@@ -576,22 +641,38 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 		lt := d.totals.Lines[i]
 		if err := q.InsertOrderItem(ctx, store.InsertOrderItemParams{
 			ID: id, SellerID: p.seller, OrderID: orderID, Position: int32(i + 1), VariantID: l.variant.ID,
-			SkuSnapshot: l.variant.SKU, NameSnapshot: l.variant.Name, Quantity: l.qty, UnitPrice: l.variant.Price,
+			SkuSnapshot: l.variant.SKU, NameSnapshot: l.variant.Name, Quantity: l.qty, UnitPrice: l.price,
 			LineDiscount: l.discount, AllocatedOrderDiscount: lt.Allocated, NetAmount: lt.Net,
 		}); err != nil {
 			return nil, nil, fmt.Errorf("ghi dòng đơn: %w", err)
 		}
-		reserve[i] = inventory.ReserveLine{OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty}
+		reserve[i] = inventory.ReserveLine{
+			OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty,
+			AllowNegative: staffOrder(p.channel, p.in.ExternalRef),
+		}
 	}
 	slices.SortFunc(reserve, func(x, y inventory.ReserveLine) int { return bytes.Compare(x.VariantID[:], y.VariantID[:]) })
 	return ids, reserve, nil
 }
 
-// line là một dòng đơn đã kiểm: biến thể bán được (đơn giá hiện hành, Q23), số lượng, giảm dòng.
+// line là một dòng đơn đã kiểm: biến thể bán được, số lượng, giảm dòng, đơn giá bán (giá gõ tay, không gõ thì giá hiện
+// hành của biến thể, Q23).
 type line struct {
 	variant  catalog.SaleVariant
 	qty      int32
 	discount int64
+	price    int64
+}
+
+// priceChanges là các dòng có đơn giá bán khác giá của biến thể.
+func priceChanges(ls []line) []PriceChange {
+	var out []PriceChange
+	for _, l := range ls {
+		if l.price != l.variant.Price {
+			out = append(out, PriceChange{SKU: l.variant.SKU, From: l.variant.Price, To: l.price})
+		}
+	}
+	return out
 }
 
 // saleLines đọc các biến thể của đơn mà who bán được trong một câu (catalog.VariantsForSale); biến thể thiếu trong kết quả được hỏi
@@ -612,7 +693,10 @@ func saleLines(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, in []LineInpu
 		if !ok {
 			return nil, missingVariant(ctx, tx, sellerID, l.VariantID, who)
 		}
-		out[i] = line{variant: v, qty: l.Quantity, discount: l.LineDiscount}
+		out[i] = line{variant: v, qty: l.Quantity, discount: l.LineDiscount, price: v.Price}
+		if l.UnitPrice != nil {
+			out[i].price = *l.UnitPrice
+		}
 	}
 	return out, nil
 }

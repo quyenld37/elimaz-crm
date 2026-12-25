@@ -129,6 +129,9 @@ type Order struct {
 	CreatedBy, CareBy, ConfirmedBy, DiscountApprovedBy           *uuid.UUID
 	DraftExpiresAt, ConfirmedAt, DiscountApprovedAt, CancelledAt *time.Time
 	UpdatedAt                                                    time.Time
+	// AddressFilled: chính lần Confirm vừa trả đơn này đã điền địa chỉ mặc định của khách (cho audit; không lưu, Get luôn
+	// để false).
+	AddressFilled bool
 }
 
 // Writer là đường ghi của order: mỗi lần ghi (trong tx của bên gọi, tenancy.WithTenant hay httpapi.WriteTx) ghi kèm

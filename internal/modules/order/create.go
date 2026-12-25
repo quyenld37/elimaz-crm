@@ -72,7 +72,8 @@ func normalizedShipPhone(p logging.Phone) (logging.Phone, string) {
 
 // mergeLines gộp các dòng cùng biến thể thành một dòng (một biến thể một dòng, ràng buộc order_items_variant_key của
 // M2-05): cộng số lượng và giảm dòng, giữ vị trí lần xuất hiện đầu. Tổng số lượng một biến thể vượt int32, hay tổng
-// giảm dòng vượt giới hạn tiền → ErrInvalidInput.
+// giảm dòng vượt giới hạn tiền, hay hai dòng khác giá bán gõ tay (một dòng gõ, một dòng không cũng là khác) →
+// ErrInvalidInput.
 func mergeLines(items []LineInput) ([]LineInput, error) {
 	out := make([]LineInput, 0, len(items))
 	at := make(map[uuid.UUID]int, len(items))
@@ -84,7 +85,7 @@ func mergeLines(items []LineInput) ([]LineInput, error) {
 			continue
 		}
 		discount, ok := addMoney(out[i].LineDiscount, it.LineDiscount)
-		if it.Quantity > math.MaxInt32-out[i].Quantity || !ok { // số lượng đã kiểm > 0 ở prepare
+		if it.Quantity > math.MaxInt32-out[i].Quantity || !ok || !samePrice(out[i].UnitPrice, it.UnitPrice) { // số lượng đã kiểm > 0 ở prepare
 			return nil, ErrInvalidInput
 		}
 		out[i].Quantity += it.Quantity

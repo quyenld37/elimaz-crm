@@ -1124,6 +1124,17 @@ func (UnimplementedHandler) DeleteCoupon(ctx context.Context, params DeleteCoupo
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteCouponBatch implements deleteCouponBatch operation.
+//
+// Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách;
+// không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website
+// (KM-2).
+//
+// DELETE /api/v1/coupon-batches/{batchId}
+func (UnimplementedHandler) DeleteCouponBatch(ctx context.Context, params DeleteCouponBatchParams) (r DeleteCouponBatchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteCustomer implements deleteCustomer operation.
 //
 // Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -1286,8 +1297,9 @@ func (UnimplementedHandler) EndLiveSessionManually(ctx context.Context, params E
 
 // EraseAffiliatePersonalData implements eraseAffiliatePersonalData operation.
 //
-// Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế,
-// sổ, kỳ chi).
+// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh,
+// ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ mới. Gọi
+// lại trên hồ sơ đã xóa thì không đổi gì.
 //
 // POST /api/v1/affiliates/{id}/erase-personal-data
 func (UnimplementedHandler) EraseAffiliatePersonalData(ctx context.Context, req *AffiliateVersionRequest, params EraseAffiliatePersonalDataParams) (r EraseAffiliatePersonalDataRes, _ error) {
@@ -4449,6 +4461,17 @@ func (UnimplementedHandler) UpdateConversationTag(ctx context.Context, req *Upda
 //
 // PATCH /api/v1/coupons/{couponId}
 func (UnimplementedHandler) UpdateCoupon(ctx context.Context, req *UpdateCouponRequest, params UpdateCouponParams) (r UpdateCouponRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCouponBatch implements updateCouponBatch operation.
+//
+// Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã
+// dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409
+// coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2).
+//
+// PATCH /api/v1/coupon-batches/{batchId}
+func (UnimplementedHandler) UpdateCouponBatch(ctx context.Context, req *UpdateCouponBatchRequest, params UpdateCouponBatchParams) (r UpdateCouponBatchRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

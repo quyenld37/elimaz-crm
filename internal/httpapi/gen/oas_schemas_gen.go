@@ -16040,6 +16040,9 @@ type CouponBatch struct {
 	Template  CouponTemplate        `json:"template"`
 	CreatedAt time.Time             `json:"createdAt"`
 	Purpose   OptCouponBatchPurpose `json:"purpose"`
+	Status    OptCouponStatus       `json:"status"`
+	// Gửi lại khi sửa, xóa đợt (KM-2).
+	Version OptInt64 `json:"version"`
 	// Số mã website đã trao cho khách (getCouponBatch, listCouponBatches).
 	GivenCount OptInt32 `json:"givenCount"`
 	// Số mã đã dùng (getCouponBatch, listCouponBatches).
@@ -16081,6 +16084,16 @@ func (s *CouponBatch) GetCreatedAt() time.Time {
 // GetPurpose returns the value of Purpose.
 func (s *CouponBatch) GetPurpose() OptCouponBatchPurpose {
 	return s.Purpose
+}
+
+// GetStatus returns the value of Status.
+func (s *CouponBatch) GetStatus() OptCouponStatus {
+	return s.Status
+}
+
+// GetVersion returns the value of Version.
+func (s *CouponBatch) GetVersion() OptInt64 {
+	return s.Version
 }
 
 // GetGivenCount returns the value of GivenCount.
@@ -16133,6 +16146,16 @@ func (s *CouponBatch) SetPurpose(val OptCouponBatchPurpose) {
 	s.Purpose = val
 }
 
+// SetStatus sets the value of Status.
+func (s *CouponBatch) SetStatus(val OptCouponStatus) {
+	s.Status = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CouponBatch) SetVersion(val OptInt64) {
+	s.Version = val
+}
+
 // SetGivenCount sets the value of GivenCount.
 func (s *CouponBatch) SetGivenCount(val OptInt32) {
 	s.GivenCount = val
@@ -16150,6 +16173,7 @@ func (s *CouponBatch) SetExpiredCount(val OptInt32) {
 
 func (*CouponBatch) createCouponBatchRes() {}
 func (*CouponBatch) getCouponBatchRes()    {}
+func (*CouponBatch) updateCouponBatchRes() {}
 
 // Ref: #/components/schemas/CouponBatchPage
 type CouponBatchPage struct {
@@ -17490,9 +17514,10 @@ type CreateCouponBatchRequest struct {
 	Prefix OptString `json:"prefix"`
 	// Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT
 	// khi có boundPhones.
-	Quantity    OptInt32       `json:"quantity"`
-	Template    CouponTemplate `json:"template"`
-	BoundPhones []PhoneInput   `json:"boundPhones"`
+	Quantity    OptInt32        `json:"quantity"`
+	Template    CouponTemplate  `json:"template"`
+	Status      OptCouponStatus `json:"status"`
+	BoundPhones []PhoneInput    `json:"boundPhones"`
 	// Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân
 	// biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1).
 	Codes []string `json:"codes"`
@@ -17516,6 +17541,11 @@ func (s *CreateCouponBatchRequest) GetQuantity() OptInt32 {
 // GetTemplate returns the value of Template.
 func (s *CreateCouponBatchRequest) GetTemplate() CouponTemplate {
 	return s.Template
+}
+
+// GetStatus returns the value of Status.
+func (s *CreateCouponBatchRequest) GetStatus() OptCouponStatus {
+	return s.Status
 }
 
 // GetBoundPhones returns the value of BoundPhones.
@@ -17548,6 +17578,11 @@ func (s *CreateCouponBatchRequest) SetTemplate(val CouponTemplate) {
 	s.Template = val
 }
 
+// SetStatus sets the value of Status.
+func (s *CreateCouponBatchRequest) SetStatus(val OptCouponStatus) {
+	s.Status = val
+}
+
 // SetBoundPhones sets the value of BoundPhones.
 func (s *CreateCouponBatchRequest) SetBoundPhones(val []PhoneInput) {
 	s.BoundPhones = val
@@ -17571,11 +17606,12 @@ type CreateCouponRequest struct {
 	MaxUses          OptInt32       `json:"maxUses"`
 	PerCustomerLimit OptInt32       `json:"perCustomerLimit"`
 	// Mặc định true (Q2).
-	ReleaseOnCancel OptBool       `json:"releaseOnCancel"`
-	ValidFrom       time.Time     `json:"validFrom"`
-	ValidTo         time.Time     `json:"validTo"`
-	BoundCustomerId OptUUID       `json:"boundCustomerId"`
-	BoundPhone      OptPhoneInput `json:"boundPhone"`
+	ReleaseOnCancel OptBool         `json:"releaseOnCancel"`
+	ValidFrom       time.Time       `json:"validFrom"`
+	ValidTo         time.Time       `json:"validTo"`
+	Status          OptCouponStatus `json:"status"`
+	BoundCustomerId OptUUID         `json:"boundCustomerId"`
+	BoundPhone      OptPhoneInput   `json:"boundPhone"`
 }
 
 // GetCode returns the value of Code.
@@ -17636,6 +17672,11 @@ func (s *CreateCouponRequest) GetValidFrom() time.Time {
 // GetValidTo returns the value of ValidTo.
 func (s *CreateCouponRequest) GetValidTo() time.Time {
 	return s.ValidTo
+}
+
+// GetStatus returns the value of Status.
+func (s *CreateCouponRequest) GetStatus() OptCouponStatus {
+	return s.Status
 }
 
 // GetBoundCustomerId returns the value of BoundCustomerId.
@@ -17706,6 +17747,11 @@ func (s *CreateCouponRequest) SetValidFrom(val time.Time) {
 // SetValidTo sets the value of ValidTo.
 func (s *CreateCouponRequest) SetValidTo(val time.Time) {
 	s.ValidTo = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CreateCouponRequest) SetStatus(val OptCouponStatus) {
+	s.Status = val
 }
 
 // SetBoundCustomerId sets the value of BoundCustomerId.
@@ -18261,6 +18307,9 @@ type CreateOrderRequestItemsItem struct {
 	VariantId    uuid.UUID `json:"variantId"`
 	Qty          int32     `json:"qty"`
 	LineDiscount OptMoney  `json:"lineDiscount"`
+	// Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn
+	// chốt live gửi → 400.
+	UnitPrice OptMoney `json:"unitPrice"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -18278,6 +18327,11 @@ func (s *CreateOrderRequestItemsItem) GetLineDiscount() OptMoney {
 	return s.LineDiscount
 }
 
+// GetUnitPrice returns the value of UnitPrice.
+func (s *CreateOrderRequestItemsItem) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *CreateOrderRequestItemsItem) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -18291,6 +18345,11 @@ func (s *CreateOrderRequestItemsItem) SetQty(val int32) {
 // SetLineDiscount sets the value of LineDiscount.
 func (s *CreateOrderRequestItemsItem) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *CreateOrderRequestItemsItem) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
 }
 
 // Dấu giới thiệu (affiliate, P2); chỉ chuỗi.
@@ -21475,6 +21534,11 @@ type DeleteConversationTagNoContent struct{}
 
 func (*DeleteConversationTagNoContent) deleteConversationTagRes() {}
 
+// DeleteCouponBatchNoContent is response for DeleteCouponBatch operation.
+type DeleteCouponBatchNoContent struct{}
+
+func (*DeleteCouponBatchNoContent) deleteCouponBatchRes() {}
+
 // DeleteCouponNoContent is response for DeleteCoupon operation.
 type DeleteCouponNoContent struct{}
 
@@ -22304,11 +22368,14 @@ func (s *DispatchReviewReasonStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/EditOrderLine
 type EditOrderLine struct {
-	// Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới.
+	// Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới.
 	ItemId       OptUUID   `json:"itemId"`
 	VariantId    uuid.UUID `json:"variantId"`
 	Qty          int32     `json:"qty"`
 	LineDiscount OptMoney  `json:"lineDiscount"`
+	// Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá
+	// hiện hành. Đơn web, đơn chốt live gửi → 400.
+	UnitPrice OptMoney `json:"unitPrice"`
 }
 
 // GetItemId returns the value of ItemId.
@@ -22331,6 +22398,11 @@ func (s *EditOrderLine) GetLineDiscount() OptMoney {
 	return s.LineDiscount
 }
 
+// GetUnitPrice returns the value of UnitPrice.
+func (s *EditOrderLine) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
 // SetItemId sets the value of ItemId.
 func (s *EditOrderLine) SetItemId(val OptUUID) {
 	s.ItemId = val
@@ -22349,6 +22421,11 @@ func (s *EditOrderLine) SetQty(val int32) {
 // SetLineDiscount sets the value of LineDiscount.
 func (s *EditOrderLine) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *EditOrderLine) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
 }
 
 // Ref: #/components/schemas/EditPostedStockDocumentRequest
@@ -23048,6 +23125,7 @@ func (*ErrorStatusCode) decideLaunchRunRes()                {}
 func (*ErrorStatusCode) deleteAttributeRes()                {}
 func (*ErrorStatusCode) deleteAttributeValueRes()           {}
 func (*ErrorStatusCode) deleteConversationTagRes()          {}
+func (*ErrorStatusCode) deleteCouponBatchRes()              {}
 func (*ErrorStatusCode) deleteCouponRes()                   {}
 func (*ErrorStatusCode) deleteCustomerAddressRes()          {}
 func (*ErrorStatusCode) deleteCustomerRes()                 {}
@@ -23380,6 +23458,7 @@ func (*ErrorStatusCode) updateAutomationRuleRes()           {}
 func (*ErrorStatusCode) updateCarrierAccountRes()           {}
 func (*ErrorStatusCode) updateCategoryRes()                 {}
 func (*ErrorStatusCode) updateConversationTagRes()          {}
+func (*ErrorStatusCode) updateCouponBatchRes()              {}
 func (*ErrorStatusCode) updateCouponRes()                   {}
 func (*ErrorStatusCode) updateCustomerAddressRes()          {}
 func (*ErrorStatusCode) updateCustomerRes()                 {}
@@ -28800,8 +28879,8 @@ func (s *InventoryStockStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/InventoryStockTotals
 type InventoryStockTotals struct {
-	// Tổng tồn (onHand).
-	Quantity  ReportCount `json:"quantity"`
+	// Tổng tồn (onHand); âm được khi có mã đang bán âm.
+	Quantity  int64       `json:"quantity"`
 	Held      ReportCount `json:"held"`
 	InTransit ReportCount `json:"inTransit"`
 	// Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm.
@@ -28824,7 +28903,7 @@ type InventoryStockTotals struct {
 }
 
 // GetQuantity returns the value of Quantity.
-func (s *InventoryStockTotals) GetQuantity() ReportCount {
+func (s *InventoryStockTotals) GetQuantity() int64 {
 	return s.Quantity
 }
 
@@ -28869,7 +28948,7 @@ func (s *InventoryStockTotals) GetMissingCostRows() OptReportCount {
 }
 
 // SetQuantity sets the value of Quantity.
-func (s *InventoryStockTotals) SetQuantity(val ReportCount) {
+func (s *InventoryStockTotals) SetQuantity(val int64) {
 	s.Quantity = val
 }
 
@@ -43218,23 +43297,27 @@ type OptionText string
 
 // Ref: #/components/schemas/Order
 type Order struct {
-	ID                uuid.UUID             `json:"id"`
-	Code              string                `json:"code"`
-	Status            OrderStatus           `json:"status"`
-	CustomerId        uuid.UUID             `json:"customerId"`
-	Subtotal          Money                 `json:"subtotal"`
-	ShippingFee       Money                 `json:"shippingFee"`
-	GrandTotal        Money                 `json:"grandTotal"`
-	CodAmount         Money                 `json:"codAmount"`
-	CreatedAt         time.Time             `json:"createdAt"`
-	Items             []OrderItem           `json:"items"`
-	Version           OptInt64              `json:"version"`
-	Label             OptOrderLabel         `json:"label"`
-	PendingReason     OptPendingReason      `json:"pendingReason"`
-	Warnings          []OrderWarning        `json:"warnings"`
-	Customer          OptOrderCustomer      `json:"customer"`
-	ShipAddress       OptAddress            `json:"shipAddress"`
-	AddressComplete   OptBool               `json:"addressComplete"`
+	ID              uuid.UUID        `json:"id"`
+	Code            string           `json:"code"`
+	Status          OrderStatus      `json:"status"`
+	CustomerId      uuid.UUID        `json:"customerId"`
+	Subtotal        Money            `json:"subtotal"`
+	ShippingFee     Money            `json:"shippingFee"`
+	GrandTotal      Money            `json:"grandTotal"`
+	CodAmount       Money            `json:"codAmount"`
+	CreatedAt       time.Time        `json:"createdAt"`
+	Items           []OrderItem      `json:"items"`
+	Version         OptInt64         `json:"version"`
+	Label           OptOrderLabel    `json:"label"`
+	PendingReason   OptPendingReason `json:"pendingReason"`
+	Warnings        []OrderWarning   `json:"warnings"`
+	Customer        OptOrderCustomer `json:"customer"`
+	ShipAddress     OptAddress       `json:"shipAddress"`
+	AddressComplete OptBool          `json:"addressComplete"`
+	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
+	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.read và order.update; không
+	// ghi vào đơn (Đơn hàng PR 8).
+	SuggestedAddress  OptAddress            `json:"suggestedAddress"`
 	WarehouseId       OptUUID               `json:"warehouseId"`
 	Channel           OptString             `json:"channel"`
 	TrafficSourceId   OptUUID               `json:"trafficSourceId"`
@@ -43351,6 +43434,11 @@ func (s *Order) GetShipAddress() OptAddress {
 // GetAddressComplete returns the value of AddressComplete.
 func (s *Order) GetAddressComplete() OptBool {
 	return s.AddressComplete
+}
+
+// GetSuggestedAddress returns the value of SuggestedAddress.
+func (s *Order) GetSuggestedAddress() OptAddress {
+	return s.SuggestedAddress
 }
 
 // GetWarehouseId returns the value of WarehouseId.
@@ -43581,6 +43669,11 @@ func (s *Order) SetShipAddress(val OptAddress) {
 // SetAddressComplete sets the value of AddressComplete.
 func (s *Order) SetAddressComplete(val OptBool) {
 	s.AddressComplete = val
+}
+
+// SetSuggestedAddress sets the value of SuggestedAddress.
+func (s *Order) SetSuggestedAddress(val OptAddress) {
+	s.SuggestedAddress = val
 }
 
 // SetWarehouseId sets the value of WarehouseId.
@@ -64637,7 +64730,7 @@ type StocktakeShortage struct {
 	Available int32     `json:"available"`
 	// Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy
 	// hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn
-	// (Task 406).
+	// (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn.
 	Orders []StocktakeShortOrder `json:"orders"`
 }
 
@@ -66931,14 +67024,133 @@ func (s *UpdateConversationTagRequest) SetExpectedVersion(val int32) {
 	s.ExpectedVersion = val
 }
 
+// Đợt đã có mã dùng chỉ đổi được name, validTo, maxUses, status.
+// Ref: #/components/schemas/UpdateCouponBatchRequest
+type UpdateCouponBatchRequest struct {
+	Version      int64           `json:"version"`
+	Name         OptString       `json:"name"`
+	DiscountKind OptDiscountKind `json:"discountKind"`
+	Value        OptInt64        `json:"value"`
+	// Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên.
+	MaxDiscount OptNilInt64 `json:"maxDiscount"`
+	MinSubtotal OptMoney    `json:"minSubtotal"`
+	// Số lần dùng của mỗi mã; nhỏ hơn số đã dùng của một mã → 422
+	// max_uses_below_used.
+	MaxUses   OptInt32        `json:"maxUses"`
+	ValidFrom OptDateTime     `json:"validFrom"`
+	ValidTo   OptDateTime     `json:"validTo"`
+	Status    OptCouponStatus `json:"status"`
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateCouponBatchRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetName returns the value of Name.
+func (s *UpdateCouponBatchRequest) GetName() OptString {
+	return s.Name
+}
+
+// GetDiscountKind returns the value of DiscountKind.
+func (s *UpdateCouponBatchRequest) GetDiscountKind() OptDiscountKind {
+	return s.DiscountKind
+}
+
+// GetValue returns the value of Value.
+func (s *UpdateCouponBatchRequest) GetValue() OptInt64 {
+	return s.Value
+}
+
+// GetMaxDiscount returns the value of MaxDiscount.
+func (s *UpdateCouponBatchRequest) GetMaxDiscount() OptNilInt64 {
+	return s.MaxDiscount
+}
+
+// GetMinSubtotal returns the value of MinSubtotal.
+func (s *UpdateCouponBatchRequest) GetMinSubtotal() OptMoney {
+	return s.MinSubtotal
+}
+
+// GetMaxUses returns the value of MaxUses.
+func (s *UpdateCouponBatchRequest) GetMaxUses() OptInt32 {
+	return s.MaxUses
+}
+
+// GetValidFrom returns the value of ValidFrom.
+func (s *UpdateCouponBatchRequest) GetValidFrom() OptDateTime {
+	return s.ValidFrom
+}
+
+// GetValidTo returns the value of ValidTo.
+func (s *UpdateCouponBatchRequest) GetValidTo() OptDateTime {
+	return s.ValidTo
+}
+
+// GetStatus returns the value of Status.
+func (s *UpdateCouponBatchRequest) GetStatus() OptCouponStatus {
+	return s.Status
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateCouponBatchRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetName sets the value of Name.
+func (s *UpdateCouponBatchRequest) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetDiscountKind sets the value of DiscountKind.
+func (s *UpdateCouponBatchRequest) SetDiscountKind(val OptDiscountKind) {
+	s.DiscountKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *UpdateCouponBatchRequest) SetValue(val OptInt64) {
+	s.Value = val
+}
+
+// SetMaxDiscount sets the value of MaxDiscount.
+func (s *UpdateCouponBatchRequest) SetMaxDiscount(val OptNilInt64) {
+	s.MaxDiscount = val
+}
+
+// SetMinSubtotal sets the value of MinSubtotal.
+func (s *UpdateCouponBatchRequest) SetMinSubtotal(val OptMoney) {
+	s.MinSubtotal = val
+}
+
+// SetMaxUses sets the value of MaxUses.
+func (s *UpdateCouponBatchRequest) SetMaxUses(val OptInt32) {
+	s.MaxUses = val
+}
+
+// SetValidFrom sets the value of ValidFrom.
+func (s *UpdateCouponBatchRequest) SetValidFrom(val OptDateTime) {
+	s.ValidFrom = val
+}
+
+// SetValidTo sets the value of ValidTo.
+func (s *UpdateCouponBatchRequest) SetValidTo(val OptDateTime) {
+	s.ValidTo = val
+}
+
+// SetStatus sets the value of Status.
+func (s *UpdateCouponBatchRequest) SetStatus(val OptCouponStatus) {
+	s.Status = val
+}
+
 // Mã đã có lượt dùng chỉ đổi được name, validTo, maxUses, status.
 // Ref: #/components/schemas/UpdateCouponRequest
 type UpdateCouponRequest struct {
-	Version          int64           `json:"version"`
-	Name             OptString       `json:"name"`
-	DiscountKind     OptDiscountKind `json:"discountKind"`
-	Value            OptInt64        `json:"value"`
-	MaxDiscount      OptMoney        `json:"maxDiscount"`
+	Version      int64           `json:"version"`
+	Name         OptString       `json:"name"`
+	DiscountKind OptDiscountKind `json:"discountKind"`
+	Value        OptInt64        `json:"value"`
+	// Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên.
+	MaxDiscount      OptNilInt64     `json:"maxDiscount"`
 	MinSubtotal      OptMoney        `json:"minSubtotal"`
 	Channels         []OrderChannel  `json:"channels"`
 	MaxUses          OptInt32        `json:"maxUses"`
@@ -66970,7 +67182,7 @@ func (s *UpdateCouponRequest) GetValue() OptInt64 {
 }
 
 // GetMaxDiscount returns the value of MaxDiscount.
-func (s *UpdateCouponRequest) GetMaxDiscount() OptMoney {
+func (s *UpdateCouponRequest) GetMaxDiscount() OptNilInt64 {
 	return s.MaxDiscount
 }
 
@@ -67035,7 +67247,7 @@ func (s *UpdateCouponRequest) SetValue(val OptInt64) {
 }
 
 // SetMaxDiscount sets the value of MaxDiscount.
-func (s *UpdateCouponRequest) SetMaxDiscount(val OptMoney) {
+func (s *UpdateCouponRequest) SetMaxDiscount(val OptNilInt64) {
 	s.MaxDiscount = val
 }
 

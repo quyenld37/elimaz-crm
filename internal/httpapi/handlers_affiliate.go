@@ -101,14 +101,18 @@ func affiliateDo[T any](ctx context.Context, h *handler, action, entity string,
 func affiliateOut(f affiliate.Affiliate, full bool, currentTerms *uuid.UUID) gen.Affiliate {
 	out := gen.Affiliate{
 		ID: f.ID, Code: nonEmpty(f.Code.String), FullName: f.FullName, Tier: gen.AffiliateTier(f.Tier),
-		Status: gen.AffiliateStatus(f.Status), StatusReason: f.StatusReason, Channels: nonEmpty(f.Channels),
+		Status: gen.AffiliateStatus(f.Status), StatusReason: f.StatusReason,
 		AppliedVia: gen.AffiliateAppliedVia(f.AppliedVia), WebAccountLinked: gen.NewOptBool(f.WebAccountID.Valid),
 		IdentityVerified: f.IdentityVerifiedAt != nil, IdentityMethod: nonEmpty(f.IdentityMethod.String),
-		IdentityNote: nonEmpty(f.IdentityNote), IdentityVerifiedAt: optTime(f.IdentityVerifiedAt),
-		TermsAccepted: currentTerms != nil && f.TermsVersionID != nil && *f.TermsVersionID == *currentTerms,
-		ApprovedAt:    optTime(f.ApprovedAt), ErasedAt: optTime(f.ErasedAt), CreatedAt: f.CreatedAt, Version: f.Version,
+		IdentityVerifiedAt: optTime(f.IdentityVerifiedAt),
+		TermsAccepted:      currentTerms != nil && f.TermsVersionID != nil && *f.TermsVersionID == *currentTerms,
+		ApprovedAt:         optTime(f.ApprovedAt), ErasedAt: optTime(f.ErasedAt), CreatedAt: f.CreatedAt, Version: f.Version,
 	}
-	if full && f.ErasedAt == nil {
+	if f.ErasedAt != nil { // đã xóa: dữ liệu còn trong database, không trả ra API
+		return out
+	}
+	out.Channels, out.IdentityNote = nonEmpty(f.Channels), nonEmpty(f.IdentityNote)
+	if full {
 		out.Phone, out.Email = gen.NewOptString(f.Phone), nonEmpty(f.Email)
 	}
 	return out
@@ -298,6 +302,9 @@ func (h *handler) affiliateChange(ctx context.Context, id uuid.UUID, action stri
 			return nil, err
 		}
 		body := affiliateOut(f, true, cur)
+		if f.Version == before.Version { // không đổi gì (xóa lần hai): không thêm dòng nhật ký
+			return &body, nil
+		}
 		return &body, h.audit(ctx, tx, u, action, "affiliate", f.ID, affiliate.AuditFields(before), affiliate.AuditFields(f))
 	})
 	if err != nil {

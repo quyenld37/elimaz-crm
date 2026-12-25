@@ -228,6 +228,36 @@ func lockAddressHolder(ctx context.Context, tx pgx.Tx, customerID, addressID uui
 	return addressHolder{id: holderID, row: row}, nil
 }
 
+// DefaultAddress trả địa chỉ mặc định của khách customerID (đọc không khóa): của gốc nhóm hồ sơ đã gộp trước, rồi của hồ
+// sơ con; cùng hạng thì thêm trước. Chỉ địa chỉ có cờ mặc định, không lấy tạm địa chỉ khác. Không có khách hay không
+// có địa chỉ mặc định → nil, nil.
+func DefaultAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (*Address, error) {
+	root, err := RootOf(ctx, tx, customerID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil //nolint:nilnil // không có địa chỉ mặc định không phải lỗi
+	}
+	if err != nil {
+		return nil, err
+	}
+	members, err := GroupMembers(ctx, tx, root)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := store.New(tx).ListGroupAddresses(ctx, members)
+	if err != nil {
+		return nil, fmt.Errorf("đọc địa chỉ mặc định của khách: %w", err)
+	}
+	var best *Address
+	for _, r := range rows {
+		if !r.IsDefault || (best != nil && (r.CustomerID != root || best.CustomerID == root)) {
+			continue
+		}
+		a := addressOf(r)
+		best = &a
+	}
+	return best, nil
+}
+
 func hasDefaultAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (bool, error) {
 	rows, err := store.New(tx).ListGroupAddresses(ctx, []uuid.UUID{customerID})
 	if err != nil {

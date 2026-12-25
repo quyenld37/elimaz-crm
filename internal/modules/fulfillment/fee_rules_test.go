@@ -212,7 +212,7 @@ func TestFeeRules_OtherTenant(t *testing.T) {
 	e := newFeeEnv(t)
 	r := e.create(nil)
 	b := e.s.Tenant(t, "B")
-	asB := func(fn func(tx pgx.Tx) error) error { return tenancy.WithTenant(t.Context(), e.s.App, b, fn) } //nolint:wrapcheck // test
+	asB := func(fn func(tx pgx.Tx) error) error { return tenancy.WithTenant(t.Context(), e.s.App, b, fn) }
 	if err := asB(func(tx pgx.Tx) error {
 		rows, err := fulfillment.ListFeeRules(t.Context(), tx)
 		if len(rows) != 0 {

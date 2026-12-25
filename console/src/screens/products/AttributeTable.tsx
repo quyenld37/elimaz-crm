@@ -1,0 +1,161 @@
+// Bảng thuộc tính: máy tính là bảng, điện thoại là danh sách. Bấm tên hay số giá trị mở popup giá trị.
+import { Ellipsis } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ColumnHead,
+  ColumnRows,
+  ColumnTable,
+  LockedItem,
+  TEXT_LATER,
+  formatCount,
+  type Columns,
+} from "../../shared/khung";
+import { LOCKED_COLUMNS, type AttributeColumnId } from "./attributeColumns";
+import { isProtected, shortId } from "./attributeRules";
+import { HeadLabel } from "./HeadLabel";
+import type { Attribute } from "../../api";
+
+export interface AttributeActions {
+  canManage: boolean;
+  onOpen: (a: Attribute) => void;
+  onEdit: (a: Attribute) => void;
+  onDelete: (a: Attribute) => void;
+}
+
+const RIGHT: Partial<Record<AttributeColumnId, string>> = { values: "text-right", position: "text-right" };
+
+function Name({ a, act }: { a: Attribute; act: AttributeActions }) {
+  return (
+    <Button
+      variant="link"
+      className="h-auto max-w-full justify-start p-0 text-left font-semibold whitespace-normal text-primary-strong max-md:py-1.5"
+      onClick={() => {
+        act.onOpen(a);
+      }}
+    >
+      <span className="line-clamp-2 break-words">{a.name}</span>
+    </Button>
+  );
+}
+
+function RowMenu({ a, act }: { a: Attribute; act: AttributeActions }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" className="max-md:size-11" aria-label={`Thao tác với ${a.name}`}>
+          <Ellipsis />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem
+          onSelect={() => {
+            act.onEdit(a);
+          }}
+        >
+          Sửa
+        </DropdownMenuItem>
+        {!isProtected(a.code) && (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              act.onDelete(a);
+            }}
+          >
+            Xóa
+          </DropdownMenuItem>
+        )}
+        <LockedItem text="Nhập excel" />
+        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function AttributeTable({
+  rows,
+  columns: c,
+  measure,
+  ...act
+}: AttributeActions & {
+  rows: readonly Attribute[];
+  columns: Columns<AttributeColumnId>;
+  measure: Columns<AttributeColumnId>["measure"];
+}) {
+  const shown = c.shown.filter((col) => act.canManage || col.id !== "menu");
+  const withCode = shown.some((col) => col.id === "code");
+  const cell = (id: AttributeColumnId, a: Attribute) => {
+    switch (id) {
+      case "id":
+        return <span className="text-foreground-mid tabular-nums">{shortId(a.id)}</span>;
+      case "name":
+        return (
+          <div>
+            <Name a={a} act={act} />
+            {!withCode && <div className="text-xs break-all text-foreground-mid">{a.code}</div>}
+          </div>
+        );
+      case "values":
+        return (
+          <Button
+            variant="link"
+            className="h-auto p-0 font-semibold text-primary-strong tabular-nums"
+            aria-label={`${formatCount(a.values.length)} giá trị của ${a.name}, mở danh sách`}
+            onClick={() => {
+              act.onOpen(a);
+            }}
+          >
+            {formatCount(a.values.length)}
+          </Button>
+        );
+      case "code":
+        return <span className="break-all">{a.code}</span>;
+      case "position":
+        return <span className="tabular-nums">{a.position}</span>;
+      case "menu":
+        return <RowMenu a={a} act={act} />;
+      case "required":
+      case "search":
+      case "author":
+        return <span className="text-muted-foreground">—</span>;
+    }
+  };
+  return (
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={shown.map((col) => (
+        <ColumnHead key={col.id} col={col} align={RIGHT[col.id]}>
+          <HeadLabel id={col.id} label={col.label} locked={LOCKED_COLUMNS.includes(col.id)} />
+        </ColumnHead>
+      ))}
+    >
+      <ColumnRows rows={rows} shown={shown} align={RIGHT} cell={cell} />
+    </ColumnTable>
+  );
+}
+
+export function AttributeCards({ rows, ...act }: AttributeActions & { rows: readonly Attribute[] }) {
+  return (
+    <ul className="divide-y">
+      {rows.map((a) => (
+        <li key={a.id} className="flex items-start gap-2 p-3">
+          <div className="min-w-0 flex-1">
+            <Name a={a} act={act} />
+            <div className="text-xs break-all text-foreground-mid">{a.code}</div>
+            <div className="text-xs text-foreground-mid tabular-nums">
+              {formatCount(a.values.length)} giá trị · Thứ tự {a.position} · ID {shortId(a.id)}
+            </div>
+          </div>
+          {act.canManage && <RowMenu a={a} act={act} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
