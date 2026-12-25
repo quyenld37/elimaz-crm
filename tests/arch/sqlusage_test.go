@@ -256,6 +256,8 @@ func viewReadExceptions() map[string][]string {
 			"promotion.coupon_redemptions_v", "promotion.web_campaigns_v", "ord.order_campaign_lines_v",
 			// Doanh thu, Bán chạy (BC-2, BC-3): Giá vốn đã lưu lúc giao của dòng đơn.
 			"inventory.order_item_costs_v",
+			// Bán chạy (BC-3): lọc theo danh mục, gồm cả danh mục con.
+			"catalog.categories_v",
 		},
 	}
 }

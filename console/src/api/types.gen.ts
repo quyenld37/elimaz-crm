@@ -8114,6 +8114,72 @@ export type SalesRevenueReportResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+/**
+ * Các số của một dòng hay của Tổng
+ */
+export type TopSellerSums = {
+    /**
+     * Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi người gọi không được xem tồn ở kho đang lọc
+     */
+    onHand?: number;
+    /**
+     * Số khách đã nhận
+     */
+    sold: ReportCount;
+    /**
+     * Số khách trả kho đã nhận
+     */
+    returned: ReportCount;
+    /**
+     * Tiền hàng của sold trước giảm giá
+     */
+    soldAmount: Money;
+    /**
+     * Tiền hàng của returned trước giảm giá
+     */
+    returnedAmount: Money;
+    discount: SignedMoney;
+    /**
+     * soldAmount trừ returnedAmount trừ discount
+     */
+    revenue: SignedMoney;
+    /**
+     * Doanh thu trừ Giá vốn lúc giao, chỉ của hàng có Giá vốn. Chỉ có khi người gọi có catalog.cost.read
+     */
+    profit?: SignedMoney;
+    /**
+     * Số dòng hàng bán, hàng trả thiếu Giá vốn. Đi cùng profit
+     */
+    missingCost?: ReportCount;
+};
+
+export type TopSellerRow = {
+    productId: string;
+    /**
+     * Không có ở mức product
+     */
+    variantId?: string;
+    /**
+     * SKU; ở mức product là mã mẫu
+     */
+    sku: string;
+    name: string;
+    color?: string;
+    size?: string;
+    cover?: ProductCover;
+    sums: TopSellerSums;
+};
+
+export type TopSellersReport = {
+    period: ReportPeriod;
+    rows: Array<TopSellerRow>;
+    total: TopSellerSums;
+    /**
+     * Số dòng của mọi trang
+     */
+    count: ReportCount;
+};
+
 export type SalesBestSellerRow = {
     productId: string;
     /**
@@ -22940,6 +23006,66 @@ export type GetSalesRevenueResponses = {
 };
 
 export type GetSalesRevenueResponse = GetSalesRevenueResponses[keyof GetSalesRevenueResponses];
+
+export type ListTopSellersData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Mỗi dòng là: sku một màu, size (mặc định), product một mẫu
+         */
+        level?: 'sku' | 'product';
+        /**
+         * quantity là SL bán trừ SL trả (mặc định)
+         */
+        sort?: 'quantity' | 'discount' | 'revenue' | 'profit';
+        dir?: 'desc' | 'asc';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Danh mục của mẫu, gồm cả danh mục con (lặp tham số cho nhiều danh mục)
+         */
+        categoryIds?: Array<string>;
+        /**
+         * Tên không dấu, SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi), như search của getInventoryStock
+         */
+        q?: string;
+        limit?: number;
+        /**
+         * Số dòng bỏ qua, để đọc trang sau
+         */
+        offset?: number;
+    };
+    url: '/api/v1/reports/sales/top-sellers';
+};
+
+export type ListTopSellersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListTopSellersError = ListTopSellersErrors[keyof ListTopSellersErrors];
+
+export type ListTopSellersResponses = {
+    /**
+     * listTopSellers
+     */
+    200: TopSellersReport;
+};
+
+export type ListTopSellersResponse = ListTopSellersResponses[keyof ListTopSellersResponses];
 
 export type GetSalesBestSellersData = {
     body?: never;

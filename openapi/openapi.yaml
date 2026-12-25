@@ -9838,6 +9838,88 @@ paths:
                 $ref: "#/components/schemas/SalesRevenueReportResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/top-sellers:
+    get:
+      operationId: listTopSellers
+      summary: 'Sản phẩm bán chạy theo hàng đã giao: SL bán, SL trả, tổng bán, tổng trả, chiết khấu, doanh thu, lợi nhuận, tồn (PR BC-3)'
+      description: |
+        Cùng tập hàng với getSalesRevenue (đơn ship khách đã nhận theo ngày giao cuối, hàng khách trả theo ngày kho nhận) nên
+        Tổng của hai báo cáo cùng kỳ bằng nhau khi không lọc sản phẩm, danh mục. Bằng nhau thì xếp theo SKU. Người thiếu
+        catalog.cost.read không nhận profit, missingCost, và sort=profit trả 403. onHand chỉ có khi người gọi có
+        report.inventory.read ở mọi kho đang lọc; không lọc kho thì là tồn ở các kho người gọi được xem. Người chỉ có quyền
+        trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.sales.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - name: level
+          in: query
+          required: false
+          description: 'Mỗi dòng là: sku một màu, size (mặc định), product một mẫu'
+          schema:
+            type: string
+            enum: [sku, product]
+            default: sku
+        - name: sort
+          in: query
+          required: false
+          description: 'quantity là SL bán trừ SL trả (mặc định)'
+          schema:
+            type: string
+            enum: [quantity, discount, revenue, profit]
+            default: quantity
+        - name: dir
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [desc, asc]
+            default: desc
+        - $ref: "#/components/parameters/ReportOrderWarehouseIDs"
+        - name: categoryIds
+          in: query
+          required: false
+          description: Danh mục của mẫu, gồm cả danh mục con (lặp tham số cho nhiều danh mục)
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+          explode: true
+        - name: q
+          in: query
+          required: false
+          description: 'Tên không dấu, SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi), như search của getInventoryStock'
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          description: Số dòng bỏ qua, để đọc trang sau
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+            default: 0
+      responses:
+        "200":
+          description: listTopSellers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopSellersReport"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/reports/sales/best-sellers:
     get:
       operationId: getSalesBestSellers
@@ -26878,6 +26960,85 @@ components:
         mapping:
           ready: "#/components/schemas/SalesRevenueReport"
           run_in_background: "#/components/schemas/RunInBackground"
+    TopSellerSums:
+      type: object
+      description: Các số của một dòng hay của Tổng
+      required: [sold, returned, soldAmount, returnedAmount, discount, revenue]
+      properties:
+        onHand:
+          type: integer
+          format: int64
+          description: 'Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi người gọi không được xem tồn ở kho đang lọc'
+        sold:
+          description: Số khách đã nhận
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
+        returned:
+          description: Số khách trả kho đã nhận
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
+        soldAmount:
+          description: Tiền hàng của sold trước giảm giá
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        returnedAmount:
+          description: Tiền hàng của returned trước giảm giá
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        discount:
+          $ref: "#/components/schemas/SignedMoney"
+        revenue:
+          description: soldAmount trừ returnedAmount trừ discount
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        profit:
+          description: 'Doanh thu trừ Giá vốn lúc giao, chỉ của hàng có Giá vốn. Chỉ có khi người gọi có catalog.cost.read'
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        missingCost:
+          description: 'Số dòng hàng bán, hàng trả thiếu Giá vốn. Đi cùng profit'
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
+    TopSellerRow:
+      type: object
+      required: [productId, sku, name, sums]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        variantId:
+          type: string
+          format: uuid
+          description: Không có ở mức product
+        sku:
+          type: string
+          description: SKU; ở mức product là mã mẫu
+        name:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        cover:
+          $ref: "#/components/schemas/ProductCover"
+        sums:
+          $ref: "#/components/schemas/TopSellerSums"
+    TopSellersReport:
+      type: object
+      required: [period, rows, total, count]
+      properties:
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopSellerRow"
+        total:
+          $ref: "#/components/schemas/TopSellerSums"
+        count:
+          description: Số dòng của mọi trang
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
     SalesBestSellerRow:
       type: object
       required: [productId, name, quantity, orders, goodsAmount, returnedQuantity]

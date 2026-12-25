@@ -1285,6 +1285,10 @@ type ListTagsRes interface {
 	listTagsRes()
 }
 
+type ListTopSellersRes interface {
+	listTopSellersRes()
+}
+
 type ListTrafficSourcesRes interface {
 	listTrafficSourcesRes()
 }

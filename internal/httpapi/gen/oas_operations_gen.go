@@ -328,6 +328,7 @@ const (
 	ListStuckShipmentsOperation             OperationName = "ListStuckShipments"
 	ListSuppliersOperation                  OperationName = "ListSuppliers"
 	ListTagsOperation                       OperationName = "ListTags"
+	ListTopSellersOperation                 OperationName = "ListTopSellers"
 	ListTrafficSourcesOperation             OperationName = "ListTrafficSources"
 	ListUnmappedLocationsOperation          OperationName = "ListUnmappedLocations"
 	ListUnmatchedCarrierEventsOperation     OperationName = "ListUnmatchedCarrierEvents"
