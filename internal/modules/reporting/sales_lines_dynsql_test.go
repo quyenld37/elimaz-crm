@@ -107,7 +107,7 @@ func TestSalesLines_Contract(t *testing.T) {
 			cols = append(cols, f.Name+" "+typ.Name)
 		}
 		rows.Close()
-		return rows.Err() //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
+		return rows.Err()
 	})
 	const wantCols = "day text, order_id uuid, order_item_id uuid, variant_id uuid, warehouse_id uuid, qty int8, gross int8, " +
 		"discount int8, cost int8, missing_cost int8"
