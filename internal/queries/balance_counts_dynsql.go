@@ -21,12 +21,12 @@ const (
 // balanceShortCond: có thể bán âm (thiếu so với phần giữ, Q8), mọi mã kể cả ngừng bán.
 const balanceShortCond = "a.available < 0"
 
-// balanceOutCond: mã đang bán có thể bán đúng 0.
-const balanceOutCond = "(v.sellable AND a.available = 0)"
+// balanceOutCond: mã nhân viên bán được (mẫu Mới hay Đang bán) có thể bán đúng 0.
+const balanceOutCond = "(v.staff_sellable AND a.available = 0)"
 
-// balanceLowCond: mã đang bán còn 1..LowStockMax cái có thể bán.
+// balanceLowCond: mã nhân viên bán được còn 1..LowStockMax cái có thể bán.
 func balanceLowCond() string {
-	return fmt.Sprintf("(v.sellable AND a.available BETWEEN 1 AND %d)", LowStockMax)
+	return fmt.Sprintf("(v.staff_sellable AND a.available BETWEEN 1 AND %d)", LowStockMax)
 }
 
 // balanceStockCond trả điều kiện SQL của lọc nhanh st. Lọc lạ → ErrInvalidInput. Cùng điều kiện với số đếm
@@ -73,8 +73,8 @@ func BalanceCounts(ctx context.Context, tx pgx.Tx, sellerID, warehouseID uuid.UU
 // balanceCountsSQL: $1 người bán, $2 kho.
 func balanceCountsSQL() string {
 	return `SELECT count(*),
-	coalesce(sum(a.available) FILTER (WHERE v.sellable AND a.available > 0), 0)::bigint,
-	count(*) FILTER (WHERE v.sellable AND a.available > 0),
+	coalesce(sum(a.available) FILTER (WHERE v.staff_sellable AND a.available > 0), 0)::bigint,
+	count(*) FILTER (WHERE v.staff_sellable AND a.available > 0),
 	coalesce(sum(a.held), 0)::bigint,
 	count(*) FILTER (WHERE ` + balanceLowCond() + `),
 	count(*) FILTER (WHERE ` + balanceOutCond + `),

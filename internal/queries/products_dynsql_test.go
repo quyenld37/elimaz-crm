@@ -2,6 +2,7 @@ package queries_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/queries"
+	"elimaz.com.vn/crm/internal/testkit"
 )
 
 // Một database dựng một lần cho mọi ca (10.000 mẫu, 50.000 biến thể), kể cả danh sách tồn (balances_dynsql_test.go).
@@ -39,7 +41,7 @@ func search(t *testing.T, f *fixture, tenant, seller uuid.UUID, q string, limit 
 	var hits []queries.VariantHit
 	f.inTenant(t, tenant, func(tx pgx.Tx) error {
 		var err error
-		hits, err = queries.SearchVariants(t.Context(), tx, seller, q, limit)
+		hits, err = queries.SearchVariants(t.Context(), tx, seller, q, queries.SearchOpts{Limit: limit})
 		return err //nolint:wrapcheck // test
 	})
 	return hits
@@ -51,7 +53,7 @@ func list(t *testing.T, f *fixture, tenant uuid.UUID, pf queries.ProductFilter) 
 	var next *queries.Cursor
 	f.inTenant(t, tenant, func(tx pgx.Tx) error {
 		var err error
-		rows, next, err = queries.ListProducts(t.Context(), tx, pf)
+		rows, next, _, err = queries.ListProducts(t.Context(), tx, pf)
 		return err //nolint:wrapcheck // test
 	})
 	return rows, next
@@ -125,7 +127,8 @@ func testSearchByBarcode(t *testing.T, f *fixture) {
 	}
 }
 
-// Mã mẫu theo tiền tố: "p0420" ra 5 biến thể của P04200…P04209 đứng trước; trạng thái bán được đúng theo mẫu.
+// Mã mẫu theo tiền tố: "p0420" ra 5 biến thể của P04200…P04209 đứng trước; nhân viên bán được mẫu Mới và
+// Đang bán, không bán được mẫu ngừng bán.
 func testSearchByProductCode(t *testing.T, f *fixture) {
 	hits := search(t, f, f.tenantA, f.sellerA, "p0420", 100)
 	codes := hitCodes(hits)
@@ -137,7 +140,7 @@ func testSearchByProductCode(t *testing.T, f *fixture) {
 	for _, h := range hits {
 		// status theo g % 4: 1 → active; 2 → draft; 3 → discontinued; 0 → active.
 		n := int(h.ProductCode[5] - '0')
-		if wantSellable := n%4 == 0 || n%4 == 1; h.Sellable != wantSellable {
+		if wantSellable := n%4 != 3; h.Sellable != wantSellable {
 			t.Fatalf("%s: sellable %v, muốn %v", h.SKU, h.Sellable, wantSellable)
 		}
 	}
@@ -169,6 +172,7 @@ func testSearchOtherTenant(t *testing.T, f *fixture) {
 func testSearchOutsideTenant(t *testing.T, f *fixture) {
 	for _, q := range []string{
 		"SELECT count(*) FROM catalog.search_variants($1, $2, $2, 100)",
+		"SELECT count(*) FROM catalog.search_variants_v2($1, $2, $2, 100, true)",
 		"SELECT count(*) FROM catalog.search_products($1, $2, $2, 100)",
 	} {
 		var n int
@@ -188,7 +192,7 @@ func testSearchInvalid(t *testing.T, f *fixture) {
 		limit int
 	}{{"   ", 10}, {strings.Repeat("a", 101), 10}, {"dam", 0}, {"dam", 101}} {
 		f.inTenant(t, f.tenantA, func(tx pgx.Tx) error {
-			_, err := queries.SearchVariants(t.Context(), tx, f.sellerA, c.q, c.limit)
+			_, err := queries.SearchVariants(t.Context(), tx, f.sellerA, c.q, queries.SearchOpts{Limit: c.limit})
 			if !errors.Is(err, queries.ErrInvalidInput) {
 				t.Errorf("q %q limit %d: muốn ErrInvalidInput, nhận %v", c.q, c.limit, err)
 			}
@@ -242,7 +246,7 @@ func testPagesAll(t *testing.T, f *fixture) {
 
 // Cột của một mẫu: số biến thể, giá nhỏ nhất/lớn nhất, tổng có thể bán ở kho, đường danh mục.
 func testListColumns(t *testing.T, f *fixture) {
-	rows, next := list(t, f, f.tenantA, queries.ProductFilter{SellerID: f.sellerA, Q: "P00003", WarehouseID: f.warehouseA, Limit: 10})
+	rows, next := list(t, f, f.tenantA, queries.ProductFilter{SellerID: f.sellerA, Q: "P00003", Status: []string{"discontinued"}, WarehouseID: f.warehouseA, Limit: 10})
 	if len(rows) != 1 || next != nil {
 		t.Fatalf("muốn đúng 1 mẫu P00003, nhận %d (next %v)", len(rows), next)
 	}
@@ -288,6 +292,9 @@ func testListColumns(t *testing.T, f *fixture) {
 	}
 }
 
+// allStatuses là mọi trạng thái mẫu (bốn giá trị, như màn hình gửi khi muốn thấy cả ngừng bán).
+func allStatuses() []string { return []string{"draft", "active", "out_of_stock", "discontinued"} }
+
 // Lọc trạng thái, danh mục (gồm con), nhãn, Q; đếm bằng duyệt hết trang 100.
 func testListFilters(t *testing.T, f *fixture) {
 	count := func(pf queries.ProductFilter) int {
@@ -309,14 +316,19 @@ func testListFilters(t *testing.T, f *fixture) {
 		pf   queries.ProductFilter
 		want int
 	}{
-		// 10.000 mẫu P + DAM01, DAM011, NOSTOCK.
-		{"tất cả", queries.ProductFilter{}, 10003},
+		// Không gửi trạng thái: 10.000 mẫu P + DAM01, DAM011, NOSTOCK, HETHANG, trừ 2.500 mẫu P ngừng bán.
+		{"không gửi trạng thái", queries.ProductFilter{}, 7504},
+		{"mọi trạng thái", queries.ProductFilter{Status: allStatuses()}, 10004},
 		// draft: g % 4 = 1 → (1 + g%4) = 2? ARRAY[active, active, draft, discontinued][1 + g%4]: draft khi g%4 = 2.
 		{"nháp", queries.ProductFilter{Status: []string{"draft"}}, 2500},
+		{"hết hàng", queries.ProductFilter{Status: []string{"out_of_stock"}}, 1},
+		{"hết hàng, không gửi trạng thái", queries.ProductFilter{Q: "HETHANG"}, 1},
+		{"ngừng bán, không gửi trạng thái", queries.ProductFilter{Q: "P00003"}, 0},
 		{"nháp hoặc ngừng", queries.ProductFilter{Status: []string{"draft", "discontinued"}}, 5000},
-		// Váy gồm Váy dài: g % 3 = 0 → 3333 mẫu.
-		{"danh mục cha", queries.ProductFilter{CategoryID: &dress}, 3333},
-		{"nhãn", queries.ProductFilter{TagID: &tag}, 1428},
+		// Váy gồm Váy dài: g % 3 = 0 → 3333 mẫu, 834 mẫu ngừng bán (g % 4 = 3). Nhãn: g % 7 = 0 → 1428, 357 mẫu ngừng bán.
+		{"danh mục cha", queries.ProductFilter{CategoryID: &dress}, 2499},
+		{"danh mục cha, mọi trạng thái", queries.ProductFilter{CategoryID: &dress, Status: allStatuses()}, 3333},
+		{"nhãn", queries.ProductFilter{TagID: &tag}, 1071},
 		{"tìm đầm lụa", queries.ProductFilter{Q: "đầm lụa"}, 500},
 		{"tìm đầm lụa nháp", queries.ProductFilter{Q: "đầm lụa", Status: []string{"draft"}}, 0},
 		{"tìm theo SKU", queries.ProductFilter{Q: "DAM01-"}, 1},
@@ -335,7 +347,7 @@ func testListInvalid(t *testing.T, f *fixture) {
 		{SellerID: f.sellerA, Limit: 10, Q: strings.Repeat("a", 101)},
 	} {
 		f.inTenant(t, f.tenantA, func(tx pgx.Tx) error {
-			_, _, err := queries.ListProducts(t.Context(), tx, pf)
+			_, _, _, err := queries.ListProducts(t.Context(), tx, pf)
 			if !errors.Is(err, queries.ErrInvalidInput) {
 				t.Errorf("%+v: muốn ErrInvalidInput, nhận %v", pf, err)
 			}
@@ -349,5 +361,72 @@ func testCursorRoundTrip(t *testing.T) {
 		if _, err := queries.ParseCursor(s); !errors.Is(err, queries.ErrInvalidInput) {
 			t.Errorf("ParseCursor(%q): muốn ErrInvalidInput, nhận %v", s, err)
 		}
+	}
+}
+
+// KHO-1: activeOnly bỏ mẫu Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch. Lọc
+// trước khi cắt giới hạn: 30 hàng Ngừng bán đứng trước (tên ngắn hơn, SKU và mã mẫu nhỏ hơn) không che hàng đang bán.
+func TestSearchVariants_ActiveOnly(t *testing.T) {
+	t.Parallel()
+	s := testkit.OpenStaff(t)
+	tenant := s.Tenant(t, "A")
+	var seller uuid.UUID
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
+			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		add := func(code, name, status, variantStatus, barcode string) {
+			t.Helper()
+			if _, err := tx.Exec(t.Context(), `WITH p AS (
+				INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, status)
+				VALUES ($1, $2, $3, $4, $4, $5) RETURNING id)
+				INSERT INTO catalog.variants (tenant_id, seller_id, product_id, sku, barcode, color, size, price, status)
+				SELECT $1, $2, p.id, $3 || '-S', $7, 'Đen', 'S', 1000, $6 FROM p`,
+				tenant, seller, code, name, status, variantStatus, barcode); err != nil {
+				t.Fatalf("thêm mẫu %s: %v", code, err)
+			}
+		}
+		for i := range 30 {
+			add(fmt.Sprintf("LOC%02d", i), fmt.Sprintf("ao loc %02d", i), "discontinued", "active", fmt.Sprintf("BCN%02d", i))
+		}
+		add("LOC90", "ao loc dang ban ten dai", "active", "active", "BCBAN")
+		add("LOC91", "ao loc moi ten rat dai", "draft", "active", "BCMOI")
+		add("LOC92", "ao loc het hang ten dai", "out_of_stock", "active", "BCHET")
+		add("LOC93", "ao loc bien the ngung ban", "active", "discontinued", "BCBIEN")
+		return nil
+	})
+	find := func(q string, activeOnly bool, limit int) (out []string) {
+		t.Helper()
+		s.Exec(t, tenant, func(tx pgx.Tx) error {
+			hits, err := queries.SearchVariants(t.Context(), tx, seller, q, queries.SearchOpts{ActiveOnly: activeOnly, Limit: limit})
+			for _, h := range hits {
+				out = append(out, fmt.Sprintf("%s %s %t", h.SKU, h.SaleStatus, h.Sellable))
+			}
+			return err //nolint:wrapcheck // test
+		})
+		return out
+	}
+	selling := []string{"LOC90-S active true", "LOC91-S draft true"}
+	for _, q := range []string{"ao loc", "loc", "LOC9"} { // theo tên, theo tiền tố mã mẫu và SKU
+		if got := find(q, true, 10); !slices.Equal(got, selling) {
+			t.Errorf("activeOnly %q: %v, mong %v", q, got, selling)
+		}
+	}
+	for q, want := range map[string]string{
+		"LOC00-S": "LOC00-S discontinued false", "loc05-s": "LOC05-S discontinued false", "BCN07": "LOC07-S discontinued false",
+		"LOC92-S": "LOC92-S out_of_stock false", "BCHET": "LOC92-S out_of_stock false",
+		"LOC93-S": "LOC93-S active false", "BCBIEN": "LOC93-S active false",
+	} {
+		if got := find(q, true, 10); !slices.Equal(got, []string{want}) {
+			t.Errorf("gõ đúng %q: %v, mong %q", q, got, want)
+		}
+	}
+	// Mã mẫu đúng cả chuỗi không phải SKU: vẫn bị lọc.
+	if got := find("LOC92", true, 10); len(got) != 0 {
+		t.Errorf("mã mẫu của hàng Hết hàng: %v, mong rỗng", got)
+	}
+	if got := find("ao loc", false, 100); len(got) != 34 {
+		t.Errorf("không lọc: %d dòng, mong 34", len(got))
 	}
 }

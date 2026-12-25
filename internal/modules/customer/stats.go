@@ -117,11 +117,20 @@ func lockGroupsOnce(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (lockedGrou
 // bên gọi, từ ord.orders_v và ord.returns_v của mọi hồ sơ trong nhóm: order_count = đơn không draft, không cancelled;
 // delivered_count = delivered; returned_count = returned (hoàn qua hãng); total_spent = Σ grand_total đơn delivered −
 // Σ refund_amount phiếu customer_return/exchange đã restocked hoặc closed (không âm); last_order_at = created_at lớn
-// nhất của đơn được đếm. Ghi vào gốc, đặt hồ sơ con về 0; báo hiệu customer.changed. Khóa cả nhóm (ADR-46 nhóm 5).
+// nhất của đơn được đếm; first_purchase_at, last_purchase_at = ngày mua đầu, cuối của đơn delivered. Ghi vào gốc, đặt
+// hồ sơ con về 0; báo hiệu customer.changed. Khóa cả nhóm (ADR-46 nhóm 5).
 // Không áp quy tắc nhãn (consumer customer_stats áp ngay sau). Không có → ErrNotFound.
 func (w Writer) RecomputeStats(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, now time.Time) error {
 	_, _, err := w.recompute(ctx, tx, []uuid.UUID{customerID}, now)
 	return err
+}
+
+// validWhen đổi mốc của ComputeGroupStats thành cột: không có đơn nào (count = 0, câu SQL trả 'epoch') → NULL.
+func validWhen(count int32, at time.Time) pgtype.Timestamptz {
+	if count == 0 {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: at, Valid: true}
 }
 
 // recompute khóa các nhóm chứa ids, tính lại chỉ số từng gốc và trả các nhóm đã khóa kèm chỉ số mới.
@@ -140,13 +149,11 @@ func (w Writer) recompute(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, now t
 		if err != nil {
 			return lockedGroups{}, nil, fmt.Errorf("tính chỉ số khách: %w", err)
 		}
-		last := pgtype.Timestamptz{}
-		if s.OrderCount > 0 {
-			last = pgtype.Timestamptz{Time: s.LastOrderAt, Valid: true}
-		}
+		last := validWhen(s.OrderCount, s.LastOrderAt)
+		first, lastBuy := validWhen(s.DeliveredCount, s.FirstPurchaseAt), validWhen(s.DeliveredCount, s.LastPurchaseAt)
 		if err := q.SetRootStats(ctx, store.SetRootStatsParams{
 			OrderCount: s.OrderCount, DeliveredCount: s.DeliveredCount, ReturnedCount: s.ReturnedCount,
-			TotalSpent: s.TotalSpent, LastOrderAt: last, Now: now, ID: root,
+			TotalSpent: s.TotalSpent, LastOrderAt: last, FirstPurchaseAt: first, LastPurchaseAt: lastBuy, Now: now, ID: root,
 		}); err != nil {
 			return lockedGroups{}, nil, fmt.Errorf("ghi chỉ số khách: %w", err)
 		}
@@ -155,7 +162,7 @@ func (w Writer) recompute(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, now t
 				return lockedGroups{}, nil, fmt.Errorf("đặt chỉ số hồ sơ con về 0: %w", err)
 			}
 		}
-		out[root] = statsOf(s.OrderCount, s.DeliveredCount, s.ReturnedCount, s.TotalSpent, last)
+		out[root] = statsOf(s.OrderCount, s.DeliveredCount, s.ReturnedCount, s.TotalSpent, last).withPurchases(first, lastBuy)
 		// Gốc còn lead mà nhóm đã có đơn (gộp một nhóm đã mua vào gốc tạo tay): lead → customer như ở đơn đầu tiên
 		// (review độc lập M2, A-03). promote không làm gì khi gốc đã là customer.
 		if s.OrderCount > 0 {
@@ -168,6 +175,18 @@ func (w Writer) recompute(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, now t
 		}
 	}
 	return g, out, nil
+}
+
+// RootIDsAfter trả tối đa limit mã hồ sơ gốc (cả khách đã xóa) lớn hơn after, theo mã tăng dần; after = uuid.Nil là từ
+// đầu. Dùng cho lệnh tính lại mọi khách (crm recompute-all-customer-stats).
+func RootIDsAfter(ctx context.Context, tx pgx.Tx, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	ids, err := store.New(tx).ListRootIDsAfter(ctx, store.ListRootIDsAfterParams{
+		After: after, MaxRows: int32(limit), //nolint:gosec // cỡ lô là hằng nhỏ của bên gọi
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đọc lô khách gốc: %w", err)
+	}
+	return ids, nil
 }
 
 // StatsFor trả chỉ số của **gốc hiện tại** của khách customerID (kể cả khi customerID là hồ sơ con), gồm ReturnRateBP.
@@ -185,7 +204,8 @@ func StatsFor(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (Stats, erro
 	if err != nil {
 		return Stats{}, fmt.Errorf("đọc chỉ số khách: %w", err)
 	}
-	return statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt), nil
+	return statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt).
+		withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt), nil
 }
 
 // StatsConsumer tính lại chỉ số khách rồi áp quy tắc nhãn cho gốc hiện tại (events.Consumer; module.go đăng ký). Nghe

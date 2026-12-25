@@ -24,6 +24,7 @@ import { ReturnForm } from "./ReturnForm";
 
 /** Tab của chi tiết đơn (đường link ?don=…&tab=…). */
 export type DetailTab = "tin" | "sua" | "in" | "gui" | "lich";
+export const DETAIL_TABS: readonly DetailTab[] = ["tin", "sua", "in", "gui", "lich"];
 
 type DialogKey = "cancel" | "delete" | "askReturn" | "receive" | "makeReturn" | "reopen" | "reopenShip";
 type QuickKey = "confirm" | "wait" | "unwait";

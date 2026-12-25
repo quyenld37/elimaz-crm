@@ -251,6 +251,9 @@ func TestRenameValue_DuplicateFold(t *testing.T) {
 	if err := e.addValue(color.ID, "den"); !errors.Is(err, catalog.ErrAlreadyExists) {
 		t.Errorf("thêm \"den\" khi có \"Đen\": mong ErrAlreadyExists, có %v", err)
 	}
+	if err := e.addValue(color.ID, "Đèn"); err != nil {
+		t.Errorf("thêm \"Đèn\" khi có \"Đen\" (khác dấu) phải được: %v", err)
+	}
 	// Dữ liệu cũ: "Den" lọt vào trước khi so bằng Fold.
 	var den uuid.UUID
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {

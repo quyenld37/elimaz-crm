@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/bits"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order/internal/pricing"
@@ -87,6 +89,8 @@ type EditResult struct {
 //     ErrMixedSellers, ErrVariantNotFound). Đơn confirmed đổi địa chỉ phải đủ tỉnh, xã (ErrAddressIncomplete).
 //  4. Tiền bằng pricing.Compute. Ngưỡng duyệt giảm giá (khi dòng hoặc giảm giá đổi, tỷ lệ giảm tay mới vượt ngưỡng và
 //     lớn hơn tỷ lệ cũ): ghi người sửa vào cột người duyệt. Không còn chờ duyệt (NeedsApproval luôn false từ 23/12/2026).
+//     Sau khi tính cả mã: bỏ dòng có phiếu trả, giảm dòng xuống dưới số khách trả hay đổi giá sau giảm của dòng đó →
+//     ErrReturnNotAllowed (keepReturnedLines).
 //  5. Mã (nhóm 10): đổi mã → promotion.LockCoupons(cũ, mới) (id tăng dần, cùng thứ tự với ExpireDrafts), rồi Detach,
 //     Redeem (đủ luật hiện hành); "" → Detach; giữ mã mà tạm tính sau giảm đổi → promotion.Reprice (chỉ luật theo tiền:
 //     min_subtotal, phần giảm > 0). Bị từ chối → *promotion.RejectError.
@@ -416,6 +420,9 @@ func (e *editRun) run(ctx context.Context) error {
 			lt.Net = lt.Base - lt.Allocated
 		}
 	}
+	if err := e.keepReturnedLines(ctx); err != nil {
+		return err
+	}
 	if err := e.writeLines(ctx); err != nil {
 		return err
 	}
@@ -440,6 +447,39 @@ func (e *editRun) run(ctx context.Context) error {
 		reasonDiscountOverThreshold, e.a, e.now)
 }
 
+// keepReturnedLines: đơn sau sửa (e.totals đã tính) giữ mọi dòng có phiếu trả trỏ tới; dòng có phiếu khách trả chưa hủy
+// giữ số lượng không dưới số khách trả và giữ nguyên giá sau giảm của một cái. Không thì ErrReturnNotAllowed: bỏ dòng
+// sẽ vỡ khóa ngoại của phiếu, giảm số thì lách được luật chặn trả quá số đã mua, đổi giá thì tiền hoàn trên phiếu sai
+// (chủ shop 25/12/2026: muốn sửa thì hủy phiếu trước).
+func (e *editRun) keepReturnedLines(ctx context.Context) error {
+	if !e.p.has(EditFieldLines) && !e.p.has(EditFieldOrderDiscount) && !e.p.has(EditFieldCouponCode) {
+		return nil
+	}
+	rows, err := e.q.ReturnUseOfItems(ctx, e.cur.ID)
+	if err != nil {
+		return fmt.Errorf("đọc phiếu trả của dòng đơn: %w", err)
+	}
+	for _, r := range rows {
+		i := slices.IndexFunc(e.p.lines, func(l editedLine) bool { return l.item != nil && l.item.ID == r.OrderItemID })
+		if i < 0 {
+			return fmt.Errorf("%w: bỏ dòng %s có phiếu trả", ErrReturnNotAllowed, r.OrderItemID)
+		}
+		l := e.p.lines[i]
+		if r.Returned > 0 && (l.qty < r.Returned ||
+			!sameUnitNet(l.item.NetAmount, int64(l.item.Qty), e.totals.Lines[i].Net, int64(l.qty))) {
+			return fmt.Errorf("%w: dòng %s có phiếu khách trả %d", ErrReturnNotAllowed, r.OrderItemID, r.Returned)
+		}
+	}
+	return nil
+}
+
+// sameUnitNet: hai dòng (doanh thu net, số lượng qty) có cùng giá sau giảm của một cái (so tích chéo, không chia).
+func sameUnitNet(net1, qty1, net2, qty2 int64) bool {
+	h1, l1 := bits.Mul64(uint64(net1), uint64(qty2)) //nolint:gosec // tiền, số lượng không âm
+	h2, l2 := bits.Mul64(uint64(net2), uint64(qty1)) //nolint:gosec // tiền, số lượng không âm
+	return h1 == h2 && l1 == l2
+}
+
 // readMore đọc (không khóa) phần cần cho các trường đổi: biến thể của dòng mới, đơn vị hành chính, nguồn đơn.
 func (e *editRun) readMore(ctx context.Context) error {
 	var fresh []LineInput
@@ -449,7 +489,7 @@ func (e *editRun) readMore(ctx context.Context) error {
 		}
 	}
 	if len(fresh) > 0 {
-		ls, err := saleLines(ctx, e.tx, e.cur.SellerID, fresh)
+		ls, err := saleLines(ctx, e.tx, e.cur.SellerID, fresh, catalog.ForStaff)
 		if err != nil {
 			return err
 		}

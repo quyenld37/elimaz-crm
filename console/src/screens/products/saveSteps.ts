@@ -18,11 +18,7 @@ export function nextStep(p: SaveProgress, hasOpeningStock: boolean): NextStep {
 }
 
 const lower = (s: string) => s.trim().replace(/\s+/gu, " ").normalize("NFC").toLocaleLowerCase("vi");
-export const foldText = (s: string) =>
-  lower(s)
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/đ/gu, "d");
+export const foldText = (s: string) => lower(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gu, "d");
 
 /** Cùng một chữ: không kể hoa thường, khoảng trắng thừa, CÓ kể dấu. */
 export const sameValue = (a: string, b: string) => lower(a) === lower(b);

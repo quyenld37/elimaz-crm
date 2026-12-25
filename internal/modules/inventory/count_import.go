@@ -31,15 +31,15 @@ import (
 //     tối đa 5 MiB), băm SHA-256 nội dung (khóa chống nhập trùng: đổi tên tệp vẫn cùng băm), đọc trang đầu bằng
 //     xlsx.Read với cột "Mã" (SKU hoặc barcode) và "Số đếm"; dòng hỏng (không phải số nguyên, âm, ô công thức) thành lỗi
 //     theo số dòng Excel, dòng còn lại giữ (số dòng, mã, số).
-//  2. CreateCountImport (trong WriteTx): khóa chia sẻ phiên mở sổ còn mở, ghi bản nhập queued và việc nền
+//  2. CreateCountImport (trong WriteTx): khóa phiên còn mở (lockForAdd), ghi bản nhập queued và việc nền
 //     inventory.count_import (DedupeKey = mã bản nhập). Cùng tệp, cùng phiên, cùng mode đã có: replace → trả bản cũ
 //     (nhập lại cùng tệp không đổi gì), add → ErrImportAlreadyApplied (cộng lần hai sẽ đếm đôi).
-//  3. Việc nền (transaction của hàng đợi, không đọc kho tệp): khóa chia sẻ phiên (đã đăng hay hủy → failed, không đổi dòng
+//  3. Việc nền (transaction của hàng đợi, không đọc kho tệp): khóa phiên (đã đăng hay hủy → failed, không đổi dòng
 //     nào), tra mã (lạ → unknown_code, trùng giữa người bán → ambiguous_code), cộng các dòng cùng biến thể, upsert dòng
 //     đếm theo variant_id tăng dần trong một câu (replace: đặt bằng tổng; add: cộng), rồi đặt done kèm số dòng đã áp và
 //     lỗi từng dòng. Lỗi chỉ ghi số dòng và mã lỗi, không ghi nội dung ô.
 //
-// Thứ tự khóa (ADR-46 nhóm 11): stocktakes (FOR SHARE) → stocktake_lines → count_imports.
+// Thứ tự khóa (ADR-46 nhóm 11): stocktakes (mở sổ FOR SHARE, kiểm thường FOR UPDATE) → stocktake_lines → count_imports.
 
 // CountImportPurposeKey là mục đích tệp của tệp Excel số đếm (dòng của platform.file_purposes, migration 0705).
 const CountImportPurposeKey = "inventory_count_import"
@@ -248,10 +248,10 @@ type countImportPayload struct {
 	ImportID uuid.UUID `json:"importId"`
 }
 
-// CreateCountImport ghi bản nhập queued từ f vào phiên mở sổ stocktakeID với mode (replace | add) và xếp việc
+// CreateCountImport ghi bản nhập queued từ f vào phiên đang mở stocktakeID với mode (replace | add) và xếp việc
 // inventory.count_import, trong tx của bên gọi (tenant của f). Trả bản nhập và created = false khi cùng tệp, cùng
 // phiên, mode replace đã có (bản cũ, không xếp việc mới). Lỗi: ErrNotFound (phiên không có), ErrInvalidInput (mode lạ,
-// tác nhân không phải nhân viên, phiên kiểm thường, tệp của tenant khác), ErrStocktakeNotOpen, ErrImportAlreadyApplied.
+// tác nhân không phải nhân viên, tệp của tenant khác), ErrStocktakeNotOpen, ErrImportAlreadyApplied.
 // Chạy lại được trong RetryTx.
 func CreateCountImport(ctx context.Context, tx pgx.Tx, jq queue.JobQueue, stocktakeID uuid.UUID, f CountImportFile,
 	mode string, a Actor,
@@ -267,7 +267,7 @@ func CreateCountImport(ctx context.Context, tx pgx.Tx, jq queue.JobQueue, stockt
 		return CountImport{}, false, errNotWired
 	}
 	q := store.New(tx)
-	if _, err := shareOpening(ctx, q, stocktakeID); err != nil {
+	if _, err := lockForAdd(ctx, q, stocktakeID); err != nil {
 		return CountImport{}, false, err
 	}
 	pending, err := json.Marshal(f.rows)
@@ -385,9 +385,9 @@ func (h countImportJob) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (jso
 		return nil, nil
 	}
 	now := h.now().UTC()
-	st, err := shareOpening(ctx, q, imp.StocktakeID)
+	st, err := lockForAdd(ctx, q, imp.StocktakeID)
 	switch {
-	case errors.Is(err, ErrStocktakeNotOpen), errors.Is(err, ErrInvalidInput):
+	case errors.Is(err, ErrStocktakeNotOpen):
 		return nil, finishCountImport(ctx, q, imp.ID, CountImportFailed, 0, imp.ErrorRows, now)
 	case err != nil:
 		return nil, err
@@ -395,6 +395,11 @@ func (h countImportJob) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (jso
 	applied, errs, err := applyCountRows(ctx, tx, imp, st.WarehouseID, pending, now)
 	if err != nil {
 		return nil, err
+	}
+	if applied > 0 {
+		if err := touchRegular(ctx, q, st); err != nil {
+			return nil, err
+		}
 	}
 	return nil, finishCountImport(ctx, q, imp.ID, CountImportDone, applied, append(slices.Clone(imp.ErrorRows), errs...), now)
 }
@@ -427,7 +432,7 @@ type variantRows struct {
 	rows  []int
 }
 
-// applyCountRows tra mã của pending, cộng theo biến thể, upsert dòng đếm của phiên imp.StocktakeID (đã khóa chia sẻ)
+// applyCountRows tra mã của pending, cộng theo biến thể, upsert dòng đếm của phiên imp.StocktakeID (đã khóa)
 // ở kho warehouseID theo variant_id tăng dần; trả số dòng tệp đã áp và lỗi dòng mới (mã lạ, mã trùng, tổng vượt
 // 1 000 000). Gán lại mọi kết quả mỗi lần gọi (chạy lại được).
 func applyCountRows(ctx context.Context, tx pgx.Tx, imp CountImport, warehouseID uuid.UUID, pending []pendingRow,
@@ -499,12 +504,13 @@ func groupCountRows(ctx context.Context, q *store.Queries, pending []pendingRow,
 	return byVariant, errs, nil
 }
 
-// upsertCountLines ghi dòng đếm của các biến thể ids (đã sắp tăng dần) trong một câu, chụp expected_on_shelf =
-// on_hand − in_transit; trả các biến thể đã ghi.
+// upsertCountLines ghi dòng đếm của các biến thể ids (đã sắp tăng dần) trong một câu, chụp tồn và
+// applied_before; trả các biến thể đã ghi.
 func upsertCountLines(ctx context.Context, tx pgx.Tx, imp CountImport, warehouseID uuid.UUID, ids []uuid.UUID,
 	byVariant map[uuid.UUID]*variantRows, now time.Time,
 ) (map[uuid.UUID]bool, error) {
-	bs, err := Availability(ctx, tx, warehouseID, ids)
+	q := store.New(tx)
+	snaps, err := countSnapshots(ctx, q, warehouseID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -512,14 +518,15 @@ func upsertCountLines(ctx context.Context, tx pgx.Tx, imp CountImport, warehouse
 		Now: now, CountedBy: pgtype.UUID{Bytes: imp.CreatedBy, Valid: true}, StocktakeID: imp.StocktakeID,
 		AddMode: imp.Mode == CountImportAdd,
 	}
-	for i, id := range ids { // Availability trả theo variant_id tăng dần, cùng thứ tự với ids
+	for i, id := range ids { // snaps theo variant_id tăng dần, cùng thứ tự với ids
 		vr := byVariant[id]
 		p.VariantIds = append(p.VariantIds, id)
 		p.SellerIds = append(p.SellerIds, vr.cand.SellerID)
-		p.Expected = append(p.Expected, bs[i].OnHand-bs[i].InTransit)
+		p.Expected = append(p.Expected, snaps[i].ExpectedOnShelf)
+		p.AppliedBefore = append(p.AppliedBefore, snaps[i].AppliedBefore)
 		p.Totals = append(p.Totals, int32(vr.total)) //nolint:gosec // ≤ maxCounted
 	}
-	got, err := store.New(tx).UpsertStocktakeLines(ctx, p)
+	got, err := q.UpsertStocktakeLines(ctx, p)
 	if err != nil {
 		return nil, fmt.Errorf("ghi dòng đếm của bản nhập: %w", err)
 	}

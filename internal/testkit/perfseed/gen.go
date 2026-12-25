@@ -239,6 +239,7 @@ type custStats struct {
 	orders, delivered, returned int32
 	spent                       int64
 	last                        time.Time
+	firstBuy, lastBuy           time.Time // đơn delivered đầu, cuối (nạp sẵn không có lịch sử: ngày mua là created_at)
 }
 
 func (s *custStats) add(o genOrder) {
@@ -253,6 +254,12 @@ func (s *custStats) add(o genOrder) {
 	case "delivered":
 		s.delivered++
 		s.spent += o.GrandTotal
+		if s.firstBuy.IsZero() || o.CreatedAt.Before(s.firstBuy) {
+			s.firstBuy = o.CreatedAt
+		}
+		if o.CreatedAt.After(s.lastBuy) {
+			s.lastBuy = o.CreatedAt
+		}
 	case "returned":
 		s.returned++
 	}

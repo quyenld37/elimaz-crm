@@ -239,6 +239,19 @@ Nhanh không có. Nguồn: khách gửi góp ý trên website, máy chủ CRM đ
 | Loại khách, Giới tính, Khách giới thiệu, Nhân viên bán hàng, thông tin công ty | Máy chủ chưa có |
 | Hình thức, Lý do chăm sóc; Bảo hành; Gửi SMS, Email | Máy chủ chưa có |
 
+## Chủ shop chốt giao diện 25/12
+
+| Điểm | Chốt |
+|---|---|
+| Nút "Thêm mới" trong tab Lịch sử mua (Nhanh có) | Bỏ, đã có nút Tạo đơn ở đầu popup |
+| Bấm số ở cột Lần mua | Mở tab Lịch sử mua hàng, như Nhanh |
+| Đóng đơn mở từ Lịch sử mua | Về lại khách, đúng tab |
+| Lọc Thời gian ở Lịch sử mua | Chỉ mốc sẵn, như màn Đơn hàng |
+| Tablet | Ẩn cột Địa chỉ, địa chỉ nằm dưới tên |
+| Enter trong form Thêm khách | Không lưu |
+| Nhãn "Hay hoàn" | Màu cam |
+| Khách còn một SĐT | Không cho xóa số đó |
+
 ## Chưa rõ
 
 | Điều chưa rõ | Tạm làm |

@@ -6,7 +6,7 @@
 
 **Mục tiêu:** máy chủ có đủ API để màn Sản phẩm bỏ được `console/src/screens/products/pendingApi.ts`.
 
-**Cách làm:** mở rộng API đang có (`listProducts`, `listCategories`, `listAttributes`), không viết đường mới song song. Trạng thái "Mới" của Nhanh dùng lại giá trị `draft` trong database; thêm một giá trị `out_of_stock`. Website giữ nguyên hành vi nhờ cột riêng `web_sellable`.
+**Cách làm:** mở rộng API đang có (`listProducts`, `listCategories`, `listAttributes`), không viết đường mới song song. Trạng thái "Mới" của Nhanh dùng lại giá trị `draft` trong database; thêm một giá trị `out_of_stock`. Website giữ nguyên hành vi vì cột `sellable` giữ nghĩa cũ; nhân viên đọc cột riêng `staff_sellable`.
 
 **Công nghệ:** Go, pgx v5, sqlc, ogen, goose, PostgreSQL 18. Không thêm thư viện.
 
@@ -16,7 +16,7 @@
 
 ## Chỗ dễ sai, người soát xem kỹ
 
-1. Sản phẩm Mới bán được ở CRM nhưng **tự hiện lên website**. Test: `TestWebSellable_DraftStaysHidden` (PR 1).
+1. Sản phẩm Mới bán được ở CRM nhưng **tự hiện lên website**. Test: `TestWeb_DraftStaysHidden` (PR 1).
 2. Người thiếu quyền xem giá vẫn moi được giá nhập qua đường khác: trả về sau khi tạo hay sửa, sắp xếp theo giá vốn. Test: `TestCatalogAPI_CostHidden`, `TestProducts_SortCostNeedsPermission` (PR 2, 3).
 3. Người thiếu quyền sửa sản phẩm rồi làm **mất** giá nhập đang có. Test: `TestCatalogAPI_UpdateVariant_KeepsCostWithoutPermission` (PR 2).
 4. Đổi tên màu mà quên ảnh đang gắn theo tên màu, hoặc đụng sản phẩm đã có sẵn màu tên mới. Test: `TestRenameValue_UpdatesVariantsAndImages`, `TestRenameValue_CollisionRollsBack` (PR 4).
@@ -48,8 +48,8 @@ Tính Giá vốn bình quân nằm ở `kho-hang-may-chu.md`, PR KHO-2.
 Giữ `draft` vì đổi tên giá trị là thay đổi phá vỡ hợp đồng, còn chữ nhân viên thấy do màn quyết định.
 
 **Tệp:**
-- Tạo: `migrations/08xx_catalog_product_status_out_of_stock.sql`.
-- Sửa: `openapi/openapi.yaml` (`ProductStatus`, `maxItems` của lọc `status` từ 3 thành 4); `internal/modules/catalog/{catalog,products}.go`; `internal/modules/catalog/internal/importer/template.go`; `queries/catalog/variants.sql`; `queries/webcatalog/{products,availability}.sql`; `queries/content/{looks,banners}.sql`; `queries/promotion/web_campaigns.sql`; `queries/inventory/opening.sql`; `internal/queries/{products,product_counts}_dynsql.go`; `internal/modules/order/{create_m2,webquote,flashbuy}.go`; `internal/modules/promotion/flash.go`; `internal/modules/reporting/products_export.go` (đang chỉ nhận ba trạng thái, còn nhãn "Đang nhập"); `docs/views.md`. Ngoại lệ của làn B: `console/src/screens/products/productRules.ts`, thêm `out_of_stock` vào `STATUS_CHIP`, vì đó là `Record<ProductStatus, …>` nên thiếu thì `tsc` đỏ sau `make gen`.
+- Tạo: `migrations/0806_catalog_product_status_out_of_stock.sql`.
+- Sửa: `openapi/openapi.yaml` (`ProductStatus`, `maxItems` của lọc `status` từ 3 thành 4); `internal/modules/catalog/{catalog,products}.go`; `internal/modules/catalog/internal/importer/template.go`; `queries/catalog/variants.sql`; `queries/ord/fallback.sql`; `queries/webcatalog/{products,availability,flash_current,sold30}.sql`; `queries/inventory/opening.sql`; `internal/queries/{products,product_counts,balance_counts}_dynsql.go`; `internal/queries/webcatalog/webcatalog.go`; `internal/modules/order/{create_m2,webquote,flashbuy}.go`; `internal/modules/promotion/flash.go`; `internal/modules/reporting/products_export.go` (đang chỉ nhận ba trạng thái, còn nhãn "Đang nhập"); `docs/views.md`. Ngoại lệ của làn B: `console/src/screens/products/productRules.ts`, thêm `out_of_stock` vào `STATUS_CHIP`, vì đó là `Record<ProductStatus, …>` nên thiếu thì `tsc` đỏ sau `make gen`.
 - Test: `internal/modules/catalog/products_test.go`, `internal/queries/webcatalog/*_test.go`, `internal/modules/order/create_m2_test.go`, `internal/queries/products_dynsql_test.go`.
 
 **Giao diện mã:**
@@ -59,8 +59,8 @@ const StatusOutOfStock ProductStatus = "out_of_stock"
 
 type Audience int // kênh hỏi "bán được không"
 const (
-	ForStaff Audience = iota // sellable: draft, active
-	ForWeb                   // web_sellable: chỉ active
+	ForStaff Audience = iota // staff_sellable: draft, active
+	ForWeb                   // sellable: chỉ active
 )
 func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUID, who Audience) (SaleVariant, error)
 func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID, who Audience) (map[uuid.UUID]SaleVariant, error)
@@ -68,17 +68,23 @@ func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []u
 
 **Đã thử trên Nhanh 24/12** (`docs/luong-nhanh/san-pham.md`): sản phẩm "Hết hàng" không tìm được ở form thêm đơn và phiếu nhập kho, giống "Ngừng bán"; vẫn hiện ở danh sách sản phẩm mặc định.
 
-**Migration:** thay CHECK `products_status_check` (thêm `out_of_stock`); `CREATE OR REPLACE VIEW catalog.variants_v`: `sellable` = `p.status IN ('draft', 'active') AND v.status = 'active' AND p.deleted_at IS NULL`, nối cuối cột `web_sellable` = biểu thức `sellable` cũ; `CREATE OR REPLACE FUNCTION catalog.search_variants` (thân 0129) dùng biểu thức `sellable` mới; view `inventory.opening_status_v` thêm `out_of_stock` vào danh sách trạng thái.
+**Migration:** thay CHECK `products_status_check` (thêm `out_of_stock`); `CREATE OR REPLACE VIEW catalog.variants_v`: `sellable` **giữ nguyên nghĩa cũ** (chỉ `active`), nối cuối cột `staff_sellable` = `p.status IN ('draft', 'active') AND v.status = 'active' AND p.deleted_at IS NULL`; `CREATE OR REPLACE FUNCTION catalog.search_variants` (thân 0129, chỉ phục vụ nhân viên) trả `sellable` theo biểu thức của `staff_sellable`; view `inventory.opening_status_v` thêm `out_of_stock` vào danh sách trạng thái.
+
+**Hai quyết định sau khi soát (24/12/2026):**
+
+1. **Không đổi nghĩa cột `sellable`.** Migrate chạy trước bản mới và lùi bản không lùi database, nên bản cũ vẫn đọc `sellable` cho website: đổi nghĩa thì bản cũ bán hàng Mới trên web.
+2. **Mẫu Hết hàng vẫn có trang trên website.** Website bỏ biến thể `sellable=false` và bỏ luôn sản phẩm không còn biến thể. Vì vậy API web trả mẫu `out_of_stock` với trạng thái `active`, biến thể đang bán `sellable=true`, `available=false`, không có số sắp hết, dù kho còn hàng; `/web/availability` cũng trả hết hàng. Báo giá, đặt đơn, mua flash vẫn từ chối (`ForWeb`).
 
 - [ ] **Bước 1: test thất bại.**
   - `TestProductStatuses`: tạo không truyền trạng thái → `draft`; sửa sang `out_of_stock` được; `"abc"` → `ErrInvalidInput`.
   - `TestVariantForSale_ByAudience` (bảng): `draft` staff được, web `ErrNotForSale`; `active` cả hai được; `out_of_stock` cả hai `ErrNotForSale`; `discontinued` cả hai `ErrNotForSale`; biến thể ngừng bán cả hai `ErrNotForSale`; sản phẩm đã xóa cả hai `ErrNotForSale`.
   - `TestCreate_DraftProductSellable`: nhân viên lên đơn sản phẩm Mới còn 3 cái, mua 1 → đơn tạo được, có thể bán còn 2.
-  - `TestWebSellable_DraftStaysHidden`: sản phẩm Mới còn hàng không có trong danh sách web, không có ở "còn hàng", báo giá web từ chối, không vào banner, bộ phối, chiến dịch.
-  - `TestWebProduct_OutOfStockStatus`: API web trả trạng thái `active` với mọi biến thể `sellable=false`, để website không gặp giá trị lạ.
+  - `TestWeb_DraftStaysHidden`: sản phẩm Mới còn hàng không có trong danh sách web, không có ở "còn hàng", báo giá web từ chối, không vào banner, bộ phối, chiến dịch.
+  - `TestWebProduct_OutOfStockStatus`: kho còn hàng, API web trả trạng thái `active`, biến thể `sellable=true`, `available=false`; còn/hết theo mã và `InStock` cũng báo hết.
+  - `TestFlashBuy_ProductNotOnSale`: mẫu Mới hay Hết hàng trong đợt flash sale thì khách không mua được.
   - `TestProducts`: thêm ca lọc `out_of_stock`; ca không truyền `status` thì không có sản phẩm Ngừng bán, vẫn có sản phẩm Hết hàng.
 - [ ] **Bước 2:** `go vet ./internal/modules/catalog ./internal/modules/order ./internal/queries/...` sạch.
-- [ ] **Bước 3: sửa mã.** Nơi truyền `ForWeb`: `webquote.go`, `flashbuy.go`, `flash.go`, và `create_m2.go` khi `p.web != nil` (thêm tham số `who Audience` vào `saleLines` và `missingVariant`); còn lại `ForStaff`. Câu SQL của `webcatalog`, `content`, `web_campaigns` đổi `sellable` thành `web_sellable`. `queries/ord/fallback.sql` **giữ** `sellable`: đó là mẫu đơn dự phòng cho nhân viên, phải có cả hàng Mới. `ProductCountsResult` thêm `OutOfStock int`. `missingImageCond` và điều kiện sắp hết, hết hàng: `status <> 'discontinued'`. Mẫu Excel: nhãn "Mới", "Hết hàng"; vẫn nhận nhãn cũ "Đang nhập".
+- [ ] **Bước 3: sửa mã.** Nơi truyền `ForWeb`: `webquote.go`, `flashbuy.go`, `flash.go`, và `create_m2.go` khi `p.web != nil` (thêm tham số `who Audience` vào `saleLines` và `missingVariant`); còn lại `ForStaff`. Câu SQL của website (`content`, `web_campaigns`, `InStockProducts`) giữ `sellable`. Câu của nhân viên đổi sang `staff_sellable`: `queries/ord/fallback.sql` (mẫu đơn dự phòng, phải có cả hàng Mới), `balance_counts_dynsql.go`, `LowStockVariants`. `flash_current.sql`, `sold30.sql` bỏ mẫu `draft`. `ProductCountsResult` thêm `OutOfStock int`. `missingImageCond` và điều kiện sắp hết, hết hàng: `status <> 'discontinued'`. Mẫu Excel: nhãn "Mới", "Hết hàng"; vẫn nhận nhãn cũ "Đang nhập".
 - [ ] **Bước 4:** tìm nơi sót: `grep -rnE "sellable|['\"]draft['\"]|status = 'active'|StatusDraft|Đang nhập" queries internal --include="*.sql" --include="*.go"` (bỏ `store/`, `gen/`); mỗi dòng còn lại phải giải thích được trong mô tả pull request.
 - [ ] **Bước 5:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → báo điều phối đánh ✅ ở `tien-do-3-module.md`.
 
@@ -104,7 +110,7 @@ CREATE TABLE inventory.variant_costs (
 
 ADR-46 nhóm 11: chèn `inventory.variant_costs` ngay **trước** `inventory.stock_balances`, cùng commit.
 
-**API:** `Variant.costPrice` giữ tên, đổi mô tả thành "Giá nhập"; thêm `Variant.avgCost` ("Giá vốn"). Cả hai chỉ có khi người gọi có `catalog.cost.read`. Gửi `costPrice` khi thiếu quyền → 403 `forbidden`, không ghi gì. Không gửi thì giữ nguyên số cũ.
+**API:** `Variant.costPrice` giữ tên, đổi mô tả thành "Giá nhập"; thêm `Variant.avgCost` ("Giá vốn"). Cả hai chỉ có khi người gọi có `catalog.cost.read`. Gửi `costPrice` khi thiếu quyền → 403 `forbidden`, không ghi gì. Nhập Excel (tải tệp, áp bản nhập) cũng cần quyền này (chủ shop 25/12/2026). Không gửi thì giữ nguyên số cũ.
 
 - [ ] **Bước 1: test thất bại.**
   - `TestCatalogAPI_CostHidden` (bảng theo operation): `getProduct`, `createProduct`, `updateProduct`, `addVariant`, `updateVariant`, `reorderProductVariants`; người chỉ có `catalog.read`, `catalog.manage` nhận thân JSON **không chứa khóa** `costPrice`, `avgCost`; chủ shop nhận `costPrice: 100000`.
@@ -125,7 +131,7 @@ ADR-46 nhóm 11: chèn `inventory.variant_costs` ngay **trước** `inventory.st
 | `include=variants` | Mỗi sản phẩm kèm `variants[]` |
 | `sort` = `updated` (mặc định), `code`, `name`, `cost`, `price`, `onHand`; `dir` = `asc`, `desc` | `cost` là Giá vốn. Dòng cha xếp theo số nhỏ nhất của các con với `cost`, `price`; theo tổng với `onHand`. Chưa có giá vốn luôn đứng cuối |
 | `stock` thêm `in_stock`, `available` | Còn tồn: tổng tồn > 0. Còn có thể bán: tổng có thể bán > 0. Không gửi `warehouseId` thì tính trên mọi kho người gọi được xem |
-| `code` | Khớp đúng mã cha, SKU hoặc mã vạch (ô ID của màn) |
+| `code` | Khớp đúng mã cha, SKU hoặc mã vạch (ô ID của màn). Không gửi `status` thì ra cả sản phẩm Ngừng bán (chủ shop 25/12/2026) |
 
 `ProductPage` thêm `total` (số sản phẩm cha khớp bộ lọc). `variants[]`: `id, sku, barcode, color, size, price, costPrice?, avgCost?, status, stock?{onHand, inTransit, onShelf, held, damaged, available}`.
 
@@ -191,7 +197,7 @@ var ErrAttributeProtected = errors.New("thuộc tính màu, size không xóa đ�
   - `TestAttributeEdit_VersionConflict`; `TestRenameValue_RaceWithUpdateVariant`: hai đường song song không deadlock.
   - `TestCatalogAPI_AttributeEdit`: 403 khi thiếu quyền; hai mã lỗi mới có trong `errors_snapshot_test.go`.
 - [ ] **Bước 2:** `go vet ./internal/modules/catalog ./internal/httpapi`.
-- [ ] **Bước 3: sửa mã.** So trùng bằng `textnorm.Fold`; `AddAttributeValue` dùng cùng phép so.
+- [ ] **Bước 3: sửa mã.** So trùng bằng `textnorm.Fold`; `AddAttributeValue` dùng cùng phép so. Chủ shop 25/12: gõ có dấu mà khác dấu thì không trùng (có "Đỏ" vẫn thêm được "Đô"); gõ không dấu vẫn so bỏ dấu (`sameValueName`).
 - [ ] **Bước 4:** `make gen` · `go build ./...` · reviewer ĐẠT · commit · pull request · CI xanh → báo điều phối đánh ✅.
 
 ## PR SP-5. Số sản phẩm theo danh mục

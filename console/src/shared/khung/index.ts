@@ -14,12 +14,14 @@ export {
   parseMoney,
 } from "./format";
 /** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
-export { ORDER_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
+export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
 export type { Hue } from "./status";
 /** Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu. */
 export { ColumnMenu } from "./ColumnMenu";
+export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
+export { ColumnHead, ColumnTable } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 /** Popup: đầu có biểu tượng, thân cuộn, chân nút. Không tự ghép Dialog ở màn. */
 export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup";
@@ -29,12 +31,19 @@ export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog";
 /** Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần. */
 export { forgetLeave, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
-/** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedMenu nút "Tùy chọn khác". */
-export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked";
+/** Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport. */
+export { FormDialog, useReport } from "./FormDialog";
+export type { FormReport } from "./FormDialog";
+/** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedTabs hàng tab, LockedMenu một nút mở ra danh sách. CreateMenu: nút Thêm mới có mục khóa. */
+export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked";
 /** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */
 export { Pager, SIZES, pageNav, pageRange } from "./Pager";
+/** Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc. */
+export { patchParams, useCursors } from "./listState";
 /** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */
 export { Suggest, useDebounced } from "./Suggest";
+/** Ô tìm một sản phẩm (màu, size) theo mã hoặc tên. */
+export { VariantSearch } from "./VariantSearch";
 /** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
 export { PickField } from "./PickField";
 export { INPUT, MoneyInput } from "./MoneyInput";
@@ -47,3 +56,6 @@ export type { Range } from "./range";
 export { thumbSrc } from "./thumb";
 /** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
 export { failToast, isConflict } from "./failToast";
+/** Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ. */
+export { orderSlots, provideOrderSlots } from "./orderSlots";
+export type { OrderSlots } from "./orderSlots";

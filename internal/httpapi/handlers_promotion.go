@@ -163,13 +163,13 @@ func (h *handler) DeleteCoupon(ctx context.Context, params gen.DeleteCouponParam
 	return &gen.DeleteCouponNoContent{}, nil
 }
 
-// CreateCouponBatch (POST /api/v1/coupon-batches, promotion.manage) → 201.
+// CreateCouponBatch (POST /api/v1/coupon-batches, promotion.manage) → 201; mã tự nhập trùng → 409 code_taken kèm codes.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateCouponBatch(ctx context.Context, req *gen.CreateCouponBatchRequest, _ gen.CreateCouponBatchParams) (gen.CreateCouponBatchRes, error) {
 	in := promotion.BatchInput{
-		Name: req.Name, Prefix: req.Prefix.Value, Quantity: int(req.Quantity), Template: templateIn(req.Template),
-		BoundPhones: phonesIn(req.BoundPhones),
+		Name: req.Name, Prefix: req.Prefix.Value, Quantity: int(req.Quantity.Value), Template: templateIn(req.Template),
+		BoundPhones: phonesIn(req.BoundPhones), Codes: req.Codes,
 	}
 	out, err := h.promotionWrite(ctx, http.StatusCreated, func(tx pgx.Tx, w promotion.Writer, u identity.AuthUser) (any, error) {
 		b, err := w.CreateBatch(ctx, tx, promotionActor(u), in)
@@ -466,6 +466,7 @@ func templateIn(t gen.CouponTemplate) promotion.CouponTemplate {
 		Name: t.Name, DiscountKind: string(t.DiscountKind), Value: t.Value, MaxDiscount: optMoney(t.MaxDiscount),
 		MinSubtotal: int64(t.MinSubtotal.Value), Channels: channelsIn(t.Channels),
 		PerCustomerLimit: optPtr[int32](t.PerCustomerLimit), ValidFrom: t.ValidFrom, ValidTo: t.ValidTo,
+		MaxUses: optPtr[int32](t.MaxUses),
 	}
 }
 
@@ -481,7 +482,7 @@ func phonesIn(ps []gen.PhoneInput) []string {
 func batchAuditFields(b promotion.Batch, phones int) map[string]any {
 	return map[string]any{
 		"name": b.Name, "prefix": b.Prefix, "purpose": b.Purpose, "quantity": b.Quantity, "boundPhones": phones,
-		"discountKind": b.Template.DiscountKind, "value": b.Template.Value,
+		"discountKind": b.Template.DiscountKind, "value": b.Template.Value, "maxUses": *b.Template.MaxUses,
 	}
 }
 
@@ -531,6 +532,9 @@ func batchOut(b promotion.Batch) *gen.CouponBatch {
 	}
 	if t.PerCustomerLimit != nil {
 		tpl.PerCustomerLimit = gen.NewOptInt32(*t.PerCustomerLimit)
+	}
+	if t.MaxUses != nil {
+		tpl.MaxUses = gen.NewOptInt32(*t.MaxUses)
 	}
 	return &gen.CouponBatch{
 		ID: b.ID, Name: b.Name, Prefix: b.Prefix, Quantity: int32(b.Quantity), //nolint:gosec // ≤ 100.000

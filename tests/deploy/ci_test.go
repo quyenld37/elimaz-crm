@@ -712,6 +712,65 @@ func TestCI_PRTestShardsCoverEveryPackageOnce(t *testing.T) {
 	}
 }
 
+// Pull request được kiểm trên commit ghép đã chốt lúc sự kiện nổ; main có thể nhận commit mới trong lúc CI chạy. So với
+// main mới hơn thì API, test vừa vào main bị coi là nhánh đã xóa (25/12/2026: pull request 40, 51 đỏ oan). Chạy đúng
+// lệnh của pr-static trên kho git tạm: main cục bộ phải là bản main nằm trong commit ghép.
+func TestCI_PRStaticComparesWithMergedMain(t *testing.T) {
+	j := needJob(t, readWorkflow(t), "pr-static")
+	steps := runs(j, regexp.MustCompile(`git branch -f main\b`))
+	if len(steps) != 1 {
+		t.Fatalf("pr-static có %d bước đặt nhánh main cục bộ, mong 1", len(steps))
+	}
+	dir := t.TempDir()
+	run := func(env []string, name string, args ...string) string {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), name, args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		cmd.Env = append(cmd.Env, env...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v: %v\n%s", name, args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git := func(args ...string) string { t.Helper(); return run(nil, "git", args...) }
+	commit := func(msg string) string {
+		t.Helper()
+		git("commit", "-q", "--allow-empty", "-m", msg)
+		return git("rev-parse", "HEAD")
+	}
+	git("init", "-q", "-b", "main")
+	commit("gốc")
+	git("switch", "-q", "-c", "nhanh")
+	commit("nhánh")
+	git("switch", "-q", "main")
+	merged := commit("main lúc mở pull request")
+	git("switch", "-q", "--detach")
+	git("merge", "-q", "--no-ff", "-m", "commit ghép", "nhanh")
+	merge := git("rev-parse", "HEAD")
+	git("switch", "-q", "main")
+	newer := commit("API mới vào main trong lúc CI chạy")
+	git("update-ref", "refs/remotes/origin/main", newer)
+
+	step := func(event string) string {
+		t.Helper()
+		run([]string{"EVENT_NAME=" + event}, "bash", "-e", "-c", steps[0].Run)
+		return git("rev-parse", "main")
+	}
+	if got := step("push"); got != newer {
+		t.Errorf("push: main cục bộ = %s, mong giữ commit đang chạy %s", got, newer)
+	}
+	git("switch", "-q", "--detach", merge)
+	if got := step("pull_request"); got != merged {
+		t.Errorf("pull request: main cục bộ = %s, mong main trong commit ghép %s (main mới hơn: %s)", got, merged, newer)
+	}
+	if v := steps[0].Env["EVENT_NAME"]; v != "${{ github.event_name }}" {
+		t.Errorf("EVENT_NAME = %q, mong ${{ github.event_name }}", v)
+	}
+}
+
 // pr-xong là kết quả duy nhất của pull request: job pr-* nào không nằm trong needs của nó thì đỏ cũng không ai thấy.
 func TestCI_PRDoneNeedsEveryPRJob(t *testing.T) {
 	w := readWorkflow(t)

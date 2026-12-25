@@ -53,6 +53,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"catalog.read", ScopeNone},
 	{"catalog.manage", ScopeNone},
 	{"catalog.import", ScopeNone},
+	{"catalog.cost.read", ScopeNone}, // SP-2: xem, gõ giá nhập; xem giá vốn
 	{"order.create", ScopeNone},
 	{"order.read", ScopeNone},
 	{"files.upload", ScopeNone},

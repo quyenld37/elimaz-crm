@@ -693,6 +693,10 @@ type GetInventoryStockRes interface {
 	getInventoryStockRes()
 }
 
+type GetInventoryStockTotalsRes interface {
+	getInventoryStockTotalsRes()
+}
+
 type GetLabelBatchRes interface {
 	getLabelBatchRes()
 }
@@ -735,6 +739,14 @@ type GetOrderRes interface {
 
 type GetOrderSettingsRes interface {
 	getOrderSettingsRes()
+}
+
+type GetOrderSourceFunnelRes interface {
+	getOrderSourceFunnelRes()
+}
+
+type GetOrderStatusMatrixRes interface {
+	getOrderStatusMatrixRes()
 }
 
 type GetOrderTimelineRes interface {
@@ -793,6 +805,10 @@ type GetSalesOrdersReportRes interface {
 	getSalesOrdersReportRes()
 }
 
+type GetSalesOverviewRes interface {
+	getSalesOverviewRes()
+}
+
 type GetSalesReportFiltersRes interface {
 	getSalesReportFiltersRes()
 }
@@ -815,6 +831,10 @@ type GetShipmentRes interface {
 
 type GetStockDocumentRes interface {
 	getStockDocumentRes()
+}
+
+type GetStockMoveRes interface {
+	getStockMoveRes()
 }
 
 type GetStocktakeCountImportRes interface {
@@ -1033,6 +1053,10 @@ type ListCustomerMergeCandidatesRes interface {
 	listCustomerMergeCandidatesRes()
 }
 
+type ListCustomerPurchasesRes interface {
+	listCustomerPurchasesRes()
+}
+
 type ListCustomerTagsRes interface {
 	listCustomerTagsRes()
 }
@@ -1215,6 +1239,14 @@ type ListStaffRes interface {
 
 type ListStockDocumentsRes interface {
 	listStockDocumentsRes()
+}
+
+type ListStockMoveLinesRes interface {
+	listStockMoveLinesRes()
+}
+
+type ListStockMovesRes interface {
+	listStockMovesRes()
 }
 
 type ListStocktakesRes interface {

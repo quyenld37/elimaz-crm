@@ -6,7 +6,8 @@
 -- order_count: đơn không draft, không cancelled; delivered_count: delivered; returned_count: returned (hoàn qua hãng —
 -- khách trả đủ đơn đã giao vẫn để đơn delivered); total_spent: Σ grand_total đơn delivered − Σ refund_amount phiếu
 -- customer_return/exchange đã restocked hoặc closed của các đơn đó, không âm; last_order_at: created_at lớn nhất của
--- các đơn được đếm.
+-- các đơn được đếm. first_purchase_at, last_purchase_at: ngày mua đầu, cuối của đơn delivered chưa xóa; ngày mua của
+-- một đơn = lần sang 'delivered' cuối trong lịch sử trạng thái, không có dòng nào thì created_at của đơn.
 WITH o AS (
     SELECT id, status, grand_total, created_at
     FROM ord.orders_v
@@ -18,6 +19,13 @@ refunds AS (
     JOIN o ON o.id = r.order_id AND o.status = 'delivered'
     WHERE r.kind IN ('customer_return', 'exchange')
       AND r.status IN ('restocked', 'closed')
+),
+bought AS (
+    SELECT coalesce((SELECT max(h.occurred_at)
+                     FROM ord.order_status_history_v AS h
+                     WHERE h.order_id = o.id AND h.to_status = 'delivered'), o.created_at) AS at
+    FROM o
+    WHERE o.status = 'delivered'
 )
 SELECT
     (count(*) FILTER (WHERE o.status NOT IN ('draft', 'cancelled')))::int AS order_count,
@@ -27,7 +35,10 @@ SELECT
         - (SELECT total FROM refunds), 0)::bigint                         AS total_spent,
     -- Không đơn được đếm → 'epoch' (bên gọi dùng order_count = 0 để ghi NULL; sqlc không sinh kiểu rỗng cho max()).
     coalesce(max(o.created_at) FILTER (WHERE o.status NOT IN ('draft', 'cancelled')), 'epoch')::timestamptz
-                                                                          AS last_order_at
+                                                                          AS last_order_at,
+    -- Chưa có đơn delivered → 'epoch' (bên gọi dùng delivered_count = 0 để ghi NULL).
+    coalesce((SELECT min(at) FROM bought), 'epoch')::timestamptz          AS first_purchase_at,
+    coalesce((SELECT max(at) FROM bought), 'epoch')::timestamptz          AS last_purchase_at
 FROM o;
 
 -- name: SetRootStats :exec
@@ -39,6 +50,8 @@ SET order_count      = @order_count,
     returned_count   = @returned_count,
     total_spent      = @total_spent,
     last_order_at    = sqlc.narg(last_order_at)::timestamptz,
+    first_purchase_at = sqlc.narg(first_purchase_at)::timestamptz,
+    last_purchase_at = sqlc.narg(last_purchase_at)::timestamptz,
     stats_updated_at = @now::timestamptz
 WHERE id = @id;
 
@@ -50,11 +63,23 @@ SET order_count      = 0,
     returned_count   = 0,
     total_spent      = 0,
     last_order_at    = NULL,
+    first_purchase_at = NULL,
+    last_purchase_at = NULL,
     stats_updated_at = @now::timestamptz
 WHERE id = ANY (@ids::uuid[])
-  AND (order_count <> 0 OR delivered_count <> 0 OR returned_count <> 0 OR total_spent <> 0 OR last_order_at IS NOT NULL);
+  AND (order_count <> 0 OR delivered_count <> 0 OR returned_count <> 0 OR total_spent <> 0 OR last_order_at IS NOT NULL
+       OR first_purchase_at IS NOT NULL OR last_purchase_at IS NOT NULL);
 
 -- name: GetStats :one
-SELECT order_count, delivered_count, returned_count, total_spent, last_order_at
+SELECT order_count, delivered_count, returned_count, total_spent, last_order_at, first_purchase_at, last_purchase_at
 FROM customer.customers
 WHERE id = @id;
+
+-- name: ListRootIDsAfter :many
+-- Lô gốc (cả khách đã xóa) có id > @after, theo id tăng dần; lệnh recompute-all-customer-stats duyệt bằng câu này.
+SELECT id
+FROM customer.customers
+WHERE id = root_id
+  AND id > @after
+ORDER BY id
+LIMIT @max_rows;

@@ -29,13 +29,16 @@ import (
 	"elimaz.com.vn/crm/internal/platform/realtime"
 )
 
-// ProductStatus là trạng thái mẫu: draft (đang nhập, ẩn với khách), active, discontinued (ngừng bán, KH12).
+// ProductStatus là trạng thái bán của mẫu, như Nhanh: draft (Mới: nhân viên bán được, ẩn với khách), active (Đang bán:
+// cả hai bán được), out_of_stock (Hết hàng: không ai bán được, trang mẫu của website vẫn xem được), discontinued (Ngừng
+// bán, KH12).
 type ProductStatus string
 
 // Trạng thái mẫu và biến thể.
 const (
 	StatusDraft        ProductStatus = "draft"
 	StatusActive       ProductStatus = "active"
+	StatusOutOfStock   ProductStatus = "out_of_stock"
 	StatusDiscontinued ProductStatus = "discontinued"
 
 	VariantActive       = "active"
@@ -66,6 +69,16 @@ type VariantInput struct {
 	Price                               int64
 	CostPrice                           *int64
 }
+
+// Audience là bên hỏi biến thể có bán được không (VariantForSale, VariantsForSale).
+type Audience int
+
+const (
+	// ForStaff là nhân viên lên đơn (cột staff_sellable của catalog.variants_v): mẫu Mới và Đang bán.
+	ForStaff Audience = iota
+	// ForWeb là website bán (cột sellable): chỉ mẫu Đang bán. Mọi đường của khách trên website dùng giá trị này.
+	ForWeb
+)
 
 // ProductInput là một mẫu khi tạo. Status rỗng → draft. Article rỗng → bài viết rỗng. ID: như VariantInput.ID.
 // CreatedAt rỗng → giờ của transaction (mặc định cột); chỉ lệnh seed-web-fixture đặt (Task 511, ngày tạo theo thứ

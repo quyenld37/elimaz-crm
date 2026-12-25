@@ -47,11 +47,8 @@ func recomputeCustomerStats(ctx context.Context, d *db.DB, bus realtime.Bus, cus
 	for _, tenantID := range tenants {
 		var res recomputeResult
 		err := tenancy.WithTenant(ctx, d, tenantID, func(tx pgx.Tx) error {
-			if err := w.RecomputeStats(ctx, tx, customerID, now); err != nil {
-				return err //nolint:wrapcheck // lỗi của customer đã bọc
-			}
-			if err := w.ApplyTagRules(ctx, tx, customerID, now); err != nil {
-				return err //nolint:wrapcheck // như trên
+			if err := recomputeRoot(ctx, tx, w, customerID, now); err != nil {
+				return err
 			}
 			root, err := customer.RootOf(ctx, tx, customerID)
 			if err != nil {
@@ -70,6 +67,15 @@ func recomputeCustomerStats(ctx context.Context, d *db.DB, bus realtime.Bus, cus
 		return res, nil
 	}
 	return recomputeResult{}, fmt.Errorf("%s: %w", customerID, errCustomerUnknown)
+}
+
+// recomputeRoot làm đúng hai bước của consumer customer_stats cho gốc hiện tại của customerID trong tx của tenant: tính
+// lại chỉ số cả nhóm rồi áp quy tắc nhãn.
+func recomputeRoot(ctx context.Context, tx pgx.Tx, w customer.Writer, customerID uuid.UUID, now time.Time) error {
+	if err := w.RecomputeStats(ctx, tx, customerID, now); err != nil {
+		return err //nolint:wrapcheck // lỗi của customer đã bọc
+	}
+	return w.ApplyTagRules(ctx, tx, customerID, now) //nolint:wrapcheck // như trên
 }
 
 // openCommandDB mở pool nhỏ (2 kết nối) bằng DATABASE_URL (crm_app, RLS vẫn áp) cho lệnh vận hành một lần.

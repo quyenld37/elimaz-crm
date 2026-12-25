@@ -342,7 +342,8 @@ func (w Writer) ApplyTagRulesBatch(ctx context.Context, tx pgx.Tx, after uuid.UU
 		return uuid.Nil, 0, fmt.Errorf("khóa lô khách gốc: %w", err)
 	}
 	for _, r := range rows {
-		s := statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt)
+		s := statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt).
+			withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt)
 		if err := w.applyRules(ctx, tx, r.TenantID, r.ID, []uuid.UUID{r.ID}, s, rules, now); err != nil {
 			return uuid.Nil, 0, err
 		}

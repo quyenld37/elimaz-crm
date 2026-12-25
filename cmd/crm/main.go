@@ -5,6 +5,8 @@
 // của bộ e2e website.
 // `crm seed-staging …` (không production) dựng dữ liệu giả cho bản thử (khung Task 260, Task 275 làm).
 // `crm recompute-customer-stats <mã khách>` (mọi vai trò, bằng DATABASE_URL) tính lại chỉ số khách cho gốc hiện tại.
+// `crm recompute-all-customer-stats` (mọi vai trò, bằng DATABASE_URL) tính lại chỉ số mọi khách của mọi tenant.
+// `crm recompute-variant-costs` (mọi vai trò, bằng DATABASE_URL) dựng lại Giá vốn của mọi mã đã nhập kho.
 // `crm verify-flash --sale <mã đợt>` (mọi vai trò, bằng DATABASE_URL) kiểm một đợt flash sale, thoát 1 khi sai.
 package main
 
@@ -119,9 +121,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case isOneOffCommand(args):
 	case len(args) > 0:
 		_, _ = fmt.Fprintf(stderr, "lệnh lạ %q; chỉ có `crm`, `crm healthcheck`, `crm seed-dev <email>`, "+
-			"`crm %s <mã khách>`, `crm %s create|revoke …`, `crm %s --file … --staff-email …` hoặc "+
+			"`crm %s <mã khách>`, `crm %s`, `crm %s`, `crm %s create|revoke …`, `crm %s --file … --staff-email …` hoặc "+
 			"`crm %s --dir … --tenant … --dry-run|--apply`, `crm %s …`, `crm %s --sale <mã đợt>`, `crm nhanh-snapshot …`, `crm nhanh-import-products prepare|finish …`, `crm %s …`\n", args,
-			recomputeCommand, serviceKeyCommand, seedFixtureCommand, importWebsiteCommand, seedStagingCommand,
+			recomputeCommand, recomputeAllCommand, recomputeCostsCommand, serviceKeyCommand, seedFixtureCommand, importWebsiteCommand, seedStagingCommand,
 			verifyFlashCommand, nhanhImportCustomersCommand)
 		return exitConfig
 	}

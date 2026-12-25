@@ -4,7 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, Lock, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
 import { toast } from "sonner";
 import { addOrderNote, type Order, type OrderItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
@@ -39,10 +39,11 @@ import {
   useLeaveBlock,
   useLeaveGuard,
   usePerms,
+  LockedTabs,
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
 import { CarrierSim } from "./CarrierSim";
-import { CustomerBar } from "./CustomerBar";
+import { CustomerBar } from "../../shared/CustomerBar";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
 import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge, PayBadge } from "./orderBits";
@@ -296,11 +297,7 @@ function View({
                   {t.text}
                 </TabsTrigger>
               ))}
-            {(full ? ["Thanh toán", "API"] : []).map((t) => (
-              <TabsTrigger key={t} value={t} disabled className={TAB}>
-                {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
-              </TabsTrigger>
-            ))}
+            {full && <LockedTabs items={["Thanh toán", "API"]} className={TAB} />}
           </TabsList>
         </div>
       </Tabs>
@@ -470,6 +467,7 @@ const initials = (name: string) =>
     .join("");
 
 function Customer({ o }: { o: Order }) {
+  const { can } = usePerms();
   const a = o.shipAddress;
   const c = o.customer;
   const s = c?.stats;
@@ -479,7 +477,8 @@ function Customer({ o }: { o: Order }) {
     <Section
       title="Khách hàng"
       aside={
-        c !== undefined && (
+        c !== undefined &&
+        can("customer.read") && (
           <Button asChild variant="link" className="h-auto p-0">
             <Link to={`/khach/${c.id}`}>Xem hồ sơ</Link>
           </Button>
@@ -494,7 +493,13 @@ function Customer({ o }: { o: Order }) {
             </AvatarFallback>
           </Avatar>
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <span className="max-w-full truncate font-semibold">{name}</span>
+            {c !== undefined && can("customer.read") ? (
+              <Link to={`/khach/${c.id}`} className="max-w-full truncate font-semibold hover:underline">
+                {name}
+              </Link>
+            ) : (
+              <span className="max-w-full truncate font-semibold">{name}</span>
+            )}
             {s !== undefined && s.totalSpent > 0 && (
               <span className="text-xs text-muted-foreground">
                 Đã mua <Money value={s.totalSpent} />

@@ -67,21 +67,25 @@ func Filters(ctx context.Context, tx pgx.Tx, s DataScope) (FilterOptions, error)
 // chỗ). Không lấy chỗ của báo cáo: câu nhẹ, và hợp đồng của GET này không có run_in_background.
 func (r *Interactive) Filters(ctx context.Context, u identity.AuthUser) (FilterOptions, error) {
 	var out FilterOptions
-	err := tenancy.WithTenant(ctx, r.d, u.TenantID, func(tx pgx.Tx) error {
-		out = FilterOptions{} // RetryTx có thể chạy lại hàm
-		seller, err := OwnSeller(ctx, tx)
-		if err != nil {
-			return err
-		}
-		f, err := Filters(ctx, tx, ScopeFor(u, seller))
-		if err != nil {
-			return err
-		}
+	err := r.readScoped(ctx, u, func(tx pgx.Tx, s DataScope) error {
+		f, err := Filters(ctx, tx, s)
 		out = f
-		return nil
-	}, TxReport(r.o.Timeout, r.o.LockTimeout))
+		return err
+	})
 	if err != nil {
 		return FilterOptions{}, fmt.Errorf("lựa chọn bộ lọc báo cáo: %w", err)
 	}
 	return out, nil
+}
+
+// readScoped chạy fn trong transaction chỉ đọc của báo cáo (TxReport, hạn giờ xem tại chỗ) với phạm vi của người gọi u,
+// không lấy chỗ của báo cáo. fn có thể chạy lại (RetryTx): gán lại kết quả mỗi lần, không cộng dồn.
+func (r *Interactive) readScoped(ctx context.Context, u identity.AuthUser, fn func(tx pgx.Tx, s DataScope) error) error {
+	return tenancy.WithTenant(ctx, r.d, u.TenantID, func(tx pgx.Tx) error { //nolint:wrapcheck // bên gọi bọc với tên việc
+		seller, err := OwnSeller(ctx, tx)
+		if err != nil {
+			return err
+		}
+		return fn(tx, ScopeFor(u, seller))
+	}, TxReport(r.o.Timeout, r.o.LockTimeout))
 }

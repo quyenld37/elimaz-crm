@@ -42,7 +42,8 @@ WHERE customer_id = @customer_id
 
 -- name: LockRootsAfter :many
 -- Lô gốc của lịch đêm: hồ sơ gốc có id > @after, theo id tăng dần, khóa dòng (ADR-46 nhóm 5); kèm chỉ số.
-SELECT id, tenant_id, order_count, delivered_count, returned_count, total_spent, last_order_at
+SELECT id, tenant_id, order_count, delivered_count, returned_count, total_spent, last_order_at, first_purchase_at,
+       last_purchase_at
 FROM customer.customers
 WHERE id = root_id
   AND deleted_at IS NULL

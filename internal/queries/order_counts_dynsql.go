@@ -25,11 +25,15 @@ func OrderLabelCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (map[orderv
 //
 // PackSteps: số đơn theo ô con của nhóm Đóng gói (đủ 3 khóa của orderview.PackSteps(); cộng lại bằng nhóm Đóng gói);
 // ToPackUnprinted: số đơn của ô Chờ đóng gói mà vận đơn hiện hành chưa in nhãn (Task 693).
+//
+// StatusGroups: số đơn theo nhóm trạng thái (đủ 4 khóa của orderview.StatusGroups()), đếm bằng đúng điều kiện của bộ
+// lọc OrderFilter.StatusGroup (statusGroupCond).
 type OrderCountsResult struct {
 	Labels          map[orderview.LabelKey]int64
 	CancelKinds     map[orderview.CancelKind]int64
 	PackSteps       map[orderview.PackStep]int64
 	ToPackUnprinted int64
+	StatusGroups    map[orderview.StatusGroup]int64
 }
 
 // OrderCounts trả số đơn của người bán f.SellerID khớp f theo từng nhãn gộp và từng loại hủy (Task 576, Task 635).
@@ -50,9 +54,13 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 		return OrderCountsResult{}, fmt.Errorf("đếm đơn theo nhãn: %w", err)
 	}
 	out := OrderCountsResult{
-		Labels:      make(map[orderview.LabelKey]int64, len(orderview.Labels())),
-		CancelKinds: make(map[orderview.CancelKind]int64, len(orderview.CancelKinds())),
-		PackSteps:   make(map[orderview.PackStep]int64, len(orderview.PackSteps())),
+		Labels:       make(map[orderview.LabelKey]int64, len(orderview.Labels())),
+		CancelKinds:  make(map[orderview.CancelKind]int64, len(orderview.CancelKinds())),
+		PackSteps:    make(map[orderview.PackStep]int64, len(orderview.PackSteps())),
+		StatusGroups: make(map[orderview.StatusGroup]int64, len(orderview.StatusGroups())),
+	}
+	for _, g := range orderview.StatusGroups() {
+		out.StatusGroups[g] = 0
 	}
 	for _, st := range orderview.PackSteps() {
 		out.PackSteps[st] = 0
@@ -69,14 +77,16 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 		kind   string
 		via    bool
 		noLbl  bool
+		group  orderview.StatusGroup
 		n      int64
 	)
-	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &kind, &via, &noLbl, &n}
+	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &kind, &via, &noLbl, &group, &n}
 	if _, err := pgx.ForEachRow(rows, dest, func() error {
 		l := orderview.Label(a)
 		if l != "" {
 			out.Labels[l] += n
 		}
+		out.StatusGroups[group] += n
 		if l == orderview.LabelCancelled {
 			out.CancelKinds[orderview.CancelKindOf(kind, reason, via)] += n
 		}
@@ -90,6 +100,7 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 	}); err != nil {
 		return OrderCountsResult{}, fmt.Errorf("đếm đơn theo nhãn: %w", err)
 	}
+	delete(out.StatusGroups, "") // đơn không thuộc nhóm nào
 	return out, nil
 }
 
@@ -99,11 +110,15 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 // (điều kiện tìm theo khách là câu con trên o.customer_id); số dư COD chỉ nối khi lọc CODState. Vận đơn hiện hành đọc
 // bằng LATERAL … LIMIT 1 theo khóa chính (không có LIMIT ngoài như danh sách, phép nối thường — kể cả LATERAL không
 // LIMIT, bị kéo phẳng — làm planner băm cả bảng vận đơn); cột của
-// s đủ cho shipmentConds (id, status, carrier_key, label_printed_at).
+// s đủ cho shipmentConds (id, status, carrier_key, label_printed_at) và ReportDateCond (created_at).
 func orderCountSQL(f OrderFilter) (string, []any, error) {
 	f.Labels, f.CancelKinds, f.PackStep = nil, nil, ""
 	a := &sqlArgs{}
 	where, err := orderWhere(f, a)
+	if err != nil {
+		return "", nil, err
+	}
+	group, err := statusGroupColumn()
 	if err != nil {
 		return "", nil, err
 	}
@@ -112,10 +127,11 @@ func orderCountSQL(f OrderFilter) (string, []any, error) {
        CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_reason, '') ELSE '' END,
        CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_kind, '') ELSE '' END,
        o.status = 'cancelled' AND o.cancelled_via_carrier,
-       COALESCE(s.status, '') = 'awaiting_pickup' AND s.label_printed_at IS NULL, count(*)
+       COALESCE(s.status, '') = 'awaiting_pickup' AND s.label_printed_at IS NULL,
+       ` + group + `, count(*)
 FROM ord.orders_v AS o
 LEFT JOIN LATERAL (
-    SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at
+    SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at, sh.created_at
     FROM fulfillment.shipments_v AS sh
     WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
     LIMIT 1
@@ -129,8 +145,24 @@ LEFT JOIN LATERAL (
 ) AS cod ON true
 `)
 	}
-	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7, 8")
+	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9")
 	return b.String(), a.args, nil
+}
+
+// statusGroupColumn là cột nhóm trạng thái của câu đếm (rỗng khi đơn không thuộc nhóm nào), ghép từ đúng điều kiện lọc
+// của danh sách (statusGroupCond).
+func statusGroupColumn() (string, error) {
+	var b strings.Builder
+	b.WriteString("CASE")
+	for _, g := range orderview.StatusGroups() {
+		cond, err := statusGroupCond(g)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(" WHEN " + cond + " THEN '" + string(g) + "'")
+	}
+	b.WriteString(" ELSE '' END")
+	return b.String(), nil
 }
 
 // MaxThumbs là số ảnh món tối đa của một đơn trong danh sách (2 ảnh đầu + "+n").

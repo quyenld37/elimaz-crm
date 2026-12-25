@@ -10,10 +10,10 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 Làm (chủ shop đồng ý 23/12):
 
-- [ ] 1. Danh sách coupon
-- [ ] 2. Thêm, sửa coupon
-- [ ] 3. Xem một coupon: các mã, các đơn đã dùng
-- [ ] 4. Menu Khuyến mãi, tự kiểm → chủ shop chốt giao diện
+- [x] 1. Danh sách coupon
+- [x] 2. Thêm, sửa coupon
+- [x] 3. Xem một coupon: các mã, các đơn đã dùng
+- [ ] 4. Menu Khuyến mãi, tự kiểm (xong 25/12, bằng chứng: `bang-chung/khuyen-mai/`) → **chờ chủ shop chốt giao diện**
 - [ ] 5. Nối API thật
 
 **Để sau, đang khóa:**
@@ -171,3 +171,11 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - Tab "Chưa kích hoạt" và "Ngừng khuyến mại" gồm những chương trình nào. Tạm khi dựng dữ liệu giả: Chưa kích hoạt là mã đang tắt (`disabled`), Ngừng khuyến mại là mã hết hạn hoặc hết lượt (`ended`).
 
 **Còn chờ chủ shop:** không.
+
+## Rà 25/12: viết plan kỹ thuật
+
+Plan kỹ thuật: `ky-thuat/khuyen-mai-man-hinh.md`, `ky-thuat/khuyen-mai-may-chu.md`. Xem lại Nhanh (chỉ xem):
+
+- Hai tab đã khớp: Chưa kích hoạt là `disabled`, Ngừng khuyến mại là `ended`.
+- Tự nhập mã: Nhanh cho nhập nhiều mã, mỗi dòng một mã. Làm theo Nhanh, thay câu "gõ một mã dùng chung" ở việc 2.
+- Mục menu dòng "Ngừng khuyến mại" đổi tên thành "Tắt chương trình", vì tắt xong chương trình sang tab Chưa kích hoạt.

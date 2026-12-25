@@ -1,4 +1,5 @@
 // Nút "Cột": tích để hiện, bấm mũi tên để ghim trái hoặc phải, bấm lại để bỏ ghim.
+import { Fragment } from "react";
 import { ArrowLeftToLine, ArrowRightToLine, Columns3, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,13 +10,18 @@ import type { Columns } from "./useColumns";
 
 const ON = "size-8 p-0 data-[state=on]:bg-primary-soft data-[state=on]:text-primary-strong";
 
+/** Cột chưa làm: chỉ có trong bảng chọn cột, đứng sau cột `after`, không tích được. */
+export interface LaterColumn<Id extends string = string> {
+  after: Id;
+  label: string;
+}
+
 export function ColumnMenu<Id extends string>({
   c,
   later = [],
 }: {
   c: Columns<Id>;
-  /** Cột chưa làm được: vẫn hiện tên, có khóa. */
-  later?: readonly string[];
+  later?: readonly LaterColumn<Id>[] | undefined;
 }) {
   return (
     <Popover>
@@ -24,7 +30,11 @@ export function ColumnMenu<Id extends string>({
           <Columns3 /> Cột
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex max-h-[70svh] w-80 flex-col gap-0 p-0">
+      <PopoverContent
+        align="end"
+        collisionPadding={8}
+        className="flex max-h-[min(70svh,var(--radix-popover-content-available-height))] w-80 flex-col gap-0 p-0"
+      >
         <div className="flex shrink-0 items-center justify-between border-b py-2 pr-3 pl-4 text-small font-semibold text-foreground-mid">
           Hiện cột <span>Ghim trái, phải</span>
         </div>
@@ -33,8 +43,8 @@ export function ColumnMenu<Id extends string>({
             .filter((s) => s.fixed !== true)
             .map((s) => {
               const on = c.has(s.id);
-              return (
-                <li key={s.id} className="flex items-center justify-between gap-3 pr-3 pl-4">
+              const item = (
+                <li className="flex items-center justify-between gap-3 pr-3 pl-4">
                   <Label className="min-h-9 flex-1 font-normal">
                     <Checkbox
                       checked={on}
@@ -64,16 +74,23 @@ export function ColumnMenu<Id extends string>({
                   </ToggleGroup>
                 </li>
               );
+              return (
+                <Fragment key={s.id}>
+                  {item}
+                  {later
+                    .filter((l) => l.after === s.id)
+                    .map((l) => (
+                      <li key={l.label} className="flex items-center justify-between gap-3 pr-3 pl-4">
+                        <Label className="min-h-9 flex-1 font-normal text-muted-foreground">
+                          <Checkbox checked={false} disabled />
+                          {l.label}
+                        </Label>
+                        <Lock aria-label="Đang khóa" className="mr-2 size-3.5 text-muted-foreground" />
+                      </li>
+                    ))}
+                </Fragment>
+              );
             })}
-          {later.map((text) => (
-            <li key={text} className="flex min-h-9 items-center justify-between gap-3 pr-3 pl-4 text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <Checkbox disabled aria-label={text} />
-                {text}
-              </span>
-              <Lock aria-label="Đang khóa" className="size-3.5" />
-            </li>
-          ))}
         </ul>
         <div className="flex shrink-0 items-center justify-between gap-3 border-t py-2 pr-3 pl-4">
           <span className="text-xs text-foreground-mid">Lưu trên máy này</span>

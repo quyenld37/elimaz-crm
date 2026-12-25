@@ -5,7 +5,7 @@
 
 **Mục tiêu:** máy chủ có đủ API để màn Đơn hàng bỏ được `console/src/screens/don/pendingApi.ts`.
 
-**Cách làm:** mỗi PR đi đủ đường của repo: `openapi/openapi.yaml` → `make gen` → handler trong `internal/httpapi/` → hàm ở `internal/modules/order/` → `queries/ord/*.sql` hoặc `internal/queries/*_dynsql.go` → migration mới đánh số sau `0800_affiliate.sql`. Test viết trước.
+**Cách làm:** mỗi PR đi đủ đường của repo: `openapi/openapi.yaml` → `make gen` → handler trong `internal/httpapi/` → hàm ở `internal/modules/order/` → `queries/ord/*.sql` hoặc `internal/queries/*_dynsql.go` → migration mới đánh số tiếp theo số lớn nhất trên `main`. Test viết trước.
 
 **Công nghệ:** Go, pgx v5, sqlc, ogen, goose, PostgreSQL 18. Không thêm thư viện.
 
@@ -15,9 +15,11 @@
 
 ## Luật chung của mọi PR
 
-- Mọi PR ở đây chạm vùng rủi ro (`internal/modules/order`, `inventory`, `identity`, `migrations/`, `queries/`, `openapi/`): stage đúng tệp → agent `reviewer` kết luận ĐẠT → commit. Không tự ghi tệp dấu review. Stage thêm sau khi review thì review lại.
+- Mọi PR ở đây chạm vùng rủi ro (`internal/modules/order`, `inventory`, `identity`, `migrations/`, `queries/`, `openapi/`): commit từng bước không chờ soát; trước khi mở pull request chạy agent `reviewer` một lần trên cả nhánh, ĐẠT mới mở, chép kết luận vào mô tả.
 - Máy Mac chỉ chạy được `go build ./...`, `go vet <gói>`, `make gen`, và test thuần. Test cần database chạy trên GitHub khi mở pull request. "Chạy test thấy đỏ" ở đây nghĩa là: test biên dịch được (`go vet`) và kết quả đỏ, xanh đọc ở CI của pull request.
-- Push và mở pull request: chỉ phiên điều phối làm, sau khi chủ shop OK riêng.
+- Agent tự push, mở pull request, sửa tới khi CI xanh. Reviewer ĐẠT thì bật tự gộp; CI xanh là GitHub gộp (`CLAUDE.md`, 25/12).
+- Trước khi code mỗi PR: đọc lại mục đó với `main` mới nhất. Tên hàm, số dòng trong plan lấy ngày 25/12; khác thì theo mã, đổi luật thì dừng và hỏi.
+- Migration ghi `08xx` là chỗ trống: lấy số tiếp theo số lớn nhất trên `main`. Tiến độ ghi ở `tien-do-cac-module-con-lai.md`, chỉ phiên điều phối sửa.
 - Không sửa tay mã sinh. Không sửa migration đã commit. DROP, RENAME cần dòng `-- contract: …` ngay trên.
 - Module không import `net/http`, `internal/httpapi`. Lỗi mới: sentinel ở `internal/modules/order/errors.go` → dòng trong `orderError` (`internal/httpapi/errors_order.go`) → enum `x-error-codes` của `openapi.yaml` → **cả hai** bảng trong `internal/httpapi/errors_snapshot_test.go` → hàm refusal của handler (ví dụ `isOrderRefusal`).
 - Giữ thứ tự khóa ADR-46 (`docs/adr/0046-thu-tu-khoa.md`: đơn 7, vận đơn 8, mã giảm giá 10, tồn 11). Hàm trong `WriteTx` có thể chạy lại: đặt lại biến đầu ra ở đầu hàm.
@@ -32,6 +34,14 @@
 3. Lý do "Lý do khác", "Đơn trùng", "Hết hàng" có ở nhiều kiểu hủy: loại hủy phải lấy từ kiểu đã lưu, không suy từ lý do. Test: `TestCancelKindOf_Table`, `TestOrderCounts_CancelKinds` (PR 2).
 4. Đơn cũ hủy trước migration (không có `cancel_kind`) vẫn ra đúng loại hủy như trước. Test: ca "legacy" trong `TestCancelKindOf_Table` (PR 2).
 5. Sửa đơn Đã xác nhận có giảm quá 10% từng bị từ chối 403; sau PR 1 phải lưu được và không đơn nào kẹt ở `discount_approval`. Test: `TestEdit_NoDiscountApproval`, `TestCreate_NoDiscountApproval` (PR 1).
+
+Thêm cho PR 5 đến 13 (viết 25/12):
+
+6. Đơn trả bị cộng vào doanh thu, COD, thống kê khách, hoa hồng. Test: `TestReturnOrder_NotCounted`, `TestOrderReadersHandleReturnOrders` (PR 6).
+7. Hủy rồi mở lại nhiều lần làm sổ tồn lệch, hoặc hoàn tiền hai lần. Test: `TestReopen_TwiceCancelReopen`, `TestReopen_RefundPaid` (PR 9).
+8. Cho bán âm mà lọt cả đơn website, live, flash sale. Test: `TestReserve_WebStillBlocked`, `TestLiveAndFlash_StillBlocked` (PR 10).
+9. Gửi lại đơn sau khi mất mạng nhưng đã đổi giá: phải báo trùng, không trả đơn cũ sai giá. Test: `TestCreate_UnitPriceReplay` (PR 7).
+10. Nhận hàng thiếu món mà vẫn hoàn đủ tiền. Test: `TestReturnOrder_MissingItem` (PR 6).
 
 ## Thứ tự và cổng chặn
 
@@ -48,9 +58,10 @@
 | 9 | Mở lại đơn đã hủy | Menu đơn hủy | **ADR mới**: giữ lại hàng khi dòng giữ cũ đã `released` (khóa duy nhất `stock_reservations_item_key`, `stock_ledger_step_key`); khoản hoàn do hủy đã mở hoặc đã chi |
 | 10 | Cho bán âm ở đơn nhân viên lên | Form đơn | **Yêu cầu có ca** ở `docs/yeu-cau/` (hai người bán món cuối, kiểm kho khi âm, hàng về), phiên code tự viết. Giá vốn khi tồn âm đã chốt ở `san-pham.md`: lấy giá của phiếu nhập |
 | 11 | SPX: bảng giá cho đơn chưa lưu, lưu dịch vụ và kích thước, mã chia, câu của từng chặng | Gửi hãng, in, hành trình | Gọi API SPX thật một lần trước khi thiết kế (luật "Dữ liệu và dịch vụ ngoài") |
-| 12 | Khối lượng từng món; danh sách phiếu trả thêm tên khách, sản phẩm, giá, tìm theo chữ, ngày, đơn | In, Trả hàng | Không |
+| 12 | Khối lượng từng món; danh sách phiếu trả thêm tên khách, sản phẩm, giá, tìm theo chữ, ngày, đơn | In, Trả hàng | PR 6 |
+| 13 | Ô tìm có ảnh và tồn; tab Hết hàng; ghi lúc nhận đơn; bỏ người phụ trách | Form đơn, danh sách | KHO-1 |
 
-PR 1 đến 5 không chờ ai, làm ngay. Không PR nào chờ chủ shop: `tong.md` ghi không còn câu nào chờ quyết; các cổng còn lại là việc kỹ thuật của phiên code (ADR, yêu cầu có ca, gọi API thật). Chỉ hỏi chủ shop khi ADR làm đổi thứ chủ shop thấy trên màn hoặc cách tính tiền. PR 5 trở đi: bước chi tiết viết ngay trước khi làm, vào chính mục đó của tệp này.
+PR 1 đến 4 đã gộp (pull request 13). Thứ tự còn lại: **5 → 7 → 8 → 10 → 9 → 6 → 12 → 13**, PR 11 chen vào khi đã gọi được API SPX thật. PR 9 đứng sau 10 vì mở lại đơn hết hàng cần bán âm. Chỉ hỏi chủ shop khi ADR làm đổi thứ chủ shop thấy trên màn hoặc cách tính tiền.
 
 ---
 
@@ -234,21 +245,229 @@ func OrderLines(ctx context.Context, tx pgx.Tx, orderIDs []uuid.UUID, perOrder i
 - [ ] **Bước 4:** `go build ./... && go vet ./...` sạch. Trên pull request: đọc kết quả `TestPlansHaveNoSeqScan` và thời gian `TestOrderListPlans`; chậm hơn bản trước rõ rệt thì dừng, báo điều phối (plan module yêu cầu đo lại tốc độ danh sách).
 - [x] **Bước 5:** stage → `reviewer` ĐẠT → commit "Đơn hàng: danh sách có dòng sản phẩm, địa chỉ, ghi chú; lọc theo mã vận đơn và sản phẩm".
 
-## PR 5 đến 12
+---
 
-Phạm vi, tệp chính và cổng của từng PR; bước chi tiết viết vào đây khi cổng đã qua.
+## PR 5. Phiếu trả ở mọi trạng thái đơn
 
-| PR | Tệp chính | Hàm, trường sẽ có | Test phải có |
-|---|---|---|---|
-| 5 | `internal/modules/order/returns.go` (bỏ kiểm `o.Status != StatusDelivered` ở `lockForNewReturn`), `internal/modules/cash/internal/refunds/consumer.go` | Giữ `ErrReturnQtyExceeds`; đơn đã xóa → `ErrNotFound` | `TestCreateReturn_AnyStatus` (bảng 7 trạng thái), `TestCreateReturn_LastUnitRace` giữ nguyên, ca đơn chưa thu tiền: tạo phiếu được, khoản phải hoàn sinh như đơn Thành công (đúng như Nhanh, không đối chiếu đơn gốc) |
-| 6 | migration (cột `kind`, `source_order_id` ở `ord.orders`; `return_fee` ở `ord.returns`), `returns.go`, `openapi.yaml` (`OrderListItem.kind`, `sourceOrderCode`, `returnOrderCodes`; `CreateReturnRequest.returnFee`, `returnOrderStatus`), báo cáo theo nguồn đơn | Theo ADR | Đơn trả có tiền thu âm; kho chỉ nhập khi đơn trả Thành công; báo cáo trừ đơn trả |
-| 7 | `openapi.yaml` (`unitPrice` ở dòng của `CreateOrderRequest`, `UpdateOrderRequest`), `create_m2.go` (`LineInput.UnitPrice *int64`, đưa vào `fingerprint()`), `edit.go` (`EditLine.UnitPrice *int64`, `pricingInput`, `planLines`, `writeLines`), `queries/ord/edit.sql` (`UpdateEditedItems` ghi `unit_price`) | Lịch trình ghi `unitPrice` vào trường đã sửa; audit ghi giá cũ, giá mới | `TestCreate_UnitPriceOverride`, `TestEdit_UnitPriceOverride`, ca cùng khóa chống trùng khác giá → 409, thêm véc-tơ vào `pricing/testdata/vectors.json` |
-| 8 | `internal/modules/order/confirm.go`, `internal/modules/order/internal/state/machine.go` (new→confirmed cũng đòi `AddressComplete`), đọc địa chỉ mặc định qua module customer | `Confirm` điền địa chỉ mặc định khi đơn chưa có; không có → `ErrAddressIncomplete` | `TestConfirm_FillsDefaultAddress`, `TestConfirm_NoAddress`, `TestCheck_AllPairs` cập nhật |
-| 9 | `state/machine.go` (cạnh `cancelled→confirmed`), `internal/modules/inventory` (hàm giữ lại theo ADR), `promotion.Redeem`, `queries/ord/transition.sql` | `reopenOrder` `POST /api/v1/orders/{id}/reopen` `{version, dropCoupon}` như màn đang gọi | Hai người bấm cùng lúc; hết hàng; mã hết lượt (`coupon_rejected`); đơn còn vận đơn sống bị chặn |
-| 10 | `queries/inventory/balances.sql` (`ApplyDelta`), `inventory/reserve.go`, migration bỏ CHECK `>= 0` (xem tên thật bằng `\d inventory.stock_balances` trước) | `ReserveLine.AllowNegative bool`, chỉ bật khi `CreateInput.Channel` là đơn nhân viên lên | Theo ca của yêu cầu; `TestCreateManual_NoOversell` đổi tên và phạm vi, ghi `Bỏ test:` |
-| 11 | `internal/modules/fulfillment`, `internal/adapters/` của SPX | Theo kết quả gọi API thật | Theo thiết kế |
-| 12 | `queries/ord/returns.sql`, `handlers_order_returns.go`, `openapi.yaml` (`Return` thêm `orderCode`, `customerName`, `customerPhone`, `createdBy`; dòng thêm `name`, `sku`, `unitPrice`, `discount`, `thumbnail`; `listReturns` thêm `q`, `createdFrom`, `orderId`; `OrderItem.weightGrams`) | | `TestListReturns` thêm bộ lọc; `TestReturnAPI_Flow` thêm trường |
+**Model:** Opus. **Tệp:** sửa `internal/modules/order/returns.go`, `returns_test.go`; `internal/modules/cash/internal/refunds/consumer.go`, `internal/modules/cash/refunds_test.go`; `internal/httpapi/handlers_order_returns_test.go`.
 
-## Sau khi PR 1 đến 5 gộp
+- `lockForNewReturn`: bỏ kiểm `o.Status != StatusDelivered`. Đơn đã xóa → `ErrNotFound`, dùng `lockLiveOrder` như `confirm.go`.
+- Giữ nguyên `ErrReturnQtyExceeds`: trả quá số đã mua vẫn chặn (chủ shop 24/12: "Giữ chặn").
+- `Consumer.Handle`, nhánh `ReturnCustomer`: bỏ điều kiện `o.Status`, `o.PrepaidTotal`. Kho nhận hàng thì mở khoản phải hoàn bằng `RefundAmount`, không xét đơn gốc.
+- `ReceiveReturn` không đổi trạng thái đơn gốc. Phiếu của hãng (`carrier_return`, `partial_delivery`) và phiếu đổi giữ luật cũ.
 
-Làn A nối API: thay các hàm của `pendingApi.ts` bằng client sinh, bỏ các kiểu tạm đã có trong hợp đồng, chạy lại ba đường của việc 8 trong `don-hang.md` với máy chủ thật. `pendingApi.ts` chỉ xóa hẳn khi PR 12 đã gộp.
+- Thêm lúc làm (chủ shop duyệt 25/12):
+  - Đơn vừa hủy vừa có phiếu khách trả: mỗi đồng chỉ hoàn một lần, theo thứ tự nào cũng vậy; chi hết thì đơn về "đã hoàn tiền". Test: `TestRefundsConsumer_ReturnAndCancelOnce`, `TestRefundsConsumer_CancelAfterReturnPaid`.
+  - Sửa đơn không được đổi giá sau giảm của món có phiếu khách trả chưa hủy; muốn sửa thì hủy phiếu trước. Test: `TestEdit_KeepsReturnedLines`.
+- Còn để ngỏ: miễn khoản của phiếu trả trước khi hủy đơn thì khoản hủy vẫn hoàn cả phần đã miễn. Báo cáo nay tính cả phiếu trả của đơn chưa giao hoặc đã hủy, xem lại ở PR 6.
+
+- [x] **Bước 1: test thất bại.**
+  - `TestCreateReturn_AnyStatus`: bảng đủ 7 trạng thái (`draft`, `new`, `confirmed`, `cancel_requested`, `cancelled`, `delivered`, `returned`), đơn 2 món 200.000đ, trả 1 → phiếu `requested`, tiền hoàn 200.000đ, đơn gốc giữ trạng thái và `version` nội dung, tồn không đổi.
+  - `TestCreateReturn_DeletedOrder` → `ErrNotFound`.
+  - `TestReceiveReturn_UndeliveredUnpaid`: đơn `new` chưa thu tiền, nhận 1 món tốt → `on_hand` +1, `held` của đơn gốc giữ nguyên, có một khoản phải hoàn 200.000đ. Gửi lại sự kiện → vẫn một khoản.
+  - `TestCreateReturn_LastUnitRace` giữ nguyên và phải xanh.
+- [x] **Bước 2:** `go vet` → sửa → `go build ./...` → reviewer ĐẠT → commit "Đơn hàng: phiếu trả ở mọi trạng thái đơn" → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 6. Đơn trả là một đơn riêng, phí trả hàng
+
+**Model:** Opus. **Cổng:** PR 5 đã gộp; ADR-50 viết ở bước 1.
+
+**Hướng chọn cho ADR-50** (người viết ADR kiểm lại, đổi thì ghi lý do):
+
+| Câu hỏi | Chọn | Vì sao |
+|---|---|---|
+| Đơn trả lưu ở đâu | Một dòng `ord.orders`, `order_type = 'customer_return'` (CHECK ở 0204 đã cho) | Có mã riêng, nằm trong danh sách đơn như Nhanh |
+| Nối với phiếu | `ord.returns.return_order_id`, duy nhất. Đơn gốc suy ra từ `returns.order_id` | Không thêm cột thứ hai nói cùng một điều |
+| "Đang chuyển" | Trạng thái `confirmed`; `orderview.Label` trả `shipping` khi loại đơn là `customer_return`. Không tạo vận đơn giả | Không thêm trạng thái, không chạm báo cáo hãng |
+| "Thành công" | `confirmed → delivered`, chỉ xảy ra trong `ReceiveReturn` | Kho nhập và đơn trả đổi trạng thái cùng một transaction |
+| Thu người nhận âm | Mọi cột tiền vẫn ≥ 0. API trả `collectAmount = −returns.refund_amount` cho đơn trả | CHECK tiền của `ord.orders` không cho số âm |
+| Tránh cộng nhầm vào tiền thu hộ | Nới `orders_cod_prepaid_check`: đơn `customer_return` thì `cod_amount = 0` | Nếu giữ công thức cũ, đơn trả sẽ hiện như tiền phải thu |
+| Phí trả hàng | Cột `ord.returns.return_fee` | Báo cáo Doanh thu có cột Phí trả hàng riêng |
+
+**Tệp:** tạo `docs/adr/0050-don-tra-hang.md`, `migrations/08xx_ord_return_orders.sql`, `internal/modules/order/return_order.go`, `return_order_test.go`, `tests/arch/return_order_readers_test.go`; sửa `returns.go`, `returns_qty.go`, `confirm.go`, `edit.go`, `cancel.go`, `delete.go`; `queries/ord/{returns,returns_qty,create}.sql`; `internal/queries/orderview/label.go`, `internal/queries/{orders,order_counts}_dynsql.go`; `openapi/openapi.yaml`; `internal/httpapi/{handlers_order_returns,handlers_order_read}.go`; `docs/views.md`; mọi tệp mà test arch chỉ ra.
+
+```go
+// CreateReturnInput thêm:
+ReturnFee    int64  // 0 ≤ phí ≤ tiền hàng trả
+RefundAmount *int64 // nil: tiền hàng trả − phí; 0 ≤ số này ≤ tiền hàng trả
+// Return thêm: ReturnFee int64; ReturnOrderID *uuid.UUID; ReturnOrderCode string
+func (w Writer) createReturnOrder(ctx context.Context, tx pgx.Tx, src Order, r Return, lines []pricedLine, a Actor, now time.Time) (uuid.UUID, error)
+// orderview.Axes thêm OrderType string; "" coi như "ship".
+```
+
+- Migration: `returns.return_fee bigint NOT NULL DEFAULT 0 CHECK (return_fee >= 0)`, `returns.return_order_id uuid` (khóa ngoại, unique); nới `orders_cod_prepaid_check` (dòng `-- contract:`); `returns_v` nối cuối `return_fee, return_order_id`.
+- Đơn trả: mã đơn mới; khách, người bán, kho, kênh, nguồn đơn chép từ đơn gốc; dòng chỉ gồm món trả, đơn giá như lúc mua, giảm giá chia theo số lượng trả bằng cách chia của `pricing.RefundFor` (đơn vị cuối nhận phần lẻ). Không giữ hàng, không dùng mã giảm giá, không phí ship, không phát `order.created`.
+- Tiền trả khách khi kho nhận: thiếu món thì trả theo tỷ lệ, `floor(tiền trả đã chốt × tiền hàng nhận được ÷ tiền hàng trả)`. Đủ món → đúng số đã chốt. Tiền trả 0đ → không mở khoản phải hoàn.
+- `Confirm`, `Edit`, `Cancel`, `Delete`, `reopen`, gửi hãng, gán vận đơn trên đơn trả → `ErrInvalidTransition`. Hủy phiếu (`CancelReturn`) thì hủy luôn đơn trả đang chuyển.
+- Xóa đơn gốc: phiếu, đơn trả còn nguyên; `changeReturn` phải khóa được đơn gốc đã xóa để nhận hàng tiếp.
+- API: `Order`, `OrderListItem` thêm `kind` (`customer_return`), `sourceOrderId`, `sourceOrderCode`, `collectAmount`, `returnOrders: [{id, code}]` (ở đơn gốc); `CreateReturnRequest` thêm `returnFee`, `refundAmount`; `Return` thêm `returnFee`, `returnOrderId`, `returnOrderCode`; `listOrders`, `countOrders` thêm lọc `orderType` (Tổng quan cũng dùng, TQ-3).
+- **Mọi nơi đọc đơn phải chọn: chỉ `ship`, hoặc có ý tính cả đơn trả.** Báo cáo, thống kê khách, hoa hồng CTV, đơn trùng, "đã bán 30 ngày" của website, đối chiếu COD: mặc định loại `customer_return`. Test arch đọc danh sách cho phép, mỗi dòng kèm lý do, như `TestOrderReadersFilterDeleted`.
+
+- [ ] **Bước 1:** viết ADR-50 theo bảng trên, commit riêng đầu nhánh. ADR đổi thứ chủ shop thấy hoặc cách tính tiền thì dừng, hỏi.
+- [ ] **Bước 2: test thất bại.**
+  - `TestReturnOrder_Created`: đơn gốc 3 món (2 × 300.000đ giảm dòng 50.000đ; 1 × 100.000đ), trả 1 món 300.000đ, phí 20.000đ → một đơn trả, một dòng, tiền hàng 275.000đ, `collectAmount = −255.000`, nhãn `shipping`, tồn không đổi, đơn gốc không đổi trạng thái.
+  - `TestReturnOrder_ReceiveOnce`: nhận hàng → tồn +1, đơn trả `delivered`, một khoản phải hoàn 255.000đ; 50 lệnh nhận cùng lúc → đúng một lần.
+  - `TestReturnOrder_MissingItem`: trả 2, về 1 → hoàn theo tỷ lệ, làm tròn xuống.
+  - `TestCreateReturn_FeeBounds`: phí lớn hơn tiền hàng, tiền trả lớn hơn tiền hàng, số âm → `ErrInvalidInput`.
+  - `TestReturnOrder_Refuses`: bảng các lệnh bị cấm ở trên.
+  - `TestReturnOrder_SourceDeleted`: xóa đơn gốc rồi nhận hàng → vẫn được.
+  - `TestReturnOrder_CancelReturn`.
+  - `TestReturnOrder_NotCounted`: tạo và nhận đơn trả → tổng COD, thống kê khách, hoa hồng CTV, báo cáo đơn không tăng.
+  - `TestOrderReadersHandleReturnOrders` (test arch, để CI chạy).
+- [ ] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 7. Sửa giá bán từng dòng
+
+**Model:** Opus. **Tệp:** `internal/modules/order/{create_m2,edit}.go` và test; `queries/ord/edit.sql`; `internal/modules/order/internal/pricing/testdata/vectors.json`; `openapi/openapi.yaml` (`unitPrice` ở dòng của `CreateOrderRequest`, `UpdateOrderRequest`); `internal/httpapi/handlers_order_edit.go`, handler tạo đơn và test.
+
+```go
+type LineInput struct{ VariantID uuid.UUID; Quantity int32; LineDiscount int64; UnitPrice *int64 } // nil: giá của biến thể
+type EditLine  struct{ ItemID *uuid.UUID; VariantID uuid.UUID; Quantity int32; LineDiscount int64; UnitPrice *int64 } // nil: giữ giá đang lưu
+```
+
+- Giá gửi lên phải qua `money()`; giảm giá dòng ≤ giá × số lượng. Hai dòng cùng biến thể mà khác giá → `ErrInvalidInput`; cùng giá thì gộp như cũ.
+- Chỉ đơn nhân viên lên (`manual`, `facebook`). Kênh `web`, đơn live, dòng flash sale: có `UnitPrice` → `ErrInvalidInput`.
+- **Mã băm chống trùng.** Đơn đã lưu không biết giá là gõ tay hay lấy từ biến thể, nên không đưa giá vào `fingerprint`. Thay vào đó: `replay` tìm thấy đơn cùng khóa thì so thêm từng dòng có `UnitPrice`; khác `unit_price` đã lưu → `ErrDuplicateOrder`. Đơn cũ không gửi giá vẫn trùng khớp.
+- `UpdateEditedItems` ghi thêm `unit_price`. Sửa giá → tính lại mã giảm giá, tổng, COD như khi đổi số lượng. Lịch trình có `unitPrice` trong trường đã sửa; audit ghi giá cũ, giá mới, SKU.
+
+- [ ] **Bước 1: test thất bại.** `TestCreate_UnitPriceOverride` (giá gốc 500.000đ, gửi 450.000đ × 2 → tiền hàng 900.000đ). `TestCreate_UnitPriceReplay` (cùng khóa cùng giá → đơn cũ; khác giá → `ErrDuplicateOrder`; không gửi giá, đơn cũ → đơn cũ). `TestCreate_UnitPriceRejected` (web, flash, âm, hai dòng khác giá). `TestEdit_UnitPriceOverride` (đổi giá, có mã giảm 10%: tổng tính lại; không gửi giá: giữ giá cũ dù biến thể đã đổi giá). Thêm 3 véc-tơ giá sửa tay. `TestOrderAPI_UnitPrice`: 409 khi cùng `Idempotency-Key` khác thân.
+- [ ] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 8. Điền địa chỉ mặc định của khách
+
+**Model:** Sonnet. **Tệp:** `internal/modules/customer/address.go` và test; `queries/customer/addresses.sql`; tạo `internal/modules/order/address_default.go` và test; `internal/modules/order/confirm.go`; `internal/modules/order/internal/state/machine.go` và test; chỗ gửi hãng ở `internal/modules/order/shipping.go`; handler `getOrder`.
+
+```go
+// customer: địa chỉ mặc định của khách (của cả nhóm hồ sơ đã gộp); không có → nil, nil. Đọc không khóa.
+func DefaultAddress(ctx context.Context, tx pgx.Tx, sellerID, customerID uuid.UUID) (*Address, error)
+// order: đơn đã khóa, chưa đủ địa chỉ → chép địa chỉ mặc định vào o và ghi; đã đủ → không làm gì.
+func (w Writer) fillDefaultAddress(ctx context.Context, tx pgx.Tx, o *Order, a Actor, now time.Time) error
+```
+
+- Gọi `fillDefaultAddress` ở đúng hai lệnh ghi: `Confirm`, gửi hãng. **Mở đơn (GET) không ghi:** `getOrder` trả thêm `suggestedAddress` khi đơn chưa có địa chỉ; màn điền sẵn vào form, bấm Lưu mới ghi.
+- `state.Check`: `new → confirmed` và `draft → confirmed` đòi `AddressComplete`, thiếu → `ErrAddressIncomplete`. Đơn nhập từ kênh khác thiếu địa chỉ vẫn ở Mới, không mất.
+- Địa chỉ không ghi vào log, audit; audit chỉ ghi `addressFilled: true`.
+
+- [ ] **Bước 1: test thất bại.** `TestConfirm_FillsDefaultAddress`, `TestConfirm_KeepsOwnAddress`, `TestConfirm_NoAddress` (đơn không đổi), `TestShip_FillsDefaultAddress`, `TestDefaultAddress_MergedCustomer`, `TestOrderAPI_SuggestedAddress` (GET hai lần không đổi `version`), cập nhật `TestCheck_AllPairs`.
+- [ ] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 9. Mở lại đơn đã hủy
+
+**Model:** Opus. **Cổng:** PR 10 đã gộp (hết hàng vẫn mở lại được); ADR-51 viết ở bước 1.
+
+**Hướng chọn cho ADR-51:**
+
+- **Giữ lại hàng:** thay `stock_reservations_item_key` bằng chỉ mục duy nhất cùng cột, `WHERE state <> 'released'`. Dòng giữ mới có `id` mới; `doc_id` của sổ là id dòng giữ nên `stock_ledger_step_key` không trùng. Mọi hàm đọc theo dòng đơn (`byItems`, `ReservationStatesByItems`, `ResizeHeld`, `ReverseConsumption`, `queries/inventory/reconcile.sql`) phải bỏ qua dòng `released`, có test từng hàm.
+- **Khoản hoàn do hủy:** chưa chi → đóng (`waived`, lý do `order_reopened`), tiền khách đã trả tính lại vào đơn. Đã chi một phần hay hết → giữ nguyên, phần đã chi không còn tính là đã thu, COD tính lại. Hủy lại lần hai phải mở được khoản mới: khóa `refund_obligations_source_key` đang chặn, nên dòng cũ đổi về `open` với số mới thay vì chèn dòng thứ hai.
+
+**Tệp:** tạo `docs/adr/0051-mo-lai-don.md`, `migrations/08xx_inventory_reservation_live_key.sql`, `internal/modules/order/reopen.go`, `reopen_test.go`, `reopen_race_test.go`; sửa `internal/modules/order/internal/state/machine.go`, `internal/modules/inventory/{reserve,byitems,transit_m3}.go`, `queries/inventory/{reservations,byitems,reconcile}.sql`, `queries/cash/refunds.sql`, `internal/modules/cash/refunds.go`, `openapi/openapi.yaml`, tạo `internal/httpapi/handlers_order_reopen.go` và test.
+
+```go
+func (w Writer) Reopen(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, dropCoupon bool, a Actor, now time.Time) (Order, error)
+```
+
+- API `reopenOrder`: `POST /api/v1/orders/{id}/reopen`, thân `{version, dropCoupon?}`, trả `Order`, `x-permission: order.update`.
+- Điều kiện: `status = cancelled`, chưa xóa, không còn vận đơn sống (vận đơn hãng đã hủy thì được), đủ địa chỉ (PR 8), không phải đơn trả hay đơn có dòng flash sale. Sai → `ErrInvalidTransition` hoặc `ErrAddressIncomplete`.
+- Bước, theo thứ tự khóa 7 → 10 → 11: đơn → mã giảm giá (`promotion.Redeem`; bị từ chối → `coupon_rejected`, đơn không đổi; `dropCoupon` → bỏ mã, tính lại tiền) → giữ hàng (`AllowNegative` theo PR 10) → `cancelled → confirmed` → tiền (xem ADR). `cancelled_at`, lý do, kiểu hủy của lần hủy nằm lại ở lịch sử, cột trên đơn xóa về NULL.
+- Nơi đã phản ứng với `order.cancelled` phải hiểu đơn sống lại: hoa hồng CTV, thống kê khách, cặp đơn trùng, website. Mỗi nơi một ca test.
+
+- [ ] **Bước 1:** viết ADR-51, commit riêng đầu nhánh.
+- [ ] **Bước 2: test thất bại.** `TestReopen_HoldsStockAgain`, `TestReopen_TwiceCancelReopen` (hủy, mở, hủy, mở: sổ khớp số dư, chạy phép đối chiếu), `TestReopen_OutOfStock` (có thể bán −1), `TestReopen_CouponExhausted` (từ chối, rồi `dropCoupon` được), `TestReopen_LiveShipment`, `TestReopen_RefundOpen`, `TestReopen_RefundPaid` (khách đã trả 200.000đ, shop đã hoàn đủ → COD bằng tổng đơn), `TestReopen_Concurrent50` (đúng một lệnh được), `TestReopen_AffiliateAndStats`, `TestOrderAPI_Reopen`.
+- [ ] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 10. Cho bán âm ở đơn nhân viên lên
+
+**Model:** Opus. **Cổng:** yêu cầu có ca, viết ở bước 1 vào `docs/yeu-cau/ban-am.md`.
+
+**Luật:** chỉ đơn nhân viên lên (form đơn, hộp chat, khách hàng) được vượt tồn. Website, chốt live, flash sale, phiếu xuất tay vẫn chặn.
+
+| Ca | Tồn, giữ, đang giao trước | Việc | Sau | Có thể bán |
+|---|---|---|---|---|
+| 1 | 0, 0, 0 | Lên đơn 1 | 0, 1, 0 | −1 |
+| 2 | 0, 1, 0 | Hãng lấy | 0, 0, 1 | −1 |
+| 3 | 0, 0, 1 | Giao xong | −1, 0, 0 | −1 |
+| 4 | −1, 0, 0 | Nhập 5 | 4, 0, 0 | 4 |
+| 5 | 1, 0, 0 | Hai nhân viên cùng lên đơn 1 | 1, 2, 0 | −1, cả hai được |
+| 6 | 1, 0, 0 | Nhân viên và website cùng lúc | website được khi còn ≥ 1, không thì `out_of_stock` | tùy thứ tự |
+| 7 | −1, 0, 0 | Kiểm kho đếm được 3 | 3, 0, 0; bù trừ +4 | 3 |
+| 8 | 0, 1, 0 | Hủy đơn | 0, 0, 0 | 0 |
+| 9 | −1, 0, 0 | Khách trả 1 món tốt | 0, 0, 0 | 0 |
+
+**Tệp:** tạo `docs/yeu-cau/ban-am.md`, `migrations/08xx_inventory_allow_negative.sql`; sửa `internal/modules/inventory/{reserve,movement,byitems,transit_m3,reconcile}.go`, `queries/inventory/{balances,reservations,byitems}.sql`, `internal/modules/order/{create_m2,edit}.go`, test cùng gói; `docs/views.md`.
+
+- `ReserveLine.AllowNegative bool`; lưu vào `stock_reservations.allow_negative` để hãng lấy, giao xong, giao một phần, đổi số lượng, mở lại đơn dùng đúng một luật.
+- Migration: bỏ CHECK `on_hand >= 0` của `stock_balances` (đọc tên thật bằng `\d` trước; dòng `-- contract:`). `held`, `in_transit`, `damaged` vẫn ≥ 0. Dòng giữ không có `allow_negative` vẫn qua `condAvailable`, `condOnShelf`, `condOnHand`.
+- Cờ bật ở `Create`, `Edit` khi kênh không phải `web` và dòng không phải live, flash.
+- Nơi đọc số dư phải chịu được số âm: `webcatalog` coi ≤ 0 là hết; giá trị tồn âm hiện âm; đối chiếu đêm không báo lỗi khi `on_hand` âm do dòng `allow_negative`.
+- Giá vốn khi tồn ≤ 0: KHO-2 lấy giá phiếu nhập.
+
+- [ ] **Bước 1:** viết `docs/yeu-cau/ban-am.md` với 9 ca trên; commit đầu nhánh.
+- [ ] **Bước 2: test thất bại.** `TestNegativeStock_Cases` (đủ 9 dòng), `TestReserve_WebStillBlocked`, `TestLiveAndFlash_StillBlocked`, `TestManualExport_StillBlocked`, `TestNegativeStock_LedgerMatchesBalance` (`rapid`: sổ luôn bằng số dư), `TestNegativeStock_LastUnitRace`. `TestCreateManual_NoOversell` đổi thành `TestCreateFromWeb_NoOversell`, commit ghi dòng `Bỏ test:`.
+- [ ] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 11. SPX: giá cho đơn chưa lưu, dịch vụ, kích thước, mã chia
+
+**Model:** Opus. **Cổng:** ⛔ tới khi gọi API SPX thật một lần. Hỏi giá không tạo gì ở hãng nên làm được khi có tài khoản; tạo vận đơn thật cần chủ shop OK riêng.
+
+**Tệp:** `internal/adapters/carrier/spx/{quote,create,webhook_kinds}.go` và test; `internal/modules/fulfillment/quote*.go`, `create_shipment.go`; `queries/fulfillment/*.sql`; `migrations/08xx_fulfillment_sort_codes.sql`; `openapi/openapi.yaml`; handler.
+
+- **Giá cho đơn chưa lưu:** `requestDraftShippingQuotes` `POST /api/v1/shipping-quotes` `{warehouseId, provinceCode, wardCode, weightGrams, lengthCm, widthCm, heightCm, codAmount, declaredValue}` → cùng dạng kết quả với `listShippingQuotes`. Chỉ nhận mã tỉnh, xã; không nhận tên, SĐT, số nhà. Báo giá của đơn đã lưu gửi kèm kích thước.
+- **Nhớ lựa chọn ở đơn:** dịch vụ, khối lượng, ba kích thước, khai giá lưu ở bảng riêng của `fulfillment`, một dòng một đơn; `getOrder` trả `shippingDraft`.
+- **Mã in trên phiếu:** `Shipment` thêm `sortCode`, `returnSortCode`, `zoneCode`. Lấy từ phản hồi tạo đơn (`r_first_sort_code`, `return_first_sort_code`…) và webhook; hãng không trả thì bỏ trống, không tự đặt. Trường nào là mã khu vực: chốt bằng phản hồi thật.
+- **Câu từng chặng** ở lịch trình: theo câu SPX trả thật.
+
+- [ ] **Bước 1: gọi thật.** Hỏi giá một địa chỉ công khai không của khách; ghi hình dạng phản hồi (đã xóa mã, token) vào `docs/carriers/spx.md`. Khác tài liệu thì theo API thật và báo chủ shop. Rồi viết lại bước 2 của mục này cho đúng tên trường thật.
+- [ ] **Bước 2: test thất bại.** `TestDraftQuotes_NoPersonalData`, `TestQuote_SendsDimensions`, `TestShippingDraft_Remembered`, `TestShipment_SortCodes` (có từ phản hồi, bổ sung từ webhook, thiếu thì trống), `TestDraftQuotes_CarrierDown` (lỗi, không trả phí 0).
+- [ ] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 12. Danh sách phiếu trả đủ thông tin
+
+**Model:** Sonnet. **Cổng:** PR 6. **Tệp:** `queries/ord/returns.sql` (`GetReturnRow`, `ListReturnRows`, `ListReturnItemsOf`), `internal/modules/order/returns.go`, `internal/httpapi/handlers_order_returns.go` và test, `openapi/openapi.yaml`.
+
+- `Return` thêm `orderCode, customerName, customerPhone, createdBy`; dòng thêm `name, sku, unitPrice, discount, thumbnail`. SĐT che theo quyền như `listOrders`.
+- `listReturns` thêm `q`, `createdFrom`, `orderId`. `q` khớp mã phiếu, mã đơn gốc, mã đơn trả, SĐT, tên khách. `q` không ghi log.
+- `OrderItem.weightGrams` cho bảng sản phẩm ở tab In và đóng gói.
+
+```go
+type ReturnFilter struct { /* đang có */ Q string; CreatedFrom *time.Time; OrderID *uuid.UUID }
+```
+
+- [ ] **Bước 1: test thất bại.** `TestListReturns` thêm ca từng cách tìm, từng bộ lọc, 60 phiếu qua hai trang không lặp không mất. `TestReturnAPI_Flow` kiểm trường mới. `TestReturnAPI_PhoneMasked`. `TestOrderAPI_ItemWeight`.
+- [ ] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+## PR 13. Bốn việc nhỏ của form và danh sách
+
+**Model:** Sonnet. **Cổng:** KHO-1 đã gộp (cùng sửa `searchVariants`). Bốn việc này có trong `don-hang.md` việc 9 nhưng bảng cũ chưa xếp vào PR nào.
+
+**Tệp:** `internal/queries/{products,orders,order_counts}_dynsql.go`, `internal/modules/order/{notes,edit}.go`, `openapi/openapi.yaml`, handler và test cùng chỗ.
+
+- `VariantSearchHit` thêm `thumbnail`, `available` (theo kho gửi lên; được âm sau PR 10).
+- `listOrders`, `countOrders`: gửi `cancelKind` cùng `label` thì lấy **hợp**, đơn hủy đúng kiểu cộng đơn có nhãn đó. Tab "Hết hàng" gồm đơn đang chờ hàng và đơn đã hủy vì hết hàng.
+- Nhân viên mở tab Xác nhận của đơn thì lịch trình ghi "nhận đơn", mỗi người mỗi đơn một lần: `claimOrder` `POST /api/v1/orders/{id}/claim`.
+- Bỏ được người phụ trách: `updateOrder` nhận `careBy: null`.
+
+- [ ] **Bước 1: test thất bại.** `TestSearchVariants_ThumbAndAvailable`, `TestList_CancelKindWithLabel` (số đếm bằng số dòng), `TestClaimOrder_OncePerUser`, `TestEdit_ClearCareBy` (không gửi: giữ nguyên; `null`: bỏ).
+- [ ] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
+
+Nhớ cột đã chọn theo tài khoản: chưa làm, màn đang nhớ trên từng máy. Làm chung một lần cho mọi module khi chủ shop cần.
+
+## Nối API thật
+
+**Làn A, model Sonnet.** Hai đợt, mỗi đợt một nhánh, một pull request.
+
+**Tệp:** `console/src/screens/don/pendingApi.ts` và các nơi nhập nó: `BulkBar`, `CancelOrder`, `DeleteLog`, `DeleteOrder`, `OrderForm`, `OrderList`, `OrderTable`, `PackTab`, `PrintDialog`, `ReceiveReturn`, `ReopenOrder`, `ReturnForm`, `ReturnList`, `ShipDialog`, `labels.ts`, `listRules.ts`, `printData.ts`, `returnRules.ts`; `console/qa/fakeDon.ts`.
+
+### Đợt 1, làm ngay (PR 1 đến 4 đã gộp)
+
+- [ ] **Bước 1:** thay `cancelOrderV2`, `deleteOrder`, `listOrderDeleteLog` và kiểu `ListLine`, `DeletedOrder` bằng client sinh. Tên trường khác nhau giữa tạm và hợp đồng thì theo hợp đồng (`listDeletedOrders` trả `orderId`, `at`, `actor`, `address`), sửa màn và `fakeDon.ts`.
+- [ ] **Bước 2:** `OrderRow` bỏ `lines`, `discountTotal`, `shipAddress`, `carrierNote`, `labelBefore`. Câu lỗi `order_not_deletable` chuyển từ `DeleteOrder.tsx` về bảng câu lỗi chung.
+- [ ] **Bước 3:** `npx tsc --noEmit -p .` · `npx eslint <tệp>` · `npx vitest run src/screens/don src/app qa` sạch → commit → pull request → CI xanh.
+
+### Đợt 2, sau PR 5 đến 10, 12, 13
+
+- [ ] **Bước 1:** thay `reopenOrder`, `ReturnRow`, `NewReturn`, `VariantHit`, `PackItem`, phần còn lại của `OrderRow`.
+- [ ] **Bước 2:** xóa `pendingApi.ts`. Riêng `LabelShipment` chờ PR 11: chưa có thì chuyển kiểu này sang `printData.ts`, phiếu in để trống mã chia.
+- [ ] **Bước 3: chạy thử trọn luồng với máy chủ thật**, đi lại ba đường của việc 8 trong `don-hang.md`, thêm hai ca chưa thử được trên màn giả: hành trình của đơn gửi lại hãng lần hai; ngắt mạng đúng lúc bấm Xóa rồi bấm lại (đơn xóa một lần, không báo lỗi sai).
+- [ ] **Bước 4:** báo kết quả từng đường, ảnh ở 1512 và 375, điều phối đánh ✅.
+
+**Trước khi lên production:** website phải hiểu trạng thái `deleted` của đơn. Việc này nằm ở mã website, không thuộc plan này.

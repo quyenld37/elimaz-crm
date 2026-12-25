@@ -21,8 +21,8 @@ INSERT INTO promotion.coupons (tenant_id, code, batch_id, name, discount_kind, v
                                channels, bound_phone, max_uses, per_customer_limit, valid_from, valid_to, created_by)
 SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid, (sqlc.arg(codes)::text[])[i]::citext, @batch_id::uuid, @name::text,
        @discount_kind::text, @value::bigint, sqlc.narg(max_discount)::bigint, @min_subtotal::bigint,
-       sqlc.arg(channels)::text[], NULLIF((sqlc.arg(phones)::text[])[i], ''), 1, sqlc.narg(per_customer_limit)::int, @valid_from::timestamptz,
-       @valid_to::timestamptz, @created_by::uuid
+       sqlc.arg(channels)::text[], NULLIF((sqlc.arg(phones)::text[])[i], ''), @max_uses::int, sqlc.narg(per_customer_limit)::int,
+       @valid_from::timestamptz, @valid_to::timestamptz, @created_by::uuid
 FROM generate_series(1, cardinality(sqlc.arg(codes)::text[])) AS i
 ON CONFLICT (tenant_id, code) DO NOTHING
 RETURNING code::text AS code;

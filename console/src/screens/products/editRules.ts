@@ -371,8 +371,7 @@ export function validate(d: Draft, mode: "create" | "edit", { canCost = true }: 
   const fields: Validation["fields"] = {};
   if (mode === "create") {
     if (d.code.trim() === "") fields.code = "Nhập mã sản phẩm";
-    else if (!CODE_RE.test(d.code.trim()))
-      fields.code = "Mã chỉ gồm chữ không dấu, số, dấu . _ - (tối đa 64 ký tự)";
+    else if (!CODE_RE.test(d.code.trim())) fields.code = "Mã chỉ gồm chữ không dấu, số, dấu . _ - (tối đa 64 ký tự)";
     // Đợt 1: sản phẩm phải có cả màu và size (máy chủ bắt có màu).
     if (d.colors.length === 0) fields.colors = "Chọn ít nhất một màu";
     if (d.sizes.length === 0) fields.sizes = "Chọn ít nhất một size";
@@ -504,7 +503,8 @@ export function savePlan(base: Draft, edit: Draft, { canCost = true }: CostRule 
   if (!sameMeasure(base.measure, edit.measure)) p.measureCm = measureBody(edit.measure) ?? null;
   if (Object.keys(p).length > 0) steps.push({ kind: "product", body: p });
   if (classificationChanged(base, edit)) steps.push({ kind: "classification", body: classificationBody(edit) });
-  for (const r of edit.rows) if (r.id === undefined) steps.push({ kind: "add", key: r.key, body: variantInput(r, canCost) });
+  for (const r of edit.rows)
+    if (r.id === undefined) steps.push({ kind: "add", key: r.key, body: variantInput(r, canCost) });
   const server = [
     ...base.rows.filter((b) => edit.rows.some((r) => r.key === b.key)).map((b) => b.key),
     ...edit.rows.filter((r) => r.id === undefined).map((r) => r.key),

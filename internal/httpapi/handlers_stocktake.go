@@ -34,6 +34,15 @@ func stocktakeAt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UU
 	return s, ls, canAt(u, s.WarehouseID, perms...)
 }
 
+// canStocktake kiểm u được kiểm kho ở kho của phiên id. Không đọc dòng: quét mã gọi hàm này mỗi lần.
+func canStocktake(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UUID) error {
+	s, err := inventory.StocktakeHeader(ctx, tx, id)
+	if err != nil {
+		return err //nolint:wrapcheck // sentinel của inventory
+	}
+	return canAt(u, s.WarehouseID, permStocktake)
+}
+
 // StartStocktake (POST /api/v1/inventory/stocktakes, inventory.stocktake ở kho của yêu cầu) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -46,7 +55,11 @@ func (h *handler) StartStocktake(ctx context.Context, req *gen.StartStocktakeReq
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		return stocktakeOut(s, nil), h.audit(ctx, tx, u, "inventory.stocktake.start", stocktakeEntity, s.ID, nil, stocktakeAudit(s, 0))
+		body, err := h.stocktakeNamed(ctx, tx, s, nil)
+		if err != nil {
+			return nil, err
+		}
+		return body, h.audit(ctx, tx, u, "inventory.stocktake.start", stocktakeEntity, s.ID, nil, stocktakeAudit(s, 0))
 	})
 	if err != nil {
 		return nil, err
@@ -65,14 +78,18 @@ func (h *handler) RecordStocktakeCount(ctx context.Context, req *gen.RecordStock
 		lineVersion = &req.LineVersion.Value
 	}
 	out, err := h.inventoryWrite(ctx, http.StatusOK, func(tx pgx.Tx, _ inventory.Writer, u identity.AuthUser) (any, error) {
-		if _, _, err := stocktakeAt(ctx, tx, u, params.ID, permStocktake); err != nil {
+		if err := canStocktake(ctx, tx, u, params.ID); err != nil {
 			return nil, err
 		}
 		l, err := inventory.RecordCount(ctx, tx, params.ID, params.VariantId, req.Counted, lineVersion, staffActor(u))
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		return stocktakeLineOut(l), h.audit(ctx, tx, u, "inventory.stocktake.count", stocktakeEntity, params.ID, nil,
+		body, err := h.stocktakeLinesOut(ctx, tx, []inventory.StocktakeLine{l})
+		if err != nil {
+			return nil, err
+		}
+		return &body[0], h.audit(ctx, tx, u, "inventory.stocktake.count", stocktakeEntity, params.ID, nil,
 			map[string]any{
 				"variantId": l.VariantID.String(), "counted": l.Counted, "expectedOnShelf": l.ExpectedOnShelf,
 				"lineVersion": l.Version,
@@ -97,8 +114,12 @@ func (h *handler) ApplyStocktake(ctx context.Context, req *gen.VersionRequest, p
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
+		applied, err := h.stocktakeNamed(ctx, tx, r.Stocktake, nil)
+		if err != nil {
+			return nil, err
+		}
 		res := &gen.ApplyStocktakeResult{
-			Stocktake: *stocktakeOut(r.Stocktake, nil), Adjusted: int32(r.Adjusted), //nolint:gosec // tối đa số dòng của một phiên
+			Stocktake: *applied, Adjusted: int32(r.Adjusted), //nolint:gosec // tối đa số dòng của một phiên
 			Shortages: make([]gen.StocktakeShortage, 0, len(r.Shortages)),
 		}
 		for _, s := range r.Shortages {
@@ -136,7 +157,11 @@ func (h *handler) CancelStocktake(ctx context.Context, req *gen.VersionRequest, 
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		return stocktakeOut(s, ls2), h.audit(ctx, tx, u, "inventory.stocktake.cancel", stocktakeEntity, s.ID,
+		body, err := h.stocktakeNamed(ctx, tx, s, ls2)
+		if err != nil {
+			return nil, err
+		}
+		return body, h.audit(ctx, tx, u, "inventory.stocktake.cancel", stocktakeEntity, s.ID,
 			stocktakeAudit(cur, len(ls)), stocktakeAudit(s, len(ls2)))
 	})
 	if err != nil {
@@ -149,15 +174,18 @@ func (h *handler) CancelStocktake(ctx context.Context, req *gen.VersionRequest, 
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetStocktake(ctx context.Context, params gen.GetStocktakeParams) (gen.GetStocktakeRes, error) {
-	var s inventory.Stocktake
-	var ls []inventory.StocktakeLine
-	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
-		s, ls, err = stocktakeAt(ctx, tx, u, params.ID, permInvRead)
+	var out *gen.Stocktake
+	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
+		s, ls, err := stocktakeAt(ctx, tx, u, params.ID, permInvRead)
+		if err != nil {
+			return err
+		}
+		out, err = h.stocktakeNamed(ctx, tx, s, ls)
 		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc phiên kiểm kho: %w", err)
 	}
-	return stocktakeOut(s, ls), nil
+	return out, nil
 }
 
 func stocktakeAudit(s inventory.Stocktake, lines int) map[string]any {
@@ -166,27 +194,56 @@ func stocktakeAudit(s inventory.Stocktake, lines int) map[string]any {
 	}
 }
 
-func stocktakeOut(s inventory.Stocktake, ls []inventory.StocktakeLine) *gen.Stocktake {
+// stocktakeNamed dựng thân phiên s cùng các dòng ls, với tên người tạo và ảnh của dòng đọc cùng tx.
+func (h *handler) stocktakeNamed(ctx context.Context, tx pgx.Tx, s inventory.Stocktake, ls []inventory.StocktakeLine,
+) (*gen.Stocktake, error) {
+	names, err := actorNamesOf(ctx, tx, []inventory.Stocktake{s}, func(s inventory.Stocktake) *uuid.UUID { return s.StartedBy })
+	if err != nil {
+		return nil, err
+	}
+	lines, err := h.stocktakeLinesOut(ctx, tx, ls)
+	if err != nil {
+		return nil, err
+	}
 	out := &gen.Stocktake{
 		ID: s.ID, Code: s.Code, WarehouseId: s.WarehouseID, Status: gen.StocktakeStatus(s.Status), Version: s.Version,
-		CreatedAt: s.CreatedAt, Lines: make([]gen.StocktakeLine, 0, len(ls)),
+		CreatedAt: s.CreatedAt, Lines: lines,
 	}
 	if s.AppliedAt != nil {
 		out.AppliedAt = gen.NewOptDateTime(*s.AppliedAt)
 	}
-	for _, l := range ls {
-		out.Lines = append(out.Lines, *stocktakeLineOut(l))
+	if s.StartedBy != nil {
+		out.StartedBy = gen.NewOptActor(gen.Actor{ID: *s.StartedBy, Name: names[*s.StartedBy]})
 	}
-	return out
+	return out, nil
 }
 
-func stocktakeLineOut(l inventory.StocktakeLine) *gen.StocktakeLine {
-	return &gen.StocktakeLine{
-		VariantId: l.VariantID, ExpectedOnShelf: l.ExpectedOnShelf, Counted: l.Counted, Delta: l.Delta,
-		CountedAt: l.CountedAt, Version: l.Version, OnHand: l.Current.OnHand, Held: l.Current.Held,
-		InTransit: l.Current.InTransit, Damaged: l.Current.Damaged, Available: l.Current.Available,
-		AvailableAfter: l.AvailableAfter,
+func (h *handler) stocktakeLinesOut(ctx context.Context, tx pgx.Tx, ls []inventory.StocktakeLine,
+) ([]gen.StocktakeLine, error) {
+	var refs coverRefs
+	for _, l := range ls {
+		refs.add(l.VariantID, l.ImageID, l.ImageFileID)
 	}
+	images, err := h.resolveCovers(ctx, tx, refs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]gen.StocktakeLine, 0, len(ls))
+	for _, l := range ls {
+		gl := gen.StocktakeLine{
+			VariantId: l.VariantID, ProductId: l.ProductID, ProductCode: l.ProductCode, Sku: l.SKU, Barcode: l.Barcode,
+			ProductName: l.ProductName, Color: l.Color, Size: l.Size,
+			ExpectedOnShelf: l.ExpectedOnShelf, Counted: l.Counted, Delta: l.Delta,
+			CountedAt: l.CountedAt, Version: l.Version, OnHand: l.Current.OnHand, Held: l.Current.Held,
+			InTransit: l.Current.InTransit, Damaged: l.Current.Damaged, Available: l.Current.Available,
+			AvailableAfter: l.AvailableAfter,
+		}
+		if c, ok := images[l.VariantID]; ok {
+			gl.Image = gen.NewOptProductCover(coverOut(c))
+		}
+		out = append(out, gl)
+	}
+	return out, nil
 }
 
 // shortOrders gộp các dòng giữ hàng held của biến thể thiếu s theo đơn (Task 406): mã đơn qua order.ItemOrders (người

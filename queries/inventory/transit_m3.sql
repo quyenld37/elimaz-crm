@@ -11,9 +11,15 @@ ORDER BY id;
 
 -- name: ConsumeReservationPart :execrows
 -- Giao một phần dòng giữ hàng đã khóa: bớt qty, phần còn lại vẫn in_transit (CHECK quantity > 0 giữ bởi quantity > qty).
-UPDATE inventory.stock_reservations
-SET quantity = quantity - @qty::int
-WHERE id = @id AND state = 'in_transit' AND quantity > @qty::int;
+-- partial_unit_cost (BC-1): Giá vốn lúc này của phần vừa giao, đọc như SetReservationState; số cái ở dòng sổ
+-- consume_partial.
+UPDATE inventory.stock_reservations AS r
+SET quantity = r.quantity - @qty::int,
+    partial_unit_cost = (
+        SELECT c.avg_cost FROM inventory.variant_costs AS c
+        WHERE c.tenant_id = r.tenant_id AND c.variant_id = r.variant_id
+    )
+WHERE r.id = @id AND r.state = 'in_transit' AND r.quantity > @qty::int;
 
 -- name: ReservationsWithStep :many
 -- Dòng giữ hàng (trong ids) đã có dòng sổ doc_type order ở một bước trong steps: giao một phần, giao đủ không ghi lần

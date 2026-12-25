@@ -119,7 +119,7 @@ func QuoteWeb(ctx context.Context, tx pgx.Tx, in WebQuoteInput, now time.Time) (
 	for i, l := range in.Lines {
 		ids[i] = l.VariantID
 	}
-	sale, err := catalog.VariantsForSale(ctx, tx, seller, ids)
+	sale, err := catalog.VariantsForSale(ctx, tx, seller, ids, catalog.ForWeb)
 	if err != nil {
 		return WebQuote{}, fmt.Errorf("báo giá web: %w", err)
 	}

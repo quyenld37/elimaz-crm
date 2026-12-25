@@ -183,8 +183,8 @@ func (e *orderEnv) returnEvent(o uuid.UUID, topic string) map[string]any {
 }
 
 // TD05/AT13, TD07/WAT28: trả A ×1 → requested, refundAmount 250.000, mã TH; phiếu hai trả A ×1 khi phiếu một còn mở →
-// ErrReturnQtyExceeds; trả quá số mua, dòng lạ, trùng dòng → lỗi; đơn chưa giao → ErrReturnNotAllowed; người bán khác,
-// đơn không có → ErrNotFound.
+// ErrReturnQtyExceeds; trả quá số mua, dòng lạ, trùng dòng → lỗi; phiếu đổi của đơn chưa giao → ErrReturnNotAllowed;
+// người bán khác, đơn không có → ErrNotFound.
 func TestCreateReturn_TD05PerLine(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
@@ -221,8 +221,11 @@ func TestCreateReturn_TD05PerLine(t *testing.T) {
 		}
 	}
 	conf, _, _ := e.confirmedDH01()
-	if _, err := e.createReturn(conf.ID, custReturn(rl(conf.Items[0].ID, 1))); !errors.Is(err, order.ErrReturnNotAllowed) {
-		t.Errorf("đơn chưa giao: %v", err)
+	repl := e.m2Input(0, ln(e.variant(250000, 3), 1, 0))
+	if _, err := e.createReturn(conf.ID, order.CreateReturnInput{
+		Kind: order.ReturnExchange, Lines: []order.ReturnLineInput{rl(conf.Items[0].ID, 1)}, Replacement: &repl,
+	}); !errors.Is(err, order.ErrReturnNotAllowed) {
+		t.Errorf("đổi hàng của đơn chưa giao: %v", err)
 	}
 	if _, err := e.createReturn(uuid.New(), custReturn(rl(ia.ID, 1))); !errors.Is(err, order.ErrNotFound) {
 		t.Errorf("đơn không có: %v", err)

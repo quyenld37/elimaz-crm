@@ -31,7 +31,10 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	f := listOrdersFilter(params)
+	f, err := listOrdersFilter(u, params)
+	if err != nil {
+		return nil, fmt.Errorf("danh sách đơn: %w", err)
+	}
 	var cursor queries.OrderCursor
 	if s, ok := params.Cursor.Get(); ok {
 		c, err := order.ParseCursor(s)
@@ -48,7 +51,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		extras map[uuid.UUID]order.ListExtra
 		rr     customer.ReturnRisk
 	)
-	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
+	err = h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
 		rows, next, err = queries.OrderList(ctx, tx, f, cursor, int(params.Limit.Or(0)))
 		if err != nil {
 			return orderListErr(err)
@@ -297,13 +300,20 @@ func orderListErr(err error) error {
 	return err
 }
 
-// listOrdersFilter dịch tham số của listOrders sang queries.OrderFilter (chưa có SellerID, Search).
-func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
+// listOrdersFilter dịch tham số của listOrders do u gọi sang queries.OrderFilter (chưa có SellerID, Search). Lỗi: của
+// orderReport.
+func listOrdersFilter(u identity.AuthUser, p gen.ListOrdersParams) (queries.OrderFilter, error) {
+	report, err := orderReport(u, p)
+	if err != nil {
+		return queries.OrderFilter{}, err
+	}
 	f := queries.OrderFilter{
+		Report: report, PageID: optUUID(p.PageId), Unassigned: p.Unassigned.Or(false), NoTrafficSource: p.NoTrafficSource.Or(false),
 		TrafficSourceIDs: p.TrafficSourceId, CareBy: optUUID(p.CareBy), CarrierKey: p.CarrierKey.Or(""),
 		CODState: string(p.CodState.Or("")), PackingStatus: string(p.PackingStatus.Or("")),
 		WarehouseID: optUUID(p.WarehouseId), PackStep: orderview.PackStep(p.PackStep.Or("")),
 		TrackingCode: p.TrackingCode.Or(""), VariantID: optUUID(p.VariantId),
+		StatusGroup: orderview.StatusGroup(p.StatusGroup.Or("")), OrderType: string(p.OrderType.Or("")),
 	}
 	if v, ok := p.LabelPrinted.Get(); ok {
 		f.LabelPrinted = &v
@@ -335,7 +345,7 @@ func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
 	if v, ok := p.DuplicateSuspect.Get(); ok {
 		f.DuplicateSuspect = &v
 	}
-	return f
+	return f, nil
 }
 
 // GetOrderTimeline (GET /api/v1/orders/{id}/timeline, order.read): lịch sử thao tác của đơn (đổi trạng thái, tên trường
@@ -431,7 +441,9 @@ func (h *handler) AddOrderNote(ctx context.Context, req *gen.AddOrderNoteRequest
 
 // orderDetailOut là thân getOrder (Task M2-24): orderOut của đơn cộng nhãn, phạm vi sửa, khách, mã, cảnh báo, phiếu trả,
 // lý do hủy, người phụ trách, người tạo (tên từ names), ảnh từng dòng (thumbs theo mã dòng, Task 593).
-func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[uuid.UUID]catalog.Image) *gen.Order {
+func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[uuid.UUID]catalog.Image,
+	now time.Time,
+) *gen.Order {
 	out := orderOut(d.Order)
 	out.CancelledViaCarrier = gen.NewOptBool(d.CancelledViaCarrier)
 	for i := range out.Items {
@@ -446,14 +458,8 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 		CarrierNote: s.CarrierNote, CareBy: s.CareBy, TrafficSource: s.TrafficSource,
 	})
 	c := d.Customer
-	st := gen.CustomerStats{
-		OrderCount: int32(c.Stats.OrderCount), DeliveredCount: int32(c.Stats.DeliveredCount), //nolint:gosec // đếm đơn của một khách
-		ReturnedCount: int32(c.Stats.ReturnedCount), TotalSpent: gen.Money(c.Stats.TotalSpent), //nolint:gosec // như trên
-		ReturnRateBp: int32(c.Stats.ReturnRateBP), //nolint:gosec // phần vạn ≤ 10000
-	}
-	setOptTime(&st.LastOrderAt, c.Stats.LastOrderAt)
 	out.Customer = gen.NewOptOrderCustomer(gen.OrderCustomer{
-		ID: c.ID, RootId: c.RootID, Code: c.Code, FullName: string(c.FullName), Stats: gen.NewOptCustomerStats(st),
+		ID: c.ID, RootId: c.RootID, Code: c.Code, FullName: string(c.FullName), Stats: gen.NewOptCustomerStats(statsOut(c.Stats, now)),
 	})
 	out.CouponCode = nonEmpty(d.CouponCode)
 	out.Warnings = make([]gen.OrderWarning, 0, len(d.Warnings))

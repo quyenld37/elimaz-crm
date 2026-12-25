@@ -7630,7 +7630,7 @@ func (s *Server) decodePayRefundObligationRequest(r *http.Request) (
 }
 
 func (s *Server) decodePostStockDocumentRequest(r *http.Request) (
-	req *StockDocumentVersion,
+	req *PostStockDocumentRequest,
 	rawBody []byte,
 	close func() error,
 	rerr error,
@@ -7677,7 +7677,7 @@ func (s *Server) decodePostStockDocumentRequest(r *http.Request) (
 		rawBody = append(rawBody, buf...)
 		d := jx.DecodeBytes(buf)
 
-		var request StockDocumentVersion
+		var request PostStockDocumentRequest
 		if err := func() error {
 			if err := request.Decode(d); err != nil {
 				return err

@@ -134,6 +134,23 @@ func (q *Queries) OrderForPayment(ctx context.Context, id uuid.UUID) (OrderForPa
 	return i, err
 }
 
+const orderPaidTotal = `-- name: OrderPaidTotal :one
+SELECT coalesce(sum(p.amount), 0)::bigint AS total
+FROM cash.payments AS p
+LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
+WHERE p.order_id = $1
+  AND r.source IS DISTINCT FROM 'customer_return'
+`
+
+// Tiền khách đã trả cho đơn khi đơn còn thu tiền: như PaymentsTotal nhưng không trừ phiếu chi hoàn của phiếu khách trả
+// (tiền của đơn gốc giữ nguyên khi chi hoàn phiếu trả); chưa có phiếu → 0.
+func (q *Queries) OrderPaidTotal(ctx context.Context, orderID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, orderPaidTotal, orderID)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const paidBeforeCancel = `-- name: PaidBeforeCancel :one
 SELECT coalesce(sum(amount), 0)::bigint AS total
 FROM cash.payments

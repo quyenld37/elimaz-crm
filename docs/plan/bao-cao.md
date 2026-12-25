@@ -12,11 +12,11 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 Phần A, dữ liệu giả:
 
-- [ ] 1. Trang danh sách báo cáo và khung chung của một báo cáo
-- [ ] 2. Doanh thu theo thời gian
-- [ ] 3. Đơn hàng theo trạng thái, theo kênh bán
-- [ ] 4. Sản phẩm bán chạy
-- [ ] 5. Tồn kho theo sản phẩm
+- [x] 1. Trang danh sách báo cáo và khung chung của một báo cáo
+- [x] 2. Doanh thu theo thời gian
+- [x] 3. Đơn hàng theo trạng thái, theo kênh bán
+- [x] 4. Sản phẩm bán chạy
+- [x] 5. Tồn kho theo sản phẩm
 - [ ] 6. Tự kiểm → chủ shop chốt giao diện
 
 Phần B:
@@ -116,6 +116,8 @@ Mọi báo cáo: Xuất dữ liệu, In báo cáo đều khóa. Không mục nà
 **Mở từ đâu:** Báo cáo → Kho → Tồn theo trạng thái.
 
 **Hiện gì,** đúng như Nhanh (xem lại tối 23/12): bộ lọc Kho hàng, Nhà cung cấp (khóa), Sản phẩm, Tồn kho. Bảng, mỗi màu, size một dòng: #, Sản phẩm, Tồn, Tạm giữ, Đang giao hàng, Có thể bán, Giá vốn (= giá vốn × Có thể bán), Giá bán (= giá bán × Có thể bán). Dòng Tổng ở đầu, có nút "Hiển thị tổng tất cả các trang". 100 dòng một trang. Nhanh chỉ có số hiện tại, không có ô chọn ngày; xem số của một ngày đã qua là phần CRM có thêm (máy chủ đã có). **Chờ quyết:** chưa có lời chủ shop cho ô chọn ngày này; tạm làm theo Nhanh, không có ô chọn ngày, chỉ số hiện tại.
+
+**Lọc Tồn kho** (xem lại 25/12, chủ shop chọn theo Nhanh): "Tồn kho" (mặc định) là mọi dòng, kể cả dòng mọi ngăn bằng 0; "Còn tồn" là Tồn khác 0, gồm số âm; "Còn có thể bán" là Có thể bán khác 0, gồm số âm. Không có "Hết hàng", không có "Âm". Có thể bán ≤ 0 thì để trống ô Giá vốn, Giá bán và không cộng vào Tổng. CRM còn khác Nhanh một chỗ: mã chưa từng nhập, xuất kho chưa có dòng tồn nên không hiện, kể cả ở mức "Tồn kho".
 
 **Bấm từng bước:** đổi bộ lọc → bảng đổi. Bấm sản phẩm → mở chi tiết, tab Tồn kho. (Bước "chọn ngày → số cuối ngày đó" chỉ thêm khi chủ shop đồng ý ô chọn ngày.)
 

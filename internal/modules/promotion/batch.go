@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,13 +17,18 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion/internal/store"
 )
 
-// Giới hạn của đợt mã (CHECK của coupon_batches; kế hoạch M2-14: chèn theo lô 1.000).
+// Giới hạn của đợt mã (docs/plan/khuyen-mai.md, KM-1; đợt website có trần riêng maxWebBatchQuantity). Chèn theo lô 1.000
+// (kế hoạch M2-14).
 const (
-	maxBatchQuantity = 100000
+	maxBatchQuantity = 20000
+	maxTypedCodes    = 10000
+	maxBatchUses     = 1000000 // số lần dùng của mỗi mã
+	maxTakenCodes    = 20      // số mã trùng kê trong CodesTakenError
 	batchChunk       = 1000
 )
 
-// CouponTemplate là điều khoản chung của mọi mã trong đợt (mỗi mã dùng một lần, không gắn khách).
+// CouponTemplate là điều khoản chung của mọi mã trong đợt (không gắn khách). MaxUses là số lần dùng của mỗi mã,
+// 1–1.000.000; nil là 1. Đợt đọc từ database luôn có MaxUses.
 type CouponTemplate struct {
 	Name             string
 	DiscountKind     string
@@ -33,16 +39,19 @@ type CouponTemplate struct {
 	PerCustomerLimit *int32
 	ValidFrom        time.Time
 	ValidTo          time.Time
+	MaxUses          *int32
 }
 
 // BatchInput là đợt mã mới: Quantity mã theo Template; BoundPhones khác rỗng thì đúng Quantity SĐT khác nhau, mỗi SĐT
-// một mã gắn SĐT đó (Q11). Prefix (chữ hoa, số, tối đa 8) khác rỗng → mã "<Prefix>-<8 ký tự>".
+// một mã gắn SĐT đó (Q11). Prefix (chữ hoa, số, tối đa 8) khác rỗng → mã "<Prefix>-<8 ký tự>". Codes khác rỗng: đợt
+// gồm đúng các mã tự nhập này (tối đa 10.000), không kèm Prefix, BoundPhones; Quantity để 0 hoặc bằng số mã.
 type BatchInput struct {
 	Name        string
 	Prefix      string
 	Quantity    int
 	Template    CouponTemplate
 	BoundPhones []string
+	Codes       []string
 }
 
 // Batch là một đợt mã đã tạo.
@@ -68,20 +77,28 @@ type templateJSON struct {
 	PerCustomerLimit *int32    `json:"per_customer_limit"`
 	ValidFrom        time.Time `json:"valid_from"`
 	ValidTo          time.Time `json:"valid_to"`
+	MaxUses          *int32    `json:"max_uses"`
 }
 
 // CreateBatch tạo đợt mã in trong tx của bên gọi: ghi đợt rồi chèn mã theo lô 1.000 (ADR-46 nhóm 10: coupon_batches →
-// coupons); mã sinh trùng mã có sẵn thì chỉ mã đó được sinh lại, tối đa 5 lần mỗi mã. Đầu vào sai → ErrInvalidInput;
-// SĐT sai → customer.ErrInvalidPhone (lỗi không nêu số).
+// coupons); mã sinh trùng mã có sẵn thì chỉ mã đó được sinh lại, tối đa 5 lần mỗi mã. Mã tự nhập trùng nhau hay trùng mã
+// có sẵn (không phân biệt hoa thường) → *CodesTakenError, bên gọi phải lùi tx. Đầu vào sai → ErrInvalidInput; SĐT sai →
+// customer.ErrInvalidPhone (lỗi không nêu số).
 func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInput) (Batch, error) {
 	tpl := in.Template
 	tpl.Name = strings.TrimSpace(tpl.Name)
 	tpl.Channels = channelsOrEmpty(tpl.Channels)
+	tpl.MaxUses = usesOrOne(tpl.MaxUses)
 	name := strings.TrimSpace(in.Name)
-	one := int32(1)
+	if len(in.Codes) > 0 {
+		if err := checkTypedCodes(in); err != nil {
+			return Batch{}, err
+		}
+		in.Quantity = len(in.Codes)
+	}
 	if err := validateTerms(Coupon{
 		Name: tpl.Name, DiscountKind: tpl.DiscountKind, Value: tpl.Value, MaxDiscount: tpl.MaxDiscount,
-		MinSubtotal: tpl.MinSubtotal, Channels: tpl.Channels, MaxUses: &one, PerCustomerLimit: tpl.PerCustomerLimit,
+		MinSubtotal: tpl.MinSubtotal, Channels: tpl.Channels, MaxUses: tpl.MaxUses, PerCustomerLimit: tpl.PerCustomerLimit,
 		ValidFrom: tpl.ValidFrom, ValidTo: tpl.ValidTo, Status: StatusActive,
 	}); err != nil {
 		return Batch{}, err
@@ -93,6 +110,8 @@ func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInp
 		return Batch{}, fmt.Errorf("tiền tố đợt mã: %w", ErrInvalidInput)
 	case in.Quantity < 1 || in.Quantity > maxBatchQuantity:
 		return Batch{}, fmt.Errorf("số lượng mã: %w", ErrInvalidInput)
+	case *tpl.MaxUses > maxBatchUses:
+		return Batch{}, fmt.Errorf("số lần dùng của mỗi mã: %w", ErrInvalidInput)
 	}
 	phones, err := batchPhones(in)
 	if err != nil {
@@ -118,12 +137,18 @@ func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInp
 	if err != nil {
 		return Batch{}, fmt.Errorf("ghi đợt mã: %w", err)
 	}
-	if err := w.insertBatchCoupons(ctx, q, in.Prefix, phones, store.InsertCouponsBulkParams{
+	p := store.InsertCouponsBulkParams{
 		BatchID: row.ID, Name: tpl.Name, DiscountKind: tpl.DiscountKind, Value: tpl.Value,
 		MaxDiscount: maxDiscount, MinSubtotal: tpl.MinSubtotal, Channels: tpl.Channels,
 		PerCustomerLimit: perCustomer, ValidFrom: tpl.ValidFrom, ValidTo: tpl.ValidTo,
-		CreatedBy: a.UserID,
-	}); err != nil {
+		CreatedBy: a.UserID, MaxUses: *tpl.MaxUses,
+	}
+	if len(in.Codes) > 0 {
+		err = insertTypedCodes(ctx, q, in.Codes, p)
+	} else {
+		err = w.insertBatchCoupons(ctx, q, in.Prefix, phones, p)
+	}
+	if err != nil {
 		return Batch{}, err
 	}
 	b, err := batchFrom(store.GetBatchRow(row))
@@ -131,6 +156,68 @@ func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInp
 		return Batch{}, err
 	}
 	return b, w.signal(ctx, tx, a.TenantID, "coupon_batch", b.ID)
+}
+
+// usesOrOne trả số lần dùng của mỗi mã; nil (template ghi trước KM-1, website) là 1.
+func usesOrOne(n *int32) *int32 {
+	if n == nil {
+		return new(int32(1))
+	}
+	return n
+}
+
+// checkTypedCodes kiểm danh sách mã tự nhập in.Codes: số mã, dạng mã, không kèm tiền tố hay SĐT; trùng nhau →
+// *CodesTakenError.
+func checkTypedCodes(in BatchInput) error {
+	if len(in.Codes) > maxTypedCodes || in.Prefix != "" || len(in.BoundPhones) > 0 ||
+		(in.Quantity != 0 && in.Quantity != len(in.Codes)) {
+		return fmt.Errorf("danh sách mã tự nhập: %w", ErrInvalidInput)
+	}
+	times := make(map[string]int, len(in.Codes))
+	var dup []string
+	for _, c := range in.Codes {
+		if !codePattern.MatchString(c) {
+			return fmt.Errorf("mã tự nhập: %w", ErrInvalidInput)
+		}
+		key := strings.ToUpper(c)
+		if times[key]++; times[key] == 2 {
+			dup = append(dup, c)
+		}
+	}
+	return codesTaken(dup)
+}
+
+// codesTaken trả *CodesTakenError kê tối đa maxTakenCodes mã; không mã nào → nil.
+func codesTaken(codes []string) error {
+	if len(codes) == 0 {
+		return nil
+	}
+	return &CodesTakenError{Codes: codes[:min(len(codes), maxTakenCodes)]}
+}
+
+// insertTypedCodes chèn đúng các mã codes (đã kiểm, không trùng nhau) theo lô, thứ tự chữ để hai danh sách lưu cùng lúc
+// không khóa chéo nhau; mã nào đã có → *CodesTakenError theo thứ tự nhập.
+func insertTypedCodes(ctx context.Context, q *store.Queries, codes []string, p store.InsertCouponsBulkParams) error {
+	sorted := slices.Clone(codes)
+	slices.SortFunc(sorted, func(a, b string) int { return strings.Compare(strings.ToUpper(a), strings.ToUpper(b)) })
+	done := make(map[string]bool, len(codes))
+	for chunk := range slices.Chunk(sorted, batchChunk) {
+		p.Codes, p.Phones = chunk, make([]string, len(chunk))
+		inserted, err := q.InsertCouponsBulk(ctx, p)
+		if err != nil {
+			return fmt.Errorf("ghi mã tự nhập: %w", err)
+		}
+		for _, c := range inserted {
+			done[c] = true
+		}
+	}
+	var taken []string
+	for _, c := range codes {
+		if !done[c] {
+			taken = append(taken, c)
+		}
+	}
+	return codesTaken(taken)
 }
 
 // batchPhones trả SĐT (dạng +84…) của từng mã trong đợt; đợt không gắn SĐT → Quantity chuỗi rỗng.
@@ -232,6 +319,7 @@ func batchFrom(r store.GetBatchRow) (Batch, error) {
 	if err := json.Unmarshal(r.Template, &t); err != nil {
 		return Batch{}, fmt.Errorf("đọc mẫu đợt mã: %w", err)
 	}
+	t.MaxUses = usesOrOne(t.MaxUses)
 	return Batch{
 		ID: r.ID, Name: r.Name, Prefix: r.CodePrefix, Quantity: int(r.Quantity), Template: CouponTemplate(t),
 		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Purpose: r.Purpose,

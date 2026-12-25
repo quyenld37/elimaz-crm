@@ -42,7 +42,9 @@ export function FormPrice({
           </Field>
         ))}
       </div>
-      <FieldDescription className="text-xs">Đặt giá cho mọi dòng màu, size; dòng nào khác giá thì sửa trong bảng.</FieldDescription>
+      <FieldDescription className="text-xs">
+        Đặt giá cho mọi dòng màu, size; dòng nào khác giá thì sửa trong bảng.
+      </FieldDescription>
       <LockedItems items={["Giá bán sỉ", "VAT", "Giá đã gồm VAT", "Danh mục ngành nghề", "Thuế", "Giảm VAT"]} />
     </Section>
   );

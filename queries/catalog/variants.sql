@@ -49,11 +49,39 @@ WHERE v.seller_id = @seller_id AND v.product_id = @product_id AND v.id = o.id;
 SELECT EXISTS (SELECT 1 FROM catalog.variants WHERE seller_id = @seller_id AND barcode = @barcode);
 
 -- name: GetSaleVariant :one
-SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable
+-- sellable: website bán được (chỉ Đang bán); staff_sellable: nhân viên lên đơn được (Mới, Đang bán).
+SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable, staff_sellable
 FROM catalog.variants_v
 WHERE seller_id = @seller_id AND variant_id = @variant_id;
 
 -- name: ListSaleVariants :many
+-- web: lọc theo sellable, không thì theo staff_sellable (như GetSaleVariant).
 SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price
 FROM catalog.variants_v
-WHERE seller_id = @seller_id AND variant_id = ANY(@variant_ids::uuid[]) AND sellable;
+WHERE seller_id = @seller_id AND variant_id = ANY(@variant_ids::uuid[])
+    AND (CASE WHEN @web::boolean THEN sellable ELSE staff_sellable END);
+
+-- Đổi Giá nhập theo phiếu nhập kho (KHO-2). FOR NO KEY UPDATE: không chặn kiểm khóa ngoại của phiếu, đơn khác cùng mã.
+-- Giao dịch này còn khóa tồn (nhóm 11) sau đó, nên FOR UPDATE sẽ thành vòng chờ với bên đang giữ tồn mà chờ khóa ngoại.
+
+-- name: LockProductsOfVariants :many
+-- Khóa mẫu của các biến thể theo id tăng dần (ADR-46: mẫu trước biến thể).
+SELECT p.id, p.version, (p.deleted_at IS NOT NULL)::bool AS deleted
+FROM catalog.products AS p
+WHERE p.seller_id = @seller_id
+  AND p.id IN (SELECT v.product_id FROM catalog.variants AS v WHERE v.seller_id = @seller_id AND v.id = ANY(@variant_ids::uuid[]))
+ORDER BY p.id
+FOR NO KEY UPDATE OF p;
+
+-- name: LockVariantsByIDs :many
+SELECT id, seller_id, product_id, sku, barcode, color, color_hex, size, price, cost_price, status, version, weight_grams
+FROM catalog.variants
+WHERE seller_id = @seller_id AND id = ANY(@variant_ids::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE;
+
+-- name: SetVariantImportCost :one
+UPDATE catalog.variants
+SET cost_price = @cost_price::bigint, version = version + 1, updated_at = now()
+WHERE seller_id = @seller_id AND id = @id
+RETURNING version;

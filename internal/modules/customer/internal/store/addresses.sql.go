@@ -148,6 +148,38 @@ func (q *Queries) ListGroupAddresses(ctx context.Context, customerIds []uuid.UUI
 	return items, nil
 }
 
+const listRootMembers = `-- name: ListRootMembers :many
+SELECT id, root_id
+FROM customer.customers
+WHERE root_id = ANY ($1::uuid[])
+`
+
+type ListRootMembersRow struct {
+	ID     uuid.UUID
+	RootID uuid.UUID
+}
+
+// Mọi hồ sơ của các nhóm (địa chỉ của dòng danh sách khách đọc theo nhóm bằng ListGroupAddresses).
+func (q *Queries) ListRootMembers(ctx context.Context, rootIds []uuid.UUID) ([]ListRootMembersRow, error) {
+	rows, err := q.db.Query(ctx, listRootMembers, rootIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRootMembersRow{}
+	for rows.Next() {
+		var i ListRootMembersRow
+		if err := rows.Scan(&i.ID, &i.RootID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAddress = `-- name: LockAddress :one
 SELECT recipient_name, phone, province_code, ward_code, street, is_default, version
 FROM customer.customer_addresses

@@ -14,6 +14,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/cash/internal/refunds"
 	"elimaz.com.vn/crm/internal/modules/cash/internal/store"
+	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/db"
 )
 
@@ -62,34 +63,34 @@ type RefundObligation struct {
 	Version            int64
 }
 
-// lockObligation khóa đơn của nghĩa vụ id (nhóm 7) rồi nghĩa vụ (nhóm 9) và trả nghĩa vụ dưới khóa. Không có →
-// ErrObligationNotFound.
-func lockObligation(ctx context.Context, tx pgx.Tx, id uuid.UUID) (store.CashRefundObligation, error) {
+// lockObligation khóa đơn của nghĩa vụ id (nhóm 7) rồi nghĩa vụ (nhóm 9), trả nghĩa vụ và trạng thái đơn dưới
+// khóa. Không có → ErrObligationNotFound.
+func lockObligation(ctx context.Context, tx pgx.Tx, id uuid.UUID,
+) (ob store.CashRefundObligation, orderStatus string, err error) {
 	q := store.New(tx)
 	head, err := q.RefundObligationOrder(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.CashRefundObligation{}, ErrObligationNotFound
+		return ob, "", ErrObligationNotFound
 	}
 	if err != nil {
-		return store.CashRefundObligation{}, fmt.Errorf("đọc nghĩa vụ hoàn: %w", err)
+		return ob, "", fmt.Errorf("đọc nghĩa vụ hoàn: %w", err)
 	}
-	if _, err := lockPaymentOrder(ctx, tx, head.OrderID); err != nil {
-		return store.CashRefundObligation{}, err
-	}
-	ob, err := q.LockRefundObligation(ctx, id)
+	snap, err := lockPaymentOrder(ctx, tx, head.OrderID)
 	if err != nil {
-		return store.CashRefundObligation{}, fmt.Errorf("khóa nghĩa vụ hoàn: %w", err)
+		return ob, "", err
 	}
-	return ob, nil
+	if ob, err = q.LockRefundObligation(ctx, id); err != nil {
+		return ob, "", fmt.Errorf("khóa nghĩa vụ hoàn: %w", err)
+	}
+	return ob, snap.Status, nil
 }
 
 // PayRefund ghi một lần chi amount (> 0) cho nghĩa vụ obligationID trong tx (WriteTx của tenantID), người chi a: khóa
 // đơn (nhóm 7) rồi nghĩa vụ (nhóm 9); nghĩa vụ không open → ErrObligationClosed; vượt số còn phải hoàn →
 // ErrRefundExceedsRemaining (câu UPDATE cũng có điều kiện paid_amount + amount ≤ amount, status open); chi đủ → paid;
-// chèn phiếu refund số âm gắn nghĩa vụ. Nghĩa vụ order_cancel (đơn đã hủy): tổng phiếu của đơn đẩy về đơn
-// (ApplyPaymentTotals, max(tổng, 0)) và khi chi đủ mà tổng về 0 thì đơn refunded (MarkRefunded). Nguồn khác (đơn đã
-// giao): tiền của đơn giữ nguyên (Quyết định 1 của Task M3-30). Đầu vào sai → ErrInvalidInput; không có →
-// ErrObligationNotFound. Trả nghĩa vụ sau khi chi.
+// chèn phiếu refund số âm gắn nghĩa vụ. Đơn đã hủy (nghĩa vụ order_cancel, phiếu khách trả): tổng phiếu của đơn đẩy về
+// đơn (ApplyPaymentTotals, max(tổng, 0)) và khi chi đủ mà tổng về 0 thì đơn refunded (MarkRefunded). Đơn chưa hủy: tiền
+// của đơn giữ nguyên (Quyết định 1 của Task M3-30). Đầu vào sai → ErrInvalidInput; không có → ErrObligationNotFound. Trả nghĩa vụ sau khi chi.
 func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, amount int64, reference string,
 	a Actor,
 ) (RefundObligation, error) {
@@ -99,7 +100,7 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	case utf8.RuneCountInString(reference) > maxReferenceLen:
 		return RefundObligation{}, fmt.Errorf("%w: mã tham chiếu quá %d ký tự", ErrInvalidInput, maxReferenceLen)
 	}
-	ob, err := lockObligation(ctx, tx, obligationID)
+	ob, status, err := lockObligation(ctx, tx, obligationID)
 	if err != nil {
 		return RefundObligation{}, err
 	}
@@ -123,7 +124,7 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	}); err != nil {
 		return RefundObligation{}, fmt.Errorf("ghi phiếu chi hoàn: %w", err)
 	}
-	if ob.Source == RefundOrderCancel {
+	if ob.Source == RefundOrderCancel || status == order.StatusCancelled {
 		if err := s.settleCancelled(ctx, tx, tenantID, ob.OrderID, paid.Status == RefundPaid, a, now); err != nil {
 			return RefundObligation{}, err
 		}
@@ -169,7 +170,7 @@ func (s *Service) WaiveRefund(ctx context.Context, tx pgx.Tx, _ uuid.UUID, oblig
 	case utf8.RuneCountInString(reason) > maxWaiveReasonLen:
 		return RefundObligation{}, fmt.Errorf("%w: lý do quá %d ký tự", ErrInvalidInput, maxWaiveReasonLen)
 	}
-	ob, err := lockObligation(ctx, tx, obligationID)
+	ob, _, err := lockObligation(ctx, tx, obligationID)
 	if err != nil {
 		return RefundObligation{}, err
 	}

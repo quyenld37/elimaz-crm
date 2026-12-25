@@ -17,11 +17,14 @@ import (
 // importTemplateName là tên tệp khi tải mẫu nhập về.
 const importTemplateName = "mau-nhap-san-pham.xlsx"
 
-// CreateCatalogImport (POST /api/v1/catalog/imports, catalog.import) tạo bản nhập validating của người bán mặc định
+// CreateCatalogImport (POST /api/v1/catalog/imports, catalog.import và catalog.cost.read) tạo bản nhập validating của người bán mặc định
 // cho tệp đã tải lên và xếp lệnh kiểm → 202.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateCatalogImport(ctx context.Context, req *gen.CreateCatalogImportRequest, _ gen.CreateCatalogImportParams) (gen.CreateCatalogImportRes, error) {
+	if err := requireCostRead(ctx); err != nil { // tệp ghi được giá nhập, ô trống thì xóa giá
+		return nil, err
+	}
 	out, err := h.catalogWrite(ctx, http.StatusAccepted, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (any, error) {
 		seller, err := catalog.DefaultSeller(ctx, tx)
 		if err != nil {
@@ -39,11 +42,14 @@ func (h *handler) CreateCatalogImport(ctx context.Context, req *gen.CreateCatalo
 	return out.(*gen.CatalogImport), nil //nolint:forcetypeassert // fn trên trả *gen.CatalogImport
 }
 
-// ApplyCatalogImport (POST /api/v1/catalog/imports/{id}/apply, catalog.import) chuyển bản nhập ready của người bán
+// ApplyCatalogImport (POST /api/v1/catalog/imports/{id}/apply, catalog.import và catalog.cost.read) chuyển bản nhập ready của người bán
 // mặc định sang applying và xếp việc áp → 202.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ApplyCatalogImport(ctx context.Context, req *gen.VersionRequest, params gen.ApplyCatalogImportParams) (gen.ApplyCatalogImportRes, error) {
+	if err := requireCostRead(ctx); err != nil {
+		return nil, err
+	}
 	out, err := h.catalogWriteAsDefaultSeller(ctx, http.StatusAccepted,
 		func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (any, error) {
 			imp, err := w.ApplyImport(ctx, tx, seller, params.ID, req.Version, u)
