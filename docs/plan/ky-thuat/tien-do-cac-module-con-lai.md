@@ -14,8 +14,8 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Cài đặt | 3/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 1/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
-| CTV | 0/7 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả tám** | **22/48** | | **15/45** | |
+| CTV | 1/7 | ⬜ Chưa | 2/4 | ⬜ Chưa |
+| **Cả tám** | **23/48** | | **17/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -174,16 +174,16 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| CTV-1 | Test 5 đường tiền chưa có test | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/ctv-1-test-duong-tien-2512` |
-| Màn 1 | Danh sách, thêm CTV, menu | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/ctv-man-hinh-2512` |
-| Màn 2 | Hồ sơ CTV | Sonnet | ⬜ Chưa |  | |
+| CTV-1 | Test 5 đường tiền chưa có test | Opus | ✅ Đã pass | 25/12 | Pull request 95: reviewer ĐẠT, CI xanh; đã gộp |
+| Màn 1 | Danh sách, thêm CTV, menu | Sonnet | ✅ Đã pass | 25/12 | Commit `4f2485f8`: tsc, eslint sạch; vitest 135 test đạt; điều phối xem ảnh 1512, 375. Menu: Báo cáo CTV đứng sau Cài đặt CTV, khác thứ tự plan |
+| Màn 2 | Hồ sơ CTV | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/ctv-man-hinh-2512` |
 | Màn 3 | Thông tin nhận tiền | Opus | ⬜ Chưa |  | |
 | Màn 4 | Sổ hoa hồng, Cần xem | Sonnet | ⬜ Chưa |  | |
 | Màn 5 | Kỳ chi | Opus | ⬜ Chưa |  | |
 | Màn 6 | Cài đặt CTV | Sonnet | ⬜ Chưa |  | |
 | Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  | |
-| CTV-2 | Điều kiện duyệt hoa hồng | Opus | ⬜ Chưa |  | |
-| CTV-3 | Xóa bằng cờ, đăng ký lại | Opus | ⬜ Chưa |  | |
+| CTV-2 | Điều kiện duyệt hoa hồng | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/ctv-2-dieu-kien-duyet-2512` |
+| CTV-3 | Xóa bằng cờ, đăng ký lại | Opus | ✅ Đã pass | 25/12 | Pull request 105: reviewer ĐẠT, CI xanh; đã gộp |
 | CTV-4 | Lọc nhóm, lọc Đã xóa, tổng số dòng | Sonnet | ⬜ Chưa |  | |
 | Màn 9 | Nối API thật, chạy kỳ thử | Opus | ⬜ Chưa |  | |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
