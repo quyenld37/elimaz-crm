@@ -7,9 +7,9 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 4/5 | ⬜ |
-| Kho hàng | 9/9 | ⬜ | 2/6 | ⬜ |
+| Kho hàng | 9/9 | ✅ 25/12 | 2/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 2/3 | ⬜ |
-| **Cả ba** | **17/24** | **0/3** | **8/14** | **0/3** |
+| **Cả ba** | **17/24** | **1/3** | **8/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -47,7 +47,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | Màn 8 | Kiểm kho | Sonnet | ✅ Đã pass | 25/12 | Commit `e5add566`, `38f17774`; tsc, eslint sạch; vitest 382 test đạt; điều phối tự quét, gõ số, bù trừ ở 1512, xem phiếu 200 mã ở 375 |
 | Màn 9 | Sản phẩm xuất nhập kho | Sonnet | ✅ Đã pass | 25/12 | Commit `8ca253e9`; tsc, eslint sạch; vitest 383 test đạt; điều phối tự xem 1512, 375, ca thiếu quyền giá, đường vào từ Sản phẩm |
 | Màn 5 | Menu Kho hàng | Haiku | ✅ Đã pass | 25/12 | Commit `d1e70314`; tsc, eslint sạch; vitest 383 test đạt; điều phối tự xem 1512, đường cũ chuyển về Xuất nhập kho |
-| Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | `593ab0e7`, `0b440e5d`; 941 test màn hình đạt; đi 6 luồng ở 1512, 768, 375, còn vài ca nhỏ chưa thử; chờ chủ shop chốt giao diện |
+| Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | `593ab0e7`, `0b440e5d`; 941 test màn hình đạt; đi 6 luồng ở 1512, 768, 375, còn vài ca nhỏ chưa thử; chủ shop đã chốt giao diện 25/12 |
 | KHO-1 | Loại phiếu, dòng phiếu, quyền ghi sổ | Sonnet | ✅ Đã pass | 25/12 | PR 44 đã gộp, reviewer ĐẠT, CI xanh |
 | KHO-2 | Giá vốn bình quân | Opus | 🔄 Đang làm | 25/12 | PR 52, reviewer ĐẠT, chờ CI rồi tự gộp |
 | KHO-3 | Danh sách gộp mọi phiếu | Opus | 🔄 Đang làm | 25/12 | PR 56, reviewer ĐẠT, chờ CI rồi tự gộp |
