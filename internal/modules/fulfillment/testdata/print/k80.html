@@ -1,0 +1,12 @@
+
+<section class="phieu">
+  <div class="shop">{{tenShop}}</div>
+  <div class="giua">Đơn {{maDon}} · {{ngayDat}}</div>
+  {{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="trong">Chưa gửi hãng, chưa có mã vận đơn</div>{{/chuaGui}}
+  <div class="tong">Tổng thu: {{tienThu}}</div>
+  <div class="ke"><b>Người gửi:</b> {{tenShop}} - {{sdtShop}}<br>{{diaChiShop}}</div>
+  <div class="ke"><b>Người nhận:</b> {{tenKhach}} - <b>{{sdt}}</b><br>{{diaChi}}</div>
+  <table class="ke"><thead><tr><th>Sản phẩm</th><th>SL</th><th>Giá</th></tr></thead>
+  <tbody>{{#sanPham}}<tr><td>{{ten}}</td><td>{{sl}}</td><td>{{gia}}</td></tr>{{/sanPham}}</tbody></table>
+  {{#ghiChu}}<div class="ke">Ghi chú: {{ghiChu}}</div>{{/ghiChu}}
+</section>

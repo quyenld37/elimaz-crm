@@ -6848,6 +6848,114 @@ paths:
                 $ref: "#/components/schemas/FulfillmentSettings"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates:
+    get:
+      operationId: getPrintTemplates
+      summary: 'Mẫu in đang dùng của 6 loại phiếu, kèm từ khóa dùng được (Cài đặt CD-3)'
+      description: 'Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.'
+      x-authenticated: true
+      responses:
+        "200":
+          description: getPrintTemplates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplateList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates/{kind}:
+    put:
+      operationId: savePrintTemplate
+      summary: 'Lưu mẫu in của một loại phiếu thành một bản mới; body null là quay về mẫu gốc (Cài đặt CD-3)'
+      description: >-
+        version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng nội dung và số bản in với bản đang
+        dùng thì không thêm bản, trả bản đang dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+        kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422 print_template_unsafe; từ khóa lạ, sai kiểu,
+        sai chỗ, khối không đóng → 422 print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+        print_template_too_long.
+      x-permission: print.templates.manage
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/PrintKind"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePrintTemplateRequest"
+      responses:
+        "200":
+          description: savePrintTemplate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates/history:
+    get:
+      operationId: listPrintTemplateHistory
+      summary: 'Lịch sử mẫu in, mới nhất trước, tối đa 200 dòng; hasMore báo còn dòng cũ hơn (Cài đặt CD-3)'
+      description: 'Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).'
+      x-permission: print.templates.read
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/PrintKind"
+        - name: createdBy
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: listPrintTemplateHistory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplateHistory"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates/history/{id}:
+    get:
+      operationId: getPrintTemplateVersion
+      summary: 'Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3)'
+      x-permission: print.templates.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: getPrintTemplateVersion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplateVersionDetail"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/settings/shipping-fee-rules:
     get:
       operationId: listFeeRules
@@ -13131,6 +13239,10 @@ components:
         - statement_changed
         - statement_duplicate
         - tracking_code_conflict
+        # Mẫu in (Cài đặt CD-3); hai mã đầu kèm name
+        - print_template_keyword
+        - print_template_unsafe
+        - print_template_too_long
         # Chiến dịch giảm giá web (M5, Task 452)
         - campaign_running
         - percent_too_high
@@ -13343,7 +13455,7 @@ components:
             $ref: "#/components/schemas/LiveDraftRef"
         name:
           type: string
-          description: Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161)
+          description: Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161); print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu chữ không được phép (CD-3)
         assignee:
           # Chỉ có ở already_assigned — người đang phụ trách hội thoại (M4, Task 160)
           $ref: "#/components/schemas/Actor"
@@ -21095,6 +21207,79 @@ components:
         address: {type: string, maxLength: 300}
         business:
           $ref: "#/components/schemas/ShopBusinessProfile"
+    PrintKind:
+      type: string
+      enum: [a4, a5, a4x4, k80, nhan, tra]
+      description: 'Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5'
+    PrintKeyword:
+      type: object
+      required: [key, label, group, type]
+      description: 'Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp theo dòng. Từ khóa nào cũng bọc được khối {{#key}}…{{/key}}, khối chỉ hiện khi từ khóa có giá trị.'
+      properties:
+        key: {type: string}
+        label: {type: string}
+        group: {type: string}
+        type: {type: string, enum: [text, image, list]}
+        list: {type: string, description: 'Có trường này: từ khóa chỉ dùng được bên trong phần lặp có tên đó'}
+    PrintTemplate:
+      type: object
+      required: [kind, body, copies, version, keywords]
+      properties:
+        kind:
+          $ref: "#/components/schemas/PrintKind"
+        body: {type: string, nullable: true, description: 'null: dùng mẫu gốc của CRM'}
+        copies: {type: integer, format: int16, minimum: 1, maximum: 5}
+        version: {type: integer, format: int32, description: '0: chưa lưu lần nào'}
+        keywords:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintKeyword"
+    PrintTemplateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintTemplate"
+    SavePrintTemplateRequest:
+      type: object
+      additionalProperties: false
+      required: [body, copies, version]
+      properties:
+        body: {type: string, nullable: true, description: 'null: quay về mẫu gốc của CRM; tối đa 100 KB'}
+        copies: {type: integer, format: int16, minimum: 1, maximum: 5}
+        version: {type: integer, format: int32, minimum: 0}
+    PrintTemplateVersion:
+      type: object
+      required: [id, kind, version, copies, createdBy, createdByName, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind:
+          $ref: "#/components/schemas/PrintKind"
+        version: {type: integer, format: int32}
+        copies: {type: integer, format: int16}
+        createdBy: {type: string, format: uuid}
+        createdByName: {type: string, description: 'Tên nhân viên; rỗng khi nhân viên không còn'}
+        createdAt: {type: string, format: date-time}
+    PrintTemplateHistory:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintTemplateVersion"
+        hasMore: {type: boolean}
+    PrintTemplateVersionDetail:
+      type: object
+      required: [version, body, previous, previousCopies]
+      properties:
+        version:
+          $ref: "#/components/schemas/PrintTemplateVersion"
+        body: {type: string, nullable: true, description: 'null: bản này là mẫu gốc của CRM'}
+        previous: {type: string, nullable: true, description: 'Nội dung bản ngay trước cùng loại phiếu; null: mẫu gốc của CRM'}
+        previousCopies: {type: integer, format: int16}
     SetWarehousePickupRequest:
       type: object
       additionalProperties: false

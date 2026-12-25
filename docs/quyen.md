@@ -24,7 +24,8 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   `identity.service_keys.manage`, `order.web_intake.manage`, `content.read`, `content.manage`, `promotion.flash.manage`;
   của M6: `report.export`, `report.exports.manage`, `customer.export` (xuất, tệp xuất của người khác, danh sách khách:
   Q13, Q14 của kế hoạch M6); của M7: `reporting.launch.run`, `reporting.launch.decide` (đêm mở, QĐ-260-2); tự gửi hãng (Task 580):
-  `fulfillment.auto_dispatch.manage`, `fulfillment.auto_dispatch.go_live`; của Cài đặt: `shop.settings.manage`.
+  `fulfillment.auto_dispatch.manage`, `fulfillment.auto_dispatch.go_live`; của Cài đặt: `shop.settings.manage`,
+  `print.templates.manage`.
 - **Quyền `web.*` chỉ khóa dịch vụ giữ** (Task 189, ADR-18): khóa của website (`ek_…`, header `Authorization`) chỉ mang
   các quyền `web.*` được cấp lúc tạo (mã: `identity.ServiceKeyPermissions`, không thuộc `identity.Permissions`); không
   vai trò nhân viên nào nhận được chúng (vai trò tự định nghĩa → `unknown_permission`), và khóa không nhận quyền nào
@@ -49,8 +50,9 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
 - Không cần quyền nào, chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315): `GET /api/v1/me`;
   từ Cài đặt CD-1 thêm dữ liệu danh mục không nhạy cảm mà form đơn, Cài đặt chung và phiếu in đều cần:
-  `GET /api/v1/admin-units` (tỉnh, xã) và `GET /api/v1/settings/shop` (thông tin shop); từ PQ-1 thêm
-  `GET /api/v1/traffic-sources` (nguồn đơn).
+  `GET /api/v1/admin-units` (tỉnh, xã) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
+  `GET /api/v1/settings/print-templates` (mẫu in đang dùng: ai in phiếu cũng cần, không có dữ liệu khách); từ PQ-1
+  thêm `GET /api/v1/traffic-sources` (nguồn đơn).
 - **Tách khóa Đơn hàng, Khách hàng, Báo cáo** (PQ-1, migration `0824`): vai trò đang có khóa cũ nhận khóa mới tách ra
   từ nó, kể cả vai trò tự định nghĩa. Bốn chỗ không cấp thêm nên có vai trò mất việc cũ: vai trò chỉ có
   `order.confirm` không còn đặt được trạng thái chờ (cần `order.cancel`); vai trò chỉ có `order.cancel` không hủy được
@@ -206,6 +208,8 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `affiliate.payout_profile.read` | toàn shop | CTV | owner, accountant | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |
 | `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa CTV (gắn cờ, giữ dữ liệu) |
 | `shop.settings.manage` | toàn shop | Cài đặt CD-1 | owner, manager | Cài đặt chung: sửa thông tin shop in lên phiếu (đọc chỉ cần đăng nhập). Migration 0817 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
+| `print.templates.read` | none | Cài đặt CD-3 | owner, manager | Xem lịch sử mẫu in, so bản cũ với bản mới (đọc mẫu đang dùng chỉ cần đăng nhập). Migration 0823 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
+| `print.templates.manage` | toàn shop | Cài đặt CD-3 | owner, manager | Sửa mẫu in, số bản in, quay về mẫu gốc. Migration 0823 cấp như trên |
 | `web.catalog.read` | none | M5 | | Khóa dịch vụ: đọc sản phẩm, giá, tồn cho website |
 | `web.orders.create` | none | M5 | | Khóa dịch vụ: tạo đơn web |
 | `web.orders.read` | none | M5 | | Khóa dịch vụ: tra đơn kênh web theo mã đơn web |

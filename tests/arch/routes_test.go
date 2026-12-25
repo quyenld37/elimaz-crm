@@ -19,7 +19,8 @@ import (
 )
 
 // Route công khai chỉ là ba đường health; route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315), danh mục tỉnh
-// xã, thông tin shop (CD-1) và nguồn đơn (PQ-1); mọi route khác khai một quyền có trong identity.Permissions.
+// xã, thông tin shop (CD-1), mẫu in đang dùng (CD-3) và nguồn đơn (PQ-1); mọi route khác khai một quyền có trong
+// identity.Permissions.
 func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	var public, authOnly []string
 	for _, r := range httpapi.Routes {
@@ -43,7 +44,8 @@ func TestRoutesPublicSetAndPermissions(t *testing.T) {
 		t.Fatalf("tập route công khai phải là %v, có %v", want, public)
 	}
 	if want := []string{
-		"GET /api/v1/admin-units", "GET /api/v1/me", "GET /api/v1/settings/shop", "GET /api/v1/traffic-sources",
+		"GET /api/v1/admin-units", "GET /api/v1/me", "GET /api/v1/settings/print-templates", "GET /api/v1/settings/shop",
+		"GET /api/v1/traffic-sources",
 	}; !slices.Equal(authOnly, want) {
 		t.Fatalf("tập route chỉ cần đăng nhập phải là %v, có %v", want, authOnly)
 	}

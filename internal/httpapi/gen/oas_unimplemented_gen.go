@@ -1985,6 +1985,25 @@ func (UnimplementedHandler) GetPresence(ctx context.Context, params GetPresenceP
 	return r, ht.ErrNotImplemented
 }
 
+// GetPrintTemplateVersion implements getPrintTemplateVersion operation.
+//
+// Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3).
+//
+// GET /api/v1/settings/print-templates/history/{id}
+func (UnimplementedHandler) GetPrintTemplateVersion(ctx context.Context, params GetPrintTemplateVersionParams) (r GetPrintTemplateVersionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPrintTemplates implements getPrintTemplates operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của
+// CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.
+//
+// GET /api/v1/settings/print-templates
+func (UnimplementedHandler) GetPrintTemplates(ctx context.Context) (r GetPrintTemplatesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetProduct implements getProduct operation.
 //
 // Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả
@@ -3012,6 +3031,15 @@ func (UnimplementedHandler) ListPermissions(ctx context.Context) (r ListPermissi
 	return r, ht.ErrNotImplemented
 }
 
+// ListPrintTemplateHistory implements listPrintTemplateHistory operation.
+//
+// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
+//
+// GET /api/v1/settings/print-templates/history
+func (UnimplementedHandler) ListPrintTemplateHistory(ctx context.Context, params ListPrintTemplateHistoryParams) (r ListPrintTemplateHistoryRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListProducts implements listProducts operation.
 //
 // WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
@@ -3999,6 +4027,21 @@ func (UnimplementedHandler) SaveBirthdaySettings(ctx context.Context, req *SaveB
 //
 // PUT /api/v1/content/looks
 func (UnimplementedHandler) SaveLooks(ctx context.Context, req *SaveLooksRequest, params SaveLooksParams) (r SaveLooksRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SavePrintTemplate implements savePrintTemplate operation.
+//
+// Version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng
+// nội dung và số bản in với bản đang dùng thì không thêm bản, trả bản đang
+// dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+// kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422
+// print_template_unsafe; từ khóa lạ, sai kiểu, sai chỗ, khối không đóng → 422
+// print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+// print_template_too_long.
+//
+// PUT /api/v1/settings/print-templates/{kind}
+func (UnimplementedHandler) SavePrintTemplate(ctx context.Context, req *SavePrintTemplateRequest, params SavePrintTemplateParams) (r SavePrintTemplateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

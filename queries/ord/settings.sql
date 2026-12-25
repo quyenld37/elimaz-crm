@@ -7,7 +7,8 @@ VALUES (@tenant_id)
 ON CONFLICT (tenant_id) DO NOTHING;
 
 -- name: InsertTrafficSourceIfMissing :exec
--- Nguồn hệ thống có khóa cố định; đã có (cùng key, hay cùng tên do nhân viên tạo trước) thì bỏ qua.
+-- Nguồn hệ thống có khóa cố định; đã có (cùng key, hay cùng tên do nhân viên tạo
+-- trước, không phân biệt hoa thường) thì bỏ qua.
 INSERT INTO ord.traffic_sources (tenant_id, key, name, position)
 VALUES (@tenant_id, @key::text, @name::text, @position::int)
 ON CONFLICT DO NOTHING;
