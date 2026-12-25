@@ -16,7 +16,7 @@ const ORDER_TYPE_TEXT: Readonly<Record<OrderType, string>> = {
   customer_return: "Khách trả hàng",
 };
 /** Tên kênh như bảng Kênh bán của Tổng quan. */
-const CHANNEL_TEXT = { manual: "Admin", facebook: "Facebook", web: "API" } as const;
+const CHANNEL_TEXT = { manual: "Admin", facebook: "Facebook", web: "Website" } as const;
 
 export interface LinkFilters {
   statusGroup?: StatusGroup;

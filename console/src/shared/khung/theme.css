@@ -108,6 +108,8 @@
   --st-green-bg: #e2f8ea;
   --st-green-line: #b2ebc7;
   --st-green-fg: #137a3c;
+  /* % tăng so kỳ trước: tươi hơn chữ nhãn (chủ shop 25/12/2026). Chỉ đi cùng mũi tên. */
+  --up: #16a34a;
   --st-green-dot: #22c55e;
   --st-red-bg: #ffe8e8;
   --st-red-line: #fababa;
@@ -201,6 +203,7 @@
   --color-st-green-bg: var(--st-green-bg);
   --color-st-green-line: var(--st-green-line);
   --color-st-green-fg: var(--st-green-fg);
+  --color-up: var(--up);
   --color-st-green-dot: var(--st-green-dot);
   --color-st-red-bg: var(--st-red-bg);
   --color-st-red-line: var(--st-red-line);

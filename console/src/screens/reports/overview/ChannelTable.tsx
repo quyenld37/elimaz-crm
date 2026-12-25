@@ -113,11 +113,13 @@ function Change({ now, previous }: { now: number | null; previous: number | null
   return (
     <span
       className={cn(
-        "inline-flex items-baseline gap-0.5 font-semibold",
-        pct > 0 ? "text-st-green-fg" : pct < 0 ? "text-st-red-fg" : "text-muted-foreground",
+        "inline-flex items-baseline gap-0.5 text-small font-bold",
+        pct > 0 ? "text-up" : pct < 0 ? "text-st-red-fg" : "text-muted-foreground",
       )}
     >
-      {pct !== 0 && <Arrow className="size-3 self-center" aria-label={pct > 0 ? "Tăng" : "Giảm"} />}
+      {pct !== 0 && (
+        <Arrow className="size-3.5 self-center" strokeWidth={2.75} aria-label={pct > 0 ? "Tăng" : "Giảm"} />
+      )}
       {oneDecimal(Math.abs(pct))}%
     </span>
   );

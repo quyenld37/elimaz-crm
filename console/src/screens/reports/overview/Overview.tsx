@@ -1,6 +1,6 @@
 // Màn Tổng quan /bao-cao/tong-quan (plan docs/plan/tong-quan.md). Mỗi khối tự gọi dữ liệu, tự báo lỗi; khối thiếu quyền
-// không render nên không gửi request. Màn rộng: hai cột như Nhanh, Đơn mới ở cột phải. Hẹp hơn: một cột, Đơn hàng và
-// Đơn mới lên đầu vì là việc cần làm ngay.
+// không render nên không gửi request. Màn rộng: hai cột như Nhanh, Đơn mới ở cột phải. Hẹp hơn: một cột, Kênh bán
+// trên cùng, rồi Đơn hàng và Đơn mới vì là việc cần làm ngay.
 import { Lock } from "lucide-react";
 import { cn } from "cn";
 import { EmptyBlock, LoadingLines, PageHeader, Section, usePerms } from "../../../shared/khung";
@@ -37,11 +37,13 @@ function Blocks({ blocks, can }: { blocks: readonly BlockKey[]; can: (permission
       {/* Một cột thì hai khung này tan ra, thứ tự khối theo lớp order. */}
       <div className="contents min-[1500px]:flex min-[1500px]:min-w-0 min-[1500px]:flex-col min-[1500px]:gap-6">
         {has("channels") && (
-          <ChannelTable
-            canStores={can("inventory.read")}
-            canOrders={can("order.read")}
-            canCost={can("catalog.cost.read")}
-          />
+          <div className="max-[1499px]:-order-3">
+            <ChannelTable
+              canStores={can("inventory.read")}
+              canOrders={can("order.read")}
+              canCost={can("catalog.cost.read")}
+            />
+          </div>
         )}
         {has("chart") && <RevenueChart canOrders={can("order.read")} />}
         {has("orders") && (

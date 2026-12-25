@@ -58,7 +58,7 @@ export type Channel = ChannelRow["channel"];
 export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {
   manual: "Admin",
   facebook: "Facebook",
-  web: "API",
+  web: "Website",
   unknown: "Chưa rõ kênh",
 };
 /** Màu theo kênh, không theo thứ hạng; chung cho bảng và biểu đồ. Màu chính (chart-1) để dành cho cột hôm nay. */
