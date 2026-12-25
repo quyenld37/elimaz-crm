@@ -7,11 +7,11 @@ export type BlockKey = "channels" | "chart" | "orders" | "latest" | "top" | "sto
 
 /** Quyền của API mà mỗi khối gọi; thứ tự ở đây là thứ tự khối trả về. */
 const BLOCK_PERMISSION: readonly (readonly [BlockKey, string])[] = [
-  ["channels", "report.sales.read"],
-  ["chart", "report.sales.read"],
+  ["channels", "report.revenue.read"],
+  ["chart", "report.revenue.read"],
   ["orders", "order.read"],
   ["latest", "order.read"],
-  ["top", "report.sales.read"],
+  ["top", "report.best_sellers.read"],
   ["stock", "report.inventory.read"],
 ];
 

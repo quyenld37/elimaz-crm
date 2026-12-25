@@ -23,19 +23,20 @@ const recipient = {
 };
 const hit = { variantId: "v1", sku: "A-1", productName: "Áo", color: "Be", size: "M", price: 100_000, sellable: true };
 
-function api() {
+function api(perms = ["order.read", "order.create", "order.copy", "customer.read"], seen: string[] = []) {
   const posts: Record<string, unknown>[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (req: Request) => {
       const { pathname } = new URL(req.url);
+      seen.push(pathname);
       if (req.method === "POST") {
         posts.push(await bodyOf(req));
         return reply({ id: "o2", code: "DH2", version: 1, items: [] }, 201);
       }
       if (pathname === "/api/v1/me")
         return meReply(
-          ["order.read", "order.create", "order.copy", "customer.read"].map((permission) => ({
+          perms.map((permission) => ({
             permission,
             scope: { type: "all", id: "" },
           })),
@@ -93,4 +94,21 @@ it("đổi khách sau khi copy: xóa số che, không gửi copiedFromOrderId ha
   expect(posts[0]).toHaveProperty("shipAddress.phone", "0900000009");
   expect(posts[0]).not.toHaveProperty("copiedFromOrderId");
   expect(posts[0]).not.toHaveProperty("phoneFromOrderId");
+});
+
+it.each([
+  ["có Danh sách khách hàng thì gợi ý khách cũ", ["order.read", "order.create", "customer.read"], true],
+  ["không có thì chỉ gõ, không hỏi máy chủ", ["order.read", "order.create"], false],
+])("gõ SĐT khi lên đơn: %s", async (_, perms, asks) => {
+  const seen: string[] = [];
+  api(perms, seen);
+  open(<NewOrder customerId={undefined} onClose={() => undefined} onSaved={() => undefined} />);
+  await screen.findByPlaceholderText(asks ? "Nhập SĐT để tìm khách cũ" : "Nhập SĐT của khách");
+  fireEvent.change(phoneBox(), { target: { value: "0900000009" } });
+  const product = screen.getByPlaceholderText("Tìm sản phẩm theo mã hoặc tên");
+  fireEvent.focus(product);
+  fireEvent.change(product, { target: { value: "ao" } });
+  // Gợi ý sản phẩm gõ sau mà đã hiện thì lượt tìm khách, nếu có, cũng đã gửi.
+  await screen.findByRole("option", {}, { timeout: 3000 });
+  expect(seen.includes("/api/v1/customers")).toBe(asks);
 });

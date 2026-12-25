@@ -4,7 +4,8 @@
 export interface ReportItem {
   title: string;
   path?: string;
-  permission?: string;
+  /** Có một trong các quyền này là xem được. */
+  permission?: readonly string[];
 }
 
 export interface ReportGroup {
@@ -12,14 +13,14 @@ export interface ReportGroup {
   items: readonly ReportItem[];
 }
 
-const sales = (title: string, path: string): ReportItem => ({ title, path, permission: "report.sales.read" });
+const ready = (title: string, path: string, ...permission: string[]): ReportItem => ({ title, path, permission });
 const later = (...titles: string[]): ReportItem[] => titles.map((title) => ({ title }));
 
 export const CATALOG: readonly ReportGroup[] = [
   {
     title: "Doanh thu",
     items: [
-      sales("Theo thời gian", "/bao-cao/doanh-thu"),
+      ready("Theo thời gian", "/bao-cao/doanh-thu", "report.revenue.read"),
       ...later(
         "Theo cửa hàng",
         "Theo nhân viên",
@@ -35,8 +36,8 @@ export const CATALOG: readonly ReportGroup[] = [
   {
     title: "Đơn hàng",
     items: [
-      sales("Theo trạng thái", "/bao-cao/trang-thai"),
-      sales("Theo kênh bán và nguồn", "/bao-cao/kenh-ban"),
+      ready("Theo trạng thái", "/bao-cao/trang-thai", "report.order_status.read"),
+      ready("Theo kênh bán và nguồn", "/bao-cao/kenh-ban", "report.source.read", "report.channel.read"),
       ...later(
         "Đơn tạo theo thời gian",
         "Đơn thành công",
@@ -55,14 +56,14 @@ export const CATALOG: readonly ReportGroup[] = [
   {
     title: "Kho",
     items: [
-      { title: "Tồn theo trạng thái", path: "/bao-cao/ton-kho", permission: "report.inventory.read" },
+      ready("Tồn theo trạng thái", "/bao-cao/ton-kho", "report.inventory.read"),
       ...later("Xuất nhập tồn theo sản phẩm", "Chi tiết sản phẩm xuất nhập kho"),
     ],
   },
   {
     title: "Sản phẩm",
     items: [
-      sales("Bán chạy", "/bao-cao/ban-chay"),
+      ready("Bán chạy", "/bao-cao/ban-chay", "report.best_sellers.read"),
       ...later("Tốc độ bán", "Danh mục theo cửa hàng", "Khoảng giá", "Theo ngày", "Theo thuộc tính"),
     ],
   },

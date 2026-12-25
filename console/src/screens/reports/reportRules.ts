@@ -27,7 +27,7 @@ export function visibleColumns<T extends { id: string }>(
 export function visibleReports(can: (permission: string) => boolean): ReportGroup[] {
   return CATALOG.map((g) => ({
     title: g.title,
-    items: g.items.filter((i) => i.permission === undefined || can(i.permission)),
+    items: g.items.filter((i) => i.permission === undefined || i.permission.some(can)),
   })).filter((g) => g.items.length > 0);
 }
 

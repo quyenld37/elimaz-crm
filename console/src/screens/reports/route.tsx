@@ -9,7 +9,11 @@ import { SourceReport } from "./source/SourceReport";
 import { StatusReport } from "./status/StatusReport";
 import { StockReport } from "./stock/StockReport";
 
+// Mỗi báo cáo một khóa riêng (PQ-1), đi kèm report.sales.read.
 const SALES = { group: "Báo cáo", permission: "report.sales.read", hidden: true } as const;
+const REVENUE = { ...SALES, permission: "report.revenue.read" } as const;
+const STATUS = { ...SALES, permission: "report.order_status.read" } as const;
+const SELLERS = { ...SALES, permission: "report.best_sellers.read" } as const;
 const STOCK = { group: "Báo cáo", permission: "report.inventory.read", hidden: true } as const;
 
 /** Đường cũ của màn trước, còn trong đường link đã lưu. */
@@ -18,16 +22,18 @@ function moved(path: string, to: string, order: number): ScreenRoute {
 }
 
 const REPORTS: readonly ScreenRoute[] = [
-  { ...SALES, path: "/bao-cao/doanh-thu", label: "Doanh thu theo thời gian", order: 21, element: <RevenueReport /> },
-  { ...SALES, path: "/bao-cao/trang-thai", label: "Đơn hàng theo trạng thái", order: 22, element: <StatusReport /> },
+  { ...REVENUE, path: "/bao-cao/doanh-thu", label: "Doanh thu theo thời gian", order: 21, element: <RevenueReport /> },
+  { ...STATUS, path: "/bao-cao/trang-thai", label: "Đơn hàng theo trạng thái", order: 22, element: <StatusReport /> },
   {
     ...SALES,
+    permission: "report.source.read",
+    orPermissions: ["report.channel.read"],
     path: "/bao-cao/kenh-ban",
     label: "Đơn hàng theo kênh bán và nguồn",
     order: 23,
     element: <SourceReport />,
   },
-  { ...SALES, path: "/bao-cao/ban-chay", label: "Sản phẩm bán chạy", order: 40, element: <SellersReport /> },
+  { ...SELLERS, path: "/bao-cao/ban-chay", label: "Sản phẩm bán chạy", order: 40, element: <SellersReport /> },
   {
     ...STOCK,
     path: "/bao-cao/ton-kho",

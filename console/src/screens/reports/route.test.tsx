@@ -28,10 +28,10 @@ describe("route.tsx của màn Báo cáo", () => {
     expect(routeRows(screens)).toEqual([
       ["/bao-cao/tong-quan", "Tổng quan", "Báo cáo", sales, false, [], 10],
       ["/bao-cao", "Báo cáo", "Báo cáo", sales, false, PAGES, 20],
-      ["/bao-cao/doanh-thu", "Doanh thu theo thời gian", "Báo cáo", sales, true, [], 21],
-      ["/bao-cao/trang-thai", "Đơn hàng theo trạng thái", "Báo cáo", sales, true, [], 22],
-      ["/bao-cao/kenh-ban", "Đơn hàng theo kênh bán và nguồn", "Báo cáo", sales, true, [], 23],
-      ["/bao-cao/ban-chay", "Sản phẩm bán chạy", "Báo cáo", sales, true, [], 40],
+      ["/bao-cao/doanh-thu", "Doanh thu theo thời gian", "Báo cáo", "report.revenue.read", true, [], 21],
+      ["/bao-cao/trang-thai", "Đơn hàng theo trạng thái", "Báo cáo", "report.order_status.read", true, [], 22],
+      ["/bao-cao/kenh-ban", "Đơn hàng theo kênh bán và nguồn", "Báo cáo", "report.source.read", true, [], 23],
+      ["/bao-cao/ban-chay", "Sản phẩm bán chạy", "Báo cáo", "report.best_sellers.read", true, [], 40],
       ["/bao-cao/ton-kho", "Tồn kho theo sản phẩm", "Báo cáo", "report.inventory.read", true, [], 50],
       ["/bao-cao/don", "Báo cáo", "Báo cáo", sales, true, [], 60],
       ["/bao-cao/van-chuyen", "Báo cáo", "Báo cáo", sales, true, [], 61],
@@ -63,11 +63,17 @@ describe("route.tsx của màn Báo cáo", () => {
     const overview = screens.find((s) => s.path === "/bao-cao/tong-quan");
     const stock = screens.find((s) => s.path === "/bao-cao/ton-kho");
     if (overview === undefined || stock === undefined) throw new Error("thiếu màn");
-    for (const path of ["/bao-cao/doanh-thu", "/bao-cao/trang-thai", "/bao-cao/kenh-ban", "/bao-cao/ban-chay"]) {
+    for (const [path, own] of [
+      ["/bao-cao/doanh-thu", "report.revenue.read"],
+      ["/bao-cao/trang-thai", "report.order_status.read"],
+      ["/bao-cao/kenh-ban", "report.source.read"],
+      ["/bao-cao/kenh-ban", "report.channel.read"],
+      ["/bao-cao/ban-chay", "report.best_sellers.read"],
+    ] as const) {
       const s = screens.find((x) => x.path === path);
       if (s === undefined) throw new Error(`thiếu màn ${path}`);
-      expect(canSee(grantsOf("report.sales.read"), s)).toBe(true);
-      expect(canSee(grantsOf("report.inventory.read"), s)).toBe(false);
+      expect(canSee(grantsOf("report.sales.read", own), s)).toBe(true);
+      expect(canSee(grantsOf("report.sales.read"), s)).toBe(false);
     }
     expect(canSee(grantsOf("report.sales.read"), overview)).toBe(true);
     // Mỗi khối ẩn theo quyền của nó, nên người chỉ xem tồn vẫn vào được và chỉ thấy khối Tồn kho.

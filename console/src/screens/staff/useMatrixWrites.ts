@@ -16,6 +16,8 @@ import {
 } from "./pendingApi";
 
 export const MATRIX_KEY = queryKey("identity.matrix");
+/** Người đang tích có thể vừa đổi quyền của chính nhóm mình: đọc lại để menu, tab theo ngay. */
+const ME = queryKey("identity.me");
 const FLASH_MS = 700;
 
 export const cellKey = (role: string, row: string) => `${role}|${row}`;
@@ -95,9 +97,10 @@ export function useMatrixWrites() {
           });
         }
         sending.current = false;
+        void qc.invalidateQueries({ queryKey: ME });
       })();
     },
-    [save],
+    [qc, save],
   );
 
   const resetAll = async () => {
@@ -108,6 +111,7 @@ export function useMatrixWrites() {
     }
     await qc.cancelQueries({ queryKey: MATRIX_KEY });
     qc.setQueryData(MATRIX_KEY, result.data);
+    void qc.invalidateQueries({ queryKey: ME });
     toast.success("Đã khởi tạo phân quyền mặc định");
   };
 

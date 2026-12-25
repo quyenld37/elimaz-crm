@@ -1,6 +1,6 @@
 // Cài đặt → Nhân viên (/nhan-vien): 6 tab như Nhanh, tab nằm trên đường link. Mỗi tab một khóa quyền; thêm nội dung tab
 // sau chỉ cần thêm vào CONTENT.
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { Lock, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -56,6 +56,13 @@ export function StaffPage() {
     leave.setDirty(writes.pending.length > 0);
   });
 
+  // Điện thoại: hàng tab dài hơn màn, mở thẳng đường link thì cuộn tới tab đang đứng. Chỉ khi đổi tab: cuộn ở mỗi lần vẽ
+  // thì tích một ô là cả trang nhảy về đầu.
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    current.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab, loaded]);
+
   if (!loaded) {
     return (
       <div className="p-6">
@@ -105,10 +112,7 @@ export function StaffPage() {
                   key={t.key}
                   value={t.key}
                   disabled={"locked" in t}
-                  ref={(el) => {
-                    // Điện thoại: hàng tab dài hơn màn, mở thẳng đường link thì cuộn tới tab đang đứng.
-                    if (t.key === tab) el?.scrollIntoView({ block: "nearest", inline: "nearest" });
-                  }}
+                  ref={t.key === tab ? current : undefined}
                   className="flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
                 >
                   {t.label}

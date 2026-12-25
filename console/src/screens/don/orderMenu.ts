@@ -145,7 +145,11 @@ function entries(o: MenuOrder): readonly Entry[] {
         "check",
         "view",
         "copy",
-        ...["Sửa", "Hủy đơn", "Xóa"].map((text) => ({ text, why: "Đang chờ hãng trả lời" })),
+        ...(["edit", "cancel", "delete"] as const).map((a) => ({
+          text: TEXT[a],
+          why: "Đang chờ hãng trả lời",
+          need: NEED[a],
+        })),
       ];
     case "returned":
       return ["view", "makeReturn", "copy"];

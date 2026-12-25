@@ -257,7 +257,8 @@ function Sheet({
   const clusters = useMemo(() => clustersOf(rows), [rows]);
   const all = useMemo(() => rows.filter(canTick).map((r) => r.id), [rows]);
   const theirs = useMemo(() => new Set(against.ticked), [against.ticked]);
-  const template = phone ? "minmax(0,1fr) 4.5rem 4rem" : "minmax(14rem,1fr) 14rem 9rem";
+  // Máy tính bảng: hai cột sau co lại, kẻo cột tích nằm khuất bên phải.
+  const template = phone ? "minmax(0,1fr) 4.5rem 4rem" : "minmax(11rem,1fr) minmax(4.5rem,14rem) minmax(5rem,9rem)";
   const total = stateOf(ticked, all);
   const error = save.message ?? clear.message;
 
@@ -452,7 +453,7 @@ const Row = memo(function Row({
             checked={state === "on"}
             mixed={state === "mixed"}
             disabled={disabled}
-            className="scroll-mt-28"
+            className="scroll-mt-28 max-md:scroll-mb-40"
             onChange={(on) => {
               onChange(ids.split("|"), on);
             }}

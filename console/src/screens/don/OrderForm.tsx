@@ -904,7 +904,9 @@ function CustomerSection({
     onAddress({ ...address, ...patch });
   };
   const q = customerQuery(useDebounced(address.phone));
-  const searching = canPick && customer.kind === "new" && q.kind === "query";
+  // Không có quyền Danh sách khách hàng thì gõ thẳng khách, không gợi ý.
+  const canSearch = usePerms().can(PERM.customerRead);
+  const searching = canSearch && canPick && customer.kind === "new" && q.kind === "query";
   const found = useQuery({
     queryKey: queryKey("customer.changed", "search", searching ? q.q : ""),
     enabled: searching,
@@ -960,8 +962,8 @@ function CustomerSection({
           <Suggest
             id="khach-sdt"
             inputMode="tel"
-            placeholder="Nhập SĐT để tìm khách cũ"
-            look="search"
+            placeholder={canSearch ? "Nhập SĐT để tìm khách cũ" : "Nhập SĐT của khách"}
+            {...(canSearch ? { look: "search" as const } : {})}
             disabled={disabled}
             aria-invalid={error("phone") !== undefined}
             value={address.phone}

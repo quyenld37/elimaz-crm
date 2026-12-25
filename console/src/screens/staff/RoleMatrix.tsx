@@ -181,8 +181,8 @@ const Row = memo(function Row({
               label={`${roleNames[i] ?? key}: ${row.name}`}
               checked={ticks[i] === "1"}
               disabled={disabled}
-              // Tab tới ô nằm dưới tiêu đề hay cột đứng yên thì cuộn ra khỏi đó.
-              className="scroll-mt-20 scroll-ml-60"
+              // Tab tới ô nằm dưới tiêu đề, cột đứng yên hay thanh dưới của điện thoại thì cuộn ra khỏi đó.
+              className="scroll-mt-20 scroll-ml-60 max-md:scroll-mb-24"
               onChange={(on) => {
                 onTick(key, row.id, on);
               }}

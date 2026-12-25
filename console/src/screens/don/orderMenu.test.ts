@@ -73,6 +73,16 @@ describe("orderMenu", () => {
     expect(orderMenu({ label: "new", cancelKind: "customer", tracking: false }, () => false)).toEqual([]);
   });
 
+  it("mục đang chờ hãng trả lời cũng ẩn khi thiếu quyền của việc đó", () => {
+    const waiting = (can: (p: string) => boolean) =>
+      orderMenu({ label: "sending", cancelKind: "customer", tracking: false }, can).flatMap((m) =>
+        m.why === undefined ? [] : m.text,
+      );
+    expect(waiting(all)).toEqual(["Sửa", "Hủy đơn", "Xóa"]);
+    expect(waiting((p) => p === "order.update")).toEqual(["Sửa"]);
+    expect(waiting((p) => p === "order.read")).toEqual([]);
+  });
+
   const without =
     (...missing: string[]) =>
     (p: string) =>
