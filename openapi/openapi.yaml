@@ -3561,7 +3561,7 @@ paths:
   /api/v1/orders/{id}/returns:
     post:
       operationId: createReturn
-      summary: 'Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn đã giao; chưa đổi tồn (Task M2-22)'
+      summary: 'Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)'
       x-permission: order.return
       parameters:
         - $ref: "#/components/parameters/OrderID"

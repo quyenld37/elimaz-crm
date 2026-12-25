@@ -55,6 +55,26 @@ func TestCreatePartialReturn(t *testing.T) {
 	balanceIs(t, e.balance(vb), 9, 0, 1)
 }
 
+// Khách trả vB ×2 tạo khi đơn đang giao không cản ghi giao một phần: phiếu partial_delivery vB ×1 vẫn tạo được.
+func TestCreatePartialReturn_AfterCustomerReturn(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	o, va, vb := e.pickedUpD1()
+	ia, ib := itemOf(t, o, va).ID, itemOf(t, o, vb).ID
+	e.mustReturn(o.ID, custReturn(rl(ib, 2)))
+	if applied, err := e.deliverPartial(o.ID, shipS1(), order.DeliveredLine{OrderItemID: ia, Qty: 1},
+		order.DeliveredLine{OrderItemID: ib, Qty: 1}); err != nil || !applied {
+		t.Fatalf("giao một phần: %v, %v", applied, err)
+	}
+	r, err := e.createPartialReturn(o.ID, shipS1(), rl(ib, 1))
+	if err != nil || r.Kind != order.ReturnPartialDelivery || r.RefundAmount != 0 {
+		t.Fatalf("phiếu giao một phần: %+v, %v", r, err)
+	}
+	if _, err := e.createPartialReturn(o.ID, shipS1(), rl(ia, 1)); !errors.Is(err, order.ErrReturnNotAllowed) {
+		t.Errorf("phiếu thứ hai: %v; muốn ErrReturnNotAllowed", err)
+	}
+}
+
 // Từ chối: phiếu partial_delivery thứ hai của cùng vận đơn, đơn chưa giao → ErrReturnNotAllowed; vận đơn không phải
 // vận đơn hiện hành của đơn → ErrInvalidTransition; không dòng, số ≤ 0, dòng của đơn khác, dòng trùng →
 // ErrInvalidInput; số vượt số mua − phiếu chưa hủy → ErrReturnQtyExceeds. Mọi lần từ chối không thêm phiếu.
