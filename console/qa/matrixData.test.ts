@@ -14,6 +14,9 @@ describe("dữ liệu bảng quyền giả", () => {
     expect(new Set(SEED_ROWS.map((r) => r.id)).size).toBe(SEED_ROWS.length);
     for (const r of SEED_ROWS) expect(r.id).toMatch(/^[a-z0-9-]+(\/[a-z0-9-]+)*$/u);
   });
+  it("Kế toán có sẵn Danh sách đơn đặt hàng (chủ shop 26/12)", () => {
+    expect(functions.find((r) => r.key === "order.read")?.defaultFor).toContain("accounting");
+  });
   it("mỗi khóa đúng một dòng; dòng tách quyền, có sẵn quyền đều có khóa", () => {
     const keys = functions.flatMap((r) => (r.key === undefined ? [] : [r.key]));
     expect(new Set(keys).size).toBe(keys.length);

@@ -182,7 +182,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             : undefined;
         send(
           denied ??
-          caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
+            caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??

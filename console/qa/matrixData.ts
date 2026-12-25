@@ -1417,6 +1417,7 @@ export const SEED_ROWS: readonly SeedRow[] = [
     defaultFor: [
       "controller",
       "reconciler",
+      "accounting",
       "store_manager",
       "cashier",
       "cs_lead",

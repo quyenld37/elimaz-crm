@@ -135,6 +135,21 @@ for (const line of crm.split("\n")) {
   });
 }
 
+// Ô chủ shop cho tích sẵn thêm so với Nhanh.
+const extra = part(part(doc(BANG_KHOP), "**Ô CRM tích sẵn thêm so với Nhanh.**", 1), "\n## ", 0);
+for (const line of extra.split("\n")) {
+  if (!line.startsWith("| ") || line.startsWith("| Module |")) continue;
+  const [mod = "", name = "", ticks = ""] = cells(line);
+  const id = must(
+    rows.find((r) => r.level === 3 && r.name === name && r.id.startsWith(`${slug(mod)}/`)),
+    `${mod}>${name}`,
+  );
+  const short = ticks.split(",").map((t) => t.trim());
+  id.defaultFor = ROLES.filter(([role, , s]) => id.defaultFor.includes(role) || short.includes(s)).map(
+    ([role]) => role,
+  );
+}
+
 // Dòng tiêu đề: tích được, chờ hay khóa theo các dòng con.
 for (const row of rows.filter((r) => r.level < 3)) {
   const under = rows.filter((r) => r.level === 3 && r.id.startsWith(`${row.id}/`));

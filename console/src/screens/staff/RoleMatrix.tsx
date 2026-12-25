@@ -1,16 +1,16 @@
 // Tab Phân quyền nhóm: bảng chức năng × nhóm, tích là lưu ngay. Máy tính: 14 cột, tiêu đề và cột Chức năng đứng yên.
 // Điện thoại: chọn một nhóm, danh sách dọc. Khung bảng 3 cấp ở FunctionTable.
-import { memo, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, ShieldAlert } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
-import { ErrorBlock, LoadingLines, Popup, PopupFooter, TickBox, patchParams } from "../../shared/khung";
+import { ErrorBlock, LoadingLines, Popup, PopupFooter, TickBox, patchParams, usePerms } from "../../shared/khung";
 import { ColumnTitle, FunctionRow, FunctionTable } from "./FunctionTable";
-import { canTick, clustersOf, shown } from "./matrixRules";
+import { GRANT_ROW, canTick, clustersOf, locksOut, shown } from "./matrixRules";
 import { getPermissionMatrix, type FnRow, type RoleColumn } from "./pendingApi";
 import { MATRIX_KEY, cellKey, type MatrixWrites } from "./useMatrixWrites";
 
@@ -24,6 +24,18 @@ export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
   const [sp, setSp] = useSearchParams();
   const [asking, setAsking] = useState(false);
   const data = query.data;
+  const { roleKey } = usePerms();
+  /** Nhóm của chính người xem đang chờ xác nhận bỏ quyền phân quyền. */
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const { tick } = writes;
+  // Giữ nguyên qua các lần vẽ, để dòng không tích không vẽ lại.
+  const onTick = useCallback(
+    (role: string, row: string, on: boolean) => {
+      if (locksOut({ role, row, on }, roleKey)) setLeaving(role);
+      else tick(role, row, on);
+    },
+    [roleKey, tick],
+  );
   const matrix = useMemo(() => data && shown(data, writes.pending), [data, writes.pending]);
   const clusters = useMemo(() => clustersOf(data?.rows ?? []), [data?.rows]);
 
@@ -103,11 +115,34 @@ export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
                 ticks={bits(visible, (r) => r.ticked.includes(row.id))}
                 flash={bits(visible, (r) => writes.flash.has(cellKey(r.key, row.id)))}
                 disabled={writes.resetting}
-                onTick={writes.tick}
+                onTick={onTick}
               />
             )}
           />
         </>
+      )}
+      {leaving !== null && (
+        <Popup
+          icon={ShieldAlert}
+          tone="warning"
+          title="Bỏ quyền phân quyền của nhóm mình?"
+          text={`Bạn và người cùng nhóm ${data?.roles.find((r) => r.key === leaving)?.name ?? leaving} sẽ không vào được phần phân quyền nữa.`}
+          onClose={() => {
+            setLeaving(null);
+          }}
+        >
+          <PopupFooter
+            confirm="Bỏ quyền"
+            icon={ShieldAlert}
+            onCancel={() => {
+              setLeaving(null);
+            }}
+            onConfirm={() => {
+              tick(leaving, GRANT_ROW, false);
+              setLeaving(null);
+            }}
+          />
+        </Popup>
       )}
       {asking && (
         <Popup

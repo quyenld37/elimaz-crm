@@ -40,12 +40,7 @@ function Labels({ o }: { o: Order }) {
   const [sheet, setSheet] = useState<{ n: number; kind: PrintKind; html: string } | null>(null);
   if ("gate" in job) return job.gate;
   return (
-    <Section
-      title="In phiếu gửi"
-      outer="min-w-0 flex-1"
-      className="flex flex-col gap-4"
-      aside={<EditTemplateLink />}
-    >
+    <Section title="In phiếu gửi" outer="min-w-0 flex-1" className="flex flex-col gap-4" aside={<EditTemplateLink />}>
       <PrintWarnings job={job} />
       {fits !== undefined && <CutWarning text={cutKindsText(o, fits)} />}
       <NextStatus job={job} />

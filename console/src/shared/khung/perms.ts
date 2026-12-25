@@ -64,6 +64,11 @@ export function isOwner(me: Me): boolean | undefined {
   return "isOwner" in me ? me.isOwner === true : undefined;
 }
 
+/** Nhóm quyền của người đang dùng (PQ-8 thêm getMe.roleKey); chưa có trường này → undefined. */
+export function myRoleKey(me: Me): string | undefined {
+  return "roleKey" in me && typeof me.roleKey === "string" ? me.roleKey : undefined;
+}
+
 /** Quyền của người xem (đọc từ /api/v1/me); máy chủ vẫn là nơi chặn. */
 export function usePerms() {
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
@@ -71,6 +76,7 @@ export function usePerms() {
   return {
     loaded: me.isSuccess,
     userId: me.data?.userId ?? "",
+    roleKey: me.data === undefined ? undefined : myRoleKey(me.data),
     can: (p: string) => hasPermission(grants, p),
   };
 }

@@ -1,6 +1,6 @@
-# Phân quyền: bằng chứng phần màn hình (25/12/2026)
+# Phân quyền: bằng chứng phần màn hình (25 và 26/12/2026)
 
-Đi thử và chụp trên **màn giả**, mọi tên, đơn, số đều bịa. **Chủ shop chưa chốt.**
+Đi thử và chụp trên **màn giả**, mọi tên, đơn, số đều bịa. **Chủ shop chốt 26/12**, kèm ba chỗ sửa (ô g4, g5, g6 dưới).
 
 ## Tự mở
 
@@ -33,6 +33,8 @@ Mỗi ảnh có bản `-1512` và `-375`; ảnh 01 đến 05 có thêm `-768`.
 | `11-chi-tich-in-nhan`, `12-thu-kho-chi-con-tong-quan`, `13-khong-co-quyen` | Chỉ tích "In nhãn đơn hàng" cho Thủ kho |
 | `14-chi-don-minh-tao-7-ngay`, `15-don-nguoi-khac-chi-doc` | Chỉ thấy đơn mình tạo trong 7 ngày; đơn người khác chỉ đọc |
 | `16-hai-nguoi-cung-tich`, `17-mat-mang-luc-tich`, `18-het-phien-luc-len-don` | Ca lỗi |
+| `19-thu-kho-ban-chay` | Báo cáo bán chạy của người không có "Báo cáo doanh thu": không có cột Doanh thu |
+| `20-bo-quyen-nhom-minh` | Hỏi lại trước khi bỏ quyền phân quyền của chính nhóm mình |
 
 ## Đã sửa khi đi thử
 
@@ -84,9 +86,11 @@ Mỗi ảnh có bản `-1512` và `-375`; ảnh 01 đến 05 có thêm `-768`.
 | g1 | "Tạo phiếu trả hàng" và trang Trả hàng ẩn với mọi nhóm, kể cả Giám đốc, vì không nhóm nào được tích sẵn. Nhanh vẫn hiện nút dù không tích | Tích sẵn cho nhóm cần làm trả hàng |
 | g2 | Menu của Thủ kho có 5 mục, Nhanh có 8: thiếu Khách hàng (không được tích), Website, Kênh bán (chưa làm, chỉ chủ thấy) | Tích thêm "Danh sách khách hàng"; hai mục kia chờ làm |
 | g3 | Giám đốc không có Xác nhận đơn, Copy, Sửa ghi chú, sửa chiết khấu; đơn chưa xác nhận thì không gửi hãng được | Tích sẵn cho Giám đốc |
-| g4 | "Ghi hoàn tiền cho khách" chỉ Kế toán có, nhưng Kế toán không xem được đơn và phiếu trả | Tích thêm quyền xem cho Kế toán |
-| g5 | Thủ kho không thấy tổng doanh thu, nhưng bảng "Sản phẩm bán chạy" vẫn có cột Doanh thu từng sản phẩm | Ẩn cột này khi không có "Báo cáo doanh thu" |
-| g6 | Tự bỏ quyền "Phân quyền nhân viên" của chính nhóm mình thì mất ngay, không hỏi lại; chỉ chủ shop tích lại được | Thêm một câu hỏi trước khi bỏ |
+| g4 | **Đã sửa 26/12:** Kế toán có sẵn "Danh sách đơn đặt hàng". Phần máy chủ làm riêng | Tích thêm quyền xem phiếu trả |
+| g5 | **Đã sửa 26/12:** không có "Báo cáo doanh thu" thì không thấy cột Doanh thu. Còn Tổng bán, Tổng trả, Chiết khấu, từ đó tính ra được doanh thu | Ẩn thêm các cột này |
+| g6 | **Đã sửa 26/12:** bỏ quyền "Phân quyền nhân viên" của chính nhóm mình thì hỏi lại | |
+
+Sau ngày 26/12 còn chạy: `tsc`, `eslint` không lỗi; `vitest run` 1.324 ca qua; `npm run build` xong; `make jscpd` 0 đoạn trùng.
 
 ## Chưa kiểm gì
 
@@ -94,6 +98,5 @@ Mỗi ảnh có bản `-1512` và `-375`; ảnh 01 đến 05 có thêm `-768`.
 - Chưa thử trên điện thoại thật, Safari, trình đọc màn hình thật.
 - Chưa bấm "Tạo phiếu" trả hàng, xóa đơn, hủy đơn, gửi hãng với từng tài khoản; mới kiểm nút hiện đúng.
 - Người chỉ có một trong hai quyền "Theo nguồn", "Theo kênh bán": chưa thử báo cáo Kênh bán.
-- In đơn đọc địa chỉ kho. Khi máy chủ siết quyền này, người chỉ có quyền in có thể thấy câu báo chưa đọc được địa chỉ.
-- Gõ thẳng `/cai-dat` khi không có quyền thì hiện "Màn này đang làm lại", chưa phải câu "không có quyền".
+- Gõ thẳng `/cai-dat` khi không có quyền thì hiện "Tài khoản này không có cài đặt nào".
 - Màn Sản phẩm và Kho còn ẩn nút theo khóa cũ, làm ở Màn 8.

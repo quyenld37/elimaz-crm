@@ -14,6 +14,14 @@ export const accountFromCookie = (cookie: string | undefined): Account =>
 
 const groupPerms = (key: string) => permissionsOf(groupOf(key)?.ticked ?? new Set());
 
+/** Nhóm của từng tài khoản giả; chủ shop không thuộc nhóm nào. */
+const ACCOUNT_ROLE: Readonly<Partial<Record<Account, string>>> = {
+  giamdoc: "director",
+  thukho: "stock_keeper",
+  rieng: "sales",
+  banhang: "sales",
+};
+
 export function accountPerms(account: Account, owner: readonly string[]): string[] {
   // Quyền riêng thay hẳn quyền nhóm (luật L3).
   const own = account === "chu" ? undefined : ownTicks.get(ACCOUNT_STAFF[account]);
@@ -60,7 +68,13 @@ export function forAccount(account: Account, pathname: string, body: unknown): u
       typeof g === "object" && g !== null && "permission" in g ? String(g.permission) : "",
     );
     const grants = accountPerms(account, owner).map(grant);
-    return { ...body, userId: ACCOUNT_STAFF[account], grants, isOwner: account === "chu" };
+    return {
+      ...body,
+      userId: ACCOUNT_STAFF[account],
+      grants,
+      isOwner: account === "chu",
+      roleKey: ACCOUNT_ROLE[account] ?? null,
+    };
   }
   const sees = accountPerms(account, []).includes("customer.phone.read");
   return sees || !WITH_CUSTOMER.test(pathname) ? body : masked(body);

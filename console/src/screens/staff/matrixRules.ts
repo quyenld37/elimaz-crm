@@ -12,6 +12,12 @@ export interface QueuedTick extends Tick {
   seq: number;
 }
 
+/** Dòng "Phân quyền nhân viên": quyền mở chính bảng này. */
+export const GRANT_ROW = "doanh-nghiep/nhan-vien/phan-quyen-nhan-vien";
+
+/** Bỏ ô này là tự khóa mình: phải hỏi lại trước khi gửi. */
+export const locksOut = (t: Tick, myRole: string | undefined) => !t.on && t.row === GRANT_ROW && t.role === myRole;
+
 /** Chỉ dòng chức năng đã làm mới tích được. */
 export const canTick = (row: FnRow) => row.level === 3 && row.state === "ready";
 

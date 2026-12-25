@@ -115,13 +115,20 @@ function ProductFilter({ chosen, onPick }: { chosen: string; onPick: (sku: strin
   );
 }
 
-function Notes() {
+const NOTES = [
+  "Tổng bán = số lượng xuất × giá bán.",
+  "Tổng trả = số lượng nhập lại × giá bán.",
+  "Doanh số = Tổng bán − Tổng trả.",
+];
+const REVENUE_NOTE = "Doanh thu = Doanh số − chiết khấu.";
+
+function Notes({ revenue }: { revenue: boolean }) {
+  const notes = revenue ? [...NOTES, REVENUE_NOTE] : NOTES;
   return (
     <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
-      <li>Tổng bán = số lượng xuất × giá bán.</li>
-      <li>Tổng trả = số lượng nhập lại × giá bán.</li>
-      <li>Doanh số = Tổng bán − Tổng trả.</li>
-      <li>Doanh thu = Doanh số − chiết khấu.</li>
+      {notes.map((n) => (
+        <li key={n}>{n}</li>
+      ))}
     </ul>
   );
 }
@@ -186,7 +193,7 @@ export function SellersReport() {
           }}
           footer={<ReportPager p={p} shown={d.rows.length} total={d.count} />}
         />
-        <Notes />
+        <Notes revenue={access.can("report.revenue.read")} />
       </>
     );
   };
@@ -195,7 +202,7 @@ export function SellersReport() {
     <ReportFrame
       title="Sản phẩm bán chạy"
       columns={columns}
-      laterColumns={sellerLater}
+      laterColumns={sellerLater(access.can)}
       top={
         <Tabs value="filter">
           <div className="no-scrollbar overflow-x-auto border-b">
