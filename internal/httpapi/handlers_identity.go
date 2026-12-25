@@ -352,7 +352,7 @@ func isStaffRefusal(err error) bool {
 		identity.ErrSelfModify, identity.ErrGrantExceedsActor, identity.ErrLastOwner, identity.ErrEmailTaken,
 		identity.ErrVersionConflict, identity.ErrStaffNotFound, identity.ErrInvalidInput, identity.ErrLocked,
 		identity.ErrOwnerRoleLocked, identity.ErrUnknownPermission, identity.ErrRoleNameTaken,
-		identity.ErrRoleArchived, identity.ErrRoleNotFound,
+		identity.ErrRoleArchived, identity.ErrRoleNotFound, identity.ErrFunctionLocked,
 	} {
 		if errors.Is(err, e) {
 			return true

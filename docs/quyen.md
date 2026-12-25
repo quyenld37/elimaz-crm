@@ -81,10 +81,18 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
   Trưởng nhóm CSKH, `cs` Chăm sóc khách hàng, `purchaser` Nhân viên thu mua, `sales` Nhân viên bán hàng, `stock_keeper`
   Thủ kho, `stock_staff` Nhân viên kho, `director` Giám đốc, `vendor` Nhà cung cấp) và `shipper` Nhân viên vận chuyển.
   Tạo, lưu trữ nhóm qua API → 422 `roles_fixed`.
-- **Quyền của nhóm** (quyền `identity.roles.manage`): mỗi quyền **thêm vào hay gỡ khỏi** nhóm, người sửa phải có quyền đó ở
-  phạm vi toàn shop (`grant_exceeds_actor`), nên không ai tự nâng quyền bằng cách sửa nhóm mình đang ở. Quyền lạ →
-  `unknown_permission`. Nhóm `owner` không sửa được (`owner_role_locked`), luôn đủ mọi quyền. Sửa nhóm có hiệu lực ngay ở
-  lần gọi kế tiếp của mọi người trong nhóm, trừ người có quyền riêng.
+- **Bảng tích** (`identity.SetRoleFunction`, quyền `identity.roles.manage`): đổi từng dòng của một nhóm có cột. Người sửa
+  phải có ở phạm vi toàn shop mọi quyền được **thêm** vào nhóm (`grant_exceeds_actor`), nên không ai tự nâng quyền bằng cách
+  sửa nhóm mình đang ở; bỏ tích thì không đòi. Người bị giới hạn kho không thêm được `order.create`. Dòng tiêu đề, đang khóa
+  hay đang chờ → `function_locked`. Nhóm `owner` không sửa được (`owner_role_locked`), luôn đủ mọi quyền. Có hiệu lực ngay ở
+  lần gọi kế tiếp của mọi người trong nhóm, trừ người có quyền riêng. API cũ `updateRole` (gửi cả danh sách khóa) đòi người
+  sửa có cả quyền gỡ ra; quyền lạ → `unknown_permission`.
+- **Khởi tạo mặc định** (`identity.ResetRoles`): 14 nhóm có cột về ô tích mẫu và lại nhận quyền mới khi đồng bộ; quyền riêng
+  giữ nguyên. Phần thêm theo luật của bảng tích.
+- **Quyền riêng** (`identity.SetOwnPermissions`, `ClearOwnPermissions`, quyền `identity.roles.manage`): thay hẳn quyền nhóm
+  bằng đúng các dòng đã tích; rỗng là không quyền nào. Phần thêm phải nằm trong quyền và kho của người đặt. Không đặt cho
+  chính mình (`cannot_modify_self`) hay tài khoản chủ (`owner_role_locked`). Khóa cũ không dòng nào thể hiện hiện ở
+  `extraKeys` và mất khi lưu lại.
 - **Đồng bộ nhóm mẫu**: mỗi lần `migrate` xong (`identity.SyncDefaultRoles`), shop chưa có nhóm nhận đủ; quyền mới của bảng
   này vào các nhóm chưa sửa; nhóm đã sửa (`customized`) không đổi, trừ `owner` luôn đủ.
 - **Xếp nhóm cho một người** (`PUT /api/v1/identity/staff/{id}/access`, quyền `identity.users.manage`): người xếp phải có mọi
@@ -98,7 +106,8 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 - **Người chuyển từ mô hình nhiều vai trò** (`identity.ConvertAccess`, chạy sau `migrate`): xem bảng ở ADR-50. Không ai được
   thêm quyền; người có các vai trò khác phạm vi nhau về không quyền nào, mã người dùng ghi ở log để xếp lại.
 - Sửa nhóm, xếp người mang `version` (`version_conflict`); mỗi lần ghi có một dòng audit `identity.role.*`,
-  `identity.user.access` với nhóm, kho, Page và quyền riêng trước và sau (chỉ khóa quyền và mã).
+  `identity.user.access`, `identity.user.permissions` với nhóm, kho, Page và quyền riêng trước và sau (chỉ khóa quyền và mã);
+  bảng tích và quyền riêng ghi thêm dòng nào vừa bật, vừa tắt.
 
 | Khóa | Loại phạm vi | Mốc đặt ra | Nhóm mẫu nhận | Việc |
 |---|---|---|---|---|
@@ -117,7 +126,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `files.upload` | none | M1 | owner, controller, store_manager, cs_lead, cs, sales, director | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ M3: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner | Quản lý danh bạ nhà cung cấp |
-| `identity.roles.manage` | toàn shop | M1 | owner | Tạo, sửa, lưu trữ vai trò tự định nghĩa (Task M1-56) |
+| `identity.roles.manage` | toàn shop | M1 | owner | Phân quyền: bảng tích của nhóm, quyền riêng từng người (PQ-4) |
 | `inventory.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, stock_keeper, stock_staff, director | Khóa kèm của các màn kho: xem kho, nhà cung cấp, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
 | `inventory.documents.create` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Soạn, hủy nháp phiếu nhập, xuất, hàng lỗi; phiếu của nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` (PQ-2) |
 | `inventory.documents.post` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); khóa kèm của việc sửa phiếu đã ghi sổ (KHO-5), cần thêm khóa sửa theo loại phiếu; xóa phiếu dùng `inventory.documents.delete` (PQ-2). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |

@@ -20,6 +20,7 @@ const (
 	codeRoleNameTaken     = "role_name_taken"
 	codeRolesFixed        = "roles_fixed"
 	codeUnknownPermission = "unknown_permission"
+	codeFunctionLocked    = "function_locked"
 	// Khóa dịch vụ (Task 189).
 	codeIPNotAllowed        = "ip_not_allowed"
 	codePermissionNotForKey = "permission_not_allowed_for_key"
@@ -43,6 +44,7 @@ func identityError(err error) (status int, code string, ok bool) {
 		{identity.ErrRoleArchived, http.StatusConflict, codeRoleArchived},
 		{identity.ErrRoleNameTaken, http.StatusConflict, codeRoleNameTaken},
 		{identity.ErrUnknownPermission, http.StatusUnprocessableEntity, codeUnknownPermission},
+		{identity.ErrFunctionLocked, http.StatusUnprocessableEntity, codeFunctionLocked},
 		{identity.ErrRoleNotFound, http.StatusNotFound, codeNotFound},
 		// Khóa dịch vụ (Task 189): khóa sai, đã thu hồi → 401 như thiếu khóa (không cho biết khóa có hay không).
 		{identity.ErrInvalidKey, http.StatusUnauthorized, codeUnauthenticated},

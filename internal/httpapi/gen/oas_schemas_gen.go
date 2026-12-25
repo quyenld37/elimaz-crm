@@ -22848,7 +22848,8 @@ type Error struct {
 	// mục hay thuộc tính.
 	Products OptInt32 `json:"products"`
 	// Chỉ có ở category_in_use — số danh mục con đang dùng.
-	Children OptInt32 `json:"children"`
+	Children OptInt32                `json:"children"`
+	Role     OptPermissionMatrixRole `json:"role"`
 	// Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task
 	// 263).
 	Candidates []AmbiguousCodeCandidate `json:"candidates"`
@@ -22982,6 +22983,11 @@ func (s *Error) GetProducts() OptInt32 {
 // GetChildren returns the value of Children.
 func (s *Error) GetChildren() OptInt32 {
 	return s.Children
+}
+
+// GetRole returns the value of Role.
+func (s *Error) GetRole() OptPermissionMatrixRole {
+	return s.Role
 }
 
 // GetCandidates returns the value of Candidates.
@@ -23119,6 +23125,11 @@ func (s *Error) SetChildren(val OptInt32) {
 	s.Children = val
 }
 
+// SetRole sets the value of Role.
+func (s *Error) SetRole(val OptPermissionMatrixRole) {
+	s.Role = val
+}
+
 // SetCandidates sets the value of Candidates.
 func (s *Error) SetCandidates(val []AmbiguousCodeCandidate) {
 	s.Candidates = val
@@ -23245,6 +23256,7 @@ func (*ErrorStatusCode) checkOrderDuplicatesRes()           {}
 func (*ErrorStatusCode) checkStaffEmailRes()                {}
 func (*ErrorStatusCode) claimConversationRes()              {}
 func (*ErrorStatusCode) claimLiveCommentRes()               {}
+func (*ErrorStatusCode) clearStaffPermissionsRes()          {}
 func (*ErrorStatusCode) closeFlashSaleRes()                 {}
 func (*ErrorStatusCode) closeReturnRes()                    {}
 func (*ErrorStatusCode) closeWatchRes()                     {}
@@ -23402,6 +23414,7 @@ func (*ErrorStatusCode) getOrderStatusMatrixRes()           {}
 func (*ErrorStatusCode) getOrderTimelineRes()               {}
 func (*ErrorStatusCode) getOriginalImageURLRes()            {}
 func (*ErrorStatusCode) getPageSettingsRes()                {}
+func (*ErrorStatusCode) getPermissionMatrixRes()            {}
 func (*ErrorStatusCode) getPickingListRes()                 {}
 func (*ErrorStatusCode) getPlatformHealthRes()              {}
 func (*ErrorStatusCode) getPresenceRes()                    {}
@@ -23424,6 +23437,7 @@ func (*ErrorStatusCode) getSalesRevenueRes()                {}
 func (*ErrorStatusCode) getShipmentCodRes()                 {}
 func (*ErrorStatusCode) getShipmentRes()                    {}
 func (*ErrorStatusCode) getShopProfileRes()                 {}
+func (*ErrorStatusCode) getStaffPermissionsRes()            {}
 func (*ErrorStatusCode) getStockDocumentRes()               {}
 func (*ErrorStatusCode) getStockMoveRes()                   {}
 func (*ErrorStatusCode) getStocktakeCountImportRes()        {}
@@ -23527,6 +23541,7 @@ func (*ErrorStatusCode) listShipmentAddressChangesRes()     {}
 func (*ErrorStatusCode) listShipmentEventsRes()             {}
 func (*ErrorStatusCode) listShipmentsForReviewRes()         {}
 func (*ErrorStatusCode) listShippingQuotesRes()             {}
+func (*ErrorStatusCode) listStaffBasicRes()                 {}
 func (*ErrorStatusCode) listStaffRes()                      {}
 func (*ErrorStatusCode) listStockDocumentsRes()             {}
 func (*ErrorStatusCode) listStockMoveLinesRes()             {}
@@ -23593,6 +23608,7 @@ func (*ErrorStatusCode) requestShippingQuotesRes()          {}
 func (*ErrorStatusCode) resendMessageRes()                  {}
 func (*ErrorStatusCode) resendShipmentRes()                 {}
 func (*ErrorStatusCode) resetAutoDispatchBreakerRes()       {}
+func (*ErrorStatusCode) resetPermissionMatrixRes()          {}
 func (*ErrorStatusCode) resolveAddressChangeRes()           {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()          {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()         {}
@@ -23632,8 +23648,10 @@ func (*ErrorStatusCode) setPackingStatusRes()               {}
 func (*ErrorStatusCode) setPresenceRes()                    {}
 func (*ErrorStatusCode) setProductClassificationRes()       {}
 func (*ErrorStatusCode) setProductImageColorRes()           {}
+func (*ErrorStatusCode) setRoleFunctionRes()                {}
 func (*ErrorStatusCode) setShipmentManualStatusRes()        {}
 func (*ErrorStatusCode) setStaffAccessRes()                 {}
+func (*ErrorStatusCode) setStaffPermissionsRes()            {}
 func (*ErrorStatusCode) setWarehousePickupRes()             {}
 func (*ErrorStatusCode) setWebCampaignStateRes()            {}
 func (*ErrorStatusCode) setWebIntakeRes()                   {}
@@ -31678,6 +31696,10 @@ func (*ListRolesToManageOKApplicationJSON) listRolesToManageRes() {}
 type ListServiceKeysOKApplicationJSON []ServiceKey
 
 func (*ListServiceKeysOKApplicationJSON) listServiceKeysRes() {}
+
+type ListStaffBasicOKApplicationJSON []StaffBasic
+
+func (*ListStaffBasicOKApplicationJSON) listStaffBasicRes() {}
 
 type ListStaffOKApplicationJSON []StaffMember
 
@@ -41189,6 +41211,52 @@ func (o OptPendingReason) Or(d PendingReason) PendingReason {
 	return d
 }
 
+// NewOptPermissionMatrixRole returns new OptPermissionMatrixRole with value set to v.
+func NewOptPermissionMatrixRole(v PermissionMatrixRole) OptPermissionMatrixRole {
+	return OptPermissionMatrixRole{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPermissionMatrixRole is optional PermissionMatrixRole.
+type OptPermissionMatrixRole struct {
+	Value PermissionMatrixRole
+	Set   bool
+}
+
+// IsSet returns true if OptPermissionMatrixRole was set.
+func (o OptPermissionMatrixRole) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPermissionMatrixRole) Reset() {
+	var v PermissionMatrixRole
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPermissionMatrixRole) SetTo(v PermissionMatrixRole) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPermissionMatrixRole) Get() (v PermissionMatrixRole, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPermissionMatrixRole) Or(d PermissionMatrixRole) PermissionMatrixRole {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPhoneInput returns new OptPhoneInput with value set to v.
 func NewOptPhoneInput(v PhoneInput) OptPhoneInput {
 	return OptPhoneInput{
@@ -50535,6 +50603,207 @@ func (s *PermissionInfoScopeType) UnmarshalText(data []byte) error {
 		return nil
 	case PermissionInfoScopeTypePage:
 		*s = PermissionInfoScopeTypePage
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PermissionMatrix
+type PermissionMatrix struct {
+	Rows []PermissionMatrixRow `json:"rows"`
+	// 14 nhóm có cột, đúng thứ tự cột, rồi Nhân viên vận chuyển (hasColumn false);
+	// không có Chủ.
+	Roles []PermissionMatrixRole `json:"roles"`
+}
+
+// GetRows returns the value of Rows.
+func (s *PermissionMatrix) GetRows() []PermissionMatrixRow {
+	return s.Rows
+}
+
+// GetRoles returns the value of Roles.
+func (s *PermissionMatrix) GetRoles() []PermissionMatrixRole {
+	return s.Roles
+}
+
+// SetRows sets the value of Rows.
+func (s *PermissionMatrix) SetRows(val []PermissionMatrixRow) {
+	s.Rows = val
+}
+
+// SetRoles sets the value of Roles.
+func (s *PermissionMatrix) SetRoles(val []PermissionMatrixRole) {
+	s.Roles = val
+}
+
+func (*PermissionMatrix) getPermissionMatrixRes()   {}
+func (*PermissionMatrix) resetPermissionMatrixRes() {}
+
+// Ref: #/components/schemas/PermissionMatrixRole
+type PermissionMatrixRole struct {
+	Key     string   `json:"key"`
+	Name    string   `json:"name"`
+	Version int64    `json:"version"`
+	Ticked  []string `json:"ticked"`
+	// Nhóm có cột trên bảng Phân quyền nhóm.
+	HasColumn bool `json:"hasColumn"`
+}
+
+// GetKey returns the value of Key.
+func (s *PermissionMatrixRole) GetKey() string {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *PermissionMatrixRole) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *PermissionMatrixRole) GetVersion() int64 {
+	return s.Version
+}
+
+// GetTicked returns the value of Ticked.
+func (s *PermissionMatrixRole) GetTicked() []string {
+	return s.Ticked
+}
+
+// GetHasColumn returns the value of HasColumn.
+func (s *PermissionMatrixRole) GetHasColumn() bool {
+	return s.HasColumn
+}
+
+// SetKey sets the value of Key.
+func (s *PermissionMatrixRole) SetKey(val string) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *PermissionMatrixRole) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PermissionMatrixRole) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetTicked sets the value of Ticked.
+func (s *PermissionMatrixRole) SetTicked(val []string) {
+	s.Ticked = val
+}
+
+// SetHasColumn sets the value of HasColumn.
+func (s *PermissionMatrixRole) SetHasColumn(val bool) {
+	s.HasColumn = val
+}
+
+func (*PermissionMatrixRole) setRoleFunctionRes() {}
+
+// Ref: #/components/schemas/PermissionMatrixRow
+type PermissionMatrixRow struct {
+	ID       string    `json:"id"`
+	ParentId NilString `json:"parentId"`
+	// 1: module, 2: nhóm chức năng, 3: chức năng (chỉ cấp này tích được).
+	Level int32                    `json:"level"`
+	Name  string                   `json:"name"`
+	State PermissionMatrixRowState `json:"state"`
+}
+
+// GetID returns the value of ID.
+func (s *PermissionMatrixRow) GetID() string {
+	return s.ID
+}
+
+// GetParentId returns the value of ParentId.
+func (s *PermissionMatrixRow) GetParentId() NilString {
+	return s.ParentId
+}
+
+// GetLevel returns the value of Level.
+func (s *PermissionMatrixRow) GetLevel() int32 {
+	return s.Level
+}
+
+// GetName returns the value of Name.
+func (s *PermissionMatrixRow) GetName() string {
+	return s.Name
+}
+
+// GetState returns the value of State.
+func (s *PermissionMatrixRow) GetState() PermissionMatrixRowState {
+	return s.State
+}
+
+// SetID sets the value of ID.
+func (s *PermissionMatrixRow) SetID(val string) {
+	s.ID = val
+}
+
+// SetParentId sets the value of ParentId.
+func (s *PermissionMatrixRow) SetParentId(val NilString) {
+	s.ParentId = val
+}
+
+// SetLevel sets the value of Level.
+func (s *PermissionMatrixRow) SetLevel(val int32) {
+	s.Level = val
+}
+
+// SetName sets the value of Name.
+func (s *PermissionMatrixRow) SetName(val string) {
+	s.Name = val
+}
+
+// SetState sets the value of State.
+func (s *PermissionMatrixRow) SetState(val PermissionMatrixRowState) {
+	s.State = val
+}
+
+type PermissionMatrixRowState string
+
+const (
+	PermissionMatrixRowStateReady   PermissionMatrixRowState = "ready"
+	PermissionMatrixRowStateWaiting PermissionMatrixRowState = "waiting"
+	PermissionMatrixRowStateLocked  PermissionMatrixRowState = "locked"
+)
+
+// AllValues returns all PermissionMatrixRowState values.
+func (PermissionMatrixRowState) AllValues() []PermissionMatrixRowState {
+	return []PermissionMatrixRowState{
+		PermissionMatrixRowStateReady,
+		PermissionMatrixRowStateWaiting,
+		PermissionMatrixRowStateLocked,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PermissionMatrixRowState) MarshalText() ([]byte, error) {
+	switch s {
+	case PermissionMatrixRowStateReady:
+		return []byte(s), nil
+	case PermissionMatrixRowStateWaiting:
+		return []byte(s), nil
+	case PermissionMatrixRowStateLocked:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PermissionMatrixRowState) UnmarshalText(data []byte) error {
+	switch PermissionMatrixRowState(data) {
+	case PermissionMatrixRowStateReady:
+		*s = PermissionMatrixRowStateReady
+		return nil
+	case PermissionMatrixRowStateWaiting:
+		*s = PermissionMatrixRowStateWaiting
+		return nil
+	case PermissionMatrixRowStateLocked:
+		*s = PermissionMatrixRowStateLocked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -61877,6 +62146,32 @@ func (s *SetProductImageColorRequest) SetColor(val OptString) {
 	s.Color = val
 }
 
+// Ref: #/components/schemas/SetRoleFunctionRequest
+type SetRoleFunctionRequest struct {
+	On      bool  `json:"on"`
+	Version int64 `json:"version"`
+}
+
+// GetOn returns the value of On.
+func (s *SetRoleFunctionRequest) GetOn() bool {
+	return s.On
+}
+
+// GetVersion returns the value of Version.
+func (s *SetRoleFunctionRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetOn sets the value of On.
+func (s *SetRoleFunctionRequest) SetOn(val bool) {
+	s.On = val
+}
+
+// SetVersion sets the value of Version.
+func (s *SetRoleFunctionRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
 // Ref: #/components/schemas/SetShipmentManualStatusRequest
 type SetShipmentManualStatusRequest struct {
 	// Returned không nhận ở đây (chỉ qua nhận hàng hoàn).
@@ -62036,6 +62331,32 @@ func (s *SetStaffAccessRequest) SetWarehouseIds(val []uuid.UUID) {
 
 // SetVersion sets the value of Version.
 func (s *SetStaffAccessRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// Ref: #/components/schemas/SetStaffPermissionsRequest
+type SetStaffPermissionsRequest struct {
+	Ticked  []string `json:"ticked"`
+	Version int64    `json:"version"`
+}
+
+// GetTicked returns the value of Ticked.
+func (s *SetStaffPermissionsRequest) GetTicked() []string {
+	return s.Ticked
+}
+
+// GetVersion returns the value of Version.
+func (s *SetStaffPermissionsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetTicked sets the value of Ticked.
+func (s *SetStaffPermissionsRequest) SetTicked(val []string) {
+	s.Ticked = val
+}
+
+// SetVersion sets the value of Version.
+func (s *SetStaffPermissionsRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
@@ -64375,6 +64696,118 @@ func (s *SoftDeleteRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
+// Ref: #/components/schemas/StaffBasic
+type StaffBasic struct {
+	ID          uuid.UUID `json:"id"`
+	DisplayName string    `json:"displayName"`
+	// Nhóm quyền; null là chưa xếp nhóm.
+	RoleKey           NilString        `json:"roleKey"`
+	HasOwnPermissions bool             `json:"hasOwnPermissions"`
+	IsOwner           bool             `json:"isOwner"`
+	Status            StaffBasicStatus `json:"status"`
+}
+
+// GetID returns the value of ID.
+func (s *StaffBasic) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *StaffBasic) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *StaffBasic) GetRoleKey() NilString {
+	return s.RoleKey
+}
+
+// GetHasOwnPermissions returns the value of HasOwnPermissions.
+func (s *StaffBasic) GetHasOwnPermissions() bool {
+	return s.HasOwnPermissions
+}
+
+// GetIsOwner returns the value of IsOwner.
+func (s *StaffBasic) GetIsOwner() bool {
+	return s.IsOwner
+}
+
+// GetStatus returns the value of Status.
+func (s *StaffBasic) GetStatus() StaffBasicStatus {
+	return s.Status
+}
+
+// SetID sets the value of ID.
+func (s *StaffBasic) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *StaffBasic) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetRoleKey sets the value of RoleKey.
+func (s *StaffBasic) SetRoleKey(val NilString) {
+	s.RoleKey = val
+}
+
+// SetHasOwnPermissions sets the value of HasOwnPermissions.
+func (s *StaffBasic) SetHasOwnPermissions(val bool) {
+	s.HasOwnPermissions = val
+}
+
+// SetIsOwner sets the value of IsOwner.
+func (s *StaffBasic) SetIsOwner(val bool) {
+	s.IsOwner = val
+}
+
+// SetStatus sets the value of Status.
+func (s *StaffBasic) SetStatus(val StaffBasicStatus) {
+	s.Status = val
+}
+
+type StaffBasicStatus string
+
+const (
+	StaffBasicStatusActive StaffBasicStatus = "active"
+	StaffBasicStatusLocked StaffBasicStatus = "locked"
+)
+
+// AllValues returns all StaffBasicStatus values.
+func (StaffBasicStatus) AllValues() []StaffBasicStatus {
+	return []StaffBasicStatus{
+		StaffBasicStatusActive,
+		StaffBasicStatusLocked,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StaffBasicStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case StaffBasicStatusActive:
+		return []byte(s), nil
+	case StaffBasicStatusLocked:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StaffBasicStatus) UnmarshalText(data []byte) error {
+	switch StaffBasicStatus(data) {
+	case StaffBasicStatusActive:
+		*s = StaffBasicStatusActive
+		return nil
+	case StaffBasicStatusLocked:
+		*s = StaffBasicStatusLocked
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/StaffEmailCheck
 type StaffEmailCheck struct {
 	// Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken.
@@ -64678,6 +65111,76 @@ func (s *StaffMemberStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/StaffPermissions
+type StaffPermissions struct {
+	// Các dòng quyền riêng đang tích; null là theo nhóm, rỗng là không quyền nào.
+	Own []string `json:"own"`
+	// Các dòng của nhóm người đó; rỗng khi chưa xếp nhóm.
+	Role []string `json:"role"`
+	// Version của nhân viên (StaffMember.version).
+	Version int64 `json:"version"`
+	// Khóa quyền riêng đang có hiệu lực mà không dòng nào ở own thể hiện (người
+	// chuyển từ mô hình cũ). Lưu lại quyền riêng thì mất.
+	ExtraKeys []string `json:"extraKeys"`
+	// Khóa kèm của các dòng ở own mà người này chưa có (người chuyển từ mô hình
+	// cũ). Lưu lại quyền riêng thì có thêm.
+	MissingKeys []string `json:"missingKeys"`
+}
+
+// GetOwn returns the value of Own.
+func (s *StaffPermissions) GetOwn() []string {
+	return s.Own
+}
+
+// GetRole returns the value of Role.
+func (s *StaffPermissions) GetRole() []string {
+	return s.Role
+}
+
+// GetVersion returns the value of Version.
+func (s *StaffPermissions) GetVersion() int64 {
+	return s.Version
+}
+
+// GetExtraKeys returns the value of ExtraKeys.
+func (s *StaffPermissions) GetExtraKeys() []string {
+	return s.ExtraKeys
+}
+
+// GetMissingKeys returns the value of MissingKeys.
+func (s *StaffPermissions) GetMissingKeys() []string {
+	return s.MissingKeys
+}
+
+// SetOwn sets the value of Own.
+func (s *StaffPermissions) SetOwn(val []string) {
+	s.Own = val
+}
+
+// SetRole sets the value of Role.
+func (s *StaffPermissions) SetRole(val []string) {
+	s.Role = val
+}
+
+// SetVersion sets the value of Version.
+func (s *StaffPermissions) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetExtraKeys sets the value of ExtraKeys.
+func (s *StaffPermissions) SetExtraKeys(val []string) {
+	s.ExtraKeys = val
+}
+
+// SetMissingKeys sets the value of MissingKeys.
+func (s *StaffPermissions) SetMissingKeys(val []string) {
+	s.MissingKeys = val
+}
+
+func (*StaffPermissions) clearStaffPermissionsRes() {}
+func (*StaffPermissions) getStaffPermissionsRes()   {}
+func (*StaffPermissions) setStaffPermissionsRes()   {}
 
 // Ref: #/components/schemas/StartCustomerImportRequest
 type StartCustomerImportRequest struct {
