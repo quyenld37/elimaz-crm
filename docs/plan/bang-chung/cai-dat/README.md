@@ -8,7 +8,7 @@ thêm cảnh báo khi phiếu không in đủ món. Mục Nhân viên không n�
 
 - `npx tsc --noEmit -p .`: không lỗi.
 - `npx eslint` các tệp nhánh này đổi: không lỗi.
-- `npx vitest run`: 1089 ca qua, 0 hỏng (118 tệp).
+- `npx vitest run`: 1096 ca qua, 0 hỏng (119 tệp).
 - Bấm thử tự động ở 1512, 768, 375: lượt cuối 0 hỏng.
 
 ## Ảnh
@@ -77,4 +77,4 @@ thêm cảnh báo khi phiếu không in đủ món. Mục Nhân viên không n�
 - So bản in với phiếu in thật từ Nhanh. Mới so với mẫu gốc đang có trong CRM.
 - Phiếu trả hàng 1 món, 20 món, tên dài: dựng từ dữ liệu mẫu, chưa in từ một phiếu trả có 20 món trên màn.
 - Điện thoại thật, Safari. Mới thử bằng Chrome thu nhỏ.
-- Quyền Mẫu in riêng: máy chủ chưa có quyền này, màn đang tạm theo quyền cài đặt đơn.
+- Quyền Mẫu in riêng: máy chủ vừa có, màn còn tạm theo quyền cài đặt đơn, đổi khi nối máy chủ thật.
