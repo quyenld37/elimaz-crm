@@ -91,7 +91,7 @@ func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest
 	) (any, error) {
 		in.Replacement = replacementInput(req, u.UserID, params.IdempotencyKey)
 		if in.Replacement != nil {
-			if err := createOrderAllowed(u, *in.Replacement, nil); err != nil {
+			if err := createOrderAllowed(u, in.Replacement, nil); err != nil {
 				return nil, err
 			}
 			if err := exchangeWarehouseAllowed(ctx, tx, u, seller, params.ID); err != nil {

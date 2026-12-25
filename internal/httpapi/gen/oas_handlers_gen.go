@@ -8633,8 +8633,8 @@ func (s *Server) handleCreateOpeningStocktakeRequest(args [0]string, argsEscaped
 // sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng
 // (warehouseId, bỏ trống là kho chính) ngoài phạm vi order.create của người gọi →
 // 403 forbidden, không lưu theo khóa (Task 411). Giảm tay (lineDiscount, orderDiscount khác 0)
-// cần thêm order.discount, copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden
-// (PQ-1).
+// cần thêm order.discount, unitPrice khác giá niêm yết lúc tạo cần thêm order.price,
+// copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden (PQ-1).
 //
 // POST /api/v1/orders
 func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -42319,7 +42319,9 @@ func (s *Server) handleUpdateFulfillmentSettingsRequest(args [0]string, argsEsca
 //
 // Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
 // người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-// đổi giảm tay (dòng, đơn) cần thêm order.discount, thiếu → 403 forbidden.
+// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
+// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
+// 403 forbidden.
 //
 // PATCH /api/v1/orders/{id}
 func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -42367,7 +42369,7 @@ func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    UpdateOrderOperation,
-			OperationSummary: "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, thiếu → 403 forbidden",
+			OperationSummary: "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden",
 			OperationID:      "updateOrder",
 			Body:             request,
 			RawBody:          rawBody,

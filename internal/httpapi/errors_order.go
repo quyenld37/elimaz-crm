@@ -78,6 +78,7 @@ func splitKeyError(err error) (status int, code string, ok bool) {
 	return matchError(err, []errorMapping{
 		{order.ErrSourceOrderNotFound, http.StatusUnprocessableEntity, codeSourceOrderNotFound},
 		{order.ErrDiscountForbidden, http.StatusForbidden, codeForbidden},
+		{order.ErrPriceForbidden, http.StatusForbidden, codeForbidden},
 	})
 }
 

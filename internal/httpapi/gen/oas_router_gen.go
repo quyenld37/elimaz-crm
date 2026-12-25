@@ -26192,7 +26192,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return r, true
 								case "PATCH":
 									r.name = UpdateOrderOperation
-									r.summary = "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, thiếu → 403 forbidden"
+									r.summary = "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden"
 									r.operationID = "updateOrder"
 									r.operationGroup = ""
 									r.pathPattern = "/api/v1/orders/{id}"

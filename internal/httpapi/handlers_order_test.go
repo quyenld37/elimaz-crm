@@ -50,7 +50,7 @@ func newOrderAPIEnvWith(t *testing.T, lockTimeout time.Duration) *orderAPIEnv {
 		return nil
 	})
 	c := e.staff.User(t, tenant, orderClerk, "active")
-	e.staff.Grant(t, tenant, c, []string{"order.create", "order.read", "order.discount"}, "all", "")
+	e.staff.Grant(t, tenant, c, []string{"order.create", "order.read", "order.discount", "order.price"}, "all", "")
 	v := e.staff.User(t, tenant, orderViewer, "active")
 	e.staff.Grant(t, tenant, v, []string{"order.read", "order.return.read", "order.deleted.read"}, "all", "")
 	e.srv = testServer(t, e.staff, e.keys, lockTimeout)

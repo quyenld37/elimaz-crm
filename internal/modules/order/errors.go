@@ -107,6 +107,9 @@ var (
 	// ErrDiscountForbidden: người sửa không được đổi giảm tay (EditInput.KeepDiscounts) mà giảm tay sau sửa khác bản đang
 	// lưu.
 	ErrDiscountForbidden = errors.New("order: không được đổi giảm giá tay")
+	// ErrPriceForbidden: người lên, sửa đơn không được gõ giá bán (KeepPrices) mà đơn giá khác giá niêm yết (đơn mới,
+	// dòng mới) hay khác giá đang lưu (dòng đang có).
+	ErrPriceForbidden = errors.New("order: không được sửa giá bán")
 )
 
 // FallbackImportExistsError là chi tiết của ErrFallbackImportExists: bản nhập đã có của cùng tệp.

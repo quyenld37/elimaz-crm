@@ -60,7 +60,7 @@ func TestDefaultRoles_Content(t *testing.T) {
 			// M7 (Task 260).
 			"conversation.t2.read",
 			// PQ-1: khóa tách từ order.*, customer.*, report.sales.read.
-			"order.copy", "order.note", "order.discount", "order.deleted.read", "order.return.read", "customer.detail",
+			"order.copy", "order.note", "order.discount", "order.price", "order.deleted.read", "order.return.read", "customer.detail",
 			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
 			"report.channel.read", "report.best_sellers.read",
 		},

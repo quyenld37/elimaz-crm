@@ -94,6 +94,7 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"order.copy":               identity.ScopeNone,
 		"order.note":               identity.ScopeNone,
 		"order.discount":           identity.ScopeNone,
+		"order.price":              identity.ScopeNone,
 		"order.deleted.read":       identity.ScopeNone,
 		"order.return.read":        identity.ScopeNone,
 		"customer.detail":          identity.ScopeNone,

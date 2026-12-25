@@ -77,7 +77,7 @@ func defaultRoles() []RoleDef {
 			// M7 (Task 260): báo cáo T2 của Page được gán.
 			"conversation.t2.read",
 			// PQ-1: khóa tách từ order.*, customer.*, report.sales.read.
-			"order.copy", "order.note", "order.discount", "order.deleted.read", "order.return.read", "customer.detail",
+			"order.copy", "order.note", "order.discount", "order.price", "order.deleted.read", "order.return.read", "customer.detail",
 			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
 			"report.channel.read", "report.best_sellers.read",
 		}},
@@ -635,6 +635,7 @@ func splitPermissionLabels() map[Permission][3]string {
 		"order.copy":               {groupOrder, "Sao chép đơn", ""},
 		"order.note":               {groupOrder, "Thêm ghi chú đơn", ""},
 		"order.discount":           {groupOrder, "Tự sửa chiết khấu", ""},
+		"order.price":              {groupOrder, "Sửa giá sản phẩm khi lên, sửa đơn", ""},
 		"order.deleted.read":       {groupOrder, "Xem đơn đã xóa", ""},
 		"order.return.read":        {groupOrder, "Xem phiếu trả hàng", ""},
 		"customer.detail":          {groupCustomer, "Xem chi tiết khách hàng", ""},

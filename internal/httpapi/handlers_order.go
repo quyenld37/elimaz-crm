@@ -29,10 +29,12 @@ import (
 const permOrderCreate = identity.Permission("order.create")
 
 // permOrderCopy: sao chép đơn (createOrder có copiedFromOrderId). permOrderDiscount: tự nhập chiết khấu của dòng, của
-// đơn khi tạo, đổi chiết khấu khi sửa. Hai API này dùng chung cho nhiều dòng của bảng tích nên handler kiểm (PQ-1).
+// đơn khi tạo, đổi chiết khấu khi sửa. permOrderPrice: gõ giá bán khác giá niêm yết, khác giá đang lưu. Hai
+// API này dùng chung cho nhiều dòng của bảng tích nên handler kiểm (PQ-1).
 const (
 	permOrderCopy     = identity.Permission("order.copy")
 	permOrderDiscount = identity.Permission("order.discount")
+	permOrderPrice    = identity.Permission("order.price")
 )
 
 // permDiscountApprove: người có quyền này tạo đơn giảm tay vượt ngưỡng không phải chờ duyệt (Q3).
@@ -66,7 +68,7 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		return nil, err
 	}
 	copiedFrom := optUUID(req.CopiedFromOrderId)
-	if err := createOrderAllowed(u, in, copiedFrom); err != nil {
+	if err := createOrderAllowed(u, &in, copiedFrom); err != nil {
 		return nil, err
 	}
 	w := order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
@@ -115,8 +117,10 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 }
 
 // createOrderAllowed kiểm phần quyền của lần tạo đơn mà route không kiểm: sao chép đơn cần order.copy, giảm tay (dòng
-// hay đơn) khác 0 cần order.discount; mã giảm giá không phải giảm tay. Thiếu → errForbiddenTarget (403).
-func createOrderAllowed(u identity.AuthUser, in order.CreateInput, copiedFrom *uuid.UUID) error {
+// hay đơn) khác 0 cần order.discount; mã giảm giá không phải giảm tay. Thiếu → errForbiddenTarget (403). Không có
+// order.price thì đặt in.KeepPrices: giá niêm yết đọc trong transaction nên module order so giá (lệch →
+// order.ErrPriceForbidden, 403).
+func createOrderAllowed(u identity.AuthUser, in *order.CreateInput, copiedFrom *uuid.UUID) error {
 	if copiedFrom != nil && !identity.Can(u, permOrderCopy, nil) {
 		return fmt.Errorf("sao chép đơn: %w", errForbiddenTarget)
 	}
@@ -125,6 +129,7 @@ func createOrderAllowed(u identity.AuthUser, in order.CreateInput, copiedFrom *u
 	if discounted && !identity.Can(u, permOrderDiscount, nil) {
 		return fmt.Errorf("tạo đơn có giảm tay: %w", errForbiddenTarget)
 	}
+	in.KeepPrices = !identity.Can(u, permOrderPrice, nil)
 	return nil
 }
 
@@ -290,6 +295,7 @@ func isOrderRefusal(err error) bool {
 		order.ErrOutOfStock, order.ErrNotForSale, order.ErrMixedSellers, order.ErrTotalOverflow, order.ErrInvalidInput,
 		order.ErrDuplicateOrder, order.ErrVariantNotFound, order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds,
 		order.ErrAddressIncomplete, order.ErrTrafficSourceInactive, order.ErrSourceOrderNotFound,
+		order.ErrPriceForbidden,
 		customer.ErrInvalidInput, customer.ErrNotFound,
 		customer.ErrInvalidPhone, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
 		promotion.ErrCouponRejected,

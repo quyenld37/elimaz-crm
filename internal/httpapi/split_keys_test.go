@@ -135,8 +135,8 @@ func TestSplitKeys_Guard(t *testing.T) {
 
 const (
 	splitAll     = "du-quyen@elimaz.test"     // mọi quyền
-	splitLimited = "ban-hang-han@elimaz.test" // order.create, order.read, order.update; không copy, không chiết khấu
-	splitCopier  = "sao-chep@elimaz.test"     // thêm order.copy, không chiết khấu
+	splitLimited = "ban-hang-han@elimaz.test" // order.create, order.read, order.update; không copy, không chiết khấu, không sửa giá
+	splitCopier  = "sao-chep@elimaz.test"     // thêm order.copy, không chiết khấu, không sửa giá
 )
 
 // grantUser tạo nhân viên email có đúng perms toàn shop.
@@ -160,7 +160,7 @@ func newSplitEnv(t *testing.T) *orderAPIEnv {
 	return e
 }
 
-// Qua HTTP, mỗi dòng của bảng (kể cả bốn khóa kiểm trong handler): người có mọi quyền trừ khóa đó → 403 forbidden, người
+// Qua HTTP, mỗi dòng của bảng (kể cả năm khóa kiểm trong handler): người có mọi quyền trừ khóa đó → 403 forbidden, người
 // đủ quyền → không 403. listTrafficSources: tài khoản không có quyền nào vẫn đọc được.
 func TestSplitKeys_RouteTable(t *testing.T) {
 	t.Parallel()
@@ -179,6 +179,7 @@ func TestSplitKeys_RouteTable(t *testing.T) {
 		{"order.copy", http.MethodPost, "/api/v1/orders", withFields(m2Body("new", fullAddr, 0, m2Line(v, 1, 0)),
 			`"copiedFromOrderId":"`+uuid.NewString()+`"`)},
 		{"order.discount", http.MethodPost, "/api/v1/orders", withFields(m2Body("new", fullAddr, 0, m2Line(v, 1, 0)), `"orderDiscount":1000`)},
+		{"order.price", http.MethodPost, "/api/v1/orders", m2Body("new", fullAddr, 0, pricedLine(v, 1, 240000))},
 		{"report.source.read", http.MethodGet, funnel + "&sourceId=" + uuid.NewString(), ""},
 		{"report.channel.read", http.MethodGet, funnel + "&channel=facebook", ""},
 	}
@@ -216,14 +217,15 @@ func suffixed(key, s string) string {
 	return key + s
 }
 
-// Migration 0824: vai trò cũ có customer.write xóa được khách sau khi chạy; mỗi khóa cũ sinh đúng các khóa mới của bảng
+// Migration 0824, 0827: vai trò cũ có customer.write xóa được khách sau khi chạy; mỗi khóa cũ sinh đúng các khóa mới của bảng
 // cặp; order.confirm, order.cancel không sinh khóa nào (không tự cấp quyền hủy); chạy lại không đổi gì.
 func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 	t.Parallel()
 	e := newCustomerAPIEnv(t)
 	pairs := map[string][]string{
-		"order.create": {"order.copy", "order.discount"}, "order.update": {"order.discount", "order.note"},
-		"order.read": {"order.deleted.read", "order.return.read"}, "customer.read": {"customer.detail"},
+		"order.create": {"order.copy", "order.discount", "order.price"},
+		"order.update": {"order.discount", "order.note", "order.price"},
+		"order.read":   {"order.deleted.read", "order.return.read"}, "customer.read": {"customer.detail"},
 		"customer.write": {"customer.create", "customer.delete"},
 		"report.sales.read": {
 			"report.best_sellers.read", "report.channel.read", "report.order_status.read", "report.revenue.read",
@@ -243,8 +245,10 @@ func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 	expect(t, "trước migration", e.send(http.MethodPost, path, oldWriter, body), http.StatusForbidden, "forbidden")
 
 	for range 2 {
-		if _, err := e.staff.Owner.Pool.Exec(t.Context(), splitBackfillSQL(t)); err != nil {
-			t.Fatalf("chạy khối điền của 0824: %v", err)
+		for _, file := range []string{"0824_split_permissions_sales.sql", "0827_split_permission_order_price.sql"} {
+			if _, err := e.staff.Owner.Pool.Exec(t.Context(), splitBackfillSQL(t, file)); err != nil {
+				t.Fatalf("chạy khối điền của %s: %v", file, err)
+			}
 		}
 	}
 	for old, added := range pairs {
@@ -267,10 +271,10 @@ func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 	mustOK(t, "deleteCustomer sau migration", e.send(http.MethodPost, path, oldWriter, body), http.StatusOK)
 }
 
-// splitBackfillSQL: khối DO của migration 0824.
-func splitBackfillSQL(t *testing.T) string {
+// splitBackfillSQL: khối DO của tệp migration file.
+func splitBackfillSQL(t *testing.T, file string) string {
 	t.Helper()
-	raw, err := fs.ReadFile(migrations.FS, "0824_split_permissions_sales.sql")
+	raw, err := fs.ReadFile(migrations.FS, file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +282,7 @@ func splitBackfillSQL(t *testing.T) string {
 	_, rest, ok := strings.Cut(string(raw), begin)
 	block, _, closed := strings.Cut(rest, end)
 	if !ok || !closed {
-		t.Fatal("không thấy khối điền trong 0824")
+		t.Fatalf("không thấy khối điền trong %s", file)
 	}
 	return begin + block + end
 }
@@ -572,5 +576,143 @@ func TestCreateReturn_ExchangeDiscountNeedsKey(t *testing.T) {
 	got := mustOK(t, "có order.discount", exchange("x1", first, 20000), http.StatusCreated)
 	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND line_discount_total = 20000`, got["replacementOrderId"]); n != 1 {
 		t.Errorf("đơn thay thế thiếu giảm dòng: %v", got)
+	}
+}
+
+// pricedLine là dòng đơn qty × v có giá bán gõ tay price.
+func pricedLine(v uuid.UUID, qty int, price int64) string {
+	return fmt.Sprintf(`{"variantId":"%s","qty":%d,"unitPrice":%d}`, v, qty, price)
+}
+
+// listPrice đổi giá niêm yết của biến thể v.
+func (e *orderAPIEnv) listPrice(v uuid.UUID, price int64) {
+	e.t.Helper()
+	e.staff.ExecSQL(e.t, e.shop.Tenant, `UPDATE catalog.variants SET price = $2 WHERE id = $1`, v, price)
+}
+
+// Không cần database: tạo đơn và đơn thay thế của phiếu đổi dùng chung createOrderAllowed; thiếu order.price thì đặt
+// KeepPrices để module order so với giá niêm yết, có khóa thì không.
+func TestCreateOrderAllowed_KeepPrices(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		skip identity.Permission
+		want bool
+	}{{"order.price", true}, {"", false}} {
+		u := identity.AuthUser{}
+		for _, p := range allBut(c.skip) {
+			u.Grants = append(u.Grants, identity.Grant{Permission: identity.Permission(p), Scope: identity.Scope{Type: identity.ScopeAll}})
+		}
+		var in order.CreateInput
+		if err := createOrderAllowed(u, &in, nil); err != nil || in.KeepPrices != c.want {
+			t.Errorf("thiếu %q: KeepPrices = %v, lỗi %v; mong %v", c.skip, in.KeepPrices, err, c.want)
+		}
+	}
+}
+
+// Tạo đơn không có order.price: giá gõ khác giá niêm yết (thấp hơn, cao hơn, 0 đồng) → 403, không đơn mới; đúng giá niêm
+// yết → 201. Đơn sao chép mang giá đã sửa của đơn gốc, và giá niêm yết cũ sau khi đổi giá, cũng là lệch.
+func TestCreateOrder_PriceNeedsKey(t *testing.T) {
+	t.Parallel()
+	e := newSplitEnv(t)
+	v := e.variant(e.shop.Seller, 250000, 20)
+	body := func(price int64) string { return m2Body("confirmed", fullAddr, 0, pricedLine(v, 1, price)) }
+	src := e.mustCreate("goc", body(200000))
+	from := func(price int64) string {
+		return withFields(body(price), fmt.Sprintf(`"copiedFromOrderId":"%v"`, src["id"]))
+	}
+	for i, price := range []int64{240000, 260000, 0} {
+		expect(t, fmt.Sprintf("giá %d", price), e.createAs(splitLimited, fmt.Sprintf("p%d", i), body(price)), http.StatusForbidden, "forbidden")
+	}
+	expect(t, "sao chép giá đã sửa", e.createAs(splitCopier, "c1", from(200000)), http.StatusForbidden, "forbidden")
+	if n := e.count(`SELECT count(*) FROM ord.orders`); n != 1 {
+		t.Errorf("bị từ chối mà có %d đơn, mong 1", n)
+	}
+	mustOK(t, "đúng giá niêm yết", e.createAs(splitLimited, "p9", body(250000)), http.StatusCreated)
+	mustOK(t, "sao chép theo giá niêm yết", e.createAs(splitCopier, "c2", from(250000)), http.StatusCreated)
+	e.listPrice(v, 270000)
+	expect(t, "giá niêm yết vừa đổi", e.createAs(splitLimited, "p10", body(250000)), http.StatusForbidden, "forbidden")
+	e.grantUser("sua-gia@elimaz.test", "order.create", "order.read", "order.price")
+	got := mustOK(t, "có order.price", e.createAs("sua-gia@elimaz.test", "p11", body(240000)), http.StatusCreated)
+	if got["grandTotal"] != float64(240000) {
+		t.Errorf("đơn gõ giá: %v", got)
+	}
+}
+
+// Đơn có dòng đã sửa giá 200.000đ, giá niêm yết sau đó đổi: người không có order.price gửi lại đúng giá đang lưu, hay
+// không gửi giá, để đổi ghi chú, đổi số lượng, thêm dòng mới theo giá niêm yết → 200, giá dòng cũ giữ nguyên.
+func TestUpdateOrder_PriceUnchanged(t *testing.T) {
+	t.Parallel()
+	e := newSplitEnv(t)
+	v, v2 := e.variant(e.shop.Seller, 250000, 20), e.variant(e.shop.Seller, 180000, 20)
+	o := e.mustCreate("gia", m2Body("confirmed", fullAddr, 0, pricedLine(v, 2, 200000)))
+	e.listPrice(v, 270000)
+	version := o["version"]
+	for i, c := range []struct {
+		name, fields string
+		total        float64
+	}{
+		{"gửi lại giá đang lưu", `"carrierNote":"gọi trước","lines":[` + pricedLine(v, 2, 200000) + `]`, 400000},
+		{"đổi số lượng, không gửi giá", `"lines":[` + m2Line(v, 3, 0) + `]`, 600000},
+		{"dòng mới giá niêm yết", `"lines":[` + pricedLine(v, 3, 200000) + `,` + pricedLine(v2, 1, 180000) + `]`, 780000},
+	} {
+		got := mustOK(t, c.name, e.patchOrder(splitLimited, fmt.Sprintf("u%d", i), o["id"],
+			fmt.Sprintf(`{"version":%v,%s}`, version, c.fields)), http.StatusOK)
+		if got["grandTotal"] != c.total {
+			t.Errorf("%s: %v, mong %v", c.name, got["grandTotal"], c.total)
+		}
+		version = got["version"]
+	}
+}
+
+// Không có order.price: đổi giá dòng đang có (kể cả về giá niêm yết), dòng mới lệch giá niêm yết, đổi biến thể mà giữ giá
+// của dòng cũ → 403 forbidden, đơn không đổi; người có order.price gửi cùng thân → 200.
+func TestUpdateOrder_PriceChanged(t *testing.T) {
+	t.Parallel()
+	e := newSplitEnv(t)
+	v, v2 := e.variant(e.shop.Seller, 250000, 20), e.variant(e.shop.Seller, 180000, 20)
+	o := e.mustCreate("gia", m2Body("confirmed", fullAddr, 0, pricedLine(v, 2, 200000)))
+	body := func(lines ...string) string {
+		return fmt.Sprintf(`{"version":%v,"lines":[%s]}`, o["version"], strings.Join(lines, ","))
+	}
+	for i, c := range []struct{ name, body string }{
+		{"đổi giá", body(pricedLine(v, 2, 190000))},
+		{"về giá niêm yết", body(pricedLine(v, 2, 250000))},
+		{"dòng mới lệch giá", body(m2Line(v, 2, 0), pricedLine(v2, 1, 170000))},
+		{"đổi biến thể giữ giá cũ", body(pricedLine(v2, 2, 200000))},
+	} {
+		expect(t, c.name, e.patchOrder(splitLimited, fmt.Sprintf("x%d", i), o["id"], c.body), http.StatusForbidden, "forbidden")
+	}
+	if n := e.count(`SELECT count(*) FROM ord.orders o JOIN ord.order_items i ON i.order_id = o.id
+		WHERE o.id = $1 AND o.version = $2 AND i.variant_id = $3 AND i.unit_price = 200000`, o["id"], o["version"], v); n != 1 {
+		t.Error("đơn đổi sau các lần bị từ chối")
+	}
+	e.grantUser("sua-gia@elimaz.test", "order.read", "order.update", "order.price")
+	got := mustOK(t, "có order.price", e.patchOrder("sua-gia@elimaz.test", "ok", o["id"], body(pricedLine(v, 2, 190000))), http.StatusOK)
+	if got["grandTotal"] != float64(380000) {
+		t.Errorf("sau sửa giá: %v", got)
+	}
+}
+
+// Đơn thay thế của phiếu đổi: hợp đồng chưa có ô giá, gửi unitPrice → 400, không phiếu; người không có order.price đổi
+// hàng theo giá niêm yết → 201. Khóa của đơn thay thế kiểm chung createOrderAllowed (TestCreateOrderAllowed_KeepPrices),
+// module từ chối giá lệch ở TestCreateReturn_ExchangeKeepPrices.
+func TestCreateReturn_ExchangePriceNeedsKey(t *testing.T) {
+	t.Parallel()
+	e := newReturnAPIEnv(t)
+	const changer = "doi-hang@elimaz.test"
+	e.grantUser(changer, "order.read", "order.create", "order.return")
+	v, l := e.variant(e.shop.Seller, 250000, 5), e.variant(e.shop.Seller, 250000, 5)
+	o := e.deliveredAPIOrder("d1", v)
+	exchange := func(key, item string) *httptest.ResponseRecorder {
+		return e.returnPost(changer, key, fmt.Sprintf("/api/v1/orders/%s/returns", o["id"]), fmt.Sprintf(
+			`{"kind":"exchange","lines":[{"orderItemId":"%s","qty":1}],"replacement":{"items":[%s]}}`, firstItem(o), item))
+	}
+	expect(t, "đổi có gõ giá", exchange("x1", pricedLine(l, 1, 200000)), http.StatusBadRequest, "")
+	if n := e.count(`SELECT count(*) FROM ord.returns`); n != 0 {
+		t.Errorf("bị từ chối mà có %d phiếu", n)
+	}
+	got := mustOK(t, "đổi theo giá niêm yết", exchange("x2", m2Line(l, 1, 0)), http.StatusCreated)
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND subtotal = 250000`, got["replacementOrderId"]); n != 1 {
+		t.Errorf("đơn thay thế không theo giá niêm yết: %v", got)
 	}
 }

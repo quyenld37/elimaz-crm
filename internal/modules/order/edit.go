@@ -63,6 +63,8 @@ type EditLine struct {
 // sửa. Lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên (dòng không có trong danh sách bị bỏ). CouponCode ""
 // là bỏ mã. CareBy, TrafficSourceID chỉ đặt được (hợp đồng không có cách bỏ). KeepDiscounts: người sửa không được đổi
 // giảm tay — giảm đơn, giảm dòng phải như đang lưu, dòng mới không giảm (sai → ErrDiscountForbidden).
+// KeepPrices: người sửa không được gõ giá bán — dòng đang có giữ giá đang lưu (kể cả khi giá niêm yết đã đổi), dòng mới
+// theo giá hiện hành (sai → ErrPriceForbidden).
 type EditInput struct {
 	Version         int64
 	Lines           *[]EditLine
@@ -74,6 +76,7 @@ type EditInput struct {
 	CareBy          *uuid.UUID
 	TrafficSourceID *uuid.UUID
 	KeepDiscounts   bool
+	KeepPrices      bool
 }
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
@@ -428,6 +431,9 @@ func (e *editRun) run(ctx context.Context) error {
 		return err
 	}
 	e.recordPriceChanges()
+	if e.p.req.in.KeepPrices && len(e.priceChanges) > 0 {
+		return ErrPriceForbidden
+	}
 	in := e.pricingInput()
 	t, err := pricing.Compute(in)
 	if err != nil {

@@ -118,6 +118,9 @@ type CreateInput struct {
 	// AllowInactiveSource (Task 268): nhận nguồn đơn đã tắt. Chỉ việc nhập bảng tính dự phòng đặt (nguồn hệ thống
 	// "fallback" bị nhân viên tắt không làm hỏng cả lô, D4-1); mọi đường khác để false.
 	AllowInactiveSource bool
+	// KeepPrices: người lên đơn không được gõ giá bán — đơn giá mọi dòng phải đúng giá hiện hành của biến thể (sai →
+	// ErrPriceForbidden).
+	KeepPrices bool
 }
 
 // Warning là cảnh báo kèm đơn vừa tạo (đơn vẫn tạo): Code (WarningPhoneBelongsToOtherCustomer, possible_duplicate) và
@@ -507,6 +510,9 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 	lines, err := saleLines(ctx, tx, p.seller, p.lines, who)
 	if err != nil {
 		return drafted{}, err
+	}
+	if p.in.KeepPrices && len(priceChanges(lines)) > 0 {
+		return drafted{}, ErrPriceForbidden
 	}
 	in := pricing.Input{OrderDiscount: p.in.OrderDiscount, ShippingFee: p.in.ShippingFee}
 	for i, l := range lines {

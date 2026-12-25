@@ -58,6 +58,9 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   gửi hãng; vai trò chỉ có `customer.read` (Kho, Kế toán) không còn xem danh sách khách đã xóa (cần
   `customer.delete`). Câu "không ai mất việc đang làm được" ở đầu tệp `0824` chưa đủ, theo đoạn này. Mọi route để nhân
   viên hủy đơn kiểm hãng bằng `carrierCancelAllowed` (`internal/httpapi/handlers_order_cancel.go`).
+- **Khóa `order.price`** (PQ-1, migration `0827`): trước đó ai lên, sửa được đơn cũng gõ được giá bán, nên vai trò đang có
+  `order.create` hay `order.update` nhận khóa này. Đơn sao chép mang giá đã sửa của đơn gốc, mà người sao chép không có
+  khóa, thì bị từ chối 403 khi giá đó khác giá niêm yết hiện tại.
 - **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
   `affiliate_manager` Quản lý CTV. Vai trò
   chủ shop đã sửa (`customized`) không được thêm quyền tự động, trừ `owner` luôn đủ mọi quyền. Mỗi lần `migrate` xong,
@@ -118,13 +121,14 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `customer.merge` | none | M2 | owner, manager | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | none | M2 | owner, manager | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner, manager | Tạo, sửa nhãn khách và quy tắc nhãn |
-| `order.update` | none | M2 | owner, manager, sale | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount` |
+| `order.update` | none | M2 | owner, manager, sale | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
 | `order.confirm` | none | M2 | owner, manager, sale | Xác nhận đơn, chốt đơn nháp |
 | `order.cancel` | none | M2 | owner, manager, sale | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
 | `order.delete` | none | Đơn hàng PR 3 | owner | Xóa đơn chưa gửi hãng hoặc đơn hủy không còn vận đơn (không khôi phục); xem Lịch sử sửa xóa cần `order.deleted.read` |
 | `order.copy` | none | Phân quyền PQ-1 | owner, manager, sale | Sao chép đơn: `createOrder` có `copiedFromOrderId`, cùng `order.create` (kiểm trong handler) |
 | `order.note` | none | Phân quyền PQ-1 | owner, manager, sale | Thêm ghi chú đơn |
 | `order.discount` | none | Phân quyền PQ-1 | owner, manager, sale | Tự sửa chiết khấu: giảm tay cho đơn, cho dòng khi tạo, sửa đơn, tạo đơn thay thế của phiếu đổi (kiểm trong handler). Thiếu quyền vẫn sửa được phần khác của đơn đang có giảm tay; mã giảm giá không tính là giảm tay |
+| `order.price` | none | Phân quyền PQ-1 | owner, manager, sale | Sửa giá sản phẩm khi lên, sửa đơn: `unitPrice` khác giá niêm yết (đơn mới, dòng mới, đơn sao chép) hay khác giá đang lưu (dòng đang có), kiểm trong handler và module `order`. Thiếu quyền vẫn sửa được phần khác của đơn đang có giá gõ tay, kể cả khi giá niêm yết đã đổi. Đơn thay thế của phiếu đổi dùng chung chỗ kiểm; hợp đồng chưa có ô giá cho đơn này |
 | `order.deleted.read` | none | Phân quyền PQ-1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem danh sách đơn đã xóa (Lịch sử sửa xóa) |
 | `order.return.read` | none | Phân quyền PQ-1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem danh sách, chi tiết phiếu trả hàng, đổi hàng |
 | `order.discount.approve` | none | M2 | owner, manager | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
@@ -186,7 +190,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `fulfillment.unmatched.read` | none | M7 | owner, manager, accountant | Xem sự kiện hãng của vận đơn ngoài hệ thống (mã vận đơn, hãng, số lần; không dữ liệu khách; Task 260, 265) |
 | `conversation.t2.read` | theo đích: page | M7 | owner, manager, sale | Xem báo cáo đối chiếu tin khi chạy chỉ xem (T2) của Page được giao (Task 260, 266) |
 | `channel.golive` | theo đích: page | M7 | owner, manager | Mở gửi Page cùng lúc bật tự động, trả Page về chỉ xem (Task 260, 267) |
-| `order.fallback.import` | none | M7 | owner, manager | Tải mẫu bảng tính đơn dự phòng, nhập lại đơn ghi tay khi CRM gặp sự cố (Task 260, 268). Ngoại lệ của `order.discount`: đơn nhập từ bảng tính nhận giảm dòng mà không cần khóa đó (PQ-1) |
+| `order.fallback.import` | none | M7 | owner, manager | Tải mẫu bảng tính đơn dự phòng, nhập lại đơn ghi tay khi CRM gặp sự cố (Task 260, 268). Ngoại lệ của `order.discount`: đơn nhập từ bảng tính nhận giảm dòng mà không cần khóa đó (PQ-1); giá bán vẫn theo giá niêm yết |
 | `reporting.launch.read` | none | M7 | owner, manager, accountant | Xem báo cáo sẵn sàng dữ liệu, lượt chạy đêm mở, theo dõi 14 ngày sau mở bán (Task 260, 269–271) |
 | `reporting.launch.run` | toàn shop | M7 | owner, manager | Bắt đầu, kết thúc các bước của đêm mở, đánh giá mốc đi/dừng (Task 260, 270) |
 | `reporting.launch.decide` | toàn shop | M7 | owner | Tạo lượt chạy đêm mở, quyết đi/dừng, mở bán, đóng theo dõi; chỉ người quyết của lượt chạy (Q25; Task 260, 270, 271) |
