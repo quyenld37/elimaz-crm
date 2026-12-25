@@ -9,12 +9,12 @@ import (
 	"elimaz.com.vn/crm/migrations"
 )
 
-// Migration 0820 (CD-3): vai trò đang có fulfillment.settings.manage (kể cả tự định nghĩa) nhận hai khóa mẫu in; vai trò
+// Migration 0823 (CD-3): vai trò đang có fulfillment.settings.manage (kể cả tự định nghĩa) nhận hai khóa mẫu in; vai trò
 // chỉ in phiếu thì không; chạy lại không đổi.
-func TestMigration0820_GrantsPrintTemplates(t *testing.T) {
+func TestMigration0823_GrantsPrintTemplates(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
-	body, err := migrations.FS.ReadFile("0820_identity_print_template_permissions.sql")
+	body, err := migrations.FS.ReadFile("0823_identity_print_template_permissions.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
