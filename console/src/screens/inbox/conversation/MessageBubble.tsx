@@ -399,9 +399,9 @@ function Attachments({ m, pancake }: { m: ChatMessage; pancake: string }) {
             setBig(null);
           }}
         >
-          <DialogContent aria-describedby={undefined} className="w-fit p-2 sm:max-w-[calc(100%-2rem)]">
+          <DialogContent aria-describedby={undefined} className="w-max p-2 sm:max-w-[calc(100%-2rem)]">
             <DialogTitle className="sr-only">Ảnh khách gửi</DialogTitle>
-            <img src={big} alt="" className="max-h-[85dvh] max-w-full rounded-lg object-contain" />
+            <img src={big} alt="" className="max-h-[85dvh] max-w-[calc(100vw-3rem)] rounded-lg object-contain" />
           </DialogContent>
         </Dialog>
       )}

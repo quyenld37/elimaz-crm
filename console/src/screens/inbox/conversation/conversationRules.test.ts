@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage, MessagePage } from "../../../api";
-import { mergeLatest, placeMessages, prependOlder } from "./conversationRules";
+import { mergeLatest, placeMessages, prependOlder, statusView } from "./conversationRules";
 
 const m = (n: number, over: Partial<ChatMessage> = {}): ChatMessage => ({
   id: `m${String(n).padStart(3, "0")}`,
@@ -57,4 +57,17 @@ it("placeMessages: hai nhân viên trả lời liền nhau là hai nhóm; ghi ch
     [null, false, true],
     [null, false, true],
   ]);
+});
+
+it("kênh từ chối ảnh: báo thử ảnh khác, không cho gửi lại; tin chữ giữ câu cũ", () => {
+  const no = { direction: "out", origin: "staff", sendStatus: "failed", failReason: "rejected" } as const;
+  const image = { type: "image", status: "link", url: "x" } as const;
+  expect(statusView(m(1, { ...no, attachments: [image] }))).toMatchObject({
+    text: "Facebook không nhận ảnh này, thử ảnh khác",
+    resend: false,
+  });
+  expect(statusView(m(1, { ...no, attachments: [{ ...image, type: "video" }] }))).toMatchObject({
+    text: "Facebook không nhận video này, thử video khác",
+  });
+  expect(statusView(m(1, no))).toMatchObject({ text: "Facebook từ chối tin này" });
 });

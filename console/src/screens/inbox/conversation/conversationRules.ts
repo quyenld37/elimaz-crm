@@ -50,6 +50,14 @@ export function failText(code: string | undefined): string {
   return (code === undefined ? undefined : FAIL_TEXT[code]) ?? "Chưa gửi được tin";
 }
 
+/** Kênh từ chối tin ảnh, video: gửi lại đúng tệp đó cũng hỏng. */
+function rejectedFile(m: ChatMessage): string | null {
+  const type = m.attachments[0]?.type;
+  if (m.failReason !== "rejected" || (type !== "image" && type !== "video")) return null;
+  const name = type === "image" ? "ảnh" : "video";
+  return `Facebook không nhận ${name} này, thử ${name} khác`;
+}
+
 /** Lý do lỗi tạm: khách chắc chắn chưa nhận nên gửi lại an toàn. */
 const TEMPORARY = new Set(["rate_limited", "not_sent"]);
 
@@ -98,7 +106,7 @@ export function statusView(m: ChatMessage): StatusView | null {
       return {
         kind: "fix",
         title: "Lỗi:",
-        text: failText(m.failReason),
+        text: rejectedFile(m) ?? failText(m.failReason),
         resend: temp,
         discard: true,
         confirm: false,
