@@ -21,12 +21,7 @@ func overviewSQL(s DataScope, p OverviewParams, b *sqlBuilder) (string, error) {
 	}
 	conds := "o.seller_id = " + b.Arg(s.SellerID) + ` AND o.order_type = 'ship' AND o.deleted_at IS NULL
 	AND o.created_at >= ` + b.Arg(PreviousPeriod(p.Period).Start) + " AND o.created_at < " + b.Arg(p.Period.End)
-	if !s.AllPages {
-		conds += "\n\tAND o.channel_account_id = ANY(" + b.Arg(append([]uuid.UUID{}, s.PageIDs...)) + "::uuid[])" // nil → mảng rỗng, không NULL
-	}
-	if len(p.WarehouseIDs) > 0 {
-		conds += "\n\tAND o.warehouse_id = ANY(" + b.Arg(p.WarehouseIDs) + "::uuid[])"
-	}
+	conds += pageWarehouseConds(s, p.WarehouseIDs, b)
 	return `SELECT to_char((o.created_at AT TIME ZONE 'UTC') + interval '7 hours', 'YYYY-MM-DD'),
 	coalesce(o.channel, ` + b.Arg(UnknownKey) + `::text), coalesce(sum(o.subtotal - o.discount_total), 0)::bigint,
 	count(*)::bigint, coalesce(sum(i.items), 0)::bigint
@@ -36,6 +31,19 @@ CROSS JOIN LATERAL (SELECT sum(oi.quantity) AS items FROM ord.order_items_v oi
 WHERE ` + conds + `
 GROUP BY 1, 2
 ORDER BY 1, 2`, nil
+}
+
+// pageWarehouseConds là điều kiện (bí danh o, mở đầu bằng AND) phạm vi Page của s và các kho đã lọc (rỗng: mọi kho); người
+// không có Page nào không thấy đơn nào.
+func pageWarehouseConds(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
+	conds := ""
+	if !s.AllPages {
+		conds += "\n\tAND o.channel_account_id = ANY(" + b.Arg(append([]uuid.UUID{}, s.PageIDs...)) + "::uuid[])" // nil → mảng rỗng, không NULL
+	}
+	if len(warehouses) > 0 {
+		conds += "\n\tAND o.warehouse_id = ANY(" + b.Arg(warehouses) + "::uuid[])"
+	}
+	return conds
 }
 
 // overviewRows chạy câu của Tổng quan.

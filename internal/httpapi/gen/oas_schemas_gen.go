@@ -22986,6 +22986,8 @@ func (*ErrorStatusCode) getOpeningStocktakeRes()            {}
 func (*ErrorStatusCode) getOrderRequestRes()                {}
 func (*ErrorStatusCode) getOrderRes()                       {}
 func (*ErrorStatusCode) getOrderSettingsRes()               {}
+func (*ErrorStatusCode) getOrderSourceFunnelRes()           {}
+func (*ErrorStatusCode) getOrderStatusMatrixRes()           {}
 func (*ErrorStatusCode) getOrderTimelineRes()               {}
 func (*ErrorStatusCode) getOriginalImageURLRes()            {}
 func (*ErrorStatusCode) getPageSettingsRes()                {}
@@ -26020,6 +26022,68 @@ func (s *GetFallbackTemplateOKHeaders) SetResponse(val GetFallbackTemplateOK) {
 }
 
 func (*GetFallbackTemplateOKHeaders) getFallbackTemplateRes() {}
+
+type GetOrderStatusMatrixRowBy string
+
+const (
+	GetOrderStatusMatrixRowByDay       GetOrderStatusMatrixRowBy = "day"
+	GetOrderStatusMatrixRowByMonth     GetOrderStatusMatrixRowBy = "month"
+	GetOrderStatusMatrixRowByWarehouse GetOrderStatusMatrixRowBy = "warehouse"
+	GetOrderStatusMatrixRowByStaff     GetOrderStatusMatrixRowBy = "staff"
+	GetOrderStatusMatrixRowByChannel   GetOrderStatusMatrixRowBy = "channel"
+)
+
+// AllValues returns all GetOrderStatusMatrixRowBy values.
+func (GetOrderStatusMatrixRowBy) AllValues() []GetOrderStatusMatrixRowBy {
+	return []GetOrderStatusMatrixRowBy{
+		GetOrderStatusMatrixRowByDay,
+		GetOrderStatusMatrixRowByMonth,
+		GetOrderStatusMatrixRowByWarehouse,
+		GetOrderStatusMatrixRowByStaff,
+		GetOrderStatusMatrixRowByChannel,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetOrderStatusMatrixRowBy) MarshalText() ([]byte, error) {
+	switch s {
+	case GetOrderStatusMatrixRowByDay:
+		return []byte(s), nil
+	case GetOrderStatusMatrixRowByMonth:
+		return []byte(s), nil
+	case GetOrderStatusMatrixRowByWarehouse:
+		return []byte(s), nil
+	case GetOrderStatusMatrixRowByStaff:
+		return []byte(s), nil
+	case GetOrderStatusMatrixRowByChannel:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetOrderStatusMatrixRowBy) UnmarshalText(data []byte) error {
+	switch GetOrderStatusMatrixRowBy(data) {
+	case GetOrderStatusMatrixRowByDay:
+		*s = GetOrderStatusMatrixRowByDay
+		return nil
+	case GetOrderStatusMatrixRowByMonth:
+		*s = GetOrderStatusMatrixRowByMonth
+		return nil
+	case GetOrderStatusMatrixRowByWarehouse:
+		*s = GetOrderStatusMatrixRowByWarehouse
+		return nil
+	case GetOrderStatusMatrixRowByStaff:
+		*s = GetOrderStatusMatrixRowByStaff
+		return nil
+	case GetOrderStatusMatrixRowByChannel:
+		*s = GetOrderStatusMatrixRowByChannel
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type GetSalesBestSellersBasis string
 
@@ -38749,6 +38813,52 @@ func (o OptOrderCustomer) Or(d OrderCustomer) OrderCustomer {
 	return d
 }
 
+// NewOptOrderDateBasis returns new OptOrderDateBasis with value set to v.
+func NewOptOrderDateBasis(v OrderDateBasis) OptOrderDateBasis {
+	return OptOrderDateBasis{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderDateBasis is optional OrderDateBasis.
+type OptOrderDateBasis struct {
+	Value OrderDateBasis
+	Set   bool
+}
+
+// IsSet returns true if OptOrderDateBasis was set.
+func (o OptOrderDateBasis) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderDateBasis) Reset() {
+	var v OrderDateBasis
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderDateBasis) SetTo(v OrderDateBasis) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderDateBasis) Get() (v OrderDateBasis, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderDateBasis) Or(d OrderDateBasis) OrderDateBasis {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderDuplicateResolution returns new OptOrderDuplicateResolution with value set to v.
 func NewOptOrderDuplicateResolution(v OrderDuplicateResolution) OptOrderDuplicateResolution {
 	return OptOrderDuplicateResolution{
@@ -43168,6 +43278,59 @@ func (s *OrderCustomer) SetStats(val OptCustomerStats) {
 	s.Stats = val
 }
 
+// Created ngày tạo đơn, handed_over ngày gửi hãng: lúc CRM tạo vận đơn hiện hành,
+// kể cả khi hãng chưa nhận (đang gửi hãng); gửi lại không đổi ngày; đơn không
+// còn vận đơn hiện hành (như đã hủy) không có ngày này. delivered lần giao xong
+// cuối cùng.
+// Ref: #/components/schemas/OrderDateBasis
+type OrderDateBasis string
+
+const (
+	OrderDateBasisCreated    OrderDateBasis = "created"
+	OrderDateBasisHandedOver OrderDateBasis = "handed_over"
+	OrderDateBasisDelivered  OrderDateBasis = "delivered"
+)
+
+// AllValues returns all OrderDateBasis values.
+func (OrderDateBasis) AllValues() []OrderDateBasis {
+	return []OrderDateBasis{
+		OrderDateBasisCreated,
+		OrderDateBasisHandedOver,
+		OrderDateBasisDelivered,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderDateBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderDateBasisCreated:
+		return []byte(s), nil
+	case OrderDateBasisHandedOver:
+		return []byte(s), nil
+	case OrderDateBasisDelivered:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderDateBasis) UnmarshalText(data []byte) error {
+	switch OrderDateBasis(data) {
+	case OrderDateBasisCreated:
+		*s = OrderDateBasisCreated
+		return nil
+	case OrderDateBasisHandedOver:
+		*s = OrderDateBasisHandedOver
+		return nil
+	case OrderDateBasisDelivered:
+		*s = OrderDateBasisDelivered
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/OrderDuplicate
 type OrderDuplicate struct {
 	Order      OrderListItem               `json:"order"`
@@ -44481,6 +44644,159 @@ func (s *OrderPaymentStatus) UnmarshalText(data []byte) error {
 		return nil
 	case OrderPaymentStatusRefunded:
 		*s = OrderPaymentStatusRefunded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm
+// nháp, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed Đã xác nhận,
+// out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang đóng gói, packed
+// Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công,
+// failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier
+// HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn.
+// Ref: #/components/schemas/OrderReportColumn
+type OrderReportColumn string
+
+const (
+	OrderReportColumnNew            OrderReportColumn = "new"
+	OrderReportColumnAwaiting       OrderReportColumn = "awaiting"
+	OrderReportColumnConfirmed      OrderReportColumn = "confirmed"
+	OrderReportColumnOutOfStock     OrderReportColumn = "out_of_stock"
+	OrderReportColumnTransfer       OrderReportColumn = "transfer"
+	OrderReportColumnPacking        OrderReportColumn = "packing"
+	OrderReportColumnPacked         OrderReportColumn = "packed"
+	OrderReportColumnAwaitingPickup OrderReportColumn = "awaiting_pickup"
+	OrderReportColumnShipping       OrderReportColumn = "shipping"
+	OrderReportColumnDelivered      OrderReportColumn = "delivered"
+	OrderReportColumnFailed         OrderReportColumn = "failed"
+	OrderReportColumnCancelCustomer OrderReportColumn = "cancel_customer"
+	OrderReportColumnCancelSystem   OrderReportColumn = "cancel_system"
+	OrderReportColumnCancelCarrier  OrderReportColumn = "cancel_carrier"
+	OrderReportColumnReturning      OrderReportColumn = "returning"
+	OrderReportColumnReturnConfirm  OrderReportColumn = "return_confirm"
+	OrderReportColumnReturned       OrderReportColumn = "returned"
+)
+
+// AllValues returns all OrderReportColumn values.
+func (OrderReportColumn) AllValues() []OrderReportColumn {
+	return []OrderReportColumn{
+		OrderReportColumnNew,
+		OrderReportColumnAwaiting,
+		OrderReportColumnConfirmed,
+		OrderReportColumnOutOfStock,
+		OrderReportColumnTransfer,
+		OrderReportColumnPacking,
+		OrderReportColumnPacked,
+		OrderReportColumnAwaitingPickup,
+		OrderReportColumnShipping,
+		OrderReportColumnDelivered,
+		OrderReportColumnFailed,
+		OrderReportColumnCancelCustomer,
+		OrderReportColumnCancelSystem,
+		OrderReportColumnCancelCarrier,
+		OrderReportColumnReturning,
+		OrderReportColumnReturnConfirm,
+		OrderReportColumnReturned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderReportColumn) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderReportColumnNew:
+		return []byte(s), nil
+	case OrderReportColumnAwaiting:
+		return []byte(s), nil
+	case OrderReportColumnConfirmed:
+		return []byte(s), nil
+	case OrderReportColumnOutOfStock:
+		return []byte(s), nil
+	case OrderReportColumnTransfer:
+		return []byte(s), nil
+	case OrderReportColumnPacking:
+		return []byte(s), nil
+	case OrderReportColumnPacked:
+		return []byte(s), nil
+	case OrderReportColumnAwaitingPickup:
+		return []byte(s), nil
+	case OrderReportColumnShipping:
+		return []byte(s), nil
+	case OrderReportColumnDelivered:
+		return []byte(s), nil
+	case OrderReportColumnFailed:
+		return []byte(s), nil
+	case OrderReportColumnCancelCustomer:
+		return []byte(s), nil
+	case OrderReportColumnCancelSystem:
+		return []byte(s), nil
+	case OrderReportColumnCancelCarrier:
+		return []byte(s), nil
+	case OrderReportColumnReturning:
+		return []byte(s), nil
+	case OrderReportColumnReturnConfirm:
+		return []byte(s), nil
+	case OrderReportColumnReturned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderReportColumn) UnmarshalText(data []byte) error {
+	switch OrderReportColumn(data) {
+	case OrderReportColumnNew:
+		*s = OrderReportColumnNew
+		return nil
+	case OrderReportColumnAwaiting:
+		*s = OrderReportColumnAwaiting
+		return nil
+	case OrderReportColumnConfirmed:
+		*s = OrderReportColumnConfirmed
+		return nil
+	case OrderReportColumnOutOfStock:
+		*s = OrderReportColumnOutOfStock
+		return nil
+	case OrderReportColumnTransfer:
+		*s = OrderReportColumnTransfer
+		return nil
+	case OrderReportColumnPacking:
+		*s = OrderReportColumnPacking
+		return nil
+	case OrderReportColumnPacked:
+		*s = OrderReportColumnPacked
+		return nil
+	case OrderReportColumnAwaitingPickup:
+		*s = OrderReportColumnAwaitingPickup
+		return nil
+	case OrderReportColumnShipping:
+		*s = OrderReportColumnShipping
+		return nil
+	case OrderReportColumnDelivered:
+		*s = OrderReportColumnDelivered
+		return nil
+	case OrderReportColumnFailed:
+		*s = OrderReportColumnFailed
+		return nil
+	case OrderReportColumnCancelCustomer:
+		*s = OrderReportColumnCancelCustomer
+		return nil
+	case OrderReportColumnCancelSystem:
+		*s = OrderReportColumnCancelSystem
+		return nil
+	case OrderReportColumnCancelCarrier:
+		*s = OrderReportColumnCancelCarrier
+		return nil
+	case OrderReportColumnReturning:
+		*s = OrderReportColumnReturning
+		return nil
+	case OrderReportColumnReturnConfirm:
+		*s = OrderReportColumnReturnConfirm
+		return nil
+	case OrderReportColumnReturned:
+		*s = OrderReportColumnReturned
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -45985,6 +46301,143 @@ func (s *OrderShipmentSummary) SetNeedsReview(val OptBool) {
 	s.NeedsReview = val
 }
 
+// Ref: #/components/schemas/OrderSourceFunnel
+type OrderSourceFunnel struct {
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+	// Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng
+	// cuối.
+	Rows  []OrderSourceFunnelRow `json:"rows"`
+	Total OrderSourceFunnelRow   `json:"total"`
+}
+
+// GetFrom returns the value of From.
+func (s *OrderSourceFunnel) GetFrom() time.Time {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *OrderSourceFunnel) GetTo() time.Time {
+	return s.To
+}
+
+// GetRows returns the value of Rows.
+func (s *OrderSourceFunnel) GetRows() []OrderSourceFunnelRow {
+	return s.Rows
+}
+
+// GetTotal returns the value of Total.
+func (s *OrderSourceFunnel) GetTotal() OrderSourceFunnelRow {
+	return s.Total
+}
+
+// SetFrom sets the value of From.
+func (s *OrderSourceFunnel) SetFrom(val time.Time) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *OrderSourceFunnel) SetTo(val time.Time) {
+	s.To = val
+}
+
+// SetRows sets the value of Rows.
+func (s *OrderSourceFunnel) SetRows(val []OrderSourceFunnelRow) {
+	s.Rows = val
+}
+
+// SetTotal sets the value of Total.
+func (s *OrderSourceFunnel) SetTotal(val OrderSourceFunnelRow) {
+	s.Total = val
+}
+
+func (*OrderSourceFunnel) getOrderSourceFunnelRes() {}
+
+// Created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created
+// − lost; delivered: cột Thành công.
+// Ref: #/components/schemas/OrderSourceFunnelRow
+type OrderSourceFunnelRow struct {
+	// Facebook, web, manual, unknown; rỗng ở dòng Tổng.
+	Channel string `json:"channel"`
+	// Mã nguồn đơn, hay none (không rõ nguồn); không có ở dòng cả kênh và dòng Tổng.
+	SourceId  OptString       `json:"sourceId"`
+	Label     string          `json:"label"`
+	Created   OrderStatusCell `json:"created"`
+	Lost      OrderStatusCell `json:"lost"`
+	Net       OrderStatusCell `json:"net"`
+	Delivered OrderStatusCell `json:"delivered"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *OrderSourceFunnelRow) GetChannel() string {
+	return s.Channel
+}
+
+// GetSourceId returns the value of SourceId.
+func (s *OrderSourceFunnelRow) GetSourceId() OptString {
+	return s.SourceId
+}
+
+// GetLabel returns the value of Label.
+func (s *OrderSourceFunnelRow) GetLabel() string {
+	return s.Label
+}
+
+// GetCreated returns the value of Created.
+func (s *OrderSourceFunnelRow) GetCreated() OrderStatusCell {
+	return s.Created
+}
+
+// GetLost returns the value of Lost.
+func (s *OrderSourceFunnelRow) GetLost() OrderStatusCell {
+	return s.Lost
+}
+
+// GetNet returns the value of Net.
+func (s *OrderSourceFunnelRow) GetNet() OrderStatusCell {
+	return s.Net
+}
+
+// GetDelivered returns the value of Delivered.
+func (s *OrderSourceFunnelRow) GetDelivered() OrderStatusCell {
+	return s.Delivered
+}
+
+// SetChannel sets the value of Channel.
+func (s *OrderSourceFunnelRow) SetChannel(val string) {
+	s.Channel = val
+}
+
+// SetSourceId sets the value of SourceId.
+func (s *OrderSourceFunnelRow) SetSourceId(val OptString) {
+	s.SourceId = val
+}
+
+// SetLabel sets the value of Label.
+func (s *OrderSourceFunnelRow) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetCreated sets the value of Created.
+func (s *OrderSourceFunnelRow) SetCreated(val OrderStatusCell) {
+	s.Created = val
+}
+
+// SetLost sets the value of Lost.
+func (s *OrderSourceFunnelRow) SetLost(val OrderStatusCell) {
+	s.Lost = val
+}
+
+// SetNet sets the value of Net.
+func (s *OrderSourceFunnelRow) SetNet(val OrderStatusCell) {
+	s.Net = val
+}
+
+// SetDelivered sets the value of Delivered.
+func (s *OrderSourceFunnelRow) SetDelivered(val OrderStatusCell) {
+	s.Delivered = val
+}
+
 // Ref: #/components/schemas/OrderStatus
 type OrderStatus string
 
@@ -46062,6 +46515,225 @@ func (s *OrderStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Orders: số đơn; amount: tiền hàng sau mọi giảm giá, không gồm phí ship.
+// Ref: #/components/schemas/OrderStatusCell
+type OrderStatusCell struct {
+	Orders ReportCount `json:"orders"`
+	Amount Money       `json:"amount"`
+}
+
+// GetOrders returns the value of Orders.
+func (s *OrderStatusCell) GetOrders() ReportCount {
+	return s.Orders
+}
+
+// GetAmount returns the value of Amount.
+func (s *OrderStatusCell) GetAmount() Money {
+	return s.Amount
+}
+
+// SetOrders sets the value of Orders.
+func (s *OrderStatusCell) SetOrders(val ReportCount) {
+	s.Orders = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *OrderStatusCell) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// Đủ 17 cột của OrderReportColumn, cột không có đơn là 0.
+// Ref: #/components/schemas/OrderStatusCells
+type OrderStatusCells struct {
+	New            OrderStatusCell `json:"new"`
+	Awaiting       OrderStatusCell `json:"awaiting"`
+	Confirmed      OrderStatusCell `json:"confirmed"`
+	OutOfStock     OrderStatusCell `json:"out_of_stock"`
+	Transfer       OrderStatusCell `json:"transfer"`
+	Packing        OrderStatusCell `json:"packing"`
+	Packed         OrderStatusCell `json:"packed"`
+	AwaitingPickup OrderStatusCell `json:"awaiting_pickup"`
+	Shipping       OrderStatusCell `json:"shipping"`
+	Delivered      OrderStatusCell `json:"delivered"`
+	Failed         OrderStatusCell `json:"failed"`
+	CancelCustomer OrderStatusCell `json:"cancel_customer"`
+	CancelSystem   OrderStatusCell `json:"cancel_system"`
+	CancelCarrier  OrderStatusCell `json:"cancel_carrier"`
+	Returning      OrderStatusCell `json:"returning"`
+	ReturnConfirm  OrderStatusCell `json:"return_confirm"`
+	Returned       OrderStatusCell `json:"returned"`
+}
+
+// GetNew returns the value of New.
+func (s *OrderStatusCells) GetNew() OrderStatusCell {
+	return s.New
+}
+
+// GetAwaiting returns the value of Awaiting.
+func (s *OrderStatusCells) GetAwaiting() OrderStatusCell {
+	return s.Awaiting
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *OrderStatusCells) GetConfirmed() OrderStatusCell {
+	return s.Confirmed
+}
+
+// GetOutOfStock returns the value of OutOfStock.
+func (s *OrderStatusCells) GetOutOfStock() OrderStatusCell {
+	return s.OutOfStock
+}
+
+// GetTransfer returns the value of Transfer.
+func (s *OrderStatusCells) GetTransfer() OrderStatusCell {
+	return s.Transfer
+}
+
+// GetPacking returns the value of Packing.
+func (s *OrderStatusCells) GetPacking() OrderStatusCell {
+	return s.Packing
+}
+
+// GetPacked returns the value of Packed.
+func (s *OrderStatusCells) GetPacked() OrderStatusCell {
+	return s.Packed
+}
+
+// GetAwaitingPickup returns the value of AwaitingPickup.
+func (s *OrderStatusCells) GetAwaitingPickup() OrderStatusCell {
+	return s.AwaitingPickup
+}
+
+// GetShipping returns the value of Shipping.
+func (s *OrderStatusCells) GetShipping() OrderStatusCell {
+	return s.Shipping
+}
+
+// GetDelivered returns the value of Delivered.
+func (s *OrderStatusCells) GetDelivered() OrderStatusCell {
+	return s.Delivered
+}
+
+// GetFailed returns the value of Failed.
+func (s *OrderStatusCells) GetFailed() OrderStatusCell {
+	return s.Failed
+}
+
+// GetCancelCustomer returns the value of CancelCustomer.
+func (s *OrderStatusCells) GetCancelCustomer() OrderStatusCell {
+	return s.CancelCustomer
+}
+
+// GetCancelSystem returns the value of CancelSystem.
+func (s *OrderStatusCells) GetCancelSystem() OrderStatusCell {
+	return s.CancelSystem
+}
+
+// GetCancelCarrier returns the value of CancelCarrier.
+func (s *OrderStatusCells) GetCancelCarrier() OrderStatusCell {
+	return s.CancelCarrier
+}
+
+// GetReturning returns the value of Returning.
+func (s *OrderStatusCells) GetReturning() OrderStatusCell {
+	return s.Returning
+}
+
+// GetReturnConfirm returns the value of ReturnConfirm.
+func (s *OrderStatusCells) GetReturnConfirm() OrderStatusCell {
+	return s.ReturnConfirm
+}
+
+// GetReturned returns the value of Returned.
+func (s *OrderStatusCells) GetReturned() OrderStatusCell {
+	return s.Returned
+}
+
+// SetNew sets the value of New.
+func (s *OrderStatusCells) SetNew(val OrderStatusCell) {
+	s.New = val
+}
+
+// SetAwaiting sets the value of Awaiting.
+func (s *OrderStatusCells) SetAwaiting(val OrderStatusCell) {
+	s.Awaiting = val
+}
+
+// SetConfirmed sets the value of Confirmed.
+func (s *OrderStatusCells) SetConfirmed(val OrderStatusCell) {
+	s.Confirmed = val
+}
+
+// SetOutOfStock sets the value of OutOfStock.
+func (s *OrderStatusCells) SetOutOfStock(val OrderStatusCell) {
+	s.OutOfStock = val
+}
+
+// SetTransfer sets the value of Transfer.
+func (s *OrderStatusCells) SetTransfer(val OrderStatusCell) {
+	s.Transfer = val
+}
+
+// SetPacking sets the value of Packing.
+func (s *OrderStatusCells) SetPacking(val OrderStatusCell) {
+	s.Packing = val
+}
+
+// SetPacked sets the value of Packed.
+func (s *OrderStatusCells) SetPacked(val OrderStatusCell) {
+	s.Packed = val
+}
+
+// SetAwaitingPickup sets the value of AwaitingPickup.
+func (s *OrderStatusCells) SetAwaitingPickup(val OrderStatusCell) {
+	s.AwaitingPickup = val
+}
+
+// SetShipping sets the value of Shipping.
+func (s *OrderStatusCells) SetShipping(val OrderStatusCell) {
+	s.Shipping = val
+}
+
+// SetDelivered sets the value of Delivered.
+func (s *OrderStatusCells) SetDelivered(val OrderStatusCell) {
+	s.Delivered = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *OrderStatusCells) SetFailed(val OrderStatusCell) {
+	s.Failed = val
+}
+
+// SetCancelCustomer sets the value of CancelCustomer.
+func (s *OrderStatusCells) SetCancelCustomer(val OrderStatusCell) {
+	s.CancelCustomer = val
+}
+
+// SetCancelSystem sets the value of CancelSystem.
+func (s *OrderStatusCells) SetCancelSystem(val OrderStatusCell) {
+	s.CancelSystem = val
+}
+
+// SetCancelCarrier sets the value of CancelCarrier.
+func (s *OrderStatusCells) SetCancelCarrier(val OrderStatusCell) {
+	s.CancelCarrier = val
+}
+
+// SetReturning sets the value of Returning.
+func (s *OrderStatusCells) SetReturning(val OrderStatusCell) {
+	s.Returning = val
+}
+
+// SetReturnConfirm sets the value of ReturnConfirm.
+func (s *OrderStatusCells) SetReturnConfirm(val OrderStatusCell) {
+	s.ReturnConfirm = val
+}
+
+// SetReturned sets the value of Returned.
+func (s *OrderStatusCells) SetReturned(val OrderStatusCell) {
+	s.Returned = val
+}
+
 // Nhóm trạng thái của khối Đơn hàng ở Tổng quan: new Đơn mới / Chờ xử lý,
 // packing Đang đóng gói, shipping Đang chuyển, cancelled_returned Đơn hoàn hủy.
 // Ref: #/components/schemas/OrderStatusGroup
@@ -46118,6 +46790,97 @@ func (s *OrderStatusGroup) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/OrderStatusMatrix
+type OrderStatusMatrix struct {
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+	// Chỉ dòng có đơn; ngày, tháng mới nhất trước; kho, nhân viên, nguồn theo tên,
+	// none đứng cuối.
+	Rows  []OrderStatusMatrixRow `json:"rows"`
+	Total OrderStatusMatrixRow   `json:"total"`
+}
+
+// GetFrom returns the value of From.
+func (s *OrderStatusMatrix) GetFrom() time.Time {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *OrderStatusMatrix) GetTo() time.Time {
+	return s.To
+}
+
+// GetRows returns the value of Rows.
+func (s *OrderStatusMatrix) GetRows() []OrderStatusMatrixRow {
+	return s.Rows
+}
+
+// GetTotal returns the value of Total.
+func (s *OrderStatusMatrix) GetTotal() OrderStatusMatrixRow {
+	return s.Total
+}
+
+// SetFrom sets the value of From.
+func (s *OrderStatusMatrix) SetFrom(val time.Time) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *OrderStatusMatrix) SetTo(val time.Time) {
+	s.To = val
+}
+
+// SetRows sets the value of Rows.
+func (s *OrderStatusMatrix) SetRows(val []OrderStatusMatrixRow) {
+	s.Rows = val
+}
+
+// SetTotal sets the value of Total.
+func (s *OrderStatusMatrix) SetTotal(val OrderStatusMatrixRow) {
+	s.Total = val
+}
+
+func (*OrderStatusMatrix) getOrderStatusMatrixRes() {}
+
+// Ref: #/components/schemas/OrderStatusMatrixRow
+type OrderStatusMatrixRow struct {
+	// YYYY-MM-DD (day), YYYY-MM (month), mã kho, mã nhân viên hay none (chưa gán), mã nguồn hay
+	// none (không rõ nguồn); total ở dòng Tổng.
+	Key   string           `json:"key"`
+	Label string           `json:"label"`
+	Cells OrderStatusCells `json:"cells"`
+}
+
+// GetKey returns the value of Key.
+func (s *OrderStatusMatrixRow) GetKey() string {
+	return s.Key
+}
+
+// GetLabel returns the value of Label.
+func (s *OrderStatusMatrixRow) GetLabel() string {
+	return s.Label
+}
+
+// GetCells returns the value of Cells.
+func (s *OrderStatusMatrixRow) GetCells() OrderStatusCells {
+	return s.Cells
+}
+
+// SetKey sets the value of Key.
+func (s *OrderStatusMatrixRow) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLabel sets the value of Label.
+func (s *OrderStatusMatrixRow) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetCells sets the value of Cells.
+func (s *OrderStatusMatrixRow) SetCells(val OrderStatusCells) {
+	s.Cells = val
 }
 
 // Ref: #/components/schemas/OrderTimeline

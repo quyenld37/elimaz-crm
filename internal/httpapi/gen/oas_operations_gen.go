@@ -191,6 +191,8 @@ const (
 	GetOrderOperation                       OperationName = "GetOrder"
 	GetOrderRequestOperation                OperationName = "GetOrderRequest"
 	GetOrderSettingsOperation               OperationName = "GetOrderSettings"
+	GetOrderSourceFunnelOperation           OperationName = "GetOrderSourceFunnel"
+	GetOrderStatusMatrixOperation           OperationName = "GetOrderStatusMatrix"
 	GetOrderTimelineOperation               OperationName = "GetOrderTimeline"
 	GetOriginalImageURLOperation            OperationName = "GetOriginalImageURL"
 	GetPageSettingsOperation                OperationName = "GetPageSettings"

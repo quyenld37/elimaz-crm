@@ -118,7 +118,7 @@ type FunnelParams struct { Period Period; Basis DateBasis; WarehouseIDs, PageIDs
 ```
 
 - API `getOrderStatusMatrix` (`GET /api/v1/reports/sales/status-matrix`), `getOrderSourceFunnel` (`GET /api/v1/reports/sales/source-funnel`); quyền `report.sales.read`.
-- Chỉ đơn `ship`, chưa xóa. Tiền = `subtotal − discount_total`. Ngày: `created` theo `created_at`; `handed_over` theo lần đầu gửi hãng của vận đơn hiện hành; `delivered` theo ngày giao xong.
+- Chỉ đơn `ship`, chưa xóa. Tiền = `subtotal − discount_total`. Ngày: `created` theo `created_at`; `handed_over` theo lần đầu gửi hãng của vận đơn hiện hành; `delivered` theo lần giao xong cuối cùng (chủ shop chốt 25/12).
 - Khóa cột trùng `StatusCol` ở `bao-cao-man-hinh.md`. Đơn đang gửi hãng tính ở nhãn trước đó; đơn đang yêu cầu hủy cũng vậy (`LabelBefore`). `transfer`, `return_confirm` luôn 0. Gộp cột rút gọn và tiền cột Tổng do màn làm.
 - Kênh và nguồn: `Lost` = hủy + hoàn (cột Hủy và Chuyển hoàn của báo cáo Trạng thái); `Net` = `Created` − `Lost`.
 - Mở danh sách từ một ô: thêm bộ lọc `reportColumn` và `dateBasis` cho `listOrders`, dùng chung điều kiện SQL với ma trận, như TQ-2.
