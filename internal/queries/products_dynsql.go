@@ -227,6 +227,10 @@ func ListProducts(ctx context.Context, tx pgx.Tx, f ProductFilter) ([]ProductRow
 		}
 		inCategory = tree.subtree(*f.CategoryID)
 	}
+	// JIT biên dịch câu này mất khoảng 380 ms trong khi chạy chỉ 170 ms (CI, 3.000 mẫu × 12): tắt tới hết transaction.
+	if _, err := tx.Exec(ctx, "SELECT set_config('jit', 'off', true)"); err != nil {
+		return nil, nil, 0, fmt.Errorf("tắt JIT: %w", err)
+	}
 	recs, err := readProducts(ctx, tx, f, inCategory)
 	if err != nil {
 		return nil, nil, 0, err
@@ -479,16 +483,16 @@ func buildProductsQuery(f ProductFilter, inCategory []uuid.UUID) (productsQuery,
 		last = " NULLS LAST"
 	}
 	where := "p.seller_id = $1 AND p.deleted_at IS NULL" + conds
-	source, with := "catalog.products_v", ""
+	source, with := "catalog.products_v AS p", ""
 	if f.Stock == StockInStock || f.Stock == StockAvailable {
 		// Lọc này cộng tồn của mọi mẫu: tính một lần, trang và tổng số cùng đọc kết quả.
 		with = "WITH m AS MATERIALIZED (\n\tSELECT p.seller_id, p.product_id, p.code, p.name, p.name_search, p.status, p.category_id, p.updated_at" +
 			"\n\tFROM catalog.products_v AS p\n\tWHERE " + where + "\n)\n"
-		source, where = "m", "true"
+		source, where = "m AS p", "true"
 	}
 	var page strings.Builder
 	page.WriteString("SELECT p.seller_id, p.product_id, p.code, p.name, p.status, p.category_id, p.updated_at, " + key.expr +
-		" AS sk\n\tFROM " + source + " AS p")
+		" AS sk\n\tFROM " + source)
 	if key.lateral != "" {
 		page.WriteString("\n\tCROSS JOIN LATERAL (" + key.lateral + ") AS sk")
 	}
@@ -500,7 +504,7 @@ func buildProductsQuery(f ProductFilter, inCategory []uuid.UUID) (productsQuery,
 	return productsQuery{
 		with:  with,
 		cols:  productCols(f, key, args),
-		count: "SELECT count(*) FROM " + source + " AS p WHERE " + where,
+		count: "SELECT count(*) FROM " + source + " WHERE " + where,
 		from:  productsFrom(page.String(), "ORDER BY k.sk"+dir+last+", k.product_id"+dir),
 		args:  args.args,
 	}, nil

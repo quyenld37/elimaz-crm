@@ -579,6 +579,9 @@ func explainPage(t *testing.T, app *db.DB, tenant uuid.UUID, f queries.ProductFi
 	}
 	var lines []string
 	err = tenancy.WithTenant(t.Context(), app, tenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), "SELECT set_config('jit', 'off', true)"); err != nil { // như ListProducts
+			return err //nolint:wrapcheck // test
+		}
 		rows, err := tx.Query(t.Context(), "EXPLAIN (ANALYZE, BUFFERS) "+sql, args...)
 		if err != nil {
 			return err //nolint:wrapcheck // test
