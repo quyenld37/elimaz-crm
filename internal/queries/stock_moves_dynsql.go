@@ -140,6 +140,8 @@ type moveSelect struct {
 	from, to               time.Time
 	docs                   *moveDocs
 	direction, source, key string
+	variants               []uuid.UUID // nil: mọi mã
+	perVariant             bool        // phiếu của danh sách là (phiếu, biến thể)
 }
 
 // scopeOf đổi phạm vi kho và kho đang chọn thành điều kiện; không còn kho nào → false.
@@ -171,6 +173,14 @@ func (s moveSelect) where(a *sqlArgs, warehouse, at, doc string, docs []uuid.UUI
 		b.WriteString(" AND " + doc + " = ANY(" + a.add(docs) + "::uuid[])")
 	}
 	return b.String()
+}
+
+// ofVariants lọc mã ngay trong từng nguồn, trước khi gom.
+func (s moveSelect) ofVariants(a *sqlArgs, variant string) string {
+	if s.variants == nil {
+		return ""
+	}
+	return " AND " + variant + " = ANY(" + a.add(s.variants) + "::uuid[])"
 }
 
 // moveSource là một nguồn phiếu: kiểu và chiều nó có thể sinh, chứng từ của nó. ledger nil: đọc phiếu kho; khác nil: đọc
@@ -240,10 +250,12 @@ func moveLinesSQL(s moveSelect, a *sqlArgs) string {
 			continue
 		}
 		if src.ledger == nil {
-			parts = append(parts, documentMovesSQL(s.where(a, "d.warehouse_id", "d.posted_at", "d.document_id", docs)))
+			where := s.where(a, "d.warehouse_id", "d.posted_at", "d.document_id", docs) + s.ofVariants(a, "i.variant_id")
+			parts = append(parts, documentMovesSQL(where))
 			continue
 		}
-		parts = append(parts, src.ledger.sql(src.sources[0], s.where(a, "l.warehouse_id", "l.created_at", "l.doc_id", docs)))
+		where := s.where(a, "l.warehouse_id", "l.created_at", "l.doc_id", docs) + s.ofVariants(a, "l.variant_id")
+		parts = append(parts, src.ledger.sql(src.sources[0], where))
 	}
 	if len(parts) == 0 {
 		return ""
@@ -468,11 +480,18 @@ func docsOfKey(ctx context.Context, tx pgx.Tx, key string) (d moveDocs, err erro
 // StockMoves trả một trang phiếu kho (mới nhất trước), con trỏ trang sau (nil khi hết) và tổng số phiếu theo cùng bộ
 // lọc (không tính con trỏ). Phạm vi kho áp trong từng nguồn, trước khi đếm và cắt trang. Chạy trong tenancy.WithTenant.
 func StockMoves(ctx context.Context, tx pgx.Tx, f MoveFilter) (rows []Move, next *MoveCursor, total int, err error) {
+	return movesPage(ctx, tx, f, nil, false)
+}
+
+// movesPage là phần chung của StockMoves và StockMoveLines; variants, perVariant như moveSelect.
+func movesPage(ctx context.Context, tx pgx.Tx, f MoveFilter, variants []uuid.UUID, perVariant bool,
+) (rows []Move, next *MoveCursor, total int, err error) {
 	sel, ok := scopeOf(f.Scope, f.WarehouseID)
 	if !ok {
 		return nil, nil, 0, nil
 	}
 	sel.direction, sel.source = f.Direction, f.Source
+	sel.variants, sel.perVariant = variants, perVariant
 	if code := strings.ToUpper(strings.TrimSpace(f.Code)); code != "" {
 		docs, err := docsOfCode(ctx, tx, code)
 		if err != nil {
@@ -538,6 +557,9 @@ func stockMovesQuery(s moveSelect, cursor *MoveCursor, limit int) (builtSQL, boo
 	if lines == "" {
 		return builtSQL{}, false
 	}
+	if s.perVariant {
+		lines = perVariantSQL(lines)
+	}
 	sql := stockMovesSQL(lines, a, cursor, limit)
 	return builtSQL{SQL: sql, Args: a.args}, true
 }
@@ -597,4 +619,106 @@ func moveNote(m Move) string {
 		return "Phiếu xuất bù kiểm kho số " + m.Code
 	}
 	return m.Note
+}
+
+// MoveLineFilter là MoveFilter thêm lọc theo biến thể, theo mẫu (cả hai: phải khớp cả hai).
+type MoveLineFilter struct {
+	MoveFilter
+	VariantID, ProductID *uuid.UUID
+}
+
+// MoveWithLine là một biến thể trong một phiếu. SKUs, Units, Total của Move tính riêng cho dòng này.
+type MoveWithLine struct {
+	Move
+	Line MoveLineRow
+}
+
+// perVariantSQL đổi khóa của lines (moveLinesSQL) thành <khóa phiếu>:<biến thể>, để stockMovesSQL gom, đếm và cắt trang
+// theo từng mã của từng phiếu.
+func perVariantSQL(lines string) string {
+	return `SELECT l.key || ':' || l.variant_id::text AS key, l.at, l.warehouse_id, l.direction, l.source, l.document_id,
+       l.stocktake_id, l.order_id, l.return_id, l.actor_id, l.variant_id, l.qty, l.amount
+FROM (` + lines + `) AS l`
+}
+
+// StockMoveLines trả một trang lần nhập, xuất của từng mã (mới nhất trước), con trỏ trang sau và tổng số dòng. Lọc,
+// phạm vi kho và phần bên gọi phải ẩn như StockMoves. Chạy trong tenancy.WithTenant.
+func StockMoveLines(ctx context.Context, tx pgx.Tx, f MoveLineFilter) (rows []MoveWithLine, next *MoveCursor, total int, err error) {
+	variants, err := lineVariants(ctx, tx, f.VariantID, f.ProductID)
+	if err != nil || variants != nil && len(variants) == 0 {
+		return nil, nil, 0, err
+	}
+	moves, next, total, err := movesPage(ctx, tx, f.MoveFilter, variants, true)
+	if err != nil || len(moves) == 0 {
+		return nil, nil, total, err
+	}
+	rows = make([]MoveWithLine, len(moves))
+	ids := make([]uuid.UUID, len(moves))
+	for i, m := range moves {
+		cut := strings.LastIndexByte(m.Key, ':')
+		if ids[i], err = uuid.Parse(m.Key[cut+1:]); err != nil {
+			return nil, nil, 0, fmt.Errorf("đọc khóa dòng phiếu kho: %w", err)
+		}
+		m.Key = m.Key[:max(cut, 0)]
+		rows[i].Move = m
+	}
+	variantRows, err := lineVariantRows(ctx, tx, ids)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	for i := range rows {
+		l := variantRows[ids[i]]
+		l.Quantity, l.Total = rows[i].Units, rows[i].Total
+		if l.Total != nil {
+			// Làm tròn nửa lên như round() của moveDetailSQL; tiền không âm.
+			price := (2**l.Total + int64(l.Quantity)) / (2 * int64(l.Quantity))
+			l.UnitPrice = &price
+		}
+		rows[i].Line = l
+	}
+	return rows, next, total, nil
+}
+
+// lineVariants đổi bộ lọc biến thể, mẫu thành danh sách biến thể: nil là không lọc, rỗng là không mã nào khớp.
+func lineVariants(ctx context.Context, tx pgx.Tx, variant, product *uuid.UUID) ([]uuid.UUID, error) {
+	if product == nil {
+		if variant == nil {
+			return nil, nil
+		}
+		return []uuid.UUID{*variant}, nil
+	}
+	var ids []uuid.UUID
+	if err := tx.QueryRow(ctx, "SELECT ARRAY(SELECT v.variant_id FROM catalog.variants_v AS v WHERE v.product_id = $1)",
+		*product).Scan(&ids); err != nil {
+		return nil, fmt.Errorf("đọc biến thể của mẫu: %w", err)
+	}
+	if variant != nil {
+		if slices.Contains(ids, *variant) {
+			return []uuid.UUID{*variant}, nil
+		}
+		return []uuid.UUID{}, nil
+	}
+	return append([]uuid.UUID{}, ids...), nil
+}
+
+// lineVariantRows đọc tên, mã, ảnh của các biến thể (cả mẫu đã xóa).
+func lineVariantRows(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]MoveLineRow, error) {
+	res, err := tx.Query(ctx, `SELECT v.variant_id, v.product_id, v.sku, v.product_name, v.color, v.size, img.image_id, img.file_id
+FROM catalog.variants_v AS v
+`+variantImageJoin+`
+WHERE v.variant_id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("đọc biến thể của dòng phiếu kho: %w", err)
+	}
+	out := make(map[uuid.UUID]MoveLineRow, len(ids))
+	var l MoveLineRow
+	if _, err := pgx.ForEachRow(res, []any{
+		&l.VariantID, &l.ProductID, &l.SKU, &l.ProductName, &l.Color, &l.Size, &l.ImageID, &l.ImageFileID,
+	}, func() error {
+		out[l.VariantID] = l
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("đọc biến thể của dòng phiếu kho: %w", err)
+	}
+	return out, nil
 }

@@ -28366,6 +28366,128 @@ func (s *Server) handleListStockDocumentsRequest(args [0]string, argsEscaped boo
 	}
 }
 
+// handleListStockMoveLinesRequest handles listStockMoveLines operation.
+//
+// Mỗi dòng là một biến thể trong một phiếu của listStockMoves; lọc, phạm vi kho,
+// khoảng ngày, con trỏ và phần ẩn giá, ẩn tên khách như ở đó. variantId, productId
+// lọc theo biến thể, theo mẫu (cả hai: phải khớp cả hai).
+//
+// GET /api/v1/inventory/move-lines
+func (s *Server) handleListStockMoveLinesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListStockMoveLinesOperation,
+			ID:   "listStockMoveLines",
+		}
+	)
+	params, err := decodeListStockMoveLinesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListStockMoveLinesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListStockMoveLinesOperation,
+			OperationSummary: "Từng lần nhập, xuất của từng sản phẩm, mới nhất trước (KHO-4)",
+			OperationID:      "listStockMoveLines",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "warehouseId",
+					In:   "query",
+				}: params.WarehouseId,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
+				{
+					Name: "direction",
+					In:   "query",
+				}: params.Direction,
+				{
+					Name: "source",
+					In:   "query",
+				}: params.Source,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+				{
+					Name: "variantId",
+					In:   "query",
+				}: params.VariantId,
+				{
+					Name: "productId",
+					In:   "query",
+				}: params.ProductId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListStockMoveLinesParams
+			Response = ListStockMoveLinesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListStockMoveLinesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListStockMoveLines(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListStockMoveLines(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListStockMoveLinesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListStockMovesRequest handles listStockMoves operation.
 //
 // Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công,

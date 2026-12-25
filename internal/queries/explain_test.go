@@ -209,12 +209,14 @@ func newLedgerSeed(t *testing.T) *purchaseSeed {
 func TestPlansHaveNoSeqScan_StockMoves(t *testing.T) {
 	t.Parallel()
 	p := newLedgerSeed(t)
-	var wh uuid.UUID
+	var wh, imported, sold uuid.UUID
 	var code string
 	var rows int
 	p.staff.Exec(t, p.tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), `SELECT warehouse_id, (SELECT code FROM ord.orders LIMIT 1),
-			(SELECT count(*) FROM inventory.stock_ledger) FROM inventory.stock_documents LIMIT 1`).Scan(&wh, &code, &rows)
+			(SELECT count(*) FROM inventory.stock_ledger), (SELECT id FROM catalog.variants WHERE sku = 'NHAP-0'),
+			(SELECT variant_id FROM ord.order_items LIMIT 1)
+			FROM inventory.stock_documents LIMIT 1`).Scan(&wh, &code, &rows, &imported, &sold)
 	})
 	if rows != 50000 {
 		t.Fatalf("dữ liệu thử có %d dòng sổ, muốn 50000", rows)
@@ -228,6 +230,10 @@ func TestPlansHaveNoSeqScan_StockMoves(t *testing.T) {
 		"30 ngày, mọi kho": queries.StockMovesSQL(month), "30 ngày, một kho": queries.StockMovesSQL(one),
 		"trang sau": queries.StockMovesSQL(next), "chỉ giao hàng": queries.StockMovesSQL(out),
 		"tìm chứng từ theo mã": {SQL: queries.MoveDocsOfCodeSQL(), Args: []any{code}},
+		"từng dòng, mọi mã":    queries.StockMoveLinesSQL(month, nil),
+		"từng dòng, mã nhập":   queries.StockMoveLinesSQL(month, []uuid.UUID{imported}),
+		"từng dòng, mã bán":    queries.StockMoveLinesSQL(month, []uuid.UUID{sold}),
+		"từng dòng, trang sau": queries.StockMoveLinesSQL(next, []uuid.UUID{sold}),
 	} {
 		best := math.Inf(1)
 		for range 3 {
