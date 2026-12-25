@@ -14,7 +14,7 @@ import (
 // Vùng customer_stats (kế hoạch M3, Task M3-21): mức "khách hay hoàn". Số nhận/hoàn là của M2 (customer.StatsFor);
 // ngưỡng đọc từ cài đặt vận chuyển ở đây rồi chép sang customer.ReturnRisk (customer không nhập fulfillment).
 
-// GetCustomerDeliveryStats (GET /api/v1/customers/{id}/delivery-stats, customer.read): số đơn giao xong, hoàn, tỷ lệ
+// GetCustomerDeliveryStats (GET /api/v1/customers/{id}/delivery-stats, customer.detail): số đơn giao xong, hoàn, tỷ lệ
 // hoàn và mức rủi ro của gốc hiện tại của khách (CustomerPicker, khối gửi hãng). Cài đặt chưa lưu → ngưỡng mặc định.
 // Khách không có hay của tenant khác → 404.
 //

@@ -16,7 +16,7 @@ func TestReturnAPI_TrackingFilter(t *testing.T) {
 	t.Parallel()
 	e := newShipAPIEnv(t)
 	tenant := e.shop.Tenant
-	for user, perm := range map[string]string{partialUser: "fulfillment.correct", receiver: "order.read"} {
+	for user, perm := range map[string]string{partialUser: "fulfillment.correct", receiver: "order.return.read"} {
 		u := e.staff.User(t, tenant, user, "active")
 		e.staff.Grant(t, tenant, u, []string{perm}, "all", "")
 	}
@@ -66,6 +66,6 @@ func TestReturnAPI_TrackingFilter(t *testing.T) {
 		t.Errorf("getReturn: %d %v", rec.Code, g)
 	}
 	if c, _ := list(partialUser, "trackingCode=SPX12AB34"); c != http.StatusForbidden {
-		t.Errorf("thiếu order.read = %d, muốn 403", c)
+		t.Errorf("thiếu order.return.read = %d, muốn 403", c)
 	}
 }

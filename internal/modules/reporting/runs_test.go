@@ -221,7 +221,9 @@ func ordersInput(format string) reporting.CreateRunInput {
 }
 
 // salesAll là quyền xem báo cáo bán hàng (gán phạm vi all trong test).
-func salesAll() []string { return []string{"report.sales.read"} }
+func salesAll() []string {
+	return []string{"report.sales.read", "report.revenue.read", "report.best_sellers.read"}
+}
 
 // Tạo lần chạy bảng báo cáo đơn → queued, đúng 1 lệnh có dedupe_key = mã lần chạy, 1 dòng audit có after.params bằng
 // tham số; worker chạy → ready, result bằng đúng kết quả của bản xem tại chỗ cùng tham số; người tạo nhận báo hiệu
@@ -549,7 +551,7 @@ func TestRuns_ExpiredBusy(t *testing.T) {
 func (e *runsEnv) viewers(t *testing.T) (u, other, manager identity.AuthUser) {
 	t.Helper()
 	return e.user(t, "an@elimaz.test", salesAll(), "all", ""), e.user(t, "binh@elimaz.test", salesAll(), "all", ""),
-		e.user(t, "ql@elimaz.test", []string{"report.sales.read", "report.exports.manage"}, "all", "")
+		e.user(t, "ql@elimaz.test", append(salesAll(), "report.exports.manage"), "all", "")
 }
 
 // Xem: người khác → ErrRunNotFound; người có report.exports.manage → thấy; tenant B → không thấy; họ khác → không thấy.
@@ -586,7 +588,7 @@ func TestRuns_ManagerNeedsFullScope(t *testing.T) {
 	t.Parallel()
 	e := newExportEnv(t)
 	creator := e.user(t, "an@elimaz.test", []string{
-		"report.sales.read", "report.inventory.read", "report.export",
+		"report.sales.read", "report.revenue.read", "report.inventory.read", "report.export",
 		"customer.export",
 	}, "all", "")
 	sales := e.mustCreate(t, creator, dashboardInput())
@@ -601,7 +603,7 @@ func TestRuns_ManagerNeedsFullScope(t *testing.T) {
 	pageMgr := scoped("ql-page@elimaz.test", "report.sales.read", "page")
 	whMgr := scoped("ql-kho@elimaz.test", "report.inventory.read", "warehouse")
 	fullMgr := e.user(t, "ql@elimaz.test", []string{
-		"report.exports.manage", "report.export", "report.sales.read",
+		"report.exports.manage", "report.export", "report.sales.read", "report.revenue.read",
 		"report.inventory.read",
 	}, "all", "")
 	for _, c := range []struct {

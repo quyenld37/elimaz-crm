@@ -106,7 +106,7 @@ type RevenueResult struct {
 func (r RevenueResult) ReportRows() int { return len(r.Rows) }
 
 func revenueDef() Def {
-	d := newDef[RevenueReportParams](KeyRevenue, FamilySales, permSalesRead)
+	d := newDef[RevenueReportParams](KeyRevenue, FamilySales, permRevenueRead)
 	d.JSON = func(ctx context.Context, tx pgx.Tx, s DataScope, p Params) (any, error) {
 		rp, err := typed[RevenueReportParams](p)
 		if err != nil {

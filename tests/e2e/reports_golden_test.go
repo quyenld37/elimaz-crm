@@ -557,7 +557,7 @@ func TestReportsGolden(t *testing.T) {
 
 	// Người chỉ có report.sales.read trên P1.
 	c.staff.Grant(t, c.s.tenant, c.staff.User(t, c.s.tenant, "p1@elimaz.test", "active"),
-		[]string{"report.sales.read"}, "page", p1.String())
+		[]string{"report.sales.read", "report.revenue.read"}, "page", p1.String())
 	p1Token := c.s.keys.Sign(cfaccesstest.AccessClaims{Email: "p1@elimaz.test", AUD: stackAUD, MFA: []string{"mfa"}})
 	p1Dash := c.getAs(p1Token, "/api/v1/reports/sales/dashboard?"+q, http.StatusOK)
 	expectSubset(t, "tổng quan của người chỉ có P1", p1Dash, g["dashboardP1"])

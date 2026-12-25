@@ -181,7 +181,7 @@ func (p DrilldownParams) resolve() (drillArgs, error) {
 }
 
 func drilldownDef() Def {
-	d := newDef[DrilldownParams](KeyOrderDrilldown, FamilySales, permSalesRead)
+	d := newDef[DrilldownParams](KeyOrderDrilldown, FamilySales, permRevenueRead)
 	d.JSON = func(ctx context.Context, tx pgx.Tx, s DataScope, p Params) (any, error) {
 		dp, ok := p.(*DrilldownParams)
 		if !ok {

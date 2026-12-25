@@ -16,14 +16,16 @@ const (
 )
 
 // newRevenueEnv: một đơn 200.000đ giao xong ngày 17/11/2026, chưa có Giá vốn lúc giao. chu@ xem được giá, khonggia@ không, ql@ mở
-// được lần chạy của người khác và xuất được tệp nhưng không xem được giá, kho@ chỉ xem báo cáo tồn.
+// được lần chạy của người khác và xuất được tệp nhưng không xem được giá, kho@ chỉ xem báo cáo tồn,
+// khoacu@ thiếu report.revenue.read.
 func newRevenueEnv(t *testing.T) runsHTTPEnv {
 	t.Helper()
 	e, seed := newStockRunsEnv(t, map[string][]string{
-		"chu@elimaz.test":      {"report.sales.read", "catalog.cost.read"},
-		"khonggia@elimaz.test": {"report.sales.read"},
-		"ql@elimaz.test":       {"report.sales.read", "report.exports.manage", "report.export"},
+		"chu@elimaz.test":      {"report.sales.read", "report.revenue.read", "catalog.cost.read"},
+		"khonggia@elimaz.test": {"report.sales.read", "report.revenue.read"},
+		"ql@elimaz.test":       {"report.sales.read", "report.revenue.read", "report.exports.manage", "report.export"},
 		"kho@elimaz.test":      {"report.inventory.read"},
+		"khoacu@elimaz.test":   {"report.sales.read"},
 	})
 	at := time.Date(2026, 11, 17, 9, 0, 0, 0, reporting.VN)
 	seed.Order(reportseed.OrderSpec{
@@ -95,11 +97,14 @@ func TestReportsAPI_CostHidden(t *testing.T) {
 	}
 }
 
-// Quyền tồn → 403; cách chia lạ, ngày ngược, trường lạ, xuất tệp Excel (chưa có) → 400.
+// Quyền tồn → 403; thiếu report.revenue.read → 403 cả đọc thẳng lẫn chạy nền; cách chia lạ, ngày ngược, trường lạ, xuất tệp Excel (chưa có) → 400.
 func TestReportsRevenue_Errors(t *testing.T) {
 	t.Parallel()
 	e := newRevenueEnv(t)
 	expect(t, "không quyền", e.do(http.MethodGet, revenuePath+"day", "kho@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
+	expect(t, "thiếu khóa doanh thu", e.do(http.MethodGet, revenuePath+"day", "khoacu@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
+	expect(t, "thiếu khóa doanh thu, chạy nền", e.do(http.MethodPost, "/api/v1/reports/sales/runs", "khoacu@elimaz.test", "khoa-cu",
+		fmt.Sprintf(revenueRun, "json", "")), http.StatusForbidden, "forbidden")
 	if rec := e.do(http.MethodGet, revenuePath+"staff", "chu@elimaz.test", "", ""); rec.Code != http.StatusBadRequest {
 		t.Errorf("chia theo nhân viên: %d %s", rec.Code, rec.Body.String())
 	}
