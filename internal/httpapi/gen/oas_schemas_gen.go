@@ -4051,10 +4051,17 @@ type Attribution struct {
 	WindowDays    int32                   `json:"windowDays"`
 	ReviewStatus  AttributionReviewStatus `json:"reviewStatus"`
 	ReviewReason  string                  `json:"reviewReason"`
-	AttributedAt  time.Time               `json:"attributedAt"`
-	GrandTotal    OptMoney                `json:"grandTotal"`
-	Commission    Money                   `json:"commission"`
-	Version       int64                   `json:"version"`
+	// Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi
+	// chưa ai nhập. Chỉ cho nhân viên.
+	ReviewNote OptString `json:"reviewNote"`
+	// Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+	ReviewedBy     OptUUID     `json:"reviewedBy"`
+	ReviewedByName OptString   `json:"reviewedByName"`
+	ReviewedAt     OptDateTime `json:"reviewedAt"`
+	AttributedAt   time.Time   `json:"attributedAt"`
+	GrandTotal     OptMoney    `json:"grandTotal"`
+	Commission     Money       `json:"commission"`
+	Version        int64       `json:"version"`
 }
 
 // GetID returns the value of ID.
@@ -4115,6 +4122,26 @@ func (s *Attribution) GetReviewStatus() AttributionReviewStatus {
 // GetReviewReason returns the value of ReviewReason.
 func (s *Attribution) GetReviewReason() string {
 	return s.ReviewReason
+}
+
+// GetReviewNote returns the value of ReviewNote.
+func (s *Attribution) GetReviewNote() OptString {
+	return s.ReviewNote
+}
+
+// GetReviewedBy returns the value of ReviewedBy.
+func (s *Attribution) GetReviewedBy() OptUUID {
+	return s.ReviewedBy
+}
+
+// GetReviewedByName returns the value of ReviewedByName.
+func (s *Attribution) GetReviewedByName() OptString {
+	return s.ReviewedByName
+}
+
+// GetReviewedAt returns the value of ReviewedAt.
+func (s *Attribution) GetReviewedAt() OptDateTime {
+	return s.ReviewedAt
 }
 
 // GetAttributedAt returns the value of AttributedAt.
@@ -4195,6 +4222,26 @@ func (s *Attribution) SetReviewStatus(val AttributionReviewStatus) {
 // SetReviewReason sets the value of ReviewReason.
 func (s *Attribution) SetReviewReason(val string) {
 	s.ReviewReason = val
+}
+
+// SetReviewNote sets the value of ReviewNote.
+func (s *Attribution) SetReviewNote(val OptString) {
+	s.ReviewNote = val
+}
+
+// SetReviewedBy sets the value of ReviewedBy.
+func (s *Attribution) SetReviewedBy(val OptUUID) {
+	s.ReviewedBy = val
+}
+
+// SetReviewedByName sets the value of ReviewedByName.
+func (s *Attribution) SetReviewedByName(val OptString) {
+	s.ReviewedByName = val
+}
+
+// SetReviewedAt sets the value of ReviewedAt.
+func (s *Attribution) SetReviewedAt(val OptDateTime) {
+	s.ReviewedAt = val
 }
 
 // SetAttributedAt sets the value of AttributedAt.

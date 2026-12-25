@@ -121,7 +121,7 @@ func (q *Queries) DueAffiliates(ctx context.Context, now time.Time) ([]uuid.UUID
 }
 
 const getAttribution = `-- name: GetAttribution :one
-SELECT id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version FROM affiliate.affiliate_attributions WHERE id = $1
+SELECT id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version, review_note FROM affiliate.affiliate_attributions WHERE id = $1
 `
 
 func (q *Queries) GetAttribution(ctx context.Context, id uuid.UUID) (AffiliateAffiliateAttribution, error) {
@@ -146,12 +146,13 @@ func (q *Queries) GetAttribution(ctx context.Context, id uuid.UUID) (AffiliateAf
 		&i.RuleAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReviewNote,
 	)
 	return i, err
 }
 
 const getAttributionByOrder = `-- name: GetAttributionByOrder :one
-SELECT id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version FROM affiliate.affiliate_attributions WHERE order_id = $1
+SELECT id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version, review_note FROM affiliate.affiliate_attributions WHERE order_id = $1
 `
 
 func (q *Queries) GetAttributionByOrder(ctx context.Context, orderID uuid.UUID) (AffiliateAffiliateAttribution, error) {
@@ -176,6 +177,7 @@ func (q *Queries) GetAttributionByOrder(ctx context.Context, orderID uuid.UUID) 
 		&i.RuleAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReviewNote,
 	)
 	return i, err
 }
@@ -225,11 +227,11 @@ func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (GetOrderRow, erro
 const insertAttribution = `-- name: InsertAttribution :one
 INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence,
                                               model, window_days, review_status, review_reason, attributed_at, rule_at,
-                                              updated_at)
+                                              updated_at, review_note, reviewed_by, reviewed_at)
 VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4,
         $5::uuid, $6, $7, $8, $9, $10, $11,
-        $12, $13)
-RETURNING id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version
+        $12, $13, $14, $15::uuid, $16::timestamptz)
+RETURNING id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version, review_note
 `
 
 type InsertAttributionParams struct {
@@ -246,6 +248,9 @@ type InsertAttributionParams struct {
 	AttributedAt time.Time
 	RuleAt       time.Time
 	Now          time.Time
+	ReviewNote   string
+	ReviewedBy   *uuid.UUID
+	ReviewedAt   *time.Time
 }
 
 func (q *Queries) InsertAttribution(ctx context.Context, arg InsertAttributionParams) (AffiliateAffiliateAttribution, error) {
@@ -263,6 +268,9 @@ func (q *Queries) InsertAttribution(ctx context.Context, arg InsertAttributionPa
 		arg.AttributedAt,
 		arg.RuleAt,
 		arg.Now,
+		arg.ReviewNote,
+		arg.ReviewedBy,
+		arg.ReviewedAt,
 	)
 	var i AffiliateAffiliateAttribution
 	err := row.Scan(
@@ -284,6 +292,7 @@ func (q *Queries) InsertAttribution(ctx context.Context, arg InsertAttributionPa
 		&i.RuleAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReviewNote,
 	)
 	return i, err
 }
@@ -355,11 +364,12 @@ func (q *Queries) InsertCommission(ctx context.Context, arg InsertCommissionPara
 }
 
 const listAttributions = `-- name: ListAttributions :many
-SELECT a.id, a.tenant_id, a.seller_id, a.order_id, a.affiliate_id, a.source_type, a.click_id, a.evidence, a.model, a.window_days, a.review_status, a.review_reason, a.reviewed_by, a.reviewed_at, a.attributed_at, a.rule_at, a.updated_at, a.version, f.code AS affiliate_code, f.full_name AS affiliate_name, o.code AS order_code, o.status AS order_status,
+SELECT a.id, a.tenant_id, a.seller_id, a.order_id, a.affiliate_id, a.source_type, a.click_id, a.evidence, a.model, a.window_days, a.review_status, a.review_reason, a.reviewed_by, a.reviewed_at, a.attributed_at, a.rule_at, a.updated_at, a.version, a.review_note, f.code AS affiliate_code, f.full_name AS affiliate_name, o.code AS order_code, o.status AS order_status,
        o.grand_total,
        (SELECT coalesce(sum(c.amount - c.reversed_amount), 0) FROM affiliate.commissions AS c
         WHERE c.tenant_id = a.tenant_id AND c.attribution_id = a.id AND c.affiliate_id = a.affiliate_id
-          AND c.status <> 'cancelled')::bigint AS commission
+          AND c.status <> 'cancelled')::bigint AS commission,
+       coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = a.reviewed_by), '')::text AS reviewed_by_name
 FROM affiliate.affiliate_attributions AS a
 JOIN affiliate.affiliates AS f ON f.tenant_id = a.tenant_id AND f.id = a.affiliate_id
 JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
@@ -387,6 +397,7 @@ type ListAttributionsRow struct {
 	OrderStatus                   string
 	GrandTotal                    int64
 	Commission                    int64
+	ReviewedByName                string
 }
 
 func (q *Queries) ListAttributions(ctx context.Context, arg ListAttributionsParams) ([]ListAttributionsRow, error) {
@@ -423,12 +434,14 @@ func (q *Queries) ListAttributions(ctx context.Context, arg ListAttributionsPara
 			&i.AffiliateAffiliateAttribution.RuleAt,
 			&i.AffiliateAffiliateAttribution.UpdatedAt,
 			&i.AffiliateAffiliateAttribution.Version,
+			&i.AffiliateAffiliateAttribution.ReviewNote,
 			&i.AffiliateCode,
 			&i.AffiliateName,
 			&i.OrderCode,
 			&i.OrderStatus,
 			&i.GrandTotal,
 			&i.Commission,
+			&i.ReviewedByName,
 		); err != nil {
 			return nil, err
 		}
@@ -771,7 +784,7 @@ func (q *Queries) OrderItems(ctx context.Context, orderID uuid.UUID) ([]OrderIte
 }
 
 const originalOfExchange = `-- name: OriginalOfExchange :one
-SELECT a.id, a.tenant_id, a.seller_id, a.order_id, a.affiliate_id, a.source_type, a.click_id, a.evidence, a.model, a.window_days, a.review_status, a.review_reason, a.reviewed_by, a.reviewed_at, a.attributed_at, a.rule_at, a.updated_at, a.version
+SELECT a.id, a.tenant_id, a.seller_id, a.order_id, a.affiliate_id, a.source_type, a.click_id, a.evidence, a.model, a.window_days, a.review_status, a.review_reason, a.reviewed_by, a.reviewed_at, a.attributed_at, a.rule_at, a.updated_at, a.version, a.review_note
 FROM ord.returns_v AS r
 JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = r.tenant_id AND a.order_id = r.order_id
 WHERE r.replacement_order_id = $1::uuid
@@ -806,6 +819,7 @@ func (q *Queries) OriginalOfExchange(ctx context.Context, orderID uuid.UUID) (Or
 		&i.AffiliateAffiliateAttribution.RuleAt,
 		&i.AffiliateAffiliateAttribution.UpdatedAt,
 		&i.AffiliateAffiliateAttribution.Version,
+		&i.AffiliateAffiliateAttribution.ReviewNote,
 	)
 	return i, err
 }
@@ -1033,12 +1047,13 @@ SET affiliate_id  = $1,
     source_type   = $2,
     review_status = $3,
     review_reason = $4,
-    reviewed_by   = $5::uuid,
-    reviewed_at   = $6::timestamptz,
-    updated_at    = $7,
+    review_note   = $5,
+    reviewed_by   = $6::uuid,
+    reviewed_at   = $7::timestamptz,
+    updated_at    = $8,
     version       = version + 1
-WHERE id = $8 AND version = $9
-RETURNING id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version
+WHERE id = $9 AND version = $10
+RETURNING id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version, review_note
 `
 
 type UpdateAttributionParams struct {
@@ -1046,6 +1061,7 @@ type UpdateAttributionParams struct {
 	SourceType   string
 	ReviewStatus string
 	ReviewReason string
+	ReviewNote   string
 	ReviewedBy   *uuid.UUID
 	ReviewedAt   *time.Time
 	Now          time.Time
@@ -1059,6 +1075,7 @@ func (q *Queries) UpdateAttribution(ctx context.Context, arg UpdateAttributionPa
 		arg.SourceType,
 		arg.ReviewStatus,
 		arg.ReviewReason,
+		arg.ReviewNote,
 		arg.ReviewedBy,
 		arg.ReviewedAt,
 		arg.Now,
@@ -1085,6 +1102,7 @@ func (q *Queries) UpdateAttribution(ctx context.Context, arg UpdateAttributionPa
 		&i.RuleAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReviewNote,
 	)
 	return i, err
 }
