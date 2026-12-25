@@ -311,6 +311,10 @@ func TestCustomers_SearchName(t *testing.T) {
 	if got, total := e.all(e.search("dang gop"), 10); !slices.Equal(got, []uuid.UUID{root.id}) || total != 1 {
 		t.Errorf("tên ở hồ sơ con: %v %d", got, total)
 	}
+	// Khớp ở hồ sơ con vẫn phải qua bộ lọc khác: gốc chưa mua lần nào.
+	if got, total := e.all(e.searchFrom("dang gop", 4), 10); len(got) != 0 || total != 0 {
+		t.Errorf("tên ở hồ sơ con, gốc không qua bộ lọc: %v %d", got, total)
+	}
 	f := e.search("mai")
 	got, total := e.all(f, 1)
 	if total != 2 || len(got) != 2 || !slices.Contains(got, a.id) || !slices.Contains(got, b.id) {
