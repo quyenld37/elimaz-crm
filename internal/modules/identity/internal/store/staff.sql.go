@@ -369,6 +369,31 @@ func (q *Queries) LockStaffRows(ctx context.Context, ids []uuid.UUID) ([]LockSta
 	return items, nil
 }
 
+const putOwnPermissions = `-- name: PutOwnPermissions :exec
+INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions, updated_by)
+VALUES ($1, $2, $3::text[], $4)
+ON CONFLICT (tenant_id, user_id) DO UPDATE
+SET own_permissions = EXCLUDED.own_permissions, updated_by = EXCLUDED.updated_by, updated_at = now()
+`
+
+type PutOwnPermissionsParams struct {
+	TenantID       uuid.UUID
+	UserID         uuid.UUID
+	OwnPermissions []string
+	UpdatedBy      pgtype.UUID
+}
+
+// Quyền riêng của một nhân viên; NULL là về theo nhóm. Không đụng nhóm, kho, Page.
+func (q *Queries) PutOwnPermissions(ctx context.Context, arg PutOwnPermissionsParams) error {
+	_, err := q.db.Exec(ctx, putOwnPermissions,
+		arg.TenantID,
+		arg.UserID,
+		arg.OwnPermissions,
+		arg.UpdatedBy,
+	)
+	return err
+}
+
 const setStaffStatus = `-- name: SetStaffStatus :one
 UPDATE identity.users SET status = $1, version = version + 1
 WHERE id = $2

@@ -55,3 +55,17 @@ func Converted(grants []OldGrant) (u AuthUser, review bool) {
 
 // CheckLock mở checkLock.
 func CheckLock(target StaffRow, locked bool) error { return checkLock(target, locked) }
+
+// CheckRows mở checkRows.
+func CheckRows(ids []string) error { return checkRows(ids) }
+
+// CoversAdded mở coversAdded.
+func CoversAdded(actor, before, after AuthUser) bool { return coversAdded(actor, before, after) }
+
+// AddsWithin mở addsWithin.
+func AddsWithin(actor AuthUser, before, after []Permission) bool {
+	return addsWithin(actor, before, after)
+}
+
+// OwnView mở ownView.
+func OwnView(own []string) (ticked, extra, missing []string) { return ownView(own) }
