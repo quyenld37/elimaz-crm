@@ -76,7 +76,7 @@ func (h *handler) ListDeletedProducts(ctx context.Context) (gen.ListDeletedProdu
 	return &out, nil
 }
 
-// DeleteCustomer (POST /api/v1/customers/{id}/delete, customer.write): xóa cả nhóm của id.
+// DeleteCustomer (POST /api/v1/customers/{id}/delete, customer.delete): xóa cả nhóm của id.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteCustomer(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteCustomerParams) (gen.DeleteCustomerRes, error) {
@@ -95,7 +95,7 @@ func (h *handler) DeleteCustomer(ctx context.Context, req *gen.SoftDeleteRequest
 	return out.(*gen.DeletedItem), nil //nolint:forcetypeassert // fn trên trả *gen.DeletedItem
 }
 
-// RestoreCustomer (POST /api/v1/customers/{id}/restore, customer.write): trả hồ sơ theo gốc sau khi khôi phục.
+// RestoreCustomer (POST /api/v1/customers/{id}/restore, customer.delete): trả hồ sơ theo gốc sau khi khôi phục.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) RestoreCustomer(ctx context.Context, req *gen.SoftDeleteRequest, params gen.RestoreCustomerParams) (gen.RestoreCustomerRes, error) {
@@ -105,7 +105,7 @@ func (h *handler) RestoreCustomer(ctx context.Context, req *gen.SoftDeleteReques
 	})
 }
 
-// ListDeletedCustomers (GET /api/v1/deleted-customers, customer.read).
+// ListDeletedCustomers (GET /api/v1/deleted-customers, customer.delete).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListDeletedCustomers(ctx context.Context) (gen.ListDeletedCustomersRes, error) {

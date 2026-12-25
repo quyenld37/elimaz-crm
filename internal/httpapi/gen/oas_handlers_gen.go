@@ -9037,8 +9037,9 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 
 // handleCreateReturnRequest handles createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
-// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
+// Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
+// đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
+// không tạo phiếu.
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -34669,7 +34670,9 @@ func (s *Server) handleResolveAddressChangeRequest(args [1]string, argsEscaped b
 //
 // Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
-// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
+// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
+// đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
+// không đổi gì (PQ-1).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (s *Server) handleResolveOrderDuplicateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

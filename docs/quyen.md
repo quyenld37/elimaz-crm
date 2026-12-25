@@ -48,8 +48,12 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
 - `GET /api/v1/me` (Task 315) và `GET /api/v1/traffic-sources` (PQ-1: danh mục nguồn đơn, không nhạy cảm, nhiều form
   cần) không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`).
 - **Tách khóa Đơn hàng, Khách hàng, Báo cáo** (PQ-1, migration `0817`): vai trò đang có khóa cũ nhận khóa mới tách ra từ
-  nó, kể cả vai trò tự định nghĩa. Hai chỗ không cấp thêm: vai trò chỉ có `order.confirm` không còn đặt được trạng thái
-  chờ (cần `order.cancel`); vai trò chỉ có `order.cancel` không hủy được đơn đã gửi hãng (cần `fulfillment.cancel`).
+  nó, kể cả vai trò tự định nghĩa. Bốn chỗ không cấp thêm nên có vai trò mất việc cũ: vai trò chỉ có
+  `order.confirm` không còn đặt được trạng thái chờ (cần `order.cancel`); vai trò chỉ có `order.cancel` không hủy được đơn đã gửi hãng (cần `fulfillment.cancel`);
+  vai trò chỉ có `order.duplicates.resolve` cũng vậy khi hủy đơn trùng đã gửi hãng; vai trò chỉ có `customer.read` (Kho,
+  Kế toán) không còn xem danh sách khách đã xóa (cần `customer.delete`). Câu "không ai mất việc đang làm được" ở đầu tệp
+  `0817` chưa đủ, theo đoạn này. Mọi route để nhân viên hủy đơn kiểm hãng bằng `carrierCancelAllowed`
+  (`internal/httpapi/handlers_order_cancel.go`).
 - **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
   `affiliate_manager` Quản lý CTV. Vai trò
   chủ shop đã sửa (`customized`) không được thêm quyền tự động, trừ `owner` luôn đủ mọi quyền. Mỗi lần `migrate` xong,
@@ -116,13 +120,13 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `order.delete` | none | Đơn hàng PR 3 | owner | Xóa đơn chưa gửi hãng hoặc đơn hủy không còn vận đơn (không khôi phục); xem Lịch sử sửa xóa cần `order.deleted.read` |
 | `order.copy` | none | Phân quyền PQ-1 | owner, manager, sale | Sao chép đơn: `createOrder` có `copiedFromOrderId`, cùng `order.create` (kiểm trong handler) |
 | `order.note` | none | Phân quyền PQ-1 | owner, manager, sale | Thêm ghi chú đơn |
-| `order.discount` | none | Phân quyền PQ-1 | owner, manager, sale | Tự sửa chiết khấu: giảm tay cho đơn, cho dòng khi tạo, sửa đơn (kiểm trong handler). Thiếu quyền vẫn sửa được phần khác của đơn đang có giảm tay; mã giảm giá không tính là giảm tay |
+| `order.discount` | none | Phân quyền PQ-1 | owner, manager, sale | Tự sửa chiết khấu: giảm tay cho đơn, cho dòng khi tạo, sửa đơn, tạo đơn thay thế của phiếu đổi (kiểm trong handler). Thiếu quyền vẫn sửa được phần khác của đơn đang có giảm tay; mã giảm giá không tính là giảm tay |
 | `order.deleted.read` | none | Phân quyền PQ-1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem danh sách đơn đã xóa (Lịch sử sửa xóa) |
 | `order.return.read` | none | Phân quyền PQ-1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem danh sách, chi tiết phiếu trả hàng, đổi hàng |
 | `order.discount.approve` | none | M2 | owner, manager | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
-| `order.return` | none | M2 | owner, manager, sale | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc |
+| `order.return` | none | M2 | owner, manager, sale | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc, giảm dòng ở đơn thay thế cần thêm `order.discount` |
 | `order.return.receive` | none | M2 | owner, manager, warehouse | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
-| `order.duplicates.resolve` | none | M2 | owner, manager | Xử lý cặp đơn có thể trùng |
+| `order.duplicates.resolve` | none | M2 | owner, manager | Xử lý cặp đơn có thể trùng; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
 | `order.settings.manage` | toàn shop | M2 | owner, manager | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…), nguồn đơn; ngưỡng nhóm khách (Task 573) |
 | `promotion.read` | none | M2 | owner, manager, sale, accountant | Xem mã giảm giá, đợt mã (M5 dùng lại) |
 | `promotion.manage` | toàn shop | M2 | owner, manager | Tạo, sửa, ngừng mã giảm giá và đợt mã |

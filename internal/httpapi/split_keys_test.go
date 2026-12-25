@@ -393,6 +393,18 @@ func TestUpdateOrder_DiscountChanged(t *testing.T) {
 	}
 }
 
+// shipOrder gắn vận đơn giả vào đơn id như đường của hãng; trả version sau khi gắn.
+func (e *orderAPIEnv) shipOrder(id uuid.UUID) any {
+	e.t.Helper()
+	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
+	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
+		s := uuid.New()
+		testkit.StubShipment(e.t, tx, id, s)
+		return w.AttachShipmentBy(e.t.Context(), tx, e.shop.Seller, id, s, order.Actor{TenantID: e.shop.Tenant, Type: "carrier"}, time.Now().UTC()) //nolint:wrapcheck // test
+	})
+	return decodeJSON(e.t, e.get(orderViewer, "/api/v1/orders/"+id.String()))["version"]
+}
+
 // Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn: chỉ có order.cancel, hay có fulfillment.cancel ở kho
 // khác → 403, đơn vẫn confirmed, không audit; được cấp đúng kho rồi gửi lại cùng khóa → 200 cancel_requested. Đơn chưa
 // gửi hãng: chỉ cần order.cancel.
@@ -401,13 +413,7 @@ func TestCancelOrder_ShippedNeedsCarrierKey(t *testing.T) {
 	e, v := newCancelAPIEnv(t, 5)
 	o := e.mustCreate("s1", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
 	id := uuid.MustParse(o["id"].(string)) //nolint:forcetypeassert // test
-	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
-	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
-		s := uuid.New()
-		testkit.StubShipment(t, tx, id, s)
-		return w.AttachShipmentBy(t.Context(), tx, e.shop.Seller, id, s, order.Actor{TenantID: e.shop.Tenant, Type: "carrier"}, time.Now().UTC()) //nolint:wrapcheck // test
-	})
-	version := decodeJSON(t, e.get(orderViewer, "/api/v1/orders/"+id.String()))["version"]
+	version := e.shipOrder(id)
 	var user uuid.UUID
 	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), `SELECT id FROM identity.users WHERE email = $1`, orderCanceller).Scan(&user)
@@ -483,4 +489,88 @@ func TestReportRuns_NeedReportKey(t *testing.T) {
 	path := fmt.Sprintf("%s/%v", runs, run["id"])
 	expect(t, "mở Báo cáo đơn", e.do(http.MethodGet, path, best, "", ""), http.StatusForbidden, "forbidden")
 	mustOK(t, "quản lý có quyền mở", e.do(http.MethodGet, path, "ql@elimaz.test", "", ""), http.StatusOK)
+}
+
+// Xử lý đơn trùng bằng cách hủy đơn đã gửi hãng (cancel_other, cancel_this) cũng cần fulfillment.cancel ở kho của đơn bị
+// hủy: thiếu, hay có ở kho khác → 403, đơn vẫn confirmed, cặp vẫn mở, không sự kiện order.cancel_requested (nguồn của
+// lệnh hủy ra hãng), không audit; được cấp đúng kho rồi gửi lại cùng khóa → 200 cancel_requested. "Không trùng" không cần.
+func TestResolveDuplicate_ShippedNeedsCarrierKey(t *testing.T) {
+	t.Parallel()
+	e := newOrderAPIEnv(t)
+	e.m2Prepare()
+	user := e.staff.User(t, e.shop.Tenant, orderDupResolver, "active")
+	e.staff.Grant(t, e.shop.Tenant, user, []string{"order.read", "order.duplicates.resolve"}, "all", "")
+	v := e.variant(e.shop.Seller, 250000, 10)
+	body := m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0))
+	kept, shipped := e.mustCreate("p1", body), e.mustCreate("p2", body)
+	e.detectDuplicates(shipped["id"])
+	version := e.shipOrder(uuid.MustParse(fmt.Sprint(shipped["id"])))
+	resolve := func(key, action string, order, other any) *httptest.ResponseRecorder {
+		return serveAs(e.srv, e.keys, http.MethodPost, fmt.Sprintf("/api/v1/order-duplicates/%v/%v/resolve", order, other),
+			orderDupResolver, key, fmt.Sprintf(`{"action":"%s","version":%v}`, action, version))
+	}
+	other := func() *httptest.ResponseRecorder { return resolve("huy", "cancel_other", kept["id"], shipped["id"]) }
+	expect(t, "cancel_other", other(), http.StatusForbidden, "forbidden")
+	expect(t, "cancel_this", resolve("huy-nay", "cancel_this", shipped["id"], kept["id"]), http.StatusForbidden, "forbidden")
+	e.staff.Grant(t, e.shop.Tenant, user, []string{"fulfillment.cancel"}, "warehouse", uuid.NewString())
+	expect(t, "fulfillment.cancel ở kho khác", other(), http.StatusForbidden, "forbidden")
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND status = 'confirmed' AND version = $2 AND cancel_reason IS NULL`,
+		shipped["id"], version); n != 1 {
+		t.Error("đơn đổi sau lần bị từ chối")
+	}
+	if n := e.count(`SELECT (SELECT count(*) FROM platform.domain_events WHERE topic = 'order.cancel_requested')
+		+ (SELECT count(*) FROM identity.audit_logs WHERE action = 'order.duplicate.resolve')`); n != 0 {
+		t.Errorf("bị từ chối mà có %d sự kiện hủy, audit", n)
+	}
+	e.staff.Grant(t, e.shop.Tenant, user, []string{"fulfillment.cancel"}, "warehouse", e.shop.Warehouse.String())
+	got := mustOK(t, "đúng kho", other(), http.StatusOK)
+	if o, _ := got["otherOrder"].(map[string]any); o["status"] != "cancel_requested" || got["resolution"] != nil {
+		t.Errorf("sau hủy: %v", got)
+	}
+}
+
+// Đơn đang chờ hãng xác nhận hủy: kết luận "không trùng" không hủy gì nên không cần fulfillment.cancel.
+func TestResolveDuplicate_NotDuplicateNeedsNoCarrierKey(t *testing.T) {
+	t.Parallel()
+	e, v := newCancelAPIEnv(t, 5)
+	e.grantUser(orderDupResolver, "order.read", "order.duplicates.resolve")
+	body := m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0))
+	a, b := e.mustCreate("n1", body), e.mustCreate("n2", body)
+	e.detectDuplicates(b["id"])
+	version := e.shipOrder(uuid.MustParse(fmt.Sprint(b["id"])))
+	e.grantUser("huy-hang@elimaz.test", "order.cancel", "fulfillment.cancel")
+	mustOK(t, "hủy đơn đã gửi", e.cancelOrder("huy-hang@elimaz.test", "h1", b["id"], version, "other", ""), http.StatusOK)
+	got := mustOK(t, "không trùng", serveAs(e.srv, e.keys, http.MethodPost,
+		fmt.Sprintf("/api/v1/order-duplicates/%v/%v/resolve", a["id"], b["id"]), orderDupResolver, "h2",
+		`{"action":"not_duplicate"}`), http.StatusOK)
+	if got["resolution"] != "not_duplicate" {
+		t.Errorf("sau kết luận: %v", got)
+	}
+}
+
+// Phiếu đổi có giảm dòng ở đơn thay thế là giảm tay: thiếu order.discount → 403, không phiếu, không đơn thay thế; đổi
+// không giảm vẫn 201; được cấp order.discount rồi gửi lại cùng khóa → 201 đơn thay thế có giảm.
+func TestCreateReturn_ExchangeDiscountNeedsKey(t *testing.T) {
+	t.Parallel()
+	e := newReturnAPIEnv(t)
+	const changer = "doi-hang@elimaz.test"
+	user := e.staff.User(t, e.shop.Tenant, changer, "active")
+	e.staff.Grant(t, e.shop.Tenant, user, []string{"order.read", "order.create", "order.return"}, "all", "")
+	v, l := e.variant(e.shop.Seller, 250000, 5), e.variant(e.shop.Seller, 250000, 5)
+	exchange := func(key string, o map[string]any, discount int64) *httptest.ResponseRecorder {
+		return e.returnPost(changer, key, fmt.Sprintf("/api/v1/orders/%s/returns", o["id"]), fmt.Sprintf(
+			`{"kind":"exchange","lines":[{"orderItemId":"%s","qty":1}],"replacement":{"items":[%s]}}`, firstItem(o), m2Line(l, 1, discount)))
+	}
+	first, second := e.deliveredAPIOrder("d1", v), e.deliveredAPIOrder("d2", v)
+	orders := e.count(`SELECT count(*) FROM ord.orders`)
+	expect(t, "đổi có giảm dòng", exchange("x1", first, 20000), http.StatusForbidden, "forbidden")
+	if n, r := e.count(`SELECT count(*) FROM ord.orders`), e.count(`SELECT count(*) FROM ord.returns`); n != orders || r != 0 {
+		t.Errorf("bị từ chối mà có %d đơn (trước %d), %d phiếu", n, orders, r)
+	}
+	mustOK(t, "đổi không giảm", exchange("x2", second, 0), http.StatusCreated)
+	e.staff.Grant(t, e.shop.Tenant, user, []string{"order.discount"}, "all", "")
+	got := mustOK(t, "có order.discount", exchange("x1", first, 20000), http.StatusCreated)
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND line_discount_total = 20000`, got["replacementOrderId"]); n != 1 {
+		t.Errorf("đơn thay thế thiếu giảm dòng: %v", got)
+	}
 }

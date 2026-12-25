@@ -31,11 +31,8 @@ func (h *handler) CancelOrder(ctx context.Context, req *gen.CancelOrderRequest, 
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order
 		}
-		// Kiểm trên kết quả, đơn đang khóa: không có khe hở với lần gửi hãng chạy cùng lúc. Từ chối thì cả tx lùi.
-		if o.Status == order.StatusCancelRequested {
-			if err := canAt(u, o.WarehouseID, permCancel); err != nil {
-				return nil, fmt.Errorf("hủy đơn đã gửi hãng: %w", err)
-			}
+		if err := carrierCancelAllowed(u, o); err != nil {
+			return nil, err
 		}
 		after := o.AuditFields()
 		after["cancelReason"], after["cancelKind"], after["hasNote"] = string(req.Reason), kind, note != ""
@@ -45,6 +42,19 @@ func (h *handler) CancelOrder(ctx context.Context, req *gen.CancelOrderRequest, 
 		return nil, err
 	}
 	return out.(*gen.Order), nil //nolint:forcetypeassert // fn trên trả *gen.Order
+}
+
+// carrierCancelAllowed kiểm u với đơn o vừa hủy xong trong cùng tx: đơn đã gửi hãng (cancel_requested) cần thêm
+// fulfillment.cancel ở kho của đơn, thiếu → errForbiddenTarget và cả tx lùi (PQ-1). Kiểm trên kết quả, đơn đang khóa, nên
+// không có khe hở với lần gửi hãng chạy cùng lúc. Mọi route để nhân viên hủy đơn phải gọi.
+func carrierCancelAllowed(u identity.AuthUser, o order.Order) error {
+	if o.Status != order.StatusCancelRequested {
+		return nil
+	}
+	if err := canAt(u, o.WarehouseID, permCancel); err != nil {
+		return fmt.Errorf("hủy đơn đã gửi hãng: %w", err)
+	}
+	return nil
 }
 
 // isOrderCancelRefusal: lỗi nghiệp vụ của order (đã ánh xạ ở errors.go), hay thiếu quyền ở kho của đơn, là câu trả lời
