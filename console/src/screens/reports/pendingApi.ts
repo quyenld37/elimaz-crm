@@ -11,7 +11,6 @@ export interface RevenueRow {
   key: string;
   placed: number;
   delivered: number;
-  returnFee: number;
   discount: number;
   revenue: number;
   cost?: number;
