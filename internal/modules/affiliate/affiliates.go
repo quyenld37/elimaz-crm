@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -251,6 +252,16 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int
 	return w.save(ctx, tx, f, a, now)
 }
 
+// hasLongNumber: s có dãy từ 9 chữ số, kể cả viết cách nhau bằng khoảng trắng, chấm hay gạch: số giấy tờ, số tài khoản, SĐT.
+func hasLongNumber(s string) bool {
+	return idNumberInText.MatchString(strings.Map(func(r rune) rune {
+		if r == '.' || unicode.IsSpace(r) || unicode.Is(unicode.Pd, r) {
+			return -1
+		}
+		return r
+	}, s))
+}
+
 // VerifyIdentity ghi nhân viên đã xác thực danh tính CTV bằng cách method. note không được chứa số giấy tờ (QĐ12).
 func (w Writer) VerifyIdentity(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, method, note string, a Actor,
 	now time.Time,
@@ -259,7 +270,7 @@ func (w Writer) VerifyIdentity(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 		return Affiliate{}, invalid("method")
 	}
 	note = strings.TrimSpace(note)
-	if utf8.RuneCountInString(note) > 200 || idNumberInText.MatchString(strings.NewReplacer(" ", "", ".", "", "-", "").Replace(note)) {
+	if utf8.RuneCountInString(note) > 200 || hasLongNumber(note) {
 		return Affiliate{}, invalid("note")
 	}
 	f, err := lock(ctx, tx, id, version)

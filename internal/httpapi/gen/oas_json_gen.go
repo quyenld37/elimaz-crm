@@ -90289,6 +90289,18 @@ func (s *PayoutRun) encodeFields(e *jx.Encoder) {
 		e.Int32(s.Payable)
 	}
 	{
+		if s.GrossTotal.Set {
+			e.FieldStart("grossTotal")
+			s.GrossTotal.Encode(e)
+		}
+	}
+	{
+		if s.TaxTotal.Set {
+			e.FieldStart("taxTotal")
+			s.TaxTotal.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("netTotal")
 		s.NetTotal.Encode(e)
 	}
@@ -90320,7 +90332,7 @@ func (s *PayoutRun) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPayoutRun = [19]string{
+var jsonFieldsNameOfPayoutRun = [21]string{
 	0:  "id",
 	1:  "period",
 	2:  "kind",
@@ -90334,12 +90346,14 @@ var jsonFieldsNameOfPayoutRun = [19]string{
 	10: "note",
 	11: "closedAt",
 	12: "payable",
-	13: "netTotal",
-	14: "paidCount",
-	15: "version",
-	16: "blockedCount",
-	17: "preparedByName",
-	18: "approvedByName",
+	13: "grossTotal",
+	14: "taxTotal",
+	15: "netTotal",
+	16: "paidCount",
+	17: "version",
+	18: "blockedCount",
+	19: "preparedByName",
+	20: "approvedByName",
 }
 
 // Decode decodes PayoutRun from json.
@@ -90489,8 +90503,28 @@ func (s *PayoutRun) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"payable\"")
 			}
+		case "grossTotal":
+			if err := func() error {
+				s.GrossTotal.Reset()
+				if err := s.GrossTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grossTotal\"")
+			}
+		case "taxTotal":
+			if err := func() error {
+				s.TaxTotal.Reset()
+				if err := s.TaxTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"taxTotal\"")
+			}
 		case "netTotal":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.NetTotal.Decode(d); err != nil {
 					return err
@@ -90500,7 +90534,7 @@ func (s *PayoutRun) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"netTotal\"")
 			}
 		case "paidCount":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int32()
 				s.PaidCount = int32(v)
@@ -90512,7 +90546,7 @@ func (s *PayoutRun) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"paidCount\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -90564,8 +90598,8 @@ func (s *PayoutRun) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
 		0b10111111,
-		0b11110000,
-		0b00000000,
+		0b10010000,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -124532,6 +124566,358 @@ func (s StaffMemberStatus) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *StaffMemberStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *StaffPayoutProfile) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *StaffPayoutProfile) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("exists")
+		e.Bool(s.Exists)
+	}
+	{
+		e.FieldStart("verified")
+		e.Bool(s.Verified)
+	}
+	{
+		e.FieldStart("holderMatches")
+		e.Bool(s.HolderMatches)
+	}
+	{
+		e.FieldStart("taxCommitment")
+		e.Bool(s.TaxCommitment)
+	}
+	{
+		e.FieldStart("idLast4")
+		e.Str(s.IdLast4)
+	}
+	{
+		e.FieldStart("taxCodeLast4")
+		e.Str(s.TaxCodeLast4)
+	}
+	{
+		e.FieldStart("bankLast4")
+		e.Str(s.BankLast4)
+	}
+	{
+		e.FieldStart("bankBin")
+		e.Str(s.BankBin)
+	}
+	{
+		e.FieldStart("bankName")
+		e.Str(s.BankName)
+	}
+	{
+		e.FieldStart("accountHolder")
+		e.Str(s.AccountHolder)
+	}
+	{
+		if s.VerifiedAt.Set {
+			e.FieldStart("verifiedAt")
+			s.VerifiedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.UpdatedAt.Set {
+			e.FieldStart("updatedAt")
+			s.UpdatedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+	{
+		if s.ApproveNote.Set {
+			e.FieldStart("approveNote")
+			s.ApproveNote.Encode(e)
+		}
+	}
+	{
+		if s.VerifiedBy.Set {
+			e.FieldStart("verifiedBy")
+			s.VerifiedBy.Encode(e)
+		}
+	}
+	{
+		if s.VerifiedByName.Set {
+			e.FieldStart("verifiedByName")
+			s.VerifiedByName.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfStaffPayoutProfile = [16]string{
+	0:  "exists",
+	1:  "verified",
+	2:  "holderMatches",
+	3:  "taxCommitment",
+	4:  "idLast4",
+	5:  "taxCodeLast4",
+	6:  "bankLast4",
+	7:  "bankBin",
+	8:  "bankName",
+	9:  "accountHolder",
+	10: "verifiedAt",
+	11: "updatedAt",
+	12: "version",
+	13: "approveNote",
+	14: "verifiedBy",
+	15: "verifiedByName",
+}
+
+// Decode decodes StaffPayoutProfile from json.
+func (s *StaffPayoutProfile) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode StaffPayoutProfile to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "exists":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Exists = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exists\"")
+			}
+		case "verified":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Verified = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"verified\"")
+			}
+		case "holderMatches":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.HolderMatches = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"holderMatches\"")
+			}
+		case "taxCommitment":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.TaxCommitment = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"taxCommitment\"")
+			}
+		case "idLast4":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.IdLast4 = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"idLast4\"")
+			}
+		case "taxCodeLast4":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.TaxCodeLast4 = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"taxCodeLast4\"")
+			}
+		case "bankLast4":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.BankLast4 = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankLast4\"")
+			}
+		case "bankBin":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.BankBin = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankBin\"")
+			}
+		case "bankName":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.BankName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankName\"")
+			}
+		case "accountHolder":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.AccountHolder = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accountHolder\"")
+			}
+		case "verifiedAt":
+			if err := func() error {
+				s.VerifiedAt.Reset()
+				if err := s.VerifiedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"verifiedAt\"")
+			}
+		case "updatedAt":
+			if err := func() error {
+				s.UpdatedAt.Reset()
+				if err := s.UpdatedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updatedAt\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "approveNote":
+			if err := func() error {
+				s.ApproveNote.Reset()
+				if err := s.ApproveNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"approveNote\"")
+			}
+		case "verifiedBy":
+			if err := func() error {
+				s.VerifiedBy.Reset()
+				if err := s.VerifiedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"verifiedBy\"")
+			}
+		case "verifiedByName":
+			if err := func() error {
+				s.VerifiedByName.Reset()
+				if err := s.VerifiedByName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"verifiedByName\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode StaffPayoutProfile")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00010011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfStaffPayoutProfile) {
+					name = jsonFieldsNameOfStaffPayoutProfile[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *StaffPayoutProfile) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *StaffPayoutProfile) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

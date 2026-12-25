@@ -166,8 +166,15 @@ ON CONFLICT (tenant_id, affiliate_id, terms_version_id) DO NOTHING;
 -- name: GetProfile :one
 SELECT * FROM affiliate.affiliate_payout_profiles WHERE affiliate_id = @affiliate_id;
 
+-- name: GetStaffProfile :one
+-- Kèm tên nhân viên đã duyệt.
+SELECT sqlc.embed(p),
+       coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = p.verified_by), '')::text AS verified_by_name
+FROM affiliate.affiliate_payout_profiles AS p
+WHERE p.affiliate_id = @affiliate_id;
+
 -- name: PutProfile :one
--- Mọi lần sửa bỏ dấu đã duyệt: hồ sơ phải được duyệt lại. Bên gọi đang khóa dòng CTV.
+-- Mọi lần sửa bỏ dấu đã duyệt cùng lý do duyệt: hồ sơ phải được duyệt lại. Bên gọi đang khóa dòng CTV.
 INSERT INTO affiliate.affiliate_payout_profiles AS p
     (tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4,
      tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder,
@@ -192,13 +199,15 @@ SET id_number_enc      = excluded.id_number_enc,
     holder_matches     = excluded.holder_matches,
     verified_at        = NULL,
     verified_by        = NULL,
+    approve_note       = '',
     updated_at         = excluded.updated_at,
     version            = p.version + 1
 RETURNING *;
 
 -- name: VerifyProfile :one
 UPDATE affiliate.affiliate_payout_profiles
-SET verified_at = @now::timestamptz, verified_by = @by::uuid, updated_at = @now::timestamptz, version = version + 1
+SET verified_at = @now::timestamptz, verified_by = @by::uuid, approve_note = @approve_note, updated_at = @now::timestamptz,
+    version = version + 1
 WHERE affiliate_id = @affiliate_id AND version = @version
 RETURNING *;
 

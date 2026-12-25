@@ -335,17 +335,25 @@ func (q *Queries) ListAffiliatePayouts(ctx context.Context, affiliateID uuid.UUI
 
 const listRuns = `-- name: ListRuns :many
 SELECT r.id, r.tenant_id, r.period, r.kind, r.status, r.cutoff_at, r.threshold, r.tax_policy, r.prepared_by, r.prepared_at, r.approved_by, r.approved_at, r.exported_at, r.note, r.closed_at, r.version,
-       (SELECT count(*) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status IN ('draft', 'approved', 'paid'))::int AS payable,
-       (SELECT coalesce(sum(p.net), 0) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status IN ('draft', 'approved', 'paid'))::bigint AS net_total,
-       (SELECT count(*) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status = 'paid')::int AS paid_count,
-       (SELECT count(*) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status = 'blocked')::int AS blocked_count,
+       s.payable::int        AS payable,
+       s.gross_total::bigint AS gross_total,
+       s.tax_total::bigint   AS tax_total,
+       s.net_total::bigint   AS net_total,
+       s.paid_count::int     AS paid_count,
+       s.blocked_count::int  AS blocked_count,
        coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = r.prepared_by), '')::text AS prepared_by_name,
        coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = r.approved_by), '')::text AS approved_by_name
 FROM affiliate.payout_runs AS r
+CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE p.status IN ('draft', 'approved', 'paid'))                         AS payable,
+           coalesce(sum(p.gross) FILTER (WHERE p.status IN ('draft', 'approved', 'paid')), 0)        AS gross_total,
+           coalesce(sum(p.tax_withheld) FILTER (WHERE p.status IN ('draft', 'approved', 'paid')), 0) AS tax_total,
+           coalesce(sum(p.net) FILTER (WHERE p.status IN ('draft', 'approved', 'paid')), 0)          AS net_total,
+           count(*) FILTER (WHERE p.status = 'paid')                                                 AS paid_count,
+           count(*) FILTER (WHERE p.status = 'blocked')                                              AS blocked_count
+    FROM affiliate.payouts AS p
+    WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
+) AS s
 ORDER BY r.period DESC, r.id DESC
 LIMIT 200
 `
@@ -353,6 +361,8 @@ LIMIT 200
 type ListRunsRow struct {
 	AffiliatePayoutRun AffiliatePayoutRun
 	Payable            int32
+	GrossTotal         int64
+	TaxTotal           int64
 	NetTotal           int64
 	PaidCount          int32
 	BlockedCount       int32
@@ -360,6 +370,8 @@ type ListRunsRow struct {
 	ApprovedByName     string
 }
 
+// Ba tổng tiền cùng một tập khoản (nháp, đã duyệt, đã trả) nên gross_total - tax_total = net_total; phải khớp SumPayouts
+// (chi tiết kỳ).
 func (q *Queries) ListRuns(ctx context.Context) ([]ListRunsRow, error) {
 	rows, err := q.db.Query(ctx, listRuns)
 	if err != nil {
@@ -387,6 +399,8 @@ func (q *Queries) ListRuns(ctx context.Context) ([]ListRunsRow, error) {
 			&i.AffiliatePayoutRun.ClosedAt,
 			&i.AffiliatePayoutRun.Version,
 			&i.Payable,
+			&i.GrossTotal,
+			&i.TaxTotal,
 			&i.NetTotal,
 			&i.PaidCount,
 			&i.BlockedCount,

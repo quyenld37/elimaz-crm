@@ -1249,10 +1249,10 @@ func (s *AffiliateDayRow) SetCommission(val Money) {
 
 // Ref: #/components/schemas/AffiliateDetail
 type AffiliateDetail struct {
-	Affiliate Affiliate           `json:"affiliate"`
-	Balances  AffiliateBalances   `json:"balances"`
-	Profile   MaskedPayoutProfile `json:"profile"`
-	Links     []WebAffiliateLink  `json:"links"`
+	Affiliate Affiliate          `json:"affiliate"`
+	Balances  AffiliateBalances  `json:"balances"`
+	Profile   StaffPayoutProfile `json:"profile"`
+	Links     []WebAffiliateLink `json:"links"`
 }
 
 // GetAffiliate returns the value of Affiliate.
@@ -1266,7 +1266,7 @@ func (s *AffiliateDetail) GetBalances() AffiliateBalances {
 }
 
 // GetProfile returns the value of Profile.
-func (s *AffiliateDetail) GetProfile() MaskedPayoutProfile {
+func (s *AffiliateDetail) GetProfile() StaffPayoutProfile {
 	return s.Profile
 }
 
@@ -1286,7 +1286,7 @@ func (s *AffiliateDetail) SetBalances(val AffiliateBalances) {
 }
 
 // SetProfile sets the value of Profile.
-func (s *AffiliateDetail) SetProfile(val MaskedPayoutProfile) {
+func (s *AffiliateDetail) SetProfile(val StaffPayoutProfile) {
 	s.Profile = val
 }
 
@@ -33598,7 +33598,6 @@ func (s *MaskedPayoutProfile) SetVersion(val int64) {
 }
 
 func (*MaskedPayoutProfile) putAffiliatePayoutProfileRes()    {}
-func (*MaskedPayoutProfile) verifyAffiliatePayoutProfileRes() {}
 func (*MaskedPayoutProfile) webAffiliatePutPayoutProfileRes() {}
 
 // Ref: #/components/schemas/Me
@@ -49730,9 +49729,14 @@ type PayoutRun struct {
 	Note       OptString          `json:"note"`
 	ClosedAt   OptDateTime        `json:"closedAt"`
 	Payable    int32              `json:"payable"`
-	NetTotal   Money              `json:"netTotal"`
-	PaidCount  int32              `json:"paidCount"`
-	Version    int64              `json:"version"`
+	// Tổng trước thuế, cùng tập khoản với netTotal (nháp, đã duyệt, đã trả);
+	// grossTotal - taxTotal = netTotal.
+	GrossTotal OptMoney `json:"grossTotal"`
+	// Tổng thuế khấu trừ, cùng tập khoản với netTotal.
+	TaxTotal  OptMoney `json:"taxTotal"`
+	NetTotal  Money    `json:"netTotal"`
+	PaidCount int32    `json:"paidCount"`
+	Version   int64    `json:"version"`
 	// Số khoản bị chặn (chỉ có ở danh sách kỳ).
 	BlockedCount   OptInt32  `json:"blockedCount"`
 	PreparedByName OptString `json:"preparedByName"`
@@ -49802,6 +49806,16 @@ func (s *PayoutRun) GetClosedAt() OptDateTime {
 // GetPayable returns the value of Payable.
 func (s *PayoutRun) GetPayable() int32 {
 	return s.Payable
+}
+
+// GetGrossTotal returns the value of GrossTotal.
+func (s *PayoutRun) GetGrossTotal() OptMoney {
+	return s.GrossTotal
+}
+
+// GetTaxTotal returns the value of TaxTotal.
+func (s *PayoutRun) GetTaxTotal() OptMoney {
+	return s.TaxTotal
 }
 
 // GetNetTotal returns the value of NetTotal.
@@ -49897,6 +49911,16 @@ func (s *PayoutRun) SetClosedAt(val OptDateTime) {
 // SetPayable sets the value of Payable.
 func (s *PayoutRun) SetPayable(val int32) {
 	s.Payable = val
+}
+
+// SetGrossTotal sets the value of GrossTotal.
+func (s *PayoutRun) SetGrossTotal(val OptMoney) {
+	s.GrossTotal = val
+}
+
+// SetTaxTotal sets the value of TaxTotal.
+func (s *PayoutRun) SetTaxTotal(val OptMoney) {
+	s.TaxTotal = val
 }
 
 // SetNetTotal sets the value of NetTotal.
@@ -64578,6 +64602,192 @@ func (s *StaffMemberStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Merged schema.
+// Ref: #/components/schemas/StaffPayoutProfile
+type StaffPayoutProfile struct {
+	Exists        bool        `json:"exists"`
+	Verified      bool        `json:"verified"`
+	HolderMatches bool        `json:"holderMatches"`
+	TaxCommitment bool        `json:"taxCommitment"`
+	IdLast4       string      `json:"idLast4"`
+	TaxCodeLast4  string      `json:"taxCodeLast4"`
+	BankLast4     string      `json:"bankLast4"`
+	BankBin       string      `json:"bankBin"`
+	BankName      string      `json:"bankName"`
+	AccountHolder string      `json:"accountHolder"`
+	VerifiedAt    OptDateTime `json:"verifiedAt"`
+	UpdatedAt     OptDateTime `json:"updatedAt"`
+	Version       int64       `json:"version"`
+	// Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt
+	// không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
+	ApproveNote OptString `json:"approveNote"`
+	// Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
+	VerifiedBy     OptUUID   `json:"verifiedBy"`
+	VerifiedByName OptString `json:"verifiedByName"`
+}
+
+// GetExists returns the value of Exists.
+func (s *StaffPayoutProfile) GetExists() bool {
+	return s.Exists
+}
+
+// GetVerified returns the value of Verified.
+func (s *StaffPayoutProfile) GetVerified() bool {
+	return s.Verified
+}
+
+// GetHolderMatches returns the value of HolderMatches.
+func (s *StaffPayoutProfile) GetHolderMatches() bool {
+	return s.HolderMatches
+}
+
+// GetTaxCommitment returns the value of TaxCommitment.
+func (s *StaffPayoutProfile) GetTaxCommitment() bool {
+	return s.TaxCommitment
+}
+
+// GetIdLast4 returns the value of IdLast4.
+func (s *StaffPayoutProfile) GetIdLast4() string {
+	return s.IdLast4
+}
+
+// GetTaxCodeLast4 returns the value of TaxCodeLast4.
+func (s *StaffPayoutProfile) GetTaxCodeLast4() string {
+	return s.TaxCodeLast4
+}
+
+// GetBankLast4 returns the value of BankLast4.
+func (s *StaffPayoutProfile) GetBankLast4() string {
+	return s.BankLast4
+}
+
+// GetBankBin returns the value of BankBin.
+func (s *StaffPayoutProfile) GetBankBin() string {
+	return s.BankBin
+}
+
+// GetBankName returns the value of BankName.
+func (s *StaffPayoutProfile) GetBankName() string {
+	return s.BankName
+}
+
+// GetAccountHolder returns the value of AccountHolder.
+func (s *StaffPayoutProfile) GetAccountHolder() string {
+	return s.AccountHolder
+}
+
+// GetVerifiedAt returns the value of VerifiedAt.
+func (s *StaffPayoutProfile) GetVerifiedAt() OptDateTime {
+	return s.VerifiedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *StaffPayoutProfile) GetUpdatedAt() OptDateTime {
+	return s.UpdatedAt
+}
+
+// GetVersion returns the value of Version.
+func (s *StaffPayoutProfile) GetVersion() int64 {
+	return s.Version
+}
+
+// GetApproveNote returns the value of ApproveNote.
+func (s *StaffPayoutProfile) GetApproveNote() OptString {
+	return s.ApproveNote
+}
+
+// GetVerifiedBy returns the value of VerifiedBy.
+func (s *StaffPayoutProfile) GetVerifiedBy() OptUUID {
+	return s.VerifiedBy
+}
+
+// GetVerifiedByName returns the value of VerifiedByName.
+func (s *StaffPayoutProfile) GetVerifiedByName() OptString {
+	return s.VerifiedByName
+}
+
+// SetExists sets the value of Exists.
+func (s *StaffPayoutProfile) SetExists(val bool) {
+	s.Exists = val
+}
+
+// SetVerified sets the value of Verified.
+func (s *StaffPayoutProfile) SetVerified(val bool) {
+	s.Verified = val
+}
+
+// SetHolderMatches sets the value of HolderMatches.
+func (s *StaffPayoutProfile) SetHolderMatches(val bool) {
+	s.HolderMatches = val
+}
+
+// SetTaxCommitment sets the value of TaxCommitment.
+func (s *StaffPayoutProfile) SetTaxCommitment(val bool) {
+	s.TaxCommitment = val
+}
+
+// SetIdLast4 sets the value of IdLast4.
+func (s *StaffPayoutProfile) SetIdLast4(val string) {
+	s.IdLast4 = val
+}
+
+// SetTaxCodeLast4 sets the value of TaxCodeLast4.
+func (s *StaffPayoutProfile) SetTaxCodeLast4(val string) {
+	s.TaxCodeLast4 = val
+}
+
+// SetBankLast4 sets the value of BankLast4.
+func (s *StaffPayoutProfile) SetBankLast4(val string) {
+	s.BankLast4 = val
+}
+
+// SetBankBin sets the value of BankBin.
+func (s *StaffPayoutProfile) SetBankBin(val string) {
+	s.BankBin = val
+}
+
+// SetBankName sets the value of BankName.
+func (s *StaffPayoutProfile) SetBankName(val string) {
+	s.BankName = val
+}
+
+// SetAccountHolder sets the value of AccountHolder.
+func (s *StaffPayoutProfile) SetAccountHolder(val string) {
+	s.AccountHolder = val
+}
+
+// SetVerifiedAt sets the value of VerifiedAt.
+func (s *StaffPayoutProfile) SetVerifiedAt(val OptDateTime) {
+	s.VerifiedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *StaffPayoutProfile) SetUpdatedAt(val OptDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetVersion sets the value of Version.
+func (s *StaffPayoutProfile) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetApproveNote sets the value of ApproveNote.
+func (s *StaffPayoutProfile) SetApproveNote(val OptString) {
+	s.ApproveNote = val
+}
+
+// SetVerifiedBy sets the value of VerifiedBy.
+func (s *StaffPayoutProfile) SetVerifiedBy(val OptUUID) {
+	s.VerifiedBy = val
+}
+
+// SetVerifiedByName sets the value of VerifiedByName.
+func (s *StaffPayoutProfile) SetVerifiedByName(val OptString) {
+	s.VerifiedByName = val
+}
+
+func (*StaffPayoutProfile) verifyAffiliatePayoutProfileRes() {}
+
 // Ref: #/components/schemas/StartCustomerImportRequest
 type StartCustomerImportRequest struct {
 	FileId uuid.UUID `json:"fileId"`
@@ -71550,8 +71760,12 @@ func (s *VerifyIdentityRequestMethod) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/VerifyProfileRequest
 type VerifyProfileRequest struct {
-	Version int64     `json:"version"`
-	Reason  OptString `json:"reason"`
+	Version int64 `json:"version"`
+	// Lý do duyệt, được lưu nguyên văn. Tên chủ tài khoản khác tên CTV thì bắt
+	// buộc, ít nhất 10 ký tự (thiếu là holder_mismatch); tên khớp thì tùy chọn. Có dãy
+	// từ 9 chữ số, kể cả viết cách bằng khoảng trắng, chấm hay gạch, là
+	// invalid_input.
+	Reason OptString `json:"reason"`
 }
 
 // GetVersion returns the value of Version.
