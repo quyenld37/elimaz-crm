@@ -271,10 +271,12 @@ func customerFrom(f CustomerFilter, a *sqlArgs) (from, conds string, err error) 
 			"(SELECT * FROM customer.customers_v AS v WHERE v.id = r.id LIMIT 1) AS c"
 	}
 	if f.NamePatterns != nil {
-		// Hồ sơ nào trong nhóm khớp (gốc hay con) thì ra gốc. Giới hạn đã biết: LIKE dưới RLS không đi index, câu quét mọi
-		// khách của shop; khi lên cỡ hàng trăm nghìn khách thì xem lại (đo: TestCustomerListAPI_PageUnder300ms).
-		conds += " AND c.id IN (SELECT n.root_id FROM customer.customers_v AS n WHERE n.name_search LIKE ALL (" +
-			a.add(f.NamePatterns) + "::text[]))"
+		// Hồ sơ nào trong nhóm khớp (gốc hay con) thì ra gốc: gốc so tên ngay ở dòng đang đọc, chỉ hồ sơ con (đã gộp, ít) mới
+		// đọc riêng, nên không ghép lại cả bảng. Giới hạn đã biết: LIKE dưới RLS không đi index, câu quét mọi khách của shop;
+		// khi lên cỡ hàng trăm nghìn khách thì xem lại (đo: TestCustomerListAPI_PageUnder300ms).
+		names := a.add(f.NamePatterns) + "::text[]"
+		conds += " AND (c.name_search LIKE ALL (" + names + ") OR c.id IN (SELECT n.root_id FROM customer.customers_v AS n " +
+			"WHERE n.id <> n.root_id AND n.name_search LIKE ALL (" + names + ")))"
 	}
 	return from, conds, nil
 }
