@@ -37,6 +37,8 @@ Thành công thì kho mới nhập hàng. CRM mới có phiếu trả (`ord.retu
 
 - Doanh thu không đổi cách tính: hàng trả vẫn trừ qua dòng phiếu. Phí trả hàng có cột để báo cáo Doanh thu dùng.
 - `returns.refund_amount` không còn luôn bằng tổng `return_items.refund_amount`.
+- Đường lui: bản cũ thấy đơn trả là đơn đã xác nhận chưa có vận đơn, có thể gửi hãng nhầm. Tắt tự gửi hãng trước khi lùi
+  bản, và không gửi tay các đơn có `order_type = 'customer_return'`.
 
 ## Phương án đã loại
 

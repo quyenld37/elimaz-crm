@@ -141,7 +141,7 @@ func TestReturnOrder_ReceiveOnce(t *testing.T) {
 }
 
 // Đơn trả không vào chỉ số mua hàng của khách: tạo phiếu thì không số nào đổi; kho nhận xong thì vẫn 1 đơn đã giao, chi
-// tiêu giảm đúng tiền hàng trả 275.000 (phí trả hàng không làm tăng chi tiêu).
+// tiêu 680.000 (tiền hàng 650.000, phí ship 30.000) giảm đúng tiền hàng trả 275.000 (phí trả hàng không làm tăng chi tiêu).
 func TestReturnOrder_NotCounted(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
@@ -164,13 +164,13 @@ func TestReturnOrder_NotCounted(t *testing.T) {
 			t.Errorf("%s: %+v, muốn 1 đơn, 1 đã giao, chi tiêu %d", step, s, spent)
 		}
 	}
-	want("trước khi trả", 650000)
+	want("trước khi trả", 680000)
 	r, _ := e.returnA(o, a, 20000)
-	want("vừa tạo đơn trả", 650000)
+	want("vừa tạo đơn trả", 680000)
 	if _, err := e.receive(r, receiveAll(r, order.ConditionSellable)...); err != nil {
 		t.Fatal(err)
 	}
-	want("kho nhận xong", 375000)
+	want("kho nhận xong", 405000)
 }
 
 // Trả 2 cái A phí 50.000 (tiền hàng 550.000, phải trả 500.000), về 1 thiếu 1 → floor(500.000 × 275.000 / 550.000) =
