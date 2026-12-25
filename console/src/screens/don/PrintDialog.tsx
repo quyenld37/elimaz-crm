@@ -202,14 +202,18 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
 export const TEXT_MASKED_PRINT =
   "SĐT khách trên phiếu đang bị che, shipper sẽ không gọi được. Nhờ người có quyền xem SĐT in";
 
+function MaskedPhoneWarning() {
+  return (
+    <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+      {TEXT_MASKED_PRINT}
+    </p>
+  );
+}
+
 export function PrintWarnings({ job }: { job: PrintJob }) {
   return (
     <>
-      {job.ready.some((o) => isMasked(o.shipAddress?.phone ?? "")) && (
-        <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
-          {TEXT_MASKED_PRINT}
-        </p>
-      )}
+      {job.ready.some((o) => isMasked(o.shipAddress?.phone ?? "")) && <MaskedPhoneWarning />}
       {job.failed > 0 && (
         <p role="alert" className="rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg">
           {formatCount(job.failed)} đơn chưa tải được nên không có trong bản in.
@@ -352,7 +356,10 @@ export function PrintReturn({
           </Button>
         }
       >
-        <Preview kind={RETURN_KIND_PRINT} values={[returnValues(r, sender.data)]} frame={frame} />
+        <div className="flex flex-col gap-3">
+          {isMasked(r.customerPhone ?? "") && <MaskedPhoneWarning />}
+          <Preview kind={RETURN_KIND_PRINT} values={[returnValues(r, sender.data)]} frame={frame} />
+        </div>
       </Section>
     </PrintShell>
   );

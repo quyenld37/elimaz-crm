@@ -136,7 +136,9 @@ function LockedHead({ text }: { text: string }) {
 }
 
 function Products({ o }: { o: Order }) {
+  const { can } = usePerms();
   const customer = useQuery({
+    enabled: can(PERM.customerDetail),
     queryKey: queryKey("customer.changed", "detail", o.customerId),
     queryFn: () => unwrap(getCustomer({ path: { id: o.customerId } })),
   });

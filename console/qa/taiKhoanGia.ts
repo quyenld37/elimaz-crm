@@ -21,6 +21,8 @@ const NEW_KEYS = [
   "order.deleted.read",
   "order.return.read",
   "customer.detail",
+  "customer.create",
+  "customer.delete",
   "customer.phone.read",
 ];
 
@@ -35,6 +37,7 @@ const DIRECTOR_LACKS = new Set([
   "order.return.read",
   "order.return.receive",
   "customer.phone.read",
+  "customer.delete",
 ]);
 
 const WAREHOUSE = [

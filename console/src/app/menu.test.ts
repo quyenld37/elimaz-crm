@@ -165,9 +165,24 @@ describe("buildMenu", () => {
     expect(chat?.children.map((c) => c.path)).toEqual(["/inbox"]);
   });
 
+  it("Khách hàng: không vào được màn nào thì ẩn cả mục, kể cả các dòng khóa", () => {
+    const list = [scr("/khach", "Danh sách khách hàng", "Khách hàng", "customer.read")];
+    expect(flat(buildMenu(list, [])).some((i) => i.key === "customers")).toBe(false);
+    const own = flat(buildMenu(list, [grant("customer.read")])).find((i) => i.key === "customers");
+    expect(own?.locked).toBe(LOCKED.customers);
+  });
+
+  it("Tổng quan luôn hiện, kể cả khi thiếu quyền xem số liệu", () => {
+    const home = flat(buildMenu(SCREENS, [])).find((i) => i.key === "home");
+    expect(home?.path).toBe("/bao-cao/tong-quan");
+    expect(home?.children).toEqual([]);
+  });
+
   it("chỉ mục có quyền; không quyền nào thì không mục nào, kể cả Cài đặt", () => {
-    // Mục chỉ có dòng khóa không lộ gì nên vẫn hiện; không mục nào có đường để bấm.
-    expect(flat(buildMenu(SCREENS, [])).every((i) => i.path === null && i.children.length === 0)).toBe(true);
+    // Tổng quan luôn hiện như Nhanh; các mục còn lại không có đường để bấm.
+    const none = flat(buildMenu(SCREENS, []));
+    expect(none.every((i) => i.children.length === 0)).toBe(true);
+    expect(none.filter((i) => i.path !== null).map((i) => i.key)).toEqual(["home"]);
     const only = buildMenu(SCREENS, [grant("p")]);
     expect(flat(only).length).toBeGreaterThan(0);
     const sections = buildMenu([scr("/kho/ton", "Tồn kho", "Kho", "inventory.read")], [grant("inventory.read")]);
@@ -205,5 +220,11 @@ describe("homePath (HV13)", () => {
     const g = ALL_GRANTS.filter((x) => x.permission !== "p");
     expect(homePath(SCREENS, g)).toBeUndefined();
     expect(homePath([scr("/inbox", "Hộp chat", "Hộp chat", "inbox.read")], [grant("inbox.read")])).toBe("/inbox");
+    // Mục Tổng quan vẫn hiện trên menu nhưng không phải trang mở đầu của người không được xem.
+    const list = [
+      ...SCREENS.filter((s) => s.path === "/bao-cao/tong-quan"),
+      scr("/inbox", "Hộp chat", "Hộp chat", "i"),
+    ];
+    expect(homePath(list, [grant("i")])).toBe("/inbox");
   });
 });

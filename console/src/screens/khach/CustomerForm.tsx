@@ -31,12 +31,14 @@ import {
   useReport,
   type FormReport,
 } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import { customerQuery } from "./customerQuery";
 import { AddressList, type AddressEditor } from "./AddressList";
 import { keepNoteDraft } from "./CustomerNotes";
 import {
   EMPTY_DRAFT,
   addressInput,
+  addressPatch,
   birthdayText,
   buildCreate,
   buildUpdate,
@@ -397,7 +399,8 @@ const profileOf = (c: Customer): ProfileDraft => ({ fullName: c.fullName, birthd
 
 const draftOf = (a: Customer["addresses"][number]): AddressDraft => ({
   name: a.address.name,
-  phone: a.address.phone === "" ? "" : displayPhone(a.address.phone),
+  // Số bị che: để trống ô, không đổ số che vào chỗ sẽ gửi đi.
+  phone: a.address.phone === "" || isMasked(a.address.phone) ? "" : displayPhone(a.address.phone),
   line: a.address.line,
   provinceCode: a.address.provinceCode ?? "",
   wardCode: a.address.wardCode ?? "",
@@ -461,6 +464,7 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
           const next = draftOf(a);
           setEditor({
             ...editor,
+            oldPhone: a.address.phone,
             version: a.version,
             base: next,
             draft: mergeDraft(editor.draft, editor.base, next).draft,
@@ -510,16 +514,21 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
   };
   const owner = ownerOf(write.error);
 
-  const addressErrors = editor?.tried === true ? validateAddress(editor.draft) : {};
+  const addressErrors = editor?.tried === true ? validateAddress(editor.draft, editor.oldPhone) : {};
   const saveAddress = async () => {
     if (editor === null) return;
     setEditor({ ...editor, tried: true });
-    if (Object.keys(validateAddress(editor.draft)).length > 0) return;
-    const address = addressInput(editor.draft);
+    if (Object.keys(validateAddress(editor.draft, editor.oldPhone)).length > 0) return;
     const op: CustomerOp =
       editor.id === undefined
-        ? { id, kind: "add-address", address, isDefault: editor.isDefault }
-        : { id, kind: "edit-address", addressId: editor.id, version: editor.version, address };
+        ? { id, kind: "add-address", address: addressInput(editor.draft), isDefault: editor.isDefault }
+        : {
+            id,
+            kind: "edit-address",
+            addressId: editor.id,
+            version: editor.version,
+            address: addressPatch(editor.draft, editor.oldPhone ?? ""),
+          };
     if (await send(op, "Chưa lưu được địa chỉ", "Đã lưu địa chỉ")) setEditor(null);
   };
 
@@ -636,7 +645,7 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
               const phone = shown.identities.find((i) => i.kind === "phone")?.value;
               const d: AddressDraft = {
                 name: shown.fullName,
-                phone: phone === undefined ? "" : displayPhone(phone),
+                phone: phone === undefined || isMasked(phone) ? "" : displayPhone(phone),
                 line: "",
                 provinceCode: "",
                 wardCode: "",
@@ -646,7 +655,15 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
             }}
             onEdit={(a) => {
               const d = draftOf(a);
-              setEditor({ id: a.id, version: a.version, draft: d, base: d, isDefault: a.isDefault, tried: false });
+              setEditor({
+                id: a.id,
+                oldPhone: a.address.phone,
+                version: a.version,
+                draft: d,
+                base: d,
+                isDefault: a.isDefault,
+                tried: false,
+              });
             }}
             onChange={setEditor}
             onSave={() => void saveAddress()}

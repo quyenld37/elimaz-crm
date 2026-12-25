@@ -23,7 +23,9 @@ import {
   formatCount,
   formatDate,
   ColumnTable,
+  PERM,
 } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import type { CustomerColumnId } from "./customerColumns";
 
 interface RowProps {
@@ -52,6 +54,10 @@ const None = ({ text = "–" }: { text?: string }) => <span className="text-fore
 
 /** Menu của một số như màn Đơn hàng. Đường sang Đơn hàng chỉ mang mã khách, không mang SĐT. */
 function PhoneMenu({ c, phone, can }: RowProps & { c: CustomerListItem; phone: string }) {
+  // Số bị che thì không gọi được; menu không còn mục nào thì chỉ hiện chữ.
+  const callable = !isMasked(phone);
+  if (!callable && !can(PERM.orderRead) && !can(PERM.orderCreate))
+    return <span className="tabular-nums">{displayPhone(phone)}</span>;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -78,11 +84,13 @@ function PhoneMenu({ c, phone, can }: RowProps & { c: CustomerListItem; phone: s
             </Link>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem asChild className="py-1.5">
-          <a href={`tel:${phone}`}>
-            <Phone /> Gọi điện
-          </a>
-        </DropdownMenuItem>
+        {callable && (
+          <DropdownMenuItem asChild className="py-1.5">
+            <a href={`tel:${phone}`}>
+              <Phone /> Gọi điện
+            </a>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -105,7 +113,9 @@ function RowMenu({
   onEdit,
   onDelete,
 }: RowProps & Pick<Openable, "onEdit" | "onDelete"> & { c: CustomerListItem }) {
-  if (!can("customer.write")) return null;
+  const edit = can(PERM.customerDetail) && can(PERM.customerUpdate);
+  const remove = can(PERM.customerDetail) && can(PERM.customerDelete);
+  if (!edit && !remove) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -114,40 +124,48 @@ function RowMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem
-          className="py-1.5"
-          onSelect={() => {
-            onEdit(c.id);
-          }}
-        >
-          <Pencil /> Sửa
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          className="py-1.5"
-          onSelect={() => {
-            onDelete(c.id);
-          }}
-        >
-          <Trash2 /> Xóa
-        </DropdownMenuItem>
+        {edit && (
+          <DropdownMenuItem
+            className="py-1.5"
+            onSelect={() => {
+              onEdit(c.id);
+            }}
+          >
+            <Pencil /> Sửa
+          </DropdownMenuItem>
+        )}
+        {remove && (
+          <DropdownMenuItem
+            variant="destructive"
+            className="py-1.5"
+            onSelect={() => {
+              onDelete(c.id);
+            }}
+          >
+            <Trash2 /> Xóa
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function Name({ c, onOpen }: Pick<Openable, "onOpen"> & { c: CustomerListItem }) {
+function Name({ c, can, onOpen }: RowProps & Pick<Openable, "onOpen"> & { c: CustomerListItem }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <Button
-        variant="link"
-        className="h-auto min-w-0 shrink justify-start p-0 font-semibold text-foreground"
-        onClick={() => {
-          onOpen(c.id);
-        }}
-      >
-        <span className="truncate">{c.fullName}</span>
-      </Button>
+      {can(PERM.customerDetail) ? (
+        <Button
+          variant="link"
+          className="h-auto min-w-0 shrink justify-start p-0 font-semibold text-foreground"
+          onClick={() => {
+            onOpen(c.id);
+          }}
+        >
+          <span className="truncate">{c.fullName}</span>
+        </Button>
+      ) : (
+        <span className="truncate font-semibold">{c.fullName}</span>
+      )}
       {oftenReturns(c.stats) && <StatusBadge hue="orange">Hay hoàn</StatusBadge>}
     </div>
   );
@@ -178,7 +196,7 @@ function CustomerCell({
     case "name":
       return (
         <>
-          <Name c={c} onOpen={onOpen} />
+          <Name c={c} can={can} onOpen={onOpen} />
           {!columns.has("address") && <div className="line-clamp-2 text-xs text-foreground-mid">{addressText(c)}</div>}
         </>
       );
@@ -192,7 +210,7 @@ function CustomerCell({
       return <Money value={s.totalSpent} className="font-semibold" />;
     case "buys":
       // Lịch sử mua cần quyền xem đơn: thiếu thì chỉ hiện số.
-      return s.deliveredCount === 0 || !can("order.read") ? (
+      return s.deliveredCount === 0 || !can(PERM.orderRead) || !can(PERM.customerDetail) ? (
         <span className="tabular-nums">{formatCount(s.deliveredCount)}</span>
       ) : (
         <Button
@@ -256,8 +274,12 @@ export function DesktopTable({
           // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
           <TableRow
             key={c.id}
-            className="cursor-pointer border-0 bg-card transition-none hover:bg-muted"
+            className={cn(
+              "border-0 bg-card transition-none hover:bg-muted",
+              can(PERM.customerDetail) && "cursor-pointer",
+            )}
             onClick={(e) => {
+              if (!can(PERM.customerDetail)) return;
               openRow(e, () => {
                 onOpen(c.id);
               });
@@ -300,6 +322,7 @@ export function PhoneRow({
     <li
       className="flex flex-col gap-1.5 p-3"
       onClick={(e) => {
+        if (!can(PERM.customerDetail)) return;
         openRow(e, () => {
           onOpen(c.id);
         });
@@ -307,7 +330,7 @@ export function PhoneRow({
     >
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <Name c={c} onOpen={onOpen} />
+          <Name c={c} can={can} onOpen={onOpen} />
           <div className="text-xs text-foreground-mid tabular-nums">{c.code}</div>
         </div>
         <RowMenu c={c} can={can} onEdit={onEdit} onDelete={onDelete} />

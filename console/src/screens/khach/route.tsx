@@ -21,7 +21,7 @@ export const screens: readonly ScreenRoute[] = [
     path: "/khach/:id",
     label: "Hồ sơ khách",
     group: "Khách hàng",
-    permission: "customer.read",
+    permission: "customer.detail",
     hidden: true,
     order: 900,
     element: <CustomerRedirect />,

@@ -247,7 +247,7 @@ export function OrderForm({
   const pickedId = customer.kind === "existing" ? customer.id : "";
   const profile = useQuery({
     queryKey: queryKey("customer.changed", "detail", pickedId),
-    enabled: pickedId !== "",
+    enabled: pickedId !== "" && can(PERM.customerDetail),
     queryFn: () => unwrap(getCustomer({ path: { id: pickedId } })),
   });
   // Đơn copy đã có sẵn địa chỉ của đơn gốc: không điền đè bằng địa chỉ mặc định của khách.

@@ -71,6 +71,7 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
     canQuote,
   );
   const customer = useQuery({
+    enabled: can(PERM.customerDetail),
     queryKey: queryKey("customer.changed", "detail", o.customerId),
     queryFn: () => unwrap(getCustomer({ path: { id: o.customerId } })),
   });

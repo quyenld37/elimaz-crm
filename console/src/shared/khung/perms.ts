@@ -31,7 +31,12 @@ export const PERM = {
   shipmentCancel: "fulfillment.cancel",
   shipmentPrint: "fulfillment.print",
   shipmentPack: "fulfillment.pack",
+  customerRead: "customer.read",
   customerDetail: "customer.detail",
+  customerCreate: "customer.create",
+  customerUpdate: "customer.write",
+  customerDelete: "customer.delete",
+  customerMerge: "customer.merge",
 } as const;
 
 /** Quyền một mục cần; nhiều khóa là cần đủ. */

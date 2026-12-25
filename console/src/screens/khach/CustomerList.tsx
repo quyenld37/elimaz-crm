@@ -30,6 +30,7 @@ import {
   useColumns,
   useDebounced,
   usePerms,
+  PERM,
   patchParams,
   CreateMenu,
 } from "../../shared/khung";
@@ -77,8 +78,16 @@ let kept = { text: "", code: "" };
 
 export function CustomerList() {
   const [sp, setSp] = useSearchParams();
-  const { tab, ranges } = readUrl(sp);
+  const url = readUrl(sp);
+  const { ranges } = url;
   const { can } = usePerms();
+  const canCreate = can(PERM.customerCreate);
+  const seeDetail = can(PERM.customerDetail);
+  const canEdit = seeDetail && can(PERM.customerUpdate);
+  // Hộp xóa đọc hồ sơ để lấy phiên bản nên cần cả quyền xem chi tiết.
+  const canDelete = seeDetail && can(PERM.customerDelete);
+  const seeDeleted = can(PERM.customerDelete);
+  const tab = url.tab === "deleted" && !seeDeleted ? "all" : url.tab;
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const columns = useColumns(CUSTOMER_COLUMNS_KEY, CUSTOMER_COLUMNS, narrow ? NARROW_HIDDEN : []);
@@ -107,12 +116,13 @@ export function CustomerList() {
     show({ tab, ranges, page: next.length + 1 });
   };
   // Popup một khách nằm trên đường link; tab, ô số, ô tìm của danh sách giữ nguyên khi mở, đóng.
-  const openId = sp.get("khach") ?? "";
+  const openId = seeDetail ? (sp.get("khach") ?? "") : "";
   const open = (id: string) => {
     setSp((prev) => patchParams(prev, openPatch(id)), { replace: true });
   };
   // Form thêm, sửa nằm trên đường link; đang mở form thì popup khách (nếu có) chờ phía sau.
-  const editId = can("customer.write") ? (sp.get("sua") ?? "") : "";
+  const asked = sp.get("sua") ?? "";
+  const editId = (asked === "moi" ? canCreate : canEdit) ? asked : "";
   const edit = (id: string) => {
     setSp((prev) => patchParams(prev, { sua: id }), { replace: true });
   };
@@ -144,7 +154,7 @@ export function CustomerList() {
     queryKey: queryKey("customer.changed", "tab-counts"),
     queryFn: () => unwrap(countCustomers()),
   });
-  const deleted = useDeletedCustomers();
+  const deleted = useDeletedCustomers(seeDeleted);
   const rows = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const from = cursors.length * Number(size);
@@ -170,7 +180,7 @@ export function CustomerList() {
       <PageHeader
         title="Khách hàng"
         actions={
-          can("customer.write") ? (
+          canCreate ? (
             <CreateMenu later="Nhập excel">
               <DropdownMenuItem
                 className="py-1.5"
@@ -188,6 +198,7 @@ export function CustomerList() {
         <CustomerTabs
           tab={tab}
           counts={counts.data}
+          seeDeleted={seeDeleted}
           deleted={deleted.data?.length}
           onTab={(next) => {
             setAt({ key: "", cursors: [] });
@@ -318,7 +329,7 @@ export function CustomerList() {
           onOpen={open}
         />
       )}
-      {deleting !== "" && (
+      {deleting !== "" && canDelete && (
         <DeleteCustomer
           id={deleting}
           onDone={() => {
@@ -349,10 +360,12 @@ function CustomerTabs({
   tab,
   counts,
   deleted,
+  seeDeleted,
   onTab,
 }: {
   tab: TabKey;
   counts: CustomerCounts | undefined;
+  seeDeleted: boolean;
   deleted: number | undefined;
   onTab: (tab: TabKey) => void;
 }) {
@@ -364,7 +377,7 @@ function CustomerTabs({
   };
   // Điện thoại: hàng tab dài hơn màn, mở thẳng đường link thì cuộn tới tab đang đứng. Số đếm về sau làm hàng dài thêm.
   const bar = useRef<HTMLDivElement>(null);
-  const counted = counts !== undefined && deleted !== undefined;
+  const counted = counts !== undefined && (!seeDeleted || deleted !== undefined);
   useEffect(() => {
     bar.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab, counted]);
@@ -382,7 +395,7 @@ function CustomerTabs({
           aria-label="Nhóm khách"
           className="h-11 min-w-max justify-start px-2 group-data-horizontal/tabs:h-11"
         >
-          {TABS.map((t) => {
+          {TABS.filter((t) => t.key !== "deleted" || seeDeleted).map((t) => {
             const n = count[t.key];
             const text =
               t.key === "deleted"

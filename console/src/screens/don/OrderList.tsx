@@ -233,7 +233,7 @@ export function OrderList() {
   useLiveReload();
   const customer = useQuery({
     queryKey: queryKey("customer.changed", "detail", f.customer),
-    enabled: f.customer !== "",
+    enabled: f.customer !== "" && can(PERM.customerDetail),
     queryFn: () => unwrap(getCustomer({ path: { id: f.customer } })),
   });
   const staff = useStaff();
