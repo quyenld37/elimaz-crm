@@ -78,6 +78,12 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
 - Đơn web (Task 193, `order.Writer.CreateFromWeb`): báo giá lại không khóa → đường tạo đơn bán thường trong một
   savepoint (khách (5) → đơn mới (7) → `coupons` (10) → `stock_balances` (11)) → ghi cột web lên đơn, dòng vừa chèn →
   danh tính `web_account` (khóa lại dòng khách đã giữ ở nhóm 5, không chờ mới) → `idempotency_keys` (13).
+- **Giá vốn lúc giao xong (BC-1, 0813):** đường giao (`Consume`, `ConsumeByItems`, `ConsumePartial`) chỉ **đọc**
+  `inventory.variant_costs`, không khóa, trong câu đổi dòng giữ hàng, tức sau khi đã khóa `stock_balances`. Không khóa
+  (kể cả `FOR SHARE`) vì đơn giao thẳng từ held khóa số dư ở bước đi giao trước, khóa Giá vốn sau đó là ngược thứ tự
+  với phiếu nhập và gây deadlock. Số đọc được vẫn đúng: đường đổi Giá vốn giữ khóa số dư mọi kho của mã tới lúc commit,
+  nên ai đang giữ một số dư của mã thì Giá vốn đã commit của mã đó không đổi. Đường mới nào sửa `variant_costs` phải
+  khóa số dư mọi kho của mã như vậy. Kiểm bằng `TestIssueCost_ConcurrentReceipt`.
 - **Bảng mới** được xếp vào bảng này trong cùng commit với migration tạo ra nó. Review của task có migration kiểm việc
   này.
 

@@ -38,7 +38,8 @@ type PartialLine struct {
 // ConsumePartial ghi phần khách đã nhận của các dòng đơn đang đi giao (TD09, Q-15), trong tx của bên gọi. Mỗi dòng đơn
 // có đúng một giữ hàng in_transit: Qty bằng số đang giữ → như ConsumeByItems (consumed, bước consume); 0 < Qty < số đang
 // giữ → giữ hàng bớt Qty, vẫn in_transit (phần chưa giao), in_transit −Qty, on_hand −Qty, sổ doc_type order, doc_id = mã
-// giữ hàng, bước consume_partial. Không tách dòng giữ hàng. Mỗi giữ hàng chỉ giao một phần một lần và giao đủ một lần.
+// giữ hàng, bước consume_partial. Không tách dòng giữ hàng; Giá vốn lúc này của phần vừa giao lưu ở partial_unit_cost
+// (BC-1). Mỗi giữ hàng chỉ giao một phần một lần và giao đủ một lần.
 // Lỗi (cả lệnh không đổi gì): không dòng, Qty ≤ 0, thiếu mã, trùng dòng đơn, tác nhân lạ → ErrInvalidInput; dòng đơn
 // không có (hoặc có hơn một) giữ hàng in_transit, Qty lớn hơn số đang giữ, đã giao một phần (hay đã giao đủ rồi bị đảo)
 // → ErrStateConflict; tồn thực không đủ → *StockShortError.
@@ -203,8 +204,8 @@ func checkNotDone(ctx context.Context, q *store.Queries, rs []store.LockReservat
 // ReverseConsumption đảo phiếu xuất của các dòng đơn đã giao (TD10, Q-1: hãng sửa "đã giao" thành "hoàn"), trong tx của
 // bên gọi: mọi giữ hàng consumed của orderItemIDs → in_transit; mỗi (biến thể, kho) on_hand +q rồi in_transit +q (q là
 // số đang giữ của giữ hàng: phần đã giao qua ConsumePartial vẫn tính đã giao), sổ doc_type adjust, doc_id = ref (mã sự
-// kiện đảo), bước reverse_consume, một stock.changed. Sau đảo hàng đi đường hoàn (ReleaseInTransitByItems); Consume lại
-// giữ hàng đã đảo không được hỗ trợ. Cùng ref lần hai → nil, không đổi gì. reason rỗng → ErrReasonRequired; reason sai
+// kiện đảo), bước reverse_consume, một stock.changed; Giá vốn đã lưu lúc giao về NULL (BC-1).
+// Sau đảo hàng đi đường hoàn (ReleaseInTransitByItems); Consume lại giữ hàng đã đảo không được hỗ trợ. Cùng ref lần hai → nil, không đổi gì. reason rỗng → ErrReasonRequired; reason sai
 // mẫu ^[a-z][a-z0-9_]{0,63}$, ref rỗng, không dòng đơn, tác nhân lạ → ErrInvalidInput; không giữ hàng consumed nào →
 // ErrStateConflict. reason không lưu ở inventory (bên gọi ghi trong sự kiện của nó).
 func (w Writer) ReverseConsumption(ctx context.Context, tx pgx.Tx, orderItemIDs []uuid.UUID, ref uuid.UUID,

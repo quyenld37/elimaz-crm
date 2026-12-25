@@ -53,6 +53,9 @@ BC-4, BC-5 không chờ giá vốn lúc giao, làm trước được. BC-1 nên 
 - Khóa: đọc `variant_costs` đúng chỗ ADR-46 đã xếp, ngay trước `stock_balances`.
 - View `inventory.order_item_costs_v (order_item_id, variant_id, warehouse_id, quantity, unit_cost)`: chỉ dòng `consumed`, `security_invoker`.
 - Không điền ngược đơn cũ: không biết giá lúc đó.
+- Mã thật khác plan (25/12): giao một phần không tách dòng giữ hàng, dòng vẫn `in_transit` với số còn lại. Nên thêm cột `partial_unit_cost`, và view có thêm dòng cho phần đã giao đó (số cái lấy từ sổ `consume_partial`). Một dòng đơn có thể có hai dòng trong view: BC-2 cộng lại.
+- `variant_costs` chỉ đọc, không khóa, sau khi đã khóa `stock_balances`; lý do ở ADR-46.
+- Giao đủ lại đúng dòng giữ hàng đã đảo hiện bị sổ tồn chặn (Q-T96-7, có từ trước): sau khi đảo, hàng đi đường hoàn.
 
 - [ ] **Bước 1: test thất bại.** `TestIssueCost_OnDeliver` (Giá vốn 150.000đ, giao 2 → dòng ghi 150.000đ). `TestIssueCost_NotChangedLater` (nhập thêm giá khác → dòng cũ vẫn 150.000đ). `TestIssueCost_Missing` → NULL. `TestIssueCost_Partial` (gửi 3, giao 2). `TestIssueCost_ReverseThenDeliver`. `TestIssueCost_ConcurrentReceipt`: giao và nhập kho cùng lúc, không deadlock, giá là một trong hai số hợp lệ.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
