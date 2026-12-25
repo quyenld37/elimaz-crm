@@ -433,8 +433,8 @@ INSERT INTO promotion.coupons (tenant_id, code, batch_id, name, discount_kind, v
                                channels, bound_phone, max_uses, per_customer_limit, valid_from, valid_to, created_by)
 SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid, ($1::text[])[i]::citext, $2::uuid, $3::text,
        $4::text, $5::bigint, $6::bigint, $7::bigint,
-       $8::text[], NULLIF(($9::text[])[i], ''), 1, $10::int, $11::timestamptz,
-       $12::timestamptz, $13::uuid
+       $8::text[], NULLIF(($9::text[])[i], ''), $10::int, $11::int,
+       $12::timestamptz, $13::timestamptz, $14::uuid
 FROM generate_series(1, cardinality($1::text[])) AS i
 ON CONFLICT (tenant_id, code) DO NOTHING
 RETURNING code::text AS code
@@ -450,6 +450,7 @@ type InsertCouponsBulkParams struct {
 	MinSubtotal      int64
 	Channels         []string
 	Phones           []string
+	MaxUses          int32
 	PerCustomerLimit pgtype.Int4
 	ValidFrom        time.Time
 	ValidTo          time.Time
@@ -469,6 +470,7 @@ func (q *Queries) InsertCouponsBulk(ctx context.Context, arg InsertCouponsBulkPa
 		arg.MinSubtotal,
 		arg.Channels,
 		arg.Phones,
+		arg.MaxUses,
 		arg.PerCustomerLimit,
 		arg.ValidFrom,
 		arg.ValidTo,

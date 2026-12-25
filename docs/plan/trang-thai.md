@@ -48,7 +48,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chốt 25/12 | đang: TQ-1, TQ-2, TQ-3 xong (PR #41, #43, #45); TQ-4 chờ KHO-2 | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chờ chủ shop | chưa | chưa | chưa |
+| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chờ chủ shop | đang: BC-4, BC-5 xong (PR #60, #63); BC-1 ở PR #71; BC-2, BC-3 chờ | chưa | chưa |
 | 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |

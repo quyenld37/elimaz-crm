@@ -4082,7 +4082,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createCouponBatch
-      summary: 'Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã gắn SĐT đó (Task M2-14)'
+      summary: 'Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng template.maxUses lần (Task M2-14, KM-1)'
       x-permission: promotion.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -9595,7 +9595,8 @@ paths:
       description: |
         date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn snapshot); ngày tương lai → 400 bad_date;
         trước bản chụp đầu tiên hay ngày chưa chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là
-        tiền tố SKU. Dòng mọi ngăn bằng 0 bị ẩn.
+        tiền tố SKU; search, stockLevel lọc thêm; không gửi stockLevel thì dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể bán
+        × giá) khi đọc số dư hôm nay và available > 0; costValue cần thêm quyền catalog.cost.read.
       x-permission: report.inventory.read
       parameters:
         - name: date
@@ -9606,6 +9607,8 @@ paths:
             format: date
         - $ref: "#/components/parameters/ReportWarehouseID"
         - $ref: "#/components/parameters/ReportSKUPrefix"
+        - $ref: "#/components/parameters/ReportStockSearch"
+        - $ref: "#/components/parameters/ReportStockLevel"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/ReportPageLimit"
       responses:
@@ -9622,8 +9625,9 @@ paths:
       operationId: getInventoryStockTotals
       summary: 'Tổng tồn và giá trị tồn hôm nay của mọi kho người xem được thấy (Tổng quan, PR TQ-3)'
       description: |
-        Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có thể bán × giá; Có thể bán âm thì
-        cộng số âm. Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost.
+        Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có thể bán × giá, chỉ cộng dòng Có thể bán > 0
+        (dòng ≤ 0 không tính thành tiền). Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost,
+        missingCostRows.
       x-permission: report.inventory.read
       parameters:
         - name: warehouseIds
@@ -9638,6 +9642,8 @@ paths:
               format: uuid
           explode: true
         - $ref: "#/components/parameters/ReportSKUPrefix"
+        - $ref: "#/components/parameters/ReportStockSearch"
+        - $ref: "#/components/parameters/ReportStockLevel"
         - name: productId
           in: query
           required: false
@@ -12320,7 +12326,7 @@ components:
       name: basis
       in: query
       required: false
-      description: 'placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)'
+      description: 'placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)'
       schema:
         type: string
         enum: [placed, completed]
@@ -12483,6 +12489,21 @@ components:
       schema:
         type: string
         format: uuid
+    ReportStockSearch:
+      name: search
+      in: query
+      required: false
+      description: Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
+      schema:
+        type: string
+        maxLength: 100
+    ReportStockLevel:
+      name: stockLevel
+      in: query
+      required: false
+      description: Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0
+      schema:
+        $ref: "#/components/schemas/ReportStockLevel"
     ReportSKUPrefix:
       name: q
       in: query
@@ -12925,6 +12946,11 @@ components:
           description: Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale — mọi món thiếu hàng (Task 200)
           items:
             $ref: "#/components/schemas/FlashShortage"
+        codes:
+          type: array
+          description: Chỉ có ở code_taken của createCouponBatch — tối đa 20 mã tự nhập bị trùng, theo thứ tự nhập (KM-1)
+          items:
+            type: string
         count:
           type: integer
           format: int32
@@ -19685,6 +19711,12 @@ components:
         validTo:
           type: string
           format: date-time
+        maxUses:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: Số lần dùng của mỗi mã, bỏ trống là 1; lô của website chỉ nhận 1 (KM-1)
     CreateCouponRequest:
       type: object
       additionalProperties: false
@@ -19786,7 +19818,7 @@ components:
     CreateCouponBatchRequest:
       type: object
       additionalProperties: false
-      required: [name, quantity, template]
+      required: [name, template]
       properties:
         name:
           type: string
@@ -19800,7 +19832,7 @@ components:
           format: int32
           minimum: 1
           maximum: 100000
-          description: Bằng số SĐT khi có boundPhones
+          description: Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT khi có boundPhones
         template:
           $ref: "#/components/schemas/CouponTemplate"
         boundPhones:
@@ -19808,6 +19840,14 @@ components:
           maxItems: 100000
           items:
             $ref: "#/components/schemas/PhoneInput"
+        codes:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items:
+            type: string
+            pattern: "^[A-Za-z0-9-]{3,32}$"
+          description: Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
     CouponBatch:
       type: object
       required: [id, name, prefix, quantity, template, createdAt]
@@ -26252,9 +26292,13 @@ components:
           type: array
           items:
             type: string
+    ReportStockLevel:
+      type: string
+      description: all là mọi dòng, on_hand là onHand khác 0, available là available khác 0
+      enum: [all, on_hand, available]
     InventoryStockRow:
       type: object
-      required: [variantId, sku, productName, color, size, warehouseId, warehouseName, onHand, held, inTransit, damaged, available]
+      required: [variantId, productId, sku, productName, color, size, warehouseId, warehouseName, onHand, held, inTransit, damaged, available]
       properties:
         variantId:
           type: string
@@ -26288,6 +26332,15 @@ components:
           type: integer
           format: int64
           description: onHand − damaged − held − inTransit
+        productId:
+          type: string
+          format: uuid
+        saleValue:
+          $ref: "#/components/schemas/SignedMoney"
+          description: available × giá bán. Vắng mặt khi available ≤ 0 hay ở bản chụp ngày cũ
+        costValue:
+          $ref: "#/components/schemas/SignedMoney"
+          description: available × Giá vốn. Vắng mặt khi available ≤ 0, ở bản chụp ngày cũ, khi biến thể chưa có Giá vốn, hay khi thiếu quyền catalog.cost.read
     InventoryStock:
       type: object
       required: [status, date, source, rows]
@@ -26323,7 +26376,7 @@ components:
           run_in_background: "#/components/schemas/RunInBackground"
     InventoryStockTotals:
       type: object
-      required: [quantity, held, inTransit, available, saleValue]
+      required: [quantity, held, inTransit, available, saleValue, rowCount]
       properties:
         quantity:
           $ref: "#/components/schemas/ReportCount"
@@ -26338,13 +26391,19 @@ components:
           description: Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm
         saleValue:
           $ref: "#/components/schemas/SignedMoney"
-          description: Tổng Có thể bán × giá bán; có thể âm
+          description: Tổng Có thể bán × giá bán của các dòng Có thể bán > 0
         costValue:
           $ref: "#/components/schemas/SignedMoney"
-          description: Tổng Có thể bán × Giá vốn của các biến thể đã có Giá vốn; có thể âm. Vắng mặt khi thiếu quyền catalog.cost.read
+          description: Tổng Có thể bán × Giá vốn của các dòng Có thể bán > 0 đã có Giá vốn. Vắng mặt khi thiếu quyền catalog.cost.read
         missingCost:
           $ref: "#/components/schemas/ReportCount"
-          description: Số biến thể chưa có Giá vốn (không cộng vào costValue; một biến thể ở nhiều kho đếm một lần). Vắng mặt khi thiếu quyền catalog.cost.read
+          description: Số biến thể chưa có Giá vốn ở dòng Có thể bán > 0 (không cộng vào costValue; một biến thể ở nhiều kho đếm một lần). Vắng mặt khi thiếu quyền catalog.cost.read
+        rowCount:
+          $ref: "#/components/schemas/ReportCount"
+          description: Số dòng (biến thể × kho) khớp bộ lọc, bằng số dòng của mọi trang getInventoryStock
+        missingCostRows:
+          $ref: "#/components/schemas/ReportCount"
+          description: Số dòng trong rowCount có Có thể bán > 0 mà chưa có Giá vốn. Vắng mặt khi thiếu quyền catalog.cost.read
     InventoryMovementRow:
       type: object
       required: [variantId, sku, productName, color, size, warehouseId, opening, imported, returnedIn, sold, exportedOther, adjusted, closing, damagedClosing]

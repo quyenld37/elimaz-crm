@@ -18696,6 +18696,11 @@ type GetInventoryStockParams struct {
 	WarehouseId OptUUID `json:",omitempty,omitzero"`
 	// Tiền tố SKU (không phân biệt dấu cách đầu cuối).
 	Q OptString `json:",omitempty,omitzero"`
+	// Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã
+	// vạch (đúng cả chuỗi).
+	Search OptString `json:",omitempty,omitzero"`
+	// Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0.
+	StockLevel OptReportStockLevel `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -18727,6 +18732,24 @@ func unpackGetInventoryStockParams(packed middleware.Parameters) (params GetInve
 		}
 		if v, ok := packed[key]; ok {
 			params.Q = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "search",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Search = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "stockLevel",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.StockLevel = v.(OptReportStockLevel)
 		}
 	}
 	{
@@ -18902,6 +18925,130 @@ func decodeGetInventoryStockParams(args [0]string, argsEscaped bool, r *http.Req
 			Err:  err,
 		}
 	}
+	// Decode query: search.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "search",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSearchVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSearchVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Search.SetTo(paramsDotSearchVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Search.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     100,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "search",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: stockLevel.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "stockLevel",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStockLevelVal ReportStockLevel
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStockLevelVal = ReportStockLevel(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.StockLevel.SetTo(paramsDotStockLevelVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.StockLevel.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "stockLevel",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode query: cursor.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
@@ -19051,6 +19198,11 @@ type GetInventoryStockTotalsParams struct {
 	WarehouseIds []uuid.UUID `json:",omitempty"`
 	// Tiền tố SKU (không phân biệt dấu cách đầu cuối).
 	Q OptString `json:",omitempty,omitzero"`
+	// Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã
+	// vạch (đúng cả chuỗi).
+	Search OptString `json:",omitempty,omitzero"`
+	// Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0.
+	StockLevel OptReportStockLevel `json:",omitempty,omitzero"`
 	// Chỉ các biến thể của sản phẩm này.
 	ProductId OptUUID `json:",omitempty,omitzero"`
 }
@@ -19072,6 +19224,24 @@ func unpackGetInventoryStockTotalsParams(packed middleware.Parameters) (params G
 		}
 		if v, ok := packed[key]; ok {
 			params.Q = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "search",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Search = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "stockLevel",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.StockLevel = v.(OptReportStockLevel)
 		}
 	}
 	{
@@ -19212,6 +19382,130 @@ func decodeGetInventoryStockTotalsParams(args [0]string, argsEscaped bool, r *ht
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "q",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: search.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "search",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSearchVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSearchVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Search.SetTo(paramsDotSearchVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Search.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     100,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "search",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: stockLevel.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "stockLevel",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStockLevelVal ReportStockLevel
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStockLevelVal = ReportStockLevel(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.StockLevel.SetTo(paramsDotStockLevelVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.StockLevel.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "stockLevel",
 			In:   "query",
 			Err:  err,
 		}
@@ -21777,8 +22071,8 @@ type GetSalesOrdersReportParams struct {
 	From time.Time
 	// Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu.
 	To time.Time
-	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn
-	// về kho (Q4).
+	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao
+	// cuối của đơn) hay hoàn về kho (Q4).
 	Basis   OptReportBasis     `json:",omitempty,omitzero"`
 	GroupBy OptReportDimension `json:",omitempty,omitzero"`
 	// Kênh của đơn (lặp tham số cho nhiều kênh).
@@ -42017,8 +42311,8 @@ type ListSalesOrdersDrilldownParams struct {
 	From time.Time
 	// Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu.
 	To time.Time
-	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn
-	// về kho (Q4).
+	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao
+	// cuối của đơn) hay hoàn về kho (Q4).
 	Basis OptReportBasis `json:",omitempty,omitzero"`
 	// Kênh của đơn (lặp tham số cho nhiều kênh).
 	Channel []OrderChannel `json:",omitempty"`

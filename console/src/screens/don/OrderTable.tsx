@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
   type Columns,
@@ -25,6 +25,7 @@ import {
   formatDateTime,
   listTime,
   thumbSrc,
+  ColumnHead,
 } from "../../shared/khung";
 import { areaText, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
@@ -395,11 +396,7 @@ export function DesktopTable({
         <TableHeader className="sticky top-0 z-10 bg-muted">
           <TableRow className="bg-inherit hover:bg-inherit">
             {c.shown.map((col) => (
-              <TableHead
-                key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn("border-b text-small font-semibold text-foreground-mid", ALIGN[col.id], col.className)}
-              >
+              <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
                 {col.id === "pick" ? (
                   <Checkbox
                     aria-label="Chọn cả trang"
@@ -413,7 +410,7 @@ export function DesktopTable({
                 ) : (
                   col.label
                 )}
-              </TableHead>
+              </ColumnHead>
             ))}
           </TableRow>
         </TableHeader>

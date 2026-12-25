@@ -21,6 +21,7 @@ export { ColumnMenu } from "./ColumnMenu";
 export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
+export { ColumnHead } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 /** Popup: đầu có biểu tượng, thân cuộn, chân nút. Không tự ghép Dialog ở màn. */
 export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup";
@@ -28,8 +29,8 @@ export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 /** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
 export { FullDialog, useLeaveGuard } from "./FullDialog";
-/** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedMenu nút "Tùy chọn khác". */
-export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked";
+/** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedTabs hàng tab, LockedMenu một nút mở ra danh sách. */
+export { LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked";
 /** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */
 export { Pager, SIZES, pageNav, pageRange } from "./Pager";
 /** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */

@@ -1459,7 +1459,7 @@ export const updateCoupon = <ThrowOnError extends boolean = false>(options: Opti
 export const listCouponBatches = <ThrowOnError extends boolean = false>(options?: Options<ListCouponBatchesData, ThrowOnError>): RequestResult<ListCouponBatchesResponses, ListCouponBatchesErrors, ThrowOnError> => (options?.client ?? client).get<ListCouponBatchesResponses, ListCouponBatchesErrors, ThrowOnError>({ url: '/api/v1/coupon-batches', ...options });
 
 /**
- * Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã gắn SĐT đó (Task M2-14)
+ * Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng template.maxUses lần (Task M2-14, KM-1)
  */
 export const createCouponBatch = <ThrowOnError extends boolean = false>(options: Options<CreateCouponBatchData, ThrowOnError>): RequestResult<CreateCouponBatchResponses, CreateCouponBatchErrors, ThrowOnError> => (options.client ?? client).post<CreateCouponBatchResponses, CreateCouponBatchErrors, ThrowOnError>({
     url: '/api/v1/coupon-batches',
@@ -3697,7 +3697,8 @@ export const getSalesReportFilters = <ThrowOnError extends boolean = false>(opti
  *
  * date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn snapshot); ngày tương lai → 400 bad_date;
  * trước bản chụp đầu tiên hay ngày chưa chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là
- * tiền tố SKU. Dòng mọi ngăn bằng 0 bị ẩn.
+ * tiền tố SKU; search, stockLevel lọc thêm; không gửi stockLevel thì dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể bán
+ * × giá) khi đọc số dư hôm nay và available > 0; costValue cần thêm quyền catalog.cost.read.
  *
  */
 export const getInventoryStock = <ThrowOnError extends boolean = false>(options?: Options<GetInventoryStockData, ThrowOnError>): RequestResult<GetInventoryStockResponses, GetInventoryStockErrors, ThrowOnError> => (options?.client ?? client).get<GetInventoryStockResponses, GetInventoryStockErrors, ThrowOnError>({ url: '/api/v1/reports/inventory/stock', ...options });
@@ -3705,8 +3706,9 @@ export const getInventoryStock = <ThrowOnError extends boolean = false>(options?
 /**
  * Tổng tồn và giá trị tồn hôm nay của mọi kho người xem được thấy (Tổng quan, PR TQ-3)
  *
- * Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có thể bán × giá; Có thể bán âm thì
- * cộng số âm. Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost.
+ * Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có thể bán × giá, chỉ cộng dòng Có thể bán > 0
+ * (dòng ≤ 0 không tính thành tiền). Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost,
+ * missingCostRows.
  *
  */
 export const getInventoryStockTotals = <ThrowOnError extends boolean = false>(options?: Options<GetInventoryStockTotalsData, ThrowOnError>): RequestResult<GetInventoryStockTotalsResponses, GetInventoryStockTotalsErrors, ThrowOnError> => (options?.client ?? client).get<GetInventoryStockTotalsResponses, GetInventoryStockTotalsErrors, ThrowOnError>({ url: '/api/v1/reports/inventory/stock/totals', ...options });

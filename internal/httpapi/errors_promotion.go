@@ -61,6 +61,19 @@ func promotionError(err error) (status int, code string, ok bool) {
 	})
 }
 
+// promotionDetail: lỗi promotion có thân riêng: mã bị từ chối kèm lý do, danh sách mã trùng của đợt tự nhập (KM-1), món
+// flash sale thiếu hàng.
+func promotionDetail(err error) (errorBody, int, bool) {
+	if e, ok := errors.AsType[*promotion.RejectError](err); ok {
+		reason := string(e.Reason)
+		return errorBody{Error: codeCouponRejected, Reason: &reason}, http.StatusUnprocessableEntity, true
+	}
+	if e, ok := errors.AsType[*promotion.CodesTakenError](err); ok {
+		return errorBody{Error: codeCodeTaken, Codes: e.Codes}, http.StatusConflict, true
+	}
+	return flashShortageDetail(err)
+}
+
 // flashShortageDetail: thiếu hàng khi lên lịch, thêm suất đợt flash sale (Task 200) → 409 insufficient_stock kèm mọi
 // món thiếu.
 func flashShortageDetail(err error) (errorBody, int, bool) {

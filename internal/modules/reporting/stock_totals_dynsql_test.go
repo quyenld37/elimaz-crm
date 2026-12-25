@@ -2,7 +2,6 @@ package reporting_test
 
 import (
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -16,10 +15,10 @@ import (
 )
 
 // totalsNums là StockTotals với CostValue không con trỏ (-1: nil) để so bằng ==.
-type totalsNums struct{ quantity, held, inTransit, available, sale, cost, missing int64 }
+type totalsNums struct{ quantity, held, inTransit, available, sale, cost, missing, rows, missingRows int64 }
 
 func numsOf(t reporting.StockTotals) totalsNums {
-	n := totalsNums{t.Quantity, t.Held, t.InTransit, t.Available, t.SaleValue, -1, t.MissingCost}
+	n := totalsNums{t.Quantity, t.Held, t.InTransit, t.Available, t.SaleValue, -1, t.MissingCost, t.Rows, t.MissingCostRows}
 	if t.CostValue != nil {
 		n.cost = *t.CostValue
 	}
@@ -87,7 +86,7 @@ func (e stockEnv) valuesSeed(t *testing.T) (missing uuid.UUID) {
 	return missing
 }
 
-// Số viết tay: giá trị = Có thể bán × giá, dòng âm cộng số âm; biến thể thiếu Giá vốn (dù có Giá nhập, dù ở hai kho)
+// Số viết tay: giá trị = Có thể bán × giá, dòng Có thể bán ≤ 0 không cộng; biến thể thiếu Giá vốn (dù có Giá nhập, dù ở hai kho)
 // không vào giá trị vốn và đếm một lần; người không xem giá vốn chỉ mất hai số vốn; lọc tiền tố SKU, sản phẩm, kho.
 func TestStockTotals_Values(t *testing.T) {
 	t.Parallel()
@@ -98,19 +97,22 @@ func TestStockTotals_Values(t *testing.T) {
 	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT product_id FROM catalog.variants WHERE id = $1", missing).Scan(&shirt)
 	})
-	// Bán: 4×200.000 − 2×200.000 + 6×150.000 + 2×300.000 = 1.900.000; vốn: 4×120.000 − 2×120.000 + 2×100.000 = 440.000.
+	// Bán: 4×200.000 + 6×150.000 + 2×300.000 = 2.300.000; vốn: 4×120.000 + 2×100.000 = 680.000 (dòng −2 không tính).
 	for _, c := range []struct {
 		name    string
 		f       reporting.StockTotalsFilter
 		seeCost bool
 		want    totalsNums
 	}{
-		{"cả shop", reporting.StockTotalsFilter{}, true, totalsNums{19, 5, 3, 10, 1_900_000, 440_000, 1}},
-		{"không xem giá vốn", reporting.StockTotalsFilter{}, false, totalsNums{19, 5, 3, 10, 1_900_000, -1, 0}},
-		{"kho W2", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}}, true, totalsNums{4, 3, 0, 1, 350_000, -40_000, 1}},
-		{"tiền tố, chỉ dòng âm", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, Q: " ao-a-s "}, true, totalsNums{1, 3, 0, -2, -400_000, -240_000, 0}},
-		{"sản phẩm áo", reporting.StockTotalsFilter{ProductID: &shirt}, true, totalsNums{17, 5, 3, 8, 1_300_000, 240_000, 1}},
-		{"chỉ mã thiếu giá vốn", reporting.StockTotalsFilter{Q: "AO-A-M"}, true, totalsNums{6, 0, 0, 6, 900_000, 0, 1}},
+		{"cả shop", reporting.StockTotalsFilter{}, true, totalsNums{19, 5, 3, 10, 2_300_000, 680_000, 1, 5, 2}},
+		{"không xem giá vốn", reporting.StockTotalsFilter{}, false, totalsNums{19, 5, 3, 10, 2_300_000, -1, 0, 5, 0}},
+		{"kho W2", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}}, true, totalsNums{4, 3, 0, 1, 750_000, 200_000, 1, 3, 1}},
+		{"tiền tố, chỉ dòng âm, không giá trị", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, Q: " ao-a-s "}, true, totalsNums{1, 3, 0, -2, 0, 0, 0, 1, 0}},
+		{"sản phẩm áo", reporting.StockTotalsFilter{ProductID: &shirt}, true, totalsNums{17, 5, 3, 8, 1_700_000, 480_000, 1, 4, 2}},
+		{"chỉ mã thiếu giá vốn", reporting.StockTotalsFilter{Q: "AO-A-M"}, true, totalsNums{6, 0, 0, 6, 900_000, 0, 1, 2, 2}},
+		{"tìm theo tên", reporting.StockTotalsFilter{StockMatch: reporting.StockMatch{Search: "ao a"}}, true, totalsNums{17, 5, 3, 8, 1_700_000, 480_000, 1, 4, 2}},
+		{"tìm theo tên, một kho", reporting.StockTotalsFilter{WarehouseIDs: []uuid.UUID{e.wh2}, StockMatch: reporting.StockMatch{Search: "quan"}}, true, totalsNums{2, 0, 0, 2, 600_000, 200_000, 0, 1, 0}},
+		{"tìm không ra", reporting.StockTotalsFilter{StockMatch: reporting.StockMatch{Search: "khong co"}}, true, totalsNums{}},
 	} {
 		if got := e.totals(t, u, c.f, c.seeCost); got != c.want {
 			t.Errorf("%s: %+v, mong %+v", c.name, got, c.want)
@@ -127,7 +129,7 @@ func TestStockTotals_Scope(t *testing.T) {
 	t.Parallel()
 	e := newStockEnv(t)
 	e.valuesSeed(t)
-	wantW := totalsNums{15, 2, 3, 9, 1_550_000, 480_000, 1} // 4×200.000 + 5×150.000; 4×120.000
+	wantW := totalsNums{15, 2, 3, 9, 1_550_000, 480_000, 1, 2, 1} // 4×200.000 + 5×150.000; 4×120.000
 	w := e.invUser(e.wh)
 	if got := e.totals(t, w, reporting.StockTotalsFilter{}, true); got != wantW {
 		t.Errorf("chỉ kho W: %+v, mong %+v", got, wantW)
@@ -174,8 +176,9 @@ func TestStockTotals_Empty(t *testing.T) {
 	}
 }
 
-// Thuộc tính (rapid): với sổ, giá bán, Giá vốn, phạm vi, bộ lọc ngẫu nhiên, tổng tồn bằng tổng mọi dòng (đi hết các
-// trang) của báo cáo tồn hôm nay cùng bộ lọc, nhân giá tính trong Go.
+// Thuộc tính (rapid): với sổ, giá bán, Giá vốn, phạm vi, bộ lọc (tiền tố, tìm, mức tồn) ngẫu nhiên, tổng tồn bằng tổng
+// mọi dòng (đi hết các trang) của báo cáo tồn hôm nay cùng bộ lọc; giá trị từng dòng bằng Có thể bán × giá
+// tính trong Go, vắng khi Có thể bán ≤ 0.
 func TestStockTotals_EqualsRows(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
@@ -192,13 +195,15 @@ func TestStockTotals_EqualsRows(t *testing.T) {
 				e.avgCost(t, v, costs[v])
 			}
 		}
-		u := e.invUser()
 		scope := whs
+		var one []uuid.UUID
 		if rapid.Bool().Draw(rt, "oneWarehouse") {
-			scope = whs[:1]
-			u = e.invUser(scope...)
+			scope, one = whs[:1], whs[:1]
 		}
+		u := withCost(e.invUser(one...))
 		f := reporting.StockTotalsFilter{Q: rapid.SampledFrom([]string{"", "P-", "p-2", "Q"}).Draw(rt, "q")}
+		f.Level = rapid.SampledFrom([]reporting.StockLevel{"", reporting.StockAll, reporting.StockOnHand, reporting.StockAvailable}).Draw(rt, "level")
+		f.Search = rapid.SampledFrom([]string{"", "p-", "P-1", "khong-co"}).Draw(rt, "search")
 		if n := rapid.IntRange(0, len(scope)).Draw(rt, "warehouses"); n > 0 {
 			f.WarehouseIDs = scope[len(scope)-n:]
 		}
@@ -208,8 +213,38 @@ func TestStockTotals_EqualsRows(t *testing.T) {
 	})
 }
 
-// sumRows cộng mọi dòng của báo cáo tồn hôm nay với bộ lọc f (mỗi kho một lượt, trang 2 dòng), nhân giá trong Go.
+// sumRows cộng mọi dòng của báo cáo tồn hôm nay với bộ lọc f, nhân giá trong Go; kiểm luôn giá trị từng dòng.
 func (e stockEnv) sumRows(t *testing.T, u identity.AuthUser, f reporting.StockTotalsFilter, prices map[uuid.UUID]int64, costs map[uuid.UUID]*int64) totalsNums {
+	t.Helper()
+	var sum totalsNums
+	missing := map[uuid.UUID]bool{}
+	for _, row := range e.everyRow(t, u, f) {
+		sum.quantity += row.OnHand
+		sum.held += row.Held
+		sum.inTransit += row.InTransit
+		sum.available += row.Available
+		sum.rows++
+		var sale, cost *int64 // Có thể bán ≤ 0: không có giá trị
+		if row.Available > 0 {
+			sale = new(row.Available * prices[row.VariantID])
+			sum.sale += *sale
+			if c := costs[row.VariantID]; c != nil {
+				cost = new(row.Available * *c)
+				sum.cost += *cost
+			} else {
+				sum.missingRows++
+				missing[row.VariantID] = true
+			}
+		}
+		checkMoney(t, row.SKU+" giá bán", row.SaleValue, sale)
+		checkMoney(t, row.SKU+" giá vốn", row.CostValue, cost)
+	}
+	sum.missing = int64(len(missing))
+	return sum
+}
+
+// everyRow đọc mọi dòng của báo cáo tồn hôm nay với bộ lọc f: mỗi kho một lượt, trang 2 dòng.
+func (e stockEnv) everyRow(t *testing.T, u identity.AuthUser, f reporting.StockTotalsFilter) []reporting.StockRow {
 	t.Helper()
 	filters := []*uuid.UUID{nil}
 	if len(f.WarehouseIDs) > 0 {
@@ -218,30 +253,17 @@ func (e stockEnv) sumRows(t *testing.T, u identity.AuthUser, f reporting.StockTo
 			filters = append(filters, &id)
 		}
 	}
-	var sum totalsNums
-	var missing []uuid.UUID
+	var rows []reporting.StockRow
 	for _, wh := range filters {
-		p := reporting.StockParams{StockPage: reporting.StockPage{WarehouseID: wh, SKUPrefix: f.Q, Limit: 2}}
+		p := reporting.StockParams{StockMatch: f.StockMatch, StockPage: reporting.StockPage{WarehouseID: wh, SKUPrefix: f.Q, Limit: 2}}
 		for {
 			r := e.mustStock(t, u, p)
-			for _, row := range r.Rows {
-				sum.quantity += row.OnHand
-				sum.held += row.Held
-				sum.inTransit += row.InTransit
-				sum.available += row.Available
-				sum.sale += row.Available * prices[row.VariantID]
-				if c := costs[row.VariantID]; c != nil {
-					sum.cost += row.Available * *c
-				} else if !slices.Contains(missing, row.VariantID) {
-					missing = append(missing, row.VariantID)
-				}
-			}
+			rows = append(rows, r.Rows...)
 			if r.Next == nil {
 				break
 			}
 			p.Cursor = r.Next.String()
 		}
 	}
-	sum.missing = int64(len(missing))
-	return sum
+	return rows
 }

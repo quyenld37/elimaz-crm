@@ -199,11 +199,7 @@ func TestOverview_DaysSumToTotal(t *testing.T) {
 		if err != nil {
 			rt.Fatal(err)
 		}
-		var channels OverviewChannel
-		for _, c := range r.Channels {
-			channels.Now, channels.Previous = channels.Now.add(c.Now), channels.Previous.add(c.Previous)
-			channels.NowCost, channels.PreviousCost = channels.NowCost.add(c.NowCost), channels.PreviousCost.add(c.PreviousCost)
-		}
+		channels := sumChannels(r.Channels)
 		if channels != r.Total {
 			rt.Fatalf("tổng các kênh %+v ≠ Tổng %+v", channels, r.Total)
 		}
@@ -222,6 +218,15 @@ func TestOverview_DaysSumToTotal(t *testing.T) {
 			rt.Fatalf("Tổng %+v ≠ mô hình %+v", r.Total, want)
 		}
 	})
+}
+
+func sumChannels(rows []OverviewChannel) OverviewChannel {
+	var out OverviewChannel
+	for _, c := range rows {
+		out.Now, out.Previous = out.Now.add(c.Now), out.Previous.add(c.Previous)
+		out.NowCost, out.PreviousCost = out.NowCost.add(c.NowCost), out.PreviousCost.add(c.PreviousCost)
+	}
+	return out
 }
 
 // modelTrio đếm bằng Go các đơn tạo trong p mà phạm vi s thấy.

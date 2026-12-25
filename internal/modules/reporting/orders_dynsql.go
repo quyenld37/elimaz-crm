@@ -30,7 +30,7 @@ type anchor int
 
 const (
 	anchorPlaced         anchor = iota // dòng lịch sử lên đơn
-	anchorDelivered                    // dòng lịch sử giao thành công
+	anchorDelivered                    // dòng lịch sử giao thành công lần cuối của đơn
 	anchorReturned                     // dòng lịch sử hoàn về kho
 	anchorCustomerReturn               // phiếu khách trả đã nhận
 	anchorCurrent                      // trạng thái hiện tại, không theo kỳ
@@ -75,13 +75,22 @@ var currentRules = map[Metric]metricRule{
 // anchorSQL: bảng sự kiện (bí danh ev), điều kiện hằng của dòng sự kiện, cột thời gian của mốc. Dòng lịch sử lúc tạo
 // của M2 có from_status = ” (view trả coalesce, G8); đơn tạo từ nháp lên ở dòng draft → new/confirmed.
 //
+// Giao thành công: chỉ lần giao cuối của đơn, xét toàn bộ lịch sử chứ không chỉ trong kỳ (chủ shop 25/12/2026: đơn giao
+// xong, bị đảo, giao lại thì ngày giao là lần cuối, như hoa hồng và lịch sử mua), nên mỗi đơn thuộc đúng một kỳ. OFFSET 0
+// giữ NOT EXISTS là câu con tra chỉ mục order_status_history_order theo từng đơn; không có nó, planner được đổi thành
+// phép nối quét mọi dòng delivered của tenant.
+//
 //nolint:gochecknoglobals // bảng hằng chỉ đọc
 var anchorSQL = map[anchor]struct{ from, cond, at string }{
 	anchorPlaced: {
 		"ord.order_status_history_v ev",
 		"ev.to_status IN ('new', 'confirmed') AND ev.from_status IN ('', 'draft')", "ev.occurred_at",
 	},
-	anchorDelivered:      {"ord.order_status_history_v ev", "ev.to_status = 'delivered'", "ev.occurred_at"},
+	anchorDelivered: {
+		"ord.order_status_history_v ev",
+		`ev.to_status = 'delivered' AND NOT EXISTS (SELECT 1 FROM ord.order_status_history_v later
+		WHERE later.order_id = ev.order_id AND later.to_status = 'delivered' AND later.occurred_at > ev.occurred_at OFFSET 0)`, "ev.occurred_at",
+	},
 	anchorReturned:       {"ord.order_status_history_v ev", "ev.to_status = 'returned'", "ev.occurred_at"},
 	anchorCustomerReturn: {"ord.returns_v ev", "ev.kind = 'customer_return' AND ev.status <> 'cancelled'", "ev.received_at"},
 }
@@ -112,7 +121,8 @@ const orderSetColumns = `o.id AS order_id, %s AS event_at, o.code, o.customer_id
 // 227): số tổng, số của từng ô, danh sách chi tiết và tệp xuất gọi cùng hàm này. Tập gồm đơn của người bán s.SellerID
 // (ADR-29), trong phạm vi Page của s (không AllPages thì đơn không gắn Page bị loại), thỏa điều kiện thời gian của m
 // theo f.Basis trên bảng sự kiện bằng khoảng UTC (dùng chỉ mục), các bộ lọc của f và điều kiện của cell. Mỗi đơn có
-// tối đa một dòng, mốc event_at là dòng sự kiện sớm nhất khớp. Giá trị lạ → ErrBadParams, trước khi có câu nào.
+// tối đa một dòng, mốc event_at là dòng sự kiện sớm nhất khớp (giao thành công: lần giao cuối, xem anchorSQL).
+// Giá trị lạ → ErrBadParams, trước khi có câu nào.
 func orderSet(s DataScope, f OrderFilter, m Metric, cell *Cell, b *sqlBuilder) (string, error) {
 	sel, err := orderSetSelect(s, f, m, cell, b)
 	if err != nil {
@@ -157,7 +167,7 @@ func orderSetSelect(s DataScope, f OrderFilter, m Metric, cell *Cell, b *sqlBuil
 	if outer == "" {
 		return inner, nil
 	}
-	return "SELECT * FROM (" + inner + ") AS first_event WHERE " + outer, nil
+	return "SELECT * FROM (" + inner + ") AS one_event WHERE " + outer, nil
 }
 
 // ruleFor chọn quy tắc của cột số m theo cơ sở ngày; kiểm cơ sở ngày, cột số, kỳ.
@@ -241,7 +251,7 @@ func filterConds(s DataScope, f OrderFilter, b *sqlBuilder) ([]string, error) {
 }
 
 // cellCond dựng điều kiện của ô: cond trên cột của đơn, hoặc dayCond trên mốc event_at của tập (chiều day: ngày giờ
-// VN của mốc theo cơ sở, xét sau khi đã chọn dòng sự kiện sớm nhất, để ô khớp với cách nhóm theo ngày). Chiều status:
+// VN của mốc theo cơ sở, xét sau khi mỗi đơn đã còn một dòng, để ô khớp với cách nhóm theo ngày). Chiều status:
 // khóa là nhãn gộp (orderview.LabelKey).
 func cellCond(c Cell, b *sqlBuilder) (cond, dayCond string, err error) {
 	bad := func() (string, string, error) {
