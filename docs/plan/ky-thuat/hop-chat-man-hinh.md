@@ -53,7 +53,7 @@ Còn lại dùng client sinh. Dữ liệu giả: tạo `console/qa/fakeHopChat.t
 **Tệp:** tạo trong `screens/inbox/`: `InboxScreen.tsx`, `ConversationList.tsx`, `ConversationRow.tsx`, `FilterPanel.tsx`; sửa `route.tsx`, `platform.ts`, `inboxRules.ts` và test, `console/qa/devGia.ts`; tạo `console/qa/fakeHopChat.ts`.
 
 - [ ] **Bước 1:** dữ liệu giả: 0, 5, 200 hội thoại; Facebook 2 page, Zalo OA 1 page; tên dài; tin chỉ có ảnh; chưa đọc 120; tin gửi lỗi; bình luận; nút bơm tin mới liên tục để thử cuộn.
-- [ ] **Bước 2:** ba cột 320, co giãn, 400; từ 768 đến 1100 hai cột; 375 một cột có nút quay lại. Bộ lọc nằm trên URL, chữ tìm thì không; lần sau mở lại giữ bộ lọc cũ. Tìm từ 2 chữ hoặc 4 số.
+- [ ] **Bước 2:** ba cột 320, co giãn, 400; từ 768 đến 1359 hai cột; 375 một cột có nút quay lại. Bộ lọc nằm trên URL, chữ tìm thì không; lần sau mở lại giữ bộ lọc cũ. Tìm từ 2 chữ hoặc 4 số.
 - [ ] **Bước 3:** tin mới: đang ở đầu danh sách thì dòng lên đầu; đang cuộn thì hiện "n tin mới", danh sách đứng yên. Mất kết nối, page hỏng, chưa có page, lọc không ra là bốn câu khác nhau. Nút Khách chưa trả lời khóa.
 - [ ] **Bước 4:** sửa test cũ của `platform.ts` cho tiền tố mới (`zl_`, `pzl_`, `ttm_`, `tts_`). Kiểm, commit, báo điều phối đánh ✅.
 
