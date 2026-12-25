@@ -38,6 +38,12 @@ const (
 	StatusCancelled = "cancelled"
 )
 
+// Loại đối tác của phiếu (cột party).
+const (
+	PartySupplier = "supplier" // nhà cung cấp; không đòi SupplierID
+	PartyOther    = "other"
+)
+
 // Giới hạn của phiếu (CHECK tương ứng ở migrations/0116_stock_documents.sql).
 const (
 	MaxDocumentLines = 500
@@ -51,6 +57,7 @@ const (
 type Document struct {
 	ID, WarehouseID     uuid.UUID
 	Code, Kind, Status  string
+	Party               string
 	SupplierID          *uuid.UUID
 	SupplierName        string
 	Note                string
@@ -65,10 +72,11 @@ type Document struct {
 	TotalValue *int64
 }
 
-// DocumentInput là dữ liệu tạo phiếu nháp. SupplierID chỉ cho phiếu nhập.
+// DocumentInput là dữ liệu tạo phiếu nháp. SupplierID chỉ cho phiếu nhập. Party rỗng → PartyOther.
 type DocumentInput struct {
 	WarehouseID uuid.UUID
 	Kind        string
+	Party       string
 	SupplierID  *uuid.UUID
 	Note        string
 }
@@ -78,6 +86,11 @@ type DocumentLine struct {
 	VariantID uuid.UUID
 	Quantity  int32
 	UnitCost  *int64
+	// Chỉ đường đọc (GetDocument và các hàm trả nó) điền, đường ghi bỏ qua: biến thể, mẫu và ảnh (ảnh cùng màu trước, rồi
+	// theo vị trí; nil khi mẫu chưa có ảnh). Bên gọi lấy đường dẫn ảnh bằng catalog.ResolveImages.
+	ProductID                              uuid.UUID
+	SKU, Barcode, ProductName, Color, Size string
+	ImageID, ImageFileID                   *uuid.UUID
 }
 
 // DocumentFilter lọc ListDocuments. AllWarehouses = false → chỉ các kho WarehouseIDs (rỗng: không phiếu nào).
@@ -121,11 +134,16 @@ var docPrefix = map[string]string{ //nolint:gochecknoglobals // bảng tiền t�
 }
 
 // CreateDocument tạo phiếu nháp (chưa có dòng) ở kho in.WarehouseID; mã phiếu sinh từ sequence. Lỗi: ErrInvalidInput
-// (loại lạ, ghi chú dài), ErrSupplierNotForKind, ErrNotFound (kho hay nhà cung cấp không có), ErrSupplierArchived.
+// (loại, party lạ, ghi chú dài), ErrSupplierNotForKind, ErrNotFound (kho hay nhà cung cấp không có), ErrSupplierArchived.
 func CreateDocument(ctx context.Context, tx pgx.Tx, in DocumentInput, a Actor) (Document, error) {
+	if in.Party == "" {
+		in.Party = PartyOther
+	}
 	switch {
 	case !a.valid():
 		return Document{}, fmt.Errorf("%w: tác nhân %q", ErrInvalidInput, a.Type)
+	case in.Party != PartySupplier && in.Party != PartyOther:
+		return Document{}, fmt.Errorf("%w: loại đối tác %q", ErrInvalidInput, in.Party)
 	case !validKind(in.Kind):
 		return Document{}, fmt.Errorf("%w: loại phiếu %q", ErrInvalidInput, in.Kind)
 	case utf8.RuneCountInString(in.Note) > maxNote:
@@ -151,7 +169,7 @@ func CreateDocument(ctx context.Context, tx pgx.Tx, in DocumentInput, a Actor) (
 	}
 	id, err := q.InsertDocument(ctx, store.InsertDocumentParams{
 		Code: fmt.Sprintf("%s-%06d", docPrefix[in.Kind], n), Kind: in.Kind, SupplierID: pgUUID(in.SupplierID),
-		Note: in.Note, CreatedBy: actorUUID(a), WarehouseID: in.WarehouseID,
+		Note: in.Note, CreatedBy: actorUUID(a), WarehouseID: in.WarehouseID, Party: in.Party,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Document{}, ErrNotFound // kho không có hoặc của tenant khác
@@ -314,13 +332,19 @@ func GetDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Document, error)
 		return Document{}, fmt.Errorf("đọc phiếu: %w", err)
 	}
 	d := documentOf(store.ListDocumentsRow(r))
-	lines, err := q.ListDocumentLines(ctx, id)
+	lines, err := q.ListDocumentLineDetails(ctx, id)
 	if err != nil {
 		return Document{}, fmt.Errorf("đọc dòng phiếu: %w", err)
 	}
 	d.Lines = make([]DocumentLine, 0, len(lines))
 	for _, l := range lines {
-		dl := DocumentLine{VariantID: l.VariantID, Quantity: l.Quantity}
+		dl := DocumentLine{
+			VariantID: l.VariantID, Quantity: l.Quantity, ProductID: l.ProductID, SKU: l.Sku, Barcode: l.Barcode,
+			ProductName: l.ProductName, Color: l.Color, Size: l.Size,
+		}
+		if l.ImageID != uuid.Nil {
+			dl.ImageID, dl.ImageFileID = &l.ImageID, &l.ImageFileID
+		}
 		if l.UnitCost.Valid {
 			dl.UnitCost = &l.UnitCost.Int64
 		}
@@ -416,7 +440,7 @@ func checkLines(kind string, lines []DocumentLine) error {
 
 func documentOf(r store.ListDocumentsRow) Document {
 	d := Document{
-		ID: r.ID, WarehouseID: r.WarehouseID, Code: r.Code, Kind: r.Kind, Status: r.Status, SupplierName: r.SupplierName,
+		ID: r.ID, WarehouseID: r.WarehouseID, Code: r.Code, Kind: r.Kind, Status: r.Status, Party: r.Party, SupplierName: r.SupplierName,
 		Note: r.Note, CreatedAt: r.CreatedAt, Version: r.Version,
 		SupplierID: fromPgUUID(r.SupplierID), CreatedBy: fromPgUUID(r.CreatedBy), PostedBy: fromPgUUID(r.PostedBy),
 	}
