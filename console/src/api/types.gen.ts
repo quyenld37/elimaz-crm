@@ -24696,7 +24696,7 @@ export type EraseAffiliatePersonalDataError = EraseAffiliatePersonalDataErrors[k
 
 export type EraseAffiliatePersonalDataResponses = {
     /**
-     * CTV sau khi xóa
+     * CTV đã gắn cờ đã xóa
      */
     200: Affiliate;
 };

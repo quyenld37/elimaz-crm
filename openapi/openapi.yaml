@@ -11053,7 +11053,10 @@ paths:
   /api/v1/affiliates/{id}/erase-personal-data:
     post:
       operationId: eraseAffiliatePersonalData
-      summary: Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)
+      summary: Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)
+      description: |
+        Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh, ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ
+        mới. Gọi lại trên hồ sơ đã xóa thì không đổi gì.
       x-permission: affiliate.settings.manage
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -11066,7 +11069,7 @@ paths:
               $ref: "#/components/schemas/AffiliateVersionRequest"
       responses:
         "200":
-          description: CTV sau khi xóa
+          description: CTV đã gắn cờ đã xóa
           content:
             application/json:
               schema:

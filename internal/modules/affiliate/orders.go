@@ -513,9 +513,16 @@ func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if att.ReviewStatus != ReviewHeld {
 		return Attribution{}, ErrInvalidTransition
 	}
-	status, rr := ReviewOK, ""
-	if !release {
-		status, rr = ReviewRejected, "manual"
+	status, rr := ReviewRejected, "manual"
+	if release {
+		f, err := Get(ctx, tx, att.AffiliateID)
+		if err != nil {
+			return Attribution{}, err
+		}
+		if f.ErasedAt != nil { // CTV đã xóa: chỉ còn từ chối được
+			return Attribution{}, ErrInvalidTransition
+		}
+		status, rr = ReviewOK, ""
 	}
 	return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, status, rr, a, now)
 }

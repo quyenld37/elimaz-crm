@@ -4294,7 +4294,11 @@ export const changeAffiliateCode = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)
+ * Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)
+ *
+ * Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh, ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ
+ * mới. Gọi lại trên hồ sơ đã xóa thì không đổi gì.
+ *
  */
 export const eraseAffiliatePersonalData = <ThrowOnError extends boolean = false>(options: Options<EraseAffiliatePersonalDataData, ThrowOnError>): RequestResult<EraseAffiliatePersonalDataResponses, EraseAffiliatePersonalDataErrors, ThrowOnError> => (options.client ?? client).post<EraseAffiliatePersonalDataResponses, EraseAffiliatePersonalDataErrors, ThrowOnError>({
     url: '/api/v1/affiliates/{id}/erase-personal-data',
