@@ -259,6 +259,7 @@ func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uu
 - Tên đăng nhập: 3 đến 50 ký tự `a-z 0-9 . _ -`, không phân biệt hoa thường, không trùng trong cả hệ thống, vì lúc đăng nhập chưa biết shop nào. Tìm shop qua `tenancy` với loại định tuyến mới `staff_username`.
 - API: `login` (`POST /api/v1/auth/login`, công khai, `x-idempotency: exempt`), `logout`, `listMySessions`, `revokeMySession`. Mọi kiểu sai (sai mật khẩu, tên lạ, đang khóa) trả cùng mã 401 `login_failed`, cùng thời gian: tên lạ vẫn băm một lần.
 - Cấu hình `STAFF_AUTH=access|password`, mặc định `access`. Chế độ nào thì chỉ nhận đúng loại đó; không nhận cả hai.
+- **Màn hình đã dựng theo hợp đồng này (Màn 6), giữ đúng tên:** chưa có phiên hoặc hết phiên thì mọi route trả 401 `login_required`, và lúc đó máy chủ chưa làm gì (màn sẽ gửi lại đúng lệnh cũ, cùng khóa chống trùng). `getMe` có `authMode: "password"` ở chế độ mật khẩu; chế độ `access` không trả hai dấu này nên màn chạy như cũ. `login` đúng trả 204 kèm cookie, quá nhiều lần trả 429; `POST /api/v1/auth/logout`. Trả lời API có dữ liệu khách kèm `Cache-Control: no-store`.
 - Không ghi tên đăng nhập, mật khẩu, mã phiên vào log. Phiên đang mở (realtime) kiểm lại mỗi 10 giây.
 - Việc nền dọn phiên hết hạn quá 30 ngày.
 
@@ -272,6 +273,7 @@ func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uu
 - `createStaff` nhận `username, password, displayName, roleKey, warehouseIds` trong một transaction; thiếu nhóm → 422. Thân cũ theo email còn nhận tới khi bỏ chế độ `access`. `checkStaffUsername` thay `checkStaffEmail`. Trùng tên → 409 `username_taken`.
 - `resetStaffPassword` (`PUT /api/v1/identity/staff/{id}/password`, quyền `identity.users.manage`): đặt mật khẩu mới, đóng mọi phiên của người đó. Không đặt được cho tài khoản chủ và người có quyền cao hơn mình.
 - `updateMyAccount` (tên đầy đủ, email, SĐT), `changeMyPassword` (cần mật khẩu cũ; đóng các phiên khác, giữ phiên đang dùng).
+- Đường dẫn màn đang gọi: `GET`, `PUT /api/v1/me/account` (`username` chỉ đọc, `displayName`, `email`, `phone`); `PUT /api/v1/me/password` thân `{current, next}`, lỗi 422 `wrong_password` hoặc `password_policy`, không dùng 401. Đoán mật khẩu cũ ở `changeMyPassword` cũng tính vào giới hạn sai.
 - `lockStaff` đóng mọi phiên trong cùng transaction.
 - `getMe` thêm `username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner`.
 - Lệnh `crm identity set-password --username …`: đọc mật khẩu từ bàn phím, không qua tham số; dùng đặt mật khẩu đầu tiên cho tài khoản chủ và khi quên.
