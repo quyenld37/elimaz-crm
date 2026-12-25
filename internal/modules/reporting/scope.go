@@ -23,7 +23,8 @@ const (
 
 // DataScope là phần dữ liệu một người được xem trong báo cáo (vùng cao, kế hoạch M6): người bán own của tenant, Page
 // được xem báo cáo bán hàng, kho được xem báo cáo tồn. AllPages thì thấy mọi đơn, kể cả đơn không gắn Page; không
-// AllPages thì chỉ đơn của PageIDs. Không grant nào thì không thấy gì (NoSales, NoInventory).
+// AllPages thì chỉ đơn của PageIDs. Không grant nào thì không thấy gì (NoSales, NoInventory). CostRead: được xem giá
+// vốn (catalog.cost.read); xét lúc chạy, nên lần chạy nền theo quyền của người tạo.
 type DataScope struct {
 	TenantID, SellerID uuid.UUID
 	AllPages           bool

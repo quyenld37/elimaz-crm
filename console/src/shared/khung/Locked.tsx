@@ -8,6 +8,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TabsTrigger } from "@/components/ui/tabs";
 
 export const TEXT_LATER = "Mục có khóa sẽ làm sau";
 
@@ -36,13 +37,30 @@ export function LockedItems({ items }: { items: readonly string[] }) {
   );
 }
 
-/** Như LockedItems nhưng gom vào nút "Tùy chọn khác" ở đầu khối, cho khối đã nhiều ô nhập. */
-export function LockedMenu({ items }: { items: readonly string[] }) {
+/** Tab chưa làm trong hàng tab của popup; `className` như các tab bấm được cạnh nó. */
+export function LockedTabs({ items, className }: { items: readonly string[]; className: string }) {
+  return items.map((t) => (
+    <TabsTrigger key={t} value={t} disabled className={className}>
+      {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
+    </TabsTrigger>
+  ));
+}
+
+/** Như LockedItems nhưng gom vào một nút ("Tùy chọn khác" ở đầu khối đã nhiều ô nhập, "Thao tác" của danh sách). */
+export function LockedMenu({
+  items,
+  label = "Tùy chọn khác",
+  size = "sm",
+}: {
+  items: readonly string[];
+  label?: string;
+  size?: "sm" | "lg";
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="max-md:h-9">
-          Tùy chọn khác <ChevronDown />
+        <Button variant="outline" size={size} className="max-md:h-9">
+          {label} <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

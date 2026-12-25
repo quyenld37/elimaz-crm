@@ -258,6 +258,38 @@ func TestCouponAPI_Batch(t *testing.T) {
 		http.StatusNotFound, "not_found")
 }
 
+// Đợt tự nhập nhiều mã (KM-1): số lần dùng, mã trùng kèm danh sách, trần 20.000, gửi lại cùng khóa chỉ tạo một đợt.
+func TestCouponAPI_BatchCodes(t *testing.T) {
+	t.Parallel()
+	e := newCouponEnv(t)
+	tpl := `{"name":"Quà","discountKind":"fixed","value":50000,"maxUses":5,"validFrom":"2026-12-01T00:00:00Z","validTo":"2027-01-01T00:00:00Z"}`
+	post := func(key, body string) *httptest.ResponseRecorder {
+		return e.do(http.MethodPost, "/api/v1/coupon-batches", couponManager, key, body)
+	}
+	body := `{"name":"Tự nhập","codes":["VIP-01","VIP-02"],"template":` + tpl + `}`
+	b := e.ok("tạo", post("k1", body), http.StatusCreated)
+	if tp, _ := b["template"].(map[string]any); b["quantity"] != float64(2) || tp["maxUses"] != float64(5) {
+		t.Fatalf("đợt tự nhập: %v", b)
+	}
+	if again := e.ok("gửi lại cùng khóa", post("k1", body), http.StatusCreated); again["id"] != b["id"] {
+		t.Fatalf("gửi lại phải ra cùng đợt: %v", again)
+	}
+	rec := post("k2", `{"name":"Trùng","codes":["MOI-01","vip-02"],"template":`+tpl+`}`)
+	got := decodeJSON(t, rec)
+	if codes, _ := got["codes"].([]any); rec.Code != http.StatusConflict || got["error"] != "code_taken" ||
+		len(codes) != 1 || codes[0] != "vip-02" {
+		t.Fatalf("mã trùng: %d %v", rec.Code, got)
+	}
+	expect(t, "20.001 mã", post("k3", `{"name":"Lớn","quantity":20001,"template":`+tpl+`}`), http.StatusBadRequest, "invalid_input")
+	expect(t, "không số lượng, không mã", post("k4", `{"name":"Thiếu","template":`+tpl+`}`), http.StatusBadRequest, "invalid_input")
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM promotion.coupons WHERE max_uses = 5`); n != 2 {
+		t.Fatalf("chỉ 2 mã của đợt đầu: %d", n)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM promotion.coupon_batches`); n != 1 {
+		t.Fatalf("một đợt: %d", n)
+	}
+}
+
 // redeemOnNewOrder tạo một đơn 400.000 đ của một shop mới rồi dùng mã code cho đơn đó (kênh channel, SĐT phone, lúc now).
 func (e *couponEnv) redeemOnNewOrder(code, channel string, phone logging.Phone, now time.Time) order.Order {
 	t := e.t

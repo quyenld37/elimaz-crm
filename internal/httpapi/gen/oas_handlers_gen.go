@@ -7523,8 +7523,9 @@ func (s *Server) handleCreateCouponRequest(args [0]string, argsEscaped bool, w h
 
 // handleCreateCouponBatchRequest handles createCouponBatch operation.
 //
-// Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã
-// gắn SĐT đó (Task M2-14).
+// Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones
+// một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng
+// template.maxUses lần (Task M2-14, KM-1).
 //
 // POST /api/v1/coupon-batches
 func (s *Server) handleCreateCouponBatchRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -7572,7 +7573,7 @@ func (s *Server) handleCreateCouponBatchRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateCouponBatchOperation,
-			OperationSummary: "Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã gắn SĐT đó (Task M2-14)",
+			OperationSummary: "Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng template.maxUses lần (Task M2-14, KM-1)",
 			OperationID:      "createCouponBatch",
 			Body:             request,
 			RawBody:          rawBody,
@@ -16108,8 +16109,10 @@ func (s *Server) handleGetInventoryReportRunFileRequest(args [1]string, argsEsca
 //
 // Date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn
 // snapshot); ngày tương lai → 400 bad_date; trước bản chụp đầu tiên hay ngày chưa
-// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU.
-// Dòng mọi ngăn bằng 0 bị ẩn.
+// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU;
+// search, stockLevel lọc thêm; không gửi stockLevel thì dòng mọi ngăn bằng 0 bị ẩn.
+// Dòng có saleValue, costValue (Có thể bán × giá) khi đọc số dư hôm nay và available >
+// 0; costValue cần thêm quyền catalog.cost.read.
 //
 // GET /api/v1/reports/inventory/stock
 func (s *Server) handleGetInventoryStockRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16159,6 +16162,14 @@ func (s *Server) handleGetInventoryStockRequest(args [0]string, argsEscaped bool
 					Name: "q",
 					In:   "query",
 				}: params.Q,
+				{
+					Name: "search",
+					In:   "query",
+				}: params.Search,
+				{
+					Name: "stockLevel",
+					In:   "query",
+				}: params.StockLevel,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -16210,8 +16221,9 @@ func (s *Server) handleGetInventoryStockRequest(args [0]string, argsEscaped bool
 // handleGetInventoryStockTotalsRequest handles getInventoryStockTotals operation.
 //
 // Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
-// thể bán × giá; Có thể bán âm thì cộng số âm. Người gọi thiếu quyền
-// catalog.cost.read thì câu trả lời không có costValue, missingCost.
+// thể bán × giá, chỉ cộng dòng Có thể bán > 0 (dòng ≤ 0 không tính thành tiền).
+// Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue,
+// missingCost, missingCostRows.
 //
 // GET /api/v1/reports/inventory/stock/totals
 func (s *Server) handleGetInventoryStockTotalsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16257,6 +16269,14 @@ func (s *Server) handleGetInventoryStockTotalsRequest(args [0]string, argsEscape
 					Name: "q",
 					In:   "query",
 				}: params.Q,
+				{
+					Name: "search",
+					In:   "query",
+				}: params.Search,
+				{
+					Name: "stockLevel",
+					In:   "query",
+				}: params.StockLevel,
 				{
 					Name: "productId",
 					In:   "query",

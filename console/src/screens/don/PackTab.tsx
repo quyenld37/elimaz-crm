@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LockedMenu, Money, Section, Thumb, formatCount, thumbSrc } from "../../shared/khung";
-import { CustomerBar } from "./CustomerBar";
+import { CustomerBar } from "../../shared/CustomerBar";
 import { useItemStock, useTimeline } from "./orderData";
 import type { PackItem, VariantHit } from "./pendingApi";
 import { NextStatus, Paper, PrintWarnings, fitFrame, printFrame, usePrint } from "./PrintDialog";

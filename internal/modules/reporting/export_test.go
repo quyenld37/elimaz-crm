@@ -23,6 +23,20 @@ func StockQuery(s DataScope, pg StockPage, day string) (string, []any, error) {
 	return q, b.args, err
 }
 
+// StockMatchQuery dựng câu của báo cáo tồn hôm nay với chữ tìm m.
+func StockMatchQuery(s DataScope, m StockMatch) (string, []any, error) {
+	a, err := StockPage{}.resolve()
+	if err != nil {
+		return "", nil, err
+	}
+	if err := m.apply(&a); err != nil {
+		return "", nil, err
+	}
+	b := &sqlBuilder{}
+	q, err := stockSQL(s, a, "", b)
+	return q, b.args, err
+}
+
 // MovementsQuery dựng câu xuất nhập tồn kỳ p với phạm vi s.
 func MovementsQuery(s DataScope, p MovementsParams) (string, []any, error) {
 	period, a, err := p.resolve()

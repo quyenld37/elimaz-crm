@@ -65,3 +65,16 @@ func (e *RejectError) Error() string {
 
 // Is cho errors.Is(err, ErrCouponRejected).
 func (e *RejectError) Is(target error) bool { return target == ErrCouponRejected }
+
+// CodesTakenError là chi tiết của ErrCodeTaken khi tạo đợt mã tự nhập: tối đa 20 mã trùng nhau trong danh sách hoặc
+// trùng mã có sẵn, theo thứ tự nhập.
+type CodesTakenError struct {
+	Codes []string
+}
+
+func (e *CodesTakenError) Error() string {
+	return fmt.Sprintf("promotion: danh sách có mã trùng (kê %d mã)", len(e.Codes))
+}
+
+// Is cho errors.Is(err, ErrCodeTaken).
+func (e *CodesTakenError) Is(target error) bool { return target == ErrCodeTaken }

@@ -782,8 +782,9 @@ func (UnimplementedHandler) CreateCoupon(ctx context.Context, req *CreateCouponR
 
 // CreateCouponBatch implements createCouponBatch operation.
 //
-// Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã
-// gắn SĐT đó (Task M2-14).
+// Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones
+// một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng
+// template.maxUses lần (Task M2-14, KM-1).
 //
 // POST /api/v1/coupon-batches
 func (UnimplementedHandler) CreateCouponBatch(ctx context.Context, req *CreateCouponBatchRequest, params CreateCouponBatchParams) (r CreateCouponBatchRes, _ error) {
@@ -1711,8 +1712,10 @@ func (UnimplementedHandler) GetInventoryReportRunFile(ctx context.Context, param
 //
 // Date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn
 // snapshot); ngày tương lai → 400 bad_date; trước bản chụp đầu tiên hay ngày chưa
-// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU.
-// Dòng mọi ngăn bằng 0 bị ẩn.
+// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU;
+// search, stockLevel lọc thêm; không gửi stockLevel thì dòng mọi ngăn bằng 0 bị ẩn.
+// Dòng có saleValue, costValue (Có thể bán × giá) khi đọc số dư hôm nay và available >
+// 0; costValue cần thêm quyền catalog.cost.read.
 //
 // GET /api/v1/reports/inventory/stock
 func (UnimplementedHandler) GetInventoryStock(ctx context.Context, params GetInventoryStockParams) (r GetInventoryStockRes, _ error) {
@@ -1722,8 +1725,9 @@ func (UnimplementedHandler) GetInventoryStock(ctx context.Context, params GetInv
 // GetInventoryStockTotals implements getInventoryStockTotals operation.
 //
 // Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
-// thể bán × giá; Có thể bán âm thì cộng số âm. Người gọi thiếu quyền
-// catalog.cost.read thì câu trả lời không có costValue, missingCost.
+// thể bán × giá, chỉ cộng dòng Có thể bán > 0 (dòng ≤ 0 không tính thành tiền).
+// Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue,
+// missingCost, missingCostRows.
 //
 // GET /api/v1/reports/inventory/stock/totals
 func (UnimplementedHandler) GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (r GetInventoryStockTotalsRes, _ error) {

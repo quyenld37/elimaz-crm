@@ -60,6 +60,8 @@ func (w Writer) EnsureWebBatch(ctx context.Context, tx pgx.Tx, in WebBatchInput,
 		return Batch{}, nil, false, fmt.Errorf("số lượng mã của lô website: %w", ErrInvalidInput)
 	case !validName(name):
 		return Batch{}, nil, false, fmt.Errorf("tên lô của website: %w", ErrInvalidInput)
+	case *usesOrOne(in.Template.MaxUses) != 1:
+		return Batch{}, nil, false, fmt.Errorf("mã của lô website dùng một lần: %w", ErrInvalidInput)
 	}
 	bin := BatchInput{Name: name, Quantity: in.Quantity, Template: in.Template, BoundPhones: in.BoundPhones}
 	phones, err := batchPhones(bin)
@@ -169,6 +171,7 @@ func sameTemplate(a, b CouponTemplate) bool {
 	return a.Name == strings.TrimSpace(b.Name) && a.DiscountKind == b.DiscountKind && a.Value == b.Value &&
 		eqPtr(a.MaxDiscount, b.MaxDiscount) && a.MinSubtotal == b.MinSubtotal &&
 		sameSet(channelsOrEmpty(a.Channels), channelsOrEmpty(b.Channels)) && eqPtr(a.PerCustomerLimit, b.PerCustomerLimit) &&
+		*usesOrOne(a.MaxUses) == *usesOrOne(b.MaxUses) &&
 		a.ValidFrom.Equal(b.ValidFrom) && a.ValidTo.Equal(b.ValidTo)
 }
 
