@@ -71080,7 +71080,9 @@ type WarehousePickup struct {
 	Line         OptString `json:"line"`
 	ProvinceCode OptString `json:"provinceCode"`
 	WardCode     OptString `json:"wardCode"`
-	Version      int64     `json:"version"`
+	// Tên xã theo danh mục; không có khi kho chưa có xã hay mã không còn trong danh mục.
+	WardName OptString `json:"wardName"`
+	Version  int64     `json:"version"`
 }
 
 // GetWarehouseId returns the value of WarehouseId.
@@ -71111,6 +71113,11 @@ func (s *WarehousePickup) GetProvinceCode() OptString {
 // GetWardCode returns the value of WardCode.
 func (s *WarehousePickup) GetWardCode() OptString {
 	return s.WardCode
+}
+
+// GetWardName returns the value of WardName.
+func (s *WarehousePickup) GetWardName() OptString {
+	return s.WardName
 }
 
 // GetVersion returns the value of Version.
@@ -71146,6 +71153,11 @@ func (s *WarehousePickup) SetProvinceCode(val OptString) {
 // SetWardCode sets the value of WardCode.
 func (s *WarehousePickup) SetWardCode(val OptString) {
 	s.WardCode = val
+}
+
+// SetWardName sets the value of WardName.
+func (s *WarehousePickup) SetWardName(val OptString) {
+	s.WardName = val
 }
 
 // SetVersion sets the value of Version.

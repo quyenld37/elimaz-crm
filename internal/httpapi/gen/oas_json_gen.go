@@ -140796,19 +140796,26 @@ func (s *WarehousePickup) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.WardName.Set {
+			e.FieldStart("wardName")
+			s.WardName.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
 }
 
-var jsonFieldsNameOfWarehousePickup = [7]string{
+var jsonFieldsNameOfWarehousePickup = [8]string{
 	0: "warehouseId",
 	1: "name",
 	2: "phone",
 	3: "line",
 	4: "provinceCode",
 	5: "wardCode",
-	6: "version",
+	6: "wardName",
+	7: "version",
 }
 
 // Decode decodes WarehousePickup from json.
@@ -140882,8 +140889,18 @@ func (s *WarehousePickup) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"wardCode\"")
 			}
+		case "wardName":
+			if err := func() error {
+				s.WardName.Reset()
+				if err := s.WardName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"wardName\"")
+			}
 		case "version":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -140904,7 +140921,7 @@ func (s *WarehousePickup) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01000001,
+		0b10000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

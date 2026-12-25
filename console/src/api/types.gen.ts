@@ -4896,6 +4896,10 @@ export type WarehousePickup = {
     line?: string;
     provinceCode?: string;
     wardCode?: string;
+    /**
+     * Tên xã theo danh mục; không có khi kho chưa có xã hay mã không còn trong danh mục
+     */
+    wardName?: string;
     version: number;
 };
 

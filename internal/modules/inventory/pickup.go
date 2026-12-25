@@ -26,8 +26,10 @@ type PickupAddress struct {
 // WarehousePickup là địa chỉ lấy hàng, SĐT của shop ở kho, cùng version của dòng kho.
 type WarehousePickup struct {
 	Address PickupAddress
-	Phone   logging.Phone
-	Version int64
+	// WardName là tên xã theo danh mục, chỉ để hiện; rỗng khi không tra được.
+	WardName string
+	Phone    logging.Phone
+	Version  int64
 }
 
 // GetWarehousePickup đọc địa chỉ lấy hàng của kho id trong tx (chưa ghi lần nào: giá trị rỗng). Không có → ErrNotFound.
@@ -39,7 +41,7 @@ func GetWarehousePickup(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Warehouse
 	if err != nil {
 		return WarehousePickup{}, fmt.Errorf("đọc địa chỉ lấy hàng: %w", err)
 	}
-	p := WarehousePickup{Phone: logging.Phone(r.PickupPhone), Version: r.Version}
+	p := WarehousePickup{WardName: r.WardName, Phone: logging.Phone(r.PickupPhone), Version: r.Version}
 	if err := json.Unmarshal(r.PickupAddress, &p.Address); err != nil {
 		return WarehousePickup{}, fmt.Errorf("đọc địa chỉ lấy hàng: %w", err)
 	}
