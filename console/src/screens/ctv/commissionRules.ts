@@ -1,8 +1,7 @@
 // Chữ và cách đọc số của Sổ hoa hồng, Cần xem (plan docs/plan/ctv.md việc 4). Số tiền luôn là số máy chủ trả: ở đây
 // không nhân, không cộng lại ra số khác.
-import type { Commission, CommissionDetail, CommissionStatus } from "../../api";
+import type { Attribution, Commission, CommissionDetail, CommissionStatus } from "../../api";
 import { formatDate, type Hue } from "../../shared/khung";
-import type { ReviewedAttribution } from "./pendingApi";
 
 export const COMMISSION_TEXT: Readonly<Record<CommissionStatus, string>> = {
   estimated: "Dự kiến",
@@ -50,7 +49,7 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
 
 export const reasonText = (code: string) => REASON_TEXT[code] ?? "Cần người xem";
 
-const SOURCE_TEXT: Readonly<Record<ReviewedAttribution["sourceType"], string>> = {
+const SOURCE_TEXT: Readonly<Record<Attribution["sourceType"], string>> = {
   code: "Khách tự nhập mã của CTV",
   link: "Khách bấm link của CTV",
   proxy_order: "CTV đặt hộ khách",
@@ -87,7 +86,7 @@ export interface Step {
 
 const dayOf = (iso: string | undefined) => (iso === undefined ? "" : formatDate(iso));
 
-function source(a: ReviewedAttribution): Step {
+function source(a: Attribution): Step {
   const facts: Fact[] = [
     { label: "Nguồn", text: SOURCE_TEXT[a.sourceType] },
     { label: "Ghi nhận ngày", text: formatDate(a.attributedAt) },
@@ -155,7 +154,7 @@ const PAYOUT_TEXT: Readonly<Record<string, string>> = {
 };
 
 /** "2026-11" → "11/2026". */
-const periodText = (p: string) => p.split("-").reverse().join("/");
+export const periodText = (p: string) => p.split("-").reverse().join("/");
 
 function payoutRuns(payouts: CommissionDetail["payouts"]): Step {
   const facts = payouts.map((p) => {
@@ -193,7 +192,7 @@ export function explain(d: CommissionDetail, now: number): Step[] {
 }
 
 /** Người khác đã xử lý ghi nhận này: ai, lúc nào, quyết gì, lý do. */
-export function handledText(a: ReviewedAttribution): string {
+export function handledText(a: Attribution): string {
   const who = a.reviewedByName ?? "Người khác";
   const when = a.reviewedAt === undefined ? "" : ` ngày ${formatDate(a.reviewedAt)}`;
   const what = a.reviewStatus === "ok" ? "Cho tính" : "Không tính";

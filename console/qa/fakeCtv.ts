@@ -11,14 +11,13 @@ import type {
   AffiliateTier,
   Attribution,
   Commission,
-  CommissionPayoutRef,
   FullPayoutProfile,
   LedgerEntry,
   MaskedPayoutProfile,
   WebAffiliateLink,
 } from "../src/api/index.ts";
-import type { AttributionReview } from "../src/screens/ctv/pendingApi.ts";
 import { seedCtvOrder } from "./fakeDon.ts";
+import { kyChi, type PastPayout } from "./fakeKyChi.ts";
 
 const DAY = 86_400_000;
 /** Chờ sau giao mới được duyệt, ngưỡng chi, mức bắt đầu khấu trừ thuế: như cài đặt mặc định. */
@@ -79,6 +78,10 @@ const activeAt = (nth: number) => STATUSES.flatMap((s, i) => (s === "active" ? [
 const NEGATIVE = activeAt(1);
 const TAXED = activeAt(2);
 const LONG = activeAt(3);
+/** Người đủ mọi điều kiện chi (xem build), kỳ tới bị khấu trừ thuế. */
+const BIG = STATUSES.findIndex(
+  (s, i) => s === "active" && i > 10 && i % 7 !== 3 && i % 5 < 2 && i % 8 !== 5 && i % 4 !== 1,
+);
 
 const codes = new Map<string, number>();
 /** Mã đã từng cấp, kể cả mã đã nghỉ: không cấp lại. */
@@ -107,12 +110,12 @@ function codeOf(name: string): string {
   return code;
 }
 
-type Attr = Omit<Attribution, "commission"> & AttributionReview;
+type Attr = Omit<Attribution, "commission">;
 
 const COMMISSIONS: Commission[] = [];
 const ATTRIBUTIONS: Attr[] = [];
-/** Khoản chi của từng hoa hồng. */
-const PAYOUTS = new Map<string, CommissionPayoutRef[]>();
+/** Các lần trả đã qua, để dựng kỳ chi cũ (fakeKyChi). */
+const PAST: PastPayout[] = [];
 /** Bút toán thuộc hoa hồng nào. */
 const ENTRY_OF = new Map<string, string>();
 
@@ -279,10 +282,17 @@ function payOut(r: FakeCtvRow, cs: readonly Commission[]) {
   for (const c of due) {
     c.status = "paid";
     c.paidAt = paidAt;
-    PAYOUTS.set(c.id, [
-      { payoutId: idOf(3_000), period: ago(40).slice(0, 7), status: "paid", paidAt, referenceLast4: "4821" },
-    ]);
   }
+  const mine = new Set(due.map((c) => c.id));
+  PAST.push({
+    row: r,
+    gross: ready,
+    tax,
+    paidAt,
+    items: r.ledger
+      .filter((e) => e.approved > 0 && mine.has(ENTRY_OF.get(e.id) ?? ""))
+      .map((e) => ({ id: e.id, amount: e.approved })),
+  });
   entry(r, "payout", paidAt, "", { approved: -ready, paid: ready - tax, taxWithheld: tax });
 }
 
@@ -320,6 +330,13 @@ function history(r: FakeCtvRow, i: number, joinedDays: number) {
     addOrder(r, { code: `DH${String(30_000_000 + i * 100 + 90)}`, lines: [{ eligible: 450_000 }] });
     r.ordersRecent += 1;
   }
+  // Đơn cũ đã được duyệt mà chưa chi, để kỳ của tháng trước có khoản.
+  if (r.affiliate.status !== "closed" && i !== NEGATIVE && (i === BIG || i === LONG || i % 3 !== 0))
+    addOrder(r, {
+      code: `DH${String(32_000_000 + i)}`,
+      delivered: Math.min(joinedDays - 2, 52 + (i % 7)),
+      lines: [{ qty: 10, eligible: i === BIG ? 62_000_000 : 2_300_000 + (i % 9) * 410_000 }],
+    });
   special(r, i);
   r.ledger.sort((x, y) => x.createdAt.localeCompare(y.createdAt));
 }
@@ -493,7 +510,8 @@ const listItem = (r: FakeCtvRow): AffiliateListItem => {
   };
 };
 
-export const ctvSettings = (): AffiliateSettings => ({
+/** ?thu=lech: sổ lệch, kỳ chi khóa; chua-thue: chưa xác nhận chính sách thuế; mot-nguoi: tắt luật hai người duyệt. */
+const ctvSettings = (thu: readonly string[] = []): AffiliateSettings => ({
   mode: "pilot",
   model: "last_click",
   windowDays: 7,
@@ -502,17 +520,22 @@ export const ctvSettings = (): AffiliateSettings => ({
   approveWaitDays: WAIT,
   requireCodSettled: false,
   payoutThreshold: THRESHOLD,
-  twoPersonPayout: true,
+  twoPersonPayout: !thu.includes("mot-nguoi"),
   twoPersonRules: false,
   pilotMaxActive: PILOT_MAX,
   openTiers: ["ctv", "koc", "strategic"],
   burstThreshold: 3,
-  tax: { rateBp: 1000, threshold: TAX_FROM },
+  tax: {
+    rateBp: 1000,
+    threshold: TAX_FROM,
+    ...(thu.includes("chua-thue") ? {} : { confirmedAt: new Date(Date.now() - 100 * DAY).toISOString() }),
+  },
+  payoutsLocked: thu.includes("lech"),
   activeCount: CTV_ROWS.filter((r) => r.affiliate.status === "active").length,
   version: 1,
 });
 
-interface Answer {
+export interface Answer {
   status: number;
   body: unknown;
   /** Không bao giờ trả lời. */
@@ -703,7 +726,7 @@ const filtered = (q: URLSearchParams) => {
   ).sort(newest);
 };
 
-const attributionView = (a: Attr): Attribution & AttributionReview => ({
+const attributionView = (a: Attr): Attribution => ({
   ...a,
   commission: COMMISSIONS.filter(
     (c) => c.orderId === a.orderId && c.affiliateId === a.affiliateId && c.status !== "cancelled",
@@ -720,7 +743,7 @@ function commissionDetail(c: Commission): Answer {
       commission: c,
       attribution: attributionView(attribution),
       ledger: row.ledger.filter((e) => ENTRY_OF.get(e.id) === c.id).reverse(),
-      payouts: PAYOUTS.get(c.id) ?? [],
+      payouts: KY_CHI.payoutsOf(c.id),
     },
   };
 }
@@ -1043,6 +1066,17 @@ function reveal(r: FakeCtvRow, idem: string | undefined): Answer {
   return { status: 200, body: r.profile };
 }
 
+const KY_CHI = kyChi({
+  rows: CTV_ROWS,
+  commissions: COMMISSIONS,
+  entryOf: ENTRY_OF,
+  past: PAST,
+  settings: ctvSettings,
+  addEntry: (r, kind, at, delta, reason) => {
+    entry(r, kind, at, "", delta, undefined, reason);
+  },
+});
+
 const ACTIONS: Readonly<Record<string, (r: FakeCtvRow, body: Record<string, unknown>) => Answer>> = {
   "verify-identity": verify,
   approve,
@@ -1078,7 +1112,9 @@ export function ctvGia(
   const path = url.pathname.replace(/^\/api\/v1/u, "");
   const own = money(method, path, new URLSearchParams(url.searchParams), body, off, idem);
   if (own !== undefined) return own;
-  if (method === "GET" && path === "/affiliate-settings") return { status: 200, body: ctvSettings() };
+  const run = KY_CHI.handle(method, path, body, off, (work) => once(idem, work));
+  if (run !== undefined) return run;
+  if (method === "GET" && path === "/affiliate-settings") return { status: 200, body: ctvSettings(off) };
   if (path === "/affiliates") {
     if (method === "GET") return list(url.searchParams);
     return method === "POST" ? once(idem, () => create(body)) : undefined;

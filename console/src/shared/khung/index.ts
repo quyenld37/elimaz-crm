@@ -66,6 +66,8 @@ export { Suggest, useDebounced } from "./Suggest";
 export { VariantSearch } from "./VariantSearch";
 /** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
 export { PickField } from "./PickField";
+/** Ô chọn ngày bằng lịch, giá trị "2026-12-25"; min, max chặn ngày ngoài khoảng. */
+export { DateField } from "./DateField";
 export { INPUT, MoneyInput } from "./MoneyInput";
 /** Quyền của người xem: can("order.write"). */
 export { usePerms } from "./perms";

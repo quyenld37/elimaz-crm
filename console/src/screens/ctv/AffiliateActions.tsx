@@ -345,7 +345,7 @@ export function Note({
 const TILE = "min-h-11 cursor-pointer gap-2.5 rounded-lg border px-3 py-2 font-normal hover:bg-muted";
 const TILE_ON = "border-primary bg-primary-soft font-medium hover:bg-primary-soft";
 
-function Tiles<K extends string>({
+export function Tiles<K extends string>({
   label,
   options,
   value,

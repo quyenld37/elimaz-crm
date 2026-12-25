@@ -14,7 +14,7 @@ function toDate(key: string): Date | undefined {
   const [y, m, d] = key.split("-").map(Number);
   return y === undefined || m === undefined || d === undefined || key === "" ? undefined : new Date(y, m - 1, d);
 }
-export const dayText = (key: string) => key.split("-").reverse().join("/");
+const dayText = (key: string) => key.split("-").reverse().join("/");
 
 export function DateField({
   id,
@@ -22,6 +22,7 @@ export function DateField({
   placeholder = "Chọn ngày",
   value,
   min = "",
+  max = "",
   disabled = false,
   invalid = false,
   clearable = false,
@@ -34,6 +35,8 @@ export function DateField({
   value: string;
   /** Không chọn được ngày trước ngày này. */
   min?: string;
+  /** Không chọn được ngày sau ngày này. */
+  max?: string;
   disabled?: boolean;
   invalid?: boolean;
   clearable?: boolean;
@@ -43,6 +46,7 @@ export function DateField({
   const [open, setOpen] = useState(false);
   const picked = toDate(value);
   const from = toDate(min);
+  const to = toDate(max);
   return (
     <div className={cn("relative", className)}>
       <Popover open={open} onOpenChange={setOpen}>
@@ -70,7 +74,7 @@ export function DateField({
             className="max-md:[--cell-size:--spacing(10)]"
             selected={picked}
             defaultMonth={picked ?? from ?? new Date()}
-            {...(from === undefined ? {} : { disabled: { before: from } })}
+            disabled={[...(from === undefined ? [] : [{ before: from }]), ...(to === undefined ? [] : [{ after: to }])]}
             onSelect={(d) => {
               if (d === undefined) return;
               onChange(toKey(d));

@@ -6,11 +6,18 @@ import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { AffiliateList } from "./AffiliateList";
 import { LedgerScreen } from "./LedgerScreen";
+import { PayoutRuns } from "./PayoutRuns";
 
 /** Đường /ctv/:id mở đúng hồ sơ đó trên danh sách. */
 function AffiliateRedirect() {
   const { id = "" } = useParams();
   return <Navigate to={`/ctv?ctv=${encodeURIComponent(id)}`} replace />;
+}
+
+/** Đường /ctv/ky-chi/:id mở đúng kỳ đó trên danh sách. */
+function RunRedirect() {
+  const { id = "" } = useParams();
+  return <Navigate to={`/ctv/ky-chi?ky=${encodeURIComponent(id)}`} replace />;
 }
 
 const hidden = { group: "CTV", permission: "affiliate.read", hidden: true } as const;
@@ -40,7 +47,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "affiliate.read",
     order: 30,
     also: ["/ctv/ky-chi/:id"],
-    element: <DangLamLai />,
+    element: <PayoutRuns />,
   },
   {
     path: "/ctv/cai-dat",
@@ -59,6 +66,6 @@ export const screens: readonly ScreenRoute[] = [
     element: <Navigate to="/ctv/cai-dat?tab=quy-tac" replace />,
   },
   { ...hidden, path: "/ctv/bao-cao", label: "Báo cáo CTV", order: 890, element: <DangLamLai /> },
-  { ...hidden, path: "/ctv/ky-chi/:id", label: "Kỳ chi", order: 900, element: <DangLamLai /> },
+  { ...hidden, path: "/ctv/ky-chi/:id", label: "Kỳ chi", order: 900, element: <RunRedirect /> },
   { ...hidden, path: "/ctv/:id", label: "Hồ sơ CTV", order: 910, element: <AffiliateRedirect /> },
 ];

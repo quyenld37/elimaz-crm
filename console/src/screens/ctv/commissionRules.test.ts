@@ -1,9 +1,8 @@
 // Sổ hoa hồng (plan việc 4): phép tính trong "Vì sao ra số này" lấy nguyên số máy chủ trả; chờ duyệt ghi ngày và đang
 // chờ gì; đơn đã có người khác xử lý thì nói ai, lúc nào, lý do.
 import { describe, expect, it } from "vitest";
-import type { Commission, CommissionDetail } from "../../api";
+import type { Attribution, Commission, CommissionDetail } from "../../api";
 import { explain, handledText, reasonError, waitingOf, type Step } from "./commissionRules";
-import type { ReviewedAttribution } from "./pendingApi";
 
 const NOW = Date.parse("2026-12-25T03:00:00Z");
 
@@ -34,7 +33,7 @@ const commission = (more: Partial<Commission> = {}): Commission => ({
 
 const detail = (
   c: Partial<Commission> = {},
-  attribution: Partial<ReviewedAttribution> = {},
+  attribution: Partial<Attribution> = {},
   payouts: CommissionDetail["payouts"] = [],
 ): CommissionDetail => ({
   commission: commission(c),
