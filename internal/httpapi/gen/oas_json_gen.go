@@ -119144,8 +119144,10 @@ func (s *ShopProfile) encodeFields(e *jx.Encoder) {
 		e.Str(s.Address)
 	}
 	{
-		e.FieldStart("business")
-		s.Business.Encode(e)
+		if s.Business.Set {
+			e.FieldStart("business")
+			s.Business.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("version")
@@ -119207,8 +119209,8 @@ func (s *ShopProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"address\"")
 			}
 		case "business":
-			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
+				s.Business.Reset()
 				if err := s.Business.Decode(d); err != nil {
 					return err
 				}
@@ -119238,7 +119240,7 @@ func (s *ShopProfile) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

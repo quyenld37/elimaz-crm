@@ -85,3 +85,26 @@ func TestShopProfile_AuditNoPhone(t *testing.T) {
 		t.Errorf("audit: %d dòng (mong 2), %d dòng lộ giá trị, %d dòng đúng tên ô của lần hai", total, leaked, second)
 	}
 }
+
+// Thông tin hộ kinh doanh (mã số thuế…) chỉ trả cho người có shop.settings.manage; người khác không có trường business
+// (không rỗng, không null) để màn không gửi khối rỗng đè dữ liệu. Tên, SĐT, địa chỉ shop trả cho mọi người đăng nhập.
+func TestShopProfile_BusinessNeedsPermission(t *testing.T) {
+	t.Parallel()
+	e := newShopEnv(t)
+	body := `{"version":0,"name":"Shop thử","phone":"0900000000","address":"Số 1 đường Thử",` +
+		`"business":{"name":"Hộ thử","address":"","taxCode":"0123456789","place":""}}`
+	if code, b := e.put(shopManager, body); code != http.StatusOK {
+		t.Fatalf("ghi: %d %v", code, b)
+	}
+	manager := mustOK(t, "có quyền", serveAs(e.srv, e.keys, http.MethodGet, shopPath, shopManager, "", ""), http.StatusOK)
+	if business, _ := manager["business"].(map[string]any); business["taxCode"] != "0123456789" {
+		t.Errorf("người có quyền phải thấy business: %v", manager)
+	}
+	other := mustOK(t, "thiếu quyền", serveAs(e.srv, e.keys, http.MethodGet, shopPath, shopOther, "", ""), http.StatusOK)
+	if _, ok := other["business"]; ok {
+		t.Errorf("thiếu quyền mà có trường business: %v", other)
+	}
+	if other["name"] != "Shop thử" || other["phone"] != "+84900000000" || other["address"] != "Số 1 đường Thử" || other["version"] != float64(1) {
+		t.Errorf("thiếu quyền vẫn thấy tên, SĐT, địa chỉ: %v", other)
+	}
+}

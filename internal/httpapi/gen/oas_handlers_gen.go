@@ -19343,7 +19343,9 @@ func (s *Server) handleGetShipmentCodRequest(args [1]string, argsEscaped bool, w
 
 // handleGetShopProfileRequest handles getShopProfile operation.
 //
-// Chỉ cần đăng nhập: ai in phiếu cũng cần.
+// Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường
+// business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có
+// trường.
 //
 // GET /api/v1/settings/shop
 func (s *Server) handleGetShopProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -31802,8 +31804,9 @@ func (s *Server) handlePutCustomerTagRuleRequest(args [1]string, argsEscaped boo
 
 // handlePutShopProfileRequest handles putShopProfile operation.
 //
-// Thiếu tên, quá dài, mã số thuế sai dạng → 422 setting_out_of_range; SĐT sai → 422
-// invalid_phone. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
+// SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước →
+// 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
 //
 // PUT /api/v1/settings/shop
 func (s *Server) handlePutShopProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

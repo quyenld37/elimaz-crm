@@ -61544,14 +61544,15 @@ func (s *ShopBusinessProfile) SetPlace(val string) {
 	s.Place = val
 }
 
-// Thông tin shop; ô chưa nhập là chuỗi rỗng, không null.
+// Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người
+// có shop.settings.manage.
 // Ref: #/components/schemas/ShopProfile
 type ShopProfile struct {
-	Name     string              `json:"name"`
-	Phone    string              `json:"phone"`
-	Address  string              `json:"address"`
-	Business ShopBusinessProfile `json:"business"`
-	Version  int64               `json:"version"`
+	Name     string                 `json:"name"`
+	Phone    string                 `json:"phone"`
+	Address  string                 `json:"address"`
+	Business OptShopBusinessProfile `json:"business"`
+	Version  int64                  `json:"version"`
 }
 
 // GetName returns the value of Name.
@@ -61570,7 +61571,7 @@ func (s *ShopProfile) GetAddress() string {
 }
 
 // GetBusiness returns the value of Business.
-func (s *ShopProfile) GetBusiness() ShopBusinessProfile {
+func (s *ShopProfile) GetBusiness() OptShopBusinessProfile {
 	return s.Business
 }
 
@@ -61595,7 +61596,7 @@ func (s *ShopProfile) SetAddress(val string) {
 }
 
 // SetBusiness sets the value of Business.
-func (s *ShopProfile) SetBusiness(val ShopBusinessProfile) {
+func (s *ShopProfile) SetBusiness(val OptShopBusinessProfile) {
 	s.Business = val
 }
 

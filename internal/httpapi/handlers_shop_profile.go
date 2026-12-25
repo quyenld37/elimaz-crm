@@ -16,9 +16,11 @@ import (
 )
 
 // Vùng shop_profile (plan cai-dat-may-chu, CD-1): thông tin shop in lên phiếu (platform.settings khóa "shop.profile").
-// Đọc chỉ cần đăng nhập, sửa cần shop.settings.manage (bảng route). Audit ghi ở đây, cùng tx, chỉ tên ô đổi.
+// Đọc chỉ cần đăng nhập, sửa cần shop.settings.manage (bảng route); thông tin hộ kinh doanh chỉ trả cho người có quyền
+// đó. Audit ghi ở đây, cùng tx, chỉ tên ô đổi.
 
-// GetShopProfile (GET /api/v1/settings/shop): chưa nhập → mọi ô rỗng, version 0.
+// GetShopProfile (GET /api/v1/settings/shop): chưa nhập → mọi ô rỗng, version 0. Thiếu shop.settings.manage → không có
+// trường business.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetShopProfile(ctx context.Context) (gen.GetShopProfileRes, error) {
@@ -30,7 +32,11 @@ func (h *handler) GetShopProfile(ctx context.Context) (gen.GetShopProfileRes, er
 	}); err != nil {
 		return nil, fmt.Errorf("đọc thông tin shop: %w", err)
 	}
-	return shopProfileOut(p, version), nil
+	out := shopProfileOut(p, version)
+	if u, ok := authUser(ctx); !ok || !identity.Can(u, "shop.settings.manage", nil) {
+		out.Business = gen.OptShopBusinessProfile{}
+	}
+	return out, nil
 }
 
 // PutShopProfile (PUT /api/v1/settings/shop): ghi khi version khớp (0: chưa lưu lần nào; lệch → 409). SĐT chuẩn hóa về
@@ -82,9 +88,9 @@ func (h *handler) PutShopProfile(ctx context.Context, req *gen.PutShopProfileReq
 func shopProfileOut(p fulfillment.ShopProfile, version int64) *gen.ShopProfile {
 	return &gen.ShopProfile{
 		Name: p.Name, Phone: string(p.Phone), Address: string(p.Address),
-		Business: gen.ShopBusinessProfile{
+		Business: gen.NewOptShopBusinessProfile(gen.ShopBusinessProfile{
 			Name: p.Business.Name, Address: p.Business.Address, TaxCode: p.Business.TaxCode, Place: p.Business.Place,
-		},
+		}),
 		Version: version,
 	}
 }

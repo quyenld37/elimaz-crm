@@ -1455,7 +1455,9 @@ type Handler interface {
 	GetShipmentCod(ctx context.Context, params GetShipmentCodParams) (GetShipmentCodRes, error)
 	// GetShopProfile implements getShopProfile operation.
 	//
-	// Chỉ cần đăng nhập: ai in phiếu cũng cần.
+	// Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường
+	// business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có
+	// trường.
 	//
 	// GET /api/v1/settings/shop
 	GetShopProfile(ctx context.Context) (GetShopProfileRes, error)
@@ -2405,8 +2407,9 @@ type Handler interface {
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
 	// PutShopProfile implements putShopProfile operation.
 	//
-	// Thiếu tên, quá dài, mã số thuế sai dạng → 422 setting_out_of_range; SĐT sai → 422
-	// invalid_phone. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
+	// SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước →
+	// 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
 	//
 	// PUT /api/v1/settings/shop
 	PutShopProfile(ctx context.Context, req *PutShopProfileRequest, params PutShopProfileParams) (PutShopProfileRes, error)

@@ -196,14 +196,14 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
 /**
  * Thông tin shop in lên phiếu; chưa nhập thì mọi ô rỗng, version 0 (CD-1)
  *
- * Chỉ cần đăng nhập: ai in phiếu cũng cần.
+ * Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có trường.
  */
 export const getShopProfile = <ThrowOnError extends boolean = false>(options?: Options<GetShopProfileData, ThrowOnError>): RequestResult<GetShopProfileResponses, GetShopProfileErrors, ThrowOnError> => (options?.client ?? client).get<GetShopProfileResponses, GetShopProfileErrors, ThrowOnError>({ url: '/api/v1/settings/shop', ...options });
 
 /**
  * Ghi thông tin shop khi version còn khớp (sai → 409 version_conflict) (CD-1)
  *
- * Thiếu tên, quá dài, mã số thuế sai dạng → 422 setting_out_of_range; SĐT sai → 422 invalid_phone. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+ * Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range; SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước → 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
  */
 export const putShopProfile = <ThrowOnError extends boolean = false>(options: Options<PutShopProfileData, ThrowOnError>): RequestResult<PutShopProfileResponses, PutShopProfileErrors, ThrowOnError> => (options.client ?? client).put<PutShopProfileResponses, PutShopProfileErrors, ThrowOnError>({
     url: '/api/v1/settings/shop',

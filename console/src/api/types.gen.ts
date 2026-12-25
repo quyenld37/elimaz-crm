@@ -4638,13 +4638,13 @@ export type ShopBusinessProfile = {
 };
 
 /**
- * Thông tin shop; ô chưa nhập là chuỗi rỗng, không null
+ * Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người có shop.settings.manage.
  */
 export type ShopProfile = {
     name: string;
     phone: string;
     address: string;
-    business: ShopBusinessProfile;
+    business?: ShopBusinessProfile;
     version: number;
 };
 

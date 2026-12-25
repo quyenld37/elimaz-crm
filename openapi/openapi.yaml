@@ -499,7 +499,7 @@ paths:
     get:
       operationId: getShopProfile
       summary: 'Thông tin shop in lên phiếu; chưa nhập thì mọi ô rỗng, version 0 (CD-1)'
-      description: 'Chỉ cần đăng nhập: ai in phiếu cũng cần.'
+      description: 'Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có trường.'
       x-authenticated: true
       responses:
         "200":
@@ -513,7 +513,7 @@ paths:
     put:
       operationId: putShopProfile
       summary: 'Ghi thông tin shop khi version còn khớp (sai → 409 version_conflict) (CD-1)'
-      description: 'Thiếu tên, quá dài, mã số thuế sai dạng → 422 setting_out_of_range; SĐT sai → 422 invalid_phone. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.'
+      description: 'Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range; SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước → 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.'
       x-permission: shop.settings.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -20834,8 +20834,8 @@ components:
         place: {type: string, maxLength: 300, description: 'Địa điểm kinh doanh'}
     ShopProfile:
       type: object
-      required: [name, phone, address, business, version]
-      description: Thông tin shop; ô chưa nhập là chuỗi rỗng, không null
+      required: [name, phone, address, version]
+      description: Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người có shop.settings.manage.
       properties:
         name: {type: string}
         phone: {type: string}
