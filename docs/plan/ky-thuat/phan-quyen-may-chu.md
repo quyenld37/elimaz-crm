@@ -221,6 +221,8 @@ func maskPhone(u identity.AuthUser, p logging.Phone) string // có customer.phon
 - Tìm theo SĐT vẫn dùng được khi gõ đủ số; tìm theo 4 số cuối vẫn như cũ.
 - **In phiếu:** không có ngoại lệ (chủ shop chốt 25/12). Dữ liệu in lấy từ API đơn, nên người không có `customer.phone.read` in ra phiếu có SĐT che. Không thêm API trả số riêng cho việc in.
 - Lệnh ghi nhận SĐT có dấu `*` → 422 `phone_masked`; màn chỉ gửi SĐT khi người dùng gõ lại.
+- **Không gửi `phone` là giữ số cũ** (điều phối chốt 25/12, màn đã làm theo): `shipAddress.phone` thành tùy chọn ở `updateOrder` và ở API sửa địa chỉ, SĐT khách.
+- **Lên đơn khi SĐT bị che:** `createOrder` không có `phone` thì máy chủ tự lấy, theo thứ tự: `copiedFromOrderId` (chưa đổi khách) → SĐT người nhận của đơn gốc; `phoneFromOrderId` (trường mới) → SĐT người nhận của đơn đó; còn lại → địa chỉ mặc định, địa chỉ mới nhất, SĐT khách. Đơn dẫn tới phải của đúng `customerId` và người gọi được xem, không thì 422 `source_order_not_found`. Không tìm ra số nào → 422 như thiếu SĐT. Trả lời vẫn che số. Test: `TestCreateOrder_PhoneFromOrder` (người nhận khác khách), `TestCreateOrder_PhoneFromOrderOtherCustomer`.
 - Migration: người đang có quyền riêng (do PQ-3 chuyển sang) nhận thêm `customer.phone.read`, để không ai tự nhiên mất số. 14 nhóm: không nhóm nào có sẵn, đúng như Nhanh.
 
 - [ ] **Bước 1: test thất bại.** `TestPhoneMask_EveryReadRoute`: gieo một SĐT duy nhất vào đơn, khách, địa chỉ, phiếu trả; gọi mọi route GET của nhân viên bằng người thiếu quyền → thân trả lời không chứa SĐT đó; danh sách loại trừ phải ghi lý do. `TestMaskedPhone_NotSaved`. `TestPhoneMask_PrintData` (chỉ có `fulfillment.print` → dữ liệu in chỉ có 4 số cuối; thêm `customer.phone.read` → đủ số).
