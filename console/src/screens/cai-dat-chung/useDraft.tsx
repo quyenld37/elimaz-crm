@@ -4,6 +4,11 @@ import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+export const TEXT_CONFLICT_LOADED =
+  "Người khác vừa sửa. Các ô đã đổi sang bản mới, chữ bạn vừa gõ còn ở khung vàng để chép sang.";
+/** Đọc lại bản của máy chủ. */
+export type Reload = () => Promise<{ isError: boolean }>;
+
 export function useDraft<T extends object>(server: T, version: number) {
   const [draft, setDraft] = useState<{ values: T; version: number } | null>(null);
   const [typed, setTyped] = useState<T | null>(null);

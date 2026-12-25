@@ -44,6 +44,7 @@ import {
   PopupBody,
   PopupFooter,
   Section,
+  TEXT_CONFLICT_NOT_LOADED,
   TEXT_LATER,
   failToast,
   isConflict,
@@ -150,13 +151,21 @@ export function TemplateEditor({
       toast.success(done);
       return;
     }
-    failToast("Chưa lưu được mẫu in", r.error);
-    if (isConflict(r.error)) {
-      await templates.refetch();
-      setMine(now);
-      setDraft(null);
-      setPast([]);
+    if (!isConflict(r.error)) {
+      failToast("Chưa lưu được mẫu in", r.error);
+      return;
     }
+    if ((await templates.refetch()).isError) {
+      failToast("Chưa lưu được mẫu in", TEXT_CONFLICT_NOT_LOADED);
+      return;
+    }
+    failToast(
+      "Chưa lưu được mẫu in",
+      "Người khác vừa lưu mẫu này. Ô soạn đã đổi sang bản mới, bản của bạn còn giữ ở khung vàng.",
+    );
+    setMine(now);
+    setDraft(null);
+    setPast([]);
   };
 
   const pick = (k: Keyword) => {

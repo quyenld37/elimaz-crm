@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { errorMessage } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -33,7 +32,7 @@ import {
   useColumns,
   type ColumnSpec,
 } from "../../shared/khung";
-import { describeRule } from "./feeRules";
+import { describeRule, ruleError } from "./feeRules";
 import { FeeRuleForm } from "./FeeRuleForm";
 import { deleteFeeRule, listFeeRules, type FeeRule } from "./pendingApi";
 
@@ -254,7 +253,7 @@ function RemoveRule({ rule, onClose, onChanged }: { rule: FeeRule; onClose: () =
         <p className="break-words">
           Xóa <b className="font-semibold">{rule.name}</b>: {describeRule(rule)}?
         </p>
-        {remove.error !== null && <PopupError>{errorMessage(remove.error)}</PopupError>}
+        {remove.error !== null && <PopupError>{ruleError(remove.error)}</PopupError>}
       </PopupBody>
       <PopupFooter
         confirm="Xóa mức phí"

@@ -142,7 +142,7 @@ const NHAN: PrintKind = {
 .phieu>*+*{border-top:.25mm solid black}.o{padding:.8mm 1.5mm;overflow:hidden}
 .dau{display:grid;grid-template-columns:24mm 1fr 24mm;align-items:center;gap:2mm}.logo{font-size:4mm;font-weight:800;line-height:1.05}
 .vach{height:7mm}.ma{text-align:center;font-weight:700;font-size:2.7mm}.trong{text-align:center;font-weight:700}
-.hai{display:grid;grid-template-columns:1fr 1fr;min-height:0}.hai>*+*{border-left:.25mm solid black}
+.hai{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden}.hai>*+*{border-left:.25mm solid black}
 .chia{font-size:4.4mm;font-weight:800}.thu{font-size:3.6mm;font-weight:800}.ky{text-align:center}`,
   body: `
 <section class="phieu">

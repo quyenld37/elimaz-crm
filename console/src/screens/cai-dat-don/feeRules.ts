@@ -1,8 +1,16 @@
 // Luật thuần của bảng phí ship báo khách: đọc form, câu Điều kiện. Máy chủ vẫn kiểm lại và là nơi chọn mức phí.
+import { errorMessage } from "../../app/errors";
 import { formatCount, formatMoney, parseMoney } from "../../shared/khung/format";
+import { isConflict } from "../../shared/khung/failToast";
 import type { FeeRule, FeeRuleBody } from "./pendingApi";
 
 export { nextFee } from "../../shared/shippingFee";
+
+/** Bảng đã được đọc lại sau lần bấm; hộp đang mở vẫn là bản cũ nên phải mở lại. */
+export const ruleError = (e: unknown) =>
+  isConflict(e)
+    ? "Người khác vừa sửa hoặc xóa mức phí này. Đóng hộp rồi mở lại từ bảng để xem bản mới."
+    : errorMessage(e);
 
 export const MAX_FEE = 10_000_000;
 const MAX_COUNT = 2_000_000_000;

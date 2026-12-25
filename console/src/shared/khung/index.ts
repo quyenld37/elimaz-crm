@@ -76,7 +76,7 @@ export type { Range } from "./range";
 /** Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb. */
 export { thumbSrc } from "./thumb";
 /** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
-export { failToast, isConflict } from "./failToast";
+export { TEXT_CONFLICT_NOT_LOADED, failToast, isConflict } from "./failToast";
 /** Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc. */
 export { FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters";
 /** Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px. */

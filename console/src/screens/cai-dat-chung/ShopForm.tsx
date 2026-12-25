@@ -6,12 +6,21 @@ import { toast } from "sonner";
 import { useWriteAction } from "../../app/idempotency";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { ErrorBlock, LoadingLines, Section, failToast, isConflict } from "../../shared/khung";
+import {
+  ErrorBlock,
+  LoadingLines,
+  Section,
+  TEXT_CONFLICT_NOT_LOADED,
+  failToast,
+  isConflict,
+  useLeaveBlock,
+  useLeaveGuard,
+} from "../../shared/khung";
 import { localPhone } from "../../shared/shopProfile";
 import { putShopProfile, shopProfileKey, useShopProfile, type ShopProfile } from "./pendingApi";
-import { MAX, shopBody, validateShop } from "./shopRules";
+import { MAX, shopBody, validateShop, type ShopValues } from "./shopRules";
 import { TextField } from "./TextField";
-import { TypedBefore, useDraft } from "./useDraft";
+import { TEXT_CONFLICT_LOADED, TypedBefore, useDraft, type Reload } from "./useDraft";
 
 export function ShopForm() {
   const shop = useShopProfile();
@@ -28,12 +37,19 @@ export function ShopForm() {
   );
 }
 
-function Fields({ shop, reload }: { shop: ShopProfile; reload: () => Promise<unknown> }) {
+function Fields({ shop, reload }: { shop: ShopProfile; reload: Reload }) {
   const qc = useQueryClient();
   const form = useDraft({ name: shop.name, phone: localPhone(shop.phone), address: shop.address }, shop.version);
+  const leave = useLeaveGuard("Thông tin shop");
+  useLeaveBlock(leave);
   const [tried, setTried] = useState(false);
   const save = useWriteAction(putShopProfile);
   const errors = tried ? validateShop(form.values) : {};
+
+  const set = (patch: Partial<ShopValues>) => {
+    form.set(patch);
+    leave.setDirty(true);
+  };
 
   const submit = async () => {
     setTried(true);
@@ -42,16 +58,23 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: () => Promise<unk
     if (r.ok) {
       qc.setQueryData(shopProfileKey, r.data);
       form.saved();
+      leave.setDirty(false);
       setTried(false);
       toast.success("Đã lưu thông tin shop");
       return;
     }
-    failToast("Chưa lưu được thông tin shop", r.error);
-    if (isConflict(r.error)) {
-      await reload();
-      form.conflict();
-      setTried(false);
+    if (!isConflict(r.error)) {
+      failToast("Chưa lưu được thông tin shop", r.error);
+      return;
     }
+    if ((await reload()).isError) {
+      failToast("Chưa lưu được thông tin shop", TEXT_CONFLICT_NOT_LOADED);
+      return;
+    }
+    failToast("Chưa lưu được thông tin shop", TEXT_CONFLICT_LOADED);
+    form.conflict();
+    leave.setDirty(false);
+    setTried(false);
   };
 
   return (
@@ -81,14 +104,14 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: () => Promise<unk
       <div className="grid items-start gap-3 md:grid-cols-2">
         <TextField
           id="shop-ten"
-          label="Tên shop"
+          label="Tên shop *"
           placeholder="VD: ELIMAZ"
           maxLength={MAX.shopName}
           disabled={save.pending}
           value={form.values.name}
           error={errors.name}
           onChange={(name) => {
-            form.set({ name });
+            set({ name });
           }}
         />
         <TextField
@@ -101,7 +124,7 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: () => Promise<unk
           value={form.values.phone}
           error={errors.phone}
           onChange={(phone) => {
-            form.set({ phone });
+            set({ phone });
           }}
         />
         <TextField
@@ -114,13 +137,14 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: () => Promise<unk
           value={form.values.address}
           error={errors.address}
           onChange={(address) => {
-            form.set({ address });
+            set({ address });
           }}
         />
       </div>
       <Button type="submit" size="lg" className="self-end max-md:h-11 max-md:w-full" disabled={save.pending}>
         {save.pending ? <Spinner /> : <Save />} Lưu thông tin shop
       </Button>
+      {leave.ask}
     </form>
   );
 }

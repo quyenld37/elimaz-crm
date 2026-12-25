@@ -40,6 +40,7 @@ import {
   StatusBadge,
   failToast,
   formatDateTime,
+  isConflict,
   usePerms,
   type Hue,
 } from "../../shared/khung";
@@ -57,6 +58,10 @@ const STATUS: Readonly<Record<CarrierAccount["status"], { text: string; hue: Hue
 /** Đợi kết quả kiểm: hỏi lại sau mỗi nhịp, quá số nhịp thì thôi. */
 const POLL_MS = 1_500;
 const MAX_POLLS = 20;
+
+/** Danh sách luôn được đọc lại sau mỗi lần bấm, nên người khác vừa đổi thì chỉ cần bấm lại. */
+const conflictText = (e: unknown) =>
+  isConflict(e) ? "Tài khoản này vừa đổi ở chỗ khác. Đã tải bản mới, xem lại rồi bấm lại." : e;
 
 /** Kết quả lần kiểm gần nhất, chỉ từ mã của máy chủ. */
 function checkText(a: CarrierAccount): string | null {
@@ -149,12 +154,12 @@ export function CarrierAccounts() {
   const onDefault = async (a: CarrierAccount) => {
     const r = await makeDefault.run({ id: a.id, version: a.version });
     if (r.ok) toast.success(`${a.name} là tài khoản mặc định của kho`);
-    else failToast("Chưa đặt được mặc định", r.error);
+    else failToast("Chưa đặt được mặc định", conflictText(r.error));
     reload();
   };
   const onStatus = async (a: CarrierAccount, to: "active" | "paused") => {
     const r = await status.run({ id: a.id, version: a.version, status: to });
-    if (!r.ok) failToast(to === "paused" ? "Chưa tạm dừng được" : "Chưa bật lại được", r.error);
+    if (!r.ok) failToast(to === "paused" ? "Chưa tạm dừng được" : "Chưa bật lại được", conflictText(r.error));
     else if (to === "paused")
       toast.success(`Đã tạm dừng ${a.name}`, {
         description: "Không gửi đơn mới qua tài khoản này. Đơn đang đi vẫn cập nhật.",
@@ -332,7 +337,7 @@ function useKeys() {
     fields: (
       <>
         <Field className="gap-1.5" data-invalid={tried && idError !== undefined}>
-          <FieldLabel htmlFor="spx-user-id">User ID</FieldLabel>
+          <FieldLabel htmlFor="spx-user-id">User ID *</FieldLabel>
           <Input
             id="spx-user-id"
             className={INPUT}
@@ -349,7 +354,7 @@ function useKeys() {
           {tried && idError !== undefined && <FieldError>{idError}</FieldError>}
         </Field>
         <Field className="gap-1.5" data-invalid={tried && secretError !== undefined}>
-          <FieldLabel htmlFor="spx-secret">Khóa kết nối (User Secret)</FieldLabel>
+          <FieldLabel htmlFor="spx-secret">Khóa kết nối (User Secret) *</FieldLabel>
           <Input
             id="spx-secret"
             type="password"
@@ -387,6 +392,7 @@ function AddAccount({
     unwrap(createCarrierAccount({ body, headers: { "Idempotency-Key": key } })),
   );
   const submit = async () => {
+    if (save.pending) return;
     setTried(true);
     keys.check();
     if (name.trim() === "" || warehouseId === "" || !keys.valid) return;
@@ -412,9 +418,9 @@ function AddAccount({
       busy={save.pending}
       onClose={onClose}
     >
-      <PopupBody className="gap-3">
+      <PopupBody className="gap-3" onEnter={() => void submit()}>
         <Field className="gap-1.5" data-invalid={tried && name.trim() === ""}>
-          <FieldLabel htmlFor="spx-ten">Tên tài khoản</FieldLabel>
+          <FieldLabel htmlFor="spx-ten">Tên tài khoản *</FieldLabel>
           <Input
             id="spx-ten"
             className={INPUT}
@@ -430,7 +436,7 @@ function AddAccount({
           {tried && name.trim() === "" && <FieldError>Nhập tên tài khoản</FieldError>}
         </Field>
         <PickField
-          label="Kho lấy hàng"
+          label="Kho lấy hàng *"
           empty="Chọn kho"
           value={warehouseId}
           options={warehouses}
@@ -458,6 +464,7 @@ function ChangeKey({ account, onClose, onDone }: { account: CarrierAccount; onCl
     ),
   );
   const submit = async () => {
+    if (save.pending) return;
     keys.check();
     if (!keys.valid) return;
     const sent = save.run({ id: account.id, credentials: keys.take() });
@@ -469,7 +476,7 @@ function ChangeKey({ account, onClose, onDone }: { account: CarrierAccount; onCl
   };
   return (
     <Popup icon={KeyRound} title="Đổi khóa kết nối" text={account.name} busy={save.pending} onClose={onClose}>
-      <PopupBody className="gap-3">
+      <PopupBody className="gap-3" onEnter={() => void submit()}>
         {keys.fields}
         {save.error !== null && <PopupError>{errorMessage(save.error)}. Nhập lại khóa rồi bấm Lưu.</PopupError>}
       </PopupBody>

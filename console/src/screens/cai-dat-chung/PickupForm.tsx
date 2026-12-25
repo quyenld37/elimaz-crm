@@ -25,28 +25,33 @@ import {
   LoadingLines,
   PickField,
   Section,
+  TEXT_CONFLICT_NOT_LOADED,
   failToast,
   isConflict,
-  patchParams,
+  useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
 import { localPhone } from "../../shared/shopProfile";
 import { useShopProfile } from "./pendingApi";
 import { MAX, pickupBody, validatePickup, type PickupValues } from "./shopRules";
 import { TextField } from "./TextField";
-import { TypedBefore, useDraft } from "./useDraft";
+import { TEXT_CONFLICT_LOADED, TypedBefore, useDraft, type Reload } from "./useDraft";
 
 export const PICKUP_ANCHOR = "dia-chi-lay-hang";
 
 export function PickupForm() {
-  const [params, setParams] = useSearchParams();
+  // Link nhắc ở màn Cài đặt đơn chỉ rõ kho. Đổi kho không ghi lên đường link: khối bên cạnh đang gõ dở thì đổi link là
+  // bị hỏi rời màn.
+  const [params] = useSearchParams();
+  const [picked, setPicked] = useState(params.get("kho"));
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
   const active = warehouses.data?.filter((w) => w.status === "active") ?? [];
-  const warehouse = active.find((w) => w.id === params.get("kho")) ?? active[0];
+  const warehouse = active.find((w) => w.id === picked) ?? active[0];
   const leave = useLeaveGuard("Địa chỉ lấy hàng");
+  useLeaveBlock(leave);
   return (
     <div id={PICKUP_ANCHOR} className="scroll-mt-16">
       <Section title="Địa chỉ lấy hàng của kho" className="flex flex-col gap-3">
@@ -69,7 +74,7 @@ export function PickupForm() {
                   className="max-md:data-[size=default]:h-11"
                   onChange={(id) => {
                     leave.guard(() => {
-                      setParams((p) => patchParams(p, { kho: id }), { replace: true, preventScrollReset: true });
+                      setPicked(id);
                     });
                   }}
                 />
@@ -121,7 +126,7 @@ function Fields({
 }: {
   warehouse: Warehouse;
   saved: WarehousePickup;
-  reload: () => Promise<unknown>;
+  reload: Reload;
   onDirty: (v: boolean) => void;
 }) {
   const qc = useQueryClient();
@@ -168,13 +173,18 @@ function Fields({
       });
       return;
     }
-    failToast("Chưa lưu được địa chỉ lấy hàng", r.error);
-    if (isConflict(r.error)) {
-      await reload();
-      form.conflict();
-      onDirty(false);
-      setTried(false);
+    if (!isConflict(r.error)) {
+      failToast("Chưa lưu được địa chỉ lấy hàng", r.error);
+      return;
     }
+    if ((await reload()).isError) {
+      failToast("Chưa lưu được địa chỉ lấy hàng", TEXT_CONFLICT_NOT_LOADED);
+      return;
+    }
+    failToast("Chưa lưu được địa chỉ lấy hàng", TEXT_CONFLICT_LOADED);
+    form.conflict();
+    onDirty(false);
+    setTried(false);
   };
 
   const wardText = (x: PickupValues) => (x.wardName !== "" ? x.wardName : x.wardCode === "" ? "" : `mã ${x.wardCode}`);
@@ -210,7 +220,7 @@ function Fields({
       <div className="grid items-start gap-3 md:grid-cols-2">
         <TextField
           id="lay-ten"
-          label="Người giao"
+          label="Người giao *"
           placeholder="VD: Kho ELIMAZ"
           maxLength={MAX.pickupName}
           disabled={save.pending}
@@ -222,7 +232,7 @@ function Fields({
         />
         <TextField
           id="lay-sdt"
-          label="SĐT người giao"
+          label="SĐT người giao *"
           inputMode="tel"
           placeholder="VD: 0900 000 000"
           maxLength={MAX.phone}
@@ -235,7 +245,7 @@ function Fields({
         />
         <TextField
           id="lay-dia-chi"
-          label="Số nhà, đường"
+          label="Số nhà, đường *"
           className="md:col-span-2"
           placeholder="VD: Số 1 đường Thử"
           maxLength={MAX.pickupLine}
@@ -247,7 +257,7 @@ function Fields({
           }}
         />
         <AreaField
-          label="Tỉnh, thành phố"
+          label="Tỉnh, thành phố *"
           value={v.provinceCode}
           disabled={save.pending}
           error={errors.provinceCode}
@@ -257,7 +267,7 @@ function Fields({
         />
         {/* Danh mục chỉ trả 50 xã một lần và không tra theo mã: xã đã lưu nằm ngoài đó thì ghi mã. */}
         <AreaField
-          label="Xã, phường"
+          label="Xã, phường *"
           parent={v.provinceCode}
           value={v.wardCode}
           valueName={v.wardName !== "" ? v.wardName : wardText(v) === "" ? undefined : `Xã đã lưu (${wardText(v)})`}

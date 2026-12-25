@@ -70,11 +70,11 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       }
       return;
     }
-    // Kho và danh mục: màn Báo cáo, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
+    // Kho và danh mục: màn Báo cáo, Cài đặt, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
     const ownLists =
       req.method === "GET" &&
       /^\/api\/v1\/(catalog\/categories|inventory\/warehouses)$/u.test(pathname) &&
-      /^\/(bao-cao|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
+      /^\/(bao-cao|cai-dat|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
         new URL(req.headers.referer ?? "/", "http://gia").pathname,
       );
     if (

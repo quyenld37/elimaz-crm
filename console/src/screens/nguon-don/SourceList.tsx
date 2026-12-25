@@ -32,6 +32,7 @@ import {
   PageHeader,
   StatusBadge,
   failToast,
+  isConflict,
   patchParams,
   useColumns,
   type ColumnSpec,
@@ -41,7 +42,7 @@ import { sourcesKey, useSourceList } from "../../shared/sources";
 
 type Col = "name" | "status" | "menu";
 const COLUMNS: readonly ColumnSpec<Col>[] = [
-  { id: "name", label: "Tên", width: 320, flex: true, locked: true },
+  { id: "name", label: "Tên", width: 240, flex: true, locked: true },
   { id: "status", label: "Trạng thái", width: 160 },
   { id: "menu", label: "Thao tác", width: 56, locked: true, pin: "end" },
 ];
@@ -82,7 +83,12 @@ export function SourceList() {
     const r = await toggle.run({ id: s.id, version: s.version, active });
     await qc.invalidateQueries({ queryKey: sourcesKey });
     if (r.ok) toast.success(active ? `Đã hiện lại nguồn ${s.name}` : `Đã ẩn nguồn ${s.name}`);
-    else failToast(`Chưa ${active ? "hiện lại" : "ẩn"} được nguồn ${s.name}`, r.error);
+    else {
+      failToast(
+        `Chưa ${active ? "hiện lại" : "ẩn"} được nguồn ${s.name}`,
+        isConflict(r.error) ? "Nguồn này vừa đổi ở chỗ khác. Đã tải bản mới, xem lại rồi bấm lại." : r.error,
+      );
+    }
   };
 
   const all = sources.data?.items ?? [];

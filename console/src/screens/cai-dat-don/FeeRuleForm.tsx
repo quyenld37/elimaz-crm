@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { BadgeDollarSign, Lock, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { listAdminUnits } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import {
   PopupFooter,
   moneyInput,
 } from "../../shared/khung";
-import { validateFeeRule, type FeeDraft, type FeeField } from "./feeRules";
+import { ruleError, validateFeeRule, type FeeDraft, type FeeField } from "./feeRules";
 import { saveFeeRule, type FeeRule, type FeeRuleBody } from "./pendingApi";
 
 /** Hôm nay theo giờ Việt Nam, dạng của ô ngày. */
@@ -86,6 +86,7 @@ export function FeeRuleForm({
     : {};
 
   const submit = async () => {
+    if (save.pending) return;
     setTried(true);
     if (body === null || areaPending) return;
     const r = await save.run({ ...body, ...(editing ? { id: rule.id, version: rule.version } : {}) });
@@ -129,10 +130,10 @@ export function FeeRuleForm({
       busy={save.pending}
       onClose={onClose}
     >
-      <PopupBody className="gap-4">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
-          {text("name", "Tên mức phí", { placeholder: "VD: Miễn phí đơn từ 500.000đ", maxLength: 120 })}
-          {text("priority", "Độ ưu tiên (1 đến 30)", { placeholder: "VD: 1", inputMode: "numeric", maxLength: 2 })}
+      <PopupBody className="gap-4" onEnter={() => void submit()}>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
+          {text("name", "Tên mức phí *", { placeholder: "VD: Miễn phí đơn từ 500.000đ", maxLength: 120 })}
+          {text("priority", "Độ ưu tiên (1 đến 30) *", { placeholder: "VD: 1", inputMode: "numeric", maxLength: 2 })}
         </div>
         <Label className="w-fit font-normal max-md:min-h-11">
           <Switch
@@ -146,7 +147,7 @@ export function FeeRuleForm({
 
         <Group title="Điều kiện">
           <div className="grid gap-3 sm:grid-cols-2">
-            {text("startsOn", "Ngày bắt đầu", { type: "date" })}
+            {text("startsOn", "Ngày bắt đầu *", { type: "date" })}
             {text("endsOn", "Ngày kết thúc (bỏ trống là không hạn)", { type: "date" })}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2" role="group" aria-label="Kênh bán">
@@ -245,7 +246,7 @@ export function FeeRuleForm({
           )}
         </Group>
 
-        <Group title="Phí ship báo khách">
+        <Group title="Phí ship báo khách *">
           <RadioGroup
             aria-label="Phí ship báo khách"
             value={draft.feeKind}
@@ -283,7 +284,7 @@ export function FeeRuleForm({
         <Group title="Hãng vận chuyển">
           <LockedItems items={["Chọn hãng vận chuyển", "Địa chỉ 3 cấp"]} />
         </Group>
-        {save.error !== null && <PopupError>{errorMessage(save.error)}</PopupError>}
+        {save.error !== null && <PopupError>{ruleError(save.error)}</PopupError>}
       </PopupBody>
       <PopupFooter confirm="Lưu" busy={save.pending} onCancel={onClose} onConfirm={() => void submit()} />
     </Popup>

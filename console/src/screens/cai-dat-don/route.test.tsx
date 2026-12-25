@@ -12,11 +12,11 @@ it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order",
   ]);
 });
 
-it("cần order.read, kèm order.settings.manage hoặc quyền xem kết nối hãng", () => {
+it("có quyền của một khối bất kỳ là vào được, chỉ order.read thì không", () => {
   const s = screens[0];
   if (s === undefined) throw new Error("thiếu màn");
   expect(canSee([grant("order.read")], s)).toBe(false);
-  expect(canSee([grant("order.settings.manage")], s)).toBe(false);
-  expect(canSee([grant("order.read"), grant("order.settings.manage")], s)).toBe(true);
-  expect(canSee([grant("order.read"), grant("fulfillment.carrier_accounts.read")], s)).toBe(true);
+  for (const p of ["order.settings.manage", "fulfillment.settings.manage", "fulfillment.carrier_accounts.read"]) {
+    expect(canSee([grant(p)], s), p).toBe(true);
+  }
 });

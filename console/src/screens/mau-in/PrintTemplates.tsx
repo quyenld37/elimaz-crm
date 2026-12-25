@@ -9,6 +9,7 @@ import {
   LoadingLines,
   PageHeader,
   patchParams,
+  useLeaveBlock,
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
@@ -27,6 +28,7 @@ export function PrintTemplates() {
   const [params, setParams] = useSearchParams();
   const templates = usePrintTemplates();
   const leave = useLeaveGuard("Mẫu in");
+  useLeaveBlock(leave);
   const canEdit = can("print.templates.manage");
   const history = params.get("tab") === HISTORY;
   const kind = ALL_KINDS.find((k) => k.key === params.get("loai")) ?? ALL_KINDS.find((k) => k.key === FIRST_KEY);
@@ -62,7 +64,7 @@ export function PrintTemplates() {
   );
 
   let content: ReactNode;
-  if (!loaded || (templates.isPending && !history)) content = <LoadingLines n={6} />;
+  if (!loaded) content = <LoadingLines n={6} />;
   else if (!canEdit && !can("print.templates.read")) {
     content = <EmptyBlock icon={Lock} title="Bạn chưa được xem mẫu in" text="Cần thì nhờ Chủ shop cấp quyền." />;
   } else if (history) {
@@ -70,6 +72,13 @@ export function PrintTemplates() {
       <>
         {header(null)}
         <TemplateHistory />
+      </>
+    );
+  } else if (templates.isPending) {
+    content = (
+      <>
+        {header(null)}
+        <LoadingLines n={6} />
       </>
     );
   } else if (kind === undefined || template === undefined) {

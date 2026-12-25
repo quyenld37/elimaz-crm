@@ -1614,7 +1614,7 @@ export { usePerms } from "./perms"; // Quyền của người xem: can("order.wr
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range"; // Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam.
 export type { Range } from "./range";
 export { thumbSrc } from "./thumb"; // Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb.
-export { failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
+export { TEXT_CONFLICT_NOT_LOADED, failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
 export { FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters"; // Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc.
 export { useTableFit } from "./useTableFit"; // Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px.
 export type { Choice } from "./filters";
