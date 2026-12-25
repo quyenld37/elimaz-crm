@@ -50,7 +50,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | `593ab0e7`, `0b440e5d`; 941 test màn hình đạt; đi 6 luồng ở 1512, 768, 375, còn vài ca nhỏ chưa thử; chờ chủ shop chốt giao diện |
 | KHO-1 | Loại phiếu, dòng phiếu, quyền ghi sổ | Sonnet | ✅ Đã pass | 25/12 | PR 44 đã gộp, reviewer ĐẠT, CI xanh |
 | KHO-2 | Giá vốn bình quân | Opus | 🔄 Đang làm | 25/12 | PR 52, reviewer ĐẠT, chờ CI rồi tự gộp |
-| KHO-3 | Danh sách gộp mọi phiếu | Opus | 🔄 Đang làm | 25/12 | Mã xong `70cddf68`, đang chờ reviewer |
+| KHO-3 | Danh sách gộp mọi phiếu | Opus | 🔄 Đang làm | 25/12 | PR 56, reviewer ĐẠT, chờ CI rồi tự gộp |
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ⬜ Chưa | | |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ⬜ Chưa | | |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
