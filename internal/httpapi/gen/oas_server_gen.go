@@ -443,6 +443,12 @@ type Handler interface {
 	//
 	// GET /api/v1/catalog/products/counts
 	CountProducts(ctx context.Context, params CountProductsParams) (CountProductsRes, error)
+	// CountPromotionPrograms implements countPromotionPrograms operation.
+	//
+	// Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3).
+	//
+	// GET /api/v1/promotion/programs/counts
+	CountPromotionPrograms(ctx context.Context) (CountPromotionProgramsRes, error)
 	// CountRefundObligations implements countRefundObligations operation.
 	//
 	// Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở
@@ -1393,6 +1399,12 @@ type Handler interface {
 	//
 	// GET /api/v1/catalog/products/{id}/classification
 	GetProductClassification(ctx context.Context, params GetProductClassificationParams) (GetProductClassificationRes, error)
+	// GetPromotionProgram implements getPromotionProgram operation.
+	//
+	// Một chương trình kèm lượt còn lại, doanh số mang về (KM-3).
+	//
+	// GET /api/v1/promotion/programs/{kind}/{programId}
+	GetPromotionProgram(ctx context.Context, params GetPromotionProgramParams) (GetPromotionProgramRes, error)
 	// GetReturn implements getReturn operation.
 	//
 	// Một phiếu trả kèm dòng (Task M2-22).
@@ -2103,6 +2115,13 @@ type Handler interface {
 	//
 	// GET /api/v1/catalog/products
 	ListProducts(ctx context.Context, params ListProductsParams) (ListProductsRes, error)
+	// ListPromotionPrograms implements listPromotionPrograms operation.
+	//
+	// Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất
+	// trước (KM-3).
+	//
+	// GET /api/v1/promotion/programs
+	ListPromotionPrograms(ctx context.Context, params ListPromotionProgramsParams) (ListPromotionProgramsRes, error)
 	// ListReconcileFindings implements listReconcileFindings operation.
 	//
 	// Kết quả đối chiếu sổ COD hằng đêm (mặc định lần chạy gần nhất) (Task

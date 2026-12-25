@@ -12,10 +12,10 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 3/5 | ⬜ Chưa |
 | Phân quyền | 2/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
 | Cài đặt | 3/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Khuyến mãi | 4/4 | ⬜ Chưa | 2/3 | ⬜ Chưa |
 | Hộp chat | 1/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 1/7 | ⬜ Chưa | 2/4 | ⬜ Chưa |
-| **Cả tám** | **23/48** | | **17/45** | |
+| **Cả tám** | **27/48** | | **19/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -89,13 +89,13 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Thêm, sửa coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Xem một coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ⬜ Chưa |  |  |
-| KM-2 | Sửa, tắt, xóa một đợt | Opus | ⬜ Chưa |  |  |
-| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ⬜ Chưa |  |  |
+| Màn 1 | Danh sách coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 2 | Thêm, sửa coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 3 | Xem một coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ✅ Đã pass | 25/12 | Pull request 72: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-2 | Sửa, tắt, xóa một đợt | Opus | ✅ Đã pass | 25/12 | Pull request 85: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | 🔄 Đang làm | 25/12 |  |
 | Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
 | Việc 6 | Chiến dịch giảm giá website |  | 🔒 Khóa |  |  |
 | Việc 7 | Flash sale |  | 🔒 Khóa |  |  |
