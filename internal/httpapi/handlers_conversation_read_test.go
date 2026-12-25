@@ -288,7 +288,7 @@ func TestConversationReadAPI_MessagesReadStatus(t *testing.T) {
 }
 
 // [Task 159, DH03 phần hiển thị] Thẻ khách qua API: chỉ số của M2 (returnRateBp đúng bằng customer.Get: 8 giao, 2 hoàn
-// → 2000); sale không có customer.read → không có phones; CSKH có → phones. Bối cảnh lên đơn: Page 1 có nguồn hộp
+// → 2000) và phones khi có customer.read (CSKH); sale thiếu quyền đó → không phones, chỉ số bằng 0. Bối cảnh lên đơn: Page 1 có nguồn hộp
 // thư → trafficSourceId; người bán của Page.
 func TestConversationReadAPI_CardAndOrderContext(t *testing.T) {
 	t.Parallel()
@@ -302,13 +302,14 @@ func TestConversationReadAPI_CardAndOrderContext(t *testing.T) {
 	base := "/api/v1/conversations/" + id.String()
 	code, body := e.do(http.MethodGet, base+"/customer-card", crSale, "", "")
 	cu, _ := body["customer"].(map[string]any)
-	if _, has := cu["phones"]; code != http.StatusOK || has || cu["returnRateBp"] != float64(2000) ||
-		cu["deliveredCount"] != float64(8) || cu["returnedCount"] != float64(2) {
-		t.Fatalf("thẻ của sale: %d %v", code, body)
+	if _, has := cu["phones"]; code != http.StatusOK || has || cu["returnRateBp"] != float64(0) ||
+		cu["deliveredCount"] != float64(0) || cu["returnedCount"] != float64(0) {
+		t.Fatalf("thẻ của sale (thiếu customer.read): %d %v", code, body)
 	}
 	_, body = e.do(http.MethodGet, base+"/customer-card", crCSKH, "", "")
 	cu, _ = body["customer"].(map[string]any)
-	if phones, _ := cu["phones"].([]any); len(phones) != 1 || phones[0] != "+84905556666" {
+	if phones, _ := cu["phones"].([]any); len(phones) != 1 || phones[0] != "+84905556666" ||
+		cu["returnRateBp"] != float64(2000) || cu["deliveredCount"] != float64(8) || cu["returnedCount"] != float64(2) {
 		t.Fatalf("thẻ của CSKH: %v", body)
 	}
 	src := e.staff.TrafficSource(t, e.tenant, "Hộp thư", true)

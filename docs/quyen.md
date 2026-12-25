@@ -45,6 +45,9 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   `exchangeWarehouseAllowed` (`internal/httpapi/handlers_order_returns.go`).
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.read` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
+- **Thẻ khách cạnh khung chat** (HC-2): `GET /api/v1/conversations/{id}/customer-card` cần `conversation.read` (route),
+  nhưng SĐT, chỉ số mua và gợi ý gộp chỉ có khi có thêm `customer.read` (thiếu: không SĐT, chỉ số bằng 0), ba khối đơn
+  chỉ có khi có thêm `order.read` (thiếu: danh sách rỗng). Mã: `CustomerCard` (`internal/modules/conversation`).
 - `GET /api/v1/me` không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315).
 - **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
   `affiliate_manager` Quản lý CTV. Vai trò

@@ -48,13 +48,12 @@ func (e *env) card(u identity.AuthUser, id uuid.UUID) (conversation.Card, error)
 
 // [Task 159, DH03 phần hiển thị, C3] Thẻ khách: gốc A có 8 đơn giao, 2 đơn hoàn → returnRateBP 2000, đúng bằng
 // customer.Get (không công thức thứ hai); hồ sơ B gộp vào A, hội thoại gắn B → thẻ là của gốc A; recentOrders là 5 đơn
-// mới nhất (trừ nháp) của cả A và B, mới nhất trước; openDrafts có đơn nháp của B; nhân viên không có customer.read →
-// không có SĐT, không gợi ý gộp; có customer.read → SĐT của nhóm; nguồn tên, cờ không liên hệ của gốc.
+// mới nhất (trừ nháp) của cả A và B, mới nhất trước; openDrafts có đơn nháp của B; SĐT của nhóm; nguồn tên, cờ không
+// liên hệ của gốc. Quyền: xem TestCard_Permissions.
 func TestCustomerCard(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	sale := e.user("sale@elimaz.test", e.pageA, "conversation.read")
-	cs := e.user("cskh@elimaz.test", e.pageA, "conversation.read", "customer.read")
+	cs := e.user("cskh@elimaz.test", e.pageA, "conversation.read", "customer.read", "order.read")
 	a := e.customer("Chị Hoa", "0903334444")
 	b := e.customer("Hoa FB", "")
 	e.merge(a, b)
@@ -73,7 +72,7 @@ func TestCustomerCard(t *testing.T) {
 	draft := e.order(b, "DH0000009", "draft", 250000, base.Add(10*24*time.Hour))
 	id := e.conv(conv{page: e.pageA, customer: b})
 
-	c, err := e.card(sale, id)
+	c, err := e.card(cs, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,12 +106,55 @@ func TestCustomerCard(t *testing.T) {
 	if len(c.OpenDrafts) != 1 || c.OpenDrafts[0].ID != draft || c.OpenDrafts[0].DraftExpiresAt == nil {
 		t.Fatalf("openDrafts = %+v", c.OpenDrafts)
 	}
-	if c.Phones != nil || c.MergeSuggestion != nil {
-		t.Fatalf("không có customer.read: SĐT %v, gợi ý %v", c.Phones, c.MergeSuggestion)
+	if !slices.Equal(c.Phones, []logging.Phone{"+84903334444"}) {
+		t.Fatalf("SĐT %v", c.Phones)
 	}
-	c, err = e.card(cs, id)
-	if err != nil || !slices.Equal(c.Phones, []logging.Phone{"+84903334444"}) {
-		t.Fatalf("có customer.read: SĐT %v (lỗi %v)", c.Phones, err)
+}
+
+// [HC-2] Quyền trên thẻ khách: thiếu customer.read → không SĐT, không gợi ý gộp, chỉ số bằng 0 (tên, cờ không liên hệ
+// vẫn có); thiếu order.read → không đơn chưa xác nhận, đơn gần đây, đơn nháp. Hai quyền độc lập nhau.
+func TestCard_Permissions(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	cust := e.customer("Khách kín", "0903335555")
+	e.exec(`UPDATE customer.customers SET order_count = 3, delivered_count = 2, returned_count = 1, total_spent = 900000,
+		do_not_contact = true WHERE id = $1`, cust)
+	base := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
+	e.order(cust, "DH0000001", "new", 100000, base)
+	e.order(cust, "DH0000002", "confirmed", 200000, base.Add(time.Hour))
+	e.order(cust, "DH0000003", "draft", 300000, base.Add(2*time.Hour))
+	id := e.conv(conv{page: e.pageA, customer: cust})
+	for _, tc := range []struct {
+		name             string
+		perms            []string
+		customer, orders bool
+	}{
+		{"chi-chat", []string{"conversation.read"}, false, false},
+		{"xem-khach", []string{"conversation.read", "customer.read"}, true, false},
+		{"xem-don", []string{"conversation.read", "order.read"}, false, true},
+		{"ca-hai", []string{"conversation.read", "customer.read", "order.read"}, true, true},
+	} {
+		c, err := e.card(e.user(tc.name+"@elimaz.test", e.pageA, tc.perms...), id)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if c.Customer.FullName != "Khách kín" || !c.DoNotContact {
+			t.Errorf("%s: tên %q, không liên hệ %v", tc.name, c.Customer.FullName, c.DoNotContact)
+		}
+		if got := c.Phones != nil; got != tc.customer {
+			t.Errorf("%s: có SĐT = %v, muốn %v", tc.name, got, tc.customer)
+		}
+		if got := c.Customer.Stats != (customer.Stats{}); got != tc.customer {
+			t.Errorf("%s: có chỉ số = %v, muốn %v", tc.name, got, tc.customer)
+		}
+		want := 0
+		if tc.orders {
+			want = 1
+		}
+		if len(c.UnconfirmedOrders) != want || len(c.RecentOrders) != want || len(c.OpenDrafts) != want {
+			t.Errorf("%s: %d chưa xác nhận, %d gần đây, %d nháp; muốn %d mỗi khối", tc.name,
+				len(c.UnconfirmedOrders), len(c.RecentOrders), len(c.OpenDrafts), want)
+		}
 	}
 }
 
@@ -121,7 +163,7 @@ func TestCustomerCard(t *testing.T) {
 func TestCard_UnconfirmedOrders(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	u := e.user("sale@elimaz.test", e.pageA, "conversation.read")
+	u := e.user("sale@elimaz.test", e.pageA, "conversation.read", "order.read")
 	cust := e.customer("Khách chờ", "")
 	base := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
 	fresh := e.order(cust, "DH0000001", "new", 100000, base)

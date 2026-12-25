@@ -11052,6 +11052,8 @@ func (s *ChatAttachment) SetURL(val OptString) {
 	s.URL = val
 }
 
+// Người gọi thiếu customer.read thì không có phones, lastOrderAt và mọi chỉ số bằng
+// 0.
 // Ref: #/components/schemas/ChatCustomerCardInfo
 type ChatCustomerCardInfo struct {
 	ID     uuid.UUID `json:"id"`
@@ -15089,6 +15091,7 @@ func (s *ConversationCounts) SetUnassigned(val int32) {
 
 func (*ConversationCounts) countConversationsRes() {}
 
+// Người gọi thiếu order.read thì unconfirmedOrders, recentOrders, openDrafts rỗng.
 // Ref: #/components/schemas/ConversationCustomerCard
 type ConversationCustomerCard struct {
 	Customer ChatCustomerCardInfo `json:"customer"`

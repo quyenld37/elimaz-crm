@@ -6935,6 +6935,9 @@ export type ChatOrderRef = {
     label?: OrderLabel;
 };
 
+/**
+ * Người gọi thiếu customer.read thì không có phones, lastOrderAt và mọi chỉ số bằng 0
+ */
 export type ChatCustomerCardInfo = {
     id: string;
     rootId: string;
@@ -6959,6 +6962,9 @@ export type ChatCustomerCardInfo = {
     lastOrderAt?: string;
 };
 
+/**
+ * Người gọi thiếu order.read thì unconfirmedOrders, recentOrders, openDrafts rỗng
+ */
 export type ConversationCustomerCard = {
     customer: ChatCustomerCardInfo;
     /**

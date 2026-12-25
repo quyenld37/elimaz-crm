@@ -18,8 +18,12 @@ import (
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
-// permCustomerRead: người có quyền này mới thấy SĐT và gợi ý gộp trên thẻ khách.
-const permCustomerRead identity.Permission = "customer.read"
+const (
+	// permCustomerRead: người có quyền này mới thấy SĐT, chỉ số và gợi ý gộp trên thẻ khách.
+	permCustomerRead identity.Permission = "customer.read"
+	// permOrderRead: người có quyền này mới thấy các khối đơn trên thẻ khách.
+	permOrderRead identity.Permission = "order.read"
+)
 
 const (
 	recentOrders = 5
@@ -40,8 +44,9 @@ type CardOrder struct {
 }
 
 // Card là thẻ khách cạnh khung chat: hồ sơ gốc và chỉ số nguyên của customer.Get (không tính lại, C3), nguồn tên, cờ
-// không liên hệ, SĐT của nhóm và gợi ý gộp (chỉ khi người xem có customer.read), đơn chưa xác nhận, đơn gần đây (không
-// lặp đơn chưa xác nhận) và đơn nháp của mọi hồ sơ cùng gốc.
+// không liên hệ, SĐT của nhóm và gợi ý gộp, đơn chưa xác nhận, đơn gần đây (không lặp đơn chưa xác nhận) và đơn nháp
+// của mọi hồ sơ cùng gốc. Người xem thiếu customer.read: không SĐT, không gợi ý, chỉ số bằng 0; thiếu order.read: ba
+// khối đơn rỗng.
 type Card struct {
 	Customer          customer.Customer
 	NameSource        string
@@ -89,10 +94,13 @@ func CustomerCard(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.U
 		return Card{}, fmt.Errorf("đọc nguồn tên khách: %w", err)
 	}
 	c := Card{Customer: prof.Customer, NameSource: source, DoNotContact: dnc}
-	if err := c.readOrders(ctx, q, prof.MemberIDs); err != nil {
-		return Card{}, err
+	if identity.Can(u, permOrderRead, nil) {
+		if err := c.readOrders(ctx, q, prof.MemberIDs); err != nil {
+			return Card{}, err
+		}
 	}
 	if !identity.Can(u, permCustomerRead, nil) {
+		c.Customer.Stats = customer.Stats{}
 		return c, nil
 	}
 	c.Phones = []logging.Phone{}

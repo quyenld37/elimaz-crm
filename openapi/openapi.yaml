@@ -24662,6 +24662,7 @@ components:
           $ref: "#/components/schemas/OrderLabel"
     ChatCustomerCardInfo:
       type: object
+      description: Người gọi thiếu customer.read thì không có phones, lastOrderAt và mọi chỉ số bằng 0
       required: [id, rootId, name, nameSource, doNotContact, orderCount, deliveredCount, returnedCount, returnRateBp, totalSpent]
       properties:
         id:
@@ -24702,6 +24703,7 @@ components:
           format: date-time
     ConversationCustomerCard:
       type: object
+      description: Người gọi thiếu order.read thì unconfirmedOrders, recentOrders, openDrafts rỗng
       required: [customer, unconfirmedOrders, recentOrders, openDrafts]
       properties:
         customer:
