@@ -71,8 +71,8 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 | Giá trị thuộc tính | `catalog.attribute_value.manage` **mới** | | `addAttributeValue`, `updateAttributeValue`, `deleteAttributeValue` |
 | Quản lý danh mục sản phẩm | `catalog.category.manage` **mới** | | `createCategory`, `updateCategory`, `archiveCategory` |
 | Sản phẩm tồn kho | `inventory.balance.read` **mới** | `inventory.read` | `listBalances`, `countBalances` |
-| Danh sách phiếu XNK | `inventory.documents.read` **mới** | `inventory.read` | `listStockDocuments` |
-| Chi tiết hóa đơn XNK | `inventory.documents.detail` **mới** | `inventory.read` | `getStockDocument` |
+| Danh sách phiếu XNK | `inventory.documents.read` **mới** | `inventory.read` | `listStockDocuments`, `listStockMoves` |
+| Chi tiết hóa đơn XNK | `inventory.documents.detail` **mới** | `inventory.read` | `getStockDocument`, `getStockMove` |
 | Thêm phiếu nhập NCC | `inventory.receipt.create` **mới** | `inventory.read`, `inventory.documents.create`, `inventory.documents.post` | theo loại phiếu: kiểm trong handler |
 | Thêm phiếu trả NCC | `inventory.supplier_return.create` **mới** | như trên | theo loại phiếu: kiểm trong handler |
 | Sửa hóa đơn XNK | `inventory.documents.update` **mới** | `inventory.read`, `inventory.documents.post` | `editPostedStockDocument`, phiếu không phải của nhà cung cấp: kiểm trong handler |

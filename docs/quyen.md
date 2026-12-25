@@ -115,7 +115,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner, manager, warehouse | Quản lý danh bạ nhà cung cấp |
 | `identity.roles.manage` | toàn shop | M1 | owner | Tạo, sửa, lưu trữ vai trò tự định nghĩa (Task M1-56) |
-| `inventory.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Khóa kèm của các màn kho: xem kho, nhà cung cấp, danh sách gộp xuất nhập kho, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
+| `inventory.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Khóa kèm của các màn kho: xem kho, nhà cung cấp, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
 | `inventory.documents.create` | theo đích: warehouse | M1 | owner, manager, warehouse | Soạn, hủy nháp phiếu nhập, xuất, hàng lỗi; phiếu của nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` (PQ-2) |
 | `inventory.documents.post` | theo đích: warehouse | M1 | owner, manager, warehouse | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); khóa kèm của việc sửa phiếu đã ghi sổ (KHO-5), cần thêm khóa sửa theo loại phiếu; xóa phiếu dùng `inventory.documents.delete` (PQ-2). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
 | `inventory.stocktake` | theo đích: warehouse | M1 | owner, manager, warehouse | Đếm kiểm kho |
@@ -228,8 +228,8 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `catalog.attribute_value.manage` | none | Phân quyền PQ-2 | owner, manager | Thêm, sửa, xóa giá trị thuộc tính |
 | `catalog.category.manage` | none | Phân quyền PQ-2 | owner, manager | Thêm, sửa, lưu trữ danh mục sản phẩm |
 | `inventory.balance.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem sản phẩm tồn kho, đếm tồn |
-| `inventory.documents.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem danh sách phiếu kho |
-| `inventory.documents.detail` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem chi tiết phiếu kho |
+| `inventory.documents.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem danh sách phiếu kho và danh sách gộp xuất nhập kho |
+| `inventory.documents.detail` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem chi tiết phiếu kho và một phiếu của danh sách gộp |
 | `inventory.stocktake.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem danh sách, chi tiết phiếu kiểm kho |
 | `inventory.move_lines.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem danh sách sản phẩm xuất nhập kho |
 | `inventory.receipt.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Phiếu nhập của nhà cung cấp: tạo, ghi dòng, hủy nháp (cùng `inventory.documents.create`), ghi sổ (cùng `inventory.documents.post`); kiểm trong handler theo phiếu đang lưu |

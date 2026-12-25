@@ -2577,7 +2577,7 @@ paths:
         lạc. Chỉ các kho người gọi được xem; warehouseId của kho không có quyền → 403. from, to: mặc định 30 ngày gần
         nhất, dài nhất 366 ngày (dài hơn, hay from không trước to → 400 invalid_input). Có code thì tìm mọi ngày, bỏ qua
         from, to. Con trỏ hỏng → 400 invalid_input.
-      x-permission: inventory.read
+      x-permission: inventory.documents.read
       parameters:
         - name: warehouseId
           in: query
@@ -2703,7 +2703,7 @@ paths:
       operationId: getStockMove
       summary: 'Một phiếu nhập, xuất kho kèm từng sản phẩm (KHO-3)'
       description: Khóa không có, hay phiếu ở kho người gọi không được xem → 404 not_found
-      x-permission: inventory.read
+      x-permission: inventory.documents.detail
       parameters:
         - name: key
           in: path

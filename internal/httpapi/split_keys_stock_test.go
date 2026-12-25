@@ -21,7 +21,9 @@ func splitStockRoutes() []splitRoute {
 		{"inventory.balance.read", "listBalances"},
 		{"inventory.balance.read", "countBalances"},
 		{"inventory.documents.read", "listStockDocuments"},
+		{"inventory.documents.read", "listStockMoves"},
 		{"inventory.documents.detail", "getStockDocument"},
+		{"inventory.documents.detail", "getStockMove"},
 		{"inventory.documents.create", "createStockDocument"},
 		{"inventory.documents.create", "replaceStockDocumentLines"},
 		{"inventory.documents.create", "cancelStockDocument"},
@@ -303,7 +305,7 @@ func TestEditPosted_KeyByChange(t *testing.T) {
 }
 
 // Khóa xem kho tách theo dòng kiểm đúng kho: có ở w1 thì w2 → 403 dù inventory.read có ở mọi kho; danh sách không lọc kho
-// chỉ có phiếu ở w1.
+// chỉ có phiếu ở w1; mở phiếu của danh sách gộp ở w2 → 404 như không có.
 func TestStockReads_KeyAtOtherWarehouse(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
@@ -326,6 +328,7 @@ func TestStockReads_KeyAtOtherWarehouse(t *testing.T) {
 		"đếm tồn":              func(wh uuid.UUID) string { return "balances/counts?warehouseId=" + wh.String() },
 		"danh sách phiếu":      func(wh uuid.UUID) string { return "documents?warehouseId=" + wh.String() },
 		"một phiếu":            func(wh uuid.UUID) string { return "documents/" + docs[wh] },
+		"danh sách gộp":        func(wh uuid.UUID) string { return "moves?warehouseId=" + wh.String() },
 		"sản phẩm xuất nhập":   func(wh uuid.UUID) string { return "move-lines?warehouseId=" + wh.String() },
 		"danh sách phiên kiểm": func(wh uuid.UUID) string { return "stocktakes?warehouseId=" + wh.String() },
 		"một phiên kiểm":       func(wh uuid.UUID) string { return "stocktakes/" + takes[wh] },
@@ -333,8 +336,9 @@ func TestStockReads_KeyAtOtherWarehouse(t *testing.T) {
 		mustOK(t, name+" ở w1", get(path(e.w1)), http.StatusOK)
 		expect(t, name+" ở w2", get(path(e.w2)), http.StatusForbidden, "forbidden")
 	}
-	mustOK(t, "danh sách gộp ở w2 theo inventory.read", get("moves?warehouseId="+e.w2.String()), http.StatusOK)
-	for _, path := range []string{"documents", "move-lines", "stocktakes"} {
+	mustOK(t, "một phiếu gộp ở w1", get("moves/doc:"+docs[e.w1]), http.StatusOK)
+	expect(t, "một phiếu gộp ở w2", get("moves/doc:"+docs[e.w2]), http.StatusNotFound, "not_found")
+	for _, path := range []string{"documents", "moves", "move-lines", "stocktakes"} {
 		if items := listOf(t, mustOK(t, path, get(path), http.StatusOK), "items"); len(items) != 1 {
 			t.Errorf("%s không lọc kho: %d dòng, mong 1 (kho w1)", path, len(items))
 		}
