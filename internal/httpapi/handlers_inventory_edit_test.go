@@ -89,7 +89,9 @@ func TestEditPostedAPI(t *testing.T) {
 		body["variantId"] != a.String() || body["available"] != float64(2) {
 		t.Errorf("thân lỗi thiếu hàng: %v", body)
 	}
-	expect(t, "xóa khi đã xuất", e.deletePosted(id, ver, invManager), http.StatusConflict, "insufficient_stock")
+	if body := mustOK(t, "xóa khi đã xuất", e.deletePosted(id, ver, invManager), http.StatusConflict); body["error"] != "insufficient_stock" {
+		t.Errorf("thân lỗi xóa khi đã xuất: %v", body)
+	}
 
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'inventory.document.edit' AND entity_id = $1`, id); n != 2 {
 		t.Errorf("audit sửa phiếu: %d dòng, mong 2", n)

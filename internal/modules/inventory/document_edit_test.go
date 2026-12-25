@@ -548,7 +548,7 @@ func TestDraftOnlyTrigger_StillBlocks(t *testing.T) {
 		if errors.Is(err, rollback) {
 			return nil
 		}
-		return err
+		return err //nolint:wrapcheck // test
 	}
 	for _, c := range []struct {
 		name, allow, sql string

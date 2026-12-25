@@ -18,7 +18,6 @@ SET on_hand    = on_hand + CASE WHEN $1::text = 'on_hand' THEN $2::int ELSE 0 EN
     held       = held + CASE WHEN $1::text = 'held' THEN $2::int ELSE 0 END,
     in_transit = in_transit + CASE WHEN $1::text = 'in_transit' THEN $2::int ELSE 0 END,
     damaged    = damaged + CASE WHEN $1::text = 'damaged' THEN $2::int ELSE 0 END,
-    placeholder = false,
     version    = version + 1,
     updated_at = now()
 WHERE variant_id = $3::uuid AND warehouse_id = $4::uuid
@@ -87,7 +86,7 @@ type EnsureAndLockBalancesParams struct {
 // Khóa số dư của các mã ở kho warehouse_id (NULL: mọi kho), theo (variant_id, warehouse_id) tăng dần; dòng chưa có thì
 // chèn, và chờ khi transaction khác đang chèn dòng đó mà chưa commit. DO UPDATE … WHERE false không đổi gì nhưng vẫn khóa
 // dòng đã có. Chèn và khóa trong một lượt theo khóa: chèn hết rồi mới khóa thì hai transaction chờ chéo nhau. Dòng chèn ở
-// đây là placeholder (0815) tới khi ApplyDelta đổi số.
+// đây là placeholder (0815, 0816): ẩn khỏi stock_available_v tới khi ApplyDelta đổi số (version > 1).
 func (q *Queries) EnsureAndLockBalances(ctx context.Context, arg EnsureAndLockBalancesParams) error {
 	_, err := q.db.Exec(ctx, ensureAndLockBalances, arg.VariantIds, arg.WarehouseID)
 	return err
