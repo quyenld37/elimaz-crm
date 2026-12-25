@@ -8,8 +8,8 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 4/5 | ⬜ |
 | Kho hàng | 5/9 | ⬜ | 2/6 | ⬜ |
-| Khách hàng | 4/7 | ⬜ | 3/3 | ⬜ |
-| **Cả ba** | **17/24** | **0/3** | **9/14** | **0/3** |
+| Khách hàng | 5/7 | ⬜ | 3/3 | ⬜ |
+| **Cả ba** | **18/24** | **0/3** | **9/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -66,8 +66,8 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 | Màn 2 | Xem một khách | Sonnet | ✅ Đã pass | 25/12 | Commit `8cf180c5`; tsc, eslint sạch; vitest 210 test đạt; điều phối tự xem 1512, 375 |
 | Màn 3 | Thêm, sửa khách | Sonnet | ✅ Đã pass | 25/12 | Commit `11bfd7ba`; test đỏ trước 7/7 rồi xanh; tsc, eslint sạch; vitest 217 test đạt; điều phối tự xem 1512, 375 |
 | Màn 4 | Tạo đơn cho khách | Sonnet | ✅ Đã pass | 25/12 | Commit `91482012` và một commit sửa địa chỉ; tsc, eslint sạch; vitest 224 test đạt; điều phối tự xem 1512, 375 xem ảnh agent |
-| Màn 11 | Xóa khách, Đã xóa | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/khach-man-hinh-2512` |
-| Màn 5 | Menu Khách hàng | Haiku | ⬜ Chưa | | |
+| Màn 11 | Xóa khách, Đã xóa | Sonnet | ✅ Đã pass | 25/12 | Commit `6cadb6c3`; tsc, eslint sạch; vitest 224 test đạt; điều phối tự bấm xóa, khôi phục ở 1512, xem ảnh 375 |
+| Màn 5 | Menu Khách hàng | Haiku | 🔄 Đang làm | 25/12 | Nhánh `feat/khach-man-hinh-2512` |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
 | KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ✅ Đã pass | 25/12 | Pull request 28: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ✅ Đã pass | 25/12 | Pull request 42: reviewer ĐẠT, CI xanh đủ 8 phần test, tìm tên phổ biến dưới 300 ms; đã gộp |
