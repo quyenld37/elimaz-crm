@@ -1,0 +1,20 @@
+
+<section class="phieu">
+  <div class="o dau"><div class="logo">SPX Express</div><div>ID đơn: <b>{{maDon}}</b></div></div>
+  <div class="o">{{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="trong">Chưa gửi hãng, chưa có mã vận đơn</div>{{/chuaGui}}</div>
+  <div class="hai"><div class="chia">{{maChia}}</div><div class="chia">{{maKhuVuc}}</div></div>
+  <div class="hai">
+    <div class="o"><b>Từ:</b> {{tenShop}}<br>{{diaChiShop}}<br>{{sdtShop}}</div>
+    <div class="o"><b>Đến:</b> <b>{{tenKhach}}</b><br>{{diaChi}}<br><b>{{sdt}}</b></div>
+  </div>
+  <div class="o ngoai">ĐƠN NGOÀI SÀN</div>
+  <div class="o hang">
+    <div><b>Nội dung hàng (tổng SL: {{tongSL}})</b>{{#sanPham}}<div>{{stt}}. {{ma}} - {{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
+    <div><div class="qr">{{{maQR}}}</div>{{#maChiaTra}}<div class="nho">Trả hàng: <b>{{maChiaTra}}</b></div>{{/maChiaTra}}</div>
+  </div>
+  <div class="o"><b>Chỉ dẫn giao hàng:</b> {{xemHang}}{{#ghiChu}}. {{ghiChu}}{{/ghiChu}}</div>
+  <div class="hai">
+    <div class="o">Tiền thu người nhận:<div class="thu">XEM TRÊN ỨNG DỤNG TÀI XẾ</div></div>
+    <div class="o">Ngày đặt: {{ngayDat}}<br>Khối lượng: {{khoiLuong}}<br><span class="nho">Chữ ký người nhận:</span></div>
+  </div>
+</section>
