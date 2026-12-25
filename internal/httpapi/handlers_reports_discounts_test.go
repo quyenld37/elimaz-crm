@@ -35,8 +35,8 @@ func TestReportsDiscounts_Report(t *testing.T) {
 			History: []reportseed.Step{{To: "new", At: at}, {To: "confirmed", At: at.Add(time.Minute)}},
 		})
 	}
-	staff.Grant(t, tenant, staff.User(t, tenant, "chu@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
-	staff.Grant(t, tenant, staff.User(t, tenant, "p2@elimaz.test", "active"), []string{"report.sales.read"}, "page", p2.String())
+	staff.Grant(t, tenant, staff.User(t, tenant, "chu@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "p2@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "page", p2.String())
 	staff.Grant(t, tenant, staff.User(t, tenant, "kho@elimaz.test", "active"), []string{"report.inventory.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	get := func(email, q string) map[string]any {

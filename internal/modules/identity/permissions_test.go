@@ -152,6 +152,20 @@ func TestPermissionsList(t *testing.T) {
 		"conversation.t2.read": identity.ScopeByTarget, "channel.golive": identity.ScopeByTarget,
 		"order.fallback.import": identity.ScopeNone, "reporting.launch.read": identity.ScopeNone,
 		"reporting.launch.run": identity.ScopeShop, "reporting.launch.decide": identity.ScopeShop,
+		// PQ-1: khóa tách theo dòng của bảng tích.
+		"order.copy":               identity.ScopeNone,
+		"order.note":               identity.ScopeNone,
+		"order.discount":           identity.ScopeNone,
+		"order.deleted.read":       identity.ScopeNone,
+		"order.return.read":        identity.ScopeNone,
+		"customer.detail":          identity.ScopeNone,
+		"customer.create":          identity.ScopeNone,
+		"customer.delete":          identity.ScopeNone,
+		"report.revenue.read":      identity.ScopeNone,
+		"report.order_status.read": identity.ScopeNone,
+		"report.source.read":       identity.ScopeNone,
+		"report.channel.read":      identity.ScopeNone,
+		"report.best_sellers.read": identity.ScopeNone,
 	}
 	seen := map[identity.Permission]bool{}
 	for _, d := range identity.Permissions {

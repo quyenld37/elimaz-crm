@@ -18,7 +18,8 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// Route công khai chỉ là ba đường health; route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315); mọi route
+// Route công khai chỉ là ba đường health; route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315) và danh
+// mục nguồn đơn, không nhạy cảm mà nhiều form cần (PQ-1); mọi route
 // khác khai một quyền có trong identity.Permissions.
 func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	var public, authOnly []string
@@ -37,11 +38,12 @@ func TestRoutesPublicSetAndPermissions(t *testing.T) {
 		}
 	}
 	slices.Sort(public)
+	slices.Sort(authOnly)
 	want := []string{"GET /health/deep", "GET /health/live", "GET /health/ready"}
 	if !slices.Equal(public, want) {
 		t.Fatalf("tập route công khai phải là %v, có %v", want, public)
 	}
-	if want := []string{"GET /api/v1/me"}; !slices.Equal(authOnly, want) {
+	if want := []string{"GET /api/v1/me", "GET /api/v1/traffic-sources"}; !slices.Equal(authOnly, want) {
 		t.Fatalf("tập route chỉ cần đăng nhập phải là %v, có %v", want, authOnly)
 	}
 }

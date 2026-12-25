@@ -804,7 +804,7 @@ export const listOrders = <ThrowOnError extends boolean = false>(options?: Optio
 /**
  * Lên đơn (M1, mở rộng ở M2) — tạo khách mới hoặc dùng khách có sẵn, đơn và giữ hàng cùng transaction
  *
- * Thân kiểu M1 (không intent, có customer.fullName, shipAddress name/phone/line) tạo thẳng đơn Đã xác nhận như M1. Trường M2 (customerId, intent, giảm giá, mã, nguồn, ghi chú hãng, người phụ trách, mã tỉnh/xã…) có nghiệp vụ từ Task M2-16, M2-17. Đúng một trong customerId, customer (sai → 400 invalid_input). Khóa nghiệp vụ của đơn dựng từ Idempotency-Key và nhân viên (Q-T57-4); cùng khóa nghiệp vụ, cùng nội dung sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng (warehouseId, bỏ trống là kho chính) ngoài phạm vi order.create của người gọi → 403 forbidden, không lưu theo khóa (Task 411).
+ * Thân kiểu M1 (không intent, có customer.fullName, shipAddress name/phone/line) tạo thẳng đơn Đã xác nhận như M1. Trường M2 (customerId, intent, giảm giá, mã, nguồn, ghi chú hãng, người phụ trách, mã tỉnh/xã…) có nghiệp vụ từ Task M2-16, M2-17. Đúng một trong customerId, customer (sai → 400 invalid_input). Khóa nghiệp vụ của đơn dựng từ Idempotency-Key và nhân viên (Q-T57-4); cùng khóa nghiệp vụ, cùng nội dung sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng (warehouseId, bỏ trống là kho chính) ngoài phạm vi order.create của người gọi → 403 forbidden, không lưu theo khóa (Task 411). Giảm tay (lineDiscount, orderDiscount khác 0) cần thêm order.discount, copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden (PQ-1).
  */
 export const createOrder = <ThrowOnError extends boolean = false>(options: Options<CreateOrderData, ThrowOnError>): RequestResult<CreateOrderResponses, CreateOrderErrors, ThrowOnError> => (options.client ?? client).post<CreateOrderResponses, CreateOrderErrors, ThrowOnError>({
     url: '/api/v1/orders',
@@ -828,7 +828,7 @@ export const countOrders = <ThrowOnError extends boolean = false>(options?: Opti
 export const getOrder = <ThrowOnError extends boolean = false>(options: Options<GetOrderData, ThrowOnError>): RequestResult<GetOrderResponses, GetOrderErrors, ThrowOnError> => (options.client ?? client).get<GetOrderResponses, GetOrderErrors, ThrowOnError>({ url: '/api/v1/orders/{id}', ...options });
 
 /**
- * Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment
+ * Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, thiếu → 403 forbidden
  */
 export const updateOrder = <ThrowOnError extends boolean = false>(options: Options<UpdateOrderData, ThrowOnError>): RequestResult<UpdateOrderResponses, UpdateOrderErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrderResponses, UpdateOrderErrors, ThrowOnError>({
     url: '/api/v1/orders/{id}',
@@ -1118,7 +1118,7 @@ export const getCustomerTimeline = <ThrowOnError extends boolean = false>(option
 /**
  * Món đã mua, đã trả của cả nhóm khách, mới nhất trước (KH-3)
  *
- * Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
+ * Cần cả customer.detail và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
  * công); dòng return là món trả của phiếu khách trả, đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào.
  * Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
  *
@@ -1287,7 +1287,7 @@ export const setOrderPending = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy (Task M2-21)
+ * Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)
  */
 export const cancelOrder = <ThrowOnError extends boolean = false>(options: Options<CancelOrderData, ThrowOnError>): RequestResult<CancelOrderResponses, CancelOrderErrors, ThrowOnError> => (options.client ?? client).post<CancelOrderResponses, CancelOrderErrors, ThrowOnError>({
     url: '/api/v1/orders/{id}/cancel',
@@ -3700,7 +3700,9 @@ export const getOrderStatusMatrix = <ThrowOnError extends boolean = false>(optio
  * Đơn theo kênh bán và nguồn: đơn tạo, hoàn hủy, còn lại, thành công (PR BC-4)
  *
  * Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một dòng, ngay sau là các nguồn của
- * kênh. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+ * kênh. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó. Dòng nguồn (và lọc sourceId) cần thêm
+ * report.source.read, dòng kênh (và lọc channel) cần thêm report.channel.read: thiếu một thì không có dòng của phần
+ * đó, thiếu cả hai hay lọc theo phần không có quyền → 403 forbidden (PQ-1).
  *
  */
 export const getOrderSourceFunnel = <ThrowOnError extends boolean = false>(options: Options<GetOrderSourceFunnelData, ThrowOnError>): RequestResult<GetOrderSourceFunnelResponses, GetOrderSourceFunnelErrors, ThrowOnError> => (options.client ?? client).get<GetOrderSourceFunnelResponses, GetOrderSourceFunnelErrors, ThrowOnError>({ url: '/api/v1/reports/sales/source-funnel', ...options });

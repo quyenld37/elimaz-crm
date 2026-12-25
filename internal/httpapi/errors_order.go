@@ -28,6 +28,7 @@ const (
 	codeReturnQtyExceeds        = "return_qty_exceeds"
 	codeReturnNotAllowed        = "return_not_allowed"
 	codeImportExists            = "import_exists"
+	codeSourceOrderNotFound     = "source_order_not_found"
 )
 
 // orderError đổi lỗi nghiệp vụ của lần tạo, đọc đơn (và khách tạo kèm) sang mã HTTP. OutOfStockError có thân riêng ở
@@ -66,6 +67,9 @@ func orderError(err error) (status int, code string, ok bool) {
 		{order.ErrTrafficSourceNameTaken, http.StatusConflict, codeAlreadyExists},
 		// M7 (Task 268): tệp bảng tính dự phòng đã nhập; thân kèm existingId ở orderFallbackDetail.
 		{order.ErrFallbackImportExists, http.StatusConflict, codeImportExists},
+		// PQ-1.
+		{order.ErrSourceOrderNotFound, http.StatusUnprocessableEntity, codeSourceOrderNotFound},
+		{order.ErrDiscountForbidden, http.StatusForbidden, codeForbidden},
 	})
 }
 

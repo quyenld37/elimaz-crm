@@ -58,7 +58,8 @@ type EditLine struct {
 
 // EditInput là một lần sửa đơn (kế hoạch M2, Task M2-20): Version là version người sửa đã đọc; trường nil là không
 // sửa. Lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên (dòng không có trong danh sách bị bỏ). CouponCode ""
-// là bỏ mã. CareBy, TrafficSourceID chỉ đặt được (hợp đồng không có cách bỏ).
+// là bỏ mã. CareBy, TrafficSourceID chỉ đặt được (hợp đồng không có cách bỏ). KeepDiscounts: người sửa không được đổi
+// giảm tay — giảm đơn, giảm dòng phải như đang lưu, dòng mới không giảm (sai → ErrDiscountForbidden).
 type EditInput struct {
 	Version         int64
 	Lines           *[]EditLine
@@ -69,6 +70,7 @@ type EditInput struct {
 	CarrierNote     *string
 	CareBy          *uuid.UUID
 	TrafficSourceID *uuid.UUID
+	KeepDiscounts   bool
 }
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
@@ -134,6 +136,9 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	p, err := planEdit(cur, coupon, req)
 	if err != nil || len(p.fields) == 0 {
 		return EditResult{Order: cur}, err
+	}
+	if in.KeepDiscounts && p.manualDiscountChanged(cur) {
+		return EditResult{}, ErrDiscountForbidden
 	}
 	if err := checkEditable(cur, p.fields); err != nil {
 		return EditResult{}, err
@@ -342,6 +347,17 @@ func (p *editPlan) planLines(cur Order, want []EditLine) (bool, error) {
 	}
 	p.lines = append(p.lines, added...)
 	return changed, nil
+}
+
+// manualDiscountChanged: giảm đơn khác đơn cur, dòng giữ lại đổi giảm dòng, hay dòng mới có giảm. Bỏ dòng, đổi số lượng
+// mà giữ nguyên giảm dòng không tính.
+func (p editPlan) manualDiscountChanged(cur Order) bool {
+	return p.orderDiscount != cur.OrderDiscount || slices.ContainsFunc(p.lines, func(l editedLine) bool {
+		if l.item == nil {
+			return l.discount != 0
+		}
+		return l.discount != l.item.LineDiscount
+	})
 }
 
 // checkEditable hỏi state.Editable cho mọi trường đổi của đơn cur.

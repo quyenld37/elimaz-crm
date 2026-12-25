@@ -54,6 +54,10 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"report.sales.read",
 			// M7 (Task 260).
 			"conversation.t2.read",
+			// PQ-1: khóa tách từ order.*, customer.*, report.sales.read.
+			"order.copy", "order.note", "order.discount", "order.deleted.read", "order.return.read", "customer.detail",
+			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
+			"report.channel.read", "report.best_sellers.read",
 		},
 		"warehouse": {
 			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
@@ -70,6 +74,8 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"inventory.stocktake.opening", "inventory.legacy_return.create",
 			// SP-2.
 			"catalog.cost.read",
+			// PQ-1.
+			"order.deleted.read", "order.return.read", "customer.detail",
 		},
 		"accountant": {
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -84,11 +90,16 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"fulfillment.unmatched.read", "reporting.launch.read",
 			// CTV (Task 282).
 			"affiliate.read", "affiliate.payout.approve", "affiliate.payout_profile.read",
+			// PQ-1.
+			"order.deleted.read", "order.return.read", "customer.detail", "report.revenue.read", "report.order_status.read",
+			"report.source.read", "report.channel.read", "report.best_sellers.read",
 		},
 		// CTV (Task 282).
 		"affiliate_manager": {
 			"realtime.subscribe", "order.read", "catalog.read", "affiliate.read", "affiliate.manage",
 			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
+			// PQ-1.
+			"order.deleted.read", "order.return.read",
 		},
 	}
 	names := map[string]string{

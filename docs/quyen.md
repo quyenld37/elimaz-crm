@@ -43,9 +43,13 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   /api/v1/orders` cũng chỉ cần `order.create`. Phiếu khách trả hàng (`customer_return`, không tạo đơn) chỉ cần
   `order.return`. Màn Đơn khóa lựa chọn "Đổi hàng" khi nhân viên không có `order.create` ở gán nào. Mã:
   `exchangeWarehouseAllowed` (`internal/httpapi/handlers_order_returns.go`).
-- **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.read` (route) và
+- **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.detail` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
-- `GET /api/v1/me` không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315).
+- `GET /api/v1/me` (Task 315) và `GET /api/v1/traffic-sources` (PQ-1: danh mục nguồn đơn, không nhạy cảm, nhiều form
+  cần) không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`).
+- **Tách khóa Đơn hàng, Khách hàng, Báo cáo** (PQ-1, migration `0817`): vai trò đang có khóa cũ nhận khóa mới tách ra từ
+  nó, kể cả vai trò tự định nghĩa. Hai chỗ không cấp thêm: vai trò chỉ có `order.confirm` không còn đặt được trạng thái
+  chờ (cần `order.cancel`); vai trò chỉ có `order.cancel` không hủy được đơn đã gửi hãng (cần `fulfillment.cancel`).
 - **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
   `affiliate_manager` Quản lý CTV. Vai trò
   chủ shop đã sửa (`customized`) không được thêm quyền tự động, trừ `owner` luôn đủ mọi quyền. Mỗi lần `migrate` xong,
@@ -98,15 +102,23 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `inventory.stocktake.apply` | theo đích: warehouse | M1 | owner, manager | Áp chênh lệch kiểm kho vào sổ; soạn, ghi dòng, ghi sổ phiếu điều chỉnh (cùng quyền của phiếu kho) |
 | `fulfillment.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Xem vận đơn của kho được giao |
 | `fulfillment.ship` | theo đích: warehouse | M1 | owner, manager, sale, warehouse | Tạo, gửi vận đơn từ kho được giao |
-| `customer.read` | none | M2 | owner, manager, sale, warehouse, accountant | Xem, tìm khách, hồ sơ, dòng thời gian |
-| `customer.write` | none | M2 | owner, manager, sale | Tạo, sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn |
+| `customer.read` | none | M2 | owner, manager, sale, warehouse, accountant | Xem, tìm danh sách khách (hồ sơ cần `customer.detail`) |
+| `customer.write` | none | M2 | owner, manager, sale | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn |
+| `customer.detail` | none | Phân quyền PQ-1 | owner, manager, sale, warehouse, accountant | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng; lịch sử mua cần thêm `order.read` |
+| `customer.create` | none | Phân quyền PQ-1 | owner, manager, sale | Thêm khách hàng |
+| `customer.delete` | none | Phân quyền PQ-1 | owner, manager, sale | Xóa, khôi phục khách; xem danh sách khách đã xóa |
 | `customer.merge` | none | M2 | owner, manager | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | none | M2 | owner, manager | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner, manager | Tạo, sửa nhãn khách và quy tắc nhãn |
-| `order.update` | none | M2 | owner, manager, sale | Sửa đơn (kiểm phiên bản), thêm ghi chú đơn |
-| `order.confirm` | none | M2 | owner, manager, sale | Xác nhận đơn, chuyển chờ khách, chốt đơn nháp |
-| `order.cancel` | none | M2 | owner, manager, sale | Hủy đơn, xử lý yêu cầu hủy |
-| `order.delete` | none | Đơn hàng PR 3 | owner | Xóa đơn chưa gửi hãng hoặc đơn hủy không còn vận đơn (không khôi phục); xem Lịch sử sửa xóa chỉ cần `order.read` |
+| `order.update` | none | M2 | owner, manager, sale | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount` |
+| `order.confirm` | none | M2 | owner, manager, sale | Xác nhận đơn, chốt đơn nháp |
+| `order.cancel` | none | M2 | owner, manager, sale | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
+| `order.delete` | none | Đơn hàng PR 3 | owner | Xóa đơn chưa gửi hãng hoặc đơn hủy không còn vận đơn (không khôi phục); xem Lịch sử sửa xóa cần `order.deleted.read` |
+| `order.copy` | none | Phân quyền PQ-1 | owner, manager, sale | Sao chép đơn: `createOrder` có `copiedFromOrderId`, cùng `order.create` (kiểm trong handler) |
+| `order.note` | none | Phân quyền PQ-1 | owner, manager, sale | Thêm ghi chú đơn |
+| `order.discount` | none | Phân quyền PQ-1 | owner, manager, sale | Tự sửa chiết khấu: giảm tay cho đơn, cho dòng khi tạo, sửa đơn (kiểm trong handler). Thiếu quyền vẫn sửa được phần khác của đơn đang có giảm tay; mã giảm giá không tính là giảm tay |
+| `order.deleted.read` | none | Phân quyền PQ-1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem danh sách đơn đã xóa (Lịch sử sửa xóa) |
+| `order.return.read` | none | Phân quyền PQ-1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem danh sách, chi tiết phiếu trả hàng, đổi hàng |
 | `order.discount.approve` | none | M2 | owner, manager | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
 | `order.return` | none | M2 | owner, manager, sale | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc |
 | `order.return.receive` | none | M2 | owner, manager, warehouse | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
@@ -120,7 +132,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `fulfillment.auto_dispatch.manage` | toàn shop | M3 (Task 580) | owner, manager | Cài đặt tự gửi hãng (bật/tắt toàn shop, theo hãng, theo kênh; giữ đơn, khung giờ, ngưỡng luật, thẻ chặn/ưu tiên) và xem nhật ký đổi cài đặt |
 | `fulfillment.auto_dispatch.go_live` | toàn shop | M3 (Task 580) | owner | Chuyển tự gửi từ chạy thử bóng sang gửi thật (chỉ Chủ; Quản lý vẫn tắt, bật chạy bóng, sửa ngưỡng) |
 | `fulfillment.quote` | theo đích: warehouse | M3 | owner, manager, sale, warehouse | So phí các hãng cho đơn giao từ kho được giao |
-| `fulfillment.cancel` | theo đích: warehouse | M3 | owner, manager, sale, warehouse | Hủy vận đơn ở hãng, đổi hãng (hủy đơn vẫn qua `order.cancel`) |
+| `fulfillment.cancel` | theo đích: warehouse | M3 | owner, manager, sale, warehouse | Hủy vận đơn ở hãng, đổi hãng; hủy đơn đã gửi hãng (cùng `order.cancel`, kiểm ở kho của đơn, PQ-1) |
 | `fulfillment.print` | theo đích: warehouse | M3 | owner, manager, warehouse | In tem theo lô, phiếu nhặt hàng của kho được giao |
 | `fulfillment.pack` | theo đích: warehouse | M3 | owner, manager, warehouse | Đánh dấu đơn đã đóng gói |
 | `fulfillment.manual_status` | theo đích: warehouse | M3 | owner, manager, warehouse | Cập nhật tay trạng thái vận đơn (hãng tự giao, nhập mã tay) |
@@ -150,7 +162,12 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `conversation.assign` | theo đích: page | M4 | owner, manager | Giao hội thoại cho nhân viên khác trên Page được giao |
 | `conversation.settings` | theo đích: page | M4 | owner, manager | Cài đặt hộp chat của Page: nhãn, mẫu trả lời, quy tắc tự động, khung giờ live, xoay vòng |
 | `live.operate` | theo đích: page | M4 | owner, manager, sale | Theo dõi, kết thúc phiên Live; chốt đơn từ comment Live, nhắc khách thiếu địa chỉ (cần thêm `order.create`) |
-| `report.sales.read` | theo đích: page | M6 | owner, manager, sale, accountant | Xem báo cáo bán hàng (tổng quan, đơn, hãng, bán chạy) và lần chạy nền của mình; đơn không gắn Page chỉ người gán toàn shop thấy (Task 225) |
+| `report.sales.read` | theo đích: page | M6 | owner, manager, sale, accountant | Khóa kèm của báo cáo bán hàng, quyết định xem được đơn của Page nào: danh sách chọn bộ lọc, lần chạy nền của mình; từng báo cáo cần thêm khóa riêng bên dưới (PQ-1). Đơn không gắn Page chỉ người gán toàn shop thấy (Task 225) |
+| `report.revenue.read` | none | Phân quyền PQ-1 | owner, manager, sale, accountant | Báo cáo doanh thu: tổng quan, đơn, hãng, giảm giá (cùng `report.sales.read`) |
+| `report.order_status.read` | none | Phân quyền PQ-1 | owner, manager, sale, accountant | Báo cáo Trạng thái đơn hàng (cùng `report.sales.read`) |
+| `report.source.read` | none | Phân quyền PQ-1 | owner, manager, sale, accountant | Phần nguồn của báo cáo Kênh bán và nguồn (cùng `report.sales.read`; kiểm trong handler) |
+| `report.channel.read` | none | Phân quyền PQ-1 | owner, manager, sale, accountant | Phần kênh của báo cáo Kênh bán và nguồn (cùng `report.sales.read`; kiểm trong handler) |
+| `report.best_sellers.read` | none | Phân quyền PQ-1 | owner, manager, sale, accountant | Báo cáo sản phẩm bán chạy (cùng `report.sales.read`) |
 | `report.inventory.read` | theo đích: warehouse | M6 | owner, manager, warehouse | Xem báo cáo tồn hôm nay, tồn ngày đã qua, xuất nhập tồn của kho được giao (Task 225) |
 | `report.export` | toàn shop | M6 | owner, manager, accountant | Xuất báo cáo bán hàng, tồn kho, danh sách sản phẩm ra Excel, tải tệp của mình (Task 225) |
 | `report.exports.manage` | toàn shop | M6 | owner, manager | Xem, tải lần chạy và tệp xuất của mọi nhân viên, chỉ ở họ báo cáo mà người đó đọc được toàn shop: bán hàng cần `report.sales.read` toàn shop, tồn cần `report.inventory.read` toàn shop, khách cần `customer.export` (Task 225; review độc lập M6, Task 244) |

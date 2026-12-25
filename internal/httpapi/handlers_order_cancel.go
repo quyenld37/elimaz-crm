@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -15,7 +17,8 @@ import (
 // CancelOrder (POST /api/v1/orders/{id}/cancel, order.cancel; Task M2-21): hủy đơn của người bán mặc định ở version
 // với kiểu hủy (kind, có thể bỏ trống) và lý do nhân viên chọn (enum hợp đồng, Q18 cộng lý do của Nhanh; lý do không
 // thuộc kiểu → 400) → 200 đơn sau hủy: chưa gửi hãng → cancelled (nhả hàng, trả lượt mã);
-// đã gửi hãng → cancel_requested. Lỗi nghiệp vụ (version cũ 409, trạng thái không hủy được 422) không lưu theo khóa.
+// đã gửi hãng → cancel_requested, cần thêm fulfillment.cancel ở kho của đơn (thiếu → 403, không đổi gì; PQ-1).
+// Lỗi nghiệp vụ (version cũ 409, trạng thái không hủy được 422) không lưu theo khóa.
 // Audit order.cancel ghi trạng thái trước/sau, kiểu hủy, lý do, có ghi chú hay không (không ghi nội dung ghi chú).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -28,6 +31,12 @@ func (h *handler) CancelOrder(ctx context.Context, req *gen.CancelOrderRequest, 
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order
 		}
+		// Kiểm trên kết quả, đơn đang khóa: không có khe hở với lần gửi hãng chạy cùng lúc. Từ chối thì cả tx lùi.
+		if o.Status == order.StatusCancelRequested {
+			if err := canAt(u, o.WarehouseID, permCancel); err != nil {
+				return nil, fmt.Errorf("hủy đơn đã gửi hãng: %w", err)
+			}
+		}
 		after := o.AuditFields()
 		after["cancelReason"], after["cancelKind"], after["hasNote"] = string(req.Reason), kind, note != ""
 		return orderOut(o), h.audit(ctx, tx, u, "order.cancel", "order", o.ID, before.AuditFields(), after)
@@ -38,8 +47,9 @@ func (h *handler) CancelOrder(ctx context.Context, req *gen.CancelOrderRequest, 
 	return out.(*gen.Order), nil //nolint:forcetypeassert // fn trên trả *gen.Order
 }
 
-// isOrderCancelRefusal: lỗi nghiệp vụ của order (đã ánh xạ ở errors.go) là câu trả lời không đổi gì.
+// isOrderCancelRefusal: lỗi nghiệp vụ của order (đã ánh xạ ở errors.go), hay thiếu quyền ở kho của đơn, là câu trả lời
+// không đổi gì.
 func isOrderCancelRefusal(err error) bool {
 	_, _, ok := orderError(err)
-	return ok
+	return ok || errors.Is(err, errForbiddenTarget)
 }

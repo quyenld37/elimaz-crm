@@ -41,8 +41,10 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 | Copy đơn hàng | `order.copy` **mới** | | `createOrder` khi thân có `copiedFromOrderId`: kiểm trong handler, cần cả `order.create` |
 | Sửa đơn hàng | `order.update` | | `updateOrder` |
 | Sửa ghi chú đơn hàng | `order.note` **mới** | | `addOrderNote` |
+| Danh sách đơn hàng đã bị xóa | `order.deleted.read` **mới** | | `listDeletedOrders` |
 | Xác nhận đơn hàng | `order.confirm` | | `confirmOrder` |
 | Đổi trạng thái và ngày giao hàng | `order.cancel` | | `cancelOrder`; `setOrderPending` chuyển từ `order.confirm` sang |
+| Hủy đơn hàng đã gửi HVC | `fulfillment.cancel` | | `cancelOrder` khi đơn đã gửi hãng: kiểm trong handler, đúng kho của đơn, cần cả `order.cancel` |
 | Cho tự sửa chiết khấu | `order.discount` **mới** | | `createOrder`, `updateOrder` khi giảm tay khác 0 hoặc đổi: kiểm trong handler |
 | Cho sửa giá khi tạo đơn | `order.price` **mới** | | như trên, khi `unitPrice` khác giá niêm yết; chỉ có sau PR 7 của Đơn hàng |
 | Danh sách hóa đơn trả hàng | `order.return.read` **mới** | | `listReturns`, `getReturn` |
@@ -92,12 +94,12 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 
 **Model:** Opus. **Tệp:** tạo `migrations/08xx_split_permissions_sales.sql`, `internal/httpapi/split_keys_test.go`; sửa `internal/modules/identity/{permissions,roles}.go`, `docs/quyen.md`, `openapi/openapi.yaml`, `internal/httpapi/handlers_order*.go`, `handlers_reports*.go`.
 
-- Migration: vai trò nào đang có khóa nguồn thì nhận khóa mới, một câu `INSERT … SELECT … ON CONFLICT DO NOTHING` theo bảng cặp. Cặp nguồn: `order.create`→`order.copy`; `order.create`, `order.update`→`order.discount`; `order.update`→`order.note`; `order.read`→`order.return.read`; `customer.read`→`customer.detail`; `customer.write`→`customer.create`, `customer.delete`; `report.sales.read`→năm khóa báo cáo. `DefaultRoles` sửa khớp. `setOrderPending` đổi sang `order.cancel` thì vai trò tự định nghĩa chỉ có `order.confirm` mất việc đặt chờ; không tự cấp `order.cancel` cho họ, vì như vậy là thêm quyền hủy đơn.
+- Migration: vai trò nào đang có khóa nguồn thì nhận khóa mới, một câu `INSERT … SELECT … ON CONFLICT DO NOTHING` theo bảng cặp. Cặp nguồn: `order.create`→`order.copy`; `order.create`, `order.update`→`order.discount`; `order.update`→`order.note`; `order.read`→`order.return.read`, `order.deleted.read`; `customer.read`→`customer.detail`; `customer.write`→`customer.create`, `customer.delete`; `report.sales.read`→năm khóa báo cáo. `DefaultRoles` sửa khớp. `setOrderPending` đổi sang `order.cancel` thì vai trò tự định nghĩa chỉ có `order.confirm` mất việc đặt chờ; không tự cấp `order.cancel` cho họ, vì như vậy là thêm quyền hủy đơn. Hủy đơn đã gửi hãng cần thêm `fulfillment.cancel`: vai trò tự định nghĩa chỉ có `order.cancel` cũng không được tự cấp.
 - Thêm `copiedFromOrderId` (tùy chọn) vào thân `createOrder`: đơn gốc phải tồn tại, không thì 422 `source_order_not_found`. Không ghi vào đơn, chỉ ghi audit.
 - `createOrder`, `updateOrder` không có `order.discount` mà giảm tay khác bản đang lưu → 403 `forbidden`; gửi đúng giá trị cũ thì cho qua. Mã giảm giá không tính là giảm tay.
 - API báo cáo nào chưa có trên `main` lúc làm thì ghi khóa đúng ngay ở PR tạo ra nó; phiên này sửa dòng "quyền" trong `bao-cao-may-chu.md`.
 
-- [ ] **Bước 1: test thất bại.** `TestSplitKeys_RouteTable`: bảng (khóa, operationId) đúng như trên; mỗi dòng gọi API bằng người chỉ thiếu khóa đó → 403, có khóa đó → không 403. `TestSplitKeys_MigrationKeepsAccess`: vai trò cũ có `customer.write` gọi được `deleteCustomer` sau migration. `TestCreateOrder_CopyNeedsKey`. `TestUpdateOrder_DiscountUnchanged` (giảm tay 20.000đ, sửa ghi chú, không có `order.discount` → 200) và `TestUpdateOrder_DiscountChanged` → 403.
+- [x] **Bước 1: test thất bại** (chạy đỏ trên máy: `TestSplitKeys_Guard`; test cần database đọc kết quả ở CI). `TestSplitKeys_RouteTable`: bảng (khóa, operationId) đúng như trên; mỗi dòng gọi API bằng người chỉ thiếu khóa đó → 403, có khóa đó → không 403. `TestSplitKeys_MigrationKeepsAccess`: vai trò cũ có `customer.write` gọi được `deleteCustomer` sau migration. `TestCreateOrder_CopyNeedsKey`. `TestUpdateOrder_DiscountUnchanged` (giảm tay 20.000đ, sửa ghi chú, không có `order.discount` → 200) và `TestUpdateOrder_DiscountChanged` → 403. `TestCancelOrder_ShippedNeedsCarrierKey`.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR PQ-2. Tách khóa: Sản phẩm, Kho hàng, Cài đặt

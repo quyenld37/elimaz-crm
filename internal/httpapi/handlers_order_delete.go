@@ -37,7 +37,7 @@ func (h *handler) DeleteOrder(ctx context.Context, req *gen.SoftDeleteRequest, p
 	return &gen.DeleteOrderNoContent{}, nil
 }
 
-// ListDeletedOrders (GET /api/v1/deleted-orders, order.read): "Lịch sử sửa xóa" của người bán mặc định, mới xóa trước,
+// ListDeletedOrders (GET /api/v1/deleted-orders, order.deleted.read): "Lịch sử sửa xóa" của người bán mặc định, mới xóa trước,
 // trang theo cursor. Địa chỉ giao (có SĐT) chỉ nằm trong thân trả về.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

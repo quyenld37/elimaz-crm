@@ -76,6 +76,10 @@ func defaultRoles() []RoleDef {
 			"report.sales.read",
 			// M7 (Task 260): báo cáo T2 của Page được gán.
 			"conversation.t2.read",
+			// PQ-1: khóa tách từ order.*, customer.*, report.sales.read.
+			"order.copy", "order.note", "order.discount", "order.deleted.read", "order.return.read", "customer.detail",
+			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
+			"report.channel.read", "report.best_sellers.read",
 		}},
 		{Key: "warehouse", Name: "Kho", Permissions: []Permission{
 			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
@@ -91,6 +95,8 @@ func defaultRoles() []RoleDef {
 			"inventory.stocktake.opening", "inventory.legacy_return.create",
 			// SP-2: thay Thủ kho của Nhanh.
 			"catalog.cost.read",
+			// PQ-1.
+			"order.deleted.read", "order.return.read", "customer.detail",
 		}},
 		{Key: "accountant", Name: "Kế toán", Permissions: []Permission{
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -105,11 +111,16 @@ func defaultRoles() []RoleDef {
 			"fulfillment.unmatched.read", "reporting.launch.read",
 			// CTV (Task 282): duyệt kỳ chi, ghi đã trả, xem hồ sơ nhận tiền.
 			"affiliate.read", "affiliate.payout.approve", "affiliate.payout_profile.read",
+			// PQ-1.
+			"order.deleted.read", "order.return.read", "customer.detail", "report.revenue.read", "report.order_status.read",
+			"report.source.read", "report.channel.read", "report.best_sellers.read",
 		}},
 		// CTV (Task 282; ghi chú A9 của kế hoạch M1).
 		{Key: "affiliate_manager", Name: "Quản lý CTV", Permissions: []Permission{
 			"realtime.subscribe", "order.read", "catalog.read", "affiliate.read", "affiliate.manage",
 			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
+			// PQ-1.
+			"order.deleted.read", "order.return.read",
 		}},
 	}
 }
@@ -537,9 +548,9 @@ func permissionLabels() map[Permission][3]string {
 		"inventory.suppliers.manage": {groupInventory, "Quản lý nhà cung cấp", ""},
 		"order.create":               {groupOrder, "Lên đơn", ""},
 		"order.read":                 {groupOrder, "Xem đơn", ""},
-		"order.update":               {groupOrder, "Sửa đơn, ghi chú đơn", ""},
-		"order.confirm":              {groupOrder, "Xác nhận đơn, chuyển chờ khách", ""},
-		"order.cancel":               {groupOrder, "Hủy đơn", ""},
+		"order.update":               {groupOrder, "Sửa đơn", ""},
+		"order.confirm":              {groupOrder, "Xác nhận đơn", ""},
+		"order.cancel":               {groupOrder, "Hủy đơn, đặt trạng thái chờ khách", ""},
 		"order.discount.approve":     {groupOrder, "Duyệt giảm giá vượt ngưỡng", ""},
 		"order.return":               {groupOrder, "Tạo phiếu trả, đổi hàng", ""},
 		"order.return.receive":       {groupOrder, "Nhận hàng trả về kho", ""},
@@ -548,8 +559,8 @@ func permissionLabels() map[Permission][3]string {
 		"order.web_intake.manage":    {groupOrder, "Tạm dừng, mở lại nhận đơn web", ""},
 		"order.requests.read":        {groupOrder, "Xem yêu cầu về đơn của khách", ""},
 		"order.requests.manage":      {groupOrder, "Trả lời, xử lý yêu cầu về đơn", ""},
-		"customer.read":              {groupCustomer, "Xem khách hàng", ""},
-		"customer.write":             {groupCustomer, "Tạo, sửa hồ sơ khách", ""},
+		"customer.read":              {groupCustomer, "Xem danh sách khách hàng", ""},
+		"customer.write":             {groupCustomer, "Sửa hồ sơ khách", ""},
 		"customer.merge":             {groupCustomer, "Gộp khách, hoàn tác gộp", ""},
 		"customer.import":            {groupCustomer, "Nhập khách từ Excel", ""},
 		"customer.tags.manage":       {groupCustomer, "Quản lý nhãn khách", ""},
@@ -607,7 +618,27 @@ func permissionLabels() map[Permission][3]string {
 		"identity.service_keys.manage": {groupAdmin, "Quản lý khóa cho website", ""},
 	}
 	maps.Copy(labels, launchPermissionLabels())
+	maps.Copy(labels, splitPermissionLabels())
 	return labels
+}
+
+// splitPermissionLabels là nhãn của các khóa tách theo dòng của bảng tích (PQ-1).
+func splitPermissionLabels() map[Permission][3]string {
+	return map[Permission][3]string{
+		"order.copy":               {groupOrder, "Sao chép đơn", ""},
+		"order.note":               {groupOrder, "Thêm ghi chú đơn", ""},
+		"order.discount":           {groupOrder, "Tự sửa chiết khấu", ""},
+		"order.deleted.read":       {groupOrder, "Xem đơn đã xóa", ""},
+		"order.return.read":        {groupOrder, "Xem phiếu trả hàng", ""},
+		"customer.detail":          {groupCustomer, "Xem chi tiết khách hàng", ""},
+		"customer.create":          {groupCustomer, "Thêm khách hàng", ""},
+		"customer.delete":          {groupCustomer, "Xóa, khôi phục khách hàng", ""},
+		"report.revenue.read":      {groupPromo, "Xem báo cáo doanh thu", ""},
+		"report.order_status.read": {groupPromo, "Xem báo cáo trạng thái đơn hàng", ""},
+		"report.source.read":       {groupPromo, "Xem báo cáo theo nguồn", ""},
+		"report.channel.read":      {groupPromo, "Xem báo cáo theo kênh bán", ""},
+		"report.best_sellers.read": {groupPromo, "Xem báo cáo bán chạy", ""},
+	}
 }
 
 // affiliatePermissionLabels là nhãn của quyền module CTV (Task 282).

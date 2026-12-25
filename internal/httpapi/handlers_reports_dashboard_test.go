@@ -25,7 +25,7 @@ func TestReportsDashboard_RunInBackground(t *testing.T) {
 	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	staff.ChannelAccount(t, tenant, "facebook", "page-1", "Page 1") // người bán own của tenant
-	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "all", "")
 	staff.Grant(t, tenant, staff.User(t, tenant, "kho@elimaz.test", "active"), []string{"report.inventory.read"}, "all", "")
 
 	started, release := make(chan struct{}), make(chan struct{})
@@ -92,8 +92,8 @@ func TestReportsDashboard_Ready(t *testing.T) {
 	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	sc := reportseed.NineOrders(reportseed.New(t, staff.Owner, tenant), "2026-11-17")
-	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
-	staff.Grant(t, tenant, staff.User(t, tenant, "p1@elimaz.test", "active"), []string{"report.sales.read"}, "page", sc.P1.String())
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read", "catalog.cost.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "p1@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "page", sc.P1.String())
 	srv := testServer(t, staff, keys, 0)
 	const path = "/api/v1/reports/sales/dashboard"
 
@@ -247,7 +247,7 @@ func TestReportsDashboard_Profit(t *testing.T) {
 		Channel: "manual", Items: []reportseed.Item{{Variant: shirt, Qty: 1, Price: 300_000}},
 		History: []reportseed.Step{{To: "new", At: day.AddDate(0, 0, -1)}, {To: "confirmed", At: day.AddDate(0, 0, -1).Add(time.Minute)}},
 	})
-	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read", "catalog.cost.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	rec := serveAs(srv, keys, http.MethodGet, "/api/v1/reports/sales/dashboard?from=2026-11-17&to=2026-11-17", "banhang@elimaz.test", "", "")
 	if rec.Code != http.StatusOK {
@@ -278,7 +278,7 @@ func TestDashboardProfit_HiddenWithoutCostRead(t *testing.T) {
 	t.Parallel()
 	e := newRunsHTTPEnv(t)
 	const boss = "gia@elimaz.test" // xem được giá
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, boss, "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, boss, "active"), []string{"report.sales.read", "report.revenue.read", "catalog.cost.read"}, "all", "")
 	const query = "/api/v1/reports/sales/dashboard?from=2026-11-17&to=2026-11-17"
 	check := func(name string, body map[string]any, want bool) {
 		t.Helper()

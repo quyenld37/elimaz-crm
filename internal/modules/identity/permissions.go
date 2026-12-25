@@ -168,6 +168,21 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"affiliate.payout.approve", ScopeShop},
 	{"affiliate.payout_profile.read", ScopeShop},
 	{"affiliate.settings.manage", ScopeShop},
+	// Tách khóa theo dòng của bảng tích (PQ-1, docs/plan/ky-thuat/phan-quyen-may-chu.md): Đơn hàng, Khách hàng, Báo
+	// cáo. Khóa báo cáo chỉ quyết được mở báo cáo nào; phạm vi Page vẫn theo report.sales.read.
+	{"order.copy", ScopeNone},
+	{"order.note", ScopeNone},
+	{"order.discount", ScopeNone},
+	{"order.deleted.read", ScopeNone},
+	{"order.return.read", ScopeNone},
+	{"customer.detail", ScopeNone},
+	{"customer.create", ScopeNone},
+	{"customer.delete", ScopeNone},
+	{"report.revenue.read", ScopeNone},
+	{"report.order_status.read", ScopeNone},
+	{"report.source.read", ScopeNone},
+	{"report.channel.read", ScopeNone},
+	{"report.best_sellers.read", ScopeNone},
 }
 
 // Loại phạm vi của một grant (cột user_role_grants.scope_type).
