@@ -77,7 +77,8 @@ func isReturnRefusal(err error) bool {
 
 // CreateReturn (POST /api/v1/orders/{id}/returns, order.return): phiếu khách trả theo dòng, hoặc đổi hàng kèm đơn thay
 // thế (cùng transaction, giữ hàng của đơn mới) → 201 phiếu requested; chưa đổi tồn. Audit order.return.create. Đổi hàng
-// còn cần order.create ở kho của đơn gốc (Task 436, B-06; docs/quyen.md) → không thì 403, không lưu theo khóa.
+// còn cần order.create ở kho của đơn gốc (Task 436, B-06; docs/quyen.md), giảm dòng ở đơn thay thế cần order.discount
+// (PQ-1) → không thì 403, không lưu theo khóa.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest, params gen.CreateReturnParams) (gen.CreateReturnRes, error) {
@@ -90,6 +91,9 @@ func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest
 	) (any, error) {
 		in.Replacement = replacementInput(req, u.UserID, params.IdempotencyKey)
 		if in.Replacement != nil {
+			if err := createOrderAllowed(u, in.Replacement, nil); err != nil {
+				return nil, err
+			}
 			if err := exchangeWarehouseAllowed(ctx, tx, u, seller, params.ID); err != nil {
 				return nil, err
 			}
@@ -139,7 +143,7 @@ func replacementInput(req *gen.CreateReturnRequest, userID uuid.UUID, key string
 	return in
 }
 
-// ListReturns (GET /api/v1/returns, order.read): phiếu của người bán mặc định, mới nhất trước.
+// ListReturns (GET /api/v1/returns, order.return.read): phiếu của người bán mặc định, mới nhất trước.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListReturns(ctx context.Context, params gen.ListReturnsParams) (gen.ListReturnsRes, error) {
@@ -190,7 +194,7 @@ func (h *handler) ListReturns(ctx context.Context, params gen.ListReturnsParams)
 	return out, nil
 }
 
-// GetReturn (GET /api/v1/returns/{returnId}, order.read): một phiếu kèm dòng; phiếu của người bán khác → 404.
+// GetReturn (GET /api/v1/returns/{returnId}, order.return.read): một phiếu kèm dòng; phiếu của người bán khác → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetReturn(ctx context.Context, params gen.GetReturnParams) (gen.GetReturnRes, error) {

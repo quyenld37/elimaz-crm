@@ -46,7 +46,7 @@ type CarriersReport struct {
 func (r CarriersReport) ReportRows() int { return len(r.Rows) }
 
 func carriersDef() Def {
-	d := newDef[CarriersParams](KeyCarriers, FamilySales, permSalesRead)
+	d := newDef[CarriersParams](KeyCarriers, FamilySales, permRevenueRead)
 	d.JSON = func(ctx context.Context, tx pgx.Tx, s DataScope, p Params) (any, error) {
 		cp, ok := p.(*CarriersParams)
 		if !ok {
