@@ -34,15 +34,9 @@ func managerPermissions(all []identity.Permission) []identity.Permission {
 	return manager
 }
 
-// Năm vai trò mẫu đúng kế hoạch Task M1-26: owner đủ mọi quyền; manager mọi quyền trừ identity.users.manage,
-// identity.roles.manage, platform.*; ba vai trò còn lại đúng danh sách.
-func TestDefaultRoles_Content(t *testing.T) {
-	t.Parallel()
-	all := make([]identity.Permission, 0, len(identity.Permissions))
-	for _, d := range identity.Permissions {
-		all = append(all, d.Key)
-	}
-	want := map[string][]identity.Permission{
+// wantRolePermissions là danh sách quyền mong đợi của từng vai trò mẫu; all là mọi quyền của hệ thống.
+func wantRolePermissions(all []identity.Permission) map[string][]identity.Permission {
+	return map[string][]identity.Permission{
 		"owner":   all,
 		"manager": managerPermissions(all),
 		"sale": {
@@ -121,6 +115,17 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"catalog.detail",
 		},
 	}
+}
+
+// Năm vai trò mẫu đúng kế hoạch Task M1-26: owner đủ mọi quyền; manager mọi quyền trừ identity.users.manage,
+// identity.roles.manage, platform.*; ba vai trò còn lại đúng danh sách.
+func TestDefaultRoles_Content(t *testing.T) {
+	t.Parallel()
+	all := make([]identity.Permission, 0, len(identity.Permissions))
+	for _, d := range identity.Permissions {
+		all = append(all, d.Key)
+	}
+	want := wantRolePermissions(all)
 	names := map[string]string{
 		"owner": "Chủ", "manager": "Quản lý", "sale": "Bán hàng", "warehouse": "Kho", "accountant": "Kế toán",
 		"affiliate_manager": "Quản lý CTV",

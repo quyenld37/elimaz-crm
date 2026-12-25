@@ -45,7 +45,7 @@ const (
 	PartyOther    = "other"
 )
 
-// IsSupplierDocument: phiếu nhập hay xuất của nhà cung cấp (nhập hàng, trả hàng nhà cung cấp). Phiếu lập trước khi có cột
+// IsSupplierDocument cho biết phiếu là phiếu nhập hay xuất của nhà cung cấp (nhập hàng, trả hàng nhà cung cấp). Phiếu lập trước khi có cột
 // party (0810) mang PartyOther kèm nhà cung cấp, vẫn là phiếu của nhà cung cấp.
 func IsSupplierDocument(kind, party string, hasSupplier bool) bool {
 	return (kind == KindImport || kind == KindExport) && (party == PartySupplier || hasSupplier)
