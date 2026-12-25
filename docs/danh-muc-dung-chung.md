@@ -404,6 +404,7 @@ func LintContract(sql string) []string
 func Migrate(ctx context.Context, ownerURL string) (applied []string, err error)
 func NullUUID(id *uuid.UUID) pgtype.UUID
 func Savepoint(ctx context.Context, tx pgx.Tx, fn func(pgx.Tx) error) error
+func TextPtr(t pgtype.Text) *string
 func TransientCode(err error) (code string, ok bool)
 func Unavailable(err error) bool
 func Unreachable(err error) bool
