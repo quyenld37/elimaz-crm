@@ -639,6 +639,15 @@ func (UnimplementedHandler) CountProducts(ctx context.Context, params CountProdu
 	return r, ht.ErrNotImplemented
 }
 
+// CountPromotionPrograms implements countPromotionPrograms operation.
+//
+// Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3).
+//
+// GET /api/v1/promotion/programs/counts
+func (UnimplementedHandler) CountPromotionPrograms(ctx context.Context) (r CountPromotionProgramsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountRefundObligations implements countRefundObligations operation.
 //
 // Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở
@@ -2031,6 +2040,15 @@ func (UnimplementedHandler) GetProductClassification(ctx context.Context, params
 	return r, ht.ErrNotImplemented
 }
 
+// GetPromotionProgram implements getPromotionProgram operation.
+//
+// Một chương trình kèm lượt còn lại, doanh số mang về (KM-3).
+//
+// GET /api/v1/promotion/programs/{kind}/{programId}
+func (UnimplementedHandler) GetPromotionProgram(ctx context.Context, params GetPromotionProgramParams) (r GetPromotionProgramRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetReturn implements getReturn operation.
 //
 // Một phiếu trả kèm dòng (Task M2-22).
@@ -2134,13 +2152,15 @@ func (UnimplementedHandler) GetSalesReportRunFile(ctx context.Context, params Ge
 
 // GetSalesRevenue implements getSalesRevenue operation.
 //
-// Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách
-// trả trừ ở ngày kho nhận. Đơn đã giao rồi bị hãng đảo không tính, trừ phần
-// khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất trước.
-// Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn,
-// và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi nhuận chưa
-// cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit, missingCost.
-// Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+// Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã
+// nhận, xếp theo ngày giao cuối; hàng khách trả hay đổi trừ ở ngày kho nhận, nên
+// đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính,
+// trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới
+// nhất trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả
+// hủy và hoàn, và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi
+// nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost,
+// profit, missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các
+// Page đó.
 //
 // GET /api/v1/reports/sales/revenue
 func (UnimplementedHandler) GetSalesRevenue(ctx context.Context, params GetSalesRevenueParams) (r GetSalesRevenueRes, _ error) {
@@ -3072,6 +3092,16 @@ func (UnimplementedHandler) ListPrintTemplateHistory(ctx context.Context, params
 //
 // GET /api/v1/catalog/products
 func (UnimplementedHandler) ListProducts(ctx context.Context, params ListProductsParams) (r ListProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPromotionPrograms implements listPromotionPrograms operation.
+//
+// Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất
+// trước (KM-3).
+//
+// GET /api/v1/promotion/programs
+func (UnimplementedHandler) ListPromotionPrograms(ctx context.Context, params ListPromotionProgramsParams) (r ListPromotionProgramsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

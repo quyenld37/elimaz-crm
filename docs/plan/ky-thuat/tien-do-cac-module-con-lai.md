@@ -9,13 +9,13 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
-| Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 3/5 | ⬜ Chưa |
-| Phân quyền | 6/7 | ⬜ Chưa | 1/8 | ⬜ Chưa |
+| Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 4/5 | ⬜ Chưa |
+| Phân quyền | 7/7 | ⬜ Chưa | 2/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 6/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 4/7 | ⬜ Chưa | 4/5 | ⬜ Chưa |
-| **Cả tám** | **38/48** | | **23/46** | |
+| **Cả tám** | **39/48** | | **25/46** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -76,7 +76,7 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 | Màn 5 | Tồn kho theo sản phẩm | Sonnet | ✅ Đã pass | 25/12 | `90afd773`: tsc, eslint sạch; xem 1512, 375 |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | vitest 928/928; 1512, 768, 375; 1 ngày, 30 ngày, không số, lỗi, kỳ dài; thiếu 6 kiểu quyền; ảnh ở `bang-chung/bao-cao/` |
 | BC-1 | Lưu giá vốn lúc giao xong | Opus | ✅ Đã pass | 25/12 | Pull request 71: reviewer ĐẠT, CI xanh; đã gộp |
-| BC-2 | Doanh thu theo ngày, tháng | Opus | 🔄 Đang làm | 25/12 | Khóa Phí trả hàng, không chờ Đơn hàng PR 6 (chủ shop 25/12) |
+| BC-2 | Doanh thu theo ngày, tháng | Opus | ✅ Đã pass | 25/12 | Pull request 107: reviewer ĐẠT, CI xanh; đã gộp. Khóa Phí trả hàng tới khi Đơn hàng PR 6 gộp. Đổi hàng theo Nhanh: pull request 132. Chưa đo kỳ 1 năm |
 | BC-3 | Bán chạy | Opus | ⬜ Chưa |  |  |
 | BC-4 | Trạng thái; Kênh bán và nguồn | Opus | ✅ Đã pass | 25/12 | Pull request 60: reviewer ĐẠT, CI xanh; đã gộp. Chưa đo kỳ 366 ngày |
 | BC-5 | Tồn kho: tìm theo tên, giá trị | Sonnet | ✅ Đã pass | 25/12 | Pull request 63: reviewer ĐẠT, CI xanh; gộp cùng dòng này. Chưa đo tốc độ tìm theo tên |
@@ -133,10 +133,10 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 | Màn 4 | Tab Phân quyền từng người | Sonnet | ✅ Đã pass | 25/12 | Commit `e19c8fb2`, `b6dc708d` (copy đơn khi thiếu quyền sửa giá); tsc, eslint sạch; vitest 1102 test đạt; thử lại ca Thủ kho chỉ còn quyền in; điều phối xem ảnh 1512, 375. Chưa kiểm 768, nút Back khi đang sửa, máy chủ thật |
 | Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | ✅ Đã pass | 25/12 | Commit `d8fcc848`; tsc, eslint sạch; vitest 1142 test đạt; lặp đúng ba phép thử của Nhanh trên dữ liệu giả; điều phối xem ảnh 1512, 375. Chưa kiểm 768, đơn chỉ đọc đã gửi hãng, máy chủ thật |
 | Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ✅ Đã pass | 25/12 | Commit `aac1c454`, dọn mã trùng `7b9278ce`; tsc, eslint, build sạch; vitest 1237 test đạt; jscpd 0 đoạn trùng; hết phiên khi đang gõ đơn không mất chữ; điều phối xem ảnh 1512, 375. Chưa kiểm 768, Safari, máy chủ thật |
-| Màn 7 | Tự kiểm trọn luồng | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/phan-quyen-man-hinh-2512` |
+| Màn 7 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Commit `853a5c90`: sửa 8 lỗi; vitest 1243 test đạt, build, jscpd sạch; 5 tài khoản ở 1512, 768, 375; ba phép thử của Nhanh đúng; gói ảnh `docs/plan/bang-chung/phan-quyen/` trên nhánh. **Chờ chủ shop chốt giao diện** |
 | PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | ✅ Đã pass | 25/12 | Pull request 88 đã gộp (`91bcb7c1`): 14 khóa mới gồm quyền sửa giá bán; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
-| PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/pq-2-tach-khoa-kho-2512` |
-| PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ⬜ Chưa |  |  |
+| PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ✅ Đã pass | 25/12 | Pull request 133 đã gộp (`ddbd59b3`): 24 khóa mới; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
+| PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/pq-3-mot-nguoi-mot-nhom-2512` |
 | PQ-4 | API bảng tích, quyền riêng | Opus | ⬜ Chưa |  |  |
 | PQ-5 | Giới hạn xem đơn | Opus | ⬜ Chưa |  |  |
 | PQ-6 | Che SĐT | Opus | ⬜ Chưa |  |  |
