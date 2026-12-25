@@ -343,28 +343,7 @@ func TestApply_AfterErase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("đăng ký lại sau khi xóa: %v", err)
 	}
-	if second.ID == erased.ID || second.Status != affiliate.StatusPending || second.Code.Valid || second.IdentityVerifiedAt != nil ||
-		second.ApprovedAt != nil || second.ErasedAt != nil {
-		t.Fatalf("phải là hồ sơ mới, chờ xác thực lại: %+v", second)
-	}
-	e.wantBalances("hồ sơ mới", second.ID, affiliate.Balances{})
-	e.app(func(tx pgx.Tx) error {
-		p, err := affiliate.GetMaskedProfile(ctx, tx, second.ID)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if p.Exists {
-			t.Fatal("hồ sơ mới không được có thông tin nhận tiền cũ")
-		}
-		me, err := affiliate.ByWebAccount(ctx, tx, "wa_1")
-		if err == nil && me.ID != second.ID {
-			t.Fatal("cổng web phải ra hồ sơ mới")
-		}
-		return err //nolint:wrapcheck // test
-	})
-	if got := e.get(erased.ID); !reflect.DeepEqual(got, erased) {
-		t.Fatalf("đăng ký lại làm đổi hồ sơ đã xóa: %+v", got)
-	}
+	e.wantFreshProfile(second, erased)
 
 	if _, err := e.apply(terms, "wa_2", "0912345678"); !errors.Is(err, affiliate.ErrPhoneTaken) {
 		t.Fatalf("hồ sơ thứ ba cùng SĐT: %v, muốn ErrPhoneTaken", err)
@@ -394,6 +373,41 @@ func TestApply_AfterErase(t *testing.T) {
 		t.Fatalf("mã mới: %q %v, muốn NAM002", second.Code.String, err)
 	}
 
+	e.wantOldCodeRetired(second.ID)
+}
+
+// wantFreshProfile: hồ sơ second đăng ký lại sau khi xóa phải là hồ sơ mới, không lấy lại gì của hồ sơ erased.
+func (e *flowEnv) wantFreshProfile(second, erased affiliate.Affiliate) {
+	t, ctx := e.t, e.t.Context()
+	t.Helper()
+	if second.ID == erased.ID || second.Status != affiliate.StatusPending || second.Code.Valid || second.IdentityVerifiedAt != nil ||
+		second.ApprovedAt != nil || second.ErasedAt != nil {
+		t.Fatalf("phải là hồ sơ mới, chờ xác thực lại: %+v", second)
+	}
+	e.wantBalances("hồ sơ mới", second.ID, affiliate.Balances{})
+	e.app(func(tx pgx.Tx) error {
+		p, err := affiliate.GetMaskedProfile(ctx, tx, second.ID)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if p.Exists {
+			t.Fatal("hồ sơ mới không được có thông tin nhận tiền cũ")
+		}
+		me, err := affiliate.ByWebAccount(ctx, tx, "wa_1")
+		if err == nil && me.ID != second.ID {
+			t.Fatal("cổng web phải ra hồ sơ mới")
+		}
+		return err //nolint:wrapcheck // test
+	})
+	if got := e.get(erased.ID); !reflect.DeepEqual(got, erased) {
+		t.Fatalf("đăng ký lại làm đổi hồ sơ đã xóa: %+v", got)
+	}
+}
+
+// wantOldCodeRetired: đơn dùng mã cũ không được ghi nhận, đơn tự mua bằng mã mới bị loại trên hồ sơ id.
+func (e *flowEnv) wantOldCodeRetired(id uuid.UUID) {
+	t, ctx := e.t, e.t.Context()
+	t.Helper()
 	// Mã cũ không còn ghi nhận đơn; SĐT có hai hồ sơ thì chống tự mua vẫn chạy trên hồ sơ mới.
 	oldCode := e.webOrder(map[string]string{"typedCode": "NAM001"}, "0901111001", t0.Add(3*time.Hour))
 	self := e.webOrder(map[string]string{"typedCode": "NAM002"}, "0912345678", t0.Add(3*time.Hour))
@@ -402,7 +416,7 @@ func TestApply_AfterErase(t *testing.T) {
 			t.Fatalf("đơn dùng mã đã nghỉ: %v, muốn ErrNotFound", err)
 		}
 		at, err := affiliate.AttributionByOrder(ctx, tx, self.ID)
-		if err == nil && (at.AffiliateID != second.ID || at.ReviewStatus != affiliate.ReviewRejected || at.ReviewReason != "self_purchase") {
+		if err == nil && (at.AffiliateID != id || at.ReviewStatus != affiliate.ReviewRejected || at.ReviewReason != "self_purchase") {
 			t.Fatalf("tự mua: %+v", at)
 		}
 		return err //nolint:wrapcheck // test
