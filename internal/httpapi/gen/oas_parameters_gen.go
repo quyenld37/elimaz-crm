@@ -5378,6 +5378,135 @@ func decodeClaimLiveCommentParams(args [1]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// ClaimOrderParams is parameters of claimOrder operation.
+type ClaimOrderParams struct {
+	ID uuid.UUID
+	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+	IdempotencyKey string
+}
+
+func unpackClaimOrderParams(packed middleware.Parameters) (params ClaimOrderParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		params.IdempotencyKey = packed[key].(string)
+	}
+	return params
+}
+
+func decodeClaimOrderParams(args [1]string, argsEscaped bool, r *http.Request) (params ClaimOrderParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.IdempotencyKey = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9_-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.IdempotencyKey)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CloseFlashSaleParams is parameters of closeFlashSale operation.
 type CloseFlashSaleParams struct {
 	FlashSaleId uuid.UUID
@@ -39368,7 +39497,8 @@ type ListOrdersParams struct {
 	// Chỉ đơn thuộc ô con này của nhóm Đóng gói (Task 693).
 	PackStep OptOrderPackStep `json:",omitempty,omitzero"`
 	// Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều
-	// loại; Task 635).
+	// loại; Task 635). Gửi cùng label thì lấy hợp: đơn hủy đúng loại cộng đơn có
+	// nhãn đó; nhãn cancelled khi đó chỉ còn các loại hủy đã chọn.
 	CancelKind []OrderCancelKind `json:",omitempty"`
 	// Chỉ đơn có vận đơn (hiện hành hay cũ) mang mã vận đơn này; khớp cả chuỗi,
 	// không phân biệt hoa thường, khoảng trắng.
@@ -59114,6 +59244,9 @@ type SearchVariantsParams struct {
 	// Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm
 	// khớp đúng SKU hay mã vạch (ô tìm của phiếu nhập, xuất).
 	ActiveOnly OptBool `json:",omitempty,omitzero"`
+	// Kho để tính available; người gọi không có inventory.read ở kho này thì kết quả
+	// không có available.
+	WarehouseId OptUUID `json:",omitempty,omitzero"`
 }
 
 func unpackSearchVariantsParams(packed middleware.Parameters) (params SearchVariantsParams) {
@@ -59140,6 +59273,15 @@ func unpackSearchVariantsParams(packed middleware.Parameters) (params SearchVari
 		}
 		if v, ok := packed[key]; ok {
 			params.ActiveOnly = v.(OptBool)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "warehouseId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WarehouseId = v.(OptUUID)
 		}
 	}
 	return params
@@ -59316,6 +59458,47 @@ func decodeSearchVariantsParams(args [0]string, argsEscaped bool, r *http.Reques
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "activeOnly",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: warehouseId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "warehouseId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWarehouseIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWarehouseIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WarehouseId.SetTo(paramsDotWarehouseIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "warehouseId",
 			In:   "query",
 			Err:  err,
 		}

@@ -11882,6 +11882,11 @@ func (s *ClaimLiveCommentResult) SetAsk(val AskAddressResult) {
 
 func (*ClaimLiveCommentResult) claimLiveCommentRes() {}
 
+// ClaimOrderNoContent is response for ClaimOrder operation.
+type ClaimOrderNoContent struct{}
+
+func (*ClaimOrderNoContent) claimOrderRes() {}
+
 type ClassCode string
 
 type ClassName string
@@ -23245,6 +23250,7 @@ func (*ErrorStatusCode) checkOrderDuplicatesRes()           {}
 func (*ErrorStatusCode) checkStaffEmailRes()                {}
 func (*ErrorStatusCode) claimConversationRes()              {}
 func (*ErrorStatusCode) claimLiveCommentRes()               {}
+func (*ErrorStatusCode) claimOrderRes()                     {}
 func (*ErrorStatusCode) closeFlashSaleRes()                 {}
 func (*ErrorStatusCode) closeReturnRes()                    {}
 func (*ErrorStatusCode) closeWatchRes()                     {}
@@ -67742,7 +67748,7 @@ type TimelineItem struct {
 	At time.Time `json:"at"`
 	// Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created,
 	// order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment,
-	// return.
+	// return; claim là nhân viên nhận đơn.
 	Kind  string    `json:"kind"`
 	RefId uuid.UUID `json:"refId"`
 	Actor OptActor  `json:"actor"`
@@ -70257,12 +70263,13 @@ type UpdateOrderRequest struct {
 	Lines         []EditOrderLine `json:"lines"`
 	OrderDiscount OptMoney        `json:"orderDiscount"`
 	// Chuỗi rỗng = bỏ mã.
-	CouponCode      OptString      `json:"couponCode"`
-	ShippingFee     OptMoney       `json:"shippingFee"`
-	ShipAddress     OptShipAddress `json:"shipAddress"`
-	CarrierNote     OptString      `json:"carrierNote"`
-	CareBy          OptUUID        `json:"careBy"`
-	TrafficSourceId OptUUID        `json:"trafficSourceId"`
+	CouponCode  OptString      `json:"couponCode"`
+	ShippingFee OptMoney       `json:"shippingFee"`
+	ShipAddress OptShipAddress `json:"shipAddress"`
+	CarrierNote OptString      `json:"carrierNote"`
+	// Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên.
+	CareBy          OptNilUUID `json:"careBy"`
+	TrafficSourceId OptUUID    `json:"trafficSourceId"`
 }
 
 // GetVersion returns the value of Version.
@@ -70301,7 +70308,7 @@ func (s *UpdateOrderRequest) GetCarrierNote() OptString {
 }
 
 // GetCareBy returns the value of CareBy.
-func (s *UpdateOrderRequest) GetCareBy() OptUUID {
+func (s *UpdateOrderRequest) GetCareBy() OptNilUUID {
 	return s.CareBy
 }
 
@@ -70346,7 +70353,7 @@ func (s *UpdateOrderRequest) SetCarrierNote(val OptString) {
 }
 
 // SetCareBy sets the value of CareBy.
-func (s *UpdateOrderRequest) SetCareBy(val OptUUID) {
+func (s *UpdateOrderRequest) SetCareBy(val OptNilUUID) {
 	s.CareBy = val
 }
 
@@ -71307,6 +71314,12 @@ type VariantSearchHit struct {
 	// Trạng thái bán của mẫu; mẫu Mới hay Đang bán mà sellable sai là biến thể Ngừng
 	// bán.
 	SaleStatus ProductStatus `json:"saleStatus"`
+	// Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu
+	// chưa có ảnh.
+	Thumbnail OptProductCover `json:"thumbnail"`
+	// Có thể bán ở kho warehouseId, có thể âm; vắng khi không gửi kho hay không có
+	// quyền xem kho.
+	Available OptInt64 `json:"available"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -71364,6 +71377,16 @@ func (s *VariantSearchHit) GetSaleStatus() ProductStatus {
 	return s.SaleStatus
 }
 
+// GetThumbnail returns the value of Thumbnail.
+func (s *VariantSearchHit) GetThumbnail() OptProductCover {
+	return s.Thumbnail
+}
+
+// GetAvailable returns the value of Available.
+func (s *VariantSearchHit) GetAvailable() OptInt64 {
+	return s.Available
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *VariantSearchHit) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -71417,6 +71440,16 @@ func (s *VariantSearchHit) SetSellable(val bool) {
 // SetSaleStatus sets the value of SaleStatus.
 func (s *VariantSearchHit) SetSaleStatus(val ProductStatus) {
 	s.SaleStatus = val
+}
+
+// SetThumbnail sets the value of Thumbnail.
+func (s *VariantSearchHit) SetThumbnail(val OptProductCover) {
+	s.Thumbnail = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *VariantSearchHit) SetAvailable(val OptInt64) {
+	s.Available = val
 }
 
 // Ref: #/components/schemas/VariantStatus

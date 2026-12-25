@@ -1361,6 +1361,13 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: warehouseId
+          in: query
+          required: false
+          description: Kho để tính available; người gọi không có inventory.read ở kho này thì kết quả không có available
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Biến thể khớp
@@ -2327,7 +2334,7 @@ paths:
         - name: cancelKind
           in: query
           required: false
-          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)'
+          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635). Gửi cùng label thì lấy hợp: đơn hủy đúng loại cộng đơn có nhãn đó; nhãn cancelled khi đó chỉ còn các loại hủy đã chọn'
           schema:
             type: array
             maxItems: 4
@@ -3870,6 +3877,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OrderTimeline"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/claim:
+    post:
+      operationId: claimOrder
+      summary: 'Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người mỗi đơn một lần, lần sau không ghi thêm'
+      x-permission: order.update
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã ghi (hoặc đã nhận từ trước)
         default:
           $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/notes:
@@ -18125,6 +18145,14 @@ components:
         saleStatus:
           $ref: "#/components/schemas/ProductStatus"
           description: Trạng thái bán của mẫu; mẫu Mới hay Đang bán mà sellable sai là biến thể Ngừng bán
+        thumbnail:
+          allOf:
+            - $ref: "#/components/schemas/ProductCover"
+          description: Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
+        available:
+          type: integer
+          format: int64
+          description: Có thể bán ở kho warehouseId, có thể âm; vắng khi không gửi kho hay không có quyền xem kho
     ClassName:
       type: string
       minLength: 1
@@ -19341,7 +19369,7 @@ components:
           type: string
           description: >-
             Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge,
-            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return.
+            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
         refId:
           type: string
           format: uuid
@@ -20123,6 +20151,8 @@ components:
         careBy:
           type: string
           format: uuid
+          nullable: true
+          description: Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
         trafficSourceId:
           type: string
           format: uuid

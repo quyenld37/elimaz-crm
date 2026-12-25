@@ -39,6 +39,7 @@ func m2Operations() [][3]string {
 		{"getCustomerImport", "GET /api/v1/customer-imports/{importId}", "customer.import"},
 		{"listOrders", "GET /api/v1/orders", "order.read"},
 		{"updateOrder", "PATCH /api/v1/orders/{id}", "order.update"},
+		{"claimOrder", "POST /api/v1/orders/{id}/claim", "order.update"},
 		{"confirmOrder", "POST /api/v1/orders/{id}/confirm", "order.confirm"},
 		{"approveOrderDiscount", "POST /api/v1/orders/{id}/approve-discount", "order.discount.approve"},
 		{"setOrderPending", "POST /api/v1/orders/{id}/pending", "order.cancel"},

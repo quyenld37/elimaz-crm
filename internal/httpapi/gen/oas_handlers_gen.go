@@ -3933,6 +3933,95 @@ func (s *Server) handleClaimLiveCommentRequest(args [1]string, argsEscaped bool,
 	}
 }
 
+// handleClaimOrderRequest handles claimOrder operation.
+//
+// Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người
+// mỗi đơn một lần, lần sau không ghi thêm.
+//
+// POST /api/v1/orders/{id}/claim
+func (s *Server) handleClaimOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ClaimOrderOperation,
+			ID:   "claimOrder",
+		}
+	)
+	params, err := decodeClaimOrderParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ClaimOrderRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ClaimOrderOperation,
+			OperationSummary: "Ghi \"nhận đơn\" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người mỗi đơn một lần, lần sau không ghi thêm",
+			OperationID:      "claimOrder",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ClaimOrderParams
+			Response = ClaimOrderRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackClaimOrderParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ClaimOrder(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ClaimOrder(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeClaimOrderResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCloseFlashSaleRequest handles closeFlashSale operation.
 //
 // Đóng đợt đã lên lịch hay đang mở: suất còn trống trả về tồn; đợt nháp
@@ -38279,6 +38368,10 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 					Name: "activeOnly",
 					In:   "query",
 				}: params.ActiveOnly,
+				{
+					Name: "warehouseId",
+					In:   "query",
+				}: params.WarehouseId,
 			},
 			Raw: r,
 		}

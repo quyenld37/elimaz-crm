@@ -12,6 +12,7 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "order.cancel": "Hủy đơn",
   "order.packing": "Chuyển đơn sang đóng gói",
   "order.add_note": "Ghi chú đơn",
+  "order.claim": "Nhận đơn",
   "order.duplicate.resolve": "Xử lý đơn trùng",
   "order.approve_discount": "Duyệt giảm giá đơn",
   "order.settings.update": "Sửa cài đặt đơn",

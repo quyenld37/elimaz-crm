@@ -376,6 +376,7 @@ var Routes = []Route{
 	{Method: "PATCH", Pattern: "PATCH /api/v1/orders/{id}", OperationID: "updateOrder", Permission: "order.update", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/approve-discount", OperationID: "approveOrderDiscount", Permission: "order.discount.approve", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/cancel", OperationID: "cancelOrder", Permission: "order.cancel", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/claim", OperationID: "claimOrder", Permission: "order.update", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/confirm", OperationID: "confirmOrder", Permission: "order.confirm", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/delete", OperationID: "deleteOrder", Permission: "order.delete", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/notes", OperationID: "addOrderNote", Permission: "order.note", Write: true, IdempotencyMode: "required", Auth: "access"},

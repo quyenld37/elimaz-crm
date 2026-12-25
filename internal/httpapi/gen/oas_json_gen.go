@@ -140451,9 +140451,21 @@ func (s *VariantSearchHit) encodeFields(e *jx.Encoder) {
 		e.FieldStart("saleStatus")
 		s.SaleStatus.Encode(e)
 	}
+	{
+		if s.Thumbnail.Set {
+			e.FieldStart("thumbnail")
+			s.Thumbnail.Encode(e)
+		}
+	}
+	{
+		if s.Available.Set {
+			e.FieldStart("available")
+			s.Available.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfVariantSearchHit = [11]string{
+var jsonFieldsNameOfVariantSearchHit = [13]string{
 	0:  "variantId",
 	1:  "productId",
 	2:  "sku",
@@ -140465,6 +140477,8 @@ var jsonFieldsNameOfVariantSearchHit = [11]string{
 	8:  "price",
 	9:  "sellable",
 	10: "saleStatus",
+	11: "thumbnail",
+	12: "available",
 }
 
 // Decode decodes VariantSearchHit from json.
@@ -140603,6 +140617,26 @@ func (s *VariantSearchHit) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"saleStatus\"")
+			}
+		case "thumbnail":
+			if err := func() error {
+				s.Thumbnail.Reset()
+				if err := s.Thumbnail.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"thumbnail\"")
+			}
+		case "available":
+			if err := func() error {
+				s.Available.Reset()
+				if err := s.Available.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"available\"")
 			}
 		default:
 			return d.Skip()
