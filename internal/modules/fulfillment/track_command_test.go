@@ -327,12 +327,14 @@ func TestTrack_ManualSyncOncePerMinute(t *testing.T) {
 
 // Q-T91-11: kiểm kho ghi thấp hơn phần giữ, hãng báo PickedUp → ApplyTracking trả ErrStockShort: việc tra vẫn done
 // (không thử lại vô ích), vận đơn giữ awaiting_pickup, last_sync_error stock_short, một anomaly stock_short mở; cảnh
-// báo stock-short:<tenant> một lần trong ngày (lần tra sau cùng ngày không thêm).
+// báo stock-short:<tenant> một lần trong ngày (lần tra sau cùng ngày không thêm). Đơn không được vượt tồn (như đơn
+// website).
 func TestTrack_StockShort(t *testing.T) {
 	t.Parallel()
 	e := newTrackEnv(t)
 	_, v, s := e.shipped(2)
 	e.ownerExec(`UPDATE inventory.stock_balances SET on_hand = 1 WHERE variant_id = $1`, v)
+	e.ownerExec(`UPDATE inventory.stock_reservations SET allow_negative = false WHERE variant_id = $1`, v)
 	e.push(s.TrackingCode, fake.RawPickedUp)
 	job := e.sync(s.ID)
 	e.drain()

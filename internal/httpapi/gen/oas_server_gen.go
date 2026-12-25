@@ -779,6 +779,14 @@ type Handler interface {
 	//
 	// DELETE /api/v1/coupons/{couponId}
 	DeleteCoupon(ctx context.Context, params DeleteCouponParams) (DeleteCouponRes, error)
+	// DeleteCouponBatch implements deleteCouponBatch operation.
+	//
+	// Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách;
+	// không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website
+	// (KM-2).
+	//
+	// DELETE /api/v1/coupon-batches/{batchId}
+	DeleteCouponBatch(ctx context.Context, params DeleteCouponBatchParams) (DeleteCouponBatchRes, error)
 	// DeleteCustomer implements deleteCustomer operation.
 	//
 	// Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -887,8 +895,9 @@ type Handler interface {
 	EndLiveSessionManually(ctx context.Context, params EndLiveSessionManuallyParams) (EndLiveSessionManuallyRes, error)
 	// EraseAffiliatePersonalData implements eraseAffiliatePersonalData operation.
 	//
-	// Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế,
-	// sổ, kỳ chi).
+	// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh,
+	// ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ mới. Gọi
+	// lại trên hồ sơ đã xóa thì không đổi gì.
 	//
 	// POST /api/v1/affiliates/{id}/erase-personal-data
 	EraseAffiliatePersonalData(ctx context.Context, req *AffiliateVersionRequest, params EraseAffiliatePersonalDataParams) (EraseAffiliatePersonalDataRes, error)
@@ -3089,6 +3098,14 @@ type Handler interface {
 	//
 	// PATCH /api/v1/coupons/{couponId}
 	UpdateCoupon(ctx context.Context, req *UpdateCouponRequest, params UpdateCouponParams) (UpdateCouponRes, error)
+	// UpdateCouponBatch implements updateCouponBatch operation.
+	//
+	// Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã
+	// dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409
+	// coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2).
+	//
+	// PATCH /api/v1/coupon-batches/{batchId}
+	UpdateCouponBatch(ctx context.Context, req *UpdateCouponBatchRequest, params UpdateCouponBatchParams) (UpdateCouponBatchRes, error)
 	// UpdateCustomer implements updateCustomer operation.
 	//
 	// Sửa hồ sơ khách khi version còn khớp (Task M2-09).

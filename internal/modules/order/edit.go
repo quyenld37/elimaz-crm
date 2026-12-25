@@ -29,6 +29,7 @@ import (
 // Tên trường của lần sửa (khớp tên trường của UpdateOrderRequest), ghi ở EditResult.Fields cho audit.
 const (
 	EditFieldLines         = "lines"
+	EditFieldUnitPrice     = "unitPrice" // luôn đi cùng EditFieldLines
 	EditFieldOrderDiscount = "orderDiscount"
 	EditFieldCouponCode    = "couponCode"
 	EditFieldShippingFee   = "shippingFee"
@@ -48,12 +49,14 @@ const (
 
 // EditLine là một dòng mong muốn của đơn sau sửa. ItemID: dòng đang có (giữ đơn giá, ảnh chụp lúc đặt, KH11; VariantID
 // phải đúng biến thể của dòng); nil: dòng mới (chụp giá hiện hành), trừ khi biến thể trùng một dòng đang có mà không
-// dòng nào khác trỏ tới — khi đó là dòng đang có.
+// dòng nào khác trỏ tới — khi đó là dòng đang có. UnitPrice là giá bán gõ tay (chỉ đơn staffOrder, đơn khác →
+// ErrInvalidInput); nil: dòng đang có giữ giá đang lưu, dòng mới lấy giá hiện hành.
 type EditLine struct {
 	ItemID       *uuid.UUID
 	VariantID    uuid.UUID
 	Quantity     int32
 	LineDiscount int64
+	UnitPrice    *int64
 }
 
 // EditInput là một lần sửa đơn (kế hoạch M2, Task M2-20): Version là version người sửa đã đọc; trường nil là không
@@ -74,10 +77,11 @@ type EditInput struct {
 }
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
-// nào khác giá trị hiện tại — khi đó không ghi gì, version giữ nguyên).
+// nào khác giá trị hiện tại — khi đó không ghi gì, version giữ nguyên). PriceChanges: các dòng đổi giá bán bằng tay.
 type EditResult struct {
-	Order  Order
-	Fields []string
+	Order        Order
+	Fields       []string
+	PriceChanges []PriceChange
 }
 
 // Edit sửa đơn id của người bán sellerID trong tx của bên gọi (một transaction: lỗi nào bên gọi cũng lùi cả lần sửa,
@@ -87,7 +91,7 @@ type EditResult struct {
 //     ErrVersionConflict; khóa mọi dòng đơn theo id (nhóm 7).
 //  2. So với đơn hiện tại: chỉ trường khác giá trị hiện tại là sửa. state.Editable: trường không sửa được →
 //     ErrLockedByShipment khi đơn có vận đơn hiện hành, ngược lại ErrInvalidTransition.
-//  3. Dòng giữ nguyên giữ đơn giá cũ (KH11); dòng mới chụp giá hiện hành, cùng người bán, còn bán (ErrNotForSale,
+//  3. Dòng giữ nguyên giữ đơn giá cũ (KH11), dòng mới chụp giá hiện hành, trừ dòng gõ giá (UnitPrice); dòng mới cùng người bán, còn bán (ErrNotForSale,
 //     ErrMixedSellers, ErrVariantNotFound). Đơn confirmed đổi địa chỉ phải đủ tỉnh, xã (ErrAddressIncomplete).
 //  4. Tiền bằng pricing.Compute. Ngưỡng duyệt giảm giá (khi dòng hoặc giảm giá đổi, tỷ lệ giảm tay mới vượt ngưỡng và
 //     lớn hơn tỷ lệ cũ): ghi người sửa vào cột người duyệt. Không còn chờ duyệt (NeedsApproval luôn false từ 23/12/2026).
@@ -160,7 +164,7 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	if err != nil {
 		return EditResult{}, err
 	}
-	return EditResult{Order: o, Fields: p.fields}, nil
+	return EditResult{Order: o, Fields: e.p.fields, PriceChanges: e.priceChanges}, nil
 }
 
 // editRequest là EditInput đã kiểm phần không cần database (mã cắt khoảng trắng, địa chỉ đã làm sạch).
@@ -207,8 +211,8 @@ func validEditLines(ls []EditLine) error {
 	variants := make(map[uuid.UUID]bool, len(ls))
 	items := make(map[uuid.UUID]bool, len(ls))
 	for _, l := range ls {
-		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || variants[l.VariantID] ||
-			(l.ItemID != nil && items[*l.ItemID]) {
+		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) ||
+			variants[l.VariantID] || (l.ItemID != nil && items[*l.ItemID]) {
 			return fmt.Errorf("%w: dòng sửa", ErrInvalidInput)
 		}
 		variants[l.VariantID] = true
@@ -219,12 +223,14 @@ func validEditLines(ls []EditLine) error {
 	return nil
 }
 
-// editedLine là một dòng của đơn sau sửa: item khác nil là dòng giữ nguyên (đơn giá, ảnh chụp từ item).
+// editedLine là một dòng của đơn sau sửa: item khác nil là dòng giữ nguyên (ảnh chụp từ item). price nil: đơn giá của
+// item, dòng mới thì giá hiện hành của biến thể.
 type editedLine struct {
 	item     *Item
 	variant  uuid.UUID
 	qty      int32
 	discount int64
+	price    *int64
 }
 
 // editPlan là phần so sánh của lần sửa với đơn hiện tại (chưa đọc database thêm).
@@ -252,6 +258,10 @@ func planEdit(cur Order, coupon string, req editRequest) (editPlan, error) {
 	}
 	in := req.in
 	if in.Lines != nil {
+		if !cur.staffMade() &&
+			slices.ContainsFunc(*in.Lines, func(l EditLine) bool { return l.UnitPrice != nil }) {
+			return editPlan{}, fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
+		}
 		changed, err := p.planLines(cur, *in.Lines)
 		if err != nil {
 			return editPlan{}, err
@@ -331,7 +341,7 @@ func (p *editPlan) planLines(cur Order, want []EditLine) (bool, error) {
 			kept[it.ID] = l // cùng biến thể với dòng đang có: vẫn là dòng đó (giữ đơn giá)
 			continue
 		}
-		added = append(added, editedLine{variant: l.VariantID, qty: l.Quantity, discount: l.LineDiscount})
+		added = append(added, editedLine{variant: l.VariantID, qty: l.Quantity, discount: l.LineDiscount, price: l.UnitPrice})
 	}
 	changed := len(added) > 0
 	for i := range cur.Items {
@@ -342,8 +352,11 @@ func (p *editPlan) planLines(cur Order, want []EditLine) (bool, error) {
 			changed = true
 			continue
 		}
-		changed = changed || l.Quantity != it.Qty || l.LineDiscount != it.LineDiscount
-		p.lines = append(p.lines, editedLine{item: it, variant: it.VariantID, qty: l.Quantity, discount: l.LineDiscount})
+		changed = changed || l.Quantity != it.Qty || l.LineDiscount != it.LineDiscount ||
+			(l.UnitPrice != nil && *l.UnitPrice != it.UnitPrice)
+		p.lines = append(p.lines, editedLine{
+			item: it, variant: it.VariantID, qty: l.Quantity, discount: l.LineDiscount, price: l.UnitPrice,
+		})
 	}
 	p.lines = append(p.lines, added...)
 	return changed, nil
@@ -405,6 +418,7 @@ type editRun struct {
 	pending, record bool
 	version         int64
 	added           map[uuid.UUID]uuid.UUID // biến thể → mã dòng mới vừa chèn
+	priceChanges    []PriceChange
 }
 
 func (e *editRun) run(ctx context.Context) error {
@@ -413,6 +427,7 @@ func (e *editRun) run(ctx context.Context) error {
 	if err := e.readMore(ctx); err != nil {
 		return err
 	}
+	e.recordPriceChanges()
 	in := e.pricingInput()
 	t, err := pricing.Compute(in)
 	if err != nil {
@@ -501,7 +516,9 @@ func (e *editRun) readMore(ctx context.Context) error {
 	var fresh []LineInput
 	for _, l := range e.p.lines {
 		if l.item == nil {
-			fresh = append(fresh, LineInput{VariantID: l.variant, Quantity: l.qty, LineDiscount: l.discount})
+			fresh = append(fresh, LineInput{
+				VariantID: l.variant, Quantity: l.qty, LineDiscount: l.discount, UnitPrice: l.price,
+			})
 		}
 	}
 	if len(fresh) > 0 {
@@ -531,15 +548,45 @@ func (e *editRun) readMore(ctx context.Context) error {
 	return nil
 }
 
+// recordPriceChanges ghi các dòng đổi giá bán bằng tay và thêm EditFieldUnitPrice vào các trường đổi (cùng luật khóa với
+// EditFieldLines, đã kiểm ở checkEditable).
+func (e *editRun) recordPriceChanges() {
+	e.priceChanges = nil
+	for _, l := range e.p.lines {
+		sku, from := "", int64(0)
+		if l.item != nil {
+			sku, from = l.item.SKU, l.item.UnitPrice
+		} else {
+			v := e.sale[l.variant].variant
+			sku, from = v.SKU, v.Price
+		}
+		if to := e.unitPrice(l); to != from {
+			e.priceChanges = append(e.priceChanges, PriceChange{SKU: sku, From: from, To: to})
+		}
+	}
+	if len(e.priceChanges) > 0 {
+		e.p.fields = append(slices.Clone(e.p.fields), EditFieldUnitPrice)
+	}
+}
+
+// unitPrice là đơn giá của dòng l sau sửa.
+func (e *editRun) unitPrice(l editedLine) int64 {
+	switch {
+	case l.item == nil:
+		return e.sale[l.variant].price
+	case l.price != nil:
+		return *l.price
+	}
+	return l.item.UnitPrice
+}
+
 // pricingInput là đầu vào tính tiền của đơn sau sửa (chưa có mã): Key là chỉ số trong e.p.lines.
 func (e *editRun) pricingInput() pricing.Input {
 	in := pricing.Input{OrderDiscount: e.p.orderDiscount, ShippingFee: e.p.shippingFee}
 	for i, l := range e.p.lines {
-		price := e.sale[l.variant].variant.Price
-		if l.item != nil {
-			price = l.item.UnitPrice
-		}
-		in.Lines = append(in.Lines, pricing.Line{Key: i, Qty: int64(l.qty), UnitPrice: price, LineDiscount: l.discount})
+		in.Lines = append(in.Lines, pricing.Line{
+			Key: i, Qty: int64(l.qty), UnitPrice: e.unitPrice(l), LineDiscount: l.discount,
+		})
 	}
 	return in
 }
@@ -695,6 +742,7 @@ func (e *editRun) writeLines(ctx context.Context) error {
 			upd.Ids = append(upd.Ids, l.item.ID)
 			upd.Quantities = append(upd.Quantities, l.qty)
 			upd.LineDiscounts = append(upd.LineDiscounts, l.discount)
+			upd.UnitPrices = append(upd.UnitPrices, e.unitPrice(l))
 			upd.Allocated, upd.Net = append(upd.Allocated, lt.Allocated), append(upd.Net, lt.Net)
 			continue
 		}
@@ -706,7 +754,7 @@ func (e *editRun) writeLines(ctx context.Context) error {
 		v := e.sale[l.variant].variant
 		if err := e.q.InsertOrderItem(ctx, store.InsertOrderItemParams{
 			ID: id, SellerID: e.cur.SellerID, OrderID: e.cur.ID, Position: pos, VariantID: v.ID, SkuSnapshot: v.SKU,
-			NameSnapshot: v.Name, Quantity: l.qty, UnitPrice: v.Price, LineDiscount: l.discount,
+			NameSnapshot: v.Name, Quantity: l.qty, UnitPrice: e.unitPrice(l), LineDiscount: l.discount,
 			AllocatedOrderDiscount: lt.Allocated, NetAmount: lt.Net,
 		}); err != nil {
 			return fmt.Errorf("ghi dòng đơn mới: %w", err)
@@ -812,6 +860,7 @@ func (e *editRun) applyStock(ctx context.Context) error {
 		default:
 			_, err = e.stock.Reserve(ctx, e.tx, []inventory.ReserveLine{{
 				OrderItemID: c.item, VariantID: c.variant, WarehouseID: e.cur.WarehouseID, Qty: c.qty,
+				AllowNegative: e.cur.staffMade(),
 			}}, a)
 		}
 		if ie, ok := errors.AsType[*inventory.InsufficientError](err); ok {

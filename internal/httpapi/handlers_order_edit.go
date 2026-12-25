@@ -37,6 +37,9 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 		if len(res.Fields) > 0 {
 			after := res.Order.AuditFields()
 			after["fields"] = res.Fields
+			if len(res.PriceChanges) > 0 {
+				after["priceChanges"] = res.PriceChanges
+			}
 			after["pendingReason"] = res.Order.PendingReason
 			// Mục sửa của lịch sử đơn: cùng đồng hồ với dòng lịch sử trạng thái (now của module), không now() của
 			// database (Task 436).
@@ -66,6 +69,7 @@ func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 		for _, l := range req.Lines {
 			ls = append(ls, order.EditLine{
 				ItemID: optUUID(l.ItemId), VariantID: l.VariantId, Quantity: l.Qty, LineDiscount: int64(l.LineDiscount.Or(0)),
+				UnitPrice: optMoney(l.UnitPrice),
 			})
 		}
 		in.Lines = &ls

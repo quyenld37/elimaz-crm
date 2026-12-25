@@ -10834,6 +10834,100 @@ func (s *Server) handleDeleteCouponRequest(args [1]string, argsEscaped bool, w h
 	}
 }
 
+// handleDeleteCouponBatchRequest handles deleteCouponBatch operation.
+//
+// Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách;
+// không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website
+// (KM-2).
+//
+// DELETE /api/v1/coupon-batches/{batchId}
+func (s *Server) handleDeleteCouponBatchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteCouponBatchOperation,
+			ID:   "deleteCouponBatch",
+		}
+	)
+	params, err := decodeDeleteCouponBatchParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteCouponBatchRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteCouponBatchOperation,
+			OperationSummary: "Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách; không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website (KM-2)",
+			OperationID:      "deleteCouponBatch",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "batchId",
+					In:   "path",
+				}: params.BatchId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+				{
+					Name: "version",
+					In:   "query",
+				}: params.Version,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteCouponBatchParams
+			Response = DeleteCouponBatchRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteCouponBatchParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteCouponBatch(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteCouponBatch(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteCouponBatchResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleDeleteCustomerRequest handles deleteCustomer operation.
 //
 // Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -12285,8 +12379,9 @@ func (s *Server) handleEndLiveSessionManuallyRequest(args [1]string, argsEscaped
 
 // handleEraseAffiliatePersonalDataRequest handles eraseAffiliatePersonalData operation.
 //
-// Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế,
-// sổ, kỳ chi).
+// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh,
+// ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ mới. Gọi
+// lại trên hồ sơ đã xóa thì không đổi gì.
 //
 // POST /api/v1/affiliates/{id}/erase-personal-data
 func (s *Server) handleEraseAffiliatePersonalDataRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -12334,7 +12429,7 @@ func (s *Server) handleEraseAffiliatePersonalDataRequest(args [1]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    EraseAffiliatePersonalDataOperation,
-			OperationSummary: "Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)",
+			OperationSummary: "Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)",
 			OperationID:      "eraseAffiliatePersonalData",
 			Body:             request,
 			RawBody:          rawBody,
@@ -41278,6 +41373,111 @@ func (s *Server) handleUpdateCouponRequest(args [1]string, argsEscaped bool, w h
 	}
 
 	if err := encodeUpdateCouponResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUpdateCouponBatchRequest handles updateCouponBatch operation.
+//
+// Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã
+// dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409
+// coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2).
+//
+// PATCH /api/v1/coupon-batches/{batchId}
+func (s *Server) handleUpdateCouponBatchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateCouponBatchOperation,
+			ID:   "updateCouponBatch",
+		}
+	)
+	params, err := decodeUpdateCouponBatchParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateCouponBatchRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateCouponBatchRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateCouponBatchOperation,
+			OperationSummary: "Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409 coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2)",
+			OperationID:      "updateCouponBatch",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "batchId",
+					In:   "path",
+				}: params.BatchId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateCouponBatchRequest
+			Params   = UpdateCouponBatchParams
+			Response = UpdateCouponBatchRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateCouponBatchParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateCouponBatch(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateCouponBatch(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateCouponBatchResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

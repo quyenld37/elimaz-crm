@@ -103,7 +103,7 @@ function Notes({ profit }: { profit: boolean }) {
     <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
       <li>Các cột bán đã trừ đơn trả hàng, chưa trừ chiết khấu.</li>
       <li>Doanh thu = Đơn thành công − Chiết khấu.</li>
-      {profit && <li>Lợi nhuận = Doanh thu − giá vốn của hàng đã xuất kho + Phí trả hàng.</li>}
+      {profit && <li>Lợi nhuận = Doanh thu − giá vốn của hàng đã xuất kho. Chưa cộng phí trả hàng.</li>}
       <li>
         Đơn đặt gồm đơn ở các trạng thái Mới, Chờ xác nhận, Đã xác nhận, Đang đóng gói, Đã đóng gói, Chờ thu gom, Đang
         chuyển, Thành công, Thất bại, Hết hàng, đã trừ đơn trả lại.

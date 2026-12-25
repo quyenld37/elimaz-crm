@@ -94,6 +94,15 @@ func (e *orderAPIEnv) mustCreate(key, body string) map[string]any {
 	return decodeJSON(e.t, rec)
 }
 
+// expireKeys xóa mọi khóa gửi lại đã lưu, như khi chúng hết hạn.
+func (e *orderAPIEnv) expireKeys() {
+	e.t.Helper()
+	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.t.Context(), `DELETE FROM platform.idempotency_keys`)
+		return err //nolint:wrapcheck // test
+	})
+}
+
 // mustCreatePending tạo đơn (ý định new) rồi đặt về chờ duyệt giảm giá bằng chủ bảng. Từ 23/12/2026 API không tạo ra
 // trạng thái này nữa (order.NeedsApproval luôn false); đơn cũ còn chờ vẫn phải đếm, lọc, duyệt được.
 func (e *orderAPIEnv) mustCreatePending(key, body string) map[string]any {
@@ -138,15 +147,16 @@ func TestOrderAPI_CreateGet(t *testing.T) {
 		http.StatusBadRequest, "bad_request")
 }
 
-// TestOrderAPI_LastUnitRace: hai đơn khác khóa tranh chiếc cuối → một 201, một 409 out_of_stock; một đơn; held 1.
+// TestOrderAPI_LastUnitRace: hai đơn kênh web khác khóa tranh chiếc cuối → một 201, một 409 out_of_stock; một đơn; held 1.
 func TestOrderAPI_LastUnitRace(t *testing.T) {
 	t.Parallel()
 	e := newOrderAPIEnv(t)
 	v := e.variant(e.shop.Seller, 100000, 1)
+	body := strings.Replace(orderBody(0, line(v, 1)), `{"customer"`, `{"channel":"web","customer"`, 1)
 	recs := make([]*httptest.ResponseRecorder, 2)
 	var wg sync.WaitGroup
 	for i := range recs {
-		wg.Go(func() { recs[i] = e.post(fmt.Sprintf("race-%d", i), orderBody(0, line(v, 1))) })
+		wg.Go(func() { recs[i] = e.post(fmt.Sprintf("race-%d", i), body) })
 	}
 	wg.Wait()
 	created, refused := 0, 0

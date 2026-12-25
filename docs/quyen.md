@@ -43,6 +43,8 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   /api/v1/orders` cũng chỉ cần `order.create`. Phiếu khách trả hàng (`customer_return`, không tạo đơn) chỉ cần
   `order.return`. Màn Đơn khóa lựa chọn "Đổi hàng" khi nhân viên không có `order.create` ở gán nào. Mã:
   `exchangeWarehouseAllowed` (`internal/httpapi/handlers_order_returns.go`).
+- **Địa chỉ gợi ý của đơn** (Đơn hàng PR 8): `GET /api/v1/orders/{id}` cần `order.read`; trường `suggestedAddress` lấy từ
+  hồ sơ khách nên chỉ trả khi có thêm `customer.detail` (từ PQ-1, trước là `customer.read`) và `order.update`.
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.detail` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
 - Không cần quyền nào, chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315): `GET /api/v1/me`;
@@ -198,7 +200,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `affiliate.payout.prepare` | toàn shop | CTV | owner, manager, affiliate_manager | Lập, làm mới, hủy kỳ chi |
 | `affiliate.payout.approve` | toàn shop | CTV | owner, accountant | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền |
 | `affiliate.payout_profile.read` | toàn shop | CTV | owner, accountant | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |
-| `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa dữ liệu cá nhân |
+| `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa CTV (gắn cờ, giữ dữ liệu) |
 | `shop.settings.manage` | toàn shop | Cài đặt CD-1 | owner, manager | Cài đặt chung: sửa thông tin shop in lên phiếu (đọc chỉ cần đăng nhập). Migration 0817 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
 | `web.catalog.read` | none | M5 | | Khóa dịch vụ: đọc sản phẩm, giá, tồn cho website |
 | `web.orders.create` | none | M5 | | Khóa dịch vụ: tạo đơn web |

@@ -4362,6 +4362,47 @@ paths:
                 $ref: "#/components/schemas/CouponBatch"
         default:
           $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateCouponBatch
+      summary: 'Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409 coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2)'
+      x-permission: promotion.manage
+      parameters:
+        - $ref: "#/components/parameters/CouponBatchID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCouponBatchRequest"
+      responses:
+        "200":
+          description: updateCouponBatch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouponBatch"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteCouponBatch
+      summary: 'Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách; không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website (KM-2)'
+      x-permission: promotion.manage
+      parameters:
+        - $ref: "#/components/parameters/CouponBatchID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: version
+          in: query
+          required: true
+          description: version của đợt lúc người dùng xem; đã đổi → 409 version_conflict
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: deleteCouponBatch
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/coupons/{couponId}/redemptions:
     get:
       operationId: listCouponRedemptions
@@ -11020,7 +11061,10 @@ paths:
   /api/v1/affiliates/{id}/erase-personal-data:
     post:
       operationId: eraseAffiliatePersonalData
-      summary: Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)
+      summary: Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)
+      description: |
+        Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh, ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ
+        mới. Gọi lại trên hồ sơ đã xóa thì không đổi gì.
       x-permission: affiliate.settings.manage
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -11033,7 +11077,7 @@ paths:
               $ref: "#/components/schemas/AffiliateVersionRequest"
       responses:
         "200":
-          description: CTV sau khi xóa
+          description: CTV đã gắn cờ đã xóa
           content:
             application/json:
               schema:
@@ -12992,6 +13036,7 @@ components:
         - web_orders_paused
         # Đợt mã của website (M5, Task 197)
         - batch_conflict
+        - batch_managed_by_website
         # Yêu cầu về đơn hàng (M5, Task 195)
         - window_closed
         - qty_exceeded
@@ -13992,6 +14037,9 @@ components:
                 maximum: 10000
               lineDiscount:
                 $ref: "#/components/schemas/Money"
+              unitPrice:
+                $ref: "#/components/schemas/Money"
+                description: Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn chốt live gửi → 400
         shipAddress:
           $ref: "#/components/schemas/ShipAddress"
         shippingFee:
@@ -14107,6 +14155,11 @@ components:
           $ref: "#/components/schemas/Address"
         addressComplete:
           type: boolean
+        suggestedAddress:
+          $ref: "#/components/schemas/Address"
+          description: >-
+            Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được địa chỉ; chỉ getOrder trả, cho
+            người có quyền customer.detail và order.update; không ghi vào đơn (Đơn hàng PR 8)
         warehouseId:
           type: string
           format: uuid
@@ -18548,7 +18601,7 @@ components:
           format: int32
         orders:
           type: array
-          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406)
+          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn
           items:
             $ref: "#/components/schemas/StocktakeShortOrder"
     StocktakeShortOrder:
@@ -19493,7 +19546,7 @@ components:
         itemId:
           type: string
           format: uuid
-          description: Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới
+          description: Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới
         variantId:
           type: string
           format: uuid
@@ -19504,6 +19557,9 @@ components:
           maximum: 10000
         lineDiscount:
           $ref: "#/components/schemas/Money"
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+          description: Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá hiện hành. Đơn web, đơn chốt live gửi → 400
     UpdateOrderRequest:
       type: object
       additionalProperties: false
@@ -20258,6 +20314,8 @@ components:
         validTo:
           type: string
           format: date-time
+        status:
+          $ref: "#/components/schemas/CouponStatus"
         boundCustomerId:
           type: string
           format: uuid
@@ -20284,7 +20342,12 @@ components:
           minimum: 1
           maximum: 9007199254740991
         maxDiscount:
-          $ref: "#/components/schemas/Money"
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          nullable: true
+          description: Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
         minSubtotal:
           $ref: "#/components/schemas/Money"
         channels:
@@ -20330,6 +20393,8 @@ components:
           description: Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT khi có boundPhones
         template:
           $ref: "#/components/schemas/CouponTemplate"
+        status:
+          $ref: "#/components/schemas/CouponStatus"
         boundPhones:
           type: array
           maxItems: 100000
@@ -20343,6 +20408,49 @@ components:
             type: string
             pattern: "^[A-Za-z0-9-]{3,32}$"
           description: Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
+    UpdateCouponBatchRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      description: Đợt đã có mã dùng chỉ đổi được name, validTo, maxUses, status
+      properties:
+        version:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        discountKind:
+          $ref: "#/components/schemas/DiscountKind"
+        value:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+        maxDiscount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+          nullable: true
+          description: Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+        minSubtotal:
+          $ref: "#/components/schemas/Money"
+        maxUses:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: Số lần dùng của mỗi mã; nhỏ hơn số đã dùng của một mã → 422 max_uses_below_used
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+        status:
+          $ref: "#/components/schemas/CouponStatus"
     CouponBatch:
       type: object
       required: [id, name, prefix, quantity, template, createdAt]
@@ -20364,6 +20472,12 @@ components:
           format: date-time
         purpose:
           $ref: "#/components/schemas/CouponBatchPurpose"
+        status:
+          $ref: "#/components/schemas/CouponStatus"
+        version:
+          type: integer
+          format: int64
+          description: Gửi lại khi sửa, xóa đợt (KM-2)
         givenCount:
           type: integer
           format: int32
@@ -26906,8 +27020,9 @@ components:
       required: [quantity, held, inTransit, available, saleValue, rowCount]
       properties:
         quantity:
-          $ref: "#/components/schemas/ReportCount"
-          description: Tổng tồn (onHand)
+          type: integer
+          format: int64
+          description: Tổng tồn (onHand); âm được khi có mã đang bán âm
         held:
           $ref: "#/components/schemas/ReportCount"
         inTransit:

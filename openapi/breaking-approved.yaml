@@ -44,3 +44,4 @@ approved:
   - {operationId: reorderProductVariants, reason: "SP-1: thêm trạng thái bán Hết hàng (out_of_stock) cho đủ bốn trạng thái như Nhanh; website không nhận giá trị mới, màn hình có chữ cho giá trị này", approvedOn: 2026-12-24}
   - {operationId: listBalances, reason: "SP-1: thêm trạng thái bán Hết hàng (out_of_stock) cho đủ bốn trạng thái như Nhanh; website không nhận giá trị mới, màn hình có chữ cho giá trị này", approvedOn: 2026-12-24}
   - {operationId: webCatalogProducts, reason: "SP-1: thêm trạng thái bán Hết hàng (out_of_stock) cho đủ bốn trạng thái như Nhanh; website không nhận giá trị mới, màn hình có chữ cho giá trị này", approvedOn: 2026-12-24}
+  - {operationId: getInventoryStockTotals, reason: "Plan Đơn hàng máy chủ PR 10 (bán âm): quantity (phản hồi) bỏ minimum 0 vì tổng tồn âm được khi đơn nhân viên lên vượt tồn; chỉ báo cáo Tổng quan của console đọc", approvedOn: 2026-12-25}
