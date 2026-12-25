@@ -2,9 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { toEditLines, type EditLine } from "./documentRules";
 import { moveActions } from "./moveActions";
-import type { MoveRow } from "./pendingApi";
+import type { StockMove } from "../../api";
 
-const row = (patch: Partial<MoveRow>): MoveRow => ({
+const row = (patch: Partial<StockMove>): StockMove => ({
   key: "doc:PN1",
   code: "PN1",
   at: "2026-12-25T00:00:00Z",

@@ -2,7 +2,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError, errorMessage } from "../../app/errors";
+import { getStockMove } from "../../api";
+import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import {
 } from "../../shared/khung";
 import { moveEditLines } from "./docProducts";
 import { editShortage } from "./documentRules";
-import { deletePostedStockDocument, getStockMove } from "./pendingApi";
+import { deletePostedStockDocument } from "./pendingApi";
 
 export function DeleteMove({
   moveKey,
@@ -32,7 +33,7 @@ export function DeleteMove({
   const qc = useQueryClient();
   const move = useQuery({
     queryKey: queryKey(TOPICS.balance, "move", moveKey),
-    queryFn: () => getStockMove(moveKey),
+    queryFn: () => unwrap(getStockMove({ path: { key: moveKey } })),
     refetchOnMount: "always",
   });
   const remove = useWriteAction(deletePostedStockDocument);

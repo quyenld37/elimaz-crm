@@ -1,9 +1,11 @@
 // Bộ lọc dùng chung của hai tab ở /kho/phieu, nằm trong đường link; ô ID thì không.
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import type { ListStockMovesData } from "../../api";
 import { useNow } from "../../app/useNow";
 import {
   type Choice,
+  DAY_MS,
   type Range,
   RANGES,
   RANGE_TEXT,
@@ -14,7 +16,8 @@ import {
   vnMidnight,
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT, type MoveSource } from "../../shared/moveLine";
-import type { MoveQuery } from "./pendingApi";
+
+export type MoveQuery = NonNullable<ListStockMovesData["query"]>;
 
 export const DEFAULT_RANGE: Range = "30d";
 export const CODE_MAX = 64;
@@ -71,11 +74,18 @@ export function useFilters() {
 export type Filters = ReturnType<typeof useFilters>;
 export const NO_FILTER = { kho: "", loai: "", kieu: "", ky: "", product: "", variant: "" };
 
+/**
+ * Máy chủ không gửi `from` thì chỉ trả 30 ngày, dài nhất 366 ngày: "Mọi ngày" là 365 ngày gần nhất (chừa một ngày cho
+ * giờ máy lệch).
+ */
+export const moveRange = (r: Range, today: number) =>
+  r === "all" ? { createdFrom: new Date(today - 364 * DAY_MS).toISOString() } : rangeQuery(r, today);
+
 /** Tham số gửi máy chủ theo bộ lọc. Gõ ID thì tìm mọi ngày. */
 export function useMoveFilter(f: Filters, code: string) {
   const codeQ = useDebounced(code.trim());
   const today = vnMidnight(useNow(), 0);
-  const { createdFrom: from, createdTo: to } = codeQ === "" ? rangeQuery(f.range, today) : {};
+  const { createdFrom: from, createdTo: to } = codeQ === "" ? moveRange(f.range, today) : {};
   const filter: Omit<MoveQuery, "limit" | "cursor"> = {
     ...(codeQ === "" ? {} : { code: codeQ }),
     ...(f.warehouse === "" ? {} : { warehouseId: f.warehouse }),

@@ -174,4 +174,16 @@ describe("useSaveDoc", () => {
     await save(result);
     expect(result.current.headLocked).toBe(true);
   });
+
+  it("bật công tắc cập nhật giá nhập: chỉ lệnh ghi sổ mang updateImportPrice", async () => {
+    answer(api.createStockDocument, ok(doc(1)));
+    answer(api.replaceStockDocumentLines, ok(doc(2)));
+    answer(api.postStockDocument, ok(doc(3, "posted")));
+    const { result } = renderHook(() => useSaveDoc());
+    await act(async () => {
+      await result.current.save(HEAD, LINES, true);
+    });
+    expect(calls(api.createStockDocument)[0]?.body).toEqual(HEAD);
+    expect(calls(api.postStockDocument)[0]?.body).toEqual({ version: 2, updateImportPrice: true });
+  });
 });

@@ -5,7 +5,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { MoveList } from "./MoveList";
 import { StocktakeList } from "./StocktakeList";
 
-// Kiểm kho còn gọi listWarehouses, getStocktake, listBalances (inventory.read) và searchVariants (catalog.read).
+// Kiểm kho còn gọi listWarehouses, getStocktake (inventory.read) và listProducts (catalog.read).
 const STOCKTAKE_ALSO = ["inventory.read", "catalog.read"];
 
 // Menu Kho hàng chỉ bấm được Xuất nhập kho và Kiểm kho; đường cũ ẩn khỏi menu và gõ thẳng thì về /kho/phieu.

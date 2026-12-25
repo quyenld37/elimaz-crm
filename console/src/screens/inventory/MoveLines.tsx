@@ -4,7 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
-import { getProduct } from "../../api";
+import { getProduct, listStockMoveLines } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import {
@@ -32,7 +32,6 @@ import {
   type LineColumnId,
 } from "./moveLineColumns";
 import { Chips, Loading, Toolbar } from "./MoveToolbar";
-import { listStockMoveLines } from "./pendingApi";
 import { ProductFilter } from "./ProductFilter";
 
 const NARROW = "(width < 1440px)";
@@ -80,7 +79,7 @@ export function MoveLines({
     queryKey: queryKey(TOPICS.balance, "move-lines", query),
     enabled: loaded,
     placeholderData: keepPreviousData,
-    queryFn: () => listStockMoveLines(query),
+    queryFn: () => unwrap(listStockMoveLines({ query })),
   });
   const rows = list.data?.items ?? [];
 

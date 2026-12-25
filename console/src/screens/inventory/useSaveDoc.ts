@@ -7,13 +7,14 @@ import {
   getStockDocument,
   postStockDocument,
   replaceStockDocumentLines,
+  type CreateStockDocumentRequest,
+  type PostStockDocumentRequest,
   type StockDocument,
   type StockDocumentLine,
 } from "../../api";
 import { unwrap } from "../../app/errors";
 import { outcomeUnknown, useWriteAction } from "../../app/idempotency";
 import { linesChanged, nextStep, type DocProgress, type DocStep } from "../../shared/stockDocSteps";
-import type { NewDocument, PostDocument } from "./pendingApi";
 
 export type SaveDocResult =
   /** late: phiếu đã vào tồn từ lần lưu trước, dòng sửa sau đó không được ghi. */
@@ -36,13 +37,15 @@ export function useSaveDoc() {
   const [pending, setPending] = useState(false);
   const running = useRef(false);
 
-  const create = useWriteAction((k, body: NewDocument) => unwrap(createStockDocument({ body, headers: hdr(k) })));
+  const create = useWriteAction((k, body: CreateStockDocumentRequest) =>
+    unwrap(createStockDocument({ body, headers: hdr(k) })),
+  );
   const write = useWriteAction((k, b: { id: string; version: number; lines: StockDocumentLine[] }) =>
     unwrap(
       replaceStockDocumentLines({ path: { id: b.id }, body: { version: b.version, lines: b.lines }, headers: hdr(k) }),
     ),
   );
-  const post = useWriteAction((k, { id, ...body }: PostDocument & { id: string }) =>
+  const post = useWriteAction((k, { id, ...body }: PostStockDocumentRequest & { id: string }) =>
     unwrap(postStockDocument({ path: { id }, body, headers: hdr(k) })),
   );
   const discard = useWriteAction((k, b: { id: string; version: number }) =>
@@ -60,7 +63,11 @@ export function useSaveDoc() {
     setProgress(p);
   };
 
-  const run = async (head: NewDocument, lines: StockDocumentLine[]): Promise<SaveDocResult> => {
+  const run = async (
+    head: CreateStockDocumentRequest,
+    lines: StockDocumentLine[],
+    updateImportPrice: boolean,
+  ): Promise<SaveDocResult> => {
     const body = JSON.stringify(lines);
     const headBody = JSON.stringify(head);
     const fail = (error: unknown, step = nextStep(done.current)): SaveDocResult => {
@@ -114,7 +121,7 @@ export function useSaveDoc() {
       } else {
         // "done" chỉ tới được khi bấm Lưu sau khi đã xong: đọc lại phiếu để trả về.
         if (step === "done") return { ok: true, doc: await read(id), late: false };
-        const r = await post.run({ id, version: version.current });
+        const r = await post.run({ id, version: version.current, ...(updateImportPrice ? { updateImportPrice } : {}) });
         if (!r.ok) return failWrite(r.error);
         mark({ ...done.current, posted: true });
         return { ok: true, doc: r.data, late: false };
@@ -122,12 +129,16 @@ export function useSaveDoc() {
     }
   };
 
-  const save = async (head: NewDocument, lines: StockDocumentLine[]): Promise<SaveDocResult> => {
+  const save = async (
+    head: CreateStockDocumentRequest,
+    lines: StockDocumentLine[],
+    updateImportPrice = false,
+  ): Promise<SaveDocResult> => {
     if (running.current) return { ok: false, step: nextStep(done.current), error: null };
     running.current = true;
     setPending(true);
     try {
-      return await run(head, lines);
+      return await run(head, lines, updateImportPrice);
     } finally {
       running.current = false;
       setPending(false);

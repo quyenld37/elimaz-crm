@@ -3,7 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Trash2, X } from "lucide-react";
 import { Link } from "react-router";
-import { ApiError } from "../../app/errors";
+import { getStockMove, type StockMoveDetail, type StockMoveLine } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -18,21 +19,19 @@ import {
   Thumb,
   formatCount,
   formatDateTime,
+  thumbSrc,
   usePerms,
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
 import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { Units } from "./MoveTable";
 import { moveActions } from "./moveActions";
-import { getStockMove, type MoveItem } from "./pendingApi";
 
 const LATER = ["In phiếu", "Xuất dữ liệu", "Nhãn", "Ảnh", "Upload", "VAT", "Đơn vị tính", "Chiết khấu", "Ghi chú dòng"];
 
-type Move = Awaited<ReturnType<typeof getStockMove>>;
-
 const Price = ({ value }: { value: number | undefined }) => (value === undefined ? "—" : <Money value={value} />);
 
-const optionText = (l: MoveItem) => [l.color, l.size].filter((x) => x !== "").join(" - ");
+const optionText = (l: StockMoveLine) => [l.color, l.size].filter((x) => x !== "").join(" - ");
 
 export function MoveDetail({
   moveKey,
@@ -48,7 +47,7 @@ export function MoveDetail({
   const { can } = usePerms();
   const move = useQuery({
     queryKey: queryKey(TOPICS.balance, "move", moveKey),
-    queryFn: () => getStockMove(moveKey),
+    queryFn: () => unwrap(getStockMove({ path: { key: moveKey } })),
   });
   const data = move.data;
   const actions = data === undefined ? [] : moveActions(data, { post: can("inventory.documents.post") });
@@ -125,7 +124,7 @@ export function MoveDetail({
   );
 }
 
-function Body({ move, canProduct }: { move: Move; canProduct: boolean }) {
+function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean }) {
   const phone = useIsMobile();
   return (
     <>
@@ -135,7 +134,7 @@ function Body({ move, canProduct }: { move: Move; canProduct: boolean }) {
             {move.lines.map((l, i) => (
               <li key={l.variantId} className="flex gap-3 p-3">
                 <span className="w-5 shrink-0 text-xs text-foreground-mid tabular-nums">{i + 1}</span>
-                <Thumb src={l.image} className="size-12" />
+                <Thumb src={thumbSrc(l.image)} className="size-12" />
                 <div className="min-w-0 flex-1">
                   <ProductName line={l} link={canProduct} />
                   <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
@@ -171,7 +170,7 @@ function Body({ move, canProduct }: { move: Move; canProduct: boolean }) {
                 <TableRow key={l.variantId} className="[&>td]:border-b [&>td]:whitespace-normal">
                   <TableCell className="pl-6 text-foreground-mid tabular-nums">{i + 1}</TableCell>
                   <TableCell>
-                    <Thumb src={l.image} />
+                    <Thumb src={thumbSrc(l.image)} />
                   </TableCell>
                   <TableCell>
                     <ProductName line={l} link={canProduct} />
@@ -217,7 +216,7 @@ function Body({ move, canProduct }: { move: Move; canProduct: boolean }) {
   );
 }
 
-function ProductName({ line, link }: { line: MoveItem; link: boolean }) {
+function ProductName({ line, link }: { line: StockMoveLine; link: boolean }) {
   if (!link) return <div className="line-clamp-2 font-semibold">{line.productName}</div>;
   return (
     <Link

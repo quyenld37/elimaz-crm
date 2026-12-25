@@ -13,6 +13,7 @@ import {
   getStocktake,
   type ApplyStocktakeResult,
   type Stocktake,
+  type StocktakeLine,
   type StocktakeShortage,
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
@@ -29,7 +30,6 @@ import {
   isConflict,
 } from "../../shared/khung";
 import { STOCKTAKE_STATUS, diffTabs, signed } from "./stocktakeRules";
-import type { NamedVariant } from "./useStocktakeNames";
 
 const read = (id: string) => unwrap(getStocktake({ path: { id } }));
 const headers = (key: string) => ({ "Idempotency-Key": key });
@@ -205,7 +205,7 @@ export function ShortageDialog({
   onClose,
 }: {
   shortages: readonly StocktakeShortage[];
-  names: ReadonlyMap<string, NamedVariant>;
+  names: ReadonlyMap<string, StocktakeLine>;
   canOrder: boolean;
   onClose: () => void;
 }) {

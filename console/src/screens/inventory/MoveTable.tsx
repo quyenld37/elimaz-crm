@@ -12,12 +12,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
+import type { StockMove } from "../../api";
 import { type Columns, LockedItem, Money, TEXT_LATER, formatCount, formatDateTime } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
 import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { moveActions } from "./moveActions";
 import type { MoveColumnId } from "./moveColumns";
-import type { MoveRow } from "./pendingApi";
 
 export interface RowProps {
   canOrder: boolean;
@@ -36,7 +36,7 @@ function opens(e: MouseEvent<HTMLElement>): boolean {
 
 const orderHref = (orderId: string) => `/don?ky=all&don=${encodeURIComponent(orderId)}`;
 
-export function Units({ row }: { row: MoveRow }) {
+export function Units({ row }: { row: StockMove }) {
   return (
     <span
       className={cn("font-semibold tabular-nums", row.direction === "in" ? "text-st-green-fg" : "text-destructive")}
@@ -47,10 +47,10 @@ export function Units({ row }: { row: MoveRow }) {
   );
 }
 
-const Total = ({ row }: { row: MoveRow }) =>
+const Total = ({ row }: { row: StockMove }) =>
   row.total === undefined ? <span className="text-foreground-mid">—</span> : <Money value={row.total} />;
 
-function CodeButton({ row, onOpen }: { row: MoveRow; onOpen: (key: string) => void }) {
+function CodeButton({ row, onOpen }: { row: StockMove; onOpen: (key: string) => void }) {
   return (
     <Button
       variant="link"
@@ -64,7 +64,7 @@ function CodeButton({ row, onOpen }: { row: MoveRow; onOpen: (key: string) => vo
   );
 }
 
-function RowMenu({ row, canPost, canOrder, onOpen, onEdit, onDelete }: RowProps & { row: MoveRow }) {
+function RowMenu({ row, canPost, canOrder, onOpen, onEdit, onDelete }: RowProps & { row: StockMove }) {
   const actions = moveActions(row, { post: canPost });
   return (
     <DropdownMenu>
@@ -115,7 +115,7 @@ function RowMenu({ row, canPost, canOrder, onOpen, onEdit, onDelete }: RowProps 
   );
 }
 
-function Cell({ id, row, c, ...p }: RowProps & { id: MoveColumnId; row: MoveRow; c: Columns<MoveColumnId> }) {
+function Cell({ id, row, c, ...p }: RowProps & { id: MoveColumnId; row: StockMove; c: Columns<MoveColumnId> }) {
   switch (id) {
     case "id":
       return (
@@ -173,7 +173,7 @@ export function DesktopTable({
   measure,
   ...p
 }: RowProps & {
-  rows: readonly MoveRow[];
+  rows: readonly StockMove[];
   columns: Columns<MoveColumnId>;
   measure: Columns<MoveColumnId>["measure"];
 }) {
@@ -224,7 +224,7 @@ export function DesktopTable({
   );
 }
 
-export function PhoneCard({ row, ...p }: RowProps & { row: MoveRow }) {
+export function PhoneCard({ row, ...p }: RowProps & { row: StockMove }) {
   return (
     <li
       className="cursor-pointer p-3"

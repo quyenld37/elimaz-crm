@@ -32,6 +32,7 @@ import {
   Thumb,
   formatCount,
   formatDateTime,
+  thumbSrc,
   useLeaveBlock,
   useLeaveGuard,
   usePerms,
@@ -42,7 +43,6 @@ import { SizeGrid } from "./SizeGrid";
 import { ShortageDialog, StocktakeConfirm } from "./StocktakeConfirm";
 import { STOCKTAKE_STATUS, TABS, diffTabs, signed } from "./stocktakeRules";
 import { useScanQueue, type ScanBody, type ScanItem, type ScanQueue } from "./useScanQueue";
-import { useStocktakeNames, type NamedVariant } from "./useStocktakeNames";
 import { VariantFinder } from "./VariantFinder";
 
 const LATER = ["In phiếu", "Báo cáo", "Xuất Excel", "Nhập từ Excel", "Tìm sản phẩm thiếu", "Giá trị lệch", "Xóa"];
@@ -83,12 +83,8 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
   const refresh = () => void qc.invalidateQueries({ queryKey: detailKey });
   const queue = useScanQueue({ userId, stocktakeId: id, send, onSaved: refresh, onClosed: refresh });
 
-  const wanted = [
-    ...(data?.lines.map((l) => l.variantId) ?? []),
-    ...queue.items.flatMap((i) => (i.result === null ? [] : [i.result.variantId])),
-  ];
-  const names = useStocktakeNames(data?.warehouseId, wanted);
-  const byId = names.data ?? new Map<string, NamedVariant>();
+  // Mã mới quét chưa có dòng: mỗi lần ghi xong đọc lại phiếu (refresh) là có tên.
+  const byId = new Map(data?.lines.map((l) => [l.variantId, l]));
   const byCode = new Map<string, string>();
   for (const v of byId.values()) {
     byCode.set(v.sku.toLowerCase(), v.variantId);
@@ -157,7 +153,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
   const d = diffTabs(data?.lines ?? []);
   const sku = (variantId: string) => byId.get(variantId)?.sku ?? variantId;
   const rows = [...d.tabs[tab]].sort((a, b) => sku(a.variantId).localeCompare(sku(b.variantId)));
-  const lineProps = { byId, pending, offline: queue.offline, canCount, queue, onTyping: setTyping };
+  const lineProps = { pending, offline: queue.offline, canCount, queue, onTyping: setTyping };
   const applyButton = canApply && (
     <Button
       className="h-10 max-md:h-11 max-md:flex-1"
@@ -204,6 +200,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
             <div className="text-xs text-foreground-mid tabular-nums">
               {warehouses.data?.find((w) => w.id === data.warehouseId)?.name} · {formatDateTime(data.createdAt)}
               {data.appliedAt !== undefined && ` · bù trừ ${formatDateTime(data.appliedAt)}`}
+              {data.startedBy !== undefined && ` · Người tạo: ${data.startedBy.name}`}
             </div>
           )}
         </div>
@@ -302,22 +299,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
                 </div>
               </Tabs>
               <div className="min-h-0 flex-1 overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
-                {names.isError && (
-                  <div
-                    role="alert"
-                    className="flex flex-wrap items-center gap-2 bg-st-amber-bg px-4 py-2 text-st-amber-fg"
-                  >
-                    Chưa đọc được tên sản phẩm.
-                    <Button variant="outline" size="sm" onClick={() => void names.refetch()}>
-                      Thử lại
-                    </Button>
-                  </div>
-                )}
-                {names.data === undefined && !names.isError && data.lines.length > 0 ? (
-                  <div className="p-4">
-                    <LoadingLines n={8} />
-                  </div>
-                ) : rows.length === 0 ? (
+                {rows.length === 0 ? (
                   <EmptyBlock
                     icon={ScanBarcode}
                     title={data.lines.length === 0 ? "Chưa đếm sản phẩm nào" : "Không có dòng nào"}
@@ -343,13 +325,12 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
                 <h3 className="sticky top-0 border-b bg-card px-4 py-3 text-base font-semibold">Kiểm gần đây</h3>
                 <ul className="divide-y">
                   {recent.map((l) => {
-                    const v = byId.get(l.variantId);
                     return (
                       <li key={l.variantId} className="flex gap-2 px-4 py-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate">{v?.productName ?? "—"}</div>
+                          <div className="truncate">{l.productName}</div>
                           <div className="truncate text-xs text-foreground-mid">
-                            {[v?.color, v?.size].filter(Boolean).join(" - ")} · {formatDateTime(l.countedAt)}
+                            {[l.color, l.size].filter(Boolean).join(" - ")} · {formatDateTime(l.countedAt)}
                           </div>
                         </div>
                         <span className="shrink-0 font-semibold tabular-nums">{formatCount(l.counted)}</span>
@@ -364,10 +345,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
             {phone && recent[0] !== undefined && canCount && (
               <div className="mb-1 flex gap-2 text-xs text-foreground-mid">
                 <span className="min-w-0 flex-1 truncate">
-                  Kiểm gần đây:{" "}
-                  {[byId.get(recent[0].variantId)?.sku, byId.get(recent[0].variantId)?.productName]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  Kiểm gần đây: {[recent[0].sku, recent[0].productName].join(" · ")}
                 </span>
                 <span className="shrink-0 font-semibold text-foreground tabular-nums">
                   {formatCount(recent[0].counted)}
@@ -413,7 +391,10 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
           onDone={(stocktake: Stocktake, short) => {
             setConfirm(undefined);
             setShortages(short);
-            qc.setQueryData(detailKey, stocktake);
+            // Máy chủ trả phiếu vừa bù trừ không kèm dòng: giữ dòng đang có (để còn tên), đọc lại ngay sau đó.
+            qc.setQueryData<Stocktake>(detailKey, (old) =>
+              stocktake.lines.length === 0 && old !== undefined ? { ...stocktake, lines: old.lines } : stocktake,
+            );
             void qc.invalidateQueries({ queryKey: [TOPICS.balance] });
             void qc.invalidateQueries({ queryKey: [TOPICS.product] });
           }}
@@ -504,7 +485,6 @@ function Notices({
 const pendingText = (i: ScanItem) => (i.set === undefined ? signed(i.by) : `số ${formatCount(i.set.counted)}`);
 
 interface LineProps {
-  byId: ReadonlyMap<string, NamedVariant>;
   pending: ReadonlyMap<string, ScanItem[]>;
   offline: boolean;
   canCount: boolean;
@@ -531,13 +511,11 @@ function Unsaved({ items, offline, retry }: { items: readonly ScanItem[]; offlin
 
 function CountInput({
   line,
-  name,
   items,
   queue,
   onTyping,
 }: {
   line: StocktakeLine;
-  name: NamedVariant | undefined;
   items: readonly ScanItem[];
   queue: ScanQueue;
   onTyping: (v: boolean) => void;
@@ -556,7 +534,7 @@ function CountInput({
     if (now === undefined) return;
     edit(undefined);
     if (now.text === "" || (Number(now.text) === line.counted && now.version === line.version)) return;
-    queue.enqueueCount(name?.sku ?? line.variantId, {
+    queue.enqueueCount(line.sku, {
       variantId: line.variantId,
       counted: Number(now.text),
       lineVersion: now.version,
@@ -575,7 +553,7 @@ function CountInput({
   );
   return (
     <Input
-      aria-label={`Thực tế ${name?.sku ?? ""}`}
+      aria-label={`Thực tế ${line.sku}`}
       inputMode="numeric"
       placeholder="0"
       maxLength={6}
@@ -600,11 +578,10 @@ const Delta = ({ value }: { value: number }) => (
   </span>
 );
 
-const optionText = (v: NamedVariant | undefined) => [v?.color, v?.size].filter(Boolean).join(" - ");
+const optionText = (v: StocktakeLine) => [v.color, v.size].filter(Boolean).join(" - ");
 
 function LineTable({
   rows,
-  byId,
   pending,
   offline,
   canCount,
@@ -626,7 +603,6 @@ function LineTable({
       </TableHeader>
       <TableBody>
         {rows.map((l) => {
-          const v = byId.get(l.variantId);
           const items = pending.get(l.variantId) ?? [];
           return (
             <TableRow
@@ -638,11 +614,11 @@ function LineTable({
             >
               <TableCell className="!pl-4 !text-left">
                 <div className="flex items-center gap-2">
-                  <Thumb src={v?.image} className="max-lg:hidden" />
+                  <Thumb src={thumbSrc(l.image)} className="max-lg:hidden" />
                   <div className="min-w-0">
-                    <div className="line-clamp-2 [overflow-wrap:anywhere]">{v?.productName ?? "—"}</div>
+                    <div className="line-clamp-2 [overflow-wrap:anywhere]">{l.productName}</div>
                     <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
-                      {[optionText(v), v?.sku].filter(Boolean).join(" · ")}
+                      {[optionText(l), l.sku].filter(Boolean).join(" · ")}
                     </div>
                   </div>
                 </div>
@@ -654,7 +630,7 @@ function LineTable({
               <TableCell>
                 <div className="flex flex-col items-end">
                   {canCount ? (
-                    <CountInput line={l} name={v} items={items} queue={queue} onTyping={onTyping} />
+                    <CountInput line={l} items={items} queue={queue} onTyping={onTyping} />
                   ) : (
                     <span className="font-semibold">{formatCount(l.counted)}</span>
                   )}
@@ -672,24 +648,15 @@ function LineTable({
   );
 }
 
-function PhoneLine({
-  line: l,
-  byId,
-  pending,
-  offline,
-  canCount,
-  queue,
-  onTyping,
-}: LineProps & { line: StocktakeLine }) {
-  const v = byId.get(l.variantId);
+function PhoneLine({ line: l, pending, offline, canCount, queue, onTyping }: LineProps & { line: StocktakeLine }) {
   const items = pending.get(l.variantId) ?? [];
   return (
     <li className={cn("flex gap-3 p-3", items.length > 0 && offline && "bg-st-amber-bg")}>
-      <Thumb src={v?.image} />
+      <Thumb src={thumbSrc(l.image)} />
       <div className="min-w-0 flex-1">
-        <div className="line-clamp-2 [overflow-wrap:anywhere]">{v?.productName ?? "—"}</div>
+        <div className="line-clamp-2 [overflow-wrap:anywhere]">{l.productName}</div>
         <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
-          {[optionText(v), v?.sku].filter(Boolean).join(" · ")}
+          {[optionText(l), l.sku].filter(Boolean).join(" · ")}
         </div>
         <div className="text-xs text-foreground-mid tabular-nums">
           Tồn {formatUnits(l.onHand)} · Đang giao {formatUnits(l.inTransit)} · Trong kho{" "}
@@ -699,7 +666,7 @@ function PhoneLine({
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {canCount ? (
-          <CountInput line={l} name={v} items={items} queue={queue} onTyping={onTyping} />
+          <CountInput line={l} items={items} queue={queue} onTyping={onTyping} />
         ) : (
           <span className="text-base font-semibold tabular-nums">{formatCount(l.counted)}</span>
         )}

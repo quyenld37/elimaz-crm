@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Plus } from "lucide-react";
-import { listWarehouses } from "../../api";
+import { listStockMoves, listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -36,11 +36,10 @@ import { DocForm, type DocHead } from "./DocForm";
 import { EditMove } from "./EditMove";
 import { MoveDetail } from "./MoveDetail";
 import { LATER_COLUMNS, MOVE_COLUMNS, MOVE_COLUMNS_KEY, NARROW_HIDDEN, TIGHT_HIDDEN } from "./moveColumns";
-import { NO_FILTER, filterChips, useFilters, useMoveFilter, useMovePages } from "./moveFilters";
+import { NO_FILTER, filterChips, useFilters, useMoveFilter, useMovePages, type MoveQuery } from "./moveFilters";
 import { MoveLines } from "./MoveLines";
 import { DesktopTable, PhoneCard, type RowProps } from "./MoveTable";
 import { Chips, Loading, Toolbar } from "./MoveToolbar";
-import { listStockMoves, type MoveQuery } from "./pendingApi";
 import { useCards } from "./useCards";
 
 const NARROW = "(width < 1440px)";
@@ -85,7 +84,7 @@ export function MoveList() {
     queryKey: queryKey(TOPICS.balance, "moves", query),
     enabled: loaded && !f.products,
     placeholderData: keepPreviousData,
-    queryFn: () => listStockMoves(query),
+    queryFn: () => unwrap(listStockMoves({ query })),
   });
   const rows = list.data?.items ?? [];
 

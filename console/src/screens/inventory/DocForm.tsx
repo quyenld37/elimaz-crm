@@ -5,7 +5,14 @@ import { useRef, useState } from "react";
 import { ArrowRight, Check, Lock, Plus, Printer, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { listWarehouses, type StockDocument, type Warehouse } from "../../api";
+import {
+  listStockMoves,
+  listWarehouses,
+  type StockDocument,
+  type StockDocumentParty,
+  type StockMoveDetail,
+  type Warehouse,
+} from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { outcomeUnknown, useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
@@ -53,17 +60,17 @@ import {
   totals,
   type EditLine,
 } from "./documentRules";
-import { editPostedStockDocument, getStockMove, listStockMoves, type Party } from "./pendingApi";
+import { editPostedStockDocument } from "./pendingApi";
 import { SizeGrid } from "./SizeGrid";
 import { useSaveDoc } from "./useSaveDoc";
 import { VariantFinder } from "./VariantFinder";
 
 export type Direction = "in" | "out";
 /** Phiếu đã ghi sổ đang sửa, chụp lúc mở form. */
-export type EditedMove = Awaited<ReturnType<typeof getStockMove>> & { documentId: string; version: number };
+export type EditedMove = StockMoveDetail & { documentId: string; version: number };
 export interface DocHead {
   warehouseId: string;
-  party: Party;
+  party: StockDocumentParty;
 }
 
 const TEXT = {
@@ -83,7 +90,7 @@ const TEXT = {
   },
 } as const;
 const REASONS = ["Hỏng", "Mất", "Dùng nội bộ"];
-const PARTIES: readonly { id: Party; label: string }[] = [
+const PARTIES: readonly { id: StockDocumentParty; label: string }[] = [
   { id: "supplier", label: "Nhà cung cấp" },
   { id: "other", label: "Khác" },
 ];
@@ -183,7 +190,8 @@ function editItems(edit: EditedMove | undefined): Record<string, LineItem> {
     (edit?.lines ?? []).map((l) => {
       const productCode = codes.get(l.productId) ?? l.sku;
       codes.set(l.productId, productCode);
-      const image = l.image === undefined ? {} : { image: l.image };
+      const src = thumbSrc(l.image);
+      const image = src === undefined ? {} : { image: src };
       return [l.variantId, { productCode, name: l.productName, color: l.color, size: l.size, sku: l.sku, ...image }];
     }),
   );
@@ -245,8 +253,9 @@ function Editor({
   const [picked, setPicked] = useState(initial.warehouseId);
   // Chỉ một kho thì chọn sẵn.
   const warehouseId = picked !== "" ? picked : warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "";
-  const [party, setParty] = useState<Party>(initial.party);
+  const [party, setParty] = useState<StockDocumentParty>(initial.party);
   const [note, setNote] = useState(edit?.note ?? "");
+  const [updatePrice, setUpdatePrice] = useState(false);
   /** Dòng đang nằm trong sổ của phiếu đang sửa. */
   const [base] = useState(() => (edit === undefined ? [] : moveEditLines(edit.lines, showPrice)));
   const [lines, setLines] = useState<EditLine[]>(base);
@@ -366,7 +375,7 @@ function Editor({
       return;
     }
     const sent = toApiLines(lines, kind).map((l) => (showPrice ? l : { variantId: l.variantId, quantity: l.quantity }));
-    const r = await save.save({ warehouseId, kind, note: note.trim(), party }, sent);
+    const r = await save.save({ warehouseId, kind, note: note.trim(), party }, sent, showPrice && updatePrice);
     onBusy(false);
     if (!r.ok) {
       failed(r.step, r.error);
@@ -397,7 +406,7 @@ function Editor({
 
   const view = async (code: string) => {
     try {
-      const found = await listStockMoves({ code, limit: 20 });
+      const found = await unwrap(listStockMoves({ query: { code, limit: 20 } }));
       onView(found.items.find((m) => m.code === code)?.key ?? "");
     } catch (error) {
       failToast("Chưa mở được phiếu", error);
@@ -552,11 +561,19 @@ function Editor({
                 }}
                 onBusy={setScanning}
               />
-              {direction === "in" && (
+              {showPrice && (
+                // Sửa phiếu đã ghi sổ: máy chủ không nhận công tắc này nên vẫn khóa.
                 <label className="flex items-center gap-2 text-foreground-mid">
-                  <Switch disabled />
+                  <Switch
+                    disabled={locked || edit !== undefined}
+                    checked={updatePrice}
+                    onCheckedChange={(v) => {
+                      touch();
+                      setUpdatePrice(v);
+                    }}
+                  />
                   Cập nhật giá nhập sản phẩm theo giá nhập lần này
-                  <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
+                  {edit !== undefined && <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />}
                 </label>
               )}
               {linesError !== undefined && <FieldError>{linesError}</FieldError>}
