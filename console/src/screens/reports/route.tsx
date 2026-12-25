@@ -1,7 +1,7 @@
 // Mục Báo cáo (tự đăng ký, quy ước src/app/loadScreens.ts). Menu chỉ có "Tổng quan" và một mục "Báo cáo" (trang danh
 // sách /bao-cao); mỗi báo cáo có đường riêng, ẩn khỏi menu, sáng mục "Báo cáo" (plan docs/plan/bao-cao.md).
-import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { Overview } from "./overview/Overview";
 import { MovedTo, ReportIndex } from "./ReportIndex";
 import { RevenueReport } from "./revenue/RevenueReport";
 import { SellersReport } from "./sellers/SellersReport";
@@ -51,9 +51,9 @@ export const screens: readonly ScreenRoute[] = [
     group: "Báo cáo",
     // HV12/HV13: người không có quyền xem doanh số (chỉ có quyền đọc đơn) vẫn vào được, chỉ thấy khối "Việc cần làm ngay".
     permission: "report.sales.read",
-    orPermissions: ["order.read"],
+    orPermissions: ["order.read", "report.inventory.read"],
     order: 10,
-    element: <DangLamLai />,
+    element: <Overview />,
   },
   {
     path: "/bao-cao",

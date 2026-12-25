@@ -84,6 +84,7 @@ Các mảnh đã dời khỏi màn Đơn hàng ngày 23/12 để mọi module d�
 | Hiện tiền, SĐT, ngày giờ | `Money`, `formatMoney`, `displayPhone`, `formatDateTime` |
 | Ảnh sản phẩm | `Thumb` với `thumbSrc` |
 | Quyền của người xem | `usePerms` |
+| Nhãn trạng thái đơn, chi tiết đơn mở tại chỗ | `orderSlots` (màn Đơn đăng ký ở `route.tsx`) |
 | Báo lỗi; người khác vừa sửa | `failToast`, `isConflict` |
 | Gửi lệnh ghi, không ghi hai lần | `useWriteAction` (`console/src/app/idempotency.ts`) |
 | Đang tải, trống, lỗi | `LoadingLines`, `EmptyBlock`, `ErrorBlock` |

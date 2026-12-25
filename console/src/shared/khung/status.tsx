@@ -4,10 +4,11 @@ import type { OrderLabel, ReturnStatus, ShipmentStatus } from "../../api";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "cn";
 
-export type Hue = "gray" | "violet" | "amber" | "fuchsia" | "orange" | "sky" | "teal" | "green" | "red";
+export type Hue = "gray" | "blue" | "violet" | "amber" | "fuchsia" | "orange" | "sky" | "teal" | "green" | "red";
 
 const HUE_CLASS: Record<Hue, string> = {
   gray: "bg-st-gray-bg text-st-gray-fg [&>[data-dot]]:bg-st-gray-dot",
+  blue: "bg-st-blue-bg text-st-blue-fg [&>[data-dot]]:bg-st-blue-dot",
   violet: "bg-st-violet-bg text-st-violet-fg [&>[data-dot]]:bg-st-violet-dot",
   amber: "bg-st-amber-bg text-st-amber-fg [&>[data-dot]]:bg-st-amber-dot",
   fuchsia: "bg-st-fuchsia-bg text-st-fuchsia-fg [&>[data-dot]]:bg-st-fuchsia-dot",
@@ -20,7 +21,7 @@ const HUE_CLASS: Record<Hue, string> = {
 
 export const ORDER_HUE: Readonly<Record<OrderLabel, Hue>> = {
   draft: "gray",
-  new: "violet",
+  new: "blue",
   awaiting_discount_approval: "amber",
   awaiting_customer: "fuchsia",
   out_of_stock: "orange",
