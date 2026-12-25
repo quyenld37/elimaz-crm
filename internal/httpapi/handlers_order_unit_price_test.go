@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // Giá bán gõ tay qua API: tạo với unitPrice → 201, giá gõ; audit có SKU, giá cũ, giá mới. Cùng Idempotency-Key khác giá →
@@ -31,10 +29,7 @@ func TestOrderAPI_UnitPrice(t *testing.T) {
 	}
 	reused := m2Body("confirmed", fullAddr, 0, line(440000))
 	expect(t, "cùng khóa khác giá", e.post("k-price", reused), http.StatusUnprocessableEntity, "idempotency_key_reused")
-	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `DELETE FROM platform.idempotency_keys`)
-		return err //nolint:wrapcheck // test
-	})
+	e.expireKeys()
 	expect(t, "hết hạn, khác giá", e.post("k-price", reused), http.StatusUnprocessableEntity, "idempotency_key_reused")
 
 	rec := e.patchOrder(confirmSale, "k-edit", o["id"], fmt.Sprintf(
