@@ -539,6 +539,7 @@ export type CreateOrderRequest = {
         variantId: string;
         qty: number;
         lineDiscount?: Money;
+        unitPrice?: Money;
     }>;
     shipAddress?: ShipAddress;
     shippingFee: Money;
@@ -3857,12 +3858,13 @@ export type OrderLineInput = {
 
 export type EditOrderLine = {
     /**
-     * Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới
+     * Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới
      */
     itemId?: string;
     variantId: string;
     qty: number;
     lineDiscount?: Money;
+    unitPrice?: Money;
 };
 
 /**

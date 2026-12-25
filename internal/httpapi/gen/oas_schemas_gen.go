@@ -18261,6 +18261,9 @@ type CreateOrderRequestItemsItem struct {
 	VariantId    uuid.UUID `json:"variantId"`
 	Qty          int32     `json:"qty"`
 	LineDiscount OptMoney  `json:"lineDiscount"`
+	// Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn
+	// chốt live gửi → 400.
+	UnitPrice OptMoney `json:"unitPrice"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -18278,6 +18281,11 @@ func (s *CreateOrderRequestItemsItem) GetLineDiscount() OptMoney {
 	return s.LineDiscount
 }
 
+// GetUnitPrice returns the value of UnitPrice.
+func (s *CreateOrderRequestItemsItem) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *CreateOrderRequestItemsItem) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -18291,6 +18299,11 @@ func (s *CreateOrderRequestItemsItem) SetQty(val int32) {
 // SetLineDiscount sets the value of LineDiscount.
 func (s *CreateOrderRequestItemsItem) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *CreateOrderRequestItemsItem) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
 }
 
 // Dấu giới thiệu (affiliate, P2); chỉ chuỗi.
@@ -22299,11 +22312,14 @@ func (s *DispatchReviewReasonStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/EditOrderLine
 type EditOrderLine struct {
-	// Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới.
+	// Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới.
 	ItemId       OptUUID   `json:"itemId"`
 	VariantId    uuid.UUID `json:"variantId"`
 	Qty          int32     `json:"qty"`
 	LineDiscount OptMoney  `json:"lineDiscount"`
+	// Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá
+	// hiện hành. Đơn web, đơn chốt live gửi → 400.
+	UnitPrice OptMoney `json:"unitPrice"`
 }
 
 // GetItemId returns the value of ItemId.
@@ -22326,6 +22342,11 @@ func (s *EditOrderLine) GetLineDiscount() OptMoney {
 	return s.LineDiscount
 }
 
+// GetUnitPrice returns the value of UnitPrice.
+func (s *EditOrderLine) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
 // SetItemId sets the value of ItemId.
 func (s *EditOrderLine) SetItemId(val OptUUID) {
 	s.ItemId = val
@@ -22344,6 +22365,11 @@ func (s *EditOrderLine) SetQty(val int32) {
 // SetLineDiscount sets the value of LineDiscount.
 func (s *EditOrderLine) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *EditOrderLine) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
 }
 
 // Ref: #/components/schemas/EditPostedStockDocumentRequest
