@@ -297,6 +297,8 @@ export const listProducts = <ThrowOnError extends boolean = false>(options?: Opt
 
 /**
  * Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh EAN-13)
+ *
+ * status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2)
  */
 export const createProduct = <ThrowOnError extends boolean = false>(options: Options<CreateProductData, ThrowOnError>): RequestResult<CreateProductResponses, CreateProductErrors, ThrowOnError> => (options.client ?? client).post<CreateProductResponses, CreateProductErrors, ThrowOnError>({
     url: '/api/v1/catalog/products',
@@ -782,7 +784,7 @@ export const postStockDocument = <ThrowOnError extends boolean = false>(options:
 /**
  * Sửa phiếu nhập, xuất đã ghi sổ khi version còn khớp (KHO-5); thiếu hàng ở một mã thì cả phiếu không đổi
  *
- * Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành xuất. Sổ kho ghi thêm phần chênh của từng mã, Giá vốn của các mã được tính lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi null thì bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409 document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2), thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update, phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai); đổi ghi chú inventory.documents.note; đổi số lượng, giá, thêm dòng inventory.move_lines.update; bỏ dòng inventory.move_lines.delete
+ * Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành xuất. Sổ kho ghi thêm phần chênh của từng mã, Giá vốn của các mã được tính lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi null thì bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409 document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2), thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update, phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai, đổi thành phiếu của nhà cung cấp cần thêm khóa như createStockDocument); đổi ghi chú inventory.documents.note; đổi số lượng, giá, thêm dòng inventory.move_lines.update; bỏ dòng inventory.move_lines.delete
  */
 export const editPostedStockDocument = <ThrowOnError extends boolean = false>(options: Options<EditPostedStockDocumentData, ThrowOnError>): RequestResult<EditPostedStockDocumentResponses, EditPostedStockDocumentErrors, ThrowOnError> => (options.client ?? client).put<EditPostedStockDocumentResponses, EditPostedStockDocumentErrors, ThrowOnError>({
     url: '/api/v1/inventory/documents/{id}/posted',

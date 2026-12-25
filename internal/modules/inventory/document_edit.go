@@ -36,10 +36,11 @@ type DocumentEdit struct {
 }
 
 // EditDeny là những việc người sửa không được làm (khóa quyền PQ-2; giá trị rỗng cho làm hết): sửa phiếu của nhà cung cấp,
-// sửa phiếu khác, đổi ghi chú, đổi hay thêm dòng, bỏ dòng. HiddenCost: người sửa không xem được giá, nên khi không được
-// đổi dòng thì gửi giá nào cũng là đổi dòng (nếu so với giá đang lưu thì dò được giá).
+// đổi phiếu khác thành phiếu của nhà cung cấp (NewSupplier: cũng là thêm phiếu nhà cung cấp), sửa phiếu khác, đổi ghi
+// chú, đổi hay thêm dòng, bỏ dòng. HiddenCost: người sửa không xem được giá, nên khi không được đổi dòng thì gửi giá nào
+// cũng là đổi dòng (nếu so với giá đang lưu thì dò được giá).
 type EditDeny struct {
-	Supplier, Other, Note, Lines, RemoveLines, HiddenCost bool
+	Supplier, NewSupplier, Other, Note, Lines, RemoveLines, HiddenCost bool
 }
 
 // checkEdit so phần sửa in (dòng đã qua withKeptCosts) với phiếu đang lưu before; kind, hasSupplier của phiếu không đổi
@@ -47,9 +48,17 @@ type EditDeny struct {
 func (e EditDeny) checkEdit(kind string, hasSupplier bool, before, in DocumentEdit) error {
 	was, will := IsSupplierDocument(kind, before.Party, hasSupplier), IsSupplierDocument(kind, in.Party, hasSupplier)
 	changed, removed := e.lineChanges(before.Lines, in.Lines)
-	if (e.Supplier && (was || will)) || (e.Other && (!was || !will)) || (e.Note && in.Note != before.Note) ||
-		(e.Lines && changed) || (e.RemoveLines && removed) {
-		return ErrEditForbidden
+	for _, c := range []struct{ denied, touched bool }{
+		{e.Supplier, was || will},
+		{e.NewSupplier, !was && will},
+		{e.Other, !was || !will},
+		{e.Note, in.Note != before.Note},
+		{e.Lines, changed},
+		{e.RemoveLines, removed},
+	} {
+		if c.denied && c.touched {
+			return ErrEditForbidden
+		}
 	}
 	return nil
 }

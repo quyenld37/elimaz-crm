@@ -924,8 +924,8 @@ func (UnimplementedHandler) CreateOrder(ctx context.Context, req *CreateOrderReq
 
 // CreateProduct implements createProduct operation.
 //
-// Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh
-// EAN-13).
+// Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
+// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2).
 //
 // POST /api/v1/catalog/products
 func (UnimplementedHandler) CreateProduct(ctx context.Context, req *CreateProductRequest, params CreateProductParams) (r CreateProductRes, _ error) {
@@ -1287,9 +1287,10 @@ func (UnimplementedHandler) DisconnectChannel(ctx context.Context, params Discon
 // variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409
 // document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2),
 // thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update,
-// phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai);
-// đổi ghi chú inventory.documents.note; đổi số lượng, giá, thêm dòng
-// inventory.move_lines.update; bỏ dòng inventory.move_lines.delete.
+// phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai,
+// đổi thành phiếu của nhà cung cấp cần thêm khóa như createStockDocument); đổi ghi
+// chú inventory.documents.note; đổi số lượng, giá, thêm dòng inventory.move_lines.update;
+// bỏ dòng inventory.move_lines.delete.
 //
 // PUT /api/v1/inventory/documents/{id}/posted
 func (UnimplementedHandler) EditPostedStockDocument(ctx context.Context, req *EditPostedStockDocumentRequest, params EditPostedStockDocumentParams) (r EditPostedStockDocumentRes, _ error) {

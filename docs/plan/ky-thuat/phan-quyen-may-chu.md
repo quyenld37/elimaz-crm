@@ -62,7 +62,7 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 | Chi tiết sản phẩm | `catalog.detail` **mới** | `catalog.read` | `getProduct`, `getProductClassification` |
 | Thêm sản phẩm | `catalog.create` **mới** | | `createProduct` |
 | Sửa sản phẩm | `catalog.update` **mới** | `catalog.manage` | `addVariant`, `updateVariant`, `reorderProductVariants`, `reorderProductImages`, `setProductImageColor`, `getOriginalImageURL`, `setProductClassification`, `createTag`; `updateProduct`: kiểm trong handler |
-| Đổi trạng thái sản phẩm | `catalog.status` **mới** | `catalog.manage` | `updateProduct` khi trạng thái khác bản đang lưu: kiểm trong handler |
+| Đổi trạng thái sản phẩm | `catalog.status` **mới** | `catalog.manage` | `updateProduct` khi trạng thái khác bản đang lưu, `createProduct` (khóa kèm `catalog.create`) khi trạng thái khác `draft`: kiểm trong handler |
 | Xóa sản phẩm | `catalog.delete` **mới** | | `deleteProduct`, `restoreProduct`, `listDeletedProducts` |
 | Upload ảnh sản phẩm | `catalog.image.upload` **mới** | `files.upload` | `attachProductImage` |
 | Xóa ảnh sản phẩm | `catalog.image.delete` **mới** | | `deleteProductImage`, `restoreProductImage` |
@@ -76,7 +76,7 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 | Thêm phiếu nhập NCC | `inventory.receipt.create` **mới** | `inventory.read`, `inventory.documents.create`, `inventory.documents.post` | theo loại phiếu: kiểm trong handler |
 | Thêm phiếu trả NCC | `inventory.supplier_return.create` **mới** | như trên | theo loại phiếu: kiểm trong handler |
 | Sửa hóa đơn XNK | `inventory.documents.update` **mới** | `inventory.read`, `inventory.documents.post` | `editPostedStockDocument`, phiếu không phải của nhà cung cấp: kiểm trong handler |
-| Sửa nhập/xuất kho | `inventory.supplier_documents.update` **mới** | như trên | `editPostedStockDocument`, phiếu nhập, phiếu trả nhà cung cấp: kiểm trong handler; đổi đối tác giữa hai loại cần cả hai khóa sửa |
+| Sửa nhập/xuất kho | `inventory.supplier_documents.update` **mới** | như trên | `editPostedStockDocument`, phiếu nhập, phiếu trả nhà cung cấp: kiểm trong handler; đổi đối tác giữa hai loại cần cả hai khóa sửa, đổi thành phiếu NCC cần thêm khóa thêm phiếu của loại đó |
 | Sửa ghi chú hóa đơn / phiếu XNK | `inventory.documents.note` **mới** | như trên | `editPostedStockDocument` khi ghi chú đổi: kiểm trong handler, cùng khóa sửa phiếu |
 | Xóa phiếu XNK | `inventory.documents.delete` **mới** | `inventory.read` | `deletePostedStockDocument` |
 | Danh sách sản phẩm XNK | `inventory.move_lines.read` **mới** | `inventory.read` | `listStockMoveLines` |
@@ -116,11 +116,12 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 
 - Cặp nguồn (migration `0832`): `catalog.read`→`catalog.detail`; `catalog.manage`→chín khóa `catalog.*` còn lại; `inventory.read`→năm khóa xem kho; `inventory.documents.create`→hai khóa phiếu NCC; `inventory.documents.post`→hai khóa phiếu NCC và sáu khóa sửa, xóa phiếu đã ghi sổ (người chỉ ghi sổ vẫn phải ghi sổ được phiếu NCC); `order.settings.manage`→`order.source.manage`. `fulfillment.settings.manage`→`shop.settings.manage` đã có ở `0817`. `listDeletedProducts` đổi từ `catalog.read` sang `catalog.delete`: vai trò chỉ có `catalog.read` mất việc này, không tự cấp.
 - `updateProduct`: đổi trạng thái → cần `catalog.status`; đổi trường khác → cần `catalog.update`; đổi cả hai → cần cả hai. Module `catalog` so với mẫu đang lưu dưới khóa dòng; gửi lại giá trị cũ không tính là đổi.
+- `createProduct`: trạng thái bỏ trống hay `draft` chỉ cần `catalog.create`; khác → cần thêm `catalog.status`, thiếu → 403, không tạo gì.
 - `createStockDocument`, `replaceStockDocumentLines`, `cancelStockDocument`, `postStockDocument`: đọc loại phiếu rồi kiểm khóa của loại đó, đúng kho của phiếu. Phiếu NCC: phiếu nhập, xuất có đối tác `supplier` hay có `supplierId` (phiếu cũ).
 - `editPostedStockDocument`: module `inventory` so phần sửa với phiếu vừa khóa. Người không xem được giá mà thiếu `inventory.move_lines.update` thì gửi giá nào cũng là đổi (không dò được giá). Thay dòng của phiếu nháp là một phần của "Thêm phiếu", không cần khóa sửa dòng.
 - Màn nào đang gọi `getProduct` hay `listBalances` cho người không có hai khóa này thì đổi sang API danh sách hoặc ẩn khối; ghi danh sách chỗ gọi vào mô tả pull request cho làn A.
 
-- [ ] **Bước 1: test thất bại.** Thêm dòng vào `TestSplitKeys_RouteTable`. `TestUpdateProduct_StatusOnly` (chỉ `catalog.status`: đổi trạng thái 200, đổi tên 403). `TestStockDocument_KeyByKind` (chỉ có `inventory.receipt.create`: lập phiếu nhập 200, phiếu trả NCC 403, ghi sổ phiếu trả NCC 403). `TestStockDocument_KeyAtOtherWarehouse` → 403. Thêm: `TestSplitKeys_StockMigrationKeepsAccess`, `TestEditPosted_KeyByChange`, `TestStockReads_KeyAtOtherWarehouse`; test thuần `TestEditDeny_CheckEdit`, `TestProductPatch_Forbidden`.
+- [ ] **Bước 1: test thất bại.** Thêm dòng vào `TestSplitKeys_RouteTable`. `TestUpdateProduct_StatusOnly` (chỉ `catalog.status`: đổi trạng thái 200, đổi tên 403). `TestStockDocument_KeyByKind` (chỉ có `inventory.receipt.create`: lập phiếu nhập 200, phiếu trả NCC 403, ghi sổ phiếu trả NCC 403). `TestStockDocument_KeyAtOtherWarehouse` → 403. Thêm: `TestSplitKeys_StockMigrationKeepsAccess`, `TestEditPosted_KeyByChange`, `TestStockReads_KeyAtOtherWarehouse`, `TestCreateProduct_StatusNeedsKey`, `TestEditPosted_ToSupplierNeedsCreateKey`; test thuần `TestEditDeny_CheckEdit`, `TestProductPatch_Forbidden`, `TestCreateProductAllowed`.
 - [ ] **Bước 2:** như PQ-1.
 
 ## PR PQ-3. Mỗi người một nhóm, 14 nhóm mẫu

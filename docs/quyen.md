@@ -218,9 +218,9 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `print.templates.read` | none | Cài đặt CD-3 | owner, manager | Xem lịch sử mẫu in, so bản cũ với bản mới (đọc mẫu đang dùng chỉ cần đăng nhập). Migration 0823 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
 | `print.templates.manage` | toàn shop | Cài đặt CD-3 | owner, manager | Sửa mẫu in, số bản in, quay về mẫu gốc. Migration 0823 cấp như trên |
 | `catalog.detail` | none | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem chi tiết sản phẩm, phân loại của sản phẩm |
-| `catalog.create` | none | Phân quyền PQ-2 | owner, manager | Thêm sản phẩm |
+| `catalog.create` | none | Phân quyền PQ-2 | owner, manager | Thêm sản phẩm (`createProduct`) ở trạng thái Mới; tạo ở trạng thái khác cần thêm `catalog.status`, thiếu → 403, không tạo gì |
 | `catalog.update` | none | Phân quyền PQ-2 | owner, manager | Sửa sản phẩm: tên, mô tả, bài viết, số đo (`updateProduct`, cùng `catalog.manage`, kiểm trong handler); mẫu mã, thứ tự, màu của ảnh, ảnh gốc, phân loại, nhãn |
-| `catalog.status` | none | Phân quyền PQ-2 | owner, manager | Đổi trạng thái sản phẩm (`updateProduct`, cùng `catalog.manage`, kiểm trong handler): chỉ tính khi trạng thái khác bản đang lưu |
+| `catalog.status` | none | Phân quyền PQ-2 | owner, manager | Đổi trạng thái sản phẩm (`updateProduct`, cùng `catalog.manage`, kiểm trong handler): chỉ tính khi trạng thái khác bản đang lưu. Tạo sản phẩm ở trạng thái khác Mới (`createProduct`, cùng `catalog.create`) |
 | `catalog.delete` | none | Phân quyền PQ-2 | owner, manager | Xóa, khôi phục sản phẩm; xem danh sách sản phẩm đã xóa |
 | `catalog.image.upload` | none | Phân quyền PQ-2 | owner, manager | Gắn ảnh vào sản phẩm (tải tệp lên cần `files.upload`) |
 | `catalog.image.delete` | none | Phân quyền PQ-2 | owner, manager | Xóa, khôi phục ảnh sản phẩm |
@@ -235,7 +235,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `inventory.receipt.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Phiếu nhập của nhà cung cấp: tạo, ghi dòng, hủy nháp (cùng `inventory.documents.create`), ghi sổ (cùng `inventory.documents.post`); kiểm trong handler theo phiếu đang lưu |
 | `inventory.supplier_return.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Phiếu trả hàng nhà cung cấp (phiếu xuất có đối tác nhà cung cấp): như trên |
 | `inventory.documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu nhập, xuất đã ghi sổ không phải của nhà cung cấp (cùng `inventory.documents.post`; kiểm trong transaction theo phiếu đang lưu) |
-| `inventory.supplier_documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu nhập, phiếu trả nhà cung cấp đã ghi sổ (như trên); đổi đối tác giữa nhà cung cấp và khác cần cả hai khóa sửa |
+| `inventory.supplier_documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu nhập, phiếu trả nhà cung cấp đã ghi sổ (như trên); đổi đối tác giữa nhà cung cấp và khác cần cả hai khóa sửa; đổi thành phiếu nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` |
 | `inventory.documents.note` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Đổi ghi chú của phiếu đã ghi sổ (cùng khóa sửa phiếu) |
 | `inventory.documents.delete` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Xóa phiếu nhập, xuất đã ghi sổ |
 | `inventory.move_lines.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu đã ghi sổ mà đổi số lượng, giá hay thêm dòng (cùng khóa sửa phiếu) |

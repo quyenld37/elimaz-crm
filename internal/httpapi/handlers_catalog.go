@@ -22,10 +22,18 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
-// CreateProduct (POST /api/v1/catalog/products, catalog.create) tạo mẫu của người bán mặc định → 201.
+// CreateProduct (POST /api/v1/catalog/products, catalog.create) tạo mẫu của người bán mặc định → 201. Trạng thái khác
+// draft cần thêm catalog.status (createProductAllowed, PQ-2).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductRequest, _ gen.CreateProductParams) (gen.CreateProductRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	if err := createProductAllowed(u, catalog.ProductStatus(req.Status.Value)); err != nil {
+		return nil, err
+	}
 	if slices.ContainsFunc(req.Variants, func(v gen.VariantInput) bool { return v.CostPrice.Set }) {
 		if err := requireCostRead(ctx); err != nil {
 			return nil, err
@@ -61,6 +69,15 @@ func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductReque
 		return nil, err
 	}
 	return out.(*gen.Product), nil //nolint:forcetypeassert // fn trên trả *gen.Product
+}
+
+// createProductAllowed kiểm phần quyền của lần tạo mẫu mà route không kiểm: trạng thái khác draft cần catalog.status (mẫu
+// đang bán hiện ngay trên website). Thiếu → errForbiddenTarget (403).
+func createProductAllowed(u identity.AuthUser, status catalog.ProductStatus) error {
+	if status != "" && status != catalog.StatusDraft && !identity.Can(u, permCatalogStatus, nil) {
+		return fmt.Errorf("tạo mẫu khác trạng thái Mới: %w", errForbiddenTarget)
+	}
+	return nil
 }
 
 // GetProduct (GET /api/v1/catalog/products/{id}, catalog.detail): mẫu của người bán mặc định, kèm articleHtml (bài viết
@@ -336,7 +353,7 @@ func articleBlockOut(b catalog.ArticleBlock) gen.ArticleBlock {
 // permCostRead là quyền xem giá nhập, giá vốn; gửi giá nhập cũng cần quyền này (SP-2, docs/quyen.md).
 const permCostRead = identity.Permission("catalog.cost.read")
 
-// Khóa của updateProduct (PQ-2), kiểm trong handler.
+// Khóa của updateProduct, createProduct (PQ-2), kiểm trong handler.
 const (
 	permCatalogUpdate = identity.Permission("catalog.update")
 	permCatalogStatus = identity.Permission("catalog.status")

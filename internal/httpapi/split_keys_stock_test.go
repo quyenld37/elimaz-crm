@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
@@ -136,6 +138,59 @@ func TestSplitKeys_StockMigrationKeepsAccess(t *testing.T) {
 	wantSplitKeys(t, e.staff, e.tenant, users, pairs)
 	wantSplitKeys(t, e.staff, other, otherUsers, otherPairs)
 	mustOK(t, "ghi sổ sau migration", e.post(id, ver, oldPoster, "m1"), http.StatusOK)
+}
+
+// Không cần database: tạo mẫu ở trạng thái khác draft cần catalog.status.
+func TestCreateProductAllowed(t *testing.T) {
+	t.Parallel()
+	for _, status := range []catalog.ProductStatus{"", catalog.StatusDraft, catalog.StatusActive, catalog.StatusOutOfStock, catalog.StatusDiscontinued} {
+		for _, perms := range [][]identity.Permission{{"catalog.create"}, {"catalog.create", "catalog.status"}} {
+			u := identity.AuthUser{}
+			for _, p := range perms {
+				u.Grants = append(u.Grants, identity.Grant{Permission: p, Scope: identity.Scope{Type: identity.ScopeAll}})
+			}
+			err := createProductAllowed(u, status)
+			want := len(perms) == 1 && status != "" && status != catalog.StatusDraft
+			if (err != nil) != want || (err != nil && !errors.Is(err, errForbiddenTarget)) {
+				t.Errorf("%v tạo mẫu trạng thái %q: lỗi %v, mong bị chặn: %v", perms, status, err, want)
+			}
+		}
+	}
+}
+
+// Người chỉ có catalog.create tạo được mẫu Mới (draft hay bỏ trống trạng thái); trạng thái khác → 403, không mẫu nào được
+// tạo; thêm catalog.status thì tạo được mẫu đang bán.
+func TestCreateProduct_StatusNeedsKey(t *testing.T) {
+	t.Parallel()
+	e := newCatalogAPIEnv(t)
+	const creator, full = "chi-them@elimaz.test", "them-va-trang-thai@elimaz.test"
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, creator, "active"), []string{"catalog.create"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, full, "active"), []string{"catalog.create", "catalog.status"}, "all", "")
+	products := 0
+	for i, c := range []struct {
+		who, fields, status string // status rỗng: bị chặn
+	}{
+		{creator, `,"status":"draft"`, "draft"},
+		{creator, ``, "draft"},
+		{creator, `,"status":"active"`, ""},
+		{creator, `,"status":"out_of_stock"`, ""},
+		{creator, `,"status":"discontinued"`, ""},
+		{full, `,"status":"active"`, "active"},
+	} {
+		rec := e.do(http.MethodPost, "/api/v1/catalog/products", c.who, fmt.Sprintf("cs-%d", i),
+			fmt.Sprintf(`{"code":"TT%d","name":"Áo","variants":[]%s}`, i, c.fields))
+		if c.status == "" {
+			expect(t, c.who+c.fields, rec, http.StatusForbidden, "forbidden")
+		} else {
+			products++
+			if got := mustOK(t, c.who+c.fields, rec, http.StatusCreated); got["status"] != c.status {
+				t.Errorf("%s%s: trạng thái %v, mong %s", c.who, c.fields, got["status"], c.status)
+			}
+		}
+		if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM catalog.products`); n != products {
+			t.Fatalf("%s%s: có %d mẫu, mong %d", c.who, c.fields, n, products)
+		}
+	}
 }
 
 // Người chỉ có catalog.status đổi được trạng thái (kể cả khi thân gửi lại tên đang lưu), đổi tên → 403; người chỉ có
@@ -302,6 +357,28 @@ func TestEditPosted_KeyByChange(t *testing.T) {
 	}
 	mustOK(t, "thiếu khóa ghi chú, đổi số lượng", edit(lacking("inventory.documents.note"), ver, "supplier", "cũ", line(a, 11)+","+line(b, 10)), http.StatusOK)
 	mustOK(t, "thiếu khóa dòng, đổi ghi chú", edit(lacking("inventory.move_lines.update"), ver+1, "supplier", "mới", line(a, 11)+","+line(b, 10)), http.StatusOK)
+}
+
+// Đổi phiếu nhập, xuất khác thành phiếu của nhà cung cấp cũng là thêm phiếu nhà cung cấp: người có mọi khóa trừ khóa thêm
+// của loại đó → 403, phiếu không đổi; thiếu khóa thêm của loại kia thì đổi được.
+func TestEditPosted_ToSupplierNeedsCreateKey(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	v := e.variant(e.w1, 10)
+	lines := fmt.Sprintf(`[{"variantId":%q,"quantity":2}]`, v)
+	const noReceipt, noReturn = "thieu-nhap@elimaz.test", "thieu-tra@elimaz.test"
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, noReceipt, "active"), allBut("inventory.receipt.create"), "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, noReturn, "active"), allBut("inventory.supplier_return.create"), "all", "")
+	for _, c := range []struct{ kind, lacks, has string }{{"import", noReceipt, noReturn}, {"export", noReturn, noReceipt}} {
+		id, ver := e.posted(c.kind, e.w1, lines)
+		expect(t, c.kind+" thiếu khóa thêm", e.editPosted(id, ver, c.lacks, "", lines), http.StatusForbidden, "forbidden")
+		if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM inventory.stock_documents
+			WHERE id = $1 AND version = $2 AND party = 'other'`, id, ver); n != 1 {
+			t.Errorf("%s: phiếu đổi sau khi bị từ chối", c.kind)
+		}
+		mustOK(t, c.kind+" có khóa thêm", e.editPosted(id, ver, c.has, "", lines), http.StatusOK)
+		mustOK(t, c.kind+" đã là phiếu nhà cung cấp", e.editPosted(id, ver+1, c.lacks, "mới", lines), http.StatusOK)
+	}
 }
 
 // Khóa xem kho tách theo dòng kiểm đúng kho: có ở w1 thì w2 → 403 dù inventory.read có ở mọi kho; danh sách không lọc kho

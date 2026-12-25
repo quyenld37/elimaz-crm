@@ -8835,8 +8835,8 @@ func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w ht
 
 // handleCreateProductRequest handles createProduct operation.
 //
-// Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh
-// EAN-13).
+// Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
+// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2).
 //
 // POST /api/v1/catalog/products
 func (s *Server) handleCreateProductRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -12385,9 +12385,10 @@ func (s *Server) handleDisconnectChannelRequest(args [1]string, argsEscaped bool
 // variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409
 // document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2),
 // thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update,
-// phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai);
-// đổi ghi chú inventory.documents.note; đổi số lượng, giá, thêm dòng
-// inventory.move_lines.update; bỏ dòng inventory.move_lines.delete.
+// phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai,
+// đổi thành phiếu của nhà cung cấp cần thêm khóa như createStockDocument); đổi ghi
+// chú inventory.documents.note; đổi số lượng, giá, thêm dòng inventory.move_lines.update;
+// bỏ dòng inventory.move_lines.delete.
 //
 // PUT /api/v1/inventory/documents/{id}/posted
 func (s *Server) handleEditPostedStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

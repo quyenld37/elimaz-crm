@@ -172,11 +172,16 @@ func supplierDocPerms(kind, party string, hasSupplier bool, base identity.Permis
 	}
 }
 
-// editDenied là phần của phiếu đã ghi sổ ở kho warehouseID mà u không được sửa (PQ-2); module so với phiếu đang lưu.
-func editDenied(u identity.AuthUser, warehouseID uuid.UUID) inventory.EditDeny {
-	lacks := func(p identity.Permission) bool { return canAt(u, warehouseID, p) != nil }
+// editDenied là phần của phiếu đã ghi sổ cur mà u không được sửa (PQ-2), theo kho và loại (không đổi được) đang lưu; module
+// so với phiếu dưới khóa.
+func editDenied(u identity.AuthUser, cur inventory.Document) inventory.EditDeny {
+	lacks := func(p identity.Permission) bool { return canAt(u, cur.WarehouseID, p) != nil }
+	create := permSupplierReturn
+	if cur.Kind == inventory.KindImport {
+		create = permReceiptCreate
+	}
 	return inventory.EditDeny{
-		Supplier: lacks(permSupplierDocUpdate), Other: lacks(permDocUpdate), Note: lacks(permDocNote),
+		Supplier: lacks(permSupplierDocUpdate), NewSupplier: lacks(create), Other: lacks(permDocUpdate), Note: lacks(permDocNote),
 		Lines: lacks(permMoveLinesUpdate), RemoveLines: lacks(permMoveLinesDelete), HiddenCost: !costAccess(u).Allowed,
 	}
 }
@@ -337,7 +342,7 @@ func (h *handler) EditPostedStockDocument(ctx context.Context, req *gen.EditPost
 		in.Lines = append(in.Lines, line)
 	}
 	out, err := h.postedWrite(ctx, http.StatusOK, params.ID, permDocPost, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error) {
-		in.Deny = editDenied(u, cur.WarehouseID)
+		in.Deny = editDenied(u, cur)
 		d, err := w.EditPosted(ctx, tx, params.ID, req.Version, in, staffActor(u))
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
