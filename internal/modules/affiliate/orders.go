@@ -276,9 +276,9 @@ func readOrder(ctx context.Context, q *store.Queries, o store.GetOrderRow) (orde
 	case "cancelled":
 		w.closeAll = calc.CancelOrder
 	case "returned":
-		if !delivered {
-			w.closeAll = calc.CancelReturned // hãng hoàn trước khi giao
-		}
+		// Chỉ phiếu hoàn của hãng đưa đơn tới đây (khách trả hết thì đơn vẫn delivered). Lịch sử có thể còn lần "đã giao" hãng
+		// đã đảo: vẫn là khách không nhận hàng.
+		w.closeAll = calc.CancelReturned
 	case "delivered":
 	default:
 		delivered = false // confirmed sau khi hãng đảo "đã giao"
@@ -446,49 +446,29 @@ func saveState(ctx context.Context, tx pgx.Tx, c Commission, before, after calc.
 	return nil
 }
 
-// ApproveDue duyệt mọi hoa hồng chờ duyệt đã qua hạn của tenant lúc now: ghi nhận không bị giữ, không phiếu trả mở, tiền
-// COD đã về (nếu bật). Trả số đã duyệt và bỏ qua. Chương trình đóng vẫn duyệt (khoản đã hứa).
-func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now time.Time) (map[string]int, error) { //nolint:gocognit // một luật nghiệp vụ đọc liền từ trên xuống; tách hàm chỉ thêm tham số
-	q := store.New(tx)
+// approvePage là số hoa hồng đến hạn đọc mỗi lần, cũng là mức dừng của một CTV trong một lượt duyệt.
+const approvePage = 500
+
+// ApproveDue duyệt mọi hoa hồng chờ duyệt đã qua hạn của tenant lúc now: ghi nhận không bị giữ, đơn đang Thành công, không
+// phiếu trả mở, tiền COD đã về (nếu bật). Đơn chưa đạt thì bỏ qua, không đổi gì, lượt sau xét lại. Trả số đã duyệt và bỏ
+// qua. Chương trình đóng vẫn duyệt (khoản đã hứa).
+func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now time.Time) (map[string]int, error) {
 	s, _, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := q.DueAffiliates(ctx, now)
+	ids, err := store.New(tx).DueAffiliates(ctx, now)
 	if err != nil {
 		return nil, fmt.Errorf("tìm CTV có hoa hồng đến hạn: %w", err)
 	}
 	out := map[string]int{"approved": 0, "skipped": 0}
 	for _, id := range ids {
-		if _, err := q.LockAffiliates(ctx, []uuid.UUID{id}); err != nil {
-			return nil, fmt.Errorf("khóa CTV: %w", err)
-		}
-		cs, err := q.LockDueCommissions(ctx, store.LockDueCommissionsParams{AffiliateID: id, Now: now})
+		approved, skipped, err := approveAffiliate(ctx, tx, s, id, Actor{TenantID: tenant}, now)
 		if err != nil {
-			return nil, fmt.Errorf("khóa hoa hồng đến hạn: %w", err)
+			return nil, err
 		}
-		okByOrder := map[uuid.UUID]bool{}
-		for _, c := range cs {
-			ok, seen := okByOrder[c.OrderID]
-			if !seen {
-				r, err := q.OrderApprovable(ctx, c.OrderID)
-				if err != nil {
-					return nil, fmt.Errorf("kiểm điều kiện duyệt: %w", err)
-				}
-				ok = r.ReviewOk && !r.ReturnOpen && (!s.RequireCODSettled || r.CodSettled)
-				okByOrder[c.OrderID] = ok
-			}
-			if !ok {
-				out["skipped"]++
-				continue
-			}
-			before := stateOf(c)
-			after, ps := before.Approve(now)
-			if err := saveState(ctx, tx, c, before, after, ps, Actor{TenantID: tenant}, now); err != nil {
-				return nil, err
-			}
-			out["approved"]++
-		}
+		out["approved"] += approved
+		out["skipped"] += skipped
 	}
 	if out["approved"] > 0 {
 		return out, w.signal(ctx, tx, tenant)
@@ -496,14 +476,72 @@ func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now
 	return out, nil
 }
 
+// approveAffiliate duyệt hoa hồng đến hạn của CTV id, đi hết các trang: cả trang chưa đạt cũng không chặn khoản đứng sau.
+// Dừng khi đã duyệt đủ approvePage, phần còn lại để lượt sau.
+func approveAffiliate(ctx context.Context, tx pgx.Tx, s Settings, id uuid.UUID, a Actor, now time.Time,
+) (approved, skipped int, err error) {
+	q := store.New(tx)
+	if _, err := q.LockAffiliates(ctx, []uuid.UUID{id}); err != nil {
+		return 0, 0, fmt.Errorf("khóa CTV: %w", err)
+	}
+	okByOrder := map[uuid.UUID]bool{}
+	page := store.LockDueCommissionsParams{AffiliateID: id, Now: now, Lim: approvePage}
+	for {
+		cs, err := q.LockDueCommissions(ctx, page)
+		if err != nil {
+			return 0, 0, fmt.Errorf("khóa hoa hồng đến hạn: %w", err)
+		}
+		for _, c := range cs {
+			ok, err := approveCommission(ctx, tx, s, c, okByOrder, a, now)
+			if err != nil {
+				return 0, 0, err
+			}
+			if ok {
+				approved++
+			} else {
+				skipped++
+			}
+			page.After = c.ID
+		}
+		if len(cs) < approvePage || approved >= approvePage {
+			return approved, skipped, nil
+		}
+	}
+}
+
+// approveCommission duyệt hoa hồng c đã khóa nếu đơn của nó đạt điều kiện; okByOrder nhớ kết quả của đơn đã xét.
+func approveCommission(ctx context.Context, tx pgx.Tx, s Settings, c Commission, okByOrder map[uuid.UUID]bool, a Actor,
+	now time.Time,
+) (bool, error) {
+	ok, seen := okByOrder[c.OrderID]
+	if !seen {
+		r, err := store.New(tx).OrderApprovable(ctx, c.OrderID)
+		if err != nil {
+			return false, fmt.Errorf("kiểm điều kiện duyệt: %w", err)
+		}
+		ok = r.ReviewOk && r.Delivered && !r.ReturnOpen && (!s.RequireCODSettled || r.CodSettled)
+		okByOrder[c.OrderID] = ok
+	}
+	if !ok {
+		return false, nil
+	}
+	before := stateOf(c)
+	after, ps := before.Approve(now)
+	return true, saveState(ctx, tx, c, before, after, ps, a, now)
+}
+
 // ReviewAttribution xử lý ghi nhận đang tạm giữ: release → tính; reject → không tính (hoa hồng đã vào sổ bị đảo, đã chi
-// thì thu hồi).
+// thì thu hồi). Lý do giữ nguyên văn ở review_note, chỉ cho nhân viên xem.
 func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, release bool, reason string, a Actor,
 	now time.Time,
 ) (Attribution, error) {
-	reason = strings.TrimSpace(reason)
-	if !release && utf8.RuneCountInString(reason) < 3 {
-		return Attribution{}, invalid("reason")
+	atLeast := 3
+	if release {
+		atLeast = 0
+	}
+	note, err := reviewNote(reason, atLeast)
+	if err != nil {
+		return Attribution{}, err
 	}
 	q := store.New(tx)
 	att, err := q.GetAttribution(ctx, id)
@@ -524,7 +562,7 @@ func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		}
 		status, rr = ReviewOK, ""
 	}
-	return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, status, rr, a, now)
+	return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, status, rr, note, a, now)
 }
 
 // SetOrderAttribution gắn hay đổi CTV của đơn orderID (nhân viên). Đơn đã giao, hủy hay hoàn thì ghi nhận đã khóa: cần
@@ -532,8 +570,9 @@ func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, affiliateID *uuid.UUID, version int64,
 	reason string, override bool, a Actor, now time.Time,
 ) (Attribution, error) {
-	if utf8.RuneCountInString(strings.TrimSpace(reason)) < 10 {
-		return Attribution{}, invalid("reason")
+	note, err := reviewNote(reason, 10)
+	if err != nil {
+		return Attribution{}, err
 	}
 	q := store.New(tx)
 	if err := q.LockOrder(ctx, orderID); err != nil {
@@ -568,10 +607,11 @@ func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid
 		if err != nil {
 			return Attribution{}, err
 		}
-		ev, _ := json.Marshal(map[string]string{"reason": reason, "by": a.StaffID.String()})
+		ev, _ := json.Marshal(map[string]string{"reason": note, "by": a.StaffID.String()})
 		att, _, err = w.insertAttribution(ctx, tx, store.InsertAttributionParams{
 			SellerID: o.SellerID, OrderID: o.ID, AffiliateID: *affiliateID, SourceType: SourceStaff, Evidence: ev, Model: s.Model,
 			WindowDays: int32(s.WindowDays), ReviewStatus: ReviewOK, AttributedAt: o.CreatedAt, RuleAt: o.CreatedAt, Now: now, //nolint:gosec // G115: ≤ 30
+			ReviewNote: note, ReviewedBy: staffID(a), ReviewedAt: &now,
 		})
 		if err != nil {
 			return Attribution{}, err
@@ -581,20 +621,20 @@ func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid
 		return Attribution{}, fmt.Errorf("đọc ghi nhận: %w", err)
 	}
 	if affiliateID == nil {
-		return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, ReviewRejected, "manual", a, now)
+		return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, ReviewRejected, "manual", note, a, now)
 	}
-	return w.changeAttribution(ctx, tx, att, version, *affiliateID, SourceStaff, ReviewOK, "", a, now)
+	return w.changeAttribution(ctx, tx, att, version, *affiliateID, SourceStaff, ReviewOK, "", note, a, now)
 }
 
 func (w Writer) changeAttribution(ctx context.Context, tx pgx.Tx, att Attribution, version int64, affiliateID uuid.UUID,
-	source, review, reason string, a Actor, now time.Time,
+	source, review, reason, note string, a Actor, now time.Time,
 ) (Attribution, error) {
 	q := store.New(tx)
 	if err := q.LockOrder(ctx, att.OrderID); err != nil {
 		return Attribution{}, fmt.Errorf("khóa đơn: %w", err)
 	}
 	out, err := q.UpdateAttribution(ctx, store.UpdateAttributionParams{
-		AffiliateID: affiliateID, SourceType: source, ReviewStatus: review, ReviewReason: reason, ReviewedBy: staffID(a),
+		AffiliateID: affiliateID, SourceType: source, ReviewStatus: review, ReviewReason: reason, ReviewNote: note, ReviewedBy: staffID(a),
 		ReviewedAt: &now, Now: now, ID: att.ID, Version: version,
 	})
 	if err := found(err, ErrVersionConflict, "sửa ghi nhận"); err != nil {
@@ -605,6 +645,18 @@ func (w Writer) changeAttribution(ctx context.Context, tx pgx.Tx, att Attributio
 		return Attribution{}, found(err, ErrNotFound, "đọc đơn")
 	}
 	return out, w.syncOrder(ctx, tx, a.TenantID, o, out, now)
+}
+
+// reviewNoteMax là độ dài tối đa (ký tự) của lý do nhân viên nhập, khớp openapi.yaml và CHECK của cột review_note.
+const reviewNoteMax = 500
+
+// reviewNote bỏ khoảng trắng hai đầu của lý do nhân viên nhập; ngắn hơn atLeast hay dài quá reviewNoteMax → lỗi ô reason.
+func reviewNote(reason string, atLeast int) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if n := utf8.RuneCountInString(reason); n < atLeast || n > reviewNoteMax {
+		return "", invalid("reason")
+	}
+	return reason, nil
 }
 
 // AttributionByID đọc một ghi nhận.

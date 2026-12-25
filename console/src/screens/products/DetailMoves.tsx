@@ -1,20 +1,20 @@
 // Tab XNK: từng lần nhập, xuất của sản phẩm trong 12 tháng gần nhất, cột như tab Sản phẩm xuất nhập kho. Chỉ dựng khi có
-// quyền xem kho. Màn phiếu chưa có nên mã phiếu, mã đơn chưa bấm được.
+// quyền xem kho. Bấm ID mở phiếu ở màn Kho; phiếu do đơn sinh ra có link mở đơn.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import {
   DAY_MS,
   EmptyBlock,
   ErrorBlock,
   LoadingLines,
   LockedItems,
-  Money,
   Pager,
   SIZES,
-  formatCount,
   formatDateTime,
   pageNav,
   useCursors,
+  usePerms,
   useTableFit,
 } from "../../shared/khung";
 import { listStockMoveLines, type Product } from "../../api";
@@ -23,34 +23,26 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { MOVE_SOURCE_TEXT, signedQuantity, variantLabel, type MoveLine } from "../../shared/moveLine";
+import { MOVE_SOURCE_TEXT, variantLabel, type MoveLine } from "../../shared/moveLine";
+import { Direction, LinePrice, LineQuantity, MoveLineCard, OrderLink, lineIdClass } from "../../shared/moveLineParts";
 import { VariantSelect } from "./VariantSelect";
 
 const LATER = ["Lô", "Đơn vị tính", "Giá vốn", "Chiết khấu", "Số hóa đơn VAT"];
 
-function Quantity({ line }: { line: MoveLine }) {
-  const n = signedQuantity(line);
-  return (
-    <span className={cn("font-semibold tabular-nums", n < 0 ? "text-destructive" : "text-st-green-fg")}>
-      {n > 0 ? "+" : "−"}
-      {formatCount(Math.abs(n))}
-    </span>
-  );
-}
+/** Màn Kho, tab Sản phẩm xuất nhập kho lọc sẵn đúng sản phẩm này, phiếu mở trên đó. */
+const docHref = (productId: string, variantId: string, moveKey: string) =>
+  `/kho/phieu?${new URLSearchParams({
+    tab: "san-pham",
+    product: productId,
+    ...(variantId === "" ? {} : { variant: variantId }),
+    xem: moveKey,
+  }).toString()}`;
 
-const Price = ({ value }: { value: number | undefined }) => (value === undefined ? "—" : <Money value={value} />);
-
-const kindText = (l: MoveLine) => `${l.direction === "in" ? "Nhập" : "Xuất"} · ${MOVE_SOURCE_TEXT[l.source]}`;
-
-function Code({ line }: { line: MoveLine }) {
-  return (
-    <>
-      <div className="font-semibold tabular-nums">{line.code}</div>
-      {line.orderCode !== undefined && <div className="text-xs tabular-nums">Đơn {line.orderCode}</div>}
-      <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(line.at)}</div>
-    </>
-  );
-}
+const DocLink = ({ line, href }: { line: MoveLine; href: string }) => (
+  <Link to={href} className={lineIdClass}>
+    {line.code}
+  </Link>
+);
 
 export function DetailMoves({
   product,
@@ -63,6 +55,7 @@ export function DetailMoves({
 }) {
   // Mười cột cần màn rộng; hẹp hơn thì mỗi lần nhập, xuất là một thẻ.
   const { tight: cards } = useTableFit();
+  const canOrder = usePerms().can("order.read");
   const known = product.variants.some((v) => v.id === variantId) ? variantId : "";
   const [size, setSize] = useState("50");
   const { cursors, cursor, page, goTo } = useCursors([known, size]);
@@ -104,28 +97,12 @@ export function DetailMoves({
           {cards ? (
             <ul className="divide-y">
               {rows.map((l) => (
-                <li key={l.id} className="flex items-start justify-between gap-3 p-3">
-                  <div className="min-w-0">
-                    <Code line={l} />
-                    <div className="text-xs">
-                      {kindText(l)} · {l.warehouseName}
-                    </div>
-                    <div className="text-xs break-words text-foreground-mid">
-                      {variantLabel(l)} · {l.sku}
-                    </div>
-                    {[l.createdByName, l.customerName, l.note].some((x) => x !== undefined && x !== "") && (
-                      <div className="text-xs break-words text-foreground-mid">
-                        {[l.createdByName, l.customerName, l.note].filter(Boolean).join(" · ")}
-                      </div>
-                    )}
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <Quantity line={l} />
-                    <div>
-                      <Price value={l.total} />
-                    </div>
-                  </div>
-                </li>
+                <MoveLineCard
+                  key={l.id}
+                  line={l}
+                  canOrder={canOrder}
+                  id={<DocLink line={l} href={docHref(product.id, known, l.moveKey)} />}
+                />
               ))}
             </ul>
           ) : (
@@ -148,11 +125,16 @@ export function DetailMoves({
                 {rows.map((l) => (
                   <TableRow key={l.id}>
                     <TableCell className="pl-4">
-                      <Code line={l} />
+                      <DocLink line={l} href={docHref(product.id, known, l.moveKey)} />
+                      <OrderLink row={l} canOrder={canOrder} />
+                      <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(l.at)}</div>
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       {l.warehouseName}
-                      <div className="text-xs text-foreground-mid">{kindText(l)}</div>
+                      <div className="text-xs">
+                        <Direction row={l} />
+                      </div>
+                      <div className="text-xs text-foreground-mid">{MOVE_SOURCE_TEXT[l.source]}</div>
                     </TableCell>
                     <TableCell className="text-xs tabular-nums">{l.sku}</TableCell>
                     <TableCell className="min-w-40 whitespace-normal">
@@ -161,13 +143,13 @@ export function DetailMoves({
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Quantity line={l} />
+                      <LineQuantity line={l} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Price value={l.unitPrice} />
+                      <LinePrice value={l.unitPrice} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Price value={l.total} />
+                      <LinePrice value={l.total} />
                     </TableCell>
                     <TableCell className="min-w-32 whitespace-normal">{l.note}</TableCell>
                     <TableCell className="whitespace-normal">{l.createdByName ?? "—"}</TableCell>

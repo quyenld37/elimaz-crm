@@ -1,16 +1,16 @@
 // API giả cho form thêm, sửa sản phẩm (hồ sơ "thuong" của dev:gia): ghi thật vào dữ liệu của fakeSanPhamList để lưu xong
 // thấy ở danh sách. Thử ca lỗi (rồi bấm Lưu trên màn):
-//   POST /api/v1/gia/san-pham {"loi": "thuoc-tinh" | "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so" | "danh-muc"}
+//   POST /api/v1/gia/san-pham {"loi": "thuoc-tinh" | "tao" | "phan-loai" | "sua" | "con" | "anh" | "phieu" | "dong" | "ghi-so" | "sua-phieu" | "xoa-phieu" | "danh-muc"}
 //     bước đó mất kết nối tới khi gửi {} ; thêm "sau": true thì máy chủ làm xong rồi mới mất kết nối.
 //   POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"}  người khác vừa sửa (lần lưu sau báo 409).
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import type { Product as ApiProduct, ProductStatus, Variant as ApiVariant } from "../src/api/index.ts";
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
+import { PHIEU, docOut, ghiPhieu, suaXoaPhieu, thieuHang } from "./fakeKho.ts";
 import {
   DELETED,
   PRODUCTS,
-  WAREHOUSES,
   deletedItem,
   id,
   restoreExpiredFake,
@@ -167,6 +167,8 @@ function stepOf(method: string, path: string): string {
   if (path.endsWith("/restore")) return "khoi-phuc";
   if (path.includes("/variants")) return "con";
   if (path === "/inventory/documents") return "phieu";
+  if (path.endsWith("/posted")) return "sua-phieu";
+  if (path.startsWith("/inventory/documents/") && path.endsWith("/delete")) return "xoa-phieu";
   if (path.endsWith("/lines")) return "dong";
   if (path.endsWith("/post")) return "ghi-so";
   return method === "PATCH" ? "sua" : "";
@@ -174,6 +176,8 @@ function stepOf(method: string, path: string): string {
 
 function write(method: string, path: string, b: Obj, query: URLSearchParams): FormReply | undefined {
   let m: RegExpExecArray | null;
+  const posted = suaXoaPhieu(method, path, b);
+  if (posted !== undefined) return posted;
   const category = writeCategory(
     method,
     path,
@@ -200,7 +204,6 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       version: 1,
       ...(isObj(b.measureCm) ? { measureCm: b.measureCm } : {}),
       images: [],
-      moves: [],
       variants: list(b.variants).map(newVariant),
     };
     PRODUCTS.unshift(p);
@@ -295,12 +298,13 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
   if (path === "/inventory/documents" && method === "POST") {
     const doc = {
       id: newId(0x86),
-      code: `PN${String(seq)}`,
+      code: `${b.kind === "export" ? "PX" : "PN"}${String(seq)}`,
       warehouseId: str(b.warehouseId),
       kind: str(b.kind),
       status: "draft",
       supplierName: "",
       note: str(b.note),
+      party: b.party === "supplier" ? "supplier" : "other",
       version: 1,
       createdAt: new Date().toISOString(),
       lines: [],
@@ -308,33 +312,48 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     DOCS.set(doc.id, { doc, lines: [] });
     return ok(doc, 201);
   }
-  if ((m = /^\/inventory\/documents\/([^/]+)\/(lines|post)$/u.exec(path)) !== null) {
+  if ((m = /^\/inventory\/documents\/([^/]+)\/(lines|post|cancel)$/u.exec(path)) !== null) {
     const d = DOCS.get(m[1] ?? "");
     if (d === undefined) return err(404, "not_found");
     if (Number(b.version) !== d.doc.version) return err(409, "version_conflict");
+    if (d.doc.status !== "draft") return err(409, "document_not_draft");
+    // Đổi giá nhập sản phẩm cần quyền xem giá vốn.
+    if (m[2] === "post" && b.updateImportPrice === true && view.gia === false) return err(403, "forbidden");
+    // Xuất quá số có thể bán: cả phiếu không ghi, phiếu giữ nguyên như giao dịch máy chủ lùi lại.
+    if (m[2] === "post" && d.doc.kind === "export") {
+      const short = thieuHang(str(d.doc.warehouseId), d.lines);
+      if (short !== undefined)
+        return { status: 409, body: { error: "insufficient_stock", ...short, request_id: "qa-7f3a2c" } };
+    }
     d.doc.version = d.doc.version + 1;
     if (m[2] === "lines") d.lines = list(b.lines);
+    else if (m[2] === "cancel") d.doc.status = "cancelled";
     else {
       d.doc.status = "posted";
-      const at = WAREHOUSES.findIndex((w) => w.id === d.doc.warehouseId);
-      for (const l of d.lines) {
-        const p = PRODUCTS.find((x) => x.variants.some((y) => y.id === l.variantId));
-        const v = p?.variants.find((x) => x.id === l.variantId);
-        if (v === undefined || at < 0) continue;
-        p?.moves?.push({
-          at: new Date().toISOString(),
-          code: str(d.doc.code),
-          warehouseId: str(d.doc.warehouseId),
-          variantId: v.id,
-          quantity: Number(l.quantity),
-          ...(typeof l.unitCost === "number" ? { unitPrice: l.unitCost } : {}),
-          note: str(d.doc.note),
-        });
-        v.at = v.at.map((s, i) => (i === at ? stockOf(s.onHand + Number(l.quantity)) : s));
-        if (typeof l.unitCost === "number") v.avgCost = l.unitCost;
+      const lines = d.lines.map((l) => ({
+        variantId: str(l.variantId),
+        quantity: Number(l.quantity),
+        ...(typeof l.unitCost === "number" ? { unitPrice: l.unitCost } : {}),
+      }));
+      ghiPhieu({
+        at: new Date().toISOString(),
+        code: str(d.doc.code),
+        warehouseId: str(d.doc.warehouseId),
+        direction: d.doc.kind === "export" ? "out" : "in",
+        source: d.doc.party === "other" ? "other" : "supplier",
+        lines,
+        note: str(d.doc.note),
+        createdByName: "Quyên",
+        documentId: str(d.doc.id),
+      });
+      for (const l of lines) {
+        const v = PRODUCTS.flatMap((p) => p.variants).find((x) => x.id === l.variantId);
+        if (v === undefined || d.doc.kind !== "import" || l.unitPrice === undefined) continue;
+        v.avgCost = l.unitPrice;
+        if (b.updateImportPrice === true) v.costPrice = l.unitPrice;
       }
     }
-    return ok({ ...d.doc, lines: d.lines });
+    return ok(docOut(d.doc, d.lines));
   }
   if (path === "/files/uploads") {
     // Giới hạn của mục đích product_image (platform/files).
@@ -369,6 +388,8 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
       if (d === undefined) trash(p);
       else untrash(d);
     } else if (p !== undefined) p.version = (p.version ?? 1) + 1;
+    const phieu = PHIEU.find((x) => x.code === body.code);
+    if (phieu !== undefined) phieu.version++;
     const c = CATEGORIES.find((x) => x.slug === body.code);
     if (c !== undefined) c.version++;
     touchAttribute(body.code);
@@ -382,6 +403,11 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
     }
     if (path === "/catalog/tags") return ok(TAGS);
     if (path === "/inventory/suppliers") return ok(SUPPLIERS);
+    const doc = /^\/inventory\/documents\/([^/]+)$/u.exec(path)?.[1];
+    if (doc !== undefined) {
+      const d = DOCS.get(doc);
+      return d === undefined ? err(404, "not_found") : ok(docOut(d.doc, d.lines));
+    }
     const file = /^\/files\/([^/]+)$/u.exec(path)?.[1];
     if (file !== undefined) return FILES.has(file) ? ok(fileInfo(file)) : undefined;
     const m = /^\/catalog\/products\/([^/]+)(\/classification)?$/u.exec(path);
