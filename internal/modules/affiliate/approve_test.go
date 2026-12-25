@@ -169,12 +169,12 @@ func readSetting(t *testing.T, owner *db.DB, tenant uuid.UUID, key string) saved
 	return s
 }
 
-// Migration 0827: bản cài đặt đã lưu của mọi shop thôi đòi tiền thu hộ, version + 1, cài đặt khác giữ nguyên. Dòng không
+// Migration 0828: bản cài đặt đã lưu của mọi shop thôi đòi tiền thu hộ, version + 1, cài đặt khác giữ nguyên. Dòng không
 // có khóa, đã tắt sẵn, hay của khóa cài đặt khác không đổi.
 func TestMigration_CodSettledOff(t *testing.T) {
 	t.Parallel()
 	_, ownerURL, _ := testkit.CreateDatabase(t)
-	testkit.MigrateBefore(t, ownerURL, "0827")
+	testkit.MigrateBefore(t, ownerURL, "0828")
 	owner := testkit.OpenDB(t, ownerURL)
 
 	on := affiliate.DefaultSettings()
@@ -208,7 +208,7 @@ func TestMigration_CodSettledOff(t *testing.T) {
 		c.before = readSetting(t, owner, c.tenant, c.key)
 	}
 	if _, err := db.Migrate(t.Context(), ownerURL); err != nil {
-		t.Fatalf("migrate 0827: %v", err)
+		t.Fatalf("migrate 0828: %v", err)
 	}
 	for _, c := range cases {
 		want := c.before
