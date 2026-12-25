@@ -103,6 +103,8 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
 - **Điện thoại (dưới 768):** thẻ thay bảng, chi tiết mở ngăn kéo từ dưới. Không cuộn ngang cả trang.
 - **Kho hàng, dưới 1000px:** danh sách phiếu, kiểm kho đã đổi sang thẻ, vì menu trái còn mở thì bảng bị che cột tiền (chủ shop chốt 25/12/2026).
 - **Máy tính:** hẹp lại thì bỏ cột ít dùng trước, không bóp chữ.
+- **Danh sách cao vừa màn (máy tính):** khối ngoài cùng dùng `md:h-0 md:grow`, không `md:h-svh`; băng "Mất kết nối" hiện
+  thì bảng co lại, chân bảng vẫn thấy.
 
 ## 4. Nhanh và rõ
 
