@@ -53,6 +53,40 @@ func (q *Queries) CommissionSummary(ctx context.Context, monthStart time.Time) (
 	return i, err
 }
 
+const countCommissions = `-- name: CountCommissions :one
+SELECT count(*)::int
+FROM affiliate.commissions AS c
+JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
+WHERE ($1::text IS NULL OR c.status = $1::text)
+  AND (NOT $2::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
+  AND ($3::uuid IS NULL OR c.affiliate_id = $3::uuid)
+  AND ($4::uuid IS NULL OR c.order_id = $4::uuid)
+  AND ($5::text = '' OR f.code ILIKE '%' || $5::text || '%' OR o.code ILIKE '%' || $5::text || '%')
+`
+
+type CountCommissionsParams struct {
+	Status      pgtype.Text
+	MissingRule bool
+	AffiliateID *uuid.UUID
+	OrderID     *uuid.UUID
+	Search      string
+}
+
+// Tổng số dòng của ListCommissions với cùng bộ lọc, không kể con trỏ trang.
+func (q *Queries) CountCommissions(ctx context.Context, arg CountCommissionsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countCommissions,
+		arg.Status,
+		arg.MissingRule,
+		arg.AffiliateID,
+		arg.OrderID,
+		arg.Search,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const customerMatch = `-- name: CustomerMatch :one
 SELECT EXISTS (
            SELECT 1 FROM customer.customer_identities_v AS i
@@ -466,9 +500,10 @@ WHERE ($1::text IS NULL OR c.status = $1::text)
   AND ($3::uuid IS NULL OR c.affiliate_id = $3::uuid)
   AND ($4::uuid IS NULL OR c.order_id = $4::uuid)
   AND ($5::uuid IS NULL OR c.id = $5::uuid)
-  AND ($6::uuid IS NULL OR c.id < $6::uuid)
+  AND ($6::text = '' OR f.code ILIKE '%' || $6::text || '%' OR o.code ILIKE '%' || $6::text || '%')
+  AND ($7::uuid IS NULL OR c.id < $7::uuid)
 ORDER BY c.id DESC
-LIMIT $7::int
+LIMIT $8::int
 `
 
 type ListCommissionsParams struct {
@@ -477,6 +512,7 @@ type ListCommissionsParams struct {
 	AffiliateID *uuid.UUID
 	OrderID     *uuid.UUID
 	ID          *uuid.UUID
+	Search      string
 	Before      *uuid.UUID
 	Lim         int32
 }
@@ -498,6 +534,7 @@ func (q *Queries) ListCommissions(ctx context.Context, arg ListCommissionsParams
 		arg.AffiliateID,
 		arg.OrderID,
 		arg.ID,
+		arg.Search,
 		arg.Before,
 		arg.Lim,
 	)

@@ -278,23 +278,51 @@ func TestRevenue_Empty(t *testing.T) {
 	e.wantRevenue(t, "rỗng theo tháng", e.all, byMonth(t, "2026-11-01", "2026-12-31"), zeroTotal)
 }
 
-// Phiếu khách trả chưa nhận, đã hủy, món thiếu và phiếu đổi hàng không trừ; đơn đổi, đơn trả không phải dòng bán.
+// Phiếu khách trả hay phiếu đổi chưa nhận, đã hủy, và món thiếu không trừ; đơn trả không phải dòng bán.
 func TestRevenue_NotCounted(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
 	at, back := novAt(17, 9, 0, 0), novAt(17, 12, 0, 0)
 	waiting, cancelled := received(back, 1, 10), received(back, 1, 10)
 	waiting.Status, waiting.ReceivedAt, cancelled.Status = "requested", nil, "cancelled"
-	missing, swap := received(back, 1, 0), received(back, 1, 10)
+	missing, swap := received(back, 1, 0), waiting
 	missing.Lines[0].Sellable, missing.Lines[0].Missing, swap.Kind = 0, 1, "exchange"
 	done := stepsAt(at, "new", "confirmed", "delivered")
 	e.one(t, "BAN", 4, 10, 0, done, waiting, cancelled, missing, swap)
-	for i, typ := range []string{"exchange", "customer_return"} {
-		o := e.one(t, fmt.Sprintf("LOAI%d", i), 1, 1_000, 0, done)
-		e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET order_type = $2 WHERE id = $1", o, typ)
-	}
+	e.setType(t, e.one(t, "TRA", 1, 1_000, 0, done), "customer_return")
 	const row = "đặt 40, giao 40, giảm 0, thu 40, vốn 0, lãi 0, thiếu 1"
 	e.wantRevenue(t, "không tính", e.all, byDay(t, "2026-11-17", "2026-11-17"), "2026-11-17: "+row, "total: "+row)
+}
+
+// setType đổi loại đơn (đơn dựng sẵn luôn là ship).
+func (e setEnv) setType(t *testing.T, order uuid.UUID, typ string) {
+	t.Helper()
+	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET order_type = $2 WHERE id = $1", order, typ)
+}
+
+// Đổi hàng tính cả hai vế như Nhanh (chủ shop 25/12/2026). Khách mua 2 món 300.000 giảm 20.000, vốn 100.000, trả một món (hoàn
+// 290.000) và đổi món kia (290.000) lấy món 500.000, vốn 180.000: món cũ trừ ở ngày kho nhận, món mới cộng ở ngày giao. Trả
+// tiếp món mới thì mọi cột về 0. Ngày 17 đơn mới chưa giao nhưng đã là Đơn đặt.
+func TestRevenue_Exchange(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	swap := received(novAt(18, 9, 0, 0), 1, 290_000)
+	swap.Kind = "exchange"
+	old := e.one(t, "CU", 2, 300_000, 20_000, stepsAt(novAt(16, 9, 0, 0), "new", "confirmed", "delivered"),
+		received(novAt(17, 8, 0, 0), 1, 290_000), swap)
+	e.issue(t, old, issue{pos: 1, qty: 2, cost: new(int64(100_000))})
+	fresh := e.one(t, "MOI", 1, 500_000, 0, []reportseed.Step{
+		{To: "new", At: novAt(17, 9, 0, 0)}, {To: "confirmed", At: novAt(17, 9, 1, 0)}, {To: "delivered", At: novAt(19, 9, 0, 0)},
+	}, received(novAt(20, 9, 0, 0), 1, 500_000))
+	e.setType(t, fresh, "exchange")
+	e.issue(t, fresh, issue{pos: 1, qty: 1, cost: new(int64(180_000))})
+	e.wantRevenue(t, "đổi hàng", e.all, byDay(t, "2026-11-16", "2026-11-20"),
+		"2026-11-20: đặt -500000, giao -500000, giảm 0, thu -500000, vốn -180000, lãi -320000, thiếu 0",
+		"2026-11-19: đặt 0, giao 500000, giảm 0, thu 500000, vốn 180000, lãi 320000, thiếu 0",
+		"2026-11-18: đặt -300000, giao -300000, giảm -10000, thu -290000, vốn -100000, lãi -190000, thiếu 0",
+		"2026-11-17: đặt 200000, giao -300000, giảm -10000, thu -290000, vốn -100000, lãi -190000, thiếu 0",
+		"2026-11-16: đặt 600000, giao 600000, giảm 20000, thu 580000, vốn 200000, lãi 380000, thiếu 0",
+		zeroTotal)
 }
 
 // Phạm vi: người có một Page chỉ thấy đơn của Page đó, không grant thì 0; lọc kho chỉ thu hẹp; người bán khác, tenant khác
@@ -367,8 +395,10 @@ func (w propWorld) revOrder(t *testing.T, rt *rapid.T, e setEnv, i int) RevenueR
 	if back > 0 {
 		at := steps[len(steps)-1].At.Add(time.Duration(draw("backMin", 0, 5*24*60)) * time.Minute)
 		spec.Returns = []reportseed.ReturnSpec{received(at, back, refund)}
+		spec.Returns[0].Kind = rapid.SampledFrom([]string{"customer_return", "exchange"}).Draw(rt, fmt.Sprintf("kind%d", i))
 	}
 	id := w.seed.Order(spec)
+	e.setType(t, id, rapid.SampledFrom([]string{"ship", "exchange"}).Draw(rt, fmt.Sprintf("type%d", i)))
 	if !sold {
 		return RevenueRow{}
 	}

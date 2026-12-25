@@ -115,9 +115,11 @@ type CouponFilter struct {
 	BatchID uuid.UUID
 	// State: một trong CouponState… tính tại Now (Task 576); rỗng không lọc.
 	State string
-	Now   time.Time
-	After *uuid.UUID
-	Limit int
+	// CodeState: một trong CodeNew, CodeUsed, CodeCancelled, CodeGiven; rỗng không lọc.
+	CodeState string
+	Now       time.Time
+	After     *uuid.UUID
+	Limit     int
 }
 
 // RedemptionRow là một lượt dùng mã trong danh sách lượt (không có SĐT, khách; mã đơn do bên gọi đọc từ order).
@@ -496,6 +498,12 @@ func ListCoupons(ctx context.Context, tx pgx.Tx, f CouponFilter) ([]Coupon, *uui
 			return nil, nil, fmt.Errorf("tình trạng mã %q: %w", f.State, ErrInvalidInput)
 		}
 		p.State.String, p.State.Valid, p.Now = f.State, true, f.Now
+	}
+	if f.CodeState != "" {
+		if !slices.Contains([]string{CodeNew, CodeUsed, CodeCancelled, CodeGiven}, f.CodeState) {
+			return nil, nil, fmt.Errorf("trạng thái mã %q: %w", f.CodeState, ErrInvalidInput)
+		}
+		p.CodeState.String, p.CodeState.Valid = f.CodeState, true
 	}
 	rows, err := store.New(tx).ListCoupons(ctx, p)
 	if err != nil {
