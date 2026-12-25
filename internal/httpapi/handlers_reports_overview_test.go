@@ -30,8 +30,8 @@ func TestReportsAPI_Overview(t *testing.T) {
 	})
 	w2, unused := seed.Warehouse("Kho hai"), seed.Warehouse("Kho ba")
 	staff.ExecSQL(t, tenant, "UPDATE ord.orders SET warehouse_id = $2 WHERE id = $1", inW2, w2)
-	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
-	staff.Grant(t, tenant, staff.User(t, tenant, "p1@elimaz.test", "active"), []string{"report.sales.read"}, "page", page.String())
+	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "p1@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "page", page.String())
 	staff.Grant(t, tenant, staff.User(t, tenant, "kho@elimaz.test", "active"), []string{"report.inventory.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	get := func(query, email string) map[string]any {
@@ -98,8 +98,8 @@ func TestReportsAPI_OverviewProfit(t *testing.T) {
 		Channel: "manual", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}},
 		History: []reportseed.Step{{To: "new", At: at.AddDate(0, 0, -1)}},
 	})
-	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
-	staff.Grant(t, tenant, staff.User(t, tenant, "gia@elimaz.test", "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "gia@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read", "catalog.cost.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	check := func(name, email, field, want string) {
 		t.Helper()

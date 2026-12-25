@@ -26,6 +26,7 @@ func attributionOut(r affiliate.AttributionRow) gen.Attribution {
 		AffiliateCode: r.AffiliateCode.String, AffiliateName: r.AffiliateName, SourceType: gen.AttributionSourceType(a.SourceType),
 		Model: a.Model, WindowDays: a.WindowDays, ReviewStatus: gen.AttributionReviewStatus(a.ReviewStatus), ReviewReason: a.ReviewReason,
 		AttributedAt: a.AttributedAt, GrandTotal: gen.NewOptMoney(gen.Money(r.GrandTotal)), Commission: gen.Money(r.Commission), Version: a.Version,
+		ReviewNote: nonEmpty(a.ReviewNote), ReviewedBy: optUUIDOut(a.ReviewedBy), ReviewedByName: nonEmpty(r.ReviewedByName), ReviewedAt: optTime(a.ReviewedAt),
 	}
 }
 
@@ -79,7 +80,8 @@ func (h *handler) ListAffiliateAttributions(ctx context.Context, params gen.List
 	return out, nil
 }
 
-// attributionAction chạy change (đổi một ghi nhận) rồi trả ghi nhận dạng danh sách kèm audit.
+// attributionAction chạy change (đổi một ghi nhận) rồi trả ghi nhận dạng danh sách kèm audit. Lý do nhân viên nhập là chữ tự
+// do, có thể có dữ liệu cá nhân: chỉ ở review_note, không vào audit.
 func (h *handler) attributionAction(ctx context.Context, action string,
 	change func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error),
 ) (*gen.Attribution, error) {
@@ -140,7 +142,7 @@ func (h *handler) SetAffiliateOrderAttribution(ctx context.Context, req *gen.Set
 	return h.attributionAction(ctx, "affiliate.attribution.set", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
 		override := identity.Can(u, "affiliate.attribution.override", nil)
 		a, err := w.SetOrderAttribution(ctx, tx, params.OrderId, optUUID(req.AffiliateId), req.Version.Or(0), req.Reason, override, affActor(u), h.now())
-		return a, map[string]any{"affiliateId": a.AffiliateID, "reviewStatus": a.ReviewStatus, "override": override, "reason": req.Reason}, err //nolint:wrapcheck // sentinel của affiliate
+		return a, map[string]any{"affiliateId": a.AffiliateID, "reviewStatus": a.ReviewStatus, "override": override}, err //nolint:wrapcheck // sentinel của affiliate
 	})
 }
 
@@ -174,10 +176,16 @@ func (h *handler) ListAffiliateCommissions(ctx context.Context, params gen.ListA
 	limit := pageLimit(params.Limit)
 	out := &gen.CommissionList{Items: []gen.Commission{}}
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
-		rows, err := affiliate.ListCommissions(ctx, tx, affiliate.CommissionFilter{
-			Status: string(params.Status.Or("")), MissingRule: params.MissingRule.Or(false), AffiliateID: optUUID(params.AffiliateId),
-			OrderID: optUUID(params.OrderId), Before: before, Limit: limit + 1,
-		})
+		filter := affiliate.CommissionFilter{
+			Status: string(params.Status.Or("")), Search: params.Q.Or(""), MissingRule: params.MissingRule.Or(false),
+			AffiliateID: optUUID(params.AffiliateId), OrderID: optUUID(params.OrderId), Before: before, Limit: limit + 1,
+		}
+		total, err := affiliate.CountCommissions(ctx, tx, filter)
+		if err != nil {
+			return err //nolint:wrapcheck // affiliate đã bọc
+		}
+		out.Total = int32(total) //nolint:gosec // G115: số dòng hoa hồng
+		rows, err := affiliate.ListCommissions(ctx, tx, filter)
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
@@ -322,6 +330,13 @@ func (h *handler) GetAffiliateCommission(ctx context.Context, params gen.GetAffi
 			return affiliate.ErrNotFound
 		}
 		out.Commission = commissionOut(rows[0])
+		if id := rows[0].AffiliateCommission.RuleID; id != nil {
+			name, err := affiliate.RuleName(ctx, tx, *id)
+			if err != nil {
+				return err //nolint:wrapcheck // affiliate đã bọc
+			}
+			out.RuleName = gen.NewOptString(name)
+		}
 		att, err := affiliateAttributionByID(ctx, tx, rows[0].AffiliateCommission.AttributionID)
 		if err != nil {
 			return err

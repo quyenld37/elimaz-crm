@@ -135,7 +135,7 @@ func (h *handler) CountProducts(ctx context.Context, params gen.CountProductsPar
 	return out, nil
 }
 
-// CountBalances (GET /api/v1/inventory/balances/counts, inventory.read ở đúng kho warehouseId): ô tóm tắt và số của nhãn
+// CountBalances (GET /api/v1/inventory/balances/counts, inventory.balance.read ở đúng kho warehouseId): ô tóm tắt và số của nhãn
 // lọc nhanh màn Tồn kho, trên mọi mã của người bán mặc định ở kho đó (Task 597).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -144,7 +144,7 @@ func (h *handler) CountBalances(ctx context.Context, params gen.CountBalancesPar
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	if err := canAt(u, params.WarehouseId, permInvRead); err != nil {
+	if err := canAt(u, params.WarehouseId, permBalanceRead); err != nil {
 		return nil, err
 	}
 	var c queries.BalanceCountsResult

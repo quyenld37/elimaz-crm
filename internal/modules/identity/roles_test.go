@@ -12,14 +12,8 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// Năm vai trò mẫu đúng kế hoạch Task M1-26: owner đủ mọi quyền; manager mọi quyền trừ identity.users.manage,
-// identity.roles.manage, platform.*; ba vai trò còn lại đúng danh sách.
-func TestDefaultRoles_Content(t *testing.T) {
-	t.Parallel()
-	all := make([]identity.Permission, 0, len(identity.Permissions))
-	for _, d := range identity.Permissions {
-		all = append(all, d.Key)
-	}
+// managerPermissions là quyền Quản lý phải có: mọi quyền trong all trừ các quyền chỉ Chủ có.
+func managerPermissions(all []identity.Permission) []identity.Permission {
 	var manager []identity.Permission
 	// M3 (Task M3-04): Quản lý không nhập, chốt bảng kê, không điều chỉnh sổ COD, không ghi hay miễn khoản hoàn tiền.
 	cashOnlyOwner := []identity.Permission{
@@ -37,9 +31,14 @@ func TestDefaultRoles_Content(t *testing.T) {
 			manager = append(manager, p)
 		}
 	}
-	want := map[string][]identity.Permission{
+	return manager
+}
+
+// wantRolePermissions là danh sách quyền mong đợi của từng vai trò mẫu; all là mọi quyền của hệ thống.
+func wantRolePermissions(all []identity.Permission) map[string][]identity.Permission {
+	return map[string][]identity.Permission{
 		"owner":   all,
-		"manager": manager,
+		"manager": managerPermissions(all),
 		"sale": {
 			"catalog.read", "order.create", "order.read", "inventory.read", "fulfillment.read", "fulfillment.ship", "realtime.subscribe",
 			// M2 (Task M2-01).
@@ -54,6 +53,13 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"report.sales.read",
 			// M7 (Task 260).
 			"conversation.t2.read",
+			// PQ-1: khóa tách từ order.*, customer.*, report.sales.read.
+			"order.copy", "order.note", "order.discount", "order.price", "order.deleted.read", "order.return.read", "customer.detail",
+			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
+			"report.channel.read", "report.best_sellers.read",
+			// PQ-2: khóa tách từ catalog.read, inventory.read.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
 		},
 		"warehouse": {
 			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
@@ -70,6 +76,14 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"inventory.stocktake.opening", "inventory.legacy_return.create",
 			// SP-2.
 			"catalog.cost.read",
+			// PQ-1.
+			"order.deleted.read", "order.return.read", "customer.detail",
+			// PQ-2: như trên, thêm khóa tách từ inventory.documents.create, inventory.documents.post.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
+			"inventory.receipt.create", "inventory.supplier_return.create", "inventory.documents.update",
+			"inventory.supplier_documents.update", "inventory.documents.note", "inventory.documents.delete",
+			"inventory.move_lines.update", "inventory.move_lines.delete",
 		},
 		"accountant": {
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -84,13 +98,34 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"fulfillment.unmatched.read", "reporting.launch.read",
 			// CTV (Task 282).
 			"affiliate.read", "affiliate.payout.approve", "affiliate.payout_profile.read",
+			// PQ-1.
+			"order.deleted.read", "order.return.read", "customer.detail", "report.revenue.read", "report.order_status.read",
+			"report.source.read", "report.channel.read", "report.best_sellers.read",
+			// PQ-2.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
 		},
 		// CTV (Task 282).
 		"affiliate_manager": {
 			"realtime.subscribe", "order.read", "catalog.read", "affiliate.read", "affiliate.manage",
 			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
+			// PQ-1.
+			"order.deleted.read", "order.return.read",
+			// PQ-2.
+			"catalog.detail",
 		},
 	}
+}
+
+// Năm vai trò mẫu đúng kế hoạch Task M1-26: owner đủ mọi quyền; manager mọi quyền trừ identity.users.manage,
+// identity.roles.manage, platform.*; ba vai trò còn lại đúng danh sách.
+func TestDefaultRoles_Content(t *testing.T) {
+	t.Parallel()
+	all := make([]identity.Permission, 0, len(identity.Permissions))
+	for _, d := range identity.Permissions {
+		all = append(all, d.Key)
+	}
+	want := wantRolePermissions(all)
 	names := map[string]string{
 		"owner": "Chủ", "manager": "Quản lý", "sale": "Bán hàng", "warehouse": "Kho", "accountant": "Kế toán",
 		"affiliate_manager": "Quản lý CTV",

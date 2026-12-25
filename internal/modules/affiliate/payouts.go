@@ -268,7 +268,7 @@ func (w Writer) RefreshRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	return w.saveRun(ctx, tx, r, a)
 }
 
-// CancelRun hủy kỳ chưa có khoản nào đã trả: dòng sổ về lại cho kỳ sau.
+// CancelRun hủy kỳ chưa có khoản nào đã trả: dòng sổ về lại cho kỳ sau; khoản đã ghi lỗi giữ lại cùng lý do.
 func (w Writer) CancelRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor, now time.Time) (Run, error) {
 	q, r, err := lockRun(ctx, tx, id, version, func(r Run) bool { return r.Status != RunClosed && r.Status != RunCancelled })
 	if err != nil {
@@ -283,7 +283,7 @@ func (w Writer) CancelRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 			return Run{}, ErrInvalidTransition
 		}
 	}
-	if err := q.ClearRun(ctx, r.ID); err != nil {
+	if err := q.ClearCancelledRun(ctx, r.ID); err != nil {
 		return Run{}, fmt.Errorf("xóa khoản: %w", err)
 	}
 	r.Status, r.ClosedAt = RunCancelled, &now
@@ -423,7 +423,7 @@ func (w Writer) RecordPaid(ctx context.Context, tx pgx.Tx, payoutID uuid.UUID, v
 // MarkFailed ghi khoản đã duyệt mà chuyển khoản không thành: dòng sổ về lại kỳ sau.
 func (w Writer) MarkFailed(ctx context.Context, tx pgx.Tx, payoutID uuid.UUID, version int64, reason string, a Actor, now time.Time) (Payout, error) {
 	reason = strings.TrimSpace(reason)
-	if utf8.RuneCountInString(reason) < 3 || len(reason) > 500 {
+	if n := utf8.RuneCountInString(reason); n < 3 || n > 500 {
 		return Payout{}, invalid("reason")
 	}
 	q, p, r, err := lockApprovedPayout(ctx, tx, payoutID, version)

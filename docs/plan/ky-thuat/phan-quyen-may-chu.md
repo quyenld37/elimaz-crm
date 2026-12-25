@@ -41,10 +41,12 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 | Copy đơn hàng | `order.copy` **mới** | | `createOrder` khi thân có `copiedFromOrderId`: kiểm trong handler, cần cả `order.create` |
 | Sửa đơn hàng | `order.update` | | `updateOrder` |
 | Sửa ghi chú đơn hàng | `order.note` **mới** | | `addOrderNote` |
+| Danh sách đơn hàng đã bị xóa | `order.deleted.read` **mới** | | `listDeletedOrders` |
 | Xác nhận đơn hàng | `order.confirm` | | `confirmOrder` |
 | Đổi trạng thái và ngày giao hàng | `order.cancel` | | `cancelOrder`; `setOrderPending` chuyển từ `order.confirm` sang |
-| Cho tự sửa chiết khấu | `order.discount` **mới** | | `createOrder`, `updateOrder` khi giảm tay khác 0 hoặc đổi: kiểm trong handler |
-| Cho sửa giá khi tạo đơn | `order.price` **mới** | | như trên, khi `unitPrice` khác giá niêm yết; chỉ có sau PR 7 của Đơn hàng |
+| Hủy đơn hàng đã gửi HVC | `fulfillment.cancel` | | `cancelOrder`, `resolveOrderDuplicate` khi đơn đã gửi hãng: kiểm trong handler, đúng kho của đơn, cần cả khóa của route |
+| Cho tự sửa chiết khấu | `order.discount` **mới** | | `createOrder`, `updateOrder`, `createReturn` (đơn thay thế) khi giảm tay khác 0 hoặc đổi: kiểm trong handler |
+| Cho sửa giá khi tạo đơn | `order.price` **mới** | | như trên, khi `unitPrice` khác giá niêm yết (đơn mới, dòng mới) hoặc khác giá đang lưu (dòng đang có): handler đặt `KeepPrices`, module `order` so giá trong transaction |
 | Danh sách hóa đơn trả hàng | `order.return.read` **mới** | | `listReturns`, `getReturn` |
 | Danh sách khách hàng | `customer.read` | | giữ nguyên |
 | Chi tiết khách hàng | `customer.detail` **mới** | `customer.read` | `getCustomer`, `getCustomerTimeline`, `listCustomerPurchases`, `getCustomerDeliveryStats` |
@@ -60,7 +62,7 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 | Chi tiết sản phẩm | `catalog.detail` **mới** | `catalog.read` | `getProduct`, `getProductClassification` |
 | Thêm sản phẩm | `catalog.create` **mới** | | `createProduct` |
 | Sửa sản phẩm | `catalog.update` **mới** | `catalog.manage` | `addVariant`, `updateVariant`, `reorderProductVariants`, `reorderProductImages`, `setProductImageColor`, `getOriginalImageURL`, `setProductClassification`, `createTag`; `updateProduct`: kiểm trong handler |
-| Đổi trạng thái sản phẩm | `catalog.status` **mới** | `catalog.manage` | `updateProduct` khi thân có trạng thái: kiểm trong handler |
+| Đổi trạng thái sản phẩm | `catalog.status` **mới** | `catalog.manage` | `updateProduct` khi trạng thái khác bản đang lưu, `createProduct` (khóa kèm `catalog.create`) khi trạng thái khác `draft`: kiểm trong handler |
 | Xóa sản phẩm | `catalog.delete` **mới** | | `deleteProduct`, `restoreProduct`, `listDeletedProducts` |
 | Upload ảnh sản phẩm | `catalog.image.upload` **mới** | `files.upload` | `attachProductImage` |
 | Xóa ảnh sản phẩm | `catalog.image.delete` **mới** | | `deleteProductImage`, `restoreProductImage` |
@@ -69,10 +71,17 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 | Giá trị thuộc tính | `catalog.attribute_value.manage` **mới** | | `addAttributeValue`, `updateAttributeValue`, `deleteAttributeValue` |
 | Quản lý danh mục sản phẩm | `catalog.category.manage` **mới** | | `createCategory`, `updateCategory`, `archiveCategory` |
 | Sản phẩm tồn kho | `inventory.balance.read` **mới** | `inventory.read` | `listBalances`, `countBalances` |
-| Danh sách phiếu XNK | `inventory.documents.read` **mới** | `inventory.read` | `listStockDocuments` |
-| Chi tiết hóa đơn XNK | `inventory.documents.detail` **mới** | `inventory.read` | `getStockDocument` |
+| Danh sách phiếu XNK | `inventory.documents.read` **mới** | `inventory.read` | `listStockDocuments`, `listStockMoves` |
+| Chi tiết hóa đơn XNK | `inventory.documents.detail` **mới** | `inventory.read` | `getStockDocument`, `getStockMove` |
 | Thêm phiếu nhập NCC | `inventory.receipt.create` **mới** | `inventory.read`, `inventory.documents.create`, `inventory.documents.post` | theo loại phiếu: kiểm trong handler |
 | Thêm phiếu trả NCC | `inventory.supplier_return.create` **mới** | như trên | theo loại phiếu: kiểm trong handler |
+| Sửa hóa đơn XNK | `inventory.documents.update` **mới** | `inventory.read`, `inventory.documents.post` | `editPostedStockDocument`, phiếu không phải của nhà cung cấp: kiểm trong handler |
+| Sửa nhập/xuất kho | `inventory.supplier_documents.update` **mới** | như trên | `editPostedStockDocument`, phiếu nhập, phiếu trả nhà cung cấp: kiểm trong handler; đổi đối tác giữa hai loại cần cả hai khóa sửa, đổi thành phiếu NCC cần thêm khóa thêm phiếu của loại đó |
+| Sửa ghi chú hóa đơn / phiếu XNK | `inventory.documents.note` **mới** | như trên | `editPostedStockDocument` khi ghi chú đổi: kiểm trong handler, cùng khóa sửa phiếu |
+| Xóa phiếu XNK | `inventory.documents.delete` **mới** | `inventory.read` | `deletePostedStockDocument` |
+| Danh sách sản phẩm XNK | `inventory.move_lines.read` **mới** | `inventory.read` | `listStockMoveLines` |
+| Sửa sản phẩm XNK | `inventory.move_lines.update` **mới** | `inventory.read`, `inventory.documents.post` | `editPostedStockDocument` khi đổi số lượng, giá, thêm dòng: kiểm trong handler, cùng khóa sửa phiếu |
+| Xóa sản phẩm XNK | `inventory.move_lines.delete` **mới** | như trên | `editPostedStockDocument` khi bỏ dòng: kiểm trong handler, cùng khóa sửa phiếu |
 | Danh sách phiếu kiểm kho | `inventory.stocktake.read` **mới** | `inventory.read` | `listStocktakes`, `getStocktake` |
 | Quản lý nguồn đơn hàng | `order.source.manage` **mới** | | `createTrafficSource`, `updateTrafficSource` |
 | Cài đặt chung | `shop.settings.manage` **mới** | | `getWarehousePickup`, `setWarehousePickup`, API thông tin shop (CD-1) |
@@ -92,24 +101,27 @@ Khóa cũ giữ tên. Mỗi dòng của bảng tích có **một khóa chính** 
 
 **Model:** Opus. **Tệp:** tạo `migrations/08xx_split_permissions_sales.sql`, `internal/httpapi/split_keys_test.go`; sửa `internal/modules/identity/{permissions,roles}.go`, `docs/quyen.md`, `openapi/openapi.yaml`, `internal/httpapi/handlers_order*.go`, `handlers_reports*.go`.
 
-- Migration: vai trò nào đang có khóa nguồn thì nhận khóa mới, một câu `INSERT … SELECT … ON CONFLICT DO NOTHING` theo bảng cặp. Cặp nguồn: `order.create`→`order.copy`; `order.create`, `order.update`→`order.discount`; `order.update`→`order.note`; `order.read`→`order.return.read`; `customer.read`→`customer.detail`; `customer.write`→`customer.create`, `customer.delete`; `report.sales.read`→năm khóa báo cáo. `DefaultRoles` sửa khớp. `setOrderPending` đổi sang `order.cancel` thì vai trò tự định nghĩa chỉ có `order.confirm` mất việc đặt chờ; không tự cấp `order.cancel` cho họ, vì như vậy là thêm quyền hủy đơn.
+- Migration: vai trò nào đang có khóa nguồn thì nhận khóa mới, một câu `INSERT … SELECT … ON CONFLICT DO NOTHING` theo bảng cặp. Cặp nguồn: `order.create`→`order.copy`; `order.create`, `order.update`→`order.discount`, `order.price` (riêng `order.price` ở migration `0827`, vì `0824` đã commit); `order.update`→`order.note`; `order.read`→`order.return.read`, `order.deleted.read`; `customer.read`→`customer.detail`; `customer.write`→`customer.create`, `customer.delete`; `report.sales.read`→năm khóa báo cáo. `DefaultRoles` sửa khớp. `setOrderPending` đổi sang `order.cancel` thì vai trò tự định nghĩa chỉ có `order.confirm` mất việc đặt chờ; không tự cấp `order.cancel` cho họ, vì như vậy là thêm quyền hủy đơn. Hủy đơn đã gửi hãng cần thêm `fulfillment.cancel`: vai trò tự định nghĩa chỉ có `order.cancel` cũng không được tự cấp.
 - Thêm `copiedFromOrderId` (tùy chọn) vào thân `createOrder`: đơn gốc phải tồn tại, không thì 422 `source_order_not_found`. Không ghi vào đơn, chỉ ghi audit.
 - `createOrder`, `updateOrder` không có `order.discount` mà giảm tay khác bản đang lưu → 403 `forbidden`; gửi đúng giá trị cũ thì cho qua. Mã giảm giá không tính là giảm tay.
+- Không có `order.price` mà `unitPrice` khác giá niêm yết (đơn mới, đơn sao chép, dòng mới, đổi biến thể) hoặc khác giá đang lưu (dòng đang có) → 403 `forbidden`; gửi đúng giá đang lưu thì cho qua dù giá niêm yết đã đổi. Đơn thay thế của phiếu đổi đi cùng chỗ kiểm; hợp đồng `createReturn` chưa có ô giá.
 - API báo cáo nào chưa có trên `main` lúc làm thì ghi khóa đúng ngay ở PR tạo ra nó; phiên này sửa dòng "quyền" trong `bao-cao-may-chu.md`.
 
-- [ ] **Bước 1: test thất bại.** `TestSplitKeys_RouteTable`: bảng (khóa, operationId) đúng như trên; mỗi dòng gọi API bằng người chỉ thiếu khóa đó → 403, có khóa đó → không 403. `TestSplitKeys_MigrationKeepsAccess`: vai trò cũ có `customer.write` gọi được `deleteCustomer` sau migration. `TestCreateOrder_CopyNeedsKey`. `TestUpdateOrder_DiscountUnchanged` (giảm tay 20.000đ, sửa ghi chú, không có `order.discount` → 200) và `TestUpdateOrder_DiscountChanged` → 403.
+- [x] **Bước 1: test thất bại** (chạy đỏ trên máy: `TestSplitKeys_Guard`; test cần database đọc kết quả ở CI). `TestSplitKeys_RouteTable`: bảng (khóa, operationId) đúng như trên; mỗi dòng gọi API bằng người chỉ thiếu khóa đó → 403, có khóa đó → không 403. `TestSplitKeys_MigrationKeepsAccess`: vai trò cũ có `customer.write` gọi được `deleteCustomer` sau migration. `TestCreateOrder_CopyNeedsKey`. `TestUpdateOrder_DiscountUnchanged` (giảm tay 20.000đ, sửa ghi chú, không có `order.discount` → 200) và `TestUpdateOrder_DiscountChanged` → 403. `TestCancelOrder_ShippedNeedsCarrierKey`, `TestResolveDuplicate_ShippedNeedsCarrierKey`, `TestCreateReturn_ExchangeDiscountNeedsKey`. Giá bán: `TestCreateOrder_PriceNeedsKey`, `TestUpdateOrder_PriceUnchanged`, `TestUpdateOrder_PriceChanged`, `TestCreateReturn_ExchangePriceNeedsKey`, `TestCreateReturn_ExchangeKeepPrices`.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR PQ-2. Tách khóa: Sản phẩm, Kho hàng, Cài đặt
 
 **Model:** Opus. **Tệp:** tạo `migrations/08xx_split_permissions_stock.sql`; sửa `permissions.go`, `roles.go`, `docs/quyen.md`, `openapi/openapi.yaml`, `internal/httpapi/{handlers_catalog*,handlers_inventory*}.go`, `split_keys_test.go`.
 
-- Cặp nguồn: `catalog.read`→`catalog.detail`; `catalog.manage`→mười khóa `catalog.*` còn lại; `inventory.read`→bốn khóa xem kho; `inventory.documents.create`→hai khóa phiếu NCC; `order.settings.manage`→`order.source.manage`; `fulfillment.settings.manage`→`shop.settings.manage`.
-- `updateProduct`: thân chỉ có trạng thái → cần `catalog.status`; chỉ có trường khác → cần `catalog.update`; có cả hai → cần cả hai.
-- `createStockDocument`, `replaceStockDocumentLines`, `cancelStockDocument`, `postStockDocument`: đọc loại phiếu rồi kiểm khóa của loại đó, đúng kho của phiếu.
+- Cặp nguồn (migration `0832`): `catalog.read`→`catalog.detail`; `catalog.manage`→chín khóa `catalog.*` còn lại; `inventory.read`→năm khóa xem kho; `inventory.documents.create`→hai khóa phiếu NCC; `inventory.documents.post`→hai khóa phiếu NCC và sáu khóa sửa, xóa phiếu đã ghi sổ (người chỉ ghi sổ vẫn phải ghi sổ được phiếu NCC); `order.settings.manage`→`order.source.manage`. `fulfillment.settings.manage`→`shop.settings.manage` đã có ở `0817`. `listDeletedProducts` đổi từ `catalog.read` sang `catalog.delete`: vai trò chỉ có `catalog.read` mất việc này, không tự cấp.
+- `updateProduct`: đổi trạng thái → cần `catalog.status`; đổi trường khác → cần `catalog.update`; đổi cả hai → cần cả hai. Module `catalog` so với mẫu đang lưu dưới khóa dòng; gửi lại giá trị cũ không tính là đổi.
+- `createProduct`: trạng thái bỏ trống hay `draft` chỉ cần `catalog.create`; khác → cần thêm `catalog.status`, thiếu → 403, không tạo gì.
+- `createStockDocument`, `replaceStockDocumentLines`, `cancelStockDocument`, `postStockDocument`: đọc loại phiếu rồi kiểm khóa của loại đó, đúng kho của phiếu. Phiếu NCC: phiếu nhập, xuất có đối tác `supplier` hay có `supplierId` (phiếu cũ).
+- `editPostedStockDocument`: module `inventory` so phần sửa với phiếu vừa khóa. Người không xem được giá mà thiếu `inventory.move_lines.update` thì gửi giá nào cũng là đổi (không dò được giá). Thay dòng của phiếu nháp là một phần của "Thêm phiếu", không cần khóa sửa dòng.
 - Màn nào đang gọi `getProduct` hay `listBalances` cho người không có hai khóa này thì đổi sang API danh sách hoặc ẩn khối; ghi danh sách chỗ gọi vào mô tả pull request cho làn A.
 
-- [ ] **Bước 1: test thất bại.** Thêm dòng vào `TestSplitKeys_RouteTable`. `TestUpdateProduct_StatusOnly` (chỉ `catalog.status`: đổi trạng thái 200, đổi tên 403). `TestStockDocument_KeyByKind` (chỉ có `inventory.receipt.create`: lập phiếu nhập 200, phiếu trả NCC 403, ghi sổ phiếu trả NCC 403). `TestStockDocument_KeyAtOtherWarehouse` → 403.
+- [ ] **Bước 1: test thất bại.** Thêm dòng vào `TestSplitKeys_RouteTable`. `TestUpdateProduct_StatusOnly` (chỉ `catalog.status`: đổi trạng thái 200, đổi tên 403). `TestStockDocument_KeyByKind` (chỉ có `inventory.receipt.create`: lập phiếu nhập 200, phiếu trả NCC 403, ghi sổ phiếu trả NCC 403). `TestStockDocument_KeyAtOtherWarehouse` → 403. Thêm: `TestSplitKeys_StockMigrationKeepsAccess`, `TestEditPosted_KeyByChange`, `TestStockReads_KeyAtOtherWarehouse`, `TestCreateProduct_StatusNeedsKey`, `TestEditPosted_ToSupplierNeedsCreateKey`; test thuần `TestEditDeny_CheckEdit`, `TestProductPatch_Forbidden`, `TestCreateProductAllowed`.
 - [ ] **Bước 2:** như PQ-1.
 
 ## PR PQ-3. Mỗi người một nhóm, 14 nhóm mẫu
@@ -199,6 +211,8 @@ func OrderViewOf(u AuthUser, l ViewLimits, now time.Time) OrderView
 - Lưu ở `platform.settings`, khóa `identity.view_limits`. API `getViewLimits`, `putViewLimits`: `GET`, `PUT /api/v1/identity/view-limits`, quyền `identity.view_limits.manage`; số ngày 1 đến 3.650, sai → 422.
 - "Chỉ thấy đơn do mình tạo": bật công tắc chính thì áp cho mọi nhóm; bật riêng một nhóm thì chỉ nhóm đó, không cần công tắc chính. Tài khoản chủ không bao giờ bị giới hạn. Nhóm Giám đốc: vẫn theo người tạo khi công tắc chính bật, nhưng không bị giới hạn ngày.
 - Số ngày: chỉ thấy đơn **của mình** tạo trong n ngày gần nhất, tính cả hôm nay, giờ Việt Nam; trống là không giới hạn ngày. Đây là cách hiểu câu mô tả của Nhanh, chưa thử được trên Nhanh.
+- Nhóm bật mà để trống ô số ngày thì lấy số ở ô "Mặc định ngày xem (trừ giám đốc)"; cả hai trống mới là không giới hạn ngày (điều phối chốt 25/12, chủ shop xem lại khi chốt giao diện).
+- Chi tiết đơn trả thêm `readOnly`: đúng khi đơn ngoài phạm vi nhưng xem được nhờ công tắc "Chi tiết đơn hàng"; màn dựa vào đó để ẩn nút ghi, máy chủ vẫn trả 403 cho lệnh ghi.
 - "Nhân viên bán hàng chỉ thấy đơn gắn cho mình": chỉ nhóm `sales`, lọc `care_by`. Cùng bật với công tắc trên thì phải thỏa cả hai.
 - Đơn `created_by` trống: người bị giới hạn không thấy.
 - Kho: người có `warehouse_ids` chỉ thấy đơn của các kho đó. Công tắc "Chi tiết đơn hàng" không nới giới hạn kho.
@@ -254,6 +268,7 @@ func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uu
 - Tên đăng nhập: 3 đến 50 ký tự `a-z 0-9 . _ -`, không phân biệt hoa thường, không trùng trong cả hệ thống, vì lúc đăng nhập chưa biết shop nào. Tìm shop qua `tenancy` với loại định tuyến mới `staff_username`.
 - API: `login` (`POST /api/v1/auth/login`, công khai, `x-idempotency: exempt`), `logout`, `listMySessions`, `revokeMySession`. Mọi kiểu sai (sai mật khẩu, tên lạ, đang khóa) trả cùng mã 401 `login_failed`, cùng thời gian: tên lạ vẫn băm một lần.
 - Cấu hình `STAFF_AUTH=access|password`, mặc định `access`. Chế độ nào thì chỉ nhận đúng loại đó; không nhận cả hai.
+- **Màn hình đã dựng theo hợp đồng này (Màn 6), giữ đúng tên:** chưa có phiên hoặc hết phiên thì mọi route trả 401 `login_required`, và lúc đó máy chủ chưa làm gì (màn sẽ gửi lại đúng lệnh cũ, cùng khóa chống trùng). `getMe` có `authMode: "password"` ở chế độ mật khẩu; chế độ `access` không trả hai dấu này nên màn chạy như cũ. `login` đúng trả 204 kèm cookie, quá nhiều lần trả 429; `POST /api/v1/auth/logout`. Trả lời API có dữ liệu khách kèm `Cache-Control: no-store`.
 - Không ghi tên đăng nhập, mật khẩu, mã phiên vào log. Phiên đang mở (realtime) kiểm lại mỗi 10 giây.
 - Việc nền dọn phiên hết hạn quá 30 ngày.
 
@@ -267,6 +282,7 @@ func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uu
 - `createStaff` nhận `username, password, displayName, roleKey, warehouseIds` trong một transaction; thiếu nhóm → 422. Thân cũ theo email còn nhận tới khi bỏ chế độ `access`. `checkStaffUsername` thay `checkStaffEmail`. Trùng tên → 409 `username_taken`.
 - `resetStaffPassword` (`PUT /api/v1/identity/staff/{id}/password`, quyền `identity.users.manage`): đặt mật khẩu mới, đóng mọi phiên của người đó. Không đặt được cho tài khoản chủ và người có quyền cao hơn mình.
 - `updateMyAccount` (tên đầy đủ, email, SĐT), `changeMyPassword` (cần mật khẩu cũ; đóng các phiên khác, giữ phiên đang dùng).
+- Đường dẫn màn đang gọi: `GET`, `PUT /api/v1/me/account` (`username` chỉ đọc, `displayName`, `email`, `phone`); `PUT /api/v1/me/password` thân `{current, next}`, lỗi 422 `wrong_password` hoặc `password_policy`, không dùng 401. Đoán mật khẩu cũ ở `changeMyPassword` cũng tính vào giới hạn sai.
 - `lockStaff` đóng mọi phiên trong cùng transaction.
 - `getMe` thêm `username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner`.
 - Lệnh `crm identity set-password --username …`: đọc mật khẩu từ bàn phím, không qua tham số; dùng đặt mật khẩu đầu tiên cho tài khoản chủ và khi quên.

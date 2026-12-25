@@ -87,6 +87,7 @@ export const REPORT_LABEL: Readonly<Record<ReportKey, string>> = {
   carriers: "Hãng vận chuyển",
   best_sellers: "Bán chạy",
   discounts: "Chiết khấu",
+  revenue: "Doanh thu theo thời gian",
   stock: "Tồn",
   stock_movements: "Xuất nhập tồn",
   products: "Danh sách sản phẩm",

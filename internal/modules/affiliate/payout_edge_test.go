@@ -266,6 +266,66 @@ func TestCancelRun_CommissionsReturnOnce(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
+// listedRun đọc kỳ id ở danh sách kỳ chi (kèm số khoản, tổng tiền).
+func (e *flowEnv) listedRun(id uuid.UUID) affiliate.RunRow {
+	e.t.Helper()
+	var rows []affiliate.RunRow
+	e.app(func(tx pgx.Tx) (err error) {
+		rows, err = affiliate.ListRuns(e.t.Context(), tx)
+		return err //nolint:wrapcheck // test
+	})
+	for _, r := range rows {
+		if r.AffiliatePayoutRun.ID == id {
+			return r
+		}
+	}
+	e.t.Fatalf("danh sách thiếu kỳ %s", id)
+	return affiliate.RunRow{}
+}
+
+// Hủy kỳ đã duyệt: khoản chuyển lỗi còn nguyên cùng lý do, khoản kia được dọn; kỳ lập lại gom đủ cả hai, mỗi dòng sổ một
+// lần, và trả được.
+func TestCancelRun_KeepsFailed(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	fs, r, ps := e.approvedPair()
+	failed := e.fail(ps[fs[0].ID], "ngân hàng trả lại: sai số tài khoản", inFeb)
+	r, _ = e.run(r.ID)
+	e.app(e.cancelRun(r.ID, r.Version))
+
+	wantKept := func(label string) {
+		t.Helper()
+		got, ps := e.run(r.ID)
+		p := ps[fs[0].ID]
+		if got.Status != affiliate.RunCancelled || len(ps) != 1 || p.ID != failed.ID || p.Status != affiliate.PayoutFailed ||
+			p.FailedReason != failed.FailedReason || p.Gross != orderCommission || p.Version != failed.Version {
+			t.Fatalf("%s: kỳ %+v, khoản %+v", label, got, ps)
+		}
+		e.wantItems(label, r.ID, 0, 0)
+	}
+	wantKept("sau hủy")
+	if l := e.listedRun(r.ID); l.Payable != 0 || l.PaidCount != 0 || l.NetTotal != 0 || l.BlockedCount != 0 {
+		t.Fatalf("khoản lỗi không tính vào số khoản phải trả của kỳ đã hủy: %+v", l)
+	}
+	for _, f := range fs {
+		e.wantMoney("sau hủy", f.ID, affiliate.Balances{Approved: orderCommission}, 8)
+	}
+
+	again := e.approvedRun("2027-01", inFeb)
+	e.wantItems("kỳ lập lại", again.ID, 4, 2*orderCommission)
+	_, ps = e.run(again.ID)
+	for _, f := range fs {
+		if p := ps[f.ID]; p.Status != affiliate.PayoutApproved || p.Gross != orderCommission {
+			t.Fatalf("khoản lập lại của %s: %+v", f.Code.String, p)
+		}
+		e.wantMoney("kỳ lập lại", f.ID, affiliate.Balances{Approved: orderCommission}, 8)
+		e.pay(ps[f.ID], inFeb)
+		e.wantMoney("đã trả", f.ID, affiliate.Balances{Paid: orderCommission}, 10)
+	}
+	wantKept("sau khi kỳ lập lại đã trả")
+	e.reconcileOK("cuối")
+}
+
 // Kỳ có một khoản đã trả thì không hủy được, và không gì đổi.
 func TestCancelRun_HasPaid(t *testing.T) {
 	t.Parallel()
@@ -338,7 +398,7 @@ func TestCancelRun_Conflict(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
-// Lý do ghi khoản lỗi: 3 ký tự tới 500 byte, bỏ khoảng trắng hai đầu.
+// Lý do ghi khoản lỗi: 3 tới 500 ký tự, bỏ khoảng trắng hai đầu.
 func TestMarkFailed_Reason(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
@@ -346,7 +406,7 @@ func TestMarkFailed_Reason(t *testing.T) {
 	p := ps[fs[0].ID]
 	for name, reason := range map[string]string{
 		"rỗng": "", "2 ký tự": "ab", "2 ký tự có dấu": "l\u1ed7", "2 ký tự và khoảng trắng": "  ab  ",
-		"501 byte": strings.Repeat("a", 501), "167 chữ có dấu là 501 byte": strings.Repeat("\u1ed1", 167),
+		"501 ký tự": strings.Repeat("a", 501), "501 ký tự có dấu": strings.Repeat("\u1ed1", 501),
 	} {
 		e.refusedField(name, "reason", e.markFailed(p, reason))
 	}
@@ -358,9 +418,9 @@ func TestMarkFailed_Reason(t *testing.T) {
 	if out := e.fail(p, " sai ", inFeb); out.Status != affiliate.PayoutFailed || out.FailedReason != "sai" {
 		t.Fatalf("lý do 3 ký tự: %+v", out)
 	}
-	longest := strings.Repeat("a", 500)
+	longest := strings.Repeat("\u1ed1", 500)
 	if out := e.fail(ps[fs[1].ID], longest, inFeb); out.Status != affiliate.PayoutFailed || out.FailedReason != longest {
-		t.Fatalf("lý do 500 byte: %+v", out)
+		t.Fatalf("lý do 500 ký tự có dấu: %+v", out)
 	}
 	for _, f := range fs {
 		e.wantMoney("sau ghi lỗi", f.ID, affiliate.Balances{Approved: orderCommission}, 8)

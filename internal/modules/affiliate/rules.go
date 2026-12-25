@@ -151,6 +151,12 @@ func (w Writer) RetireRule(ctx context.Context, tx pgx.Tx, id uuid.UUID, a Actor
 	return out, w.signal(ctx, tx, a.TenantID)
 }
 
+// RuleName trả tên của đúng phiên bản quy tắc id (mỗi phiên bản một dòng).
+func RuleName(ctx context.Context, tx pgx.Tx, id uuid.UUID) (string, error) {
+	r, err := store.New(tx).GetRule(ctx, id)
+	return r.Name, found(err, ErrNotFound, "đọc quy tắc")
+}
+
 // ListRules trả mọi quy tắc (nháp trước), kèm số đơn đã áp từ now − RecentDays.
 func ListRules(ctx context.Context, tx pgx.Tx, now time.Time) ([]RuleRow, error) {
 	rows, err := store.New(tx).ListRules(ctx, now.AddDate(0, 0, -RecentDays))

@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -80,6 +81,58 @@ func TestScopesFor(t *testing.T) {
 	}
 }
 
+// laterPermissionScopes là loại phạm vi của các quyền thêm từ M7; TestPermissionsList ghép với phần trước đó.
+func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
+	return map[identity.Permission]identity.ScopeKind{
+		// M7 (Task 260): khởi động; lượt chạy và quyết đêm mở là chính sách toàn shop (QĐ-260-2).
+		"catalog.launch.publish": identity.ScopeNone, "inventory.stocktake.opening": identity.ScopeByTarget,
+		"inventory.legacy_return.create": identity.ScopeByTarget, "fulfillment.unmatched.read": identity.ScopeNone,
+		"conversation.t2.read": identity.ScopeByTarget, "channel.golive": identity.ScopeByTarget,
+		"order.fallback.import": identity.ScopeNone, "reporting.launch.read": identity.ScopeNone,
+		"reporting.launch.run": identity.ScopeShop, "reporting.launch.decide": identity.ScopeShop,
+		// PQ-1: khóa tách theo dòng của bảng tích.
+		"order.copy":               identity.ScopeNone,
+		"order.note":               identity.ScopeNone,
+		"order.discount":           identity.ScopeNone,
+		"order.price":              identity.ScopeNone,
+		"order.deleted.read":       identity.ScopeNone,
+		"order.return.read":        identity.ScopeNone,
+		"customer.detail":          identity.ScopeNone,
+		"customer.create":          identity.ScopeNone,
+		"customer.delete":          identity.ScopeNone,
+		"report.revenue.read":      identity.ScopeNone,
+		"report.order_status.read": identity.ScopeNone,
+		"report.source.read":       identity.ScopeNone,
+		"report.channel.read":      identity.ScopeNone,
+		"report.best_sellers.read": identity.ScopeNone,
+		// PQ-2: khóa tách theo dòng của bảng tích.
+		"catalog.detail":                      identity.ScopeNone,
+		"catalog.create":                      identity.ScopeNone,
+		"catalog.update":                      identity.ScopeNone,
+		"catalog.status":                      identity.ScopeNone,
+		"catalog.delete":                      identity.ScopeNone,
+		"catalog.image.upload":                identity.ScopeNone,
+		"catalog.image.delete":                identity.ScopeNone,
+		"catalog.attribute.manage":            identity.ScopeNone,
+		"catalog.attribute_value.manage":      identity.ScopeNone,
+		"catalog.category.manage":             identity.ScopeNone,
+		"inventory.balance.read":              identity.ScopeByTarget,
+		"inventory.documents.read":            identity.ScopeByTarget,
+		"inventory.documents.detail":          identity.ScopeByTarget,
+		"inventory.stocktake.read":            identity.ScopeByTarget,
+		"inventory.move_lines.read":           identity.ScopeByTarget,
+		"inventory.receipt.create":            identity.ScopeByTarget,
+		"inventory.supplier_return.create":    identity.ScopeByTarget,
+		"inventory.documents.update":          identity.ScopeByTarget,
+		"inventory.supplier_documents.update": identity.ScopeByTarget,
+		"inventory.documents.note":            identity.ScopeByTarget,
+		"inventory.documents.delete":          identity.ScopeByTarget,
+		"inventory.move_lines.update":         identity.ScopeByTarget,
+		"inventory.move_lines.delete":         identity.ScopeByTarget,
+		"order.source.manage":                 identity.ScopeShop,
+	}
+}
+
 func TestPermissionsList(t *testing.T) {
 	t.Parallel()
 	want := map[identity.Permission]identity.ScopeKind{
@@ -149,13 +202,8 @@ func TestPermissionsList(t *testing.T) {
 		"report.sales.read": identity.ScopeByTarget, "report.inventory.read": identity.ScopeByTarget,
 		"report.export": identity.ScopeShop, "report.exports.manage": identity.ScopeShop,
 		"customer.export": identity.ScopeShop,
-		// M7 (Task 260): khởi động; lượt chạy và quyết đêm mở là chính sách toàn shop (QĐ-260-2).
-		"catalog.launch.publish": identity.ScopeNone, "inventory.stocktake.opening": identity.ScopeByTarget,
-		"inventory.legacy_return.create": identity.ScopeByTarget, "fulfillment.unmatched.read": identity.ScopeNone,
-		"conversation.t2.read": identity.ScopeByTarget, "channel.golive": identity.ScopeByTarget,
-		"order.fallback.import": identity.ScopeNone, "reporting.launch.read": identity.ScopeNone,
-		"reporting.launch.run": identity.ScopeShop, "reporting.launch.decide": identity.ScopeShop,
 	}
+	maps.Copy(want, laterPermissionScopes())
 	seen := map[identity.Permission]bool{}
 	for _, d := range identity.Permissions {
 		if seen[d.Key] {

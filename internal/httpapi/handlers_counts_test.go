@@ -223,7 +223,7 @@ func TestDashboardAPI_Previous(t *testing.T) {
 	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	reportseed.NineOrders(reportseed.New(t, staff.Owner, tenant), "2026-11-17")
-	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	body := mustOK(t, "dashboard", serveAs(srv, keys, http.MethodGet, "/api/v1/reports/sales/dashboard?from=2026-11-18&to=2026-11-18",
 		"bc@elimaz.test", "", ""), http.StatusOK)
@@ -257,7 +257,7 @@ func TestCountsAPI_Balances(t *testing.T) {
 	})
 	e.listUsers(false, "inventory.read")
 	counts := "/api/v1/inventory/balances/counts?warehouseId="
-	expect(t, "không có inventory.read", e.do(http.MethodGet, counts+e.w1.String(), listCatalogOnly, "", ""),
+	expect(t, "không có inventory.balance.read", e.do(http.MethodGet, counts+e.w1.String(), listCatalogOnly, "", ""),
 		http.StatusForbidden, "forbidden")
 	expect(t, "kho w2 bằng quyền kho w1", e.do(http.MethodGet, counts+e.w2.String(), listReaderW1, "", ""),
 		http.StatusForbidden, "forbidden")

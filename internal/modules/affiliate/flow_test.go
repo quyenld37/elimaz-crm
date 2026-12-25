@@ -83,7 +83,7 @@ func (e *flowEnv) ow() order.Writer {
 	return order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
 }
 
-// open bật chương trình: điều khoản phát hành, quy tắc mặc định 3% và nhóm ctv 4% đã duyệt, chế độ pilot, không đòi COD.
+// open bật chương trình: điều khoản phát hành, quy tắc mặc định 3% và nhóm ctv 4% đã duyệt, chế độ pilot; còn lại theo mặc định.
 func (e *flowEnv) open() affiliate.Terms {
 	e.t.Helper()
 	var terms affiliate.Terms
@@ -112,7 +112,7 @@ func (e *flowEnv) open() affiliate.Terms {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		s.Mode, s.RequireCODSettled = affiliate.ModePilot, false
+		s.Mode = affiliate.ModePilot
 		_, _, err = e.w.SaveSettings(ctx, tx, s, v, e.sa, t0)
 		return err //nolint:wrapcheck // test
 	})
@@ -234,22 +234,42 @@ func (e *flowEnv) ship(o order.Order, step order.ShipmentStep, at time.Time) uui
 	return s
 }
 
-// ret: khách trả qty chiếc của dòng i, kho nhận (tốt).
-func (e *flowEnv) ret(o order.Order, i, qty int, at time.Time) {
+// openReturn: khách báo trả qty chiếc của dòng i, kho chưa nhận.
+func (e *flowEnv) openReturn(o order.Order, i, qty int, at time.Time) order.Return {
 	e.t.Helper()
 	in := order.CreateReturnInput{
 		Kind: order.ReturnCustomer, Reason: "không vừa", Lines: []order.ReturnLineInput{{OrderItemID: o.Items[i].ID, Quantity: qty}},
 	}
+	var r order.Return
+	e.app(func(tx pgx.Tx) (err error) {
+		r, err = e.ow().CreateReturn(e.t.Context(), tx, e.shop.Seller, o.ID, in, e.oa, at)
+		return err //nolint:wrapcheck // test
+	})
+	return r
+}
+
+// ret: khách trả qty chiếc của dòng i, kho nhận (tốt).
+func (e *flowEnv) ret(o order.Order, i, qty int, at time.Time) {
+	e.t.Helper()
+	r := e.openReturn(o, i, qty, at)
 	e.app(func(tx pgx.Tx) error {
-		r, err := e.ow().CreateReturn(e.t.Context(), tx, e.shop.Seller, o.ID, in, e.oa, at)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = e.ow().ReceiveReturnQty(e.t.Context(), tx, e.shop.Seller, r.ID, r.Version,
+		_, err := e.ow().ReceiveReturnQty(e.t.Context(), tx, e.shop.Seller, r.ID, r.Version,
 			[]order.ReceiveQtyLine{{OrderItemID: o.Items[i].ID, Sellable: int32(qty)}}, e.oa, at) //nolint:gosec // test
 		return err //nolint:wrapcheck // test
 	})
 	e.sync(o.ID, at)
+}
+
+// reverse: hãng sửa "đã giao" của vận đơn s, đơn về đã xác nhận; sự kiện chưa tới module CTV (gọi sync).
+func (e *flowEnv) reverse(o order.Order, s uuid.UUID, at time.Time) {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx) error {
+		applied, err := e.ow().ReverseDelivery(e.t.Context(), tx, e.shop.Seller, o.ID, s, uuid.New(), "carrier_corrected", e.oa, at)
+		if err == nil && !applied {
+			err = errors.New("đảo giao không áp dụng")
+		}
+		return err
+	})
 }
 
 func (e *flowEnv) commissions(orderID uuid.UUID) []affiliate.CommissionRow {
@@ -601,10 +621,7 @@ func TestFlow_DeliveryReversedThenRedelivered(t *testing.T) {
 	s := e.deliver(o, t0.Add(time.Hour))
 	e.wantBalances("giao", a1.ID, affiliate.Balances{Pending: 26400})
 	// [TD10] Hãng sửa "đã giao": về dự kiến, sổ về 0; giao lại: ghi nhận lần hai với khóa mới.
-	e.app(func(tx pgx.Tx) error {
-		_, err := e.ow().ReverseDelivery(e.t.Context(), tx, e.shop.Seller, o.ID, s, uuid.New(), "carrier_corrected", e.oa, t0.Add(2*time.Hour))
-		return err //nolint:wrapcheck // test
-	})
+	e.reverse(o, s, t0.Add(2*time.Hour))
 	e.sync(o.ID, t0.Add(2*time.Hour))
 	e.wantBalances("đảo giao", a1.ID, affiliate.Balances{Estimated: 26400})
 	// Giao lại cùng vận đơn thì sổ tồn của module order không cho (khóa bước); đường thật là hãng hoàn về → đơn hủy.
@@ -615,6 +632,77 @@ func TestFlow_DeliveryReversedThenRedelivered(t *testing.T) {
 		if c.AffiliateCommission.Status != "estimated" || c.AffiliateCommission.ApproveAfter != nil {
 			t.Fatalf("sau đảo giao hoa hồng phải về dự kiến: %+v", c.AffiliateCommission)
 		}
+	}
+	e.reconcileOK("cuối")
+}
+
+// Hãng báo đã giao, sửa lại thành hoàn, kho nhận hàng về: hoa hồng hủy, mọi ngăn về 0, không lượt duyệt nào nhặt lại. Kết
+// quả như nhau dù hoa hồng đã Được duyệt hay chưa, dù sự kiện chạy từng cái hay dồn một lần.
+func TestFlow_DeliveryReversedThenReturned(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name             string
+		approved, atOnce bool
+		entries          int
+	}{
+		{name: "chờ duyệt", entries: 8},
+		{name: "chờ duyệt, sự kiện dồn", atOnce: true, entries: 8},
+		{name: "được duyệt", approved: true, entries: 12},
+		{name: "được duyệt, sự kiện dồn", approved: true, atOnce: true, entries: 12},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newFlowEnv(t)
+			f, o, shipment, due := e.deliveredOrder()
+			if c.approved {
+				e.wantApprove("trước khi đảo", due, 2, 0)
+			}
+			at := due.Add(time.Hour)
+			e.reverse(o, shipment, at)
+			if !c.atOnce {
+				e.sync(o.ID, at)
+				e.wantMoney("đảo giao", f.ID, affiliate.Balances{Estimated: orderCommission}, c.entries)
+			}
+			e.returnToShop(o, shipment, at)
+			e.wantOrderStatus(o.ID, order.StatusReturned)
+			for range 2 { // sự kiện lặp không đổi gì
+				e.sync(o.ID, at)
+				e.wantStatuses("hoàn về", o.ID, f.ID, 2, "cancelled", "returned_before_delivery")
+				e.wantMoney("hoàn về", f.ID, affiliate.Balances{}, c.entries)
+			}
+			e.wantApprove("hết 14 ngày mới", at.AddDate(0, 0, 15), 0, 0)
+			e.wantMoney("hết 14 ngày mới", f.ID, affiliate.Balances{}, c.entries)
+			e.reconcileOK("cuối")
+		})
+	}
+}
+
+// Hoa hồng đã chi rồi đơn mới bị đảo và hoàn: khoản đã trả giữ nguyên trong sổ, số được duyệt âm để trừ kỳ sau.
+func TestFlow_PaidThenReversedAndReturned(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	f := e.payable(1)[0]
+	r := e.approvedRun("2027-01", inFeb)
+	_, ps := e.run(r.ID)
+	e.pay(ps[f.ID], inFeb)
+	e.wantMoney("đã trả", f.ID, affiliate.Balances{Paid: orderCommission}, 10)
+
+	var o order.Order
+	e.app(func(tx pgx.Tx) error {
+		rows, err := affiliate.ListCommissions(t.Context(), tx, affiliate.CommissionFilter{AffiliateID: &f.ID, Limit: 1})
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		o, err = order.Get(t.Context(), tx, e.shop.Seller, rows[0].AffiliateCommission.OrderID)
+		return err //nolint:wrapcheck // test
+	})
+	e.reverse(o, *o.CurrentShipmentID, inMar)
+	e.returnToShop(o, *o.CurrentShipmentID, inMar)
+	e.sync(o.ID, inMar)
+	e.wantStatuses("hoàn về", o.ID, f.ID, 2, "cancelled", "returned_before_delivery")
+	e.wantMoney("hoàn về", f.ID, affiliate.Balances{Approved: -orderCommission, Paid: orderCommission}, 14)
+	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM affiliate.affiliate_transfers WHERE kind = 'clawback'"); n != 2 {
+		t.Fatalf("muốn 2 bút toán thu hồi, có %d", n)
 	}
 	e.reconcileOK("cuối")
 }
@@ -696,14 +784,14 @@ func TestFlow_ScreenNumbers(t *testing.T) { //nolint:gocognit // một kịch b�
 		if m.ApprovedTotal != 0 || m.ReadyCount != 0 || m.ActiveRecent != 1 || m.MonthDelivered != 660000 || m.PrevMonthDelivered != 0 {
 			t.Fatalf("ô số danh sách: %+v", m)
 		}
-		rows, err := affiliate.List(ctx, tx, "", "", nil, 10, now)
+		rows, err := affiliate.List(ctx, tx, affiliate.ListFilter{}, nil, 10, now)
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		if len(rows) != 1 || rows[0].AffiliateAffiliate.ID != a1.ID || rows[0].OrdersRecent != 1 || rows[0].DeliveredRecent != 660000 {
 			t.Fatalf("dòng danh sách: %+v", rows)
 		}
-		if rows, err = affiliate.List(ctx, tx, "", "", nil, 10, now.AddDate(0, 0, affiliate.RecentDays)); err != nil || rows[0].OrdersRecent != 0 {
+		if rows, err = affiliate.List(ctx, tx, affiliate.ListFilter{}, nil, 10, now.AddDate(0, 0, affiliate.RecentDays)); err != nil || rows[0].OrdersRecent != 0 {
 			t.Fatalf("ngoài 30 ngày không đếm: %+v %v", rows, err)
 		}
 		c, err := affiliate.CommissionSummaryAt(ctx, tx, now)
