@@ -17,7 +17,6 @@ import type {
   ProductCover,
   Return,
   ReturnItem,
-  Shipment,
   VariantSearchHit,
 } from "../../api";
 import { client } from "../../api/client.gen";
@@ -48,8 +47,6 @@ export type OrderRow = OrderListItem & {
 /** Khối lượng một cái, gram: bảng sản phẩm ở tab In & đóng gói. */
 export type PackItem = OrderItem & { weightGrams?: number };
 export type VariantHit = VariantSearchHit & { thumbnail?: ProductCover; available?: number };
-/** Mã in trên phiếu gửi của SPX. */
-export type LabelShipment = Shipment & { sortCode?: string; returnSortCode?: string; zoneCode?: string };
 
 export type ReturnLine = ReturnItem & {
   name?: string;

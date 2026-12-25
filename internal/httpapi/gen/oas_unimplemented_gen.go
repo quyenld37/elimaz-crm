@@ -2143,6 +2143,21 @@ func (UnimplementedHandler) GetSalesReportRunFile(ctx context.Context, params Ge
 	return r, ht.ErrNotImplemented
 }
 
+// GetSalesRevenue implements getSalesRevenue operation.
+//
+// Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách
+// trả trừ ở ngày kho nhận. Đơn đã giao rồi bị hãng đảo không tính, trừ phần
+// khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất trước.
+// Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn,
+// và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi nhuận chưa
+// cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit, missingCost.
+// Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/revenue
+func (UnimplementedHandler) GetSalesRevenue(ctx context.Context, params GetSalesRevenueParams) (r GetSalesRevenueRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetShipment implements getShipment operation.
 //
 // Quyền fulfillment.read theo đích kho của tài khoản hãng của vận đơn.
