@@ -18,6 +18,10 @@ const stockVariantCols = "x.variant_id, v.sku, v.product_name, v.color, v.size, 
 // stockVariantJoin nối nguồn x với biến thể cùng người bán (ADR-29).
 const stockVariantJoin = "JOIN catalog.variants_v v ON v.variant_id = x.variant_id AND v.seller_id = x.seller_id"
 
+// stockNonZero ẩn dòng mọi ngăn bằng 0; câu trang (stockSQL) và câu tổng (stockTotalsSQL) dùng chung để tổng luôn bằng
+// tổng các dòng.
+const stockNonZero = "(x.on_hand <> 0 OR x.held <> 0 OR x.in_transit <> 0 OR x.damaged <> 0)"
+
 // stockFilter dựng phần WHERE chung của ba câu tồn trên nguồn x (có variant_id, warehouse_id, seller_id) nối
 // catalog.variants_v v: người bán own (ADR-29), phạm vi kho (không AllWarehouses → chỉ WarehouseIDs), kho lọc, tiền tố
 // SKU (khoảng [p, p || U+10FFFF) theo thứ tự byte của text_pattern_ops như catalog.search_variants, 0123), con trỏ.
@@ -62,7 +66,7 @@ FROM ` + src + `
 ` + stockVariantJoin + `
 JOIN inventory.warehouses_v w ON w.warehouse_id = x.warehouse_id
 WHERE ` + where + f + `
-	AND (x.on_hand <> 0 OR x.held <> 0 OR x.in_transit <> 0 OR x.damaged <> 0)
+	AND ` + stockNonZero + `
 ORDER BY ` + stockKeyOrder + `
 LIMIT ` + b.Arg(a.limit+1), nil
 }
