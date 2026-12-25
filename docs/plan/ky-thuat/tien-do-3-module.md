@@ -49,8 +49,8 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | Màn 5 | Menu Kho hàng | Haiku | ✅ Đã pass | 25/12 | Commit `d1e70314`; tsc, eslint sạch; vitest 383 test đạt; điều phối tự xem 1512, đường cũ chuyển về Xuất nhập kho |
 | Màn 6 | Tự kiểm trọn luồng | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
 | KHO-1 | Loại phiếu, dòng phiếu, quyền ghi sổ | Sonnet | ✅ Đã pass | 25/12 | PR 44 đã gộp, reviewer ĐẠT, CI xanh |
-| KHO-2 | Giá vốn bình quân | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-2-gia-von-2512`; viết xong, reviewer đang soát |
-| KHO-3 | Danh sách gộp mọi phiếu | Opus | ⬜ Chưa | | |
+| KHO-2 | Giá vốn bình quân | Opus | 🔄 Đang làm | 25/12 | PR 52, reviewer ĐẠT, chờ CI rồi tự gộp |
+| KHO-3 | Danh sách gộp mọi phiếu | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-3-danh-sach-phieu-2512` |
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ⬜ Chưa | | |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ⬜ Chưa | | |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
