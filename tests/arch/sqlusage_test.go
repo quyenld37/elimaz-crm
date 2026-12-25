@@ -254,6 +254,8 @@ func viewReadExceptions() map[string][]string {
 			"fulfillment.unmatched_carrier_events_v", "inventory.legacy_returns_v",
 			// Báo cáo chiết khấu (Task 578): lượt dùng mã, chiến dịch web và giảm của chiến dịch trên dòng đơn.
 			"promotion.coupon_redemptions_v", "promotion.web_campaigns_v", "ord.order_campaign_lines_v",
+			// Doanh thu, Bán chạy (BC-2, BC-3): Giá vốn đã lưu lúc giao của dòng đơn.
+			"inventory.order_item_costs_v",
 		},
 	}
 }

@@ -8334,6 +8334,54 @@ export type SalesDiscountsReportResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+/**
+ * Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read
+ */
+export type SalesRevenueRow = {
+    /**
+     * YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng
+     */
+    key: string;
+    /**
+     * Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả
+     */
+    placed: SignedMoney;
+    /**
+     * Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả
+     */
+    delivered: SignedMoney;
+    discount: SignedMoney;
+    /**
+     * delivered trừ discount
+     */
+    revenue: SignedMoney;
+    /**
+     * Giá vốn lúc giao của các dòng có Giá vốn
+     */
+    cost?: SignedMoney;
+    /**
+     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây
+     */
+    profit?: SignedMoney;
+    /**
+     * Số dòng hàng bán, hàng trả thiếu Giá vốn (không phải 0 đồng)
+     */
+    missingCost?: ReportCount;
+};
+
+export type SalesRevenueReport = {
+    status: 'ready';
+    period: ReportPeriod;
+    rows: Array<SalesRevenueRow>;
+    total: SalesRevenueRow;
+};
+
+export type SalesRevenueReportResponse = ({
+    status: 'ready';
+} & SalesRevenueReport) | ({
+    status: 'run_in_background';
+} & RunInBackground);
+
 export type SalesBestSellerRow = {
     productId: string;
     /**
@@ -8505,13 +8553,13 @@ export type InventoryMovementsResponse = ({
 } & RunInBackground);
 
 /**
- * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts; họ inventory: stock, stock_movements, products; họ customers: customers
+ * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers
  */
-export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts';
+export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts' | 'revenue';
 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
- * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, q; products:
+ * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
  * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
  * ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
  *
@@ -23412,6 +23460,48 @@ export type GetSalesDiscountsReportResponses = {
 };
 
 export type GetSalesDiscountsReportResponse = GetSalesDiscountsReportResponses[keyof GetSalesDiscountsReportResponses];
+
+export type GetSalesRevenueData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Mỗi dòng là một ngày (day) hay một tháng (month), giờ Việt Nam
+         */
+        groupBy: 'day' | 'month';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+    };
+    url: '/api/v1/reports/sales/revenue';
+};
+
+export type GetSalesRevenueErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesRevenueError = GetSalesRevenueErrors[keyof GetSalesRevenueErrors];
+
+export type GetSalesRevenueResponses = {
+    /**
+     * getSalesRevenue
+     */
+    200: SalesRevenueReportResponse;
+};
+
+export type GetSalesRevenueResponse = GetSalesRevenueResponses[keyof GetSalesRevenueResponses];
 
 export type GetSalesBestSellersData = {
     body?: never;

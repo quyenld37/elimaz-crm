@@ -19618,6 +19618,108 @@ func (s *Server) handleGetSalesReportRunFileRequest(args [1]string, argsEscaped 
 	}
 }
 
+// handleGetSalesRevenueRequest handles getSalesRevenue operation.
+//
+// Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách
+// trả trừ ở ngày kho nhận. Đơn đã giao rồi bị hãng đảo không tính, trừ phần
+// khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất trước.
+// Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn,
+// và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi nhuận chưa
+// cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit, missingCost.
+// Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/revenue
+func (s *Server) handleGetSalesRevenueRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSalesRevenueOperation,
+			ID:   "getSalesRevenue",
+		}
+	)
+	params, err := decodeGetSalesRevenueParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSalesRevenueRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSalesRevenueOperation,
+			OperationSummary: "Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)",
+			OperationID:      "getSalesRevenue",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "groupBy",
+					In:   "query",
+				}: params.GroupBy,
+				{
+					Name: "warehouseIds",
+					In:   "query",
+				}: params.WarehouseIds,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSalesRevenueParams
+			Response = GetSalesRevenueRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSalesRevenueParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSalesRevenue(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSalesRevenue(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSalesRevenueResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetShipmentRequest handles getShipment operation.
 //
 // Quyền fulfillment.read theo đích kho của tài khoản hãng của vận đơn.

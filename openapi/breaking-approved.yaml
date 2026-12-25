@@ -4,15 +4,15 @@
 # Dòng thiếu một trong ba trường không được tính. Xóa dòng sau khi thay đổi đã gộp vào main (dòng còn lại sẽ cho
 # qua mọi thay đổi phá vỡ sau này của cùng operation).
 approved:
-  - {operationId: listCustomerExports, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: createCustomerExport, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: getCustomerExport, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: listInventoryReportRuns, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: createInventoryReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: getInventoryReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: listSalesReportRuns, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: createSalesReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-  - {operationId: getSalesReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: listCustomerExports, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: createCustomerExport, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: getCustomerExport, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: listInventoryReportRuns, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: createInventoryReportRun, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: getInventoryReportRun, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: listSalesReportRuns, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: createSalesReportRun, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
+  - {operationId: getSalesReportRun, reason: "BC-2: thêm giá trị revenue (Doanh thu theo thời gian) vào khóa báo cáo ReportKey; chỉ mở rộng, màn hình có nhãn cho giá trị này", approvedOn: 2026-12-25}
   - {operationId: listCustomers, reason: "Task 573: bỏ 2 nhóm cũ (khách quen, mua lần đầu) thay bằng 4 nhóm theo Nhanh và ngưỡng sửa được; Task 576 mới gộp 29/11, chưa có người dùng ngoài console (cùng task cập nhật)", approvedOn: 2026-11-29}
   - {operationId: countCustomers, reason: "Task 573: bỏ 2 nhóm cũ (khách quen, mua lần đầu) thay bằng 4 nhóm theo Nhanh và ngưỡng sửa được; Task 576 mới gộp 29/11, chưa có người dùng ngoài console (cùng task cập nhật)", approvedOn: 2026-11-29}
   - {operationId: createOrder, reason: "Plan Đơn hàng máy chủ PR 2: CancelReason (phản hồi) thêm 6 lý do hủy theo Nhanh (wrong_product, shipping_fee_high, no_prepay, slow_delivery, bought_in_store, deleted); chỉ mở rộng, màn hình tra bảng nhãn có mục mặc định", approvedOn: 2026-12-23}
