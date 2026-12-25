@@ -353,8 +353,11 @@ func TestProducts_Total(t *testing.T) {
 	if got := e.walk(queries.ProductFilter{Code: "M5", Status: []string{"active"}}, 2); len(got) != 0 {
 		t.Errorf("có chọn trạng thái thì theo trạng thái: %v", got)
 	}
+	if got := e.walk(queries.ProductFilter{Code: " M4-14 "}, 2); !slices.Equal(got, []string{"M4"}) {
+		t.Errorf("khoảng trắng đầu cuối phải được bỏ: %v", got)
+	}
 	for code, want := range map[string][]string{
-		"m2": {"M2"}, "M5": {"M5"}, " M4-14 ": {"M4"}, "m4-14": {"M4"}, "Bc0015": {"M5"}, "bc0015": nil, "M": nil, "M4-1": nil,
+		"m2": {"M2"}, "M5": {"M5"}, "m4-14": {"M4"}, "Bc0015": {"M5"}, "bc0015": nil, "M": nil, "M4-1": nil,
 	} {
 		if got := e.walk(queries.ProductFilter{Code: code}, 2); !slices.Equal(got, want) {
 			t.Errorf("code %q: %v, muốn %v", code, got, want)
@@ -567,6 +570,28 @@ func timePage(t *testing.T, app *db.DB, tenant uuid.UUID, f queries.ProductFilte
 	return took
 }
 
+// explainPage trả kế hoạch chạy thật của câu trang, để đọc trong log CI khi quá trần.
+func explainPage(t *testing.T, app *db.DB, tenant uuid.UUID, f queries.ProductFilter) string {
+	t.Helper()
+	sql, args, err := queries.ProductsStatementSQL(f, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	err = tenancy.WithTenant(t.Context(), app, tenant, func(tx pgx.Tx) error {
+		rows, err := tx.Query(t.Context(), "EXPLAIN (ANALYZE, BUFFERS) "+sql, args...)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		lines, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err //nolint:wrapcheck // test
+	}, db.TxAPI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(lines, "\n")
+}
+
 // TestProducts_PageSpeed đo trang đầu của mọi kiểu xếp và hai lọc tồn. Lấy lần nhanh nhất trong 5: máy CI chạy nhiều
 // gói cùng một PostgreSQL, lần nhanh nhất mới phản ánh câu SQL chứ không phải tải lúc đó. Không chạy song song.
 func TestProducts_PageSpeed(t *testing.T) {
@@ -594,7 +619,7 @@ func TestProducts_PageSpeed(t *testing.T) {
 		}
 		t.Logf("3.000 × 12, trang 50, %s: %v", name, best)
 		if best >= speedBudget {
-			t.Errorf("%s: %v, trần %v", name, best, speedBudget)
+			t.Errorf("%s: %v, trần %v\n%s", name, best, speedBudget, explainPage(t, app, ids[0], f))
 		}
 	}
 	for _, sort := range everySort() {

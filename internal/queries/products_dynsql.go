@@ -371,16 +371,16 @@ func (t categoryTree) path(id uuid.UUID) []string {
 
 // productsQuery là câu trang của ListProducts, tách phần để thêm cột tổng số.
 type productsQuery struct {
-	cols, count, from string
-	args              []any
+	with, cols, count, from string
+	args                    []any
 }
 
 // page là câu trang không có cột tổng (explain_test đọc phần này qua productsSQL).
-func (q productsQuery) page() string { return q.cols + "\n" + q.from }
+func (q productsQuery) page() string { return q.with + q.cols + "\n" + q.from }
 
 // statement là câu ListProducts chạy: thêm tổng số mẫu khớp bộ lọc làm cột cuối. Câu con đó không tương quan nên
 // PostgreSQL chỉ tính một lần cho cả trang.
-func (q productsQuery) statement() string { return q.cols + ", (" + q.count + ")\n" + q.from }
+func (q productsQuery) statement() string { return q.with + q.cols + ", (" + q.count + ")\n" + q.from }
 
 // productsSQL trả phần trang của câu ListProducts (không có cột tổng) và tham số.
 func productsSQL(f ProductFilter, inCategory []uuid.UUID) (string, []any, error) {
@@ -441,10 +441,10 @@ func cursorCond(c Cursor, key productKey, desc bool, arg func(any) string) strin
 			key.expr + " IS NULL)"
 	}
 	var value any
-	switch {
-	case key.cast == "timestamptz":
+	switch key.cast {
+	case "timestamptz":
 		value = c.UpdatedAt
-	case key.cast == "text":
+	case "text":
 		value = c.Text
 	default:
 		value = c.Num
@@ -479,9 +479,16 @@ func buildProductsQuery(f ProductFilter, inCategory []uuid.UUID) (productsQuery,
 		last = " NULLS LAST"
 	}
 	where := "p.seller_id = $1 AND p.deleted_at IS NULL" + conds
+	source, with := "catalog.products_v", ""
+	if f.Stock == StockInStock || f.Stock == StockAvailable {
+		// Lọc này cộng tồn của mọi mẫu: tính một lần, trang và tổng số cùng đọc kết quả.
+		with = "WITH m AS MATERIALIZED (\n\tSELECT p.seller_id, p.product_id, p.code, p.name, p.name_search, p.status, p.category_id, p.updated_at" +
+			"\n\tFROM catalog.products_v AS p\n\tWHERE " + where + "\n)\n"
+		source, where = "m", "true"
+	}
 	var page strings.Builder
 	page.WriteString("SELECT p.seller_id, p.product_id, p.code, p.name, p.status, p.category_id, p.updated_at, " + key.expr +
-		" AS sk\n\tFROM catalog.products_v AS p")
+		" AS sk\n\tFROM " + source + " AS p")
 	if key.lateral != "" {
 		page.WriteString("\n\tCROSS JOIN LATERAL (" + key.lateral + ") AS sk")
 	}
@@ -491,8 +498,9 @@ func buildProductsQuery(f ProductFilter, inCategory []uuid.UUID) (productsQuery,
 	}
 	page.WriteString("\n\tORDER BY " + key.expr + dir + last + ", p.product_id" + dir + "\n\tLIMIT " + strconv.Itoa(f.Limit+1))
 	return productsQuery{
+		with:  with,
 		cols:  productCols(f, key, args),
-		count: "SELECT count(*) FROM catalog.products_v AS p WHERE " + where,
+		count: "SELECT count(*) FROM " + source + " AS p WHERE " + where,
 		from:  productsFrom(page.String(), "ORDER BY k.sk"+dir+last+", k.product_id"+dir),
 		args:  args.args,
 	}, nil
