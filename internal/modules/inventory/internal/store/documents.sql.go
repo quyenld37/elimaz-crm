@@ -474,7 +474,7 @@ func (q *Queries) LockDocument(ctx context.Context, id uuid.UUID) (LockDocumentR
 }
 
 const lockPostedDocument = `-- name: LockPostedDocument :one
-SELECT d.kind, d.status, d.version, d.warehouse_id, d.party, d.note,
+SELECT d.kind, d.status, d.version, d.warehouse_id, d.party, d.note, (d.supplier_id IS NOT NULL)::bool AS has_supplier,
        (d.deleted_at IS NOT NULL)::bool AS deleted,
        EXISTS (SELECT 1 FROM inventory.legacy_returns AS r WHERE r.stock_document_id = d.id)::bool AS legacy
 FROM inventory.stock_documents AS d
@@ -489,6 +489,7 @@ type LockPostedDocumentRow struct {
 	WarehouseID uuid.UUID
 	Party       string
 	Note        string
+	HasSupplier bool
 	Deleted     bool
 	Legacy      bool
 }
@@ -504,6 +505,7 @@ func (q *Queries) LockPostedDocument(ctx context.Context, id uuid.UUID) (LockPos
 		&i.WarehouseID,
 		&i.Party,
 		&i.Note,
+		&i.HasSupplier,
 		&i.Deleted,
 		&i.Legacy,
 	)

@@ -77,7 +77,7 @@ func (h *handler) ListTrafficSources(ctx context.Context) (gen.ListTrafficSource
 	return out, nil
 }
 
-// CreateTrafficSource (POST /api/v1/traffic-sources, order.settings.manage) → 201; tên trùng → 409 already_exists.
+// CreateTrafficSource (POST /api/v1/traffic-sources, order.source.manage) → 201; tên trùng → 409 already_exists.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateTrafficSource(ctx context.Context, req *gen.CreateTrafficSourceRequest, _ gen.CreateTrafficSourceParams) (gen.CreateTrafficSourceRes, error) {
@@ -94,7 +94,7 @@ func (h *handler) CreateTrafficSource(ctx context.Context, req *gen.CreateTraffi
 	return out.(*gen.TrafficSource), nil //nolint:forcetypeassert // fn trên trả *gen.TrafficSource
 }
 
-// UpdateTrafficSource (PATCH /api/v1/traffic-sources/{sourceId}, order.settings.manage): đổi tên, bật tắt, vị trí khi
+// UpdateTrafficSource (PATCH /api/v1/traffic-sources/{sourceId}, order.source.manage): đổi tên, bật tắt, vị trí khi
 // version khớp.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

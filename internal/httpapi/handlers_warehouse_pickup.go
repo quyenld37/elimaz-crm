@@ -14,7 +14,7 @@ import (
 )
 
 // Vùng warehouse_pickup (kế hoạch M3, Task M3-09): địa chỉ lấy hàng của kho (của shop, không phải của khách).
-// Quyền fulfillment.settings.manage (toàn shop, guard kiểm trước handler). Audit chỉ ghi tên trường đổi, không giá trị.
+// Quyền shop.settings.manage (toàn shop, guard kiểm trước handler). Audit chỉ ghi tên trường đổi, không giá trị.
 
 // GetWarehousePickup (GET /api/v1/inventory/warehouses/{id}/pickup, Task M3-41): địa chỉ lấy hàng đang lưu và version
 // để màn gửi khi ghi; trường chưa ghi bỏ trống. Kho không có (hay tenant khác) → 404.

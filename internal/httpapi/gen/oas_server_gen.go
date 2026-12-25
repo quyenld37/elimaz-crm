@@ -209,7 +209,7 @@ type Handler interface {
 	CancelShipment(ctx context.Context, req *CancelShipmentRequest, params CancelShipmentParams) (CancelShipmentRes, error)
 	// CancelStockDocument implements cancelStockDocument operation.
 	//
-	// Hủy phiếu nháp.
+	// Phiếu của nhà cung cấp đòi thêm khóa như createStockDocument.
 	//
 	// POST /api/v1/inventory/documents/{id}/cancel
 	CancelStockDocument(ctx context.Context, req *StockDocumentVersion, params CancelStockDocumentParams) (CancelStockDocumentRes, error)
@@ -358,10 +358,11 @@ type Handler interface {
 	CountAuditLogs(ctx context.Context, params CountAuditLogsParams) (CountAuditLogsRes, error)
 	// CountBalances implements countBalances operation.
 	//
-	// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
-	// dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants: tổng cái
-	// và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn; lowStock,
-	// outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+	// Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có
+	// dòng số dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants:
+	// tổng cái và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn;
+	// lowStock, outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán
+	// âm).
 	//
 	// GET /api/v1/inventory/balances/counts
 	CountBalances(ctx context.Context, params CountBalancesParams) (CountBalancesRes, error)
@@ -645,8 +646,8 @@ type Handler interface {
 	CreateOrder(ctx context.Context, req *CreateOrderRequest, params CreateOrderParams) (CreateOrderRes, error)
 	// CreateProduct implements createProduct operation.
 	//
-	// Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh
-	// EAN-13).
+	// Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
+	// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2).
 	//
 	// POST /api/v1/catalog/products
 	CreateProduct(ctx context.Context, req *CreateProductRequest, params CreateProductParams) (CreateProductRes, error)
@@ -711,7 +712,8 @@ type Handler interface {
 	// CreateStockDocument implements createStockDocument operation.
 	//
 	// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
-	// của phiếu.
+	// của phiếu. Phiếu nhập của nhà cung cấp đòi thêm inventory.receipt.create, phiếu
+	// trả nhà cung cấp inventory.supplier_return.create (PQ-2).
 	//
 	// POST /api/v1/inventory/documents
 	CreateStockDocument(ctx context.Context, req *CreateStockDocumentRequest, params CreateStockDocumentParams) (CreateStockDocumentRes, error)
@@ -897,7 +899,12 @@ type Handler interface {
 	// lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi
 	// null thì bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm
 	// variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409
-	// document_not_editable.
+	// document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2),
+	// thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update,
+	// phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai,
+	// đổi thành phiếu của nhà cung cấp cần thêm khóa như createStockDocument); đổi ghi
+	// chú inventory.documents.note; đổi số lượng, giá, thêm dòng inventory.move_lines.update;
+	// bỏ dòng inventory.move_lines.delete.
 	//
 	// PUT /api/v1/inventory/documents/{id}/posted
 	EditPostedStockDocument(ctx context.Context, req *EditPostedStockDocumentRequest, params EditPostedStockDocumentParams) (EditPostedStockDocumentRes, error)
@@ -1756,9 +1763,9 @@ type Handler interface {
 	ListAutomationRules(ctx context.Context, params ListAutomationRulesParams) (ListAutomationRulesRes, error)
 	// ListBalances implements listBalances operation.
 	//
-	// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã có
-	// dòng số dư ở kho đó. available = onHand − damaged − held − inTransit, có thể âm
-	// sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng available < 0. Biến thể
+	// Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã
+	// có dòng số dư ở kho đó. available = onHand − damaged − held − inTransit, có thể
+	// âm sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng available < 0. Biến thể
 	// khớp q tối đa 100.
 	//
 	// GET /api/v1/inventory/balances
@@ -2401,8 +2408,9 @@ type Handler interface {
 	// PostStockDocument implements postStockDocument operation.
 	//
 	// Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
-	// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
-	// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
+	// phiếu; phiếu của nhà cung cấp đòi thêm khóa như createStockDocument. Dòng phiếu
+	// nhập có giá làm đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu
+	// catalog.cost.read → 403 forbidden, không ghi gì.
 	//
 	// POST /api/v1/inventory/documents/{id}/post
 	PostStockDocument(ctx context.Context, req *PostStockDocumentRequest, params PostStockDocumentParams) (PostStockDocumentRes, error)
@@ -2615,7 +2623,8 @@ type Handler interface {
 	// ReplaceStockDocumentLines implements replaceStockDocumentLines operation.
 	//
 	// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
-	// của phiếu.
+	// của phiếu. Phiếu nhập của nhà cung cấp đòi thêm inventory.receipt.create, phiếu
+	// trả nhà cung cấp inventory.supplier_return.create (PQ-2).
 	//
 	// PUT /api/v1/inventory/documents/{id}/lines
 	ReplaceStockDocumentLines(ctx context.Context, req *ReplaceStockDocumentLinesRequest, params ReplaceStockDocumentLinesParams) (ReplaceStockDocumentLinesRes, error)
@@ -3264,7 +3273,9 @@ type Handler interface {
 	UpdatePageSettings(ctx context.Context, req *UpdatePageSettingsRequest, params UpdatePageSettingsParams) (UpdatePageSettingsRes, error)
 	// UpdateProduct implements updateProduct operation.
 	//
-	// Sửa tên, mô tả, bài viết, trạng thái của mẫu khi version còn khớp.
+	// Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update;
+	// thiếu → 403 forbidden, không ghi gì. Gửi lại đúng giá trị đang lưu không tính là
+	// đổi (PQ-2).
 	//
 	// PATCH /api/v1/catalog/products/{id}
 	UpdateProduct(ctx context.Context, req *UpdateProductRequest, params UpdateProductParams) (UpdateProductRes, error)

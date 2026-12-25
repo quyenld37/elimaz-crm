@@ -45,13 +45,13 @@ func newCatalogAPIEnv(t *testing.T) *catalogAPIEnv {
 		})
 	}
 	m := e.staff.User(t, e.tenant, catalogManager, "active")
-	e.staff.Grant(t, e.tenant, m, []string{"catalog.manage", "catalog.read", "catalog.cost.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, m, withSplit("catalog.manage", "catalog.read", "catalog.cost.read"), "all", "")
 	nc := e.staff.User(t, e.tenant, catalogNoCost, "active")
-	e.staff.Grant(t, e.tenant, nc, []string{"catalog.manage", "catalog.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, nc, withSplit("catalog.manage", "catalog.read"), "all", "")
 	v := e.staff.User(t, e.tenant, catalogViewer, "active")
-	e.staff.Grant(t, e.tenant, v, []string{"catalog.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, v, withSplit("catalog.read"), "all", "")
 	ub := e.staff.User(t, b, catalogOtherB, "active")
-	e.staff.Grant(t, b, ub, []string{"catalog.manage", "catalog.read", "catalog.cost.read"}, "all", "")
+	e.staff.Grant(t, b, ub, withSplit("catalog.manage", "catalog.read", "catalog.cost.read"), "all", "")
 	e.srv = testServer(t, e.staff, e.keys, 0)
 	return e
 }
