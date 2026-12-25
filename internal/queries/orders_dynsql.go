@@ -281,8 +281,9 @@ func OrderLabelCond(l orderview.LabelKey) (string, error) {
 		return "(o.status = 'new' AND o.pending_reason = 'discount_approval')", nil
 	case orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock:
 		return "(o.status = 'new' AND o.pending_reason = '" + string(l) + "')", nil
+	default:
+		return "", fmt.Errorf("nhãn đơn lạ: %w", ErrInvalidOrderFilter)
 	}
-	return "", fmt.Errorf("nhãn đơn lạ: %w", ErrInvalidOrderFilter)
 }
 
 // confirmedLabelCond trả điều kiện của các nhãn suy từ đơn đã xác nhận (trục vận đơn, đóng gói); false với nhãn khác.
@@ -303,8 +304,9 @@ func confirmedLabelCond(l orderview.LabelKey, status, ss string) (string, bool) 
 	case orderview.LabelConfirmed:
 		return "(" + status + noShipLbl + " AND o.packing_status <> 'picking' AND NOT (o.packing_status = 'packed' AND " +
 			ss + " = ''))", true
+	default:
+		return "", false
 	}
-	return "", false
 }
 
 // statusGroupCond trả điều kiện SQL (bí danh o, s như OrderLabelCond) của nhóm g, khớp orderview.StatusGroupOf: các
