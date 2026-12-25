@@ -62,7 +62,7 @@ export type Error = {
      */
     drafts?: Array<LiveDraftRef>;
     /**
-     * Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161)
+     * Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161); print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu chữ không được phép (CD-3)
      */
     name?: string;
     assignee?: Actor;
@@ -4692,6 +4692,83 @@ export type PutShopProfileRequest = {
     phone: string;
     address: string;
     business?: ShopBusinessProfile;
+};
+
+/**
+ * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
+ */
+export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
+
+/**
+ * Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp theo dòng. Từ khóa nào cũng bọc được khối {{#key}}…{{/key}}, khối chỉ hiện khi từ khóa có giá trị.
+ */
+export type PrintKeyword = {
+    key: string;
+    label: string;
+    group: string;
+    type: 'text' | 'image' | 'list';
+    /**
+     * Có trường này: từ khóa chỉ dùng được bên trong phần lặp có tên đó
+     */
+    list?: string;
+};
+
+export type PrintTemplate = {
+    kind: PrintKind;
+    /**
+     * null: dùng mẫu gốc của CRM
+     */
+    body: string | null;
+    copies: number;
+    /**
+     * 0: chưa lưu lần nào
+     */
+    version: number;
+    keywords: Array<PrintKeyword>;
+};
+
+export type PrintTemplateList = {
+    items: Array<PrintTemplate>;
+};
+
+export type SavePrintTemplateRequest = {
+    /**
+     * null: quay về mẫu gốc của CRM; tối đa 100 KB
+     */
+    body: string | null;
+    copies: number;
+    version: number;
+};
+
+export type PrintTemplateVersion = {
+    id: string;
+    kind: PrintKind;
+    version: number;
+    copies: number;
+    createdBy: string;
+    /**
+     * Tên nhân viên; rỗng khi nhân viên không còn
+     */
+    createdByName: string;
+    createdAt: string;
+};
+
+export type PrintTemplateHistory = {
+    items: Array<PrintTemplateVersion>;
+    hasMore: boolean;
+};
+
+export type PrintTemplateVersionDetail = {
+    version: PrintTemplateVersion;
+    /**
+     * null: bản này là mẫu gốc của CRM
+     */
+    body: string | null;
+    /**
+     * Nội dung bản ngay trước cùng loại phiếu; null: mẫu gốc của CRM
+     */
+    previous: string | null;
+    previousCopies: number;
 };
 
 /**
@@ -19005,6 +19082,121 @@ export type UpdateFulfillmentSettingsResponses = {
 };
 
 export type UpdateFulfillmentSettingsResponse = UpdateFulfillmentSettingsResponses[keyof UpdateFulfillmentSettingsResponses];
+
+export type GetPrintTemplatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/print-templates';
+};
+
+export type GetPrintTemplatesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPrintTemplatesError = GetPrintTemplatesErrors[keyof GetPrintTemplatesErrors];
+
+export type GetPrintTemplatesResponses = {
+    /**
+     * getPrintTemplates
+     */
+    200: PrintTemplateList;
+};
+
+export type GetPrintTemplatesResponse = GetPrintTemplatesResponses[keyof GetPrintTemplatesResponses];
+
+export type SavePrintTemplateData = {
+    body: SavePrintTemplateRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        kind: PrintKind;
+    };
+    query?: never;
+    url: '/api/v1/settings/print-templates/{kind}';
+};
+
+export type SavePrintTemplateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SavePrintTemplateError = SavePrintTemplateErrors[keyof SavePrintTemplateErrors];
+
+export type SavePrintTemplateResponses = {
+    /**
+     * savePrintTemplate
+     */
+    200: PrintTemplate;
+};
+
+export type SavePrintTemplateResponse = SavePrintTemplateResponses[keyof SavePrintTemplateResponses];
+
+export type ListPrintTemplateHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: PrintKind;
+        createdBy?: string;
+        from?: string;
+        to?: string;
+    };
+    url: '/api/v1/settings/print-templates/history';
+};
+
+export type ListPrintTemplateHistoryErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPrintTemplateHistoryError = ListPrintTemplateHistoryErrors[keyof ListPrintTemplateHistoryErrors];
+
+export type ListPrintTemplateHistoryResponses = {
+    /**
+     * listPrintTemplateHistory
+     */
+    200: PrintTemplateHistory;
+};
+
+export type ListPrintTemplateHistoryResponse = ListPrintTemplateHistoryResponses[keyof ListPrintTemplateHistoryResponses];
+
+export type GetPrintTemplateVersionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/settings/print-templates/history/{id}';
+};
+
+export type GetPrintTemplateVersionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPrintTemplateVersionError = GetPrintTemplateVersionErrors[keyof GetPrintTemplateVersionErrors];
+
+export type GetPrintTemplateVersionResponses = {
+    /**
+     * getPrintTemplateVersion
+     */
+    200: PrintTemplateVersionDetail;
+};
+
+export type GetPrintTemplateVersionResponse = GetPrintTemplateVersionResponses[keyof GetPrintTemplateVersionResponses];
 
 export type ListFeeRulesData = {
     body?: never;

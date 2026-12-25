@@ -14,8 +14,11 @@ import (
 	"elimaz.com.vn/crm/internal/modules/order/internal/store"
 )
 
-// trafficSourceNameKey là unique (tenant_id, name) của ord.traffic_sources (migration 0204).
-const trafficSourceNameKey = "traffic_sources_name_key"
+// Hai unique tên nguồn của ord.traffic_sources: (tenant_id, name) của 0204 và bản không phân biệt hoa thường của 0831.
+const (
+	trafficSourceNameKey   = "traffic_sources_name_key"
+	trafficSourceNameCIKey = "traffic_sources_name_ci_key"
+)
 
 // maxSourceNameRunes khớp CHECK length(btrim(name)) BETWEEN 1 AND 100 của bảng.
 const maxSourceNameRunes = 100
@@ -64,8 +67,8 @@ func ListSources(ctx context.Context, tx pgx.Tx) ([]Source, error) {
 }
 
 // CreateSource tạo nguồn đơn tên name (bỏ khoảng trắng hai đầu; rỗng hay quá 100 ký tự → ErrInvalidInput), đang bật,
-// đứng cuối danh sách. Trùng tên một nguồn có sẵn (so phân biệt hoa thường như unique của bảng) →
-// ErrTrafficSourceNameTaken. Nguồn thuộc tenant của tx.
+// đứng cuối danh sách. Trùng tên một nguồn có sẵn (không phân biệt hoa thường, có phân biệt dấu; kể cả
+// nguồn đã tắt) → ErrTrafficSourceNameTaken. Nguồn thuộc tenant của tx.
 func (Writer) CreateSource(ctx context.Context, tx pgx.Tx, name string) (Source, error) {
 	name, err := sourceName(name)
 	if err != nil {
@@ -147,8 +150,9 @@ func sourceName(s string) (string, error) {
 	return s, nil
 }
 
-// sourceNameTaken: err là vi phạm unique tên nguồn (traffic_sources_name_key).
+// sourceNameTaken: err là vi phạm một trong hai unique tên nguồn (trùng y hệt thì PostgreSQL báo cái nào cũng được).
 func sourceNameTaken(err error) bool {
 	pg, ok := errors.AsType[*pgconn.PgError](err)
-	return ok && pg.Code == "23505" && pg.ConstraintName == trafficSourceNameKey
+	return ok && pg.Code == "23505" &&
+		(pg.ConstraintName == trafficSourceNameKey || pg.ConstraintName == trafficSourceNameCIKey)
 }
