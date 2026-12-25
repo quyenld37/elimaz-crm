@@ -109,11 +109,20 @@ const SIZES = ["S", "M", "L", "XL"];
 
 const uuid = (kind: string, n: number) => `0195f3b2-${kind}-7000-8000-${n.toString(16).padStart(12, "0")}`;
 
+const topSellerSums = (sold: number, returned: number, price: number) => ({
+  sold,
+  returned,
+  soldAmount: sold * price,
+  returnedAmount: returned * price,
+  discount: 0,
+  revenue: (sold - returned) * price,
+});
+
 function topSellers(url: URL, cases: ReadonlySet<string>) {
-  if (cases.has("rong")) return [];
-  const limit = Number(url.searchParams.get("limit") ?? "10");
-  const days = datesOf(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? "").length;
-  return Array.from({ length: limit }, (_, i) => {
+  const [from, to] = [url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? ""];
+  const limit = cases.has("rong") ? 0 : Number(url.searchParams.get("limit") ?? "20");
+  const days = datesOf(from, to).length;
+  const rows = Array.from({ length: limit }, (_, i) => {
     const sold = Math.max(1, Math.round(((60 - i) * days) / 7));
     return {
       productId: uuid("0023", i % GOODS.length),
@@ -122,11 +131,15 @@ function topSellers(url: URL, cases: ReadonlySet<string>) {
       name: cases.has("dai") ? `${LONG_NAME} ${String(i + 1)}` : (GOODS[i % GOODS.length] ?? ""),
       color: COLORS[(i * 3) % 4] ?? "",
       size: SIZES[i % 4] ?? "",
-      sold,
-      returned: i % 4 === 1 ? Math.ceil(sold / 20) : 0,
-      revenue: sold * (329_000 + (i % 5) * 30_000) * (cases.has("ty") ? 10_000 : 1),
+      sums: topSellerSums(
+        sold,
+        i % 4 === 1 ? Math.ceil(sold / 20) : 0,
+        (329_000 + (i % 5) * 30_000) * (cases.has("ty") ? 10_000 : 1),
+      ),
     };
   });
+  // Tổng quan không đọc Tổng; giữ đúng dạng của API thật.
+  return { period: { from, to }, rows, total: topSellerSums(0, 0, 0), count: rows.length };
 }
 
 function stockTotals(cases: ReadonlySet<string>) {
@@ -168,7 +181,7 @@ const STORE = { id: "0195f3b2-0000-7000-8000-000000000071", code: "KHO", name: "
 const BLOCK_OF: Readonly<Record<string, string>> = {
   "/reports/sales/overview": "doanh-thu",
   "/orders/counts": "nhom-trang-thai",
-  "/gia/tong-quan/ban-chay": "ban-chay",
+  "/reports/sales/top-sellers": "ban-chay",
   "/reports/inventory/stock/totals": "ton-kho",
 };
 
