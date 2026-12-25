@@ -41,8 +41,8 @@ type BatchInput struct { …; Codes []string }     // khác rỗng: tự nhập,
 - Đợt nhân viên tạo tối đa 20.000 mã như Nhanh; đợt của website giữ giới hạn cũ.
 - Không đặt `perCustomerLimit`; đơn hủy trả lại lượt: giữ `release_on_cancel` mặc định đúng.
 
-- [ ] **Bước 1: test thất bại.** `TestCreateBatch_MaxUses` (đợt 3 mã, mỗi mã 2 lần: lần 3 bị từ chối; hủy một đơn → dùng lại được). `TestCreateBatch_OldTemplate` (template thiếu `max_uses` đọc ra 1). `TestCreateBatch_Codes` (2 mã; khác hoa thường coi là trùng). `TestCreateBatch_CodesTaken` (1 trong 3 mã đã có → không mã nào được tạo). `TestCreateBatch_Limit` (20.000 nhận, 20.001 → 400 `invalid_input`). `TestCreateBatch_Idempotent`.
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+- [x] **Bước 1: test thất bại.** `TestCreateBatch_MaxUses` (đợt 3 mã, mỗi mã 2 lần: lần 3 bị từ chối; hủy một đơn → dùng lại được). `TestCreateBatch_OldTemplate` (template thiếu `max_uses` đọc ra 1). `TestCreateBatch_Codes` (2 mã; khác hoa thường coi là trùng). `TestCreateBatch_CodesTaken` (1 trong 3 mã đã có → không mã nào được tạo). `TestCreateBatch_Limit` (20.000 nhận, 20.001 → 400 `invalid_input`). `TestCreateBatch_Idempotent`.
+- [x] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR KM-2. Sửa, tắt, xóa một đợt
 
@@ -63,10 +63,11 @@ func (w Writer) DeleteBatch(ctx context.Context, tx pgx.Tx, a Actor, id uuid.UUI
 - Bật lại đợt: chỉ bật các mã do lần tắt đợt đó tắt. Mã nhân viên đã tắt riêng trước đó giữ nguyên tắt, đánh dấu bằng cột `coupons.disabled_by_batch`.
 - Xóa: chỉ khi chưa mã nào dùng và chưa mã nào trao. Ngược lại → 409 `coupon_locked_after_use`, màn gợi ý tắt.
 - Đợt có `purpose` khác `manual` → 409 `batch_managed_by_website`.
+- Kèm hai điểm chủ shop duyệt 25/12: chọn bật hay tắt ngay lúc tạo (`status` ở `createCoupon`, `createCouponBatch`); bỏ trần giảm bằng `maxDiscount: null` ở `updateCoupon`, `updateCouponBatch`. `UpdateBatch` trả đợt trước và sau, `DeleteBatch` trả đợt trước khi xóa, để ghi audit.
 - Audit một dòng cho cả đợt, không một dòng mỗi mã. Đợt 20.000 mã: đo thời gian trên CI, ghi vào báo cáo; quá 5 giây thì dừng, báo điều phối.
 
-- [ ] **Bước 1: test thất bại.** Năm test ở "Chỗ dễ sai" thuộc PR này, thêm `TestBatchEnable_KeepsOwnDisabled`, `TestDeleteBatch_Given` → 409, `TestUpdateBatch_Conflict`, `TestUpdateBatch_ExtendAfterUse` (đã dùng, kéo hạn cuối → mã dùng được tiếp), `TestBatch_OtherTenant`.
-- [ ] **Bước 2:** như KM-1.
+- [x] **Bước 1: test thất bại.** Năm test ở "Chỗ dễ sai" thuộc PR này, thêm `TestBatchEnable_KeepsOwnDisabled`, `TestDeleteBatch_Given` → 409, `TestUpdateBatch_Conflict`, `TestUpdateBatch_ExtendAfterUse` (đã dùng, kéo hạn cuối → mã dùng được tiếp), `TestBatch_OtherTenant`.
+- [x] **Bước 2:** như KM-1.
 
 ## PR KM-3. Danh sách gộp, trạng thái từng mã
 

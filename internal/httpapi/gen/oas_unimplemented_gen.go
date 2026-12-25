@@ -1113,6 +1113,17 @@ func (UnimplementedHandler) DeleteCoupon(ctx context.Context, params DeleteCoupo
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteCouponBatch implements deleteCouponBatch operation.
+//
+// Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách;
+// không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website
+// (KM-2).
+//
+// DELETE /api/v1/coupon-batches/{batchId}
+func (UnimplementedHandler) DeleteCouponBatch(ctx context.Context, params DeleteCouponBatchParams) (r DeleteCouponBatchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteCustomer implements deleteCustomer operation.
 //
 // Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -4423,6 +4434,17 @@ func (UnimplementedHandler) UpdateConversationTag(ctx context.Context, req *Upda
 //
 // PATCH /api/v1/coupons/{couponId}
 func (UnimplementedHandler) UpdateCoupon(ctx context.Context, req *UpdateCouponRequest, params UpdateCouponParams) (r UpdateCouponRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCouponBatch implements updateCouponBatch operation.
+//
+// Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã
+// dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409
+// coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2).
+//
+// PATCH /api/v1/coupon-batches/{batchId}
+func (UnimplementedHandler) UpdateCouponBatch(ctx context.Context, req *UpdateCouponBatchRequest, params UpdateCouponBatchParams) (r UpdateCouponBatchRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
