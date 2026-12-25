@@ -27392,7 +27392,7 @@ components:
           run_in_background: "#/components/schemas/RunInBackground"
     TopSellerSums:
       type: object
-      description: Các số của một dòng hay của Tổng
+      description: 'Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá'
       required: [sold, returned, soldAmount, returnedAmount, discount, revenue]
       properties:
         onHand:
@@ -27408,13 +27408,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReportCount"
         soldAmount:
-          description: Tiền hàng của sold trước giảm giá
-          allOf:
-            - $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/Money"
         returnedAmount:
-          description: Tiền hàng của returned trước giảm giá
-          allOf:
-            - $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/Money"
         discount:
           $ref: "#/components/schemas/SignedMoney"
         revenue:

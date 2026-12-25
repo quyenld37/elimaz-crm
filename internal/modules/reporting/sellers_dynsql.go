@@ -2,9 +2,17 @@ package reporting
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+)
+
+// Tên các CTE của sellersSQL; câu đọc chúng qua hằng, như salesLinesName.
+const (
+	soldName    = "sold"
+	groupedName = "grouped"
+	sellersName = "r"
 )
 
 // sellerLevelSQL: cột định danh của dòng theo mức, và điều kiện chọn biến thể đếm Tồn của dòng g. Mức mẫu đếm mọi biến thể của
@@ -39,15 +47,15 @@ func sellerFilter(s DataScope, p SellersParams, b *sqlBuilder) string {
 		conds += "\n\t\tAND " + stockSearch(s, p.Q, b)
 	}
 	if len(p.CategoryIDs) > 0 {
-		conds += `
+		conds += fmt.Sprintf(`
 		AND v.product_id IN (
 			WITH RECURSIVE cat AS (
-				SELECT c.category_id FROM catalog.categories_v c WHERE c.category_id = ANY(` + b.Arg(p.CategoryIDs) + `::uuid[])
+				SELECT c.category_id FROM catalog.categories_v c WHERE c.category_id = ANY(%s::uuid[])
 				UNION
 				SELECT c.category_id FROM catalog.categories_v c JOIN cat ON c.parent_id = cat.category_id
 			)
 			SELECT cp.product_id FROM catalog.products_v cp
-			WHERE cp.seller_id = ` + b.Arg(s.SellerID) + ` AND cp.category_id IN (SELECT category_id FROM cat))`
+			WHERE cp.seller_id = %s AND cp.category_id IN (SELECT category_id FROM cat))`, b.Arg(p.CategoryIDs), b.Arg(s.SellerID))
 	}
 	return conds
 }
@@ -87,7 +95,7 @@ func sellersSQL(s DataScope, p SellersParams, b *sqlBuilder) (string, error) {
 		dir = " ASC"
 	}
 	return "WITH " + salesLinesSQL(s, p.Period, p.WarehouseIDs, b) + `,
-sold AS MATERIALIZED (
+` + soldName + ` AS MATERIALIZED (
 	SELECT l.variant_id, coalesce(sum(l.qty) FILTER (WHERE l.qty > 0), 0) AS sold, coalesce(-sum(l.qty) FILTER (WHERE l.qty < 0), 0) AS returned,
 		coalesce(sum(l.gross) FILTER (WHERE l.qty > 0), 0) AS sold_amount, coalesce(-sum(l.gross) FILTER (WHERE l.qty < 0), 0) AS returned_amount,
 		sum(l.discount) AS discount, sum(l.gross - l.discount) AS revenue,
@@ -95,17 +103,19 @@ sold AS MATERIALIZED (
 	FROM ` + salesLinesName + ` l
 	GROUP BY l.variant_id
 ),
-grouped AS (
+` + groupedName + ` AS (
 	SELECT ` + sellerLevelSQL[p.Level].cols + `, sum(x.sold)::bigint AS sold, sum(x.returned)::bigint AS returned,
 		sum(x.sold_amount)::bigint AS sold_amount, sum(x.returned_amount)::bigint AS returned_amount, sum(x.discount)::bigint AS discount,
 		sum(x.revenue)::bigint AS revenue, sum(x.profit)::bigint AS profit, sum(x.missing)::bigint AS missing
-	FROM sold x
-	CROSS JOIN LATERAL (SELECT * FROM catalog.variants_v sv WHERE sv.variant_id = x.variant_id LIMIT 1) v
-	WHERE v.seller_id = ` + b.Arg(s.SellerID) + sellerFilter(s, p, b) + `
+	FROM ` + soldName + ` x
+	CROSS JOIN LATERAL (
+		SELECT * FROM catalog.variants_v sv WHERE sv.seller_id = ` + b.Arg(s.SellerID) + ` AND sv.variant_id = x.variant_id LIMIT 1
+	) v
+	WHERE true` + sellerFilter(s, p, b) + `
 	GROUP BY 1, 2, 3, 4, 5, 6
 ),
-r AS MATERIALIZED (
-	SELECT g.*, h.on_hand FROM grouped g
+` + sellersName + ` AS MATERIALIZED (
+	SELECT g.*, h.on_hand FROM ` + groupedName + ` g
 	` + sellerStockSQL(s, p, b) + `
 )
 SELECT 0::bigint AS pos, count(*) AS n, '00000000-0000-0000-0000-000000000000'::uuid AS product_id, NULL::uuid AS variant_id,
@@ -113,12 +123,12 @@ SELECT 0::bigint AS pos, count(*) AS n, '00000000-0000-0000-0000-000000000000'::
 	coalesce(sum(r.returned), 0)::bigint, coalesce(sum(r.sold_amount), 0)::bigint, coalesce(sum(r.returned_amount), 0)::bigint,
 	coalesce(sum(r.discount), 0)::bigint, coalesce(sum(r.revenue), 0)::bigint, coalesce(sum(r.profit), 0)::bigint,
 	coalesce(sum(r.missing), 0)::bigint
-FROM r
+FROM ` + sellersName + `
 UNION ALL
 (SELECT row_number() OVER (ORDER BY ` + sellerSortSQL[p.Sort] + dir + `, r.code COLLATE "C", r.product_id, r.variant_id), 0, r.product_id, r.variant_id,
 	r.code, r.name, r.color, r.size, r.on_hand, r.sold, r.returned, r.sold_amount, r.returned_amount, r.discount, r.revenue, r.profit,
 	r.missing
-FROM r
+FROM ` + sellersName + `
 ORDER BY 1
 LIMIT ` + b.Arg(p.Limit) + ` OFFSET ` + b.Arg(p.Offset) + `)
 ORDER BY pos`, nil

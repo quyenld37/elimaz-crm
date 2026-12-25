@@ -67342,7 +67342,8 @@ func (s *TopSellerRow) SetSums(val TopSellerSums) {
 	s.Sums = val
 }
 
-// Các số của một dòng hay của Tổng.
+// Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của
+// sold, returned trước giảm giá.
 // Ref: #/components/schemas/TopSellerSums
 type TopSellerSums struct {
 	// Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi
@@ -67351,10 +67352,8 @@ type TopSellerSums struct {
 	// Số khách đã nhận.
 	Sold ReportCount `json:"sold"`
 	// Số khách trả kho đã nhận.
-	Returned ReportCount `json:"returned"`
-	// Tiền hàng của sold trước giảm giá.
-	SoldAmount Money `json:"soldAmount"`
-	// Tiền hàng của returned trước giảm giá.
+	Returned       ReportCount `json:"returned"`
+	SoldAmount     Money       `json:"soldAmount"`
 	ReturnedAmount Money       `json:"returnedAmount"`
 	Discount       SignedMoney `json:"discount"`
 	// SoldAmount trừ returnedAmount trừ discount.

@@ -8379,7 +8379,7 @@ export type SalesRevenueReportResponse = ({
 } & RunInBackground);
 
 /**
- * Các số của một dòng hay của Tổng
+ * Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá
  */
 export type TopSellerSums = {
     /**
@@ -8394,13 +8394,7 @@ export type TopSellerSums = {
      * Số khách trả kho đã nhận
      */
     returned: ReportCount;
-    /**
-     * Tiền hàng của sold trước giảm giá
-     */
     soldAmount: Money;
-    /**
-     * Tiền hàng của returned trước giảm giá
-     */
     returnedAmount: Money;
     discount: SignedMoney;
     /**
