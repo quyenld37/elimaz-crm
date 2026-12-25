@@ -121,6 +121,9 @@ func (w Writer) reapply(ctx context.Context, tx pgx.Tx, id uuid.UUID, in Input, 
 	if err != nil {
 		return Affiliate{}, fmt.Errorf("khóa CTV: %w", err)
 	}
+	if f.ErasedAt != nil { // vừa bị xóa giữa lúc đọc và lúc khóa
+		return Affiliate{}, ErrInvalidTransition
+	}
 	if f.Status != StatusRejected {
 		return Affiliate{}, ErrAlreadyApplied
 	}
@@ -192,16 +195,20 @@ func lockAny(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Affiliate, error) {
 	return f, found(err, ErrNotFound, "khóa CTV")
 }
 
-// lock khóa CTV id ở đúng version.
+// lock khóa CTV id ở đúng version để ghi; hồ sơ đã xóa chỉ còn đọc → ErrInvalidTransition.
 func lock(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64) (Affiliate, error) {
 	f, err := lockAny(ctx, tx, id)
-	if err == nil && f.Version != version {
+	switch {
+	case err != nil:
+	case f.Version != version:
 		err = ErrVersionConflict
+	case f.ErasedAt != nil:
+		err = ErrInvalidTransition
 	}
 	return f, err
 }
 
-// Update sửa thông tin CTV. CTV đã xóa dữ liệu cá nhân thì không sửa được.
+// Update sửa thông tin CTV.
 func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, in Input, a Actor, now time.Time) (Affiliate, error) {
 	if err := in.normalize(); err != nil {
 		return Affiliate{}, err
@@ -209,9 +216,6 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int
 	f, err := lock(ctx, tx, id, version)
 	if err != nil {
 		return Affiliate{}, err
-	}
-	if f.ErasedAt != nil {
-		return Affiliate{}, ErrInvalidTransition
 	}
 	if f.FullName != in.FullName || f.Phone != string(in.Phone) {
 		// Đổi tên hay SĐT là đổi người: phải xác thực lại trước khi chi.
@@ -405,34 +409,33 @@ func (w Writer) ChangeCode(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	return w.save(ctx, tx, f, a, now)
 }
 
-// ErasePersonalData xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (QĐ30); giữ họ tên, mã số thuế, sổ và kỳ chi.
+// ErasePersonalData gắn cờ đã xóa (erased_at) cho CTV đã đóng hay bị từ chối, hết số dư, không có kỳ chi mở. Dữ liệu,
+// kể cả hồ sơ nhận tiền, giữ nguyên (chủ shop 24/12); từ đó hồ sơ chỉ đọc, SĐT và tài khoản web đăng ký lại được. Gọi
+// lại trên hồ sơ đã xóa thì không đổi gì.
 func (w Writer) ErasePersonalData(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor, now time.Time) (Affiliate, error) {
-	f, err := lock(ctx, tx, id, version)
-	if err != nil {
+	f, err := lockAny(ctx, tx, id)
+	switch {
+	case err != nil:
 		return Affiliate{}, err
-	}
-	if f.Status != StatusClosed && f.Status != StatusRejected {
-		return Affiliate{}, ErrInvalidTransition
-	}
-	if f.ErasedAt != nil {
+	case f.ErasedAt != nil:
 		return f, nil
+	case f.Version != version:
+		return Affiliate{}, ErrVersionConflict
+	case f.Status != StatusClosed && f.Status != StatusRejected:
+		return Affiliate{}, ErrInvalidTransition
 	}
 	b, err := GetBalances(ctx, tx, id)
 	if err != nil {
 		return Affiliate{}, err
 	}
-	q := store.New(tx)
-	open, err := q.HasOpenPayout(ctx, id)
+	open, err := store.New(tx).HasOpenPayout(ctx, id)
 	if err != nil {
 		return Affiliate{}, fmt.Errorf("đọc kỳ chi mở: %w", err)
 	}
 	if b.Pending != 0 || b.Approved != 0 || b.Estimated != 0 || open {
 		return Affiliate{}, ErrBalanceOpen
 	}
-	if err := q.EraseProfile(ctx, store.EraseProfileParams{Now: now, AffiliateID: id}); err != nil {
-		return Affiliate{}, fmt.Errorf("xóa hồ sơ nhận tiền: %w", err)
-	}
-	f.Phone, f.Email, f.Channels, f.WebAccountID, f.IdentityNote, f.ErasedAt = "ERASED-"+f.ID.String(), "", "", text(""), "", &now
+	f.ErasedAt = &now
 	return w.save(ctx, tx, f, a, now)
 }
 
@@ -442,7 +445,7 @@ func Get(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Affiliate, error) {
 	return f, found(err, ErrNotFound, "đọc CTV")
 }
 
-// ByWebAccount đọc CTV của tài khoản người mua; chưa đăng ký → ErrNotAffiliate.
+// ByWebAccount đọc CTV của tài khoản người mua; chưa đăng ký hay hồ sơ đã xóa → ErrNotAffiliate.
 func ByWebAccount(ctx context.Context, tx pgx.Tx, account string) (Affiliate, error) {
 	f, err := store.New(tx).GetAffiliateByWebAccount(ctx, account)
 	return f, found(err, ErrNotAffiliate, "đọc CTV của tài khoản")
@@ -570,6 +573,9 @@ func (w Writer) AcceptTerms(ctx context.Context, tx pgx.Tx, id, termsID uuid.UUI
 	f, err := lockAny(ctx, tx, id)
 	if err != nil {
 		return Affiliate{}, err
+	}
+	if f.ErasedAt != nil {
+		return Affiliate{}, ErrInvalidTransition
 	}
 	if f.TermsVersionID != nil && *f.TermsVersionID == termsID {
 		return f, nil

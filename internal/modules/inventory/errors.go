@@ -65,13 +65,13 @@ var (
 	ErrStocktakeNotOpen = errors.New("inventory: phiên kiểm không còn mở")
 )
 
-// ErrStockShort là lỗi tồn thực không đủ cho một dòng giữ hàng đã có ở bước lấy hàng hay giao (Task 406): kiểm kho đã
+// ErrStockShort là lỗi tồn thực không đủ cho một dòng giữ hàng đã có ở bước lấy hàng (Task 406): kiểm kho đã
 // ghi số đếm thấp hơn phần đang giữ (Q8). Lỗi cụ thể là *StockShortError. Không trừ âm, không tự nhả giữ hay hủy đơn:
 // nhân viên điều chỉnh tồn, đổi kho hay hủy đơn rồi làm lại. Bên gọi lùi transaction.
 var ErrStockShort = errors.New("inventory: tồn thực không đủ cho phần giữ")
 
 // StockShortError là chi tiết của ErrStockShort: dòng giữ hàng đầu tiên (theo thứ tự khóa) bị chặn. OnShelf là phần
-// tồn thực còn cho dòng đó: on_hand − in_transit ở bước lấy hàng, on_hand ở bước giao.
+// tồn thực còn cho dòng đó: on_hand − in_transit.
 type StockShortError struct {
 	ReservationID, VariantID, WarehouseID uuid.UUID
 	Requested, OnShelf                    int32
