@@ -2179,6 +2179,18 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: statusGroup
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)'
+          schema:
+            $ref: "#/components/schemas/OrderStatusGroup"
+        - name: orderType
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc loại đơn này'
+          schema:
+            $ref: "#/components/schemas/OrderType"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2283,6 +2295,18 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: statusGroup
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)'
+          schema:
+            $ref: "#/components/schemas/OrderStatusGroup"
+        - name: orderType
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc loại đơn này'
+          schema:
+            $ref: "#/components/schemas/OrderType"
       responses:
         "200":
           description: countOrders
@@ -15618,6 +15642,18 @@ components:
         total:
           type: integer
           format: int32
+        statusGroups:
+          type: array
+          description: 'Chỉ có khi gửi createdFrom. Đủ 4 nhóm trạng thái theo thứ tự cột (orderview.StatusGroups); số của mỗi nhóm bằng số dòng của listOrders cùng bộ lọc và statusGroup đó. Đơn nháp, chờ khách, chờ hàng, thất bại, thành công, hủy loại Hết hàng không thuộc nhóm nào'
+          items:
+            type: object
+            required: [group, count]
+            properties:
+              group:
+                $ref: "#/components/schemas/OrderStatusGroup"
+              count:
+                type: integer
+                format: int32
         packSteps:
           type: array
           description: 'Đủ 3 ô con của nhóm Đóng gói theo thứ tự làm (Task 693, orderview.PackSteps); cộng lại bằng số của nhóm pack'
@@ -17756,6 +17792,14 @@ components:
       type: string
       description: 'Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)'
       enum: [confirm, pack, ship, done, returns, cancel]
+    OrderStatusGroup:
+      type: string
+      description: 'Nhóm trạng thái của khối Đơn hàng ở Tổng quan: new Đơn mới / Chờ xử lý, packing Đang đóng gói, shipping Đang chuyển, cancelled_returned Đơn hoàn hủy'
+      enum: [new, packing, shipping, cancelled_returned]
+    OrderType:
+      type: string
+      description: 'ship đơn giao hàng, exchange đơn đổi, customer_return khách trả hàng'
+      enum: [ship, exchange, customer_return]
     OrderPackStep:
       type: string
       description: 'Ô con của nhóm Đóng gói (Task 693, orderview.PackStepOf): to_send Chưa gửi hãng (chưa có vận đơn còn sống), to_pack Chờ đóng gói (chờ thu gom, chưa gói), to_pickup Chờ hãng lấy (chờ thu gom, đã gói)'
