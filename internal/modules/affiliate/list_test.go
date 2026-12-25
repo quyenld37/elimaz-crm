@@ -195,8 +195,11 @@ func TestCommissions_Search(t *testing.T) {
 		label, search string
 		rows          int
 	}{
-		{"không tìm", "", 4}, {"mã CTV chữ thường", strings.ToLower(a.Code.String), 2}, {"mã đơn", first.Code, 2},
-		{"%", "%", 0}, {"_", "_", 0},
+		{"không tìm", "", 4},
+		{"mã CTV chữ thường", strings.ToLower(a.Code.String), 2},
+		{"mã đơn", first.Code, 2},
+		{"%", "%", 0},
+		{"_", "_", 0},
 	} {
 		e.app(func(tx pgx.Tx) error {
 			f := affiliate.CommissionFilter{Search: c.search, Limit: 1}
