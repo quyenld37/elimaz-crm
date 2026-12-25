@@ -231,24 +231,20 @@ func lockFeeRule(ctx context.Context, q *store.Queries, id uuid.UUID, version in
 func feeRuleColumns(in FeeRuleInput) store.InsertFeeRuleParams {
 	return store.InsertFeeRuleParams{
 		Name: strings.TrimSpace(in.Name), Priority: int16(in.Priority), Active: in.Active, //nolint:gosec // Validate: 1–30
-		StartsOn: dateOf(&in.StartsOn), EndsOn: dateOf(in.EndsOn),
-		ValueFrom: int8Of(in.ValueFrom), ValueTo: int8Of(in.ValueTo), QtyFrom: int4Of(in.QtyFrom), QtyTo: int4Of(in.QtyTo),
-		WeightFrom: int4Of(in.WeightFrom), WeightTo: int4Of(in.WeightTo),
+		StartsOn: in.StartsOn, EndsOn: in.EndsOn,
+		ValueFrom: in.ValueFrom, ValueTo: in.ValueTo, QtyFrom: in.QtyFrom, QtyTo: in.QtyTo,
+		WeightFrom: in.WeightFrom, WeightTo: in.WeightTo,
 		ProvinceCodes: uniqueCodes(in.ProvinceCodes), WardCodes: uniqueCodes(in.WardCodes), Fee: in.Fee,
 	}
 }
 
 func feeRuleOf(r store.FulfillmentCustomerFeeRule) FeeRule {
-	out := FeeRule{ID: r.ID, Version: r.Version, CreatedAt: r.CreatedAt, FeeRuleInput: FeeRuleInput{
-		Name: r.Name, Priority: int32(r.Priority), Active: r.Active, StartsOn: r.StartsOn.Time,
-		ValueFrom: int8Ptr(r.ValueFrom), ValueTo: int8Ptr(r.ValueTo), QtyFrom: int4Ptr(r.QtyFrom), QtyTo: int4Ptr(r.QtyTo),
-		WeightFrom: int4Ptr(r.WeightFrom), WeightTo: int4Ptr(r.WeightTo),
+	return FeeRule{ID: r.ID, Version: r.Version, CreatedAt: r.CreatedAt, FeeRuleInput: FeeRuleInput{
+		Name: r.Name, Priority: int32(r.Priority), Active: r.Active, StartsOn: r.StartsOn, EndsOn: r.EndsOn,
+		ValueFrom: r.ValueFrom, ValueTo: r.ValueTo, QtyFrom: r.QtyFrom, QtyTo: r.QtyTo,
+		WeightFrom: r.WeightFrom, WeightTo: r.WeightTo,
 		ProvinceCodes: r.ProvinceCodes, WardCodes: r.WardCodes, Fee: r.Fee,
 	}}
-	if r.EndsOn.Valid {
-		out.EndsOn = &r.EndsOn.Time
-	}
-	return out
 }
 
 // uniqueCodes bỏ mã trùng, xếp tăng dần; không bao giờ nil (cột NOT NULL).
@@ -256,33 +252,4 @@ func uniqueCodes(codes []string) []string {
 	out := append([]string{}, codes...)
 	slices.Sort(out)
 	return slices.Compact(out)
-}
-
-func dateOf(t *time.Time) pgtype.Date {
-	if t == nil {
-		return pgtype.Date{}
-	}
-	y, m, d := t.Date()
-	return pgtype.Date{Time: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), Valid: true}
-}
-
-func int8Of(v *int64) pgtype.Int8 {
-	if v == nil {
-		return pgtype.Int8{}
-	}
-	return pgtype.Int8{Int64: *v, Valid: true}
-}
-
-func int4Of(v *int32) pgtype.Int4 {
-	if v == nil {
-		return pgtype.Int4{}
-	}
-	return pgtype.Int4{Int32: *v, Valid: true}
-}
-
-func int4Ptr(v pgtype.Int4) *int32 {
-	if !v.Valid {
-		return nil
-	}
-	return &v.Int32
 }

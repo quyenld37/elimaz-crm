@@ -17,14 +17,14 @@ type FulfillmentCustomerFeeRule struct {
 	Name          string
 	Priority      int16
 	Active        bool
-	StartsOn      pgtype.Date
-	EndsOn        pgtype.Date
-	ValueFrom     pgtype.Int8
-	ValueTo       pgtype.Int8
-	QtyFrom       pgtype.Int4
-	QtyTo         pgtype.Int4
-	WeightFrom    pgtype.Int4
-	WeightTo      pgtype.Int4
+	StartsOn      time.Time
+	EndsOn        *time.Time
+	ValueFrom     *int64
+	ValueTo       *int64
+	QtyFrom       *int32
+	QtyTo         *int32
+	WeightFrom    *int32
+	WeightTo      *int32
 	ProvinceCodes []string
 	WardCodes     []string
 	Fee           int64
