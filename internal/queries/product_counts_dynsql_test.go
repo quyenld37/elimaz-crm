@@ -103,7 +103,7 @@ func (p productSeed) checkFilter(t *testing.T, tx pgx.Tx, own uuid.UUID, k strin
 	} else {
 		f.Stock = k
 	}
-	rows, _, err := queries.ListProducts(t.Context(), tx, f)
+	rows, _, _, err := queries.ListProducts(t.Context(), tx, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestProductCountsAndStockFilters(t *testing.T) {
 			{SellerID: c.own, Stock: queries.StockLow, Limit: 10},
 			{SellerID: c.own, WarehouseID: p.wh, Stock: "x", Limit: 10},
 		} {
-			if _, _, err := queries.ListProducts(t.Context(), tx, f); !errors.Is(err, queries.ErrInvalidInput) {
+			if _, _, _, err := queries.ListProducts(t.Context(), tx, f); !errors.Is(err, queries.ErrInvalidInput) {
 				t.Errorf("lọc tồn %+v: %v", f, err)
 			}
 		}

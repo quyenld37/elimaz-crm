@@ -26537,7 +26537,8 @@ func (s *Server) handleListPermissionsRequest(args [0]string, argsEscaped bool, 
 //
 // WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
 // thể ở kho đó, có thể âm); cần thêm quyền inventory.read ở kho đó, không có →
-// 403. Mẫu khớp q tối đa 1.000.
+// 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần catalog.cost.read; tồn, stock và
+// sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
 //
 // GET /api/v1/catalog/products
 func (s *Server) handleListProductsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26603,6 +26604,22 @@ func (s *Server) handleListProductsRequest(args [0]string, argsEscaped bool, w h
 					Name: "missingImage",
 					In:   "query",
 				}: params.MissingImage,
+				{
+					Name: "include",
+					In:   "query",
+				}: params.Include,
+				{
+					Name: "sort",
+					In:   "query",
+				}: params.Sort,
+				{
+					Name: "dir",
+					In:   "query",
+				}: params.Dir,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
 				{
 					Name: "cursor",
 					In:   "query",
