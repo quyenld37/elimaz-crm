@@ -192,8 +192,8 @@ func TestStockShort_ConsumeAfterPickup(t *testing.T) {
 	want(t, e.balance(v), inventory.Balance{OnHand: -1, Available: -1})
 }
 
-// Xuất hàng lỗi không được trừ on_hand xuống dưới phần đang giao (giữ bất biến in_transit ≤ on_hand mà bước giao dựa
-// vào): on_hand 3, giữ 2 đã đi giao, hỏng 1, đếm 0 → on_hand 2, damaged 1, in_transit 2; xuất hàng lỗi 1 →
+// Xuất hàng lỗi không được trừ on_hand xuống dưới phần đang giao (hàng đang đi
+// giao vẫn tính trong tồn): on_hand 3, giữ 2 đã đi giao, hỏng 1, đếm 0 → on_hand 2, damaged 1, in_transit 2; xuất hàng lỗi 1 →
 // InsufficientError (có thể xuất 0), số dư không đổi; đơn vẫn giao xong.
 func TestStockShort_DamageExportKeepsInTransit(t *testing.T) {
 	t.Parallel()
