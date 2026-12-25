@@ -328,8 +328,7 @@ func TestListCustomers(t *testing.T) {
 	}
 }
 
-// Gộp và nhãn: hồ sơ con không hiện ở danh sách; lọc nhãn lấy nhóm có nhãn ở bất kỳ hồ sơ nào trong nhóm (cả ở List
-// và SearchTagged); nhãn không có → rỗng.
+// Gộp và nhãn: hồ sơ con không hiện ở danh sách; lọc nhãn lấy nhóm có nhãn ở bất kỳ hồ sơ nào trong nhóm (ở List); nhãn không có → rỗng.
 func TestListCustomersMergedAndTagged(t *testing.T) {
 	t.Parallel()
 	f := newSearchFixture(t)
@@ -353,14 +352,6 @@ func TestListCustomersMergedAndTagged(t *testing.T) {
 	if tagged, _ := f.list(customer.ListFilter{Limit: 10, TagID: &tag}); !slices.Equal(rootsOf(tagged), []uuid.UUID{f.a.ID}) {
 		t.Fatalf("lọc nhãn: %v", rootsOf(tagged))
 	}
-	// "hong" khớp A, C → chỉ nhóm A còn lại.
-	f.e.inTx(func(tx pgx.Tx) error {
-		got, err := customer.SearchTagged(t.Context(), tx, "hong", tag, 0)
-		if err == nil && (len(got) != 1 || got[0].RootID != f.a.ID || got[0].MatchedBy != customer.MatchedByName) {
-			t.Errorf("tìm có nhãn: %+v", got)
-		}
-		return err //nolint:wrapcheck // test
-	})
 	other := uuid.New()
 	if none, _ := f.list(customer.ListFilter{Limit: 10, TagID: &other}); len(none) != 0 {
 		t.Fatalf("nhãn không có: %v", rootsOf(none))

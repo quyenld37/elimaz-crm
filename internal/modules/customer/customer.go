@@ -145,13 +145,17 @@ func Get(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Profile, error) {
 			r.Source, r.CreatedAt))
 	}
 	for _, r := range addrRows {
-		p.Addresses = append(p.Addresses, Address{
-			ID: r.ID, CustomerID: r.CustomerID, Name: Name(r.RecipientName), Phone: logging.Phone(r.Phone),
-			Line: logging.Address(r.Street), ProvinceCode: r.ProvinceCode, ProvinceName: r.ProvinceName,
-			WardCode: r.WardCode, WardName: r.WardName, IsDefault: r.IsDefault, Version: r.Version,
-		})
+		p.Addresses = append(p.Addresses, addressOf(r))
 	}
 	return p, nil
+}
+
+func addressOf(r store.ListGroupAddressesRow) Address {
+	return Address{
+		ID: r.ID, CustomerID: r.CustomerID, Name: Name(r.RecipientName), Phone: logging.Phone(r.Phone),
+		Line: logging.Address(r.Street), ProvinceCode: r.ProvinceCode, ProvinceName: r.ProvinceName,
+		WardCode: r.WardCode, WardName: r.WardName, IsDefault: r.IsDefault, Version: r.Version,
+	}
 }
 
 // getOne đọc một hồ sơ theo id (không theo gốc).
