@@ -36,7 +36,9 @@ export function useDraft<T extends object>(server: T, version: number) {
   };
 }
 
-export function TypedBefore({ rows, onClose }: { rows: readonly (readonly [string, string])[]; onClose: () => void }) {
+/** `fields`: tên ô, chữ vừa gõ, chữ đang có. Chỉ hiện ô khác nhau. */
+export function TypedBefore(props: { fields: readonly (readonly [string, string, string])[]; onClose: () => void }) {
+  const rows = props.fields.filter(([, typed, now]) => typed !== now);
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
       <p className="flex items-start gap-2 font-semibold">
@@ -55,7 +57,7 @@ export function TypedBefore({ rows, onClose }: { rows: readonly (readonly [strin
           ))}
         </dl>
       )}
-      <Button variant="outline" size="sm" className="self-start text-foreground max-md:h-11" onClick={onClose}>
+      <Button variant="outline" size="sm" className="self-start text-foreground max-md:h-11" onClick={props.onClose}>
         Đã chép xong
       </Button>
     </div>

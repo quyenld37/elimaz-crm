@@ -88,13 +88,11 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: Reload }) {
     >
       {form.typed !== null && (
         <TypedBefore
-          rows={(
-            [
-              ["Tên shop", form.typed.name, form.values.name],
-              ["SĐT", form.typed.phone, form.values.phone],
-              ["Địa chỉ", form.typed.address, form.values.address],
-            ] as const
-          ).flatMap(([label, typed, now]) => (typed === now ? [] : [[label, typed] as const]))}
+          fields={[
+            ["Tên shop", form.typed.name, form.values.name],
+            ["SĐT", form.typed.phone, form.values.phone],
+            ["Địa chỉ", form.typed.address, form.values.address],
+          ]}
           onClose={form.forget}
         />
       )}

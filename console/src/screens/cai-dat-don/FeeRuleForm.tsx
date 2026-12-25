@@ -1,6 +1,6 @@
 // Form thêm, sửa, copy một mức phí ship, đủ ô như form của Nhanh (docs/luong-nhanh/cai-dat.md); ô chưa làm có ổ khóa.
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState, type PropsWithChildren, type ReactNode } from "react";
 import { BadgeDollarSign, Lock, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { listAdminUnits } from "../../api";
@@ -291,14 +291,12 @@ export function FeeRuleForm({
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-3 border-t pt-3">
-      <legend className="float-left w-full text-base font-semibold">{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
+const Group = ({ title, children }: PropsWithChildren<{ title: string }>) => (
+  <fieldset className="flex min-w-0 flex-col gap-3 border-t pt-3">
+    <legend className="float-left w-full text-base font-semibold">{title}</legend>
+    {children}
+  </fieldset>
+);
 
 function LockedRadio({ text }: { text: string }) {
   return (

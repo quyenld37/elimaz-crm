@@ -200,15 +200,13 @@ function Fields({
     >
       {form.typed !== null && (
         <TypedBefore
-          rows={(
-            [
-              ["Người giao", form.typed.name, v.name],
-              ["SĐT", form.typed.phone, v.phone],
-              ["Số nhà, đường", form.typed.line, v.line],
-              ["Tỉnh, thành phố", provinceName(form.typed.provinceCode), provinceName(v.provinceCode)],
-              ["Xã, phường", wardText(form.typed), wardText(v)],
-            ] as const
-          ).flatMap(([label, typed, now]) => (typed === now ? [] : [[label, typed] as const]))}
+          fields={[
+            ["Người giao", form.typed.name, v.name],
+            ["SĐT", form.typed.phone, v.phone],
+            ["Số nhà, đường", form.typed.line, v.line],
+            ["Tỉnh, thành phố", provinceName(form.typed.provinceCode), provinceName(v.provinceCode)],
+            ["Xã, phường", wardText(form.typed), wardText(v)],
+          ]}
           onClose={form.forget}
         />
       )}

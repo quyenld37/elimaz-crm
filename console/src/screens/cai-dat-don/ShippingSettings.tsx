@@ -1,6 +1,7 @@
 // Màn Đơn hàng và vận chuyển (docs/plan/cai-dat.md, việc 3). Khối nào thiếu quyền thì ẩn hẳn; khối chưa làm hiện đủ tên
 // mục như Nhanh, có ổ khóa.
-import { LoadingLines, LockedBlock, PageHeader, usePerms } from "../../shared/khung";
+import { LockedBlock } from "../../shared/khung";
+import { SettingsPage } from "../../shared/SettingsPage";
 import { CarrierAccounts } from "./CarrierAccounts";
 import { FeeRules } from "./FeeRuleList";
 
@@ -39,24 +40,21 @@ const SHIPPING_ITEMS = [
 const OTHER_ITEMS = ["Tự gửi hãng", "Khuyến mại vận chuyển", "Tài khoản ngân hàng nhận COD", "Hóa đơn phí vận chuyển"];
 
 export function ShippingSettings() {
-  const { can, loaded } = usePerms();
-  if (!loaded) {
-    return (
-      <div className="p-4 md:px-6 md:pt-5">
-        <LoadingLines />
-      </div>
-    );
-  }
-  const order = can("order.settings.manage");
-  const shipping = can("fulfillment.settings.manage");
   return (
-    <div className="flex flex-col gap-4 p-4 md:gap-6 md:px-6 md:pt-5">
-      <PageHeader title="Đơn hàng và vận chuyển" />
-      {can("fulfillment.carrier_accounts.read") && <CarrierAccounts />}
-      {shipping && <FeeRules />}
-      {order && <LockedBlock title="Cài đặt đơn hàng" items={ORDER_ITEMS} />}
-      {shipping && <LockedBlock title="Cài đặt vận chuyển" items={SHIPPING_ITEMS} />}
-      {order && <LockedBlock title="Khác" items={OTHER_ITEMS} />}
-    </div>
+    <SettingsPage title="Đơn hàng và vận chuyển">
+      {(can) => {
+        const order = can("order.settings.manage");
+        const shipping = can("fulfillment.settings.manage");
+        return (
+          <>
+            {can("fulfillment.carrier_accounts.read") && <CarrierAccounts />}
+            {shipping && <FeeRules />}
+            {order && <LockedBlock title="Cài đặt đơn hàng" items={ORDER_ITEMS} />}
+            {shipping && <LockedBlock title="Cài đặt vận chuyển" items={SHIPPING_ITEMS} />}
+            {order && <LockedBlock title="Khác" items={OTHER_ITEMS} />}
+          </>
+        );
+      }}
+    </SettingsPage>
   );
 }

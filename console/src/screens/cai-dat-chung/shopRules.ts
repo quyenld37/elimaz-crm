@@ -47,17 +47,17 @@ export function validatePickup(v: PickupValues): Errors<PickupValues> {
   return e;
 }
 
+const contact = (v: { name: string; phone: string }) => ({ name: v.name.trim(), phone: cleanPhone(v.phone) });
+
 export const shopBody = (v: ShopValues, version: number) => ({
   version,
-  name: v.name.trim(),
-  phone: cleanPhone(v.phone),
+  ...contact(v),
   address: v.address.trim(),
 });
 
 export const pickupBody = (v: PickupValues, version: number): SetWarehousePickupRequest => ({
   version,
-  name: v.name.trim(),
-  phone: cleanPhone(v.phone),
+  ...contact(v),
   line: v.line.trim(),
   provinceCode: v.provinceCode,
   wardCode: v.wardCode,

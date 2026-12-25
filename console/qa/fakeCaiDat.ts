@@ -1,6 +1,7 @@
 // Màn Cài đặt giả cho hồ sơ "thuong" của dev:gia: nguồn đơn, tài khoản SPX, bảng phí ship báo khách, phí gợi ý trên form đơn, địa
 // chỉ lấy hàng, thông tin shop. Chạy trong bộ nhớ, khởi động lại là về như đầu. Khóa kết nối không được giữ lại: chỉ nhớ đúng hay sai
 // (User Secret có chữ "sai" là khóa sai).
+import type { FeeRule } from "../src/screens/cai-dat-don/pendingApi.ts";
 import { donGia, SOURCE_ROWS, WAREHOUSE } from "./fakeDon.ts";
 import { mauInGia } from "./fakeMauIn.ts";
 
@@ -18,25 +19,7 @@ const OTHER_WAREHOUSE = "0195f3b2-0071-7000-8000-000000000001";
 const CHECK_MS = 1_000;
 const ITEM_GRAMS = 300;
 
-interface Rule {
-  id: string;
-  name: string;
-  priority: number;
-  active: boolean;
-  startsOn: string;
-  endsOn: string | null;
-  valueFrom: number | null;
-  valueTo: number | null;
-  qtyFrom: number | null;
-  qtyTo: number | null;
-  weightFrom: number | null;
-  weightTo: number | null;
-  provinceCodes: string[];
-  wardCodes: string[];
-  fee: number;
-  version: number;
-  wards?: { code: string; name: string }[];
-}
+type Rule = FeeRule;
 
 const rule = (n: number, patch: Partial<Rule>): Rule => ({
   id: uuid(0xf1, n),
@@ -44,17 +27,13 @@ const rule = (n: number, patch: Partial<Rule>): Rule => ({
   priority: 1,
   active: true,
   startsOn: "2026-12-01",
-  endsOn: null,
-  valueFrom: null,
-  valueTo: null,
-  qtyFrom: null,
-  qtyTo: null,
-  weightFrom: null,
-  weightTo: null,
+  version: 1,
+  fee: 30_000,
   provinceCodes: [],
   wardCodes: [],
-  fee: 30_000,
-  version: 1,
+  endsOn: null,
+  ...{ valueFrom: null, qtyFrom: null, weightFrom: null },
+  ...{ valueTo: null, qtyTo: null, weightTo: null },
   ...patch,
 });
 

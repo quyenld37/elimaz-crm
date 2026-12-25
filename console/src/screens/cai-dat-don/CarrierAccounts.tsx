@@ -1,9 +1,9 @@
 // Khối "Kết nối dịch vụ vận chuyển": tài khoản SPX của shop, các hãng khác khóa. Khóa kết nối chỉ ghi: gõ ở ô mật
 // khẩu, gửi xong xóa khỏi màn, không đọc lại được; không đưa vào cache, bộ nhớ trình duyệt hay log.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { KeyRound, PlugZap, Plus, Truck, TriangleAlert } from "lucide-react";
+import { KeyRound, PlugZap, Plus, Truck, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   checkCarrierAccount,
@@ -411,43 +411,65 @@ function AddAccount({
     onDone();
   };
   return (
-    <Popup
+    <KeyPopup
       icon={Truck}
       title="Thêm tài khoản SPX"
       text="Khóa lưu xong không xem lại được."
-      busy={save.pending}
+      save={save}
       onClose={onClose}
+      onSave={submit}
     >
-      <PopupBody className="gap-3" onEnter={() => void submit()}>
-        <Field className="gap-1.5" data-invalid={tried && name.trim() === ""}>
-          <FieldLabel htmlFor="spx-ten">Tên tài khoản *</FieldLabel>
-          <Input
-            id="spx-ten"
-            className={INPUT}
-            autoComplete="off"
-            placeholder="VD: SPX shop chính"
-            maxLength={120}
-            aria-invalid={tried && name.trim() === ""}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-          />
-          {tried && name.trim() === "" && <FieldError>Nhập tên tài khoản</FieldError>}
-        </Field>
-        <PickField
-          label="Kho lấy hàng *"
-          empty="Chọn kho"
-          value={warehouseId}
-          options={warehouses}
-          disabled={save.pending}
-          onChange={setWarehouseId}
-          className="max-md:data-[size=default]:h-11"
+      <Field className="gap-1.5" data-invalid={tried && name.trim() === ""}>
+        <FieldLabel htmlFor="spx-ten">Tên tài khoản *</FieldLabel>
+        <Input
+          id="spx-ten"
+          className={INPUT}
+          autoComplete="off"
+          placeholder="VD: SPX shop chính"
+          maxLength={120}
+          aria-invalid={tried && name.trim() === ""}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+          }}
         />
-        {keys.fields}
-        {save.error !== null && <PopupError>{errorMessage(save.error)}. Nhập lại khóa rồi bấm Lưu.</PopupError>}
+        {tried && name.trim() === "" && <FieldError>Nhập tên tài khoản</FieldError>}
+      </Field>
+      <PickField
+        label="Kho lấy hàng *"
+        empty="Chọn kho"
+        value={warehouseId}
+        options={warehouses}
+        disabled={save.pending}
+        onChange={setWarehouseId}
+        className="max-md:data-[size=default]:h-11"
+      />
+      {keys.fields}
+    </KeyPopup>
+  );
+}
+
+interface KeyPopupProps {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  save: { pending: boolean; error: unknown };
+  onClose: () => void;
+  onSave: () => Promise<void>;
+  children: ReactNode;
+}
+
+/** Hộp có ô khóa: gửi hỏng thì ô khóa đã xóa, nên câu báo nhắc nhập lại. */
+function KeyPopup({ icon, title, text, save, onClose, onSave, children }: KeyPopupProps) {
+  const run = () => void onSave();
+  const failed = save.error === null ? null : `${errorMessage(save.error)}. Nhập lại khóa rồi bấm Lưu.`;
+  return (
+    <Popup icon={icon} title={title} text={text} busy={save.pending} onClose={onClose}>
+      <PopupBody className="gap-3" onEnter={run}>
+        {children}
+        {failed !== null && <PopupError>{failed}</PopupError>}
       </PopupBody>
-      <PopupFooter confirm="Lưu" busy={save.pending} onCancel={onClose} onConfirm={() => void submit()} />
+      <PopupFooter confirm="Lưu" busy={save.pending} onCancel={onClose} onConfirm={run} />
     </Popup>
   );
 }
@@ -475,12 +497,15 @@ function ChangeKey({ account, onClose, onDone }: { account: CarrierAccount; onCl
     onDone();
   };
   return (
-    <Popup icon={KeyRound} title="Đổi khóa kết nối" text={account.name} busy={save.pending} onClose={onClose}>
-      <PopupBody className="gap-3" onEnter={() => void submit()}>
-        {keys.fields}
-        {save.error !== null && <PopupError>{errorMessage(save.error)}. Nhập lại khóa rồi bấm Lưu.</PopupError>}
-      </PopupBody>
-      <PopupFooter confirm="Lưu" busy={save.pending} onCancel={onClose} onConfirm={() => void submit()} />
-    </Popup>
+    <KeyPopup
+      icon={KeyRound}
+      title="Đổi khóa kết nối"
+      text={account.name}
+      save={save}
+      onClose={onClose}
+      onSave={submit}
+    >
+      {keys.fields}
+    </KeyPopup>
   );
 }
