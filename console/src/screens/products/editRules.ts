@@ -48,6 +48,10 @@ export interface VariantRow {
   price: string;
   costPrice: string;
   status: VariantStatus;
+  /** Cân nặng (gam), chữ trong ô. */
+  weight: string;
+  /** Tồn đầu gõ trong bảng (chỉ khi thêm mới). */
+  opening: string;
 }
 
 export interface Draft {
@@ -128,6 +132,8 @@ function savedRow(v: Variant): VariantRow {
     price: moneyInput(v.price),
     costPrice: moneyInput(v.costPrice),
     status: v.status,
+    weight: v.weightGrams === undefined ? "" : String(v.weightGrams),
+    opening: "",
   };
 }
 
@@ -219,6 +225,8 @@ export function addOption(d: Draft, kind: OptionKind, value: string): Draft {
   const rows = [...d.rows];
   for (const c of colors)
     for (const s of sizes) {
+      // Chỉ ghép với giá trị vừa thêm: dòng người dùng đã bỏ không mọc lại.
+      if ((kind === "color" ? c : s) !== v) continue;
       if (rows.some((r) => norm(r.color) === norm(c) && norm(r.size) === norm(s))) continue;
       rows.push({
         key: newKey(c, s),
@@ -230,6 +238,8 @@ export function addOption(d: Draft, kind: OptionKind, value: string): Draft {
         price: "",
         costPrice: "",
         status: "active",
+        weight: "",
+        opening: "",
       });
     }
   return { ...d, colors, sizes, rows: d.moved === undefined ? arrange(rows, colors, sizes) : rows };
@@ -282,6 +292,17 @@ export function removeOption(d: Draft, kind: OptionKind, value: string): Draft {
   };
 }
 
+/** Bỏ một dòng chưa lưu; màu, size không còn dòng nào thì bỏ khỏi ô chọn. */
+export function removeRow(d: Draft, key: string): Draft {
+  const rows = d.rows.filter((r) => r.key !== key || r.id !== undefined);
+  return {
+    ...d,
+    rows,
+    colors: d.colors.filter((c) => rows.some((r) => norm(r.color) === norm(c))),
+    sizes: d.sizes.filter((s) => rows.some((r) => norm(r.size) === norm(s))),
+  };
+}
+
 /** Đổi mã mẫu; SKU gợi ý của dòng mới chưa sửa tay đổi theo. */
 export function setCode(d: Draft, code: string): Draft {
   return {
@@ -291,7 +312,9 @@ export function setCode(d: Draft, code: string): Draft {
   };
 }
 
-export type RowPatch = Partial<Pick<VariantRow, "sku" | "barcode" | "price" | "costPrice" | "status">>;
+export type RowPatch = Partial<
+  Pick<VariantRow, "sku" | "barcode" | "price" | "costPrice" | "status" | "weight" | "opening">
+>;
 
 export function setRow(d: Draft, key: string, patch: RowPatch): Draft {
   return {
@@ -307,34 +330,60 @@ export interface RowErrors {
   barcode?: string;
   price?: string;
   costPrice?: string;
+  weight?: string;
+  opening?: string;
 }
 
 export interface Validation {
   ok: boolean;
-  fields: { code?: string; name?: string; description?: string; variants?: string; article?: string } & Partial<
-    Record<MeasureKey, string>
-  >;
+  fields: {
+    code?: string;
+    name?: string;
+    description?: string;
+    variants?: string;
+    colors?: string;
+    sizes?: string;
+    article?: string;
+  } & Partial<Record<MeasureKey, string>>;
   rows: Record<string, RowErrors>;
   /** Khóa khối bài viết → câu lỗi. */
   article: Record<string, string>;
 }
 
-export const TEXT_SKU_DUP = "Trùng SKU với dòng khác";
+export const TEXT_SKU_DUP = "Trùng mã với dòng khác";
+export const TEXT_BARCODE_DUP = "Trùng mã vạch với dòng khác";
+export const MAX_WEIGHT = 50_000;
+export const MAX_QTY = 1_000_000;
+
+/** Số nguyên trong khoảng [min, max] từ chữ trong ô (bỏ dấu chấm nghìn); trống → undefined, sai → null. */
+export function parseCount(text: string, min: number, max: number): number | null | undefined {
+  const t = text.trim().replace(/\./gu, "");
+  if (t === "") return undefined;
+  const n = /^\d+$/u.test(t) ? Number(t) : NaN;
+  return n >= min && n <= max ? n : null;
+}
+
+/** `canCost: false`: người xem không có quyền xem giá, không kiểm và không gửi giá nhập. */
+export interface CostRule {
+  canCost?: boolean;
+}
 export const TEXT_BAD_PRICE = "Giá không hợp lệ";
 
 /** Kiểm trước khi gửi. "create": có kiểm mã mẫu (mẫu đã lưu không đổi mã). */
-export function validate(d: Draft, mode: "create" | "edit"): Validation {
+export function validate(d: Draft, mode: "create" | "edit", { canCost = true }: CostRule = {}): Validation {
   const fields: Validation["fields"] = {};
   if (mode === "create") {
-    if (d.code.trim() === "") fields.code = "Nhập mã mẫu";
-    else if (!CODE_RE.test(d.code.trim()))
-      fields.code = "Mã mẫu chỉ gồm chữ không dấu, số, dấu . _ - (tối đa 64 ký tự)";
+    if (d.code.trim() === "") fields.code = "Nhập mã sản phẩm";
+    else if (!CODE_RE.test(d.code.trim())) fields.code = "Mã chỉ gồm chữ không dấu, số, dấu . _ - (tối đa 64 ký tự)";
+    // Đợt 1: sản phẩm phải có cả màu và size (máy chủ bắt có màu).
+    if (d.colors.length === 0) fields.colors = "Chọn ít nhất một màu";
+    if (d.sizes.length === 0) fields.sizes = "Chọn ít nhất một size";
   }
   const nameLen = charCount(d.name.trim());
-  if (nameLen === 0) fields.name = "Nhập tên mẫu";
-  else if (nameLen > MAX_NAME) fields.name = "Tên mẫu tối đa 200 ký tự";
+  if (nameLen === 0) fields.name = "Nhập tên sản phẩm";
+  else if (nameLen > MAX_NAME) fields.name = "Tên tối đa 200 ký tự";
   if (charCount(d.description) > MAX_DESCRIPTION) fields.description = "Mô tả ngắn tối đa 1.000 ký tự";
-  if (d.rows.length > MAX_VARIANTS) fields.variants = "Một mẫu tối đa 200 biến thể";
+  if (d.rows.length > MAX_VARIANTS) fields.variants = "Một sản phẩm tối đa 200 dòng màu, size";
   for (const k of MEASURE_KEYS) if (measureNumber(d.measure[k]) === null) fields[k] = TEXT_BAD_MEASURE;
   const art = checkArticle(d.article);
   if (art.article !== undefined) fields.article = art.article;
@@ -348,18 +397,23 @@ export function validate(d: Draft, mode: "create" | "edit"): Validation {
   for (const r of d.rows) {
     const e: RowErrors = {};
     const sku = r.sku.trim();
-    if (sku === "") e.sku = "Nhập SKU";
-    else if (!CODE_RE.test(sku)) e.sku = "SKU chỉ gồm chữ không dấu, số, dấu . _ -";
+    if (sku === "") e.sku = "Nhập mã";
+    else if (!CODE_RE.test(sku)) e.sku = "Mã chỉ gồm chữ không dấu, số, dấu . _ -";
     else if ((skuCount.get(sku.toUpperCase()) ?? 0) > 1) e.sku = TEXT_SKU_DUP;
     const bc = r.barcode.trim();
-    if (bc === "" && r.id !== undefined) e.barcode = "Barcode đã lưu không để trống được";
-    else if (bc !== "" && !BARCODE_RE.test(bc)) e.barcode = "Barcode 4–32 ký tự chữ không dấu, số";
+    if (bc === "" && r.id !== undefined) e.barcode = "Mã vạch đã lưu không để trống được";
+    else if (bc !== "" && !BARCODE_RE.test(bc)) e.barcode = "Mã vạch 4–32 ký tự chữ không dấu, số";
+    else if (bc !== "" && d.rows.some((x) => x !== r && x.barcode.trim() === bc)) e.barcode = TEXT_BARCODE_DUP;
     if (r.price.trim() === "") e.price = "Nhập giá bán";
     else if (parseMoney(r.price) === null) e.price = TEXT_BAD_PRICE;
     // Biến thể mới phải có giá nhập (chủ shop 15/12, để tính lãi gộp); biến thể cũ chưa có vẫn lưu được.
-    if (r.costPrice.trim() === "") {
+    if (!canCost) {
+      /* không thấy ô giá nhập */
+    } else if (r.costPrice.trim() === "") {
       if (r.id === undefined) e.costPrice = "Nhập giá nhập";
     } else if (parseMoney(r.costPrice) === null) e.costPrice = TEXT_BAD_PRICE;
+    if (parseCount(r.weight, 1, MAX_WEIGHT) === null) e.weight = "Từ 1 đến 50.000 gram";
+    if (parseCount(r.opening, 0, MAX_QTY) === null) e.opening = "Số từ 0 đến 1.000.000";
     if (Object.keys(e).length > 0) rows[r.key] = e;
   }
   return {
@@ -374,9 +428,9 @@ export function validate(d: Draft, mode: "create" | "edit"): Validation {
 const money = (s: string) => parseMoney(s) ?? 0;
 const optMoney = (s: string) => (s.trim() === "" ? undefined : money(s));
 
-function variantInput(r: VariantRow): Omit<AddVariantRequest, "productVersion"> {
+function variantInput(r: VariantRow, canCost: boolean): Omit<AddVariantRequest, "productVersion"> {
   const bc = r.barcode.trim();
-  const cost = optMoney(r.costPrice);
+  const cost = canCost ? optMoney(r.costPrice) : undefined;
   return {
     sku: r.sku.trim(),
     ...(bc === "" ? {} : { barcode: bc }),
@@ -388,12 +442,12 @@ function variantInput(r: VariantRow): Omit<AddVariantRequest, "productVersion"> 
 }
 
 /** Thân createProduct: một yêu cầu kèm mọi biến thể (khóa chống trùng → chỉ một mẫu dù gửi lại). */
-export function createBody(d: Draft): CreateProductRequest {
+export function createBody(d: Draft, { canCost = true }: CostRule = {}): CreateProductRequest {
   const out: CreateProductRequest = {
     code: d.code.trim(),
     name: d.name.trim(),
     status: d.status,
-    variants: d.rows.map(variantInput),
+    variants: d.rows.map((r) => variantInput(r, canCost)),
   };
   if (d.description !== "") out.description = d.description;
   if (d.article.length > 0) out.article = articleBody(d.article);
@@ -442,7 +496,7 @@ export function classificationChanged(base: Draft, edit: Draft): boolean {
  * theo base, dòng thêm nối cuối theo thứ tự gửi).
  * Gọi sau validate.
  */
-export function savePlan(base: Draft, edit: Draft): SaveStep[] {
+export function savePlan(base: Draft, edit: Draft, { canCost = true }: CostRule = {}): SaveStep[] {
   const steps: SaveStep[] = [];
   const p: Omit<UpdateProductRequest, "version"> = {};
   if (edit.name.trim() !== base.name) p.name = edit.name.trim();
@@ -452,7 +506,8 @@ export function savePlan(base: Draft, edit: Draft): SaveStep[] {
   if (!sameMeasure(base.measure, edit.measure)) p.measureCm = measureBody(edit.measure) ?? null;
   if (Object.keys(p).length > 0) steps.push({ kind: "product", body: p });
   if (classificationChanged(base, edit)) steps.push({ kind: "classification", body: classificationBody(edit) });
-  for (const r of edit.rows) if (r.id === undefined) steps.push({ kind: "add", key: r.key, body: variantInput(r) });
+  for (const r of edit.rows)
+    if (r.id === undefined) steps.push({ kind: "add", key: r.key, body: variantInput(r, canCost) });
   const server = [
     ...base.rows.filter((b) => edit.rows.some((r) => r.key === b.key)).map((b) => b.key),
     ...edit.rows.filter((r) => r.id === undefined).map((r) => r.key),
@@ -466,8 +521,10 @@ export function savePlan(base: Draft, edit: Draft): SaveStep[] {
     if (r.barcode.trim() !== b.barcode) body.barcode = r.barcode.trim();
     if (money(r.price) !== money(b.price)) body.price = money(r.price);
     const cost = optMoney(r.costPrice);
-    if (cost !== optMoney(b.costPrice)) body.costPrice = cost ?? null;
+    if (canCost && cost !== optMoney(b.costPrice)) body.costPrice = cost ?? null;
     if (r.status !== b.status) body.status = r.status;
+    const weight = parseCount(r.weight, 1, MAX_WEIGHT) ?? null;
+    if (weight !== (parseCount(b.weight, 1, MAX_WEIGHT) ?? null)) body.weightGrams = weight;
     if (Object.keys(body).length > 1) steps.push({ kind: "variant", key: r.key, id: r.id, body });
   }
   return steps;
@@ -526,7 +583,15 @@ export function applyVariant({ base, edit }: Pair, key: string, v: Variant): Pai
     };
   };
   // Dòng giữ chỗ trong bản nháp; bản đã lưu nhận dòng thêm ở cuối như máy chủ (vị trí = cuối + 1).
-  return { base: put(base), edit: put(edit) };
+  const next = { base: put(base), edit: put(edit) };
+  const old = edit.rows.find((r) => r.key === key);
+  // Lệnh thêm biến thể không mang khối lượng, trạng thái: giữ chữ đang gõ để bước sửa biến thể gửi tiếp.
+  if (old === undefined || old.id !== undefined) return next;
+  const { weight, opening, status } = old;
+  return {
+    ...next,
+    edit: { ...next.edit, rows: next.edit.rows.map((r) => (r.key === v.id ? { ...r, weight, opening, status } : r)) },
+  };
 }
 
 /** Bước sắp thứ tự xong: bản đã lưu theo thứ tự máy chủ trả; cả hai nhận version mới; hết đánh dấu dòng đã dời. */
@@ -583,6 +648,7 @@ export function changeSummary(plan: readonly SaveStep[]): { count: number; text:
     price: "giá bán",
     costPrice: "giá nhập",
     status: "trạng thái",
+    weightGrams: "khối lượng",
   };
   for (const [k, n] of variantFields) items.push(`${VARIANT_FIELD[k] ?? k} ${NUMBER_VI.format(n)} biến thể`);
   return { count: items.length, text: items.join(", ") };
