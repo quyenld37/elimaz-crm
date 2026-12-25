@@ -52,3 +52,6 @@ func Converted(grants []OldGrant) (u AuthUser, review bool) {
 	}
 	return u, a.review
 }
+
+// CheckLock mở checkLock.
+func CheckLock(target StaffRow, locked bool) error { return checkLock(target, locked) }

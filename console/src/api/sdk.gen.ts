@@ -109,7 +109,7 @@ export const setStaffAccess = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)
+ * Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
  */
 export const lockStaff = <ThrowOnError extends boolean = false>(options: Options<LockStaffData, ThrowOnError>): RequestResult<LockStaffResponses, LockStaffErrors, ThrowOnError> => (options.client ?? client).post<LockStaffResponses, LockStaffErrors, ThrowOnError>({ url: '/api/v1/identity/users/{id}/lock', ...options });
 

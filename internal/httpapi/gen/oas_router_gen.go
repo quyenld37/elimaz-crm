@@ -24414,7 +24414,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = LockStaffOperation
-												r.summary = "Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)"
+												r.summary = "Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)"
 												r.operationID = "lockStaff"
 												r.operationGroup = ""
 												r.pathPattern = "/api/v1/identity/users/{id}/lock"

@@ -30776,7 +30776,8 @@ func (s *Server) handleListWebCampaignsRequest(args [0]string, argsEscaped bool,
 
 // handleLockStaffRequest handles lockStaff operation.
 //
-// Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng).
+// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
+// mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30809,7 +30810,7 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    LockStaffOperation,
-			OperationSummary: "Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)",
+			OperationSummary: "Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)",
 			OperationID:      "lockStaff",
 			Body:             nil,
 			RawBody:          rawBody,

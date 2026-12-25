@@ -72,8 +72,8 @@ func SetAccess(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID,
 }
 
 // SetLocked khóa (locked = true) hay mở userID; version tăng 1. Luật như SetAccess: identity.users.manage, không sửa chính
-// mình (ErrSelfModify), actor phải có mọi quyền, mọi kho của userID (ErrGrantExceedsActor), không làm số Chủ còn hoạt động
-// về 0 (ErrLastOwner), kiểm lại quyền của actor đọc trong transaction (ErrGrantExceedsActor, ErrLocked). Không có nhân
+// mình (ErrSelfModify), không khóa tài khoản chủ (ErrOwnerRoleLocked; mở thì được), actor phải có mọi quyền, mọi kho của
+// userID (ErrGrantExceedsActor), không kết thúc khi shop không còn Chủ hoạt động (ErrLastOwner, lớp chặn cuối), kiểm lại quyền của actor đọc trong transaction (ErrGrantExceedsActor, ErrLocked). Không có nhân
 // viên → ErrStaffNotFound.
 func SetLocked(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID, locked bool) (Change, error) {
 	if err := checkActor(actor, userID); err != nil {
@@ -81,6 +81,9 @@ func SetLocked(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID,
 	}
 	st, err := beginStaff(ctx, tx, actor, userID)
 	if err != nil {
+		return Change{}, err
+	}
+	if err := checkLock(st.before, locked); err != nil {
 		return Change{}, err
 	}
 	status := statusActive
@@ -91,6 +94,15 @@ func SetLocked(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID,
 		return Change{}, fmt.Errorf("đổi trạng thái nhân viên: %w", err)
 	}
 	return st.finish(ctx, tx)
+}
+
+// checkLock: không ai khóa được tài khoản chủ, kể cả Chủ khác (docs/plan/phan-quyen.md, việc 2); mở khóa thì được. target
+// đọc sau khi đã khóa dòng.
+func checkLock(target StaffRow, locked bool) error {
+	if locked && target.IsOwner {
+		return ErrOwnerRoleLocked
+	}
+	return nil
 }
 
 func checkActor(actor AuthUser, userID uuid.UUID) error {

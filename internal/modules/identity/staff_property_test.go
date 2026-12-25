@@ -20,7 +20,7 @@ func newPropEnv(t *testing.T) *staffEnv {
 }
 
 // Quy luật (rapid, 200 lượt, PQ07, ADR-50): chuỗi ngẫu nhiên các lần xếp nhóm, khóa, mở của 2–5 nhân viên →
-// (1) luôn còn ít nhất một Chủ hoạt động, không ai vào hay ra khỏi nhóm Chủ; (2) mỗi lần xếp nhóm thành công, người thao
+// (1) số Chủ hoạt động không đổi, không ai vào hay ra khỏi nhóm Chủ; (2) mỗi lần xếp nhóm thành công, người thao
 // tác có mọi quyền và mọi kho của người bị đổi cả trước lẫn sau; (3) không ai sửa được chính mình.
 func TestStaffInvariantsProperty(t *testing.T) {
 	t.Parallel()
@@ -39,6 +39,7 @@ type propRun struct {
 	emails []string
 	ids    []uuid.UUID
 	roles  map[string]identity.RoleRow
+	owners int
 }
 
 func genAccess() *rapid.Generator[identity.AccessInput] {
@@ -70,6 +71,7 @@ func newPropRun(e *staffEnv, rt *rapid.T) *propRun {
 		}
 		if in.RoleKey == "owner" {
 			in.WarehouseIDs = nil
+			run.owners++
 		}
 		email := uuid.NewString() + "@elimaz.test"
 		run.emails = append(run.emails, email)
@@ -124,8 +126,8 @@ func (r *propRun) step(rt *rapid.T) {
 	case err != nil && !isRefusal(err):
 		rt.Fatalf("lỗi lạ: %v", err)
 	}
-	if c := e.activeOwners(e.tenant); c < 1 {
-		rt.Fatalf("không còn Chủ hoạt động sau bước của %s lên %s", r.emails[ai], r.emails[ti])
+	if c := e.activeOwners(e.tenant); c != r.owners {
+		rt.Fatalf("số Chủ hoạt động %d → %d sau bước của %s lên %s", r.owners, c, r.emails[ai], r.emails[ti])
 	}
 }
 

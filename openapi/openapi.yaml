@@ -293,7 +293,7 @@ paths:
   /api/v1/identity/users/{id}/lock:
     post:
       operationId: lockStaff
-      summary: Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)
+      summary: Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"

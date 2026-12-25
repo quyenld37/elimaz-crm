@@ -34,8 +34,10 @@ lúc thì có hai nơi quyết định một người có quyền gì.
 4. **Mọi quyền theo Page là mọi Page** với người được xếp nhóm. Ngoại lệ duy nhất là người chuyển từ mô hình cũ, xem mục
    "Chuyển người cũ".
 5. **Không cấp quá quyền của mình.** Người gán phải có mọi quyền người kia có trước và sau khi đổi, ở đúng kho đó.
-   Người bị giới hạn kho không gán được toàn shop hay kho ngoài danh sách của mình. Không tự sửa mình; không sửa nhóm
-   của tài khoản chủ; `owner` không gán được từ màn.
+   Người bị giới hạn kho không gán được toàn shop hay kho ngoài danh sách của mình. Không tự sửa mình; `owner` không
+   gán được từ màn. **Tài khoản chủ** không khóa, không đổi nhóm, kho hay quyền riêng được qua API, kể cả bởi Chủ khác (409
+   `owner_role_locked`, kiểm sau khi khóa dòng `users`); mở khóa thì được. API quyền riêng của PQ-4 phải giữ luật này. Luật
+   "còn ít nhất một chủ hoạt động" (`last_owner`) giữ làm lớp chặn cuối.
 6. **Đổi nhóm** đưa `own_permissions` về NULL. Đổi kho mà giữ nhóm thì quyền riêng còn nguyên. Người chưa xếp nhóm thì
    lần xếp đầu tiên cũng là đổi nhóm.
 7. **Nhóm cố định** (16 với Chủ): 14 nhóm có cột trên bảng tích, và "Nhân viên vận chuyển" (`shipper`, không có cột, chỉ

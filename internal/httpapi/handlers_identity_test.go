@@ -205,11 +205,19 @@ func TestStaffAPI_LockAndCreate(t *testing.T) {
 	e := newStaffAPIEnv(t)
 	a, b := e.ids[staffA], e.ids[staffB]
 	expect(t, "A khóa A", e.do(http.MethodPost, usersPath(a, "lock"), staffA, "l1", "{}"), http.StatusForbidden, "cannot_modify_self")
-	expect(t, "M khóa A", e.do(http.MethodPost, usersPath(a, "lock"), staffM, "l2", "{}"), http.StatusForbidden, "grant_exceeds_actor")
-	rec := e.do(http.MethodPost, usersPath(b, "lock"), staffA, "l3", "{}")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"locked"`) {
-		t.Fatalf("A khóa B: %d %s", rec.Code, rec.Body.String())
+	expect(t, "M khóa A", e.do(http.MethodPost, usersPath(a, "lock"), staffM, "l2", "{}"), http.StatusConflict, "owner_role_locked")
+	expect(t, "A khóa B", e.do(http.MethodPost, usersPath(b, "lock"), staffA, "l3", "{}"), http.StatusConflict, "owner_role_locked")
+	if n := e.audits(b); n != 0 {
+		t.Fatalf("khóa chủ bị từ chối mà có %d dòng audit", n)
 	}
+	k := e.ids[staffK]
+	rec := e.do(http.MethodPost, usersPath(k, "lock"), staffA, "l5", "{}")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"locked"`) {
+		t.Fatalf("A khóa K: %d %s", rec.Code, rec.Body.String())
+	}
+	expect(t, "K đã bị khóa", e.do(http.MethodGet, "/api/v1/me", staffK, "", ""), http.StatusForbidden, "forbidden")
+	// Tài khoản chủ bị khóa từ trước: Chủ khác mở được.
+	e.staff.SetStatus(t, e.tenant, b, "locked")
 	expect(t, "B đã bị khóa", e.do(http.MethodGet, "/api/v1/identity/users", staffB, "", ""), http.StatusForbidden, "forbidden")
 	if rec := e.do(http.MethodPost, usersPath(b, "unlock"), staffA, "l4", "{}"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"active"`) {
 		t.Fatalf("A mở B: %d %s", rec.Code, rec.Body.String())
@@ -269,7 +277,7 @@ func TestStaffAPI_Permissions(t *testing.T) {
 	}
 }
 
-// Mã lỗi của các sentinel identity (một chỗ: errors.go), kể cả last_owner chỉ gặp khi hai Chủ tranh nhau.
+// Mã lỗi của các sentinel identity (một chỗ: errors.go), kể cả last_owner (lớp chặn cuối, không gặp khi shop còn Chủ).
 func TestStaffErrorCodes(t *testing.T) {
 	t.Parallel()
 	for err, want := range map[error][2]any{

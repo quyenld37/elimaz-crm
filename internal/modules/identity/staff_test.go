@@ -166,7 +166,7 @@ func TestSetAccess_ExceedsActor(t *testing.T) {
 	// Gỡ cũng phải trong quyền của người gỡ: Kiểm soát viên có quyền M thiếu.
 	c := e.user(e.tenant, "ksv@elimaz.test", "controller")
 	wantErr(t, "M hạ Kiểm soát viên", e.setAccess(m, c, "sales"), identity.ErrGrantExceedsActor)
-	wantErr(t, "M khóa A", e.lock(m, e.ids[emailA], true), identity.ErrGrantExceedsActor)
+	wantErr(t, "M khóa A", e.lock(m, e.ids[emailA], true), identity.ErrOwnerRoleLocked)
 	// K không có identity.users.manage: module cũng từ chối (không chỉ guard).
 	wantErr(t, "K xếp M", e.setAccess(e.actor(emailK), e.ids[emailM], "sales"), identity.ErrGrantExceedsActor)
 	if a := e.staff(e.ids[emailA]); a.Status != "active" || !a.IsOwner {
@@ -317,28 +317,35 @@ func TestStaffAccess_OtherTenant(t *testing.T) {
 	}
 }
 
-func TestLock_LastOwner(t *testing.T) {
+// Không cần database: khóa tài khoản chủ bị từ chối, mở thì được; người khác khóa, mở đều được.
+func TestCheckLock(t *testing.T) {
+	t.Parallel()
+	owner, sales := identity.StaffRow{RoleKey: "owner", IsOwner: true}, identity.StaffRow{RoleKey: "sales"}
+	wantErr(t, "khóa chủ", identity.CheckLock(owner, true), identity.ErrOwnerRoleLocked)
+	wantErr(t, "mở chủ", identity.CheckLock(owner, false), nil)
+	wantErr(t, "khóa nhân viên", identity.CheckLock(sales, true), nil)
+	wantErr(t, "mở nhân viên", identity.CheckLock(sales, false), nil)
+}
+
+// Không ai khóa được tài khoản chủ, kể cả Chủ khác hay người đủ mọi quyền; Chủ mở được tài khoản chủ đang bị khóa từ trước.
+func TestLock_Owner(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
-	a := e.actor(emailA)
-	b := e.actor(emailB)
-	if err := e.lock(a, e.ids[emailB], true); err != nil {
-		t.Fatalf("A khóa B: %v", err)
-	}
-	if st := e.staff(e.ids[emailB]); st.Status != "locked" {
-		t.Fatalf("B chưa bị khóa: %+v", st)
-	}
-	// B (đã bị khóa, AuthUser nạp từ trước) không khóa được Chủ hoạt động cuối cùng, không làm được việc khác.
-	wantErr(t, "B đã khóa khóa A", e.lock(b, e.ids[emailA], true), identity.ErrLocked)
-	wantErr(t, "B đã khóa xếp K", e.setAccess(b, e.ids[emailK], "sales"), identity.ErrLocked)
-	if n := e.activeOwners(e.tenant); n != 1 {
-		t.Fatalf("số Chủ hoạt động = %d, mong 1", n)
-	}
-	// Người có đủ mọi quyền mà không ở nhóm Chủ cũng không khóa được Chủ cuối cùng.
+	a, b := e.actor(emailA), e.actor(emailB)
 	const full = "du-quyen@elimaz.test"
 	e.s.Grant(t, e.tenant, e.s.User(t, e.tenant, full, "active"), permStrings(permissionKeys()), identity.ScopeAll, "")
-	wantErr(t, "khóa Chủ cuối cùng", e.lock(e.actor(full), e.ids[emailA], true), identity.ErrLastOwner)
-	// A mở khóa B.
+	wantErr(t, "A khóa B", e.lock(a, e.ids[emailB], true), identity.ErrOwnerRoleLocked)
+	wantErr(t, "người đủ quyền khóa A", e.lock(e.actor(full), e.ids[emailA], true), identity.ErrOwnerRoleLocked)
+	if n := e.activeOwners(e.tenant); n != 2 {
+		t.Fatalf("số Chủ hoạt động = %d, mong 2", n)
+	}
+
+	// B bị khóa từ trước (chủ bảng): AuthUser nạp trước đó không làm được việc gì; A mở lại được.
+	e.s.SetStatus(t, e.tenant, e.ids[emailB], "locked")
+	wantErr(t, "B đã khóa khóa A", e.lock(b, e.ids[emailA], true), identity.ErrLocked)
+	wantErr(t, "B đã khóa xếp K", e.setAccess(b, e.ids[emailK], "sales"), identity.ErrLocked)
+	wantErr(t, "A khóa B đang khóa", e.lock(a, e.ids[emailB], true), identity.ErrOwnerRoleLocked)
+	wantErr(t, "M mở B", e.lock(e.withUsersManager(), e.ids[emailB], false), identity.ErrGrantExceedsActor)
 	if err := e.lock(a, e.ids[emailB], false); err != nil {
 		t.Fatalf("A mở B: %v", err)
 	}
@@ -347,15 +354,28 @@ func TestLock_LastOwner(t *testing.T) {
 	}
 }
 
-// Hai Chủ cùng lúc khóa nhau (50 lượt): không lượt nào còn 0 Chủ hoạt động; đúng một bên thành công.
+// Lớp chặn cuối: thao tác nào kết thúc mà shop không còn Chủ hoạt động thì bị lùi, dù người bị đổi không phải Chủ.
+func TestLock_LastOwner(t *testing.T) {
+	t.Parallel()
+	e := newStaffEnv(t)
+	const full = "du-quyen@elimaz.test"
+	e.s.Grant(t, e.tenant, e.s.User(t, e.tenant, full, "active"), permStrings(permissionKeys()), identity.ScopeAll, "")
+	for _, email := range []string{emailA, emailB} {
+		e.s.SetStatus(t, e.tenant, e.ids[email], "locked")
+	}
+	wantErr(t, "khóa K khi không còn Chủ", e.lock(e.actor(full), e.ids[emailK], true), identity.ErrLastOwner)
+	if st := e.staff(e.ids[emailK]); st.Status != "active" {
+		t.Fatalf("K bị khóa dù thao tác bị từ chối: %+v", st)
+	}
+}
+
+// Hai Chủ cùng lúc khóa nhau (50 lượt): cả hai bị từ chối, cả hai còn hoạt động.
 func TestLock_LastOwnerConcurrent(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
 	ida, idb := e.ids[emailA], e.ids[emailB]
+	a, b := e.actor(emailA), e.actor(emailB)
 	for round := range 50 {
-		e.s.SetStatus(t, e.tenant, ida, "active")
-		e.s.SetStatus(t, e.tenant, idb, "active")
-		a, b := e.actor(emailA), e.actor(emailB)
 		var wg sync.WaitGroup
 		start := make(chan struct{})
 		errs := make([]error, 2)
@@ -363,18 +383,44 @@ func TestLock_LastOwnerConcurrent(t *testing.T) {
 		wg.Go(func() { <-start; errs[1] = e.lock(b, ida, true) })
 		close(start)
 		wg.Wait()
-		ok := 0
 		for _, err := range errs {
-			switch {
-			case err == nil:
-				ok++
-			case !errors.Is(err, identity.ErrLocked) && !errors.Is(err, identity.ErrLastOwner):
-				t.Fatalf("lượt %d: lỗi lạ %v", round, err)
+			if !errors.Is(err, identity.ErrOwnerRoleLocked) {
+				t.Fatalf("lượt %d: lỗi %v, mong ErrOwnerRoleLocked", round, err)
 			}
 		}
-		if n := e.activeOwners(e.tenant); ok != 1 || n != 1 {
-			t.Fatalf("lượt %d: %d bên thành công (%v), %d Chủ hoạt động; mong 1, 1", round, ok, errs, n)
+		if n := e.activeOwners(e.tenant); n != 2 {
+			t.Fatalf("lượt %d: %d Chủ hoạt động, mong 2", round, n)
 		}
+	}
+}
+
+// K thành Chủ trong một transaction chưa xong (như lệnh seed): lần khóa, xếp nhóm gọi song song chờ dòng của K rồi đọc lại,
+// thấy K là Chủ nên từ chối. Gọi trước hay sau lúc commit đều phải bị từ chối.
+func TestOwnerLocked_ReadAfterRowLock(t *testing.T) {
+	t.Parallel()
+	e := newStaffEnv(t)
+	a, k := e.actor(emailA), e.ids[emailK]
+	version := e.staff(k).Version
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), "SELECT 1 FROM identity.users WHERE id = $1 FOR UPDATE", k); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if _, err := tx.Exec(t.Context(), `UPDATE identity.staff_access SET warehouse_ids = NULL,
+			role_id = (SELECT id FROM identity.roles WHERE key = 'owner') WHERE user_id = $1`, k); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		wg.Go(func() { errs[0] = e.lock(a, k, true) })
+		wg.Go(func() { errs[1] = e.setAccessAt(a, k, version, identity.AccessInput{RoleKey: "sales"}) })
+		_, err := tx.Exec(t.Context(), "SELECT pg_sleep(0.3)")
+		return err //nolint:wrapcheck // test
+	})
+	wg.Wait()
+	wantErr(t, "khóa K", errs[0], identity.ErrOwnerRoleLocked)
+	wantErr(t, "xếp K", errs[1], identity.ErrOwnerRoleLocked)
+	if st := e.staff(k); !st.IsOwner || st.Status != "active" {
+		t.Fatalf("K sau hai lần gọi: %+v", st)
 	}
 }
 

@@ -158,8 +158,9 @@ func ListRoles(ctx context.Context, tx pgx.Tx) ([]RoleRow, error) {
 // Lỗi của nhóm quyền (Task M1-56, ADR-50). Dùng cùng ErrGrantExceedsActor, ErrVersionConflict, ErrInvalidInput,
 // ErrLocked của quản lý nhân viên. Lớp HTTP đổi sang mã ở internal/httpapi/errors.go.
 var (
-	// ErrOwnerRoleLocked: nhóm Chủ luôn đủ mọi quyền, không sửa được; không xếp ai vào hay ra khỏi nhóm này từ màn.
-	ErrOwnerRoleLocked = errors.New("identity: nhóm Chủ không sửa, không gán được")
+	// ErrOwnerRoleLocked: nhóm Chủ luôn đủ mọi quyền, không sửa được; không xếp ai vào hay ra khỏi nhóm này, không khóa
+	// tài khoản chủ từ màn.
+	ErrOwnerRoleLocked = errors.New("identity: nhóm Chủ không sửa, không gán được; tài khoản chủ không khóa được")
 	// ErrRolesFixed: danh sách nhóm là cố định, không tạo hay lưu trữ nhóm.
 	ErrRolesFixed = errors.New("identity: danh sách nhóm quyền là cố định")
 	// ErrUnknownPermission: quyền không có trong Permissions.

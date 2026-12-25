@@ -90,7 +90,11 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 - **Xếp nhóm cho một người** (`PUT /api/v1/identity/staff/{id}/access`, quyền `identity.users.manage`): người xếp phải có mọi
   quyền mà người kia có thêm hay mất đi, và không được nới kho ra ngoài kho của mình (`grant_exceeds_actor`). Xếp nhóm bỏ
   quyền riêng. Không ai sửa quyền hay khóa chính mình (`cannot_modify_self`). Không gán nhóm `owner`, không đổi nhóm của
-  Chủ (`owner_role_locked`). Không khóa Chủ còn hoạt động cuối cùng (PQ07).
+  Chủ (`owner_role_locked`).
+- **Tài khoản chủ**: không ai khóa, đổi nhóm, đổi kho hay đặt quyền riêng được qua API, kể cả Chủ khác
+  (`owner_role_locked`). Tài khoản chủ đã bị khóa từ trước thì Chủ khác mở được. Không API nào đặt một người thành Chủ: chỉ
+  lệnh seed (`crm seed-dev`, seed-staging, chạy bằng chủ bảng) làm. Lớp chặn cuối: thao tác kết thúc mà shop không còn Chủ hoạt động thì bị lùi
+  (`last_owner`, PQ07).
 - **Người chuyển từ mô hình nhiều vai trò** (`identity.ConvertAccess`, chạy sau `migrate`): xem bảng ở ADR-50. Không ai được
   thêm quyền; người có các vai trò khác phạm vi nhau về không quyền nào, mã người dùng ghi ở log để xếp lại.
 - Sửa nhóm, xếp người mang `version` (`version_conflict`); mỗi lần ghi có một dòng audit `identity.role.*`,

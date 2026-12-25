@@ -24,7 +24,7 @@ var (
 	// ErrGrantExceedsActor: người thao tác thiếu một quyền hay một kho mà người bị đổi có trước hoặc sau khi đổi, thiếu
 	// quyền mà người bị khóa, mở đang có, hoặc không có identity.users.manage.
 	ErrGrantExceedsActor = errors.New("identity: thao tác vượt quá quyền của người thao tác")
-	// ErrLastOwner: thao tác làm số Chủ còn hoạt động về 0.
+	// ErrLastOwner: thao tác kết thúc mà không còn Chủ hoạt động (lớp chặn cuối, sau ErrOwnerRoleLocked).
 	ErrLastOwner = errors.New("identity: không được khóa hay gỡ quyền của Chủ còn hoạt động cuối cùng")
 	// ErrEmailTaken: email đã là nhân viên (ở tenant này hay tenant khác).
 	ErrEmailTaken = errors.New("identity: email đã được dùng")
