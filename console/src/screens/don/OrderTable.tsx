@@ -52,7 +52,7 @@ export interface RowProps {
   fresh: string | null;
   onAct: (act: ActKey, o: OrderRow) => void;
   onlyCustomer: (id: string) => void;
-  newFor: (customerId: string) => void;
+  newFor: (o: OrderRow) => void;
 }
 
 export const menuOrder = (o: OrderRow): MenuOrder => ({
@@ -132,7 +132,7 @@ function PhoneMenu({ o, p }: { o: OrderRow; p: RowProps }) {
           <DropdownMenuItem
             className="py-1.5"
             onSelect={() => {
-              p.newFor(o.customerId);
+              p.newFor(o);
             }}
           >
             <Plus /> Tạo đơn cho khách

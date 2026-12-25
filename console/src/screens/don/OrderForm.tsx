@@ -74,7 +74,8 @@ import {
   type PickedCustomer,
 } from "../len-don/orderRules";
 import { AreaField } from "../../shared/AreaField";
-import { seedFor, seedOfCustomer } from "../../shared/newOrder";
+import { customerPhone, seedFor, seedOfCustomer } from "../../shared/newOrder";
+import { isMasked } from "../../shared/phone";
 import { CustomerBar } from "../../shared/CustomerBar";
 import {
   NO_DISCOUNT,
@@ -190,14 +191,20 @@ export function OrderForm({
           : { kind: "existing", id: customerId },
   );
   // Mở từ "Tạo đơn cho khách": tên, địa chỉ của dòng đang mở (hồ sơ khách tải được thì điền đè).
+  const [seed] = useState(() =>
+    order === undefined && draft === undefined && customerId !== undefined ? seedFor(customerId) : undefined,
+  );
   const [address, setAddress] = useState<AddressInput>(
-    () =>
-      draft?.address ??
-      (order === undefined && customerId !== undefined ? seedFor(customerId) : undefined) ??
-      addressOf(order?.shipAddress),
+    () => draft?.address ?? seed?.address ?? addressOf(order?.shipAddress),
   );
   // SĐT đang lưu ở máy chủ mà ô đang hiện: số che còn y nguyên thì được giữ, không bắt gõ lại.
-  const [keptPhone, setKeptPhone] = useState(address.phone);
+  // `orderId`: số đó là số người nhận của một dòng đơn, không phải của hồ sơ khách.
+  const [kept, setKept] = useState<{ phone: string; orderId?: string | undefined }>(() => ({
+    phone: address.phone,
+    orderId: seed?.phoneFromOrderId,
+  }));
+  // Đơn đang copy; đổi khách thì thôi, vì máy chủ sẽ lấy SĐT của đơn gốc nếu khách lại trùng.
+  const [copiedFrom, setCopiedFrom] = useState(draft?.fromId);
   const [lines, setLines] = useState<readonly EditLine[]>(
     () =>
       draft?.lines ??
@@ -266,10 +273,12 @@ export function OrderForm({
     if (c?.id !== pickedId || filledFor.current === c.id) return;
     filledFor.current = c.id;
     // Không có mặc định: địa chỉ thêm gần nhất, như danh sách khách (máy chủ trả cũ trước).
-    const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses.at(-1);
-    const phone = displayPhone(c.identities.find((i) => i.kind === "phone")?.value ?? "");
+    // Hồ sơ đã gộp có thể có hai mặc định: của hồ sơ gốc đứng trước, đúng thứ tự máy chủ lấy SĐT.
+    const defaults = c.addresses.filter((a) => a.isDefault);
+    const saved = defaults.find((a) => a.customerId === c.id) ?? defaults[0] ?? c.addresses.at(-1);
+    const phone = displayPhone(customerPhone(c.identities.filter((i) => i.kind === "phone").map((i) => i.value)));
     // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
-    setKeptPhone(saved === undefined ? phone : addressOf(saved.address).phone);
+    setKept({ phone: saved === undefined ? phone : addressOf(saved.address).phone });
     setAddress((now) => (saved === undefined ? { ...now, name: c.fullName, phone } : addressOf(saved.address)));
   }, [profile.data, pickedId]);
 
@@ -326,8 +335,8 @@ export function OrderForm({
     target === "confirmed" ||
     (target === "keep" && order.shipAddress?.line !== undefined && order.shipAddress.line !== "");
   // Đổi sang khách mới thì số che của khách cũ không còn dùng được.
-  const kept = order === undefined ? keptPhone : addressOf(order.shipAddress).phone;
-  const errors = addressErrors(address, full, customer.kind === "existing" ? kept : undefined);
+  const keptPhone = order === undefined ? kept.phone : addressOf(order.shipAddress).phone;
+  const errors = addressErrors(address, full, customer.kind === "existing" ? keptPhone : undefined);
   if (order === undefined && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
   const badSize = sizeOf(parcel) === null;
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
@@ -388,7 +397,7 @@ export function OrderForm({
         ...buildRequest(state, target === "confirmed" ? "confirmed" : "new"),
         ...(careBy === "" ? {} : { careBy }),
       };
-      const body = safeCreate(req, draft?.fromId);
+      const body = safeCreate(req, { copiedFrom, phoneFrom: kept.orderId });
       const r = await create.run(body);
       if (r.ok) return r.data;
       failToast("Chưa tạo được đơn", r.error);
@@ -528,6 +537,10 @@ export function OrderForm({
               disabled={scope !== undefined && !scope.address}
               onPick={(c) => {
                 onDirty(true);
+                // Đổi khách: số che, đơn gốc của khách cũ không còn dùng được.
+                setCopiedFrom(undefined);
+                setKept({ phone: "" });
+                setAddress((now) => (isMasked(now.phone) ? { ...now, phone: "" } : now));
                 if (c === null) {
                   filledFor.current = "";
                   setCustomer({ kind: "new" });
@@ -537,7 +550,7 @@ export function OrderForm({
                 // Không xem được hồ sơ thì điền từ chính dòng kết quả tìm.
                 if (can(PERM.customerDetail)) return;
                 const found = seedOfCustomer(c).address;
-                setKeptPhone(found.phone);
+                setKept({ phone: found.phone });
                 setAddress(found);
               }}
               error={show}

@@ -25,4 +25,16 @@ describe("createOrder giả", () => {
     const masked = { name: "A", line: "1", phone: "******1234" };
     expect(post({ ...base, customerId: PEOPLE_ROWS[0]?.id, shipAddress: masked })?.status).toBe(422);
   });
+  it("phoneFromOrderId: lấy số người nhận của đúng đơn đó, đơn của khách khác thì từ chối", () => {
+    const [p, other] = PEOPLE_ROWS;
+    const first = post({
+      ...base,
+      customerId: p?.id,
+      shipAddress: { name: "Người Nhận", line: "1", phone: "0900008888" },
+    });
+    const from = (first?.body as { id: string }).id;
+    const ship = { name: "Người Nhận", line: "1" };
+    expect(phoneOf(post({ ...base, customerId: p?.id, phoneFromOrderId: from, shipAddress: ship }))).toBe("0900008888");
+    expect(post({ ...base, customerId: other?.id, phoneFromOrderId: from, shipAddress: ship })?.status).toBe(422);
+  });
 });

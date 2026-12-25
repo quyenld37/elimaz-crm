@@ -939,8 +939,10 @@ function applyFields(o: Obj, body: Obj): void {
 }
 
 let made = 0;
-/** PQ-6: thân thiếu SĐT thì lấy của đơn gốc (đúng khách đó), không thì của khách. */
+/** PQ-6: thân thiếu SĐT thì lấy của đơn ở phoneFromOrderId, của đơn gốc (đúng khách đó), không thì của khách. */
 function keptPhone(body: Obj): string {
+  if (body.phoneFromOrderId !== undefined)
+    return str(obj(ROWS.find((x) => x.order.id === body.phoneFromOrderId)?.order.shipAddress).phone);
   const source = ROWS.find((x) => x.order.id === body.copiedFromOrderId)?.order;
   if (source !== undefined && source.customerId === body.customerId) return str(obj(source.shipAddress).phone);
   const p = PEOPLE_ROWS.find((x) => x.id === body.customerId);
@@ -950,6 +952,9 @@ function keptPhone(body: Obj): string {
 function create(input: Obj): Reply {
   const typed = str(obj(input.shipAddress).phone);
   if (typed.includes("*")) return { status: 422, body: { error: "phone_masked", request_id: "gia-1" } };
+  const from = ROWS.find((x) => x.order.id === input.phoneFromOrderId)?.order;
+  if (input.phoneFromOrderId !== undefined && from?.customerId !== input.customerId)
+    return { status: 422, body: { error: "source_order_not_found", request_id: "gia-1" } };
   const phone = typed !== "" ? typed : keptPhone(input);
   // Khách lạ không có gì để lấy: vẫn bắt buộc có SĐT.
   if (input.shipAddress !== undefined && phone === "")

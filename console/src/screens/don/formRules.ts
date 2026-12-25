@@ -139,13 +139,17 @@ export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: str
 
 /**
  * Thân tạo đơn đem gửi (quy ước PQ-6): SĐT đang che thì không gửi, máy chủ tự lấy số thật theo đơn gốc hay mã khách.
- * `copiedFrom`: đơn đang copy.
+ * `copiedFrom`: đơn đang copy, chưa đổi khách. `phoneFrom`: đơn mà số che trong ô được lấy ra.
  */
-export function safeCreate({ shipAddress, ...req }: CreateOrderRequest, copiedFrom?: string): CreateOrderBody {
+export function safeCreate(
+  { shipAddress, ...req }: CreateOrderRequest,
+  { copiedFrom, phoneFrom }: { copiedFrom?: string | undefined; phoneFrom?: string | undefined } = {},
+): CreateOrderBody {
   const out: CreateOrderBody = { ...req, ...(copiedFrom === undefined ? {} : { copiedFromOrderId: copiedFrom }) };
   if (shipAddress === undefined) return out;
   const { phone, ...rest } = shipAddress;
-  return { ...out, shipAddress: isMasked(phone) ? rest : shipAddress };
+  if (!isMasked(phone)) return { ...out, shipAddress };
+  return { ...out, shipAddress: rest, ...(phoneFrom === undefined ? {} : { phoneFromOrderId: phoneFrom }) };
 }
 
 /** Giá trị đầu của form Thêm đơn khi copy một đơn (plan việc 2, Copy đơn hàng). */

@@ -35,7 +35,7 @@ describe("tạo đơn khi SĐT bị che", () => {
     shipAddress: { name: "Khách A", phone: "******1234", line: "Số 1" },
   };
   it("chưa gõ lại: không gửi phone, gửi mã khách và đơn gốc", () => {
-    expect(safeCreate(body, "o1")).toEqual({
+    expect(safeCreate(body, { copiedFrom: "o1" })).toEqual({
       customerId: "c1",
       items: [],
       shippingFee: 0,
@@ -46,5 +46,10 @@ describe("tạo đơn khi SĐT bị che", () => {
   it("gõ số mới thì gửi số mới; không copy thì không có copiedFromOrderId", () => {
     const typed = { ...body, shipAddress: { name: "Khách A", phone: "0900005678", line: "Số 1" } };
     expect(safeCreate(typed)).toEqual(typed);
+  });
+  it("mở từ dòng đơn: gửi phoneFromOrderId khi không gõ lại; gõ số mới thì không", () => {
+    expect(safeCreate(body, { phoneFrom: "o9" })).toHaveProperty("phoneFromOrderId", "o9");
+    const typed = { ...body, shipAddress: { name: "Khách A", phone: "0900005678", line: "Số 1" } };
+    expect(safeCreate(typed, { phoneFrom: "o9" })).toEqual(typed);
   });
 });

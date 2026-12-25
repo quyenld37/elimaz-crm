@@ -61,6 +61,7 @@ export {
   seedFor,
   seedOfCustomer,
   seedOfOrder,
+  customerPhone,
 } from "./newOrder";
 export type { OrderSeed } from "./newOrder";
 /** Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái. */

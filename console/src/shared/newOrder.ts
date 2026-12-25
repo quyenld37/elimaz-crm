@@ -2,10 +2,14 @@
 
 import type { Address, CustomerListItem } from "../api";
 import { displayPhone } from "./khung/format";
+import { isMasked } from "./phone";
 
 /** Tên, địa chỉ điền sẵn cho đơn mới, lấy từ dòng đang mở: người không xem được hồ sơ khách vẫn khỏi gõ lại. */
 export interface OrderSeed {
+  /** Mã khách. */
   id: string;
+  /** Lấy từ dòng đơn: SĐT đang che là số người nhận của đơn này (createOrder.phoneFromOrderId). */
+  phoneFromOrderId?: string;
   address: {
     name: string;
     phone: string;
@@ -32,23 +36,34 @@ function seedOf(id: string, a: Address | undefined, name: string, phone: string)
   };
 }
 
+/** SĐT của khách không có địa chỉ: nhiều số đang che thì không biết máy chủ lấy số nào → để trống, bắt nhập. */
+export function customerPhone(phones: readonly string[]): string {
+  const [first = ""] = phones;
+  return phones.length > 1 && isMasked(first) ? "" : first;
+}
+
+// defaultAddress của danh sách: địa chỉ mặc định, không có thì địa chỉ thêm gần nhất; đúng thứ tự máy chủ lấy SĐT.
 export const seedOfCustomer = (
   c: Pick<CustomerListItem, "id" | "fullName" | "phones"> & { defaultAddress?: { address: Address } | undefined },
-) => seedOf(c.id, c.defaultAddress?.address, c.fullName, c.phones[0] ?? "");
+) => seedOf(c.id, c.defaultAddress?.address, c.fullName, customerPhone(c.phones));
 
 export const seedOfOrder = (o: {
+  id: string;
   customerId: string;
   customerName: string;
   shipPhone?: string | undefined;
   shipAddress?: Address | undefined;
-}) => seedOf(o.customerId, o.shipAddress, o.customerName, o.shipPhone ?? "");
+}): OrderSeed => ({
+  ...seedOf(o.customerId, o.shipAddress, o.customerName, o.shipPhone ?? ""),
+  phoneFromOrderId: o.id,
+});
 
 // Chỉ trong bộ nhớ: tên, địa chỉ không vào đường link hay lịch sử trình duyệt. Tải lại trang thì form để trống.
 let seed: OrderSeed | undefined;
 export const rememberSeed = (next: OrderSeed | undefined) => {
   seed = next;
 };
-export const seedFor = (customerId: string) => (seed?.id === customerId ? seed.address : undefined);
+export const seedFor = (customerId: string) => (seed?.id === customerId ? seed : undefined);
 
 /** Props cho Link. Đường chỉ mang mã khách, không SĐT; `state` báo form đóng thì lùi về (còn sau khi tải lại trang). */
 export const newOrderLink = (customerId: string, from?: OrderSeed) => ({

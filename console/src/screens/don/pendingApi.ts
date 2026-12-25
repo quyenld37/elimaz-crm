@@ -86,6 +86,8 @@ export type UpdateOrderPatch = Omit<UpdateOrderRequest, "shipAddress"> & {
 export type CreateOrderBody = Omit<CreateOrderRequest, "shipAddress"> & {
   shipAddress?: Omit<ShipAddress, "phone"> & { phone?: string };
   copiedFromOrderId?: string;
+  /** SĐT đang che lấy từ một dòng đơn: máy chủ lấy đúng số người nhận của đơn đó. */
+  phoneFromOrderId?: string;
 };
 export const postOrder = (key: string, body: CreateOrderBody) =>
   unwrap(

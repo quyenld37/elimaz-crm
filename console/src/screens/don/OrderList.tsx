@@ -346,10 +346,9 @@ export function OrderList() {
     onlyCustomer: (id) => {
       f.set({ ...NO_FILTER, khach: id, ky: "all", nhom: "", con: "" });
     },
-    newFor: (id) => {
-      const row = rows.find((o) => o.customerId === id);
-      rememberSeed(row === undefined ? undefined : seedOfOrder(row));
-      f.set({ moi: id });
+    newFor: (o) => {
+      rememberSeed(seedOfOrder(o));
+      f.set({ moi: o.customerId });
     },
   };
   const chosen = rows.filter((o) => picked.has(o.id));
