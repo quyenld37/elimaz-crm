@@ -123,6 +123,8 @@ func TestRevenue_Placed(t *testing.T) {
 		History:   stepsAt(at, "new", "confirmed"),
 		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "returning", CreatedAt: at}},
 	})
+	gone := e.one(t, "XOA", 1, 10_000_000, 0, stepsAt(at, "new", "confirmed", "delivered"))
+	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET deleted_at = now() WHERE id = $1", gone)
 	e.wantRevenue(t, "đơn đặt", e.all, byDay(t, "2026-11-17", "2026-11-17"),
 		"2026-11-17: đặt 111, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
 		"total: đặt 111, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
@@ -155,6 +157,20 @@ func TestRevenue_PartialDelivery(t *testing.T) {
 	e.wantRevenue(t, "trả hết", e.all, byMonth(t, "2026-11-01", "2026-11-30"),
 		"2026-11: đặt 100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
 		"total: đặt 100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
+}
+
+// Khách trả 2 trong 3 món nhưng kho chỉ nhận 1 (thiếu 1): chỉ trừ món kho nhận, hoàn floor(290.000 × 1 / 3) = 96.666; trả nốt
+// 1 món hoàn 96.667. Món thiếu vẫn là hàng đã bán: thu 96.667, giảm 3.333.
+func TestRevenue_MissingItem(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	short := received(novAt(18, 9, 0, 0), 2, 96_666)
+	short.Lines[0].Sellable, short.Lines[0].Missing = 1, 1
+	o := e.one(t, "A", 3, 100_000, 10_000, stepsAt(novAt(17, 9, 0, 0), "new", "confirmed", "delivered"),
+		short, received(novAt(19, 9, 0, 0), 1, 96_667))
+	e.issue(t, o, issue{pos: 1, qty: 3, cost: new(int64(40_000))})
+	const left = "đặt 100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0"
+	e.wantRevenue(t, "kho nhận thiếu", e.all, byMonth(t, "2026-11-01", "2026-11-30"), "2026-11: "+left, "total: "+left)
 }
 
 // Một dòng đơn có hai dòng giá vốn (giao 1 món ở giá 100.000, rồi 2 món ở giá 160.001): tiền hàng không nhân đôi, giá vốn
