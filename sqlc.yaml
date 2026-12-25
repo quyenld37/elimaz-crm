@@ -219,6 +219,45 @@ sql:
         emit_empty_slices: true
         omit_unused_structs: true
         overrides:
+          # Bảng phí ship báo khách (CD-2): cận không nhập là nil, ngày là time.Time.
+          - column: fulfillment.customer_fee_rules.starts_on
+            go_type: time.Time
+          - column: fulfillment.customer_fee_rules.ends_on
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+            nullable: true
+          - column: fulfillment.customer_fee_rules.value_from
+            go_type:
+              type: int64
+              pointer: true
+            nullable: true
+          - column: fulfillment.customer_fee_rules.value_to
+            go_type:
+              type: int64
+              pointer: true
+            nullable: true
+          - column: fulfillment.customer_fee_rules.qty_from
+            go_type:
+              type: int32
+              pointer: true
+            nullable: true
+          - column: fulfillment.customer_fee_rules.qty_to
+            go_type:
+              type: int32
+              pointer: true
+            nullable: true
+          - column: fulfillment.customer_fee_rules.weight_from
+            go_type:
+              type: int32
+              pointer: true
+            nullable: true
+          - column: fulfillment.customer_fee_rules.weight_to
+            go_type:
+              type: int32
+              pointer: true
+            nullable: true
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
           - db_type: timestamptz
