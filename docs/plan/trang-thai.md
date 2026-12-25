@@ -47,7 +47,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 2 | Sản phẩm | xong 24/12 | xong (PR #15) | xong 25/12: 8/8 | chờ chủ shop | đang: SP-1, SP-4, SP-5 xong; SP-2, SP-3 chưa | chưa | chưa |
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
-| 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chờ chủ shop | đang: TQ-1 xong (PR #41); TQ-2, TQ-3 chờ CI | chưa | chưa |
+| 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chờ chủ shop | đang: TQ-1, TQ-2 xong (PR #41, #43); TQ-3 chờ CI | chưa | chưa |
 | 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
@@ -86,4 +86,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 24/12/2026 · làn A · Đơn hàng · gói bằng chứng phần màn hình còn lại (việc 7 bổ sung, 10, 11; giao-hang việc 1) · đi ba đường của việc 8, các thao tác thêm và các ca lỗi ở 1512 và 375 trên màn giả; ảnh ở `docs/plan/bang-chung/don-hang/`, có mục Chưa kiểm. Sửa 2 lỗi tìm được khi đi ca lỗi, mở chọn món hết hàng, hành trình dùng tên của Nhanh. Kết quả test ghi ở pull request. Chờ chủ shop chốt.
 - 25/12/2026 · điều phối · Đơn hàng, Tổng quan, Báo cáo · viết plan chi tiết: Đơn hàng PR 5–13 và nối API; Tổng quan, Báo cáo đủ màn hình và máy chủ; thêm bảng tiến độ 8 module · đối số trên Nhanh (chỉ xem): Lợi nhuận ở Tổng quan không khớp báo cáo Doanh thu nên khóa hai cột Lợi nhuận, %DT theo luật đã chốt; chưa code dòng nào.
 - 25/12/2026 · điều phối · Phân quyền, Cài đặt, Khuyến mãi · viết plan kỹ thuật màn hình và máy chủ (17 việc màn hình, 14 PR máy chủ, 3 lần nối API) · xem lại trên Nhanh (chỉ xem): tab coupon, tự nhập mã, form phí ship báo khách, Mẫu in; chưa code dòng nào.
-- 25/12/2026 · điều phối · Tổng quan · dựng đủ 4 việc màn hình bằng dữ liệu giả trên `feat/tong-quan-man-hinh-2512`; máy chủ TQ-1 đã gộp · bằng chứng từng task ở `ky-thuat/tien-do-cac-module-con-lai.md`. Chờ chủ shop chốt giao diện; nối API còn chờ BC-3 cho khối Bán chạy.
+- 25/12/2026 · điều phối · Tổng quan · dựng đủ 4 việc màn hình bằng dữ liệu giả trên `feat/tong-quan-man-hinh-2512`; máy chủ TQ-1, TQ-2 đã gộp · bằng chứng từng task ở `ky-thuat/tien-do-cac-module-con-lai.md`. Chờ chủ shop chốt giao diện; nối API còn chờ BC-3 cho khối Bán chạy.
