@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ChannelAccount, ConversationSummary, ConversationTag } from "../src/api/index.ts";
 import { platformOf } from "../src/screens/inbox/platform.ts";
+import { BIG_CUSTOMER, NEW_CUSTOMER, TAKEN_PHONE, createSidePanel } from "./fakeKhungPhai.ts";
 import { CASES, WRITES, createMessages, type Reply } from "./fakeTinNhan.ts";
 
 const ME = "0195f3b2-0000-7000-8000-000000000001";
@@ -30,6 +31,14 @@ const PEOPLE = [
   { id: ME, name: "An" },
   { id: id(82, 2), name: "Bình" },
   { id: id(82, 3), name: "Chi" },
+];
+
+/** Danh sách "Giao cho…": thêm người để thử cuộn. */
+const ASSIGNABLE = [
+  ...PEOPLE,
+  ..."Dung,Giang,Hà,Khánh,Lan,Mai,Nga,Oanh,Phương Thảo (nhân viên bán hàng ca tối cửa hàng Cầu Giấy)"
+    .split(",")
+    .map((name, i) => ({ id: id(82, 10 + i), name })),
 ];
 
 const TAGS: ConversationTag[] = [
@@ -88,6 +97,11 @@ function make(i: number, now: number): Row {
     hasOpenDraft: false,
     version: 1,
   };
+  if (i === NEW_CUSTOMER) {
+    delete c.assignee;
+    c.newLead = true;
+  }
+  if (i === BIG_CUSTOMER) c.tags = TAGS.slice(0, 8);
   return { c, phone: `09${String(10_000_000 + ((i * 7_654_321) % 89_999_999))}` };
 }
 
@@ -103,6 +117,9 @@ const state = {
 const fill = (n: number) => {
   state.rows = Array.from({ length: n }, (_, i) => make(i, Date.now()));
   messages.reset();
+  side.reset();
+  const big = state.rows[BIG_CUSTOMER];
+  if (big !== undefined) side.seed(big.c.id);
 };
 
 const signal = (topic: string, conversationId: string) => {
@@ -112,12 +129,30 @@ const signal = (topic: string, conversationId: string) => {
 const messages = createMessages({
   me: ME,
   people: PEOPLE,
+  assignable: ASSIGNABLE,
   tags: TAGS,
   find: (cid) => state.rows.find((r) => r.c.id === cid)?.c,
   caseOf: (cid) => state.rows.findIndex((r) => r.c.id === cid),
   page: (pid) => PAGES.find((p) => p.id === pid),
   signal,
 });
+const side = createSidePanel({
+  me: ME,
+  myName: "An",
+  row: (cid) => state.rows.find((r) => r.c.id === cid),
+  rowOfCustomer: (cid) => state.rows.find((r) => r.c.customer.id === cid),
+  caseOf: (cid) => state.rows.findIndex((r) => r.c.id === cid),
+  signal,
+});
+/** Quyền bị bỏ để thử "thiếu quyền thì ẩn". */
+let without: readonly string[] = [];
+/** Bỏ các quyền đang tắt khỏi câu trả lời /api/v1/me. */
+export function hopChatGrants(body: unknown): unknown {
+  if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
+  const off = (g: unknown) =>
+    typeof g === "object" && g !== null && "permission" in g && without.includes(String(g.permission));
+  return { ...body, grants: body.grants.filter((g: unknown) => !off(g)) };
+}
 fill(200);
 
 /** Kênh realtime: mở và giữ nhịp tim; "mất kết nối" thì từ chối. */
@@ -206,6 +241,27 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
   },
   "tin=dang-mo": pumpOpened,
   ...Object.fromEntries(
+    (["tot", "cham", "loi"] as const).map((m) => [
+      `the=${m}`,
+      () => {
+        side.setMode(m);
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries({
+      "quyen=du": [],
+      "quyen=khong-xem-khach": ["customer.read", "customer.write"],
+      "quyen=khong-xem-don": ["order.read", "order.create"],
+      "quyen=chi-doc": ["conversation.reply", "conversation.assign", "customer.write", "order.create"],
+    }).map(([k, off]) => [
+      k,
+      () => {
+        without = off;
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
     (["tot", "cham", "loi", "tu-choi", "chua-ro", "dut"] as const).map((m) => [
       `gui=${m}`,
       () => {
@@ -246,12 +302,20 @@ const BUTTONS: readonly [string, string][] = [
   ["ban=xem", "Đồng nghiệp đang xem"],
   ["ban=go", "Đồng nghiệp đang trả lời"],
   ["ban=khong", "Không có đồng nghiệp"],
+  ["the=tot", "Thẻ khách: bình thường"],
+  ["the=cham", "Thẻ khách: tải chậm 8 giây"],
+  ["the=loi", "Thẻ khách: lỗi tải"],
+  ["quyen=du", "Quyền: đủ (tải lại trang)"],
+  ["quyen=khong-xem-khach", "Quyền: không xem được khách (tải lại trang)"],
+  ["quyen=khong-xem-don", "Quyền: không xem được đơn (tải lại trang)"],
+  ["quyen=chi-doc", "Quyền: chỉ đọc (tải lại trang)"],
 ];
 
 const panel = () => `<!doctype html><meta charset="utf-8"><title>Điều khiển Hộp chat giả</title>
 <body style="font:16px system-ui;padding:16px">${BUTTONS.map(([k, text]) => `<p><a href="?${k}">${text}</a></p>`).join(
   "",
 )}<p>Bấm xong quay lại tab Hộp chat (đổi số hội thoại thì tải lại trang).</p>
+<p>Thêm SĐT ${TAKEN_PHONE} cho khách mới thì báo trùng hồ sơ khác.</p>
 <h2>Ca có sẵn</h2>${Object.entries(CASES)
   .map(([i, text]) => `<p><a href="/inbox/${state.rows[Number(i)]?.c.id ?? ""}">${text}</a></p>`)
   .join("")}`;
@@ -305,9 +369,12 @@ function read(url: URL): unknown {
   }
   if (path === "/api/v1/channels") return { items: pages };
   if (path === "/api/v1/conversation-tags") return { items: TAGS };
-  if (/^\/api\/v1\/channels\/[^/]+\/assignable-users$/u.test(path)) return { items: PEOPLE };
+  if (/^\/api\/v1\/channels\/[^/]+\/assignable-users$/u.test(path)) return { items: ASSIGNABLE };
   return undefined;
 }
+
+const SIDE_PANEL =
+  /^\/api\/v1\/(conversations\/[^/]+\/(customer-card|reminders)|(me\/)?reminders(\/[^/]+\/done)?$|customers\/0195f3b2-0085-)/u;
 
 /** Trả lời nếu là đường của Hộp chat; đường khác thì false. */
 export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
@@ -318,22 +385,8 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
     return true;
   }
   const method = req.method ?? "GET";
-  const body = method === "GET" ? read(url) : undefined;
-  if (body !== undefined) {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify(body));
-    return true;
-  }
   const key = req.headers["idempotency-key"];
-  const ask = (raw: Buffer) =>
-    messages.answer({
-      method,
-      path: url.pathname,
-      query: url.searchParams,
-      body: raw,
-      type: req.headers["content-type"] ?? "",
-      key: typeof key === "string" ? key : "",
-    });
+  const idem = typeof key === "string" ? key : "";
   const send = (r: Reply) => {
     setTimeout(() => {
       if (r.drop === true) {
@@ -344,6 +397,32 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
       res.end(r.body === undefined ? "" : JSON.stringify(r.body));
     }, r.wait ?? 0);
   };
+  // Đường của khung phải (thẻ khách, SĐT, cuộc gọi, nhắc việc) xử lý ở fakeKhungPhai.ts.
+  if (SIDE_PANEL.test(url.pathname)) {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+      send(side.answer(method, url, b, idem) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
+    });
+    return true;
+  }
+  const body = method === "GET" ? read(url) : undefined;
+  if (body !== undefined) {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+    return true;
+  }
+  const ask = (raw: Buffer) =>
+    messages.answer({
+      method,
+      path: url.pathname,
+      query: url.searchParams,
+      body: raw,
+      type: req.headers["content-type"] ?? "",
+      key: idem,
+    });
   if (method === "GET") {
     const r = ask(Buffer.alloc(0));
     if (r !== undefined) send(r);

@@ -22,10 +22,12 @@ export const CASES: Readonly<Record<number, string>> = {
   2: "5 ảnh, ảnh hết hạn, video",
   3: "Còn dưới 1 giờ (Zalo OA)",
   5: "Quá 24 giờ",
-  6: "Người khác nhận trước khi bấm Nhận xử lý",
+  6: "Người khác nhận trước khi bấm Nhận xử lý hay Giao cho",
   7: "Khách chặn",
   8: "Đồng nghiệp đang xem",
   10: "Đồng nghiệp đang trả lời",
+  11: "Khách mới, chưa có gì",
+  12: "Khách 40 đơn, 8 nhãn, không liên hệ, hay hoàn, có nhắc việc",
   13: "Không rõ đã gửi, gửi lỗi, quá hạn chờ, bị từ chối",
   14: "Trang chỉ xem",
   15: "Ghi chú, tin tự động, hai nhân viên, tin hệ thống",
@@ -33,7 +35,7 @@ export const CASES: Readonly<Record<number, string>> = {
 
 /** Các đường ghi tệp này trả lời. */
 export const WRITES =
-  /^\/api\/v1\/(messages\/[^/]+\/(resend|discard)|conversations\/[^/]+\/(messages|media|notes|read|status|claim|presence|tags\/[^/]+))$/u;
+  /^\/api\/v1\/(messages\/[^/]+\/(resend|discard)|conversations\/[^/]+\/(messages|media|notes|read|status|claim|assign|presence|tags\/[^/]+))$/u;
 
 /** Cách máy chủ xử lý tin gửi đi từ giờ. */
 export type SendMode = "tot" | "cham" | "loi" | "tu-choi" | "chua-ro" | "dut";
@@ -59,6 +61,7 @@ export interface Ask {
 interface World {
   me: string;
   people: readonly Actor[];
+  assignable: readonly Actor[];
   tags: readonly ConversationTag[];
   find: (id: string) => ConversationSummary | undefined;
   /** Vị trí trong danh sách ban đầu, để biết ca. */
@@ -284,7 +287,7 @@ export function createMessages(w: World) {
       return { status: 201, body: { message: again, mayDuplicate } };
     }
     const m =
-      /^\/api\/v1\/conversations\/([^/]+)\/(messages|media|notes|read|status|claim|presence|tags\/([^/]+))$/u.exec(
+      /^\/api\/v1\/conversations\/([^/]+)\/(messages|media|notes|read|status|claim|assign|presence|tags\/([^/]+))$/u.exec(
         a.path,
       );
     const c = m === null ? undefined : w.find(m[1] ?? "");
@@ -341,6 +344,24 @@ export function createMessages(w: World) {
         c.version++;
         w.signal("conversation.changed", c.id);
         return { status: 200, body: detail(c) };
+      case "assign": {
+        const b = json(a.body);
+        // Ca 6: người khác vừa nhận đúng lúc đang giao.
+        if (w.caseOf(c.id) === 6 && c.assignee === undefined && binh !== undefined) {
+          c.assignee = binh;
+          c.version++;
+        }
+        if (b.expectedVersion !== c.version) {
+          w.signal("conversation.changed", c.id);
+          return error(409, "version_conflict");
+        }
+        const to = w.assignable.find((p) => p.id === b.userId);
+        if (to === undefined) delete c.assignee;
+        else c.assignee = to;
+        c.version++;
+        w.signal("conversation.changed", c.id);
+        return { status: 200, body: detail(c) };
+      }
       case "presence":
         return { status: 204 };
       default: {

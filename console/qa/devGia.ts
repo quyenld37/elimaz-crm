@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
-import { hopChatGia, hopChatStream } from "./fakeHopChat.ts";
+import { hopChatGia, hopChatGrants, hopChatStream } from "./fakeHopChat.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
@@ -107,7 +107,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       const base = () => fakeResponse(spec, req.method ?? "GET", pathname, profile);
       const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base) : undefined;
       if (own !== undefined) {
-        send(pathname === "/api/v1/me" ? { ...own, body: sanPhamGrants(own.body) } : own);
+        send(pathname === "/api/v1/me" ? { ...own, body: hopChatGrants(sanPhamGrants(own.body)) } : own);
         return;
       }
     }
@@ -130,7 +130,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       return;
     }
     const reply = fakeResponse(spec, req.method ?? "GET", pathname, profile);
-    send(pathname === "/api/v1/me" ? { ...reply, body: sanPhamGrants(reply.body) } : reply);
+    send(pathname === "/api/v1/me" ? { ...reply, body: hopChatGrants(sanPhamGrants(reply.body)) } : reply);
 
     function send(r: FakeResult) {
       if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời

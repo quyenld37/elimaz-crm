@@ -1,7 +1,7 @@
 // Chỗ màn Hộp chat cần mà API chưa có (plan docs/plan/ky-thuat/hop-chat-man-hinh.md). Nối API (việc 9) thì dùng client
 // sinh rồi xóa tệp này.
 
-import type { ChatMessage } from "../../api";
+import type { ChatMessage, ConversationCustomerCard } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
 
@@ -12,6 +12,17 @@ export type Platform = "facebook" | "zalo" | "zalo_personal" | "tiktok" | "insta
 export interface ListQueryExtra {
   platform?: Platform;
 }
+
+export interface UnconfirmedOrder {
+  id: string;
+  code: string;
+  label: "new" | "awaiting_customer" | "out_of_stock";
+  grandTotal: number;
+  createdAt: string;
+}
+
+/** HC-2: thẻ khách có thêm đơn chưa xác nhận; recentOrders không lặp lại các đơn này. */
+export type CustomerCard = ConversationCustomerCard & { unconfirmedOrders?: UnconfirmedOrder[] };
 
 /**
  * HC-5: máy chủ nhận ảnh, video gửi khách. Chưa gộp nên nút Ảnh/Video khóa. Xem thử với dữ liệu giả:
