@@ -24,7 +24,11 @@ const (
 	TimelineShipment = "shipment"
 	TimelinePayment  = "payment"
 	TimelineReturn   = "return"
+	TimelineClaim    = "claim"
 )
+
+// ActionClaim là audit "nhận đơn": nhân viên mở tab Xác nhận của đơn, mỗi người mỗi đơn một dòng (xem Claim).
+const ActionClaim = "order.claim"
 
 // Bước của mục return (Summary["step"]): phiếu được tạo, hàng trả đã nhận.
 const (
@@ -49,7 +53,7 @@ type AuditChange struct {
 type AuditSource func(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) ([]AuditChange, error)
 
 // OrderTimelineItem là một mục của lịch sử thao tác đơn. Kind là TimelineStatus (RefID: dòng lịch sử trạng thái),
-// TimelineEdit (RefID: dòng audit), TimelineNote (RefID: ghi chú), TimelineReturn (RefID: phiếu trả), TimelineShipment,
+// TimelineEdit (RefID: dòng audit), TimelineNote (RefID: ghi chú), TimelineReturn (RefID: phiếu trả), TimelineClaim (RefID: dòng audit), TimelineShipment,
 // TimelinePayment (lớp HTTP trộn từ internal/queries). ActorID nil khi không rõ người làm; ActorType là staff, system,
 // carrier, customer, service (I09: mọi mục đều có nguồn; edit, note là staff). Summary chỉ mang trạng thái, lý do, tên trường đã đổi
 // (giá trị "changed") — không giá trị dữ liệu cá nhân; Note là nội dung ghi chú (chỉ ở note).
@@ -104,6 +108,11 @@ func Timeline(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, src AuditS
 	for _, a := range audits {
 		if it, ok := editItem(a); ok {
 			out = append(out, it)
+		} else if a.Action == ActionClaim {
+			out = append(out, OrderTimelineItem{
+				At: a.At, Kind: TimelineClaim, RefID: a.ID, ActorID: a.ActorID, ActorType: inventory.ActorStaff,
+				Summary: map[string]string{},
+			})
 		}
 	}
 	for _, n := range notes {
@@ -122,6 +131,22 @@ func Timeline(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, src AuditS
 	}
 	SortTimeline(out)
 	return out, nil
+}
+
+// Claim khóa đơn id của người bán sellerID rồi báo userID có phải lần đầu nhận đơn này không: true thì bên gọi ghi audit
+// ActionClaim trong cùng tx (khóa đơn nên hai lần bấm cùng lúc chỉ một lần true). Không đổi đơn. Không có đơn, đơn đã xóa
+// → ErrNotFound.
+func Claim(ctx context.Context, tx pgx.Tx, sellerID, id, userID uuid.UUID, src AuditSource) (bool, error) {
+	if _, err := lockLiveOrder(ctx, store.New(tx), sellerID, id); err != nil {
+		return false, err
+	}
+	audits, err := src(ctx, tx, id)
+	if err != nil {
+		return false, fmt.Errorf("đọc audit của đơn: %w", err)
+	}
+	return !slices.ContainsFunc(audits, func(a AuditChange) bool {
+		return a.Action == ActionClaim && a.ActorID != nil && *a.ActorID == userID
+	}), nil
 }
 
 // SortTimeline sắp items mới nhất trước; cùng lúc: theo Kind rồi RefID giảm. Lớp HTTP gọi lại sau khi trộn mục vận

@@ -275,6 +275,13 @@ type Handler interface {
 	//
 	// POST /api/v1/live-comments/{id}/claim
 	ClaimLiveComment(ctx context.Context, req *ClaimLiveCommentRequest, params ClaimLiveCommentParams) (ClaimLiveCommentRes, error)
+	// ClaimOrder implements claimOrder operation.
+	//
+	// Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người
+	// mỗi đơn một lần, lần sau không ghi thêm.
+	//
+	// POST /api/v1/orders/{id}/claim
+	ClaimOrder(ctx context.Context, params ClaimOrderParams) (ClaimOrderRes, error)
 	// CloseFlashSale implements closeFlashSale operation.
 	//
 	// Đóng đợt đã lên lịch hay đang mở: suất còn trống trả về tồn; đợt nháp

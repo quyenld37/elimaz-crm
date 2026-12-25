@@ -172,7 +172,7 @@ func (h *handler) itemExtras(ctx context.Context, u identity.AuthUser, wh uuid.U
 		return catalog.ResolveImages(ctx, tx, imgs, h.imageView())
 	})
 	if err != nil {
-		return nil, fmt.Errorf("ảnh, tồn của bán chạy: %w", err)
+		return nil, fmt.Errorf("ảnh, tồn của biến thể: %w", err)
 	}
 	for i, k := range keys {
 		if a := extras[k].Available; a != nil {
