@@ -12,7 +12,7 @@ import (
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
-// propPaths: diễn biến trạng thái hợp lệ của đơn (sơ đồ 05 mục 2), kể cả nháp chưa chốt và hãng sửa "đã giao" → hoàn.
+// propPaths: diễn biến trạng thái hợp lệ của đơn (sơ đồ 05 mục 2), kể cả nháp chưa chốt và hãng sửa "đã giao" → hoàn hay giao lại.
 //
 //nolint:gochecknoglobals // bảng hằng của test
 var propPaths = [][]string{
@@ -27,6 +27,7 @@ var propPaths = [][]string{
 	{"new", "confirmed", "cancel_requested"},
 	{"new", "confirmed", "cancel_requested", "confirmed"},
 	{"new", "confirmed", "delivered", "confirmed", "returned"},
+	{"new", "confirmed", "delivered", "confirmed", "delivered"},
 }
 
 //nolint:gochecknoglobals // bảng hằng của test
@@ -353,7 +354,7 @@ func checkModel(rt *rapid.T, rep *OrdersReport, orders []*propOrder, s DataScope
 				c.addPlaced(o)
 			}
 		default:
-			if slices.ContainsFunc(o.done["delivered"], in) {
+			if d := o.done["delivered"]; len(d) > 0 && in(d[len(d)-1]) { // lần giao cuối
 				c.delivered++
 				c.goods += o.goods
 			}

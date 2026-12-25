@@ -12320,7 +12320,7 @@ components:
       name: basis
       in: query
       required: false
-      description: 'placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)'
+      description: 'placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)'
       schema:
         type: string
         enum: [placed, completed]

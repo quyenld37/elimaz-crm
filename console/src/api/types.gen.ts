@@ -9371,7 +9371,7 @@ export type ReportFrom = string;
 export type ReportTo = string;
 
 /**
- * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)
+ * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)
  */
 export type ReportBasis = 'placed' | 'completed';
 
@@ -22072,7 +22072,7 @@ export type GetSalesOrdersReportData = {
          */
         to: string;
         /**
-         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)
+         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)
          */
         basis?: 'placed' | 'completed';
         groupBy?: ReportDimension;
@@ -22135,7 +22135,7 @@ export type ListSalesOrdersDrilldownData = {
          */
         to: string;
         /**
-         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)
+         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)
          */
         basis?: 'placed' | 'completed';
         /**

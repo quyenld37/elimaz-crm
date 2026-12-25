@@ -240,6 +240,114 @@ func TestOrderSet_OneRowPerOrder(t *testing.T) {
 		&Cell{DimCarrier, "vtp"}, id)
 }
 
+// Ngày giao là lần giao cuối của đơn (chủ shop 25/12/2026): đơn giao xong, bị đảo lại rồi giao lại chỉ thuộc kỳ của lần
+// cuối, xét toàn bộ lịch sử chứ không chỉ trong kỳ. Tổng, ô theo ngày, danh sách chi tiết, luồng của tệp xuất, bán chạy
+// và tổng quan cùng một tập.
+func TestOrderSet_LastDelivery(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	v := e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S")
+	at := func(month time.Month, day int) time.Time { return time.Date(2026, month, day, 3, 0, 0, 0, time.UTC) }
+	order := func(delivered, reversed, again time.Time) uuid.UUID {
+		return e.seed.Order(reportseed.OrderSpec{
+			Channel: "manual", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}},
+			History: []reportseed.Step{
+				{To: "new", At: at(11, 10)},
+				{To: "confirmed", At: at(11, 11)},
+				{To: "delivered", At: delivered},
+				{To: "confirmed", At: reversed},
+				{To: "delivered", At: again},
+			},
+		})
+	}
+	sameMonth := order(at(11, 12), at(11, 13), at(11, 15))
+	nextMonth := order(at(11, 12), at(11, 13), at(12, 2))
+	midnight := time.Date(2026, 12, 1, 0, 0, 0, 0, VN).UTC() // đúng 00:00 ngày đầu tháng: chỉ thuộc tháng mới
+	monthEdge := order(at(11, 12), at(11, 13), midnight)
+	sameTime := order(at(11, 20), at(11, 20), at(11, 20)) // hai dòng giao cùng occurred_at: vẫn một dòng
+
+	for _, c := range []struct {
+		from, to string
+		want     map[uuid.UUID]time.Time
+	}{
+		{"2026-11-01", "2026-11-30", map[uuid.UUID]time.Time{sameMonth: at(11, 15), sameTime: at(11, 20)}},
+		{"2026-11-12", "2026-11-12", nil},
+		{"2026-11-13", "2026-11-30", map[uuid.UUID]time.Time{sameMonth: at(11, 15), sameTime: at(11, 20)}},
+		{"2026-12-01", "2026-12-31", map[uuid.UUID]time.Time{nextMonth: at(12, 2), monthEdge: midnight}},
+		{"2026-11-01", "2026-12-31", map[uuid.UUID]time.Time{
+			sameMonth: at(11, 15), sameTime: at(11, 20), nextMonth: at(12, 2), monthEdge: midnight,
+		}},
+	} {
+		e.checkDelivered(t, c.from, c.to, c.want)
+	}
+}
+
+// checkDelivered: mọi nơi đọc tập giao thành công của kỳ from–to ra đúng các đơn want (mã → mốc giao), mỗi đơn một chiếc.
+func (e setEnv) checkDelivered(t *testing.T, from, to string, want map[uuid.UUID]time.Time) {
+	t.Helper()
+	name, n := from+"–"+to, int64(len(want))
+	f := OrderFilter{Period: mustPeriod(t, from, to), Basis: BasisCompleted}
+	rows, err := readSet(t.Context(), e.st.App, e.all, f, MetricDelivered, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != len(want) {
+		t.Errorf("%s: tập %+v, mong %v", name, rows, want)
+	}
+	for _, r := range rows {
+		if w, ok := want[r.ID]; !ok || !r.EventAt.Equal(w) {
+			t.Errorf("%s: đơn %s mốc %s, mong %s (có trong tập: %v)", name, r.ID, r.EventAt, w, ok)
+		}
+	}
+
+	rep := mustOrders(t, e.st.App, e.all, OrdersParams{
+		SalesFilterParams: SalesFilterParams{PeriodParams: PeriodParams{From: from, To: to}, Basis: BasisCompleted}, GroupBy: DimDay,
+	})
+	var byDay int64
+	for _, r := range rep.Rows {
+		byDay += r.Delivered
+		if total, items := drillAll(t, e.st.App, e.all, f, MetricDelivered, &Cell{Dimension: DimDay, Key: r.Key}, 50); total != r.Delivered || int64(len(items)) != total {
+			t.Errorf("%s: ô ngày %s = %d, chi tiết total %d, %d dòng", name, r.Key, r.Delivered, total, len(items))
+		}
+	}
+	total, items := drillAll(t, e.st.App, e.all, f, MetricDelivered, nil, 50)
+	if rep.Totals.Delivered != n || byDay != n || total != n || int64(len(items)) != n || rep.Totals.GoodsAmount != n*100_000 {
+		t.Errorf("%s: tổng %+v, cộng theo ngày %d, chi tiết total %d, %d dòng; mong %d", name, rep.Totals, byDay, total, len(items), n)
+	}
+	e.checkDeliveredUses(t, from, to, f, n)
+}
+
+// checkDeliveredUses: luồng của tệp xuất, bán chạy và tổng quan của kỳ from–to cùng ra n đơn (mỗi đơn một chiếc).
+func (e setEnv) checkDeliveredUses(t *testing.T, from, to string, f OrderFilter, n int64) {
+	t.Helper()
+	var exported, sold int64
+	if err := inReportTx(t, e.st.App, e.all, func(ctx context.Context, tx pgx.Tx) error {
+		p := &BestSellersParams{PeriodParams: PeriodParams{From: from, To: to}, Level: LevelSKU, Basis: SalesBasisDelivered}
+		bs, _, err := bestSellerRows(ctx, tx, e.all, p, 0)
+		if err != nil {
+			return err
+		}
+		for _, r := range bs {
+			sold += r.Quantity
+		}
+		return streamDrill(ctx, tx, e.all, f, MetricDelivered, nil, func(DrillItem) error { exported++; return nil })
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d := mustDashboard(t, e, e.all, from, to)
+	var days int64
+	for _, r := range d.ByDay {
+		days += r.Delivered.Orders
+	}
+	if from == to { // kỳ một ngày không có ByDay
+		days = d.Delivered.Orders
+	}
+	if exported != n || sold != n || d.Delivered.Orders != n || days != n {
+		t.Errorf("%s–%s: tệp xuất %d dòng, bán chạy %d chiếc, tổng quan %d, cộng theo ngày %d; mong %d", from, to, exported, sold,
+			d.Delivered.Orders, days, n)
+	}
+}
+
 // Giá trị lạ của chiều, Metric, Basis, khóa ô, bộ lọc → ErrBadParams, không câu SQL nào được gửi.
 func TestOrderSet_BadParams(t *testing.T) {
 	t.Parallel()
