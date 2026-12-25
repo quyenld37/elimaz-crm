@@ -55,6 +55,7 @@ export function FullDialog({
 /** Còn chữ đang gõ thì hỏi trước khi rời; không thì đi luôn. `what`: thứ đang sửa, đứng đầu câu ("Đơn"). */
 export function useLeaveGuard(what: string): {
   setDirty: (v: boolean) => void;
+  isDirty: () => boolean;
   guard: (go: () => void) => void;
   ask: ReactNode;
 } {
@@ -64,6 +65,7 @@ export function useLeaveGuard(what: string): {
     setDirty: (v) => {
       dirty.current = v;
     },
+    isDirty: () => dirty.current,
     guard: (go) => {
       if (dirty.current) setLeave(() => go);
       else go();

@@ -15,7 +15,7 @@ import (
 
 const batchByPurposeName = `-- name: BatchByPurposeName :one
 
-SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
 FROM promotion.coupon_batches
 WHERE purpose = $1 AND name = $2 AND purpose <> 'manual'
 `
@@ -34,6 +34,8 @@ type BatchByPurposeNameRow struct {
 	CreatedBy  uuid.UUID
 	CreatedAt  time.Time
 	Purpose    string
+	Status     string
+	Version    int64
 }
 
 // Đợt mã của website và mã nhập từ website (kế hoạch M5, Task 197 / M5-14). Mọi câu chạy trong tx tenant của bên gọi
@@ -51,6 +53,8 @@ func (q *Queries) BatchByPurposeName(ctx context.Context, arg BatchByPurposeName
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Purpose,
+		&i.Status,
+		&i.Version,
 	)
 	return i, err
 }
@@ -185,8 +189,9 @@ func (q *Queries) CouponTermsByCodes(ctx context.Context, codes []string) ([]Cou
 }
 
 const insertImportBatch = `-- name: InsertImportBatch :exec
-INSERT INTO promotion.coupon_batches (tenant_id, name, quantity, template, created_by, purpose)
-VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, 'imported')
+INSERT INTO promotion.coupon_batches (tenant_id, name, quantity, template, created_by, purpose, valid_from, valid_to)
+VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, 'imported',
+        $5::timestamptz, $6::timestamptz)
 ON CONFLICT (tenant_id, purpose, name) WHERE purpose <> 'manual' DO NOTHING
 `
 
@@ -195,6 +200,8 @@ type InsertImportBatchParams struct {
 	Quantity  int32
 	Template  []byte
 	CreatedBy uuid.UUID
+	ValidFrom time.Time
+	ValidTo   time.Time
 }
 
 // Lô của mã nhập; đã có (purpose, tên) → không đổi gì.
@@ -204,6 +211,8 @@ func (q *Queries) InsertImportBatch(ctx context.Context, arg InsertImportBatchPa
 		arg.Quantity,
 		arg.Template,
 		arg.CreatedBy,
+		arg.ValidFrom,
+		arg.ValidTo,
 	)
 	return err
 }
@@ -280,7 +289,7 @@ func (q *Queries) InsertImportedCoupons(ctx context.Context, arg InsertImportedC
 }
 
 const listBatches = `-- name: ListBatches :many
-SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
 FROM promotion.coupon_batches
 WHERE ($1::text IS NULL OR purpose = $1::text)
   AND ($2::uuid IS NULL OR id < $2::uuid)
@@ -303,6 +312,8 @@ type ListBatchesRow struct {
 	CreatedBy  uuid.UUID
 	CreatedAt  time.Time
 	Purpose    string
+	Status     string
+	Version    int64
 }
 
 // Đợt mã mới nhất trước (id uuidv7 giảm dần) sau con trỏ after; purpose rỗng = mọi loại.
@@ -324,6 +335,8 @@ func (q *Queries) ListBatches(ctx context.Context, arg ListBatchesParams) ([]Lis
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.Purpose,
+			&i.Status,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}

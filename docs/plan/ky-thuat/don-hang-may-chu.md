@@ -330,8 +330,8 @@ type EditLine  struct{ ItemID *uuid.UUID; VariantID uuid.UUID; Quantity int32; L
 - **Mã băm chống trùng.** Đơn đã lưu không biết giá là gõ tay hay lấy từ biến thể, nên không đưa giá vào `fingerprint`. Thay vào đó: `replay` tìm thấy đơn cùng khóa thì so thêm từng dòng có `UnitPrice`; khác `unit_price` đã lưu → `ErrDuplicateOrder`. Đơn cũ không gửi giá vẫn trùng khớp.
 - `UpdateEditedItems` ghi thêm `unit_price`. Sửa giá → tính lại mã giảm giá, tổng, COD như khi đổi số lượng. Lịch trình có `unitPrice` trong trường đã sửa; audit ghi giá cũ, giá mới, SKU.
 
-- [ ] **Bước 1: test thất bại.** `TestCreate_UnitPriceOverride` (giá gốc 500.000đ, gửi 450.000đ × 2 → tiền hàng 900.000đ). `TestCreate_UnitPriceReplay` (cùng khóa cùng giá → đơn cũ; khác giá → `ErrDuplicateOrder`; không gửi giá, đơn cũ → đơn cũ). `TestCreate_UnitPriceRejected` (web, flash, âm, hai dòng khác giá). `TestEdit_UnitPriceOverride` (đổi giá, có mã giảm 10%: tổng tính lại; không gửi giá: giữ giá cũ dù biến thể đã đổi giá). Thêm 3 véc-tơ giá sửa tay. `TestOrderAPI_UnitPrice`: 409 khi cùng `Idempotency-Key` khác thân.
-- [ ] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+- [x] **Bước 1: test thất bại.** `TestCreate_UnitPriceOverride` (giá gốc 500.000đ, gửi 450.000đ × 2 → tiền hàng 900.000đ). `TestCreate_UnitPriceReplay` (cùng khóa cùng giá → đơn cũ; khác giá → `ErrDuplicateOrder`; không gửi giá, đơn cũ → đơn cũ). `TestCreate_UnitPriceRejected` (web, flash, âm, hai dòng khác giá). `TestEdit_UnitPriceOverride` (đổi giá, có mã giảm 10%: tổng tính lại; không gửi giá: giữ giá cũ dù biến thể đã đổi giá). Thêm 3 véc-tơ giá sửa tay. `TestOrderAPI_UnitPrice`: 422 `idempotency_key_reused` khi cùng `Idempotency-Key` khác thân.
+- [x] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR 8. Điền địa chỉ mặc định của khách
 
@@ -346,10 +346,10 @@ func (w Writer) fillDefaultAddress(ctx context.Context, tx pgx.Tx, o *Order, a A
 
 - Gọi `fillDefaultAddress` ở đúng hai lệnh ghi: `Confirm`, gửi hãng. **Mở đơn (GET) không ghi:** `getOrder` trả thêm `suggestedAddress` khi đơn chưa có địa chỉ; màn điền sẵn vào form, bấm Lưu mới ghi.
 - `state.Check`: `new → confirmed` và `draft → confirmed` đòi `AddressComplete`, thiếu → `ErrAddressIncomplete`. Đơn nhập từ kênh khác thiếu địa chỉ vẫn ở Mới, không mất.
-- Địa chỉ không ghi vào log, audit; audit chỉ ghi `addressFilled: true`.
+- Địa chỉ không ghi vào log, audit; audit chỉ ghi `shipToFilled: true`.
 
-- [ ] **Bước 1: test thất bại.** `TestConfirm_FillsDefaultAddress`, `TestConfirm_KeepsOwnAddress`, `TestConfirm_NoAddress` (đơn không đổi), `TestShip_FillsDefaultAddress`, `TestDefaultAddress_MergedCustomer`, `TestOrderAPI_SuggestedAddress` (GET hai lần không đổi `version`), cập nhật `TestCheck_AllPairs`.
-- [ ] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
+- [x] **Bước 1: test thất bại.** `TestConfirm_FillsDefaultAddress`, `TestConfirm_KeepsOwnAddress`, `TestConfirm_NoAddress` (đơn không đổi), `TestShip_FillsDefaultAddress`, `TestDefaultAddress_MergedCustomer`, `TestOrderAPI_SuggestedAddress` (GET hai lần không đổi `version`), cập nhật `TestCheck_AllPairs`.
+- [x] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR 9. Mở lại đơn đã hủy
 
@@ -398,12 +398,12 @@ func (w Writer) Reopen(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 - `ReserveLine.AllowNegative bool`; lưu vào `stock_reservations.allow_negative` để hãng lấy, giao xong, giao một phần, đổi số lượng, mở lại đơn dùng đúng một luật.
 - Migration: bỏ CHECK `on_hand >= 0` của `stock_balances` (đọc tên thật bằng `\d` trước; dòng `-- contract:`). `held`, `in_transit`, `damaged` vẫn ≥ 0. Dòng giữ không có `allow_negative` vẫn qua `condAvailable`, `condOnShelf`, `condOnHand`.
 - Cờ bật ở `Create`, `Edit` khi kênh không phải `web` và dòng không phải live, flash.
-- Nơi đọc số dư phải chịu được số âm: `webcatalog` coi ≤ 0 là hết; giá trị tồn âm hiện âm; đối chiếu đêm không báo lỗi khi `on_hand` âm do dòng `allow_negative`.
+- Nơi đọc số dư phải chịu được số âm: `webcatalog` coi ≤ 0 là hết; giá trị tồn của mã có thể bán ≤ 0 để trống như Nhanh, tổng tồn hiện số âm (chủ shop duyệt 25/12); đối chiếu đêm không báo lỗi khi `on_hand` âm do dòng `allow_negative`.
 - Giá vốn khi tồn ≤ 0: KHO-2 lấy giá phiếu nhập.
 
-- [ ] **Bước 1:** viết `docs/yeu-cau/ban-am.md` với 9 ca trên; commit đầu nhánh.
-- [ ] **Bước 2: test thất bại.** `TestNegativeStock_Cases` (đủ 9 dòng), `TestReserve_WebStillBlocked`, `TestLiveAndFlash_StillBlocked`, `TestManualExport_StillBlocked`, `TestNegativeStock_LedgerMatchesBalance` (`rapid`: sổ luôn bằng số dư), `TestNegativeStock_LastUnitRace`. `TestCreateManual_NoOversell` đổi thành `TestCreateFromWeb_NoOversell`, commit ghi dòng `Bỏ test:`.
-- [ ] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+- [x] **Bước 1:** viết `docs/yeu-cau/ban-am.md` với 9 ca trên; commit đầu nhánh.
+- [x] **Bước 2: test thất bại.** `TestNegativeStock_Cases` (đủ 9 dòng), `TestReserve_WebStillBlocked`, `TestLiveAndFlash_StillBlocked`, `TestManualExport_StillBlocked`, `TestNegativeStock_LedgerMatchesBalance` (`rapid`: sổ luôn bằng số dư), `TestNegativeStock_LastUnitRace`. `TestCreateManual_NoOversell` đổi thành `TestCreateFromWeb_NoOversell`, commit ghi dòng `Bỏ test:`.
+- [x] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR 11. SPX: giá cho đơn chưa lưu, dịch vụ, kích thước, mã chia
 

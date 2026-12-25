@@ -51,7 +51,7 @@ func (e *printEnv) save(kind, body string, copies int16, version int32) (c fulfi
 		c, err = fulfillment.SavePrintTemplate(e.t.Context(), tx, fulfillment.Actor{TenantID: e.tenant, UserID: e.user}, next)
 		return err //nolint:wrapcheck // test
 	})
-	return c, err //nolint:wrapcheck // test
+	return c, err
 }
 
 func (e *printEnv) mustSave(kind, body string, copies int16, version int32) fulfillment.PrintTemplateChange {

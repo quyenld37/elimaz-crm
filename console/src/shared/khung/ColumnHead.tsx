@@ -1,6 +1,7 @@
 // Bảng dùng useColumns và ô đầu cột của nó: bề rộng, ghim và chữ như nhau ở mọi bảng.
 import type { ReactNode } from "react";
-import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import type { Columns, ShownColumn } from "./useColumns";
 
@@ -22,6 +23,19 @@ export function ColumnHead({
       {children}
     </TableHead>
   );
+}
+
+/** Hàng ô đầu cột của bảng cho chữ đầu cột xuống dòng. `label`: chữ khác với tên cột (vd. cột menu chỉ đọc). */
+export function columnHeads<Id extends string>(
+  shown: readonly ShownColumn<Id>[],
+  align: Partial<Record<Id, string>>,
+  label: (col: ShownColumn<Id>) => ReactNode = (col) => col.label,
+) {
+  return shown.map((col) => (
+    <ColumnHead key={col.id} col={col} align={cn("whitespace-normal", align[col.id])}>
+      {label(col)}
+    </ColumnHead>
+  ));
 }
 
 /** `head`: các ColumnHead; `children`: TableBody. */
@@ -48,5 +62,57 @@ export function ColumnTable({
         {children}
       </Table>
     </div>
+  );
+}
+
+/** Thân bảng mỗi dòng dữ liệu một dòng; `align`: căn chữ, lề riêng của cột. */
+export function ColumnRows<Id extends string, Row extends { id: string }>({
+  rows,
+  shown,
+  align = {},
+  cell,
+}: {
+  rows: readonly Row[];
+  shown: readonly ShownColumn<Id>[];
+  align?: Partial<Record<Id, string>>;
+  cell: (id: Id, row: Row, index: number) => ReactNode;
+}) {
+  return (
+    <TableBody>
+      {rows.map((row, i) => (
+        <TableRow key={row.id} className="border-0 bg-card">
+          {shown.map((col) => (
+            <TableCell
+              key={col.id}
+              style={col.style}
+              className={cn("border-b py-2 align-middle whitespace-normal", align[col.id], col.className)}
+            >
+              {cell(col.id, row, i)}
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </TableBody>
+  );
+}
+
+/** Ô tích ở đầu cột "Chọn": `picked` trong `total` dòng của trang đã tích. */
+export function PickAll({
+  picked,
+  total,
+  onPickAll,
+}: {
+  picked: number;
+  total: number;
+  onPickAll: (on: boolean) => void;
+}) {
+  return (
+    <Checkbox
+      aria-label="Chọn cả trang"
+      checked={picked === total ? true : picked > 0 ? "indeterminate" : false}
+      onCheckedChange={(v) => {
+        onPickAll(v === true);
+      }}
+    />
   );
 }

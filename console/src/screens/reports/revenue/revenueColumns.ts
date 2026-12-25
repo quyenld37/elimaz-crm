@@ -29,7 +29,8 @@ export const revenueColumns: readonly RevenueColumn[] = [
   later("retail", "Bán lẻ"),
   later("wholesale", "Bán sỉ"),
   later("bhmr", "BHMR"),
-  money("returnFee", "Phí trả hàng", "returnFee"),
+  // Mở khi đơn trả hàng có phí (Đơn hàng PR 6, chủ shop 25/12); lúc đó Lợi nhuận cộng thêm phí này.
+  later("returnFee", "Phí trả hàng"),
   // Doanh số = bán trừ trả, chưa trừ chiết khấu: cùng số với Đơn thành công.
   money("sales", "Doanh số", "delivered", { optional: true }),
   money("discount", "Chiết khấu", "discount"),

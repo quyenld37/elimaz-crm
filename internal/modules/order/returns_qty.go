@@ -269,7 +269,8 @@ func markReceived(ctx context.Context, l lockedReturn, lines []qtyLine, a Actor,
 // của mọi dòng (kiện hoàn đã về kho), chuyển số hỏng sang ngăn hỏng, ghi số thiếu là thất lạc, rồi: phiếu hoàn của
 // hãng → đơn confirmed → returned (order.returned, payload ReturnReceived);
 // phiếu giao một phần → đơn giữ delivered, version + 1, order.partially_returned. Mọi dòng số dư của phiếu đã bị khóa ở
-// bước nhả (ADR-46 nhóm 11), nên MoveToDamaged, RecordLoss chỉ chạm dòng đã khóa.
+// bước nhả (ADR-46 nhóm 11), nên MoveToDamaged, RecordLoss chỉ chạm dòng đã khóa. Hai lệnh đó không kiểm có thể bán: món
+// hỏng, thiếu vừa về từ chính đơn này, còn "có thể bán" của mã có thể đang âm vì đơn khác bán âm.
 func (w Writer) receiveCarrier(ctx context.Context, tx pgx.Tx, stock inventory.Writer, l lockedReturn,
 	lines []qtyLine, full Order, who inventory.Actor, a Actor, now time.Time,
 ) error {
@@ -293,7 +294,7 @@ func (w Writer) receiveCarrier(ctx context.Context, tx pgx.Tx, stock inventory.W
 			hurt = append(hurt, damaged{v: v, qty: ln.Damaged})
 		}
 		if ln.Missing > 0 {
-			lost = append(lost, inventory.LossLine{VariantID: v, WarehouseID: full.WarehouseID, Qty: ln.Missing})
+			lost = append(lost, inventory.LossLine{VariantID: v, WarehouseID: full.WarehouseID, Qty: ln.Missing, AllowNegative: true})
 		}
 	}
 	if err := releaseCarrierCoupon(ctx, tx, l); err != nil {
@@ -304,7 +305,7 @@ func (w Writer) receiveCarrier(ctx context.Context, tx pgx.Tx, stock inventory.W
 	}
 	slices.SortFunc(hurt, func(x, y damaged) int { return bytes.Compare(x.v[:], y.v[:]) })
 	for _, d := range hurt {
-		if err := stock.MoveToDamaged(ctx, tx, l.r.ID, d.v, full.WarehouseID, d.qty, who); err != nil {
+		if err := stock.MoveToDamaged(ctx, tx, l.r.ID, d.v, full.WarehouseID, d.qty, true, who); err != nil {
 			return fmt.Errorf("chuyển hàng hoàn hỏng: %w", err)
 		}
 	}
