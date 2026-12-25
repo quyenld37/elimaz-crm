@@ -19238,7 +19238,9 @@ components:
     DeletedItem:
       type: object
       required: [id, name, version, deletedAt, restoreUntil]
-      description: Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+      description: >-
+        Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng chung cho mẫu, khách, nhà cung
+        cấp; cover chỉ có ở listDeletedProducts.
       properties:
         id:
           type: string
@@ -19248,6 +19250,8 @@ components:
           description: Mã mẫu hay mã khách (nhà cung cấp không có)
         name:
           type: string
+        cover:
+          $ref: "#/components/schemas/ProductCover"
         version:
           type: integer
           format: int64

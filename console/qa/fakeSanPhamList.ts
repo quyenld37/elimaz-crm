@@ -241,6 +241,12 @@ export function untrash(d: Deleted): Product {
 
 export const restoreExpiredFake = (d: Deleted) => Date.now() - d.deletedAt >= 30 * DAY;
 
+/** Trường `cover` của mẫu; mẫu chưa có ảnh thì vắng trường, như máy chủ. */
+function cover(p: Product): Pick<DeletedItem, "cover"> {
+  if (p.photo === undefined || p.photo === "") return {};
+  return { cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] } };
+}
+
 export function deletedItem({ p, deletedAt }: Deleted): DeletedItem {
   return {
     id: p.id,
@@ -249,6 +255,7 @@ export function deletedItem({ p, deletedAt }: Deleted): DeletedItem {
     version: p.version ?? 1,
     deletedAt: new Date(deletedAt).toISOString(),
     restoreUntil: new Date(deletedAt + 30 * DAY).toISOString(),
+    ...cover(p),
   };
 }
 
@@ -339,11 +346,7 @@ function page(q: URLSearchParams): ProductPage {
         minPrice: Math.min(...prices),
         maxPrice: Math.max(...prices),
         updatedAt: p.updatedAt,
-        ...(p.photo === undefined || p.photo === ""
-          ? {}
-          : {
-              cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] },
-            }),
+        ...cover(p),
         variants: variants.map(({ v, stock }) => ({
           id: v.id,
           sku: v.sku,
