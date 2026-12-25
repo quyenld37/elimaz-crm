@@ -83,3 +83,41 @@ func TestReportsAPI_Overview(t *testing.T) {
 		expect(t, c.name, serveAs(srv, keys, http.MethodGet, "/api/v1/reports/sales/overview"+c.query, c.email, "", ""), c.status, c.code)
 	}
 }
+
+// Lợi nhuận: chỉ người có catalog.cost.read nhận khóa profit, missingCost; chưa dòng nào có giá vốn thì profit null.
+func TestReportsAPI_OverviewProfit(t *testing.T) {
+	t.Parallel()
+	staff, keys, tenant, seed := newReportSeed(t)
+	v := seed.Variant(seed.Own(), "Áo A", "AOA-S")
+	at := time.Date(2026, 11, 17, 3, 0, 0, 0, time.UTC)
+	seed.Order(reportseed.OrderSpec{
+		Channel: "facebook", ShippingFee: 30_000, Discount: 50_000, Items: []reportseed.Item{{Variant: v, Qty: 2, Price: 150_000}},
+		History: []reportseed.Step{{To: "new", At: at}, {To: "cancelled", At: at.Add(time.Minute)}},
+	})
+	seed.Order(reportseed.OrderSpec{
+		Channel: "manual", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}},
+		History: []reportseed.Step{{To: "new", At: at.AddDate(0, 0, -1)}},
+	})
+	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "gia@elimaz.test", "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
+	srv := testServer(t, staff, keys, 0)
+	check := func(name, email, field, want string) {
+		t.Helper()
+		rec := serveAs(srv, keys, http.MethodGet, "/api/v1/reports/sales/overview?from=2026-11-17&to=2026-11-17", email, "", "")
+		if got := fmt.Sprint(mustOK(t, name, rec, http.StatusOK)[field]); got != want {
+			t.Errorf("%s: %s %s\nmong %s", name, field, got, want)
+		}
+	}
+	check("chưa có giá vốn", "gia@elimaz.test", "total", "map[now:map[items:2 missingCost:1 orders:1 profit:<nil> revenue:250000]"+
+		" previous:map[items:1 missingCost:1 orders:1 profit:<nil> revenue:100000]]")
+
+	seed.SetCost(v, 130_000)
+	const zero = "map[items:0 missingCost:0 orders:0 profit:0 revenue:0]"
+	const now = "map[items:2 missingCost:0 orders:1 profit:-10000 revenue:250000]"
+	const prev = "map[items:1 missingCost:0 orders:1 profit:-30000 revenue:100000]"
+	check("có giá vốn", "gia@elimaz.test", "total", "map[now:"+now+" previous:"+prev+"]")
+	check("có giá vốn", "gia@elimaz.test", "channels", "[map[channel:facebook now:"+now+" previous:"+zero+"]"+
+		" map[channel:web now:"+zero+" previous:"+zero+"] map[channel:manual now:"+zero+" previous:"+prev+"]]")
+	check("thiếu catalog.cost.read", "bc@elimaz.test", "total",
+		"map[now:map[items:2 orders:1 revenue:250000] previous:map[items:1 orders:1 revenue:100000]]")
+}

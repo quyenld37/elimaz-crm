@@ -57481,6 +57481,12 @@ type SalesOverviewTrio struct {
 	Revenue Money       `json:"revenue"`
 	Orders  ReportCount `json:"orders"`
 	Items   ReportCount `json:"items"`
+	// Lợi nhuận: revenue trừ số lượng × Giá vốn hiện tại của các dòng đơn, tính
+	// cả đơn chưa xuất kho; dòng chưa có giá vốn không bị trừ. null khi chưa dòng nào
+	// có giá vốn. Chỉ có khi người gọi có catalog.cost.read.
+	Profit OptNilInt64 `json:"profit"`
+	// Số dòng đơn chưa có giá vốn. Chỉ có khi người gọi có catalog.cost.read.
+	MissingCost OptReportCount `json:"missingCost"`
 }
 
 // GetRevenue returns the value of Revenue.
@@ -57498,6 +57504,16 @@ func (s *SalesOverviewTrio) GetItems() ReportCount {
 	return s.Items
 }
 
+// GetProfit returns the value of Profit.
+func (s *SalesOverviewTrio) GetProfit() OptNilInt64 {
+	return s.Profit
+}
+
+// GetMissingCost returns the value of MissingCost.
+func (s *SalesOverviewTrio) GetMissingCost() OptReportCount {
+	return s.MissingCost
+}
+
 // SetRevenue sets the value of Revenue.
 func (s *SalesOverviewTrio) SetRevenue(val Money) {
 	s.Revenue = val
@@ -57511,6 +57527,16 @@ func (s *SalesOverviewTrio) SetOrders(val ReportCount) {
 // SetItems sets the value of Items.
 func (s *SalesOverviewTrio) SetItems(val ReportCount) {
 	s.Items = val
+}
+
+// SetProfit sets the value of Profit.
+func (s *SalesOverviewTrio) SetProfit(val OptNilInt64) {
+	s.Profit = val
+}
+
+// SetMissingCost sets the value of MissingCost.
+func (s *SalesOverviewTrio) SetMissingCost(val OptReportCount) {
+	s.MissingCost = val
 }
 
 // Ref: #/components/schemas/SalesReportFilters

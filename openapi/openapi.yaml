@@ -25705,6 +25705,18 @@ components:
           $ref: "#/components/schemas/ReportCount"
         items:
           $ref: "#/components/schemas/ReportCount"
+        profit:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          nullable: true
+          description: >-
+            Lợi nhuận: revenue trừ số lượng × Giá vốn hiện tại của các dòng đơn, tính cả đơn chưa xuất kho; dòng chưa có
+            giá vốn không bị trừ. null khi chưa dòng nào có giá vốn. Chỉ có khi người gọi có catalog.cost.read
+        missingCost:
+          $ref: "#/components/schemas/ReportCount"
+          description: Số dòng đơn chưa có giá vốn. Chỉ có khi người gọi có catalog.cost.read
     SalesOverviewTotal:
       type: object
       required: [now, previous]

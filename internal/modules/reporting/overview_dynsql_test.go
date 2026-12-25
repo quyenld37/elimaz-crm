@@ -166,7 +166,7 @@ func TestOverview_Previous(t *testing.T) {
 	r := e.overview(t, e.all, "2026-11-10", "2026-11-16")
 	expectTrio(t, "kỳ này", r.Total.Now, OverviewTrio{11_000, 2, 2})
 	expectTrio(t, "kỳ trước", r.Total.Previous, OverviewTrio{110, 2, 2})
-	if len(r.Channels) != 3 || r.Channels[1] != (OverviewChannel{"web", r.Total.Now, r.Total.Previous}) {
+	if len(r.Channels) != 3 || r.Channels[1] != (OverviewChannel{Channel: "web", Now: r.Total.Now, Previous: r.Total.Previous}) {
 		t.Errorf("Channels = %+v", r.Channels)
 	}
 	empty := e.overview(t, e.all, "2026-08-01", "2026-08-07")
@@ -189,15 +189,17 @@ func TestOverview_DaysSumToTotal(t *testing.T) {
 			}
 			orders = append(orders, o)
 		}
+		seeCost, cost := rapid.Bool().Draw(rt, "seeCost"), int64(-1) // -1: chưa có giá vốn
+		if rapid.Bool().Draw(rt, "hasCost") {
+			cost = int64(rapid.IntRange(0, 9).Draw(rt, "cost")) * 30_000
+			w.seed.SetCost(w.variant, cost)
+		}
 		s, f, _ := w.query(rt)
-		r, err := runOverview(t.Context(), e.st.App, s, OverviewParams{Period: f.Period})
+		r, err := runOverview(t.Context(), e.st.App, s, OverviewParams{Period: f.Period, SeeCost: seeCost})
 		if err != nil {
 			rt.Fatal(err)
 		}
-		var channels OverviewChannel
-		for _, c := range r.Channels {
-			channels.Now, channels.Previous = channels.Now.add(c.Now), channels.Previous.add(c.Previous)
-		}
+		channels := sumChannels(r.Channels)
 		if channels != r.Total {
 			rt.Fatalf("tổng các kênh %+v ≠ Tổng %+v", channels, r.Total)
 		}
@@ -209,10 +211,22 @@ func TestOverview_DaysSumToTotal(t *testing.T) {
 			rt.Fatalf("tổng các ngày %+v ≠ Tổng %+v", days, r.Total.Now)
 		}
 		want := OverviewChannel{Now: modelTrio(orders, s, f.Period), Previous: modelTrio(orders, s, PreviousPeriod(f.Period))}
+		if seeCost {
+			want.NowCost, want.PreviousCost = modelCost(want.Now, cost), modelCost(want.Previous, cost)
+		}
 		if r.Total != want {
 			rt.Fatalf("Tổng %+v ≠ mô hình %+v", r.Total, want)
 		}
 	})
+}
+
+func sumChannels(rows []OverviewChannel) OverviewChannel {
+	var out OverviewChannel
+	for _, c := range rows {
+		out.Now, out.Previous = out.Now.add(c.Now), out.Previous.add(c.Previous)
+		out.NowCost, out.PreviousCost = out.NowCost.add(c.NowCost), out.PreviousCost.add(c.PreviousCost)
+	}
+	return out
 }
 
 // modelTrio đếm bằng Go các đơn tạo trong p mà phạm vi s thấy.
@@ -226,6 +240,64 @@ func modelTrio(orders []*propOrder, s DataScope, p Period) OverviewTrio {
 		out = out.add(OverviewTrio{Revenue: o.goods, Orders: 1, Items: int64(o.spec.Items[0].Qty)})
 	}
 	return out
+}
+
+// modelCost là giá vốn của các đơn trong t khi mọi đơn có đúng một dòng của cùng một biến thể giá vốn cost (âm: chưa có).
+func modelCost(t OverviewTrio, cost int64) OverviewCost {
+	if cost < 0 {
+		return OverviewCost{Missing: t.Orders}
+	}
+	return OverviewCost{Total: t.Items * cost, Lines: t.Orders}
+}
+
+// Giá vốn lấy số hiện tại của biến thể × số lượng, tính cả đơn Mới chưa xuất kho và đơn hủy; dòng chưa có giá vốn chỉ
+// được đếm; đơn nhiều dòng không bị nhân tiền; không được xem giá vốn thì mọi số giá vốn bằng 0.
+func TestOverview_Cost(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	a, b := e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S"), e.seed.Variant(e.seed.Own(), "Áo A", "AOA-M")
+	none := e.seed.Variant(e.seed.Own(), "Áo A", "AOA-L")
+	e.seed.SetCost(a, 110_000)
+	e.seed.SetCost(b, 0)
+	add := func(day int, channel string, discount int64, last string, items ...reportseed.Item) {
+		steps := []string{"new"}
+		if last != "new" {
+			steps = append(steps, last)
+		}
+		e.seed.Order(reportseed.OrderSpec{Channel: channel, ShippingFee: 30_000, Discount: discount, Items: items, History: stepsAt(novAt(day, 10, 0, 0), steps...)})
+	}
+	add(17, "web", 13_770, "new", reportseed.Item{Variant: a, Qty: 1, Price: 300_000})
+	add(17, "manual", 0, "cancelled", reportseed.Item{Variant: a, Qty: 2, Price: 100_000},
+		reportseed.Item{Variant: b, Qty: 3, Price: 50_000}, reportseed.Item{Variant: none, Qty: 4, Price: 10_000})
+	add(16, "manual", 0, "new", reportseed.Item{Variant: none, Qty: 1, Price: 10_000})
+	e.outsiders(t, e.seed.Page("P1"))
+
+	p := OverviewParams{Period: mustPeriod(t, "2026-11-17", "2026-11-17"), SeeCost: true}
+	r, err := runOverview(t.Context(), e.st.App, e.all, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectTrio(t, "Tổng", r.Total.Now, OverviewTrio{Revenue: 676_230, Orders: 2, Items: 10})
+	for _, c := range []struct {
+		name      string
+		got, want OverviewCost
+	}{
+		{"web", r.Channels[1].NowCost, OverviewCost{Total: 110_000, Lines: 1}},
+		{"manual", r.Channels[2].NowCost, OverviewCost{Total: 220_000, Lines: 2, Missing: 1}},
+		{"facebook không đơn", r.Channels[0].NowCost, OverviewCost{}},
+		{"Tổng", r.Total.NowCost, OverviewCost{Total: 330_000, Lines: 3, Missing: 1}},
+		{"kỳ trước", r.Total.PreviousCost, OverviewCost{Missing: 1}},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: giá vốn %+v, mong %+v", c.name, c.got, c.want)
+		}
+	}
+
+	hidden := e.overview(t, e.all, "2026-11-17", "2026-11-17")
+	expectTrio(t, "không xem giá vốn", hidden.Total.Now, r.Total.Now)
+	if hidden.Total.NowCost != (OverviewCost{}) || hidden.Total.PreviousCost != (OverviewCost{}) {
+		t.Errorf("không được xem giá vốn mà vẫn có số: %+v", hidden.Total)
+	}
 }
 
 // pageScopes trả phạm vi của người chỉ có Page page, và của người không có Page nào.
@@ -299,7 +371,7 @@ func TestOverview_BadParams(t *testing.T) {
 func errOf(_ Overview, err error) error { return err }
 
 // EXPLAIN bằng crm_app (thiết lập của TxReport) của kỳ 31 ngày cộng kỳ trước trên 100.000 đơn, ba phạm vi: không Seq
-// Scan (đơn theo orders_seller_created, dòng hàng theo order_items_position_key).
+// Scan (đơn theo orders_seller_created, dòng hàng theo order_items_position_key), kể cả khi nối giá vốn.
 func TestOverview_ExplainNoSeqScan(t *testing.T) {
 	t.Parallel()
 	e := newBulkEnv(t)
@@ -312,6 +384,7 @@ func TestOverview_ExplainNoSeqScan(t *testing.T) {
 		p    OverviewParams
 	}{
 		{"mọi Page", e.all, OverviewParams{Period: period}},
+		{"kèm giá vốn", e.all, OverviewParams{Period: period, SeeCost: true}},
 		{"một Page", onePage, OverviewParams{Period: period}},
 		{"lọc kho", e.all, OverviewParams{Period: period, WarehouseIDs: []uuid.UUID{uuid.New()}}},
 	} {

@@ -7552,6 +7552,11 @@ export type SalesOverviewTrio = {
     revenue: Money;
     orders: ReportCount;
     items: ReportCount;
+    /**
+     * Lợi nhuận: revenue trừ số lượng × Giá vốn hiện tại của các dòng đơn, tính cả đơn chưa xuất kho; dòng chưa có giá vốn không bị trừ. null khi chưa dòng nào có giá vốn. Chỉ có khi người gọi có catalog.cost.read
+     */
+    profit?: number | null;
+    missingCost?: ReportCount;
 };
 
 export type SalesOverviewTotal = {

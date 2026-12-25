@@ -109803,12 +109803,26 @@ func (s *SalesOverviewTrio) encodeFields(e *jx.Encoder) {
 		e.FieldStart("items")
 		s.Items.Encode(e)
 	}
+	{
+		if s.Profit.Set {
+			e.FieldStart("profit")
+			s.Profit.Encode(e)
+		}
+	}
+	{
+		if s.MissingCost.Set {
+			e.FieldStart("missingCost")
+			s.MissingCost.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfSalesOverviewTrio = [3]string{
+var jsonFieldsNameOfSalesOverviewTrio = [5]string{
 	0: "revenue",
 	1: "orders",
 	2: "items",
+	3: "profit",
+	4: "missingCost",
 }
 
 // Decode decodes SalesOverviewTrio from json.
@@ -109849,6 +109863,26 @@ func (s *SalesOverviewTrio) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "profit":
+			if err := func() error {
+				s.Profit.Reset()
+				if err := s.Profit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"profit\"")
+			}
+		case "missingCost":
+			if err := func() error {
+				s.MissingCost.Reset()
+				if err := s.MissingCost.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"missingCost\"")
 			}
 		default:
 			return d.Skip()
