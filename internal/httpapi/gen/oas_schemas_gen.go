@@ -38866,6 +38866,98 @@ func (o OptOrderShipmentSummary) Or(d OrderShipmentSummary) OrderShipmentSummary
 	return d
 }
 
+// NewOptOrderStatusGroup returns new OptOrderStatusGroup with value set to v.
+func NewOptOrderStatusGroup(v OrderStatusGroup) OptOrderStatusGroup {
+	return OptOrderStatusGroup{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderStatusGroup is optional OrderStatusGroup.
+type OptOrderStatusGroup struct {
+	Value OrderStatusGroup
+	Set   bool
+}
+
+// IsSet returns true if OptOrderStatusGroup was set.
+func (o OptOrderStatusGroup) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderStatusGroup) Reset() {
+	var v OrderStatusGroup
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderStatusGroup) SetTo(v OrderStatusGroup) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderStatusGroup) Get() (v OrderStatusGroup, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderStatusGroup) Or(d OrderStatusGroup) OrderStatusGroup {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptOrderType returns new OptOrderType with value set to v.
+func NewOptOrderType(v OrderType) OptOrderType {
+	return OptOrderType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderType is optional OrderType.
+type OptOrderType struct {
+	Value OrderType
+	Set   bool
+}
+
+// IsSet returns true if OptOrderType was set.
+func (o OptOrderType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderType) Reset() {
+	var v OrderType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderType) SetTo(v OrderType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderType) Get() (v OrderType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderType) Or(d OrderType) OrderType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderWebShipping returns new OptOrderWebShipping with value set to v.
 func NewOptOrderWebShipping(v OrderWebShipping) OptOrderWebShipping {
 	return OptOrderWebShipping{
@@ -42213,6 +42305,11 @@ type OrderCounts struct {
 	// Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
 	Labels []OrderCountsLabelsItem `json:"labels"`
 	Total  int32                   `json:"total"`
+	// Chỉ có khi gửi createdFrom. Đủ 4 nhóm trạng thái theo thứ tự cột
+	// (orderview.StatusGroups); số của mỗi nhóm bằng số dòng của listOrders cùng bộ lọc
+	// và statusGroup đó. Đơn nháp, chờ khách, chờ hàng, thất bại, thành công, hủy
+	// loại Hết hàng không thuộc nhóm nào.
+	StatusGroups []OrderCountsStatusGroupsItem `json:"statusGroups"`
 	// Đủ 3 ô con của nhóm Đóng gói theo thứ tự làm (Task 693, orderview.PackSteps); cộng
 	// lại bằng số của nhóm pack.
 	PackSteps []OrderCountsPackStepsItem `json:"packSteps"`
@@ -42238,6 +42335,11 @@ func (s *OrderCounts) GetLabels() []OrderCountsLabelsItem {
 // GetTotal returns the value of Total.
 func (s *OrderCounts) GetTotal() int32 {
 	return s.Total
+}
+
+// GetStatusGroups returns the value of StatusGroups.
+func (s *OrderCounts) GetStatusGroups() []OrderCountsStatusGroupsItem {
+	return s.StatusGroups
 }
 
 // GetPackSteps returns the value of PackSteps.
@@ -42268,6 +42370,11 @@ func (s *OrderCounts) SetLabels(val []OrderCountsLabelsItem) {
 // SetTotal sets the value of Total.
 func (s *OrderCounts) SetTotal(val int32) {
 	s.Total = val
+}
+
+// SetStatusGroups sets the value of StatusGroups.
+func (s *OrderCounts) SetStatusGroups(val []OrderCountsStatusGroupsItem) {
+	s.StatusGroups = val
 }
 
 // SetPackSteps sets the value of PackSteps.
@@ -42401,6 +42508,31 @@ func (s *OrderCountsPackStepsItem) SetStep(val OrderPackStep) {
 
 // SetCount sets the value of Count.
 func (s *OrderCountsPackStepsItem) SetCount(val int32) {
+	s.Count = val
+}
+
+type OrderCountsStatusGroupsItem struct {
+	Group OrderStatusGroup `json:"group"`
+	Count int32            `json:"count"`
+}
+
+// GetGroup returns the value of Group.
+func (s *OrderCountsStatusGroupsItem) GetGroup() OrderStatusGroup {
+	return s.Group
+}
+
+// GetCount returns the value of Count.
+func (s *OrderCountsStatusGroupsItem) GetCount() int32 {
+	return s.Count
+}
+
+// SetGroup sets the value of Group.
+func (s *OrderCountsStatusGroupsItem) SetGroup(val OrderStatusGroup) {
+	s.Group = val
+}
+
+// SetCount sets the value of Count.
+func (s *OrderCountsStatusGroupsItem) SetCount(val int32) {
 	s.Count = val
 }
 
@@ -45357,6 +45489,64 @@ func (s *OrderStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Nhóm trạng thái của khối Đơn hàng ở Tổng quan: new Đơn mới / Chờ xử lý,
+// packing Đang đóng gói, shipping Đang chuyển, cancelled_returned Đơn hoàn hủy.
+// Ref: #/components/schemas/OrderStatusGroup
+type OrderStatusGroup string
+
+const (
+	OrderStatusGroupNew               OrderStatusGroup = "new"
+	OrderStatusGroupPacking           OrderStatusGroup = "packing"
+	OrderStatusGroupShipping          OrderStatusGroup = "shipping"
+	OrderStatusGroupCancelledReturned OrderStatusGroup = "cancelled_returned"
+)
+
+// AllValues returns all OrderStatusGroup values.
+func (OrderStatusGroup) AllValues() []OrderStatusGroup {
+	return []OrderStatusGroup{
+		OrderStatusGroupNew,
+		OrderStatusGroupPacking,
+		OrderStatusGroupShipping,
+		OrderStatusGroupCancelledReturned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderStatusGroup) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderStatusGroupNew:
+		return []byte(s), nil
+	case OrderStatusGroupPacking:
+		return []byte(s), nil
+	case OrderStatusGroupShipping:
+		return []byte(s), nil
+	case OrderStatusGroupCancelledReturned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderStatusGroup) UnmarshalText(data []byte) error {
+	switch OrderStatusGroup(data) {
+	case OrderStatusGroupNew:
+		*s = OrderStatusGroupNew
+		return nil
+	case OrderStatusGroupPacking:
+		*s = OrderStatusGroupPacking
+		return nil
+	case OrderStatusGroupShipping:
+		*s = OrderStatusGroupShipping
+		return nil
+	case OrderStatusGroupCancelledReturned:
+		*s = OrderStatusGroupCancelledReturned
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/OrderTimeline
 type OrderTimeline struct {
 	Items []TimelineItem `json:"items"`
@@ -45373,6 +45563,56 @@ func (s *OrderTimeline) SetItems(val []TimelineItem) {
 }
 
 func (*OrderTimeline) getOrderTimelineRes() {}
+
+// Ship đơn giao hàng, exchange đơn đổi, customer_return khách trả hàng.
+// Ref: #/components/schemas/OrderType
+type OrderType string
+
+const (
+	OrderTypeShip           OrderType = "ship"
+	OrderTypeExchange       OrderType = "exchange"
+	OrderTypeCustomerReturn OrderType = "customer_return"
+)
+
+// AllValues returns all OrderType values.
+func (OrderType) AllValues() []OrderType {
+	return []OrderType{
+		OrderTypeShip,
+		OrderTypeExchange,
+		OrderTypeCustomerReturn,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderType) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderTypeShip:
+		return []byte(s), nil
+	case OrderTypeExchange:
+		return []byte(s), nil
+	case OrderTypeCustomerReturn:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderType) UnmarshalText(data []byte) error {
+	switch OrderType(data) {
+	case OrderTypeShip:
+		*s = OrderTypeShip
+		return nil
+	case OrderTypeExchange:
+		*s = OrderTypeExchange
+		return nil
+	case OrderTypeCustomerReturn:
+		*s = OrderTypeCustomerReturn
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/OrderWarning
 type OrderWarning struct {

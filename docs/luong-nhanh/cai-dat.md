@@ -73,3 +73,14 @@ Không ghi mã tài khoản, số điện thoại.
 - **Nhân viên:** đúng 6 tab, 7 ô lọc và các cột đã ghi ở trên; 27 tài khoản. **Thêm nhân viên** có hai khối: "Tạo mới tài khoản" (Phân quyền*, Cửa hàng, Phòng ban, Tên đăng nhập*, Mật khẩu*, Tên đầy đủ*) và "Gắn tài khoản nhân viên đã có sẵn trên hệ thống" (Tài khoản, Phân quyền).
 - **Nguồn đơn hàng:** lọc "Tên hoặc mã", Ngày tạo, Trạng thái; nút Thêm mới, Xuất dữ liệu; cột ID, Tên, Người tạo, Ngày tạo, Trạng thái; 16 nguồn.
 - **Mẫu in:** tab Thiết kế mẫu in, Lịch sử mẫu in; nút Từ khóa; ô Cửa hàng, loại phiếu (44 loại, có Phiếu gửi hàng A4 | A5, Phiếu gửi hàng K80, 4 phiếu gửi 1 trang A4, Phiếu trả hàng, In nhãn đơn hàng), Mẫu in, Số bản in 1 đến 5, Hiển thị thêm thông tin; ô soạn có thanh định dạng; Bản xem trước; nút Quay về dùng mẫu in mặc định, Lưu. Khớp plan việc 5.
+
+## Phí ship báo khách, Mẫu in, xem lại 25/12/2026 (chỉ xem, không lưu)
+
+**Form Thêm mới phí ship báo khách** (popup):
+- Đầu form: Tên cài đặt*, Độ ưu tiên*, Trạng thái* (mặc định Hoạt động).
+- Khối Điều kiện: Ngày bắt đầu* (điền sẵn hôm nay), Ngày kết thúc, Kênh bán (Admin, Website, Vpage; chọn nhiều); bốn công tắc: Giá trị đơn hàng, Số lượng sản phẩm, Khối lượng đơn hàng (mỗi cái ô Từ, Đến), Địa chỉ nhận hàng (Địa chỉ 2 cấp hoặc 3 cấp; Tỉnh/Thành phố, Quận/huyện).
+- Khối Phí ship báo khách*: Lấy theo bảng giá hãng vận chuyển, Miễn phí vận chuyển, Phí cố định, Liên hệ sau; kèm ô số tiền.
+- Khối Hãng vận chuyển: Chọn HVC. Không chọn thì hiện bảng giá mọi hãng; đơn tự động từ Vpage, API lấy hãng theo thứ tự từ trên xuống.
+- Đơn lấy một mức phí thỏa tất cả điều kiện, theo độ ưu tiên. Nhanh không nói số 1 hay số 30 đứng trước.
+
+**Mẫu in:** hai tab Thiết kế mẫu in, Lịch sử mẫu in. Từ khóa có dạng `{__TEN_KHACH__}`, chèn từ hộp "Danh sách từ khóa" chia nhóm, mỗi dòng có nút Chọn. Thanh soạn có nút xem mã nguồn. Bản xem trước dùng dữ liệu mẫu của Nhanh. Phiếu gửi hàng A4 | A5 có thêm ô Hãng vận chuyển; Phiếu gửi hàng có khoảng 140 từ khóa. Các loại phiếu của đơn: Phiếu gửi hàng A4 | A5, Phiếu gửi hàng K80, 4 phiếu gửi 1 trang A4, Phiếu trả hàng, In nhãn đơn hàng.
