@@ -18095,6 +18095,156 @@ func (s *Server) handleGetPresenceRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
+// handleGetPrintTemplateVersionRequest handles getPrintTemplateVersion operation.
+//
+// Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3).
+//
+// GET /api/v1/settings/print-templates/history/{id}
+func (s *Server) handleGetPrintTemplateVersionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetPrintTemplateVersionOperation,
+			ID:   "getPrintTemplateVersion",
+		}
+	)
+	params, err := decodeGetPrintTemplateVersionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetPrintTemplateVersionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPrintTemplateVersionOperation,
+			OperationSummary: "Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3)",
+			OperationID:      "getPrintTemplateVersion",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetPrintTemplateVersionParams
+			Response = GetPrintTemplateVersionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetPrintTemplateVersionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPrintTemplateVersion(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPrintTemplateVersion(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPrintTemplateVersionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetPrintTemplatesRequest handles getPrintTemplates operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của
+// CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.
+//
+// GET /api/v1/settings/print-templates
+func (s *Server) handleGetPrintTemplatesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetPrintTemplatesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPrintTemplatesOperation,
+			OperationSummary: "Mẫu in đang dùng của 6 loại phiếu, kèm từ khóa dùng được (Cài đặt CD-3)",
+			OperationID:      "getPrintTemplates",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetPrintTemplatesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPrintTemplates(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPrintTemplates(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPrintTemplatesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetProductRequest handles getProduct operation.
 //
 // Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả
@@ -27110,6 +27260,102 @@ func (s *Server) handleListPermissionsRequest(args [0]string, argsEscaped bool, 
 	}
 
 	if err := encodeListPermissionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListPrintTemplateHistoryRequest handles listPrintTemplateHistory operation.
+//
+// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
+//
+// GET /api/v1/settings/print-templates/history
+func (s *Server) handleListPrintTemplateHistoryRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListPrintTemplateHistoryOperation,
+			ID:   "listPrintTemplateHistory",
+		}
+	)
+	params, err := decodeListPrintTemplateHistoryParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListPrintTemplateHistoryRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListPrintTemplateHistoryOperation,
+			OperationSummary: "Lịch sử mẫu in, mới nhất trước, tối đa 200 dòng; hasMore báo còn dòng cũ hơn (Cài đặt CD-3)",
+			OperationID:      "listPrintTemplateHistory",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "query",
+				}: params.Kind,
+				{
+					Name: "createdBy",
+					In:   "query",
+				}: params.CreatedBy,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListPrintTemplateHistoryParams
+			Response = ListPrintTemplateHistoryRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListPrintTemplateHistoryParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListPrintTemplateHistory(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListPrintTemplateHistory(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListPrintTemplateHistoryResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -36412,6 +36658,115 @@ func (s *Server) handleSaveLooksRequest(args [0]string, argsEscaped bool, w http
 	}
 
 	if err := encodeSaveLooksResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSavePrintTemplateRequest handles savePrintTemplate operation.
+//
+// Version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng
+// nội dung và số bản in với bản đang dùng thì không thêm bản, trả bản đang
+// dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+// kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422
+// print_template_unsafe; từ khóa lạ, sai kiểu, sai chỗ, khối không đóng → 422
+// print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+// print_template_too_long.
+//
+// PUT /api/v1/settings/print-templates/{kind}
+func (s *Server) handleSavePrintTemplateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SavePrintTemplateOperation,
+			ID:   "savePrintTemplate",
+		}
+	)
+	params, err := decodeSavePrintTemplateParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSavePrintTemplateRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SavePrintTemplateRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SavePrintTemplateOperation,
+			OperationSummary: "Lưu mẫu in của một loại phiếu thành một bản mới; body null là quay về mẫu gốc (Cài đặt CD-3)",
+			OperationID:      "savePrintTemplate",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "path",
+				}: params.Kind,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SavePrintTemplateRequest
+			Params   = SavePrintTemplateParams
+			Response = SavePrintTemplateRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSavePrintTemplateParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SavePrintTemplate(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SavePrintTemplate(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSavePrintTemplateResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

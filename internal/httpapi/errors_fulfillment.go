@@ -4,6 +4,7 @@ package httpapi
 // này và x-error-codes của openapi.yaml khi có mã mới; thứ tự kiểm giữa các vùng ở domainErrorMappers, errors.go).
 
 import (
+	"errors"
 	"net/http"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
@@ -27,6 +28,9 @@ const (
 	codeLastWebCarrier            = "last_web_carrier"
 	codeCorrectionBlocked         = "correction_blocked"
 	codeItemWeightMissing         = "item_weight_missing"
+	codePrintTemplateKeyword      = "print_template_keyword"
+	codePrintTemplateUnsafe       = "print_template_unsafe"
+	codePrintTemplateTooLong      = "print_template_too_long"
 )
 
 // fulfillmentError đổi lỗi nghiệp vụ của vận chuyển (và thiếu quyền ở kho của tài khoản hãng) sang mã HTTP.
@@ -96,5 +100,20 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		{fulfillment.ErrCarrierNotOnWeb, http.StatusUnprocessableEntity, codeCarrierNotOnWeb},
 		{fulfillment.ErrLastWebCarrier, http.StatusUnprocessableEntity, codeLastWebCarrier},
 		{fulfillment.ErrNoQuote, http.StatusServiceUnavailable, codeRetryLater},
+		// Mẫu in (Cài đặt CD-3); chỗ sai: printTemplateDetail.
+		{fulfillment.ErrTemplateKeyword, http.StatusUnprocessableEntity, codePrintTemplateKeyword},
+		{fulfillment.ErrTemplateUnsafe, http.StatusUnprocessableEntity, codePrintTemplateUnsafe},
+		{fulfillment.ErrTemplateTooLong, http.StatusUnprocessableEntity, codePrintTemplateTooLong},
+		{fulfillment.ErrPrintVersionNotFound, http.StatusNotFound, codeNotFound},
 	})
+}
+
+// printTemplateDetail: mẫu in sai kèm name là thẻ, thuộc tính hay từ khóa sai (CD-3).
+func printTemplateDetail(err error) (errorBody, int, bool) {
+	e, ok := errors.AsType[*fulfillment.TemplateError](err)
+	if !ok {
+		return errorBody{}, 0, false
+	}
+	status, code, ok := fulfillmentError(e.Kind)
+	return errorBody{Error: code, Name: &e.Detail}, status, ok
 }

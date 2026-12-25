@@ -1,0 +1,16 @@
+
+<section class="phieu">
+  <div class="o dau"><div class="logo">SPX Express</div><div>{{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="trong">Chưa gửi hãng, chưa có mã vận đơn</div>{{/chuaGui}}</div><div>Mã đơn<br><b>{{maDon}}</b><div class="chia">{{maChia}}</div></div></div>
+  <div class="hai">
+    <div class="o"><b>Từ:</b> {{tenShop}} - {{sdtShop}}<br>{{diaChiShop}}</div>
+    <div class="o"><b>Đến:</b> <b>{{tenKhach}}</b> - <b>{{sdt}}</b><br>{{diaChi}}</div>
+  </div>
+  <div class="hai">
+    <div class="o"><b>Hàng hóa (tổng SL: {{tongSL}})</b>{{#sanPham}}<div>{{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
+    <div class="o">Tiền thu: <span class="thu">{{tienThu}}</span><br>{{xemHang}}{{#ghiChu}}<br>Ghi chú: {{ghiChu}}{{/ghiChu}}</div>
+  </div>
+  <div class="hai">
+    <div class="o">Khối lượng: {{khoiLuong}}<br>Chuyển hoàn sau 3 lần phát. Lưu kho tối đa 5 ngày.</div>
+    <div class="o ky">Chữ ký người nhận<br><br><br></div>
+  </div>
+</section>

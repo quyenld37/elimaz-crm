@@ -24,7 +24,7 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   `identity.service_keys.manage`, `order.web_intake.manage`, `content.read`, `content.manage`, `promotion.flash.manage`;
   của M6: `report.export`, `report.exports.manage`, `customer.export` (xuất, tệp xuất của người khác, danh sách khách:
   Q13, Q14 của kế hoạch M6); của M7: `reporting.launch.run`, `reporting.launch.decide` (đêm mở, QĐ-260-2); tự gửi hãng (Task 580):
-  `fulfillment.auto_dispatch.manage`, `fulfillment.auto_dispatch.go_live`.
+  `fulfillment.auto_dispatch.manage`, `fulfillment.auto_dispatch.go_live`; của Cài đặt: `print.templates.manage`.
 - **Quyền `web.*` chỉ khóa dịch vụ giữ** (Task 189, ADR-18): khóa của website (`ek_…`, header `Authorization`) chỉ mang
   các quyền `web.*` được cấp lúc tạo (mã: `identity.ServiceKeyPermissions`, không thuộc `identity.Permissions`); không
   vai trò nhân viên nào nhận được chúng (vai trò tự định nghĩa → `unknown_permission`), và khóa không nhận quyền nào
@@ -45,7 +45,9 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   `exchangeWarehouseAllowed` (`internal/httpapi/handlers_order_returns.go`).
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.read` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
-- `GET /api/v1/me` không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315).
+- `GET /api/v1/me` không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315); từ
+  Cài đặt CD-3 thêm `GET /api/v1/settings/print-templates` (mẫu in đang dùng: ai in phiếu cũng cần, không có dữ liệu
+  khách).
 - **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
   `affiliate_manager` Quản lý CTV. Vai trò
   chủ shop đã sửa (`customized`) không được thêm quyền tự động, trừ `owner` luôn đủ mọi quyền. Mỗi lần `migrate` xong,
@@ -176,6 +178,8 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `affiliate.payout.approve` | toàn shop | CTV | owner, accountant | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền |
 | `affiliate.payout_profile.read` | toàn shop | CTV | owner, accountant | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |
 | `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa dữ liệu cá nhân |
+| `print.templates.read` | none | Cài đặt CD-3 | owner, manager | Xem lịch sử mẫu in, so bản cũ với bản mới (đọc mẫu đang dùng chỉ cần đăng nhập). Migration 0820 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
+| `print.templates.manage` | toàn shop | Cài đặt CD-3 | owner, manager | Sửa mẫu in, số bản in, quay về mẫu gốc. Migration 0820 cấp như trên |
 | `web.catalog.read` | none | M5 | | Khóa dịch vụ: đọc sản phẩm, giá, tồn cho website |
 | `web.orders.create` | none | M5 | | Khóa dịch vụ: tạo đơn web |
 | `web.orders.read` | none | M5 | | Khóa dịch vụ: tra đơn kênh web theo mã đơn web |

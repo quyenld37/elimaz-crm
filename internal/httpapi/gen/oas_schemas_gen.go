@@ -22567,7 +22567,9 @@ type Error struct {
 	OrderCode OptString `json:"orderCode"`
 	// Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172).
 	Drafts []LiveDraftRef `json:"drafts"`
-	// Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161).
+	// Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161);
+	// print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu
+	// chữ không được phép (CD-3).
 	Name     OptString `json:"name"`
 	Assignee OptActor  `json:"assignee"`
 	// Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale — mọi món
@@ -23127,6 +23129,8 @@ func (*ErrorStatusCode) getPageSettingsRes()                {}
 func (*ErrorStatusCode) getPickingListRes()                 {}
 func (*ErrorStatusCode) getPlatformHealthRes()              {}
 func (*ErrorStatusCode) getPresenceRes()                    {}
+func (*ErrorStatusCode) getPrintTemplateVersionRes()        {}
+func (*ErrorStatusCode) getPrintTemplatesRes()              {}
 func (*ErrorStatusCode) getProductClassificationRes()       {}
 func (*ErrorStatusCode) getProductRes()                     {}
 func (*ErrorStatusCode) getReturnRes()                      {}
@@ -23227,6 +23231,7 @@ func (*ErrorStatusCode) listOrdersRes()                     {}
 func (*ErrorStatusCode) listPagePostsRes()                  {}
 func (*ErrorStatusCode) listPendingDraftsRes()              {}
 func (*ErrorStatusCode) listPermissionsRes()                {}
+func (*ErrorStatusCode) listPrintTemplateHistoryRes()       {}
 func (*ErrorStatusCode) listProductsRes()                   {}
 func (*ErrorStatusCode) listReconcileFindingsRes()          {}
 func (*ErrorStatusCode) listRefundObligationsRes()          {}
@@ -23323,6 +23328,7 @@ func (*ErrorStatusCode) runChannelHealthCheckRes()          {}
 func (*ErrorStatusCode) saveBannersRes()                    {}
 func (*ErrorStatusCode) saveBirthdaySettingsRes()           {}
 func (*ErrorStatusCode) saveLooksRes()                      {}
+func (*ErrorStatusCode) savePrintTemplateRes()              {}
 func (*ErrorStatusCode) saveWebCampaignRes()                {}
 func (*ErrorStatusCode) saveWebCarrierSettingsRes()         {}
 func (*ErrorStatusCode) scheduleFlashSaleRes()              {}
@@ -33562,6 +33568,51 @@ func (o NilReportRateBp) Or(d ReportRateBp) ReportRateBp {
 	return d
 }
 
+// NewNilString returns new NilString with value set to v.
+func NewNilString(v string) NilString {
+	return NilString{
+		Value: v,
+	}
+}
+
+// NilString is nullable string.
+type NilString struct {
+	Value string
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilString) SetTo(v string) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilString) SetToNull() {
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilUUID returns new NilUUID with value set to v.
 func NewNilUUID(v uuid.UUID) NilUUID {
 	return NilUUID{
@@ -40064,6 +40115,52 @@ func (o OptPosition) Get() (v Position, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPosition) Or(d Position) Position {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPrintKind returns new OptPrintKind with value set to v.
+func NewOptPrintKind(v PrintKind) OptPrintKind {
+	return OptPrintKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPrintKind is optional PrintKind.
+type OptPrintKind struct {
+	Value PrintKind
+	Set   bool
+}
+
+// IsSet returns true if OptPrintKind was set.
+func (o OptPrintKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPrintKind) Reset() {
+	var v PrintKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPrintKind) SetTo(v PrintKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPrintKind) Get() (v PrintKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPrintKind) Or(d PrintKind) PrintKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -49573,6 +49670,431 @@ func (s *PreviewLooksRequest) SetLooks(val []Look) {
 	s.Looks = val
 }
 
+// Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp
+// theo dòng. Từ khóa nào cũng bọc được khối {{#key}}…{{/key}}, khối chỉ hiện khi
+// từ khóa có giá trị.
+// Ref: #/components/schemas/PrintKeyword
+type PrintKeyword struct {
+	Key   string           `json:"key"`
+	Label string           `json:"label"`
+	Group string           `json:"group"`
+	Type  PrintKeywordType `json:"type"`
+	// Có trường này: từ khóa chỉ dùng được bên trong phần lặp có tên đó.
+	List OptString `json:"list"`
+}
+
+// GetKey returns the value of Key.
+func (s *PrintKeyword) GetKey() string {
+	return s.Key
+}
+
+// GetLabel returns the value of Label.
+func (s *PrintKeyword) GetLabel() string {
+	return s.Label
+}
+
+// GetGroup returns the value of Group.
+func (s *PrintKeyword) GetGroup() string {
+	return s.Group
+}
+
+// GetType returns the value of Type.
+func (s *PrintKeyword) GetType() PrintKeywordType {
+	return s.Type
+}
+
+// GetList returns the value of List.
+func (s *PrintKeyword) GetList() OptString {
+	return s.List
+}
+
+// SetKey sets the value of Key.
+func (s *PrintKeyword) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLabel sets the value of Label.
+func (s *PrintKeyword) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetGroup sets the value of Group.
+func (s *PrintKeyword) SetGroup(val string) {
+	s.Group = val
+}
+
+// SetType sets the value of Type.
+func (s *PrintKeyword) SetType(val PrintKeywordType) {
+	s.Type = val
+}
+
+// SetList sets the value of List.
+func (s *PrintKeyword) SetList(val OptString) {
+	s.List = val
+}
+
+type PrintKeywordType string
+
+const (
+	PrintKeywordTypeText  PrintKeywordType = "text"
+	PrintKeywordTypeImage PrintKeywordType = "image"
+	PrintKeywordTypeList  PrintKeywordType = "list"
+)
+
+// AllValues returns all PrintKeywordType values.
+func (PrintKeywordType) AllValues() []PrintKeywordType {
+	return []PrintKeywordType{
+		PrintKeywordTypeText,
+		PrintKeywordTypeImage,
+		PrintKeywordTypeList,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PrintKeywordType) MarshalText() ([]byte, error) {
+	switch s {
+	case PrintKeywordTypeText:
+		return []byte(s), nil
+	case PrintKeywordTypeImage:
+		return []byte(s), nil
+	case PrintKeywordTypeList:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PrintKeywordType) UnmarshalText(data []byte) error {
+	switch PrintKeywordType(data) {
+	case PrintKeywordTypeText:
+		*s = PrintKeywordTypeText
+		return nil
+	case PrintKeywordTypeImage:
+		*s = PrintKeywordTypeImage
+		return nil
+	case PrintKeywordTypeList:
+		*s = PrintKeywordTypeList
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm,
+// phiếu trả hàng A5.
+// Ref: #/components/schemas/PrintKind
+type PrintKind string
+
+const (
+	PrintKindA4   PrintKind = "a4"
+	PrintKindA5   PrintKind = "a5"
+	PrintKindA4x4 PrintKind = "a4x4"
+	PrintKindK80  PrintKind = "k80"
+	PrintKindNhan PrintKind = "nhan"
+	PrintKindTra  PrintKind = "tra"
+)
+
+// AllValues returns all PrintKind values.
+func (PrintKind) AllValues() []PrintKind {
+	return []PrintKind{
+		PrintKindA4,
+		PrintKindA5,
+		PrintKindA4x4,
+		PrintKindK80,
+		PrintKindNhan,
+		PrintKindTra,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PrintKind) MarshalText() ([]byte, error) {
+	switch s {
+	case PrintKindA4:
+		return []byte(s), nil
+	case PrintKindA5:
+		return []byte(s), nil
+	case PrintKindA4x4:
+		return []byte(s), nil
+	case PrintKindK80:
+		return []byte(s), nil
+	case PrintKindNhan:
+		return []byte(s), nil
+	case PrintKindTra:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PrintKind) UnmarshalText(data []byte) error {
+	switch PrintKind(data) {
+	case PrintKindA4:
+		*s = PrintKindA4
+		return nil
+	case PrintKindA5:
+		*s = PrintKindA5
+		return nil
+	case PrintKindA4x4:
+		*s = PrintKindA4x4
+		return nil
+	case PrintKindK80:
+		*s = PrintKindK80
+		return nil
+	case PrintKindNhan:
+		*s = PrintKindNhan
+		return nil
+	case PrintKindTra:
+		*s = PrintKindTra
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PrintTemplate
+type PrintTemplate struct {
+	Kind PrintKind `json:"kind"`
+	// Null: dùng mẫu gốc của CRM.
+	Body   NilString `json:"body"`
+	Copies int16     `json:"copies"`
+	// 0: chưa lưu lần nào.
+	Version  int32          `json:"version"`
+	Keywords []PrintKeyword `json:"keywords"`
+}
+
+// GetKind returns the value of Kind.
+func (s *PrintTemplate) GetKind() PrintKind {
+	return s.Kind
+}
+
+// GetBody returns the value of Body.
+func (s *PrintTemplate) GetBody() NilString {
+	return s.Body
+}
+
+// GetCopies returns the value of Copies.
+func (s *PrintTemplate) GetCopies() int16 {
+	return s.Copies
+}
+
+// GetVersion returns the value of Version.
+func (s *PrintTemplate) GetVersion() int32 {
+	return s.Version
+}
+
+// GetKeywords returns the value of Keywords.
+func (s *PrintTemplate) GetKeywords() []PrintKeyword {
+	return s.Keywords
+}
+
+// SetKind sets the value of Kind.
+func (s *PrintTemplate) SetKind(val PrintKind) {
+	s.Kind = val
+}
+
+// SetBody sets the value of Body.
+func (s *PrintTemplate) SetBody(val NilString) {
+	s.Body = val
+}
+
+// SetCopies sets the value of Copies.
+func (s *PrintTemplate) SetCopies(val int16) {
+	s.Copies = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PrintTemplate) SetVersion(val int32) {
+	s.Version = val
+}
+
+// SetKeywords sets the value of Keywords.
+func (s *PrintTemplate) SetKeywords(val []PrintKeyword) {
+	s.Keywords = val
+}
+
+func (*PrintTemplate) savePrintTemplateRes() {}
+
+// Ref: #/components/schemas/PrintTemplateHistory
+type PrintTemplateHistory struct {
+	Items   []PrintTemplateVersion `json:"items"`
+	HasMore bool                   `json:"hasMore"`
+}
+
+// GetItems returns the value of Items.
+func (s *PrintTemplateHistory) GetItems() []PrintTemplateVersion {
+	return s.Items
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *PrintTemplateHistory) GetHasMore() bool {
+	return s.HasMore
+}
+
+// SetItems sets the value of Items.
+func (s *PrintTemplateHistory) SetItems(val []PrintTemplateVersion) {
+	s.Items = val
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *PrintTemplateHistory) SetHasMore(val bool) {
+	s.HasMore = val
+}
+
+func (*PrintTemplateHistory) listPrintTemplateHistoryRes() {}
+
+// Ref: #/components/schemas/PrintTemplateList
+type PrintTemplateList struct {
+	Items []PrintTemplate `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *PrintTemplateList) GetItems() []PrintTemplate {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *PrintTemplateList) SetItems(val []PrintTemplate) {
+	s.Items = val
+}
+
+func (*PrintTemplateList) getPrintTemplatesRes() {}
+
+// Ref: #/components/schemas/PrintTemplateVersion
+type PrintTemplateVersion struct {
+	ID        uuid.UUID `json:"id"`
+	Kind      PrintKind `json:"kind"`
+	Version   int32     `json:"version"`
+	Copies    int16     `json:"copies"`
+	CreatedBy uuid.UUID `json:"createdBy"`
+	// Tên nhân viên; rỗng khi nhân viên không còn.
+	CreatedByName string    `json:"createdByName"`
+	CreatedAt     time.Time `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *PrintTemplateVersion) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *PrintTemplateVersion) GetKind() PrintKind {
+	return s.Kind
+}
+
+// GetVersion returns the value of Version.
+func (s *PrintTemplateVersion) GetVersion() int32 {
+	return s.Version
+}
+
+// GetCopies returns the value of Copies.
+func (s *PrintTemplateVersion) GetCopies() int16 {
+	return s.Copies
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *PrintTemplateVersion) GetCreatedBy() uuid.UUID {
+	return s.CreatedBy
+}
+
+// GetCreatedByName returns the value of CreatedByName.
+func (s *PrintTemplateVersion) GetCreatedByName() string {
+	return s.CreatedByName
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PrintTemplateVersion) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *PrintTemplateVersion) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *PrintTemplateVersion) SetKind(val PrintKind) {
+	s.Kind = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PrintTemplateVersion) SetVersion(val int32) {
+	s.Version = val
+}
+
+// SetCopies sets the value of Copies.
+func (s *PrintTemplateVersion) SetCopies(val int16) {
+	s.Copies = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *PrintTemplateVersion) SetCreatedBy(val uuid.UUID) {
+	s.CreatedBy = val
+}
+
+// SetCreatedByName sets the value of CreatedByName.
+func (s *PrintTemplateVersion) SetCreatedByName(val string) {
+	s.CreatedByName = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PrintTemplateVersion) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/PrintTemplateVersionDetail
+type PrintTemplateVersionDetail struct {
+	Version PrintTemplateVersion `json:"version"`
+	// Null: bản này là mẫu gốc của CRM.
+	Body NilString `json:"body"`
+	// Nội dung bản ngay trước cùng loại phiếu; null: mẫu gốc của CRM.
+	Previous       NilString `json:"previous"`
+	PreviousCopies int16     `json:"previousCopies"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PrintTemplateVersionDetail) GetVersion() PrintTemplateVersion {
+	return s.Version
+}
+
+// GetBody returns the value of Body.
+func (s *PrintTemplateVersionDetail) GetBody() NilString {
+	return s.Body
+}
+
+// GetPrevious returns the value of Previous.
+func (s *PrintTemplateVersionDetail) GetPrevious() NilString {
+	return s.Previous
+}
+
+// GetPreviousCopies returns the value of PreviousCopies.
+func (s *PrintTemplateVersionDetail) GetPreviousCopies() int16 {
+	return s.PreviousCopies
+}
+
+// SetVersion sets the value of Version.
+func (s *PrintTemplateVersionDetail) SetVersion(val PrintTemplateVersion) {
+	s.Version = val
+}
+
+// SetBody sets the value of Body.
+func (s *PrintTemplateVersionDetail) SetBody(val NilString) {
+	s.Body = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *PrintTemplateVersionDetail) SetPrevious(val NilString) {
+	s.Previous = val
+}
+
+// SetPreviousCopies sets the value of PreviousCopies.
+func (s *PrintTemplateVersionDetail) SetPreviousCopies(val int16) {
+	s.PreviousCopies = val
+}
+
+func (*PrintTemplateVersionDetail) getPrintTemplateVersionRes() {}
+
 // Ref: #/components/schemas/ProcessHealth
 type ProcessHealth struct {
 	Role              string `json:"role"`
@@ -57915,6 +58437,44 @@ func (s *SaveLooksRequest) SetRevision(val int32) {
 // SetLooks sets the value of Looks.
 func (s *SaveLooksRequest) SetLooks(val []Look) {
 	s.Looks = val
+}
+
+// Ref: #/components/schemas/SavePrintTemplateRequest
+type SavePrintTemplateRequest struct {
+	// Null: quay về mẫu gốc của CRM; tối đa 100 KB.
+	Body    NilString `json:"body"`
+	Copies  int16     `json:"copies"`
+	Version int32     `json:"version"`
+}
+
+// GetBody returns the value of Body.
+func (s *SavePrintTemplateRequest) GetBody() NilString {
+	return s.Body
+}
+
+// GetCopies returns the value of Copies.
+func (s *SavePrintTemplateRequest) GetCopies() int16 {
+	return s.Copies
+}
+
+// GetVersion returns the value of Version.
+func (s *SavePrintTemplateRequest) GetVersion() int32 {
+	return s.Version
+}
+
+// SetBody sets the value of Body.
+func (s *SavePrintTemplateRequest) SetBody(val NilString) {
+	s.Body = val
+}
+
+// SetCopies sets the value of Copies.
+func (s *SavePrintTemplateRequest) SetCopies(val int16) {
+	s.Copies = val
+}
+
+// SetVersion sets the value of Version.
+func (s *SavePrintTemplateRequest) SetVersion(val int32) {
+	s.Version = val
 }
 
 // Ref: #/components/schemas/SaveWebCampaignRequest

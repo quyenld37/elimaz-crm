@@ -781,6 +781,14 @@ type GetPresenceRes interface {
 	getPresenceRes()
 }
 
+type GetPrintTemplateVersionRes interface {
+	getPrintTemplateVersionRes()
+}
+
+type GetPrintTemplatesRes interface {
+	getPrintTemplatesRes()
+}
+
 type GetProductClassificationRes interface {
 	getProductClassificationRes()
 }
@@ -1185,6 +1193,10 @@ type ListPermissionsRes interface {
 	listPermissionsRes()
 }
 
+type ListPrintTemplateHistoryRes interface {
+	listPrintTemplateHistoryRes()
+}
+
 type ListProductsRes interface {
 	listProductsRes()
 }
@@ -1567,6 +1579,10 @@ type SaveBirthdaySettingsRes interface {
 
 type SaveLooksRes interface {
 	saveLooksRes()
+}
+
+type SavePrintTemplateRes interface {
+	savePrintTemplateRes()
 }
 
 type SaveWebCampaignRes interface {
