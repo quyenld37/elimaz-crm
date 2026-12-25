@@ -127,6 +127,7 @@ func (UnimplementedHandler) AddVariant(ctx context.Context, req *AddVariantReque
 
 // ApplyCatalogImport implements applyCatalogImport operation.
 //
+// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
 // Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc
 // catalog.import.apply. Việc khóa và kiểm lại plan với dữ liệu hiện tại rồi ghi
 // mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu
@@ -731,10 +732,11 @@ func (UnimplementedHandler) CreateCarrierAccount(ctx context.Context, req *Creat
 
 // CreateCatalogImport implements createCatalogImport operation.
 //
-// Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp
-// (catalog.import.validate); đọc kết quả bằng getCatalogImport. Tệp không có, của shop
-// khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409
-// file_not_ready. Bước áp dụng ở applyCatalogImport.
+// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden. Tạo
+// bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate);
+// đọc kết quả bằng getCatalogImport. Tệp không có, của shop khác, đã xóa → 404
+// not_found; sai mục đích hay chưa tải lên xong → 409 file_not_ready. Bước áp dụng ở
+// applyCatalogImport.
 //
 // POST /api/v1/catalog/imports
 func (UnimplementedHandler) CreateCatalogImport(ctx context.Context, req *CreateCatalogImportRequest, params CreateCatalogImportParams) (r CreateCatalogImportRes, _ error) {
@@ -997,8 +999,8 @@ func (UnimplementedHandler) CreateStaff(ctx context.Context, req *CreateStaffReq
 
 // CreateStockDocument implements createStockDocument operation.
 //
-// Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà
-// cung cấp chỉ cho phiếu nhập.
+// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+// của phiếu.
 //
 // POST /api/v1/inventory/documents
 func (UnimplementedHandler) CreateStockDocument(ctx context.Context, req *CreateStockDocumentRequest, params CreateStockDocumentParams) (r CreateStockDocumentRes, _ error) {
@@ -2565,6 +2567,18 @@ func (UnimplementedHandler) ListCustomerMergeCandidates(ctx context.Context, par
 	return r, ht.ErrNotImplemented
 }
 
+// ListCustomerPurchases implements listCustomerPurchases operation.
+//
+// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+// công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
+// đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
+// 404 not_found; con trỏ hỏng → 400 invalid_input.
+//
+// GET /api/v1/customers/{id}/purchases
+func (UnimplementedHandler) ListCustomerPurchases(ctx context.Context, params ListCustomerPurchasesParams) (r ListCustomerPurchasesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCustomerTags implements listCustomerTags operation.
 //
 // Mọi nhãn khách của shop (Task M2-12).
@@ -3199,8 +3213,8 @@ func (UnimplementedHandler) PostOpeningStocktake(ctx context.Context, params Pos
 
 // PostStockDocument implements postStockDocument operation.
 //
-// Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi
-// (insufficient_stock).
+// Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
+// phiếu.
 //
 // POST /api/v1/inventory/documents/{id}/post
 func (UnimplementedHandler) PostStockDocument(ctx context.Context, req *StockDocumentVersion, params PostStockDocumentParams) (r PostStockDocumentRes, _ error) {
@@ -3494,7 +3508,8 @@ func (UnimplementedHandler) ReplaceStaffGrants(ctx context.Context, req *Replace
 
 // ReplaceStockDocumentLines implements replaceStockDocumentLines operation.
 //
-// Thay toàn bộ dòng của phiếu nháp khi version còn khớp.
+// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+// của phiếu.
 //
 // PUT /api/v1/inventory/documents/{id}/lines
 func (UnimplementedHandler) ReplaceStockDocumentLines(ctx context.Context, req *ReplaceStockDocumentLinesRequest, params ReplaceStockDocumentLinesParams) (r ReplaceStockDocumentLinesRes, _ error) {

@@ -964,6 +964,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
             size: v.size,
             price: v.price,
             sellable: true,
+            saleStatus: "active",
             thumbnail: v.thumbnail,
             available: v.available,
           })),

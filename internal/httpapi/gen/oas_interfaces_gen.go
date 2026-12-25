@@ -1033,6 +1033,10 @@ type ListCustomerMergeCandidatesRes interface {
 	listCustomerMergeCandidatesRes()
 }
 
+type ListCustomerPurchasesRes interface {
+	listCustomerPurchasesRes()
+}
+
 type ListCustomerTagsRes interface {
 	listCustomerTagsRes()
 }

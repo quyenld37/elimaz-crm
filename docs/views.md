@@ -34,6 +34,7 @@ Viết trước ở Task M1-25 (kế hoạch M1, Q37; A16, A17, B11). Một modu
 | `platform.file_variants_v` (A2-12; chỉ tệp `ready`, chưa xóa, mục đích chế độ `standard`, biến thể `public` — R10; đường dẫn = `FILES_PUBLIC_BASE_URL` + `/` + `key`; ghép với `catalog.product_images_v` theo `file_id`) | `file_id, preset_version, width, format, key` | 44 | M5 |
 | `inventory.warehouses_v` (M3 Task 92 nối địa chỉ lấy hàng, SĐT của shop vào cuối) | `warehouse_id, operated_by_seller_id, code, name, status, pickup_address, pickup_phone` | 28, 92 | M2–M7 (M3: fulfillment đọc địa chỉ lấy hàng, ngoại lệ "chỉ đọc view" — Task 100) |
 | `inventory.stock_available_v` (view số dư duy nhất; B11: không có `stock_balances_v`, `availability_v`) | `variant_id, warehouse_id, seller_id, on_hand, held, in_transit, damaged, available, updated_at` | 28 | M2–M7 |
+| `inventory.variant_costs_v` (SP-2, 0808; Giá vốn bình quân của biến thể, một số cho mọi kho; không có dòng hoặc `avg_cost` NULL: chưa nhập kho lần nào có giá; KHO-2 bắt đầu ghi. Nơi trả số này ra API phải kiểm quyền `catalog.cost.read`) | `variant_id, avg_cost` | SP-2 | `reporting` (lợi nhuận, KHO-2) |
 | `inventory.stock_ledger_v` | `ledger_id, variant_id, warehouse_id, bucket, delta, doc_type, doc_id, step, actor_type, actor_id, created_at` | 28 | M6, M7 |
 | `inventory.reconcile_runs_v` | `run_id, ran_at, ok, checked, mismatch_count` | 36 | M6, M7 |
 | `inventory.opening_status_v` (M7: Task 260 viết trước, Task 262 tạo ở 0704; một dòng mỗi phiên kiểm kho mở sổ; `lines_expected` = số biến thể `active` của sản phẩm `draft`, `active` hoặc `out_of_stock` (từ 0806) chưa xóa, mọi người bán, tính lúc đọc) | `warehouse_id, stocktake_id, status, lines_expected, lines_counted, units_counted, applied_at` | 260, 262 | M7 (`reporting`: báo cáo sẵn sàng, mốc A của đêm mở, Task 269, 270); `fulfillment`: luật H2 của tự gửi hãng, ngoại lệ chỉ đọc view (Task 581) |
@@ -89,6 +90,7 @@ phép lệch nhau. Module chủ của bảng bị trỏ không đổi khóa (c�
 | Khóa ngoại | Vì sao | Task |
 |---|---|---|
 | `inventory.stock_reservations (tenant_id, order_item_id) → ord.order_items (tenant_id, id)` `ON DELETE SET NULL (order_item_id)` | giữ hàng luôn thuộc một dòng đơn có thật (M1); từ M2 sửa đơn bỏ được dòng đã nhả hàng: dòng giữ hàng `released` và sổ tồn còn, chỉ mất liên kết (`order_item_id` cho phép rỗng; `0204` của `ord` `ALTER` bảng của `inventory`) | 30, 62 |
+| `inventory.variant_costs (tenant_id, variant_id) → catalog.variants (tenant_id, id)` | Giá vốn thuộc một biến thể có thật (0808) | SP-2 |
 | `ord.orders (tenant_id, warehouse_id) → inventory.warehouses (tenant_id, id)` | kho giữ hàng của đơn | 62 |
 | `ord.order_items (tenant_id, seller_id, variant_id) → catalog.variants (tenant_id, seller_id, id)`; `ord.orders (tenant_id, seller_id) → catalog.sellers`; `ord.orders (tenant_id, customer_id) → customer.customers` | một đơn một người bán (ADR-29, KH14); đơn trỏ khách có thật | 30 |
 | `fulfillment.shipments (tenant_id, seller_id, order_id) → ord.orders (tenant_id, seller_id, id)`; `fulfillment.callback_tasks`, `fulfillment.shipping_quotes (tenant_id, order_id) → ord.orders (tenant_id, id)` | vận đơn cùng người bán với đơn và tài khoản hãng (KH14 cho vận đơn, ADR-29); việc gọi lại, báo giá thuộc đơn có thật | 31, 92 |
@@ -110,6 +112,7 @@ Tìm dưới RLS mà không Seq Scan (spec 04 mục 7, đo ở Task M0-05): hàm
 | Hàm | Trả về | Task |
 |---|---|---|
 | `catalog.search_variants(p_seller uuid, q text, raw text, lim int)` (≤ 100 dòng; barcode đúng, rồi SKU, mã mẫu theo tiền tố, rồi tên — các từ theo thứ tự; sắp theo hạng rồi SKU. Nhóm khớp quá `lim` dòng chỉ góp `lim` dòng: SKU nhỏ nhất, mã mẫu nhỏ nhất (theo thứ tự byte của index, có thể khác thứ tự collation của kết quả), tên không dấu ngắn nhất — Task 390; `sellable` từ 0806 = nhân viên lên đơn được, như `variants_v.staff_sellable`) | `variant_id, product_id, sku, barcode, product_code, product_name, color, size, price, sellable` | 39, 390 |
+| `catalog.search_variants_v2(p_seller uuid, q text, raw text, lim int, active_only boolean)` (0811; khớp, giới hạn, thứ tự như `search_variants`. `active_only`: bỏ mẫu Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi khớp đúng SKU hay mã vạch; lọc trong từng nhóm khớp trước khi cắt `lim`. `searchVariants` gọi hàm này) | các cột của `search_variants`, thêm `product_status` | KHO-1 |
 | `catalog.search_products(p_seller uuid, q text, raw text, lim int)` (≤ 1.000 mẫu, cùng cách khớp) | `SETOF uuid` (mã mẫu) | 39 |
 
 ## Sự kiện công bố

@@ -88,6 +88,20 @@ func TestListsAPI(t *testing.T) {
 	if len(lst["items"].([]any)) != 0 { //nolint:forcetypeassert // test
 		t.Fatalf("tenant B thấy mẫu của A: %v", lst)
 	}
+
+	// KHO-1: mẫu hết hàng: mặc định vẫn tìm ra kèm saleStatus, activeOnly=true thì bỏ.
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "UPDATE catalog.products SET status = 'out_of_stock' WHERE id = $1", e.product)
+		return err //nolint:wrapcheck // test
+	})
+	hits = mustOKArray(t, "tìm hàng hết", e.do(http.MethodGet, "/api/v1/catalog/variants/search?q=qk01-", listReaderW1, "", ""))
+	if len(hits) != 2 || hits[0].(map[string]any)["saleStatus"] != "out_of_stock" { //nolint:forcetypeassert // test
+		t.Fatalf("saleStatus: %v", hits)
+	}
+	if got := mustOKArray(t, "activeOnly", e.do(http.MethodGet, "/api/v1/catalog/variants/search?q=qk01-&activeOnly=true",
+		listReaderW1, "", "")); len(got) != 0 {
+		t.Fatalf("activeOnly phải bỏ hàng hết: %v", got)
+	}
 }
 
 // listUsers tạo người đọc của test danh sách: listReaderW1 (inventory.read chỉ ở kho w1, thêm catalog.read mọi nơi khi

@@ -43,6 +43,8 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   /api/v1/orders` cũng chỉ cần `order.create`. Phiếu khách trả hàng (`customer_return`, không tạo đơn) chỉ cần
   `order.return`. Màn Đơn khóa lựa chọn "Đổi hàng" khi nhân viên không có `order.create` ở gán nào. Mã:
   `exchangeWarehouseAllowed` (`internal/httpapi/handlers_order_returns.go`).
+- **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.read` (route) và
+  `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
 - `GET /api/v1/me` không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315).
 - **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
   `affiliate_manager` Quản lý CTV. Vai trò
@@ -79,9 +81,10 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `platform.health.read` | toàn shop | M0 | owner | Xem tình trạng hệ thống |
 | `identity.users.manage` | toàn shop | M0 | owner | Quản lý nhân viên: tạo, gán vai trò, khóa, mở |
 | `conversation.read` | theo đích: page | M0 | owner, manager, sale | Đọc hội thoại của Page được giao (Bán hàng nhận từ M4) |
-| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem sản phẩm, biến thể, giá |
+| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem sản phẩm, biến thể, giá bán (giá nhập, giá vốn cần `catalog.cost.read`) |
 | `catalog.manage` | none | M1 | owner, manager | Tạo, sửa, ngừng bán sản phẩm; danh mục, thuộc tính, nhãn |
-| `catalog.import` | none | M1 | owner, manager | Nhập sản phẩm bằng tệp Excel |
+| `catalog.import` | none | M1 | owner, manager | Nhập sản phẩm bằng tệp Excel; tải tệp lên và áp bản nhập cần thêm `catalog.cost.read` vì tệp ghi, xóa được giá nhập |
+| `catalog.cost.read` | none | Sản phẩm SP-2 | owner, manager, warehouse | Xem giá nhập, giá vốn của sản phẩm; gõ, sửa, bỏ giá nhập (cùng `catalog.manage`). Thiếu quyền: API sản phẩm không trả `costPrice`, `avgCost`; gửi `costPrice` → 403, không ghi gì |
 | `order.create` | none | M1 | owner, manager, sale | Tạo đơn |
 | `order.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem đơn (Kho nhận từ M2) |
 | `files.upload` | none | M1 | owner, manager, sale, accountant | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ M3: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
@@ -90,9 +93,9 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `identity.roles.manage` | toàn shop | M1 | owner | Tạo, sửa, lưu trữ vai trò tự định nghĩa (Task M1-56) |
 | `inventory.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Xem tồn, sổ kho của kho được giao |
 | `inventory.documents.create` | theo đích: warehouse | M1 | owner, manager, warehouse | Soạn nháp phiếu nhập, xuất, hàng lỗi |
-| `inventory.documents.post` | theo đích: warehouse | M1 | owner, manager | Ghi sổ phiếu kho |
+| `inventory.documents.post` | theo đích: warehouse | M1 | owner, manager, warehouse | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
 | `inventory.stocktake` | theo đích: warehouse | M1 | owner, manager, warehouse | Đếm kiểm kho |
-| `inventory.stocktake.apply` | theo đích: warehouse | M1 | owner, manager | Áp chênh lệch kiểm kho vào sổ |
+| `inventory.stocktake.apply` | theo đích: warehouse | M1 | owner, manager | Áp chênh lệch kiểm kho vào sổ; soạn, ghi dòng, ghi sổ phiếu điều chỉnh (cùng quyền của phiếu kho) |
 | `fulfillment.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Xem vận đơn của kho được giao |
 | `fulfillment.ship` | theo đích: warehouse | M1 | owner, manager, sale, warehouse | Tạo, gửi vận đơn từ kho được giao |
 | `customer.read` | none | M2 | owner, manager, sale, warehouse, accountant | Xem, tìm khách, hồ sơ, dòng thời gian |
