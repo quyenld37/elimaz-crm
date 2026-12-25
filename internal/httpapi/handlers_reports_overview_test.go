@@ -11,7 +11,7 @@ import (
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
-// GET /api/v1/reports/sales/overview: 200 đúng hình dạng hợp đồng, theo phạm vi Page, lọc nhiều kho; ngày sai, thiếu,
+// GET /api/v1/reports/sales/overview: 200 đúng hình dạng hợp đồng, theo phạm vi Page, lọc nhiều kho, lợi nhuận theo quyền; ngày sai, thiếu,
 // from sau to → 400 bad_date; 367 ngày → 400 range_too_long; mã kho sai → 400 bad_params; thiếu quyền → 403.
 func TestReportsAPI_Overview(t *testing.T) {
 	t.Parallel()
@@ -66,6 +66,26 @@ func TestReportsAPI_Overview(t *testing.T) {
 		if got := total(c.query, c.email); got != c.want {
 			t.Errorf("%s: total %s, mong %s", c.name, got, c.want)
 		}
+	}
+
+	// Lợi nhuận: chỉ người có catalog.cost.read nhận khóa profit, missingCost; chưa dòng nào có giá vốn thì profit null.
+	staff.Grant(t, tenant, staff.User(t, tenant, "gia@elimaz.test", "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
+	if got, want := total(day, "gia@elimaz.test"), "map[now:map[items:2 missingCost:1 orders:1 profit:<nil> revenue:250000]"+
+		" previous:map[items:1 missingCost:1 orders:1 profit:<nil> revenue:100000]]"; got != want {
+		t.Errorf("chưa có giá vốn: total %s, mong %s", got, want)
+	}
+	seed.SetCost(v, 130_000)
+	withCost := get(day, "gia@elimaz.test")
+	const zeroCost = "map[items:0 missingCost:0 orders:0 profit:0 revenue:0]"
+	const nowCost, prevCost = "map[items:2 missingCost:0 orders:1 profit:-10000 revenue:250000]", "map[items:1 missingCost:0 orders:1 profit:-30000 revenue:100000]"
+	if got, want := fmt.Sprint(withCost["total"], withCost["channels"]), "map[now:"+nowCost+" previous:"+prevCost+"]"+
+		" [map[channel:facebook now:"+nowCost+" previous:"+zeroCost+"]"+
+		" map[channel:web now:"+zeroCost+" previous:"+zeroCost+"]"+
+		" map[channel:manual now:"+zeroCost+" previous:"+prevCost+"]]"; got != want {
+		t.Errorf("có giá vốn: %s\nmong %s", got, want)
+	}
+	if got := fmt.Sprint(get(day, "bc@elimaz.test")); got != fmt.Sprint(body) {
+		t.Errorf("thiếu catalog.cost.read: %s\nmong như trước khi có giá vốn %s", got, fmt.Sprint(body))
 	}
 
 	for _, c := range []struct {
