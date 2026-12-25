@@ -152,6 +152,7 @@ export function OrderForm({
   onDirty,
   onSaved,
   onReload,
+  onOpenOrder,
 }: {
   /** Đơn đang sửa; không có: đơn mới. */
   order?: Order;
@@ -164,6 +165,8 @@ export function OrderForm({
   onSaved: (o: Order, print: boolean) => void;
   /** Bản mới của đơn khi người khác vừa sửa. */
   onReload?: () => void;
+  /** Có: toast lưu xong kèm nút Mở đơn (dùng khi lưu xong là rời màn Đơn). */
+  onOpenOrder?: ((o: Order) => void) | undefined;
 }) {
   const qc = useQueryClient();
   const { can, userId } = usePerms();
@@ -436,9 +439,23 @@ export function OrderForm({
     onDirty(false);
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
     void qc.invalidateQueries({ queryKey: queryKey("catalog.changed") });
-    if (problems.length === 0) toast.success(`Đã lưu đơn ${saved.code}`);
+    const done = saved;
+    const open =
+      onOpenOrder === undefined
+        ? {}
+        : {
+            action: {
+              label: "Mở đơn",
+              onClick: () => {
+                onOpenOrder(done);
+              },
+            },
+          };
+    if (problems.length === 0)
+      toast.success(`Đã lưu đơn ${saved.code}`, { ...open, ...(onOpenOrder ? { duration: 10_000 } : {}) });
     else {
       toast.warning(`Đã lưu đơn ${saved.code}`, {
+        ...open,
         description: problems.join("\n"),
         duration: 15_000,
         className: "whitespace-pre-line",
@@ -1397,12 +1414,14 @@ export function NewOrder({
   draft,
   onClose,
   onSaved,
+  onOpenOrder,
 }: {
   customerId: string | undefined;
   /** Đơn copy từ một đơn có sẵn. */
   draft?: FormDraft | undefined;
   onClose: () => void;
   onSaved: (o: Order, print: boolean) => void;
+  onOpenOrder?: (o: Order) => void;
 }) {
   const leave = useLeaveGuard("Đơn");
   const close = () => {
@@ -1423,7 +1442,13 @@ export function NewOrder({
           <X />
         </Button>
       </div>
-      <OrderForm customerId={customerId} draft={draft} onDirty={leave.setDirty} onSaved={onSaved} />
+      <OrderForm
+        customerId={customerId}
+        draft={draft}
+        onDirty={leave.setDirty}
+        onSaved={onSaved}
+        onOpenOrder={onOpenOrder}
+      />
       {leave.ask}
     </FullDialog>
   );

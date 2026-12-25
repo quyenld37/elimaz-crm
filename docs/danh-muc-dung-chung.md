@@ -1572,6 +1572,7 @@ export { NavCount } from "../shell/NavCount"; // Số đếm cạnh mục menu: 
 export type { NavCountProps } from "../shell/NavCount";
 export { CustomerBar, oftenReturns } from "./CustomerBar"; // Tỷ lệ nhận, hoàn của một khách và luật "hay hoàn hàng" (danh sách khách, form đơn, gửi hãng, đóng gói).
 export { AreaField } from "./AreaField"; // Ô chọn tỉnh, phường xã theo danh mục hai cấp, gõ để lọc (form đơn, form khách).
+export { fromNewOrderLink, newOrderLink } from "./newOrder"; // Link mở form Thêm đơn cho một khách từ màn khác; đóng form thì lùi về màn đó.
 ```
 
 ## `console/src/shared/khung` (màn hình, TypeScript)

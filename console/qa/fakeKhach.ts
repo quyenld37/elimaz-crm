@@ -7,6 +7,7 @@ import type {
   CustomerAddress,
   CustomerIdentity,
   CustomerPurchase,
+  Order,
   TimelineItem,
 } from "../src/api/index.ts";
 import type { CustomerRow } from "../src/screens/khach/pendingApi.ts";
@@ -232,7 +233,8 @@ function detailOf(i: number, one: CustomerRow): Customer {
 function syncRow(i: number, d: Customer) {
   const old = CUSTOMERS[i];
   if (old === undefined) return;
-  const main = d.addresses.find((a) => a.isDefault);
+  // Không có địa chỉ mặc định thì lấy địa chỉ thêm gần nhất, như pickAddress của máy chủ.
+  const main = d.addresses.find((a) => a.isDefault) ?? d.addresses.at(-1);
   const next: CustomerRow = {
     ...old,
     fullName: d.fullName,
@@ -422,10 +424,85 @@ function orderOf(orderId: string) {
   };
 }
 
-const linesOf = (i: number, c: CustomerRow) =>
-  c.stats.lastPurchaseAt === undefined
-    ? []
-    : purchasesOf(i, c.stats.deliveredCount, c.stats.cycleDays ?? 30, Date.parse(c.stats.lastPurchaseAt));
+/** Lịch sử mua đã dựng của từng khách: dựng một lần từ số ban đầu, rồi đơn giao thành công thêm vào đầu. */
+const LINES = new Map<number, CustomerPurchase[]>();
+function linesOf(i: number, c: CustomerRow): CustomerPurchase[] {
+  let list = LINES.get(i);
+  if (list === undefined) {
+    const last = c.stats.lastPurchaseAt;
+    list = last === undefined ? [] : purchasesOf(i, c.stats.deliveredCount, c.stats.cycleDays ?? 30, Date.parse(last));
+    LINES.set(i, list);
+  }
+  return list;
+}
+
+// ---- Nối với đơn giả (fakeDon.ts)
+/** Trước khi fakeDon tạo đơn: cho nó biết khách của màn này, để đơn mang đúng tên, mã, số đơn. */
+function shareWithOrders(customerId: unknown) {
+  const i = CUSTOMERS.findIndex((c) => c.id === customerId);
+  const c = CUSTOMERS[i];
+  if (c === undefined) return;
+  const person = {
+    id: c.id,
+    code: c.code,
+    name: c.fullName,
+    phone: c.phones[0] ?? "",
+    address: { ...c.defaultAddress?.address },
+    delivered: c.stats.deliveredCount,
+    returned: c.stats.returnedCount,
+  };
+  const known = PEOPLE_ROWS.find((p) => p.id === c.id);
+  if (known === undefined) PEOPLE_ROWS.push(person);
+  else Object.assign(known, person);
+}
+
+/** Đơn vừa Giao thành công: thêm vào lịch sử mua và các số tổng của khách. */
+function recordDelivery(o: Order) {
+  const i = CUSTOMERS.findIndex((c) => c.id === o.customerId);
+  const c = CUSTOMERS[i];
+  if (c === undefined) return;
+  const lines = linesOf(i, c);
+  if (lines.some((x) => x.orderId === o.id)) return;
+  const at = new Date().toISOString();
+  const bought = o.items.map((x): CustomerPurchase => {
+    // Tên món của đơn giả: "Tên - Màu - Size".
+    const [productName = x.name, color = "", size = ""] = x.name.split(" - ");
+    return {
+      type: "sale",
+      at,
+      code: o.code,
+      orderId: o.id,
+      orderCode: o.code,
+      variantId: x.variantId,
+      sku: x.sku,
+      productName,
+      color,
+      size,
+      quantity: x.qty,
+      unitPrice: x.unitPrice,
+      discount: x.unitPrice * x.qty - x.netAmount,
+      total: x.netAmount,
+    };
+  });
+  lines.unshift(...bought);
+  const s = c.stats;
+  const delivered = s.deliveredCount + 1;
+  const first = s.firstPurchaseAt ?? at;
+  const stats: CustomerRow["stats"] = {
+    ...s,
+    orderCount: s.orderCount + 1,
+    deliveredCount: delivered,
+    totalSpent: s.totalSpent + bought.reduce((n, x) => n + x.total, 0),
+    returnRateBp: Math.round((s.returnedCount * 10_000) / (delivered + s.returnedCount)),
+    firstPurchaseAt: first,
+    lastPurchaseAt: at,
+    idleDays: 0,
+    ...(delivered < 2 ? {} : { cycleDays: Math.round((Date.parse(at) - Date.parse(first)) / DAY / (delivered - 1)) }),
+  };
+  CUSTOMERS[i] = { ...c, stats };
+  const detail = DETAILS.get(i);
+  if (detail !== undefined) detail.stats = stats;
+}
 
 const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/gu, "d").toLowerCase();
 const squash = (t: string) => fold(t).replace(/\s/gu, "");
@@ -465,6 +542,15 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
     if (order[2] !== undefined) return ok({ items: [] });
     const found = orderOf(order[1] ?? "");
     return found === undefined ? undefined : ok(found);
+  }
+  if (method === "POST" && path === "/orders") {
+    shareWithOrders(body.customerId);
+    return undefined; // fakeDon tạo đơn
+  }
+  if (method === "POST" && path === "/gia/hang") {
+    const moved = donGia(method, url, body);
+    if (moved?.status === 200 && body.to === "delivered") recordDelivery(moved.body as Order);
+    return moved;
   }
   if (method === "POST" && path === "/customers") return createCustomer(body);
   const write = /^\/customers\/([^/]+)(?:\/(addresses|identities)(?:\/([^/]+))?)?$/u.exec(path);

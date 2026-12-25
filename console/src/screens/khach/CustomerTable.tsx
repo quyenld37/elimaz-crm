@@ -13,6 +13,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { oftenReturns } from "../../shared/CustomerBar";
+import { newOrderLink } from "../../shared/newOrder";
 import {
   type Columns,
   LockedItem,
@@ -71,7 +72,7 @@ function PhoneMenu({ c, phone, can }: RowProps & { c: CustomerRow; phone: string
         )}
         {can("order.create") && (
           <DropdownMenuItem asChild className="py-1.5">
-            <Link to={`/don?moi=${c.id}`}>
+            <Link {...newOrderLink(c.id)}>
               <Plus /> Tạo đơn cho khách
             </Link>
           </DropdownMenuItem>

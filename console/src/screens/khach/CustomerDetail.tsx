@@ -18,6 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { oftenReturns } from "../../shared/CustomerBar";
+import { newOrderLink } from "../../shared/newOrder";
 import {
   EmptyBlock,
   ErrorBlock,
@@ -133,7 +134,7 @@ function View({
   const shown = seeOrders ? tab : "tin";
   const create = can("order.create") && !deleted && (
     <Button asChild size="lg" className="h-10 max-md:h-11 max-md:flex-1">
-      <Link to={`/don?moi=${c.id}`}>
+      <Link {...newOrderLink(c.id)}>
         <Plus /> Tạo đơn
       </Link>
     </Button>

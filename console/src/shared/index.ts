@@ -51,3 +51,5 @@ export type { NavCountProps } from "../shell/NavCount";
 export { CustomerBar, oftenReturns } from "./CustomerBar";
 /** Ô chọn tỉnh, phường xã theo danh mục hai cấp, gõ để lọc (form đơn, form khách). */
 export { AreaField } from "./AreaField";
+/** Link mở form Thêm đơn cho một khách từ màn khác; đóng form thì lùi về màn đó. */
+export { fromNewOrderLink, newOrderLink } from "./newOrder";

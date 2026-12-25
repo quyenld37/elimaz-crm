@@ -2,7 +2,7 @@
 // cuộn. Bộ lọc và đơn đang mở nằm trong đường link; ô tìm thì không, vì có thể là SĐT khách và đường link vào log.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ChevronDown, Lock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   countOrders,
@@ -66,6 +66,7 @@ import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
 import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
+import { fromNewOrderLink } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import type { OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
@@ -180,6 +181,10 @@ function useLiveReload() {
 export function OrderList() {
   const f = useFilters();
   const { can } = usePerms();
+  // Form Thêm đơn mở từ màn Khách: đóng hay lưu xong thì lùi về đó. In thì in xong mới về.
+  const navigate = useNavigate();
+  const goBack = fromNewOrderLink(useLocation().state);
+  const [backAfterPrint, setBackAfterPrint] = useState(false);
   const sources = useSources();
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
@@ -458,10 +463,23 @@ export function OrderList() {
           draft={copying ?? undefined}
           onClose={() => {
             setCopying(null);
-            f.set({ moi: "" });
+            if (goBack) void navigate(-1);
+            else f.set({ moi: "" });
           }}
+          {...(goBack
+            ? {
+                onOpenOrder: (o) => {
+                  void navigate(`/don?don=${o.id}${o.label === "confirmed" ? "&tab=gui" : ""}`);
+                },
+              }
+            : {})}
           onSaved={(o, print) => {
             setCopying(null);
+            if (goBack && !print) {
+              void navigate(-1);
+              return;
+            }
+            setBackAfterPrint(goBack);
             // Đơn mới phải thấy được ngay ở đầu danh sách, dù đang lọc gì.
             search.clear();
             f.set({
@@ -482,6 +500,8 @@ export function OrderList() {
           ids={printing}
           onClose={() => {
             setPrinting(null);
+            if (backAfterPrint) void navigate(-1);
+            setBackAfterPrint(false);
           }}
         />
       )}

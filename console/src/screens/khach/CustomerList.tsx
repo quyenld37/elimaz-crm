@@ -2,7 +2,7 @@
 // ô ID thì không, vì ô tìm có thể là SĐT khách và đường link vào log, lịch sử trình duyệt.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "react-router";
+import { NavigationType, useNavigationType, useSearchParams } from "react-router";
 import { ChevronDown, Lock, Plus, Search, UserPlus, UserSearch } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -63,6 +63,10 @@ const BULK = [
   "Nhận cuộc gọi",
 ];
 
+// Chữ đang tìm lúc rời màn (sang Tạo đơn chẳng hạn): quay lại bằng đóng form hay Back thì còn. Chỉ nằm trong bộ nhớ,
+// không vào đường link hay lịch sử trình duyệt.
+let kept = { text: "", code: "" };
+
 export function CustomerList() {
   const [sp, setSp] = useSearchParams();
   const { tab, ranges } = readUrl(sp);
@@ -70,8 +74,12 @@ export function CustomerList() {
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const columns = useColumns(CUSTOMER_COLUMNS_KEY, CUSTOMER_COLUMNS, narrow ? NARROW_HIDDEN : []);
-  const [text, setText] = useState("");
-  const [code, setCode] = useState("");
+  const back = useNavigationType() === NavigationType.Pop;
+  const [text, setText] = useState(back ? kept.text : "");
+  const [code, setCode] = useState(back ? kept.code : "");
+  useEffect(() => {
+    kept = { text, code };
+  }, [text, code]);
   const q = useDebounced(text.trim());
   const idText = useDebounced(code.trim());
   const [size, setSize] = useState<string>("50");
