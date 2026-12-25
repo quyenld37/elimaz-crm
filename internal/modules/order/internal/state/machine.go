@@ -33,7 +33,7 @@ var (
 	ErrInvalidTransition = errors.New("state: không chuyển được trạng thái đơn")
 	// ErrNeedsApproval: đơn đang chờ duyệt giảm giá, chưa xác nhận được.
 	ErrNeedsApproval = errors.New("state: đơn chờ duyệt giảm giá")
-	// ErrAddressIncomplete: đơn nháp chưa đủ địa chỉ giao, chưa chốt được.
+	// ErrAddressIncomplete: đơn chưa đủ địa chỉ giao, chưa xác nhận được.
 	ErrAddressIncomplete = errors.New("state: địa chỉ giao chưa đủ")
 )
 
@@ -54,7 +54,8 @@ type Conditions struct {
 //     ErrNeedsApproval, lý do khác → ErrInvalidTransition);
 //   - draft → cancelled, new → cancelled, new → new, draft → draft, cancel_requested → cancelled, cancel_requested → confirmed,
 //     confirmed → delivered, confirmed → returned: không điều kiện;
-//   - new → confirmed: lý do chờ khác discount_approval (không thì ErrNeedsApproval);
+//   - new → confirmed: cần AddressComplete (không thì ErrAddressIncomplete), lý do chờ khác discount_approval (không thì
+//     ErrNeedsApproval);
 //   - confirmed → cancelled chỉ khi chưa có vận đơn hiện hành, confirmed → cancel_requested chỉ khi có;
 //   - delivered → confirmed chỉ khi CarrierCorrection (M3-06: hãng sửa "đã giao" thành "hoàn");
 //   - draft → new chỉ khi WebChannel (M5 Task 202, QĐ7: đơn nháp flash sale khách hoàn tất vào luồng đơn web thường).
@@ -73,7 +74,10 @@ func Check(from, to Status, c Conditions) error {
 		}
 		return nil
 	case [2]Status{New, Confirmed}:
-		if c.PendingReason == PendingDiscountApproval {
+		switch {
+		case !c.AddressComplete:
+			return ErrAddressIncomplete
+		case c.PendingReason == PendingDiscountApproval:
 			return ErrNeedsApproval
 		}
 		return nil

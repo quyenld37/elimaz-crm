@@ -43,6 +43,8 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   /api/v1/orders` cũng chỉ cần `order.create`. Phiếu khách trả hàng (`customer_return`, không tạo đơn) chỉ cần
   `order.return`. Màn Đơn khóa lựa chọn "Đổi hàng" khi nhân viên không có `order.create` ở gán nào. Mã:
   `exchangeWarehouseAllowed` (`internal/httpapi/handlers_order_returns.go`).
+- **Địa chỉ gợi ý của đơn** (Đơn hàng PR 8): `GET /api/v1/orders/{id}` cần `order.read`; trường `suggestedAddress` lấy từ
+  hồ sơ khách nên chỉ trả khi có thêm `customer.read` và `order.update`.
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.read` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
 - Không cần quyền nào, chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315): `GET /api/v1/me`;
