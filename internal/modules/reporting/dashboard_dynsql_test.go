@@ -580,3 +580,42 @@ func TestDashboard_Profit(t *testing.T) {
 		t.Errorf("sau khi đổi giá vốn: Profit = %+v, mong GrossProfit 730.000", r.Profit)
 	}
 }
+
+// Lợi nhuận tính bằng Giá vốn bình quân, không bằng Giá nhập (KHO-2): mã có Giá nhập mà chưa có Giá vốn, hay Giá vốn NULL,
+// vào số dòng thiếu; Giá vốn 0 đồng là có giá vốn; người thiếu catalog.cost.read không có Profit ở cả hai kỳ.
+func TestDashboardProfit_UsesAverageCost(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	own := e.seed.Own()
+	avg, typed := e.seed.Variant(own, "Áo có giá vốn", "AO-GV"), e.seed.Variant(own, "Áo chỉ có giá nhập", "AO-GN")
+	empty, free := e.seed.Variant(own, "Áo giá vốn trống", "AO-TR"), e.seed.Variant(own, "Áo tặng", "AO-TG")
+	e.seed.SetCost(avg, 150_000)
+	e.seed.SetCost(empty, 1)
+	e.seed.SetCost(free, 0)
+	e.st.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), "UPDATE inventory.variant_costs SET avg_cost = NULL WHERE variant_id = $1", empty); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err := tx.Exec(t.Context(), "UPDATE catalog.variants SET cost_price = 100000")
+		return err //nolint:wrapcheck // test
+	})
+	at := time.Date(2026, 11, 17, 3, 0, 0, 0, time.UTC)
+	e.seed.Order(reportseed.OrderSpec{
+		Channel: "manual", Items: []reportseed.Item{
+			{Variant: avg, Qty: 2, Price: 300_000},
+			{Variant: typed, Qty: 1, Price: 300_000},
+			{Variant: empty, Qty: 1, Price: 300_000},
+			{Variant: free, Qty: 1, Price: 50_000},
+		},
+		History: []reportseed.Step{{To: "new", At: at}, {To: "confirmed", At: at.Add(time.Minute)}},
+	})
+	r := mustDashboard(t, e, e.all, "2026-11-17", "2026-11-17")
+	if r.Profit == nil || *r.Profit != (Profit{GrossProfit: 350_000, LinesWithCost: 2, LinesMissingCost: 2}) {
+		t.Errorf("Profit = %+v, mong {350.000 2 2}", r.Profit)
+	}
+	blind := e.all
+	blind.CostRead = false
+	if r = mustDashboard(t, e, blind, "2026-11-17", "2026-11-17"); r.Profit != nil || r.Previous == nil || r.Previous.Profit != nil {
+		t.Errorf("thiếu catalog.cost.read: Profit = %+v, kỳ trước %+v", r.Profit, r.Previous)
+	}
+}
