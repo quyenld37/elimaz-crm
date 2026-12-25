@@ -30,6 +30,8 @@ function api(perms = ["order.read", "order.create", "order.copy", "customer.read
     vi.fn(async (req: Request) => {
       const { pathname } = new URL(req.url);
       seen.push(pathname);
+      // Phí ship gợi ý: form hỏi trước khi cho lưu, không phải lệnh tạo đơn đang kiểm.
+      if (pathname === "/api/v1/orders/shipping-fee") return reply({ fee: 30_000 });
       if (req.method === "POST") {
         posts.push(await bodyOf(req));
         return reply({ id: "o2", code: "DH2", version: 1, items: [] }, 201);
@@ -50,7 +52,11 @@ function api(perms = ["order.read", "order.create", "order.copy", "customer.read
 
 const open = (element: React.ReactNode) => renderScreens([], "/x", [{ path: "/x", element }]);
 const phoneBox = () => screen.getByLabelText("Số điện thoại");
-const save = () => {
+const save = async () => {
+  // Đang tính phí ship thì form chưa cho lưu.
+  await waitFor(() => {
+    expect(screen.queryByText("Đang tính phí ship…")).toBeNull();
+  });
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
 };
 
@@ -65,7 +71,7 @@ it("tạo đơn từ một dòng đơn có người nhận khác khách: gửi p
   fireEvent.focus(product);
   fireEvent.change(product, { target: { value: "ao" } });
   fireEvent.click(await screen.findByRole("option", {}, { timeout: 3000 }));
-  save();
+  await save();
   await waitFor(() => {
     expect(posts).toHaveLength(1);
   });
@@ -87,7 +93,7 @@ it("đổi khách sau khi copy: xóa số che, không gửi copiedFromOrderId ha
   fireEvent.click(screen.getByRole("button", { name: "Đổi khách" }));
   expect(phoneBox()).toHaveProperty("value", "");
   fireEvent.change(phoneBox(), { target: { value: "0900000009" } });
-  save();
+  await save();
   await waitFor(() => {
     expect(posts).toHaveLength(1);
   });

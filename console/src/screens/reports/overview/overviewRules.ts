@@ -1,7 +1,7 @@
 // Luật tính của Tổng quan (plan docs/plan/tong-quan.md việc 1, 2). Không phụ thuộc React để test được.
 import { addDays, daysBetween } from "../period";
 import type { InventoryStockTotals } from "../../../api";
-import type { ChannelRow, SalesOverview } from "./pendingApi";
+import type { SalesOverview, SalesOverviewChannelRow } from "../../../api";
 
 export type BlockKey = "channels" | "chart" | "orders" | "latest" | "top" | "stock";
 
@@ -57,7 +57,7 @@ export function oneDecimal(n: number): string {
   return ONE_DECIMAL.format(n);
 }
 
-export type Channel = ChannelRow["channel"];
+export type Channel = SalesOverviewChannelRow["channel"];
 
 /** Tên kênh trên màn và thứ tự bày, chung cho bảng và biểu đồ. */
 export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {

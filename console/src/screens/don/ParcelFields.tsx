@@ -188,6 +188,7 @@ export function ShipFeeField({
   onChange,
   onDone,
   onFollow,
+  hint,
 }: {
   id: string;
   /** Nhãn và ô cùng một dòng, để đứng trong bảng tính tiền. */
@@ -203,6 +204,8 @@ export function ShipFeeField({
   onChange: (v: string) => void;
   onDone?: () => void;
   onFollow: (on: boolean) => void;
+  /** Phí đang lấy theo đâu, hay vì sao chưa tính được. */
+  hint?: string | null;
 }) {
   return (
     <Field className="gap-1.5" data-invalid={error !== null}>
@@ -223,6 +226,11 @@ export function ShipFeeField({
         />
       </div>
       {error !== null && <FieldError>{error}</FieldError>}
+      {hint != null && (
+        <p role="status" className="text-xs break-words text-foreground-mid">
+          {hint}
+        </p>
+      )}
       {!noFollow && (
         <>
           <Label className="w-fit py-1 font-normal max-md:min-h-11">

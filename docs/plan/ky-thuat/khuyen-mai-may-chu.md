@@ -94,7 +94,8 @@ func CountPrograms(ctx context.Context, tx pgx.Tx, now time.Time) (ProgramCounts
 - Một hàm sinh điều kiện dùng chung cho danh sách và số đếm. `nearly_used_up` là nhãn, tính trên tổng lượt của đợt.
 - Đợt của website hiện trong danh sách như trên Nhanh, `purpose` để màn ẩn Sửa, Xóa.
 - API: `listPromotionPrograms` (`GET /api/v1/promotion/programs`), `countPromotionPrograms` (`…/counts`). `listCoupons` thêm lọc `codeState` và trường `codeState`: `new`, `used` (hết lượt), `cancelled` (mã tắt), `given`. Ưu tiên khi trùng: tắt → hết lượt → đã tặng → mới.
-- `getCouponBatch` thêm `revenue`, `remainingUses`, `status`, `version`, `maxUses`. Doanh số chỉ tính đơn đã giao, dùng hàm đang có của `promo_revenue_dynsql.go`.
+- Khi làm: màn đọc chi tiết mã lẻ và đợt bằng một đường chung `getPromotionProgram` (`GET /api/v1/promotion/programs/{kind}/{programId}`), nên `revenue`, `remainingUses`, `maxUses` nằm ở đó, không thêm vào `getCouponBatch`. Migration `0821` thêm index mã lẻ.
+- Doanh số chỉ tính đơn đã giao, dùng hàm đang có `queries.DeliveredGoods`.
 
-- [ ] **Bước 1: test thất bại.** `TestPrograms_States` (bảng ca bốn tab, gồm hết hạn hôm nay lúc 23:59 giờ Việt Nam, tắt và hết hạn, đợt hết lượt một phần). `TestPrograms_CountMatchesList`. `TestPrograms_Paging` (45 dòng lẫn hai loại, 5 dòng cùng giây, trang 20: không sót, không lặp). `TestPrograms_WebBatchShown`. `TestCodeState`. `TestBatchRevenue_CancelledOrder` (đơn hủy không tính).
-- [ ] **Bước 2:** như KM-1. Kèm `EXPLAIN` với 200 đợt, 100.000 mã.
+- [x] **Bước 1: test thất bại.** `TestPrograms_States` (bảng ca bốn tab, gồm hết hạn hôm nay lúc 23:59 giờ Việt Nam, tắt và hết hạn, đợt hết lượt một phần). `TestPrograms_CountMatchesList`. `TestPrograms_Paging` (45 dòng lẫn hai loại, 5 dòng cùng giây, trang 20: không sót, không lặp). `TestPrograms_WebBatchShown`. `TestCodeState`. `TestBatchRevenue_CancelledOrder` (đơn hủy không tính).
+- [x] **Bước 2:** như KM-1. Kèm `EXPLAIN` với 200 đợt, 100.000 mã.

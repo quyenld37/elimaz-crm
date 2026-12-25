@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import type { Grant } from "../api";
 import { DeadEnd, EmptyBlock, NoAccess } from "../shared/khung";
-import { DangLamLai } from "../shell/DangLamLai";
-import { homePath, SETTINGS_PATH } from "./menu";
+import { BackToSettings, SettingsIndex } from "../shell/SettingsIndex";
+import { homePath, menuItemFor, SETTINGS_PATH } from "./menu";
 import { canSee, type Screen } from "./nav";
 import { ACCOUNT_PATH } from "./session";
 
@@ -31,10 +31,24 @@ export function AppRoutes({ screens, grants, account }: AppRoutesProps) {
   return (
     <Routes>
       <Route index element={<Home to={homePath(screens, grants)} />} />
-      {/* Trang Tất cả cài đặt làm lại ở Task 735 (kế hoạch bước 4 mục 4). */}
-      <Route path={SETTINGS_PATH} element={<DangLamLai />} />
+      <Route path={SETTINGS_PATH} element={<SettingsIndex screens={screens} grants={grants} />} />
       {screens.map((s) => (
-        <Route key={s.path} path={s.path} element={canSee(grants, s) ? s.element : <NoAccess />} />
+        <Route
+          key={s.path}
+          path={s.path}
+          element={
+            !canSee(grants, s) ? (
+              <NoAccess />
+            ) : menuItemFor(s) === "settings" ? (
+              <>
+                <BackToSettings />
+                {s.element}
+              </>
+            ) : (
+              s.element
+            )
+          }
+        />
       ))}
       {account !== undefined && <Route path={ACCOUNT_PATH} element={account} />}
       <Route path="*" element={<DeadEnd title={TEXT_NOT_FOUND} link="Về trang đầu" />} />

@@ -16,10 +16,14 @@ import {
   type CustomerListItem,
   type CustomerStats,
   type Order,
+  pickShippingFee,
+  type PickShippingFeeRequest,
+  type ShippingFeePick,
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
+import { DEFAULT_FEE, nextFee } from "../../shared/shippingFee";
 import { useNow } from "../../app/useNow";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -78,6 +82,7 @@ import { AreaField } from "../../shared/AreaField";
 import { customerPhone, seedFor, seedOfCustomer } from "../../shared/newOrder";
 import { isMasked } from "../../shared/phone";
 import { CustomerBar } from "../../shared/CustomerBar";
+import { SourceForm } from "../../shared/SourceForm";
 import {
   NO_DISCOUNT,
   addressErrors,
@@ -229,13 +234,21 @@ export function OrderForm({
   );
   const [couponText, setCouponText] = useState(order?.couponCode ?? "");
   const [coupon, setCoupon] = useState(order?.couponCode ?? "");
-  const [typedFee, setTypedFee] = useState(moneyInput(order?.shippingFee ?? 30_000));
+  const [typedFee, setTypedFee] = useState(moneyInput(order?.shippingFee ?? DEFAULT_FEE));
+  // Nhân viên đã gõ phí thì phí gợi ý không bao giờ đè lên nữa.
+  const [feeTouched, setFeeTouched] = useState(false);
+  const [appliedPick, setAppliedPick] = useState<ShippingFeePick>();
   // Phí SPX của bảng giá và ô "Lấy theo phí HVC": tích thì phí báo khách đi theo phí hãng.
   const [carrierFee, setCarrierFee] = useState<number | null>(null);
   const [follow, setFollow] = useState(false);
   const waitFee = follow && carrierFee === null;
   const shipFee = follow && carrierFee !== null ? moneyInput(carrierFee) : typedFee;
   const [sourceId, setSourceId] = useState(draft?.trafficSourceId ?? order?.trafficSourceId ?? "");
+  // Đơn mới không lên được với nguồn đã ẩn (đơn copy, hay nguồn vừa bị ẩn lúc đang gõ): coi như chưa chọn. Đơn đang
+  // sửa thì giữ nguồn của nó.
+  const retired = order === undefined && sources.items.some((s) => s.id === sourceId && !s.active);
+  const chosenSource = retired ? "" : sourceId;
+  const [addingSource, setAddingSource] = useState(false);
   const [careBy, setCareBy] = useState(draft?.careBy ?? order?.careBy?.id ?? "");
   const [printNote, setPrintNote] = useState(draft?.carrierNote ?? order?.carrierNote ?? "");
   const [staffNote, setStaffNote] = useState(draft?.staffNote ?? "");
@@ -330,6 +343,43 @@ export function OrderForm({
           ? couponReasonText(couponCheck.data.reason)
           : null;
   const money = formMoney(known, orderDiscount, couponDiscount, shipFee);
+  // Phí ship gợi ý theo bảng phí: chỉ đơn mới (sửa đơn cũ không tự đổi phí), tính lại khi đổi món, số lượng, tỉnh, xã.
+  const question: PickShippingFeeRequest | null =
+    order !== undefined || feeTouched || known.length === 0 || money.lineErrors.size > 0
+      ? null
+      : {
+          lines: known.map((l) => ({ variantId: l.variantId, qty: qtyOf(l) })),
+          subtotal: known.reduce((n, l) => n + qtyOf(l) * l.price - (money.lineDiscount.get(l.key) ?? 0), 0),
+          provinceCode: address.provinceCode,
+          wardCode: address.wardCode,
+        };
+  const asked = question === null ? "" : JSON.stringify(question);
+  const settled = useDebounced(asked, 400);
+  // Khóa truy vấn là nội dung hỏi, chỉ hỏi khi nội dung đã đứng yên: kết quả về trễ của nội dung cũ không hiện ra.
+  const current = question !== null && asked === settled;
+  const fee = useQuery({
+    queryKey: queryKey("order.shipping-fee", settled),
+    enabled: current,
+    staleTime: 0,
+    retry: false,
+    // Chỉ chạy khi `current`, lúc đó `question` đúng là nội dung của khóa.
+    queryFn: () =>
+      question === null ? Promise.reject(new Error("chưa có gì để tính")) : unwrap(pickShippingFee({ body: question })),
+  });
+  if (current && fee.data !== undefined && fee.data !== appliedPick) {
+    setAppliedPick(fee.data);
+    setTypedFee(nextFee({ touched: feeTouched, current: typedFee, pick: fee.data }).fee);
+  }
+  const feeWaiting = asked !== "" && (asked !== settled || fee.isPending);
+  const feeHint = feeTouched
+    ? null
+    : current && fee.isError
+      ? `Chưa tính được phí ship (${errorMessage(fee.error)}), đang giữ ${typedFee}đ. Kiểm lại trước khi lưu.`
+      : feeWaiting
+        ? "Đang tính phí ship…"
+        : appliedPick === undefined
+          ? null
+          : nextFee({ touched: false, current: typedFee, pick: appliedPick }).note;
   // Nhân viên thêm đơn mới thì bắt nhập đủ địa chỉ ở mọi trạng thái (plan việc 3); sửa đơn có sẵn giữ luật cũ.
   const full =
     order === undefined ||
@@ -387,7 +437,7 @@ export function OrderForm({
     orderDiscount: money.orderDiscount,
     couponCode: coupon,
     shippingFee: money.shippingFee,
-    trafficSourceId: sourceId,
+    trafficSourceId: chosenSource,
     carrierNote: printNote,
   };
 
@@ -427,6 +477,10 @@ export function OrderForm({
         bad?.scrollIntoView({ block: "center", behavior: "smooth" });
         bad?.focus({ preventScroll: true });
       });
+      return;
+    }
+    if (feeWaiting) {
+      toast.warning("Đang tính phí ship", { description: "Chờ một chút rồi bấm Lưu lại." });
       return;
     }
     let saved = await saveMain();
@@ -625,7 +679,12 @@ export function OrderForm({
                   follow={follow}
                   noFollow={!can(PERM.shipmentQuote)}
                   followHint={follow || carrierFee !== null ? null : "Tích được khi đơn đã có phí SPX."}
-                  onChange={edit(setTypedFee)}
+                  hint={feeHint}
+                  onChange={edit((v: string) => {
+                    // Rời ô gọi lại với đúng số đang có: không tính là gõ tay.
+                    if (v !== typedFee) setFeeTouched(true);
+                    setTypedFee(v);
+                  })}
                   onFollow={edit((on: boolean) => {
                     // Bỏ tích thì giữ số đang hiện để sửa tiếp.
                     if (!on) setTypedFee(shipFee);
@@ -657,15 +716,31 @@ export function OrderForm({
           </div>
           <div className="flex min-w-0 flex-col gap-4 md:gap-6">
             <Section title="Đơn hàng" className="flex flex-col gap-3">
-              <PickField
-                label="Nguồn đơn hàng"
-                empty="Chọn nguồn đơn hàng"
-                value={sourceId}
-                options={sources.items.filter((s) => s.active || s.id === sourceId)}
-                disabled={scope !== undefined && !scope.trafficSource}
-                onChange={edit(setSourceId)}
-                className="max-md:data-[size=default]:h-11"
-              />
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <PickField
+                    label="Nguồn đơn hàng"
+                    empty="Chọn nguồn đơn hàng"
+                    value={chosenSource}
+                    options={sources.items.filter((s) => s.active || s.id === order?.trafficSourceId)}
+                    disabled={scope !== undefined && !scope.trafficSource}
+                    onChange={edit(setSourceId)}
+                    className="max-md:data-[size=default]:h-11"
+                  />
+                </div>
+                {can("order.settings.manage") && (scope === undefined || scope.trafficSource) && (
+                  <Button
+                    variant="outline"
+                    className="h-9 max-md:h-11"
+                    disabled={saving}
+                    onClick={() => {
+                      setAddingSource(true);
+                    }}
+                  >
+                    <Plus /> Thêm nguồn
+                  </Button>
+                )}
+              </div>
               <PickField
                 label="Nhân viên bán hàng"
                 empty="Chọn nhân viên"
@@ -675,7 +750,7 @@ export function OrderForm({
                 onChange={edit(setCareBy)}
                 className="max-md:data-[size=default]:h-11"
               />
-              <LockedItems items={["Thêm nguồn", "Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý"]} />
+              <LockedItems items={["Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý"]} />
             </Section>
             <Section title="Thanh toán" className="flex flex-col gap-3">
               {can(PERM.orderDiscount) ? (
@@ -844,6 +919,16 @@ export function OrderForm({
           </div>
         </div>
       </footer>
+      {addingSource && (
+        <SourceForm
+          onClose={() => {
+            setAddingSource(false);
+          }}
+          onSaved={edit((s: { id: string }) => {
+            setSourceId(s.id);
+          })}
+        />
+      )}
     </>
   );
 }

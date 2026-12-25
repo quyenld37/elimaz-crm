@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
 import { dangNhapGia, phienHet, sessionCookie } from "./fakeDangNhap.ts";
+import { caiDatGia } from "./fakeCaiDat.ts";
 import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
 import { kiemKhoGia } from "./fakeKiemKho.ts";
@@ -100,11 +101,11 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       }
       return;
     }
-    // Kho và danh mục: màn Báo cáo, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
+    // Kho và danh mục: màn Báo cáo, Cài đặt, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
     const ownLists =
       req.method === "GET" &&
       /^\/api\/v1\/(catalog\/categories|inventory\/warehouses)$/u.test(pathname) &&
-      /^\/(bao-cao|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
+      /^\/(bao-cao|cai-dat|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
         new URL(req.headers.referer ?? "/", "http://gia").pathname,
       );
     if (
@@ -168,7 +169,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|carrier-accounts|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -181,6 +182,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             : undefined;
         send(
           denied ??
+          caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??

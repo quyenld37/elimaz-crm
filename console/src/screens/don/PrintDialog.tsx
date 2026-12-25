@@ -1,117 +1,96 @@
 // In đơn (plan việc 6): chọn kiểu, xem trước đúng bản sẽ in, bấm In mở hộp in của trình duyệt. In xong, đơn Đã xác nhận
 // mà chưa gửi hãng chuyển sang Đang đóng gói như Nhanh.
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { Printer, X } from "lucide-react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
-import { getShipment, getWarehousePickup, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
-import { unwrap } from "../../app/errors";
+import { getShipment, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
+import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
-import { ErrorBlock, FullDialog, LockedMenu, PERM, Section, formatCount, usePerms } from "../../shared/khung";
+import { EmptyBlock, ErrorBlock, FullDialog, PERM, Section, formatCount, usePerms } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import { shipmentKey } from "../shipping/useShipment";
+import { DEFAULT_SHOP_NAME, orderValues, returnValues, type LabelShipment } from "../../shared/in/printData";
+import { Paper, PrintPreview, printFrame } from "../../shared/in/PrintFrame";
+import { ORDER_KINDS, RETURN_KIND_PRINT, type PrintKind, type Values } from "../../shared/in/printTemplates";
+import { useFits, type Fits } from "../../shared/in/printFit";
+import { usePrintTemplates, withShopTemplate } from "../../shared/in/shopTemplates";
+import { useShopProfile, type ShopProfile } from "../../shared/shopProfile";
+import { cutText } from "./cutText";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
 import { entityMeta, fetchOrder, orderKey } from "./orderData";
-import type { LabelShipment, ReturnRow } from "./pendingApi";
-import { orderValues, returnValues } from "./printData";
-import { ORDER_KINDS, RETURN_KIND_PRINT, printDoc, type PrintKind, type Values } from "./printTemplates";
+import type { ReturnRow } from "./pendingApi";
 
-const PX_PER_MM = 96 / 25.4;
-
-/** Địa chỉ gửi in trên phiếu: địa chỉ lấy hàng của kho. */
-function useSender(warehouseId: string | undefined) {
-  return useQuery({
-    queryKey: queryKey("inventory.pickup", warehouseId ?? ""),
-    enabled: warehouseId !== undefined,
-    queryFn: () => unwrap(getWarehousePickup({ path: { id: warehouseId ?? "" } })),
-  });
-}
-
-/** Thu nhỏ cho vừa khung; giấy cuộn thì đặt chiều dài trang bằng nội dung. Gọi khi khung tải xong, trước khi in. */
-export function fitFrame(f: HTMLIFrameElement, kind: PrintKind) {
-  const doc = f.contentDocument;
-  if (doc === null) return;
-  const style = doc.createElement("style");
-  const zoom = Math.min(1, f.clientWidth / (kind.width * PX_PER_MM + 24));
-  let css = `@media screen{body{zoom:${zoom.toFixed(3)}}}`;
-  // Giấy cuộn: mỗi phiếu một trang dài đúng bằng nội dung của nó.
-  if (kind.page === "cuon") {
-    [...doc.querySelectorAll<HTMLElement>(".to")].forEach((el, i) => {
-      const n = String(i);
-      const tall = String(Math.ceil(el.offsetHeight / PX_PER_MM) + 2);
-      el.style.setProperty("page", `p${n}`);
-      css += `@page p${n}{size:${String(kind.width)}mm ${tall}mm;margin:0}`;
-    });
+/** Shop, mẫu in của shop: có đủ mới in được. `gate`: đang tải hoặc lỗi, vẽ nó thay cho bản in. */
+function useSheet(): { gate: ReactNode } | { shop: ShopProfile; base: boolean; kindOf: (k: PrintKind) => PrintKind } {
+  const shop = useShopProfile();
+  const templates = usePrintTemplates();
+  // Không tải được mẫu của shop thì người in tự chọn dùng mẫu gốc, màn không tự lấy: phiếu ra sẽ khác mẫu shop đã sửa.
+  const [base, setBase] = useState(false);
+  if (shop.isLoading || (templates.isLoading && !base)) {
+    return { gate: <Skeleton className="h-96 rounded-xl" aria-label="Đang tải mẫu in" /> };
   }
-  style.textContent = css;
-  doc.head.append(style);
+  // Không đọc được thông tin shop thì không in: phiếu ra sẽ trống người gửi.
+  if (shop.data === undefined) {
+    return { gate: <ErrorBlock error={shop.error} what="thông tin shop để in" onRetry={() => void shop.refetch()} /> };
+  }
+  if (templates.data === undefined && !base) {
+    return {
+      gate: (
+        <EmptyBlock
+          icon={CircleAlert}
+          title="Chưa tải được mẫu in của shop"
+          text={`${errorMessage(templates.error)}. In bằng mẫu gốc thì phiếu không có phần shop đã sửa.`}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => void templates.refetch()}>
+                Thử lại
+              </Button>
+              <Button
+                onClick={() => {
+                  setBase(true);
+                }}
+              >
+                In bằng mẫu gốc
+              </Button>
+            </div>
+          }
+        />
+      ),
+    };
+  }
+  const list = base ? null : (templates.data ?? null);
+  return { shop: shop.data, base, kindOf: (k) => withShopTemplate(k, list) };
 }
 
-/** Khung xem trước, cũng chính là thứ đem in (`printFrame`). sandbox không cho chạy mã trong mẫu. */
-function Preview({
-  kind,
-  values,
-  frame,
-}: {
-  kind: PrintKind;
-  values: readonly Values[];
-  frame: RefObject<HTMLIFrameElement | null>;
-}) {
+/** Mở màn Mẫu in đúng loại phiếu đang chọn; người không vào được màn đó thì không thấy. */
+export function EditTemplateLink({ kind }: { kind?: PrintKind }) {
+  const { can } = usePerms();
+  if (!can("print.templates.read") || !can("print.templates.manage")) return null;
   return (
-    <iframe
-      ref={frame}
-      title="Xem trước bản in"
-      sandbox="allow-same-origin allow-modals"
-      srcDoc={printDoc(kind, values)}
-      className="h-[65dvh] min-h-96 w-full rounded-lg border lg:h-[calc(100dvh-13.5rem)]"
-      onLoad={(e) => {
-        fitFrame(e.currentTarget, kind);
-      }}
-    />
-  );
-}
-
-export const printFrame = (f: HTMLIFrameElement | null) => {
-  f?.contentWindow?.focus();
-  f?.contentWindow?.print();
-};
-
-/** Hình tờ giấy vẽ đúng tỷ lệ giữa các khổ, để chọn bằng mắt. */
-export function Paper({ kind }: { kind: PrintKind }) {
-  // Giấy cuộn không có chiều dài cố định: vẽ một phiếu thường gặp.
-  const [w = 80, h = 150] = kind.page === "cuon" ? [] : kind.page.split(" ").map((x) => parseInt(x, 10));
-  const bill = (n: number) => (
-    <span key={n} className="flex min-h-0 flex-col gap-0.5 p-1">
-      <span className="h-0.5 w-2/3 bg-current" />
-      <span className="h-0.5 bg-current opacity-50" />
-      <span className="min-h-0 flex-1 bg-current opacity-15" />
-    </span>
-  );
-  return (
-    <span className="flex h-14 items-center justify-center" aria-hidden>
-      <span
-        className={cn(
-          "grid rounded-xs border border-current bg-background",
-          kind.perSheet === 4 && "grid-cols-2 grid-rows-2",
-        )}
-        style={{ width: w * 0.18, height: h * 0.18 }}
-      >
-        {Array.from({ length: kind.perSheet }, (_, n) => bill(n))}
-      </span>
-    </span>
+    <Button asChild variant="outline" size="sm" className="max-md:h-9">
+      <Link to={`/cai-dat/mau-in${kind === undefined ? "" : `?loai=${kind.key}`}`}>
+        <Pencil /> Sửa mẫu in
+      </Link>
+    </Button>
   );
 }
 
 export interface PrintJob {
   ready: readonly Order[];
   failed: number;
-  senderFailed: boolean;
+  shop: ShopProfile;
+  /** Đang in bằng mẫu gốc vì không tải được mẫu của shop. */
+  base: boolean;
+  /** Loại phiếu với mẫu, số bản của shop. */
+  kindOf: (k: PrintKind) => PrintKind;
   values: readonly Values[];
   /** Đơn sẽ sang Đang đóng gói sau khi in. */
   unsent: readonly Order[];
@@ -138,14 +117,15 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     })),
   });
   const loaded = orders.flatMap((q) => q.data ?? []);
-  const sender = useSender(loaded[0]?.warehouseId);
+  const sheet = useSheet();
   const act = useWriteAction(sendAct);
   const pack = useWriteAction((key, body: SetPackingStatusRequest) =>
     unwrap(setPackingStatus({ body, headers: { "Idempotency-Key": key } })),
   );
-  if ([...orders, ...ships].some((q) => q.isPending) || sender.isLoading) {
+  if ([...orders, ...ships].some((q) => q.isPending)) {
     return { gate: <Skeleton className="h-96 rounded-xl" aria-label="Đang tải đơn để in" /> };
   }
+  if ("gate" in sheet) return sheet;
   const shipOf = (o: Order): LabelShipment | undefined => ships.find((q) => q.data?.id === o.currentShipmentId)?.data;
   // Đơn có vận đơn mà chưa đọc được mã thì không in: phiếu ra sẽ ghi sai là chưa gửi hãng.
   const ready = loaded.filter((o) => o.currentShipmentId === undefined || shipOf(o) !== undefined);
@@ -186,8 +166,8 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   return {
     ready,
     failed: ids.length - ready.length,
-    senderFailed: sender.isError,
-    values: ready.map((o) => orderValues(o, shipOf(o), sender.data)),
+    ...sheet,
+    values: ready.map((o) => orderValues(o, shipOf(o), sheet.shop)),
     unsent,
     busy: pack.pending || act.pending,
     afterPrint: () => void afterPrint(),
@@ -205,6 +185,22 @@ function MaskedPhoneWarning() {
   );
 }
 
+/** Đo mọi khổ của các đơn sắp in, dùng cho câu báo in thiếu món. undefined: đang đo. */
+export function useOrderFits(job: ReturnType<typeof usePrint>): Fits | undefined {
+  return useFits("gate" in job ? [] : ORDER_KINDS.map(job.kindOf), "gate" in job ? [] : job.values);
+}
+
+/** Khổ đang chọn in thiếu món: chỉ báo, vẫn cho in. */
+export function CutWarning({ text }: { text: string | null }) {
+  if (text === null) return null;
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span className="min-w-0 break-words">{text}</span>
+    </p>
+  );
+}
+
 export function PrintWarnings({ job }: { job: PrintJob }) {
   return (
     <>
@@ -214,12 +210,38 @@ export function PrintWarnings({ job }: { job: PrintJob }) {
           {formatCount(job.failed)} đơn chưa tải được nên không có trong bản in.
         </p>
       )}
-      {job.senderFailed && (
-        <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
-          Chưa đọc được địa chỉ lấy hàng của kho, ô người gửi chỉ có tên shop.
-        </p>
-      )}
+      <ShopWarning shop={job.shop} />
+      {job.base && <BaseWarning />}
     </>
+  );
+}
+
+function BaseWarning() {
+  return (
+    <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+      Đang in bằng mẫu gốc của CRM, không có phần shop đã sửa.
+    </p>
+  );
+}
+
+/** Shop chưa nhập đủ thông tin: nói trước khi in, kèm chỗ nhập. */
+function ShopWarning({ shop }: { shop: ShopProfile }) {
+  const { can } = usePerms();
+  const noName = shop.name.trim() === "";
+  const missing = [shop.phone === "" ? "SĐT" : "", shop.address === "" ? "địa chỉ" : ""].filter((x) => x !== "");
+  if (!noName && missing.length === 0) return null;
+  return (
+    <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+      {noName && `Chưa có tên shop, phiếu đang ghi ${DEFAULT_SHOP_NAME}. `}
+      {missing.length > 0 && `Chưa có ${missing.join(", ")} của shop, chỗ đó trên phiếu để trống. `}
+      {can("shop.settings.manage") ? (
+        <Link to="/cai-dat/chung" className="font-semibold underline">
+          Nhập ở Cài đặt chung
+        </Link>
+      ) : (
+        "Nhờ Chủ shop nhập ở Cài đặt chung."
+      )}
+    </p>
   );
 }
 
@@ -238,12 +260,15 @@ function PrintPanel({ ids }: { ids: readonly string[] }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [kind, setKind] = useState<PrintKind>(ORDER_KINDS[1] ?? RETURN_KIND_PRINT);
   const job = usePrint(ids);
+  const fits = useOrderFits(job);
   if ("gate" in job) return job.gate;
   const { ready } = job;
+  const shown = job.kindOf(kind);
+  const copies = shown.copies ?? 1;
   const many = ready.length > 1;
   return (
     <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <Section title="In phiếu gửi" className="flex flex-col gap-4" aside={<LockedMenu items={["Sửa mẫu in"]} />}>
+      <Section title="In phiếu gửi" className="flex flex-col gap-4" aside={<EditTemplateLink kind={kind} />}>
         <ToggleGroup
           type="single"
           variant="outline"
@@ -275,11 +300,12 @@ function PrintPanel({ ids }: { ids: readonly string[] }) {
           ))}
         </ToggleGroup>
         <PrintWarnings job={job} />
+        {fits !== undefined && <CutWarning text={cutText(ready, kind.key, fits)} />}
         <div className="flex flex-col gap-2">
           <Button
             size="lg"
             className="h-11 w-full"
-            disabled={job.busy}
+            disabled={job.busy || fits === undefined}
             onClick={() => {
               printFrame(frame.current);
               job.afterPrint();
@@ -293,9 +319,14 @@ function PrintPanel({ ids }: { ids: readonly string[] }) {
       <Section
         title="Xem trước"
         className="p-3 md:p-4"
-        aside={<span className="text-small text-foreground-mid">{kind.text}</span>}
+        aside={
+          <span className="text-small text-foreground-mid">
+            {kind.text}
+            {copies > 1 && ` · ${many ? "mỗi đơn " : ""}${formatCount(copies)} bản`}
+          </span>
+        }
       >
-        <Preview kind={kind} values={job.values} frame={frame} />
+        <PrintPreview kind={shown} values={job.values} frame={frame} />
       </Section>
     </div>
   );
@@ -325,36 +356,39 @@ export function PrintDialog({ ids, onClose }: { ids: readonly string[]; onClose:
   );
 }
 
-export function PrintReturn({
-  r,
-  warehouseId,
-  onClose,
-}: {
-  r: ReturnRow;
-  warehouseId: string | undefined;
-  onClose: () => void;
-}) {
-  const sender = useSender(warehouseId);
+export function PrintReturn({ r, onClose }: { r: ReturnRow; onClose: () => void }) {
+  const sheet = useSheet();
   const frame = useRef<HTMLIFrameElement>(null);
   return (
     <PrintShell title={`In phiếu ${r.code}`} onClose={onClose}>
       <Section
         title={RETURN_KIND_PRINT.text}
         outer="mx-auto max-w-3xl"
+        className="flex flex-col gap-3"
         aside={
-          <Button
-            onClick={() => {
-              printFrame(frame.current);
-            }}
-          >
-            <Printer /> In
-          </Button>
+          <span className="flex gap-2">
+            <EditTemplateLink kind={RETURN_KIND_PRINT} />
+            <Button
+              disabled={"gate" in sheet}
+              onClick={() => {
+                printFrame(frame.current);
+              }}
+            >
+              <Printer /> In
+            </Button>
+          </span>
         }
       >
-        <div className="flex flex-col gap-3">
-          {isMasked(r.customerPhone ?? "") && <MaskedPhoneWarning />}
-          <Preview kind={RETURN_KIND_PRINT} values={[returnValues(r, sender.data)]} frame={frame} />
-        </div>
+        {"gate" in sheet ? (
+          sheet.gate
+        ) : (
+          <>
+            <ShopWarning shop={sheet.shop} />
+            {sheet.base && <BaseWarning />}
+            {isMasked(r.customerPhone ?? "") && <MaskedPhoneWarning />}
+            <PrintPreview kind={sheet.kindOf(RETURN_KIND_PRINT)} values={[returnValues(r, sheet.shop)]} frame={frame} />
+          </>
+        )}
       </Section>
     </PrintShell>
   );

@@ -19,7 +19,6 @@ import type {
   Return,
   ReturnItem,
   ShipAddress,
-  Shipment,
   UpdateOrderRequest,
   VariantSearchHit,
 } from "../../api";
@@ -56,8 +55,6 @@ export type ScopedOrder = Order & { readOnly?: boolean };
 /** Khối lượng một cái, gram: bảng sản phẩm ở tab In & đóng gói. */
 export type PackItem = OrderItem & { weightGrams?: number };
 export type VariantHit = VariantSearchHit & { thumbnail?: ProductCover; available?: number };
-/** Mã in trên phiếu gửi của SPX. */
-export type LabelShipment = Shipment & { sortCode?: string; returnSortCode?: string; zoneCode?: string };
 
 export type ReturnLine = ReturnItem & {
   name?: string;

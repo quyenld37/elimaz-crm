@@ -8,14 +8,15 @@ const grant = (permission: string) => ({ permission, scope: { type: "all" as con
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
   expect(routeRows(screens)).toEqual([
-    ["/cai-dat/don", "Cài đặt đơn", "Đơn hàng", "order.settings.manage", false, [], 40],
+    ["/cai-dat/don", "Đơn hàng và vận chuyển", "Đơn hàng", "order.settings.manage", false, [], 40],
   ]);
 });
 
-it("chỉ người có order.settings.manage và order.read thấy màn (API đọc cần order.read)", () => {
+it("có quyền của một khối bất kỳ là vào được, chỉ order.read thì không", () => {
   const s = screens[0];
   if (s === undefined) throw new Error("thiếu màn");
   expect(canSee([grant("order.read")], s)).toBe(false);
-  expect(canSee([grant("order.settings.manage")], s)).toBe(false);
-  expect(canSee([grant("order.read"), grant("order.settings.manage")], s)).toBe(true);
+  for (const p of ["order.settings.manage", "fulfillment.settings.manage", "fulfillment.carrier_accounts.read"]) {
+    expect(canSee([grant(p)], s), p).toBe(true);
+  }
 });

@@ -38,6 +38,14 @@ const PEOPLE = [
 const SOURCES = ["Facebook", "Website", "Zalo", "Khách quen"];
 /** Kênh bán của từng nguồn ở trên. */
 const SOURCE_CHANNELS = ["facebook", "web", "manual", "manual"];
+/** Bảng nguồn đơn giả, sửa được (fakeCaiDat). Đơn giả ban đầu trỏ vào các dòng đầu. */
+export const SOURCE_ROWS = SOURCES.map((name, i) => ({
+  id: `0195f3b2-0031-7000-8000-${String(i).padStart(12, "0")}`,
+  name,
+  active: true,
+  position: i,
+  version: 1,
+}));
 export const PAGES = [
   { id: "trang-1", name: "ELIMAZ Fanpage" },
   { id: "trang-2", name: "ELIMAZ Sale cuối mùa, đồ công sở nữ" },
@@ -206,6 +214,8 @@ export const CATEGORIES = [
 ];
 /** Mẫu thứ g (theo GOODS) thuộc danh mục nào. */
 const GOODS_CATEGORY = [0, 0, 1, 0, 1, 0];
+/** Máy chủ từ chối món không có trong shop (phí ship gợi ý). */
+export const hasVariant = (vid: string) => variantOf(vid) !== undefined;
 const productIdOf = (vid: string) => id(0x23, Math.floor(VARIANTS.findIndex((v) => v.id === vid) / SIZES.length));
 
 /** Hàng của đơn giả cho báo cáo Bán chạy: tìm được ở ô Sản phẩm, mở được theo mã mẫu. */
@@ -593,7 +603,7 @@ function factOf(r: Row) {
     careBy: str(obj(o.careBy).id),
     careName: str(obj(o.careBy).name),
     sourceId: str(o.trafficSourceId),
-    sourceName: SOURCES[Number.parseInt(str(o.trafficSourceId).slice(-12), 16)] ?? "Không rõ nguồn",
+    sourceName: SOURCE_ROWS.find((s) => s.id === o.trafficSourceId)?.name ?? "Không rõ nguồn",
     channel: str(o.channel),
     pageId: str(o.pageId),
   };
@@ -1003,6 +1013,9 @@ function applyFields(o: Obj, body: Obj): void {
   money(o);
 }
 
+/** Như ActiveSource của máy chủ: không chọn được nguồn đã ẩn. */
+const retiredSource = (sourceId: unknown) => SOURCE_ROWS.some((s) => s.id === sourceId && !s.active);
+
 let made = 0;
 /** PQ-6: thân thiếu SĐT thì lấy của đơn ở phoneFromOrderId, của đơn gốc (đúng khách đó), không thì của khách. */
 function keptPhone(body: Obj): string {
@@ -1015,6 +1028,7 @@ function keptPhone(body: Obj): string {
 }
 
 function create(input: Obj, viewer: Viewer): Reply {
+  if (retiredSource(input.trafficSourceId)) return err(422, "traffic_source_inactive");
   // Lấy SĐT hay copy từ một đơn ngoài phạm vi là đọc đơn đó.
   const sources = [input.phoneFromOrderId, input.copiedFromOrderId];
   const hidden = ROWS.find((x) => sources.includes(x.order.id) && access(factsOf(x.order), viewer.view) === "none");
@@ -1187,9 +1201,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     case "GET /catalog/categories":
       return ok(CATEGORIES);
     case "GET /traffic-sources":
-      return ok({
-        items: SOURCES.map((name, i) => ({ id: id(0x31, i), name, active: true, position: i, version: 1 })),
-      });
+      return ok({ items: SOURCE_ROWS });
     case "GET /identity/users":
       return ok(
         STAFF_ROWS.map((s, i) => ({
@@ -1450,6 +1462,9 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       const lines = body.lines === undefined ? undefined : objs(body.lines);
       const bad = lines === undefined ? null : short(lines);
       if (bad !== null) return bad;
+      // Giữ nguyên nguồn cũ (dù đã ẩn) thì được; đổi sang nguồn đã ẩn thì không.
+      if (body.trafficSourceId !== o.trafficSourceId && retiredSource(body.trafficSourceId))
+        return err(422, "traffic_source_inactive");
       const live = r.label !== "cancelled";
       if (lines !== undefined) {
         if (live) hold(r, -1);

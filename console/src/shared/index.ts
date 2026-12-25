@@ -72,3 +72,6 @@ export type { OrderReportFilter } from "./orderReport";
 export { PasswordField } from "./PasswordField";
 /** Luật mật khẩu của form tạo, đặt lại, đổi mật khẩu. */
 export { TEXT_WEAK_PASSWORD, validatePassword } from "./passwordRules";
+/** Nguồn đơn: khóa truy vấn và danh sách (kể cả nguồn đã ẩn), popup thêm, đổi tên (màn Nguồn đơn hàng, form đơn). */
+export { sourcesKey, useSourceList } from "./sources";
+export { SourceForm } from "./SourceForm";

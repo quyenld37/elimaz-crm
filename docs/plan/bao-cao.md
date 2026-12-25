@@ -75,7 +75,7 @@ Mọi báo cáo: Xuất dữ liệu, In báo cáo đều khóa. Không mục nà
 
 **Bấm từng bước:** chọn khoảng ngày, chọn xem theo ngày hay tháng → bấm một ngày → danh sách đơn của ngày đó.
 
-**Khóa gì:** các cột đã ghi; tab Theo cửa hàng, nhân viên, phòng ban, chỉ tiêu, danh mục, sản phẩm, khách hàng, thương hiệu.
+**Khóa gì:** các cột đã ghi; cột Phí trả hàng tạm khóa tới khi Đơn hàng PR 6 gộp (chủ shop 25/12), ghi chú Lợi nhuận chưa cộng phí này; tab Theo cửa hàng, nhân viên, phòng ban, chỉ tiêu, danh mục, sản phẩm, khách hàng, thương hiệu.
 
 **Khi lỗi:** có đơn thiếu giá vốn → ghi "n dòng chưa có giá vốn" cạnh Lợi nhuận.
 

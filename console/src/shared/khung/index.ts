@@ -49,6 +49,7 @@ export type { FormReport } from "./FormDialog";
 /** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedTabs hàng tab, LockedMenu một nút mở ra danh sách. CreateMenu: nút Thêm mới có mục khóa. */
 export {
   CreateMenu,
+  LockedBlock,
   LockedItem,
   LockedItems,
   LockedMenu,
@@ -81,7 +82,7 @@ export type { Range } from "./range";
 /** Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb. */
 export { thumbSrc } from "./thumb";
 /** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
-export { failToast, isConflict } from "./failToast";
+export { TEXT_CONFLICT_NOT_LOADED, failToast, isConflict } from "./failToast";
 /** Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc. */
 export { AllSelect, FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters";
 /** Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px. */

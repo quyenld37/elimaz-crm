@@ -1,10 +1,11 @@
 // Dữ liệu dùng chung của màn Đơn: khóa truy vấn theo chủ đề realtime order.changed (src/app/queryClient.ts), nguồn
 // đơn. Truy vấn của một đơn mang meta realtimeEntity để báo hiệu của đơn khác không tải lại nó.
 import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
-import { getOrder, getOrderSettings, getOrderTimeline, getReturn, listTrafficSources, searchVariants } from "../../api";
+import { getOrder, getOrderSettings, getOrderTimeline, getReturn, searchVariants } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey, type RealtimeMeta } from "../../app/queryClient";
 import { usePerms } from "../../shared/khung";
+import { useSourceList } from "../../shared/sources";
 import type { ScopedOrder } from "./pendingApi";
 
 /** Chủ đề realtime của đơn (cùng chữ với máy chủ). */
@@ -55,10 +56,7 @@ export function useReturn(orderId: string, returnId: string) {
 }
 
 export function useSources() {
-  const q = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "traffic-sources"),
-    queryFn: () => unwrap(listTrafficSources()),
-  });
+  const q = useSourceList();
   const items = q.data?.items ?? [];
   return {
     items,

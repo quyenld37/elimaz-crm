@@ -1,8 +1,9 @@
-// Màn Kết nối vận chuyển và Cài đặt vận chuyển (tự đăng ký, quy ước src/app/loadScreens.ts; kế hoạch M3 Task 132,
-// M3-41). Menu: nhóm "Vận chuyển", sau bốn
-// danh sách vận hành là "Kết nối vận chuyển", "Cài đặt vận chuyển".
-import { DangLamLai } from "../../shell/DangLamLai";
+// Đường cũ của Kết nối vận chuyển và Cài đặt vận chuyển: hai việc đã gộp vào màn Đơn hàng và vận chuyển
+// (/cai-dat/don, docs/plan/cai-dat.md, việc 3). Giữ đường dẫn để liên kết cũ vẫn mở được.
+import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
+
+const moved = <Navigate to="/cai-dat/don" replace />;
 
 export const screens: readonly ScreenRoute[] = [
   // Tên kho đọc bằng listWarehouses (inventory.read). Nút ghi theo fulfillment.carrier_accounts.manage (API kiểm).
@@ -14,7 +15,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "fulfillment.carrier_accounts.read",
     alsoRequires: ["inventory.read"],
     order: 50,
-    element: <DangLamLai />,
+    element: moved,
   },
   {
     path: "/settings/carriers/:id",
@@ -24,7 +25,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["inventory.read"],
     hidden: true,
     order: 51,
-    element: <DangLamLai />,
+    element: moved,
   },
   // Đọc getFulfillmentSettings cần fulfillment.read; ghi cần fulfillment.settings.manage.
   {
@@ -34,6 +35,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "fulfillment.settings.manage",
     alsoRequires: ["fulfillment.read"],
     order: 60,
-    element: <DangLamLai />,
+    element: moved,
   },
 ];

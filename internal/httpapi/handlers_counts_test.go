@@ -257,7 +257,7 @@ func TestCountsAPI_Balances(t *testing.T) {
 	})
 	e.listUsers(false, "inventory.read")
 	counts := "/api/v1/inventory/balances/counts?warehouseId="
-	expect(t, "không có inventory.read", e.do(http.MethodGet, counts+e.w1.String(), listCatalogOnly, "", ""),
+	expect(t, "không có inventory.balance.read", e.do(http.MethodGet, counts+e.w1.String(), listCatalogOnly, "", ""),
 		http.StatusForbidden, "forbidden")
 	expect(t, "kho w2 bằng quyền kho w1", e.do(http.MethodGet, counts+e.w2.String(), listReaderW1, "", ""),
 		http.StatusForbidden, "forbidden")

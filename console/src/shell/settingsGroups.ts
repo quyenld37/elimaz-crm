@@ -1,95 +1,98 @@
-// Mục lục trang Cài đặt chia 5 nhóm. Màn tự khai path và nhóm cũ
-// trong route.tsx; bảng ở đây chỉ xếp chúng vào nhóm của trang Cài đặt, nên màn cài đặt mới chưa có tên trong bảng vẫn
-// có chỗ (theo nhóm cũ của màn) thay vì mất khỏi mục lục. "Bộ component" là trang kỹ thuật, tách xuống đáy (H4).
-import type { Screen } from "../app/nav";
+// Mục lục trang Cài đặt (docs/plan/cai-dat.md, việc 1 và bảng "Từng mục của Nhanh"). Đây là chỗ duy nhất xếp mục:
+// mục có path mở một màn (hiện theo quyền của màn đó), mục không có path là mục khóa. Trong nhóm, mục mở được đứng
+// trước. Thêm màn cài đặt mới thì thêm một dòng ở đây (settingsGroups.test.ts đòi).
+import { canSee, hasPermission, type Screen } from "../app/nav";
+import type { Grant } from "../api";
 
-export const SETTINGS_GROUPS = ["Bán hàng", "Hộp chat", "Website", "Người và quyền", "Hệ thống"] as const;
-export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
+export interface SettingsItem {
+  label: string;
+  desc: string;
+  /** Không có: mục khóa, chưa làm. */
+  path?: string;
+}
 
-/** Trang kỹ thuật, không phải việc của chủ shop: xuống đáy mục lục, không có thẻ ở trang Tất cả cài đặt (H4). */
-export const TECH_PATH = "/bo-component";
-
-/** Thứ tự trong nhóm; màn không có trong bảng đứng sau, giữ thứ tự cũ. */
-const ORDER: readonly string[] = [
-  "/cai-dat/don",
-  "/settings/auto-dispatch",
-  "/settings/carriers",
-  "/settings/fulfillment",
-  "/settings/channels",
-  "/settings/inbox",
-  "/settings/tags",
-  "/settings/templates",
-  "/website/khoa-dich-vu",
-  "/nhan-vien",
-  "/vai-tro",
-  "/nhat-ky-thao-tac",
-  "/suc-khoe",
-  "/he-thong/su-kien-loi",
-  "/he-thong/viec-nen",
-  "/he-thong/tep-bi-mat",
+export const SETTINGS_GROUPS: readonly { title: string; items: readonly SettingsItem[] }[] = [
+  {
+    title: "Nhân viên",
+    items: [
+      { label: "Nhân viên", path: "/nhan-vien", desc: "Thêm, khóa nhân viên, gán quyền." },
+      { label: "Phân quyền nhóm", path: "/vai-tro", desc: "Bộ quyền của từng nhóm." },
+      { label: "Phòng ban", desc: "Chia nhân viên theo phòng ban." },
+      { label: "Log profile", desc: "Lịch sử đăng nhập của nhân viên." },
+    ],
+  },
+  {
+    title: "Bán hàng",
+    items: [
+      { label: "Đơn hàng và vận chuyển", path: "/cai-dat/don", desc: "Nối SPX, phí ship báo khách." },
+      { label: "Nguồn đơn hàng", path: "/cai-dat/nguon-don", desc: "Thêm, đổi tên, ẩn nguồn đơn." },
+      { label: "Bán hàng và xuất nhập kho", desc: "Chặn bán âm, trả hàng, sửa phiếu kho." },
+      { label: "Tự gửi hãng", desc: "Đơn đủ điều kiện tự tạo vận đơn." },
+      { label: "Khuyến mại vận chuyển", desc: "Mã giảm phí của hãng." },
+      { label: "Tài khoản ngân hàng nhận COD", desc: "Nơi hãng chuyển tiền thu hộ." },
+      { label: "Hóa đơn phí vận chuyển", desc: "Thông tin xuất hóa đơn." },
+      { label: "Cửa hàng", desc: "Thêm, đổi tên, đóng kho." },
+    ],
+  },
+  {
+    title: "Mẫu in",
+    items: [{ label: "Mẫu in", path: "/cai-dat/mau-in", desc: "Sửa phiếu gửi hàng, nhãn đơn, phiếu trả hàng." }],
+  },
+  {
+    title: "Hộp chat",
+    items: [
+      { label: "Hộp chat", path: "/settings/inbox", desc: "Mẫu trả lời, nhãn hội thoại, tự động." },
+      { label: "Kênh kết nối", path: "/settings/channels", desc: "Page Facebook, Zalo: kết nối, bật gửi thật." },
+    ],
+  },
+  {
+    title: "Kết nối",
+    items: [
+      { label: "Zalo", desc: "Gửi tin mẫu cho khách." },
+      { label: "Email", desc: "Máy chủ gửi thư." },
+      { label: "SMS", desc: "Gửi tin nhắn cho khách." },
+      { label: "Thanh toán", desc: "MoMo, tài khoản ngân hàng." },
+    ],
+  },
+  {
+    title: "Hệ thống",
+    items: [
+      { label: "Cài đặt chung", path: "/cai-dat/chung", desc: "Thông tin shop, địa chỉ lấy hàng của kho." },
+      { label: "Khóa dịch vụ", path: "/website/khoa-dich-vu", desc: "Khóa để website gọi vào CRM." },
+      { label: "Sức khỏe hệ thống", path: "/suc-khoe", desc: "Tiến trình, hàng đợi, sao lưu, cảnh báo." },
+      { label: "Sự kiện lỗi", path: "/he-thong/su-kien-loi", desc: "Các loại lỗi nhiều nhất trong 24 giờ." },
+      { label: "Tệp bị mất", path: "/he-thong/tep-bi-mat", desc: "Tệp có trong CRM nhưng kho tệp không còn." },
+      { label: "Nhật ký thao tác", desc: "Ai làm gì, lúc nào, đổi trường nào." },
+      { label: "Việc nền lỗi", desc: "Việc chạy nền hỏng, chạy lại." },
+      { label: "Cài đặt nhãn", desc: "Tên và thứ tự nhãn." },
+      { label: "Chi nhánh", desc: "Danh sách chi nhánh." },
+      { label: "Đại lý", desc: "Địa chỉ, giờ mở cửa của đại lý." },
+      { label: "Hạn sử dụng", desc: "Theo dõi lô theo hạn dùng." },
+      { label: "Nhập từ excel", desc: "Nhập dữ liệu từ tệp, một chỗ." },
+      { label: "Business Tools", desc: "Công cụ thêm của Nhanh." },
+    ],
+  },
 ];
 
-const GROUP_OF_PATH: Readonly<Record<string, SettingsGroup>> = {
-  "/nhan-vien": "Người và quyền",
-  "/vai-tro": "Người và quyền",
-  "/nhat-ky-thao-tac": "Người và quyền",
-  "/website/khoa-dich-vu": "Website",
-};
-
-const GROUP_OF_SCREEN_GROUP: Partial<Record<Screen["group"], SettingsGroup>> = {
-  "Đơn hàng": "Bán hàng",
-  "Vận chuyển": "Bán hàng",
-  "Hộp chat": "Hộp chat",
-  Website: "Website",
-  "Quản trị": "Người và quyền",
-  "Hệ thống": "Hệ thống",
-};
-
-/** Mô tả một câu trên thẻ của trang Tất cả cài đặt (H5). */
-export const SETTINGS_DESC: Readonly<Record<string, string>> = {
-  "/cai-dat/don": "Giữ đơn nháp, khoảng tìm đơn trùng, mức giảm cần duyệt, nguồn đơn.",
-  "/settings/auto-dispatch": "Đơn đủ điều kiện tự tạo vận đơn, chọn hãng theo luật.",
-  "/settings/carriers": "Tài khoản Viettel Post, GHN, SPX… và trạng thái kết nối.",
-  "/settings/fulfillment": "Hãng mặc định, khối lượng, phí, cho xem hàng.",
-  "/settings/channels": "Page Facebook, Zalo: kết nối, bật gửi thật.",
-  "/settings/inbox": "Nhãn hội thoại, mẫu trả lời, tự động.",
-  "/settings/tags": "Nhãn để phân loại hội thoại.",
-  "/settings/templates": "Câu trả lời soạn sẵn cho hộp chat.",
-  "/website/khoa-dich-vu": "Khóa để website gọi vào CRM.",
-  "/nhan-vien": "Thêm, khóa nhân viên và gán vai trò.",
-  "/vai-tro": "Bộ quyền của từng vai trò.",
-  "/nhat-ky-thao-tac": "Ai làm gì, lúc nào, đổi trường nào.",
-  "/suc-khoe": "Tiến trình, hàng đợi, sao lưu, cảnh báo.",
-  "/he-thong/su-kien-loi": "Các loại lỗi nhiều nhất trong 24 giờ.",
-  "/he-thong/viec-nen": "Việc chạy nền hỏng hoặc không chắc đã gửi.",
-  "/he-thong/tep-bi-mat": "Tệp có trong CRM nhưng kho tệp không còn.",
-};
-
-export function settingsGroupOf(s: Screen): SettingsGroup {
-  return GROUP_OF_PATH[s.path] ?? GROUP_OF_SCREEN_GROUP[s.group] ?? "Bán hàng";
-}
+/** Nhóm toàn mục khóa (không có quyền của màn nào để theo) chỉ hiện cho người đổi được cài đặt của shop. */
+const LOCKED_ONLY_PERMISSION = "order.settings.manage";
 
 export interface SettingsSection {
-  group: SettingsGroup;
-  items: Screen[];
+  title: string;
+  items: SettingsItem[];
 }
 
-const rank = (path: string) => {
-  const i = ORDER.indexOf(path);
-  return i < 0 ? ORDER.length : i;
-};
-
-/** Màn cài đặt chia theo nhóm (nhóm rỗng bỏ cả tiêu đề) và màn kỹ thuật tách riêng (H2, H4). */
-export function groupSettings(items: readonly Screen[]): { sections: SettingsSection[]; tech: Screen[] } {
-  const tech = items.filter((s) => s.path === TECH_PATH);
-  const rest = items.filter((s) => s.path !== TECH_PATH);
-  const sections = SETTINGS_GROUPS.map((group) => ({
-    group,
-    items: rest
-      .filter((s) => settingsGroupOf(s) === group)
-      .map((s, i) => ({ s, i }))
-      .sort((a, b) => rank(a.s.path) - rank(b.s.path) || a.i - b.i)
-      .map((x) => x.s),
-  })).filter((sec) => sec.items.length > 0);
-  return { sections, tech };
+/**
+ * Trang Cài đặt theo quyền: mục thiếu quyền (hay chưa có màn) bị ẩn. Mục khóa đi theo nhóm: chỉ hiện khi người xem mở
+ * được ít nhất một mục của nhóm; nhóm không còn gì thì bỏ cả tiêu đề.
+ */
+export function groupSettings(screens: readonly Screen[], grants: readonly Grant[]): SettingsSection[] {
+  const open = new Set(screens.filter((s) => canSee(grants, s)).map((s) => s.path));
+  return SETTINGS_GROUPS.flatMap(({ title, items }) => {
+    const shown = items.filter((i) => i.path === undefined || open.has(i.path));
+    const visible = items.some((i) => i.path !== undefined)
+      ? shown.some((i) => i.path !== undefined)
+      : hasPermission(grants, LOCKED_ONLY_PERMISSION);
+    return visible ? [{ title, items: shown }] : [];
+  });
 }

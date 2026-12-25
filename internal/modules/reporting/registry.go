@@ -20,10 +20,10 @@ const (
 	FamilyCustomers Family = "customers"
 )
 
-// Key là khóa báo cáo, đúng mười giá trị của CHECK report_runs.report (enum ReportKey của hợp đồng).
+// Key là khóa báo cáo, đúng mười một giá trị của CHECK report_runs.report (enum ReportKey của hợp đồng).
 type Key string
 
-// Mười khóa báo cáo.
+// Mười một khóa báo cáo.
 const (
 	KeyDashboard      Key = "dashboard"
 	KeyOrders         Key = "orders"
@@ -35,6 +35,7 @@ const (
 	KeyProducts       Key = "products"
 	KeyCustomers      Key = "customers"
 	KeyDiscounts      Key = "discounts"
+	KeyRevenue        Key = "revenue"
 )
 
 // Quyền đọc của họ khách (hai họ còn lại ở scope.go).
@@ -56,13 +57,13 @@ type Def struct {
 	FileName  func(p Params) string
 }
 
-// Defs là sổ đăng ký đủ mười báo cáo. Mỗi báo cáo khai Def của mình trong tệp của nó (dashboard.go, orders.go, …), nên
+// Defs là sổ đăng ký đủ mười một báo cáo. Mỗi báo cáo khai Def của mình trong tệp của nó (dashboard.go, orders.go, …), nên
 // task của một báo cáo không sửa tệp này.
 func Defs() map[Key]Def {
 	defs := map[Key]Def{}
 	for _, d := range []Def{
 		dashboardDef(), ordersDef(), drilldownDef(), carriersDef(), bestSellersDef(),
-		stockDef(), movementsDef(), productsDef(), customersDef(), discountsDef(),
+		stockDef(), movementsDef(), productsDef(), customersDef(), discountsDef(), revenueDef(),
 	} {
 		defs[d.Key] = d
 	}
