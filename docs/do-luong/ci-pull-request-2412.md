@@ -109,8 +109,13 @@ Mỗi mục đo lại bằng một lượt CI trước khi làm mục kế, đ�
   `httpapi/web` 160 → 98, `fulfillment` 161 → 125, `inventory` 148 → 109, `queries` 152 → 169. Log có `SHOW fsync` =
   `off`. Bảy phần test 5,5–7 phút; phần chứa `cash` 9 phút 53 giây (chạy lại: 8 phút 11 giây). Lint 7 phút 12 giây.
   Chỗ nghẽn còn lại: gói `internal/modules/cash`, và khoảng 2,5 phút chuẩn bị mỗi job.
-- `TestDo_HangAfterReadTimesOut` (`internal/adapters/facebook`) đỏ một lần ở lượt đó, chạy lại thì xanh; chưa tìm
-  nguyên nhân gốc.
+- `TestDo_HangAfterReadTimesOut` (`internal/adapters/facebook`) đỏ một lần ở lượt đó, chạy lại thì xanh; đỏ lại ở
+  pull request #40. Đã tìm ra nguyên nhân gốc và sửa ngày 25/12: lỗi ở máy Meta giả, không ở client. Khi client hết
+  hạn, TLS gửi `close_notify` trước rồi mới đóng socket. Máy giả thấy bên gọi bỏ thì kết thúc handler mà không ghi gì,
+  nên net/http tự gửi 200 rỗng. Máy tải nặng thì client kịp đọc câu này và trả lỗi `<nil>`. Trên máy Mac có tải CPU,
+  tái hiện được 1/480 lần; chèn nhịp dừng 20 ms vào net/http đúng chỗ đó và làm chậm việc đóng socket thì 478/480 lần.
+  Nay máy giả đóng kết nối, không trả lời; `TestServer_HangNoReplyWhenCallerQuits` giữ việc này. Đường gửi tin thật
+  không bị coi nhầm là đã gửi: trả lời 200 thiếu mã tin cho kết quả `unknown` (có ca trong `TestSend_Outcomes`).
 - Mục 1 (cache biên dịch) làm ở pull request riêng: pull request chỉ đọc cache của `main`, nên tác dụng chỉ đo được ở
   pull request kế sau khi `main` đã lưu cache. Lượt CI của chính pull request đó chạy không có cache Go (chậm hơn một
   lần). Cùng lúc sửa khóa cache công cụ: trước gắn cả `Makefile`, sửa `Makefile` là mất cache; nay chỉ theo

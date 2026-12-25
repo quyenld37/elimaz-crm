@@ -2,6 +2,7 @@ package customer_test
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -32,6 +33,13 @@ func TestListCursorRoundTrip(t *testing.T) {
 	}
 	if n := len(customer.ListCursor{CreatedAt: at, ID: id}.String()); n != 32 { // 24 byte → 32 ký tự base64
 		t.Errorf("con trỏ mặc định dài %d ký tự, muốn 32", n)
+	}
+	// Thời điểm ngoài năm 1–9999 (PostgreSQL không nhận): con trỏ bịa.
+	for _, bad := range []time.Time{time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(0, 12, 31, 0, 0, 0, 0, time.UTC), time.UnixMicro(math.MaxInt64), time.UnixMicro(math.MinInt64)} {
+		s := customer.ListCursor{CreatedAt: bad, ID: id}.String()
+		if _, err := customer.ParseListCursor(s); !errors.Is(err, customer.ErrInvalidInput) {
+			t.Errorf("thời điểm %d: %v, muốn ErrInvalidInput", bad.UnixMicro(), err)
+		}
 	}
 	for name, s := range map[string]string{
 		"rỗng":           "",

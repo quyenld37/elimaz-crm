@@ -19634,11 +19634,14 @@ func (s *CustomerAddressInput) SetIsDefault(val OptBool) {
 	s.IsDefault = val
 }
 
-// Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed,
-// bigSpender, frequent, common; cộng năm nhóm bằng total.
+// Total, tags, tabs đếm khách gốc chưa xóa. common, lapsed, frequent, bigSpender, prospect,
+// thresholds không còn dùng ở màn mới (mỗi khách thuộc đúng một nhóm, cộng năm
+// nhóm bằng total).
 // Ref: #/components/schemas/CustomerCounts
 type CustomerCounts struct {
 	Total int32 `json:"total"`
+	// Ba tab như Nhanh; một khách được đếm ở nhiều tab.
+	Tabs CustomerCountsTabs `json:"tabs"`
 	// Phổ thông (đã mua, không thuộc nhóm nào khác).
 	Common int32 `json:"common"`
 	// Lâu không mua (đơn gần nhất trước thresholds.lapsedDays ngày).
@@ -19658,6 +19661,11 @@ type CustomerCounts struct {
 // GetTotal returns the value of Total.
 func (s *CustomerCounts) GetTotal() int32 {
 	return s.Total
+}
+
+// GetTabs returns the value of Tabs.
+func (s *CustomerCounts) GetTabs() CustomerCountsTabs {
+	return s.Tabs
 }
 
 // GetCommon returns the value of Common.
@@ -19700,6 +19708,11 @@ func (s *CustomerCounts) SetTotal(val int32) {
 	s.Total = val
 }
 
+// SetTabs sets the value of Tabs.
+func (s *CustomerCounts) SetTabs(val CustomerCountsTabs) {
+	s.Tabs = val
+}
+
 // SetCommon sets the value of Common.
 func (s *CustomerCounts) SetCommon(val int32) {
 	s.Common = val
@@ -19736,6 +19749,46 @@ func (s *CustomerCounts) SetThresholds(val CustomerSegmentThresholds) {
 }
 
 func (*CustomerCounts) countCustomersRes() {}
+
+// Ba tab như Nhanh; một khách được đếm ở nhiều tab.
+type CustomerCountsTabs struct {
+	// Mua nhiều (mua từ 4 lần).
+	BuyMany int32 `json:"buyMany"`
+	// Mua thường xuyên (từ 4 lần, chu kỳ đến 60 ngày).
+	BuyOften int32 `json:"buyOften"`
+	// Lâu chưa mua (từ 4 lần, chu kỳ đến 60 ngày, chưa mua từ 60 ngày).
+	BuyLapsed int32 `json:"buyLapsed"`
+}
+
+// GetBuyMany returns the value of BuyMany.
+func (s *CustomerCountsTabs) GetBuyMany() int32 {
+	return s.BuyMany
+}
+
+// GetBuyOften returns the value of BuyOften.
+func (s *CustomerCountsTabs) GetBuyOften() int32 {
+	return s.BuyOften
+}
+
+// GetBuyLapsed returns the value of BuyLapsed.
+func (s *CustomerCountsTabs) GetBuyLapsed() int32 {
+	return s.BuyLapsed
+}
+
+// SetBuyMany sets the value of BuyMany.
+func (s *CustomerCountsTabs) SetBuyMany(val int32) {
+	s.BuyMany = val
+}
+
+// SetBuyOften sets the value of BuyOften.
+func (s *CustomerCountsTabs) SetBuyOften(val int32) {
+	s.BuyOften = val
+}
+
+// SetBuyLapsed sets the value of BuyLapsed.
+func (s *CustomerCountsTabs) SetBuyLapsed(val int32) {
+	s.BuyLapsed = val
+}
 
 type CustomerCountsTagsItem struct {
 	TagId uuid.UUID `json:"tagId"`
@@ -20222,12 +20275,14 @@ func (s *CustomerLifecycle) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/CustomerListItem
 type CustomerListItem struct {
 	// Mã gốc.
-	ID        uuid.UUID                    `json:"id"`
-	Code      string                       `json:"code"`
-	FullName  string                       `json:"fullName"`
-	Phones    []string                     `json:"phones"`
-	MatchedBy OptCustomerListItemMatchedBy `json:"matchedBy"`
-	Stats     CustomerStats                `json:"stats"`
+	ID             uuid.UUID                    `json:"id"`
+	Code           string                       `json:"code"`
+	FullName       string                       `json:"fullName"`
+	Phones         []string                     `json:"phones"`
+	MatchedBy      OptCustomerListItemMatchedBy `json:"matchedBy"`
+	Stats          CustomerStats                `json:"stats"`
+	Birthday       OptDate                      `json:"birthday"`
+	DefaultAddress OptCustomerAddress           `json:"defaultAddress"`
 }
 
 // GetID returns the value of ID.
@@ -20260,6 +20315,16 @@ func (s *CustomerListItem) GetStats() CustomerStats {
 	return s.Stats
 }
 
+// GetBirthday returns the value of Birthday.
+func (s *CustomerListItem) GetBirthday() OptDate {
+	return s.Birthday
+}
+
+// GetDefaultAddress returns the value of DefaultAddress.
+func (s *CustomerListItem) GetDefaultAddress() OptCustomerAddress {
+	return s.DefaultAddress
+}
+
 // SetID sets the value of ID.
 func (s *CustomerListItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -20288,6 +20353,16 @@ func (s *CustomerListItem) SetMatchedBy(val OptCustomerListItemMatchedBy) {
 // SetStats sets the value of Stats.
 func (s *CustomerListItem) SetStats(val CustomerStats) {
 	s.Stats = val
+}
+
+// SetBirthday sets the value of Birthday.
+func (s *CustomerListItem) SetBirthday(val OptDate) {
+	s.Birthday = val
+}
+
+// SetDefaultAddress sets the value of DefaultAddress.
+func (s *CustomerListItem) SetDefaultAddress(val OptCustomerAddress) {
+	s.DefaultAddress = val
 }
 
 type CustomerListItemMatchedBy string
@@ -20485,6 +20560,8 @@ func (s *CustomerMergeMatchedBy) UnmarshalText(data []byte) error {
 type CustomerPage struct {
 	Items      []CustomerListItem `json:"items"`
 	NextCursor OptString          `json:"nextCursor"`
+	// Số khách khớp bộ lọc, mọi trang; không có khi gửi segment.
+	Total OptInt32 `json:"total"`
 }
 
 // GetItems returns the value of Items.
@@ -20497,6 +20574,11 @@ func (s *CustomerPage) GetNextCursor() OptString {
 	return s.NextCursor
 }
 
+// GetTotal returns the value of Total.
+func (s *CustomerPage) GetTotal() OptInt32 {
+	return s.Total
+}
+
 // SetItems sets the value of Items.
 func (s *CustomerPage) SetItems(val []CustomerListItem) {
 	s.Items = val
@@ -20505,6 +20587,11 @@ func (s *CustomerPage) SetItems(val []CustomerListItem) {
 // SetNextCursor sets the value of NextCursor.
 func (s *CustomerPage) SetNextCursor(val OptString) {
 	s.NextCursor = val
+}
+
+// SetTotal sets the value of Total.
+func (s *CustomerPage) SetTotal(val OptInt32) {
+	s.Total = val
 }
 
 func (*CustomerPage) listCustomersRes() {}
@@ -22887,6 +22974,7 @@ func (*ErrorStatusCode) getInventoryMovementsRes()          {}
 func (*ErrorStatusCode) getInventoryReportRunFileRes()      {}
 func (*ErrorStatusCode) getInventoryReportRunRes()          {}
 func (*ErrorStatusCode) getInventoryStockRes()              {}
+func (*ErrorStatusCode) getInventoryStockTotalsRes()        {}
 func (*ErrorStatusCode) getLabelBatchRes()                  {}
 func (*ErrorStatusCode) getLaunchReadinessRes()             {}
 func (*ErrorStatusCode) getLaunchRunRes()                   {}
@@ -28043,6 +28131,96 @@ func (s *InventoryStockStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/InventoryStockTotals
+type InventoryStockTotals struct {
+	// Tổng tồn (onHand).
+	Quantity  ReportCount `json:"quantity"`
+	Held      ReportCount `json:"held"`
+	InTransit ReportCount `json:"inTransit"`
+	// Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm.
+	Available int64 `json:"available"`
+	// Tổng Có thể bán × giá bán; có thể âm.
+	SaleValue SignedMoney `json:"saleValue"`
+	// Tổng Có thể bán × Giá vốn của các biến thể đã có Giá vốn; có thể âm.
+	// Vắng mặt khi thiếu quyền catalog.cost.read.
+	CostValue OptSignedMoney `json:"costValue"`
+	// Số biến thể chưa có Giá vốn (không cộng vào costValue; một biến thể ở nhiều
+	// kho đếm một lần). Vắng mặt khi thiếu quyền catalog.cost.read.
+	MissingCost OptReportCount `json:"missingCost"`
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *InventoryStockTotals) GetQuantity() ReportCount {
+	return s.Quantity
+}
+
+// GetHeld returns the value of Held.
+func (s *InventoryStockTotals) GetHeld() ReportCount {
+	return s.Held
+}
+
+// GetInTransit returns the value of InTransit.
+func (s *InventoryStockTotals) GetInTransit() ReportCount {
+	return s.InTransit
+}
+
+// GetAvailable returns the value of Available.
+func (s *InventoryStockTotals) GetAvailable() int64 {
+	return s.Available
+}
+
+// GetSaleValue returns the value of SaleValue.
+func (s *InventoryStockTotals) GetSaleValue() SignedMoney {
+	return s.SaleValue
+}
+
+// GetCostValue returns the value of CostValue.
+func (s *InventoryStockTotals) GetCostValue() OptSignedMoney {
+	return s.CostValue
+}
+
+// GetMissingCost returns the value of MissingCost.
+func (s *InventoryStockTotals) GetMissingCost() OptReportCount {
+	return s.MissingCost
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *InventoryStockTotals) SetQuantity(val ReportCount) {
+	s.Quantity = val
+}
+
+// SetHeld sets the value of Held.
+func (s *InventoryStockTotals) SetHeld(val ReportCount) {
+	s.Held = val
+}
+
+// SetInTransit sets the value of InTransit.
+func (s *InventoryStockTotals) SetInTransit(val ReportCount) {
+	s.InTransit = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *InventoryStockTotals) SetAvailable(val int64) {
+	s.Available = val
+}
+
+// SetSaleValue sets the value of SaleValue.
+func (s *InventoryStockTotals) SetSaleValue(val SignedMoney) {
+	s.SaleValue = val
+}
+
+// SetCostValue sets the value of CostValue.
+func (s *InventoryStockTotals) SetCostValue(val OptSignedMoney) {
+	s.CostValue = val
+}
+
+// SetMissingCost sets the value of MissingCost.
+func (s *InventoryStockTotals) SetMissingCost(val OptReportCount) {
+	s.MissingCost = val
+}
+
+func (*InventoryStockTotals) getInventoryStockTotalsRes() {}
+
 // Ref: #/components/schemas/Job
 type Job struct {
 	ID        uuid.UUID `json:"id"`
@@ -29893,10 +30071,11 @@ func (s *ListCustomersSegment) UnmarshalText(data []byte) error {
 type ListCustomersSort string
 
 const (
-	ListCustomersSortCreated    ListCustomersSort = "created"
-	ListCustomersSortLastOrder  ListCustomersSort = "last_order"
-	ListCustomersSortTotalSpent ListCustomersSort = "total_spent"
-	ListCustomersSortOrderCount ListCustomersSort = "order_count"
+	ListCustomersSortCreated      ListCustomersSort = "created"
+	ListCustomersSortLastOrder    ListCustomersSort = "last_order"
+	ListCustomersSortTotalSpent   ListCustomersSort = "total_spent"
+	ListCustomersSortOrderCount   ListCustomersSort = "order_count"
+	ListCustomersSortLastPurchase ListCustomersSort = "last_purchase"
 )
 
 // AllValues returns all ListCustomersSort values.
@@ -29906,6 +30085,7 @@ func (ListCustomersSort) AllValues() []ListCustomersSort {
 		ListCustomersSortLastOrder,
 		ListCustomersSortTotalSpent,
 		ListCustomersSortOrderCount,
+		ListCustomersSortLastPurchase,
 	}
 }
 
@@ -29919,6 +30099,8 @@ func (s ListCustomersSort) MarshalText() ([]byte, error) {
 	case ListCustomersSortTotalSpent:
 		return []byte(s), nil
 	case ListCustomersSortOrderCount:
+		return []byte(s), nil
+	case ListCustomersSortLastPurchase:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -29939,6 +30121,9 @@ func (s *ListCustomersSort) UnmarshalText(data []byte) error {
 		return nil
 	case ListCustomersSortOrderCount:
 		*s = ListCustomersSortOrderCount
+		return nil
+	case ListCustomersSortLastPurchase:
+		*s = ListCustomersSortLastPurchase
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -35598,6 +35783,52 @@ func (o OptCreateReturnRequestReplacement) Get() (v CreateReturnRequestReplaceme
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCreateReturnRequestReplacement) Or(d CreateReturnRequestReplacement) CreateReturnRequestReplacement {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCustomerAddress returns new OptCustomerAddress with value set to v.
+func NewOptCustomerAddress(v CustomerAddress) OptCustomerAddress {
+	return OptCustomerAddress{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCustomerAddress is optional CustomerAddress.
+type OptCustomerAddress struct {
+	Value CustomerAddress
+	Set   bool
+}
+
+// IsSet returns true if OptCustomerAddress was set.
+func (o OptCustomerAddress) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCustomerAddress) Reset() {
+	var v CustomerAddress
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCustomerAddress) SetTo(v CustomerAddress) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCustomerAddress) Get() (v CustomerAddress, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCustomerAddress) Or(d CustomerAddress) CustomerAddress {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -237,9 +237,7 @@ func viewReadExceptions() map[string][]string {
 		// Constraints "Module reporting"; Task 226, G7 sau Task 223). identity.users_v đi theo moduleCalls.
 		"reporting": {
 			"catalog.sellers_v", "catalog.products_v", "catalog.variants_v",
-			// Lợi nhuận gộp tính bằng Giá vốn bình quân (KHO-2).
-			"inventory.variant_costs_v",
-			"inventory.stock_available_v", "inventory.stock_ledger_v", "inventory.warehouses_v",
+			"inventory.stock_available_v", "inventory.stock_ledger_v", "inventory.warehouses_v", "inventory.variant_costs_v",
 			"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v",
 			"ord.traffic_sources_v",
 			"customer.customers_v", "customer.customer_identities_v", "customer.customer_tag_links_v",
