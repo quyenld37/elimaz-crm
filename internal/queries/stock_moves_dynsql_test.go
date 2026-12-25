@@ -724,3 +724,165 @@ func TestStockMoves_Filters(t *testing.T) {
 		t.Errorf("tenant B thấy %d phiếu, total %d", len(rows), total)
 	}
 }
+
+func (e *moveEnv) lineList(f queries.MoveLineFilter) (rows []queries.MoveWithLine, next *queries.MoveCursor, total int) {
+	e.t.Helper()
+	if err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) (err error) {
+		rows, next, total, err = queries.StockMoveLines(e.t.Context(), tx, f)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return rows, next, total
+}
+
+func lineID(r queries.MoveWithLine) string { return r.Key + ":" + r.Line.VariantID.String() }
+
+// moveHead là phần chung của phiếu mà dòng nào của nó cũng mang.
+func moveHead(m queries.Move) string {
+	return fmt.Sprint(m.Code, m.Direction, m.Source, m.At.UnixMicro(), m.WarehouseID, m.WarehouseName, m.Note,
+		m.CreatedByName, m.CustomerName, m.OrderCode, m.OrderID)
+}
+
+func lineValue(l queries.MoveLineRow) string {
+	money := func(v *int64) int64 {
+		if v == nil {
+			return -1
+		}
+		return *v
+	}
+	return fmt.Sprint(l.ProductID, l.SKU, l.ProductName, l.Color, l.Size, l.Quantity, money(l.UnitPrice), money(l.Total),
+		l.ImageID, l.ImageFileID)
+}
+
+// checkMoveLines so các dòng rows của phiếu m với phiếu đó khi mở ra; ids là dòng theo id.
+func (e *moveEnv) checkMoveLines(m queries.Move, rows []queries.MoveWithLine, ids map[string]queries.MoveLineRow) {
+	t := e.t
+	t.Helper()
+	_, detail, err := e.byKey(allStock(), m.Key)
+	if err != nil {
+		t.Fatalf("%s: %v", m.Key, err)
+	}
+	units := 0
+	for _, r := range rows {
+		units += r.Line.Quantity
+		if got, want := moveHead(r.Move), moveHead(m); got != want {
+			t.Errorf("%s: phần phiếu %s, muốn %s", lineID(r), got, want)
+		}
+	}
+	if len(rows) != m.SKUs || units != m.Units || len(detail) != m.SKUs {
+		t.Errorf("%s: %d dòng, %d cái; muốn %d, %d", m.Key, len(rows), units, m.SKUs, m.Units)
+	}
+	for _, want := range detail {
+		id := m.Key + ":" + want.VariantID.String()
+		if got := lineValue(ids[id]); got != lineValue(want) {
+			t.Errorf("%s: %s, muốn %s", id, got, lineValue(want))
+		}
+	}
+}
+
+// TestStockMoveLines_MatchMoves (plan kho hàng máy chủ, PR KHO-4): dòng gom theo key ra đúng các phiếu của StockMoves,
+// đúng số mã, số cái, từng dòng như mở phiếu.
+func TestStockMoveLines_MatchMoves(t *testing.T) {
+	t.Parallel()
+	e := newMoveEnv(t)
+	for _, c := range moveCases() {
+		c.run(e)
+	}
+
+	moves, _, _ := e.list(queries.MoveFilter{Scope: allStock(), Limit: 100})
+	lines, next, total := e.lineList(queries.MoveLineFilter{MoveFilter: queries.MoveFilter{Scope: allStock(), Limit: 100}})
+	if next != nil || total != len(lines) {
+		t.Fatalf("mong một trang: %d dòng, total %d", len(lines), total)
+	}
+	byKey := map[string][]queries.MoveWithLine{}
+	ids := map[string]queries.MoveLineRow{}
+	for _, r := range lines {
+		byKey[r.Key] = append(byKey[r.Key], r)
+		ids[lineID(r)] = r.Line
+	}
+	if len(ids) != len(lines) || len(byKey) != len(moves) {
+		t.Fatalf("%d dòng, %d id; %d khóa, %d phiếu", len(lines), len(ids), len(byKey), len(moves))
+	}
+	for _, m := range moves {
+		e.checkMoveLines(m, byKey[m.Key], ids)
+	}
+}
+
+// linePages đi hết các trang của f qua chuỗi con trỏ; trả số trang và mọi dòng.
+func (e *moveEnv) linePages(f queries.MoveLineFilter, wantTotal int) (pages int, all []queries.MoveWithLine) {
+	e.t.Helper()
+	for {
+		rows, next, total := e.lineList(f)
+		pages, all = pages+1, append(all, rows...)
+		if total != wantTotal {
+			e.t.Fatalf("trang %d: total %d, muốn %d", pages, total, wantTotal)
+		}
+		if next == nil {
+			return pages, all
+		}
+		parsed, ok := queries.ParseMoveCursor(next.String())
+		if !ok {
+			e.t.Fatalf("con trỏ hỏng: %+v", next)
+		}
+		f.Cursor = &parsed
+	}
+}
+
+// tenImports ghi mười phiếu nhập hai mã trong một transaction: cùng một thời điểm.
+func (e *moveEnv) tenImports() {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx, w inventory.Writer) error {
+		for range 10 {
+			if _, err := e.postIn(tx, w, inventory.KindImport, inventory.PartyOther, e.w1,
+				inventory.DocumentLine{VariantID: e.dress, Quantity: 1},
+				inventory.DocumentLine{VariantID: e.shirt, Quantity: 1}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// TestStockMoveLines_Product (plan kho hàng máy chủ, PR KHO-4): 200 lần nhập của một mã, bốn trang, mới nhất trước,
+// không lẫn mã khác; mười phiếu cùng một thời điểm không lặp, không mất.
+func TestStockMoveLines_Product(t *testing.T) {
+	t.Parallel()
+	e := newMoveEnv(t)
+	old, _, _ := e.list(queries.MoveFilter{Scope: allStock()})
+	for range 20 {
+		e.tenImports()
+	}
+	base := queries.MoveFilter{Scope: allStock(), From: old[0].At.Add(time.Microsecond), Limit: 50}
+	pages, all := e.linePages(queries.MoveLineFilter{MoveFilter: base, VariantID: &e.shirt}, 200)
+	ids := map[string]bool{}
+	for i, r := range all {
+		ids[lineID(r)] = true
+		if r.Line.VariantID != e.shirt {
+			t.Fatalf("lẫn mã khác: %s", lineID(r))
+		}
+		if i > 0 && (r.At.After(all[i-1].At) || r.At.Equal(all[i-1].At) && lineID(r) >= lineID(all[i-1])) {
+			t.Errorf("%s đứng sau %s: sai thứ tự", lineID(r), lineID(all[i-1]))
+		}
+	}
+	if pages != 4 || len(all) != 200 || len(ids) != 200 {
+		t.Fatalf("%d trang, %d dòng, %d id; muốn 4, 200, 200", pages, len(all), len(ids))
+	}
+
+	product, unknown := all[0].Line.ProductID, uuid.New()
+	for name, c := range map[string]struct {
+		f    queries.MoveLineFilter
+		want int
+	}{
+		"theo mẫu":          {queries.MoveLineFilter{MoveFilter: base, ProductID: &product}, 200},
+		"mẫu và biến thể":   {queries.MoveLineFilter{MoveFilter: base, ProductID: &product, VariantID: &e.shirt}, 200},
+		"biến thể mẫu khác": {queries.MoveLineFilter{MoveFilter: base, ProductID: &product, VariantID: &e.dress}, 0},
+		"mẫu không có":      {queries.MoveLineFilter{MoveFilter: base, ProductID: &unknown}, 0},
+		"biến thể không có": {queries.MoveLineFilter{MoveFilter: base, VariantID: &unknown}, 0},
+		"mã phiếu và mã":    {queries.MoveLineFilter{MoveFilter: queries.MoveFilter{Scope: allStock(), Code: e.stockIn1}, VariantID: &e.shirt}, 1},
+	} {
+		if rows, _, total := e.lineList(c.f); total != c.want || len(rows) != min(c.want, 50) {
+			t.Errorf("%s: %d dòng, total %d; muốn %d", name, len(rows), total, c.want)
+		}
+	}
+}

@@ -3126,6 +3126,55 @@ export type StockMoveDetail = StockMove & {
     lines: Array<StockMoveLine>;
 };
 
+/**
+ * Một biến thể trong một lần nhập hay xuất kho
+ */
+export type StockMoveLineItem = {
+    /**
+     * moveKey:variantId
+     */
+    id: string;
+    /**
+     * key của phiếu (getStockMove)
+     */
+    moveKey: string;
+    code: string;
+    at: string;
+    warehouseId: string;
+    warehouseName: string;
+    direction: StockMoveDirection;
+    source: StockMoveSource;
+    variantId: string;
+    sku: string;
+    productName: string;
+    color: string;
+    size: string;
+    /**
+     * Luôn dương, dấu lấy từ direction
+     */
+    quantity: number;
+    unitPrice?: Money;
+    total?: Money;
+    image?: ProductCover;
+    note: string;
+    createdByName?: string;
+    /**
+     * Chỉ trả cho người có customer.read
+     */
+    customerName?: string;
+    orderCode?: string;
+    orderId?: string;
+};
+
+export type StockMoveLinePage = {
+    items: Array<StockMoveLineItem>;
+    nextCursor?: string;
+    /**
+     * Tổng số dòng theo bộ lọc
+     */
+    total: number;
+};
+
 export type CreateStockDocumentRequest = {
     warehouseId: string;
     kind: StockDocumentKind;
@@ -12750,6 +12799,60 @@ export type ListStockMovesResponses = {
 };
 
 export type ListStockMovesResponse = ListStockMovesResponses[keyof ListStockMovesResponses];
+
+export type ListStockMoveLinesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        warehouseId?: string;
+        /**
+         * Khớp đúng mã phiếu, mã phiếu trả hay mã đơn; không phân biệt hoa thường
+         */
+        code?: string;
+        direction?: StockMoveDirection;
+        source?: StockMoveSource;
+        /**
+         * Từ lúc này (tính cả)
+         */
+        from?: string;
+        /**
+         * Trước lúc này (không tính)
+         */
+        to?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+        /**
+         * Chỉ biến thể này
+         */
+        variantId?: string;
+        /**
+         * Chỉ các biến thể của mẫu này
+         */
+        productId?: string;
+    };
+    url: '/api/v1/inventory/move-lines';
+};
+
+export type ListStockMoveLinesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListStockMoveLinesError = ListStockMoveLinesErrors[keyof ListStockMoveLinesErrors];
+
+export type ListStockMoveLinesResponses = {
+    /**
+     * Một trang dòng
+     */
+    200: StockMoveLinePage;
+};
+
+export type ListStockMoveLinesResponse = ListStockMoveLinesResponses[keyof ListStockMoveLinesResponses];
 
 export type GetStockMoveData = {
     body?: never;

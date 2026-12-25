@@ -56,13 +56,69 @@ func (e *invAPIEnv) deliveredOrder(v uuid.UUID) order.Order {
 
 func (e *invAPIEnv) moves(email, query string) (items map[string]map[string]any, body map[string]any) {
 	e.t.Helper()
-	body = mustOK(e.t, "listStockMoves"+query, e.do(http.MethodGet, "/api/v1/inventory/moves"+query, email, "", ""), http.StatusOK)
+	return e.movePage(email, "/api/v1/inventory/moves"+query, "key")
+}
+
+func (e *invAPIEnv) moveLines(email, query string) (items map[string]map[string]any, body map[string]any) {
+	e.t.Helper()
+	return e.movePage(email, "/api/v1/inventory/move-lines"+query, "id")
+}
+
+func (e *invAPIEnv) movePage(email, path, id string) (items map[string]map[string]any, body map[string]any) {
+	e.t.Helper()
+	body = mustOK(e.t, path, e.do(http.MethodGet, path, email, "", ""), http.StatusOK)
 	items = map[string]map[string]any{}
 	for _, it := range body["items"].([]any) {
 		m := it.(map[string]any)
-		items[m["key"].(string)] = m
+		items[m[id].(string)] = m
 	}
 	return items, body
+}
+
+// checkLineScope (PR KHO-4): listStockMoveLines giữ đúng phạm vi kho, quyền giá, quyền khách như listStockMoves. in1,
+// in2 là khóa phiếu nhập ở kho 1, kho 2; out là phiếu giao ở kho 1; v là biến thể duy nhất.
+func (e *invAPIEnv) checkLineScope(v uuid.UUID, in1, in2, out, code string, orderID uuid.UUID) {
+	t := e.t
+	t.Helper()
+	doc, inOther, sale := in1+":"+v.String(), in2+":"+v.String(), out+":"+v.String()
+	line := map[string]any{
+		"moveKey": in1, "direction": "in", "source": "other", "variantId": v.String(), "quantity": 10.0, "sku": "QK01-1",
+		"productName": "Quần kho", "createdByName": invManager, "warehouseId": e.w1.String(),
+	}
+	sold := map[string]any{
+		"moveKey": out, "direction": "out", "source": "delivery", "code": code, "orderCode": code,
+		"orderId": orderID.String(), "quantity": 2.0, "unitPrice": 100000.0, "total": 200000.0,
+	}
+	all, body := e.moveLines(invManager, "")
+	if len(all) != 3 || body["total"] != 3.0 || all[inOther] == nil {
+		t.Fatalf("mọi kho: %v", body)
+	}
+	wantFields(t, "dòng có quyền giá", all[doc], map[string]any{"unitPrice": 50000.0, "total": 500000.0})
+	wantFields(t, "dòng giao", all[sale], sold, "customerName")
+	for _, email := range []string{invPostW1, moveSeller} {
+		mine, body := e.moveLines(email, "?variantId="+v.String())
+		if len(mine) != 2 || body["total"] != 2.0 || mine[inOther] != nil {
+			t.Errorf("%s thấy dòng ngoài kho 1: %v", email, body)
+		}
+		wantFields(t, email+" dòng nhập", mine[doc], line, "unitPrice", "total")
+		wantFields(t, email+" dòng giao", mine[sale], sold)
+		expect(t, email+" dòng lọc kho 2", e.do(http.MethodGet, "/api/v1/inventory/move-lines?warehouseId="+e.w2.String(),
+			email, "", ""), http.StatusForbidden, "forbidden")
+	}
+	mine, _ := e.moveLines(moveSeller, "")
+	wantFields(t, "dòng, có customer.read", mine[sale], map[string]any{"customerName": moveCustomer})
+	mine, _ = e.moveLines(invPostW1, "")
+	wantFields(t, "dòng, không customer.read", mine[sale], nil, "customerName")
+	product := e.move(invManager, in1)["lines"].([]any)[0].(map[string]any)["productId"].(string)
+	if got, _ := e.moveLines(invManager, "?productId="+product); len(got) != 3 {
+		t.Errorf("lọc theo mẫu: %v", got)
+	}
+	if got, body := e.moveLines(invManager, "?productId="+uuid.NewString()); len(got) != 0 || body["total"] != 0.0 {
+		t.Errorf("mẫu không có: %v", body)
+	}
+	if got, body := e.moveLines(invOtherB, "?variantId="+v.String()); len(got) != 0 || body["total"] != 0.0 {
+		t.Errorf("tenant B thấy dòng của A: %v", body)
+	}
 }
 
 func (e *invAPIEnv) move(email, key string) map[string]any {
@@ -155,6 +211,7 @@ func TestStockMovesAPI_Scope(t *testing.T) {
 		map[string]any{"unitPrice": 100000.0, "total": 200000.0})
 	expect(t, "tenant B mở phiếu của A", e.do(http.MethodGet, "/api/v1/inventory/moves/"+out, invOtherB, "", ""),
 		http.StatusNotFound, "not_found")
+	e.checkLineScope(v, keys[e.w1], keys[e.w2], out, o.Code, o.ID)
 	for _, secret := range []string{moveCustomer, testPhone} {
 		if strings.Contains(e.logs.text(), secret) {
 			t.Errorf("log có dữ liệu khách %q", secret)
@@ -180,6 +237,15 @@ func TestStockMovesAPI_Params(t *testing.T) {
 	}
 	if got, _ := e.moves(invManager, "?code="+strings.ToLower(codes[0])+"&from=2020-01-01T00:00:00Z"); len(got) != 1 {
 		t.Errorf("tìm theo mã: %v", got)
+	}
+	lines, body := e.moveLines(invManager, "?limit=2")
+	next, _ = body["nextCursor"].(string)
+	last, rest := e.moveLines(invManager, "?limit=2&cursor="+url.QueryEscape(next))
+	if len(lines) != 2 || len(last) != 1 || body["total"] != 3.0 || rest["nextCursor"] != nil {
+		t.Errorf("hai trang dòng: %v, %v", body, rest)
+	}
+	for query, code := range map[string]string{"variantId=la": "bad_request", "productId=la": "bad_request", "cursor=hong": "invalid_input"} {
+		expect(t, query, e.do(http.MethodGet, "/api/v1/inventory/move-lines?"+query, invManager, "", ""), http.StatusBadRequest, code)
 	}
 	for query, code := range map[string]string{
 		"direction=ngang": "bad_request", "source=la": "bad_request", "limit=0": "bad_request", "cursor=hong": "invalid_input",

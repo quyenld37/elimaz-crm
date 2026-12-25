@@ -45,38 +45,52 @@ func moveWindow(from, to gen.OptDateTime, now time.Time) (time.Time, time.Time, 
 	return start, to.Value, nil
 }
 
-// ListStockMoves (GET /api/v1/inventory/moves, inventory.read): không có warehouseId → mọi kho người gọi được xem; có
-// warehouseId mà không có quyền ở kho đó → 403.
-//
-//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) ListStockMoves(ctx context.Context, params gen.ListStockMovesParams) (gen.ListStockMovesRes, error) {
-	f := queries.MoveFilter{
+// moveFilterOf đọc tham số lọc chung của listStockMoves, listStockMoveLines; phạm vi kho do bên gọi thêm.
+func (h *handler) moveFilterOf(params gen.ListStockMovesParams) (f queries.MoveFilter, err error) {
+	f = queries.MoveFilter{
 		Code: strings.TrimSpace(params.Code.Value), Direction: string(params.Direction.Value), Source: string(params.Source.Value),
 		Limit: int(params.Limit.Or(0)),
 	}
 	if s, ok := params.Cursor.Get(); ok {
 		c, ok := queries.ParseMoveCursor(s)
 		if !ok {
-			return nil, fmt.Errorf("con trỏ phiếu kho: %w", queries.ErrInvalidInput)
+			return f, fmt.Errorf("con trỏ phiếu kho: %w", queries.ErrInvalidInput)
 		}
 		f.Cursor = &c
 	}
 	if f.Code == "" {
-		var err error
-		if f.From, f.To, err = moveWindow(params.From, params.To, h.now()); err != nil {
-			return nil, err
-		}
+		f.From, f.To, err = moveWindow(params.From, params.To, h.now())
 	}
-	page := &gen.StockMovePage{}
-	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
-		if f.Scope.AllWarehouses, f.Scope.WarehouseIDs, err = invListScope(u, params.WarehouseId); err != nil {
+	return f, err
+}
+
+// moveRead đặt phạm vi kho của người gọi vào f (warehouse không có quyền → 403) rồi đọc trong cùng transaction.
+func (h *handler) moveRead(ctx context.Context, f *queries.MoveFilter, warehouse gen.OptUUID,
+	read func(pgx.Tx, moveAccess) error,
+) error {
+	return h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
+		if f.Scope.AllWarehouses, f.Scope.WarehouseIDs, err = invListScope(u, warehouse); err != nil {
 			return err
 		}
+		return read(tx, moveAccessOf(u))
+	})
+}
+
+// ListStockMoves (GET /api/v1/inventory/moves, inventory.read): không có warehouseId → mọi kho người gọi được xem; có
+// warehouseId mà không có quyền ở kho đó → 403.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ListStockMoves(ctx context.Context, params gen.ListStockMovesParams) (gen.ListStockMovesRes, error) {
+	f, err := h.moveFilterOf(params)
+	if err != nil {
+		return nil, err
+	}
+	page := &gen.StockMovePage{}
+	if err := h.moveRead(ctx, &f, params.WarehouseId, func(tx pgx.Tx, access moveAccess) error {
 		rows, next, total, err := queries.StockMoves(ctx, tx, f)
 		if err != nil {
 			return err //nolint:wrapcheck // đã bọc ở queries
 		}
-		access := moveAccessOf(u)
 		page.Total, page.Items = int32n(total), make([]gen.StockMove, 0, len(rows))
 		for _, m := range rows {
 			page.Items = append(page.Items, moveOut(m, access))
@@ -117,6 +131,71 @@ func (h *handler) GetStockMove(ctx context.Context, params gen.GetStockMoveParam
 		return nil, fmt.Errorf("đọc phiếu nhập xuất kho: %w", err)
 	}
 	return out, nil
+}
+
+// ListStockMoveLines (GET /api/v1/inventory/move-lines, inventory.read): phạm vi kho, ẩn giá, ẩn tên khách như
+// ListStockMoves.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ListStockMoveLines(ctx context.Context, params gen.ListStockMoveLinesParams) (gen.ListStockMoveLinesRes, error) {
+	base, err := h.moveFilterOf(gen.ListStockMovesParams{
+		Code: params.Code, Direction: params.Direction, Source: params.Source, From: params.From, To: params.To,
+		Cursor: params.Cursor, Limit: params.Limit,
+	})
+	if err != nil {
+		return nil, err
+	}
+	f := queries.MoveLineFilter{MoveFilter: base}
+	if id, ok := params.VariantId.Get(); ok {
+		f.VariantID = &id
+	}
+	if id, ok := params.ProductId.Get(); ok {
+		f.ProductID = &id
+	}
+	page := &gen.StockMoveLinePage{}
+	if err := h.moveRead(ctx, &f.MoveFilter, params.WarehouseId, func(tx pgx.Tx, access moveAccess) error {
+		rows, next, total, err := queries.StockMoveLines(ctx, tx, f)
+		if err != nil {
+			return err //nolint:wrapcheck // đã bọc ở queries
+		}
+		var refs coverRefs
+		for _, r := range rows {
+			refs.add(r.Line.VariantID, r.Line.ImageID, r.Line.ImageFileID)
+		}
+		covers, err := h.resolveCovers(ctx, tx, refs)
+		if err != nil {
+			return err
+		}
+		page.Total, page.Items = int32n(total), make([]gen.StockMoveLineItem, 0, len(rows))
+		for _, r := range rows {
+			page.Items = append(page.Items, moveLineItemOut(r, covers, access))
+		}
+		if next != nil {
+			page.NextCursor = gen.NewOptString(next.String())
+		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("đọc từng lần nhập xuất kho: %w", err)
+	}
+	return page, nil
+}
+
+// moveLineItemOut dựng một dòng từ phần phiếu (moveOut đã ẩn tên khách) và phần biến thể.
+func moveLineItemOut(r queries.MoveWithLine, covers map[uuid.UUID]catalog.Image, access moveAccess) gen.StockMoveLineItem {
+	m, l := moveOut(r.Move, access), r.Line
+	out := gen.StockMoveLineItem{
+		ID: m.Key + ":" + l.VariantID.String(), MoveKey: m.Key, Code: m.Code, At: m.At, WarehouseId: m.WarehouseId,
+		WarehouseName: m.WarehouseName, Direction: m.Direction, Source: m.Source, VariantId: l.VariantID, Sku: l.SKU,
+		ProductName: l.ProductName, Color: l.Color, Size: l.Size, Quantity: int32n(l.Quantity), Total: m.Total, Note: m.Note,
+		CreatedByName: m.CreatedByName, CustomerName: m.CustomerName, OrderCode: m.OrderCode, OrderId: m.OrderId,
+	}
+	if access.money(r.Move) {
+		out.UnitPrice = moneyOut(l.UnitPrice)
+	}
+	if c, ok := covers[l.VariantID]; ok {
+		out.Image = gen.NewOptProductCover(coverOut(c))
+	}
+	return out
 }
 
 func moneyOut(v *int64) gen.OptMoney {

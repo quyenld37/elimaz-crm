@@ -2166,6 +2166,14 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/documents
 	ListStockDocuments(ctx context.Context, params ListStockDocumentsParams) (ListStockDocumentsRes, error)
+	// ListStockMoveLines implements listStockMoveLines operation.
+	//
+	// Mỗi dòng là một biến thể trong một phiếu của listStockMoves; lọc, phạm vi kho,
+	// khoảng ngày, con trỏ và phần ẩn giá, ẩn tên khách như ở đó. variantId, productId
+	// lọc theo biến thể, theo mẫu (cả hai: phải khớp cả hai).
+	//
+	// GET /api/v1/inventory/move-lines
+	ListStockMoveLines(ctx context.Context, params ListStockMoveLinesParams) (ListStockMoveLinesRes, error)
 	// ListStockMoves implements listStockMoves operation.
 	//
 	// Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công,
