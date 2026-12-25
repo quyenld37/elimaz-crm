@@ -446,54 +446,88 @@ func saveState(ctx context.Context, tx pgx.Tx, c Commission, before, after calc.
 	return nil
 }
 
-// ApproveDue duyệt mọi hoa hồng chờ duyệt đã qua hạn của tenant lúc now: ghi nhận không bị giữ, không phiếu trả mở, tiền
-// COD đã về (nếu bật). Trả số đã duyệt và bỏ qua. Chương trình đóng vẫn duyệt (khoản đã hứa).
-func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now time.Time) (map[string]int, error) { //nolint:gocognit // một luật nghiệp vụ đọc liền từ trên xuống; tách hàm chỉ thêm tham số
-	q := store.New(tx)
+// approvePage là số hoa hồng đến hạn đọc mỗi lần, cũng là mức dừng của một CTV trong một lượt duyệt.
+const approvePage = 500
+
+// ApproveDue duyệt mọi hoa hồng chờ duyệt đã qua hạn của tenant lúc now: ghi nhận không bị giữ, đơn đang Thành công, không
+// phiếu trả mở, tiền COD đã về (nếu bật). Đơn chưa đạt thì bỏ qua, không đổi gì, lượt sau xét lại. Trả số đã duyệt và bỏ
+// qua. Chương trình đóng vẫn duyệt (khoản đã hứa).
+func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now time.Time) (map[string]int, error) {
 	s, _, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := q.DueAffiliates(ctx, now)
+	ids, err := store.New(tx).DueAffiliates(ctx, now)
 	if err != nil {
 		return nil, fmt.Errorf("tìm CTV có hoa hồng đến hạn: %w", err)
 	}
 	out := map[string]int{"approved": 0, "skipped": 0}
 	for _, id := range ids {
-		if _, err := q.LockAffiliates(ctx, []uuid.UUID{id}); err != nil {
-			return nil, fmt.Errorf("khóa CTV: %w", err)
-		}
-		cs, err := q.LockDueCommissions(ctx, store.LockDueCommissionsParams{AffiliateID: id, Now: now})
+		approved, skipped, err := approveAffiliate(ctx, tx, s, id, Actor{TenantID: tenant}, now)
 		if err != nil {
-			return nil, fmt.Errorf("khóa hoa hồng đến hạn: %w", err)
+			return nil, err
 		}
-		okByOrder := map[uuid.UUID]bool{}
-		for _, c := range cs {
-			ok, seen := okByOrder[c.OrderID]
-			if !seen {
-				r, err := q.OrderApprovable(ctx, c.OrderID)
-				if err != nil {
-					return nil, fmt.Errorf("kiểm điều kiện duyệt: %w", err)
-				}
-				ok = r.ReviewOk && !r.ReturnOpen && (!s.RequireCODSettled || r.CodSettled)
-				okByOrder[c.OrderID] = ok
-			}
-			if !ok {
-				out["skipped"]++
-				continue
-			}
-			before := stateOf(c)
-			after, ps := before.Approve(now)
-			if err := saveState(ctx, tx, c, before, after, ps, Actor{TenantID: tenant}, now); err != nil {
-				return nil, err
-			}
-			out["approved"]++
-		}
+		out["approved"] += approved
+		out["skipped"] += skipped
 	}
 	if out["approved"] > 0 {
 		return out, w.signal(ctx, tx, tenant)
 	}
 	return out, nil
+}
+
+// approveAffiliate duyệt hoa hồng đến hạn của CTV id, đi hết các trang: cả trang chưa đạt cũng không chặn khoản đứng sau.
+// Dừng khi đã duyệt đủ approvePage, phần còn lại để lượt sau.
+func approveAffiliate(ctx context.Context, tx pgx.Tx, s Settings, id uuid.UUID, a Actor, now time.Time,
+) (approved, skipped int, err error) {
+	q := store.New(tx)
+	if _, err := q.LockAffiliates(ctx, []uuid.UUID{id}); err != nil {
+		return 0, 0, fmt.Errorf("khóa CTV: %w", err)
+	}
+	okByOrder := map[uuid.UUID]bool{}
+	page := store.LockDueCommissionsParams{AffiliateID: id, Now: now, Lim: approvePage}
+	for {
+		cs, err := q.LockDueCommissions(ctx, page)
+		if err != nil {
+			return 0, 0, fmt.Errorf("khóa hoa hồng đến hạn: %w", err)
+		}
+		for _, c := range cs {
+			ok, err := approveCommission(ctx, tx, s, c, okByOrder, a, now)
+			if err != nil {
+				return 0, 0, err
+			}
+			if ok {
+				approved++
+			} else {
+				skipped++
+			}
+			page.After = c.ID
+		}
+		if len(cs) < approvePage || approved >= approvePage {
+			return approved, skipped, nil
+		}
+	}
+}
+
+// approveCommission duyệt hoa hồng c đã khóa nếu đơn của nó đạt điều kiện; okByOrder nhớ kết quả của đơn đã xét.
+func approveCommission(ctx context.Context, tx pgx.Tx, s Settings, c Commission, okByOrder map[uuid.UUID]bool, a Actor,
+	now time.Time,
+) (bool, error) {
+	ok, seen := okByOrder[c.OrderID]
+	if !seen {
+		r, err := store.New(tx).OrderApprovable(ctx, c.OrderID)
+		if err != nil {
+			return false, fmt.Errorf("kiểm điều kiện duyệt: %w", err)
+		}
+		ok = r.ReviewOk && r.Delivered && !r.ReturnOpen && (!s.RequireCODSettled || r.CodSettled)
+		okByOrder[c.OrderID] = ok
+	}
+	if !ok {
+		return false, nil
+	}
+	before := stateOf(c)
+	after, ps := before.Approve(now)
+	return true, saveState(ctx, tx, c, before, after, ps, a, now)
 }
 
 // ReviewAttribution xử lý ghi nhận đang tạm giữ: release → tính; reject → không tính (hoa hồng đã vào sổ bị đảo, đã chi
