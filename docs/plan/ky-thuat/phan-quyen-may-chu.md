@@ -219,11 +219,11 @@ func maskPhone(u identity.AuthUser, p logging.Phone) string // có customer.phon
 - Che ở: đơn, đơn trùng, phiếu trả, khách, địa chỉ khách, sinh nhật, gọi lại, yêu cầu đổi địa chỉ, dữ liệu realtime. Không che SĐT của nhà cung cấp, kho, cộng tác viên, shop.
 - Tệp xuất và nội dung tin nhắn: người thiếu quyền thì cột SĐT của tệp cũng che; nội dung khách tự gõ trong tin nhắn không che, ghi rõ trong mô tả pull request.
 - Tìm theo SĐT vẫn dùng được khi gõ đủ số; tìm theo 4 số cuối vẫn như cũ.
-- **In phiếu:** tờ giấy đưa shipper cần số thật. API mới `listOrderPrintContacts`: `POST /api/v1/orders/print-contacts`, thân `orderIds` (1 đến 100), quyền `fulfillment.print`, trả tên và SĐT người nhận của đơn trong phạm vi xem; audit chỉ ghi số đơn. Phần này chờ chủ shop xác nhận (`phan-quyen.md`, mục Rà 25/12).
+- **In phiếu:** không có ngoại lệ (chủ shop chốt 25/12). Dữ liệu in lấy từ API đơn, nên người không có `customer.phone.read` in ra phiếu có SĐT che. Không thêm API trả số riêng cho việc in.
 - Lệnh ghi nhận SĐT có dấu `*` → 422 `phone_masked`; màn chỉ gửi SĐT khi người dùng gõ lại.
 - Migration: người đang có quyền riêng (do PQ-3 chuyển sang) nhận thêm `customer.phone.read`, để không ai tự nhiên mất số. 14 nhóm: không nhóm nào có sẵn, đúng như Nhanh.
 
-- [ ] **Bước 1: test thất bại.** `TestPhoneMask_EveryReadRoute`: gieo một SĐT duy nhất vào đơn, khách, địa chỉ, phiếu trả; gọi mọi route GET của nhân viên bằng người thiếu quyền → thân trả lời không chứa SĐT đó; danh sách loại trừ phải ghi lý do. `TestMaskedPhone_NotSaved`. `TestPrintContacts_NeedsPrint`, `TestPrintContacts_OutOfView`.
+- [ ] **Bước 1: test thất bại.** `TestPhoneMask_EveryReadRoute`: gieo một SĐT duy nhất vào đơn, khách, địa chỉ, phiếu trả; gọi mọi route GET của nhân viên bằng người thiếu quyền → thân trả lời không chứa SĐT đó; danh sách loại trừ phải ghi lý do. `TestMaskedPhone_NotSaved`. `TestPhoneMask_PrintData` (chỉ có `fulfillment.print` → dữ liệu in chỉ có 4 số cuối; thêm `customer.phone.read` → đủ số).
 - [ ] **Bước 2:** như PQ-1.
 
 ## PR PQ-7. Mật khẩu, phiên đăng nhập
