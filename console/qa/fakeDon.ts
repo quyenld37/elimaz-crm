@@ -443,6 +443,44 @@ function buildRow(i: number, now: number, done?: string): Row {
   };
 }
 
+/** Đơn của CTV giả (fakeCtv): không nằm trong danh sách đơn, chỉ mở được theo mã nội bộ để xem tại chỗ. */
+const CTV_ORDERS: Row[] = [];
+
+export function seedCtvOrder(
+  n: number,
+  code: string,
+  at: string,
+  label: "shipping" | "delivered",
+  lines: readonly { name: string; sku: string; qty: number; price: number }[],
+): { orderId: string; itemIds: string[] } {
+  const row = buildRow(100 + n, Date.now(), at);
+  const orderId = id(0x1f, n);
+  const items = lines.map((l, k) => {
+    const base = pick(VARIANTS, n + k);
+    const v = { ...base, sku: l.sku, price: l.price };
+    return { ...lineOf(v, l.qty, 0, id(0x2f, n * 10 + k), k), name: l.name };
+  });
+  Object.assign(row.order, {
+    id: orderId,
+    code,
+    items,
+    shippingFee: 0,
+    orderDiscount: 0,
+    couponDiscount: 0,
+    couponCode: undefined,
+    prepaidTotal: 0,
+    channel: "web",
+  });
+  money(row.order);
+  row.label = label;
+  Object.assign(row.order, { label, status: statusOf(label) });
+  row.shipment = undefined;
+  row.order.currentShipmentId = undefined;
+  row.timeline = [{ at, kind: "status", refId: id(0x4f, n), summary: { to: "new" }, actorType: "system" }];
+  CTV_ORDERS.push(row);
+  return { orderId, itemIds: items.map((x) => String((x as Obj).id)) };
+}
+
 const START = Date.now();
 const ROWS = Array.from({ length: TOTAL }, (_, i) => buildRow(i, START));
 
@@ -1337,8 +1375,9 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
   const m = /^\/orders\/([^/]+)(?:\/(.+))?$/u.exec(path);
   if (m === null) return undefined;
   const i = ROWS.findIndex((x) => x.order.id === m[1]);
-  const r = ROWS[i];
+  const r = ROWS[i] ?? CTV_ORDERS.find((x) => x.order.id === m[1]);
   if (r === undefined) return err(404, "not_found");
+  if (i < 0 && method !== "GET") return err(422, "order_not_editable");
   const o = r.order;
   const n = Number.parseInt(str(o.id).slice(-12), 16);
   switch (`${method} ${m[2] ?? ""}`) {

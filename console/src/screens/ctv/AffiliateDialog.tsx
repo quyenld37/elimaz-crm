@@ -1,5 +1,5 @@
 // Hồ sơ CTV (plan docs/plan/ctv.md việc 2): khung to trên danh sách, mở bằng ?ctv=<mã nội bộ>&the=<tab>. Tab Đơn và
-// hoa hồng (việc 4) còn chỗ giữ.
+// hoa hồng là bảng của Sổ hoa hồng (CommissionTable).
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
@@ -7,7 +7,6 @@ import { Copy, X } from "lucide-react";
 import { getAffiliate, getAffiliateSettings, type AffiliateDetail } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { DangLamLai } from "../../shell/DangLamLai";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,6 +16,7 @@ import { EmptyBlock, ErrorBlock, FullDialog, Money, StatusBadge, patchParams, us
 import { ActionButtons, ActionPopup } from "./AffiliateActions";
 import { AffiliateEditForm } from "./AffiliateForm";
 import { BalanceTab } from "./BalanceTab";
+import { CommissionTable } from "./CommissionTable";
 import { copyText } from "./copyText";
 import { STATUS_HUE, STATUS_TEXT, actionsOf, primaryOf, type ActionId } from "./ctvRules";
 import { InfoTab } from "./InfoTab";
@@ -187,8 +187,8 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
           ) : tab === "so" ? (
             <BalanceTab id={a.id} />
           ) : (
-            <Card className="py-0">
-              <DangLamLai />
+            <Card className="gap-0 py-0">
+              <CommissionTable affiliateId={a.id} />
             </Card>
           )}
         </div>

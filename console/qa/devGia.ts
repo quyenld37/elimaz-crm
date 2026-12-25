@@ -136,8 +136,13 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     const reply = fakeResponse(spec, req.method ?? "GET", pathname, profile);
     send(pathname === "/api/v1/me" ? { ...reply, body: sanPhamGrants(reply.body) } : reply);
 
-    function send(r: FakeResult) {
+    function send(r: FakeResult & { raw?: string; headers?: Record<string, string> }) {
       if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
+      if (r.raw !== undefined) {
+        res.writeHead(r.status, r.headers);
+        res.end(r.raw);
+        return;
+      }
       res.writeHead(r.status, { "content-type": "application/json" });
       res.end(r.body === null && r.status === 204 ? "" : JSON.stringify(r.body));
     }

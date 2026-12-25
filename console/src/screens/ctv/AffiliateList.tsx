@@ -141,7 +141,7 @@ export function AffiliateList() {
           tab={tab}
           countOf={countOf}
           onTab={(next) => {
-            change({ tab: next === "all" ? "" : next });
+            change({ "trang-thai": next === "all" ? "" : next });
           }}
         />
         <div className="flex shrink-0 flex-wrap items-center gap-2 p-3">
@@ -254,7 +254,7 @@ export function AffiliateList() {
           key={opened}
           id={opened}
           onClose={() => {
-            change({ ctv: "", the: "" });
+            change({ ctv: "", the: "", "hh-tt": "", hh: "" });
           }}
         />
       )}

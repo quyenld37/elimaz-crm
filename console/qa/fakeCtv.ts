@@ -9,11 +9,16 @@ import type {
   AffiliateSettings,
   AffiliateStatus,
   AffiliateTier,
+  Attribution,
+  Commission,
+  CommissionPayoutRef,
   FullPayoutProfile,
   LedgerEntry,
   MaskedPayoutProfile,
   WebAffiliateLink,
 } from "../src/api/index.ts";
+import type { AttributionReview } from "../src/screens/ctv/pendingApi.ts";
+import { seedCtvOrder } from "./fakeDon.ts";
 
 const DAY = 86_400_000;
 /** Chờ sau giao mới được duyệt, ngưỡng chi, mức bắt đầu khấu trừ thuế: như cài đặt mặc định. */
@@ -34,8 +39,6 @@ export interface FakeCtvRow {
   affiliate: Affiliate;
   /** Hồ sơ nhận tiền, số đầy đủ (bịa); chỉ reveal trả ra nguyên, đường khác qua `masked`. */
   profile: FullPayoutProfile | null;
-  /** Hoa hồng của đơn chưa giao xong (chưa vào sổ). */
-  estimated: number;
   /** Cũ trước, mới sau. */
   ledger: LedgerEntry[];
   ordersRecent: number;
@@ -46,7 +49,10 @@ export interface FakeCtvRow {
 export function balancesOf(r: FakeCtvRow): AffiliateBalances {
   const sum = (k: "pending" | "approved" | "paid" | "taxWithheld") => r.ledger.reduce((n, e) => n + e[k], 0);
   return {
-    estimated: r.estimated,
+    estimated: COMMISSIONS.filter((c) => c.affiliateId === r.affiliate.id && c.status === "estimated").reduce(
+      (n, c) => n + (c.amount ?? 0) - c.reversedAmount,
+      0,
+    ),
     pending: sum("pending"),
     approved: sum("approved"),
     paid: sum("paid"),
@@ -101,32 +107,186 @@ function codeOf(name: string): string {
   return code;
 }
 
-function history(i: number, joinedDays: number) {
-  const now = Date.now();
-  const ledger: LedgerEntry[] = [];
-  const add = (
-    kind: LedgerEntry["kind"],
-    daysAgo: number,
-    orderCode: string,
-    delta: Partial<Pick<LedgerEntry, "pending" | "approved" | "paid" | "taxWithheld">>,
-    reason = "",
-  ) => {
-    ledger.push({
-      id: `${idOf(i)}-${String(ledger.length)}`,
-      kind,
-      reason,
-      actorType: kind === "payout" ? "staff" : "system",
-      ...(kind === "payout" ? { actorName: "Thu Hà" } : {}),
-      createdAt: new Date(now - daysAgo * DAY).toISOString(),
-      orderCode,
-      pending: 0,
-      approved: 0,
-      paid: 0,
-      taxWithheld: 0,
-      ...delta,
-    });
-  };
+type Attr = Omit<Attribution, "commission"> & AttributionReview;
 
+const COMMISSIONS: Commission[] = [];
+const ATTRIBUTIONS: Attr[] = [];
+/** Khoản chi của từng hoa hồng. */
+const PAYOUTS = new Map<string, CommissionPayoutRef[]>();
+/** Bút toán thuộc hoa hồng nào. */
+const ENTRY_OF = new Map<string, string>();
+
+const ITEMS = [
+  ["Sơ mi dài tay linen nữ - Xanh - S", "EA27.044-XANH-S"],
+  ["Đầm lụa cổ V tay lỡ dáng xòe công sở, có đai rời cùng màu (bản phối đặc biệt) - Đỏ đô - XL", "EA26.118-DODO-XL"],
+  ["Chân váy bút chì xẻ sau - Đen - M", "EA25.210-DEN-M"],
+  ["Quần âu ống suông cạp cao - Be - L", "EA24.077-BE-L"],
+  ["Áo kiểu cổ nơ tay phồng - Trắng - S", "EA27.090-TRANG-S"],
+] as const;
+
+interface LineSpec {
+  eligible: number;
+  qty?: number;
+  returned?: number;
+  /** Lúc đặt đơn không quy tắc nào khớp. */
+  noRule?: boolean;
+}
+
+interface OrderSpec {
+  code: string;
+  /** Giao cách đây mấy ngày; bỏ trống: chưa giao xong. */
+  delivered?: number;
+  /** Chưa giao thì đặt cách đây mấy ngày. */
+  placed?: number;
+  lines: readonly LineSpec[];
+  source?: Attribution["sourceType"];
+  review?: Attribution["reviewStatus"];
+  reason?: string;
+  note?: string;
+  by?: string;
+  /** Còn phiếu trả hàng đang mở: hết hạn vẫn chờ. */
+  returnOpen?: boolean;
+}
+
+const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+
+type Money = Partial<Pick<LedgerEntry, "pending" | "approved" | "paid" | "taxWithheld">>;
+
+function entry(
+  r: FakeCtvRow,
+  kind: LedgerEntry["kind"],
+  at: string,
+  orderCode: string,
+  delta: Money,
+  commissionId?: string,
+  reason = "",
+) {
+  const id = `${r.affiliate.id}-${String(r.ledger.length)}`;
+  if (commissionId !== undefined) ENTRY_OF.set(id, commissionId);
+  r.ledger.push({
+    id,
+    kind,
+    reason,
+    actorType: kind === "payout" ? "staff" : "system",
+    ...(kind === "payout" ? { actorName: "Thu Hà" } : {}),
+    createdAt: at,
+    ...(commissionId === undefined ? {} : { commissionId }),
+    orderCode,
+    pending: 0,
+    approved: 0,
+    paid: 0,
+    taxWithheld: 0,
+    ...delta,
+  });
+}
+
+let orderNo = 0;
+
+/** Một đơn của CTV: ghi nhận, hoa hồng từng món, bút toán tới lúc được duyệt. Đơn mở xem được ở màn Đơn hàng giả. */
+function addOrder(r: FakeCtvRow, spec: OrderSpec): Commission[] {
+  const n = ++orderNo;
+  const a = r.affiliate;
+  const days = spec.delivered;
+  const createdAt = ago(days === undefined ? (spec.placed ?? 2) : days + 4);
+  const lines = spec.lines.map((l, k) => {
+    const [productName, sku] = ITEMS[(n + k) % ITEMS.length] ?? ITEMS[0];
+    return { ...l, qty: l.qty ?? 1, productName, sku };
+  });
+  const { orderId, itemIds } = seedCtvOrder(
+    n,
+    spec.code,
+    createdAt,
+    days === undefined ? "shipping" : "delivered",
+    lines.map((l) => ({ name: l.productName, sku: l.sku, qty: l.qty, price: l.eligible / l.qty })),
+  );
+  const review = spec.review ?? "ok";
+  const reviewedAt = spec.by === undefined ? undefined : ago(Math.max((days ?? spec.placed ?? 2) - 1, 0));
+  ATTRIBUTIONS.push({
+    id: idOf(2_000 + n),
+    orderId,
+    orderCode: spec.code,
+    orderStatus: days === undefined ? "confirmed" : "delivered",
+    affiliateId: a.id,
+    affiliateCode: a.code ?? "",
+    affiliateName: a.fullName,
+    sourceType: spec.source ?? (n % 2 === 0 ? "code" : "link"),
+    model: "last_click",
+    windowDays: 7,
+    reviewStatus: review,
+    reviewReason: spec.reason ?? "",
+    attributedAt: createdAt,
+    grandTotal: lines.reduce((x, l) => x + l.eligible, 0),
+    version: 1,
+    ...(spec.by === undefined ? {} : { reviewedByName: spec.by, reviewedAt }),
+    ...(spec.note === undefined ? {} : { reviewNote: spec.note }),
+  });
+  return lines.map((l, k) => {
+    const amount = l.noRule === true ? undefined : Math.round(l.eligible / 10);
+    const c: Commission = {
+      id: idOf(10_000 + n * 10 + k),
+      orderId,
+      orderCode: spec.code,
+      orderItemId: itemIds[k] ?? orderId,
+      affiliateId: a.id,
+      affiliateCode: a.code ?? "",
+      affiliateName: a.fullName,
+      sku: l.sku,
+      productName: l.productName,
+      quantity: l.qty,
+      eligibleAmount: l.eligible,
+      ...(amount === undefined ? {} : { rateBp: 1000, amount }),
+      reversedAmount: 0,
+      returnedQty: 0,
+      status: "estimated",
+      cancelReason: "",
+      reviewStatus: review,
+      createdAt,
+    };
+    COMMISSIONS.push(c);
+    if (review === "rejected") {
+      c.status = "cancelled";
+      c.cancelReason = "attribution_rejected";
+      return c;
+    }
+    if (days === undefined || amount === undefined) return c;
+    c.status = "pending";
+    c.deliveredAt = ago(days);
+    c.approveAfter = ago(days - WAIT);
+    entry(r, "accrual", ago(days), spec.code, { pending: amount }, c.id);
+    const back = l.returned ?? 0;
+    if (back > 0) {
+      c.returnedQty = back;
+      c.reversedAmount = Math.round((amount * back) / l.qty);
+      entry(r, "reversal", ago(days - 1), spec.code, { pending: -c.reversedAmount }, c.id);
+    }
+    if (days > WAIT && review === "ok" && spec.returnOpen !== true) {
+      c.status = "approved";
+      c.approvedAt = c.approveAfter;
+      const net = amount - c.reversedAmount;
+      entry(r, "approve", c.approveAfter, spec.code, { pending: -net, approved: net }, c.id);
+    }
+    return c;
+  });
+}
+
+/** Kỳ chi đã qua: gom hoa hồng được duyệt từ lâu, đủ ngưỡng thì đã trả. */
+function payOut(r: FakeCtvRow, cs: readonly Commission[]) {
+  const due = cs.filter((c) => c.status === "approved" && Date.parse(c.approvedAt ?? "") < Date.now() - 20 * DAY);
+  const ready = due.reduce((n, c) => n + (c.amount ?? 0) - c.reversedAmount, 0);
+  if (ready < THRESHOLD) return;
+  const tax = ready >= TAX_FROM ? Math.round(ready / 10) : 0;
+  const paidAt = ago(18);
+  for (const c of due) {
+    c.status = "paid";
+    c.paidAt = paidAt;
+    PAYOUTS.set(c.id, [
+      { payoutId: idOf(3_000), period: ago(40).slice(0, 7), status: "paid", paidAt, referenceLast4: "4821" },
+    ]);
+  }
+  entry(r, "payout", paidAt, "", { approved: -ready, paid: ready - tax, taxWithheld: tax });
+}
+
+function history(r: FakeCtvRow, i: number, joinedDays: number) {
   // Đơn đã giao, cũ trước. Người số dư âm chỉ có đơn cũ, đã trả hết rồi bị thu lại.
   const count = i === NEGATIVE ? 4 : i === TAXED ? 9 : i % 6;
   const orders = Array.from({ length: count }, (_, k) => ({
@@ -134,30 +294,91 @@ function history(i: number, joinedDays: number) {
     daysAgo: Math.min(joinedDays - 1, (count - 1 - k) * 8 + 3 + (i % 5) + (i === NEGATIVE ? 45 : 0)),
     eligible: (150_000 + ((i * 37 + k * 53) % 20) * 35_000) * (i === TAXED ? 40 : 1),
   }));
-  let ready = 0;
-  for (const o of orders) {
-    const fee = Math.round(o.eligible / 10);
-    add("accrual", o.daysAgo, o.code, { pending: fee });
-    if (o.daysAgo <= WAIT) continue;
-    add("approve", o.daysAgo - WAIT, o.code, { pending: -fee, approved: fee });
-    // Đã duyệt từ kỳ trước thì đã nằm trong một lần chi.
-    if (o.daysAgo > WAIT + 20) ready += fee;
+  const made = orders.map((o) =>
+    addOrder(r, { code: o.code, delivered: o.daysAgo, lines: [{ eligible: o.eligible }] }),
+  );
+  payOut(r, made.flat());
+  const first = made[0]?.[0];
+  if (i === NEGATIVE && first?.amount !== undefined) {
+    first.returnedQty = first.quantity;
+    first.reversedAmount = first.amount;
+    entry(
+      r,
+      "clawback",
+      ago(2),
+      first.orderCode,
+      { approved: -first.amount },
+      first.id,
+      "Khách trả hàng sau khi đã chi",
+    );
   }
-  if (ready >= THRESHOLD) {
-    const tax = ready >= TAX_FROM ? Math.round(ready / 10) : 0;
-    add("payout", 18, "", { approved: -ready, paid: ready - tax, taxWithheld: tax });
-  }
-  const first = orders[0];
-  if (i === NEGATIVE && first !== undefined) {
-    add("clawback", 2, first.code, { approved: -Math.round(first.eligible / 10) }, "Khách trả hàng sau khi đã chi");
-  }
-  ledger.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const recent = orders.filter((o) => o.daysAgo <= 30);
-  return {
-    ledger,
-    ordersRecent: recent.length,
-    deliveredRecent: recent.reduce((n, o) => n + o.eligible, 0),
-  };
+  r.ordersRecent = recent.length;
+  r.deliveredRecent = recent.reduce((n, o) => n + o.eligible, 0);
+  // Đơn chưa giao: chỉ người đang hoạt động, một số người.
+  if (r.affiliate.status === "active" && i !== NEGATIVE && i % 4 === 1) {
+    addOrder(r, { code: `DH${String(30_000_000 + i * 100 + 90)}`, lines: [{ eligible: 450_000 }] });
+    r.ordersRecent += 1;
+  }
+  special(r, i);
+  r.ledger.sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+}
+
+/** Các ca để soát Sổ hoa hồng và Cần xem. */
+function special(r: FakeCtvRow, i: number) {
+  if (i === activeAt(4)) {
+    addOrder(r, { code: "DH31000001", placed: 1, lines: [{ eligible: 500_000, noRule: true }] });
+    addOrder(r, { code: "DH31000002", placed: 2, lines: [{ eligible: 409_000 }] });
+    addOrder(r, {
+      code: "DH31000003",
+      delivered: 5,
+      lines: [409_000, 379_000, 419_000, 329_000, 399_000].map((eligible) => ({ eligible })),
+    });
+    addOrder(r, { code: "DH31000004", delivered: 6, lines: [{ eligible: 758_000, qty: 2, returned: 1 }] });
+    addOrder(r, { code: "DH31000005", delivered: 20, returnOpen: true, lines: [{ eligible: 649_000 }] });
+    addOrder(r, {
+      code: "DH31000006",
+      placed: 3,
+      review: "rejected",
+      reason: "manual",
+      by: "Minh Anh",
+      note: "Khách xác nhận tự tìm shop, không qua CTV",
+      lines: [{ eligible: 329_000 }],
+    });
+    addOrder(r, {
+      code: "DH31000007",
+      delivered: 3,
+      source: "staff",
+      by: "Thu Hà",
+      note: "Khách quên nhập mã, CTV gửi ảnh chat lúc khách đặt",
+      lines: [{ eligible: 1_259_000 }],
+    });
+  }
+  if (i === activeAt(5))
+    addOrder(r, {
+      code: "DH31000008",
+      placed: 1,
+      review: "held",
+      reason: "same_address",
+      lines: [{ eligible: 879_000 }],
+    });
+  if (i === activeAt(6))
+    addOrder(r, {
+      code: "DH31000009",
+      delivered: 3,
+      review: "held",
+      reason: "burst",
+      lines: [{ eligible: 379_000 }, { eligible: 419_000 }],
+    });
+  if (i === LONG)
+    addOrder(r, {
+      code: "DH31000010",
+      placed: 4,
+      review: "held",
+      reason: "same_address",
+      lines: [{ eligible: 98_765_000 }],
+    });
+  if (i === activeAt(7)) addOrder(r, { code: "DH31000011", placed: 5, lines: [{ eligible: 599_000, noRule: true }] });
 }
 
 const last4 = (s: string) => s.slice(-4);
@@ -211,10 +432,7 @@ function build(i: number, status: AffiliateStatus, erased = false): FakeCtvRow {
   const tier: AffiliateTier = i % 9 === 4 ? "koc" : i % 17 === 8 ? "strategic" : "ctv";
   const at = (d: number) => new Date(Date.now() - d * DAY).toISOString();
   const createdAt = at(joinedDays);
-  const h = approved && !erased ? history(i, joinedDays) : { ledger: [], ordersRecent: 0, deliveredRecent: 0 };
-  // Đơn chưa giao: chỉ người đang hoạt động, một số người.
-  const waiting = status === "active" && i !== NEGATIVE && i % 4 === 1 ? 1 : 0;
-  return {
+  const row: FakeCtvRow = {
     affiliate: {
       id: idOf(erased ? 900 + i : i),
       ...(approved ? { code: codeOf(name), approvedAt: at(joinedDays - 1) } : {}),
@@ -236,10 +454,12 @@ function build(i: number, status: AffiliateStatus, erased = false): FakeCtvRow {
       version: 1,
     },
     profile: approved && i % 7 !== 3 ? buildProfile(i, name, i % 5 !== 2, at(joinedDays - 1)) : null,
-    estimated: waiting * 45_000,
-    ...h,
-    ordersRecent: h.ordersRecent + waiting,
+    ledger: [],
+    ordersRecent: 0,
+    deliveredRecent: 0,
   };
+  if (approved && !erased) history(row, i, joinedDays);
+  return row;
 }
 
 const SO = process.env.CRM_CTV_SO;
@@ -295,6 +515,11 @@ export const ctvSettings = (): AffiliateSettings => ({
 interface Answer {
   status: number;
   body: unknown;
+  /** Không bao giờ trả lời. */
+  hang?: boolean;
+  /** Tệp tải xuống: trả nguyên chuỗi này thay cho body JSON. */
+  raw?: string;
+  headers?: Record<string, string>;
 }
 const fail = (status: number, error: string, more: Record<string, unknown> = {}): Answer => ({
   status,
@@ -355,7 +580,6 @@ function create(body: Record<string, unknown>): Answer {
   CTV_ROWS.unshift({
     affiliate,
     profile: null,
-    estimated: 0,
     ledger: [],
     ordersRecent: 0,
     deliveredRecent: 0,
@@ -454,6 +678,176 @@ function ledger(r: FakeCtvRow, q: URLSearchParams): Answer {
       ...(end < rows.length ? { nextCursor: String(end) } : {}),
     },
   };
+}
+
+// Sổ hoa hồng, Cần xem (plan việc 4).
+
+const newest = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
+  b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+
+function page<T>(rows: readonly T[], q: URLSearchParams, size = 50) {
+  const start = Number(q.get("cursor") ?? 0);
+  const end = start + Number(q.get("limit") ?? size);
+  return { items: rows.slice(start, end), ...(end < rows.length ? { nextCursor: String(end) } : {}) };
+}
+
+const filtered = (q: URLSearchParams) => {
+  const text = (q.get("q") ?? "").trim().toLowerCase();
+  return COMMISSIONS.filter(
+    (c) =>
+      (q.get("status") === null || c.status === q.get("status")) &&
+      (q.get("affiliateId") === null || c.affiliateId === q.get("affiliateId")) &&
+      (q.get("orderId") === null || c.orderId === q.get("orderId")) &&
+      (q.get("missingRule") !== "true" || (c.amount === undefined && c.status !== "cancelled")) &&
+      (text === "" || c.orderCode.toLowerCase().includes(text) || c.affiliateCode.toLowerCase().includes(text)),
+  ).sort(newest);
+};
+
+const attributionView = (a: Attr): Attribution & AttributionReview => ({
+  ...a,
+  commission: COMMISSIONS.filter(
+    (c) => c.orderId === a.orderId && c.affiliateId === a.affiliateId && c.status !== "cancelled",
+  ).reduce((n, c) => n + (c.amount ?? 0) - c.reversedAmount, 0),
+});
+
+function commissionDetail(c: Commission): Answer {
+  const row = CTV_ROWS.find((r) => r.affiliate.id === c.affiliateId);
+  const attribution = ATTRIBUTIONS.find((a) => a.orderId === c.orderId);
+  if (row === undefined || attribution === undefined) return fail(404, "not_found");
+  return {
+    status: 200,
+    body: {
+      commission: c,
+      attribution: attributionView(attribution),
+      ledger: row.ledger.filter((e) => ENTRY_OF.get(e.id) === c.id).reverse(),
+      payouts: PAYOUTS.get(c.id) ?? [],
+    },
+  };
+}
+
+/** Writer.ReviewAttribution: cùng thứ tự kiểm (lý do, còn giữ, version). */
+function review(a: Attr, release: boolean, reason: string, by: string): Answer {
+  if (length(reason) > 500 || (!release && length(reason) < 3)) return fail(422, "invalid_input");
+  if (a.reviewStatus !== "held") return fail(422, "invalid_transition");
+  a.reviewStatus = release ? "ok" : "rejected";
+  a.reviewReason = release ? "" : "manual";
+  a.reviewNote = reason;
+  a.reviewedByName = by;
+  a.reviewedAt = new Date().toISOString();
+  a.version += 1;
+  const row = CTV_ROWS.find((r) => r.affiliate.id === a.affiliateId);
+  for (const c of COMMISSIONS.filter((x) => x.orderId === a.orderId)) {
+    c.reviewStatus = a.reviewStatus;
+    if (release || c.status === "cancelled") continue;
+    const net = (c.amount ?? 0) - c.reversedAmount;
+    if (row !== undefined && c.status === "pending")
+      entry(row, "reversal", a.reviewedAt, c.orderCode, { pending: -net }, c.id);
+    c.status = "cancelled";
+    c.cancelReason = "attribution_rejected";
+    delete c.approveAfter;
+  }
+  return { status: 200, body: attributionView(a) };
+}
+
+/** Tệp giả: chữ ngăn bằng tab, chỉ để thử nút tải. */
+function exportFile(q: URLSearchParams): Answer {
+  const rows = filtered(q)
+    .slice(0, 20_000)
+    .map((c) =>
+      [c.orderCode, c.affiliateCode, c.sku, c.quantity, c.eligibleAmount, c.amount ?? "", c.status].join("\t"),
+    );
+  const name = `so-hoa-hong-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  return {
+    status: 200,
+    body: null,
+    raw: rows.join("\n"),
+    headers: {
+      "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "content-disposition": `attachment; filename="${name}"`,
+    },
+  };
+}
+
+/** Lần đối soát gần nhất; ?thu=lech: sổ lệch, kỳ chi bị khóa. */
+const reconcileRuns = (mismatch: boolean): Answer => ({
+  status: 200,
+  body: {
+    items: [
+      {
+        id: idOf(4_000),
+        ranAt: ago(0.2),
+        ok: !mismatch,
+        findings: mismatch
+          ? [
+              { check: "commission_ledger", refId: idOf(4_001), got: 120_000, want: 80_000 },
+              { check: "payout_ledger", refId: idOf(4_002), got: 0, want: 1_250_000 },
+            ]
+          : [],
+      },
+    ],
+    payoutsLocked: mismatch,
+  },
+});
+
+/**
+ * Đường của Sổ hoa hồng và Cần xem. ?thu= trên màn: rong, loi-so, loi-xem, cam (403), cham (đang tải), con-trang (Cần
+ * xem còn trang sau), nguoi-khac (người khác xử lý trước), lech.
+ */
+function money(
+  method: string,
+  path: string,
+  q: URLSearchParams,
+  body: Record<string, unknown>,
+  thu: readonly string[],
+  idem: string | undefined,
+): Answer | undefined {
+  const match = /^\/affiliate-(commissions|attributions|reconcile-runs)(\/.*)?$/u.exec(path);
+  if (match === null) return undefined;
+  const [, kind, rest = ""] = match;
+  if (method === "GET") {
+    if (thu.includes("cham")) return { status: 200, body: null, hang: true };
+    if (thu.includes("cam")) return fail(403, "forbidden");
+    if (thu.includes("loi-so") && kind === "commissions" && q.get("missingRule") === null) return fail(500, "internal");
+    if (thu.includes("loi-xem") && (kind === "attributions" || q.get("missingRule") === "true"))
+      return fail(500, "internal");
+  }
+  const empty = thu.includes("rong");
+  if (thu.includes("con-trang")) q.set("limit", "1");
+  if (kind === "reconcile-runs") return method === "GET" ? reconcileRuns(thu.includes("lech")) : undefined;
+  if (kind === "commissions") {
+    if (rest === "") {
+      const rows = empty ? [] : filtered(q);
+      return { status: 200, body: { ...page(rows, q), total: rows.length } };
+    }
+    if (rest === "/export") return exportFile(q);
+    const c = COMMISSIONS.find((x) => `/${x.id}` === rest);
+    return c === undefined ? fail(404, "not_found") : commissionDetail(c);
+  }
+  if (rest === "") {
+    const rows = empty
+      ? []
+      : ATTRIBUTIONS.filter((a) => q.get("reviewStatus") === null || a.reviewStatus === q.get("reviewStatus")).sort(
+          (a, b) => b.attributedAt.localeCompare(a.attributedAt),
+        );
+    const got = page(rows, q);
+    return { status: 200, body: { ...got, items: got.items.map(attributionView) } };
+  }
+  const byOrder = /^\/by-order\/([^/]+)$/u.exec(rest)?.[1];
+  if (byOrder !== undefined) {
+    const a = ATTRIBUTIONS.find((x) => x.orderId === byOrder);
+    return a === undefined ? fail(404, "not_found") : { status: 200, body: attributionView(a) };
+  }
+  const id = /^\/([^/]+)\/review$/u.exec(rest)?.[1];
+  const a = ATTRIBUTIONS.find((x) => x.id === id);
+  if (method !== "POST" || id === undefined) return undefined;
+  if (a === undefined) return fail(404, "not_found");
+  if (thu.includes("bo-affiliate.attribution.manage")) return fail(403, "forbidden");
+  return once(idem, () => {
+    if (thu.includes("nguoi-khac") && a.reviewStatus === "held")
+      review(a, false, "Khách báo không đặt đơn này", "Minh Anh");
+    if (body.version !== a.version && a.reviewStatus === "held") return fail(409, "version_conflict");
+    return review(a, body.release === true, text(body.reason), "Quyên");
+  });
 }
 
 // Các thao tác: cùng thứ tự kiểm và mã lỗi của internal/modules/affiliate.
@@ -682,6 +1076,8 @@ export function ctvGia(
   const can = (permission: string) => !off.includes(`bo-${permission}`);
   const manage = can("affiliate.manage");
   const path = url.pathname.replace(/^\/api\/v1/u, "");
+  const own = money(method, path, new URLSearchParams(url.searchParams), body, off, idem);
+  if (own !== undefined) return own;
   if (method === "GET" && path === "/affiliate-settings") return { status: 200, body: ctvSettings() };
   if (path === "/affiliates") {
     if (method === "GET") return list(url.searchParams);

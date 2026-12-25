@@ -49,7 +49,7 @@ export const TABS: readonly { key: AffiliateStatus | "all"; text: string }[] = [
 /** Tab, nhóm, ô Đã xóa nằm trên đường link; chữ tìm thì không. */
 export function readUrl(sp: URLSearchParams) {
   return {
-    tab: TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all",
+    tab: TABS.find((t) => t.key === sp.get("trang-thai"))?.key ?? "all",
     tier: OPEN_TIERS.find((t) => t === sp.get("nhom")),
     erased: sp.get("da-xoa") === "1",
   };

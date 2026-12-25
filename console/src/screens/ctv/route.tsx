@@ -5,6 +5,7 @@ import { Navigate, useParams } from "react-router";
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { AffiliateList } from "./AffiliateList";
+import { LedgerScreen } from "./LedgerScreen";
 
 /** Đường /ctv/:id mở đúng hồ sơ đó trên danh sách. */
 function AffiliateRedirect() {
@@ -30,7 +31,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "CTV",
     permission: "affiliate.read",
     order: 20,
-    element: <DangLamLai />,
+    element: <LedgerScreen />,
   },
   {
     path: "/ctv/ky-chi",
