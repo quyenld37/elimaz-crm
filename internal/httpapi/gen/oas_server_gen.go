@@ -1385,6 +1385,19 @@ type Handler interface {
 	//
 	// GET /api/v1/conversations/{id}/presence
 	GetPresence(ctx context.Context, params GetPresenceParams) (GetPresenceRes, error)
+	// GetPrintTemplateVersion implements getPrintTemplateVersion operation.
+	//
+	// Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3).
+	//
+	// GET /api/v1/settings/print-templates/history/{id}
+	GetPrintTemplateVersion(ctx context.Context, params GetPrintTemplateVersionParams) (GetPrintTemplateVersionRes, error)
+	// GetPrintTemplates implements getPrintTemplates operation.
+	//
+	// Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của
+	// CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.
+	//
+	// GET /api/v1/settings/print-templates
+	GetPrintTemplates(ctx context.Context) (GetPrintTemplatesRes, error)
 	// GetProduct implements getProduct operation.
 	//
 	// Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả
@@ -2106,6 +2119,12 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/permissions
 	ListPermissions(ctx context.Context) (ListPermissionsRes, error)
+	// ListPrintTemplateHistory implements listPrintTemplateHistory operation.
+	//
+	// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
+	//
+	// GET /api/v1/settings/print-templates/history
+	ListPrintTemplateHistory(ctx context.Context, params ListPrintTemplateHistoryParams) (ListPrintTemplateHistoryRes, error)
 	// ListProducts implements listProducts operation.
 	//
 	// WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
@@ -2807,6 +2826,18 @@ type Handler interface {
 	//
 	// PUT /api/v1/content/looks
 	SaveLooks(ctx context.Context, req *SaveLooksRequest, params SaveLooksParams) (SaveLooksRes, error)
+	// SavePrintTemplate implements savePrintTemplate operation.
+	//
+	// Version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng
+	// nội dung và số bản in với bản đang dùng thì không thêm bản, trả bản đang
+	// dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+	// kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422
+	// print_template_unsafe; từ khóa lạ, sai kiểu, sai chỗ, khối không đóng → 422
+	// print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+	// print_template_too_long.
+	//
+	// PUT /api/v1/settings/print-templates/{kind}
+	SavePrintTemplate(ctx context.Context, req *SavePrintTemplateRequest, params SavePrintTemplateParams) (SavePrintTemplateRes, error)
 	// SaveWebCampaign implements saveWebCampaign operation.
 	//
 	// Lưu nội dung khi revision khớp (409 version_conflict); đang bật → 409 campaign_running,

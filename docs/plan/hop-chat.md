@@ -86,7 +86,7 @@ Phần B:
 3. Đổi bộ lọc → danh sách đổi ngay, bộ lọc đang bật hiện thành chip có x. Lần sau mở lại vẫn giữ bộ lọc cũ.
 4. Cuộn tới cuối → tự tải thêm 50 hội thoại.
 
-**Điện thoại:** danh sách chiếm cả màn → bấm vào thì khung chat chiếm cả màn, có nút quay lại → nút "Thông tin khách" mở ngăn kéo từ dưới, trong đó có hai tab. Màn từ 768 đến 1100: hai cột, khung phải mở bằng nút.
+**Điện thoại:** danh sách chiếm cả màn → bấm vào thì khung chat chiếm cả màn, có nút quay lại → nút "Thông tin khách" mở ngăn kéo từ dưới, trong đó có hai tab. Màn từ 768 đến 1359: hai cột, khung phải mở bằng nút; từ 1360 mới đủ ba cột (chủ shop 25/12, thay mốc 1100: menu trái mở thì khung chat quá hẹp).
 
 **Khóa gì:** nút "Khách chưa trả lời" (việc 10).
 
