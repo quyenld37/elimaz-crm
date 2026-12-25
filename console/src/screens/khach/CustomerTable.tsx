@@ -1,0 +1,243 @@
+// Các dòng của danh sách khách. Máy tính: một bảng; điện thoại: mỗi khách một thẻ.
+import { Link } from "react-router";
+import { ChevronDown, Ellipsis, Filter, Phone, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "cn";
+import { oftenReturns } from "../../shared/CustomerBar";
+import {
+  type Columns,
+  LockedItem,
+  Money,
+  StatusBadge,
+  TEXT_LATER,
+  displayPhone,
+  formatCount,
+  formatDate,
+} from "../../shared/khung";
+import type { CustomerColumnId } from "./customerColumns";
+import type { CustomerRow } from "./pendingApi";
+
+interface RowProps {
+  can: (perm: string) => boolean;
+}
+
+const addressText = (c: CustomerRow) => {
+  const a = c.defaultAddress?.address;
+  const text = [a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
+  return text === "" ? "Chưa có địa chỉ" : text;
+};
+
+const None = ({ text = "–" }: { text?: string }) => <span className="text-foreground-mid">{text}</span>;
+
+/** Menu của một số như màn Đơn hàng. Đường sang Đơn hàng chỉ mang mã khách, không mang SĐT. */
+function PhoneMenu({ c, phone, can }: RowProps & { c: CustomerRow; phone: string }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          className="-ml-1 h-6 gap-1 px-1 text-primary-strong tabular-nums hover:text-primary-strong max-md:h-9"
+        >
+          {displayPhone(phone)}
+          <ChevronDown className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-52">
+        {can("order.read") && (
+          <DropdownMenuItem asChild className="py-1.5">
+            <Link to={`/don?khach=${c.id}&ky=all`}>
+              <Filter /> Lọc đơn của khách
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {can("order.create") && (
+          <DropdownMenuItem asChild className="py-1.5">
+            <Link to={`/don?moi=${c.id}`}>
+              <Plus /> Tạo đơn cho khách
+            </Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem asChild className="py-1.5">
+          <a href={`tel:${phone}`}>
+            <Phone /> Gọi điện
+          </a>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function Phones({ c, can }: RowProps & { c: CustomerRow }) {
+  if (c.phones.length === 0) return <None text="Chưa có SĐT" />;
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      {c.phones.map((p) => (
+        <PhoneMenu key={p} c={c} phone={p} can={can} />
+      ))}
+    </div>
+  );
+}
+
+function RowMenu({ c, can }: RowProps & { c: CustomerRow }) {
+  if (!can("customer.write")) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="max-md:size-9" aria-label={`Thao tác với ${c.fullName}`}>
+          <Ellipsis />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <LockedItem text="Sửa" />
+        <LockedItem text="Xóa" />
+        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function Name({ c }: { c: CustomerRow }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="truncate font-semibold">{c.fullName}</span>
+      {oftenReturns(c.stats) && <StatusBadge hue="orange">Hay hoàn</StatusBadge>}
+    </div>
+  );
+}
+
+const ALIGN: Partial<Record<CustomerColumnId, string>> = {
+  code: "pl-4",
+  total: "text-right",
+  buys: "text-right",
+  cycle: "text-right",
+  idle: "text-right",
+};
+
+function CustomerCell({
+  id,
+  c,
+  columns,
+  can,
+}: RowProps & { id: CustomerColumnId; c: CustomerRow; columns: Columns<CustomerColumnId> }) {
+  const s = c.stats;
+  switch (id) {
+    case "code":
+      return <span className="tabular-nums">{c.code}</span>;
+    case "name":
+      return (
+        <>
+          <Name c={c} />
+          {!columns.has("address") && <div className="line-clamp-2 text-xs text-foreground-mid">{addressText(c)}</div>}
+        </>
+      );
+    case "address":
+      return <div className="line-clamp-2">{addressText(c)}</div>;
+    case "phone":
+      return <Phones c={c} can={can} />;
+    case "birthday":
+      return c.birthday === undefined ? <None /> : <span className="tabular-nums">{formatDate(c.birthday)}</span>;
+    case "total":
+      return <Money value={s.totalSpent} className="font-semibold" />;
+    case "buys":
+      return <span className="tabular-nums">{formatCount(s.deliveredCount)}</span>;
+    case "last":
+      return s.lastPurchaseAt === undefined ? (
+        <None text="Chưa mua" />
+      ) : (
+        <span className="tabular-nums">{formatDate(s.lastPurchaseAt)}</span>
+      );
+    case "cycle":
+      return s.cycleDays === undefined ? <None /> : <span className="tabular-nums">{formatCount(s.cycleDays)}</span>;
+    case "idle":
+      return s.idleDays === undefined ? <None /> : <span className="tabular-nums">{formatCount(s.idleDays)}</span>;
+    case "menu":
+      return <RowMenu c={c} can={can} />;
+  }
+}
+
+export function DesktopTable({
+  rows,
+  columns,
+  measure,
+  can,
+}: RowProps & {
+  rows: readonly CustomerRow[];
+  columns: Columns<CustomerColumnId>;
+  measure: Columns<CustomerColumnId>["measure"];
+}) {
+  return (
+    <div ref={measure}>
+      {/* Kẻ nằm ở từng ô (border-separate): kẻ của dòng không đi theo cột ghim khi cuộn. */}
+      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: columns.total }}>
+        <TableHeader className="sticky top-0 z-10 bg-muted">
+          <TableRow className="bg-inherit hover:bg-inherit">
+            {columns.shown.map((col) => (
+              <TableHead
+                key={col.id}
+                style={{ ...col.style, width: col.width }}
+                className={cn("border-b text-small font-semibold text-foreground-mid", ALIGN[col.id], col.className)}
+              >
+                {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((c) => (
+            // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
+            <TableRow key={c.id} className="border-0 bg-card transition-none hover:bg-muted">
+              {columns.shown.map((col) => (
+                <TableCell
+                  key={col.id}
+                  style={col.style}
+                  className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
+                >
+                  <CustomerCell id={col.id} c={c} columns={columns} can={can} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export function PhoneRow({ c, can }: RowProps & { c: CustomerRow }) {
+  const s = c.stats;
+  return (
+    <li className="flex flex-col gap-1.5 p-3">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <Name c={c} />
+          <div className="text-xs text-foreground-mid tabular-nums">{c.code}</div>
+        </div>
+        <RowMenu c={c} can={can} />
+      </div>
+      <Phones c={c} can={can} />
+      <div className="line-clamp-2 text-xs text-foreground-mid">{addressText(c)}</div>
+      <div className="flex items-end justify-between gap-3 border-t pt-2">
+        <div className="text-xs text-foreground-mid tabular-nums">
+          {s.lastPurchaseAt === undefined
+            ? "Chưa mua"
+            : [
+                `${formatCount(s.deliveredCount)} lần mua`,
+                `gần nhất ${formatDate(s.lastPurchaseAt)}`,
+                s.idleDays === undefined ? "" : `${formatCount(s.idleDays)} ngày chưa mua`,
+              ]
+                .filter((x) => x !== "")
+                .join(" · ")}
+        </div>
+        <Money value={s.totalSpent} className="text-base font-semibold" />
+      </div>
+    </li>
+  );
+}

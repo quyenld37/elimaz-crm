@@ -74,7 +74,7 @@ import {
   type FormState,
   type PickedCustomer,
 } from "../len-don/orderRules";
-import { CustomerBar } from "./CustomerBar";
+import { CustomerBar } from "../../shared/CustomerBar";
 import {
   NO_DISCOUNT,
   addressErrors,

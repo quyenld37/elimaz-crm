@@ -47,3 +47,5 @@ export type { NavGroup, NavSection, Screen } from "../app/nav";
 /** Số đếm cạnh mục menu: màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx. */
 export { NavCount } from "../shell/NavCount";
 export type { NavCountProps } from "../shell/NavCount";
+/** Tỷ lệ nhận, hoàn của một khách và luật "hay hoàn hàng" (danh sách khách, form đơn, gửi hãng, đóng gói). */
+export { CustomerBar, oftenReturns } from "./CustomerBar";

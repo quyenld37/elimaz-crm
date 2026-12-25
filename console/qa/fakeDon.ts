@@ -148,7 +148,7 @@ interface Person {
   delivered: number;
   returned: number;
 }
-const PEOPLE_ROWS: Person[] = PEOPLE.map(([name, phone, line, wardName, provinceName], i) => ({
+export const PEOPLE_ROWS: Person[] = PEOPLE.map(([name, phone, line, wardName, provinceName], i) => ({
   id: id(0x11, i),
   code: `KH${String(1000 + i)}`,
   name,

@@ -41,7 +41,7 @@ import {
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
 import { CarrierSim } from "./CarrierSim";
-import { CustomerBar } from "./CustomerBar";
+import { CustomerBar } from "../../shared/CustomerBar";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
 import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge, PayBadge } from "./orderBits";

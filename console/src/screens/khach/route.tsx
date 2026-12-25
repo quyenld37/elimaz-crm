@@ -2,6 +2,7 @@
 //, khach-ho-so.html, khach-gop.html.
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { CustomerList } from "./CustomerList";
 
 export const screens: readonly ScreenRoute[] = [
   // Task 86 (M2-29). Mọi API đọc của màn cần customer.read; nút ghi hiện theo quyền riêng của từng việc.
@@ -12,7 +13,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "customer.read",
     order: 10,
     also: ["/khach/:id", "/khach/:id/gop"],
-    element: <DangLamLai />,
+    element: <CustomerList />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order.
   {

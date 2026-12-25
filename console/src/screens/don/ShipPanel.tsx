@@ -25,7 +25,7 @@ import {
   moneyInput,
   parseMoney,
 } from "../../shared/khung";
-import { CustomerBar } from "./CustomerBar";
+import { CustomerBar } from "../../shared/CustomerBar";
 import { areaText } from "./listRules";
 import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
