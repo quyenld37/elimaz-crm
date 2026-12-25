@@ -13,27 +13,57 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const closeReopenedRefund = `-- name: CloseReopenedRefund :execrows
+UPDATE cash.refund_obligations
+SET waive_reason  = CASE WHEN status = 'open' THEN 'order_reopened' ELSE waive_reason END,
+    status        = CASE WHEN status = 'open' THEN 'waived' ELSE status END,
+    reopened_at   = $1::timestamptz,
+    reopened_paid = paid_amount,
+    updated_at    = $1::timestamptz,
+    version       = version + 1
+WHERE order_id = $2
+  AND source = 'order_cancel'
+  AND reopened_at IS NULL
+`
+
+type CloseReopenedRefundParams struct {
+	Now     time.Time
+	OrderID uuid.UUID
+}
+
+// Khép nghĩa vụ order_cancel của đơn (đã khóa) khi đơn mở lại (ADR-51): còn open → waived lý do order_reopened; đã chi,
+// đã miễn giữ trạng thái; nhớ phần đã chi. Đơn không có nghĩa vụ đang hiệu lực → 0 dòng.
+func (q *Queries) CloseReopenedRefund(ctx context.Context, arg CloseReopenedRefundParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeReopenedRefund, arg.Now, arg.OrderID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getRefundObligation = `-- name: GetRefundObligation :one
-SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, coalesce(o.code, '')::text AS order_code
+SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, r.reopened_at, r.reopened_paid, coalesce(o.code, '')::text AS order_code
 FROM cash.refund_obligations r
 LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE r.id = $1
 `
 
 type GetRefundObligationRow struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	OrderID     uuid.UUID
-	ReturnID    pgtype.UUID
-	Source      string
-	Amount      int64
-	PaidAmount  int64
-	Status      string
-	WaiveReason pgtype.Text
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Version     int64
-	OrderCode   string
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	OrderID      uuid.UUID
+	ReturnID     pgtype.UUID
+	Source       string
+	Amount       int64
+	PaidAmount   int64
+	Status       string
+	WaiveReason  pgtype.Text
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Version      int64
+	ReopenedAt   pgtype.Timestamptz
+	ReopenedPaid int64
+	OrderCode    string
 }
 
 // Nghĩa vụ kèm mã đơn (view công bố của ord).
@@ -53,6 +83,8 @@ func (q *Queries) GetRefundObligation(ctx context.Context, id uuid.UUID) (GetRef
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReopenedAt,
+		&i.ReopenedPaid,
 		&i.OrderCode,
 	)
 	return i, err
@@ -63,7 +95,14 @@ const insertRefundObligation = `-- name: InsertRefundObligation :execrows
 INSERT INTO cash.refund_obligations (tenant_id, order_id, return_id, source, amount)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2::uuid, $3,
         $4)
-ON CONFLICT ON CONSTRAINT refund_obligations_source_key DO NOTHING
+ON CONFLICT ON CONSTRAINT refund_obligations_source_key DO UPDATE
+SET amount       = refund_obligations.paid_amount + EXCLUDED.amount,
+    status       = 'open',
+    waive_reason = NULL,
+    reopened_at  = NULL,
+    updated_at   = now(),
+    version      = refund_obligations.version + 1
+WHERE refund_obligations.reopened_at IS NOT NULL
 `
 
 type InsertRefundObligationParams struct {
@@ -75,7 +114,8 @@ type InsertRefundObligationParams struct {
 
 // Nghĩa vụ hoàn tiền cho khách (kế hoạch M3, Task M3-30; Q-2, TI09). Chạy trong tenancy.WithTenant, trong tx của bên
 // gọi. Chi, miễn khóa đơn trước (ADR-46 nhóm 7) rồi nghĩa vụ (nhóm 9, FOR UPDATE).
-// Mở nghĩa vụ hoàn; đã có nghĩa vụ cùng (đơn, nguồn, phiếu trả) → 0 dòng (sự kiện giao lại không mở thêm).
+// Mở nghĩa vụ hoàn; đã có nghĩa vụ cùng (đơn, nguồn, phiếu trả) → 0 dòng (sự kiện giao lại không mở thêm), trừ nghĩa vụ
+// đã khép vì đơn mở lại (reopened_at, ADR-51): đơn hủy lần nữa thì mở lại đúng dòng đó, số tiền = đã chi + phần mới.
 func (q *Queries) InsertRefundObligation(ctx context.Context, arg InsertRefundObligationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertRefundObligation,
 		arg.OrderID,
@@ -90,7 +130,7 @@ func (q *Queries) InsertRefundObligation(ctx context.Context, arg InsertRefundOb
 }
 
 const listRefundObligations = `-- name: ListRefundObligations :many
-SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, coalesce(o.code, '')::text AS order_code
+SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, r.reopened_at, r.reopened_paid, coalesce(o.code, '')::text AS order_code
 FROM cash.refund_obligations r
 LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = $1
@@ -110,19 +150,21 @@ type ListRefundObligationsParams struct {
 }
 
 type ListRefundObligationsRow struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	OrderID     uuid.UUID
-	ReturnID    pgtype.UUID
-	Source      string
-	Amount      int64
-	PaidAmount  int64
-	Status      string
-	WaiveReason pgtype.Text
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Version     int64
-	OrderCode   string
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	OrderID      uuid.UUID
+	ReturnID     pgtype.UUID
+	Source       string
+	Amount       int64
+	PaidAmount   int64
+	Status       string
+	WaiveReason  pgtype.Text
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Version      int64
+	ReopenedAt   pgtype.Timestamptz
+	ReopenedPaid int64
+	OrderCode    string
 }
 
 // Nghĩa vụ mới nhất trước (mã uuidv7 giảm dần), lọc theo trạng thái (NULL: mọi trạng thái) và đơn (NULL: mọi đơn;
@@ -156,6 +198,8 @@ func (q *Queries) ListRefundObligations(ctx context.Context, arg ListRefundOblig
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Version,
+			&i.ReopenedAt,
+			&i.ReopenedPaid,
 			&i.OrderCode,
 		); err != nil {
 			return nil, err
@@ -169,7 +213,7 @@ func (q *Queries) ListRefundObligations(ctx context.Context, arg ListRefundOblig
 }
 
 const lockRefundObligation = `-- name: LockRefundObligation :one
-SELECT id, tenant_id, order_id, return_id, source, amount, paid_amount, status, waive_reason, created_at, updated_at, version
+SELECT id, tenant_id, order_id, return_id, source, amount, paid_amount, status, waive_reason, created_at, updated_at, version, reopened_at, reopened_paid
 FROM cash.refund_obligations
 WHERE id = $1
 FOR UPDATE
@@ -192,6 +236,8 @@ func (q *Queries) LockRefundObligation(ctx context.Context, id uuid.UUID) (CashR
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReopenedAt,
+		&i.ReopenedPaid,
 	)
 	return i, err
 }
@@ -221,7 +267,7 @@ SET paid_amount = paid_amount + $1::bigint,
 WHERE id = $3
   AND status = 'open'
   AND paid_amount + $1::bigint <= amount
-RETURNING id, tenant_id, order_id, return_id, source, amount, paid_amount, status, waive_reason, created_at, updated_at, version
+RETURNING id, tenant_id, order_id, return_id, source, amount, paid_amount, status, waive_reason, created_at, updated_at, version, reopened_at, reopened_paid
 `
 
 type PayRefundObligationParams struct {
@@ -247,6 +293,8 @@ func (q *Queries) PayRefundObligation(ctx context.Context, arg PayRefundObligati
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReopenedAt,
+		&i.ReopenedPaid,
 	)
 	return i, err
 }
@@ -305,9 +353,10 @@ SELECT least($1::bigint, greatest(
            (SELECT coalesce(sum(v.refund_amount), 0)
             FROM ord.returns_v AS v
             WHERE v.order_id = $2 AND v.kind = 'customer_return' AND v.status IN ('restocked', 'closed'))
-           - (SELECT coalesce(sum(o.amount), 0)
+           - (SELECT coalesce(sum(o.amount - o.reopened_paid), 0)
               FROM cash.refund_obligations AS o
               WHERE o.order_id = $2
+                AND o.reopened_at IS NULL
                 AND (o.source = 'order_cancel'
                      OR (o.source = 'customer_return' AND o.return_id <> $3::uuid))), 0))::bigint AS due
 `
@@ -320,7 +369,8 @@ type ReturnRefundDueParams struct {
 
 // Phần tiền hoàn refund của phiếu khách trả return_id chưa được nghĩa vụ nào của đơn tính (đơn đã khóa): tổng tiền hoàn
 // mọi phiếu khách trả kho đã nhận trừ nghĩa vụ hủy đơn và nghĩa vụ của các phiếu khác, trong khoảng 0 đến refund. Đơn
-// không có nghĩa vụ hủy → đúng bằng refund.
+// không có nghĩa vụ hủy → đúng bằng refund. Nghĩa vụ hủy đã khép vì đơn mở lại, và phần đã chi cho các lần hủy trước,
+// không tính (ADR-51).
 func (q *Queries) ReturnRefundDue(ctx context.Context, arg ReturnRefundDueParams) (int64, error) {
 	row := q.db.QueryRow(ctx, returnRefundDue, arg.Refund, arg.OrderID, arg.ReturnID)
 	var due int64
@@ -336,7 +386,7 @@ SET status       = 'waived',
     version      = version + 1
 WHERE id = $3
   AND status = 'open'
-RETURNING id, tenant_id, order_id, return_id, source, amount, paid_amount, status, waive_reason, created_at, updated_at, version
+RETURNING id, tenant_id, order_id, return_id, source, amount, paid_amount, status, waive_reason, created_at, updated_at, version, reopened_at, reopened_paid
 `
 
 type WaiveRefundObligationParams struct {
@@ -362,6 +412,8 @@ func (q *Queries) WaiveRefundObligation(ctx context.Context, arg WaiveRefundObli
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReopenedAt,
+		&i.ReopenedPaid,
 	)
 	return i, err
 }

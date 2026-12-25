@@ -575,6 +575,29 @@ func TestFlow_CancelReturnBeforeDelivery_SelfPurchase_Idempotent(t *testing.T) {
 	}
 	e.wantBalances("đơn hủy", a1.ID, affiliate.Balances{})
 
+	// Mở lại đơn (ADR-51) → hoa hồng tính lại; hủy tiếp cho các bước sau.
+	step := func(do func(tx pgx.Tx, version int64) error) {
+		t.Helper()
+		e.app(func(tx pgx.Tx) error {
+			cur, err := order.Get(e.t.Context(), tx, e.shop.Seller, o.ID)
+			if err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			return do(tx, cur.Version)
+		})
+		e.sync(o.ID, t0)
+	}
+	step(func(tx pgx.Tx, version int64) error {
+		_, err := e.ow().Reopen(e.t.Context(), tx, e.shop.Seller, o.ID, order.ReopenInput{Version: version}, e.oa, t0)
+		return err //nolint:wrapcheck // test
+	})
+	e.wantStatuses("mở lại đơn", o.ID, a1.ID, 2, "estimated", "")
+	step(func(tx pgx.Tx, version int64) error {
+		_, err := e.ow().Cancel(e.t.Context(), tx, e.shop.Seller, o.ID, version, "", order.CancelCustomerChangedMind, "", e.oa, t0)
+		return err //nolint:wrapcheck // test
+	})
+	e.wantStatuses("hủy lần hai", o.ID, a1.ID, 2, "cancelled", "order_cancelled")
+
 	// [QĐ35] Tự mua: SĐT nhận là SĐT CTV → không tính.
 	o2 := e.webOrder(map[string]string{"typedCode": "NAM001"}, "0912345678", t0)
 	e.app(func(tx pgx.Tx) error {

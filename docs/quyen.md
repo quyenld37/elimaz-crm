@@ -131,7 +131,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `customer.import` | none | M2 | owner, manager | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner, manager | Tạo, sửa nhãn khách và quy tắc nhãn |
 | `order.update` | none | M2 | owner, manager, sale | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
-| `order.confirm` | none | M2 | owner, manager, sale | Xác nhận đơn, chốt đơn nháp |
+| `order.confirm` | none | M2 | owner, manager, sale | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |
 | `order.cancel` | none | M2 | owner, manager, sale | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
 | `order.delete` | none | Đơn hàng PR 3 | owner | Xóa đơn chưa gửi hãng hoặc đơn hủy không còn vận đơn (không khôi phục); xem Lịch sử sửa xóa cần `order.deleted.read` |
 | `order.copy` | none | Phân quyền PQ-1 | owner, manager, sale | Sao chép đơn: `createOrder` có `copiedFromOrderId`, cùng `order.create` (kiểm trong handler) |

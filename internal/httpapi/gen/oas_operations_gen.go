@@ -381,6 +381,7 @@ const (
 	RemoveCustomerTagOperation              OperationName = "RemoveCustomerTag"
 	RemoveFlashItemOperation                OperationName = "RemoveFlashItem"
 	RenderReplyTemplateOperation            OperationName = "RenderReplyTemplate"
+	ReopenOrderOperation                    OperationName = "ReopenOrder"
 	ReorderProductImagesOperation           OperationName = "ReorderProductImages"
 	ReorderProductVariantsOperation         OperationName = "ReorderProductVariants"
 	ReorderWebCarriersOperation             OperationName = "ReorderWebCarriers"

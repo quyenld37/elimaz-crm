@@ -37,7 +37,8 @@ const topicCancelled = "order." + order.StatusCancelled
 //
 //   - order.cancelled: tổng phiếu của đơn trừ bù đổi hàng (exchange_credit) > 0 → nghĩa vụ order_cancel bằng số đó,
 //     bớt phần chưa chi của các nghĩa vụ customer_return còn mở (mỗi đồng chỉ hoàn một lần, chủ shop 25/12/2026);
-//     đơn đã chi hoàn phiếu trả thì đẩy tổng phiếu về đơn, hết tiền thì đơn refunded.
+//     đơn đã chi hoàn phiếu trả thì đẩy tổng phiếu về đơn, hết tiền thì đơn refunded. Đơn đã mở lại trước khi sự kiện tới
+//     (không còn cancelled, ADR-51) → không mở gì.
 //   - order.returned, order.partially_returned của phiếu customer_return có refundAmount > 0 → nghĩa vụ customer_return
 //     gắn phiếu bằng refundAmount, không xét đơn gốc đã giao hay đã thu tiền chưa (như Nhanh, chủ shop 24/12/2026).
 //     Đơn đã có nghĩa vụ order_cancel: chỉ mở phần nghĩa vụ đó chưa tính.
@@ -110,6 +111,9 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 	snap, err := lockOrder(ctx, tx, q, id)
 	if err != nil {
 		return err
+	}
+	if snap.Status != order.StatusCancelled {
+		return nil
 	}
 	paid, err := q.PaidBeforeCancel(ctx, id)
 	if err != nil {

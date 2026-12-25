@@ -88,7 +88,7 @@ SET status           = $1::text,
                             ELSE confirmed_at END,
     confirmed_by     = CASE WHEN $1::text = 'confirmed' AND confirmed_at IS NULL THEN $4::uuid
                             ELSE confirmed_by END,
-    cancelled_at     = CASE WHEN $1::text = 'cancelled' THEN $3::timestamptz ELSE cancelled_at END,
+    cancelled_at     = CASE WHEN $1::text = 'cancelled' THEN $3::timestamptz END,
     version          = version + 1,
     updated_at       = $3::timestamptz
 WHERE seller_id = $5 AND id = $6 AND version = $7
@@ -109,7 +109,7 @@ type UpdateOrderStatusParams struct {
 // orders.sql, history.sql của M1 Task M1-30, M1-30b). Chạy trong tenancy.WithTenant. Lịch sử chỉ ghi thêm.
 // Đổi trạng thái khi version còn khớp (đơn đã khóa hoặc so version, ADR-46 nhóm 7); trả version mới (không dòng nào →
 // pgx.ErrNoRows). Rời draft thì bỏ hạn nháp; tới confirmed lần đầu ghi confirmed_at, confirmed_by; tới cancelled ghi
-// cancelled_at.
+// cancelled_at, rời cancelled (mở lại đơn, ADR-51) thì bỏ.
 func (q *Queries) UpdateOrderStatus(ctx context.Context, arg UpdateOrderStatusParams) (int64, error) {
 	row := q.db.QueryRow(ctx, updateOrderStatus,
 		arg.ToStatus,

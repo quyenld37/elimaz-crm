@@ -3792,6 +3792,30 @@ paths:
                 $ref: "#/components/schemas/Order"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/reopen:
+    post:
+      operationId: reopenOrder
+      summary: 'Mở lại đơn đã hủy → Đã xác nhận: giữ hàng lại, dùng lại mã giảm giá, tính lại tiền đã thu và COD (ADR-51)'
+      description: 'Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock; mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã; chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete; đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai version → version_conflict.'
+      x-permission: order.confirm
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReopenOrderRequest"
+      responses:
+        "200":
+          description: reopenOrder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/delete:
     post:
       operationId: deleteOrder
@@ -20089,6 +20113,17 @@ components:
         note:
           type: string
           maxLength: 500
+    ReopenOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+        dropCoupon:
+          type: boolean
+          description: 'Bỏ mã giảm giá của đơn và tính lại tổng tiền'
     AddOrderNoteRequest:
       type: object
       additionalProperties: false
