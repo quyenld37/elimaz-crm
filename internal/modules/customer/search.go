@@ -50,6 +50,9 @@ type SearchHit struct {
 	Phones    []logging.Phone
 	MatchedBy string
 	Stats     Stats
+	// Birthday, DefaultAddress: DefaultAddress chỉ có ở ListHits.
+	Birthday       *Birthday
+	DefaultAddress *Address
 }
 
 // Search tìm khách trong tenant của tx theo q, gom theo gốc, tối đa limit nhóm (≤ 0: DefaultSearchLimit; tối đa
@@ -62,41 +65,136 @@ type SearchHit struct {
 //
 // Không ghi q vào log hay lỗi (có thể là SĐT, tên).
 func Search(ctx context.Context, tx pgx.Tx, q string, limit int) ([]SearchHit, error) {
-	return search(ctx, tx, q, nil, limit)
-}
-
-// SearchTagged như Search nhưng chỉ giữ nhóm có nhãn tagID ở bất kỳ hồ sơ nào trong nhóm (lọc trước khi cắt limit).
-func SearchTagged(ctx context.Context, tx pgx.Tx, q string, tagID uuid.UUID, limit int) ([]SearchHit, error) {
-	return search(ctx, tx, q, &tagID, limit)
-}
-
-func search(ctx context.Context, tx pgx.Tx, q string, tag *uuid.UUID, limit int) ([]SearchHit, error) {
 	limit = clampLimit(limit, DefaultSearchLimit)
 	q = strings.TrimSpace(q)
 	if utf8.RuneCountInString(q) > maxQueryRunes {
 		return nil, ErrInvalidInput
 	}
-	roots, matched, err := matchRoots(ctx, store.New(tx), q)
+	roots, matched, err := matchRoots(ctx, store.New(tx), q, false)
 	if err != nil {
 		return nil, err
 	}
 	if len(roots) == 0 {
 		return []SearchHit{}, nil
 	}
-	rows, err := store.New(tx).ListSearchRoots(ctx, store.ListSearchRootsParams{RootIds: roots, TagID: db.NullUUID(tag), Lim: int32(limit)}) //nolint:gosec // đã chặn ở clampLimit
+	return readRoots(ctx, tx, roots, matched, limit)
+}
+
+// readRoots đọc dòng gốc (chưa xóa) của roots cùng SĐT, mua gần nhất trước, tối đa limit.
+func readRoots(ctx context.Context, tx pgx.Tx, roots []uuid.UUID, matched string, limit int) ([]SearchHit, error) {
+	rows, err := store.New(tx).ListSearchRoots(ctx, store.ListSearchRootsParams{RootIds: roots, Lim: int32(limit)}) //nolint:gosec // bên gọi đã chặn
 	if err != nil {
 		return nil, fmt.Errorf("đọc khách gốc của kết quả tìm: %w", err)
 	}
 	hits := make([]SearchHit, 0, len(rows))
 	for _, r := range rows {
-		hits = append(hits, hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent,
-			r.LastOrderAt, matched).withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt))
+		h := hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent,
+			r.LastOrderAt, matched).withPurchases(r.FirstPurchaseAt, r.LastPurchaseAt)
+		h.Birthday = birthdayOf(r.Birthday)
+		hits = append(hits, h)
 	}
 	return hits, fillPhones(ctx, tx, hits)
 }
 
-// matchRoots phân loại q và trả các gốc khớp (không trùng, tối đa searchCandidates) cùng cách khớp.
-func matchRoots(ctx context.Context, s *store.Queries, q string) ([]uuid.UUID, string, error) {
+// ListSearch là phần tìm của listCustomers đã giải. Tìm theo tên: NamePatterns (mẫu LIKE, tên phải khớp đủ), câu danh
+// sách tự lọc (tên phổ biến khớp hàng chục nghìn khách, không kéo mã về Go), Roots nil. Tìm theo mã, SĐT, đuôi SĐT:
+// Roots là mọi gốc khớp (không cắt), khác nil kể cả khi không khớp ai.
+type ListSearch struct {
+	Roots        []uuid.UUID
+	NamePatterns []string
+	MatchedBy    string
+}
+
+// ResolveSearch phân loại q như Search nhưng không cắt số khách khớp, để bên gọi lọc, đếm, phân trang trên đủ tập. Không
+// ghi q vào log hay lỗi.
+func ResolveSearch(ctx context.Context, tx pgx.Tx, q string) (ListSearch, error) {
+	q = strings.TrimSpace(q)
+	if utf8.RuneCountInString(q) > maxQueryRunes {
+		return ListSearch{}, ErrInvalidInput
+	}
+	if _, digits := phoneDigits(q); !digits && !codePattern.MatchString(q) {
+		words, err := nameWords(q)
+		if err != nil {
+			return ListSearch{}, err
+		}
+		return ListSearch{NamePatterns: likePatterns(words), MatchedBy: MatchedByName}, nil
+	}
+	roots, matched, err := matchRoots(ctx, store.New(tx), q, true)
+	if err != nil {
+		return ListSearch{}, err
+	}
+	if roots == nil {
+		roots = []uuid.UUID{}
+	}
+	return ListSearch{Roots: roots, MatchedBy: matched}, nil
+}
+
+// ListHits trả dòng danh sách của các gốc ids, đúng thứ tự ids (gốc đã xóa hay không có thì bỏ), kèm SĐT, ngày sinh,
+// địa chỉ. matched: cách khớp ghi vào mọi dòng (rỗng khi không tìm).
+func ListHits(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, matched string) ([]SearchHit, error) {
+	if len(ids) == 0 {
+		return []SearchHit{}, nil
+	}
+	hits, err := readRoots(ctx, tx, ids, matched, len(ids))
+	if err != nil {
+		return nil, err
+	}
+	at := make(map[uuid.UUID]int, len(ids))
+	for i, id := range ids {
+		at[id] = i
+	}
+	slices.SortFunc(hits, func(a, b SearchHit) int { return at[a.RootID] - at[b.RootID] })
+	return hits, fillAddresses(ctx, tx, hits, ids)
+}
+
+// fillAddresses gắn DefaultAddress cho hits từ địa chỉ của mọi hồ sơ trong các nhóm gốc roots.
+func fillAddresses(ctx context.Context, tx pgx.Tx, hits []SearchHit, roots []uuid.UUID) error {
+	q := store.New(tx)
+	members, err := q.ListRootMembers(ctx, roots)
+	if err != nil {
+		return fmt.Errorf("đọc hồ sơ của các nhóm khách: %w", err)
+	}
+	ids, rootOf := make([]uuid.UUID, len(members)), make(map[uuid.UUID]uuid.UUID, len(members))
+	for i, m := range members {
+		ids[i], rootOf[m.ID] = m.ID, m.RootID
+	}
+	rows, err := q.ListGroupAddresses(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("đọc địa chỉ của danh sách khách: %w", err)
+	}
+	groups := map[uuid.UUID][]Address{}
+	for _, r := range rows {
+		groups[rootOf[r.CustomerID]] = append(groups[rootOf[r.CustomerID]], addressOf(r))
+	}
+	for i := range hits {
+		hits[i].DefaultAddress = pickAddress(hits[i].RootID, groups[hits[i].RootID])
+	}
+	return nil
+}
+
+// pickAddress chọn địa chỉ của một nhóm từ rows (thứ tự của ListGroupAddresses: cùng hạng thì cũ trước): mặc định của gốc, rồi mặc định của hồ sơ con, rồi địa chỉ
+// thêm gần nhất. nil khi không có.
+func pickAddress(root uuid.UUID, rows []Address) *Address {
+	var best *Address
+	rank := 0
+	for i := range rows {
+		r := 1
+		if rows[i].IsDefault {
+			r = 2
+			if rows[i].CustomerID == root {
+				r = 3
+			}
+		}
+		if r >= rank {
+			best, rank = &rows[i], r
+		}
+	}
+	return best
+}
+
+// matchRoots phân loại q và trả các gốc khớp (không trùng) cùng cách khớp. all = false: tối đa searchCandidates; all chỉ
+// đổi cách tìm đuôi số.
+func matchRoots(ctx context.Context, s *store.Queries, q string, all bool) ([]uuid.UUID, string, error) {
 	if codePattern.MatchString(q) {
 		roots, err := s.SearchCode(ctx, strings.ToUpper(q))
 		if err != nil {
@@ -115,27 +213,64 @@ func matchRoots(ctx context.Context, s *store.Queries, q string) ([]uuid.UUID, s
 		if len(digits) < minTailDigits {
 			return nil, "", ErrQueryTooShort
 		}
-		lo := ReverseDigits(logging.Phone(digits))
-		hi := lo[:len(lo)-1] + string(lo[len(lo)-1]+1)
-		roots, err := s.SearchPhoneTail(ctx, store.SearchPhoneTailParams{Lo: lo, Hi: hi, Lim: searchCandidates})
-		if err != nil {
-			return nil, "", fmt.Errorf("tìm khách theo đuôi số: %w", err)
-		}
-		return roots, MatchedByPhoneTail, nil
+		roots, err := searchTail(ctx, s, digits, all)
+		return roots, MatchedByPhoneTail, err
 	}
+	words, err := nameWords(q)
+	if err != nil {
+		return nil, "", err
+	}
+	roots, err := searchName(ctx, s, words)
+	return roots, MatchedByName, err
+}
+
+// nameWords đổi q thành các từ tìm theo tên; quá ngắn → ErrQueryTooShort.
+func nameWords(q string) ([]string, error) {
 	folded := NormalizeName(q)
 	if utf8.RuneCountInString(folded) < minNameRunes {
-		return nil, "", ErrQueryTooShort
+		return nil, ErrQueryTooShort
 	}
-	rows, err := s.SearchByName(ctx, store.SearchByNameParams{Words: strings.Fields(folded), Lim: searchCandidates})
+	return strings.Fields(folded), nil
+}
+
+// searchTail trả các gốc có SĐT đuôi digits.
+func searchTail(ctx context.Context, s *store.Queries, digits string, all bool) ([]uuid.UUID, error) {
+	lo := ReverseDigits(logging.Phone(digits))
+	hi := lo[:len(lo)-1] + string(lo[len(lo)-1]+1)
+	var roots []uuid.UUID
+	var err error
+	if all {
+		roots, err = s.SearchPhoneTailAll(ctx, store.SearchPhoneTailAllParams{Lo: lo, Hi: hi})
+	} else {
+		roots, err = s.SearchPhoneTail(ctx, store.SearchPhoneTailParams{Lo: lo, Hi: hi, Lim: searchCandidates})
+	}
 	if err != nil {
-		return nil, "", fmt.Errorf("tìm khách theo tên: %w", err)
+		return nil, fmt.Errorf("tìm khách theo đuôi số: %w", err)
+	}
+	return roots, nil
+}
+
+// searchName trả tối đa searchCandidates gốc có tên chứa mọi từ words (đã qua NormalizeName).
+func searchName(ctx context.Context, s *store.Queries, words []string) ([]uuid.UUID, error) {
+	rows, err := s.SearchByName(ctx, store.SearchByNameParams{Words: words, Lim: searchCandidates})
+	if err != nil {
+		return nil, fmt.Errorf("tìm khách theo tên: %w", err)
 	}
 	roots := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
 		roots = append(roots, r.RootID)
 	}
-	return dedupe(roots), MatchedByName, nil
+	return dedupe(roots), nil
+}
+
+// likePatterns đổi mỗi từ thành mẫu "%từ%" (thoát \ % _ để không thành ký tự đại diện), như customer.search_by_name.
+func likePatterns(words []string) []string {
+	escape := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	out := make([]string, len(words))
+	for i, w := range words {
+		out[i] = "%" + escape.Replace(w) + "%"
+	}
+	return out
 }
 
 // phoneDigits bỏ khoảng trắng, chấm, gạch, "+" khỏi q; ok khi phần còn lại khác rỗng và chỉ có chữ số.
@@ -223,6 +358,14 @@ type ListCursor struct {
 	Key       int64
 }
 
+// Cách xếp chỉ listCustomers dùng (queries.Customers), không phải cách xếp của List; khai ở đây vì chung khuôn con trỏ.
+const (
+	// SortLastPurchase: ngày mua cuối mới nhất trước, khách chưa mua cuối cùng.
+	SortLastPurchase SortKey = "last_purchase"
+	// SortSearch: thứ tự của kết quả tìm (mua gần nhất trước, rồi id tăng).
+	SortSearch SortKey = "search"
+)
+
 // cursorLen: 8 byte micro giây Unix (big-endian) + 16 byte id; con trỏ của cách xếp khác thêm 1 byte mã cách xếp và 8
 // byte khóa (big-endian).
 const (
@@ -231,7 +374,7 @@ const (
 )
 
 // sortCodes là mã một byte của từng cách xếp khác mặc định trong con trỏ; đổi số làm hỏng con trỏ đang cầm trên màn.
-var sortCodes = [...]SortKey{1: SortLastOrder, 2: SortTotalSpent, 3: SortOrderCount} //nolint:gochecknoglobals // bảng hằng
+var sortCodes = [...]SortKey{1: SortLastOrder, 2: SortTotalSpent, 3: SortOrderCount, 4: SortLastPurchase, 5: SortSearch} //nolint:gochecknoglobals // bảng hằng
 
 // String mã hóa con trỏ thành chuỗi mờ cho API (base64url của 24 byte: micro giây Unix, id; cách xếp khác: 33 byte, thêm
 // mã cách xếp và khóa).
@@ -240,7 +383,7 @@ func (c ListCursor) String() string {
 	b = append(b, c.ID[:]...)
 	if c.Sort != "" {
 		code := slices.Index(sortCodes[:], c.Sort)
-		b = append(b, byte(max(code, 0)))                   //nolint:gosec // chỉ 4 mã
+		b = append(b, byte(max(code, 0)))                   //nolint:gosec // chỉ vài mã
 		b = binary.BigEndian.AppendUint64(b, uint64(c.Key)) //nolint:gosec // bit giữ nguyên, ParseListCursor đọc lại
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
@@ -253,6 +396,10 @@ func ParseListCursor(s string) (ListCursor, error) {
 		return ListCursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
 	}
 	c := ListCursor{CreatedAt: time.UnixMicro(int64(binary.BigEndian.Uint64(raw[:8]))).UTC()} //nolint:gosec // bit do String ghi
+	// Con trỏ bịa: thời điểm PostgreSQL không nhận sẽ thành lỗi 500 ở câu đọc.
+	if y := c.CreatedAt.Year(); y < 1 || y > 9999 {
+		return ListCursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
+	}
 	copy(c.ID[:], raw[8:cursorLen])
 	if len(raw) == keyedCursorLen {
 		code := int(raw[cursorLen])

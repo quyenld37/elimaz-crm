@@ -7,16 +7,16 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 4/13 | 0/2 |
-| Tổng quan | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 5/13 | 0/2 |
+| Tổng quan | 4/4 | ⬜ Chờ chủ shop | 3/4 | ⬜ Chưa |
 | Báo cáo | 0/6 | ⬜ Chưa | 0/5 | ⬜ Chưa |
-| **Cả ba** | **6/16** | | **4/21** | |
+| Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
+| Cài đặt | 0/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| **Cả sáu** | **10/33** | | **8/36** | |
 
 | Module chưa có plan chi tiết | Việc đã pass |
 |---|---|
-| Khuyến mãi | 0/5 |
-| Cài đặt | 0/8 |
-| Phân quyền | 0/8 |
 | Hộp chat | 0/10 |
 | CTV | 0/9 |
 
@@ -39,7 +39,7 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 3 | Xóa đơn, Lịch sử sửa xóa | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 4 | Danh sách đủ thông tin, đếm theo hãng | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | Nối API đợt 1 | Hủy, xóa, lịch sử xóa, danh sách | Sonnet | ⬜ Chưa |  |  |
-| PR 5 | Phiếu trả ở mọi trạng thái | Opus | ⬜ Chưa |  |  |
+| PR 5 | Phiếu trả ở mọi trạng thái | Opus | ✅ Đã pass | 25/12 | Pull request 40: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 7 | Sửa giá bán từng dòng | Opus | ⬜ Chưa |  |  |
 | PR 8 | Điền địa chỉ mặc định | Sonnet | ⬜ Chưa |  |  |
 | PR 10 | Cho bán âm ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |
@@ -56,15 +56,15 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ 
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Khung trang, bảng Kênh bán | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Biểu đồ doanh thu | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Khối Đơn hàng, Đơn mới, Bán chạy, Tồn kho | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| TQ-1 | Số theo kênh, theo ngày | Opus | ⬜ Chưa |  |  |
-| TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ⬜ Chưa |  |  |
-| TQ-3 | Tổng tồn, giá trị tồn | Opus | ⬜ Chưa |  |  |
+| Màn 1 | Khung trang, bảng Kênh bán | Sonnet | ✅ Đã pass | 25/12 | Commit `7fa3fe23`; tsc, eslint sạch; vitest 153 test đạt; điều phối xem ảnh 1512, 375 |
+| Màn 2 | Biểu đồ doanh thu | Sonnet | ✅ Đã pass | 25/12 | Commit `7a10717c`; tsc, eslint sạch; vitest 155 test đạt; điều phối xem ảnh 1512, 375 |
+| Màn 3 | Khối Đơn hàng, Đơn mới, Bán chạy, Tồn kho | Sonnet | ✅ Đã pass | 25/12 | Commit `ea913901`; tsc, eslint sạch; vitest 247 test đạt; số bấm vào bằng số đơn trong danh sách; điều phối xem ảnh 1512, 375 |
+| Màn 4 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Commit `9eacbbcf`; tsc, eslint sạch; vitest 247 test đạt; tự bấm ở 1512, 768, 375, sửa 4 lỗi. Còn: bảng Kênh bán cuộn ngang ở 1512 khi doanh thu một kỳ rất lớn (48 tỷ thì tràn, 9,9 tỷ còn vừa) hoặc bật thêm cột SL SP trung bình |
+| TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
+| TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
+| TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
 | Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
-| Lợi nhuận, %DT | Hai cột của bảng Kênh bán |  | 🔒 Khóa |  | Đối số trên Nhanh 25/12: không khớp báo cáo Doanh thu |
+| TQ-4 | Lợi nhuận theo kênh | Opus | ⬜ Chưa |  | Chủ shop 25/12: phải hiện Lợi nhuận, %DT. Chờ KHO-2 gộp |
 
 ## Báo cáo
 
@@ -88,15 +88,18 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 
 ## Khuyến mãi
 
-**Chưa có plan chi tiết.** Nội dung: `docs/plan/khuyen-mai.md`. Model ghi khi viết plan chi tiết.
+Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Việc 1 | Danh sách coupon |  | ⬜ Chưa |  |  |
-| Việc 2 | Thêm, sửa coupon |  | ⬜ Chưa |  |  |
-| Việc 3 | Xem một coupon |  | ⬜ Chưa |  |  |
-| Việc 4 | Menu, tự kiểm |  | ⬜ Chưa |  |  |
-| Việc 5 | Nối API thật |  | ⬜ Chưa |  |  |
+| Màn 1 | Danh sách coupon | Sonnet | ⬜ Chưa |  |  |
+| Màn 2 | Thêm, sửa coupon | Sonnet | ⬜ Chưa |  |  |
+| Màn 3 | Xem một coupon | Sonnet | ⬜ Chưa |  |  |
+| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ⬜ Chưa |  |  |
+| KM-2 | Sửa, tắt, xóa một đợt | Opus | ⬜ Chưa |  |  |
+| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ⬜ Chưa |  |  |
+| Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
 | Việc 6 | Chiến dịch giảm giá website |  | 🔒 Khóa |  |  |
 | Việc 7 | Flash sale |  | 🔒 Khóa |  |  |
 | Việc 8 | Quà sinh nhật |  | 🔒 Khóa |  |  |
@@ -104,35 +107,45 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 
 ## Cài đặt
 
-**Chưa có plan chi tiết.** Nội dung: `docs/plan/cai-dat.md`. Model ghi khi viết plan chi tiết.
+Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module; việc 2 (Nhân viên, nhóm quyền) nằm ở Phân quyền.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Việc 1 | Trang Cài đặt và menu |  | ⬜ Chưa |  |  |
-| Việc 2 | Nhân viên, nhóm quyền (phiên Phân quyền dựng) |  | ⬜ Chưa |  |  |
-| Việc 3 | Đơn hàng và vận chuyển |  | ⬜ Chưa |  |  |
-| Việc 4 | Cài đặt chung |  | ⬜ Chưa |  |  |
-| Việc 5 | Mẫu in |  | ⬜ Chưa |  |  |
-| Việc 6 | Nguồn đơn hàng |  | ⬜ Chưa |  |  |
-| Việc 7 | Tự kiểm |  | ⬜ Chưa |  |  |
-| Việc 8 | Nối API thật |  | ⬜ Chưa |  |  |
+| Màn 1 | Trang Cài đặt và menu | Sonnet | ⬜ Chưa |  |  |
+| Màn 3 | Đơn hàng và vận chuyển, phí ship báo khách | Sonnet | ⬜ Chưa |  |  |
+| Màn 4 | Cài đặt chung | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Mẫu in | Opus | ⬜ Chưa |  |  |
+| Màn 6 | Nguồn đơn hàng | Sonnet | ⬜ Chưa |  |  |
+| Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| CD-1 | Thông tin shop | Sonnet | ⬜ Chưa |  |  |
+| CD-2 | Phí ship báo khách | Opus | ⬜ Chưa |  |  |
+| CD-3 | Mẫu in và lịch sử | Opus | ⬜ Chưa |  |  |
+| Màn 8 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
 | Việc 10 | Nhật ký thao tác, Việc nền lỗi |  | 🔒 Khóa |  |  |
 | Việc 11 | Các mục máy chủ chưa có gì |  | 🔒 Khóa |  |  |
 
 ## Phân quyền
 
-**Chưa có plan chi tiết.** Nội dung: `docs/plan/phan-quyen.md`. Model ghi khi viết plan chi tiết.
+Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`. Bốn điểm chờ chủ shop xác nhận: cuối `docs/plan/phan-quyen.md`; chặn PQ-6, PQ-7.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Việc 1 | Thiếu quyền thì ẩn |  | ⬜ Chưa |  |  |
-| Việc 2 | Tab Nhân viên |  | ⬜ Chưa |  |  |
-| Việc 3 | Phân quyền nhóm |  | ⬜ Chưa |  |  |
-| Việc 4 | Quyền riêng từng người |  | ⬜ Chưa |  |  |
-| Việc 5 | Phân quyền xem dữ liệu |  | ⬜ Chưa |  |  |
-| Việc 6 | Tự kiểm bằng 4 tài khoản |  | ⬜ Chưa |  |  |
-| Việc 7 | Máy chủ (thiết kế trước khi code) |  | ⬜ Chưa |  |  |
-| Việc 8 | Chạy thử trọn luồng |  | ⬜ Chưa |  |  |
+| Màn 1 | Thiếu quyền thì ẩn | Sonnet | ⬜ Chưa |  |  |
+| Màn 2 | Tab Nhân viên | Sonnet | ⬜ Chưa |  |  |
+| Màn 3 | Tab Phân quyền nhóm | Sonnet | ⬜ Chưa |  |  |
+| Màn 4 | Tab Phân quyền từng người | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | ⬜ Chưa |  |  |
+| Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ⬜ Chưa |  |  |
+| Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | ⬜ Chưa |  |  |
+| PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ⬜ Chưa |  |  |
+| PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ⬜ Chưa |  |  |
+| PQ-4 | API bảng tích, quyền riêng | Opus | ⬜ Chưa |  |  |
+| PQ-5 | Giới hạn xem đơn | Opus | ⬜ Chưa |  |  |
+| PQ-6 | Che SĐT | Opus | ⬜ Chưa |  |  |
+| PQ-7 | Mật khẩu, phiên đăng nhập | Opus | ⬜ Chưa |  |  |
+| PQ-8 | Tạo tài khoản, chuyển cách đăng nhập | Opus | ⬜ Chưa |  |  |
+| Màn 8 | Nối API thật, chạy thử | Sonnet | ⬜ Chưa |  |  |
 
 ## Hộp chat
 

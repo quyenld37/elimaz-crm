@@ -22,7 +22,8 @@ import (
 // ngay. Handler mỏng: mỗi số đi qua public API của module sở hữu hay gói đọc queries.
 
 // CountOrders (GET /api/v1/orders/counts, order.read): số đơn theo 17 nhãn cùng bộ lọc của listOrders trừ nhãn; q
-// (không ghi log) và customerId giải như listOrders (q không khớp khách nào → mọi nhãn 0).
+// (không ghi log) và customerId giải như listOrders (q không khớp khách nào → mọi nhãn 0). statusGroups chỉ trả khi có
+// createdFrom.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams) (gen.CountOrdersRes, error) {
@@ -34,7 +35,7 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 		Channel: params.Channel, TrafficSourceId: params.TrafficSourceId, CareBy: params.CareBy,
 		CreatedFrom: params.CreatedFrom, CreatedTo: params.CreatedTo, DuplicateSuspect: params.DuplicateSuspect,
 		WarehouseId: params.WarehouseId, CarrierKey: params.CarrierKey, TrackingCode: params.TrackingCode,
-		VariantId: params.VariantId,
+		VariantId: params.VariantId, StatusGroup: params.StatusGroup, OrderType: params.OrderType,
 	})
 	var counts queries.OrderCountsResult
 	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
@@ -44,7 +45,15 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 	if err != nil {
 		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
 	}
-	return orderCountsOut(counts), nil
+	out := orderCountsOut(counts)
+	if params.CreatedFrom.IsSet() {
+		for _, g := range orderview.StatusGroups() {
+			out.StatusGroups = append(out.StatusGroups, gen.OrderCountsStatusGroupsItem{
+				Group: gen.OrderStatusGroup(g), Count: int32n(int(counts.StatusGroups[g])),
+			})
+		}
+	}
+	return out, nil
 }
 
 // orderCountsOut là OrderCounts của countOrders: 17 nhãn theo thứ tự thanh, total; 6 nhóm Nhanh (số, số cần xử lý, nhãn
@@ -146,25 +155,32 @@ func (h *handler) CountBalances(ctx context.Context, params gen.CountBalancesPar
 	}, nil
 }
 
-// CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo nhóm dựng sẵn (ngưỡng của shop, chưa
-// sửa thì mặc định) và theo nhãn.
+// CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo tab (plan KH-2), theo nhãn, và theo
+// nhóm dựng sẵn cũ (ngưỡng của shop, chưa sửa thì mặc định).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CountCustomers(ctx context.Context) (gen.CountCustomersRes, error) {
 	var th customer.SegmentThresholds
 	var c customer.SegmentCounts
+	var tabs queries.CustomerTabCounts
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
 		if th, _, err = customer.LoadSegmentSettings(ctx, tx); err != nil {
 			return err //nolint:wrapcheck // customer đã bọc
 		}
-		c, err = customer.CountSegments(ctx, tx, h.now(), th)
-		return err //nolint:wrapcheck // customer đã bọc
+		if c, err = customer.CountSegments(ctx, tx, h.now(), th); err != nil {
+			return err //nolint:wrapcheck // customer đã bọc
+		}
+		tabs, err = queries.CountCustomerTabs(ctx, tx, h.now())
+		return err //nolint:wrapcheck // queries đã bọc
 	}); err != nil {
 		return nil, fmt.Errorf("đếm nhóm khách: %w", err)
 	}
 	out := &gen.CustomerCounts{
 		Total: int32n(c.Total), Common: int32n(c.Common), Lapsed: int32n(c.Lapsed), Frequent: int32n(c.Frequent),
 		BigSpender: int32n(c.BigSpender), Prospect: int32n(c.Prospect), Tags: make([]gen.CustomerCountsTagsItem, 0, len(c.Tags)),
+		Tabs: gen.CustomerCountsTabs{
+			BuyMany: int32n(tabs.BuyMany), BuyOften: int32n(tabs.BuyOften), BuyLapsed: int32n(tabs.BuyLapsed),
+		},
 		Thresholds: gen.CustomerSegmentThresholds{
 			FrequentMinDelivered: int32n(th.FrequentMinDelivered), BigSpendMin: th.BigSpendMin, LapsedDays: int32n(th.LapsedDays),
 		},

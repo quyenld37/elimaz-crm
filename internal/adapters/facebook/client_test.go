@@ -188,6 +188,7 @@ func TestDo_SentState(t *testing.T) {
 // TestDo_HangAfterReadTimesOut: máy giả nhận rồi treo (tới khi bên gọi bỏ, tối đa serverHang) → client bỏ sau đúng hạn
 // 10 s, kết quả không rõ. Task 498: trước đây máy giả treo 11 s, chỉ hơn hạn client 1 s; tiến trình bị dừng hơn 1 s khi
 // máy tải (race, 2 lõi) thì hai bộ đếm cùng chín, máy giả trả lời trước khi client thấy hạn → lỗi <nil> (ci-task 172).
+// Nguyên nhân thứ hai (24/12/2026): máy giả trả 200 rỗng khi bên gọi bỏ, xem TestServer_HangNoReplyWhenCallerQuits.
 func TestDo_HangAfterReadTimesOut(t *testing.T) {
 	t.Parallel()
 	const serverHang = time.Minute // hơn hạn 10 s của client nhiều lần: một lần dừng tiến trình không đảo thứ tự hai hạn
