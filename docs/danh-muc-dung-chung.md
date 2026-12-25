@@ -1584,7 +1584,7 @@ Export của `console/src/shared/khung/index.ts`.
 **Khi nào không dùng:** Khung giao diện theo DESIGN.md (chủ shop chốt 21/12): mọi màn ghép từ đây và component shadcn (@/components/ui). Không tự viết bảng, thanh chọn nhiều, phân trang, ngăn chi tiết, thanh lưu, hộp hỏi, hộp sửa nhiều, kết quả từng phần, ô trạng thái Đang tải/Trống/Lỗi khi khung đã có. Không dùng màu, cỡ chữ, góc bo ngoài theme src/shared/khung/theme.css. Khung thiếu một mảnh thì thêm vào khung, không vá ở màn.
 
 ```ts
-export { EmptyBlock, ErrorBlock, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
+export { EmptyBlock, ErrorBlock, ListPending, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
 export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, formatMoney, maskPhone, moneyInput, parseMoney } from "./format"; // Số, tiền, ngày giờ thành chữ; SĐT che giữa.
 export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";
@@ -1592,7 +1592,7 @@ export { ColumnMenu } from "./ColumnMenu"; // Chọn cột, ghim cột cho bản
 export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
-export { ColumnHead, ColumnTable } from "./ColumnHead";
+export { ColumnHead, ColumnTable, columnHeads } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
@@ -1601,8 +1601,8 @@ export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa
 export { forgetLeave, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock"; // Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần.
 export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
 export type { FormReport } from "./FormDialog";
-export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
-export { Pager, SIZES, pageNav, pageRange } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, RowMenuTrigger, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
+export { Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
 export { patchParams, useCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
@@ -1613,6 +1613,9 @@ export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./
 export type { Range } from "./range";
 export { thumbSrc } from "./thumb"; // Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb.
 export { failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
+export { FilterSelect, RangeOptions, SearchBox } from "./filters"; // Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc.
+export { useTableFit } from "./useTableFit"; // Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px.
+export type { Choice } from "./filters";
 export { orderSlots, provideOrderSlots } from "./orderSlots"; // Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ.
 export type { OrderSlots } from "./orderSlots";
 ```

@@ -24,6 +24,19 @@ export function ColumnHead({
   );
 }
 
+/** Hàng ô đầu cột của bảng cho chữ đầu cột xuống dòng. `label`: chữ khác với tên cột (vd. cột menu chỉ đọc). */
+export function columnHeads<Id extends string>(
+  shown: readonly ShownColumn<Id>[],
+  align: Partial<Record<Id, string>>,
+  label: (col: ShownColumn<Id>) => ReactNode = (col) => col.label,
+) {
+  return shown.map((col) => (
+    <ColumnHead key={col.id} col={col} align={cn("whitespace-normal", align[col.id])}>
+      {label(col)}
+    </ColumnHead>
+  ));
+}
+
 /** `head`: các ColumnHead; `children`: TableBody. */
 export function ColumnTable({
   measure,
