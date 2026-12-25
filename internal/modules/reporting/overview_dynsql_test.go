@@ -246,8 +246,7 @@ func modelCost(t OverviewTrio, cost int64) OverviewCost {
 }
 
 // Giá vốn lấy số hiện tại của biến thể × số lượng, tính cả đơn Mới chưa xuất kho và đơn hủy; dòng chưa có giá vốn chỉ
-// được đếm; đơn nhiều dòng không bị nhân tiền; không được xem giá vốn thì mọi số giá vốn bằng 0; giá vốn của tenant
-// khác không lọt vào.
+// được đếm; đơn nhiều dòng không bị nhân tiền; không được xem giá vốn thì mọi số giá vốn bằng 0.
 func TestOverview_Cost(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
