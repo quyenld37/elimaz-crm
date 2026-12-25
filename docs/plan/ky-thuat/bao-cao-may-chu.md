@@ -72,6 +72,7 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
 
 - API `getSalesRevenue`: `GET /api/v1/reports/sales/revenue`, tham số `from, to, groupBy, warehouseIds`; quyền `report.sales.read`. Thiếu `catalog.cost.read` → không có khóa `cost`, `profit`, `missingCost`.
 - Dòng bán: đơn `ship` đã giao xong (giao một phần thì chỉ phần đã giao). Hàng trả: dòng phiếu trả kho đã nhận, theo số thực nhận, giá lúc mua. Đơn trả (`customer_return`) **không** đọc như một đơn, tránh trừ hai lần.
+- Ngày của dòng bán là **lần giao cuối** của đơn, xét toàn bộ lịch sử (chủ shop chốt 25/12): giao tháng 11, bị đảo, giao lại tháng 12 thì chỉ ở tháng 12. Cùng luật với `anchorDelivered` (`orders_dynsql.go`). Test: `TestRevenue_Redelivered`.
 - `Placed` (Đơn đặt): tiền hàng chưa trừ chiết khấu của đơn `ship` tạo trong kỳ, đang ở các trạng thái plan việc 2 kể, trừ hàng trả nhận trong kỳ. Không lấy đơn hủy, đơn đang hoàn, đã hoàn.
 - Lợi nhuận khi có dòng thiếu giá vốn: tính trên các dòng có giá, bỏ cả doanh thu của dòng thiếu ra khỏi Lợi nhuận, đếm vào `missingCost`. Không coi giá vốn thiếu là 0đ.
 - Kỳ quá giới hạn xem tại chỗ → chạy nền qua `createSalesReportRun` như các báo cáo khác; kết quả chạy nền cũng lọc theo quyền giá.
