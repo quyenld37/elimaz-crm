@@ -43,6 +43,7 @@ import {
   LockedItem,
   PageHeader,
   Pager,
+  RangeOptions,
   RANGES,
   RANGE_TEXT,
   type Range,
@@ -764,11 +765,7 @@ function Toolbar({
       </SelectTrigger>
       <SelectContent>
         {days !== "" && <SelectItem value="link">{days}</SelectItem>}
-        {RANGES.map((r) => (
-          <SelectItem key={r} value={r}>
-            {RANGE_TEXT[r]}
-          </SelectItem>
-        ))}
+        <RangeOptions />
       </SelectContent>
     </Select>
   );
