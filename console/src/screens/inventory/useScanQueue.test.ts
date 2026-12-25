@@ -96,6 +96,15 @@ async function scanAfterErrors(errors: ApiError[]) {
   return server;
 }
 
+/** Chờ gửi xong: gửi hai lần cùng một khóa, máy chủ chỉ cộng một lần. */
+async function sentOnce(result: { current: { waiting: number } }, server: ReturnType<typeof fakeServer>) {
+  await waitFor(() => {
+    expect(result.current.waiting).toBe(0);
+  });
+  expect(server.calls.map((c) => c.key)).toEqual(["key-1", "key-1"]);
+  expect(server.total).toBe(1);
+}
+
 describe("useScanQueue", () => {
   it("quét 3 lần mã A → 3 yêu cầu +1 với 3 khóa khác nhau, máy chủ đếm 3", async () => {
     const server = fakeServer();
@@ -180,11 +189,7 @@ describe("useScanQueue", () => {
     first.unmount();
     const second = renderHook(() => useScanQueue(opts(server)));
     expect(second.result.current.waiting).toBe(1);
-    await waitFor(() => {
-      expect(second.result.current.waiting).toBe(0);
-    });
-    expect(server.calls.map((c) => c.key)).toEqual(["key-1", "key-1"]);
-    expect(server.total).toBe(1);
+    await sentOnce(second.result, server);
   });
 
   it("máy dùng chung: người khác đăng nhập không gửi thay số của người trước, người trước quay lại thì gửi tiếp", async () => {
@@ -253,11 +258,7 @@ describe("useScanQueue", () => {
     act(() => {
       result.current.retry();
     });
-    await waitFor(() => {
-      expect(result.current.waiting).toBe(0);
-    });
-    expect(server.calls.map((c) => c.key)).toEqual(["key-1", "key-1"]);
-    expect(server.total).toBe(1);
+    await sentOnce(result, server);
   });
 
   it("số gõ tay đi cùng hàng đợi: đúng thứ tự sau lần quét, tải lại trang vẫn giữ số và khóa", async () => {

@@ -1,7 +1,7 @@
 // Kiểm kho /kho/kiem-kho (plan docs/plan/kho-hang.md việc 8): danh sách phiếu, lập phiếu; /kho/kiem-kho/:id mở màn đếm
 // đè lên danh sách. Bộ lọc kho nằm trong đường link.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Ellipsis, Eye, Lock, Plus } from "lucide-react";
+import { ClipboardList, Eye, Lock, Plus } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -11,22 +11,16 @@ import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import {
+  ListPending,
   EmptyBlock,
-  ErrorBlock,
   FilterSelect,
-  LoadingLines,
-  LockedItem,
+  LockedSection,
+  RowMenuTrigger,
   LockedMenu,
   PageHeader,
   Pager,
@@ -37,11 +31,12 @@ import {
   PopupFooter,
   SIZES,
   StatusBadge,
-  TEXT_LATER,
   failToast,
   formatCount,
   formatDateTime,
   pageNav,
+  patchParams,
+  sizeParam,
   usePerms,
 } from "../../shared/khung";
 import { StocktakeCount } from "./StocktakeCount";
@@ -73,15 +68,7 @@ export function StocktakeList() {
   const warehouse = sp.get("kho") ?? "";
   const size = SIZES.find((s) => s === sp.get("dong")) ?? "50";
   const set = (k: string, v: string) => {
-    setSp(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (v === "") next.delete(k);
-        else next.set(k, v);
-        return next;
-      },
-      { replace: true },
-    );
+    setSp((prev) => patchParams(prev, { [k]: v }), { replace: true });
   };
   const open = (to: string) => {
     void navigate(`${BASE}/${encodeURIComponent(to)}${search}`);
@@ -165,12 +152,8 @@ export function StocktakeList() {
           </div>
         </div>
         <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
-          {list.data === undefined && list.isError ? (
-            <ErrorBlock error={list.error} what="danh sách phiếu kiểm" onRetry={() => void list.refetch()} />
-          ) : list.data === undefined ? (
-            <div className="p-4">
-              <LoadingLines n={9} />
-            </div>
+          {list.data === undefined ? (
+            <ListPending list={list} what="danh sách phiếu kiểm" />
           ) : rows.length === 0 ? (
             <EmptyBlock
               icon={ClipboardList}
@@ -199,7 +182,7 @@ export function StocktakeList() {
             total={undefined}
             size={size}
             onSize={(v) => {
-              set("dong", v === "50" ? "" : v);
+              setSp((prev) => patchParams(prev, sizeParam(v)), { replace: true });
             }}
             {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, (next) => {
               setAt({ key: filterKey, cursors: next });
@@ -325,11 +308,7 @@ function CodeButton({ row, onOpen }: { row: StocktakeSummary; onOpen: (id: strin
 function RowMenu({ row, onOpen }: { row: StocktakeSummary; onOpen: (id: string) => void }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="max-md:size-9" aria-label={`Thao tác với ${row.code}`}>
-          <Ellipsis />
-        </Button>
-      </DropdownMenuTrigger>
+      <RowMenuTrigger code={row.code} />
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem
           onSelect={() => {
@@ -338,10 +317,7 @@ function RowMenu({ row, onOpen }: { row: StocktakeSummary; onOpen: (id: string) 
         >
           <Eye /> Xem phiếu
         </DropdownMenuItem>
-        {["In phiếu", "Báo cáo", "Xuất Excel sản phẩm", "Xóa"].map((t) => (
-          <LockedItem key={t} text={t} />
-        ))}
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+        <LockedSection items={["In phiếu", "Báo cáo", "Xuất Excel sản phẩm", "Xóa"]} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

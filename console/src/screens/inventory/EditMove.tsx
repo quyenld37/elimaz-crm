@@ -4,10 +4,11 @@ import { useState } from "react";
 import type { StockMoveDetail } from "../../api";
 import { ApiError } from "../../app/errors";
 import { Button } from "@/components/ui/button";
-import { EmptyBlock, ErrorBlock, FullDialog, LoadingLines, failToast, usePerms } from "../../shared/khung";
+import { EmptyBlock, FullDialog, failToast, usePerms } from "../../shared/khung";
 import { DocForm } from "./DocForm";
 import { moveActions } from "./moveActions";
 import { useStockMove } from "./useStockMove";
+import { MovePending } from "./MovePending";
 
 export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () => void }) {
   const { can } = usePerms();
@@ -62,10 +63,8 @@ export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () =>
               </Button>
             }
           />
-        ) : move.isError ? (
-          <ErrorBlock error={move.error} what="phiếu này" onRetry={() => void move.refetch()} />
         ) : (
-          <LoadingLines n={8} />
+          <MovePending move={move} />
         )}
       </div>
     </FullDialog>

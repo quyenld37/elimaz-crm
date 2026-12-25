@@ -9,9 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   EmptyBlock,
-  ErrorBlock,
   FullDialog,
-  LoadingLines,
   LockedMenu,
   Money,
   Thumb,
@@ -25,6 +23,7 @@ import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { Units } from "./MoveTable";
 import { moveActions } from "./moveActions";
 import { useStockMove } from "./useStockMove";
+import { MovePending } from "./MovePending";
 
 const LATER = ["In phiếu", "Xuất dữ liệu", "Nhãn", "Ảnh", "Upload", "VAT", "Đơn vị tính", "Chiết khấu", "Ghi chú dòng"];
 
@@ -109,10 +108,8 @@ export function MoveDetail({
                 </Button>
               }
             />
-          ) : move.isError ? (
-            <ErrorBlock error={move.error} what="phiếu này" onRetry={() => void move.refetch()} />
           ) : (
-            <LoadingLines n={8} />
+            <MovePending move={move} />
           )}
         </div>
       )}

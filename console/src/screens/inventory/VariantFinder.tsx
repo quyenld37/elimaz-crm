@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { beep } from "../../shared/beep";
-import { Suggest, Thumb, failToast, thumbSrc, useDebounced } from "../../shared/khung";
+import { Suggest, failToast, useDebounced } from "../../shared/khung";
 import { listProductRows, type ProductRowApi, type VariantRowApi } from "../../shared/productRows";
 import { ALL_STATUSES, blockedText, variantByCode } from "./docProducts";
+import { productSuggest } from "./productSuggest";
 
 export function VariantFinder({
   warehouseId,
@@ -135,19 +136,11 @@ export function VariantFinder({
       onKeyDownCapture={onKeyDownCapture}
       items={found}
       loading={typed !== "" && (!current || hits.isFetching)}
-      empty={hits.isError ? "Chưa tìm được sản phẩm. Thử lại sau." : `Không có sản phẩm nào khớp "${q}".`}
-      itemKey={(p) => p.id}
-      render={(p) => (
-        <span className="flex w-full items-center gap-3">
-          <Thumb src={thumbSrc(p.cover)} />
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-medium">{p.name}</span>
-            <span className="text-xs text-foreground-mid">
-              {p.code} · {p.variants.length} màu, size
-            </span>
-          </span>
-        </span>
-      )}
+      {...productSuggest(hits.isError, q, "text-xs text-foreground-mid", (p: ProductRowApi) => (
+        <>
+          {p.code} · {p.variants.length} màu, size
+        </>
+      ))}
       onPick={(p) => {
         pick(p);
         setText("");

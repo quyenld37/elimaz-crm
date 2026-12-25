@@ -1,53 +1,46 @@
 // Danh sách phiếu xuất nhập kho /kho/phieu (plan docs/plan/kho-hang.md việc 1). Tab và bộ lọc nằm trong đường link; ô ID
 // thì không.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { listStockMoves, listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import {
   ColumnMenu,
+  CreateMenu,
   EmptyBlock,
   ErrorBlock,
-  LockedItem,
   PageHeader,
-  Pager,
   RANGE_TEXT,
-  TEXT_LATER,
   useColumns,
+  useTableFit,
   usePerms,
 } from "../../shared/khung";
-import { subscribeMedia } from "../../shared/media";
 import { DeleteMove } from "./DeleteMove";
 import { DocForm, type DocHead } from "./DocForm";
 import { EditMove } from "./EditMove";
 import { MoveDetail } from "./MoveDetail";
 import { LATER_COLUMNS, MOVE_COLUMNS, MOVE_COLUMNS_KEY, NARROW_HIDDEN, TIGHT_HIDDEN } from "./moveColumns";
-import { NO_FILTER, filterChips, useFilters, useMoveFilter, useMovePages, type MoveQuery } from "./moveFilters";
+import {
+  DIRECTIONS,
+  NO_FILTER,
+  filterChips,
+  useFilters,
+  useMoveFilter,
+  useMovePages,
+  type MoveQuery,
+} from "./moveFilters";
 import { MoveLines } from "./MoveLines";
 import { DesktopTable, PhoneCard, type RowProps } from "./MoveTable";
 import { Chips, Loading, Toolbar } from "./MoveToolbar";
+import { MovePager } from "./MovePager";
 import { useCards } from "./useCards";
-
-const NARROW = "(width < 1440px)";
-const onNarrow = subscribeMedia(NARROW);
-const isNarrow = () => window.matchMedia(NARROW).matches;
-const TIGHT = "(width < 1100px)";
-const onTight = subscribeMedia(TIGHT);
-const isTight = () => window.matchMedia(TIGHT).matches;
 
 const ACTIONS = ["Xuất dữ liệu", "In phiếu", "Gắn nhãn", "Gỡ nhãn", "Xóa"];
 const NEW_HEAD: DocHead = { warehouseId: "", party: "other" };
@@ -66,8 +59,7 @@ export function MoveList() {
   const [doc, setDoc] = useState({ round: 0, head: NEW_HEAD });
   const phone = useIsMobile();
   const cards = useCards();
-  const narrow = useSyncExternalStore(onNarrow, isNarrow);
-  const tight = useSyncExternalStore(onTight, isTight);
+  const { narrow, tight } = useTableFit();
   const columns = useColumns(MOVE_COLUMNS_KEY, MOVE_COLUMNS, tight ? TIGHT_HIDDEN : narrow ? NARROW_HIDDEN : []);
   const [code, setCode] = useState("");
   const [deleting, setDeleting] = useState("");
@@ -117,13 +109,20 @@ export function MoveList() {
         title="Xuất nhập kho"
         actions={
           canAdd && (
-            <CreateMenu
-              onNew={(kind) => {
-                // Form mở theo ?moi=.
-                setDoc((d) => ({ round: d.round + 1, head: NEW_HEAD }));
-                f.set({ moi: kind, xem: "" });
-              }}
-            />
+            <CreateMenu later="Nhập excel" menuClassName="w-60">
+              {DIRECTIONS.map((d) => (
+                <DropdownMenuItem
+                  key={d.id}
+                  onSelect={() => {
+                    // Form mở theo ?moi=.
+                    setDoc((x) => ({ round: x.round + 1, head: NEW_HEAD }));
+                    f.set({ moi: d.id, xem: "" });
+                  }}
+                >
+                  {d.label} kho
+                </DropdownMenuItem>
+              ))}
+            </CreateMenu>
           )
         }
       />
@@ -230,17 +229,7 @@ export function MoveList() {
                 </div>
               )}
             </div>
-            {rows.length > 0 && (
-              <Pager
-                {...pages.from(rows.length)}
-                total={list.isPlaceholderData ? undefined : list.data?.total}
-                size={f.size}
-                onSize={(v) => {
-                  f.set({ dong: v === "50" ? "" : v });
-                }}
-                {...pages.nav(list.isPlaceholderData ? undefined : list.data?.nextCursor)}
-              />
-            )}
+            {rows.length > 0 && <MovePager f={f} pages={pages} count={rows.length} list={list} />}
           </>
         )}
       </Card>
@@ -297,35 +286,5 @@ export function MoveList() {
         />
       )}
     </div>
-  );
-}
-
-function CreateMenu({ onNew }: { onNew: (kind: "nhap" | "xuat") => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="lg" className="h-10">
-          <Plus /> Thêm mới <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuItem
-          onSelect={() => {
-            onNew("nhap");
-          }}
-        >
-          Nhập kho
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            onNew("xuat");
-          }}
-        >
-          Xuất kho
-        </DropdownMenuItem>
-        <LockedItem text="Nhập excel" />
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

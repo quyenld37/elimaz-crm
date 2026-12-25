@@ -1,8 +1,8 @@
 // Tab Sản phẩm xuất nhập kho (plan docs/plan/kho-hang.md việc 9): mỗi dòng một lần nhập hay xuất của một sản phẩm. Chỉ xem.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { getProduct, listStockMoveLines } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -10,16 +10,17 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import {
   type Choice,
   type Columns,
+  columnHeads,
   ColumnMenu,
+  ColumnTable,
   EmptyBlock,
   ErrorBlock,
-  Pager,
   RANGE_TEXT,
   formatDateTime,
   useColumns,
+  useTableFit,
   usePerms,
 } from "../../shared/khung";
-import { subscribeMedia } from "../../shared/media";
 import { MOVE_SOURCE_TEXT, variantLabel, type MoveLine } from "../../shared/moveLine";
 import { Direction, LinePrice, LineQuantity, MoveLineCard, OrderLink, lineIdClass } from "../../shared/moveLineParts";
 import { NO_FILTER, filterChips, useMoveFilter, useMovePages, type Filters } from "./moveFilters";
@@ -32,14 +33,8 @@ import {
   type LineColumnId,
 } from "./moveLineColumns";
 import { Chips, Loading, Toolbar } from "./MoveToolbar";
+import { MovePager } from "./MovePager";
 import { ProductFilter } from "./ProductFilter";
-
-const NARROW = "(width < 1440px)";
-const onNarrow = subscribeMedia(NARROW);
-const isNarrow = () => window.matchMedia(NARROW).matches;
-const TIGHT = "(width < 1100px)";
-const onTight = subscribeMedia(TIGHT);
-const isTight = () => window.matchMedia(TIGHT).matches;
 
 const ACTIONS = ["Xuất dữ liệu"];
 
@@ -64,8 +59,7 @@ export function MoveLines({
   onOpen: (key: string) => void;
 }) {
   const { can, loaded } = usePerms();
-  const narrow = useSyncExternalStore(onNarrow, isNarrow);
-  const tight = useSyncExternalStore(onTight, isTight);
+  const { narrow, tight } = useTableFit();
   const columns = useColumns(LINE_COLUMNS_KEY, LINE_COLUMNS, tight ? TIGHT_HIDDEN : narrow ? NARROW_HIDDEN : []);
   const { filter: base, codeQ } = useMoveFilter(f, code);
   const filter = {
@@ -196,17 +190,7 @@ export function MoveLines({
           </div>
         )}
       </div>
-      {rows.length > 0 && (
-        <Pager
-          {...pages.from(rows.length)}
-          total={list.isPlaceholderData ? undefined : list.data?.total}
-          size={f.size}
-          onSize={(v) => {
-            f.set({ dong: v === "50" ? "" : v });
-          }}
-          {...pages.nav(list.isPlaceholderData ? undefined : list.data?.nextCursor)}
-        />
-      )}
+      {rows.length > 0 && <MovePager f={f} pages={pages} count={rows.length} list={list} />}
     </>
   );
 }
@@ -315,41 +299,22 @@ function LineTable({
   onOpen: (key: string) => void;
 }) {
   return (
-    <div ref={measure}>
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
+    <ColumnTable measure={measure} width={c.total} head={columnHeads(c.shown, ALIGN)}>
+      <TableBody className="bg-card">
+        {rows.map((l) => (
+          <TableRow key={l.id} className="border-0 bg-inherit transition-none hover:bg-muted">
             {c.shown.map((col) => (
-              <TableHead
+              <TableCell
                 key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn(
-                  "border-b text-small font-semibold whitespace-normal text-foreground-mid",
-                  ALIGN[col.id],
-                  col.className,
-                )}
+                style={col.style}
+                className={cn("border-b py-2.5 align-middle whitespace-normal", ALIGN[col.id], col.className)}
               >
-                {col.label}
-              </TableHead>
+                <Cell id={col.id} line={l} c={c} canOrder={canOrder} onOpen={onOpen} />
+              </TableCell>
             ))}
           </TableRow>
-        </TableHeader>
-        <TableBody className="bg-card">
-          {rows.map((l) => (
-            <TableRow key={l.id} className="border-0 bg-inherit transition-none hover:bg-muted">
-              {c.shown.map((col) => (
-                <TableCell
-                  key={col.id}
-                  style={col.style}
-                  className={cn("border-b py-2.5 align-middle whitespace-normal", ALIGN[col.id], col.className)}
-                >
-                  <Cell id={col.id} line={l} c={c} canOrder={canOrder} onOpen={onOpen} />
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </ColumnTable>
   );
 }

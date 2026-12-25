@@ -6,6 +6,7 @@ import { useNow } from "../../app/useNow";
 import {
   type Choice,
   DAY_MS,
+  patchParams,
   type Range,
   RANGES,
   RANGE_TEXT,
@@ -39,17 +40,7 @@ export const KIND_OPTIONS: readonly Choice[] = [
 export function useFilters() {
   const [sp, setSp] = useSearchParams();
   const set = (patch: Record<string, string>) => {
-    setSp(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v === "") next.delete(k);
-          else next.set(k, v);
-        }
-        return next;
-      },
-      { replace: true },
-    );
+    setSp((prev) => patchParams(prev, patch), { replace: true });
   };
   return {
     set,

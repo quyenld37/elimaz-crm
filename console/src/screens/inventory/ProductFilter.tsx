@@ -4,9 +4,10 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { Suggest, Thumb, thumbSrc, useDebounced } from "../../shared/khung";
-import { listProductRows } from "../../shared/productRows";
+import { Suggest, useDebounced } from "../../shared/khung";
+import { listProductRows, type ProductRowApi } from "../../shared/productRows";
 import { ALL_STATUSES } from "./docProducts";
+import { productSuggest } from "./productSuggest";
 
 const BOX = "w-full min-w-0 md:w-72";
 
@@ -57,16 +58,11 @@ export function ProductFilter({
         onValue={setText}
         items={current ? (hits.isError ? [] : hits.data?.items) : undefined}
         loading={typed !== "" && (!current || hits.isFetching)}
-        empty={hits.isError ? "Chưa tìm được sản phẩm. Thử lại sau." : `Không có sản phẩm nào khớp "${q}".`}
-        itemKey={(p) => p.id}
-        render={(p) => (
-          <span className="flex w-full items-center gap-3">
-            <Thumb src={thumbSrc(p.cover)} />
-            <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 font-medium">{p.name}</span>
-              <span className="text-xs [overflow-wrap:anywhere] text-foreground-mid">{p.code}</span>
-            </span>
-          </span>
+        {...productSuggest(
+          hits.isError,
+          q,
+          "text-xs [overflow-wrap:anywhere] text-foreground-mid",
+          (p: ProductRowApi) => p.code,
         )}
         onPick={(p) => {
           setText("");

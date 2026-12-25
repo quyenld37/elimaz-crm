@@ -1,36 +1,12 @@
 // Thanh bộ lọc, chip lọc và khung đang tải dùng chung của hai tab ở /kho/phieu.
 import type { ReactNode } from "react";
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type Choice, FilterSelect, LockedItem, RANGES, RANGE_TEXT, SearchBox, TEXT_LATER } from "../../shared/khung";
+import { type Choice, FilterSelect, LockedMenu, RangeOptions, SearchBox } from "../../shared/khung";
 import { CODE_MAX, DEFAULT_RANGE, DIRECTIONS, KIND_OPTIONS, type Filters } from "./moveFilters";
-
-function ActionMenu({ actions }: { actions: readonly string[] }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="lg">
-          Thao tác <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        {actions.map((t) => (
-          <LockedItem key={t} text={t} />
-        ))}
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 export function Toolbar({
   f,
@@ -97,11 +73,7 @@ export function Toolbar({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {RANGES.map((r) => (
-          <SelectItem key={r} value={r}>
-            {RANGE_TEXT[r]}
-          </SelectItem>
-        ))}
+        <RangeOptions />
       </SelectContent>
     </Select>
   );
@@ -145,7 +117,7 @@ export function Toolbar({
       {range}
       {product}
       <div className="ml-auto flex gap-2">
-        <ActionMenu actions={actions} />
+        <LockedMenu items={actions} label="Thao tác" size="lg" triggerClassName="" menuClassName="w-60" />
         {menu}
       </div>
     </div>

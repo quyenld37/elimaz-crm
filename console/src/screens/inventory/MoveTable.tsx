@@ -1,19 +1,22 @@
 // Các dòng của danh sách phiếu. Máy tính: bảng; điện thoại: mỗi phiếu một thẻ.
-import { Ellipsis, Eye, Pencil, Trash2 } from "lucide-react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import type { StockMove } from "../../api";
-import { type Columns, LockedItem, Money, TEXT_LATER, formatCount, formatDateTime } from "../../shared/khung";
+import {
+  columnHeads,
+  ColumnTable,
+  type Columns,
+  LockedSection,
+  RowMenuTrigger,
+  Money,
+  formatCount,
+  formatDateTime,
+} from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
 import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { moveActions } from "./moveActions";
@@ -68,11 +71,7 @@ function RowMenu({ row, canPost, canOrder, onOpen, onEdit, onDelete }: RowProps 
   const actions = moveActions(row, { post: canPost });
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="max-md:size-9" aria-label={`Thao tác với ${row.code}`}>
-          <Ellipsis />
-        </Button>
-      </DropdownMenuTrigger>
+      <RowMenuTrigger code={row.code} />
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuItem
           onSelect={() => {
@@ -105,11 +104,7 @@ function RowMenu({ row, canPost, canOrder, onOpen, onEdit, onDelete }: RowProps 
             <Link to={orderHref(row.orderId)}>Mở đơn</Link>
           </DropdownMenuItem>
         )}
-        <LockedItem text="In phiếu" />
-        <LockedItem text="In mã vạch" />
-        <LockedItem text="In IMEI" />
-        <LockedItem text="Xuất Excel Bartender" />
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+        <LockedSection items={["In phiếu", "In mã vạch", "In IMEI", "Xuất Excel Bartender"]} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -178,49 +173,36 @@ export function DesktopTable({
   measure: Columns<MoveColumnId>["measure"];
 }) {
   return (
-    <div ref={measure}>
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={columnHeads(c.shown, ALIGN, (col) =>
+        col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label,
+      )}
+    >
+      <TableBody className="bg-card">
+        {rows.map((row) => (
+          <TableRow
+            key={row.key}
+            className="cursor-pointer border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit"
+            onClick={(e) => {
+              if (opens(e)) p.onOpen(row.key);
+            }}
+          >
             {c.shown.map((col) => (
-              <TableHead
+              <TableCell
                 key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn(
-                  "border-b text-small font-semibold whitespace-normal text-foreground-mid",
-                  ALIGN[col.id],
-                  col.className,
-                )}
+                style={col.style}
+                data-no-open={col.id === "menu" ? true : undefined}
+                className={cn("border-b py-2.5 align-middle whitespace-normal", ALIGN[col.id], col.className)}
               >
-                {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
-              </TableHead>
+                <Cell id={col.id} row={row} c={c} {...p} />
+              </TableCell>
             ))}
           </TableRow>
-        </TableHeader>
-        <TableBody className="bg-card">
-          {rows.map((row) => (
-            <TableRow
-              key={row.key}
-              className="cursor-pointer border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit"
-              onClick={(e) => {
-                if (opens(e)) p.onOpen(row.key);
-              }}
-            >
-              {c.shown.map((col) => (
-                <TableCell
-                  key={col.id}
-                  style={col.style}
-                  data-no-open={col.id === "menu" ? true : undefined}
-                  className={cn("border-b py-2.5 align-middle whitespace-normal", ALIGN[col.id], col.className)}
-                >
-                  <Cell id={col.id} row={row} c={c} {...p} />
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </ColumnTable>
   );
 }
 
