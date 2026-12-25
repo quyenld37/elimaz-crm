@@ -30,8 +30,8 @@ var reasonRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 // Reserve giữ hàng cho từng dòng trong tx của bên gọi và trả mã giữ hàng theo đúng thứ tự lines. Dòng được xử lý
 // theo (variant_id, warehouse_id) tăng dần (ADR-46): held + q khi có thể bán ≥ q; dòng đầu tiên không đủ →
-// *InsufficientError (Is ErrInsufficient), bên gọi phải lùi transaction. Mỗi dòng ghi sổ doc_type order, doc_id = mã
-// giữ hàng, step reserve, và một stock.changed.
+// *InsufficientError (Is ErrInsufficient), bên gọi phải lùi transaction. Dòng AllowNegative luôn giữ được, kể cả mã
+// chưa có dòng số dư (tạo dòng 0). Mỗi dòng ghi sổ doc_type order, doc_id = mã giữ hàng, step reserve, và một stock.changed.
 func (w Writer) Reserve(ctx context.Context, tx pgx.Tx, lines []ReserveLine, a Actor) ([]uuid.UUID, error) {
 	if !a.valid() {
 		return nil, fmt.Errorf("%w: tác nhân %q", ErrInvalidInput, a.Type)
@@ -54,7 +54,16 @@ func (w Writer) Reserve(ctx context.Context, tx pgx.Tx, lines []ReserveLine, a A
 		if err != nil {
 			return nil, fmt.Errorf("sinh mã giữ hàng: %w", err)
 		}
-		row, ok, err := applyDelta(ctx, tx, l.VariantID, l.WarehouseID, bucketHeld, l.Qty, condAvailable,
+		c := condAvailable
+		if l.AllowNegative {
+			c = condNone
+			if err := q.EnsureBalance(ctx, store.EnsureBalanceParams{
+				VariantID: l.VariantID, WarehouseID: l.WarehouseID,
+			}); err != nil {
+				return nil, fmt.Errorf("tạo số dư để giữ hàng: %w", err)
+			}
+		}
+		row, ok, err := applyDelta(ctx, tx, l.VariantID, l.WarehouseID, bucketHeld, l.Qty, c,
 			doc{Type: docOrder, ID: id}, stepReserve, a)
 		if err != nil {
 			return nil, err
@@ -68,7 +77,7 @@ func (w Writer) Reserve(ctx context.Context, tx pgx.Tx, lines []ReserveLine, a A
 		}
 		if err := q.InsertReservation(ctx, store.InsertReservationParams{
 			ID: id, TenantID: row.TenantID, OrderItemID: l.OrderItemID, VariantID: l.VariantID,
-			WarehouseID: l.WarehouseID, Quantity: l.Qty, ExpiresAt: exp,
+			WarehouseID: l.WarehouseID, Quantity: l.Qty, ExpiresAt: exp, AllowNegative: l.AllowNegative,
 		}); err != nil {
 			return nil, fmt.Errorf("ghi giữ hàng: %w", err)
 		}
@@ -100,20 +109,20 @@ func (w Writer) Release(ctx context.Context, tx pgx.Tx, reservationIDs []uuid.UU
 
 // StartTransit chuyển các dòng giữ hàng held → in_transit (hãng lấy hàng): held −, in_transit + khi tồn thực còn đủ
 // (on_hand − in_transit ≥ q). Kiểm kho đã làm tồn thực thấp hơn phần giữ (Q8) → *StockShortError (Is ErrStockShort),
-// không đổi gì; giữ bất biến in_transit ≤ on_hand để Consume luôn trừ được.
+// không đổi gì; giữ bất biến in_transit ≤ on_hand để Consume luôn trừ được. Dòng allow_negative không kiểm tồn thực.
 func (w Writer) StartTransit(ctx context.Context, tx pgx.Tx, reservationIDs []uuid.UUID, a Actor) error {
 	return w.transition(ctx, tx, reservationIDs, startTransit, a)
 }
 
 // Consume chuyển các dòng giữ hàng in_transit → consumed (giao xong): in_transit −, on_hand − khi on_hand ≥ q; không
-// đủ (số dư đã lệch từ trước) → *StockShortError, không trừ âm. Mỗi dòng lưu Giá vốn lúc này của mã (unit_cost, BC-1;
-// chưa có → NULL): sửa Giá vốn sau đó không đổi số đã lưu.
+// đủ (số dư đã lệch từ trước) → *StockShortError, không trừ âm; dòng allow_negative thì trừ âm
+// được. Mỗi dòng lưu Giá vốn lúc này của mã (unit_cost, BC-1; chưa có → NULL): sửa Giá vốn sau đó không đổi số đã lưu.
 func (w Writer) Consume(ctx context.Context, tx pgx.Tx, reservationIDs []uuid.UUID, a Actor) error {
 	return w.transition(ctx, tx, reservationIDs, consume, a)
 }
 
 // move là một thay đổi số dư của một chuyển trạng thái (q là số lượng của dòng giữ hàng). short: điều kiện sai nghĩa là
-// tồn thực không đủ (ErrStockShort), không phải số dư lệch giữ hàng.
+// tồn thực không đủ (ErrStockShort), không phải số dư lệch giữ hàng; dòng giữ hàng allow_negative bỏ qua điều kiện đó.
 type move struct {
 	bucket bucket
 	sign   int32
@@ -213,6 +222,9 @@ func lockInState(ctx context.Context, q *store.Queries, ids []uuid.UUID, from st
 func (w Writer) applyMoves(ctx context.Context, tx pgx.Tx, r store.LockReservationsRow, c change, a Actor) error {
 	var last balanceRow
 	for _, m := range c.moves {
+		if m.short && r.AllowNegative {
+			m.cond = condNone
+		}
 		row, ok, err := applyDelta(ctx, tx, r.VariantID, r.WarehouseID, m.bucket, m.sign*r.Quantity, m.cond,
 			doc{Type: docOrder, ID: r.ID}, c.step, a)
 		if err != nil {

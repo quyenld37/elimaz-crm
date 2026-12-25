@@ -59,7 +59,7 @@ const (
 const LiveRefPrefix = "fb_comment:"
 
 // LineInput là một dòng đơn nhập: biến thể, số lượng (> 0, int32 như inventory.ReserveLine), giảm giá dòng (đồng),
-// UnitPrice là giá bán nhân viên gõ (nil: giá hiện hành của biến thể), chỉ ở đơn được sửa giá (priceEditable).
+// UnitPrice là giá bán nhân viên gõ (nil: giá hiện hành của biến thể), chỉ ở đơn được sửa giá (staffOrder).
 type LineInput struct {
 	VariantID    uuid.UUID
 	Quantity     int32
@@ -75,10 +75,19 @@ type PriceChange struct {
 	To   int64  `json:"to"`
 }
 
-// priceEditable: đơn kênh channel, mã ngoài externalRef được gõ giá bán. Đơn web (kể cả flash sale) và đơn chốt live
-// theo giá máy chủ.
-func priceEditable(channel, externalRef string) bool {
+// staffOrder: đơn kênh channel, mã ngoài externalRef là đơn nhân viên lên: được gõ giá bán, được vượt tồn
+// (docs/yeu-cau/ban-am.md). Đơn web (kể cả flash sale) và đơn chốt live theo giá máy chủ, hết hàng thì chặn.
+func staffOrder(channel, externalRef string) bool {
 	return channel != ChannelWeb && !strings.HasPrefix(externalRef, LiveRefPrefix)
+}
+
+// staffMade là staffOrder của đơn đã có.
+func (o Order) staffMade() bool {
+	ref := ""
+	if o.ExternalRef != nil {
+		ref = *o.ExternalRef
+	}
+	return staffOrder(o.Channel, ref)
 }
 
 func validUnitPrice(p *int64) bool { return p == nil || money(*p) }
@@ -142,7 +151,8 @@ type CreateResult struct {
 //  5. Chèn đơn (mã từ nextCode, cod_amount = grand_total; nháp hạn now + DraftTTL), dòng theo thứ tự nhập.
 //  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),
 //     tính lại tiền bằng pricing.Compute với CouponDiscount, ghi tổng đơn và phần chia về dòng (applyCoupon).
-//  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError).
+//  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError, trừ đơn nhân viên lên:
+//     staffOrder, được vượt tồn).
 //  8. recordCreated: lịch sử, sự kiện order.created (+ order.confirmed), báo hiệu.
 //
 // Audit do bên gọi ghi bằng Order.AuditFields (order không nhập identity). Không giữ trạng thái giữa các lần chạy lại.
@@ -256,7 +266,7 @@ func prepare(in CreateInput) (prepared, error) {
 		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) {
 			return prepared{}, ErrInvalidInput
 		}
-		if l.UnitPrice != nil && !priceEditable(p.channel, in.ExternalRef) {
+		if l.UnitPrice != nil && !staffOrder(p.channel, in.ExternalRef) {
 			return prepared{}, fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
 		}
 	}
@@ -628,7 +638,10 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 		}); err != nil {
 			return nil, nil, fmt.Errorf("ghi dòng đơn: %w", err)
 		}
-		reserve[i] = inventory.ReserveLine{OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty}
+		reserve[i] = inventory.ReserveLine{
+			OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty,
+			AllowNegative: staffOrder(p.channel, p.in.ExternalRef),
+		}
 	}
 	slices.SortFunc(reserve, func(x, y inventory.ReserveLine) int { return bytes.Compare(x.VariantID[:], y.VariantID[:]) })
 	return ids, reserve, nil

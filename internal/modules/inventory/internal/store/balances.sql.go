@@ -53,7 +53,7 @@ type ApplyDeltaRow struct {
 // (READ COMMITTED đánh giá lại WHERE sau khi chờ khóa). Không dòng nào → thiếu (hoặc chưa có dòng số dư).
 // cond: none | available (on_hand − damaged − held − in_transit ≥ q) | on_hand | damaged | held | in_transit (ngăn ≥ q)
 // | on_shelf (on_hand − in_transit ≥ q: kiểm kho giảm, lấy hàng, xuất hàng lỗi — giữ in_transit ≤ on_hand để giao xong
-// trừ được; Task 406).
+// trừ được; Task 406). none cho on_hand về âm: chỉ dòng giữ hàng allow_negative và hàng hoàn của hãng dùng (bán âm, PR 10).
 func (q *Queries) ApplyDelta(ctx context.Context, arg ApplyDeltaParams) (ApplyDeltaRow, error) {
 	row := q.db.QueryRow(ctx, applyDelta,
 		arg.Bucket,

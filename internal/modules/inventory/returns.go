@@ -84,15 +84,19 @@ func (w Writer) ReceiveCustomerReturn(ctx context.Context, tx pgx.Tx, docID uuid
 }
 
 // MoveToDamaged chuyển qty cái (> 0) của biến thể ở kho sang ngăn hỏng theo phiếu docID (hàng hoàn của hãng về bị hỏng):
-// damaged + q khi có thể bán ≥ q; không đủ → *InsufficientError (Is ErrInsufficient), không đổi gì. Sổ doc_type
-// damage, doc_id = docID.
+// damaged + q khi có thể bán ≥ q; không đủ → *InsufficientError (Is ErrInsufficient), không đổi gì; allowNegative: không
+// kiểm có thể bán. Sổ doc_type damage, doc_id = docID.
 func (w Writer) MoveToDamaged(ctx context.Context, tx pgx.Tx, docID, variantID, warehouseID uuid.UUID, qty int32,
-	a Actor,
+	allowNegative bool, a Actor,
 ) error {
 	if !a.valid() || docID == uuid.Nil || variantID == uuid.Nil || warehouseID == uuid.Nil || qty <= 0 {
 		return fmt.Errorf("%w: chuyển hàng hỏng", ErrInvalidInput)
 	}
-	row, ok, err := applyDelta(ctx, tx, variantID, warehouseID, bucketDamaged, qty, condAvailable,
+	c := condAvailable
+	if allowNegative {
+		c = condNone
+	}
+	row, ok, err := applyDelta(ctx, tx, variantID, warehouseID, bucketDamaged, qty, c,
 		doc{Type: docDamage, ID: docID}, stepReturnDamaged, a)
 	if err != nil {
 		return err

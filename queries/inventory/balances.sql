@@ -27,7 +27,7 @@ ON CONFLICT (tenant_id, variant_id, warehouse_id) DO UPDATE SET version = stock_
 -- (READ COMMITTED đánh giá lại WHERE sau khi chờ khóa). Không dòng nào → thiếu (hoặc chưa có dòng số dư).
 -- cond: none | available (on_hand − damaged − held − in_transit ≥ q) | on_hand | damaged | held | in_transit (ngăn ≥ q)
 -- | on_shelf (on_hand − in_transit ≥ q: kiểm kho giảm, lấy hàng, xuất hàng lỗi — giữ in_transit ≤ on_hand để giao xong
--- trừ được; Task 406).
+-- trừ được; Task 406). none cho on_hand về âm: chỉ dòng giữ hàng allow_negative và hàng hoàn của hãng dùng (bán âm, PR 10).
 UPDATE inventory.stock_balances
 SET on_hand    = on_hand + CASE WHEN @bucket::text = 'on_hand' THEN @delta::int ELSE 0 END,
     held       = held + CASE WHEN @bucket::text = 'held' THEN @delta::int ELSE 0 END,

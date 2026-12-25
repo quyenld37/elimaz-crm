@@ -30,11 +30,16 @@ type propOp struct {
 // (5) damaged ≤ on_hand (đường không có kiểm kho).
 func TestInventoryInvariants(t *testing.T) {
 	t.Parallel()
-	e := newInvEnv(t)
-	rapid.Check(t, func(rt *rapid.T) {
-		vs := e.variants(rapid.IntRange(1, 4).Draw(rt, "variants"))
+	newInvEnv(t).checkRandomOps(4, 6)
+}
+
+// checkRandomOps (rapid): 1–maxVariants biến thể, tồn đầu 0–maxStock, chuỗi thao tác ngẫu nhiên qua checkConcurrentOps.
+func (e *invEnv) checkRandomOps(maxVariants int, maxStock int32) {
+	e.t.Helper()
+	rapid.Check(e.t, func(rt *rapid.T) {
+		vs := e.variants(rapid.IntRange(1, maxVariants).Draw(rt, "variants"))
 		for _, v := range vs {
-			if n := rapid.Int32Range(0, 6).Draw(rt, "stock"); n > 0 {
+			if n := rapid.Int32Range(0, maxStock).Draw(rt, "stock"); n > 0 {
 				e.seed(v, n) // 0: chưa có dòng số dư
 			}
 		}
@@ -80,7 +85,9 @@ func (e *invEnv) runOps(vs []uuid.UUID, ops []propOp) error {
 		switch op.kind {
 		case 0:
 			var ids []uuid.UUID
-			ids, err = e.reserve(sysActor(), e.line(v, op.qty))
+			l := e.line(v, op.qty)
+			l.AllowNegative = e.negative && op.sign
+			ids, err = e.reserve(sysActor(), l)
 			mine = append(mine, ids...)
 		case 4:
 			// Nhập kho qua applyDelta (export_test.go): helper invtest gọi t.Fatal, không dùng được ngoài goroutine test.
@@ -119,14 +126,14 @@ func (e *invEnv) checkInvariants(v uuid.UUID) string {
 	if err := e.app(func(tx pgx.Tx) error {
 		return tx.QueryRow(e.t.Context(), `
 			SELECT CASE
-			  WHEN b.on_hand < 0 OR b.held < 0 OR b.in_transit < 0 OR b.damaged < 0 THEN 'có cột âm'
+			  WHEN (b.on_hand < 0 AND NOT $3) OR b.held < 0 OR b.in_transit < 0 OR b.damaged < 0 THEN 'có cột âm'
 			  WHEN b.on_hand <> l.on_hand OR b.held <> l.held OR b.in_transit <> l.in_transit OR b.damaged <> l.damaged
 			    THEN format('sổ (%s, %s, %s, %s) khác số dư (%s, %s, %s, %s)', l.on_hand, l.held, l.in_transit, l.damaged,
 			      b.on_hand, b.held, b.in_transit, b.damaged)
 			  WHEN b.held <> r.held OR b.in_transit <> r.in_transit
 			    THEN format('giữ hàng (held %s, in_transit %s) khác số dư (%s, %s)', r.held, r.in_transit, b.held, b.in_transit)
-			  WHEN b.available < 0 THEN 'available âm'
-			  WHEN b.damaged > b.on_hand THEN 'damaged lớn hơn on_hand'
+			  WHEN b.available < 0 AND NOT $3 THEN 'available âm'
+			  WHEN b.damaged > b.on_hand AND NOT $3 THEN 'damaged lớn hơn on_hand'
 			  ELSE '' END
 			FROM inventory.stock_available_v AS b,
 			LATERAL (SELECT
@@ -139,7 +146,7 @@ func (e *invEnv) checkInvariants(v uuid.UUID) string {
 			  coalesce(sum(quantity) FILTER (WHERE state = 'held'), 0) AS held,
 			  coalesce(sum(quantity) FILTER (WHERE state = 'in_transit'), 0) AS in_transit
 			  FROM inventory.stock_reservations WHERE variant_id = b.variant_id AND warehouse_id = b.warehouse_id) AS r
-			WHERE b.variant_id = $1 AND b.warehouse_id = $2`, v, e.warehouse).Scan(&msg)
+			WHERE b.variant_id = $1 AND b.warehouse_id = $2`, v, e.warehouse, e.negative).Scan(&msg)
 	}); errors.Is(err, pgx.ErrNoRows) {
 		return "" // chưa có dòng số dư: không có gì để kiểm
 	} else if err != nil {
@@ -200,6 +207,6 @@ func (e *invEnv) returnOp(v uuid.UUID, op propOp) error {
 				{VariantID: v, WarehouseID: e.warehouse, Qty: op.qty, Damaged: op.sign},
 			}, sysActor())
 		}
-		return w.MoveToDamaged(ctx, tx, doc, v, e.warehouse, op.qty, sysActor())
+		return w.MoveToDamaged(ctx, tx, doc, v, e.warehouse, op.qty, false, sysActor())
 	})
 }

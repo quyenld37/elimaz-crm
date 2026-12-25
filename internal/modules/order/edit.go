@@ -49,7 +49,7 @@ const (
 
 // EditLine là một dòng mong muốn của đơn sau sửa. ItemID: dòng đang có (giữ đơn giá, ảnh chụp lúc đặt, KH11; VariantID
 // phải đúng biến thể của dòng); nil: dòng mới (chụp giá hiện hành), trừ khi biến thể trùng một dòng đang có mà không
-// dòng nào khác trỏ tới — khi đó là dòng đang có. UnitPrice là giá bán gõ tay (chỉ đơn priceEditable, đơn khác →
+// dòng nào khác trỏ tới — khi đó là dòng đang có. UnitPrice là giá bán gõ tay (chỉ đơn staffOrder, đơn khác →
 // ErrInvalidInput); nil: dòng đang có giữ giá đang lưu, dòng mới lấy giá hiện hành.
 type EditLine struct {
 	ItemID       *uuid.UUID
@@ -253,11 +253,7 @@ func planEdit(cur Order, coupon string, req editRequest) (editPlan, error) {
 	}
 	in := req.in
 	if in.Lines != nil {
-		ref := ""
-		if cur.ExternalRef != nil {
-			ref = *cur.ExternalRef
-		}
-		if !priceEditable(cur.Channel, ref) &&
+		if !cur.staffMade() &&
 			slices.ContainsFunc(*in.Lines, func(l EditLine) bool { return l.UnitPrice != nil }) {
 			return editPlan{}, fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
 		}
@@ -848,6 +844,7 @@ func (e *editRun) applyStock(ctx context.Context) error {
 		default:
 			_, err = e.stock.Reserve(ctx, e.tx, []inventory.ReserveLine{{
 				OrderItemID: c.item, VariantID: c.variant, WarehouseID: e.cur.WarehouseID, Qty: c.qty,
+				AllowNegative: e.cur.staffMade(),
 			}}, a)
 		}
 		if ie, ok := errors.AsType[*inventory.InsufficientError](err); ok {
