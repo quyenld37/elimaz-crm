@@ -17,10 +17,12 @@ import { Paper, fitFrame, printFrame } from "../../shared/in/PrintFrame";
 import { ORDER_KINDS, printDoc, type PrintKind } from "../../shared/in/printTemplates";
 import { useItemStock, useTimeline } from "./orderData";
 import type { PackItem, VariantHit } from "./pendingApi";
-import { EditTemplateLink, NextStatus, PrintWarnings, usePrint } from "./PrintDialog";
+import { cutKindsText } from "./cutText";
+import { CutWarning, EditTemplateLink, NextStatus, PrintWarnings, useOrderFits, usePrint } from "./PrintDialog";
 
 export function PackTab({ o }: { o: Order }) {
   const job = usePrint([o.id]);
+  const fits = useOrderFits(job);
   // Bản đem in giữ nguyên từ lúc bấm: đơn đổi trạng thái sau đó không làm khung tải lại rồi in lần hai.
   const [sheet, setSheet] = useState<{ n: number; kind: PrintKind; html: string } | null>(null);
   if ("gate" in job) return job.gate;
@@ -34,6 +36,7 @@ export function PackTab({ o }: { o: Order }) {
           aside={<EditTemplateLink />}
         >
           <PrintWarnings job={job} />
+          {fits !== undefined && <CutWarning text={cutKindsText(o, fits)} />}
           <NextStatus job={job} />
           <div className="grid grid-cols-6 gap-2 md:grid-cols-5 md:gap-3">
             {ORDER_KINDS.map((kind, i) => (
@@ -44,7 +47,7 @@ export function PackTab({ o }: { o: Order }) {
                   "h-auto flex-col gap-2 border-primary/30 bg-primary-soft px-1.5 py-3 whitespace-normal text-primary hover:border-primary hover:bg-primary-soft hover:text-primary max-md:text-xs md:py-5",
                   i < 3 ? "max-md:col-span-2" : "max-md:col-span-3",
                 )}
-                disabled={job.busy}
+                disabled={job.busy || fits === undefined}
                 onClick={() => {
                   const shown = job.kindOf(kind);
                   setSheet((s) => ({ n: (s?.n ?? 0) + 1, kind: shown, html: printDoc(shown, job.values) }));

@@ -1,7 +1,8 @@
 # Cài đặt: bằng chứng phần màn hình (25/12/2026)
 
 Bấm thử và chụp trên **màn giả**, khách và SĐT bịa. Ảnh có ba bề rộng: `-1512` (máy tính), `-768` (máy tính bảng),
-`-375` (điện thoại). **Chủ shop chưa chốt.** Mục Nhân viên không nằm ở đây (`phan-quyen.md`).
+`-375` (điện thoại). **Chủ shop đã chốt 25/12/2026**, kèm
+thêm cảnh báo khi phiếu không in đủ món. Mục Nhân viên không nằm ở đây (`phan-quyen.md`).
 
 ## Kết quả kiểm
 
@@ -30,6 +31,8 @@ Bấm thử và chụp trên **màn giả**, khách và SĐT bịa. Ảnh có ba
 | `7-in-mau-moi` | Phiếu in ra đúng mẫu vừa sửa |
 | `8-in-20-mon` | Bản in đơn 20 món: A4, A5 (2 trang), 4 phiếu 1 trang, K80, phiếu trả (2 trang) |
 | `8-in-nhan` | In nhãn: 1 món, 20 món, tên dài |
+| `9-canh-bao-mot-don`, `9-canh-bao-nhieu-don` | Hộp In báo vàng khi khổ đang chọn không in đủ món (chỉ có 1512, 375) |
+| `9-canh-bao-dong-goi` | Tab In & đóng gói: nêu tên các khổ in thiếu (chỉ có 1512, 375) |
 | `8-in-ten-dai` | Tên khách, địa chỉ, tên hàng dài ở 5 khổ còn lại |
 
 ## Đã đi thử
@@ -45,6 +48,9 @@ Bấm thử và chụp trên **màn giả**, khách và SĐT bịa. Ảnh có ba
 8. Quyền (chỉ ở 1512): chủ, quản lý, bán hàng, thủ kho, sáu trường hợp quyền lẻ và người không có quyền nào; vào thẳng
    bằng đường dẫn cũng bị chặn đúng.
 
+9. Cảnh báo in thiếu món: đơn 1 món, 20 món, tên dài, ba đơn lẫn lộn, bảy đơn; đủ 5 khổ phiếu gửi, ở 1512 và 375. Có
+   báo vẫn in được. Đo 50 đơn, mỗi đơn 20 món, cả 5 khổ: 0,2 giây. Phiếu trả hàng không bị cắt, dài thì sang tờ hai.
+
 ## Đã sửa khi đi thử
 
 | Sửa | Trước đó |
@@ -54,14 +60,14 @@ Bấm thử và chụp trên **màn giả**, khách và SĐT bịa. Ảnh có ba
 | Người chỉ có quyền cài đặt vận chuyển vào được màn Đơn hàng và vận chuyển | Bị báo không có quyền |
 | Người khác vừa sửa: câu báo nói đúng chuyện vừa xảy ra | Bảo tải lại trang dù màn đã tự tải bản mới |
 | Rời Mẫu in, Cài đặt chung khi chưa lưu: hỏi lại | Mất chữ, không hỏi |
+| Phiếu không in đủ món: báo vàng trước nút In, gợi ý khổ in đủ | Thiếu dòng hàng mà không báo |
+| Shop chưa có SĐT: phiếu ghi "ELIMAZ" | Thừa dấu gạch: "ELIMAZ -" |
 | In nhãn, tên hàng dài: chữ nằm trong ô | Chữ đè lên dòng Khối lượng |
 | Bảng Nguồn đơn ở máy tính bảng hiện đủ Trạng thái | Chữ bị cắt |
 | Mẫu in lúc đang tải vẫn hiện tên màn | Mất tên màn |
 
-## Để lại, cần chủ shop quyết
+## Để lại
 
-- **Đơn nhiều món bị thiếu dòng hàng trên phiếu.** "4 phiếu 1 trang A4" với 20 món chỉ in được khoảng 14 dòng; "In nhãn"
-  khoảng 7 dòng, tên dài thì ít hơn. Hộp In chưa báo gì. Đề xuất: hiện cảnh báo vàng trước khi in, như ở màn Mẫu in.
 - Máy tính bảng: bảng phí ship phải kéo ngang mới thấy cột Phí.
 
 ## Chưa kiểm gì

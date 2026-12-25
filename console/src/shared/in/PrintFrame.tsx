@@ -1,11 +1,8 @@
 // Khung xem trước bản in, cũng chính là thứ đem in; hình tờ giấy. Dùng ở hộp In của Đơn hàng và màn Mẫu in.
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { cn } from "cn";
+import { PX_PER_MM, sheetFits } from "./printFit";
 import { printDoc, type PrintKind, type Values } from "./printTemplates";
-
-const PX_PER_MM = 96 / 25.4;
-/** Sai số làm tròn khi đo. */
-const SLACK_PX = 2;
 
 export const zoomFor = (f: HTMLIFrameElement, widthMm: number) =>
   Math.min(1, f.clientWidth / (widthMm * PX_PER_MM + 24)).toFixed(3);
@@ -27,21 +24,6 @@ export function fitFrame(f: HTMLIFrameElement, kind: PrintKind) {
   }
   style.textContent = css;
   doc.head.append(style);
-}
-
-/** Có phần nằm ngoài tờ giấy: tờ dài quá khổ, nội dung rộng hơn tờ, hay bị khung phiếu cắt mất. Đo trước fitFrame. */
-function overPaper(f: HTMLIFrameElement, kind: PrintKind): boolean {
-  const doc = f.contentDocument;
-  const win = doc?.defaultView;
-  if (doc === null || win === null || win === undefined) return false;
-  const tall = kind.page === "cuon" ? Infinity : parseInt(kind.page.split(" ")[1] ?? "", 10) * PX_PER_MM;
-  const cut = (el: HTMLElement) =>
-    win.getComputedStyle(el).overflow === "hidden" &&
-    (el.scrollWidth > el.clientWidth + SLACK_PX || el.scrollHeight > el.clientHeight + SLACK_PX);
-  return [...doc.querySelectorAll<HTMLElement>(".to")].some(
-    (sheet) =>
-      sheet.offsetHeight > tall + SLACK_PX || cut(sheet) || [...sheet.querySelectorAll<HTMLElement>("*")].some(cut),
-  );
 }
 
 /** Khung xem trước, cũng chính là thứ đem in (`printFrame`). sandbox không cho chạy mã trong mẫu. */
@@ -77,7 +59,7 @@ export function PrintPreview({
       srcDoc={html}
       className={cn("h-[65dvh] min-h-96 w-full rounded-lg border lg:h-[calc(100dvh-13.5rem)]", className)}
       onLoad={(e) => {
-        onOver?.(overPaper(e.currentTarget, kind));
+        onOver?.(sheetFits(e.currentTarget, kind.page).some((x) => x !== "vua"));
         fitFrame(e.currentTarget, kind);
         e.currentTarget.contentWindow?.scrollTo(0, top.current);
       }}

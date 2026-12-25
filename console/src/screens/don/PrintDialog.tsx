@@ -3,7 +3,7 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { CircleAlert, Pencil, Printer, X } from "lucide-react";
+import { CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { getOrder, getShipment, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
@@ -18,8 +18,10 @@ import { shipmentKey } from "../shipping/useShipment";
 import { DEFAULT_SHOP_NAME, orderValues, returnValues, type LabelShipment } from "../../shared/in/printData";
 import { Paper, PrintPreview, printFrame } from "../../shared/in/PrintFrame";
 import { ORDER_KINDS, RETURN_KIND_PRINT, type PrintKind, type Values } from "../../shared/in/printTemplates";
+import { useFits, type Fits } from "../../shared/in/printFit";
 import { usePrintTemplates, withShopTemplate } from "../../shared/in/shopTemplates";
 import { useShopProfile, type ShopProfile } from "../../shared/shopProfile";
+import { cutText } from "./cutText";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
 import { entityMeta, orderKey } from "./orderData";
@@ -169,6 +171,22 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   };
 }
 
+/** Đo mọi khổ của các đơn sắp in, dùng cho câu báo in thiếu món. undefined: đang đo. */
+export function useOrderFits(job: ReturnType<typeof usePrint>): Fits | undefined {
+  return useFits("gate" in job ? [] : ORDER_KINDS.map(job.kindOf), "gate" in job ? [] : job.values);
+}
+
+/** Khổ đang chọn in thiếu món: chỉ báo, vẫn cho in. */
+export function CutWarning({ text }: { text: string | null }) {
+  if (text === null) return null;
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span className="min-w-0 break-words">{text}</span>
+    </p>
+  );
+}
+
 export function PrintWarnings({ job }: { job: PrintJob }) {
   return (
     <>
@@ -227,6 +245,7 @@ function PrintPanel({ ids }: { ids: readonly string[] }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [kind, setKind] = useState<PrintKind>(ORDER_KINDS[1] ?? RETURN_KIND_PRINT);
   const job = usePrint(ids);
+  const fits = useOrderFits(job);
   if ("gate" in job) return job.gate;
   const { ready } = job;
   const shown = job.kindOf(kind);
@@ -266,11 +285,12 @@ function PrintPanel({ ids }: { ids: readonly string[] }) {
           ))}
         </ToggleGroup>
         <PrintWarnings job={job} />
+        {fits !== undefined && <CutWarning text={cutText(ready, kind.key, fits)} />}
         <div className="flex flex-col gap-2">
           <Button
             size="lg"
             className="h-11 w-full"
-            disabled={job.busy}
+            disabled={job.busy || fits === undefined}
             onClick={() => {
               printFrame(frame.current);
               job.afterPrint();
