@@ -1505,13 +1505,15 @@ type Handler interface {
 	GetSalesReportRunFile(ctx context.Context, params GetSalesReportRunFileParams) (GetSalesReportRunFileRes, error)
 	// GetSalesRevenue implements getSalesRevenue operation.
 	//
-	// Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách
-	// trả trừ ở ngày kho nhận. Đơn đã giao rồi bị hãng đảo không tính, trừ phần
-	// khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất trước.
-	// Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn,
-	// và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi nhuận chưa
-	// cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit, missingCost.
-	// Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+	// Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã
+	// nhận, xếp theo ngày giao cuối; hàng khách trả hay đổi trừ ở ngày kho nhận, nên
+	// đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính,
+	// trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới
+	// nhất trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả
+	// hủy và hoàn, và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi
+	// nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost,
+	// profit, missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các
+	// Page đó.
 	//
 	// GET /api/v1/reports/sales/revenue
 	GetSalesRevenue(ctx context.Context, params GetSalesRevenueParams) (GetSalesRevenueRes, error)
