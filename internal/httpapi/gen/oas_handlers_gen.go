@@ -9606,8 +9606,8 @@ func (s *Server) handleCreateStaffRequest(args [0]string, argsEscaped bool, w ht
 
 // handleCreateStockDocumentRequest handles createStockDocument operation.
 //
-// Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà
-// cung cấp chỉ cho phiếu nhập.
+// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+// của phiếu.
 //
 // POST /api/v1/inventory/documents
 func (s *Server) handleCreateStockDocumentRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29582,8 +29582,8 @@ func (s *Server) handlePostOpeningStocktakeRequest(args [1]string, argsEscaped b
 
 // handlePostStockDocumentRequest handles postStockDocument operation.
 //
-// Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi
-// (insufficient_stock).
+// Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
+// phiếu.
 //
 // POST /api/v1/inventory/documents/{id}/post
 func (s *Server) handlePostStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -32577,7 +32577,8 @@ func (s *Server) handleReplaceStaffGrantsRequest(args [1]string, argsEscaped boo
 
 // handleReplaceStockDocumentLinesRequest handles replaceStockDocumentLines operation.
 //
-// Thay toàn bộ dòng của phiếu nháp khi version còn khớp.
+// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+// của phiếu.
 //
 // PUT /api/v1/inventory/documents/{id}/lines
 func (s *Server) handleReplaceStockDocumentLinesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35802,6 +35803,10 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 					Name: "limit",
 					In:   "query",
 				}: params.Limit,
+				{
+					Name: "activeOnly",
+					In:   "query",
+				}: params.ActiveOnly,
 			},
 			Raw: r,
 		}

@@ -45,7 +45,7 @@ func (q *Queries) DeleteDocumentLines(ctx context.Context, documentID uuid.UUID)
 
 const getDocument = `-- name: GetDocument :one
 SELECT d.id, d.warehouse_id, d.code, d.kind, d.status, d.supplier_id, coalesce(s.name, '')::text AS supplier_name,
-       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version
+       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party
 FROM inventory.stock_documents AS d
 LEFT JOIN inventory.suppliers AS s ON s.tenant_id = d.tenant_id AND s.id = d.supplier_id
 WHERE d.id = $1
@@ -65,6 +65,7 @@ type GetDocumentRow struct {
 	PostedAt     pgtype.Timestamptz
 	CreatedAt    time.Time
 	Version      int64
+	Party        string
 }
 
 func (q *Queries) GetDocument(ctx context.Context, id uuid.UUID) (GetDocumentRow, error) {
@@ -84,21 +85,23 @@ func (q *Queries) GetDocument(ctx context.Context, id uuid.UUID) (GetDocumentRow
 		&i.PostedAt,
 		&i.CreatedAt,
 		&i.Version,
+		&i.Party,
 	)
 	return i, err
 }
 
 const insertDocument = `-- name: InsertDocument :one
-INSERT INTO inventory.stock_documents (tenant_id, warehouse_id, code, kind, supplier_id, note, created_by)
-SELECT w.tenant_id, w.id, $1, $2, $3::uuid, $4, $5::uuid
+INSERT INTO inventory.stock_documents (tenant_id, warehouse_id, code, kind, party, supplier_id, note, created_by)
+SELECT w.tenant_id, w.id, $1, $2, $3, $4::uuid, $5, $6::uuid
 FROM inventory.warehouses AS w
-WHERE w.id = $6
+WHERE w.id = $7
 RETURNING id
 `
 
 type InsertDocumentParams struct {
 	Code        string
 	Kind        string
+	Party       string
 	SupplierID  pgtype.UUID
 	Note        string
 	CreatedBy   pgtype.UUID
@@ -110,6 +113,7 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 	row := q.db.QueryRow(ctx, insertDocument,
 		arg.Code,
 		arg.Kind,
+		arg.Party,
 		arg.SupplierID,
 		arg.Note,
 		arg.CreatedBy,
@@ -147,6 +151,71 @@ func (q *Queries) InsertDocumentLine(ctx context.Context, arg InsertDocumentLine
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listDocumentLineDetails = `-- name: ListDocumentLineDetails :many
+SELECT l.variant_id, l.quantity, l.unit_cost, v.product_id, v.sku, v.barcode, v.product_name, v.color, v.size,
+       coalesce(img.image_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_id,
+       coalesce(img.file_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_file_id
+FROM inventory.stock_document_lines AS l
+JOIN catalog.variants_v AS v ON v.seller_id = l.seller_id AND v.variant_id = l.variant_id
+LEFT JOIN LATERAL (
+    SELECT pi.image_id, pi.file_id
+    FROM catalog.product_images_v AS pi
+    WHERE pi.product_id = v.product_id
+    ORDER BY coalesce(pi.color = v.color, false) DESC, pi.position, pi.image_id
+    LIMIT 1
+) AS img ON true
+WHERE l.document_id = $1
+ORDER BY l.variant_id
+`
+
+type ListDocumentLineDetailsRow struct {
+	VariantID   uuid.UUID
+	Quantity    int32
+	UnitCost    pgtype.Int8
+	ProductID   uuid.UUID
+	Sku         string
+	Barcode     string
+	ProductName string
+	Color       string
+	Size        string
+	ImageID     uuid.UUID
+	ImageFileID uuid.UUID
+}
+
+// Đường đọc một phiếu: dòng kèm biến thể, mẫu (view công bố của catalog, cả mẫu đã xóa) và ảnh món: cùng màu trước, rồi
+// theo vị trí; mẫu chưa có ảnh → uuid rỗng. Theo variant_id như ListDocumentLines.
+func (q *Queries) ListDocumentLineDetails(ctx context.Context, documentID uuid.UUID) ([]ListDocumentLineDetailsRow, error) {
+	rows, err := q.db.Query(ctx, listDocumentLineDetails, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDocumentLineDetailsRow{}
+	for rows.Next() {
+		var i ListDocumentLineDetailsRow
+		if err := rows.Scan(
+			&i.VariantID,
+			&i.Quantity,
+			&i.UnitCost,
+			&i.ProductID,
+			&i.Sku,
+			&i.Barcode,
+			&i.ProductName,
+			&i.Color,
+			&i.Size,
+			&i.ImageID,
+			&i.ImageFileID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDocumentLines = `-- name: ListDocumentLines :many
@@ -233,7 +302,7 @@ func (q *Queries) ListDocumentTotals(ctx context.Context, ids []uuid.UUID) ([]Li
 
 const listDocuments = `-- name: ListDocuments :many
 SELECT d.id, d.warehouse_id, d.code, d.kind, d.status, d.supplier_id, coalesce(s.name, '')::text AS supplier_name,
-       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version
+       d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version, d.party
 FROM inventory.stock_documents AS d
 LEFT JOIN inventory.suppliers AS s ON s.tenant_id = d.tenant_id AND s.id = d.supplier_id
 WHERE ($1::bool OR d.warehouse_id = ANY ($2::uuid[]))
@@ -267,6 +336,7 @@ type ListDocumentsRow struct {
 	PostedAt     pgtype.Timestamptz
 	CreatedAt    time.Time
 	Version      int64
+	Party        string
 }
 
 // Mới nhất trước (id uuidv7 giảm dần), trang sau id con trỏ. all_warehouses = false → chỉ các kho warehouse_ids.
@@ -300,6 +370,7 @@ func (q *Queries) ListDocuments(ctx context.Context, arg ListDocumentsParams) ([
 			&i.PostedAt,
 			&i.CreatedAt,
 			&i.Version,
+			&i.Party,
 		); err != nil {
 			return nil, err
 		}

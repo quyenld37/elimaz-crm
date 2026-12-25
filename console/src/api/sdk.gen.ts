@@ -711,6 +711,8 @@ export const listStockDocuments = <ThrowOnError extends boolean = false>(options
 
 /**
  * Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà cung cấp chỉ cho phiếu nhập
+ *
+ * Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
  */
 export const createStockDocument = <ThrowOnError extends boolean = false>(options: Options<CreateStockDocumentData, ThrowOnError>): RequestResult<CreateStockDocumentResponses, CreateStockDocumentErrors, ThrowOnError> => (options.client ?? client).post<CreateStockDocumentResponses, CreateStockDocumentErrors, ThrowOnError>({
     url: '/api/v1/inventory/documents',
@@ -728,6 +730,8 @@ export const getStockDocument = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Thay toàn bộ dòng của phiếu nháp khi version còn khớp
+ *
+ * Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
  */
 export const replaceStockDocumentLines = <ThrowOnError extends boolean = false>(options: Options<ReplaceStockDocumentLinesData, ThrowOnError>): RequestResult<ReplaceStockDocumentLinesResponses, ReplaceStockDocumentLinesErrors, ThrowOnError> => (options.client ?? client).put<ReplaceStockDocumentLinesResponses, ReplaceStockDocumentLinesErrors, ThrowOnError>({
     url: '/api/v1/inventory/documents/{id}/lines',
@@ -740,6 +744,8 @@ export const replaceStockDocumentLines = <ThrowOnError extends boolean = false>(
 
 /**
  * Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
+ *
+ * Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu
  */
 export const postStockDocument = <ThrowOnError extends boolean = false>(options: Options<PostStockDocumentData, ThrowOnError>): RequestResult<PostStockDocumentResponses, PostStockDocumentErrors, ThrowOnError> => (options.client ?? client).post<PostStockDocumentResponses, PostStockDocumentErrors, ThrowOnError>({
     url: '/api/v1/inventory/documents/{id}/post',
