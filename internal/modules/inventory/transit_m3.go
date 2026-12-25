@@ -205,8 +205,9 @@ func checkNotDone(ctx context.Context, q *store.Queries, rs []store.LockReservat
 // bên gọi: mọi giữ hàng consumed của orderItemIDs → in_transit; mỗi (biến thể, kho) on_hand +q rồi in_transit +q (q là
 // số đang giữ của giữ hàng: phần đã giao qua ConsumePartial vẫn tính đã giao), sổ doc_type adjust, doc_id = ref (mã sự
 // kiện đảo), bước reverse_consume, một stock.changed; Giá vốn đã lưu lúc giao về NULL (BC-1).
-// Sau đảo hàng đi đường hoàn (ReleaseInTransitByItems); Consume lại giữ hàng đã đảo không được hỗ trợ. Cùng ref lần hai → nil, không đổi gì. reason rỗng → ErrReasonRequired; reason sai
-// mẫu ^[a-z][a-z0-9_]{0,63}$, ref rỗng, không dòng đơn, tác nhân lạ → ErrInvalidInput; không giữ hàng consumed nào →
+// Sau đảo hàng đi đường hoàn (ReleaseInTransitByItems); Consume lại giữ hàng đã đảo không được hỗ trợ.
+// Cùng ref lần hai → nil, không đổi gì. reason rỗng → ErrReasonRequired; reason sai mẫu
+// ^[a-z][a-z0-9_]{0,63}$, ref rỗng, không dòng đơn, tác nhân lạ → ErrInvalidInput; không giữ hàng consumed nào →
 // ErrStateConflict. reason không lưu ở inventory (bên gọi ghi trong sự kiện của nó).
 func (w Writer) ReverseConsumption(ctx context.Context, tx pgx.Tx, orderItemIDs []uuid.UUID, ref uuid.UUID,
 	reason string, a Actor,
