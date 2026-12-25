@@ -1,15 +1,15 @@
-// Màn Cài đặt đơn: bốn cài đặt và nguồn đơn (tự đăng ký, quy ước src/app/loadScreens.ts; Q-T57-8). mẫu
-//; mục cuối nhóm "Đơn hàng" theo khung
+// Màn Đơn hàng và vận chuyển (tự đăng ký, quy ước src/app/loadScreens.ts; docs/plan/cai-dat.md, việc 3).
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
-  // Task 87 (M2-30). Ghi cần order.settings.manage; API đọc (getOrderSettings, listTrafficSources) cần order.read.
   {
     path: "/cai-dat/don",
-    label: "Cài đặt đơn",
+    label: "Đơn hàng và vận chuyển",
     group: "Đơn hàng",
     permission: "order.settings.manage",
+    // Tài khoản hãng nằm trong màn này: người chỉ được xem kết nối hãng (Thủ kho) cũng vào được.
+    orPermissions: ["fulfillment.carrier_accounts.read"],
     alsoRequires: ["order.read"],
     order: 40,
     element: <DangLamLai />,
