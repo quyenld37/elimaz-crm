@@ -233,6 +233,7 @@ func TestCreateBatch_RegeneratesTaken(t *testing.T) {
 
 // Mỗi mã của đợt dùng được MaxUses lần; hủy một đơn trả lại lượt cho đúng mã đó.
 func TestCreateBatch_MaxUses(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	tpl := template()
 	tpl.MaxUses = ptr(int32(2))
@@ -283,6 +284,7 @@ func TestCreateBatch_MaxUses(t *testing.T) {
 
 // Đợt tạo trước khi có số lần sử dụng: template thiếu max_uses đọc ra 1.
 func TestCreateBatch_OldTemplate(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	var id uuid.UUID
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
@@ -311,6 +313,7 @@ func takenCodes(err error) []string {
 }
 
 func TestCreateBatch_Codes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	in := promotion.BatchInput{Name: "Tự nhập", Codes: []string{"VIP-02", "vip-01"}, Template: template()}
 	b, err := e.batch(in)
@@ -335,6 +338,7 @@ func TestCreateBatch_Codes(t *testing.T) {
 }
 
 func TestCreateBatch_CodesTaken(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if _, err := e.create(sale10("CO-SAN")); err != nil {
 		t.Fatal(err)
@@ -368,6 +372,7 @@ func TestCreateBatch_CodesTaken(t *testing.T) {
 
 // Hai người cùng lưu một danh sách, thứ tự ngược nhau: một người được, người kia nhận code_taken, không deadlock.
 func TestCreateBatch_CodesConcurrent(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	codes := make([]string, 2500)
 	for i := range codes {
@@ -395,6 +400,7 @@ func TestCreateBatch_CodesConcurrent(t *testing.T) {
 }
 
 func TestCreateBatch_Limit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if _, err := e.batch(promotion.BatchInput{Name: "x", Quantity: 20001, Template: template()}); !errors.Is(err, promotion.ErrInvalidInput) {
 		t.Fatalf("20.001 mã: %v", err)
