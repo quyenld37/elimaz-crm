@@ -35,18 +35,10 @@ func (w Writer) RecordLoss(ctx context.Context, tx pgx.Tx, lines []LossLine, ref
 	if len(lines) == 0 {
 		return fmt.Errorf("%w: ghi thất lạc không dòng", ErrInvalidInput)
 	}
-	var sums []adjustSum
-	guarded := map[returnKey]bool{} // số dư có dòng không được vượt tồn
-	for i, l := range lines {
-		if l.Qty <= 0 || l.VariantID == uuid.Nil || l.WarehouseID == uuid.Nil {
-			return fmt.Errorf("%w: dòng thất lạc %d", ErrInvalidInput, i)
-		}
-		sums = addSum(sums, l.VariantID, l.WarehouseID, l.Qty)
-		if !l.AllowNegative {
-			guarded[returnKey{l.VariantID, l.WarehouseID}] = true
-		}
+	sums, guarded, err := sumLosses(lines)
+	if err != nil {
+		return err
 	}
-	sums = sortSums(sums)
 	vs, whs := make([]uuid.UUID, len(sums)), make([]uuid.UUID, len(sums))
 	for i, s := range sums {
 		vs[i], whs[i] = s.v, s.wh
@@ -81,4 +73,19 @@ func (w Writer) RecordLoss(ctx context.Context, tx pgx.Tx, lines []LossLine, ref
 		}
 	}
 	return nil
+}
+
+// sumLosses kiểm và cộng gộp các dòng theo (biến thể, kho) tăng dần; guarded: số dư có dòng không được vượt tồn.
+func sumLosses(lines []LossLine) (sums []adjustSum, guarded map[returnKey]bool, err error) {
+	guarded = map[returnKey]bool{}
+	for i, l := range lines {
+		if l.Qty <= 0 || l.VariantID == uuid.Nil || l.WarehouseID == uuid.Nil {
+			return nil, nil, fmt.Errorf("%w: dòng thất lạc %d", ErrInvalidInput, i)
+		}
+		sums = addSum(sums, l.VariantID, l.WarehouseID, l.Qty)
+		if !l.AllowNegative {
+			guarded[returnKey{l.VariantID, l.WarehouseID}] = true
+		}
+	}
+	return sortSums(sums), guarded, nil
 }

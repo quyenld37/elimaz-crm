@@ -36,7 +36,7 @@ func (e *invEnv) soldShort(q int32) uuid.UUID {
 	return v
 }
 
-// Chín ca của docs/yeu-cau/ban-am.md; cuối cùng đối chiếu sổ không lệch khi có tồn âm.
+// Các ca của docs/yeu-cau/ban-am.md (ca 7 ở TestNegativeStock_Stocktake); cuối cùng đối chiếu sổ không lệch khi có tồn âm.
 func TestNegativeStock_Cases(t *testing.T) {
 	t.Parallel()
 	e := newInvEnv(t)
@@ -72,19 +72,6 @@ func TestNegativeStock_Cases(t *testing.T) {
 	wantInsufficient(t, err, staffFirst, 0)
 	bal("ca 6: nhân viên trước, website sau", staffFirst, 1, 1, 0, 0)
 
-	counted := e.soldShort(1)
-	s := e.mustStart()
-	if l := e.mustCount(s.ID, counted, 3); l.ExpectedOnShelf != -1 {
-		t.Errorf("ca 7: tồn chụp lúc đếm = %d, mong −1", l.ExpectedOnShelf)
-	}
-	if d := e.lineDelta(s.ID, counted); d != 4 {
-		t.Errorf("ca 7: bù trừ = %d, mong 4", d)
-	}
-	if _, err := e.applyStocktake(s.ID); err != nil {
-		t.Fatalf("ca 7: %v", err)
-	}
-	bal("ca 7: kiểm kho đếm 3", counted, 3, 0, 0, 3)
-
 	cancelled := e.variants(1)[0]
 	id, _ = e.sell(cancelled, 1)
 	e.must("ca 8", e.release([]uuid.UUID{id}, "order_cancelled"))
@@ -100,6 +87,24 @@ func TestNegativeStock_Cases(t *testing.T) {
 
 	e.soldShort(2)
 	e.wantReconciled("có mã tồn âm")
+}
+
+// Ca 7: kiểm kho mã đang âm: tồn chụp −1, đếm 3, bù trừ +4.
+func TestNegativeStock_Stocktake(t *testing.T) {
+	t.Parallel()
+	e := newInvEnv(t)
+	v := e.soldShort(1)
+	s := e.mustStart()
+	if l := e.mustCount(s.ID, v, 3); l.ExpectedOnShelf != -1 {
+		t.Errorf("tồn chụp lúc đếm = %d, mong −1", l.ExpectedOnShelf)
+	}
+	if d := e.lineDelta(s.ID, v); d != 4 {
+		t.Errorf("bù trừ = %d, mong 4", d)
+	}
+	if _, err := e.applyStocktake(s.ID); err != nil {
+		t.Fatal(err)
+	}
+	want(t, e.balance(v), inventory.Balance{OnHand: 3, Available: 3})
 }
 
 // Cờ lưu ở dòng giữ hàng: đổi số lượng, giao một phần của dòng vượt tồn vẫn được khi đã âm.

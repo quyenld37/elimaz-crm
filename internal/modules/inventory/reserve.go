@@ -54,17 +54,7 @@ func (w Writer) Reserve(ctx context.Context, tx pgx.Tx, lines []ReserveLine, a A
 		if err != nil {
 			return nil, fmt.Errorf("sinh mã giữ hàng: %w", err)
 		}
-		c := condAvailable
-		if l.AllowNegative {
-			c = condNone
-			if err := q.EnsureBalance(ctx, store.EnsureBalanceParams{
-				VariantID: l.VariantID, WarehouseID: l.WarehouseID,
-			}); err != nil {
-				return nil, fmt.Errorf("tạo số dư để giữ hàng: %w", err)
-			}
-		}
-		row, ok, err := applyDelta(ctx, tx, l.VariantID, l.WarehouseID, bucketHeld, l.Qty, c,
-			doc{Type: docOrder, ID: id}, stepReserve, a)
+		row, ok, err := hold(ctx, tx, l, id, a)
 		if err != nil {
 			return nil, err
 		}
@@ -87,6 +77,21 @@ func (w Writer) Reserve(ctx context.Context, tx pgx.Tx, lines []ReserveLine, a A
 		ids[i] = id
 	}
 	return ids, nil
+}
+
+// hold cộng held của dòng l cho giữ hàng id: chỉ khi có thể bán ≥ q (false: thiếu); dòng AllowNegative luôn cộng, tạo
+// dòng số dư 0 trước nếu mã chưa có.
+func hold(ctx context.Context, tx pgx.Tx, l ReserveLine, id uuid.UUID, a Actor) (balanceRow, bool, error) {
+	c := condAvailable
+	if l.AllowNegative {
+		c = condNone
+		if err := store.New(tx).EnsureBalance(ctx, store.EnsureBalanceParams{
+			VariantID: l.VariantID, WarehouseID: l.WarehouseID,
+		}); err != nil {
+			return balanceRow{}, false, fmt.Errorf("tạo số dư để giữ hàng: %w", err)
+		}
+	}
+	return applyDelta(ctx, tx, l.VariantID, l.WarehouseID, bucketHeld, l.Qty, c, doc{Type: docOrder, ID: id}, stepReserve, a)
 }
 
 // insufficient đọc số có thể bán hiện tại của dòng l để dựng *InsufficientError.
