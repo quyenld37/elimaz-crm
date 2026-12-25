@@ -60,9 +60,9 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Chi tiết phiếu XNK | Khóa |  | Nhanh dùng khi in phiếu kho; In phiếu đang khóa, kho-hang.md việc 10 |
 | Sửa hóa đơn XNK | Chờ máy chủ |  | Sửa phiếu không phải của nhà cung cấp, kho-hang.md việc 7 |
 | Sửa ghi chú hóa đơn / phiếu XNK | Chờ máy chủ |  | Nằm trong Sửa phiếu, kho-hang.md việc 7 |
-| Thêm phiếu trả nhà cung cấp | Tách quyền | `inventory.documents.create`, `inventory.documents.post` | Phiếu xuất |
+| Thêm phiếu trả nhà cung cấp | Tách quyền | `inventory.documents.create`, `inventory.documents.post` | Phiếu xuất; cần cả hai quyền (soạn, ghi sổ) |
 | Gắn nhãn cho hóa đơn XNK | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`kho-hang.md`) |
-| Thêm phiếu nhập nhà cung cấp | Tách quyền | `inventory.documents.create`, `inventory.documents.post` | Phiếu nhập |
+| Thêm phiếu nhập nhà cung cấp | Tách quyền | `inventory.documents.create`, `inventory.documents.post` | Phiếu nhập; cần cả hai quyền (soạn, ghi sổ) |
 | Xóa phiếu XNK | Chờ máy chủ |  | Xóa phiếu lập tay, kho-hang.md việc 7 |
 | In các phiếu xnk đã chọn | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`kho-hang.md`) |
 | Sửa VAT XNK | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`kho-hang.md`) |

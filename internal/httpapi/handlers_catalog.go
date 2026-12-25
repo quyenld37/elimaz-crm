@@ -335,9 +335,14 @@ type costView struct {
 	Avg     map[uuid.UUID]int64
 }
 
+// costAccess: u có được xem giá không (không đọc Giá vốn; dùng cho giá nhập ghi trên phiếu kho).
+func costAccess(u identity.AuthUser) costView {
+	return costView{Allowed: identity.Can(u, permCostRead, nil)}
+}
+
 // costsOf dựng costView của người gọi u cho các biến thể vs; thiếu quyền thì không đọc Giá vốn.
 func costsOf(ctx context.Context, tx pgx.Tx, u identity.AuthUser, vs ...catalog.Variant) (costView, error) {
-	if !identity.Can(u, permCostRead, nil) {
+	if !costAccess(u).Allowed {
 		return costView{}, nil
 	}
 	ids := make([]uuid.UUID, 0, len(vs))
