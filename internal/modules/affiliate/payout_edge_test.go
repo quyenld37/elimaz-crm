@@ -266,6 +266,66 @@ func TestCancelRun_CommissionsReturnOnce(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
+// listedRun đọc kỳ id ở danh sách kỳ chi (kèm số khoản, tổng tiền).
+func (e *flowEnv) listedRun(id uuid.UUID) affiliate.RunRow {
+	e.t.Helper()
+	var rows []affiliate.RunRow
+	e.app(func(tx pgx.Tx) (err error) {
+		rows, err = affiliate.ListRuns(e.t.Context(), tx)
+		return err //nolint:wrapcheck // test
+	})
+	for _, r := range rows {
+		if r.AffiliatePayoutRun.ID == id {
+			return r
+		}
+	}
+	e.t.Fatalf("danh sách thiếu kỳ %s", id)
+	return affiliate.RunRow{}
+}
+
+// Hủy kỳ đã duyệt: khoản chuyển lỗi còn nguyên cùng lý do, khoản kia được dọn; kỳ lập lại gom đủ cả hai, mỗi dòng sổ một
+// lần, và trả được.
+func TestCancelRun_KeepsFailed(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	fs, r, ps := e.approvedPair()
+	failed := e.fail(ps[fs[0].ID], "ngân hàng trả lại: sai số tài khoản", inFeb)
+	r, _ = e.run(r.ID)
+	e.app(e.cancelRun(r.ID, r.Version))
+
+	wantKept := func(label string) {
+		t.Helper()
+		got, ps := e.run(r.ID)
+		p := ps[fs[0].ID]
+		if got.Status != affiliate.RunCancelled || len(ps) != 1 || p.ID != failed.ID || p.Status != affiliate.PayoutFailed ||
+			p.FailedReason != failed.FailedReason || p.Gross != orderCommission || p.Version != failed.Version {
+			t.Fatalf("%s: kỳ %+v, khoản %+v", label, got, ps)
+		}
+		e.wantItems(label, r.ID, 0, 0)
+	}
+	wantKept("sau hủy")
+	if l := e.listedRun(r.ID); l.Payable != 0 || l.PaidCount != 0 || l.NetTotal != 0 || l.BlockedCount != 0 {
+		t.Fatalf("khoản lỗi không tính vào số khoản phải trả của kỳ đã hủy: %+v", l)
+	}
+	for _, f := range fs {
+		e.wantMoney("sau hủy", f.ID, affiliate.Balances{Approved: orderCommission}, 8)
+	}
+
+	again := e.approvedRun("2027-01", inFeb)
+	e.wantItems("kỳ lập lại", again.ID, 4, 2*orderCommission)
+	_, ps = e.run(again.ID)
+	for _, f := range fs {
+		if p := ps[f.ID]; p.Status != affiliate.PayoutApproved || p.Gross != orderCommission {
+			t.Fatalf("khoản lập lại của %s: %+v", f.Code.String, p)
+		}
+		e.wantMoney("kỳ lập lại", f.ID, affiliate.Balances{Approved: orderCommission}, 8)
+		e.pay(ps[f.ID], inFeb)
+		e.wantMoney("đã trả", f.ID, affiliate.Balances{Paid: orderCommission}, 10)
+	}
+	wantKept("sau khi kỳ lập lại đã trả")
+	e.reconcileOK("cuối")
+}
+
 // Kỳ có một khoản đã trả thì không hủy được, và không gì đổi.
 func TestCancelRun_HasPaid(t *testing.T) {
 	t.Parallel()

@@ -74,10 +74,10 @@ WHERE a.affiliate_id = @affiliate_id AND a.attributed_at > @since::timestamptz A
 -- name: InsertAttribution :one
 INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence,
                                               model, window_days, review_status, review_reason, attributed_at, rule_at,
-                                              updated_at)
+                                              updated_at, review_note, reviewed_by, reviewed_at)
 VALUES (current_setting('app.tenant_id')::uuid, @seller_id, @order_id, @affiliate_id, @source_type,
         sqlc.narg(click_id)::uuid, @evidence, @model, @window_days, @review_status, @review_reason, @attributed_at,
-        @rule_at, @now)
+        @rule_at, @now, @review_note, sqlc.narg(reviewed_by)::uuid, sqlc.narg(reviewed_at)::timestamptz)
 RETURNING *;
 
 -- name: GetAttributionByOrder :one
@@ -92,6 +92,7 @@ SET affiliate_id  = @affiliate_id,
     source_type   = @source_type,
     review_status = @review_status,
     review_reason = @review_reason,
+    review_note   = @review_note,
     reviewed_by   = sqlc.narg(reviewed_by)::uuid,
     reviewed_at   = sqlc.narg(reviewed_at)::timestamptz,
     updated_at    = @now,
@@ -104,7 +105,8 @@ SELECT sqlc.embed(a), f.code AS affiliate_code, f.full_name AS affiliate_name, o
        o.grand_total,
        (SELECT coalesce(sum(c.amount - c.reversed_amount), 0) FROM affiliate.commissions AS c
         WHERE c.tenant_id = a.tenant_id AND c.attribution_id = a.id AND c.affiliate_id = a.affiliate_id
-          AND c.status <> 'cancelled')::bigint AS commission
+          AND c.status <> 'cancelled')::bigint AS commission,
+       coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = a.reviewed_by), '')::text AS reviewed_by_name
 FROM affiliate.affiliate_attributions AS a
 JOIN affiliate.affiliates AS f ON f.tenant_id = a.tenant_id AND f.id = a.affiliate_id
 JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL

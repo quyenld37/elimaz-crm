@@ -9854,6 +9854,30 @@ func (s *Attribution) encodeFields(e *jx.Encoder) {
 		e.Str(s.ReviewReason)
 	}
 	{
+		if s.ReviewNote.Set {
+			e.FieldStart("reviewNote")
+			s.ReviewNote.Encode(e)
+		}
+	}
+	{
+		if s.ReviewedBy.Set {
+			e.FieldStart("reviewedBy")
+			s.ReviewedBy.Encode(e)
+		}
+	}
+	{
+		if s.ReviewedByName.Set {
+			e.FieldStart("reviewedByName")
+			s.ReviewedByName.Encode(e)
+		}
+	}
+	{
+		if s.ReviewedAt.Set {
+			e.FieldStart("reviewedAt")
+			s.ReviewedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
 		e.FieldStart("attributedAt")
 		json.EncodeDateTime(e, s.AttributedAt)
 	}
@@ -9873,7 +9897,7 @@ func (s *Attribution) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAttribution = [16]string{
+var jsonFieldsNameOfAttribution = [20]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "orderCode",
@@ -9886,10 +9910,14 @@ var jsonFieldsNameOfAttribution = [16]string{
 	9:  "windowDays",
 	10: "reviewStatus",
 	11: "reviewReason",
-	12: "attributedAt",
-	13: "grandTotal",
-	14: "commission",
-	15: "version",
+	12: "reviewNote",
+	13: "reviewedBy",
+	14: "reviewedByName",
+	15: "reviewedAt",
+	16: "attributedAt",
+	17: "grandTotal",
+	18: "commission",
+	19: "version",
 }
 
 // Decode decodes Attribution from json.
@@ -9897,7 +9925,7 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Attribution to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -10041,8 +10069,48 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"reviewReason\"")
 			}
+		case "reviewNote":
+			if err := func() error {
+				s.ReviewNote.Reset()
+				if err := s.ReviewNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewNote\"")
+			}
+		case "reviewedBy":
+			if err := func() error {
+				s.ReviewedBy.Reset()
+				if err := s.ReviewedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewedBy\"")
+			}
+		case "reviewedByName":
+			if err := func() error {
+				s.ReviewedByName.Reset()
+				if err := s.ReviewedByName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewedByName\"")
+			}
+		case "reviewedAt":
+			if err := func() error {
+				s.ReviewedAt.Reset()
+				if err := s.ReviewedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewedAt\"")
+			}
 		case "attributedAt":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.AttributedAt = v
@@ -10064,7 +10132,7 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"grandTotal\"")
 			}
 		case "commission":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.Commission.Decode(d); err != nil {
 					return err
@@ -10074,7 +10142,7 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"commission\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -10094,9 +10162,10 @@ func (s *Attribution) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b11011111,
+		0b00001111,
+		0b00001101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

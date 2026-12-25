@@ -497,13 +497,17 @@ func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now
 }
 
 // ReviewAttribution xử lý ghi nhận đang tạm giữ: release → tính; reject → không tính (hoa hồng đã vào sổ bị đảo, đã chi
-// thì thu hồi).
+// thì thu hồi). Lý do giữ nguyên văn ở review_note, chỉ cho nhân viên xem.
 func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, release bool, reason string, a Actor,
 	now time.Time,
 ) (Attribution, error) {
-	reason = strings.TrimSpace(reason)
-	if !release && utf8.RuneCountInString(reason) < 3 {
-		return Attribution{}, invalid("reason")
+	atLeast := 3
+	if release {
+		atLeast = 0
+	}
+	note, err := reviewNote(reason, atLeast)
+	if err != nil {
+		return Attribution{}, err
 	}
 	q := store.New(tx)
 	att, err := q.GetAttribution(ctx, id)
@@ -524,7 +528,7 @@ func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		}
 		status, rr = ReviewOK, ""
 	}
-	return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, status, rr, a, now)
+	return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, status, rr, note, a, now)
 }
 
 // SetOrderAttribution gắn hay đổi CTV của đơn orderID (nhân viên). Đơn đã giao, hủy hay hoàn thì ghi nhận đã khóa: cần
@@ -532,8 +536,9 @@ func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, affiliateID *uuid.UUID, version int64,
 	reason string, override bool, a Actor, now time.Time,
 ) (Attribution, error) {
-	if utf8.RuneCountInString(strings.TrimSpace(reason)) < 10 {
-		return Attribution{}, invalid("reason")
+	note, err := reviewNote(reason, 10)
+	if err != nil {
+		return Attribution{}, err
 	}
 	q := store.New(tx)
 	if err := q.LockOrder(ctx, orderID); err != nil {
@@ -568,10 +573,11 @@ func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid
 		if err != nil {
 			return Attribution{}, err
 		}
-		ev, _ := json.Marshal(map[string]string{"reason": reason, "by": a.StaffID.String()})
+		ev, _ := json.Marshal(map[string]string{"reason": note, "by": a.StaffID.String()})
 		att, _, err = w.insertAttribution(ctx, tx, store.InsertAttributionParams{
 			SellerID: o.SellerID, OrderID: o.ID, AffiliateID: *affiliateID, SourceType: SourceStaff, Evidence: ev, Model: s.Model,
 			WindowDays: int32(s.WindowDays), ReviewStatus: ReviewOK, AttributedAt: o.CreatedAt, RuleAt: o.CreatedAt, Now: now, //nolint:gosec // G115: ≤ 30
+			ReviewNote: note, ReviewedBy: staffID(a), ReviewedAt: &now,
 		})
 		if err != nil {
 			return Attribution{}, err
@@ -581,20 +587,20 @@ func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid
 		return Attribution{}, fmt.Errorf("đọc ghi nhận: %w", err)
 	}
 	if affiliateID == nil {
-		return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, ReviewRejected, "manual", a, now)
+		return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, ReviewRejected, "manual", note, a, now)
 	}
-	return w.changeAttribution(ctx, tx, att, version, *affiliateID, SourceStaff, ReviewOK, "", a, now)
+	return w.changeAttribution(ctx, tx, att, version, *affiliateID, SourceStaff, ReviewOK, "", note, a, now)
 }
 
 func (w Writer) changeAttribution(ctx context.Context, tx pgx.Tx, att Attribution, version int64, affiliateID uuid.UUID,
-	source, review, reason string, a Actor, now time.Time,
+	source, review, reason, note string, a Actor, now time.Time,
 ) (Attribution, error) {
 	q := store.New(tx)
 	if err := q.LockOrder(ctx, att.OrderID); err != nil {
 		return Attribution{}, fmt.Errorf("khóa đơn: %w", err)
 	}
 	out, err := q.UpdateAttribution(ctx, store.UpdateAttributionParams{
-		AffiliateID: affiliateID, SourceType: source, ReviewStatus: review, ReviewReason: reason, ReviewedBy: staffID(a),
+		AffiliateID: affiliateID, SourceType: source, ReviewStatus: review, ReviewReason: reason, ReviewNote: note, ReviewedBy: staffID(a),
 		ReviewedAt: &now, Now: now, ID: att.ID, Version: version,
 	})
 	if err := found(err, ErrVersionConflict, "sửa ghi nhận"); err != nil {
@@ -605,6 +611,18 @@ func (w Writer) changeAttribution(ctx context.Context, tx pgx.Tx, att Attributio
 		return Attribution{}, found(err, ErrNotFound, "đọc đơn")
 	}
 	return out, w.syncOrder(ctx, tx, a.TenantID, o, out, now)
+}
+
+// reviewNoteMax là độ dài tối đa (ký tự) của lý do nhân viên nhập, khớp openapi.yaml và CHECK của cột review_note.
+const reviewNoteMax = 500
+
+// reviewNote bỏ khoảng trắng hai đầu của lý do nhân viên nhập; ngắn hơn atLeast hay dài quá reviewNoteMax → lỗi ô reason.
+func reviewNote(reason string, atLeast int) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if n := utf8.RuneCountInString(reason); n < atLeast || n > reviewNoteMax {
+		return "", invalid("reason")
+	}
+	return reason, nil
 }
 
 // AttributionByID đọc một ghi nhận.

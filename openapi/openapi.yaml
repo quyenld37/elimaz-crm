@@ -28878,6 +28878,18 @@ components:
           $ref: "#/components/schemas/AttributionReviewStatus"
         reviewReason:
           type: string
+        reviewNote:
+          type: string
+          description: Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
+        reviewedBy:
+          type: string
+          format: uuid
+          description: Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+        reviewedByName:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
         attributedAt:
           type: string
           format: date-time

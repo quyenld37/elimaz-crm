@@ -58,6 +58,7 @@ type AffiliateAffiliateAttribution struct {
 	RuleAt       time.Time
 	UpdatedAt    time.Time
 	Version      int64
+	ReviewNote   string
 }
 
 type AffiliateAffiliateClick struct {
