@@ -7,9 +7,9 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 4/5 | ⬜ |
-| Kho hàng | 0/9 | ⬜ | 1/6 | ⬜ |
+| Kho hàng | 5/9 | ⬜ | 2/6 | ⬜ |
 | Khách hàng | 0/7 | ⬜ | 2/3 | ⬜ |
-| **Cả ba** | **8/24** | **0/3** | **7/14** | **0/3** |
+| **Cả ba** | **13/24** | **0/3** | **8/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -39,17 +39,17 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách phiếu | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
-| Màn 2 | Nhập kho | Sonnet | ⬜ Chưa | | |
-| Màn 3 | Xuất kho | Sonnet | ⬜ Chưa | | |
-| Màn 4 | Xem một phiếu | Sonnet | ⬜ Chưa | | |
-| Màn 4b | Sửa, xóa phiếu | Sonnet | ⬜ Chưa | | |
-| Màn 8 | Kiểm kho | Sonnet | ⬜ Chưa | | |
+| Màn 1 | Danh sách phiếu | Sonnet | ✅ Đã pass | 25/12 | Commit `2ffa1427`; tsc, eslint sạch; vitest 348 test đạt; điều phối tự xem 1512, 375 |
+| Màn 2 | Nhập kho | Sonnet | ✅ Đã pass | 25/12 | Commit `53e6c2bc`; tsc, eslint sạch; vitest 361 test đạt; điều phối tự nhập thử một phiếu ở 1512, xem 375 |
+| Màn 3 | Xuất kho | Sonnet | ✅ Đã pass | 25/12 | Commit `47479e86`; tsc, eslint sạch; vitest 363 test đạt; điều phối tự thử xuất quá số còn ở 1512 |
+| Màn 4 | Xem một phiếu | Sonnet | ✅ Đã pass | 25/12 | Commit `e020cafc`; tsc, eslint sạch; vitest 363 test đạt; điều phối tự xem phiếu 60 dòng ở 1512, 375 |
+| Màn 4b | Sửa, xóa phiếu | Sonnet | ✅ Đã pass | 25/12 | Commit `d281eec5`; tsc, eslint sạch; vitest 378 test đạt; điều phối tự thử sửa, xóa phiếu ở 1512, xem 375 |
+| Màn 8 | Kiểm kho | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-man-hinh-2512` |
 | Màn 9 | Sản phẩm xuất nhập kho | Sonnet | ⬜ Chưa | | |
 | Màn 5 | Menu Kho hàng | Haiku | ⬜ Chưa | | |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
-| KHO-1 | Loại phiếu, dòng phiếu, quyền ghi sổ | Sonnet | ⬜ Chưa | | |
-| KHO-2 | Giá vốn bình quân | Opus | ⬜ Chưa | | |
+| KHO-1 | Loại phiếu, dòng phiếu, quyền ghi sổ | Sonnet | ✅ Đã pass | 25/12 | PR 44 đã gộp, reviewer ĐẠT, CI xanh |
+| KHO-2 | Giá vốn bình quân | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-2-gia-von-2512` |
 | KHO-3 | Danh sách gộp mọi phiếu | Opus | ⬜ Chưa | | |
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ⬜ Chưa | | |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ⬜ Chưa | | |
