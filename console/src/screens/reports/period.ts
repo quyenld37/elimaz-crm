@@ -109,6 +109,11 @@ export function presetPeriod(preset: PeriodPreset, today: string): Period {
   }
 }
 
+/** Kỳ của khối Đơn hàng ở Tổng quan, như Nhanh: hôm nay CỘNG n ngày trước đó (dài hơn presetPeriod một ngày). */
+export function sincePeriod(n: 2 | 3 | 5 | 7, today: string): Period {
+  return { preset: "custom", from: addDays(today, -n), to: today };
+}
+
 /** Lý do kỳ không xem được (null = xem được). Thứ tự: thiếu → đảo ngược → quá dài → tương lai. */
 export function periodError(p: { from: string; to: string }, today: string): string | null {
   if (!isDay(p.from) || !isDay(p.to)) return "Chọn đủ ngày đầu và ngày cuối.";

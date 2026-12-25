@@ -40,9 +40,9 @@ describe("route.tsx của màn Báo cáo", () => {
     expect(canSee(grantsOf("report.inventory.read"), files)).toBe(true);
     expect(canSee(grantsOf("report.sales.read"), files)).toBe(true);
     expect(canSee(grantsOf("customer.export"), files)).toBe(false);
-    // HV21: chỉ một mục "Báo cáo" trên menu (Tệp xuất là nút ở góc trang), vai kho vẫn thấy mục đó.
+    // HV21: chỉ một mục "Báo cáo" trên menu (Tệp xuất là nút ở góc trang), vai kho vẫn thấy mục đó, cùng Tổng quan.
     expect(navSections(screens, grantsOf("report.inventory.read")).flatMap((g) => g.items.map((i) => i.label))).toEqual(
-      ["Báo cáo"],
+      ["Tổng quan", "Báo cáo"],
     );
     expect(files.hidden).toBe(true);
   });
@@ -52,7 +52,7 @@ describe("route.tsx của màn Báo cáo", () => {
     expect(NAV_GROUPS.indexOf("Hệ thống")).toBe(NAV_GROUPS.indexOf("Báo cáo") + 1);
   });
 
-  it("chỉ người có report.sales.read thấy mục Tổng quan trên menu", () => {
+  it("Tổng quan mở cho quyền xem doanh số, đọc đơn hoặc xem tồn", () => {
     const overview = screens.find((s) => s.path === "/bao-cao/tong-quan");
     const stock = screens.find((s) => s.path === "/bao-cao/ton-kho");
     if (overview === undefined || stock === undefined) throw new Error("thiếu màn");
@@ -63,7 +63,8 @@ describe("route.tsx của màn Báo cáo", () => {
       expect(canSee(grantsOf("report.inventory.read"), s)).toBe(false);
     }
     expect(canSee(grantsOf("report.sales.read"), overview)).toBe(true);
-    expect(canSee(grantsOf("report.inventory.read"), overview)).toBe(false);
+    // Mỗi khối ẩn theo quyền của nó, nên người chỉ xem tồn vẫn vào được và chỉ thấy khối Tồn kho.
+    expect(canSee(grantsOf("report.inventory.read"), overview)).toBe(true);
     // HV12/HV13: vai chỉ đọc đơn vào được Tổng quan (chỉ thấy "Việc cần làm ngay"), vai không có quyền nào thì không.
     expect(canSee(grantsOf("order.read"), overview)).toBe(true);
     expect(canSee(grantsOf("customer.export"), overview)).toBe(false);

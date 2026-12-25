@@ -1,6 +1,6 @@
 // Số của Tổng quan: % so kỳ trước, tỷ trọng, giá trị trung bình, và khối nào hiện theo quyền (plan việc 1).
 import { describe, expect, it } from "vitest";
-import { averageOrder, changePct, fillDays, share, visibleBlocks } from "./overviewRules";
+import { averageOrder, changePct, costState, fillDays, share, visibleBlocks } from "./overviewRules";
 
 const only =
   (...perms: string[]) =>
@@ -52,5 +52,19 @@ describe("fillDays", () => {
     expect(days).toHaveLength(14);
     expect(days[0]).toEqual({ date: "2026-12-12", channels: empty });
     expect(days.at(-1)?.date).toBe("2026-12-25");
+  });
+});
+
+describe("costState", () => {
+  const base = { quantity: 10, saleValue: 4_000_000 };
+
+  it("chưa mã nào có giá vốn: không có số, không phải 0đ", () => {
+    expect(costState({ ...base, costValue: 0, missingCost: 3 })).toEqual({ value: null, missing: 3 });
+    expect(costState({ ...base, missingCost: 0 })).toEqual({ value: null, missing: 0 });
+  });
+
+  it("có một phần thì kèm số mã còn thiếu; kho trống thì giá vốn là 0", () => {
+    expect(costState({ ...base, costValue: 1_500_000, missingCost: 2 })).toEqual({ value: 1_500_000, missing: 2 });
+    expect(costState({ quantity: 0, saleValue: 0, costValue: 0, missingCost: 0 })).toEqual({ value: 0, missing: 0 });
   });
 });

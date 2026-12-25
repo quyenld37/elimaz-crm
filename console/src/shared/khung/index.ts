@@ -45,3 +45,6 @@ export type { Range } from "./range";
 export { thumbSrc } from "./thumb";
 /** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
 export { failToast, isConflict } from "./failToast";
+/** Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ. */
+export { orderSlots, provideOrderSlots } from "./orderSlots";
+export type { OrderSlots } from "./orderSlots";

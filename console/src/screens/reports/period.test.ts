@@ -1,7 +1,7 @@
 // Luật chọn kỳ của báo cáo: kỳ mẫu tính theo ngày Việt Nam,
 // khoảng tối đa 366 ngày tính cả hai đầu, không chọn ngày tương lai.
 import { describe, expect, it } from "vitest";
-import { daysBetween, parsePeriod, periodError, presetPeriod, vnToday, writePeriod } from "./period";
+import { daysBetween, parsePeriod, periodError, presetPeriod, sincePeriod, vnToday, writePeriod } from "./period";
 
 const TODAY = "2026-11-27";
 
@@ -89,5 +89,13 @@ describe("parsePeriod / writePeriod (kỳ nằm trên địa chỉ để nút qu
       presetPeriod("today", TODAY),
     );
     expect(parsePeriod(new URLSearchParams("ky=lạ"), TODAY)).toEqual(presetPeriod("today", TODAY));
+  });
+});
+
+// Khối Đơn hàng của Tổng quan đếm khác bảng Kênh bán: "N ngày" là hôm nay CỘNG N ngày trước.
+describe("sincePeriod", () => {
+  it("24/12: 2 ngày là 22–24/12, 7 ngày là 17–24/12", () => {
+    expect(sincePeriod(2, "2026-12-24")).toEqual({ preset: "custom", from: "2026-12-22", to: "2026-12-24" });
+    expect(sincePeriod(7, "2026-12-24")).toEqual({ preset: "custom", from: "2026-12-17", to: "2026-12-24" });
   });
 });

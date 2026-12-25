@@ -1,6 +1,6 @@
 // Luật tính của Tổng quan (plan docs/plan/tong-quan.md việc 1, 2). Không phụ thuộc React để test được.
 import { addDays, daysBetween } from "../period";
-import type { ChannelRow, SalesOverview } from "./pendingApi";
+import type { ChannelRow, SalesOverview, StockTotals } from "./pendingApi";
 
 export type BlockKey = "channels" | "chart" | "orders" | "latest" | "top" | "stock";
 
@@ -32,6 +32,12 @@ export function share(part: number, total: number): number | null {
 /** Giá trị trung bình một đơn, làm tròn đến đồng; 0 đơn thì không có. */
 export function averageOrder(revenue: number, orders: number): number | null {
   return orders === 0 ? null : Math.round(revenue / orders);
+}
+
+/** Giá trị tồn theo giá vốn. Chưa mã nào có giá vốn thì `value` null (không ghi 0đ); `missing` là số mã còn thiếu. */
+export function costState(s: StockTotals): { value: number | null; missing: number } {
+  const none = s.costValue === undefined || (s.costValue === 0 && s.missingCost > 0);
+  return { value: none ? null : (s.costValue ?? null), missing: s.missingCost };
 }
 
 const ONE_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });

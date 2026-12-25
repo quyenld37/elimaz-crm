@@ -1,9 +1,12 @@
-// Dữ liệu giả của màn Tổng quan cho dev:gia (plan docs/plan/ky-thuat/tong-quan-man-hinh.md). Số bịa, tất định: 120 ngày,
-// 3 kênh, ngày cách đây 3 hôm cao gấp 10, cách đây 40–46 hôm không có đơn.
+// Dữ liệu giả của màn Tổng quan cho dev:gia (plan docs/plan/ky-thuat/tong-quan-man-hinh.md). Bảng Kênh bán, biểu đồ, khối
+// Đơn hàng, Đơn mới đếm từ cùng đơn giả với danh sách đơn (qa/fakeDon.ts), nên bấm số nào cũng ra đúng số đó.
+// ?thu=nhieu: bảng và biểu đồ dùng số lớn bịa sẵn (120 ngày, 3 kênh, cách đây 3 hôm cao gấp 10, 40–46 hôm không đơn).
 // Thử ca khó bằng tham số trên địa chỉ TRANG (đọc qua Referer), ghép nhiều ca bằng dấu phẩy:
 //   ?thu=rong (kỳ này 0 đơn) · moi (kỳ trước 0 đơn) · giam (giảm so kỳ trước) · ty (số hàng tỷ) · cham (đang tải)
-//   loi-doanh-thu (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
+//   dai (tên rất dài) · don999 (999 đơn mỗi ô) · chua-gia-von · rong cũng làm trống Đơn mới, Bán chạy, Tồn kho
+//   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
+import { donGia, shipOrders, statusGroupCounts } from "./fakeDon.ts";
 
 interface Trio {
   revenue: number;
@@ -40,6 +43,13 @@ function dayOf(date: string, today: string, channel: number): Trio {
   };
 }
 
+/** Số của một kênh trong một ngày, cộng từ đơn giả. */
+function ordersOf(date: string, _today: string, channel: number): Trio {
+  return shipOrders()
+    .filter((o) => vnDay(o.at) === date && o.channel === CHANNELS[channel]?.channel)
+    .reduce((s, o) => add(s, { revenue: o.revenue, orders: 1, items: o.items }), zero());
+}
+
 function datesOf(from: string, to: string): string[] {
   const out: string[] = [];
   for (let t = Date.parse(from); t <= Date.parse(to); t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
@@ -52,6 +62,7 @@ function overview(url: URL, cases: ReadonlySet<string>) {
   const to = url.searchParams.get("to") ?? today;
   const dates = datesOf(from, to);
   const before = dates.map((d) => new Date(Date.parse(d) - dates.length * DAY_MS).toISOString().slice(0, 10));
+  const source = cases.has("nhieu") ? dayOf : ordersOf;
   const times = cases.has("ty") ? 10_000 : 1;
   const scale = (t: Trio, k: number): Trio => ({
     revenue: Math.round(t.revenue * k) * times,
@@ -61,7 +72,7 @@ function overview(url: URL, cases: ReadonlySet<string>) {
   const nowK = cases.has("rong") ? 0 : cases.has("giam") ? 0.4 : 1;
   const prevK = cases.has("moi") ? 0 : 1;
   const channels = CHANNELS.map(({ channel }, i) => {
-    const sumOf = (list: readonly string[]) => list.reduce((s, d) => add(s, dayOf(d, today, i)), zero());
+    const sumOf = (list: readonly string[]) => list.reduce((s, d) => add(s, source(d, today, i)), zero());
     return { channel, now: scale(sumOf(dates), nowK), previous: scale(sumOf(before), prevK) };
   });
   return {
@@ -74,11 +85,71 @@ function overview(url: URL, cases: ReadonlySet<string>) {
     channels,
     days: dates.flatMap((date) =>
       CHANNELS.flatMap(({ channel }, i) => {
-        const t = scale(dayOf(date, today, i), nowK);
+        const t = scale(source(date, today, i), nowK);
         return t.orders === 0 ? [] : [{ date, channel, revenue: t.revenue, orders: t.orders }];
       }),
     ),
   };
+}
+
+const LONG_NAME = "Sơ mi dài tay linen thêu hoa nhí cổ đức bo gấu phối cúc ngọc trai dáng suông công sở";
+const GOODS = ["Sơ mi dài tay linen nữ", "Sơ mi dài tay tơ gấm nữ", "Chân váy bút chì", "Quần âu ống đứng"];
+const COLORS = ["Xanh", "Đỏ đô", "Trắng", "Đen"];
+const SIZES = ["S", "M", "L", "XL"];
+
+const uuid = (kind: string, n: number) => `0195f3b2-${kind}-7000-8000-${n.toString(16).padStart(12, "0")}`;
+
+function topSellers(url: URL, cases: ReadonlySet<string>) {
+  if (cases.has("rong")) return [];
+  const limit = Number(url.searchParams.get("limit") ?? "10");
+  const days = datesOf(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? "").length;
+  return Array.from({ length: limit }, (_, i) => {
+    const sold = Math.max(1, Math.round(((60 - i) * days) / 7));
+    return {
+      productId: uuid("0023", i % GOODS.length),
+      variantId: uuid("0022", i),
+      sku: `EA27.0${String(10 + i)}-${SIZES[i % 4] ?? ""}`,
+      name: cases.has("dai") ? `${LONG_NAME} ${String(i + 1)}` : (GOODS[i % GOODS.length] ?? ""),
+      color: COLORS[(i * 3) % 4] ?? "",
+      size: SIZES[i % 4] ?? "",
+      sold,
+      returned: i % 4 === 1 ? Math.ceil(sold / 20) : 0,
+      revenue: sold * (329_000 + (i % 5) * 30_000) * (cases.has("ty") ? 10_000 : 1),
+    };
+  });
+}
+
+function stockTotals(cases: ReadonlySet<string>) {
+  if (cases.has("rong")) return { quantity: 0, saleValue: 0, costValue: 0, missingCost: 0 };
+  const times = cases.has("ty") ? 10_000 : 1;
+  const none = cases.has("chua-gia-von");
+  return {
+    quantity: 3_482,
+    saleValue: 1_318_450_000 * times,
+    costValue: none ? 0 : 612_900_000 * times,
+    missingCost: none ? 214 : 3,
+  };
+}
+
+/** Đơn mới dùng chung đường /orders với màn Đơn; chỉ đổi khi trang Tổng quan đang thử một ca. */
+function latestOrders(url: URL, cases: ReadonlySet<string>): FakeResult | undefined {
+  if (cases.has("cham")) return { status: 0, body: null, hang: true };
+  if (cases.has("loi-don-moi")) return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
+  if (cases.has("rong")) return { status: 200, body: { items: [] } };
+  if (!cases.has("dai")) return undefined;
+  const page = donGia("GET", url, {})?.body as { items: Record<string, unknown>[] } | undefined;
+  return page === undefined
+    ? undefined
+    : {
+        status: 200,
+        body: {
+          items: page.items.map((o) => ({
+            ...o,
+            customerName: "Công Tằng Tôn Nữ Huyền Trân Ngọc Anh Phương Thảo",
+            grandTotal: 1_250_000_000,
+          })),
+        },
+      };
 }
 
 const STORE = { id: "0195f3b2-0000-7000-8000-000000000071", code: "KHO", name: "Elimaz", status: "active" };
@@ -91,12 +162,15 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
   if (path === "/me") {
     const me = base();
     const body = me.body as { grants: { permission: string }[] };
-    return { ...me, body: { ...body, grants: body.grants.filter((g) => !cases.has(`bo-${g.permission}`)) } };
+    // Quyền xem giá nhập không nằm trong x-permission của đường nào nên /me giả chung không cấp.
+    const cost = { permission: "catalog.cost.read", scope: { type: "all", id: "" } };
+    return { ...me, body: { ...body, grants: [...body.grants, cost].filter((g) => !cases.has(`bo-${g.permission}`)) } };
   }
   if (path === "/inventory/warehouses") {
     // Màn khác vẫn dùng kho của API giả chung.
     return page?.pathname === "/bao-cao/tong-quan" ? { status: 200, body: [STORE] } : undefined;
   }
+  if (path === "/orders") return page?.pathname === "/bao-cao/tong-quan" ? latestOrders(url, cases) : undefined;
   const block = path.replace("/gia/tong-quan/", "");
   if (cases.has("cham")) return { status: 0, body: null, hang: true };
   if (cases.has(`loi-${block}`)) return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
@@ -107,5 +181,21 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
   ) {
     return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
   }
-  return block === "doanh-thu" ? { status: 200, body: overview(url, cases) } : undefined;
+  switch (block) {
+    case "doanh-thu":
+      return { status: 200, body: overview(url, cases) };
+    case "nhom-trang-thai": {
+      const counts = statusGroupCounts(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? "");
+      const forced = cases.has("don999") ? 999 : cases.has("rong") ? 0 : undefined;
+      const body =
+        forced === undefined ? counts : Object.fromEntries(Object.keys(counts).map((group) => [group, forced]));
+      return { status: 200, body };
+    }
+    case "ban-chay":
+      return { status: 200, body: topSellers(url, cases) };
+    case "ton-kho":
+      return { status: 200, body: stockTotals(cases) };
+    default:
+      return undefined;
+  }
 }

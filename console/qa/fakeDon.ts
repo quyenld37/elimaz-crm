@@ -296,7 +296,8 @@ function buildRow(i: number, now: number): Row {
       : {}),
     customerId: p.id,
     createdAt: at,
-    channel: "manual",
+    // Kênh đi theo nguồn: Facebook, Website, còn lại nhân viên tạo.
+    channel: pick(["facebook", "web", "manual", "manual"], i % SOURCES.length),
     warehouseId: id(0x71, 0),
     trafficSourceId: id(0x31, i % SOURCES.length),
     ...(care === undefined ? {} : { careBy: care }),
@@ -412,6 +413,7 @@ function itemOf(r: Row): Obj {
     trafficSourceId: o.trafficSourceId,
     careBy: o.careBy,
     createdAt: o.createdAt,
+    channel: o.channel,
     duplicateSuspect: o.duplicateSuspect ?? false,
     packingStatus: o.packingStatus,
     ...(s === undefined
@@ -459,6 +461,20 @@ const fold = (t: string) =>
 const inStep = (r: Row, step: string) =>
   step === "to_send" ? r.label === "confirmed" : step === "to_pickup" ? r.label === "packed" : r.label === "packing";
 
+/** Nhóm trạng thái của khối Đơn hàng ở Tổng quan, khớp orderview.StatusGroupOf của PR TQ-2. */
+const STATUS_GROUPS: Readonly<Record<string, readonly string[]>> = {
+  new: ["new", "awaiting_discount_approval"],
+  packing: ["confirmed", "packing", "packed", "sending"],
+  shipping: ["awaiting_pickup", "shipping"],
+  cancelled_returned: ["returning", "cancelled", "returned"],
+};
+function inGroup(r: Row, group: string): boolean {
+  const label = r.label === "cancel_requested" ? str(r.order.labelBefore, "shipping") : r.label;
+  if (label === "cancelled" && cancelKind(r.order) === "out_of_stock") return false;
+  return STATUS_GROUPS[group]?.includes(label) === true;
+}
+const typeOf = (o: Obj) => (o.kind === "customer_return" ? "customer_return" : "ship");
+
 function match(q: URLSearchParams) {
   const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
   const to = Date.parse(q.get("createdTo") ?? "2100-01-01");
@@ -469,6 +485,9 @@ function match(q: URLSearchParams) {
   const carrier = q.get("carrierKey");
   const tracking = (q.get("trackingCode") ?? "").trim().toUpperCase();
   const variant = q.get("variantId");
+  const group = q.get("statusGroup");
+  const type = q.get("orderType");
+  const channels = q.getAll("channel");
   return ROWS.filter((r) => {
     const o = r.order;
     const at = Date.parse(str(o.createdAt));
@@ -483,6 +502,9 @@ function match(q: URLSearchParams) {
       (carrier === null || r.shipment?.carrierKey === carrier) &&
       (tracking === "" || str(r.shipment?.trackingCode).toUpperCase() === tracking) &&
       (variant === null || objs(o.items).some((x) => x.variantId === variant)) &&
+      (group === null || inGroup(r, group)) &&
+      (type === null || typeOf(o) === type) &&
+      (channels.length === 0 || channels.includes(str(o.channel))) &&
       (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true)
     );
   });
@@ -506,6 +528,31 @@ function counts(q: URLSearchParams): Obj {
       count: all.filter((r) => inStep(r, step)).length,
     })),
   };
+}
+
+/** Số của khối Đơn hàng ở Tổng quan, đếm từ cùng dữ liệu với danh sách đơn. Ngày là giờ Việt Nam, tính cả hai đầu. */
+export function statusGroupCounts(from: string, to: string): Record<string, number> {
+  const q = new URLSearchParams({
+    createdFrom: new Date(Date.parse(`${from}T00:00:00+07:00`)).toISOString(),
+    createdTo: new Date(Date.parse(`${to}T00:00:00+07:00`) + 24 * HOUR).toISOString(),
+    orderType: "ship",
+  });
+  return Object.fromEntries(
+    Object.keys(STATUS_GROUPS).map((g) => {
+      q.set("statusGroup", g);
+      return [g, match(q).length];
+    }),
+  );
+}
+
+/** Đơn giao hàng rút gọn cho bảng Kênh bán và biểu đồ của Tổng quan. */
+export function shipOrders(): { at: number; channel: string; revenue: number; items: number }[] {
+  return ROWS.filter((r) => typeOf(r.order) === "ship").map((r) => ({
+    at: Date.parse(str(r.order.createdAt)),
+    channel: str(r.order.channel),
+    revenue: num(r.order.grandTotal),
+    items: sum(objs(r.order.items).map((x) => num(x.qty))),
+  }));
 }
 
 function page(q: URLSearchParams): Obj {

@@ -22,7 +22,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Báo cáo",
     // HV12/HV13: người không có quyền xem doanh số (chỉ có quyền đọc đơn) vẫn vào được, chỉ thấy khối "Việc cần làm ngay".
     permission: "report.sales.read",
-    orPermissions: ["order.read"],
+    orPermissions: ["order.read", "report.inventory.read"],
     order: 10,
     element: <Overview />,
   },
