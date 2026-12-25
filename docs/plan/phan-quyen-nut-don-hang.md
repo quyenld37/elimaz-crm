@@ -75,8 +75,15 @@ giả.
 - Báo hãng vận chuyển hủy đơn đòi cả `order.cancel` và `fulfillment.cancel`; PQ-1 cũng kiểm cả hai khi đơn đã gửi hãng.
 - Lịch sử sửa xóa dùng khóa mới `order.deleted.read`.
 - SĐT bị che: màn không gửi số có dấu `*` trong mọi trường hợp. Sửa đơn mà không gõ lại số thì thân gửi đi không có
-  `shipAddress.phone`; PQ-6 cho bỏ trường này, hiểu là giữ số cũ. Đơn mới (khách cũ, copy) thì ô SĐT để trống, nhân
-  viên gõ số.
+  `shipAddress.phone`; PQ-6 cho bỏ trường này, hiểu là giữ số cũ.
+- Đơn copy và đơn mới cho khách cũ khi SĐT che (điều phối 25/12/2026, giao PQ-6): ô SĐT hiện số che, không bắt gõ lại.
+  1. Chưa gõ lại: thân `createOrder` không có `shipAddress.phone`, chỉ có `customerId` và, khi copy,
+     `copiedFromOrderId`. Máy chủ tự lấy số thật: copy mà khách vẫn là khách của đơn gốc thì lấy SĐT giao của đơn gốc;
+     còn lại lấy SĐT của địa chỉ mặc định, không có thì địa chỉ thêm gần nhất, không có thì SĐT của khách.
+  2. Gõ số mới thì gửi số mới. Khách mới (khách lạ) vẫn bắt buộc có SĐT. Số có dấu `*` gửi lên → 422 `phone_masked`.
+- "Tạo đơn cho khách" khi không có `customer.detail`: tên, địa chỉ điền từ dòng danh sách đang mở (giữ trong bộ nhớ,
+  không vào đường link hay lịch sử trình duyệt), không gọi `getCustomer`. Dòng đơn hàng mang SĐT giao của đơn đó, có
+  thể khác số máy chủ lấy theo mục 1 khi khách đã đổi người nhận.
 - Giá bán, chiết khấu: thiếu `order.price`, `order.discount` thì hiện dạng chữ. `order.price` máy chủ chưa có (PR 7
   của Đơn hàng).
 

@@ -1,6 +1,7 @@
 // Thiếu quyền thì ẩn: mục thiếu quyền biến mất, mục khóa (chức năng chưa làm, không khai need) ở lại.
 import { describe, expect, it } from "vitest";
-import { visibleItems } from "./perms";
+import type { Me } from "../../api";
+import { isOwner, visibleItems } from "./perms";
 
 const items = [
   { text: "In", need: "fulfillment.print" },
@@ -23,5 +24,16 @@ describe("visibleItems", () => {
   });
   it("mọi mục đều thiếu quyền → rỗng, nút thả không có gì để vẽ", () => {
     expect(texts(only(), items.slice(0, 2))).toEqual([]);
+  });
+});
+
+describe("isOwner", () => {
+  const me: Me = { userId: "u", email: "a@b.vn", grants: [] };
+  it("đọc trường isOwner của getMe", () => {
+    expect(isOwner(Object.assign({ isOwner: true }, me))).toBe(true);
+    expect(isOwner(Object.assign({ isOwner: false }, me))).toBe(false);
+  });
+  it("máy chủ chưa trả trường này thì chưa biết", () => {
+    expect(isOwner(me)).toBeUndefined();
   });
 });

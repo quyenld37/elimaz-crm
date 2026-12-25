@@ -939,7 +939,23 @@ function applyFields(o: Obj, body: Obj): void {
 }
 
 let made = 0;
-function create(body: Obj): Reply {
+/** PQ-6: thân thiếu SĐT thì lấy của đơn gốc (đúng khách đó), không thì của khách. */
+function keptPhone(body: Obj): string {
+  const source = ROWS.find((x) => x.order.id === body.copiedFromOrderId)?.order;
+  if (source !== undefined && source.customerId === body.customerId) return str(obj(source.shipAddress).phone);
+  const p = PEOPLE_ROWS.find((x) => x.id === body.customerId);
+  return str(obj(p?.address).phone, p?.phone ?? "");
+}
+
+function create(input: Obj): Reply {
+  const typed = str(obj(input.shipAddress).phone);
+  if (typed.includes("*")) return { status: 422, body: { error: "phone_masked", request_id: "gia-1" } };
+  const phone = typed !== "" ? typed : keptPhone(input);
+  // Khách lạ không có gì để lấy: vẫn bắt buộc có SĐT.
+  if (input.shipAddress !== undefined && phone === "")
+    return { status: 422, body: { error: "invalid_input", request_id: "gia-1" } };
+  const body: Obj =
+    input.shipAddress === undefined ? input : { ...input, shipAddress: { ...obj(input.shipAddress), phone } };
   const lines = objs(body.items);
   const bad = short(lines);
   if (bad !== null) return bad;

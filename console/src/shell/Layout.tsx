@@ -40,6 +40,8 @@ import { useSystemAttention } from "./useSystemAttention";
 export interface LayoutProps {
   screens: readonly Screen[];
   grants: readonly Grant[];
+  /** getMe.isOwner; chưa biết thì để trống. */
+  owner?: boolean | undefined;
   /** Email người đang đăng nhập; rỗng khi chưa tải xong /api/v1/me. */
   email: string;
   /** Mã người đang đăng nhập (để tìm tên và vai trò); chưa biết thì chỉ hiện email. */
@@ -99,10 +101,10 @@ const TABS: readonly { key: MenuKey; label: string }[] = [
   { key: "products", label: "Sản phẩm" },
 ];
 
-export function Layout({ screens, grants, email, userId, loading = false, banner, children }: LayoutProps) {
+export function Layout({ screens, grants, owner, email, userId, loading = false, banner, children }: LayoutProps) {
   const { pathname } = useLocation();
   const [counts, setCounts] = useState<Counts>({});
-  const sections = useMemo(() => buildMenu(screens, grants), [screens, grants]);
+  const sections = useMemo(() => buildMenu(screens, grants, owner), [screens, grants, owner]);
   const attention = useSystemAttention(grants);
   const items = sections.flatMap((s) => s.items);
   const menuScreens = items.flatMap((i) => i.children);

@@ -1,6 +1,7 @@
 // SĐT bị che: sửa đơn không gửi số có dấu *, form không nhận số che gõ dở.
 import { describe, expect, it } from "vitest";
-import { addressErrors, safeUpdate } from "./formRules";
+import type { CreateOrderRequest } from "../../api";
+import { addressErrors, safeCreate, safeUpdate } from "./formRules";
 
 const addr = { name: "Khách A", phone: "******1234", line: "Số 1", provinceCode: "", wardCode: "" };
 
@@ -23,5 +24,27 @@ describe("SĐT bị che trong form đơn", () => {
     const shipAddress = { name: "Khách B", phone: "0900005678", line: "Số 2" };
     expect(safeUpdate({ version: 3, shipAddress }, "******1234").shipAddress).toEqual(shipAddress);
     expect(safeUpdate({ version: 3 }, "******1234")).toEqual({ version: 3 });
+  });
+});
+
+describe("tạo đơn khi SĐT bị che", () => {
+  const body: CreateOrderRequest = {
+    customerId: "c1",
+    items: [],
+    shippingFee: 0,
+    shipAddress: { name: "Khách A", phone: "******1234", line: "Số 1" },
+  };
+  it("chưa gõ lại: không gửi phone, gửi mã khách và đơn gốc", () => {
+    expect(safeCreate(body, "o1")).toEqual({
+      customerId: "c1",
+      items: [],
+      shippingFee: 0,
+      shipAddress: { name: "Khách A", line: "Số 1" },
+      copiedFromOrderId: "o1",
+    });
+  });
+  it("gõ số mới thì gửi số mới; không copy thì không có copiedFromOrderId", () => {
+    const typed = { ...body, shipAddress: { name: "Khách A", phone: "0900005678", line: "Số 1" } };
+    expect(safeCreate(typed)).toEqual(typed);
   });
 });

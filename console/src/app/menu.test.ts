@@ -178,6 +178,15 @@ describe("buildMenu", () => {
     expect(home?.children).toEqual([]);
   });
 
+  it("tài khoản không phải chủ: mục toàn dòng khóa ẩn; chỉ có quyền in thì menu chỉ còn Tổng quan", () => {
+    const only = [grant("fulfillment.print")];
+    expect(keys(flat(buildMenu(SCREENS, only, false)))).toEqual(["home"]);
+    // Chủ, hoặc máy chủ chưa trả isOwner: giữ các mục khóa.
+    for (const owner of [true, undefined]) {
+      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual(["home", "website", "channels", "cod"]);
+    }
+  });
+
   it("chỉ mục có quyền; không quyền nào thì không mục nào, kể cả Cài đặt", () => {
     // Tổng quan luôn hiện như Nhanh; các mục còn lại không có đường để bấm.
     const none = flat(buildMenu(SCREENS, []));

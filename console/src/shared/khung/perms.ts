@@ -1,6 +1,6 @@
 // Quyền của người đang dùng, cho mọi màn.
 import { useQuery } from "@tanstack/react-query";
-import { getMe } from "../../api";
+import { getMe, type Me } from "../../api";
 import { unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
@@ -54,6 +54,11 @@ export function visibleItems<T extends { need?: Need | undefined }>(
   can: (p: string) => boolean,
 ): T[] {
   return items.filter((i) => allowed(i.need, can));
+}
+
+/** Tài khoản chủ, đọc từ getMe (PQ-8 thêm trường isOwner). Máy chủ chưa trả trường này → undefined: chưa biết. */
+export function isOwner(me: Me): boolean | undefined {
+  return "isOwner" in me ? me.isOwner === true : undefined;
 }
 
 /** Quyền của người xem (đọc từ /api/v1/me); máy chủ vẫn là nơi chặn. */

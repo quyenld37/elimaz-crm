@@ -75,7 +75,7 @@ import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
 import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
-import { fromNewOrderLink, fromOrderLink } from "../../shared/newOrder";
+import { fromNewOrderLink, fromOrderLink, rememberSeed, seedOfOrder } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import { reportListQuery, type OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
@@ -347,6 +347,8 @@ export function OrderList() {
       f.set({ ...NO_FILTER, khach: id, ky: "all", nhom: "", con: "" });
     },
     newFor: (id) => {
+      const row = rows.find((o) => o.customerId === id);
+      rememberSeed(row === undefined ? undefined : seedOfOrder(row));
       f.set({ moi: id });
     },
   };

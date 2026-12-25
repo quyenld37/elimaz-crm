@@ -1,0 +1,28 @@
+// Đơn giả theo quy ước PQ-6: thân thiếu SĐT thì máy chủ tự lấy số; khách lạ vẫn phải có số.
+import { describe, expect, it } from "vitest";
+import { PEOPLE_ROWS, donGia } from "./fakeDon.ts";
+
+const url = new URL("http://gia/api/v1/orders");
+const post = (body: Record<string, unknown>) => donGia("POST", url, body);
+const phoneOf = (r: ReturnType<typeof post>) =>
+  r === undefined ? "" : String((r.body as { shipAddress?: { phone?: string } }).shipAddress?.phone);
+const base = { items: [], shippingFee: 0 };
+
+describe("createOrder giả", () => {
+  it("khách cũ không gửi phone: lấy số của khách", () => {
+    const p = PEOPLE_ROWS[0];
+    expect(phoneOf(post({ ...base, customerId: p?.id, shipAddress: { name: "A", line: "1" } }))).toBe(p?.phone);
+  });
+  it("đơn copy không gửi phone: lấy số của đơn gốc", () => {
+    const p = PEOPLE_ROWS[0];
+    const first = post({ ...base, customerId: p?.id, shipAddress: { name: "A", line: "1", phone: "0900007777" } });
+    const id = (first?.body as { id: string }).id;
+    const copy = post({ ...base, customerId: p?.id, copiedFromOrderId: id, shipAddress: { name: "A", line: "1" } });
+    expect(phoneOf(copy)).toBe("0900007777");
+  });
+  it("khách lạ thiếu SĐT, hay gửi số có dấu *: từ chối", () => {
+    expect(post({ ...base, customer: { fullName: "Mới" }, shipAddress: { name: "Mới", line: "1" } })?.status).toBe(422);
+    const masked = { name: "A", line: "1", phone: "******1234" };
+    expect(post({ ...base, customerId: PEOPLE_ROWS[0]?.id, shipAddress: masked })?.status).toBe(422);
+  });
+});

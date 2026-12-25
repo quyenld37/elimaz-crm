@@ -9,12 +9,11 @@ import {
   addOrderNote,
   checkCoupon,
   checkOrderDuplicates,
-  createOrder,
   getCustomer,
   listCustomers,
   listOrders,
   searchVariants,
-  type CreateOrderRequest,
+  type CustomerListItem,
   type CustomerStats,
   type Order,
 } from "../../api";
@@ -75,19 +74,21 @@ import {
   type PickedCustomer,
 } from "../len-don/orderRules";
 import { AreaField } from "../../shared/AreaField";
-import { isMasked } from "../../shared/phone";
+import { seedFor, seedOfCustomer } from "../../shared/newOrder";
 import { CustomerBar } from "../../shared/CustomerBar";
 import {
   NO_DISCOUNT,
   addressErrors,
   formMoney,
   qtyOf,
+  safeCreate,
   safeUpdate,
   type AddressField,
   type Discount,
   type EditLine,
   type FormDraft,
 } from "./formRules";
+import { postOrder, type CreateOrderBody } from "./pendingApi";
 import { chipText } from "./labels";
 import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
 import { OrderStatusBadge, orderHue } from "./orderBits";
@@ -188,7 +189,15 @@ export function OrderForm({
           ? { kind: "new" }
           : { kind: "existing", id: customerId },
   );
-  const [address, setAddress] = useState<AddressInput>(() => draft?.address ?? addressOf(order?.shipAddress));
+  // Mở từ "Tạo đơn cho khách": tên, địa chỉ của dòng đang mở (hồ sơ khách tải được thì điền đè).
+  const [address, setAddress] = useState<AddressInput>(
+    () =>
+      draft?.address ??
+      (order === undefined && customerId !== undefined ? seedFor(customerId) : undefined) ??
+      addressOf(order?.shipAddress),
+  );
+  // SĐT đang lưu ở máy chủ mà ô đang hiện: số che còn y nguyên thì được giữ, không bắt gõ lại.
+  const [keptPhone, setKeptPhone] = useState(address.phone);
   const [lines, setLines] = useState<readonly EditLine[]>(
     () =>
       draft?.lines ??
@@ -258,13 +267,10 @@ export function OrderForm({
     filledFor.current = c.id;
     // Không có mặc định: địa chỉ thêm gần nhất, như danh sách khách (máy chủ trả cũ trước).
     const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses.at(-1);
-    const phone = c.identities.find((i) => i.kind === "phone")?.value ?? "";
-    // Số đang bị che thì không điền: nhân viên gõ số người nhận.
-    const open = (a: AddressInput) => (isMasked(a.phone) ? { ...a, phone: "" } : a);
+    const phone = displayPhone(c.identities.find((i) => i.kind === "phone")?.value ?? "");
     // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
-    setAddress((now) =>
-      open(saved === undefined ? { ...now, name: c.fullName, phone: displayPhone(phone) } : addressOf(saved.address)),
-    );
+    setKeptPhone(saved === undefined ? phone : addressOf(saved.address).phone);
+    setAddress((now) => (saved === undefined ? { ...now, name: c.fullName, phone } : addressOf(saved.address)));
   }, [profile.data, pickedId]);
 
   // Tồn của các món đang có trong đơn: tìm theo mã; số bán được gồm cả phần đơn này đang giữ.
@@ -319,7 +325,9 @@ export function OrderForm({
     order === undefined ||
     target === "confirmed" ||
     (target === "keep" && order.shipAddress?.line !== undefined && order.shipAddress.line !== "");
-  const errors = addressErrors(address, full, order === undefined ? undefined : addressOf(order.shipAddress).phone);
+  // Đổi sang khách mới thì số che của khách cũ không còn dùng được.
+  const kept = order === undefined ? keptPhone : addressOf(order.shipAddress).phone;
+  const errors = addressErrors(address, full, customer.kind === "existing" ? kept : undefined);
   if (order === undefined && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
   const badSize = sizeOf(parcel) === null;
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
@@ -343,9 +351,7 @@ export function OrderForm({
   });
   const twins = (duplicates.data?.items ?? []).filter((x) => x.id !== order?.id);
 
-  const create = useWriteAction((key, body: CreateOrderRequest) =>
-    unwrap(createOrder({ body, headers: { "Idempotency-Key": key } })),
-  );
+  const create = useWriteAction((key, body: CreateOrderBody) => postOrder(key, body));
   const act = useWriteAction(sendAct);
   const reopen = useWriteAction(reopenOrder);
   const note = useWriteAction((key, b: { id: string; body: string }) =>
@@ -378,10 +384,11 @@ export function OrderForm({
   /** Lệnh chính: đơn đã lưu, hoặc null khi lỗi (đã ghi vào `failed`). */
   const saveMain = async (): Promise<Order | null> => {
     if (order === undefined) {
-      const body = {
+      const req = {
         ...buildRequest(state, target === "confirmed" ? "confirmed" : "new"),
         ...(careBy === "" ? {} : { careBy }),
       };
+      const body = safeCreate(req, draft?.fromId);
       const r = await create.run(body);
       if (r.ok) return r.data;
       failToast("Chưa tạo được đơn", r.error);
@@ -519,10 +526,19 @@ export function OrderForm({
               profile={profile.data}
               canPick={order === undefined}
               disabled={scope !== undefined && !scope.address}
-              onPick={(id) => {
+              onPick={(c) => {
                 onDirty(true);
-                if (id === null) filledFor.current = "";
-                setCustomer(id === null ? { kind: "new" } : { kind: "existing", id });
+                if (c === null) {
+                  filledFor.current = "";
+                  setCustomer({ kind: "new" });
+                  return;
+                }
+                setCustomer({ kind: "existing", id: c.id });
+                // Không xem được hồ sơ thì điền từ chính dòng kết quả tìm.
+                if (can(PERM.customerDetail)) return;
+                const found = seedOfCustomer(c).address;
+                setKeptPhone(found.phone);
+                setAddress(found);
               }}
               error={show}
             >
@@ -860,7 +876,7 @@ function CustomerSection({
   profile: { code: string; fullName: string; stats: CustomerStats } | undefined;
   canPick: boolean;
   disabled: boolean;
-  onPick: (id: string | null) => void;
+  onPick: (c: CustomerListItem | null) => void;
   error: (k: AddressField) => string | undefined;
   children: ReactNode;
 }) {
@@ -947,7 +963,7 @@ function CustomerSection({
               </span>
             )}
             onPick={(c) => {
-              onPick(c.id);
+              onPick(c);
             }}
           />
           {error("phone") !== undefined && <FieldError>{error("phone")}</FieldError>}

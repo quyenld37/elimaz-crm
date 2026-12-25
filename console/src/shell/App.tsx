@@ -1,6 +1,7 @@
 // Gốc của màn hình: lớp lấy dữ liệu (TanStack Query), định tuyến (React Router), khung điều hướng và băng báo.
 // Một createRealtimeClient cho cả tab; báo hiệu changed tải lại đúng truy vấn đang mở của chủ đề, resync tải lại mọi
 // truy vấn đang mở (src/app/queryClient.ts). Khung vẫn tải và hiện băng báo khi API tạm ngừng (ADR-34).
+import { isOwner } from "../shared/khung";
 import { QueryClientProvider, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { RouterProvider, createBrowserRouter } from "react-router";
@@ -89,6 +90,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
       <Layout
         screens={screens}
         grants={grants}
+        owner={me.data === undefined ? undefined : isOwner(me.data)}
         email={me.data?.email ?? ""}
         {...(me.data === undefined ? {} : { userId: me.data.userId })}
         loading={me.data === undefined}

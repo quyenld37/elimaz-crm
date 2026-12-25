@@ -210,7 +210,7 @@ const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo", "customers"];
  * Menu theo quyền: khu và mục không còn màn nào được thấy thì bỏ. Mục có dòng khóa mà không có màn con vẫn hiện (không
  * có gì để lộ); riêng Đơn hàng và Khuyến mãi cần ít nhất một màn con được thấy.
  */
-export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]): MenuSection[] {
+export function buildMenu(screens: readonly Screen[], grants: readonly Grant[], owner?: boolean): MenuSection[] {
   const visible = allowedScreens(screens, grants).filter((s) => s.hidden !== true);
   const byKey = new Map<MenuKey, Screen[]>();
   for (const s of visible) {
@@ -227,7 +227,9 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]):
       const locked = LOCKED[spec.key] ?? [];
       // Tổng quan luôn hiện như Nhanh; thiếu quyền thì bấm vào thấy NoAccess.
       const overview = spec.key === "home" && screens.some((s) => s.path === OVERVIEW_PATH);
-      if (first === undefined && !overview && (locked.length === 0 || NEEDS_CHILD.includes(spec.key))) continue;
+      // Mục toàn dòng khóa chỉ để chủ shop thấy việc còn lại; chưa biết ai là chủ (owner undefined) thì vẫn hiện.
+      const bare = owner === false || locked.length === 0 || NEEDS_CHILD.includes(spec.key);
+      if (first === undefined && !overview && bare) continue;
       items.push({
         key: spec.key,
         label: spec.label,

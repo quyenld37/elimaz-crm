@@ -13,6 +13,13 @@ describe("tài khoản giả", () => {
     }
     expect(accountPerms("thukho", [])).not.toContain("customer.phone.read");
   });
+  it("getMe giả: chỉ chủ shop có isOwner", () => {
+    const me = { grants: [] };
+    expect(forAccount("chu", "/api/v1/me", me)).toHaveProperty("isOwner", true);
+    for (const a of ["giamdoc", "thukho", "rieng"] as const) {
+      expect(forAccount(a, "/api/v1/me", me)).toHaveProperty("isOwner", false);
+    }
+  });
   it("thiếu quyền xem SĐT thì đơn trả về số che; chủ shop thấy đủ", () => {
     const body = { items: [{ shipPhone: "0900001234", shipAddress: { phone: "0900001234" }, phones: ["0900001234"] }] };
     expect(forAccount("thukho", "/api/v1/orders", body)).toEqual({

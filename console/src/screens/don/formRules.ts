@@ -1,9 +1,9 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import type { Order, UpdateOrderRequest } from "../../api";
+import type { CreateOrderRequest, Order, UpdateOrderRequest } from "../../api";
 import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
-import type { UpdateOrderPatch } from "./pendingApi";
+import type { CreateOrderBody, UpdateOrderPatch } from "./pendingApi";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
 import { cleanPhone, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
 
@@ -137,10 +137,22 @@ export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: str
   return { ...req, shipAddress: { ...rest, ...phonePatch(old, phone) } };
 }
 
+/**
+ * Thân tạo đơn đem gửi (quy ước PQ-6): SĐT đang che thì không gửi, máy chủ tự lấy số thật theo đơn gốc hay mã khách.
+ * `copiedFrom`: đơn đang copy.
+ */
+export function safeCreate({ shipAddress, ...req }: CreateOrderRequest, copiedFrom?: string): CreateOrderBody {
+  const out: CreateOrderBody = { ...req, ...(copiedFrom === undefined ? {} : { copiedFromOrderId: copiedFrom }) };
+  if (shipAddress === undefined) return out;
+  const { phone, ...rest } = shipAddress;
+  return { ...out, shipAddress: isMasked(phone) ? rest : shipAddress };
+}
+
 /** Giá trị đầu của form Thêm đơn khi copy một đơn (plan việc 2, Copy đơn hàng). */
 export interface FormDraft {
   /** Mã đơn gốc. */
   fromCode: string;
+  fromId: string;
   customerId: string;
   address: AddressInput;
   lines: EditLine[];
@@ -152,7 +164,8 @@ export interface FormDraft {
 }
 
 /**
- * Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước, SĐT đang che (gõ lại).
+ * Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước. SĐT đang che giữ nguyên dạng
+ * che trong ô; không gõ lại thì safeCreate bỏ khỏi thân gửi.
  * `keep`: thiếu quyền chiết khấu thì bỏ chiết khấu, thiếu quyền sửa giá thì lấy giá bán (máy chủ từ chối nếu gửi).
  */
 export function copyDraft(o: Order, keep = { discount: true, price: true }): FormDraft {
@@ -161,8 +174,9 @@ export function copyDraft(o: Order, keep = { discount: true, price: true }): For
     !keep.discount || (n ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(n), unit: "đ" };
   return {
     fromCode: o.code,
+    fromId: o.id,
     customerId: o.customerId,
-    address: isMasked(address.phone) ? { ...address, phone: "" } : address,
+    address,
     lines: o.items.map((it, i) => ({
       key: i,
       variantId: it.variantId,

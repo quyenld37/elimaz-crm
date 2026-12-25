@@ -93,7 +93,7 @@ export function forAccount(account: Account, pathname: string, body: unknown): u
     const owner = body.grants.map((g: unknown) =>
       typeof g === "object" && g !== null && "permission" in g ? String(g.permission) : "",
     );
-    return { ...body, grants: accountPerms(account, owner).map(grant) };
+    return { ...body, grants: accountPerms(account, owner).map(grant), isOwner: account === "chu" };
   }
   const sees = accountPerms(account, []).includes("customer.phone.read");
   return sees || !WITH_CUSTOMER.test(pathname) ? body : masked(body);

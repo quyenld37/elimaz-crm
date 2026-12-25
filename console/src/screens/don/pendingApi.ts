@@ -7,6 +7,7 @@ import type {
   Actor,
   Address,
   CancelReason,
+  CreateOrderRequest,
   CreateReturnRequest,
   ListOrdersData,
   Order,
@@ -78,6 +79,23 @@ export type NewReturn = CreateReturnRequest & { returnFee?: number; refundAmount
 export type UpdateOrderPatch = Omit<UpdateOrderRequest, "shipAddress"> & {
   shipAddress?: Omit<ShipAddress, "phone"> & { phone?: string };
 };
+/**
+ * Thân createOrder theo PQ-1, PQ-6: copiedFromOrderId khi copy đơn; SĐT đang che thì bỏ shipAddress.phone, máy chủ lấy
+ * số thật. Hợp đồng hiện tại chưa có hai điều này.
+ */
+export type CreateOrderBody = Omit<CreateOrderRequest, "shipAddress"> & {
+  shipAddress?: Omit<ShipAddress, "phone"> & { phone?: string };
+  copiedFromOrderId?: string;
+};
+export const postOrder = (key: string, body: CreateOrderBody) =>
+  unwrap(
+    client.post<{ 201: Order }>({
+      url: "/api/v1/orders",
+      body,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    }),
+  );
+
 export const patchOrder = (key: string, id: string, body: UpdateOrderPatch) =>
   unwrap(
     client.patch<{ 200: Order }>({

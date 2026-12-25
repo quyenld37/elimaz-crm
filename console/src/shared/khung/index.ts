@@ -46,7 +46,7 @@ export { VariantSearch } from "./VariantSearch";
 export { PickField } from "./PickField";
 export { INPUT, MoneyInput } from "./MoneyInput";
 /** Quyền của người xem: can("order.write"). */
-export { PERM, allowed, usePerms, visibleItems } from "./perms";
+export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms";
 export type { Need } from "./perms";
 /** Trang cho đường dẫn không có quyền. */
 export { NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
