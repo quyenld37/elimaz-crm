@@ -192,7 +192,10 @@ describe("buildMenu", () => {
     const only = buildMenu(SCREENS, [grant("p")]);
     expect(flat(only).length).toBeGreaterThan(0);
     // Kho hàng có dòng khóa nên vẫn hiện, không có màn con nào để bấm.
-    const sections = buildMenu([scr("/kho/ton", "Tồn kho", "Kho", "inventory.read", { hidden: true })], [grant("inventory.read")]);
+    const sections = buildMenu(
+      [scr("/kho/ton", "Tồn kho", "Kho", "inventory.read", { hidden: true })],
+      [grant("inventory.read")],
+    );
     const stock = flat(sections).find((i) => i.key === "stock");
     expect(stock?.children).toEqual([]);
     expect(stock?.path).toBeNull();
