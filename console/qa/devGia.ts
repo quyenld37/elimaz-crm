@@ -39,7 +39,10 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       return;
     }
-    if (profile === "thuong" && /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$|orders$)/u.test(pathname)) {
+    if (
+      profile === "thuong" &&
+      /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$|orders$|orders\/counts$|reports\/)/u.test(pathname)
+    ) {
       const base = () => fakeResponse(spec, req.method ?? "GET", pathname, profile);
       const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base) : undefined;
       if (own !== undefined) {

@@ -3,13 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Lock } from "lucide-react";
+import type { OrderStatusGroup } from "../../../api";
 import { queryKey } from "../../../app/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBlock, Section, formatCount } from "../../../shared/khung";
 import { periodText } from "../format";
 import { presetPeriod, sincePeriod, vnToday, type Period } from "../period";
 import { BlockSelect, useBlockParam } from "./BlockSelect";
-import { getStatusGroupCounts, type StatusGroup } from "./pendingApi";
+import { loadStatusGroups } from "./overviewApi";
 
 type Range = "today" | "yesterday" | "2" | "3" | "5" | "7";
 
@@ -23,7 +24,7 @@ const RANGES: readonly (readonly [Range, string])[] = [
 ];
 const DAYS = { "2": 2, "3": 3, "5": 5, "7": 7 } as const;
 
-const GROUPS: readonly (readonly [StatusGroup, string])[] = [
+const GROUPS: readonly (readonly [OrderStatusGroup, string])[] = [
   ["new", "Đơn mới / Chờ xử lý"],
   ["packing", "Đang đóng gói"],
   ["shipping", "Đang chuyển"],
@@ -40,9 +41,9 @@ export function OrderBlock() {
   const { from, to } = periodOf(range, vnToday(new Date()));
   const data = useQuery({
     queryKey: queryKey("order.changed", "counts", "overview", { from, to }),
-    queryFn: () => getStatusGroupCounts({ from, to }),
+    queryFn: () => loadStatusGroups({ from, to }),
   });
-  const link = (statusGroup: StatusGroup) =>
+  const link = (statusGroup: OrderStatusGroup) =>
     `/don?${new URLSearchParams({ statusGroup, createdFrom: from, createdTo: to, orderType: "ship" }).toString()}`;
   return (
     <Section title="Đơn hàng" className="px-0 py-0">

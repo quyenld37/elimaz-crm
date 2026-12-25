@@ -1,10 +1,9 @@
 // Bộ lọc của danh sách đơn đến từ link (Tổng quan bấm số, bấm kênh, bấm ngày). Chỉ đọc từ địa chỉ, gỡ được bằng chip.
 // createdFrom, createdTo trên địa chỉ là ngày "YYYY-MM-DD" theo giờ Việt Nam, tính cả hai đầu.
-import type { OrderChannel } from "../../api";
+import type { OrderChannel, OrderStatusGroup, OrderType } from "../../api";
 import { DAY_MS } from "../../shared/khung";
-import type { OrderType, StatusGroup } from "./pendingApi";
 
-const STATUS_GROUP_TEXT: Readonly<Record<StatusGroup, string>> = {
+const STATUS_GROUP_TEXT: Readonly<Record<OrderStatusGroup, string>> = {
   new: "Đơn mới / Chờ xử lý",
   packing: "Đang đóng gói",
   shipping: "Đang chuyển",
@@ -19,7 +18,7 @@ const ORDER_TYPE_TEXT: Readonly<Record<OrderType, string>> = {
 const CHANNEL_TEXT = { manual: "Admin", facebook: "Facebook", web: "Website" } as const;
 
 export interface LinkFilters {
-  statusGroup?: StatusGroup;
+  statusGroup?: OrderStatusGroup;
   createdFrom?: string;
   createdTo?: string;
   orderType?: OrderType;

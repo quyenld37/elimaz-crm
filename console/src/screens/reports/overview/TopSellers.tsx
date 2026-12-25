@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { PackageOpen } from "lucide-react";
+import { ApiError } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
@@ -139,6 +140,9 @@ export function TopSellers({ canOpen }: { canOpen: boolean }) {
         <div className="p-4">
           <LoadingLines n={6} />
         </div>
+      ) : data.error instanceof ApiError && data.error.status === 404 ? (
+        // Máy chủ chưa có API này (BC-3); có rồi thì bỏ nhánh này.
+        <EmptyBlock icon={PackageOpen} title="Số liệu bán chạy sẽ có sau" />
       ) : data.isError ? (
         <ErrorBlock error={data.error} what="sản phẩm bán chạy" onRetry={() => void data.refetch()} />
       ) : data.data.length === 0 ? (

@@ -39,7 +39,8 @@ import {
   profitPct,
   share,
 } from "./overviewRules";
-import { getSalesOverview, type SalesOverview, type Trio } from "./pendingApi";
+import { loadSalesOverview } from "./overviewApi";
+import type { SalesOverview, Trio } from "./pendingApi";
 
 /** 9 kỳ như Nhanh, mỗi hàng ba. */
 const PERIODS: readonly (readonly [PeriodPreset, string])[] = [
@@ -450,12 +451,14 @@ export function ChannelTable({
   canCost: boolean;
 }) {
   const f = useFilters();
-  const columns = useColumns("crm.tong-quan.kenh", canCost ? COLUMNS : COLUMNS_NO_COST);
   const query = { from: f.period.from, to: f.period.to, warehouseIds: f.stores };
   const data = useQuery({
     queryKey: queryKey("reports.overview.sales", query),
-    queryFn: () => getSalesOverview(query),
+    queryFn: () => loadSalesOverview(query),
   });
+  // Máy chủ chưa trả lợi nhuận (TQ-4) thì ẩn như người thiếu quyền, không bày cột trống.
+  const showProfit = canCost && (data.data === undefined || data.data.total.now.profit !== undefined);
+  const columns = useColumns("crm.tong-quan.kenh", showProfit ? COLUMNS : COLUMNS_NO_COST);
   return (
     <Section title="Kênh bán" className="px-0 py-0">
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
@@ -494,7 +497,7 @@ export function ChannelTable({
       ) : (
         // 770px là bề rộng bảng ở các cột mặc định. Theo bề rộng của khối: tablet còn menu trái cũng không đủ chỗ.
         <div className="@container">
-          <Totals data={data.data} canCost={canCost} />
+          <Totals data={data.data} canCost={showProfit} />
           <div className="@min-[770px]:hidden">
             <CompactList lines={channelLines(data.data, canOrders)} columns={columns} />
           </div>
@@ -505,7 +508,7 @@ export function ChannelTable({
       )}
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
         Tính mọi đơn giao hàng tạo trong kỳ, kể cả đơn đã hủy hoặc hoàn. Mũi tên: so với kỳ liền trước.
-        {canCost && " Lợi nhuận = Doanh thu trừ giá vốn; %DT = Lợi nhuận chia Doanh thu."}
+        {showProfit && " Lợi nhuận = Doanh thu trừ giá vốn; %DT = Lợi nhuận chia Doanh thu."}
       </p>
     </Section>
   );

@@ -7,7 +7,7 @@
 //   lo (bán lỗ) · thieu-gia-von (vài món chưa có giá vốn)
 //   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
-import { donGia, shipOrders, statusGroupCounts } from "./fakeDon.ts";
+import { donGia, shipOrders } from "./fakeDon.ts";
 
 interface Trio {
   revenue: number;
@@ -164,6 +164,14 @@ function latestOrders(url: URL, cases: ReadonlySet<string>): FakeResult | undefi
 
 const STORE = { id: "0195f3b2-0000-7000-8000-000000000071", code: "KHO", name: "Elimaz", status: "active" };
 
+/** Đường của từng khối; tên khối dùng cho ca lỗi ?thu=loi-<khối>. */
+const BLOCK_OF: Readonly<Record<string, string>> = {
+  "/reports/sales/overview": "doanh-thu",
+  "/orders/counts": "nhom-trang-thai",
+  "/gia/tong-quan/ban-chay": "ban-chay",
+  "/reports/inventory/stock/totals": "ton-kho",
+};
+
 /** Trả lời riêng của Tổng quan; undefined: để API giả chung trả lời. */
 export function tongQuanGia(url: URL, referer: string | undefined, base: () => FakeResult): FakeResult | undefined {
   const page = referer === undefined ? undefined : new URL(referer);
@@ -181,7 +189,8 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
     return page?.pathname === "/bao-cao/tong-quan" ? { status: 200, body: [STORE] } : undefined;
   }
   if (path === "/orders") return page?.pathname === "/bao-cao/tong-quan" ? latestOrders(url, cases) : undefined;
-  const block = path.replace("/gia/tong-quan/", "");
+  const block = BLOCK_OF[path];
+  if (block === undefined || page?.pathname !== "/bao-cao/tong-quan") return undefined;
   if (cases.has("cham")) return { status: 0, body: null, hang: true };
   if (cases.has(`loi-${block}`)) return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
   if (
@@ -195,11 +204,10 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
     case "doanh-thu":
       return { status: 200, body: overview(url, cases) };
     case "nhom-trang-thai": {
-      const counts = statusGroupCounts(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? "");
       const forced = cases.has("don999") ? 999 : cases.has("rong") ? 0 : undefined;
-      const body =
-        forced === undefined ? counts : Object.fromEntries(Object.keys(counts).map((group) => [group, forced]));
-      return { status: 200, body };
+      const all = donGia("GET", url, {})?.body as { statusGroups?: { group: string; count: number }[] } | undefined;
+      const statusGroups = all?.statusGroups?.map((g) => ({ ...g, count: forced ?? g.count }));
+      return { status: 200, body: { ...all, statusGroups } };
     }
     case "ban-chay":
       return { status: 200, body: topSellers(url, cases) };

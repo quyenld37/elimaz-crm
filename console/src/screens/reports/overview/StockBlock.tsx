@@ -2,10 +2,11 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { PackageOpen } from "lucide-react";
+import type { InventoryStockTotals } from "../../../api";
 import { queryKey } from "../../../app/queryClient";
 import { EmptyBlock, ErrorBlock, LoadingLines, Money, Section, formatCount } from "../../../shared/khung";
 import { costState } from "./overviewRules";
-import { getStockTotals, type StockTotals } from "./pendingApi";
+import { loadStockTotals } from "./overviewApi";
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -16,7 +17,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Totals({ totals, canCost }: { totals: StockTotals; canCost: boolean }) {
+function Totals({ totals, canCost }: { totals: InventoryStockTotals; canCost: boolean }) {
   const cost = costState(totals);
   return (
     // Kẻ ngăn là nền lộ qua khe 1px: số quá dài thì ô xuống dòng mà kẻ vẫn đúng.
@@ -46,7 +47,7 @@ function Totals({ totals, canCost }: { totals: StockTotals; canCost: boolean }) 
 }
 
 export function StockBlock({ canCost }: { canCost: boolean }) {
-  const data = useQuery({ queryKey: queryKey("reports.overview.stock"), queryFn: getStockTotals });
+  const data = useQuery({ queryKey: queryKey("reports.overview.stock"), queryFn: loadStockTotals });
   return (
     <Section title="Tồn kho" className="px-0 py-0">
       {data.isPending ? (

@@ -31,7 +31,7 @@ import {
   type Channel,
   type Day,
 } from "./overviewRules";
-import { getSalesOverview } from "./pendingApi";
+import { loadSalesOverview } from "./overviewApi";
 
 type View = "total" | "lines" | "bars" | "compare";
 
@@ -80,7 +80,7 @@ function useOverview(from: string, to: string, warehouseIds: string[], enabled: 
   const query = { from, to, warehouseIds };
   return useQuery({
     queryKey: queryKey("reports.overview.sales", query),
-    queryFn: () => getSalesOverview(query),
+    queryFn: () => loadSalesOverview(query),
     enabled,
   });
 }

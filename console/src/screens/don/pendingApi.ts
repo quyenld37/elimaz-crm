@@ -23,10 +23,6 @@ import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
 import type { CancelKind, CancelReasonKey } from "./cancelReasons";
 
-/** Hai bộ lọc của PR TQ-2 (listOrders, countOrders), link từ Tổng quan dùng. Gộp xong thì lấy kiểu sinh. */
-export type StatusGroup = "new" | "packing" | "shipping" | "cancelled_returned";
-export type OrderType = "ship" | "exchange" | "customer_return";
-
 export interface ListLine {
   name: string;
   sku: string;

@@ -66,7 +66,7 @@ describe("costState", () => {
 
   it("có một phần thì kèm số mã còn thiếu; kho trống thì giá vốn là 0", () => {
     expect(costState({ ...base, costValue: 1_500_000, missingCost: 2 })).toEqual({ value: 1_500_000, missing: 2 });
-    expect(costState({ quantity: 0, saleValue: 0, costValue: 0, missingCost: 0 })).toEqual({ value: 0, missing: 0 });
+    expect(costState({ costValue: 0, missingCost: 0 })).toEqual({ value: 0, missing: 0 });
   });
 });
 

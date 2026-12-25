@@ -523,26 +523,20 @@ function counts(q: URLSearchParams): Obj {
       kind,
       count: cancelled.filter((k) => k === kind).length,
     })),
+    // Như máy chủ: chỉ có khi lọc theo ngày tạo.
+    ...(q.has("createdFrom")
+      ? {
+          statusGroups: Object.keys(STATUS_GROUPS).map((group) => ({
+            group,
+            count: all.filter((r) => inGroup(r, group)).length,
+          })),
+        }
+      : {}),
     packSteps: ["to_send", "to_pack", "to_pickup"].map((step) => ({
       step,
       count: all.filter((r) => inStep(r, step)).length,
     })),
   };
-}
-
-/** Số của khối Đơn hàng ở Tổng quan, đếm từ cùng dữ liệu với danh sách đơn. Ngày là giờ Việt Nam, tính cả hai đầu. */
-export function statusGroupCounts(from: string, to: string): Record<string, number> {
-  const q = new URLSearchParams({
-    createdFrom: new Date(Date.parse(`${from}T00:00:00+07:00`)).toISOString(),
-    createdTo: new Date(Date.parse(`${to}T00:00:00+07:00`) + 24 * HOUR).toISOString(),
-    orderType: "ship",
-  });
-  return Object.fromEntries(
-    Object.keys(STATUS_GROUPS).map((g) => {
-      q.set("statusGroup", g);
-      return [g, match(q).length];
-    }),
-  );
 }
 
 /** Đơn giao hàng rút gọn cho bảng Kênh bán và biểu đồ của Tổng quan. */
