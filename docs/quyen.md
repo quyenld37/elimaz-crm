@@ -93,9 +93,9 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `identity.roles.manage` | toàn shop | M1 | owner | Tạo, sửa, lưu trữ vai trò tự định nghĩa (Task M1-56) |
 | `inventory.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Xem tồn, sổ kho của kho được giao |
 | `inventory.documents.create` | theo đích: warehouse | M1 | owner, manager, warehouse | Soạn nháp phiếu nhập, xuất, hàng lỗi |
-| `inventory.documents.post` | theo đích: warehouse | M1 | owner, manager | Ghi sổ phiếu kho |
+| `inventory.documents.post` | theo đích: warehouse | M1 | owner, manager, warehouse | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
 | `inventory.stocktake` | theo đích: warehouse | M1 | owner, manager, warehouse | Đếm kiểm kho |
-| `inventory.stocktake.apply` | theo đích: warehouse | M1 | owner, manager | Áp chênh lệch kiểm kho vào sổ |
+| `inventory.stocktake.apply` | theo đích: warehouse | M1 | owner, manager | Áp chênh lệch kiểm kho vào sổ; soạn, ghi dòng, ghi sổ phiếu điều chỉnh (cùng quyền của phiếu kho) |
 | `fulfillment.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Xem vận đơn của kho được giao |
 | `fulfillment.ship` | theo đích: warehouse | M1 | owner, manager, sale, warehouse | Tạo, gửi vận đơn từ kho được giao |
 | `customer.read` | none | M2 | owner, manager, sale, warehouse, accountant | Xem, tìm khách, hồ sơ, dòng thời gian |

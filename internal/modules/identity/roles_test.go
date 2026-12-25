@@ -56,7 +56,8 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"conversation.t2.read",
 		},
 		"warehouse": {
-			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.stocktake", "fulfillment.read",
+			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
+			"fulfillment.read",
 			"fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
 			// M2 (Task M2-01).
 			"order.read", "order.return.receive", "customer.read",
@@ -126,6 +127,16 @@ func TestDefaultRoles_CostRead(t *testing.T) {
 	for _, r := range identity.DefaultRoles {
 		if slices.Contains(r.Permissions, "audit.read") && !slices.Contains(r.Permissions, cost) {
 			t.Errorf("%s có audit.read mà thiếu %s", r.Key, cost)
+		}
+	}
+}
+
+// KHO-1: lưu phiếu nhập, xuất là soạn rồi ghi sổ, nên vai trò Kho cần cả hai quyền.
+func TestDefaultRoles_WarehousePosts(t *testing.T) {
+	t.Parallel()
+	for _, p := range []identity.Permission{"inventory.documents.create", "inventory.documents.post"} {
+		if !slices.Contains(rolesWith(p), "warehouse") {
+			t.Errorf("warehouse thiếu %s", p)
 		}
 	}
 }

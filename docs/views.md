@@ -112,6 +112,7 @@ Tìm dưới RLS mà không Seq Scan (spec 04 mục 7, đo ở Task M0-05): hàm
 | Hàm | Trả về | Task |
 |---|---|---|
 | `catalog.search_variants(p_seller uuid, q text, raw text, lim int)` (≤ 100 dòng; barcode đúng, rồi SKU, mã mẫu theo tiền tố, rồi tên — các từ theo thứ tự; sắp theo hạng rồi SKU. Nhóm khớp quá `lim` dòng chỉ góp `lim` dòng: SKU nhỏ nhất, mã mẫu nhỏ nhất (theo thứ tự byte của index, có thể khác thứ tự collation của kết quả), tên không dấu ngắn nhất — Task 390; `sellable` từ 0806 = nhân viên lên đơn được, như `variants_v.staff_sellable`) | `variant_id, product_id, sku, barcode, product_code, product_name, color, size, price, sellable` | 39, 390 |
+| `catalog.search_variants_v2(p_seller uuid, q text, raw text, lim int, active_only boolean)` (0811; khớp, giới hạn, thứ tự như `search_variants`. `active_only`: bỏ mẫu Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi khớp đúng SKU hay mã vạch; lọc trong từng nhóm khớp trước khi cắt `lim`. `searchVariants` gọi hàm này) | các cột của `search_variants`, thêm `product_status` | KHO-1 |
 | `catalog.search_products(p_seller uuid, q text, raw text, lim int)` (≤ 1.000 mẫu, cùng cách khớp) | `SETOF uuid` (mã mẫu) | 39 |
 
 ## Sự kiện công bố

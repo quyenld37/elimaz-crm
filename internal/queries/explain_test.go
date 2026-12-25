@@ -31,6 +31,9 @@ func TestPlansHaveNoSeqScan(t *testing.T) {
 		{"tìm tên rộng qua hàm", "SELECT * FROM catalog.search_variants($1, $2, $3, 100)", []any{f.sellerA, "dam", "dam"}},
 		{"tìm SKU rộng qua hàm", "SELECT * FROM catalog.search_variants($1, $2, $3, 100)", []any{f.sellerA, "p00", "p00"}},
 		{"tìm barcode qua hàm", "SELECT * FROM catalog.search_variants($1, $2, $3, 20)", []any{f.sellerA, f.barcodeOfP00042S, f.barcodeOfP00042S}},
+		{"chỉ hàng đang bán, tên", "SELECT * FROM catalog.search_variants_v2($1, $2, $3, 20, true)", []any{f.sellerA, "dam lua mau 12", "dam lua mau 12"}},
+		{"chỉ hàng đang bán, tên rộng", "SELECT * FROM catalog.search_variants_v2($1, $2, $3, 100, true)", []any{f.sellerA, "dam", "dam"}},
+		{"chỉ hàng đang bán, SKU rộng", "SELECT * FROM catalog.search_variants_v2($1, $2, $3, 100, true)", []any{f.sellerA, "p00", "p00"}},
 	}
 	for _, c := range []struct {
 		name string
