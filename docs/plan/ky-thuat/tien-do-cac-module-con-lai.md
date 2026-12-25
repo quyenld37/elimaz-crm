@@ -11,11 +11,11 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 2/5 | ⬜ Chưa |
 | Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
-| Cài đặt | 3/6 | ⬜ Chưa | 1/3 | ⬜ Chưa |
+| Cài đặt | 4/6 | ⬜ Chưa | 1/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| Hộp chat | 0/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
+| Hộp chat | 1/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 0/7 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả tám** | **19/48** | | **11/45** | |
+| **Cả tám** | **21/48** | | **11/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -111,8 +111,8 @@ Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module;
 | Màn 1 | Trang Cài đặt và menu | Sonnet | ✅ Đã pass | 25/12 | Commit `f5dc26c4`: tsc, eslint sạch; vitest 149 test đạt; điều phối xem ảnh 1512, 375 |
 | Màn 3 | Đơn hàng và vận chuyển, phí ship báo khách | Sonnet | ✅ Đã pass | 25/12 | Commit `de1369f4`: tsc, eslint sạch; vitest 250 test đạt; bấm thử phí ship, SPX, form đơn; điều phối xem ảnh 1512, 375 |
 | Màn 4 | Cài đặt chung | Sonnet | ✅ Đã pass | 25/12 | Commit `4b4a5abe`: tsc, eslint sạch; vitest 253 test đạt; bấm thử lưu, lỗi, 409, in phiếu; điều phối xem ảnh 1512, 375 |
-| Màn 5 | Mẫu in | Opus | 🔄 Đang làm | 25/12 | `feat/cai-dat-man-hinh-2512` |
-| Màn 6 | Nguồn đơn hàng | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Mẫu in | Opus | ✅ Đã pass | 25/12 | Commit `238d61a6`: tsc, eslint sạch; vitest 278 test đạt; 6 mẫu gốc đi rồi về đúng chuỗi trên Chrome, Safari (WebKit); điều phối xem ảnh 1512, 375. Chưa in ra máy in thật |
+| Màn 6 | Nguồn đơn hàng | Sonnet | 🔄 Đang làm | 25/12 | `feat/cai-dat-man-hinh-2512` |
 | Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
 | CD-1 | Thông tin shop | Sonnet | ✅ Đã pass | 25/12 | Pull request 81: reviewer ĐẠT, CI xanh; đã gộp |
 | CD-2 | Phí ship báo khách | Opus | 🔄 Đang làm | 25/12 | Pull request 87: reviewer ĐẠT, chờ CI |
@@ -151,15 +151,15 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
 | HC-1 | ADR Pancake | Opus | ⬜ Chưa |  | Đọc thật một page Zalo OA: chủ shop 25/12 cho để tới lúc nối API; HC-2 đến HC-5 chờ, chưa mở pull request |
-| Màn 1 | Khung ba cột, danh sách hội thoại | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/hop-chat-man-hinh-2512` |
-| Màn 2 | Đọc và trả lời | Opus | ⬜ Chưa |  | |
+| Màn 1 | Khung ba cột, danh sách hội thoại | Sonnet | ✅ Đã pass | 25/12 | Commit `f44e6cef`: tsc, eslint sạch; vitest 171 test đạt; điều phối xem ảnh 1512, 900, 375. Còn: màn 1101 đến 1360 khung chat hẹp, chờ chủ shop chọn |
+| Màn 2 | Đọc và trả lời | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/hop-chat-man-hinh-2512` |
 | Màn 3 | Tab Thông tin | Sonnet | ⬜ Chưa |  | |
 | Màn 5 | Bình luận | Sonnet | ⬜ Chưa |  | |
 | Màn 6 | Mẫu trả lời, nhãn | Sonnet | ⬜ Chưa |  | |
 | Màn 7 | Kênh kết nối, menu | Sonnet | ⬜ Chưa |  | |
 | Màn 4 | Tab Tạo đơn | Opus | ⬜ Chưa |  | Chờ các nhánh sửa `OrderForm.tsx` gộp |
 | Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  | |
-| HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/hc-2-loc-nen-tang-2512`; mở pull request sau HC-1 |
+| HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | 🔄 Đang làm | 25/12 | Commit `3cc5522a`: reviewer ĐẠT, build và test thuần đạt; chờ HC-1 rồi mở pull request, test database chưa chạy |
 | HC-3 | Nhắn riêng người bình luận | Opus | ⬜ Chưa |  | Gọi thật: chủ shop OK riêng |
 | HC-4 | Thẻ bài viết | Sonnet | ⬜ Chưa |  | |
 | HC-5 | Gửi ảnh, video thẳng qua Pancake | Opus | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng |
