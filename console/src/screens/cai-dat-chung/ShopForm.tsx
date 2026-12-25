@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
+import { putShopProfile, type PutShopProfileRequest, type ShopProfile } from "../../api";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -16,8 +18,7 @@ import {
   useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
-import { localPhone } from "../../shared/shopProfile";
-import { putShopProfile, shopProfileKey, useShopProfile, type ShopProfile } from "./pendingApi";
+import { localPhone, shopProfileKey, useShopProfile } from "../../shared/shopProfile";
 import { MAX, shopBody, validateShop, type ShopValues } from "./shopRules";
 import { TextField } from "./TextField";
 import { TEXT_CONFLICT_LOADED, TypedBefore, useDraft, type Reload } from "./useDraft";
@@ -43,7 +44,10 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: Reload }) {
   const leave = useLeaveGuard("Thông tin shop");
   useLeaveBlock(leave);
   const [tried, setTried] = useState(false);
-  const save = useWriteAction(putShopProfile);
+  // Không gửi `business`: máy chủ giữ thông tin hộ kinh doanh đang lưu.
+  const save = useWriteAction((key, body: PutShopProfileRequest) =>
+    unwrap(putShopProfile({ body, headers: { "Idempotency-Key": key } })),
+  );
   const errors = tried ? validateShop(form.values) : {};
 
   const set = (patch: Partial<ShopValues>) => {

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type PropsWithChildren, type ReactNode } from "react";
 import { BadgeDollarSign, Lock, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { listAdminUnits } from "../../api";
+import { createFeeRule, listAdminUnits, updateFeeRule, type FeeRule, type FeeRuleRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -25,8 +25,7 @@ import {
   PopupFooter,
   moneyInput,
 } from "../../shared/khung";
-import { ruleError, validateFeeRule, type FeeDraft, type FeeField } from "./feeRules";
-import { saveFeeRule, type FeeRule, type FeeRuleBody } from "./pendingApi";
+import { MAX_NAME, copyName, ruleError, validateFeeRule, type FeeDraft, type FeeField } from "./feeRules";
 
 /** Hôm nay theo giờ Việt Nam, dạng của ô ngày. */
 const todayVN = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -34,7 +33,7 @@ const num = (n: number | null) => (n === null ? "" : String(n));
 
 function draftOf(r: FeeRule | undefined, copy: boolean): FeeDraft {
   return {
-    name: r === undefined ? "" : copy ? `${r.name} (copy)` : r.name,
+    name: r === undefined ? "" : copy ? copyName(r.name) : r.name,
     priority: r === undefined ? "1" : String(r.priority),
     active: r?.active ?? true,
     startsOn: r?.startsOn ?? todayVN(),
@@ -78,7 +77,13 @@ export function FeeRuleForm({
     setDraft((d) => ({ ...d, ...patch }));
   };
   const editing = rule !== undefined && !copy;
-  const save = useWriteAction((key, b: FeeRuleBody & { id?: string; version?: number }) => saveFeeRule(key, b));
+  const save = useWriteAction((key, b: { body: FeeRuleRequest; old?: { id: string; version: number } }) => {
+    const headers = { "Idempotency-Key": key };
+    // Không có `old`: thêm mới (Copy cũng vậy).
+    return b.old === undefined
+      ? unwrap(createFeeRule({ body: b.body, headers }))
+      : unwrap(updateFeeRule({ path: { feeRuleId: b.old.id }, body: { ...b.body, version: b.old.version }, headers }));
+  });
   const { errors: found, body } = validateFeeRule(draft);
   const areaPending = draft.useArea && pending.province !== "";
   const errors = tried
@@ -89,7 +94,7 @@ export function FeeRuleForm({
     if (save.pending) return;
     setTried(true);
     if (body === null || areaPending) return;
-    const r = await save.run({ ...body, ...(editing ? { id: rule.id, version: rule.version } : {}) });
+    const r = await save.run({ body, ...(editing ? { old: { id: rule.id, version: rule.version } } : {}) });
     onChanged();
     if (!r.ok) return;
     toast.success(editing ? `Đã lưu mức phí ${body.name}` : `Đã thêm mức phí ${body.name}`);
@@ -132,7 +137,7 @@ export function FeeRuleForm({
     >
       <PopupBody className="gap-4" onEnter={() => void submit()}>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
-          {text("name", "Tên mức phí *", { placeholder: "VD: Miễn phí đơn từ 500.000đ", maxLength: 120 })}
+          {text("name", "Tên mức phí *", { placeholder: "VD: Miễn phí đơn từ 500.000đ", maxLength: MAX_NAME })}
           {text("priority", "Độ ưu tiên (1 đến 30) *", { placeholder: "VD: 1", inputMode: "numeric", maxLength: 2 })}
         </div>
         <Label className="w-fit font-normal max-md:min-h-11">

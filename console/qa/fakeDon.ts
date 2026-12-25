@@ -205,6 +205,8 @@ export const CATEGORIES = [
 ];
 /** Mẫu thứ g (theo GOODS) thuộc danh mục nào. */
 const GOODS_CATEGORY = [0, 0, 1, 0, 1, 0];
+/** Máy chủ từ chối món không có trong shop (phí ship gợi ý). */
+export const hasVariant = (vid: string) => variantOf(vid) !== undefined;
 const productIdOf = (vid: string) => id(0x23, Math.floor(VARIANTS.findIndex((v) => v.id === vid) / SIZES.length));
 
 /** Hàng của đơn giả cho báo cáo Bán chạy: tìm được ở ô Sản phẩm, mở được theo mã mẫu. */
