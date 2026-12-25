@@ -21563,6 +21563,11 @@ type DeleteCustomerTagNoContent struct{}
 
 func (*DeleteCustomerTagNoContent) deleteCustomerTagRes() {}
 
+// DeleteFeeRuleNoContent is response for DeleteFeeRule operation.
+type DeleteFeeRuleNoContent struct{}
+
+func (*DeleteFeeRuleNoContent) deleteFeeRuleRes() {}
+
 // DeleteFlashSaleNoContent is response for DeleteFlashSale operation.
 type DeleteFlashSaleNoContent struct{}
 
@@ -23106,6 +23111,7 @@ func (*ErrorStatusCode) createCustomerExportRes()           {}
 func (*ErrorStatusCode) createCustomerRes()                 {}
 func (*ErrorStatusCode) createCustomerTagRes()              {}
 func (*ErrorStatusCode) createFallbackImportRes()           {}
+func (*ErrorStatusCode) createFeeRuleRes()                  {}
 func (*ErrorStatusCode) createFlashSaleRes()                {}
 func (*ErrorStatusCode) createInventoryReportRunRes()       {}
 func (*ErrorStatusCode) createLabelBatchRes()               {}
@@ -23138,6 +23144,7 @@ func (*ErrorStatusCode) deleteCouponRes()                   {}
 func (*ErrorStatusCode) deleteCustomerAddressRes()          {}
 func (*ErrorStatusCode) deleteCustomerRes()                 {}
 func (*ErrorStatusCode) deleteCustomerTagRes()              {}
+func (*ErrorStatusCode) deleteFeeRuleRes()                  {}
 func (*ErrorStatusCode) deleteFlashSaleRes()                {}
 func (*ErrorStatusCode) deleteOrderRes()                    {}
 func (*ErrorStatusCode) deletePostedStockDocumentRes()      {}
@@ -23297,6 +23304,7 @@ func (*ErrorStatusCode) listDeletedOrdersRes()              {}
 func (*ErrorStatusCode) listDeletedProductsRes()            {}
 func (*ErrorStatusCode) listDeletedSuppliersRes()           {}
 func (*ErrorStatusCode) listDispatchReviewsRes()            {}
+func (*ErrorStatusCode) listFeeRulesRes()                   {}
 func (*ErrorStatusCode) listFeedbackRes()                   {}
 func (*ErrorStatusCode) listFlashSalesRes()                 {}
 func (*ErrorStatusCode) listFollowUpsRes()                  {}
@@ -23356,6 +23364,7 @@ func (*ErrorStatusCode) mergeCustomerRes()                  {}
 func (*ErrorStatusCode) openSalesRes()                      {}
 func (*ErrorStatusCode) pageBackToReadOnlyRes()             {}
 func (*ErrorStatusCode) payRefundObligationRes()            {}
+func (*ErrorStatusCode) pickShippingFeeRes()                {}
 func (*ErrorStatusCode) postOpeningStocktakeRes()           {}
 func (*ErrorStatusCode) postStockDocumentRes()              {}
 func (*ErrorStatusCode) previewAffiliateCommissionRuleRes() {}
@@ -23469,6 +23478,7 @@ func (*ErrorStatusCode) updateCustomerAddressRes()          {}
 func (*ErrorStatusCode) updateCustomerRes()                 {}
 func (*ErrorStatusCode) updateCustomerSegmentSettingsRes()  {}
 func (*ErrorStatusCode) updateCustomerTagRes()              {}
+func (*ErrorStatusCode) updateFeeRuleRes()                  {}
 func (*ErrorStatusCode) updateFeedbackRes()                 {}
 func (*ErrorStatusCode) updateFlashItemRes()                {}
 func (*ErrorStatusCode) updateFlashSaleRes()                {}
@@ -24140,6 +24150,425 @@ func (s *FallbackImportRowOutcome) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Một dòng của bảng phí ship báo khách (CD-2).
+// Ref: #/components/schemas/FeeRule
+type FeeRule struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// 1–30, 1 là ưu tiên cao nhất.
+	Priority int32 `json:"priority"`
+	Active   bool  `json:"active"`
+	// Ngày đầu áp dụng (giờ Việt Nam).
+	StartsOn time.Time `json:"startsOn"`
+	// Ngày cuối áp dụng, tính cả ngày đó; null là không hạn.
+	EndsOn NilDate `json:"endsOn"`
+	// Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả
+	// cận; null là không giới hạn.
+	ValueFrom NilInt64 `json:"valueFrom"`
+	ValueTo   NilInt64 `json:"valueTo"`
+	// Tổng số lượng món.
+	QtyFrom NilInt32 `json:"qtyFrom"`
+	QtyTo   NilInt32 `json:"qtyTo"`
+	// Tổng khối lượng (gam).
+	WeightFrom NilInt32 `json:"weightFrom"`
+	WeightTo   NilInt32 `json:"weightTo"`
+	// Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn
+	// khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi.
+	ProvinceCodes []string `json:"provinceCodes"`
+	// Mã từng xã, phường áp dụng; xem provinceCodes.
+	WardCodes []string `json:"wardCodes"`
+	// Tên các xã trong wardCodes, cùng thứ tự, chỉ để hiện (không gửi khi lưu); mã
+	// không còn trong danh mục thì tên là chính mã đó.
+	Wards []FeeRuleWardsItem `json:"wards"`
+	// Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí.
+	Fee     int64 `json:"fee"`
+	Version int64 `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FeeRule) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FeeRule) GetName() string {
+	return s.Name
+}
+
+// GetPriority returns the value of Priority.
+func (s *FeeRule) GetPriority() int32 {
+	return s.Priority
+}
+
+// GetActive returns the value of Active.
+func (s *FeeRule) GetActive() bool {
+	return s.Active
+}
+
+// GetStartsOn returns the value of StartsOn.
+func (s *FeeRule) GetStartsOn() time.Time {
+	return s.StartsOn
+}
+
+// GetEndsOn returns the value of EndsOn.
+func (s *FeeRule) GetEndsOn() NilDate {
+	return s.EndsOn
+}
+
+// GetValueFrom returns the value of ValueFrom.
+func (s *FeeRule) GetValueFrom() NilInt64 {
+	return s.ValueFrom
+}
+
+// GetValueTo returns the value of ValueTo.
+func (s *FeeRule) GetValueTo() NilInt64 {
+	return s.ValueTo
+}
+
+// GetQtyFrom returns the value of QtyFrom.
+func (s *FeeRule) GetQtyFrom() NilInt32 {
+	return s.QtyFrom
+}
+
+// GetQtyTo returns the value of QtyTo.
+func (s *FeeRule) GetQtyTo() NilInt32 {
+	return s.QtyTo
+}
+
+// GetWeightFrom returns the value of WeightFrom.
+func (s *FeeRule) GetWeightFrom() NilInt32 {
+	return s.WeightFrom
+}
+
+// GetWeightTo returns the value of WeightTo.
+func (s *FeeRule) GetWeightTo() NilInt32 {
+	return s.WeightTo
+}
+
+// GetProvinceCodes returns the value of ProvinceCodes.
+func (s *FeeRule) GetProvinceCodes() []string {
+	return s.ProvinceCodes
+}
+
+// GetWardCodes returns the value of WardCodes.
+func (s *FeeRule) GetWardCodes() []string {
+	return s.WardCodes
+}
+
+// GetWards returns the value of Wards.
+func (s *FeeRule) GetWards() []FeeRuleWardsItem {
+	return s.Wards
+}
+
+// GetFee returns the value of Fee.
+func (s *FeeRule) GetFee() int64 {
+	return s.Fee
+}
+
+// GetVersion returns the value of Version.
+func (s *FeeRule) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FeeRule) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FeeRule) SetName(val string) {
+	s.Name = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *FeeRule) SetPriority(val int32) {
+	s.Priority = val
+}
+
+// SetActive sets the value of Active.
+func (s *FeeRule) SetActive(val bool) {
+	s.Active = val
+}
+
+// SetStartsOn sets the value of StartsOn.
+func (s *FeeRule) SetStartsOn(val time.Time) {
+	s.StartsOn = val
+}
+
+// SetEndsOn sets the value of EndsOn.
+func (s *FeeRule) SetEndsOn(val NilDate) {
+	s.EndsOn = val
+}
+
+// SetValueFrom sets the value of ValueFrom.
+func (s *FeeRule) SetValueFrom(val NilInt64) {
+	s.ValueFrom = val
+}
+
+// SetValueTo sets the value of ValueTo.
+func (s *FeeRule) SetValueTo(val NilInt64) {
+	s.ValueTo = val
+}
+
+// SetQtyFrom sets the value of QtyFrom.
+func (s *FeeRule) SetQtyFrom(val NilInt32) {
+	s.QtyFrom = val
+}
+
+// SetQtyTo sets the value of QtyTo.
+func (s *FeeRule) SetQtyTo(val NilInt32) {
+	s.QtyTo = val
+}
+
+// SetWeightFrom sets the value of WeightFrom.
+func (s *FeeRule) SetWeightFrom(val NilInt32) {
+	s.WeightFrom = val
+}
+
+// SetWeightTo sets the value of WeightTo.
+func (s *FeeRule) SetWeightTo(val NilInt32) {
+	s.WeightTo = val
+}
+
+// SetProvinceCodes sets the value of ProvinceCodes.
+func (s *FeeRule) SetProvinceCodes(val []string) {
+	s.ProvinceCodes = val
+}
+
+// SetWardCodes sets the value of WardCodes.
+func (s *FeeRule) SetWardCodes(val []string) {
+	s.WardCodes = val
+}
+
+// SetWards sets the value of Wards.
+func (s *FeeRule) SetWards(val []FeeRuleWardsItem) {
+	s.Wards = val
+}
+
+// SetFee sets the value of Fee.
+func (s *FeeRule) SetFee(val int64) {
+	s.Fee = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FeeRule) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*FeeRule) createFeeRuleRes() {}
+func (*FeeRule) updateFeeRuleRes() {}
+
+// Ref: #/components/schemas/FeeRuleList
+type FeeRuleList struct {
+	Items []FeeRule `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *FeeRuleList) GetItems() []FeeRule {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *FeeRuleList) SetItems(val []FeeRule) {
+	s.Items = val
+}
+
+func (*FeeRuleList) listFeeRulesRes() {}
+
+// Ref: #/components/schemas/FeeRuleRequest
+type FeeRuleRequest struct {
+	Name string `json:"name"`
+	// 1–30, 1 là ưu tiên cao nhất.
+	Priority int32 `json:"priority"`
+	Active   bool  `json:"active"`
+	// Ngày đầu áp dụng (giờ Việt Nam).
+	StartsOn time.Time `json:"startsOn"`
+	// Ngày cuối áp dụng, tính cả ngày đó; null là không hạn.
+	EndsOn NilDate `json:"endsOn"`
+	// Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả
+	// cận; null là không giới hạn.
+	ValueFrom NilInt64 `json:"valueFrom"`
+	ValueTo   NilInt64 `json:"valueTo"`
+	// Tổng số lượng món.
+	QtyFrom NilInt32 `json:"qtyFrom"`
+	QtyTo   NilInt32 `json:"qtyTo"`
+	// Tổng khối lượng (gam).
+	WeightFrom NilInt32 `json:"weightFrom"`
+	WeightTo   NilInt32 `json:"weightTo"`
+	// Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn
+	// khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi.
+	ProvinceCodes []string `json:"provinceCodes"`
+	// Mã từng xã, phường áp dụng; xem provinceCodes.
+	WardCodes []string `json:"wardCodes"`
+	// Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí.
+	Fee int64 `json:"fee"`
+}
+
+// GetName returns the value of Name.
+func (s *FeeRuleRequest) GetName() string {
+	return s.Name
+}
+
+// GetPriority returns the value of Priority.
+func (s *FeeRuleRequest) GetPriority() int32 {
+	return s.Priority
+}
+
+// GetActive returns the value of Active.
+func (s *FeeRuleRequest) GetActive() bool {
+	return s.Active
+}
+
+// GetStartsOn returns the value of StartsOn.
+func (s *FeeRuleRequest) GetStartsOn() time.Time {
+	return s.StartsOn
+}
+
+// GetEndsOn returns the value of EndsOn.
+func (s *FeeRuleRequest) GetEndsOn() NilDate {
+	return s.EndsOn
+}
+
+// GetValueFrom returns the value of ValueFrom.
+func (s *FeeRuleRequest) GetValueFrom() NilInt64 {
+	return s.ValueFrom
+}
+
+// GetValueTo returns the value of ValueTo.
+func (s *FeeRuleRequest) GetValueTo() NilInt64 {
+	return s.ValueTo
+}
+
+// GetQtyFrom returns the value of QtyFrom.
+func (s *FeeRuleRequest) GetQtyFrom() NilInt32 {
+	return s.QtyFrom
+}
+
+// GetQtyTo returns the value of QtyTo.
+func (s *FeeRuleRequest) GetQtyTo() NilInt32 {
+	return s.QtyTo
+}
+
+// GetWeightFrom returns the value of WeightFrom.
+func (s *FeeRuleRequest) GetWeightFrom() NilInt32 {
+	return s.WeightFrom
+}
+
+// GetWeightTo returns the value of WeightTo.
+func (s *FeeRuleRequest) GetWeightTo() NilInt32 {
+	return s.WeightTo
+}
+
+// GetProvinceCodes returns the value of ProvinceCodes.
+func (s *FeeRuleRequest) GetProvinceCodes() []string {
+	return s.ProvinceCodes
+}
+
+// GetWardCodes returns the value of WardCodes.
+func (s *FeeRuleRequest) GetWardCodes() []string {
+	return s.WardCodes
+}
+
+// GetFee returns the value of Fee.
+func (s *FeeRuleRequest) GetFee() int64 {
+	return s.Fee
+}
+
+// SetName sets the value of Name.
+func (s *FeeRuleRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *FeeRuleRequest) SetPriority(val int32) {
+	s.Priority = val
+}
+
+// SetActive sets the value of Active.
+func (s *FeeRuleRequest) SetActive(val bool) {
+	s.Active = val
+}
+
+// SetStartsOn sets the value of StartsOn.
+func (s *FeeRuleRequest) SetStartsOn(val time.Time) {
+	s.StartsOn = val
+}
+
+// SetEndsOn sets the value of EndsOn.
+func (s *FeeRuleRequest) SetEndsOn(val NilDate) {
+	s.EndsOn = val
+}
+
+// SetValueFrom sets the value of ValueFrom.
+func (s *FeeRuleRequest) SetValueFrom(val NilInt64) {
+	s.ValueFrom = val
+}
+
+// SetValueTo sets the value of ValueTo.
+func (s *FeeRuleRequest) SetValueTo(val NilInt64) {
+	s.ValueTo = val
+}
+
+// SetQtyFrom sets the value of QtyFrom.
+func (s *FeeRuleRequest) SetQtyFrom(val NilInt32) {
+	s.QtyFrom = val
+}
+
+// SetQtyTo sets the value of QtyTo.
+func (s *FeeRuleRequest) SetQtyTo(val NilInt32) {
+	s.QtyTo = val
+}
+
+// SetWeightFrom sets the value of WeightFrom.
+func (s *FeeRuleRequest) SetWeightFrom(val NilInt32) {
+	s.WeightFrom = val
+}
+
+// SetWeightTo sets the value of WeightTo.
+func (s *FeeRuleRequest) SetWeightTo(val NilInt32) {
+	s.WeightTo = val
+}
+
+// SetProvinceCodes sets the value of ProvinceCodes.
+func (s *FeeRuleRequest) SetProvinceCodes(val []string) {
+	s.ProvinceCodes = val
+}
+
+// SetWardCodes sets the value of WardCodes.
+func (s *FeeRuleRequest) SetWardCodes(val []string) {
+	s.WardCodes = val
+}
+
+// SetFee sets the value of Fee.
+func (s *FeeRuleRequest) SetFee(val int64) {
+	s.Fee = val
+}
+
+type FeeRuleWardsItem struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// GetCode returns the value of Code.
+func (s *FeeRuleWardsItem) GetCode() string {
+	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *FeeRuleWardsItem) GetName() string {
+	return s.Name
+}
+
+// SetCode sets the value of Code.
+func (s *FeeRuleWardsItem) SetCode(val string) {
+	s.Code = val
+}
+
+// SetName sets the value of Name.
+func (s *FeeRuleWardsItem) SetName(val string) {
+	s.Name = val
 }
 
 // Ref: #/components/schemas/Feedback
@@ -33476,6 +33905,51 @@ func (s *MessageSendStatus) UnmarshalText(data []byte) error {
 }
 
 type Money int64
+
+// NewNilDate returns new NilDate with value set to v.
+func NewNilDate(v time.Time) NilDate {
+	return NilDate{
+		Value: v,
+	}
+}
+
+// NilDate is nullable time.Time.
+type NilDate struct {
+	Value time.Time
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilDate) SetTo(v time.Time) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilDate) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilDate) SetToNull() {
+	o.Null = true
+	var v time.Time
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilDate) Get() (v time.Time, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilDate) Or(d time.Time) time.Time {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
 
 // NewNilInt32 returns new NilInt32 with value set to v.
 func NewNilInt32(v int32) NilInt32 {
@@ -49335,6 +49809,81 @@ func (s *PermissionInfoScopeType) UnmarshalText(data []byte) error {
 
 type PhoneInput string
 
+// Ref: #/components/schemas/PickShippingFeeRequest
+type PickShippingFeeRequest struct {
+	Lines    []PickShippingFeeRequestLinesItem `json:"lines"`
+	Subtotal Money                             `json:"subtotal"`
+	// Rỗng khi chưa chọn tỉnh.
+	ProvinceCode string `json:"provinceCode"`
+	// Rỗng khi chưa chọn xã.
+	WardCode string `json:"wardCode"`
+}
+
+// GetLines returns the value of Lines.
+func (s *PickShippingFeeRequest) GetLines() []PickShippingFeeRequestLinesItem {
+	return s.Lines
+}
+
+// GetSubtotal returns the value of Subtotal.
+func (s *PickShippingFeeRequest) GetSubtotal() Money {
+	return s.Subtotal
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *PickShippingFeeRequest) GetProvinceCode() string {
+	return s.ProvinceCode
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *PickShippingFeeRequest) GetWardCode() string {
+	return s.WardCode
+}
+
+// SetLines sets the value of Lines.
+func (s *PickShippingFeeRequest) SetLines(val []PickShippingFeeRequestLinesItem) {
+	s.Lines = val
+}
+
+// SetSubtotal sets the value of Subtotal.
+func (s *PickShippingFeeRequest) SetSubtotal(val Money) {
+	s.Subtotal = val
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *PickShippingFeeRequest) SetProvinceCode(val string) {
+	s.ProvinceCode = val
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *PickShippingFeeRequest) SetWardCode(val string) {
+	s.WardCode = val
+}
+
+type PickShippingFeeRequestLinesItem struct {
+	VariantId uuid.UUID `json:"variantId"`
+	Qty       int32     `json:"qty"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *PickShippingFeeRequestLinesItem) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetQty returns the value of Qty.
+func (s *PickShippingFeeRequestLinesItem) GetQty() int32 {
+	return s.Qty
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *PickShippingFeeRequestLinesItem) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetQty sets the value of Qty.
+func (s *PickShippingFeeRequestLinesItem) SetQty(val int32) {
+	s.Qty = val
+}
+
 // Ref: #/components/schemas/PickingLine
 type PickingLine struct {
 	Sku        string    `json:"sku"`
@@ -61314,6 +61863,60 @@ func (s *ShipmentStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/ShippingFeePick
+type ShippingFeePick struct {
+	// Dòng được chọn; null khi không dòng nào hợp đơn.
+	RuleId NilUUID `json:"ruleId"`
+	// Rỗng khi không dòng nào hợp đơn.
+	RuleName string `json:"ruleName"`
+	Fee      Money  `json:"fee"`
+	// False: shop chưa có dòng phí nào; true mà ruleId null: có dòng nhưng không dòng nào
+	// hợp đơn, fee 0.
+	HasRules bool `json:"hasRules"`
+}
+
+// GetRuleId returns the value of RuleId.
+func (s *ShippingFeePick) GetRuleId() NilUUID {
+	return s.RuleId
+}
+
+// GetRuleName returns the value of RuleName.
+func (s *ShippingFeePick) GetRuleName() string {
+	return s.RuleName
+}
+
+// GetFee returns the value of Fee.
+func (s *ShippingFeePick) GetFee() Money {
+	return s.Fee
+}
+
+// GetHasRules returns the value of HasRules.
+func (s *ShippingFeePick) GetHasRules() bool {
+	return s.HasRules
+}
+
+// SetRuleId sets the value of RuleId.
+func (s *ShippingFeePick) SetRuleId(val NilUUID) {
+	s.RuleId = val
+}
+
+// SetRuleName sets the value of RuleName.
+func (s *ShippingFeePick) SetRuleName(val string) {
+	s.RuleName = val
+}
+
+// SetFee sets the value of Fee.
+func (s *ShippingFeePick) SetFee(val Money) {
+	s.Fee = val
+}
+
+// SetHasRules sets the value of HasRules.
+func (s *ShippingFeePick) SetHasRules(val bool) {
+	s.HasRules = val
+}
+
+func (*ShippingFeePick) pickShippingFeeRes() {}
+
 // FeeTotal chỉ có khi status ok (không bao giờ 0 thay cho lỗi).
 // Ref: #/components/schemas/ShippingQuote
 type ShippingQuote struct {
@@ -66872,6 +67475,186 @@ func (s *UpdateCustomerTagRequest) SetName(val OptString) {
 // SetColor sets the value of Color.
 func (s *UpdateCustomerTagRequest) SetColor(val OptTagColor) {
 	s.Color = val
+}
+
+// Ref: #/components/schemas/UpdateFeeRuleRequest
+type UpdateFeeRuleRequest struct {
+	Name string `json:"name"`
+	// 1–30, 1 là ưu tiên cao nhất.
+	Priority int32 `json:"priority"`
+	Active   bool  `json:"active"`
+	// Ngày đầu áp dụng (giờ Việt Nam).
+	StartsOn time.Time `json:"startsOn"`
+	// Ngày cuối áp dụng, tính cả ngày đó; null là không hạn.
+	EndsOn NilDate `json:"endsOn"`
+	// Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả
+	// cận; null là không giới hạn.
+	ValueFrom NilInt64 `json:"valueFrom"`
+	ValueTo   NilInt64 `json:"valueTo"`
+	// Tổng số lượng món.
+	QtyFrom NilInt32 `json:"qtyFrom"`
+	QtyTo   NilInt32 `json:"qtyTo"`
+	// Tổng khối lượng (gam).
+	WeightFrom NilInt32 `json:"weightFrom"`
+	WeightTo   NilInt32 `json:"weightTo"`
+	// Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn
+	// khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi.
+	ProvinceCodes []string `json:"provinceCodes"`
+	// Mã từng xã, phường áp dụng; xem provinceCodes.
+	WardCodes []string `json:"wardCodes"`
+	// Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí.
+	Fee     int64 `json:"fee"`
+	Version int64 `json:"version"`
+}
+
+// GetName returns the value of Name.
+func (s *UpdateFeeRuleRequest) GetName() string {
+	return s.Name
+}
+
+// GetPriority returns the value of Priority.
+func (s *UpdateFeeRuleRequest) GetPriority() int32 {
+	return s.Priority
+}
+
+// GetActive returns the value of Active.
+func (s *UpdateFeeRuleRequest) GetActive() bool {
+	return s.Active
+}
+
+// GetStartsOn returns the value of StartsOn.
+func (s *UpdateFeeRuleRequest) GetStartsOn() time.Time {
+	return s.StartsOn
+}
+
+// GetEndsOn returns the value of EndsOn.
+func (s *UpdateFeeRuleRequest) GetEndsOn() NilDate {
+	return s.EndsOn
+}
+
+// GetValueFrom returns the value of ValueFrom.
+func (s *UpdateFeeRuleRequest) GetValueFrom() NilInt64 {
+	return s.ValueFrom
+}
+
+// GetValueTo returns the value of ValueTo.
+func (s *UpdateFeeRuleRequest) GetValueTo() NilInt64 {
+	return s.ValueTo
+}
+
+// GetQtyFrom returns the value of QtyFrom.
+func (s *UpdateFeeRuleRequest) GetQtyFrom() NilInt32 {
+	return s.QtyFrom
+}
+
+// GetQtyTo returns the value of QtyTo.
+func (s *UpdateFeeRuleRequest) GetQtyTo() NilInt32 {
+	return s.QtyTo
+}
+
+// GetWeightFrom returns the value of WeightFrom.
+func (s *UpdateFeeRuleRequest) GetWeightFrom() NilInt32 {
+	return s.WeightFrom
+}
+
+// GetWeightTo returns the value of WeightTo.
+func (s *UpdateFeeRuleRequest) GetWeightTo() NilInt32 {
+	return s.WeightTo
+}
+
+// GetProvinceCodes returns the value of ProvinceCodes.
+func (s *UpdateFeeRuleRequest) GetProvinceCodes() []string {
+	return s.ProvinceCodes
+}
+
+// GetWardCodes returns the value of WardCodes.
+func (s *UpdateFeeRuleRequest) GetWardCodes() []string {
+	return s.WardCodes
+}
+
+// GetFee returns the value of Fee.
+func (s *UpdateFeeRuleRequest) GetFee() int64 {
+	return s.Fee
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateFeeRuleRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetName sets the value of Name.
+func (s *UpdateFeeRuleRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *UpdateFeeRuleRequest) SetPriority(val int32) {
+	s.Priority = val
+}
+
+// SetActive sets the value of Active.
+func (s *UpdateFeeRuleRequest) SetActive(val bool) {
+	s.Active = val
+}
+
+// SetStartsOn sets the value of StartsOn.
+func (s *UpdateFeeRuleRequest) SetStartsOn(val time.Time) {
+	s.StartsOn = val
+}
+
+// SetEndsOn sets the value of EndsOn.
+func (s *UpdateFeeRuleRequest) SetEndsOn(val NilDate) {
+	s.EndsOn = val
+}
+
+// SetValueFrom sets the value of ValueFrom.
+func (s *UpdateFeeRuleRequest) SetValueFrom(val NilInt64) {
+	s.ValueFrom = val
+}
+
+// SetValueTo sets the value of ValueTo.
+func (s *UpdateFeeRuleRequest) SetValueTo(val NilInt64) {
+	s.ValueTo = val
+}
+
+// SetQtyFrom sets the value of QtyFrom.
+func (s *UpdateFeeRuleRequest) SetQtyFrom(val NilInt32) {
+	s.QtyFrom = val
+}
+
+// SetQtyTo sets the value of QtyTo.
+func (s *UpdateFeeRuleRequest) SetQtyTo(val NilInt32) {
+	s.QtyTo = val
+}
+
+// SetWeightFrom sets the value of WeightFrom.
+func (s *UpdateFeeRuleRequest) SetWeightFrom(val NilInt32) {
+	s.WeightFrom = val
+}
+
+// SetWeightTo sets the value of WeightTo.
+func (s *UpdateFeeRuleRequest) SetWeightTo(val NilInt32) {
+	s.WeightTo = val
+}
+
+// SetProvinceCodes sets the value of ProvinceCodes.
+func (s *UpdateFeeRuleRequest) SetProvinceCodes(val []string) {
+	s.ProvinceCodes = val
+}
+
+// SetWardCodes sets the value of WardCodes.
+func (s *UpdateFeeRuleRequest) SetWardCodes(val []string) {
+	s.WardCodes = val
+}
+
+// SetFee sets the value of Fee.
+func (s *UpdateFeeRuleRequest) SetFee(val int64) {
+	s.Fee = val
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateFeeRuleRequest) SetVersion(val int64) {
+	s.Version = val
 }
 
 // Ref: #/components/schemas/UpdateFeedbackRequest

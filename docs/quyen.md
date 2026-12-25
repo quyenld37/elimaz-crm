@@ -140,7 +140,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `promotion.manage` | toàn shop | M2 | owner, manager | Tạo, sửa, ngừng mã giảm giá và đợt mã |
 | `fulfillment.carrier_accounts.read` | none | M3 | owner, manager, warehouse | Xem kết nối hãng vận chuyển (tài khoản hãng, trạng thái kết nối; không bao giờ thấy khóa API) |
 | `fulfillment.carrier_accounts.manage` | toàn shop | M3 | owner, manager | Thêm, sửa, tắt tài khoản hãng, nhập khóa API, kiểm kết nối, địa chỉ lấy hàng của kho, đồng bộ địa giới |
-| `fulfillment.settings.manage` | toàn shop | M3 | owner, manager | Cài đặt vận chuyển của shop (ngưỡng đơn kẹt, chu kỳ tra, hạn gọi lại, mức khách hay hoàn…) |
+| `fulfillment.settings.manage` | toàn shop | M3 | owner, manager | Cài đặt vận chuyển của shop (ngưỡng đơn kẹt, chu kỳ tra, hạn gọi lại, mức khách hay hoàn…); xem, thêm, sửa, xóa dòng của bảng phí ship báo khách (CD-2; hỏi phí gợi ý lúc lên đơn dùng `order.create`) |
 | `fulfillment.auto_dispatch.manage` | toàn shop | M3 (Task 580) | owner, manager | Cài đặt tự gửi hãng (bật/tắt toàn shop, theo hãng, theo kênh; giữ đơn, khung giờ, ngưỡng luật, thẻ chặn/ưu tiên) và xem nhật ký đổi cài đặt |
 | `fulfillment.auto_dispatch.go_live` | toàn shop | M3 (Task 580) | owner | Chuyển tự gửi từ chạy thử bóng sang gửi thật (chỉ Chủ; Quản lý vẫn tắt, bật chạy bóng, sửa ngưỡng) |
 | `fulfillment.quote` | theo đích: warehouse | M3 | owner, manager, sale, warehouse | So phí các hãng cho đơn giao từ kho được giao |
