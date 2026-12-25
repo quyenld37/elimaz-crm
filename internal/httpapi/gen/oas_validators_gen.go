@@ -19092,6 +19092,31 @@ func (s *OrderCounts) Validate() error {
 	}
 	if err := func() error {
 		var failures []validate.FieldError
+		for i, elem := range s.StatusGroups {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "statusGroups",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		var failures []validate.FieldError
 		for i, elem := range s.PackSteps {
 			if err := func() error {
 				if err := elem.Validate(); err != nil {
@@ -19232,6 +19257,29 @@ func (s *OrderCountsPackStepsItem) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "step",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *OrderCountsStatusGroupsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Group.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "group",
 			Error: err,
 		})
 	}
@@ -20806,6 +20854,21 @@ func (s OrderStatus) Validate() error {
 	}
 }
 
+func (s OrderStatusGroup) Validate() error {
+	switch s {
+	case "new":
+		return nil
+	case "packing":
+		return nil
+	case "shipping":
+		return nil
+	case "cancelled_returned":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *OrderTimeline) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -20844,6 +20907,19 @@ func (s *OrderTimeline) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s OrderType) Validate() error {
+	switch s {
+	case "ship":
+		return nil
+	case "exchange":
+		return nil
+	case "customer_return":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *OrderWebShipping) Validate() error {

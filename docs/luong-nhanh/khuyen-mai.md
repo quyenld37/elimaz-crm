@@ -26,4 +26,12 @@ Chưa mở xem: màn Danh sách coupon (từng mã).
   - Lưu xong chọn: Tiếp tục thêm, Hiện danh sách chương trình, Hiện danh sách coupon.
   - **Không có** ô giới hạn số lần cho mỗi khách. **Không có** ô chọn trả lại lượt khi đơn hủy.
 - **Danh sách coupon** (từng mã): lọc Ngày thực hiện, Mã, Trạng thái (Mới, Đã sử dụng, Đã bị hủy, Đã tặng). Nút: Thêm mới, Xuất dữ liệu, Đổi các coupon sang trạng thái đã tặng. Cột: Chương trình, Mã, Giá trị, Giá trị tối đa, Số lần có thể dùng, Số lần đã sử dụng, Số lần đã tặng, Trạng thái.
-- **Chưa biết:** đơn dùng mã rồi bị hủy thì Nhanh có trả lại lượt không. Muốn biết phải tạo mã và hủy đơn thật trên Nhanh, nên không thử. Tab Tự nhập mã chưa mở được.
+- **Chưa biết:** đơn dùng mã rồi bị hủy thì Nhanh có trả lại lượt không. Muốn biết phải tạo mã và hủy đơn thật trên Nhanh, nên không thử. Tab Tự nhập mã: xem mục 25/12 bên dưới.
+
+## Coupon, xem lại 25/12/2026 (chỉ xem, không lưu)
+
+- **Tab trạng thái, đối bằng dòng thật:** chương trình đã hết hạn mà trạng thái vẫn bật nằm ở **Ngừng khuyến mại**. Tab Chưa kích hoạt đang 0 dòng, nên chưa thấy dòng thật; suy ra là chương trình đang tắt trạng thái.
+- **Tab Tự nhập mã:** khối Thông tin như tab ngẫu nhiên; khối Nhập mã có Số lần sử dụng* (mặc định 1), Kiểu giảm giá*, Giá trị coupon*, ô Nhập mã nhiều dòng, Mô tả. Lời dặn của Nhanh: nhập mỗi mã một dòng, mã từ 5 đến 20 ký tự, tối đa 10.000 mã.
+- **Giá trị giảm giá tối đa** chỉ hiện khi chọn Chiết khấu %.
+- **Độ dài mã** (tab ngẫu nhiên): 5 đến 10 ký tự.
+- **Menu dòng** của một chương trình đã hết hạn: Xuất dữ liệu Coupon, Sửa, Thêm SP. Không có mục Xóa hay Ngừng; muốn tắt thì vào Sửa đổi Trạng thái.
