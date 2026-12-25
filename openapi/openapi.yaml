@@ -4248,6 +4248,12 @@ paths:
           schema:
             type: string
             enum: [running, upcoming, nearly_used_up, ended, disabled]
+        - name: codeState
+          in: query
+          required: false
+          description: 'Trạng thái từng mã (KM-3)'
+          schema:
+            $ref: "#/components/schemas/CouponCodeState"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -4460,6 +4466,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CouponRedemptionPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/promotion/programs:
+    get:
+      operationId: listPromotionPrograms
+      summary: 'Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất trước (KM-3)'
+      x-permission: promotion.read
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/PromotionProgramState"
+        - name: q
+          in: query
+          required: false
+          description: Tên chương trình, không phân biệt dấu và hoa thường
+          schema:
+            type: string
+            maxLength: 120
+        - name: code
+          in: query
+          required: false
+          description: Đầu mã (mã lẻ hay một mã trong đợt) hoặc đúng ID chương trình
+          schema:
+            type: string
+            maxLength: 120
+        - name: day
+          in: query
+          required: false
+          description: Chương trình có hiệu lực trong ngày này, giờ Việt Nam
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listPromotionPrograms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionProgramPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/promotion/programs/counts:
+    get:
+      operationId: countPromotionPrograms
+      summary: 'Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3)'
+      x-permission: promotion.read
+      responses:
+        "200":
+          description: countPromotionPrograms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionProgramCounts"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/promotion/programs/{kind}/{programId}:
+    get:
+      operationId: getPromotionProgram
+      summary: 'Một chương trình kèm lượt còn lại, doanh số mang về (KM-3)'
+      x-permission: promotion.read
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/PromotionProgramKind"
+        - name: programId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: getPromotionProgram
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionProgramDetail"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/flash-sales:
@@ -10072,8 +10161,8 @@ paths:
       operationId: getSalesRevenue
       summary: 'Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)'
       description: |
-        Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách trả trừ ở ngày kho nhận. Đơn đã
-        giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất
+        Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã nhận, xếp theo ngày giao cuối; hàng
+        khách trả hay đổi trừ ở ngày kho nhận, nên đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất
         trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn, và Giá vốn hiện tại; ở đây là
         Giá vốn đã lưu lúc giao. Lợi nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit,
         missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
@@ -20555,6 +20644,8 @@ components:
           format: date-time
         status:
           $ref: "#/components/schemas/CouponStatus"
+        codeState:
+          $ref: "#/components/schemas/CouponCodeState"
         bound:
           type: boolean
           description: Mã gắn với một khách hoặc một SĐT (không trả SĐT đầy đủ)
@@ -20577,6 +20668,133 @@ components:
         version:
           type: integer
           format: int64
+    CouponCodeState:
+      type: string
+      description: 'Trạng thái từng mã, trùng thì lấy cái đứng trước: cancelled (đã tắt), used (hết lượt), given (đã trao cho khách), new (KM-3)'
+      enum: [cancelled, used, given, new]
+    PromotionProgramKind:
+      type: string
+      description: coupon là một mã lẻ, batch là một đợt nhiều mã
+      enum: [coupon, batch]
+    PromotionProgramState:
+      type: string
+      description: 'Tab chứa chương trình: running (bật, trong hạn, còn lượt), upcoming (bật, chưa tới ngày), disabled (đang tắt), ended (bật nhưng hết hạn hoặc mọi mã hết lượt)'
+      enum: [running, upcoming, disabled, ended]
+    PromotionProgram:
+      type: object
+      required: [kind, id, name, prefix, codeLength, purpose, quantity, usedCount, givenCount, discountKind, value, minSubtotal, validFrom, validTo, status, state, nearlyUsedUp, version, createdAt]
+      properties:
+        kind:
+          $ref: "#/components/schemas/PromotionProgramKind"
+        id:
+          type: string
+          format: uuid
+          description: ID của mã lẻ hoặc của đợt
+        name:
+          type: string
+        code:
+          type: string
+          description: Chỉ mã lẻ mới có
+        prefix:
+          type: string
+        codeLength:
+          type: integer
+          format: int32
+        purpose:
+          $ref: "#/components/schemas/CouponBatchPurpose"
+        quantity:
+          type: integer
+          format: int64
+          description: Số mã đang có
+        usedCount:
+          type: integer
+          format: int64
+          description: Tổng lượt đã dùng của mọi mã
+        givenCount:
+          type: integer
+          format: int64
+          description: Số mã đã trao cho khách
+        discountKind:
+          $ref: "#/components/schemas/DiscountKind"
+        value:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+          description: percent → phần vạn (1–10000); fixed → số đồng
+        maxDiscount:
+          $ref: "#/components/schemas/Money"
+        minSubtotal:
+          $ref: "#/components/schemas/Money"
+        maxUses:
+          type: integer
+          format: int32
+          description: Số lần dùng của mỗi mã; vắng là không giới hạn
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+          description: Mốc hết hạn, không tính chính nó
+        status:
+          $ref: "#/components/schemas/CouponStatus"
+        state:
+          $ref: "#/components/schemas/PromotionProgramState"
+        nearlyUsedUp:
+          type: boolean
+          description: Đang chạy và còn dưới 10% tổng lượt
+        version:
+          type: integer
+          format: int64
+          description: Gửi lại khi sửa, xóa
+        createdAt:
+          type: string
+          format: date-time
+    PromotionProgramDetail:
+      type: object
+      required: [program, revenue, lockedAfterUse]
+      properties:
+        program:
+          $ref: "#/components/schemas/PromotionProgram"
+        remainingUses:
+          type: integer
+          format: int64
+          description: Lượt còn lại của mọi mã; vắng là không giới hạn
+        revenue:
+          $ref: "#/components/schemas/Money"
+          description: Tiền hàng sau giảm của các đơn giao thành công đang dùng mã của chương trình
+        lockedAfterUse:
+          type: boolean
+          description: Đã từng có người dùng; chỉ còn đổi được tên, hạn cuối, số lần dùng, trạng thái
+    PromotionProgramPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PromotionProgram"
+        nextCursor:
+          type: string
+    PromotionProgramCounts:
+      type: object
+      required: [all, running, upcoming, disabled, ended]
+      properties:
+        all:
+          type: integer
+          format: int32
+        running:
+          type: integer
+          format: int32
+        upcoming:
+          type: integer
+          format: int32
+        disabled:
+          type: integer
+          format: int32
+        ended:
+          type: integer
+          format: int32
     CouponPage:
       type: object
       required: [items]

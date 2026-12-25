@@ -27,7 +27,7 @@ import (
 func (h *handler) ListCoupons(ctx context.Context, params gen.ListCouponsParams) (gen.ListCouponsRes, error) {
 	f := promotion.CouponFilter{
 		Q: params.Q.Value, Status: string(params.Status.Value), BatchID: params.BatchId.Value,
-		State: string(params.State.Or("")), Now: h.now(), Limit: int(params.Limit.Or(defaultDocLimit)),
+		State: string(params.State.Or("")), CodeState: string(params.CodeState.Or("")), Now: h.now(), Limit: int(params.Limit.Or(defaultDocLimit)),
 	}
 	after, err := couponCursor(params.Cursor)
 	if err != nil {
@@ -555,7 +555,7 @@ func couponOut(c promotion.Coupon) *gen.Coupon {
 		ID: c.ID, Code: c.Code, Name: c.Name, DiscountKind: gen.DiscountKind(c.DiscountKind), Value: c.Value,
 		MinSubtotal: gen.Money(c.MinSubtotal), Channels: c.Channels, UsedCount: c.UsedCount,
 		ReleaseOnCancel: c.ReleaseOnCancel, ValidFrom: c.ValidFrom, ValidTo: c.ValidTo,
-		Status: gen.CouponStatus(c.Status), Bound: c.Bound(), CreatedAt: c.CreatedAt, Version: c.Version,
+		Status: gen.CouponStatus(c.Status), CodeState: gen.NewOptCouponCodeState(gen.CouponCodeState(c.CodeState())), Bound: c.Bound(), CreatedAt: c.CreatedAt, Version: c.Version,
 	}
 	if c.BatchID != uuid.Nil {
 		out.BatchId = gen.NewOptUUID(c.BatchID)

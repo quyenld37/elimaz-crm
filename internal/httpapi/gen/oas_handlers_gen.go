@@ -6091,6 +6091,71 @@ func (s *Server) handleCountProductsRequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
+// handleCountPromotionProgramsRequest handles countPromotionPrograms operation.
+//
+// Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3).
+//
+// GET /api/v1/promotion/programs/counts
+func (s *Server) handleCountPromotionProgramsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response CountPromotionProgramsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountPromotionProgramsOperation,
+			OperationSummary: "Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3)",
+			OperationID:      "countPromotionPrograms",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = CountPromotionProgramsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountPromotionPrograms(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountPromotionPrograms(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountPromotionProgramsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCountRefundObligationsRequest handles countRefundObligations operation.
 //
 // Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở
@@ -18719,6 +18784,94 @@ func (s *Server) handleGetProductClassificationRequest(args [1]string, argsEscap
 	}
 }
 
+// handleGetPromotionProgramRequest handles getPromotionProgram operation.
+//
+// Một chương trình kèm lượt còn lại, doanh số mang về (KM-3).
+//
+// GET /api/v1/promotion/programs/{kind}/{programId}
+func (s *Server) handleGetPromotionProgramRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetPromotionProgramOperation,
+			ID:   "getPromotionProgram",
+		}
+	)
+	params, err := decodeGetPromotionProgramParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetPromotionProgramRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPromotionProgramOperation,
+			OperationSummary: "Một chương trình kèm lượt còn lại, doanh số mang về (KM-3)",
+			OperationID:      "getPromotionProgram",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "path",
+				}: params.Kind,
+				{
+					Name: "programId",
+					In:   "path",
+				}: params.ProgramId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetPromotionProgramParams
+			Response = GetPromotionProgramRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetPromotionProgramParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPromotionProgram(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPromotionProgram(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPromotionProgramResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetReturnRequest handles getReturn operation.
 //
 // Một phiếu trả kèm dòng (Task M2-22).
@@ -19629,13 +19782,15 @@ func (s *Server) handleGetSalesReportRunFileRequest(args [1]string, argsEscaped 
 
 // handleGetSalesRevenueRequest handles getSalesRevenue operation.
 //
-// Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách
-// trả trừ ở ngày kho nhận. Đơn đã giao rồi bị hãng đảo không tính, trừ phần
-// khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất trước.
-// Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn,
-// và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi nhuận chưa
-// cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit, missingCost.
-// Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+// Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã
+// nhận, xếp theo ngày giao cuối; hàng khách trả hay đổi trừ ở ngày kho nhận, nên
+// đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính,
+// trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới
+// nhất trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả
+// hủy và hoàn, và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi
+// nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost,
+// profit, missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các
+// Page đó.
 //
 // GET /api/v1/reports/sales/revenue
 func (s *Server) handleGetSalesRevenueRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -24458,6 +24613,10 @@ func (s *Server) handleListCouponsRequest(args [0]string, argsEscaped bool, w ht
 					In:   "query",
 				}: params.State,
 				{
+					Name: "codeState",
+					In:   "query",
+				}: params.CodeState,
+				{
 					Name: "cursor",
 					In:   "query",
 				}: params.Cursor,
@@ -28044,6 +28203,111 @@ func (s *Server) handleListProductsRequest(args [0]string, argsEscaped bool, w h
 	}
 
 	if err := encodeListProductsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListPromotionProgramsRequest handles listPromotionPrograms operation.
+//
+// Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất
+// trước (KM-3).
+//
+// GET /api/v1/promotion/programs
+func (s *Server) handleListPromotionProgramsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListPromotionProgramsOperation,
+			ID:   "listPromotionPrograms",
+		}
+	)
+	params, err := decodeListPromotionProgramsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListPromotionProgramsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListPromotionProgramsOperation,
+			OperationSummary: "Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất trước (KM-3)",
+			OperationID:      "listPromotionPrograms",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "state",
+					In:   "query",
+				}: params.State,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
+				{
+					Name: "day",
+					In:   "query",
+				}: params.Day,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListPromotionProgramsParams
+			Response = ListPromotionProgramsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListPromotionProgramsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListPromotionPrograms(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListPromotionPrograms(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListPromotionProgramsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
