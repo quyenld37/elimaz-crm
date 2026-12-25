@@ -71,7 +71,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const method = req.method ?? "GET";
         const idem = req.headers["idempotency-key"];
         send(
-          ctvGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+          ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             donGia(method, url, body) ??

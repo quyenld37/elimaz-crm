@@ -4,11 +4,14 @@
 import type {
   Affiliate,
   AffiliateBalances,
+  AffiliateDetail,
   AffiliateListItem,
   AffiliateSettings,
   AffiliateStatus,
   AffiliateTier,
   LedgerEntry,
+  MaskedPayoutProfile,
+  WebAffiliateLink,
 } from "../src/api/index.ts";
 
 const DAY = 86_400_000;
@@ -71,6 +74,8 @@ const TAXED = activeAt(2);
 const LONG = activeAt(3);
 
 const codes = new Map<string, number>();
+/** Mã đã từng cấp, kể cả mã đã nghỉ: không cấp lại. */
+const USED = new Set<string>();
 function codeOf(name: string): string {
   const last =
     name
@@ -86,9 +91,13 @@ function codeOf(name: string): string {
       .replace(/[^a-z]/giu, "")
       .toUpperCase()
       .slice(0, 6) || "CTV";
-  const n = (codes.get(prefix) ?? 0) + 1;
+  let n = codes.get(prefix) ?? 0;
+  const next = () => `${prefix}${String(++n).padStart(3, "0")}`;
+  let code = next();
+  while (USED.has(code)) code = next();
   codes.set(prefix, n);
-  return `${prefix}${String(n).padStart(3, "0")}`;
+  USED.add(code);
+  return code;
 }
 
 function history(i: number, joinedDays: number) {
@@ -122,7 +131,7 @@ function history(i: number, joinedDays: number) {
   const orders = Array.from({ length: count }, (_, k) => ({
     code: `DH${String(30_000_000 + i * 100 + k)}`,
     daysAgo: Math.min(joinedDays - 1, (count - 1 - k) * 8 + 3 + (i % 5) + (i === NEGATIVE ? 45 : 0)),
-    eligible: (150_000 + ((i * 37 + k * 53) % 20) * 35_000) * (i === TAXED ? 20 : 1),
+    eligible: (150_000 + ((i * 37 + k * 53) % 20) * 35_000) * (i === TAXED ? 40 : 1),
   }));
   let ready = 0;
   for (const o of orders) {
@@ -161,7 +170,7 @@ function build(i: number, status: AffiliateStatus, erased = false): FakeCtvRow {
   const tier: AffiliateTier = i % 9 === 4 ? "koc" : i % 17 === 8 ? "strategic" : "ctv";
   const at = (d: number) => new Date(Date.now() - d * DAY).toISOString();
   const createdAt = at(joinedDays);
-  const h = approved ? history(i, joinedDays) : { ledger: [], ordersRecent: 0, deliveredRecent: 0 };
+  const h = approved && !erased ? history(i, joinedDays) : { ledger: [], ordersRecent: 0, deliveredRecent: 0 };
   // Đơn chưa giao: chỉ người đang hoạt động, một số người.
   const waiting = status === "active" && i !== NEGATIVE && i % 4 === 1 ? 1 : 0;
   return {
@@ -169,13 +178,11 @@ function build(i: number, status: AffiliateStatus, erased = false): FakeCtvRow {
       id: idOf(erased ? 900 + i : i),
       ...(approved ? { code: codeOf(name), approvedAt: at(joinedDays - 1) } : {}),
       fullName: name,
-      ...(erased
-        ? { erasedAt: at(5) }
-        : {
-            phone: `+849${String(10_000_000 + ((i * 7_654_321) % 89_999_999))}`,
-            ...(i % 4 === 0 ? {} : { email: `ctv${String(i)}@vidu.test` }),
-            channels: `https://tiktok.com/@kenh-thu-${String(i)}`,
-          }),
+      // Xóa chỉ gắn cờ: SĐT, email vẫn lưu, câu trả lời (view) không đưa ra.
+      ...(erased ? { erasedAt: at(5) } : {}),
+      phone: `+849${String(10_000_000 + (((erased ? 900 + i : i) * 7_654_321) % 89_999_999))}`,
+      ...(i % 4 === 0 ? {} : { email: `ctv${String(i)}@vidu.test` }),
+      channels: `https://tiktok.com/@kenh-thu-${String(i)}`,
       tier,
       status,
       statusReason:
@@ -202,10 +209,19 @@ export const CTV_ROWS: FakeCtvRow[] = (
   SO === "0" || SO === "1" ? all.slice(0, Number(SO)) : [...all, build(20, "closed", true), build(41, "rejected", true)]
 ).sort((a, b) => b.affiliate.createdAt.localeCompare(a.affiliate.createdAt));
 
+/** Hồ sơ trả ra: đã xóa thì không có SĐT, email (affiliateOut). */
+function view(a: Affiliate): Affiliate {
+  if (a.erasedAt === undefined) return a;
+  const out = { ...a };
+  delete out.phone;
+  delete out.email;
+  return out;
+}
+
 const listItem = (r: FakeCtvRow): AffiliateListItem => {
   const b = balancesOf(r);
   return {
-    ...r.affiliate,
+    ...view(r.affiliate),
     hasProfile: r.hasProfile,
     profileVerified: r.profileVerified,
     pending: b.pending,
@@ -276,7 +292,7 @@ const normPhone = (raw: unknown): string | null => {
 function create(body: Record<string, unknown>): Answer {
   const phone = normPhone(body.phone);
   if (phone === null) return fail(422, "invalid_phone");
-  const owner = CTV_ROWS.find((r) => r.affiliate.phone === phone);
+  const owner = CTV_ROWS.find((r) => r.affiliate.phone === phone && r.affiliate.erasedAt === undefined);
   if (owner !== undefined) return fail(409, "affiliate_phone_taken", { affiliateId: owner.affiliate.id });
   const tier = body.tier === "koc" || body.tier === "strategic" ? body.tier : "ctv";
   const affiliate: Affiliate = {
@@ -306,17 +322,245 @@ function create(body: Record<string, unknown>): Answer {
   return { status: 201, body: affiliate };
 }
 
-/** Câu trả lời đã ghi của từng khóa chống trùng: gửi lại cùng khóa thì không làm lần nữa. */
+function profileOf(r: FakeCtvRow): MaskedPayoutProfile {
+  const has = r.hasProfile;
+  return {
+    exists: has,
+    verified: r.profileVerified,
+    holderMatches: has,
+    taxCommitment: false,
+    idLast4: has ? "4821" : "",
+    taxCodeLast4: "",
+    bankLast4: has ? "0937" : "",
+    bankBin: has ? "970436" : "",
+    bankName: has ? "Vietcombank" : "",
+    accountHolder: has ? r.affiliate.fullName.toUpperCase() : "",
+    version: has ? 1 : 0,
+  };
+}
+
+/** Link CTV tự tạo trên website: chỉ người đã có mã, một số người. */
+function linksOf(r: FakeCtvRow): WebAffiliateLink[] {
+  const n = Number.parseInt(r.affiliate.id.slice(-12), 16);
+  if (r.affiliate.code === undefined || r.affiliate.erasedAt !== undefined || n % 3 === 0) return [];
+  return [
+    ["/san-pham/dam-lua-co-v-tay-lo", "Đầm lụa cổ V", 128],
+    ["/bo-suu-tap/cong-so", "", 0],
+  ]
+    .slice(0, n % 3)
+    .map(([path, label, clicks], k) => ({
+      id: `${r.affiliate.id}-${String(k)}`,
+      landingPath: String(path),
+      label: String(label),
+      clicks30d: Number(clicks),
+      createdAt: r.affiliate.createdAt,
+    }));
+}
+
+const detail = (r: FakeCtvRow): AffiliateDetail => ({
+  affiliate: view(r.affiliate),
+  balances: balancesOf(r),
+  profile: profileOf(r),
+  links: linksOf(r),
+});
+
+function ledger(r: FakeCtvRow, q: URLSearchParams): Answer {
+  const rows = [...r.ledger].reverse();
+  const start = Number(q.get("cursor") ?? 0);
+  const end = start + Math.min(Math.max(Number(q.get("limit") ?? 50), 1), 100);
+  return {
+    status: 200,
+    body: {
+      items: rows.slice(start, end),
+      balances: balancesOf(r),
+      ...(end < rows.length ? { nextCursor: String(end) } : {}),
+    },
+  };
+}
+
+// Các thao tác: cùng thứ tự kiểm và mã lỗi của internal/modules/affiliate.
+
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const length = (s: string) => Array.from(s).length;
+
+const pilotFull = () => {
+  const s = ctvSettings();
+  return s.mode !== "on" && (s.activeCount ?? 0) >= s.pilotMaxActive;
+};
+
+/** Mã do nhân viên đặt, hay tự sinh; mã đã từng dùng không cấp lại. */
+function assignCode(a: Affiliate, raw: unknown): { code: string } | Answer {
+  const code = text(raw).toUpperCase();
+  if (code === "") return { code: codeOf(a.fullName) };
+  if (!/^[A-Z0-9]{4,12}$/u.test(code)) return fail(422, "invalid_input");
+  if (USED.has(code)) return fail(409, "code_taken");
+  USED.add(code);
+  return { code };
+}
+
+/** Lưu hồ sơ: tăng version. */
+function save(r: FakeCtvRow, next: Affiliate): Answer {
+  r.affiliate = { ...next, version: r.affiliate.version + 1 };
+  return { status: 200, body: view(r.affiliate) };
+}
+
+const stale = (r: FakeCtvRow, body: Record<string, unknown>) =>
+  body.version === r.affiliate.version ? undefined : fail(409, "version_conflict");
+
+function verify(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  const method = text(body.method);
+  const note = text(body.note);
+  if (!["in_person", "video_call", "vneid", "other"].includes(method)) return fail(422, "invalid_input");
+  if (length(note) > 200 || /\d{9,}/u.test(note.replace(/[ .-]/gu, ""))) return fail(422, "invalid_input");
+  const old = stale(r, body);
+  if (old !== undefined) return old;
+  const a = r.affiliate;
+  if (a.status === "closed" || a.status === "rejected") return fail(422, "invalid_transition");
+  const next: Affiliate = {
+    ...a,
+    identityVerified: true,
+    identityMethod: method,
+    identityVerifiedAt: new Date().toISOString(),
+  };
+  if (note === "") delete next.identityNote;
+  else next.identityNote = note;
+  return save(r, next);
+}
+
+function approve(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  if (pilotFull()) return fail(422, "pilot_full");
+  const old = stale(r, body);
+  if (old !== undefined) return old;
+  const a = r.affiliate;
+  if (a.status !== "pending") return fail(422, "invalid_transition");
+  if (!a.identityVerified) return fail(422, "identity_unverified");
+  const tier = text(body.tier) === "" ? a.tier : text(body.tier);
+  if (tier !== "ctv" && tier !== "koc" && tier !== "strategic") return fail(422, "tier_closed");
+  const got = assignCode(a, body.code);
+  if ("status" in got) return got;
+  return save(r, {
+    ...a,
+    tier,
+    code: got.code,
+    status: "active",
+    statusReason: "",
+    approvedAt: new Date().toISOString(),
+  });
+}
+
+const FROM: Readonly<Record<string, readonly AffiliateStatus[]>> = {
+  rejected: ["pending"],
+  suspended: ["active"],
+  active: ["suspended"],
+  closed: ["pending", "active", "suspended"],
+};
+
+function setStatus(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  const to = text(body.status);
+  const reason = text(body.reason);
+  if (length(reason) > 500 || (to !== "active" && length(reason) < 3)) return fail(422, "invalid_input");
+  if (to === "active" && pilotFull()) return fail(422, "pilot_full");
+  const old = stale(r, body);
+  if (old !== undefined) return old;
+  if (FROM[to]?.includes(r.affiliate.status) !== true) return fail(422, "invalid_transition");
+  return save(r, { ...r.affiliate, status: to as AffiliateStatus, statusReason: reason });
+}
+
+function changeCode(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  const old = stale(r, body);
+  if (old !== undefined) return old;
+  const a = r.affiliate;
+  if (a.status !== "active" && a.status !== "suspended") return fail(422, "invalid_transition");
+  const got = assignCode(a, body.code);
+  if ("status" in got) return got;
+  return save(r, { ...a, code: got.code });
+}
+
+function adjust(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  const amount = Number(body.amount);
+  const reason = text(body.reason);
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 50_000_000) return fail(422, "invalid_input");
+  if (length(reason) < 10 || length(reason) > 500) return fail(422, "invalid_input");
+  r.ledger.push({
+    id: `${r.affiliate.id}-${String(r.ledger.length)}`,
+    kind: "adjustment",
+    reason,
+    actorType: "staff",
+    actorName: "Thu Hà",
+    createdAt: new Date().toISOString(),
+    orderCode: "",
+    pending: 0,
+    approved: amount,
+    paid: 0,
+    taxWithheld: 0,
+  });
+  return { status: 201, body: balancesOf(r) };
+}
+
+/** Xóa là gắn cờ (chủ shop 24/12; máy chủ đổi theo ở việc 9): dữ liệu còn nguyên. */
+function erase(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  const old = stale(r, body);
+  if (old !== undefined) return old;
+  const a = r.affiliate;
+  if (a.status !== "closed" && a.status !== "rejected") return fail(422, "invalid_transition");
+  if (a.erasedAt !== undefined) return { status: 200, body: view(a) };
+  const b = balancesOf(r);
+  if (b.pending !== 0 || b.approved !== 0 || b.estimated !== 0) return fail(422, "balance_open");
+  return save(r, { ...a, erasedAt: new Date().toISOString() });
+}
+
+const ACTIONS: Readonly<Record<string, (r: FakeCtvRow, body: Record<string, unknown>) => Answer>> = {
+  "verify-identity": verify,
+  approve,
+  status: setStatus,
+  code: changeCode,
+  adjustments: adjust,
+  "erase-personal-data": erase,
+};
+
+/** Câu trả lời đã ghi của từng khóa chống trùng: gửi lại cùng khóa thì không làm lần nữa. Lời từ chối không lưu. */
 const SEEN = new Map<string, Answer>();
 
-export function ctvGia(method: string, url: URL, body: Record<string, unknown>, idem?: string): Answer | undefined {
+function once(idem: string | undefined, work: () => Answer): Answer {
+  const key = idem ?? "";
+  const seen = SEEN.get(key);
+  if (seen !== undefined) return seen;
+  const answer = work();
+  if (key !== "" && answer.status < 300) SEEN.set(key, answer);
+  return answer;
+}
+
+export function ctvGia(
+  method: string,
+  url: URL,
+  body: Record<string, unknown>,
+  idem?: string,
+  referer?: string,
+): Answer | undefined {
+  // ?thu=bo-affiliate.manage trên màn (xem fakeTongQuan): máy chủ thật không đưa SĐT, email cho người này.
+  const manage =
+    referer === undefined || !(new URL(referer).searchParams.get("thu") ?? "").includes("bo-affiliate.manage");
   const path = url.pathname.replace(/^\/api\/v1/u, "");
   if (method === "GET" && path === "/affiliate-settings") return { status: 200, body: ctvSettings() };
-  if (path !== "/affiliates") return undefined;
-  if (method === "GET") return list(url.searchParams);
-  if (method !== "POST") return undefined;
-  const key = idem ?? "";
-  const answer = SEEN.get(key) ?? create(body);
-  if (key !== "") SEEN.set(key, answer);
-  return answer;
+  if (path === "/affiliates") {
+    if (method === "GET") return list(url.searchParams);
+    return method === "POST" ? once(idem, () => create(body)) : undefined;
+  }
+  const m = /^\/affiliates\/([^/]+)(?:\/([a-z-]+))?$/u.exec(path);
+  if (m === null) return undefined;
+  const [, id, sub] = m;
+  const row = CTV_ROWS.find((r) => r.affiliate.id === id);
+  if (row === undefined) return fail(404, "not_found");
+  if (method === "GET" && sub === undefined) {
+    const out = detail(row);
+    if (!manage) {
+      out.affiliate = { ...out.affiliate };
+      delete out.affiliate.phone;
+      delete out.affiliate.email;
+    }
+    return { status: 200, body: out };
+  }
+  if (method === "GET" && sub === "ledger") return ledger(row, url.searchParams);
+  const act = sub === undefined ? undefined : ACTIONS[sub];
+  return method === "POST" && act !== undefined ? once(idem, () => act(row, body)) : undefined;
 }

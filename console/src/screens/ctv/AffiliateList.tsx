@@ -1,5 +1,5 @@
 // Danh sách CTV /ctv (plan docs/plan/ctv.md việc 1). Tab, nhóm, ô Đã xóa và hồ sơ đang mở (?ctv=<mã nội bộ>) nằm trên
-// đường link; chữ tìm thì không. Popup hồ sơ (việc 2) đọc ?ctv=.
+// đường link; chữ tìm thì không. Popup hồ sơ (AffiliateDialog) đọc ?ctv=.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "react-router";
@@ -40,6 +40,7 @@ import {
   type ColumnSpec,
   type Columns,
 } from "../../shared/khung";
+import { AffiliateDialog } from "./AffiliateDialog";
 import { AffiliateForm } from "./AffiliateForm";
 import { OPEN_TIERS, STATUS_HUE, STATUS_TEXT, TABS, TIER_TEXT, readUrl } from "./ctvRules";
 import { listCtv } from "./pendingApi";
@@ -81,8 +82,9 @@ export function AffiliateList() {
     setSp((prev) => patchParams(prev, patch), { replace: true });
   };
   const open = (id: string) => {
-    change({ ctv: id });
+    change({ ctv: id, the: "" });
   };
+  const opened = sp.get("ctv");
 
   const filter = {
     ...(tab === "all" ? {} : { status: tab }),
@@ -247,6 +249,15 @@ export function AffiliateList() {
           />
         )}
       </Card>
+      {opened !== null && (
+        <AffiliateDialog
+          key={opened}
+          id={opened}
+          onClose={() => {
+            change({ ctv: "", the: "" });
+          }}
+        />
+      )}
       {adding && canAdd && (
         <AffiliateForm
           onClose={() => {

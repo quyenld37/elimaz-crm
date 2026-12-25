@@ -1,6 +1,13 @@
 // Chữ, màu, tham số đường link và kiểm ô nhập của các màn CTV (plan docs/plan/ctv.md).
-import type { AffiliateInput, AffiliateStatus, AffiliateTier } from "../../api";
-import { cleanPhone, type Hue } from "../../shared/khung";
+import type {
+  AffiliateDetail,
+  AffiliateInput,
+  AffiliateStatus,
+  AffiliateTier,
+  LedgerEntry,
+  VerifyIdentityRequest,
+} from "../../api";
+import { cleanPhone, parseMoney, type Hue } from "../../shared/khung";
 
 export const STATUS_TEXT: Readonly<Record<AffiliateStatus, string>> = {
   pending: "Chờ duyệt",
@@ -83,3 +90,124 @@ export function buildCreate(d: AffiliateDraft): AffiliateInput {
     ...(channels === "" ? {} : { channels }),
   };
 }
+
+// Hồ sơ CTV (plan việc 2).
+
+/** Việc làm được trên một hồ sơ; `locked`: hiện nhưng chưa bấm được, kèm lý do. */
+export type ActionId = "verify" | "approve" | "resume" | "suspend" | "reject" | "close" | "code" | "adjust" | "erase";
+export interface Action {
+  id: ActionId;
+  locked?: string;
+}
+
+/**
+ * Đúng trạng thái máy chủ cho phép (module affiliate) và đúng quyền; thiếu quyền thì không có trong danh sách.
+ * `full`: số CTV tối đa khi giai đoạn thử đã đủ người, chưa đủ là null.
+ */
+export function actionsOf(
+  { affiliate: a, balances: b }: Pick<AffiliateDetail, "affiliate" | "balances">,
+  can: (perm: string) => boolean,
+  full: number | null = null,
+): Action[] {
+  if (a.erasedAt !== undefined) return [];
+  const out: Action[] = [];
+  const is = (...list: AffiliateStatus[]) => list.includes(a.status);
+  const add = (show: boolean, id: ActionId, locked?: string) => {
+    if (show) out.push(locked === undefined ? { id } : { id, locked });
+  };
+  const noRoom = full === null ? undefined : `Đã đủ ${String(full)} CTV đang hoạt động của giai đoạn thử`;
+  if (can("affiliate.manage")) {
+    add(!a.identityVerified && is("pending", "active", "suspended"), "verify");
+    add(is("pending"), "approve", a.identityVerified ? noRoom : "Cần xác thực danh tính trước");
+    add(is("suspended"), "resume", noRoom);
+    add(is("active"), "suspend");
+    add(is("pending"), "reject");
+    add(is("active", "suspended"), "close");
+    add(is("active", "suspended"), "code");
+  }
+  add(can("affiliate.adjust"), "adjust");
+  add(
+    can("affiliate.settings.manage") && is("closed", "rejected"),
+    "erase",
+    b.estimated !== 0 || b.pending !== 0 || b.approved !== 0 ? "Còn số dư, chưa xóa được" : undefined,
+  );
+  return out;
+}
+
+/** Việc kế tiếp của hồ sơ: nút đặc. */
+export const primaryOf = (actions: readonly Action[]) =>
+  (["verify", "approve", "resume"] as const).map((id) => actions.find((a) => a.id === id)).find((a) => a !== undefined);
+
+export const ACTION_TEXT: Readonly<Record<ActionId, string>> = {
+  verify: "Xác thực danh tính",
+  approve: "Duyệt",
+  resume: "Kích hoạt lại",
+  suspend: "Tạm dừng",
+  reject: "Từ chối",
+  close: "Đóng CTV",
+  code: "Đổi mã",
+  adjust: "Điều chỉnh số dư",
+  erase: "Xóa",
+};
+
+export const METHOD_TEXT: Readonly<Record<VerifyIdentityRequest["method"], string>> = {
+  in_person: "Gặp trực tiếp",
+  video_call: "Gọi video",
+  vneid: "Qua VNeID",
+  other: "Cách khác",
+};
+export const METHODS = ["in_person", "video_call", "vneid", "other"] as const;
+
+/** Ghi chú xác thực không được chứa số giấy tờ (cùng luật máy chủ: từ 9 số liền, bỏ cách, chấm, gạch). */
+export const hasIdNumber = (note: string) => /\d{9,}/u.test(note.replace(/[ .-]/gu, ""));
+
+export interface AdjustDraft {
+  sign: "add" | "sub";
+  amount: string;
+  reason: string;
+}
+
+/** Mỗi lần điều chỉnh tối đa 50 triệu (maxAdjustment của module affiliate). */
+export const MAX_ADJUST = 50_000_000;
+
+export function validateAdjust(d: AdjustDraft): { amount?: string; reason?: string } {
+  const errors: { amount?: string; reason?: string } = {};
+  const amount = parseMoney(d.amount);
+  if (amount === null || amount === 0) errors.amount = "Nhập số tiền lớn hơn 0";
+  else if (amount > MAX_ADJUST) errors.amount = "Mỗi lần tối đa 50.000.000đ";
+  const reason = Array.from(d.reason.trim()).length;
+  if (reason < 10 || reason > 500) errors.reason = "Ghi lý do từ 10 đến 500 chữ";
+  return errors;
+}
+
+/** Số dư được duyệt sau khi điều chỉnh: dòng xem trước duy nhất màn tự tính. */
+export const adjustPreview = (balance: number, sign: AdjustDraft["sign"], amount: number) =>
+  sign === "add" ? balance + amount : balance - amount;
+
+export const LEDGER_TEXT: Readonly<Record<LedgerEntry["kind"], string>> = {
+  accrual: "Ghi nhận",
+  approve: "Duyệt",
+  reversal: "Hoàn hàng",
+  clawback: "Thu hồi",
+  adjustment: "Điều chỉnh",
+  payout: "Chi trả",
+};
+
+/** Số tiền của một dòng sổ: phần đổi ở "Được duyệt", không đụng tới thì phần đổi ở "Chờ duyệt". Không cộng trừ lại. */
+export const ledgerAmount = (e: LedgerEntry) =>
+  e.approved !== 0 ? { value: e.approved, bucket: "Được duyệt" } : { value: e.pending, bucket: "Chờ duyệt" };
+
+/** Địa chỉ website; link giới thiệu là trang web kèm ?ref=<mã> (spec 03-affiliate mục 3). */
+const WEB = "https://elimaz.com";
+export function refLink(code: string, path = "/"): string {
+  const url = new URL(path, WEB);
+  url.searchParams.set("ref", code);
+  return url.toString();
+}
+
+/** Chữ phải gõ lại để xóa: mã CTV, người chưa có mã thì họ tên. */
+export const erasePhrase = (a: { code?: string; fullName: string }) => a.code ?? a.fullName;
+export const samePhrase = (typed: string, phrase: string) => {
+  const norm = (s: string) => s.normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleUpperCase("vi");
+  return norm(typed) === norm(phrase);
+};
