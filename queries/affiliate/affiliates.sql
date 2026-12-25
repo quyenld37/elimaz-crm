@@ -18,7 +18,8 @@ RETURNING *;
 SELECT * FROM affiliate.affiliates WHERE id = @id;
 
 -- name: GetAffiliateByWebAccount :one
-SELECT * FROM affiliate.affiliates WHERE web_account_id = @web_account_id::text;
+-- Bỏ hồ sơ đã xóa: tài khoản đăng ký lại có hồ sơ mới.
+SELECT * FROM affiliate.affiliates WHERE web_account_id = @web_account_id::text AND erased_at IS NULL;
 
 -- name: LockAffiliate :one
 SELECT * FROM affiliate.affiliates WHERE id = @id FOR UPDATE;
@@ -186,13 +187,6 @@ UPDATE affiliate.affiliate_payout_profiles
 SET verified_at = @now::timestamptz, verified_by = @by::uuid, updated_at = @now::timestamptz, version = version + 1
 WHERE affiliate_id = @affiliate_id AND version = @version
 RETURNING *;
-
--- name: EraseProfile :exec
--- Giữ mã số thuế đã mã hóa và 4 số cuối (nghĩa vụ lưu chứng từ, QĐ30).
-UPDATE affiliate.affiliate_payout_profiles
-SET id_number_enc = NULL, bank_account_enc = NULL, account_holder = 'ERASED', holder_matches = false,
-    verified_at = NULL, verified_by = NULL, updated_at = @now, version = version + 1
-WHERE affiliate_id = @affiliate_id;
 
 -- name: HasOpenPayout :one
 SELECT EXISTS (

@@ -35336,6 +35336,18 @@ func (s *CouponBatch) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Status.Set {
+			e.FieldStart("status")
+			s.Status.Encode(e)
+		}
+	}
+	{
+		if s.Version.Set {
+			e.FieldStart("version")
+			s.Version.Encode(e)
+		}
+	}
+	{
 		if s.GivenCount.Set {
 			e.FieldStart("givenCount")
 			s.GivenCount.Encode(e)
@@ -35355,17 +35367,19 @@ func (s *CouponBatch) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCouponBatch = [10]string{
-	0: "id",
-	1: "name",
-	2: "prefix",
-	3: "quantity",
-	4: "template",
-	5: "createdAt",
-	6: "purpose",
-	7: "givenCount",
-	8: "usedCount",
-	9: "expiredCount",
+var jsonFieldsNameOfCouponBatch = [12]string{
+	0:  "id",
+	1:  "name",
+	2:  "prefix",
+	3:  "quantity",
+	4:  "template",
+	5:  "createdAt",
+	6:  "purpose",
+	7:  "status",
+	8:  "version",
+	9:  "givenCount",
+	10: "usedCount",
+	11: "expiredCount",
 }
 
 // Decode decodes CouponBatch from json.
@@ -35456,6 +35470,26 @@ func (s *CouponBatch) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"purpose\"")
+			}
+		case "status":
+			if err := func() error {
+				s.Status.Reset()
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "version":
+			if err := func() error {
+				s.Version.Reset()
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
 			}
 		case "givenCount":
 			if err := func() error {
@@ -38445,6 +38479,12 @@ func (s *CreateCouponBatchRequest) encodeFields(e *jx.Encoder) {
 		s.Template.Encode(e)
 	}
 	{
+		if s.Status.Set {
+			e.FieldStart("status")
+			s.Status.Encode(e)
+		}
+	}
+	{
 		if s.BoundPhones != nil {
 			e.FieldStart("boundPhones")
 			e.ArrStart()
@@ -38466,13 +38506,14 @@ func (s *CreateCouponBatchRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateCouponBatchRequest = [6]string{
+var jsonFieldsNameOfCreateCouponBatchRequest = [7]string{
 	0: "name",
 	1: "prefix",
 	2: "quantity",
 	3: "template",
-	4: "boundPhones",
-	5: "codes",
+	4: "status",
+	5: "boundPhones",
+	6: "codes",
 }
 
 // Decode decodes CreateCouponBatchRequest from json.
@@ -38525,6 +38566,16 @@ func (s *CreateCouponBatchRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"template\"")
+			}
+		case "status":
+			if err := func() error {
+				s.Status.Reset()
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "boundPhones":
 			if err := func() error {
@@ -38694,6 +38745,12 @@ func (s *CreateCouponRequest) encodeFields(e *jx.Encoder) {
 		json.EncodeDateTime(e, s.ValidTo)
 	}
 	{
+		if s.Status.Set {
+			e.FieldStart("status")
+			s.Status.Encode(e)
+		}
+	}
+	{
 		if s.BoundCustomerId.Set {
 			e.FieldStart("boundCustomerId")
 			s.BoundCustomerId.Encode(e)
@@ -38707,7 +38764,7 @@ func (s *CreateCouponRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateCouponRequest = [14]string{
+var jsonFieldsNameOfCreateCouponRequest = [15]string{
 	0:  "code",
 	1:  "name",
 	2:  "discountKind",
@@ -38720,8 +38777,9 @@ var jsonFieldsNameOfCreateCouponRequest = [14]string{
 	9:  "releaseOnCancel",
 	10: "validFrom",
 	11: "validTo",
-	12: "boundCustomerId",
-	13: "boundPhone",
+	12: "status",
+	13: "boundCustomerId",
+	14: "boundPhone",
 }
 
 // Decode decodes CreateCouponRequest from json.
@@ -38867,6 +38925,16 @@ func (s *CreateCouponRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"validTo\"")
+			}
+		case "status":
+			if err := func() error {
+				s.Status.Reset()
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "boundCustomerId":
 			if err := func() error {
@@ -61759,7 +61827,7 @@ func (s *InventoryStockTotals) Encode(e *jx.Encoder) {
 func (s *InventoryStockTotals) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("quantity")
-		s.Quantity.Encode(e)
+		e.Int64(s.Quantity)
 	}
 	{
 		e.FieldStart("held")
@@ -61825,7 +61893,9 @@ func (s *InventoryStockTotals) Decode(d *jx.Decoder) error {
 		case "quantity":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Quantity.Decode(d); err != nil {
+				v, err := d.Int64()
+				s.Quantity = int64(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -77829,6 +77899,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SuggestedAddress.Set {
+			e.FieldStart("suggestedAddress")
+			s.SuggestedAddress.Encode(e)
+		}
+	}
+	{
 		if s.WarehouseId.Set {
 			e.FieldStart("warehouseId")
 			s.WarehouseId.Encode(e)
@@ -78008,7 +78084,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [46]string{
+var jsonFieldsNameOfOrder = [47]string{
 	0:  "id",
 	1:  "code",
 	2:  "status",
@@ -78026,35 +78102,36 @@ var jsonFieldsNameOfOrder = [46]string{
 	14: "customer",
 	15: "shipAddress",
 	16: "addressComplete",
-	17: "warehouseId",
-	18: "channel",
-	19: "trafficSourceId",
-	20: "externalRef",
-	21: "webShipping",
-	22: "carrierNote",
-	23: "careBy",
-	24: "createdBy",
-	25: "orderType",
-	26: "packingStatus",
-	27: "paymentStatus",
-	28: "lineDiscountTotal",
-	29: "orderDiscount",
-	30: "couponDiscount",
-	31: "discountTotal",
-	32: "prepaidTotal",
-	33: "couponCode",
-	34: "currentShipmentId",
-	35: "draftExpiresAt",
-	36: "confirmedAt",
-	37: "cancelledAt",
-	38: "cancelReason",
-	39: "cancelNote",
-	40: "cancelledViaCarrier",
-	41: "cancelKind",
-	42: "duplicateSuspect",
-	43: "editScope",
-	44: "replacedReturnId",
-	45: "returns",
+	17: "suggestedAddress",
+	18: "warehouseId",
+	19: "channel",
+	20: "trafficSourceId",
+	21: "externalRef",
+	22: "webShipping",
+	23: "carrierNote",
+	24: "careBy",
+	25: "createdBy",
+	26: "orderType",
+	27: "packingStatus",
+	28: "paymentStatus",
+	29: "lineDiscountTotal",
+	30: "orderDiscount",
+	31: "couponDiscount",
+	32: "discountTotal",
+	33: "prepaidTotal",
+	34: "couponCode",
+	35: "currentShipmentId",
+	36: "draftExpiresAt",
+	37: "confirmedAt",
+	38: "cancelledAt",
+	39: "cancelReason",
+	40: "cancelNote",
+	41: "cancelledViaCarrier",
+	42: "cancelKind",
+	43: "duplicateSuspect",
+	44: "editScope",
+	45: "replacedReturnId",
+	46: "returns",
 }
 
 // Decode decodes Order from json.
@@ -78258,6 +78335,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"addressComplete\"")
+			}
+		case "suggestedAddress":
+			if err := func() error {
+				s.SuggestedAddress.Reset()
+				if err := s.SuggestedAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"suggestedAddress\"")
 			}
 		case "warehouseId":
 			if err := func() error {
@@ -130342,6 +130429,256 @@ func (s *UpdateConversationTagRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UpdateConversationTagRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *UpdateCouponBatchRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UpdateCouponBatchRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+	{
+		if s.Name.Set {
+			e.FieldStart("name")
+			s.Name.Encode(e)
+		}
+	}
+	{
+		if s.DiscountKind.Set {
+			e.FieldStart("discountKind")
+			s.DiscountKind.Encode(e)
+		}
+	}
+	{
+		if s.Value.Set {
+			e.FieldStart("value")
+			s.Value.Encode(e)
+		}
+	}
+	{
+		if s.MaxDiscount.Set {
+			e.FieldStart("maxDiscount")
+			s.MaxDiscount.Encode(e)
+		}
+	}
+	{
+		if s.MinSubtotal.Set {
+			e.FieldStart("minSubtotal")
+			s.MinSubtotal.Encode(e)
+		}
+	}
+	{
+		if s.MaxUses.Set {
+			e.FieldStart("maxUses")
+			s.MaxUses.Encode(e)
+		}
+	}
+	{
+		if s.ValidFrom.Set {
+			e.FieldStart("validFrom")
+			s.ValidFrom.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.ValidTo.Set {
+			e.FieldStart("validTo")
+			s.ValidTo.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.Status.Set {
+			e.FieldStart("status")
+			s.Status.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfUpdateCouponBatchRequest = [10]string{
+	0: "version",
+	1: "name",
+	2: "discountKind",
+	3: "value",
+	4: "maxDiscount",
+	5: "minSubtotal",
+	6: "maxUses",
+	7: "validFrom",
+	8: "validTo",
+	9: "status",
+}
+
+// Decode decodes UpdateCouponBatchRequest from json.
+func (s *UpdateCouponBatchRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateCouponBatchRequest to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "version":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "name":
+			if err := func() error {
+				s.Name.Reset()
+				if err := s.Name.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "discountKind":
+			if err := func() error {
+				s.DiscountKind.Reset()
+				if err := s.DiscountKind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"discountKind\"")
+			}
+		case "value":
+			if err := func() error {
+				s.Value.Reset()
+				if err := s.Value.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
+			}
+		case "maxDiscount":
+			if err := func() error {
+				s.MaxDiscount.Reset()
+				if err := s.MaxDiscount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"maxDiscount\"")
+			}
+		case "minSubtotal":
+			if err := func() error {
+				s.MinSubtotal.Reset()
+				if err := s.MinSubtotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"minSubtotal\"")
+			}
+		case "maxUses":
+			if err := func() error {
+				s.MaxUses.Reset()
+				if err := s.MaxUses.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"maxUses\"")
+			}
+		case "validFrom":
+			if err := func() error {
+				s.ValidFrom.Reset()
+				if err := s.ValidFrom.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"validFrom\"")
+			}
+		case "validTo":
+			if err := func() error {
+				s.ValidTo.Reset()
+				if err := s.ValidTo.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"validTo\"")
+			}
+		case "status":
+			if err := func() error {
+				s.Status.Reset()
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UpdateCouponBatchRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00000001,
+		0b00000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUpdateCouponBatchRequest) {
+					name = jsonFieldsNameOfUpdateCouponBatchRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UpdateCouponBatchRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateCouponBatchRequest) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

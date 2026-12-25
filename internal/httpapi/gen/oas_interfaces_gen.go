@@ -441,6 +441,10 @@ type DeleteConversationTagRes interface {
 	deleteConversationTagRes()
 }
 
+type DeleteCouponBatchRes interface {
+	deleteCouponBatchRes()
+}
+
 type DeleteCouponRes interface {
 	deleteCouponRes()
 }
@@ -1759,6 +1763,10 @@ type UpdateCategoryRes interface {
 
 type UpdateConversationTagRes interface {
 	updateConversationTagRes()
+}
+
+type UpdateCouponBatchRes interface {
+	updateCouponBatchRes()
 }
 
 type UpdateCouponRes interface {

@@ -4,11 +4,11 @@
 -- name: InsertCoupon :one
 INSERT INTO promotion.coupons (tenant_id, code, name, discount_kind, value, max_discount, min_subtotal, channels,
                                bound_customer_id, bound_phone, max_uses, per_customer_limit, release_on_cancel,
-                               valid_from, valid_to, created_by)
+                               valid_from, valid_to, created_by, status)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, sqlc.arg(code)::text::citext, @name, @discount_kind,
         @value, sqlc.narg(max_discount), @min_subtotal, sqlc.arg(channels)::text[], sqlc.narg(bound_customer_id),
         sqlc.narg(bound_phone), sqlc.narg(max_uses), sqlc.narg(per_customer_limit), @release_on_cancel, @valid_from,
-        @valid_to, @created_by)
+        @valid_to, @created_by, @status)
 ON CONFLICT (tenant_id, code) DO NOTHING
 RETURNING id, code::text AS code, batch_id, name, discount_kind, value, max_discount, min_subtotal, channels, seller_id,
           bound_customer_id, bound_phone, max_uses, used_count, per_customer_limit, release_on_cancel, valid_from,
@@ -16,25 +16,27 @@ RETURNING id, code::text AS code, batch_id, name, discount_kind, value, max_disc
 
 -- name: InsertCouponsBulk :many
 -- Một lô mã của đợt (tối đa 1.000 dòng mỗi câu); phones[i] rỗng = mã không gắn SĐT. Trả các mã đã chèn (mã trùng bị
--- bỏ qua, bên gọi sinh lại).
+-- bỏ qua, bên gọi sinh lại). Đợt tạo ở trạng thái tắt: mã tắt theo đợt (disabled_by_batch), bật đợt là bật mã.
 INSERT INTO promotion.coupons (tenant_id, code, batch_id, name, discount_kind, value, max_discount, min_subtotal,
-                               channels, bound_phone, max_uses, per_customer_limit, valid_from, valid_to, created_by)
+                               channels, bound_phone, max_uses, per_customer_limit, valid_from, valid_to, created_by,
+                               status, disabled_by_batch)
 SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid, (sqlc.arg(codes)::text[])[i]::citext, @batch_id::uuid, @name::text,
        @discount_kind::text, @value::bigint, sqlc.narg(max_discount)::bigint, @min_subtotal::bigint,
        sqlc.arg(channels)::text[], NULLIF((sqlc.arg(phones)::text[])[i], ''), @max_uses::int, sqlc.narg(per_customer_limit)::int,
-       @valid_from::timestamptz, @valid_to::timestamptz, @created_by::uuid
+       @valid_from::timestamptz, @valid_to::timestamptz, @created_by::uuid, @status::text, @status::text = 'disabled'
 FROM generate_series(1, cardinality(sqlc.arg(codes)::text[])) AS i
 ON CONFLICT (tenant_id, code) DO NOTHING
 RETURNING code::text AS code;
 
 -- name: InsertBatch :one
-INSERT INTO promotion.coupon_batches (tenant_id, name, code_prefix, quantity, template, created_by)
+INSERT INTO promotion.coupon_batches (tenant_id, name, code_prefix, quantity, template, created_by, status, valid_from,
+                                      valid_to)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @name, @code_prefix, @quantity, @template,
-        @created_by)
-RETURNING id, name, code_prefix, quantity, template, created_by, created_at, purpose;
+        @created_by, @status, @valid_from::timestamptz, @valid_to::timestamptz)
+RETURNING id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version;
 
 -- name: GetBatch :one
-SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
 FROM promotion.coupon_batches
 WHERE id = @id;
 
@@ -50,12 +52,14 @@ WHERE id = @id;
 SELECT EXISTS (SELECT 1 FROM promotion.coupon_redemptions WHERE coupon_id = @coupon_id) AS used;
 
 -- name: UpdateCoupon :one
--- Sửa điều khoản khi version khớp (bên gọi đã khóa dòng mã và so version); 0 dòng → version đã đổi.
+-- Sửa điều khoản khi version khớp (bên gọi đã khóa dòng mã và so version); 0 dòng → version đã đổi. Đổi trạng thái
+-- riêng một mã thì mã đó thôi theo lần tắt của đợt (disabled_by_batch).
 UPDATE promotion.coupons
 SET name = @name, discount_kind = @discount_kind, value = @value, max_discount = sqlc.narg(max_discount),
     min_subtotal = @min_subtotal, channels = sqlc.arg(channels)::text[], max_uses = sqlc.narg(max_uses),
     per_customer_limit = sqlc.narg(per_customer_limit), release_on_cancel = @release_on_cancel,
-    valid_from = @valid_from, valid_to = @valid_to, status = @status, updated_at = now(), version = version + 1
+    valid_from = @valid_from, valid_to = @valid_to, status = @status, disabled_by_batch = disabled_by_batch AND status = @status,
+    updated_at = now(), version = version + 1
 WHERE id = @id AND version = @version
 RETURNING id, code::text AS code, batch_id, name, discount_kind, value, max_discount, min_subtotal, channels, seller_id,
           bound_customer_id, bound_phone, max_uses, used_count, per_customer_limit, release_on_cancel, valid_from,
@@ -140,3 +144,71 @@ SELECT EXISTS (SELECT 1 FROM promotion.coupon_customer_uses WHERE coupon_id = @c
 -- name: DeleteCoupon :execrows
 -- Chỉ mã chưa ai dùng, chưa trao cho khách (Task 637); bên gọi đã khóa dòng và kiểm lượt dùng.
 DELETE FROM promotion.coupons WHERE id = @id AND used_count = 0 AND given_at IS NULL;
+
+-- name: BatchByIDForUpdate :one
+-- Sửa, xóa đợt (KM-2): khóa dòng đợt trước mọi mã của đợt (ADR-46 nhóm 10).
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
+FROM promotion.coupon_batches
+WHERE id = @id
+FOR UPDATE;
+
+-- name: LockBatchCoupons :one
+-- Khóa mọi mã của đợt theo id tăng dần (ADR-46 nhóm 10) và gộp phần cần để kiểm: số lượt đã dùng cao nhất của một mã,
+-- số mã đã trao, ngày bắt đầu muộn nhất, hạn cuối sớm nhất (mã sửa riêng có thể khác đợt); đợt không còn mã → 1970, 9999.
+WITH locked AS MATERIALIZED (
+    SELECT used_count, given_at, valid_from, valid_to
+    FROM promotion.coupons
+    WHERE batch_id = @batch_id::uuid
+    ORDER BY id
+    FOR UPDATE
+)
+SELECT coalesce(max(used_count), 0)::int AS max_used, count(given_at)::int AS given,
+       coalesce(max(valid_from), '1970-01-01 00:00:00+00')::timestamptz AS latest_from,
+       coalesce(min(valid_to), '9999-01-01 00:00:00+00')::timestamptz AS earliest_to
+FROM locked;
+
+-- name: BatchHasUses :one
+-- Một mã của đợt từng có lượt dùng (của đơn, kể cả đã trả, hay của khách). Chạy sau LockBatchCoupons, câu riêng để thấy
+-- lượt vừa commit trong lúc chờ khóa.
+SELECT (EXISTS (SELECT 1 FROM promotion.coupon_redemptions r
+               JOIN promotion.coupons c ON c.tenant_id = r.tenant_id AND c.id = r.coupon_id
+               WHERE c.batch_id = @batch_id::uuid)
+    OR EXISTS (SELECT 1 FROM promotion.coupon_customer_uses u
+               JOIN promotion.coupons c ON c.tenant_id = u.tenant_id AND c.id = u.coupon_id
+               WHERE c.batch_id = @batch_id::uuid))::bool AS used;
+
+-- name: UpdateBatch :one
+-- Bên gọi đã khóa dòng đợt và so version.
+UPDATE promotion.coupon_batches
+SET name = @name, template = @template, status = @status, valid_from = @valid_from::timestamptz,
+    valid_to = @valid_to::timestamptz, updated_at = now(), version = version + 1
+WHERE id = @id
+RETURNING id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version;
+
+-- name: UpdateBatchCoupons :execrows
+-- Ghi các ô vừa đổi của đợt xuống mọi mã của đợt (bên gọi đã khóa); ô rỗng giữ giá trị của từng mã. Tắt: mã đang bật
+-- tắt theo đợt; bật: chỉ mã tắt theo đợt được bật, mã tắt riêng giữ nguyên.
+UPDATE promotion.coupons
+SET name = coalesce(sqlc.narg(name)::text, name),
+    discount_kind = coalesce(sqlc.narg(discount_kind)::text, discount_kind),
+    value = coalesce(sqlc.narg(value)::bigint, value),
+    max_discount = CASE WHEN @set_max_discount::bool THEN sqlc.narg(max_discount)::bigint ELSE max_discount END,
+    min_subtotal = coalesce(sqlc.narg(min_subtotal)::bigint, min_subtotal),
+    max_uses = coalesce(sqlc.narg(max_uses)::int, max_uses),
+    valid_from = coalesce(sqlc.narg(valid_from)::timestamptz, valid_from),
+    valid_to = coalesce(sqlc.narg(valid_to)::timestamptz, valid_to),
+    status = CASE WHEN sqlc.narg(status)::text = 'disabled' THEN 'disabled'
+                  WHEN sqlc.narg(status)::text = 'active' AND disabled_by_batch THEN 'active'
+                  ELSE status END,
+    disabled_by_batch = CASE WHEN sqlc.narg(status)::text = 'disabled' THEN disabled_by_batch OR status = 'active'
+                             WHEN sqlc.narg(status)::text = 'active' THEN false
+                             ELSE disabled_by_batch END,
+    updated_at = now(), version = version + 1
+WHERE batch_id = @batch_id::uuid;
+
+-- name: DeleteBatchCoupons :execrows
+-- Bên gọi đã khóa đợt, các mã và kiểm chưa dùng, chưa trao.
+DELETE FROM promotion.coupons WHERE batch_id = @batch_id::uuid;
+
+-- name: DeleteBatch :execrows
+DELETE FROM promotion.coupon_batches WHERE id = @id;
