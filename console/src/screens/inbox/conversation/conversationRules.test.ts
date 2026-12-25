@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import type { ChatMessage, MessagePage } from "../../../api";
+import { mergeLatest, placeMessages, prependOlder } from "./conversationRules";
+
+const m = (n: number, over: Partial<ChatMessage> = {}): ChatMessage => ({
+  id: `m${String(n).padStart(3, "0")}`,
+  conversationId: "c",
+  direction: "in",
+  kind: "message",
+  origin: "customer",
+  attachments: [],
+  isHidden: false,
+  removed: false,
+  editedCount: 0,
+  sentAt: new Date(Date.parse("2026-12-25T03:00:00Z") + n * 1_000).toISOString(),
+  ...over,
+});
+const page = (from: number, to: number): MessagePage => ({
+  items: Array.from({ length: to - from + 1 }, (_, i) => m(from + i)),
+  olderCursor: `truoc-${String(from)}`,
+});
+const span = (p: MessagePage) => [p.items[0]?.id, p.items.at(-1)?.id, p.items.length, p.olderCursor];
+
+describe("gộp trang tin", () => {
+  it("tin mới tới sau khi đã xem tin cũ: không hụt tin ở giữa, con trỏ tin cũ giữ nguyên", () => {
+    const seen = prependOlder(page(51, 100), page(1, 50));
+    expect(span(mergeLatest(seen, page(54, 103)))).toEqual(["m001", "m103", 103, "truoc-1"]);
+  });
+
+  it("vắng lâu, hai phần không chạm nhau: bỏ phần cũ, xem lại từ trang mới", () => {
+    expect(span(mergeLatest(page(1, 50), page(80, 129)))).toEqual(["m080", "m129", 50, "truoc-80"]);
+  });
+
+  it("trạng thái mới của tin thắng bản cũ", () => {
+    const next = { ...page(1, 1), items: [m(1, { sendStatus: "sent" })] };
+    expect(mergeLatest({ ...page(1, 1), items: [m(1, { sendStatus: "queued" })] }, next).items[0]?.sendStatus).toBe(
+      "sent",
+    );
+  });
+
+  it("hết tin cũ: không còn con trỏ", () => {
+    expect(prependOlder(page(51, 100), { items: [m(50)] }).olderCursor).toBeUndefined();
+  });
+});
+
+it("placeMessages: hai nhân viên trả lời liền nhau là hai nhóm; ghi chú đứng riêng", () => {
+  const out = (n: number, senderName: string) => m(n, { direction: "out", origin: "staff", senderName });
+  const placed = placeMessages(
+    [m(1), m(2), out(3, "An"), out(4, "An"), out(5, "Bình"), m(6, { kind: "note", direction: "out", origin: "staff" })],
+    Date.parse("2026-12-25T10:00:00Z"),
+  );
+  expect(placed.map((p) => [p.day, p.cont, p.last])).toEqual([
+    ["Hôm nay", false, false],
+    [null, true, true],
+    [null, false, false],
+    [null, true, true],
+    [null, false, true],
+    [null, false, true],
+  ]);
+});

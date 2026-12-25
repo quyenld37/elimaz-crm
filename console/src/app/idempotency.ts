@@ -32,7 +32,7 @@ export interface WriteActionOptions {
 
 export interface WriteAction<TReq, TRes> {
   /** Bắt đầu thao tác (hoặc nhận lại thao tác đang chạy). Không bao giờ từ chối: lỗi nằm trong kết quả. */
-  run(body: TReq): Promise<WriteResult<TRes>>;
+  run: (body: TReq) => Promise<WriteResult<TRes>>;
   pending: boolean;
   /** Lỗi của lần chạy cuối (ApiError, NetworkError, …); null khi chưa có hoặc đã xong. */
   error: unknown;
@@ -69,7 +69,7 @@ const isBusy = (e: unknown) => e instanceof ApiError && e.status === 503 && e.co
 const isInProgress = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "request_in_progress";
 
 // Lỗi mà máy chủ có thể đã làm xong, hoặc chưa làm gì nhưng nên gửi lại đúng như cũ: giữ khóa cho lần bấm lại.
-const outcomeUnknown = (e: unknown) =>
+export const outcomeUnknown = (e: unknown) =>
   e instanceof NetworkError || isInProgress(e) || (e instanceof ApiError && e.status >= 500);
 
 async function sendWithRetry<TReq, TRes>(

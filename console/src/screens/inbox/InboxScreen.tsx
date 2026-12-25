@@ -2,7 +2,7 @@
 // cả màn vừa màn hình. Tới 1100 còn hai cột (khung phải mở bằng nút), dưới 768 một cột. Bộ lọc nằm trên URL, chữ tìm
 // thì không; mở lại màn thì giữ bộ lọc lần trước. Đổi hội thoại không dựng lại danh sách nên nó đứng yên chỗ đang xem.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, UserRound } from "lucide-react";
 import { listChannelAccounts } from "../../api";
@@ -13,8 +13,10 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
-import { useDebounced } from "../../shared/khung";
+import { useDebounced, usePerms } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
+import { drafts } from "./conversation/drafts";
+import { Outbox } from "./conversation/Outbox";
 import { Thread } from "./conversation/Thread";
 import { ConversationList } from "./ConversationList";
 import { hasFilterParams, readFilters, writeFilters, type InboxFilters } from "./inboxRules";
@@ -63,6 +65,11 @@ export type InboxFilterState = ReturnType<typeof useInboxFilters>;
 export function InboxScreen() {
   const { conversationId } = useParams();
   const state = useInboxFilters();
+  const { userId } = usePerms();
+  // Trước khi trình duyệt vẽ: chữ gõ dở của người đăng nhập trước trên tab này không kịp hiện.
+  useLayoutEffect(() => {
+    if (userId !== "") drafts.setOwner(userId);
+  }, [userId]);
   const accounts = useQuery({
     queryKey: queryKey("channel.accounts"),
     queryFn: () => unwrap(listChannelAccounts()),
@@ -78,6 +85,7 @@ export function InboxScreen() {
   return (
     <div className="relative min-h-0 flex-1">
       <h1 className="sr-only">Hộp chat</h1>
+      <Outbox />
       <div className="absolute inset-0 flex overflow-hidden bg-background">
         {/* Điện thoại: khung chat phủ lên; danh sách chỉ ẩn đi để giữ chỗ đang cuộn. */}
         <section

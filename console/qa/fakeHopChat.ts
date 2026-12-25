@@ -1,9 +1,10 @@
 // Hộp chat giả cho hồ sơ "thuong" của dev:gia: 2 page Facebook, 1 Zalo OA, hội thoại với tên, SĐT bịa. Trang điều khiển
-// /api/v1/gia/hop-chat đổi số hội thoại (0, 5, 200), bơm tin mới, làm hỏng page, cắt kênh realtime. Chỉ dev server nạp
-// tệp này, bản dựng không có.
+// /api/v1/gia/hop-chat đổi số hội thoại (0, 5, 200), bơm tin mới, làm hỏng page, cắt kênh realtime, đổi kiểu gửi tin, cho
+// đồng nghiệp cùng mở. Nội dung tin: fakeTinNhan.ts. Chỉ dev server nạp tệp này, bản dựng không có.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ChannelAccount, ConversationSummary, ConversationTag } from "../src/api/index.ts";
 import { platformOf } from "../src/screens/inbox/platform.ts";
+import { CASES, WRITES, createMessages, type Reply } from "./fakeTinNhan.ts";
 
 const ME = "0195f3b2-0000-7000-8000-000000000001";
 const id = (group: number, n: number) => `0195f3b2-00${String(group)}-7000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -14,7 +15,7 @@ const page = (n: number, name: string, externalId: string): ChannelAccount => ({
   externalId,
   name,
   status: "active",
-  sendMode: "read_only",
+  sendMode: "enabled",
   humanAgentEnabled: false,
   subscribedFields: [],
   version: 1,
@@ -31,7 +32,12 @@ const PEOPLE = [
   { id: id(82, 3), name: "Chi" },
 ];
 
-const TAGS: ConversationTag[] = ["Đã lên đơn", "Hỏi size", "Khách sỉ", "Đổi trả"].map((name, i) => ({
+const TAGS: ConversationTag[] = [
+  ..."Đã lên đơn,Hỏi size,Khách sỉ,Đổi trả,Chờ hàng về,Hẹn gọi lại,Đã cọc,Hỏi giá,Khách quen lâu năm mua nhiều,Khiếu nại".split(
+    ",",
+  ),
+  "Nhãn thứ mười một",
+].map((name, i) => ({
   id: id(83, i + 1),
   name,
   color: "soft",
@@ -96,7 +102,22 @@ const state = {
 };
 const fill = (n: number) => {
   state.rows = Array.from({ length: n }, (_, i) => make(i, Date.now()));
+  messages.reset();
 };
+
+const signal = (topic: string, conversationId: string) => {
+  const data = JSON.stringify({ topic, entity: { type: "conversation", id: conversationId } });
+  for (const s of state.streams) s.write(`event: changed\ndata: ${data}\n\n`);
+};
+const messages = createMessages({
+  me: ME,
+  people: PEOPLE,
+  tags: TAGS,
+  find: (cid) => state.rows.find((r) => r.c.id === cid)?.c,
+  caseOf: (cid) => state.rows.findIndex((r) => r.c.id === cid),
+  page: (pid) => PAGES.find((p) => p.id === pid),
+  signal,
+});
 fill(200);
 
 /** Kênh realtime: mở và giữ nhịp tim; "mất kết nối" thì từ chối. */
@@ -128,13 +149,24 @@ function pumpOne(): void {
     row.c.unreadCount = 0;
     state.rows.push(row);
   }
-  row.c.lastMessageAt = new Date().toISOString();
-  row.c.lastSnippet = `Tin mới số ${String(k)}`;
-  row.c.lastDirection = "in";
-  delete row.c.lastSendFailed;
-  row.c.unreadCount++;
-  const data = JSON.stringify({ topic: "conversation.changed", entity: { type: "conversation", id: row.c.id } });
-  for (const s of state.streams) s.write(`event: changed\ndata: ${data}\n\n`);
+  arrive(row.c, `Tin mới số ${String(k)}`);
+}
+
+function arrive(c: ConversationSummary, text: string): void {
+  messages.inbound(c, text);
+  c.lastMessageAt = new Date().toISOString();
+  c.lastSnippet = text;
+  c.lastDirection = "in";
+  c.status = "open";
+  delete c.lastSendFailed;
+  c.unreadCount++;
+  signal("conversation.changed", c.id);
+}
+
+/** Khách của hội thoại đang mở nhắn thêm. */
+function pumpOpened(): void {
+  const c = state.rows.find((r) => r.c.id === messages.opened())?.c;
+  if (c !== undefined) arrive(c, `Khách nhắn thêm lúc ${new Date().toLocaleTimeString("vi-VN")}`);
 }
 
 const ACTIONS: Readonly<Record<string, () => void>> = {
@@ -172,6 +204,24 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
   "mang=co": () => {
     state.offline = false;
   },
+  "tin=dang-mo": pumpOpened,
+  ...Object.fromEntries(
+    (["tot", "cham", "loi", "tu-choi", "chua-ro", "dut"] as const).map((m) => [
+      `gui=${m}`,
+      () => {
+        messages.setMode(m);
+      },
+    ]),
+  ),
+  "ban=xem": () => {
+    messages.setColleague("viewing");
+  },
+  "ban=go": () => {
+    messages.setColleague("typing");
+  },
+  "ban=khong": () => {
+    messages.setColleague(undefined);
+  },
 };
 
 const BUTTONS: readonly [string, string][] = [
@@ -186,12 +236,25 @@ const BUTTONS: readonly [string, string][] = [
   ["page=tot", "Page bình thường"],
   ["mang=mat", "Mất kết nối"],
   ["mang=co", "Có kết nối lại"],
+  ["tin=dang-mo", "Khách của hội thoại đang mở nhắn thêm"],
+  ["gui=tot", "Gửi tin: bình thường"],
+  ["gui=cham", "Gửi tin: máy chủ trả lời chậm 4 giây"],
+  ["gui=loi", "Gửi tin: lỗi, gửi lại được"],
+  ["gui=tu-choi", "Gửi tin: bị từ chối, không gửi lại được"],
+  ["gui=chua-ro", "Gửi tin: không rõ đã gửi chưa"],
+  ["gui=dut", "Gửi tin: máy chủ đã nhận nhưng mất mạng"],
+  ["ban=xem", "Đồng nghiệp đang xem"],
+  ["ban=go", "Đồng nghiệp đang trả lời"],
+  ["ban=khong", "Không có đồng nghiệp"],
 ];
 
-const PANEL = `<!doctype html><meta charset="utf-8"><title>Điều khiển Hộp chat giả</title>
+const panel = () => `<!doctype html><meta charset="utf-8"><title>Điều khiển Hộp chat giả</title>
 <body style="font:16px system-ui;padding:16px">${BUTTONS.map(([k, text]) => `<p><a href="?${k}">${text}</a></p>`).join(
   "",
-)}<p>Bấm xong quay lại tab Hộp chat (đổi số hội thoại thì tải lại trang).</p>`;
+)}<p>Bấm xong quay lại tab Hộp chat (đổi số hội thoại thì tải lại trang).</p>
+<h2>Ca có sẵn</h2>${Object.entries(CASES)
+  .map(([i, text]) => `<p><a href="/inbox/${state.rows[Number(i)]?.c.id ?? ""}">${text}</a></p>`)
+  .join("")}`;
 
 function list(q: URLSearchParams) {
   const is = (k: string, v: string | undefined) => !q.has(k) || q.get(k) === v;
@@ -251,12 +314,46 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
   if (url.pathname === "/api/v1/gia/hop-chat") {
     ACTIONS[url.search.slice(1)]?.();
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(PANEL);
+    res.end(panel());
     return true;
   }
-  const body = (req.method ?? "GET") === "GET" ? read(url) : undefined;
-  if (body === undefined) return false;
-  res.writeHead(200, { "content-type": "application/json" });
-  res.end(JSON.stringify(body));
+  const method = req.method ?? "GET";
+  const body = method === "GET" ? read(url) : undefined;
+  if (body !== undefined) {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+    return true;
+  }
+  const key = req.headers["idempotency-key"];
+  const ask = (raw: Buffer) =>
+    messages.answer({
+      method,
+      path: url.pathname,
+      query: url.searchParams,
+      body: raw,
+      type: req.headers["content-type"] ?? "",
+      key: typeof key === "string" ? key : "",
+    });
+  const send = (r: Reply) => {
+    setTimeout(() => {
+      if (r.drop === true) {
+        res.destroy();
+        return;
+      }
+      res.writeHead(r.status, { "content-type": "application/json" });
+      res.end(r.body === undefined ? "" : JSON.stringify(r.body));
+    }, r.wait ?? 0);
+  };
+  if (method === "GET") {
+    const r = ask(Buffer.alloc(0));
+    if (r !== undefined) send(r);
+    return r !== undefined;
+  }
+  if (!WRITES.test(url.pathname)) return false;
+  const chunks: Buffer[] = [];
+  req.on("data", (c: Buffer) => chunks.push(c));
+  req.on("end", () => {
+    send(ask(Buffer.concat(chunks)) ?? { status: 404, body: { error: "not_found", request_id: "gia-hop-chat" } });
+  });
   return true;
 }

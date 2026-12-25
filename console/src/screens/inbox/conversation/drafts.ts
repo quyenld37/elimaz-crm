@@ -1,0 +1,252 @@
+// Chữ đang gõ, ảnh đang chọn và tin đang chờ gửi, giữ theo từng hội thoại. Mọi thứ ở đây mang sẵn mã hội thoại lúc bấm,
+// nên đổi hội thoại giữa chừng không làm chữ hay ảnh sang nhầm khách.
+// - Chữ nằm trong sessionStorage: tải lại trang còn, đóng tab là mất (máy shop nhiều người dùng chung). Ảnh chỉ ở bộ nhớ.
+// - Tin đang gửi mà trang bị tải lại thì thành "chưa rõ", giữ khóa chống trùng cũ, chờ nhân viên bấm Gửi lại.
+// - Đăng xuất: gọi clear(). Người khác đăng nhập trên cùng tab: setOwner tự xóa.
+import type { ChatMessage } from "../../../api";
+
+/** Tab của ô soạn. */
+export type Box = "reply" | "note";
+
+export interface PickedFile {
+  kind: "image" | "video";
+  name: string;
+  blob: Blob;
+  /** Địa chỉ xem trước (URL.createObjectURL). */
+  url: string;
+}
+
+/** Tin nhân viên đã bấm Gửi mà máy chủ chưa nhận. */
+export interface Outgoing {
+  /** Khóa chống trùng của lần bấm này, cũng là mã của mục. */
+  key: string;
+  conversationId: string;
+  box: Box;
+  /** Có `media` thì đây là chữ gửi sau khi ảnh đã tới khách. */
+  text: string;
+  at: number;
+  /** waiting: máy chủ đã nhận ảnh, chờ ảnh tới khách. unknown: mất mạng, chưa rõ máy chủ nhận chưa. failed: máy chủ từ chối. */
+  phase: "queued" | "sending" | "waiting" | "unknown" | "failed";
+  why?: string;
+  /** Tin ảnh ở máy chủ (phase waiting). */
+  messageId?: string;
+  media?: PickedFile & { sendKey: string };
+}
+
+export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export const DRAFTS_KEY = "crm.inbox.drafts";
+const NONE: readonly Outgoing[] = [];
+const slot = (conversationId: string, box: Box) => `${box}:${conversationId}`;
+
+type SavedItem = Pick<Outgoing, "key" | "conversationId" | "box" | "text" | "at"> & { media: boolean };
+interface Saved {
+  owner: string;
+  texts: [string, string][];
+  items: SavedItem[];
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const isPair = (v: unknown): v is [string, string] => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isItem = (v: unknown): v is SavedItem =>
+  isRecord(v) &&
+  [v.key, v.conversationId, v.text].every((x) => typeof x === "string") &&
+  (v.box === "reply" || v.box === "note") &&
+  typeof v.at === "number" &&
+  typeof v.media === "boolean";
+
+function parse(raw: string | null): Saved | null {
+  if (raw === null) return null;
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!isRecord(v) || typeof v.owner !== "string" || !Array.isArray(v.texts) || !Array.isArray(v.items)) return null;
+    return { owner: v.owner, texts: v.texts.filter(isPair), items: v.items.filter(isItem) };
+  } catch {
+    return null;
+  }
+}
+
+export function createDrafts(storage: DraftStorage) {
+  let owner = "";
+  const texts = new Map<string, string>();
+  const files = new Map<string, PickedFile>();
+  /** Mảng của một hội thoại chỉ thay khi hội thoại đó đổi (useSyncExternalStore so theo tham chiếu). */
+  const items = new Map<string, readonly Outgoing[]>();
+  const listeners = new Set<() => void>();
+  let sending: readonly string[] = [];
+
+  const all = () => [...items.values()].flat();
+  const find = (key: string) => all().find((o) => o.key === key);
+
+  const changed = () => {
+    const ids = [...items].filter(([, l]) => l.some((o) => ["queued", "sending", "waiting"].includes(o.phase)));
+    if (ids.map(([id]) => id).join() !== sending.join()) sending = ids.map(([id]) => id);
+    const kept = [...texts].filter(([, v]) => v !== "");
+    try {
+      if (kept.length === 0 && items.size === 0) storage.removeItem(DRAFTS_KEY);
+      else {
+        const saved: Saved = {
+          owner,
+          texts: kept,
+          items: all().map(({ key, conversationId, box, text, at, media }) => ({
+            key,
+            conversationId,
+            box,
+            text,
+            at,
+            media: media !== undefined,
+          })),
+        };
+        storage.setItem(DRAFTS_KEY, JSON.stringify(saved));
+      }
+    } catch {
+      // Máy chặn lưu: chỉ nhớ trong lần mở này.
+    }
+    for (const fn of listeners) fn();
+  };
+
+  const setItems = (id: string, list: readonly Outgoing[]) => {
+    if (list.length === 0) items.delete(id);
+    else items.set(id, list);
+  };
+  const replace = (key: string, next: Outgoing | undefined) => {
+    const cur = find(key);
+    if (cur === undefined) return;
+    const list = items.get(cur.conversationId) ?? NONE;
+    setItems(
+      cur.conversationId,
+      list.flatMap((o) => (o.key === key ? (next ?? []) : o)),
+    );
+    if (cur.media !== undefined && next?.media === undefined) URL.revokeObjectURL(cur.media.url);
+    changed();
+  };
+  /** Chữ chưa gửi được về lại ô soạn, đứng trước chữ mới gõ. */
+  const giveBack = (conversationId: string, box: Box, text: string) => {
+    const k = slot(conversationId, box);
+    texts.set(k, [text, texts.get(k) ?? ""].filter((t) => t !== "").join("\n"));
+  };
+
+  let saved: Saved | null = null;
+  try {
+    saved = parse(storage.getItem(DRAFTS_KEY));
+  } catch {
+    // Máy chặn đọc: bắt đầu trống.
+  }
+  if (saved !== null) {
+    owner = saved.owner;
+    for (const [k, v] of saved.texts) texts.set(k, v);
+    for (const { media, ...o } of saved.items) {
+      if (media) giveBack(o.conversationId, o.box, o.text);
+      else setItems(o.conversationId, [...(items.get(o.conversationId) ?? NONE), { ...o, phase: "unknown" }]);
+    }
+  }
+
+  const clear = () => {
+    for (const f of files.values()) URL.revokeObjectURL(f.url);
+    for (const o of all()) if (o.media !== undefined) URL.revokeObjectURL(o.media.url);
+    texts.clear();
+    files.clear();
+    items.clear();
+    changed();
+  };
+
+  return {
+    subscribe: (fn: () => void) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    clear,
+    /** Người đang dùng; khác người để lại chữ thì xóa hết. */
+    setOwner(userId: string) {
+      if (userId === owner) return;
+      if (owner !== "") clear();
+      owner = userId;
+    },
+    text: (conversationId: string, box: Box) => texts.get(slot(conversationId, box)) ?? "",
+    setText(conversationId: string, box: Box, text: string) {
+      texts.set(slot(conversationId, box), text);
+      changed();
+    },
+    file: (conversationId: string) => files.get(conversationId),
+    setFile(conversationId: string, file: PickedFile | undefined) {
+      const old = files.get(conversationId);
+      if (old !== undefined) URL.revokeObjectURL(old.url);
+      if (file === undefined) files.delete(conversationId);
+      else files.set(conversationId, file);
+      changed();
+    },
+    /** Tin đang chờ của một hội thoại, cũ trước. */
+    outbox: (conversationId: string): readonly Outgoing[] => items.get(conversationId) ?? NONE,
+    /** Các hội thoại còn tin đang trên đường gửi. */
+    sending: () => sending,
+    /** Bấm Gửi: chữ (và ảnh đang chọn) rời ô soạn, vào hàng chờ của đúng hội thoại này. */
+    queue(conversationId: string, box: Box, text: string, key: string) {
+      const file = box === "reply" ? files.get(conversationId) : undefined;
+      if (file !== undefined) files.delete(conversationId);
+      texts.delete(slot(conversationId, box));
+      const item: Outgoing = { key, conversationId, box, text, at: Date.now(), phase: "queued" };
+      if (file !== undefined) item.media = { ...file, sendKey: crypto.randomUUID() };
+      setItems(conversationId, [...(items.get(conversationId) ?? NONE), item]);
+      changed();
+    },
+    mark(key: string, patch: Pick<Outgoing, "phase"> & Partial<Pick<Outgoing, "why" | "messageId">>) {
+      const cur = find(key);
+      if (cur !== undefined) replace(key, { ...cur, ...patch });
+    },
+    /** Gửi xong, hoặc nhân viên bấm Bỏ. */
+    done(key: string) {
+      replace(key, undefined);
+    },
+    /** Gửi lại: chưa rõ kết quả thì giữ khóa cũ (máy chủ không gửi hai lần); đã bị từ chối thì khóa mới. */
+    retry(key: string, newKey: string) {
+      const cur = find(key);
+      if (cur === undefined || (cur.phase !== "unknown" && cur.phase !== "failed")) return;
+      if (cur.phase === "unknown") {
+        replace(key, { ...cur, phase: "queued" });
+        return;
+      }
+      const media = cur.media === undefined ? {} : { media: { ...cur.media, sendKey: crypto.randomUUID() } };
+      replace(key, { ...cur, ...media, key: newKey, phase: "queued" });
+    },
+    /** Ảnh chưa gửi được: chữ đi kèm về lại ô soạn, ảnh ở lại hàng chờ để gửi lại. */
+    releaseText(key: string) {
+      const cur = find(key);
+      if (cur?.media === undefined || cur.text === "") return;
+      giveBack(cur.conversationId, cur.box, cur.text);
+      replace(key, { ...cur, text: "" });
+    },
+    /** Tin ảnh ở máy chủ vừa đổi trạng thái: đã tới khách thì tới lượt chữ, hỏng thì chữ về ô soạn. */
+    mediaResult(key: string, m: ChatMessage, textKey: string) {
+      const cur = find(key);
+      if (cur?.phase !== "waiting") return;
+      if (m.sendStatus === "queued" || m.sendStatus === "checking") return;
+      if (cur.text === "") replace(key, undefined);
+      else if (m.sendStatus === "sent" || m.sendStatus === undefined) {
+        const { conversationId, box, text } = cur;
+        replace(key, { key: textKey, conversationId, box, text, at: Date.now(), phase: "queued" });
+      } else {
+        giveBack(cur.conversationId, cur.box, cur.text);
+        replace(key, undefined);
+      }
+    },
+  };
+}
+
+const noStorage: DraftStorage = {
+  getItem: () => null,
+  setItem: () => undefined,
+  removeItem: () => undefined,
+};
+
+function tabStorage(): DraftStorage {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return noStorage;
+  }
+}
+
+/** Kho của tab này. */
+export const drafts = createDrafts(tabStorage());
