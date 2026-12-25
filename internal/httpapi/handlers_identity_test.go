@@ -288,7 +288,9 @@ func TestStaffAudit(t *testing.T) {
 		want       string
 	}{
 		"có giá trị": {
-			[]uuid.UUID{id}, []string{"p1"}, []string{"order.read"},
+			[]uuid.UUID{id},
+			[]string{"p1"},
+			[]string{"order.read"},
 			`{"ownPermissions":["order.read"],"pages":["p1"],"role":"","status":"active","version":3,"warehouses":["` + id.String() + `"]}`,
 		},
 		"nil: theo nhóm, toàn shop": {
@@ -296,7 +298,9 @@ func TestStaffAudit(t *testing.T) {
 			`{"ownPermissions":null,"pages":null,"role":"","status":"active","version":3,"warehouses":null}`,
 		},
 		"rỗng: không có gì": {
-			[]uuid.UUID{}, []string{}, []string{},
+			[]uuid.UUID{},
+			[]string{},
+			[]string{},
 			`{"ownPermissions":[],"pages":[],"role":"","status":"active","version":3,"warehouses":[]}`,
 		},
 	} {

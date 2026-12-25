@@ -129,7 +129,7 @@ func (h *handler) ListPermissions(context.Context) (gen.ListPermissionsRes, erro
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateRole(context.Context, *gen.CreateRoleRequest, gen.CreateRoleParams) (gen.CreateRoleRes, error) {
-	return nil, identity.ErrRolesFixed //nolint:wrapcheck // sentinel, đổi sang HTTP ở errors_identity.go
+	return nil, identity.ErrRolesFixed
 }
 
 // UpdateRole (PUT /api/v1/identity/roles/{id}, identity.roles.manage) sửa tên và quyền của vai trò khi version còn khớp
@@ -148,7 +148,7 @@ func (h *handler) UpdateRole(ctx context.Context, req *gen.UpdateRoleRequest, pa
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ArchiveRole(context.Context, *gen.ArchiveRoleRequest, gen.ArchiveRoleParams) (gen.ArchiveRoleRes, error) {
-	return nil, identity.ErrRolesFixed //nolint:wrapcheck // sentinel, đổi sang HTTP ở errors_identity.go
+	return nil, identity.ErrRolesFixed
 }
 
 func roleInput(name string, perms []string) identity.RoleInput {
@@ -228,7 +228,7 @@ func (h *handler) setAccess(ctx context.Context, id uuid.UUID, version int64, in
 // nhóm. Dạng khác (rỗng, hai nhóm, theo Page) mô hình mới không có → ErrInvalidInput.
 func accessFromGrants(grants []gen.StaffGrant) (identity.AccessInput, error) {
 	if len(grants) == 0 {
-		return identity.AccessInput{}, identity.ErrInvalidInput //nolint:wrapcheck // sentinel của identity
+		return identity.AccessInput{}, identity.ErrInvalidInput
 	}
 	in := identity.AccessInput{RoleKey: grants[0].RoleKey}
 	if len(grants) == 1 && grants[0].ScopeType == gen.StaffGrantScopeTypeAll && grants[0].ScopeId == "" {
@@ -237,7 +237,7 @@ func accessFromGrants(grants []gen.StaffGrant) (identity.AccessInput, error) {
 	for _, g := range grants {
 		id, err := uuid.Parse(g.ScopeId)
 		if err != nil || g.RoleKey != in.RoleKey || g.ScopeType != gen.StaffGrantScopeTypeWarehouse {
-			return identity.AccessInput{}, identity.ErrInvalidInput //nolint:wrapcheck // sentinel của identity
+			return identity.AccessInput{}, identity.ErrInvalidInput
 		}
 		in.WarehouseIDs = append(in.WarehouseIDs, id)
 	}

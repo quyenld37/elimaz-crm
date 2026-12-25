@@ -48,7 +48,7 @@ var loadFunctions = sync.OnceValue(func() []FunctionRow { //nolint:gochecknoglob
 	rows := make([]FunctionRow, 0, len(lines))
 	for _, line := range lines[1:] {
 		c := strings.Split(line, "\t")
-		level, _ := strconv.Atoi(c[2]) //nolint:errcheck // cấp sai thành 0, TestFunctions_Shape bắt
+		level, _ := strconv.Atoi(c[2]) // cấp sai thành 0, TestFunctions_Shape bắt
 		r := FunctionRow{
 			ID: c[0], ParentID: c[1], Level: level, Name: c[3], State: FunctionState(c[4]), Key: Permission(c[5]),
 			DefaultFor: strings.Fields(c[7]),
