@@ -47,16 +47,18 @@ type CashPayment struct {
 }
 
 type CashRefundObligation struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	OrderID     uuid.UUID
-	ReturnID    pgtype.UUID
-	Source      string
-	Amount      int64
-	PaidAmount  int64
-	Status      string
-	WaiveReason pgtype.Text
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Version     int64
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	OrderID      uuid.UUID
+	ReturnID     pgtype.UUID
+	Source       string
+	Amount       int64
+	PaidAmount   int64
+	Status       string
+	WaiveReason  pgtype.Text
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Version      int64
+	ReopenedAt   pgtype.Timestamptz
+	ReopenedPaid int64
 }

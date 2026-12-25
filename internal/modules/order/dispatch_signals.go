@@ -99,8 +99,8 @@ func ReadDispatchSignals(ctx context.Context, tx pgx.Tx, o Order, w DispatchWind
 }
 
 // ReadStockHeld báo hàng giữ cho đơn o (đã đọc bằng Get) còn đủ (luật H1 của tự gửi hãng, Task 582): đơn có dòng và
-// mỗi dòng đơn có đúng một dòng giữ hàng ở trạng thái held, không dòng nào đã chuyển trạng thái khác (nhả, đang giao,
-// đã dùng). Chỉ đọc, không khóa (inventory.ReservationStatesByItems); bên gọi kiểm lại dưới khóa khi gửi hãng.
+// mỗi dòng đơn có đúng một dòng giữ hàng ở trạng thái held, không dòng nào đang giao hay đã dùng. Dòng released không
+// tính: đơn mở lại (ADR-51) giữ hàng bằng dòng mới, dòng đã nhả của lần hủy còn lại. Chỉ đọc, không khóa (inventory.ReservationStatesByItems); bên gọi kiểm lại dưới khóa khi gửi hãng.
 func ReadStockHeld(ctx context.Context, tx pgx.Tx, o Order) (bool, error) {
 	if len(o.Items) == 0 {
 		return false, nil
@@ -117,5 +117,5 @@ func ReadStockHeld(ctx context.Context, tx pgx.Tx, o Order) (bool, error) {
 	for _, n := range states {
 		total += n
 	}
-	return states["held"] == len(ids) && total == len(ids), nil
+	return states[inventory.StateHeld] == len(ids) && total-states[inventory.StateReleased] == len(ids), nil
 }

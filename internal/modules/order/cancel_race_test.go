@@ -16,6 +16,29 @@ import (
 	"elimaz.com.vn/crm/internal/modules/order"
 )
 
+// race50 chạy do 50 lần song song, trả số lần được; lỗi khác ErrVersionConflict, ErrInvalidTransition là hỏng test.
+func (e *orderEnv) race50(do func() error) (ok int) {
+	e.t.Helper()
+	errs := make([]error, 50)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := range errs {
+		wg.Go(func() { <-start; errs[i] = do() })
+	}
+	close(start)
+	wg.Wait()
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case errors.Is(err, order.ErrVersionConflict), errors.Is(err, order.ErrInvalidTransition):
+		default:
+			e.t.Errorf("lỗi lạ: %v", err)
+		}
+	}
+	return ok
+}
+
 // 50 lần hủy song song cùng version → đúng một lần được, các lần khác ErrVersionConflict hoặc ErrInvalidTransition;
 // một dòng lịch sử sang cancelled, used_count giảm đúng 1.
 func TestCancel_Parallel50SameVersion(t *testing.T) {
@@ -26,25 +49,7 @@ func TestCancel_Parallel50SameVersion(t *testing.T) {
 	v1, v2 := e.variant(250000, 10), e.variant(180000, 10)
 	o := e.mustCreateM2(e.dh01(v1, v2, "SALE10")).Order
 	e.mustCreateM2(e.dh01(v1, v2, "KHAC")) // một lượt khác của mã khác: không bị đụng
-	errs := make([]error, 50)
-	var wg sync.WaitGroup
-	start := make(chan struct{})
-	for i := range errs {
-		wg.Go(func() { <-start; _, errs[i] = e.cancel(o) })
-	}
-	close(start)
-	wg.Wait()
-	ok := 0
-	for _, err := range errs {
-		switch {
-		case err == nil:
-			ok++
-		case errors.Is(err, order.ErrVersionConflict), errors.Is(err, order.ErrInvalidTransition):
-		default:
-			t.Errorf("lỗi lạ: %v", err)
-		}
-	}
-	if ok != 1 {
+	if ok := e.race50(func() error { _, err := e.cancel(o); return err }); ok != 1 {
 		t.Errorf("%d lần hủy được, mong 1", ok)
 	}
 	e.wantCancelledOnceCouponBack(o.ID, cid)

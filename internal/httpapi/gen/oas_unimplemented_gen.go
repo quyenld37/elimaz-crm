@@ -3754,6 +3754,19 @@ func (UnimplementedHandler) RenderReplyTemplate(ctx context.Context, req *Render
 	return r, ht.ErrNotImplemented
 }
 
+// ReopenOrder implements reopenOrder operation.
+//
+// Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock;
+// mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã;
+// chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete;
+// đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai
+// version → version_conflict.
+//
+// POST /api/v1/orders/{id}/reopen
+func (UnimplementedHandler) ReopenOrder(ctx context.Context, req *ReopenOrderRequest, params ReopenOrderParams) (r ReopenOrderRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ReorderProductImages implements reorderProductImages operation.
 //
 // Đặt thứ tự ảnh đang hiện của mẫu (đúng đủ mã ảnh đang hiện) khi version

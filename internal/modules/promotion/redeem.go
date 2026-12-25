@@ -163,6 +163,18 @@ func OrderCouponCode(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (string,
 	return code, nil
 }
 
+// HoldsCoupon báo đơn orderID còn giữ lượt mã đang hiệu lực; đơn đã hủy chỉ còn giữ khi mã tắt release_on_cancel.
+func HoldsCoupon(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (bool, error) {
+	_, err := store.New(tx).ActiveRedemptionByOrder(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("đọc lượt mã của đơn: %w", err)
+	}
+	return true, nil
+}
+
 // LockCoupons khóa trước các dòng mã có chữ trong codes (không phân biệt hoa thường; "" và mã không có bị bỏ qua) theo
 // id tăng dần, cho transaction chạm nhiều mã (sửa đơn đổi mã, hủy nhiều đơn nháp): ADR-46 nhóm 10, cùng bảng theo khóa
 // chính. Redeem, Release, Detach, Reprice gọi sau đó lấy lại dòng đã giữ nên mọi đường giữ cùng một thứ tự.

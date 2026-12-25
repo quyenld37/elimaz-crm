@@ -270,9 +270,9 @@ func OrderLines(ctx context.Context, tx pgx.Tx, orderIDs []uuid.UUID, perOrder i
 
 ## PR 6. Đơn trả là một đơn riêng, phí trả hàng
 
-**Model:** Opus. **Cổng:** PR 5 đã gộp; ADR-50 viết ở bước 1.
+**Model:** Opus. **Cổng:** PR 5 đã gộp; ADR-52 viết ở bước 1.
 
-**Hướng chọn cho ADR-50** (người viết ADR kiểm lại, đổi thì ghi lý do):
+**Hướng chọn cho ADR-52** (người viết ADR kiểm lại, đổi thì ghi lý do):
 
 | Câu hỏi | Chọn | Vì sao |
 |---|---|---|
@@ -284,7 +284,7 @@ func OrderLines(ctx context.Context, tx pgx.Tx, orderIDs []uuid.UUID, perOrder i
 | Tránh cộng nhầm vào tiền thu hộ | Nới `orders_cod_prepaid_check`: đơn `customer_return` thì `cod_amount = 0` | Nếu giữ công thức cũ, đơn trả sẽ hiện như tiền phải thu |
 | Phí trả hàng | Cột `ord.returns.return_fee` | Báo cáo Doanh thu có cột Phí trả hàng riêng |
 
-**Tệp:** tạo `docs/adr/0050-don-tra-hang.md`, `migrations/08xx_ord_return_orders.sql`, `internal/modules/order/return_order.go`, `return_order_test.go`, `tests/arch/return_order_readers_test.go`; sửa `returns.go`, `returns_qty.go`, `confirm.go`, `edit.go`, `cancel.go`, `delete.go`; `queries/ord/{returns,returns_qty,create}.sql`; `internal/queries/orderview/label.go`, `internal/queries/{orders,order_counts}_dynsql.go`; `openapi/openapi.yaml`; `internal/httpapi/{handlers_order_returns,handlers_order_read}.go`; `docs/views.md`; mọi tệp mà test arch chỉ ra.
+**Tệp:** tạo `docs/adr/0052-don-tra-hang.md`, `migrations/08xx_ord_return_orders.sql`, `internal/modules/order/return_order.go`, `return_order_test.go`, `tests/arch/return_order_readers_test.go`; sửa `returns.go`, `returns_qty.go`, `confirm.go`, `edit.go`, `cancel.go`, `delete.go`; `queries/ord/{returns,returns_qty,create}.sql`; `internal/queries/orderview/label.go`, `internal/queries/{orders,order_counts}_dynsql.go`; `openapi/openapi.yaml`; `internal/httpapi/{handlers_order_returns,handlers_order_read}.go`; `docs/views.md`; mọi tệp mà test arch chỉ ra.
 
 ```go
 // CreateReturnInput thêm:
@@ -303,7 +303,7 @@ func (w Writer) createReturnOrder(ctx context.Context, tx pgx.Tx, src Order, r R
 - API: `Order`, `OrderListItem` thêm `kind` (`customer_return`), `sourceOrderId`, `sourceOrderCode`, `collectAmount`, `returnOrders: [{id, code}]` (ở đơn gốc); `CreateReturnRequest` thêm `returnFee`, `refundAmount`; `Return` thêm `returnFee`, `returnOrderId`, `returnOrderCode`; `listOrders`, `countOrders` thêm lọc `orderType` (Tổng quan cũng dùng, TQ-3).
 - **Mọi nơi đọc đơn phải chọn: chỉ `ship`, hoặc có ý tính cả đơn trả.** Báo cáo, thống kê khách, hoa hồng CTV, đơn trùng, "đã bán 30 ngày" của website, đối chiếu COD: mặc định loại `customer_return`. Test arch đọc danh sách cho phép, mỗi dòng kèm lý do, như `TestOrderReadersFilterDeleted`.
 
-- [ ] **Bước 1:** viết ADR-50 theo bảng trên, commit riêng đầu nhánh. ADR đổi thứ chủ shop thấy hoặc cách tính tiền thì dừng, hỏi.
+- [ ] **Bước 1:** viết ADR-52 theo bảng trên, commit riêng đầu nhánh. ADR đổi thứ chủ shop thấy hoặc cách tính tiền thì dừng, hỏi.
 - [ ] **Bước 2: test thất bại.**
   - `TestReturnOrder_Created`: đơn gốc 3 món (2 × 300.000đ giảm dòng 50.000đ; 1 × 100.000đ), trả 1 món 300.000đ, phí 20.000đ → một đơn trả, một dòng, tiền hàng 275.000đ, `collectAmount = −255.000`, nhãn `shipping`, tồn không đổi, đơn gốc không đổi trạng thái.
   - `TestReturnOrder_ReceiveOnce`: nhận hàng → tồn +1, đơn trả `delivered`, một khoản phải hoàn 255.000đ; 50 lệnh nhận cùng lúc → đúng một lần.

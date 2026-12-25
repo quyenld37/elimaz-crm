@@ -12,6 +12,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearCancelOfReopened = `-- name: ClearCancelOfReopened :execrows
+UPDATE ord.orders
+SET cancel_reason         = NULL,
+    cancel_note           = NULL,
+    cancel_kind           = NULL,
+    cancelled_via_carrier = false,
+    packing_status        = 'none'
+WHERE seller_id = $1 AND id = $2 AND version = $3 AND status = 'confirmed'
+`
+
+type ClearCancelOfReopenedParams struct {
+	SellerID uuid.UUID
+	ID       uuid.UUID
+	Version  int64
+}
+
+// Đơn vừa mở lại (cancelled → confirmed, ADR-51): bỏ kiểu hủy, lý do, ghi chú, cờ hãng hủy; đóng gói làm lại từ đầu vì
+// hàng đã xếp lại kệ. Lần hủy cũ còn ở lịch sử trạng thái.
+func (q *Queries) ClearCancelOfReopened(ctx context.Context, arg ClearCancelOfReopenedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearCancelOfReopened, arg.SellerID, arg.ID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearShipmentOfCancelled = `-- name: ClearShipmentOfCancelled :execrows
 UPDATE ord.orders
 SET current_shipment_id = NULL,

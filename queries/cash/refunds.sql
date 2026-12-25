@@ -2,11 +2,33 @@
 -- gọi. Chi, miễn khóa đơn trước (ADR-46 nhóm 7) rồi nghĩa vụ (nhóm 9, FOR UPDATE).
 
 -- name: InsertRefundObligation :execrows
--- Mở nghĩa vụ hoàn; đã có nghĩa vụ cùng (đơn, nguồn, phiếu trả) → 0 dòng (sự kiện giao lại không mở thêm).
+-- Mở nghĩa vụ hoàn; đã có nghĩa vụ cùng (đơn, nguồn, phiếu trả) → 0 dòng (sự kiện giao lại không mở thêm), trừ nghĩa vụ
+-- đã khép vì đơn mở lại (reopened_at, ADR-51): đơn hủy lần nữa thì mở lại đúng dòng đó, số tiền = đã chi + phần mới.
 INSERT INTO cash.refund_obligations (tenant_id, order_id, return_id, source, amount)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @order_id, sqlc.narg(return_id)::uuid, @source,
         @amount)
-ON CONFLICT ON CONSTRAINT refund_obligations_source_key DO NOTHING;
+ON CONFLICT ON CONSTRAINT refund_obligations_source_key DO UPDATE
+SET amount       = refund_obligations.paid_amount + EXCLUDED.amount,
+    status       = 'open',
+    waive_reason = NULL,
+    reopened_at  = NULL,
+    updated_at   = now(),
+    version      = refund_obligations.version + 1
+WHERE refund_obligations.reopened_at IS NOT NULL;
+
+-- name: CloseReopenedRefund :execrows
+-- Khép nghĩa vụ order_cancel của đơn (đã khóa) khi đơn mở lại (ADR-51): còn open → waived lý do order_reopened; đã chi,
+-- đã miễn giữ trạng thái; nhớ phần đã chi. Đơn không có nghĩa vụ đang hiệu lực → 0 dòng.
+UPDATE cash.refund_obligations
+SET waive_reason  = CASE WHEN status = 'open' THEN 'order_reopened' ELSE waive_reason END,
+    status        = CASE WHEN status = 'open' THEN 'waived' ELSE status END,
+    reopened_at   = @now::timestamptz,
+    reopened_paid = paid_amount,
+    updated_at    = @now::timestamptz,
+    version       = version + 1
+WHERE order_id = @order_id
+  AND source = 'order_cancel'
+  AND reopened_at IS NULL;
 
 -- name: OpenReturnRefunds :one
 -- Phần chưa chi của các nghĩa vụ customer_return còn mở của đơn (đơn đã khóa): lúc hủy đơn, số này không hoàn lần hai.
@@ -19,14 +41,16 @@ WHERE order_id = @order_id
 -- name: ReturnRefundDue :one
 -- Phần tiền hoàn refund của phiếu khách trả return_id chưa được nghĩa vụ nào của đơn tính (đơn đã khóa): tổng tiền hoàn
 -- mọi phiếu khách trả kho đã nhận trừ nghĩa vụ hủy đơn và nghĩa vụ của các phiếu khác, trong khoảng 0 đến refund. Đơn
--- không có nghĩa vụ hủy → đúng bằng refund.
+-- không có nghĩa vụ hủy → đúng bằng refund. Nghĩa vụ hủy đã khép vì đơn mở lại, và phần đã chi cho các lần hủy trước,
+-- không tính (ADR-51).
 SELECT least(@refund::bigint, greatest(
            (SELECT coalesce(sum(v.refund_amount), 0)
             FROM ord.returns_v AS v
             WHERE v.order_id = @order_id AND v.kind = 'customer_return' AND v.status IN ('restocked', 'closed'))
-           - (SELECT coalesce(sum(o.amount), 0)
+           - (SELECT coalesce(sum(o.amount - o.reopened_paid), 0)
               FROM cash.refund_obligations AS o
               WHERE o.order_id = @order_id
+                AND o.reopened_at IS NULL
                 AND (o.source = 'order_cancel'
                      OR (o.source = 'customer_return' AND o.return_id <> @return_id::uuid))), 0))::bigint AS due;
 
