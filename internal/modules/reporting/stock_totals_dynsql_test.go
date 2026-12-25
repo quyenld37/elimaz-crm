@@ -2,7 +2,6 @@ package reporting_test
 
 import (
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -214,8 +213,38 @@ func TestStockTotals_EqualsRows(t *testing.T) {
 	})
 }
 
-// sumRows cộng mọi dòng của báo cáo tồn hôm nay với bộ lọc f (mỗi kho một lượt, trang 2 dòng), nhân giá trong Go.
+// sumRows cộng mọi dòng của báo cáo tồn hôm nay với bộ lọc f, nhân giá trong Go; kiểm luôn giá trị từng dòng.
 func (e stockEnv) sumRows(t *testing.T, u identity.AuthUser, f reporting.StockTotalsFilter, prices map[uuid.UUID]int64, costs map[uuid.UUID]*int64) totalsNums {
+	t.Helper()
+	var sum totalsNums
+	missing := map[uuid.UUID]bool{}
+	for _, row := range e.everyRow(t, u, f) {
+		sum.quantity += row.OnHand
+		sum.held += row.Held
+		sum.inTransit += row.InTransit
+		sum.available += row.Available
+		sum.rows++
+		var sale, cost *int64 // Có thể bán ≤ 0: không có giá trị
+		if row.Available > 0 {
+			sale = new(row.Available * prices[row.VariantID])
+			sum.sale += *sale
+			if c := costs[row.VariantID]; c != nil {
+				cost = new(row.Available * *c)
+				sum.cost += *cost
+			} else {
+				sum.missingRows++
+				missing[row.VariantID] = true
+			}
+		}
+		checkMoney(t, row.SKU+" giá bán", row.SaleValue, sale)
+		checkMoney(t, row.SKU+" giá vốn", row.CostValue, cost)
+	}
+	sum.missing = int64(len(missing))
+	return sum
+}
+
+// everyRow đọc mọi dòng của báo cáo tồn hôm nay với bộ lọc f: mỗi kho một lượt, trang 2 dòng.
+func (e stockEnv) everyRow(t *testing.T, u identity.AuthUser, f reporting.StockTotalsFilter) []reporting.StockRow {
 	t.Helper()
 	filters := []*uuid.UUID{nil}
 	if len(f.WarehouseIDs) > 0 {
@@ -224,45 +253,17 @@ func (e stockEnv) sumRows(t *testing.T, u identity.AuthUser, f reporting.StockTo
 			filters = append(filters, &id)
 		}
 	}
-	var sum totalsNums
-	var missing []uuid.UUID
+	var rows []reporting.StockRow
 	for _, wh := range filters {
 		p := reporting.StockParams{StockMatch: f.StockMatch, StockPage: reporting.StockPage{WarehouseID: wh, SKUPrefix: f.Q, Limit: 2}}
 		for {
 			r := e.mustStock(t, u, p)
-			for _, row := range r.Rows {
-				sum.quantity += row.OnHand
-				sum.held += row.Held
-				sum.inTransit += row.InTransit
-				sum.available += row.Available
-				sum.rows++
-				if row.Available <= 0 {
-					checkMoney(t, row.SKU+" giá bán", row.SaleValue, nil)
-					checkMoney(t, row.SKU+" giá vốn", row.CostValue, nil)
-					continue
-				}
-				sale := row.Available * prices[row.VariantID]
-				sum.sale += sale
-				checkMoney(t, row.SKU+" giá bán", row.SaleValue, &sale)
-				c := costs[row.VariantID]
-				if c == nil {
-					checkMoney(t, row.SKU+" giá vốn", row.CostValue, nil)
-					sum.missingRows++
-					if !slices.Contains(missing, row.VariantID) {
-						missing = append(missing, row.VariantID)
-					}
-					continue
-				}
-				cost := row.Available * *c
-				sum.cost += cost
-				checkMoney(t, row.SKU+" giá vốn", row.CostValue, &cost)
-			}
+			rows = append(rows, r.Rows...)
 			if r.Next == nil {
 				break
 			}
 			p.Cursor = r.Next.String()
 		}
 	}
-	sum.missing = int64(len(missing))
-	return sum
+	return rows
 }
