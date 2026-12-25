@@ -130,14 +130,14 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Thiếu quyền thì ẩn | Sonnet | ⬜ Chưa |  |  |
+| Màn 1 | Thiếu quyền thì ẩn | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/phan-quyen-man-hinh-2512` |
 | Màn 2 | Tab Nhân viên | Sonnet | ⬜ Chưa |  |  |
 | Màn 3 | Tab Phân quyền nhóm | Sonnet | ⬜ Chưa |  |  |
 | Màn 4 | Tab Phân quyền từng người | Sonnet | ⬜ Chưa |  |  |
 | Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | ⬜ Chưa |  |  |
 | Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | ⬜ Chưa |  |  |
+| PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/pq-1-tach-khoa-ban-hang-2512` |
 | PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ⬜ Chưa |  |  |
 | PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ⬜ Chưa |  |  |
 | PQ-4 | API bảng tích, quyền riêng | Opus | ⬜ Chưa |  |  |
