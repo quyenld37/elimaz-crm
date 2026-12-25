@@ -22,7 +22,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
-// CreateProduct (POST /api/v1/catalog/products, catalog.manage) tạo mẫu của người bán mặc định → 201.
+// CreateProduct (POST /api/v1/catalog/products, catalog.create) tạo mẫu của người bán mặc định → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductRequest, _ gen.CreateProductParams) (gen.CreateProductRes, error) {
@@ -63,7 +63,7 @@ func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductReque
 	return out.(*gen.Product), nil //nolint:forcetypeassert // fn trên trả *gen.Product
 }
 
-// GetProduct (GET /api/v1/catalog/products/{id}, catalog.read): mẫu của người bán mặc định, kèm articleHtml (bài viết
+// GetProduct (GET /api/v1/catalog/products/{id}, catalog.detail): mẫu của người bán mặc định, kèm articleHtml (bài viết
 // đã gắn ảnh bằng catalog.ResolveArticleImages rồi dựng bằng catalog.RenderArticleHTML — đúng các bước của
 // catalog.ArticleHTML, R7, Task M1-44b) và ảnh đang hiện (Task M1-44).
 //
@@ -85,7 +85,8 @@ func (h *handler) GetProduct(ctx context.Context, params gen.GetProductParams) (
 	return out, nil
 }
 
-// UpdateProduct (PATCH /api/v1/catalog/products/{id}, catalog.manage) sửa mẫu khi version còn khớp.
+// UpdateProduct (PATCH /api/v1/catalog/products/{id}, catalog.manage) sửa mẫu khi version còn khớp. Đổi trạng thái cần thêm
+// catalog.status, đổi trường khác cần catalog.update (PQ-2): module so với mẫu đang lưu, lệch → 403.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductRequest, params gen.UpdateProductParams) (gen.UpdateProductRes, error) {
@@ -116,6 +117,8 @@ func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductReque
 		patch.Measure = &m
 	}
 	out, err := h.catalogWriteAsDefaultSeller(ctx, http.StatusOK, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser, seller uuid.UUID) (any, error) {
+		patch.KeepStatus = !identity.Can(u, permCatalogStatus, nil)
+		patch.KeepFields = !identity.Can(u, permCatalogUpdate, nil)
 		p, err := w.UpdateProduct(ctx, tx, seller, params.ID, req.Version, patch, u)
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của catalog
@@ -128,7 +131,7 @@ func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductReque
 	return out.(*gen.Product), nil //nolint:forcetypeassert // fn trên trả *gen.Product
 }
 
-// AddVariant (POST /api/v1/catalog/products/{id}/variants, catalog.manage) thêm biến thể khi version mẫu còn khớp → 201.
+// AddVariant (POST /api/v1/catalog/products/{id}/variants, catalog.update) thêm biến thể khi version mẫu còn khớp → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) AddVariant(ctx context.Context, req *gen.AddVariantRequest, params gen.AddVariantParams) (gen.AddVariantRes, error) {
@@ -146,7 +149,7 @@ func (h *handler) AddVariant(ctx context.Context, req *gen.AddVariantRequest, pa
 	})
 }
 
-// UpdateVariant (PATCH /api/v1/catalog/variants/{id}, catalog.manage) sửa biến thể khi version còn khớp; costPrice
+// UpdateVariant (PATCH /api/v1/catalog/variants/{id}, catalog.update) sửa biến thể khi version còn khớp; costPrice
 // null bỏ giá nhập, vắng mặt thì giữ nguyên; gửi costPrice (kể cả null) cần catalog.cost.read.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -333,6 +336,12 @@ func articleBlockOut(b catalog.ArticleBlock) gen.ArticleBlock {
 // permCostRead là quyền xem giá nhập, giá vốn; gửi giá nhập cũng cần quyền này (SP-2, docs/quyen.md).
 const permCostRead = identity.Permission("catalog.cost.read")
 
+// Khóa của updateProduct (PQ-2), kiểm trong handler.
+const (
+	permCatalogUpdate = identity.Permission("catalog.update")
+	permCatalogStatus = identity.Permission("catalog.status")
+)
+
 // costView là phần giá nhập, giá vốn người gọi được xem. Allowed sai (cả giá trị rỗng): câu trả lời không có costPrice,
 // avgCost. Avg là Giá vốn theo biến thể; biến thể chưa có Giá vốn không có khóa. Dựng bằng costsOf.
 type costView struct {
@@ -418,7 +427,7 @@ func (h *handler) ListCategories(ctx context.Context) (gen.ListCategoriesRes, er
 	return &out, nil
 }
 
-// CreateCategory (POST /api/v1/catalog/categories, catalog.manage) → 201.
+// CreateCategory (POST /api/v1/catalog/categories, catalog.category.manage) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateCategory(ctx context.Context, req *gen.CreateCategoryRequest, _ gen.CreateCategoryParams) (gen.CreateCategoryRes, error) {
@@ -436,7 +445,7 @@ func (h *handler) CreateCategory(ctx context.Context, req *gen.CreateCategoryReq
 	return out.(*gen.Category), nil //nolint:forcetypeassert // fn trên trả *gen.Category
 }
 
-// UpdateCategory (PATCH /api/v1/catalog/categories/{id}, catalog.manage): có trường parentId là đổi cha (null → gốc).
+// UpdateCategory (PATCH /api/v1/catalog/categories/{id}, catalog.category.manage): có trường parentId là đổi cha (null → gốc).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateCategory(ctx context.Context, req *gen.UpdateCategoryRequest, params gen.UpdateCategoryParams) (gen.UpdateCategoryRes, error) {
@@ -461,7 +470,7 @@ func (h *handler) UpdateCategory(ctx context.Context, req *gen.UpdateCategoryReq
 	return out.(*gen.Category), nil //nolint:forcetypeassert // fn trên trả *gen.Category
 }
 
-// ArchiveCategory (POST /api/v1/catalog/categories/{id}/archive, catalog.manage).
+// ArchiveCategory (POST /api/v1/catalog/categories/{id}/archive, catalog.category.manage).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ArchiveCategory(ctx context.Context, req *gen.VersionRequest, params gen.ArchiveCategoryParams) (gen.ArchiveCategoryRes, error) {
@@ -493,7 +502,7 @@ func (h *handler) ListAttributes(ctx context.Context) (gen.ListAttributesRes, er
 	return &out, nil
 }
 
-// CreateAttribute (POST /api/v1/catalog/attributes, catalog.manage) → 201.
+// CreateAttribute (POST /api/v1/catalog/attributes, catalog.attribute.manage) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateAttribute(ctx context.Context, req *gen.CreateAttributeRequest, _ gen.CreateAttributeParams) (gen.CreateAttributeRes, error) {
@@ -508,7 +517,7 @@ func (h *handler) CreateAttribute(ctx context.Context, req *gen.CreateAttributeR
 	return out.(*gen.Attribute), nil //nolint:forcetypeassert // fn trên trả *gen.Attribute
 }
 
-// AddAttributeValue (POST /api/v1/catalog/attributes/{id}/values, catalog.manage) → 201.
+// AddAttributeValue (POST /api/v1/catalog/attributes/{id}/values, catalog.attribute_value.manage) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) AddAttributeValue(ctx context.Context, req *gen.AddAttributeValueRequest, params gen.AddAttributeValueParams) (gen.AddAttributeValueRes, error) {
@@ -523,7 +532,7 @@ func (h *handler) AddAttributeValue(ctx context.Context, req *gen.AddAttributeVa
 	return out.(*gen.AttributeValue), nil //nolint:forcetypeassert // fn trên trả *gen.AttributeValue
 }
 
-// UpdateAttribute (PATCH /api/v1/catalog/attributes/{id}, catalog.manage).
+// UpdateAttribute (PATCH /api/v1/catalog/attributes/{id}, catalog.attribute.manage).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateAttribute(ctx context.Context, req *gen.UpdateAttributeRequest, params gen.UpdateAttributeParams) (gen.UpdateAttributeRes, error) {
@@ -538,7 +547,7 @@ func (h *handler) UpdateAttribute(ctx context.Context, req *gen.UpdateAttributeR
 	return out.(*gen.Attribute), nil //nolint:forcetypeassert // fn trên trả *gen.Attribute
 }
 
-// DeleteAttribute (POST /api/v1/catalog/attributes/{id}/delete, catalog.manage) → 204.
+// DeleteAttribute (POST /api/v1/catalog/attributes/{id}/delete, catalog.attribute.manage) → 204.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteAttribute(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteAttributeParams) (gen.DeleteAttributeRes, error) {
@@ -550,7 +559,7 @@ func (h *handler) DeleteAttribute(ctx context.Context, req *gen.SoftDeleteReques
 	return &gen.DeleteAttributeNoContent{}, nil
 }
 
-// UpdateAttributeValue (PATCH /api/v1/catalog/attribute-values/{id}, catalog.manage).
+// UpdateAttributeValue (PATCH /api/v1/catalog/attribute-values/{id}, catalog.attribute_value.manage).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateAttributeValue(ctx context.Context, req *gen.UpdateAttributeValueRequest, params gen.UpdateAttributeValueParams) (gen.UpdateAttributeValueRes, error) {
@@ -565,7 +574,7 @@ func (h *handler) UpdateAttributeValue(ctx context.Context, req *gen.UpdateAttri
 	return out.(*gen.AttributeValue), nil //nolint:forcetypeassert // fn trên trả *gen.AttributeValue
 }
 
-// DeleteAttributeValue (POST /api/v1/catalog/attribute-values/{id}/delete, catalog.manage) → 204.
+// DeleteAttributeValue (POST /api/v1/catalog/attribute-values/{id}/delete, catalog.attribute_value.manage) → 204.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteAttributeValue(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteAttributeValueParams) (gen.DeleteAttributeValueRes, error) {
@@ -613,7 +622,7 @@ func (h *handler) ListTags(ctx context.Context) (gen.ListTagsRes, error) {
 	return &out, nil
 }
 
-// CreateTag (POST /api/v1/catalog/tags, catalog.manage) → 201.
+// CreateTag (POST /api/v1/catalog/tags, catalog.update) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateTag(ctx context.Context, req *gen.CreateTagRequest, _ gen.CreateTagParams) (gen.CreateTagRes, error) {
@@ -628,7 +637,7 @@ func (h *handler) CreateTag(ctx context.Context, req *gen.CreateTagRequest, _ ge
 	return out.(*gen.Tag), nil //nolint:forcetypeassert // fn trên trả *gen.Tag
 }
 
-// GetProductClassification (GET /api/v1/catalog/products/{id}/classification, catalog.read) trả danh mục, giá trị thuộc
+// GetProductClassification (GET /api/v1/catalog/products/{id}/classification, catalog.detail) trả danh mục, giá trị thuộc
 // tính, nhãn đang gán và version hiện tại của mẫu (của người bán mặc định).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -649,7 +658,7 @@ func (h *handler) GetProductClassification(ctx context.Context, params gen.GetPr
 	return classificationOut(pc), nil
 }
 
-// SetProductClassification (PUT /api/v1/catalog/products/{id}/classification, catalog.manage) thay toàn bộ phân loại
+// SetProductClassification (PUT /api/v1/catalog/products/{id}/classification, catalog.update) thay toàn bộ phân loại
 // của mẫu khi version còn khớp.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

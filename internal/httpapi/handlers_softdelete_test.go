@@ -29,10 +29,8 @@ func newSoftDeleteAPIEnv(t *testing.T) (e *customerAPIEnv, wh uuid.UUID) {
 	e.tenant, e.other = e.staff.Tenant(t, "A"), e.staff.Tenant(t, "B")
 	_, wh = seedSellerWarehouse(t, e.staff, e.tenant)
 	seedSellerWarehouse(t, e.staff, e.other)
-	all := []string{
-		"catalog.read", "catalog.manage", "customer.detail", "customer.create", "customer.write", "customer.delete", "inventory.read",
-		"inventory.suppliers.manage", "inventory.documents.create",
-	}
+	all := withSplit("catalog.read", "catalog.manage", "customer.detail", "customer.create", "customer.write", "customer.delete",
+		"inventory.read", "inventory.suppliers.manage", "inventory.documents.create")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, sdManager, "active"), all, "all", "")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, sdReader, "active"), []string{"catalog.read", "customer.detail", "inventory.read"}, "all", "")
 	e.staff.Grant(t, e.other, e.staff.User(t, e.other, sdOtherB, "active"), all, "all", "")
@@ -59,7 +57,7 @@ func TestSoftDeleteAPI_Product(t *testing.T) {
 	id := p["id"].(string) //nolint:forcetypeassert // test
 	path := "/api/v1/catalog/products/" + id
 
-	expect(t, "thiếu catalog.manage", e.send(http.MethodPost, path+"/delete", sdReader, sdVersion(p["version"])), http.StatusForbidden, "forbidden")
+	expect(t, "thiếu catalog.delete", e.send(http.MethodPost, path+"/delete", sdReader, sdVersion(p["version"])), http.StatusForbidden, "forbidden")
 	expect(t, "tenant khác", e.send(http.MethodPost, path+"/delete", sdOtherB, sdVersion(p["version"])), http.StatusNotFound, "not_found")
 	expect(t, "version cũ", e.send(http.MethodPost, path+"/delete", sdManager, `{"version":99}`), http.StatusConflict, "version_conflict")
 	d := mustOK(t, "deleteProduct", e.send(http.MethodPost, path+"/delete", sdManager, sdVersion(p["version"])), http.StatusOK)
@@ -67,7 +65,7 @@ func TestSoftDeleteAPI_Product(t *testing.T) {
 		t.Fatalf("mẫu đã xóa: %v", d)
 	}
 	expect(t, "đọc mẫu đã xóa", e.send(http.MethodGet, path, sdManager, ""), http.StatusNotFound, "not_found")
-	if got := idsOf(t, mustOKArray(t, "listDeletedProducts", e.send(http.MethodGet, "/api/v1/catalog/deleted-products", sdReader, ""))); len(got) != 1 || got[0] != id {
+	if got := idsOf(t, mustOKArray(t, "listDeletedProducts", e.send(http.MethodGet, "/api/v1/catalog/deleted-products", sdManager, ""))); len(got) != 1 || got[0] != id {
 		t.Fatalf("Đã xóa: %v", got)
 	}
 	if got := mustOKArray(t, "Đã xóa tenant B", e.send(http.MethodGet, "/api/v1/catalog/deleted-products", sdOtherB, "")); len(got) != 0 {
@@ -129,7 +127,7 @@ func TestSoftDeleteAPI_DeletedProductCover(t *testing.T) {
 	}
 
 	covers := map[any]map[string]any{}
-	for _, it := range mustOKArray(t, "listDeletedProducts", e.send(http.MethodGet, "/api/v1/catalog/deleted-products", sdReader, "")) {
+	for _, it := range mustOKArray(t, "listDeletedProducts", e.send(http.MethodGet, "/api/v1/catalog/deleted-products", sdManager, "")) {
 		row := it.(map[string]any) //nolint:forcetypeassert // test
 		c, _ := row["cover"].(map[string]any)
 		covers[row["id"]] = c

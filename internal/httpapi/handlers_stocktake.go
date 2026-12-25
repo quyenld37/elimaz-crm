@@ -170,13 +170,13 @@ func (h *handler) CancelStocktake(ctx context.Context, req *gen.VersionRequest, 
 	return out.(*gen.Stocktake), nil //nolint:forcetypeassert // fn trên trả *gen.Stocktake
 }
 
-// GetStocktake (GET …/stocktakes/{id}, inventory.read ở kho của phiên): phiên kèm dòng đếm và xem trước.
+// GetStocktake (GET …/stocktakes/{id}, inventory.stocktake.read ở kho của phiên): phiên kèm dòng đếm và xem trước.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetStocktake(ctx context.Context, params gen.GetStocktakeParams) (gen.GetStocktakeRes, error) {
 	var out *gen.Stocktake
 	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
-		s, ls, err := stocktakeAt(ctx, tx, u, params.ID, permInvRead)
+		s, ls, err := stocktakeAt(ctx, tx, u, params.ID, permStocktakeRead)
 		if err != nil {
 			return err
 		}
@@ -274,7 +274,7 @@ func shortOrders(ctx context.Context, tx pgx.Tx, s inventory.Shortage) ([]gen.St
 	return out, nil
 }
 
-// ListStocktakes (GET /api/v1/inventory/stocktakes, inventory.read; Task 695): không có warehouseId → mọi kho người gọi
+// ListStocktakes (GET /api/v1/inventory/stocktakes, inventory.stocktake.read; Task 695): không có warehouseId → mọi kho người gọi
 // được xem; có warehouseId mà không có quyền ở kho đó → 403. Kèm tên người mở phiên.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -283,7 +283,7 @@ func (h *handler) ListStocktakes(ctx context.Context, params gen.ListStocktakesP
 	if params.Cursor.Set {
 		f.Cursor = &params.Cursor.Value
 	}
-	ss, next, names, err := invListPage(ctx, h, params.WarehouseId,
+	ss, next, names, err := invListPage(ctx, h, params.WarehouseId, permStocktakeRead,
 		func(tx pgx.Tx, all bool, ids []uuid.UUID) ([]inventory.StocktakeSummary, *uuid.UUID, error) {
 			f.AllWarehouses, f.WarehouseIDs = all, ids
 			return inventory.ListStocktakes(ctx, tx, f)

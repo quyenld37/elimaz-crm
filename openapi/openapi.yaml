@@ -885,7 +885,7 @@ paths:
     post:
       operationId: createProduct
       summary: Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh EAN-13)
-      x-permission: catalog.manage
+      x-permission: catalog.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -932,7 +932,7 @@ paths:
     get:
       operationId: getProduct
       summary: Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả mẫu nháp, ngừng bán)
-      x-permission: catalog.read
+      x-permission: catalog.detail
       parameters:
         - $ref: "#/components/parameters/ProductID"
       responses:
@@ -947,6 +947,9 @@ paths:
     patch:
       operationId: updateProduct
       summary: Sửa tên, mô tả, bài viết, trạng thái của mẫu khi version còn khớp
+      description: >-
+        Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update; thiếu → 403 forbidden, không ghi gì.
+        Gửi lại đúng giá trị đang lưu không tính là đổi (PQ-2)
       x-permission: catalog.manage
       parameters:
         - $ref: "#/components/parameters/ProductID"
@@ -970,7 +973,7 @@ paths:
     post:
       operationId: addVariant
       summary: Thêm biến thể vào mẫu khi version của mẫu còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -996,7 +999,7 @@ paths:
       description: >-
         Thứ tự là thứ tự nhân viên và website thấy (Task 513). Danh sách thiếu, thừa, trùng hay có mã không thuộc mẫu →
         422 invalid_input; version cũ → 409 version_conflict. Version mẫu tăng 1, version biến thể không đổi.
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1022,7 +1025,7 @@ paths:
       description: >-
         color (không bắt buộc) là một màu đang có của biến thể trong mẫu. Tệp chưa ready hay không phải ảnh sản phẩm →
         409 file_not_ready; tệp đang gắn → 409 already_exists; tệp đã gắn rồi xóa → hồi lại ảnh cũ ở cuối. Tối đa 50 ảnh.
-      x-permission: catalog.manage
+      x-permission: catalog.image.upload
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1045,7 +1048,7 @@ paths:
     put:
       operationId: reorderProductImages
       summary: Đặt thứ tự ảnh đang hiện của mẫu (đúng đủ mã ảnh đang hiện) khi version còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1068,7 +1071,7 @@ paths:
     post:
       operationId: deleteProduct
       summary: 'Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website gỡ mẫu; mã, SKU, barcode vẫn giữ chỗ; Task 570, HV23)'
-      x-permission: catalog.manage
+      x-permission: catalog.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1091,7 +1094,7 @@ paths:
     post:
       operationId: restoreProduct
       summary: 'Khôi phục mẫu đã xóa khi version còn khớp; quá 30 ngày → 410 restore_expired (Task 570)'
-      x-permission: catalog.manage
+      x-permission: catalog.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1114,7 +1117,7 @@ paths:
     get:
       operationId: listDeletedProducts
       summary: '"Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570)'
-      x-permission: catalog.read
+      x-permission: catalog.delete
       responses:
         "200":
           description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
@@ -1130,7 +1133,7 @@ paths:
     delete:
       operationId: deleteProductImage
       summary: Xóa mềm một ảnh của mẫu (khôi phục được trong 30 ngày); ảnh đã xóa thì không đổi gì
-      x-permission: catalog.manage
+      x-permission: catalog.image.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1151,7 +1154,7 @@ paths:
       description: >-
         color phải là một màu đang có của biến thể trong mẫu (400 invalid_input nếu không). Ảnh đã xóa, của mẫu khác hay
         tenant khác → 404. Version mẫu tăng 1 như các thao tác ảnh khác.
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1175,7 +1178,7 @@ paths:
     post:
       operationId: restoreProductImage
       summary: Khôi phục ảnh đã xóa về vị trí cũ; quá 30 ngày → 410 restore_expired; ảnh đang hiện thì không đổi gì
-      x-permission: catalog.manage
+      x-permission: catalog.image.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1193,7 +1196,7 @@ paths:
     get:
       operationId: getOriginalImageURL
       summary: Đường dẫn tải ảnh gốc của một ảnh đang hiện, hạn 5 phút, tải về tên <mã mẫu>-<vị trí>.<đuôi> (TP05)
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1344,7 +1347,7 @@ paths:
     patch:
       operationId: updateVariant
       summary: Sửa SKU, barcode, màu, size, giá, giá nhập, trạng thái của biến thể khi version còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/VariantID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1382,7 +1385,7 @@ paths:
     post:
       operationId: createCategory
       summary: Tạo danh mục (tối đa 3 cấp; slug để trống thì sinh từ tên)
-      x-permission: catalog.manage
+      x-permission: catalog.category.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1404,7 +1407,7 @@ paths:
     patch:
       operationId: updateCategory
       summary: Sửa tên, slug, vị trí, cha của danh mục khi version còn khớp (không thành con của chính nó, cả cây con tối đa 3 cấp)
-      x-permission: catalog.manage
+      x-permission: catalog.category.manage
       parameters:
         - $ref: "#/components/parameters/CategoryID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1427,7 +1430,7 @@ paths:
     post:
       operationId: archiveCategory
       summary: Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa
-      x-permission: catalog.manage
+      x-permission: catalog.category.manage
       parameters:
         - $ref: "#/components/parameters/CategoryID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1465,7 +1468,7 @@ paths:
     post:
       operationId: createAttribute
       summary: Tạo thuộc tính (mã chữ thường, không trùng)
-      x-permission: catalog.manage
+      x-permission: catalog.attribute.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1487,7 +1490,7 @@ paths:
     post:
       operationId: addAttributeValue
       summary: Thêm giá trị vào thuộc tính (không trùng trong một thuộc tính)
-      x-permission: catalog.manage
+      x-permission: catalog.attribute_value.manage
       parameters:
         - $ref: "#/components/parameters/AttributeID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1510,7 +1513,7 @@ paths:
     patch:
       operationId: updateAttribute
       summary: Sửa tên, vị trí của thuộc tính khi version còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.attribute.manage
       parameters:
         - $ref: "#/components/parameters/AttributeID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1533,7 +1536,7 @@ paths:
     post:
       operationId: deleteAttribute
       summary: Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size, thuộc tính bắt buộc để lên kệ)
-      x-permission: catalog.manage
+      x-permission: catalog.attribute.manage
       parameters:
         - $ref: "#/components/parameters/AttributeID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1552,7 +1555,7 @@ paths:
     patch:
       operationId: updateAttributeValue
       summary: Sửa giá trị khi version còn khớp; đổi tên màu, size thì đổi cả biến thể và ảnh gắn màu
-      x-permission: catalog.manage
+      x-permission: catalog.attribute_value.manage
       parameters:
         - $ref: "#/components/parameters/AttributeValueID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1575,7 +1578,7 @@ paths:
     post:
       operationId: deleteAttributeValue
       summary: Xóa giá trị khi không sản phẩm chưa xóa nào dùng
-      x-permission: catalog.manage
+      x-permission: catalog.attribute_value.manage
       parameters:
         - $ref: "#/components/parameters/AttributeValueID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1609,7 +1612,7 @@ paths:
     post:
       operationId: createTag
       summary: Tạo nhãn kệ hàng (mã chữ thường, không trùng)
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1631,7 +1634,7 @@ paths:
     get:
       operationId: getProductClassification
       summary: Danh mục, giá trị thuộc tính, nhãn đang gán cho mẫu và version hiện tại của mẫu (màn sửa mẫu)
-      x-permission: catalog.read
+      x-permission: catalog.detail
       parameters:
         - $ref: "#/components/parameters/ProductID"
       responses:
@@ -1646,7 +1649,7 @@ paths:
     put:
       operationId: setProductClassification
       summary: Thay toàn bộ danh mục, giá trị thuộc tính, nhãn của mẫu khi version của mẫu còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1821,10 +1824,10 @@ paths:
       operationId: listBalances
       summary: Số dư từng biến thể ở một kho (tồn, lỗi, đang giữ, đang giao, có thể bán), biến thể mới tạo trước; lọc "Thiếu so với phần giữ", tìm theo barcode, SKU, mã mẫu, tên không dấu; trang theo con trỏ
       description: >-
-        Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã có dòng số dư ở kho đó. available =
+        Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã có dòng số dư ở kho đó. available =
         onHand − damaged − held − inTransit, có thể âm sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng
         available < 0. Biến thể khớp q tối đa 100.
-      x-permission: inventory.read
+      x-permission: inventory.balance.read
       parameters:
         - name: warehouseId
           in: query
@@ -1881,10 +1884,10 @@ paths:
       operationId: countBalances
       summary: 'Ô tóm tắt và số của nhãn lọc nhanh màn Tồn kho ở một kho, tính trên mọi mã của kho (Task 597)'
       description: >-
-        Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số dư ở kho (như listBalances).
+        Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số dư ở kho (như listBalances).
         variants: số mã; availableUnits, availableVariants: tổng cái và số mã đang bán có thể bán > 0; heldUnits: tổng
         đang giữ cho đơn; lowStock, outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
-      x-permission: inventory.read
+      x-permission: inventory.balance.read
       parameters:
         - name: warehouseId
           in: query
@@ -1905,7 +1908,7 @@ paths:
     get:
       operationId: listStockDocuments
       summary: Phiếu kho mới nhất trước, của các kho người gọi được xem (lọc kho, trạng thái, loại; trang theo con trỏ)
-      x-permission: inventory.read
+      x-permission: inventory.documents.read
       parameters:
         - name: warehouseId
           in: query
@@ -1950,7 +1953,9 @@ paths:
     post:
       operationId: createStockDocument
       summary: Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà cung cấp chỉ cho phiếu nhập
-      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
+      description: >-
+        Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu. Phiếu nhập của nhà
+        cung cấp đòi thêm inventory.receipt.create, phiếu trả nhà cung cấp inventory.supplier_return.create (PQ-2)
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1973,7 +1978,7 @@ paths:
     get:
       operationId: getStockDocument
       summary: Một phiếu kho kèm dòng
-      x-permission: inventory.read
+      x-permission: inventory.documents.detail
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
       responses:
@@ -1989,7 +1994,9 @@ paths:
     put:
       operationId: replaceStockDocumentLines
       summary: Thay toàn bộ dòng của phiếu nháp khi version còn khớp
-      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
+      description: >-
+        Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu. Phiếu nhập của nhà
+        cung cấp đòi thêm inventory.receipt.create, phiếu trả nhà cung cấp inventory.supplier_return.create (PQ-2)
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -2014,7 +2021,8 @@ paths:
       operationId: postStockDocument
       summary: Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
       description: >-
-        Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu. Dòng phiếu nhập có giá làm
+        Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu; phiếu của nhà cung cấp đòi
+        thêm khóa như createStockDocument. Dòng phiếu nhập có giá làm
         đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì
       x-permission: inventory.documents.post
       parameters:
@@ -2043,7 +2051,10 @@ paths:
         Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành xuất. Sổ kho ghi thêm phần chênh của từng
         mã, Giá vốn của các mã được tính lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi null thì
         bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm variantId, available. Phiếu nháp, đã xóa, loại
-        khác, hàng hoàn của đơn cũ → 409 document_not_editable
+        khác, hàng hoàn của đơn cũ → 409 document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2),
+        thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update, phiếu khác
+        inventory.documents.update (đổi đối tác giữa hai loại cần cả hai); đổi ghi chú inventory.documents.note; đổi số
+        lượng, giá, thêm dòng inventory.move_lines.update; bỏ dòng inventory.move_lines.delete
       x-permission: inventory.documents.post
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -2069,7 +2080,7 @@ paths:
       summary: Xóa phiếu nhập, xuất đã ghi sổ (KHO-5); tồn và Giá vốn trở lại như khi không có phiếu
       description: >-
         Phiếu đã xóa không còn ở danh sách, mở lại → 404. Lỗi như editPostedStockDocument
-      x-permission: inventory.documents.post
+      x-permission: inventory.documents.delete
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2088,6 +2099,7 @@ paths:
     post:
       operationId: cancelStockDocument
       summary: Hủy phiếu nháp
+      description: Phiếu của nhà cung cấp đòi thêm khóa như createStockDocument
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -2622,7 +2634,7 @@ paths:
       description: |
         Mỗi dòng là một biến thể trong một phiếu của listStockMoves; lọc, phạm vi kho, khoảng ngày, con trỏ và phần ẩn
         giá, ẩn tên khách như ở đó. variantId, productId lọc theo biến thể, theo mẫu (cả hai: phải khớp cả hai).
-      x-permission: inventory.read
+      x-permission: inventory.move_lines.read
       parameters:
         - name: warehouseId
           in: query
@@ -2713,7 +2725,7 @@ paths:
     get:
       operationId: listStocktakes
       summary: 'Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người gọi được xem, kèm số mã đã đếm, tổng chênh (cái), số mã chênh; trang theo con trỏ (Task 695)'
-      x-permission: inventory.read
+      x-permission: inventory.stocktake.read
       parameters:
         - name: warehouseId
           in: query
@@ -2770,7 +2782,7 @@ paths:
     get:
       operationId: getStocktake
       summary: Phiên kiểm kho kèm dòng đếm và xem trước chênh lệch
-      x-permission: inventory.read
+      x-permission: inventory.stocktake.read
       parameters:
         - $ref: "#/components/parameters/StocktakeID"
       responses:
@@ -4101,7 +4113,7 @@ paths:
     post:
       operationId: createTrafficSource
       summary: 'Tạo nguồn đơn (tên không trùng) (Task M2-15)'
-      x-permission: order.settings.manage
+      x-permission: order.source.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -4123,7 +4135,7 @@ paths:
     patch:
       operationId: updateTrafficSource
       summary: 'Đổi tên, bật tắt, vị trí nguồn đơn khi version còn khớp (Task M2-15)'
-      x-permission: order.settings.manage
+      x-permission: order.source.manage
       parameters:
         - $ref: "#/components/parameters/TrafficSourceID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -5617,7 +5629,7 @@ paths:
     get:
       operationId: getWarehousePickup
       summary: 'Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ warehouseId, version) (Task M3-41)'
-      x-permission: fulfillment.settings.manage
+      x-permission: shop.settings.manage
       parameters:
         - $ref: "#/components/parameters/WarehouseID"
       responses:
@@ -5632,7 +5644,7 @@ paths:
     put:
       operationId: setWarehousePickup
       summary: 'Địa chỉ lấy hàng của kho khi version còn khớp; audit chỉ ghi tên trường (Task M3-09)'
-      x-permission: fulfillment.settings.manage
+      x-permission: shop.settings.manage
       parameters:
         - $ref: "#/components/parameters/WarehouseID"
         - $ref: "#/components/parameters/IdempotencyKey"

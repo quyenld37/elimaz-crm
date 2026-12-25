@@ -25,10 +25,24 @@ import (
 // (tạo phiếu) hoặc kho của phiếu (đọc trong cùng transaction). Audit ghi ở đây (inventory không được nhập identity).
 
 const (
-	permInvRead     = identity.Permission("inventory.read")
-	permDocCreate   = identity.Permission("inventory.documents.create")
-	permDocPost     = identity.Permission("inventory.documents.post")
-	defaultDocLimit = 50
+	permInvRead       = identity.Permission("inventory.read")
+	permBalanceRead   = identity.Permission("inventory.balance.read")
+	permDocRead       = identity.Permission("inventory.documents.read")
+	permDocDetail     = identity.Permission("inventory.documents.detail")
+	permStocktakeRead = identity.Permission("inventory.stocktake.read")
+	permMoveLinesRead = identity.Permission("inventory.move_lines.read")
+	permDocCreate     = identity.Permission("inventory.documents.create")
+	permDocPost       = identity.Permission("inventory.documents.post")
+	permDocDelete     = identity.Permission("inventory.documents.delete")
+	// Khóa kiểm trong handler (PQ-2): theo loại phiếu, theo phần sửa của phiếu đã ghi sổ.
+	permReceiptCreate     = identity.Permission("inventory.receipt.create")
+	permSupplierReturn    = identity.Permission("inventory.supplier_return.create")
+	permDocUpdate         = identity.Permission("inventory.documents.update")
+	permSupplierDocUpdate = identity.Permission("inventory.supplier_documents.update")
+	permDocNote           = identity.Permission("inventory.documents.note")
+	permMoveLinesUpdate   = identity.Permission("inventory.move_lines.update")
+	permMoveLinesDelete   = identity.Permission("inventory.move_lines.delete")
+	defaultDocLimit       = 50
 )
 
 func warehouseScope(id uuid.UUID) *identity.Scope {
@@ -135,17 +149,40 @@ func (h *handler) UpdateSupplier(ctx context.Context, req *gen.UpdateSupplierReq
 	return out.(*gen.Supplier), nil //nolint:forcetypeassert // fn trên trả *gen.Supplier
 }
 
-// documentPerms thêm vào base quyền riêng của phiếu điều chỉnh: phiếu này đổi tồn không qua kiểm kho nên đòi cả
-// inventory.documents.post và inventory.stocktake.apply (vai trò Kho có quyền ghi sổ, không có quyền áp chênh lệch).
-func documentPerms(kind string, base identity.Permission) []identity.Permission {
-	if kind != inventory.KindAdjust {
-		return []identity.Permission{base}
+// documentPerms thêm vào base quyền riêng của loại phiếu. Phiếu điều chỉnh đổi tồn không qua kiểm kho nên đòi cả
+// inventory.documents.post và inventory.stocktake.apply (vai trò Kho có quyền ghi sổ, không có quyền áp chênh lệch). Phiếu
+// của nhà cung cấp: supplierDocPerms.
+func documentPerms(kind, party string, hasSupplier bool, base identity.Permission) []identity.Permission {
+	if kind == inventory.KindAdjust {
+		return []identity.Permission{base, permDocPost, permStocktakeApply}
 	}
-	return []identity.Permission{base, permDocPost, permStocktakeApply}
+	return supplierDocPerms(kind, party, hasSupplier, base)
 }
 
-// CreateStockDocument (POST /api/v1/inventory/documents, inventory.documents.create theo kho; phiếu điều chỉnh cần cả
-// inventory.documents.post và inventory.stocktake.apply) → 201.
+// supplierDocPerms thêm vào base khóa của phiếu nhà cung cấp (PQ-2): phiếu nhập inventory.receipt.create, phiếu trả hàng
+// inventory.supplier_return.create. Phiếu khác chỉ cần base.
+func supplierDocPerms(kind, party string, hasSupplier bool, base identity.Permission) []identity.Permission {
+	switch {
+	case !inventory.IsSupplierDocument(kind, party, hasSupplier):
+		return []identity.Permission{base}
+	case kind == inventory.KindImport:
+		return []identity.Permission{base, permReceiptCreate}
+	default:
+		return []identity.Permission{base, permSupplierReturn}
+	}
+}
+
+// editDenied là phần của phiếu đã ghi sổ ở kho warehouseID mà u không được sửa (PQ-2); module so với phiếu đang lưu.
+func editDenied(u identity.AuthUser, warehouseID uuid.UUID) inventory.EditDeny {
+	lacks := func(p identity.Permission) bool { return canAt(u, warehouseID, p) != nil }
+	return inventory.EditDeny{
+		Supplier: lacks(permSupplierDocUpdate), Other: lacks(permDocUpdate), Note: lacks(permDocNote),
+		Lines: lacks(permMoveLinesUpdate), RemoveLines: lacks(permMoveLinesDelete), HiddenCost: !costAccess(u).Allowed,
+	}
+}
+
+// CreateStockDocument (POST /api/v1/inventory/documents, inventory.documents.create theo kho; quyền thêm theo loại
+// phiếu: documentPerms) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateStockDocument(ctx context.Context, req *gen.CreateStockDocumentRequest, _ gen.CreateStockDocumentParams) (gen.CreateStockDocumentRes, error) {
@@ -155,7 +192,7 @@ func (h *handler) CreateStockDocument(ctx context.Context, req *gen.CreateStockD
 	if req.SupplierId.Set {
 		in.SupplierID = &req.SupplierId.Value
 	}
-	perms := documentPerms(in.Kind, permDocCreate)
+	perms := documentPerms(in.Kind, in.Party, in.SupplierID != nil, permDocCreate)
 	out, err := h.inventoryWrite(ctx, http.StatusCreated, func(tx pgx.Tx, _ inventory.Writer, u identity.AuthUser) (any, error) {
 		if err := canAt(u, in.WarehouseID, perms...); err != nil {
 			return nil, err
@@ -172,8 +209,8 @@ func (h *handler) CreateStockDocument(ctx context.Context, req *gen.CreateStockD
 	return out.(*gen.StockDocument), nil //nolint:forcetypeassert // fn trên trả *gen.StockDocument
 }
 
-// ReplaceStockDocumentLines (PUT …/documents/{id}/lines, inventory.documents.create ở kho của phiếu; điều chỉnh: cả
-// inventory.documents.post và inventory.stocktake.apply).
+// ReplaceStockDocumentLines (PUT …/documents/{id}/lines, inventory.documents.create ở kho của phiếu; quyền thêm theo
+// loại phiếu đang lưu: documentPerms).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ReplaceStockDocumentLines(ctx context.Context, req *gen.ReplaceStockDocumentLinesRequest,
@@ -188,7 +225,7 @@ func (h *handler) ReplaceStockDocumentLines(ctx context.Context, req *gen.Replac
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		if err := canAt(u, cur.WarehouseID, documentPerms(cur.Kind, permDocCreate)...); err != nil {
+		if err := canAt(u, cur.WarehouseID, documentPerms(cur.Kind, cur.Party, cur.SupplierID != nil, permDocCreate)...); err != nil {
 			return nil, err
 		}
 		d, err := inventory.ReplaceLines(ctx, tx, params.ID, req.Version, lines)
@@ -203,8 +240,8 @@ func (h *handler) ReplaceStockDocumentLines(ctx context.Context, req *gen.Replac
 	return out.(*gen.StockDocument), nil //nolint:forcetypeassert // fn trên trả *gen.StockDocument
 }
 
-// PostStockDocument (POST …/documents/{id}/post, inventory.documents.post ở kho của phiếu; điều chỉnh, theo loại đã lưu:
-// cả inventory.stocktake.apply): ghi sổ, đổi tồn, tính lại Giá vốn. updateImportPrice: đổi cả Giá nhập của sản phẩm, đòi
+// PostStockDocument (POST …/documents/{id}/post, inventory.documents.post ở kho của phiếu; quyền thêm theo loại phiếu
+// đang lưu: documentPerms): ghi sổ, đổi tồn, tính lại Giá vốn. updateImportPrice: đổi cả Giá nhập của sản phẩm, đòi
 // thêm catalog.cost.read.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -214,7 +251,7 @@ func (h *handler) PostStockDocument(ctx context.Context, req *gen.PostStockDocum
 		if err != nil {
 			return nil, err
 		}
-		if err := canAt(u, cur.WarehouseID, documentPerms(cur.Kind, permDocPost)...); err != nil {
+		if err := canAt(u, cur.WarehouseID, documentPerms(cur.Kind, cur.Party, cur.SupplierID != nil, permDocPost)...); err != nil {
 			return nil, err
 		}
 		if req.UpdateImportPrice.Value {
@@ -267,13 +304,13 @@ func (h *handler) setImportPrices(ctx context.Context, tx pgx.Tx, u identity.Aut
 	return nil
 }
 
-// postedWrite là inventoryWrite trên phiếu id khi người gọi có inventory.documents.post ở kho của phiếu; cur là phiếu trước
+// postedWrite là inventoryWrite trên phiếu id khi người gọi có quyền perm ở kho của phiếu; cur là phiếu trước
 // khi ghi (đọc không khóa).
-func (h *handler) postedWrite(ctx context.Context, status int, id uuid.UUID,
+func (h *handler) postedWrite(ctx context.Context, status int, id uuid.UUID, perm identity.Permission,
 	change func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error),
 ) (any, error) {
 	return h.inventoryWrite(ctx, status, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser) (any, error) {
-		cur, err := documentAt(ctx, tx, u, id, permDocPost)
+		cur, err := documentAt(ctx, tx, u, id, perm)
 		if err != nil {
 			return nil, err
 		}
@@ -281,9 +318,9 @@ func (h *handler) postedWrite(ctx context.Context, status int, id uuid.UUID,
 	})
 }
 
-// EditPostedStockDocument (PUT …/documents/{id}/posted, inventory.documents.post ở kho của phiếu): sửa phiếu nhập, xuất đã
-// ghi sổ. Người thiếu catalog.cost.read gửi được giá (gõ từ giấy của nhà cung cấp, như phiếu nháp) nhưng không đọc lại
-// được; dòng không gửi unitCost giữ giá cũ.
+// EditPostedStockDocument (PUT …/documents/{id}/posted, inventory.documents.post ở kho của phiếu; quyền thêm theo phần
+// sửa: editDenied): sửa phiếu nhập, xuất đã ghi sổ. Người thiếu catalog.cost.read gửi được giá (gõ từ giấy của nhà cung
+// cấp, như phiếu nháp) nhưng không đọc lại được; dòng không gửi unitCost giữ giá cũ.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) EditPostedStockDocument(ctx context.Context, req *gen.EditPostedStockDocumentRequest,
@@ -299,7 +336,8 @@ func (h *handler) EditPostedStockDocument(ctx context.Context, req *gen.EditPost
 		}
 		in.Lines = append(in.Lines, line)
 	}
-	out, err := h.postedWrite(ctx, http.StatusOK, params.ID, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error) {
+	out, err := h.postedWrite(ctx, http.StatusOK, params.ID, permDocPost, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error) {
+		in.Deny = editDenied(u, cur.WarehouseID)
 		d, err := w.EditPosted(ctx, tx, params.ID, req.Version, in, staffActor(u))
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
@@ -312,14 +350,14 @@ func (h *handler) EditPostedStockDocument(ctx context.Context, req *gen.EditPost
 	return out.(*gen.StockDocument), nil //nolint:forcetypeassert // fn trên trả *gen.StockDocument
 }
 
-// DeletePostedStockDocument (POST …/documents/{id}/delete, inventory.documents.post ở kho của phiếu): xóa phiếu nhập, xuất
+// DeletePostedStockDocument (POST …/documents/{id}/delete, inventory.documents.delete ở kho của phiếu): xóa phiếu nhập, xuất
 // đã ghi sổ → 204.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeletePostedStockDocument(ctx context.Context, req *gen.StockDocumentVersion,
 	params gen.DeletePostedStockDocumentParams,
 ) (gen.DeletePostedStockDocumentRes, error) {
-	if _, err := h.postedWrite(ctx, http.StatusNoContent, params.ID, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error) {
+	if _, err := h.postedWrite(ctx, http.StatusNoContent, params.ID, permDocDelete, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser, cur inventory.Document) (any, error) {
 		if err := w.DeletePosted(ctx, tx, params.ID, req.Version, staffActor(u)); err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
@@ -330,13 +368,17 @@ func (h *handler) DeletePostedStockDocument(ctx context.Context, req *gen.StockD
 	return &gen.DeletePostedStockDocumentNoContent{}, nil
 }
 
-// CancelStockDocument (POST …/documents/{id}/cancel, inventory.documents.create ở kho của phiếu): hủy phiếu nháp.
+// CancelStockDocument (POST …/documents/{id}/cancel, inventory.documents.create ở kho của phiếu; phiếu nhà cung cấp:
+// supplierDocPerms): hủy phiếu nháp.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CancelStockDocument(ctx context.Context, req *gen.StockDocumentVersion, params gen.CancelStockDocumentParams) (gen.CancelStockDocumentRes, error) {
 	out, err := h.inventoryWrite(ctx, http.StatusOK, func(tx pgx.Tx, _ inventory.Writer, u identity.AuthUser) (any, error) {
 		cur, err := documentAt(ctx, tx, u, params.ID, permDocCreate)
 		if err != nil {
+			return nil, err
+		}
+		if err := canAt(u, cur.WarehouseID, supplierDocPerms(cur.Kind, cur.Party, cur.SupplierID != nil, permDocCreate)...); err != nil {
 			return nil, err
 		}
 		if err := inventory.CancelDocument(ctx, tx, params.ID, req.Version, staffActor(u)); err != nil {
@@ -354,7 +396,7 @@ func (h *handler) CancelStockDocument(ctx context.Context, req *gen.StockDocumen
 	return out.(*gen.StockDocument), nil //nolint:forcetypeassert // fn trên trả *gen.StockDocument
 }
 
-// GetStockDocument (GET …/documents/{id}, inventory.read ở kho của phiếu); phiếu đã xóa → 404.
+// GetStockDocument (GET …/documents/{id}, inventory.documents.detail ở kho của phiếu); phiếu đã xóa → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetStockDocument(ctx context.Context, params gen.GetStockDocumentParams) (gen.GetStockDocumentRes, error) {
@@ -364,7 +406,7 @@ func (h *handler) GetStockDocument(ctx context.Context, params gen.GetStockDocum
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của inventory
 		}
-		if err := canAt(u, d.WarehouseID, permInvRead); err != nil {
+		if err := canAt(u, d.WarehouseID, permDocDetail); err != nil {
 			return err
 		}
 		if d.DeletedAt != nil {
@@ -378,7 +420,7 @@ func (h *handler) GetStockDocument(ctx context.Context, params gen.GetStockDocum
 	return out, nil
 }
 
-// ListStockDocuments (GET /api/v1/inventory/documents, inventory.read): không có warehouseId → mọi kho người gọi được
+// ListStockDocuments (GET /api/v1/inventory/documents, inventory.documents.read): không có warehouseId → mọi kho người gọi được
 // xem; có warehouseId mà không có quyền ở kho đó → 403.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -389,7 +431,7 @@ func (h *handler) ListStockDocuments(ctx context.Context, params gen.ListStockDo
 	if params.Cursor.Set {
 		f.Cursor = &params.Cursor.Value
 	}
-	ds, next, names, err := invListPage(ctx, h, params.WarehouseId,
+	ds, next, names, err := invListPage(ctx, h, params.WarehouseId, permDocRead,
 		func(tx pgx.Tx, all bool, ids []uuid.UUID) ([]inventory.Document, *uuid.UUID, error) {
 			f.AllWarehouses, f.WarehouseIDs = all, ids
 			return inventory.ListDocuments(ctx, tx, f)
@@ -408,16 +450,16 @@ func (h *handler) ListStockDocuments(ctx context.Context, params gen.ListStockDo
 	return page, nil
 }
 
-// invListPage đọc một trang danh sách inventory.read trong phạm vi kho của người gọi (invListScope), kèm tên người
+// invListPage đọc một trang danh sách cần quyền perm trong phạm vi kho của người gọi (invListScope), kèm tên người
 // (actor) của từng dòng đọc cùng tx.
-func invListPage[T any](ctx context.Context, h *handler, wh gen.OptUUID,
+func invListPage[T any](ctx context.Context, h *handler, wh gen.OptUUID, perm identity.Permission,
 	list func(tx pgx.Tx, all bool, ids []uuid.UUID) ([]T, *uuid.UUID, error), actor func(T) *uuid.UUID,
 ) ([]T, *uuid.UUID, map[uuid.UUID]string, error) {
 	var items []T
 	var next *uuid.UUID
 	var names map[uuid.UUID]string
 	err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
-		all, ids, err := invListScope(u, wh)
+		all, ids, err := invListScope(u, wh, perm)
 		if err != nil {
 			return err
 		}
@@ -430,14 +472,14 @@ func invListPage[T any](ctx context.Context, h *handler, wh gen.OptUUID,
 	return items, next, names, err
 }
 
-// invListScope là phạm vi kho của một danh sách inventory.read (phiếu kho, lần kiểm): có warehouseId → đúng kho đó (không
-// có quyền → 403); không có → mọi kho người gọi được xem.
-func invListScope(u identity.AuthUser, wh gen.OptUUID) (bool, []uuid.UUID, error) {
+// invListScope là phạm vi kho của một danh sách cần quyền perm (phiếu kho, lần kiểm, nhập xuất): có warehouseId → đúng kho
+// đó (không có quyền → 403); không có → mọi kho người gọi được xem.
+func invListScope(u identity.AuthUser, wh gen.OptUUID, perm identity.Permission) (bool, []uuid.UUID, error) {
 	if !wh.Set {
-		all, ids := readableWarehouses(u, permInvRead)
+		all, ids := readableWarehouses(u, perm)
 		return all, ids, nil
 	}
-	if err := canAt(u, wh.Value, permInvRead); err != nil {
+	if err := canAt(u, wh.Value, perm); err != nil {
 		return false, nil, err
 	}
 	return false, []uuid.UUID{wh.Value}, nil

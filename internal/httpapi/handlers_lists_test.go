@@ -104,7 +104,7 @@ func TestListsAPI(t *testing.T) {
 	}
 }
 
-// listUsers tạo người đọc của test danh sách: listReaderW1 (inventory.read chỉ ở kho w1, thêm catalog.read mọi nơi khi
+// listUsers tạo người đọc của test danh sách: listReaderW1 (inventory.read và khóa tách từ nó chỉ ở kho w1, thêm catalog.read mọi nơi khi
 // readerCatalog), listCatalogOnly (catalog.read), listOtherB ở tenant B2 với quyền otherB mọi nơi.
 func (e *invAPIEnv) listUsers(readerCatalog bool, otherB string) {
 	t := e.t
@@ -112,11 +112,11 @@ func (e *invAPIEnv) listUsers(readerCatalog bool, otherB string) {
 	if readerCatalog {
 		e.staff.Grant(t, e.tenant, reader, []string{"catalog.read"}, "all", "")
 	}
-	e.staff.Grant(t, e.tenant, reader, []string{"inventory.read"}, "warehouse", e.w1.String())
+	e.staff.Grant(t, e.tenant, reader, withSplit("inventory.read"), "warehouse", e.w1.String())
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, listCatalogOnly, "active"), []string{"catalog.read"}, "all", "")
 	b := e.staff.Tenant(t, "B2")
 	seedSellerWarehouse(t, e.staff, b)
-	e.staff.Grant(t, b, e.staff.User(t, b, listOtherB, "active"), []string{otherB}, "all", "")
+	e.staff.Grant(t, b, e.staff.User(t, b, listOtherB, "active"), withSplit(otherB), "all", "")
 }
 
 // mustOKArray đòi 200 và thân là mảng JSON.
@@ -148,7 +148,7 @@ func TestListBalancesAPI(t *testing.T) {
 	e.listUsers(false, "inventory.read")
 
 	base := "/api/v1/inventory/balances?warehouseId="
-	expect(t, "không có inventory.read", e.do(http.MethodGet, base+e.w1.String(), listCatalogOnly, "", ""),
+	expect(t, "không có inventory.balance.read", e.do(http.MethodGet, base+e.w1.String(), listCatalogOnly, "", ""),
 		http.StatusForbidden, "forbidden")
 	expect(t, "kho w2 bằng quyền kho w1", e.do(http.MethodGet, base+e.w2.String(), listReaderW1, "", ""),
 		http.StatusForbidden, "forbidden")
