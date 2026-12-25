@@ -19,3 +19,6 @@ func SymmetricDiff(a, b []GrantInput) []GrantInput { return symmetricDiff(a, b) 
 func CreateServiceKeyWith(ctx context.Context, tx pgx.Tx, in CreateServiceKeyInput, r io.Reader) (ServiceKey, string, error) {
 	return createServiceKey(ctx, tx, in, r)
 }
+
+// OwnerOnly mở ownerOnly cho test bảng tích.
+func OwnerOnly() map[Permission]string { return ownerOnly() }
