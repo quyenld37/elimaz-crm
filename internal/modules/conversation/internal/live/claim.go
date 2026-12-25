@@ -36,7 +36,7 @@ const AskNotRequested = "not_requested"
 const (
 	maxClaimLines  = 20
 	maxClaimQty    = 20
-	externalRefFmt = "fb_comment:%s"
+	externalRefFmt = order.LiveRefPrefix + "%s"
 	// noTemplateText là lý do khi bấm xin địa chỉ mà Page chưa chọn mẫu xin địa chỉ và người bấm không chọn mẫu.
 	noTemplateText = "Page chưa chọn mẫu xin địa chỉ"
 )
