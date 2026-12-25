@@ -12,12 +12,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment/internal/store"
+	"elimaz.com.vn/crm/internal/platform/db"
 )
 
 // Mẫu in của shop (plan cai-dat-may-chu, CD-3): mỗi lần Lưu là một dòng mới của fulfillment.print_template_versions, bản
 // mới nhất là bản đang dùng. Mẫu gốc nằm ở console; máy chủ chỉ giữ bản shop đã sửa.
 
-// ErrPrintVersionNotFound: không có bản mẫu in với mã này (hay của tenant khác).
+// ErrPrintVersionNotFound là lỗi không có bản mẫu in với mã này (hay của tenant khác).
 var ErrPrintVersionNotFound = errors.New("fulfillment: không có bản mẫu in này")
 
 const (
@@ -79,7 +80,7 @@ func ListPrintTemplates(ctx context.Context, tx pgx.Tx) ([]PrintTemplate, error)
 	}
 	for _, r := range rows {
 		if i := slices.Index(kinds, r.Kind); i >= 0 {
-			out[i] = PrintTemplate{Kind: r.Kind, Body: textPtr(r.Body), Copies: r.Copies, Version: r.Version}
+			out[i] = PrintTemplate{Kind: r.Kind, Body: db.TextPtr(r.Body), Copies: r.Copies, Version: r.Version}
 		}
 	}
 	return out, nil
@@ -95,29 +96,31 @@ func SavePrintTemplate(ctx context.Context, tx pgx.Tx, a Actor, next PrintTempla
 	if next.Copies < minCopies || next.Copies > maxCopies {
 		return PrintTemplateChange{}, &SettingOutOfRangeError{Field: "copies"}
 	}
+	var body pgtype.Text // NULL: mẫu gốc
 	if next.Body != nil {
 		if err := ValidateBody(next.Kind, *next.Body); err != nil {
 			return PrintTemplateChange{}, err
 		}
+		body = pgtype.Text{String: *next.Body, Valid: true}
 	}
 	q := store.New(tx)
 	now := PrintTemplate{Kind: next.Kind, Copies: minCopies}
 	row, err := q.CurrentPrintTemplate(ctx, next.Kind)
 	switch {
 	case err == nil:
-		now = PrintTemplate{Kind: row.Kind, Body: textPtr(row.Body), Copies: row.Copies, Version: row.Version}
+		now = PrintTemplate{Kind: row.Kind, Body: db.TextPtr(row.Body), Copies: row.Copies, Version: row.Version}
 	case !errors.Is(err, pgx.ErrNoRows):
 		return PrintTemplateChange{}, fmt.Errorf("đọc mẫu in: %w", err)
 	}
 	if now.Version != next.Version {
 		return PrintTemplateChange{}, fmt.Errorf("lưu mẫu in: %w", ErrVersionConflict)
 	}
-	if now.Copies == next.Copies && textParam(now.Body) == textParam(next.Body) {
+	if now.Copies == next.Copies && row.Body == body {
 		return PrintTemplateChange{Before: now, After: now}, nil
 	}
 	next.Version++
 	id, err := q.InsertPrintTemplateVersion(ctx, store.InsertPrintTemplateVersionParams{
-		TenantID: a.TenantID, Kind: next.Kind, Version: next.Version, Body: textParam(next.Body),
+		TenantID: a.TenantID, Kind: next.Kind, Version: next.Version, Body: body,
 		Copies: next.Copies, CreatedBy: a.UserID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -166,20 +169,6 @@ func GetPrintTemplateVersion(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Prin
 		PrintTemplateVersion: PrintTemplateVersion{
 			ID: r.ID, Kind: r.Kind, Version: r.Version, Copies: r.Copies, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt,
 		},
-		Body: textPtr(r.Body), Previous: textPtr(r.PreviousBody), PreviousCopies: r.PreviousCopies,
+		Body: db.TextPtr(r.Body), Previous: db.TextPtr(r.PreviousBody), PreviousCopies: r.PreviousCopies,
 	}, nil
-}
-
-func textPtr(t pgtype.Text) *string {
-	if !t.Valid {
-		return nil
-	}
-	return &t.String
-}
-
-func textParam(s *string) pgtype.Text {
-	if s == nil {
-		return pgtype.Text{}
-	}
-	return pgtype.Text{String: *s, Valid: true}
 }

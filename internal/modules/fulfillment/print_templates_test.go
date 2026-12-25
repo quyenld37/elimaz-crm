@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
+	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
@@ -27,6 +28,18 @@ func newPrintEnv(t *testing.T) *printEnv {
 	return &printEnv{t: t, s: s, tenant: a, user: s.User(t, a, "mau-in@elimaz.test", "active")}
 }
 
+// app chạy fn bằng crm_app như máy chủ thật: đúng quyền trên bảng và RLS của tenant (s.Exec, s.TryExec chạy bằng chủ bảng).
+func (e *printEnv) app(tenant uuid.UUID, fn func(pgx.Tx) error) error {
+	return tenancy.WithTenant(e.t.Context(), e.s.App, tenant, fn) //nolint:wrapcheck // test
+}
+
+func (e *printEnv) exec(tenant uuid.UUID, fn func(pgx.Tx) error) {
+	e.t.Helper()
+	if err := e.app(tenant, fn); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 // save lưu mẫu kind từ version; body "" là quay về mẫu gốc.
 func (e *printEnv) save(kind, body string, copies int16, version int32) (c fulfillment.PrintTemplateChange, err error) {
 	e.t.Helper()
@@ -34,7 +47,7 @@ func (e *printEnv) save(kind, body string, copies int16, version int32) (c fulfi
 	if body != "" {
 		next.Body = &body
 	}
-	err = e.s.TryExec(e.t.Context(), e.tenant, func(tx pgx.Tx) (err error) {
+	err = e.app(e.tenant, func(tx pgx.Tx) (err error) {
 		c, err = fulfillment.SavePrintTemplate(e.t.Context(), tx, fulfillment.Actor{TenantID: e.tenant, UserID: e.user}, next)
 		return err //nolint:wrapcheck // test
 	})
@@ -52,7 +65,7 @@ func (e *printEnv) mustSave(kind, body string, copies int16, version int32) fulf
 
 func (e *printEnv) current(tenant uuid.UUID, kind string) (out fulfillment.PrintTemplate) {
 	e.t.Helper()
-	e.s.Exec(e.t, tenant, func(tx pgx.Tx) error {
+	e.exec(tenant, func(tx pgx.Tx) error {
 		all, err := fulfillment.ListPrintTemplates(e.t.Context(), tx)
 		for _, p := range all {
 			if p.Kind == kind {
@@ -69,7 +82,7 @@ func (e *printEnv) current(tenant uuid.UUID, kind string) (out fulfillment.Print
 
 func (e *printEnv) history(tenant uuid.UUID, f fulfillment.PrintHistoryFilter) (out []fulfillment.PrintTemplateVersion) {
 	e.t.Helper()
-	e.s.Exec(e.t, tenant, func(tx pgx.Tx) (err error) {
+	e.exec(tenant, func(tx pgx.Tx) (err error) {
 		out, _, err = fulfillment.ListPrintTemplateVersions(e.t.Context(), tx, f)
 		return err //nolint:wrapcheck // test
 	})
@@ -101,7 +114,7 @@ func TestTemplate_SaveAndHistory(t *testing.T) {
 	if p := e.current(e.tenant, "a5"); p.Version != 2 || bodyOf(p.Body) != "<p>Hai</p>" || p.Copies != 3 {
 		t.Errorf("bản đang dùng: %+v", p)
 	}
-	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
+	e.exec(e.tenant, func(tx pgx.Tx) error {
 		d, err := fulfillment.GetPrintTemplateVersion(t.Context(), tx, second.ID)
 		if err == nil && (bodyOf(d.Body) != "<p>Hai</p>" || bodyOf(d.Previous) != "<p>Một</p>" || d.Copies != 3 || d.PreviousCopies != 1) {
 			t.Errorf("so hai bản: %+v", d)
@@ -172,7 +185,7 @@ func TestTemplate_BackToDefault(t *testing.T) {
 	if p := e.current(e.tenant, "nhan"); p.Body != nil || p.Version != 2 {
 		t.Errorf("sau khi về mẫu gốc: %+v", p)
 	}
-	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
+	e.exec(e.tenant, func(tx pgx.Tx) error {
 		d, err := fulfillment.GetPrintTemplateVersion(t.Context(), tx, back.ID)
 		if err == nil && (d.Body != nil || bodyOf(d.Previous) != "<p>Riêng</p>") {
 			t.Errorf("bản về mẫu gốc: %+v", d)
@@ -223,7 +236,7 @@ func TestTemplate_AppendOnly(t *testing.T) {
 		"UPDATE fulfillment.print_template_versions SET body = '<p>Đè</p>'",
 		"DELETE FROM fulfillment.print_template_versions",
 	} {
-		err := e.s.TryExec(t.Context(), e.tenant, func(tx pgx.Tx) error {
+		err := e.app(e.tenant, func(tx pgx.Tx) error {
 			_, err := tx.Exec(t.Context(), q)
 			return err //nolint:wrapcheck // test
 		})
@@ -242,7 +255,7 @@ func TestTemplate_OtherTenant(t *testing.T) {
 	if h := e.history(b, fulfillment.PrintHistoryFilter{}); len(h) != 0 {
 		t.Errorf("tenant B thấy lịch sử của A: %+v", h)
 	}
-	err := e.s.TryExec(t.Context(), b, func(tx pgx.Tx) error {
+	err := e.app(b, func(tx pgx.Tx) error {
 		_, err := fulfillment.GetPrintTemplateVersion(t.Context(), tx, mine.ID)
 		return err //nolint:wrapcheck // test
 	})

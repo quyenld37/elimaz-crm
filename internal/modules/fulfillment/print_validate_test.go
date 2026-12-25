@@ -299,7 +299,7 @@ func checkPrinted(t *testing.T, s string) {
 	}
 }
 
-// FuzzValidateBody: không hoảng; mẫu đã nhận thì sau khi điền giá trị xấu nhất (kể cả khối bị bỏ, lặp nhiều lần) vẫn
+// FuzzValidateBody kiểm: không hoảng; mẫu đã nhận thì sau khi điền giá trị xấu nhất (kể cả khối bị bỏ, lặp nhiều lần) vẫn
 // chỉ có thẻ và thuộc tính trong danh sách.
 func FuzzValidateBody(f *testing.F) {
 	for _, kind := range fulfillment.PrintKinds() {
