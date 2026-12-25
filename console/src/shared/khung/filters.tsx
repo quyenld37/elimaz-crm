@@ -3,6 +3,7 @@ import { Lock, Search, X } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
+import { RANGES, RANGE_TEXT } from "./range";
 
 /** Giá trị của ô chọn khi không lọc (Select không nhận chuỗi rỗng). */
 const NONE = "none";
@@ -51,6 +52,14 @@ export function FilterSelect({
     </Select>
   );
 }
+
+/** Các kỳ lọc trong SelectContent. */
+export const RangeOptions = () =>
+  RANGES.map((r) => (
+    <SelectItem key={r} value={r}>
+      {RANGE_TEXT[r]}
+    </SelectItem>
+  ));
 
 export function SearchBox({
   label,
