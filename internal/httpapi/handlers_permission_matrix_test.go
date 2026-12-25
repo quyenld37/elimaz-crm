@@ -153,8 +153,9 @@ func TestPermissionMatrixAPI_SetFunction(t *testing.T) {
 		t.Fatalf("thân: %v", r)
 	}
 	rec := put("f2", "vendor", rowPrintLabel, true, 1)
-	expect(t, "version cũ", rec, http.StatusConflict, "version_conflict")
-	if role, _ := decodeJSON(t, rec)["role"].(map[string]any); role["version"] != float64(2) || !slices.Contains(listOf(t, role, "ticked"), any(rowOrderList)) {
+	expect(t, "version cũ", rec, http.StatusConflict, "") // thân có thêm role nên không qua decodeErr
+	body := decodeJSON(t, rec)
+	if role, _ := body["role"].(map[string]any); body["error"] != "version_conflict" || role["version"] != float64(2) || !slices.Contains(listOf(t, role, "ticked"), any(rowOrderList)) {
 		t.Errorf("409 phải kèm bản mới của nhóm: %s", rec.Body.String())
 	}
 	locked := slices.IndexFunc(identity.Functions(), func(f identity.FunctionRow) bool { return f.Level == 3 && f.State == identity.FunctionLocked })
