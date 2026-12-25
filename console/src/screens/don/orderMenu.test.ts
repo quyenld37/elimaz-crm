@@ -5,7 +5,7 @@ import { LABEL_ORDER } from "./labels";
 import { orderMenu, type MenuOrder } from "./orderMenu";
 import { STATUS_FILTERS, TABS, sliceCount, sliceQuery } from "./tabs";
 
-const all = () => true;
+const all: (p: string) => boolean = () => true;
 const acts = (o: Partial<MenuOrder> & { label: OrderLabel }, can = all) =>
   orderMenu({ cancelKind: "customer", tracking: false, ...o }, can).flatMap((m) => m.act ?? []);
 
@@ -71,6 +71,45 @@ describe("orderMenu", () => {
     expect(menu.map((m) => m.text)).not.toContain("Xóa");
     expect(menu.some((m) => m.why?.startsWith("Cần quyền") === true)).toBe(false);
     expect(orderMenu({ label: "new", cancelKind: "customer", tracking: false }, () => false)).toEqual([]);
+  });
+
+  it("mục đang chờ hãng trả lời cũng ẩn khi thiếu quyền của việc đó", () => {
+    const waiting = (can: (p: string) => boolean) =>
+      orderMenu({ label: "sending", cancelKind: "customer", tracking: false }, can).flatMap((m) =>
+        m.why === undefined ? [] : m.text,
+      );
+    expect(waiting(all)).toEqual(["Sửa", "Hủy đơn", "Xóa"]);
+    expect(waiting((p) => p === "order.update")).toEqual(["Sửa"]);
+    expect(waiting((p) => p === "order.read")).toEqual([]);
+  });
+
+  const without =
+    (...missing: string[]) =>
+    (p: string) =>
+      !missing.includes(p);
+  const has =
+    (label: OrderLabel, missing: string, extra: Partial<MenuOrder> = {}) =>
+    (act: string) =>
+      acts({ label, ...extra }, without(missing)).some((x) => x === act);
+
+  it("mỗi việc theo đúng khóa quyền mới", () => {
+    expect(has("new", "order.confirm")("wait")).toBe(true);
+    expect(has("new", "order.cancel")("wait")).toBe(false);
+    expect(has("awaiting_customer", "order.cancel")("unwait")).toBe(false);
+    expect(has("new", "order.copy")("copy")).toBe(false);
+    expect(has("new", "order.create")("copy")).toBe(false);
+  });
+
+  it("gửi hãng đơn chưa xác nhận, đơn hủy cần thêm quyền xác nhận; đơn đã xác nhận thì không", () => {
+    expect(has("new", "order.confirm")("ship")).toBe(false);
+    expect(has("cancelled", "order.confirm")("reopenShip")).toBe(false);
+    expect(has("confirmed", "order.confirm")("ship")).toBe(true);
+  });
+
+  it("báo hãng hủy đơn cần cả hủy đơn lẫn hủy đơn đã gửi hãng", () => {
+    expect(has("shipping", "order.cancel")("carrierCancel")).toBe(false);
+    expect(has("shipping", "fulfillment.cancel")("carrierCancel")).toBe(false);
+    expect(has("new", "fulfillment.cancel")("cancel")).toBe(true);
   });
 
   it("Xóa chỉ có ở đơn chưa gửi hãng hoặc đã hủy không còn mã vận đơn", () => {

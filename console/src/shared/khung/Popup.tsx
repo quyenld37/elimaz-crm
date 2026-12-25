@@ -32,6 +32,7 @@ export function Popup({
   size = "sm",
   busy = false,
   dirty = false,
+  closable = true,
   onClose,
   children,
 }: {
@@ -44,6 +45,8 @@ export function Popup({
   busy?: boolean;
   /** Còn chữ chưa lưu: bấm ra ngoài và Esc không đóng, để khỏi mất chữ; nút Hủy và dấu x vẫn đóng. */
   dirty?: boolean;
+  /** false: không có nút đóng, Escape không đóng (đăng nhập lại). */
+  closable?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -52,7 +55,7 @@ export function Popup({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open && !busy && closable) onClose();
       }}
     >
       <DialogContent
@@ -70,6 +73,7 @@ export function Popup({
           e.preventDefault();
           first.focus();
         }}
+        showCloseButton={closable}
         onCloseAutoFocus={returnFocus}
         className={cn("flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl", SIZE[size])}
       >

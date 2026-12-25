@@ -15,6 +15,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
+import type { OrderListLine } from "../../api";
 import {
   type Columns,
   Money,
@@ -27,13 +28,15 @@ import {
   thumbSrc,
   ColumnHead,
   ColumnTable,
+  PERM,
   PickAll,
 } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import { areaText, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
 import type { OrderColumnId } from "./orderColumns";
 import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
-import type { ListLine, OrderRow } from "./pendingApi";
+import type { OrderRow } from "./pendingApi";
 import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
 
@@ -51,7 +54,7 @@ export interface RowProps {
   fresh: string | null;
   onAct: (act: ActKey, o: OrderRow) => void;
   onlyCustomer: (id: string) => void;
-  newFor: (customerId: string) => void;
+  newFor: (o: OrderRow) => void;
 }
 
 export const menuOrder = (o: OrderRow): MenuOrder => ({
@@ -78,7 +81,7 @@ function FromOrder({ o, p }: { o: OrderRow; p: RowProps }) {
   );
 }
 
-const linesOf = (o: OrderRow): readonly (ListLine | undefined)[] =>
+const linesOf = (o: OrderRow): readonly (OrderListLine | undefined)[] =>
   o.lines === undefined || o.lines.length === 0 ? [undefined] : o.lines;
 
 function Status({ o, p, className }: { o: OrderRow; p: RowProps; className?: string }) {
@@ -127,31 +130,37 @@ function PhoneMenu({ o, p }: { o: OrderRow; p: RowProps }) {
         >
           <Filter /> Lọc đơn của khách
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className="py-1.5"
-          disabled={!p.can("order.create")}
-          onSelect={() => {
-            p.newFor(o.customerId);
-          }}
-        >
-          <Plus /> Tạo đơn cho khách
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="py-1.5">
-          <a href={`tel:${phone}`}>
-            <Phone /> Gọi điện
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="py-1.5"
-          onSelect={() =>
-            void navigator.clipboard.writeText(phone).then(
-              () => toast.success("Đã sao chép số"),
-              () => toast.error("Trình duyệt không cho sao chép"),
-            )
-          }
-        >
-          <Copy /> Sao chép số
-        </DropdownMenuItem>
+        {p.can(PERM.orderCreate) && (
+          <DropdownMenuItem
+            className="py-1.5"
+            onSelect={() => {
+              p.newFor(o);
+            }}
+          >
+            <Plus /> Tạo đơn cho khách
+          </DropdownMenuItem>
+        )}
+        {/* Số đang bị che: không gọi, không sao chép được. */}
+        {!isMasked(phone) && (
+          <>
+            <DropdownMenuItem asChild className="py-1.5">
+              <a href={`tel:${phone}`}>
+                <Phone /> Gọi điện
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="py-1.5"
+              onSelect={() =>
+                void navigator.clipboard.writeText(phone).then(
+                  () => toast.success("Đã sao chép số"),
+                  () => toast.error("Trình duyệt không cho sao chép"),
+                )
+              }
+            >
+              <Copy /> Sao chép số
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -167,7 +176,7 @@ function Flags({ o }: { o: OrderRow }) {
   );
 }
 
-function Goods({ l, o }: { l: ListLine | undefined; o: OrderRow }) {
+function Goods({ l, o }: { l: OrderListLine | undefined; o: OrderRow }) {
   return (
     <div className="flex items-center gap-2.5">
       <Thumb src={thumbSrc(l?.thumbnail ?? o.thumbnails?.[0])} />
@@ -179,7 +188,7 @@ function Goods({ l, o }: { l: ListLine | undefined; o: OrderRow }) {
   );
 }
 
-function Price({ l }: { l: ListLine | undefined }) {
+function Price({ l }: { l: OrderListLine | undefined }) {
   if (l === undefined) return null;
   return (
     <>
@@ -280,7 +289,7 @@ function OrderCell({
 }: {
   id: OrderColumnId;
   o: OrderRow;
-  l: ListLine | undefined;
+  l: OrderListLine | undefined;
   p: RowProps;
   c: Columns<OrderColumnId>;
 }) {

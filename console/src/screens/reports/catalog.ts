@@ -1,10 +1,30 @@
 // Danh sách báo cáo của trang /bao-cao (plan docs/plan/bao-cao.md, bảng "Từng mục của Nhanh"): đúng tên, đúng thứ tự.
-// Mục có `path` là làm được (cần `permission`); không có `path` là chưa làm, hiện mờ có ổ khóa.
+// Mục có `path` là làm được (cần `access`); không có `path` là chưa làm, hiện mờ có ổ khóa.
+
+import type { Screen } from "../../app/nav";
+
+/** Quyền mở một báo cáo, cùng nghĩa với Screen của menu. */
+export type ReportAccessRule = Pick<Screen, "permission" | "orPermissions" | "alsoRequires">;
+
+// Máy chủ đòi khóa riêng của từng báo cáo, và report.sales.read cho phạm vi Page của số liệu.
+const sales = (permission: string, ...orPermissions: string[]): ReportAccessRule => ({
+  permission,
+  orPermissions,
+  alsoRequires: ["report.sales.read"],
+});
+
+export const REPORT_ACCESS = {
+  revenue: sales("report.revenue.read"),
+  status: sales("report.order_status.read"),
+  source: sales("report.channel.read", "report.source.read"),
+  sellers: sales("report.best_sellers.read"),
+  stock: { permission: "report.inventory.read" },
+} as const satisfies Record<string, ReportAccessRule>;
 
 export interface ReportItem {
   title: string;
   path?: string;
-  permission?: string;
+  access?: ReportAccessRule;
 }
 
 export interface ReportGroup {
@@ -12,14 +32,13 @@ export interface ReportGroup {
   items: readonly ReportItem[];
 }
 
-const sales = (title: string, path: string): ReportItem => ({ title, path, permission: "report.sales.read" });
 const later = (...titles: string[]): ReportItem[] => titles.map((title) => ({ title }));
 
 export const CATALOG: readonly ReportGroup[] = [
   {
     title: "Doanh thu",
     items: [
-      sales("Theo thời gian", "/bao-cao/doanh-thu"),
+      { title: "Theo thời gian", path: "/bao-cao/doanh-thu", access: REPORT_ACCESS.revenue },
       ...later(
         "Theo cửa hàng",
         "Theo nhân viên",
@@ -35,8 +54,8 @@ export const CATALOG: readonly ReportGroup[] = [
   {
     title: "Đơn hàng",
     items: [
-      sales("Theo trạng thái", "/bao-cao/trang-thai"),
-      sales("Theo kênh bán và nguồn", "/bao-cao/kenh-ban"),
+      { title: "Theo trạng thái", path: "/bao-cao/trang-thai", access: REPORT_ACCESS.status },
+      { title: "Theo kênh bán và nguồn", path: "/bao-cao/kenh-ban", access: REPORT_ACCESS.source },
       ...later(
         "Đơn tạo theo thời gian",
         "Đơn thành công",
@@ -55,14 +74,14 @@ export const CATALOG: readonly ReportGroup[] = [
   {
     title: "Kho",
     items: [
-      { title: "Tồn theo trạng thái", path: "/bao-cao/ton-kho", permission: "report.inventory.read" },
+      { title: "Tồn theo trạng thái", path: "/bao-cao/ton-kho", access: REPORT_ACCESS.stock },
       ...later("Xuất nhập tồn theo sản phẩm", "Chi tiết sản phẩm xuất nhập kho"),
     ],
   },
   {
     title: "Sản phẩm",
     items: [
-      sales("Bán chạy", "/bao-cao/ban-chay"),
+      { title: "Bán chạy", path: "/bao-cao/ban-chay", access: REPORT_ACCESS.sellers },
       ...later("Tốc độ bán", "Danh mục theo cửa hàng", "Khoảng giá", "Theo ngày", "Theo thuộc tính"),
     ],
   },

@@ -1492,10 +1492,17 @@ func (*AffiliateLedger) getAffiliateLedgerRes() {}
 
 // Ref: #/components/schemas/AffiliateList
 type AffiliateList struct {
+	// Số dòng của bộ lọc đang xem, mọi trang.
+	Total      int32                   `json:"total"`
 	Items      []AffiliateListItem     `json:"items"`
 	Counts     AffiliateListCounts     `json:"counts"`
 	NextCursor OptString               `json:"nextCursor"`
 	Summary    OptAffiliateListSummary `json:"summary"`
+}
+
+// GetTotal returns the value of Total.
+func (s *AffiliateList) GetTotal() int32 {
+	return s.Total
 }
 
 // GetItems returns the value of Items.
@@ -1516,6 +1523,11 @@ func (s *AffiliateList) GetNextCursor() OptString {
 // GetSummary returns the value of Summary.
 func (s *AffiliateList) GetSummary() OptAffiliateListSummary {
 	return s.Summary
+}
+
+// SetTotal sets the value of Total.
+func (s *AffiliateList) SetTotal(val int32) {
+	s.Total = val
 }
 
 // SetItems sets the value of Items.
@@ -14085,10 +14097,17 @@ func (s *Commission) SetCreatedAt(val time.Time) {
 
 // Ref: #/components/schemas/CommissionDetail
 type CommissionDetail struct {
+	// Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc.
+	RuleName    OptString             `json:"ruleName"`
 	Commission  Commission            `json:"commission"`
 	Attribution Attribution           `json:"attribution"`
 	Ledger      []LedgerEntry         `json:"ledger"`
 	Payouts     []CommissionPayoutRef `json:"payouts"`
+}
+
+// GetRuleName returns the value of RuleName.
+func (s *CommissionDetail) GetRuleName() OptString {
+	return s.RuleName
 }
 
 // GetCommission returns the value of Commission.
@@ -14109,6 +14128,11 @@ func (s *CommissionDetail) GetLedger() []LedgerEntry {
 // GetPayouts returns the value of Payouts.
 func (s *CommissionDetail) GetPayouts() []CommissionPayoutRef {
 	return s.Payouts
+}
+
+// SetRuleName sets the value of RuleName.
+func (s *CommissionDetail) SetRuleName(val OptString) {
+	s.RuleName = val
 }
 
 // SetCommission sets the value of Commission.
@@ -14135,9 +14159,16 @@ func (*CommissionDetail) getAffiliateCommissionRes() {}
 
 // Ref: #/components/schemas/CommissionList
 type CommissionList struct {
+	// Số dòng của bộ lọc đang xem, mọi trang.
+	Total      int32                `json:"total"`
 	Items      []Commission         `json:"items"`
 	NextCursor OptString            `json:"nextCursor"`
 	Summary    OptCommissionSummary `json:"summary"`
+}
+
+// GetTotal returns the value of Total.
+func (s *CommissionList) GetTotal() int32 {
+	return s.Total
 }
 
 // GetItems returns the value of Items.
@@ -14153,6 +14184,11 @@ func (s *CommissionList) GetNextCursor() OptString {
 // GetSummary returns the value of Summary.
 func (s *CommissionList) GetSummary() OptCommissionSummary {
 	return s.Summary
+}
+
+// SetTotal sets the value of Total.
+func (s *CommissionList) SetTotal(val int32) {
+	s.Total = val
 }
 
 // SetItems sets the value of Items.
@@ -15800,15 +15836,16 @@ type Coupon struct {
 	MaxDiscount OptMoney `json:"maxDiscount"`
 	MinSubtotal Money    `json:"minSubtotal"`
 	// Rỗng = mọi kênh.
-	Channels         []string     `json:"channels"`
-	MaxUses          OptInt32     `json:"maxUses"`
-	UsedCount        int32        `json:"usedCount"`
-	RemainingUses    OptInt32     `json:"remainingUses"`
-	PerCustomerLimit OptInt32     `json:"perCustomerLimit"`
-	ReleaseOnCancel  bool         `json:"releaseOnCancel"`
-	ValidFrom        time.Time    `json:"validFrom"`
-	ValidTo          time.Time    `json:"validTo"`
-	Status           CouponStatus `json:"status"`
+	Channels         []string           `json:"channels"`
+	MaxUses          OptInt32           `json:"maxUses"`
+	UsedCount        int32              `json:"usedCount"`
+	RemainingUses    OptInt32           `json:"remainingUses"`
+	PerCustomerLimit OptInt32           `json:"perCustomerLimit"`
+	ReleaseOnCancel  bool               `json:"releaseOnCancel"`
+	ValidFrom        time.Time          `json:"validFrom"`
+	ValidTo          time.Time          `json:"validTo"`
+	Status           CouponStatus       `json:"status"`
+	CodeState        OptCouponCodeState `json:"codeState"`
 	// Mã gắn với một khách hoặc một SĐT (không trả SĐT đầy đủ).
 	Bound bool `json:"bound"`
 	// SĐT gắn mã, dạng che giữa "0905 *** 781" (Task 487).
@@ -15912,6 +15949,11 @@ func (s *Coupon) GetValidTo() time.Time {
 // GetStatus returns the value of Status.
 func (s *Coupon) GetStatus() CouponStatus {
 	return s.Status
+}
+
+// GetCodeState returns the value of CodeState.
+func (s *Coupon) GetCodeState() OptCouponCodeState {
+	return s.CodeState
 }
 
 // GetBound returns the value of Bound.
@@ -16037,6 +16079,11 @@ func (s *Coupon) SetValidTo(val time.Time) {
 // SetStatus sets the value of Status.
 func (s *Coupon) SetStatus(val CouponStatus) {
 	s.Status = val
+}
+
+// SetCodeState sets the value of CodeState.
+func (s *Coupon) SetCodeState(val OptCouponCodeState) {
+	s.CodeState = val
 }
 
 // SetBound sets the value of Bound.
@@ -16350,6 +16397,64 @@ func (s *CouponCheck) SetRemainingUses(val OptInt32) {
 }
 
 func (*CouponCheck) checkCouponRes() {}
+
+// Trạng thái từng mã, trùng thì lấy cái đứng trước: cancelled (đã tắt), used
+// (hết lượt), given (đã trao cho khách), new (KM-3).
+// Ref: #/components/schemas/CouponCodeState
+type CouponCodeState string
+
+const (
+	CouponCodeStateCancelled CouponCodeState = "cancelled"
+	CouponCodeStateUsed      CouponCodeState = "used"
+	CouponCodeStateGiven     CouponCodeState = "given"
+	CouponCodeStateNew       CouponCodeState = "new"
+)
+
+// AllValues returns all CouponCodeState values.
+func (CouponCodeState) AllValues() []CouponCodeState {
+	return []CouponCodeState{
+		CouponCodeStateCancelled,
+		CouponCodeStateUsed,
+		CouponCodeStateGiven,
+		CouponCodeStateNew,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CouponCodeState) MarshalText() ([]byte, error) {
+	switch s {
+	case CouponCodeStateCancelled:
+		return []byte(s), nil
+	case CouponCodeStateUsed:
+		return []byte(s), nil
+	case CouponCodeStateGiven:
+		return []byte(s), nil
+	case CouponCodeStateNew:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CouponCodeState) UnmarshalText(data []byte) error {
+	switch CouponCodeState(data) {
+	case CouponCodeStateCancelled:
+		*s = CouponCodeStateCancelled
+		return nil
+	case CouponCodeStateUsed:
+		*s = CouponCodeStateUsed
+		return nil
+	case CouponCodeStateGiven:
+		*s = CouponCodeStateGiven
+		return nil
+	case CouponCodeStateNew:
+		*s = CouponCodeStateNew
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/CouponCounts
 type CouponCounts struct {
@@ -22697,6 +22802,8 @@ type Error struct {
 	Available OptInt32 `json:"available"`
 	// Chỉ có ở identity_taken — gốc của khách đang giữ danh tính.
 	OwnerId OptUUID `json:"ownerId"`
+	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT.
+	AffiliateId OptUUID `json:"affiliateId"`
 	// Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước.
 	BlockingMergeId OptUUID               `json:"blockingMergeId"`
 	Reason          OptCouponRejectReason `json:"reason"`
@@ -22770,6 +22877,11 @@ func (s *Error) GetAvailable() OptInt32 {
 // GetOwnerId returns the value of OwnerId.
 func (s *Error) GetOwnerId() OptUUID {
 	return s.OwnerId
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *Error) GetAffiliateId() OptUUID {
+	return s.AffiliateId
 }
 
 // GetBlockingMergeId returns the value of BlockingMergeId.
@@ -22900,6 +23012,11 @@ func (s *Error) SetAvailable(val OptInt32) {
 // SetOwnerId sets the value of OwnerId.
 func (s *Error) SetOwnerId(val OptUUID) {
 	s.OwnerId = val
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *Error) SetAffiliateId(val OptUUID) {
+	s.AffiliateId = val
 }
 
 // SetBlockingMergeId sets the value of BlockingMergeId.
@@ -23152,6 +23269,7 @@ func (*ErrorStatusCode) countLivePendingRes()               {}
 func (*ErrorStatusCode) countOrderRequestsRes()             {}
 func (*ErrorStatusCode) countOrdersRes()                    {}
 func (*ErrorStatusCode) countProductsRes()                  {}
+func (*ErrorStatusCode) countPromotionProgramsRes()         {}
 func (*ErrorStatusCode) countRefundObligationsRes()         {}
 func (*ErrorStatusCode) countWebCampaignsRes()              {}
 func (*ErrorStatusCode) createAffiliateAdjustmentRes()      {}
@@ -23291,6 +23409,7 @@ func (*ErrorStatusCode) getPrintTemplateVersionRes()        {}
 func (*ErrorStatusCode) getPrintTemplatesRes()              {}
 func (*ErrorStatusCode) getProductClassificationRes()       {}
 func (*ErrorStatusCode) getProductRes()                     {}
+func (*ErrorStatusCode) getPromotionProgramRes()            {}
 func (*ErrorStatusCode) getReturnRes()                      {}
 func (*ErrorStatusCode) getSalesBestSellersRes()            {}
 func (*ErrorStatusCode) getSalesCarriersReportRes()         {}
@@ -23394,6 +23513,7 @@ func (*ErrorStatusCode) listPendingDraftsRes()              {}
 func (*ErrorStatusCode) listPermissionsRes()                {}
 func (*ErrorStatusCode) listPrintTemplateHistoryRes()       {}
 func (*ErrorStatusCode) listProductsRes()                   {}
+func (*ErrorStatusCode) listPromotionProgramsRes()          {}
 func (*ErrorStatusCode) listReconcileFindingsRes()          {}
 func (*ErrorStatusCode) listRefundObligationsRes()          {}
 func (*ErrorStatusCode) listReplyTemplatesRes()             {}
@@ -23415,6 +23535,7 @@ func (*ErrorStatusCode) listStocktakesRes()                 {}
 func (*ErrorStatusCode) listStuckShipmentsRes()             {}
 func (*ErrorStatusCode) listSuppliersRes()                  {}
 func (*ErrorStatusCode) listTagsRes()                       {}
+func (*ErrorStatusCode) listTopSellersRes()                 {}
 func (*ErrorStatusCode) listTrafficSourcesRes()             {}
 func (*ErrorStatusCode) listUnmappedLocationsRes()          {}
 func (*ErrorStatusCode) listUnmatchedCarrierEventsRes()     {}
@@ -23512,6 +23633,7 @@ func (*ErrorStatusCode) setPresenceRes()                    {}
 func (*ErrorStatusCode) setProductClassificationRes()       {}
 func (*ErrorStatusCode) setProductImageColorRes()           {}
 func (*ErrorStatusCode) setShipmentManualStatusRes()        {}
+func (*ErrorStatusCode) setStaffAccessRes()                 {}
 func (*ErrorStatusCode) setWarehousePickupRes()             {}
 func (*ErrorStatusCode) setWebCampaignStateRes()            {}
 func (*ErrorStatusCode) setWebIntakeRes()                   {}
@@ -31569,6 +31691,143 @@ type ListTagsOKApplicationJSON []Tag
 
 func (*ListTagsOKApplicationJSON) listTagsRes() {}
 
+type ListTopSellersDir string
+
+const (
+	ListTopSellersDirDesc ListTopSellersDir = "desc"
+	ListTopSellersDirAsc  ListTopSellersDir = "asc"
+)
+
+// AllValues returns all ListTopSellersDir values.
+func (ListTopSellersDir) AllValues() []ListTopSellersDir {
+	return []ListTopSellersDir{
+		ListTopSellersDirDesc,
+		ListTopSellersDirAsc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListTopSellersDir) MarshalText() ([]byte, error) {
+	switch s {
+	case ListTopSellersDirDesc:
+		return []byte(s), nil
+	case ListTopSellersDirAsc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListTopSellersDir) UnmarshalText(data []byte) error {
+	switch ListTopSellersDir(data) {
+	case ListTopSellersDirDesc:
+		*s = ListTopSellersDirDesc
+		return nil
+	case ListTopSellersDirAsc:
+		*s = ListTopSellersDirAsc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListTopSellersLevel string
+
+const (
+	ListTopSellersLevelSku     ListTopSellersLevel = "sku"
+	ListTopSellersLevelProduct ListTopSellersLevel = "product"
+)
+
+// AllValues returns all ListTopSellersLevel values.
+func (ListTopSellersLevel) AllValues() []ListTopSellersLevel {
+	return []ListTopSellersLevel{
+		ListTopSellersLevelSku,
+		ListTopSellersLevelProduct,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListTopSellersLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case ListTopSellersLevelSku:
+		return []byte(s), nil
+	case ListTopSellersLevelProduct:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListTopSellersLevel) UnmarshalText(data []byte) error {
+	switch ListTopSellersLevel(data) {
+	case ListTopSellersLevelSku:
+		*s = ListTopSellersLevelSku
+		return nil
+	case ListTopSellersLevelProduct:
+		*s = ListTopSellersLevelProduct
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListTopSellersSort string
+
+const (
+	ListTopSellersSortQuantity ListTopSellersSort = "quantity"
+	ListTopSellersSortDiscount ListTopSellersSort = "discount"
+	ListTopSellersSortRevenue  ListTopSellersSort = "revenue"
+	ListTopSellersSortProfit   ListTopSellersSort = "profit"
+)
+
+// AllValues returns all ListTopSellersSort values.
+func (ListTopSellersSort) AllValues() []ListTopSellersSort {
+	return []ListTopSellersSort{
+		ListTopSellersSortQuantity,
+		ListTopSellersSortDiscount,
+		ListTopSellersSortRevenue,
+		ListTopSellersSortProfit,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListTopSellersSort) MarshalText() ([]byte, error) {
+	switch s {
+	case ListTopSellersSortQuantity:
+		return []byte(s), nil
+	case ListTopSellersSortDiscount:
+		return []byte(s), nil
+	case ListTopSellersSortRevenue:
+		return []byte(s), nil
+	case ListTopSellersSortProfit:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListTopSellersSort) UnmarshalText(data []byte) error {
+	switch ListTopSellersSort(data) {
+	case ListTopSellersSortQuantity:
+		*s = ListTopSellersSortQuantity
+		return nil
+	case ListTopSellersSortDiscount:
+		*s = ListTopSellersSortDiscount
+		return nil
+	case ListTopSellersSortRevenue:
+		*s = ListTopSellersSortRevenue
+		return nil
+	case ListTopSellersSortProfit:
+		*s = ListTopSellersSortProfit
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ListUnmappedLocationsLevel string
 
 const (
@@ -33347,9 +33606,10 @@ func (*MaskedPayoutProfile) webAffiliatePutPayoutProfileRes() {}
 type Me struct {
 	UserId uuid.UUID `json:"userId"`
 	Email  string    `json:"email"`
-	// Chỉ grant có hiệu lực; quyền quản trị gán theo kho, theo Page nằm ở warnings (Task
-	// 315).
-	Grants   []Grant        `json:"grants"`
+	// Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn
+	// shop (ADR-50).
+	Grants []Grant `json:"grants"`
+	// Không còn cảnh báo nào (ADR-50); luôn rỗng.
 	Warnings []ScopeWarning `json:"warnings"`
 }
 
@@ -36609,6 +36869,52 @@ func (o OptCouponBatchPurpose) Or(d CouponBatchPurpose) CouponBatchPurpose {
 	return d
 }
 
+// NewOptCouponCodeState returns new OptCouponCodeState with value set to v.
+func NewOptCouponCodeState(v CouponCodeState) OptCouponCodeState {
+	return OptCouponCodeState{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCouponCodeState is optional CouponCodeState.
+type OptCouponCodeState struct {
+	Value CouponCodeState
+	Set   bool
+}
+
+// IsSet returns true if OptCouponCodeState was set.
+func (o OptCouponCodeState) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCouponCodeState) Reset() {
+	var v CouponCodeState
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCouponCodeState) SetTo(v CouponCodeState) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCouponCodeState) Get() (v CouponCodeState, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCouponCodeState) Or(d CouponCodeState) CouponCodeState {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCouponRejectReason returns new OptCouponRejectReason with value set to v.
 func NewOptCouponRejectReason(v CouponRejectReason) OptCouponRejectReason {
 	return OptCouponRejectReason{
@@ -37943,6 +38249,52 @@ func (o OptIP) Or(d netip.Addr) netip.Addr {
 	return d
 }
 
+// NewOptInt returns new OptInt with value set to v.
+func NewOptInt(v int) OptInt {
+	return OptInt{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInt is optional int.
+type OptInt struct {
+	Value int
+	Set   bool
+}
+
+// IsSet returns true if OptInt was set.
+func (o OptInt) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInt) Reset() {
+	var v int
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInt) SetTo(v int) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInt) Get() (v int, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInt32 returns new OptInt32 with value set to v.
 func NewOptInt32(v int32) OptInt32 {
 	return OptInt32{
@@ -38857,6 +39209,144 @@ func (o OptListRefundObligationsStatus) Get() (v ListRefundObligationsStatus, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListRefundObligationsStatus) Or(d ListRefundObligationsStatus) ListRefundObligationsStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListTopSellersDir returns new OptListTopSellersDir with value set to v.
+func NewOptListTopSellersDir(v ListTopSellersDir) OptListTopSellersDir {
+	return OptListTopSellersDir{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListTopSellersDir is optional ListTopSellersDir.
+type OptListTopSellersDir struct {
+	Value ListTopSellersDir
+	Set   bool
+}
+
+// IsSet returns true if OptListTopSellersDir was set.
+func (o OptListTopSellersDir) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListTopSellersDir) Reset() {
+	var v ListTopSellersDir
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListTopSellersDir) SetTo(v ListTopSellersDir) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListTopSellersDir) Get() (v ListTopSellersDir, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListTopSellersDir) Or(d ListTopSellersDir) ListTopSellersDir {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListTopSellersLevel returns new OptListTopSellersLevel with value set to v.
+func NewOptListTopSellersLevel(v ListTopSellersLevel) OptListTopSellersLevel {
+	return OptListTopSellersLevel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListTopSellersLevel is optional ListTopSellersLevel.
+type OptListTopSellersLevel struct {
+	Value ListTopSellersLevel
+	Set   bool
+}
+
+// IsSet returns true if OptListTopSellersLevel was set.
+func (o OptListTopSellersLevel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListTopSellersLevel) Reset() {
+	var v ListTopSellersLevel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListTopSellersLevel) SetTo(v ListTopSellersLevel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListTopSellersLevel) Get() (v ListTopSellersLevel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListTopSellersLevel) Or(d ListTopSellersLevel) ListTopSellersLevel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListTopSellersSort returns new OptListTopSellersSort with value set to v.
+func NewOptListTopSellersSort(v ListTopSellersSort) OptListTopSellersSort {
+	return OptListTopSellersSort{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListTopSellersSort is optional ListTopSellersSort.
+type OptListTopSellersSort struct {
+	Value ListTopSellersSort
+	Set   bool
+}
+
+// IsSet returns true if OptListTopSellersSort was set.
+func (o OptListTopSellersSort) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListTopSellersSort) Reset() {
+	var v ListTopSellersSort
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListTopSellersSort) SetTo(v ListTopSellersSort) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListTopSellersSort) Get() (v ListTopSellersSort, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListTopSellersSort) Or(d ListTopSellersSort) ListTopSellersSort {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -40969,6 +41459,52 @@ func (o OptProductStatus) Get() (v ProductStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProductStatus) Or(d ProductStatus) ProductStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPromotionProgramState returns new OptPromotionProgramState with value set to v.
+func NewOptPromotionProgramState(v PromotionProgramState) OptPromotionProgramState {
+	return OptPromotionProgramState{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPromotionProgramState is optional PromotionProgramState.
+type OptPromotionProgramState struct {
+	Value PromotionProgramState
+	Set   bool
+}
+
+// IsSet returns true if OptPromotionProgramState was set.
+func (o OptPromotionProgramState) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPromotionProgramState) Reset() {
+	var v PromotionProgramState
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPromotionProgramState) SetTo(v PromotionProgramState) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPromotionProgramState) Get() (v PromotionProgramState, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPromotionProgramState) Or(d PromotionProgramState) PromotionProgramState {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -52013,6 +52549,506 @@ func (s *ProductStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/PromotionProgram
+type PromotionProgram struct {
+	Kind PromotionProgramKind `json:"kind"`
+	// ID của mã lẻ hoặc của đợt.
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// Chỉ mã lẻ mới có.
+	Code       OptString          `json:"code"`
+	Prefix     string             `json:"prefix"`
+	CodeLength int32              `json:"codeLength"`
+	Purpose    CouponBatchPurpose `json:"purpose"`
+	// Số mã đang có.
+	Quantity int64 `json:"quantity"`
+	// Tổng lượt đã dùng của mọi mã.
+	UsedCount int64 `json:"usedCount"`
+	// Số mã đã trao cho khách.
+	GivenCount   int64        `json:"givenCount"`
+	DiscountKind DiscountKind `json:"discountKind"`
+	// Percent → phần vạn (1–10000); fixed → số đồng.
+	Value       int64    `json:"value"`
+	MaxDiscount OptMoney `json:"maxDiscount"`
+	MinSubtotal Money    `json:"minSubtotal"`
+	// Số lần dùng của mỗi mã; vắng là không giới hạn.
+	MaxUses   OptInt32  `json:"maxUses"`
+	ValidFrom time.Time `json:"validFrom"`
+	// Mốc hết hạn, không tính chính nó.
+	ValidTo time.Time             `json:"validTo"`
+	Status  CouponStatus          `json:"status"`
+	State   PromotionProgramState `json:"state"`
+	// Đang chạy và còn dưới 10% tổng lượt.
+	NearlyUsedUp bool `json:"nearlyUsedUp"`
+	// Gửi lại khi sửa, xóa.
+	Version   int64     `json:"version"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// GetKind returns the value of Kind.
+func (s *PromotionProgram) GetKind() PromotionProgramKind {
+	return s.Kind
+}
+
+// GetID returns the value of ID.
+func (s *PromotionProgram) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *PromotionProgram) GetName() string {
+	return s.Name
+}
+
+// GetCode returns the value of Code.
+func (s *PromotionProgram) GetCode() OptString {
+	return s.Code
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *PromotionProgram) GetPrefix() string {
+	return s.Prefix
+}
+
+// GetCodeLength returns the value of CodeLength.
+func (s *PromotionProgram) GetCodeLength() int32 {
+	return s.CodeLength
+}
+
+// GetPurpose returns the value of Purpose.
+func (s *PromotionProgram) GetPurpose() CouponBatchPurpose {
+	return s.Purpose
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *PromotionProgram) GetQuantity() int64 {
+	return s.Quantity
+}
+
+// GetUsedCount returns the value of UsedCount.
+func (s *PromotionProgram) GetUsedCount() int64 {
+	return s.UsedCount
+}
+
+// GetGivenCount returns the value of GivenCount.
+func (s *PromotionProgram) GetGivenCount() int64 {
+	return s.GivenCount
+}
+
+// GetDiscountKind returns the value of DiscountKind.
+func (s *PromotionProgram) GetDiscountKind() DiscountKind {
+	return s.DiscountKind
+}
+
+// GetValue returns the value of Value.
+func (s *PromotionProgram) GetValue() int64 {
+	return s.Value
+}
+
+// GetMaxDiscount returns the value of MaxDiscount.
+func (s *PromotionProgram) GetMaxDiscount() OptMoney {
+	return s.MaxDiscount
+}
+
+// GetMinSubtotal returns the value of MinSubtotal.
+func (s *PromotionProgram) GetMinSubtotal() Money {
+	return s.MinSubtotal
+}
+
+// GetMaxUses returns the value of MaxUses.
+func (s *PromotionProgram) GetMaxUses() OptInt32 {
+	return s.MaxUses
+}
+
+// GetValidFrom returns the value of ValidFrom.
+func (s *PromotionProgram) GetValidFrom() time.Time {
+	return s.ValidFrom
+}
+
+// GetValidTo returns the value of ValidTo.
+func (s *PromotionProgram) GetValidTo() time.Time {
+	return s.ValidTo
+}
+
+// GetStatus returns the value of Status.
+func (s *PromotionProgram) GetStatus() CouponStatus {
+	return s.Status
+}
+
+// GetState returns the value of State.
+func (s *PromotionProgram) GetState() PromotionProgramState {
+	return s.State
+}
+
+// GetNearlyUsedUp returns the value of NearlyUsedUp.
+func (s *PromotionProgram) GetNearlyUsedUp() bool {
+	return s.NearlyUsedUp
+}
+
+// GetVersion returns the value of Version.
+func (s *PromotionProgram) GetVersion() int64 {
+	return s.Version
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PromotionProgram) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetKind sets the value of Kind.
+func (s *PromotionProgram) SetKind(val PromotionProgramKind) {
+	s.Kind = val
+}
+
+// SetID sets the value of ID.
+func (s *PromotionProgram) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *PromotionProgram) SetName(val string) {
+	s.Name = val
+}
+
+// SetCode sets the value of Code.
+func (s *PromotionProgram) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *PromotionProgram) SetPrefix(val string) {
+	s.Prefix = val
+}
+
+// SetCodeLength sets the value of CodeLength.
+func (s *PromotionProgram) SetCodeLength(val int32) {
+	s.CodeLength = val
+}
+
+// SetPurpose sets the value of Purpose.
+func (s *PromotionProgram) SetPurpose(val CouponBatchPurpose) {
+	s.Purpose = val
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *PromotionProgram) SetQuantity(val int64) {
+	s.Quantity = val
+}
+
+// SetUsedCount sets the value of UsedCount.
+func (s *PromotionProgram) SetUsedCount(val int64) {
+	s.UsedCount = val
+}
+
+// SetGivenCount sets the value of GivenCount.
+func (s *PromotionProgram) SetGivenCount(val int64) {
+	s.GivenCount = val
+}
+
+// SetDiscountKind sets the value of DiscountKind.
+func (s *PromotionProgram) SetDiscountKind(val DiscountKind) {
+	s.DiscountKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *PromotionProgram) SetValue(val int64) {
+	s.Value = val
+}
+
+// SetMaxDiscount sets the value of MaxDiscount.
+func (s *PromotionProgram) SetMaxDiscount(val OptMoney) {
+	s.MaxDiscount = val
+}
+
+// SetMinSubtotal sets the value of MinSubtotal.
+func (s *PromotionProgram) SetMinSubtotal(val Money) {
+	s.MinSubtotal = val
+}
+
+// SetMaxUses sets the value of MaxUses.
+func (s *PromotionProgram) SetMaxUses(val OptInt32) {
+	s.MaxUses = val
+}
+
+// SetValidFrom sets the value of ValidFrom.
+func (s *PromotionProgram) SetValidFrom(val time.Time) {
+	s.ValidFrom = val
+}
+
+// SetValidTo sets the value of ValidTo.
+func (s *PromotionProgram) SetValidTo(val time.Time) {
+	s.ValidTo = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PromotionProgram) SetStatus(val CouponStatus) {
+	s.Status = val
+}
+
+// SetState sets the value of State.
+func (s *PromotionProgram) SetState(val PromotionProgramState) {
+	s.State = val
+}
+
+// SetNearlyUsedUp sets the value of NearlyUsedUp.
+func (s *PromotionProgram) SetNearlyUsedUp(val bool) {
+	s.NearlyUsedUp = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PromotionProgram) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PromotionProgram) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/PromotionProgramCounts
+type PromotionProgramCounts struct {
+	All      int32 `json:"all"`
+	Running  int32 `json:"running"`
+	Upcoming int32 `json:"upcoming"`
+	Disabled int32 `json:"disabled"`
+	Ended    int32 `json:"ended"`
+}
+
+// GetAll returns the value of All.
+func (s *PromotionProgramCounts) GetAll() int32 {
+	return s.All
+}
+
+// GetRunning returns the value of Running.
+func (s *PromotionProgramCounts) GetRunning() int32 {
+	return s.Running
+}
+
+// GetUpcoming returns the value of Upcoming.
+func (s *PromotionProgramCounts) GetUpcoming() int32 {
+	return s.Upcoming
+}
+
+// GetDisabled returns the value of Disabled.
+func (s *PromotionProgramCounts) GetDisabled() int32 {
+	return s.Disabled
+}
+
+// GetEnded returns the value of Ended.
+func (s *PromotionProgramCounts) GetEnded() int32 {
+	return s.Ended
+}
+
+// SetAll sets the value of All.
+func (s *PromotionProgramCounts) SetAll(val int32) {
+	s.All = val
+}
+
+// SetRunning sets the value of Running.
+func (s *PromotionProgramCounts) SetRunning(val int32) {
+	s.Running = val
+}
+
+// SetUpcoming sets the value of Upcoming.
+func (s *PromotionProgramCounts) SetUpcoming(val int32) {
+	s.Upcoming = val
+}
+
+// SetDisabled sets the value of Disabled.
+func (s *PromotionProgramCounts) SetDisabled(val int32) {
+	s.Disabled = val
+}
+
+// SetEnded sets the value of Ended.
+func (s *PromotionProgramCounts) SetEnded(val int32) {
+	s.Ended = val
+}
+
+func (*PromotionProgramCounts) countPromotionProgramsRes() {}
+
+// Ref: #/components/schemas/PromotionProgramDetail
+type PromotionProgramDetail struct {
+	Program PromotionProgram `json:"program"`
+	// Lượt còn lại của mọi mã; vắng là không giới hạn.
+	RemainingUses OptInt64 `json:"remainingUses"`
+	// Tiền hàng sau giảm của các đơn giao thành công đang dùng mã của chương trình.
+	Revenue Money `json:"revenue"`
+	// Đã từng có người dùng; chỉ còn đổi được tên, hạn cuối, số lần dùng,
+	// trạng thái.
+	LockedAfterUse bool `json:"lockedAfterUse"`
+}
+
+// GetProgram returns the value of Program.
+func (s *PromotionProgramDetail) GetProgram() PromotionProgram {
+	return s.Program
+}
+
+// GetRemainingUses returns the value of RemainingUses.
+func (s *PromotionProgramDetail) GetRemainingUses() OptInt64 {
+	return s.RemainingUses
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *PromotionProgramDetail) GetRevenue() Money {
+	return s.Revenue
+}
+
+// GetLockedAfterUse returns the value of LockedAfterUse.
+func (s *PromotionProgramDetail) GetLockedAfterUse() bool {
+	return s.LockedAfterUse
+}
+
+// SetProgram sets the value of Program.
+func (s *PromotionProgramDetail) SetProgram(val PromotionProgram) {
+	s.Program = val
+}
+
+// SetRemainingUses sets the value of RemainingUses.
+func (s *PromotionProgramDetail) SetRemainingUses(val OptInt64) {
+	s.RemainingUses = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *PromotionProgramDetail) SetRevenue(val Money) {
+	s.Revenue = val
+}
+
+// SetLockedAfterUse sets the value of LockedAfterUse.
+func (s *PromotionProgramDetail) SetLockedAfterUse(val bool) {
+	s.LockedAfterUse = val
+}
+
+func (*PromotionProgramDetail) getPromotionProgramRes() {}
+
+// Coupon là một mã lẻ, batch là một đợt nhiều mã.
+// Ref: #/components/schemas/PromotionProgramKind
+type PromotionProgramKind string
+
+const (
+	PromotionProgramKindCoupon PromotionProgramKind = "coupon"
+	PromotionProgramKindBatch  PromotionProgramKind = "batch"
+)
+
+// AllValues returns all PromotionProgramKind values.
+func (PromotionProgramKind) AllValues() []PromotionProgramKind {
+	return []PromotionProgramKind{
+		PromotionProgramKindCoupon,
+		PromotionProgramKindBatch,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PromotionProgramKind) MarshalText() ([]byte, error) {
+	switch s {
+	case PromotionProgramKindCoupon:
+		return []byte(s), nil
+	case PromotionProgramKindBatch:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PromotionProgramKind) UnmarshalText(data []byte) error {
+	switch PromotionProgramKind(data) {
+	case PromotionProgramKindCoupon:
+		*s = PromotionProgramKindCoupon
+		return nil
+	case PromotionProgramKindBatch:
+		*s = PromotionProgramKindBatch
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PromotionProgramPage
+type PromotionProgramPage struct {
+	Items      []PromotionProgram `json:"items"`
+	NextCursor OptString          `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *PromotionProgramPage) GetItems() []PromotionProgram {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *PromotionProgramPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *PromotionProgramPage) SetItems(val []PromotionProgram) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *PromotionProgramPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*PromotionProgramPage) listPromotionProgramsRes() {}
+
+// Tab chứa chương trình: running (bật, trong hạn, còn lượt), upcoming (bật, chưa tới
+// ngày), disabled (đang tắt), ended (bật nhưng hết hạn hoặc mọi mã hết lượt).
+// Ref: #/components/schemas/PromotionProgramState
+type PromotionProgramState string
+
+const (
+	PromotionProgramStateRunning  PromotionProgramState = "running"
+	PromotionProgramStateUpcoming PromotionProgramState = "upcoming"
+	PromotionProgramStateDisabled PromotionProgramState = "disabled"
+	PromotionProgramStateEnded    PromotionProgramState = "ended"
+)
+
+// AllValues returns all PromotionProgramState values.
+func (PromotionProgramState) AllValues() []PromotionProgramState {
+	return []PromotionProgramState{
+		PromotionProgramStateRunning,
+		PromotionProgramStateUpcoming,
+		PromotionProgramStateDisabled,
+		PromotionProgramStateEnded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PromotionProgramState) MarshalText() ([]byte, error) {
+	switch s {
+	case PromotionProgramStateRunning:
+		return []byte(s), nil
+	case PromotionProgramStateUpcoming:
+		return []byte(s), nil
+	case PromotionProgramStateDisabled:
+		return []byte(s), nil
+	case PromotionProgramStateEnded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PromotionProgramState) UnmarshalText(data []byte) error {
+	switch PromotionProgramState(data) {
+	case PromotionProgramStateRunning:
+		*s = PromotionProgramStateRunning
+		return nil
+	case PromotionProgramStateUpcoming:
+		*s = PromotionProgramStateUpcoming
+		return nil
+	case PromotionProgramStateDisabled:
+		*s = PromotionProgramStateDisabled
+		return nil
+	case PromotionProgramStateEnded:
+		*s = PromotionProgramStateEnded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/PublishProductsRequest
 type PublishProductsRequest struct {
 	ProductIds []uuid.UUID `json:"productIds"`
@@ -56053,13 +57089,14 @@ type Role struct {
 	Key    string     `json:"key"`
 	Name   string     `json:"name"`
 	Status RoleStatus `json:"status"`
-	// Vai trò mẫu đã bị sửa hoặc vai trò tự tạo; bản cập nhật sau không tự thêm
-	// quyền vào.
+	// Nhóm đã bị shop sửa; bản cập nhật sau không tự thêm quyền vào.
 	Customized bool  `json:"customized"`
 	Version    int64 `json:"version"`
-	// Số nhân viên đang hoạt động có ít nhất một gán của vai trò này.
+	// Số nhân viên đang hoạt động ở nhóm này.
 	HolderCount int64    `json:"holderCount"`
 	Permissions []string `json:"permissions"`
+	// Nhóm có cột trên bảng Phân quyền nhóm.
+	HasColumn bool `json:"hasColumn"`
 }
 
 // GetID returns the value of ID.
@@ -56102,6 +57139,11 @@ func (s *Role) GetPermissions() []string {
 	return s.Permissions
 }
 
+// GetHasColumn returns the value of HasColumn.
+func (s *Role) GetHasColumn() bool {
+	return s.HasColumn
+}
+
 // SetID sets the value of ID.
 func (s *Role) SetID(val uuid.UUID) {
 	s.ID = val
@@ -56140,6 +57182,11 @@ func (s *Role) SetHolderCount(val int64) {
 // SetPermissions sets the value of Permissions.
 func (s *Role) SetPermissions(val []string) {
 	s.Permissions = val
+}
+
+// SetHasColumn sets the value of HasColumn.
+func (s *Role) SetHasColumn(val bool) {
+	s.HasColumn = val
 }
 
 func (*Role) archiveRoleRes() {}
@@ -60954,6 +62001,44 @@ func (s *SetShipmentManualStatusRequestTo) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/SetStaffAccessRequest
+type SetStaffAccessRequest struct {
+	RoleKey string `json:"roleKey"`
+	// Các kho được giao; null là toàn shop.
+	WarehouseIds []uuid.UUID `json:"warehouseIds"`
+	Version      int64       `json:"version"`
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *SetStaffAccessRequest) GetRoleKey() string {
+	return s.RoleKey
+}
+
+// GetWarehouseIds returns the value of WarehouseIds.
+func (s *SetStaffAccessRequest) GetWarehouseIds() []uuid.UUID {
+	return s.WarehouseIds
+}
+
+// GetVersion returns the value of Version.
+func (s *SetStaffAccessRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetRoleKey sets the value of RoleKey.
+func (s *SetStaffAccessRequest) SetRoleKey(val string) {
+	s.RoleKey = val
+}
+
+// SetWarehouseIds sets the value of WarehouseIds.
+func (s *SetStaffAccessRequest) SetWarehouseIds(val []uuid.UUID) {
+	s.WarehouseIds = val
+}
+
+// SetVersion sets the value of Version.
+func (s *SetStaffAccessRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
 // Địa chỉ lấy hàng của kho (của shop, không phải của khách).
 // Ref: #/components/schemas/SetWarehousePickupRequest
 type SetWarehousePickupRequest struct {
@@ -63414,8 +64499,17 @@ type StaffMember struct {
 	Status      StaffMemberStatus `json:"status"`
 	Version     int64             `json:"version"`
 	CreatedAt   time.Time         `json:"createdAt"`
-	Grants      []StaffGrant      `json:"grants"`
-	Warnings    []ScopeWarning    `json:"warnings"`
+	// Nhóm quyền; null là chưa xếp nhóm.
+	RoleKey NilString `json:"roleKey"`
+	// Các kho được giao; null là toàn shop.
+	WarehouseIds []uuid.UUID `json:"warehouseIds"`
+	// Có quyền riêng, không theo nhóm.
+	HasOwnPermissions bool `json:"hasOwnPermissions"`
+	IsOwner           bool `json:"isOwner"`
+	// Dạng cũ của roleKey và warehouseIds; rỗng khi chưa xếp nhóm.
+	Grants []StaffGrant `json:"grants"`
+	// Không còn cảnh báo nào (ADR-50); luôn rỗng.
+	Warnings []ScopeWarning `json:"warnings"`
 }
 
 // GetID returns the value of ID.
@@ -63446,6 +64540,26 @@ func (s *StaffMember) GetVersion() int64 {
 // GetCreatedAt returns the value of CreatedAt.
 func (s *StaffMember) GetCreatedAt() time.Time {
 	return s.CreatedAt
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *StaffMember) GetRoleKey() NilString {
+	return s.RoleKey
+}
+
+// GetWarehouseIds returns the value of WarehouseIds.
+func (s *StaffMember) GetWarehouseIds() []uuid.UUID {
+	return s.WarehouseIds
+}
+
+// GetHasOwnPermissions returns the value of HasOwnPermissions.
+func (s *StaffMember) GetHasOwnPermissions() bool {
+	return s.HasOwnPermissions
+}
+
+// GetIsOwner returns the value of IsOwner.
+func (s *StaffMember) GetIsOwner() bool {
+	return s.IsOwner
 }
 
 // GetGrants returns the value of Grants.
@@ -63488,6 +64602,26 @@ func (s *StaffMember) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
+// SetRoleKey sets the value of RoleKey.
+func (s *StaffMember) SetRoleKey(val NilString) {
+	s.RoleKey = val
+}
+
+// SetWarehouseIds sets the value of WarehouseIds.
+func (s *StaffMember) SetWarehouseIds(val []uuid.UUID) {
+	s.WarehouseIds = val
+}
+
+// SetHasOwnPermissions sets the value of HasOwnPermissions.
+func (s *StaffMember) SetHasOwnPermissions(val bool) {
+	s.HasOwnPermissions = val
+}
+
+// SetIsOwner sets the value of IsOwner.
+func (s *StaffMember) SetIsOwner(val bool) {
+	s.IsOwner = val
+}
+
 // SetGrants sets the value of Grants.
 func (s *StaffMember) SetGrants(val []StaffGrant) {
 	s.Grants = val
@@ -63501,6 +64635,7 @@ func (s *StaffMember) SetWarnings(val []ScopeWarning) {
 func (*StaffMember) createStaffRes()        {}
 func (*StaffMember) lockStaffRes()          {}
 func (*StaffMember) replaceStaffGrantsRes() {}
+func (*StaffMember) setStaffAccessRes()     {}
 func (*StaffMember) unlockStaffRes()        {}
 
 type StaffMemberStatus string
@@ -66925,6 +68060,264 @@ func (s *TodoItemsItemKind) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/TopSellerRow
+type TopSellerRow struct {
+	ProductId uuid.UUID `json:"productId"`
+	// Không có ở mức product.
+	VariantId OptUUID `json:"variantId"`
+	// SKU; ở mức product là mã mẫu.
+	Sku   string          `json:"sku"`
+	Name  string          `json:"name"`
+	Color OptString       `json:"color"`
+	Size  OptString       `json:"size"`
+	Cover OptProductCover `json:"cover"`
+	Sums  TopSellerSums   `json:"sums"`
+}
+
+// GetProductId returns the value of ProductId.
+func (s *TopSellerRow) GetProductId() uuid.UUID {
+	return s.ProductId
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *TopSellerRow) GetVariantId() OptUUID {
+	return s.VariantId
+}
+
+// GetSku returns the value of Sku.
+func (s *TopSellerRow) GetSku() string {
+	return s.Sku
+}
+
+// GetName returns the value of Name.
+func (s *TopSellerRow) GetName() string {
+	return s.Name
+}
+
+// GetColor returns the value of Color.
+func (s *TopSellerRow) GetColor() OptString {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *TopSellerRow) GetSize() OptString {
+	return s.Size
+}
+
+// GetCover returns the value of Cover.
+func (s *TopSellerRow) GetCover() OptProductCover {
+	return s.Cover
+}
+
+// GetSums returns the value of Sums.
+func (s *TopSellerRow) GetSums() TopSellerSums {
+	return s.Sums
+}
+
+// SetProductId sets the value of ProductId.
+func (s *TopSellerRow) SetProductId(val uuid.UUID) {
+	s.ProductId = val
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *TopSellerRow) SetVariantId(val OptUUID) {
+	s.VariantId = val
+}
+
+// SetSku sets the value of Sku.
+func (s *TopSellerRow) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetName sets the value of Name.
+func (s *TopSellerRow) SetName(val string) {
+	s.Name = val
+}
+
+// SetColor sets the value of Color.
+func (s *TopSellerRow) SetColor(val OptString) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *TopSellerRow) SetSize(val OptString) {
+	s.Size = val
+}
+
+// SetCover sets the value of Cover.
+func (s *TopSellerRow) SetCover(val OptProductCover) {
+	s.Cover = val
+}
+
+// SetSums sets the value of Sums.
+func (s *TopSellerRow) SetSums(val TopSellerSums) {
+	s.Sums = val
+}
+
+// Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của
+// sold, returned trước giảm giá.
+// Ref: #/components/schemas/TopSellerSums
+type TopSellerSums struct {
+	// Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi
+	// người gọi không được xem tồn ở kho đang lọc.
+	OnHand OptInt64 `json:"onHand"`
+	// Số khách đã nhận.
+	Sold ReportCount `json:"sold"`
+	// Số khách trả kho đã nhận.
+	Returned       ReportCount `json:"returned"`
+	SoldAmount     Money       `json:"soldAmount"`
+	ReturnedAmount Money       `json:"returnedAmount"`
+	Discount       SignedMoney `json:"discount"`
+	// SoldAmount trừ returnedAmount trừ discount.
+	Revenue SignedMoney `json:"revenue"`
+	// Doanh thu trừ Giá vốn lúc giao, chỉ của hàng có Giá vốn. Chỉ có khi người gọi
+	// có catalog.cost.read.
+	Profit OptSignedMoney `json:"profit"`
+	// Số dòng hàng bán, hàng trả thiếu Giá vốn. Đi cùng profit.
+	MissingCost OptReportCount `json:"missingCost"`
+}
+
+// GetOnHand returns the value of OnHand.
+func (s *TopSellerSums) GetOnHand() OptInt64 {
+	return s.OnHand
+}
+
+// GetSold returns the value of Sold.
+func (s *TopSellerSums) GetSold() ReportCount {
+	return s.Sold
+}
+
+// GetReturned returns the value of Returned.
+func (s *TopSellerSums) GetReturned() ReportCount {
+	return s.Returned
+}
+
+// GetSoldAmount returns the value of SoldAmount.
+func (s *TopSellerSums) GetSoldAmount() Money {
+	return s.SoldAmount
+}
+
+// GetReturnedAmount returns the value of ReturnedAmount.
+func (s *TopSellerSums) GetReturnedAmount() Money {
+	return s.ReturnedAmount
+}
+
+// GetDiscount returns the value of Discount.
+func (s *TopSellerSums) GetDiscount() SignedMoney {
+	return s.Discount
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *TopSellerSums) GetRevenue() SignedMoney {
+	return s.Revenue
+}
+
+// GetProfit returns the value of Profit.
+func (s *TopSellerSums) GetProfit() OptSignedMoney {
+	return s.Profit
+}
+
+// GetMissingCost returns the value of MissingCost.
+func (s *TopSellerSums) GetMissingCost() OptReportCount {
+	return s.MissingCost
+}
+
+// SetOnHand sets the value of OnHand.
+func (s *TopSellerSums) SetOnHand(val OptInt64) {
+	s.OnHand = val
+}
+
+// SetSold sets the value of Sold.
+func (s *TopSellerSums) SetSold(val ReportCount) {
+	s.Sold = val
+}
+
+// SetReturned sets the value of Returned.
+func (s *TopSellerSums) SetReturned(val ReportCount) {
+	s.Returned = val
+}
+
+// SetSoldAmount sets the value of SoldAmount.
+func (s *TopSellerSums) SetSoldAmount(val Money) {
+	s.SoldAmount = val
+}
+
+// SetReturnedAmount sets the value of ReturnedAmount.
+func (s *TopSellerSums) SetReturnedAmount(val Money) {
+	s.ReturnedAmount = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *TopSellerSums) SetDiscount(val SignedMoney) {
+	s.Discount = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *TopSellerSums) SetRevenue(val SignedMoney) {
+	s.Revenue = val
+}
+
+// SetProfit sets the value of Profit.
+func (s *TopSellerSums) SetProfit(val OptSignedMoney) {
+	s.Profit = val
+}
+
+// SetMissingCost sets the value of MissingCost.
+func (s *TopSellerSums) SetMissingCost(val OptReportCount) {
+	s.MissingCost = val
+}
+
+// Ref: #/components/schemas/TopSellersReport
+type TopSellersReport struct {
+	Period ReportPeriod   `json:"period"`
+	Rows   []TopSellerRow `json:"rows"`
+	Total  TopSellerSums  `json:"total"`
+	// Số dòng của mọi trang.
+	Count ReportCount `json:"count"`
+}
+
+// GetPeriod returns the value of Period.
+func (s *TopSellersReport) GetPeriod() ReportPeriod {
+	return s.Period
+}
+
+// GetRows returns the value of Rows.
+func (s *TopSellersReport) GetRows() []TopSellerRow {
+	return s.Rows
+}
+
+// GetTotal returns the value of Total.
+func (s *TopSellersReport) GetTotal() TopSellerSums {
+	return s.Total
+}
+
+// GetCount returns the value of Count.
+func (s *TopSellersReport) GetCount() ReportCount {
+	return s.Count
+}
+
+// SetPeriod sets the value of Period.
+func (s *TopSellersReport) SetPeriod(val ReportPeriod) {
+	s.Period = val
+}
+
+// SetRows sets the value of Rows.
+func (s *TopSellersReport) SetRows(val []TopSellerRow) {
+	s.Rows = val
+}
+
+// SetTotal sets the value of Total.
+func (s *TopSellersReport) SetTotal(val TopSellerSums) {
+	s.Total = val
+}
+
+// SetCount sets the value of Count.
+func (s *TopSellersReport) SetCount(val ReportCount) {
+	s.Count = val
+}
+
+func (*TopSellersReport) listTopSellersRes() {}
 
 // Ref: #/components/schemas/TrafficSource
 type TrafficSource struct {
@@ -70368,7 +71761,9 @@ type WarehousePickup struct {
 	Line         OptString `json:"line"`
 	ProvinceCode OptString `json:"provinceCode"`
 	WardCode     OptString `json:"wardCode"`
-	Version      int64     `json:"version"`
+	// Tên xã theo danh mục; không có khi kho chưa có xã hay mã không còn trong danh mục.
+	WardName OptString `json:"wardName"`
+	Version  int64     `json:"version"`
 }
 
 // GetWarehouseId returns the value of WarehouseId.
@@ -70399,6 +71794,11 @@ func (s *WarehousePickup) GetProvinceCode() OptString {
 // GetWardCode returns the value of WardCode.
 func (s *WarehousePickup) GetWardCode() OptString {
 	return s.WardCode
+}
+
+// GetWardName returns the value of WardName.
+func (s *WarehousePickup) GetWardName() OptString {
+	return s.WardName
 }
 
 // GetVersion returns the value of Version.
@@ -70434,6 +71834,11 @@ func (s *WarehousePickup) SetProvinceCode(val OptString) {
 // SetWardCode sets the value of WardCode.
 func (s *WarehousePickup) SetWardCode(val OptString) {
 	s.WardCode = val
+}
+
+// SetWardName sets the value of WardName.
+func (s *WarehousePickup) SetWardName(val OptString) {
+	s.WardName = val
 }
 
 // SetVersion sets the value of Version.

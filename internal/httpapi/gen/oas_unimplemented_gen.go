@@ -211,8 +211,9 @@ func (UnimplementedHandler) ArchiveCategory(ctx context.Context, req *VersionReq
 
 // ArchiveRole implements archiveRole operation.
 //
-// Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ
-// được vai trò Chủ).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles/{id}/archive
 func (UnimplementedHandler) ArchiveRole(ctx context.Context, req *ArchiveRoleRequest, params ArchiveRoleParams) (r ArchiveRoleRes, _ error) {
@@ -301,7 +302,7 @@ func (UnimplementedHandler) CancelShipment(ctx context.Context, req *CancelShipm
 
 // CancelStockDocument implements cancelStockDocument operation.
 //
-// Hủy phiếu nháp.
+// Phiếu của nhà cung cấp đòi thêm khóa như createStockDocument.
 //
 // POST /api/v1/inventory/documents/{id}/cancel
 func (UnimplementedHandler) CancelStockDocument(ctx context.Context, req *StockDocumentVersion, params CancelStockDocumentParams) (r CancelStockDocumentRes, _ error) {
@@ -516,10 +517,11 @@ func (UnimplementedHandler) CountAuditLogs(ctx context.Context, params CountAudi
 
 // CountBalances implements countBalances operation.
 //
-// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
-// dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants: tổng cái
-// và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn; lowStock,
-// outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+// Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có
+// dòng số dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants:
+// tổng cái và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn;
+// lowStock, outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán
+// âm).
 //
 // GET /api/v1/inventory/balances/counts
 func (UnimplementedHandler) CountBalances(ctx context.Context, params CountBalancesParams) (r CountBalancesRes, _ error) {
@@ -635,6 +637,15 @@ func (UnimplementedHandler) CountOrders(ctx context.Context, params CountOrdersP
 //
 // GET /api/v1/catalog/products/counts
 func (UnimplementedHandler) CountProducts(ctx context.Context, params CountProductsParams) (r CountProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountPromotionPrograms implements countPromotionPrograms operation.
+//
+// Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3).
+//
+// GET /api/v1/promotion/programs/counts
+func (UnimplementedHandler) CountPromotionPrograms(ctx context.Context) (r CountPromotionProgramsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -923,8 +934,8 @@ func (UnimplementedHandler) CreateOrder(ctx context.Context, req *CreateOrderReq
 
 // CreateProduct implements createProduct operation.
 //
-// Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh
-// EAN-13).
+// Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
+// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2).
 //
 // POST /api/v1/catalog/products
 func (UnimplementedHandler) CreateProduct(ctx context.Context, req *CreateProductRequest, params CreateProductParams) (r CreateProductRes, _ error) {
@@ -964,8 +975,9 @@ func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnR
 
 // CreateRole implements createRole operation.
 //
-// Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có
-// mọi quyền đó ở toàn shop).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles
 func (UnimplementedHandler) CreateRole(ctx context.Context, req *CreateRoleRequest, params CreateRoleParams) (r CreateRoleRes, _ error) {
@@ -1016,7 +1028,8 @@ func (UnimplementedHandler) CreateStaff(ctx context.Context, req *CreateStaffReq
 // CreateStockDocument implements createStockDocument operation.
 //
 // Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
-// của phiếu.
+// của phiếu. Phiếu nhập của nhà cung cấp đòi thêm inventory.receipt.create, phiếu
+// trả nhà cung cấp inventory.supplier_return.create (PQ-2).
 //
 // POST /api/v1/inventory/documents
 func (UnimplementedHandler) CreateStockDocument(ctx context.Context, req *CreateStockDocumentRequest, params CreateStockDocumentParams) (r CreateStockDocumentRes, _ error) {
@@ -1283,7 +1296,12 @@ func (UnimplementedHandler) DisconnectChannel(ctx context.Context, params Discon
 // lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi
 // null thì bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm
 // variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409
-// document_not_editable.
+// document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2),
+// thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update,
+// phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai,
+// đổi thành phiếu của nhà cung cấp cần thêm khóa như createStockDocument); đổi ghi
+// chú inventory.documents.note; đổi số lượng, giá, thêm dòng inventory.move_lines.update;
+// bỏ dòng inventory.move_lines.delete.
 //
 // PUT /api/v1/inventory/documents/{id}/posted
 func (UnimplementedHandler) EditPostedStockDocument(ctx context.Context, req *EditPostedStockDocumentRequest, params EditPostedStockDocumentParams) (r EditPostedStockDocumentRes, _ error) {
@@ -2024,6 +2042,15 @@ func (UnimplementedHandler) GetProductClassification(ctx context.Context, params
 	return r, ht.ErrNotImplemented
 }
 
+// GetPromotionProgram implements getPromotionProgram operation.
+//
+// Một chương trình kèm lượt còn lại, doanh số mang về (KM-3).
+//
+// GET /api/v1/promotion/programs/{kind}/{programId}
+func (UnimplementedHandler) GetPromotionProgram(ctx context.Context, params GetPromotionProgramParams) (r GetPromotionProgramRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetReturn implements getReturn operation.
 //
 // Một phiếu trả kèm dòng (Task M2-22).
@@ -2127,13 +2154,15 @@ func (UnimplementedHandler) GetSalesReportRunFile(ctx context.Context, params Ge
 
 // GetSalesRevenue implements getSalesRevenue operation.
 //
-// Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách
-// trả trừ ở ngày kho nhận. Đơn đã giao rồi bị hãng đảo không tính, trừ phần
-// khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất trước.
-// Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn,
-// và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi nhuận chưa
-// cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit, missingCost.
-// Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+// Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã
+// nhận, xếp theo ngày giao cuối; hàng khách trả hay đổi trừ ở ngày kho nhận, nên
+// đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính,
+// trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới
+// nhất trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả
+// hủy và hoàn, và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi
+// nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost,
+// profit, missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các
+// Page đó.
 //
 // GET /api/v1/reports/sales/revenue
 func (UnimplementedHandler) GetSalesRevenue(ctx context.Context, params GetSalesRevenueParams) (r GetSalesRevenueRes, _ error) {
@@ -2392,7 +2421,8 @@ func (UnimplementedHandler) ListAffiliateCommissionRules(ctx context.Context) (r
 
 // ListAffiliateCommissions implements listAffiliateCommissions operation.
 //
-// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn).
+// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV
+// hoặc mã đơn).
 //
 // GET /api/v1/affiliate-commissions
 func (UnimplementedHandler) ListAffiliateCommissions(ctx context.Context, params ListAffiliateCommissionsParams) (r ListAffiliateCommissionsRes, _ error) {
@@ -2428,8 +2458,8 @@ func (UnimplementedHandler) ListAffiliateTerms(ctx context.Context) (r ListAffil
 
 // ListAffiliates implements listAffiliates operation.
 //
-// Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không
-// theo SĐT).
+// Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc
+// họ tên (không theo SĐT).
 //
 // GET /api/v1/affiliates
 func (UnimplementedHandler) ListAffiliates(ctx context.Context, params ListAffiliatesParams) (r ListAffiliatesRes, _ error) {
@@ -2510,9 +2540,9 @@ func (UnimplementedHandler) ListAutomationRules(ctx context.Context, params List
 
 // ListBalances implements listBalances operation.
 //
-// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã có
-// dòng số dư ở kho đó. available = onHand − damaged − held − inTransit, có thể âm
-// sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng available < 0. Biến thể
+// Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã
+// có dòng số dư ở kho đó. available = onHand − damaged − held − inTransit, có thể
+// âm sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng available < 0. Biến thể
 // khớp q tối đa 100.
 //
 // GET /api/v1/inventory/balances
@@ -3067,6 +3097,16 @@ func (UnimplementedHandler) ListProducts(ctx context.Context, params ListProduct
 	return r, ht.ErrNotImplemented
 }
 
+// ListPromotionPrograms implements listPromotionPrograms operation.
+//
+// Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất
+// trước (KM-3).
+//
+// GET /api/v1/promotion/programs
+func (UnimplementedHandler) ListPromotionPrograms(ctx context.Context, params ListPromotionProgramsParams) (r ListPromotionProgramsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListReconcileFindings implements listReconcileFindings operation.
 //
 // Kết quả đối chiếu sổ COD hằng đêm (mặc định lần chạy gần nhất) (Task
@@ -3277,6 +3317,22 @@ func (UnimplementedHandler) ListTags(ctx context.Context) (r ListTagsRes, _ erro
 	return r, ht.ErrNotImplemented
 }
 
+// ListTopSellers implements listTopSellers operation.
+//
+// Cùng tập hàng với getSalesRevenue (hàng khách đã nhận theo ngày giao cuối, hàng
+// khách trả theo ngày kho nhận; đổi hàng tính cả món cũ trả về và món mới giao)
+// nên Tổng của hai báo cáo cùng kỳ bằng nhau khi không lọc sản phẩm, danh mục.
+// Bằng nhau thì xếp theo SKU. Người thiếu catalog.cost.read không nhận profit,
+// missingCost, và sort=profit trả 403. onHand chỉ có khi người gọi có
+// report.inventory.read ở mọi kho đang lọc; không lọc kho thì là tồn ở các kho
+// người gọi được xem. Người chỉ có quyền xem báo cáo bán hàng (report.sales.read)
+// trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/top-sellers
+func (UnimplementedHandler) ListTopSellers(ctx context.Context, params ListTopSellersParams) (r ListTopSellersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListTrafficSources implements listTrafficSources operation.
 //
 // Nguồn đơn của shop theo vị trí (Task M2-15).
@@ -3327,7 +3383,8 @@ func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWeb
 
 // LockStaff implements lockStaff operation.
 //
-// Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng).
+// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
+// mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParams) (r LockStaffRes, _ error) {
@@ -3437,8 +3494,9 @@ func (UnimplementedHandler) PostOpeningStocktake(ctx context.Context, params Pos
 // PostStockDocument implements postStockDocument operation.
 //
 // Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
-// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
-// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
+// phiếu; phiếu của nhà cung cấp đòi thêm khóa như createStockDocument. Dòng phiếu
+// nhập có giá làm đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu
+// catalog.cost.read → 403 forbidden, không ghi gì.
 //
 // POST /api/v1/inventory/documents/{id}/post
 func (UnimplementedHandler) PostStockDocument(ctx context.Context, req *PostStockDocumentRequest, params PostStockDocumentParams) (r PostStockDocumentRes, _ error) {
@@ -3733,8 +3791,10 @@ func (UnimplementedHandler) ReorderWebCarriers(ctx context.Context, req *Reorder
 
 // ReplaceStaffGrants implements replaceStaffGrants operation.
 //
-// Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không
-// vượt quyền của mình).
+// Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một
+// hay nhiều kho.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // PUT /api/v1/identity/users/{id}/grants
 func (UnimplementedHandler) ReplaceStaffGrants(ctx context.Context, req *ReplaceGrantsRequest, params ReplaceStaffGrantsParams) (r ReplaceStaffGrantsRes, _ error) {
@@ -3744,7 +3804,8 @@ func (UnimplementedHandler) ReplaceStaffGrants(ctx context.Context, req *Replace
 // ReplaceStockDocumentLines implements replaceStockDocumentLines operation.
 //
 // Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
-// của phiếu.
+// của phiếu. Phiếu nhập của nhà cung cấp đòi thêm inventory.receipt.create, phiếu
+// trả nhà cung cấp inventory.supplier_return.create (PQ-2).
 //
 // PUT /api/v1/inventory/documents/{id}/lines
 func (UnimplementedHandler) ReplaceStockDocumentLines(ctx context.Context, req *ReplaceStockDocumentLinesRequest, params ReplaceStockDocumentLinesParams) (r ReplaceStockDocumentLinesRes, _ error) {
@@ -4267,6 +4328,16 @@ func (UnimplementedHandler) SetShipmentManualStatus(ctx context.Context, req *Se
 	return r, ht.ErrNotImplemented
 }
 
+// SetStaffAccess implements setStaffAccess operation.
+//
+// Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và
+// kho của mình, không sửa tài khoản chủ).
+//
+// PUT /api/v1/identity/staff/{id}/access
+func (UnimplementedHandler) SetStaffAccess(ctx context.Context, req *SetStaffAccessRequest, params SetStaffAccessParams) (r SetStaffAccessRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SetWarehousePickup implements setWarehousePickup operation.
 //
 // Địa chỉ lấy hàng của kho khi version còn khớp; audit chỉ ghi tên trường (Task
@@ -4663,7 +4734,9 @@ func (UnimplementedHandler) UpdatePageSettings(ctx context.Context, req *UpdateP
 
 // UpdateProduct implements updateProduct operation.
 //
-// Sửa tên, mô tả, bài viết, trạng thái của mẫu khi version còn khớp.
+// Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update;
+// thiếu → 403 forbidden, không ghi gì. Gửi lại đúng giá trị đang lưu không tính là
+// đổi (PQ-2).
 //
 // PATCH /api/v1/catalog/products/{id}
 func (UnimplementedHandler) UpdateProduct(ctx context.Context, req *UpdateProductRequest, params UpdateProductParams) (r UpdateProductRes, _ error) {

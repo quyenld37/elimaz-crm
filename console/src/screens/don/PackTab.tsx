@@ -1,108 +1,109 @@
 // Tab In & đóng gói của chi tiết đơn, đúng bốn khối của Nhanh (docs/luong-nhanh/don-hang.md): Ghi chú nội bộ, In phiếu gửi,
 // Thống kê trạng thái đơn hàng của khách kèm bảng sản phẩm, Đổi kho hàng. Bấm kiểu in là mở hộp in của trình duyệt.
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeftRight, Lock, Save } from "lucide-react";
-import { getCustomer, type Order } from "../../api";
-import { unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
+import { type Order } from "../../api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { LockedMenu, Money, Section, Thumb, formatCount, thumbSrc } from "../../shared/khung";
+import { LockedMenu, Money, PERM, Section, Thumb, formatCount, thumbSrc, usePerms } from "../../shared/khung";
 import { CustomerBar } from "../../shared/CustomerBar";
 import { Paper, fitFrame, printFrame } from "../../shared/in/PrintFrame";
 import { ORDER_KINDS, printDoc, type PrintKind } from "../../shared/in/printTemplates";
 import { useItemStock, useTimeline } from "./orderData";
+import { useOrderCustomer } from "./useOrderCustomer";
 import type { PackItem, VariantHit } from "./pendingApi";
 import { cutKindsText } from "./cutText";
 import { CutWarning, EditTemplateLink, NextStatus, PrintWarnings, useOrderFits, usePrint } from "./PrintDialog";
 
 export function PackTab({ o }: { o: Order }) {
+  const { can } = usePerms();
+  return (
+    <>
+      <div className="flex flex-col gap-4 md:gap-6 xl:flex-row">
+        {can(PERM.shipmentPrint) && <Labels o={o} />}
+        <Notes id={o.id} />
+      </div>
+      <Products o={o} />
+      <Warehouse o={o} />
+    </>
+  );
+}
+
+/** Khối In phiếu gửi: chỉ dựng (và chỉ đọc vận đơn) khi có quyền in. */
+function Labels({ o }: { o: Order }) {
   const job = usePrint([o.id]);
   const fits = useOrderFits(job);
   // Bản đem in giữ nguyên từ lúc bấm: đơn đổi trạng thái sau đó không làm khung tải lại rồi in lần hai.
   const [sheet, setSheet] = useState<{ n: number; kind: PrintKind; html: string } | null>(null);
   if ("gate" in job) return job.gate;
   return (
-    <>
-      <div className="flex flex-col gap-4 md:gap-6 xl:flex-row">
-        <Section
-          title="In phiếu gửi"
-          outer="min-w-0 flex-1"
-          className="flex flex-col gap-4"
-          aside={<EditTemplateLink />}
-        >
-          <PrintWarnings job={job} />
-          {fits !== undefined && <CutWarning text={cutKindsText(o, fits)} />}
-          <NextStatus job={job} />
-          <div className="grid grid-cols-6 gap-2 md:grid-cols-5 md:gap-3">
-            {ORDER_KINDS.map((kind, i) => (
-              <Button
-                key={kind.key}
-                variant="outline"
-                className={cn(
-                  "h-auto flex-col gap-2 border-primary/30 bg-primary-soft px-1.5 py-3 whitespace-normal text-primary hover:border-primary hover:bg-primary-soft hover:text-primary max-md:text-xs md:py-5",
-                  i < 3 ? "max-md:col-span-2" : "max-md:col-span-3",
-                )}
-                disabled={job.busy || fits === undefined}
-                onClick={() => {
-                  const shown = job.kindOf(kind);
-                  setSheet((s) => ({ n: (s?.n ?? 0) + 1, kind: shown, html: printDoc(shown, job.values) }));
-                }}
-              >
-                <Paper kind={kind} />
-                <span className="text-foreground">
-                  {kind.text}
-                  {(job.kindOf(kind).copies ?? 1) > 1 && ` · ${formatCount(job.kindOf(kind).copies ?? 1)} bản`}
-                </span>
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-            <Label className="text-muted-foreground">
-              Lý do không nhặt được hàng <Lock aria-label="Đang khóa" className="size-3.5" />
-            </Label>
-            <div className="flex gap-2 md:w-96">
-              <Select disabled>
-                <SelectTrigger
-                  aria-label="Lý do không nhặt được hàng"
-                  className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
-                >
-                  <SelectValue placeholder="Chọn lý do" />
-                </SelectTrigger>
-                <SelectContent />
-              </Select>
-              <Button size="lg" className="max-md:h-11" disabled>
-                <Save /> Lưu
-              </Button>
-            </div>
-          </div>
-          {sheet !== null && (
-            <iframe
-              key={sheet.n}
-              title="Bản in"
-              aria-hidden
-              tabIndex={-1}
-              sandbox="allow-same-origin allow-modals"
-              srcDoc={sheet.html}
-              // Ngoài màn hình chứ không ẩn hẳn: khung ẩn không có kích thước nên không đo được chiều dài giấy cuộn.
-              className="pointer-events-none fixed top-0 left-[-200vw] h-screen w-[900px]"
-              onLoad={(e) => {
-                fitFrame(e.currentTarget, sheet.kind);
-                printFrame(e.currentTarget);
-                job.afterPrint();
-              }}
-            />
-          )}
-        </Section>
-        <Notes id={o.id} />
+    <Section title="In phiếu gửi" outer="min-w-0 flex-1" className="flex flex-col gap-4" aside={<EditTemplateLink />}>
+      <PrintWarnings job={job} />
+      {fits !== undefined && <CutWarning text={cutKindsText(o, fits)} />}
+      <NextStatus job={job} />
+      <div className="grid grid-cols-6 gap-2 md:grid-cols-5 md:gap-3">
+        {ORDER_KINDS.map((kind, i) => (
+          <Button
+            key={kind.key}
+            variant="outline"
+            className={cn(
+              "h-auto flex-col gap-2 border-primary/30 bg-primary-soft px-1.5 py-3 whitespace-normal text-primary hover:border-primary hover:bg-primary-soft hover:text-primary max-md:text-xs md:py-5",
+              i < 3 ? "max-md:col-span-2" : "max-md:col-span-3",
+            )}
+            disabled={job.busy || fits === undefined}
+            onClick={() => {
+              const shown = job.kindOf(kind);
+              setSheet((s) => ({ n: (s?.n ?? 0) + 1, kind: shown, html: printDoc(shown, job.values) }));
+            }}
+          >
+            <Paper kind={kind} />
+            <span className="text-foreground">
+              {kind.text}
+              {(job.kindOf(kind).copies ?? 1) > 1 && ` · ${formatCount(job.kindOf(kind).copies ?? 1)} bản`}
+            </span>
+          </Button>
+        ))}
       </div>
-      <Products o={o} />
-      <Warehouse o={o} />
-    </>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+        <Label className="text-muted-foreground">
+          Lý do không nhặt được hàng <Lock aria-label="Đang khóa" className="size-3.5" />
+        </Label>
+        <div className="flex gap-2 md:w-96">
+          <Select disabled>
+            <SelectTrigger
+              aria-label="Lý do không nhặt được hàng"
+              className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
+            >
+              <SelectValue placeholder="Chọn lý do" />
+            </SelectTrigger>
+            <SelectContent />
+          </Select>
+          <Button size="lg" className="max-md:h-11" disabled>
+            <Save /> Lưu
+          </Button>
+        </div>
+      </div>
+      {sheet !== null && (
+        <iframe
+          key={sheet.n}
+          title="Bản in"
+          aria-hidden
+          tabIndex={-1}
+          sandbox="allow-same-origin allow-modals"
+          srcDoc={sheet.html}
+          // Ngoài màn hình chứ không ẩn hẳn: khung ẩn không có kích thước nên không đo được chiều dài giấy cuộn.
+          className="pointer-events-none fixed top-0 left-[-200vw] h-screen w-[900px]"
+          onLoad={(e) => {
+            fitFrame(e.currentTarget, sheet.kind);
+            printFrame(e.currentTarget);
+            job.afterPrint();
+          }}
+        />
+      )}
+    </Section>
   );
 }
 
@@ -136,10 +137,7 @@ function LockedHead({ text }: { text: string }) {
 }
 
 function Products({ o }: { o: Order }) {
-  const customer = useQuery({
-    queryKey: queryKey("customer.changed", "detail", o.customerId),
-    queryFn: () => unwrap(getCustomer({ path: { id: o.customerId } })),
-  });
+  const customer = useOrderCustomer(o.customerId);
   const items: readonly PackItem[] = o.items;
   const sum = (f: (i: PackItem) => number) => items.reduce((n, i) => n + f(i), 0);
   const off = sum((i) => i.lineDiscount ?? 0);

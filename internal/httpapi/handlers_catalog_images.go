@@ -14,7 +14,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/files"
 )
 
-// AttachProductImage (POST /api/v1/catalog/products/{id}/images, catalog.manage) gắn tệp ảnh vào cuối danh sách ảnh của
+// AttachProductImage (POST /api/v1/catalog/products/{id}/images, catalog.image.upload) gắn tệp ảnh vào cuối danh sách ảnh của
 // mẫu khi version còn khớp → 201, mẫu kèm ảnh.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -28,7 +28,7 @@ func (h *handler) AttachProductImage(ctx context.Context, req *gen.AttachProduct
 	})
 }
 
-// ReorderProductImages (PUT /api/v1/catalog/products/{id}/images/order, catalog.manage) đặt thứ tự ảnh đang hiện khi
+// ReorderProductImages (PUT /api/v1/catalog/products/{id}/images/order, catalog.update) đặt thứ tự ảnh đang hiện khi
 // version còn khớp.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -40,7 +40,7 @@ func (h *handler) ReorderProductImages(ctx context.Context, req *gen.ReorderProd
 	})
 }
 
-// ReorderProductVariants (PUT /api/v1/catalog/products/{id}/variants/order, catalog.manage) đặt thứ tự mọi biến thể
+// ReorderProductVariants (PUT /api/v1/catalog/products/{id}/variants/order, catalog.update) đặt thứ tự mọi biến thể
 // của mẫu khi version còn khớp (Task 513); trả mẫu như reorderProductImages.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -52,7 +52,7 @@ func (h *handler) ReorderProductVariants(ctx context.Context, req *gen.ReorderPr
 	})
 }
 
-// SetProductImageColor (PUT /api/v1/catalog/products/{id}/images/{imageId}/color, catalog.manage) đặt màu của một ảnh
+// SetProductImageColor (PUT /api/v1/catalog/products/{id}/images/{imageId}/color, catalog.update) đặt màu của một ảnh
 // đang hiện khi version còn khớp (thiếu color → ảnh chung).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -65,7 +65,7 @@ func (h *handler) SetProductImageColor(ctx context.Context, req *gen.SetProductI
 	})
 }
 
-// DeleteProductImage (DELETE /api/v1/catalog/products/{id}/images/{imageId}, catalog.manage) xóa mềm một ảnh.
+// DeleteProductImage (DELETE /api/v1/catalog/products/{id}/images/{imageId}, catalog.image.delete) xóa mềm một ảnh.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteProductImage(ctx context.Context, params gen.DeleteProductImageParams) (gen.DeleteProductImageRes, error) {
@@ -75,7 +75,7 @@ func (h *handler) DeleteProductImage(ctx context.Context, params gen.DeleteProdu
 	})
 }
 
-// RestoreProductImage (POST /api/v1/catalog/products/{id}/images/{imageId}/restore, catalog.manage) khôi phục ảnh đã
+// RestoreProductImage (POST /api/v1/catalog/products/{id}/images/{imageId}/restore, catalog.image.delete) khôi phục ảnh đã
 // xóa trong 30 ngày (quá hạn → 410 restore_expired).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -156,7 +156,7 @@ func imageVariantsOut(vs []catalog.ImageVariant) []gen.FileVariant {
 	return out
 }
 
-// GetOriginalImageURL (GET /api/v1/catalog/products/{id}/images/{imageId}/original, catalog.manage) trả đường dẫn tải
+// GetOriginalImageURL (GET /api/v1/catalog/products/{id}/images/{imageId}/original, catalog.update) trả đường dẫn tải
 // ảnh gốc hạn 5 phút (TP05); ảnh đã xóa, của mẫu khác hay tenant khác → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

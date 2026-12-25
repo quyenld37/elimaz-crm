@@ -17,11 +17,12 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// staffAPIEnv: máy chủ thật trên database thật; tenant có vai trò mẫu, Chủ A, Chủ B, Quản lý M (có thêm
-// identity.users.manage) và Kho K (warehouse:w1).
+// staffAPIEnv: máy chủ thật trên database thật; tenant có nhóm mẫu, Chủ A, Chủ B, Giám đốc M (có thêm
+// identity.users.manage) và Nhân viên kho K (kho w1).
 type staffAPIEnv struct {
 	t      *testing.T
 	staff  *testkit.Staff
@@ -29,6 +30,7 @@ type staffAPIEnv struct {
 	srv    http.Handler
 	tenant uuid.UUID
 	ids    map[string]uuid.UUID
+	w1, w2 uuid.UUID
 }
 
 const (
@@ -40,19 +42,16 @@ const (
 
 func newStaffAPIEnv(t *testing.T) *staffAPIEnv {
 	t.Helper()
-	e := &staffAPIEnv{t: t, staff: testkit.OpenStaff(t), keys: cfaccesstest.AccessKeyServer(t), ids: map[string]uuid.UUID{}}
+	e := &staffAPIEnv{t: t, staff: testkit.OpenStaff(t), keys: cfaccesstest.AccessKeyServer(t), ids: map[string]uuid.UUID{}, w1: uuid.New(), w2: uuid.New()}
 	e.tenant = e.staff.Tenant(t, "A")
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(t.Context(), tx, e.tenant) })
-	for email, role := range map[string][3]string{
-		staffA: {"owner", "all", ""}, staffB: {"owner", "all", ""}, staffM: {"manager", "all", ""}, staffK: {"warehouse", "warehouse", "w1"},
-	} {
-		id := e.staff.User(t, e.tenant, email, "active")
-		e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), `INSERT INTO identity.user_role_grants (tenant_id, user_id, role_id, scope_type, scope_id)
-				SELECT $1, $2, id, $4, $5 FROM identity.roles WHERE key = $3`, e.tenant, id, role[0], role[1], role[2])
-			return err //nolint:wrapcheck // test
-		})
-		e.ids[email] = id
+	for email, role := range map[string]string{staffA: "owner", staffB: "owner", staffM: "director", staffK: "stock_staff"} {
+		e.ids[email] = e.staff.User(t, e.tenant, email, "active")
+		var warehouses []uuid.UUID
+		if email == staffK {
+			warehouses = []uuid.UUID{e.w1}
+		}
+		assignRole(t, e.staff, e.tenant, e.ids[email], role, warehouses...)
 	}
 	e.staff.Grant(t, e.tenant, e.ids[staffM], []string{"identity.users.manage"}, "all", "")
 	e.srv = testServer(t, e.staff, e.keys, 0)
@@ -87,6 +86,12 @@ func (e *staffAPIEnv) version(id uuid.UUID) int64 {
 	return int64(e.member(id)["version"].(float64)) //nolint:forcetypeassert // test
 }
 
+func accessBody(version int64, roleKey string, warehouses ...uuid.UUID) string {
+	b, _ := json.Marshal(map[string]any{"version": version, "roleKey": roleKey, "warehouseIds": warehouses}) //nolint:errchkjson // test
+	return string(b)
+}
+
+// grantsBody là thân của replaceStaffGrants (dạng cũ); mỗi gán viết "<nhóm>@<phạm vi>[:<đích>]".
 func grantsBody(version int64, grants ...string) string {
 	parts := make([]string, 0, len(grants))
 	for _, g := range grants {
@@ -96,6 +101,8 @@ func grantsBody(version int64, grants ...string) string {
 	}
 	return fmt.Sprintf(`{"version":%d,"grants":[%s]}`, version, strings.Join(parts, ","))
 }
+
+func accessPath(id uuid.UUID) string { return "/api/v1/identity/staff/" + id.String() + "/access" }
 
 func (e *staffAPIEnv) audits(entity uuid.UUID) int {
 	e.t.Helper()
@@ -110,111 +117,72 @@ func usersPath(id uuid.UUID, action string) string {
 	return "/api/v1/identity/users/" + id.String() + "/" + action
 }
 
+func TestStaffAPI_SetAccess(t *testing.T) {
+	t.Parallel()
+	e := newStaffAPIEnv(t)
+	k := e.ids[staffK]
+	v := e.version(k)
+	put := func(who, key string, id uuid.UUID, body string) *httptest.ResponseRecorder {
+		return e.do(http.MethodPut, accessPath(id), who, key, body)
+	}
+	expect(t, "M xếp K vào nhóm có quyền M thiếu", put(staffM, "g1", k, accessBody(v, "controller")), http.StatusForbidden, "grant_exceeds_actor")
+	m := mustOK(t, "M xếp K vào Bán hàng ở hai kho", put(staffM, "g2", k, accessBody(v, "sales", e.w1, e.w2)), http.StatusOK)
+	if m["version"] != float64(v+1) || m["roleKey"] != "sales" || m["isOwner"] != false || m["hasOwnPermissions"] != false ||
+		len(listOf(t, m, "warehouseIds")) != 2 || len(listOf(t, m, "grants")) != 2 {
+		t.Fatalf("thân sau khi xếp: %v", m)
+	}
+	m = mustOK(t, "A bỏ giới hạn kho của K", put(staffA, "g3", k, accessBody(v+1, "sales")), http.StatusOK)
+	if wh, ok := m["warehouseIds"]; !ok || wh != nil {
+		t.Fatalf("toàn shop: warehouseIds = %v (có %v), mong null", wh, ok)
+	}
+	expect(t, "version cũ", put(staffA, "g4", k, accessBody(v, "sales")), http.StatusConflict, "version_conflict")
+	expect(t, "nhóm lạ", put(staffA, "g5", k, accessBody(v+2, "khong-co")), http.StatusBadRequest, "invalid_input")
+	expect(t, "danh sách kho rỗng", put(staffA, "g6", k, fmt.Sprintf(`{"version":%d,"roleKey":"sales","warehouseIds":[]}`, v+2)),
+		http.StatusBadRequest, "")
+	expect(t, "không có", put(staffA, "g7", uuid.New(), accessBody(1, "sales")), http.StatusNotFound, "not_found")
+	expect(t, "A sửa A", put(staffA, "g8", e.ids[staffA], accessBody(1, "sales")), http.StatusForbidden, "cannot_modify_self")
+	expect(t, "gán nhóm Chủ", put(staffA, "g9", k, accessBody(v+2, "owner")), http.StatusConflict, "owner_role_locked")
+	expect(t, "đổi nhóm của chủ", put(staffA, "g10", e.ids[staffB], accessBody(1, "sales")), http.StatusConflict, "owner_role_locked")
+	expect(t, "K không có quyền", put(staffK, "g11", e.ids[staffM], accessBody(1, "sales")), http.StatusForbidden, "forbidden")
+	if n := e.audits(k); n != 2 {
+		t.Fatalf("mong 2 dòng audit cho K (chỉ lần thành công), có %d", n)
+	}
+}
+
+// replaceStaffGrants (dạng cũ, màn cũ còn gọi) là cách gọi khác của setStaffAccess: nhận đúng một nhóm, toàn shop hay theo
+// kho; hai nhóm, theo Page, không gán nào → 400.
 func TestStaffAPI_ReplaceGrants(t *testing.T) {
 	t.Parallel()
 	e := newStaffAPIEnv(t)
 	k := e.ids[staffK]
 	v := e.version(k)
-	expect(t, "M gán owner cho K", e.do(http.MethodPut, usersPath(k, "grants"), staffM, "g1", grantsBody(v, "owner@all")),
-		http.StatusForbidden, "grant_exceeds_actor")
-	rec := e.do(http.MethodPut, usersPath(k, "grants"), staffM, "g2", grantsBody(v, "warehouse@warehouse:w1", "sale@warehouse:w1"))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("M gán warehouse cho K: %d %s", rec.Code, rec.Body.String())
+	w1, w2 := "@warehouse:"+e.w1.String(), "@warehouse:"+e.w2.String()
+	put := func(key string, body string) *httptest.ResponseRecorder {
+		return e.do(http.MethodPut, usersPath(k, "grants"), staffA, key, body)
 	}
-	var body map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &body)
-	if body["version"] != float64(v+1) || len(body["grants"].([]any)) != 2 { //nolint:forcetypeassert // test
-		t.Fatalf("thân sau khi gán: %v", body)
+	for i, bad := range [][]string{{}, {"sales@all", "vendor@all"}, {"sales" + w1, "vendor" + w1}, {"sales@page:p1"}, {"sales@warehouse:w1"}} {
+		expect(t, fmt.Sprint(bad), put(fmt.Sprintf("b%d", i), grantsBody(v, bad...)), http.StatusBadRequest, "invalid_input")
 	}
-	if strings.Contains(rec.Body.String(), "request_id") {
-		t.Fatalf("thân thành công lạ: %s", rec.Body.String())
+	m := mustOK(t, "hai kho", put("g1", grantsBody(v, "sales"+w1, "sales"+w2)), http.StatusOK)
+	if m["roleKey"] != "sales" || len(listOf(t, m, "warehouseIds")) != 2 {
+		t.Fatalf("sau khi gán: %v", m)
 	}
-	expect(t, "version cũ", e.do(http.MethodPut, usersPath(k, "grants"), staffA, "g3", grantsBody(v)), http.StatusConflict, "version_conflict")
-	expect(t, "vai trò lạ", e.do(http.MethodPut, usersPath(k, "grants"), staffA, "g4", grantsBody(v+1, "khong-co@all")),
-		http.StatusBadRequest, "invalid_input")
-	expect(t, "không có", e.do(http.MethodPut, usersPath(uuid.New(), "grants"), staffA, "g5", grantsBody(1)), http.StatusNotFound, "not_found")
-	expect(t, "A sửa A", e.do(http.MethodPut, usersPath(e.ids[staffA], "grants"), staffA, "g6", grantsBody(1, "owner@all")),
-		http.StatusForbidden, "cannot_modify_self")
-	expect(t, "M gỡ owner của A", e.do(http.MethodPut, usersPath(e.ids[staffA], "grants"), staffM, "g7", grantsBody(e.version(e.ids[staffA]))),
-		http.StatusForbidden, "grant_exceeds_actor")
-	if n := e.audits(k); n != 1 {
-		t.Fatalf("mong 1 dòng audit cho K (chỉ lần thành công), có %d", n)
+	if m = mustOK(t, "toàn shop", put("g2", grantsBody(v+1, "cashier@all")), http.StatusOK); m["roleKey"] != "cashier" || m["warehouseIds"] != nil {
+		t.Fatalf("sau khi gán toàn shop: %v", m)
 	}
 }
 
 // 50 yêu cầu song song cùng Idempotency-Key → một lần ghi, một dòng audit; mỗi câu trả lời 200 hoặc 409
 // request_in_progress.
-// Task 315 lượt 2: gán vai trò có quyền quản trị (owner) theo một kho không lỗi; thân trả lời và listStaff kèm cảnh
-// báo "quyền quản trị chỉ hiệu lực khi gán toàn shop"; người được gán không quản lý được nhân viên. Gán toàn shop
-// không cảnh báo.
-func TestStaffAPI_AdminRoleScopedWarning(t *testing.T) {
+func TestStaffAPI_SetAccessIdempotent(t *testing.T) {
 	t.Parallel()
 	e := newStaffAPIEnv(t)
 	k := e.ids[staffK]
-	rec := e.do(http.MethodPut, usersPath(k, "grants"), staffA, "w1", grantsBody(e.version(k), "owner@warehouse:w1"))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("A gán owner theo kho w1 cho K: %d %s", rec.Code, rec.Body.String())
-	}
-	type warning struct {
-		Code, Message, RoleKey, ScopeType, ScopeID string
-		Permissions                                []string
-	}
-	decode := func(raw []byte) []warning {
-		var body struct {
-			Warnings []struct {
-				Code        string   `json:"code"`
-				Message     string   `json:"message"`
-				RoleKey     string   `json:"roleKey"`
-				ScopeType   string   `json:"scopeType"`
-				ScopeID     string   `json:"scopeId"`
-				Permissions []string `json:"permissions"`
-			} `json:"warnings"`
-		}
-		if err := json.Unmarshal(raw, &body); err != nil {
-			t.Fatal(err)
-		}
-		out := make([]warning, 0, len(body.Warnings))
-		for _, w := range body.Warnings {
-			out = append(out, warning{w.Code, w.Message, w.RoleKey, w.ScopeType, w.ScopeID, w.Permissions})
-		}
-		return out
-	}
-	check := func(name string, ws []warning) {
-		t.Helper()
-		if len(ws) != 1 {
-			t.Fatalf("%s: mong 1 cảnh báo, có %+v", name, ws)
-		}
-		w := ws[0]
-		if w.Code != "admin_needs_shop_scope" || w.Message != "Quyền quản trị chỉ hiệu lực khi gán toàn shop" ||
-			w.RoleKey != "owner" || w.ScopeType != "warehouse" || w.ScopeID != "w1" ||
-			!slices.Contains(w.Permissions, "identity.users.manage") || slices.Contains(w.Permissions, "catalog.read") {
-			t.Fatalf("%s: cảnh báo sai %+v", name, w)
-		}
-	}
-	check("thân replaceStaffGrants", decode(rec.Body.Bytes()))
-	raw, err := json.Marshal(e.member(k))
-	if err != nil {
-		t.Fatal(err)
-	}
-	check("listStaff", decode(raw))
-	expect(t, "K (owner theo kho) liệt kê nhân viên", e.do(http.MethodGet, "/api/v1/identity/users", staffK, "", ""),
-		http.StatusForbidden, "forbidden")
-	rec = e.do(http.MethodPut, usersPath(k, "grants"), staffA, "w2", grantsBody(e.version(k), "owner@all"))
-	if rec.Code != http.StatusOK || len(decode(rec.Body.Bytes())) != 0 {
-		t.Fatalf("gán owner toàn shop: mong 200 không cảnh báo, có %d %s", rec.Code, rec.Body.String())
-	}
-	expect(t, "K (owner toàn shop) liệt kê nhân viên", e.do(http.MethodGet, "/api/v1/identity/users", staffK, "", ""), http.StatusOK, "")
-}
-
-func TestStaffAPI_ReplaceGrantsIdempotent(t *testing.T) {
-	t.Parallel()
-	e := newStaffAPIEnv(t)
-	k := e.ids[staffK]
-	body := grantsBody(e.version(k), "sale@all")
+	body := accessBody(e.version(k), "sales")
 	recs := make([]*httptest.ResponseRecorder, 50)
 	var wg sync.WaitGroup
 	for i := range recs {
-		wg.Go(func() { recs[i] = e.do(http.MethodPut, usersPath(k, "grants"), staffA, "same-key", body) })
+		wg.Go(func() { recs[i] = e.do(http.MethodPut, accessPath(k), staffA, "same-key", body) })
 	}
 	wg.Wait()
 	ok := 0
@@ -238,11 +206,19 @@ func TestStaffAPI_LockAndCreate(t *testing.T) {
 	e := newStaffAPIEnv(t)
 	a, b := e.ids[staffA], e.ids[staffB]
 	expect(t, "A khóa A", e.do(http.MethodPost, usersPath(a, "lock"), staffA, "l1", "{}"), http.StatusForbidden, "cannot_modify_self")
-	expect(t, "M khóa A", e.do(http.MethodPost, usersPath(a, "lock"), staffM, "l2", "{}"), http.StatusForbidden, "grant_exceeds_actor")
-	rec := e.do(http.MethodPost, usersPath(b, "lock"), staffA, "l3", "{}")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"locked"`) {
-		t.Fatalf("A khóa B: %d %s", rec.Code, rec.Body.String())
+	expect(t, "M khóa A", e.do(http.MethodPost, usersPath(a, "lock"), staffM, "l2", "{}"), http.StatusConflict, "owner_role_locked")
+	expect(t, "A khóa B", e.do(http.MethodPost, usersPath(b, "lock"), staffA, "l3", "{}"), http.StatusConflict, "owner_role_locked")
+	if n := e.audits(b); n != 0 {
+		t.Fatalf("khóa chủ bị từ chối mà có %d dòng audit", n)
 	}
+	k := e.ids[staffK]
+	rec := e.do(http.MethodPost, usersPath(k, "lock"), staffA, "l5", "{}")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"locked"`) {
+		t.Fatalf("A khóa K: %d %s", rec.Code, rec.Body.String())
+	}
+	expect(t, "K đã bị khóa", e.do(http.MethodGet, "/api/v1/me", staffK, "", ""), http.StatusForbidden, "forbidden")
+	// Tài khoản chủ bị khóa từ trước: Chủ khác mở được.
+	e.staff.SetStatus(t, e.tenant, b, "locked")
 	expect(t, "B đã bị khóa", e.do(http.MethodGet, "/api/v1/identity/users", staffB, "", ""), http.StatusForbidden, "forbidden")
 	if rec := e.do(http.MethodPost, usersPath(b, "unlock"), staffA, "l4", "{}"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"active"`) {
 		t.Fatalf("A mở B: %d %s", rec.Code, rec.Body.String())
@@ -279,6 +255,7 @@ func TestStaffAPI_Permissions(t *testing.T) {
 		{http.MethodGet, "/api/v1/identity/roles", ""},
 		{http.MethodPost, "/api/v1/identity/users", `{"email":"z@elimaz.test","displayName":"z"}`},
 		{http.MethodPut, usersPath(e.ids[staffM], "grants"), grantsBody(1)},
+		{http.MethodPut, accessPath(e.ids[staffM]), accessBody(1, "sales")},
 		{http.MethodPost, usersPath(e.ids[staffM], "lock"), "{}"},
 		{http.MethodPost, usersPath(e.ids[staffM], "unlock"), "{}"},
 	} {
@@ -286,12 +263,12 @@ func TestStaffAPI_Permissions(t *testing.T) {
 	}
 	rec := e.do(http.MethodGet, "/api/v1/identity/roles", staffA, "", "")
 	var roles []map[string]any
-	// Năm vai trò mẫu, cộng vai trò phụ testkit.Grant dựng để cấp identity.users.manage cho M.
+	// Các nhóm mẫu, cộng vai trò phụ testkit.Grant dựng để cấp identity.users.manage cho M.
 	if err := json.Unmarshal(rec.Body.Bytes(), &roles); err != nil || rec.Code != http.StatusOK || len(roles) != len(identity.DefaultRoles)+1 {
 		t.Fatalf("listRoles: %d %s", rec.Code, rec.Body.String())
 	}
 	for i, r := range identity.DefaultRoles {
-		if roles[i]["key"] != r.Key || len(roles[i]["permissions"].([]any)) != len(r.Permissions) { //nolint:forcetypeassert // test
+		if roles[i]["key"] != r.Key || roles[i]["hasColumn"] != (r.Key != "owner" && r.Key != "shipper") || len(roles[i]["permissions"].([]any)) != len(r.Permissions) { //nolint:forcetypeassert // test
 			t.Errorf("vai trò %d: %v, mong %s", i, roles[i], r.Key)
 		}
 	}
@@ -301,7 +278,65 @@ func TestStaffAPI_Permissions(t *testing.T) {
 	}
 }
 
-// Mã lỗi của các sentinel identity (một chỗ: errors.go), kể cả last_owner chỉ gặp khi hai Chủ tranh nhau.
+// Audit của nhân viên tra lại được quyền riêng và Page (khóa quyền, mã), không có email, tên.
+func TestStaffAudit(t *testing.T) {
+	t.Parallel()
+	id := uuid.New()
+	for name, c := range map[string]struct {
+		warehouses []uuid.UUID
+		pages, own []string
+		want       string
+	}{
+		"có giá trị": {
+			[]uuid.UUID{id},
+			[]string{"p1"},
+			[]string{"order.read"},
+			`{"ownPermissions":["order.read"],"pages":["p1"],"role":"","status":"active","version":3,"warehouses":["` + id.String() + `"]}`,
+		},
+		"nil: theo nhóm, toàn shop": {
+			nil, nil, nil,
+			`{"ownPermissions":null,"pages":null,"role":"","status":"active","version":3,"warehouses":null}`,
+		},
+		"rỗng: không có gì": {
+			[]uuid.UUID{},
+			[]string{},
+			[]string{},
+			`{"ownPermissions":[],"pages":[],"role":"","status":"active","version":3,"warehouses":[]}`,
+		},
+	} {
+		// Qua logging.Redact như RecordAudit: Redact dựng lại slice nil thành [].
+		got, err := json.Marshal(logging.Redact(staffAudit(identity.StaffRow{
+			User:         identity.User{Email: staffK, DisplayName: "Tên K", Status: "active", Version: 3},
+			WarehouseIDs: c.warehouses, PageIDs: c.pages, HasOwn: c.own != nil, OwnPermissions: c.own,
+		}), logging.DefaultDepth))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != c.want {
+			t.Errorf("%s: audit = %s, mong %s", name, got, c.want)
+		}
+	}
+}
+
+// Xếp nhóm cho người chuyển từ mô hình cũ: dòng audit giữ quyền riêng và Page vừa mất.
+func TestStaffAPI_AccessAuditKeepsOwn(t *testing.T) {
+	t.Parallel()
+	e := newStaffAPIEnv(t)
+	id := e.staff.User(t, e.tenant, "cu@elimaz.test", "active")
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO identity.staff_access (tenant_id, user_id, page_ids, own_permissions)
+			VALUES ($1, $2, '{p1}', '{conversation.read,order.read}')`, e.tenant, id)
+		return err //nolint:wrapcheck // test
+	})
+	mustOK(t, "A xếp nhóm", e.do(http.MethodPut, accessPath(id), staffA, "au1", accessBody(1, "sales")), http.StatusOK)
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'identity.user.access' AND entity_id = $1
+		AND before->'ownPermissions' = '["conversation.read", "order.read"]' AND before->'pages' = '["p1"]' AND before->>'role' = ''
+		AND after->>'role' = 'sales' AND after->>'ownPermissions' IS NULL AND after->>'pages' IS NULL`, id.String()); n != 1 {
+		t.Fatalf("%d dòng audit giữ đủ quyền riêng và Page, mong 1", n)
+	}
+}
+
+// Mã lỗi của các sentinel identity (một chỗ: errors.go), kể cả last_owner (lớp chặn cuối, không gặp khi shop còn Chủ).
 func TestStaffErrorCodes(t *testing.T) {
 	t.Parallel()
 	for err, want := range map[error][2]any{
@@ -314,7 +349,7 @@ func TestStaffErrorCodes(t *testing.T) {
 		identity.ErrStaffNotFound:     {http.StatusNotFound, "not_found"},
 		identity.ErrInvalidInput:      {http.StatusBadRequest, "invalid_input"},
 		identity.ErrOwnerRoleLocked:   {http.StatusConflict, "owner_role_locked"},
-		identity.ErrRoleInUse:         {http.StatusConflict, "role_in_use"},
+		identity.ErrRolesFixed:        {http.StatusUnprocessableEntity, "roles_fixed"},
 		identity.ErrRoleArchived:      {http.StatusConflict, "role_archived"},
 		identity.ErrRoleNameTaken:     {http.StatusConflict, "role_name_taken"},
 		identity.ErrUnknownPermission: {http.StatusUnprocessableEntity, "unknown_permission"},
@@ -330,25 +365,11 @@ func TestStaffErrorCodes(t *testing.T) {
 	}
 }
 
-// Vai trò tự định nghĩa (kế hoạch M1, Task M1-56).
+// Nhóm quyền (Task M1-56, ADR-50).
 
 func roleBody(version int64, name string, perms ...string) string {
 	b, _ := json.Marshal(map[string]any{"version": version, "name": name, "permissions": append([]string{}, perms...)}) //nolint:errchkjson // test
 	return string(b)
-}
-
-func createRoleBody(name string, perms ...string) string {
-	b, _ := json.Marshal(map[string]any{"name": name, "permissions": append([]string{}, perms...)}) //nolint:errchkjson // test
-	return string(b)
-}
-
-func decodeObj(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
-	t.Helper()
-	var m map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
-		t.Fatalf("thân không phải JSON object: %s", rec.Body.String())
-	}
-	return m
 }
 
 func (e *staffAPIEnv) roleByKey(key string) map[string]any {
@@ -375,93 +396,49 @@ func rolePath(id any, action string) string {
 	return p
 }
 
-func TestRolesAPI_CreateUpdateArchive(t *testing.T) {
+// Danh sách nhóm là cố định: tạo, lưu trữ nhóm luôn 422 roles_fixed, không ghi gì. Sửa quyền của nhóm vẫn được.
+func TestRolesAPI_FixedAndUpdate(t *testing.T) {
 	t.Parallel()
 	e := newStaffAPIEnv(t)
 	e.staff.Grant(t, e.tenant, e.ids[staffM], []string{"identity.roles.manage"}, "all", "")
+	vendor, owner := e.roleByKey("vendor"), e.roleByKey("owner")
+	count := func() int {
+		return e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM identity.roles WHERE status = 'active'")
+	}
+	before := count()
+	expect(t, "tạo nhóm", e.do(http.MethodPost, "/api/v1/identity/roles", staffA, "r1", `{"name":"Kho phụ","permissions":["catalog.read"]}`),
+		http.StatusUnprocessableEntity, "roles_fixed")
+	expect(t, "lưu trữ nhóm", e.do(http.MethodPost, rolePath(vendor["id"], "archive"), staffA, "r2", `{"version":1}`),
+		http.StatusUnprocessableEntity, "roles_fixed")
+	expect(t, "K tạo nhóm", e.do(http.MethodPost, "/api/v1/identity/roles", staffK, "r3", `{"name":"K","permissions":["catalog.read"]}`),
+		http.StatusForbidden, "forbidden")
+	if n := count(); n != before {
+		t.Fatalf("số nhóm %d → %d", before, n)
+	}
 
-	expect(t, "M tạo vai trò có platform.files.manage", e.do(http.MethodPost, "/api/v1/identity/roles", staffM, "r1",
-		createRoleBody("Tệp", "platform.files.manage")), http.StatusForbidden, "grant_exceeds_actor")
-	rec := e.do(http.MethodPost, "/api/v1/identity/roles", staffM, "r2", createRoleBody("Kho phụ", "catalog.read", "inventory.read", "inventory.stocktake"))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("M tạo Kho phụ: %d %s", rec.Code, rec.Body.String())
+	put := func(who, key string, id any, body string) *httptest.ResponseRecorder {
+		return e.do(http.MethodPut, rolePath(id, ""), who, key, body)
 	}
-	r := decodeObj(t, rec)
-	if !strings.HasPrefix(r["key"].(string), "custom_") || r["customized"] != true || r["version"] != float64(1) || //nolint:forcetypeassert // test
-		r["status"] != "active" || len(r["permissions"].([]any)) != 3 || r["holderCount"] != float64(0) { //nolint:forcetypeassert // test
-		t.Fatalf("vai trò mới: %v", r)
+	id := vendor["id"]
+	expect(t, "sửa owner", put(staffA, "u1", owner["id"], roleBody(1, "Chủ", "catalog.read")), http.StatusConflict, "owner_role_locked")
+	expect(t, "version cũ", put(staffA, "u2", id, roleBody(9, "Nhà cung cấp", "catalog.read")), http.StatusConflict, "version_conflict")
+	expect(t, "quyền lạ", put(staffA, "u3", id, roleBody(1, "Nhà cung cấp", "foo.bar")), http.StatusUnprocessableEntity, "unknown_permission")
+	expect(t, "trùng tên", put(staffA, "u4", id, roleBody(1, "thủ kho", "catalog.read")), http.StatusConflict, "role_name_taken")
+	expect(t, "tên rỗng", put(staffA, "u5", id, roleBody(1, " ", "catalog.read")), http.StatusBadRequest, "")
+	expect(t, "M thêm quyền mình thiếu", put(staffM, "u6", id, roleBody(1, "Nhà cung cấp", "catalog.read", "audit.read")),
+		http.StatusForbidden, "grant_exceeds_actor")
+	expect(t, "không có nhóm", put(staffA, "u7", uuid.New(), roleBody(1, "x", "catalog.read")), http.StatusNotFound, "not_found")
+	r := mustOK(t, "M sửa quyền của nhóm", put(staffM, "u8", id, roleBody(1, "Nhà cung cấp", "catalog.read", "order.read")), http.StatusOK)
+	if r["version"] != float64(2) || r["customized"] != true || len(listOf(t, r, "permissions")) != 2 || r["holderCount"] != float64(0) {
+		t.Fatalf("sau khi sửa: %v", r)
 	}
-	id := r["id"]
-	expect(t, "K tạo vai trò", e.do(http.MethodPost, "/api/v1/identity/roles", staffK, "r3", createRoleBody("K", "catalog.read")), http.StatusForbidden, "forbidden")
-	expect(t, "quyền lạ", e.do(http.MethodPost, "/api/v1/identity/roles", staffA, "r4", createRoleBody("Lạ", "foo.bar")), http.StatusUnprocessableEntity, "unknown_permission")
-	expect(t, "trùng tên", e.do(http.MethodPost, "/api/v1/identity/roles", staffA, "r5", createRoleBody("kho phụ", "catalog.read")), http.StatusConflict, "role_name_taken")
-	expect(t, "tên rỗng", e.do(http.MethodPost, "/api/v1/identity/roles", staffA, "r6", createRoleBody(" ", "catalog.read")), http.StatusBadRequest, "")
-
-	owner := e.roleByKey("owner")
-	expect(t, "sửa owner", e.do(http.MethodPut, rolePath(owner["id"], ""), staffA, "r7", roleBody(1, "Chủ", "catalog.read")), http.StatusConflict, "owner_role_locked")
-	expect(t, "lưu trữ owner", e.do(http.MethodPost, rolePath(owner["id"], "archive"), staffA, "r8", `{"version":1}`), http.StatusConflict, "owner_role_locked")
-
-	expect(t, "version cũ", e.do(http.MethodPut, rolePath(id, ""), staffA, "r9", roleBody(9, "Kho phụ", "catalog.read")), http.StatusConflict, "version_conflict")
-	rec = e.do(http.MethodPut, rolePath(id, ""), staffM, "r10", roleBody(1, "Kho phụ", "catalog.read", "inventory.read"))
-	if rec.Code != http.StatusOK || decodeObj(t, rec)["version"] != float64(2) {
-		t.Fatalf("M gỡ inventory.stocktake: %d %s", rec.Code, rec.Body.String())
-	}
-	expect(t, "vai trò không có", e.do(http.MethodPut, rolePath(uuid.New(), ""), staffA, "r11", roleBody(1, "x", "catalog.read")), http.StatusNotFound, "not_found")
-
-	// Gán cho K rồi lưu trữ → role_in_use; audit có dòng cho mỗi lần ghi vai trò.
-	k := e.ids[staffK]
-	if rec := e.do(http.MethodPut, usersPath(k, "grants"), staffA, "r12", grantsBody(e.version(k), "warehouse@warehouse:w1", r["key"].(string)+"@warehouse:w1")); rec.Code != http.StatusOK { //nolint:forcetypeassert // test
-		t.Fatalf("gán Kho phụ cho K: %d %s", rec.Code, rec.Body.String())
-	}
-	if got := e.roleByKey(r["key"].(string)); got["holderCount"] != float64(1) { //nolint:forcetypeassert // test
-		t.Fatalf("người giữ: %v", got)
-	}
-	expect(t, "lưu trữ khi còn người giữ", e.do(http.MethodPost, rolePath(id, "archive"), staffA, "r13", `{"version":2}`), http.StatusConflict, "role_in_use")
-	if rec := e.do(http.MethodPut, usersPath(k, "grants"), staffA, "r14", grantsBody(e.version(k), "warehouse@warehouse:w1")); rec.Code != http.StatusOK {
-		t.Fatalf("gỡ Kho phụ của K: %d %s", rec.Code, rec.Body.String())
-	}
-	rec = e.do(http.MethodPost, rolePath(id, "archive"), staffA, "r15", `{"version":2}`)
-	if rec.Code != http.StatusOK || decodeObj(t, rec)["status"] != "archived" {
-		t.Fatalf("lưu trữ: %d %s", rec.Code, rec.Body.String())
-	}
-	expect(t, "gán vai trò đã lưu trữ", e.do(http.MethodPut, usersPath(k, "grants"), staffA, "r16",
-		grantsBody(e.version(k), "warehouse@warehouse:w1", r["key"].(string)+"@all")), http.StatusConflict, "role_archived") //nolint:forcetypeassert // test
-	roleID, _ := uuid.Parse(id.(string)) //nolint:forcetypeassert // test
-	if n := e.audits(roleID); n != 3 {
-		t.Fatalf("audit của vai trò: %d dòng, mong 3 (tạo, sửa, lưu trữ)", n)
+	roleID, _ := uuid.Parse(fmt.Sprint(id))
+	if n := e.audits(roleID); n != 1 {
+		t.Fatalf("audit của nhóm: %d dòng, mong 1", n)
 	}
 }
 
-// 50 lần cùng Idempotency-Key → một vai trò, một dòng audit.
-func TestRolesAPI_CreateIdempotent(t *testing.T) {
-	t.Parallel()
-	e := newStaffAPIEnv(t)
-	body := createRoleBody("Thời vụ Tết", "catalog.read")
-	recs := make([]*httptest.ResponseRecorder, 50)
-	var wg sync.WaitGroup
-	for i := range recs {
-		wg.Go(func() { recs[i] = e.do(http.MethodPost, "/api/v1/identity/roles", staffA, "same-role-key", body) })
-	}
-	wg.Wait()
-	ok := 0
-	for _, rec := range recs {
-		switch rec.Code {
-		case http.StatusCreated:
-			ok++
-		case http.StatusConflict:
-			expect(t, "song song", rec, http.StatusConflict, "request_in_progress")
-		default:
-			t.Errorf("mã lạ %d %s", rec.Code, rec.Body.String())
-		}
-	}
-	roles := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM identity.roles WHERE name = 'Thời vụ Tết'")
-	audits := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM identity.audit_logs WHERE action = 'identity.role.create'")
-	if ok == 0 || roles != 1 || audits != 1 {
-		t.Fatalf("%d câu 201, %d vai trò, %d audit; mong ≥ 1, 1, 1", ok, roles, audits)
-	}
-}
-
-// Danh sách quyền có nhãn; vai trò tự tạo gán cho nhân viên → nhân viên gọi được đúng operation của quyền trong vai trò.
+// Danh sách quyền có nhãn; sửa quyền của nhóm có hiệu lực ngay với người ở nhóm đó.
 func TestRolesAPI_PermissionsAndEffect(t *testing.T) {
 	t.Parallel()
 	e := newStaffAPIEnv(t)
@@ -476,28 +453,25 @@ func TestRolesAPI_PermissionsAndEffect(t *testing.T) {
 			t.Errorf("quyền %d: %v", i, p)
 		}
 	}
-	rec = e.do(http.MethodPost, "/api/v1/identity/roles", staffA, "c1", createRoleBody("Soạn vai trò", "identity.roles.manage", "catalog.read"))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("tạo vai trò: %d %s", rec.Code, rec.Body.String())
-	}
-	key := decodeObj(t, rec)["key"].(string) //nolint:forcetypeassert // test
-	x := e.staff.User(t, e.tenant, "x@elimaz.test", "active")
-	if rec := e.do(http.MethodPut, usersPath(x, "grants"), staffA, "c2", grantsBody(e.version(x), key+"@all")); rec.Code != http.StatusOK {
-		t.Fatalf("gán vai trò mới cho X: %d %s", rec.Code, rec.Body.String())
-	}
-	expect(t, "X đọc danh sách quyền", e.do(http.MethodGet, "/api/v1/identity/permissions", "x@elimaz.test", "", ""), http.StatusOK, "")
-	expect(t, "X liệt kê nhân viên", e.do(http.MethodGet, "/api/v1/identity/users", "x@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
-	// Lượt 2: X chỉ có identity.roles.manage (không có identity.users.manage) vẫn mở được danh sách vai trò của màn Vai
-	// trò; đường của màn Nhân viên (listRoles) vẫn đòi identity.users.manage; K thiếu cả hai → 403.
-	rec = e.do(http.MethodGet, "/api/v1/identity/roles/manage", "x@elimaz.test", "", "")
+	const x = "x@elimaz.test"
+	xid := e.staff.User(t, e.tenant, x, "active")
+	mustOK(t, "xếp X vào Nhà cung cấp", e.do(http.MethodPut, accessPath(xid), staffA, "c1", accessBody(1, "vendor")), http.StatusOK)
+	expect(t, "X trước khi nhóm có quyền", e.do(http.MethodGet, "/api/v1/identity/permissions", x, "", ""), http.StatusForbidden, "forbidden")
+	mustOK(t, "thêm quyền vào nhóm", e.do(http.MethodPut, rolePath(e.roleByKey("vendor")["id"], ""), staffA, "c2",
+		roleBody(1, "Nhà cung cấp", "identity.roles.manage", "catalog.read")), http.StatusOK)
+	expect(t, "X đọc danh sách quyền", e.do(http.MethodGet, "/api/v1/identity/permissions", x, "", ""), http.StatusOK, "")
+	expect(t, "X liệt kê nhân viên", e.do(http.MethodGet, "/api/v1/identity/users", x, "", ""), http.StatusForbidden, "forbidden")
+	// X chỉ có identity.roles.manage vẫn mở được danh sách nhóm của màn Vai trò; đường của màn Nhân viên (listRoles) vẫn đòi
+	// identity.users.manage; K thiếu cả hai → 403.
+	rec = e.do(http.MethodGet, "/api/v1/identity/roles/manage", x, "", "")
 	var roles []map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &roles); err != nil || rec.Code != http.StatusOK {
-		t.Fatalf("X liệt kê vai trò để quản lý: %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("X liệt kê nhóm để quản lý: %d %s", rec.Code, rec.Body.String())
 	}
-	if !slices.ContainsFunc(roles, func(r map[string]any) bool { return r["key"] == key && r["holderCount"] == float64(1) }) ||
+	if !slices.ContainsFunc(roles, func(r map[string]any) bool { return r["key"] == "vendor" && r["holderCount"] == float64(1) }) ||
 		!slices.ContainsFunc(roles, func(r map[string]any) bool { return r["key"] == "owner" }) {
-		t.Fatalf("danh sách vai trò thiếu vai trò mới (1 người giữ) hoặc Chủ: %v", roles)
+		t.Fatalf("danh sách nhóm thiếu Nhà cung cấp (1 người) hoặc Chủ: %v", roles)
 	}
-	expect(t, "X liệt kê vai trò của màn Nhân viên", e.do(http.MethodGet, "/api/v1/identity/roles", "x@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
-	expect(t, "K liệt kê vai trò để quản lý", e.do(http.MethodGet, "/api/v1/identity/roles/manage", staffK, "", ""), http.StatusForbidden, "forbidden")
+	expect(t, "X liệt kê nhóm của màn Nhân viên", e.do(http.MethodGet, "/api/v1/identity/roles", x, "", ""), http.StatusForbidden, "forbidden")
+	expect(t, "K liệt kê nhóm để quản lý", e.do(http.MethodGet, "/api/v1/identity/roles/manage", staffK, "", ""), http.StatusForbidden, "forbidden")
 }

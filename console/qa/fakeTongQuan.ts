@@ -5,9 +5,9 @@
 //   ?thu=rong (kỳ này 0 đơn) · moi (kỳ trước 0 đơn) · giam (giảm so kỳ trước) · ty (số hàng tỷ) · cham (đang tải)
 //   dai (tên rất dài) · don999 (999 đơn mỗi ô) · chua-gia-von · rong cũng làm trống Đơn mới, Bán chạy, Tồn kho
 //   lo (bán lỗ) · thieu-gia-von (vài món chưa có giá vốn)
-//   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
+//   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.revenue.read, bo-report.best_sellers.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
-import { donGia, shipOrders } from "./fakeDon.ts";
+import { donGia, shipOrders, type Viewer } from "./fakeDon.ts";
 
 interface Trio {
   revenue: number;
@@ -109,11 +109,20 @@ const SIZES = ["S", "M", "L", "XL"];
 
 const uuid = (kind: string, n: number) => `0195f3b2-${kind}-7000-8000-${n.toString(16).padStart(12, "0")}`;
 
+const topSellerSums = (sold: number, returned: number, price: number) => ({
+  sold,
+  returned,
+  soldAmount: sold * price,
+  returnedAmount: returned * price,
+  discount: 0,
+  revenue: (sold - returned) * price,
+});
+
 function topSellers(url: URL, cases: ReadonlySet<string>) {
-  if (cases.has("rong")) return [];
-  const limit = Number(url.searchParams.get("limit") ?? "10");
-  const days = datesOf(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? "").length;
-  return Array.from({ length: limit }, (_, i) => {
+  const [from, to] = [url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? ""];
+  const limit = cases.has("rong") ? 0 : Number(url.searchParams.get("limit") ?? "20");
+  const days = datesOf(from, to).length;
+  const rows = Array.from({ length: limit }, (_, i) => {
     const sold = Math.max(1, Math.round(((60 - i) * days) / 7));
     return {
       productId: uuid("0023", i % GOODS.length),
@@ -122,11 +131,15 @@ function topSellers(url: URL, cases: ReadonlySet<string>) {
       name: cases.has("dai") ? `${LONG_NAME} ${String(i + 1)}` : (GOODS[i % GOODS.length] ?? ""),
       color: COLORS[(i * 3) % 4] ?? "",
       size: SIZES[i % 4] ?? "",
-      sold,
-      returned: i % 4 === 1 ? Math.ceil(sold / 20) : 0,
-      revenue: sold * (329_000 + (i % 5) * 30_000) * (cases.has("ty") ? 10_000 : 1),
+      sums: topSellerSums(
+        sold,
+        i % 4 === 1 ? Math.ceil(sold / 20) : 0,
+        (329_000 + (i % 5) * 30_000) * (cases.has("ty") ? 10_000 : 1),
+      ),
     };
   });
+  // Tổng quan không đọc Tổng; giữ đúng dạng của API thật.
+  return { period: { from, to }, rows, total: topSellerSums(0, 0, 0), count: rows.length };
 }
 
 function stockTotals(cases: ReadonlySet<string>) {
@@ -142,12 +155,12 @@ function stockTotals(cases: ReadonlySet<string>) {
 }
 
 /** Đơn mới dùng chung đường /orders với màn Đơn; chỉ đổi khi trang Tổng quan đang thử một ca. */
-function latestOrders(url: URL, cases: ReadonlySet<string>): FakeResult | undefined {
+function latestOrders(url: URL, cases: ReadonlySet<string>, viewer?: Viewer): FakeResult | undefined {
   if (cases.has("cham")) return { status: 0, body: null, hang: true };
   if (cases.has("loi-don-moi")) return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
   if (cases.has("rong")) return { status: 200, body: { items: [] } };
   if (!cases.has("dai")) return undefined;
-  const page = donGia("GET", url, {})?.body as { items: Record<string, unknown>[] } | undefined;
+  const page = donGia("GET", url, {}, viewer)?.body as { items: Record<string, unknown>[] } | undefined;
   return page === undefined
     ? undefined
     : {
@@ -168,23 +181,28 @@ const STORE = { id: "0195f3b2-0000-7000-8000-000000000071", code: "KHO", name: "
 const BLOCK_OF: Readonly<Record<string, string>> = {
   "/reports/sales/overview": "doanh-thu",
   "/orders/counts": "nhom-trang-thai",
-  "/gia/tong-quan/ban-chay": "ban-chay",
+  "/reports/sales/top-sellers": "ban-chay",
   "/reports/inventory/stock/totals": "ton-kho",
 };
 
 /** Trả lời riêng của Tổng quan; undefined: để API giả chung trả lời. */
-export function tongQuanGia(url: URL, referer: string | undefined, base: () => FakeResult): FakeResult | undefined {
+export function tongQuanGia(
+  url: URL,
+  referer: string | undefined,
+  base: () => FakeResult,
+  viewer?: Viewer,
+): FakeResult | undefined {
   const page = referer === undefined ? undefined : new URL(referer);
   const cases = new Set(page?.searchParams.get("thu")?.split(",") ?? []);
   const path = url.pathname.replace("/api/v1", "");
   if (path === "/me") {
     const me = base();
     const body = me.body as { grants: { permission: string }[] };
-    // Quyền xem giá nhập không nằm trong x-permission của đường nào; quyền thông tin shop, mẫu in chờ API (PR CD-1,
-    // CD-3): /me giả chung không cấp các quyền này.
-    const extra = ["catalog.cost.read", "shop.settings.manage", "print.templates.read", "print.templates.manage"].map(
-      (permission) => ({ permission, scope: { type: "all", id: "" } }),
-    );
+    // Các khóa máy chủ kiểm trong handler, không có ở x-permission của đường nào: cấp thêm ở đây.
+    const extra = ["catalog.cost.read", "report.source.read", "report.channel.read"].map((permission) => ({
+      permission,
+      scope: { type: "all", id: "" },
+    }));
     const grants = [...body.grants, ...extra].filter((g) => !cases.has(`bo-${g.permission}`));
     return { ...me, body: { ...body, grants } };
   }
@@ -192,7 +210,7 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
     // Màn khác vẫn dùng kho của API giả chung.
     return page?.pathname === "/bao-cao/tong-quan" ? { status: 200, body: [STORE] } : undefined;
   }
-  if (path === "/orders") return page?.pathname === "/bao-cao/tong-quan" ? latestOrders(url, cases) : undefined;
+  if (path === "/orders") return page?.pathname === "/bao-cao/tong-quan" ? latestOrders(url, cases, viewer) : undefined;
   const block = BLOCK_OF[path];
   if (block === undefined || page?.pathname !== "/bao-cao/tong-quan") return undefined;
   if (cases.has("cham")) return { status: 0, body: null, hang: true };
@@ -209,7 +227,8 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
       return { status: 200, body: overview(url, cases) };
     case "nhom-trang-thai": {
       const forced = cases.has("don999") ? 999 : cases.has("rong") ? 0 : undefined;
-      const all = donGia("GET", url, {})?.body as { statusGroups?: { group: string; count: number }[] } | undefined;
+      const all = donGia("GET", url, {}, viewer)?.body as
+        { statusGroups?: { group: string; count: number }[] } | undefined;
       const statusGroups = all?.statusGroups?.map((g) => ({ ...g, count: forced ?? g.count }));
       return { status: 200, body: { ...all, statusGroups } };
     }

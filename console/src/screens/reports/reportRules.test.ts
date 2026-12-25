@@ -38,12 +38,21 @@ describe("visibleColumns", () => {
   });
 });
 
+const SALES = [
+  "report.sales.read",
+  "report.revenue.read",
+  "report.order_status.read",
+  "report.channel.read",
+  "report.source.read",
+  "report.best_sellers.read",
+];
+
 describe("visibleReports", () => {
   const items = (p: string[]) => visibleReports(only(...p)).flatMap((g) => g.items);
   const paths = (p: string[]) => items(p).flatMap((i) => (i.path === undefined ? [] : [i.path]));
 
   it("bảy nhóm đúng tên và thứ tự", () => {
-    expect(visibleReports(only("report.sales.read", "report.inventory.read")).map((g) => g.title)).toEqual([
+    expect(visibleReports(only(...SALES, "report.inventory.read")).map((g) => g.title)).toEqual([
       "Doanh thu",
       "Đơn hàng",
       "Kho",
@@ -55,7 +64,7 @@ describe("visibleReports", () => {
   });
 
   it("thiếu report.inventory.read thì không có Tồn kho", () => {
-    expect(paths(["report.sales.read"])).toEqual([
+    expect(paths(SALES)).toEqual([
       "/bao-cao/doanh-thu",
       "/bao-cao/trang-thai",
       "/bao-cao/kenh-ban",
@@ -64,8 +73,22 @@ describe("visibleReports", () => {
     expect(paths(["report.inventory.read"])).toEqual(["/bao-cao/ton-kho"]);
   });
 
+  it("mỗi báo cáo bán hàng cần khóa riêng của nó, kèm report.sales.read", () => {
+    for (const [key, path] of [
+      ["report.revenue.read", "/bao-cao/doanh-thu"],
+      ["report.order_status.read", "/bao-cao/trang-thai"],
+      ["report.channel.read", "/bao-cao/kenh-ban"],
+      ["report.source.read", "/bao-cao/kenh-ban"],
+      ["report.best_sellers.read", "/bao-cao/ban-chay"],
+    ] as const) {
+      expect(paths([key, "report.sales.read"])).toEqual([path]);
+      expect(paths([key])).toEqual([]);
+    }
+    expect(paths(["report.sales.read"])).toEqual([]);
+  });
+
   it("báo cáo khóa vẫn hiện, và đứng sau báo cáo làm được trong nhóm", () => {
-    for (const p of [["report.sales.read"], ["report.inventory.read"]]) {
+    for (const p of [SALES, ["report.inventory.read"]]) {
       expect(items(p).some((i) => i.path === undefined)).toBe(true);
       for (const g of visibleReports(only(...p))) {
         const locked = g.items.map((i) => i.path === undefined);

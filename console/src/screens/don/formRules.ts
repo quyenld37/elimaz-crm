@@ -1,9 +1,12 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import type { Order } from "../../api";
+import type { CreateOrderRequest, Order, UpdateOrderRequest } from "../../api";
+import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
+import type { CreateOrderBody, UpdateOrderPatch } from "./pendingApi";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
-import { cleanPhone, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
+import { cleanPhone, formatCount, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
+import type { VariantHit } from "./pendingApi";
 
 export type Unit = "đ" | "%";
 export interface Discount {
@@ -20,6 +23,13 @@ export function discountOf(d: Discount, base: number): number | null {
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) return null;
   // Tính bằng phần vạn: 12,5% của 399.000 không dính số lẻ của dấu phẩy động.
   return Math.floor((base * Math.round(pct * 100)) / 10_000);
+}
+
+/** Chữ dưới giá ở ô tìm sản phẩm: vì sao không chọn được, hay còn bao nhiêu. */
+export function hitText(v: Pick<VariantHit, "sellable" | "saleStatus" | "available">): string {
+  if (!v.sellable) return v.saleStatus === "out_of_stock" ? "Hết hàng" : "Ngừng bán";
+  if (v.available === undefined) return "";
+  return v.available <= 0 ? "Hết hàng" : `Tồn ${formatCount(v.available)}`;
 }
 
 export interface EditLine {
@@ -109,12 +119,17 @@ export function formMoney(
 
 export type AddressField = "phone" | "name" | "line" | "province" | "ward";
 
-/** Ô địa chỉ còn thiếu và câu nói cách sửa. `full`: đơn sẽ thành Đã xác nhận, hoặc đơn đang có địa chỉ. */
-export function addressErrors(a: AddressInput, full: boolean): Partial<Record<AddressField, string>> {
+/**
+ * Ô địa chỉ còn thiếu và câu nói cách sửa. `full`: đơn sẽ thành Đã xác nhận, hoặc đơn đang có địa chỉ. `kept`: SĐT của
+ * đơn đang sửa; số che chỉ được giữ khi y nguyên số đó.
+ */
+export function addressErrors(a: AddressInput, full: boolean, kept?: string): Partial<Record<AddressField, string>> {
   const e: Partial<Record<AddressField, string>> = {};
   const phone = cleanPhone(a.phone);
   if (phone === "") e.phone = "Nhập số điện thoại";
-  else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
+  else if (isMasked(phone)) {
+    if (phone !== kept) e.phone = "Gõ lại đủ số điện thoại";
+  } else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
   if (a.name.trim() === "") e.name = "Nhập tên khách";
   const started = a.line.trim() !== "" || a.provinceCode !== "";
   if ((full || started) && a.line.trim() === "") e.line = "Nhập số nhà, tên đường";
@@ -123,10 +138,33 @@ export function addressErrors(a: AddressInput, full: boolean): Partial<Record<Ad
   return e;
 }
 
+/** Thân sửa đơn đem gửi: bỏ SĐT đang che khỏi địa chỉ (`old` là SĐT của đơn đang sửa). */
+export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: string): UpdateOrderPatch {
+  if (shipAddress === undefined) return req;
+  const { phone, ...rest } = shipAddress;
+  return { ...req, shipAddress: { ...rest, ...phonePatch(old, phone) } };
+}
+
+/**
+ * Thân tạo đơn đem gửi (quy ước PQ-6): SĐT đang che thì không gửi, máy chủ tự lấy số thật theo đơn gốc hay mã khách.
+ * `copiedFrom`: đơn đang copy, chưa đổi khách. `phoneFrom`: đơn mà số che trong ô được lấy ra.
+ */
+export function safeCreate(
+  { shipAddress, ...req }: CreateOrderRequest,
+  { copiedFrom, phoneFrom }: { copiedFrom?: string | undefined; phoneFrom?: string | undefined } = {},
+): CreateOrderBody {
+  const out: CreateOrderBody = { ...req, ...(copiedFrom === undefined ? {} : { copiedFromOrderId: copiedFrom }) };
+  if (shipAddress === undefined) return out;
+  const { phone, ...rest } = shipAddress;
+  if (!isMasked(phone)) return { ...out, shipAddress };
+  return { ...out, shipAddress: rest, ...(phoneFrom === undefined ? {} : { phoneFromOrderId: phoneFrom }) };
+}
+
 /** Giá trị đầu của form Thêm đơn khi copy một đơn (plan việc 2, Copy đơn hàng). */
 export interface FormDraft {
   /** Mã đơn gốc. */
   fromCode: string;
+  fromId: string;
   customerId: string;
   address: AddressInput;
   lines: EditLine[];
@@ -135,31 +173,58 @@ export interface FormDraft {
   careBy: string;
   carrierNote: string;
   staffNote: string;
+  /** Câu báo vàng: phần đã đổi so với đơn gốc vì người copy thiếu quyền; "": không đổi gì. */
+  notice: string;
 }
 
-/** Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước. */
-export function copyDraft(o: Order): FormDraft {
-  return {
-    fromCode: o.code,
-    customerId: o.customerId,
-    address: addressOf(o.shipAddress),
-    lines: o.items.map((it, i) => ({
+/**
+ * Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước. SĐT đang che giữ nguyên dạng
+ * che trong ô; không gõ lại thì safeCreate bỏ khỏi thân gửi.
+ * `keep`: thiếu quyền chiết khấu thì bỏ giảm tay; thiếu quyền sửa giá thì lấy giá niêm yết hiện tại (`listPrice`, theo
+ * variantId), vì máy chủ từ chối giá khác. Không tìm thấy giá thì giữ giá cũ để xem, không gửi.
+ */
+export function copyDraft(
+  o: Order,
+  keep = { discount: true, price: true },
+  listPrice: ReadonlyMap<string, number> = new Map(),
+): FormDraft {
+  const address = addressOf(o.shipAddress);
+  const off = (n: number | undefined): Discount =>
+    !keep.discount || (n ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(n), unit: "đ" };
+  let repriced = 0;
+  const lines = o.items.map((it, i) => {
+    const price = keep.price ? it.unitPrice : (listPrice.get(it.variantId) ?? it.unitPrice);
+    if (price !== it.unitPrice) repriced += 1;
+    return {
       key: i,
       variantId: it.variantId,
       sku: it.sku,
       name: it.name,
       thumb: thumbSrc(it.thumbnail),
-      price: it.unitPrice,
+      price,
       // Giữ đúng đơn giá của đơn gốc: -1 không bao giờ bằng giá bán nên dòng luôn gửi kèm unitPrice.
-      base: -1,
-      priceText: moneyInput(it.unitPrice),
+      base: keep.price ? -1 : price,
+      priceText: moneyInput(price),
       qty: String(it.qty),
-      discount: (it.lineDiscount ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(it.lineDiscount), unit: "đ" },
-    })),
-    orderDiscount: (o.orderDiscount ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(o.orderDiscount), unit: "đ" },
+      discount: off(it.lineDiscount),
+    };
+  });
+  const dropped = !keep.discount && ((o.orderDiscount ?? 0) > 0 || o.items.some((it) => (it.lineDiscount ?? 0) > 0));
+  const notice = [
+    repriced > 0 ? `Bạn không có quyền sửa giá nên ${String(repriced)} sản phẩm lấy giá bán hiện tại.` : "",
+    dropped ? "Bạn không có quyền sửa chiết khấu nên đơn copy đã bỏ giảm giá của đơn gốc." : "",
+  ];
+  return {
+    fromCode: o.code,
+    fromId: o.id,
+    customerId: o.customerId,
+    address,
+    lines,
+    orderDiscount: off(o.orderDiscount),
     trafficSourceId: o.trafficSourceId ?? "",
     careBy: o.careBy?.id ?? "",
     carrierNote: o.carrierNote ?? "",
     staffNote: `Copy từ đơn hàng ${o.code}`,
+    notice: notice.filter((x) => x !== "").join(" "),
   };
 }

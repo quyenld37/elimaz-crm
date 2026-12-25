@@ -253,6 +253,10 @@ type CountProductsRes interface {
 	countProductsRes()
 }
 
+type CountPromotionProgramsRes interface {
+	countPromotionProgramsRes()
+}
+
 type CountRefundObligationsRes interface {
 	countRefundObligationsRes()
 }
@@ -809,6 +813,10 @@ type GetProductRes interface {
 	getProductRes()
 }
 
+type GetPromotionProgramRes interface {
+	getPromotionProgramRes()
+}
+
 type GetReturnRes interface {
 	getReturnRes()
 }
@@ -1225,6 +1233,10 @@ type ListProductsRes interface {
 	listProductsRes()
 }
 
+type ListPromotionProgramsRes interface {
+	listPromotionProgramsRes()
+}
+
 type ListReconcileFindingsRes interface {
 	listReconcileFindingsRes()
 }
@@ -1307,6 +1319,10 @@ type ListSuppliersRes interface {
 
 type ListTagsRes interface {
 	listTagsRes()
+}
+
+type ListTopSellersRes interface {
+	listTopSellersRes()
 }
 
 type ListTrafficSourcesRes interface {
@@ -1695,6 +1711,10 @@ type SetProductImageColorRes interface {
 
 type SetShipmentManualStatusRes interface {
 	setShipmentManualStatusRes()
+}
+
+type SetStaffAccessRes interface {
+	setStaffAccessRes()
 }
 
 type SetWarehousePickupRes interface {

@@ -246,7 +246,8 @@ paths:
   /api/v1/identity/users/{id}/grants:
     put:
       operationId: replaceStaffGrants
-      summary: Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không vượt quyền của mình)
+      deprecated: true
+      summary: Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một hay nhiều kho
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"
@@ -266,10 +267,33 @@ paths:
                 $ref: "#/components/schemas/StaffMember"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/staff/{id}/access:
+    put:
+      operationId: setStaffAccess
+      summary: Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và kho của mình, không sửa tài khoản chủ)
+      x-permission: identity.users.manage
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetStaffAccessRequest"
+      responses:
+        "200":
+          description: Nhân viên sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/users/{id}/lock:
     post:
       operationId: lockStaff
-      summary: Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)
+      summary: Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"
@@ -318,7 +342,8 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createRole
-      summary: Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có mọi quyền đó ở toàn shop)
+      deprecated: true
+      summary: Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed
       x-permission: identity.roles.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -379,7 +404,8 @@ paths:
   /api/v1/identity/roles/{id}/archive:
     post:
       operationId: archiveRole
-      summary: Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ được vai trò Chủ)
+      deprecated: true
+      summary: Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed
       x-permission: identity.roles.manage
       parameters:
         - $ref: "#/components/parameters/RoleID"
@@ -885,7 +911,10 @@ paths:
     post:
       operationId: createProduct
       summary: Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh EAN-13)
-      x-permission: catalog.manage
+      description: >-
+        status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm catalog.status, thiếu → 403 forbidden,
+        không tạo gì (PQ-2)
+      x-permission: catalog.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -932,7 +961,7 @@ paths:
     get:
       operationId: getProduct
       summary: Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả mẫu nháp, ngừng bán)
-      x-permission: catalog.read
+      x-permission: catalog.detail
       parameters:
         - $ref: "#/components/parameters/ProductID"
       responses:
@@ -947,6 +976,9 @@ paths:
     patch:
       operationId: updateProduct
       summary: Sửa tên, mô tả, bài viết, trạng thái của mẫu khi version còn khớp
+      description: >-
+        Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update; thiếu → 403 forbidden, không ghi gì.
+        Gửi lại đúng giá trị đang lưu không tính là đổi (PQ-2)
       x-permission: catalog.manage
       parameters:
         - $ref: "#/components/parameters/ProductID"
@@ -970,7 +1002,7 @@ paths:
     post:
       operationId: addVariant
       summary: Thêm biến thể vào mẫu khi version của mẫu còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -996,7 +1028,7 @@ paths:
       description: >-
         Thứ tự là thứ tự nhân viên và website thấy (Task 513). Danh sách thiếu, thừa, trùng hay có mã không thuộc mẫu →
         422 invalid_input; version cũ → 409 version_conflict. Version mẫu tăng 1, version biến thể không đổi.
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1022,7 +1054,7 @@ paths:
       description: >-
         color (không bắt buộc) là một màu đang có của biến thể trong mẫu. Tệp chưa ready hay không phải ảnh sản phẩm →
         409 file_not_ready; tệp đang gắn → 409 already_exists; tệp đã gắn rồi xóa → hồi lại ảnh cũ ở cuối. Tối đa 50 ảnh.
-      x-permission: catalog.manage
+      x-permission: catalog.image.upload
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1045,7 +1077,7 @@ paths:
     put:
       operationId: reorderProductImages
       summary: Đặt thứ tự ảnh đang hiện của mẫu (đúng đủ mã ảnh đang hiện) khi version còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1068,7 +1100,7 @@ paths:
     post:
       operationId: deleteProduct
       summary: 'Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website gỡ mẫu; mã, SKU, barcode vẫn giữ chỗ; Task 570, HV23)'
-      x-permission: catalog.manage
+      x-permission: catalog.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1091,7 +1123,7 @@ paths:
     post:
       operationId: restoreProduct
       summary: 'Khôi phục mẫu đã xóa khi version còn khớp; quá 30 ngày → 410 restore_expired (Task 570)'
-      x-permission: catalog.manage
+      x-permission: catalog.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1114,7 +1146,7 @@ paths:
     get:
       operationId: listDeletedProducts
       summary: '"Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570)'
-      x-permission: catalog.read
+      x-permission: catalog.delete
       responses:
         "200":
           description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
@@ -1130,7 +1162,7 @@ paths:
     delete:
       operationId: deleteProductImage
       summary: Xóa mềm một ảnh của mẫu (khôi phục được trong 30 ngày); ảnh đã xóa thì không đổi gì
-      x-permission: catalog.manage
+      x-permission: catalog.image.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1151,7 +1183,7 @@ paths:
       description: >-
         color phải là một màu đang có của biến thể trong mẫu (400 invalid_input nếu không). Ảnh đã xóa, của mẫu khác hay
         tenant khác → 404. Version mẫu tăng 1 như các thao tác ảnh khác.
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1175,7 +1207,7 @@ paths:
     post:
       operationId: restoreProductImage
       summary: Khôi phục ảnh đã xóa về vị trí cũ; quá 30 ngày → 410 restore_expired; ảnh đang hiện thì không đổi gì
-      x-permission: catalog.manage
+      x-permission: catalog.image.delete
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1193,7 +1225,7 @@ paths:
     get:
       operationId: getOriginalImageURL
       summary: Đường dẫn tải ảnh gốc của một ảnh đang hiện, hạn 5 phút, tải về tên <mã mẫu>-<vị trí>.<đuôi> (TP05)
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/ImageID"
@@ -1344,7 +1376,7 @@ paths:
     patch:
       operationId: updateVariant
       summary: Sửa SKU, barcode, màu, size, giá, giá nhập, trạng thái của biến thể khi version còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/VariantID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1382,7 +1414,7 @@ paths:
     post:
       operationId: createCategory
       summary: Tạo danh mục (tối đa 3 cấp; slug để trống thì sinh từ tên)
-      x-permission: catalog.manage
+      x-permission: catalog.category.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1404,7 +1436,7 @@ paths:
     patch:
       operationId: updateCategory
       summary: Sửa tên, slug, vị trí, cha của danh mục khi version còn khớp (không thành con của chính nó, cả cây con tối đa 3 cấp)
-      x-permission: catalog.manage
+      x-permission: catalog.category.manage
       parameters:
         - $ref: "#/components/parameters/CategoryID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1427,7 +1459,7 @@ paths:
     post:
       operationId: archiveCategory
       summary: Lưu trữ danh mục khi không còn danh mục con active hay sản phẩm chưa xóa
-      x-permission: catalog.manage
+      x-permission: catalog.category.manage
       parameters:
         - $ref: "#/components/parameters/CategoryID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1465,7 +1497,7 @@ paths:
     post:
       operationId: createAttribute
       summary: Tạo thuộc tính (mã chữ thường, không trùng)
-      x-permission: catalog.manage
+      x-permission: catalog.attribute.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1487,7 +1519,7 @@ paths:
     post:
       operationId: addAttributeValue
       summary: Thêm giá trị vào thuộc tính (không trùng trong một thuộc tính)
-      x-permission: catalog.manage
+      x-permission: catalog.attribute_value.manage
       parameters:
         - $ref: "#/components/parameters/AttributeID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1510,7 +1542,7 @@ paths:
     patch:
       operationId: updateAttribute
       summary: Sửa tên, vị trí của thuộc tính khi version còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.attribute.manage
       parameters:
         - $ref: "#/components/parameters/AttributeID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1533,7 +1565,7 @@ paths:
     post:
       operationId: deleteAttribute
       summary: Xóa thuộc tính cùng giá trị khi không sản phẩm chưa xóa nào dùng (không xóa được màu, size, thuộc tính bắt buộc để lên kệ)
-      x-permission: catalog.manage
+      x-permission: catalog.attribute.manage
       parameters:
         - $ref: "#/components/parameters/AttributeID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1552,7 +1584,7 @@ paths:
     patch:
       operationId: updateAttributeValue
       summary: Sửa giá trị khi version còn khớp; đổi tên màu, size thì đổi cả biến thể và ảnh gắn màu
-      x-permission: catalog.manage
+      x-permission: catalog.attribute_value.manage
       parameters:
         - $ref: "#/components/parameters/AttributeValueID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1575,7 +1607,7 @@ paths:
     post:
       operationId: deleteAttributeValue
       summary: Xóa giá trị khi không sản phẩm chưa xóa nào dùng
-      x-permission: catalog.manage
+      x-permission: catalog.attribute_value.manage
       parameters:
         - $ref: "#/components/parameters/AttributeValueID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1609,7 +1641,7 @@ paths:
     post:
       operationId: createTag
       summary: Tạo nhãn kệ hàng (mã chữ thường, không trùng)
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1631,7 +1663,7 @@ paths:
     get:
       operationId: getProductClassification
       summary: Danh mục, giá trị thuộc tính, nhãn đang gán cho mẫu và version hiện tại của mẫu (màn sửa mẫu)
-      x-permission: catalog.read
+      x-permission: catalog.detail
       parameters:
         - $ref: "#/components/parameters/ProductID"
       responses:
@@ -1646,7 +1678,7 @@ paths:
     put:
       operationId: setProductClassification
       summary: Thay toàn bộ danh mục, giá trị thuộc tính, nhãn của mẫu khi version của mẫu còn khớp
-      x-permission: catalog.manage
+      x-permission: catalog.update
       parameters:
         - $ref: "#/components/parameters/ProductID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1821,10 +1853,10 @@ paths:
       operationId: listBalances
       summary: Số dư từng biến thể ở một kho (tồn, lỗi, đang giữ, đang giao, có thể bán), biến thể mới tạo trước; lọc "Thiếu so với phần giữ", tìm theo barcode, SKU, mã mẫu, tên không dấu; trang theo con trỏ
       description: >-
-        Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã có dòng số dư ở kho đó. available =
+        Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã có dòng số dư ở kho đó. available =
         onHand − damaged − held − inTransit, có thể âm sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng
         available < 0. Biến thể khớp q tối đa 100.
-      x-permission: inventory.read
+      x-permission: inventory.balance.read
       parameters:
         - name: warehouseId
           in: query
@@ -1881,10 +1913,10 @@ paths:
       operationId: countBalances
       summary: 'Ô tóm tắt và số của nhãn lọc nhanh màn Tồn kho ở một kho, tính trên mọi mã của kho (Task 597)'
       description: >-
-        Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số dư ở kho (như listBalances).
+        Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số dư ở kho (như listBalances).
         variants: số mã; availableUnits, availableVariants: tổng cái và số mã đang bán có thể bán > 0; heldUnits: tổng
         đang giữ cho đơn; lowStock, outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
-      x-permission: inventory.read
+      x-permission: inventory.balance.read
       parameters:
         - name: warehouseId
           in: query
@@ -1905,7 +1937,7 @@ paths:
     get:
       operationId: listStockDocuments
       summary: Phiếu kho mới nhất trước, của các kho người gọi được xem (lọc kho, trạng thái, loại; trang theo con trỏ)
-      x-permission: inventory.read
+      x-permission: inventory.documents.read
       parameters:
         - name: warehouseId
           in: query
@@ -1950,7 +1982,9 @@ paths:
     post:
       operationId: createStockDocument
       summary: Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà cung cấp chỉ cho phiếu nhập
-      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
+      description: >-
+        Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu. Phiếu nhập của nhà
+        cung cấp đòi thêm inventory.receipt.create, phiếu trả nhà cung cấp inventory.supplier_return.create (PQ-2)
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1973,7 +2007,7 @@ paths:
     get:
       operationId: getStockDocument
       summary: Một phiếu kho kèm dòng
-      x-permission: inventory.read
+      x-permission: inventory.documents.detail
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
       responses:
@@ -1989,7 +2023,9 @@ paths:
     put:
       operationId: replaceStockDocumentLines
       summary: Thay toàn bộ dòng của phiếu nháp khi version còn khớp
-      description: Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu
+      description: >-
+        Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho của phiếu. Phiếu nhập của nhà
+        cung cấp đòi thêm inventory.receipt.create, phiếu trả nhà cung cấp inventory.supplier_return.create (PQ-2)
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -2014,7 +2050,8 @@ paths:
       operationId: postStockDocument
       summary: Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
       description: >-
-        Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu. Dòng phiếu nhập có giá làm
+        Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu; phiếu của nhà cung cấp đòi
+        thêm khóa như createStockDocument. Dòng phiếu nhập có giá làm
         đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì
       x-permission: inventory.documents.post
       parameters:
@@ -2043,7 +2080,10 @@ paths:
         Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành xuất. Sổ kho ghi thêm phần chênh của từng
         mã, Giá vốn của các mã được tính lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi null thì
         bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm variantId, available. Phiếu nháp, đã xóa, loại
-        khác, hàng hoàn của đơn cũ → 409 document_not_editable
+        khác, hàng hoàn của đơn cũ → 409 document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2),
+        thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update, phiếu khác
+        inventory.documents.update (đổi đối tác giữa hai loại cần cả hai, đổi thành phiếu của nhà cung cấp cần thêm khóa như createStockDocument); đổi ghi chú inventory.documents.note; đổi số
+        lượng, giá, thêm dòng inventory.move_lines.update; bỏ dòng inventory.move_lines.delete
       x-permission: inventory.documents.post
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -2069,7 +2109,7 @@ paths:
       summary: Xóa phiếu nhập, xuất đã ghi sổ (KHO-5); tồn và Giá vốn trở lại như khi không có phiếu
       description: >-
         Phiếu đã xóa không còn ở danh sách, mở lại → 404. Lỗi như editPostedStockDocument
-      x-permission: inventory.documents.post
+      x-permission: inventory.documents.delete
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2088,6 +2128,7 @@ paths:
     post:
       operationId: cancelStockDocument
       summary: Hủy phiếu nháp
+      description: Phiếu của nhà cung cấp đòi thêm khóa như createStockDocument
       x-permission: inventory.documents.create
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -2565,7 +2606,7 @@ paths:
         lạc. Chỉ các kho người gọi được xem; warehouseId của kho không có quyền → 403. from, to: mặc định 30 ngày gần
         nhất, dài nhất 366 ngày (dài hơn, hay from không trước to → 400 invalid_input). Có code thì tìm mọi ngày, bỏ qua
         from, to. Con trỏ hỏng → 400 invalid_input.
-      x-permission: inventory.read
+      x-permission: inventory.documents.read
       parameters:
         - name: warehouseId
           in: query
@@ -2622,7 +2663,7 @@ paths:
       description: |
         Mỗi dòng là một biến thể trong một phiếu của listStockMoves; lọc, phạm vi kho, khoảng ngày, con trỏ và phần ẩn
         giá, ẩn tên khách như ở đó. variantId, productId lọc theo biến thể, theo mẫu (cả hai: phải khớp cả hai).
-      x-permission: inventory.read
+      x-permission: inventory.move_lines.read
       parameters:
         - name: warehouseId
           in: query
@@ -2691,7 +2732,7 @@ paths:
       operationId: getStockMove
       summary: 'Một phiếu nhập, xuất kho kèm từng sản phẩm (KHO-3)'
       description: Khóa không có, hay phiếu ở kho người gọi không được xem → 404 not_found
-      x-permission: inventory.read
+      x-permission: inventory.documents.detail
       parameters:
         - name: key
           in: path
@@ -2713,7 +2754,7 @@ paths:
     get:
       operationId: listStocktakes
       summary: 'Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người gọi được xem, kèm số mã đã đếm, tổng chênh (cái), số mã chênh; trang theo con trỏ (Task 695)'
-      x-permission: inventory.read
+      x-permission: inventory.stocktake.read
       parameters:
         - name: warehouseId
           in: query
@@ -2770,7 +2811,7 @@ paths:
     get:
       operationId: getStocktake
       summary: Phiên kiểm kho kèm dòng đếm và xem trước chênh lệch
-      x-permission: inventory.read
+      x-permission: inventory.stocktake.read
       parameters:
         - $ref: "#/components/parameters/StocktakeID"
       responses:
@@ -4101,7 +4142,7 @@ paths:
     post:
       operationId: createTrafficSource
       summary: 'Tạo nguồn đơn (tên không trùng) (Task M2-15)'
-      x-permission: order.settings.manage
+      x-permission: order.source.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -4123,7 +4164,7 @@ paths:
     patch:
       operationId: updateTrafficSource
       summary: 'Đổi tên, bật tắt, vị trí nguồn đơn khi version còn khớp (Task M2-15)'
-      x-permission: order.settings.manage
+      x-permission: order.source.manage
       parameters:
         - $ref: "#/components/parameters/TrafficSourceID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -4207,6 +4248,12 @@ paths:
           schema:
             type: string
             enum: [running, upcoming, nearly_used_up, ended, disabled]
+        - name: codeState
+          in: query
+          required: false
+          description: 'Trạng thái từng mã (KM-3)'
+          schema:
+            $ref: "#/components/schemas/CouponCodeState"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -4419,6 +4466,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CouponRedemptionPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/promotion/programs:
+    get:
+      operationId: listPromotionPrograms
+      summary: 'Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất trước (KM-3)'
+      x-permission: promotion.read
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/PromotionProgramState"
+        - name: q
+          in: query
+          required: false
+          description: Tên chương trình, không phân biệt dấu và hoa thường
+          schema:
+            type: string
+            maxLength: 120
+        - name: code
+          in: query
+          required: false
+          description: Đầu mã (mã lẻ hay một mã trong đợt) hoặc đúng ID chương trình
+          schema:
+            type: string
+            maxLength: 120
+        - name: day
+          in: query
+          required: false
+          description: Chương trình có hiệu lực trong ngày này, giờ Việt Nam
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listPromotionPrograms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionProgramPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/promotion/programs/counts:
+    get:
+      operationId: countPromotionPrograms
+      summary: 'Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3)'
+      x-permission: promotion.read
+      responses:
+        "200":
+          description: countPromotionPrograms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionProgramCounts"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/promotion/programs/{kind}/{programId}:
+    get:
+      operationId: getPromotionProgram
+      summary: 'Một chương trình kèm lượt còn lại, doanh số mang về (KM-3)'
+      x-permission: promotion.read
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/PromotionProgramKind"
+        - name: programId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: getPromotionProgram
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionProgramDetail"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/flash-sales:
@@ -5617,7 +5747,7 @@ paths:
     get:
       operationId: getWarehousePickup
       summary: 'Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ warehouseId, version) (Task M3-41)'
-      x-permission: fulfillment.settings.manage
+      x-permission: shop.settings.manage
       parameters:
         - $ref: "#/components/parameters/WarehouseID"
       responses:
@@ -5632,7 +5762,7 @@ paths:
     put:
       operationId: setWarehousePickup
       summary: 'Địa chỉ lấy hàng của kho khi version còn khớp; audit chỉ ghi tên trường (Task M3-09)'
-      x-permission: fulfillment.settings.manage
+      x-permission: shop.settings.manage
       parameters:
         - $ref: "#/components/parameters/WarehouseID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -10031,8 +10161,8 @@ paths:
       operationId: getSalesRevenue
       summary: 'Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)'
       description: |
-        Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách trả trừ ở ngày kho nhận. Đơn đã
-        giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất
+        Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã nhận, xếp theo ngày giao cuối; hàng
+        khách trả hay đổi trừ ở ngày kho nhận, nên đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất
         trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn, và Giá vốn hiện tại; ở đây là
         Giá vốn đã lưu lúc giao. Lợi nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit,
         missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
@@ -10055,6 +10185,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SalesRevenueReportResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/top-sellers:
+    get:
+      operationId: listTopSellers
+      summary: 'Sản phẩm bán chạy theo hàng đã giao: SL bán, SL trả, tổng bán, tổng trả, chiết khấu, doanh thu, lợi nhuận, tồn (PR BC-3)'
+      description: |
+        Cùng tập hàng với getSalesRevenue (hàng khách đã nhận theo ngày giao cuối, hàng khách trả theo ngày kho nhận; đổi hàng
+        tính cả món cũ trả về và món mới giao) nên
+        Tổng của hai báo cáo cùng kỳ bằng nhau khi không lọc sản phẩm, danh mục. Bằng nhau thì xếp theo SKU. Người thiếu
+        catalog.cost.read không nhận profit, missingCost, và sort=profit trả 403. onHand chỉ có khi người gọi có
+        report.inventory.read ở mọi kho đang lọc; không lọc kho thì là tồn ở các kho người gọi được xem. Người chỉ có quyền
+        xem báo cáo bán hàng (report.sales.read) trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.best_sellers.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - name: level
+          in: query
+          required: false
+          description: 'Mỗi dòng là: sku một màu, size (mặc định), product một mẫu'
+          schema:
+            type: string
+            enum: [sku, product]
+            default: sku
+        - name: sort
+          in: query
+          required: false
+          description: 'quantity là SL bán trừ SL trả (mặc định)'
+          schema:
+            type: string
+            enum: [quantity, discount, revenue, profit]
+            default: quantity
+        - name: dir
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [desc, asc]
+            default: desc
+        - $ref: "#/components/parameters/ReportOrderWarehouseIDs"
+        - name: categoryIds
+          in: query
+          required: false
+          description: Danh mục của mẫu, gồm cả danh mục con (lặp tham số cho nhiều danh mục)
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+          explode: true
+        - name: q
+          in: query
+          required: false
+          description: 'Tên không dấu, SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi), như search của getInventoryStock'
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          description: Số dòng bỏ qua, để đọc trang sau
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+            default: 0
+      responses:
+        "200":
+          description: listTopSellers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopSellersReport"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/reports/sales/best-sellers:
@@ -11126,7 +11339,7 @@ paths:
   /api/v1/affiliates:
     get:
       operationId: listAffiliates
-      summary: Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không theo SĐT)
+      summary: Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc họ tên (không theo SĐT)
       x-permission: affiliate.read
       parameters:
         - name: status
@@ -11138,6 +11351,15 @@ paths:
           schema:
             type: string
             maxLength: 80
+        - name: tier
+          in: query
+          schema:
+            $ref: "#/components/schemas/AffiliateTier"
+        - name: erased
+          in: query
+          description: "true: chỉ hồ sơ đã xóa; mặc định bỏ hồ sơ đã xóa"
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -11769,9 +11991,14 @@ paths:
   /api/v1/affiliate-commissions:
     get:
       operationId: listAffiliateCommissions
-      summary: Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn)
+      summary: Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV hoặc mã đơn)
       x-permission: affiliate.read
       parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 80
         - name: status
           in: query
           schema:
@@ -13169,8 +13396,8 @@ components:
         - last_owner
         - owner_role_locked
         - role_archived
-        - role_in_use
         - role_name_taken
+        - roles_fixed
         - unknown_permission
         # Khóa dịch vụ của website (Task 189)
         - ip_not_allowed
@@ -13439,6 +13666,10 @@ components:
           type: string
           format: uuid
           description: Chỉ có ở identity_taken — gốc của khách đang giữ danh tính
+        affiliateId:
+          type: string
+          format: uuid
+          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
         blockingMergeId:
           type: string
           format: uuid
@@ -13594,11 +13825,12 @@ components:
           type: string
         grants:
           type: array
-          description: Chỉ grant có hiệu lực; quyền quản trị gán theo kho, theo Page nằm ở warnings (Task 315)
+          description: Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
           items:
             $ref: "#/components/schemas/Grant"
         warnings:
           type: array
+          description: Không còn cảnh báo nào (ADR-50); luôn rỗng
           items:
             $ref: "#/components/schemas/ScopeWarning"
     ScopeWarning:
@@ -13640,7 +13872,7 @@ components:
           description: Mã đích (Page, kho); rỗng khi scopeType là all
     StaffMember:
       type: object
-      required: [id, email, displayName, status, version, createdAt, grants]
+      required: [id, email, displayName, status, version, createdAt, grants, roleKey, warehouseIds, hasOwnPermissions, isOwner]
       properties:
         id:
           type: string
@@ -13658,12 +13890,30 @@ components:
         createdAt:
           type: string
           format: date-time
+        roleKey:
+          type: string
+          nullable: true
+          description: Nhóm quyền; null là chưa xếp nhóm
+        warehouseIds:
+          type: array
+          nullable: true
+          description: Các kho được giao; null là toàn shop
+          items:
+            type: string
+            format: uuid
+        hasOwnPermissions:
+          type: boolean
+          description: Có quyền riêng, không theo nhóm
+        isOwner:
+          type: boolean
         grants:
           type: array
+          description: Dạng cũ của roleKey và warehouseIds; rỗng khi chưa xếp nhóm
           items:
             $ref: "#/components/schemas/StaffGrant"
         warnings:
           type: array
+          description: Không còn cảnh báo nào (ADR-50); luôn rỗng
           items:
             $ref: "#/components/schemas/ScopeWarning"
     CreateStaffRequest:
@@ -13678,6 +13928,26 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+    SetStaffAccessRequest:
+      type: object
+      required: [roleKey, warehouseIds, version]
+      properties:
+        roleKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+        warehouseIds:
+          type: array
+          nullable: true
+          minItems: 1
+          maxItems: 100
+          description: Các kho được giao; null là toàn shop
+          items:
+            type: string
+            format: uuid
+        version:
+          type: integer
+          format: int64
     ReplaceGrantsRequest:
       type: object
       required: [version, grants]
@@ -13762,7 +14032,7 @@ components:
           type: integer
     Role:
       type: object
-      required: [id, key, name, status, customized, version, holderCount, permissions]
+      required: [id, key, name, status, customized, version, holderCount, permissions, hasColumn]
       properties:
         id:
           type: string
@@ -13776,18 +14046,21 @@ components:
           enum: [active, archived]
         customized:
           type: boolean
-          description: Vai trò mẫu đã bị sửa hoặc vai trò tự tạo; bản cập nhật sau không tự thêm quyền vào
+          description: Nhóm đã bị shop sửa; bản cập nhật sau không tự thêm quyền vào
         version:
           type: integer
           format: int64
         holderCount:
           type: integer
           format: int64
-          description: Số nhân viên đang hoạt động có ít nhất một gán của vai trò này
+          description: Số nhân viên đang hoạt động ở nhóm này
         permissions:
           type: array
           items:
             type: string
+        hasColumn:
+          type: boolean
+          description: Nhóm có cột trên bảng Phân quyền nhóm
     CreateRoleRequest:
       type: object
       required: [name, permissions]
@@ -20454,6 +20727,8 @@ components:
           format: date-time
         status:
           $ref: "#/components/schemas/CouponStatus"
+        codeState:
+          $ref: "#/components/schemas/CouponCodeState"
         bound:
           type: boolean
           description: Mã gắn với một khách hoặc một SĐT (không trả SĐT đầy đủ)
@@ -20476,6 +20751,133 @@ components:
         version:
           type: integer
           format: int64
+    CouponCodeState:
+      type: string
+      description: 'Trạng thái từng mã, trùng thì lấy cái đứng trước: cancelled (đã tắt), used (hết lượt), given (đã trao cho khách), new (KM-3)'
+      enum: [cancelled, used, given, new]
+    PromotionProgramKind:
+      type: string
+      description: coupon là một mã lẻ, batch là một đợt nhiều mã
+      enum: [coupon, batch]
+    PromotionProgramState:
+      type: string
+      description: 'Tab chứa chương trình: running (bật, trong hạn, còn lượt), upcoming (bật, chưa tới ngày), disabled (đang tắt), ended (bật nhưng hết hạn hoặc mọi mã hết lượt)'
+      enum: [running, upcoming, disabled, ended]
+    PromotionProgram:
+      type: object
+      required: [kind, id, name, prefix, codeLength, purpose, quantity, usedCount, givenCount, discountKind, value, minSubtotal, validFrom, validTo, status, state, nearlyUsedUp, version, createdAt]
+      properties:
+        kind:
+          $ref: "#/components/schemas/PromotionProgramKind"
+        id:
+          type: string
+          format: uuid
+          description: ID của mã lẻ hoặc của đợt
+        name:
+          type: string
+        code:
+          type: string
+          description: Chỉ mã lẻ mới có
+        prefix:
+          type: string
+        codeLength:
+          type: integer
+          format: int32
+        purpose:
+          $ref: "#/components/schemas/CouponBatchPurpose"
+        quantity:
+          type: integer
+          format: int64
+          description: Số mã đang có
+        usedCount:
+          type: integer
+          format: int64
+          description: Tổng lượt đã dùng của mọi mã
+        givenCount:
+          type: integer
+          format: int64
+          description: Số mã đã trao cho khách
+        discountKind:
+          $ref: "#/components/schemas/DiscountKind"
+        value:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+          description: percent → phần vạn (1–10000); fixed → số đồng
+        maxDiscount:
+          $ref: "#/components/schemas/Money"
+        minSubtotal:
+          $ref: "#/components/schemas/Money"
+        maxUses:
+          type: integer
+          format: int32
+          description: Số lần dùng của mỗi mã; vắng là không giới hạn
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+          description: Mốc hết hạn, không tính chính nó
+        status:
+          $ref: "#/components/schemas/CouponStatus"
+        state:
+          $ref: "#/components/schemas/PromotionProgramState"
+        nearlyUsedUp:
+          type: boolean
+          description: Đang chạy và còn dưới 10% tổng lượt
+        version:
+          type: integer
+          format: int64
+          description: Gửi lại khi sửa, xóa
+        createdAt:
+          type: string
+          format: date-time
+    PromotionProgramDetail:
+      type: object
+      required: [program, revenue, lockedAfterUse]
+      properties:
+        program:
+          $ref: "#/components/schemas/PromotionProgram"
+        remainingUses:
+          type: integer
+          format: int64
+          description: Lượt còn lại của mọi mã; vắng là không giới hạn
+        revenue:
+          $ref: "#/components/schemas/Money"
+          description: Tiền hàng sau giảm của các đơn giao thành công đang dùng mã của chương trình
+        lockedAfterUse:
+          type: boolean
+          description: Đã từng có người dùng; chỉ còn đổi được tên, hạn cuối, số lần dùng, trạng thái
+    PromotionProgramPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PromotionProgram"
+        nextCursor:
+          type: string
+    PromotionProgramCounts:
+      type: object
+      required: [all, running, upcoming, disabled, ended]
+      properties:
+        all:
+          type: integer
+          format: int32
+        running:
+          type: integer
+          format: int32
+        upcoming:
+          type: integer
+          format: int32
+        disabled:
+          type: integer
+          format: int32
+        ended:
+          type: integer
+          format: int32
     CouponPage:
       type: object
       required: [items]
@@ -21359,6 +21761,9 @@ components:
           type: string
         wardCode:
           type: string
+        wardName:
+          type: string
+          description: Tên xã theo danh mục; không có khi kho chưa có xã hay mã không còn trong danh mục
         version:
           type: integer
           format: int64
@@ -27308,6 +27713,81 @@ components:
         mapping:
           ready: "#/components/schemas/SalesRevenueReport"
           run_in_background: "#/components/schemas/RunInBackground"
+    TopSellerSums:
+      type: object
+      description: 'Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá'
+      required: [sold, returned, soldAmount, returnedAmount, discount, revenue]
+      properties:
+        onHand:
+          type: integer
+          format: int64
+          description: 'Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi người gọi không được xem tồn ở kho đang lọc'
+        sold:
+          description: Số khách đã nhận
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
+        returned:
+          description: Số khách trả kho đã nhận
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
+        soldAmount:
+          $ref: "#/components/schemas/Money"
+        returnedAmount:
+          $ref: "#/components/schemas/Money"
+        discount:
+          $ref: "#/components/schemas/SignedMoney"
+        revenue:
+          description: soldAmount trừ returnedAmount trừ discount
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        profit:
+          description: 'Doanh thu trừ Giá vốn lúc giao, chỉ của hàng có Giá vốn. Chỉ có khi người gọi có catalog.cost.read'
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        missingCost:
+          description: 'Số dòng hàng bán, hàng trả thiếu Giá vốn. Đi cùng profit'
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
+    TopSellerRow:
+      type: object
+      required: [productId, sku, name, sums]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        variantId:
+          type: string
+          format: uuid
+          description: Không có ở mức product
+        sku:
+          type: string
+          description: SKU; ở mức product là mã mẫu
+        name:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        cover:
+          $ref: "#/components/schemas/ProductCover"
+        sums:
+          $ref: "#/components/schemas/TopSellerSums"
+    TopSellersReport:
+      type: object
+      required: [period, rows, total, count]
+      properties:
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopSellerRow"
+        total:
+          $ref: "#/components/schemas/TopSellerSums"
+        count:
+          description: Số dòng của mọi trang
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
     SalesBestSellerRow:
       type: object
       required: [productId, name, quantity, orders, goodsAmount, returnedQuantity]
@@ -28631,8 +29111,12 @@ components:
               $ref: "#/components/schemas/Money"
     AffiliateList:
       type: object
-      required: [items, counts]
+      required: [items, counts, total]
       properties:
+        total:
+          type: integer
+          format: int32
+          description: Số dòng của bộ lọc đang xem, mọi trang
         items:
           type: array
           items:
@@ -29300,8 +29784,12 @@ components:
           format: date-time
     CommissionList:
       type: object
-      required: [items]
+      required: [items, total]
       properties:
+        total:
+          type: integer
+          format: int32
+          description: Số dòng của bộ lọc đang xem, mọi trang
         items:
           type: array
           items:
@@ -29330,6 +29818,9 @@ components:
       type: object
       required: [commission, attribution, ledger, payouts]
       properties:
+        ruleName:
+          type: string
+          description: Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc
         commission:
           $ref: "#/components/schemas/Commission"
         attribution:

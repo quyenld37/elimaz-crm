@@ -105,6 +105,31 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"report.source.read":       identity.ScopeNone,
 		"report.channel.read":      identity.ScopeNone,
 		"report.best_sellers.read": identity.ScopeNone,
+		// PQ-2: khóa tách theo dòng của bảng tích.
+		"catalog.detail":                      identity.ScopeNone,
+		"catalog.create":                      identity.ScopeNone,
+		"catalog.update":                      identity.ScopeNone,
+		"catalog.status":                      identity.ScopeNone,
+		"catalog.delete":                      identity.ScopeNone,
+		"catalog.image.upload":                identity.ScopeNone,
+		"catalog.image.delete":                identity.ScopeNone,
+		"catalog.attribute.manage":            identity.ScopeNone,
+		"catalog.attribute_value.manage":      identity.ScopeNone,
+		"catalog.category.manage":             identity.ScopeNone,
+		"inventory.balance.read":              identity.ScopeByTarget,
+		"inventory.documents.read":            identity.ScopeByTarget,
+		"inventory.documents.detail":          identity.ScopeByTarget,
+		"inventory.stocktake.read":            identity.ScopeByTarget,
+		"inventory.move_lines.read":           identity.ScopeByTarget,
+		"inventory.receipt.create":            identity.ScopeByTarget,
+		"inventory.supplier_return.create":    identity.ScopeByTarget,
+		"inventory.documents.update":          identity.ScopeByTarget,
+		"inventory.supplier_documents.update": identity.ScopeByTarget,
+		"inventory.documents.note":            identity.ScopeByTarget,
+		"inventory.documents.delete":          identity.ScopeByTarget,
+		"inventory.move_lines.update":         identity.ScopeByTarget,
+		"inventory.move_lines.delete":         identity.ScopeByTarget,
+		"order.source.manage":                 identity.ScopeShop,
 	}
 }
 
@@ -296,34 +321,6 @@ func TestEffective(t *testing.T) {
 		if got := identity.Effective(c.g); got != c.want {
 			t.Errorf("Effective(%v) = %v, mong %v", c.g, got, c.want)
 		}
-	}
-}
-
-// ShopOnlyWarnings: mỗi gán vai trò ở phạm vi hẹp hơn toàn shop mà vai trò có quyền toàn shop → một cảnh báo kèm các
-// quyền đó (đã sắp); gán all, vai trò không có quyền quản trị, vai trò lạ → không cảnh báo.
-func TestShopOnlyWarnings(t *testing.T) {
-	t.Parallel()
-	roles := []identity.RoleRow{
-		{Key: "owner", Permissions: []identity.Permission{"platform.jobs.manage", "catalog.read", "identity.users.manage"}},
-		{Key: "warehouse", Permissions: []identity.Permission{"catalog.read", "inventory.read"}},
-	}
-	got := identity.ShopOnlyWarnings(roles, []identity.GrantInput{
-		{RoleKey: "owner", Scope: scopeAll()},
-		{RoleKey: "owner", Scope: wh("w1")},
-		{RoleKey: "warehouse", Scope: wh("w1")},
-		{RoleKey: "khong-co", Scope: wh("w1")},
-	})
-	want := []identity.ScopeWarning{{
-		RoleKey: "owner", Scope: wh("w1"),
-		Permissions: []identity.Permission{"identity.users.manage", "platform.jobs.manage"},
-	}}
-	if !slices.EqualFunc(got, want, func(a, b identity.ScopeWarning) bool {
-		return a.RoleKey == b.RoleKey && a.Scope == b.Scope && slices.Equal(a.Permissions, b.Permissions)
-	}) {
-		t.Fatalf("ShopOnlyWarnings = %+v, mong %+v", got, want)
-	}
-	if w := identity.ShopOnlyWarnings(roles, nil); w == nil || len(w) != 0 {
-		t.Fatalf("không gán: mong rỗng khác nil, có %#v", w)
 	}
 }
 

@@ -3,6 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Columns2, History } from "lucide-react";
+import {
+  getPrintTemplateVersion,
+  listPrintTemplateHistory,
+  type ListPrintTemplateHistoryData,
+  type PrintTemplateVersion,
+} from "../../api";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
 import { Button } from "@/components/ui/button";
@@ -25,30 +32,35 @@ import {
 } from "../../shared/khung";
 import { CompareDialog } from "./CompareDialog";
 import { ALL_KINDS, kindName } from "./paperTypes";
-import { getPrintVersion, listPrintHistory, type HistoryFilter, type PrintVersion } from "./pendingApi";
 
 export const historyKey = queryKey("settings.print-history");
 const ALL = "all";
-const useHistory = (f: HistoryFilter) => useQuery({ queryKey: [...historyKey, f], queryFn: () => listPrintHistory(f) });
+type Filter = NonNullable<ListPrintTemplateHistoryData["query"]>;
+const useHistory = (query: Filter) =>
+  useQuery({ queryKey: [...historyKey, query], queryFn: () => unwrap(listPrintTemplateHistory({ query })) });
+
+const vnDate = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(ms);
 
 export function TemplateHistory() {
   const [params, setParams] = useSearchParams();
-  const [open, setOpen] = useState<PrintVersion | null>(null);
+  const [open, setOpen] = useState<PrintTemplateVersion | null>(null);
   const today = vnMidnight(useNow(), 0);
   const kind = ALL_KINDS.find((k) => k.key === params.get("mau"))?.key;
   const by = params.get("nguoi") ?? "";
   const range = RANGES.find((r) => r === params.get("ky")) ?? "all";
   const { createdFrom, createdTo } = rangeQuery(range, today);
-  const filter: HistoryFilter = {
+  // Máy chủ lọc theo ngày Việt Nam, tính cả hai đầu.
+  const filter: Filter = {
     ...(kind === undefined ? {} : { kind }),
     ...(by === "" ? {} : { createdBy: by }),
-    ...(createdFrom === undefined ? {} : { from: createdFrom }),
-    ...(createdTo === undefined ? {} : { to: createdTo }),
+    ...(createdFrom === undefined ? {} : { from: vnDate(Date.parse(createdFrom)) }),
+    ...(createdTo === undefined ? {} : { to: vnDate(Date.parse(createdTo) - 1) }),
   };
   const list = useHistory(filter);
   // Người để lọc: những ai từng lưu mẫu.
   const everyone = useHistory({});
-  const people = [...new Map((everyone.data ?? []).map((v) => [v.createdBy.id, v.createdBy])).values()];
+  const rows = everyone.data?.items ?? [];
+  const people = [...new Map(rows.map((v) => [v.createdBy, { id: v.createdBy, name: v.createdByName }])).values()];
   const set = (name: string) => (v: string) => {
     setParams((p) => patchParams(p, { [name]: v === ALL ? "" : v }), { replace: true });
   };
@@ -88,14 +100,19 @@ export function TemplateHistory() {
         <LoadingLines n={6} />
       ) : list.isError ? (
         <ErrorBlock error={list.error} what="lịch sử mẫu in" onRetry={() => void list.refetch()} />
-      ) : list.data.length === 0 ? (
+      ) : list.data.items.length === 0 ? (
         <EmptyBlock
           icon={History}
           title={filtered ? "Không có lần sửa nào khớp bộ lọc" : "Chưa ai sửa mẫu in"}
           {...(filtered ? {} : { text: "Các phiếu đang in bằng mẫu gốc của CRM." })}
         />
       ) : (
-        <Rows rows={list.data} onOpen={setOpen} />
+        <Rows rows={list.data.items} onOpen={setOpen} />
+      )}
+      {list.data?.hasMore === true && (
+        <p className="text-small text-foreground-mid">
+          Đang hiện {list.data.items.length} lần gần nhất, còn lần cũ hơn. Lọc theo ngày tạo, mẫu hay người tạo để xem.
+        </p>
       )}
       {open !== null && (
         <Compare
@@ -109,7 +126,7 @@ export function TemplateHistory() {
   );
 }
 
-function Rows({ rows, onOpen }: { rows: readonly PrintVersion[]; onOpen: (v: PrintVersion) => void }) {
+function Rows({ rows, onOpen }: { rows: readonly PrintTemplateVersion[]; onOpen: (v: PrintTemplateVersion) => void }) {
   return (
     <div className="overflow-hidden rounded-lg border">
       <Table>
@@ -128,10 +145,10 @@ function Rows({ rows, onOpen }: { rows: readonly PrintVersion[]; onOpen: (v: Pri
                 <span className="font-semibold">{kindName(v.kind)}</span>
                 <span className="text-foreground-mid tabular-nums"> · lần {v.version}</span>
                 <span className="block text-xs text-foreground-mid tabular-nums md:hidden">
-                  {v.createdBy.name} · {formatDateTime(v.createdAt)}
+                  {v.createdByName} · {formatDateTime(v.createdAt)}
                 </span>
               </TableCell>
-              <TableCell className="max-md:hidden">{v.createdBy.name}</TableCell>
+              <TableCell className="max-md:hidden">{v.createdByName}</TableCell>
               <TableCell className="tabular-nums max-md:hidden">{formatDateTime(v.createdAt)}</TableCell>
               <TableCell className="pr-3">
                 <Button
@@ -154,8 +171,11 @@ function Rows({ rows, onOpen }: { rows: readonly PrintVersion[]; onOpen: (v: Pri
   );
 }
 
-function Compare({ v, onClose }: { v: PrintVersion; onClose: () => void }) {
-  const q = useQuery({ queryKey: [...historyKey, "one", v.id], queryFn: () => getPrintVersion(v.id) });
+function Compare({ v, onClose }: { v: PrintTemplateVersion; onClose: () => void }) {
+  const q = useQuery({
+    queryKey: [...historyKey, "one", v.id],
+    queryFn: () => unwrap(getPrintTemplateVersion({ path: { id: v.id } })),
+  });
   const kind = ALL_KINDS.find((k) => k.key === v.kind);
   if (q.data !== undefined && kind !== undefined) {
     return (

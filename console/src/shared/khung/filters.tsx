@@ -56,6 +56,45 @@ export function FilterSelect({
   );
 }
 
+/** Ô lọc theo danh sách có mã (nguồn, kho, nhân viên): `all` là dòng "không lọc", giá trị "" là không lọc. */
+export function AllSelect({
+  label,
+  all,
+  value,
+  options,
+  className,
+  onChange,
+}: {
+  label: string;
+  all: string;
+  value: string;
+  options: readonly { id: string; name: string }[];
+  /** Bề rộng ô, mỗi màn một khác. */
+  className: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <Select
+      value={value === "" ? "all" : value}
+      onValueChange={(v) => {
+        onChange(v === "all" ? "" : v);
+      }}
+    >
+      <SelectTrigger aria-label={label} className={cn("data-[size=default]:h-9", className)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{all}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.id} value={o.id}>
+            {o.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** Các kỳ lọc trong SelectContent. */
 export const RangeOptions = () =>
   RANGES.map((r) => (

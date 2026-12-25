@@ -18,7 +18,6 @@ import (
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/customer"
-	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/inventory/invtest"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -65,15 +64,13 @@ func newInvAPIEnv(t *testing.T) *invAPIEnv {
 		return tx.QueryRow(t.Context(), `INSERT INTO catalog.products (tenant_id, seller_id, status, code, name, name_search)
 			VALUES ($1, $2, 'active', 'QK01', 'Quần kho', 'quan kho') RETURNING id`, e.tenant, e.seller).Scan(&e.product)
 	})
-	all := []string{
-		"inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.suppliers.manage",
-		"inventory.stocktake.apply", "catalog.cost.read",
-	}
+	all := withSplit("inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.suppliers.manage",
+		"inventory.stocktake.apply", "catalog.cost.read")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invManager, "active"), all, "all", "")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invPostW1, "active"),
-		[]string{"inventory.read", "inventory.documents.create", "inventory.documents.post"}, "warehouse", e.w1.String())
+		withSplit("inventory.read", "inventory.documents.create", "inventory.documents.post"), "warehouse", e.w1.String())
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invCreator, "active"),
-		[]string{"inventory.read", "inventory.documents.create"}, "all", "")
+		withSplit("inventory.read", "inventory.documents.create"), "all", "")
 	e.staff.Grant(t, b, e.staff.User(t, b, invOtherB, "active"), all, "all", "")
 	authE := &authEnv{t: t, keys: e.keys}
 	e.srv = NewServer(Deps{
@@ -368,46 +365,29 @@ func TestInventoryAPI_WarehouseScope(t *testing.T) {
 	expect(t, "ghi sổ phiếu đã hủy", e.post(d2, ver2+1, invManager, "a9"), http.StatusConflict, "document_not_draft")
 }
 
-// grantRole tạo người dùng email với đúng bộ quyền của vai trò mẫu role ở kho w1.
+// grantRole tạo người dùng email với đúng bộ quyền của vai trò role (rolePerms) ở kho w1.
 func (e *invAPIEnv) grantRole(email, role string) {
 	e.t.Helper()
-	var perms []string
-	for _, r := range identity.DefaultRoles {
-		if r.Key == role {
-			for _, p := range r.Permissions {
-				perms = append(perms, string(p))
-			}
-		}
-	}
-	if len(perms) == 0 {
-		e.t.Fatalf("không có vai trò mẫu %s", role)
-	}
-	e.staff.Grant(e.t, e.tenant, e.staff.User(e.t, e.tenant, email, "active"), perms, "warehouse", e.w1.String())
+	e.staff.Grant(e.t, e.tenant, e.staff.User(e.t, e.tenant, email, "active"), rolePerms(e.t, role), "warehouse", e.w1.String())
 }
 
 // KHO-1: phiếu điều chỉnh đổi tồn không qua kiểm kho nên đòi thêm inventory.stocktake.apply ở kho của phiếu, ở cả ba
-// đường ghi. Vai trò Kho mặc định (có inventory.documents.post để lưu phiếu nhập, xuất) không điều chỉnh được.
+// đường ghi. Người có inventory.documents.post để lưu phiếu nhập, xuất mà thiếu quyền đó thì không điều chỉnh được.
 func TestInventoryAPI_AdjustNeedsStocktakeApply(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
-	const keeper, boss, applyElsewhere = "thu-kho@elimaz.test", "quan-ly@elimaz.test", "ap-w2@elimaz.test"
+	const keeper, boss = "thu-kho@elimaz.test", "quan-ly@elimaz.test"
 	e.grantRole(keeper, "warehouse")
 	e.grantRole(boss, "manager")
-	// Có quyền áp chênh lệch ở kho khác thì không tính cho kho của phiếu.
-	other := e.staff.User(t, e.tenant, applyElsewhere, "active")
-	e.staff.Grant(t, e.tenant, other, []string{"inventory.documents.create", "inventory.documents.post"}, "warehouse", e.w1.String())
-	e.staff.Grant(t, e.tenant, other, []string{"inventory.stocktake.apply"}, "warehouse", e.w2.String())
 
 	v := e.variant(e.w1, 10)
 	lines := fmt.Sprintf(`[{"variantId":%q,"quantity":5}]`, v)
 	id, ver := e.draft(boss, "adjust", e.w1, "", lines)
-	for i, who := range []string{keeper, applyElsewhere} {
-		expect(t, who+" tạo phiếu điều chỉnh", e.do(http.MethodPost, "/api/v1/inventory/documents", who, fmt.Sprintf("ac-%d", i),
-			fmt.Sprintf(`{"warehouseId":%q,"kind":"adjust"}`, e.w1)), http.StatusForbidden, "forbidden")
-		expect(t, who+" ghi dòng phiếu điều chỉnh", e.do(http.MethodPut, "/api/v1/inventory/documents/"+id+"/lines", who,
-			fmt.Sprintf("al-%d", i), fmt.Sprintf(`{"version":%d,"lines":%s}`, ver, lines)), http.StatusForbidden, "forbidden")
-		expect(t, who+" ghi sổ phiếu điều chỉnh", e.post(id, ver, who, fmt.Sprintf("ap-%d", i)), http.StatusForbidden, "forbidden")
-	}
+	expect(t, "thủ kho tạo phiếu điều chỉnh", e.do(http.MethodPost, "/api/v1/inventory/documents", keeper, "ac",
+		fmt.Sprintf(`{"warehouseId":%q,"kind":"adjust"}`, e.w1)), http.StatusForbidden, "forbidden")
+	expect(t, "thủ kho ghi dòng phiếu điều chỉnh", e.do(http.MethodPut, "/api/v1/inventory/documents/"+id+"/lines", keeper,
+		"al", fmt.Sprintf(`{"version":%d,"lines":%s}`, ver, lines)), http.StatusForbidden, "forbidden")
+	expect(t, "thủ kho ghi sổ phiếu điều chỉnh", e.post(id, ver, keeper, "ap"), http.StatusForbidden, "forbidden")
 	if got := e.onHand(v, e.w1); got != 10 {
 		t.Fatalf("bị từ chối mà tồn đổi: %d, mong 10", got)
 	}

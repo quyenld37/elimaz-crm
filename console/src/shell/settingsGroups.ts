@@ -16,7 +16,7 @@ export const SETTINGS_GROUPS: readonly { title: string; items: readonly Settings
     title: "Nhân viên",
     items: [
       { label: "Nhân viên", path: "/nhan-vien", desc: "Thêm, khóa nhân viên, gán quyền." },
-      { label: "Vai trò", path: "/vai-tro", desc: "Bộ quyền của từng vai trò." },
+      { label: "Phân quyền nhóm", path: "/vai-tro", desc: "Bộ quyền của từng nhóm." },
       { label: "Phòng ban", desc: "Chia nhân viên theo phòng ban." },
       { label: "Log profile", desc: "Lịch sử đăng nhập của nhân viên." },
     ],

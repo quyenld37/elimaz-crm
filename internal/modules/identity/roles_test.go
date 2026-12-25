@@ -12,133 +12,59 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// managerPermissions là quyền Quản lý phải có: mọi quyền trong all trừ các quyền chỉ Chủ có.
-func managerPermissions(all []identity.Permission) []identity.Permission {
-	var manager []identity.Permission
-	// M3 (Task M3-04): Quản lý không nhập, chốt bảng kê, không điều chỉnh sổ COD, không ghi hay miễn khoản hoàn tiền.
-	cashOnlyOwner := []identity.Permission{
-		"cash.statements.import", "cash.statements.confirm", "cash.adjust", "cash.refunds.record", "cash.refunds.waive",
-		// CTV (Task 282): tiền, tỷ lệ, hồ sơ nhận tiền, cài đặt chỉ Chủ (Kế toán có phần chi trả).
-		"affiliate.attribution.override", "affiliate.rules.approve", "affiliate.adjust", "affiliate.payout.approve",
-		"affiliate.payout_profile.read", "affiliate.settings.manage",
-		// Xóa đơn (plan đơn hàng máy chủ, PR 3): chỉ Chủ.
-		"order.delete",
-	}
-	for _, p := range all {
-		// M7 (Task 260): quyết đêm mở chỉ Chủ.
-		if p != "identity.users.manage" && p != "reporting.launch.decide" && p != "fulfillment.auto_dispatch.go_live" && p != "identity.roles.manage" && p != "identity.service_keys.manage" && (len(p) < 9 || p[:9] != "platform.") &&
-			!slices.Contains(cashOnlyOwner, p) {
-			manager = append(manager, p)
-		}
-	}
-	return manager
-}
-
-// Năm vai trò mẫu đúng kế hoạch Task M1-26: owner đủ mọi quyền; manager mọi quyền trừ identity.users.manage,
-// identity.roles.manage, platform.*; ba vai trò còn lại đúng danh sách.
+// ADR-50: Chủ, 14 nhóm của Nhanh theo thứ tự cột, Nhân viên vận chuyển. Chủ đủ mọi quyền; quyền của 14 nhóm là quyền của
+// các dòng tích sẵn (nên không nhóm nào có khóa chỉ chủ có hay quản trị nhân viên); vận chuyển chưa có dòng nào.
 func TestDefaultRoles_Content(t *testing.T) {
 	t.Parallel()
-	all := make([]identity.Permission, 0, len(identity.Permissions))
-	for _, d := range identity.Permissions {
-		all = append(all, d.Key)
+	names := []string{
+		"Chủ", "Nhập liệu", "Kiểm soát viên", "Đối soát viên", "Kế toán", "Cửa hàng trưởng", "Nhân viên thu ngân",
+		"Trưởng nhóm CSKH", "Chăm sóc khách hàng", "Nhân viên thu mua", "Nhân viên bán hàng", "Thủ kho", "Nhân viên kho",
+		"Giám đốc", "Nhà cung cấp", "Nhân viên vận chuyển",
 	}
-	want := map[string][]identity.Permission{
-		"owner":   all,
-		"manager": managerPermissions(all),
-		"sale": {
-			"catalog.read", "order.create", "order.read", "inventory.read", "fulfillment.read", "fulfillment.ship", "realtime.subscribe",
-			// M2 (Task M2-01).
-			"customer.read", "customer.write", "order.update", "order.confirm", "order.cancel", "order.return", "promotion.read",
-			// M3 (Task M3-04).
-			"fulfillment.quote", "fulfillment.cancel", "fulfillment.callbacks.work", "cash.payments.record",
-			// M5 (Task 195).
-			"order.requests.read", "order.requests.manage",
-			// M4 (Task 143).
-			"conversation.read", "conversation.reply", "live.operate", "files.upload",
-			// M6 (Task 225).
-			"report.sales.read",
-			// M7 (Task 260).
-			"conversation.t2.read",
-			// PQ-1: khóa tách từ order.*, customer.*, report.sales.read.
-			"order.copy", "order.note", "order.discount", "order.price", "order.deleted.read", "order.return.read", "customer.detail",
-			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
-			"report.channel.read", "report.best_sellers.read",
-		},
-		"warehouse": {
-			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
-			"fulfillment.read",
-			"fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
-			// M2 (Task M2-01).
-			"order.read", "order.return.receive", "customer.read",
-			// M3 (Task M3-04).
-			"fulfillment.carrier_accounts.read", "fulfillment.quote", "fulfillment.cancel", "fulfillment.print",
-			"fulfillment.pack", "fulfillment.manual_status", "inventory.aged.read",
-			// M6 (Task 225).
-			"report.inventory.read",
-			// M7 (Task 260).
-			"inventory.stocktake.opening", "inventory.legacy_return.create",
-			// SP-2.
-			"catalog.cost.read",
-			// PQ-1.
-			"order.deleted.read", "order.return.read", "customer.detail",
-		},
-		"accountant": {
-			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
-			// M2 (Task M2-01).
-			"customer.read", "promotion.read",
-			// M3 (Task M3-04).
-			"cash.cod.read", "cash.statements.import", "cash.statements.confirm", "cash.adjust", "cash.payments.record",
-			"cash.refunds.record", "files.upload",
-			// M6 (Task 225).
-			"report.sales.read", "report.export",
-			// M7 (Task 260).
-			"fulfillment.unmatched.read", "reporting.launch.read",
-			// CTV (Task 282).
-			"affiliate.read", "affiliate.payout.approve", "affiliate.payout_profile.read",
-			// PQ-1.
-			"order.deleted.read", "order.return.read", "customer.detail", "report.revenue.read", "report.order_status.read",
-			"report.source.read", "report.channel.read", "report.best_sellers.read",
-		},
-		// CTV (Task 282).
-		"affiliate_manager": {
-			"realtime.subscribe", "order.read", "catalog.read", "affiliate.read", "affiliate.manage",
-			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
-			// PQ-1.
-			"order.deleted.read", "order.return.read",
-		},
+	keys := slices.Concat([]string{"owner"}, nhanhRoles(), []string{"shipper"})
+	if len(identity.DefaultRoles) != len(keys) {
+		t.Fatalf("mong %d nhóm, có %d", len(keys), len(identity.DefaultRoles))
 	}
-	names := map[string]string{
-		"owner": "Chủ", "manager": "Quản lý", "sale": "Bán hàng", "warehouse": "Kho", "accountant": "Kế toán",
-		"affiliate_manager": "Quản lý CTV",
-	}
-	if len(identity.DefaultRoles) != len(want) {
-		t.Fatalf("mong %d vai trò mẫu, có %d", len(want), len(identity.DefaultRoles))
-	}
-	for _, r := range identity.DefaultRoles {
-		w, ok := want[r.Key]
-		if !ok || r.Name != names[r.Key] {
-			t.Errorf("vai trò lạ hoặc sai tên: %s %q", r.Key, r.Name)
+	ownerOnly := identity.OwnerOnly()
+	for i, r := range identity.DefaultRoles {
+		if r.Key != keys[i] || r.Name != names[i] || identity.HasColumn(r.Key) != slices.Contains(nhanhRoles(), r.Key) {
+			t.Errorf("nhóm %d: %s %q (có cột %v), mong %s %q", i, r.Key, r.Name, identity.HasColumn(r.Key), keys[i], names[i])
+		}
+		if r.Key == "owner" {
+			if len(r.Permissions) != len(identity.Permissions) {
+				t.Errorf("Chủ có %d quyền, mong %d", len(r.Permissions), len(identity.Permissions))
+			}
 			continue
 		}
-		got := slices.Sorted(slices.Values(r.Permissions))
-		if !slices.Equal(got, slices.Sorted(slices.Values(w))) {
-			t.Errorf("quyền của %s = %v, mong %v", r.Key, got, w)
+		if want := identity.PermissionsOf(tickedFor(r.Key)); !slices.Equal(r.Permissions, want) {
+			t.Errorf("quyền của %s = %v, mong %v", r.Key, r.Permissions, want)
 		}
 		for _, p := range r.Permissions {
-			if !identity.IsKnown(p) {
-				t.Errorf("%s có quyền lạ %s", r.Key, p)
+			if _, only := ownerOnly[p]; only || !identity.IsKnown(p) || strings.HasPrefix(string(p), "identity.") {
+				t.Errorf("%s không được có %s", r.Key, p)
 			}
 		}
 	}
 }
 
-// SP-2: đúng ba vai trò mẫu xem được giá nhập, giá vốn; vai trò nào xem được nhật ký thao tác thì cũng xem được giá, vì
-// nhật ký sửa sản phẩm lưu cả giá nhập cũ và mới.
+// tickedFor: mã các dòng tích sẵn cho nhóm key.
+func tickedFor(key string) []string {
+	var ids []string
+	for _, f := range leafRows() {
+		if slices.Contains(f.DefaultFor, key) {
+			ids = append(ids, f.ID)
+		}
+	}
+	return ids
+}
+
+// SP-2: đúng ba nhóm và Chủ xem được giá nhập, giá vốn; nhóm nào xem được nhật ký thao tác thì cũng xem được giá, vì nhật
+// ký sửa sản phẩm lưu cả giá nhập cũ và mới.
 func TestDefaultRoles_CostRead(t *testing.T) {
 	t.Parallel()
 	const cost = identity.Permission("catalog.cost.read")
-	if got := rolesWith(cost); !slices.Equal(got, []string{"manager", "owner", "warehouse"}) {
-		t.Errorf("vai trò mẫu có %s = %v, mong manager, owner, warehouse", cost, got)
+	if got := rolesWith(cost); !slices.Equal(got, []string{"director", "owner", "purchaser", "stock_keeper"}) {
+		t.Errorf("nhóm có %s = %v", cost, got)
 	}
 	for _, r := range identity.DefaultRoles {
 		if slices.Contains(r.Permissions, "audit.read") && !slices.Contains(r.Permissions, cost) {
@@ -147,12 +73,12 @@ func TestDefaultRoles_CostRead(t *testing.T) {
 	}
 }
 
-// KHO-1: lưu phiếu nhập, xuất là soạn rồi ghi sổ, nên vai trò Kho cần cả hai quyền.
+// KHO-1: lưu phiếu nhập, xuất là soạn rồi ghi sổ, nên Thủ kho cần cả hai quyền.
 func TestDefaultRoles_WarehousePosts(t *testing.T) {
 	t.Parallel()
 	for _, p := range []identity.Permission{"inventory.documents.create", "inventory.documents.post"} {
-		if !slices.Contains(rolesWith(p), "warehouse") {
-			t.Errorf("warehouse thiếu %s", p)
+		if !slices.Contains(rolesWith(p), "stock_keeper") {
+			t.Errorf("Thủ kho thiếu %s", p)
 		}
 	}
 }
@@ -214,14 +140,14 @@ func TestEnsureDefaultRoles_Idempotent(t *testing.T) {
 	}
 }
 
-// Chủ shop đã sửa vai trò sale (bỏ order.create) và owner (bỏ audit.read): sale giữ nguyên, owner được thêm lại.
+// Chủ shop đã sửa nhóm Nhân viên bán hàng (bỏ catalog.read) và owner (bỏ audit.read): nhóm đã sửa giữ nguyên, owner được thêm lại.
 func TestEnsureDefaultRoles_CustomizedKept(t *testing.T) {
 	t.Parallel()
 	s, a := rolesTenant(t)
 	s.Exec(t, a, func(tx pgx.Tx) error {
 		for _, q := range []string{
-			"UPDATE identity.roles SET customized = true WHERE key IN ('sale', 'owner')",
-			"DELETE FROM identity.role_permissions WHERE permission = 'order.create' AND role_id = (SELECT id FROM identity.roles WHERE key = 'sale')",
+			"UPDATE identity.roles SET customized = true WHERE key IN ('sales', 'owner')",
+			"DELETE FROM identity.role_permissions WHERE permission = 'catalog.read' AND role_id = (SELECT id FROM identity.roles WHERE key = 'sales')",
 			"DELETE FROM identity.role_permissions WHERE permission = 'audit.read' AND role_id = (SELECT id FROM identity.roles WHERE key = 'owner')",
 		} {
 			if _, err := tx.Exec(t.Context(), q); err != nil {
@@ -232,9 +158,9 @@ func TestEnsureDefaultRoles_CustomizedKept(t *testing.T) {
 	})
 	ensureRoles(t, s, a)
 	rows := listRoles(t, s, a)
-	idx := slices.IndexFunc(rows, func(r identity.RoleRow) bool { return r.Key == "sale" })
-	if idx < 0 || slices.Contains(rows[idx].Permissions, "order.create") || !rows[idx].Customized {
-		t.Errorf("sale đã sửa bị thêm lại quyền: %+v", rows)
+	idx := slices.IndexFunc(rows, func(r identity.RoleRow) bool { return r.Key == "sales" })
+	if idx < 0 || slices.Contains(rows[idx].Permissions, "catalog.read") || !rows[idx].Customized {
+		t.Errorf("sales đã sửa bị thêm lại quyền: %+v", rows)
 	}
 	idx = slices.IndexFunc(rows, func(r identity.RoleRow) bool { return r.Key == "owner" })
 	if idx < 0 || len(rows[idx].Permissions) != len(identity.Permissions) {
@@ -251,8 +177,8 @@ func TestSyncDefaultRoles(t *testing.T) {
 	b := s.Tenant(t, "B") // shop mới, chưa có vai trò nào
 	s.Exec(t, a, func(tx pgx.Tx) error {
 		for _, q := range []string{
-			"UPDATE identity.roles SET customized = true WHERE key = 'accountant'",
-			"DELETE FROM identity.role_permissions WHERE permission = 'order.read' AND role_id IN (SELECT id FROM identity.roles WHERE key IN ('sale', 'accountant'))",
+			"UPDATE identity.roles SET customized = true WHERE key = 'cashier'",
+			"DELETE FROM identity.role_permissions WHERE permission = 'order.read' AND role_id IN (SELECT id FROM identity.roles WHERE key IN ('reconciler', 'cashier'))",
 			"INSERT INTO identity.roles (tenant_id, key, name) VALUES (current_setting('app.tenant_id')::uuid, 'tu-dat', 'Tự đặt')",
 		} {
 			if _, err := tx.Exec(t.Context(), q); err != nil {
@@ -273,11 +199,11 @@ func TestSyncDefaultRoles(t *testing.T) {
 		return m
 	}
 	ra := byKey(a)
-	if !slices.Contains(ra["sale"].Permissions, "order.read") {
-		t.Errorf("sale chưa sửa phải nhận lại order.read: %v", ra["sale"].Permissions)
+	if !slices.Contains(ra["reconciler"].Permissions, "order.read") {
+		t.Errorf("reconciler chưa sửa phải nhận lại order.read: %v", ra["reconciler"].Permissions)
 	}
-	if slices.Contains(ra["accountant"].Permissions, "order.read") || !ra["accountant"].Customized {
-		t.Errorf("accountant đã sửa không được đổi: %+v", ra["accountant"])
+	if slices.Contains(ra["cashier"].Permissions, "order.read") || !ra["cashier"].Customized {
+		t.Errorf("cashier đã sửa không được đổi: %+v", ra["cashier"])
 	}
 	if len(ra["tu-dat"].Permissions) != 0 {
 		t.Errorf("vai trò tự định nghĩa không được thêm quyền: %v", ra["tu-dat"].Permissions)
@@ -330,33 +256,7 @@ func execAll(t *testing.T, s *testkit.Staff, a uuid.UUID, qs ...string) {
 	})
 }
 
-// Tenant mới (Task M2-01): 5 vai trò mẫu của M1; sale không có quyền gộp khách, duyệt giảm giá, nhận hàng trả;
-// warehouse nhận hàng trả; manager duyệt giảm giá và đủ 15 quyền M2; owner đủ 15 quyền M2.
-func TestEnsureDefaultRoles_M2(t *testing.T) {
-	t.Parallel()
-	s, a := rolesTenant(t)
-	r := rolesByKey(t, s, a)
-	if len(r) != 6 {
-		t.Fatalf("mong 6 vai trò mẫu, có %d", len(r))
-	}
-	for _, p := range []identity.Permission{"customer.merge", "order.discount.approve", "order.return.receive"} {
-		if slices.Contains(r["sale"].Permissions, p) {
-			t.Errorf("sale không được có %s", p)
-		}
-	}
-	if !slices.Contains(r["warehouse"].Permissions, "order.return.receive") {
-		t.Errorf("warehouse phải có order.return.receive: %v", r["warehouse"].Permissions)
-	}
-	for _, p := range m2Permissions() {
-		for _, k := range []string{"owner", "manager"} {
-			if !slices.Contains(r[k].Permissions, p) {
-				t.Errorf("%s thiếu %s", k, p)
-			}
-		}
-	}
-}
-
-// Chỉ thêm, không bớt: quyền mẫu bị xóa tay khỏi sale chưa sửa được thêm lại; quyền ngoài mẫu thêm tay vẫn còn.
+// Chỉ thêm, không bớt: quyền mẫu bị xóa tay khỏi nhóm chưa sửa được thêm lại; quyền ngoài mẫu thêm tay vẫn còn.
 func TestEnsureDefaultRoles_M2AddOnly(t *testing.T) {
 	t.Parallel()
 	s, a := rolesTenant(t)
@@ -365,15 +265,15 @@ func TestEnsureDefaultRoles_M2AddOnly(t *testing.T) {
 	if _, p2 := countRoleRows(t, s, a); p2 != p1 {
 		t.Fatalf("gọi lần hai đổi số quyền: %d → %d", p1, p2)
 	}
-	sale := "(SELECT id FROM identity.roles WHERE key = 'sale')"
+	role := "(SELECT id FROM identity.roles WHERE key = 'cs')"
 	execAll(t, s, a,
-		"DELETE FROM identity.role_permissions WHERE permission = 'order.cancel' AND role_id = "+sale,
-		"INSERT INTO identity.role_permissions (tenant_id, role_id, permission) VALUES (current_setting('app.tenant_id')::uuid, "+sale+", 'customer.merge')",
+		"DELETE FROM identity.role_permissions WHERE permission = 'order.cancel' AND role_id = "+role,
+		"INSERT INTO identity.role_permissions (tenant_id, role_id, permission) VALUES (current_setting('app.tenant_id')::uuid, "+role+", 'customer.merge')",
 	)
 	ensureRoles(t, s, a)
-	got := rolesByKey(t, s, a)["sale"]
+	got := rolesByKey(t, s, a)["cs"]
 	if got.Customized || !slices.Contains(got.Permissions, "order.cancel") {
-		t.Errorf("sale chưa sửa phải được thêm lại order.cancel: %+v", got)
+		t.Errorf("nhóm chưa sửa phải được thêm lại order.cancel: %+v", got)
 	}
 	if !slices.Contains(got.Permissions, "customer.merge") {
 		t.Errorf("quyền thêm tay customer.merge bị xóa: %v", got.Permissions)
@@ -381,8 +281,8 @@ func TestEnsureDefaultRoles_M2AddOnly(t *testing.T) {
 }
 
 // Thay migration 0200 (Q-T57-6): tenant có trước M2 (giả lập bằng cách xóa mọi quyền M2 khỏi role_permissions) chạy
-// SyncDefaultRoles: owner (kể cả đã customized) nhận đủ 15 quyền và chủ shop dùng được ngay (LoadUser → Can); sale
-// chưa sửa nhận đúng phần M2 của mình; warehouse đã customized và vai trò tự định nghĩa không nhận quyền M2 nào.
+// SyncDefaultRoles: owner (kể cả đã customized) nhận đủ 15 quyền và chủ shop dùng được ngay (LoadUser → Can); cs_lead
+// chưa sửa nhận đúng phần M2 của mình; controller đã customized và vai trò tự định nghĩa không nhận quyền M2 nào.
 func TestSyncDefaultRoles_M2(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
@@ -398,7 +298,7 @@ func TestSyncDefaultRoles_M2(t *testing.T) {
 	}
 	execAll(t, s, a,
 		"DELETE FROM identity.role_permissions WHERE permission IN ("+strings.Join(m2, ", ")+")",
-		"UPDATE identity.roles SET customized = true WHERE key IN ('warehouse', 'owner')",
+		"UPDATE identity.roles SET customized = true WHERE key IN ('controller', 'owner')",
 		"INSERT INTO identity.roles (tenant_id, key, name, customized) VALUES (current_setting('app.tenant_id')::uuid, 'custom_ab12cd34', 'Tự đặt', true)",
 		"INSERT INTO identity.role_permissions (tenant_id, role_id, permission) SELECT tenant_id, id, 'catalog.read' FROM identity.roles WHERE key = 'custom_ab12cd34'",
 	)
@@ -407,8 +307,8 @@ func TestSyncDefaultRoles_M2(t *testing.T) {
 		if !slices.Contains(r["owner"].Permissions, p) {
 			t.Errorf("owner (customized) thiếu %s", p)
 		}
-		if slices.Contains(r["warehouse"].Permissions, p) {
-			t.Errorf("warehouse đã sửa không được nhận %s", p)
+		if slices.Contains(r["controller"].Permissions, p) {
+			t.Errorf("controller đã sửa không được nhận %s", p)
 		}
 		if slices.Contains(r["custom_ab12cd34"].Permissions, p) {
 			t.Errorf("vai trò tự định nghĩa không được nhận %s", p)
@@ -417,9 +317,9 @@ func TestSyncDefaultRoles_M2(t *testing.T) {
 	if got := r["custom_ab12cd34"].Permissions; !slices.Equal(got, []identity.Permission{"catalog.read"}) {
 		t.Errorf("vai trò tự định nghĩa bị đổi: %v", got)
 	}
-	for _, p := range []identity.Permission{"customer.read", "customer.write", "order.update", "order.confirm", "order.cancel", "order.return", "promotion.read"} {
-		if !slices.Contains(r["sale"].Permissions, p) {
-			t.Errorf("sale chưa sửa thiếu %s sau đồng bộ", p)
+	for _, p := range []identity.Permission{"customer.read", "customer.write", "order.update", "order.confirm", "order.cancel", "promotion.manage", "promotion.read"} {
+		if !slices.Contains(r["cs_lead"].Permissions, p) {
+			t.Errorf("cs_lead chưa sửa thiếu %s sau đồng bộ", p)
 		}
 	}
 	u, err := identity.LoadUser(t.Context(), s.App, email)
@@ -444,35 +344,8 @@ func m3Permissions() []identity.Permission {
 	}
 }
 
-// Tenant mới (Task M3-04): Kho có fulfillment.print, không có cash.adjust; sale vẫn có fulfillment.ship của M1; owner
-// đủ 18 quyền M3; manager không có quyền sổ COD chỉ dành cho Chủ, Kế toán.
-func TestEnsureDefaultRoles_M3(t *testing.T) {
-	t.Parallel()
-	s, a := rolesTenant(t)
-	r := rolesByKey(t, s, a)
-	if !slices.Contains(r["warehouse"].Permissions, "fulfillment.print") || slices.Contains(r["warehouse"].Permissions, "cash.adjust") {
-		t.Errorf("Kho phải có fulfillment.print, không có cash.adjust: %v", r["warehouse"].Permissions)
-	}
-	if !slices.Contains(r["sale"].Permissions, "fulfillment.ship") {
-		t.Errorf("sale phải giữ fulfillment.ship của M1: %v", r["sale"].Permissions)
-	}
-	for _, p := range m3Permissions() {
-		if !slices.Contains(r["owner"].Permissions, p) {
-			t.Errorf("owner thiếu %s", p)
-		}
-	}
-	for _, p := range []identity.Permission{"cash.adjust", "cash.refunds.waive", "cash.statements.confirm"} {
-		if slices.Contains(r["manager"].Permissions, p) {
-			t.Errorf("manager không được có %s", p)
-		}
-	}
-	if slices.Contains(r["accountant"].Permissions, "cash.refunds.waive") || !slices.Contains(r["accountant"].Permissions, "cash.adjust") {
-		t.Errorf("Kế toán: có cash.adjust, không có cash.refunds.waive: %v", r["accountant"].Permissions)
-	}
-}
-
 // Thay migration 0305 (Q-T91-5): tenant có trước M3 (xóa mọi quyền M3) chạy SyncDefaultRoles: owner (đã customized)
-// đủ 18 quyền và dùng được ngay; warehouse chưa sửa nhận phần M3 của mình; accountant đã customized không nhận gì.
+// đủ 18 quyền và dùng được ngay; cs chưa sửa nhận phần M3 của mình; accounting đã customized không nhận gì.
 func TestSyncDefaultRoles_M3(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
@@ -488,20 +361,20 @@ func TestSyncDefaultRoles_M3(t *testing.T) {
 	}
 	execAll(t, s, a,
 		"DELETE FROM identity.role_permissions WHERE permission IN ("+strings.Join(m3, ", ")+")",
-		"UPDATE identity.roles SET customized = true WHERE key IN ('accountant', 'owner')",
+		"UPDATE identity.roles SET customized = true WHERE key IN ('accounting', 'owner')",
 	)
 	r := syncOldTenant(t, s, a, email, "cash.adjust")
 	for _, p := range m3Permissions() {
 		if !slices.Contains(r["owner"].Permissions, p) {
 			t.Errorf("owner (customized) thiếu %s", p)
 		}
-		if slices.Contains(r["accountant"].Permissions, p) {
-			t.Errorf("accountant đã sửa không được nhận %s", p)
+		if slices.Contains(r["accounting"].Permissions, p) {
+			t.Errorf("accounting đã sửa không được nhận %s", p)
 		}
 	}
-	for _, p := range []identity.Permission{"fulfillment.print", "fulfillment.pack", "inventory.aged.read"} {
-		if !slices.Contains(r["warehouse"].Permissions, p) {
-			t.Errorf("warehouse chưa sửa thiếu %s sau đồng bộ", p)
+	for _, p := range []identity.Permission{"fulfillment.print", "fulfillment.pack", "fulfillment.quote"} {
+		if !slices.Contains(r["cs"].Permissions, p) {
+			t.Errorf("cs chưa sửa thiếu %s sau đồng bộ", p)
 		}
 	}
 	u, err := identity.LoadUser(t.Context(), s.App, email)

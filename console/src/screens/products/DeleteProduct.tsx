@@ -107,7 +107,7 @@ export function DeleteProduct({
           <Thumb src={thumbSrc(row.cover)} className="size-14" />
           <div className="min-w-0">
             <p className="line-clamp-2 font-semibold">{product.data?.name ?? row.name}</p>
-            <p className="text-xs break-all text-foreground-mid tabular-nums">{row.code}</p>
+            <p className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{row.code}</p>
             {canStock &&
               (stock.isPending ? (
                 <Skeleton className="mt-1 h-4 w-28" />

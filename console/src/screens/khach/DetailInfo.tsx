@@ -3,6 +3,7 @@ import { MapPin } from "lucide-react";
 import type { Customer } from "../../api";
 import { CustomerBar } from "../../shared/CustomerBar";
 import { LockedItems, Money, Section, StatusBadge, displayPhone, formatCount, formatDate } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import { CustomerNotes } from "./CustomerNotes";
 
 export const phonesOf = (c: Customer) => c.identities.filter((i) => i.kind === "phone").map((i) => i.value);
@@ -43,11 +44,17 @@ export function DetailInfo({ c }: { c: Customer }) {
               <dt className="text-small font-semibold text-foreground-mid">Số điện thoại</dt>
               <dd className="flex flex-col items-start">
                 {phones.length === 0 && <span className="text-foreground-mid">Chưa có SĐT</span>}
-                {phones.map((p) => (
-                  <a key={p} href={`tel:${p}`} className="text-primary-strong tabular-nums hover:underline">
-                    {displayPhone(p)}
-                  </a>
-                ))}
+                {phones.map((p) =>
+                  isMasked(p) ? (
+                    <span key={p} className="tabular-nums">
+                      {displayPhone(p)}
+                    </span>
+                  ) : (
+                    <a key={p} href={`tel:${p}`} className="text-primary-strong tabular-nums hover:underline">
+                      {displayPhone(p)}
+                    </a>
+                  ),
+                )}
               </dd>
             </div>
             <div>

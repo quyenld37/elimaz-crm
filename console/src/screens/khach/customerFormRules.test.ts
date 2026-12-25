@@ -1,10 +1,12 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   EMPTY_DRAFT,
+  addressPatch,
   buildCreate,
   buildUpdate,
   mergeDraft,
   normalizePhone,
+  validateAddress,
   validateCustomer,
 } from "./customerFormRules";
 
@@ -64,4 +66,31 @@ it("người khác vừa sửa: ô họ đổi lấy bản mới, ô chỉ mình
     dropped: ["fullName"],
   });
   expect(mergeDraft(mine, old, old)).toEqual({ draft: mine, dropped: [] });
+});
+
+describe("SĐT bị che ở địa chỉ khách", () => {
+  const draft = {
+    name: "Lan",
+    phone: "",
+    line: "12 Lê Lợi",
+    provinceCode: "01",
+    wardCode: "001",
+    wardName: "Phường A",
+  };
+
+  it("để trống ô đang che thì hợp lệ và không gửi phone", () => {
+    expect(validateAddress(draft, "******6789")).toEqual({});
+    expect(addressPatch(draft, "******6789")).not.toHaveProperty("phone");
+  });
+
+  it("gõ số mới thì gửi; gõ còn dấu * thì báo sai và không gửi", () => {
+    expect(addressPatch({ ...draft, phone: "0912 345 678" }, "******6789").phone).toBe("0912345678");
+    expect(validateAddress({ ...draft, phone: "******6789" }, "******6789").phone).toBeDefined();
+    expect(addressPatch({ ...draft, phone: "******6789" }, "******6789")).not.toHaveProperty("phone");
+  });
+
+  it("địa chỉ không bị che thì ô trống vẫn phải nhập", () => {
+    expect(validateAddress(draft).phone).toBe("Nhập số điện thoại");
+    expect(validateAddress(draft, "0912345678").phone).toBe("Nhập số điện thoại");
+  });
 });

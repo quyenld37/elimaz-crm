@@ -11,7 +11,7 @@
 // - Bấm lại sau lỗi chưa rõ kết quả (mạng, bận, 5xx) với cùng nội dung → dùng lại khóa cũ (máy chủ trả kết quả đã
 //   lưu nếu lần trước đã xong); nội dung đã đổi, hoặc lần trước xong/lỗi dứt khoát → khóa mới.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { ApiError, NetworkError, errorMessage } from "./errors";
+import { ApiError, NetworkError, emitForbidden, errorMessage } from "./errors";
 
 export const TEXT_BUSY = "Hệ thống đang bận, thử lại sau ít giây";
 
@@ -39,7 +39,7 @@ export interface WriteAction<TReq, TRes> {
   /** Câu tiếng Việt cho lỗi của lần chạy cuối; null khi không có. */
   message: string | null;
   /** Xóa lỗi và câu báo (giữ khóa đang nhớ cho lần bấm lại). */
-  reset(): void;
+  reset: () => void;
 }
 
 /** Lý do hủy của signal (Error), hoặc AbortError khi lý do không phải Error. */
@@ -167,6 +167,7 @@ export function useWriteAction<TReq, TRes>(
           return { ok: true, data };
         } catch (error) {
           if (!outcomeUnknown(error)) remembered.current = null;
+          if (error instanceof ApiError && error.status === 403) emitForbidden();
           const message = isBusy(error) || isInProgress(error) ? TEXT_BUSY : errorMessage(error);
           setState({ pending: false, error, message });
           return { ok: false, error };

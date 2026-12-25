@@ -190,9 +190,22 @@ WHERE (sqlc.narg(status)::text IS NULL OR c.status = sqlc.narg(status)::text)
   AND (sqlc.narg(affiliate_id)::uuid IS NULL OR c.affiliate_id = sqlc.narg(affiliate_id)::uuid)
   AND (sqlc.narg(order_id)::uuid IS NULL OR c.order_id = sqlc.narg(order_id)::uuid)
   AND (sqlc.narg(id)::uuid IS NULL OR c.id = sqlc.narg(id)::uuid)
+  AND (@search::text = '' OR f.code ILIKE '%' || @search::text || '%' OR o.code ILIKE '%' || @search::text || '%')
   AND (sqlc.narg(before)::uuid IS NULL OR c.id < sqlc.narg(before)::uuid)
 ORDER BY c.id DESC
 LIMIT @lim::int;
+
+-- name: CountCommissions :one
+-- Tổng số dòng của ListCommissions với cùng bộ lọc, không kể con trỏ trang.
+SELECT count(*)::int
+FROM affiliate.commissions AS c
+JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
+WHERE (sqlc.narg(status)::text IS NULL OR c.status = sqlc.narg(status)::text)
+  AND (NOT @missing_rule::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
+  AND (sqlc.narg(affiliate_id)::uuid IS NULL OR c.affiliate_id = sqlc.narg(affiliate_id)::uuid)
+  AND (sqlc.narg(order_id)::uuid IS NULL OR c.order_id = sqlc.narg(order_id)::uuid)
+  AND (@search::text = '' OR f.code ILIKE '%' || @search::text || '%' OR o.code ILIKE '%' || @search::text || '%');
 
 -- name: CommissionSummary :one
 -- Ô số đầu màn Sổ hoa hồng: tiền và số món ở từng giai đoạn; đã trả tính theo ngày trả từ @month_start.

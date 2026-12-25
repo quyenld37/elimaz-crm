@@ -33,7 +33,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 import {
   ColumnMenu,
@@ -56,14 +55,17 @@ import {
   pageNav,
   rangeQuery,
   useColumns,
+  PERM,
   usePerms,
   vnMidnight,
   forgetLeave,
   patchParams,
+  AllSelect,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import {
   DATE_BASIS_TEXT,
+  NO_SOURCE,
   NO_STAFF,
   ORDER_CHANNEL_TEXT,
   ORDER_REPORT_KEYS,
@@ -79,7 +81,7 @@ import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
 import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
-import { fromNewOrderLink, fromOrderLink } from "../../shared/newOrder";
+import { fromNewOrderLink, fromOrderLink, rememberSeed, seedOfOrder } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import { reportListQuery, type OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
@@ -240,7 +242,7 @@ export function OrderList() {
   useLiveReload();
   const customer = useQuery({
     queryKey: queryKey("customer.changed", "detail", f.customer),
-    enabled: f.customer !== "",
+    enabled: f.customer !== "" && can(PERM.customerDetail),
     queryFn: () => unwrap(getCustomer({ path: { id: f.customer } })),
   });
   const staff = useStaff();
@@ -329,8 +331,9 @@ export function OrderList() {
     onlyCustomer: (id) => {
       f.set({ ...NO_FILTER, khach: id, ky: "all", nhom: "", con: "" });
     },
-    newFor: (id) => {
-      f.set({ moi: id });
+    newFor: (o) => {
+      rememberSeed(seedOfOrder(o));
+      f.set({ moi: o.customerId });
     },
   };
   const chosen = rows.filter((o) => picked.has(o.id));
@@ -340,12 +343,13 @@ export function OrderList() {
       <PageHeader
         title="Đơn hàng"
         actions={
-          <CreateButton
-            can={can("order.create")}
-            onNew={() => {
-              f.set({ moi: "1" });
-            }}
-          />
+          can(PERM.orderCreate) && (
+            <CreateButton
+              onNew={() => {
+                f.set({ moi: "1" });
+              }}
+            />
+          )
         }
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">
@@ -476,7 +480,7 @@ export function OrderList() {
           onPrint={setPrinting}
         />
       )}
-      {f.create !== null && (
+      {f.create !== null && can(PERM.orderCreate) && (
         <NewOrder
           key={copying?.fromCode ?? "moi"}
           customerId={f.create === "1" ? undefined : f.create}
@@ -540,7 +544,7 @@ function reportText(
     `Báo cáo: ${statusColsText(r.cols)}`,
     `${DATE_BASIS_TEXT[r.basis]} ${r.from === r.to ? day(r.from) : `${day(r.from)} – ${day(r.to)}`}`,
     r.channel === undefined ? "" : (ORDER_CHANNEL_TEXT[r.channel] ?? r.channel),
-    r.sourceId === undefined ? "" : sourceOf(r.sourceId),
+    r.sourceId === undefined ? "" : r.sourceId === NO_SOURCE ? "Không rõ nguồn" : sourceOf(r.sourceId),
     r.careBy === undefined
       ? ""
       : r.careBy === NO_STAFF
@@ -569,10 +573,10 @@ function filterChips(f: Filters, name: { report: string; source: string; care: s
   ].filter((x) => x !== false);
 }
 
-function CreateButton({ can, onNew }: { can: boolean; onNew: () => void }) {
-  const group = (
+function CreateButton({ onNew }: { onNew: () => void }) {
+  return (
     <ButtonGroup>
-      <Button size="lg" className="h-10" disabled={!can} onClick={onNew}>
+      <Button size="lg" className="h-10" onClick={onNew}>
         <Plus /> Thêm mới
       </Button>
       <DropdownMenu>
@@ -587,18 +591,6 @@ function CreateButton({ can, onNew }: { can: boolean; onNew: () => void }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>
-  );
-  if (can) return group;
-  // Nút khóa không nhận chuột, nên Tooltip bám vào khung bọc ngoài.
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0} className="inline-flex rounded-lg">
-          {group}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>Cần quyền tạo đơn</TooltipContent>
-    </Tooltip>
   );
 }
 
@@ -674,44 +666,6 @@ function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined })
   );
 }
 
-function FilterSelect({
-  label,
-  all,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  all: string;
-  value: string;
-  options: readonly { id: string; name: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Select
-      value={value === "" ? ALL : value}
-      onValueChange={(v) => {
-        onChange(v === ALL ? "" : v);
-      }}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className={cn("w-full data-[size=default]:h-9 md:w-auto md:max-w-44", value !== "" && "border-primary")}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{all}</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={o.id} value={o.id}>
-            {o.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 /** Bộ lọc của Nhanh mà CRM chưa làm: vẫn hiện, có khóa. */
 const LOCKED_GROUPS = [["Lọc theo cửa hàng"], ["Kênh sàn: Shopee, Tiktok, Lazada, Tiki", "Lưu bộ lọc"]];
 
@@ -749,38 +703,42 @@ function Toolbar({
   );
   const selects: ReactNode = (
     <>
-      <FilterSelect
+      <AllSelect
         label="Trạng thái"
         all="Trạng thái"
         value={f.status?.key ?? ""}
         options={STATUS_FILTERS.map((s) => ({ id: s.key, name: s.text }))}
+        className={cn("w-full md:w-auto md:max-w-44", f.status !== undefined && "border-primary")}
         onChange={(v) => {
           f.set(v === "" ? { tt: "" } : { tt: v, nhom: "", con: "" });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Hãng vận chuyển"
         all="Hãng vận chuyển"
         value={f.carrier}
         options={[{ id: "spx", name: "SPX" }]}
+        className={cn("w-full md:w-auto md:max-w-44", f.carrier !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ hang: v });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Nguồn đơn hàng"
         all="Nguồn đơn hàng"
         value={f.source}
         options={sources}
+        className={cn("w-full md:w-auto md:max-w-44", f.source !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ nguon: v });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Nhân viên bán hàng"
         all="Nhân viên"
         value={f.care}
         options={staff}
+        className={cn("w-full md:w-auto md:max-w-44", f.care !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ nv: v });
         }}

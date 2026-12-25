@@ -1,10 +1,10 @@
 // Tab Gửi vận chuyển của chi tiết đơn (plan việc 5), bày như Nhanh: trái là Đơn hàng (tiền, phí ship báo khách sửa được),
 // phải là Bảng giá vận chuyển (tùy chọn giao, khối lượng, chọn hãng) và nút gửi. Gửi hỏi lại đúng một lần. Không chắc hãng đã nhận thì dừng ở "chưa rõ", không cho gửi lần hai.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Printer, ShieldCheck, Truck, Weight, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
-import { createShipment, getCustomer, type CreateShipmentRequest, type Order } from "../../api";
+import { createShipment, type CreateShipmentRequest, type Order } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -14,6 +14,7 @@ import { cn } from "cn";
 import {
   LockedMenu,
   Money,
+  PERM,
   Popup,
   PopupBody,
   PopupFooter,
@@ -34,15 +35,18 @@ import { keepParcel, parcelForm, parcelOf, type ParcelDraft } from "./parcelDraf
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
 import { QuoteTable, useQuoteBoard } from "./QuoteList";
 import { sendOutcome, type SendResult } from "./useShipSend";
+import { useOrderCustomer } from "./useOrderCustomer";
 
 export function ShipPanel({ o, can, onPrint }: { o: Order; can: (p: string) => boolean; onPrint: () => void }) {
   if (o.currentShipmentId !== undefined) {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
         <OrderShipment o={o} can={can} />
-        <Button size="lg" className="h-10 self-end max-md:h-11 max-md:w-full" onClick={onPrint}>
-          <Printer /> In đơn
-        </Button>
+        {can(PERM.shipmentPrint) && (
+          <Button size="lg" className="h-10 self-end max-md:h-11 max-md:w-full" onClick={onPrint}>
+            <Printer /> In đơn
+          </Button>
+        )}
       </div>
     );
   }
@@ -58,13 +62,16 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
     setParcel(d);
     keepParcel(o.id, d);
   };
-  const board = useQuoteBoard(o, parcel, (pick) => {
-    change({ ...parcel, pick });
-  });
-  const customer = useQuery({
-    queryKey: queryKey("customer.changed", "detail", o.customerId),
-    queryFn: () => unwrap(getCustomer({ path: { id: o.customerId } })),
-  });
+  const canQuote = can(PERM.shipmentQuote);
+  const board = useQuoteBoard(
+    o,
+    parcel,
+    (pick) => {
+      change({ ...parcel, pick });
+    },
+    canQuote,
+  );
+  const customer = useOrderCustomer(o.customerId);
   const ship = useWriteAction((key, b: { id: string; body: CreateShipmentRequest }) =>
     unwrap(createShipment({ path: { id: b.id }, body: b.body, headers: { "Idempotency-Key": key } })),
   );
@@ -181,31 +188,36 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
                 row("Chiết khấu", <Money value={-discount} className="text-st-orange-fg [&>span]:text-st-orange-fg" />)}
               {prepaid > 0 && row("Đã trả trước", <Money value={-prepaid} />)}
             </dl>
-            <ShipFeeField
-              id="gui-phi-ship"
-              inline
-              value={typed ?? moneyInput(o.shippingFee)}
-              error={
-                typedFee === null
-                  ? "Phí ship phải là số tiền, ví dụ 30.000."
-                  : act.error !== null
-                    ? isConflict(act.error)
-                      ? TEXT_CONFLICT
-                      : errorMessage(act.error)
-                    : null
-              }
-              disabled={locked || act.pending || !can("order.update") || o.editScope?.shipping !== true}
-              follow={follow}
-              followHint={follow || fee !== undefined || board.loading ? null : "Tích được khi đã có phí SPX."}
-              onChange={setTyped}
-              onDone={() => {
-                if (typed !== null) void saveFee(typedFee);
-              }}
-              onFollow={(on) => {
-                setTyped(null);
-                setFollow(on);
-              }}
-            />
+            {!can(PERM.orderUpdate) ? (
+              <dl>{row("Phí ship báo khách", <Money value={o.shippingFee} />)}</dl>
+            ) : (
+              <ShipFeeField
+                id="gui-phi-ship"
+                inline
+                value={typed ?? moneyInput(o.shippingFee)}
+                error={
+                  typedFee === null
+                    ? "Phí ship phải là số tiền, ví dụ 30.000."
+                    : act.error !== null
+                      ? isConflict(act.error)
+                        ? TEXT_CONFLICT
+                        : errorMessage(act.error)
+                      : null
+                }
+                disabled={locked || act.pending || o.editScope?.shipping !== true}
+                follow={follow}
+                followHint={follow || fee !== undefined || board.loading ? null : "Tích được khi đã có phí SPX."}
+                onChange={setTyped}
+                onDone={() => {
+                  if (typed !== null) void saveFee(typedFee);
+                }}
+                onFollow={(on) => {
+                  setTyped(null);
+                  setFollow(on);
+                }}
+                noFollow={!canQuote}
+              />
+            )}
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-st-green-line bg-st-green-bg px-3 py-2.5 text-st-green-fg">
             <span className="font-semibold">Thu người nhận</span>
@@ -234,47 +246,44 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
           {tile(ShieldCheck, "Giá trị khai giá", <Money value={parseMoney(parcelForm(o, parcel).declared) ?? 0} />)}
         </dl>
       </Section>
-      <Section
-        title="Bảng giá vận chuyển"
-        className="flex flex-col gap-4"
-        aside={<LockedMenu items={["Hãng khác", "Mã khuyến mại của hãng"]} />}
-      >
-        <ParcelFields value={parcel} disabled={locked} onChange={change} />
-        {board.invalid && (
-          <p className="text-destructive">
-            Khối lượng và phí phải là số. Kích thước điền đủ dài, rộng, cao hoặc bỏ trống cả ba.
-          </p>
-        )}
-        <QuoteTable b={board} disabled={locked} />
-        {problem !== null && (
-          <p
-            role="alert"
-            className={cn(
-              "rounded-lg px-3 py-2",
-              unsure ? "bg-st-amber-bg text-st-amber-fg" : "bg-st-red-bg text-st-red-fg",
-            )}
-          >
-            {problem}
-          </p>
-        )}
-        <Button
-          size="lg"
-          className="h-11 self-end max-md:w-full md:min-w-56"
-          disabled={
-            ready === null ||
-            feePending ||
-            board.problem !== null ||
-            locked ||
-            !can("fulfillment.ship") ||
-            (waiting && !can("order.confirm"))
-          }
-          onClick={() => {
-            setAsking(true);
-          }}
+      {canQuote && (
+        <Section
+          title="Bảng giá vận chuyển"
+          className="flex flex-col gap-4"
+          aside={<LockedMenu items={["Hãng khác", "Mã khuyến mại của hãng"]} />}
         >
-          {ship.pending ? <Spinner /> : <Truck />} Gửi hãng vận chuyển
-        </Button>
-      </Section>
+          <ParcelFields value={parcel} disabled={locked} onChange={change} />
+          {board.invalid && (
+            <p className="text-destructive">
+              Khối lượng và phí phải là số. Kích thước điền đủ dài, rộng, cao hoặc bỏ trống cả ba.
+            </p>
+          )}
+          <QuoteTable b={board} disabled={locked} />
+          {problem !== null && (
+            <p
+              role="alert"
+              className={cn(
+                "rounded-lg px-3 py-2",
+                unsure ? "bg-st-amber-bg text-st-amber-fg" : "bg-st-red-bg text-st-red-fg",
+              )}
+            >
+              {problem}
+            </p>
+          )}
+          {can(PERM.shipmentShip) && (!waiting || can(PERM.orderConfirm)) && (
+            <Button
+              size="lg"
+              className="h-11 self-end max-md:w-full md:min-w-56"
+              disabled={ready === null || feePending || board.problem !== null || locked}
+              onClick={() => {
+                setAsking(true);
+              }}
+            >
+              {ship.pending ? <Spinner /> : <Truck />} Gửi hãng vận chuyển
+            </Button>
+          )}
+        </Section>
+      )}
       {asking && (
         <Popup
           icon={Truck}

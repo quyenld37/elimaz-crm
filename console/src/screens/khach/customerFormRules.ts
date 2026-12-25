@@ -2,6 +2,8 @@
 import type { AddressInput, CreateCustomerRequest, UpdateCustomerRequest } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
 import { cleanPhone } from "../../shared/khung";
+import { isMasked, phonePatch } from "../../shared/phone";
+import type { AddressPatch } from "./pendingApi";
 
 export interface ProfileDraft {
   fullName: string;
@@ -94,10 +96,11 @@ export function validateCustomer(d: CustomerDraft, today: Date) {
   });
 }
 
-export function validateAddress(a: AddressDraft) {
+/** `old`: SĐT đang lưu của địa chỉ; đang bị che thì để trống ô là giữ số cũ. */
+export function validateAddress(a: AddressDraft, old = "") {
   return only({
     name: a.name.trim() === "" ? "Nhập tên người nhận" : undefined,
-    phone: validatePhone(a.phone),
+    phone: isMasked(old) && a.phone.trim() === "" ? undefined : validatePhone(a.phone),
     address: areaError(missingArea(a)),
   });
 }
@@ -109,6 +112,12 @@ export const addressInput = (a: AddressDraft): AddressInput => ({
   provinceCode: a.provinceCode,
   wardCode: a.wardCode,
 });
+
+/** Thân sửa địa chỉ: SĐT đang che mà chưa gõ lại thì không gửi. */
+export function addressPatch(a: AddressDraft, old: string): AddressPatch {
+  const { phone, ...rest } = addressInput(a);
+  return { ...rest, ...phonePatch(old, phone) };
+}
 
 /** Gọi sau khi validateCustomer không còn lỗi. */
 export function buildCreate(d: CustomerDraft): CreateCustomerRequest {

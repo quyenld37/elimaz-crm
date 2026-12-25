@@ -38,8 +38,11 @@ describe("trang Cài đặt", () => {
   it("người đổi cài đặt đơn thấy thêm nhóm Kết nối (toàn mục khóa)", () => {
     expect(open(perms("order.read", "order.settings.manage"))).toEqual([
       ["Bán hàng", ["Đơn hàng và vận chuyển", "Nguồn đơn hàng"]],
-      ["Mẫu in", ["Mẫu in"]],
       ["Kết nối", []],
     ]);
+  });
+
+  it("mục Mẫu in theo quyền xem mẫu in, không theo quyền cài đặt đơn", () => {
+    expect(open(perms("print.templates.read"))).toEqual([["Mẫu in", ["Mẫu in"]]]);
   });
 });
