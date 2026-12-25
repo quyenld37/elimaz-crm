@@ -4,13 +4,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CircleX, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import type { Order } from "../../api";
+import { cancelOrder, type CancelOrderRequest, type Order } from "../../api";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { KIND_TEXT, REASON_TEXT, STAFF_REASONS, type CancelKind } from "./cancelReasons";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
-import { cancelOrderV2 } from "./pendingApi";
 import { ReasonDialog } from "./ReasonDialog";
 import { isConflict } from "../../shared/khung";
 
@@ -20,7 +20,9 @@ export function CancelOrder({ o, onClose }: { o: Order; onClose: () => void }) {
   const qc = useQueryClient();
   const shipped = o.currentShipmentId !== undefined;
   const [kind, setKind] = useState<CancelKind>("customer");
-  const write = useWriteAction(cancelOrderV2);
+  const write = useWriteAction((key, { id, ...body }: CancelOrderRequest & { id: string }) =>
+    unwrap(cancelOrder({ path: { id }, body, headers: { "Idempotency-Key": key } })),
+  );
   return (
     <ReasonDialog
       o={o}

@@ -137,9 +137,12 @@ export type Me = {
     userId: string;
     email: string;
     /**
-     * Chỉ grant có hiệu lực; quyền quản trị gán theo kho, theo Page nằm ở warnings (Task 315)
+     * Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
      */
     grants: Array<Grant>;
+    /**
+     * Không còn cảnh báo nào (ADR-50); luôn rỗng
+     */
     warnings?: Array<ScopeWarning>;
 };
 
@@ -174,13 +177,41 @@ export type StaffMember = {
     status: 'active' | 'locked';
     version: number;
     createdAt: string;
+    /**
+     * Nhóm quyền; null là chưa xếp nhóm
+     */
+    roleKey: string | null;
+    /**
+     * Các kho được giao; null là toàn shop
+     */
+    warehouseIds: Array<string> | null;
+    /**
+     * Có quyền riêng, không theo nhóm
+     */
+    hasOwnPermissions: boolean;
+    isOwner: boolean;
+    /**
+     * Dạng cũ của roleKey và warehouseIds; rỗng khi chưa xếp nhóm
+     */
     grants: Array<StaffGrant>;
+    /**
+     * Không còn cảnh báo nào (ADR-50); luôn rỗng
+     */
     warnings?: Array<ScopeWarning>;
 };
 
 export type CreateStaffRequest = {
     email: string;
     displayName: string;
+};
+
+export type SetStaffAccessRequest = {
+    roleKey: string;
+    /**
+     * Các kho được giao; null là toàn shop
+     */
+    warehouseIds: Array<string> | null;
+    version: number;
 };
 
 export type ReplaceGrantsRequest = {
@@ -232,15 +263,19 @@ export type Role = {
     name: string;
     status: 'active' | 'archived';
     /**
-     * Vai trò mẫu đã bị sửa hoặc vai trò tự tạo; bản cập nhật sau không tự thêm quyền vào
+     * Nhóm đã bị shop sửa; bản cập nhật sau không tự thêm quyền vào
      */
     customized: boolean;
     version: number;
     /**
-     * Số nhân viên đang hoạt động có ít nhất một gán của vai trò này
+     * Số nhân viên đang hoạt động ở nhóm này
      */
     holderCount: number;
     permissions: Array<string>;
+    /**
+     * Nhóm có cột trên bảng Phân quyền nhóm
+     */
+    hasColumn: boolean;
 };
 
 export type CreateRoleRequest = {
@@ -10525,6 +10560,39 @@ export type ReplaceStaffGrantsResponses = {
 };
 
 export type ReplaceStaffGrantsResponse = ReplaceStaffGrantsResponses[keyof ReplaceStaffGrantsResponses];
+
+export type SetStaffAccessData = {
+    body: SetStaffAccessRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/access';
+};
+
+export type SetStaffAccessErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetStaffAccessError = SetStaffAccessErrors[keyof SetStaffAccessErrors];
+
+export type SetStaffAccessResponses = {
+    /**
+     * Nhân viên sau khi đổi
+     */
+    200: StaffMember;
+};
+
+export type SetStaffAccessResponse = SetStaffAccessResponses[keyof SetStaffAccessResponses];
 
 export type LockStaffData = {
     body?: never;

@@ -129,7 +129,7 @@ func TestSplitKeys_StockMigrationKeepsAccess(t *testing.T) {
 	other := e.staff.Tenant(t, "C")
 	users, otherUsers := oldRoleUsers(t, e.staff, e.tenant, pairs), map[string]uuid.UUID{}
 	otherUsers["catalog.read"] = e.staff.User(t, other, "cu-shop-c@elimaz.test", "active")
-	e.staff.Grant(t, other, otherUsers["catalog.read"], []string{"catalog.read"}, "all", "")
+	e.staff.GrantOld(t, other, otherUsers["catalog.read"], []string{"catalog.read"}, "all", "")
 	id, ver := e.supplierDraft("import", e.w1, e.variant(e.w1, 0))
 	const oldPoster = "cu-inventory.documents.post@elimaz.test"
 	expect(t, "trước migration", e.post(id, ver, oldPoster, "m1"), http.StatusForbidden, "forbidden")
@@ -302,14 +302,13 @@ func TestStockDocument_KeyByKind(t *testing.T) {
 	}
 }
 
-// Khóa tách có ở kho w1, khóa kèm có ở mọi kho: phiếu nhà cung cấp ở kho w2 → 403 ở mọi đường ghi, kể cả sửa, xóa phiếu đã
+// Mọi khóa chỉ có hiệu lực ở kho w1 (kho của người này, ADR-50): phiếu nhà cung cấp ở kho w2 → 403 ở mọi đường ghi, kể cả sửa, xóa phiếu đã
 // ghi sổ; kho lấy từ phiếu đang lưu.
 func TestStockDocument_KeyAtOtherWarehouse(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
 	const keeper = "kho-1@elimaz.test"
 	user := e.staff.User(t, e.tenant, keeper, "active")
-	e.staff.Grant(t, e.tenant, user, []string{"inventory.documents.create", "inventory.documents.post"}, "all", "")
 	e.staff.Grant(t, e.tenant, user, withSplit("inventory.documents.create", "inventory.documents.post"), "warehouse", e.w1.String())
 	v := e.variant(e.w1, 0)
 	expect(t, "lập ở w2", e.createDoc(keeper, supplierDocBody("import", e.w2)), http.StatusForbidden, "forbidden")
@@ -381,7 +380,7 @@ func TestEditPosted_ToSupplierNeedsCreateKey(t *testing.T) {
 	}
 }
 
-// Khóa xem kho tách theo dòng kiểm đúng kho: có ở w1 thì w2 → 403 dù inventory.read có ở mọi kho; danh sách không lọc kho
+// Khóa xem kho tách theo dòng kiểm đúng kho: có ở w1 thì w2 → 403; danh sách không lọc kho
 // chỉ có phiếu ở w1; mở phiếu của danh sách gộp ở w2 → 404 như không có.
 func TestStockReads_KeyAtOtherWarehouse(t *testing.T) {
 	t.Parallel()
@@ -389,8 +388,7 @@ func TestStockReads_KeyAtOtherWarehouse(t *testing.T) {
 	e.grantStocktake()
 	const reader = "xem-kho-1@elimaz.test"
 	user := e.staff.User(t, e.tenant, reader, "active")
-	e.staff.Grant(t, e.tenant, user, []string{"inventory.read"}, "all", "")
-	e.staff.Grant(t, e.tenant, user, splitStockPairs()["inventory.read"], "warehouse", e.w1.String())
+	e.staff.Grant(t, e.tenant, user, withSplit("inventory.read"), "warehouse", e.w1.String())
 	v := e.variant(e.w1, 0)
 	docs, takes := map[uuid.UUID]string{}, map[uuid.UUID]string{}
 	for _, wh := range []uuid.UUID{e.w1, e.w2} {

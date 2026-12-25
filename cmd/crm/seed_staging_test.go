@@ -261,9 +261,9 @@ func (e *stagingEnv) checkOrderGroups(tenant uuid.UUID) {
 func (e *stagingEnv) checkStaffAndWarehouse(tenant uuid.UUID) {
 	t := e.t
 	t.Helper()
-	got := e.strs(tenant, `SELECT r.key FROM identity.user_role_grants g JOIN identity.roles r ON r.id = g.role_id
-		JOIN identity.users u ON u.id = g.user_id WHERE u.email LIKE '%@thu.elimaz.invalid' GROUP BY r.key ORDER BY r.key`)
-	if !slices.Equal(got, []string{"accountant", "manager", "owner", "sale", "warehouse"}) {
+	got := e.strs(tenant, `SELECT r.key FROM identity.staff_access a JOIN identity.roles r ON r.id = a.role_id
+		JOIN identity.users u ON u.id = a.user_id WHERE u.email LIKE '%@thu.elimaz.invalid' GROUP BY r.key ORDER BY r.key`)
+	if !slices.Equal(got, []string{"accounting", "director", "owner", "sales", "stock_keeper"}) {
 		t.Errorf("vai trò của nhân viên thử: %v", got)
 	}
 	if n := e.count(tenant, `SELECT count(*) FROM inventory.warehouses WHERE code = 'KHO2'`); n != 1 {

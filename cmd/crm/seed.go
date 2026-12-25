@@ -55,7 +55,7 @@ func seedDevAdminUnits(ctx context.Context, owner *db.DB) error {
 }
 
 // seedDev (`crm seed-dev <email>`) dựng dữ liệu dev trên database đã migrate, bằng chuỗi chủ bảng: tenant "ELIMAZ",
-// năm vai trò mẫu (identity.EnsureDefaultRoles; owner có mọi quyền), user theo email được gán owner phạm vi all,
+// các nhóm quyền (identity.EnsureDefaultRoles; owner có mọi quyền), user theo email thuộc nhóm owner toàn shop,
 // dòng tenant_routes('staff_email', email), người bán ELIMAZ (catalog), kho MAIN "Kho chính" do ELIMAZ vận hành
 // (inventory), tài khoản hãng giả fake-1 ở kho MAIN và tuyến webhook carrier_account:<route_key> của nó (fulfillment,
 // put_tenant_route; Task M3-10). Chạy lại được.

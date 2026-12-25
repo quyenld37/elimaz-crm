@@ -12,13 +12,15 @@ Tệp này lớn dần theo từng task; Task 23 soát lại toàn bộ.
 - Header đề xuất cho mọi câu trả lời của `crm-console`:
 
   ```
-  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data: https://<tên miền ảnh>; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   ```
 
-  `connect-src 'self'` đủ cho client sinh và luồng `/api/v1/stream` vì cùng nguồn gốc. Thêm nguồn ảnh (kho tệp, M1)
-  thì thêm đúng tên miền đó vào `img-src`, không dùng `*`.
+  `connect-src 'self'` đủ cho client sinh và luồng `/api/v1/stream` vì cùng nguồn gốc. `<tên miền ảnh>` là
+  gốc của `FILES_PUBLIC_BASE_URL` (không kèm đường dẫn), không dùng `*`. `style-src 'unsafe-inline'` (chủ shop duyệt
+  26/12/2026): khung mẫu in, phiếu in viết kiểu ngay trong trang; thiếu thì phiếu in mất kiểu. Không thêm
+  `'unsafe-inline'` vào `script-src` hay `default-src`: mã nội tuyến vẫn phải bị chặn.
 - `index.html` gửi kèm `Cache-Control: no-cache`; tệp trong `assets/` có mã băm trong tên, gửi
   `Cache-Control: public, max-age=31536000, immutable`.
 - Luồng `/api/v1/stream` phải đi qua HTTP/2 suốt đường và không bị cổng vào giữ lại (buffering) (spec 04 mục 6).
@@ -430,9 +432,15 @@ Lệnh duyệt mọi mã đã có trong phiếu nhập ghi sổ, ở mọi tenan
 theo thứ tự đã xảy ra rồi ghi lại Giá vốn (phiếu đã sửa tính theo số hiện tại, phiếu đã xóa bỏ qua; KHO-5).
 Trong lúc một lô chạy, bán và ghi sổ các mã của lô đó phải chờ; các mã khác không chờ. Chạy lại bao nhiêu lần cũng cho cùng số, kể cả khi đã có phiếu mới. Nên chạy trước phiếu nhập kế tiếp: chưa
 chạy thì lần nhập đó lấy giá phiếu làm Giá vốn (chạy lệnh sau vẫn ra số đúng). Mã chưa lần nào nhập có giá vẫn trống Giá
-vốn; Lợi nhuận ở Tổng quan đếm chúng là dòng thiếu giá vốn. Lệnh này chưa chạy tay (máy dev không chạy database); bằng
-chứng là `TestRecomputeVariantCosts` trên CI. Mã thoát 0 xong; 1 khi database lỗi: lô đã xong giữ nguyên, chạy lại cả
-lệnh. Đường lui: lệnh chỉ ghi số suy ra từ sổ, không đổi tồn, phiếu hay Giá nhập, nên không có gì phải hoàn. Lùi bản ứng
+vốn; Lợi nhuận ở Tổng quan đếm chúng là dòng thiếu giá vốn. Mã thoát 0 xong; 1 khi database lỗi: lô đã xong giữ
+nguyên, chạy lại cả lệnh.
+
+Đã chạy thử 26/12/2026 trên GitHub (run 51827428476), image thật, dữ liệu giả, đúng câu `exec` ở trên: `đã tính lại giá vốn
+của 125 mã`, mã thoát 0, 226 ms, trùng số máy chủ tự tính lúc nhập (có phiếu đã sửa, đã xóa, không giá). Chạy lần hai không
+ghi lại dòng nào; tồn, sổ, phiếu, Giá nhập không đổi; database ngừng thì mã thoát 1, bật lại chạy được. Chưa đo trên số mã
+như dữ liệu thật.
+
+Đường lui: lệnh chỉ ghi số suy ra từ sổ, không đổi tồn, phiếu hay Giá nhập, nên không có gì phải hoàn. Lùi bản ứng
 dụng được mà không cần lùi migration (KHO-2 không có migration); bản cũ không tính Giá vốn, nên khi lên lại bản mới thì
 chạy lệnh này lần nữa.
 

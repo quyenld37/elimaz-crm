@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,7 +159,7 @@ func TestAuthUsersAndGrants(t *testing.T) {
 	e.staff.Grant(t, a, khoa, []string{"audit.read"}, "all", "")
 	page := e.staff.User(t, a, "page@elimaz.test", "active")
 	e.staff.Grant(t, a, page, []string{"audit.read", "conversation.read"}, "page", "p1")
-	e.staff.User(t, a, "moi@elimaz.test", "active") // nhân viên mới, chưa có dòng user_role_grants
+	e.staff.User(t, a, "moi@elimaz.test", "active") // nhân viên mới, chưa xếp nhóm
 
 	expect(t, "email không có định tuyến", e.get("/api/v1/_probe", e.token("la@elimaz.test")), 403, "forbidden")
 	expect(t, "user locked", e.get("/api/v1/_probe", e.token("khoa@elimaz.test")), 403, "forbidden")
@@ -242,7 +241,7 @@ func TestGetMe(t *testing.T) {
 	expect(t, "email không có định tuyến", get("la@elimaz.test"), 403, "forbidden")
 }
 
-// newAuthEnvDefaultRoles như newAuthEnv (không giới hạn tần suất), thêm tenant A có đủ vai trò mẫu; trả env và tenant.
+// newAuthEnvDefaultRoles như newAuthEnv (không giới hạn tần suất), thêm tenant A có đủ nhóm mẫu; trả env và tenant.
 func newAuthEnvDefaultRoles(t *testing.T) (*authEnv, uuid.UUID) {
 	t.Helper()
 	e := newAuthEnv(t, RateLimit{})
@@ -251,107 +250,59 @@ func newAuthEnvDefaultRoles(t *testing.T) (*authEnv, uuid.UUID) {
 	return e, a
 }
 
-// Task 315: nhân viên chỉ có vai trò mẫu Kho gán theo kho A dùng được quyền không theo đích của vai trò (đọc sản phẩm,
-// /me) và quyền theo kho ở đúng kho A; kho B 403. Người không có gán nào: mọi route có quyền 403.
+// assignRole xếp nhân viên vào nhóm key ở các kho warehouses (không kho nào: toàn shop) bằng chủ bảng.
+func assignRole(t *testing.T, s *testkit.Staff, tenant, user uuid.UUID, key string, warehouses ...uuid.UUID) {
+	t.Helper()
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO identity.staff_access (tenant_id, user_id, role_id, warehouse_ids)
+			SELECT $1, $2, id, $4 FROM identity.roles WHERE key = $3`, tenant, user, key, warehouses)
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// Người ở nhóm Kiểm soát viên giao kho A (ADR-50): quyền theo kho chỉ ở kho A; quyền không theo kho, kể cả quyền toàn shop
+// (cài đặt đơn), vẫn đủ trong /me. Người chưa xếp nhóm: mọi route có quyền 403.
 func TestWarehouseScopedRole(t *testing.T) {
 	t.Parallel()
 	e, a := newAuthEnvDefaultRoles(t)
-	k := e.staff.User(t, a, "kho@elimaz.test", "active")
-	e.staff.Exec(t, a, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `INSERT INTO identity.user_role_grants (tenant_id, user_id, role_id, scope_type, scope_id)
-			SELECT $1, $2, id, 'warehouse', 'kho-a' FROM identity.roles WHERE key = 'warehouse'`, a, k)
-		return err //nolint:wrapcheck // test
-	})
+	khoA, khoB := uuid.New(), uuid.New()
+	assignRole(t, e.staff, a, e.staff.User(t, a, "kho@elimaz.test", "active"), "controller", khoA)
 	e.staff.User(t, a, "moi@elimaz.test", "active")
 	srv := NewServer(Deps{Config: config.Config{}, DB: e.staff.App, Logger: slog.New(slog.NewJSONHandler(e.logs, nil)), Access: e.verifier()})
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/me", nil)
-	req.Header.Set("Cf-Access-Jwt-Assertion", e.token("kho@elimaz.test"))
-	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, req)
-	expect(t, "Kho theo kho A → /me", rec, 200, "")
-	kho := e.token("kho@elimaz.test")
-	expect(t, "Kho theo kho A → đọc sản phẩm", e.get("/api/v1/_probe/catalog", kho), 200, "")
-	expect(t, "Kho theo kho A → phiếu kho A", e.get("/api/v1/_probe/warehouse/kho-a", kho), 200, "")
-	expect(t, "Kho theo kho A → phiếu kho B", e.get("/api/v1/_probe/warehouse/kho-b", kho), 403, "forbidden")
-	expect(t, "Kho không có audit.read", e.get("/api/v1/_probe", kho), 403, "forbidden")
-	moi := e.token("moi@elimaz.test")
-	for _, p := range []string{"/api/v1/_probe", "/api/v1/_probe/catalog", "/api/v1/_probe/warehouse/kho-a"} {
-		expect(t, "không gán "+p, e.get(p, moi), 403, "forbidden")
-	}
-}
-
-// Task 315 lượt 2: quyền quản trị chỉ hiệu lực từ gán toàn shop. Chủ gán theo kho A: không quản lý được nhân viên
-// (403), không xem nhật ký (403), vẫn đọc sản phẩm và ghi phiếu kho A (200); /me không liệt kê quyền quản trị không
-// hiệu lực mà trả kèm cảnh báo. Chủ gán toàn shop quản lý được (200), /me không cảnh báo.
-func TestOwnerScopedToWarehouse(t *testing.T) {
-	t.Parallel()
-	e, a := newAuthEnvDefaultRoles(t)
-	for email, scope := range map[string][2]string{"chukho@elimaz.test": {"warehouse", "kho-a"}, "chu@elimaz.test": {"all", ""}} {
-		uid := e.staff.User(t, a, email, "active")
-		e.staff.Exec(t, a, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), `INSERT INTO identity.user_role_grants (tenant_id, user_id, role_id, scope_type, scope_id)
-				SELECT $1, $2, id, $3, $4 FROM identity.roles WHERE key = 'owner'`, a, uid, scope[0], scope[1])
-			return err //nolint:wrapcheck // test
-		})
-	}
-	srv := NewServer(Deps{Config: config.Config{}, DB: e.staff.App, Logger: slog.New(slog.NewJSONHandler(e.logs, nil)), Access: e.verifier()})
-	serve := func(path, email string) *httptest.ResponseRecorder {
+	serve := func(path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
-		req.Header.Set("Cf-Access-Jwt-Assertion", e.token(email))
+		req.Header.Set("Cf-Access-Jwt-Assertion", e.token("kho@elimaz.test"))
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
 		return rec
 	}
-	chuKho, chu := e.token("chukho@elimaz.test"), e.token("chu@elimaz.test")
-	expect(t, "Chủ theo kho A → quản lý nhân viên", serve("/api/v1/identity/users", "chukho@elimaz.test"), 403, "forbidden")
-	expect(t, "Chủ theo kho A → việc nền", serve("/api/v1/platform/jobs", "chukho@elimaz.test"), 403, "forbidden")
-	expect(t, "Chủ theo kho A → nhật ký", e.get("/api/v1/_probe", chuKho), 403, "forbidden")
-	expect(t, "Chủ theo kho A → đọc sản phẩm", e.get("/api/v1/_probe/catalog", chuKho), 200, "")
-	expect(t, "Chủ theo kho A → phiếu kho A", e.get("/api/v1/_probe/warehouse/kho-a", chuKho), 200, "")
-	expect(t, "Chủ theo kho A → phiếu kho B", e.get("/api/v1/_probe/warehouse/kho-b", chuKho), 403, "forbidden")
-	expect(t, "Chủ toàn shop → quản lý nhân viên", serve("/api/v1/identity/users", "chu@elimaz.test"), 200, "")
-	expect(t, "Chủ toàn shop → nhật ký", e.get("/api/v1/_probe", chu), 200, "")
-
-	type grantJSON struct {
-		Permission string `json:"permission"`
+	me := serve("/api/v1/me")
+	expect(t, "theo kho A → /me", me, 200, "")
+	var body struct {
+		Grants []struct {
+			Permission string `json:"permission"`
+			Scope      struct{ Type, ID string }
+		} `json:"grants"`
+		Warnings []any `json:"warnings"`
 	}
-	type meBody struct {
-		Grants   []grantJSON `json:"grants"`
-		Warnings []struct {
-			Code        string   `json:"code"`
-			Message     string   `json:"message"`
-			ScopeType   string   `json:"scopeType"`
-			ScopeID     string   `json:"scopeId"`
-			Permissions []string `json:"permissions"`
-		} `json:"warnings"`
+	if err := json.Unmarshal(me.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
 	}
-	me := func(email string) meBody {
-		rec := serve("/api/v1/me", email)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("/me của %s: %d %s", email, rec.Code, rec.Body.String())
-		}
-		var b meBody
-		if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
-			t.Fatal(err)
-		}
-		return b
+	scopes := map[string]string{}
+	for _, g := range body.Grants {
+		scopes[g.Permission] = g.Scope.Type + ":" + g.Scope.ID
 	}
-	mk := me("chukho@elimaz.test")
-	for _, g := range mk.Grants {
-		if k := identity.KindOf(identity.Permission(g.Permission)); k == identity.ScopeShop {
-			t.Errorf("/me của Chủ theo kho liệt kê quyền quản trị không hiệu lực %s", g.Permission)
-		}
+	if scopes["order.settings.manage"] != "all:" || scopes["inventory.read"] != "warehouse:"+khoA.String() || len(body.Warnings) != 0 {
+		t.Errorf("/me theo kho A: %v, cảnh báo %v", scopes, body.Warnings)
 	}
-	if len(mk.Grants) == 0 || len(mk.Warnings) != 1 {
-		t.Fatalf("/me của Chủ theo kho: mong grant thường và đúng 1 cảnh báo, có %+v", mk)
-	}
-	w := mk.Warnings[0]
-	if w.Code != "admin_needs_shop_scope" || w.Message != "Quyền quản trị chỉ hiệu lực khi gán toàn shop" ||
-		w.ScopeType != "warehouse" || w.ScopeID != "kho-a" || !slices.Contains(w.Permissions, "identity.users.manage") ||
-		slices.Contains(w.Permissions, "catalog.read") {
-		t.Fatalf("cảnh báo sai: %+v", w)
-	}
-	if mc := me("chu@elimaz.test"); len(mc.Warnings) != 0 || !slices.Contains(mc.Grants, grantJSON{"identity.users.manage"}) {
-		t.Fatalf("/me của Chủ toàn shop: mong có identity.users.manage, không cảnh báo, có %+v", mc)
+	expect(t, "theo kho A → quản lý nhân viên", serve("/api/v1/identity/users"), 403, "forbidden")
+	kho := e.token("kho@elimaz.test")
+	expect(t, "theo kho A → đọc sản phẩm", e.get("/api/v1/_probe/catalog", kho), 200, "")
+	expect(t, "theo kho A → phiếu kho A", e.get("/api/v1/_probe/warehouse/"+khoA.String(), kho), 200, "")
+	expect(t, "theo kho A → phiếu kho B", e.get("/api/v1/_probe/warehouse/"+khoB.String(), kho), 403, "forbidden")
+	expect(t, "không có audit.read", e.get("/api/v1/_probe", kho), 403, "forbidden")
+	moi := e.token("moi@elimaz.test")
+	for _, p := range []string{"/api/v1/_probe", "/api/v1/_probe/catalog", "/api/v1/_probe/warehouse/" + khoA.String()} {
+		expect(t, "chưa xếp nhóm "+p, e.get(p, moi), 403, "forbidden")
 	}
 }
