@@ -3,6 +3,7 @@
 // của Task 174 (kenh/route.test.tsx). API đọc của các màn cần conversation.read (alsoRequires).
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { InboxSettings } from "./InboxSettings";
 
 const SETTINGS_TABS = ["/settings/pages/:pageId", "/settings/tags", "/settings/templates"];
 
@@ -25,7 +26,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     also: SETTINGS_TABS,
     order: 50,
-    element: <DangLamLai />,
+    element: <InboxSettings />,
   },
   {
     path: "/settings/channels/facebook/callback",
@@ -55,7 +56,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     hidden: true,
     order: 950,
-    element: <DangLamLai />,
+    element: <InboxSettings />,
   },
   {
     path: "/settings/templates",
@@ -65,6 +66,6 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     hidden: true,
     order: 960,
-    element: <DangLamLai />,
+    element: <InboxSettings />,
   },
 ];

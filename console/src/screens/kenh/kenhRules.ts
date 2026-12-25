@@ -2,7 +2,14 @@
 // ket-noi-page.html). Giới hạn chép từ openapi.yaml (AutoReplyCommentConfig, GreetingConfig, QuickReply, LiveSlot,
 // UpdatePageSettingsRequest, CreateReplyTemplateRequest, CreateConversationTagRequest): màn báo tại ô trước khi gửi,
 // máy chủ vẫn kiểm lại. Danh sách biến của mẫu chép từ máy chủ (conversation/internal/templates/render.go).
-import type { ChannelAccount, ChannelFeatures, Grant } from "../../api";
+import type {
+  ChannelAccount,
+  ChannelFeatures,
+  Grant,
+  UpdateConversationTagRequest,
+  UpdateReplyTemplateRequest,
+} from "../../api";
+import type { Hue } from "../../shared/khung";
 
 export const REPLIES_MAX = 5;
 export const REPLY_MAX_CHARS = 500;
@@ -66,21 +73,95 @@ export function unknownVariables(body: string): string[] {
 
 export const SHORTCUT_RE = /^[a-z0-9_-]{1,32}$/;
 
-// --- Nhãn: màu là tên token của hệ thiết kế (Quyết định 3) ---
+// --- Nhãn: máy chủ giữ tên màu, màn vẽ bằng sắc của StatusBadge ("edge" là nhãn chỉ có viền) ---
 
-export const TAG_COLORS: readonly { value: string; label: string; cls: string }[] = [
-  { value: "soft", label: "Hồng", cls: "lb-1" },
-  { value: "surface", label: "Xám", cls: "lb-2" },
-  { value: "success", label: "Xanh", cls: "lb-3" },
-  { value: "edge", label: "Viền", cls: "lb-4" },
+export const TAG_COLORS: readonly { value: string; label: string; hue: Hue | undefined }[] = [
+  { value: "soft", label: "Hồng", hue: "fuchsia" },
+  { value: "surface", label: "Xám", hue: "gray" },
+  { value: "success", label: "Xanh lá", hue: "green" },
+  { value: "edge", label: "Viền", hue: undefined },
 ];
-
-/** Lớp CSS của màu nhãn; màu lạ vẽ như Xám. */
-export const tagClass = (color: string): string => TAG_COLORS.find((c) => c.value === color)?.cls ?? "lb-2";
 
 /** So tên nhãn không phân biệt hoa thường, khoảng trắng hai đầu (báo trùng tại ô trước khi gửi). */
 export const sameName = (a: string, b: string): boolean =>
   a.trim().toLocaleLowerCase("vi") === b.trim().toLocaleLowerCase("vi");
+
+// --- Mẫu trả lời, nhãn: lỗi tại ô, chỉ gửi trường đã đổi ---
+
+/** Tên gọi tắt gửi lên là chữ thường (hợp đồng chỉ nhận chữ thường). `others`: tên của các mẫu khác. */
+export function shortcutError(raw: string, others: readonly string[]): string | null {
+  const s = raw.trim().toLowerCase();
+  if (s === "") return "Nhập tên gọi tắt.";
+  if (!SHORTCUT_RE.test(s)) return "Chỉ dùng chữ không dấu, số, gạch ngang, gạch dưới, tối đa 32.";
+  return others.includes(s) ? "Tên gọi tắt này đã có." : null;
+}
+
+export const templateTitleError = (s: string) => textError(s, TEMPLATE_TITLE_MAX, "Nhập tên mẫu.");
+
+export function templateBodyError(body: string): string | null {
+  const length = textError(body, TEMPLATE_BODY_MAX, "Nhập nội dung mẫu.");
+  if (length !== null) return length;
+  const unknown = unknownVariables(body);
+  return unknown.length === 0 ? null : `Không có từ khóa ${unknown.map((n) => `{${n}}`).join(", ")}.`;
+}
+
+export interface TemplateDraft {
+  shortcut: string;
+  title: string;
+  body: string;
+  /** Rỗng: mọi trang. */
+  pageId: string;
+}
+
+export function templatePatch(
+  old: TemplateDraft & { version: number },
+  next: TemplateDraft,
+): UpdateReplyTemplateRequest | null {
+  const shortcut = next.shortcut.trim().toLowerCase();
+  const title = next.title.trim();
+  const patch: UpdateReplyTemplateRequest = {
+    expectedVersion: old.version,
+    ...(shortcut === old.shortcut ? {} : { shortcut }),
+    ...(title === old.title ? {} : { title }),
+    ...(next.body === old.body ? {} : { body: next.body }),
+    ...(next.pageId === old.pageId ? {} : { pageId: next.pageId === "" ? null : next.pageId }),
+  };
+  return Object.keys(patch).length === 1 ? null : patch;
+}
+
+const SAMPLE: Readonly<Record<string, string>> = {
+  ten_khach: "Chị Hoa",
+  ma_don: "DH000123",
+  ma_van_don: "SPXVN000000123",
+  nhan_vien: "An",
+};
+
+/** Xem trước với dữ liệu bịa; từ khóa lạ giữ nguyên. */
+export const previewTemplate = (body: string, pageName: string): string =>
+  body.replace(/\{([a-z_]+)\}/g, (whole, name: string) => (name === "ten_page" ? pageName : (SAMPLE[name] ?? whole)));
+
+export function tagNameError(name: string, others: readonly string[]): string | null {
+  const length = textError(name, TAG_NAME_MAX, "Nhập tên nhãn.");
+  if (length !== null) return length;
+  return others.some((o) => sameName(o, name)) ? "Tên nhãn này đã có." : null;
+}
+
+export function tagPatch(
+  old: { name: string; color: string; version: number },
+  next: { name: string; color: string },
+): UpdateConversationTagRequest | null {
+  const name = next.name.trim();
+  const patch: UpdateConversationTagRequest = {
+    expectedVersion: old.version,
+    ...(name === old.name ? {} : { name }),
+    ...(next.color === old.color ? {} : { color: next.color }),
+  };
+  return Object.keys(patch).length === 1 ? null : patch;
+}
+
+/** Thứ tự của nhãn mới: cuối danh sách (hợp đồng tối đa 1000). */
+export const nextSort = (tags: readonly { sort: number }[]): number =>
+  Math.min(1000, Math.max(-1, ...tags.map((t) => t.sort)) + 1);
 
 // --- Khung giờ live ---
 
@@ -121,6 +202,10 @@ export const hasOnPage = (grants: readonly Grant[], permission: string, pageId: 
     (g) =>
       g.permission === permission && (g.scope.type === "all" || (g.scope.type === "page" && g.scope.id === pageId)),
   );
+
+/** Mẫu chung cần quyền cả shop; mẫu của một trang cần quyền trên trang đó (máy chủ: templates.checkManage). */
+export const canManageTemplate = (grants: readonly Grant[], pageId: string | undefined): boolean =>
+  pageId === undefined ? hasAll(grants, "conversation.settings") : hasOnPage(grants, "conversation.settings", pageId);
 
 // --- Tính năng kênh: khối không hỗ trợ bị ẩn hẳn ---
 

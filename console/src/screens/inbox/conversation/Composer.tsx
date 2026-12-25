@@ -25,6 +25,7 @@ import { keyAction, sendState, textProblem } from "./composerRules";
 import { drafts, type Box, type ReplyMode } from "./drafts";
 import { latestMessagesQuery, refreshConversation } from "./messageWrites";
 import { IMAGE_TYPES, VIDEO_TYPES, fileProblem, shrinkImage } from "./shrinkImage";
+import { useTemplatePicker } from "./TemplatePicker";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 
 const TOUCH = "(pointer: coarse)";
@@ -82,12 +83,24 @@ export function Composer({
   const problem = textProblem(text.trim(), kind);
   const attached = !comment && box === "reply" ? file : undefined;
   const empty = text.trim() === "" && attached === undefined;
+  const filling = useSyncExternalStore(drafts.subscribe, () => drafts.filling(id, box));
+  const privateText = useSyncExternalStore(drafts.subscribe, () => drafts.isPrivate(id, box));
+  const templates = useTemplatePicker({
+    conversationId: id,
+    pageId: detail.page.id,
+    box,
+    enabled: canReply && box !== "note" && lock === null,
+    text,
+    field,
+    touch,
+  });
 
   const send = () => {
     // Đọc lại từ kho, không dùng chữ của lần vẽ trước: bấm nút lúc bộ gõ vừa chốt chữ vẫn lấy đủ.
     const body = drafts.text(id, box).trim();
     const hasFile = !comment && box === "reply" && drafts.file(id) !== undefined;
-    if (shrinking || (body === "" && !hasFile) || textProblem(body, kind) !== null) return;
+    // Đang chờ điền mẫu: trong ô còn chữ "/…", chưa được gửi.
+    if (shrinking || drafts.filling(id, box) || (body === "" && !hasFile) || textProblem(body, kind) !== null) return;
     let commentId: string | undefined;
     if (box !== "note") {
       if (lock !== null || (!comment && stateAt(Date.now()).locked)) return;
@@ -197,32 +210,55 @@ export function Composer({
       )}
       {/* Ô trả lời khóa mà còn chữ dở: chữ vẫn hiện để chép. */}
       {(!closed || text !== "") && (
-        <Textarea
-          ref={field}
-          aria-label={FIELD[kind]}
-          aria-invalid={problem !== null}
-          placeholder={
-            box === "note"
-              ? "Ghi chú cho nhân viên, khách không thấy"
-              : unaimed
-                ? PICK_FIRST
-                : `Nhập ${FIELD[kind].toLocaleLowerCase("vi-VN")}${touch ? "" : ", Enter để gửi"}`
-          }
-          readOnly={closed}
-          className={cn("max-h-40 resize-none", box === "note" && "border-st-amber-line bg-st-amber-bg")}
-          value={text}
-          onChange={(e) => {
-            drafts.setText(id, box, e.target.value);
-            if (box !== "note") typing.touch(e.target.value !== "");
-          }}
-          onKeyDown={(e) => {
-            // eslint-disable-next-line @typescript-eslint/no-deprecated -- Safari chỉ báo Enter của bộ gõ bằng keyCode 229.
-            const { isComposing, keyCode } = e.nativeEvent;
-            if (keyAction({ key: e.key, shiftKey: e.shiftKey, isComposing, keyCode }, touch) !== "send") return;
-            e.preventDefault();
-            send();
-          }}
-        />
+        <div className="relative">
+          {templates.list}
+          <Textarea
+            {...templates.fieldProps}
+            ref={field}
+            aria-label={FIELD[kind]}
+            aria-invalid={problem !== null}
+            placeholder={
+              box === "note"
+                ? "Ghi chú cho nhân viên, khách không thấy"
+                : unaimed
+                  ? PICK_FIRST
+                  : `Nhập ${FIELD[kind].toLocaleLowerCase("vi-VN")}${touch ? "" : ", Enter để gửi"}`
+            }
+            readOnly={closed}
+            className={cn("max-h-40 resize-none", box === "note" && "border-st-amber-line bg-st-amber-bg")}
+            value={text}
+            onChange={(e) => {
+              templates.onCaret(e.target);
+              drafts.setText(id, box, e.target.value);
+              if (box !== "note") typing.touch(e.target.value !== "");
+            }}
+            onSelect={(e) => {
+              templates.onCaret(e.currentTarget);
+            }}
+            onFocus={(e) => {
+              templates.onCaret(e.currentTarget);
+            }}
+            onBlur={templates.onBlur}
+            onKeyDown={(e) => {
+              if (templates.onKeyDown(e)) return;
+              // eslint-disable-next-line @typescript-eslint/no-deprecated -- Safari chỉ báo Enter của bộ gõ bằng keyCode 229.
+              const { isComposing, keyCode } = e.nativeEvent;
+              if (keyAction({ key: e.key, shiftKey: e.shiftKey, isComposing, keyCode }, touch) !== "send") return;
+              e.preventDefault();
+              send();
+            }}
+          />
+        </div>
+      )}
+      {filling && (
+        <p role="status" className="flex items-center gap-2 text-xs text-foreground-mid">
+          <Spinner /> Đang điền mẫu
+        </p>
+      )}
+      {!closed && comment && box === "reply" && privateText && (
+        <p role="status" className="rounded-lg bg-st-amber-bg px-3 py-1.5 text-xs font-semibold text-st-amber-fg">
+          Câu này sẽ hiện công khai, có mã đơn hoặc mã vận đơn của khách.
+        </p>
       )}
       {problem !== null && (
         <p role="alert" className="text-xs text-destructive">
@@ -237,14 +273,14 @@ export function Composer({
             ) : (
               <LockedItems items={["Ảnh/Video"]} />
             )}
-            <LockedItems items={["Mẫu"]} />
+            {closed ? <LockedItems items={["Mẫu"]} /> : templates.button}
             <LockedMenu items={LATER} label="Thêm" />
           </>
         )}
         {!closed && (
           <Button
             className="ml-auto h-9 px-4 max-md:h-11"
-            disabled={empty || problem !== null || shrinking || unaimed || blocked !== null}
+            disabled={empty || problem !== null || shrinking || filling || unaimed || blocked !== null}
             onClick={send}
           >
             {box === "note" ? <StickyNote /> : <SendHorizontal />}{" "}

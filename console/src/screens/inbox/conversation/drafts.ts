@@ -53,6 +53,8 @@ interface Saved {
   owner: string;
   texts: [string, string][];
   items: SavedItem[];
+  /** Ô đang giữ chữ có dữ liệu riêng của khách (mã đơn, mã vận đơn). */
+  privates?: string[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -70,7 +72,8 @@ function parse(raw: string | null): Saved | null {
   try {
     const v: unknown = JSON.parse(raw);
     if (!isRecord(v) || typeof v.owner !== "string" || !Array.isArray(v.texts) || !Array.isArray(v.items)) return null;
-    return { owner: v.owner, texts: v.texts.filter(isPair), items: v.items.filter(isItem) };
+    const privates = Array.isArray(v.privates) ? v.privates.filter((k) => typeof k === "string") : [];
+    return { owner: v.owner, texts: v.texts.filter(isPair), items: v.items.filter(isItem), privates };
   } catch {
     return null;
   }
@@ -85,6 +88,10 @@ export function createDrafts(storage: DraftStorage) {
   /** Mảng của một hội thoại chỉ thay khi hội thoại đó đổi (useSyncExternalStore so theo tham chiếu). */
   const items = new Map<string, readonly Outgoing[]>();
   const listeners = new Set<() => void>();
+  /** Ô đang chờ máy chủ điền mẫu: chỉ ở bộ nhớ. Số phiếu để câu trả lời cũ (đã đăng xuất) bị bỏ. */
+  const fills = new Map<string, number>();
+  let tickets = 0;
+  const privates = new Set<string>();
   let sending: readonly string[] = [];
 
   const all = () => [...items.values()].flat();
@@ -100,6 +107,7 @@ export function createDrafts(storage: DraftStorage) {
         const saved: Saved = {
           owner,
           texts: kept,
+          privates: [...privates],
           items: all().map(({ key, conversationId, box, commentId, text, at, media }) => ({
             key,
             conversationId,
@@ -148,6 +156,7 @@ export function createDrafts(storage: DraftStorage) {
   if (saved !== null) {
     owner = saved.owner;
     for (const [k, v] of saved.texts) texts.set(k, v);
+    for (const k of saved.privates ?? []) privates.add(k);
     for (const { media, ...o } of saved.items) {
       if (media) giveBack(o.conversationId, o.box, o.text);
       else setItems(o.conversationId, [...(items.get(o.conversationId) ?? NONE), { ...o, phase: "unknown" }]);
@@ -161,6 +170,8 @@ export function createDrafts(storage: DraftStorage) {
     files.clear();
     targets.clear();
     items.clear();
+    fills.clear();
+    privates.clear();
     changed();
   };
 
@@ -181,6 +192,25 @@ export function createDrafts(storage: DraftStorage) {
     text: (conversationId: string, box: Box) => texts.get(slot(conversationId, box)) ?? "",
     setText(conversationId: string, box: Box, text: string) {
       texts.set(slot(conversationId, box), text);
+      if (text.trim() === "") privates.delete(slot(conversationId, box));
+      changed();
+    },
+    filling: (conversationId: string, box: Box) => fills.has(slot(conversationId, box)),
+    startFill(conversationId: string, box: Box): number {
+      fills.set(slot(conversationId, box), ++tickets);
+      changed();
+      return tickets;
+    },
+    /** false: lần điền này không còn hiệu lực (đã đăng xuất, đổi người), bỏ câu trả lời. */
+    endFill(conversationId: string, box: Box, ticket: number): boolean {
+      if (fills.get(slot(conversationId, box)) !== ticket) return false;
+      fills.delete(slot(conversationId, box));
+      changed();
+      return true;
+    },
+    isPrivate: (conversationId: string, box: Box) => privates.has(slot(conversationId, box)),
+    markPrivate(conversationId: string, box: Box) {
+      privates.add(slot(conversationId, box));
       changed();
     },
     file: (conversationId: string) => files.get(conversationId),
@@ -210,6 +240,7 @@ export function createDrafts(storage: DraftStorage) {
       if (commentId !== undefined) targets.delete(conversationId);
       if (file !== undefined) files.delete(conversationId);
       texts.delete(slot(conversationId, box));
+      privates.delete(slot(conversationId, box));
       const item: Outgoing = { key, conversationId, box, text, at: Date.now(), phase: "queued" };
       if (commentId !== undefined) item.commentId = commentId;
       if (file !== undefined) item.media = { ...file, sendKey: crypto.randomUUID() };

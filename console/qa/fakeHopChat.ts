@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ChannelAccount, ChatPostRef, ConversationSummary, ConversationTag } from "../src/api/index.ts";
 import { platformOf } from "../src/screens/inbox/platform.ts";
 import { BIG_CUSTOMER, NEW_CUSTOMER, TAKEN_PHONE, createSidePanel } from "./fakeKhungPhai.ts";
+import { createTemplates } from "./fakeMau.ts";
 import { CASES, WRITES, createMessages, type Reply } from "./fakeTinNhan.ts";
 
 const ME = "0195f3b2-0000-7000-8000-000000000001";
@@ -180,12 +181,34 @@ const side = createSidePanel({
   signal,
   lacks: (p) => without.includes(p),
 });
+/** Quyền cài đặt hộp chat chỉ ở một trang (null: cả shop). */
+let settingsPage: string | undefined;
+const caseOf = (cid: string) => state.rows.findIndex((r) => r.c.id === cid);
+const templates = createTemplates({
+  pages: PAGES,
+  tags: TAGS,
+  conversations: () => state.rows.map((r) => r.c),
+  find: (cid) => state.rows.find((r) => r.c.id === cid)?.c,
+  hasOrder: (cid) => caseOf(cid) !== NEW_CUSTOMER,
+  hasTracking: (cid) => caseOf(cid) !== NEW_CUSTOMER && caseOf(cid) % 2 === 0,
+  signal,
+  lacks: (p) => without.includes(p),
+  settingsPage: () => settingsPage,
+});
 /** Bỏ các quyền đang tắt khỏi câu trả lời /api/v1/me. */
 export function hopChatGrants(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
   const off = (g: unknown) =>
     typeof g === "object" && g !== null && "permission" in g && without.includes(String(g.permission));
-  return { ...body, grants: body.grants.filter((g: unknown) => !off(g)) };
+  const narrow = (g: unknown) =>
+    settingsPage !== undefined &&
+    typeof g === "object" &&
+    g !== null &&
+    "permission" in g &&
+    g.permission === "conversation.settings"
+      ? { ...g, scope: { type: "page", id: settingsPage } }
+      : g;
+  return { ...body, grants: body.grants.filter((g: unknown) => !off(g)).map(narrow) };
 }
 fill(200);
 
@@ -288,6 +311,7 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
   ...Object.fromEntries(
     Object.entries({
       "quyen=du": [],
+      "quyen=khong-quan-ly": ["conversation.settings"],
       "quyen=khong-xem-khach": ["customer.read", "customer.write"],
       "quyen=khong-xem-don": ["order.read", "order.create"],
       "quyen=chi-doc": ["conversation.reply", "conversation.assign", "customer.write", "order.create"],
@@ -295,6 +319,20 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
       k,
       () => {
         without = off;
+        settingsPage = undefined;
+      },
+    ]),
+  ),
+  "quyen=theo-trang": () => {
+    without = [];
+    settingsPage = PAGES[1]?.id;
+  },
+  ...Object.fromEntries(
+    ["mau=0", "mau=3", "mau=60", "mau=tot", "mau=cham", "mau=loi", "dien=tot", "dien=cham", "dien=loi"].map((k) => [
+      k,
+      () => {
+        const [key = "", value = ""] = k.split("=");
+        templates.control(key, value);
       },
     ]),
   ),
@@ -343,6 +381,17 @@ const BUTTONS: readonly [string, string][] = [
   ["the=tot", "Thẻ khách: bình thường"],
   ["the=cham", "Thẻ khách: tải chậm 8 giây"],
   ["the=loi", "Thẻ khách: lỗi tải"],
+  ["mau=0", "Mẫu trả lời: 0 mẫu"],
+  ["mau=3", "Mẫu trả lời: 3 mẫu"],
+  ["mau=60", "Mẫu trả lời: 60 mẫu"],
+  ["mau=tot", "Danh sách mẫu: bình thường"],
+  ["mau=cham", "Danh sách mẫu: tải chậm 4 giây"],
+  ["mau=loi", "Danh sách mẫu: lỗi tải"],
+  ["dien=tot", "Điền mẫu: bình thường"],
+  ["dien=cham", "Điền mẫu: chậm 4 giây"],
+  ["dien=loi", "Điền mẫu: lỗi"],
+  ["quyen=khong-quan-ly", "Quyền: không sửa được mẫu, nhãn (tải lại trang)"],
+  ["quyen=theo-trang", "Quyền: chỉ sửa mẫu của page Outlet (tải lại trang)"],
   ["quyen=du", "Quyền: đủ (tải lại trang)"],
   ["quyen=khong-xem-khach", "Quyền: không xem được khách (tải lại trang)"],
   ["quyen=khong-xem-don", "Quyền: không xem được đơn (tải lại trang)"],
@@ -406,7 +455,6 @@ function read(url: URL): unknown {
     };
   }
   if (path === "/api/v1/channels") return { items: pages };
-  if (path === "/api/v1/conversation-tags") return { items: TAGS };
   if (/^\/api\/v1\/channels\/[^/]+\/assignable-users$/u.test(path)) return { items: ASSIGNABLE };
   return undefined;
 }
@@ -443,6 +491,16 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
       const raw = Buffer.concat(chunks).toString("utf8");
       const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
       send(side.answer(method, url, b, idem) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
+    });
+    return true;
+  }
+  if (/^\/api\/v1\/(reply-templates|conversation-tags)/u.test(url.pathname)) {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+      send(templates.answer(method, url, b, idem) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
     });
     return true;
   }

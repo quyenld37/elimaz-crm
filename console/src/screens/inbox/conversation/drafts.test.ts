@@ -212,3 +212,36 @@ describe("bình luận: trả lời công khai và nhắn riêng", () => {
     expect(d.outbox("A")[0]?.media).toBeUndefined();
   });
 });
+
+describe("đang điền mẫu trả lời", () => {
+  it("đánh dấu theo đúng hội thoại, đúng bản nháp", () => {
+    const d = open();
+    const ticket = d.startFill("A", "reply");
+    expect([d.filling("A", "reply"), d.filling("A", "note"), d.filling("B", "reply")]).toEqual([true, false, false]);
+    expect(d.endFill("A", "reply", ticket)).toBe(true);
+    expect(d.filling("A", "reply")).toBe(false);
+  });
+
+  it("đăng xuất, đổi người dùng giữa lúc chờ: câu trả lời về bị bỏ, không sang người sau", () => {
+    const d = open();
+    const ticket = d.startFill("A", "reply");
+    d.setOwner("binh");
+    expect(d.endFill("A", "reply", ticket)).toBe(false);
+  });
+
+  it("chữ có dữ liệu riêng được nhớ tới khi ô trống hay đã gửi", () => {
+    const s = memory();
+    const d = open(s);
+    d.setText("A", "reply", "Đơn DH1 đang giao");
+    d.markPrivate("A", "reply");
+    expect(d.isPrivate("A", "reply")).toBe(true);
+    expect(d.isPrivate("A", "private")).toBe(false);
+    expect(open(s).isPrivate("A", "reply")).toBe(true);
+    d.setText("A", "reply", "");
+    expect(d.isPrivate("A", "reply")).toBe(false);
+    d.setText("A", "reply", "DH2");
+    d.markPrivate("A", "reply");
+    d.queue("A", "reply", "DH2", "k1");
+    expect(d.isPrivate("A", "reply")).toBe(false);
+  });
+});
