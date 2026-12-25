@@ -6,7 +6,7 @@
 //   request_in_progress) → giữ trong hàng đợi, trạng thái "waiting", gửi lại ĐÚNG khóa cũ sau retryMs hoặc khi trình
 //   duyệt báo có mạng lại. Máy chủ lưu kết quả theo khóa nên gửi lại không đếm trùng (ADR-41).
 // - Lỗi dứt khoát (4xx khác) → "error" kèm mã và câu, không gửi lại (ambiguous_code giữ danh sách ứng viên).
-// - Lần quét chưa có kết luận được giữ cả trong localStorage theo phiên: tải lại trang vẫn gửi lại đúng khóa cũ.
+// - Lần quét chưa có kết luận được giữ cả trong localStorage theo người và phiên: tải lại trang vẫn gửi lại đúng khóa cũ.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AmbiguousCodeCandidate, StocktakeIncrementResult } from "../../api";
 import { ApiError, NetworkError, errorMessage } from "../../app/errors";
@@ -59,6 +59,8 @@ export interface ScanItem {
 }
 
 export interface ScanQueueOptions {
+  /** Người đang đăng nhập: hàng đợi lưu trên máy tách theo người. */
+  userId: string;
   stocktakeId: string;
   send: (key: string, body: ScanBody) => Promise<StocktakeIncrementResult>;
   retryMs?: number;
@@ -76,7 +78,8 @@ interface Stored {
   set?: CountSet;
 }
 
-const storeKey = (stocktakeId: string) => `crm.stocktake.queue.${stocktakeId}`;
+// Tách theo người: máy kho dùng chung, và máy chủ nhớ khóa chống trùng theo người nên người khác gửi lại là đếm hai lần.
+const storeKey = (userId: string, stocktakeId: string) => `crm.stocktake.queue.${userId}.${stocktakeId}`;
 
 /** Đối tượng có trường `field` kiểu `type`. */
 function has(x: unknown, field: string, type: "string" | "number"): boolean {
@@ -94,9 +97,9 @@ function isStored(x: unknown): x is Stored {
   return set === undefined || (has(set, "variantId", "string") && has(set, "counted", "number"));
 }
 
-function load(stocktakeId: string): Stored[] {
+function load(store: string): Stored[] {
   try {
-    const raw = localStorage.getItem(storeKey(stocktakeId));
+    const raw = localStorage.getItem(store);
     const v: unknown = raw === null ? [] : JSON.parse(raw);
     return Array.isArray(v) ? v.filter(isStored) : [];
   } catch {
@@ -104,13 +107,13 @@ function load(stocktakeId: string): Stored[] {
   }
 }
 
-function save(stocktakeId: string, items: readonly ScanItem[]) {
+function save(store: string, items: readonly ScanItem[]) {
   try {
     const keep: Stored[] = items
       .filter((i) => i.status === "waiting" || i.status === "sending")
       .map((i) => ({ key: i.key, code: i.code, by: i.by, ...(i.set === undefined ? {} : { set: i.set }) }));
-    if (keep.length === 0) localStorage.removeItem(storeKey(stocktakeId));
-    else localStorage.setItem(storeKey(stocktakeId), JSON.stringify(keep));
+    if (keep.length === 0) localStorage.removeItem(store);
+    else localStorage.setItem(store, JSON.stringify(keep));
   } catch {
     // Trình duyệt chặn bộ nhớ: hàng đợi chỉ còn trong trang này.
   }
@@ -153,13 +156,14 @@ export interface ScanQueue {
 
 export function useScanQueue(opts: ScanQueueOptions): ScanQueue {
   const { stocktakeId } = opts;
+  const store = storeKey(opts.userId, stocktakeId);
   const optsRef = useRef(opts);
   useEffect(() => {
     optsRef.current = opts;
   });
   const seq = useRef(0);
   const [items, setItems] = useState<ScanItem[]>(() =>
-    load(stocktakeId).map((s, i) => ({
+    load(store).map((s, i) => ({
       id: `restored-${String(i)}`,
       key: s.key,
       code: s.code,
@@ -183,10 +187,10 @@ export function useScanQueue(opts: ScanQueueOptions): ScanQueue {
   const update = useCallback(
     (fn: (cur: ScanItem[]) => ScanItem[]) => {
       live.current = trim(fn(live.current));
-      save(stocktakeId, live.current);
+      save(store, live.current);
       setItems(live.current);
     },
-    [stocktakeId],
+    [store],
   );
   const patch = useCallback(
     (id: string, p: Partial<ScanItem>) => {

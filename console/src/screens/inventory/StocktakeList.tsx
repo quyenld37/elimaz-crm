@@ -67,7 +67,7 @@ export function StocktakeList() {
   const [sp, setSp] = useSearchParams();
   const { search } = useLocation();
   const navigate = useNavigate();
-  const { can } = usePerms();
+  const { can, userId } = usePerms();
   const phone = useIsMobile();
   const [adding, setAdding] = useState(false);
   const warehouse = sp.get("kho") ?? "";
@@ -207,7 +207,7 @@ export function StocktakeList() {
           />
         )}
       </Card>
-      {id !== undefined && <StocktakeCount key={id} id={id} onClose={close} />}
+      {id !== undefined && <StocktakeCount key={`${userId}.${id}`} id={id} onClose={close} />}
       {adding && (
         <NewStocktake
           warehouses={stores.filter((w) => w.status === "active")}

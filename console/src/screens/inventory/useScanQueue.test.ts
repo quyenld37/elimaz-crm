@@ -42,6 +42,7 @@ function fakeServer() {
 }
 
 const opts = (server: ReturnType<typeof fakeServer>) => ({
+  userId: "u-1",
   stocktakeId: ST,
   send: server.send,
   retryMs: 5,
@@ -184,6 +185,29 @@ describe("useScanQueue", () => {
     });
     expect(server.calls.map((c) => c.key)).toEqual(["key-1", "key-1"]);
     expect(server.total).toBe(1);
+  });
+
+  it("máy dùng chung: người khác đăng nhập không gửi thay số của người trước, người trước quay lại thì gửi tiếp", async () => {
+    const server = fakeServer();
+    server.failBefore.add(1);
+    const mine = { ...opts(server), retryMs: 60_000 };
+    const first = renderHook(() => useScanQueue(mine));
+    act(() => {
+      first.result.current.enqueue("A", 1);
+    });
+    await waitFor(() => {
+      expect(first.result.current.offline).toBe(true);
+    });
+    first.unmount();
+    const other = renderHook(() => useScanQueue({ ...mine, userId: "u-2" }));
+    expect(other.result.current.waiting).toBe(0);
+    other.unmount();
+    expect(server.calls).toHaveLength(1);
+    const back = renderHook(() => useScanQueue(mine));
+    await waitFor(() => {
+      expect(back.result.current.waiting).toBe(0);
+    });
+    expect(server.calls.map((c) => c.key)).toEqual(["key-1", "key-1"]);
   });
 
   it("503 retry_later và 409 request_in_progress coi là chưa rõ: giữ khóa, gửi lại", async () => {

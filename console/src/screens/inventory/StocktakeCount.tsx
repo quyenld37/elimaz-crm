@@ -66,7 +66,7 @@ const isPending = (i: ScanItem) => i.status === "waiting" || i.status === "sendi
 
 export function StocktakeCount({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
-  const { can } = usePerms();
+  const { can, userId } = usePerms();
   const phone = useIsMobile();
   const [sp, setSp] = useSearchParams();
   const [confirm, setConfirm] = useState<"apply" | "cancel">();
@@ -81,7 +81,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
     queryFn: () => unwrap(listWarehouses()),
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: detailKey });
-  const queue = useScanQueue({ stocktakeId: id, send, onSaved: refresh, onClosed: refresh });
+  const queue = useScanQueue({ userId, stocktakeId: id, send, onSaved: refresh, onClosed: refresh });
 
   const wanted = [
     ...(data?.lines.map((l) => l.variantId) ?? []),
