@@ -1,6 +1,6 @@
 // Cài đặt → Nhân viên (/nhan-vien): 6 tab như Nhanh, tab nằm trên đường link. Mỗi tab một khóa quyền; thêm nội dung tab
 // sau chỉ cần thêm vào CONTENT.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { Construction, Lock, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -15,9 +15,13 @@ import {
   PageHeader,
   PERM,
   patchParams,
+  useLeaveBlock,
+  useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
+import { RoleMatrix } from "./RoleMatrix";
 import { StaffTable } from "./StaffTable";
+import { useMatrixWrites } from "./useMatrixWrites";
 
 const TABS = [
   { key: "nhan-vien", label: "Nhân viên", need: PERM.staffManage },
@@ -30,11 +34,10 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 const later = <EmptyBlock icon={Construction} title="Đang dựng" />;
-const CONTENT: Readonly<Record<TabKey, ReactNode>> = {
+const CONTENT: Readonly<Record<Exclude<TabKey, "phan-quyen-nhom">, ReactNode>> = {
   "nhan-vien": <StaffTable />,
   "phong-ban": null,
   "phan-quyen": later,
-  "phan-quyen-nhom": later,
   "xem-du-lieu": later,
   "log-profile": null,
 };
@@ -45,6 +48,13 @@ export function StaffPage() {
   const shown = TABS.filter((t) => can(t.need));
   const open = shown.filter((t) => !("locked" in t));
   const tab = (open.find((t) => t.key === sp.get("tab")) ?? open[0])?.key;
+  const writes = useMatrixWrites();
+  // Còn ô chưa gửi: đổi tab vẫn gửi tiếp, chỉ rời hẳn màn mới hỏi.
+  const leave = useLeaveGuard("Bảng phân quyền");
+  useLeaveBlock(leave, { keptOnPage: true });
+  useEffect(() => {
+    leave.setDirty(writes.pending.length > 0);
+  });
 
   if (!loaded) {
     return (
@@ -75,7 +85,8 @@ export function StaffPage() {
           ) : undefined
         }
       />
-      <Card className="min-h-0 flex-1 gap-0 py-0">
+      {/* Điện thoại cuộn cả trang: thẻ không cắt thì ô chọn nhóm mới đứng yên được. */}
+      <Card className="min-h-0 flex-1 gap-0 py-0 max-md:overflow-visible">
         <Tabs
           value={tab}
           onValueChange={(v) => {
@@ -107,8 +118,9 @@ export function StaffPage() {
             </TabsList>
           </div>
         </Tabs>
-        {CONTENT[tab]}
+        {tab === "phan-quyen-nhom" ? <RoleMatrix writes={writes} /> : CONTENT[tab]}
       </Card>
+      {leave.ask}
     </div>
   );
 }

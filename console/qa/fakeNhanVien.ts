@@ -3,29 +3,12 @@
 // chính mình và tài khoản chủ, đổi nhóm thì mất quyền riêng.
 import type { NewStaff, StaffAccess, StaffRow } from "../src/screens/staff/pendingApi.ts";
 import { donGia } from "./fakeDon.ts";
-import type { Account } from "./taiKhoanGia.ts";
+import { groups } from "./quyenGia.ts";
+import { accountPerms, type Account } from "./taiKhoanGia.ts";
 
 /** userId của /me giả. */
 const ME = "0195f3b2-0000-7000-8000-000000000001";
 const idOf = (n: number) => `0195f3b2-0040-7000-8000-${n.toString(16).padStart(12, "0")}`;
-
-const ROLES = [
-  ["data_entry", "Nhập liệu"],
-  ["controller", "Kiểm soát viên"],
-  ["reconciler", "Đối soát viên"],
-  ["accounting", "Kế toán"],
-  ["store_manager", "Cửa hàng trưởng"],
-  ["cashier", "Nhân viên thu ngân"],
-  ["cs_lead", "Trưởng nhóm CSKH"],
-  ["cs", "Chăm sóc khách hàng"],
-  ["purchaser", "Nhân viên thu mua"],
-  ["sales", "Nhân viên bán hàng"],
-  ["stock_keeper", "Thủ kho"],
-  ["stock_staff", "Nhân viên kho"],
-  ["director", "Giám đốc"],
-  ["vendor", "Nhà cung cấp"],
-  ["shipper", "Nhân viên vận chuyển"],
-] as const;
 
 const warehouseIds = (): string[] => {
   const body = donGia("GET", new URL("http://gia/api/v1/inventory/warehouses"), {})?.body;
@@ -87,7 +70,7 @@ interface Answer {
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
 const fail = (status: number, error: string): Answer => ({ status, body: { error, request_id: "gia-nv-1" } });
 
-const assignable = (key: unknown) => ROLES.some(([k]) => k === key);
+const assignable = (key: unknown) => groups.some((g) => g.key === key);
 const badWarehouses = (ids: string[] | null) =>
   ids !== null && (ids.length === 0 || ids.some((w) => !warehouseIds().includes(w)));
 const weak = (password: string, username: string) => {
@@ -155,7 +138,7 @@ export function nhanVienGia(
   const path = url.pathname.replace("/api/v1", "");
   if (method === "GET" && path === "/identity/roles") {
     return ok(
-      [["owner", "Chủ shop"] as const, ...ROLES].map(([key, name], i) => ({
+      [{ key: "owner", name: "Chủ shop" }, ...groups].map(({ key, name }, i) => ({
         id: idOf(1000 + i),
         key,
         name,
@@ -175,8 +158,7 @@ export function nhanVienGia(
       : (/^\/identity\/users\/([^/]+)\/(lock|unlock)$/u.exec(path) ??
         /^\/identity\/staff\/([^/]+)\/(access|password)$/u.exec(path));
   if (!list && !add && one === null) return undefined;
-  // Trong bốn tài khoản giả chỉ chủ shop quản lý nhân viên.
-  if (account !== "chu") return fail(403, "forbidden");
+  if (!accountPerms(account, []).includes("identity.users.manage")) return fail(403, "forbidden");
   if (list) return ok(structuredClone(staff()));
   const key = `${method} ${path} ${idem ?? ""}`;
   const seen = SEEN.get(key);

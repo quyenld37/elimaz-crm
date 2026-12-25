@@ -87,3 +87,5 @@ export type { Choice } from "./filters";
 /** Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ. */
 export { orderSlots, provideOrderSlots } from "./orderSlots";
 export type { OrderSlots } from "./orderSlots";
+/** Ô tích thuần cho bảng hàng nghìn ô (Checkbox của shadcn nặng hơn nhiều). */
+export { TickBox } from "./TickBox";

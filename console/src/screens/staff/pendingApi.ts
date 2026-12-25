@@ -57,3 +57,46 @@ export const resetStaffPassword = (key: string, id: string, password: string) =>
       headers: json(key),
     }),
   );
+
+/** Bảng Phân quyền nhóm (PQ-4). */
+export type RowState = "ready" | "waiting" | "locked";
+export interface FnRow {
+  id: string;
+  parentId: string | null;
+  /** 1: module, 2: nhóm chức năng, 3: chức năng (chỉ cấp này có ô tích). */
+  level: 1 | 2 | 3;
+  name: string;
+  state: RowState;
+}
+export interface RoleColumn {
+  key: string;
+  name: string;
+  version: number;
+  ticked: string[];
+  hasColumn: boolean;
+}
+export interface PermissionMatrix {
+  rows: FnRow[];
+  roles: RoleColumn[];
+}
+
+export const getPermissionMatrix = () =>
+  unwrap(client.get<{ 200: PermissionMatrix }>({ url: "/api/v1/identity/permission-matrix" }));
+
+export const setRoleFunction = (key: string, roleKey: string, rowId: string, body: { on: boolean; version: number }) =>
+  unwrap(
+    client.put<{ 200: RoleColumn }>({
+      url: "/api/v1/identity/roles/{key}/functions/{rowId}",
+      path: { key: roleKey, rowId },
+      body,
+      headers: json(key),
+    }),
+  );
+
+export const resetPermissionMatrix = (key: string) =>
+  unwrap(
+    client.post<{ 200: PermissionMatrix }>({
+      url: "/api/v1/identity/permission-matrix/reset",
+      headers: { "Idempotency-Key": key },
+    }),
+  );

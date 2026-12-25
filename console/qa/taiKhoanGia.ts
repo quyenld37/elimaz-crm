@@ -1,6 +1,8 @@
 // Bốn tài khoản giả để xem màn theo quyền: thêm ?as=chu|giamdoc|thukho|rieng vào địa chỉ trang (nhớ bằng cookie; mặc
-// định chủ shop). Ô tích theo cột GĐ, TK của docs/luong-nhanh/phan-quyen.md mục 7; khóa theo
-// docs/plan/phan-quyen-nut-don-hang.md. Người thiếu quyền xem SĐT nhận số đã che, như máy chủ sẽ làm.
+// định chủ shop). Quyền lấy từ bảng tích giả (qa/quyenGia.ts): Giám đốc, Thủ kho theo đúng cột của nhóm đang lưu,
+// "rieng" là người chỉ được tích "Danh sách đơn đặt hàng". Người thiếu quyền xem SĐT nhận số đã che, như máy chủ sẽ làm.
+import { SEED_ROWS } from "./matrixData.ts";
+import { ALL_KEYS, groupOf, permissionsOf } from "./quyenGia.ts";
 
 export const ACCOUNTS = ["chu", "giamdoc", "thukho", "rieng"] as const;
 export type Account = (typeof ACCOUNTS)[number];
@@ -11,62 +13,19 @@ export const asAccount = (v: string | null | undefined): Account => ACCOUNTS.fin
 export const accountFromCookie = (cookie: string | undefined): Account =>
   asAccount(new RegExp(`(?:^|;\\s*)${ACCOUNT_COOKIE}=([a-z]+)`, "u").exec(cookie ?? "")?.[1]);
 
-/** Khóa mới máy chủ chưa có trong hợp đồng. */
-const NEW_KEYS = [
-  "order.copy",
-  "order.note",
-  "order.discount",
-  "order.price",
-  "order.delete",
-  "order.deleted.read",
-  "order.return.read",
-  "customer.detail",
-  "customer.create",
-  "customer.delete",
-  "customer.phone.read",
-  "identity.view_limits.manage",
-];
-
-/** Giám đốc trên Nhanh không được tích các ô này (cột GĐ). */
-const DIRECTOR_LACKS = new Set([
-  "order.confirm",
-  "order.copy",
-  "order.note",
-  "order.discount",
-  "order.price",
-  "order.return",
-  "order.return.read",
-  "order.return.receive",
-  "customer.phone.read",
-  "customer.delete",
-  // Nhân viên và phân quyền: trên Nhanh không nhóm nào được tích, kể cả Giám đốc.
-  "identity.users.manage",
-  "identity.roles.manage",
-  "identity.view_limits.manage",
-]);
-
-const WAREHOUSE = [
-  "order.read",
-  "order.create",
-  "order.update",
-  "fulfillment.read",
-  "catalog.read",
-  "catalog.manage",
-  "inventory.read",
-  "customer.read",
-];
+const OWN_TICKS = new Set(SEED_ROWS.filter((r) => r.key === "order.read").map((r) => r.id));
+const groupPerms = (key: string) => permissionsOf(groupOf(key)?.ticked ?? new Set());
 
 export function accountPerms(account: Account, owner: readonly string[]): string[] {
-  const all = [...new Set([...owner, ...NEW_KEYS])];
   switch (account) {
     case "chu":
-      return all;
+      return [...new Set([...owner, ...ALL_KEYS])];
     case "giamdoc":
-      return all.filter((p) => !DIRECTOR_LACKS.has(p));
+      return groupPerms("director");
     case "thukho":
-      return WAREHOUSE;
+      return groupPerms("stock_keeper");
     case "rieng":
-      return ["order.read", "fulfillment.read"];
+      return permissionsOf(OWN_TICKS);
   }
 }
 

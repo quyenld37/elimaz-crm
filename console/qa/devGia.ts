@@ -6,6 +6,7 @@ import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { khachGia } from "./fakeKhach.ts";
+import { phanQuyenGia } from "./fakeMatrix.ts";
 import { nhanVienGia } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
@@ -107,13 +108,15 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
-    if (profile === "thuong" && /^\/api\/v1\/identity\/(staff|roles|users)(\/|$)/u.test(pathname)) {
+    if (profile === "thuong" && /^\/api\/v1\/identity\/(staff|roles|users|permission-matrix)(\/|$)/u.test(pathname)) {
       void readJSON(req).then((body) => {
         const method = req.method ?? "GET";
         const idem = req.headers["idempotency-key"];
         const account = accountFromCookie(req.headers.cookie);
+        const key = typeof idem === "string" ? idem : undefined;
         send(
-          nhanVienGia(method, url, body, typeof idem === "string" ? idem : undefined, account) ??
+          phanQuyenGia(method, url, body, key, account) ??
+            nhanVienGia(method, url, body, key, account) ??
             donGia(method, url, body) ??
             fakeResponse(spec, method, pathname, profile),
         );
