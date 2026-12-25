@@ -610,6 +610,7 @@ func crossReaders() map[string][]string {
 	return map[string][]string{
 		"cmd/crm/seed_staging_test.go":                                       {"docs/khoi-dong/t1-kich-ban.md", "docs/khoi-dong/t1-ket-qua.md"},
 		"internal/modules/identity/permissions_doc_test.go":                  {"docs/quyen.md"},
+		"internal/testkit/staff.go":                                          {"docs/quyen.md"},
 		"internal/modules/fulfillment/internal/lists/review_console_test.go": {"console/src/screens/ops-lists/opsRules.ts"},
 		"tests/deploy/manual_suites_test.go":                                 {"docs/ca-chay-tay.md"},
 		"tests/arch/lockorder_test.go":                                       {"docs/adr/0046-thu-tu-khoa.md"},

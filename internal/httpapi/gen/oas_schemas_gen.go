@@ -23634,6 +23634,7 @@ func (*ErrorStatusCode) setPresenceRes()                    {}
 func (*ErrorStatusCode) setProductClassificationRes()       {}
 func (*ErrorStatusCode) setProductImageColorRes()           {}
 func (*ErrorStatusCode) setShipmentManualStatusRes()        {}
+func (*ErrorStatusCode) setStaffAccessRes()                 {}
 func (*ErrorStatusCode) setWarehousePickupRes()             {}
 func (*ErrorStatusCode) setWebCampaignStateRes()            {}
 func (*ErrorStatusCode) setWebIntakeRes()                   {}
@@ -33606,9 +33607,10 @@ func (*MaskedPayoutProfile) webAffiliatePutPayoutProfileRes() {}
 type Me struct {
 	UserId uuid.UUID `json:"userId"`
 	Email  string    `json:"email"`
-	// Chỉ grant có hiệu lực; quyền quản trị gán theo kho, theo Page nằm ở warnings (Task
-	// 315).
-	Grants   []Grant        `json:"grants"`
+	// Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn
+	// shop (ADR-50).
+	Grants []Grant `json:"grants"`
+	// Không còn cảnh báo nào (ADR-50); luôn rỗng.
 	Warnings []ScopeWarning `json:"warnings"`
 }
 
@@ -57116,13 +57118,14 @@ type Role struct {
 	Key    string     `json:"key"`
 	Name   string     `json:"name"`
 	Status RoleStatus `json:"status"`
-	// Vai trò mẫu đã bị sửa hoặc vai trò tự tạo; bản cập nhật sau không tự thêm
-	// quyền vào.
+	// Nhóm đã bị shop sửa; bản cập nhật sau không tự thêm quyền vào.
 	Customized bool  `json:"customized"`
 	Version    int64 `json:"version"`
-	// Số nhân viên đang hoạt động có ít nhất một gán của vai trò này.
+	// Số nhân viên đang hoạt động ở nhóm này.
 	HolderCount int64    `json:"holderCount"`
 	Permissions []string `json:"permissions"`
+	// Nhóm có cột trên bảng Phân quyền nhóm.
+	HasColumn bool `json:"hasColumn"`
 }
 
 // GetID returns the value of ID.
@@ -57165,6 +57168,11 @@ func (s *Role) GetPermissions() []string {
 	return s.Permissions
 }
 
+// GetHasColumn returns the value of HasColumn.
+func (s *Role) GetHasColumn() bool {
+	return s.HasColumn
+}
+
 // SetID sets the value of ID.
 func (s *Role) SetID(val uuid.UUID) {
 	s.ID = val
@@ -57203,6 +57211,11 @@ func (s *Role) SetHolderCount(val int64) {
 // SetPermissions sets the value of Permissions.
 func (s *Role) SetPermissions(val []string) {
 	s.Permissions = val
+}
+
+// SetHasColumn sets the value of HasColumn.
+func (s *Role) SetHasColumn(val bool) {
+	s.HasColumn = val
 }
 
 func (*Role) archiveRoleRes() {}
@@ -62017,6 +62030,44 @@ func (s *SetShipmentManualStatusRequestTo) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/SetStaffAccessRequest
+type SetStaffAccessRequest struct {
+	RoleKey string `json:"roleKey"`
+	// Các kho được giao; null là toàn shop.
+	WarehouseIds []uuid.UUID `json:"warehouseIds"`
+	Version      int64       `json:"version"`
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *SetStaffAccessRequest) GetRoleKey() string {
+	return s.RoleKey
+}
+
+// GetWarehouseIds returns the value of WarehouseIds.
+func (s *SetStaffAccessRequest) GetWarehouseIds() []uuid.UUID {
+	return s.WarehouseIds
+}
+
+// GetVersion returns the value of Version.
+func (s *SetStaffAccessRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetRoleKey sets the value of RoleKey.
+func (s *SetStaffAccessRequest) SetRoleKey(val string) {
+	s.RoleKey = val
+}
+
+// SetWarehouseIds sets the value of WarehouseIds.
+func (s *SetStaffAccessRequest) SetWarehouseIds(val []uuid.UUID) {
+	s.WarehouseIds = val
+}
+
+// SetVersion sets the value of Version.
+func (s *SetStaffAccessRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
 // Địa chỉ lấy hàng của kho (của shop, không phải của khách).
 // Ref: #/components/schemas/SetWarehousePickupRequest
 type SetWarehousePickupRequest struct {
@@ -64477,8 +64528,17 @@ type StaffMember struct {
 	Status      StaffMemberStatus `json:"status"`
 	Version     int64             `json:"version"`
 	CreatedAt   time.Time         `json:"createdAt"`
-	Grants      []StaffGrant      `json:"grants"`
-	Warnings    []ScopeWarning    `json:"warnings"`
+	// Nhóm quyền; null là chưa xếp nhóm.
+	RoleKey NilString `json:"roleKey"`
+	// Các kho được giao; null là toàn shop.
+	WarehouseIds []uuid.UUID `json:"warehouseIds"`
+	// Có quyền riêng, không theo nhóm.
+	HasOwnPermissions bool `json:"hasOwnPermissions"`
+	IsOwner           bool `json:"isOwner"`
+	// Dạng cũ của roleKey và warehouseIds; rỗng khi chưa xếp nhóm.
+	Grants []StaffGrant `json:"grants"`
+	// Không còn cảnh báo nào (ADR-50); luôn rỗng.
+	Warnings []ScopeWarning `json:"warnings"`
 }
 
 // GetID returns the value of ID.
@@ -64509,6 +64569,26 @@ func (s *StaffMember) GetVersion() int64 {
 // GetCreatedAt returns the value of CreatedAt.
 func (s *StaffMember) GetCreatedAt() time.Time {
 	return s.CreatedAt
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *StaffMember) GetRoleKey() NilString {
+	return s.RoleKey
+}
+
+// GetWarehouseIds returns the value of WarehouseIds.
+func (s *StaffMember) GetWarehouseIds() []uuid.UUID {
+	return s.WarehouseIds
+}
+
+// GetHasOwnPermissions returns the value of HasOwnPermissions.
+func (s *StaffMember) GetHasOwnPermissions() bool {
+	return s.HasOwnPermissions
+}
+
+// GetIsOwner returns the value of IsOwner.
+func (s *StaffMember) GetIsOwner() bool {
+	return s.IsOwner
 }
 
 // GetGrants returns the value of Grants.
@@ -64551,6 +64631,26 @@ func (s *StaffMember) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
+// SetRoleKey sets the value of RoleKey.
+func (s *StaffMember) SetRoleKey(val NilString) {
+	s.RoleKey = val
+}
+
+// SetWarehouseIds sets the value of WarehouseIds.
+func (s *StaffMember) SetWarehouseIds(val []uuid.UUID) {
+	s.WarehouseIds = val
+}
+
+// SetHasOwnPermissions sets the value of HasOwnPermissions.
+func (s *StaffMember) SetHasOwnPermissions(val bool) {
+	s.HasOwnPermissions = val
+}
+
+// SetIsOwner sets the value of IsOwner.
+func (s *StaffMember) SetIsOwner(val bool) {
+	s.IsOwner = val
+}
+
 // SetGrants sets the value of Grants.
 func (s *StaffMember) SetGrants(val []StaffGrant) {
 	s.Grants = val
@@ -64564,6 +64664,7 @@ func (s *StaffMember) SetWarnings(val []ScopeWarning) {
 func (*StaffMember) createStaffRes()        {}
 func (*StaffMember) lockStaffRes()          {}
 func (*StaffMember) replaceStaffGrantsRes() {}
+func (*StaffMember) setStaffAccessRes()     {}
 func (*StaffMember) unlockStaffRes()        {}
 
 type StaffMemberStatus string

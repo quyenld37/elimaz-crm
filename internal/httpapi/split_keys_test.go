@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -257,12 +258,13 @@ func oldRoleUsers(t *testing.T, staff *testkit.Staff, tenant uuid.UUID, pairs ma
 	users := map[string]uuid.UUID{}
 	for old := range pairs {
 		users[old] = staff.User(t, tenant, "cu-"+old+"@elimaz.test", "active")
-		staff.Grant(t, tenant, users[old], []string{old}, "all", "")
+		staff.GrantOld(t, tenant, users[old], []string{old}, "all", "")
 	}
 	return users
 }
 
-// runSplitBackfill chạy khối điền của các tệp migration hai lượt (lượt sau không được đổi gì, không được lỗi).
+// runSplitBackfill chạy khối điền của các tệp migration hai lượt (lượt sau không được đổi gì, không được lỗi), rồi các bước
+// sau migrate như vai trò migrate: đồng bộ nhóm mẫu, chuyển người của mô hình cũ.
 func runSplitBackfill(t *testing.T, staff *testkit.Staff, files ...string) {
 	t.Helper()
 	for range 2 {
@@ -271,6 +273,12 @@ func runSplitBackfill(t *testing.T, staff *testkit.Staff, files ...string) {
 				t.Fatalf("chạy khối điền của %s: %v", file, err)
 			}
 		}
+	}
+	if _, err := identity.SyncDefaultRoles(t.Context(), staff.Owner); err != nil {
+		t.Fatal(err)
+	}
+	if err := identity.ConvertAccess(t.Context(), staff.Owner, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
 	}
 }
 

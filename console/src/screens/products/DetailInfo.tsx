@@ -211,8 +211,8 @@ export function DetailInfo({
                 <li key={v.id} className="flex items-start justify-between gap-3 px-4 py-2">
                   <div className="min-w-0">
                     <div className="font-semibold">{variantLabel(v)}</div>
-                    <div className="text-xs break-all text-foreground-mid tabular-nums">{v.sku}</div>
-                    <div className="text-xs break-all text-foreground-mid tabular-nums">{v.barcode}</div>
+                    <div className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{v.sku}</div>
+                    <div className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{v.barcode}</div>
                   </div>
                   <div className="shrink-0 text-right">
                     <Money value={v.price} />

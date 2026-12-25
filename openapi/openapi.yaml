@@ -246,7 +246,8 @@ paths:
   /api/v1/identity/users/{id}/grants:
     put:
       operationId: replaceStaffGrants
-      summary: Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không vượt quyền của mình)
+      deprecated: true
+      summary: Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một hay nhiều kho
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"
@@ -266,10 +267,33 @@ paths:
                 $ref: "#/components/schemas/StaffMember"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/staff/{id}/access:
+    put:
+      operationId: setStaffAccess
+      summary: Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và kho của mình, không sửa tài khoản chủ)
+      x-permission: identity.users.manage
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetStaffAccessRequest"
+      responses:
+        "200":
+          description: Nhân viên sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/users/{id}/lock:
     post:
       operationId: lockStaff
-      summary: Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)
+      summary: Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"
@@ -318,7 +342,8 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createRole
-      summary: Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có mọi quyền đó ở toàn shop)
+      deprecated: true
+      summary: Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed
       x-permission: identity.roles.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -379,7 +404,8 @@ paths:
   /api/v1/identity/roles/{id}/archive:
     post:
       operationId: archiveRole
-      summary: Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ được vai trò Chủ)
+      deprecated: true
+      summary: Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed
       x-permission: identity.roles.manage
       parameters:
         - $ref: "#/components/parameters/RoleID"
@@ -13394,8 +13420,8 @@ components:
         - last_owner
         - owner_role_locked
         - role_archived
-        - role_in_use
         - role_name_taken
+        - roles_fixed
         - unknown_permission
         # Khóa dịch vụ của website (Task 189)
         - ip_not_allowed
@@ -13823,11 +13849,12 @@ components:
           type: string
         grants:
           type: array
-          description: Chỉ grant có hiệu lực; quyền quản trị gán theo kho, theo Page nằm ở warnings (Task 315)
+          description: Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
           items:
             $ref: "#/components/schemas/Grant"
         warnings:
           type: array
+          description: Không còn cảnh báo nào (ADR-50); luôn rỗng
           items:
             $ref: "#/components/schemas/ScopeWarning"
     ScopeWarning:
@@ -13869,7 +13896,7 @@ components:
           description: Mã đích (Page, kho); rỗng khi scopeType là all
     StaffMember:
       type: object
-      required: [id, email, displayName, status, version, createdAt, grants]
+      required: [id, email, displayName, status, version, createdAt, grants, roleKey, warehouseIds, hasOwnPermissions, isOwner]
       properties:
         id:
           type: string
@@ -13887,12 +13914,30 @@ components:
         createdAt:
           type: string
           format: date-time
+        roleKey:
+          type: string
+          nullable: true
+          description: Nhóm quyền; null là chưa xếp nhóm
+        warehouseIds:
+          type: array
+          nullable: true
+          description: Các kho được giao; null là toàn shop
+          items:
+            type: string
+            format: uuid
+        hasOwnPermissions:
+          type: boolean
+          description: Có quyền riêng, không theo nhóm
+        isOwner:
+          type: boolean
         grants:
           type: array
+          description: Dạng cũ của roleKey và warehouseIds; rỗng khi chưa xếp nhóm
           items:
             $ref: "#/components/schemas/StaffGrant"
         warnings:
           type: array
+          description: Không còn cảnh báo nào (ADR-50); luôn rỗng
           items:
             $ref: "#/components/schemas/ScopeWarning"
     CreateStaffRequest:
@@ -13907,6 +13952,26 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+    SetStaffAccessRequest:
+      type: object
+      required: [roleKey, warehouseIds, version]
+      properties:
+        roleKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+        warehouseIds:
+          type: array
+          nullable: true
+          minItems: 1
+          maxItems: 100
+          description: Các kho được giao; null là toàn shop
+          items:
+            type: string
+            format: uuid
+        version:
+          type: integer
+          format: int64
     ReplaceGrantsRequest:
       type: object
       required: [version, grants]
@@ -13991,7 +14056,7 @@ components:
           type: integer
     Role:
       type: object
-      required: [id, key, name, status, customized, version, holderCount, permissions]
+      required: [id, key, name, status, customized, version, holderCount, permissions, hasColumn]
       properties:
         id:
           type: string
@@ -14005,18 +14070,21 @@ components:
           enum: [active, archived]
         customized:
           type: boolean
-          description: Vai trò mẫu đã bị sửa hoặc vai trò tự tạo; bản cập nhật sau không tự thêm quyền vào
+          description: Nhóm đã bị shop sửa; bản cập nhật sau không tự thêm quyền vào
         version:
           type: integer
           format: int64
         holderCount:
           type: integer
           format: int64
-          description: Số nhân viên đang hoạt động có ít nhất một gán của vai trò này
+          description: Số nhân viên đang hoạt động ở nhóm này
         permissions:
           type: array
           items:
             type: string
+        hasColumn:
+          type: boolean
+          description: Nhóm có cột trên bảng Phân quyền nhóm
     CreateRoleRequest:
       type: object
       required: [name, permissions]
