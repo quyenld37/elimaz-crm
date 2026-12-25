@@ -539,6 +539,18 @@ func TestFallbackImport_SystemSourceNameTaken(t *testing.T) {
 	}
 }
 
+// D4-1 (2) khi tên nhân viên chỉ khác hoa thường: vẫn coi là trùng, nguồn hệ thống lấy tên kế.
+func TestFallbackImport_SystemSourceNameTakenOtherCase(t *testing.T) {
+	t.Parallel()
+	e := newFbEnv(t)
+	e.sku("FB-A", 100_000, 10)
+	mustSource(e, "DỰ PHÒNG")
+	wantCounts(t, e.importAll(line("S1", "FB-A", "1")), 1, 1, 0, 0)
+	if got := e.sources(); got["DỰ PHÒNG"] != "" || got["Dự phòng (hệ thống)"] != order.SourceKeyFallback {
+		t.Errorf("nguồn %v", got)
+	}
+}
+
 // D4-1 (3), (4): nhân viên đổi tên và tắt nguồn fallback → lô sau dùng đúng dòng đó, tạo đủ đơn, warnings
 // {fallback_source_inactive}, nguồn vẫn tắt, giữ tên, không thêm nguồn.
 func TestFallbackImport_SystemSourceRenamedInactive(t *testing.T) {
