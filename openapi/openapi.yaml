@@ -13980,6 +13980,9 @@ components:
                 maximum: 10000
               lineDiscount:
                 $ref: "#/components/schemas/Money"
+              unitPrice:
+                $ref: "#/components/schemas/Money"
+                description: Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn chốt live gửi → 400
         shipAddress:
           $ref: "#/components/schemas/ShipAddress"
         shippingFee:
@@ -19481,7 +19484,7 @@ components:
         itemId:
           type: string
           format: uuid
-          description: Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới
+          description: Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới
         variantId:
           type: string
           format: uuid
@@ -19492,6 +19495,9 @@ components:
           maximum: 10000
         lineDiscount:
           $ref: "#/components/schemas/Money"
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+          description: Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá hiện hành. Đơn web, đơn chốt live gửi → 400
     UpdateOrderRequest:
       type: object
       additionalProperties: false
