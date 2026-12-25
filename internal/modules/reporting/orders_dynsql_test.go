@@ -373,10 +373,16 @@ func explainOrdersReport(t *testing.T, e setEnv, f OrderFilter) {
 // explainNoSeqScan: câu q (dựng không lỗi) chạy EXPLAIN bằng crm_app không có Seq Scan.
 func explainNoSeqScan(t *testing.T, e setEnv, name, q string, buildErr error, args []any) {
 	t.Helper()
+	explainNoSeqScanOn(t, e.st.App, e.tenant, name, q, buildErr, args)
+}
+
+// explainNoSeqScanOn như explainNoSeqScan trên pool d (reportDB: đúng thiết lập của TxReport).
+func explainNoSeqScanOn(t *testing.T, d *db.DB, tenant uuid.UUID, name, q string, buildErr error, args []any) {
+	t.Helper()
 	if buildErr != nil {
 		t.Fatalf("%s: %v", name, buildErr)
 	}
-	nodes, err := testkit.ExplainAsApp(t.Context(), e.st.App, e.tenant, q, args...)
+	nodes, err := testkit.ExplainAsApp(t.Context(), d, tenant, q, args...)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}

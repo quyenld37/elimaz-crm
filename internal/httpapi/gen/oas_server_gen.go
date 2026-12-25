@@ -1364,6 +1364,15 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/orders
 	GetSalesOrdersReport(ctx context.Context, params GetSalesOrdersReportParams) (GetSalesOrdersReportRes, error)
+	// GetSalesOverview implements getSalesOverview operation.
+	//
+	// Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam,
+	// ở mọi trạng thái, kể cả đơn hủy và đơn hoàn (như Tổng quan của Nhanh); khác
+	// getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền trên một số Page
+	// chỉ thấy đơn của các Page đó.
+	//
+	// GET /api/v1/reports/sales/overview
+	GetSalesOverview(ctx context.Context, params GetSalesOverviewParams) (GetSalesOverviewRes, error)
 	// GetSalesReportFilters implements getSalesReportFilters operation.
 	//
 	// Lựa chọn của bộ lọc báo cáo bán hàng trong phạm vi người xem: nguồn, nhân
