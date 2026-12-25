@@ -11,11 +11,11 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 2/5 | ⬜ Chưa |
 | Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
-| Cài đặt | 3/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Cài đặt | 3/6 | ⬜ Chưa | 1/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 0/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 0/7 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả tám** | **19/48** | | **10/45** | |
+| **Cả tám** | **19/48** | | **11/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -114,9 +114,9 @@ Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module;
 | Màn 5 | Mẫu in | Opus | 🔄 Đang làm | 25/12 | `feat/cai-dat-man-hinh-2512` |
 | Màn 6 | Nguồn đơn hàng | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| CD-1 | Thông tin shop | Sonnet | 🔄 Đang làm | 25/12 | Pull request 81: reviewer ĐẠT, chờ CI |
+| CD-1 | Thông tin shop | Sonnet | ✅ Đã pass | 25/12 | Pull request 81: reviewer ĐẠT, CI xanh; đã gộp |
 | CD-2 | Phí ship báo khách | Opus | 🔄 Đang làm | 25/12 | Pull request 87: reviewer ĐẠT, chờ CI |
-| CD-3 | Mẫu in và lịch sử | Opus | 🔄 Đang làm | 25/12 | `feat/cd-3-mau-in-2512` |
+| CD-3 | Mẫu in và lịch sử | Opus | 🔄 Đang làm | 25/12 | Pull request 97: reviewer ĐẠT, chờ CI |
 | Màn 8 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
 | Việc 10 | Nhật ký thao tác, Việc nền lỗi |  | 🔒 Khóa |  |  |
 | Việc 11 | Các mục máy chủ chưa có gì |  | 🔒 Khóa |  |  |
