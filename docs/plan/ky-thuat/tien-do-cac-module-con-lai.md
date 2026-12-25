@@ -10,12 +10,12 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 3/5 | ⬜ Chưa |
-| Phân quyền | 6/7 | ⬜ Chưa | 1/8 | ⬜ Chưa |
+| Phân quyền | 6/7 | ⬜ Chưa | 2/8 | ⬜ Chưa |
 | Cài đặt | 3/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 5/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 4/7 | ⬜ Chưa | 4/5 | ⬜ Chưa |
-| **Cả tám** | **34/48** | | **20/46** | |
+| **Cả tám** | **34/48** | | **21/46** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -135,8 +135,8 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 | Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ✅ Đã pass | 25/12 | Commit `aac1c454`, dọn mã trùng `7b9278ce`; tsc, eslint, build sạch; vitest 1237 test đạt; jscpd 0 đoạn trùng; hết phiên khi đang gõ đơn không mất chữ; điều phối xem ảnh 1512, 375. Chưa kiểm 768, Safari, máy chủ thật |
 | Màn 7 | Tự kiểm trọn luồng | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/phan-quyen-man-hinh-2512` |
 | PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | ✅ Đã pass | 25/12 | Pull request 88 đã gộp (`91bcb7c1`): 14 khóa mới gồm quyền sửa giá bán; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
-| PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/pq-2-tach-khoa-kho-2512` |
-| PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ⬜ Chưa |  |  |
+| PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ✅ Đã pass | 25/12 | Pull request 133 đã gộp (`ddbd59b3`): 24 khóa mới; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
+| PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/pq-3-mot-nguoi-mot-nhom-2512` |
 | PQ-4 | API bảng tích, quyền riêng | Opus | ⬜ Chưa |  |  |
 | PQ-5 | Giới hạn xem đơn | Opus | ⬜ Chưa |  |  |
 | PQ-6 | Che SĐT | Opus | ⬜ Chưa |  |  |
