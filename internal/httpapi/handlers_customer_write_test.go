@@ -52,8 +52,8 @@ func newCustomerAPIEnv(t *testing.T) *customerAPIEnv {
 		}
 	}
 	e.tenant, e.other = e.staff.Tenant(t, "A"), e.staff.Tenant(t, "B")
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerWriter, "active"), []string{"customer.read", "customer.write"}, "all", "")
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerReader, "active"), []string{"customer.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerWriter, "active"), []string{"customer.read", "customer.detail", "customer.create", "customer.write"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerReader, "active"), []string{"customer.read", "customer.detail"}, "all", "")
 	e.serve()
 	return e
 }

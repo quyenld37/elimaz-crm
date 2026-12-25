@@ -1,0 +1,11 @@
+
+<section class="phieu">
+  <b>{{tenShop}}</b><br>{{diaChiShop}} · {{sdtShop}}
+  <h1>Phiếu trả hàng</h1><div class="giua">{{maPhieu}} · {{ngay}} · Đơn gốc {{maDon}}</div>
+  <p>Khách hàng: <b>{{tenKhach}}</b> - {{sdt}}</p>
+  <table><thead><tr><th>STT</th><th>Sản phẩm</th><th>SL</th><th>Giá bán</th><th>Tiền trả</th></tr></thead>
+  <tbody>{{#sanPham}}<tr><td>{{stt}}</td><td>{{ten}}</td><td>{{sl}}</td><td>{{gia}}</td><td>{{tien}}</td></tr>{{/sanPham}}</tbody></table>
+  <div class="tong">Phí trả hàng: {{phi}}<br><b>Cần trả khách: {{tong}}</b></div>
+  {{#ghiChu}}<p>Ghi chú: {{ghiChu}}</p>{{/ghiChu}}
+  <div class="ky"><div>Khách hàng</div><div>Nhân viên</div></div>
+</section>

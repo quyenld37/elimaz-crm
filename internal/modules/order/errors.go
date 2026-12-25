@@ -99,6 +99,17 @@ var (
 	// ErrFallbackImportExists: tệp bảng tính dự phòng (cùng nội dung) đã nhập; lỗi cụ thể là *FallbackImportExistsError
 	// (Task 268).
 	ErrFallbackImportExists = errors.New("order: tệp đơn dự phòng đã nhập")
+
+	// Sentinel của tách khóa quyền (PQ-1).
+
+	// ErrSourceOrderNotFound: đơn gốc của lần sao chép không có hoặc đã xóa.
+	ErrSourceOrderNotFound = errors.New("order: không có đơn gốc để sao chép")
+	// ErrDiscountForbidden: người sửa không được đổi giảm tay (EditInput.KeepDiscounts) mà giảm tay sau sửa khác bản đang
+	// lưu.
+	ErrDiscountForbidden = errors.New("order: không được đổi giảm giá tay")
+	// ErrPriceForbidden: người lên, sửa đơn không được gõ giá bán (KeepPrices) mà đơn giá khác giá niêm yết (đơn mới,
+	// dòng mới) hay khác giá đang lưu (dòng đang có).
+	ErrPriceForbidden = errors.New("order: không được sửa giá bán")
 )
 
 // FallbackImportExistsError là chi tiết của ErrFallbackImportExists: bản nhập đã có của cùng tệp.

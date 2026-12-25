@@ -36,7 +36,7 @@ func (h *handler) AddCustomerNote(ctx context.Context, req *gen.AddCustomerNoteR
 	})
 }
 
-// GetCustomerTimeline (GET /api/v1/customers/{id}/timeline, customer.read): dòng thời gian của cả nhóm khách, mới
+// GetCustomerTimeline (GET /api/v1/customers/{id}/timeline, customer.detail): dòng thời gian của cả nhóm khách, mới
 // nhất trước, trang theo nextCursor; con trỏ hỏng → 400 invalid_input; khách không có hay của tenant khác → 404. Gộp
 // thêm hội thoại và cuộc gọi (C7, Task 169) trên các Page người xem có conversation.read: lấy tối đa limit mục từ
 // customer.Timeline và từ queries.ChatTimeline sau cùng con trỏ, gộp theo (at, kind, ref_id) giảm dần, cắt limit.

@@ -14,6 +14,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { keepOnToast } from "./keepOnToast";
+import { useReturnFocus } from "./returnFocus";
 
 export type PopupTone = "primary" | "danger" | "warning";
 const TONE: Readonly<Record<PopupTone, string>> = {
@@ -46,6 +47,7 @@ export function Popup({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog
       open
@@ -61,6 +63,7 @@ export function Popup({
         onEscapeKeyDown={(e) => {
           if (dirty) e.preventDefault();
         }}
+        onCloseAutoFocus={returnFocus}
         className={cn("flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl", SIZE[size])}
       >
         <DialogHeader className="shrink-0 flex-row items-center gap-3.5 border-b py-4 pr-12 pl-5 has-[+[data-slot=dialog-footer]]:border-b-0">
@@ -78,9 +81,28 @@ export function Popup({
   );
 }
 
-export function PopupBody({ className, children }: { className?: string; children: ReactNode }) {
+export function PopupBody({
+  className,
+  onEnter,
+  children,
+}: {
+  className?: string;
+  /** Enter trong ô gõ chữ (không phải ô chọn): như bấm nút chính. */
+  onEnter?: () => void;
+  children: ReactNode;
+}) {
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 [&>*]:shrink-0", className)}>
+    <div
+      onKeyDown={(e) => {
+        const el = e.target;
+        // Enter đang chốt chữ của bộ gõ tiếng Việt, giữ phím, hay đang chọn trong danh sách xổ xuống thì thôi.
+        if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || e.repeat) return;
+        if (onEnter === undefined || !(el instanceof HTMLInputElement) || el.role === "combobox") return;
+        e.preventDefault();
+        onEnter();
+      }}
+      className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 [&>*]:shrink-0", className)}
+    >
       {children}
     </div>
   );

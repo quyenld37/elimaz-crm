@@ -13,17 +13,17 @@ import (
 )
 
 const (
-	purchaseViewer = "xem-lich-su-mua@elimaz.test" // customer.read, order.read
+	purchaseViewer = "xem-lich-su-mua@elimaz.test" // customer.detail, order.read
 	purchaseNoCust = "xem-don-khong-khach@elimaz.test"
 )
 
-// TestCustomerPurchasesAPI (plan khách hàng máy chủ, PR KH-3): GET /customers/{id}/purchases cần cả customer.read và
+// TestCustomerPurchasesAPI (plan khách hàng máy chủ, PR KH-3): GET /customers/{id}/purchases cần cả customer.detail và
 // order.read (thiếu một → 403); dòng mua, dòng trả đủ trường, dòng trả không có discount; con trỏ hỏng, type lạ → 400;
 // khách không có hay của tenant khác → 404; không tên, SĐT khách trong log.
 func TestCustomerPurchasesAPI(t *testing.T) {
 	t.Parallel()
 	e := newCustomerAPIEnv(t)
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, purchaseViewer, "active"), []string{"customer.read", "order.read"},
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, purchaseViewer, "active"), []string{"customer.detail", "order.read"},
 		"all", "")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, purchaseNoCust, "active"), []string{"order.read"}, "all", "")
 	got := mustOK(t, "createCustomer", e.send(http.MethodPost, "/api/v1/customers", customerWriter,
@@ -83,7 +83,7 @@ func TestCustomerPurchasesAPI(t *testing.T) {
 	expect(t, "khách không có", e.send(http.MethodGet, "/api/v1/customers/"+uuid.NewString()+"/purchases",
 		purchaseViewer, ""), http.StatusNotFound, "not_found")
 	e.staff.Grant(t, e.other, e.staff.User(t, e.other, "lich-su-b@elimaz.test", "active"),
-		[]string{"customer.read", "order.read"}, "all", "")
+		[]string{"customer.detail", "order.read"}, "all", "")
 	expect(t, "khách của tenant khác", e.send(http.MethodGet, path, "lich-su-b@elimaz.test", ""),
 		http.StatusNotFound, "not_found")
 

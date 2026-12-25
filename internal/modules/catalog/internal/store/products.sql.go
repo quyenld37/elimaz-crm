@@ -168,11 +168,17 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (I
 }
 
 const listDeletedProducts = `-- name: ListDeletedProducts :many
-SELECT id, code, name, status, version, deleted_at, deleted_by
-FROM catalog.products
-WHERE seller_id = $1 AND deleted_at IS NOT NULL AND purged_at IS NULL
-  AND deleted_at > now() - make_interval(days => $2::int)
-ORDER BY deleted_at DESC, id DESC
+SELECT p.id, p.code, p.name, p.status, p.version, p.deleted_at, p.deleted_by,
+       i.image_id AS cover_image_id, i.file_id AS cover_file_id
+FROM catalog.products AS p
+LEFT JOIN catalog.product_images_v AS i ON i.image_id = (
+    SELECT f.image_id FROM catalog.product_images_v AS f
+    WHERE f.product_id = p.id
+    ORDER BY f.position, f.image_id
+    LIMIT 1)
+WHERE p.seller_id = $1 AND p.deleted_at IS NOT NULL AND p.purged_at IS NULL
+  AND p.deleted_at > now() - make_interval(days => $2::int)
+ORDER BY p.deleted_at DESC, p.id DESC
 LIMIT $3::int
 `
 
@@ -183,16 +189,19 @@ type ListDeletedProductsParams struct {
 }
 
 type ListDeletedProductsRow struct {
-	ID        uuid.UUID
-	Code      string
-	Name      string
-	Status    string
-	Version   int64
-	DeletedAt pgtype.Timestamptz
-	DeletedBy *uuid.UUID
+	ID           uuid.UUID
+	Code         string
+	Name         string
+	Status       string
+	Version      int64
+	DeletedAt    pgtype.Timestamptz
+	DeletedBy    *uuid.UUID
+	CoverImageID *uuid.UUID
+	CoverFileID  *uuid.UUID
 }
 
 // "Đã xóa": mẫu xóa trong keep_days ngày gần nhất, chưa dọn, mới xóa trước (index products_deleted); tối đa lim.
+// Ảnh bìa: ảnh đang hiện đứng đầu của mẫu, như listProducts (xóa mẫu không đụng dòng ảnh); NULL khi không có ảnh.
 func (q *Queries) ListDeletedProducts(ctx context.Context, arg ListDeletedProductsParams) ([]ListDeletedProductsRow, error) {
 	rows, err := q.db.Query(ctx, listDeletedProducts, arg.SellerID, arg.KeepDays, arg.Lim)
 	if err != nil {
@@ -210,6 +219,8 @@ func (q *Queries) ListDeletedProducts(ctx context.Context, arg ListDeletedProduc
 			&i.Version,
 			&i.DeletedAt,
 			&i.DeletedBy,
+			&i.CoverImageID,
+			&i.CoverFileID,
 		); err != nil {
 			return nil, err
 		}

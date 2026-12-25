@@ -89,7 +89,8 @@ type errorBody struct {
 	// Chỉ có ở quote_changed (Task 194): báo giá CRM hiện tại (WebQuote); item_unavailable: biến thể không bán được.
 	Quote      json.RawMessage `json:"quote,omitempty"`
 	VariantIDs []string        `json:"variantIds,omitempty"`
-	// Chỉ có ở template_variable_missing (M4 Task 161): tên biến của mẫu thiếu giá trị.
+	// Chỉ có ở template_variable_missing (M4 Task 161): tên biến của mẫu thiếu giá trị; print_template_keyword,
+	// print_template_unsafe (CD-3): chỗ sai của mẫu in.
 	Name *string `json:"name,omitempty"`
 	// Chỉ có ở send_not_allowed (M4, Task 156): lý do chính sách gửi của kênh và hạn cửa sổ.
 	DenyReason *string    `json:"denyReason,omitempty"`
@@ -298,6 +299,9 @@ func detailedError(err error) (errorBody, int, bool) {
 		return body, status, true
 	}
 	if body, status, ok := orderFallbackDetail(err); ok {
+		return body, status, true
+	}
+	if body, status, ok := printTemplateDetail(err); ok {
 		return body, status, true
 	}
 	if e, ok := errors.AsType[*order.SettingOutOfRangeError](err); ok {

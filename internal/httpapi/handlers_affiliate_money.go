@@ -26,6 +26,7 @@ func attributionOut(r affiliate.AttributionRow) gen.Attribution {
 		AffiliateCode: r.AffiliateCode.String, AffiliateName: r.AffiliateName, SourceType: gen.AttributionSourceType(a.SourceType),
 		Model: a.Model, WindowDays: a.WindowDays, ReviewStatus: gen.AttributionReviewStatus(a.ReviewStatus), ReviewReason: a.ReviewReason,
 		AttributedAt: a.AttributedAt, GrandTotal: gen.NewOptMoney(gen.Money(r.GrandTotal)), Commission: gen.Money(r.Commission), Version: a.Version,
+		ReviewNote: nonEmpty(a.ReviewNote), ReviewedBy: optUUIDOut(a.ReviewedBy), ReviewedByName: nonEmpty(r.ReviewedByName), ReviewedAt: optTime(a.ReviewedAt),
 	}
 }
 
@@ -79,7 +80,8 @@ func (h *handler) ListAffiliateAttributions(ctx context.Context, params gen.List
 	return out, nil
 }
 
-// attributionAction chạy change (đổi một ghi nhận) rồi trả ghi nhận dạng danh sách kèm audit.
+// attributionAction chạy change (đổi một ghi nhận) rồi trả ghi nhận dạng danh sách kèm audit. Lý do nhân viên nhập là chữ tự
+// do, có thể có dữ liệu cá nhân: chỉ ở review_note, không vào audit.
 func (h *handler) attributionAction(ctx context.Context, action string,
 	change func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error),
 ) (*gen.Attribution, error) {
@@ -140,7 +142,7 @@ func (h *handler) SetAffiliateOrderAttribution(ctx context.Context, req *gen.Set
 	return h.attributionAction(ctx, "affiliate.attribution.set", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
 		override := identity.Can(u, "affiliate.attribution.override", nil)
 		a, err := w.SetOrderAttribution(ctx, tx, params.OrderId, optUUID(req.AffiliateId), req.Version.Or(0), req.Reason, override, affActor(u), h.now())
-		return a, map[string]any{"affiliateId": a.AffiliateID, "reviewStatus": a.ReviewStatus, "override": override, "reason": req.Reason}, err //nolint:wrapcheck // sentinel của affiliate
+		return a, map[string]any{"affiliateId": a.AffiliateID, "reviewStatus": a.ReviewStatus, "override": override}, err //nolint:wrapcheck // sentinel của affiliate
 	})
 }
 
