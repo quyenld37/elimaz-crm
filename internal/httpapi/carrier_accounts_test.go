@@ -54,7 +54,7 @@ func newCAEnv(t *testing.T) *caEnv {
 	e := &caEnv{t: t, staff: oe.staff, keys: oe.keys, shop: oe.shop}
 	tenant := e.shop.Tenant
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, caManager, "active"), []string{
-		"fulfillment.carrier_accounts.read", "fulfillment.carrier_accounts.manage", "fulfillment.settings.manage",
+		"fulfillment.carrier_accounts.read", "fulfillment.carrier_accounts.manage", "fulfillment.settings.manage", "shop.settings.manage",
 	}, "all", "")
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, caReader, "active"), []string{"fulfillment.carrier_accounts.read"}, "all", "")
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, caNobody, "active"), []string{"fulfillment.read"}, "all", "")
@@ -235,7 +235,7 @@ func (e *caEnv) lifecycle(id string) {
 }
 
 // setWarehousePickup: ghi → warehouses_v có địa chỉ mới, version 2, audit chỉ có tên trường; version cũ → 409; SĐT
-// sai → 422 invalid_phone; không quyền fulfillment.settings.manage → 403.
+// sai → 422 invalid_phone; không quyền shop.settings.manage → 403.
 func TestWarehousePickupAPI(t *testing.T) {
 	t.Parallel()
 	e := newCAEnv(t)
@@ -271,7 +271,7 @@ func TestWarehousePickupAPI(t *testing.T) {
 }
 
 // getWarehousePickup (Task 132): chưa ghi → chỉ version; sau khi ghi → đủ trường, SĐT đã chuẩn hóa, version mới; không
-// quyền fulfillment.settings.manage → 403; kho lạ → 404.
+// quyền shop.settings.manage → 403; kho lạ → 404.
 func TestWarehousePickupAPI_Get(t *testing.T) {
 	t.Parallel()
 	e := newCAEnv(t)
@@ -300,7 +300,36 @@ func TestWarehousePickupAPI_Get(t *testing.T) {
 	}
 }
 
-// Task 536: địa chỉ lấy hàng là cài đặt toàn shop (fulfillment.settings.manage là ScopeShop). Người chỉ được gán quyền
+// Câu trả của get/setWarehousePickup kèm wardName khi kho đã có xã và mã còn trong danh mục (xã ngoài 50 xã đầu của
+// listAdminUnits vẫn hiện tên); chưa có địa chỉ hay mã không còn trong danh mục thì không có trường này.
+func TestWarehousePickupAPI_WardName(t *testing.T) {
+	t.Parallel()
+	e := newCAEnv(t)
+	e.staff.SeedAdminUnits(t)
+	path := "/api/v1/inventory/warehouses/" + e.shop.Warehouse.String() + "/pickup"
+	code, b, _ := e.send(http.MethodGet, path, caManager, "")
+	if name, ok := b["wardName"]; code != http.StatusOK || ok {
+		t.Fatalf("chưa có địa chỉ: %d, wardName %v", code, name)
+	}
+	for i, c := range []struct {
+		name, ward string
+		want       any
+	}{
+		{"xã trong danh mục", testkit.SampleWardCode, "Phường Bến Thử"},
+		{"mã xã không còn trong danh mục", "KHONGCO", nil},
+	} {
+		put := fmt.Sprintf(`{"version":%d,"name":"Kho MAIN","phone":"0901234567","line":"Số 1 đường Thử","provinceCode":%q,"wardCode":%q}`,
+			i+1, testkit.SampleProvinceCode, c.ward)
+		for _, r := range []struct{ method, body string }{{http.MethodPut, put}, {http.MethodGet, ""}} {
+			code, b, _ := e.send(r.method, path, caManager, r.body)
+			if code != http.StatusOK || b["wardCode"] != c.ward || b["wardName"] != c.want {
+				t.Errorf("%s, %s: %d, wardCode %v, wardName %v", c.name, r.method, code, b["wardCode"], b["wardName"])
+			}
+		}
+	}
+}
+
+// Task 536: địa chỉ lấy hàng là cài đặt toàn shop (shop.settings.manage là ScopeShop). Người chỉ được gán quyền
 // đó theo kho — kể cả đúng kho MAIN — bị 403 ở GET và PUT, PUT không ghi gì; quản lý toàn shop của tenant B đọc, ghi
 // kho của tenant A → 404, dữ liệu của A không đổi.
 func TestWarehousePickupAPI_ScopeAndTenant(t *testing.T) {
@@ -308,10 +337,10 @@ func TestWarehousePickupAPI_ScopeAndTenant(t *testing.T) {
 	e := newCAEnv(t)
 	const scoped, managerB = "cai-dat-theo-kho@elimaz.test", "quan-ly-hang-b@elimaz.test"
 	tenant := e.shop.Tenant
-	e.staff.Grant(t, tenant, e.staff.User(t, tenant, scoped, "active"), []string{"fulfillment.settings.manage"},
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, scoped, "active"), []string{"shop.settings.manage"},
 		"warehouse", e.shop.Warehouse.String())
 	other := e.staff.Tenant(t, "B")
-	e.staff.Grant(t, other, e.staff.User(t, other, managerB, "active"), []string{"fulfillment.settings.manage"}, "all", "")
+	e.staff.Grant(t, other, e.staff.User(t, other, managerB, "active"), []string{"shop.settings.manage"}, "all", "")
 	path := "/api/v1/inventory/warehouses/" + e.shop.Warehouse.String() + "/pickup"
 	put := `{"version":1,"name":"Kho MAIN","phone":"0901234567","line":"1 Hàng Bài","provinceCode":"01","wardCode":"00070"}`
 	for _, c := range []struct {

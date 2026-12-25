@@ -65,7 +65,7 @@ export function PrintTemplates() {
 
   let content: ReactNode;
   if (!loaded) content = <LoadingLines n={6} />;
-  else if (!canEdit && !can("print.templates.read")) {
+  else if (!can("print.templates.read")) {
     content = <EmptyBlock icon={Lock} title="Bạn chưa được xem mẫu in" text="Cần thì nhờ Chủ shop cấp quyền." />;
   } else if (history) {
     content = (

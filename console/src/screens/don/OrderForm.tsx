@@ -17,11 +17,14 @@ import {
   type CreateOrderRequest,
   type CustomerStats,
   type Order,
+  pickShippingFee,
+  type PickShippingFeeRequest,
+  type ShippingFeePick,
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { DEFAULT_FEE, nextFee, pickShippingFee, type FeePick, type FeeQuestion } from "../../shared/shippingFee";
+import { DEFAULT_FEE, nextFee } from "../../shared/shippingFee";
 import { useNow } from "../../app/useNow";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -215,7 +218,7 @@ export function OrderForm({
   const [typedFee, setTypedFee] = useState(moneyInput(order?.shippingFee ?? DEFAULT_FEE));
   // Nhân viên đã gõ phí thì phí gợi ý không bao giờ đè lên nữa.
   const [feeTouched, setFeeTouched] = useState(false);
-  const [appliedPick, setAppliedPick] = useState<FeePick>();
+  const [appliedPick, setAppliedPick] = useState<ShippingFeePick>();
   // Phí SPX của bảng giá và ô "Lấy theo phí HVC": tích thì phí báo khách đi theo phí hãng.
   const [carrierFee, setCarrierFee] = useState<number | null>(null);
   const [follow, setFollow] = useState(false);
@@ -313,7 +316,7 @@ export function OrderForm({
           : null;
   const money = formMoney(known, orderDiscount, couponDiscount, shipFee);
   // Phí ship gợi ý theo bảng phí: chỉ đơn mới (sửa đơn cũ không tự đổi phí), tính lại khi đổi món, số lượng, tỉnh, xã.
-  const question: FeeQuestion | null =
+  const question: PickShippingFeeRequest | null =
     order !== undefined || feeTouched || known.length === 0 || money.lineErrors.size > 0
       ? null
       : {
@@ -332,7 +335,8 @@ export function OrderForm({
     staleTime: 0,
     retry: false,
     // Chỉ chạy khi `current`, lúc đó `question` đúng là nội dung của khóa.
-    queryFn: () => (question === null ? Promise.reject(new Error("chưa có gì để tính")) : pickShippingFee(question)),
+    queryFn: () =>
+      question === null ? Promise.reject(new Error("chưa có gì để tính")) : unwrap(pickShippingFee({ body: question })),
   });
   if (current && fee.data !== undefined && fee.data !== appliedPick) {
     setAppliedPick(fee.data);
@@ -342,7 +346,7 @@ export function OrderForm({
   const feeHint = feeTouched
     ? null
     : current && fee.isError
-      ? `Chưa tính được phí ship, đang giữ ${typedFee}đ. Kiểm lại trước khi lưu.`
+      ? `Chưa tính được phí ship (${errorMessage(fee.error)}), đang giữ ${typedFee}đ. Kiểm lại trước khi lưu.`
       : feeWaiting
         ? "Đang tính phí ship…"
         : appliedPick === undefined

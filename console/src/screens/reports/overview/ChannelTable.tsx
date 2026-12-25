@@ -40,7 +40,7 @@ import {
   share,
 } from "./overviewRules";
 import { loadSalesOverview } from "./overviewApi";
-import type { SalesOverview, Trio } from "./pendingApi";
+import type { SalesOverview, SalesOverviewTrio as Trio } from "../../../api";
 
 /** 9 kỳ như Nhanh, mỗi hàng ba. */
 const PERIODS: readonly (readonly [PeriodPreset, string])[] = [

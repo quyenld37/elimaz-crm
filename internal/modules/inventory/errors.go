@@ -29,6 +29,8 @@ var (
 	// ErrDocumentNotEditable: chỉ phiếu nhập, xuất đã ghi sổ sửa, xóa được bằng EditPosted, DeletePosted; phiếu nháp, đã
 	// hủy, đã xóa, loại khác và hàng hoàn của đơn cũ thì không.
 	ErrDocumentNotEditable = errors.New("inventory: phiếu này không sửa, xóa được")
+	// ErrEditForbidden: phần sửa phiếu đã ghi sổ chạm việc người sửa không được làm (EditDeny); không gì được ghi.
+	ErrEditForbidden = errors.New("inventory: không được sửa phần này của phiếu")
 	// ErrSupplierNameTaken: tenant đã có nhà cung cấp cùng tên.
 	ErrSupplierNameTaken = errors.New("inventory: tên nhà cung cấp đã có")
 	// ErrSupplierInUse: nhà cung cấp đang có phiếu nhập nháp, không xóa được (ADR-49 mục 4).

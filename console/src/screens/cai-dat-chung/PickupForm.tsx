@@ -31,8 +31,7 @@ import {
   useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
-import { localPhone } from "../../shared/shopProfile";
-import { useShopProfile } from "./pendingApi";
+import { localPhone, useShopProfile } from "../../shared/shopProfile";
 import { MAX, pickupBody, validatePickup, type PickupValues } from "./shopRules";
 import { TextField } from "./TextField";
 import { TEXT_CONFLICT_LOADED, TypedBefore, useDraft, type Reload } from "./useDraft";
@@ -138,7 +137,7 @@ function Fields({
       line: saved.line ?? "",
       provinceCode: saved.provinceCode ?? "",
       wardCode: saved.wardCode ?? "",
-      wardName: "",
+      wardName: saved.wardName ?? "",
     },
     saved.version,
   );
@@ -263,7 +262,7 @@ function Fields({
             if (u.code !== v.provinceCode) set({ provinceCode: u.code, wardCode: "", wardName: "" });
           }}
         />
-        {/* Danh mục chỉ trả 50 xã một lần và không tra theo mã: xã đã lưu nằm ngoài đó thì ghi mã. */}
+        {/* Danh mục chỉ trả 50 xã một lần: tên xã đã lưu lấy từ wardName; mã không còn trong danh mục thì ghi mã. */}
         <AreaField
           label="Xã, phường *"
           parent={v.provinceCode}

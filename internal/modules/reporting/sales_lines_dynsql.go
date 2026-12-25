@@ -36,13 +36,14 @@ func checkSalesLines(s DataScope, p Period) error {
 //	cost           bigint  Giá vốn đã lưu lúc giao, cùng dấu với qty; NULL khi thiếu, hoặc khi s.CostRead sai
 //	missing_cost   bigint  1 khi thiếu Giá vốn (không phải 0 đồng), 0 khi có; luôn 0 khi s.CostRead sai
 //
-// Dòng bán: đơn ship chưa xóa có lần giao cuối trong kỳ (anchorDelivered, xét toàn bộ lịch sử). Đơn đang Thành công: số mua
+// Dòng bán: đơn giao hàng (ship) và đơn thay thế khi đổi hàng (exchange) chưa xóa, có lần giao cuối trong kỳ (anchorDelivered, xét toàn bộ lịch sử). Đơn đang Thành công: số mua
 // trừ phần khách không nhận (phiếu partial_delivery). Đơn đã bị hãng đảo (đang hoàn, đã hoàn): chỉ phần giao một phần còn
 // trong inventory.order_item_costs_v, không có thì không phải dòng bán. Tiền phần không nhận là floor(net × u / quantity),
 // đúng cách chia của order.priceReturnLines, nên trả hết thì cộng lại đúng 0.
 //
-// Dòng trả: phiếu khách trả kho nhận trong kỳ (anchorCustomerReturn), bỏ món thiếu, tiền là số đã hoàn của dòng phiếu; chỉ
-// khi dòng đơn gốc là dòng bán. Phiếu đổi hàng không đọc, vì đơn thay thế (order_type exchange) cũng không phải dòng bán.
+// Dòng trả: phiếu khách trả và phiếu đổi hàng kho nhận trong kỳ, bỏ món thiếu, tiền là số đã hoàn của dòng phiếu; chỉ khi
+// dòng đơn gốc là dòng bán. Đổi hàng tính cả hai vế như Nhanh (chủ shop 25/12/2026): trừ món cũ ở ngày kho nhận, cộng món
+// mới ở ngày giao, nên khách đổi món đắt hơn thì doanh thu tăng đúng phần chênh lệch.
 //
 // Giá vốn: một dòng đơn có thể có hai dòng trong view (giao một phần rồi giao nốt) nên cộng lại trong LATERAL, không nối
 // thẳng. Hàng trả lấy hiệu hai mức cộng dồn của tổng đó, nên trả hết trừ đúng tổng đã ghi.
@@ -50,13 +51,13 @@ func checkSalesLines(s DataScope, p Period) error {
 // Mỗi bước là một LATERAL có LIMIT hay OFFSET 0, hoặc gộp một dòng, để planner đi từ mốc trong kỳ rồi tra từng đơn, từng
 // dòng bằng chỉ mục, không đổi thành phép nối quét cả bảng.
 func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder) string {
-	delivered, returned := anchorSQL[anchorDelivered], anchorSQL[anchorCustomerReturn]
+	delivered := anchorSQL[anchorDelivered]
 	start, end := b.Arg(p.Start), b.Arg(p.End)
 	within := func(at string) string { return at + " >= " + start + " AND " + at + " < " + end }
 
 	order := `CROSS JOIN LATERAL (
 		SELECT o.id, o.seller_id, o.status, o.warehouse_id FROM ord.orders_v o
-		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type = 'ship' AND o.deleted_at IS NULL` +
+		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type IN ('ship', 'exchange') AND o.deleted_at IS NULL` +
 		pageWarehouseConds(s, warehouses, b) + `
 		LIMIT 1) o`
 	sold := `CROSS JOIN LATERAL (SELECT (CASE WHEN o.status = 'delivered' THEN i.quantity - coalesce((
@@ -81,9 +82,9 @@ FROM (
 	` + sold + c.join + `
 	WHERE n.qty > 0
 	UNION ALL
-	SELECT ` + returned.at + `, o.id, i.id, i.variant_id, o.warehouse_id, (ri.missing_qty - ri.quantity)::bigint,
+	SELECT ev.received_at, o.id, i.id, i.variant_id, o.warehouse_id, (ri.missing_qty - ri.quantity)::bigint,
 		(ri.missing_qty - ri.quantity)::bigint * i.unit_price, -ri.refund_amount, ` + c.returned + `
-	FROM ` + returned.from + `
+	FROM ord.returns_v ev
 	` + order + `
 	CROSS JOIN LATERAL (
 		SELECT r.order_item_id, r.quantity, r.missing_qty, r.refund_amount FROM ord.return_items_v r
@@ -92,7 +93,7 @@ FROM (
 		SELECT oi.id, oi.variant_id, oi.quantity, oi.unit_price, oi.net_amount FROM ord.order_items_v oi
 		WHERE oi.id = ri.order_item_id AND oi.order_id = o.id AND oi.seller_id = o.seller_id LIMIT 1) i
 	` + sold + c.join + c.joinBefore + `
-	WHERE ` + returned.cond + ` AND ` + within(returned.at) + ` AND n.qty > 0
+	WHERE ev.kind IN ('customer_return', 'exchange') AND ev.status <> 'cancelled' AND ` + within("ev.received_at") + ` AND n.qty > 0
 ) x
 )`
 }
@@ -121,7 +122,7 @@ func salesCosts(seeCost bool) salesCostSQL {
 	CROSS JOIN LATERAL (
 		SELECT coalesce(sum(bi.quantity - bi.missing_qty), 0)::numeric AS qty
 		FROM ord.returns_v be JOIN ord.return_items_v bi ON bi.return_id = be.id AND bi.order_item_id = i.id
-		WHERE be.order_id = o.id AND be.kind = 'customer_return' AND be.status <> 'cancelled'
+		WHERE be.order_id = o.id AND be.kind IN ('customer_return', 'exchange') AND be.status <> 'cancelled'
 			AND (be.received_at, be.id) < (ev.received_at, ev.id)) pr`,
 	}
 }
