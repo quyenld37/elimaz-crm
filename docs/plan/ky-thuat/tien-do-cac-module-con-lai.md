@@ -10,7 +10,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
 | Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | 🔄 Đang làm (PR 152) |
-| Phân quyền | 7/7 | ⬜ Chưa | 3/8 | ⬜ Chưa |
+| Phân quyền | 7/7 | ✅ Chốt 26/12 | 3/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 6/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
@@ -133,14 +133,14 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 | Màn 4 | Tab Phân quyền từng người | Sonnet | ✅ Đã pass | 25/12 | Commit `e19c8fb2`, `b6dc708d` (copy đơn khi thiếu quyền sửa giá); tsc, eslint sạch; vitest 1102 test đạt; thử lại ca Thủ kho chỉ còn quyền in; điều phối xem ảnh 1512, 375. Chưa kiểm 768, nút Back khi đang sửa, máy chủ thật |
 | Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | ✅ Đã pass | 25/12 | Commit `d8fcc848`; tsc, eslint sạch; vitest 1142 test đạt; lặp đúng ba phép thử của Nhanh trên dữ liệu giả; điều phối xem ảnh 1512, 375. Chưa kiểm 768, đơn chỉ đọc đã gửi hãng, máy chủ thật |
 | Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ✅ Đã pass | 25/12 | Commit `aac1c454`, dọn mã trùng `7b9278ce`; tsc, eslint, build sạch; vitest 1237 test đạt; jscpd 0 đoạn trùng; hết phiên khi đang gõ đơn không mất chữ; điều phối xem ảnh 1512, 375. Chưa kiểm 768, Safari, máy chủ thật |
-| Màn 7 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Commit `853a5c90`: sửa 8 lỗi; vitest 1243 test đạt, build, jscpd sạch; 5 tài khoản ở 1512, 768, 375; ba phép thử của Nhanh đúng. **Chủ shop chốt giao diện 26/12**, kèm ba chỗ sửa nhỏ đang làm trước khi mở pull request |
+| Màn 7 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 26/12 | Pull request 149 đã gộp (`7536a95b`): Màn 1 đến 7, CI xanh; vitest 1337 test đạt. **Chủ shop chốt giao diện 26/12**, ba chỗ sửa kèm theo đã xong. Màn Nhân viên chưa chạy được với máy chủ thật tới Màn 8 |
 | PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | ✅ Đã pass | 25/12 | Pull request 88 đã gộp (`91bcb7c1`): 14 khóa mới gồm quyền sửa giá bán; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
 | PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ✅ Đã pass | 25/12 | Pull request 133 đã gộp (`ddbd59b3`): 24 khóa mới; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
 | PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ✅ Đã pass | 26/12 | Pull request 142 đã gộp (`4aff5afb`): migration 0833; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa chạy thử đường lui (ADR-50), phải làm trước deploy |
-| PQ-4 | API bảng tích, quyền riêng | Opus | 🔄 Đang làm | 26/12 | Nhánh `feat/pq-4-bang-tich-quyen-rieng-2612` |
-| PQ-5 | Giới hạn xem đơn | Opus | ⬜ Chưa |  |  |
+| PQ-4 | API bảng tích, quyền riêng | Opus | 🔄 Đang làm | 26/12 | Pull request 155: reviewer ĐẠT, đang sửa CI |
+| PQ-5 | Giới hạn xem đơn | Opus | ⬜ Chưa |  | Chờ hai nhánh Đơn hàng (mở lại đơn, đơn trả) gộp vì sửa cùng tệp |
 | PQ-6 | Che SĐT | Opus | ⬜ Chưa |  |  |
-| PQ-7 | Mật khẩu, phiên đăng nhập | Opus | ⬜ Chưa |  |  |
+| PQ-7 | Mật khẩu, phiên đăng nhập | Opus | 🔄 Đang làm | 26/12 | Nhánh `feat/pq-7-mat-khau-phien-2612`: viết ADR trước, soát rồi mới viết mã |
 | PQ-8 | Tạo tài khoản, chuyển cách đăng nhập | Opus | ⬜ Chưa |  |  |
 | Màn 8 | Nối API thật, chạy thử | Sonnet | ⬜ Chưa |  |  |
 
