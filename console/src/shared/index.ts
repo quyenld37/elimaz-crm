@@ -47,3 +47,6 @@ export type { NavGroup, NavSection, Screen } from "../app/nav";
 /** Số đếm cạnh mục menu: màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx. */
 export { NavCount } from "../shell/NavCount";
 export type { NavCountProps } from "../shell/NavCount";
+/** Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái. */
+export { orderReportLink, readOrderReport, statusColsText } from "./orderReport";
+export type { OrderReportFilter } from "./orderReport";

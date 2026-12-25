@@ -90,7 +90,8 @@ WHERE stocktake_id = @stocktake_id AND variant_id = @variant_id AND version = @v
 
 -- name: ListStocktakeLines :many
 -- Theo variant_id tăng dần (thứ tự khóa số dư khi áp dụng); kèm số dư hiện tại để xem trước (0 khi chưa có dòng số dư).
--- variant_id NULL: mọi dòng; khác NULL: chỉ dòng của biến thể đó.
+-- variant_id NULL: mọi dòng; khác NULL: chỉ dòng của biến thể đó. Biến thể, mẫu (view công bố của catalog, cả mẫu đã
+-- xóa) và ảnh món như ListDocumentLineDetails; mẫu chưa có ảnh → uuid rỗng.
 -- delta (ListStocktakes tính y hệt, sửa thì sửa cả hai): phiên mở = counted − (expected_on_shelf + tổng bù trừ hiện nay
 -- − applied_before), applied_before trống thì counted − expected_on_shelf; phiên đã bù trừ đọc từ sổ, vì tổng bù trừ
 -- khi đó đã gồm chính nó; phiên đã hủy giữ chênh lúc đếm.
@@ -109,9 +110,20 @@ SELECT l.variant_id, l.expected_on_shelf, l.counted,
        l.counted_at, l.counted_by, l.version,
        coalesce(b.on_hand, 0)::int AS on_hand, coalesce(b.held, 0)::int AS held,
        coalesce(b.in_transit, 0)::int AS in_transit, coalesce(b.damaged, 0)::int AS damaged,
-       coalesce(b.on_hand - b.damaged - b.held - b.in_transit, 0)::int AS available
+       coalesce(b.on_hand - b.damaged - b.held - b.in_transit, 0)::int AS available,
+       v.product_id, v.product_code, v.sku, v.barcode, v.product_name, v.color, v.size,
+       coalesce(img.image_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_id,
+       coalesce(img.file_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_file_id
 FROM inventory.stocktake_lines AS l
 JOIN inventory.stocktakes AS s ON s.tenant_id = l.tenant_id AND s.id = l.stocktake_id
+JOIN catalog.variants_v AS v ON v.seller_id = l.seller_id AND v.variant_id = l.variant_id
+LEFT JOIN LATERAL (
+    SELECT pi.image_id, pi.file_id
+    FROM catalog.product_images_v AS pi
+    WHERE pi.product_id = v.product_id
+    ORDER BY coalesce(pi.color = v.color, false) DESC, pi.position, pi.image_id
+    LIMIT 1
+) AS img ON true
 LEFT JOIN inventory.stock_balances AS b
     ON b.tenant_id = l.tenant_id AND b.variant_id = l.variant_id AND b.warehouse_id = s.warehouse_id
 WHERE l.stocktake_id = @stocktake_id AND (sqlc.narg(variant_id)::uuid IS NULL OR l.variant_id = sqlc.narg(variant_id)::uuid)

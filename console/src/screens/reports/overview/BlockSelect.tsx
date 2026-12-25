@@ -1,5 +1,6 @@
 // Ô chọn trên đầu khối và tham số của khối trên địa chỉ (mỗi khối một tên tham số riêng).
 import { useSearchParams } from "react-router";
+import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function BlockSelect<T extends string>({
@@ -7,11 +8,13 @@ export function BlockSelect<T extends string>({
   value,
   options,
   onChange,
+  className = "w-32",
 }: {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];
   onChange: (v: T) => void;
+  className?: string;
 }) {
   return (
     <Select
@@ -21,7 +24,7 @@ export function BlockSelect<T extends string>({
         if (next !== undefined) onChange(next[0]);
       }}
     >
-      <SelectTrigger aria-label={label} className="w-32 data-[size=default]:h-9">
+      <SelectTrigger aria-label={label} className={cn("data-[size=default]:h-9", className)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper">

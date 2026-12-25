@@ -16,11 +16,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBlock, Money, Section, formatCount } from "../../../shared/khung";
 import { dayLabel, periodText } from "../format";
 import { presetPeriod, previousRange, vnToday, weekday, type PeriodPreset } from "../period";
+import { BlockSelect } from "./BlockSelect";
 import {
   CHANNEL_ORDER,
   CHANNEL_COLOR,
@@ -322,23 +322,15 @@ export function RevenueChart({ canOrders }: { canOrders: boolean }) {
   return (
     <Section title="Doanh thu theo thời gian" className="px-0 py-0">
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-        <Select
+        <BlockSelect
+          label="Số ngày của biểu đồ"
           value={f.period.preset}
-          onValueChange={(v) => {
+          options={PERIODS}
+          onChange={(v) => {
             f.set("ngay", v);
           }}
-        >
-          <SelectTrigger aria-label="Số ngày của biểu đồ" className="w-36 data-[size=default]:h-9">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            {PERIODS.map(([p, text]) => (
-              <SelectItem key={p} value={p}>
-                {text}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          className="w-36"
+        />
         <span className="text-xs text-foreground-mid tabular-nums max-md:order-last max-md:w-full">
           {periodText(from, to)}
         </span>

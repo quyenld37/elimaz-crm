@@ -10,41 +10,48 @@ function grantsOf(...names: string[]): Grant[] {
   return names.map((permission) => ({ permission, scope: { type: "all", id: "shop" } }));
 }
 
-const TABS = [
-  "/bao-cao/don",
+const PAGES = [
+  "/bao-cao/doanh-thu",
+  "/bao-cao/trang-thai",
+  "/bao-cao/kenh-ban",
   "/bao-cao/ban-chay",
+  "/bao-cao/ton-kho",
+  "/bao-cao/don",
   "/bao-cao/van-chuyen",
   "/bao-cao/chiet-khau",
-  "/bao-cao/ton-kho",
   "/bao-cao/tep-xuat",
 ];
 
 describe("route.tsx của màn Báo cáo", () => {
   it("khai đúng path, nhãn, nhóm Báo cáo, quyền, trang ẩn, also, order", () => {
+    const sales = "report.sales.read";
     expect(routeRows(screens)).toEqual([
-      ["/bao-cao/tong-quan", "Tổng quan", "Báo cáo", "report.sales.read", false, [], 10],
-      ["/bao-cao", "Báo cáo", "Báo cáo", "report.sales.read", false, TABS, 20],
-      ["/bao-cao/don", "Báo cáo đơn", "Báo cáo", "report.sales.read", true, [], 21],
-      ["/bao-cao/van-chuyen", "Hãng vận chuyển", "Báo cáo", "report.sales.read", true, [], 30],
-      ["/bao-cao/chiet-khau", "Chiết khấu", "Báo cáo", "report.sales.read", true, [], 35],
-      ["/bao-cao/ban-chay", "Bán chạy", "Báo cáo", "report.sales.read", true, [], 40],
-      ["/bao-cao/ton-kho", "Tồn và xuất nhập tồn", "Báo cáo", "report.inventory.read", true, [], 50],
-      ["/bao-cao/tep-xuat", "Tệp xuất", "Báo cáo", "report.sales.read", true, [], 60],
+      ["/bao-cao/tong-quan", "Tổng quan", "Báo cáo", sales, false, [], 10],
+      ["/bao-cao", "Báo cáo", "Báo cáo", sales, false, PAGES, 20],
+      ["/bao-cao/doanh-thu", "Doanh thu theo thời gian", "Báo cáo", sales, true, [], 21],
+      ["/bao-cao/trang-thai", "Đơn hàng theo trạng thái", "Báo cáo", sales, true, [], 22],
+      ["/bao-cao/kenh-ban", "Đơn hàng theo kênh bán và nguồn", "Báo cáo", sales, true, [], 23],
+      ["/bao-cao/ban-chay", "Sản phẩm bán chạy", "Báo cáo", sales, true, [], 40],
+      ["/bao-cao/ton-kho", "Tồn kho theo sản phẩm", "Báo cáo", "report.inventory.read", true, [], 50],
+      ["/bao-cao/don", "Báo cáo", "Báo cáo", sales, true, [], 60],
+      ["/bao-cao/van-chuyen", "Báo cáo", "Báo cáo", sales, true, [], 61],
+      ["/bao-cao/chiet-khau", "Báo cáo", "Báo cáo", sales, true, [], 62],
+      ["/bao-cao/tep-xuat", "Báo cáo", "Báo cáo", sales, true, [], 63],
     ]);
   });
 
-  it("Tệp xuất: vai kho (chỉ report.inventory.read) cũng thấy, vai không có quyền báo cáo thì không (Task 519)", () => {
-    const files = screens.find((s) => s.path === "/bao-cao/tep-xuat");
-    if (files === undefined) throw new Error("thiếu màn");
-    expect(files.orPermissions).toEqual(["report.inventory.read"]);
-    expect(canSee(grantsOf("report.inventory.read"), files)).toBe(true);
-    expect(canSee(grantsOf("report.sales.read"), files)).toBe(true);
-    expect(canSee(grantsOf("customer.export"), files)).toBe(false);
-    // HV21: chỉ một mục "Báo cáo" trên menu (Tệp xuất là nút ở góc trang), vai kho vẫn thấy mục đó, cùng Tổng quan.
+  it("vai kho (chỉ report.inventory.read) vào được trang danh sách và đường Tệp xuất cũ", () => {
+    for (const path of ["/bao-cao", "/bao-cao/tep-xuat"]) {
+      const s = screens.find((x) => x.path === path);
+      if (s === undefined) throw new Error(`thiếu màn ${path}`);
+      expect(canSee(grantsOf("report.inventory.read"), s)).toBe(true);
+      expect(canSee(grantsOf("report.sales.read"), s)).toBe(true);
+      expect(canSee(grantsOf("customer.export"), s)).toBe(false);
+    }
+    // HV21: chỉ một mục "Báo cáo" trên menu.
     expect(navSections(screens, grantsOf("report.inventory.read")).flatMap((g) => g.items.map((i) => i.label))).toEqual(
       ["Tổng quan", "Báo cáo"],
     );
-    expect(files.hidden).toBe(true);
   });
 
   it("nhóm Báo cáo nằm giữa Kho và Hệ thống", () => {
@@ -56,7 +63,7 @@ describe("route.tsx của màn Báo cáo", () => {
     const overview = screens.find((s) => s.path === "/bao-cao/tong-quan");
     const stock = screens.find((s) => s.path === "/bao-cao/ton-kho");
     if (overview === undefined || stock === undefined) throw new Error("thiếu màn");
-    for (const path of ["/bao-cao/don", "/bao-cao/van-chuyen", "/bao-cao/ban-chay"]) {
+    for (const path of ["/bao-cao/doanh-thu", "/bao-cao/trang-thai", "/bao-cao/kenh-ban", "/bao-cao/ban-chay"]) {
       const s = screens.find((x) => x.path === path);
       if (s === undefined) throw new Error(`thiếu màn ${path}`);
       expect(canSee(grantsOf("report.sales.read"), s)).toBe(true);

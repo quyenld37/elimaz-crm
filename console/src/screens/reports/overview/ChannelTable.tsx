@@ -12,7 +12,6 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
@@ -29,6 +28,7 @@ import {
 import { periodText } from "../format";
 import { useReportWarehouses } from "../inventoryData";
 import { parsePeriod, presetPeriod, vnToday, writePeriod, type Period, type PeriodPreset } from "../period";
+import { BlockSelect } from "./BlockSelect";
 import {
   CHANNEL_COLOR,
   CHANNEL_ORDER,
@@ -463,24 +463,15 @@ export function ChannelTable({
     <Section title="Kênh bán" className="px-0 py-0">
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         {canStores && <StorePicker chosen={f.stores} onChange={f.setStores} />}
-        <Select
+        <BlockSelect
+          label="Kỳ"
           value={f.period.preset}
-          onValueChange={(v) => {
-            const next = PERIODS.find(([p]) => p === v);
-            if (next !== undefined) f.setPeriod(presetPeriod(next[0], f.today));
+          options={PERIODS}
+          onChange={(p) => {
+            f.setPeriod(presetPeriod(p, f.today));
           }}
-        >
-          <SelectTrigger aria-label="Kỳ" className="w-36 data-[size=default]:h-9 max-md:flex-1">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            {PERIODS.map(([p, text]) => (
-              <SelectItem key={p} value={p}>
-                {text}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          className="w-36 max-md:flex-1"
+        />
         <span className="text-xs text-foreground-mid tabular-nums max-lg:order-last max-lg:w-full">
           {periodText(f.period.from, f.period.to)}
         </span>

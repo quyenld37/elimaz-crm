@@ -27,9 +27,10 @@ describe("fakeResponse", () => {
       const perms = permsOf(p);
       expect(perms).toContain("catalog.read");
       expect(perms).toContain("identity.users.manage");
-      // Thêm order.delete: quyền Xóa đơn chưa có trong hợp đồng, bản giả cấp sẵn để thử.
+      // Thêm order.delete (Xóa đơn), catalog.cost.read (xem giá nhập): chưa có trong hợp đồng, bản giả cấp sẵn để thử.
       expect(perms).toContain("order.delete");
-      expect(perms.length).toBe(spec.permissions.length + 1);
+      expect(perms).toContain("catalog.cost.read");
+      expect(perms.length).toBe(spec.permissions.length + 2);
     }
     // Task 723 (điều phối 20/12): ca không quyền phải đúng nghĩa: nút Thêm, Nhập, Lưu của Sản phẩm ẩn hay khóa.
     const none = permsOf("khong-quyen");

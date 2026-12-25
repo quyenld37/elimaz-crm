@@ -26,7 +26,7 @@ func (h *handler) IncrementStocktakeLine(ctx context.Context, req *gen.Increment
 	params gen.IncrementStocktakeLineParams,
 ) (gen.IncrementStocktakeLineRes, error) {
 	out, err := h.inventoryWrite(ctx, http.StatusOK, func(tx pgx.Tx, _ inventory.Writer, u identity.AuthUser) (any, error) {
-		if _, _, err := stocktakeAt(ctx, tx, u, params.ID, permStocktake); err != nil {
+		if err := canStocktake(ctx, tx, u, params.ID); err != nil {
 			return nil, err
 		}
 		v, n, err := inventory.IncrementLine(ctx, tx, params.ID, req.Code, req.By, staffActor(u), time.Now())
@@ -62,7 +62,7 @@ func (h *handler) CreateStocktakeCountImport(ctx context.Context, req *gen.Creat
 		return nil, fmt.Errorf("đọc tệp số đếm: %w", err)
 	}
 	out, err := h.inventoryWrite(ctx, http.StatusAccepted, func(tx pgx.Tx, _ inventory.Writer, u identity.AuthUser) (any, error) {
-		if _, _, err := stocktakeAt(ctx, tx, u, params.ID, permStocktake); err != nil {
+		if err := canStocktake(ctx, tx, u, params.ID); err != nil {
 			return nil, err
 		}
 		imp, created, err := inventory.CreateCountImport(ctx, tx, queue.NewQueue(), params.ID, f, string(req.Mode), staffActor(u))
@@ -90,8 +90,7 @@ func (h *handler) GetStocktakeCountImport(ctx context.Context, params gen.GetSto
 		if imp, err = inventory.GetCountImport(ctx, tx, params.ID); err != nil {
 			return err //nolint:wrapcheck // sentinel của inventory
 		}
-		_, _, err = stocktakeAt(ctx, tx, u, imp.StocktakeID, permStocktake)
-		return err
+		return canStocktake(ctx, tx, u, imp.StocktakeID)
 	}); err != nil {
 		return nil, fmt.Errorf("đọc bản nhập số đếm: %w", err)
 	}
