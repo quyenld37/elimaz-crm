@@ -12,7 +12,7 @@ import (
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
-// propPaths: diễn biến trạng thái hợp lệ của đơn (sơ đồ 05 mục 2), kể cả nháp chưa chốt và hãng sửa "đã giao" → hoàn.
+// propPaths: diễn biến trạng thái hợp lệ của đơn (sơ đồ 05 mục 2), kể cả nháp chưa chốt và hãng sửa "đã giao" → hoàn hay giao lại.
 //
 //nolint:gochecknoglobals // bảng hằng của test
 var propPaths = [][]string{
@@ -27,6 +27,7 @@ var propPaths = [][]string{
 	{"new", "confirmed", "cancel_requested"},
 	{"new", "confirmed", "cancel_requested", "confirmed"},
 	{"new", "confirmed", "delivered", "confirmed", "returned"},
+	{"new", "confirmed", "delivered", "confirmed", "delivered"},
 }
 
 //nolint:gochecknoglobals // bảng hằng của test
@@ -37,6 +38,7 @@ var propShipStatuses = []string{
 
 // propOrder là một đơn sinh ngẫu nhiên và mô hình Go của nó (để so số của báo cáo với cách đếm độc lập).
 type propOrder struct {
+	id     uuid.UUID
 	spec   reportseed.OrderSpec
 	placed *time.Time             // mốc lên đơn: bước đầu vào new/confirmed từ ” hay draft
 	done   map[string][]time.Time // mốc giao xong, hoàn
@@ -73,6 +75,17 @@ func newPropWorld(t *testing.T, e setEnv, n int) propWorld {
 		w.marks = append(w.marks, b.Add(-time.Second), b, b.Add(time.Second))
 	}
 	return w
+}
+
+// checkPropWorlds chạy fn bằng rapid trên một database, mỗi lượt một propWorld mới.
+func checkPropWorlds(t *testing.T, fn func(rt *rapid.T, e setEnv, w propWorld)) {
+	t.Helper()
+	e := newSetEnv(t)
+	n := 0
+	rapid.Check(t, func(rt *rapid.T) {
+		n++
+		fn(rt, e, newPropWorld(t, e, n))
+	})
 }
 
 // history sinh lịch sử của đơn i theo một diễn biến hợp lệ, bắt đầu sát biên ngày hay bất kỳ, và ghi mô hình.
@@ -144,7 +157,7 @@ func (w propWorld) order(rt *rapid.T, i int) *propOrder {
 	}
 	po.goods = int64(spec.Items[0].Qty)*spec.Items[0].Price - spec.Discount
 	po.spec = spec
-	w.seed.Order(spec)
+	po.id = w.seed.Order(spec)
 	return po
 }
 
@@ -189,11 +202,7 @@ func (w propWorld) query(rt *rapid.T) (DataScope, OrderFilter, Dimension) {
 // (4) không đơn nào nằm ở hai dòng của cùng một cột, hợp các dòng = danh sách của dòng tổng.
 func TestOrdersProperty(t *testing.T) {
 	t.Parallel()
-	e := newSetEnv(t)
-	n := 0
-	rapid.Check(t, func(rt *rapid.T) {
-		n++
-		w := newPropWorld(t, e, n)
+	checkPropWorlds(t, func(rt *rapid.T, e setEnv, w propWorld) {
 		count := rapid.IntRange(0, 60).Draw(rt, "orders")
 		orders := make([]*propOrder, 0, count)
 		for i := range count {
@@ -345,7 +354,7 @@ func checkModel(rt *rapid.T, rep *OrdersReport, orders []*propOrder, s DataScope
 				c.addPlaced(o)
 			}
 		default:
-			if slices.ContainsFunc(o.done["delivered"], in) {
+			if d := o.done["delivered"]; len(d) > 0 && in(d[len(d)-1]) { // lần giao cuối
 				c.delivered++
 				c.goods += o.goods
 			}

@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+// Dữ liệu riêng tư: chữ tìm (SĐT) không vào đường link. Và số đã sửa trong tab không dính sang tab khác.
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { meReply, renderScreens, reply } from "../../app/screenTestkit";
+import { screens } from "./route";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it("gõ SĐT: gửi cho máy chủ, không vào đường link; đổi tab thì ô số về số dựng sẵn", async () => {
+  const asked: URLSearchParams[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((req: Request) => {
+      const url = new URL(req.url);
+      if (url.pathname === "/api/v1/me") return Promise.resolve(meReply([]));
+      if (url.pathname === "/api/v1/customers/counts")
+        return Promise.resolve(reply({ total: 0, tabs: { buyMany: 0, buyOften: 0, buyLapsed: 0 } }));
+      asked.push(url.searchParams);
+      return Promise.resolve(reply({ items: [] }));
+    }),
+  );
+  const { router } = renderScreens(screens, "/khach?tab=often");
+  const here = () => router.state.location.search + JSON.stringify(router.state.location.state);
+
+  fireEvent.change(screen.getByLabelText("Khách hàng"), { target: { value: "0987 112 233" } });
+  await waitFor(() => {
+    expect(asked.at(-1)?.get("q")).toBe("0987 112 233");
+  });
+  expect(here()).not.toMatch(/0987|112|233/u);
+
+  fireEvent.change(screen.getByLabelText("Số lần mua từ"), { target: { value: "9" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+  await waitFor(() => {
+    expect(asked.at(-1)?.get("purchasesFrom")).toBe("9");
+  });
+  expect(here()).toContain("muaTu=9");
+  expect(here()).not.toMatch(/0987|112|233/u);
+
+  fireEvent.click(screen.getByRole("tab", { name: /Lâu chưa mua/u }));
+  await waitFor(() => {
+    expect(asked.at(-1)?.get("idleFrom")).toBe("60");
+  });
+  expect(screen.getByLabelText("Số lần mua từ")).toHaveProperty("value", "4");
+  fireEvent.click(screen.getByRole("tab", { name: /Mua thường xuyên/u }));
+  expect(screen.getByLabelText("Số lần mua từ")).toHaveProperty("value", "4");
+});

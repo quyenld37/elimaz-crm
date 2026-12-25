@@ -44,8 +44,8 @@ func (s *Server) FailNext(path string, e GraphErrorSpec) {
 	s.addFault(path, fault{kind: faultError, spec: e})
 }
 
-// HangAfterRead làm yêu cầu kế tiếp tới path được đọc trọn thân rồi treo d (hoặc tới khi bên gọi bỏ) trước khi trả lời
-// bình thường.
+// HangAfterRead làm yêu cầu kế tiếp tới path được đọc trọn thân rồi treo d trước khi trả lời bình thường; bên gọi bỏ
+// trước đó thì đóng kết nối, không trả lời.
 func (s *Server) HangAfterRead(path string, d time.Duration) {
 	s.addFault(path, fault{kind: faultHang, wait: d})
 }
@@ -89,18 +89,26 @@ func (s *Server) applyFault(w http.ResponseWriter, r *http.Request, f fault) boo
 		select {
 		case <-time.After(f.wait):
 		case <-r.Context().Done():
+			// Không chỉ return: net/http sẽ tự gửi 200 rỗng, mà client TLS hết hạn vẫn có thể kịp đọc (close_notify đi
+			// trước khi socket đóng) và coi là có trả lời.
+			dropConn(w)
 			return true
 		}
 		return false
 	case faultDrop:
-		if hj, ok := w.(http.Hijacker); ok {
-			if conn, _, err := hj.Hijack(); err == nil {
-				_ = conn.Close()
-			}
-		}
+		dropConn(w)
 		return true
 	}
 	return false
+}
+
+// dropConn đóng kết nối, không gửi trả lời nào.
+func dropConn(w http.ResponseWriter) {
+	if hj, ok := w.(http.Hijacker); ok {
+		if conn, _, err := hj.Hijack(); err == nil {
+			_ = conn.Close()
+		}
+	}
 }
 
 func usageJSON(pct int) string {

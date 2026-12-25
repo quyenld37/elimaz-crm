@@ -44,7 +44,11 @@ export function OpeningStock({
         <Field className="gap-1.5" data-invalid={error !== undefined}>
           <FieldLabel>Cửa hàng</FieldLabel>
           <Select value={warehouseId} disabled={locked} onValueChange={onWarehouse}>
-            <SelectTrigger aria-label="Cửa hàng" aria-invalid={error !== undefined} className="w-full data-[size=default]:h-9">
+            <SelectTrigger
+              aria-label="Cửa hàng"
+              aria-invalid={error !== undefined}
+              className="w-full data-[size=default]:h-9"
+            >
               <SelectValue placeholder="Chọn cửa hàng" />
             </SelectTrigger>
             <SelectContent>
@@ -137,10 +141,29 @@ function SupplierForm({ onClose, onDone }: { onClose: () => void; onDone: (s: Su
     onDone(r.data);
   };
   return (
-    <Popup icon={Truck} title="Thêm nhà cung cấp" text="Lưu xong là chọn ngay cho phiếu tồn đầu" busy={create.pending} onClose={onClose}>
+    <Popup
+      icon={Truck}
+      title="Thêm nhà cung cấp"
+      text="Lưu xong là chọn ngay cho phiếu tồn đầu"
+      busy={create.pending}
+      onClose={onClose}
+    >
       <PopupBody>
-        <TextField label="Tên" required placeholder="VD: Xưởng may Hà Đông" maxLength={100} value={name} onValue={setName} />
-        <TextField label="Số điện thoại" inputMode="tel" placeholder="VD: 0987 112 233" value={phone} onValue={setPhone} />
+        <TextField
+          label="Tên"
+          required
+          placeholder="VD: Xưởng may Hà Đông"
+          maxLength={100}
+          value={name}
+          onValue={setName}
+        />
+        <TextField
+          label="Số điện thoại"
+          inputMode="tel"
+          placeholder="VD: 0987 112 233"
+          value={phone}
+          onValue={setPhone}
+        />
         {create.message !== null && <PopupError>{create.message}</PopupError>}
       </PopupBody>
       <PopupFooter

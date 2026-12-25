@@ -187,3 +187,92 @@ func TestPackStepOf_MatchesGroup(t *testing.T) {
 		}
 	}
 }
+
+// axesConfirmed, axesRequested: đơn đã xác nhận, đơn đang yêu cầu hủy.
+func axesConfirmed(packing, shipment string) orderview.Axes {
+	return orderview.Axes{Status: "confirmed", PackingStatus: packing, ShipmentStatus: shipment}
+}
+
+func axesRequested(packing, shipment string) orderview.Axes {
+	return orderview.Axes{Status: "cancel_requested", PackingStatus: packing, ShipmentStatus: shipment}
+}
+
+// Nhóm trạng thái của khối Đơn hàng ở Tổng quan (plan TQ-2): đủ 17 nhãn và 4 loại hủy (loại Hết hàng không thuộc nhóm
+// nào).
+func TestStatusGroupOf_Table(t *testing.T) {
+	t.Parallel()
+	byLabel := map[orderview.LabelKey]struct {
+		a    orderview.Axes
+		want orderview.StatusGroup
+	}{
+		orderview.LabelDraft:                    {orderview.Axes{Status: "draft"}, ""},
+		orderview.LabelNew:                      {orderview.Axes{Status: "new"}, orderview.StatusGroupNew},
+		orderview.LabelAwaitingDiscountApproval: {orderview.Axes{Status: "new", PendingReason: "discount_approval"}, orderview.StatusGroupNew},
+		orderview.LabelAwaitingCustomer:         {orderview.Axes{Status: "new", PendingReason: "awaiting_customer"}, ""},
+		orderview.LabelOutOfStock:               {orderview.Axes{Status: "new", PendingReason: "out_of_stock"}, ""},
+		orderview.LabelConfirmed:                {axesConfirmed("none", ""), orderview.StatusGroupPacking},
+		orderview.LabelPacking:                  {axesConfirmed("picking", ""), orderview.StatusGroupPacking},
+		orderview.LabelPacked:                   {axesConfirmed("packed", ""), orderview.StatusGroupPacking},
+		orderview.LabelSending:                  {axesConfirmed("none", "creating"), orderview.StatusGroupPacking},
+		orderview.LabelAwaitingPickup:           {axesConfirmed("packed", "awaiting_pickup"), orderview.StatusGroupShipping},
+		orderview.LabelShipping:                 {axesConfirmed("packed", "shipping"), orderview.StatusGroupShipping},
+		orderview.LabelDeliveryFailed:           {axesConfirmed("packed", "delivery_failed"), ""},
+		orderview.LabelReturning:                {axesConfirmed("packed", "returning"), orderview.StatusGroupCancelledReturned},
+		orderview.LabelCancelRequested:          {axesRequested("packed", "shipping"), orderview.StatusGroupShipping},
+		orderview.LabelCancelled:                {orderview.Axes{Status: "cancelled"}, orderview.StatusGroupCancelledReturned},
+		orderview.LabelDelivered:                {orderview.Axes{Status: "delivered"}, ""},
+		orderview.LabelReturned:                 {orderview.Axes{Status: "returned"}, orderview.StatusGroupCancelledReturned},
+	}
+	for _, l := range orderview.Labels() {
+		c, ok := byLabel[l]
+		if !ok || orderview.Label(c.a) != l {
+			t.Fatalf("thiếu hay sai ca của nhãn %s: %+v", l, c.a)
+		}
+		kind := ""
+		if l == orderview.LabelCancelled {
+			kind = string(orderview.CancelByCustomer)
+		}
+		if got := orderview.StatusGroupOf(c.a, kind); got != c.want {
+			t.Errorf("nhãn %s: nhóm %q, muốn %q", l, got, c.want)
+		}
+	}
+	for _, k := range orderview.CancelKinds() {
+		want := orderview.StatusGroupCancelledReturned
+		if k == orderview.CancelOutOfStock {
+			want = ""
+		}
+		if got := orderview.StatusGroupOf(orderview.Axes{Status: "cancelled"}, string(k)); got != want {
+			t.Errorf("loại hủy %s: nhóm %q, muốn %q", k, got, want)
+		}
+	}
+	want := []orderview.StatusGroup{
+		orderview.StatusGroupNew, orderview.StatusGroupPacking, orderview.StatusGroupShipping, orderview.StatusGroupCancelledReturned,
+	}
+	if got := orderview.StatusGroups(); !slices.Equal(got, want) {
+		t.Errorf("StatusGroups() = %v", got)
+	}
+}
+
+// Đơn đang yêu cầu hủy tính theo nhãn trước đó (LabelBefore), từ cả hai chỗ: vận đơn còn nguyên trạng thái và vận đơn
+// đã sang cancel_requested.
+func TestStatusGroupOf_CancelRequested(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		a    orderview.Axes
+		want orderview.StatusGroup
+	}{
+		{"yêu cầu hủy, chưa có vận đơn", axesRequested("none", ""), orderview.StatusGroupPacking},
+		{"yêu cầu hủy, đang gói", axesRequested("picking", ""), orderview.StatusGroupPacking},
+		{"yêu cầu hủy, đang gửi hãng", axesRequested("none", "creating"), orderview.StatusGroupPacking},
+		{"yêu cầu hủy, chờ thu gom", axesRequested("packed", "awaiting_pickup"), orderview.StatusGroupShipping},
+		{"yêu cầu hủy, đã báo hãng hủy", axesRequested("packed", "cancel_requested"), orderview.StatusGroupShipping},
+		{"yêu cầu hủy, thất bại", axesRequested("packed", "delivery_failed"), ""},
+		{"yêu cầu hủy, đang hoàn", axesRequested("packed", "returning"), orderview.StatusGroupCancelledReturned},
+		{"trạng thái lạ", orderview.Axes{Status: "la"}, ""},
+	} {
+		if got := orderview.StatusGroupOf(c.a, ""); got != c.want {
+			t.Errorf("%s: nhóm %q, muốn %q", c.name, got, c.want)
+		}
+	}
+}

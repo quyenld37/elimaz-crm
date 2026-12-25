@@ -176,8 +176,10 @@ func TestEnsureWebBatch_Invalid(t *testing.T) {
 	manual.Purpose = promotion.PurposeManual
 	imported := birthdayInput("Nhập", 1)
 	imported.Purpose = promotion.PurposeImported
+	twice := birthdayInput("Hai lần", 1)
+	twice.Template.MaxUses = ptr(int32(2))
 	for name, in := range map[string]promotion.WebBatchInput{
-		"5001 mã": big, "manual": manual, "imported": imported, "tên rỗng": birthdayInput("  ", 1),
+		"mỗi mã 2 lần": twice, "5001 mã": big, "manual": manual, "imported": imported, "tên rỗng": birthdayInput("  ", 1),
 	} {
 		if _, err := e.ensure(in); !errors.Is(err, promotion.ErrInvalidInput) {
 			t.Fatalf("%s: %v", name, err)

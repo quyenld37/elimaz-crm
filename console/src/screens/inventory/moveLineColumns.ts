@@ -1,5 +1,5 @@
 // Các cột của tab Sản phẩm xuất nhập kho (máy tính).
-import type { ColumnSpec } from "../../shared/khung";
+import type { ColumnSpec, LaterColumn } from "../../shared/khung";
 
 export const LINE_COLUMNS_KEY = "crm.kho.xnk.cot";
 
@@ -26,4 +26,10 @@ export const NARROW_HIDDEN: readonly LineColumnId[] = ["by", "customer"];
 export const TIGHT_HIDDEN: readonly LineColumnId[] = ["sku", "price", "note", "by", "customer"];
 
 /** Cột của Nhanh CRM chưa làm: hiện trong nút Cột, có khóa. */
-export const LATER_COLUMNS: readonly string[] = ["Lô", "Đơn vị tính", "Giá vốn", "Chiết khấu", "Số hóa đơn VAT"];
+export const LATER_COLUMNS: readonly LaterColumn<LineColumnId>[] = [
+  { after: "customer", label: "Lô" },
+  { after: "customer", label: "Đơn vị tính" },
+  { after: "customer", label: "Giá vốn" },
+  { after: "customer", label: "Chiết khấu" },
+  { after: "customer", label: "Số hóa đơn VAT" },
+];

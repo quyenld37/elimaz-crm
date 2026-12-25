@@ -109,11 +109,13 @@ export function useSaveProduct(initial?: ServerState) {
   const removeImage = useWriteAction((k, b: { id: string; imageId: string }) =>
     unwrap(deleteProductImage({ path: { id: b.id, imageId: b.imageId }, headers: hdr(k) })),
   );
-  const attach = useWriteAction((k, b: { id: string; body: { productVersion: number; fileId: string; color?: string } }) =>
-    unwrap(attachProductImage({ path: { id: b.id }, body: b.body, headers: hdr(k) })),
+  const attach = useWriteAction(
+    (k, b: { id: string; body: { productVersion: number; fileId: string; color?: string } }) =>
+      unwrap(attachProductImage({ path: { id: b.id }, body: b.body, headers: hdr(k) })),
   );
-  const color = useWriteAction((k, b: { id: string; imageId: string; body: { productVersion: number; color?: string } }) =>
-    unwrap(setProductImageColor({ path: { id: b.id, imageId: b.imageId }, body: b.body, headers: hdr(k) })),
+  const color = useWriteAction(
+    (k, b: { id: string; imageId: string; body: { productVersion: number; color?: string } }) =>
+      unwrap(setProductImageColor({ path: { id: b.id, imageId: b.imageId }, body: b.body, headers: hdr(k) })),
   );
   const reorder = useWriteAction((k, b: { id: string; body: ReorderProductImagesRequest }) =>
     unwrap(reorderProductImages({ path: { id: b.id }, body: b.body, headers: hdr(k) })),
@@ -173,10 +175,7 @@ export function useSaveProduct(initial?: ServerState) {
         const version = at.base.version;
         switch (step.kind) {
           case "product":
-            pair = applyProduct(
-              pair,
-              await send(patch, { id, body: { ...step.body, version } }, { step: "product" }),
-            );
+            pair = applyProduct(pair, await send(patch, { id, body: { ...step.body, version } }, { step: "product" }));
             break;
           case "classification":
             pair = applyClassification(
@@ -188,18 +187,26 @@ export function useSaveProduct(initial?: ServerState) {
             pair = applyVariant(
               pair,
               step.key,
-              await send(add, { id, body: { ...step.body, productVersion: version } }, {
-                step: "variant",
-                rowKey: step.key,
-              }),
+              await send(
+                add,
+                { id, body: { ...step.body, productVersion: version } },
+                {
+                  step: "variant",
+                  rowKey: step.key,
+                },
+              ),
             );
             break;
           case "order":
             pair = applyOrder(
               pair,
-              await send(order, { id, body: { productVersion: version, variantIds: orderIds(draft) } }, {
-                step: "variant",
-              }),
+              await send(
+                order,
+                { id, body: { productVersion: version, variantIds: orderIds(draft) } },
+                {
+                  step: "variant",
+                },
+              ),
             );
             break;
           case "variant": {
@@ -236,11 +243,7 @@ export function useSaveProduct(initial?: ServerState) {
           step.kind === "delete"
             ? await send(removeImage, { id, imageId: step.imageId }, where)
             : step.kind === "attach"
-              ? await send(
-                  attach,
-                  { id, body: { productVersion, fileId: step.fileId, ...colorOf(step.color) } },
-                  where,
-                )
+              ? await send(attach, { id, body: { productVersion, fileId: step.fileId, ...colorOf(step.color) } }, where)
               : step.kind === "color"
                 ? await send(
                     color,
@@ -303,7 +306,8 @@ export function useSaveProduct(initial?: ServerState) {
   };
 
   const save = async (input: SaveInput): Promise<SaveResult> => {
-    if (running.current) return { ok: false, fail: { step: "product", error: null }, draft: input.draft, images: [...input.images] };
+    if (running.current)
+      return { ok: false, fail: { step: "product", error: null }, draft: input.draft, images: [...input.images] };
     running.current = true;
     setPending(true);
     try {

@@ -279,3 +279,16 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - **Đăng nhập:** nhân viên đăng nhập thẳng bằng tên đăng nhập và mật khẩu như Nhanh, không qua Cloudflare Access; có khóa tài khoản khi gõ sai nhiều lần, giới hạn tần suất, mật khẩu băm bằng thư viện chuẩn; 2 lớp làm sau. Trước khi code việc 7 mục 7 phải viết ADR mới thay ADR-35 và yêu cầu riêng (vùng quyền và bảo mật: test trước, reviewer ĐẠT). ADR chưa viết.
 
 **Còn chờ chủ shop:** không.
+
+## Rà 25/12: viết plan kỹ thuật
+
+Plan kỹ thuật: `ky-thuat/phan-quyen-man-hinh.md`, `ky-thuat/phan-quyen-may-chu.md`. Tên khóa mới của các dòng "Tách quyền" và cách chuyển người cũ nằm trong plan máy chủ.
+
+**Chủ shop chốt 25/12:**
+
+| Điểm | Chốt |
+|---|---|
+| Ai thấy đủ SĐT khách | Theo đúng ô "Hiển thị số điện thoại khách hàng" ở bảng phân quyền. Mặc định như Nhanh: không nhóm nào được tích, chủ shop tự tích |
+| In phiếu gửi hàng | Cũng theo ô đó, không có ngoại lệ: người in không có quyền thì SĐT trên phiếu bị che. Người in phiếu cho shipper cần được tích ô này |
+| Mật khẩu nhân viên | Ít nhất 12 ký tự |
+| Thời gian đăng nhập | 12 giờ không dùng thì phải đăng nhập lại, tối đa 7 ngày |

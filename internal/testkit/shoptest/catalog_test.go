@@ -42,7 +42,7 @@ func TestSeedCatalog(t *testing.T) {
 			return err //nolint:wrapcheck // test
 		}
 		checkStock(t, c, bal, stock)
-		v, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[0], c.Variants["AO-DO-S"])
+		v, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[0], c.Variants["AO-DO-S"], catalog.ForStaff)
 		if err != nil || v.SKU != "AO-DO-S" || v.Price != 250000 {
 			t.Errorf("biến thể ELIMAZ: %+v, %v", v, err)
 		}
@@ -68,13 +68,13 @@ func checkStock(t *testing.T, c shoptest.Catalog, bal []inventory.Balance, stock
 // ErrNotForSale.
 func checkSaleErrors(t *testing.T, tx pgx.Tx, c shoptest.Catalog) {
 	t.Helper()
-	if _, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[1], c.Variants["P-TUI"]); err != nil {
+	if _, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[1], c.Variants["P-TUI"], catalog.ForStaff); err != nil {
 		t.Errorf("biến thể của người bán thứ hai: %v", err)
 	}
-	if _, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[0], c.Variants["P-TUI"]); !errors.Is(err, catalog.ErrNotFound) {
+	if _, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[0], c.Variants["P-TUI"], catalog.ForStaff); !errors.Is(err, catalog.ErrNotFound) {
 		t.Errorf("biến thể người bán khác dưới ELIMAZ: mong ErrNotFound, có %v", err)
 	}
-	if _, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[0], c.Variants["AO-XANH-S"]); !errors.Is(err, catalog.ErrNotForSale) {
+	if _, err := catalog.VariantForSale(t.Context(), tx, c.Sellers[0], c.Variants["AO-XANH-S"], catalog.ForStaff); !errors.Is(err, catalog.ErrNotForSale) {
 		t.Errorf("biến thể ngừng bán: mong ErrNotForSale, có %v", err)
 	}
 }

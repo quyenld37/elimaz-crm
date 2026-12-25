@@ -504,6 +504,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"cash.ErrReasonRequired", cash.ErrReasonRequired, http.StatusUnprocessableEntity, "invalid_input"},
 		{"cash.ErrExchangeCreditPending", cash.ErrExchangeCreditPending, http.StatusConflict, "exchange_credit_pending"},
 		{"queries.ErrInvalidInput", queries.ErrInvalidInput, http.StatusBadRequest, "invalid_input"},
+		{"queries.ErrMoveNotFound", queries.ErrMoveNotFound, http.StatusNotFound, "not_found"},
 	}
 }
 
@@ -763,5 +764,6 @@ func domainErrorMembership() []membershipCase {
 		{"promotionError", promotionError, promotion.ErrFlashEnded},
 		{"promotionError", promotionError, promotion.ErrFlashInsufficient},
 		{"queriesError", queriesError, queries.ErrInvalidInput},
+		{"queriesError", queriesError, queries.ErrMoveNotFound},
 	}
 }

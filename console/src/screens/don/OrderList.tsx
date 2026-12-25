@@ -2,13 +2,12 @@
 // cuộn. Bộ lọc và đơn đang mở nằm trong đường link; ô tìm thì không, vì có thể là SĐT khách và đường link vào log.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ChevronDown, Lock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   countOrders,
   getCustomer,
   listOrders,
-  searchVariants,
   type CountOrdersData,
   type ListOrdersData,
   type OrderCounts,
@@ -48,36 +47,46 @@ import {
   RANGE_TEXT,
   type Range,
   SIZES,
-  Suggest,
   TEXT_LATER,
+  VariantSearch,
   formatCount,
   pageNav,
   rangeQuery,
   useColumns,
-  useDebounced,
   usePerms,
   vnMidnight,
   forgetLeave,
+  patchParams,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
+import {
+  DATE_BASIS_TEXT,
+  NO_STAFF,
+  ORDER_CHANNEL_TEXT,
+  ORDER_REPORT_KEYS,
+  readOrderReport,
+  statusColsText,
+  type OrderReportFilter,
+} from "../../shared/orderReport";
 import { BulkBar } from "./BulkBar";
 import type { FormDraft } from "./formRules";
+import { linkChips, linkDaysText, linkFilters, linkQuery } from "./linkFilters";
 import { EMPTY_HINT } from "./listRules";
 import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
 import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
+import { fromNewOrderLink, fromOrderLink } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
-import type { OrderRow } from "./pendingApi";
+import { reportListQuery, type OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
 import { STATUS_FILTERS, TABS, sliceCount, sliceQuery, type SubTab } from "./tabs";
-import { useOrderJobs, type DetailTab } from "./useOrderJobs";
+import { DETAIL_TABS, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
 const REFRESH_MS = 20_000;
 const ALL = "all";
 const DEFAULT_RANGE: Range = "30d";
-const DETAIL_TABS: readonly DetailTab[] = ["tin", "sua", "in", "gui", "lich"];
 
 const NARROW = "(width < 1440px)";
 const onNarrow = subscribeMedia(NARROW);
@@ -86,18 +95,11 @@ const isNarrow = () => window.matchMedia(NARROW).matches;
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
 function useFilters() {
   const [sp, setSp] = useSearchParams();
+  const from: unknown = useLocation().state;
   const set = (patch: Record<string, string>) => {
-    setSp(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v === "") next.delete(k);
-          else next.set(k, v);
-        }
-        return next;
-      },
-      { replace: true },
-    );
+    // Còn mở popup đơn thì giữ dấu "đi từ màn khác", để đổi tab rồi đóng vẫn về đúng chỗ.
+    const keep = (patch.don ?? sp.get("don") ?? "") !== "";
+    setSp((prev) => patchParams(prev, patch), { replace: true, ...(keep ? { state: from } : {}) });
   };
   const tab = TABS.find((t) => t.key === sp.get("nhom") && t.slice !== undefined) ?? TABS[0];
   const status = STATUS_FILTERS.find((s) => s.key === sp.get("tt"));
@@ -105,12 +107,18 @@ function useFilters() {
   const sub =
     tab?.subs?.find((s) => s.key === sp.get("con") && s.slice !== undefined) ??
     (tab?.key === "todo" ? tab.subs?.[0] : undefined);
+  // Mở từ một ô báo cáo: kỳ của ô đó thay cho "30 ngày qua" mặc định.
+  const report = readOrderReport(sp);
+  const defaultRange: Range = report === undefined ? DEFAULT_RANGE : "all";
   return {
     set,
+    report,
+    defaultRange,
     tab,
     sub,
     status,
-    range: RANGES.find((r) => r === sp.get("ky")) ?? DEFAULT_RANGE,
+    link: linkFilters(sp),
+    range: RANGES.find((r) => r === sp.get("ky")) ?? defaultRange,
     source: sp.get("nguon") ?? "",
     care: sp.get("nv") ?? "",
     carrier: sp.get("hang") === "spx" ? "spx" : "",
@@ -133,7 +141,22 @@ function useFilters() {
   };
 }
 type Filters = ReturnType<typeof useFilters>;
-const NO_FILTER = { ky: "", nguon: "", nv: "", hang: "", khach: "", trung: "", tt: "", mvd: "", sp: "", spten: "" };
+const NO_REPORT = Object.fromEntries(ORDER_REPORT_KEYS.map((k) => [k, ""]));
+const NO_LINK = { statusGroup: "", createdFrom: "", createdTo: "", orderType: "", channel: "" };
+const NO_FILTER = {
+  ...NO_REPORT,
+  ...NO_LINK,
+  ky: "",
+  nguon: "",
+  nv: "",
+  hang: "",
+  khach: "",
+  trung: "",
+  tt: "",
+  mvd: "",
+  sp: "",
+  spten: "",
+};
 
 /** Chữ đang gõ và chữ đem đi tìm (sau khi ngừng gõ 300ms). */
 function useSearchText() {
@@ -181,6 +204,11 @@ function useLiveReload() {
 export function OrderList() {
   const f = useFilters();
   const { can } = usePerms();
+  // Form Thêm đơn mở từ màn Khách: đóng hay lưu xong thì lùi về đó. In thì in xong mới về.
+  const navigate = useNavigate();
+  const from: unknown = useLocation().state;
+  const goBack = fromNewOrderLink(from);
+  const [backAfterPrint, setBackAfterPrint] = useState(false);
   const sources = useSources();
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
@@ -214,8 +242,12 @@ export function OrderList() {
   });
   const staff = useStaff();
 
+  // Lọc ngày từ link thì thay ô Ngày tạo.
+  const days = linkDaysText(f.link);
   const base: NonNullable<CountOrdersData["query"]> = {
-    ...rangeQuery(f.range, today),
+    ...(f.report === undefined ? {} : reportListQuery(f.report)),
+    ...(days === "" ? rangeQuery(f.range, today) : {}),
+    ...linkQuery(f.link),
     ...(search.q === "" ? {} : { q: search.q }),
     ...(f.source === "" ? {} : { trafficSourceId: [f.source] }),
     ...(f.care === "" ? {} : { careBy: f.care }),
@@ -297,6 +329,7 @@ export function OrderList() {
     f.set({ ...NO_FILTER, ky: "all" });
   };
   const chips = filterChips(f, {
+    report: f.report === undefined ? "" : reportText(f.report, sources.nameOf, staff),
     source: sources.nameOf(f.source),
     care: staff.find((x) => x.id === f.care)?.name ?? "nhân viên",
     customer: customer.data?.fullName ?? "",
@@ -354,13 +387,21 @@ export function OrderList() {
                 key={c.key}
                 variant="secondary"
                 size="sm"
-                className="rounded-full pr-2 pl-3 text-xs"
+                className="max-w-full rounded-full pr-2 pl-3 text-xs"
                 aria-label={`Bỏ lọc ${c.text}`}
                 onClick={() => {
-                  f.set({ [c.key]: "", ...(c.key === "sp" ? { spten: "" } : {}) });
+                  f.set(
+                    c.key === "bc"
+                      ? NO_REPORT
+                      : {
+                          [c.key]: "",
+                          ...(c.key === "sp" ? { spten: "" } : {}),
+                          ...(c.key === "createdFrom" ? { createdTo: "" } : {}),
+                        },
+                  );
                 }}
               >
-                {c.text} <X />
+                <span className="min-w-0 truncate">{c.text}</span> <X />
               </Button>
             ))}
             <Button variant="link" size="sm" className="text-xs" onClick={clear}>
@@ -383,7 +424,7 @@ export function OrderList() {
                 (slice.labels.length === 1 && slice.labels[0] !== undefined
                   ? EMPTY_HINT[slice.labels[0]]
                   : undefined) ??
-                `Đang xem ${RANGE_TEXT[f.range].toLowerCase()}. Bỏ bớt bộ lọc hoặc chọn khoảng ngày dài hơn.`
+                `Đang xem ${days === "" ? RANGE_TEXT[f.range].toLowerCase() : `ngày tạo ${days}`}. Bỏ bớt bộ lọc hoặc chọn khoảng ngày dài hơn.`
               }
               action={
                 <Button variant="outline" onClick={clear}>
@@ -450,7 +491,8 @@ export function OrderList() {
             f.set({ don: id, tab: "" });
           }}
           onClose={() => {
-            f.set({ don: "", tab: "" });
+            if (fromOrderLink(from)) void navigate(-1);
+            else f.set({ don: "", tab: "" });
           }}
           onPrint={setPrinting}
         />
@@ -462,10 +504,23 @@ export function OrderList() {
           draft={copying ?? undefined}
           onClose={() => {
             setCopying(null);
-            f.set({ moi: "" });
+            if (goBack) void navigate(-1);
+            else f.set({ moi: "" });
           }}
+          {...(goBack
+            ? {
+                onOpenOrder: (o) => {
+                  void navigate(`/don?don=${o.id}${o.label === "confirmed" ? "&tab=gui" : ""}`);
+                },
+              }
+            : {})}
           onSaved={(o, print) => {
             setCopying(null);
+            if (goBack && !print) {
+              void navigate(-1);
+              return;
+            }
+            setBackAfterPrint(goBack);
             // Đơn mới phải thấy được ngay ở đầu danh sách, dù đang lọc gì.
             search.clear();
             f.set({
@@ -486,6 +541,8 @@ export function OrderList() {
           ids={printing}
           onClose={() => {
             setPrinting(null);
+            if (backAfterPrint) void navigate(-1);
+            setBackAfterPrint(false);
           }}
         />
       )}
@@ -493,10 +550,36 @@ export function OrderList() {
   );
 }
 
-function filterChips(f: Filters, name: { source: string; care: string; customer: string }) {
+/** Chữ của chip "đang lọc theo báo cáo". */
+function reportText(
+  r: OrderReportFilter,
+  sourceOf: (id: string) => string,
+  staff: readonly { id: string; name: string }[],
+) {
+  const day = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
   return [
+    `Báo cáo: ${statusColsText(r.cols)}`,
+    `${DATE_BASIS_TEXT[r.basis]} ${r.from === r.to ? day(r.from) : `${day(r.from)} – ${day(r.to)}`}`,
+    r.channel === undefined ? "" : (ORDER_CHANNEL_TEXT[r.channel] ?? r.channel),
+    r.sourceId === undefined ? "" : sourceOf(r.sourceId),
+    r.careBy === undefined
+      ? ""
+      : r.careBy === NO_STAFF
+        ? "Chưa gán nhân viên"
+        : (staff.find((x) => x.id === r.careBy)?.name ?? ""),
+    r.warehouseId === undefined ? "" : "Một kho",
+    r.pageId === undefined ? "" : "Một Fanpage",
+  ]
+    .filter((x) => x !== "")
+    .join(" · ");
+}
+
+function filterChips(f: Filters, name: { report: string; source: string; care: string; customer: string }) {
+  return [
+    f.report !== undefined && { key: "bc", text: name.report },
     f.customer !== "" && { key: "khach", text: `Khách: ${name.customer}` },
-    f.range !== DEFAULT_RANGE && { key: "ky", text: RANGE_TEXT[f.range] },
+    ...linkChips(f.link),
+    linkDaysText(f.link) === "" && f.range !== f.defaultRange && { key: "ky", text: RANGE_TEXT[f.range] },
     f.status !== undefined && { key: "tt", text: f.status.text },
     f.carrier !== "" && { key: "hang", text: "SPX" },
     f.tracking !== "" && { key: "mvd", text: `Mã vận đơn: ${f.tracking}` },
@@ -668,17 +751,19 @@ function Toolbar({
   phone: boolean;
   menu: ReactNode;
 }) {
+  const days = linkDaysText(f.link);
   const range = (
     <Select
-      value={f.range}
+      value={days === "" ? f.range : "link"}
       onValueChange={(v) => {
-        f.set({ ky: v === DEFAULT_RANGE ? "" : v });
+        f.set({ ky: v === f.defaultRange ? "" : v, createdFrom: "", createdTo: "" });
       }}
     >
       <SelectTrigger aria-label="Ngày tạo" className="w-full data-[size=default]:h-9 md:w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
+        {days !== "" && <SelectItem value="link">{days}</SelectItem>}
         {RANGES.map((r) => (
           <SelectItem key={r} value={r}>
             {RANGE_TEXT[r]}
@@ -822,34 +907,13 @@ function TrackingFilter({ f }: { f: Filters }) {
 
 /** Lọc theo sản phẩm: tìm theo mã hoặc tên, chọn một sản phẩm. */
 function VariantFilter({ f }: { f: Filters }) {
-  const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
-  const hits = useQuery({
-    queryKey: queryKey("catalog.changed", "variant-search", q, 10),
-    enabled: q !== "",
-    queryFn: () => unwrap(searchVariants({ query: { q, limit: 10 } })),
-  });
   return (
     <Label htmlFor="loc-sp" className="flex-col items-stretch gap-1.5 font-normal">
       Sản phẩm
-      <Suggest
+      <VariantSearch
         id="loc-sp"
-        look="search"
         placeholder={f.variantName === "" ? "Tìm theo mã hoặc tên" : f.variantName}
-        value={text}
-        onValue={setText}
-        items={q === "" || hits.isError ? undefined : hits.data}
-        loading={q !== "" && hits.isFetching}
-        empty={hits.isError ? "Chưa tìm được sản phẩm. Thử lại sau." : `Không có sản phẩm nào khớp "${q}".`}
-        itemKey={(v) => v.variantId}
-        render={(v) => (
-          <span className="min-w-0">
-            <span className="line-clamp-2">{[v.productName, v.color, v.size].filter((x) => x !== "").join(" - ")}</span>
-            <span className="block text-xs text-muted-foreground">{v.sku}</span>
-          </span>
-        )}
         onPick={(v) => {
-          setText("");
           f.set({ sp: v.variantId, spten: v.sku });
         }}
       />

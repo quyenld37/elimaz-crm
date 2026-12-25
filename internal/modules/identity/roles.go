@@ -78,8 +78,8 @@ func defaultRoles() []RoleDef {
 			"conversation.t2.read",
 		}},
 		{Key: "warehouse", Name: "Kho", Permissions: []Permission{
-			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.stocktake", "fulfillment.read",
-			"fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
+			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
+			"fulfillment.read", "fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
 			// M2 (Task M2-01).
 			"order.read", "order.return.receive", "customer.read",
 			// M3 (Task M3-04).
@@ -89,6 +89,8 @@ func defaultRoles() []RoleDef {
 			"report.inventory.read",
 			// M7 (Task 260): kiểm kho mở sổ, nhập hàng hoàn của đơn cũ ở kho được gán.
 			"inventory.stocktake.opening", "inventory.legacy_return.create",
+			// SP-2: thay Thủ kho của Nhanh.
+			"catalog.cost.read",
 		}},
 		{Key: "accountant", Name: "Kế toán", Permissions: []Permission{
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -625,10 +627,11 @@ func affiliatePermissionLabels() map[Permission][3]string {
 	}
 }
 
-// launchPermissionLabels là nhãn của quyền phần khởi động M7 (Task 260), quyền tự gửi hãng (Task 580) và quyền CTV
-// (Task 282, affiliatePermissionLabels).
+// launchPermissionLabels là nhãn của quyền phần khởi động M7 (Task 260), quyền tự gửi hãng (Task 580), quyền xem giá
+// nhập, giá vốn (SP-2) và quyền CTV (Task 282, affiliatePermissionLabels).
 func launchPermissionLabels() map[Permission][3]string {
 	out := map[Permission][3]string{
+		"catalog.cost.read":              {groupCatalog, "Xem giá nhập, giá vốn", ""},
 		"catalog.launch.publish":         {groupCatalog, "Hiện, ẩn sản phẩm hàng loạt (mở bán)", ""},
 		"inventory.stocktake.opening":    {groupInventory, "Kiểm kho mở sổ", ScopeWarehouse},
 		"inventory.legacy_return.create": {groupInventory, "Nhập hàng hoàn của đơn cũ", ScopeWarehouse},

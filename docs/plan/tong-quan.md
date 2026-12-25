@@ -49,9 +49,9 @@ Chỉ khối Số dư không hiện (chủ shop 24/12: ẩn đi). Các mục kh�
 **Hiện gì:**
 - Trên cùng: ô Cửa hàng, ô kỳ, nút Cột. **Ô Cửa hàng** trên Nhanh ghi "Tất cả cửa hàng", tích chọn được nhiều; shop có đúng một cửa hàng "Elimaz". CRM hiện ô này với danh sách kho của máy chủ (hiện có một kho), để trống là tất cả. Cửa hàng khai báo ở đâu: `cai-dat.md`, mục "Cửa hàng (kho)". Kỳ có 9 lựa chọn như Nhanh (xem sáng 24/12): Hôm qua, Hôm nay, 7 ngày; Tuần trước, Tuần này, 14 ngày; Tháng trước, Tháng này, 30 ngày. Mặc định Hôm nay. **"7 ngày" ở bảng này là 7 ngày lịch tính cả hôm nay** (ngày 24/12 là từ 18 đến 24/12; đã đối số đơn với danh sách đơn); 14 ngày, 30 ngày cùng cách, như biểu đồ 14 ngày vẽ từ 11 đến 24/12. Khác với khối Đơn hàng ở việc 3, nơi "N ngày" dài hơn một ngày.
 - Bảng, đúng như Nhanh (xem lại tối 23/12): Kênh bán; Doanh thu (% so kỳ trước, số tiền, tỷ trọng %); Số đơn (% so kỳ trước, số đơn, tỷ trọng %); GTTB (% so kỳ trước, số tiền); Ads (khóa); Lợi nhuận (% so kỳ trước, số tiền); **%DT = Lợi nhuận chia Doanh thu** (đã đối chiếu số trên Nhanh; bản trước ghi "% doanh thu" là chưa đúng nghĩa). Cột SL SP trung bình không thấy ở màn mặc định của Nhanh, để trong nút Cột. Mỗi số kèm mũi tên và % so kỳ trước: tăng xanh lá, giảm đỏ, chưa có kỳ trước thì "—".
-- Dòng đầu là Tổng, chữ to nhất màn. Các dòng sau là từng kênh; dòng Đơn hàng mở ra Admin, Facebook, API như Nhanh.
+- **Bày lại 25/12 theo yêu cầu chủ shop (đơn giản, nổi bật, dễ nhìn):** trên cùng là bốn số tổng chữ to: Doanh thu, Lợi nhuận (kèm %DT), Số đơn, GTTB. Dưới là mỗi kênh một dòng: Admin, Facebook, Website (Nhanh gọi là API; chủ shop 25/12: chính là Website), có thanh tỷ trọng doanh thu cùng màu với biểu đồ. Bỏ dòng "Đơn hàng" (trùng với tổng) và tỷ trọng của Số đơn. Cột Ads vẫn khóa, tắt sẵn trong nút Cột.
 - Lợi nhuận kèm dòng nhỏ "n dòng chưa có giá vốn" nếu có. Không dòng nào có giá vốn thì ghi "Chưa có giá vốn", không ghi 0đ.
-- Điện thoại: Tổng là một khối; mỗi kênh một dòng gọn (doanh thu, số đơn), bấm mở thêm.
+- Điện thoại: bốn số tổng, rồi mỗi kênh một nhóm đủ số, không phải bấm mở.
 
 **Bấm từng bước:** đổi kỳ → bảng đổi. Mỗi khối có ô chọn kỳ riêng như Nhanh (bảng mặc định Hôm nay, biểu đồ 14 ngày, khối Đơn hàng 2 ngày, Sản phẩm bán chạy 7 ngày). Bấm một kênh → danh sách đơn lọc sẵn kênh đó và kỳ đó.
 
@@ -77,7 +77,7 @@ Chỉ khối Số dư không hiện (chủ shop 24/12: ẩn đi). Các mục kh�
 
 ## Việc 3. Khối Đơn hàng, Đơn mới, Sản phẩm bán chạy, Tồn kho
 
-**Mở từ đâu:** như Nhanh: Đơn mới ở cột phải; khối Đơn hàng, Sản phẩm bán chạy, Tồn kho nối tiếp dưới biểu đồ ở cột trái. Trên điện thoại khối Đơn hàng và Đơn mới đứng trên cùng, vì đây là việc cần làm ngay.
+**Mở từ đâu:** như Nhanh: Đơn mới ở cột phải; khối Đơn hàng, Sản phẩm bán chạy, Tồn kho nối tiếp dưới biểu đồ ở cột trái. Trên màn hẹp (điện thoại, máy tính bảng) Kênh bán đứng trên cùng (chủ shop 25/12), rồi tới Đơn hàng và Đơn mới.
 
 **Hiện gì:**
 - **Khối Đơn hàng,** như Nhanh. **Đã chốt 24/12 bằng cách đối từng số với báo cáo đơn theo trạng thái của Nhanh** ở ba kỳ Hôm qua, 2 ngày, 7 ngày: khớp hết (kỳ 2 ngày lệch 1 đơn vì đơn đang chạy trong lúc xem).
@@ -125,7 +125,7 @@ Dữ liệu giả, ở 1512, 768 và 375: đổi đủ 9 kỳ của bảng Kênh
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Doanh thu ở Tổng quan của Nhanh tính trên đơn vừa lên hay đơn thành công | **Đã đối số trên Nhanh 24/12 (trưa):** tính trên **mọi đơn tạo trong kỳ thuộc 4 loại đơn giao hàng, không trừ đơn hủy, không trừ đơn hoàn.** Kỳ Hôm qua (23/12): Tổng quan ghi 98 đơn; danh sách đơn lọc ngày tạo 23/12 và 4 loại này cũng đúng 98 (không lọc loại thì 104, 6 đơn còn lại thuộc loại khác). Kỳ Tháng trước: số đơn ở Tổng quan chỉ lệch 1 so với số đơn 4 loại tạo trong tháng, dù trong số đó có hơn một nghìn đơn đã hủy hoặc hoàn. **Bản sáng 24/12 ghi "trừ đơn hủy" là sai:** 104 − 6 = 98 khớp chỉ vì trùng số. **Đã đối cả tiền (24/12):** ở kỳ Hôm qua và kỳ Tháng trước, doanh thu ở Tổng quan bằng đúng tổng tiền của mọi cột trạng thái trong báo cáo đơn theo trạng thái, kể cả các cột hủy và hoàn, khớp tới từng đồng. Lưu ý: báo cáo đó chỉ tính 2 loại đơn (Chuyển hàng tận nhà, Đặt trước), Tổng quan tính 4 loại; hai số chỉ bằng nhau khi kỳ đó không có đơn Đền bù mất hàng, Đơn gửi hàng mẫu. Trong CRM cả hai đều là đơn `ship` nên bằng nhau |
-| Yêu cầu 16/12 (việc cần làm, mục tiêu ngày, so theo giờ, khách sinh nhật) có giữ không, vì bản 20/12 chỉ còn các khối của Nhanh | **Chủ shop 23/12:** không giữ. Làm mới giống Nhanh, thể hiện được các con số và linh hoạt hơn Nhanh. **Chủ shop 24/12:** trực quan, có giá trị, bố trí đẹp thì làm, không nhét thêm thứ gì vào Tổng quan. **"Linh hoạt hơn" vì vậy chỉ gồm cách bấm trên các khối sẵn có của Nhanh,** không thêm khối, không thêm con số: bấm một kênh hay một số ra đúng danh sách đơn; bấm một ngày trên biểu đồ ra số của ngày đó; bấm đơn mới mở chi tiết tại chỗ; nút Cột để ẩn, hiện cột; trên điện thoại khối Đơn hàng và Đơn mới đứng trên cùng. Chưa có: chọn khoảng ngày bất kỳ (Nhanh cũng không có ở Tổng quan; dùng ở Báo cáo) |
+| Yêu cầu 16/12 (việc cần làm, mục tiêu ngày, so theo giờ, khách sinh nhật) có giữ không, vì bản 20/12 chỉ còn các khối của Nhanh | **Chủ shop 23/12:** không giữ. Làm mới giống Nhanh, thể hiện được các con số và linh hoạt hơn Nhanh. **Chủ shop 24/12:** trực quan, có giá trị, bố trí đẹp thì làm, không nhét thêm thứ gì vào Tổng quan. **"Linh hoạt hơn" vì vậy chỉ gồm cách bấm trên các khối sẵn có của Nhanh,** không thêm khối, không thêm con số: bấm một kênh hay một số ra đúng danh sách đơn; bấm một ngày trên biểu đồ ra số của ngày đó; bấm đơn mới mở chi tiết tại chỗ; nút Cột để ẩn, hiện cột; trên điện thoại Kênh bán đứng trên cùng, rồi Đơn hàng, Đơn mới (chủ shop 25/12). Chưa có: chọn khoảng ngày bất kỳ (Nhanh cũng không có ở Tổng quan; dùng ở Báo cáo) |
 
 ## Rà 24/12: đã chốt và còn chờ
 
@@ -136,7 +136,7 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - **Sản phẩm bán chạy, cách đếm ngày** (kỹ thuật): đếm như bảng Kênh bán cùng màn, N ngày lịch tính cả hôm nay.
 
 **Xem lại Nhanh ở bước 2 của module (chỉ xem), không cần chủ shop:**
-- **Lợi nhuận và %DT của bảng Kênh bán:** so số Lợi nhuận ở Tổng quan của Nhanh với báo cáo Doanh thu cùng kỳ. Khớp thì dùng đúng công thức của báo cáo (`bao-cao.md` việc 7). Không khớp thì cột Lợi nhuận và %DT hiện khóa và báo chủ shop.
-- **Sản phẩm bán chạy, SL bán và SL trả** tính trên đơn tạo trong kỳ hay đơn Thành công: so số với Nhanh. Tạm khi dựng dữ liệu giả: đơn tạo trong kỳ.
+- **Lợi nhuận và %DT của bảng Kênh bán:** so số Lợi nhuận ở Tổng quan của Nhanh với báo cáo Doanh thu cùng kỳ. Khớp thì dùng đúng công thức của báo cáo (`bao-cao.md` việc 7). ~~Không khớp thì cột Lợi nhuận và %DT hiện khóa và báo chủ shop.~~ **Chủ shop 25/12: phải hiện, không khóa.** Cách tính: Lợi nhuận = Doanh thu trừ giá vốn trên chính các đơn của cột Doanh thu, kể cả đơn chưa xuất kho; %DT = Lợi nhuận chia Doanh thu. Thiếu quyền xem giá nhập thì ẩn cả hai. Số này không bằng báo cáo Doanh thu vì báo cáo tính đơn giao xong (`docs/luong-nhanh/tong-quan-bao-cao.md`, mục Đối số 25/12).
+- **Sản phẩm bán chạy, SL bán và SL trả** tính trên đơn tạo trong kỳ hay đơn Thành công: so số với Nhanh. **Đã đối 25/12: tính trên đơn Thành công và hàng khách trả,** cùng cách với báo cáo Bán chạy.
 
 **Còn chờ chủ shop:** không.

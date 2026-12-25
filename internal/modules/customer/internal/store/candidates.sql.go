@@ -35,6 +35,8 @@ SELECT r.id                                                  AS root_id,
        r.returned_count,
        r.total_spent,
        r.last_order_at,
+       r.first_purchase_at,
+       r.last_purchase_at,
        array_agg(DISTINCT i.value ORDER BY i.value)::text[] AS matched_phones
 FROM customer.customer_identities i
 JOIN customer.customers c ON c.tenant_id = i.tenant_id AND c.id = i.customer_id
@@ -43,20 +45,23 @@ WHERE i.kind = 'phone'
   AND i.scope = ''
   AND i.value IN (SELECT phone FROM phones)
   AND c.root_id <> $1
-GROUP BY r.id, r.code, r.full_name, r.order_count, r.delivered_count, r.returned_count, r.total_spent, r.last_order_at
+GROUP BY r.id, r.code, r.full_name, r.order_count, r.delivered_count, r.returned_count, r.total_spent, r.last_order_at,
+         r.first_purchase_at, r.last_purchase_at
 ORDER BY r.id
 `
 
 type ListMergeCandidatesRow struct {
-	RootID         uuid.UUID
-	Code           string
-	FullName       string
-	OrderCount     int32
-	DeliveredCount int32
-	ReturnedCount  int32
-	TotalSpent     int64
-	LastOrderAt    pgtype.Timestamptz
-	MatchedPhones  []string
+	RootID          uuid.UUID
+	Code            string
+	FullName        string
+	OrderCount      int32
+	DeliveredCount  int32
+	ReturnedCount   int32
+	TotalSpent      int64
+	LastOrderAt     pgtype.Timestamptz
+	FirstPurchaseAt pgtype.Timestamptz
+	LastPurchaseAt  pgtype.Timestamptz
+	MatchedPhones   []string
 }
 
 // Gợi ý "có thể là cùng một khách" (kế hoạch M2, Task M2-11; 05 mục 1: không bao giờ tự gộp). Chạy trong
@@ -81,6 +86,8 @@ func (q *Queries) ListMergeCandidates(ctx context.Context, rootID uuid.UUID) ([]
 			&i.ReturnedCount,
 			&i.TotalSpent,
 			&i.LastOrderAt,
+			&i.FirstPurchaseAt,
+			&i.LastPurchaseAt,
 			&i.MatchedPhones,
 		); err != nil {
 			return nil, err

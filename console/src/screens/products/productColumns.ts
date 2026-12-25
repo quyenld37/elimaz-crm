@@ -1,5 +1,5 @@
 // Các cột của bảng sản phẩm (máy tính), đúng thứ tự của Nhanh. Cột `optional` bật ở nút Cột.
-import type { ColumnSpec } from "../../shared/khung";
+import type { ColumnSpec, LaterColumn } from "../../shared/khung";
 import type { ProductSort } from "./pendingApi";
 
 export const PRODUCT_COLUMNS_KEY = "crm.san-pham.cot";
@@ -69,7 +69,7 @@ export const SORT_OF: Partial<Record<ProductColumnId, ProductSort>> = {
 };
 
 /** Cột của Nhanh máy chủ chưa có: hiện trong nút Cột, có khóa. */
-export const LATER_COLUMNS: readonly string[] = [
+export const LATER_COLUMNS: readonly LaterColumn<ProductColumnId>[] = [
   "Đơn vị tính",
   "Giá nhập",
   "Giá nhập + VAT",
@@ -83,4 +83,4 @@ export const LATER_COLUMNS: readonly string[] = [
   "Tạm giữ linh kiện",
   "Chờ nhập",
   "Đặt trước",
-];
+].map((label) => ({ after: "menu", label }));

@@ -29,7 +29,7 @@ func (q *Queries) BarcodeExists(ctx context.Context, arg BarcodeExistsParams) (b
 }
 
 const getSaleVariant = `-- name: GetSaleVariant :one
-SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable
+SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price, sellable, staff_sellable
 FROM catalog.variants_v
 WHERE seller_id = $1 AND variant_id = $2
 `
@@ -40,17 +40,19 @@ type GetSaleVariantParams struct {
 }
 
 type GetSaleVariantRow struct {
-	VariantID   uuid.UUID
-	SellerID    uuid.UUID
-	ProductID   uuid.UUID
-	Sku         string
-	ProductName string
-	Color       string
-	Size        string
-	Price       int64
-	Sellable    pgtype.Bool
+	VariantID     uuid.UUID
+	SellerID      uuid.UUID
+	ProductID     uuid.UUID
+	Sku           string
+	ProductName   string
+	Color         string
+	Size          string
+	Price         int64
+	Sellable      pgtype.Bool
+	StaffSellable pgtype.Bool
 }
 
+// sellable: website bán được (chỉ Đang bán); staff_sellable: nhân viên lên đơn được (Mới, Đang bán).
 func (q *Queries) GetSaleVariant(ctx context.Context, arg GetSaleVariantParams) (GetSaleVariantRow, error) {
 	row := q.db.QueryRow(ctx, getSaleVariant, arg.SellerID, arg.VariantID)
 	var i GetSaleVariantRow
@@ -64,6 +66,7 @@ func (q *Queries) GetSaleVariant(ctx context.Context, arg GetSaleVariantParams) 
 		&i.Size,
 		&i.Price,
 		&i.Sellable,
+		&i.StaffSellable,
 	)
 	return i, err
 }
@@ -205,12 +208,14 @@ func (q *Queries) ListProductVariants(ctx context.Context, arg ListProductVarian
 const listSaleVariants = `-- name: ListSaleVariants :many
 SELECT variant_id, seller_id, product_id, sku, product_name, color, size, price
 FROM catalog.variants_v
-WHERE seller_id = $1 AND variant_id = ANY($2::uuid[]) AND sellable
+WHERE seller_id = $1 AND variant_id = ANY($2::uuid[])
+    AND (CASE WHEN $3::boolean THEN sellable ELSE staff_sellable END)
 `
 
 type ListSaleVariantsParams struct {
 	SellerID   uuid.UUID
 	VariantIds []uuid.UUID
+	Web        bool
 }
 
 type ListSaleVariantsRow struct {
@@ -224,8 +229,9 @@ type ListSaleVariantsRow struct {
 	Price       int64
 }
 
+// web: lọc theo sellable, không thì theo staff_sellable (như GetSaleVariant).
 func (q *Queries) ListSaleVariants(ctx context.Context, arg ListSaleVariantsParams) ([]ListSaleVariantsRow, error) {
-	rows, err := q.db.Query(ctx, listSaleVariants, arg.SellerID, arg.VariantIds)
+	rows, err := q.db.Query(ctx, listSaleVariants, arg.SellerID, arg.VariantIds, arg.Web)
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +249,50 @@ func (q *Queries) ListSaleVariants(ctx context.Context, arg ListSaleVariantsPara
 			&i.Size,
 			&i.Price,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockProductsOfVariants = `-- name: LockProductsOfVariants :many
+
+SELECT p.id, p.version, (p.deleted_at IS NOT NULL)::bool AS deleted
+FROM catalog.products AS p
+WHERE p.seller_id = $1
+  AND p.id IN (SELECT v.product_id FROM catalog.variants AS v WHERE v.seller_id = $1 AND v.id = ANY($2::uuid[]))
+ORDER BY p.id
+FOR NO KEY UPDATE OF p
+`
+
+type LockProductsOfVariantsParams struct {
+	SellerID   uuid.UUID
+	VariantIds []uuid.UUID
+}
+
+type LockProductsOfVariantsRow struct {
+	ID      uuid.UUID
+	Version int64
+	Deleted bool
+}
+
+// Đổi Giá nhập theo phiếu nhập kho (KHO-2). FOR NO KEY UPDATE: không chặn kiểm khóa ngoại của phiếu, đơn khác cùng mã.
+// Giao dịch này còn khóa tồn (nhóm 11) sau đó, nên FOR UPDATE sẽ thành vòng chờ với bên đang giữ tồn mà chờ khóa ngoại.
+// Khóa mẫu của các biến thể theo id tăng dần (ADR-46: mẫu trước biến thể).
+func (q *Queries) LockProductsOfVariants(ctx context.Context, arg LockProductsOfVariantsParams) ([]LockProductsOfVariantsRow, error) {
+	rows, err := q.db.Query(ctx, lockProductsOfVariants, arg.SellerID, arg.VariantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockProductsOfVariantsRow{}
+	for rows.Next() {
+		var i LockProductsOfVariantsRow
+		if err := rows.Scan(&i.ID, &i.Version, &i.Deleted); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -300,6 +350,89 @@ func (q *Queries) LockVariant(ctx context.Context, arg LockVariantParams) (LockV
 		&i.WeightGrams,
 	)
 	return i, err
+}
+
+const lockVariantsByIDs = `-- name: LockVariantsByIDs :many
+SELECT id, seller_id, product_id, sku, barcode, color, color_hex, size, price, cost_price, status, version, weight_grams
+FROM catalog.variants
+WHERE seller_id = $1 AND id = ANY($2::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE
+`
+
+type LockVariantsByIDsParams struct {
+	SellerID   uuid.UUID
+	VariantIds []uuid.UUID
+}
+
+type LockVariantsByIDsRow struct {
+	ID          uuid.UUID
+	SellerID    uuid.UUID
+	ProductID   uuid.UUID
+	Sku         string
+	Barcode     string
+	Color       string
+	ColorHex    pgtype.Text
+	Size        string
+	Price       int64
+	CostPrice   *int64
+	Status      string
+	Version     int64
+	WeightGrams pgtype.Int4
+}
+
+func (q *Queries) LockVariantsByIDs(ctx context.Context, arg LockVariantsByIDsParams) ([]LockVariantsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, lockVariantsByIDs, arg.SellerID, arg.VariantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockVariantsByIDsRow{}
+	for rows.Next() {
+		var i LockVariantsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SellerID,
+			&i.ProductID,
+			&i.Sku,
+			&i.Barcode,
+			&i.Color,
+			&i.ColorHex,
+			&i.Size,
+			&i.Price,
+			&i.CostPrice,
+			&i.Status,
+			&i.Version,
+			&i.WeightGrams,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setVariantImportCost = `-- name: SetVariantImportCost :one
+UPDATE catalog.variants
+SET cost_price = $1::bigint, version = version + 1, updated_at = now()
+WHERE seller_id = $2 AND id = $3
+RETURNING version
+`
+
+type SetVariantImportCostParams struct {
+	CostPrice int64
+	SellerID  uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetVariantImportCost(ctx context.Context, arg SetVariantImportCostParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setVariantImportCost, arg.CostPrice, arg.SellerID, arg.ID)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
 }
 
 const setVariantPositions = `-- name: SetVariantPositions :execrows

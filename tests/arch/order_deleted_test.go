@@ -61,6 +61,7 @@ func orderReadersKeepDeleted() map[string]string {
 		"internal/queries/aged_dynsql.go":                                "mã đơn của hàng đang giữ quá hạn: sót giữ hàng thì phải thấy đơn nào",
 		"internal/queries/picking_dynsql.go":                             "theo vận đơn được chọn; thiếu dòng là hỏng cả phiếu soạn",
 		"internal/modules/reporting/carriers_dynsql.go":                  "phí, COD của vận đơn thật theo hãng",
+		"internal/queries/stock_moves_dynsql.go":                         "phiếu kho là chứng từ: đơn đã xóa vẫn để lại lần xuất, nhập trong sổ",
 	}
 }
 

@@ -8,6 +8,28 @@ VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @order_id, sql
         @amount)
 ON CONFLICT ON CONSTRAINT refund_obligations_source_key DO NOTHING;
 
+-- name: OpenReturnRefunds :one
+-- Phần chưa chi của các nghĩa vụ customer_return còn mở của đơn (đơn đã khóa): lúc hủy đơn, số này không hoàn lần hai.
+SELECT coalesce(sum(amount - paid_amount), 0)::bigint AS total
+FROM cash.refund_obligations
+WHERE order_id = @order_id
+  AND source = 'customer_return'
+  AND status = 'open';
+
+-- name: ReturnRefundDue :one
+-- Phần tiền hoàn refund của phiếu khách trả return_id chưa được nghĩa vụ nào của đơn tính (đơn đã khóa): tổng tiền hoàn
+-- mọi phiếu khách trả kho đã nhận trừ nghĩa vụ hủy đơn và nghĩa vụ của các phiếu khác, trong khoảng 0 đến refund. Đơn
+-- không có nghĩa vụ hủy → đúng bằng refund.
+SELECT least(@refund::bigint, greatest(
+           (SELECT coalesce(sum(v.refund_amount), 0)
+            FROM ord.returns_v AS v
+            WHERE v.order_id = @order_id AND v.kind = 'customer_return' AND v.status IN ('restocked', 'closed'))
+           - (SELECT coalesce(sum(o.amount), 0)
+              FROM cash.refund_obligations AS o
+              WHERE o.order_id = @order_id
+                AND (o.source = 'order_cancel'
+                     OR (o.source = 'customer_return' AND o.return_id <> @return_id::uuid))), 0))::bigint AS due;
+
 -- name: RefundObligationOrder :one
 -- Đơn và nguồn của nghĩa vụ (không khóa: bên gọi khóa đơn trước rồi mới khóa nghĩa vụ).
 SELECT order_id, source

@@ -1,5 +1,5 @@
 // Các cột của bảng phiếu (máy tính), đúng thứ tự của Nhanh.
-import type { ColumnSpec } from "../../shared/khung";
+import type { ColumnSpec, LaterColumn } from "../../shared/khung";
 
 export const MOVE_COLUMNS_KEY = "crm.kho.phieu.cot";
 
@@ -26,4 +26,7 @@ export const NARROW_HIDDEN: readonly MoveColumnId[] = ["by"];
 export const TIGHT_HIDDEN: readonly MoveColumnId[] = ["warehouse", "skus", "by", "customer"];
 
 /** Cột của Nhanh CRM chưa làm: hiện trong nút Cột, có khóa. */
-export const LATER_COLUMNS: readonly string[] = ["Chiết khấu", "Đính kèm"];
+export const LATER_COLUMNS: readonly LaterColumn<MoveColumnId>[] = [
+  { after: "menu", label: "Chiết khấu" },
+  { after: "menu", label: "Đính kèm" },
+];

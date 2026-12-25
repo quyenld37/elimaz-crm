@@ -202,10 +202,14 @@ func (q *Queries) ReservationIDsByItems(ctx context.Context, arg ReservationIDsB
 }
 
 const setReservationState = `-- name: SetReservationState :many
-UPDATE inventory.stock_reservations
-SET state = $1, release_reason = $2::text, state_changed_at = now()
-WHERE id = ANY ($3::uuid[]) AND state = $4
-RETURNING id
+UPDATE inventory.stock_reservations AS r
+SET state = $1::text, release_reason = $2::text, state_changed_at = now(),
+    unit_cost = CASE WHEN $1::text = 'consumed' THEN (
+        SELECT c.avg_cost FROM inventory.variant_costs AS c
+        WHERE c.tenant_id = r.tenant_id AND c.variant_id = r.variant_id
+    ) END
+WHERE r.id = ANY ($3::uuid[]) AND r.state = $4
+RETURNING r.id
 `
 
 type SetReservationStateParams struct {
@@ -216,6 +220,8 @@ type SetReservationStateParams struct {
 }
 
 // Đổi trạng thái chỉ khi đang ở trạng thái cũ; trả các dòng đã đổi (ít hơn số mã → sai trạng thái).
+// unit_cost (BC-1): sang consumed thì chép Giá vốn hiện tại (chưa có → NULL), sang trạng thái khác (cả đảo giao) thì về
+// NULL. Đọc variant_costs không khóa, sau khi bên gọi đã khóa số dư: lý do ở ADR-46 "Giá vốn lúc giao xong".
 func (q *Queries) SetReservationState(ctx context.Context, arg SetReservationStateParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, setReservationState,
 		arg.ToState,

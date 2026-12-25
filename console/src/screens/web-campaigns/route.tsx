@@ -11,6 +11,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Khuyến mãi",
     permission: "promotion.read",
     also: ["/khuyen-mai/chien-dich/moi", "/khuyen-mai/chien-dich/:id"],
+    // Chưa làm: menu hiện dòng khóa thay cho màn này (src/app/menu.ts).
+    hidden: true,
     order: 20,
     element: <DangLamLai />,
   },

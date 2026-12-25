@@ -18,7 +18,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
-	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/cache"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/idempotency"
@@ -103,6 +102,8 @@ type errorBody struct {
 	Drafts []liveDraftBody `json:"drafts,omitempty"`
 	// Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale (Task 200): mọi món thiếu (FlashShortage).
 	Shortages []flashShortageBody `json:"shortages,omitempty"`
+	// Chỉ có ở code_taken của tạo đợt mã tự nhập (KM-1): tối đa 20 mã trùng, theo thứ tự nhập.
+	Codes []string `json:"codes,omitempty"`
 	// Chỉ có ở uncounted_lines (M7, Task 262): số biến thể phải đếm mà chưa có dòng.
 	Count *int32 `json:"count,omitempty"`
 	// Chỉ có ở legacy_return_exists (M7, Task 264): phiếu hàng hoàn đã có cùng tham chiếu; import_exists (Task 268): bản
@@ -269,12 +270,8 @@ func detailedError(err error) (errorBody, int, bool) {
 		id := e.BlockingMergeID.String()
 		return errorBody{Error: codeMergeNotLatest, BlockingMergeID: &id}, http.StatusConflict, true
 	}
-	if body, status, ok := flashShortageDetail(err); ok {
+	if body, status, ok := promotionDetail(err); ok {
 		return body, status, true
-	}
-	if e, ok := errors.AsType[*promotion.RejectError](err); ok {
-		reason := string(e.Reason)
-		return errorBody{Error: codeCouponRejected, Reason: &reason}, http.StatusUnprocessableEntity, true
 	}
 	if e, ok := errors.AsType[*cash.DuplicateStatementError](err); ok {
 		body := errorBody{Error: codeStatementDuplicate}

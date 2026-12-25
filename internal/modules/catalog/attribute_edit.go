@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -144,7 +145,7 @@ func (w Writer) DeleteAttribute(ctx context.Context, tx pgx.Tx, id uuid.UUID, ve
 // UpdateAttributeValue sửa chữ, vị trí của giá trị id khi version còn khớp; version tăng 1. Đổi tên giá trị của thuộc
 // tính màu, size thì đổi cả biến thể, ảnh gắn màu đang mang đúng tên cũ (version biến thể, version mẫu tăng 1, phát
 // product.updated); SKU, mã vạch, tên trong đơn cũ không đổi. Lỗi: ErrNotFound, ErrVersionConflict, ErrInvalidInput,
-// ErrAlreadyExists (trùng giá trị khác, so bằng textnorm.Fold), ErrDuplicateOption (mẫu đã có biến thể tên mới).
+// ErrAlreadyExists (trùng giá trị khác theo sameValueName), ErrDuplicateOption (mẫu đã có biến thể tên mới).
 // Lỗi trả về thì tx phải lùi.
 func (w Writer) UpdateAttributeValue(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, p AttributeValuePatch,
 	actor identity.AuthUser,
@@ -343,19 +344,31 @@ func lockValue(ctx context.Context, q *store.Queries, id uuid.UUID, version int6
 	return attr, valueFromRow(row), nil
 }
 
-// valueNameFree: không giá trị nào khác self của thuộc tính trùng value sau textnorm.Fold.
+// valueNameFree: không giá trị nào khác self của thuộc tính trùng tên value (sameValueName).
 func valueNameFree(ctx context.Context, q *store.Queries, attributeID, self uuid.UUID, value string) error {
 	rows, err := q.ListValuesOfAttribute(ctx, attributeID)
 	if err != nil {
 		return fmt.Errorf("đọc giá trị của thuộc tính: %w", err)
 	}
-	folded := textnorm.Fold(value)
 	for _, r := range rows {
-		if r.ID != self && textnorm.Fold(r.Value) == folded {
+		if r.ID != self && sameValueName(r.Value, value) {
 			return ErrAlreadyExists
 		}
 	}
 	return nil
+}
+
+// sameValueName: tên đang gõ typed có trùng giá trị đã có have không. Không kể hoa thường, khoảng trắng thừa; có kể dấu,
+// để có "Đỏ" vẫn thêm được "Đô". Riêng typed không dấu thì so bỏ dấu: "den" là "Đen" đã có. Dấu rời (NFD) cũng so bỏ dấu,
+// vì không so từng chữ được với dạng dựng sẵn. Màn hình dùng cùng luật (findValue trong console).
+func sameValueName(have, typed string) bool {
+	plain := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+	h, t, folded := plain(have), plain(typed), textnorm.Fold(typed)
+	if h == t {
+		return true
+	}
+	loose := strings.ContainsFunc(h+t, func(r rune) bool { return unicode.Is(unicode.Mn, r) })
+	return (t == folded || loose) && textnorm.Fold(have) == folded
 }
 
 // attributeUsage trả số mẫu chưa xóa dùng mỗi thuộc tính, giá trị (theo mã).

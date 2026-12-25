@@ -401,6 +401,41 @@ Lệnh làm đúng hai bước của consumer `customer_stats` trong một trans
 `lead` có đơn sang `customer`), rồi áp quy tắc nhãn; chạy lại bao nhiêu lần cũng cho cùng số. Mã thoát 0 xong; 1 khi
 khách không có ở tenant nào hay database lỗi (chạy lại); 2 khi thiếu mã hay mã sai dạng.
 
+**Ngày mua của khách cũ (KH-1, migration 0809).** Migration chỉ thêm hai cột `first_purchase_at`, `last_purchase_at`
+(rỗng). Sau khi triển khai bản có 0809, chạy một lần để khách cũ có ngày mua:
+
+```sh
+docker compose -f /srv/crm/compose.prod.yml --env-file /srv/crm/crm.env exec -T crm-worker \
+  /crm recompute-all-customer-stats
+# đã tính lại <số> khách
+```
+
+Lệnh duyệt mọi khách gốc của mọi tenant, mỗi khách một transaction: tính lại chỉ số từ đơn, phiếu rồi áp quy tắc nhãn
+(như `recompute-customer-stats`, gồm cả khách đã xóa mềm: cũng được gắn, gỡ nhãn theo quy tắc). Không tăng `version`
+khách, trừ một ngoại lệ: gốc còn `lead` mà nhóm đã có đơn thì được đổi sang `customer`, có tăng `version` và ghi audit.
+Không gửi báo hiệu màn. Lệnh này chưa chạy tay (máy dev không chạy database); bằng chứng là `TestBackfillPurchaseDates`
+trên CI. Mã thoát 0 xong; 1 khi database lỗi: khách đã xong giữ nguyên, chạy lại cả lệnh. Đường lui: lệnh chỉ ghi lại số suy ra từ đơn, phiếu nên không có gì phải
+hoàn; hai cột mới không ảnh hưởng bản cũ, lùi bản ứng dụng được mà không cần lùi migration.
+
+**Giá vốn của hàng đã nhập từ trước (KHO-2).** Từ bản có KHO-2, mỗi phiếu nhập ghi sổ tự tính Giá vốn. Phiếu nhập ghi sổ
+trước đó chưa được tính: ngay sau khi triển khai, chạy một lần:
+
+```sh
+docker compose -f /srv/crm/compose.prod.yml --env-file /srv/crm/crm.env exec -T crm-worker \
+  /crm recompute-variant-costs
+# đã tính lại giá vốn của <số> mã
+```
+
+Lệnh duyệt mọi mã đã có trong phiếu nhập ghi sổ, ở mọi tenant, mỗi lô 50 mã một transaction: đọc sổ tồn và dòng phiếu
+theo thứ tự đã xảy ra rồi ghi lại Giá vốn. Trong lúc một lô chạy, bán và ghi sổ các mã của lô đó phải chờ; các mã khác
+không chờ. Chạy lại bao nhiêu lần cũng cho cùng số, kể cả khi đã có phiếu mới. Nên chạy trước phiếu nhập kế tiếp: chưa
+chạy thì lần nhập đó lấy giá phiếu làm Giá vốn (chạy lệnh sau vẫn ra số đúng). Mã chưa lần nào nhập có giá vẫn trống Giá
+vốn; Lợi nhuận ở Tổng quan đếm chúng là dòng thiếu giá vốn. Lệnh này chưa chạy tay (máy dev không chạy database); bằng
+chứng là `TestRecomputeVariantCosts` trên CI. Mã thoát 0 xong; 1 khi database lỗi: lô đã xong giữ nguyên, chạy lại cả
+lệnh. Đường lui: lệnh chỉ ghi số suy ra từ sổ, không đổi tồn, phiếu hay Giá nhập, nên không có gì phải hoàn. Lùi bản ứng
+dụng được mà không cần lùi migration (KHO-2 không có migration); bản cũ không tính Giá vốn, nên khi lên lại bản mới thì
+chạy lệnh này lần nữa.
+
 **Pha thu hẹp sau khi bản M2 chạy ổn trên staging (Q30).** Lớp bọc M1 `customer.Create(ctx, tx, fullName)` (gọi
 `CreateCustomer` với nguồn `staff`, người làm `system`) còn để giữ chữ ký M1; khi `grep -rn "customer.Create(" internal
 cmd` không còn chỗ gọi ngoài test thì xóa trong một task thu hẹp (cùng test của nó). Mã đơn và mã phiếu trả dùng
@@ -1008,6 +1043,10 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
   `pr-console` (tsc, eslint, prettier, vitest, vite build); chỉ đổi `console/` thì thêm `pr-cross` (`make jscpd` và
   `TestNoNhanh` của `tests/arch`, hai bước phía Go quét cả mã màn hình). `pr-secrets` (gitleaks) chạy ở mọi pull
   request. `pr-xong` gom kết quả.
+- Luật của `main` trên GitHub (chủ shop 25/12/2026, Settings → Rules → Rulesets, "main: qua PR va CI xanh"): chỉ vào
+  `main` qua pull request, `pr-xong` và `imager-vips` phải xanh, không ai được bỏ qua. Bật tự gộp cho một pull request:
+  `gh pr merge <số> --auto --merge`; tắt: `gh pr merge <số> --disable-auto`. Đổi tên hai job này thì sửa luật cùng lúc,
+  nếu không mọi pull request sẽ chờ mãi. Đường lui: tắt luật và tắt "Allow auto-merge" trong Settings.
 - Tài liệu (`docs/`, `.claude/`, tệp `.md` ở mọi nơi) không chạy test Go, trừ các tệp mà mã Go đọc: danh sách
   `cross_re` trong bước xếp nhóm, test `TestCI_CrossFilesDeclared` đòi khai tệp mới.
 - Sau khi gộp vào `main` (chủ shop 24/12/2026, lượt `make ci` nối tiếp cũ mất 30–40 phút): chạy đúng các job

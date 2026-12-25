@@ -11,6 +11,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Khuyến mãi",
     permission: "promotion.flash.read",
     also: ["/khuyen-mai/flash-sale/:id"],
+    // Chưa làm: menu hiện dòng khóa thay cho màn này (src/app/menu.ts).
+    hidden: true,
     order: 40,
     element: <DangLamLai />,
   },

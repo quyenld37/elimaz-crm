@@ -2,6 +2,8 @@
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
 // Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
+import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
+import { DATE_BASES, STATUS_COLS, type DateBasis, type StatusCol } from "../src/shared/orderReport.ts";
 
 type Obj = Record<string, unknown>;
 
@@ -32,7 +34,14 @@ const PEOPLE = [
   ["Hoàng Mai", "0949001122", "15 Trần Phú", "Phường Nha Trang", "Khánh Hòa"],
 ] as const;
 const SOURCES = ["Facebook", "Website", "Zalo", "Khách quen"];
-const STAFF = ["Quyên", "Thu Hà", "Minh Anh"];
+/** Kênh bán của từng nguồn ở trên. */
+const SOURCE_CHANNELS = ["facebook", "web", "manual", "manual"];
+export const PAGES = [
+  { id: "trang-1", name: "ELIMAZ Fanpage" },
+  { id: "trang-2", name: "ELIMAZ Sale cuối mùa, đồ công sở nữ" },
+];
+export const WAREHOUSE = { id: "0195f3b2-0071-7000-8000-000000000000", code: "ELIMAZ", name: "ELIMAZ" };
+const STAFF = ["Quyên", "Thu Hà", "Minh Anh", "Công Tằng Tôn Nữ Huyền Trân Ngọc Anh"];
 const PROVINCES = ["TP Hồ Chí Minh", "Hà Nội", "Ninh Bình", "Huế", "Hưng Yên", "Đà Nẵng", "Khánh Hòa"];
 const WARDS: readonly string[][] = [
   ["Phường Sài Gòn", "Phường Long Bình", "Phường Bến Thành", "Phường Tân Định", "Phường Bình Thạnh", "Phường Gò Vấp"],
@@ -103,6 +112,8 @@ interface Variant {
   available: number;
   /** Vắng: bán được. */
   sellable?: boolean;
+  /** Vắng: Đang bán. */
+  saleStatus?: string;
   thumbnail: Obj | undefined;
 }
 const VARIANTS: Variant[] = GOODS.flatMap(([name, sku, price, file], g) =>
@@ -139,6 +150,7 @@ const catalogVariants = (): Variant[] =>
         v.at = v.at.map((s, i) => (i === 0 ? stockOf(s.onHand, s.inTransit, s.held + change, s.damaged) : s));
       },
       sellable: (p.status === "draft" || p.status === "active") && v.status === "active",
+      saleStatus: p.status,
       thumbnail:
         p.photo === undefined || p.photo === ""
           ? undefined
@@ -166,6 +178,42 @@ function lineOf(v: Variant, qty: number, lineDiscount: number, itemId: string, p
 
 const STAFF_ROWS = STAFF.map((name, i) => ({ id: i === 0 ? ME : id(0x30, i), name }));
 
+// Danh mục của mẫu trên: ô lọc Danh mục của báo cáo Bán chạy. Con đứng dưới cha.
+const category = (n: number, name: string, parent?: number) => ({
+  id: id(0x24, n),
+  ...(parent === undefined ? {} : { parentId: id(0x24, parent) }),
+  name,
+  slug: `danh-muc-${String(n)}`,
+  depth: parent === undefined ? 1 : 2,
+  position: n,
+  status: "active",
+  version: 1,
+});
+export const CATEGORIES = [
+  category(0, "Áo sơ mi"),
+  category(1, "Sơ mi tơ gấm, satin dáng công sở", 0),
+  category(2, "Quần, chân váy"),
+  category(3, "Đầm"),
+];
+/** Mẫu thứ g (theo GOODS) thuộc danh mục nào. */
+const GOODS_CATEGORY = [0, 0, 1, 0, 1, 0];
+const productIdOf = (vid: string) => id(0x23, Math.floor(VARIANTS.findIndex((v) => v.id === vid) / SIZES.length));
+
+/** Hàng của đơn giả cho báo cáo Bán chạy: tìm được ở ô Sản phẩm, mở được theo mã mẫu. */
+export function reportGoods() {
+  return VARIANTS.map((v, i) => ({
+    productId: productIdOf(v.id),
+    categoryId: id(0x24, GOODS_CATEGORY[Math.floor(i / SIZES.length)] ?? 0),
+    sku: v.sku,
+    productName: v.name,
+    color: v.color,
+    size: v.size,
+    price: v.price,
+    available: v.available,
+    thumbnail: IMG + (GOODS[Math.floor(i / SIZES.length)]?.[3] ?? ""),
+  }));
+}
+
 // ---- Khách
 interface Person {
   id: string;
@@ -176,7 +224,7 @@ interface Person {
   delivered: number;
   returned: number;
 }
-const PEOPLE_ROWS: Person[] = PEOPLE.map(([name, phone, line, wardName, provinceName], i) => ({
+export const PEOPLE_ROWS: Person[] = PEOPLE.map(([name, phone, line, wardName, provinceName], i) => ({
   id: id(0x11, i),
   code: `KH${String(1000 + i)}`,
   name,
@@ -295,13 +343,14 @@ function shipSteps(s: Obj | undefined, step: (h: number) => string): Obj[] {
   ];
 }
 
-function buildRow(i: number, now: number): Row {
-  const raw = pick(LABELS, i);
+/** `done`: đơn đã giao, tạo lúc đó; không có thì trạng thái và giờ tạo theo thứ tự của đơn. */
+function buildRow(i: number, now: number, done?: string): Row {
+  const raw = done === undefined ? pick(LABELS, i) : "delivered";
   const [first = "", reason] = raw.split(":");
   const back = first === "returning_back";
   const label = back ? "returning" : first;
   const p = pick(PEOPLE_ROWS, i * 3 + 1);
-  const at = new Date(now - (i < 6 ? i * 0.6 + 0.2 : i * 5) * HOUR).toISOString();
+  const at = done ?? new Date(now - (i < 6 ? i * 0.6 + 0.2 : i * 5) * HOUR).toISOString();
   const lines = i % 7 === 0 ? 4 : i % 3 === 0 ? 2 : 1;
   const items = Array.from({ length: lines }, (_, k) => {
     const v = pick(VARIANTS, (i + k) * 4);
@@ -324,8 +373,9 @@ function buildRow(i: number, now: number): Row {
       : {}),
     customerId: p.id,
     createdAt: at,
-    channel: "manual",
-    warehouseId: id(0x71, 0),
+    channel: pick(SOURCE_CHANNELS, i % SOURCES.length),
+    ...(i % SOURCES.length === 0 ? { pageId: pick(PAGES, i % 8 === 0 ? 0 : 1).id } : {}),
+    warehouseId: WAREHOUSE.id,
     trafficSourceId: id(0x31, i % SOURCES.length),
     ...(care === undefined ? {} : { careBy: care }),
     createdBy: pick(STAFF_ROWS, i + 1),
@@ -440,6 +490,7 @@ function itemOf(r: Row): Obj {
     trafficSourceId: o.trafficSourceId,
     careBy: o.careBy,
     createdAt: o.createdAt,
+    channel: o.channel,
     duplicateSuspect: o.duplicateSuspect ?? false,
     packingStatus: o.packingStatus,
     ...(s === undefined
@@ -466,6 +517,7 @@ function relabel(r: Row, label: string, extra: Obj = {}): Obj {
   r.label = label;
   Object.assign(r.order, { label, labelBefore, status: statusOf(label), pendingReason: PENDING[label], ...extra });
   r.order.version = num(r.order.version) + 1;
+  if (label === "cancelled") releaseCode(r.order);
   return orderOut(r);
 }
 const orderOut = (r: Row): Obj => ({
@@ -481,11 +533,84 @@ const logStatus = (r: Row, from: string, to: string, extra: Obj = {}, by: Obj = 
 const CARRIER = { actor: undefined, actorType: "carrier" };
 
 /** Tìm không phân biệt hoa thường và dấu, như máy chủ. */
-const fold = (t: string) =>
+export const fold = (t: string) =>
   t.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gu, "d").replace(/Đ/gu, "d").toLowerCase();
 
 const inStep = (r: Row, step: string) =>
   step === "to_send" ? r.label === "confirmed" : step === "to_pickup" ? r.label === "packed" : r.label === "packing";
+
+/** Nhóm trạng thái của khối Đơn hàng ở Tổng quan, khớp orderview.StatusGroupOf của PR TQ-2. */
+const STATUS_GROUPS: Readonly<Record<string, readonly string[]>> = {
+  new: ["new", "awaiting_discount_approval"],
+  packing: ["confirmed", "packing", "packed", "sending"],
+  shipping: ["awaiting_pickup", "shipping"],
+  cancelled_returned: ["returning", "cancelled", "returned"],
+};
+function inGroup(r: Row, group: string): boolean {
+  const label = r.label === "cancel_requested" ? str(r.order.labelBefore, "shipping") : r.label;
+  if (label === "cancelled" && cancelKind(r.order) === "out_of_stock") return false;
+  return STATUS_GROUPS[group]?.includes(label) === true;
+}
+const typeOf = (o: Obj) => (o.kind === "customer_return" ? "customer_return" : "ship");
+// ---- Số của báo cáo trạng thái, kênh bán: tính từ chính các đơn này, cùng một điều kiện với danh sách đơn.
+/** Cột trạng thái của đơn; đang gửi hãng hay đang yêu cầu hủy thì tính ở nhãn trước đó. */
+function statusColOf(r: Row): StatusCol {
+  const label = ["sending", "cancel_requested"].includes(r.label) ? str(r.order.labelBefore, "confirmed") : r.label;
+  if (label === "cancelled") {
+    const kind = cancelKind(r.order);
+    return STATUS_COLS.find((c) => c === `cancel_${kind}`) ?? "out_of_stock";
+  }
+  if (label === "awaiting_customer") return "awaiting";
+  if (label === "delivery_failed") return "failed";
+  return STATUS_COLS.find((c) => c === label) ?? "new";
+}
+const vnDay = (at: string) => (at === "" ? "" : new Date(Date.parse(at) + 7 * HOUR).toISOString().slice(0, 10));
+
+function factOf(r: Row) {
+  const o = r.order;
+  const done = r.timeline.find((t) => t.kind === "shipment" && obj(t.summary).status === "delivered");
+  return {
+    col: statusColOf(r),
+    days: {
+      created: vnDay(str(o.createdAt)),
+      handed_over: vnDay(str(r.shipment?.createdAt)),
+      delivered: vnDay(str(done?.at)),
+    },
+    amount: num(o.subtotal) - num(o.discountTotal),
+    discount: num(o.discountTotal),
+    warehouseId: str(o.warehouseId),
+    careBy: str(obj(o.careBy).id),
+    careName: str(obj(o.careBy).name),
+    sourceId: str(o.trafficSourceId),
+    sourceName: SOURCES[Number.parseInt(str(o.trafficSourceId).slice(-12), 16)] ?? "Không rõ nguồn",
+    channel: str(o.channel),
+    pageId: str(o.pageId),
+  };
+}
+export type ReportFact = ReturnType<typeof factOf>;
+
+/** Đơn báo cáo tính: đơn chuyển hàng (không tính đơn trả); đơn đã xóa không còn trong ROWS. */
+export const reportFacts = (): ReportFact[] => ROWS.filter((r) => r.order.kind === undefined).map(factOf);
+
+export function inPeriod(x: ReportFact, basis: DateBasis, from: string, to: string): boolean {
+  const day = x.days[basis];
+  return day !== "" && day >= from && day <= to;
+}
+
+function inReport(r: Row, q: URLSearchParams): boolean {
+  const cols = q.getAll("reportColumn");
+  if (cols.length === 0) return true;
+  if (r.order.kind !== undefined) return false;
+  const x = factOf(r);
+  const basis = DATE_BASES.find((b) => b === q.get("dateBasis")) ?? "created";
+  const page = q.get("pageId");
+  return (
+    cols.includes(x.col) &&
+    inPeriod(x, basis, q.get("reportFrom") ?? "", q.get("reportTo") ?? "9999") &&
+    (q.get("unassigned") !== "true" || x.careBy === "") &&
+    (page === null || x.pageId === page)
+  );
+}
 
 function match(q: URLSearchParams) {
   const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
@@ -497,6 +622,10 @@ function match(q: URLSearchParams) {
   const carrier = q.get("carrierKey");
   const tracking = (q.get("trackingCode") ?? "").trim().toUpperCase();
   const variant = q.get("variantId");
+  const group = q.get("statusGroup");
+  const type = q.get("orderType");
+  const warehouse = q.get("warehouseId");
+  const channels = q.getAll("channel");
   return ROWS.filter((r) => {
     const o = r.order;
     const at = Date.parse(str(o.createdAt));
@@ -511,7 +640,12 @@ function match(q: URLSearchParams) {
       (carrier === null || r.shipment?.carrierKey === carrier) &&
       (tracking === "" || str(r.shipment?.trackingCode).toUpperCase() === tracking) &&
       (variant === null || objs(o.items).some((x) => x.variantId === variant)) &&
-      (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true)
+      (group === null || inGroup(r, group)) &&
+      (type === null || typeOf(o) === type) &&
+      (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true) &&
+      (warehouse === null || warehouse === o.warehouseId) &&
+      (channels.length === 0 || channels.includes(str(o.channel))) &&
+      inReport(r, q)
     );
   });
 }
@@ -529,11 +663,30 @@ function counts(q: URLSearchParams): Obj {
       kind,
       count: cancelled.filter((k) => k === kind).length,
     })),
+    // Như máy chủ: chỉ có khi lọc theo ngày tạo.
+    ...(q.has("createdFrom")
+      ? {
+          statusGroups: Object.keys(STATUS_GROUPS).map((group) => ({
+            group,
+            count: all.filter((r) => inGroup(r, group)).length,
+          })),
+        }
+      : {}),
     packSteps: ["to_send", "to_pack", "to_pickup"].map((step) => ({
       step,
       count: all.filter((r) => inStep(r, step)).length,
     })),
   };
+}
+
+/** Đơn giao hàng rút gọn cho bảng Kênh bán và biểu đồ của Tổng quan. */
+export function shipOrders(): { at: number; channel: string; revenue: number; items: number }[] {
+  return ROWS.filter((r) => typeOf(r.order) === "ship").map((r) => ({
+    at: Date.parse(str(r.order.createdAt)),
+    channel: str(r.order.channel),
+    revenue: num(r.order.grandTotal),
+    items: sum(objs(r.order.items).map((x) => num(x.qty))),
+  }));
 }
 
 function page(q: URLSearchParams): Obj {
@@ -733,7 +886,21 @@ for (const [n, r] of ROWS.filter((x) => x.label === "delivered").entries()) {
   if (n % 8 === 0) setReturn(x, "restocked");
 }
 
+// Đơn đã giao rải đều 40 ngày, để báo cáo theo ngày có số ở mọi ngày; ngày nhiều ngày ít.
+for (let k = 0; k < 160; k++) {
+  const i = 5000 + k * 7 + (k % 3);
+  const row = buildRow(i, START, new Date(START - (6 + k * 6 + (k % 5) * 3) * HOUR).toISOString());
+  const older = ROWS.findIndex((r) => str(r.order.createdAt) < str(row.order.createdAt));
+  ROWS.splice(older < 0 ? ROWS.length : older, 0, row);
+}
+
 booted = true;
+// Lượt dùng mã của các đơn dựng sẵn; đơn đã hủy thì lượt đã trả lại.
+for (const { order: o } of [...ROWS].reverse()) {
+  if (typeof o.couponCode !== "string") continue;
+  takeCode(o.couponCode, o, num(o.couponDiscount), () => o.label === "delivered");
+  if (o.label === "cancelled") releaseCode(o);
+}
 
 // ---- Thêm, sửa đơn
 interface Reply {
@@ -782,12 +949,16 @@ function applyFields(o: Obj, body: Obj): void {
   for (const k of ["shippingFee", "orderDiscount", "carrierNote", "trafficSourceId"]) {
     if (body[k] !== undefined) o[k] = body[k];
   }
-  if (body.couponCode !== undefined) {
-    const code = str(body.couponCode);
-    Object.assign(
-      o,
-      code === "" ? { couponCode: undefined, couponDiscount: 0 } : { couponCode: code, couponDiscount: 50_000 },
-    );
+  const code = str(body.couponCode, str(o.couponCode));
+  if (code === "") {
+    releaseCode(o);
+    Object.assign(o, { couponCode: undefined, couponDiscount: 0 });
+  } else {
+    // Đổi món, đổi giảm giá thì số giảm của mã tính lại, như promotion.Reprice.
+    const goods = sum(objs(o.items).map((x) => num(x.unitPrice) * num(x.qty) - num(x.lineDiscount)));
+    const { discount } = checkCode(code, goods - num(o.orderDiscount), code === o.couponCode);
+    Object.assign(o, { couponCode: code, couponDiscount: discount });
+    if (o.label !== "cancelled") takeCode(code, o, discount, () => o.label === "delivered");
   }
   if (typeof body.careBy === "string") {
     const s = STAFF_ROWS.find((x) => x.id === body.careBy);
@@ -941,6 +1112,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       return ok(counts(q));
     case "POST /gia/hang":
       return carrierMove(body);
+    case "GET /catalog/categories":
+      return ok(CATEGORIES);
     case "GET /traffic-sources":
       return ok({
         items: SOURCES.map((name, i) => ({ id: id(0x31, i), name, active: true, position: i, version: 1 })),
@@ -955,14 +1128,18 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
           grants: [],
         })),
       );
+    case "GET /inventory/warehouses":
+      // Kho của mọi đơn giả, thêm một kho trống để thử ô lọc kho.
+      return ok([
+        { ...WAREHOUSE, status: "active" },
+        { id: "0195f3b2-0071-7000-8000-000000000001", code: "PHU", name: "Kho phụ", status: "active" },
+      ]);
     case "GET /admin-units": {
       const text = fold(q.get("q") ?? "");
       const parent = q.get("parent");
-      return ok({
-        items: ADMIN.filter(
-          (u) => (parent === null ? u.level === "province" : u.parentCode === parent) && fold(u.name).includes(text),
-        ),
-      });
+      const units = ADMIN.filter((u) => (parent === null ? u.level === "province" : u.parentCode === parent));
+      // Máy chủ: tỉnh trả đủ, không lọc; xã lọc theo q, tối đa 50.
+      return ok({ items: parent === null ? units : units.filter((u) => fold(u.name).includes(text)).slice(0, 50) });
     }
     case "GET /customers": {
       const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
@@ -984,7 +1161,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
           .slice(0, Number(q.get("limit") ?? "20"))
           .map((v) => ({
             variantId: v.id,
-            productId: id(0x23, 0),
+            productId: productIdOf(v.id),
             sku: v.sku,
             barcode: "",
             productCode: v.sku.split("-")[0],
@@ -993,17 +1170,14 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
             size: v.size,
             price: v.price,
             sellable: v.sellable !== false,
+            saleStatus: v.saleStatus ?? "active",
             thumbnail: v.thumbnail,
             available: v.available,
           })),
       );
     }
     case "GET /coupon-check":
-      return ok(
-        (q.get("code") ?? "").toUpperCase() === "CHAO50"
-          ? { ok: true, discount: 50_000 }
-          : { ok: false, discount: 0, reason: "not_found" },
-      );
+      return ok(checkCode(q.get("code") ?? "", Number(q.get("base") ?? "0")));
     case "GET /order-duplicate-check": {
       const variants = q.getAll("variantIds");
       return ok({
@@ -1071,7 +1245,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
 
   if (/^\/inventory\/warehouses\/[^/]+\/pickup$/u.test(path) && method === "GET") {
     return ok({
-      warehouseId: id(0x71, 0),
+      warehouseId: WAREHOUSE.id,
       name: "ELIMAZ",
       phone: "0900000000",
       line: "Số 1 đường Thử, phường Mẫu, Hà Nội",
@@ -1215,6 +1389,9 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
         currentShipmentId: undefined,
       });
       hold(r, 1);
+      if (typeof o.couponCode === "string") {
+        takeCode(o.couponCode, o, num(o.couponDiscount), () => o.label === "delivered");
+      }
       return ok(out);
     }
     case "POST cancel": {
@@ -1240,6 +1417,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       const dead = r.label === "cancelled" && (r.shipment?.trackingCode ?? "") === "";
       if (!free.includes(r.label) && !packed && !dead) return err(422, "order_not_deletable");
       if (r.label !== "cancelled") hold(r, -1);
+      releaseCode(o);
       ROWS.splice(i, 1);
       DELETED.unshift({
         id: nextId(0x52),

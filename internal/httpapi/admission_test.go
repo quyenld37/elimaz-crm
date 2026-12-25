@@ -84,9 +84,11 @@ const admitPath = "/api/v1/web/flash-sales/%s/items/%s/buy"
 func newAdmitEnv(t *testing.T) *admitEnv {
 	t.Helper()
 	e := &admitEnv{gate: &fakeGate{admit: true}, reg: metrics.NewRegistry(), status: http.StatusOK}
+	// Giờ đứng yên: cửa sổ giới hạn chia theo giây tròn, giờ thật nhảy qua mốc giữa test thì bộ đếm về 0.
+	clock := func() time.Time { return time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC) }
 	mw := NewFlashAdmission(FlashAdmissionOptions{
 		Gate:     e.gate,
-		Limiter:  cache.NewRateLimiter(nil, nil, nil),
+		Limiter:  cache.NewRateLimiter(nil, clock, nil),
 		Customer: cache.Limit{Name: "flash_customer", Max: 2, Window: 10 * time.Second, FallbackMax: 2},
 		IP:       cache.Limit{Name: "flash_ip", Max: 3, Window: 10 * time.Second, FallbackMax: 3},
 		Secret:   []byte("khoa-hmac-thu-cua-test-du-32-ky-tu!!"),

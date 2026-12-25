@@ -11,7 +11,6 @@ import {
   checkOrderDuplicates,
   createOrder,
   getCustomer,
-  listAdminUnits,
   listCustomers,
   listOrders,
   searchVariants,
@@ -75,7 +74,8 @@ import {
   type FormState,
   type PickedCustomer,
 } from "../len-don/orderRules";
-import { CustomerBar } from "./CustomerBar";
+import { AreaField } from "../../shared/AreaField";
+import { CustomerBar } from "../../shared/CustomerBar";
 import {
   NO_DISCOUNT,
   addressErrors,
@@ -153,6 +153,7 @@ export function OrderForm({
   onDirty,
   onSaved,
   onReload,
+  onOpenOrder,
 }: {
   /** Đơn đang sửa; không có: đơn mới. */
   order?: Order;
@@ -165,6 +166,8 @@ export function OrderForm({
   onSaved: (o: Order, print: boolean) => void;
   /** Bản mới của đơn khi người khác vừa sửa. */
   onReload?: () => void;
+  /** Có: toast lưu xong kèm nút Mở đơn (dùng khi lưu xong là rời màn Đơn). */
+  onOpenOrder?: ((o: Order) => void) | undefined;
 }) {
   const qc = useQueryClient();
   const { can, userId } = usePerms();
@@ -243,7 +246,8 @@ export function OrderForm({
     const c = profile.data;
     if (c?.id !== pickedId || filledFor.current === c.id) return;
     filledFor.current = c.id;
-    const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses[0];
+    // Không có mặc định: địa chỉ thêm gần nhất, như danh sách khách (máy chủ trả cũ trước).
+    const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses.at(-1);
     const phone = c.identities.find((i) => i.kind === "phone")?.value ?? "";
     // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
     setAddress((now) =>
@@ -437,9 +441,23 @@ export function OrderForm({
     onDirty(false);
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
     void qc.invalidateQueries({ queryKey: queryKey("catalog.changed") });
-    if (problems.length === 0) toast.success(`Đã lưu đơn ${saved.code}`);
+    const done = saved;
+    const open =
+      onOpenOrder === undefined
+        ? {}
+        : {
+            action: {
+              label: "Mở đơn",
+              onClick: () => {
+                onOpenOrder(done);
+              },
+            },
+          };
+    if (problems.length === 0)
+      toast.success(`Đã lưu đơn ${saved.code}`, { ...open, ...(onOpenOrder ? { duration: 10_000 } : {}) });
     else {
       toast.warning(`Đã lưu đơn ${saved.code}`, {
+        ...open,
         description: problems.join("\n"),
         duration: 15_000,
         className: "whitespace-pre-line",
@@ -932,68 +950,6 @@ function CustomerSection({
   );
 }
 
-/** Ô chọn tỉnh hoặc xã, gõ để lọc. */
-function AreaField({
-  label,
-  parent,
-  value,
-  valueName,
-  disabled,
-  error,
-  onChange,
-}: {
-  label: string;
-  /** undefined: danh sách tỉnh. */
-  parent?: string;
-  value: string;
-  valueName?: string | undefined;
-  disabled: boolean;
-  error: string | undefined;
-  onChange: (u: { code: string; name: string }) => void;
-}) {
-  const id = parent === undefined ? "khach-tinh" : "khach-xa";
-  const [text, setText] = useState<string | null>(null);
-  const units = useQuery({
-    queryKey: queryKey("customer.admin-units", parent ?? ""),
-    enabled: parent !== "",
-    staleTime: Infinity,
-    queryFn: () => unwrap(listAdminUnits(parent === undefined ? {} : { query: { parent } })),
-  });
-  const chosen = units.data?.items.find((u) => u.code === value)?.name ?? valueName ?? "";
-  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
-  const items = units.data?.items.filter((u) => text === null || plain(u.name).includes(plain(text.trim())));
-  return (
-    <Field className="gap-1.5" data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Suggest
-        id={id}
-        disabled={disabled}
-        aria-invalid={error !== undefined}
-        look="select"
-        placeholder={
-          parent === undefined ? "Chọn tỉnh, thành phố" : parent === "" ? "Chọn tỉnh trước" : "Chọn xã, phường"
-        }
-        value={text ?? (value === "" ? "" : chosen)}
-        onValue={setText}
-        items={items}
-        loading={units.isPending}
-        empty={units.isError ? "Chưa tải được danh sách, thử lại sau" : "Không có tên này"}
-        itemKey={(u) => u.code}
-        render={(u) => u.name}
-        onBlurCapture={() => {
-          // Gõ dở mà không chọn: trả ô về lựa chọn đang có.
-          setText(null);
-        }}
-        onPick={(u) => {
-          setText(null);
-          onChange(u);
-        }}
-      />
-      {error !== undefined && <FieldError>{error}</FieldError>}
-    </Field>
-  );
-}
-
 function ProductSection({
   lines,
   money,
@@ -1460,12 +1416,14 @@ export function NewOrder({
   draft,
   onClose,
   onSaved,
+  onOpenOrder,
 }: {
   customerId: string | undefined;
   /** Đơn copy từ một đơn có sẵn. */
   draft?: FormDraft | undefined;
   onClose: () => void;
   onSaved: (o: Order, print: boolean) => void;
+  onOpenOrder?: (o: Order) => void;
 }) {
   const leave = useLeaveGuard("Đơn");
   useLeaveBlock(leave);
@@ -1487,7 +1445,13 @@ export function NewOrder({
           <X />
         </Button>
       </div>
-      <OrderForm customerId={customerId} draft={draft} onDirty={leave.setDirty} onSaved={onSaved} />
+      <OrderForm
+        customerId={customerId}
+        draft={draft}
+        onDirty={leave.setDirty}
+        onSaved={onSaved}
+        onOpenOrder={onOpenOrder}
+      />
       {leave.ask}
     </FullDialog>
   );

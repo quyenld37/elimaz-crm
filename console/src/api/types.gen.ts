@@ -71,6 +71,10 @@ export type Error = {
      */
     shortages?: Array<FlashShortage>;
     /**
+     * Chỉ có ở code_taken của createCouponBatch — tối đa 20 mã tự nhập bị trùng, theo thứ tự nhập (KM-1)
+     */
+    codes?: Array<string>;
+    /**
      * Chỉ có ở uncounted_lines — số biến thể phải đếm mà chưa có dòng (M7, Task 262)
      */
     count?: number;
@@ -796,7 +800,10 @@ export type OptionText = string;
  */
 export type ColorHex = string;
 
-export type ProductStatus = 'draft' | 'active' | 'discontinued';
+/**
+ * Trạng thái bán: draft Mới (nhân viên bán được, ẩn với khách), active Đang bán, out_of_stock Hết hàng (không lên đơn được, trang mẫu trên website vẫn xem được), discontinued Ngừng bán
+ */
+export type ProductStatus = 'draft' | 'active' | 'out_of_stock' | 'discontinued';
 
 export type VariantStatus = 'active' | 'discontinued';
 
@@ -897,7 +904,7 @@ export type UpdateVariantRequest = {
     size?: OptionText;
     price?: Money;
     /**
-     * Giá nhập; null bỏ giá nhập
+     * Giá nhập; null bỏ giá nhập; vắng mặt thì giữ nguyên. Gửi trường này mà thiếu quyền catalog.cost.read → 403 forbidden, không ghi gì (SP-2)
      */
     costPrice?: number | null;
     status?: VariantStatus;
@@ -917,6 +924,7 @@ export type Variant = {
     size: string;
     price: Money;
     costPrice?: Money;
+    avgCost?: Money;
     status: VariantStatus;
     version: number;
     /**
@@ -1001,11 +1009,11 @@ export type WebVariant = {
     price: Money;
     status: VariantStatus;
     /**
-     * Mẫu và biến thể đang bán (false → website ẩn, không đặt được)
+     * Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false → website ẩn, không đặt được. Mua được hay không xem thêm available
      */
     sellable: boolean;
     /**
-     * Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng)
+     * Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu Hết hàng luôn false
      */
     available: boolean;
     /**
@@ -1837,6 +1845,13 @@ export type OrderCounts = {
     }>;
     total: number;
     /**
+     * Chỉ có khi gửi createdFrom. Đủ 4 nhóm trạng thái theo thứ tự cột (orderview.StatusGroups); số của mỗi nhóm bằng số dòng của listOrders cùng bộ lọc và statusGroup đó. Đơn nháp, chờ khách, chờ hàng, thất bại, thành công, hủy loại Hết hàng không thuộc nhóm nào
+     */
+    statusGroups?: Array<{
+        group: OrderStatusGroup;
+        count: number;
+    }>;
+    /**
      * Đủ 3 ô con của nhóm Đóng gói theo thứ tự làm (Task 693, orderview.PackSteps); cộng lại bằng số của nhóm pack
      */
     packSteps?: Array<{
@@ -1850,12 +1865,19 @@ export type OrderCounts = {
 };
 
 export type ProductCounts = {
+    /**
+     * Mọi mẫu chưa xóa, gồm cả Ngừng bán (listProducts không gửi status thì không có Ngừng bán)
+     */
     total: number;
     draft: number;
     active: number;
+    /**
+     * Mẫu ở trạng thái Hết hàng (khác stock.outOfStock, đếm theo tồn)
+     */
+    outOfStock?: number;
     discontinued: number;
     /**
-     * Mẫu nháp hay đang bán chưa có ảnh nào
+     * Mẫu chưa ngừng bán chưa có ảnh nào
      */
     missingImage: number;
     /**
@@ -1869,10 +1891,27 @@ export type ProductCounts = {
 };
 
 /**
- * Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
+ * total, tags, tabs đếm khách gốc chưa xóa. common, lapsed, frequent, bigSpender, prospect, thresholds không còn dùng ở màn mới (mỗi khách thuộc đúng một nhóm, cộng năm nhóm bằng total)
  */
 export type CustomerCounts = {
     total: number;
+    /**
+     * Ba tab như Nhanh; một khách được đếm ở nhiều tab
+     */
+    tabs: {
+        /**
+         * Mua nhiều (mua từ 4 lần)
+         */
+        buyMany: number;
+        /**
+         * Mua thường xuyên (từ 4 lần, chu kỳ đến 60 ngày)
+         */
+        buyOften: number;
+        /**
+         * Lâu chưa mua (từ 4 lần, chu kỳ đến 60 ngày, chưa mua từ 60 ngày)
+         */
+        buyLapsed: number;
+    };
     /**
      * Phổ thông (đã mua, không thuộc nhóm nào khác)
      */
@@ -2436,6 +2475,9 @@ export type WebAvailability = {
 
 export type WebAvailabilityItem = {
     variantId: string;
+    /**
+     * Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false dù kho còn
+     */
     available: boolean;
     low: boolean;
     /**
@@ -2553,6 +2595,10 @@ export type ProductPage = {
      * Có khi còn trang sau; gửi lại nguyên ở tham số cursor
      */
     nextCursor?: string;
+    /**
+     * Số sản phẩm cha khớp bộ lọc (mọi trang)
+     */
+    total: number;
 };
 
 export type ProductListItem = {
@@ -2586,6 +2632,53 @@ export type ProductListItem = {
      */
     colorCount?: number;
     updatedAt: string;
+    /**
+     * Mọi biến thể (cả ngừng bán) theo thứ tự của mẫu; chỉ có khi gửi include=variants
+     */
+    variants?: Array<ProductListVariant>;
+};
+
+export type ProductListVariant = {
+    id: string;
+    sku: string;
+    barcode: string;
+    color: string;
+    size: string;
+    price: Money;
+    costPrice?: Money;
+    avgCost?: Money;
+    status: VariantStatus;
+    stock?: VariantStock;
+};
+
+/**
+ * Tồn của biến thể, cộng các kho của bộ lọc (kho warehouseId, hoặc mọi kho người gọi được xem)
+ */
+export type VariantStock = {
+    /**
+     * Tồn
+     */
+    onHand: number;
+    /**
+     * Đang giao hàng
+     */
+    inTransit: number;
+    /**
+     * Tồn trong kho = onHand − inTransit
+     */
+    onShelf: number;
+    /**
+     * Tạm giữ
+     */
+    held: number;
+    /**
+     * Lỗi
+     */
+    damaged: number;
+    /**
+     * Có thể bán (có thể âm)
+     */
+    available: number;
 };
 
 export type ProductSizeStock = {
@@ -2607,9 +2700,10 @@ export type VariantSearchHit = {
     size: string;
     price: Money;
     /**
-     * Mẫu và biến thể đều đang bán
+     * Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán)
      */
     sellable: boolean;
+    saleStatus: ProductStatus;
 };
 
 /**
@@ -2784,6 +2878,11 @@ export type StockDocumentKind = 'import' | 'export' | 'damage' | 'damage_export'
 
 export type StockDocumentStatus = 'draft' | 'posted' | 'cancelled';
 
+/**
+ * Loại đối tác của phiếu: supplier Nhà cung cấp (không đòi supplierId), other Khác
+ */
+export type StockDocumentParty = 'supplier' | 'other';
+
 export type StockDocumentLine = {
     variantId: string;
     /**
@@ -2793,12 +2892,32 @@ export type StockDocumentLine = {
     unitCost?: Money;
 };
 
+/**
+ * Dòng phiếu khi đọc
+ */
+export type StockDocumentLineDetail = {
+    variantId: string;
+    /**
+     * > 0; phiếu điều chỉnh: khác 0, âm là giảm tồn
+     */
+    quantity: number;
+    unitCost?: Money;
+    productId: string;
+    sku: string;
+    barcode: string;
+    productName: string;
+    color: string;
+    size: string;
+    image?: ProductCover;
+};
+
 export type StockDocument = {
     id: string;
     code: string;
     warehouseId: string;
     kind: StockDocumentKind;
     status: StockDocumentStatus;
+    party: StockDocumentParty;
     supplierId?: string;
     /**
      * Tên nhà cung cấp (cả khi đã lưu trữ); rỗng khi không có
@@ -2817,7 +2936,7 @@ export type StockDocument = {
     /**
      * Rỗng ở danh sách
      */
-    lines: Array<StockDocumentLine>;
+    lines: Array<StockDocumentLineDetail>;
 };
 
 export type Warehouse = {
@@ -2916,9 +3035,150 @@ export type StockDocumentPage = {
     nextCursor?: string;
 };
 
+export type StockMoveDirection = 'in' | 'out';
+
+/**
+ * delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho; other: khác
+ */
+export type StockMoveSource = 'delivery' | 'supplier' | 'stocktake' | 'other';
+
+/**
+ * Một lần nhập hay xuất kho (dòng danh sách)
+ */
+export type StockMove = {
+    /**
+     * Khóa của phiếu; dùng để mở phiếu (getStockMove)
+     */
+    key: string;
+    /**
+     * Mã phiếu kho, mã đơn (giao hàng), mã phiếu trả hay mã phiên kiểm
+     */
+    code: string;
+    /**
+     * Lúc ghi sổ
+     */
+    at: string;
+    warehouseId: string;
+    warehouseName: string;
+    direction: StockMoveDirection;
+    source: StockMoveSource;
+    /**
+     * Số mã sản phẩm
+     */
+    skus: number;
+    /**
+     * Tổng số cái, luôn dương
+     */
+    units: number;
+    total?: Money;
+    note: string;
+    /**
+     * Vắng khi hệ thống hay hãng làm
+     */
+    createdByName?: string;
+    /**
+     * Chỉ trả cho người có customer.read
+     */
+    customerName?: string;
+    orderCode?: string;
+    /**
+     * Đơn sinh ra phiếu
+     */
+    orderId?: string;
+    /**
+     * Phiếu kho lập tay
+     */
+    documentId?: string;
+    stocktakeId?: string;
+    /**
+     * Phiếu nhập, xuất lập tay (không phải hàng hoàn của đơn cũ)
+     */
+    editable: boolean;
+};
+
+export type StockMovePage = {
+    items: Array<StockMove>;
+    nextCursor?: string;
+    /**
+     * Tổng số phiếu theo bộ lọc
+     */
+    total: number;
+};
+
+export type StockMoveLine = {
+    variantId: string;
+    productId: string;
+    sku: string;
+    productName: string;
+    color: string;
+    size: string;
+    quantity: number;
+    unitPrice?: Money;
+    total?: Money;
+    image?: ProductCover;
+};
+
+export type StockMoveDetail = StockMove & {
+    /**
+     * Version của phiếu kho, để sửa, xóa; chỉ có khi editable
+     */
+    version?: number;
+    lines: Array<StockMoveLine>;
+};
+
+/**
+ * Một biến thể trong một lần nhập hay xuất kho
+ */
+export type StockMoveLineItem = {
+    /**
+     * moveKey:variantId
+     */
+    id: string;
+    /**
+     * key của phiếu (getStockMove)
+     */
+    moveKey: string;
+    code: string;
+    at: string;
+    warehouseId: string;
+    warehouseName: string;
+    direction: StockMoveDirection;
+    source: StockMoveSource;
+    variantId: string;
+    sku: string;
+    productName: string;
+    color: string;
+    size: string;
+    /**
+     * Luôn dương, dấu lấy từ direction
+     */
+    quantity: number;
+    unitPrice?: Money;
+    total?: Money;
+    image?: ProductCover;
+    note: string;
+    createdByName?: string;
+    /**
+     * Chỉ trả cho người có customer.read
+     */
+    customerName?: string;
+    orderCode?: string;
+    orderId?: string;
+};
+
+export type StockMoveLinePage = {
+    items: Array<StockMoveLineItem>;
+    nextCursor?: string;
+    /**
+     * Tổng số dòng theo bộ lọc
+     */
+    total: number;
+};
+
 export type CreateStockDocumentRequest = {
     warehouseId: string;
     kind: StockDocumentKind;
+    party?: StockDocumentParty;
     supplierId?: string;
     note?: string;
 };
@@ -2944,13 +3204,23 @@ export type StocktakeStatus = 'open' | 'applied' | 'cancelled';
 
 export type StocktakeLine = {
     variantId: string;
+    productId: string;
+    productCode: string;
+    sku: string;
+    barcode: string;
+    productName: string;
+    color: string;
+    size: string;
+    image?: ProductCover;
     /**
      * on_hand − in_transit lúc ghi số đếm
      */
     expectedOnShelf: number;
     counted: number;
     /**
-     * counted − expectedOnShelf; cộng vào tồn khi áp dụng
+     * Phiên mở: số sẽ cộng vào tồn nếu áp dụng ngay = counted − expectedOnShelf, trừ phần phiên kiểm khác đã bù
+     * trừ cho mã này sau lúc đếm. Phiên đã áp dụng: số đã ghi vào sổ. Phiên đã hủy: counted − expectedOnShelf.
+     *
      */
     delta: number;
     countedAt: string;
@@ -2980,6 +3250,7 @@ export type Stocktake = {
     version: number;
     createdAt: string;
     appliedAt?: string;
+    startedBy?: Actor;
     lines: Array<StocktakeLine>;
 };
 
@@ -2996,7 +3267,7 @@ export type StocktakeSummary = {
      */
     linesCounted: number;
     /**
-     * Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf)
+     * Tổng chênh (cái), cộng có dấu delta của các dòng
      */
     unitsDelta: number;
     /**
@@ -3044,6 +3315,14 @@ export type StockDocumentVersion = {
     version: number;
 };
 
+export type PostStockDocumentRequest = {
+    version: number;
+    /**
+     * Công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này": true thì Giá nhập của từng sản phẩm trong phiếu nhập đổi theo giá của dòng (dòng không giá và phiếu loại khác: không đổi)
+     */
+    updateImportPrice?: boolean;
+};
+
 /**
  * Tiền có thể âm (báo cáo), số nguyên đồng; M2 chưa dùng
  */
@@ -3065,6 +3344,26 @@ export type OrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'await
  * Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)
  */
 export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'cancel';
+
+/**
+ * Nhóm trạng thái của khối Đơn hàng ở Tổng quan: new Đơn mới / Chờ xử lý, packing Đang đóng gói, shipping Đang chuyển, cancelled_returned Đơn hoàn hủy
+ */
+export type OrderStatusGroup = 'new' | 'packing' | 'shipping' | 'cancelled_returned';
+
+/**
+ * Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm nháp, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công, failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn
+ */
+export type OrderReportColumn = 'new' | 'awaiting' | 'confirmed' | 'out_of_stock' | 'transfer' | 'packing' | 'packed' | 'awaiting_pickup' | 'shipping' | 'delivered' | 'failed' | 'cancel_customer' | 'cancel_system' | 'cancel_carrier' | 'returning' | 'return_confirm' | 'returned';
+
+/**
+ * created ngày tạo đơn, handed_over ngày gửi hãng: lúc CRM tạo vận đơn hiện hành, kể cả khi hãng chưa nhận (đang gửi hãng); gửi lại không đổi ngày; đơn không còn vận đơn hiện hành (như đã hủy) không có ngày này. delivered lần giao xong cuối cùng
+ */
+export type OrderDateBasis = 'created' | 'handed_over' | 'delivered';
+
+/**
+ * ship đơn giao hàng, exchange đơn đổi, customer_return khách trả hàng
+ */
+export type OrderType = 'ship' | 'exchange' | 'customer_return';
 
 /**
  * Ô con của nhóm Đóng gói (Task 693, orderview.PackStepOf): to_send Chưa gửi hãng (chưa có vận đơn còn sống), to_pack Chờ đóng gói (chờ thu gom, chưa gói), to_pickup Chờ hãng lấy (chờ thu gom, đã gói)
@@ -3158,6 +3457,40 @@ export type TimelinePage = {
     nextCursor?: string;
 };
 
+export type CustomerPurchaseType = 'sale' | 'return';
+
+export type CustomerPurchase = {
+    type: CustomerPurchaseType;
+    at: string;
+    /**
+     * Mã đơn (sale) hay mã phiếu trả (return)
+     */
+    code: string;
+    orderId: string;
+    orderCode: string;
+    variantId: string;
+    sku: string;
+    productName: string;
+    color: string;
+    size: string;
+    /**
+     * Số khách nhận (sale) hay số trả (return)
+     */
+    quantity: number;
+    unitPrice: Money;
+    discount?: Money;
+    total: SignedMoney;
+};
+
+export type CustomerPurchasePage = {
+    items: Array<CustomerPurchase>;
+    nextCursor?: string;
+    /**
+     * Tổng số dòng theo bộ lọc
+     */
+    total: number;
+};
+
 export type CustomerStats = {
     orderCount: number;
     deliveredCount: number;
@@ -3168,6 +3501,22 @@ export type CustomerStats = {
      * Tỷ lệ hoàn theo phần vạn = hoàn × 10000 / (giao xong + hoàn)
      */
     returnRateBp: number;
+    /**
+     * Ngày mua đầu (lúc đơn sang Thành công); trống khi chưa mua
+     */
+    firstPurchaseAt?: string;
+    /**
+     * Ngày mua cuối; trống khi chưa mua
+     */
+    lastPurchaseAt?: string;
+    /**
+     * Chu kỳ mua (ngày) = (ngày mua cuối − ngày mua đầu) / (số lần mua − 1); trống khi mua dưới 2 lần
+     */
+    cycleDays?: number;
+    /**
+     * Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua
+     */
+    idleDays?: number;
 };
 
 export type CustomerIdentityKind = 'phone' | 'fb_psid' | 'zalo_uid' | 'email' | 'web_account';
@@ -3276,11 +3625,17 @@ export type CustomerListItem = {
     phones: Array<string>;
     matchedBy?: 'code' | 'phone' | 'phone_tail' | 'name';
     stats: CustomerStats;
+    birthday?: string;
+    defaultAddress?: CustomerAddress;
 };
 
 export type CustomerPage = {
     items: Array<CustomerListItem>;
     nextCursor?: string;
+    /**
+     * Số khách khớp bộ lọc, mọi trang; không có khi gửi segment
+     */
+    total?: number;
 };
 
 export type CreateCustomerRequest = {
@@ -3884,6 +4239,10 @@ export type CouponTemplate = {
     perCustomerLimit?: number;
     validFrom: string;
     validTo: string;
+    /**
+     * Số lần dùng của mỗi mã, bỏ trống là 1; lô của website chỉ nhận 1 (KM-1)
+     */
+    maxUses?: number;
 };
 
 export type CreateCouponRequest = {
@@ -3932,11 +4291,15 @@ export type CreateCouponBatchRequest = {
     name: string;
     prefix?: string;
     /**
-     * Bằng số SĐT khi có boundPhones
+     * Bắt buộc khi không có codes, tối đa 20000 (quá → 400 invalid_input); bằng số SĐT khi có boundPhones
      */
-    quantity: number;
+    quantity?: number;
     template: CouponTemplate;
     boundPhones?: Array<PhoneInput>;
+    /**
+     * Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
+     */
+    codes?: Array<string>;
 };
 
 export type CouponBatch = {
@@ -7252,7 +7615,7 @@ export type SalesDashboardPrevious = {
 };
 
 /**
- * Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ giá vốn HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
+ * Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ Giá vốn bình quân HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên Giá vốn đổi thì đơn cũ đổi theo). Người gọi thiếu catalog.cost.read không nhận profit ở kỳ đang xem lẫn kỳ trước. Chưa trừ ship, phí sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
  */
 export type SalesDashboardProfit = {
     /**
@@ -7320,6 +7683,133 @@ export type SalesDashboardChannelRow = {
     channel: string;
     placed: ReportAmounts;
     active: ReportAmounts;
+};
+
+/**
+ * revenue: tiền hàng sau mọi giảm giá, không gồm phí ship; orders: số đơn; items: tổng số lượng sản phẩm của các dòng đơn
+ */
+export type SalesOverviewTrio = {
+    revenue: Money;
+    orders: ReportCount;
+    items: ReportCount;
+    /**
+     * Lợi nhuận: revenue trừ số lượng × Giá vốn hiện tại của các dòng đơn, tính cả đơn chưa xuất kho; dòng chưa có giá vốn không bị trừ. null khi chưa dòng nào có giá vốn. Chỉ có khi người gọi có catalog.cost.read
+     */
+    profit?: number | null;
+    missingCost?: ReportCount;
+};
+
+export type SalesOverviewTotal = {
+    now: SalesOverviewTrio;
+    previous: SalesOverviewTrio;
+};
+
+export type SalesOverviewChannelKey = 'facebook' | 'web' | 'manual' | 'unknown';
+
+export type SalesOverviewChannelRow = {
+    channel: SalesOverviewChannelKey;
+    now: SalesOverviewTrio;
+    previous: SalesOverviewTrio;
+};
+
+export type SalesOverviewDayRow = {
+    date: string;
+    channel: SalesOverviewChannelKey;
+    revenue: Money;
+    orders: ReportCount;
+};
+
+export type SalesOverview = {
+    from: string;
+    to: string;
+    total: SalesOverviewTotal;
+    /**
+     * facebook, web, manual luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
+     */
+    channels: Array<SalesOverviewChannelRow>;
+    /**
+     * Số của kỳ đang xem theo ngày giờ Việt Nam và kênh; ngày, kênh không có đơn thì không có dòng
+     */
+    days: Array<SalesOverviewDayRow>;
+};
+
+/**
+ * orders: số đơn; amount: tiền hàng sau mọi giảm giá, không gồm phí ship
+ */
+export type OrderStatusCell = {
+    orders: ReportCount;
+    amount: Money;
+};
+
+/**
+ * Đủ 17 cột của OrderReportColumn, cột không có đơn là 0
+ */
+export type OrderStatusCells = {
+    new: OrderStatusCell;
+    awaiting: OrderStatusCell;
+    confirmed: OrderStatusCell;
+    out_of_stock: OrderStatusCell;
+    transfer: OrderStatusCell;
+    packing: OrderStatusCell;
+    packed: OrderStatusCell;
+    awaiting_pickup: OrderStatusCell;
+    shipping: OrderStatusCell;
+    delivered: OrderStatusCell;
+    failed: OrderStatusCell;
+    cancel_customer: OrderStatusCell;
+    cancel_system: OrderStatusCell;
+    cancel_carrier: OrderStatusCell;
+    returning: OrderStatusCell;
+    return_confirm: OrderStatusCell;
+    returned: OrderStatusCell;
+};
+
+export type OrderStatusMatrixRow = {
+    /**
+     * YYYY-MM-DD (day), YYYY-MM (month), mã kho, mã nhân viên hay none (chưa gán), mã nguồn hay none (không rõ nguồn); total ở dòng Tổng
+     */
+    key: string;
+    label: string;
+    cells: OrderStatusCells;
+};
+
+export type OrderStatusMatrix = {
+    from: string;
+    to: string;
+    /**
+     * Chỉ dòng có đơn; ngày, tháng mới nhất trước; kho, nhân viên, nguồn theo tên, none đứng cuối
+     */
+    rows: Array<OrderStatusMatrixRow>;
+    total: OrderStatusMatrixRow;
+};
+
+/**
+ * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công
+ */
+export type OrderSourceFunnelRow = {
+    /**
+     * facebook, web, manual, unknown; rỗng ở dòng Tổng
+     */
+    channel: string;
+    /**
+     * Mã nguồn đơn, hay none (không rõ nguồn); không có ở dòng cả kênh và dòng Tổng
+     */
+    sourceId?: string;
+    label: string;
+    created: OrderStatusCell;
+    lost: OrderStatusCell;
+    net: OrderStatusCell;
+    delivered: OrderStatusCell;
+};
+
+export type OrderSourceFunnel = {
+    from: string;
+    to: string;
+    /**
+     * Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
+     */
+    rows: Array<OrderSourceFunnelRow>;
+    total: OrderSourceFunnelRow;
 };
 
 export type SalesDashboardHourRow = {
@@ -7554,6 +8044,11 @@ export type SalesReportFilters = {
     carrierKeys: Array<string>;
 };
 
+/**
+ * all là mọi dòng, on_hand là onHand khác 0, available là available khác 0
+ */
+export type ReportStockLevel = 'all' | 'on_hand' | 'available';
+
 export type InventoryStockRow = {
     variantId: string;
     sku: string;
@@ -7570,6 +8065,9 @@ export type InventoryStockRow = {
      * onHand − damaged − held − inTransit
      */
     available: number;
+    productId: string;
+    saleValue?: SignedMoney;
+    costValue?: SignedMoney;
 };
 
 export type InventoryStock = {
@@ -7592,6 +8090,21 @@ export type InventoryStockResponse = ({
 } & InventoryStock) | ({
     status: 'run_in_background';
 } & RunInBackground);
+
+export type InventoryStockTotals = {
+    quantity: ReportCount;
+    held: ReportCount;
+    inTransit: ReportCount;
+    /**
+     * Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm
+     */
+    available: number;
+    saleValue: SignedMoney;
+    costValue?: SignedMoney;
+    missingCost?: ReportCount;
+    rowCount: ReportCount;
+    missingCostRows?: ReportCount;
+};
 
 export type InventoryMovementRow = {
     variantId: string;
@@ -9025,9 +9538,54 @@ export type ReportFrom = string;
 export type ReportTo = string;
 
 /**
- * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)
+ * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)
  */
 export type ReportBasis = 'placed' | 'completed';
+
+/**
+ * Ngày xếp đơn vào kỳ; bỏ trống là ngày tạo
+ */
+export type ReportDateBasis = OrderDateBasis;
+
+/**
+ * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+ */
+export type ReportOrderWarehouseIds = Array<string>;
+
+/**
+ * Chỉ đơn thuộc các cột này của báo cáo Đơn hàng theo trạng thái (lặp tham số cho nhiều cột). Có reportColumn, dateBasis, reportFrom hay reportTo thì chỉ lấy đơn giao hàng, trong phạm vi Page của quyền report.sales.read, đúng điều kiện của getOrderStatusMatrix; thiếu quyền đó → 403 forbidden
+ */
+export type OrderReportColumns = Array<OrderReportColumn>;
+
+/**
+ * Ngày mà reportFrom, reportTo lọc; bỏ trống là ngày tạo
+ */
+export type OrderReportDateBasis = OrderDateBasis;
+
+/**
+ * Ngày đầu (giờ Việt Nam, tính trọn ngày), gửi cùng reportTo; thiếu một trong hai → 400 invalid_input
+ */
+export type OrderReportFrom = string;
+
+/**
+ * Ngày cuối (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+ */
+export type OrderReportTo = string;
+
+/**
+ * true = chỉ đơn chưa gán nhân viên phụ trách; false như không gửi
+ */
+export type OrderUnassigned = boolean;
+
+/**
+ * true = chỉ đơn không rõ nguồn; false như không gửi
+ */
+export type OrderNoTrafficSource = boolean;
+
+/**
+ * Chỉ đơn của Page này (channel_accounts.id)
+ */
+export type OrderPageId = string;
 
 /**
  * Kênh của đơn (lặp tham số cho nhiều kênh)
@@ -9063,6 +9621,16 @@ export type ReportCarrierKey = Array<string>;
  * Kho; bỏ trống là mọi kho trong phạm vi report.inventory.read; ngoài phạm vi → 403 forbidden
  */
 export type ReportWarehouseId = string;
+
+/**
+ * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
+ */
+export type ReportStockSearch = string;
+
+/**
+ * Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0
+ */
+export type ReportStockLevel2 = ReportStockLevel;
 
 /**
  * Tiền tố SKU (không phân biệt dấu cách đầu cuối)
@@ -10073,18 +10641,40 @@ export type ListProductsData = {
     path?: never;
     query?: {
         q?: string;
+        /**
+         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc có code, thì gồm cả Ngừng bán
+         */
         status?: Array<ProductStatus>;
         categoryId?: string;
         tagId?: string;
         warehouseId?: string;
         /**
-         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task 576)
+         * Lọc theo tồn, cần inventory.read (thiếu → 403). low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576): ở kho warehouseId, bắt buộc đi cùng (thiếu → 400). in_stock còn tồn (tổng tồn > 0), available còn có thể bán (tổng có thể bán > 0): ở kho warehouseId, không gửi thì tính trên mọi kho người gọi được xem
          */
-        stock?: 'low' | 'out' | 'shortage';
+        stock?: 'low' | 'out' | 'shortage' | 'in_stock' | 'available';
         /**
-         * true = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576)
+         * true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)
          */
         missingImage?: boolean;
+        /**
+         * variants = mỗi mẫu kèm variants (từng màu, size, giá, tồn)
+         */
+        include?: 'variants';
+        /**
+         * Kiểu xếp. name theo tên không dấu; cost là Giá vốn (cần catalog.cost.read, thiếu → 403), cost và price theo số nhỏ nhất của các biến thể; onHand theo tổng tồn (cần inventory.read, thiếu → 403). Chưa có giá vốn hay giá đứng cuối ở cả hai chiều
+         */
+        sort?: 'updated' | 'code' | 'name' | 'cost' | 'price' | 'onHand';
+        /**
+         * Chiều xếp. Không gửi thì updated giảm dần, kiểu khác tăng dần
+         */
+        dir?: 'asc' | 'desc';
+        /**
+         * Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng bán
+         */
+        code?: string;
+        /**
+         * nextCursor của trang trước, cùng sort và dir (khác → 400)
+         */
         cursor?: string;
         limit?: number;
     };
@@ -10702,6 +11292,10 @@ export type SearchVariantsData = {
     query: {
         q: string;
         limit?: number;
+        /**
+         * Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch (ô tìm của phiếu nhập, xuất)
+         */
+        activeOnly?: boolean;
     };
     url: '/api/v1/catalog/variants/search';
 };
@@ -11609,7 +12203,7 @@ export type ReplaceStockDocumentLinesResponses = {
 export type ReplaceStockDocumentLinesResponse = ReplaceStockDocumentLinesResponses[keyof ReplaceStockDocumentLinesResponses];
 
 export type PostStockDocumentData = {
-    body: StockDocumentVersion;
+    body: PostStockDocumentRequest;
     headers: {
         /**
          * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
@@ -11739,6 +12333,42 @@ export type ListOrdersData = {
          */
         variantId?: string;
         /**
+         * Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)
+         */
+        statusGroup?: OrderStatusGroup;
+        /**
+         * Chỉ đơn thuộc loại đơn này
+         */
+        orderType?: OrderType;
+        /**
+         * Chỉ đơn thuộc các cột này của báo cáo Đơn hàng theo trạng thái (lặp tham số cho nhiều cột). Có reportColumn, dateBasis, reportFrom hay reportTo thì chỉ lấy đơn giao hàng, trong phạm vi Page của quyền report.sales.read, đúng điều kiện của getOrderStatusMatrix; thiếu quyền đó → 403 forbidden
+         */
+        reportColumn?: Array<OrderReportColumn>;
+        /**
+         * Ngày mà reportFrom, reportTo lọc; bỏ trống là ngày tạo
+         */
+        dateBasis?: OrderDateBasis;
+        /**
+         * Ngày đầu (giờ Việt Nam, tính trọn ngày), gửi cùng reportTo; thiếu một trong hai → 400 invalid_input
+         */
+        reportFrom?: string;
+        /**
+         * Ngày cuối (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        reportTo?: string;
+        /**
+         * true = chỉ đơn chưa gán nhân viên phụ trách; false như không gửi
+         */
+        unassigned?: boolean;
+        /**
+         * true = chỉ đơn không rõ nguồn; false như không gửi
+         */
+        noTrafficSource?: boolean;
+        /**
+         * Chỉ đơn của Page này (channel_accounts.id)
+         */
+        pageId?: string;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -11831,6 +12461,42 @@ export type CountOrdersData = {
          * Chỉ đơn có dòng của biến thể này
          */
         variantId?: string;
+        /**
+         * Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)
+         */
+        statusGroup?: OrderStatusGroup;
+        /**
+         * Chỉ đơn thuộc loại đơn này
+         */
+        orderType?: OrderType;
+        /**
+         * Chỉ đơn thuộc các cột này của báo cáo Đơn hàng theo trạng thái (lặp tham số cho nhiều cột). Có reportColumn, dateBasis, reportFrom hay reportTo thì chỉ lấy đơn giao hàng, trong phạm vi Page của quyền report.sales.read, đúng điều kiện của getOrderStatusMatrix; thiếu quyền đó → 403 forbidden
+         */
+        reportColumn?: Array<OrderReportColumn>;
+        /**
+         * Ngày mà reportFrom, reportTo lọc; bỏ trống là ngày tạo
+         */
+        dateBasis?: OrderDateBasis;
+        /**
+         * Ngày đầu (giờ Việt Nam, tính trọn ngày), gửi cùng reportTo; thiếu một trong hai → 400 invalid_input
+         */
+        reportFrom?: string;
+        /**
+         * Ngày cuối (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        reportTo?: string;
+        /**
+         * true = chỉ đơn chưa gán nhân viên phụ trách; false như không gửi
+         */
+        unassigned?: boolean;
+        /**
+         * true = chỉ đơn không rõ nguồn; false như không gửi
+         */
+        noTrafficSource?: boolean;
+        /**
+         * Chỉ đơn của Page này (channel_accounts.id)
+         */
+        pageId?: string;
     };
     url: '/api/v1/orders/counts';
 };
@@ -12005,6 +12671,136 @@ export type GetShipmentResponses = {
 };
 
 export type GetShipmentResponse = GetShipmentResponses[keyof GetShipmentResponses];
+
+export type ListStockMovesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        warehouseId?: string;
+        /**
+         * Khớp đúng mã phiếu, mã phiếu trả hay mã đơn; không phân biệt hoa thường
+         */
+        code?: string;
+        direction?: StockMoveDirection;
+        source?: StockMoveSource;
+        /**
+         * Từ lúc này (tính cả)
+         */
+        from?: string;
+        /**
+         * Trước lúc này (không tính)
+         */
+        to?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/inventory/moves';
+};
+
+export type ListStockMovesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListStockMovesError = ListStockMovesErrors[keyof ListStockMovesErrors];
+
+export type ListStockMovesResponses = {
+    /**
+     * Một trang phiếu (không kèm dòng)
+     */
+    200: StockMovePage;
+};
+
+export type ListStockMovesResponse = ListStockMovesResponses[keyof ListStockMovesResponses];
+
+export type ListStockMoveLinesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        warehouseId?: string;
+        /**
+         * Khớp đúng mã phiếu, mã phiếu trả hay mã đơn; không phân biệt hoa thường
+         */
+        code?: string;
+        direction?: StockMoveDirection;
+        source?: StockMoveSource;
+        /**
+         * Từ lúc này (tính cả)
+         */
+        from?: string;
+        /**
+         * Trước lúc này (không tính)
+         */
+        to?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+        /**
+         * Chỉ biến thể này
+         */
+        variantId?: string;
+        /**
+         * Chỉ các biến thể của mẫu này
+         */
+        productId?: string;
+    };
+    url: '/api/v1/inventory/move-lines';
+};
+
+export type ListStockMoveLinesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListStockMoveLinesError = ListStockMoveLinesErrors[keyof ListStockMoveLinesErrors];
+
+export type ListStockMoveLinesResponses = {
+    /**
+     * Một trang dòng
+     */
+    200: StockMoveLinePage;
+};
+
+export type ListStockMoveLinesResponse = ListStockMoveLinesResponses[keyof ListStockMoveLinesResponses];
+
+export type GetStockMoveData = {
+    body?: never;
+    path: {
+        /**
+         * key của phiếu ở listStockMoves; chuỗi mờ, gửi lại nguyên
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/moves/{key}';
+};
+
+export type GetStockMoveErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetStockMoveError = GetStockMoveErrors[keyof GetStockMoveErrors];
+
+export type GetStockMoveResponses = {
+    /**
+     * Phiếu kèm dòng
+     */
+    200: StockMoveDetail;
+};
+
+export type GetStockMoveResponse = GetStockMoveResponses[keyof GetStockMoveResponses];
 
 export type ListStocktakesData = {
     body?: never;
@@ -12207,9 +13003,37 @@ export type ListCustomersData = {
          */
         segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
         /**
-         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
+         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước, last_purchase = ngày mua (đơn Thành công) mới nhất trước, chưa mua ở cuối. Có q thì mặc định mua gần nhất trước và chỉ nhận thêm last_purchase (khác → 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
          */
-        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count';
+        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count' | 'last_purchase';
+        /**
+         * Số lần mua (đơn Thành công) từ; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        purchasesFrom?: number;
+        /**
+         * Số lần mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        purchasesTo?: number;
+        /**
+         * Chu kỳ mua (ngày, số thực) từ; khách mua dưới 2 lần không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        cycleFrom?: number;
+        /**
+         * Chu kỳ mua (ngày) đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        cycleTo?: number;
+        /**
+         * Số ngày trọn chưa mua từ; khách chưa mua không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        idleFrom?: number;
+        /**
+         * Số ngày chưa mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        idleTo?: number;
+        /**
+         * Khớp đúng mã khách (ô ID), không phân biệt hoa thường; không đi cùng segment
+         */
+        code?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -12824,6 +13648,48 @@ export type GetCustomerTimelineResponses = {
 };
 
 export type GetCustomerTimelineResponse = GetCustomerTimelineResponses[keyof GetCustomerTimelineResponses];
+
+export type ListCustomerPurchasesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Từ lúc này (tính cả)
+         */
+        from?: string;
+        /**
+         * Trước lúc này (không tính)
+         */
+        to?: string;
+        type?: CustomerPurchaseType;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/customers/{id}/purchases';
+};
+
+export type ListCustomerPurchasesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCustomerPurchasesError = ListCustomerPurchasesErrors[keyof ListCustomerPurchasesErrors];
+
+export type ListCustomerPurchasesResponses = {
+    /**
+     * listCustomerPurchases
+     */
+    200: CustomerPurchasePage;
+};
+
+export type ListCustomerPurchasesResponse = ListCustomerPurchasesResponses[keyof ListCustomerPurchasesResponses];
 
 export type AddCustomerNoteData = {
     body: AddCustomerNoteRequest;
@@ -21337,6 +22203,144 @@ export type GetSalesDashboardResponses = {
 
 export type GetSalesDashboardResponse = GetSalesDashboardResponses[keyof GetSalesDashboardResponses];
 
+export type GetSalesOverviewData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+    };
+    url: '/api/v1/reports/sales/overview';
+};
+
+export type GetSalesOverviewErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesOverviewError = GetSalesOverviewErrors[keyof GetSalesOverviewErrors];
+
+export type GetSalesOverviewResponses = {
+    /**
+     * getSalesOverview
+     */
+    200: SalesOverview;
+};
+
+export type GetSalesOverviewResponse = GetSalesOverviewResponses[keyof GetSalesOverviewResponses];
+
+export type GetOrderStatusMatrixData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Ngày xếp đơn vào kỳ; bỏ trống là ngày tạo
+         */
+        basis?: OrderDateBasis;
+        /**
+         * Mỗi dòng là: day ngày, month tháng (cả hai theo basis), warehouse kho, staff nhân viên phụ trách, channel nguồn đơn (tab Kênh bán của Nhanh)
+         */
+        rowBy: 'day' | 'month' | 'warehouse' | 'staff' | 'channel';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+    };
+    url: '/api/v1/reports/sales/status-matrix';
+};
+
+export type GetOrderStatusMatrixErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetOrderStatusMatrixError = GetOrderStatusMatrixErrors[keyof GetOrderStatusMatrixErrors];
+
+export type GetOrderStatusMatrixResponses = {
+    /**
+     * getOrderStatusMatrix
+     */
+    200: OrderStatusMatrix;
+};
+
+export type GetOrderStatusMatrixResponse = GetOrderStatusMatrixResponses[keyof GetOrderStatusMatrixResponses];
+
+export type GetOrderSourceFunnelData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Ngày xếp đơn vào kỳ; bỏ trống là ngày tạo
+         */
+        basis?: OrderDateBasis;
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Page (channel_accounts.id); ngoài phạm vi report.sales.read → 403 forbidden
+         */
+        pageId?: Array<string>;
+        /**
+         * Nguồn đơn (traffic_sources.id)
+         */
+        sourceId?: Array<string>;
+        /**
+         * Kênh của đơn (lặp tham số cho nhiều kênh)
+         */
+        channel?: Array<OrderChannel>;
+    };
+    url: '/api/v1/reports/sales/source-funnel';
+};
+
+export type GetOrderSourceFunnelErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetOrderSourceFunnelError = GetOrderSourceFunnelErrors[keyof GetOrderSourceFunnelErrors];
+
+export type GetOrderSourceFunnelResponses = {
+    /**
+     * getOrderSourceFunnel
+     */
+    200: OrderSourceFunnel;
+};
+
+export type GetOrderSourceFunnelResponse = GetOrderSourceFunnelResponses[keyof GetOrderSourceFunnelResponses];
+
 export type GetTodoData = {
     body?: never;
     path?: never;
@@ -21375,7 +22379,7 @@ export type GetSalesOrdersReportData = {
          */
         to: string;
         /**
-         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)
+         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)
          */
         basis?: 'placed' | 'completed';
         groupBy?: ReportDimension;
@@ -21438,7 +22442,7 @@ export type ListSalesOrdersDrilldownData = {
          */
         to: string;
         /**
-         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)
+         * placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)
          */
         basis?: 'placed' | 'completed';
         /**
@@ -21646,6 +22650,14 @@ export type GetInventoryStockData = {
          */
         q?: string;
         /**
+         * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
+         */
+        search?: string;
+        /**
+         * Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0
+         */
+        stockLevel?: ReportStockLevel;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -21671,6 +22683,52 @@ export type GetInventoryStockResponses = {
 };
 
 export type GetInventoryStockResponse = GetInventoryStockResponses[keyof GetInventoryStockResponses];
+
+export type GetInventoryStockTotalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Kho (lặp tham số cho nhiều kho); không gửi là mọi kho trong phạm vi report.inventory.read. Chỉ thu hẹp; có kho ngoài phạm vi → 403 forbidden
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Tiền tố SKU (không phân biệt dấu cách đầu cuối)
+         */
+        q?: string;
+        /**
+         * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
+         */
+        search?: string;
+        /**
+         * Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0
+         */
+        stockLevel?: ReportStockLevel;
+        /**
+         * Chỉ các biến thể của sản phẩm này
+         */
+        productId?: string;
+    };
+    url: '/api/v1/reports/inventory/stock/totals';
+};
+
+export type GetInventoryStockTotalsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetInventoryStockTotalsError = GetInventoryStockTotalsErrors[keyof GetInventoryStockTotalsErrors];
+
+export type GetInventoryStockTotalsResponses = {
+    /**
+     * getInventoryStockTotals
+     */
+    200: InventoryStockTotals;
+};
+
+export type GetInventoryStockTotalsResponse = GetInventoryStockTotalsResponses[keyof GetInventoryStockTotalsResponses];
 
 export type GetInventoryMovementsData = {
     body?: never;

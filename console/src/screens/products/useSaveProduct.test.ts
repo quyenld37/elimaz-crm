@@ -25,7 +25,17 @@ const PRODUCT = {
   version: 1,
   images: [],
   variants: [
-    { id: "v1", sku: "A1-DEN-S", barcode: "2000000001", color: "Đen", size: "S", price: 100, costPrice: 50, status: "active", version: 1 },
+    {
+      id: "v1",
+      sku: "A1-DEN-S",
+      barcode: "2000000001",
+      color: "Đen",
+      size: "S",
+      price: 100,
+      costPrice: 50,
+      status: "active",
+      version: 1,
+    },
   ],
 };
 
@@ -38,9 +48,9 @@ function input(): SaveInput {
 
 /** Khóa Idempotency-Key của từng lần gọi. */
 const keys = (fn: unknown) =>
-  vi.mocked(fn as (o: { headers: Record<string, string> }) => unknown).mock.calls.map(
-    (c) => c[0].headers["Idempotency-Key"],
-  );
+  vi
+    .mocked(fn as (o: { headers: Record<string, string> }) => unknown)
+    .mock.calls.map((c) => c[0].headers["Idempotency-Key"]);
 
 const doc = (version: number) => ({ id: "d1", version });
 

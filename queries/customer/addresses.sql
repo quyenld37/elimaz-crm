@@ -64,3 +64,9 @@ LEFT JOIN customer.admin_units w ON w.code = a.ward_code
 WHERE a.customer_id = ANY (@customer_ids::uuid[])
   AND a.deleted_at IS NULL
 ORDER BY a.is_default DESC, a.created_at, a.id;
+
+-- name: ListRootMembers :many
+-- Mọi hồ sơ của các nhóm (địa chỉ của dòng danh sách khách đọc theo nhóm bằng ListGroupAddresses).
+SELECT id, root_id
+FROM customer.customers
+WHERE root_id = ANY (@root_ids::uuid[]);

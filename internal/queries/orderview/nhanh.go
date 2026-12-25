@@ -104,6 +104,58 @@ func NeedsAttention(l LabelKey) bool {
 	return slices.Contains([]LabelKey{LabelAwaitingDiscountApproval, LabelOutOfStock, LabelDeliveryFailed, LabelCancelRequested}, l)
 }
 
+// StatusGroup là một cột của khối Đơn hàng ở Tổng quan (đối số với Nhanh, docs/plan/tong-quan.md việc 3). Khác GroupKey:
+// GroupKey là tab của danh sách đơn.
+type StatusGroup string
+
+// 4 nhóm theo thứ tự cột.
+const (
+	StatusGroupNew               StatusGroup = "new"                // Đơn mới / Chờ xử lý
+	StatusGroupPacking           StatusGroup = "packing"            // Đang đóng gói
+	StatusGroupShipping          StatusGroup = "shipping"           // Đang chuyển
+	StatusGroupCancelledReturned StatusGroup = "cancelled_returned" // Đơn hoàn hủy
+)
+
+// StatusGroups trả 4 nhóm theo thứ tự cột; mỗi lần gọi một slice mới.
+func StatusGroups() []StatusGroup {
+	return []StatusGroup{StatusGroupNew, StatusGroupPacking, StatusGroupShipping, StatusGroupCancelledReturned}
+}
+
+// StatusGroupLabels trả các nhãn của nhóm g (nhóm lạ → nil); mỗi lần gọi một slice mới. Đang yêu cầu hủy không nằm
+// trong danh sách: đơn đó thuộc nhóm của nhãn trước đó (StatusGroupOf).
+func StatusGroupLabels(g StatusGroup) []LabelKey {
+	switch g {
+	case StatusGroupNew:
+		return []LabelKey{LabelNew, LabelAwaitingDiscountApproval}
+	case StatusGroupPacking:
+		return []LabelKey{LabelConfirmed, LabelPacking, LabelPacked, LabelSending}
+	case StatusGroupShipping:
+		return []LabelKey{LabelAwaitingPickup, LabelShipping}
+	case StatusGroupCancelledReturned:
+		return []LabelKey{LabelReturning, LabelCancelled, LabelReturned}
+	}
+	return nil
+}
+
+// StatusGroupOf trả nhóm của đơn có ba trục a; cancelKind là loại hủy (CancelKindOf) của đơn cancelled. "" khi không
+// thuộc nhóm nào: nháp, chờ khách, chờ hàng, thất bại, thành công, hủy loại Hết hàng. Đơn đang yêu cầu hủy tính theo
+// LabelBefore, vì trên Nhanh đơn đó còn ở trạng thái cũ. Điều kiện SQL khớp: queries.statusGroupCond.
+func StatusGroupOf(a Axes, cancelKind string) StatusGroup {
+	l := Label(a)
+	if l == LabelCancelRequested {
+		l = LabelBefore(a)
+	}
+	if l == LabelCancelled && cancelKind == string(CancelOutOfStock) {
+		return ""
+	}
+	for _, g := range StatusGroups() {
+		if slices.Contains(StatusGroupLabels(g), l) {
+			return g
+		}
+	}
+	return ""
+}
+
 // PackStep là ô con của nhóm Đóng gói (Task 693): việc còn phải làm với đơn, suy từ ba trục, không phải trạng thái mới.
 type PackStep string
 

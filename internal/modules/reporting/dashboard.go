@@ -2,6 +2,7 @@ package reporting
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -89,16 +90,18 @@ type DashboardReport struct {
 	Previous *DashboardPrevious `json:"previous,omitempty"`
 	// ReturnRate30: tỷ lệ hoàn 30 ngày kết thúc cuối kỳ (Task 601); nil ở kết quả cũ đã lưu.
 	ReturnRate30 *ReturnRate30 `json:"returnRate30,omitempty"`
-	// Profit: lợi nhuận gộp ước tính của đơn chưa hủy trong kỳ; nil ở kết quả cũ đã lưu.
+	// Profit: lợi nhuận gộp ước tính của đơn chưa hủy trong kỳ; nil khi người xem thiếu catalog.cost.read (doanh số trừ
+	// lợi nhuận ra giá vốn) và ở kết quả cũ đã lưu.
 	Profit *Profit `json:"profit,omitempty"`
 }
 
 // returnRateDays là độ dài cửa sổ của tỷ lệ hoàn.
 const returnRateDays = 30
 
-// Profit là Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với Active): tiền hàng sau giảm trừ giá vốn
-// HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán, nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí sàn,
-// chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào GrossProfit và được đếm ở LinesMissingCost;
+// Profit là Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với Active): tiền hàng sau giảm trừ Giá
+// vốn bình quân HIỆN TẠI của biến thể (inventory.variant_costs_v, không phải Giá nhập gõ tay; đơn không lưu giá vốn lúc
+// bán, nên Giá vốn đổi thì đơn cũ đổi theo). Chưa trừ ship, phí sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có
+// giá vốn không vào GrossProfit và được đếm ở LinesMissingCost;
 // LinesWithCost = 0 thì chưa có lợi nhuận để báo (màn hiện "Chưa có giá vốn", không phải 0 đồng).
 type Profit struct {
 	GrossProfit      int64 `json:"grossProfit"`
@@ -161,7 +164,8 @@ type DashboardPrevious struct {
 	// chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại trừ) để so "hôm nay tới 14h" với "hôm qua tới 14h"; nil:
 	// các ô số là cả kỳ trước. Period và ByHour của kỳ trước vẫn là cả ngày.
 	SameHourUntil *time.Time `json:"sameHourUntil,omitempty"`
-	// Profit: như DashboardReport.Profit của kỳ trước (cùng cửa sổ với các ô số, kể cả SameHourUntil); nil ở kết quả cũ.
+	// Profit: như DashboardReport.Profit của kỳ trước (cùng cửa sổ với các ô số, kể cả SameHourUntil); nil khi
+	// DashboardReport.Profit nil.
 	Profit *Profit `json:"profit,omitempty"`
 }
 
@@ -245,8 +249,10 @@ func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) 
 		Period: prev, Placed: pr.Placed, Active: pr.Active, Cancelled: pr.Cancelled, Delivered: pr.Delivered,
 		Returned: pr.Returned, AvgGoodsAmount: pr.AvgGoodsAmount, SameHourUntil: until,
 	}
-	if err = fillProfit(ctx, tx, s, &r, period, window); err != nil {
-		return DashboardReport{}, err
+	if s.CostRead {
+		if err = fillProfit(ctx, tx, s, &r, period, window); err != nil {
+			return DashboardReport{}, err
+		}
 	}
 	if r.ReturnRate30, err = returnRate30(ctx, tx, s, period); err != nil {
 		return DashboardReport{}, err
@@ -292,6 +298,33 @@ type cellRow struct {
 	Channel string
 	Amounts Amounts
 	Refund  int64
+}
+
+// withoutProfit bỏ khóa profit của kỳ đang xem và kỳ trước khỏi kết quả tổng quan đã lưu của lần chạy nền: người mở lần
+// chạy có thể không phải người tạo, hoặc đã mất quyền xem giá sau khi chạy.
+func withoutProfit(raw json.RawMessage) (json.RawMessage, error) {
+	var report map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &report); err != nil {
+		return nil, fmt.Errorf("đọc kết quả tổng quan đã lưu: %w", err)
+	}
+	delete(report, "profit")
+	if prev, ok := report["previous"]; ok {
+		var p map[string]json.RawMessage
+		if err := json.Unmarshal(prev, &p); err != nil {
+			return nil, fmt.Errorf("đọc kỳ trước của kết quả tổng quan đã lưu: %w", err)
+		}
+		delete(p, "profit")
+		b, err := json.Marshal(p)
+		if err != nil {
+			return nil, fmt.Errorf("ghi lại kỳ trước của kết quả tổng quan: %w", err)
+		}
+		report["previous"] = b
+	}
+	out, err := json.Marshal(report)
+	if err != nil {
+		return nil, fmt.Errorf("ghi lại kết quả tổng quan: %w", err)
+	}
+	return out, nil
 }
 
 // fillCells cộng các dòng (Metric × kênh) vào các ô và dựng ByChannel theo channelOrder (chỉ kênh có đơn lên).

@@ -56,7 +56,8 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"conversation.t2.read",
 		},
 		"warehouse": {
-			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.stocktake", "fulfillment.read",
+			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
+			"fulfillment.read",
 			"fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
 			// M2 (Task M2-01).
 			"order.read", "order.return.receive", "customer.read",
@@ -67,6 +68,8 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"report.inventory.read",
 			// M7 (Task 260).
 			"inventory.stocktake.opening", "inventory.legacy_return.create",
+			// SP-2.
+			"catalog.cost.read",
 		},
 		"accountant": {
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -109,6 +112,31 @@ func TestDefaultRoles_Content(t *testing.T) {
 			if !identity.IsKnown(p) {
 				t.Errorf("%s có quyền lạ %s", r.Key, p)
 			}
+		}
+	}
+}
+
+// SP-2: đúng ba vai trò mẫu xem được giá nhập, giá vốn; vai trò nào xem được nhật ký thao tác thì cũng xem được giá, vì
+// nhật ký sửa sản phẩm lưu cả giá nhập cũ và mới.
+func TestDefaultRoles_CostRead(t *testing.T) {
+	t.Parallel()
+	const cost = identity.Permission("catalog.cost.read")
+	if got := rolesWith(cost); !slices.Equal(got, []string{"manager", "owner", "warehouse"}) {
+		t.Errorf("vai trò mẫu có %s = %v, mong manager, owner, warehouse", cost, got)
+	}
+	for _, r := range identity.DefaultRoles {
+		if slices.Contains(r.Permissions, "audit.read") && !slices.Contains(r.Permissions, cost) {
+			t.Errorf("%s có audit.read mà thiếu %s", r.Key, cost)
+		}
+	}
+}
+
+// KHO-1: lưu phiếu nhập, xuất là soạn rồi ghi sổ, nên vai trò Kho cần cả hai quyền.
+func TestDefaultRoles_WarehousePosts(t *testing.T) {
+	t.Parallel()
+	for _, p := range []identity.Permission{"inventory.documents.create", "inventory.documents.post"} {
+		if !slices.Contains(rolesWith(p), "warehouse") {
+			t.Errorf("warehouse thiếu %s", p)
 		}
 	}
 }

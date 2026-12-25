@@ -79,8 +79,8 @@ func TestM6Contract_StatusCodes(t *testing.T) {
 		path = param.ReplaceAllString(path, uuid.NewString())
 		body := m6Body(r.OperationID)
 		if !r.Write {
-			// Tham số bắt buộc của các GET báo cáo (from, to, metric); route không khai thì bỏ qua.
-			path += "?from=2026-11-01&to=2026-11-02&metric=placed"
+			// Tham số bắt buộc của các GET báo cáo (from, to, metric, rowBy); route không khai thì bỏ qua.
+			path += "?from=2026-11-01&to=2026-11-02&metric=placed&rowBy=day"
 		}
 		expectNoToken(t, srv, r, path, body)
 		next := func() string { return contractKey(r, "m6", &key) }
@@ -94,7 +94,7 @@ func TestM6Contract_StatusCodes(t *testing.T) {
 			t.Errorf("%s trả 501 mà không còn trong m6_pending.txt", r.OperationID)
 		}
 	}
-	if n != 21 {
-		t.Errorf("thấy %d route M6 trong Routes, mong 21 (20 của kế hoạch + báo cáo chiết khấu Task 578)", n)
+	if n != 25 {
+		t.Errorf("thấy %d route M6 trong Routes, mong 25 (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + tổng tồn TQ-3 + hai báo cáo BC-4)", n)
 	}
 }

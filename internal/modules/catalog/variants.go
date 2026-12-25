@@ -116,6 +116,89 @@ func (w Writer) UpdateVariant(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	return after, nil
 }
 
+// SetImportCosts đặt Giá nhập (đồng) của các biến thể trong costs, thuộc người bán sellerID, theo giá của phiếu nhập kho
+// (công tắc "Cập nhật giá nhập"), trong tx của bên gọi. Khóa mẫu rồi biến thể, id tăng dần (ADR-46 nhóm 4): gọi trước khi
+// khóa phiếu và tồn. Mã đổi giá: version biến thể tăng 1, một dòng audit; mỗi mẫu có mã đổi: version tăng 1, một
+// product.updated. Giá đã đúng, hay mẫu đã xóa → bỏ qua. Không kiểm quyền: bên gọi đòi catalog.cost.read. Lỗi:
+// ErrInvalidPrice, ErrNotFound (có mã không thuộc người bán).
+func (w Writer) SetImportCosts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, costs map[uuid.UUID]int64,
+	a identity.AuthUser,
+) error {
+	if err := w.check(); err != nil {
+		return err
+	}
+	ids := make([]uuid.UUID, 0, len(costs))
+	for id, cost := range costs {
+		if !validMoney(cost) {
+			return ErrInvalidPrice
+		}
+		ids = append(ids, id)
+	}
+	q := store.New(tx)
+	products, err := q.LockProductsOfVariants(ctx, store.LockProductsOfVariantsParams{SellerID: sellerID, VariantIds: ids})
+	if err != nil {
+		return fmt.Errorf("khóa mẫu của biến thể: %w", err)
+	}
+	rows, err := q.LockVariantsByIDs(ctx, store.LockVariantsByIDsParams{SellerID: sellerID, VariantIds: ids})
+	if err != nil {
+		return fmt.Errorf("khóa biến thể: %w", err)
+	}
+	if len(rows) != len(ids) {
+		return ErrNotFound
+	}
+	byProduct := make(map[uuid.UUID][]Variant, len(products))
+	for _, r := range rows {
+		byProduct[r.ProductID] = append(byProduct[r.ProductID], variantFromRow(store.ListProductVariantsRow(r)))
+	}
+	for _, p := range products {
+		if p.Deleted {
+			continue
+		}
+		changed, err := w.setProductImportCosts(ctx, tx, byProduct[p.ID], costs, a)
+		if err != nil {
+			return err
+		}
+		if !changed {
+			continue
+		}
+		if err := w.bumpProduct(ctx, tx, a.TenantID, Product{ID: p.ID, SellerID: sellerID, Version: p.Version}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setProductImportCosts đổi Giá nhập của các biến thể vs (một mẫu, đã khóa) theo costs; trả có mã nào đổi không.
+func (w Writer) setProductImportCosts(ctx context.Context, tx pgx.Tx, vs []Variant, costs map[uuid.UUID]int64,
+	a identity.AuthUser,
+) (bool, error) {
+	changed := false
+	for _, v := range vs {
+		cost := costs[v.ID]
+		if v.CostPrice != nil && *v.CostPrice == cost {
+			continue
+		}
+		if err := w.setImportCost(ctx, tx, v, cost, a); err != nil {
+			return false, err
+		}
+		changed = true
+	}
+	return changed, nil
+}
+
+// setImportCost ghi Giá nhập cost của biến thể v đã khóa, kèm audit như UpdateVariant.
+func (w Writer) setImportCost(ctx context.Context, tx pgx.Tx, v Variant, cost int64, a identity.AuthUser) error {
+	after := v
+	after.CostPrice = &cost
+	var err error
+	if after.Version, err = store.New(tx).SetVariantImportCost(ctx, store.SetVariantImportCostParams{
+		CostPrice: cost, SellerID: v.SellerID, ID: v.ID,
+	}); err != nil {
+		return fmt.Errorf("ghi giá nhập: %w", err)
+	}
+	return w.audit(ctx, tx, a, "catalog.variant.update", "catalog.variant", v.ID, variantAudit(v), variantAudit(after))
+}
+
 // ReorderVariants đặt thứ tự biến thể của mẫu productID của người bán sellerID theo variantIDs (vị trí 1..n) khi version
 // của mẫu còn khớp (Task 513). variantIDs phải đúng tập mọi biến thể của mẫu, kể cả ngừng bán (không thiếu, thừa, trùng,
 // mã lạ), ngược lại ErrVariantOrderMismatch. Khóa mẫu rồi biến thể (ADR-46 nhóm 4); version mẫu tăng 1, phát
@@ -167,9 +250,10 @@ func (w Writer) ReorderVariants(ctx context.Context, tx pgx.Tx, sellerID, produc
 		map[string]any{"order": before}, map[string]any{"order": after})
 }
 
-// VariantForSale trả biến thể variantID của người bán sellerID nếu bán được (mẫu và biến thể active, mẫu chưa xóa).
+// VariantForSale trả biến thể variantID của người bán sellerID nếu who bán được (biến thể active, mẫu chưa xóa, trạng
+// thái mẫu theo Audience).
 // Không có (hay của người bán, tenant khác) → ErrNotFound; có mà không bán được → ErrNotForSale (KH12).
-func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUID) (SaleVariant, error) {
+func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUID, who Audience) (SaleVariant, error) {
 	row, err := store.New(tx).GetSaleVariant(ctx, store.GetSaleVariantParams{SellerID: sellerID, VariantID: variantID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SaleVariant{}, ErrNotFound
@@ -177,20 +261,25 @@ func VariantForSale(ctx context.Context, tx pgx.Tx, sellerID, variantID uuid.UUI
 	if err != nil {
 		return SaleVariant{}, fmt.Errorf("đọc biến thể để bán: %w", err)
 	}
-	if !row.Sellable.Bool {
+	ok := row.StaffSellable.Bool
+	if who == ForWeb {
+		ok = row.Sellable.Bool
+	}
+	if !ok {
 		return SaleVariant{}, ErrNotForSale
 	}
 	return saleVariant(row.VariantID, row.SellerID, row.ProductID, row.Sku, row.ProductName, row.Color, row.Size, row.Price), nil
 }
 
-// VariantsForSale trả trong một câu các biến thể bán được của người bán sellerID trong ids (M2, M5); id không có,
+// VariantsForSale trả trong một câu các biến thể who bán được của người bán sellerID trong ids (M2, M5); id không có,
 // không bán được hay của người bán khác thì không có trong map.
-func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]SaleVariant, error) {
+func VariantsForSale(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID, who Audience,
+) (map[uuid.UUID]SaleVariant, error) {
 	out := make(map[uuid.UUID]SaleVariant, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := store.New(tx).ListSaleVariants(ctx, store.ListSaleVariantsParams{SellerID: sellerID, VariantIds: ids})
+	rows, err := store.New(tx).ListSaleVariants(ctx, store.ListSaleVariantsParams{SellerID: sellerID, VariantIds: ids, Web: who == ForWeb})
 	if err != nil {
 		return nil, fmt.Errorf("đọc biến thể để bán: %w", err)
 	}

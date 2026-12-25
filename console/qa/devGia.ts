@@ -2,12 +2,16 @@
 // không cần máy chủ api, không gọi ra ngoài, không dữ liệu thật. Để chủ shop duyệt màn trên Mac bằng trình duyệt thường.
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
 import { kiemKhoGia } from "./fakeKiemKho.ts";
+import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
+import { khachGia } from "./fakeKhach.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
+import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 
 export const DEFAULT_PROFILE: ProfileName = "thuong";
@@ -67,8 +71,16 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       }
       return;
     }
+    // Kho và danh mục: màn Báo cáo, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
+    const ownLists =
+      req.method === "GET" &&
+      /^\/api\/v1\/(catalog\/categories|inventory\/warehouses)$/u.test(pathname) &&
+      /^\/(bao-cao|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
+        new URL(req.headers.referer ?? "/", "http://gia").pathname,
+      );
     if (
       profile === "thuong" &&
+      !ownLists &&
       /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|moves(\/|$)|move-lines|balances$|stocktakes))/u.test(
         pathname,
       )
@@ -87,14 +99,39 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
+    if (pathname.startsWith("/api/v1/gia/bao-cao/")) {
+      // Số báo cáo máy chủ chưa có: mọi hồ sơ đều dùng bộ giả riêng (không có trong openapi).
+      void readJSON(req).then((body) => {
+        send(baoCaoGia(req.method ?? "GET", url, body));
+      });
+      return;
+    }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
+      /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$|orders$|orders\/counts$|reports\/)/u.test(pathname)
+    ) {
+      const base = () => fakeResponse(spec, req.method ?? "GET", pathname, profile);
+      const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base) : undefined;
+      if (own !== undefined) {
+        send(pathname === "/api/v1/me" ? { ...own, body: sanPhamGrants(own.body) } : own);
+        return;
+      }
+    }
+    if (
+      profile === "thuong" &&
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
       void readJSON(req).then((body) => {
-        send(donGia(req.method ?? "GET", url, body) ?? fakeResponse(spec, req.method ?? "GET", pathname, profile));
+        const method = req.method ?? "GET";
+        const idem = req.headers["idempotency-key"];
+        send(
+          khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            donGia(method, url, body) ??
+            fakeResponse(spec, method, pathname, profile),
+        );
       });
       return;
     }

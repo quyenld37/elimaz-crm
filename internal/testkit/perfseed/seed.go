@@ -306,7 +306,7 @@ func customerCols() []string {
 	return []string{
 		"id", "tenant_id", "root_id", "full_name", "created_at", "updated_at", "code", "name_search",
 		"lifecycle", "order_count", "delivered_count", "returned_count", "total_spent", "last_order_at",
-		"stats_updated_at",
+		"stats_updated_at", "first_purchase_at", "last_purchase_at",
 	}
 }
 
@@ -417,13 +417,16 @@ func (l loader) copyCustomers(ctx context.Context, stats []custStats) error {
 	rows := func(yield func([]any) bool) {
 		row := func(tenant uuid.UUID, salt uint64, tl timeline, c int, s custStats) []any {
 			p := customerProfile(l.o.Seed, salt, tl, c)
-			lifecycle, last := "lead", any(nil)
+			lifecycle, last, firstBuy, lastBuy := "lead", any(nil), any(nil), any(nil)
 			if s.orders > 0 {
 				lifecycle, last = "customer", s.last
 			}
+			if s.delivered > 0 {
+				firstBuy, lastBuy = s.firstBuy, s.lastBuy
+			}
 			return []any{
 				p.ID, tenant, p.ID, p.Name, p.CreatedAt, p.CreatedAt, customerCode(c), foldName(p.Name),
-				lifecycle, s.orders, s.delivered, s.returned, s.spent, last, l.o.Now,
+				lifecycle, s.orders, s.delivered, s.returned, s.spent, last, l.o.Now, firstBuy, lastBuy,
 			}
 		}
 		for c := range l.o.Customers {

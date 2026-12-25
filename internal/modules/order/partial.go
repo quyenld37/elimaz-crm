@@ -75,7 +75,7 @@ func (w Writer) CreatePartialReturn(ctx context.Context, tx pgx.Tx, sellerID, or
 		return Return{}, err
 	}
 	q := store.New(tx)
-	b, err := lockForNewReturn(ctx, q, sellerID, orderID)
+	b, err := lockForNewReturn(ctx, q, sellerID, orderID, ReturnPartialDelivery)
 	switch {
 	case err != nil:
 		return Return{}, err

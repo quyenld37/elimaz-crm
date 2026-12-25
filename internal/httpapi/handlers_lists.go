@@ -22,7 +22,8 @@ const (
 )
 
 // ListProducts (GET /api/v1/catalog/products, catalog.read): một trang mẫu của người bán mặc định. warehouseId cần
-// thêm inventory.read ở kho đó (guard chỉ kiểm catalog.read).
+// thêm inventory.read ở kho đó (guard chỉ kiểm catalog.read). include=variants kèm mọi biến thể của trang bằng một câu
+// thứ hai: giá nhập, giá vốn theo catalog.cost.read; tồn theo inventory.read, chỉ các kho người gọi được xem.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListProducts(ctx context.Context, params gen.ListProductsParams) (gen.ListProductsRes, error) {
@@ -34,43 +35,108 @@ func (h *handler) ListProducts(ctx context.Context, params gen.ListProductsParam
 	if err != nil {
 		return nil, err
 	}
-	var rows []queries.ProductRow
-	var next *queries.Cursor
-	var covers map[uuid.UUID]catalog.Image
-	var sold map[uuid.UUID]int64
-	var sizes map[uuid.UUID]queries.ProductSizeStock
+	scope := variantStockScope(u, f.WarehouseID)
+	var data productPageData
 	err = h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		f.SellerID = seller
 		var err error
-		rows, next, err = queries.ListProducts(ctx, tx, f)
-		if err != nil {
-			return err //nolint:wrapcheck // sentinel của queries
-		}
-		ids := make([]uuid.UUID, 0, len(rows))
-		for _, r := range rows {
-			ids = append(ids, r.ProductID)
-		}
-		if sold, err = queries.ProductSold30(ctx, tx, seller, ids, h.now()); err != nil {
-			return err //nolint:wrapcheck // queries đã bọc
-		}
-		if f.WarehouseID != uuid.Nil {
-			if sizes, err = queries.ProductSizes(ctx, tx, seller, f.WarehouseID, ids); err != nil {
-				return err //nolint:wrapcheck // queries đã bọc
-			}
-		}
-		covers, err = h.productCovers(ctx, tx, rows)
+		data, err = h.readProductPage(ctx, tx, f, params.Include.Set, scope)
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách mẫu: %w", err)
 	}
-	page := productPageOut(rows, next, covers, sold)
-	if f.WarehouseID != uuid.Nil {
-		for i := range page.Items {
-			setProductSizes(&page.Items[i], sizes[page.Items[i].ID])
+	page := productPageOut(data.rows, data.next, data.covers, data.sold)
+	page.Total = int32n(data.total)
+	for i := range page.Items {
+		id := page.Items[i].ID
+		if f.WarehouseID != uuid.Nil {
+			setProductSizes(&page.Items[i], data.sizes[id])
+		}
+		if params.Include.Set {
+			page.Items[i].Variants = productListVariantsOut(data.variants[id], f.SeeCost, scope.Hidden)
 		}
 	}
 	return page, nil
+}
+
+// productPageData là mọi thứ đọc cho một trang listProducts.
+type productPageData struct {
+	rows     []queries.ProductRow
+	next     *queries.Cursor
+	total    int
+	covers   map[uuid.UUID]catalog.Image
+	sold     map[uuid.UUID]int64
+	sizes    map[uuid.UUID]queries.ProductSizeStock
+	variants map[uuid.UUID][]queries.VariantStockRow
+}
+
+// readProductPage đọc trang mẫu rồi phần đi kèm của đúng các mẫu đó, mỗi thứ một câu cho cả trang. withVariants: đọc
+// biến thể với phạm vi kho scope.
+func (h *handler) readProductPage(ctx context.Context, tx pgx.Tx, f queries.ProductFilter, withVariants bool,
+	scope queries.StockScope,
+) (productPageData, error) {
+	var d productPageData
+	var err error
+	d.rows, d.next, d.total, err = queries.ListProducts(ctx, tx, f)
+	if err != nil {
+		return d, err //nolint:wrapcheck // sentinel của queries
+	}
+	ids := make([]uuid.UUID, 0, len(d.rows))
+	for _, r := range d.rows {
+		ids = append(ids, r.ProductID)
+	}
+	if d.sold, err = queries.ProductSold30(ctx, tx, f.SellerID, ids, h.now()); err != nil {
+		return d, err //nolint:wrapcheck // queries đã bọc
+	}
+	if f.WarehouseID != uuid.Nil {
+		if d.sizes, err = queries.ProductSizes(ctx, tx, f.SellerID, f.WarehouseID, ids); err != nil {
+			return d, err //nolint:wrapcheck // queries đã bọc
+		}
+	}
+	if withVariants {
+		if d.variants, err = queries.ProductVariants(ctx, tx, f.SellerID, ids, scope); err != nil {
+			return d, err //nolint:wrapcheck // queries đã bọc
+		}
+	}
+	d.covers, err = h.productCovers(ctx, tx, d.rows)
+	return d, err
+}
+
+// variantStockScope là phạm vi kho của số tồn trong variants: đúng kho warehouseID (đã kiểm quyền) nếu có, không thì
+// các kho người gọi có inventory.read; không có kho nào → Hidden (không trả trường stock).
+func variantStockScope(u identity.AuthUser, warehouseID uuid.UUID) queries.StockScope {
+	if warehouseID != uuid.Nil {
+		return queries.StockScope{WarehouseIDs: []uuid.UUID{warehouseID}}
+	}
+	all, ids := readableWarehouses(u, permInvRead)
+	return queries.StockScope{AllWarehouses: all, WarehouseIDs: ids, Hidden: !all && len(ids) == 0}
+}
+
+// productListVariantsOut đổi biến thể của một mẫu sang kiểu API (mẫu không biến thể: mảng rỗng). seeCost sai: không có
+// costPrice, avgCost; hideStock: không có stock.
+func productListVariantsOut(rows []queries.VariantStockRow, seeCost, hideStock bool) []gen.ProductListVariant {
+	out := make([]gen.ProductListVariant, 0, len(rows))
+	for _, v := range rows {
+		it := gen.ProductListVariant{
+			ID: v.ID, Sku: v.SKU, Barcode: v.Barcode, Color: v.Color, Size: v.Size, Price: gen.Money(v.Price),
+			Status: gen.VariantStatus(v.Status),
+		}
+		if seeCost && v.CostPrice != nil {
+			it.CostPrice = gen.NewOptMoney(gen.Money(*v.CostPrice))
+		}
+		if seeCost && v.AvgCost != nil {
+			it.AvgCost = gen.NewOptMoney(gen.Money(*v.AvgCost))
+		}
+		if !hideStock {
+			it.Stock = gen.NewOptVariantStock(gen.VariantStock{
+				OnHand: v.OnHand, InTransit: v.InTransit, OnShelf: v.OnShelf, Held: v.Held, Damaged: v.Damaged,
+				Available: v.Available,
+			})
+		}
+		out = append(out, it)
+	}
+	return out
 }
 
 // setProductSizes điền còn bán theo size và số màu (Task 587) của một dòng danh sách mẫu có kho (mẫu không biến thể
@@ -120,8 +186,9 @@ func (h *handler) resolveCovers(ctx context.Context, tx pgx.Tx, refs coverRefs) 
 	return out, nil
 }
 
-// productFilter đổi tham số của listProducts thành bộ lọc (chưa có người bán). warehouseId cần inventory.read ở kho đó
-// (thiếu → errForbiddenTarget); con trỏ hỏng → queries.ErrInvalidInput.
+// productFilter đổi tham số của listProducts thành bộ lọc (chưa có người bán). warehouseId cần inventory.read ở kho đó;
+// stock, sort=onHand cần inventory.read ở ít nhất một kho; sort=cost cần catalog.cost.read (thiếu → errForbiddenTarget).
+// Con trỏ hỏng → queries.ErrInvalidInput.
 func productFilter(u identity.AuthUser, params gen.ListProductsParams) (queries.ProductFilter, error) {
 	f := queries.ProductFilter{Q: params.Q.Value, Limit: int(params.Limit.Or(defaultProductPage))}
 	for _, s := range params.Status {
@@ -140,6 +207,20 @@ func productFilter(u identity.AuthUser, params gen.ListProductsParams) (queries.
 		f.WarehouseID = params.WarehouseId.Value
 	}
 	f.Stock, f.MissingImage = string(params.Stock.Or("")), params.MissingImage.Or(false)
+	f.Code = params.Code.Value
+	f.Sort = queries.ProductSort(params.Sort.Or(gen.ListProductsSortUpdated))
+	f.Desc = f.Sort == queries.SortUpdated
+	if params.Dir.Set {
+		f.Desc = params.Dir.Value == gen.ListProductsDirDesc
+	}
+	f.SeeCost = identity.Can(u, permCostRead, nil)
+	if f.Sort == queries.SortCost && !f.SeeCost {
+		return f, fmt.Errorf("xếp theo giá vốn: %w", errForbiddenTarget)
+	}
+	f.AllWarehouses, f.WarehouseIDs = readableWarehouses(u, permInvRead)
+	if (f.Stock != "" || f.Sort == queries.SortOnHand) && !f.AllWarehouses && len(f.WarehouseIDs) == 0 {
+		return f, fmt.Errorf("lọc, xếp theo tồn: %w", errForbiddenTarget)
+	}
 	if params.Cursor.Set {
 		c, err := queries.ParseCursor(params.Cursor.Value)
 		if err != nil {
@@ -198,7 +279,9 @@ func (h *handler) SearchVariants(ctx context.Context, params gen.SearchVariantsP
 	var hits []queries.VariantHit
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		hits, err = queries.SearchVariants(ctx, tx, seller, params.Q, int(params.Limit.Or(defaultVariantHits)))
+		hits, err = queries.SearchVariants(ctx, tx, seller, params.Q, queries.SearchOpts{
+			ActiveOnly: params.ActiveOnly.Or(false), Limit: int(params.Limit.Or(defaultVariantHits)),
+		})
 		return err //nolint:wrapcheck // sentinel của queries
 	})
 	if err != nil {
@@ -209,6 +292,7 @@ func (h *handler) SearchVariants(ctx context.Context, params gen.SearchVariantsP
 		out = append(out, gen.VariantSearchHit{
 			VariantId: v.VariantID, ProductId: v.ProductID, Sku: v.SKU, Barcode: v.Barcode, ProductCode: v.ProductCode,
 			ProductName: v.ProductName, Color: v.Color, Size: v.Size, Price: gen.Money(v.Price), Sellable: v.Sellable,
+			SaleStatus: gen.ProductStatus(v.SaleStatus),
 		})
 	}
 	return &out, nil
@@ -218,6 +302,9 @@ func (h *handler) SearchVariants(ctx context.Context, params gen.SearchVariantsP
 func queriesError(err error) (status int, code string, ok bool) {
 	if errors.Is(err, queries.ErrInvalidInput) {
 		return http.StatusBadRequest, codeInvalidInput, true
+	}
+	if errors.Is(err, queries.ErrMoveNotFound) {
+		return http.StatusNotFound, codeNotFound, true
 	}
 	return 0, "", false
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -191,7 +192,16 @@ func (h *handler) getReportRun(ctx context.Context, f reporting.Family, id uuid.
 	if err != nil {
 		return nil, fmt.Errorf("đọc lần chạy: %w", err)
 	}
-	return reportRunOut(run)
+	out, err := reportRunOut(run)
+	if err != nil {
+		return nil, err
+	}
+	if res, ok := out.Result.Get(); ok && run.Report == reporting.KeyStock && !identity.Can(u, permCostRead, nil) {
+		if err := hideStockCost(res); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // listReportRuns liệt kê lần chạy họ f, mới nhất trước.

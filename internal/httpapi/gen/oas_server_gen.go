@@ -86,6 +86,7 @@ type Handler interface {
 	AddVariant(ctx context.Context, req *AddVariantRequest, params AddVariantParams) (AddVariantRes, error)
 	// ApplyCatalogImport implements applyCatalogImport operation.
 	//
+	// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
 	// Chuyển bản nhập ready sang applying khi version còn khớp và xếp việc
 	// catalog.import.apply. Việc khóa và kiểm lại plan với dữ liệu hiện tại rồi ghi
 	// mọi mẫu, biến thể, phân loại trong một transaction: xong → applied; dữ liệu
@@ -385,8 +386,8 @@ type Handler interface {
 	CountCoupons(ctx context.Context) (CountCouponsRes, error)
 	// CountCustomers implements countCustomers operation.
 	//
-	// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
-	// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
+	// Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng
+	// ở màn mới).
 	//
 	// GET /api/v1/customers/counts
 	CountCustomers(ctx context.Context) (CountCustomersRes, error)
@@ -434,11 +435,11 @@ type Handler interface {
 	CountOrders(ctx context.Context, params CountOrdersParams) (CountOrdersRes, error)
 	// CountProducts implements countProducts operation.
 	//
-	// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp
-	// hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không
-	// biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so
-	// với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó,
-	// không có → 403.
+	// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock của stock chỉ đếm mẫu chưa
+	// ngừng bán: sắp hết là có ít nhất một biến thể còn 1–2 cái có thể bán;
+	// hết hàng là không biến thể nào còn có thể bán. shortage: có biến thể có thể
+	// bán âm (thiếu so với phần giữ). stock chỉ có khi gửi warehouseId; cần
+	// inventory.read ở kho đó, không có → 403.
 	//
 	// GET /api/v1/catalog/products/counts
 	CountProducts(ctx context.Context, params CountProductsParams) (CountProductsRes, error)
@@ -507,10 +508,11 @@ type Handler interface {
 	CreateCarrierAccount(ctx context.Context, req *CreateCarrierAccountRequest, params CreateCarrierAccountParams) (CreateCarrierAccountRes, error)
 	// CreateCatalogImport implements createCatalogImport operation.
 	//
-	// Tạo bản nhập ở trạng thái validating và xếp lệnh kiểm tệp
-	// (catalog.import.validate); đọc kết quả bằng getCatalogImport. Tệp không có, của shop
-	// khác, đã xóa → 404 not_found; sai mục đích hay chưa tải lên xong → 409
-	// file_not_ready. Bước áp dụng ở applyCatalogImport.
+	// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden. Tạo
+	// bản nhập ở trạng thái validating và xếp lệnh kiểm tệp (catalog.import.validate);
+	// đọc kết quả bằng getCatalogImport. Tệp không có, của shop khác, đã xóa → 404
+	// not_found; sai mục đích hay chưa tải lên xong → 409 file_not_ready. Bước áp dụng ở
+	// applyCatalogImport.
 	//
 	// POST /api/v1/catalog/imports
 	CreateCatalogImport(ctx context.Context, req *CreateCatalogImportRequest, params CreateCatalogImportParams) (CreateCatalogImportRes, error)
@@ -541,8 +543,9 @@ type Handler interface {
 	CreateCoupon(ctx context.Context, req *CreateCouponRequest, params CreateCouponParams) (CreateCouponRes, error)
 	// CreateCouponBatch implements createCouponBatch operation.
 	//
-	// Tạo đợt mã: quantity mã dùng một lần, hoặc mỗi SĐT trong boundPhones một mã
-	// gắn SĐT đó (Task M2-14).
+	// Tạo đợt mã: quantity mã máy chủ sinh (tối đa 20.000), mỗi SĐT trong boundPhones
+	// một mã gắn SĐT đó, hoặc đúng các mã tự nhập trong codes; mỗi mã dùng
+	// template.maxUses lần (Task M2-14, KM-1).
 	//
 	// POST /api/v1/coupon-batches
 	CreateCouponBatch(ctx context.Context, req *CreateCouponBatchRequest, params CreateCouponBatchParams) (CreateCouponBatchRes, error)
@@ -652,8 +655,8 @@ type Handler interface {
 	CreateReplyTemplate(ctx context.Context, req *CreateReplyTemplateRequest, params CreateReplyTemplateParams) (CreateReplyTemplateRes, error)
 	// CreateReturn implements createReturn operation.
 	//
-	// Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn
-	// đã giao; chưa đổi tồn (Task M2-22).
+	// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
+	// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
 	//
 	// POST /api/v1/orders/{id}/returns
 	CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (CreateReturnRes, error)
@@ -695,8 +698,8 @@ type Handler interface {
 	CreateStaff(ctx context.Context, req *CreateStaffRequest, params CreateStaffParams) (CreateStaffRes, error)
 	// CreateStockDocument implements createStockDocument operation.
 	//
-	// Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà
-	// cung cấp chỉ cho phiếu nhập.
+	// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+	// của phiếu.
 	//
 	// POST /api/v1/inventory/documents
 	CreateStockDocument(ctx context.Context, req *CreateStockDocumentRequest, params CreateStockDocumentParams) (CreateStockDocumentRes, error)
@@ -1188,11 +1191,22 @@ type Handler interface {
 	//
 	// Date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn
 	// snapshot); ngày tương lai → 400 bad_date; trước bản chụp đầu tiên hay ngày chưa
-	// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU.
-	// Dòng mọi ngăn bằng 0 bị ẩn.
+	// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU;
+	// search, stockLevel lọc thêm; không gửi stockLevel thì dòng mọi ngăn bằng 0 bị ẩn.
+	// Dòng có saleValue, costValue (Có thể bán × giá) khi đọc số dư hôm nay và available >
+	// 0; costValue cần thêm quyền catalog.cost.read.
 	//
 	// GET /api/v1/reports/inventory/stock
 	GetInventoryStock(ctx context.Context, params GetInventoryStockParams) (GetInventoryStockRes, error)
+	// GetInventoryStockTotals implements getInventoryStockTotals operation.
+	//
+	// Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
+	// thể bán × giá, chỉ cộng dòng Có thể bán > 0 (dòng ≤ 0 không tính thành tiền).
+	// Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue,
+	// missingCost, missingCostRows.
+	//
+	// GET /api/v1/reports/inventory/stock/totals
+	GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (GetInventoryStockTotalsRes, error)
 	// GetLabelBatch implements getLabelBatch operation.
 	//
 	// Trạng thái lô nhãn; url ký sẵn 5 phút khi ready (Task M3-16).
@@ -1267,6 +1281,24 @@ type Handler interface {
 	//
 	// GET /api/v1/order-settings
 	GetOrderSettings(ctx context.Context) (GetOrderSettingsRes, error)
+	// GetOrderSourceFunnel implements getOrderSourceFunnel operation.
+	//
+	// Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một
+	// dòng, ngay sau là các nguồn của kênh. Người chỉ có quyền trên một số Page chỉ
+	// thấy đơn của các Page đó.
+	//
+	// GET /api/v1/reports/sales/source-funnel
+	GetOrderSourceFunnel(ctx context.Context, params GetOrderSourceFunnelParams) (GetOrderSourceFunnelRes, error)
+	// GetOrderStatusMatrix implements getOrderStatusMatrix operation.
+	//
+	// Đơn giao hàng (orderType ship) chưa xóa, có ngày theo basis trong kỳ (giờ Việt Nam),
+	// ở cột của trạng thái hiện tại; tổng mọi cột theo ngày tạo bằng
+	// getSalesOverview. Chỉ có dòng có đơn. Mở danh sách của một ô bằng listOrders với
+	// reportColumn, dateBasis, reportFrom, reportTo: cùng điều kiện nên cùng số đơn. Người
+	// chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+	//
+	// GET /api/v1/reports/sales/status-matrix
+	GetOrderStatusMatrix(ctx context.Context, params GetOrderStatusMatrixParams) (GetOrderStatusMatrixRes, error)
 	// GetOrderTimeline implements getOrderTimeline operation.
 	//
 	// M3 (Task M3-28) thêm mục kind shipment (sự kiện vận đơn), payment (phiếu thu, hoàn
@@ -1362,6 +1394,15 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/orders
 	GetSalesOrdersReport(ctx context.Context, params GetSalesOrdersReportParams) (GetSalesOrdersReportRes, error)
+	// GetSalesOverview implements getSalesOverview operation.
+	//
+	// Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam,
+	// ở mọi trạng thái, kể cả đơn hủy và đơn hoàn (như Tổng quan của Nhanh); khác
+	// getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền trên một số Page
+	// chỉ thấy đơn của các Page đó.
+	//
+	// GET /api/v1/reports/sales/overview
+	GetSalesOverview(ctx context.Context, params GetSalesOverviewParams) (GetSalesOverviewRes, error)
 	// GetSalesReportFilters implements getSalesReportFilters operation.
 	//
 	// Lựa chọn của bộ lọc báo cáo bán hàng trong phạm vi người xem: nguồn, nhân
@@ -1401,6 +1442,12 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/documents/{id}
 	GetStockDocument(ctx context.Context, params GetStockDocumentParams) (GetStockDocumentRes, error)
+	// GetStockMove implements getStockMove operation.
+	//
+	// Khóa không có, hay phiếu ở kho người gọi không được xem → 404 not_found.
+	//
+	// GET /api/v1/inventory/moves/{key}
+	GetStockMove(ctx context.Context, params GetStockMoveParams) (GetStockMoveRes, error)
 	// GetStocktake implements getStocktake operation.
 	//
 	// Phiên kiểm kho kèm dòng đếm và xem trước chênh lệch.
@@ -1519,7 +1566,8 @@ type Handler interface {
 	//
 	// Mã lạ → 422 unknown_code; mã trùng giữa hai người bán → 422 ambiguous_code (kèm
 	// candidates); số đếm âm → 422 negative_count; phiên không mở → 409 stocktake_not_open.
-	// Mỗi lần quét một khóa chống trùng riêng.
+	// Mỗi lần quét một khóa chống trùng riêng. Phiên kiểm thường: mỗi lần cộng
+	// tăng version phiên.
 	//
 	// POST /api/v1/inventory/stocktakes/{id}/increments
 	IncrementStocktakeLine(ctx context.Context, req *IncrementStocktakeLineRequest, params IncrementStocktakeLineParams) (IncrementStocktakeLineRes, error)
@@ -1782,6 +1830,15 @@ type Handler interface {
 	//
 	// GET /api/v1/customers/{id}/merge-candidates
 	ListCustomerMergeCandidates(ctx context.Context, params ListCustomerMergeCandidatesParams) (ListCustomerMergeCandidatesRes, error)
+	// ListCustomerPurchases implements listCustomerPurchases operation.
+	//
+	// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+	// công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
+	// đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
+	// 404 not_found; con trỏ hỏng → 400 invalid_input.
+	//
+	// GET /api/v1/customers/{id}/purchases
+	ListCustomerPurchases(ctx context.Context, params ListCustomerPurchasesParams) (ListCustomerPurchasesRes, error)
 	// ListCustomerTags implements listCustomerTags operation.
 	//
 	// Mọi nhãn khách của shop (Task M2-12).
@@ -1791,7 +1848,7 @@ type Handler interface {
 	// ListCustomers implements listCustomers operation.
 	//
 	// Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay
-	// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn.
+	// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab.
 	//
 	// GET /api/v1/customers
 	ListCustomers(ctx context.Context, params ListCustomersParams) (ListCustomersRes, error)
@@ -1985,7 +2042,8 @@ type Handler interface {
 	//
 	// WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
 	// thể ở kho đó, có thể âm); cần thêm quyền inventory.read ở kho đó, không có →
-	// 403. Mẫu khớp q tối đa 1.000.
+	// 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần catalog.cost.read; tồn, stock và
+	// sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
 	//
 	// GET /api/v1/catalog/products
 	ListProducts(ctx context.Context, params ListProductsParams) (ListProductsRes, error)
@@ -2091,6 +2149,24 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/documents
 	ListStockDocuments(ctx context.Context, params ListStockDocumentsParams) (ListStockDocumentsRes, error)
+	// ListStockMoveLines implements listStockMoveLines operation.
+	//
+	// Mỗi dòng là một biến thể trong một phiếu của listStockMoves; lọc, phạm vi kho,
+	// khoảng ngày, con trỏ và phần ẩn giá, ẩn tên khách như ở đó. variantId, productId
+	// lọc theo biến thể, theo mẫu (cả hai: phải khớp cả hai).
+	//
+	// GET /api/v1/inventory/move-lines
+	ListStockMoveLines(ctx context.Context, params ListStockMoveLinesParams) (ListStockMoveLinesRes, error)
+	// ListStockMoves implements listStockMoves operation.
+	//
+	// Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công,
+	// khách trả, bù trừ kiểm kho, hàng thất lạc. Chỉ các kho người gọi được xem;
+	// warehouseId của kho không có quyền → 403. from, to: mặc định 30 ngày gần nhất,
+	// dài nhất 366 ngày (dài hơn, hay from không trước to → 400 invalid_input). Có code thì
+	// tìm mọi ngày, bỏ qua from, to. Con trỏ hỏng → 400 invalid_input.
+	//
+	// GET /api/v1/inventory/moves
+	ListStockMoves(ctx context.Context, params ListStockMovesParams) (ListStockMovesRes, error)
 	// ListStocktakes implements listStocktakes operation.
 	//
 	// Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người
@@ -2221,11 +2297,12 @@ type Handler interface {
 	PostOpeningStocktake(ctx context.Context, params PostOpeningStocktakeParams) (PostOpeningStocktakeRes, error)
 	// PostStockDocument implements postStockDocument operation.
 	//
-	// Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi
-	// (insufficient_stock).
+	// Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
+	// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
+	// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
 	//
 	// POST /api/v1/inventory/documents/{id}/post
-	PostStockDocument(ctx context.Context, req *StockDocumentVersion, params PostStockDocumentParams) (PostStockDocumentRes, error)
+	PostStockDocument(ctx context.Context, req *PostStockDocumentRequest, params PostStockDocumentParams) (PostStockDocumentRes, error)
 	// PreviewAffiliateCommissionRule implements previewAffiliateCommissionRule operation.
 	//
 	// Quy tắc sẽ áp cho CTV mua biến thể lúc at.
@@ -2426,7 +2503,8 @@ type Handler interface {
 	ReplaceStaffGrants(ctx context.Context, req *ReplaceGrantsRequest, params ReplaceStaffGrantsParams) (ReplaceStaffGrantsRes, error)
 	// ReplaceStockDocumentLines implements replaceStockDocumentLines operation.
 	//
-	// Thay toàn bộ dòng của phiếu nháp khi version còn khớp.
+	// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+	// của phiếu.
 	//
 	// PUT /api/v1/inventory/documents/{id}/lines
 	ReplaceStockDocumentLines(ctx context.Context, req *ReplaceStockDocumentLinesRequest, params ReplaceStockDocumentLinesParams) (ReplaceStockDocumentLinesRes, error)
@@ -2837,8 +2915,8 @@ type Handler interface {
 	StartLiveSessionManually(ctx context.Context, req *StartLiveSessionRequest, params StartLiveSessionManuallyParams) (StartLiveSessionManuallyRes, error)
 	// StartStocktake implements startStocktake operation.
 	//
-	// Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng →
-	// invalid_input).
+	// Mở phiên kiểm kho ở một kho (một kho có nhiều phiên cùng mở; kho đang có phiên
+	// mở sổ mở → 409 stocktake_open; kho đã đóng → invalid_input).
 	//
 	// POST /api/v1/inventory/stocktakes
 	StartStocktake(ctx context.Context, req *StartStocktakeRequest, params StartStocktakeParams) (StartStocktakeRes, error)
@@ -3283,10 +3361,12 @@ type Handler interface {
 	// WebCatalogProducts implements webCatalogProducts operation.
 	//
 	// Task 190 (M5-07). Chỉ mẫu chưa xóa của người bán đang hoạt động; mọi trạng
-	// thái (draft, active, discontinued) để website tự ẩn. Mã trong ids không có trong kết
-	// quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ khỏi bản
-	// sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo
-	// sự kiện sản phẩm.
+	// thái (draft, active, discontinued) để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả
+	// status active, biến thể đang bán vẫn sellable true nhưng available false dù kho còn
+	// hàng: trang vẫn xem được, báo giá và đặt đơn bị từ chối. Mã trong ids không
+	// có trong kết quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ
+	// khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s,
+	// làm mới theo sự kiện sản phẩm.
 	//
 	// GET /api/v1/web/catalog/products
 	WebCatalogProducts(ctx context.Context, params WebCatalogProductsParams) (WebCatalogProductsRes, error)

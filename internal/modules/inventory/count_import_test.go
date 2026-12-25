@@ -230,6 +230,32 @@ func TestCountImport_ReplaceAddAndRowErrors(t *testing.T) {
 	}
 }
 
+// Phiên kiểm thường nhận tệp đếm: ghi số đếm, tăng version phiên, chụp tồn và tổng bù trừ lúc áp tệp.
+func TestCountImport_RegularStocktake(t *testing.T) {
+	t.Parallel()
+	e := newCountImportEnv(t)
+	v := e.openingFixture()[0]
+	e.seed(v, 10)
+	s, other := e.mustStart(), e.mustStart()
+	e.mustCount(other.ID, v, 8)
+	imp, created, err := e.start(s.ID, e.mustUpload(countBook(t, [][]string{{"MS1-1", "7"}})), inventory.CountImportReplace)
+	if err != nil || !created {
+		t.Fatalf("tạo bản nhập: %v %v", created, err)
+	}
+	if r := e.run(imp.ID); r.Status != inventory.CountImportDone || r.AppliedRows != 1 {
+		t.Fatalf("bản nhập xong: %+v", r)
+	}
+	if _, err := e.applyAt(s.ID, s.Version); !errors.Is(err, inventory.ErrVersionConflict) {
+		t.Fatalf("áp dụng version trước khi nhập tệp: mong ErrVersionConflict, có %v", err)
+	}
+	for _, id := range []uuid.UUID{other.ID, s.ID} {
+		if _, err := e.applyStocktake(id); err != nil {
+			t.Fatalf("bù trừ: %v", err)
+		}
+	}
+	want(t, e.balance(v), inventory.Balance{OnHand: 7, Available: 7})
+}
+
 // rawImport đọc dòng count_imports như JSON (mọi cột).
 func (e *countImportEnv) rawImport(id uuid.UUID) string {
 	e.t.Helper()
