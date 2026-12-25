@@ -30,11 +30,11 @@ func newSoftDeleteAPIEnv(t *testing.T) (e *customerAPIEnv, wh uuid.UUID) {
 	_, wh = seedSellerWarehouse(t, e.staff, e.tenant)
 	seedSellerWarehouse(t, e.staff, e.other)
 	all := []string{
-		"catalog.read", "catalog.manage", "customer.read", "customer.write", "inventory.read",
+		"catalog.read", "catalog.manage", "customer.detail", "customer.create", "customer.write", "customer.delete", "inventory.read",
 		"inventory.suppliers.manage", "inventory.documents.create",
 	}
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, sdManager, "active"), all, "all", "")
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, sdReader, "active"), []string{"catalog.read", "customer.read", "inventory.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, sdReader, "active"), []string{"catalog.read", "customer.detail", "inventory.read"}, "all", "")
 	e.staff.Grant(t, e.other, e.staff.User(t, e.other, sdOtherB, "active"), all, "all", "")
 	e.serve()
 	return e, wh
@@ -159,7 +159,7 @@ func TestSoftDeleteAPI_Customer(t *testing.T) {
 	id := c["id"].(string) //nolint:forcetypeassert // test
 	path := "/api/v1/customers/" + id
 
-	expect(t, "thiếu customer.write", e.send(http.MethodPost, path+"/delete", sdReader, sdVersion(c["version"])), http.StatusForbidden, "forbidden")
+	expect(t, "thiếu customer.delete", e.send(http.MethodPost, path+"/delete", sdReader, sdVersion(c["version"])), http.StatusForbidden, "forbidden")
 	expect(t, "tenant khác", e.send(http.MethodPost, path+"/delete", sdOtherB, sdVersion(c["version"])), http.StatusNotFound, "not_found")
 	d := mustOK(t, "deleteCustomer", e.send(http.MethodPost, path+"/delete", sdManager, sdVersion(c["version"])), http.StatusOK)
 	if d["id"] != id || d["code"] != c["code"] || d["name"] != "Khách xóa mềm" {
@@ -169,7 +169,7 @@ func TestSoftDeleteAPI_Customer(t *testing.T) {
 		t.Fatalf("hồ sơ đã xóa thiếu deletedAt: %v", g)
 	}
 	expect(t, "sửa khách đã xóa", e.send(http.MethodPatch, path, sdManager, `{"version":2,"fullName":"X"}`), http.StatusNotFound, "not_found")
-	if got := idsOf(t, mustOKArray(t, "listDeletedCustomers", e.send(http.MethodGet, "/api/v1/deleted-customers", sdReader, ""))); len(got) != 1 || got[0] != id {
+	if got := idsOf(t, mustOKArray(t, "listDeletedCustomers", e.send(http.MethodGet, "/api/v1/deleted-customers", sdManager, ""))); len(got) != 1 || got[0] != id {
 		t.Fatalf("Đã xóa: %v", got)
 	}
 	if got := mustOKArray(t, "Đã xóa tenant B", e.send(http.MethodGet, "/api/v1/deleted-customers", sdOtherB, "")); len(got) != 0 {

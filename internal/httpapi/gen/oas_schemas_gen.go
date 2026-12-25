@@ -18139,13 +18139,17 @@ type CreateOrderRequest struct {
 	// Bỏ trống → kho chính. Kho (kể cả kho chính) phải nằm trong phạm vi order.create
 	// của người gọi (gán toàn shop hoặc theo đúng kho đó), không thì 403 forbidden (Task
 	// 411, docs/quyen.md).
-	WarehouseId     OptUUID                       `json:"warehouseId"`
-	Items           []CreateOrderRequestItemsItem `json:"items"`
-	ShipAddress     OptShipAddress                `json:"shipAddress"`
-	ShippingFee     Money                         `json:"shippingFee"`
-	OrderDiscount   OptMoney                      `json:"orderDiscount"`
-	CouponCode      OptString                     `json:"couponCode"`
-	TrafficSourceId OptUUID                       `json:"trafficSourceId"`
+	WarehouseId OptUUID `json:"warehouseId"`
+	// Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không
+	// có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi
+	// nhật ký thao tác.
+	CopiedFromOrderId OptUUID                       `json:"copiedFromOrderId"`
+	Items             []CreateOrderRequestItemsItem `json:"items"`
+	ShipAddress       OptShipAddress                `json:"shipAddress"`
+	ShippingFee       Money                         `json:"shippingFee"`
+	OrderDiscount     OptMoney                      `json:"orderDiscount"`
+	CouponCode        OptString                     `json:"couponCode"`
+	TrafficSourceId   OptUUID                       `json:"trafficSourceId"`
 	// Ghi chú cho hãng vận chuyển (ghi chú nội bộ là addOrderNote).
 	CarrierNote OptString `json:"carrierNote"`
 	// Nhân viên phụ trách.
@@ -18186,6 +18190,11 @@ func (s *CreateOrderRequest) GetIntent() OptCreateOrderRequestIntent {
 // GetWarehouseId returns the value of WarehouseId.
 func (s *CreateOrderRequest) GetWarehouseId() OptUUID {
 	return s.WarehouseId
+}
+
+// GetCopiedFromOrderId returns the value of CopiedFromOrderId.
+func (s *CreateOrderRequest) GetCopiedFromOrderId() OptUUID {
+	return s.CopiedFromOrderId
 }
 
 // GetItems returns the value of Items.
@@ -18271,6 +18280,11 @@ func (s *CreateOrderRequest) SetIntent(val OptCreateOrderRequestIntent) {
 // SetWarehouseId sets the value of WarehouseId.
 func (s *CreateOrderRequest) SetWarehouseId(val OptUUID) {
 	s.WarehouseId = val
+}
+
+// SetCopiedFromOrderId sets the value of CopiedFromOrderId.
+func (s *CreateOrderRequest) SetCopiedFromOrderId(val OptUUID) {
+	s.CopiedFromOrderId = val
 }
 
 // SetItems sets the value of Items.
@@ -43635,8 +43649,8 @@ type Order struct {
 	ShipAddress     OptAddress       `json:"shipAddress"`
 	AddressComplete OptBool          `json:"addressComplete"`
 	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
-	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.read và order.update; không
-	// ghi vào đơn (Đơn hàng PR 8).
+	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.detail và order.update;
+	// không ghi vào đơn (Đơn hàng PR 8).
 	SuggestedAddress  OptAddress            `json:"suggestedAddress"`
 	WarehouseId       OptUUID               `json:"warehouseId"`
 	Channel           OptString             `json:"channel"`

@@ -40213,6 +40213,12 @@ func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CopiedFromOrderId.Set {
+			e.FieldStart("copiedFromOrderId")
+			s.CopiedFromOrderId.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("items")
 		e.ArrStart()
 		for _, elem := range s.Items {
@@ -40286,24 +40292,25 @@ func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateOrderRequest = [17]string{
+var jsonFieldsNameOfCreateOrderRequest = [18]string{
 	0:  "customer",
 	1:  "customerId",
 	2:  "phoneIsCustomers",
 	3:  "intent",
 	4:  "warehouseId",
-	5:  "items",
-	6:  "shipAddress",
-	7:  "shippingFee",
-	8:  "orderDiscount",
-	9:  "couponCode",
-	10: "trafficSourceId",
-	11: "carrierNote",
-	12: "careBy",
-	13: "conversationId",
-	14: "channel",
-	15: "externalRef",
-	16: "referralRef",
+	5:  "copiedFromOrderId",
+	6:  "items",
+	7:  "shipAddress",
+	8:  "shippingFee",
+	9:  "orderDiscount",
+	10: "couponCode",
+	11: "trafficSourceId",
+	12: "carrierNote",
+	13: "careBy",
+	14: "conversationId",
+	15: "channel",
+	16: "externalRef",
+	17: "referralRef",
 }
 
 // Decode decodes CreateOrderRequest from json.
@@ -40365,8 +40372,18 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"warehouseId\"")
 			}
+		case "copiedFromOrderId":
+			if err := func() error {
+				s.CopiedFromOrderId.Reset()
+				if err := s.CopiedFromOrderId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"copiedFromOrderId\"")
+			}
 		case "items":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Items = make([]CreateOrderRequestItemsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40394,7 +40411,7 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipAddress\"")
 			}
 		case "shippingFee":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.ShippingFee.Decode(d); err != nil {
 					return err
@@ -40503,8 +40520,8 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
-		0b10100000,
-		0b00000000,
+		0b01000000,
+		0b00000001,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

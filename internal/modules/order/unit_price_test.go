@@ -196,3 +196,26 @@ func TestEdit_UnitPriceFlashRejected(t *testing.T) {
 		t.Errorf("sửa giá đơn flash: %v, mong ErrInvalidInput", err)
 	}
 }
+
+// Phiếu đổi với KeepPrices (người đổi không có order.price): dòng thay thế gõ giá khác giá niêm yết → ErrPriceForbidden,
+// không phiếu, không đơn thay thế; gõ đúng giá niêm yết → tạo được.
+func TestCreateReturn_ExchangeKeepPrices(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	v, l := e.variant(250000, 20), e.variant(250000, 20)
+	o := e.deliveredOrder(ln(v, 1, 0))
+	in := func(price int64) order.CreateReturnInput {
+		repl := e.m2Input(0, lnAt(l, 1, 0, price))
+		repl.KeepPrices = true
+		return order.CreateReturnInput{
+			Kind: order.ReturnExchange, Lines: []order.ReturnLineInput{rl(o.Items[0].ID, 1)}, Replacement: &repl,
+		}
+	}
+	if _, err := e.createReturn(o.ID, in(200000)); !errors.Is(err, order.ErrPriceForbidden) {
+		t.Errorf("đổi hàng lệch giá: %v, mong ErrPriceForbidden", err)
+	}
+	if n := e.count(`SELECT (SELECT count(*) FROM ord.returns) + (SELECT count(*) FROM ord.orders)`); n != 1 {
+		t.Errorf("bị từ chối mà có %d đơn, phiếu; mong 1", n)
+	}
+	e.mustReturn(o.ID, in(250000))
+}

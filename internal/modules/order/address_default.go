@@ -50,7 +50,7 @@ func defaultShipAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (*
 
 // SuggestedAddress là địa chỉ mặc định của khách để màn điền sẵn vào form của đơn d (bấm Lưu mới ghi), khi đơn còn sửa
 // được địa chỉ mà chưa có; nil khi đơn đã có địa chỉ hay khách không có địa chỉ mặc định dùng được. Địa chỉ lấy từ hồ sơ
-// khách, không phải của đơn: bên gọi chỉ trả cho người có quyền customer.read và order.update.
+// khách, không phải của đơn: bên gọi chỉ trả cho người có quyền customer.detail và order.update.
 func SuggestedAddress(ctx context.Context, tx pgx.Tx, d OrderDetail) (*ShipAddress, error) {
 	if !d.EditScope.Address || hasAddress(d.ShipAddress) {
 		return nil, nil //nolint:nilnil // không có gì để gợi ý không phải lỗi

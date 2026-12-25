@@ -42,7 +42,7 @@ func m3Operations() [][3]string {
 		{"listShipmentsForReview", "GET /api/v1/shipments/review", "fulfillment.read"},
 		{"resolveShipmentAnomaly", "POST /api/v1/shipment-anomalies/{id}/resolve", "fulfillment.correct"},
 		{"listAgedReservations", "GET /api/v1/inventory/aged-reservations", "inventory.aged.read"},
-		{"getCustomerDeliveryStats", "GET /api/v1/customers/{id}/delivery-stats", "customer.read"},
+		{"getCustomerDeliveryStats", "GET /api/v1/customers/{id}/delivery-stats", "customer.detail"},
 		{"recordPartialDelivery", "POST /api/v1/shipments/{id}/partial-delivery", "fulfillment.correct"},
 		{"previewShipmentCorrection", "POST /api/v1/shipments/{id}/corrections/preview", "fulfillment.correct"},
 		{"applyShipmentCorrection", "POST /api/v1/shipments/{id}/corrections", "fulfillment.correct"},

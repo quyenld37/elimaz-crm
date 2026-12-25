@@ -12,9 +12,9 @@ import (
 	"elimaz.com.vn/crm/internal/queries"
 )
 
-// ListCustomerPurchases (GET /api/v1/customers/{id}/purchases, customer.read và order.read): món đã mua, đã trả của cả
+// ListCustomerPurchases (GET /api/v1/customers/{id}/purchases, customer.detail và order.read): món đã mua, đã trả của cả
 // nhóm khách, mới nhất trước, trang theo nextCursor; con trỏ hỏng → 400 invalid_input; khách không có hay của tenant
-// khác → 404. Route khai customer.read; order.read kiểm ở đây (thiếu → 403). Không trả giá vốn.
+// khác → 404. Route khai customer.detail; order.read kiểm ở đây (thiếu → 403). Không trả giá vốn.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListCustomerPurchases(ctx context.Context, params gen.ListCustomerPurchasesParams) (gen.ListCustomerPurchasesRes, error) {

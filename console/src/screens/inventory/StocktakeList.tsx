@@ -114,7 +114,7 @@ export function StocktakeList() {
   );
 
   return (
-    <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
+    <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader title="Kiểm kho" actions={add} />
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <Tabs value="counts">
