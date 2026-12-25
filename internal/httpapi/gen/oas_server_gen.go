@@ -575,6 +575,14 @@ type Handler interface {
 	//
 	// POST /api/v1/order-fallback/imports
 	CreateFallbackImport(ctx context.Context, req *CreateFallbackImportRequest, params CreateFallbackImportParams) (CreateFallbackImportRes, error)
+	// CreateFeeRule implements createFeeRule operation.
+	//
+	// Sai luật (tên rỗng, ưu tiên ngoài 1–30, Từ lớn hơn Đến, ngày kết thúc trước
+	// ngày bắt đầu, phí ngoài 0–10.000.000) → 422 setting_out_of_range; đã đủ 100 dòng
+	// → 422 too_many_fee_rules. Đơn đã lên không đổi.
+	//
+	// POST /api/v1/settings/shipping-fee-rules
+	CreateFeeRule(ctx context.Context, req *FeeRuleRequest, params CreateFeeRuleParams) (CreateFeeRuleRes, error)
 	// CreateFlashSale implements createFlashSale operation.
 	//
 	// Tạo đợt nháp; kết thúc không sau bắt đầu hay dài quá 7 ngày → 422
@@ -803,6 +811,12 @@ type Handler interface {
 	//
 	// DELETE /api/v1/customer-tags/{tagId}
 	DeleteCustomerTag(ctx context.Context, params DeleteCustomerTagParams) (DeleteCustomerTagRes, error)
+	// DeleteFeeRule implements deleteFeeRule operation.
+	//
+	// Đơn đã lên không đổi.
+	//
+	// DELETE /api/v1/settings/shipping-fee-rules/{feeRuleId}
+	DeleteFeeRule(ctx context.Context, params DeleteFeeRuleParams) (DeleteFeeRuleRes, error)
 	// DeleteFlashSale implements deleteFlashSale operation.
 	//
 	// Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422
@@ -1933,6 +1947,13 @@ type Handler interface {
 	//
 	// GET /api/v1/fulfillment-dispatch-reviews
 	ListDispatchReviews(ctx context.Context, params ListDispatchReviewsParams) (ListDispatchReviewsRes, error)
+	// ListFeeRules implements listFeeRules operation.
+	//
+	// Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau
+	// thì dòng tạo sau trước (CD-2).
+	//
+	// GET /api/v1/settings/shipping-fee-rules
+	ListFeeRules(ctx context.Context) (ListFeeRulesRes, error)
 	// ListFeedback implements listFeedback operation.
 	//
 	// CustomerId là gốc hay hồ sơ con: trả mọi góp ý gắn với nhóm của khách đó
@@ -2335,6 +2356,14 @@ type Handler interface {
 	//
 	// POST /api/v1/refund-obligations/{id}/payments
 	PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (PayRefundObligationRes, error)
+	// PickShippingFee implements pickShippingFee operation.
+	//
+	// Máy chủ tự cộng số lượng, khối lượng từ các món (món chưa nhập cân nặng
+	// lấy defaultWeightGramsPerItem); ngày là hôm nay giờ Việt Nam. Món không có trong shop
+	// → 422 variant_not_found. Lúc tạo đơn máy chủ lưu đúng shippingFee gửi lên.
+	//
+	// POST /api/v1/orders/shipping-fee
+	PickShippingFee(ctx context.Context, req *PickShippingFeeRequest) (PickShippingFeeRes, error)
 	// PostOpeningStocktake implements postOpeningStocktake operation.
 	//
 	// Còn biến thể chưa đếm → 422 uncounted_lines (kèm count); kho không còn trống → 409
@@ -3134,6 +3163,12 @@ type Handler interface {
 	//
 	// PATCH /api/v1/customer-tags/{tagId}
 	UpdateCustomerTag(ctx context.Context, req *UpdateCustomerTagRequest, params UpdateCustomerTagParams) (UpdateCustomerTagRes, error)
+	// UpdateFeeRule implements updateFeeRule operation.
+	//
+	// Luật như createFeeRule; dòng không có hay đã xóa → 404. Đơn đã lên không đổi.
+	//
+	// PUT /api/v1/settings/shipping-fee-rules/{feeRuleId}
+	UpdateFeeRule(ctx context.Context, req *UpdateFeeRuleRequest, params UpdateFeeRuleParams) (UpdateFeeRuleRes, error)
 	// UpdateFeedback implements updateFeedback operation.
 	//
 	// Chỉ gửi trường đổi; note rỗng là xóa ghi chú. Không trường nào → 400
