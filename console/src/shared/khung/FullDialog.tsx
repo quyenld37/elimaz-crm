@@ -2,7 +2,7 @@
 // onClose, để nơi gọi hỏi lại khi còn chữ đang gõ.
 import { useRef, useState, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { keepOnToast } from "./keepOnToast";
@@ -19,7 +19,8 @@ export function FullDialog({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const phone = useIsMobile();
+  // Chốt kiểu khung lúc mở: đổi giữa chừng (xoay máy) là dựng lại children, mất hết chữ đang nhập.
+  const [phone] = useState(() => window.innerWidth < MOBILE_BREAKPOINT);
   const onOpenChange = (open: boolean) => {
     if (!open) onClose();
   };
