@@ -38,7 +38,7 @@ lúc thì có hai nơi quyết định một người có quyền gì.
    của tài khoản chủ; `owner` không gán được từ màn.
 6. **Đổi nhóm** đưa `own_permissions` về NULL. Đổi kho mà giữ nhóm thì quyền riêng còn nguyên. Người chưa xếp nhóm thì
    lần xếp đầu tiên cũng là đổi nhóm.
-7. **15 nhóm cố định**: 14 nhóm có cột trên bảng tích, và "Nhân viên vận chuyển" (`shipper`, không có cột, chỉ
+7. **Nhóm cố định** (16 với Chủ): 14 nhóm có cột trên bảng tích, và "Nhân viên vận chuyển" (`shipper`, không có cột, chỉ
    `realtime.subscribe`). Không tạo, không lưu trữ nhóm qua API (422 `roles_fixed`). Quyền mẫu của nhóm sinh từ cột tích
    sẵn trong `internal/modules/identity/functions.tsv`.
 8. **Số phiên bản** của một người vẫn là `identity.users.version` (đổi nhóm, đổi kho, khóa, mở đều tăng), không thêm cột
@@ -56,9 +56,10 @@ Khóa kèm theo bảng "Khóa quyền mới" của plan. Hai chỗ thêm ngoài 
 | Trả lời hội thoại | `conversation.read`, `files.upload` | Không đọc được thì không trả lời được; gửi ảnh cần tải tệp |
 | Giao hội thoại cho nhân viên khác | `conversation.read` | Phải mở được hội thoại và danh sách người nhận |
 
-Bảy dòng chỉ bổ nghĩa cho một việc khác, tích một mình chưa làm được gì: Copy đơn hàng, Cho tự sửa chiết khấu, Cho phép
-sửa giá (cần Thêm đơn hàng hoặc Sửa đơn hàng); Xem giá nhập (cần Danh sách sản phẩm); Sửa ghi chú, Sửa sản phẩm, Xóa sản
-phẩm của phiếu xuất nhập kho (mở được API sửa phiếu nhưng chỉ sửa đúng phần đó). Không gắn thêm khóa cho chúng, vì như
+Tám dòng chỉ bổ nghĩa cho một việc khác, tích một mình chưa làm được gì: Copy đơn hàng, Cho tự sửa chiết khấu, Cho phép
+sửa giá (cần Thêm đơn hàng hoặc Sửa đơn hàng); Xem giá nhập (cần Danh sách sản phẩm); Đổi cộng tác viên của đơn đã giao
+(cần Gán, đổi cộng tác viên của đơn chưa giao); Sửa ghi chú, Sửa sản phẩm, Xóa sản phẩm của phiếu xuất nhập kho (cần Sửa
+hóa đơn XNK, hay Sửa nhập/xuất kho với phiếu nhà cung cấp). Không gắn thêm khóa cho chúng, vì như
 vậy là cho thêm việc tên dòng không nói tới.
 
 ### Khóa chỉ chủ shop có (`ownerOnly`)
@@ -124,5 +125,6 @@ tới khi bản mới lên. Đây là phía an toàn: mất quyền tạm thời
 ## Kiểm ở đâu
 
 `internal/modules/identity`: `functions_test.go` (số dòng, ô tích, khóa không trùng, mọi khóa có chỗ), `convert_test.go`
-(không ai thêm quyền, chạy lại không đổi), `access_staff_test.go` (xếp nhóm, kho, chủ, shop khác).
-`internal/httpapi`: `function_rows_test.go` (tích một dòng là gọi được API của dòng đó), `staff_access_test.go`.
+(không ai thêm quyền, chạy lại không đổi), `staff_test.go` (xếp nhóm, kho, chủ, shop khác), `roles_custom_test.go` (sửa quyền
+của nhóm). `internal/httpapi`: `function_rows_test.go` (tích một dòng là gọi được API của dòng đó),
+`handlers_identity_test.go` (API xếp nhóm).
