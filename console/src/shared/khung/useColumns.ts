@@ -46,6 +46,8 @@ export function useColumns<Id extends string>(
   key: string,
   specs: readonly ColumnSpec<Id>[],
   hiddenNow: readonly Id[] = [],
+  /** Phần giữa phải còn lại để cột ghim được dính; bảng toàn số hẹp (báo cáo) cho phép ít hơn. */
+  minMiddle = MIN_MIDDLE,
 ) {
   const [room, setRoom] = useState(Infinity);
   const measure = useCallback((el: HTMLElement | null) => {
@@ -76,7 +78,7 @@ export function useColumns<Id extends string>(
   };
   // Ghim quá nhiều trên màn hẹp thì phần giữa không còn chỗ để cuộn tới: tạm thôi dính.
   const pinned = [...groups.start, ...groups.end].reduce((sum, c) => sum + c.getSize(), 0);
-  const stick = pinned + MIN_MIDDLE <= room;
+  const stick = pinned + minMiddle <= room;
   const shown = [...groups.start, ...groups.center, ...groups.end].flatMap((c): ShownColumn<Id>[] => {
     const spec = specs.find((s) => s.id === c.id);
     if (spec === undefined) return [];
