@@ -737,6 +737,14 @@ type GetOrderSettingsRes interface {
 	getOrderSettingsRes()
 }
 
+type GetOrderSourceFunnelRes interface {
+	getOrderSourceFunnelRes()
+}
+
+type GetOrderStatusMatrixRes interface {
+	getOrderStatusMatrixRes()
+}
+
 type GetOrderTimelineRes interface {
 	getOrderTimelineRes()
 }

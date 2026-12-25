@@ -1826,6 +1826,30 @@ func (UnimplementedHandler) GetOrderSettings(ctx context.Context) (r GetOrderSet
 	return r, ht.ErrNotImplemented
 }
 
+// GetOrderSourceFunnel implements getOrderSourceFunnel operation.
+//
+// Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một
+// dòng, ngay sau là các nguồn của kênh. Người chỉ có quyền trên một số Page chỉ
+// thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/source-funnel
+func (UnimplementedHandler) GetOrderSourceFunnel(ctx context.Context, params GetOrderSourceFunnelParams) (r GetOrderSourceFunnelRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetOrderStatusMatrix implements getOrderStatusMatrix operation.
+//
+// Đơn giao hàng (orderType ship) chưa xóa, có ngày theo basis trong kỳ (giờ Việt Nam),
+// ở cột của trạng thái hiện tại; tổng mọi cột theo ngày tạo bằng
+// getSalesOverview. Chỉ có dòng có đơn. Mở danh sách của một ô bằng listOrders với
+// reportColumn, dateBasis, reportFrom, reportTo: cùng điều kiện nên cùng số đơn. Người
+// chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/status-matrix
+func (UnimplementedHandler) GetOrderStatusMatrix(ctx context.Context, params GetOrderStatusMatrixParams) (r GetOrderStatusMatrixRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetOrderTimeline implements getOrderTimeline operation.
 //
 // M3 (Task M3-28) thêm mục kind shipment (sự kiện vận đơn), payment (phiếu thu, hoàn

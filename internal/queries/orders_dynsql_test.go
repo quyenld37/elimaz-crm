@@ -128,6 +128,12 @@ func TestOrderListPlans(t *testing.T) {
 	app, a, seller, cust := listExplainFixture(t)
 	mid := queries.OrderCursor{CreatedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), ID: uuid.Max}
 	variant := uuid.New()
+	cell := func(basis orderview.DateBasis) queries.OrderFilter {
+		return queries.OrderFilter{Report: &queries.OrderReport{
+			Columns: []orderview.ReportColumn{orderview.ReportShipping}, Basis: basis,
+			From: time.Date(2026, 2, 28, 17, 0, 0, 0, time.UTC), To: time.Date(2026, 3, 31, 17, 0, 0, 0, time.UTC),
+		}}
+	}
 	cases := []struct {
 		name   string
 		f      queries.OrderFilter
@@ -151,6 +157,10 @@ func TestOrderListPlans(t *testing.T) {
 		{"lọc sản phẩm", queries.OrderFilter{VariantID: &variant}, queries.OrderCursor{}},
 		{"lọc sản phẩm trang sau", queries.OrderFilter{VariantID: &variant}, mid},
 		{"lọc mã vận đơn", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", []uuid.UUID{uuid.New(), uuid.New()}), queries.OrderCursor{}},
+		// PR BC-4: danh sách mở từ một ô báo cáo trạng thái, kỳ 31 ngày.
+		{"ô báo cáo, ngày tạo", cell(orderview.DateCreated), queries.OrderCursor{}},
+		{"ô báo cáo, ngày gửi hãng", cell(orderview.DateHandedOver), queries.OrderCursor{}},
+		{"ô báo cáo, ngày giao", cell(orderview.DateDelivered), queries.OrderCursor{}},
 		{"lọc mã vận đơn không khớp", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", nil), queries.OrderCursor{}},
 	}
 	for _, c := range cases {

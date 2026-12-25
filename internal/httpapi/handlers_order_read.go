@@ -31,7 +31,10 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	f := listOrdersFilter(params)
+	f, err := listOrdersFilter(u, params)
+	if err != nil {
+		return nil, fmt.Errorf("danh sách đơn: %w", err)
+	}
 	var cursor queries.OrderCursor
 	if s, ok := params.Cursor.Get(); ok {
 		c, err := order.ParseCursor(s)
@@ -48,7 +51,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		extras map[uuid.UUID]order.ListExtra
 		rr     customer.ReturnRisk
 	)
-	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
+	err = h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
 		rows, next, err = queries.OrderList(ctx, tx, f, cursor, int(params.Limit.Or(0)))
 		if err != nil {
 			return orderListErr(err)
@@ -297,9 +300,15 @@ func orderListErr(err error) error {
 	return err
 }
 
-// listOrdersFilter dịch tham số của listOrders sang queries.OrderFilter (chưa có SellerID, Search).
-func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
+// listOrdersFilter dịch tham số của listOrders do u gọi sang queries.OrderFilter (chưa có SellerID, Search). Lỗi: của
+// orderReport.
+func listOrdersFilter(u identity.AuthUser, p gen.ListOrdersParams) (queries.OrderFilter, error) {
+	report, err := orderReport(u, p)
+	if err != nil {
+		return queries.OrderFilter{}, err
+	}
 	f := queries.OrderFilter{
+		Report: report, PageID: optUUID(p.PageId), Unassigned: p.Unassigned.Or(false), NoTrafficSource: p.NoTrafficSource.Or(false),
 		TrafficSourceIDs: p.TrafficSourceId, CareBy: optUUID(p.CareBy), CarrierKey: p.CarrierKey.Or(""),
 		CODState: string(p.CodState.Or("")), PackingStatus: string(p.PackingStatus.Or("")),
 		WarehouseID: optUUID(p.WarehouseId), PackStep: orderview.PackStep(p.PackStep.Or("")),
@@ -336,7 +345,7 @@ func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
 	if v, ok := p.DuplicateSuspect.Get(); ok {
 		f.DuplicateSuspect = &v
 	}
-	return f
+	return f, nil
 }
 
 // GetOrderTimeline (GET /api/v1/orders/{id}/timeline, order.read): lịch sử thao tác của đơn (đổi trạng thái, tên trường

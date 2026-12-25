@@ -86,6 +86,11 @@ type OrderFilter struct {
 	StatusGroup orderview.StatusGroup
 	// OrderType: ship, exchange, customer_return (cột order_type); "" không lọc, loại lạ → ErrInvalidOrderFilter.
 	OrderType string
+	// Report: danh sách mở từ một ô báo cáo (cột, ngày, phạm vi Page); nil không lọc.
+	Report *OrderReport
+	// PageID: chỉ đơn của Page này. Unassigned: chỉ đơn chưa gán nhân viên. NoTrafficSource: chỉ đơn không rõ nguồn.
+	PageID                      *uuid.UUID
+	Unassigned, NoTrafficSource bool
 	// trackingShipments: vận đơn khớp TrackingCode, do resolveTracking điền (rỗng: không đơn nào khớp).
 	trackingShipments []uuid.UUID
 }
@@ -491,7 +496,8 @@ func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 	return append(append(where, ship...), searchConds(f.Search, a)...), nil
 }
 
-// groupAndTypeConds: điều kiện của nhóm trạng thái và loại đơn; giá trị lạ → ErrInvalidOrderFilter.
+// groupAndTypeConds: điều kiện của nhóm trạng thái, loại đơn và phần mở từ báo cáo (orderReportConds); giá trị lạ →
+// ErrInvalidOrderFilter.
 func groupAndTypeConds(f OrderFilter, a *sqlArgs) ([]string, error) {
 	var where []string
 	if f.StatusGroup != "" {
@@ -508,7 +514,11 @@ func groupAndTypeConds(f OrderFilter, a *sqlArgs) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("loại đơn lạ: %w", ErrInvalidOrderFilter)
 	}
-	return where, nil
+	report, err := orderReportConds(f, a)
+	if err != nil {
+		return nil, err
+	}
+	return append(where, report...), nil
 }
 
 // orderFieldConds: điều kiện trên cột của đơn (trạng thái, lý do chờ, kênh, nguồn, người phụ trách, ngày, nghi trùng,
