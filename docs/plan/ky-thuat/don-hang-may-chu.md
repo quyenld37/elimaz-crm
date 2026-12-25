@@ -346,7 +346,7 @@ func (w Writer) fillDefaultAddress(ctx context.Context, tx pgx.Tx, o *Order, a A
 
 - Gọi `fillDefaultAddress` ở đúng hai lệnh ghi: `Confirm`, gửi hãng. **Mở đơn (GET) không ghi:** `getOrder` trả thêm `suggestedAddress` khi đơn chưa có địa chỉ; màn điền sẵn vào form, bấm Lưu mới ghi.
 - `state.Check`: `new → confirmed` và `draft → confirmed` đòi `AddressComplete`, thiếu → `ErrAddressIncomplete`. Đơn nhập từ kênh khác thiếu địa chỉ vẫn ở Mới, không mất.
-- Địa chỉ không ghi vào log, audit; audit chỉ ghi `addressFilled: true`.
+- Địa chỉ không ghi vào log, audit; audit chỉ ghi `shipToFilled: true`.
 
 - [ ] **Bước 1: test thất bại.** `TestConfirm_FillsDefaultAddress`, `TestConfirm_KeepsOwnAddress`, `TestConfirm_NoAddress` (đơn không đổi), `TestShip_FillsDefaultAddress`, `TestDefaultAddress_MergedCustomer`, `TestOrderAPI_SuggestedAddress` (GET hai lần không đổi `version`), cập nhật `TestCheck_AllPairs`.
 - [ ] **Bước 2:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → báo điều phối đánh ✅.

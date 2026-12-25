@@ -44,7 +44,7 @@ func (e *orderEnv) orderOf(c uuid.UUID, intent string, addr *order.ShipAddress) 
 }
 
 // Đơn chưa có địa chỉ, khách có địa chỉ mặc định: xác nhận được, địa chỉ chép vào đơn, order.updated (version 2) trước
-// order.confirmed (version 3); audit chỉ ghi cờ addressFilled.
+// order.confirmed (version 3); audit chỉ ghi cờ shipToFilled.
 func TestConfirm_FillsDefaultAddress(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
@@ -62,11 +62,11 @@ func TestConfirm_FillsDefaultAddress(t *testing.T) {
 		if e.eventCount(o.ID, order.TopicOrderUpdated, 2) != 1 || e.eventCount(o.ID, order.TopicOrderConfirmed, 3) != 1 {
 			t.Errorf("%s: thiếu order.updated seq 2 hay order.confirmed seq 3", intent)
 		}
-		if got.AuditFields()["addressFilled"] != true {
-			t.Errorf("%s: audit thiếu addressFilled: %v", intent, got.AuditFields())
+		if got.AuditFields()["shipToFilled"] != true {
+			t.Errorf("%s: audit thiếu shipToFilled: %v", intent, got.AuditFields())
 		}
 		if e.get(o.ID).AddressFilled {
-			t.Errorf("%s: đọc lại đơn không được mang cờ addressFilled", intent)
+			t.Errorf("%s: đọc lại đơn không được mang cờ shipToFilled", intent)
 		}
 	}
 }

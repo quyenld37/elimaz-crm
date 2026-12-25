@@ -97,7 +97,7 @@ func (v ShipmentView) AuditFields() map[string]any {
 		"status": v.Status, "createState": v.CreateState, "codAmount": v.CODAmount, "version": v.Version,
 	}
 	if v.AddressFilled {
-		m["addressFilled"] = true
+		m["shipToFilled"] = true
 	}
 	return m
 }

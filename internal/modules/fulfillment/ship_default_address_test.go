@@ -27,7 +27,7 @@ func (e *shipEnv) shipPlain(id uuid.UUID) (fulfillment.ShipmentView, error) {
 	return e.ship(fulfillment.ShipInput{OrderID: id, CarrierAccountID: e.account})
 }
 
-// Gửi hãng đơn trống địa chỉ: khách có địa chỉ mặc định → chép vào đơn và vận đơn, order.updated, audit có addressFilled;
+// Gửi hãng đơn trống địa chỉ: khách có địa chỉ mặc định → chép vào đơn và vận đơn, order.updated, audit có shipToFilled;
 // đơn đã có địa chỉ thì không đổi; khách không có địa chỉ mặc định → đơn không đổi địa chỉ.
 func TestShip_FillsDefaultAddress(t *testing.T) {
 	t.Parallel()
@@ -50,7 +50,7 @@ func TestShip_FillsDefaultAddress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ship: %v", err)
 	}
-	if !v.AddressFilled || v.AuditFields()["addressFilled"] != true {
+	if !v.AddressFilled || v.AuditFields()["shipToFilled"] != true {
 		t.Errorf("vận đơn không báo đã điền địa chỉ: %+v", v)
 	}
 	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND address_complete

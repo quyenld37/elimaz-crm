@@ -72,7 +72,7 @@ func (o Order) AuditFields() map[string]any {
 		"grandTotal": o.GrandTotal, "codAmount": o.CODAmount, "items": len(o.Items), "version": o.Version,
 	}
 	if o.AddressFilled {
-		m["addressFilled"] = true
+		m["shipToFilled"] = true // khóa có chữ "address" bị logging.Redact che
 	}
 	return m
 }

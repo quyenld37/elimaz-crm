@@ -7,7 +7,7 @@ import (
 )
 
 // getOrder gợi ý địa chỉ mặc định của khách khi đơn chưa có địa chỉ (chỉ cho người có customer.read, order.update), đọc hai lần không đổi đơn; confirm điền thật rồi
-// hết gợi ý, audit chỉ có cờ addressFilled; đơn đã có địa chỉ và danh sách không có gợi ý.
+// hết gợi ý, audit chỉ có cờ shipToFilled; đơn đã có địa chỉ và danh sách không có gợi ý.
 func TestOrderAPI_SuggestedAddress(t *testing.T) {
 	t.Parallel()
 	e := newOrderConfirmEnv(t)
@@ -39,9 +39,9 @@ func TestOrderAPI_SuggestedAddress(t *testing.T) {
 		t.Errorf("sau confirm: %v", got)
 	}
 	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'order.confirm' AND entity_id = $1::text
-		AND after->>'addressFilled' = 'true' AND after::text NOT LIKE '%Hai Bà Trưng%'
+		AND after->>'shipToFilled' = 'true' AND after::text NOT LIKE '%Hai Bà Trưng%'
 		AND after::text NOT LIKE '%901000002%'`, o["id"]); n != 1 {
-		t.Errorf("audit order.confirm có addressFilled, không địa chỉ: %d dòng, mong 1", n)
+		t.Errorf("audit order.confirm có shipToFilled, không địa chỉ: %d dòng, mong 1", n)
 	}
 	own := mustOK(t, "getOrder", e.get(confirmSale, "/api/v1/orders/"+fmt.Sprint(first["id"])), http.StatusOK)
 	if own["suggestedAddress"] != nil {
