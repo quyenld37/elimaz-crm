@@ -3238,10 +3238,11 @@ func (UnimplementedHandler) PostOpeningStocktake(ctx context.Context, params Pos
 // PostStockDocument implements postStockDocument operation.
 //
 // Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
-// phiếu.
+// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
+// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
 //
 // POST /api/v1/inventory/documents/{id}/post
-func (UnimplementedHandler) PostStockDocument(ctx context.Context, req *StockDocumentVersion, params PostStockDocumentParams) (r PostStockDocumentRes, _ error) {
+func (UnimplementedHandler) PostStockDocument(ctx context.Context, req *PostStockDocumentRequest, params PostStockDocumentParams) (r PostStockDocumentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

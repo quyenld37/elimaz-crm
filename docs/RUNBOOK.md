@@ -417,6 +417,25 @@ Không gửi báo hiệu màn. Lệnh này chưa chạy tay (máy dev không ch�
 trên CI. Mã thoát 0 xong; 1 khi database lỗi: khách đã xong giữ nguyên, chạy lại cả lệnh. Đường lui: lệnh chỉ ghi lại số suy ra từ đơn, phiếu nên không có gì phải
 hoàn; hai cột mới không ảnh hưởng bản cũ, lùi bản ứng dụng được mà không cần lùi migration.
 
+**Giá vốn của hàng đã nhập từ trước (KHO-2).** Từ bản có KHO-2, mỗi phiếu nhập ghi sổ tự tính Giá vốn. Phiếu nhập ghi sổ
+trước đó chưa được tính: ngay sau khi triển khai, chạy một lần:
+
+```sh
+docker compose -f /srv/crm/compose.prod.yml --env-file /srv/crm/crm.env exec -T crm-worker \
+  /crm recompute-variant-costs
+# đã tính lại giá vốn của <số> mã
+```
+
+Lệnh duyệt mọi mã đã có trong phiếu nhập ghi sổ, ở mọi tenant, mỗi lô 50 mã một transaction: đọc sổ tồn và dòng phiếu
+theo thứ tự đã xảy ra rồi ghi lại Giá vốn. Trong lúc một lô chạy, bán và ghi sổ các mã của lô đó phải chờ; các mã khác
+không chờ. Chạy lại bao nhiêu lần cũng cho cùng số, kể cả khi đã có phiếu mới. Nên chạy trước phiếu nhập kế tiếp: chưa
+chạy thì lần nhập đó lấy giá phiếu làm Giá vốn (chạy lệnh sau vẫn ra số đúng). Mã chưa lần nào nhập có giá vẫn trống Giá
+vốn; Lợi nhuận ở Tổng quan đếm chúng là dòng thiếu giá vốn. Lệnh này chưa chạy tay (máy dev không chạy database); bằng
+chứng là `TestRecomputeVariantCosts` trên CI. Mã thoát 0 xong; 1 khi database lỗi: lô đã xong giữ nguyên, chạy lại cả
+lệnh. Đường lui: lệnh chỉ ghi số suy ra từ sổ, không đổi tồn, phiếu hay Giá nhập, nên không có gì phải hoàn. Lùi bản ứng
+dụng được mà không cần lùi migration (KHO-2 không có migration); bản cũ không tính Giá vốn, nên khi lên lại bản mới thì
+chạy lệnh này lần nữa.
+
 **Pha thu hẹp sau khi bản M2 chạy ổn trên staging (Q30).** Lớp bọc M1 `customer.Create(ctx, tx, fullName)` (gọi
 `CreateCustomer` với nguồn `staff`, người làm `system`) còn để giữ chữ ký M1; khi `grep -rn "customer.Create(" internal
 cmd` không còn chỗ gọi ngoài test thì xóa trong một task thu hẹp (cùng test của nó). Mã đơn và mã phiếu trả dùng
