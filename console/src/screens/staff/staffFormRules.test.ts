@@ -10,9 +10,9 @@ import {
   filterStaff,
   serverError,
   validateNew,
-  validatePassword,
   type StaffDraft,
 } from "./staffFormRules";
+import { validatePassword } from "../../shared/passwordRules";
 
 const draft: StaffDraft = {
   roleKey: "stock_keeper",

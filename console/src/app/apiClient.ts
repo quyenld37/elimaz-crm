@@ -3,6 +3,7 @@
 // preflight khi gọi chéo nguồn); client sinh lại xóa Content-Type khi không có thân, nên nút như "Kết nối Page Facebook"
 // (POST không thân) bị 403 bad_origin. Máy chủ không đọc thân ở operation không khai requestBody.
 import { client } from "../api/client.gen";
+import { sessionGate } from "./session";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -21,4 +22,7 @@ export function installApiClient(): void {
   if (installed) return;
   installed = true;
   client.interceptors.request.use(withJsonBody);
+  // Sau withJsonBody: bản chép để gửi lại phải là bản đã đủ thân.
+  client.interceptors.request.use(sessionGate.onRequest);
+  client.interceptors.response.use(sessionGate.onResponse);
 }

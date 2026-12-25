@@ -3,6 +3,7 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
+import { dangNhapGia, phienHet, sessionCookie } from "./fakeDangNhap.ts";
 import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
 import { kiemKhoGia } from "./fakeKiemKho.ts";
@@ -50,9 +51,30 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     if (!/^\/(api|health)\//u.test(pathname)) {
       // ?as= trên địa chỉ trang: nhớ tài khoản giả cho các yêu cầu API sau (qa/taiKhoanGia.ts).
       const as = url.searchParams.get("as");
-      if (as !== null) res.setHeader("set-cookie", `${ACCOUNT_COOKIE}=${asAccount(as)}; Path=/; SameSite=Lax`);
+      // ?phien=out: xem màn đăng nhập (qa/fakeDangNhap.ts).
+      const phien = url.searchParams.get("phien");
+      const cookies = [
+        ...(as === null ? [] : [`${ACCOUNT_COOKIE}=${asAccount(as)}; Path=/; SameSite=Lax`]),
+        ...(phien === "in" || phien === "out" ? [sessionCookie(phien)] : []),
+      ];
+      if (cookies.length > 0) res.setHeader("set-cookie", cookies);
       next();
       return;
+    }
+    // Đăng nhập bằng mật khẩu (chỉ hồ sơ thường): hết phiên thì mọi đường trả 401 login_required, trừ đăng nhập.
+    if (profile === "thuong") {
+      if (pathname !== "/api/v1/auth/login" && phienHet(req.headers.cookie)) {
+        send({ status: 401, body: { error: "login_required", request_id: "gia-dn-0" } });
+        return;
+      }
+      if (/^\/api\/v1\/(auth\/|me\/(account|password)$)/u.test(pathname)) {
+        void readJSON(req).then((body) => {
+          const r = dangNhapGia(req.method ?? "GET", pathname, body, req.headers.cookie);
+          if (r?.cookies !== undefined) res.setHeader("set-cookie", r.cookies);
+          send(r ?? { status: 404, body: { error: "not_found" } });
+        });
+        return;
+      }
     }
     if (pathname === "/api/v1/stream") {
       // Kênh realtime: không có báo hiệu nào, chỉ nhịp tim 20 s như máy chủ (im 60 s thì màn báo "Mất kết nối").
@@ -178,7 +200,17 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
           ? forAccount(accountFromCookie(req.headers.cookie), pathname, r.body)
           : r.body;
       res.writeHead(r.status, { "content-type": "application/json" });
-      res.end(body === null && r.status === 204 ? "" : JSON.stringify(body));
+      if (
+        profile === "thuong" &&
+        pathname === "/api/v1/me" &&
+        r.status < 300 &&
+        typeof body === "object" &&
+        body !== null
+      ) {
+        res.end(JSON.stringify({ ...body, authMode: "password" }));
+        return;
+      }
+      res.end(r.status === 204 ? "" : JSON.stringify(body));
     }
   };
 }

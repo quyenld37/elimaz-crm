@@ -68,3 +68,7 @@ export type { OrderSeed } from "./newOrder";
 /** Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái. */
 export { orderReportLink, readOrderReport, statusColsText } from "./orderReport";
 export type { OrderReportFilter } from "./orderReport";
+/** Ô mật khẩu có nút hiện chữ. */
+export { PasswordField } from "./PasswordField";
+/** Luật mật khẩu của form tạo, đặt lại, đổi mật khẩu. */
+export { TEXT_WEAK_PASSWORD, validatePassword } from "./passwordRules";

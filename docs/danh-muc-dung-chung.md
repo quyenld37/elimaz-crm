@@ -1577,6 +1577,8 @@ export { addressFields, fromNewOrderLink, fromOrderLink, newOrderLink, orderLink
 export type { OrderSeed } from "./newOrder";
 export { orderReportLink, readOrderReport, statusColsText } from "./orderReport"; // Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái.
 export type { OrderReportFilter } from "./orderReport";
+export { PasswordField } from "./PasswordField"; // Ô mật khẩu có nút hiện chữ.
+export { TEXT_WEAK_PASSWORD, validatePassword } from "./passwordRules"; // Luật mật khẩu của form tạo, đặt lại, đổi mật khẩu.
 ```
 
 ## `console/src/shared/khung` (màn hình, TypeScript)

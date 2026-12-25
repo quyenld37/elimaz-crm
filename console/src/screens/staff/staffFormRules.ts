@@ -1,6 +1,7 @@
 // Luật của form và bảng Nhân viên. Máy chủ kiểm lại mọi điều (docs/plan/ky-thuat/phan-quyen-may-chu.md, PQ-3, PQ-7,
 // PQ-8); ở đây chỉ để báo đỏ đúng ô và không gửi thứ chắc chắn bị từ chối.
 import { ApiError } from "../../app/errors";
+import { TEXT_WEAK_PASSWORD, validatePassword } from "../../shared/passwordRules";
 import type { NewStaff, StaffAccess, StaffRow } from "./pendingApi";
 
 export interface StaffDraft {
@@ -16,17 +17,6 @@ export const EMPTY_STAFF: StaffDraft = { roleKey: "", warehouseIds: [], username
 export type StaffErrors = Partial<Record<"roleKey" | "username" | "password" | "displayName", string>>;
 
 const USERNAME = /^[a-z0-9._-]{3,50}$/iu;
-
-export function validatePassword(password: string, username: string): string | undefined {
-  if (password === "") return "Nhập mật khẩu";
-  // Đếm theo ký tự, không theo đơn vị UTF-16.
-  const length = Array.from(password).length;
-  if (length < 12) return "Mật khẩu cần ít nhất 12 ký tự";
-  if (length > 128) return "Mật khẩu tối đa 128 ký tự";
-  const name = username.trim().toLowerCase();
-  if (name !== "" && password.toLowerCase().includes(name)) return "Mật khẩu không được chứa tên đăng nhập";
-  return undefined;
-}
 
 export function validateNew(d: StaffDraft): StaffErrors {
   const username = d.username.trim();
@@ -71,7 +61,7 @@ export const canManage = (row: StaffRow, meId: string) => !row.isOwner && row.id
 export function serverError(e: unknown): { field: "username" | "password"; text: string } | null {
   if (!(e instanceof ApiError)) return null;
   if (e.code === "username_taken") return { field: "username", text: "Tên đăng nhập này đã có" };
-  if (e.code === "password_policy") return { field: "password", text: "Mật khẩu quá dễ đoán, chọn mật khẩu khác" };
+  if (e.code === "password_policy") return { field: "password", text: TEXT_WEAK_PASSWORD };
   return null;
 }
 

@@ -61,6 +61,9 @@ function staff(): StaffRow[] {
   return rows;
 }
 
+/** Một người trong danh sách (đăng nhập giả đọc, Sửa thông tin tài khoản ghi). */
+export const staffRow = (id: string): StaffRow | undefined => staff().find((s) => s.id === id);
+
 /** Phạm vi xem đơn của tài khoản giả, theo nhóm và kho người đó đang có ở tab Nhân viên. */
 export function viewerOf(account: Account): Viewer {
   const userId = ACCOUNT_STAFF[account];

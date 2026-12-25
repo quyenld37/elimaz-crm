@@ -26,6 +26,7 @@ import {
   useLeaveGuard,
 } from "../../shared/khung";
 import { createStaffAccount, resetStaffPassword, setStaffAccess, type StaffRow } from "./pendingApi";
+import { validatePassword } from "../../shared/passwordRules";
 import { STAFF_KEY, roleOptions, useStaffData, type StaffData } from "./staffData";
 import {
   EMPTY_STAFF,
@@ -34,7 +35,6 @@ import {
   dropsOwn,
   serverError,
   validateNew,
-  validatePassword,
   type StaffDraft,
 } from "./staffFormRules";
 
