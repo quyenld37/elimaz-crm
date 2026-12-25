@@ -21595,17 +21595,19 @@ func (s *DeleteWebCampaignRequest) SetReason(val string) {
 	s.Reason = val
 }
 
-// Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil.
+// Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng
+// chung cho mẫu, khách, nhà cung cấp; cover chỉ có ở listDeletedProducts.
 // Ref: #/components/schemas/DeletedItem
 type DeletedItem struct {
 	ID uuid.UUID `json:"id"`
 	// Mã mẫu hay mã khách (nhà cung cấp không có).
-	Code         OptString `json:"code"`
-	Name         string    `json:"name"`
-	Version      int64     `json:"version"`
-	DeletedAt    time.Time `json:"deletedAt"`
-	RestoreUntil time.Time `json:"restoreUntil"`
-	DeletedBy    OptUUID   `json:"deletedBy"`
+	Code         OptString       `json:"code"`
+	Name         string          `json:"name"`
+	Cover        OptProductCover `json:"cover"`
+	Version      int64           `json:"version"`
+	DeletedAt    time.Time       `json:"deletedAt"`
+	RestoreUntil time.Time       `json:"restoreUntil"`
+	DeletedBy    OptUUID         `json:"deletedBy"`
 }
 
 // GetID returns the value of ID.
@@ -21621,6 +21623,11 @@ func (s *DeletedItem) GetCode() OptString {
 // GetName returns the value of Name.
 func (s *DeletedItem) GetName() string {
 	return s.Name
+}
+
+// GetCover returns the value of Cover.
+func (s *DeletedItem) GetCover() OptProductCover {
+	return s.Cover
 }
 
 // GetVersion returns the value of Version.
@@ -21656,6 +21663,11 @@ func (s *DeletedItem) SetCode(val OptString) {
 // SetName sets the value of Name.
 func (s *DeletedItem) SetName(val string) {
 	s.Name = val
+}
+
+// SetCover sets the value of Cover.
+func (s *DeletedItem) SetCover(val OptProductCover) {
+	s.Cover = val
 }
 
 // SetVersion sets the value of Version.

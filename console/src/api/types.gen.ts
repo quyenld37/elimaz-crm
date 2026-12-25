@@ -3589,7 +3589,7 @@ export type SoftDeleteRequest = {
 };
 
 /**
- * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+ * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng chung cho mẫu, khách, nhà cung cấp; cover chỉ có ở listDeletedProducts.
  */
 export type DeletedItem = {
     id: string;
@@ -3598,6 +3598,7 @@ export type DeletedItem = {
      */
     code?: string;
     name: string;
+    cover?: ProductCover;
     version: number;
     deletedAt: string;
     restoreUntil: string;
