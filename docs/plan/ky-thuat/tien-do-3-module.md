@@ -8,8 +8,8 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 4/5 | ⬜ |
 | Kho hàng | 5/9 | ⬜ | 2/6 | ⬜ |
-| Khách hàng | 1/7 | ⬜ | 3/3 | ⬜ |
-| **Cả ba** | **14/24** | **0/3** | **9/14** | **0/3** |
+| Khách hàng | 2/7 | ⬜ | 3/3 | ⬜ |
+| **Cả ba** | **15/24** | **0/3** | **9/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -63,8 +63,8 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
 | Màn 1 | Danh sách, tab, bộ lọc | Sonnet | ✅ Đã pass | 25/12 | Commit `930de280`; tsc, eslint sạch; vitest 210 test đạt; điều phối tự xem 1512, 375. Ổ khóa trong nút Cột chờ nhánh Sản phẩm vào main |
-| Màn 2 | Xem một khách | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/khach-man-hinh-2512` |
-| Màn 3 | Thêm, sửa khách | Sonnet | ⬜ Chưa | | |
+| Màn 2 | Xem một khách | Sonnet | ✅ Đã pass | 25/12 | Commit `8cf180c5`; tsc, eslint sạch; vitest 210 test đạt; điều phối tự xem 1512, 375 |
+| Màn 3 | Thêm, sửa khách | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/khach-man-hinh-2512` |
 | Màn 4 | Tạo đơn cho khách | Sonnet | ⬜ Chưa | | |
 | Màn 11 | Xóa khách, Đã xóa | Sonnet | ⬜ Chưa | | |
 | Màn 5 | Menu Khách hàng | Haiku | ⬜ Chưa | | |
