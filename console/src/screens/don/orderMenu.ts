@@ -1,6 +1,7 @@
 // Menu trạng thái của một đơn, như menu ở nút trạng thái của Nhanh (plan việc 2): mỗi trạng thái làm được gì, mục nào
 // hiện mà khóa. Dùng chung cho danh sách và menu Thao tác của chi tiết. Máy chủ vẫn kiểm lại từng thao tác.
 import type { CancelReason, OrderCancelKind, OrderLabel } from "../../api";
+import { PERM, visibleItems, type Need } from "../../shared/khung/perms";
 
 export type ActKey =
   | "view"
@@ -39,27 +40,38 @@ export interface MenuItem {
   /** Vì sao chưa bấm được; mục "làm sau" thì không có câu, chỉ có ổ khóa. */
   why?: string;
   danger?: boolean;
+  /** Quyền của việc này; mục khóa không có. */
+  need?: Need;
 }
 
 /** Quyền của từng việc; thiếu quyền thì mục biến mất khỏi menu (chủ shop 24/12), ổ khóa chỉ cho việc chưa làm. */
-const PERM: Readonly<Record<ActKey, string | null>> = {
-  view: null,
-  confirm: "order.confirm",
-  wait: "order.confirm",
-  unwait: "order.confirm",
-  ship: "fulfillment.ship",
-  edit: "order.update",
-  cancel: "order.cancel",
-  carrierCancel: "order.cancel",
-  askReturn: "fulfillment.cancel",
-  receive: "order.return.receive",
-  makeReturn: "order.return",
-  check: "fulfillment.read",
-  reopen: "order.confirm",
-  reopenShip: "fulfillment.ship",
-  delete: "order.delete",
-  copy: "order.create",
+const NEED: Readonly<Record<ActKey, Need | undefined>> = {
+  view: undefined,
+  confirm: PERM.orderConfirm,
+  wait: PERM.orderCancel,
+  unwait: PERM.orderCancel,
+  ship: PERM.shipmentShip,
+  edit: PERM.orderUpdate,
+  cancel: PERM.orderCancel,
+  carrierCancel: [PERM.orderCancel, PERM.shipmentCancel],
+  askReturn: PERM.shipmentCancel,
+  receive: PERM.returnReceive,
+  makeReturn: PERM.returnCreate,
+  check: PERM.shipmentRead,
+  reopen: PERM.orderConfirm,
+  reopenShip: [PERM.shipmentShip, PERM.orderConfirm],
+  delete: PERM.orderDelete,
+  copy: [PERM.orderCopy, PERM.orderCreate],
 };
+
+/** Đơn chưa xác nhận: gửi hãng thì xác nhận trước, nên cần cả quyền xác nhận. */
+const UNCONFIRMED: readonly OrderLabel[] = [
+  "draft",
+  "new",
+  "awaiting_discount_approval",
+  "awaiting_customer",
+  "out_of_stock",
+];
 
 const TEXT: Readonly<Record<ActKey, string>> = {
   view: "Xem chi tiết",
@@ -152,12 +164,17 @@ function entries(o: MenuOrder): readonly Entry[] {
 }
 
 export function orderMenu(o: MenuOrder, can: (perm: string) => boolean): MenuItem[] {
-  return entries(o).flatMap((e): MenuItem[] => {
-    if (typeof e !== "string") return [e];
-    const p = PERM[e];
-    if (p !== null && !can(p)) return [];
-    return [{ text: TEXT[e], act: e, ...(DANGER.includes(e) ? { danger: true } : {}) }];
+  const all = entries(o).map((e): MenuItem => {
+    if (typeof e !== "string") return e;
+    const need = e === "ship" && UNCONFIRMED.includes(o.label) ? [PERM.shipmentShip, PERM.orderConfirm] : NEED[e];
+    return {
+      text: TEXT[e],
+      act: e,
+      ...(need === undefined ? {} : { need }),
+      ...(DANGER.includes(e) ? { danger: true } : {}),
+    };
   });
+  return visibleItems(all, can);
 }
 
 /** Loại hủy: danh sách có sẵn của máy chủ, đơn đầy đủ thì suy như máy chủ (orderview.CancelKindOf). */

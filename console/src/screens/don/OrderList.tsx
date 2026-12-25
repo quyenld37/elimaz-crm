@@ -34,7 +34,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 import {
   ColumnMenu,
@@ -53,6 +52,7 @@ import {
   pageNav,
   rangeQuery,
   useColumns,
+  PERM,
   usePerms,
   vnMidnight,
   patchParams,
@@ -357,12 +357,13 @@ export function OrderList() {
       <PageHeader
         title="Đơn hàng"
         actions={
-          <CreateButton
-            can={can("order.create")}
-            onNew={() => {
-              f.set({ moi: "1" });
-            }}
-          />
+          can(PERM.orderCreate) && (
+            <CreateButton
+              onNew={() => {
+                f.set({ moi: "1" });
+              }}
+            />
+          )
         }
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">
@@ -493,7 +494,7 @@ export function OrderList() {
           onPrint={setPrinting}
         />
       )}
-      {f.create !== null && (
+      {f.create !== null && can(PERM.orderCreate) && (
         <NewOrder
           key={copying?.fromCode ?? "moi"}
           customerId={f.create === "1" ? undefined : f.create}
@@ -586,10 +587,10 @@ function filterChips(f: Filters, name: { report: string; source: string; care: s
   ].filter((x) => x !== false);
 }
 
-function CreateButton({ can, onNew }: { can: boolean; onNew: () => void }) {
-  const group = (
+function CreateButton({ onNew }: { onNew: () => void }) {
+  return (
     <ButtonGroup>
-      <Button size="lg" className="h-10" disabled={!can} onClick={onNew}>
+      <Button size="lg" className="h-10" onClick={onNew}>
         <Plus /> Thêm mới
       </Button>
       <DropdownMenu>
@@ -604,18 +605,6 @@ function CreateButton({ can, onNew }: { can: boolean; onNew: () => void }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>
-  );
-  if (can) return group;
-  // Nút khóa không nhận chuột, nên Tooltip bám vào khung bọc ngoài.
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0} className="inline-flex rounded-lg">
-          {group}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>Cần quyền tạo đơn</TooltipContent>
-    </Tooltip>
   );
 }
 

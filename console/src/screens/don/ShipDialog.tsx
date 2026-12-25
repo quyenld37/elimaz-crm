@@ -7,7 +7,7 @@ import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
-import { Money, Popup, PopupFooter, formatCount } from "../../shared/khung";
+import { Money, PERM, Popup, PopupFooter, formatCount, usePerms } from "../../shared/khung";
 import { areaText } from "./listRules";
 import { ORDER_TOPIC } from "./orderData";
 import type { OrderRow } from "./pendingApi";
@@ -28,6 +28,7 @@ export function ShipDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const { can } = usePerms();
   const s = useShipSend(rows.map((r) => r.id));
   const done = s.results.size > 0 && !s.sending;
   const sentIds = rows.map((r) => r.id).filter((id) => s.results.get(id)?.state === "sent");
@@ -157,14 +158,15 @@ export function ShipDialog({
         <PopupFooter
           cancel="Đóng"
           onCancel={onClose}
-          {...(sentIds.length > 0 && {
-            confirm: `In ${formatCount(sentIds.length)} đơn`,
-            icon: Printer,
-            onConfirm: () => {
-              onClose();
-              onPrint(sentIds);
-            },
-          })}
+          {...(sentIds.length > 0 &&
+            can(PERM.shipmentPrint) && {
+              confirm: `In ${formatCount(sentIds.length)} đơn`,
+              icon: Printer,
+              onConfirm: () => {
+                onClose();
+                onPrint(sentIds);
+              },
+            })}
         />
       ) : (
         <PopupFooter

@@ -17,7 +17,9 @@ import type {
   ProductCover,
   Return,
   ReturnItem,
+  ShipAddress,
   Shipment,
+  UpdateOrderRequest,
   VariantSearchHit,
 } from "../../api";
 import { client } from "../../api/client.gen";
@@ -71,6 +73,20 @@ export type ReturnRow = Omit<Return, "items"> & {
 };
 /** refundAmount: số cần trả khách nhân viên sửa tay; bỏ trống thì máy chủ tính từ tiền hàng trả trừ phí. */
 export type NewReturn = CreateReturnRequest & { returnFee?: number; refundAmount?: number };
+
+/** PQ-6 cho bỏ shipAddress.phone khi sửa đơn (giữ số cũ); hợp đồng hiện tại còn bắt buộc. */
+export type UpdateOrderPatch = Omit<UpdateOrderRequest, "shipAddress"> & {
+  shipAddress?: Omit<ShipAddress, "phone"> & { phone?: string };
+};
+export const patchOrder = (key: string, id: string, body: UpdateOrderPatch) =>
+  unwrap(
+    client.patch<{ 200: Order }>({
+      url: "/api/v1/orders/{id}",
+      path: { id },
+      body,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    }),
+  );
 
 /** Mở lại đơn đã hủy, đơn về Đã xác nhận. dropCoupon: bỏ mã giảm giá cũ (mã hết hạn hoặc hết lượt). */
 export const reopenOrder = (key: string, b: { id: string; version: number; dropCoupon?: boolean }) =>

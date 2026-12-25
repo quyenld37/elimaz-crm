@@ -913,7 +913,8 @@ function setLines(o: Obj, lines: readonly Obj[]): void {
 }
 function applyFields(o: Obj, body: Obj): void {
   if (body.shipAddress !== undefined) {
-    const a = addressOf(obj(body.shipAddress));
+    // Không gửi phone (số đang bị che): giữ số cũ.
+    const a = addressOf({ phone: obj(o.shipAddress).phone, ...obj(body.shipAddress) });
     Object.assign(o, { shipAddress: a, addressComplete: a.provinceName !== undefined && a.wardName !== undefined });
   }
   for (const k of ["shippingFee", "orderDiscount", "carrierNote", "trafficSourceId"]) {

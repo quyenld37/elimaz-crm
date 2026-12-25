@@ -19,7 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
-import { ErrorBlock, FullDialog, LockedMenu, Section, formatCount, usePerms } from "../../shared/khung";
+import { ErrorBlock, FullDialog, LockedMenu, PERM, Section, formatCount, usePerms } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import { shipmentKey } from "../shipping/useShipment";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
@@ -169,8 +170,8 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     };
   }
   // Như Nhanh: in đơn chưa gửi hãng thì đơn sang Đang đóng gói; đơn Mới được xác nhận trước.
-  const fresh = can("order.confirm") ? ready.filter((o) => o.label === "new") : [];
-  const unsent = can("fulfillment.pack")
+  const fresh = can(PERM.orderConfirm) ? ready.filter((o) => o.label === "new") : [];
+  const unsent = can(PERM.shipmentPack)
     ? [...ready.filter((o) => o.label === "confirmed" && o.currentShipmentId === undefined), ...fresh]
     : [];
   const afterPrint = async () => {
@@ -198,9 +199,17 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   };
 }
 
+export const TEXT_MASKED_PRINT =
+  "SĐT khách trên phiếu đang bị che, shipper sẽ không gọi được. Nhờ người có quyền xem SĐT in";
+
 export function PrintWarnings({ job }: { job: PrintJob }) {
   return (
     <>
+      {job.ready.some((o) => isMasked(o.shipAddress?.phone ?? "")) && (
+        <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+          {TEXT_MASKED_PRINT}
+        </p>
+      )}
       {job.failed > 0 && (
         <p role="alert" className="rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg">
           {formatCount(job.failed)} đơn chưa tải được nên không có trong bản in.

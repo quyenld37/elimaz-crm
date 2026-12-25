@@ -33,7 +33,9 @@ function permissionTable(): Set<string> {
   const doc = readFileSync(join(import.meta.dirname, "..", "..", "..", "docs", "quyen.md"), "utf8");
   return new Set([...doc.matchAll(/^\| `([a-z0-9_.]+)` \|/gm)].map((m) => m[1] ?? ""));
 }
-const PERMISSIONS = permissionTable();
+// Khóa mới PQ-1 thêm ở máy chủ, chưa vào docs/quyen.md của nhánh này (docs/plan/phan-quyen-nut-don-hang.md). PQ-1 gộp
+// thì bỏ dòng này.
+const PERMISSIONS = new Set([...permissionTable(), "order.return.read", "order.deleted.read"]);
 
 /**
  * Lỗi quy ước của các mô-đun route.tsx (khóa là đường tệp, như import.meta.glob). Đủ trường, nhóm menu hợp lệ, không
@@ -245,7 +247,8 @@ describe("quyền đi kèm của màn (alsoRequires)", () => {
         <AppRoutes screens={screens} grants={grants} />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/Tài khoản của bạn không được xem Đếm/)).toBeTruthy();
+    expect(screen.getByText("Bạn không có quyền truy cập trang này")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Trở về trang chủ" }).getAttribute("href")).toBe("/");
   });
 });
 

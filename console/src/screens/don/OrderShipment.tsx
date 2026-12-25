@@ -13,6 +13,7 @@ import {
   ErrorBlock,
   LoadingLines,
   Money,
+  PERM,
   SHIPMENT_HUE,
   Section,
   StatusBadge,
@@ -24,8 +25,10 @@ import { failToast } from "./orderActions";
 import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
 
 export function OrderShipment({ o, can }: { o: Order; can: (p: string) => boolean }) {
-  const q = useCurrentShipment(o.currentShipmentId);
-  if (o.currentShipmentId === undefined) return null;
+  // Không có quyền xem vận đơn thì không có khối này và không hỏi.
+  const id = can(PERM.shipmentRead) ? o.currentShipmentId : undefined;
+  const q = useCurrentShipment(id);
+  if (id === undefined) return null;
   if (q.data !== undefined) return <Body s={q.data} o={o} can={can} />;
   return (
     <Section title="Vận chuyển">
@@ -125,7 +128,7 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
               >
                 <Copy /> Sao chép tin
               </Button>
-              {can("fulfillment.cancel") && (
+              {can(PERM.shipmentCancel) && (
                 <Button
                   variant="outline"
                   disabled={messaged.pending}

@@ -9,6 +9,7 @@ import { khachGia } from "./fakeKhach.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
+import { ACCOUNT_COOKIE, accountFromCookie, asAccount, forAccount } from "./taiKhoanGia.ts";
 
 export const DEFAULT_PROFILE: ProfileName = "thuong";
 
@@ -34,6 +35,9 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     const url = new URL(req.url ?? "/", "http://gia");
     const { pathname } = url;
     if (!/^\/(api|health)\//u.test(pathname)) {
+      // ?as= trên địa chỉ trang: nhớ tài khoản giả cho các yêu cầu API sau (qa/taiKhoanGia.ts).
+      const as = url.searchParams.get("as");
+      if (as !== null) res.setHeader("set-cookie", `${ACCOUNT_COOKIE}=${asAccount(as)}; Path=/; SameSite=Lax`);
       next();
       return;
     }
@@ -82,8 +86,13 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
 
     function send(r: FakeResult) {
       if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
+      // Tài khoản giả chỉ ở hồ sơ thường; hồ sơ dữ liệu khó giữ nguyên.
+      const body =
+        profile === "thuong" && r.status < 300
+          ? forAccount(accountFromCookie(req.headers.cookie), pathname, r.body)
+          : r.body;
       res.writeHead(r.status, { "content-type": "application/json" });
-      res.end(r.body === null && r.status === 204 ? "" : JSON.stringify(r.body));
+      res.end(body === null && r.status === 204 ? "" : JSON.stringify(body));
     }
   };
 }

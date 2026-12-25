@@ -1,0 +1,27 @@
+// SĐT bị che: sửa đơn không gửi số có dấu *, form không nhận số che gõ dở.
+import { describe, expect, it } from "vitest";
+import { addressErrors, safeUpdate } from "./formRules";
+
+const addr = { name: "Khách A", phone: "******1234", line: "Số 1", provinceCode: "", wardCode: "" };
+
+describe("SĐT bị che trong form đơn", () => {
+  it("giữ nguyên số che của đơn đang sửa thì không báo lỗi", () => {
+    expect(addressErrors(addr, false, "******1234").phone).toBeUndefined();
+  });
+  it("đơn mới, hay gõ dở trên số che: bắt gõ lại đủ số", () => {
+    expect(addressErrors(addr, false).phone).toBe("Gõ lại đủ số điện thoại");
+    expect(addressErrors({ ...addr, phone: "******12345" }, false, "******1234").phone).toBe("Gõ lại đủ số điện thoại");
+  });
+  it("sửa địa chỉ mà không gõ lại số: thân gửi đi không có phone", () => {
+    const shipAddress = { name: "Khách B", phone: "******1234", line: "Số 2" };
+    expect(safeUpdate({ version: 3, shipAddress }, "******1234")).toEqual({
+      version: 3,
+      shipAddress: { name: "Khách B", line: "Số 2" },
+    });
+  });
+  it("gõ số mới thì gửi số mới; không đổi địa chỉ thì không có shipAddress", () => {
+    const shipAddress = { name: "Khách B", phone: "0900005678", line: "Số 2" };
+    expect(safeUpdate({ version: 3, shipAddress }, "******1234").shipAddress).toEqual(shipAddress);
+    expect(safeUpdate({ version: 3 }, "******1234")).toEqual({ version: 3 });
+  });
+});

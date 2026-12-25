@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { LockedMenu, Money, Section, Thumb, formatCount, thumbSrc } from "../../shared/khung";
+import { LockedMenu, Money, PERM, Section, Thumb, formatCount, thumbSrc, usePerms } from "../../shared/khung";
 import { CustomerBar } from "../../shared/CustomerBar";
 import { useItemStock, useTimeline } from "./orderData";
 import type { PackItem, VariantHit } from "./pendingApi";
@@ -19,82 +19,90 @@ import { NextStatus, Paper, PrintWarnings, fitFrame, printFrame, usePrint } from
 import { ORDER_KINDS, printDoc, type PrintKind } from "./printTemplates";
 
 export function PackTab({ o }: { o: Order }) {
-  const job = usePrint([o.id]);
-  // Bản đem in giữ nguyên từ lúc bấm: đơn đổi trạng thái sau đó không làm khung tải lại rồi in lần hai.
-  const [sheet, setSheet] = useState<{ n: number; kind: PrintKind; html: string } | null>(null);
-  if ("gate" in job) return job.gate;
+  const { can } = usePerms();
   return (
     <>
       <div className="flex flex-col gap-4 md:gap-6 xl:flex-row">
-        <Section
-          title="In phiếu gửi"
-          outer="min-w-0 flex-1"
-          className="flex flex-col gap-4"
-          aside={<LockedMenu items={["Sửa mẫu in"]} />}
-        >
-          <PrintWarnings job={job} />
-          <NextStatus job={job} />
-          <div className="grid grid-cols-6 gap-2 md:grid-cols-5 md:gap-3">
-            {ORDER_KINDS.map((kind, i) => (
-              <Button
-                key={kind.key}
-                variant="outline"
-                className={cn(
-                  "h-auto flex-col gap-2 border-primary/30 bg-primary-soft px-1.5 py-3 whitespace-normal text-primary hover:border-primary hover:bg-primary-soft hover:text-primary max-md:text-xs md:py-5",
-                  i < 3 ? "max-md:col-span-2" : "max-md:col-span-3",
-                )}
-                disabled={job.busy}
-                onClick={() => {
-                  setSheet((s) => ({ n: (s?.n ?? 0) + 1, kind, html: printDoc(kind, job.values) }));
-                }}
-              >
-                <Paper kind={kind} />
-                <span className="text-foreground">{kind.text}</span>
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-            <Label className="text-muted-foreground">
-              Lý do không nhặt được hàng <Lock aria-label="Đang khóa" className="size-3.5" />
-            </Label>
-            <div className="flex gap-2 md:w-96">
-              <Select disabled>
-                <SelectTrigger
-                  aria-label="Lý do không nhặt được hàng"
-                  className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
-                >
-                  <SelectValue placeholder="Chọn lý do" />
-                </SelectTrigger>
-                <SelectContent />
-              </Select>
-              <Button size="lg" className="max-md:h-11" disabled>
-                <Save /> Lưu
-              </Button>
-            </div>
-          </div>
-          {sheet !== null && (
-            <iframe
-              key={sheet.n}
-              title="Bản in"
-              aria-hidden
-              tabIndex={-1}
-              sandbox="allow-same-origin allow-modals"
-              srcDoc={sheet.html}
-              // Ngoài màn hình chứ không ẩn hẳn: khung ẩn không có kích thước nên không đo được chiều dài giấy cuộn.
-              className="pointer-events-none fixed top-0 left-[-200vw] h-screen w-[900px]"
-              onLoad={(e) => {
-                fitFrame(e.currentTarget, sheet.kind);
-                printFrame(e.currentTarget);
-                job.afterPrint();
-              }}
-            />
-          )}
-        </Section>
+        {can(PERM.shipmentPrint) && <Labels o={o} />}
         <Notes id={o.id} />
       </div>
       <Products o={o} />
       <Warehouse o={o} />
     </>
+  );
+}
+
+/** Khối In phiếu gửi: chỉ dựng (và chỉ đọc vận đơn) khi có quyền in. */
+function Labels({ o }: { o: Order }) {
+  const job = usePrint([o.id]);
+  // Bản đem in giữ nguyên từ lúc bấm: đơn đổi trạng thái sau đó không làm khung tải lại rồi in lần hai.
+  const [sheet, setSheet] = useState<{ n: number; kind: PrintKind; html: string } | null>(null);
+  if ("gate" in job) return job.gate;
+  return (
+    <Section
+      title="In phiếu gửi"
+      outer="min-w-0 flex-1"
+      className="flex flex-col gap-4"
+      aside={<LockedMenu items={["Sửa mẫu in"]} />}
+    >
+      <PrintWarnings job={job} />
+      <NextStatus job={job} />
+      <div className="grid grid-cols-6 gap-2 md:grid-cols-5 md:gap-3">
+        {ORDER_KINDS.map((kind, i) => (
+          <Button
+            key={kind.key}
+            variant="outline"
+            className={cn(
+              "h-auto flex-col gap-2 border-primary/30 bg-primary-soft px-1.5 py-3 whitespace-normal text-primary hover:border-primary hover:bg-primary-soft hover:text-primary max-md:text-xs md:py-5",
+              i < 3 ? "max-md:col-span-2" : "max-md:col-span-3",
+            )}
+            disabled={job.busy}
+            onClick={() => {
+              setSheet((s) => ({ n: (s?.n ?? 0) + 1, kind, html: printDoc(kind, job.values) }));
+            }}
+          >
+            <Paper kind={kind} />
+            <span className="text-foreground">{kind.text}</span>
+          </Button>
+        ))}
+      </div>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+        <Label className="text-muted-foreground">
+          Lý do không nhặt được hàng <Lock aria-label="Đang khóa" className="size-3.5" />
+        </Label>
+        <div className="flex gap-2 md:w-96">
+          <Select disabled>
+            <SelectTrigger
+              aria-label="Lý do không nhặt được hàng"
+              className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
+            >
+              <SelectValue placeholder="Chọn lý do" />
+            </SelectTrigger>
+            <SelectContent />
+          </Select>
+          <Button size="lg" className="max-md:h-11" disabled>
+            <Save /> Lưu
+          </Button>
+        </div>
+      </div>
+      {sheet !== null && (
+        <iframe
+          key={sheet.n}
+          title="Bản in"
+          aria-hidden
+          tabIndex={-1}
+          sandbox="allow-same-origin allow-modals"
+          srcDoc={sheet.html}
+          // Ngoài màn hình chứ không ẩn hẳn: khung ẩn không có kích thước nên không đo được chiều dài giấy cuộn.
+          className="pointer-events-none fixed top-0 left-[-200vw] h-screen w-[900px]"
+          onLoad={(e) => {
+            fitFrame(e.currentTarget, sheet.kind);
+            printFrame(e.currentTarget);
+            job.afterPrint();
+          }}
+        />
+      )}
+    </Section>
   );
 }
 

@@ -46,7 +46,10 @@ export { VariantSearch } from "./VariantSearch";
 export { PickField } from "./PickField";
 export { INPUT, MoneyInput } from "./MoneyInput";
 /** Quyền của người xem: can("order.write"). */
-export { usePerms } from "./perms";
+export { PERM, allowed, usePerms, visibleItems } from "./perms";
+export type { Need } from "./perms";
+/** Trang cho đường dẫn không có quyền. */
+export { NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
 export type { Range } from "./range";

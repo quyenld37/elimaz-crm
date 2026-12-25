@@ -9,7 +9,7 @@ import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ErrorBlock } from "../../shared/khung";
+import { ErrorBlock, PERM, usePerms } from "../../shared/khung";
 import { SHIPMENT_TOPIC } from "../shipping/useShipment";
 import { CancelOrder } from "./CancelOrder";
 import { DeleteOrder } from "./DeleteOrder";
@@ -66,6 +66,7 @@ export function useOrderJobs(
   dialogs: ReactNode;
 } {
   const qc = useQueryClient();
+  const { can } = usePerms();
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ key: DialogKey; id: string } | null>(null);
   const write = useWriteAction(sendAct);
@@ -127,7 +128,7 @@ export function useOrderJobs(
         now(
           id,
           unwrap(getOrder({ path: { id } })).then((o) => {
-            onCopy(copyDraft(o));
+            onCopy(copyDraft(o, { discount: can(PERM.orderDiscount), price: can(PERM.orderPrice) }));
           }),
         );
         return;

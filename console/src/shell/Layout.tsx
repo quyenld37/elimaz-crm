@@ -27,6 +27,7 @@ import {
   SidebarProvider,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TEXT_LATER } from "../shared/khung";
@@ -43,6 +44,8 @@ export interface LayoutProps {
   email: string;
   /** Mã người đang đăng nhập (để tìm tên và vai trò); chưa biết thì chỉ hiện email. */
   userId?: string;
+  /** Chưa đọc được quyền: menu vẽ đang tải, không vẽ như không có quyền. */
+  loading?: boolean;
   /** Băng báo (Banner) đặt trên đầu nội dung. */
   banner: ReactNode;
   children: ReactNode;
@@ -96,7 +99,7 @@ const TABS: readonly { key: MenuKey; label: string }[] = [
   { key: "products", label: "Sản phẩm" },
 ];
 
-export function Layout({ screens, grants, email, userId, banner, children }: LayoutProps) {
+export function Layout({ screens, grants, email, userId, loading = false, banner, children }: LayoutProps) {
   const { pathname } = useLocation();
   const [counts, setCounts] = useState<Counts>({});
   const sections = useMemo(() => buildMenu(screens, grants), [screens, grants]);
@@ -125,7 +128,14 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
         <Sidebar collapsible="icon">
           <Brand />
           <SidebarContent role="navigation" aria-label="Menu">
-            {sections.map((sec, i) => (
+            {loading && (
+              <div role="status" aria-label="Đang tải menu" className="flex flex-col gap-2 p-3">
+                {[0, 1, 2, 3, 4, 5].map((n) => (
+                  <Skeleton key={n} className="h-8 rounded-md" />
+                ))}
+              </div>
+            )}
+            {(loading ? [] : sections).map((sec, i) => (
               <SidebarGroup key={sec.title ?? String(i)} className="py-1">
                 {sec.title !== undefined && <SidebarGroupLabel>{sec.title}</SidebarGroupLabel>}
                 <SidebarGroupContent>

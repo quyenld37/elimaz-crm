@@ -1,7 +1,9 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import type { Order } from "../../api";
+import type { Order, UpdateOrderRequest } from "../../api";
+import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
+import type { UpdateOrderPatch } from "./pendingApi";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
 import { cleanPhone, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
 
@@ -109,18 +111,30 @@ export function formMoney(
 
 export type AddressField = "phone" | "name" | "line" | "province" | "ward";
 
-/** Ô địa chỉ còn thiếu và câu nói cách sửa. `full`: đơn sẽ thành Đã xác nhận, hoặc đơn đang có địa chỉ. */
-export function addressErrors(a: AddressInput, full: boolean): Partial<Record<AddressField, string>> {
+/**
+ * Ô địa chỉ còn thiếu và câu nói cách sửa. `full`: đơn sẽ thành Đã xác nhận, hoặc đơn đang có địa chỉ. `kept`: SĐT của
+ * đơn đang sửa; số che chỉ được giữ khi y nguyên số đó.
+ */
+export function addressErrors(a: AddressInput, full: boolean, kept?: string): Partial<Record<AddressField, string>> {
   const e: Partial<Record<AddressField, string>> = {};
   const phone = cleanPhone(a.phone);
   if (phone === "") e.phone = "Nhập số điện thoại";
-  else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
+  else if (isMasked(phone)) {
+    if (phone !== kept) e.phone = "Gõ lại đủ số điện thoại";
+  } else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
   if (a.name.trim() === "") e.name = "Nhập tên khách";
   const started = a.line.trim() !== "" || a.provinceCode !== "";
   if ((full || started) && a.line.trim() === "") e.line = "Nhập số nhà, tên đường";
   if (full && a.provinceCode === "") e.province = "Chọn tỉnh, thành phố";
   if (full && a.wardCode === "") e.ward = "Chọn xã, phường";
   return e;
+}
+
+/** Thân sửa đơn đem gửi: bỏ SĐT đang che khỏi địa chỉ (`old` là SĐT của đơn đang sửa). */
+export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: string): UpdateOrderPatch {
+  if (shipAddress === undefined) return req;
+  const { phone, ...rest } = shipAddress;
+  return { ...req, shipAddress: { ...rest, ...phonePatch(old, phone) } };
 }
 
 /** Giá trị đầu của form Thêm đơn khi copy một đơn (plan việc 2, Copy đơn hàng). */
@@ -137,12 +151,18 @@ export interface FormDraft {
   staffNote: string;
 }
 
-/** Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước. */
-export function copyDraft(o: Order): FormDraft {
+/**
+ * Không mang theo: mã đơn, trạng thái, vận đơn, mã giảm giá, phí ship, tiền đã trả trước, SĐT đang che (gõ lại).
+ * `keep`: thiếu quyền chiết khấu thì bỏ chiết khấu, thiếu quyền sửa giá thì lấy giá bán (máy chủ từ chối nếu gửi).
+ */
+export function copyDraft(o: Order, keep = { discount: true, price: true }): FormDraft {
+  const address = addressOf(o.shipAddress);
+  const off = (n: number | undefined): Discount =>
+    !keep.discount || (n ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(n), unit: "đ" };
   return {
     fromCode: o.code,
     customerId: o.customerId,
-    address: addressOf(o.shipAddress),
+    address: isMasked(address.phone) ? { ...address, phone: "" } : address,
     lines: o.items.map((it, i) => ({
       key: i,
       variantId: it.variantId,
@@ -151,12 +171,12 @@ export function copyDraft(o: Order): FormDraft {
       thumb: thumbSrc(it.thumbnail),
       price: it.unitPrice,
       // Giữ đúng đơn giá của đơn gốc: -1 không bao giờ bằng giá bán nên dòng luôn gửi kèm unitPrice.
-      base: -1,
+      base: keep.price ? -1 : it.unitPrice,
       priceText: moneyInput(it.unitPrice),
       qty: String(it.qty),
-      discount: (it.lineDiscount ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(it.lineDiscount), unit: "đ" },
+      discount: off(it.lineDiscount),
     })),
-    orderDiscount: (o.orderDiscount ?? 0) === 0 ? NO_DISCOUNT : { text: moneyInput(o.orderDiscount), unit: "đ" },
+    orderDiscount: off(o.orderDiscount),
     trafficSourceId: o.trafficSourceId ?? "",
     careBy: o.careBy?.id ?? "",
     carrierNote: o.carrierNote ?? "",

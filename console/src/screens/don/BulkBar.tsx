@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { LockedItem, TEXT_LATER, formatCount } from "../../shared/khung";
+import { LockedItem, PERM, TEXT_LATER, formatCount } from "../../shared/khung";
 import { bulkReason, confirmable, sendable } from "./listRules";
 import { sendAct } from "./orderActions";
 import { ORDER_TOPIC } from "./orderData";
@@ -53,7 +53,7 @@ export function BulkBar({
   const [busy, setBusy] = useState(false);
   const [shipping, setShipping] = useState<readonly OrderRow[] | null>(null);
   const toConfirm = chosen.filter(confirmable);
-  const toShip = chosen.filter((o) => sendable(o) && (o.status === "confirmed" || can("order.confirm")));
+  const toShip = chosen.filter((o) => sendable(o) && (o.status === "confirmed" || can(PERM.orderConfirm)));
 
   // Lần lượt từng đơn: đọc lại version rồi xác nhận; đơn không thành thì còn tích và nói lý do.
   const confirmAll = async () => {
@@ -127,33 +127,39 @@ export function BulkBar({
           <X /> Bỏ chọn
         </Button>
         <span className="h-6 w-px bg-border max-md:h-px max-md:basis-full" aria-hidden />
-        <Button
-          variant="outline"
-          className={btn}
-          disabled={busy || toConfirm.length === 0 || !can("order.confirm")}
-          onClick={() => void confirmAll()}
-        >
-          {busy ? <Spinner /> : <CircleCheck />} Xác nhận {count(toConfirm.length)}
-        </Button>
-        <Button
-          className={btn}
-          disabled={busy || toShip.length === 0 || !can("fulfillment.ship")}
-          onClick={() => {
-            setShipping(toShip);
-          }}
-        >
-          <Truck /> Gửi sang hãng {count(toShip.length)}
-        </Button>
-        <Button
-          variant="outline"
-          className={btn}
-          disabled={busy}
-          onClick={() => {
-            onPrint(chosen.map((o) => o.id));
-          }}
-        >
-          <Printer /> In đơn
-        </Button>
+        {can(PERM.orderConfirm) && (
+          <Button
+            variant="outline"
+            className={btn}
+            disabled={busy || toConfirm.length === 0}
+            onClick={() => void confirmAll()}
+          >
+            {busy ? <Spinner /> : <CircleCheck />} Xác nhận {count(toConfirm.length)}
+          </Button>
+        )}
+        {can(PERM.shipmentShip) && (
+          <Button
+            className={btn}
+            disabled={busy || toShip.length === 0}
+            onClick={() => {
+              setShipping(toShip);
+            }}
+          >
+            <Truck /> Gửi sang hãng {count(toShip.length)}
+          </Button>
+        )}
+        {can(PERM.shipmentPrint) && (
+          <Button
+            variant="outline"
+            className={btn}
+            disabled={busy}
+            onClick={() => {
+              onPrint(chosen.map((o) => o.id));
+            }}
+          >
+            <Printer /> In đơn
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className={btn} disabled={busy}>

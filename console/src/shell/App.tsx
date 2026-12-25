@@ -7,7 +7,7 @@ import { RouterProvider, createBrowserRouter } from "react-router";
 
 type DataRouter = ReturnType<typeof createBrowserRouter>;
 import { getMe } from "../api";
-import { unwrap } from "../app/errors";
+import { onForbidden, unwrap } from "../app/errors";
 import type { Screen } from "../app/nav";
 import { createQueryClient, onRealtimeChanged, onRealtimeResync, queryKey } from "../app/queryClient";
 import { AppRoutes } from "../app/router";
@@ -72,7 +72,12 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
       },
     });
     const stopHealth = watchApiLive({ onChange: setApiDown });
+    // Lệnh bị 403: quyền vừa đổi, đọc lại để menu và nút theo quyền mới.
+    const stopForbidden = onForbidden(() => {
+      void qc.invalidateQueries({ queryKey: queryKey("identity.me") });
+    });
     return () => {
+      stopForbidden();
       rt.close();
       stopHealth();
     };
@@ -86,6 +91,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
         grants={grants}
         email={me.data?.email ?? ""}
         {...(me.data === undefined ? {} : { userId: me.data.userId })}
+        loading={me.data === undefined}
         banner={<Banner realtime={realtime} apiDown={apiDown} />}
       >
         {/* Chưa đọc được /api/v1/me (đang tải, API tạm ngừng, phiên hết hạn): không định tuyến với quyền rỗng, vì sẽ báo

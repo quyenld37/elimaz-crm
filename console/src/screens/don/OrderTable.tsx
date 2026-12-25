@@ -27,7 +27,9 @@ import {
   thumbSrc,
   ColumnHead,
   ColumnTable,
+  PERM,
 } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import { areaText, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
 import type { OrderColumnId } from "./orderColumns";
@@ -126,31 +128,37 @@ function PhoneMenu({ o, p }: { o: OrderRow; p: RowProps }) {
         >
           <Filter /> Lọc đơn của khách
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className="py-1.5"
-          disabled={!p.can("order.create")}
-          onSelect={() => {
-            p.newFor(o.customerId);
-          }}
-        >
-          <Plus /> Tạo đơn cho khách
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="py-1.5">
-          <a href={`tel:${phone}`}>
-            <Phone /> Gọi điện
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="py-1.5"
-          onSelect={() =>
-            void navigator.clipboard.writeText(phone).then(
-              () => toast.success("Đã sao chép số"),
-              () => toast.error("Trình duyệt không cho sao chép"),
-            )
-          }
-        >
-          <Copy /> Sao chép số
-        </DropdownMenuItem>
+        {p.can(PERM.orderCreate) && (
+          <DropdownMenuItem
+            className="py-1.5"
+            onSelect={() => {
+              p.newFor(o.customerId);
+            }}
+          >
+            <Plus /> Tạo đơn cho khách
+          </DropdownMenuItem>
+        )}
+        {/* Số đang bị che: không gọi, không sao chép được. */}
+        {!isMasked(phone) && (
+          <>
+            <DropdownMenuItem asChild className="py-1.5">
+              <a href={`tel:${phone}`}>
+                <Phone /> Gọi điện
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="py-1.5"
+              onSelect={() =>
+                void navigator.clipboard.writeText(phone).then(
+                  () => toast.success("Đã sao chép số"),
+                  () => toast.error("Trình duyệt không cho sao chép"),
+                )
+              }
+            >
+              <Copy /> Sao chép số
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

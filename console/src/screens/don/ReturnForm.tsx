@@ -31,6 +31,7 @@ import {
   moneyInput,
   parseMoney,
   thumbSrc,
+  PERM,
   usePerms,
 } from "../../shared/khung";
 import { ORDER_TOPIC, entityMeta } from "./orderData";
@@ -128,7 +129,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const [picks, setPicks] = useState<ReadonlyMap<string, Pick>>(new Map());
   const [fee, setFee] = useState("");
   const [note, setNote] = useState("");
-  const canReceive = can("order.return.receive");
+  const canReceive = can(PERM.returnReceive);
   // Trạng thái đơn trả: Thành công là hàng đã về, nhập kho và ghi tiền hoàn luôn; Đang chuyển chỉ tạo phiếu. Mặc định
   // Đang chuyển như Nhanh.
   const [here, setHere] = useState(false);
@@ -168,7 +169,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const typed = refundText === null ? auto : parseMoney(refundText);
   const refundError = typed === null ? "Số tiền chưa đúng" : typed > goods ? "Lớn hơn tiền hàng trả" : null;
   const refund = typed ?? 0;
-  const canPay = can("cash.refunds.record");
+  const canPay = can(PERM.refundRecord);
   const ok =
     returnErrors(rows.map((r) => ({ remaining: r.l.remaining, qty: r.qty }))).length === 0 &&
     chosen.every((r) => r.bad === null) &&
@@ -354,9 +355,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="shipping">Đang chuyển</SelectItem>
-                  <SelectItem value="delivered" disabled={!canReceive}>
-                    Thành công
-                  </SelectItem>
+                  {canReceive && <SelectItem value="delivered">Thành công</SelectItem>}
                 </SelectContent>
               </Select>
             </Field>

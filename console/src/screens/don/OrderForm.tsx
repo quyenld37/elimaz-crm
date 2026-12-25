@@ -56,6 +56,7 @@ import {
   thumbSrc,
   useDebounced,
   useLeaveGuard,
+  PERM,
   usePerms,
   vnMidnight,
 } from "../../shared/khung";
@@ -74,12 +75,14 @@ import {
   type PickedCustomer,
 } from "../len-don/orderRules";
 import { AreaField } from "../../shared/AreaField";
+import { isMasked } from "../../shared/phone";
 import { CustomerBar } from "../../shared/CustomerBar";
 import {
   NO_DISCOUNT,
   addressErrors,
   formMoney,
   qtyOf,
+  safeUpdate,
   type AddressField,
   type Discount,
   type EditLine,
@@ -220,8 +223,16 @@ export function OrderForm({
   const [printNote, setPrintNote] = useState(draft?.carrierNote ?? order?.carrierNote ?? "");
   const [staffNote, setStaffNote] = useState(draft?.staffNote ?? "");
   const [parcel, setParcel] = useState<ParcelDraft>(() => (order === undefined ? EMPTY_PARCEL : parcelOf(order.id)));
-  const targets = targetsOf(order);
-  const [target, setTarget] = useState<Target>(targets[0]?.key ?? "keep");
+  // Trạng thái lưu được theo quyền: xác nhận (và mở lại đơn) cần quyền xác nhận; chờ khách, hết hàng, đưa về Mới của đơn
+  // có sẵn cần quyền hủy đơn.
+  const targets = targetsOf(order).filter(
+    (t) =>
+      t.key === "keep" ||
+      (order === undefined && t.key === "new") ||
+      can(t.key === "confirmed" ? PERM.orderConfirm : PERM.orderCancel),
+  );
+  const [chosen, setTarget] = useState<Target | null>(null);
+  const target: Target = chosen ?? targets[0]?.key ?? "keep";
   const [tried, setTried] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   /** Mọi thay đổi của nhân viên đi qua đây để biết form còn thay đổi chưa lưu. */
@@ -248,9 +259,11 @@ export function OrderForm({
     // Không có mặc định: địa chỉ thêm gần nhất, như danh sách khách (máy chủ trả cũ trước).
     const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses.at(-1);
     const phone = c.identities.find((i) => i.kind === "phone")?.value ?? "";
+    // Số đang bị che thì không điền: nhân viên gõ số người nhận.
+    const open = (a: AddressInput) => (isMasked(a.phone) ? { ...a, phone: "" } : a);
     // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
     setAddress((now) =>
-      saved === undefined ? { ...now, name: c.fullName, phone: displayPhone(phone) } : addressOf(saved.address),
+      open(saved === undefined ? { ...now, name: c.fullName, phone: displayPhone(phone) } : addressOf(saved.address)),
     );
   }, [profile.data, pickedId]);
 
@@ -306,7 +319,7 @@ export function OrderForm({
     order === undefined ||
     target === "confirmed" ||
     (target === "keep" && order.shipAddress?.line !== undefined && order.shipAddress.line !== "");
-  const errors = addressErrors(address, full);
+  const errors = addressErrors(address, full, order === undefined ? undefined : addressOf(order.shipAddress).phone);
   if (order === undefined && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
   const badSize = sizeOf(parcel) === null;
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
@@ -378,7 +391,8 @@ export function OrderForm({
     const patch = scope === undefined ? null : buildUpdate(state, order, scope);
     const care = scope?.careBy === true && careBy !== "" && careBy !== order.careBy?.id ? { careBy } : {};
     if (patch === null && Object.keys(care).length === 0) return order;
-    const r = await act.run({ kind: "update", id: order.id, req: { version: order.version ?? 0, ...patch, ...care } });
+    const req = safeUpdate({ version: order.version ?? 0, ...patch, ...care }, order.shipAddress?.phone ?? "");
+    const r = await act.run({ kind: "update", id: order.id, req });
     if (r.ok) return r.data;
     failToast(`Chưa lưu được đơn ${order.code}`, r.error);
     setFailed(r.error);
@@ -431,7 +445,7 @@ export function OrderForm({
       if (r.ok) saved = r.data;
       else problems.push(`Chưa đổi được trạng thái: ${errorMessage(r.error)}`);
     }
-    if (staffNote.trim() !== "") {
+    if (can(PERM.orderNote) && staffNote.trim() !== "") {
       const r = await note.run({ id: saved.id, body: staffNote.trim() });
       if (!r.ok) problems.push(`Chưa lưu được ghi chú CSKH: ${errorMessage(r.error)}`);
     }
@@ -527,26 +541,29 @@ export function OrderForm({
                     })}
                   />
                 </Field>
-                <Field className="gap-1.5">
-                  <FieldLabel htmlFor="don-ghi-chu-nv">Ghi chú CSKH (nội bộ)</FieldLabel>
-                  <Textarea
-                    id="don-ghi-chu-nv"
-                    placeholder="Chỉ nhân viên shop đọc được"
-                    rows={2}
-                    maxLength={2000}
-                    disabled={!can("order.update")}
-                    value={staffNote}
-                    onChange={edit((e: { target: { value: string } }) => {
-                      setStaffNote(e.target.value);
-                    })}
-                  />
-                </Field>
+                {can(PERM.orderNote) && (
+                  <Field className="gap-1.5">
+                    <FieldLabel htmlFor="don-ghi-chu-nv">Ghi chú CSKH (nội bộ)</FieldLabel>
+                    <Textarea
+                      id="don-ghi-chu-nv"
+                      placeholder="Chỉ nhân viên shop đọc được"
+                      rows={2}
+                      maxLength={2000}
+                      value={staffNote}
+                      onChange={edit((e: { target: { value: string } }) => {
+                        setStaffNote(e.target.value);
+                      })}
+                    />
+                  </Field>
+                )}
               </div>
             </CustomerSection>
             <ProductSection
               lines={known}
               money={money}
               disabled={noLines}
+              canPrice={can(PERM.orderPrice)}
+              canDiscount={can(PERM.orderDiscount)}
               missing={tried && lines.length === 0}
               onAdd={addVariant}
               onLine={setLine}
@@ -570,6 +587,7 @@ export function OrderForm({
                   error={waitFee && tried ? "Chưa có phí HVC mới. Bấm Tính lại phí hoặc bỏ tích." : money.shipError}
                   disabled={scope !== undefined && !scope.shipping}
                   follow={follow}
+                  noFollow={!can(PERM.shipmentQuote)}
                   followHint={follow || carrierFee !== null ? null : "Tích được khi đơn đã có phí SPX."}
                   onChange={edit(setTypedFee)}
                   onFollow={edit((on: boolean) => {
@@ -582,7 +600,7 @@ export function OrderForm({
               {badSize && (
                 <FieldError data-bad="true">Kích thước: điền đủ dài, rộng, cao bằng số, hoặc bỏ trống.</FieldError>
               )}
-              {order === undefined ? (
+              {!can(PERM.shipmentQuote) ? null : order === undefined ? (
                 <p className="text-muted-foreground">Bảng giá SPX hiện ngay sau khi lưu đơn.</p>
               ) : order.currentShipmentId === undefined && order.label !== "cancelled" ? (
                 <>
@@ -624,14 +642,21 @@ export function OrderForm({
               <LockedItems items={["Thêm nguồn", "Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý"]} />
             </Section>
             <Section title="Thanh toán" className="flex flex-col gap-3">
-              <DiscountField
-                id="don-giam"
-                label="Chiết khấu cả đơn"
-                value={orderDiscount}
-                error={money.orderError}
-                disabled={scope !== undefined && !scope.discounts}
-                onChange={edit(setOrderDiscount)}
-              />
+              {can(PERM.orderDiscount) ? (
+                <DiscountField
+                  id="don-giam"
+                  label="Chiết khấu cả đơn"
+                  value={orderDiscount}
+                  error={money.orderError}
+                  disabled={scope !== undefined && !scope.discounts}
+                  onChange={edit(setOrderDiscount)}
+                />
+              ) : (
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted-foreground">Chiết khấu cả đơn</span>
+                  <Money value={money.orderDiscount} />
+                </div>
+              )}
               <Field className="gap-1.5" data-invalid={couponError !== null}>
                 <FieldLabel htmlFor="don-ma">Mã giảm giá</FieldLabel>
                 <InputGroup className={INPUT}>
@@ -699,36 +724,45 @@ export function OrderForm({
         <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-4 gap-y-3">
           <div className="flex items-center gap-3 max-md:min-w-0 max-md:flex-1">
             <span className="text-small font-semibold text-foreground-mid max-md:sr-only">Trạng thái đơn hàng</span>
-            <Select
-              value={target}
-              disabled={targets.length < 2 || saving}
-              onValueChange={(v) => {
-                const t = targets.find((x) => x.key === v);
-                if (t !== undefined) edit(setTarget)(t.key);
-              }}
-            >
-              <SelectTrigger
-                aria-label="Trạng thái đơn hàng"
-                className="data-[size=default]:h-11 max-md:w-full md:min-w-52"
+            {/* Thiếu quyền nên không đổi được trạng thái: hiện chữ, không để ô chọn khóa. */}
+            {targets.length < 2 && targetsOf(order).length > 1 ? (
+              targets.map((t) => (
+                <StatusBadge key={t.key} hue={t.hue}>
+                  {t.text}
+                </StatusBadge>
+              ))
+            ) : (
+              <Select
+                value={target}
+                disabled={targets.length < 2 || saving}
+                onValueChange={(v) => {
+                  const t = targets.find((x) => x.key === v);
+                  if (t !== undefined) edit(setTarget)(t.key);
+                }}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {targets.map((t) => (
-                  <SelectItem key={t.key} value={t.key} className="py-2">
-                    <StatusBadge hue={t.hue}>{t.text}</StatusBadge>
-                  </SelectItem>
-                ))}
-                {order === undefined &&
-                  LOCKED_TARGETS.map((t) => (
-                    <SelectItem key={t} value={t} disabled className="py-2">
-                      <span className="flex items-center gap-2">
-                        {t} <Lock aria-label="Đang khóa" className="size-3.5" />
-                      </span>
+                <SelectTrigger
+                  aria-label="Trạng thái đơn hàng"
+                  className="data-[size=default]:h-11 max-md:w-full md:min-w-52"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {targets.map((t) => (
+                    <SelectItem key={t.key} value={t.key} className="py-2">
+                      <StatusBadge hue={t.hue}>{t.text}</StatusBadge>
                     </SelectItem>
                   ))}
-              </SelectContent>
-            </Select>
+                  {order === undefined &&
+                    LOCKED_TARGETS.map((t) => (
+                      <SelectItem key={t} value={t} disabled className="py-2">
+                        <span className="flex items-center gap-2">
+                          {t} <Lock aria-label="Đang khóa" className="size-3.5" />
+                        </span>
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
           <dl className="ml-auto flex h-11 items-stretch overflow-hidden rounded-lg border border-st-green-line">
             {carrierFee !== null && money.totals !== null && (
@@ -757,9 +791,17 @@ export function OrderForm({
             </div>
           </dl>
           <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-            <Button size="lg" variant="outline" className="h-11 px-4" disabled={saving} onClick={() => void save(true)}>
-              <Printer /> Lưu và in
-            </Button>
+            {can(PERM.shipmentPrint) && (
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-11 px-4"
+                disabled={saving}
+                onClick={() => void save(true)}
+              >
+                <Printer /> Lưu và in
+              </Button>
+            )}
             <Button size="lg" className="h-11 px-6 md:min-w-32" disabled={saving} onClick={() => void save(false)}>
               {saving ? <Spinner /> : <Save />} Lưu
             </Button>
@@ -953,6 +995,8 @@ function ProductSection({
   lines,
   money,
   disabled,
+  canPrice,
+  canDiscount,
   missing,
   onAdd,
   onLine,
@@ -961,6 +1005,9 @@ function ProductSection({
   lines: readonly EditLine[];
   money: ReturnType<typeof formMoney>;
   disabled: boolean;
+  /** Thiếu quyền sửa giá, chiết khấu: hiện số dạng chữ. */
+  canPrice: boolean;
+  canDiscount: boolean;
   missing: boolean;
   onAdd: (v: VariantHit) => void;
   onLine: (key: number, patch: Partial<EditLine>) => void;
@@ -1094,16 +1141,20 @@ function ProductSection({
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className={label}>Giá bán</span>
-                    <MoneyInput
-                      label={`Giá bán ${l.name}`}
-                      placeholder="VD: 399.000"
-                      value={l.priceText}
-                      disabled={disabled}
-                      invalid={badPrice}
-                      onChange={(priceText) => {
-                        onLine(l.key, { priceText, price: parseMoney(priceText) ?? l.price });
-                      }}
-                    />
+                    {canPrice ? (
+                      <MoneyInput
+                        label={`Giá bán ${l.name}`}
+                        placeholder="VD: 399.000"
+                        value={l.priceText}
+                        disabled={disabled}
+                        invalid={badPrice}
+                        onChange={(priceText) => {
+                          onLine(l.key, { priceText, price: parseMoney(priceText) ?? l.price });
+                        }}
+                      />
+                    ) : (
+                      <Money value={l.price} />
+                    )}
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className={label}>Số lượng</span>
@@ -1119,14 +1170,18 @@ function ProductSection({
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className={label}>Chiết khấu</span>
-                    <DiscountInput
-                      label={`Chiết khấu ${l.name}`}
-                      value={l.discount}
-                      disabled={disabled}
-                      onChange={(discount) => {
-                        onLine(l.key, { discount });
-                      }}
-                    />
+                    {canDiscount ? (
+                      <DiscountInput
+                        label={`Chiết khấu ${l.name}`}
+                        value={l.discount}
+                        disabled={disabled}
+                        onChange={(discount) => {
+                          onLine(l.key, { discount });
+                        }}
+                      />
+                    ) : (
+                      <Money value={off} />
+                    )}
                   </div>
                   <div className="flex flex-col text-right">
                     <span className={label}>Thành tiền</span>
