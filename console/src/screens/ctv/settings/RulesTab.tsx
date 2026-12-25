@@ -7,6 +7,7 @@ import {
   approveAffiliateCommissionRule,
   createAffiliateCommissionRule,
   listAffiliateCommissionRules,
+  listAffiliates,
   listCategories,
   previewAffiliateCommissionRule,
   retireAffiliateCommissionRule,
@@ -52,7 +53,6 @@ import {
 } from "../../../shared/khung";
 import { usePayoutSettings } from "../PayoutRunDialog";
 import { OPEN_TIERS, TIER_TEXT } from "../ctvRules";
-import { listCtv } from "../pendingApi";
 import {
   RULE_STATE_HUE,
   RULE_STATE_TEXT,
@@ -374,11 +374,13 @@ function CtvPick({
   id,
   value,
   disabled,
+  invalid = false,
   onPick,
 }: {
   id: string;
   value: { id: string; text: string } | null;
   disabled: boolean;
+  invalid?: boolean;
   onPick: (v: { id: string; text: string } | null) => void;
 }) {
   const [text, setText] = useState("");
@@ -386,7 +388,7 @@ function CtvPick({
   const hits = useQuery({
     queryKey: queryKey("affiliate", "list", { q, limit: 10 }),
     enabled: q !== "",
-    queryFn: () => listCtv({ q, limit: 10 }),
+    queryFn: () => unwrap(listAffiliates({ query: { q, limit: 10 } })),
   });
   if (value !== null)
     return (
@@ -409,6 +411,7 @@ function CtvPick({
       onValue={setText}
       items={q === "" || hits.isError ? undefined : hits.data?.items}
       loading={q !== "" && hits.isFetching}
+      aria-invalid={invalid}
       empty={hits.isError ? "Chưa tìm được CTV. Thử lại sau." : `Không có CTV nào khớp "${q}".`}
       itemKey={(a) => a.id}
       render={(a) => (
@@ -453,6 +456,7 @@ const draftOf = (r: CommissionRule | undefined): RuleDraft => ({
   scope: r?.scope ?? "default",
   tier: r?.tier ?? "ctv",
   affiliateId: r?.affiliateId ?? "",
+  goods: r?.productId !== undefined ? "product" : r?.categoryId !== undefined ? "category" : "all",
   productId: r?.productId ?? "",
   categoryId: r?.categoryId ?? "",
   rate: r === undefined ? "" : ratePercent(r.rateBp),
@@ -460,7 +464,7 @@ const draftOf = (r: CommissionRule | undefined): RuleDraft => ({
   to: "",
 });
 
-type Goods = "all" | "product" | "category";
+type Goods = RuleDraft["goods"];
 
 function RuleForm({
   from,
@@ -476,9 +480,9 @@ function RuleForm({
   const [draft, setDraft] = useState(start);
   const [ctv, setCtv] = useState<{ id: string; text: string } | null>(null);
   const [product, setProduct] = useState("");
-  const [goods, setGoods] = useState<Goods>("product");
   const [tried, setTried] = useState(false);
-  const categories = useCategories();
+  // Danh mục đã xóa vẫn có trong câu trả lời (để đọc tên ở quy tắc cũ), không cho chọn mới.
+  const live = useCategories().filter((c) => c.status === "active");
   const { can } = usePerms();
   const leave = useLeaveGuard("Quy tắc");
   leave.setDirty(JSON.stringify(draft) !== JSON.stringify(start));
@@ -509,11 +513,7 @@ function RuleForm({
       onClose();
     }
   };
-  const pickGoods = (next: Goods) => {
-    setGoods(next);
-    setProduct("");
-    set({ productId: "", categoryId: "" });
-  };
+  const { goods } = draft;
   const goodsOptions: readonly { key: Goods; text: string }[] = [
     ...(draft.scope === "affiliate" ? [{ key: "all" as const, text: "Mọi sản phẩm" }] : []),
     { key: "product", text: "Một sản phẩm" },
@@ -563,8 +563,8 @@ function RuleForm({
                   if (scope === undefined) return;
                   setCtv(null);
                   setProduct("");
-                  setGoods(scope === "affiliate" ? "all" : "product");
-                  set({ scope, affiliateId: "", productId: "", categoryId: "" });
+                  const first = scope === "affiliate" ? "all" : "product";
+                  set({ scope, affiliateId: "", goods: first, productId: "", categoryId: "" });
                 }}
               >
                 <SelectTrigger
@@ -608,10 +608,11 @@ function RuleForm({
             </Field>
           )}
           {!fixed && draft.scope === "affiliate" && (
-            <Field className="gap-1.5">
+            <Field className="gap-1.5" data-invalid={shown.ctv !== undefined}>
               <FieldLabel htmlFor="qt-ctv">CTV *</FieldLabel>
               <CtvPick
                 id="qt-ctv"
+                invalid={shown.ctv !== undefined}
                 value={ctv}
                 disabled={busy}
                 onPick={(v) => {
@@ -619,6 +620,7 @@ function RuleForm({
                   set({ affiliateId: v?.id ?? "" });
                 }}
               />
+              {shown.ctv !== undefined && <FieldError>{shown.ctv}</FieldError>}
             </Field>
           )}
           {!fixed && (draft.scope === "product" || draft.scope === "affiliate") && (
@@ -633,7 +635,9 @@ function RuleForm({
                 value={goods}
                 onValueChange={(v) => {
                   const next = goodsOptions.find((o) => o.key === v);
-                  if (next !== undefined) pickGoods(next.key);
+                  if (next === undefined) return;
+                  setProduct("");
+                  set({ goods: next.key, productId: "", categoryId: "" });
                 }}
               >
                 {goodsOptions.map((o) => (
@@ -679,7 +683,7 @@ function RuleForm({
                     <SelectValue placeholder="Chọn danh mục" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.map((c) => (
+                    {live.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
                       </SelectItem>

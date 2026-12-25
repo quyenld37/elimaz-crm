@@ -5,7 +5,12 @@ import { useState, type MouseEvent } from "react";
 import { useSearchParams } from "react-router";
 import { Download, ReceiptText, Search } from "lucide-react";
 import { toast } from "sonner";
-import { exportAffiliateCommissions, type Commission, type CommissionStatus } from "../../api";
+import {
+  exportAffiliateCommissions,
+  listAffiliateCommissions,
+  type Commission,
+  type CommissionStatus,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -48,7 +53,6 @@ import {
   waitingOf,
 } from "./commissionRules";
 import { CtvLink, OrderLink } from "./ledgerLinks";
-import { listCommissions } from "./pendingApi";
 
 type ColumnId = "order" | "ctv" | "product" | "eligible" | "rate" | "amount" | "status";
 
@@ -97,7 +101,7 @@ export function CommissionTable({ affiliateId }: { affiliateId?: string }) {
   const list = useQuery({
     queryKey: queryKey("affiliate", "commissions", query),
     placeholderData: keepPreviousData,
-    queryFn: () => listCommissions(query),
+    queryFn: () => unwrap(listAffiliateCommissions({ query })),
   });
   const rows = list.data?.items ?? [];
   const from = pages.cursors.length * Number(size);

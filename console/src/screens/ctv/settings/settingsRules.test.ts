@@ -158,6 +158,7 @@ describe("quy tắc", () => {
     scope: "product",
     tier: "ctv",
     affiliateId: "",
+    goods: "product",
     productId: "p1",
     categoryId: "",
     rate: "15",
@@ -189,8 +190,16 @@ describe("quy tắc", () => {
     expect(validateRule({ ...draft, from: "2026-12-25" }, "2026-12-25").from).toBeDefined();
     expect(validateRule({ ...draft, rate: "31" }, "2026-12-25").rate).toBeDefined();
     expect(validateRule({ ...draft, productId: "" }, "2026-12-25").target).toBeDefined();
-    expect(validateRule({ ...draft, scope: "affiliate" }, "2026-12-25").target).toBeDefined();
+    // Thiếu CTV báo ở ô CTV, không báo ở ô sản phẩm.
+    expect(validateRule({ ...draft, scope: "affiliate" }, "2026-12-25")).toEqual({ ctv: "Chọn CTV" });
     expect(validateRule({ ...draft, from: "2026-12-30", to: "2026-12-29" }, "2026-12-25").to).toBeDefined();
+  });
+
+  it("Riêng CTV: chọn một sản phẩm mà bỏ trống thì không lưu, kẻo áp cho mọi sản phẩm", () => {
+    const own: RuleDraft = { ...draft, scope: "affiliate", affiliateId: "a9", productId: "" };
+    expect(validateRule(own, "2026-12-25")).toEqual({ target: "Chọn sản phẩm" });
+    expect(validateRule({ ...own, goods: "category" }, "2026-12-25")).toEqual({ target: "Chọn danh mục" });
+    expect(validateRule({ ...own, goods: "all" }, "2026-12-25")).toEqual({});
   });
 
   it("trạng thái theo ngày hiệu lực", () => {

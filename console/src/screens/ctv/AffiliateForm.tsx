@@ -43,7 +43,6 @@ import {
   validateAffiliate,
   type AffiliateDraft,
 } from "./ctvRules";
-import { phoneOwnerOf } from "./pendingApi";
 
 function Text({
   id,
@@ -372,3 +371,9 @@ export function AffiliateEditForm({
 }
 
 const isPhoneTaken = (e: unknown) => e instanceof ApiError && e.code === "affiliate_phone_taken";
+
+/** Hồ sơ đang giữ SĐT, để đưa link mở; máy chủ không kèm thì chỉ báo lỗi. */
+function phoneOwnerOf(e: unknown): string | null {
+  const id = e instanceof ApiError && isPhoneTaken(e) ? e.details.affiliateId : undefined;
+  return typeof id === "string" ? id : null;
+}

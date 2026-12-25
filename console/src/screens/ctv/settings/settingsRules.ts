@@ -201,6 +201,8 @@ export interface RuleDraft {
   scope: Scope;
   tier: AffiliateTier;
   affiliateId: string;
+  /** Áp cho gì; "all" chỉ có ở Riêng CTV. */
+  goods: "all" | "product" | "category";
   productId: string;
   categoryId: string;
   rate: string;
@@ -211,15 +213,22 @@ export interface RuleDraft {
 
 const spaced = (s: string) => s.trim().replace(/\s+/gu, " ");
 
-export type RuleErrors = Partial<Record<"name" | "target" | "rate" | "from" | "to", string>>;
+export type RuleErrors = Partial<Record<"name" | "ctv" | "target" | "rate" | "from" | "to", string>>;
 
 /** `today`: ngày hôm nay ở Việt Nam. Bỏ trống ngày bắt đầu là từ lúc duyệt. */
 export function validateRule(d: RuleDraft, today: string): RuleErrors {
   const out: RuleErrors = {};
   const name = Array.from(spaced(d.name)).length;
   if (name < 1 || name > 120) out.name = "Nhập tên, tối đa 120 chữ";
-  if (d.scope === "affiliate" && d.affiliateId === "") out.target = "Chọn CTV";
-  if (d.scope === "product" && d.productId === "" && d.categoryId === "") out.target = "Chọn sản phẩm hoặc danh mục";
+  if (d.scope === "affiliate" && d.affiliateId === "") out.ctv = "Chọn CTV";
+  // Bỏ trống mà vẫn lưu ở Riêng CTV thì quy tắc áp cho mọi sản phẩm.
+  if (
+    (d.scope === "product" || d.scope === "affiliate") &&
+    d.goods !== "all" &&
+    d.productId === "" &&
+    d.categoryId === ""
+  )
+    out.target = d.goods === "product" ? "Chọn sản phẩm" : "Chọn danh mục";
   if (rateBp(d.rate) === null) out.rate = "Nhập tỷ lệ từ 0 đến 30%";
   if (d.from !== "" && d.from <= today) out.from = "Chọn ngày sau hôm nay, hoặc bỏ trống để tính từ lúc duyệt";
   if (d.to !== "" && d.to < (d.from === "" ? today : d.from)) out.to = "Ngày kết thúc phải từ ngày bắt đầu";

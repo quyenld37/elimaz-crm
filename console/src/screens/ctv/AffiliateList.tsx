@@ -4,7 +4,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "react-router";
 import { Plus, Search, UserSearch, Users } from "lucide-react";
-import type { AffiliateListItem } from "../../api";
+import { listAffiliates, type AffiliateListItem } from "../../api";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,6 @@ import {
 import { AffiliateDialog } from "./AffiliateDialog";
 import { AffiliateForm } from "./AffiliateForm";
 import { OPEN_TIERS, STATUS_HUE, STATUS_TEXT, TABS, TIER_TEXT, readUrl } from "./ctvRules";
-import { listCtv } from "./pendingApi";
 
 type ColumnId = "ctv" | "joined" | "papers" | "recent" | "pending" | "approved" | "status";
 
@@ -98,7 +98,7 @@ export function AffiliateList() {
   const list = useQuery({
     queryKey: queryKey("affiliate", "list", query),
     placeholderData: keepPreviousData,
-    queryFn: () => listCtv(query),
+    queryFn: () => unwrap(listAffiliates({ query })),
   });
   const rows = list.data?.items ?? [];
   const from = pages.cursors.length * Number(size);

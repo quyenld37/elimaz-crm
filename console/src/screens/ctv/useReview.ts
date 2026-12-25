@@ -1,9 +1,8 @@
 // Ba nhóm của Cần xem (plan việc 4): đơn đang giữ lại, hoa hồng chưa có quy tắc, sổ lệch. Sổ hoa hồng cũng đọc để đếm.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { listAffiliateAttributions, listAffiliateReconcileRuns } from "../../api";
+import { listAffiliateAttributions, listAffiliateCommissions, listAffiliateReconcileRuns } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { listCommissions } from "./pendingApi";
 
 const PAGE = 20;
 
@@ -23,7 +22,11 @@ export function useReview() {
     queryKey: queryKey("affiliate", "commissions", "missing-rule"),
     initialPageParam: "",
     queryFn: ({ pageParam }) =>
-      listCommissions({ missingRule: true, limit: PAGE, ...(pageParam === "" ? {} : { cursor: pageParam }) }),
+      unwrap(
+        listAffiliateCommissions({
+          query: { missingRule: true, limit: PAGE, ...(pageParam === "" ? {} : { cursor: pageParam }) },
+        }),
+      ),
     getNextPageParam: (last) => last.nextCursor,
   });
   const reconcile = useQuery({
