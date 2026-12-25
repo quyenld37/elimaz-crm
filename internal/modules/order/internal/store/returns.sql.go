@@ -62,9 +62,12 @@ func (q *Queries) CarrierReturnOfShipment(ctx context.Context, arg CarrierReturn
 
 const getReturnRow = `-- name: GetReturnRow :one
 SELECT r.id, r.code, r.order_id, r.shipment_id, r.kind, r.status, r.reason, r.refund_amount, r.replacement_order_id,
-       r.received_at, r.created_at, r.version, r.return_fee, r.return_order_id, coalesce(ro.code, '')::text AS return_order_code
+       r.received_at, r.created_at, r.version, r.return_fee, r.return_order_id, coalesce(ro.code, '')::text AS return_order_code,
+       o.code AS order_code, root.full_name AS customer_name, o.ship_phone, r.created_by
 FROM ord.returns AS r
 JOIN ord.orders AS o ON o.id = r.order_id
+JOIN customer.customers_v AS c ON c.id = o.customer_id
+JOIN customer.customers_v AS root ON root.id = c.root_id
 LEFT JOIN ord.orders AS ro ON ro.id = r.return_order_id AND ro.seller_id = o.seller_id
 WHERE r.id = $1 AND o.seller_id = $2
 `
@@ -90,6 +93,10 @@ type GetReturnRowRow struct {
 	ReturnFee          int64
 	ReturnOrderID      pgtype.UUID
 	ReturnOrderCode    string
+	OrderCode          string
+	CustomerName       string
+	ShipPhone          string
+	CreatedBy          pgtype.UUID
 }
 
 func (q *Queries) GetReturnRow(ctx context.Context, arg GetReturnRowParams) (GetReturnRowRow, error) {
@@ -111,6 +118,10 @@ func (q *Queries) GetReturnRow(ctx context.Context, arg GetReturnRowParams) (Get
 		&i.ReturnFee,
 		&i.ReturnOrderID,
 		&i.ReturnOrderCode,
+		&i.OrderCode,
+		&i.CustomerName,
+		&i.ShipPhone,
+		&i.CreatedBy,
 	)
 	return i, err
 }
@@ -214,11 +225,20 @@ func (q *Queries) InsertReturnItem(ctx context.Context, arg InsertReturnItemPara
 }
 
 const listReturnItemsOf = `-- name: ListReturnItemsOf :many
-SELECT id, return_id, order_item_id, quantity, condition, refund_amount, sellable_qty, damaged_qty, missing_qty
-FROM ord.return_items
-WHERE return_id = ANY ($1::uuid[])
-ORDER BY return_id, id
+SELECT ri.id, ri.return_id, ri.order_item_id, ri.quantity, ri.condition, ri.refund_amount, ri.sellable_qty, ri.damaged_qty,
+       ri.missing_qty, i.name_snapshot, i.sku_snapshot, i.unit_price, i.variant_id, v.product_id,
+       (i.line_discount * ri.quantity / i.quantity)::bigint AS discount
+FROM ord.return_items AS ri
+JOIN ord.order_items AS i ON i.id = ri.order_item_id AND i.seller_id = $1
+LEFT JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id AND v.seller_id = i.seller_id
+WHERE ri.return_id = ANY ($2::uuid[])
+ORDER BY ri.return_id, ri.id
 `
+
+type ListReturnItemsOfParams struct {
+	SellerID  uuid.UUID
+	ReturnIds []uuid.UUID
+}
 
 type ListReturnItemsOfRow struct {
 	ID           uuid.UUID
@@ -230,11 +250,18 @@ type ListReturnItemsOfRow struct {
 	SellableQty  int32
 	DamagedQty   int32
 	MissingQty   int32
+	NameSnapshot string
+	SkuSnapshot  string
+	UnitPrice    int64
+	VariantID    uuid.UUID
+	ProductID    pgtype.UUID
+	Discount     int64
 }
 
-// Dòng của các phiếu ids (bên gọi đã đọc phiếu qua đơn của người bán).
-func (q *Queries) ListReturnItemsOf(ctx context.Context, returnIds []uuid.UUID) ([]ListReturnItemsOfRow, error) {
-	rows, err := q.db.Query(ctx, listReturnItemsOf, returnIds)
+// Dòng của các phiếu ids (bên gọi đã đọc phiếu qua đơn của người bán) kèm tên, SKU, giá lúc mua; discount: phần giảm
+// của dòng đơn chia theo số trả, làm tròn xuống; product_id: mẫu của biến thể, để lấy ảnh.
+func (q *Queries) ListReturnItemsOf(ctx context.Context, arg ListReturnItemsOfParams) ([]ListReturnItemsOfRow, error) {
+	rows, err := q.db.Query(ctx, listReturnItemsOf, arg.SellerID, arg.ReturnIds)
 	if err != nil {
 		return nil, err
 	}
@@ -252,6 +279,12 @@ func (q *Queries) ListReturnItemsOf(ctx context.Context, returnIds []uuid.UUID) 
 			&i.SellableQty,
 			&i.DamagedQty,
 			&i.MissingQty,
+			&i.NameSnapshot,
+			&i.SkuSnapshot,
+			&i.UnitPrice,
+			&i.VariantID,
+			&i.ProductID,
+			&i.Discount,
 		); err != nil {
 			return nil, err
 		}
@@ -265,17 +298,29 @@ func (q *Queries) ListReturnItemsOf(ctx context.Context, returnIds []uuid.UUID) 
 
 const listReturnRows = `-- name: ListReturnRows :many
 SELECT r.id, r.code, r.order_id, r.shipment_id, r.kind, r.status, r.reason, r.refund_amount, r.replacement_order_id,
-       r.received_at, r.created_at, r.version, r.return_fee, r.return_order_id, coalesce(ro.code, '')::text AS return_order_code
+       r.received_at, r.created_at, r.version, r.return_fee, r.return_order_id, coalesce(ro.code, '')::text AS return_order_code,
+       o.code AS order_code, root.full_name AS customer_name, o.ship_phone, r.created_by
 FROM ord.returns AS r
 JOIN ord.orders AS o ON o.id = r.order_id
+JOIN customer.customers_v AS c ON c.id = o.customer_id
+JOIN customer.customers_v AS root ON root.id = c.root_id
 LEFT JOIN ord.orders AS ro ON ro.id = r.return_order_id AND ro.seller_id = o.seller_id
 WHERE o.seller_id = $1
   AND ($2::text IS NULL OR r.status = $2::text)
   AND ($3::text IS NULL OR r.kind = $3::text)
   AND ($4::uuid[] IS NULL OR r.shipment_id = ANY($4::uuid[]))
-  AND ($5::uuid IS NULL OR r.id < $5::uuid)
+  AND ($5::timestamptz IS NULL OR r.created_at >= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR r.created_at < $6::timestamptz)
+  AND ($7::uuid IS NULL OR r.order_id = $7::uuid
+       OR r.return_order_id = $7::uuid)
+  AND ($8::text IS NULL OR r.code = $8::text OR o.code = $8::text
+       OR ro.code = $8::text)
+  AND ($9::text IS NULL OR o.ship_phone = $9::text)
+  AND ($10::text IS NULL OR starts_with(o.ship_phone_reversed, $10::text))
+  AND ($11::uuid[] IS NULL OR c.root_id = ANY($11::uuid[]))
+  AND ($12::uuid IS NULL OR r.id < $12::uuid)
 ORDER BY r.id DESC
-LIMIT $6
+LIMIT $13
 `
 
 type ListReturnRowsParams struct {
@@ -283,6 +328,13 @@ type ListReturnRowsParams struct {
 	Status      pgtype.Text
 	Kind        pgtype.Text
 	ShipmentIds []uuid.UUID
+	CreatedFrom pgtype.Timestamptz
+	CreatedTo   pgtype.Timestamptz
+	OrderID     pgtype.UUID
+	Code        pgtype.Text
+	Phone       pgtype.Text
+	PhoneTail   pgtype.Text
+	NameRoots   []uuid.UUID
 	AfterID     pgtype.UUID
 	Lim         int32
 }
@@ -303,16 +355,29 @@ type ListReturnRowsRow struct {
 	ReturnFee          int64
 	ReturnOrderID      pgtype.UUID
 	ReturnOrderCode    string
+	OrderCode          string
+	CustomerName       string
+	ShipPhone          string
+	CreatedBy          pgtype.UUID
 }
 
 // Phiếu của người bán, mới nhất trước (id uuidv7 giảm dần); lọc trạng thái, loại, vận đơn (G11, Task 649: shipment_ids
-// do bên gọi tra từ mã vận đơn); trang sau id < after_id.
+// do bên gọi tra từ mã vận đơn), ngày tạo trong [created_from, created_to), đơn gốc hay đơn trả order_id; tìm theo một trong: code (mã
+// phiếu, mã đơn gốc, mã đơn trả), phone, phone_tail (chữ số đảo ngược của đuôi SĐT), name_roots (nhóm khách khớp tên);
+// trang sau id < after_id.
 func (q *Queries) ListReturnRows(ctx context.Context, arg ListReturnRowsParams) ([]ListReturnRowsRow, error) {
 	rows, err := q.db.Query(ctx, listReturnRows,
 		arg.SellerID,
 		arg.Status,
 		arg.Kind,
 		arg.ShipmentIds,
+		arg.CreatedFrom,
+		arg.CreatedTo,
+		arg.OrderID,
+		arg.Code,
+		arg.Phone,
+		arg.PhoneTail,
+		arg.NameRoots,
 		arg.AfterID,
 		arg.Lim,
 	)
@@ -339,6 +404,10 @@ func (q *Queries) ListReturnRows(ctx context.Context, arg ListReturnRowsParams) 
 			&i.ReturnFee,
 			&i.ReturnOrderID,
 			&i.ReturnOrderCode,
+			&i.OrderCode,
+			&i.CustomerName,
+			&i.ShipPhone,
+			&i.CreatedBy,
 		); err != nil {
 			return nil, err
 		}

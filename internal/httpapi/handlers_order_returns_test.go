@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -228,4 +229,72 @@ func TestReturnAPI_ReceiveQty(t *testing.T) {
 	}
 	expect(t, "khóa khác, version cũ", e.returnPost(returnWarehouse, "k5", path, ok), http.StatusConflict,
 		"version_conflict")
+}
+
+const returnReader = "chi-xem-phieu-tra@elimaz.test" // order.return.read, không có order.read
+
+// Trường của màn Trả hàng (PR 12) qua listReturns, getReturn: mã đơn gốc, tên khách, người tạo, tên, SKU, giá, giảm và ảnh món.
+// SĐT chỉ có khi người gọi có order.read; thiếu quyền thì tìm bằng SĐT ra trang rỗng. q quá ngắn → 422 query_too_short.
+func TestReturnAPI_PhoneMasked(t *testing.T) {
+	t.Parallel()
+	e := newReturnAPIEnv(t)
+	e.staff.Grant(t, e.shop.Tenant, e.staff.User(t, e.shop.Tenant, returnReader, "active"), []string{"order.return.read"}, "all", "")
+	v := e.variant(e.shop.Seller, 250000, 3)
+	image := e.productImageOf(v)
+	o := e.deliveredAPIOrder("d1", v)
+	rec := e.returnPost(returnSale, "r1", fmt.Sprintf("/api/v1/orders/%s/returns", o["id"]),
+		fmt.Sprintf(`{"kind":"customer_return","lines":[{"orderItemId":"%s","qty":1}]}`, firstItem(o)))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("createReturn: %d %s", rec.Code, rec.Body.String())
+	}
+	phone, _ := o["shipAddress"].(map[string]any)["phone"].(string)
+	id := decodeJSON(t, rec)["id"].(string)
+	get := func(who, path string) map[string]any {
+		t.Helper()
+		rec := serveAs(e.srv, e.keys, http.MethodGet, path, who, "", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s %s: %d %s", who, path, rec.Code, rec.Body.String())
+		}
+		return decodeJSON(t, rec)
+	}
+	src := o["items"].([]any)[0].(map[string]any)
+	for _, who := range []string{orderViewer, returnReader} {
+		page := get(who, "/api/v1/returns?q="+fmt.Sprint(o["code"]))["items"].([]any)
+		if len(page) != 1 {
+			t.Fatalf("%s: %d phiếu", who, len(page))
+		}
+		for name, r := range map[string]map[string]any{"danh sách": page[0].(map[string]any), "chi tiết": get(who, "/api/v1/returns/"+id)} {
+			it := r["items"].([]any)[0].(map[string]any)
+			thumb, _ := it["thumbnail"].(map[string]any)
+			by, _ := r["createdBy"].(map[string]any)
+			if r["orderCode"] != o["code"] || r["customerName"] == nil || by["id"] == nil || it["name"] != src["name"] ||
+				it["sku"] != src["sku"] || it["unitPrice"] != float64(250000) || it["discount"] != float64(0) ||
+				thumb["imageId"] != image.String() {
+				t.Errorf("%s, %s: %v", who, name, r)
+			}
+			if (r["customerPhone"] != nil) != (who == orderViewer) {
+				t.Errorf("%s, %s: customerPhone %v", who, name, r["customerPhone"])
+			}
+		}
+		want := map[string]int{orderViewer: 1, returnReader: 0}[who]
+		if n := len(get(who, "/api/v1/returns?q="+url.QueryEscape(phone))["items"].([]any)); n != want {
+			t.Errorf("%s tìm bằng SĐT: %d phiếu, muốn %d", who, n, want)
+		}
+	}
+	expect(t, "q quá ngắn", serveAs(e.srv, e.keys, http.MethodGet, "/api/v1/returns?q=12", orderViewer, "", ""),
+		http.StatusUnprocessableEntity, "query_too_short")
+}
+
+// getOrder trả khối lượng một cái của từng dòng; biến thể chưa nhập thì không có trường.
+func TestOrderAPI_ItemWeight(t *testing.T) {
+	t.Parallel()
+	e := newReturnAPIEnv(t)
+	heavy, unknown := e.variant(e.shop.Seller, 250000, 3), e.variant(e.shop.Seller, 180000, 3)
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE catalog.variants SET weight_grams = 350 WHERE id = $1`, heavy)
+	o := e.mustCreate("w1", m2Body("confirmed", fullAddr, 0, m2Line(heavy, 2, 0), m2Line(unknown, 1, 0)))
+	rec := serveAs(e.srv, e.keys, http.MethodGet, fmt.Sprintf("/api/v1/orders/%s", o["id"]), orderViewer, "", "")
+	items := decodeJSON(t, rec)["items"].([]any)
+	if a, b := items[0].(map[string]any)["weightGrams"], items[1].(map[string]any)["weightGrams"]; a != float64(350) || b != nil {
+		t.Errorf("khối lượng: %v, %v; muốn 350, không có", a, b)
+	}
 }

@@ -22,6 +22,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
@@ -322,6 +323,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var suggested *order.ShipAddress
 	var names map[uuid.UUID]string
 	var thumbs map[uuid.UUID]catalog.Image
+	var weights map[uuid.UUID]int64
 	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
@@ -337,13 +339,16 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		if err != nil {
 			return err
 		}
-		thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID)
-		return err
+		if thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID); err != nil {
+			return err
+		}
+		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
+		return err //nolint:wrapcheck // queries đã bọc
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn: %w", err)
 	}
-	out := orderDetailOut(d, names, thumbs, h.now())
+	out := orderDetailOut(d, names, thumbs, weights, h.now())
 	if suggested != nil {
 		out.SuggestedAddress = gen.NewOptAddress(orderAddressOut(*suggested))
 	}

@@ -157,6 +157,13 @@ func (h *handler) ListReturns(ctx context.Context, params gen.ListReturnsParams)
 	}
 	f := order.ReturnFilter{
 		Status: string(params.Status.Or("")), Kind: string(params.Kind.Or("")), Limit: int(params.Limit.Or(0)),
+		Q: params.Q.Or(""), PhoneHidden: !identity.Can(u, permOrdRead, nil), OrderID: optUUID(params.OrderId),
+	}
+	if at, ok := params.CreatedFrom.Get(); ok {
+		f.CreatedFrom = &at
+	}
+	if at, ok := params.CreatedTo.Get(); ok {
+		f.CreatedTo = &at
 	}
 	code, byCode := params.TrackingCode.Get()
 	byCode = byCode && queries.NormalizeTrackingCode(code) != ""
@@ -168,6 +175,7 @@ func (h *handler) ListReturns(ctx context.Context, params gen.ListReturnsParams)
 		f.After = &cur
 	}
 	var rs []order.Return
+	var names map[uuid.UUID]string
 	var next *order.ReturnCursor
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		if byCode {
@@ -183,15 +191,17 @@ func (h *handler) ListReturns(ctx context.Context, params gen.ListReturnsParams)
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của order
 		}
-		return fillReturnTracking(ctx, tx, rs)
+		names, err = fillReturns(ctx, tx, rs)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách phiếu trả: %w", err)
 	}
-	out := &gen.ReturnPage{Items: make([]gen.Return, 0, len(rs))}
-	for _, r := range rs {
-		out.Items = append(out.Items, *returnOut(r))
+	items, err := h.returnsOut(ctx, u, rs, names)
+	if err != nil {
+		return nil, err
 	}
+	out := &gen.ReturnPage{Items: items}
 	if next != nil {
 		out.NextCursor = gen.NewOptString(next.String())
 	}
@@ -206,24 +216,25 @@ func (h *handler) GetReturn(ctx context.Context, params gen.GetReturnParams) (ge
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	var r order.Return
+	var one []order.Return
+	var names map[uuid.UUID]string
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
-		var err error
-		r, err = order.GetReturn(ctx, tx, seller, params.ReturnId)
+		r, err := order.GetReturn(ctx, tx, seller, params.ReturnId)
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của order
 		}
-		one := []order.Return{r}
-		if err = fillReturnTracking(ctx, tx, one); err != nil {
-			return err
-		}
-		r = one[0]
-		return nil
+		one = []order.Return{r}
+		names, err = fillReturns(ctx, tx, one)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc phiếu trả: %w", err)
 	}
-	return returnOut(r), nil
+	out, err := h.returnsOut(ctx, u, one, names)
+	if err != nil {
+		return nil, err
+	}
+	return &out[0], nil
 }
 
 // ReceiveReturn (POST /api/v1/returns/{returnId}/receive, order.return.receive): kho ghi tình trạng từng dòng và nhập
@@ -331,6 +342,49 @@ func returnAudit(r order.Return) map[string]any {
 	return m
 }
 
+// fillReturns điền mã vận đơn vào rs và đọc tên người tạo phiếu.
+func fillReturns(ctx context.Context, tx pgx.Tx, rs []order.Return) (map[uuid.UUID]string, error) {
+	if err := fillReturnTracking(ctx, tx, rs); err != nil {
+		return nil, err
+	}
+	return actorNamesOf(ctx, tx, rs, func(r order.Return) *uuid.UUID { return r.CreatedBy })
+}
+
+// returnsOut là returnOut của từng phiếu cộng phần chỉ đường đọc có: người tạo, ảnh món, và SĐT người nhận khi người gọi có
+// order.read (như listOrders).
+func (h *handler) returnsOut(ctx context.Context, u identity.AuthUser, rs []order.Return, names map[uuid.UUID]string) ([]gen.Return, error) {
+	var keys []queries.ItemKey
+	for _, r := range rs {
+		for _, it := range r.Items {
+			k := queries.ItemKey{VariantID: it.VariantID}
+			if it.ProductID != nil {
+				k.ProductID = *it.ProductID
+			}
+			keys = append(keys, k)
+		}
+	}
+	extras, err := h.itemExtras(ctx, u, uuid.Nil, keys)
+	if err != nil {
+		return nil, err
+	}
+	phone := identity.Can(u, permOrdRead, nil)
+	out := make([]gen.Return, 0, len(rs))
+	for _, r := range rs {
+		g := returnOut(r)
+		if phone {
+			g.CustomerPhone = nonEmpty(string(r.CustomerPhone))
+		}
+		if r.CreatedBy != nil {
+			g.CreatedBy = gen.NewOptActor(gen.Actor{ID: *r.CreatedBy, Name: names[*r.CreatedBy]})
+		}
+		for i := range g.Items {
+			g.Items[i].Thumbnail, extras = extras[0].cover, extras[1:] // cùng thứ tự với keys
+		}
+		out = append(out, *g)
+	}
+	return out, nil
+}
+
 // fillReturnTracking điền mã vận đơn của vận đơn gắn từng phiếu (đọc view fulfillment qua internal/queries: order không
 // được gọi fulfillment). Vận đơn không có hay chưa có mã thì để rỗng.
 func fillReturnTracking(ctx context.Context, tx pgx.Tx, rs []order.Return) error {
@@ -358,6 +412,7 @@ func returnOut(r order.Return) *gen.Return {
 		ID: r.ID, Code: r.Code, OrderId: r.OrderID, Kind: gen.ReturnKind(r.Kind), Status: gen.ReturnStatus(r.Status),
 		RefundAmount: gen.Money(r.RefundAmount), Items: make([]gen.ReturnItem, 0, len(r.Items)), CreatedAt: r.CreatedAt,
 		Version: r.Version, ReturnFee: gen.NewOptMoney(gen.Money(r.ReturnFee)), ReturnOrderCode: nonEmpty(r.ReturnOrderCode),
+		OrderCode: nonEmpty(r.OrderCode), CustomerName: nonEmpty(r.CustomerName),
 	}
 	setOpt(&out.ReturnOrderId, r.ReturnOrderID)
 	if r.Reason != "" {
@@ -378,7 +433,8 @@ func returnOut(r order.Return) *gen.Return {
 	for _, it := range r.Items {
 		item := gen.ReturnItem{
 			ID: it.ID, OrderItemId: it.OrderItemID, Qty: int32(it.Quantity), //nolint:gosec // ≤ 10.000 (hợp đồng)
-			RefundAmount: gen.Money(it.RefundAmount),
+			RefundAmount: gen.Money(it.RefundAmount), Name: nonEmpty(it.Name), Sku: nonEmpty(it.SKU),
+			UnitPrice: gen.NewOptMoney(gen.Money(it.UnitPrice)), Discount: gen.NewOptMoney(gen.Money(it.Discount)),
 		}
 		// Dòng trộn (mixed, M3-23) không có tên tình trạng trong hợp đồng: bỏ trường ("trộn thì rỗng").
 		if r.ReceivedAt != nil && it.Condition != order.ConditionMixed {

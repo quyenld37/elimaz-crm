@@ -466,15 +466,18 @@ func (h *handler) AddOrderNote(ctx context.Context, req *gen.AddOrderNoteRequest
 }
 
 // orderDetailOut là thân getOrder (Task M2-24): orderOut của đơn cộng nhãn, phạm vi sửa, khách, mã, cảnh báo, phiếu trả,
-// lý do hủy, người phụ trách, người tạo (tên từ names), ảnh từng dòng (thumbs theo mã dòng, Task 593).
+// lý do hủy, người phụ trách, người tạo (tên từ names), ảnh (Task 593) và khối lượng từng dòng (thumbs, weights theo mã dòng).
 func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[uuid.UUID]catalog.Image,
-	now time.Time,
+	weights map[uuid.UUID]int64, now time.Time,
 ) *gen.Order {
 	out := orderOut(d.Order)
 	out.CancelledViaCarrier = gen.NewOptBool(d.CancelledViaCarrier)
 	for i := range out.Items {
 		if img, ok := thumbs[out.Items[i].ID]; ok {
 			out.Items[i].Thumbnail = gen.NewOptProductCover(thumbnailsOut([]catalog.Image{img})[0])
+		}
+		if g, ok := weights[out.Items[i].ID]; ok {
+			out.Items[i].WeightGrams = gen.NewOptInt32(int32(g)) //nolint:gosec // ≤ 50.000 (CHECK của database)
 		}
 	}
 	out.Label = gen.NewOptOrderLabel(gen.OrderLabel(d.Label))
