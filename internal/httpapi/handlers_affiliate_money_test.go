@@ -68,6 +68,44 @@ func TestAffiliateAttributionAPI_Note(t *testing.T) {
 	e.wantPortalHidesNote("wa_1", rejectNote)
 }
 
+// [CTV-4] Sổ hoa hồng tìm theo mã CTV hoặc mã đơn, trả total; chi tiết kèm tên quy tắc đã áp dụng, chưa có quy tắc thì
+// không có trường đó.
+func TestAffiliateCommissionAPI_SearchAndRuleName(t *testing.T) {
+	t.Parallel()
+	e := newReqAPIEnv(t, nil)
+	affiliateID := e.affiliateOnWeb("wa_1")
+	order := e.webOrder("W-TIM", e.variant(e.shop.Seller, 199000, 3), 1, false)
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		return serveAs(e.srv, e.keys, method, path, reqOwner, e.nextKey(), body)
+	}
+	e.ok("gắn CTV", send(http.MethodPut, "/api/v1/affiliate-attributions/by-order/"+order.String(),
+		fmt.Sprintf(`{"affiliateId":%q,"reason":"khách xác nhận"}`, affiliateID)), http.StatusOK)
+
+	var id string
+	for q, total := range map[string]int{"nam001": 1, "%25": 0} {
+		l := e.ok("tìm "+q, e.get(reqOwner, "/api/v1/affiliate-commissions?q="+q), http.StatusOK)
+		items, _ := l["items"].([]any)
+		if l["total"] != float64(total) || len(items) != total {
+			t.Fatalf("tìm %q: %v", q, l)
+		}
+		if total == 1 {
+			id = fmt.Sprint(items[0].(map[string]any)["id"]) //nolint:forcetypeassert // test
+		}
+	}
+	detail := func() map[string]any {
+		return e.ok("chi tiết", e.get(reqOwner, "/api/v1/affiliate-commissions/"+id), http.StatusOK)
+	}
+	if d := detail(); d["ruleName"] != nil {
+		t.Fatalf("chưa có quy tắc: %v", d["ruleName"])
+	}
+	rule := e.ok("soạn quy tắc", send(http.MethodPost, "/api/v1/affiliate-commission-rules",
+		`{"name":"Mặc định","scope":"default","rateBp":300}`), http.StatusCreated)
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE affiliate.commissions SET rule_id = $2, rate_bp = 300, amount = 0 WHERE id = $1`, id, rule["id"])
+	if d := detail(); d["ruleName"] != "Mặc định" {
+		t.Fatalf("tên quy tắc: %v", d["ruleName"])
+	}
+}
+
 // wantPortalHidesNote: trang CTV thấy đơn không được tính với mã lý do, không thấy chữ nhân viên nhập.
 func (e *reqAPIEnv) wantPortalHidesNote(account, note string) {
 	e.t.Helper()

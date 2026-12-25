@@ -2377,7 +2377,8 @@ func (UnimplementedHandler) ListAffiliateCommissionRules(ctx context.Context) (r
 
 // ListAffiliateCommissions implements listAffiliateCommissions operation.
 //
-// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn).
+// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV
+// hoặc mã đơn).
 //
 // GET /api/v1/affiliate-commissions
 func (UnimplementedHandler) ListAffiliateCommissions(ctx context.Context, params ListAffiliateCommissionsParams) (r ListAffiliateCommissionsRes, _ error) {
@@ -2413,8 +2414,8 @@ func (UnimplementedHandler) ListAffiliateTerms(ctx context.Context) (r ListAffil
 
 // ListAffiliates implements listAffiliates operation.
 //
-// Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không
-// theo SĐT).
+// Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc
+// họ tên (không theo SĐT).
 //
 // GET /api/v1/affiliates
 func (UnimplementedHandler) ListAffiliates(ctx context.Context, params ListAffiliatesParams) (r ListAffiliatesRes, _ error) {

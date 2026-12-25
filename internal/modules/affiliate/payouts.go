@@ -423,7 +423,7 @@ func (w Writer) RecordPaid(ctx context.Context, tx pgx.Tx, payoutID uuid.UUID, v
 // MarkFailed ghi khoản đã duyệt mà chuyển khoản không thành: dòng sổ về lại kỳ sau.
 func (w Writer) MarkFailed(ctx context.Context, tx pgx.Tx, payoutID uuid.UUID, version int64, reason string, a Actor, now time.Time) (Payout, error) {
 	reason = strings.TrimSpace(reason)
-	if utf8.RuneCountInString(reason) < 3 || len(reason) > 500 {
+	if n := utf8.RuneCountInString(reason); n < 3 || n > 500 {
 		return Payout{}, invalid("reason")
 	}
 	q, p, r, err := lockApprovedPayout(ctx, tx, payoutID, version)

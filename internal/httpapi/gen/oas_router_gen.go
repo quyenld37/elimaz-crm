@@ -17030,7 +17030,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = ListAffiliateCommissionsOperation
-											r.summary = "Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn)"
+											r.summary = "Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV hoặc mã đơn)"
 											r.operationID = "listAffiliateCommissions"
 											r.operationGroup = ""
 											r.pathPattern = "/api/v1/affiliate-commissions"
@@ -17704,7 +17704,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ListAffiliatesOperation
-									r.summary = "Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không theo SĐT)"
+									r.summary = "Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc họ tên (không theo SĐT)"
 									r.operationID = "listAffiliates"
 									r.operationGroup = ""
 									r.pathPattern = "/api/v1/affiliates"

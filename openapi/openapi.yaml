@@ -11095,7 +11095,7 @@ paths:
   /api/v1/affiliates:
     get:
       operationId: listAffiliates
-      summary: Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không theo SĐT)
+      summary: Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc họ tên (không theo SĐT)
       x-permission: affiliate.read
       parameters:
         - name: status
@@ -11107,6 +11107,15 @@ paths:
           schema:
             type: string
             maxLength: 80
+        - name: tier
+          in: query
+          schema:
+            $ref: "#/components/schemas/AffiliateTier"
+        - name: erased
+          in: query
+          description: "true: chỉ hồ sơ đã xóa; mặc định bỏ hồ sơ đã xóa"
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -11738,9 +11747,14 @@ paths:
   /api/v1/affiliate-commissions:
     get:
       operationId: listAffiliateCommissions
-      summary: Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn)
+      summary: Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV hoặc mã đơn)
       x-permission: affiliate.read
       parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 80
         - name: status
           in: query
           schema:
@@ -13408,6 +13422,10 @@ components:
           type: string
           format: uuid
           description: Chỉ có ở identity_taken — gốc của khách đang giữ danh tính
+        affiliateId:
+          type: string
+          format: uuid
+          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
         blockingMergeId:
           type: string
           format: uuid
@@ -28542,8 +28560,12 @@ components:
               $ref: "#/components/schemas/Money"
     AffiliateList:
       type: object
-      required: [items, counts]
+      required: [items, counts, total]
       properties:
+        total:
+          type: integer
+          format: int32
+          description: Số dòng của bộ lọc đang xem, mọi trang
         items:
           type: array
           items:
@@ -29211,8 +29233,12 @@ components:
           format: date-time
     CommissionList:
       type: object
-      required: [items]
+      required: [items, total]
       properties:
+        total:
+          type: integer
+          format: int32
+          description: Số dòng của bộ lọc đang xem, mọi trang
         items:
           type: array
           items:
@@ -29241,6 +29267,9 @@ components:
       type: object
       required: [commission, attribution, ledger, payouts]
       properties:
+        ruleName:
+          type: string
+          description: Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc
         commission:
           $ref: "#/components/schemas/Commission"
         attribution:

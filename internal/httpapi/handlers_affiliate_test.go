@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -191,6 +192,36 @@ func TestAffiliateAPI_Erase(t *testing.T) {
 	}
 	e.ok("tạo lại cùng SĐT", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "x7", create), http.StatusCreated)
 	expect(t, "hồ sơ thứ ba cùng SĐT", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "x8", create), http.StatusConflict, "affiliate_phone_taken")
+}
+
+// [CTV-4] Lỗi trùng SĐT (thêm, sửa) kèm mã hồ sơ đang giữ, không kèm SĐT hay tên; danh sách lọc nhóm, lọc đã xóa, trả
+// total.
+func TestAffiliateAPI_ListFilters(t *testing.T) {
+	t.Parallel()
+	e := newAffEnv(t)
+	create := func(key, body string) map[string]any {
+		return e.ok("tạo "+key, e.do(http.MethodPost, "/api/v1/affiliates", affMgr, key, body), http.StatusCreated)
+	}
+	owner := create("l1", `{"fullName":"Nguyễn Văn Nam","phone":"0912345601"}`)
+	other := create("l2", `{"fullName":"Trần Thị Hoa","phone":"0912345602","tier":"koc"}`)
+	wantOwner := func(label string, rec *httptest.ResponseRecorder) {
+		t.Helper()
+		expect(t, label, rec, http.StatusConflict, "affiliate_phone_taken")
+		if b := rec.Body.String(); !strings.Contains(b, fmt.Sprintf(`"affiliateId":%q`, owner["id"])) ||
+			strings.Contains(b, "912345601") || strings.Contains(b, "Nguyễn") {
+			t.Fatalf("%s: %s", label, b)
+		}
+	}
+	wantOwner("thêm trùng", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "l3", `{"fullName":"Lê Văn Tám","phone":"0912345601"}`))
+	wantOwner("sửa trùng", e.do(http.MethodPatch, fmt.Sprintf("/api/v1/affiliates/%s", other["id"]), affMgr, "l4",
+		`{"version":1,"fullName":"Trần Thị Hoa","phone":"0912345601"}`))
+
+	for query, total := range map[string]int{"": 2, "?limit=1": 2, "?tier=koc": 1, "?erased=true": 0} {
+		l := e.ok(query, e.do(http.MethodGet, "/api/v1/affiliates"+query, affMgr, "", ""), http.StatusOK)
+		if l["total"] != float64(total) {
+			t.Fatalf("%s: %v", query, l)
+		}
+	}
 }
 
 func jsonBody(t *testing.T, v any) string {

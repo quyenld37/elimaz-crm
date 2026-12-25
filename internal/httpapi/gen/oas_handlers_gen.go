@@ -21640,7 +21640,8 @@ func (s *Server) handleListAffiliateCommissionRulesRequest(args [0]string, argsE
 
 // handleListAffiliateCommissionsRequest handles listAffiliateCommissions operation.
 //
-// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn).
+// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV
+// hoặc mã đơn).
 //
 // GET /api/v1/affiliate-commissions
 func (s *Server) handleListAffiliateCommissionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21673,11 +21674,15 @@ func (s *Server) handleListAffiliateCommissionsRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListAffiliateCommissionsOperation,
-			OperationSummary: "Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn)",
+			OperationSummary: "Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV hoặc mã đơn)",
 			OperationID:      "listAffiliateCommissions",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
 				{
 					Name: "status",
 					In:   "query",
@@ -21939,8 +21944,8 @@ func (s *Server) handleListAffiliateTermsRequest(args [0]string, argsEscaped boo
 
 // handleListAffiliatesRequest handles listAffiliates operation.
 //
-// Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không
-// theo SĐT).
+// Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc
+// họ tên (không theo SĐT).
 //
 // GET /api/v1/affiliates
 func (s *Server) handleListAffiliatesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21973,7 +21978,7 @@ func (s *Server) handleListAffiliatesRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListAffiliatesOperation,
-			OperationSummary: "Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không theo SĐT)",
+			OperationSummary: "Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc họ tên (không theo SĐT)",
 			OperationID:      "listAffiliates",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -21986,6 +21991,14 @@ func (s *Server) handleListAffiliatesRequest(args [0]string, argsEscaped bool, w
 					Name: "q",
 					In:   "query",
 				}: params.Q,
+				{
+					Name: "tier",
+					In:   "query",
+				}: params.Tier,
+				{
+					Name: "erased",
+					In:   "query",
+				}: params.Erased,
 				{
 					Name: "cursor",
 					In:   "query",

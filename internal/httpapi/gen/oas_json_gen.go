@@ -3739,6 +3739,10 @@ func (s *AffiliateList) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *AffiliateList) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("total")
+		e.Int32(s.Total)
+	}
+	{
 		e.FieldStart("items")
 		e.ArrStart()
 		for _, elem := range s.Items {
@@ -3764,11 +3768,12 @@ func (s *AffiliateList) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAffiliateList = [4]string{
-	0: "items",
-	1: "counts",
-	2: "nextCursor",
-	3: "summary",
+var jsonFieldsNameOfAffiliateList = [5]string{
+	0: "total",
+	1: "items",
+	2: "counts",
+	3: "nextCursor",
+	4: "summary",
 }
 
 // Decode decodes AffiliateList from json.
@@ -3780,8 +3785,20 @@ func (s *AffiliateList) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "items":
+		case "total":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.Total = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Items = make([]AffiliateListItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -3799,7 +3816,7 @@ func (s *AffiliateList) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
 		case "counts":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Counts.Decode(d); err != nil {
 					return err
@@ -3838,7 +3855,7 @@ func (s *AffiliateList) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -30931,6 +30948,12 @@ func (s *CommissionDetail) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CommissionDetail) encodeFields(e *jx.Encoder) {
 	{
+		if s.RuleName.Set {
+			e.FieldStart("ruleName")
+			s.RuleName.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("commission")
 		s.Commission.Encode(e)
 	}
@@ -30956,11 +30979,12 @@ func (s *CommissionDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCommissionDetail = [4]string{
-	0: "commission",
-	1: "attribution",
-	2: "ledger",
-	3: "payouts",
+var jsonFieldsNameOfCommissionDetail = [5]string{
+	0: "ruleName",
+	1: "commission",
+	2: "attribution",
+	3: "ledger",
+	4: "payouts",
 }
 
 // Decode decodes CommissionDetail from json.
@@ -30972,8 +30996,18 @@ func (s *CommissionDetail) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "ruleName":
+			if err := func() error {
+				s.RuleName.Reset()
+				if err := s.RuleName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ruleName\"")
+			}
 		case "commission":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Commission.Decode(d); err != nil {
 					return err
@@ -30983,7 +31017,7 @@ func (s *CommissionDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"commission\"")
 			}
 		case "attribution":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Attribution.Decode(d); err != nil {
 					return err
@@ -30993,7 +31027,7 @@ func (s *CommissionDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"attribution\"")
 			}
 		case "ledger":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Ledger = make([]LedgerEntry, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -31011,7 +31045,7 @@ func (s *CommissionDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ledger\"")
 			}
 		case "payouts":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Payouts = make([]CommissionPayoutRef, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -31038,7 +31072,7 @@ func (s *CommissionDetail) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -31094,6 +31128,10 @@ func (s *CommissionList) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CommissionList) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("total")
+		e.Int32(s.Total)
+	}
+	{
 		e.FieldStart("items")
 		e.ArrStart()
 		for _, elem := range s.Items {
@@ -31115,10 +31153,11 @@ func (s *CommissionList) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCommissionList = [3]string{
-	0: "items",
-	1: "nextCursor",
-	2: "summary",
+var jsonFieldsNameOfCommissionList = [4]string{
+	0: "total",
+	1: "items",
+	2: "nextCursor",
+	3: "summary",
 }
 
 // Decode decodes CommissionList from json.
@@ -31130,8 +31169,20 @@ func (s *CommissionList) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "items":
+		case "total":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.Total = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Items = make([]Commission, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -31178,7 +31229,7 @@ func (s *CommissionList) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -51015,6 +51066,12 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AffiliateId.Set {
+			e.FieldStart("affiliateId")
+			s.AffiliateId.Encode(e)
+		}
+	}
+	{
 		if s.BlockingMergeId.Set {
 			e.FieldStart("blockingMergeId")
 			s.BlockingMergeId.Encode(e)
@@ -51162,33 +51219,34 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfError = [26]string{
+var jsonFieldsNameOfError = [27]string{
 	0:  "error",
 	1:  "request_id",
 	2:  "variantId",
 	3:  "available",
 	4:  "ownerId",
-	5:  "blockingMergeId",
-	6:  "reason",
-	7:  "field",
-	8:  "statementId",
-	9:  "quote",
-	10: "variantIds",
-	11: "denyReason",
-	12: "until",
-	13: "claimedBy",
-	14: "orderId",
-	15: "orderCode",
-	16: "drafts",
-	17: "name",
-	18: "assignee",
-	19: "shortages",
-	20: "codes",
-	21: "count",
-	22: "existingId",
-	23: "products",
-	24: "children",
-	25: "candidates",
+	5:  "affiliateId",
+	6:  "blockingMergeId",
+	7:  "reason",
+	8:  "field",
+	9:  "statementId",
+	10: "quote",
+	11: "variantIds",
+	12: "denyReason",
+	13: "until",
+	14: "claimedBy",
+	15: "orderId",
+	16: "orderCode",
+	17: "drafts",
+	18: "name",
+	19: "assignee",
+	20: "shortages",
+	21: "codes",
+	22: "count",
+	23: "existingId",
+	24: "products",
+	25: "children",
+	26: "candidates",
 }
 
 // Decode decodes Error from json.
@@ -51253,6 +51311,16 @@ func (s *Error) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ownerId\"")
+			}
+		case "affiliateId":
+			if err := func() error {
+				s.AffiliateId.Reset()
+				if err := s.AffiliateId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateId\"")
 			}
 		case "blockingMergeId":
 			if err := func() error {
