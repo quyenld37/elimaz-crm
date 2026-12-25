@@ -252,13 +252,8 @@ func prepare(in CreateInput) (prepared, error) {
 			return prepared{}, fmt.Errorf("%w: mã giảm giá", ErrInvalidInput)
 		}
 	}
-	for _, l := range in.Lines {
-		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) {
-			return prepared{}, ErrInvalidInput
-		}
-		if l.UnitPrice != nil && !priceEditable(p.channel, in.ExternalRef) {
-			return prepared{}, fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
-		}
+	if err := checkLines(in.Lines, priceEditable(p.channel, in.ExternalRef)); err != nil {
+		return prepared{}, err
 	}
 	var err error
 	if p.lines, err = mergeLines(in.Lines); err != nil {
@@ -289,6 +284,19 @@ func prepare(in CreateInput) (prepared, error) {
 		return prepared{}, ErrAddressIncomplete
 	}
 	return p, nil
+}
+
+// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán.
+func checkLines(lines []LineInput, editable bool) error {
+	for _, l := range lines {
+		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) {
+			return ErrInvalidInput
+		}
+		if l.UnitPrice != nil && !editable {
+			return fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
+		}
+	}
+	return nil
 }
 
 // cleanAddress kiểm địa chỉ giao theo luật M1 (tên, SĐT, số nhà) và độ dài mã tỉnh, xã; trả bản đã cắt khoảng trắng.
