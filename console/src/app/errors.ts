@@ -33,6 +33,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Nhân viên và vai trò
   cannot_modify_self: "Bạn không thể sửa quyền hay khóa chính mình",
   email_taken: "Email này đã có trong hệ thống",
+  function_locked: "Dòng này chưa mở, không tích được. Tải lại trang để xem bảng mới",
   grant_exceeds_actor: "Bạn không thể cấp quyền mà chính bạn không có",
   last_owner: "Phải còn ít nhất một Chủ đang hoạt động",
   owner_role_locked: "Vai trò Chủ luôn có đủ mọi quyền, không sửa được",

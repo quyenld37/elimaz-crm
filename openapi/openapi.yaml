@@ -243,6 +243,22 @@ paths:
                 $ref: "#/components/schemas/StaffEmailCheck"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/users/basic:
+    get:
+      operationId: listStaffBasic
+      summary: Nhân viên cho tab Phân quyền (chỉ cần quyền quản lý phân quyền); không có email, kho hay dữ liệu cá nhân khác ngoài tên hiển thị
+      x-permission: identity.roles.manage
+      responses:
+        "200":
+          description: Nhân viên
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffBasic"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/users/{id}/grants:
     put:
       operationId: replaceStaffGrants
@@ -439,6 +455,135 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PermissionInfo"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/identity/permission-matrix:
+    get:
+      operationId: getPermissionMatrix
+      summary: Bảng Phân quyền nhóm — mọi dòng chức năng và ô đang tích của từng nhóm (trừ Chủ)
+      x-permission: identity.roles.manage
+      responses:
+        "200":
+          description: Bảng tích
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionMatrix"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/identity/permission-matrix/reset:
+    post:
+      operationId: resetPermissionMatrix
+      summary: Đưa mọi nhóm có cột về ô tích mặc định; không đụng quyền riêng từng người. Người gọi thiếu một quyền sẽ được thêm lại → 403 grant_exceeds_actor, không đổi gì
+      x-permission: identity.roles.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Bảng tích sau khi khởi tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionMatrix"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/identity/roles/{key}/functions/{rowId}:
+    put:
+      operationId: setRoleFunction
+      summary: Tích hoặc bỏ tích một dòng của một nhóm; version cũ → 409 version_conflict kèm role (bản mới của nhóm); dòng chờ, dòng khóa → 422 function_locked
+      x-permission: identity.roles.manage
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: Khóa của nhóm (PermissionMatrixRole.key)
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: rowId
+          in: path
+          required: true
+          description: 'Mã dòng (PermissionMatrixRow.id); dấu / trong mã gửi thành %2F'
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetRoleFunctionRequest"
+      responses:
+        "200":
+          description: Nhóm sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionMatrixRole"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/identity/staff/{id}/permissions:
+    get:
+      operationId: getStaffPermissions
+      summary: Quyền riêng của một nhân viên và các dòng của nhóm người đó
+      x-permission: identity.roles.manage
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+      responses:
+        "200":
+          description: Quyền của nhân viên
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPermissions"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: setStaffPermissions
+      summary: Đặt quyền riêng (thay hẳn quyền nhóm và quyền riêng cũ, kể cả extraKeys). Không sửa chính mình (403 cannot_modify_self), tài khoản chủ (409 owner_role_locked); quyền thêm phải có ở người gọi (403 grant_exceeds_actor)
+      x-permission: identity.roles.manage
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetStaffPermissionsRequest"
+      responses:
+        "200":
+          description: Quyền sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPermissions"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: clearStaffPermissions
+      summary: Bỏ quyền riêng, về theo nhóm (chưa xếp nhóm thì không còn quyền nào); luật như setStaffPermissions
+      x-permission: identity.roles.manage
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+        - name: version
+          in: query
+          required: true
+          description: version của nhân viên (StaffPermissions.version)
+          schema:
+            type: integer
+            format: int64
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Quyền sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPermissions"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/identity/service-keys:
@@ -13392,6 +13537,7 @@ components:
         # Nhân viên và vai trò (M1-26, M1-56)
         - cannot_modify_self
         - email_taken
+        - function_locked
         - grant_exceeds_actor
         - last_owner
         - owner_role_locked
@@ -13747,6 +13893,9 @@ components:
           type: integer
           format: int32
           description: Chỉ có ở category_in_use — số danh mục con đang dùng
+        role:
+          # Chỉ có ở version_conflict của setRoleFunction — bản mới của nhóm (PQ-4)
+          $ref: "#/components/schemas/PermissionMatrixRole"
         candidates:
           type: array
           description: Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
@@ -14061,6 +14210,131 @@ components:
         hasColumn:
           type: boolean
           description: Nhóm có cột trên bảng Phân quyền nhóm
+    StaffBasic:
+      type: object
+      required: [id, displayName, roleKey, hasOwnPermissions, isOwner, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        roleKey:
+          type: string
+          nullable: true
+          description: Nhóm quyền; null là chưa xếp nhóm
+        hasOwnPermissions:
+          type: boolean
+        isOwner:
+          type: boolean
+        status:
+          type: string
+          enum: [active, locked]
+    PermissionMatrix:
+      type: object
+      required: [rows, roles]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionMatrixRow"
+        roles:
+          type: array
+          description: 14 nhóm có cột, đúng thứ tự cột, rồi Nhân viên vận chuyển (hasColumn false); không có Chủ
+          items:
+            $ref: "#/components/schemas/PermissionMatrixRole"
+    PermissionMatrixRow:
+      type: object
+      required: [id, parentId, level, name, state]
+      properties:
+        id:
+          type: string
+        parentId:
+          type: string
+          nullable: true
+        level:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 3
+          description: '1: module, 2: nhóm chức năng, 3: chức năng (chỉ cấp này tích được)'
+        name:
+          type: string
+        state:
+          type: string
+          enum: [ready, waiting, locked]
+    PermissionMatrixRole:
+      type: object
+      required: [key, name, version, ticked, hasColumn]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+        ticked:
+          type: array
+          items:
+            type: string
+        hasColumn:
+          type: boolean
+          description: Nhóm có cột trên bảng Phân quyền nhóm
+    SetRoleFunctionRequest:
+      type: object
+      required: ["on", version]
+      additionalProperties: false
+      properties:
+        "on":
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    StaffPermissions:
+      type: object
+      required: [own, role, version, extraKeys, missingKeys]
+      properties:
+        own:
+          type: array
+          nullable: true
+          description: Các dòng quyền riêng đang tích; null là theo nhóm, rỗng là không quyền nào
+          items:
+            type: string
+        role:
+          type: array
+          description: Các dòng của nhóm người đó; rỗng khi chưa xếp nhóm
+          items:
+            type: string
+        version:
+          type: integer
+          format: int64
+          description: version của nhân viên (StaffMember.version)
+        extraKeys:
+          type: array
+          description: Khóa quyền riêng đang có hiệu lực mà không dòng nào ở own thể hiện (người chuyển từ mô hình cũ). Lưu lại quyền riêng thì mất
+          items:
+            type: string
+        missingKeys:
+          type: array
+          description: Khóa kèm của các dòng ở own mà người này chưa có (người chuyển từ mô hình cũ). Lưu lại quyền riêng thì có thêm
+          items:
+            type: string
+    SetStaffPermissionsRequest:
+      type: object
+      required: [ticked, version]
+      additionalProperties: false
+      properties:
+        ticked:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        version:
+          type: integer
+          format: int64
     CreateRoleRequest:
       type: object
       required: [name, permissions]
