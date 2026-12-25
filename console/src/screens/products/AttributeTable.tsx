@@ -13,18 +13,18 @@ import { cn } from "cn";
 import { LockedItem, TEXT_LATER, formatCount, type Columns } from "../../shared/khung";
 import { LOCKED_COLUMNS, type AttributeColumnId } from "./attributeColumns";
 import { isProtected, shortId } from "./attributeRules";
-import type { AttributeRow } from "./pendingApi";
+import type { Attribute } from "../../api";
 
 export interface AttributeActions {
   canManage: boolean;
-  onOpen: (a: AttributeRow) => void;
-  onEdit: (a: AttributeRow) => void;
-  onDelete: (a: AttributeRow) => void;
+  onOpen: (a: Attribute) => void;
+  onEdit: (a: Attribute) => void;
+  onDelete: (a: Attribute) => void;
 }
 
 const RIGHT: Partial<Record<AttributeColumnId, string>> = { values: "text-right", position: "text-right" };
 
-function Name({ a, act }: { a: AttributeRow; act: AttributeActions }) {
+function Name({ a, act }: { a: Attribute; act: AttributeActions }) {
   return (
     <Button
       variant="link"
@@ -38,7 +38,7 @@ function Name({ a, act }: { a: AttributeRow; act: AttributeActions }) {
   );
 }
 
-function RowMenu({ a, act }: { a: AttributeRow; act: AttributeActions }) {
+function RowMenu({ a, act }: { a: Attribute; act: AttributeActions }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -77,13 +77,13 @@ export function AttributeTable({
   measure,
   ...act
 }: AttributeActions & {
-  rows: readonly AttributeRow[];
+  rows: readonly Attribute[];
   columns: Columns<AttributeColumnId>;
   measure: Columns<AttributeColumnId>["measure"];
 }) {
   const shown = c.shown.filter((col) => act.canManage || col.id !== "menu");
   const withCode = shown.some((col) => col.id === "code");
-  const cell = (id: AttributeColumnId, a: AttributeRow) => {
+  const cell = (id: AttributeColumnId, a: Attribute) => {
     switch (id) {
       case "id":
         return <span className="text-foreground-mid tabular-nums">{shortId(a.id)}</span>;
@@ -163,7 +163,7 @@ export function AttributeTable({
   );
 }
 
-export function AttributeCards({ rows, ...act }: AttributeActions & { rows: readonly AttributeRow[] }) {
+export function AttributeCards({ rows, ...act }: AttributeActions & { rows: readonly Attribute[] }) {
   return (
     <ul className="divide-y">
       {rows.map((a) => (

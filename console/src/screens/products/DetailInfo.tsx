@@ -14,11 +14,12 @@ import { useAttributes } from "./attributeQuery";
 import { isProtected } from "./attributeRules";
 import { useCategories } from "./categoryQuery";
 import { chosenAttributes, profits, rangeText } from "./detailRules";
-import type { EditProduct, VariantStock } from "./pendingApi";
+import type { Product } from "../../api";
+import type { VariantStock } from "../../shared/productRows";
 import { Available, Count } from "./ProductTable";
 import { fetchProductRow } from "./productRow";
 import { STATUS_CHIP, categoryOptions } from "./productRules";
-import { variantLabel } from "./VariantSelect";
+import { variantLabel } from "../../shared/moveLine";
 
 const Locked = () => <Lock aria-label="Đang khóa" className="size-3.5 text-muted-foreground" />;
 
@@ -45,7 +46,7 @@ export function DetailInfo({
   canCost,
   onAddVariant,
 }: {
-  product: EditProduct;
+  product: Product;
   canStock: boolean;
   canCost: boolean;
   /** Không có quyền sửa: không truyền. */

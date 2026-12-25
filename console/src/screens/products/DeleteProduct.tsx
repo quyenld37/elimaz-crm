@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteProduct } from "../../api";
+import { deleteProduct, getProduct } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
@@ -20,7 +20,7 @@ import {
   isConflict,
   thumbSrc,
 } from "../../shared/khung";
-import { getEditProduct, type ProductRowApi } from "./pendingApi";
+import type { ProductRowApi } from "../../shared/productRows";
 import { stockLeft } from "./productRules";
 import { fetchProductRow } from "./productRow";
 
@@ -42,7 +42,7 @@ export function DeleteProduct({
   // gcTime 0: mỗi lần mở đọc mới, không lấy version hay số tồn cũ.
   const product = useQuery({
     queryKey: queryKey(TOPICS.product, "delete", row.id),
-    queryFn: () => getEditProduct(row.id),
+    queryFn: () => unwrap(getProduct({ path: { id: row.id } })),
     gcTime: 0,
   });
   // Tồn mọi kho, không theo ô lọc Cửa hàng của danh sách.

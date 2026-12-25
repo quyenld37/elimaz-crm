@@ -24,12 +24,12 @@ import {
 import { subscribeMedia } from "../../shared/media";
 import { ATTRIBUTE_COLUMNS, ATTRIBUTE_COLUMNS_KEY, TIGHT_HIDDEN } from "./attributeColumns";
 import { AttributeForm } from "./AttributeForm";
-import { useAttributes } from "./attributeQuery";
+import { removeAttribute, useAttributes } from "./attributeQuery";
 import { filterAttributes, usedText, type AttributeFilter } from "./attributeRules";
 import { AttributeCards, AttributeTable, type AttributeActions } from "./AttributeTable";
 import { AttributeValues } from "./AttributeValues";
+import type { Attribute } from "../../api";
 import { ConfirmDelete } from "./ConfirmDelete";
-import { deleteAttributeRow, type AttributeRow } from "./pendingApi";
 
 const TIGHT = "(width < 1100px)";
 const onTight = subscribeMedia(TIGHT);
@@ -49,8 +49,8 @@ export function AttributeList() {
   const [opened, setOpened] = useState("");
   const [deleting, setDeleting] = useState("");
   /** Form đang mở: bản sửa lấy lúc bấm, thêm mới là {}. */
-  const [editing, setEditing] = useState<{ row?: AttributeRow } | null>(null);
-  const [added, setAdded] = useState<AttributeRow | null>(null);
+  const [editing, setEditing] = useState<{ row?: Attribute } | null>(null);
+  const [added, setAdded] = useState<Attribute | null>(null);
 
   const all = attributes.data ?? [];
   const rows = filterAttributes(all, filter);
@@ -186,7 +186,7 @@ export function AttributeList() {
           warning="Xóa cả các giá trị của thuộc tính, không lấy lại được."
           blocked={doomed.productCount > 0 ? usedText(doomed.productCount) : undefined}
           target={{ id: doomed.id, version: doomed.version }}
-          send={deleteAttributeRow}
+          send={removeAttribute}
           done={`Đã xóa thuộc tính ${doomed.name}`}
           onClose={() => {
             setDeleting("");

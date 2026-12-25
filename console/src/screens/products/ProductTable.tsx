@@ -36,7 +36,7 @@ import {
   formatCount,
   thumbSrc,
 } from "../../shared/khung";
-import type { ProductRowApi, ProductSort, SaleStatus, VariantRowApi, VariantStock } from "./pendingApi";
+import type { ProductRowApi, ProductSort, SaleStatus, VariantRowApi, VariantStock } from "../../shared/productRows";
 import { SORT_OF, type ProductColumnId } from "./productColumns";
 import { STATUS_CHIP, availableView, priceRange, priceText, sumStock } from "./productRules";
 

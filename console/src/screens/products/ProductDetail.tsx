@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ChevronDown, Lock, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError } from "../../app/errors";
+import { getProduct } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +30,6 @@ import { DetailImages } from "./DetailImages";
 import { DetailInfo } from "./DetailInfo";
 import { DetailMoves } from "./DetailMoves";
 import { DetailStock } from "./DetailStock";
-import { getEditProduct } from "./pendingApi";
 import { STATUS_CHIP } from "./productRules";
 
 /** `stock`: tab cần quyền xem kho. */
@@ -70,7 +70,7 @@ export function ProductDetail(p: ProductDetailProps) {
   const canManage = can("catalog.manage");
   const product = useQuery({
     queryKey: queryKey(TOPICS.product, "detail", p.id),
-    queryFn: () => getEditProduct(p.id),
+    queryFn: () => unwrap(getProduct({ path: { id: p.id } })),
   });
   const gone = product.error instanceof ApiError && product.error.status === 404;
   const { onClose } = p;

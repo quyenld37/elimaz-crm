@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pencil, Plus, Search, Tags, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError } from "../../app/errors";
+import { updateAttributeValue, type Attribute, type AttributeValue, type UpdateAttributeValueRequest } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,20 +13,13 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { INPUT, Popup, PopupBody, PopupFooter, failToast, formatCount, isConflict } from "../../shared/khung";
-import { attributesKey, reloadAttributes } from "./attributeQuery";
+import { addValue, attributesKey, reloadAttributes, removeValue } from "./attributeQuery";
 import { attributeErrorText, filterValues, maxValueLength, renameNote, usedText, valueError } from "./attributeRules";
 import { ConfirmDelete } from "./ConfirmDelete";
-import {
-  addAttributeValueRow,
-  deleteAttributeValueRow,
-  updateAttributeValueRow,
-  type AttributeRow,
-  type AttributeValueRow,
-} from "./pendingApi";
 
 /** Dòng đang đổi tên: giữ bản lúc bấm Sửa, danh sách tự tải lại cũng không đổi version dưới tay người gõ. */
 interface Editing {
-  base: AttributeValueRow;
+  base: AttributeValue;
   text: string;
 }
 
@@ -34,7 +28,7 @@ export function AttributeValues({
   canManage,
   onClose,
 }: {
-  attribute: AttributeRow;
+  attribute: Attribute;
   canManage: boolean;
   onClose: () => void;
 }) {
@@ -46,8 +40,10 @@ export function AttributeValues({
   const [renameError, setRenameError] = useState<string>();
   const [conflict, setConflict] = useState(false);
   const [deleting, setDeleting] = useState("");
-  const add = useWriteAction(addAttributeValueRow);
-  const rename = useWriteAction(updateAttributeValueRow);
+  const add = useWriteAction(addValue);
+  const rename = useWriteAction((key, b: { id: string; body: UpdateAttributeValueRequest }) =>
+    unwrap(updateAttributeValue({ path: { id: b.id }, body: b.body, headers: { "Idempotency-Key": key } })),
+  );
   const busy = add.pending || rename.pending;
 
   const values = [...attribute.values].sort((a, b) => a.position - b.position);
@@ -57,8 +53,8 @@ export function AttributeValues({
   const doomed = values.find((v) => v.id === deleting);
 
   /** Đưa giá trị máy chủ vừa trả vào danh sách ngay, rồi tải lại. */
-  const put = (v: AttributeValueRow) => {
-    qc.setQueryData<AttributeRow[]>(attributesKey, (old) =>
+  const put = (v: AttributeValue) => {
+    qc.setQueryData<Attribute[]>(attributesKey, (old) =>
       old?.map((a) =>
         a.id !== attribute.id
           ? a
@@ -140,7 +136,7 @@ export function AttributeValues({
       : (renameError ??
         (editing.text.trim() === "" ? undefined : valueError(values, editing.text, attribute.code, editing.base.id)));
 
-  const row = (v: AttributeValueRow) => {
+  const row = (v: AttributeValue) => {
     if (editing?.base.id === v.id) {
       const note = renameNote(v.productCount);
       return (
@@ -310,7 +306,7 @@ export function AttributeValues({
           warning="Xóa rồi không lấy lại được, muốn dùng lại thì thêm mới."
           blocked={doomed.productCount > 0 ? usedText(doomed.productCount) : undefined}
           target={{ id: doomed.id, version: doomed.version }}
-          send={deleteAttributeValueRow}
+          send={removeValue}
           done={`Đã xóa ${noun} ${doomed.value}`}
           onClose={() => {
             setDeleting("");

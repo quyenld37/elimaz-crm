@@ -1,5 +1,6 @@
 // Danh sách sản phẩm giả cho hồ sơ "thuong" của dev:gia: 65 sản phẩm, mấy dòng đầu là ca khó. Lọc, sắp xếp, phân trang
-// chạy trong bộ nhớ. Đường chưa có ở máy chủ thật: src/screens/products/pendingApi.ts.
+// chạy trong bộ nhớ. Câu trả lời theo kiểu của client sinh
+// (src/api), tsc kiểm hình dạng.
 // Thử thiếu quyền, đang tải, lỗi: POST /api/v1/gia/san-pham {"kho": false, "gia": false, "che": "tai" | "loi"}; gửi {} là
 // về như đầu (rồi tải lại trang). Popup chi tiết: "che": "tai-chi-tiet" | "loi-chi-tiet" (sản phẩm), "tai-xnk" | "loi-xnk";
 // "sua": false là chỉ xem; "motKho": true là shop một kho. 404: mở ?xem=<id không có>.
@@ -7,6 +8,15 @@
 // POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"} rồi xóa hay khôi phục thì báo 409, thêm "xoa": true là người
 // khác vừa xóa (hay vừa khôi phục) sản phẩm đó. Còn tồn: EA27.001; tồn 0: EA27.005; không ảnh: EA27.004; tên dài: EA27.003.
 // Đã xóa có 55 dòng: EA27.101 tên dài, EA27.102 không ảnh, EA27.155 quá 30 ngày (trang 2).
+import type {
+  DeletedItem,
+  ProductPage,
+  ProductStatus,
+  StockMoveLineItem,
+  StockMoveLinePage,
+  VariantStatus,
+  VariantStock as Stock,
+} from "../src/api/index.ts";
 import { listFake, subtree } from "./fakeDanhMuc.ts";
 
 type Obj = Record<string, unknown>;
@@ -81,14 +91,6 @@ export const WAREHOUSES = [
   { id: id(0x71, 1), code: "HD", name: "Kho Hà Đông", status: "active" },
 ];
 
-interface Stock {
-  onHand: number;
-  inTransit: number;
-  onShelf: number;
-  held: number;
-  damaged: number;
-  available: number;
-}
 export interface Variant {
   id: string;
   sku: string;
@@ -98,7 +100,7 @@ export interface Variant {
   price: number;
   costPrice?: number;
   avgCost?: number;
-  status: string;
+  status: VariantStatus;
   version?: number;
   weightGrams?: number;
   /** Tồn theo từng kho, cùng thứ tự WAREHOUSES. */
@@ -117,7 +119,7 @@ export interface Product {
   id: string;
   code: string;
   name: string;
-  status: string;
+  status: ProductStatus;
   categoryId: string;
   updatedAt: string;
   photo?: string;
@@ -150,7 +152,7 @@ function spread(onHand: number, i: number): Stock {
 
 interface Spec {
   name?: string;
-  status?: string;
+  status?: ProductStatus;
   colors?: number;
   sizes?: number;
   noPhoto?: boolean;
@@ -188,7 +190,7 @@ function product(n: number): Product {
         weightGrams: 220 + (z >= 3 ? 30 : 0),
         costPrice: Math.round(price * 0.4),
         ...cost,
-        status: n === 1 && i === 7 ? "discontinued" : "active",
+        status: n === 1 && i === 7 ? ("discontinued" as const) : ("active" as const),
         at: s.stock?.(i) ?? [spread((i * 7 + n + 5) % 23, i), stockOf((i + n) % 6)],
       };
     }),
@@ -239,7 +241,7 @@ export function untrash(d: Deleted): Product {
 
 export const restoreExpiredFake = (d: Deleted) => Date.now() - d.deletedAt >= 30 * DAY;
 
-export function deletedItem({ p, deletedAt }: Deleted): Obj {
+export function deletedItem({ p, deletedAt }: Deleted): DeletedItem {
   return {
     id: p.id,
     code: p.code,
@@ -247,9 +249,6 @@ export function deletedItem({ p, deletedAt }: Deleted): Obj {
     version: p.version ?? 1,
     deletedAt: new Date(deletedAt).toISOString(),
     restoreUntil: new Date(deletedAt + 30 * DAY).toISOString(),
-    ...(p.photo === undefined || p.photo === ""
-      ? {}
-      : { cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] } }),
   };
 }
 
@@ -269,7 +268,7 @@ function sumOf(stocks: readonly Stock[]): Stock {
   );
 }
 
-function page(q: URLSearchParams): Obj {
+function page(q: URLSearchParams): ProductPage {
   const at = WAREHOUSES.findIndex((w) => w.id === q.get("warehouseId"));
   const words = fold(q.get("q") ?? "").split(/\s+/u);
   const code = fold(q.get("code") ?? "");
@@ -353,7 +352,9 @@ function page(q: URLSearchParams): Obj {
           size: v.size,
           price: v.price,
           status: v.status,
-          ...(gia ? { costPrice: v.costPrice, ...(v.avgCost === undefined ? {} : { avgCost: v.avgCost }) } : {}),
+          // Thiếu quyền xem giá, hay chưa có số: không có trường (không phải 0, không phải null).
+          ...(gia && v.costPrice !== undefined ? { costPrice: v.costPrice } : {}),
+          ...(gia && v.avgCost !== undefined ? { avgCost: v.avgCost } : {}),
           ...(kho ? { stock } : {}),
         })),
       };
@@ -362,11 +363,11 @@ function page(q: URLSearchParams): Obj {
 }
 
 /** Tab XNK: mỗi sản phẩm con có hàng vài lần nhập, xuất; mới nhất trước. */
-function moves(q: URLSearchParams): Obj {
+function moves(q: URLSearchParams): StockMoveLinePage {
   const p = PRODUCTS.find((x) => x.id === q.get("productId"));
   const sources = ["supplier", "delivery", "delivery", "stocktake", "other"] as const;
   const variants = (p?.variants ?? []).filter((v) => q.get("variantId") === null || v.id === q.get("variantId"));
-  const posted = (p?.moves ?? []).flatMap((m, n) => {
+  const posted = (p?.moves ?? []).flatMap((m, n): StockMoveLineItem | never[] => {
     const v = variants.find((x) => x.id === m.variantId);
     if (v === undefined) return [];
     const { unitPrice, ...move } = m;
@@ -386,7 +387,7 @@ function moves(q: URLSearchParams): Obj {
     };
   });
   const made = (p?.moves === undefined ? variants : []).flatMap((v, i) =>
-    Array.from({ length: p?.status === "draft" && i > 0 ? 0 : 3 + (i % 3) }, (_, n) => {
+    Array.from({ length: p?.status === "draft" && i > 0 ? 0 : 3 + (i % 3) }, (_, n): StockMoveLineItem => {
       const source = sources[(i + n) % sources.length] ?? "other";
       const direction = source === "supplier" || (source === "stocktake" && i % 2 === 0) ? "in" : "out";
       const quantity = 1 + ((i + n * 7) % 9);

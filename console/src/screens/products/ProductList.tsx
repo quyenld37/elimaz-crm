@@ -45,7 +45,7 @@ import {
   type ProductRowApi,
   type ProductSort,
   type SaleStatus,
-} from "./pendingApi";
+} from "../../shared/productRows";
 import {
   COST_COLUMNS,
   LATER_COLUMNS,
@@ -57,7 +57,7 @@ import {
   TIGHT_HIDDEN,
 } from "./productColumns";
 import { useCategories } from "./categoryQuery";
-import { MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
+import { MAX_CODE, MAX_Q, STATUSES, STATUS_CHIP, categoryOptions, warehouseOptions, type Option } from "./productRules";
 import { DeleteProduct } from "./DeleteProduct";
 import { DeletedProducts } from "./DeletedProducts";
 import { ProductDetail } from "./ProductDetail";
@@ -570,12 +570,14 @@ function SearchBox({
   placeholder,
   value,
   onChange,
+  maxLength = MAX_Q,
   className,
 }: {
   label: string;
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
+  maxLength?: number;
   className?: string;
 }) {
   return (
@@ -586,7 +588,7 @@ function SearchBox({
       <InputGroupInput
         aria-label={label}
         placeholder={placeholder}
-        maxLength={MAX_Q}
+        maxLength={maxLength}
         value={value}
         onChange={(e) => {
           onChange(e.target.value);
@@ -667,7 +669,16 @@ function Toolbar({
       }}
     />
   );
-  const id = <SearchBox label="ID" placeholder="ID" value={code} onChange={onCode} className="w-full md:w-32" />;
+  const id = (
+    <SearchBox
+      label="ID"
+      placeholder="ID"
+      maxLength={MAX_CODE}
+      value={code}
+      onChange={onCode}
+      className="w-full md:w-32"
+    />
+  );
   const category = (
     <FilterSelect
       label="Danh mục"

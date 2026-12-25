@@ -15,14 +15,15 @@ import {
   formatDateTime,
   pageNav,
 } from "../../shared/khung";
+import { listStockMoveLines, type Product } from "../../api";
+import { unwrap } from "../../app/errors";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { MOVE_SOURCE_TEXT, signedQuantity, type MoveLine } from "../../shared/moveLine";
+import { MOVE_SOURCE_TEXT, signedQuantity, variantLabel, type MoveLine } from "../../shared/moveLine";
 import { subscribeMedia } from "../../shared/media";
-import { listProductMoves, type EditProduct } from "./pendingApi";
-import { VariantSelect, variantLabel } from "./VariantSelect";
+import { VariantSelect } from "./VariantSelect";
 
 /** Mười cột cần màn rộng; hẹp hơn thì mỗi lần nhập, xuất là một thẻ. */
 const CARDS = "(width < 1100px)";
@@ -60,7 +61,7 @@ export function DetailMoves({
   variantId,
   onVariant,
 }: {
-  product: EditProduct;
+  product: Product;
   variantId: string;
   onVariant: (id: string) => void;
 }) {
@@ -77,13 +78,17 @@ export function DetailMoves({
     queryKey: queryKey(TOPICS.balance, "product-moves", product.id, known, size, cursor),
     placeholderData: keepPreviousData,
     queryFn: () =>
-      listProductMoves({
-        productId: product.id,
-        from,
-        limit: Number(size),
-        ...(known === "" ? {} : { variantId: known }),
-        ...(cursor === undefined ? {} : { cursor }),
-      }),
+      unwrap(
+        listStockMoveLines({
+          query: {
+            productId: product.id,
+            from,
+            limit: Number(size),
+            ...(known === "" ? {} : { variantId: known }),
+            ...(cursor === undefined ? {} : { cursor }),
+          },
+        }),
+      ),
   });
   const rows = moves.data?.items ?? [];
   return (

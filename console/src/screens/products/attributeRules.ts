@@ -1,7 +1,7 @@
 // Luật thuần của màn Thuộc tính (plan việc 9): lọc không dấu, kiểm tên, mã, phần sửa gửi đi, câu lỗi.
 import { ApiError, errorMessage } from "../../app/errors";
 import { formatCount } from "../../shared/khung";
-import type { AttributeRow, UpdateAttributeBody } from "./pendingApi";
+import type { Attribute, UpdateAttributeRequest } from "../../api";
 import { findValue, foldText } from "./saveSteps";
 
 /** Màu sắc và Kích thước gắn với sản phẩm con: máy chủ không cho xóa. */
@@ -16,7 +16,7 @@ export interface AttributeFilter {
   code: string;
 }
 
-export function filterAttributes(rows: readonly AttributeRow[], f: AttributeFilter): AttributeRow[] {
+export function filterAttributes(rows: readonly Attribute[], f: AttributeFilter): Attribute[] {
   const id = f.id.trim().toLowerCase();
   const name = foldText(f.name);
   const code = foldText(f.code);
@@ -57,14 +57,11 @@ export const renameNote = (products: number) =>
 
 export const usedText = (products: number) => `Đang dùng ở ${formatCount(products)} sản phẩm, chưa xóa được`;
 
-/** Câu cho lỗi ghi; hai mã của xóa chưa có trong errors.ts của nhánh này. */
+/** Câu cho lỗi ghi; `attribute_in_use` ở màn này nói rõ số sản phẩm, khác câu chung của errors.ts. */
 export function attributeErrorText(error: unknown): string {
   if (error instanceof ApiError && error.code === "attribute_in_use") {
     const n = error.details.products;
     return typeof n === "number" ? usedText(n) : "Đang có sản phẩm dùng, chưa xóa được";
-  }
-  if (error instanceof ApiError && error.code === "attribute_protected") {
-    return "Không xóa được màu, size và thuộc tính bắt buộc khi lên kệ";
   }
   return errorMessage(error);
 }
@@ -75,7 +72,7 @@ export interface AttributeDraft {
   position: string;
 }
 
-export const draftOfAttribute = (a?: AttributeRow): AttributeDraft => ({
+export const draftOfAttribute = (a?: Attribute): AttributeDraft => ({
   name: a?.name ?? "",
   code: a?.code ?? "",
   position: a === undefined ? "" : String(a.position),
@@ -101,7 +98,7 @@ export function attributeErrors(
 }
 
 /** Chỉ gửi trường người dùng đổi; không đổi gì thì null. */
-export function attributePatch(base: AttributeRow, d: AttributeDraft): UpdateAttributeBody | null {
+export function attributePatch(base: Attribute, d: AttributeDraft): UpdateAttributeRequest | null {
   const name = d.name.trim();
   const position = d.position.trim() === "" ? base.position : Number(d.position);
   const patch = {

@@ -3,15 +3,18 @@
 // ô trống/sai dạng, và chia lần lưu thành các bước theo version.
 import type {
   AddVariantRequest,
+  CreateProductRequest,
   MeasureCm,
+  Product,
   ProductClassification,
+  ProductStatus,
+  UpdateProductRequest,
   UpdateVariantRequest,
   Variant,
   VariantStatus,
 } from "../../api";
 import { articleBody, checkArticle, editBlocks, sameArticle, type EditBlock } from "./articleRules";
 import { moneyInput, parseMoney } from "../../shared/khung";
-import type { EditProduct, NewProductBody, ProductPatch, SaleStatus } from "./pendingApi";
 
 /** Giới hạn của hợp đồng (openapi.yaml: CatalogCode, Barcode, CreateProductRequest). */
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -57,7 +60,7 @@ export interface Draft {
   code: string;
   name: string;
   description: string;
-  status: SaleStatus;
+  status: ProductStatus;
   /** "" là chưa chọn. */
   categoryId: string;
   tagIds: string[];
@@ -188,7 +191,7 @@ const sameMeasure = (a: Record<MeasureKey, string>, b: Record<MeasureKey, string
  * Bản nháp từ mẫu đã lưu và phân loại của nó. Version là số nhỏ hơn của hai lần đọc: đọc lệch nhau thì lần lưu báo
  * version_conflict chứ không đè thay đổi của người khác.
  */
-export function draftFromProduct(p: EditProduct, c: ProductClassification): Draft {
+export function draftFromProduct(p: Product, c: ProductClassification): Draft {
   const colors: string[] = [];
   const sizes: string[] = [];
   for (const v of p.variants) {
@@ -439,8 +442,8 @@ function variantInput(r: VariantRow, canCost: boolean): Omit<AddVariantRequest, 
 }
 
 /** Thân createProduct: một yêu cầu kèm mọi biến thể (khóa chống trùng → chỉ một mẫu dù gửi lại). */
-export function createBody(d: Draft, { canCost = true }: CostRule = {}): NewProductBody {
-  const out: NewProductBody = {
+export function createBody(d: Draft, { canCost = true }: CostRule = {}): CreateProductRequest {
+  const out: CreateProductRequest = {
     code: d.code.trim(),
     name: d.name.trim(),
     status: d.status,
@@ -460,7 +463,7 @@ export interface ClassificationBody {
 }
 
 export type SaveStep =
-  | { kind: "product"; body: Omit<ProductPatch, "version"> }
+  | { kind: "product"; body: Omit<UpdateProductRequest, "version"> }
   | { kind: "classification"; body: ClassificationBody }
   | { kind: "add"; key: string; body: Omit<AddVariantRequest, "productVersion"> }
   | { kind: "order" }
@@ -495,7 +498,7 @@ export function classificationChanged(base: Draft, edit: Draft): boolean {
  */
 export function savePlan(base: Draft, edit: Draft, { canCost = true }: CostRule = {}): SaveStep[] {
   const steps: SaveStep[] = [];
-  const p: Omit<ProductPatch, "version"> = {};
+  const p: Omit<UpdateProductRequest, "version"> = {};
   if (edit.name.trim() !== base.name) p.name = edit.name.trim();
   if (edit.description !== base.description) p.description = edit.description;
   if (edit.status !== base.status) p.status = edit.status;
@@ -533,7 +536,7 @@ export interface Pair {
 }
 
 /** Bước sửa mẫu xong: bản đã lưu nhận tên, mô tả, trạng thái, bài viết, số đo mới; cả hai nhận version mới. */
-export function applyProduct({ base, edit }: Pair, p: EditProduct): Pair {
+export function applyProduct({ base, edit }: Pair, p: Product): Pair {
   return {
     base: {
       ...base,
@@ -592,7 +595,7 @@ export function applyVariant({ base, edit }: Pair, key: string, v: Variant): Pai
 }
 
 /** Bước sắp thứ tự xong: bản đã lưu theo thứ tự máy chủ trả; cả hai nhận version mới; hết đánh dấu dòng đã dời. */
-export function applyOrder({ base, edit }: Pair, p: EditProduct): Pair {
+export function applyOrder({ base, edit }: Pair, p: Product): Pair {
   const rows = p.variants.flatMap((v) => {
     const r = base.rows.find((x) => x.id === v.id);
     return r === undefined ? [savedRow(v)] : [r];

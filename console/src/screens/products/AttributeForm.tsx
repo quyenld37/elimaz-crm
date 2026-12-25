@@ -4,7 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Lock, Pencil, Save, Tags } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError } from "../../app/errors";
+import {
+  createAttribute,
+  updateAttribute,
+  type Attribute,
+  type CreateAttributeRequest,
+  type UpdateAttributeRequest,
+} from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,7 +40,6 @@ import {
   type AttributeDraft,
 } from "./attributeRules";
 import { TextField } from "./formFields";
-import { createAttributeRow, updateAttributeRow, type AttributeRow } from "./pendingApi";
 
 interface Problem {
   field?: keyof AttributeDraft;
@@ -70,9 +76,9 @@ export function AttributeForm({
   onSaved,
 }: {
   /** Thuộc tính đang sửa; không có: thêm mới. */
-  attribute?: AttributeRow | undefined;
+  attribute?: Attribute | undefined;
   onClose: () => void;
-  onSaved: (a: AttributeRow) => void;
+  onSaved: (a: Attribute) => void;
 }) {
   const qc = useQueryClient();
   const attributes = useAttributes();
@@ -83,8 +89,12 @@ export function AttributeForm({
   const [problem, setProblem] = useState<Problem | null>(null);
   const leave = useLeaveGuard("Thuộc tính");
   useLeaveBlock(leave);
-  const create = useWriteAction(createAttributeRow);
-  const update = useWriteAction(updateAttributeRow);
+  const create = useWriteAction((key, body: CreateAttributeRequest) =>
+    unwrap(createAttribute({ body, headers: { "Idempotency-Key": key } })),
+  );
+  const update = useWriteAction((key, b: { id: string; body: UpdateAttributeRequest }) =>
+    unwrap(updateAttribute({ path: { id: b.id }, body: b.body, headers: { "Idempotency-Key": key } })),
+  );
   const busy = create.pending || update.pending;
 
   const taken = (attributes.data ?? []).map((a) => a.code);
@@ -132,7 +142,7 @@ export function AttributeForm({
     }
     const saved = result.data;
     // Hiện ngay ở khối Thuộc tính của form sản phẩm, rồi mới tải lại.
-    qc.setQueryData<AttributeRow[]>(attributesKey, (old) =>
+    qc.setQueryData<Attribute[]>(attributesKey, (old) =>
       old?.some((a) => a.id === saved.id) === true
         ? old.map((a) => (a.id === saved.id ? saved : a))
         : [...(old ?? []), saved],

@@ -3,6 +3,7 @@
 // Thử ca lỗi: POST /api/v1/gia/san-pham {"che": "tai-tt" | "loi-tt" | "rong-tt"}, {"sua": false} (chỉ xem),
 // {"loi": "thuoc-tinh"} (mất kết nối khi lưu);
 // POST /api/v1/gia/san-pham/nguoi-khac {"code": "<mã thuộc tính hoặc tên giá trị>"} (lần lưu sau báo 409).
+import type { Attribute, AttributeValue } from "../src/api/index.ts";
 import { findValue } from "../src/screens/products/saveSteps.ts";
 import { PRODUCTS, id } from "./fakeSanPhamList.ts";
 
@@ -69,8 +70,8 @@ function usedBy(a: FakeAttribute, v: FakeValue): string[] {
 }
 const usedCount = (a: FakeAttribute, values: readonly FakeValue[]) => new Set(values.flatMap((v) => usedBy(a, v))).size;
 
-const valueOf = (a: FakeAttribute, v: FakeValue) => ({ ...v, productCount: usedCount(a, [v]) });
-const attributeOf = (a: FakeAttribute) => ({
+const valueOf = (a: FakeAttribute, v: FakeValue): AttributeValue => ({ ...v, productCount: usedCount(a, [v]) });
+const attributeOf = (a: FakeAttribute): Attribute => ({
   id: a.id,
   code: a.code,
   name: a.name,

@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyBlock, ErrorBlock, LoadingLines, LockedItems } from "../../shared/khung";
 import { stockByWarehouse, type WarehouseRows } from "./detailRules";
-import type { EditProduct, VariantStock } from "./pendingApi";
+import type { Product } from "../../api";
+import type { VariantStock } from "../../shared/productRows";
 import { Available, Count } from "./ProductTable";
 import { fetchProductRow } from "./productRow";
 import { VariantSelect } from "./VariantSelect";
@@ -40,7 +41,7 @@ export function DetailStock({
   variantId,
   onVariant,
 }: {
-  product: EditProduct;
+  product: Product;
   variantId: string;
   onVariant: (id: string) => void;
 }) {

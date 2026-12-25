@@ -1,6 +1,6 @@
 // Luật của popup chi tiết sản phẩm: % lãi, khoảng giá trị, tồn theo kho.
 import { formatCount } from "../../shared/khung";
-import type { VariantRowApi, VariantStock } from "./pendingApi";
+import type { VariantRowApi, VariantStock } from "../../shared/productRows";
 import { sumStock } from "./productRules";
 
 /** Phần trăm lãi trên giá bán, hai số lẻ như Nhanh. Giá bán 0 hay chưa có giá để so: không tính. */

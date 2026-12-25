@@ -1,11 +1,12 @@
-// Danh sách thuộc tính, dùng chung cho màn Thuộc tính và form sản phẩm.
+// Thuộc tính: danh sách dùng chung cho màn Thuộc tính và form sản phẩm, và các lệnh ghi dùng ở nhiều hơn một chỗ.
 import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { addAttributeValue, deleteAttribute, deleteAttributeValue, listAttributes } from "../../api";
+import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { listAttributeRows } from "./pendingApi";
 
 export const attributesKey = queryKey(TOPICS.product, "attributes");
 
-export const attributesQuery = { queryKey: attributesKey, queryFn: listAttributeRows };
+export const attributesQuery = { queryKey: attributesKey, queryFn: () => unwrap(listAttributes()) };
 
 export const useAttributes = () => useQuery(attributesQuery);
 
@@ -15,3 +16,16 @@ export const reloadAttributes = (qc: QueryClient) =>
     qc.invalidateQueries({ queryKey: [TOPICS.product] }),
     qc.invalidateQueries({ queryKey: [TOPICS.balance] }),
   ]);
+
+/** Sửa, xóa: mã và `version` đi cùng trong một thân để khóa chống trùng đổi theo đúng thứ đang thao tác. */
+export interface Versioned {
+  id: string;
+  version: number;
+}
+
+export const addValue = (key: string, { id, value }: { id: string; value: string }) =>
+  unwrap(addAttributeValue({ path: { id }, body: { value }, headers: { "Idempotency-Key": key } }));
+export const removeAttribute = (key: string, { id, version }: Versioned) =>
+  unwrap(deleteAttribute({ path: { id }, body: { version }, headers: { "Idempotency-Key": key } }));
+export const removeValue = (key: string, { id, version }: Versioned) =>
+  unwrap(deleteAttributeValue({ path: { id }, body: { version }, headers: { "Idempotency-Key": key } }));

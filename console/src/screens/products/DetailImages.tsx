@@ -3,14 +3,14 @@ import { useState } from "react";
 import { Image as ImageIcon, ImageOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyBlock, Popup, PopupBody, PopupFooter, Section, thumbSrc } from "../../shared/khung";
-import type { EditProduct } from "./pendingApi";
+import type { Product } from "../../api";
 
-type Image = EditProduct["images"][number];
+type Image = Product["images"][number];
 
 /** Bản rộng nhất, để xem lớn. */
 const largeSrc = (i: Image) => [...(i.variants ?? [])].sort((a, b) => b.width - a.width).at(0)?.url;
 
-export function DetailImages({ product, canManage }: { product: EditProduct; canManage: boolean }) {
+export function DetailImages({ product, canManage }: { product: Product; canManage: boolean }) {
   const [open, setOpen] = useState<Image | null>(null);
   if (product.images.length === 0) {
     return (

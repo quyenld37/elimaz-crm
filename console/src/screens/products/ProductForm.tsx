@@ -5,10 +5,13 @@ import { useRef, useState } from "react";
 import { ListPlus, Lock, Plus, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
+  getProduct,
   getProductClassification,
   listSuppliers,
   listTags,
   listWarehouses,
+  type Attribute,
+  type Product,
   type ProductClassification,
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
@@ -32,7 +35,7 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
-import { attributesKey, useAttributes } from "./attributeQuery";
+import { addValue, attributesKey, useAttributes } from "./attributeQuery";
 import { useCategories } from "./categoryQuery";
 import { draftFromProduct, emptyDraft, validate, type Draft } from "./editRules";
 import { commonOf, fillNew, setAll, type Bulk, type BulkKey, type Change } from "./formBlocks";
@@ -41,14 +44,13 @@ import { FormInfo } from "./FormInfo";
 import { FormPrice } from "./FormPrice";
 import { FormAttributes, FormVariants } from "./FormVariants";
 import { OpeningStock } from "./OpeningStock";
-import { addAttributeValueRow, getEditProduct, type AttributeRow, type EditProduct } from "./pendingApi";
 import type { FormImage } from "./saveSteps";
 import { useUploads } from "./useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
 import type { Choice } from "./ValuePicker";
 
 interface Loaded {
-  product: EditProduct;
+  product: Product;
   classification: ProductClassification;
 }
 
@@ -83,7 +85,7 @@ export function ProductForm({
     gcTime: 0,
     queryFn: async (): Promise<Loaded> => {
       const [product, classification] = await Promise.all([
-        getEditProduct(id ?? ""),
+        unwrap(getProduct({ path: { id: id ?? "" } })),
         unwrap(getProductClassification({ path: { id: id ?? "" } })),
       ]);
       return { product, classification };
@@ -257,14 +259,14 @@ function Editor({
     setDraft((d) => fillNew(d, typeof next === "function" ? next(d) : next, bulk));
   };
 
-  const addValue = useWriteAction(addAttributeValueRow);
+  const newValue = useWriteAction(addValue);
   const onAddValue = (attribute: { id: string }, text: string, then: (c: Choice) => void) => {
-    void addValue.run({ id: attribute.id, value: text }).then((r) => {
+    void newValue.run({ id: attribute.id, value: text }).then((r) => {
       if (!r.ok) {
         failToast(`Chưa thêm được "${text}"`, r.error);
         return;
       }
-      qc.setQueryData<AttributeRow[]>(attributesKey, (old) =>
+      qc.setQueryData<Attribute[]>(attributesKey, (old) =>
         old?.map((a) => (a.id === attribute.id ? { ...a, values: [...a.values, r.data] } : a)),
       );
       then(r.data);
@@ -486,7 +488,7 @@ function Editor({
                 attributes={attributes.data}
                 draft={draft}
                 onDraft={change}
-                adding={addValue.pending}
+                adding={newValue.pending}
                 onAddValue={onAddValue}
               />
               <div ref={atVariants ? showBlock : undefined}>
@@ -494,7 +496,7 @@ function Editor({
                   draft={draft}
                   onDraft={change}
                   attributes={attributes.data}
-                  adding={addValue.pending}
+                  adding={newValue.pending}
                   onAddValue={onAddValue}
                   canCost={canCost}
                   withOpening={withOpening}

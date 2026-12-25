@@ -1,9 +1,10 @@
-// Tab Đã xóa của danh sách sản phẩm (plan việc 7): Ảnh, Mã, Tên, Ngày xóa, Khôi phục.
+// Tab Đã xóa của danh sách sản phẩm (plan việc 7): Ảnh, Mã, Tên, Ngày xóa, Khôi phục. DeletedItem chưa có ảnh bìa nên
+// cột Ảnh là ô không ảnh.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { restoreProduct } from "../../api";
+import { listDeletedProducts, restoreProduct, type DeletedItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
@@ -23,18 +24,19 @@ import {
   failToast,
   formatDateTime,
   isConflict,
-  thumbSrc,
   useColumns,
   type Columns,
 } from "../../shared/khung";
 import { DELETED_COLUMNS, DELETED_COLUMNS_KEY, TIGHT_HIDDEN, type DeletedColumnId } from "./deletedColumns";
-import { DELETED_MAX, listDeletedRows, type DeletedRow } from "./pendingApi";
 import { restoreExpired } from "./productRules";
 import { subscribeMedia } from "../../shared/media";
 
 const TIGHT = "(width < 1100px)";
 const onTight = subscribeMedia(TIGHT);
 const isTight = () => window.matchMedia(TIGHT).matches;
+
+/** Máy chủ trả cả danh sách, tối đa chừng này, không có `nextCursor`: màn tự chia trang. */
+const DELETED_MAX = 200;
 
 export function DeletedProducts({
   canManage,
@@ -53,7 +55,10 @@ export function DeletedProducts({
     canManage ? DELETED_COLUMNS : DELETED_COLUMNS.filter((c) => c.id !== "restore"),
     tight ? TIGHT_HIDDEN : [],
   );
-  const list = useQuery({ queryKey: queryKey(TOPICS.product, "deleted"), queryFn: listDeletedRows });
+  const list = useQuery({
+    queryKey: queryKey(TOPICS.product, "deleted"),
+    queryFn: () => unwrap(listDeletedProducts()),
+  });
   const [at, setAt] = useState(0);
   const [saving, setSaving] = useState("");
   const restore = useWriteAction((key, b: { id: string; version: number }) =>
@@ -65,7 +70,7 @@ export function DeletedProducts({
     return qc.invalidateQueries({ queryKey: [TOPICS.product] });
   };
 
-  const run = async (row: DeletedRow) => {
+  const run = async (row: DeletedItem) => {
     setSaving(row.id);
     const r = await restore.run({ id: row.id, version: row.version });
     setSaving("");
@@ -86,7 +91,7 @@ export function DeletedProducts({
     if (code === "restore_expired" || code === "not_found") void reload();
   };
 
-  const action = (row: DeletedRow) =>
+  const action = (row: DeletedItem) =>
     restoreExpired(row.restoreUntil) ? (
       <p className="text-xs text-destructive">Quá 30 ngày, không khôi phục được</p>
     ) : (
@@ -101,10 +106,10 @@ export function DeletedProducts({
       </Button>
     );
 
-  const cell = (id: DeletedColumnId, row: DeletedRow): ReactNode => {
+  const cell = (id: DeletedColumnId, row: DeletedItem): ReactNode => {
     switch (id) {
       case "image":
-        return <Thumb src={thumbSrc(row.cover)} />;
+        return <Thumb src={undefined} />;
       case "code":
         return <div className="break-all tabular-nums">{row.code}</div>;
       case "name":
@@ -164,7 +169,7 @@ export function DeletedProducts({
           <ul className="divide-y">
             {rows.map((row) => (
               <li key={row.id} className="flex gap-3 p-3">
-                <Thumb src={thumbSrc(row.cover)} className="size-14" />
+                <Thumb src={undefined} className="size-14" />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                   <p className="line-clamp-2 font-semibold">{row.name}</p>
                   <p className="text-xs break-all text-foreground-mid tabular-nums">{row.code}</p>
@@ -209,10 +214,10 @@ function DeletedTable({
   measure,
   cell,
 }: {
-  rows: readonly DeletedRow[];
+  rows: readonly DeletedItem[];
   columns: Columns<DeletedColumnId>;
   measure: Columns<DeletedColumnId>["measure"];
-  cell: (id: DeletedColumnId, row: DeletedRow) => ReactNode;
+  cell: (id: DeletedColumnId, row: DeletedItem) => ReactNode;
 }) {
   return (
     <div ref={measure}>
