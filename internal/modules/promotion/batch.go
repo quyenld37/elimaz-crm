@@ -1,6 +1,7 @@
 package promotion
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -52,6 +53,7 @@ type BatchInput struct {
 	Template    CouponTemplate
 	BoundPhones []string
 	Codes       []string
+	Status      string // rỗng là StatusActive; StatusDisabled: mọi mã tắt theo đợt tới khi bật đợt
 }
 
 // Batch là một đợt mã đã tạo.
@@ -64,6 +66,8 @@ type Batch struct {
 	CreatedBy uuid.UUID
 	CreatedAt time.Time
 	Purpose   string // PurposeManual, PurposeBirthday, PurposeImported (Task 197)
+	Status    string // StatusActive, StatusDisabled (KM-2)
+	Version   int64
 }
 
 // templateJSON là cột template của coupon_batches: khóa đúng tên cột của coupons (Q-X2).
@@ -96,11 +100,8 @@ func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInp
 		}
 		in.Quantity = len(in.Codes)
 	}
-	if err := validateTerms(Coupon{
-		Name: tpl.Name, DiscountKind: tpl.DiscountKind, Value: tpl.Value, MaxDiscount: tpl.MaxDiscount,
-		MinSubtotal: tpl.MinSubtotal, Channels: tpl.Channels, MaxUses: tpl.MaxUses, PerCustomerLimit: tpl.PerCustomerLimit,
-		ValidFrom: tpl.ValidFrom, ValidTo: tpl.ValidTo, Status: StatusActive,
-	}); err != nil {
+	status := cmp.Or(in.Status, StatusActive)
+	if err := validateTerms(tpl.coupon(status)); err != nil {
 		return Batch{}, err
 	}
 	switch {
@@ -132,7 +133,7 @@ func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInp
 	q := store.New(tx)
 	row, err := q.InsertBatch(ctx, store.InsertBatchParams{
 		Name: name, CodePrefix: in.Prefix, Quantity: int32(in.Quantity), Template: raw,
-		CreatedBy: a.UserID,
+		CreatedBy: a.UserID, Status: status, ValidFrom: tpl.ValidFrom, ValidTo: tpl.ValidTo,
 	})
 	if err != nil {
 		return Batch{}, fmt.Errorf("ghi đợt mã: %w", err)
@@ -141,7 +142,7 @@ func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInp
 		BatchID: row.ID, Name: tpl.Name, DiscountKind: tpl.DiscountKind, Value: tpl.Value,
 		MaxDiscount: maxDiscount, MinSubtotal: tpl.MinSubtotal, Channels: tpl.Channels,
 		PerCustomerLimit: perCustomer, ValidFrom: tpl.ValidFrom, ValidTo: tpl.ValidTo,
-		CreatedBy: a.UserID, MaxUses: *tpl.MaxUses,
+		CreatedBy: a.UserID, MaxUses: *tpl.MaxUses, Status: status,
 	}
 	if len(in.Codes) > 0 {
 		err = insertTypedCodes(ctx, q, in.Codes, p)
@@ -156,6 +157,15 @@ func (w Writer) CreateBatch(ctx context.Context, tx pgx.Tx, a Actor, in BatchInp
 		return Batch{}, err
 	}
 	return b, w.signal(ctx, tx, a.TenantID, "coupon_batch", b.ID)
+}
+
+// coupon là điều khoản của mẫu dưới dạng một mã ở trạng thái status, để dùng chung luật kiểm với mã lẻ.
+func (t CouponTemplate) coupon(status string) Coupon {
+	return Coupon{
+		Name: t.Name, DiscountKind: t.DiscountKind, Value: t.Value, MaxDiscount: t.MaxDiscount,
+		MinSubtotal: t.MinSubtotal, Channels: t.Channels, MaxUses: t.MaxUses, PerCustomerLimit: t.PerCustomerLimit,
+		ValidFrom: t.ValidFrom, ValidTo: t.ValidTo, Status: status,
+	}
 }
 
 // usesOrOne trả số lần dùng của mỗi mã; nil (template ghi trước KM-1, website) là 1.
@@ -323,5 +333,6 @@ func batchFrom(r store.GetBatchRow) (Batch, error) {
 	return Batch{
 		ID: r.ID, Name: r.Name, Prefix: r.CodePrefix, Quantity: int(r.Quantity), Template: CouponTemplate(t),
 		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Purpose: r.Purpose,
+		Status: r.Status, Version: r.Version,
 	}, nil
 }
