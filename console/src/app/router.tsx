@@ -6,8 +6,8 @@ import { Link, Navigate, Route, Routes } from "react-router";
 import type { Grant } from "../api";
 import { Button } from "@/components/ui/button";
 import { EmptyBlock } from "../shared/khung";
-import { DangLamLai } from "../shell/DangLamLai";
-import { homePath, SETTINGS_PATH } from "./menu";
+import { BackToSettings, SettingsIndex } from "../shell/SettingsIndex";
+import { homePath, menuItemFor, SETTINGS_PATH } from "./menu";
 import { allowedScreens, canSee, type Screen } from "./nav";
 
 export const TEXT_EMPTY_HOME = "Tài khoản này chưa được giao màn hình nào. Nhờ Chủ shop cấp quyền";
@@ -63,13 +63,23 @@ export function AppRoutes({ screens, grants }: AppRoutesProps) {
   return (
     <Routes>
       <Route index element={<Home to={homePath(screens, grants)} />} />
-      {/* Trang Tất cả cài đặt làm lại ở Task 735 (kế hoạch bước 4 mục 4). */}
-      <Route path={SETTINGS_PATH} element={<DangLamLai />} />
+      <Route path={SETTINGS_PATH} element={<SettingsIndex screens={screens} grants={grants} />} />
       {screens.map((s) => (
         <Route
           key={s.path}
           path={s.path}
-          element={canSee(grants, s) ? s.element : <Forbidden screen={s} first={first} />}
+          element={
+            !canSee(grants, s) ? (
+              <Forbidden screen={s} first={first} />
+            ) : menuItemFor(s) === "settings" ? (
+              <>
+                <BackToSettings />
+                {s.element}
+              </>
+            ) : (
+              s.element
+            )
+          }
         />
       ))}
       <Route path="*" element={<NotFound />} />
