@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Nhân viên của test phiếu trả: bán hàng (quyền như vai trò sale: đọc, tạo phiếu, không nhận hàng) và kho (đọc, nhận).
+// Nhân viên của test phiếu trả: bán hàng (quyền như vai trò sale: đọc, tạo, sửa đơn, tạo phiếu, không nhận hàng) và kho (đọc, nhận).
 const (
 	returnSale      = "ban-hang-tra@elimaz.test"
 	returnWarehouse = "kho-tra@elimaz.test"
@@ -21,7 +21,7 @@ func newReturnAPIEnv(t *testing.T) *orderAPIEnv {
 	e := newOrderAPIEnv(t)
 	e.m2Prepare()
 	s := e.staff.User(t, e.shop.Tenant, returnSale, "active")
-	e.staff.Grant(t, e.shop.Tenant, s, []string{"order.read", "order.create", "order.return"}, "all", "")
+	e.staff.Grant(t, e.shop.Tenant, s, []string{"order.read", "order.create", "order.update", "order.return"}, "all", "")
 	w := e.staff.User(t, e.shop.Tenant, returnWarehouse, "active")
 	e.staff.Grant(t, e.shop.Tenant, w, []string{"order.read", "order.return.receive"}, "all", "")
 	return e
@@ -49,8 +49,8 @@ func firstItem(o map[string]any) string {
 }
 
 // Luồng phiếu trả qua API: tạo 201 requested (refundAmount 250.000, chưa có condition); lần hai cùng dòng → 422
-// return_qty_exceeds; đơn chưa giao → 422 return_not_allowed; bán hàng nhận → 403; kho nhận → 200 restocked (condition
-// sellable), tồn +1; đóng → closed; get, list; phiếu không có → 404; audit không có lý do trả.
+// return_qty_exceeds; đơn chưa giao → 201, sửa đơn bỏ dòng đó → 422 return_not_allowed; bán hàng nhận → 403; kho nhận
+// → 200 restocked (condition sellable), tồn +1; đóng → closed; get, list; phiếu không có → 404; audit không có lý do trả.
 func TestReturnAPI_Flow(t *testing.T) {
 	t.Parallel()
 	e := newReturnAPIEnv(t)
@@ -73,9 +73,15 @@ func TestReturnAPI_Flow(t *testing.T) {
 	expect(t, "kho không có order.return", e.returnPost(returnWarehouse, "r3", path, body), http.StatusForbidden,
 		"forbidden")
 	conf := e.mustCreate("c1", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)))
-	expect(t, "đơn chưa giao", e.returnPost(returnSale, "r4", fmt.Sprintf("/api/v1/orders/%s/returns", conf["id"]),
-		fmt.Sprintf(`{"kind":"customer_return","lines":[{"orderItemId":"%s","qty":1}]}`, firstItem(conf))),
-		http.StatusUnprocessableEntity, "return_not_allowed")
+	rec = e.returnPost(returnSale, "r4", fmt.Sprintf("/api/v1/orders/%s/returns", conf["id"]),
+		fmt.Sprintf(`{"kind":"customer_return","lines":[{"orderItemId":"%s","qty":1}]}`, firstItem(conf)))
+	if c := decodeJSON(t, rec); rec.Code != http.StatusCreated || c["status"] != "requested" ||
+		c["refundAmount"] != float64(250000) {
+		t.Errorf("phiếu của đơn chưa giao: %d %s", rec.Code, rec.Body.String())
+	}
+	expect(t, "bỏ dòng đang có phiếu trả", e.patchOrder(returnSale, "e1", conf["id"],
+		fmt.Sprintf(`{"version":%v,"lines":[{"variantId":"%s","qty":1}]}`, conf["version"],
+			e.variant(e.shop.Seller, 100000, 3))), http.StatusUnprocessableEntity, "return_not_allowed")
 
 	receive := fmt.Sprintf(`{"version":%v,"lines":[{"orderItemId":"%s","condition":"sellable"}]}`, r["version"], firstItem(o))
 	rpath := fmt.Sprintf("/api/v1/returns/%s", r["id"])
@@ -117,8 +123,8 @@ func TestReturnAPI_Flow(t *testing.T) {
 		t.Errorf("audit chứa lý do trả: %d dòng", n)
 	}
 	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action IN ('order.return.create',
-		'order.return.receive', 'order.return.close')`); n != 3 {
-		t.Errorf("số dòng audit phiếu trả = %d, mong 3", n)
+		'order.return.receive', 'order.return.close')`); n != 4 {
+		t.Errorf("số dòng audit phiếu trả = %d, mong 4", n)
 	}
 }
 

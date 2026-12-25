@@ -654,8 +654,8 @@ type Handler interface {
 	CreateReplyTemplate(ctx context.Context, req *CreateReplyTemplateRequest, params CreateReplyTemplateParams) (CreateReplyTemplateRes, error)
 	// CreateReturn implements createReturn operation.
 	//
-	// Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn
-	// đã giao; chưa đổi tồn (Task M2-22).
+	// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
+	// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
 	//
 	// POST /api/v1/orders/{id}/returns
 	CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (CreateReturnRes, error)
