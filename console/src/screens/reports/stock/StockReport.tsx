@@ -40,9 +40,10 @@ function cell(id: string, row: Line, linked: boolean) {
     case "available":
       return <CountCell value={row.available} />;
     case "costValue":
-      return row.costValue === undefined ? "—" : <AmountCell value={row.costValue} />;
+      if (row.costValue !== undefined) return <AmountCell value={row.costValue} />;
+      return row.available > 0 ? "—" : null; // "—" là chưa có giá vốn; hết hàng bán thì để trống như Nhanh
     case "saleValue":
-      return <AmountCell value={row.saleValue} />;
+      return row.saleValue === undefined ? null : <AmountCell value={row.saleValue} />;
     default:
       return null;
   }

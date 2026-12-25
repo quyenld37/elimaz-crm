@@ -41,8 +41,8 @@ describe("kho được lọc", () => {
 });
 
 describe("ô Tồn kho lấy từ đường link", () => {
-  it("nhận ba lựa chọn, giá trị lạ là Tất cả", () => {
-    expect(["con", "het", "am"].map(stockFilterOf)).toEqual(["con", "het", "am"]);
+  it("nhận hai mức của Nhanh, giá trị lạ là Tất cả", () => {
+    expect(["con-ton", "con-ban"].map(stockFilterOf)).toEqual(["con-ton", "con-ban"]);
     expect(stockFilterOf("x")).toBe("");
     expect(stockFilterOf(null)).toBe("");
   });

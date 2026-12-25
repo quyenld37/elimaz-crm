@@ -159,22 +159,24 @@ describe("tồn kho giả", () => {
     expect(totals(first.pageTotal)).toEqual(sums(first.rows));
     expect(first.count).toBe(all().length);
     expect(totals(first.total)).toEqual(sums(all()));
-    expect(first.total.missingCost).toBe(all().filter((r) => r.costValue === undefined).length);
+    expect(first.total.missingCost).toBe(
+      all().filter((r) => r.available > 0 && r.costValue === undefined).length,
+    );
     const last = stock({ page: String(Math.ceil(first.count / 100)) });
     expect(totals(last.pageTotal)).toEqual(sums(last.rows));
   });
 
-  it("Có thể bán như máy chủ: Tồn trừ Tạm giữ và Đang giao hàng; giá trị nhân Có thể bán", () => {
+  it("Có thể bán bằng Tồn trừ Tạm giữ và Đang giao hàng; Có thể bán ≤ 0 thì không có giá trị, như Nhanh", () => {
     for (const r of all()) {
       expect(r.available).toBe(r.onHand - r.held - r.inTransit);
-      // Dòng mọi ngăn bằng 0 máy chủ không trả.
-      expect([r.onHand, r.held, r.inTransit].some((n) => n !== 0)).toBe(true);
-      if (r.available === 0) expect(r.saleValue).toBe(0);
+      expect(r.saleValue !== undefined).toBe(r.available > 0);
+      if (r.available <= 0) expect(r.costValue).toBeUndefined();
     }
     const rows = all();
     expect(rows.some((r) => r.onHand < 0)).toBe(true);
-    expect(rows.some((r) => r.available < 0 && r.saleValue < 0)).toBe(true);
-    expect(rows.some((r) => r.costValue === undefined)).toBe(true);
+    expect(rows.some((r) => r.available < 0)).toBe(true);
+    expect(rows.some((r) => [r.onHand, r.held, r.inTransit].every((n) => n === 0))).toBe(true);
+    expect(rows.some((r) => r.available > 0 && r.costValue === undefined)).toBe(true);
     expect(rows.some((r) => r.name.length > 100)).toBe(true);
   });
 
@@ -188,15 +190,15 @@ describe("tồn kho giả", () => {
     expect(stock({ q: "khongcomon" }).count).toBe(0);
   });
 
-  it("lọc Tồn kho và Kho hàng", () => {
-    for (const [value, ok] of [
-      ["con", (n: number) => n > 0],
-      ["het", (n: number) => n === 0],
-      ["am", (n: number) => n < 0],
+  it("lọc Tồn kho như Nhanh: khác 0, kể cả số âm; và lọc Kho hàng", () => {
+    for (const [value, key] of [
+      ["con-ton", "onHand"],
+      ["con-ban", "available"],
     ] as const) {
       const d = stock({ stock: value, size: "100000" });
-      expect(d.count).toBeGreaterThan(0);
-      expect(d.rows.every((r) => ok(r.onHand))).toBe(true);
+      expect(d.count).toBe(all().filter((r) => r[key] !== 0).length);
+      expect(d.count).toBeLessThan(all().length);
+      expect(d.rows.some((r) => r[key] < 0)).toBe(true);
       expect(totals(d.total)).toEqual(sums(d.rows));
     }
     expect(stock({ warehouseId: WAREHOUSE.id }).count).toBe(stock({}).count);

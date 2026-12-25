@@ -347,13 +347,14 @@ function sellers(q: Query): PendingReports["sellers"] {
   return { rows: rows.slice((page - 1) * size, page * size), total: add<SellerRow>(all, zero), count: rows.length };
 }
 
-/** Tồn hiện tại của mọi màu, size, theo SKU như máy chủ. Dòng mọi ngăn bằng 0 máy chủ không trả. */
+/** Tồn hiện tại của mọi màu, size, theo SKU như máy chủ. Có cả mã đã hết sạch, như Nhanh. */
 function stockRows(): { row: StockRow; barcode: string }[] {
   return Array.from({ length: VARIANTS }, (_, i): StockRow => {
     const v = variant(i);
-    const onHand = seeded(`on${v.sku}`, 60) - 3;
-    const held = seeded(`hd${v.sku}`, 4);
-    const inTransit = seeded(`tr${v.sku}`, 3);
+    const soldOut = seeded(`so${v.sku}`, 12) === 0;
+    const onHand = soldOut ? 0 : seeded(`on${v.sku}`, 60) - 3;
+    const held = soldOut ? 0 : seeded(`hd${v.sku}`, 4);
+    const inTransit = soldOut ? 0 : seeded(`tr${v.sku}`, 3);
     // Máy chủ trừ cả hàng Lỗi (không có cột trên màn); dữ liệu giả để Lỗi bằng 0.
     const available = onHand - held - inTransit;
     const price = 299_000 + seeded(`pr${v.code}`, 6) * 30_000;
@@ -368,19 +369,22 @@ function stockRows(): { row: StockRow; barcode: string }[] {
       held,
       inTransit,
       available,
-      ...(cost === undefined ? { missingCost: 1 } : { costValue: cost * available, missingCost: 0 }),
-      saleValue: price * available,
+      // Có thể bán ≤ 0: không tính giá trị, như Nhanh.
+      ...(available > 0
+        ? {
+            saleValue: price * available,
+            ...(cost === undefined ? { missingCost: 1 } : { costValue: cost * available, missingCost: 0 }),
+          }
+        : { missingCost: 0 }),
     };
   })
-    .filter((r) => r.onHand !== 0 || r.held !== 0 || r.inTransit !== 0)
     .sort((a, b) => (a.sku < b.sku ? -1 : 1))
     .map((row, i) => ({ row, barcode: `893${String(i + 1).padStart(9, "0")}7` }));
 }
 
-const STOCK_KEPT: Record<string, (onHand: number) => boolean> = {
-  con: (n) => n > 0,
-  het: (n) => n === 0,
-  am: (n) => n < 0,
+const STOCK_KEPT: Record<string, (r: StockRow) => boolean> = {
+  "con-ton": (r) => r.onHand !== 0,
+  "con-ban": (r) => r.available !== 0,
 };
 
 function stock(q: Query): PendingReports["stock"] {
@@ -390,7 +394,7 @@ function stock(q: Query): PendingReports["stock"] {
   const all = (here ? stockRows() : [])
     .filter(
       ({ row, barcode }) =>
-        (kept === undefined || kept(row.onHand)) &&
+        (kept === undefined || kept(row)) &&
         (needle === "" || [row.name, row.sku, barcode].some((t) => fold(t).includes(needle))),
     )
     .map((x) => x.row);

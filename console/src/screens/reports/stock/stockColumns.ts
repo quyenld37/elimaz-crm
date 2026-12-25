@@ -33,12 +33,11 @@ export function stockWarehouses<T extends { id: string }>(
   return list.filter((w) => access.inventoryAll || access.inventoryWarehouseIds.includes(w.id));
 }
 
-/** Ô Tồn kho, lọc theo cột Tồn: "" tất cả, còn hàng, hết hàng, âm. */
+/** Ô Tồn kho, ba mức như Nhanh: "" mọi dòng, Tồn khác 0, Có thể bán khác 0 (số âm cũng là khác 0). */
 export const STOCK_FILTERS = [
   ["", "Mọi mức tồn"],
-  ["con", "Còn hàng"],
-  ["het", "Hết hàng"],
-  ["am", "Âm"],
+  ["con-ton", "Còn tồn"],
+  ["con-ban", "Còn có thể bán"],
 ] as const;
 
 export function stockFilterOf(value: string | null): (typeof STOCK_FILTERS)[number][0] {
