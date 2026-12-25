@@ -2565,7 +2565,7 @@ paths:
   /api/v1/customers:
     get:
       operationId: listCustomers
-      summary: 'Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn'
+      summary: 'Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab'
       x-permission: customer.read
       parameters:
         - name: q
@@ -2591,10 +2591,71 @@ paths:
         - name: sort
           in: query
           required: false
-          description: 'Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)'
+          description: 'Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước, last_purchase = ngày mua (đơn Thành công) mới nhất trước, chưa mua ở cuối. Có q thì mặc định mua gần nhất trước và chỉ nhận thêm last_purchase (khác → 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)'
           schema:
             type: string
-            enum: [created, last_order, total_spent, order_count]
+            enum: [created, last_order, total_spent, order_count, last_purchase]
+        - name: purchasesFrom
+          in: query
+          required: false
+          description: 'Số lần mua (đơn Thành công) từ; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: purchasesTo
+          in: query
+          required: false
+          description: 'Số lần mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: cycleFrom
+          in: query
+          required: false
+          description: 'Chu kỳ mua (ngày, số thực) từ; khách mua dưới 2 lần không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: cycleTo
+          in: query
+          required: false
+          description: 'Chu kỳ mua (ngày) đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: idleFrom
+          in: query
+          required: false
+          description: 'Số ngày trọn chưa mua từ; khách chưa mua không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: idleTo
+          in: query
+          required: false
+          description: 'Số ngày chưa mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: code
+          in: query
+          required: false
+          description: 'Khớp đúng mã khách (ô ID), không phân biệt hoa thường; không đi cùng segment'
+          schema:
+            type: string
+            maxLength: 20
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2665,7 +2726,7 @@ paths:
   /api/v1/customers/counts:
     get:
       operationId: countCustomers
-      summary: 'Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19)'
+      summary: 'Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng ở màn mới)'
       x-permission: customer.read
       responses:
         "200":
@@ -15650,12 +15711,29 @@ components:
               format: int32
     CustomerCounts:
       type: object
-      required: [total, common, lapsed, frequent, bigSpender, prospect, tags, thresholds]
-      description: Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
+      required: [total, common, lapsed, frequent, bigSpender, prospect, tags, thresholds, tabs]
+      description: total, tags, tabs đếm khách gốc chưa xóa. common, lapsed, frequent, bigSpender, prospect, thresholds không còn dùng ở màn mới (mỗi khách thuộc đúng một nhóm, cộng năm nhóm bằng total)
       properties:
         total:
           type: integer
           format: int32
+        tabs:
+          type: object
+          description: Ba tab như Nhanh; một khách được đếm ở nhiều tab
+          required: [buyMany, buyOften, buyLapsed]
+          properties:
+            buyMany:
+              type: integer
+              format: int32
+              description: Mua nhiều (mua từ 4 lần)
+            buyOften:
+              type: integer
+              format: int32
+              description: Mua thường xuyên (từ 4 lần, chu kỳ đến 60 ngày)
+            buyLapsed:
+              type: integer
+              format: int32
+              description: Lâu chưa mua (từ 4 lần, chu kỳ đến 60 ngày, chưa mua từ 60 ngày)
         common:
           type: integer
           format: int32
@@ -18133,6 +18211,12 @@ components:
           enum: [code, phone, phone_tail, name]
         stats:
           $ref: "#/components/schemas/CustomerStats"
+        birthday:
+          type: string
+          format: date
+        # Mặc định của hồ sơ gốc, không có thì của hồ sơ con; không có mặc định thì địa chỉ thêm gần nhất.
+        defaultAddress:
+          $ref: "#/components/schemas/CustomerAddress"
     CustomerPage:
       type: object
       required: [items]
@@ -18143,6 +18227,10 @@ components:
             $ref: "#/components/schemas/CustomerListItem"
         nextCursor:
           type: string
+        total:
+          type: integer
+          format: int32
+          description: Số khách khớp bộ lọc, mọi trang; không có khi gửi segment
     CreateCustomerRequest:
       type: object
       additionalProperties: false

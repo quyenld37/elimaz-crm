@@ -386,8 +386,8 @@ type Handler interface {
 	CountCoupons(ctx context.Context) (CountCouponsRes, error)
 	// CountCustomers implements countCustomers operation.
 	//
-	// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
-	// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
+	// Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng
+	// ở màn mới).
 	//
 	// GET /api/v1/customers/counts
 	CountCustomers(ctx context.Context) (CountCustomersRes, error)
@@ -1812,7 +1812,7 @@ type Handler interface {
 	// ListCustomers implements listCustomers operation.
 	//
 	// Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay
-	// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn.
+	// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab.
 	//
 	// GET /api/v1/customers
 	ListCustomers(ctx context.Context, params ListCustomersParams) (ListCustomersRes, error)

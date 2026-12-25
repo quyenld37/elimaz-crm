@@ -896,7 +896,7 @@ export const cancelStocktake = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn
+ * Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab
  */
 export const listCustomers = <ThrowOnError extends boolean = false>(options?: Options<ListCustomersData, ThrowOnError>): RequestResult<ListCustomersResponses, ListCustomersErrors, ThrowOnError> => (options?.client ?? client).get<ListCustomersResponses, ListCustomersErrors, ThrowOnError>({ url: '/api/v1/customers', ...options });
 
@@ -930,7 +930,7 @@ export const updateCustomerSegmentSettings = <ThrowOnError extends boolean = fal
 });
 
 /**
- * Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19)
+ * Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng ở màn mới)
  */
 export const countCustomers = <ThrowOnError extends boolean = false>(options?: Options<CountCustomersData, ThrowOnError>): RequestResult<CountCustomersResponses, CountCustomersErrors, ThrowOnError> => (options?.client ?? client).get<CountCustomersResponses, CountCustomersErrors, ThrowOnError>({ url: '/api/v1/customers/counts', ...options });
 
