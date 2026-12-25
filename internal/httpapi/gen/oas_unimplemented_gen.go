@@ -1266,9 +1266,9 @@ func (UnimplementedHandler) EndLiveSessionManually(ctx context.Context, params E
 
 // EraseAffiliatePersonalData implements eraseAffiliatePersonalData operation.
 //
-// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email. Người
-// đã xóa đăng ký lại được thành hồ sơ mới. Gọi lại trên hồ sơ đã xóa thì
-// không đổi gì.
+// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh,
+// ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ mới. Gọi
+// lại trên hồ sơ đã xóa thì không đổi gì.
 //
 // POST /api/v1/affiliates/{id}/erase-personal-data
 func (UnimplementedHandler) EraseAffiliatePersonalData(ctx context.Context, req *AffiliateVersionRequest, params EraseAffiliatePersonalDataParams) (r EraseAffiliatePersonalDataRes, _ error) {

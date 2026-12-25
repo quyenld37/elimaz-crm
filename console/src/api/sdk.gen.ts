@@ -4279,7 +4279,7 @@ export const changeAffiliateCode = <ThrowOnError extends boolean = false>(option
 /**
  * Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)
  *
- * Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email. Người đã xóa đăng ký lại được thành hồ sơ
+ * Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh, ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ
  * mới. Gọi lại trên hồ sơ đã xóa thì không đổi gì.
  *
  */

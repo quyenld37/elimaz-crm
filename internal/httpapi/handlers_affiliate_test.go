@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/platform/config"
 	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
 	"elimaz.com.vn/crm/internal/platform/logging"
@@ -145,6 +146,20 @@ func TestAffiliateAPI_StaffFlow(t *testing.T) { //nolint:gocognit,funlen // mộ
 
 // [CTV-3] Xóa CTV: gắn cờ, dữ liệu còn trong database nhưng API không trả SĐT, email; bấm lại không đổi gì; đúng một dòng
 // audit, không có SĐT; tạo lại được CTV cùng SĐT.
+// Hồ sơ đã xóa còn đủ dữ liệu trong database, nhưng API không trả SĐT, email, link kênh, ghi chú xác thực cho ai.
+func TestAffiliateOut_ErasedHidesPersonalData(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	f := affiliate.Affiliate{Phone: "+84900000001", Email: "a@example.com", Channels: "https://example.com/kenh", IdentityNote: "gặp ở shop"}
+	if out := affiliateOut(f, true, nil); !out.Phone.Set || !out.Email.Set || !out.Channels.Set || !out.IdentityNote.Set {
+		t.Fatalf("hồ sơ chưa xóa phải đủ: %+v", out)
+	}
+	f.ErasedAt = &now
+	if out := affiliateOut(f, true, nil); out.Phone.Set || out.Email.Set || out.Channels.Set || out.IdentityNote.Set || !out.ErasedAt.Set {
+		t.Fatalf("hồ sơ đã xóa còn lộ: %+v", out)
+	}
+}
+
 func TestAffiliateAPI_Erase(t *testing.T) {
 	t.Parallel()
 	e := newAffEnv(t)
