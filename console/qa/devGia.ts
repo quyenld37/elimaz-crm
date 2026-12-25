@@ -47,7 +47,12 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     ) {
       void readJSON(req).then((body) => {
         const method = req.method ?? "GET";
-        send(khachGia(method, url, body) ?? donGia(method, url, body) ?? fakeResponse(spec, method, pathname, profile));
+        const idem = req.headers["idempotency-key"];
+        send(
+          khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            donGia(method, url, body) ??
+            fakeResponse(spec, method, pathname, profile),
+        );
       });
       return;
     }

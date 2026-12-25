@@ -32,7 +32,15 @@ import { DetailInfo, phonesOf } from "./DetailInfo";
 import { DetailPurchases } from "./DetailPurchases";
 import { patchParams } from "./detailParams";
 
-export function CustomerDetail({ id, onClose }: { id: string; onClose: () => void }) {
+export function CustomerDetail({
+  id,
+  onClose,
+  onEdit,
+}: {
+  id: string;
+  onClose: () => void;
+  onEdit: (id: string) => void;
+}) {
   const [sp, setSp] = useSearchParams();
   const q = useQuery({
     queryKey: queryKey("customer.changed", "detail", id),
@@ -56,6 +64,7 @@ export function CustomerDetail({ id, onClose }: { id: string; onClose: () => voi
             setSp((prev) => patchParams(prev, { the: tab === "mua" ? "mua" : "" }), { replace: true });
           }}
           onClose={onClose}
+          onEdit={onEdit}
         />
       ) : (
         <>
@@ -108,11 +117,13 @@ function View({
   tab,
   onTab,
   onClose,
+  onEdit,
 }: {
   c: Customer;
   tab: "tin" | "mua";
   onTab: (tab: string) => void;
   onClose: () => void;
+  onEdit: (id: string) => void;
 }) {
   const { can } = usePerms();
   const phones = phonesOf(c);
@@ -127,10 +138,16 @@ function View({
       </Link>
     </Button>
   );
-  // Sửa khách là việc 3: hiện đúng chỗ, đang khóa.
   const edit = can("customer.write") && !deleted && (
-    <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled>
-      <Pencil /> Sửa <Lock aria-label="Đang khóa, sẽ làm sau" />
+    <Button
+      variant="outline"
+      size="lg"
+      className="h-10 max-md:h-11"
+      onClick={() => {
+        onEdit(c.id);
+      }}
+    >
+      <Pencil /> Sửa
     </Button>
   );
   const more = <Actions phones={phones} can={can} />;

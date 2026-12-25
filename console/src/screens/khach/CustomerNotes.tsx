@@ -13,6 +13,10 @@ import { ErrorBlock, LoadingLines, Section, failToast, formatDateTime, usePerms 
 
 // Ghi chú đang gõ dở của từng khách, giữ trong bộ nhớ tab để đóng nhầm không mất.
 const drafts = new Map<string, string>();
+/** Form thêm khách chưa lưu được ghi chú: giữ chữ lại cho ô ghi chú của khách. */
+export const keepNoteDraft = (id: string, text: string) => {
+  drafts.set(id, text);
+};
 
 export function CustomerNotes({ c }: { c: Customer }) {
   const { can } = usePerms();

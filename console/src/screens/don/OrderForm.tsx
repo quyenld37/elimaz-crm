@@ -11,7 +11,6 @@ import {
   checkOrderDuplicates,
   createOrder,
   getCustomer,
-  listAdminUnits,
   listCustomers,
   listOrders,
   searchVariants,
@@ -74,6 +73,7 @@ import {
   type FormState,
   type PickedCustomer,
 } from "../len-don/orderRules";
+import { AreaField } from "../../shared/AreaField";
 import { CustomerBar } from "../../shared/CustomerBar";
 import {
   NO_DISCOUNT,
@@ -928,68 +928,6 @@ function CustomerSection({
       {children}
       <LockedItems items={["Cấp độ khách"]} />
     </Section>
-  );
-}
-
-/** Ô chọn tỉnh hoặc xã, gõ để lọc. */
-function AreaField({
-  label,
-  parent,
-  value,
-  valueName,
-  disabled,
-  error,
-  onChange,
-}: {
-  label: string;
-  /** undefined: danh sách tỉnh. */
-  parent?: string;
-  value: string;
-  valueName?: string | undefined;
-  disabled: boolean;
-  error: string | undefined;
-  onChange: (u: { code: string; name: string }) => void;
-}) {
-  const id = parent === undefined ? "khach-tinh" : "khach-xa";
-  const [text, setText] = useState<string | null>(null);
-  const units = useQuery({
-    queryKey: queryKey("customer.admin-units", parent ?? ""),
-    enabled: parent !== "",
-    staleTime: Infinity,
-    queryFn: () => unwrap(listAdminUnits(parent === undefined ? {} : { query: { parent } })),
-  });
-  const chosen = units.data?.items.find((u) => u.code === value)?.name ?? valueName ?? "";
-  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
-  const items = units.data?.items.filter((u) => text === null || plain(u.name).includes(plain(text.trim())));
-  return (
-    <Field className="gap-1.5" data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Suggest
-        id={id}
-        disabled={disabled}
-        aria-invalid={error !== undefined}
-        look="select"
-        placeholder={
-          parent === undefined ? "Chọn tỉnh, thành phố" : parent === "" ? "Chọn tỉnh trước" : "Chọn xã, phường"
-        }
-        value={text ?? (value === "" ? "" : chosen)}
-        onValue={setText}
-        items={items}
-        loading={units.isPending}
-        empty={units.isError ? "Chưa tải được danh sách, thử lại sau" : "Không có tên này"}
-        itemKey={(u) => u.code}
-        render={(u) => u.name}
-        onBlurCapture={() => {
-          // Gõ dở mà không chọn: trả ô về lựa chọn đang có.
-          setText(null);
-        }}
-        onPick={(u) => {
-          setText(null);
-          onChange(u);
-        }}
-      />
-      {error !== undefined && <FieldError>{error}</FieldError>}
-    </Field>
   );
 }
 

@@ -1,7 +1,14 @@
 // Khách giả cho hồ sơ "thuong" của dev:gia (màn Khách hàng): 120 khách tên, SĐT bịa. Tám khách đầu là khách của đơn giả
 // (fakeDon.ts) nên "Lọc đơn của khách" ra đơn. Trường và đường chưa có ở máy chủ: src/screens/khach/pendingApi.ts.
 import { TAB_PRESET, type Ranges } from "../src/screens/khach/tabRules.ts";
-import type { CustomerAddress, CustomerPurchase, TimelineItem } from "../src/api/index.ts";
+import type {
+  AddressInput,
+  Customer,
+  CustomerAddress,
+  CustomerIdentity,
+  CustomerPurchase,
+  TimelineItem,
+} from "../src/api/index.ts";
 import type { CustomerRow } from "../src/screens/khach/pendingApi.ts";
 import { donGia, PEOPLE_ROWS } from "./fakeDon.ts";
 
@@ -15,6 +22,13 @@ const phoneOf = (n: number) => `09${String(10_000_000 + ((n * 7_654_321) % 89_99
 
 const hex = (n: number, len: number) => n.toString(16).padStart(len, "0");
 const orderIdOf = (i: number, k: number) => `0195f3b2-0013-7000-8000-${hex(i, 6)}${hex(k, 6)}`;
+
+/** Tên tỉnh (parent null) hay xã theo danh mục giả của fakeDon. */
+function unitName(parent: string | null, code: string): string {
+  const q = parent === null ? "" : `?parent=${parent}`;
+  const found = donGia("GET", new URL(`http://gia/api/v1/admin-units${q}`), {})?.body;
+  return (found as { items: { code: string; name: string }[] }).items.find((u) => u.code === code)?.name ?? "";
+}
 
 /** Món đã mua, đã trả của khách i, mới nhất trước: mỗi đơn 412.000đ (đơn chẵn hai món), vài đơn có trả một món. */
 function purchasesOf(i: number, delivered: number, cycle: number, last: number): CustomerPurchase[] {
@@ -92,8 +106,8 @@ function build(i: number): CustomerRow {
           line: long
             ? "Số 15 ngách 82 ngõ 310 đường Nghi Tàm, tập thể giả lập khu B, cạnh cổng sau trường tiểu học"
             : `${String(i + 3)} đường Thử`,
-          wardName: "Phường Mẫu",
-          provinceName: "Hà Nội",
+          wardName: unitName("T1", "T1X0"),
+          provinceName: unitName(null, "T1"),
           provinceCode: "T1",
           wardCode: "T1X0",
         });
@@ -173,7 +187,7 @@ function timelineOf(i: number): TimelineItem[] {
   return list;
 }
 
-function detailOf(i: number, one: CustomerRow) {
+function buildDetail(i: number, one: CustomerRow): Customer {
   const link = { customerId: one.id };
   const first = one.defaultAddress;
   const addresses = first === undefined ? [] : [first];
@@ -202,6 +216,162 @@ function detailOf(i: number, one: CustomerRow) {
     createdAt: new Date().toISOString(),
   };
 }
+
+// Hồ sơ đã mở hay đã ghi: giữ lại để thêm, sửa thấy ngay ở danh sách và popup.
+const DETAILS = new Map<number, Customer>();
+function detailOf(i: number, one: CustomerRow): Customer {
+  let d = DETAILS.get(i);
+  if (d === undefined) {
+    d = buildDetail(i, one);
+    DETAILS.set(i, d);
+  }
+  return d;
+}
+
+/** Chép hồ sơ vừa ghi sang dòng danh sách. */
+function syncRow(i: number, d: Customer) {
+  const old = CUSTOMERS[i];
+  if (old === undefined) return;
+  const main = d.addresses.find((a) => a.isDefault);
+  const next: CustomerRow = {
+    ...old,
+    fullName: d.fullName,
+    // Dạng 0… như khách giả có sẵn, để ô tìm của bản giả ra khách vừa thêm.
+    phones: d.identities.filter((x) => x.kind === "phone").map((x) => x.value.replace(/^\+84/u, "0")),
+  };
+  if (d.birthday === undefined) delete next.birthday;
+  else next.birthday = d.birthday;
+  if (main === undefined) delete next.defaultAddress;
+  else next.defaultAddress = main;
+  CUSTOMERS[i] = next;
+}
+
+// ---- Ghi: cùng luật với máy chủ ở chỗ màn hình thấy được (SĐT trùng, phiên bản lệch, khóa chống trùng).
+const normPhone = (raw: unknown): string | null => {
+  const m = /^(?:\+84|84|0)([1-9]\d{8,9})$/u.exec(String(raw).replace(/[\s.-]/gu, ""));
+  return m?.[1] === undefined ? null : `+84${m[1]}`;
+};
+const fail = (status: number, error: string, more: Record<string, unknown> = {}): Answer => ({
+  status,
+  body: { error, request_id: "gia-1", ...more },
+});
+
+function ownerIndex(phone: string): number {
+  return CUSTOMERS.findIndex((c) => c.phones.some((p) => normPhone(p) === phone));
+}
+
+const identity = (customerId: string, value: string): CustomerIdentity => ({
+  customerId,
+  id: `${customerId}-${value.slice(1)}`,
+  kind: "phone",
+  value,
+  source: "staff",
+  createdAt: new Date().toISOString(),
+});
+
+let addressSeq = 0;
+function addressOf(customerId: string, a: AddressInput, isDefault: boolean): CustomerAddress {
+  addressSeq += 1;
+  return {
+    id: `0195f3b2-0014-7000-8000-${hex(addressSeq, 12)}`,
+    customerId,
+    isDefault,
+    version: 1,
+    address: {
+      ...a,
+      phone: normPhone(a.phone) ?? a.phone,
+      provinceName: unitName(null, a.provinceCode),
+      wardName: unitName(a.provinceCode, a.wardCode),
+    },
+  };
+}
+
+function createCustomer(body: Record<string, unknown>): Answer {
+  const phone = body.phone === undefined ? undefined : normPhone(body.phone);
+  if (phone === null) return fail(422, "invalid_phone");
+  const taken = phone === undefined ? -1 : ownerIndex(phone);
+  if (taken >= 0) return fail(409, "identity_taken", { ownerId: CUSTOMERS[taken]?.id });
+  const i = CUSTOMERS.length;
+  const id = `0195f3b2-0012-7000-8000-${hex(i, 12)}`;
+  const row: CustomerRow = {
+    id,
+    code: `KH${String(1000 + i)}`,
+    fullName: String(body.fullName),
+    phones: phone === undefined ? [] : [phone],
+    ...(typeof body.birthday === "string" ? { birthday: body.birthday } : {}),
+    stats: { orderCount: 0, deliveredCount: 0, returnedCount: 0, totalSpent: 0, returnRateBp: 0 },
+  };
+  CUSTOMERS.push(row);
+  NOTES.set(i, []);
+  const d = detailOf(i, row);
+  if (body.address !== undefined) d.addresses = [addressOf(id, body.address as AddressInput, true)];
+  syncRow(i, d);
+  return { status: 201, body: d };
+}
+
+function writeCustomer(
+  method: string,
+  i: number,
+  sub: string,
+  subId: string | undefined,
+  body: Record<string, unknown>,
+): Answer | undefined {
+  const row = CUSTOMERS[i];
+  if (row === undefined) return undefined;
+  const d = detailOf(i, row);
+  const done = (status = 200): Answer => {
+    syncRow(i, d);
+    return { status, body: d };
+  };
+  if (sub === "" && method === "PATCH") {
+    if (body.version !== d.version) return fail(409, "version_conflict");
+    if (typeof body.fullName === "string") d.fullName = body.fullName;
+    if (typeof body.birthday === "string") d.birthday = body.birthday;
+    if (body.clearBirthday === true) delete d.birthday;
+    d.version += 1;
+    return done();
+  }
+  if (sub === "identities" && method === "POST") {
+    const phone = normPhone(body.value);
+    if (phone === null) return fail(422, "invalid_phone");
+    const taken = ownerIndex(phone);
+    if (taken >= 0) return fail(409, "identity_taken", { ownerId: CUSTOMERS[taken]?.id });
+    d.identities = [...d.identities, identity(d.id, phone)];
+    return done(201);
+  }
+  if (sub === "identities" && method === "DELETE") {
+    if (!d.identities.some((x) => x.id === subId)) return fail(404, "not_found");
+    d.identities = d.identities.filter((x) => x.id !== subId);
+    return done();
+  }
+  if (sub !== "addresses") return undefined;
+  if (method === "POST") {
+    const isDefault = body.isDefault === true || !d.addresses.some((a) => a.isDefault);
+    const added = addressOf(d.id, body.address as AddressInput, isDefault);
+    d.addresses = [...d.addresses.map((a) => (isDefault ? { ...a, isDefault: false } : a)), added];
+    return done(201);
+  }
+  const cur = d.addresses.find((a) => a.id === subId);
+  if (cur === undefined) return fail(404, "not_found");
+  // Máy chủ xóa địa chỉ mặc định thì không tự chọn địa chỉ khác làm mặc định.
+  if (method === "DELETE") {
+    d.addresses = d.addresses.filter((a) => a !== cur);
+    return done();
+  }
+  if (body.version !== cur.version) return fail(409, "version_conflict");
+  const isDefault = body.isDefault === true || cur.isDefault;
+  const next: CustomerAddress = {
+    ...(body.address === undefined ? cur : addressOf(d.id, body.address as AddressInput, isDefault)),
+    id: cur.id,
+    isDefault,
+    version: cur.version + 1,
+  };
+  d.addresses = d.addresses.map((a) => (a === cur ? next : isDefault ? { ...a, isDefault: false } : a));
+  return done();
+}
+
+/** Câu trả lời đã ghi của từng khóa chống trùng: gửi lại cùng khóa thì không làm lần nữa. */
+const SEEN = new Map<string, Answer>();
 
 /** Đơn của một dòng lịch sử mua: mượn khung một đơn Thành công của fakeDon, thay khách, mã, món. */
 function orderOf(orderId: string) {
@@ -276,7 +446,18 @@ interface Answer {
 }
 
 /** Trả lời giả cho các đường của màn Khách hàng; undefined: đường khác. */
-export function khachGia(method: string, url: URL, body: Record<string, unknown>): Answer | undefined {
+export function khachGia(method: string, url: URL, body: Record<string, unknown>, idem?: string): Answer | undefined {
+  if (method === "GET") return answer(method, url, body);
+  const key = idem === undefined ? undefined : `${method} ${url.pathname} ${idem}`;
+  const seen = key === undefined ? undefined : SEEN.get(key);
+  if (seen !== undefined) return seen;
+  const r = answer(method, url, body);
+  // Chụp lại: hồ sơ còn đổi tiếp sau câu trả lời này.
+  if (key !== undefined && r !== undefined && r.status < 500) SEEN.set(key, structuredClone(r));
+  return r;
+}
+
+function answer(method: string, url: URL, body: Record<string, unknown>): Answer | undefined {
   const path = url.pathname.replace("/api/v1", "");
   const ok = (b: unknown, status = 200) => ({ status, body: b });
   const order = /^\/orders\/(0195f3b2-0013-[0-9a-f-]+)(\/timeline)?$/u.exec(path);
@@ -284,6 +465,12 @@ export function khachGia(method: string, url: URL, body: Record<string, unknown>
     if (order[2] !== undefined) return ok({ items: [] });
     const found = orderOf(order[1] ?? "");
     return found === undefined ? undefined : ok(found);
+  }
+  if (method === "POST" && path === "/customers") return createCustomer(body);
+  const write = /^\/customers\/([^/]+)(?:\/(addresses|identities)(?:\/([^/]+))?)?$/u.exec(path);
+  if (write !== null && method !== "GET") {
+    const i = CUSTOMERS.findIndex((c) => c.id === write[1]);
+    return writeCustomer(method, i, write[2] ?? "", write[3], body);
   }
   const one = /^\/customers\/([^/]+)(\/purchases|\/timeline|\/notes)?$/u.exec(path);
   if (one !== null && one[1] !== "counts") {

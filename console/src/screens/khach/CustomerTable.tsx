@@ -1,7 +1,7 @@
 // Các dòng của danh sách khách. Máy tính: một bảng; điện thoại: mỗi khách một thẻ.
 import type { MouseEvent } from "react";
 import { Link } from "react-router";
-import { ChevronDown, Ellipsis, Filter, Phone, Plus } from "lucide-react";
+import { ChevronDown, Ellipsis, Filter, Pencil, Phone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -31,6 +31,7 @@ interface RowProps {
 }
 interface Openable {
   onOpen: (id: string) => void;
+  onEdit: (id: string) => void;
 }
 
 /** Bấm chỗ trống của dòng là mở khách; nút, liên kết và menu (vẽ ngoài dòng) làm việc của chúng. */
@@ -96,7 +97,7 @@ function Phones({ c, can }: RowProps & { c: CustomerRow }) {
   );
 }
 
-function RowMenu({ c, can }: RowProps & { c: CustomerRow }) {
+function RowMenu({ c, can, onEdit }: RowProps & { c: CustomerRow; onEdit: (id: string) => void }) {
   if (!can("customer.write")) return null;
   return (
     <DropdownMenu>
@@ -106,7 +107,14 @@ function RowMenu({ c, can }: RowProps & { c: CustomerRow }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <LockedItem text="Sửa" />
+        <DropdownMenuItem
+          className="py-1.5"
+          onSelect={() => {
+            onEdit(c.id);
+          }}
+        >
+          <Pencil /> Sửa
+        </DropdownMenuItem>
         <LockedItem text="Xóa" />
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
       </DropdownMenuContent>
@@ -114,7 +122,7 @@ function RowMenu({ c, can }: RowProps & { c: CustomerRow }) {
   );
 }
 
-function Name({ c, onOpen }: Openable & { c: CustomerRow }) {
+function Name({ c, onOpen }: Pick<Openable, "onOpen"> & { c: CustomerRow }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Button
@@ -145,6 +153,7 @@ function CustomerCell({
   columns,
   can,
   onOpen,
+  onEdit,
 }: RowProps & Openable & { id: CustomerColumnId; c: CustomerRow; columns: Columns<CustomerColumnId> }) {
   const s = c.stats;
   switch (id) {
@@ -178,7 +187,7 @@ function CustomerCell({
     case "idle":
       return s.idleDays === undefined ? <None /> : <span className="tabular-nums">{formatCount(s.idleDays)}</span>;
     case "menu":
-      return <RowMenu c={c} can={can} />;
+      return <RowMenu c={c} can={can} onEdit={onEdit} />;
   }
 }
 
@@ -188,6 +197,7 @@ export function DesktopTable({
   measure,
   can,
   onOpen,
+  onEdit,
 }: RowProps &
   Openable & {
     rows: readonly CustomerRow[];
@@ -229,7 +239,7 @@ export function DesktopTable({
                   style={col.style}
                   className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
                 >
-                  <CustomerCell id={col.id} c={c} columns={columns} can={can} onOpen={onOpen} />
+                  <CustomerCell id={col.id} c={c} columns={columns} can={can} onOpen={onOpen} onEdit={onEdit} />
                 </TableCell>
               ))}
             </TableRow>
@@ -240,7 +250,7 @@ export function DesktopTable({
   );
 }
 
-export function PhoneRow({ c, can, onOpen }: RowProps & Openable & { c: CustomerRow }) {
+export function PhoneRow({ c, can, onOpen, onEdit }: RowProps & Openable & { c: CustomerRow }) {
   const s = c.stats;
   return (
     <li
@@ -256,7 +266,7 @@ export function PhoneRow({ c, can, onOpen }: RowProps & Openable & { c: Customer
           <Name c={c} onOpen={onOpen} />
           <div className="text-xs text-foreground-mid tabular-nums">{c.code}</div>
         </div>
-        <RowMenu c={c} can={can} />
+        <RowMenu c={c} can={can} onEdit={onEdit} />
       </div>
       <Phones c={c} can={can} />
       <div className="line-clamp-2 text-xs text-foreground-mid">{addressText(c)}</div>

@@ -1571,6 +1571,7 @@ export type { NavGroup, NavSection, Screen } from "../app/nav";
 export { NavCount } from "../shell/NavCount"; // Số đếm cạnh mục menu: màn khai `badge: <NavCount n={…} late={…} />` trong route.tsx.
 export type { NavCountProps } from "../shell/NavCount";
 export { CustomerBar, oftenReturns } from "./CustomerBar"; // Tỷ lệ nhận, hoàn của một khách và luật "hay hoàn hàng" (danh sách khách, form đơn, gửi hãng, đóng gói).
+export { AreaField } from "./AreaField"; // Ô chọn tỉnh, phường xã theo danh mục hai cấp, gõ để lọc (form đơn, form khách).
 ```
 
 ## `console/src/shared/khung` (màn hình, TypeScript)

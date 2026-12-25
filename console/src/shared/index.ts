@@ -49,3 +49,5 @@ export { NavCount } from "../shell/NavCount";
 export type { NavCountProps } from "../shell/NavCount";
 /** Tỷ lệ nhận, hoàn của một khách và luật "hay hoàn hàng" (danh sách khách, form đơn, gửi hãng, đóng gói). */
 export { CustomerBar, oftenReturns } from "./CustomerBar";
+/** Ô chọn tỉnh, phường xã theo danh mục hai cấp, gõ để lọc (form đơn, form khách). */
+export { AreaField } from "./AreaField";

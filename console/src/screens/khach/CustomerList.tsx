@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
-import { ChevronDown, Lock, Plus, Search, UserSearch } from "lucide-react";
+import { ChevronDown, Lock, Plus, Search, UserPlus, UserSearch } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -37,6 +38,7 @@ import {
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { CustomerDetail } from "./CustomerDetail";
+import { CustomerForm } from "./CustomerForm";
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
 import { openPatch, patchParams } from "./detailParams";
@@ -91,6 +93,11 @@ export function CustomerList() {
   const open = (id: string) => {
     setSp((prev) => patchParams(prev, openPatch(id)), { replace: true });
   };
+  // Form thêm, sửa nằm trên đường link; đang mở form thì popup khách (nếu có) chờ phía sau.
+  const editId = can("customer.write") ? (sp.get("sua") ?? "") : "";
+  const edit = (id: string) => {
+    setSp((prev) => patchParams(prev, { sua: id }), { replace: true });
+  };
   const firstPage = () => {
     setAt({ key: "", cursors: [] });
     show({ tab, ranges, page: 1 });
@@ -132,7 +139,18 @@ export function CustomerList() {
 
   return (
     <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
-      <PageHeader title="Khách hàng" actions={can("customer.write") ? <CreateButton /> : undefined} />
+      <PageHeader
+        title="Khách hàng"
+        actions={
+          can("customer.write") ? (
+            <CreateButton
+              onCreate={() => {
+                edit("moi");
+              }}
+            />
+          ) : undefined
+        }
+      />
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <CustomerTabs
           tab={tab}
@@ -214,11 +232,18 @@ export function CustomerList() {
               {phone ? (
                 <ul className="divide-y divide-input">
                   {rows.map((c) => (
-                    <PhoneRow key={c.id} c={c} can={can} onOpen={open} />
+                    <PhoneRow key={c.id} c={c} can={can} onOpen={open} onEdit={edit} />
                   ))}
                 </ul>
               ) : (
-                <DesktopTable rows={rows} columns={columns} measure={columns.measure} can={can} onOpen={open} />
+                <DesktopTable
+                  rows={rows}
+                  columns={columns}
+                  measure={columns.measure}
+                  can={can}
+                  onOpen={open}
+                  onEdit={edit}
+                />
               )}
             </div>
           )}
@@ -237,10 +262,21 @@ export function CustomerList() {
           />
         )}
       </Card>
-      {openId !== "" && (
+      {editId !== "" && (
+        <CustomerForm
+          key={editId}
+          id={editId === "moi" ? undefined : editId}
+          onClose={() => {
+            edit("");
+          }}
+          onOpen={open}
+        />
+      )}
+      {editId === "" && openId !== "" && (
         <CustomerDetail
           key={openId}
           id={openId}
+          onEdit={edit}
           onClose={() => {
             open("");
           }}
@@ -252,8 +288,8 @@ export function CustomerList() {
 
 const presetUrl = (tab: TabKey) => urlOf({ tab, ranges: TAB_PRESET[tab], page: 1 }).toString();
 
-/** Thêm khách (việc 3) và nhập tệp chưa làm: vẫn hiện, có khóa. */
-function CreateButton() {
+/** Nhập tệp chưa làm: vẫn hiện, có khóa. */
+function CreateButton({ onCreate }: { onCreate: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -262,7 +298,9 @@ function CreateButton() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <LockedItem text="Thêm khách hàng" />
+        <DropdownMenuItem className="py-1.5" onSelect={onCreate}>
+          <UserPlus /> Thêm khách hàng
+        </DropdownMenuItem>
         <LockedItem text="Nhập excel" />
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
       </DropdownMenuContent>
