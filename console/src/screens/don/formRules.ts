@@ -5,7 +5,8 @@ import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
 import type { CreateOrderBody, UpdateOrderPatch } from "./pendingApi";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
-import { cleanPhone, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
+import { cleanPhone, formatCount, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
+import type { VariantHit } from "./pendingApi";
 
 export type Unit = "đ" | "%";
 export interface Discount {
@@ -22,6 +23,13 @@ export function discountOf(d: Discount, base: number): number | null {
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) return null;
   // Tính bằng phần vạn: 12,5% của 399.000 không dính số lẻ của dấu phẩy động.
   return Math.floor((base * Math.round(pct * 100)) / 10_000);
+}
+
+/** Chữ dưới giá ở ô tìm sản phẩm: vì sao không chọn được, hay còn bao nhiêu. */
+export function hitText(v: Pick<VariantHit, "sellable" | "saleStatus" | "available">): string {
+  if (!v.sellable) return v.saleStatus === "out_of_stock" ? "Hết hàng" : "Ngừng bán";
+  if (v.available === undefined) return "";
+  return v.available <= 0 ? "Hết hàng" : `Tồn ${formatCount(v.available)}`;
 }
 
 export interface EditLine {

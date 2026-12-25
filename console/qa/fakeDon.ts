@@ -1535,7 +1535,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       releaseCode(o);
       ROWS.splice(i, 1);
       const gone: Obj = {
-        id: nextId(0x52),
+        id: o.id,
         orderCode: o.code,
         deletedAt: nowISO(),
         deletedBy: HOANG,

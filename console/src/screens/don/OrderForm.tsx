@@ -87,6 +87,7 @@ import {
   NO_DISCOUNT,
   addressErrors,
   formMoney,
+  hitText,
   qtyOf,
   safeCreate,
   safeUpdate,
@@ -1193,15 +1194,7 @@ function ProductSection({
             </span>
             <span className="shrink-0 text-right">
               <Money value={v.price} />
-              <span className="block text-xs text-muted-foreground tabular-nums">
-                {!v.sellable
-                  ? "Ngừng bán"
-                  : v.available === undefined
-                    ? ""
-                    : v.available <= 0
-                      ? "Hết hàng"
-                      : `Tồn ${formatCount(v.available)}`}
-              </span>
+              <span className="block text-xs text-muted-foreground tabular-nums">{hitText(v)}</span>
             </span>
           </span>
         )}

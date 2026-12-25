@@ -15,6 +15,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
+import type { OrderListLine } from "../../api";
 import {
   type Columns,
   Money,
@@ -35,7 +36,7 @@ import { areaText, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
 import type { OrderColumnId } from "./orderColumns";
 import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
-import type { ListLine, OrderRow } from "./pendingApi";
+import type { OrderRow } from "./pendingApi";
 import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
 
@@ -80,7 +81,7 @@ function FromOrder({ o, p }: { o: OrderRow; p: RowProps }) {
   );
 }
 
-const linesOf = (o: OrderRow): readonly (ListLine | undefined)[] =>
+const linesOf = (o: OrderRow): readonly (OrderListLine | undefined)[] =>
   o.lines === undefined || o.lines.length === 0 ? [undefined] : o.lines;
 
 function Status({ o, p, className }: { o: OrderRow; p: RowProps; className?: string }) {
@@ -175,7 +176,7 @@ function Flags({ o }: { o: OrderRow }) {
   );
 }
 
-function Goods({ l, o }: { l: ListLine | undefined; o: OrderRow }) {
+function Goods({ l, o }: { l: OrderListLine | undefined; o: OrderRow }) {
   return (
     <div className="flex items-center gap-2.5">
       <Thumb src={thumbSrc(l?.thumbnail ?? o.thumbnails?.[0])} />
@@ -187,7 +188,7 @@ function Goods({ l, o }: { l: ListLine | undefined; o: OrderRow }) {
   );
 }
 
-function Price({ l }: { l: ListLine | undefined }) {
+function Price({ l }: { l: OrderListLine | undefined }) {
   if (l === undefined) return null;
   return (
     <>
@@ -288,7 +289,7 @@ function OrderCell({
 }: {
   id: OrderColumnId;
   o: OrderRow;
-  l: ListLine | undefined;
+  l: OrderListLine | undefined;
   p: RowProps;
   c: Columns<OrderColumnId>;
 }) {

@@ -273,7 +273,7 @@ export function orderIds(d: Draft): string[] {
   return d.rows.flatMap((r) => (r.id === undefined ? [] : [r.id]));
 }
 
-const rowHas = (r: VariantRow, kind: OptionKind, value: string) =>
+export const rowHas = (r: VariantRow, kind: OptionKind, value: string) =>
   norm(kind === "color" ? r.color : r.size) === norm(value);
 
 /** Bỏ được màu/size khi không biến thể đã lưu nào dùng nó (biến thể đã lưu chỉ chuyển Ngừng bán). */

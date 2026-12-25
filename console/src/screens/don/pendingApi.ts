@@ -5,15 +5,11 @@
 // đơn đang chờ hàng và đơn đã hủy vì hết hàng); listReturns cần q, createdFrom, orderId; countOrders cần carrierKey.
 import type {
   Actor,
-  Address,
-  CancelReason,
   CreateOrderRequest,
   CreateReturnRequest,
   ListOrdersData,
   Order,
-  OrderCancelKind,
   OrderItem,
-  OrderLabel,
   OrderListItem,
   ProductCover,
   Return,
@@ -25,23 +21,8 @@ import type {
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
 import { NO_STAFF, type DateBasis, type OrderReportFilter, type StatusCol } from "../../shared/orderReport";
-import type { CancelKind, CancelReasonKey } from "./cancelReasons";
 
-export interface ListLine {
-  name: string;
-  sku: string;
-  qty: number;
-  unitPrice: number;
-  lineDiscount?: number;
-  thumbnail?: ProductCover;
-}
 export type OrderRow = OrderListItem & {
-  lines?: ListLine[];
-  discountTotal?: number;
-  shipAddress?: Address;
-  carrierNote?: string;
-  /** Nhãn trước khi gửi hãng (label = sending) hoặc trước khi báo hãng hủy (label = cancel_requested). */
-  labelBefore?: OrderLabel;
   /** Đơn khách trả lại hàng, sinh từ phiếu trả; đọc qua returnLinkOf (returnRules.ts). */
   kind?: "customer_return";
   sourceOrderId?: string;
@@ -120,52 +101,6 @@ export const reopenOrder = (key: string, b: { id: string; version: number; dropC
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     }),
   );
-
-/** Hủy đơn theo kiểu và lý do của Nhanh. Đơn đã gửi hãng thì không gửi kind: máy chủ báo hãng hủy. */
-export const cancelOrderV2 = (
-  key: string,
-  b: { id: string; version: number; kind?: CancelKind; reason: CancelReasonKey; note?: string },
-) =>
-  unwrap(
-    client.post<{ 200: Order }>({
-      url: "/api/v1/orders/{id}/cancel",
-      path: { id: b.id },
-      body: {
-        version: b.version,
-        reason: b.reason,
-        ...(b.kind === undefined ? {} : { kind: b.kind }),
-        ...(b.note === undefined ? {} : { note: b.note }),
-      },
-      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    }),
-  );
-
-/** Xóa đơn: chỉ đơn chưa gửi hãng hoặc đơn hủy không còn mã vận đơn; khác thì 422 order_not_deletable. */
-export const deleteOrder = (key: string, b: { id: string; version: number }) =>
-  unwrap(
-    client.post<{ 204: undefined }>({
-      url: "/api/v1/orders/{id}/delete",
-      path: { id: b.id },
-      body: { version: b.version },
-      headers: { "Idempotency-Key": key },
-    }),
-  );
-
-/** Một dòng của Lịch sử sửa xóa: đơn lúc bị xóa. */
-export interface DeletedOrder {
-  id: string;
-  orderCode: string;
-  deletedAt: string;
-  deletedBy?: Actor;
-  customerName: string;
-  shipAddress?: Address;
-  label: OrderLabel;
-  labelBefore?: OrderLabel;
-  cancelKind?: OrderCancelKind;
-  cancelReason?: CancelReason;
-}
-export const listOrderDeleteLog = (query: { limit: number; cursor?: string }) =>
-  unwrap(client.get<{ 200: { items: DeletedOrder[]; nextCursor?: string } }>({ url: "/api/v1/deleted-orders", query }));
 
 /** Bộ lọc của một ô báo cáo trên listOrders, countOrders (BC-4 thêm reportColumn, dateBasis; các trường kia đi cùng). */
 export type ReportListQuery = Pick<

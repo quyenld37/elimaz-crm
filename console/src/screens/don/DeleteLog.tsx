@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { listDeletedOrders, type DeletedOrder } from "../../api";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
   EmptyBlock,
@@ -21,7 +23,6 @@ import {
 import { chipText } from "./labels";
 import { orderHue } from "./orderBits";
 import { ORDER_TOPIC } from "./orderData";
-import { listOrderDeleteLog, type DeletedOrder } from "./pendingApi";
 
 const addressText = (r: DeletedOrder) =>
   [r.shipAddress?.line, r.shipAddress?.wardName, r.shipAddress?.provinceName]
@@ -61,7 +62,7 @@ export function DeleteLog() {
   const list = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "deleted", query),
     placeholderData: keepPreviousData,
-    queryFn: () => listOrderDeleteLog(query),
+    queryFn: () => unwrap(listDeletedOrders({ query })),
   });
   const rows: readonly DeletedOrder[] = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
