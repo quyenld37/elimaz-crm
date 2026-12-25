@@ -132,7 +132,7 @@ Dữ liệu giả, ở 1512, 768 và 375: đổi đủ 9 kỳ của bảng Kênh
 Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. Căn cứ ghi trong ngoặc: Nhanh (đã xem), luật (luật chủ shop đã chốt), kỹ thuật (phiên rà tự chốt, không đổi thứ chủ shop thấy).
 
 **Đã chốt:**
-- **Thiếu quyền thì hiện gì** (luật: thiếu quyền thì ẩn hẳn): mỗi khối ẩn theo quyền của API nó gọi. Bảng Kênh bán, biểu đồ, Sản phẩm bán chạy: `report.sales.read`. Khối Đơn hàng: `order.read`. Khối Tồn kho: quyền xem tồn; ô giá vốn ẩn theo quyền "Xem giá nhập sản phẩm". Không còn khối nào thì hiện một câu "Bạn chưa có quyền xem số liệu ở trang này".
+- **Thiếu quyền thì hiện gì** (luật: thiếu quyền thì ẩn hẳn): mỗi khối ẩn theo quyền của API nó gọi. Bảng Kênh bán, biểu đồ: `report.revenue.read`; Sản phẩm bán chạy: `report.best_sellers.read` (tách khóa ở PQ-1). Khối Đơn hàng: `order.read`. Khối Tồn kho: quyền xem tồn; ô giá vốn ẩn theo quyền "Xem giá nhập sản phẩm". Không còn khối nào thì hiện một câu "Bạn chưa có quyền xem số liệu ở trang này".
 - **Sản phẩm bán chạy, cách đếm ngày** (kỹ thuật): đếm như bảng Kênh bán cùng màn, N ngày lịch tính cả hôm nay.
 
 **Xem lại Nhanh ở bước 2 của module (chỉ xem), không cần chủ shop:**
