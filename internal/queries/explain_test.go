@@ -1,6 +1,8 @@
 package queries_test
 
 import (
+	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -156,6 +158,90 @@ func TestPlanCustomerPurchases(t *testing.T) {
 		}
 		if len(scanned) > 0 {
 			t.Errorf("%s: Seq Scan %v", name, scanned)
+		}
+	}
+}
+
+// newLedgerSeed dựng 50.000 dòng sổ rải đều 90 ngày: 9.000 đơn đã giao (giữ, gửi, xuất: năm dòng sổ mỗi đơn) và 500
+// phiếu nhập, mỗi phiếu mười dòng.
+func newLedgerSeed(t *testing.T) *purchaseSeed {
+	t.Helper()
+	p := newPurchaseSeed(t)
+	p.seed.Bulk(9000, rand.New(rand.NewPCG(3, 4)), p.at.AddDate(0, 0, -90), p.at) //nolint:gosec // G404: dữ liệu thử, cần lặp lại được
+	for i := range 10 {
+		p.seed.Variant(p.seed.Own(), "Mẫu nhập", fmt.Sprintf("NHAP-%d", i))
+	}
+	p.exec(`INSERT INTO inventory.stock_balances (tenant_id, variant_id, warehouse_id, seller_id, on_hand)
+		SELECT $1, v.id, w.id, v.seller_id, 100000 FROM catalog.variants AS v, inventory.warehouses AS w`, p.tenant)
+	p.exec(`INSERT INTO inventory.stock_reservations (tenant_id, order_item_id, variant_id, warehouse_id, quantity, state)
+		SELECT $1, i.id, i.variant_id, o.warehouse_id, i.quantity, 'consumed'
+		FROM ord.orders AS o JOIN ord.order_items AS i ON i.order_id = o.id`, p.tenant)
+	p.exec(`INSERT INTO inventory.stock_ledger (tenant_id, variant_id, warehouse_id, bucket, delta, doc_type, doc_id, step,
+			actor_type, created_at)
+		SELECT $1, r.variant_id, r.warehouse_id, s.bucket, s.sign * r.quantity, 'order', r.id, s.step, 'system', o.created_at
+		FROM inventory.stock_reservations AS r
+		JOIN ord.order_items AS i ON i.id = r.order_item_id
+		JOIN ord.orders AS o ON o.id = i.order_id
+		CROSS JOIN (VALUES ('held', 1, 'reserve'), ('held', -1, 'start_transit'), ('in_transit', 1, 'start_transit'),
+			('in_transit', -1, 'consume'), ('on_hand', -1, 'consume')) AS s (bucket, sign, step)`, p.tenant)
+	p.exec(`INSERT INTO inventory.stock_documents (tenant_id, warehouse_id, code, kind, party)
+		SELECT $1, w.id, 'PN-' || lpad(g::text, 6, '0'), 'import', 'supplier'
+		FROM (SELECT id FROM inventory.warehouses LIMIT 1) AS w, generate_series(1, 500) AS g`, p.tenant)
+	p.exec(`INSERT INTO inventory.stock_document_lines (tenant_id, document_id, variant_id, seller_id, quantity, unit_cost)
+		SELECT $1, d.id, v.id, v.seller_id, 5, 50000
+		FROM inventory.stock_documents AS d, catalog.variants AS v WHERE v.sku LIKE 'NHAP-%'`, p.tenant)
+	p.exec(`UPDATE inventory.stock_documents SET status = 'posted',
+			posted_at = $2::timestamptz - right(code, 6)::int * interval '4 hours' WHERE tenant_id = $1`, p.tenant, p.at)
+	p.exec(`INSERT INTO inventory.stock_ledger (tenant_id, variant_id, warehouse_id, bucket, delta, doc_type, doc_id, step,
+			actor_type, created_at)
+		SELECT $1, l.variant_id, d.warehouse_id, 'on_hand', l.quantity, 'import', d.id, 'post', 'system', d.posted_at
+		FROM inventory.stock_documents AS d JOIN inventory.stock_document_lines AS l ON l.document_id = d.id`, p.tenant)
+	for _, table := range []string{"stock_ledger", "stock_reservations", "stock_documents", "stock_document_lines", "stock_balances"} {
+		p.exec("ANALYZE inventory." + table)
+	}
+	return p
+}
+
+// Danh sách gộp mọi phiếu kho (plan kho hàng máy chủ, PR KHO-3) trên 50.000 dòng sổ: không đọc tuần tự bảng lớn, một
+// trang 30 ngày dưới 300 ms (lần nhanh nhất trong ba lần: máy CI chạy nhiều test cùng lúc).
+func TestPlansHaveNoSeqScan_StockMoves(t *testing.T) {
+	t.Parallel()
+	p := newLedgerSeed(t)
+	var wh uuid.UUID
+	var code string
+	var rows int
+	p.staff.Exec(t, p.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT warehouse_id, (SELECT code FROM ord.orders LIMIT 1),
+			(SELECT count(*) FROM inventory.stock_ledger) FROM inventory.stock_documents LIMIT 1`).Scan(&wh, &code, &rows)
+	})
+	if rows != 50000 {
+		t.Fatalf("dữ liệu thử có %d dòng sổ, muốn 50000", rows)
+	}
+	month := queries.MoveFilter{Scope: allStock(), From: p.at.AddDate(0, 0, -30), Limit: 50}
+	one, next, out := month, month, month
+	one.Scope = queries.StockScope{WarehouseIDs: []uuid.UUID{wh}}
+	next.Cursor = &queries.MoveCursor{At: p.at.AddDate(0, 0, -15), Key: "doc:"}
+	out.Direction, out.Source = queries.MoveOut, queries.MoveDelivery
+	for name, q := range map[string]queries.BuiltSQL{
+		"30 ngày, mọi kho": queries.StockMovesSQL(month), "30 ngày, một kho": queries.StockMovesSQL(one),
+		"trang sau": queries.StockMovesSQL(next), "chỉ giao hàng": queries.StockMovesSQL(out),
+		"tìm chứng từ theo mã": {SQL: queries.MoveDocsOfCodeSQL(), Args: []any{code}},
+	} {
+		best := math.Inf(1)
+		for range 3 {
+			scanned, ms, err := testkit.SeqScanTables(t.Context(), p.staff.App, p.tenant,
+				[]string{"stock_ledger", "stock_reservations", "stock_document_lines", "orders", "order_items"}, q.SQL, q.Args...)
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if len(scanned) > 0 {
+				t.Errorf("%s: Seq Scan %v", name, scanned)
+			}
+			best = min(best, ms)
+		}
+		t.Logf("%s: %.0f ms", name, best)
+		if best >= 300 {
+			t.Errorf("%s: %.0f ms, muốn dưới 300", name, best)
 		}
 	}
 }

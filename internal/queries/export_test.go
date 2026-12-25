@@ -53,3 +53,14 @@ type BuiltSQL = builtSQL
 func CustomerPurchasesSQL(id uuid.UUID, f PurchaseFilter) (page, count BuiltSQL) {
 	return customerPurchasesSQL(id, f)
 }
+
+// StockMovesSQL cho explain_test đọc câu mà StockMoves chạy (không lọc theo mã).
+func StockMovesSQL(f MoveFilter) BuiltSQL {
+	sel, _ := scopeOf(f.Scope, f.WarehouseID)
+	sel.from, sel.to, sel.direction, sel.source = f.From, f.To, f.Direction, f.Source
+	q, _ := stockMovesQuery(sel, f.Cursor, f.Limit)
+	return q
+}
+
+// MoveDocsOfCodeSQL: câu tìm chứng từ theo mã của StockMoves.
+func MoveDocsOfCodeSQL() string { return docsOfCodeSQL() }

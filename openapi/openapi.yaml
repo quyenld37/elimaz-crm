@@ -2390,6 +2390,88 @@ paths:
                 $ref: "#/components/schemas/Shipment"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/inventory/moves:
+    get:
+      operationId: listStockMoves
+      summary: 'Mọi phiếu nhập, xuất kho gộp một danh sách, mới nhất trước (KHO-3)'
+      description: |
+        Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công, khách trả, bù trừ kiểm kho, hàng thất
+        lạc. Chỉ các kho người gọi được xem; warehouseId của kho không có quyền → 403. from, to: mặc định 30 ngày gần
+        nhất, dài nhất 366 ngày (dài hơn, hay from không trước to → 400 invalid_input). Có code thì tìm mọi ngày, bỏ qua
+        from, to. Con trỏ hỏng → 400 invalid_input.
+      x-permission: inventory.read
+      parameters:
+        - name: warehouseId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: code
+          in: query
+          required: false
+          description: Khớp đúng mã phiếu, mã phiếu trả hay mã đơn; không phân biệt hoa thường
+          schema:
+            type: string
+            maxLength: 64
+        - name: direction
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/StockMoveDirection"
+        - name: source
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/StockMoveSource"
+        - name: from
+          in: query
+          required: false
+          description: Từ lúc này (tính cả)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Trước lúc này (không tính)
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Một trang phiếu (không kèm dòng)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovePage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/moves/{key}:
+    get:
+      operationId: getStockMove
+      summary: 'Một phiếu nhập, xuất kho kèm từng sản phẩm (KHO-3)'
+      description: Khóa không có, hay phiếu ở kho người gọi không được xem → 404 not_found
+      x-permission: inventory.read
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: key của phiếu ở listStockMoves; chuỗi mờ, gửi lại nguyên
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        "200":
+          description: Phiếu kèm dòng
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMoveDetail"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/inventory/stocktakes:
     get:
       operationId: listStocktakes
@@ -17416,6 +17498,133 @@ components:
         nextCursor:
           type: string
           format: uuid
+    StockMoveDirection:
+      type: string
+      enum: [in, out]
+    StockMoveSource:
+      type: string
+      enum: [delivery, supplier, stocktake, other]
+      description: 'delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho; other: khác'
+    StockMove:
+      type: object
+      description: Một lần nhập hay xuất kho (dòng danh sách)
+      required: [key, code, at, warehouseId, warehouseName, direction, source, skus, units, note, editable]
+      properties:
+        key:
+          type: string
+          description: Khóa của phiếu; dùng để mở phiếu (getStockMove)
+        code:
+          type: string
+          description: Mã phiếu kho, mã đơn (giao hàng), mã phiếu trả hay mã phiên kiểm
+        at:
+          type: string
+          format: date-time
+          description: Lúc ghi sổ
+        warehouseId:
+          type: string
+          format: uuid
+        warehouseName:
+          type: string
+        direction:
+          $ref: "#/components/schemas/StockMoveDirection"
+        source:
+          $ref: "#/components/schemas/StockMoveSource"
+        skus:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Số mã sản phẩm
+        units:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Tổng số cái, luôn dương
+        total:
+          $ref: "#/components/schemas/Money"
+          description: Tổng tiền; vắng khi không tính được (kiểm kho, thất lạc, có dòng thiếu giá) hay phiếu ngoài giao hàng mà thiếu catalog.cost.read
+        note:
+          type: string
+        createdByName:
+          type: string
+          description: Vắng khi hệ thống hay hãng làm
+        customerName:
+          type: string
+          description: Chỉ trả cho người có customer.read
+        orderCode:
+          type: string
+        orderId:
+          type: string
+          format: uuid
+          description: Đơn sinh ra phiếu
+        documentId:
+          type: string
+          format: uuid
+          description: Phiếu kho lập tay
+        stocktakeId:
+          type: string
+          format: uuid
+        editable:
+          type: boolean
+          description: Phiếu nhập, xuất lập tay (không phải hàng hoàn của đơn cũ)
+    StockMovePage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMove"
+        nextCursor:
+          type: string
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Tổng số phiếu theo bộ lọc
+    StockMoveLine:
+      type: object
+      required: [variantId, productId, sku, productName, color, size, quantity]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        productName:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+          description: total chia quantity, làm tròn; vắng theo cùng luật với total của phiếu
+        total:
+          $ref: "#/components/schemas/Money"
+        image:
+          $ref: "#/components/schemas/ProductCover"
+          description: Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
+    StockMoveDetail:
+      allOf:
+        - $ref: "#/components/schemas/StockMove"
+        - type: object
+          required: [lines]
+          properties:
+            version:
+              type: integer
+              format: int64
+              description: Version của phiếu kho, để sửa, xóa; chỉ có khi editable
+            lines:
+              type: array
+              items:
+                $ref: "#/components/schemas/StockMoveLine"
     CreateStockDocumentRequest:
       type: object
       required: [warehouseId, kind]

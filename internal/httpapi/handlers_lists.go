@@ -222,6 +222,9 @@ func queriesError(err error) (status int, code string, ok bool) {
 	if errors.Is(err, queries.ErrInvalidInput) {
 		return http.StatusBadRequest, codeInvalidInput, true
 	}
+	if errors.Is(err, queries.ErrMoveNotFound) {
+		return http.StatusNotFound, codeNotFound, true
+	}
 	return 0, "", false
 }
 

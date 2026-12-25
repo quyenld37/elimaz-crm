@@ -2032,6 +2032,15 @@ func (UnimplementedHandler) GetStockDocument(ctx context.Context, params GetStoc
 	return r, ht.ErrNotImplemented
 }
 
+// GetStockMove implements getStockMove operation.
+//
+// Khóa không có, hay phiếu ở kho người gọi không được xem → 404 not_found.
+//
+// GET /api/v1/inventory/moves/{key}
+func (UnimplementedHandler) GetStockMove(ctx context.Context, params GetStockMoveParams) (r GetStockMoveRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetStocktake implements getStocktake operation.
 //
 // Phiên kiểm kho kèm dòng đếm và xem trước chênh lệch.
@@ -3035,6 +3044,19 @@ func (UnimplementedHandler) ListStaff(ctx context.Context) (r ListStaffRes, _ er
 //
 // GET /api/v1/inventory/documents
 func (UnimplementedHandler) ListStockDocuments(ctx context.Context, params ListStockDocumentsParams) (r ListStockDocumentsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListStockMoves implements listStockMoves operation.
+//
+// Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công,
+// khách trả, bù trừ kiểm kho, hàng thất lạc. Chỉ các kho người gọi được xem;
+// warehouseId của kho không có quyền → 403. from, to: mặc định 30 ngày gần nhất,
+// dài nhất 366 ngày (dài hơn, hay from không trước to → 400 invalid_input). Có code thì
+// tìm mọi ngày, bỏ qua from, to. Con trỏ hỏng → 400 invalid_input.
+//
+// GET /api/v1/inventory/moves
+func (UnimplementedHandler) ListStockMoves(ctx context.Context, params ListStockMovesParams) (r ListStockMovesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
