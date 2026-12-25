@@ -31,8 +31,7 @@ import {
   useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
-import { localPhone } from "../../shared/shopProfile";
-import { useShopProfile } from "./pendingApi";
+import { localPhone, useShopProfile } from "../../shared/shopProfile";
 import { MAX, pickupBody, validatePickup, type PickupValues } from "./shopRules";
 import { TextField } from "./TextField";
 import { TEXT_CONFLICT_LOADED, TypedBefore, useDraft, type Reload } from "./useDraft";
