@@ -70,6 +70,6 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 | Màn 5 | Menu Khách hàng | Haiku | ⬜ Chưa | | |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
 | KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ✅ Đã pass | 25/12 | Pull request 28: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | 🔄 Đang làm | 25/12 | Pull request 42: reviewer ĐẠT; CI đỏ vì tìm tên phổ biến 905 ms (mốc 300 ms), đang sửa |
+| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ⛔ Dừng | 25/12 | Pull request 42: reviewer ĐẠT, CI còn đỏ một test: tìm tên phổ biến 350 ms (mốc 300 ms, lần đầu 905 ms); chờ chủ shop quyết |
 | KH-3 | Lịch sử mua theo từng món | Sonnet | ✅ Đã pass | 25/12 | Pull request 37: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |
