@@ -59,6 +59,23 @@ func TestReportColumnOf_AlwaysKnown(t *testing.T) {
 	if len(columns) != 17 || len(slices.Compact(slices.Sorted(slices.Values(columns)))) != 17 {
 		t.Fatalf("ReportColumns() = %v, mong 17 cột khác nhau", columns)
 	}
+	axes := everyAxes()
+	if len(axes) != 7*4*3*10 {
+		t.Fatalf("có %d tổ hợp trục, mong %d", len(axes), 7*4*3*10)
+	}
+	for _, a := range axes {
+		for _, kind := range orderview.CancelKinds() {
+			c := orderview.ReportColumnOf(a, kind)
+			if !slices.Contains(columns, c) || c == orderview.ReportTransfer || c == orderview.ReportReturnConfirm {
+				t.Fatalf("ReportColumnOf(%+v, %s) = %q", a, kind, c)
+			}
+		}
+	}
+}
+
+// everyAxes trả mọi tổ hợp trạng thái đơn, lý do chờ, đóng gói, vận đơn.
+func everyAxes() []orderview.Axes {
+	var out []orderview.Axes
 	for _, status := range []string{"draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"} {
 		for _, pending := range []string{"", "awaiting_customer", "out_of_stock", "discount_approval"} {
 			for _, packing := range []string{"none", "picking", "packed"} {
@@ -66,17 +83,12 @@ func TestReportColumnOf_AlwaysKnown(t *testing.T) {
 					"", "creating", "awaiting_pickup", "shipping", "delivery_failed", "returning", "returned", "delivered",
 					"cancel_requested", "cancelled",
 				} {
-					for _, kind := range orderview.CancelKinds() {
-						a := orderview.Axes{Status: status, PendingReason: pending, PackingStatus: packing, ShipmentStatus: ship}
-						c := orderview.ReportColumnOf(a, kind)
-						if !slices.Contains(columns, c) || c == orderview.ReportTransfer || c == orderview.ReportReturnConfirm {
-							t.Fatalf("ReportColumnOf(%+v, %s) = %q", a, kind, c)
-						}
-					}
+					out = append(out, orderview.Axes{Status: status, PendingReason: pending, PackingStatus: packing, ShipmentStatus: ship})
 				}
 			}
 		}
 	}
+	return out
 }
 
 // Hoàn hủy là cả nhóm Hủy (gồm Hết hàng) và cả nhóm Chuyển hoàn, trùng LOST_COLS của màn hình.
