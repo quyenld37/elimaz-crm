@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { deleteFeeRule, listFeeRules, type FeeRule } from "../../api";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -34,7 +36,6 @@ import {
 } from "../../shared/khung";
 import { describeRule, ruleError } from "./feeRules";
 import { FeeRuleForm } from "./FeeRuleForm";
-import { deleteFeeRule, listFeeRules, type FeeRule } from "./pendingApi";
 
 const MAX_RULES = 100;
 type Col = "name" | "condition" | "fee" | "priority" | "active" | "menu";
@@ -57,7 +58,7 @@ function Active({ rule }: { rule: FeeRule }) {
 
 export function FeeRules() {
   const qc = useQueryClient();
-  const rules = useQuery({ queryKey: queryKey("fulfillment.fee-rules"), queryFn: listFeeRules });
+  const rules = useQuery({ queryKey: queryKey("fulfillment.fee-rules"), queryFn: () => unwrap(listFeeRules()) });
   const columns = useColumns("crm.cai-dat.phi-ship", COLUMNS);
   /** Form đang mở: thêm mới, sửa, hay copy một dòng. */
   const [form, setForm] = useState<{ rule?: FeeRule; copy?: boolean } | null>(null);
@@ -65,7 +66,7 @@ export function FeeRules() {
   const reload = () => {
     void qc.invalidateQueries({ queryKey: queryKey("fulfillment.fee-rules") });
   };
-  const list = [...(rules.data ?? [])].sort((a, b) => a.priority - b.priority);
+  const list = [...(rules.data?.items ?? [])].sort((a, b) => a.priority - b.priority);
   const full = list.length >= MAX_RULES;
 
   const menu = (r: FeeRule) => (
@@ -232,7 +233,11 @@ export function FeeRules() {
 }
 
 function RemoveRule({ rule, onClose, onChanged }: { rule: FeeRule; onClose: () => void; onChanged: () => void }) {
-  const remove = useWriteAction((key, b: { id: string; version: number }) => deleteFeeRule(key, b.id, b.version));
+  const remove = useWriteAction((key, b: { id: string; version: number }) =>
+    unwrap(
+      deleteFeeRule({ path: { feeRuleId: b.id }, query: { version: b.version }, headers: { "Idempotency-Key": key } }),
+    ),
+  );
   const submit = async () => {
     const r = await remove.run({ id: rule.id, version: rule.version });
     onChanged();

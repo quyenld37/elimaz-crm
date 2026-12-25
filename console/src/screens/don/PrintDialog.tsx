@@ -72,7 +72,7 @@ function useSheet(): { gate: ReactNode } | { shop: ShopProfile; base: boolean; k
 /** Mở màn Mẫu in đúng loại phiếu đang chọn; người không vào được màn đó thì không thấy. */
 export function EditTemplateLink({ kind }: { kind?: PrintKind }) {
   const { can } = usePerms();
-  if (!can("print.templates.manage") || !can("order.settings.manage")) return null;
+  if (!can("print.templates.read") || !can("print.templates.manage")) return null;
   return (
     <Button asChild variant="outline" size="sm" className="max-md:h-9">
       <Link to={`/cai-dat/mau-in${kind === undefined ? "" : `?loai=${kind.key}`}`}>

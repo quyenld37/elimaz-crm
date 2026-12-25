@@ -1,6 +1,6 @@
 // Mẫu in giả cho dev:gia: mẫu đang dùng, lưu, lịch sử. Từ chối mẫu theo đúng luật máy chủ (templateCheck.ts, đối chiếu
 // với ValidateBody của PR CD-3). Chạy trong bộ nhớ, khởi động lại là về như đầu.
-import { scanTemplate } from "../src/screens/mau-in/templateCheck.ts";
+import { MAX_BYTES, scanTemplate } from "../src/screens/mau-in/templateCheck.ts";
 import { ORDER_KINDS, RETURN_KIND_PRINT } from "../src/shared/in/printTemplates.ts";
 import { printKeywords } from "./mauInKeywords.ts";
 
@@ -55,18 +55,23 @@ const view = (kind: string) => {
   };
 };
 
+const bad = () => err(400, "bad_request");
+
 function save(kind: string, b: Obj): Reply {
   const old = view(kind);
-  if (b.version !== old.version) return err(409, "version_conflict");
-  const copies = Number(b.copies);
-  if (!Number.isInteger(copies) || copies < 1 || copies > 5)
-    return err(422, "setting_out_of_range", { field: "copies" });
-  const body = typeof b.body === "string" ? b.body : null;
+  const { body, copies, version } = b;
+  if (Object.keys(b).length !== 3 || (body !== null && typeof body !== "string")) return bad();
+  if (typeof copies !== "number" || !Number.isInteger(copies) || copies < 1 || copies > 5) return bad();
+  if (typeof version !== "number" || version < 0) return bad();
   if (body !== null) {
+    // Ba lỗi 422 của máy chủ; `name` là chỗ sai (mẫu quá dài thì không có).
+    if (Buffer.byteLength(body) > MAX_BYTES) return err(422, "print_template_too_long");
     const scan = scanTemplate(body, old.keywords);
-    const why = scan.words[0] ?? scan.problem;
-    if (why !== null) return err(422, "invalid_input", { field: "body", detail: why });
+    const word = scan.words[0];
+    if (word !== undefined) return err(422, "print_template_keyword", { name: word });
+    if (scan.problem !== null) return err(422, "print_template_unsafe", { name: scan.problem });
   }
+  if (version !== old.version) return err(409, "version_conflict");
   if (body !== old.body || copies !== old.copies) {
     VERSIONS.push({
       id: id(VERSIONS.length + 1),
@@ -81,27 +86,51 @@ function save(kind: string, b: Obj): Reply {
   return { status: 200, body: view(kind) };
 }
 
+/** Một dòng lịch sử như máy chủ trả. */
+const row = (v: Version) => ({
+  id: v.id,
+  kind: v.kind,
+  version: v.version,
+  copies: v.copies,
+  createdBy: v.createdBy.id,
+  createdByName: v.createdBy.name,
+  createdAt: v.createdAt,
+});
+
+const MAX_HISTORY = 200;
+/** Ngày Việt Nam của một thời điểm. */
+const vnDate = (iso: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(iso));
+
+function history(url: URL): Reply {
+  const q = (name: string) => url.searchParams.get(name);
+  const [from, to] = [q("from"), q("to")];
+  if ([from, to].some((d) => d !== null && !/^\d{4}-\d{2}-\d{2}$/u.test(d))) return bad();
+  const hits = VERSIONS.filter(
+    (v) =>
+      (q("kind") ?? v.kind) === v.kind &&
+      (q("createdBy") ?? v.createdBy.id) === v.createdBy.id &&
+      vnDate(v.createdAt) >= (from ?? "0000-00-00") &&
+      vnDate(v.createdAt) <= (to ?? "9999-99-99"),
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { status: 200, body: { items: hits.slice(0, MAX_HISTORY).map(row), hasMore: hits.length > MAX_HISTORY } };
+}
+
 export function mauInGia(method: string, url: URL, body: Obj): Reply | undefined {
   const path = url.pathname.replace("/api/v1/settings/print-templates", "");
   if (method === "GET" && path === "") return { status: 200, body: { items: KINDS.map((k) => view(k.key)) } };
-  if (method === "GET" && path === "/history") {
-    const q = (name: string) => url.searchParams.get(name);
-    const items = VERSIONS.filter(
-      (v) =>
-        (q("kind") ?? v.kind) === v.kind &&
-        (q("createdBy") ?? v.createdBy.id) === v.createdBy.id &&
-        Date.parse(v.createdAt) >= Date.parse(q("from") ?? "2000-01-01") &&
-        Date.parse(v.createdAt) < Date.parse(q("to") ?? "2100-01-01"),
-    )
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((v) => ({ id: v.id, kind: v.kind, version: v.version, createdBy: v.createdBy, createdAt: v.createdAt }));
-    return { status: 200, body: { items } };
-  }
+  if (method === "GET" && path === "/history") return history(url);
   if (method === "GET" && path.startsWith("/history/")) {
     const v = VERSIONS.find((x) => x.id === path.slice("/history/".length));
     if (v === undefined) return err(404, "not_found");
     const before = VERSIONS.find((x) => x.kind === v.kind && x.version === v.version - 1);
-    return { status: 200, body: { body: v.body, previous: before?.body ?? null } };
+    const detail = {
+      version: row(v),
+      body: v.body,
+      previous: before?.body ?? null,
+      previousCopies: before?.copies ?? 1,
+    };
+    return { status: 200, body: detail };
   }
   const kind = KINDS.find((k) => `/${k.key}` === path)?.key;
   return method === "PUT" && kind !== undefined ? save(kind, body) : undefined;

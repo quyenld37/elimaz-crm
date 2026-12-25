@@ -32,7 +32,7 @@ type splitRoute struct {
 }
 
 func splitRoutes() []splitRoute {
-	return []splitRoute{
+	return append(splitStockRoutes(), []splitRoute{
 		{"order.read", "listOrders"},
 		{"order.create", "createOrder"},
 		{"order.update", "updateOrder"},
@@ -78,7 +78,7 @@ func splitRoutes() []splitRoute {
 		{"report.sales.read", "listSalesReportRuns"},
 		{"report.sales.read", "getSalesReportRun"},
 		{"report.sales.read", "getSalesReportRunFile"},
-	}
+	}...)
 }
 
 func routeOf(t *testing.T, op string) Route {
@@ -161,7 +161,7 @@ func newSplitEnv(t *testing.T) *orderAPIEnv {
 	return e
 }
 
-// Qua HTTP, mỗi dòng của bảng (kể cả năm khóa kiểm trong handler): người có mọi quyền trừ khóa đó → 403 forbidden, người
+// Qua HTTP, mỗi dòng của bảng (kể cả các khóa kiểm trong handler): người có mọi quyền trừ khóa đó → 403 forbidden, người
 // đủ quyền → không 403. listTrafficSources: tài khoản không có quyền nào vẫn đọc được.
 func TestSplitKeys_RouteTable(t *testing.T) {
 	t.Parallel()
@@ -183,6 +183,9 @@ func TestSplitKeys_RouteTable(t *testing.T) {
 		{"order.price", http.MethodPost, "/api/v1/orders", m2Body("new", fullAddr, 0, pricedLine(v, 1, 240000))},
 		{"report.source.read", http.MethodGet, funnel + "&sourceId=" + uuid.NewString(), ""},
 		{"report.channel.read", http.MethodGet, funnel + "&channel=facebook", ""},
+	}
+	for kind, key := range map[string]identity.Permission{"import": "inventory.receipt.create", "export": "inventory.supplier_return.create"} {
+		calls = append(calls, call{key, http.MethodPost, "/api/v1/inventory/documents", supplierDocBody(kind, e.shop.Warehouse)})
 	}
 	for _, r := range splitRoutes() {
 		rt := routeOf(t, r.op)
@@ -234,27 +237,47 @@ func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 		},
 		"order.confirm": nil, "order.cancel": nil,
 	}
-	users := map[string]uuid.UUID{}
-	for old := range pairs {
-		users[old] = e.staff.User(t, e.tenant, "cu-"+old+"@elimaz.test", "active")
-		e.staff.Grant(t, e.tenant, users[old], []string{old}, "all", "")
-	}
+	users := oldRoleUsers(t, e.staff, e.tenant, pairs)
 	made := mustOK(t, "createCustomer", e.send(http.MethodPost, "/api/v1/customers", customerWriter, `{"fullName":"Khách cũ"}`),
 		http.StatusCreated)
 	path, body := fmt.Sprintf("/api/v1/customers/%v/delete", made["id"]), versionBody(made["version"])
 	const oldWriter = "cu-customer.write@elimaz.test"
 	expect(t, "trước migration", e.send(http.MethodPost, path, oldWriter, body), http.StatusForbidden, "forbidden")
 
+	runSplitBackfill(t, e.staff, "0824_split_permissions_sales.sql", "0827_split_permission_order_price.sql")
+	wantSplitKeys(t, e.staff, e.tenant, users, pairs)
+	mustOK(t, "deleteCustomer sau migration", e.send(http.MethodPost, path, oldWriter, body), http.StatusOK)
+}
+
+// oldRoleUsers tạo cho mỗi khóa cũ của pairs một nhân viên cu-<khóa>@elimaz.test giữ vai trò chỉ có khóa đó.
+func oldRoleUsers(t *testing.T, staff *testkit.Staff, tenant uuid.UUID, pairs map[string][]string) map[string]uuid.UUID {
+	t.Helper()
+	users := map[string]uuid.UUID{}
+	for old := range pairs {
+		users[old] = staff.User(t, tenant, "cu-"+old+"@elimaz.test", "active")
+		staff.Grant(t, tenant, users[old], []string{old}, "all", "")
+	}
+	return users
+}
+
+// runSplitBackfill chạy khối điền của các tệp migration hai lượt (lượt sau không được đổi gì, không được lỗi).
+func runSplitBackfill(t *testing.T, staff *testkit.Staff, files ...string) {
+	t.Helper()
 	for range 2 {
-		for _, file := range []string{"0824_split_permissions_sales.sql", "0827_split_permission_order_price.sql"} {
-			if _, err := e.staff.Owner.Pool.Exec(t.Context(), splitBackfillSQL(t, file)); err != nil {
+		for _, file := range files {
+			if _, err := staff.Owner.Pool.Exec(t.Context(), splitBackfillSQL(t, file)); err != nil {
 				t.Fatalf("chạy khối điền của %s: %v", file, err)
 			}
 		}
 	}
+}
+
+// wantSplitKeys: vai trò của mỗi người trong users (oldRoleUsers) có đúng khóa cũ và các khóa mới của pairs.
+func wantSplitKeys(t *testing.T, staff *testkit.Staff, tenant uuid.UUID, users map[string]uuid.UUID, pairs map[string][]string) {
+	t.Helper()
 	for old, added := range pairs {
 		var got []string
-		e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		staff.Exec(t, tenant, func(tx pgx.Tx) error {
 			rows, err := tx.Query(t.Context(), `SELECT rp.permission FROM identity.role_permissions rp
 				JOIN identity.user_role_grants g ON g.tenant_id = rp.tenant_id AND g.role_id = rp.role_id
 				WHERE g.user_id = $1`, users[old])
@@ -269,7 +292,6 @@ func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 			t.Errorf("vai trò cũ chỉ có %s: %v, mong %v", old, got, want)
 		}
 	}
-	mustOK(t, "deleteCustomer sau migration", e.send(http.MethodPost, path, oldWriter, body), http.StatusOK)
 }
 
 // splitBackfillSQL: khối DO của tệp migration file.

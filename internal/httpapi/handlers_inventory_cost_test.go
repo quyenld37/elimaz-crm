@@ -76,7 +76,7 @@ func TestPost_UpdateImportPrice_NoDeadlock(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
 	const editor = "sua-sp@elimaz.test"
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, editor, "active"), []string{"catalog.read", "catalog.manage"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, editor, "active"), withSplit("catalog.read", "catalog.manage"), "all", "")
 	a, b := e.variant(e.w1, 0), e.variant(e.w1, 0)
 	const deadlocks = "SELECT deadlocks::int FROM pg_stat_database WHERE datname = current_database()"
 	before := e.staff.Count(t, deadlocks)

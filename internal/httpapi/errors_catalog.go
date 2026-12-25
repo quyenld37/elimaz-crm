@@ -56,6 +56,7 @@ func catalogError(err error) (status int, code string, ok bool) {
 		{catalog.ErrCodeTaken, http.StatusConflict, codeCodeTaken},
 		{catalog.ErrCodeDeleted, http.StatusConflict, codeProductCodeDeleted},
 		{catalog.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
+		{catalog.ErrProductChangeForbidden, http.StatusForbidden, codeForbidden},
 		{catalog.ErrNotForSale, http.StatusConflict, codeNotForSale},
 		{catalog.ErrInvalidPrice, http.StatusUnprocessableEntity, codeInvalidPrice},
 		{catalog.ErrInvalidWeight, http.StatusUnprocessableEntity, codeInvalidInput},

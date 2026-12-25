@@ -1,8 +1,8 @@
 // Luật thuần của bảng phí ship báo khách: đọc form, câu Điều kiện. Máy chủ vẫn kiểm lại và là nơi chọn mức phí.
+import type { FeeRule, FeeRuleRequest } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { formatCount, formatMoney, parseMoney } from "../../shared/khung/format";
 import { isConflict } from "../../shared/khung/failToast";
-import type { FeeRule, FeeRuleBody } from "./pendingApi";
 
 export { nextFee } from "../../shared/shippingFee";
 
@@ -13,6 +13,11 @@ export const ruleError = (e: unknown) =>
     : errorMessage(e);
 
 export const MAX_FEE = 10_000_000;
+/** Máy chủ nhận tên tối đa 100 ký tự. */
+export const MAX_NAME = 100;
+const COPY = " (copy)";
+/** Tên của dòng copy, cắt cho vừa giới hạn. */
+export const copyName = (name: string) => `${name.slice(0, MAX_NAME - COPY.length)}${COPY}`;
 const MAX_COUNT = 2_000_000_000;
 
 /** Chữ trong các ô của form. Công tắc điều kiện tắt thì ô của nó không được gửi. */
@@ -43,7 +48,7 @@ export type FeeErrors = Partial<Record<FeeField, string>>;
 
 const count = (s: string): number | null => (/^\d+$/u.test(s) && Number(s) <= MAX_COUNT ? Number(s) : null);
 
-export function validateFeeRule(d: FeeDraft): { errors: FeeErrors; body: FeeRuleBody | null } {
+export function validateFeeRule(d: FeeDraft): { errors: FeeErrors; body: FeeRuleRequest | null } {
   const errors: FeeErrors = {};
   const name = d.name.trim();
   if (name === "") errors.name = "Nhập tên mức phí";

@@ -253,6 +253,10 @@ type CountProductsRes interface {
 	countProductsRes()
 }
 
+type CountPromotionProgramsRes interface {
+	countPromotionProgramsRes()
+}
+
 type CountRefundObligationsRes interface {
 	countRefundObligationsRes()
 }
@@ -809,6 +813,10 @@ type GetProductRes interface {
 	getProductRes()
 }
 
+type GetPromotionProgramRes interface {
+	getPromotionProgramRes()
+}
+
 type GetReturnRes interface {
 	getReturnRes()
 }
@@ -1223,6 +1231,10 @@ type ListPrintTemplateHistoryRes interface {
 
 type ListProductsRes interface {
 	listProductsRes()
+}
+
+type ListPromotionProgramsRes interface {
+	listPromotionProgramsRes()
 }
 
 type ListReconcileFindingsRes interface {

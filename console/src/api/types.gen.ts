@@ -23,6 +23,10 @@ export type Error = {
      */
     ownerId?: string;
     /**
+     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+     */
+    affiliateId?: string;
+    /**
      * Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước
      */
     blockingMergeId?: string;
@@ -4227,6 +4231,7 @@ export type Coupon = {
     validFrom: string;
     validTo: string;
     status: CouponStatus;
+    codeState?: CouponCodeState;
     /**
      * Mã gắn với một khách hoặc một SĐT (không trả SĐT đầy đủ)
      */
@@ -4246,6 +4251,102 @@ export type Coupon = {
     revenue?: Money;
     createdAt: string;
     version: number;
+};
+
+/**
+ * Trạng thái từng mã, trùng thì lấy cái đứng trước: cancelled (đã tắt), used (hết lượt), given (đã trao cho khách), new (KM-3)
+ */
+export type CouponCodeState = 'cancelled' | 'used' | 'given' | 'new';
+
+/**
+ * coupon là một mã lẻ, batch là một đợt nhiều mã
+ */
+export type PromotionProgramKind = 'coupon' | 'batch';
+
+/**
+ * Tab chứa chương trình: running (bật, trong hạn, còn lượt), upcoming (bật, chưa tới ngày), disabled (đang tắt), ended (bật nhưng hết hạn hoặc mọi mã hết lượt)
+ */
+export type PromotionProgramState = 'running' | 'upcoming' | 'disabled' | 'ended';
+
+export type PromotionProgram = {
+    kind: PromotionProgramKind;
+    /**
+     * ID của mã lẻ hoặc của đợt
+     */
+    id: string;
+    name: string;
+    /**
+     * Chỉ mã lẻ mới có
+     */
+    code?: string;
+    prefix: string;
+    codeLength: number;
+    purpose: CouponBatchPurpose;
+    /**
+     * Số mã đang có
+     */
+    quantity: number;
+    /**
+     * Tổng lượt đã dùng của mọi mã
+     */
+    usedCount: number;
+    /**
+     * Số mã đã trao cho khách
+     */
+    givenCount: number;
+    discountKind: DiscountKind;
+    /**
+     * percent → phần vạn (1–10000); fixed → số đồng
+     */
+    value: number;
+    maxDiscount?: Money;
+    minSubtotal: Money;
+    /**
+     * Số lần dùng của mỗi mã; vắng là không giới hạn
+     */
+    maxUses?: number;
+    validFrom: string;
+    /**
+     * Mốc hết hạn, không tính chính nó
+     */
+    validTo: string;
+    status: CouponStatus;
+    state: PromotionProgramState;
+    /**
+     * Đang chạy và còn dưới 10% tổng lượt
+     */
+    nearlyUsedUp: boolean;
+    /**
+     * Gửi lại khi sửa, xóa
+     */
+    version: number;
+    createdAt: string;
+};
+
+export type PromotionProgramDetail = {
+    program: PromotionProgram;
+    /**
+     * Lượt còn lại của mọi mã; vắng là không giới hạn
+     */
+    remainingUses?: number;
+    revenue: Money;
+    /**
+     * Đã từng có người dùng; chỉ còn đổi được tên, hạn cuối, số lần dùng, trạng thái
+     */
+    lockedAfterUse: boolean;
+};
+
+export type PromotionProgramPage = {
+    items: Array<PromotionProgram>;
+    nextCursor?: string;
+};
+
+export type PromotionProgramCounts = {
+    all: number;
+    running: number;
+    upcoming: number;
+    disabled: number;
+    ended: number;
 };
 
 export type CouponPage = {
@@ -9141,6 +9242,10 @@ export type AffiliateListItem = Affiliate & {
 };
 
 export type AffiliateList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<AffiliateListItem>;
     counts: {
         [key: string]: number;
@@ -9446,6 +9551,10 @@ export type Commission = {
 };
 
 export type CommissionList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<Commission>;
     nextCursor?: string;
     summary?: CommissionSummary;
@@ -9460,6 +9569,10 @@ export type CommissionPayoutRef = {
 };
 
 export type CommissionDetail = {
+    /**
+     * Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc
+     */
+    ruleName?: string;
     commission: Commission;
     attribution: Attribution;
     ledger: Array<LedgerEntry>;
@@ -15392,6 +15505,10 @@ export type ListCouponsData = {
          */
         state?: 'running' | 'upcoming' | 'nearly_used_up' | 'ended' | 'disabled';
         /**
+         * Trạng thái từng mã (KM-3)
+         */
+        codeState?: CouponCodeState;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -15760,6 +15877,103 @@ export type ListCouponRedemptionsResponses = {
 };
 
 export type ListCouponRedemptionsResponse = ListCouponRedemptionsResponses[keyof ListCouponRedemptionsResponses];
+
+export type ListPromotionProgramsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        state?: PromotionProgramState;
+        /**
+         * Tên chương trình, không phân biệt dấu và hoa thường
+         */
+        q?: string;
+        /**
+         * Đầu mã (mã lẻ hay một mã trong đợt) hoặc đúng ID chương trình
+         */
+        code?: string;
+        /**
+         * Chương trình có hiệu lực trong ngày này, giờ Việt Nam
+         */
+        day?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/promotion/programs';
+};
+
+export type ListPromotionProgramsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPromotionProgramsError = ListPromotionProgramsErrors[keyof ListPromotionProgramsErrors];
+
+export type ListPromotionProgramsResponses = {
+    /**
+     * listPromotionPrograms
+     */
+    200: PromotionProgramPage;
+};
+
+export type ListPromotionProgramsResponse = ListPromotionProgramsResponses[keyof ListPromotionProgramsResponses];
+
+export type CountPromotionProgramsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/promotion/programs/counts';
+};
+
+export type CountPromotionProgramsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountPromotionProgramsError = CountPromotionProgramsErrors[keyof CountPromotionProgramsErrors];
+
+export type CountPromotionProgramsResponses = {
+    /**
+     * countPromotionPrograms
+     */
+    200: PromotionProgramCounts;
+};
+
+export type CountPromotionProgramsResponse = CountPromotionProgramsResponses[keyof CountPromotionProgramsResponses];
+
+export type GetPromotionProgramData = {
+    body?: never;
+    path: {
+        kind: PromotionProgramKind;
+        programId: string;
+    };
+    query?: never;
+    url: '/api/v1/promotion/programs/{kind}/{programId}';
+};
+
+export type GetPromotionProgramErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPromotionProgramError = GetPromotionProgramErrors[keyof GetPromotionProgramErrors];
+
+export type GetPromotionProgramResponses = {
+    /**
+     * getPromotionProgram
+     */
+    200: PromotionProgramDetail;
+};
+
+export type GetPromotionProgramResponse = GetPromotionProgramResponses[keyof GetPromotionProgramResponses];
 
 export type ListFlashSalesData = {
     body?: never;
@@ -25056,6 +25270,11 @@ export type ListAffiliatesData = {
     query?: {
         status?: AffiliateStatus;
         q?: string;
+        tier?: AffiliateTier;
+        /**
+         * true: chỉ hồ sơ đã xóa; mặc định bỏ hồ sơ đã xóa
+         */
+        erased?: boolean;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -25993,6 +26212,7 @@ export type ListAffiliateCommissionsData = {
     body?: never;
     path?: never;
     query?: {
+        q?: string;
         status?: CommissionStatus;
         missingRule?: boolean;
         affiliateId?: string;

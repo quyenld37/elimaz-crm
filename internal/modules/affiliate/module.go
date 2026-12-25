@@ -65,6 +65,14 @@ var (
 	ErrAmountOverflow     = calc.ErrAmountOverflow
 )
 
+// PhoneTakenError là chi tiết của ErrPhoneTaken trên đường nhân viên: hồ sơ đang giữ SĐT (chỉ mã, không giá trị).
+type PhoneTakenError struct{ AffiliateID uuid.UUID }
+
+func (e *PhoneTakenError) Error() string { return ErrPhoneTaken.Error() }
+
+// Is cho errors.Is(err, ErrPhoneTaken).
+func (e *PhoneTakenError) Is(target error) bool { return target == ErrPhoneTaken }
+
 // InputError báo trường Field không hợp lệ (không mang giá trị).
 type InputError struct{ Field string }
 
