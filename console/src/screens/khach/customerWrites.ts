@@ -53,7 +53,11 @@ export function sendCustomerOp(key: string, op: CustomerOp) {
 }
 
 /** Màn tự tải bản mới khi người khác vừa sửa, nên câu này không bảo tải lại trang. */
-export const TEXT_CONFLICT = "Người khác vừa sửa khách này. Xem lại bản mới rồi bấm lại.";
+const TEXT_CONFLICT = "Người khác vừa sửa khách này. Xem lại bản mới rồi bấm lại.";
+
+/** Câu báo trong hộp khi ghi hỏng. */
+export const failText = (w: { error: unknown; message: string | null }) =>
+  isConflict(w.error) ? TEXT_CONFLICT : w.message;
 
 /** Như failToast của khung; khách vừa đổi ở chỗ khác có câu riêng. */
 export function failToast(title: string, why: unknown) {

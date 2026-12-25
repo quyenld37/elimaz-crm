@@ -1592,12 +1592,13 @@ export { ColumnMenu } from "./ColumnMenu"; // Chọn cột, ghim cột cho bản
 export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
+export { ColumnHead } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
-export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
+export { LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
 export { Pager, SIZES, pageNav, pageRange } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
@@ -1608,4 +1609,6 @@ export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./
 export type { Range } from "./range";
 export { thumbSrc } from "./thumb"; // Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb.
 export { failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
+export { orderSlots, provideOrderSlots } from "./orderSlots"; // Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ.
+export type { OrderSlots } from "./orderSlots";
 ```

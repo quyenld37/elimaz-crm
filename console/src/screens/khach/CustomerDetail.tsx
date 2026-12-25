@@ -3,10 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ChevronDown, Lock, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
-import { getCustomer, type Customer } from "../../api";
-import { ApiError, unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
+import { ChevronDown, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
+import { type Customer } from "../../api";
+import { ApiError } from "../../app/errors";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,11 +23,13 @@ import {
   ErrorBlock,
   FullDialog,
   LockedItem,
+  LockedTabs,
   StatusBadge,
   TEXT_LATER,
   displayPhone,
   usePerms,
 } from "../../shared/khung";
+import { customerQuery } from "./customerQuery";
 import { DeleteCustomer } from "./DeleteCustomer";
 import { DetailInfo, phonesOf } from "./DetailInfo";
 import { DetailPurchases } from "./DetailPurchases";
@@ -44,11 +45,7 @@ export function CustomerDetail({
   onEdit: (id: string) => void;
 }) {
   const [sp, setSp] = useSearchParams();
-  const q = useQuery({
-    queryKey: queryKey("customer.changed", "detail", id),
-    meta: { realtimeEntity: id },
-    queryFn: () => unwrap(getCustomer({ path: { id } })),
-  });
+  const q = useQuery(customerQuery(id));
   // Khách đã gộp: máy chủ trả hồ sơ gốc; đổi đường link sang gốc.
   const root = q.data?.id;
   const [deleting, setDeleting] = useState(false);
@@ -207,11 +204,7 @@ function View({
                 Lịch sử mua hàng
               </TabsTrigger>
             )}
-            {["Lịch sử chăm sóc", "Bảo hành", "Lịch sử sửa"].map((t) => (
-              <TabsTrigger key={t} value={t} disabled className={TAB}>
-                {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
-              </TabsTrigger>
-            ))}
+            <LockedTabs items={["Lịch sử chăm sóc", "Bảo hành", "Lịch sử sửa"]} className={TAB} />
           </TabsList>
         </div>
       </Tabs>

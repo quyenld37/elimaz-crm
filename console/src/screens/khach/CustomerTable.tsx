@@ -10,11 +10,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { oftenReturns } from "../../shared/CustomerBar";
 import { newOrderLink } from "../../shared/newOrder";
-import { type Columns, Money, StatusBadge, displayPhone, formatCount, formatDate } from "../../shared/khung";
+import {
+  ColumnHead,
+  type Columns,
+  Money,
+  StatusBadge,
+  displayPhone,
+  formatCount,
+  formatDate,
+} from "../../shared/khung";
 import type { CustomerColumnId } from "./customerColumns";
 
 interface RowProps {
@@ -239,13 +247,9 @@ export function DesktopTable({
         <TableHeader className="sticky top-0 z-10 bg-muted">
           <TableRow className="bg-inherit hover:bg-inherit">
             {columns.shown.map((col) => (
-              <TableHead
-                key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn("border-b text-small font-semibold text-foreground-mid", ALIGN[col.id], col.className)}
-              >
+              <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
                 {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
-              </TableHead>
+              </ColumnHead>
             ))}
           </TableRow>
         </TableHeader>

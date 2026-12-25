@@ -29,6 +29,7 @@ import {
   isConflict,
   useLeaveGuard,
 } from "../../shared/khung";
+import { customerQuery } from "./customerQuery";
 import { AddressList, type AddressEditor } from "./AddressList";
 import { keepNoteDraft } from "./CustomerNotes";
 import {
@@ -388,9 +389,7 @@ function NewCustomer(p: Inner & { onSaved: (id: string) => void }) {
 
 function EditLoader({ id, ...p }: Inner & { id: string }) {
   const q = useQuery({
-    queryKey: queryKey("customer.changed", "detail", id),
-    meta: { realtimeEntity: id },
-    queryFn: () => unwrap(getCustomer({ path: { id } })),
+    ...customerQuery(id),
     // Sửa trên bản mới nhất, không trên bản còn nhớ.
     refetchOnMount: "always",
   });
@@ -453,7 +452,7 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
 
   /** Nhận bản máy chủ trả về: ô người khác đổi thì lấy bản mới, ô chỉ mình đổi giữ nguyên. */
   const adopt = (c: Customer) => {
-    qc.setQueryData(queryKey("customer.changed", "detail", id), c);
+    qc.setQueryData(customerQuery(id).queryKey, c);
     const merged = mergeDraft(draft, profileOf(base), profileOf(c));
     setDraft(merged.draft);
     setShown(c);

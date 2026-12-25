@@ -27,6 +27,7 @@ import {
   EmptyBlock,
   ErrorBlock,
   LockedItem,
+  LockedMenu,
   LockedItems,
   PageHeader,
   Pager,
@@ -229,7 +230,7 @@ export function CustomerList() {
               </InputGroup>
               <LockedItems items={["Mã thẻ", "Loại", "Cấp độ", "Nhóm"]} />
               <div className="ml-auto flex items-center gap-2">
-                <BulkMenu />
+                <LockedMenu label="Thao tác" size="lg" items={BULK} />
                 {!phone && <ColumnMenu c={columns} />}
               </div>
             </div>
@@ -359,24 +360,6 @@ function CreateButton({ onCreate }: { onCreate: () => void }) {
           <UserPlus /> Thêm khách hàng
         </DropdownMenuItem>
         <LockedItem text="Nhập excel" />
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function BulkMenu() {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="lg">
-          Thao tác <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        {BULK.map((t) => (
-          <LockedItem key={t} text={t} />
-        ))}
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>

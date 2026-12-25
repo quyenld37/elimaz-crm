@@ -150,6 +150,6 @@ Cách kiểm: đọc số trên Tổng quan, rồi so với báo cáo Đơn hàn
 
 Mở bằng trình duyệt, chỉ xem. Không ghi số của shop ở đây.
 
-- **Lợi nhuận.** Kỳ Tháng trước (01 đến 30/11): Lợi nhuận và Doanh thu ở Tổng quan **không** bằng báo cáo Doanh thu → Theo thời gian cùng kỳ, Tổng quan lớn hơn nhiều. Lý do nhìn thấy được: Tổng quan tính trên đơn tạo trong kỳ, báo cáo tính trên đơn giao xong trong kỳ. Nhanh lấy giá vốn nào cho đơn chưa xuất kho: chưa biết. %DT vẫn là Lợi nhuận chia Doanh thu.
+- **Lợi nhuận.** Kỳ Tháng trước (01 đến 30/11): Lợi nhuận và Doanh thu ở Tổng quan **không** bằng báo cáo Doanh thu → Theo thời gian cùng kỳ, Tổng quan lớn hơn nhiều. Lý do nhìn thấy được: Tổng quan tính trên đơn tạo trong kỳ, báo cáo tính trên đơn giao xong trong kỳ. Đơn chưa xuất kho vẫn được trừ giá vốn: xem lại 25/12, kênh API kỳ Hôm nay có đúng một đơn đang ở trạng thái Mới, Lợi nhuận nhỏ hơn Doanh thu. Kênh Admin cùng kỳ có Lợi nhuận lớn hơn Doanh thu (%DT trên 100%); cùng ngày có đơn trả hàng, **đoán** là do đơn trả, chưa kiểm. %DT vẫn là Lợi nhuận chia Doanh thu.
 - **Sản phẩm bán chạy.** Kỳ 7 ngày so với báo cáo Bán chạy nhất 19 đến 25/12: hai mã khớp cả số lượng lẫn doanh thu, các mã khác ở Tổng quan nhỉnh hơn vài cái. Kết luận: cùng tính trên **hàng đã xuất, tức đơn Thành công**, không phải đơn tạo trong kỳ. Phần nhỉnh hơn có thể do "7 ngày" ở khối này tính thêm một ngày như khối Đơn hàng: **đoán, chưa kiểm**.
 - **% so kỳ trước** khi kỳ này bằng 0 là −100%. Kênh không có số vẫn có dòng ở kỳ Hôm nay.

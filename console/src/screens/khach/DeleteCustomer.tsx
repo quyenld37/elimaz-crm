@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { deleteCustomer, getCustomer, type Customer } from "../../api";
+import { deleteCustomer, type Customer } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -17,18 +17,14 @@ import {
   PopupFooter,
   displayPhone,
   formatCount,
-  isConflict,
 } from "../../shared/khung";
-import { TEXT_CONFLICT, failToast } from "./customerWrites";
+import { customerQuery } from "./customerQuery";
+import { failText, failToast } from "./customerWrites";
 import { phonesOf } from "./DetailInfo";
 
 export function DeleteCustomer({ id, onDone, onClose }: { id: string; onDone: () => void; onClose: () => void }) {
   const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: queryKey("customer.changed", "detail", id),
-    meta: { realtimeEntity: id },
-    queryFn: () => unwrap(getCustomer({ path: { id } })),
-  });
+  const q = useQuery(customerQuery(id));
   const write = useWriteAction((key, b: { id: string; version: number }) =>
     unwrap(deleteCustomer({ path: { id: b.id }, body: { version: b.version }, headers: { "Idempotency-Key": key } })),
   );
@@ -68,7 +64,7 @@ export function DeleteCustomer({ id, onDone, onClose }: { id: string; onDone: ()
         ) : (
           <Consequences c={c} />
         )}
-        {write.error !== null && <PopupError>{isConflict(write.error) ? TEXT_CONFLICT : write.message}</PopupError>}
+        {write.error !== null && <PopupError>{failText(write)}</PopupError>}
       </PopupBody>
       <PopupFooter
         confirm="Xóa"

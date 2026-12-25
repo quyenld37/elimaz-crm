@@ -4,7 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, Lock, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
 import { toast } from "sonner";
 import { addOrderNote, type Order, type OrderItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
@@ -38,6 +38,7 @@ import {
   thumbSrc,
   useLeaveGuard,
   usePerms,
+  LockedTabs,
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
 import { CarrierSim } from "./CarrierSim";
@@ -294,11 +295,7 @@ function View({
                   {t.text}
                 </TabsTrigger>
               ))}
-            {(full ? ["Thanh toán", "API"] : []).map((t) => (
-              <TabsTrigger key={t} value={t} disabled className={TAB}>
-                {t} <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
-              </TabsTrigger>
-            ))}
+            {full && <LockedTabs items={["Thanh toán", "API"]} className={TAB} />}
           </TabsList>
         </div>
       </Tabs>

@@ -2,10 +2,15 @@
 //, don-chi-tiet.html, don-trung.html.
 import { DeleteLog } from "./DeleteLog";
 import { OrderList } from "./OrderList";
+import { OrderListBadge, OrderPeek } from "./OrderPeek";
 import { OrderRedirect } from "./OrderRedirect";
 import { ReturnList } from "./ReturnList";
 import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { provideOrderSlots } from "../../shared/khung";
+
+// Tổng quan hiện nhãn và chi tiết đơn tại chỗ.
+provideOrderSlots({ Badge: OrderListBadge, Peek: OrderPeek });
 
 // Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [
