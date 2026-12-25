@@ -1,8 +1,7 @@
 // Phép tính của báo cáo Đơn hàng theo trạng thái và theo kênh bán (plan docs/plan/bao-cao.md việc 3).
 import { STATUS_COLS, STATUS_GROUPS, type StatusCol, type StatusGroupKey } from "../../../shared/orderReport";
 import type { Cell, StatusRow } from "../pendingApi";
-import { addDays } from "../period";
-import { ratio } from "../reportRules";
+import { periodKeys, ratio } from "../reportRules";
 
 type Cells = Readonly<Record<StatusCol, Cell>>;
 
@@ -74,7 +73,9 @@ export function fillStatus(
   label: (key: string) => string,
 ): StatusRow[] {
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const keys = new Set<string>();
-  for (let d = to; d >= from; d = addDays(d, -1)) keys.add(group === "month" ? d.slice(0, 7) : d);
-  return [...keys].map((key) => ({ cells: byKey.get(key)?.cells ?? zeroCells(), key, label: label(key) }));
+  return periodKeys(from, to, group).map((key) => ({
+    cells: byKey.get(key)?.cells ?? zeroCells(),
+    key,
+    label: label(key),
+  }));
 }

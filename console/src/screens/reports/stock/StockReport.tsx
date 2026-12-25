@@ -1,18 +1,18 @@
 // Báo cáo Kho → Tồn theo trạng thái (plan docs/plan/bao-cao.md việc 5): số hiện tại, không chọn ngày. Số, dòng Tổng
 // của trang và của mọi trang đều do máy chủ trả.
 import { useState } from "react";
-import { Link } from "react-router";
 import { Search } from "lucide-react";
-import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatCount, LockedItems, Money, Pager, useDebounced } from "../../../shared/khung";
-import { FilterSelect } from "../FilterSelect";
-import { usePendingReport, type StockReport as Data, type StockRow } from "../pendingApi";
-import { useReportAccess } from "../reportAccess";
-import { ReportBody, ReportFrame } from "../ReportFrame";
-import { ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
+import { formatCount, LockedItems, useDebounced } from "../../../shared/khung";
 import { useReportFilter } from "../useReportFilter";
+import { useReportAccess } from "../reportAccess";
+import { usePendingReport, type StockReport as Data, type StockRow } from "../pendingApi";
+import { ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
+import { ReportPager, rowsBefore, useReportPage } from "../ReportPager";
+import { AmountCell, CountCell, ProductCell } from "../ReportCells";
+import { ReportBody, ReportFrame } from "../ReportFrame";
+import { FilterSelect } from "../FilterSelect";
 import { STOCK_FILTERS, stockColumnsFor, stockFilterOf, stockWarehouses, type StockColumn } from "./stockColumns";
 
 interface Line extends StockRow {
@@ -20,46 +20,29 @@ interface Line extends StockRow {
   no?: number;
 }
 
-const amount = (value: number) => <Money value={value} {...(value < 0 ? { className: "text-destructive" } : {})} />;
-
-function count(value: number) {
-  return <span className={cn(value < 0 && "text-destructive")}>{formatCount(value)}</span>;
-}
-
 function cell(id: string, row: Line, linked: boolean) {
   switch (id) {
     case "no":
       return row.no;
     case "product": {
-      const name = <span className="line-clamp-3 font-semibold break-words">{row.name}</span>;
-      return (
-        <span className="flex flex-col">
-          {linked && row.productId !== undefined ? (
-            <Link
-              to={`/san-pham?xem=${row.productId}&tab=kho&con=${row.variantId}`}
-              className="text-primary-strong hover:underline"
-            >
-              {name}
-            </Link>
-          ) : (
-            name
-          )}
-          <span className="text-xs break-all text-foreground-mid tabular-nums">{row.sku}</span>
-        </span>
-      );
+      const to =
+        linked && row.productId !== undefined
+          ? `/san-pham?xem=${row.productId}&tab=kho&con=${row.variantId}`
+          : undefined;
+      return <ProductCell name={row.name} sku={row.sku} to={to} />;
     }
     case "onHand":
-      return count(row.onHand);
+      return <CountCell value={row.onHand} />;
     case "held":
-      return count(row.held);
+      return <CountCell value={row.held} />;
     case "inTransit":
-      return count(row.inTransit);
+      return <CountCell value={row.inTransit} />;
     case "available":
-      return count(row.available);
+      return <CountCell value={row.available} />;
     case "costValue":
-      return row.costValue === undefined ? "—" : amount(row.costValue);
+      return row.costValue === undefined ? "—" : <AmountCell value={row.costValue} />;
     case "saleValue":
-      return amount(row.saleValue);
+      return <AmountCell value={row.saleValue} />;
     default:
       return null;
   }
@@ -74,16 +57,12 @@ export function StockReport() {
   // Chữ tìm không nằm trên địa chỉ (DESIGN.md).
   const [text, setText] = useState("");
   const q = useDebounced(text.trim());
-  const [size, setSize] = useState("100");
-  // Đổi lọc, chữ tìm hay số dòng thì về trang đầu.
-  const view = [f.warehouseId, stock, q, size].join("|");
-  const [at, setAt] = useState({ view, page: 1 });
-  const page = at.view === view ? at.page : 1;
+  const p = useReportPage([f.warehouseId, stock, q], "100");
   const [allPages, setAllPages] = useState(false);
 
   const report = usePendingReport(
     "stock",
-    { warehouseId: f.warehouseId, stock, q, page: String(page), size },
+    { warehouseId: f.warehouseId, stock, q, page: String(p.page), size: p.size },
     access.known,
   );
 
@@ -94,7 +73,7 @@ export function StockReport() {
   const columns = useReportColumns("bao-cao.ton-kho", specs);
 
   const table = (d: Data) => {
-    const first = (page - 1) * Number(size);
+    const first = rowsBefore(p);
     const total: Line = allPages ? d.total : d.pageTotal;
     const summary: SummaryRow = { key: "total", cells: {} };
     for (const s of specs) summary.cells[s.id] = s.cell(total);
@@ -125,29 +104,7 @@ export function StockReport() {
         rows={d.rows.map((r, i): Line => ({ ...r, no: first + i + 1 }))}
         rowKey={(r) => r.variantId}
         summary={[summary]}
-        footer={
-          <Pager
-            from={first + 1}
-            to={first + d.rows.length}
-            total={d.count}
-            size={size}
-            onSize={setSize}
-            onPrev={
-              page === 1
-                ? undefined
-                : () => {
-                    setAt({ view, page: page - 1 });
-                  }
-            }
-            onNext={
-              first + d.rows.length >= d.count
-                ? undefined
-                : () => {
-                    setAt({ view, page: page + 1 });
-                  }
-            }
-          />
-        }
+        footer={<ReportPager p={p} shown={d.rows.length} total={d.count} />}
       />
     );
   };

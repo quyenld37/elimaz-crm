@@ -8,7 +8,6 @@ import {
   countOrders,
   getCustomer,
   listOrders,
-  searchVariants,
   type CountOrdersData,
   type ListOrdersData,
   type OrderCounts,
@@ -48,13 +47,12 @@ import {
   RANGE_TEXT,
   type Range,
   SIZES,
-  Suggest,
   TEXT_LATER,
+  VariantSearch,
   formatCount,
   pageNav,
   rangeQuery,
   useColumns,
-  useDebounced,
   usePerms,
   vnMidnight,
 } from "../../shared/khung";
@@ -872,34 +870,13 @@ function TrackingFilter({ f }: { f: Filters }) {
 
 /** Lọc theo sản phẩm: tìm theo mã hoặc tên, chọn một sản phẩm. */
 function VariantFilter({ f }: { f: Filters }) {
-  const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
-  const hits = useQuery({
-    queryKey: queryKey("catalog.changed", "variant-search", q, 10),
-    enabled: q !== "",
-    queryFn: () => unwrap(searchVariants({ query: { q, limit: 10 } })),
-  });
   return (
     <Label htmlFor="loc-sp" className="flex-col items-stretch gap-1.5 font-normal">
       Sản phẩm
-      <Suggest
+      <VariantSearch
         id="loc-sp"
-        look="search"
         placeholder={f.variantName === "" ? "Tìm theo mã hoặc tên" : f.variantName}
-        value={text}
-        onValue={setText}
-        items={q === "" || hits.isError ? undefined : hits.data}
-        loading={q !== "" && hits.isFetching}
-        empty={hits.isError ? "Chưa tìm được sản phẩm. Thử lại sau." : `Không có sản phẩm nào khớp "${q}".`}
-        itemKey={(v) => v.variantId}
-        render={(v) => (
-          <span className="min-w-0">
-            <span className="line-clamp-2">{[v.productName, v.color, v.size].filter((x) => x !== "").join(" - ")}</span>
-            <span className="block text-xs text-muted-foreground">{v.sku}</span>
-          </span>
-        )}
         onPick={(v) => {
-          setText("");
           f.set({ sp: v.variantId, spten: v.sku });
         }}
       />

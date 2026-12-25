@@ -50,6 +50,13 @@ export function shareOfTotal(total: RevenueRow): Record<MoneyField, number | nul
   };
 }
 
+/** Khóa mọi ngày (hay tháng) của kỳ, mới nhất trước. */
+export function periodKeys(from: string, to: string, group: "day" | "month"): string[] {
+  const keys = new Set<string>();
+  for (let d = to; d >= from; d = addDays(d, -1)) keys.add(group === "month" ? d.slice(0, 7) : d);
+  return [...keys];
+}
+
 /** Đủ mỗi ngày (hay tháng) của kỳ một dòng, mới nhất trước; ngày máy chủ không trả số là 0. */
 export function fillRevenue(
   rows: readonly RevenueRow[],
@@ -58,9 +65,7 @@ export function fillRevenue(
   group: "day" | "month",
 ): RevenueRow[] {
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const keys = new Set<string>();
-  for (let d = to; d >= from; d = addDays(d, -1)) keys.add(group === "month" ? d.slice(0, 7) : d);
-  return [...keys].map(
+  return periodKeys(from, to, group).map(
     (key) =>
       byKey.get(key) ?? {
         key,

@@ -1,22 +1,21 @@
 // Báo cáo Sản phẩm → Bán chạy (plan docs/plan/bao-cao.md việc 4). Số, thứ tự và phân trang là của máy chủ; dòng Tổng
 // lấy từ máy chủ, không cộng dòng của trang.
-import { useState } from "react";
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Lock, X } from "lucide-react";
-import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { listCategories, searchVariants, type Category } from "../../../api";
+import { listCategories, type Category } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
-import { formatCount, LockedItems, Money, Pager, Suggest, Thumb, useDebounced } from "../../../shared/khung";
+import { formatCount, LockedItems, Thumb, VariantSearch } from "../../../shared/khung";
 import { FilterSelect } from "../FilterSelect";
 import { usePendingReport, type SellerRow, type SellersReport as Data } from "../pendingApi";
 import { useReportAccess } from "../reportAccess";
 import { ReportBody, ReportFrame } from "../ReportFrame";
+import { AmountCell, CountCell, ProductCell } from "../ReportCells";
+import { ReportPager, rowsBefore, useReportPage } from "../ReportPager";
 import { ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
 import { useReportFilter } from "../useReportFilter";
 import { sellerColumnsFor, sellerLater, sellerSort, type SellerColumn } from "./sellerColumns";
@@ -26,12 +25,6 @@ interface Line extends SellerRow {
   no?: number;
 }
 
-const amount = (value: number) => <Money value={value} {...(value < 0 ? { className: "text-destructive" } : {})} />;
-
-function count(value: number) {
-  return <span className={cn(value < 0 && "text-destructive")}>{formatCount(value)}</span>;
-}
-
 function cell(id: string, row: Line, linked: boolean) {
   switch (id) {
     case "no":
@@ -39,37 +32,26 @@ function cell(id: string, row: Line, linked: boolean) {
     case "product": {
       // Dòng Tổng.
       if (row.sku === undefined) return row.name;
-      const name = <span className="line-clamp-3 font-semibold break-words">{row.name}</span>;
-      return (
-        <span className="flex flex-col">
-          {linked && row.productId !== undefined ? (
-            <Link to={`/san-pham?xem=${row.productId}`} className="text-primary-strong hover:underline">
-              {name}
-            </Link>
-          ) : (
-            name
-          )}
-          <span className="text-xs text-foreground-mid tabular-nums">{row.sku}</span>
-        </span>
-      );
+      const to = linked && row.productId !== undefined ? `/san-pham?xem=${row.productId}` : undefined;
+      return <ProductCell name={row.name} sku={row.sku} to={to} />;
     }
     case "image":
       return row.sku === undefined ? null : <Thumb src={row.thumbnail} />;
     case "onHand":
-      return row.onHand === undefined ? "—" : count(row.onHand);
+      return row.onHand === undefined ? "—" : <CountCell value={row.onHand} />;
     // SL bán đã trừ số trả.
     case "sold":
-      return count(row.sold - row.returned);
+      return <CountCell value={row.sold - row.returned} />;
     case "soldAmount":
-      return amount(row.soldAmount);
+      return <AmountCell value={row.soldAmount} />;
     case "returnedAmount":
-      return amount(row.returnedAmount);
+      return <AmountCell value={row.returnedAmount} />;
     case "discount":
-      return amount(row.discount);
+      return <AmountCell value={row.discount} />;
     case "revenue":
-      return amount(row.revenue);
+      return <AmountCell value={row.revenue} />;
     case "profit": {
-      const value = amount(row.profit ?? 0);
+      const value = <AmountCell value={row.profit ?? 0} />;
       const missing = row.missingCost ?? 0;
       return missing === 0 ? value : <TwoLine main={value} sub={`${formatCount(missing)} dòng chưa có giá vốn`} />;
     }
@@ -106,36 +88,13 @@ function CategoryFilter({ value, onChange }: { value: string; onChange: (v: stri
 
 /** Gõ mã hoặc tên, chọn một sản phẩm; đang lọc thì ô ghi mã đã chọn và có nút bỏ. */
 function ProductFilter({ chosen, onPick }: { chosen: string; onPick: (sku: string, code: string) => void }) {
-  const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
-  const hits = useQuery({
-    queryKey: queryKey("catalog.changed", "variant-search", q, 10),
-    enabled: q !== "",
-    queryFn: () => unwrap(searchVariants({ query: { q, limit: 10 } })),
-  });
   return (
     <div className="flex w-64 max-w-full items-center gap-1">
       <div className="min-w-0 flex-1">
-        <Suggest
+        <VariantSearch
           aria-label="Sản phẩm"
-          look="search"
           placeholder={chosen === "" ? "Sản phẩm: gõ mã hoặc tên" : chosen}
-          value={text}
-          onValue={setText}
-          items={q === "" || hits.isError ? undefined : hits.data}
-          loading={q !== "" && hits.isFetching}
-          empty={hits.isError ? "Chưa tìm được sản phẩm. Thử lại sau." : `Không có sản phẩm nào khớp "${q}".`}
-          itemKey={(v) => v.variantId}
-          render={(v) => (
-            <span className="min-w-0">
-              <span className="line-clamp-2">
-                {[v.productName, v.color, v.size].filter((x) => x !== "").join(" - ")}
-              </span>
-              <span className="block text-xs text-muted-foreground">{v.sku}</span>
-            </span>
-          )}
           onPick={(v) => {
-            setText("");
             onPick(v.sku, v.productCode);
           }}
         />
@@ -177,11 +136,7 @@ export function SellersReport() {
   const sort = sellerSort(f.sp.get("sx"), f.sp.get("chieu"), access.can);
   const catalog = access.can("catalog.read");
 
-  const [size, setSize] = useState("20");
-  // Đổi lọc, sắp xếp hay số dòng thì về trang đầu.
-  const view = [f.period.from, f.period.to, f.warehouseId, parent, category, sku, sort.by, sort.dir, size].join("|");
-  const [at, setAt] = useState({ view, page: 1 });
-  const page = at.view === view ? at.page : 1;
+  const p = useReportPage([f.period.from, f.period.to, f.warehouseId, parent, category, sku, sort.by, sort.dir], "20");
 
   const report = usePendingReport(
     "sellers",
@@ -195,8 +150,8 @@ export function SellersReport() {
       q: parent ? productCode : sku,
       sort: sort.by,
       dir: sort.dir,
-      page: String(page),
-      size,
+      page: String(p.page),
+      size: p.size,
     },
     f.bad === null && access.known,
   );
@@ -208,7 +163,7 @@ export function SellersReport() {
   const columns = useReportColumns("bao-cao.ban-chay", specs);
 
   const table = (d: Data) => {
-    const first = (page - 1) * Number(size);
+    const first = rowsBefore(p);
     const total: Line = { ...d.total, name: "Tổng" };
     const summary: SummaryRow = { key: "total", cells: {} };
     for (const s of specs) summary.cells[s.id] = s.cell(total);
@@ -229,29 +184,7 @@ export function SellersReport() {
               f.setParams({ sx: id === "sold" ? "" : id, chieu: up ? "tang" : "" });
             },
           }}
-          footer={
-            <Pager
-              from={first + 1}
-              to={first + d.rows.length}
-              total={d.count}
-              size={size}
-              onSize={setSize}
-              onPrev={
-                page === 1
-                  ? undefined
-                  : () => {
-                      setAt({ view, page: page - 1 });
-                    }
-              }
-              onNext={
-                first + d.rows.length >= d.count
-                  ? undefined
-                  : () => {
-                      setAt({ view, page: page + 1 });
-                    }
-              }
-            />
-          }
+          footer={<ReportPager p={p} shown={d.rows.length} total={d.count} />}
         />
         <Notes />
       </>
