@@ -14,13 +14,15 @@ import (
 const sellersPath = "/api/v1/reports/sales/top-sellers?from=2026-11-01&to=2026-11-30"
 
 // newSellersEnv: một đơn 2 cái 100.000đ giao xong ngày 17/11/2026 ở kho house. chu@ xem được giá và tồn mọi kho, nv@ chỉ báo cáo
-// bán hàng, tonkho@ thêm tồn của kho đó, kho@ chỉ báo cáo tồn.
+// bán hàng, tonkho@ thêm tồn của kho đó, kho@ chỉ báo cáo tồn, khoacu@ thiếu
+// report.best_sellers.read.
 func newSellersEnv(t *testing.T) (e runsHTTPEnv, house uuid.UUID) {
 	t.Helper()
 	e, seed := newStockRunsEnv(t, map[string][]string{
-		"chu@elimaz.test": {"report.sales.read", "catalog.cost.read", "report.inventory.read"},
-		"nv@elimaz.test":  {"report.sales.read"},
-		"kho@elimaz.test": {"report.inventory.read"},
+		"chu@elimaz.test":    {"report.sales.read", "report.best_sellers.read", "catalog.cost.read", "report.inventory.read"},
+		"khoacu@elimaz.test": {"report.sales.read"},
+		"nv@elimaz.test":     {"report.sales.read", "report.best_sellers.read"},
+		"kho@elimaz.test":    {"report.inventory.read"},
 	})
 	at := time.Date(2026, 11, 17, 9, 0, 0, 0, reporting.VN)
 	o := seed.Order(reportseed.OrderSpec{
@@ -30,7 +32,7 @@ func newSellersEnv(t *testing.T) (e runsHTTPEnv, house uuid.UUID) {
 	house = seed.Warehouse("Kho bán")
 	e.staff.ExecSQL(t, e.tenant, "UPDATE ord.orders SET warehouse_id = $2 WHERE id = $1", o, house)
 	stocker := e.staff.User(t, e.tenant, "tonkho@elimaz.test", "active")
-	e.staff.Grant(t, e.tenant, stocker, []string{"report.sales.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, stocker, []string{"report.sales.read", "report.best_sellers.read"}, "all", "")
 	e.staff.Grant(t, e.tenant, stocker, []string{"report.inventory.read"}, "warehouse", house.String())
 	return e, house
 }
@@ -98,6 +100,7 @@ func TestSellersAPI_Errors(t *testing.T) {
 	t.Parallel()
 	e, _ := newSellersEnv(t)
 	expect(t, "chỉ có quyền tồn", e.do(http.MethodGet, sellersPath, "kho@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
+	expect(t, "thiếu khóa bán chạy", e.do(http.MethodGet, sellersPath, "khoacu@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
 	for _, query := range []string{"&level=color", "&sort=onHand", "&dir=up", "&limit=201", "&offset=-1", "&categoryIds=ao"} {
 		expect(t, query, e.do(http.MethodGet, sellersPath+query, "chu@elimaz.test", "", ""), http.StatusBadRequest, "bad_params")
 	}

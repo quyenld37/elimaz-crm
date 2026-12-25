@@ -12,16 +12,17 @@ import (
 
 const stepLoss = "loss" // hàng thất lạc: on_hand −q
 
-// LossLine là một dòng hàng thất lạc: biến thể, kho, số lượng (> 0).
+// LossLine là một dòng hàng thất lạc: biến thể, kho, số lượng (> 0). AllowNegative: ghi cả khi vượt số có thể bán.
 type LossLine struct {
 	VariantID, WarehouseID uuid.UUID
 	Qty                    int32
+	AllowNegative          bool
 }
 
 // RecordLoss ghi hàng thất lạc của phiếu trả ref (TD04, Q-27: kiện hoàn về thiếu món, hàng đã rời in_transit qua
 // ReleaseInTransitByItems), trong tx của bên gọi: dòng cùng (biến thể, kho) cộng gộp; theo (variant_id, warehouse_id)
-// tăng dần, on_hand −q khi có thể bán ≥ q; sổ doc_type adjust, doc_id = ref, bước loss; một stock.changed mỗi dòng số
-// dư. Cùng ref lần hai → nil, không đổi gì. Thiếu hàng có thể bán hay chưa có dòng số dư → ErrStateConflict (cả lệnh
+// tăng dần, on_hand −q khi có thể bán ≥ q (dòng AllowNegative không kiểm); sổ doc_type adjust, doc_id = ref, bước
+// loss; một stock.changed mỗi dòng số dư. Cùng ref lần hai → nil, không đổi gì. Thiếu hàng có thể bán hay chưa có dòng số dư → ErrStateConflict (cả lệnh
 // không đổi gì: bên gọi lùi transaction). reason rỗng → ErrReasonRequired; reason sai mẫu, ref rỗng, không dòng, dòng
 // sai, tác nhân lạ → ErrInvalidInput. reason không lưu ở inventory.
 //
@@ -34,14 +35,10 @@ func (w Writer) RecordLoss(ctx context.Context, tx pgx.Tx, lines []LossLine, ref
 	if len(lines) == 0 {
 		return fmt.Errorf("%w: ghi thất lạc không dòng", ErrInvalidInput)
 	}
-	var sums []adjustSum
-	for i, l := range lines {
-		if l.Qty <= 0 || l.VariantID == uuid.Nil || l.WarehouseID == uuid.Nil {
-			return fmt.Errorf("%w: dòng thất lạc %d", ErrInvalidInput, i)
-		}
-		sums = addSum(sums, l.VariantID, l.WarehouseID, l.Qty)
+	sums, guarded, err := sumLosses(lines)
+	if err != nil {
+		return err
 	}
-	sums = sortSums(sums)
 	vs, whs := make([]uuid.UUID, len(sums)), make([]uuid.UUID, len(sums))
 	for i, s := range sums {
 		vs[i], whs[i] = s.v, s.wh
@@ -60,7 +57,11 @@ func (w Writer) RecordLoss(ctx context.Context, tx pgx.Tx, lines []LossLine, ref
 	}
 	d := doc{Type: docAdjust, ID: ref}
 	for _, s := range sums {
-		row, ok, err := applyDelta(ctx, tx, s.v, s.wh, bucketOnHand, -s.qty, condAvailable, d, stepLoss, a)
+		c := condNone
+		if guarded[returnKey{s.v, s.wh}] {
+			c = condAvailable
+		}
+		row, ok, err := applyDelta(ctx, tx, s.v, s.wh, bucketOnHand, -s.qty, c, d, stepLoss, a)
 		if err != nil {
 			return err
 		}
@@ -72,4 +73,19 @@ func (w Writer) RecordLoss(ctx context.Context, tx pgx.Tx, lines []LossLine, ref
 		}
 	}
 	return nil
+}
+
+// sumLosses kiểm và cộng gộp các dòng theo (biến thể, kho) tăng dần; guarded: số dư có dòng không được vượt tồn.
+func sumLosses(lines []LossLine) (sums []adjustSum, guarded map[returnKey]bool, err error) {
+	guarded = map[returnKey]bool{}
+	for i, l := range lines {
+		if l.Qty <= 0 || l.VariantID == uuid.Nil || l.WarehouseID == uuid.Nil {
+			return nil, nil, fmt.Errorf("%w: dòng thất lạc %d", ErrInvalidInput, i)
+		}
+		sums = addSum(sums, l.VariantID, l.WarehouseID, l.Qty)
+		if !l.AllowNegative {
+			guarded[returnKey{l.VariantID, l.WarehouseID}] = true
+		}
+	}
+	return sortSums(sums), guarded, nil
 }

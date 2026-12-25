@@ -62,21 +62,33 @@ func (h *handler) ListDeletedProducts(ctx context.Context) (gen.ListDeletedProdu
 		return nil, errNoAuthUser
 	}
 	var ds []catalog.DeletedProduct
+	var covers map[uuid.UUID]catalog.Image
 	if err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		ds, err = catalog.ListDeletedProducts(ctx, tx, seller)
-		return err //nolint:wrapcheck // catalog đã bọc
+		if ds, err = catalog.ListDeletedProducts(ctx, tx, seller); err != nil {
+			return err //nolint:wrapcheck // catalog đã bọc
+		}
+		var refs coverRefs
+		for _, d := range ds {
+			refs.add(d.ID, d.CoverImageID, d.CoverFileID)
+		}
+		covers, err = h.resolveCovers(ctx, tx, refs)
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc mẫu đã xóa: %w", err)
 	}
 	out := make(gen.ListDeletedProductsOKApplicationJSON, 0, len(ds))
 	for _, d := range ds {
-		out = append(out, *deletedItemOut(d.ID, d.Code, d.Name, d.Version, d.DeletedAt, d.RestoreUntil, d.DeletedBy))
+		it := deletedItemOut(d.ID, d.Code, d.Name, d.Version, d.DeletedAt, d.RestoreUntil, d.DeletedBy)
+		if c, ok := covers[d.ID]; ok {
+			it.Cover = gen.NewOptProductCover(coverOut(c))
+		}
+		out = append(out, *it)
 	}
 	return &out, nil
 }
 
-// DeleteCustomer (POST /api/v1/customers/{id}/delete, customer.write): xóa cả nhóm của id.
+// DeleteCustomer (POST /api/v1/customers/{id}/delete, customer.delete): xóa cả nhóm của id.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteCustomer(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteCustomerParams) (gen.DeleteCustomerRes, error) {
@@ -95,7 +107,7 @@ func (h *handler) DeleteCustomer(ctx context.Context, req *gen.SoftDeleteRequest
 	return out.(*gen.DeletedItem), nil //nolint:forcetypeassert // fn trên trả *gen.DeletedItem
 }
 
-// RestoreCustomer (POST /api/v1/customers/{id}/restore, customer.write): trả hồ sơ theo gốc sau khi khôi phục.
+// RestoreCustomer (POST /api/v1/customers/{id}/restore, customer.delete): trả hồ sơ theo gốc sau khi khôi phục.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) RestoreCustomer(ctx context.Context, req *gen.SoftDeleteRequest, params gen.RestoreCustomerParams) (gen.RestoreCustomerRes, error) {
@@ -105,7 +117,7 @@ func (h *handler) RestoreCustomer(ctx context.Context, req *gen.SoftDeleteReques
 	})
 }
 
-// ListDeletedCustomers (GET /api/v1/deleted-customers, customer.read).
+// ListDeletedCustomers (GET /api/v1/deleted-customers, customer.delete).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListDeletedCustomers(ctx context.Context) (gen.ListDeletedCustomersRes, error) {

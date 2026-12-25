@@ -1,6 +1,6 @@
 // Mục của Nhanh đã có chỗ trên màn nhưng chưa làm: chữ mờ, ổ khóa, không bấm được.
 import type { ReactNode } from "react";
-import { ChevronDown, Lock, Plus } from "lucide-react";
+import { ChevronDown, Ellipsis, Lock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -39,6 +39,29 @@ export function LockedItems({ items }: { items: readonly string[] }) {
   );
 }
 
+/** Phần cuối của menu: các mục còn khóa và dòng giải thích. */
+export function LockedSection({ items }: { items: readonly string[] }) {
+  return (
+    <>
+      {items.map((t) => (
+        <LockedItem key={t} text={t} />
+      ))}
+      <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+    </>
+  );
+}
+
+/** Nút "…" mở menu việc của một dòng; đặt trong DropdownMenu. `code` là mã của dòng, để đọc nhãn. */
+export function RowMenuTrigger({ code }: { code: string }) {
+  return (
+    <DropdownMenuTrigger asChild>
+      <Button variant="ghost" size="icon-sm" className="max-md:size-9" aria-label={`Thao tác với ${code}`}>
+        <Ellipsis />
+      </Button>
+    </DropdownMenuTrigger>
+  );
+}
+
 /** Tab chưa làm trong hàng tab của popup; `className` như các tab bấm được cạnh nó. */
 export function LockedTabs({ items, className }: { items: readonly string[]; className: string }) {
   return items.map((t) => (
@@ -53,30 +76,41 @@ export function LockedMenu({
   items,
   label = "Tùy chọn khác",
   size = "sm",
+  triggerClassName = "max-md:h-9",
+  menuClassName = "w-56",
 }: {
   items: readonly string[];
   label?: string;
   size?: "sm" | "lg";
+  triggerClassName?: string;
+  menuClassName?: string;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size={size} className="max-md:h-9">
+        <Button variant="outline" size={size} className={triggerClassName}>
           {label} <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        {items.map((t) => (
-          <LockedItem key={t} text={t} />
-        ))}
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+      <DropdownMenuContent align="end" className={menuClassName}>
+        <LockedSection items={items} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
 /** Nút Thêm mới của danh sách: `children` là các mục bấm được, `later` là mục còn khóa. */
-export function CreateMenu({ later, className, children }: { later: string; className?: string; children: ReactNode }) {
+export function CreateMenu({
+  later,
+  className,
+  menuClassName = "w-56",
+  children,
+}: {
+  later: string;
+  className?: string;
+  menuClassName?: string;
+  children: ReactNode;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -84,10 +118,9 @@ export function CreateMenu({ later, className, children }: { later: string; clas
           <Plus /> Thêm mới <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className={menuClassName}>
         {children}
-        <LockedItem text={later} />
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+        <LockedSection items={[later]} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

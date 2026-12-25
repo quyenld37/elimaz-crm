@@ -50,9 +50,9 @@ func newOrderAPIEnvWith(t *testing.T, lockTimeout time.Duration) *orderAPIEnv {
 		return nil
 	})
 	c := e.staff.User(t, tenant, orderClerk, "active")
-	e.staff.Grant(t, tenant, c, []string{"order.create", "order.read"}, "all", "")
+	e.staff.Grant(t, tenant, c, []string{"order.create", "order.read", "order.discount", "order.price"}, "all", "")
 	v := e.staff.User(t, tenant, orderViewer, "active")
-	e.staff.Grant(t, tenant, v, []string{"order.read"}, "all", "")
+	e.staff.Grant(t, tenant, v, []string{"order.read", "order.return.read", "order.deleted.read"}, "all", "")
 	e.srv = testServer(t, e.staff, e.keys, lockTimeout)
 	return e
 }
@@ -147,15 +147,16 @@ func TestOrderAPI_CreateGet(t *testing.T) {
 		http.StatusBadRequest, "bad_request")
 }
 
-// TestOrderAPI_LastUnitRace: hai đơn khác khóa tranh chiếc cuối → một 201, một 409 out_of_stock; một đơn; held 1.
+// TestOrderAPI_LastUnitRace: hai đơn kênh web khác khóa tranh chiếc cuối → một 201, một 409 out_of_stock; một đơn; held 1.
 func TestOrderAPI_LastUnitRace(t *testing.T) {
 	t.Parallel()
 	e := newOrderAPIEnv(t)
 	v := e.variant(e.shop.Seller, 100000, 1)
+	body := strings.Replace(orderBody(0, line(v, 1)), `{"customer"`, `{"channel":"web","customer"`, 1)
 	recs := make([]*httptest.ResponseRecorder, 2)
 	var wg sync.WaitGroup
 	for i := range recs {
-		wg.Go(func() { recs[i] = e.post(fmt.Sprintf("race-%d", i), orderBody(0, line(v, 1))) })
+		wg.Go(func() { recs[i] = e.post(fmt.Sprintf("race-%d", i), body) })
 	}
 	wg.Wait()
 	created, refused := 0, 0

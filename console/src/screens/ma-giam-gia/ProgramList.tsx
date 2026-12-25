@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { ChevronDown, Ellipsis, Lock, Search, Settings2, X } from "lucide-react";
+import { ChevronDown, Ellipsis, Lock, Settings2 } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,15 +15,13 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
 import {
+  ListPending,
   ColumnMenu,
   EmptyBlock,
-  ErrorBlock,
-  LoadingLines,
   LockedItem,
   PageHeader,
   Pager,
@@ -38,6 +36,7 @@ import {
   useCursors,
   patchParams,
   CreateMenu,
+  SearchBox,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { DateField } from "./DateField";
@@ -132,7 +131,7 @@ export function ProgramList() {
   };
 
   return (
-    <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
+    <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader
         title="Coupon"
         actions={
@@ -186,10 +185,11 @@ export function ProgramList() {
         </Tabs>
         <div className="grid shrink-0 grid-cols-2 items-center gap-2 border-b p-3 md:flex md:flex-wrap">
           <LockedFilter text="Kho hàng" />
-          <SearchField
+          <SearchBox
             label="ID"
             placeholder="ID, mã coupon"
-            className="md:w-40 md:shrink-0"
+            className="max-md:h-11 md:w-40 md:shrink-0"
+            maxLength={120}
             value={code}
             onChange={setCode}
           />
@@ -203,10 +203,11 @@ export function ProgramList() {
               set({ ngay: v });
             }}
           />
-          <SearchField
+          <SearchBox
             label="Tên"
             placeholder="Tên chương trình"
-            className="max-md:order-first max-md:col-span-2 md:min-w-48 md:flex-1"
+            className="max-md:h-11 max-md:order-first max-md:col-span-2 md:min-w-48 md:flex-1"
+            maxLength={120}
             value={name}
             onChange={setName}
           />
@@ -217,12 +218,8 @@ export function ProgramList() {
           ref={scroller}
           className="min-h-0 flex-1 md:overflow-auto [&_[data-slot=table-container]]:overflow-visible"
         >
-          {list.data === undefined && list.isError ? (
-            <ErrorBlock error={list.error} what="danh sách coupon" onRetry={() => void list.refetch()} />
-          ) : list.data === undefined ? (
-            <div className="p-4">
-              <LoadingLines n={9} />
-            </div>
+          {list.data === undefined ? (
+            <ListPending list={list} what="danh sách coupon" />
           ) : rows.length === 0 ? (
             <EmptyBlock
               title={filtered ? "Không có chương trình nào khớp" : "Chưa có chương trình nào"}
@@ -355,49 +352,5 @@ function LockedFilter({ text }: { text: string }): ReactNode {
     <Button variant="outline" disabled className="h-9 justify-between font-normal max-md:h-11">
       {text} <Lock aria-label="Đang khóa" className="size-3.5" />
     </Button>
-  );
-}
-
-function SearchField({
-  label,
-  placeholder,
-  className,
-  value,
-  onChange,
-}: {
-  label: string;
-  placeholder: string;
-  className?: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <InputGroup className={cn("h-9 max-md:h-11", className)}>
-      <InputGroupAddon>
-        <Search />
-      </InputGroupAddon>
-      <InputGroupInput
-        aria-label={label}
-        placeholder={placeholder}
-        maxLength={120}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
-      {value !== "" && (
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            size="icon-xs"
-            aria-label={`Xóa ô ${label}`}
-            onClick={() => {
-              onChange("");
-            }}
-          >
-            <X />
-          </InputGroupButton>
-        </InputGroupAddon>
-      )}
-    </InputGroup>
   );
 }

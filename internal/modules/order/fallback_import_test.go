@@ -408,7 +408,7 @@ func TestFallbackImport_SameFileAndCopiedOrders(t *testing.T) {
 	}
 }
 
-// Hai đơn tranh chiếc cuối (tồn 1) → 1 tạo, 1 out_of_stock kèm biến thể (DH08); biến thể đã ngừng bán → not_sellable.
+// Hai đơn kênh web tranh chiếc cuối (tồn 1; đơn kênh khác được vượt tồn như đơn nhân viên lên) → 1 tạo, 1 out_of_stock kèm biến thể (DH08); biến thể đã ngừng bán → not_sellable.
 func TestFallbackImport_LastUnitAndNotSellable(t *testing.T) {
 	t.Parallel()
 	e := newFbEnv(t)
@@ -418,7 +418,7 @@ func TestFallbackImport_LastUnitAndNotSellable(t *testing.T) {
 		catalogtest.Discontinue(t, tx, e.shop.Seller, stopped)
 		return nil
 	})
-	imp := e.importAll(line("L1", "FB-LAST", "1"), line("L2", "FB-LAST", "1"), line("S1", "FB-STOP", "1"))
+	imp := e.importAll(line("L1", "FB-LAST", "1").with("Kênh", "web"), line("L2", "FB-LAST", "1").with("Kênh", "web"), line("S1", "FB-STOP", "1"))
 	wantCounts(t, imp, 3, 1, 0, 2)
 	if r := rowOf(t, imp, "L2"); !slices.Equal(r.ErrorCodes, []string{order.FallbackErrOutOfStock}) {
 		t.Errorf("L2: %+v", r)
@@ -535,6 +535,18 @@ func TestFallbackImport_SystemSourceNameTaken(t *testing.T) {
 	mustSource(f, "Dự phòng (hệ thống)")
 	f.importAll(line("S1", "FB-A", "1"))
 	if got := f.sources(); got["Dự phòng (hệ thống 2)"] != order.SourceKeyFallback || got["Dự phòng (hệ thống)"] != "" {
+		t.Errorf("nguồn %v", got)
+	}
+}
+
+// D4-1 (2) khi tên nhân viên chỉ khác hoa thường: vẫn coi là trùng, nguồn hệ thống lấy tên kế.
+func TestFallbackImport_SystemSourceNameTakenOtherCase(t *testing.T) {
+	t.Parallel()
+	e := newFbEnv(t)
+	e.sku("FB-A", 100_000, 10)
+	mustSource(e, "DỰ PHÒNG")
+	wantCounts(t, e.importAll(line("S1", "FB-A", "1")), 1, 1, 0, 0)
+	if got := e.sources(); got["DỰ PHÒNG"] != "" || got["Dự phòng (hệ thống)"] != order.SourceKeyFallback {
 		t.Errorf("nguồn %v", got)
 	}
 }

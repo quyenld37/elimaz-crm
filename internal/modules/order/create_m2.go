@@ -59,7 +59,7 @@ const (
 const LiveRefPrefix = "fb_comment:"
 
 // LineInput là một dòng đơn nhập: biến thể, số lượng (> 0, int32 như inventory.ReserveLine), giảm giá dòng (đồng),
-// UnitPrice là giá bán nhân viên gõ (nil: giá hiện hành của biến thể), chỉ ở đơn được sửa giá (priceEditable).
+// UnitPrice là giá bán nhân viên gõ (nil: giá hiện hành của biến thể), chỉ ở đơn được sửa giá (staffOrder).
 type LineInput struct {
 	VariantID    uuid.UUID
 	Quantity     int32
@@ -75,10 +75,19 @@ type PriceChange struct {
 	To   int64  `json:"to"`
 }
 
-// priceEditable: đơn kênh channel, mã ngoài externalRef được gõ giá bán. Đơn web (kể cả flash sale) và đơn chốt live
-// theo giá máy chủ.
-func priceEditable(channel, externalRef string) bool {
+// staffOrder: đơn kênh channel, mã ngoài externalRef là đơn nhân viên lên: được gõ giá bán, được vượt tồn
+// (docs/yeu-cau/ban-am.md). Đơn web (kể cả flash sale) và đơn chốt live theo giá máy chủ, hết hàng thì chặn.
+func staffOrder(channel, externalRef string) bool {
 	return channel != ChannelWeb && !strings.HasPrefix(externalRef, LiveRefPrefix)
+}
+
+// staffMade là staffOrder của đơn đã có.
+func (o Order) staffMade() bool {
+	ref := ""
+	if o.ExternalRef != nil {
+		ref = *o.ExternalRef
+	}
+	return staffOrder(o.Channel, ref)
 }
 
 func validUnitPrice(p *int64) bool { return p == nil || money(*p) }
@@ -109,6 +118,9 @@ type CreateInput struct {
 	// AllowInactiveSource (Task 268): nhận nguồn đơn đã tắt. Chỉ việc nhập bảng tính dự phòng đặt (nguồn hệ thống
 	// "fallback" bị nhân viên tắt không làm hỏng cả lô, D4-1); mọi đường khác để false.
 	AllowInactiveSource bool
+	// KeepPrices: người lên đơn không được gõ giá bán — đơn giá mọi dòng phải đúng giá hiện hành của biến thể (sai →
+	// ErrPriceForbidden).
+	KeepPrices bool
 }
 
 // Warning là cảnh báo kèm đơn vừa tạo (đơn vẫn tạo): Code (WarningPhoneBelongsToOtherCustomer, possible_duplicate) và
@@ -142,7 +154,8 @@ type CreateResult struct {
 //  5. Chèn đơn (mã từ nextCode, cod_amount = grand_total; nháp hạn now + DraftTTL), dòng theo thứ tự nhập.
 //  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),
 //     tính lại tiền bằng pricing.Compute với CouponDiscount, ghi tổng đơn và phần chia về dòng (applyCoupon).
-//  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError).
+//  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError, trừ đơn nhân viên lên:
+//     staffOrder, được vượt tồn).
 //  8. recordCreated: lịch sử, sự kiện order.created (+ order.confirmed), báo hiệu.
 //
 // Audit do bên gọi ghi bằng Order.AuditFields (order không nhập identity). Không giữ trạng thái giữa các lần chạy lại.
@@ -252,7 +265,7 @@ func prepare(in CreateInput) (prepared, error) {
 			return prepared{}, fmt.Errorf("%w: mã giảm giá", ErrInvalidInput)
 		}
 	}
-	if err := checkLines(in.Lines, priceEditable(p.channel, in.ExternalRef)); err != nil {
+	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef)); err != nil {
 		return prepared{}, err
 	}
 	var err error
@@ -482,6 +495,22 @@ type drafted struct {
 	draftExpiresAt pgtype.Timestamptz
 }
 
+// pricedLines đọc biến thể bán được và đơn giá của các dòng; KeepPrices mà có dòng lệch giá hiện hành → ErrPriceForbidden.
+func (p prepared) pricedLines(ctx context.Context, tx pgx.Tx) ([]line, error) {
+	who := catalog.ForStaff
+	if p.web != nil {
+		who = catalog.ForWeb
+	}
+	lines, err := saleLines(ctx, tx, p.seller, p.lines, who)
+	if err != nil {
+		return nil, err
+	}
+	if p.in.KeepPrices && len(priceChanges(lines)) > 0 {
+		return nil, ErrPriceForbidden
+	}
+	return lines, nil
+}
+
 // draft đọc (không khóa) nguồn đơn, biến thể, đơn vị hành chính, cài đặt; tính tiền và xét ngưỡng duyệt giảm giá
 // của người gọi a.
 func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) (drafted, error) {
@@ -490,11 +519,7 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 			return drafted{}, err
 		}
 	}
-	who := catalog.ForStaff
-	if p.web != nil {
-		who = catalog.ForWeb
-	}
-	lines, err := saleLines(ctx, tx, p.seller, p.lines, who)
+	lines, err := p.pricedLines(ctx, tx)
 	if err != nil {
 		return drafted{}, err
 	}
@@ -636,7 +661,10 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 		}); err != nil {
 			return nil, nil, fmt.Errorf("ghi dòng đơn: %w", err)
 		}
-		reserve[i] = inventory.ReserveLine{OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty}
+		reserve[i] = inventory.ReserveLine{
+			OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty,
+			AllowNegative: staffOrder(p.channel, p.in.ExternalRef),
+		}
 	}
 	slices.SortFunc(reserve, func(x, y inventory.ReserveLine) int { return bytes.Compare(x.VariantID[:], y.VariantID[:]) })
 	return ids, reserve, nil

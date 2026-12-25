@@ -452,19 +452,21 @@ func TestSnapshot_TenantIsolation(t *testing.T) {
 }
 
 // Sổ ghi theo now() lúc bắt đầu transaction: transaction bắt đầu 23:59:59 có thể commit sau transaction bắt đầu
-// 00:00:01. Tổng sổ trước mốc khi đó có thể âm (không ứng với số dư nào đã commit); giá trị chụp kẹp về 0 để việc không
-// chết vì CHECK ≥ 0 và không chặn mọi ngày sau (Quyết định thay chủ shop QĐ-233-1).
-func TestSnapshot_NegativePrefixClamped(t *testing.T) {
+// 00:00:01. Tổng sổ trước mốc khi đó có thể âm. on_hand giữ đúng số âm (bán âm, 0819: tồn âm là thật); ngăn khác kẹp về 0
+// để việc không chết vì CHECK ≥ 0 và không chặn mọi ngày sau (Quyết định thay chủ shop QĐ-233-1).
+func TestSnapshot_NegativePrefix(t *testing.T) {
 	t.Parallel()
 	e := newSnapEnv(t, nil)
 	e.seed.Ledger(e.variant, e.wh, "on_hand", 5, "import", vnAt(16, 0, 0, 1))
 	e.seed.Ledger(e.variant, e.wh, "on_hand", -2, "order", vnAt(15, 23, 59, 59))
+	e.seed.Ledger(e.variant, e.wh, "held", 2, "order", vnAt(16, 0, 0, 1))
+	e.seed.Ledger(e.variant, e.wh, "held", -2, "order", vnAt(15, 23, 59, 59))
 	r := e.run(t, snapHandler(vnAt(17, 8, 0, 0), nil))
 	if !slices.Equal(r.Days, []string{"2026-11-15", "2026-11-16"}) {
 		t.Fatalf("ngày: %+v", r)
 	}
-	if got := e.snapshot(t, "2026-11-15"); len(got) != 0 {
-		t.Errorf("ngày 15: %+v, muốn không dòng (kẹp 0)", got)
+	if got := e.snapshot(t, "2026-11-15")[snapKey{e.wh, e.variant}]; got != (snapVal{-2, 0, 0, 0}) {
+		t.Errorf("ngày 15: %+v, muốn tồn −2, giữ kẹp 0", got)
 	}
 	if got := e.snapshot(t, "2026-11-16")[snapKey{e.wh, e.variant}]; got != (snapVal{3, 0, 0, 0}) {
 		t.Errorf("ngày 16: %+v", got)

@@ -125,6 +125,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   exchange_credit_pending:
     "Đơn đổi chưa có phiếu cấn trừ tiền món trả. Chờ vài giây rồi gửi lại; chờ lâu mà chưa có thì tích Gửi không cấn trừ (khách trả đủ COD, tiền món trả hoàn qua Nghĩa vụ hoàn)",
   create_in_progress: "Đang gửi hãng hoặc chưa rõ hãng đã tạo vận đơn. Chờ kết quả hoặc xử lý mục Không rõ trước",
+  source_order_not_found: "Đơn gốc không còn, không sao chép được",
   order_not_deletable: "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn",
   order_not_shippable: "Đơn chưa ở trạng thái gửi hãng được (phải Đã xác nhận và chưa có vận đơn)",
   payment_exceeds_total: "Tổng tiền đã thu sẽ vượt tổng đơn. Kiểm lại số tiền",
@@ -139,6 +140,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   shipment_return_requested: "Đã có yêu cầu hoàn đang chờ hãng hoặc hãng đã nhận. Tải lại trang",
   statement_changed: "Bảng kê vừa được người khác thay đổi. Tải lại rồi chốt lại",
   statement_duplicate: "Tệp bảng kê này đã được nhập trước đó",
+  print_template_keyword: "Mẫu in có từ khóa sai, đặt sai chỗ hoặc phần lặp chưa đóng. Sửa từ khóa rồi lưu lại",
+  print_template_unsafe: "Mẫu in có phần không được phép (mã chạy, ảnh từ ngoài, kiểu chữ lạ) hoặc thẻ chưa đóng",
+  print_template_too_long: "Mẫu in dài quá 100 KB. Bỏ bớt nội dung hoặc dùng ảnh nhỏ hơn",
   tracking_code_conflict: "Mã vận đơn của hãng đã dùng cho vận đơn khác",
   // Chiến dịch giảm giá web
   campaign_running: "Chiến dịch đang bật. Tạm dừng trước rồi mới sửa hoặc xóa",
@@ -161,6 +165,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     "Cài đặt quà chưa đúng: mệnh giá 10.000–1.000.000 (bước 1.000), đơn tối thiểu tới 100.000.000, phát trước 0–30 ngày, hạn 1–60 ngày, đăng ký trước 0–120 ngày",
   carrier_not_on_web: "Hãng này chưa bật hiện trên website hoặc đang tạm dừng. Bật hãng trước rồi mới chọn ưu tiên",
   last_web_carrier: "Phải còn ít nhất một hãng hiện trên website. Bật hãng khác trước rồi mới tắt hãng này",
+  too_many_fee_rules: "Tối đa 100 dòng phí ship. Xóa bớt dòng không dùng rồi thêm lại",
   web_orders_paused: "ELIMAZ đang tạm dừng nhận đơn trên website. Mở lại ở màn Nhận đơn web",
   shipping_carrier_unavailable: "Hãng giao khách chọn không còn giao trên website. Khách cần chọn lại cách giao",
   shipping_fee_mismatch: "Phí giao khách chọn không khớp báo phí hiện tại. Khách cần xem lại phí giao",

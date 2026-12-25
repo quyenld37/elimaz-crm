@@ -72,7 +72,7 @@ func SalesRevenue(ctx context.Context, tx pgx.Tx, s DataScope, p RevenueParams) 
 func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder) string
 ```
 
-- API `getSalesRevenue`: `GET /api/v1/reports/sales/revenue`, tham số `from, to, groupBy, warehouseIds`; quyền `report.sales.read`. Thiếu `catalog.cost.read` → không có khóa `cost`, `profit`, `missingCost`.
+- API `getSalesRevenue`: `GET /api/v1/reports/sales/revenue`, tham số `from, to, groupBy, warehouseIds`; quyền `report.revenue.read`, phạm vi Page theo `report.sales.read`. Thiếu `catalog.cost.read` → không có khóa `cost`, `profit`, `missingCost`.
 - Dòng bán: đơn `ship` đã giao xong (giao một phần thì chỉ phần đã giao). Hàng trả: dòng phiếu trả kho đã nhận, theo số thực nhận, giá lúc mua. Đơn trả (`customer_return`) **không** đọc như một đơn, tránh trừ hai lần.
 - Ngày của dòng bán là **lần giao cuối** của đơn, xét toàn bộ lịch sử (chủ shop chốt 25/12): giao tháng 11, bị đảo, giao lại tháng 12 thì chỉ ở tháng 12. Cùng luật với `anchorDelivered` (`orders_dynsql.go`). Test: `TestRevenue_Redelivered`.
 - **Phí trả hàng tạm khóa** (chủ shop 25/12: làm Doanh thu trước, không chờ Đơn hàng PR 6): API chưa trả `returnFee`, Lợi nhuận = Doanh thu − Giá vốn, màn ghi chú "chưa cộng phí trả hàng". PR 6 gộp thì thêm phí vào đúng một chỗ. `TestRevenue_Worked` tới lúc đó mong Lợi nhuận 240.000, không phải 260.000.
@@ -103,7 +103,7 @@ type SellerRow struct { ProductID uuid.UUID; VariantID *uuid.UUID; SKU, Name, Co
 func TopSellers(ctx context.Context, tx pgx.Tx, s DataScope, p SellersParams) (rows []SellerRow, total SellerRow, count int64, err error)
 ```
 
-- API mới `listTopSellers`: `GET /api/v1/reports/sales/top-sellers`. `getSalesBestSellers` giữ nguyên tới khi không màn nào dùng.
+- API mới `listTopSellers`: `GET /api/v1/reports/sales/top-sellers`; quyền `report.best_sellers.read`, phạm vi Page theo `report.sales.read`. `getSalesBestSellers` giữ nguyên tới khi không màn nào dùng.
 - Đọc `salesLinesSQL` của BC-2: hàng giao xong và hàng khách trả. SL bán hiển thị ở báo cáo = bán − trả; Tổng quan dùng `sold` và `returned` riêng.
 - `Sort`: `quantity` (mặc định), `discount`, `revenue`, `profit`; bằng nhau thì theo SKU. `sort=profit` khi thiếu `catalog.cost.read` → 403.
 - `OnHand` chỉ trả khi có `report.inventory.read` ở kho đang lọc. Tổng quan gọi `Limit` 10, 30, 50.
@@ -126,7 +126,7 @@ func SourceFunnel(ctx context.Context, tx pgx.Tx, s DataScope, p FunnelParams) (
 type FunnelParams struct { Period Period; Basis DateBasis; WarehouseIDs, PageIDs, SourceIDs []uuid.UUID; Channels []string }
 ```
 
-- API `getOrderStatusMatrix` (`GET /api/v1/reports/sales/status-matrix`), `getOrderSourceFunnel` (`GET /api/v1/reports/sales/source-funnel`); quyền `report.sales.read`.
+- API `getOrderStatusMatrix` (`GET /api/v1/reports/sales/status-matrix`), `getOrderSourceFunnel` (`GET /api/v1/reports/sales/source-funnel`); quyền `report.order_status.read` cho ma trận, `report.source.read` (phần nguồn) và `report.channel.read` (phần kênh) cho Kênh bán và nguồn, phạm vi Page theo `report.sales.read`.
 - Chỉ đơn `ship`, chưa xóa. Tiền = `subtotal − discount_total`. Ngày: `created` theo `created_at`; `handed_over` theo lần đầu gửi hãng của vận đơn hiện hành; `delivered` theo lần giao xong cuối cùng (chủ shop chốt 25/12).
 - Khóa cột trùng `StatusCol` ở `bao-cao-man-hinh.md`. Đơn đang gửi hãng tính ở nhãn trước đó; đơn đang yêu cầu hủy cũng vậy (`LabelBefore`). `transfer`, `return_confirm` luôn 0. Gộp cột rút gọn và tiền cột Tổng do màn làm.
 - Kênh và nguồn: `Lost` = hủy + hoàn (cột Hủy và Chuyển hoàn của báo cáo Trạng thái); `Net` = `Created` − `Lost`.

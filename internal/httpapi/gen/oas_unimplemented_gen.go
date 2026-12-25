@@ -262,7 +262,8 @@ func (UnimplementedHandler) CancelAffiliatePayoutRun(ctx context.Context, req *A
 // CancelOrder implements cancelOrder operation.
 //
 // Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy (Task M2-21).
+// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
+// PQ-1).
 //
 // POST /api/v1/orders/{id}/cancel
 func (UnimplementedHandler) CancelOrder(ctx context.Context, req *CancelOrderRequest, params CancelOrderParams) (r CancelOrderRes, _ error) {
@@ -829,6 +830,17 @@ func (UnimplementedHandler) CreateFallbackImport(ctx context.Context, req *Creat
 	return r, ht.ErrNotImplemented
 }
 
+// CreateFeeRule implements createFeeRule operation.
+//
+// Sai luật (tên rỗng, ưu tiên ngoài 1–30, Từ lớn hơn Đến, ngày kết thúc trước
+// ngày bắt đầu, phí ngoài 0–10.000.000) → 422 setting_out_of_range; đã đủ 100 dòng
+// → 422 too_many_fee_rules. Đơn đã lên không đổi.
+//
+// POST /api/v1/settings/shipping-fee-rules
+func (UnimplementedHandler) CreateFeeRule(ctx context.Context, req *FeeRuleRequest, params CreateFeeRuleParams) (r CreateFeeRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateFlashSale implements createFlashSale operation.
 //
 // Tạo đợt nháp; kết thúc không sau bắt đầu hay dài quá 7 ngày → 422
@@ -900,7 +912,9 @@ func (UnimplementedHandler) CreateOpeningStocktake(ctx context.Context, req *Cre
 // dựng từ Idempotency-Key và nhân viên (Q-T57-4); cùng khóa nghiệp vụ, cùng nội dung
 // sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng
 // (warehouseId, bỏ trống là kho chính) ngoài phạm vi order.create của người gọi →
-// 403 forbidden, không lưu theo khóa (Task 411).
+// 403 forbidden, không lưu theo khóa (Task 411). Giảm tay (lineDiscount, orderDiscount khác 0)
+// cần thêm order.discount, unitPrice khác giá niêm yết lúc tạo cần thêm order.price,
+// copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden (PQ-1).
 //
 // POST /api/v1/orders
 func (UnimplementedHandler) CreateOrder(ctx context.Context, req *CreateOrderRequest, params CreateOrderParams) (r CreateOrderRes, _ error) {
@@ -939,8 +953,9 @@ func (UnimplementedHandler) CreateReplyTemplate(ctx context.Context, req *Create
 
 // CreateReturn implements createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
-// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
+// Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
+// đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
+// không tạo phiếu.
 //
 // POST /api/v1/orders/{id}/returns
 func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (r CreateReturnRes, _ error) {
@@ -1153,6 +1168,15 @@ func (UnimplementedHandler) DeleteCustomerTag(ctx context.Context, params Delete
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteFeeRule implements deleteFeeRule operation.
+//
+// Đơn đã lên không đổi.
+//
+// DELETE /api/v1/settings/shipping-fee-rules/{feeRuleId}
+func (UnimplementedHandler) DeleteFeeRule(ctx context.Context, params DeleteFeeRuleParams) (r DeleteFeeRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteFlashSale implements deleteFlashSale operation.
 //
 // Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422
@@ -1277,8 +1301,9 @@ func (UnimplementedHandler) EndLiveSessionManually(ctx context.Context, params E
 
 // EraseAffiliatePersonalData implements eraseAffiliatePersonalData operation.
 //
-// Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế,
-// sổ, kỳ chi).
+// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh,
+// ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ mới. Gọi
+// lại trên hồ sơ đã xóa thì không đổi gì.
 //
 // POST /api/v1/affiliates/{id}/erase-personal-data
 func (UnimplementedHandler) EraseAffiliatePersonalData(ctx context.Context, req *AffiliateVersionRequest, params EraseAffiliatePersonalDataParams) (r EraseAffiliatePersonalDataRes, _ error) {
@@ -1879,7 +1904,10 @@ func (UnimplementedHandler) GetOrderSettings(ctx context.Context) (r GetOrderSet
 //
 // Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một
 // dòng, ngay sau là các nguồn của kênh. Người chỉ có quyền trên một số Page chỉ
-// thấy đơn của các Page đó.
+// thấy đơn của các Page đó. Dòng nguồn (và lọc sourceId) cần thêm
+// report.source.read, dòng kênh (và lọc channel) cần thêm report.channel.read: thiếu một
+// thì không có dòng của phần đó, thiếu cả hai hay lọc theo phần không có quyền
+// → 403 forbidden (PQ-1).
 //
 // GET /api/v1/reports/sales/source-funnel
 func (UnimplementedHandler) GetOrderSourceFunnel(ctx context.Context, params GetOrderSourceFunnelParams) (r GetOrderSourceFunnelRes, _ error) {
@@ -1954,6 +1982,25 @@ func (UnimplementedHandler) GetPlatformHealth(ctx context.Context) (r GetPlatfor
 //
 // GET /api/v1/conversations/{id}/presence
 func (UnimplementedHandler) GetPresence(ctx context.Context, params GetPresenceParams) (r GetPresenceRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPrintTemplateVersion implements getPrintTemplateVersion operation.
+//
+// Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3).
+//
+// GET /api/v1/settings/print-templates/history/{id}
+func (UnimplementedHandler) GetPrintTemplateVersion(ctx context.Context, params GetPrintTemplateVersionParams) (r GetPrintTemplateVersionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPrintTemplates implements getPrintTemplates operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của
+// CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.
+//
+// GET /api/v1/settings/print-templates
+func (UnimplementedHandler) GetPrintTemplates(ctx context.Context) (r GetPrintTemplatesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2690,7 +2737,7 @@ func (UnimplementedHandler) ListCustomerMergeCandidates(ctx context.Context, par
 
 // ListCustomerPurchases implements listCustomerPurchases operation.
 //
-// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+// Cần cả customer.detail và order.read. Dòng sale là món khách đã nhận của đơn Thành
 // công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
 // đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
 // 404 not_found; con trỏ hỏng → 400 invalid_input.
@@ -2765,6 +2812,16 @@ func (UnimplementedHandler) ListDeletedSuppliers(ctx context.Context) (r ListDel
 //
 // GET /api/v1/fulfillment-dispatch-reviews
 func (UnimplementedHandler) ListDispatchReviews(ctx context.Context, params ListDispatchReviewsParams) (r ListDispatchReviewsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListFeeRules implements listFeeRules operation.
+//
+// Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau
+// thì dòng tạo sau trước (CD-2).
+//
+// GET /api/v1/settings/shipping-fee-rules
+func (UnimplementedHandler) ListFeeRules(ctx context.Context) (r ListFeeRulesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2986,6 +3043,15 @@ func (UnimplementedHandler) ListPendingDrafts(ctx context.Context, params ListPe
 //
 // GET /api/v1/identity/permissions
 func (UnimplementedHandler) ListPermissions(ctx context.Context) (r ListPermissionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPrintTemplateHistory implements listPrintTemplateHistory operation.
+//
+// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
+//
+// GET /api/v1/settings/print-templates/history
+func (UnimplementedHandler) ListPrintTemplateHistory(ctx context.Context, params ListPrintTemplateHistoryParams) (r ListPrintTemplateHistoryRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3218,8 +3284,8 @@ func (UnimplementedHandler) ListTags(ctx context.Context) (r ListTagsRes, _ erro
 // không lọc sản phẩm, danh mục. Bằng nhau thì xếp theo SKU. Người thiếu
 // catalog.cost.read không nhận profit, missingCost, và sort=profit trả 403. onHand chỉ có khi
 // người gọi có report.inventory.read ở mọi kho đang lọc; không lọc kho thì là tồn
-// ở các kho người gọi được xem. Người chỉ có quyền trên một số Page chỉ
-// thấy đơn của các Page đó.
+// ở các kho người gọi được xem. Người chỉ có quyền xem báo cáo bán hàng
+// (report.sales.read) trên một số Page chỉ thấy đơn của các Page đó.
 //
 // GET /api/v1/reports/sales/top-sellers
 func (UnimplementedHandler) ListTopSellers(ctx context.Context, params ListTopSellersParams) (r ListTopSellersRes, _ error) {
@@ -3359,6 +3425,17 @@ func (UnimplementedHandler) PageBackToReadOnly(ctx context.Context, req *PageBac
 //
 // POST /api/v1/refund-obligations/{id}/payments
 func (UnimplementedHandler) PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (r PayRefundObligationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PickShippingFee implements pickShippingFee operation.
+//
+// Máy chủ tự cộng số lượng, khối lượng từ các món (món chưa nhập cân nặng
+// lấy defaultWeightGramsPerItem); ngày là hôm nay giờ Việt Nam. Món không có trong shop
+// → 422 variant_not_found. Lúc tạo đơn máy chủ lưu đúng shippingFee gửi lên.
+//
+// POST /api/v1/orders/shipping-fee
+func (UnimplementedHandler) PickShippingFee(ctx context.Context, req *PickShippingFeeRequest) (r PickShippingFeeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3799,7 +3876,9 @@ func (UnimplementedHandler) ResolveAddressChange(ctx context.Context, req *Resol
 //
 // Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
-// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
+// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
+// đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
+// không đổi gì (PQ-1).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (UnimplementedHandler) ResolveOrderDuplicate(ctx context.Context, req *ResolveOrderDuplicateRequest, params ResolveOrderDuplicateParams) (r ResolveOrderDuplicateRes, _ error) {
@@ -3978,6 +4057,21 @@ func (UnimplementedHandler) SaveBirthdaySettings(ctx context.Context, req *SaveB
 //
 // PUT /api/v1/content/looks
 func (UnimplementedHandler) SaveLooks(ctx context.Context, req *SaveLooksRequest, params SaveLooksParams) (r SaveLooksRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SavePrintTemplate implements savePrintTemplate operation.
+//
+// Version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng
+// nội dung và số bản in với bản đang dùng thì không thêm bản, trả bản đang
+// dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+// kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422
+// print_template_unsafe; từ khóa lạ, sai kiểu, sai chỗ, khối không đóng → 422
+// print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+// print_template_too_long.
+//
+// PUT /api/v1/settings/print-templates/{kind}
+func (UnimplementedHandler) SavePrintTemplate(ctx context.Context, req *SavePrintTemplateRequest, params SavePrintTemplateParams) (r SavePrintTemplateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4500,6 +4594,15 @@ func (UnimplementedHandler) UpdateCustomerTag(ctx context.Context, req *UpdateCu
 	return r, ht.ErrNotImplemented
 }
 
+// UpdateFeeRule implements updateFeeRule operation.
+//
+// Luật như createFeeRule; dòng không có hay đã xóa → 404. Đơn đã lên không đổi.
+//
+// PUT /api/v1/settings/shipping-fee-rules/{feeRuleId}
+func (UnimplementedHandler) UpdateFeeRule(ctx context.Context, req *UpdateFeeRuleRequest, params UpdateFeeRuleParams) (r UpdateFeeRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateFeedback implements updateFeedback operation.
 //
 // Chỉ gửi trường đổi; note rỗng là xóa ghi chú. Không trường nào → 400
@@ -4543,7 +4646,10 @@ func (UnimplementedHandler) UpdateFulfillmentSettings(ctx context.Context, req *
 // UpdateOrder implements updateOrder operation.
 //
 // Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment.
+// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
+// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
+// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
+// 403 forbidden.
 //
 // PATCH /api/v1/orders/{id}
 func (UnimplementedHandler) UpdateOrder(ctx context.Context, req *UpdateOrderRequest, params UpdateOrderParams) (r UpdateOrderRes, _ error) {

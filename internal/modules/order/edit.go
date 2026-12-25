@@ -49,7 +49,7 @@ const (
 
 // EditLine là một dòng mong muốn của đơn sau sửa. ItemID: dòng đang có (giữ đơn giá, ảnh chụp lúc đặt, KH11; VariantID
 // phải đúng biến thể của dòng); nil: dòng mới (chụp giá hiện hành), trừ khi biến thể trùng một dòng đang có mà không
-// dòng nào khác trỏ tới — khi đó là dòng đang có. UnitPrice là giá bán gõ tay (chỉ đơn priceEditable, đơn khác →
+// dòng nào khác trỏ tới — khi đó là dòng đang có. UnitPrice là giá bán gõ tay (chỉ đơn staffOrder, đơn khác →
 // ErrInvalidInput); nil: dòng đang có giữ giá đang lưu, dòng mới lấy giá hiện hành.
 type EditLine struct {
 	ItemID       *uuid.UUID
@@ -61,7 +61,10 @@ type EditLine struct {
 
 // EditInput là một lần sửa đơn (kế hoạch M2, Task M2-20): Version là version người sửa đã đọc; trường nil là không
 // sửa. Lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên (dòng không có trong danh sách bị bỏ). CouponCode ""
-// là bỏ mã. CareBy, TrafficSourceID chỉ đặt được (hợp đồng không có cách bỏ).
+// là bỏ mã. CareBy, TrafficSourceID chỉ đặt được (hợp đồng không có cách bỏ). KeepDiscounts: người sửa không được đổi
+// giảm tay — giảm đơn, giảm dòng phải như đang lưu, dòng mới không giảm (sai → ErrDiscountForbidden).
+// KeepPrices: người sửa không được gõ giá bán — dòng đang có giữ giá đang lưu (kể cả khi giá niêm yết đã đổi), dòng mới
+// theo giá hiện hành (sai → ErrPriceForbidden).
 type EditInput struct {
 	Version         int64
 	Lines           *[]EditLine
@@ -72,6 +75,8 @@ type EditInput struct {
 	CarrierNote     *string
 	CareBy          *uuid.UUID
 	TrafficSourceID *uuid.UUID
+	KeepDiscounts   bool
+	KeepPrices      bool
 }
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
@@ -138,6 +143,9 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	p, err := planEdit(cur, coupon, req)
 	if err != nil || len(p.fields) == 0 {
 		return EditResult{Order: cur}, err
+	}
+	if in.KeepDiscounts && p.manualDiscountChanged(cur) {
+		return EditResult{}, ErrDiscountForbidden
 	}
 	if err := checkEditable(cur, p.fields); err != nil {
 		return EditResult{}, err
@@ -253,11 +261,7 @@ func planEdit(cur Order, coupon string, req editRequest) (editPlan, error) {
 	}
 	in := req.in
 	if in.Lines != nil {
-		ref := ""
-		if cur.ExternalRef != nil {
-			ref = *cur.ExternalRef
-		}
-		if !priceEditable(cur.Channel, ref) &&
+		if !cur.staffMade() &&
 			slices.ContainsFunc(*in.Lines, func(l EditLine) bool { return l.UnitPrice != nil }) {
 			return editPlan{}, fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
 		}
@@ -361,6 +365,17 @@ func (p *editPlan) planLines(cur Order, want []EditLine) (bool, error) {
 	return changed, nil
 }
 
+// manualDiscountChanged: giảm đơn khác đơn cur, dòng giữ lại đổi giảm dòng, hay dòng mới có giảm. Bỏ dòng, đổi số lượng
+// mà giữ nguyên giảm dòng không tính.
+func (p editPlan) manualDiscountChanged(cur Order) bool {
+	return p.orderDiscount != cur.OrderDiscount || slices.ContainsFunc(p.lines, func(l editedLine) bool {
+		if l.item == nil {
+			return l.discount != 0
+		}
+		return l.discount != l.item.LineDiscount
+	})
+}
+
 // checkEditable hỏi state.Editable cho mọi trường đổi của đơn cur.
 func checkEditable(cur Order, fields []string) error {
 	axes := orderview.Axes{Status: cur.Status, PendingReason: cur.PendingReason, PackingStatus: cur.PackingStatus}
@@ -416,6 +431,9 @@ func (e *editRun) run(ctx context.Context) error {
 		return err
 	}
 	e.recordPriceChanges()
+	if e.p.req.in.KeepPrices && len(e.priceChanges) > 0 {
+		return ErrPriceForbidden
+	}
 	in := e.pricingInput()
 	t, err := pricing.Compute(in)
 	if err != nil {
@@ -848,6 +866,7 @@ func (e *editRun) applyStock(ctx context.Context) error {
 		default:
 			_, err = e.stock.Reserve(ctx, e.tx, []inventory.ReserveLine{{
 				OrderItemID: c.item, VariantID: c.variant, WarehouseID: e.cur.WarehouseID, Qty: c.qty,
+				AllowNegative: e.cur.staffMade(),
 			}}, a)
 		}
 		if ie, ok := errors.AsType[*inventory.InsufficientError](err); ok {

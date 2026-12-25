@@ -13,3 +13,11 @@ func NullUUID(id *uuid.UUID) pgtype.UUID {
 	}
 	return pgtype.UUID{Bytes: *id, Valid: true}
 }
+
+// TextPtr đổi cột chữ có thể rỗng của sqlc sang con trỏ: NULL → nil.
+func TextPtr(t pgtype.Text) *string {
+	if !t.Valid {
+		return nil
+	}
+	return &t.String
+}

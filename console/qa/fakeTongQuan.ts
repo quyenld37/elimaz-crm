@@ -5,7 +5,7 @@
 //   ?thu=rong (kỳ này 0 đơn) · moi (kỳ trước 0 đơn) · giam (giảm so kỳ trước) · ty (số hàng tỷ) · cham (đang tải)
 //   dai (tên rất dài) · don999 (999 đơn mỗi ô) · chua-gia-von · rong cũng làm trống Đơn mới, Bán chạy, Tồn kho
 //   lo (bán lỗ) · thieu-gia-von (vài món chưa có giá vốn)
-//   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
+//   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.revenue.read, bo-report.best_sellers.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
 import { donGia, shipOrders } from "./fakeDon.ts";
 

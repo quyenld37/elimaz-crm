@@ -86,14 +86,20 @@ type ShipmentView struct {
 	ReturnMessagedBy *uuid.UUID
 	// AddressFeePreview: hộp đổi địa chỉ xem trước được phí đổi địa chỉ (Task 624, addressFeeAllowed).
 	AddressFeePreview bool
+	// AddressFilled: chính lần Ship này đã điền địa chỉ mặc định của khách vào đơn (cho audit, không lưu).
+	AddressFilled bool
 }
 
 // AuditFields là phần sau của dòng audit cho vận đơn: chỉ mã, trạng thái, số tiền (không địa chỉ).
 func (v ShipmentView) AuditFields() map[string]any {
-	return map[string]any{
+	m := map[string]any{
 		"code": v.Code, "orderId": v.OrderID.String(), "carrierAccountId": v.CarrierAccountID.String(),
 		"status": v.Status, "createState": v.CreateState, "codAmount": v.CODAmount, "version": v.Version,
 	}
+	if v.AddressFilled {
+		m["shipToFilled"] = true
+	}
+	return m
 }
 
 // shipToDoc là cột shipments.ship_to: bản chụp địa chỉ giao của đơn lúc gửi hãng (chỉ lệnh tạo đọc, không ra API).
@@ -111,7 +117,8 @@ func (d shipToDoc) address() Address {
 
 // Ship gửi hãng đơn in.OrderID bằng tài khoản in.CarrierAccountID trong tx của bên gọi (một transaction; VC03): khóa
 // đơn (ADR-46 nhóm 7; đơn confirmed, chưa có vận đơn hiện hành), Authorize với kho của đơn, đọc tài khoản FOR SHARE
-// (active, mode api, cùng người bán và cùng kho với đơn; VC15), báo phí in.QuoteID (nếu có) còn khớp, địa chỉ khớp mã
+// (active, mode api, cùng người bán và cùng kho với đơn; VC15), đơn chưa có địa chỉ thì điền địa chỉ mặc định của khách
+// (order.Writer.FillDefaultAddress), báo phí in.QuoteID (nếu có) còn khớp, địa chỉ khớp mã
 // địa giới của hãng (hãng có bảng địa giới), chèn vận đơn creating (mã NewShipmentCode, sinh lại khi trùng tối đa 3
 // lần, create_state pending, bản chụp địa chỉ, kiện), gắn làm vận đơn hiện hành (order.Writer.AttachShipmentBy), ghi
 // lệnh fulfillment.create_shipment (khóa create:<id>:1). Audit do bên gọi ghi.
@@ -142,13 +149,14 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 		return ShipmentView{}, err
 	}
 	isManual := acc.Mode == ModeManual
-	ad, hasAdapter := s.adapter(acc.CarrierKey)
+	_, hasAdapter := s.adapter(acc.CarrierKey)
 	if s.d.Carriers != nil && !hasAdapter && !isManual {
 		return ShipmentView{}, fmt.Errorf("hãng %s không có adapter: %w", acc.CarrierKey, ErrAccountUnavailable)
 	}
-	full, err := order.Get(ctx, tx, o.SellerID, o.ID)
+	ow := order.Writer{Events: s.d.Events, Queue: s.d.Queue, Realtime: s.d.Bus}
+	full, err := s.orderWithAddress(ctx, tx, ow, o, a)
 	if err != nil {
-		return ShipmentView{}, fmt.Errorf("đọc đơn: %w", err)
+		return ShipmentView{}, err
 	}
 	p, err := s.shipPlan(ctx, tx, in, acc, full)
 	if err != nil {
@@ -159,16 +167,13 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 			return ShipmentView{}, err
 		}
 	}
-	if hasAdapter && !isManual && ad.Capabilities().Locations {
-		if err := s.checkMapped(ctx, tx, acc.CarrierKey, p.to); err != nil {
-			return ShipmentView{}, err
-		}
+	if err := s.checkShipTo(ctx, tx, acc, p.to); err != nil {
+		return ShipmentView{}, err
 	}
 	id, code, err := insertForShip(ctx, q, s.d.Now(), o, acc, in, p, a.UserID)
 	if err != nil {
 		return ShipmentView{}, err
 	}
-	ow := order.Writer{Events: s.d.Events, Queue: s.d.Queue, Realtime: s.d.Bus}
 	switch err := ow.AttachShipmentBy(ctx, tx, o.SellerID, o.ID, id, a, s.d.Now().UTC()); {
 	case errors.Is(err, order.ErrShipmentAlreadyAttached):
 		return ShipmentView{}, ErrShipmentExists
@@ -177,10 +182,38 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 	case err != nil:
 		return ShipmentView{}, fmt.Errorf("gắn vận đơn vào đơn: %w", err)
 	}
+	var v ShipmentView
 	if isManual {
-		return s.attachManual(ctx, tx, q, id, code, acc, in)
+		v, err = s.attachManual(ctx, tx, q, id, code, acc, in)
+	} else {
+		v, err = s.sendCreate(ctx, tx, q, a.TenantID, id)
 	}
-	if err := s.enqueueCreate(ctx, tx, q, a.TenantID, id, 1); err != nil {
+	if err != nil {
+		return ShipmentView{}, err
+	}
+	v.AddressFilled = full.AddressFilled
+	return v, nil
+}
+
+// orderWithAddress điền địa chỉ mặc định của khách khi đơn o chưa có địa chỉ, rồi đọc đơn; AddressFilled của đơn trả về
+// báo có điền.
+func (s *Service) orderWithAddress(ctx context.Context, tx pgx.Tx, ow order.Writer, o order.Snapshot, a order.Actor,
+) (order.Order, error) {
+	filled, err := ow.FillDefaultAddress(ctx, tx, o.SellerID, o.ID, a, s.d.Now())
+	if err != nil {
+		return order.Order{}, fmt.Errorf("điền địa chỉ mặc định của khách: %w", err)
+	}
+	full, err := order.Get(ctx, tx, o.SellerID, o.ID)
+	if err != nil {
+		return order.Order{}, fmt.Errorf("đọc đơn: %w", err)
+	}
+	full.AddressFilled = filled
+	return full, nil
+}
+
+// sendCreate ghi lệnh tạo vận đơn id ở hãng (lần 1) rồi đọc lại vận đơn.
+func (s *Service) sendCreate(ctx context.Context, tx pgx.Tx, q *store.Queries, tenant, id uuid.UUID) (ShipmentView, error) {
+	if err := s.enqueueCreate(ctx, tx, q, tenant, id, 1); err != nil {
 		return ShipmentView{}, err
 	}
 	return s.ShipmentView(ctx, tx, id)
@@ -300,6 +333,15 @@ func (s *Service) checkQuote(ctx context.Context, q *store.Queries, id uuid.UUID
 		return fmt.Errorf("báo phí %s: %w", id, ErrQuoteStale)
 	}
 	return nil
+}
+
+// checkShipTo: tài khoản api của hãng có bảng địa giới thì địa chỉ to phải khớp bảng đó (checkMapped).
+func (s *Service) checkShipTo(ctx context.Context, tx pgx.Tx, acc store.ShareAccountForShipRow, to Address) error {
+	ad, ok := s.adapter(acc.CarrierKey)
+	if !ok || acc.Mode == ModeManual || !ad.Capabilities().Locations {
+		return nil
+	}
+	return s.checkMapped(ctx, tx, acc.CarrierKey, to)
 }
 
 // checkMapped: tỉnh và phường của địa chỉ giao phải có mã của hãng carrierKey (carrier_locations); chưa gọi hãng.

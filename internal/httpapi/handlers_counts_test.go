@@ -223,7 +223,7 @@ func TestDashboardAPI_Previous(t *testing.T) {
 	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	reportseed.NineOrders(reportseed.New(t, staff.Owner, tenant), "2026-11-17")
-	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "bc@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	body := mustOK(t, "dashboard", serveAs(srv, keys, http.MethodGet, "/api/v1/reports/sales/dashboard?from=2026-11-18&to=2026-11-18",
 		"bc@elimaz.test", "", ""), http.StatusOK)

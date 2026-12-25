@@ -333,6 +333,10 @@ type CreateFallbackImportRes interface {
 	createFallbackImportRes()
 }
 
+type CreateFeeRuleRes interface {
+	createFeeRuleRes()
+}
+
 type CreateFlashSaleRes interface {
 	createFlashSaleRes()
 }
@@ -459,6 +463,10 @@ type DeleteCustomerRes interface {
 
 type DeleteCustomerTagRes interface {
 	deleteCustomerTagRes()
+}
+
+type DeleteFeeRuleRes interface {
+	deleteFeeRuleRes()
 }
 
 type DeleteFlashSaleRes interface {
@@ -785,6 +793,14 @@ type GetPresenceRes interface {
 	getPresenceRes()
 }
 
+type GetPrintTemplateVersionRes interface {
+	getPrintTemplateVersionRes()
+}
+
+type GetPrintTemplatesRes interface {
+	getPrintTemplatesRes()
+}
+
 type GetProductClassificationRes interface {
 	getProductClassificationRes()
 }
@@ -1105,6 +1121,10 @@ type ListDispatchReviewsRes interface {
 	listDispatchReviewsRes()
 }
 
+type ListFeeRulesRes interface {
+	listFeeRulesRes()
+}
+
 type ListFeedbackRes interface {
 	listFeedbackRes()
 }
@@ -1195,6 +1215,10 @@ type ListPendingDraftsRes interface {
 
 type ListPermissionsRes interface {
 	listPermissionsRes()
+}
+
+type ListPrintTemplateHistoryRes interface {
+	listPrintTemplateHistoryRes()
 }
 
 type ListProductsRes interface {
@@ -1343,6 +1367,10 @@ type PageBackToReadOnlyRes interface {
 
 type PayRefundObligationRes interface {
 	payRefundObligationRes()
+}
+
+type PickShippingFeeRes interface {
+	pickShippingFeeRes()
 }
 
 type PostOpeningStocktakeRes interface {
@@ -1589,6 +1617,10 @@ type SaveLooksRes interface {
 	saveLooksRes()
 }
 
+type SavePrintTemplateRes interface {
+	savePrintTemplateRes()
+}
+
 type SaveWebCampaignRes interface {
 	saveWebCampaignRes()
 }
@@ -1795,6 +1827,10 @@ type UpdateCustomerSegmentSettingsRes interface {
 
 type UpdateCustomerTagRes interface {
 	updateCustomerTagRes()
+}
+
+type UpdateFeeRuleRes interface {
+	updateFeeRuleRes()
 }
 
 type UpdateFeedbackRes interface {

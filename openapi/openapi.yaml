@@ -2117,7 +2117,9 @@ paths:
         từ Task M2-16, M2-17. Đúng một trong customerId, customer (sai →
         400 invalid_input). Khóa nghiệp vụ của đơn dựng từ Idempotency-Key và nhân viên (Q-T57-4); cùng khóa nghiệp vụ,
         cùng nội dung sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng (warehouseId, bỏ trống là
-        kho chính) ngoài phạm vi order.create của người gọi → 403 forbidden, không lưu theo khóa (Task 411).
+        kho chính) ngoài phạm vi order.create của người gọi → 403 forbidden, không lưu theo khóa (Task 411). Giảm tay
+        (lineDiscount, orderDiscount khác 0) cần thêm order.discount, unitPrice khác giá niêm yết lúc
+        tạo cần thêm order.price, copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden (PQ-1).
       x-permission: order.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2474,7 +2476,7 @@ paths:
           $ref: "#/components/responses/Error"
     patch:
       operationId: updateOrder
-      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment'
+      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden'
       x-permission: order.update
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -2963,7 +2965,7 @@ paths:
     post:
       operationId: createCustomer
       summary: 'Tạo khách (Task M2-09); SĐT đã thuộc khách khác → 409 identity_taken kèm ownerId'
-      x-permission: customer.write
+      x-permission: customer.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -3034,7 +3036,7 @@ paths:
     post:
       operationId: deleteCustomer
       summary: 'Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn khớp; SĐT, PSID được nhả (Task 570, HV23)'
-      x-permission: customer.write
+      x-permission: customer.delete
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3057,7 +3059,7 @@ paths:
     post:
       operationId: restoreCustomer
       summary: 'Khôi phục nhóm khách đã xóa; SĐT đã thuộc khách khác → 409 identity_taken kèm ownerId; quá 30 ngày → 410 restore_expired (Task 570)'
-      x-permission: customer.write
+      x-permission: customer.delete
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3080,7 +3082,7 @@ paths:
     get:
       operationId: listDeletedCustomers
       summary: '"Đã xóa" của khách (theo gốc): xóa trong 30 ngày gần nhất (Task 570)'
-      x-permission: customer.read
+      x-permission: customer.delete
       responses:
         "200":
           description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
@@ -3096,7 +3098,7 @@ paths:
     get:
       operationId: getCustomer
       summary: 'Hồ sơ khách theo gốc: mọi hồ sơ con, danh tính, địa chỉ, nhãn, chỉ số của gốc (Task M2-09)'
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
       responses:
@@ -3324,7 +3326,7 @@ paths:
     get:
       operationId: getCustomerTimeline
       summary: 'Dòng thời gian của cả nhóm khách: đơn, đổi trạng thái, ghi chú, gộp (Task M2-12)'
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - $ref: "#/components/parameters/Cursor"
@@ -3343,10 +3345,10 @@ paths:
       operationId: listCustomerPurchases
       summary: 'Món đã mua, đã trả của cả nhóm khách, mới nhất trước (KH-3)'
       description: |
-        Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
+        Cần cả customer.detail và order.read. Dòng sale là món khách đã nhận của đơn Thành công (at: lúc đơn sang Thành
         công); dòng return là món trả của phiếu khách trả, đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào.
         Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - name: from
@@ -3733,7 +3735,7 @@ paths:
     post:
       operationId: setOrderPending
       summary: 'Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19)'
-      x-permission: order.confirm
+      x-permission: order.cancel
       parameters:
         - $ref: "#/components/parameters/OrderID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3755,7 +3757,7 @@ paths:
   /api/v1/orders/{id}/cancel:
     post:
       operationId: cancelOrder
-      summary: 'Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy (Task M2-21)'
+      summary: 'Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)'
       x-permission: order.cancel
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -3799,7 +3801,7 @@ paths:
     get:
       operationId: listDeletedOrders
       summary: 'Lịch sử sửa xóa: đơn đã xóa của người bán, mới xóa trước'
-      x-permission: order.read
+      x-permission: order.deleted.read
       parameters:
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
@@ -3833,7 +3835,7 @@ paths:
     post:
       operationId: addOrderNote
       summary: 'Thêm ghi chú nội bộ của đơn (không gửi hãng) (Task M2-24)'
-      x-permission: order.update
+      x-permission: order.note
       parameters:
         - $ref: "#/components/parameters/OrderID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -3914,6 +3916,7 @@ paths:
       description: >-
         Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có
         resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
+        Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1).
       x-permission: order.duplicates.resolve
       parameters:
         - $ref: "#/components/parameters/DuplicateOrderID"
@@ -3938,6 +3941,9 @@ paths:
     post:
       operationId: createReturn
       summary: 'Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)'
+      description: >-
+        Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần
+        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
       x-permission: order.return
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -3961,7 +3967,7 @@ paths:
     get:
       operationId: listReturns
       summary: 'Phiếu trả, mới nhất trước (Task M2-22)'
-      x-permission: order.read
+      x-permission: order.return.read
       parameters:
         - name: status
           in: query
@@ -3997,7 +4003,7 @@ paths:
     get:
       operationId: getReturn
       summary: 'Một phiếu trả kèm dòng (Task M2-22)'
-      x-permission: order.read
+      x-permission: order.return.read
       parameters:
         - $ref: "#/components/parameters/ReturnID"
       responses:
@@ -4082,7 +4088,7 @@ paths:
     get:
       operationId: listTrafficSources
       summary: 'Nguồn đơn của shop theo vị trí (Task M2-15)'
-      x-permission: order.read
+      x-authenticated: true
       responses:
         "200":
           description: listTrafficSources
@@ -6329,7 +6335,7 @@ paths:
     get:
       operationId: getCustomerDeliveryStats
       summary: 'Số đơn giao xong, hoàn và mức "khách hay hoàn" của khách (Task M3-21)'
-      x-permission: customer.read
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
       responses:
@@ -6840,6 +6846,217 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FulfillmentSettings"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates:
+    get:
+      operationId: getPrintTemplates
+      summary: 'Mẫu in đang dùng của 6 loại phiếu, kèm từ khóa dùng được (Cài đặt CD-3)'
+      description: 'Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.'
+      x-authenticated: true
+      responses:
+        "200":
+          description: getPrintTemplates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplateList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates/{kind}:
+    put:
+      operationId: savePrintTemplate
+      summary: 'Lưu mẫu in của một loại phiếu thành một bản mới; body null là quay về mẫu gốc (Cài đặt CD-3)'
+      description: >-
+        version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng nội dung và số bản in với bản đang
+        dùng thì không thêm bản, trả bản đang dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+        kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422 print_template_unsafe; từ khóa lạ, sai kiểu,
+        sai chỗ, khối không đóng → 422 print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+        print_template_too_long.
+      x-permission: print.templates.manage
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/PrintKind"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePrintTemplateRequest"
+      responses:
+        "200":
+          description: savePrintTemplate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates/history:
+    get:
+      operationId: listPrintTemplateHistory
+      summary: 'Lịch sử mẫu in, mới nhất trước, tối đa 200 dòng; hasMore báo còn dòng cũ hơn (Cài đặt CD-3)'
+      description: 'Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).'
+      x-permission: print.templates.read
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/PrintKind"
+        - name: createdBy
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: listPrintTemplateHistory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplateHistory"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/print-templates/history/{id}:
+    get:
+      operationId: getPrintTemplateVersion
+      summary: 'Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3)'
+      x-permission: print.templates.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: getPrintTemplateVersion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintTemplateVersionDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/shipping-fee-rules:
+    get:
+      operationId: listFeeRules
+      summary: 'Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau thì dòng tạo sau trước (CD-2)'
+      x-permission: fulfillment.settings.manage
+      responses:
+        "200":
+          description: listFeeRules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRuleList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createFeeRule
+      summary: 'Thêm một dòng phí ship báo khách (CD-2)'
+      description: 'Sai luật (tên rỗng, ưu tiên ngoài 1–30, Từ lớn hơn Đến, ngày kết thúc trước ngày bắt đầu, phí ngoài 0–10.000.000) → 422 setting_out_of_range; đã đủ 100 dòng → 422 too_many_fee_rules. Đơn đã lên không đổi.'
+      x-permission: fulfillment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeRuleRequest"
+      responses:
+        "201":
+          description: createFeeRule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRule"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/shipping-fee-rules/{feeRuleId}:
+    put:
+      operationId: updateFeeRule
+      summary: 'Thay cả dòng phí khi version còn khớp (sai → 409 version_conflict) (CD-2)'
+      description: 'Luật như createFeeRule; dòng không có hay đã xóa → 404. Đơn đã lên không đổi.'
+      x-permission: fulfillment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/FeeRuleID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFeeRuleRequest"
+      responses:
+        "200":
+          description: updateFeeRule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRule"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteFeeRule
+      summary: 'Xóa mềm một dòng phí khi version còn khớp (sai → 409 version_conflict) (CD-2)'
+      description: 'Đơn đã lên không đổi.'
+      x-permission: fulfillment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/FeeRuleID"
+        - name: version
+          in: query
+          required: true
+          description: Version của dòng đang xem; lệch → 409 version_conflict
+          schema:
+            type: integer
+            format: int64
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteFeeRule
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/shipping-fee:
+    post:
+      operationId: pickShippingFee
+      summary: 'Gợi ý phí ship cho đơn đang lên theo bảng phí ship báo khách; chỉ tính, không ghi (CD-2)'
+      description: 'Máy chủ tự cộng số lượng, khối lượng từ các món (món chưa nhập cân nặng lấy defaultWeightGramsPerItem); ngày là hôm nay giờ Việt Nam. Món không có trong shop → 422 variant_not_found. Lúc tạo đơn máy chủ lưu đúng shippingFee gửi lên.'
+      x-permission: order.create
+      x-idempotency: exempt
+      x-idempotency-reason: "Chỉ tính phí gợi ý từ thân yêu cầu, không ghi dữ liệu"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PickShippingFeeRequest"
+      responses:
+        "200":
+          description: pickShippingFee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShippingFeePick"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/fulfillment-auto-dispatch/settings:
@@ -9568,7 +9785,7 @@ paths:
     get:
       operationId: getSalesDashboard
       summary: 'Tổng quan: đơn lên, doanh số tiền hàng, hủy, thành công, hoàn, khách trả, chờ xử lý, theo kênh, theo ngày (BC01, Task M6-06)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9589,7 +9806,7 @@ paths:
         Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam, ở mọi trạng thái, kể cả đơn
         hủy và đơn hoàn (như Tổng quan của Nhanh); khác getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền
         trên một số Page chỉ thấy đơn của các Page đó.
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9622,7 +9839,7 @@ paths:
         tại; tổng mọi cột theo ngày tạo bằng getSalesOverview. Chỉ có dòng có đơn. Mở danh sách của một ô bằng
         listOrders với reportColumn, dateBasis, reportFrom, reportTo: cùng điều kiện nên cùng số đơn. Người chỉ có quyền
         trên một số Page chỉ thấy đơn của các Page đó.
-      x-permission: report.sales.read
+      x-permission: report.order_status.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9650,7 +9867,9 @@ paths:
       summary: 'Đơn theo kênh bán và nguồn: đơn tạo, hoàn hủy, còn lại, thành công (PR BC-4)'
       description: |
         Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một dòng, ngay sau là các nguồn của
-        kênh. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+        kênh. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó. Dòng nguồn (và lọc sourceId) cần thêm
+        report.source.read, dòng kênh (và lọc channel) cần thêm report.channel.read: thiếu một thì không có dòng của phần
+        đó, thiếu cả hai hay lọc theo phần không có quyền → 403 forbidden (PQ-1).
       x-permission: report.sales.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
@@ -9692,7 +9911,7 @@ paths:
     get:
       operationId: getSalesOrdersReport
       summary: 'Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task M6-07)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9725,7 +9944,7 @@ paths:
         Cùng bộ lọc với getSalesOrdersReport. cellDimension + cellKey chọn một dòng của báo cáo (bỏ trống: cả bảng);
         metric chọn cột. Chỉ mã đơn, mã khách, trạng thái, tiền, kênh, nguồn, nhân viên, hãng; không SĐT, địa chỉ, tên
         khách. total đếm cả tập (trang sau giữ total của trang đầu qua con trỏ).
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9777,7 +9996,7 @@ paths:
     get:
       operationId: getSalesCarriersReport
       summary: 'Báo cáo hãng vận chuyển theo ngày tạo vận đơn: tỷ lệ thành công, hoàn, phí, COD (Task M6-08)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9794,7 +10013,7 @@ paths:
     get:
       operationId: getSalesDiscountsReport
       summary: 'Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn (Task 578, N5)'
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9817,7 +10036,7 @@ paths:
         trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn, và Giá vốn hiện tại; ở đây là
         Giá vốn đã lưu lúc giao. Lợi nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit,
         missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
-      x-permission: report.sales.read
+      x-permission: report.revenue.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9847,8 +10066,8 @@ paths:
         Tổng của hai báo cáo cùng kỳ bằng nhau khi không lọc sản phẩm, danh mục. Bằng nhau thì xếp theo SKU. Người thiếu
         catalog.cost.read không nhận profit, missingCost, và sort=profit trả 403. onHand chỉ có khi người gọi có
         report.inventory.read ở mọi kho đang lọc; không lọc kho thì là tồn ở các kho người gọi được xem. Người chỉ có quyền
-        trên một số Page chỉ thấy đơn của các Page đó.
-      x-permission: report.sales.read
+        xem báo cáo bán hàng (report.sales.read) trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.best_sellers.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -9924,7 +10143,7 @@ paths:
     get:
       operationId: getSalesBestSellers
       summary: 'Sản phẩm bán chạy theo SKU hay theo mẫu, theo đơn lên hay đơn thành công (Task M6-09)'
-      x-permission: report.sales.read
+      x-permission: report.best_sellers.read
       parameters:
         - $ref: "#/components/parameters/ReportFrom"
         - $ref: "#/components/parameters/ReportTo"
@@ -11166,7 +11385,10 @@ paths:
   /api/v1/affiliates/{id}/erase-personal-data:
     post:
       operationId: eraseAffiliatePersonalData
-      summary: Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)
+      summary: Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)
+      description: |
+        Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh, ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ
+        mới. Gọi lại trên hồ sơ đã xóa thì không đổi gì.
       x-permission: affiliate.settings.manage
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -11179,7 +11401,7 @@ paths:
               $ref: "#/components/schemas/AffiliateVersionRequest"
       responses:
         "200":
-          description: CTV sau khi xóa
+          description: CTV đã gắn cờ đã xóa
           content:
             application/json:
               schema:
@@ -12477,6 +12699,13 @@ components:
       schema:
         type: string
         format: uuid
+    FeeRuleID:
+      name: feeRuleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     FlashSaleID:
       name: flashSaleId
       in: path
@@ -13097,6 +13326,7 @@ components:
         - return_qty_exceeds
         - setting_out_of_range
         - shipment_already_attached
+        - source_order_not_found
         - traffic_source_inactive
         - unknown_admin_unit
         - variant_not_found
@@ -13122,6 +13352,10 @@ components:
         - statement_changed
         - statement_duplicate
         - tracking_code_conflict
+        # Mẫu in (Cài đặt CD-3); hai mã đầu kèm name
+        - print_template_keyword
+        - print_template_unsafe
+        - print_template_too_long
         # Chiến dịch giảm giá web (M5, Task 452)
         - campaign_running
         - percent_too_high
@@ -13162,6 +13396,8 @@ components:
         - another_run_in_progress
         - invalid_gift_settings
         - last_web_carrier
+        # Bảng phí ship báo khách (Cài đặt CD-2)
+        - too_many_fee_rules
         # Đợt flash sale (M5, Task 199); trùng biến thể dùng already_exists, biến thể ngừng bán variant_not_for_sale
         - not_editable
         - not_a_discount
@@ -13332,7 +13568,7 @@ components:
             $ref: "#/components/schemas/LiveDraftRef"
         name:
           type: string
-          description: Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161)
+          description: Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161); print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu chữ không được phép (CD-3)
         assignee:
           # Chỉ có ở already_assigned — người đang phụ trách hội thoại (M4, Task 160)
           $ref: "#/components/schemas/Actor"
@@ -14113,6 +14349,12 @@ components:
           description: >-
             Bỏ trống → kho chính. Kho (kể cả kho chính) phải nằm trong phạm vi order.create của người gọi (gán toàn
             shop hoặc theo đúng kho đó), không thì 403 forbidden (Task 411, docs/quyen.md)
+        copiedFromOrderId:
+          type: string
+          format: uuid
+          description: >-
+            Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422
+            source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
         items:
           type: array
           minItems: 1
@@ -14250,6 +14492,11 @@ components:
           $ref: "#/components/schemas/Address"
         addressComplete:
           type: boolean
+        suggestedAddress:
+          $ref: "#/components/schemas/Address"
+          description: >-
+            Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được địa chỉ; chỉ getOrder trả, cho
+            người có quyền customer.detail và order.update; không ghi vào đơn (Đơn hàng PR 8)
         warehouseId:
           type: string
           format: uuid
@@ -18691,7 +18938,7 @@ components:
           format: int32
         orders:
           type: array
-          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406)
+          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn
           items:
             $ref: "#/components/schemas/StocktakeShortOrder"
     StocktakeShortOrder:
@@ -19119,7 +19366,9 @@ components:
     DeletedItem:
       type: object
       required: [id, name, version, deletedAt, restoreUntil]
-      description: Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+      description: >-
+        Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng chung cho mẫu, khách, nhà cung
+        cấp; cover chỉ có ở listDeletedProducts.
       properties:
         id:
           type: string
@@ -19129,6 +19378,8 @@ components:
           description: Mã mẫu hay mã khách (nhà cung cấp không có)
         name:
           type: string
+        cover:
+          $ref: "#/components/schemas/ProductCover"
         version:
           type: integer
           format: int64
@@ -21073,6 +21324,79 @@ components:
         address: {type: string, maxLength: 300}
         business:
           $ref: "#/components/schemas/ShopBusinessProfile"
+    PrintKind:
+      type: string
+      enum: [a4, a5, a4x4, k80, nhan, tra]
+      description: 'Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5'
+    PrintKeyword:
+      type: object
+      required: [key, label, group, type]
+      description: 'Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp theo dòng. Từ khóa nào cũng bọc được khối {{#key}}…{{/key}}, khối chỉ hiện khi từ khóa có giá trị.'
+      properties:
+        key: {type: string}
+        label: {type: string}
+        group: {type: string}
+        type: {type: string, enum: [text, image, list]}
+        list: {type: string, description: 'Có trường này: từ khóa chỉ dùng được bên trong phần lặp có tên đó'}
+    PrintTemplate:
+      type: object
+      required: [kind, body, copies, version, keywords]
+      properties:
+        kind:
+          $ref: "#/components/schemas/PrintKind"
+        body: {type: string, nullable: true, description: 'null: dùng mẫu gốc của CRM'}
+        copies: {type: integer, format: int16, minimum: 1, maximum: 5}
+        version: {type: integer, format: int32, description: '0: chưa lưu lần nào'}
+        keywords:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintKeyword"
+    PrintTemplateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintTemplate"
+    SavePrintTemplateRequest:
+      type: object
+      additionalProperties: false
+      required: [body, copies, version]
+      properties:
+        body: {type: string, nullable: true, description: 'null: quay về mẫu gốc của CRM; tối đa 100 KB'}
+        copies: {type: integer, format: int16, minimum: 1, maximum: 5}
+        version: {type: integer, format: int32, minimum: 0}
+    PrintTemplateVersion:
+      type: object
+      required: [id, kind, version, copies, createdBy, createdByName, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind:
+          $ref: "#/components/schemas/PrintKind"
+        version: {type: integer, format: int32}
+        copies: {type: integer, format: int16}
+        createdBy: {type: string, format: uuid}
+        createdByName: {type: string, description: 'Tên nhân viên; rỗng khi nhân viên không còn'}
+        createdAt: {type: string, format: date-time}
+    PrintTemplateHistory:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintTemplateVersion"
+        hasMore: {type: boolean}
+    PrintTemplateVersionDetail:
+      type: object
+      required: [version, body, previous, previousCopies]
+      properties:
+        version:
+          $ref: "#/components/schemas/PrintTemplateVersion"
+        body: {type: string, nullable: true, description: 'null: bản này là mẫu gốc của CRM'}
+        previous: {type: string, nullable: true, description: 'Nội dung bản ngay trước cùng loại phiếu; null: mẫu gốc của CRM'}
+        previousCopies: {type: integer, format: int16}
     SetWarehousePickupRequest:
       type: object
       additionalProperties: false
@@ -23100,6 +23424,112 @@ components:
         requiredMatchRateBp: {type: integer, format: int32}
         requiredDays: {type: integer, format: int32}
         requiredResolved: {type: integer, format: int32}
+    FeeRule:
+      type: object
+      required: [id, name, priority, active, startsOn, endsOn, valueFrom, valueTo, qtyFrom, qtyTo, weightFrom, weightTo, provinceCodes, wardCodes, wards, fee, version]
+      description: Một dòng của bảng phí ship báo khách (CD-2)
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, maxLength: 100}
+        priority: {type: integer, format: int32, description: '1–30, 1 là ưu tiên cao nhất'}
+        active: {type: boolean}
+        startsOn: {type: string, format: date, description: 'Ngày đầu áp dụng (giờ Việt Nam)'}
+        endsOn: {type: string, format: date, nullable: true, description: 'Ngày cuối áp dụng, tính cả ngày đó; null là không hạn'}
+        valueFrom: {type: integer, format: int64, maximum: 9007199254740991, nullable: true, description: 'Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn'}
+        valueTo: {type: integer, format: int64, maximum: 9007199254740991, nullable: true}
+        qtyFrom: {type: integer, format: int32, nullable: true, description: Tổng số lượng món}
+        qtyTo: {type: integer, format: int32, nullable: true}
+        weightFrom: {type: integer, format: int32, nullable: true, description: Tổng khối lượng (gam)}
+        weightTo: {type: integer, format: int32, nullable: true}
+        provinceCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi'}
+        wardCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã từng xã, phường áp dụng; xem provinceCodes'}
+        wards:
+          type: array
+          description: 'Tên các xã trong wardCodes, cùng thứ tự, chỉ để hiện (không gửi khi lưu); mã không còn trong danh mục thì tên là chính mã đó'
+          items:
+            type: object
+            required: [code, name]
+            properties:
+              code: {type: string}
+              name: {type: string}
+        fee: {type: integer, format: int64, maximum: 9007199254740991, description: 'Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí'}
+        version: {type: integer, format: int64}
+    FeeRuleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeeRule"
+    FeeRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, priority, active, startsOn, endsOn, valueFrom, valueTo, qtyFrom, qtyTo, weightFrom, weightTo, provinceCodes, wardCodes, fee]
+      properties:
+        name: {type: string, maxLength: 100}
+        priority: {type: integer, format: int32, description: '1–30, 1 là ưu tiên cao nhất'}
+        active: {type: boolean}
+        startsOn: {type: string, format: date, description: 'Ngày đầu áp dụng (giờ Việt Nam)'}
+        endsOn: {type: string, format: date, nullable: true, description: 'Ngày cuối áp dụng, tính cả ngày đó; null là không hạn'}
+        valueFrom: {type: integer, format: int64, maximum: 9007199254740991, nullable: true, description: 'Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn'}
+        valueTo: {type: integer, format: int64, maximum: 9007199254740991, nullable: true}
+        qtyFrom: {type: integer, format: int32, nullable: true, description: Tổng số lượng món}
+        qtyTo: {type: integer, format: int32, nullable: true}
+        weightFrom: {type: integer, format: int32, nullable: true, description: Tổng khối lượng (gam)}
+        weightTo: {type: integer, format: int32, nullable: true}
+        provinceCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi'}
+        wardCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã từng xã, phường áp dụng; xem provinceCodes'}
+        fee: {type: integer, format: int64, maximum: 9007199254740991, description: 'Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí'}
+    UpdateFeeRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, priority, active, startsOn, endsOn, valueFrom, valueTo, qtyFrom, qtyTo, weightFrom, weightTo, provinceCodes, wardCodes, fee, version]
+      properties:
+        name: {type: string, maxLength: 100}
+        priority: {type: integer, format: int32, description: '1–30, 1 là ưu tiên cao nhất'}
+        active: {type: boolean}
+        startsOn: {type: string, format: date, description: 'Ngày đầu áp dụng (giờ Việt Nam)'}
+        endsOn: {type: string, format: date, nullable: true, description: 'Ngày cuối áp dụng, tính cả ngày đó; null là không hạn'}
+        valueFrom: {type: integer, format: int64, maximum: 9007199254740991, nullable: true, description: 'Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn'}
+        valueTo: {type: integer, format: int64, maximum: 9007199254740991, nullable: true}
+        qtyFrom: {type: integer, format: int32, nullable: true, description: Tổng số lượng món}
+        qtyTo: {type: integer, format: int32, nullable: true}
+        weightFrom: {type: integer, format: int32, nullable: true, description: Tổng khối lượng (gam)}
+        weightTo: {type: integer, format: int32, nullable: true}
+        provinceCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi'}
+        wardCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã từng xã, phường áp dụng; xem provinceCodes'}
+        fee: {type: integer, format: int64, maximum: 9007199254740991, description: 'Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí'}
+        version: {type: integer, format: int64}
+    PickShippingFeeRequest:
+      type: object
+      additionalProperties: false
+      required: [lines, subtotal, provinceCode, wardCode]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [variantId, qty]
+            properties:
+              variantId: {type: string, format: uuid}
+              qty: {type: integer, format: int32, minimum: 1, maximum: 10000}
+        subtotal:
+          $ref: "#/components/schemas/Money"
+        provinceCode: {type: string, maxLength: 16, description: Rỗng khi chưa chọn tỉnh}
+        wardCode: {type: string, maxLength: 16, description: Rỗng khi chưa chọn xã}
+    ShippingFeePick:
+      type: object
+      required: [ruleId, ruleName, fee, hasRules]
+      properties:
+        ruleId: {type: string, format: uuid, nullable: true, description: Dòng được chọn; null khi không dòng nào hợp đơn}
+        ruleName: {type: string, description: Rỗng khi không dòng nào hợp đơn}
+        fee:
+          $ref: "#/components/schemas/Money"
+        hasRules: {type: boolean, description: 'false: shop chưa có dòng phí nào; true mà ruleId null: có dòng nhưng không dòng nào hợp đơn, fee 0'}
     FulfillmentSettings:
       type: object
       required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, version]
@@ -27247,8 +27677,9 @@ components:
       required: [quantity, held, inTransit, available, saleValue, rowCount]
       properties:
         quantity:
-          $ref: "#/components/schemas/ReportCount"
-          description: Tổng tồn (onHand)
+          type: integer
+          format: int64
+          description: Tổng tồn (onHand); âm được khi có mã đang bán âm
         held:
           $ref: "#/components/schemas/ReportCount"
         inTransit:
@@ -28901,6 +29332,18 @@ components:
           $ref: "#/components/schemas/AttributionReviewStatus"
         reviewReason:
           type: string
+        reviewNote:
+          type: string
+          description: Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
+        reviewedBy:
+          type: string
+          format: uuid
+          description: Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+        reviewedByName:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
         attributedAt:
           type: string
           format: date-time

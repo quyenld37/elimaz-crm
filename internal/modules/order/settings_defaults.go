@@ -47,7 +47,7 @@ func defaultSources() [10][2]string {
 
 // EnsureDefaults tạo (nếu chưa có) dòng cài đặt đơn của tenant (mặc định của bảng: hạn đơn nháp 1440 phút, cửa sổ nghi
 // trùng 1440 phút, ngưỡng duyệt giảm 10%, cảnh báo hoàn 7 ngày) và 10 nguồn đơn hệ thống có khóa cố định. Chạy lại
-// được: nguồn đã có khóa (kể cả đã đổi tên), hay trùng tên một nguồn nhân viên tạo, thì bỏ qua. Chạy trong
+// được: nguồn đã có khóa (kể cả đã đổi tên), hay trùng tên (không phân biệt hoa thường) một nguồn nhân viên tạo, thì bỏ qua. Chạy trong
 // tenancy.WithTenant của tenantID (seed-dev).
 func EnsureDefaults(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error {
 	q := store.New(tx)
