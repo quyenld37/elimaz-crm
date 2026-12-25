@@ -3035,6 +3035,97 @@ export type StockDocumentPage = {
     nextCursor?: string;
 };
 
+export type StockMoveDirection = 'in' | 'out';
+
+/**
+ * delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho; other: khác
+ */
+export type StockMoveSource = 'delivery' | 'supplier' | 'stocktake' | 'other';
+
+/**
+ * Một lần nhập hay xuất kho (dòng danh sách)
+ */
+export type StockMove = {
+    /**
+     * Khóa của phiếu; dùng để mở phiếu (getStockMove)
+     */
+    key: string;
+    /**
+     * Mã phiếu kho, mã đơn (giao hàng), mã phiếu trả hay mã phiên kiểm
+     */
+    code: string;
+    /**
+     * Lúc ghi sổ
+     */
+    at: string;
+    warehouseId: string;
+    warehouseName: string;
+    direction: StockMoveDirection;
+    source: StockMoveSource;
+    /**
+     * Số mã sản phẩm
+     */
+    skus: number;
+    /**
+     * Tổng số cái, luôn dương
+     */
+    units: number;
+    total?: Money;
+    note: string;
+    /**
+     * Vắng khi hệ thống hay hãng làm
+     */
+    createdByName?: string;
+    /**
+     * Chỉ trả cho người có customer.read
+     */
+    customerName?: string;
+    orderCode?: string;
+    /**
+     * Đơn sinh ra phiếu
+     */
+    orderId?: string;
+    /**
+     * Phiếu kho lập tay
+     */
+    documentId?: string;
+    stocktakeId?: string;
+    /**
+     * Phiếu nhập, xuất lập tay (không phải hàng hoàn của đơn cũ)
+     */
+    editable: boolean;
+};
+
+export type StockMovePage = {
+    items: Array<StockMove>;
+    nextCursor?: string;
+    /**
+     * Tổng số phiếu theo bộ lọc
+     */
+    total: number;
+};
+
+export type StockMoveLine = {
+    variantId: string;
+    productId: string;
+    sku: string;
+    productName: string;
+    color: string;
+    size: string;
+    quantity: number;
+    unitPrice?: Money;
+    total?: Money;
+    image?: ProductCover;
+};
+
+export type StockMoveDetail = StockMove & {
+    /**
+     * Version của phiếu kho, để sửa, xóa; chỉ có khi editable
+     */
+    version?: number;
+    lines: Array<StockMoveLine>;
+};
+
 export type CreateStockDocumentRequest = {
     warehouseId: string;
     kind: StockDocumentKind;
@@ -12531,6 +12622,82 @@ export type GetShipmentResponses = {
 };
 
 export type GetShipmentResponse = GetShipmentResponses[keyof GetShipmentResponses];
+
+export type ListStockMovesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        warehouseId?: string;
+        /**
+         * Khớp đúng mã phiếu, mã phiếu trả hay mã đơn; không phân biệt hoa thường
+         */
+        code?: string;
+        direction?: StockMoveDirection;
+        source?: StockMoveSource;
+        /**
+         * Từ lúc này (tính cả)
+         */
+        from?: string;
+        /**
+         * Trước lúc này (không tính)
+         */
+        to?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/inventory/moves';
+};
+
+export type ListStockMovesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListStockMovesError = ListStockMovesErrors[keyof ListStockMovesErrors];
+
+export type ListStockMovesResponses = {
+    /**
+     * Một trang phiếu (không kèm dòng)
+     */
+    200: StockMovePage;
+};
+
+export type ListStockMovesResponse = ListStockMovesResponses[keyof ListStockMovesResponses];
+
+export type GetStockMoveData = {
+    body?: never;
+    path: {
+        /**
+         * key của phiếu ở listStockMoves; chuỗi mờ, gửi lại nguyên
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/moves/{key}';
+};
+
+export type GetStockMoveErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetStockMoveError = GetStockMoveErrors[keyof GetStockMoveErrors];
+
+export type GetStockMoveResponses = {
+    /**
+     * Phiếu kèm dòng
+     */
+    200: StockMoveDetail;
+};
+
+export type GetStockMoveResponse = GetStockMoveResponses[keyof GetStockMoveResponses];
 
 export type ListStocktakesData = {
     body?: never;

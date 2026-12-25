@@ -19214,6 +19214,90 @@ func (s *Server) handleGetStockDocumentRequest(args [1]string, argsEscaped bool,
 	}
 }
 
+// handleGetStockMoveRequest handles getStockMove operation.
+//
+// Khóa không có, hay phiếu ở kho người gọi không được xem → 404 not_found.
+//
+// GET /api/v1/inventory/moves/{key}
+func (s *Server) handleGetStockMoveRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetStockMoveOperation,
+			ID:   "getStockMove",
+		}
+	)
+	params, err := decodeGetStockMoveParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetStockMoveRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetStockMoveOperation,
+			OperationSummary: "Một phiếu nhập, xuất kho kèm từng sản phẩm (KHO-3)",
+			OperationID:      "getStockMove",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "key",
+					In:   "path",
+				}: params.Key,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetStockMoveParams
+			Response = GetStockMoveRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetStockMoveParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetStockMove(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetStockMove(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetStockMoveResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetStocktakeRequest handles getStocktake operation.
 //
 // Phiên kiểm kho kèm dòng đếm và xem trước chênh lệch.
@@ -28274,6 +28358,122 @@ func (s *Server) handleListStockDocumentsRequest(args [0]string, argsEscaped boo
 	}
 
 	if err := encodeListStockDocumentsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListStockMovesRequest handles listStockMoves operation.
+//
+// Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công,
+// khách trả, bù trừ kiểm kho, hàng thất lạc. Chỉ các kho người gọi được xem;
+// warehouseId của kho không có quyền → 403. from, to: mặc định 30 ngày gần nhất,
+// dài nhất 366 ngày (dài hơn, hay from không trước to → 400 invalid_input). Có code thì
+// tìm mọi ngày, bỏ qua from, to. Con trỏ hỏng → 400 invalid_input.
+//
+// GET /api/v1/inventory/moves
+func (s *Server) handleListStockMovesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListStockMovesOperation,
+			ID:   "listStockMoves",
+		}
+	)
+	params, err := decodeListStockMovesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListStockMovesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListStockMovesOperation,
+			OperationSummary: "Mọi phiếu nhập, xuất kho gộp một danh sách, mới nhất trước (KHO-3)",
+			OperationID:      "listStockMoves",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "warehouseId",
+					In:   "query",
+				}: params.WarehouseId,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
+				{
+					Name: "direction",
+					In:   "query",
+				}: params.Direction,
+				{
+					Name: "source",
+					In:   "query",
+				}: params.Source,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListStockMovesParams
+			Response = ListStockMovesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListStockMovesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListStockMoves(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListStockMoves(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListStockMovesResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

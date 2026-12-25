@@ -833,6 +833,10 @@ type GetStockDocumentRes interface {
 	getStockDocumentRes()
 }
 
+type GetStockMoveRes interface {
+	getStockMoveRes()
+}
+
 type GetStocktakeCountImportRes interface {
 	getStocktakeCountImportRes()
 }
@@ -1235,6 +1239,10 @@ type ListStaffRes interface {
 
 type ListStockDocumentsRes interface {
 	listStockDocumentsRes()
+}
+
+type ListStockMovesRes interface {
+	listStockMovesRes()
 }
 
 type ListStocktakesRes interface {

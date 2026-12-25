@@ -205,10 +205,11 @@ func TestViewsDocParses(t *testing.T) {
 	// flash_units_summary_v), 2 view mới của M7 viết trước ở Task 260 (product_readiness_v, opening_status_v), 3 view mới
 	// của M5 Task 219 (flash_sale_units_v, flash_sale_claims_v, order_flash_lines_v), 1 view mới của M7 Task 269 (images_processing_v), 3 view mới của M7 Task 271 (unmatched_carrier_events_v,
 	// legacy_returns_v, delivery_audits_v), 2 view mới của M6 Task 578 (coupon_redemptions_v, order_campaign_lines_v),
-	// 1 view mới của SP-2 (variant_costs_v), 1 view mới của BC-1 (order_item_costs_v).
-	if len(doc.views) != 64 {
-		t.Fatalf("docs/views.md phải có 64 view (20 của M1, 10 mới của M2, 9 mới của M3, 9 mới của M5, 6 mới của M4, "+
-			"6 mới của M7, 2 mới của M6, 1 mới của SP-2, 1 mới của BC-1), có %d",
+	// 1 view mới của SP-2 (variant_costs_v), 1 view mới của BC-1 (order_item_costs_v), 4 view mới của KHO-3
+	// (stock_documents_v, stock_document_lines_v, stock_reservations_v, stocktakes_v).
+	if len(doc.views) != 68 {
+		t.Fatalf("docs/views.md phải có 68 view (20 của M1, 10 mới của M2, 9 mới của M3, 9 mới của M5, 6 mới của M4, "+
+			"6 mới của M7, 2 mới của M6, 1 mới của SP-2, 1 mới của BC-1, 4 mới của KHO-3), có %d",
 			len(doc.views))
 	}
 	for _, bad := range []string{"| `catalog.variants` | `a` | 27 | M2 |", "| `catalog.x_v` | a, b | 27 | M2 |"} {

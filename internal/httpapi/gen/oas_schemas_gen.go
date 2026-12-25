@@ -23048,6 +23048,7 @@ func (*ErrorStatusCode) getSalesReportRunRes()              {}
 func (*ErrorStatusCode) getShipmentCodRes()                 {}
 func (*ErrorStatusCode) getShipmentRes()                    {}
 func (*ErrorStatusCode) getStockDocumentRes()               {}
+func (*ErrorStatusCode) getStockMoveRes()                   {}
 func (*ErrorStatusCode) getStocktakeCountImportRes()        {}
 func (*ErrorStatusCode) getStocktakeRes()                   {}
 func (*ErrorStatusCode) getT2ReportRes()                    {}
@@ -23148,6 +23149,7 @@ func (*ErrorStatusCode) listShipmentsForReviewRes()         {}
 func (*ErrorStatusCode) listShippingQuotesRes()             {}
 func (*ErrorStatusCode) listStaffRes()                      {}
 func (*ErrorStatusCode) listStockDocumentsRes()             {}
+func (*ErrorStatusCode) listStockMovesRes()                 {}
 func (*ErrorStatusCode) listStocktakesRes()                 {}
 func (*ErrorStatusCode) listStuckShipmentsRes()             {}
 func (*ErrorStatusCode) listSuppliersRes()                  {}
@@ -41439,6 +41441,98 @@ func (o OptStockDocumentStatus) Get() (v StockDocumentStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptStockDocumentStatus) Or(d StockDocumentStatus) StockDocumentStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptStockMoveDirection returns new OptStockMoveDirection with value set to v.
+func NewOptStockMoveDirection(v StockMoveDirection) OptStockMoveDirection {
+	return OptStockMoveDirection{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStockMoveDirection is optional StockMoveDirection.
+type OptStockMoveDirection struct {
+	Value StockMoveDirection
+	Set   bool
+}
+
+// IsSet returns true if OptStockMoveDirection was set.
+func (o OptStockMoveDirection) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStockMoveDirection) Reset() {
+	var v StockMoveDirection
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStockMoveDirection) SetTo(v StockMoveDirection) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStockMoveDirection) Get() (v StockMoveDirection, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStockMoveDirection) Or(d StockMoveDirection) StockMoveDirection {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptStockMoveSource returns new OptStockMoveSource with value set to v.
+func NewOptStockMoveSource(v StockMoveSource) OptStockMoveSource {
+	return OptStockMoveSource{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStockMoveSource is optional StockMoveSource.
+type OptStockMoveSource struct {
+	Value StockMoveSource
+	Set   bool
+}
+
+// IsSet returns true if OptStockMoveSource was set.
+func (o OptStockMoveSource) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStockMoveSource) Reset() {
+	var v StockMoveSource
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStockMoveSource) SetTo(v StockMoveSource) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStockMoveSource) Get() (v StockMoveSource, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStockMoveSource) Or(d StockMoveSource) StockMoveSource {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -62104,6 +62198,718 @@ func (s *StockDocumentVersion) GetVersion() int64 {
 // SetVersion sets the value of Version.
 func (s *StockDocumentVersion) SetVersion(val int64) {
 	s.Version = val
+}
+
+// Một lần nhập hay xuất kho (dòng danh sách).
+// Ref: #/components/schemas/StockMove
+type StockMove struct {
+	// Khóa của phiếu; dùng để mở phiếu (getStockMove).
+	Key string `json:"key"`
+	// Mã phiếu kho, mã đơn (giao hàng), mã phiếu trả hay mã phiên kiểm.
+	Code string `json:"code"`
+	// Lúc ghi sổ.
+	At            time.Time          `json:"at"`
+	WarehouseId   uuid.UUID          `json:"warehouseId"`
+	WarehouseName string             `json:"warehouseName"`
+	Direction     StockMoveDirection `json:"direction"`
+	Source        StockMoveSource    `json:"source"`
+	// Số mã sản phẩm.
+	Skus int32 `json:"skus"`
+	// Tổng số cái, luôn dương.
+	Units int64 `json:"units"`
+	// Tổng tiền; vắng khi không tính được (kiểm kho, thất lạc, có dòng thiếu giá)
+	// hay phiếu ngoài giao hàng mà thiếu catalog.cost.read.
+	Total OptMoney `json:"total"`
+	Note  string   `json:"note"`
+	// Vắng khi hệ thống hay hãng làm.
+	CreatedByName OptString `json:"createdByName"`
+	// Chỉ trả cho người có customer.read.
+	CustomerName OptString `json:"customerName"`
+	OrderCode    OptString `json:"orderCode"`
+	// Đơn sinh ra phiếu.
+	OrderId OptUUID `json:"orderId"`
+	// Phiếu kho lập tay.
+	DocumentId  OptUUID `json:"documentId"`
+	StocktakeId OptUUID `json:"stocktakeId"`
+	// Phiếu nhập, xuất lập tay (không phải hàng hoàn của đơn cũ).
+	Editable bool `json:"editable"`
+}
+
+// GetKey returns the value of Key.
+func (s *StockMove) GetKey() string {
+	return s.Key
+}
+
+// GetCode returns the value of Code.
+func (s *StockMove) GetCode() string {
+	return s.Code
+}
+
+// GetAt returns the value of At.
+func (s *StockMove) GetAt() time.Time {
+	return s.At
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *StockMove) GetWarehouseId() uuid.UUID {
+	return s.WarehouseId
+}
+
+// GetWarehouseName returns the value of WarehouseName.
+func (s *StockMove) GetWarehouseName() string {
+	return s.WarehouseName
+}
+
+// GetDirection returns the value of Direction.
+func (s *StockMove) GetDirection() StockMoveDirection {
+	return s.Direction
+}
+
+// GetSource returns the value of Source.
+func (s *StockMove) GetSource() StockMoveSource {
+	return s.Source
+}
+
+// GetSkus returns the value of Skus.
+func (s *StockMove) GetSkus() int32 {
+	return s.Skus
+}
+
+// GetUnits returns the value of Units.
+func (s *StockMove) GetUnits() int64 {
+	return s.Units
+}
+
+// GetTotal returns the value of Total.
+func (s *StockMove) GetTotal() OptMoney {
+	return s.Total
+}
+
+// GetNote returns the value of Note.
+func (s *StockMove) GetNote() string {
+	return s.Note
+}
+
+// GetCreatedByName returns the value of CreatedByName.
+func (s *StockMove) GetCreatedByName() OptString {
+	return s.CreatedByName
+}
+
+// GetCustomerName returns the value of CustomerName.
+func (s *StockMove) GetCustomerName() OptString {
+	return s.CustomerName
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *StockMove) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *StockMove) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetDocumentId returns the value of DocumentId.
+func (s *StockMove) GetDocumentId() OptUUID {
+	return s.DocumentId
+}
+
+// GetStocktakeId returns the value of StocktakeId.
+func (s *StockMove) GetStocktakeId() OptUUID {
+	return s.StocktakeId
+}
+
+// GetEditable returns the value of Editable.
+func (s *StockMove) GetEditable() bool {
+	return s.Editable
+}
+
+// SetKey sets the value of Key.
+func (s *StockMove) SetKey(val string) {
+	s.Key = val
+}
+
+// SetCode sets the value of Code.
+func (s *StockMove) SetCode(val string) {
+	s.Code = val
+}
+
+// SetAt sets the value of At.
+func (s *StockMove) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *StockMove) SetWarehouseId(val uuid.UUID) {
+	s.WarehouseId = val
+}
+
+// SetWarehouseName sets the value of WarehouseName.
+func (s *StockMove) SetWarehouseName(val string) {
+	s.WarehouseName = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *StockMove) SetDirection(val StockMoveDirection) {
+	s.Direction = val
+}
+
+// SetSource sets the value of Source.
+func (s *StockMove) SetSource(val StockMoveSource) {
+	s.Source = val
+}
+
+// SetSkus sets the value of Skus.
+func (s *StockMove) SetSkus(val int32) {
+	s.Skus = val
+}
+
+// SetUnits sets the value of Units.
+func (s *StockMove) SetUnits(val int64) {
+	s.Units = val
+}
+
+// SetTotal sets the value of Total.
+func (s *StockMove) SetTotal(val OptMoney) {
+	s.Total = val
+}
+
+// SetNote sets the value of Note.
+func (s *StockMove) SetNote(val string) {
+	s.Note = val
+}
+
+// SetCreatedByName sets the value of CreatedByName.
+func (s *StockMove) SetCreatedByName(val OptString) {
+	s.CreatedByName = val
+}
+
+// SetCustomerName sets the value of CustomerName.
+func (s *StockMove) SetCustomerName(val OptString) {
+	s.CustomerName = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *StockMove) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *StockMove) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetDocumentId sets the value of DocumentId.
+func (s *StockMove) SetDocumentId(val OptUUID) {
+	s.DocumentId = val
+}
+
+// SetStocktakeId sets the value of StocktakeId.
+func (s *StockMove) SetStocktakeId(val OptUUID) {
+	s.StocktakeId = val
+}
+
+// SetEditable sets the value of Editable.
+func (s *StockMove) SetEditable(val bool) {
+	s.Editable = val
+}
+
+// Merged schema.
+// Ref: #/components/schemas/StockMoveDetail
+type StockMoveDetail struct {
+	// Khóa của phiếu; dùng để mở phiếu (getStockMove).
+	Key string `json:"key"`
+	// Mã phiếu kho, mã đơn (giao hàng), mã phiếu trả hay mã phiên kiểm.
+	Code string `json:"code"`
+	// Lúc ghi sổ.
+	At            time.Time          `json:"at"`
+	WarehouseId   uuid.UUID          `json:"warehouseId"`
+	WarehouseName string             `json:"warehouseName"`
+	Direction     StockMoveDirection `json:"direction"`
+	Source        StockMoveSource    `json:"source"`
+	// Số mã sản phẩm.
+	Skus int32 `json:"skus"`
+	// Tổng số cái, luôn dương.
+	Units int64 `json:"units"`
+	// Tổng tiền; vắng khi không tính được (kiểm kho, thất lạc, có dòng thiếu giá)
+	// hay phiếu ngoài giao hàng mà thiếu catalog.cost.read.
+	Total OptMoney `json:"total"`
+	Note  string   `json:"note"`
+	// Vắng khi hệ thống hay hãng làm.
+	CreatedByName OptString `json:"createdByName"`
+	// Chỉ trả cho người có customer.read.
+	CustomerName OptString `json:"customerName"`
+	OrderCode    OptString `json:"orderCode"`
+	// Đơn sinh ra phiếu.
+	OrderId OptUUID `json:"orderId"`
+	// Phiếu kho lập tay.
+	DocumentId  OptUUID `json:"documentId"`
+	StocktakeId OptUUID `json:"stocktakeId"`
+	// Phiếu nhập, xuất lập tay (không phải hàng hoàn của đơn cũ).
+	Editable bool `json:"editable"`
+	// Version của phiếu kho, để sửa, xóa; chỉ có khi editable.
+	Version OptInt64        `json:"version"`
+	Lines   []StockMoveLine `json:"lines"`
+}
+
+// GetKey returns the value of Key.
+func (s *StockMoveDetail) GetKey() string {
+	return s.Key
+}
+
+// GetCode returns the value of Code.
+func (s *StockMoveDetail) GetCode() string {
+	return s.Code
+}
+
+// GetAt returns the value of At.
+func (s *StockMoveDetail) GetAt() time.Time {
+	return s.At
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *StockMoveDetail) GetWarehouseId() uuid.UUID {
+	return s.WarehouseId
+}
+
+// GetWarehouseName returns the value of WarehouseName.
+func (s *StockMoveDetail) GetWarehouseName() string {
+	return s.WarehouseName
+}
+
+// GetDirection returns the value of Direction.
+func (s *StockMoveDetail) GetDirection() StockMoveDirection {
+	return s.Direction
+}
+
+// GetSource returns the value of Source.
+func (s *StockMoveDetail) GetSource() StockMoveSource {
+	return s.Source
+}
+
+// GetSkus returns the value of Skus.
+func (s *StockMoveDetail) GetSkus() int32 {
+	return s.Skus
+}
+
+// GetUnits returns the value of Units.
+func (s *StockMoveDetail) GetUnits() int64 {
+	return s.Units
+}
+
+// GetTotal returns the value of Total.
+func (s *StockMoveDetail) GetTotal() OptMoney {
+	return s.Total
+}
+
+// GetNote returns the value of Note.
+func (s *StockMoveDetail) GetNote() string {
+	return s.Note
+}
+
+// GetCreatedByName returns the value of CreatedByName.
+func (s *StockMoveDetail) GetCreatedByName() OptString {
+	return s.CreatedByName
+}
+
+// GetCustomerName returns the value of CustomerName.
+func (s *StockMoveDetail) GetCustomerName() OptString {
+	return s.CustomerName
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *StockMoveDetail) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *StockMoveDetail) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetDocumentId returns the value of DocumentId.
+func (s *StockMoveDetail) GetDocumentId() OptUUID {
+	return s.DocumentId
+}
+
+// GetStocktakeId returns the value of StocktakeId.
+func (s *StockMoveDetail) GetStocktakeId() OptUUID {
+	return s.StocktakeId
+}
+
+// GetEditable returns the value of Editable.
+func (s *StockMoveDetail) GetEditable() bool {
+	return s.Editable
+}
+
+// GetVersion returns the value of Version.
+func (s *StockMoveDetail) GetVersion() OptInt64 {
+	return s.Version
+}
+
+// GetLines returns the value of Lines.
+func (s *StockMoveDetail) GetLines() []StockMoveLine {
+	return s.Lines
+}
+
+// SetKey sets the value of Key.
+func (s *StockMoveDetail) SetKey(val string) {
+	s.Key = val
+}
+
+// SetCode sets the value of Code.
+func (s *StockMoveDetail) SetCode(val string) {
+	s.Code = val
+}
+
+// SetAt sets the value of At.
+func (s *StockMoveDetail) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *StockMoveDetail) SetWarehouseId(val uuid.UUID) {
+	s.WarehouseId = val
+}
+
+// SetWarehouseName sets the value of WarehouseName.
+func (s *StockMoveDetail) SetWarehouseName(val string) {
+	s.WarehouseName = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *StockMoveDetail) SetDirection(val StockMoveDirection) {
+	s.Direction = val
+}
+
+// SetSource sets the value of Source.
+func (s *StockMoveDetail) SetSource(val StockMoveSource) {
+	s.Source = val
+}
+
+// SetSkus sets the value of Skus.
+func (s *StockMoveDetail) SetSkus(val int32) {
+	s.Skus = val
+}
+
+// SetUnits sets the value of Units.
+func (s *StockMoveDetail) SetUnits(val int64) {
+	s.Units = val
+}
+
+// SetTotal sets the value of Total.
+func (s *StockMoveDetail) SetTotal(val OptMoney) {
+	s.Total = val
+}
+
+// SetNote sets the value of Note.
+func (s *StockMoveDetail) SetNote(val string) {
+	s.Note = val
+}
+
+// SetCreatedByName sets the value of CreatedByName.
+func (s *StockMoveDetail) SetCreatedByName(val OptString) {
+	s.CreatedByName = val
+}
+
+// SetCustomerName sets the value of CustomerName.
+func (s *StockMoveDetail) SetCustomerName(val OptString) {
+	s.CustomerName = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *StockMoveDetail) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *StockMoveDetail) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetDocumentId sets the value of DocumentId.
+func (s *StockMoveDetail) SetDocumentId(val OptUUID) {
+	s.DocumentId = val
+}
+
+// SetStocktakeId sets the value of StocktakeId.
+func (s *StockMoveDetail) SetStocktakeId(val OptUUID) {
+	s.StocktakeId = val
+}
+
+// SetEditable sets the value of Editable.
+func (s *StockMoveDetail) SetEditable(val bool) {
+	s.Editable = val
+}
+
+// SetVersion sets the value of Version.
+func (s *StockMoveDetail) SetVersion(val OptInt64) {
+	s.Version = val
+}
+
+// SetLines sets the value of Lines.
+func (s *StockMoveDetail) SetLines(val []StockMoveLine) {
+	s.Lines = val
+}
+
+func (*StockMoveDetail) getStockMoveRes() {}
+
+// Ref: #/components/schemas/StockMoveDirection
+type StockMoveDirection string
+
+const (
+	StockMoveDirectionIn  StockMoveDirection = "in"
+	StockMoveDirectionOut StockMoveDirection = "out"
+)
+
+// AllValues returns all StockMoveDirection values.
+func (StockMoveDirection) AllValues() []StockMoveDirection {
+	return []StockMoveDirection{
+		StockMoveDirectionIn,
+		StockMoveDirectionOut,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StockMoveDirection) MarshalText() ([]byte, error) {
+	switch s {
+	case StockMoveDirectionIn:
+		return []byte(s), nil
+	case StockMoveDirectionOut:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StockMoveDirection) UnmarshalText(data []byte) error {
+	switch StockMoveDirection(data) {
+	case StockMoveDirectionIn:
+		*s = StockMoveDirectionIn
+		return nil
+	case StockMoveDirectionOut:
+		*s = StockMoveDirectionOut
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/StockMoveLine
+type StockMoveLine struct {
+	VariantId   uuid.UUID `json:"variantId"`
+	ProductId   uuid.UUID `json:"productId"`
+	Sku         string    `json:"sku"`
+	ProductName string    `json:"productName"`
+	Color       string    `json:"color"`
+	Size        string    `json:"size"`
+	Quantity    int32     `json:"quantity"`
+	// Total chia quantity, làm tròn; vắng theo cùng luật với total của phiếu.
+	UnitPrice OptMoney `json:"unitPrice"`
+	Total     OptMoney `json:"total"`
+	// Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu
+	// chưa có ảnh.
+	Image OptProductCover `json:"image"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *StockMoveLine) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetProductId returns the value of ProductId.
+func (s *StockMoveLine) GetProductId() uuid.UUID {
+	return s.ProductId
+}
+
+// GetSku returns the value of Sku.
+func (s *StockMoveLine) GetSku() string {
+	return s.Sku
+}
+
+// GetProductName returns the value of ProductName.
+func (s *StockMoveLine) GetProductName() string {
+	return s.ProductName
+}
+
+// GetColor returns the value of Color.
+func (s *StockMoveLine) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *StockMoveLine) GetSize() string {
+	return s.Size
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *StockMoveLine) GetQuantity() int32 {
+	return s.Quantity
+}
+
+// GetUnitPrice returns the value of UnitPrice.
+func (s *StockMoveLine) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
+// GetTotal returns the value of Total.
+func (s *StockMoveLine) GetTotal() OptMoney {
+	return s.Total
+}
+
+// GetImage returns the value of Image.
+func (s *StockMoveLine) GetImage() OptProductCover {
+	return s.Image
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *StockMoveLine) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetProductId sets the value of ProductId.
+func (s *StockMoveLine) SetProductId(val uuid.UUID) {
+	s.ProductId = val
+}
+
+// SetSku sets the value of Sku.
+func (s *StockMoveLine) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetProductName sets the value of ProductName.
+func (s *StockMoveLine) SetProductName(val string) {
+	s.ProductName = val
+}
+
+// SetColor sets the value of Color.
+func (s *StockMoveLine) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *StockMoveLine) SetSize(val string) {
+	s.Size = val
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *StockMoveLine) SetQuantity(val int32) {
+	s.Quantity = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *StockMoveLine) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
+}
+
+// SetTotal sets the value of Total.
+func (s *StockMoveLine) SetTotal(val OptMoney) {
+	s.Total = val
+}
+
+// SetImage sets the value of Image.
+func (s *StockMoveLine) SetImage(val OptProductCover) {
+	s.Image = val
+}
+
+// Ref: #/components/schemas/StockMovePage
+type StockMovePage struct {
+	Items      []StockMove `json:"items"`
+	NextCursor OptString   `json:"nextCursor"`
+	// Tổng số phiếu theo bộ lọc.
+	Total int32 `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *StockMovePage) GetItems() []StockMove {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *StockMovePage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// GetTotal returns the value of Total.
+func (s *StockMovePage) GetTotal() int32 {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *StockMovePage) SetItems(val []StockMove) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *StockMovePage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+// SetTotal sets the value of Total.
+func (s *StockMovePage) SetTotal(val int32) {
+	s.Total = val
+}
+
+func (*StockMovePage) listStockMovesRes() {}
+
+// Delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho;
+// other: khác.
+// Ref: #/components/schemas/StockMoveSource
+type StockMoveSource string
+
+const (
+	StockMoveSourceDelivery  StockMoveSource = "delivery"
+	StockMoveSourceSupplier  StockMoveSource = "supplier"
+	StockMoveSourceStocktake StockMoveSource = "stocktake"
+	StockMoveSourceOther     StockMoveSource = "other"
+)
+
+// AllValues returns all StockMoveSource values.
+func (StockMoveSource) AllValues() []StockMoveSource {
+	return []StockMoveSource{
+		StockMoveSourceDelivery,
+		StockMoveSourceSupplier,
+		StockMoveSourceStocktake,
+		StockMoveSourceOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StockMoveSource) MarshalText() ([]byte, error) {
+	switch s {
+	case StockMoveSourceDelivery:
+		return []byte(s), nil
+	case StockMoveSourceSupplier:
+		return []byte(s), nil
+	case StockMoveSourceStocktake:
+		return []byte(s), nil
+	case StockMoveSourceOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StockMoveSource) UnmarshalText(data []byte) error {
+	switch StockMoveSource(data) {
+	case StockMoveSourceDelivery:
+		*s = StockMoveSourceDelivery
+		return nil
+	case StockMoveSourceSupplier:
+		*s = StockMoveSourceSupplier
+		return nil
+	case StockMoveSourceStocktake:
+		*s = StockMoveSourceStocktake
+		return nil
+	case StockMoveSourceOther:
+		*s = StockMoveSourceOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/Stocktake

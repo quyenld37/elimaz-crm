@@ -1442,6 +1442,12 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/documents/{id}
 	GetStockDocument(ctx context.Context, params GetStockDocumentParams) (GetStockDocumentRes, error)
+	// GetStockMove implements getStockMove operation.
+	//
+	// Khóa không có, hay phiếu ở kho người gọi không được xem → 404 not_found.
+	//
+	// GET /api/v1/inventory/moves/{key}
+	GetStockMove(ctx context.Context, params GetStockMoveParams) (GetStockMoveRes, error)
 	// GetStocktake implements getStocktake operation.
 	//
 	// Phiên kiểm kho kèm dòng đếm và xem trước chênh lệch.
@@ -2143,6 +2149,16 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/documents
 	ListStockDocuments(ctx context.Context, params ListStockDocumentsParams) (ListStockDocumentsRes, error)
+	// ListStockMoves implements listStockMoves operation.
+	//
+	// Mỗi lần tồn thực đổi là một phiếu: phiếu kho lập tay, đơn giao Thành công,
+	// khách trả, bù trừ kiểm kho, hàng thất lạc. Chỉ các kho người gọi được xem;
+	// warehouseId của kho không có quyền → 403. from, to: mặc định 30 ngày gần nhất,
+	// dài nhất 366 ngày (dài hơn, hay from không trước to → 400 invalid_input). Có code thì
+	// tìm mọi ngày, bỏ qua from, to. Con trỏ hỏng → 400 invalid_input.
+	//
+	// GET /api/v1/inventory/moves
+	ListStockMoves(ctx context.Context, params ListStockMovesParams) (ListStockMovesRes, error)
 	// ListStocktakes implements listStocktakes operation.
 	//
 	// Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người

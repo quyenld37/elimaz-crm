@@ -50,6 +50,12 @@ func sellerExempt() map[string]string {
 			"hạn của mọi người bán trong tenant; chỉ trả (id, seller_id), từng đơn được khóa và hủy lại theo seller_id của dòng",
 		"queries/ord/flash.sql#FlashItemOfOrder": "consumer webcache (M5 Task 202, order.FlashItemOf của kế hoạch nhận " +
 			"đúng mã đơn): việc hệ thống, không thuộc người bán nào; chỉ trả mã món flash để báo hiệu dựng lại cờ hết suất",
+		"internal/queries/stock_moves_dynsql.go#soldItemSQL": "phiếu kho (KHO-3): kho giữ hàng của mọi người bán, phạm vi " +
+			"là kho; dòng đơn tra theo khóa chính từ mã giữ hàng ghi trong sổ",
+		"internal/queries/stock_moves_dynsql.go#stockMovesSQL": "phiếu kho (KHO-3): như trên; mã đơn, tên khách tra theo khóa " +
+			"chính của đơn sinh ra phiếu",
+		"internal/queries/stock_moves_dynsql.go#moveDetailSQL": "phiếu kho (KHO-3): như trên; tên hàng tra theo mã biến thể " +
+			"của dòng phiếu",
 	}
 }
 
