@@ -1461,6 +1461,14 @@ type Handler interface {
 	//
 	// GET /api/v1/shipments/{id}/cod
 	GetShipmentCod(ctx context.Context, params GetShipmentCodParams) (GetShipmentCodRes, error)
+	// GetShopProfile implements getShopProfile operation.
+	//
+	// Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường
+	// business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có
+	// trường.
+	//
+	// GET /api/v1/settings/shop
+	GetShopProfile(ctx context.Context) (GetShopProfileRes, error)
 	// GetStockDocument implements getStockDocument operation.
 	//
 	// Một phiếu kho kèm dòng.
@@ -1599,7 +1607,8 @@ type Handler interface {
 	// ListAdminUnits implements listAdminUnits operation.
 	//
 	// Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường.
-	// parent không phải mã tỉnh có trong danh mục → items rỗng.
+	// parent không phải mã tỉnh có trong danh mục → items rỗng. Chỉ cần đăng nhập
+	// (CD-1): form đơn, Cài đặt chung và phí ship đều cần.
 	//
 	// GET /api/v1/admin-units
 	ListAdminUnits(ctx context.Context, params ListAdminUnitsParams) (ListAdminUnitsRes, error)
@@ -2404,6 +2413,14 @@ type Handler interface {
 	//
 	// PUT /api/v1/customer-tags/{tagId}/rule
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
+	// PutShopProfile implements putShopProfile operation.
+	//
+	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
+	// SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước →
+	// 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+	//
+	// PUT /api/v1/settings/shop
+	PutShopProfile(ctx context.Context, req *PutShopProfileRequest, params PutShopProfileParams) (PutShopProfileRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
 	// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
