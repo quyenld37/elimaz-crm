@@ -7211,6 +7211,11 @@ type CountOrdersParams struct {
 	TrackingCode OptString `json:",omitempty,omitzero"`
 	// Chỉ đơn có dòng của biến thể này.
 	VariantId OptUUID `json:",omitempty,omitzero"`
+	// Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan
+	// (orderview.StatusGroupOf).
+	StatusGroup OptOrderStatusGroup `json:",omitempty,omitzero"`
+	// Chỉ đơn thuộc loại đơn này.
+	OrderType OptOrderType `json:",omitempty,omitzero"`
 }
 
 func unpackCountOrdersParams(packed middleware.Parameters) (params CountOrdersParams) {
@@ -7320,6 +7325,24 @@ func unpackCountOrdersParams(packed middleware.Parameters) (params CountOrdersPa
 		}
 		if v, ok := packed[key]; ok {
 			params.VariantId = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "statusGroup",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.StatusGroup = v.(OptOrderStatusGroup)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "orderType",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OrderType = v.(OptOrderType)
 		}
 	}
 	return params
@@ -7958,6 +7981,118 @@ func decodeCountOrdersParams(args [0]string, argsEscaped bool, r *http.Request) 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "variantId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: statusGroup.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "statusGroup",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStatusGroupVal OrderStatusGroup
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStatusGroupVal = OrderStatusGroup(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.StatusGroup.SetTo(paramsDotStatusGroupVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.StatusGroup.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "statusGroup",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: orderType.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "orderType",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOrderTypeVal OrderType
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOrderTypeVal = OrderType(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OrderType.SetTo(paramsDotOrderTypeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.OrderType.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "orderType",
 			In:   "query",
 			Err:  err,
 		}
@@ -35622,6 +35757,11 @@ type ListOrdersParams struct {
 	TrackingCode OptString `json:",omitempty,omitzero"`
 	// Chỉ đơn có dòng của biến thể này.
 	VariantId OptUUID `json:",omitempty,omitzero"`
+	// Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan
+	// (orderview.StatusGroupOf).
+	StatusGroup OptOrderStatusGroup `json:",omitempty,omitzero"`
+	// Chỉ đơn thuộc loại đơn này.
+	OrderType OptOrderType `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -35815,6 +35955,24 @@ func unpackListOrdersParams(packed middleware.Parameters) (params ListOrdersPara
 		}
 		if v, ok := packed[key]; ok {
 			params.VariantId = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "statusGroup",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.StatusGroup = v.(OptOrderStatusGroup)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "orderType",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OrderType = v.(OptOrderType)
 		}
 	}
 	{
@@ -37065,6 +37223,118 @@ func decodeListOrdersParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "variantId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: statusGroup.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "statusGroup",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStatusGroupVal OrderStatusGroup
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStatusGroupVal = OrderStatusGroup(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.StatusGroup.SetTo(paramsDotStatusGroupVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.StatusGroup.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "statusGroup",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: orderType.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "orderType",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOrderTypeVal OrderType
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOrderTypeVal = OrderType(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OrderType.SetTo(paramsDotOrderTypeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.OrderType.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "orderType",
 			In:   "query",
 			Err:  err,
 		}

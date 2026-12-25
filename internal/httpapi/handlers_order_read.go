@@ -304,6 +304,7 @@ func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
 		CODState: string(p.CodState.Or("")), PackingStatus: string(p.PackingStatus.Or("")),
 		WarehouseID: optUUID(p.WarehouseId), PackStep: orderview.PackStep(p.PackStep.Or("")),
 		TrackingCode: p.TrackingCode.Or(""), VariantID: optUUID(p.VariantId),
+		StatusGroup: orderview.StatusGroup(p.StatusGroup.Or("")), OrderType: string(p.OrderType.Or("")),
 	}
 	if v, ok := p.LabelPrinted.Get(); ok {
 		f.LabelPrinted = &v
