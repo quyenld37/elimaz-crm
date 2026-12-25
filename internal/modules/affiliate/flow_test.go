@@ -636,6 +636,77 @@ func TestFlow_DeliveryReversedThenRedelivered(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
+// Hãng báo đã giao, sửa lại thành hoàn, kho nhận hàng về: hoa hồng hủy, mọi ngăn về 0, không lượt duyệt nào nhặt lại. Kết
+// quả như nhau dù hoa hồng đã Được duyệt hay chưa, dù sự kiện chạy từng cái hay dồn một lần.
+func TestFlow_DeliveryReversedThenReturned(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name             string
+		approved, atOnce bool
+		entries          int
+	}{
+		{name: "chờ duyệt", entries: 8},
+		{name: "chờ duyệt, sự kiện dồn", atOnce: true, entries: 8},
+		{name: "được duyệt", approved: true, entries: 12},
+		{name: "được duyệt, sự kiện dồn", approved: true, atOnce: true, entries: 12},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newFlowEnv(t)
+			f, o, shipment, due := e.deliveredOrder()
+			if c.approved {
+				e.wantApprove("trước khi đảo", due, 2, 0)
+			}
+			at := due.Add(time.Hour)
+			e.reverse(o, shipment, at)
+			if !c.atOnce {
+				e.sync(o.ID, at)
+				e.wantMoney("đảo giao", f.ID, affiliate.Balances{Estimated: orderCommission}, c.entries)
+			}
+			e.returnToShop(o, shipment, at)
+			e.wantOrderStatus(o.ID, order.StatusReturned)
+			for range 2 { // sự kiện lặp không đổi gì
+				e.sync(o.ID, at)
+				e.wantStatuses("hoàn về", o.ID, f.ID, 2, "cancelled", "returned_before_delivery")
+				e.wantMoney("hoàn về", f.ID, affiliate.Balances{}, c.entries)
+			}
+			e.wantApprove("hết 14 ngày mới", at.AddDate(0, 0, 15), 0, 0)
+			e.wantMoney("hết 14 ngày mới", f.ID, affiliate.Balances{}, c.entries)
+			e.reconcileOK("cuối")
+		})
+	}
+}
+
+// Hoa hồng đã chi rồi đơn mới bị đảo và hoàn: khoản đã trả giữ nguyên trong sổ, số được duyệt âm để trừ kỳ sau.
+func TestFlow_PaidThenReversedAndReturned(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	f := e.payable(1)[0]
+	r := e.approvedRun("2027-01", inFeb)
+	_, ps := e.run(r.ID)
+	e.pay(ps[f.ID], inFeb)
+	e.wantMoney("đã trả", f.ID, affiliate.Balances{Paid: orderCommission}, 10)
+
+	var o order.Order
+	e.app(func(tx pgx.Tx) error {
+		rows, err := affiliate.ListCommissions(t.Context(), tx, affiliate.CommissionFilter{AffiliateID: &f.ID, Limit: 1})
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		o, err = order.Get(t.Context(), tx, e.shop.Seller, rows[0].AffiliateCommission.OrderID)
+		return err //nolint:wrapcheck // test
+	})
+	e.reverse(o, *o.CurrentShipmentID, inMar)
+	e.returnToShop(o, *o.CurrentShipmentID, inMar)
+	e.sync(o.ID, inMar)
+	e.wantStatuses("hoàn về", o.ID, f.ID, 2, "cancelled", "returned_before_delivery")
+	e.wantMoney("hoàn về", f.ID, affiliate.Balances{Approved: -orderCommission, Paid: orderCommission}, 14)
+	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM affiliate.affiliate_transfers WHERE kind = 'clawback'"); n != 2 {
+		t.Fatalf("muốn 2 bút toán thu hồi, có %d", n)
+	}
+	e.reconcileOK("cuối")
+}
+
 func TestFlow_PilotCapAndRules(t *testing.T) {
 	e := newFlowEnv(t)
 	terms := e.open()

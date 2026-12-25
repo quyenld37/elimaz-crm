@@ -276,9 +276,9 @@ func readOrder(ctx context.Context, q *store.Queries, o store.GetOrderRow) (orde
 	case "cancelled":
 		w.closeAll = calc.CancelOrder
 	case "returned":
-		if !delivered {
-			w.closeAll = calc.CancelReturned // hãng hoàn trước khi giao
-		}
+		// Chỉ phiếu hoàn của hãng đưa đơn tới đây (khách trả hết thì đơn vẫn delivered). Lịch sử có thể còn lần "đã giao" hãng
+		// đã đảo: vẫn là khách không nhận hàng.
+		w.closeAll = calc.CancelReturned
 	case "delivered":
 	default:
 		delivered = false // confirmed sau khi hãng đảo "đã giao"

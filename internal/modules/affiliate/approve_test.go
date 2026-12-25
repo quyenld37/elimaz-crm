@@ -65,8 +65,8 @@ func TestApproveDue_CodRequired(t *testing.T) {
 			INSERT INTO cash.cod_transfers (tenant_id, shipment_id, kind, idempotency_key, actor_type)
 			VALUES ($1, $2, 'remitted', 'ctv-2', 'system') RETURNING id
 		)
-		INSERT INTO cash.cod_ledger_entries (tenant_id, transfer_id, account, amount)
-		SELECT $1, t.id, v.account, v.amount
+		INSERT INTO cash.cod_ledger_entries (tenant_id, transfer_id, shipment_id, account, amount)
+		SELECT $1, t.id, $2, v.account, v.amount
 		FROM t, (VALUES ('shop_received', $3::bigint), ('sales_clearing', -$3::bigint)) AS v (account, amount)`,
 		e.tenant, shipment, o.CODAmount)
 	e.wantApprove("bật ô, tiền đã về", due, 2, 0)
