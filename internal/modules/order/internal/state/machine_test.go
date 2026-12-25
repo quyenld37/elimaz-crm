@@ -62,6 +62,13 @@ func TestCheck_AllPairs(t *testing.T) {
 		{state.Confirmed, state.Delivered}:       true,
 		{state.Confirmed, state.Returned}:        true,
 	}
+	for _, from := range []state.Status{state.Draft, state.New} { // chưa đủ địa chỉ: không tổ hợp nào xác nhận được
+		for _, c := range allConditions() {
+			if err := state.Check(from, state.Confirmed, c); !c.AddressComplete && !errors.Is(err, state.ErrAddressIncomplete) {
+				t.Errorf("Check(%s → confirmed, %+v) = %v, muốn ErrAddressIncomplete", from, c, err)
+			}
+		}
+	}
 	nValid := 0
 	for _, from := range allStatuses() {
 		for _, to := range allStatuses() {
@@ -115,9 +122,11 @@ func TestCheck_Conditions(t *testing.T) {
 		{state.Draft, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingAwaitingCustomer}, state.ErrInvalidTransition},
 		{state.Draft, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingOutOfStock}, state.ErrInvalidTransition},
 		{state.Draft, state.Cancelled, state.Conditions{}, nil},
-		{state.New, state.Confirmed, state.Conditions{}, nil},
-		{state.New, state.Confirmed, state.Conditions{PendingReason: state.PendingAwaitingCustomer}, nil},
-		{state.New, state.Confirmed, state.Conditions{PendingReason: state.PendingOutOfStock}, nil},
+		{state.New, state.Confirmed, full, nil},
+		{state.New, state.Confirmed, state.Conditions{}, state.ErrAddressIncomplete},
+		{state.New, state.Confirmed, state.Conditions{PendingReason: state.PendingDiscountApproval}, state.ErrAddressIncomplete},
+		{state.New, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingAwaitingCustomer}, nil},
+		{state.New, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingOutOfStock}, nil},
 		{state.New, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingDiscountApproval}, state.ErrNeedsApproval},
 		{state.New, state.New, state.Conditions{PendingReason: state.PendingDiscountApproval}, nil},
 		{state.Draft, state.Draft, state.Conditions{PendingReason: state.PendingDiscountApproval}, nil},

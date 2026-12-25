@@ -98,18 +98,16 @@ function revenue(q: Query): PendingReports["revenue"] {
     const own = done.filter((x) => x.days.delivered === key);
     const delivered = gross(own);
     const discount = own.reduce((n, x) => n + x.discount, 0);
-    const returnFee = own.length === 0 ? 0 : seeded(`rf${key}`, 5) * 15_000;
     const net = delivered - discount;
     const cost = Math.round(delivered * 0.52);
     return {
       key,
       placed: gross(placed.filter((x) => x.days.created === key)),
       delivered,
-      returnFee,
       discount,
       revenue: net,
       cost,
-      profit: net - cost + returnFee,
+      profit: net - cost,
       missingCost: own.length > 0 && seeded(`mc${key}`, 6) === 0 ? 1 : 0,
     };
   });
@@ -117,7 +115,6 @@ function revenue(q: Query): PendingReports["revenue"] {
     key: "",
     placed: 0,
     delivered: 0,
-    returnFee: 0,
     discount: 0,
     revenue: 0,
     cost: 0,
