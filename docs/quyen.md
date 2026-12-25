@@ -93,12 +93,12 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
   Chủ (`owner_role_locked`).
 - **Tài khoản chủ**: không ai khóa, đổi nhóm, đổi kho hay đặt quyền riêng được qua API, kể cả Chủ khác
   (`owner_role_locked`). Tài khoản chủ đã bị khóa từ trước thì Chủ khác mở được. Không API nào đặt một người thành Chủ: chỉ
-  lệnh seed (`crm seed-dev`, seed-staging, chạy bằng chủ bảng) làm. Lớp chặn cuối: thao tác kết thúc mà shop không còn Chủ hoạt động thì bị lùi
-  (`last_owner`, PQ07).
+  lệnh seed (`crm seed-dev`, seed-staging, chạy bằng chủ bảng) làm. Lớp chặn cuối: thao tác kết thúc mà shop không còn Chủ
+  hoạt động thì bị lùi (`last_owner`, PQ07).
 - **Người chuyển từ mô hình nhiều vai trò** (`identity.ConvertAccess`, chạy sau `migrate`): xem bảng ở ADR-50. Không ai được
   thêm quyền; người có các vai trò khác phạm vi nhau về không quyền nào, mã người dùng ghi ở log để xếp lại.
 - Sửa nhóm, xếp người mang `version` (`version_conflict`); mỗi lần ghi có một dòng audit `identity.role.*`,
-  `identity.user.access` với quyền trước và sau.
+  `identity.user.access` với nhóm, kho, Page và quyền riêng trước và sau (chỉ khóa quyền và mã).
 
 | Khóa | Loại phạm vi | Mốc đặt ra | Nhóm mẫu nhận | Việc |
 |---|---|---|---|---|

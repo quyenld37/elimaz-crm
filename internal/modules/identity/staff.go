@@ -57,13 +57,14 @@ type User struct {
 }
 
 // StaffRow là nhân viên kèm nhóm và kho. RoleKey, RoleName rỗng: chưa xếp nhóm. WarehouseIDs nil: toàn shop. HasOwn:
-// người này có quyền riêng, không theo nhóm. PageIDs khác nil chỉ ở người chuyển từ mô hình cũ còn giới hạn Page.
+// người này có quyền riêng OwnPermissions (có thể rỗng), không theo nhóm. PageIDs khác nil chỉ ở người chuyển từ mô hình cũ còn giới hạn Page.
 type StaffRow struct {
 	User
 	RoleKey, RoleName string
 	WarehouseIDs      []uuid.UUID
 	PageIDs           []string
 	HasOwn, IsOwner   bool
+	OwnPermissions    []string
 }
 
 // Change là trạng thái trước và sau của một thao tác lên nhân viên (để ghi audit).
@@ -99,7 +100,7 @@ func staffRows(ctx context.Context, q *store.Queries, userID pgtype.UUID) ([]Sta
 		out = append(out, StaffRow{
 			User:    User{ID: r.ID, Email: r.Email, DisplayName: r.DisplayName, Status: r.Status, Version: r.Version, CreatedAt: r.CreatedAt},
 			RoleKey: r.RoleKey, RoleName: r.RoleName, WarehouseIDs: r.WarehouseIds, PageIDs: r.PageIds,
-			HasOwn: r.HasOwn, IsOwner: r.RoleKey == RoleKeyOwner,
+			HasOwn: r.OwnPermissions != nil, OwnPermissions: r.OwnPermissions, IsOwner: r.RoleKey == RoleKeyOwner,
 		})
 	}
 	return out, nil

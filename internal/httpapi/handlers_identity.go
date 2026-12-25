@@ -361,10 +361,11 @@ func isStaffRefusal(err error) bool {
 	return false
 }
 
-// staffAudit: trạng thái của nhân viên ghi vào audit — không email, không tên (dữ liệu cá nhân, 04 mục 17).
+// staffAudit: trạng thái của nhân viên ghi vào audit, đủ để tra lại quyền riêng (khóa quyền; null: theo nhóm) và Page đã mất — không email, không tên (dữ liệu cá nhân, 04 mục 17).
 func staffAudit(r identity.StaffRow) map[string]any {
 	return map[string]any{
-		"status": r.Status, "version": r.Version, "role": r.RoleKey, "warehouses": r.WarehouseIDs, "ownPermissions": r.HasOwn,
+		"status": r.Status, "version": r.Version, "role": r.RoleKey, "warehouses": r.WarehouseIDs, "pages": r.PageIDs,
+		"ownPermissions": r.OwnPermissions,
 	}
 }
 

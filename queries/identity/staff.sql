@@ -5,7 +5,7 @@
 -- Mọi nhân viên, hoặc một nhân viên khi user_id khác NULL, kèm nhóm và kho; thiếu dòng staff_access là chưa xếp nhóm.
 SELECT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at,
        coalesce(r.key, '')::text AS role_key, coalesce(r.name, '')::text AS role_name,
-       a.warehouse_ids, a.page_ids, (a.own_permissions IS NOT NULL)::boolean AS has_own
+       a.warehouse_ids, a.page_ids, a.own_permissions
 FROM identity.users AS u
 LEFT JOIN identity.staff_access AS a ON a.tenant_id = u.tenant_id AND a.user_id = u.id
 LEFT JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id

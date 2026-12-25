@@ -211,7 +211,7 @@ const listStaffRows = `-- name: ListStaffRows :many
 
 SELECT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at,
        coalesce(r.key, '')::text AS role_key, coalesce(r.name, '')::text AS role_name,
-       a.warehouse_ids, a.page_ids, (a.own_permissions IS NOT NULL)::boolean AS has_own
+       a.warehouse_ids, a.page_ids, a.own_permissions
 FROM identity.users AS u
 LEFT JOIN identity.staff_access AS a ON a.tenant_id = u.tenant_id AND a.user_id = u.id
 LEFT JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
@@ -220,17 +220,17 @@ ORDER BY u.created_at, u.id
 `
 
 type ListStaffRowsRow struct {
-	ID           uuid.UUID
-	Email        string
-	DisplayName  string
-	Status       string
-	Version      int64
-	CreatedAt    time.Time
-	RoleKey      string
-	RoleName     string
-	WarehouseIds []uuid.UUID
-	PageIds      []string
-	HasOwn       bool
+	ID             uuid.UUID
+	Email          string
+	DisplayName    string
+	Status         string
+	Version        int64
+	CreatedAt      time.Time
+	RoleKey        string
+	RoleName       string
+	WarehouseIds   []uuid.UUID
+	PageIds        []string
+	OwnPermissions []string
 }
 
 // Quản lý nhân viên và vai trò mẫu (kế hoạch M1, Task M1-26). Mọi câu chạy trong tenancy.WithTenant (RLS).
@@ -256,7 +256,7 @@ func (q *Queries) ListStaffRows(ctx context.Context, userID pgtype.UUID) ([]List
 			&i.RoleName,
 			&i.WarehouseIds,
 			&i.PageIds,
-			&i.HasOwn,
+			&i.OwnPermissions,
 		); err != nil {
 			return nil, err
 		}

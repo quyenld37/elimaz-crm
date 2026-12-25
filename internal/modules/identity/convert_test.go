@@ -16,9 +16,39 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
+// oddPage là mã Page viết hoa: giữ nguyên văn khi chuyển, nên vẫn không khớp Page viết thường nào.
+const oddPage = "AB000000-0000-4000-8000-00000000000A"
+
+// oddWarehouses là các cách viết khác của mã kho 10 mà uuid.Parse vẫn nhận. Mô hình cũ so nguyên văn nên gán ở các mã này
+// chưa bao giờ có hiệu lực ở kho nào.
+func oddWarehouses() []identity.Scope {
+	id := kho(10).String()
+	var out []identity.Scope
+	for _, odd := range []string{strings.ToUpper(id), "{" + id + "}", "urn:uuid:" + id, strings.ReplaceAll(id, "-", ""), "w1"} {
+		out = append(out, identity.Scope{Type: identity.ScopeWarehouse, ID: odd})
+	}
+	return out
+}
+
+// Gán ở mã kho viết khác dạng chuẩn: phải xếp lại tay, không quyền nào. Mã Page giữ nguyên văn, không chuẩn hóa.
+func TestConvertAccess_OddIDs(t *testing.T) {
+	t.Parallel()
+	perms := []identity.Permission{"inventory.read", "order.create", "conversation.read"}
+	for _, at := range oddWarehouses() {
+		u, review := identity.Converted([]identity.OldGrant{{RoleKey: "warehouse", Scope: at, Permissions: perms}})
+		if !review || len(u.Grants) != 0 || u.InWarehouse(kho(10)) && identity.Can(u, "order.create", nil) {
+			t.Errorf("%s: phải xếp lại = %v, quyền %v", at.ID, review, u.Grants)
+		}
+	}
+	u, review := identity.Converted([]identity.OldGrant{{RoleKey: "sale", Scope: page(oddPage), Permissions: perms}})
+	if review || !identity.Can(u, "conversation.read", ptr(page(oddPage))) || identity.Can(u, "conversation.read", ptr(page(strings.ToLower(oddPage)))) {
+		t.Errorf("Page viết hoa: phải xếp lại = %v, quyền %v", review, u.Grants)
+	}
+}
+
 // oldGrantsGen sinh các gán của mô hình cũ: vai trò owner có mọi quyền, vai trò khác có quyền ngẫu nhiên.
 func oldGrantsGen() *rapid.Generator[[]identity.OldGrant] {
-	scopes := []identity.Scope{scopeAll(), atKho(1), atKho(2), page("p1"), page("p2")}
+	scopes := append([]identity.Scope{scopeAll(), atKho(1), atKho(2), atKho(10), page("p1"), page("p2"), page(oddPage)}, oddWarehouses()...)
 	return rapid.SliceOfN(rapid.Custom(func(rt *rapid.T) identity.OldGrant {
 		g := identity.OldGrant{
 			RoleKey: rapid.SampledFrom([]string{"owner", "manager", "sale", "custom_ab12cd34"}).Draw(rt, "role"),
@@ -45,7 +75,7 @@ func oldUser(grants []identity.OldGrant) identity.AuthUser {
 
 // Quy luật (rapid, 200 lượt, ADR-50): chuyển người không cho ai thêm quyền nào ở đích nào, kể cả kho được lên đơn; người
 // chỉ có một phạm vi giữ đúng các quyền đang có hiệu lực; người có các phạm vi khác nhau (không phải chủ) không còn quyền
-// nào và phải xếp lại tay.
+// nào và phải xếp lại tay, người có mã kho viết khác dạng chuẩn cũng vậy.
 func TestConvertAccess_NeverGains(t *testing.T) {
 	t.Parallel()
 	kind := map[identity.Permission]string{}
@@ -57,7 +87,9 @@ func TestConvertAccess_NeverGains(t *testing.T) {
 		grants := oldGrantsGen().Draw(rt, "grants")
 		before := oldUser(grants)
 		after, review := identity.Converted(grants)
-		mixed := slices.ContainsFunc(grants, func(g identity.OldGrant) bool { return g.Scope != grants[0].Scope })
+		mixed := slices.ContainsFunc(grants, func(g identity.OldGrant) bool {
+			return g.Scope != grants[0].Scope || slices.Contains(oddWarehouses(), g.Scope)
+		})
 		isOwner := slices.ContainsFunc(grants, func(g identity.OldGrant) bool { return g.RoleKey == "owner" && g.Scope == all })
 		if review != (mixed && !isOwner) || review && len(after.Grants) != 0 {
 			rt.Fatalf("%v: phải xếp lại = %v, còn %d quyền", grants, review, len(after.Grants))
@@ -66,7 +98,7 @@ func TestConvertAccess_NeverGains(t *testing.T) {
 		for _, p := range permissionKeys() {
 			c.checkPermission(rt, p, kind[p])
 		}
-		for _, id := range []uuid.UUID{kho(1), kho(2)} {
+		for _, id := range []uuid.UUID{kho(1), kho(2), kho(10)} {
 			at := identity.Scope{Type: identity.ScopeWarehouse, ID: id.String()}
 			c.check(rt, fmt.Sprintf("lên đơn ở kho %s", id), identity.GrantedAt(before, "order.create", at),
 				identity.Can(after, "order.create", nil) && after.InWarehouse(id), false)
@@ -98,7 +130,10 @@ func (c conversion) checkPermission(rt *rapid.T, p identity.Permission, kind str
 	rt.Helper()
 	all := scopeAll()
 	byTarget := kind == identity.ScopeWarehouse || kind == identity.ScopePage
-	for _, target := range []*identity.Scope{nil, &all, ptr(atKho(1)), ptr(atKho(2)), ptr(page("p1")), ptr(page("p2"))} {
+	for _, target := range []*identity.Scope{
+		nil, &all, ptr(atKho(1)), ptr(atKho(2)), ptr(atKho(10)), ptr(page("p1")), ptr(page("p2")), ptr(page(oddPage)),
+		ptr(page(strings.ToLower(oddPage))),
+	} {
 		useless := byTarget && (target == nil || *target != all && target.Type != kind) || p == "order.create"
 		c.check(rt, fmt.Sprintf("%s ở %v", p, target), identity.Can(c.before, p, target), identity.Can(c.after, p, target), useless)
 	}

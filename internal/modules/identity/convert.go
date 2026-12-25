@@ -127,7 +127,7 @@ type oldAccess struct {
 }
 
 // convertAccess đổi các gán vai trò cũ của một người (ADR-50, "Chuyển người cũ"): Chủ toàn shop vào nhóm Chủ; các gán
-// cùng một phạm vi giữ đúng quyền đang có hiệu lực; khác phạm vi nhau hay mã kho không đọc được thì không quyền nào, chờ
+// cùng một phạm vi giữ đúng quyền đang có hiệu lực; khác phạm vi nhau hay mã kho không đúng dạng chuẩn thì không quyền nào, chờ
 // xếp lại.
 func convertAccess(grants []store.ListOldGrantsRow) oldAccess {
 	if len(grants) == 0 {
@@ -154,7 +154,7 @@ func convertAccess(grants []store.ListOldGrantsRow) oldAccess {
 	switch scope.Type {
 	case ScopeWarehouse:
 		id, err := uuid.Parse(scope.ID)
-		if err != nil {
+		if err != nil || id.String() != scope.ID { // mô hình cũ so mã nguyên văn: viết khác dạng chuẩn là không khớp kho nào
 			return review
 		}
 		out.warehouses = []uuid.UUID{id}

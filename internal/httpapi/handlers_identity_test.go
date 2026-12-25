@@ -277,6 +277,41 @@ func TestStaffAPI_Permissions(t *testing.T) {
 	}
 }
 
+// Audit của nhân viên tra lại được quyền riêng và Page (khóa quyền, mã), không có email, tên.
+func TestStaffAudit(t *testing.T) {
+	t.Parallel()
+	id := uuid.New()
+	got, err := json.Marshal(staffAudit(identity.StaffRow{
+		User:         identity.User{Email: staffK, DisplayName: "Tên K", Status: "active", Version: 3},
+		WarehouseIDs: []uuid.UUID{id}, PageIDs: []string{"p1"}, HasOwn: true, OwnPermissions: []string{"order.read"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"ownPermissions":["order.read"],"pages":["p1"],"role":"","status":"active","version":3,"warehouses":["` + id.String() + `"]}`
+	if string(got) != want {
+		t.Errorf("audit = %s, mong %s", got, want)
+	}
+}
+
+// Xếp nhóm cho người chuyển từ mô hình cũ: dòng audit giữ quyền riêng và Page vừa mất.
+func TestStaffAPI_AccessAuditKeepsOwn(t *testing.T) {
+	t.Parallel()
+	e := newStaffAPIEnv(t)
+	id := e.staff.User(t, e.tenant, "cu@elimaz.test", "active")
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO identity.staff_access (tenant_id, user_id, page_ids, own_permissions)
+			VALUES ($1, $2, '{p1}', '{conversation.read,order.read}')`, e.tenant, id)
+		return err //nolint:wrapcheck // test
+	})
+	mustOK(t, "A xếp nhóm", e.do(http.MethodPut, accessPath(id), staffA, "au1", accessBody(1, "sales")), http.StatusOK)
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'identity.user.access' AND entity_id = $1
+		AND before->'ownPermissions' = '["conversation.read", "order.read"]' AND before->'pages' = '["p1"]' AND before->>'role' = ''
+		AND after->>'role' = 'sales' AND after->>'ownPermissions' IS NULL AND after->>'pages' IS NULL`, id.String()); n != 1 {
+		t.Fatalf("%d dòng audit giữ đủ quyền riêng và Page, mong 1", n)
+	}
+}
+
 // Mã lỗi của các sentinel identity (một chỗ: errors.go), kể cả last_owner (lớp chặn cuối, không gặp khi shop còn Chủ).
 func TestStaffErrorCodes(t *testing.T) {
 	t.Parallel()

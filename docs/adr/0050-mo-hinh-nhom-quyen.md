@@ -64,6 +64,10 @@ sửa giá (cần Thêm đơn hàng hoặc Sửa đơn hàng); Xem giá nhập (
 hóa đơn XNK, hay Sửa nhập/xuất kho với phiếu nhà cung cấp). Không gắn thêm khóa cho chúng, vì như
 vậy là cho thêm việc tên dòng không nói tới.
 
+**Ngoại lệ của nguyên tắc trên:** ô "Thêm phiếu nhập nhà cung cấp" và "Thêm phiếu trả nhà cung cấp" kèm
+`inventory.documents.create`, `inventory.documents.post` đúng bảng plan, vì API lập và ghi sổ phiếu đòi hai khóa đó. Vì vậy
+người chỉ có một trong hai ô cũng lập, ghi sổ được phiếu nhập, xuất khác (không phải của nhà cung cấp).
+
 ### Khóa chỉ chủ shop có (`ownerOnly`)
 
 Không nhóm nào nhận được các khóa này cho tới khi có dòng riêng. Người cũ đang có thì vẫn giữ, qua quyền riêng.
@@ -88,7 +92,7 @@ trò còn dùng được tính.
 |---|---|
 | `owner` toàn shop (kể cả còn gán khác) | nhóm `owner` |
 | Một hay nhiều vai trò, cùng một phạm vi | chưa xếp nhóm; quyền riêng là đúng các quyền đang có hiệu lực; giữ kho hay Page đó |
-| Các gán khác phạm vi nhau, hoặc mã kho không đọc được | chưa xếp nhóm, quyền riêng rỗng; ghi mã người dùng vào log để chủ shop xếp lại |
+| Các gán khác phạm vi nhau, hoặc mã kho không đúng dạng chuẩn (mô hình cũ so nguyên văn nên chưa bao giờ có hiệu lực) | chưa xếp nhóm, quyền riêng rỗng; ghi mã người dùng vào log để chủ shop xếp lại |
 | Không có gán nào | chưa xếp nhóm, không quyền nào |
 
 Không ai được thêm quyền. Người gán theo một kho mất các khóa mà mô hình cũ không cho hiệu lực ở gán theo kho: khóa quản
@@ -123,6 +127,16 @@ hình mới có lại quyền cũ, nên phải rà lại trước khi mở cho n
 
 Trong lúc đổi bản, tiến trình bản cũ còn chạy sau migrate thấy vai trò đã lưu trữ nên nhân viên (trừ chủ) bị từ chối cho
 tới khi bản mới lên. Đây là phía an toàn: mất quyền tạm thời, không thừa quyền.
+
+**Không sửa quyền trong lúc deploy**, từ lúc migrate chạy tới khi không còn tiến trình bản cũ. Bản cũ chỉ ghi
+`user_role_grants`, bản mới chỉ đọc `staff_access`:
+
+- Gỡ quyền của một người bằng bản cũ không ăn sang bản mới: ở bản mới người đó vẫn còn quyền, và lần migrate sau cũng không
+  sửa lại, vì người đã có dòng `staff_access` không được chuyển lần nữa.
+- Người tạo và gán quyền bằng bản cũ chưa có quyền ở bản mới tới lần migrate sau, hoặc tới khi được xếp nhóm ở bản mới.
+
+Cần chặn gấp một người trong lúc này thì **khóa tài khoản**: cả hai bản cùng đọc trạng thái ở `identity.users`. Lên bản mới
+xong mới đổi nhóm. Sau deploy, xem audit `identity.user.grants` trong khoảng đó để làm lại lần đổi bị mất.
 
 ## Kiểm ở đâu
 
