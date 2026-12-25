@@ -11084,7 +11084,10 @@ paths:
   /api/v1/affiliates/{id}/erase-personal-data:
     post:
       operationId: eraseAffiliatePersonalData
-      summary: Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)
+      summary: Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)
+      description: |
+        Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh, ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ
+        mới. Gọi lại trên hồ sơ đã xóa thì không đổi gì.
       x-permission: affiliate.settings.manage
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -11097,7 +11100,7 @@ paths:
               $ref: "#/components/schemas/AffiliateVersionRequest"
       responses:
         "200":
-          description: CTV sau khi xóa
+          description: CTV đã gắn cờ đã xóa
           content:
             application/json:
               schema:
@@ -14168,6 +14171,11 @@ components:
           $ref: "#/components/schemas/Address"
         addressComplete:
           type: boolean
+        suggestedAddress:
+          $ref: "#/components/schemas/Address"
+          description: >-
+            Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được địa chỉ; chỉ getOrder trả, cho
+            người có quyền customer.read và order.update; không ghi vào đơn (Đơn hàng PR 8)
         warehouseId:
           type: string
           format: uuid
@@ -18609,7 +18617,7 @@ components:
           format: int32
         orders:
           type: array
-          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406)
+          description: Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn
           items:
             $ref: "#/components/schemas/StocktakeShortOrder"
     StocktakeShortOrder:
@@ -27086,8 +27094,9 @@ components:
       required: [quantity, held, inTransit, available, saleValue, rowCount]
       properties:
         quantity:
-          $ref: "#/components/schemas/ReportCount"
-          description: Tổng tồn (onHand)
+          type: integer
+          format: int64
+          description: Tổng tồn (onHand); âm được khi có mã đang bán âm
         held:
           $ref: "#/components/schemas/ReportCount"
         inTransit:

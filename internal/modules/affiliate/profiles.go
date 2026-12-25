@@ -175,8 +175,12 @@ func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a 
 // VerifyProfile ghi nhân viên đã đối chiếu hồ sơ; tên chủ tài khoản khác tên CTV cần lý do ≥ 10 ký tự.
 func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, version int64, reason string, a Actor, now time.Time) (MaskedProfile, error) {
 	q := store.New(tx)
-	if _, err := q.LockAffiliate(ctx, affiliateID); err != nil {
-		return MaskedProfile{}, found(err, ErrNotFound, "khóa CTV")
+	f, err := lockAny(ctx, tx, affiliateID)
+	if err != nil {
+		return MaskedProfile{}, err
+	}
+	if f.ErasedAt != nil {
+		return MaskedProfile{}, ErrInvalidTransition
 	}
 	p, err := q.GetProfile(ctx, affiliateID)
 	if err := found(err, ErrNotFound, "đọc hồ sơ nhận tiền"); err != nil {

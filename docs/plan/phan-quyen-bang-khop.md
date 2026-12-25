@@ -627,6 +627,32 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | Kế toán, Giám đốc |
 | Ghi hoàn tiền cho khách | `cash.refunds.record` | Kế toán |
 
+**Dòng của module chỉ CRM có** (điều phối đặt tên 25/12, chủ shop xem lại khi chốt giao diện; ô tích sẵn theo bảng "Quyền của Hộp chat và CTV" ở `phan-quyen.md`). Thứ tự module: Hộp chat, Cộng tác viên, Live, Tiền hoàn. Mỗi module có một nhóm chức năng cùng tên. Viết tắt nhóm như mục 7 của tệp nội dung.
+
+| Module | Dòng | Khóa chính | Trạng thái | Tích sẵn cho |
+|---|---|---|---|---|
+| Hộp chat | Đọc hội thoại | `conversation.read` | ready | GĐ, CHT, TNCS, CS, BH |
+| Hộp chat | Trả lời hội thoại | `conversation.reply` | ready | GĐ, CHT, TNCS, CS, BH |
+| Hộp chat | Giao hội thoại cho nhân viên khác | `conversation.assign` | ready | GĐ, TNCS |
+| Hộp chat | Cài đặt hộp chat | `conversation.settings` | ready | GĐ, TNCS |
+| Hộp chat | Kết nối Page | `channel.manage` | ready | GĐ, TNCS |
+| Cộng tác viên | Xem cộng tác viên, hoa hồng, kỳ chi | `affiliate.read` | ready | GĐ, CHT |
+| Cộng tác viên | Thêm, sửa, duyệt cộng tác viên | `affiliate.manage` | ready | GĐ, CHT |
+| Cộng tác viên | Gắn, đổi cộng tác viên của đơn chưa giao | `affiliate.attribution.manage` | ready | GĐ, CHT |
+| Cộng tác viên | Đổi cộng tác viên của đơn đã giao | `affiliate.attribution.override` | ready | GĐ, CHT |
+| Cộng tác viên | Soạn quy tắc hoa hồng | `affiliate.rules.manage` | ready | GĐ, CHT |
+| Cộng tác viên | Duyệt quy tắc hoa hồng | `affiliate.rules.approve` | ready | GĐ, CHT |
+| Cộng tác viên | Điều chỉnh hoa hồng | `affiliate.adjust` | ready | GĐ, CHT |
+| Cộng tác viên | Xem số tài khoản nhận tiền | `affiliate.payout_profile.read` | ready | GĐ, CHT |
+| Cộng tác viên | Lập kỳ chi | `affiliate.payout.prepare` | ready | KT, GĐ |
+| Cộng tác viên | Duyệt kỳ chi | `affiliate.payout.approve` | ready | GĐ |
+| Cộng tác viên | Cài đặt cộng tác viên | `affiliate.settings.manage` | ready | GĐ, CHT |
+| Live | Vận hành phiên Live | `live.operate` | locked | |
+| Tiền hoàn | Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | ready | KT, GĐ |
+| Tiền hoàn | Ghi hoàn tiền cho khách | `cash.refunds.record` | ready | KT |
+
+Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affiliate.read` để mở được màn. ID các dòng này có tiền tố `crm/`. Tổng ô mặc định 175 và 103 chỉ đếm 438 dòng của Nhanh.
+
 Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt Coupon (Mã giảm giá)", `fulfillment.read` đi kèm dòng "Danh sách đơn đặt hàng".
 
 ## Quyền CRM có mà Nhanh không có dòng

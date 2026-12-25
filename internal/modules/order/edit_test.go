@@ -75,7 +75,7 @@ func sameOrder(a, b order.Order) bool {
 	return true
 }
 
-// DH10/AT07 (V1 tồn 5; đơn O có V1 ×2 confirmed → có thể bán 3): sửa V1 thành 6 → ErrOutOfStock (*OutOfStockError có
+// DH10/AT07 (đơn kênh web, không được vượt tồn; V1 tồn 5; đơn O có V1 ×2 confirmed → có thể bán 3): sửa V1 thành 6 → ErrOutOfStock (*OutOfStockError có
 // thể bán 3), đơn, version, dòng, giữ hàng không đổi; thành 5 → có thể bán 0, version + 1, đơn giá giữ, order.updated
 // seq = version, sổ bước edit_v<version>; thành 1 → có thể bán 4. Chạy với cả hai người bán (ADR-29).
 func TestEdit_DH10_Quantity(t *testing.T) {
@@ -83,7 +83,7 @@ func TestEdit_DH10_Quantity(t *testing.T) {
 	eachM2Seller(t, func(t *testing.T, e *orderEnv) {
 		v1 := e.variant(250000, 5)
 		in := e.m2Input(30000, ln(v1, 2, 0))
-		in.SellerID = e.seller
+		in.SellerID, in.Channel = e.seller, order.ChannelWeb
 		o := e.mustCreateM2(in).Order
 		it := o.Items[0]
 		_, err := e.editOrder(o.ID, order.EditInput{Version: o.Version, Lines: editLines(editKeep(it, 6, 0))}, e.actor)

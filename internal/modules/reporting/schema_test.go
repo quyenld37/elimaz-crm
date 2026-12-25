@@ -223,7 +223,7 @@ func TestReportingSchema_RunChecks(t *testing.T) {
 	if err := e.insertDay(t, e.b, "2026-11-21"); pgCode(err) != "23505" {
 		t.Errorf("chụp hai lần một ngày: muốn 23505, nhận %v", err)
 	}
-	// Số âm ở từng cột số lượng → CHECK; cả bốn bằng 0 thì nhận.
+	// held, in_transit, damaged âm → CHECK; on_hand âm (bán âm, 0819) và cả bốn bằng 0 thì nhận.
 	if err := e.insertDay(t, e.a, "2026-11-22"); err != nil {
 		t.Fatal(err)
 	}
@@ -233,9 +233,12 @@ func TestReportingSchema_RunChecks(t *testing.T) {
 	if err := e.appExec(t, e.a, snap, 0, 0, 0, 0); err != nil {
 		t.Fatalf("bốn số 0: %v", err)
 	}
-	for i, col := range []string{"on_hand", "held", "in_transit", "damaged"} {
+	if err := e.appExec(t, e.a, snap, -1, 0, 0, 0); err != nil {
+		t.Errorf("on_hand âm: %v", err)
+	}
+	for i, col := range []string{"held", "in_transit", "damaged"} {
 		vals := []any{0, 0, 0, 0}
-		vals[i] = -1
+		vals[i+1] = -1
 		if err := e.appExec(t, e.a, snap, vals...); pgCode(err) != "23514" {
 			t.Errorf("%s âm: muốn 23514, nhận %v", col, err)
 		}

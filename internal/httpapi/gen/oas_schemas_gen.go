@@ -28492,8 +28492,8 @@ func (s *InventoryStockStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/InventoryStockTotals
 type InventoryStockTotals struct {
-	// Tổng tồn (onHand).
-	Quantity  ReportCount `json:"quantity"`
+	// Tổng tồn (onHand); âm được khi có mã đang bán âm.
+	Quantity  int64       `json:"quantity"`
 	Held      ReportCount `json:"held"`
 	InTransit ReportCount `json:"inTransit"`
 	// Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm.
@@ -28516,7 +28516,7 @@ type InventoryStockTotals struct {
 }
 
 // GetQuantity returns the value of Quantity.
-func (s *InventoryStockTotals) GetQuantity() ReportCount {
+func (s *InventoryStockTotals) GetQuantity() int64 {
 	return s.Quantity
 }
 
@@ -28561,7 +28561,7 @@ func (s *InventoryStockTotals) GetMissingCostRows() OptReportCount {
 }
 
 // SetQuantity sets the value of Quantity.
-func (s *InventoryStockTotals) SetQuantity(val ReportCount) {
+func (s *InventoryStockTotals) SetQuantity(val int64) {
 	s.Quantity = val
 }
 
@@ -42865,23 +42865,27 @@ type OptionText string
 
 // Ref: #/components/schemas/Order
 type Order struct {
-	ID                uuid.UUID             `json:"id"`
-	Code              string                `json:"code"`
-	Status            OrderStatus           `json:"status"`
-	CustomerId        uuid.UUID             `json:"customerId"`
-	Subtotal          Money                 `json:"subtotal"`
-	ShippingFee       Money                 `json:"shippingFee"`
-	GrandTotal        Money                 `json:"grandTotal"`
-	CodAmount         Money                 `json:"codAmount"`
-	CreatedAt         time.Time             `json:"createdAt"`
-	Items             []OrderItem           `json:"items"`
-	Version           OptInt64              `json:"version"`
-	Label             OptOrderLabel         `json:"label"`
-	PendingReason     OptPendingReason      `json:"pendingReason"`
-	Warnings          []OrderWarning        `json:"warnings"`
-	Customer          OptOrderCustomer      `json:"customer"`
-	ShipAddress       OptAddress            `json:"shipAddress"`
-	AddressComplete   OptBool               `json:"addressComplete"`
+	ID              uuid.UUID        `json:"id"`
+	Code            string           `json:"code"`
+	Status          OrderStatus      `json:"status"`
+	CustomerId      uuid.UUID        `json:"customerId"`
+	Subtotal        Money            `json:"subtotal"`
+	ShippingFee     Money            `json:"shippingFee"`
+	GrandTotal      Money            `json:"grandTotal"`
+	CodAmount       Money            `json:"codAmount"`
+	CreatedAt       time.Time        `json:"createdAt"`
+	Items           []OrderItem      `json:"items"`
+	Version         OptInt64         `json:"version"`
+	Label           OptOrderLabel    `json:"label"`
+	PendingReason   OptPendingReason `json:"pendingReason"`
+	Warnings        []OrderWarning   `json:"warnings"`
+	Customer        OptOrderCustomer `json:"customer"`
+	ShipAddress     OptAddress       `json:"shipAddress"`
+	AddressComplete OptBool          `json:"addressComplete"`
+	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
+	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.read và order.update; không
+	// ghi vào đơn (Đơn hàng PR 8).
+	SuggestedAddress  OptAddress            `json:"suggestedAddress"`
 	WarehouseId       OptUUID               `json:"warehouseId"`
 	Channel           OptString             `json:"channel"`
 	TrafficSourceId   OptUUID               `json:"trafficSourceId"`
@@ -42998,6 +43002,11 @@ func (s *Order) GetShipAddress() OptAddress {
 // GetAddressComplete returns the value of AddressComplete.
 func (s *Order) GetAddressComplete() OptBool {
 	return s.AddressComplete
+}
+
+// GetSuggestedAddress returns the value of SuggestedAddress.
+func (s *Order) GetSuggestedAddress() OptAddress {
+	return s.SuggestedAddress
 }
 
 // GetWarehouseId returns the value of WarehouseId.
@@ -43228,6 +43237,11 @@ func (s *Order) SetShipAddress(val OptAddress) {
 // SetAddressComplete sets the value of AddressComplete.
 func (s *Order) SetAddressComplete(val OptBool) {
 	s.AddressComplete = val
+}
+
+// SetSuggestedAddress sets the value of SuggestedAddress.
+func (s *Order) SetSuggestedAddress(val OptAddress) {
+	s.SuggestedAddress = val
 }
 
 // SetWarehouseId sets the value of WarehouseId.
@@ -64419,7 +64433,7 @@ type StocktakeShortage struct {
 	Available int32     `json:"available"`
 	// Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy
 	// hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn
-	// (Task 406).
+	// (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn.
 	Orders []StocktakeShortOrder `json:"orders"`
 }
 
