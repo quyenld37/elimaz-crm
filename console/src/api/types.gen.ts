@@ -3151,6 +3151,14 @@ export type StocktakeStatus = 'open' | 'applied' | 'cancelled';
 
 export type StocktakeLine = {
     variantId: string;
+    productId: string;
+    productCode: string;
+    sku: string;
+    barcode: string;
+    productName: string;
+    color: string;
+    size: string;
+    image?: ProductCover;
     /**
      * on_hand − in_transit lúc ghi số đếm
      */
@@ -3189,6 +3197,7 @@ export type Stocktake = {
     version: number;
     createdAt: string;
     appliedAt?: string;
+    startedBy?: Actor;
     lines: Array<StocktakeLine>;
 };
 
@@ -3251,6 +3260,14 @@ export type ApplyStocktakeResult = {
 
 export type StockDocumentVersion = {
     version: number;
+};
+
+export type PostStockDocumentRequest = {
+    version: number;
+    /**
+     * Công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này": true thì Giá nhập của từng sản phẩm trong phiếu nhập đổi theo giá của dòng (dòng không giá và phiếu loại khác: không đổi)
+     */
+    updateImportPrice?: boolean;
 };
 
 /**
@@ -7527,7 +7544,7 @@ export type SalesDashboardPrevious = {
 };
 
 /**
- * Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ giá vốn HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
+ * Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ Giá vốn bình quân HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên Giá vốn đổi thì đơn cũ đổi theo). Người gọi thiếu catalog.cost.read không nhận profit ở kỳ đang xem lẫn kỳ trước. Chưa trừ ship, phí sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
  */
 export type SalesDashboardProfit = {
     /**
@@ -11966,7 +11983,7 @@ export type ReplaceStockDocumentLinesResponses = {
 export type ReplaceStockDocumentLinesResponse = ReplaceStockDocumentLinesResponses[keyof ReplaceStockDocumentLinesResponses];
 
 export type PostStockDocumentData = {
-    body: StockDocumentVersion;
+    body: PostStockDocumentRequest;
     headers: {
         /**
          * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
