@@ -54,7 +54,8 @@ WHERE id = @id
 RETURNING *;
 
 -- name: ListAffiliates :many
--- Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT). Kèm số dư chờ duyệt, được duyệt.
+-- Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT); erased: chỉ hồ sơ đã xóa, không thì chỉ hồ sơ chưa xóa.
+-- Điều kiện lọc phải khớp CountAffiliates. Kèm số dư chờ duyệt, được duyệt.
 SELECT sqlc.embed(a),
        (p.affiliate_id IS NOT NULL)::bool AS has_profile,
        (p.verified_at IS NOT NULL)::bool  AS profile_verified,
@@ -81,17 +82,21 @@ CROSS JOIN LATERAL (
       AND t.attributed_at >= @since::timestamptz
 ) AS r
 WHERE (sqlc.narg(status)::text IS NULL OR a.status = sqlc.narg(status)::text)
+  AND (a.erased_at IS NOT NULL) = @erased::bool
+  AND (sqlc.narg(tier)::text IS NULL OR a.tier = sqlc.narg(tier)::text)
   AND (@search::text = '' OR a.full_name ILIKE '%' || @search::text || '%' OR a.code ILIKE '%' || @search::text || '%')
   AND (sqlc.narg(before)::uuid IS NULL OR a.id < sqlc.narg(before)::uuid)
 ORDER BY a.id DESC
 LIMIT @lim::int;
 
 -- name: AffiliateListSummary :one
--- Ô số đầu màn Danh sách CTV: tổng chờ chi (số dư được duyệt), số CTV đủ ngưỡng, CTV có đơn từ @since, doanh thu đã giao
+-- Ô số đầu màn Danh sách CTV: tổng chờ chi (số dư được duyệt, bỏ hồ sơ đã xóa), số CTV đủ ngưỡng, CTV có đơn từ @since, doanh thu đã giao
 -- (tiền tính hoa hồng của món giao xong) của đơn ghi nhận trong tháng này và tháng trước.
 WITH b AS (
     SELECT e.affiliate_id, sum(e.amount) AS approved
-    FROM affiliate.affiliate_ledger_entries AS e WHERE e.account = 'approved' GROUP BY e.affiliate_id
+    FROM affiliate.affiliate_ledger_entries AS e
+    JOIN affiliate.affiliates AS a ON a.tenant_id = e.tenant_id AND a.id = e.affiliate_id AND a.erased_at IS NULL
+    WHERE e.account = 'approved' GROUP BY e.affiliate_id
 ), d AS (
     SELECT t.attributed_at, t.affiliate_id, coalesce(sum(c.eligible_amount), 0) AS delivered
     FROM affiliate.affiliate_attributions AS t
@@ -107,7 +112,16 @@ SELECT coalesce((SELECT sum(approved) FROM b), 0)::bigint                       
        coalesce((SELECT sum(delivered) FROM d WHERE attributed_at < @month_start::timestamptz), 0)::bigint  AS prev_month_delivered;
 
 -- name: CountAffiliates :many
-SELECT status, count(*)::int AS n FROM affiliate.affiliates GROUP BY status;
+-- Số CTV theo trạng thái, cùng điều kiện lọc với ListAffiliates (trừ trạng thái).
+SELECT a.status, count(*)::int AS n FROM affiliate.affiliates AS a
+WHERE (a.erased_at IS NOT NULL) = @erased::bool
+  AND (sqlc.narg(tier)::text IS NULL OR a.tier = sqlc.narg(tier)::text)
+  AND (@search::text = '' OR a.full_name ILIKE '%' || @search::text || '%' OR a.code ILIKE '%' || @search::text || '%')
+GROUP BY a.status;
+
+-- name: PhoneOwner :one
+-- Hồ sơ chưa xóa đang giữ SĐT, khác hồ sơ @self.
+SELECT id FROM affiliate.affiliates WHERE phone = @phone AND erased_at IS NULL AND id <> @self::uuid;
 
 -- name: FindCustomerByPhone :one
 -- Hồ sơ khách giữ danh tính SĐT (để so địa chỉ, tự mua).

@@ -54,7 +54,9 @@ func (q *Queries) ActiveByCode(ctx context.Context, code string) (AffiliateAffil
 const affiliateListSummary = `-- name: AffiliateListSummary :one
 WITH b AS (
     SELECT e.affiliate_id, sum(e.amount) AS approved
-    FROM affiliate.affiliate_ledger_entries AS e WHERE e.account = 'approved' GROUP BY e.affiliate_id
+    FROM affiliate.affiliate_ledger_entries AS e
+    JOIN affiliate.affiliates AS a ON a.tenant_id = e.tenant_id AND a.id = e.affiliate_id AND a.erased_at IS NULL
+    WHERE e.account = 'approved' GROUP BY e.affiliate_id
 ), d AS (
     SELECT t.attributed_at, t.affiliate_id, coalesce(sum(c.eligible_amount), 0) AS delivered
     FROM affiliate.affiliate_attributions AS t
@@ -85,7 +87,7 @@ type AffiliateListSummaryRow struct {
 	PrevMonthDelivered int64
 }
 
-// Ô số đầu màn Danh sách CTV: tổng chờ chi (số dư được duyệt), số CTV đủ ngưỡng, CTV có đơn từ @since, doanh thu đã giao
+// Ô số đầu màn Danh sách CTV: tổng chờ chi (số dư được duyệt, bỏ hồ sơ đã xóa), số CTV đủ ngưỡng, CTV có đơn từ @since, doanh thu đã giao
 // (tiền tính hoa hồng của món giao xong) của đơn ghi nhận trong tháng này và tháng trước.
 func (q *Queries) AffiliateListSummary(ctx context.Context, arg AffiliateListSummaryParams) (AffiliateListSummaryRow, error) {
 	row := q.db.QueryRow(ctx, affiliateListSummary,
@@ -117,16 +119,27 @@ func (q *Queries) CountActive(ctx context.Context) (int32, error) {
 }
 
 const countAffiliates = `-- name: CountAffiliates :many
-SELECT status, count(*)::int AS n FROM affiliate.affiliates GROUP BY status
+SELECT a.status, count(*)::int AS n FROM affiliate.affiliates AS a
+WHERE (a.erased_at IS NOT NULL) = $1::bool
+  AND ($2::text IS NULL OR a.tier = $2::text)
+  AND ($3::text = '' OR a.full_name ILIKE '%' || $3::text || '%' OR a.code ILIKE '%' || $3::text || '%')
+GROUP BY a.status
 `
+
+type CountAffiliatesParams struct {
+	Erased bool
+	Tier   pgtype.Text
+	Search string
+}
 
 type CountAffiliatesRow struct {
 	Status string
 	N      int32
 }
 
-func (q *Queries) CountAffiliates(ctx context.Context) ([]CountAffiliatesRow, error) {
-	rows, err := q.db.Query(ctx, countAffiliates)
+// Số CTV theo trạng thái, cùng điều kiện lọc với ListAffiliates (trừ trạng thái).
+func (q *Queries) CountAffiliates(ctx context.Context, arg CountAffiliatesParams) ([]CountAffiliatesRow, error) {
+	rows, err := q.db.Query(ctx, countAffiliates, arg.Erased, arg.Tier, arg.Search)
 	if err != nil {
 		return nil, err
 	}
@@ -490,15 +503,19 @@ CROSS JOIN LATERAL (
       AND t.attributed_at >= $1::timestamptz
 ) AS r
 WHERE ($2::text IS NULL OR a.status = $2::text)
-  AND ($3::text = '' OR a.full_name ILIKE '%' || $3::text || '%' OR a.code ILIKE '%' || $3::text || '%')
-  AND ($4::uuid IS NULL OR a.id < $4::uuid)
+  AND (a.erased_at IS NOT NULL) = $3::bool
+  AND ($4::text IS NULL OR a.tier = $4::text)
+  AND ($5::text = '' OR a.full_name ILIKE '%' || $5::text || '%' OR a.code ILIKE '%' || $5::text || '%')
+  AND ($6::uuid IS NULL OR a.id < $6::uuid)
 ORDER BY a.id DESC
-LIMIT $5::int
+LIMIT $7::int
 `
 
 type ListAffiliatesParams struct {
 	Since  time.Time
 	Status pgtype.Text
+	Erased bool
+	Tier   pgtype.Text
 	Search string
 	Before *uuid.UUID
 	Lim    int32
@@ -514,11 +531,14 @@ type ListAffiliatesRow struct {
 	DeliveredRecent    int64
 }
 
-// Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT). Kèm số dư chờ duyệt, được duyệt.
+// Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT); erased: chỉ hồ sơ đã xóa, không thì chỉ hồ sơ chưa xóa.
+// Điều kiện lọc phải khớp CountAffiliates. Kèm số dư chờ duyệt, được duyệt.
 func (q *Queries) ListAffiliates(ctx context.Context, arg ListAffiliatesParams) ([]ListAffiliatesRow, error) {
 	rows, err := q.db.Query(ctx, listAffiliates,
 		arg.Since,
 		arg.Status,
+		arg.Erased,
+		arg.Tier,
 		arg.Search,
 		arg.Before,
 		arg.Lim,
@@ -678,6 +698,23 @@ func (q *Queries) LockAffiliates(ctx context.Context, ids []uuid.UUID) ([]uuid.U
 		return nil, err
 	}
 	return items, nil
+}
+
+const phoneOwner = `-- name: PhoneOwner :one
+SELECT id FROM affiliate.affiliates WHERE phone = $1 AND erased_at IS NULL AND id <> $2::uuid
+`
+
+type PhoneOwnerParams struct {
+	Phone string
+	Self  uuid.UUID
+}
+
+// Hồ sơ chưa xóa đang giữ SĐT, khác hồ sơ @self.
+func (q *Queries) PhoneOwner(ctx context.Context, arg PhoneOwnerParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, phoneOwner, arg.Phone, arg.Self)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const publishTerms = `-- name: PublishTerms :one

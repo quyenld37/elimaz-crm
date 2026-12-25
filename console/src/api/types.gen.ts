@@ -23,6 +23,10 @@ export type Error = {
      */
     ownerId?: string;
     /**
+     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+     */
+    affiliateId?: string;
+    /**
      * Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước
      */
     blockingMergeId?: string;
@@ -9141,6 +9145,10 @@ export type AffiliateListItem = Affiliate & {
 };
 
 export type AffiliateList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<AffiliateListItem>;
     counts: {
         [key: string]: number;
@@ -9446,6 +9454,10 @@ export type Commission = {
 };
 
 export type CommissionList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<Commission>;
     nextCursor?: string;
     summary?: CommissionSummary;
@@ -9460,6 +9472,10 @@ export type CommissionPayoutRef = {
 };
 
 export type CommissionDetail = {
+    /**
+     * Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc
+     */
+    ruleName?: string;
     commission: Commission;
     attribution: Attribution;
     ledger: Array<LedgerEntry>;
@@ -25056,6 +25072,11 @@ export type ListAffiliatesData = {
     query?: {
         status?: AffiliateStatus;
         q?: string;
+        tier?: AffiliateTier;
+        /**
+         * true: chỉ hồ sơ đã xóa; mặc định bỏ hồ sơ đã xóa
+         */
+        erased?: boolean;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -25993,6 +26014,7 @@ export type ListAffiliateCommissionsData = {
     body?: never;
     path?: never;
     query?: {
+        q?: string;
         status?: CommissionStatus;
         missingRule?: boolean;
         affiliateId?: string;

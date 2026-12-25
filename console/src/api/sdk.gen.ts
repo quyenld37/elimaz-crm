@@ -4315,7 +4315,7 @@ export const closeWatch = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không theo SĐT)
+ * Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc họ tên (không theo SĐT)
  */
 export const listAffiliates = <ThrowOnError extends boolean = false>(options?: Options<ListAffiliatesData, ThrowOnError>): RequestResult<ListAffiliatesResponses, ListAffiliatesErrors, ThrowOnError> => (options?.client ?? client).get<ListAffiliatesResponses, ListAffiliatesErrors, ThrowOnError>({ url: '/api/v1/affiliates', ...options });
 
@@ -4588,7 +4588,7 @@ export const setAffiliateOrderAttribution = <ThrowOnError extends boolean = fals
 });
 
 /**
- * Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn)
+ * Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV hoặc mã đơn)
  */
 export const listAffiliateCommissions = <ThrowOnError extends boolean = false>(options?: Options<ListAffiliateCommissionsData, ThrowOnError>): RequestResult<ListAffiliateCommissionsResponses, ListAffiliateCommissionsErrors, ThrowOnError> => (options?.client ?? client).get<ListAffiliateCommissionsResponses, ListAffiliateCommissionsErrors, ThrowOnError>({ url: '/api/v1/affiliate-commissions', ...options });
 

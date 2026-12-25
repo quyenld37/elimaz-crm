@@ -1492,10 +1492,17 @@ func (*AffiliateLedger) getAffiliateLedgerRes() {}
 
 // Ref: #/components/schemas/AffiliateList
 type AffiliateList struct {
+	// Số dòng của bộ lọc đang xem, mọi trang.
+	Total      int32                   `json:"total"`
 	Items      []AffiliateListItem     `json:"items"`
 	Counts     AffiliateListCounts     `json:"counts"`
 	NextCursor OptString               `json:"nextCursor"`
 	Summary    OptAffiliateListSummary `json:"summary"`
+}
+
+// GetTotal returns the value of Total.
+func (s *AffiliateList) GetTotal() int32 {
+	return s.Total
 }
 
 // GetItems returns the value of Items.
@@ -1516,6 +1523,11 @@ func (s *AffiliateList) GetNextCursor() OptString {
 // GetSummary returns the value of Summary.
 func (s *AffiliateList) GetSummary() OptAffiliateListSummary {
 	return s.Summary
+}
+
+// SetTotal sets the value of Total.
+func (s *AffiliateList) SetTotal(val int32) {
+	s.Total = val
 }
 
 // SetItems sets the value of Items.
@@ -14085,10 +14097,17 @@ func (s *Commission) SetCreatedAt(val time.Time) {
 
 // Ref: #/components/schemas/CommissionDetail
 type CommissionDetail struct {
+	// Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc.
+	RuleName    OptString             `json:"ruleName"`
 	Commission  Commission            `json:"commission"`
 	Attribution Attribution           `json:"attribution"`
 	Ledger      []LedgerEntry         `json:"ledger"`
 	Payouts     []CommissionPayoutRef `json:"payouts"`
+}
+
+// GetRuleName returns the value of RuleName.
+func (s *CommissionDetail) GetRuleName() OptString {
+	return s.RuleName
 }
 
 // GetCommission returns the value of Commission.
@@ -14109,6 +14128,11 @@ func (s *CommissionDetail) GetLedger() []LedgerEntry {
 // GetPayouts returns the value of Payouts.
 func (s *CommissionDetail) GetPayouts() []CommissionPayoutRef {
 	return s.Payouts
+}
+
+// SetRuleName sets the value of RuleName.
+func (s *CommissionDetail) SetRuleName(val OptString) {
+	s.RuleName = val
 }
 
 // SetCommission sets the value of Commission.
@@ -14135,9 +14159,16 @@ func (*CommissionDetail) getAffiliateCommissionRes() {}
 
 // Ref: #/components/schemas/CommissionList
 type CommissionList struct {
+	// Số dòng của bộ lọc đang xem, mọi trang.
+	Total      int32                `json:"total"`
 	Items      []Commission         `json:"items"`
 	NextCursor OptString            `json:"nextCursor"`
 	Summary    OptCommissionSummary `json:"summary"`
+}
+
+// GetTotal returns the value of Total.
+func (s *CommissionList) GetTotal() int32 {
+	return s.Total
 }
 
 // GetItems returns the value of Items.
@@ -14153,6 +14184,11 @@ func (s *CommissionList) GetNextCursor() OptString {
 // GetSummary returns the value of Summary.
 func (s *CommissionList) GetSummary() OptCommissionSummary {
 	return s.Summary
+}
+
+// SetTotal sets the value of Total.
+func (s *CommissionList) SetTotal(val int32) {
+	s.Total = val
 }
 
 // SetItems sets the value of Items.
@@ -22697,6 +22733,8 @@ type Error struct {
 	Available OptInt32 `json:"available"`
 	// Chỉ có ở identity_taken — gốc của khách đang giữ danh tính.
 	OwnerId OptUUID `json:"ownerId"`
+	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT.
+	AffiliateId OptUUID `json:"affiliateId"`
 	// Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước.
 	BlockingMergeId OptUUID               `json:"blockingMergeId"`
 	Reason          OptCouponRejectReason `json:"reason"`
@@ -22770,6 +22808,11 @@ func (s *Error) GetAvailable() OptInt32 {
 // GetOwnerId returns the value of OwnerId.
 func (s *Error) GetOwnerId() OptUUID {
 	return s.OwnerId
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *Error) GetAffiliateId() OptUUID {
+	return s.AffiliateId
 }
 
 // GetBlockingMergeId returns the value of BlockingMergeId.
@@ -22900,6 +22943,11 @@ func (s *Error) SetAvailable(val OptInt32) {
 // SetOwnerId sets the value of OwnerId.
 func (s *Error) SetOwnerId(val OptUUID) {
 	s.OwnerId = val
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *Error) SetAffiliateId(val OptUUID) {
+	s.AffiliateId = val
 }
 
 // SetBlockingMergeId sets the value of BlockingMergeId.
