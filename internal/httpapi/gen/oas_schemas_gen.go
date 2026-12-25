@@ -22999,6 +22999,7 @@ func (*ErrorStatusCode) getSalesCarriersReportRes()         {}
 func (*ErrorStatusCode) getSalesDashboardRes()              {}
 func (*ErrorStatusCode) getSalesDiscountsReportRes()        {}
 func (*ErrorStatusCode) getSalesOrdersReportRes()           {}
+func (*ErrorStatusCode) getSalesOverviewRes()               {}
 func (*ErrorStatusCode) getSalesReportFiltersRes()          {}
 func (*ErrorStatusCode) getSalesReportRunFileRes()          {}
 func (*ErrorStatusCode) getSalesReportRunRes()              {}
@@ -55433,6 +55434,276 @@ func (s *SalesOrdersRow) SetShipped(val OptReportCount) {
 // SetSuccessRateBp sets the value of SuccessRateBp.
 func (s *SalesOrdersRow) SetSuccessRateBp(val NilReportRateBp) {
 	s.SuccessRateBp = val
+}
+
+// Ref: #/components/schemas/SalesOverview
+type SalesOverview struct {
+	From  time.Time          `json:"from"`
+	To    time.Time          `json:"to"`
+	Total SalesOverviewTotal `json:"total"`
+	// Facebook, web, manual luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn.
+	Channels []SalesOverviewChannelRow `json:"channels"`
+	// Số của kỳ đang xem theo ngày giờ Việt Nam và kênh; ngày, kênh không có đơn thì
+	// không có dòng.
+	Days []SalesOverviewDayRow `json:"days"`
+}
+
+// GetFrom returns the value of From.
+func (s *SalesOverview) GetFrom() time.Time {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *SalesOverview) GetTo() time.Time {
+	return s.To
+}
+
+// GetTotal returns the value of Total.
+func (s *SalesOverview) GetTotal() SalesOverviewTotal {
+	return s.Total
+}
+
+// GetChannels returns the value of Channels.
+func (s *SalesOverview) GetChannels() []SalesOverviewChannelRow {
+	return s.Channels
+}
+
+// GetDays returns the value of Days.
+func (s *SalesOverview) GetDays() []SalesOverviewDayRow {
+	return s.Days
+}
+
+// SetFrom sets the value of From.
+func (s *SalesOverview) SetFrom(val time.Time) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *SalesOverview) SetTo(val time.Time) {
+	s.To = val
+}
+
+// SetTotal sets the value of Total.
+func (s *SalesOverview) SetTotal(val SalesOverviewTotal) {
+	s.Total = val
+}
+
+// SetChannels sets the value of Channels.
+func (s *SalesOverview) SetChannels(val []SalesOverviewChannelRow) {
+	s.Channels = val
+}
+
+// SetDays sets the value of Days.
+func (s *SalesOverview) SetDays(val []SalesOverviewDayRow) {
+	s.Days = val
+}
+
+func (*SalesOverview) getSalesOverviewRes() {}
+
+// Ref: #/components/schemas/SalesOverviewChannelKey
+type SalesOverviewChannelKey string
+
+const (
+	SalesOverviewChannelKeyFacebook SalesOverviewChannelKey = "facebook"
+	SalesOverviewChannelKeyWeb      SalesOverviewChannelKey = "web"
+	SalesOverviewChannelKeyManual   SalesOverviewChannelKey = "manual"
+	SalesOverviewChannelKeyUnknown  SalesOverviewChannelKey = "unknown"
+)
+
+// AllValues returns all SalesOverviewChannelKey values.
+func (SalesOverviewChannelKey) AllValues() []SalesOverviewChannelKey {
+	return []SalesOverviewChannelKey{
+		SalesOverviewChannelKeyFacebook,
+		SalesOverviewChannelKeyWeb,
+		SalesOverviewChannelKeyManual,
+		SalesOverviewChannelKeyUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SalesOverviewChannelKey) MarshalText() ([]byte, error) {
+	switch s {
+	case SalesOverviewChannelKeyFacebook:
+		return []byte(s), nil
+	case SalesOverviewChannelKeyWeb:
+		return []byte(s), nil
+	case SalesOverviewChannelKeyManual:
+		return []byte(s), nil
+	case SalesOverviewChannelKeyUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SalesOverviewChannelKey) UnmarshalText(data []byte) error {
+	switch SalesOverviewChannelKey(data) {
+	case SalesOverviewChannelKeyFacebook:
+		*s = SalesOverviewChannelKeyFacebook
+		return nil
+	case SalesOverviewChannelKeyWeb:
+		*s = SalesOverviewChannelKeyWeb
+		return nil
+	case SalesOverviewChannelKeyManual:
+		*s = SalesOverviewChannelKeyManual
+		return nil
+	case SalesOverviewChannelKeyUnknown:
+		*s = SalesOverviewChannelKeyUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/SalesOverviewChannelRow
+type SalesOverviewChannelRow struct {
+	Channel  SalesOverviewChannelKey `json:"channel"`
+	Now      SalesOverviewTrio       `json:"now"`
+	Previous SalesOverviewTrio       `json:"previous"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *SalesOverviewChannelRow) GetChannel() SalesOverviewChannelKey {
+	return s.Channel
+}
+
+// GetNow returns the value of Now.
+func (s *SalesOverviewChannelRow) GetNow() SalesOverviewTrio {
+	return s.Now
+}
+
+// GetPrevious returns the value of Previous.
+func (s *SalesOverviewChannelRow) GetPrevious() SalesOverviewTrio {
+	return s.Previous
+}
+
+// SetChannel sets the value of Channel.
+func (s *SalesOverviewChannelRow) SetChannel(val SalesOverviewChannelKey) {
+	s.Channel = val
+}
+
+// SetNow sets the value of Now.
+func (s *SalesOverviewChannelRow) SetNow(val SalesOverviewTrio) {
+	s.Now = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *SalesOverviewChannelRow) SetPrevious(val SalesOverviewTrio) {
+	s.Previous = val
+}
+
+// Ref: #/components/schemas/SalesOverviewDayRow
+type SalesOverviewDayRow struct {
+	Date    time.Time               `json:"date"`
+	Channel SalesOverviewChannelKey `json:"channel"`
+	Revenue Money                   `json:"revenue"`
+	Orders  ReportCount             `json:"orders"`
+}
+
+// GetDate returns the value of Date.
+func (s *SalesOverviewDayRow) GetDate() time.Time {
+	return s.Date
+}
+
+// GetChannel returns the value of Channel.
+func (s *SalesOverviewDayRow) GetChannel() SalesOverviewChannelKey {
+	return s.Channel
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *SalesOverviewDayRow) GetRevenue() Money {
+	return s.Revenue
+}
+
+// GetOrders returns the value of Orders.
+func (s *SalesOverviewDayRow) GetOrders() ReportCount {
+	return s.Orders
+}
+
+// SetDate sets the value of Date.
+func (s *SalesOverviewDayRow) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetChannel sets the value of Channel.
+func (s *SalesOverviewDayRow) SetChannel(val SalesOverviewChannelKey) {
+	s.Channel = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *SalesOverviewDayRow) SetRevenue(val Money) {
+	s.Revenue = val
+}
+
+// SetOrders sets the value of Orders.
+func (s *SalesOverviewDayRow) SetOrders(val ReportCount) {
+	s.Orders = val
+}
+
+// Ref: #/components/schemas/SalesOverviewTotal
+type SalesOverviewTotal struct {
+	Now      SalesOverviewTrio `json:"now"`
+	Previous SalesOverviewTrio `json:"previous"`
+}
+
+// GetNow returns the value of Now.
+func (s *SalesOverviewTotal) GetNow() SalesOverviewTrio {
+	return s.Now
+}
+
+// GetPrevious returns the value of Previous.
+func (s *SalesOverviewTotal) GetPrevious() SalesOverviewTrio {
+	return s.Previous
+}
+
+// SetNow sets the value of Now.
+func (s *SalesOverviewTotal) SetNow(val SalesOverviewTrio) {
+	s.Now = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *SalesOverviewTotal) SetPrevious(val SalesOverviewTrio) {
+	s.Previous = val
+}
+
+// Revenue: tiền hàng sau mọi giảm giá, không gồm phí ship; orders: số đơn; items:
+// tổng số lượng sản phẩm của các dòng đơn.
+// Ref: #/components/schemas/SalesOverviewTrio
+type SalesOverviewTrio struct {
+	Revenue Money       `json:"revenue"`
+	Orders  ReportCount `json:"orders"`
+	Items   ReportCount `json:"items"`
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *SalesOverviewTrio) GetRevenue() Money {
+	return s.Revenue
+}
+
+// GetOrders returns the value of Orders.
+func (s *SalesOverviewTrio) GetOrders() ReportCount {
+	return s.Orders
+}
+
+// GetItems returns the value of Items.
+func (s *SalesOverviewTrio) GetItems() ReportCount {
+	return s.Items
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *SalesOverviewTrio) SetRevenue(val Money) {
+	s.Revenue = val
+}
+
+// SetOrders sets the value of Orders.
+func (s *SalesOverviewTrio) SetOrders(val ReportCount) {
+	s.Orders = val
+}
+
+// SetItems sets the value of Items.
+func (s *SalesOverviewTrio) SetItems(val ReportCount) {
+	s.Items = val
 }
 
 // Ref: #/components/schemas/SalesReportFilters

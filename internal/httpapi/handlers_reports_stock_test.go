@@ -7,20 +7,28 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
+// newReportSeed mở database thử, máy chủ khóa của thẻ truy cập, tenant A và bộ dựng dữ liệu báo cáo của tenant đó.
+func newReportSeed(t *testing.T) (staff *testkit.Staff, keys *cfaccesstest.AccessKeys, tenant uuid.UUID, seed *reportseed.Seed) {
+	t.Helper()
+	staff, keys = testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
+	tenant = staff.Tenant(t, "A")
+	return staff, keys, tenant, reportseed.New(t, staff.Owner, tenant)
+}
+
 // GET /api/v1/reports/inventory/stock và /movements (Task 234): dạng JSON đúng hợp đồng (nguồn live, không
 // firstSnapshotDay khi chưa chụp; nextCursor khi còn trang); người chỉ có kho W1 không thấy W2, lọc W2 → 403 forbidden;
 // ngày đã qua chưa chụp → 404 no_snapshot; ngày mai → 400 bad_date; xuất nhập tồn kỳ 15/11 đúng số.
 func TestReportsStock_Report(t *testing.T) {
 	t.Parallel()
-	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
-	tenant := staff.Tenant(t, "A")
-	seed := reportseed.New(t, staff.Owner, tenant)
+	staff, keys, tenant, seed := newReportSeed(t)
 	w1, w2 := seed.Warehouse("Kho 1"), seed.Warehouse("Kho 2")
 	a, b := seed.Variant(seed.Own(), "Áo A", "AO-A-S"), seed.Variant(seed.Own(), "Áo A", "AO-A-M")
 	at := time.Date(2026, 11, 15, 10, 0, 0, 0, reporting.VN)
