@@ -3317,6 +3317,22 @@ func (UnimplementedHandler) ListTags(ctx context.Context) (r ListTagsRes, _ erro
 	return r, ht.ErrNotImplemented
 }
 
+// ListTopSellers implements listTopSellers operation.
+//
+// Cùng tập hàng với getSalesRevenue (hàng khách đã nhận theo ngày giao cuối, hàng
+// khách trả theo ngày kho nhận; đổi hàng tính cả món cũ trả về và món mới giao)
+// nên Tổng của hai báo cáo cùng kỳ bằng nhau khi không lọc sản phẩm, danh mục.
+// Bằng nhau thì xếp theo SKU. Người thiếu catalog.cost.read không nhận profit,
+// missingCost, và sort=profit trả 403. onHand chỉ có khi người gọi có
+// report.inventory.read ở mọi kho đang lọc; không lọc kho thì là tồn ở các kho
+// người gọi được xem. Người chỉ có quyền xem báo cáo bán hàng (report.sales.read)
+// trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/top-sellers
+func (UnimplementedHandler) ListTopSellers(ctx context.Context, params ListTopSellersParams) (r ListTopSellersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListTrafficSources implements listTrafficSources operation.
 //
 // Nguồn đơn của shop theo vị trí (Task M2-15).

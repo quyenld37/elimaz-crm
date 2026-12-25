@@ -260,17 +260,21 @@ function rules(method: string, url: URL, path: string, body: Obj): Reply | undef
   return ok(withWards(next));
 }
 
-/** Tên xã theo danh mục giả của fakeDon, như máy chủ trả kèm mức phí. */
-function withWards(r: Rule): Rule {
-  if (r.wardCodes.length === 0) return { ...r, wards: [] };
+/** Mọi tỉnh, xã của danh mục giả của fakeDon. */
+function allUnits() {
   const units = (query: string) =>
     (
       donGia("GET", new URL(`http://gia/api/v1/admin-units${query}`), {})?.body as {
         items: { code: string; name: string }[];
       }
     ).items;
-  const all = units("").flatMap((p) => units(`?parent=${p.code}`));
-  // Mã không còn trong danh mục thì máy chủ trả chính mã đó làm tên.
+  return units("").flatMap((p) => units(`?parent=${p.code}`));
+}
+
+/** Tên xã kèm mức phí. Mã không còn trong danh mục thì máy chủ trả chính mã đó làm tên. */
+function withWards(r: Rule): Rule {
+  if (r.wardCodes.length === 0) return { ...r, wards: [] };
+  const all = allUnits();
   return { ...r, wards: r.wardCodes.map((code) => ({ code, name: all.find((u) => u.code === code)?.name ?? code })) };
 }
 
@@ -316,14 +320,20 @@ function shop(method: string, body: Obj, manage: boolean): Reply {
   return ok(view());
 }
 
+/** Máy chủ trả thêm tên xã khi kho đã có xã và mã còn trong danh mục. */
+function withWardName(p: Obj): Obj {
+  const name = allUnits().find((u) => u.code === p.wardCode)?.name;
+  return name === undefined ? p : { ...p, wardName: name };
+}
+
 function pickup(method: string, id: string, body: Obj): Reply {
   const old = PICKUPS.get(id);
   if (old === undefined) return err(404, "not_found");
-  if (method === "GET") return ok(old);
+  if (method === "GET") return ok(withWardName(old));
   if (body.version !== old.version) return err(409, "version_conflict");
   const next = { ...old, ...body, phone: vnPhone(body.phone), version: old.version + 1 };
   PICKUPS.set(id, next);
-  return ok(next);
+  return ok(withWardName(next));
 }
 
 /** Như CreateSource, UpdateSource của máy chủ: bỏ trắng hai đầu, tên trùng phân biệt hoa thường, so version. */

@@ -225,7 +225,8 @@ func viewReadExceptions() map[string][]string {
 		},
 		// inventory đối chiếu đêm đơn vị suất flash sale với trạng thái đợt và dòng đơn (kế hoạch M5 Task 202) mà không
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).
-		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v"},
+		// Tên xã của địa chỉ lấy hàng của kho (màn Cài đặt chung) mà không nhập gói customer.
+		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v", "customer.admin_units_v"},
 		// affiliate chỉ nghe sự kiện order.*, đọc lại số của đơn, khách, COD qua view, không nhập gói nào (Task 282).
 		"affiliate": {
 			"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v",
@@ -256,6 +257,8 @@ func viewReadExceptions() map[string][]string {
 			"promotion.coupon_redemptions_v", "promotion.web_campaigns_v", "ord.order_campaign_lines_v",
 			// Doanh thu, Bán chạy (BC-2, BC-3): Giá vốn đã lưu lúc giao của dòng đơn.
 			"inventory.order_item_costs_v",
+			// Bán chạy (BC-3): lọc theo danh mục, gồm cả danh mục con.
+			"catalog.categories_v",
 		},
 	}
 }
