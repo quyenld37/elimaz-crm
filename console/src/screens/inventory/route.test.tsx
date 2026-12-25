@@ -6,19 +6,19 @@ import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
   expect(routeRows(screens)).toEqual([
-    ["/kho/ton", "Tồn kho", "Kho", "inventory.read", false, [], 10],
-    // Task 328: Phiếu kho (danh sách trên menu, trang soạn ẩn).
-    ["/kho/phieu", "Phiếu kho", "Kho", "inventory.read", false, ["/kho/phieu/:id"], 20],
+    ["/kho/ton", "Tồn kho", "Kho", "inventory.read", true, [], 10],
+    // Task 328: Xuất nhập kho (danh sách trên menu, trang soạn ẩn).
+    ["/kho/phieu", "Xuất nhập kho", "Kho", "inventory.read", false, ["/kho/phieu/:id"], 20],
     ["/kho/phieu/:id", "Phiếu kho", "Kho", "inventory.read", true, [], 20],
     // Task 329: Kiểm kho; mỗi phiên một đường dẫn riêng (trang ẩn, làm sáng mục Kiểm kho).
     ["/kho/kiem-kho", "Kiểm kho", "Kho", "inventory.stocktake", false, ["/kho/kiem-kho/:id"], 30],
     ["/kho/kiem-kho/:id", "Kiểm kho", "Kho", "inventory.stocktake", true, [], 31],
     // Task 327: Nhà cung cấp.
-    ["/kho/nha-cung-cap", "Nhà cung cấp", "Kho", "inventory.read", false, [], 40],
-    // Task 273 (M7-28): Kiểm kho mở sổ không có mục menu; Hàng hoàn đơn cũ ngay sau Nhận hàng hoàn.
+    ["/kho/nha-cung-cap", "Nhà cung cấp", "Kho", "inventory.read", true, [], 40],
+    // Task 273 (M7-28): Kiểm kho mở sổ không có mục menu; đường cũ, chuyển về Xuất nhập kho.
     ["/kho/mo-so", "Kiểm kho mở sổ", "Kho", "inventory.stocktake.opening", true, [], 32],
     ["/kho/mo-so/:id", "Kiểm kho mở sổ", "Kho", "inventory.stocktake.opening", true, [], 33],
-    ["/kho/hang-hoan-cu", "Hàng hoàn đơn cũ", "Kho", "inventory.legacy_return.create", false, [], 16],
+    ["/kho/hang-hoan-cu", "Hàng hoàn đơn cũ", "Kho", "inventory.legacy_return.create", true, [], 16],
   ]);
 });
 
