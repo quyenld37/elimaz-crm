@@ -123,7 +123,9 @@ func TestRevenue_Placed(t *testing.T) {
 		History:   stepsAt(at, "new", "confirmed"),
 		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "returning", CreatedAt: at}},
 	})
-	gone := e.one(t, "XOA", 1, 10_000_000, 0, stepsAt(at, "new", "confirmed", "delivered"))
+	// Chỉ đơn hủy mới xóa được. Đơn này có phần đã giao, nên chỉ điều kiện deleted_at loại được nó khỏi cột giao.
+	gone := e.one(t, "XOA", 2, 10_000_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "cancelled"))
+	e.issue(t, gone, issue{pos: 1, partQty: 1})
 	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET deleted_at = now() WHERE id = $1", gone)
 	e.wantRevenue(t, "đơn đặt", e.all, byDay(t, "2026-11-17", "2026-11-17"),
 		"2026-11-17: đặt 111, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
