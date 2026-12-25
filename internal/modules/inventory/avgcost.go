@@ -68,8 +68,8 @@ func ReplayCost(events []CostEvent) *int64 {
 	return cost
 }
 
-// lockCosts khóa Giá vốn (chèn dòng trống khi chưa có) rồi số dư mọi kho của các mã, đúng thứ tự ADR-46 nhóm 11, và trả
-// Giá vốn đang lưu của từng mã (nil: chưa có).
+// lockCosts khóa Giá vốn của các mã (chèn dòng trống khi chưa có) và trả số đang lưu của từng mã (nil: chưa có). Gọi
+// trước khi chèn hay khóa số dư (ADR-46 nhóm 11).
 func lockCosts(ctx context.Context, q *store.Queries, variantIDs []uuid.UUID) (map[uuid.UUID]*int64, error) {
 	if err := q.EnsureVariantCosts(ctx, variantIDs); err != nil {
 		return nil, fmt.Errorf("chèn dòng giá vốn: %w", err)
@@ -78,15 +78,25 @@ func lockCosts(ctx context.Context, q *store.Queries, variantIDs []uuid.UUID) (m
 	if err != nil {
 		return nil, fmt.Errorf("khóa giá vốn: %w", err)
 	}
-	if _, err := q.LockOnHandOfVariants(ctx, variantIDs); err != nil {
-		return nil, fmt.Errorf("khóa số dư mọi kho: %w", err)
-	}
 	out := make(map[uuid.UUID]*int64, len(rows))
 	for _, r := range rows {
 		out[r.VariantID] = nil
 		if r.AvgCost.Valid {
 			out[r.VariantID] = &r.AvgCost.Int64
 		}
+	}
+	return out, nil
+}
+
+// lockOnHand khóa số dư mọi kho của các mã (sau lockCosts) và trả on_hand cộng mọi kho của từng mã.
+func lockOnHand(ctx context.Context, q *store.Queries, variantIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	rows, err := q.LockOnHandOfVariants(ctx, variantIDs)
+	if err != nil {
+		return nil, fmt.Errorf("khóa số dư mọi kho: %w", err)
+	}
+	out := make(map[uuid.UUID]int64, len(variantIDs))
+	for _, r := range rows {
+		out[r.VariantID] += int64(r.OnHand)
 	}
 	return out, nil
 }
@@ -107,11 +117,14 @@ func setCost(ctx context.Context, q *store.Queries, variantID uuid.UUID, old, ne
 }
 
 // recomputeCosts dựng lại Giá vốn của các mã từ sổ và dòng phiếu hiện tại (ListCostEvents) trong tx của bên gọi, dưới
-// khóa của lockCosts. Bên gọi đã khóa phiếu (nếu có) trước và chưa khóa số dư ngoài các mã này.
+// khóa Giá vốn và số dư mọi kho. Bên gọi đã khóa phiếu (nếu có) trước và chưa khóa số dư ngoài các mã này.
 func (w Writer) recomputeCosts(ctx context.Context, tx pgx.Tx, variantIDs []uuid.UUID) error {
 	q := store.New(tx)
 	old, err := lockCosts(ctx, q, variantIDs)
 	if err != nil {
+		return err
+	}
+	if _, err := lockOnHand(ctx, q, variantIDs); err != nil {
 		return err
 	}
 	rows, err := q.ListCostEvents(ctx, variantIDs)
