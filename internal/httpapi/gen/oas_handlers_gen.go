@@ -18267,6 +18267,101 @@ func (s *Server) handleGetSalesOrdersReportRequest(args [0]string, argsEscaped b
 	}
 }
 
+// handleGetSalesOverviewRequest handles getSalesOverview operation.
+//
+// Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam,
+// ở mọi trạng thái, kể cả đơn hủy và đơn hoàn (như Tổng quan của Nhanh); khác
+// getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền trên một số Page
+// chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/overview
+func (s *Server) handleGetSalesOverviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSalesOverviewOperation,
+			ID:   "getSalesOverview",
+		}
+	)
+	params, err := decodeGetSalesOverviewParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSalesOverviewRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSalesOverviewOperation,
+			OperationSummary: "Tổng quan theo kênh bán và theo ngày, kèm kỳ liền trước cùng số ngày (Tổng quan, PR TQ-1)",
+			OperationID:      "getSalesOverview",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "warehouseIds",
+					In:   "query",
+				}: params.WarehouseIds,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSalesOverviewParams
+			Response = GetSalesOverviewRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSalesOverviewParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSalesOverview(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSalesOverview(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSalesOverviewResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetSalesReportFiltersRequest handles getSalesReportFilters operation.
 //
 // Lựa chọn của bộ lọc báo cáo bán hàng trong phạm vi người xem: nguồn, nhân
