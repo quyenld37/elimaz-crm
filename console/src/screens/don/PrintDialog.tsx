@@ -201,7 +201,7 @@ function ShopWarning({ shop }: { shop: ShopProfile }) {
     <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
       {noName && `Chưa có tên shop, phiếu đang ghi ${DEFAULT_SHOP_NAME}. `}
       {missing.length > 0 && `Chưa có ${missing.join(", ")} của shop, chỗ đó trên phiếu để trống. `}
-      {can("shop.settings.manage") && can("fulfillment.settings.manage") ? (
+      {can("shop.settings.manage") ? (
         <Link to="/cai-dat/chung" className="font-semibold underline">
           Nhập ở Cài đặt chung
         </Link>

@@ -3,12 +3,14 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { GeneralSettings } from "./GeneralSettings";
 
 export const screens: readonly ScreenRoute[] = [
-  // Quyền tạm: đổi sang shop.settings.manage khi PR CD-1 đưa khóa này vào docs/quyen.md.
+  // Mỗi khối một quyền (GeneralSettings): Thông tin shop theo shop.settings.manage, địa chỉ lấy hàng theo
+  // fulfillment.settings.manage. Có một trong hai là vào được.
   {
     path: "/cai-dat/chung",
     label: "Cài đặt chung",
     group: "Hệ thống",
-    permission: "fulfillment.settings.manage",
+    permission: "shop.settings.manage",
+    orPermissions: ["fulfillment.settings.manage"],
     order: 5,
     element: <GeneralSettings />,
     khung: true,

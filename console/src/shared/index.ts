@@ -56,3 +56,6 @@ export { fromNewOrderLink, fromOrderLink, newOrderLink, orderLink } from "./newO
 /** Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái. */
 export { orderReportLink, readOrderReport, statusColsText } from "./orderReport";
 export type { OrderReportFilter } from "./orderReport";
+/** Nguồn đơn: khóa truy vấn và danh sách (kể cả nguồn đã ẩn), popup thêm, đổi tên (màn Nguồn đơn hàng, form đơn). */
+export { sourcesKey, useSourceList } from "./sources";
+export { SourceForm } from "./SourceForm";

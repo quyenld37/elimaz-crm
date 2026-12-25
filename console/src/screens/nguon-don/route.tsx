@@ -1,9 +1,9 @@
-// Màn Nguồn đơn hàng (tự đăng ký, quy ước src/app/loadScreens.ts). docs/plan/cai-dat.md, việc 6 dựng màn thật.
+// Màn Nguồn đơn hàng (tự đăng ký, quy ước src/app/loadScreens.ts). docs/plan/cai-dat.md, việc 6.
 import type { ScreenRoute } from "../../app/loadScreens";
-import { DangLamLai } from "../../shell/DangLamLai";
+import { SourceList } from "./SourceList";
 
 export const screens: readonly ScreenRoute[] = [
-  // Quyền tạm: đổi sang order.source.manage khi máy chủ có khóa này.
+  // Thêm, sửa nguồn cần order.settings.manage (x-permission của API); đọc cần order.read.
   {
     path: "/cai-dat/nguon-don",
     label: "Nguồn đơn hàng",
@@ -11,6 +11,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "order.settings.manage",
     alsoRequires: ["order.read"],
     order: 42,
-    element: <DangLamLai />,
+    element: <SourceList />,
+    khung: true,
   },
 ];

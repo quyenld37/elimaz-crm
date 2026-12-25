@@ -76,6 +76,7 @@ import {
 } from "../len-don/orderRules";
 import { AreaField } from "../../shared/AreaField";
 import { CustomerBar } from "../../shared/CustomerBar";
+import { SourceForm } from "../../shared/SourceForm";
 import {
   NO_DISCOUNT,
   addressErrors,
@@ -220,6 +221,11 @@ export function OrderForm({
   const waitFee = follow && carrierFee === null;
   const shipFee = follow && carrierFee !== null ? moneyInput(carrierFee) : typedFee;
   const [sourceId, setSourceId] = useState(draft?.trafficSourceId ?? order?.trafficSourceId ?? "");
+  // Đơn mới không lên được với nguồn đã ẩn (đơn copy, hay nguồn vừa bị ẩn lúc đang gõ): coi như chưa chọn. Đơn đang
+  // sửa thì giữ nguồn của nó.
+  const retired = order === undefined && sources.items.some((s) => s.id === sourceId && !s.active);
+  const chosenSource = retired ? "" : sourceId;
+  const [addingSource, setAddingSource] = useState(false);
   const [careBy, setCareBy] = useState(draft?.careBy ?? order?.careBy?.id ?? "");
   const [printNote, setPrintNote] = useState(draft?.carrierNote ?? order?.carrierNote ?? "");
   const [staffNote, setStaffNote] = useState(draft?.staffNote ?? "");
@@ -398,7 +404,7 @@ export function OrderForm({
     orderDiscount: money.orderDiscount,
     couponCode: coupon,
     shippingFee: money.shippingFee,
-    trafficSourceId: sourceId,
+    trafficSourceId: chosenSource,
     carrierNote: printNote,
   };
 
@@ -652,15 +658,31 @@ export function OrderForm({
           </div>
           <div className="flex min-w-0 flex-col gap-4 md:gap-6">
             <Section title="Đơn hàng" className="flex flex-col gap-3">
-              <PickField
-                label="Nguồn đơn hàng"
-                empty="Chọn nguồn đơn hàng"
-                value={sourceId}
-                options={sources.items.filter((s) => s.active || s.id === sourceId)}
-                disabled={scope !== undefined && !scope.trafficSource}
-                onChange={edit(setSourceId)}
-                className="max-md:data-[size=default]:h-11"
-              />
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <PickField
+                    label="Nguồn đơn hàng"
+                    empty="Chọn nguồn đơn hàng"
+                    value={chosenSource}
+                    options={sources.items.filter((s) => s.active || s.id === order?.trafficSourceId)}
+                    disabled={scope !== undefined && !scope.trafficSource}
+                    onChange={edit(setSourceId)}
+                    className="max-md:data-[size=default]:h-11"
+                  />
+                </div>
+                {can("order.settings.manage") && (scope === undefined || scope.trafficSource) && (
+                  <Button
+                    variant="outline"
+                    className="h-9 max-md:h-11"
+                    disabled={saving}
+                    onClick={() => {
+                      setAddingSource(true);
+                    }}
+                  >
+                    <Plus /> Thêm nguồn
+                  </Button>
+                )}
+              </div>
               <PickField
                 label="Nhân viên bán hàng"
                 empty="Chọn nhân viên"
@@ -670,7 +692,7 @@ export function OrderForm({
                 onChange={edit(setCareBy)}
                 className="max-md:data-[size=default]:h-11"
               />
-              <LockedItems items={["Thêm nguồn", "Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý"]} />
+              <LockedItems items={["Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý"]} />
             </Section>
             <Section title="Thanh toán" className="flex flex-col gap-3">
               <DiscountField
@@ -815,6 +837,16 @@ export function OrderForm({
           </div>
         </div>
       </footer>
+      {addingSource && (
+        <SourceForm
+          onClose={() => {
+            setAddingSource(false);
+          }}
+          onSaved={edit((s: { id: string }) => {
+            setSourceId(s.id);
+          })}
+        />
+      )}
     </>
   );
 }

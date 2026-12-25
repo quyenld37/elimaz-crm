@@ -1,7 +1,7 @@
-// Màn Cài đặt giả cho hồ sơ "thuong" của dev:gia: tài khoản SPX, bảng phí ship báo khách, phí gợi ý trên form đơn, địa
+// Màn Cài đặt giả cho hồ sơ "thuong" của dev:gia: nguồn đơn, tài khoản SPX, bảng phí ship báo khách, phí gợi ý trên form đơn, địa
 // chỉ lấy hàng, thông tin shop. Chạy trong bộ nhớ, khởi động lại là về như đầu. Khóa kết nối không được giữ lại: chỉ nhớ đúng hay sai
 // (User Secret có chữ "sai" là khóa sai).
-import { donGia, WAREHOUSE } from "./fakeDon.ts";
+import { donGia, SOURCE_ROWS, WAREHOUSE } from "./fakeDon.ts";
 import { mauInGia } from "./fakeMauIn.ts";
 
 type Obj = Record<string, unknown>;
@@ -286,6 +286,30 @@ function pickup(method: string, id: string, body: Obj): Reply {
   return ok(next);
 }
 
+/** Như CreateSource, UpdateSource của máy chủ: bỏ trắng hai đầu, tên trùng phân biệt hoa thường, so version. */
+function sources(method: string, path: string, body: Obj): Reply | undefined {
+  const hit = /^\/traffic-sources(?:\/([^/]+))?$/u.exec(path);
+  if (hit === null || (method !== "POST" && method !== "PATCH")) return undefined;
+  const old = SOURCE_ROWS.find((s) => s.id === hit[1]);
+  if (method === "PATCH") {
+    if (old === undefined) return err(404, "not_found");
+    if (body.version !== old.version) return err(409, "version_conflict");
+  }
+  const name = typeof body.name === "string" ? body.name.trim() : old?.name;
+  if (name === undefined || name === "" || Array.from(name).length > 80) return err(422, "invalid_input");
+  if (SOURCE_ROWS.some((s) => s !== old && s.name === name)) return err(409, "already_exists");
+  if (old !== undefined) {
+    old.name = name;
+    if (typeof body.active === "boolean") old.active = body.active;
+    old.version += 1;
+    return ok(old);
+  }
+  const n = SOURCE_ROWS.length;
+  const made = { id: uuid(0x31, n), name, active: true, position: n, version: 1 };
+  SOURCE_ROWS.push(made);
+  return ok(made, 201);
+}
+
 const DONE = new Map<string, Reply>();
 
 export function caiDatGia(method: string, url: URL, body: Obj, key: string | undefined): Reply | undefined {
@@ -299,7 +323,7 @@ export function caiDatGia(method: string, url: URL, body: Obj, key: string | und
   else if (at !== null) r = pickup(method, at[1] ?? "", body);
   else if (path === "/settings/shop") r = shop(method, body);
   else if (path.startsWith("/settings/print-templates")) r = mauInGia(method, url, body);
-  else r = accounts(method, path, body) ?? rules(method, url, path, body);
+  else r = sources(method, path, body) ?? accounts(method, path, body) ?? rules(method, url, path, body);
   if (key !== undefined && r !== undefined && r.status < 500) DONE.set(key, r);
   return r;
 }

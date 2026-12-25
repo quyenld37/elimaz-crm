@@ -1575,6 +1575,8 @@ export { AreaField } from "./AreaField"; // Ô chọn tỉnh, phường xã theo
 export { fromNewOrderLink, fromOrderLink, newOrderLink, orderLink } from "./newOrder"; // Link mở form Thêm đơn hay một đơn từ màn khác; đóng thì lùi về màn đó.
 export { orderReportLink, readOrderReport, statusColsText } from "./orderReport"; // Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái.
 export type { OrderReportFilter } from "./orderReport";
+export { sourcesKey, useSourceList } from "./sources"; // Nguồn đơn: khóa truy vấn và danh sách (kể cả nguồn đã ẩn), popup thêm, đổi tên (màn Nguồn đơn hàng, form đơn).
+export { SourceForm } from "./SourceForm";
 ```
 
 ## `console/src/shared/khung` (màn hình, TypeScript)
@@ -1600,7 +1602,7 @@ export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
 export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
 export type { FormReport } from "./FormDialog";
-export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
+export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
 export { Pager, SIZES, pageNav, pageRange } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
 export { patchParams, useCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
