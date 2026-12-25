@@ -44,7 +44,7 @@ export const TABS: readonly { key: TabKey | "birthday"; text: string; locked?: b
   { key: "birthday", text: "Mua nhiều + sinh nhật trong tháng", locked: true },
   { key: "often", text: "Mua thường xuyên" },
   { key: "lapsed", text: "Lâu chưa mua" },
-  { key: "deleted", text: "Đã xóa", locked: true },
+  { key: "deleted", text: "Đã xóa" },
 ];
 
 /** Tên tham số trên đường link của từng ô số. */

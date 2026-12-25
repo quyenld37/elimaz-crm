@@ -7,6 +7,7 @@ import type {
   CustomerAddress,
   CustomerIdentity,
   CustomerPurchase,
+  DeletedItem,
   Order,
   TimelineItem,
 } from "../src/api/index.ts";
@@ -259,7 +260,60 @@ const fail = (status: number, error: string, more: Record<string, unknown> = {})
 });
 
 function ownerIndex(phone: string): number {
-  return CUSTOMERS.findIndex((c) => c.phones.some((p) => normPhone(p) === phone));
+  return CUSTOMERS.findIndex((c, i) => !GONE.has(i) && c.phones.some((p) => normPhone(p) === phone));
+}
+
+// ---- Đã xóa: như máy chủ, SĐT được cất riêng (nhả cho khách mới), khôi phục trong 30 ngày.
+const GONE = new Map<number, { at: number; identities: CustomerIdentity[] }>();
+const live = () => CUSTOMERS.filter((_, i) => !GONE.has(i));
+
+/** Đơn chưa giao xong của khách trong đơn giả (không tính nháp, đã hủy), để số đơn khớp với màn Đơn hàng. */
+function openOrders(customerId: string): number {
+  const found = donGia("GET", new URL(`http://gia/api/v1/orders?customerId=${customerId}&limit=200`), {})?.body;
+  const items = (found as { items: { status: string }[] } | undefined)?.items ?? [];
+  return items.filter((o) => !["draft", "cancelled", "delivered", "returned"].includes(o.status)).length;
+}
+
+function deletedItem(i: number, at: number): DeletedItem | undefined {
+  const d = DETAILS.get(i);
+  if (d === undefined) return undefined;
+  return {
+    id: d.id,
+    code: d.code,
+    name: d.fullName,
+    version: d.version,
+    deletedAt: new Date(at).toISOString(),
+    restoreUntil: new Date(at + 30 * DAY).toISOString(),
+  };
+}
+
+function softDelete(i: number, action: string, body: Record<string, unknown>): Answer {
+  const row = CUSTOMERS[i];
+  if (row === undefined) return fail(404, "not_found");
+  const d = detailOf(i, row);
+  const gone = GONE.get(i);
+  if ((action === "delete") !== (gone === undefined)) return fail(404, "not_found");
+  if (gone !== undefined && Date.now() >= gone.at + 30 * DAY) return fail(410, "restore_expired");
+  if (body.version !== d.version) return fail(409, "version_conflict");
+  if (gone === undefined) {
+    const at = Date.now();
+    GONE.set(i, { at, identities: d.identities });
+    d.identities = [];
+    d.deletedAt = new Date(at).toISOString();
+    d.version += 1;
+    syncRow(i, d);
+    return { status: 200, body: deletedItem(i, at) };
+  }
+  for (const x of gone.identities) {
+    const taken = ownerIndex(normPhone(x.value) ?? x.value);
+    if (taken >= 0) return fail(409, "identity_taken", { ownerId: CUSTOMERS[taken]?.id });
+  }
+  GONE.delete(i);
+  d.identities = gone.identities;
+  delete d.deletedAt;
+  d.version += 1;
+  syncRow(i, d);
+  return { status: 200, body: d };
 }
 
 const identity = (customerId: string, value: string): CustomerIdentity => ({
@@ -553,6 +607,15 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
     return moved;
   }
   if (method === "POST" && path === "/customers") return createCustomer(body);
+  const remove = /^\/customers\/([^/]+)\/(delete|restore)$/u.exec(path);
+  if (remove !== null && method === "POST") {
+    const i = CUSTOMERS.findIndex((c) => c.id === remove[1]);
+    return softDelete(i, remove[2] ?? "", body);
+  }
+  if (method === "GET" && path === "/deleted-customers") {
+    const items = [...GONE].sort((a, b) => b[1].at - a[1].at).flatMap(([i, g]) => deletedItem(i, g.at) ?? []);
+    return ok(items.slice(0, 200));
+  }
   const write = /^\/customers\/([^/]+)(?:\/(addresses|identities)(?:\/([^/]+))?)?$/u.exec(path);
   if (write !== null && method !== "GET") {
     const i = CUSTOMERS.findIndex((c) => c.id === write[1]);
@@ -577,7 +640,11 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
       return ok({ id, body: text, author: actor, createdAt }, 201);
     }
     if (method !== "GET") return undefined;
-    if (one[2] === undefined) return ok(detailOf(i, c));
+    if (one[2] === undefined) {
+      const d = detailOf(i, c);
+      const { deliveredCount, returnedCount } = d.stats;
+      return ok({ ...d, stats: { ...d.stats, orderCount: deliveredCount + returnedCount + openOrders(d.id) } });
+    }
     if (one[2] === "/timeline") {
       const all = timelineOf(i);
       return ok({ items: all.slice(at, end), ...next(all.length) });
@@ -593,9 +660,9 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
   }
   if (method !== "GET") return undefined;
   if (path === "/customers/counts") {
-    const count = (r: Ranges) => CUSTOMERS.filter((c) => matches(c, r)).length;
+    const count = (r: Ranges) => live().filter((c) => matches(c, r)).length;
     return ok({
-      total: CUSTOMERS.length,
+      total: live().length,
       tabs: { buyMany: count(TAB_PRESET.many), buyOften: count(TAB_PRESET.often), buyLapsed: count(TAB_PRESET.lapsed) },
     });
   }
@@ -610,7 +677,7 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
     );
     const text = squash(q.get("q") ?? "");
     const code = squash(q.get("code") ?? "");
-    const hits = CUSTOMERS.filter(
+    const hits = live().filter(
       (c) =>
         matches(c, ranges) &&
         squash(c.code).includes(code) &&

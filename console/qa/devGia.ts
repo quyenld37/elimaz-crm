@@ -41,7 +41,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
         pathname,
       )
     ) {

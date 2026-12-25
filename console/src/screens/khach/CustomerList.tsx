@@ -39,6 +39,8 @@ import {
 import { subscribeMedia } from "../../shared/media";
 import { CustomerDetail } from "./CustomerDetail";
 import { CustomerForm } from "./CustomerForm";
+import { DeleteCustomer } from "./DeleteCustomer";
+import { DeletedCustomers, deletedCountText, useDeletedCustomers } from "./DeletedCustomers";
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
 import { openPatch, patchParams } from "./detailParams";
@@ -118,20 +120,30 @@ export function CustomerList() {
     if (sp.has("trang")) setSp(patchParams(sp, { trang: "" }), { replace: true });
   }, [sp, setSp]);
 
+  // Khách đang hỏi xóa từ menu dòng.
+  const [deleting, setDeleting] = useState("");
+  const deletedTab = tab === "deleted";
+
   const cursor = cursors.at(-1);
   const query = { ...filter, limit: Number(size), ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
     queryKey: queryKey("customer.changed", "list", query),
     placeholderData: keepPreviousData,
+    enabled: !deletedTab,
     queryFn: () => listCustomerRows(query),
   });
   const counts = useQuery({
     queryKey: queryKey("customer.changed", "tab-counts"),
     queryFn: countCustomerTabs,
   });
+  const deleted = useDeletedCustomers();
   const rows = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const from = cursors.length * Number(size);
+
+  // Xóa dòng cuối của trang cuối: lùi một trang thay vì đứng ở trang trống.
+  const emptied = !deletedTab && !list.isPlaceholderData && list.data?.items.length === 0 && cursors.length > 0;
+  if (emptied) setAt({ key: filterKey, cursors: cursors.slice(0, -1) });
 
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -163,111 +175,119 @@ export function CustomerList() {
         <CustomerTabs
           tab={tab}
           counts={counts.data}
+          deleted={deleted.data?.length}
           onTab={(next) => {
             setAt({ key: "", cursors: [] });
             show({ tab: next, ranges: TAB_PRESET[next], page: 1 });
           }}
         />
-        <div className="flex shrink-0 flex-wrap items-center gap-2 p-3">
-          <Input
-            aria-label="ID khách"
-            placeholder="ID, VD: KH1024"
-            autoComplete="off"
-            className="h-9 w-full md:w-36"
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value);
-              firstPage();
-            }}
-          />
-          <InputGroup className="h-9 w-full md:w-72">
-            <InputGroupAddon>
-              <Search />
-            </InputGroupAddon>
-            <InputGroupInput
-              aria-label="Khách hàng"
-              placeholder="Khách hàng: tên, SĐT"
-              autoComplete="off"
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                firstPage();
-              }}
-            />
-          </InputGroup>
-          <LockedItems items={["Mã thẻ", "Loại", "Cấp độ", "Nhóm"]} />
-          <div className="ml-auto flex items-center gap-2">
-            <BulkMenu />
-            {!phone && <ColumnMenu c={columns} />}
-          </div>
-        </div>
-        {TAB_FIELDS[tab].length > 0 && (
-          <RangeBar
-            key={`${tab}?${urlOf({ tab, ranges, page: 1 }).toString()}`}
-            tab={tab}
-            ranges={ranges}
-            onApply={(next) => {
-              setAt({ key: "", cursors: [] });
-              show({ tab, ranges: next, page: 1 });
-            }}
-          />
-        )}
-        <div
-          ref={scroller}
-          className="min-h-0 flex-1 border-t md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
-        >
-          {list.data === undefined && list.isError ? (
-            <ErrorBlock error={list.error} what="danh sách khách" onRetry={() => void list.refetch()} />
-          ) : list.data === undefined ? (
-            <Loading />
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              icon={UserSearch}
-              title={changed || tab !== "all" ? "Không tìm thấy khách nào" : "Chưa có khách nào"}
-              {...(changed
-                ? {
-                    text: "Thử đuôi SĐT, tên không dấu, hoặc bỏ bớt bộ lọc.",
-                    action: (
-                      <Button variant="outline" onClick={clear}>
-                        Xóa lọc
-                      </Button>
-                    ),
-                  }
-                : {})}
-            />
-          ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y divide-input">
-                  {rows.map((c) => (
-                    <PhoneRow key={c.id} c={c} can={can} onOpen={open} onEdit={edit} />
-                  ))}
-                </ul>
-              ) : (
-                <DesktopTable
-                  rows={rows}
-                  columns={columns}
-                  measure={columns.measure}
-                  can={can}
-                  onOpen={open}
-                  onEdit={edit}
+        {deletedTab ? (
+          <DeletedCustomers onOpen={open} />
+        ) : (
+          <>
+            <div className="flex shrink-0 flex-wrap items-center gap-2 p-3">
+              <Input
+                aria-label="ID khách"
+                placeholder="ID, VD: KH1024"
+                autoComplete="off"
+                className="h-9 w-full md:w-36"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  firstPage();
+                }}
+              />
+              <InputGroup className="h-9 w-full md:w-72">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput
+                  aria-label="Khách hàng"
+                  placeholder="Khách hàng: tên, SĐT"
+                  autoComplete="off"
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    firstPage();
+                  }}
                 />
+              </InputGroup>
+              <LockedItems items={["Mã thẻ", "Loại", "Cấp độ", "Nhóm"]} />
+              <div className="ml-auto flex items-center gap-2">
+                <BulkMenu />
+                {!phone && <ColumnMenu c={columns} />}
+              </div>
+            </div>
+            {TAB_FIELDS[tab].length > 0 && (
+              <RangeBar
+                key={`${tab}?${urlOf({ tab, ranges, page: 1 }).toString()}`}
+                tab={tab}
+                ranges={ranges}
+                onApply={(next) => {
+                  setAt({ key: "", cursors: [] });
+                  show({ tab, ranges: next, page: 1 });
+                }}
+              />
+            )}
+            <div
+              ref={scroller}
+              className="min-h-0 flex-1 border-t md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
+            >
+              {list.data === undefined && list.isError ? (
+                <ErrorBlock error={list.error} what="danh sách khách" onRetry={() => void list.refetch()} />
+              ) : list.data === undefined ? (
+                <Loading />
+              ) : rows.length === 0 ? (
+                <EmptyBlock
+                  icon={UserSearch}
+                  title={changed || tab !== "all" ? "Không tìm thấy khách nào" : "Chưa có khách nào"}
+                  {...(changed
+                    ? {
+                        text: "Thử đuôi SĐT, tên không dấu, hoặc bỏ bớt bộ lọc.",
+                        action: (
+                          <Button variant="outline" onClick={clear}>
+                            Xóa lọc
+                          </Button>
+                        ),
+                      }
+                    : {})}
+                />
+              ) : (
+                <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
+                  {phone ? (
+                    <ul className="divide-y divide-input">
+                      {rows.map((c) => (
+                        <PhoneRow key={c.id} c={c} can={can} onOpen={open} onEdit={edit} onDelete={setDeleting} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <DesktopTable
+                      rows={rows}
+                      columns={columns}
+                      measure={columns.measure}
+                      can={can}
+                      onOpen={open}
+                      onEdit={edit}
+                      onDelete={setDeleting}
+                    />
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
-        {rows.length > 0 && (
-          <Pager
-            from={from + 1}
-            to={from + rows.length}
-            total={list.data?.total}
-            size={size}
-            onSize={(v) => {
-              setSize(SIZES.find((s) => s === v) ?? "50");
-              firstPage();
-            }}
-            {...pageNav(cursors, nextCursor, goTo)}
-          />
+            {rows.length > 0 && (
+              <Pager
+                from={from + 1}
+                to={from + rows.length}
+                total={list.data?.total}
+                size={size}
+                onSize={(v) => {
+                  setSize(SIZES.find((s) => s === v) ?? "50");
+                  firstPage();
+                }}
+                {...pageNav(cursors, nextCursor, goTo)}
+              />
+            )}
+          </>
         )}
       </Card>
       {editId !== "" && (
@@ -278,6 +298,17 @@ export function CustomerList() {
             edit("");
           }}
           onOpen={open}
+        />
+      )}
+      {deleting !== "" && (
+        <DeleteCustomer
+          id={deleting}
+          onDone={() => {
+            setDeleting("");
+          }}
+          onClose={() => {
+            setDeleting("");
+          }}
         />
       )}
       {editId === "" && openId !== "" && (
@@ -337,10 +368,12 @@ function BulkMenu() {
 function CustomerTabs({
   tab,
   counts,
+  deleted,
   onTab,
 }: {
   tab: TabKey;
   counts: CustomerTabCounts | undefined;
+  deleted: number | undefined;
   onTab: (tab: TabKey) => void;
 }) {
   const count: Partial<Record<string, number>> = {
@@ -365,6 +398,14 @@ function CustomerTabs({
         >
           {TABS.map((t) => {
             const n = count[t.key];
+            const text =
+              t.key === "deleted"
+                ? deleted === undefined
+                  ? undefined
+                  : deletedCountText(deleted)
+                : n === undefined
+                  ? undefined
+                  : formatCount(n);
             return (
               <TabsTrigger
                 key={t.key}
@@ -374,9 +415,7 @@ function CustomerTabs({
               >
                 {t.text}
                 {t.locked === true && <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />}
-                {n !== undefined && (
-                  <span className="text-xs text-muted-foreground tabular-nums">{formatCount(n)}</span>
-                )}
+                {text !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{text}</span>}
               </TabsTrigger>
             );
           })}

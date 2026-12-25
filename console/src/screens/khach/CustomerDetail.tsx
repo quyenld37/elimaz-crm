@@ -1,9 +1,9 @@
 // Xem một khách (plan docs/plan/khach-hang.md việc 2): khung to trên danh sách, mở bằng ?khach=<id>&the=<tab>. Tab theo
 // Nhanh: Thông tin, Lịch sử mua hàng; chăm sóc, bảo hành, lịch sử sửa đang khóa.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ChevronDown, Lock, Pencil, Phone, Plus, X } from "lucide-react";
+import { ChevronDown, Lock, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
 import { getCustomer, type Customer } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -29,6 +29,7 @@ import {
   displayPhone,
   usePerms,
 } from "../../shared/khung";
+import { DeleteCustomer } from "./DeleteCustomer";
 import { DetailInfo, phonesOf } from "./DetailInfo";
 import { DetailPurchases } from "./DetailPurchases";
 import { patchParams } from "./detailParams";
@@ -50,6 +51,7 @@ export function CustomerDetail({
   });
   // Khách đã gộp: máy chủ trả hồ sơ gốc; đổi đường link sang gốc.
   const root = q.data?.id;
+  const [deleting, setDeleting] = useState(false);
   useEffect(() => {
     if (root !== undefined && root !== id) setSp((prev) => patchParams(prev, { khach: root }), { replace: true });
   }, [root, id, setSp]);
@@ -66,6 +68,9 @@ export function CustomerDetail({
           }}
           onClose={onClose}
           onEdit={onEdit}
+          onDelete={() => {
+            setDeleting(true);
+          }}
         />
       ) : (
         <>
@@ -95,6 +100,15 @@ export function CustomerDetail({
           </div>
         </>
       )}
+      {deleting && (
+        <DeleteCustomer
+          id={id}
+          onDone={onClose}
+          onClose={() => {
+            setDeleting(false);
+          }}
+        />
+      )}
     </FullDialog>
   );
 }
@@ -119,12 +133,14 @@ function View({
   onTab,
   onClose,
   onEdit,
+  onDelete,
 }: {
   c: Customer;
   tab: "tin" | "mua";
   onTab: (tab: string) => void;
   onClose: () => void;
   onEdit: (id: string) => void;
+  onDelete: () => void;
 }) {
   const { can } = usePerms();
   const phones = phonesOf(c);
@@ -151,7 +167,9 @@ function View({
       <Pencil /> Sửa
     </Button>
   );
-  const more = <Actions phones={phones} can={can} />;
+  const more = (
+    <Actions phones={phones} can={can} onDelete={can("customer.write") && !deleted ? onDelete : undefined} />
+  );
   return (
     <>
       <TopBar onClose={onClose}>
@@ -211,12 +229,20 @@ function View({
   );
 }
 
-/** Thao tác theo Nhanh: gọi điện làm được, còn lại đang khóa. */
-function Actions({ phones, can }: { phones: readonly string[]; can: (perm: string) => boolean }) {
+/** Thao tác theo Nhanh: gọi điện, xóa làm được, còn lại đang khóa. */
+function Actions({
+  phones,
+  can,
+  onDelete,
+}: {
+  phones: readonly string[];
+  can: (perm: string) => boolean;
+  /** Không có: thiếu quyền hay khách đã xóa. */
+  onDelete: (() => void) | undefined;
+}) {
   const locked = [
     ...(can("customer.write")
       ? [
-          "Xóa",
           "Tạo tài khoản",
           "Tính lại điểm",
           "Tặng/trừ điểm",
@@ -228,7 +254,7 @@ function Actions({ phones, can }: { phones: readonly string[]; can: (perm: strin
       : []),
     ...(can("customer.merge") ? ["Gộp khách"] : []),
   ];
-  if (phones.length === 0 && locked.length === 0) return null;
+  if (phones.length === 0 && locked.length === 0 && onDelete === undefined) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -244,6 +270,11 @@ function Actions({ phones, can }: { phones: readonly string[]; can: (perm: strin
             </a>
           </DropdownMenuItem>
         ))}
+        {onDelete !== undefined && (
+          <DropdownMenuItem variant="destructive" className="py-1.5" onSelect={onDelete}>
+            <Trash2 /> Xóa
+          </DropdownMenuItem>
+        )}
         {locked.map((t) => (
           <LockedItem key={t} text={t} />
         ))}

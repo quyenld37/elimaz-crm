@@ -14,7 +14,16 @@ export function ownerOf(e: unknown): string | null {
   return typeof id === "string" ? id : null;
 }
 
-export function PhoneTaken({ ownerId, onOpen }: { ownerId: string; onOpen: (id: string) => void }) {
+export function PhoneTaken({
+  lead,
+  ownerId,
+  onOpen,
+}: {
+  /** Câu đứng trước: việc gì không làm được. */
+  lead?: string;
+  ownerId: string;
+  onOpen: (id: string) => void;
+}) {
   const q = useQuery({
     queryKey: queryKey("customer.changed", "detail", ownerId),
     queryFn: () => unwrap(getCustomer({ path: { id: ownerId } })),
@@ -24,7 +33,8 @@ export function PhoneTaken({ ownerId, onOpen }: { ownerId: string; onOpen: (id: 
       <TriangleAlert />
       <AlertDescription className="flex flex-wrap items-center gap-3 text-st-red-fg">
         <span className="min-w-0 break-words">
-          SĐT này là của khách {q.data === undefined ? "khác" : `${q.data.fullName} (${q.data.code})`}
+          {lead === undefined ? "" : `${lead} `}SĐT này là của khách{" "}
+          {q.data === undefined ? "khác" : `${q.data.fullName} (${q.data.code})`}
         </span>
         <Button
           variant="outline"
