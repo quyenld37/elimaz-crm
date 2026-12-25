@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { keepOnToast } from "./keepOnToast";
 import { Popup, PopupFooter } from "./Popup";
+import { useReturnFocus } from "./returnFocus";
 
 export function FullDialog({
   title,
@@ -21,6 +22,7 @@ export function FullDialog({
 }) {
   // Chốt kiểu khung lúc mở: đổi giữa chừng (xoay máy) là dựng lại children, mất hết chữ đang nhập.
   const [phone] = useState(() => window.innerWidth < MOBILE_BREAKPOINT);
+  const returnFocus = useReturnFocus();
   const onOpenChange = (open: boolean) => {
     if (!open) onClose();
   };
@@ -29,6 +31,7 @@ export function FullDialog({
       <Drawer open handleOnly onOpenChange={onOpenChange}>
         <DrawerContent
           onInteractOutside={keepOnToast}
+          onCloseAutoFocus={returnFocus}
           className="h-[96dvh] bg-page data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:max-h-[96dvh]"
         >
           <DrawerTitle className="sr-only">{title}</DrawerTitle>
@@ -43,6 +46,7 @@ export function FullDialog({
       <DialogContent
         showCloseButton={false}
         onInteractOutside={keepOnToast}
+        onCloseAutoFocus={returnFocus}
         className="flex h-dvh max-w-none flex-col gap-0 rounded-none bg-page p-0 ring-0 sm:max-w-none"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
