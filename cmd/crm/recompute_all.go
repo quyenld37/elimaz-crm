@@ -70,19 +70,28 @@ func recomputeAllCustomerStats(ctx context.Context, d *db.DB, now time.Time) (in
 	return done, nil
 }
 
-// runRecomputeAll mở pool bằng DATABASE_URL (crm_app, RLS vẫn áp), tính lại mọi khách và in số khách đã xong (kể cả khi
-// dừng vì lỗi); không in dữ liệu cá nhân.
+// runRecomputeAll tính lại mọi khách và in số khách đã xong; không in dữ liệu cá nhân.
 func runRecomputeAll(ctx context.Context, cfg config.Config, stdout io.Writer, logger *slog.Logger) error {
+	return runCounted(ctx, cfg, stdout, logger, "đã tính lại %d khách\n", func(ctx context.Context, d *db.DB) (int, error) {
+		return recomputeAllCustomerStats(ctx, d, time.Now())
+	})
+}
+
+// runCounted mở pool bằng DATABASE_URL (crm_app, RLS vẫn áp), chạy work và in số việc đã xong theo format, kể cả khi work
+// dừng vì lỗi.
+func runCounted(ctx context.Context, cfg config.Config, stdout io.Writer, logger *slog.Logger, format string,
+	work func(ctx context.Context, d *db.DB) (int, error),
+) error {
 	d, err := openCommandDB(ctx, cfg)
 	if err != nil {
 		return err
 	}
 	defer d.Pool.Close()
-	done, err := recomputeAllCustomerStats(ctx, d, time.Now())
-	_, _ = fmt.Fprintf(stdout, "đã tính lại %d khách\n", done)
+	done, err := work(ctx, d)
+	_, _ = fmt.Fprintf(stdout, format, done)
 	if err != nil {
 		return err
 	}
-	logger.Info("đã tính lại chỉ số mọi khách", slog.Int("customers", done))
+	logger.Info("lệnh tính lại đã xong", slog.Int("done", done))
 	return nil
 }

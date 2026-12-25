@@ -12,11 +12,11 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 Phần A, dữ liệu giả:
 
-- [ ] 1. Trang danh sách báo cáo và khung chung của một báo cáo
-- [ ] 2. Doanh thu theo thời gian
-- [ ] 3. Đơn hàng theo trạng thái, theo kênh bán
-- [ ] 4. Sản phẩm bán chạy
-- [ ] 5. Tồn kho theo sản phẩm
+- [x] 1. Trang danh sách báo cáo và khung chung của một báo cáo
+- [x] 2. Doanh thu theo thời gian
+- [x] 3. Đơn hàng theo trạng thái, theo kênh bán
+- [x] 4. Sản phẩm bán chạy
+- [x] 5. Tồn kho theo sản phẩm
 - [ ] 6. Tự kiểm → chủ shop chốt giao diện
 
 Phần B:

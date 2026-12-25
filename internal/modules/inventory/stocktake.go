@@ -67,6 +67,10 @@ type StocktakeLine struct {
 	Version                         int64
 	Current                         Balance
 	AvailableAfter                  int32
+	// Biến thể, mẫu và ảnh món như DocumentLine (ảnh nil khi mẫu chưa có ảnh).
+	ProductID                                           uuid.UUID
+	ProductCode, SKU, Barcode, ProductName, Color, Size string
+	ImageID, ImageFileID                                *uuid.UUID
 }
 
 // Shortage là biến thể vừa chỉnh mà "có thể bán" âm (đếm thiếu dưới phần đang giữ). SellerID là người bán của biến
@@ -393,6 +397,11 @@ func GetStocktake(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Stocktake, []St
 	return s, ls, nil
 }
 
+// StocktakeHeader là GetStocktake không kèm dòng, cho nơi chỉ cần biết kho và trạng thái của phiên.
+func StocktakeHeader(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Stocktake, error) {
+	return getStocktake(ctx, store.New(tx), id)
+}
+
 func getStocktake(ctx context.Context, q *store.Queries, id uuid.UUID) (Stocktake, error) {
 	r, err := q.GetStocktake(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -420,7 +429,7 @@ func listLines(ctx context.Context, q *store.Queries, id uuid.UUID, variantID *u
 	}
 	out := make([]StocktakeLine, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, StocktakeLine{
+		line := StocktakeLine{
 			VariantID: r.VariantID, ExpectedOnShelf: r.ExpectedOnShelf, Counted: r.Counted, Delta: r.Delta,
 			CountedAt: r.CountedAt.UTC(), CountedBy: fromPgUUID(r.CountedBy), Version: r.Version,
 			Current: Balance{
@@ -428,7 +437,13 @@ func listLines(ctx context.Context, q *store.Queries, id uuid.UUID, variantID *u
 				Available: r.Available,
 			},
 			AvailableAfter: r.Available + r.Delta,
-		})
+			ProductID:      r.ProductID, ProductCode: r.ProductCode, SKU: r.Sku, Barcode: r.Barcode,
+			ProductName: r.ProductName, Color: r.Color, Size: r.Size,
+		}
+		if r.ImageID != uuid.Nil {
+			line.ImageID, line.ImageFileID = &r.ImageID, &r.ImageFileID
+		}
+		out = append(out, line)
 	}
 	return out, nil
 }

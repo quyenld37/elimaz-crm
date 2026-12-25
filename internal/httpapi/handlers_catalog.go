@@ -215,10 +215,15 @@ func (h *handler) variantWrite(ctx context.Context, status int,
 func (h *handler) catalogWrite(ctx context.Context, status int,
 	change func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (any, error),
 ) (any, error) {
-	w := catalog.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime, RequestID: RequestID(ctx)}
+	w := h.catalogWriter(ctx)
 	return h.refusableWrite(ctx, status, isCatalogRefusal, "ghi catalog", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 		return change(tx, w, u)
 	})
+}
+
+// catalogWriter là catalog.Writer của yêu cầu.
+func (h *handler) catalogWriter(ctx context.Context) catalog.Writer {
+	return catalog.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime, RequestID: RequestID(ctx)}
 }
 
 // catalogWriteAsDefaultSeller như catalogWrite, truyền thêm người bán mặc định của shop (API chỉ làm việc với người

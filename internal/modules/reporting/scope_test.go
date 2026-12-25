@@ -44,11 +44,16 @@ func TestScopeFor(t *testing.T) {
 		t.Fatalf("kho: all=%v ids=%v", s.AllWarehouses, s.WarehouseIDs)
 	}
 
+	if s.CostRead {
+		t.Error("thiếu catalog.cost.read mà CostRead đúng")
+	}
+
 	all := reporting.ScopeFor(identity.AuthUser{Grants: []identity.Grant{
+		grant("catalog.cost.read", identity.ScopeAll, ""),
 		grant("report.sales.read", identity.ScopeAll, ""),
 		grant("report.sales.read", identity.ScopePage, p1.String()),
 	}}, seller)
-	if !all.AllPages || all.NoSales() || !all.NoInventory() {
+	if !all.AllPages || all.NoSales() || !all.NoInventory() || !all.CostRead {
 		t.Fatalf("phạm vi all: %+v", all)
 	}
 

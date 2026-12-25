@@ -46,7 +46,9 @@ func (c *moneyChecker) walk(where string, s *ogen.Schema) {
 		return
 	}
 	for _, p := range s.Properties {
-		if moneyNameRe.MatchString(p.Name) && !isMoneySchema(c.resolve(p.Schema)) {
+		r := c.resolve(p.Schema)
+		flag := r != nil && r.Type == "boolean" // công tắc (updateImportPrice), không mang số tiền
+		if moneyNameRe.MatchString(p.Name) && !flag && !isMoneySchema(r) {
 			c.out = append(c.out, where+"."+p.Name+": trường tiền phải $ref Money hoặc integer/int64/maximum "+maxMoneyLiteral)
 		}
 		c.walk(where+"."+p.Name, p.Schema)
@@ -127,7 +129,7 @@ func TestMoneyFieldsSample(t *testing.T) {
 			t.Errorf("không báo %s: %q", w, got)
 		}
 	}
-	for _, ok := range []string{"subtotal", "shippingFee", "couponDiscount", "codAmount", "paidTotal"} {
+	for _, ok := range []string{"subtotal", "shippingFee", "couponDiscount", "codAmount", "paidTotal", "updatePrice"} {
 		if slices.ContainsFunc(got, func(g string) bool { return strings.Contains(g, "."+ok+":") }) {
 			t.Errorf("trường đúng luật %s bị báo: %q", ok, got)
 		}

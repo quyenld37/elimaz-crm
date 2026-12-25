@@ -745,7 +745,7 @@ export const replaceStockDocumentLines = <ThrowOnError extends boolean = false>(
 /**
  * Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
  *
- * Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu
+ * Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì
  */
 export const postStockDocument = <ThrowOnError extends boolean = false>(options: Options<PostStockDocumentData, ThrowOnError>): RequestResult<PostStockDocumentResponses, PostStockDocumentErrors, ThrowOnError> => (options.client ?? client).post<PostStockDocumentResponses, PostStockDocumentErrors, ThrowOnError>({
     url: '/api/v1/inventory/documents/{id}/post',
