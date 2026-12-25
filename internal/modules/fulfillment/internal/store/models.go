@@ -3,3 +3,34 @@
 //   sqlc v1.31.1
 
 package store
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type FulfillmentCustomerFeeRule struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	Name          string
+	Priority      int16
+	Active        bool
+	StartsOn      pgtype.Date
+	EndsOn        pgtype.Date
+	ValueFrom     pgtype.Int8
+	ValueTo       pgtype.Int8
+	QtyFrom       pgtype.Int4
+	QtyTo         pgtype.Int4
+	WeightFrom    pgtype.Int4
+	WeightTo      pgtype.Int4
+	ProvinceCodes []string
+	WardCodes     []string
+	Fee           int64
+	Version       int64
+	CreatedBy     pgtype.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	DeletedAt     pgtype.Timestamptz
+}

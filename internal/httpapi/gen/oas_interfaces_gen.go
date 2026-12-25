@@ -333,6 +333,10 @@ type CreateFallbackImportRes interface {
 	createFallbackImportRes()
 }
 
+type CreateFeeRuleRes interface {
+	createFeeRuleRes()
+}
+
 type CreateFlashSaleRes interface {
 	createFlashSaleRes()
 }
@@ -455,6 +459,10 @@ type DeleteCustomerRes interface {
 
 type DeleteCustomerTagRes interface {
 	deleteCustomerTagRes()
+}
+
+type DeleteFeeRuleRes interface {
+	deleteFeeRuleRes()
 }
 
 type DeleteFlashSaleRes interface {
@@ -1093,6 +1101,10 @@ type ListDispatchReviewsRes interface {
 	listDispatchReviewsRes()
 }
 
+type ListFeeRulesRes interface {
+	listFeeRulesRes()
+}
+
 type ListFeedbackRes interface {
 	listFeedbackRes()
 }
@@ -1327,6 +1339,10 @@ type PageBackToReadOnlyRes interface {
 
 type PayRefundObligationRes interface {
 	payRefundObligationRes()
+}
+
+type PickShippingFeeRes interface {
+	pickShippingFeeRes()
 }
 
 type PostOpeningStocktakeRes interface {
@@ -1771,6 +1787,10 @@ type UpdateCustomerSegmentSettingsRes interface {
 
 type UpdateCustomerTagRes interface {
 	updateCustomerTagRes()
+}
+
+type UpdateFeeRuleRes interface {
+	updateFeeRuleRes()
 }
 
 type UpdateFeedbackRes interface {
