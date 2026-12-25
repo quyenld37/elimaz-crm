@@ -46,7 +46,8 @@ func TestFunctions_Shape(t *testing.T) {
 	}
 }
 
-// 438 dòng của Nhanh; tổng ô tích từng cột đã đối chiếu với trang Phân quyền nhóm (docs/luong-nhanh/phan-quyen.md mục 7).
+// 438 dòng của Nhanh; tổng ô tích từng cột đã đối chiếu với trang Phân quyền nhóm (docs/luong-nhanh/phan-quyen.md mục 7),
+// trừ một ô của Kế toán (TestFunctions_AccountingReadsOrders).
 func TestFunctions_CountsMatchNhanh(t *testing.T) {
 	t.Parallel()
 	rows, ticks := 0, map[string]int{}
@@ -61,6 +62,21 @@ func TestFunctions_CountsMatchNhanh(t *testing.T) {
 	}
 	if rows != 438 || ticks["director"] != 175 || ticks["stock_keeper"] != 103 {
 		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 175, 103", rows, ticks["director"], ticks["stock_keeper"])
+	}
+}
+
+// Khác Nhanh theo chủ shop (26/12/2026): Kế toán tích sẵn "Danh sách đơn đặt hàng", kèm khóa kèm của dòng đó.
+func TestFunctions_AccountingReadsOrders(t *testing.T) {
+	t.Parallel()
+	i := slices.IndexFunc(identity.DefaultRoles, func(r identity.RoleDef) bool { return r.Key == "accounting" })
+	got := identity.DefaultRoles[i].Permissions
+	for _, p := range []identity.Permission{"order.read", "fulfillment.read"} {
+		if !slices.Contains(got, p) {
+			t.Errorf("Kế toán thiếu %s", p)
+		}
+	}
+	if slices.Contains(got, "order.update") || slices.Contains(got, "order.create") {
+		t.Errorf("Kế toán chỉ được xem đơn: %v", got)
 	}
 }
 

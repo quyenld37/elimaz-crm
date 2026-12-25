@@ -172,7 +172,7 @@ ban-hang/pos-permission/hien-thi-so-dien-thoai-khach-hang-hoa-don-ban-le	ban-han
 ban-hang/pos-permission/hien-thi-so-dien-thoai-khach-hang-hoa-don-ban-si	ban-hang/pos-permission	3	Hiển thị số điện thoại khách hàng hóa đơn bán sỉ	locked			
 don-hang		1	Đơn hàng				
 don-hang/quan-ly-don-hang	don-hang	2	Quản lý đơn hàng				
-don-hang/quan-ly-don-hang/danh-sach-don-dat-hang	don-hang/quan-ly-don-hang	3	Danh sách đơn đặt hàng	ready	order.read	fulfillment.read	controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
+don-hang/quan-ly-don-hang/danh-sach-don-dat-hang	don-hang/quan-ly-don-hang	3	Danh sách đơn đặt hàng	ready	order.read	fulfillment.read	controller reconciler accounting store_manager cashier cs_lead cs stock_keeper stock_staff director
 don-hang/quan-ly-don-hang/them-don-hang	don-hang/quan-ly-don-hang	3	Thêm đơn hàng	ready	order.create		controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
 don-hang/quan-ly-don-hang/luu-don-nhap	don-hang/quan-ly-don-hang	3	Lưu đơn nháp	locked			controller cs_lead
 don-hang/quan-ly-don-hang/cho-phep-sua-gia-san-pham-khi-tao-don-hang	don-hang/quan-ly-don-hang	3	Cho phép sửa giá sản phẩm khi tạo đơn hàng	ready	order.price		
