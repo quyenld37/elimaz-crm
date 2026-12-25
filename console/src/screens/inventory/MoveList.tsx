@@ -41,6 +41,7 @@ import { MoveLines } from "./MoveLines";
 import { DesktopTable, PhoneCard, type RowProps } from "./MoveTable";
 import { Chips, Loading, Toolbar } from "./MoveToolbar";
 import { listStockMoves, type MoveQuery } from "./pendingApi";
+import { useCards } from "./useCards";
 
 const NARROW = "(width < 1440px)";
 const onNarrow = subscribeMedia(NARROW);
@@ -52,6 +53,11 @@ const isTight = () => window.matchMedia(TIGHT).matches;
 const ACTIONS = ["Xuất dữ liệu", "In phiếu", "Gắn nhãn", "Gỡ nhãn", "Xóa"];
 const NEW_HEAD: DocHead = { warehouseId: "", party: "other" };
 
+/** Điện thoại: tab đang mở cuộn vào tầm nhìn. */
+const showTab = (el: HTMLElement | null) => {
+  el?.scrollIntoView({ block: "nearest", inline: "center" });
+};
+
 export function MoveList() {
   const f = useFilters();
   const { can, loaded } = usePerms();
@@ -60,6 +66,7 @@ export function MoveList() {
   // "Tiếp tục thêm": form mới, giữ kho và loại.
   const [doc, setDoc] = useState({ round: 0, head: NEW_HEAD });
   const phone = useIsMobile();
+  const cards = useCards();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const tight = useSyncExternalStore(onTight, isTight);
   const columns = useColumns(MOVE_COLUMNS_KEY, MOVE_COLUMNS, tight ? TIGHT_HIDDEN : narrow ? NARROW_HIDDEN : []);
@@ -103,6 +110,8 @@ export function MoveList() {
     setCode("");
     f.set(NO_FILTER);
   };
+  const chips = filterChips(f, stores, codeQ);
+  const filtered = chips.length > 0 || codeQ !== "";
   return (
     <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader
@@ -139,6 +148,7 @@ export function MoveList() {
                 <TabsTrigger
                   key={value}
                   value={value}
+                  ref={(value === "products") === f.products ? showTab : undefined}
                   className="flex-none px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
                 >
                   {label}
@@ -151,6 +161,7 @@ export function MoveList() {
           <MoveLines
             f={f}
             phone={phone}
+            cards={cards}
             code={code}
             onCode={setCode}
             warehouses={stores}
@@ -165,11 +176,11 @@ export function MoveList() {
               code={code}
               onCode={setCode}
               warehouses={stores}
-              menu={<ColumnMenu c={columns} later={LATER_COLUMNS} />}
+              menu={!cards && <ColumnMenu c={columns} later={LATER_COLUMNS} />}
               actions={ACTIONS}
             />
             <Chips
-              chips={filterChips(f, stores, codeQ)}
+              chips={chips}
               onRemove={(key) => {
                 f.set({ [key]: "" });
               }}
@@ -192,14 +203,23 @@ export function MoveList() {
                       : "Không phiếu nào có ID này."
                   }
                   action={
-                    <Button variant="outline" onClick={clear}>
-                      Xóa lọc
+                    <Button
+                      variant="outline"
+                      onClick={
+                        filtered
+                          ? clear
+                          : () => {
+                              f.set({ ky: "all" });
+                            }
+                      }
+                    >
+                      {filtered ? "Xóa lọc" : "Xem mọi ngày"}
                     </Button>
                   }
                 />
               ) : (
                 <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-                  {phone ? (
+                  {cards ? (
                     <ul className="divide-y divide-input">
                       {rows.map((r) => (
                         <PhoneCard key={r.key} row={r} {...row} />

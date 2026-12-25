@@ -79,7 +79,7 @@ export function MoveLineCard({ line, id, canOrder }: { line: MoveLine; id: React
       <div className="line-clamp-3 [overflow-wrap:anywhere]">
         {line.productName} · {variantLabel(line)}
       </div>
-      <div className="text-xs break-all text-foreground-mid tabular-nums">
+      <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid tabular-nums">
         {line.sku}
         {line.unitPrice !== undefined && (
           <>

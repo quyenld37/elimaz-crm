@@ -115,12 +115,18 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
   }, [errors.length, qc, id]);
 
   const leave = useLeaveGuard("Phiếu", "Còn số đếm chưa lưu", {
-    text: "Máy này giữ các số đó và gửi tiếp khi mở lại đúng phiếu. Trước lúc đó người khác chưa thấy.",
+    text:
+      grid === undefined
+        ? "Máy này giữ các số đó và gửi tiếp khi mở lại đúng phiếu. Trước lúc đó người khác chưa thấy."
+        : "Số vừa gõ trong lưới màu, size chưa vào phiếu, rời đi là mất.",
     leave: "Vẫn rời",
   });
   const unsaved = queue.waiting > 0;
+  // Số đang gõ dở cũng tính là chưa lưu.
+  const [typing, setTyping] = useState(false);
+  const dirty = unsaved || typing;
   useEffect(() => {
-    leave.setDirty(unsaved);
+    leave.setDirty(dirty);
   });
   useLeaveBlock(leave);
   const close = () => {
@@ -142,7 +148,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
       },
       { replace: true },
     );
-    leave.setDirty(unsaved);
+    leave.setDirty(dirty);
   };
 
   const open = data?.status === "open";
@@ -151,7 +157,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
   const d = diffTabs(data?.lines ?? []);
   const sku = (variantId: string) => byId.get(variantId)?.sku ?? variantId;
   const rows = [...d.tabs[tab]].sort((a, b) => sku(a.variantId).localeCompare(sku(b.variantId)));
-  const lineProps = { byId, pending, offline: queue.offline, canCount, queue };
+  const lineProps = { byId, pending, offline: queue.offline, canCount, queue, onTyping: setTyping };
   const applyButton = canApply && (
     <Button
       className="h-10 max-md:h-11 max-md:flex-1"
@@ -176,6 +182,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
         ...(line === undefined ? {} : { lineVersion: line.version }),
       });
     }
+    setTyping(false);
     setGrid(undefined);
   };
 
@@ -386,7 +393,11 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
           showStock
           sellable={false}
           anyStatus
+          onTyping={() => {
+            setTyping(true);
+          }}
           onClose={() => {
+            setTyping(false);
             setGrid(undefined);
           }}
           onDone={pickGrid}
@@ -498,6 +509,7 @@ interface LineProps {
   offline: boolean;
   canCount: boolean;
   queue: ScanQueue;
+  onTyping: (v: boolean) => void;
 }
 
 /** Chữ dưới ô Thực tế khi dòng còn số chưa lưu. */
@@ -522,25 +534,45 @@ function CountInput({
   name,
   items,
   queue,
+  onTyping,
 }: {
   line: StocktakeLine;
   name: NamedVariant | undefined;
   items: readonly ScanItem[];
   queue: ScanQueue;
+  onTyping: (v: boolean) => void;
 }) {
   // version lúc bắt đầu gõ: người khác đếm chen vào thì máy chủ báo, không ghi đè ngầm.
   const [draft, setDraft] = useState<{ text: string; version: number }>();
+  const typed = useRef(draft);
+  const edit = (next: typeof draft) => {
+    typed.current = next;
+    setDraft(next);
+    onTyping(next !== undefined);
+  };
   const sent = items.findLast((i) => i.set !== undefined)?.set?.counted;
   const commit = () => {
-    if (draft === undefined) return;
-    setDraft(undefined);
-    if (draft.text === "" || (Number(draft.text) === line.counted && draft.version === line.version)) return;
+    const now = typed.current;
+    if (now === undefined) return;
+    edit(undefined);
+    if (now.text === "" || (Number(now.text) === line.counted && now.version === line.version)) return;
     queue.enqueueCount(name?.sku ?? line.variantId, {
       variantId: line.variantId,
-      counted: Number(draft.text),
-      lineVersion: draft.version,
+      counted: Number(now.text),
+      lineVersion: now.version,
     });
   };
+  // Ô biến mất khi đang gõ (bấm Back rồi "Vẫn rời", dòng sang tab khác): số vẫn vào hàng đợi, không rơi.
+  const last = useRef(commit);
+  useEffect(() => {
+    last.current = commit;
+  });
+  useEffect(
+    () => () => {
+      last.current();
+    },
+    [],
+  );
   return (
     <Input
       aria-label={`Thực tế ${name?.sku ?? ""}`}
@@ -552,7 +584,7 @@ function CountInput({
       value={draft?.text ?? String(sent ?? line.counted)}
       onChange={(e) => {
         const text = e.target.value.replace(/\D/gu, "");
-        setDraft((cur) => ({ text, version: cur?.version ?? line.version }));
+        edit({ text, version: draft?.version ?? line.version });
       }}
       onBlur={commit}
       onKeyDown={(e) => {
@@ -570,7 +602,15 @@ const Delta = ({ value }: { value: number }) => (
 
 const optionText = (v: NamedVariant | undefined) => [v?.color, v?.size].filter(Boolean).join(" - ");
 
-function LineTable({ rows, byId, pending, offline, canCount, queue }: LineProps & { rows: readonly StocktakeLine[] }) {
+function LineTable({
+  rows,
+  byId,
+  pending,
+  offline,
+  canCount,
+  queue,
+  onTyping,
+}: LineProps & { rows: readonly StocktakeLine[] }) {
   return (
     <Table className="table-fixed border-separate border-spacing-0">
       <TableHeader className="sticky top-0 z-10 bg-muted">
@@ -601,7 +641,7 @@ function LineTable({ rows, byId, pending, offline, canCount, queue }: LineProps 
                   <Thumb src={v?.image} className="max-lg:hidden" />
                   <div className="min-w-0">
                     <div className="line-clamp-2 [overflow-wrap:anywhere]">{v?.productName ?? "—"}</div>
-                    <div className="text-xs break-all text-foreground-mid">
+                    <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
                       {[optionText(v), v?.sku].filter(Boolean).join(" · ")}
                     </div>
                   </div>
@@ -614,7 +654,7 @@ function LineTable({ rows, byId, pending, offline, canCount, queue }: LineProps 
               <TableCell>
                 <div className="flex flex-col items-end">
                   {canCount ? (
-                    <CountInput line={l} name={v} items={items} queue={queue} />
+                    <CountInput line={l} name={v} items={items} queue={queue} onTyping={onTyping} />
                   ) : (
                     <span className="font-semibold">{formatCount(l.counted)}</span>
                   )}
@@ -632,7 +672,15 @@ function LineTable({ rows, byId, pending, offline, canCount, queue }: LineProps 
   );
 }
 
-function PhoneLine({ line: l, byId, pending, offline, canCount, queue }: LineProps & { line: StocktakeLine }) {
+function PhoneLine({
+  line: l,
+  byId,
+  pending,
+  offline,
+  canCount,
+  queue,
+  onTyping,
+}: LineProps & { line: StocktakeLine }) {
   const v = byId.get(l.variantId);
   const items = pending.get(l.variantId) ?? [];
   return (
@@ -640,7 +688,7 @@ function PhoneLine({ line: l, byId, pending, offline, canCount, queue }: LinePro
       <Thumb src={v?.image} />
       <div className="min-w-0 flex-1">
         <div className="line-clamp-2 [overflow-wrap:anywhere]">{v?.productName ?? "—"}</div>
-        <div className="text-xs break-all text-foreground-mid">
+        <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
           {[optionText(v), v?.sku].filter(Boolean).join(" · ")}
         </div>
         <div className="text-xs text-foreground-mid tabular-nums">
@@ -651,7 +699,7 @@ function PhoneLine({ line: l, byId, pending, offline, canCount, queue }: LinePro
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {canCount ? (
-          <CountInput line={l} name={v} items={items} queue={queue} />
+          <CountInput line={l} name={v} items={items} queue={queue} onTyping={onTyping} />
         ) : (
           <span className="text-base font-semibold tabular-nums">{formatCount(l.counted)}</span>
         )}

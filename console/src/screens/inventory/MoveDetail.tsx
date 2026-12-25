@@ -138,7 +138,7 @@ function Body({ move, canProduct }: { move: Move; canProduct: boolean }) {
                 <Thumb src={l.image} className="size-12" />
                 <div className="min-w-0 flex-1">
                   <ProductName line={l} link={canProduct} />
-                  <div className="text-xs break-all text-foreground-mid">
+                  <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
                     {[optionText(l), l.sku].filter((x) => x !== "").join(" · ")}
                   </div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -177,7 +177,7 @@ function Body({ move, canProduct }: { move: Move; canProduct: boolean }) {
                     <ProductName line={l} link={canProduct} />
                     <div className="text-xs text-foreground-mid">{optionText(l)}</div>
                   </TableCell>
-                  <TableCell className="text-xs break-all tabular-nums">{l.sku}</TableCell>
+                  <TableCell className="text-xs [overflow-wrap:anywhere] tabular-nums">{l.sku}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{formatCount(l.quantity)}</TableCell>
                   <TableCell className="text-right">
                     <Price value={l.unitPrice} />

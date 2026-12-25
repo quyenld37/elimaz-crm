@@ -14,6 +14,7 @@ export function SizeGrid({
   showStock,
   sellable,
   anyStatus = false,
+  onTyping,
   onClose,
   onDone,
 }: {
@@ -25,6 +26,8 @@ export function SizeGrid({
   sellable: boolean;
   /** Kiểm kho đếm cả màu, size Ngừng bán. */
   anyStatus?: boolean;
+  /** Đang gõ dở trong lưới: rời màn thì phải hỏi. */
+  onTyping: () => void;
   onClose: () => void;
   onDone: (entries: EditLine[]) => void;
 }) {
@@ -81,6 +84,7 @@ export function SizeGrid({
                         value={qty[v.id] ?? ""}
                         onChange={(e) => {
                           const next = e.target.value.replace(/\D/gu, "");
+                          onTyping();
                           setQty((q) => ({ ...q, [v.id]: next }));
                         }}
                         onKeyDown={(e) => {

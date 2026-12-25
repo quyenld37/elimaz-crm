@@ -31,8 +31,12 @@ interface Count {
   createdAt: string;
   appliedAt?: string;
   lines: Line[];
+  /** Người lập trong phiên; vắng: phiếu dựng sẵn. */
+  by?: { id: string; name: string };
 }
 
+/** Người đang đăng nhập, cùng tên với phiếu nhập, xuất lập trong phiên. */
+const ME = { id: id(0x91, 2), name: "Quyên" };
 const STAFF = { id: id(0x91, 0), name: "Thủ kho (giả)" };
 const LONG_STAFF = { id: id(0x91, 1), name: "Nguyễn Thị Phương Thảo Kho Hà Đông Ca Tối (giả)" };
 const owners = (): Product[] => [...PRODUCTS, ...DELETED.map((d) => d.p)];
@@ -134,14 +138,14 @@ function lineOf(c: Count, l: Line): Obj {
 
 const detail = (c: Count): Obj => ({ ...c, lines: c.lines.map((l) => lineOf(c, l)) });
 
-function summary(c: Count, i: number): Obj {
+function summary(c: Count): Obj {
   const deltas = c.lines.map((l) => l.counted - l.expectedOnShelf);
-  const { lines, ...head } = c;
+  const { lines, by, ...head } = c;
   return {
     ...head,
     // StocktakeSummary không có version.
     version: undefined,
-    startedBy: i % 7 === 2 ? LONG_STAFF : STAFF,
+    startedBy: by ?? (Number(c.code.slice(2)) % 7 === 2 ? LONG_STAFF : STAFF),
     linesCounted: lines.length,
     unitsDelta: deltas.reduce((a, b) => a + b, 0),
     linesDiff: deltas.filter((d) => d !== 0).length,
@@ -204,7 +208,7 @@ function apply(c: Count): Reply {
       stocktakeId: c.id,
       lines,
       note: `Phiếu ${direction === "in" ? "nhập" : "xuất"} bù kiểm kho số ${c.code}`,
-      createdByName: STAFF.name,
+      createdByName: ME.name,
     });
   }
   c.status = "applied";
@@ -218,10 +222,11 @@ function apply(c: Count): Reply {
     return {
       variantId,
       available: s.available,
-      orders: (Array.isArray(items) ? items : []).map((o: Obj) => ({
+      // Đơn đầu giữ 1, đơn sau giữ phần còn lại: cộng lại đúng bằng Tạm giữ.
+      orders: (Array.isArray(items) ? items : []).slice(0, s.held).map((o: Obj, i) => ({
         orderId: String(o.id),
         orderCode: String(o.code),
-        quantity: Math.max(1, s.held),
+        quantity: i === 0 && s.held > 1 ? 1 : Math.max(1, s.held - i),
       })),
     };
   });
@@ -279,6 +284,7 @@ function start(warehouseId: string): Reply {
     version: 1,
     createdAt: new Date().toISOString(),
     lines: [],
+    by: ME,
   };
   list().unshift(c);
   return ok(detail(c), 201);

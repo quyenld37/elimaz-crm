@@ -47,6 +47,7 @@ const ACTIONS = ["Xuất dữ liệu"];
 export function MoveLines({
   f,
   phone,
+  cards,
   code,
   onCode,
   warehouses,
@@ -55,6 +56,8 @@ export function MoveLines({
 }: {
   f: Filters;
   phone: boolean;
+  /** Màn hẹp: thẻ thay bảng. */
+  cards: boolean;
   code: string;
   onCode: (v: string) => void;
   warehouses: readonly Choice[];
@@ -128,7 +131,7 @@ export function MoveLines({
         code={code}
         onCode={onCode}
         warehouses={warehouses}
-        menu={<ColumnMenu c={columns} later={LATER_COLUMNS} />}
+        menu={!cards && <ColumnMenu c={columns} later={LATER_COLUMNS} />}
         actions={ACTIONS}
         product={
           <ProductFilter
@@ -182,7 +185,7 @@ export function MoveLines({
           />
         ) : (
           <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-            {phone ? (
+            {cards ? (
               <ul className="divide-y divide-input">
                 {rows.map((l) => (
                   <MoveLineCard key={l.id} line={l} canOrder={canOrder} id={<IdButton line={l} onOpen={onOpen} />} />
@@ -249,14 +252,16 @@ function Cell({ id, line: l, c, canOrder, onOpen }: CellProps & { id: LineColumn
         </>
       );
     case "sku":
-      return <div className="text-xs break-all tabular-nums">{l.sku}</div>;
+      return <div className="text-xs [overflow-wrap:anywhere] tabular-nums">{l.sku}</div>;
     case "name":
       return (
         <>
           <div className="line-clamp-3 [overflow-wrap:anywhere]">
             {l.productName} · {variantLabel(l)}
           </div>
-          {c.folded("sku") && <div className="text-xs break-all text-foreground-mid tabular-nums">{l.sku}</div>}
+          {c.folded("sku") && (
+            <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid tabular-nums">{l.sku}</div>
+          )}
           {c.folded("note") && l.note !== "" && (
             <div className="line-clamp-2 text-xs text-foreground-mid [overflow-wrap:anywhere]">{l.note}</div>
           )}

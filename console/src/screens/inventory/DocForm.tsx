@@ -305,7 +305,16 @@ function Editor({
       kind === "import"
         ? `Thiếu ${formatUnits(lack.missing)}: SL ít nhất ${formatUnits(lack.limit)}`
         : `Có thể bán còn ${formatUnits(lack.available)}: SL nhiều nhất ${formatUnits(lack.limit)}`;
-  const lackText = (l: NonNullable<typeof lack>) => {
+  /** Thiếu hàng: mã nào, còn bao nhiêu. Băng báo và toast cùng một câu. Lỗi khác ra null. */
+  const shortText = (error: unknown): string | null => {
+    if (edit === undefined) {
+      const s = insufficientLine(error, lines);
+      return s === null
+        ? null
+        : `${items[s.variantId]?.sku ?? "Một món"}: có thể bán còn ${formatUnits(s.available)}. Sửa dòng báo đỏ rồi bấm Lưu.`;
+    }
+    const l = editShortage(error, base, lines, kind);
+    if (l === null) return null;
     const sku = items[l.variantId]?.sku ?? "Một món";
     if (l.missing <= 0) return `${sku}: số trên phiếu đã đủ, bấm Lưu.`;
     if (kind === "export")
@@ -349,7 +358,7 @@ function Editor({
       });
       onBusy(false);
       if (!r.ok) {
-        failed("edit", r.error, editShortage(r.error, base, lines, kind) !== null);
+        failed("edit", r.error);
         return;
       }
       saved(`Đã sửa phiếu ${edit.code}`);
@@ -360,17 +369,18 @@ function Editor({
     const r = await save.save({ warehouseId, kind, note: note.trim(), party }, sent);
     onBusy(false);
     if (!r.ok) {
-      failed(r.step, r.error, insufficientLine(r.error, lines) !== null);
+      failed(r.step, r.error);
       return;
     }
     saved(r.late ? undefined : done);
     setFinished(r.doc);
   };
 
-  const failed = (step: keyof typeof STEP_TEXT, error: unknown, shortStock: boolean) => {
+  const failed = (step: keyof typeof STEP_TEXT, error: unknown) => {
+    const why = shortText(error);
     setFail({ step, error });
-    failToast(`Chưa ${STEP_TEXT[step]} được`, error);
-    if (!shortStock) return;
+    failToast(`Chưa ${STEP_TEXT[step]} được`, why ?? error);
+    if (why === null) return;
     // Có đơn hay phiếu khác vừa lấy hàng: đọc lại số trên các dòng rồi kéo tới dòng thiếu.
     void qc.invalidateQueries({ queryKey: [TOPICS.balance] });
     requestAnimationFrame(() => {
@@ -403,13 +413,7 @@ function Editor({
           <Alert variant="destructive">
             <AlertTitle>Chưa {STEP_TEXT[fail.step]} được</AlertTitle>
             <AlertDescription>
-              <p>
-                {lack !== null
-                  ? lackText(lack)
-                  : short === null
-                    ? errorMessage(fail.error)
-                    : `${items[short.variantId]?.sku ?? "Một món"}: có thể bán còn ${formatUnits(short.available)}. Sửa dòng báo đỏ rồi bấm Lưu.`}
-              </p>
+              <p>{shortText(fail.error) ?? errorMessage(fail.error)}</p>
               {edit !== undefined && outcomeUnknown(fail.error) && (
                 <p>Chưa rõ máy chủ đã ghi chưa. Bấm Lưu để gửi lại, không ghi hai lần.</p>
               )}
@@ -646,6 +650,7 @@ function Editor({
           lines={lines}
           showStock={warehouseId !== ""}
           sellable={direction === "out"}
+          onTyping={touch}
           onClose={() => {
             setGrid(null);
           }}

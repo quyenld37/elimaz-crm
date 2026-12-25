@@ -9,7 +9,6 @@ import { listStocktakes, listWarehouses, startStocktake, type StocktakeSummary }
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -46,6 +45,7 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { StocktakeCount } from "./StocktakeCount";
+import { useCards } from "./useCards";
 import { STOCKTAKE_STATUS, signed } from "./stocktakeRules";
 
 const BASE = "/kho/kiem-kho";
@@ -68,7 +68,7 @@ export function StocktakeList() {
   const { search } = useLocation();
   const navigate = useNavigate();
   const { can, userId } = usePerms();
-  const phone = useIsMobile();
+  const cards = useCards();
   const [adding, setAdding] = useState(false);
   const warehouse = sp.get("kho") ?? "";
   const size = SIZES.find((s) => s === sp.get("dong")) ?? "50";
@@ -180,7 +180,7 @@ export function StocktakeList() {
             />
           ) : (
             <div className={cn(list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
+              {cards ? (
                 <ul className="divide-y divide-input">
                   {rows.map((r) => (
                     <PhoneCard key={r.id} row={r} store={storeName(r.warehouseId)} onOpen={open} />

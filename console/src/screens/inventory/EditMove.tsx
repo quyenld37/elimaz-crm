@@ -14,6 +14,7 @@ type Move = Awaited<ReturnType<typeof getStockMove>>;
 
 export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () => void }) {
   const { can } = usePerms();
+  const canPost = can("inventory.documents.post");
   const move = useQuery({
     queryKey: queryKey(TOPICS.balance, "move", moveKey),
     queryFn: () => getStockMove(moveKey),
@@ -33,7 +34,7 @@ export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () =>
   if (
     data?.documentId !== undefined &&
     data.version !== undefined &&
-    moveActions(data, { post: can("inventory.documents.post") }).includes("edit")
+    moveActions(data, { post: canPost }).includes("edit")
   ) {
     return (
       <DocForm
@@ -55,7 +56,13 @@ export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () =>
         {data !== undefined || gone ? (
           <EmptyBlock
             title={gone ? "Không tìm thấy phiếu" : "Phiếu này không sửa được"}
-            text={gone ? "Phiếu đã bị xóa hoặc đường link sai." : "Chỉ phiếu nhập, xuất lập tay mới sửa được."}
+            text={
+              gone
+                ? "Phiếu đã bị xóa hoặc đường link sai."
+                : canPost
+                  ? "Chỉ phiếu nhập, xuất lập tay mới sửa được."
+                  : "Tài khoản của bạn không có quyền sửa phiếu kho."
+            }
             action={
               <Button variant="outline" onClick={onClose}>
                 Đóng

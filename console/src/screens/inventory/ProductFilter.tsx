@@ -64,7 +64,7 @@ export function ProductFilter({
             <Thumb src={thumbSrc(p.cover)} />
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 font-medium">{p.name}</span>
-              <span className="text-xs break-all text-foreground-mid">{p.code}</span>
+              <span className="text-xs [overflow-wrap:anywhere] text-foreground-mid">{p.code}</span>
             </span>
           </span>
         )}

@@ -7,9 +7,9 @@ export type LineColumnId =
   "id" | "warehouse" | "sku" | "name" | "units" | "price" | "total" | "note" | "by" | "customer";
 
 export const LINE_COLUMNS: readonly ColumnSpec<LineColumnId>[] = [
-  { id: "id", label: "ID", width: 132, locked: true },
-  { id: "warehouse", label: "Kho hàng", width: 136 },
-  { id: "sku", label: "Mã", width: 116 },
+  { id: "id", label: "ID", width: 120, locked: true },
+  { id: "warehouse", label: "Kho hàng", width: 124 },
+  { id: "sku", label: "Mã", width: 140 },
   { id: "name", label: "Sản phẩm", width: 180, flex: true, locked: true },
   { id: "units", label: "SL", width: 60, locked: true },
   { id: "price", label: "Giá", width: 100 },

@@ -108,8 +108,9 @@ export function DocLines({
                 <Thumb src={item?.image} className="size-12" />
                 <div className="min-w-0 flex-1">
                   <div className="line-clamp-2 font-medium">{item?.name}</div>
-                  <div className="truncate text-xs text-foreground-mid">
-                    {[option, item?.sku].filter((x) => x !== undefined && x !== "").join(" · ")}
+                  <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
+                    {option !== "" && `${option}${item?.sku ? " · " : ""}`}
+                    <span className="inline-block">{item?.sku}</span>
                   </div>
                   {bad !== undefined && <div className="text-xs text-destructive">{bad}</div>}
                 </div>

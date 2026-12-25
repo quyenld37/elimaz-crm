@@ -224,7 +224,7 @@ export function ShortageDialog({
             return (
               <li key={s.variantId} className="py-2">
                 <div className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{v?.productName ?? "—"}</div>
-                <div className="text-xs break-all text-foreground-mid">
+                <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid">
                   {[v?.color, v?.size, v?.sku].filter(Boolean).join(" · ")}
                 </div>
                 <div className="text-destructive tabular-nums">Thiếu {formatCount(-s.available)} cái</div>
