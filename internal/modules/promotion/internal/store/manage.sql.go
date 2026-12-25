@@ -615,21 +615,28 @@ WHERE ($1::uuid IS NULL OR id < $1::uuid)
         WHEN 'ended' THEN status = 'active' AND valid_from <= $5::timestamptz
                           AND (valid_to <= $5::timestamptz OR (max_uses IS NOT NULL AND used_count >= max_uses))
         ELSE false END)
-  AND ($6::text IS NULL
-       OR strpos(lower(code::text), lower($6::text)) > 0
-       OR strpos(lower(name), lower($6::text)) > 0)
+  -- Trạng thái từng mã (KM-3), cùng luật với Coupon.CodeState.
+  AND ($6::text IS NULL OR $6::text =
+        CASE WHEN status = 'disabled' THEN 'cancelled'
+             WHEN max_uses IS NOT NULL AND used_count >= max_uses THEN 'used'
+             WHEN given_at IS NOT NULL THEN 'given'
+             ELSE 'new' END)
+  AND ($7::text IS NULL
+       OR strpos(lower(code::text), lower($7::text)) > 0
+       OR strpos(lower(name), lower($7::text)) > 0)
 ORDER BY id DESC
-LIMIT $7::int
+LIMIT $8::int
 `
 
 type ListCouponsParams struct {
-	After    *uuid.UUID
-	Status   pgtype.Text
-	BatchID  *uuid.UUID
-	State    pgtype.Text
-	Now      time.Time
-	Q        pgtype.Text
-	RowLimit int32
+	After     *uuid.UUID
+	Status    pgtype.Text
+	BatchID   *uuid.UUID
+	State     pgtype.Text
+	Now       time.Time
+	CodeState pgtype.Text
+	Q         pgtype.Text
+	RowLimit  int32
 }
 
 type ListCouponsRow struct {
@@ -668,6 +675,7 @@ func (q *Queries) ListCoupons(ctx context.Context, arg ListCouponsParams) ([]Lis
 		arg.BatchID,
 		arg.State,
 		arg.Now,
+		arg.CodeState,
 		arg.Q,
 		arg.RowLimit,
 	)
@@ -799,6 +807,35 @@ func (q *Queries) LockBatchCoupons(ctx context.Context, batchID uuid.UUID) (Lock
 		&i.EarliestTo,
 	)
 	return i, err
+}
+
+const programOrders = `-- name: ProgramOrders :many
+SELECT r.order_id
+FROM promotion.coupon_redemptions AS r
+JOIN promotion.coupons AS c ON c.tenant_id = r.tenant_id AND c.id = r.coupon_id
+WHERE (c.id = $1::uuid OR c.batch_id = $1::uuid) AND r.status = 'active'
+ORDER BY r.order_id
+`
+
+// Đơn của mọi lượt còn hiệu lực của một mã lẻ hay cả một đợt (KM-3: doanh số mang về); program_id là id của mã hoặc đợt.
+func (q *Queries) ProgramOrders(ctx context.Context, programID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, programOrders, programID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var order_id uuid.UUID
+		if err := rows.Scan(&order_id); err != nil {
+			return nil, err
+		}
+		items = append(items, order_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateBatch = `-- name: UpdateBatch :one

@@ -95,7 +95,7 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 // UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu
 // trước khi so version (hai người cùng version: đúng một người thành công). Lỗi: ErrNotFound, ErrVersionConflict,
 // ErrInvalidInput, ErrInvalidMeasure, ErrInvalidArticle (gồm khối image mới trỏ tệp không phải ảnh sản phẩm ready của
-// tenant).
+// tenant), ErrProductChangeForbidden (patch.KeepStatus, KeepFields).
 func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, patch ProductPatch,
 	actor identity.AuthUser,
 ) (Product, error) {
@@ -132,6 +132,9 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	after, stored, err := newProduct(in)
 	if err != nil {
 		return Product{}, err
+	}
+	if patch.forbidden(before, after) {
+		return Product{}, ErrProductChangeForbidden
 	}
 	if patch.Article != nil {
 		if err := checkArticleFiles(ctx, tx, after.Article, before.Article); err != nil {

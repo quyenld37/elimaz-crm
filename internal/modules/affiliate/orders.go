@@ -684,7 +684,7 @@ func ListAttributions(ctx context.Context, tx pgx.Tx, review string, affiliateID
 
 // CommissionFilter là bộ lọc danh sách hoa hồng.
 type CommissionFilter struct {
-	Status                           string
+	Status, Search                   string // Search: mã CTV hoặc mã đơn
 	MissingRule                      bool
 	AffiliateID, OrderID, ID, Before *uuid.UUID
 	Limit                            int
@@ -694,12 +694,24 @@ type CommissionFilter struct {
 func ListCommissions(ctx context.Context, tx pgx.Tx, f CommissionFilter) ([]CommissionRow, error) {
 	rows, err := store.New(tx).ListCommissions(ctx, store.ListCommissionsParams{
 		Status: text(f.Status), MissingRule: f.MissingRule, AffiliateID: f.AffiliateID, OrderID: f.OrderID, ID: f.ID,
-		Before: f.Before, Lim: int32(f.Limit), //nolint:gosec // G115: ≤ 201
+		Search: likeText(f.Search), Before: f.Before, Lim: int32(f.Limit), //nolint:gosec // G115: ≤ 201
 	})
 	if err != nil {
 		return nil, fmt.Errorf("danh sách hoa hồng: %w", err)
 	}
 	return rows, nil
+}
+
+// CountCommissions đếm mọi dòng của bộ lọc f, không kể con trỏ trang.
+func CountCommissions(ctx context.Context, tx pgx.Tx, f CommissionFilter) (int, error) {
+	n, err := store.New(tx).CountCommissions(ctx, store.CountCommissionsParams{
+		Status: text(f.Status), MissingRule: f.MissingRule, AffiliateID: f.AffiliateID, OrderID: f.OrderID,
+		Search: likeText(f.Search),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("đếm hoa hồng: %w", err)
+	}
+	return int(n), nil
 }
 
 // PortalOrders trả đơn của CTV cho trang CTV (không dữ liệu khách).

@@ -172,7 +172,11 @@ func (h *handler) ListAffiliates(ctx context.Context, params gen.ListAffiliatesP
 		if err != nil {
 			return err
 		}
-		rows, err := affiliate.List(ctx, tx, string(params.Status.Or("")), params.Q.Or(""), before, limit+1, h.now())
+		filter := affiliate.ListFilter{
+			Status: string(params.Status.Or("")), Search: params.Q.Or(""), Tier: string(params.Tier.Or("")),
+			Erased: params.Erased.Or(false),
+		}
+		rows, err := affiliate.List(ctx, tx, filter, before, limit+1, h.now())
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
@@ -200,10 +204,11 @@ func (h *handler) ListAffiliates(ctx context.Context, params gen.ListAffiliatesP
 				MonthDelivered: gen.Money(m.MonthDelivered), PrevMonthDelivered: gen.Money(m.PrevMonthDelivered),
 			})
 		}
-		counts, err := affiliate.CountByStatus(ctx, tx)
+		total, counts, err := affiliate.Count(ctx, tx, filter)
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
+		out.Total = int32(total) //nolint:gosec // G115: số CTV
 		for k, v := range counts {
 			out.Counts[k] = int32(v) //nolint:gosec // G115: số CTV
 		}
@@ -582,7 +587,7 @@ func (h *handler) GetAffiliateSettings(ctx context.Context) (gen.GetAffiliateSet
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
-		counts, err := affiliate.CountByStatus(ctx, tx)
+		_, counts, err := affiliate.Count(ctx, tx, affiliate.ListFilter{})
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}

@@ -193,9 +193,10 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
   if (path === "/me") {
     const me = base();
     const body = me.body as { grants: { permission: string }[] };
-    // Quyền xem giá nhập không nằm trong x-permission của đường nào nên /me giả chung không cấp.
-    const cost = { permission: "catalog.cost.read", scope: { type: "all", id: "" } };
-    return { ...me, body: { ...body, grants: [...body.grants, cost].filter((g) => !cases.has(`bo-${g.permission}`)) } };
+    // Quyền xem giá nhập không nằm trong x-permission của đường nào: cấp thêm ở đây.
+    const extra = [{ permission: "catalog.cost.read", scope: { type: "all", id: "" } }];
+    const grants = [...body.grants, ...extra].filter((g) => !cases.has(`bo-${g.permission}`));
+    return { ...me, body: { ...body, grants } };
   }
   if (path === "/inventory/warehouses") {
     // Màn khác vẫn dùng kho của API giả chung.
