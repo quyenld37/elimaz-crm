@@ -82,7 +82,7 @@ func (h *handler) CreateCoupon(ctx context.Context, req *gen.CreateCouponRequest
 		Channels: channelsIn(req.Channels), MaxUses: optPtr[int32](req.MaxUses),
 		PerCustomerLimit: optPtr[int32](req.PerCustomerLimit), ReleaseOnCancel: req.ReleaseOnCancel.Or(true),
 		ValidFrom: req.ValidFrom, ValidTo: req.ValidTo, BoundCustomerID: req.BoundCustomerId.Value,
-		BoundPhone: string(req.BoundPhone.Value),
+		BoundPhone: string(req.BoundPhone.Value), Status: string(req.Status.Value),
 	}
 	out, err := h.promotionWrite(ctx, http.StatusCreated, func(tx pgx.Tx, w promotion.Writer, u identity.AuthUser) (any, error) {
 		c, err := w.CreateCoupon(ctx, tx, promotionActor(u), in)
@@ -117,7 +117,7 @@ func (h *handler) GetCoupon(ctx context.Context, params gen.GetCouponParams) (ge
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateCoupon(ctx context.Context, req *gen.UpdateCouponRequest, params gen.UpdateCouponParams) (gen.UpdateCouponRes, error) {
 	p := promotion.CouponPatch{
-		Name: optString(req.Name.Set, req.Name.Value), Value: optPtr[int64](req.Value), MaxDiscount: optMoney(req.MaxDiscount),
+		Name: optString(req.Name.Set, req.Name.Value), Value: optPtr[int64](req.Value), MaxDiscount: optClear(req.MaxDiscount),
 		MinSubtotal: optMoney(req.MinSubtotal), Channels: channelsIn(req.Channels), MaxUses: optPtr[int32](req.MaxUses),
 		PerCustomerLimit: optPtr[int32](req.PerCustomerLimit),
 		DiscountKind:     optString(req.DiscountKind.Set, string(req.DiscountKind.Value)),
@@ -169,7 +169,7 @@ func (h *handler) DeleteCoupon(ctx context.Context, params gen.DeleteCouponParam
 func (h *handler) CreateCouponBatch(ctx context.Context, req *gen.CreateCouponBatchRequest, _ gen.CreateCouponBatchParams) (gen.CreateCouponBatchRes, error) {
 	in := promotion.BatchInput{
 		Name: req.Name, Prefix: req.Prefix.Value, Quantity: int(req.Quantity.Value), Template: templateIn(req.Template),
-		BoundPhones: phonesIn(req.BoundPhones), Codes: req.Codes,
+		BoundPhones: phonesIn(req.BoundPhones), Codes: req.Codes, Status: string(req.Status.Value),
 	}
 	out, err := h.promotionWrite(ctx, http.StatusCreated, func(tx pgx.Tx, w promotion.Writer, u identity.AuthUser) (any, error) {
 		b, err := w.CreateBatch(ctx, tx, promotionActor(u), in)
@@ -202,6 +202,49 @@ func (h *handler) GetCouponBatch(ctx context.Context, params gen.GetCouponBatchP
 		return nil, fmt.Errorf("đọc đợt mã: %w", err)
 	}
 	return batchStatsOut(batchOut(b), st), nil
+}
+
+// UpdateCouponBatch (PATCH /api/v1/coupon-batches/{batchId}, promotion.manage): sửa cả đợt khi version khớp (KM-2).
+// Audit một dòng cho cả đợt, không một dòng mỗi mã.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) UpdateCouponBatch(ctx context.Context, req *gen.UpdateCouponBatchRequest, params gen.UpdateCouponBatchParams) (gen.UpdateCouponBatchRes, error) {
+	p := promotion.BatchPatch{
+		Name: optString(req.Name.Set, req.Name.Value), Status: optString(req.Status.Set, string(req.Status.Value)),
+		ValidFrom: optPtr[time.Time](req.ValidFrom), ValidTo: optPtr[time.Time](req.ValidTo),
+		MaxUses: optPtr[int32](req.MaxUses), DiscountKind: optString(req.DiscountKind.Set, string(req.DiscountKind.Value)),
+		Value: optPtr[int64](req.Value), MaxDiscount: optClear(req.MaxDiscount), MinSubtotal: optMoney(req.MinSubtotal),
+	}
+	out, err := h.promotionWrite(ctx, http.StatusOK, func(tx pgx.Tx, w promotion.Writer, u identity.AuthUser) (any, error) {
+		ch, err := w.UpdateBatch(ctx, tx, promotionActor(u), params.BatchId, req.Version, p)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // sentinel của promotion
+		}
+		return batchOut(ch.After), h.audit(ctx, tx, u, "promotion.coupon_batch.update", "promotion.coupon_batch",
+			ch.After.ID, batchTermsAudit(ch.Before), batchTermsAudit(ch.After))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.CouponBatch), nil //nolint:forcetypeassert // fn trên trả *gen.CouponBatch
+}
+
+// DeleteCouponBatch (DELETE /api/v1/coupon-batches/{batchId}, promotion.manage): xóa đợt và mọi mã của đợt khi chưa mã
+// nào dùng hay trao; không thì 409 coupon_locked_after_use (KM-2).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) DeleteCouponBatch(ctx context.Context, params gen.DeleteCouponBatchParams) (gen.DeleteCouponBatchRes, error) {
+	if _, err := h.promotionWrite(ctx, http.StatusNoContent, func(tx pgx.Tx, w promotion.Writer, u identity.AuthUser) (any, error) {
+		before, err := w.DeleteBatch(ctx, tx, promotionActor(u), params.BatchId, params.Version)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // sentinel của promotion
+		}
+		return nil, h.audit(ctx, tx, u, "promotion.coupon_batch.delete", "promotion.coupon_batch", before.ID,
+			batchTermsAudit(before), nil)
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.DeleteCouponBatchNoContent{}, nil
 }
 
 // batchStatsOut gắn số mã đã trao, đã dùng, hết hạn chưa dùng vào đợt out.
@@ -460,6 +503,14 @@ func optPtr[T any](v interface{ Get() (T, bool) }) *T {
 	return nil
 }
 
+// optClear đọc ô số xóa được: vắng mặt → nil (giữ nguyên); null → trỏ tới nil (bỏ giá trị).
+func optClear(v gen.OptNilInt64) **int64 {
+	if !v.Set {
+		return nil
+	}
+	return new(optPtr[int64](v))
+}
+
 // templateIn đổi điều khoản đợt mã của hợp đồng API sang promotion.CouponTemplate.
 func templateIn(t gen.CouponTemplate) promotion.CouponTemplate {
 	return promotion.CouponTemplate{
@@ -480,10 +531,23 @@ func phonesIn(ps []gen.PhoneInput) []string {
 
 // batchAuditFields là phần after của audit tạo đợt mã: không có SĐT (chỉ số SĐT gắn mã).
 func batchAuditFields(b promotion.Batch, phones int) map[string]any {
-	return map[string]any{
-		"name": b.Name, "prefix": b.Prefix, "purpose": b.Purpose, "quantity": b.Quantity, "boundPhones": phones,
-		"discountKind": b.Template.DiscountKind, "value": b.Template.Value, "maxUses": *b.Template.MaxUses,
+	m := batchTermsAudit(b)
+	m["boundPhones"] = phones
+	return m
+}
+
+// batchTermsAudit là phần của đợt ghi vào audit sửa, xóa đợt; không kê mã, không có SĐT.
+func batchTermsAudit(b promotion.Batch) map[string]any {
+	t := b.Template
+	m := map[string]any{
+		"name": b.Name, "prefix": b.Prefix, "purpose": b.Purpose, "quantity": b.Quantity, "discountKind": t.DiscountKind,
+		"value": t.Value, "minSubtotal": t.MinSubtotal, "maxDiscount": nil, "maxUses": *t.MaxUses,
+		"validFrom": t.ValidFrom.UTC(), "validTo": t.ValidTo.UTC(), "status": b.Status, "version": b.Version,
 	}
+	if t.MaxDiscount != nil {
+		m["maxDiscount"] = *t.MaxDiscount
+	}
+	return m
 }
 
 func couponOut(c promotion.Coupon) *gen.Coupon {
@@ -539,5 +603,6 @@ func batchOut(b promotion.Batch) *gen.CouponBatch {
 	return &gen.CouponBatch{
 		ID: b.ID, Name: b.Name, Prefix: b.Prefix, Quantity: int32(b.Quantity), //nolint:gosec // ≤ 100.000
 		Template: tpl, CreatedAt: b.CreatedAt, Purpose: gen.NewOptCouponBatchPurpose(gen.CouponBatchPurpose(b.Purpose)),
+		Status: gen.NewOptCouponStatus(gen.CouponStatus(b.Status)), Version: gen.NewOptInt64(b.Version),
 	}
 }
