@@ -21,7 +21,7 @@ func m2Operations() [][3]string {
 		{"addCustomerAddress", "POST /api/v1/customers/{id}/addresses", "customer.write"},
 		{"updateCustomerAddress", "PATCH /api/v1/customers/{id}/addresses/{addressId}", "customer.write"},
 		{"deleteCustomerAddress", "DELETE /api/v1/customers/{id}/addresses/{addressId}", "customer.write"},
-		{"listAdminUnits", "GET /api/v1/admin-units", "customer.read"},
+		{"listAdminUnits", "GET /api/v1/admin-units", ""}, // CD-1: chỉ cần đăng nhập (x-authenticated)
 		{"listCustomerMergeCandidates", "GET /api/v1/customers/{id}/merge-candidates", "customer.read"},
 		{"mergeCustomer", "POST /api/v1/customers/{id}/merge", "customer.merge"},
 		{"undoCustomerMerge", "POST /api/v1/customer-merges/{mergeId}/undo", "customer.merge"},
