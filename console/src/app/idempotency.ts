@@ -39,7 +39,7 @@ export interface WriteAction<TReq, TRes> {
   /** Câu tiếng Việt cho lỗi của lần chạy cuối; null khi không có. */
   message: string | null;
   /** Xóa lỗi và câu báo (giữ khóa đang nhớ cho lần bấm lại). */
-  reset(): void;
+  reset: () => void;
 }
 
 /** Lý do hủy của signal (Error), hoặc AbortError khi lý do không phải Error. */

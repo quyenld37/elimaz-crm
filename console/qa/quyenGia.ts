@@ -39,3 +39,23 @@ export function permissionsOf(ticked: ReadonlySet<string>): string[] {
 
 /** Mọi khóa của bảng: tài khoản chủ có hết, kể cả khóa hợp đồng chưa khai. */
 export const ALL_KEYS = permissionsOf(new Set(SEED_ROWS.map((r) => r.id)));
+
+/** userId của /me giả (chủ shop) và của 26 nhân viên giả. */
+export const OWNER_ID = "0195f3b2-0000-7000-8000-000000000001";
+export const staffIdOf = (n: number) =>
+  n === 0 ? OWNER_ID : `0195f3b2-0040-7000-8000-${n.toString(16).padStart(12, "0")}`;
+
+/** Tài khoản giả ?as= là người nào trong danh sách nhân viên. */
+export const ACCOUNT_STAFF = {
+  chu: OWNER_ID,
+  thukho: staffIdOf(1),
+  rieng: staffIdOf(2),
+  giamdoc: staffIdOf(11),
+} as const;
+
+/** Quyền riêng đang lưu, theo người; không có mặt là theo nhóm. */
+export const ownTicks = new Map<string, Set<string>>([
+  [ACCOUNT_STAFF.rieng, new Set(SEED_ROWS.filter((r) => r.key === "order.read").map((r) => r.id))],
+  [staffIdOf(6), defaultTicks("cs")],
+  [staffIdOf(23), defaultTicks("cashier")],
+]);

@@ -100,3 +100,28 @@ export const resetPermissionMatrix = (key: string) =>
       headers: { "Idempotency-Key": key },
     }),
   );
+
+/** Quyền riêng một người (PQ-4). own null: đang theo nhóm; role: các dòng của nhóm; version là của người đó. */
+export interface StaffPermissions {
+  own: string[] | null;
+  role: string[];
+  version: number;
+}
+
+const ownUrl = "/api/v1/identity/staff/{id}/permissions";
+
+export const getStaffPermissions = (id: string) =>
+  unwrap(client.get<{ 200: StaffPermissions }>({ url: ownUrl, path: { id } }));
+
+export const setStaffPermissions = (key: string, id: string, body: { ticked: string[]; version: number }) =>
+  unwrap(client.put<{ 200: StaffPermissions }>({ url: ownUrl, path: { id }, body, headers: json(key) }));
+
+export const clearStaffPermissions = (key: string, id: string, version: number) =>
+  unwrap(
+    client.delete<{ 200: StaffPermissions }>({
+      url: ownUrl,
+      path: { id },
+      query: { version },
+      headers: { "Idempotency-Key": key },
+    }),
+  );

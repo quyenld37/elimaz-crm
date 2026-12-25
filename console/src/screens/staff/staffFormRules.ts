@@ -86,7 +86,7 @@ export interface StaffFilter {
   text: string;
 }
 
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
+export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
 
 export function filterStaff(rows: readonly StaffRow[], f: StaffFilter): StaffRow[] {
   const text = fold(f.text.trim());

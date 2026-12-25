@@ -3,28 +3,25 @@
 // chính mình và tài khoản chủ, đổi nhóm thì mất quyền riêng.
 import type { NewStaff, StaffAccess, StaffRow } from "../src/screens/staff/pendingApi.ts";
 import { donGia } from "./fakeDon.ts";
-import { groups } from "./quyenGia.ts";
+import { SEED_ROWS } from "./matrixData.ts";
+import { ACCOUNT_STAFF, groups, groupOf, ownTicks, permissionsOf, staffIdOf as idOf } from "./quyenGia.ts";
 import { accountPerms, type Account } from "./taiKhoanGia.ts";
-
-/** userId của /me giả. */
-const ME = "0195f3b2-0000-7000-8000-000000000001";
-const idOf = (n: number) => `0195f3b2-0040-7000-8000-${n.toString(16).padStart(12, "0")}`;
 
 const warehouseIds = (): string[] => {
   const body = donGia("GET", new URL("http://gia/api/v1/inventory/warehouses"), {})?.body;
   return (body as { id: string }[]).map((w) => w.id);
 };
 
-/** [tên, tên đăng nhập, nhóm, kho (số thứ tự; null: mọi kho), ghi chú] */
-type Seed = [string, string, string | null, number[] | null, ("own" | "locked" | "both")?];
+/** [tên, tên đăng nhập, nhóm, kho (số thứ tự; null: mọi kho), ghi chú]; quyền riêng ở qa/quyenGia.ts (ownTicks). */
+type Seed = [string, string, string | null, number[] | null, "locked"?];
 const SEEDS: readonly Seed[] = [
   ["Chủ Shop Mẫu", "chushop", "owner", null],
   ["Trần Thị Thử Kho", "kho.thu", "stock_keeper", [0]],
-  ["Lê Ngọc Mẫu", "ban.mau", "sales", [0], "own"],
+  ["Lê Ngọc Mẫu", "ban.mau", "sales", [0]],
   ["Công Tằng Tôn Nữ Huyền Trân Thử Tên Rất Dài Ngọc Anh", "nhan.vien.ten.dang.nhap.rat.dai.de.thu", "sales", [0, 1]],
   ["Phạm Văn Giả", "cu.pham", null, null],
   ["Hoàng Thị Bịa", "cskh.bia", "cs", null],
-  ["Vũ Minh Nháp", "truong.cskh", "cs_lead", null, "own"],
+  ["Vũ Minh Nháp", "truong.cskh", "cs_lead", null],
   ["Đặng Thu Ví Dụ", "ke.toan", "accounting", null],
   ["Bùi Phương Thử", "cht.thu", "store_manager", [0]],
   ["Đỗ Ngọc Giả Lập", "kho.gia", "stock_staff", [1]],
@@ -41,7 +38,7 @@ const SEEDS: readonly Seed[] = [
   ["Bùi Thị Chưa Xếp", "cu.bui", null, [0]],
   ["Đỗ Văn Ví Dụ", "kho.vidu", "stock_staff", [0]],
   ["Ngô Phương Mẫu", "cskh.mau", "cs", null],
-  ["Dương Thị Thử", "ban.duong", "sales", [0, 1], "both"],
+  ["Dương Thị Thử", "ban.duong", "sales", [0, 1], "locked"],
   ["Lý Ngọc Giả", "cu.ly", null, null],
   ["Nguyễn Thu Phỏng", "ban.thu2", "sales", [0]],
 ];
@@ -50,14 +47,14 @@ let rows: StaffRow[] | undefined;
 function staff(): StaffRow[] {
   const kho = warehouseIds();
   rows ??= SEEDS.map(([displayName, username, roleKey, places, note], i) => ({
-    id: i === 0 ? ME : idOf(i),
+    id: idOf(i),
     displayName,
     username,
     roleKey,
     warehouseIds: places === null ? null : places.flatMap((n) => kho[n] ?? []),
-    hasOwnPermissions: note === "own" || note === "both",
+    hasOwnPermissions: false,
     isOwner: i === 0,
-    status: note === "locked" || note === "both" ? "locked" : "active",
+    status: note === "locked" ? "locked" : "active",
     version: 1,
   }));
   return rows;
@@ -101,28 +98,79 @@ function create(b: NewStaff): Answer {
   return ok(row, 201);
 }
 
-function change(id: string, action: string, body: Record<string, unknown>): Answer {
+const view = (row: StaffRow): StaffRow => ({ ...row, hasOwnPermissions: ownTicks.has(row.id) });
+
+function change(id: string, action: string, body: Record<string, unknown>, me: string): Answer {
   const row = staff().find((s) => s.id === id);
   if (row === undefined) return fail(404, "not_found");
-  if (row.id === ME) return fail(403, "cannot_modify_self");
+  if (row.id === me) return fail(403, "cannot_modify_self");
   if (row.isOwner) return action === "lock" ? fail(409, "last_owner") : fail(403, "owner_role_locked");
   if (action === "lock" || action === "unlock") {
     row.status = action === "lock" ? "locked" : "active";
     row.version += 1;
-    return ok(row);
+    return ok(view(row));
   }
   if (action === "password") {
     if (weak(String(body.password), row.username)) return fail(422, "password_policy");
-    return ok(row);
+    return ok(view(row));
   }
   const next = body as unknown as StaffAccess;
   if (next.version !== row.version) return fail(409, "version_conflict");
   if (!assignable(next.roleKey) || badWarehouses(next.warehouseIds)) return fail(422, "invalid_input");
-  if (next.roleKey !== row.roleKey) row.hasOwnPermissions = false;
+  if (next.roleKey !== row.roleKey) ownTicks.delete(row.id);
   row.roleKey = next.roleKey;
   row.warehouseIds = next.warehouseIds;
   row.version += 1;
-  return ok(row);
+  return ok(view(row));
+}
+
+/** Quyền riêng một người (PQ-4): own null là đang theo nhóm; role là các dòng của nhóm. */
+function permissionsBody(row: StaffRow): Answer {
+  const own = ownTicks.get(row.id);
+  const role = row.isOwner ? SEED_ROWS.map((r) => r.id) : [...(groupOf(row.roleKey ?? "")?.ticked ?? [])];
+  return ok({ own: own === undefined ? null : [...own], role, version: row.version });
+}
+
+/** ticked null: xóa quyền riêng. */
+function setOwn(row: StaffRow, ticked: string[] | null, version: number, account: Account): Answer {
+  if (row.id === ACCOUNT_STAFF[account]) return fail(403, "cannot_modify_self");
+  if (row.isOwner) return fail(403, "owner_role_locked");
+  if (version !== row.version) return fail(409, "version_conflict");
+  if (ticked === null) ownTicks.delete(row.id);
+  else {
+    const ready = new Set(SEED_ROWS.filter((r) => r.level === 3 && r.state === "ready").map((r) => r.id));
+    if (ticked.some((t) => !ready.has(t))) return fail(422, "function_locked");
+    const now = ownTicks.get(row.id) ?? groupOf(row.roleKey ?? "")?.ticked ?? new Set<string>();
+    const actor = accountPerms(account, []);
+    const added = ticked.filter((t) => !now.has(t));
+    if (!permissionsOf(new Set(added)).every((p) => actor.includes(p))) return fail(403, "grant_exceeds_actor");
+    ownTicks.set(row.id, new Set(ticked));
+  }
+  row.version += 1;
+  return permissionsBody(row);
+}
+
+function quyenRieng(
+  method: string,
+  url: URL,
+  id: string,
+  body: Record<string, unknown>,
+  idem: string | undefined,
+  account: Account,
+): Answer {
+  if (!accountPerms(account, []).includes("identity.roles.manage")) return fail(403, "forbidden");
+  const row = staff().find((s) => s.id === id);
+  if (row === undefined) return fail(404, "not_found");
+  if (method === "GET") return permissionsBody(row);
+  const key = `${method} ${id} ${idem ?? ""}`;
+  const seen = idem === undefined ? undefined : SEEN.get(key);
+  if (seen !== undefined) return seen;
+  const answer =
+    method === "DELETE"
+      ? setOwn(row, null, Number(url.searchParams.get("version")), account)
+      : setOwn(row, body.ticked as string[], Number(body.version), account);
+  if (idem !== undefined) SEEN.set(key, structuredClone(answer));
+  return answer;
 }
 
 const SEEN = new Map<string, Answer>();
@@ -150,6 +198,8 @@ export function nhanVienGia(
       })),
     );
   }
+  const own = /^\/identity\/staff\/([^/]+)\/permissions$/u.exec(path)?.[1];
+  if (own !== undefined) return quyenRieng(method, url, own, body, idem, account);
   const list = method === "GET" && path === "/identity/staff";
   const add = method === "POST" && path === "/identity/users";
   const one =
@@ -159,11 +209,12 @@ export function nhanVienGia(
         /^\/identity\/staff\/([^/]+)\/(access|password)$/u.exec(path));
   if (!list && !add && one === null) return undefined;
   if (!accountPerms(account, []).includes("identity.users.manage")) return fail(403, "forbidden");
-  if (list) return ok(structuredClone(staff()));
+  if (list) return ok(structuredClone(staff().map(view)));
   const key = `${method} ${path} ${idem ?? ""}`;
   const seen = SEEN.get(key);
   if (seen !== undefined) return seen;
-  const answer = one === null ? create(body as unknown as NewStaff) : change(one[1] ?? "", one[2] ?? "", body);
+  const me = ACCOUNT_STAFF[account];
+  const answer = one === null ? create(body as unknown as NewStaff) : change(one[1] ?? "", one[2] ?? "", body, me);
   if (idem !== undefined) SEEN.set(key, structuredClone(answer));
   return answer;
 }

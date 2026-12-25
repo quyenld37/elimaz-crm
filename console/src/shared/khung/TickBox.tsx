@@ -4,6 +4,7 @@ import { cn } from "cn";
 export function TickBox({
   label,
   checked,
+  mixed = false,
   disabled = false,
   className,
   onChange,
@@ -11,6 +12,8 @@ export function TickBox({
   /** Tên cho trình đọc màn hình. */
   label: string;
   checked: boolean;
+  /** Ô của cả cụm mới tích một phần. */
+  mixed?: boolean;
   disabled?: boolean;
   className?: string;
   onChange: (on: boolean) => void;
@@ -19,6 +22,9 @@ export function TickBox({
     <label className="grid size-full min-h-9 cursor-pointer place-items-center max-md:min-h-11">
       <input
         type="checkbox"
+        ref={(el) => {
+          if (el) el.indeterminate = mixed;
+        }}
         aria-label={label}
         checked={checked}
         disabled={disabled}

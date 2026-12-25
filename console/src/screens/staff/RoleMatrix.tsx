@@ -1,15 +1,15 @@
 // Tab Phân quyền nhóm: bảng chức năng × nhóm, tích là lưu ngay. Máy tính: 14 cột, tiêu đề và cột Chức năng đứng yên.
-// Điện thoại: chọn một nhóm, danh sách dọc. Mỗi module một cụm content-visibility để trình duyệt chỉ vẽ cụm đang thấy.
+// Điện thoại: chọn một nhóm, danh sách dọc. Khung bảng 3 cấp ở FunctionTable.
 import { memo, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
-import { ErrorBlock, Popup, PopupFooter, TickBox, patchParams } from "../../shared/khung";
+import { ErrorBlock, LoadingLines, Popup, PopupFooter, TickBox, patchParams } from "../../shared/khung";
+import { ColumnTitle, FunctionRow, FunctionTable } from "./FunctionTable";
 import { canTick, clustersOf, shown } from "./matrixRules";
 import { getPermissionMatrix, type FnRow, type RoleColumn } from "./pendingApi";
 import { MATRIX_KEY, cellKey, type MatrixWrites } from "./useMatrixWrites";
@@ -56,10 +56,8 @@ export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
         query.isError ? (
           <ErrorBlock error={query.error} what="bảng phân quyền" onRetry={() => void query.refetch()} />
         ) : (
-          <div className="flex flex-col gap-3 border-t p-4" role="status" aria-label="Đang tải">
-            {Array.from({ length: 10 }, (_, i) => (
-              <Skeleton key={i} className="h-7 w-full" />
-            ))}
+          <div className="border-t p-4">
+            <LoadingLines n={10} />
           </div>
         )
       ) : (
@@ -85,55 +83,30 @@ export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
               </Select>
             </div>
           )}
-          <div className={cn("min-h-0 flex-1", !phone && "overflow-auto border-t")}>
-            <div
-              role="table"
-              aria-label="Phân quyền nhóm"
-              style={phone ? undefined : { minWidth: `${String(NAME_REM + visible.length * ROLE_REM)}rem` }}
-            >
-              <div role="rowgroup" className={phone ? "sr-only" : "sticky top-0 z-20"}>
-                <div role="row" className="grid border-b bg-muted" style={{ gridTemplateColumns: template }}>
-                  <div
-                    role="columnheader"
-                    className="sticky left-0 flex items-end border-r bg-muted px-3 py-2 text-small font-semibold text-foreground-mid"
-                  >
-                    Chức năng
-                  </div>
-                  {visible.map((r) => (
-                    <div
-                      key={r.key}
-                      role="columnheader"
-                      className="flex items-end justify-center px-1 py-2 text-center text-small font-semibold text-foreground-mid"
-                    >
-                      {r.name}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {clusters.map((rows) => (
-                <div
-                  key={rows[0]?.id}
-                  role="rowgroup"
-                  className="[content-visibility:auto]"
-                  style={{ containIntrinsicSize: `auto ${String(rows.length * (phone ? 45 : 37))}px` }}
-                >
-                  {rows.map((row) => (
-                    <Row
-                      key={row.id}
-                      row={row}
-                      template={template}
-                      roles={visible.map((r) => r.key).join()}
-                      names={visible.map((r) => r.name).join()}
-                      ticks={bits(visible, (r) => r.ticked.includes(row.id))}
-                      flash={bits(visible, (r) => writes.flash.has(cellKey(r.key, row.id)))}
-                      disabled={writes.resetting}
-                      onTick={writes.tick}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
+          <FunctionTable
+            label="Phân quyền nhóm"
+            template={template}
+            minWidth={`${String(NAME_REM + visible.length * ROLE_REM)}rem`}
+            phone={phone}
+            columns={visible.map((r) => (
+              <ColumnTitle key={r.key}>{r.name}</ColumnTitle>
+            ))}
+            columnsHidden={phone}
+            clusters={clusters}
+            renderRow={(row) => (
+              <Row
+                key={row.id}
+                row={row}
+                template={template}
+                roles={visible.map((r) => r.key).join()}
+                names={visible.map((r) => r.name).join()}
+                ticks={bits(visible, (r) => r.ticked.includes(row.id))}
+                flash={bits(visible, (r) => writes.flash.has(cellKey(r.key, row.id)))}
+                disabled={writes.resetting}
+                onTick={writes.tick}
+              />
+            )}
+          />
         </>
       )}
       {asking && (
@@ -170,8 +143,6 @@ export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
 const bits = (roles: readonly RoleColumn[], on: (r: RoleColumn) => boolean) =>
   roles.map((r) => (on(r) ? "1" : "0")).join("");
 
-const INDENT = { 1: "pl-3", 2: "pl-6", 3: "pl-10" } as const;
-
 const Row = memo(function Row({
   row,
   template,
@@ -191,23 +162,9 @@ const Row = memo(function Row({
   disabled: boolean;
   onTick: (role: string, row: string, on: boolean) => void;
 }) {
-  const locked = row.state !== "ready";
   const roleNames = names.split(",");
   return (
-    <div role="row" className="group grid min-h-9 border-b" style={{ gridTemplateColumns: template }}>
-      <div
-        role="rowheader"
-        className={cn(
-          "sticky left-0 z-10 flex min-w-0 items-center gap-1.5 border-r py-2 pr-2 break-words",
-          INDENT[row.level],
-          row.level === 1 ? "bg-muted font-semibold" : "bg-card group-hover:bg-muted",
-          row.level === 2 && "font-semibold",
-          locked && "text-muted-foreground",
-        )}
-      >
-        <span className="min-w-0">{row.name}</span>
-        {locked && row.level === 3 && <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5 shrink-0" />}
-      </div>
+    <FunctionRow row={row} template={template}>
       {canTick(row) ? (
         roles.split(",").map((key, i) => (
           <div
@@ -239,6 +196,6 @@ const Row = memo(function Row({
           className={cn("col-start-2 -col-end-1", row.level === 1 && "bg-muted")}
         />
       )}
-    </div>
+    </FunctionRow>
   );
 });

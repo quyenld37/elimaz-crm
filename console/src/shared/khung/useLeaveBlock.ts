@@ -11,20 +11,26 @@ interface Entry {
   leave: Leave;
   /** Đổi tab, bộ lọc trong cùng màn thì không mất gì: chỉ hỏi khi rời hẳn màn. */
   keptOnPage: boolean;
+  /** Trong cùng màn, đường link nào vẫn giữ chữ đang sửa (ví dụ chỉ đổi ô so sánh). */
+  keeps: ((search: string) => boolean) | undefined;
 }
+
+/** Nơi sắp tới nằm cùng màn: phần sau dấu ? của nó. */
+type SamePage = string | null;
 
 /** Các form đang mở, mở sau đứng cuối. */
 const forms: RefObject<Entry>[] = [];
-const dirtyForm = (samePage = false) =>
-  forms.findLast((f) => !(samePage && f.current.keptOnPage) && f.current.leave.isDirty())?.current.leave;
+const survives = ({ keptOnPage, keeps }: Entry, to: SamePage) => to !== null && (keptOnPage || keeps?.(to) === true);
+const dirtyForm = (to: SamePage = null) =>
+  forms.findLast((f) => !survives(f.current, to) && f.current.leave.isDirty())?.current.leave;
 
 /** Hỏi từng form còn chữ chưa lưu, form nằm trên trước; hết thì đi. */
-function ask(go: () => void, samePage: boolean): void {
-  const form = dirtyForm(samePage);
+function ask(go: () => void, to: SamePage): void {
+  const form = dirtyForm(to);
   if (form === undefined) go();
   else {
     form.guard(() => {
-      ask(go, samePage);
+      ask(go, to);
     });
   }
 }
@@ -34,10 +40,13 @@ export function forgetLeave(): void {
   for (const f of forms) f.current.leave.setDirty(false);
 }
 
-export function useLeaveBlock(leave: Leave, { keptOnPage = false } = {}): void {
-  const latest = useRef<Entry>({ leave, keptOnPage });
+export function useLeaveBlock(
+  leave: Leave,
+  { keptOnPage = false, keeps }: { keptOnPage?: boolean; keeps?: (search: string) => boolean } = {},
+): void {
+  const latest = useRef<Entry>({ leave, keptOnPage, keeps });
   useEffect(() => {
-    latest.current = { leave, keptOnPage };
+    latest.current = { leave, keptOnPage, keeps };
   });
   useEffect(() => {
     forms.push(latest);
@@ -49,14 +58,15 @@ export function useLeaveBlock(leave: Leave, { keptOnPage = false } = {}): void {
 
 export function useRouterLeaveBlock(): void {
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => dirtyForm(currentLocation.pathname === nextLocation.pathname) !== undefined,
+    ({ currentLocation, nextLocation }) =>
+      dirtyForm(currentLocation.pathname === nextLocation.pathname ? nextLocation.search : null) !== undefined,
   );
   const { pathname } = useLocation();
-  const onBlocked = useEffectEvent((go: () => void, to: string) => {
-    ask(go, to === pathname);
+  const onBlocked = useEffectEvent((go: () => void, to: { pathname: string; search: string }) => {
+    ask(go, to.pathname === pathname ? to.search : null);
   });
   useEffect(() => {
-    if (blocker.state === "blocked") onBlocked(blocker.proceed, blocker.location.pathname);
+    if (blocker.state === "blocked") onBlocked(blocker.proceed, blocker.location);
   }, [blocker]);
 
   useEffect(() => {

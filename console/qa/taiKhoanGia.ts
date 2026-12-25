@@ -1,8 +1,7 @@
 // Bốn tài khoản giả để xem màn theo quyền: thêm ?as=chu|giamdoc|thukho|rieng vào địa chỉ trang (nhớ bằng cookie; mặc
 // định chủ shop). Quyền lấy từ bảng tích giả (qa/quyenGia.ts): Giám đốc, Thủ kho theo đúng cột của nhóm đang lưu,
 // "rieng" là người chỉ được tích "Danh sách đơn đặt hàng". Người thiếu quyền xem SĐT nhận số đã che, như máy chủ sẽ làm.
-import { SEED_ROWS } from "./matrixData.ts";
-import { ALL_KEYS, groupOf, permissionsOf } from "./quyenGia.ts";
+import { ACCOUNT_STAFF, ALL_KEYS, groupOf, ownTicks, permissionsOf } from "./quyenGia.ts";
 
 export const ACCOUNTS = ["chu", "giamdoc", "thukho", "rieng"] as const;
 export type Account = (typeof ACCOUNTS)[number];
@@ -13,10 +12,12 @@ export const asAccount = (v: string | null | undefined): Account => ACCOUNTS.fin
 export const accountFromCookie = (cookie: string | undefined): Account =>
   asAccount(new RegExp(`(?:^|;\\s*)${ACCOUNT_COOKIE}=([a-z]+)`, "u").exec(cookie ?? "")?.[1]);
 
-const OWN_TICKS = new Set(SEED_ROWS.filter((r) => r.key === "order.read").map((r) => r.id));
 const groupPerms = (key: string) => permissionsOf(groupOf(key)?.ticked ?? new Set());
 
 export function accountPerms(account: Account, owner: readonly string[]): string[] {
+  // Quyền riêng thay hẳn quyền nhóm (luật L3).
+  const own = account === "chu" ? undefined : ownTicks.get(ACCOUNT_STAFF[account]);
+  if (own !== undefined) return permissionsOf(own);
   switch (account) {
     case "chu":
       return [...new Set([...owner, ...ALL_KEYS])];
@@ -25,7 +26,7 @@ export function accountPerms(account: Account, owner: readonly string[]): string
     case "thukho":
       return groupPerms("stock_keeper");
     case "rieng":
-      return permissionsOf(OWN_TICKS);
+      return groupPerms("sales");
   }
 }
 
@@ -57,7 +58,8 @@ export function forAccount(account: Account, pathname: string, body: unknown): u
     const owner = body.grants.map((g: unknown) =>
       typeof g === "object" && g !== null && "permission" in g ? String(g.permission) : "",
     );
-    return { ...body, grants: accountPerms(account, owner).map(grant), isOwner: account === "chu" };
+    const grants = accountPerms(account, owner).map(grant);
+    return { ...body, userId: ACCOUNT_STAFF[account], grants, isOwner: account === "chu" };
   }
   const sees = accountPerms(account, []).includes("customer.phone.read");
   return sees || !WITH_CUSTOMER.test(pathname) ? body : masked(body);

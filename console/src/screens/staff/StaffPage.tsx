@@ -20,6 +20,7 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { RoleMatrix } from "./RoleMatrix";
+import { StaffPermissionsTab } from "./StaffPermissionsTab";
 import { StaffTable } from "./StaffTable";
 import { useMatrixWrites } from "./useMatrixWrites";
 
@@ -37,7 +38,7 @@ const later = <EmptyBlock icon={Construction} title="Đang dựng" />;
 const CONTENT: Readonly<Record<Exclude<TabKey, "phan-quyen-nhom">, ReactNode>> = {
   "nhan-vien": <StaffTable />,
   "phong-ban": null,
-  "phan-quyen": later,
+  "phan-quyen": <StaffPermissionsTab />,
   "xem-du-lieu": later,
   "log-profile": null,
 };
