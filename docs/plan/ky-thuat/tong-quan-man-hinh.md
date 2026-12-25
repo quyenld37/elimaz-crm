@@ -7,7 +7,7 @@
 
 **Cách làm:** mỗi khối là một component tự gọi dữ liệu, tự báo lỗi, tự ẩn theo quyền. Màn thay `DangLamLai` ở `/bao-cao/tong-quan`. **Công nghệ:** React 19, TypeScript, shadcn, TanStack Query, recharts qua `components/ui/chart.tsx`, vitest. **Spec:** `docs/plan/tong-quan.md`, `DESIGN.md`. **Làn:** A.
 
-**Đổi so với plan module (đối số trên Nhanh 25/12):** Lợi nhuận ở Tổng quan của Nhanh không khớp báo cáo Doanh thu cùng kỳ. Theo luật đã chốt ở `tong-quan.md`, cột **Lợi nhuận** và **%DT** hiện **khóa**. Vì vậy bảng này không cần dòng "n dòng chưa có giá vốn".
+**Đổi so với plan module (đối số trên Nhanh 25/12):** Lợi nhuận ở Tổng quan của Nhanh không khớp báo cáo Doanh thu cùng kỳ. Bản đầu vì vậy khóa cột **Lợi nhuận** và **%DT**. **Chủ shop 25/12: phải hiện.** Màn đã hiện cả hai bằng dữ liệu giả, kèm "n dòng chưa có giá vốn"; máy chủ trả ở TQ-4 (`tong-quan-may-chu.md`).
 
 ## Chỗ dễ sai, người soát xem kỹ
 
@@ -44,7 +44,7 @@ export function getTopSellers(q: { from: string; to: string; limit: 10 | 30 | 50
 export function getStockTotals(): Promise<StockTotals>;
 ```
 
-Kênh hiện chữ: `manual` → Admin, `facebook` → Facebook, `web` → API. `unknown` chỉ hiện khi có số.
+Kênh hiện chữ: `manual` → Admin, `facebook` → Facebook, `web` → Website (chủ shop 25/12). `unknown` chỉ hiện khi có số.
 
 ## Các việc
 
@@ -73,7 +73,7 @@ Kênh hiện chữ: `manual` → Admin, `facebook` → Facebook, `web` → API. 
 **Tệp:** tạo `OrderBlock.tsx`, `LatestOrders.tsx`, `TopSellers.tsx`, `StockBlock.tsx`; sửa `period.ts`, `overviewRules.ts` và test.
 
 - [ ] **Bước 1: test đỏ trước.** `sincePeriod(n: 2 | 3 | 5 | 7, today: string): Period`: ngày 24/12, n = 2 → 22–24/12; n = 7 → 17–24/12.
-- [ ] **Bước 2:** dựng bốn khối. "Trả hàng hoàn tiền" và Danh sách thông báo khóa; Số dư không hiện. Bán chạy: thiếu quyền giá không ảnh hưởng (không có cột giá vốn). Tồn kho: thiếu `catalog.cost.read` thì ẩn ô giá vốn. 375: khối Đơn hàng, Đơn mới lên trên cùng.
+- [ ] **Bước 2:** dựng bốn khối. "Trả hàng hoàn tiền" và Danh sách thông báo khóa; Số dư không hiện. Bán chạy: thiếu quyền giá không ảnh hưởng (không có cột giá vốn). Tồn kho: thiếu `catalog.cost.read` thì ẩn ô giá vốn. Màn hẹp: Kênh bán trên cùng, rồi Đơn hàng, Đơn mới (chủ shop 25/12).
 - [ ] **Bước 3:** bấm số mở `/don` với `statusGroup`, `createdFrom`, `createdTo`, `orderType=ship`; `fakeDon.ts` hiểu ba bộ lọc này. Bấm đơn mở chi tiết tại chỗ. Kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 4. Tự kiểm trọn luồng
