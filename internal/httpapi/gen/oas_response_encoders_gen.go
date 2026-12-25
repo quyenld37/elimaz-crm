@@ -18608,7 +18608,7 @@ func encodeVerifyAffiliateIdentityResponse(response VerifyAffiliateIdentityRes, 
 
 func encodeVerifyAffiliatePayoutProfileResponse(response VerifyAffiliatePayoutProfileRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
-	case *MaskedPayoutProfile:
+	case *StaffPayoutProfile:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(200)
 

@@ -464,6 +464,33 @@ func ListRuns(ctx context.Context, tx pgx.Tx) ([]RunRow, error) {
 	return rows, nil
 }
 
+// RunTotals là số khoản phải trả (nháp, đã duyệt, đã trả), đã trả và ba tổng tiền của các khoản phải trả của một kỳ:
+// Gross - Tax = Net.
+type RunTotals struct {
+	Payable, Paid   int32
+	Gross, Tax, Net int64
+}
+
+// SumPayouts cộng các khoản của một kỳ; phải khớp câu ListRuns.
+func SumPayouts(ps []PayoutRow) RunTotals {
+	var t RunTotals
+	for _, r := range ps {
+		p := r.AffiliatePayout
+		switch p.Status {
+		case PayoutPaid:
+			t.Paid++
+		case PayoutDraft, PayoutApproved:
+		default: // bị chặn, dồn kỳ sau, chuyển lỗi: không trả trong kỳ này
+			continue
+		}
+		t.Payable++
+		t.Gross += p.Gross
+		t.Tax += p.TaxWithheld
+		t.Net += p.Net
+	}
+	return t
+}
+
 // GetRun đọc kỳ chi và các khoản của nó.
 func GetRun(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Run, []PayoutRow, error) {
 	q := store.New(tx)

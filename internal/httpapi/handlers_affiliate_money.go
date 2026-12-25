@@ -363,14 +363,15 @@ func (h *handler) GetAffiliateCommission(ctx context.Context, params gen.GetAffi
 	return out, nil
 }
 
-func runOut(r affiliate.Run, payable, paid int32, net int64) gen.PayoutRun {
+func runOut(r affiliate.Run, t affiliate.RunTotals) gen.PayoutRun {
 	var tax affiliate.TaxPolicy
 	_ = json.Unmarshal(r.TaxPolicy, &tax)
 	return gen.PayoutRun{
 		ID: r.ID, Period: r.Period, Kind: gen.PayoutRunKind(r.Kind), Status: gen.PayoutRunStatus(r.Status), Threshold: gen.Money(r.Threshold),
 		Tax:        gen.AffiliateTaxPolicy{RateBp: int32(tax.RateBP), Threshold: gen.Money(tax.Threshold), ConfirmedAt: optTime(tax.ConfirmedAt)}, //nolint:gosec // G115: ≤ 3000
 		PreparedBy: gen.NewOptUUID(r.PreparedBy), PreparedAt: r.PreparedAt, ApprovedBy: optUUIDOut(r.ApprovedBy), ApprovedAt: optTime(r.ApprovedAt),
-		Note: nonEmpty(r.Note), ClosedAt: optTime(r.ClosedAt), Payable: payable, NetTotal: gen.Money(max(net, 0)), PaidCount: paid, Version: r.Version,
+		Note: nonEmpty(r.Note), ClosedAt: optTime(r.ClosedAt), Payable: t.Payable, NetTotal: gen.Money(max(t.Net, 0)), PaidCount: t.Paid, Version: r.Version,
+		GrossTotal: gen.NewOptMoney(gen.Money(t.Gross)), TaxTotal: gen.NewOptMoney(gen.Money(t.Tax)),
 	}
 }
 
@@ -393,22 +394,13 @@ func runDetail(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*gen.PayoutRunDeta
 		return nil, err //nolint:wrapcheck // sentinel của affiliate
 	}
 	out := &gen.PayoutRunDetail{Payouts: make([]gen.Payout, 0, len(ps))}
-	var payable, paid int32
-	var net int64
 	for _, p := range ps {
 		x := p.AffiliatePayout
-		if x.Status == affiliate.PayoutDraft || x.Status == affiliate.PayoutApproved || x.Status == affiliate.PayoutPaid {
-			payable++
-			net += x.Net
-		}
-		if x.Status == affiliate.PayoutPaid {
-			paid++
-		}
 		o := payoutOut(x, p.AffiliateCode.String, p.AffiliateName)
 		o.BankName, o.AccountLast4, o.AccountHolder = nonEmpty(p.BankName), nonEmpty(p.AccountLast4), nonEmpty(p.AccountHolder)
 		out.Payouts = append(out.Payouts, o)
 	}
-	out.Run = runOut(r, payable, paid, net)
+	out.Run = runOut(r, affiliate.SumPayouts(ps))
 	return out, nil
 }
 
@@ -424,7 +416,9 @@ func (h *handler) ListAffiliatePayoutRuns(ctx context.Context) (gen.ListAffiliat
 		}
 		out.Items = out.Items[:0]
 		for _, r := range rows {
-			o := runOut(r.AffiliatePayoutRun, r.Payable, r.PaidCount, r.NetTotal)
+			o := runOut(r.AffiliatePayoutRun, affiliate.RunTotals{
+				Payable: r.Payable, Paid: r.PaidCount, Gross: r.GrossTotal, Tax: r.TaxTotal, Net: r.NetTotal,
+			})
 			o.BlockedCount = gen.NewOptInt32(r.BlockedCount)
 			o.PreparedByName, o.ApprovedByName = nonEmpty(r.PreparedByName), nonEmpty(r.ApprovedByName)
 			out.Items = append(out.Items, o)

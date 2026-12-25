@@ -267,7 +267,7 @@ func (q *Queries) GetAffiliateByWebAccount(ctx context.Context, webAccountID str
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version FROM affiliate.affiliate_payout_profiles WHERE affiliate_id = $1
+SELECT tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version, approve_note FROM affiliate.affiliate_payout_profiles WHERE affiliate_id = $1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, affiliateID uuid.UUID) (AffiliateAffiliatePayoutProfile, error) {
@@ -294,6 +294,50 @@ func (q *Queries) GetProfile(ctx context.Context, affiliateID uuid.UUID) (Affili
 		&i.VerifiedBy,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ApproveNote,
+	)
+	return i, err
+}
+
+const getStaffProfile = `-- name: GetStaffProfile :one
+SELECT p.tenant_id, p.affiliate_id, p.id_number_enc, p.id_number_kid, p.id_number_last4, p.tax_code_enc, p.tax_code_kid, p.tax_code_last4, p.tax_commitment, p.bank_bin, p.bank_name, p.bank_account_enc, p.bank_account_kid, p.bank_account_last4, p.account_holder, p.holder_matches, p.verified_at, p.verified_by, p.updated_at, p.version, p.approve_note,
+       coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = p.verified_by), '')::text AS verified_by_name
+FROM affiliate.affiliate_payout_profiles AS p
+WHERE p.affiliate_id = $1
+`
+
+type GetStaffProfileRow struct {
+	AffiliateAffiliatePayoutProfile AffiliateAffiliatePayoutProfile
+	VerifiedByName                  string
+}
+
+// Kèm tên nhân viên đã duyệt.
+func (q *Queries) GetStaffProfile(ctx context.Context, affiliateID uuid.UUID) (GetStaffProfileRow, error) {
+	row := q.db.QueryRow(ctx, getStaffProfile, affiliateID)
+	var i GetStaffProfileRow
+	err := row.Scan(
+		&i.AffiliateAffiliatePayoutProfile.TenantID,
+		&i.AffiliateAffiliatePayoutProfile.AffiliateID,
+		&i.AffiliateAffiliatePayoutProfile.IDNumberEnc,
+		&i.AffiliateAffiliatePayoutProfile.IDNumberKid,
+		&i.AffiliateAffiliatePayoutProfile.IDNumberLast4,
+		&i.AffiliateAffiliatePayoutProfile.TaxCodeEnc,
+		&i.AffiliateAffiliatePayoutProfile.TaxCodeKid,
+		&i.AffiliateAffiliatePayoutProfile.TaxCodeLast4,
+		&i.AffiliateAffiliatePayoutProfile.TaxCommitment,
+		&i.AffiliateAffiliatePayoutProfile.BankBin,
+		&i.AffiliateAffiliatePayoutProfile.BankName,
+		&i.AffiliateAffiliatePayoutProfile.BankAccountEnc,
+		&i.AffiliateAffiliatePayoutProfile.BankAccountKid,
+		&i.AffiliateAffiliatePayoutProfile.BankAccountLast4,
+		&i.AffiliateAffiliatePayoutProfile.AccountHolder,
+		&i.AffiliateAffiliatePayoutProfile.HolderMatches,
+		&i.AffiliateAffiliatePayoutProfile.VerifiedAt,
+		&i.AffiliateAffiliatePayoutProfile.VerifiedBy,
+		&i.AffiliateAffiliatePayoutProfile.UpdatedAt,
+		&i.AffiliateAffiliatePayoutProfile.Version,
+		&i.AffiliateAffiliatePayoutProfile.ApproveNote,
+		&i.VerifiedByName,
 	)
 	return i, err
 }
@@ -771,9 +815,10 @@ SET id_number_enc      = excluded.id_number_enc,
     holder_matches     = excluded.holder_matches,
     verified_at        = NULL,
     verified_by        = NULL,
+    approve_note       = '',
     updated_at         = excluded.updated_at,
     version            = p.version + 1
-RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version
+RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version, approve_note
 `
 
 type PutProfileParams struct {
@@ -795,7 +840,7 @@ type PutProfileParams struct {
 	Now              time.Time
 }
 
-// Mọi lần sửa bỏ dấu đã duyệt: hồ sơ phải được duyệt lại. Bên gọi đang khóa dòng CTV.
+// Mọi lần sửa bỏ dấu đã duyệt cùng lý do duyệt: hồ sơ phải được duyệt lại. Bên gọi đang khóa dòng CTV.
 func (q *Queries) PutProfile(ctx context.Context, arg PutProfileParams) (AffiliateAffiliatePayoutProfile, error) {
 	row := q.db.QueryRow(ctx, putProfile,
 		arg.AffiliateID,
@@ -837,6 +882,7 @@ func (q *Queries) PutProfile(ctx context.Context, arg PutProfileParams) (Affilia
 		&i.VerifiedBy,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ApproveNote,
 	)
 	return i, err
 }
@@ -961,14 +1007,16 @@ func (q *Queries) UpdateAffiliate(ctx context.Context, arg UpdateAffiliateParams
 
 const verifyProfile = `-- name: VerifyProfile :one
 UPDATE affiliate.affiliate_payout_profiles
-SET verified_at = $1::timestamptz, verified_by = $2::uuid, updated_at = $1::timestamptz, version = version + 1
-WHERE affiliate_id = $3 AND version = $4
-RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version
+SET verified_at = $1::timestamptz, verified_by = $2::uuid, approve_note = $3, updated_at = $1::timestamptz,
+    version = version + 1
+WHERE affiliate_id = $4 AND version = $5
+RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version, approve_note
 `
 
 type VerifyProfileParams struct {
 	Now         time.Time
 	By          uuid.UUID
+	ApproveNote string
 	AffiliateID uuid.UUID
 	Version     int64
 }
@@ -977,6 +1025,7 @@ func (q *Queries) VerifyProfile(ctx context.Context, arg VerifyProfileParams) (A
 	row := q.db.QueryRow(ctx, verifyProfile,
 		arg.Now,
 		arg.By,
+		arg.ApproveNote,
 		arg.AffiliateID,
 		arg.Version,
 	)
@@ -1002,6 +1051,7 @@ func (q *Queries) VerifyProfile(ctx context.Context, arg VerifyProfileParams) (A
 		&i.VerifiedBy,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ApproveNote,
 	)
 	return i, err
 }
