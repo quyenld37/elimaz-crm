@@ -12,10 +12,11 @@ import (
 
 const (
 	adminUnitsReader = "doc-khach@elimaz.test" // customer.read
-	adminUnitsNoPerm = "chi-kho@elimaz.test"   // không có customer.read
+	adminUnitsNoPerm = "chi-kho@elimaz.test"   // không có customer.read (vẫn đọc được, CD-1)
 )
 
-// listAdminUnits qua HTTP: parent rỗng → tỉnh; có parent → xã của tỉnh đó lọc theo q, tối đa 50; thiếu quyền → 403.
+// listAdminUnits qua HTTP: parent rỗng → tỉnh; có parent → xã của tỉnh đó lọc theo q, tối đa 50; chỉ cần đăng nhập, không
+// cần customer.read (CD-1).
 func TestListAdminUnitsAPI(t *testing.T) {
 	t.Parallel()
 	staff := testkit.OpenStaff(t)
@@ -42,8 +43,7 @@ func TestListAdminUnitsAPI(t *testing.T) {
 		return mustOK(t, path, serveAs(srv, keys, http.MethodGet, path, email, "", ""), http.StatusOK)
 	}
 
-	expect(t, "thiếu customer.read", serveAs(srv, keys, http.MethodGet, "/api/v1/admin-units", adminUnitsNoPerm, "", ""),
-		http.StatusForbidden, "forbidden")
+	get("/api/v1/admin-units", adminUnitsNoPerm)
 
 	items := get("/api/v1/admin-units", adminUnitsReader)["items"].([]any) //nolint:forcetypeassert // test
 	// Chỉ xét mã mẫu T… (dữ liệu thật, nếu đã migrate, thêm tỉnh mã số); mọi dòng là tỉnh, không có parentCode.

@@ -251,6 +251,7 @@ Nhanh không có. Nguồn: khách gửi góp ý trên website, máy chủ CRM đ
 | Enter trong form Thêm khách | Không lưu |
 | Nhãn "Hay hoàn" | Màu cam |
 | Khách còn một SĐT | Không cho xóa số đó |
+| Tổng tiền của khách | Gồm phí ship, như Nhanh (chủ shop xem Nhanh 25/12). Lịch sử mua cộng theo món nên không có phí ship, hai số lệch nhau là đúng |
 
 ## Chưa rõ
 
