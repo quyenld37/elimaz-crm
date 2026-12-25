@@ -10041,6 +10041,37 @@ paths:
                 $ref: "#/components/schemas/SalesDiscountsReportResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/revenue:
+    get:
+      operationId: getSalesRevenue
+      summary: 'Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)'
+      description: |
+        Đơn giao hàng (orderType ship) khách đã nhận, xếp theo ngày giao cuối; hàng khách trả trừ ở ngày kho nhận. Đơn đã
+        giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất
+        trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả hủy và hoàn, và Giá vốn hiện tại; ở đây là
+        Giá vốn đã lưu lúc giao. Lợi nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost, profit,
+        missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.revenue.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - name: groupBy
+          in: query
+          required: true
+          description: 'Mỗi dòng là một ngày (day) hay một tháng (month), giờ Việt Nam'
+          schema:
+            type: string
+            enum: [day, month]
+        - $ref: "#/components/parameters/ReportOrderWarehouseIDs"
+      responses:
+        "200":
+          description: getSalesRevenue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesRevenueReportResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/reports/sales/best-sellers:
     get:
       operationId: getSalesBestSellers
@@ -27234,6 +27265,64 @@ components:
         mapping:
           ready: "#/components/schemas/SalesDiscountsReport"
           run_in_background: "#/components/schemas/RunInBackground"
+    SalesRevenueRow:
+      type: object
+      description: 'Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read'
+      required: [key, placed, delivered, discount, revenue]
+      properties:
+        key:
+          type: string
+          description: 'YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng'
+        placed:
+          description: 'Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả'
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        delivered:
+          description: 'Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả'
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        discount:
+          $ref: "#/components/schemas/SignedMoney"
+        revenue:
+          description: delivered trừ discount
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        cost:
+          description: Giá vốn lúc giao của các dòng có Giá vốn
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        profit:
+          description: 'Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây'
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        missingCost:
+          description: Số dòng hàng bán, hàng trả thiếu Giá vốn (không phải 0 đồng)
+          allOf:
+            - $ref: "#/components/schemas/ReportCount"
+    SalesRevenueReport:
+      type: object
+      required: [status, period, rows, total]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesRevenueRow"
+        total:
+          $ref: "#/components/schemas/SalesRevenueRow"
+    SalesRevenueReportResponse:
+      oneOf:
+        - $ref: "#/components/schemas/SalesRevenueReport"
+        - $ref: "#/components/schemas/RunInBackground"
+      discriminator:
+        propertyName: status
+        mapping:
+          ready: "#/components/schemas/SalesRevenueReport"
+          run_in_background: "#/components/schemas/RunInBackground"
     SalesBestSellerRow:
       type: object
       required: [productId, name, quantity, orders, goodsAmount, returnedQuantity]
@@ -27539,15 +27628,15 @@ components:
           run_in_background: "#/components/schemas/RunInBackground"
     ReportKey:
       type: string
-      enum: [dashboard, orders, order_drilldown, carriers, best_sellers, stock, stock_movements, products, customers, discounts]
-      description: 'Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts; họ inventory: stock, stock_movements, products; họ customers: customers'
+      enum: [dashboard, orders, order_drilldown, carriers, best_sellers, stock, stock_movements, products, customers, discounts, revenue]
+      description: 'Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers'
     ReportParams:
       type: object
       additionalProperties: {}
       maxProperties: 30
       description: |
         Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
-        careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, q; products:
+        careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
         status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
         ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
     CreateReportRunRequest:
