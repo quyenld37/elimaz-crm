@@ -3,7 +3,7 @@
 import type { Keyword } from "../../shared/in/shopTemplates";
 
 export const MAX_BYTES = 100 * 1024;
-const MAX_IMAGE_BYTES = 50 * 1024;
+export const MAX_IMAGE_BYTES = 50 * 1024;
 
 export const TAGS: ReadonlySet<string> = new Set(
   "section div span p br hr b strong i em u s h1 h2 h3 h4 ul ol li table thead tbody tr th td img".split(" "),
@@ -11,7 +11,7 @@ export const TAGS: ReadonlySet<string> = new Set(
 export const VOID: ReadonlySet<string> = new Set(["br", "hr", "img"]);
 const TABLE_FRAME: ReadonlySet<string> = new Set(["table", "thead", "tbody", "tr"]);
 /** Chữ, màu, canh lề, viền, khoảng cách, kích thước. */
-const STYLES: ReadonlySet<string> = new Set([
+export const STYLES: ReadonlySet<string> = new Set([
   ..."font-family font-size font-weight font-style line-height letter-spacing white-space word-break".split(" "),
   ..."overflow-wrap text-transform text-indent text-decoration text-decoration-line color background-color".split(" "),
   ..."text-align vertical-align border border-width border-style border-color border-radius border-collapse".split(" "),

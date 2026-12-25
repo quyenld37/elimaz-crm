@@ -19,8 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { listWarehouses } from "../../api";
-import { unwrap } from "../../app/errors";
+import { listWarehouses, savePrintTemplate, type SavePrintTemplateRequest } from "../../api";
+import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,6 @@ import { CompareDialog } from "./CompareDialog";
 import { EditFrame, type Caret, type EditHandle, type Format } from "./EditFrame";
 import { KeywordList } from "./KeywordList";
 import { ALL_KINDS, LOCKED_TYPES, PAPER_TYPES } from "./paperTypes";
-import { savePrintTemplate } from "./pendingApi";
 import { scanTemplate } from "./templateCheck";
 import { openBlocks, snippetOf } from "./templateRules";
 import { historyKey } from "./TemplateHistory";
@@ -99,7 +98,10 @@ export function TemplateEditor({
 }) {
   const qc = useQueryClient();
   const templates = usePrintTemplates();
-  const save = useWriteAction(savePrintTemplate);
+  const save = useWriteAction((key, b: SavePrintTemplateRequest & { kind: PrintKey }) => {
+    const { kind: to, ...body } = b;
+    return unwrap(savePrintTemplate({ path: { kind: to }, body, headers: { "Idempotency-Key": key } }));
+  });
   const edit = useRef<EditHandle>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const lastTyped = useRef(0);
@@ -152,7 +154,7 @@ export function TemplateEditor({
       return;
     }
     if (!isConflict(r.error)) {
-      failToast("Chưa lưu được mẫu in", r.error);
+      failToast("Chưa lưu được mẫu in", refusal(r.error));
       return;
     }
     if ((await templates.refetch()).isError) {
@@ -372,6 +374,12 @@ export function TemplateEditor({
       )}
     </>
   );
+}
+
+/** Máy chủ từ chối mẫu thì gửi kèm `name` là chỗ sai: nói luôn chỗ đó. */
+function refusal(e: unknown) {
+  const at = e instanceof ApiError ? e.details.name : undefined;
+  return typeof at === "string" && at !== "" ? `${errorMessage(e)}. Chỗ sai: ${at}` : e;
 }
 
 function Choices({
