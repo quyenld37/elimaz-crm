@@ -58,6 +58,21 @@ export const RETURN_HUE: Readonly<Record<ReturnStatus, Hue>> = {
   cancelled: "gray",
 };
 
+/** Chương trình coupon, theo tab chứa nó. */
+export const PROGRAM_HUE: Readonly<Record<"running" | "upcoming" | "disabled" | "ended", Hue>> = {
+  running: "green",
+  upcoming: "sky",
+  disabled: "gray",
+  ended: "gray",
+};
+/** Từng mã trong một đợt coupon. */
+export const CODE_HUE: Readonly<Record<"new" | "used" | "cancelled" | "given", Hue>> = {
+  new: "violet",
+  used: "green",
+  cancelled: "gray",
+  given: "sky",
+};
+
 export function StatusBadge({ hue, children, className }: { hue: Hue; children: ReactNode; className?: string }) {
   return (
     <Badge className={cn("h-6 gap-1.5 rounded-full px-2.5 text-xs font-semibold", HUE_CLASS[hue], className)}>

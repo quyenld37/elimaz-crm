@@ -10,6 +10,8 @@ export const screens: readonly ScreenRoute[] = [
     label: "Quà sinh nhật",
     group: "Khuyến mãi",
     permission: "promotion.read",
+    // Chưa làm: menu hiện dòng khóa thay cho màn này (src/app/menu.ts).
+    hidden: true,
     order: 30,
     element: <DangLamLai />,
   },

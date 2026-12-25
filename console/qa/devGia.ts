@@ -3,6 +3,7 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { donGia } from "./fakeDon.ts";
+import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 
@@ -40,12 +41,18 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
         pathname,
       )
     ) {
       void readJSON(req).then((body) => {
-        send(donGia(req.method ?? "GET", url, body) ?? fakeResponse(spec, req.method ?? "GET", pathname, profile));
+        const method = req.method ?? "GET";
+        const idem = req.headers["idempotency-key"];
+        send(
+          khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            donGia(method, url, body) ??
+            fakeResponse(spec, method, pathname, profile),
+        );
       });
       return;
     }

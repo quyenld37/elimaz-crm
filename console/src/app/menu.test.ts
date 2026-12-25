@@ -92,6 +92,27 @@ describe("buildMenu", () => {
     expect(flat(buildMenu(list, [grant("order.read")])).some((i) => i.key === "orders")).toBe(true);
   });
 
+  it("Khuyến mãi: Coupon rồi tới các dòng khóa; thiếu promotion.read thì không thấy cả mục", () => {
+    const list = [
+      scr("/ma-giam-gia", "Coupon", "Khuyến mãi", "promotion.read"),
+      scr("/kho/ton", "Tồn kho", "Kho", "inventory.read"),
+    ];
+    const promo = flat(buildMenu(list, [grant("promotion.read")])).find((i) => i.key === "promo");
+    expect(promo?.children.map((c) => c.label)).toEqual(["Coupon"]);
+    expect(promo?.locked[0]?.items).toEqual([
+      "Chiết khấu",
+      "Bảng giá",
+      "Tích điểm",
+      "Đổi điểm",
+      "Quà tặng",
+      "Hoa hồng bán hàng",
+      "Chiến dịch giảm giá",
+      "Flash sale",
+      "Quà sinh nhật",
+    ]);
+    expect(flat(buildMenu(list, [grant("inventory.read")])).some((i) => i.key === "promo")).toBe(false);
+  });
+
   it("HV10: Lên đơn không có trên menu", () => {
     const children = flat(buildMenu(SCREENS, ALL_GRANTS)).flatMap((i) => i.children.map((c) => c.path));
     expect(children).not.toContain("/don/moi");

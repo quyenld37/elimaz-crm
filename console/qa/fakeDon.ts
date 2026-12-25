@@ -1,6 +1,8 @@
 // Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
 // Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
+import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
+
 type Obj = Record<string, unknown>;
 
 const HOUR = 3_600_000;
@@ -438,6 +440,7 @@ function relabel(r: Row, label: string, extra: Obj = {}): Obj {
   r.label = label;
   Object.assign(r.order, { label, labelBefore, status: statusOf(label), pendingReason: PENDING[label], ...extra });
   r.order.version = num(r.order.version) + 1;
+  if (label === "cancelled") releaseCode(r.order);
   return orderOut(r);
 }
 const orderOut = (r: Row): Obj => ({
@@ -706,6 +709,12 @@ for (const [n, r] of ROWS.filter((x) => x.label === "delivered").entries()) {
 }
 
 booted = true;
+// Lượt dùng mã của các đơn dựng sẵn; đơn đã hủy thì lượt đã trả lại.
+for (const { order: o } of [...ROWS].reverse()) {
+  if (typeof o.couponCode !== "string") continue;
+  takeCode(o.couponCode, o, num(o.couponDiscount), () => o.label === "delivered");
+  if (o.label === "cancelled") releaseCode(o);
+}
 
 // ---- Thêm, sửa đơn
 interface Reply {
@@ -754,12 +763,16 @@ function applyFields(o: Obj, body: Obj): void {
   for (const k of ["shippingFee", "orderDiscount", "carrierNote", "trafficSourceId"]) {
     if (body[k] !== undefined) o[k] = body[k];
   }
-  if (body.couponCode !== undefined) {
-    const code = str(body.couponCode);
-    Object.assign(
-      o,
-      code === "" ? { couponCode: undefined, couponDiscount: 0 } : { couponCode: code, couponDiscount: 50_000 },
-    );
+  const code = str(body.couponCode, str(o.couponCode));
+  if (code === "") {
+    releaseCode(o);
+    Object.assign(o, { couponCode: undefined, couponDiscount: 0 });
+  } else {
+    // Đổi món, đổi giảm giá thì số giảm của mã tính lại, như promotion.Reprice.
+    const goods = sum(objs(o.items).map((x) => num(x.unitPrice) * num(x.qty) - num(x.lineDiscount)));
+    const { discount } = checkCode(code, goods - num(o.orderDiscount), code === o.couponCode);
+    Object.assign(o, { couponCode: code, couponDiscount: discount });
+    if (o.label !== "cancelled") takeCode(code, o, discount, () => o.label === "delivered");
   }
   if (typeof body.careBy === "string") {
     const s = STAFF_ROWS.find((x) => x.id === body.careBy);
@@ -971,11 +984,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       );
     }
     case "GET /coupon-check":
-      return ok(
-        (q.get("code") ?? "").toUpperCase() === "CHAO50"
-          ? { ok: true, discount: 50_000 }
-          : { ok: false, discount: 0, reason: "not_found" },
-      );
+      return ok(checkCode(q.get("code") ?? "", Number(q.get("base") ?? "0")));
     case "GET /order-duplicate-check": {
       const variants = q.getAll("variantIds");
       return ok({
@@ -1187,6 +1196,9 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
         currentShipmentId: undefined,
       });
       hold(r, 1);
+      if (typeof o.couponCode === "string") {
+        takeCode(o.couponCode, o, num(o.couponDiscount), () => o.label === "delivered");
+      }
       return ok(out);
     }
     case "POST cancel": {
@@ -1212,6 +1224,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       const dead = r.label === "cancelled" && (r.shipment?.trackingCode ?? "") === "";
       if (!free.includes(r.label) && !packed && !dead) return err(422, "order_not_deletable");
       if (r.label !== "cancelled") hold(r, -1);
+      releaseCode(o);
       ROWS.splice(i, 1);
       DELETED.unshift({
         id: nextId(0x52),

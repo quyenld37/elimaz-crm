@@ -101,6 +101,21 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
       ],
     },
   ],
+  promo: [
+    {
+      items: [
+        "Chiết khấu",
+        "Bảng giá",
+        "Tích điểm",
+        "Đổi điểm",
+        "Quà tặng",
+        "Hoa hồng bán hàng",
+        "Chiến dịch giảm giá",
+        "Flash sale",
+        "Quà sinh nhật",
+      ],
+    },
+  ],
   cod: [{ items: ["Đối soát", "Lệch đối soát", "Chưa chuyển tiền", "Tiền phải hoàn khách"] }],
   website: [
     {
@@ -175,9 +190,12 @@ export interface MenuSection {
   items: MenuItem[];
 }
 
+/** Mục có màn thật, thiếu quyền xem thì ẩn cả mục dù còn dòng khóa. */
+const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo"];
+
 /**
  * Menu theo quyền: khu và mục không còn màn nào được thấy thì bỏ. Mục có dòng khóa mà không có màn con vẫn hiện (không
- * có gì để lộ); riêng Đơn hàng cần ít nhất một màn con được thấy.
+ * có gì để lộ); riêng Đơn hàng và Khuyến mãi cần ít nhất một màn con được thấy.
  */
 export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]): MenuSection[] {
   const visible = allowedScreens(screens, grants).filter((s) => s.hidden !== true);
@@ -194,7 +212,7 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]):
       const children = byKey.get(spec.key) ?? [];
       const first = children[0];
       const locked = LOCKED[spec.key] ?? [];
-      if (first === undefined && (locked.length === 0 || spec.key === "orders")) continue;
+      if (first === undefined && (locked.length === 0 || NEEDS_CHILD.includes(spec.key))) continue;
       items.push({
         key: spec.key,
         label: spec.label,
