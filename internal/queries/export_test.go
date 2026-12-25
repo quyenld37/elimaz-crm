@@ -50,6 +50,20 @@ func BalanceCountsSQL() string { return balanceCountsSQL() }
 
 const BalanceProductsSQL = balanceProductsSQL
 
+// ProductsStatementSQL: câu đầy đủ ListProducts chạy (có cột tổng).
+func ProductsStatementSQL(f ProductFilter, inCategory []uuid.UUID) (string, []any, error) {
+	q, err := buildProductsQuery(f, inCategory)
+	if err != nil {
+		return "", nil, err
+	}
+	return q.statement(), q.args, nil
+}
+
+// ProductVariantsSQL cho explain_test đọc câu mà ProductVariants chạy.
+func ProductVariantsSQL(sellerID uuid.UUID, productIDs []uuid.UUID, f StockScope) (string, []any) {
+	return productVariantsSQL(sellerID, productIDs, f)
+}
+
 // CustomerListSQL cho customers_dynsql_test đọc câu trang mà Customers chạy.
 func CustomerListSQL(f CustomerFilter) (string, []any, error) { return customerListSQL(f) }
 
