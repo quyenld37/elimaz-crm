@@ -353,3 +353,16 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - **"Đang xem / đang trả lời", Nhắc việc, Ghi kết quả cuộc gọi:** giữ là làm (plan đã duyệt, máy chủ có API).
 
 **Còn chờ chủ shop:** không.
+
+## Rà 25/12: viết plan kỹ thuật
+
+Plan: `ky-thuat/hop-chat-man-hinh.md`, `ky-thuat/hop-chat-may-chu.md`. Nguồn: tài liệu Pancake (`developer.pancake.biz`, đọc 25/12), mã trên `main`. Chưa gọi API thật. Chỗ nào ở trên khác thì theo mục này:
+
+- **Ảnh gửi khách tối đa 500 KB**, không phải 15 MB. Màn tự thu nhỏ ảnh. Video vẫn 15 MB.
+- **Ẩn bình luận:** Pancake chưa có lệnh ẩn, giữ khóa.
+- **Thẻ bài viết:** đọc thêm từ Pancake (HC-4); tài liệu không nói có ảnh, nên có thể chỉ có chữ và link.
+- **Khách sửa bình luận:** qua Pancake không thấy được, chỉ thấy bình luận mới và đã xóa.
+- **Khối Đơn chưa xác nhận:** máy chủ đang tìm đơn nháp nên luôn trống, sửa ở HC-2.
+- **Màn cũ** đã xóa từ 19/12; việc 9b chỉ còn dọn tệp thừa.
+- **Chữ đang gõ dở** giữ theo từng hội thoại, đóng tab là mất (kỹ thuật: máy shop nhiều người dùng chung).
+- **Hạn trả lời Zalo OA** giữ 24 giờ như đã chốt. Có bài viết nói dài hơn, chưa thấy ở tài liệu gốc.

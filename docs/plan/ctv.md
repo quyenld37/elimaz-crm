@@ -342,3 +342,14 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - **Xóa CTV: giữ hồ sơ nhận tiền** (số CCCD, mã số thuế, số tài khoản). Mã hiện tại xóa hồ sơ này (`EraseProfile`): việc 9 bỏ bước xóa đó, chỉ gắn cờ `erased_at`.
 
 **Còn chờ chủ shop:** không.
+
+## Rà 25/12: viết plan kỹ thuật
+
+Plan: `ky-thuat/ctv-man-hinh.md`, `ky-thuat/ctv-may-chu.md`. Đối mã trên `main`, chưa chạy thử gì.
+
+- **Đơn Thành công mới duyệt hoa hồng:** mã còn một kẽ hở khi hãng vừa đảo "đã giao", vá ở CTV-2.
+- **Tắt điều kiện tiền thu hộ:** sửa cả bản cài đặt đã lưu, vì đổi mặc định không đủ.
+- **Người đã xóa đăng ký lại được** (kỹ thuật): là hồ sơ mới, không lấy lại mã, số dư, thông tin nhận tiền cũ. Không làm thì SĐT đó kẹt mãi.
+- **Hồ sơ đã xóa** xem ở ô lọc Đã xóa, chỉ đọc, không hiện SĐT.
+- **Danh sách ngân hàng** chép sẵn từ VietQR.
+- **Test 6 đường tiền:** 5 đường ở CTV-1, đường xóa CTV ở CTV-3.

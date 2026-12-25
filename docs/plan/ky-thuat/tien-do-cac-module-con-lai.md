@@ -13,12 +13,9 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
 | Cài đặt | 1/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| **Cả sáu** | **17/33** | | **10/36** | |
-
-| Module chưa có plan chi tiết | Việc đã pass |
-|---|---|
-| Hộp chat | 0/10 |
-| CTV | 0/9 |
+| Hộp chat | 0/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
+| CTV | 0/7 | ⬜ Chưa | 0/4 | ⬜ Chưa |
+| **Cả tám** | **17/48** | | **10/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -149,36 +146,44 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 
 ## Hộp chat
 
-**Chưa có plan chi tiết.** Nội dung: `docs/plan/hop-chat.md`. Model ghi khi viết plan chi tiết.
+Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ tự làm; hai làn chạy song song.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Việc 1 | Khung ba cột, danh sách |  | ⬜ Chưa |  |  |
-| Việc 2 | Đọc, trả lời |  | ⬜ Chưa |  |  |
-| Việc 3 | Tab Thông tin |  | ⬜ Chưa |  |  |
-| Việc 4 | Tab Tạo đơn |  | ⬜ Chưa |  |  |
-| Việc 5 | Bình luận |  | ⬜ Chưa |  |  |
-| Việc 6 | Mẫu trả lời, nhãn |  | ⬜ Chưa |  |  |
-| Việc 7 | Kênh kết nối |  | ⬜ Chưa |  |  |
-| Việc 8 | Tự kiểm |  | ⬜ Chưa |  |  |
-| Việc 9 | Nối API, mở gửi tin thật (chủ shop OK riêng) |  | ⬜ Chưa |  |  |
-| Việc 9b | Gỡ luồng cũ (chủ shop OK danh sách xóa) |  | ⬜ Chưa |  |  |
-| Việc 10 | Khách chưa trả lời |  | 🔒 Khóa |  |  |
-| Việc 11 | Tự động |  | 🔒 Khóa |  |  |
+| HC-1 | ADR Pancake | Opus | ⬜ Chưa |  | Đọc thật một page Zalo OA |
+| Màn 1 | Khung ba cột, danh sách hội thoại | Sonnet | ⬜ Chưa |  | |
+| Màn 2 | Đọc và trả lời | Opus | ⬜ Chưa |  | |
+| Màn 3 | Tab Thông tin | Sonnet | ⬜ Chưa |  | |
+| Màn 5 | Bình luận | Sonnet | ⬜ Chưa |  | |
+| Màn 6 | Mẫu trả lời, nhãn | Sonnet | ⬜ Chưa |  | |
+| Màn 7 | Kênh kết nối, menu | Sonnet | ⬜ Chưa |  | |
+| Màn 4 | Tab Tạo đơn | Opus | ⬜ Chưa |  | Chờ các nhánh sửa `OrderForm.tsx` gộp |
+| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  | |
+| HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | ⬜ Chưa |  | |
+| HC-3 | Nhắn riêng người bình luận | Opus | ⬜ Chưa |  | Gọi thật: chủ shop OK riêng |
+| HC-4 | Thẻ bài viết | Sonnet | ⬜ Chưa |  | |
+| HC-5 | Gửi ảnh, video thẳng qua Pancake | Opus | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng |
+| Màn 9 | Nối API thật, mở gửi tin thật | Sonnet | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng |
+| Màn 9b | Gỡ luồng cũ trên giao diện | Sonnet | ⬜ Chưa |  | Chủ shop OK danh sách xóa |
+| Việc 10 | Khách chưa trả lời |  | 🔒 Khóa |  | |
+| Việc 11 | Tự động |  | 🔒 Khóa |  | |
 
 ## CTV
 
-**Chưa có plan chi tiết.** Nội dung: `docs/plan/ctv.md`. Model ghi khi viết plan chi tiết.
+Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm; hai làn chạy song song.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Việc 1 | Danh sách, thêm CTV |  | ⬜ Chưa |  |  |
-| Việc 2 | Hồ sơ CTV |  | ⬜ Chưa |  |  |
-| Việc 3 | Thông tin nhận tiền |  | ⬜ Chưa |  |  |
-| Việc 4 | Sổ hoa hồng, Cần xem |  | ⬜ Chưa |  |  |
-| Việc 5 | Kỳ chi |  | ⬜ Chưa |  |  |
-| Việc 6 | Cài đặt CTV |  | ⬜ Chưa |  |  |
-| Việc 8 | Tự kiểm |  | ⬜ Chưa |  |  |
-| Việc 10 | Test máy chủ 6 đường tiền (trước khi chạy kỳ thử) |  | ⬜ Chưa |  |  |
-| Việc 9 | Nối API, chạy kỳ thử |  | ⬜ Chưa |  |  |
-| Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  |  |
+| CTV-1 | Test 5 đường tiền chưa có test | Opus | ⬜ Chưa |  | |
+| Màn 1 | Danh sách, thêm CTV, menu | Sonnet | ⬜ Chưa |  | |
+| Màn 2 | Hồ sơ CTV | Sonnet | ⬜ Chưa |  | |
+| Màn 3 | Thông tin nhận tiền | Opus | ⬜ Chưa |  | |
+| Màn 4 | Sổ hoa hồng, Cần xem | Sonnet | ⬜ Chưa |  | |
+| Màn 5 | Kỳ chi | Opus | ⬜ Chưa |  | |
+| Màn 6 | Cài đặt CTV | Sonnet | ⬜ Chưa |  | |
+| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  | |
+| CTV-2 | Điều kiện duyệt hoa hồng | Opus | ⬜ Chưa |  | |
+| CTV-3 | Xóa bằng cờ, đăng ký lại | Opus | ⬜ Chưa |  | |
+| CTV-4 | Lọc nhóm, lọc Đã xóa, tổng số dòng | Sonnet | ⬜ Chưa |  | |
+| Màn 9 | Nối API thật, chạy kỳ thử | Opus | ⬜ Chưa |  | |
+| Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
