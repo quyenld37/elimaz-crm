@@ -495,6 +495,22 @@ type drafted struct {
 	draftExpiresAt pgtype.Timestamptz
 }
 
+// pricedLines đọc biến thể bán được và đơn giá của các dòng; KeepPrices mà có dòng lệch giá hiện hành → ErrPriceForbidden.
+func (p prepared) pricedLines(ctx context.Context, tx pgx.Tx) ([]line, error) {
+	who := catalog.ForStaff
+	if p.web != nil {
+		who = catalog.ForWeb
+	}
+	lines, err := saleLines(ctx, tx, p.seller, p.lines, who)
+	if err != nil {
+		return nil, err
+	}
+	if p.in.KeepPrices && len(priceChanges(lines)) > 0 {
+		return nil, ErrPriceForbidden
+	}
+	return lines, nil
+}
+
 // draft đọc (không khóa) nguồn đơn, biến thể, đơn vị hành chính, cài đặt; tính tiền và xét ngưỡng duyệt giảm giá
 // của người gọi a.
 func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) (drafted, error) {
@@ -503,16 +519,9 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 			return drafted{}, err
 		}
 	}
-	who := catalog.ForStaff
-	if p.web != nil {
-		who = catalog.ForWeb
-	}
-	lines, err := saleLines(ctx, tx, p.seller, p.lines, who)
+	lines, err := p.pricedLines(ctx, tx)
 	if err != nil {
 		return drafted{}, err
-	}
-	if p.in.KeepPrices && len(priceChanges(lines)) > 0 {
-		return drafted{}, ErrPriceForbidden
 	}
 	in := pricing.Input{OrderDiscount: p.in.OrderDiscount, ShippingFee: p.in.ShippingFee}
 	for i, l := range lines {

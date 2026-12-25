@@ -638,13 +638,19 @@ func TestCreateOrder_PriceNeedsKey(t *testing.T) {
 	}
 }
 
+// newPricedOrderEnv: đơn 2 × v gõ giá 200.000đ (giá niêm yết 250.000đ) và biến thể v2 giá niêm yết 180.000đ.
+func newPricedOrderEnv(t *testing.T) (e *orderAPIEnv, o map[string]any, v, v2 uuid.UUID) {
+	t.Helper()
+	e = newSplitEnv(t)
+	v, v2 = e.variant(e.shop.Seller, 250000, 20), e.variant(e.shop.Seller, 180000, 20)
+	return e, e.mustCreate("gia", m2Body("confirmed", fullAddr, 0, pricedLine(v, 2, 200000))), v, v2
+}
+
 // Đơn có dòng đã sửa giá 200.000đ, giá niêm yết sau đó đổi: người không có order.price gửi lại đúng giá đang lưu, hay
 // không gửi giá, để đổi ghi chú, đổi số lượng, thêm dòng mới theo giá niêm yết → 200, giá dòng cũ giữ nguyên.
 func TestUpdateOrder_PriceUnchanged(t *testing.T) {
 	t.Parallel()
-	e := newSplitEnv(t)
-	v, v2 := e.variant(e.shop.Seller, 250000, 20), e.variant(e.shop.Seller, 180000, 20)
-	o := e.mustCreate("gia", m2Body("confirmed", fullAddr, 0, pricedLine(v, 2, 200000)))
+	e, o, v, v2 := newPricedOrderEnv(t)
 	e.listPrice(v, 270000)
 	version := o["version"]
 	for i, c := range []struct {
@@ -668,9 +674,7 @@ func TestUpdateOrder_PriceUnchanged(t *testing.T) {
 // của dòng cũ → 403 forbidden, đơn không đổi; người có order.price gửi cùng thân → 200.
 func TestUpdateOrder_PriceChanged(t *testing.T) {
 	t.Parallel()
-	e := newSplitEnv(t)
-	v, v2 := e.variant(e.shop.Seller, 250000, 20), e.variant(e.shop.Seller, 180000, 20)
-	o := e.mustCreate("gia", m2Body("confirmed", fullAddr, 0, pricedLine(v, 2, 200000)))
+	e, o, v, v2 := newPricedOrderEnv(t)
 	body := func(lines ...string) string {
 		return fmt.Sprintf(`{"version":%v,"lines":[%s]}`, o["version"], strings.Join(lines, ","))
 	}
