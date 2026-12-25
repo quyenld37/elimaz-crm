@@ -245,7 +245,8 @@ export function OrderForm({
     const c = profile.data;
     if (c?.id !== pickedId || filledFor.current === c.id) return;
     filledFor.current = c.id;
-    const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses[0];
+    // Không có mặc định: địa chỉ thêm gần nhất, như danh sách khách (máy chủ trả cũ trước).
+    const saved = c.addresses.find((a) => a.isDefault) ?? c.addresses.at(-1);
     const phone = c.identities.find((i) => i.kind === "phone")?.value ?? "";
     // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
     setAddress((now) =>
