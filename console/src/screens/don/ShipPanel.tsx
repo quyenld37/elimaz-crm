@@ -1,10 +1,10 @@
 // Tab Gửi vận chuyển của chi tiết đơn (plan việc 5), bày như Nhanh: trái là Đơn hàng (tiền, phí ship báo khách sửa được),
 // phải là Bảng giá vận chuyển (tùy chọn giao, khối lượng, chọn hãng) và nút gửi. Gửi hỏi lại đúng một lần. Không chắc hãng đã nhận thì dừng ở "chưa rõ", không cho gửi lần hai.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Printer, ShieldCheck, Truck, Weight, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
-import { createShipment, getCustomer, type CreateShipmentRequest, type Order } from "../../api";
+import { createShipment, type CreateShipmentRequest, type Order } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -35,6 +35,7 @@ import { keepParcel, parcelForm, parcelOf, type ParcelDraft } from "./parcelDraf
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
 import { QuoteTable, useQuoteBoard } from "./QuoteList";
 import { sendOutcome, type SendResult } from "./useShipSend";
+import { useOrderCustomer } from "./useOrderCustomer";
 
 export function ShipPanel({ o, can, onPrint }: { o: Order; can: (p: string) => boolean; onPrint: () => void }) {
   if (o.currentShipmentId !== undefined) {
@@ -70,11 +71,7 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
     },
     canQuote,
   );
-  const customer = useQuery({
-    enabled: can(PERM.customerDetail),
-    queryKey: queryKey("customer.changed", "detail", o.customerId),
-    queryFn: () => unwrap(getCustomer({ path: { id: o.customerId } })),
-  });
+  const customer = useOrderCustomer(o.customerId);
   const ship = useWriteAction((key, b: { id: string; body: CreateShipmentRequest }) =>
     unwrap(createShipment({ path: { id: b.id }, body: b.body, headers: { "Idempotency-Key": key } })),
   );

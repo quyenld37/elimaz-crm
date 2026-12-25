@@ -1,7 +1,7 @@
 // Thêm, sửa nhân viên (?sua=moi | ?sua=<mã>) và đặt lại mật khẩu. Mật khẩu chỉ nằm trong ô đang gõ: không vào đường
 // link, localStorage hay log.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ComponentProps } from "react";
+import { useState } from "react";
 import { KeyRound, Lock, Pencil, Save, TriangleAlert, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,6 +15,7 @@ import { useWriteAction } from "../../app/idempotency";
 import {
   ErrorBlock,
   INPUT,
+  TextField,
   LoadingLines,
   Popup,
   PopupBody,
@@ -162,7 +163,7 @@ export function StaffForm({ row, onClose }: { row: StaffRow | undefined; onClose
             <Access data={source.data} draft={draft} busy={busy} error={errors.roleKey} onChange={set} />
             {base === undefined && (
               <>
-                <Text
+                <TextField
                   id="nv-dang-nhap"
                   label="Tên đăng nhập *"
                   placeholder="VD: thu.kho"
@@ -176,7 +177,7 @@ export function StaffForm({ row, onClose }: { row: StaffRow | undefined; onClose
                     set({ username: e.target.value });
                   }}
                 />
-                <Text
+                <TextField
                   id="nv-mat-khau"
                   type="password"
                   label="Mật khẩu *"
@@ -190,7 +191,7 @@ export function StaffForm({ row, onClose }: { row: StaffRow | undefined; onClose
                     set({ password: e.target.value });
                   }}
                 />
-                <Text
+                <TextField
                   id="nv-ten"
                   label="Tên đầy đủ *"
                   placeholder="Nhập tên nhân viên"
@@ -242,21 +243,6 @@ export function StaffForm({ row, onClose }: { row: StaffRow | undefined; onClose
       )}
       {leave.ask}
     </Popup>
-  );
-}
-
-function Text({
-  id,
-  label,
-  error,
-  ...input
-}: { id: string; label: string; error?: string | undefined } & ComponentProps<typeof Input>) {
-  return (
-    <Field className="gap-1.5" data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} autoComplete="off" className={INPUT} aria-invalid={error !== undefined} {...input} />
-      {error !== undefined && <FieldError>{error}</FieldError>}
-    </Field>
   );
 }
 
@@ -363,7 +349,7 @@ export function ResetPassword({ row, onClose }: { row: StaffRow; onClose: () => 
       onClose={onClose}
     >
       <PopupBody className="gap-3">
-        <Text
+        <TextField
           id="nv-mat-khau-moi"
           type="password"
           label="Mật khẩu mới *"

@@ -20,20 +20,22 @@ export interface OrderSeed {
   };
 }
 
+/** Địa chỉ đã lưu thành ô nhập của form đơn; SĐT dạng đọc được. */
+export function addressFields(a: Address): OrderSeed["address"] {
+  return {
+    name: a.name,
+    phone: displayPhone(a.phone),
+    line: a.line,
+    provinceCode: a.provinceCode ?? "",
+    wardCode: a.wardCode ?? "",
+    ...(a.wardName === undefined ? {} : { wardName: a.wardName }),
+  };
+}
+
 function seedOf(id: string, a: Address | undefined, name: string, phone: string): OrderSeed {
   if (a === undefined)
     return { id, address: { name, phone: displayPhone(phone), line: "", provinceCode: "", wardCode: "" } };
-  return {
-    id,
-    address: {
-      name: a.name,
-      phone: displayPhone(a.phone),
-      line: a.line,
-      provinceCode: a.provinceCode ?? "",
-      wardCode: a.wardCode ?? "",
-      ...(a.wardName === undefined ? {} : { wardName: a.wardName }),
-    },
-  };
+  return { id, address: addressFields(a) };
 }
 
 /** SĐT của khách không có địa chỉ: nhiều số đang che thì không biết máy chủ lấy số nào → để trống, bắt nhập. */

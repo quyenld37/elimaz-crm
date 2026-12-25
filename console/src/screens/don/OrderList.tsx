@@ -60,6 +60,7 @@ import {
   vnMidnight,
   forgetLeave,
   patchParams,
+  AllSelect,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import {
@@ -664,44 +665,6 @@ function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined })
   );
 }
 
-function FilterSelect({
-  label,
-  all,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  all: string;
-  value: string;
-  options: readonly { id: string; name: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Select
-      value={value === "" ? ALL : value}
-      onValueChange={(v) => {
-        onChange(v === ALL ? "" : v);
-      }}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className={cn("w-full data-[size=default]:h-9 md:w-auto md:max-w-44", value !== "" && "border-primary")}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{all}</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={o.id} value={o.id}>
-            {o.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 /** Bộ lọc của Nhanh mà CRM chưa làm: vẫn hiện, có khóa. */
 const LOCKED_GROUPS = [["Lọc theo cửa hàng"], ["Kênh sàn: Shopee, Tiktok, Lazada, Tiki", "Lưu bộ lọc"]];
 
@@ -739,38 +702,42 @@ function Toolbar({
   );
   const selects: ReactNode = (
     <>
-      <FilterSelect
+      <AllSelect
         label="Trạng thái"
         all="Trạng thái"
         value={f.status?.key ?? ""}
         options={STATUS_FILTERS.map((s) => ({ id: s.key, name: s.text }))}
+        className={cn("w-full md:w-auto md:max-w-44", f.status !== undefined && "border-primary")}
         onChange={(v) => {
           f.set(v === "" ? { tt: "" } : { tt: v, nhom: "", con: "" });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Hãng vận chuyển"
         all="Hãng vận chuyển"
         value={f.carrier}
         options={[{ id: "spx", name: "SPX" }]}
+        className={cn("w-full md:w-auto md:max-w-44", f.carrier !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ hang: v });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Nguồn đơn hàng"
         all="Nguồn đơn hàng"
         value={f.source}
         options={sources}
+        className={cn("w-full md:w-auto md:max-w-44", f.source !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ nguon: v });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Nhân viên bán hàng"
         all="Nhân viên"
         value={f.care}
         options={staff}
+        className={cn("w-full md:w-auto md:max-w-44", f.care !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ nv: v });
         }}

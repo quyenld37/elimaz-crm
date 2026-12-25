@@ -13,7 +13,6 @@ import { Card } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import {
@@ -33,6 +32,7 @@ import {
   PERM,
   patchParams,
   CreateMenu,
+  TableLoading,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { CustomerDetail } from "./CustomerDetail";
@@ -262,7 +262,7 @@ export function CustomerList() {
               {list.data === undefined && list.isError ? (
                 <ErrorBlock error={list.error} what="danh sách khách" onRetry={() => void list.refetch()} />
               ) : list.data === undefined ? (
-                <Loading />
+                <TableLoading />
               ) : rows.length === 0 ? (
                 <EmptyBlock
                   icon={UserSearch}
@@ -471,16 +471,6 @@ function RangeBar({ tab, ranges, onApply }: { tab: TabKey; ranges: Ranges; onApp
       <Button variant="secondary" className="h-9" onClick={apply}>
         Lọc
       </Button>
-    </div>
-  );
-}
-
-function Loading() {
-  return (
-    <div className="flex flex-col gap-4 p-4" role="status" aria-label="Đang tải">
-      {Array.from({ length: 8 }, (_, i) => (
-        <Skeleton key={i} className="h-10 w-full" />
-      ))}
     </div>
   );
 }

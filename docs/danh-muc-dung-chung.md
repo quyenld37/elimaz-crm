@@ -1573,7 +1573,8 @@ export { NavCount } from "../shell/NavCount"; // Số đếm cạnh mục menu: 
 export type { NavCountProps } from "../shell/NavCount";
 export { CustomerBar, oftenReturns } from "./CustomerBar"; // Tỷ lệ nhận, hoàn của một khách và luật "hay hoàn hàng" (danh sách khách, form đơn, gửi hãng, đóng gói).
 export { AreaField } from "./AreaField"; // Ô chọn tỉnh, phường xã theo danh mục hai cấp, gõ để lọc (form đơn, form khách).
-export { fromNewOrderLink, fromOrderLink, newOrderLink, orderLink } from "./newOrder"; // Link mở form Thêm đơn hay một đơn từ màn khác; đóng thì lùi về màn đó.
+export { addressFields, fromNewOrderLink, fromOrderLink, newOrderLink, orderLink, rememberSeed, seedFor, seedOfCustomer, seedOfOrder, customerPhone } from "./newOrder"; // Link mở form Thêm đơn hay một đơn từ màn khác; đóng thì lùi về màn đó.
+export type { OrderSeed } from "./newOrder";
 export { orderReportLink, readOrderReport, statusColsText } from "./orderReport"; // Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái.
 export type { OrderReportFilter } from "./orderReport";
 ```
@@ -1585,7 +1586,7 @@ Export của `console/src/shared/khung/index.ts`.
 **Khi nào không dùng:** Khung giao diện theo DESIGN.md (chủ shop chốt 21/12): mọi màn ghép từ đây và component shadcn (@/components/ui). Không tự viết bảng, thanh chọn nhiều, phân trang, ngăn chi tiết, thanh lưu, hộp hỏi, hộp sửa nhiều, kết quả từng phần, ô trạng thái Đang tải/Trống/Lỗi khi khung đã có. Không dùng màu, cỡ chữ, góc bo ngoài theme src/shared/khung/theme.css. Khung thiếu một mảnh thì thêm vào khung, không vá ở màn.
 
 ```ts
-export { EmptyBlock, ErrorBlock, Fact, ListPending, LoadingLines, Money, PageHeader, RowsLoading, Section, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
+export { EmptyBlock, ErrorBlock, Fact, ListPending, LoadingLines, Money, PageHeader, RowsLoading, Section, TableLoading, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
 export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, formatMoney, maskPhone, moneyInput, parseMoney } from "./format"; // Số, tiền, ngày giờ thành chữ; SĐT che giữa.
 export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";
@@ -1609,14 +1610,18 @@ export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm 
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
 export { INPUT, MoneyInput } from "./MoneyInput";
-export { usePerms } from "./perms"; // Quyền của người xem: can("order.write").
+export { TextField } from "./TextField"; // Ô chữ có nhãn, lỗi dưới ô.
+export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.write").
+export type { Need } from "./perms";
+export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess"; // Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu.
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range"; // Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam.
 export type { Range } from "./range";
 export { thumbSrc } from "./thumb"; // Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb.
 export { failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
-export { FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters"; // Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc.
+export { AllSelect, FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters"; // Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc.
 export { useTableFit } from "./useTableFit"; // Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px.
 export type { Choice } from "./filters";
 export { orderSlots, provideOrderSlots } from "./orderSlots"; // Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ.
 export type { OrderSlots } from "./orderSlots";
+export { TickBox } from "./TickBox"; // Ô tích thuần cho bảng hàng nghìn ô (Checkbox của shadcn nặng hơn nhiều).
 ```

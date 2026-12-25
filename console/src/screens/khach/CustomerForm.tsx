@@ -12,8 +12,7 @@ import { queryKey } from "../../app/queryClient";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,7 +20,7 @@ import { AreaField } from "../../shared/AreaField";
 import {
   ErrorBlock,
   FormDialog,
-  INPUT,
+  TextField,
   LockedItems,
   Section,
   cleanPhone,
@@ -109,21 +108,6 @@ const useRefreshCustomers = () => {
   const qc = useQueryClient();
   return () => void qc.invalidateQueries({ queryKey: queryKey("customer.changed") });
 };
-
-function Text({
-  id,
-  label,
-  error,
-  ...input
-}: { id: string; label: string; error?: string | undefined } & React.ComponentProps<typeof Input>) {
-  return (
-    <Field className="gap-1.5" data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} autoComplete="off" className={INPUT} aria-invalid={error !== undefined} {...input} />
-      {error !== undefined && <FieldError>{error}</FieldError>}
-    </Field>
-  );
-}
 
 function NoteSection({
   value,
@@ -287,7 +271,7 @@ function NewCustomer(p: Inner & { onSaved: (id: string) => void }) {
     <>
       <Body>
         <Section title="Khách hàng" className="flex flex-col gap-3">
-          <Text
+          <TextField
             id="kh-ten"
             label="Họ tên *"
             placeholder="Nhập họ tên khách"
@@ -300,7 +284,7 @@ function NewCustomer(p: Inner & { onSaved: (id: string) => void }) {
             }}
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Text
+            <TextField
               id="kh-sdt"
               label="Số điện thoại *"
               placeholder="VD: 0912 345 678"
@@ -313,7 +297,7 @@ function NewCustomer(p: Inner & { onSaved: (id: string) => void }) {
                 set({ phone: e.target.value });
               }}
             />
-            <Text
+            <TextField
               id="kh-sinh"
               label="Ngày sinh"
               placeholder="ngày/tháng/năm, VD: 20/10/1995"
@@ -352,7 +336,7 @@ function NewCustomer(p: Inner & { onSaved: (id: string) => void }) {
               }}
             />
           </div>
-          <Text
+          <TextField
             id="kh-dia-chi"
             label="Địa chỉ"
             placeholder="Số nhà, tên đường"
@@ -595,7 +579,7 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
             SĐT và địa chỉ lưu ngay khi bấm. Họ tên, ngày sinh, ghi chú lưu khi bấm Lưu.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Text
+            <TextField
               id="kh-ten"
               label="Họ tên *"
               placeholder="Nhập họ tên khách"
@@ -607,7 +591,7 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
                 setDraft({ ...draft, fullName: e.target.value });
               }}
             />
-            <Text
+            <TextField
               id="kh-sinh"
               label="Ngày sinh"
               placeholder="ngày/tháng/năm, VD: 20/10/1995"

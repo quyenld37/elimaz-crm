@@ -53,6 +53,7 @@ export { CustomerBar, oftenReturns } from "./CustomerBar";
 export { AreaField } from "./AreaField";
 /** Link mở form Thêm đơn hay một đơn từ màn khác; đóng thì lùi về màn đó. */
 export {
+  addressFields,
   fromNewOrderLink,
   fromOrderLink,
   newOrderLink,

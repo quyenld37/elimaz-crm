@@ -17,8 +17,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
@@ -47,6 +45,8 @@ import {
   usePerms,
   type ColumnSpec,
   type Columns,
+  AllSelect,
+  TableLoading,
 } from "../../shared/khung";
 import type { StaffRow } from "./pendingApi";
 import { ResetPassword, StaffForm } from "./StaffForm";
@@ -71,8 +71,6 @@ const LATER_COLUMNS = [
   { after: "status", label: "Đăng nhập 2 yếu tố" },
 ] as const;
 const LATER_ACTIONS = ["Xóa", "Xuất dữ liệu", "Gắn thêm kho", "Gỡ toàn bộ cửa hàng", "Log phân quyền"];
-
-const ALL = "all";
 
 interface Actions {
   meId: string;
@@ -188,9 +186,10 @@ export function StaffTable() {
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-2 p-3">
-        <FilterSelect
+        <AllSelect
           label="Kho hàng"
-          wide
+          all="Kho hàng: tất cả"
+          className="max-md:flex-1 md:w-40"
           value={filter.warehouse}
           options={(data?.warehouses ?? []).map((w) => ({ id: w.id, name: w.name }))}
           onChange={(v) => {
@@ -212,8 +211,10 @@ export function StaffTable() {
             }}
           />
         </InputGroup>
-        <FilterSelect
+        <AllSelect
           label="Quyền"
+          all="Quyền: tất cả"
+          className="max-md:flex-1 md:w-36"
           value={filter.role}
           options={
             data === undefined
@@ -227,8 +228,10 @@ export function StaffTable() {
             param({ quyen: v });
           }}
         />
-        <FilterSelect
+        <AllSelect
           label="Khóa"
+          all="Khóa: tất cả"
+          className="max-md:flex-1 md:w-36"
           value={filter.status}
           options={[
             { id: "active", name: "Đang hoạt động" },
@@ -282,7 +285,7 @@ export function StaffTable() {
           source.error !== undefined ? (
             <ErrorBlock error={source.error} what="danh sách nhân viên" onRetry={source.retry} />
           ) : (
-            <Loading />
+            <TableLoading />
           )
         ) : shown.length === 0 ? (
           filtered ? (
@@ -406,45 +409,6 @@ export function StaffTable() {
         </Popup>
       )}
     </>
-  );
-}
-
-function FilterSelect({
-  label,
-  wide = false,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  /** Nhãn dài hơn các ô lọc khác. */
-  wide?: boolean;
-  value: string;
-  options: readonly { id: string; name: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Select
-      value={value === "" ? ALL : value}
-      onValueChange={(v) => {
-        onChange(v === ALL ? "" : v);
-      }}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className={cn("data-[size=default]:h-9 max-md:flex-1", wide ? "md:w-40" : "md:w-36")}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{label}: tất cả</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={o.id} value={o.id}>
-            {o.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 
@@ -668,15 +632,5 @@ function PhoneRow({
       </div>
       <RowMenu r={r} a={a} />
     </li>
-  );
-}
-
-function Loading() {
-  return (
-    <div className="flex flex-col gap-4 p-4" role="status" aria-label="Đang tải">
-      {Array.from({ length: 8 }, (_, i) => (
-        <Skeleton key={i} className="h-10 w-full" />
-      ))}
-    </div>
   );
 }

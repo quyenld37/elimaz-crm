@@ -1,11 +1,8 @@
 // Tab In & đóng gói của chi tiết đơn, đúng bốn khối của Nhanh (docs/luong-nhanh/don-hang.md): Ghi chú nội bộ, In phiếu gửi,
 // Thống kê trạng thái đơn hàng của khách kèm bảng sản phẩm, Đổi kho hàng. Bấm kiểu in là mở hộp in của trình duyệt.
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeftRight, Lock, Save } from "lucide-react";
-import { getCustomer, type Order } from "../../api";
-import { unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
+import { type Order } from "../../api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -14,6 +11,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { LockedMenu, Money, PERM, Section, Thumb, formatCount, thumbSrc, usePerms } from "../../shared/khung";
 import { CustomerBar } from "../../shared/CustomerBar";
 import { useItemStock, useTimeline } from "./orderData";
+import { useOrderCustomer } from "./useOrderCustomer";
 import type { PackItem, VariantHit } from "./pendingApi";
 import { NextStatus, Paper, PrintWarnings, fitFrame, printFrame, usePrint } from "./PrintDialog";
 import { ORDER_KINDS, printDoc, type PrintKind } from "./printTemplates";
@@ -136,12 +134,7 @@ function LockedHead({ text }: { text: string }) {
 }
 
 function Products({ o }: { o: Order }) {
-  const { can } = usePerms();
-  const customer = useQuery({
-    enabled: can(PERM.customerDetail),
-    queryKey: queryKey("customer.changed", "detail", o.customerId),
-    queryFn: () => unwrap(getCustomer({ path: { id: o.customerId } })),
-  });
+  const customer = useOrderCustomer(o.customerId);
   const items: readonly PackItem[] = o.items;
   const sum = (f: (i: PackItem) => number) => items.reduce((n, i) => n + f(i), 0);
   const off = sum((i) => i.lineDiscount ?? 0);

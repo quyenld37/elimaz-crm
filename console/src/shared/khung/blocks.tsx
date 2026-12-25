@@ -155,6 +155,17 @@ export function RowsLoading({ label, children }: { label: string; children: Reac
   );
 }
 
+/** Bảng đang tải: tám dòng xương. */
+export function TableLoading() {
+  return (
+    <div className="flex flex-col gap-4 p-4" role="status" aria-label="Đang tải">
+      {Array.from({ length: 8 }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
+    </div>
+  );
+}
+
 /** Một cặp nhãn, giá trị trong <dl>. */
 export function Fact({
   label,
