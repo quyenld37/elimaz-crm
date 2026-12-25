@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// getOrder gợi ý địa chỉ mặc định của khách khi đơn chưa có địa chỉ, đọc hai lần không đổi đơn; confirm điền thật rồi
+// getOrder gợi ý địa chỉ mặc định của khách khi đơn chưa có địa chỉ (chỉ cho người có customer.read, order.update), đọc hai lần không đổi đơn; confirm điền thật rồi
 // hết gợi ý, audit chỉ có cờ addressFilled; đơn đã có địa chỉ và danh sách không có gợi ý.
 func TestOrderAPI_SuggestedAddress(t *testing.T) {
 	t.Parallel()
@@ -27,6 +27,10 @@ func TestOrderAPI_SuggestedAddress(t *testing.T) {
 			got["version"] != o["version"] {
 			t.Errorf("lần đọc %d: %v", i+1, got)
 		}
+	}
+	// Địa chỉ lấy từ hồ sơ khách: người chỉ có order.read không thấy.
+	if got := mustOK(t, "getOrder chỉ xem", e.get(orderViewer, path), http.StatusOK); got["suggestedAddress"] != nil {
+		t.Errorf("người không có customer.read thấy địa chỉ của khách: %v", got["suggestedAddress"])
 	}
 	e.mustAction(confirmSale, "s1c", o["id"], "confirm", versionBody(o["version"]))
 	got := mustOK(t, "getOrder", e.get(confirmSale, path), http.StatusOK)

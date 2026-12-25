@@ -54,9 +54,6 @@ type OrderDetail struct { //nolint:revive // tên theo Interfaces của kế ho�
 	// CancelKind là kiểu hủy nhân viên chọn lúc hủy (CancelKindCustomer, CancelKindOutOfStock; cột cancel_kind, 0801);
 	// "" khi lệnh hủy không kèm kiểu hay đơn hủy trước 0801. Loại hủy hiển thị: orderview.CancelKindOf.
 	CancelKind string
-	// SuggestedAddress là địa chỉ mặc định của khách khi đơn còn sửa được địa chỉ mà chưa có (màn điền sẵn vào form, bấm
-	// Lưu mới ghi); nil khi đơn đã có địa chỉ hay khách không có địa chỉ mặc định dùng được.
-	SuggestedAddress *ShipAddress
 }
 
 // GetDetail trả chi tiết đơn id của người bán sellerID (ADR-29); không có (hay của người bán, tenant khác) →
@@ -81,11 +78,6 @@ func GetDetail(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (OrderDet
 	}
 	d.Customer = CustomerSummary{
 		ID: o.CustomerID, RootID: p.ID, Code: p.Code, FullName: p.FullName, Stats: p.Stats,
-	}
-	if d.EditScope.Address && !hasAddress(o.ShipAddress) {
-		if d.SuggestedAddress, err = defaultShipAddress(ctx, tx, o.CustomerID); err != nil {
-			return OrderDetail{}, err
-		}
 	}
 	if d.CouponCode, err = promotion.OrderCouponCode(ctx, tx, o.ID); err != nil {
 		return OrderDetail{}, fmt.Errorf("đọc mã giảm giá của đơn: %w", err)

@@ -246,6 +246,7 @@ func isOrderRefusal(err error) bool {
 
 // GetOrder (GET /api/v1/orders/{id}, order.read): chi tiết đơn của người bán mặc định (Task M2-24, order.GetDetail):
 // dòng đơn, nhãn, phạm vi sửa, khách, mã giảm giá, cảnh báo đơn trùng, phiếu trả, tên người phụ trách và người tạo.
+// suggestedAddress lấy từ hồ sơ khách nên chỉ đọc, trả cho người có customer.read và order.update.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.GetOrderRes, error) {
@@ -254,12 +255,19 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		return nil, errNoAuthUser
 	}
 	var d order.OrderDetail
+	var suggested *order.ShipAddress
 	var names map[uuid.UUID]string
 	var thumbs map[uuid.UUID]catalog.Image
+	maySuggest := identity.Can(u, "customer.read", nil) && identity.Can(u, "order.update", nil)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = order.GetDetail(ctx, tx, seller, params.ID); err != nil {
 			return err //nolint:wrapcheck // sentinel của order
+		}
+		if maySuggest {
+			if suggested, err = order.SuggestedAddress(ctx, tx, d); err != nil {
+				return fmt.Errorf("địa chỉ gợi ý: %w", err)
+			}
 		}
 		names, err = actorNamesOf(ctx, tx, []*uuid.UUID{d.CareBy, d.CreatedBy}, func(p *uuid.UUID) *uuid.UUID { return p })
 		if err != nil {
@@ -271,7 +279,11 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn: %w", err)
 	}
-	return orderDetailOut(d, names, thumbs, h.now()), nil
+	out := orderDetailOut(d, names, thumbs, h.now())
+	if suggested != nil {
+		out.SuggestedAddress = gen.NewOptAddress(orderAddressOut(*suggested))
+	}
+	return out, nil
 }
 
 // orderAddressOut là địa chỉ giao a dạng trả về của hợp đồng.

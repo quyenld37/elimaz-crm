@@ -42714,7 +42714,8 @@ type Order struct {
 	ShipAddress     OptAddress       `json:"shipAddress"`
 	AddressComplete OptBool          `json:"addressComplete"`
 	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
-	// địa chỉ; chỉ getOrder trả, không ghi vào đơn (Đơn hàng PR 8).
+	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.read và order.update; không
+	// ghi vào đơn (Đơn hàng PR 8).
 	SuggestedAddress  OptAddress            `json:"suggestedAddress"`
 	WarehouseId       OptUUID               `json:"warehouseId"`
 	Channel           OptString             `json:"channel"`
