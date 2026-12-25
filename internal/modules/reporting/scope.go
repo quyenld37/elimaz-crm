@@ -17,6 +17,8 @@ import (
 const (
 	permSalesRead     identity.Permission = "report.sales.read"
 	permInventoryRead identity.Permission = "report.inventory.read"
+	// permCostRead: xem giá nhập, giá vốn; thiếu thì báo cáo không trả số nào suy ra được giá vốn (lợi nhuận).
+	permCostRead identity.Permission = "catalog.cost.read"
 )
 
 // DataScope là phần dữ liệu một người được xem trong báo cáo (vùng cao, kế hoạch M6): người bán own của tenant, Page
@@ -28,6 +30,8 @@ type DataScope struct {
 	PageIDs            []uuid.UUID
 	AllWarehouses      bool
 	WarehouseIDs       []uuid.UUID
+	// CostRead: người xem có catalog.cost.read.
+	CostRead bool
 }
 
 // ScopeFor dựng phạm vi của u cho người bán sellerID từ u.Grants: report.sales.read phạm vi all → AllPages, phạm vi
@@ -35,7 +39,7 @@ type DataScope struct {
 // dùng identity.ScopesFor, hàm đó gom mã của mọi loại phạm vi); mã không phải uuid dạng chuẩn bị bỏ, vì identity.Can
 // so mã nguyên văn với đích. Một Page (kho) thấy được ⇔ identity.Can đúng với đích đó (test thuộc tính).
 func ScopeFor(u identity.AuthUser, sellerID uuid.UUID) DataScope {
-	s := DataScope{TenantID: u.TenantID, SellerID: sellerID}
+	s := DataScope{TenantID: u.TenantID, SellerID: sellerID, CostRead: identity.Can(u, permCostRead, nil)}
 	s.AllPages, s.PageIDs = scopeIDs(u.Grants, permSalesRead, identity.ScopePage)
 	s.AllWarehouses, s.WarehouseIDs = scopeIDs(u.Grants, permInventoryRead, identity.ScopeWarehouse)
 	return s
