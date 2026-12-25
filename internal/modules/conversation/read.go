@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/assign"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/query"
 	"elimaz.com.vn/crm/internal/modules/identity"
@@ -39,7 +40,9 @@ const (
 // ListFilter là bộ lọc danh sách hội thoại. Assignee: "", AssigneeMe, AssigneeNone hay mã nhân viên (sai →
 // ErrInvalidInput). Q: mã khách, SĐT, đuôi SĐT từ 4 số, tên từ 2 ký tự (customer.Search; ngắn → customer.ErrQueryTooShort).
 type ListFilter struct {
-	PageID       *uuid.UUID
+	PageID *uuid.UUID
+	// Platform: chỉ hội thoại của page thuộc nền tảng này ("" không lọc).
+	Platform     channel.Platform
 	Status       string
 	TagID        *uuid.UUID
 	Assignee     string
@@ -88,7 +91,7 @@ var ErrInvalidStatus = assign.ErrInvalidStatus
 // List trả một trang hội thoại trên các Page actor được đọc khớp f, mới nhất trước; con trỏ trang sau nil khi hết.
 func List(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, f ListFilter) ([]ListRow, *PageCursor, error) {
 	qf := query.Filter{
-		PageID: f.PageID, Status: f.Status, TagID: f.TagID, Kind: f.Kind, Unread: f.Unread, Q: f.Q,
+		PageID: f.PageID, Platform: f.Platform, Status: f.Status, TagID: f.TagID, Kind: f.Kind, Unread: f.Unread, Q: f.Q,
 		UpdatedSince: f.UpdatedSince, After: f.After, Limit: f.Limit,
 	}
 	switch f.Assignee {

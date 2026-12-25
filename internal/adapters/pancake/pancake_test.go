@@ -415,7 +415,8 @@ func TestClassify(t *testing.T) {
 
 func TestPlatform(t *testing.T) {
 	for id, want := range map[string]string{
-		"1487628587763358": "facebook", "tt_6711731671916708866": "tiktok", "pzl_123": "zalo", "igo_1": "instagram", "": "other",
+		"1487628587763358": "facebook", "tt_6711731671916708866": "tiktok", "pzl_123": "zalo_personal", "zl_123": "zalo",
+		"ttm_1": "tiktok", "tts_1": "tiktok", "igo_1": "instagram", "": "other",
 	} {
 		if got := pancake.Platform(id); got != want {
 			t.Errorf("Platform(%q) = %s, muốn %s", id, got, want)

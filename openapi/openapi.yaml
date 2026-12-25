@@ -8425,6 +8425,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: platform
+          in: query
+          required: false
+          description: Chỉ hội thoại của Page thuộc nền tảng này; không khớp pageId thì danh sách rỗng
+          schema:
+            $ref: "#/components/schemas/ChannelPlatform"
         - name: status
           in: query
           required: false
@@ -24237,6 +24243,10 @@ components:
       type: string
       description: read_only = chỉ xem (mặc định khi kết nối, mọi thao tác ra ngoài bị từ chối), enabled = gửi thật
       enum: [read_only, enabled]
+    ChannelPlatform:
+      type: string
+      description: Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page)
+      enum: [facebook, zalo, zalo_personal, tiktok, instagram, shopee, other]
     ChannelAccount:
       type: object
       required: [id, channel, externalId, name, status, sendMode, humanAgentEnabled, subscribedFields, version]
@@ -24247,6 +24257,8 @@ components:
         channel:
           type: string
           description: Khóa adapter của kênh (facebook)
+        platform:
+          $ref: "#/components/schemas/ChannelPlatform"
         externalId:
           type: string
           description: Mã Page trên Meta (công khai)
@@ -24646,6 +24658,8 @@ components:
         version:
           type: integer
           format: int64
+        label:
+          $ref: "#/components/schemas/OrderLabel"
     ChatCustomerCardInfo:
       type: object
       required: [id, rootId, name, nameSource, doNotContact, orderCount, deliveredCount, returnedCount, returnRateBp, totalSpent]
@@ -24688,10 +24702,15 @@ components:
           format: date-time
     ConversationCustomerCard:
       type: object
-      required: [customer, recentOrders, openDrafts]
+      required: [customer, unconfirmedOrders, recentOrders, openDrafts]
       properties:
         customer:
           $ref: "#/components/schemas/ChatCustomerCardInfo"
+        unconfirmedOrders:
+          type: array
+          description: Đơn chưa xác nhận (status new), mới nhất trước, mỗi đơn có label; recentOrders không lặp lại các đơn này
+          items:
+            $ref: "#/components/schemas/ChatOrderRef"
         recentOrders:
           type: array
           items:

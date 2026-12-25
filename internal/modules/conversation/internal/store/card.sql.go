@@ -113,17 +113,74 @@ func (q *Queries) GroupDraftOrders(ctx context.Context, arg GroupDraftOrdersPara
 	return items, nil
 }
 
+const groupUnconfirmedOrders = `-- name: GroupUnconfirmedOrders :many
+SELECT o.id, o.code, o.status, o.grand_total, o.created_at, o.draft_expires_at, o.version, o.pending_reason
+FROM ord.orders_v AS o
+WHERE o.customer_id = ANY($1::uuid[])
+  AND o.status = 'new' AND o.deleted_at IS NULL
+ORDER BY o.created_at DESC, o.id DESC
+LIMIT $2::int
+`
+
+type GroupUnconfirmedOrdersParams struct {
+	Members []uuid.UUID
+	Lim     int32
+}
+
+type GroupUnconfirmedOrdersRow struct {
+	ID             uuid.UUID
+	Code           string
+	Status         string
+	GrandTotal     int64
+	CreatedAt      time.Time
+	DraftExpiresAt pgtype.Timestamptz
+	Version        int64
+	PendingReason  string
+}
+
+// Đơn chưa xác nhận (new) của mọi hồ sơ trong nhóm khách, mới nhất trước; pending_reason để suy nhãn.
+func (q *Queries) GroupUnconfirmedOrders(ctx context.Context, arg GroupUnconfirmedOrdersParams) ([]GroupUnconfirmedOrdersRow, error) {
+	rows, err := q.db.Query(ctx, groupUnconfirmedOrders, arg.Members, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GroupUnconfirmedOrdersRow{}
+	for rows.Next() {
+		var i GroupUnconfirmedOrdersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Status,
+			&i.GrandTotal,
+			&i.CreatedAt,
+			&i.DraftExpiresAt,
+			&i.Version,
+			&i.PendingReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recentGroupOrders = `-- name: RecentGroupOrders :many
 SELECT o.id, o.code, o.status, o.grand_total, o.created_at, o.draft_expires_at, o.version
 FROM ord.orders_v AS o
 WHERE o.customer_id = ANY($1::uuid[])
   AND o.status <> 'draft' AND o.deleted_at IS NULL
+  AND o.id <> ALL($2::uuid[])
 ORDER BY o.created_at DESC, o.id DESC
-LIMIT $2::int
+LIMIT $3::int
 `
 
 type RecentGroupOrdersParams struct {
 	Members []uuid.UUID
+	Skip    []uuid.UUID
 	Lim     int32
 }
 
@@ -137,9 +194,9 @@ type RecentGroupOrdersRow struct {
 	Version        int64
 }
 
-// Đơn (trừ đơn nháp) của mọi hồ sơ trong nhóm khách, mới nhất trước.
+// Đơn (trừ đơn nháp và đơn đã nằm ở khối khác, @skip) của mọi hồ sơ trong nhóm khách, mới nhất trước.
 func (q *Queries) RecentGroupOrders(ctx context.Context, arg RecentGroupOrdersParams) ([]RecentGroupOrdersRow, error) {
-	rows, err := q.db.Query(ctx, recentGroupOrders, arg.Members, arg.Lim)
+	rows, err := q.db.Query(ctx, recentGroupOrders, arg.Members, arg.Skip, arg.Lim)
 	if err != nil {
 		return nil, err
 	}

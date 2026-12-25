@@ -10547,7 +10547,8 @@ func (s *ChangeCodeRequest) SetCode(val OptString) {
 type ChannelAccount struct {
 	ID uuid.UUID `json:"id"`
 	// Khóa adapter của kênh (facebook).
-	Channel string `json:"channel"`
+	Channel  string             `json:"channel"`
+	Platform OptChannelPlatform `json:"platform"`
 	// Mã Page trên Meta (công khai).
 	ExternalId        string               `json:"externalId"`
 	Name              string               `json:"name"`
@@ -10572,6 +10573,11 @@ func (s *ChannelAccount) GetID() uuid.UUID {
 // GetChannel returns the value of Channel.
 func (s *ChannelAccount) GetChannel() string {
 	return s.Channel
+}
+
+// GetPlatform returns the value of Platform.
+func (s *ChannelAccount) GetPlatform() OptChannelPlatform {
+	return s.Platform
 }
 
 // GetExternalId returns the value of ExternalId.
@@ -10637,6 +10643,11 @@ func (s *ChannelAccount) SetID(val uuid.UUID) {
 // SetChannel sets the value of Channel.
 func (s *ChannelAccount) SetChannel(val string) {
 	s.Channel = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *ChannelAccount) SetPlatform(val OptChannelPlatform) {
+	s.Platform = val
 }
 
 // SetExternalId sets the value of ExternalId.
@@ -10853,6 +10864,84 @@ func (s *ChannelFeatures) SetQuickReplies(val bool) {
 // SetHumanAgent sets the value of HumanAgent.
 func (s *ChannelFeatures) SetHumanAgent(val bool) {
 	s.HumanAgent = val
+}
+
+// Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page).
+// Ref: #/components/schemas/ChannelPlatform
+type ChannelPlatform string
+
+const (
+	ChannelPlatformFacebook     ChannelPlatform = "facebook"
+	ChannelPlatformZalo         ChannelPlatform = "zalo"
+	ChannelPlatformZaloPersonal ChannelPlatform = "zalo_personal"
+	ChannelPlatformTiktok       ChannelPlatform = "tiktok"
+	ChannelPlatformInstagram    ChannelPlatform = "instagram"
+	ChannelPlatformShopee       ChannelPlatform = "shopee"
+	ChannelPlatformOther        ChannelPlatform = "other"
+)
+
+// AllValues returns all ChannelPlatform values.
+func (ChannelPlatform) AllValues() []ChannelPlatform {
+	return []ChannelPlatform{
+		ChannelPlatformFacebook,
+		ChannelPlatformZalo,
+		ChannelPlatformZaloPersonal,
+		ChannelPlatformTiktok,
+		ChannelPlatformInstagram,
+		ChannelPlatformShopee,
+		ChannelPlatformOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ChannelPlatform) MarshalText() ([]byte, error) {
+	switch s {
+	case ChannelPlatformFacebook:
+		return []byte(s), nil
+	case ChannelPlatformZalo:
+		return []byte(s), nil
+	case ChannelPlatformZaloPersonal:
+		return []byte(s), nil
+	case ChannelPlatformTiktok:
+		return []byte(s), nil
+	case ChannelPlatformInstagram:
+		return []byte(s), nil
+	case ChannelPlatformShopee:
+		return []byte(s), nil
+	case ChannelPlatformOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ChannelPlatform) UnmarshalText(data []byte) error {
+	switch ChannelPlatform(data) {
+	case ChannelPlatformFacebook:
+		*s = ChannelPlatformFacebook
+		return nil
+	case ChannelPlatformZalo:
+		*s = ChannelPlatformZalo
+		return nil
+	case ChannelPlatformZaloPersonal:
+		*s = ChannelPlatformZaloPersonal
+		return nil
+	case ChannelPlatformTiktok:
+		*s = ChannelPlatformTiktok
+		return nil
+	case ChannelPlatformInstagram:
+		*s = ChannelPlatformInstagram
+		return nil
+	case ChannelPlatformShopee:
+		*s = ChannelPlatformShopee
+		return nil
+	case ChannelPlatformOther:
+		*s = ChannelPlatformOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Read_only = chỉ xem (mặc định khi kết nối, mọi thao tác ra ngoài bị từ chối),
@@ -11454,13 +11543,14 @@ func (s *ChatMessageHiddenReason) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/ChatOrderRef
 type ChatOrderRef struct {
-	ID             uuid.UUID   `json:"id"`
-	Code           string      `json:"code"`
-	Status         string      `json:"status"`
-	GrandTotal     Money       `json:"grandTotal"`
-	CreatedAt      time.Time   `json:"createdAt"`
-	DraftExpiresAt OptDateTime `json:"draftExpiresAt"`
-	Version        int64       `json:"version"`
+	ID             uuid.UUID     `json:"id"`
+	Code           string        `json:"code"`
+	Status         string        `json:"status"`
+	GrandTotal     Money         `json:"grandTotal"`
+	CreatedAt      time.Time     `json:"createdAt"`
+	DraftExpiresAt OptDateTime   `json:"draftExpiresAt"`
+	Version        int64         `json:"version"`
+	Label          OptOrderLabel `json:"label"`
 }
 
 // GetID returns the value of ID.
@@ -11498,6 +11588,11 @@ func (s *ChatOrderRef) GetVersion() int64 {
 	return s.Version
 }
 
+// GetLabel returns the value of Label.
+func (s *ChatOrderRef) GetLabel() OptOrderLabel {
+	return s.Label
+}
+
 // SetID sets the value of ID.
 func (s *ChatOrderRef) SetID(val uuid.UUID) {
 	s.ID = val
@@ -11531,6 +11626,11 @@ func (s *ChatOrderRef) SetDraftExpiresAt(val OptDateTime) {
 // SetVersion sets the value of Version.
 func (s *ChatOrderRef) SetVersion(val int64) {
 	s.Version = val
+}
+
+// SetLabel sets the value of Label.
+func (s *ChatOrderRef) SetLabel(val OptOrderLabel) {
+	s.Label = val
 }
 
 // Ref: #/components/schemas/ChatPostRef
@@ -14991,15 +15091,23 @@ func (*ConversationCounts) countConversationsRes() {}
 
 // Ref: #/components/schemas/ConversationCustomerCard
 type ConversationCustomerCard struct {
-	Customer                  ChatCustomerCardInfo `json:"customer"`
-	RecentOrders              []ChatOrderRef       `json:"recentOrders"`
-	OpenDrafts                []ChatOrderRef       `json:"openDrafts"`
-	MergeSuggestionCustomerId OptUUID              `json:"mergeSuggestionCustomerId"`
+	Customer ChatCustomerCardInfo `json:"customer"`
+	// Đơn chưa xác nhận (status new), mới nhất trước, mỗi đơn có label; recentOrders
+	// không lặp lại các đơn này.
+	UnconfirmedOrders         []ChatOrderRef `json:"unconfirmedOrders"`
+	RecentOrders              []ChatOrderRef `json:"recentOrders"`
+	OpenDrafts                []ChatOrderRef `json:"openDrafts"`
+	MergeSuggestionCustomerId OptUUID        `json:"mergeSuggestionCustomerId"`
 }
 
 // GetCustomer returns the value of Customer.
 func (s *ConversationCustomerCard) GetCustomer() ChatCustomerCardInfo {
 	return s.Customer
+}
+
+// GetUnconfirmedOrders returns the value of UnconfirmedOrders.
+func (s *ConversationCustomerCard) GetUnconfirmedOrders() []ChatOrderRef {
+	return s.UnconfirmedOrders
 }
 
 // GetRecentOrders returns the value of RecentOrders.
@@ -15020,6 +15128,11 @@ func (s *ConversationCustomerCard) GetMergeSuggestionCustomerId() OptUUID {
 // SetCustomer sets the value of Customer.
 func (s *ConversationCustomerCard) SetCustomer(val ChatCustomerCardInfo) {
 	s.Customer = val
+}
+
+// SetUnconfirmedOrders sets the value of UnconfirmedOrders.
+func (s *ConversationCustomerCard) SetUnconfirmedOrders(val []ChatOrderRef) {
+	s.UnconfirmedOrders = val
 }
 
 // SetRecentOrders sets the value of RecentOrders.
@@ -35192,6 +35305,52 @@ func (o OptChannelFeatures) Get() (v ChannelFeatures, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptChannelFeatures) Or(d ChannelFeatures) ChannelFeatures {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptChannelPlatform returns new OptChannelPlatform with value set to v.
+func NewOptChannelPlatform(v ChannelPlatform) OptChannelPlatform {
+	return OptChannelPlatform{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptChannelPlatform is optional ChannelPlatform.
+type OptChannelPlatform struct {
+	Value ChannelPlatform
+	Set   bool
+}
+
+// IsSet returns true if OptChannelPlatform was set.
+func (o OptChannelPlatform) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptChannelPlatform) Reset() {
+	var v ChannelPlatform
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptChannelPlatform) SetTo(v ChannelPlatform) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptChannelPlatform) Get() (v ChannelPlatform, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptChannelPlatform) Or(d ChannelPlatform) ChannelPlatform {
 	if v, ok := o.Get(); ok {
 		return v
 	}

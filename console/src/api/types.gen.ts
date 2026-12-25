@@ -6680,12 +6680,18 @@ export type ChannelAccountStatus = 'active' | 'degraded' | 'disconnected';
  */
 export type ChannelSendMode = 'read_only' | 'enabled';
 
+/**
+ * Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page)
+ */
+export type ChannelPlatform = 'facebook' | 'zalo' | 'zalo_personal' | 'tiktok' | 'instagram' | 'shopee' | 'other';
+
 export type ChannelAccount = {
     id: string;
     /**
      * Khóa adapter của kênh (facebook)
      */
     channel: string;
+    platform?: ChannelPlatform;
     /**
      * Mã Page trên Meta (công khai)
      */
@@ -6926,6 +6932,7 @@ export type ChatOrderRef = {
     createdAt: string;
     draftExpiresAt?: string;
     version: number;
+    label?: OrderLabel;
 };
 
 export type ChatCustomerCardInfo = {
@@ -6954,6 +6961,10 @@ export type ChatCustomerCardInfo = {
 
 export type ConversationCustomerCard = {
     customer: ChatCustomerCardInfo;
+    /**
+     * Đơn chưa xác nhận (status new), mới nhất trước, mỗi đơn có label; recentOrders không lặp lại các đơn này
+     */
+    unconfirmedOrders: Array<ChatOrderRef>;
     recentOrders: Array<ChatOrderRef>;
     openDrafts: Array<ChatOrderRef>;
     mergeSuggestionCustomerId?: string;
@@ -20639,6 +20650,10 @@ export type ListConversationsData = {
     path?: never;
     query?: {
         pageId?: string;
+        /**
+         * Chỉ hội thoại của Page thuộc nền tảng này; không khớp pageId thì danh sách rỗng
+         */
+        platform?: ChannelPlatform;
         status?: ConversationStatus;
         tagId?: string;
         /**

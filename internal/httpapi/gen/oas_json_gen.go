@@ -23400,6 +23400,12 @@ func (s *ChannelAccount) encodeFields(e *jx.Encoder) {
 		e.Str(s.Channel)
 	}
 	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("externalId")
 		e.Str(s.ExternalId)
 	}
@@ -23457,20 +23463,21 @@ func (s *ChannelAccount) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfChannelAccount = [13]string{
+var jsonFieldsNameOfChannelAccount = [14]string{
 	0:  "id",
 	1:  "channel",
-	2:  "externalId",
-	3:  "name",
-	4:  "status",
-	5:  "statusReason",
-	6:  "sendMode",
-	7:  "humanAgentEnabled",
-	8:  "subscribedFields",
-	9:  "tokenCheckedAt",
-	10: "version",
-	11: "features",
-	12: "pictureUrl",
+	2:  "platform",
+	3:  "externalId",
+	4:  "name",
+	5:  "status",
+	6:  "statusReason",
+	7:  "sendMode",
+	8:  "humanAgentEnabled",
+	9:  "subscribedFields",
+	10: "tokenCheckedAt",
+	11: "version",
+	12: "features",
+	13: "pictureUrl",
 }
 
 // Decode decodes ChannelAccount from json.
@@ -23506,8 +23513,18 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"channel\"")
 			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
+			}
 		case "externalId":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.ExternalId = string(v)
@@ -23519,7 +23536,7 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"externalId\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -23531,7 +23548,7 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -23551,7 +23568,7 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"statusReason\"")
 			}
 		case "sendMode":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.SendMode.Decode(d); err != nil {
 					return err
@@ -23561,7 +23578,7 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sendMode\"")
 			}
 		case "humanAgentEnabled":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Bool()
 				s.HumanAgentEnabled = bool(v)
@@ -23573,7 +23590,7 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"humanAgentEnabled\"")
 			}
 		case "subscribedFields":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.SubscribedFields = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -23603,7 +23620,7 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tokenCheckedAt\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int32()
 				s.Version = int32(v)
@@ -23644,8 +23661,8 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11011111,
-		0b00000101,
+		0b10111011,
+		0b00001011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -24033,6 +24050,56 @@ func (s *ChannelFeatures) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ChannelFeatures) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ChannelPlatform as json.
+func (s ChannelPlatform) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ChannelPlatform from json.
+func (s *ChannelPlatform) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ChannelPlatform to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ChannelPlatform(v) {
+	case ChannelPlatformFacebook:
+		*s = ChannelPlatformFacebook
+	case ChannelPlatformZalo:
+		*s = ChannelPlatformZalo
+	case ChannelPlatformZaloPersonal:
+		*s = ChannelPlatformZaloPersonal
+	case ChannelPlatformTiktok:
+		*s = ChannelPlatformTiktok
+	case ChannelPlatformInstagram:
+		*s = ChannelPlatformInstagram
+	case ChannelPlatformShopee:
+		*s = ChannelPlatformShopee
+	case ChannelPlatformOther:
+		*s = ChannelPlatformOther
+	default:
+		*s = ChannelPlatform(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ChannelPlatform) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ChannelPlatform) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -25204,9 +25271,15 @@ func (s *ChatOrderRef) encodeFields(e *jx.Encoder) {
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
+	{
+		if s.Label.Set {
+			e.FieldStart("label")
+			s.Label.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfChatOrderRef = [7]string{
+var jsonFieldsNameOfChatOrderRef = [8]string{
 	0: "id",
 	1: "code",
 	2: "status",
@@ -25214,6 +25287,7 @@ var jsonFieldsNameOfChatOrderRef = [7]string{
 	4: "createdAt",
 	5: "draftExpiresAt",
 	6: "version",
+	7: "label",
 }
 
 // Decode decodes ChatOrderRef from json.
@@ -25304,6 +25378,16 @@ func (s *ChatOrderRef) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "label":
+			if err := func() error {
+				s.Label.Reset()
+				if err := s.Label.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"label\"")
 			}
 		default:
 			return d.Skip()
@@ -33133,6 +33217,14 @@ func (s *ConversationCustomerCard) encodeFields(e *jx.Encoder) {
 		s.Customer.Encode(e)
 	}
 	{
+		e.FieldStart("unconfirmedOrders")
+		e.ArrStart()
+		for _, elem := range s.UnconfirmedOrders {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("recentOrders")
 		e.ArrStart()
 		for _, elem := range s.RecentOrders {
@@ -33156,11 +33248,12 @@ func (s *ConversationCustomerCard) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConversationCustomerCard = [4]string{
+var jsonFieldsNameOfConversationCustomerCard = [5]string{
 	0: "customer",
-	1: "recentOrders",
-	2: "openDrafts",
-	3: "mergeSuggestionCustomerId",
+	1: "unconfirmedOrders",
+	2: "recentOrders",
+	3: "openDrafts",
+	4: "mergeSuggestionCustomerId",
 }
 
 // Decode decodes ConversationCustomerCard from json.
@@ -33182,8 +33275,26 @@ func (s *ConversationCustomerCard) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"customer\"")
 			}
-		case "recentOrders":
+		case "unconfirmedOrders":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.UnconfirmedOrders = make([]ChatOrderRef, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ChatOrderRef
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.UnconfirmedOrders = append(s.UnconfirmedOrders, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unconfirmedOrders\"")
+			}
+		case "recentOrders":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.RecentOrders = make([]ChatOrderRef, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33201,7 +33312,7 @@ func (s *ConversationCustomerCard) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"recentOrders\"")
 			}
 		case "openDrafts":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.OpenDrafts = make([]ChatOrderRef, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33238,7 +33349,7 @@ func (s *ConversationCustomerCard) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -73463,6 +73574,39 @@ func (s OptChannelFeatures) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptChannelFeatures) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ChannelPlatform as json.
+func (o OptChannelPlatform) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ChannelPlatform from json.
+func (o *OptChannelPlatform) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptChannelPlatform to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptChannelPlatform) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptChannelPlatform) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

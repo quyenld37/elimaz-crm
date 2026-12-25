@@ -15,6 +15,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/logging"
+	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
 // permCustomerRead: người có quyền này mới thấy SĐT và gợi ý gộp trên thẻ khách.
@@ -22,7 +23,8 @@ const permCustomerRead identity.Permission = "customer.read"
 
 const (
 	recentOrders = 5
-	maxDrafts    = 20
+	// maxOpenOrders: số đơn tối đa của khối chưa xác nhận và khối đơn nháp.
+	maxOpenOrders = 20
 )
 
 // CardOrder là một đơn trên thẻ khách (số tiền đọc nguyên từ ord.orders_v, int64 đồng).
@@ -33,19 +35,22 @@ type CardOrder struct {
 	CreatedAt      time.Time
 	DraftExpiresAt *time.Time
 	Version        int64
+	// Label: nhãn gộp, chỉ có ở UnconfirmedOrders.
+	Label orderview.LabelKey
 }
 
 // Card là thẻ khách cạnh khung chat: hồ sơ gốc và chỉ số nguyên của customer.Get (không tính lại, C3), nguồn tên, cờ
-// không liên hệ, SĐT của nhóm và gợi ý gộp (chỉ khi người xem có customer.read), đơn gần đây và đơn nháp của mọi hồ sơ
-// cùng gốc.
+// không liên hệ, SĐT của nhóm và gợi ý gộp (chỉ khi người xem có customer.read), đơn chưa xác nhận, đơn gần đây (không
+// lặp đơn chưa xác nhận) và đơn nháp của mọi hồ sơ cùng gốc.
 type Card struct {
-	Customer        customer.Customer
-	NameSource      string
-	DoNotContact    bool
-	Phones          []logging.Phone
-	RecentOrders    []CardOrder
-	OpenDrafts      []CardOrder
-	MergeSuggestion *uuid.UUID
+	Customer          customer.Customer
+	NameSource        string
+	DoNotContact      bool
+	Phones            []logging.Phone
+	UnconfirmedOrders []CardOrder
+	RecentOrders      []CardOrder
+	OpenDrafts        []CardOrder
+	MergeSuggestion   *uuid.UUID
 }
 
 // ConversationRef trả Page, khách, loại, bài viết của hội thoại id khi u có conversation.read trên Page; không có → ErrNotFound.
@@ -84,10 +89,7 @@ func CustomerCard(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.U
 		return Card{}, fmt.Errorf("đọc nguồn tên khách: %w", err)
 	}
 	c := Card{Customer: prof.Customer, NameSource: source, DoNotContact: dnc}
-	if c.RecentOrders, err = cardOrders(ctx, q, prof.MemberIDs, false); err != nil {
-		return Card{}, err
-	}
-	if c.OpenDrafts, err = cardOrders(ctx, q, prof.MemberIDs, true); err != nil {
+	if err := c.readOrders(ctx, q, prof.MemberIDs); err != nil {
 		return Card{}, err
 	}
 	if !identity.Can(u, permCustomerRead, nil) {
@@ -109,22 +111,40 @@ func CustomerCard(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.U
 	return c, nil
 }
 
-func cardOrders(ctx context.Context, q *store.Queries, members []uuid.UUID, drafts bool) ([]CardOrder, error) {
-	var rows []store.RecentGroupOrdersRow
-	if drafts {
-		d, err := q.GroupDraftOrders(ctx, store.GroupDraftOrdersParams{Members: members, Lim: maxDrafts})
-		if err != nil {
-			return nil, fmt.Errorf("đọc đơn nháp của khách: %w", err)
-		}
-		for _, r := range d {
-			rows = append(rows, store.RecentGroupOrdersRow(r))
-		}
-	} else {
-		var err error
-		if rows, err = q.RecentGroupOrders(ctx, store.RecentGroupOrdersParams{Members: members, Lim: recentOrders}); err != nil {
-			return nil, fmt.Errorf("đọc đơn gần đây của khách: %w", err)
-		}
+// readOrders điền ba khối đơn của thẻ cho các hồ sơ members.
+func (c *Card) readOrders(ctx context.Context, q *store.Queries, members []uuid.UUID) error {
+	open, err := q.GroupUnconfirmedOrders(ctx, store.GroupUnconfirmedOrdersParams{Members: members, Lim: maxOpenOrders})
+	if err != nil {
+		return fmt.Errorf("đọc đơn chưa xác nhận của khách: %w", err)
 	}
+	c.UnconfirmedOrders = make([]CardOrder, 0, len(open))
+	// Khác nil kể cả khi rỗng: <> ALL(NULL) sẽ loại mọi đơn.
+	skip := make([]uuid.UUID, 0, len(open))
+	for _, r := range open {
+		c.UnconfirmedOrders = append(c.UnconfirmedOrders, CardOrder{
+			ID: r.ID, Code: r.Code, Status: r.Status, GrandTotal: r.GrandTotal, CreatedAt: r.CreatedAt, Version: r.Version,
+			Label: orderview.Label(orderview.Axes{Status: r.Status, PendingReason: r.PendingReason}),
+		})
+		skip = append(skip, r.ID)
+	}
+	recent, err := q.RecentGroupOrders(ctx, store.RecentGroupOrdersParams{Members: members, Skip: skip, Lim: recentOrders})
+	if err != nil {
+		return fmt.Errorf("đọc đơn gần đây của khách: %w", err)
+	}
+	c.RecentOrders = cardOrders(recent)
+	drafts, err := q.GroupDraftOrders(ctx, store.GroupDraftOrdersParams{Members: members, Lim: maxOpenOrders})
+	if err != nil {
+		return fmt.Errorf("đọc đơn nháp của khách: %w", err)
+	}
+	rows := make([]store.RecentGroupOrdersRow, 0, len(drafts))
+	for _, r := range drafts {
+		rows = append(rows, store.RecentGroupOrdersRow(r))
+	}
+	c.OpenDrafts = cardOrders(rows)
+	return nil
+}
+
+func cardOrders(rows []store.RecentGroupOrdersRow) []CardOrder {
 	out := make([]CardOrder, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, CardOrder{
@@ -132,5 +152,5 @@ func cardOrders(ctx context.Context, q *store.Queries, members []uuid.UUID, draf
 			DraftExpiresAt: assign.OptTime(r.DraftExpiresAt), Version: r.Version,
 		})
 	}
-	return out, nil
+	return out
 }

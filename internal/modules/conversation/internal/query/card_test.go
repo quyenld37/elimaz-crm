@@ -67,7 +67,7 @@ func TestCustomerCard(t *testing.T) {
 		if i%2 == 1 {
 			cust = b
 		}
-		orders = append(orders, e.order(cust, fmt.Sprintf("DH%07d", i), "new", int64(100000*(i+1)),
+		orders = append(orders, e.order(cust, fmt.Sprintf("DH%07d", i), "confirmed", int64(100000*(i+1)),
 			base.Add(time.Duration(i)*24*time.Hour)))
 	}
 	draft := e.order(b, "DH0000009", "draft", 250000, base.Add(10*24*time.Hour))
@@ -98,8 +98,11 @@ func TestCustomerCard(t *testing.T) {
 	if want := []uuid.UUID{orders[5], orders[4], orders[3], orders[2], orders[1]}; !slices.Equal(got, want) {
 		t.Fatalf("recentOrders = %v, muốn %v", got, want)
 	}
-	if r := c.RecentOrders[0]; r.GrandTotal != 600000 || r.Status != "new" || r.Code != "DH0000005" {
+	if r := c.RecentOrders[0]; r.GrandTotal != 600000 || r.Status != "confirmed" || r.Code != "DH0000005" {
 		t.Fatalf("đơn mới nhất = %+v", r)
+	}
+	if len(c.UnconfirmedOrders) != 0 {
+		t.Fatalf("không có đơn Mới mà unconfirmedOrders = %+v", c.UnconfirmedOrders)
 	}
 	if len(c.OpenDrafts) != 1 || c.OpenDrafts[0].ID != draft || c.OpenDrafts[0].DraftExpiresAt == nil {
 		t.Fatalf("openDrafts = %+v", c.OpenDrafts)
@@ -110,6 +113,35 @@ func TestCustomerCard(t *testing.T) {
 	c, err = e.card(cs, id)
 	if err != nil || !slices.Equal(c.Phones, []logging.Phone{"+84903334444"}) {
 		t.Fatalf("có customer.read: SĐT %v (lỗi %v)", c.Phones, err)
+	}
+}
+
+// [HC-2] Đơn chưa xác nhận: 1 đơn Mới, 1 Chờ xác nhận, 1 Đã xác nhận → khối có 2 đơn kèm nhãn (mới nhất trước),
+// đơn gần đây chỉ còn 1, không lặp đơn đã nằm ở khối trên.
+func TestCard_UnconfirmedOrders(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	u := e.user("sale@elimaz.test", e.pageA, "conversation.read")
+	cust := e.customer("Khách chờ", "")
+	base := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
+	fresh := e.order(cust, "DH0000001", "new", 100000, base)
+	waiting := e.order(cust, "DH0000002", "new", 200000, base.Add(time.Hour))
+	e.exec(`UPDATE ord.orders SET pending_reason = 'awaiting_customer' WHERE id = $1`, waiting)
+	confirmed := e.order(cust, "DH0000003", "confirmed", 300000, base.Add(2*time.Hour))
+
+	c, err := e.card(u, e.conv(conv{page: e.pageA, customer: cust}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(c.UnconfirmedOrders))
+	for _, o := range c.UnconfirmedOrders {
+		got = append(got, fmt.Sprintf("%s %s", o.ID, o.Label))
+	}
+	if want := []string{waiting.String() + " awaiting_customer", fresh.String() + " new"}; !slices.Equal(got, want) {
+		t.Fatalf("unconfirmedOrders = %v, muốn %v", got, want)
+	}
+	if len(c.RecentOrders) != 1 || c.RecentOrders[0].ID != confirmed {
+		t.Fatalf("recentOrders = %+v, muốn chỉ đơn đã xác nhận", c.RecentOrders)
 	}
 }
 

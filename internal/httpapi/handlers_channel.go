@@ -118,6 +118,7 @@ func channelAccountOut(a channel.ChannelAccount) *gen.ChannelAccount {
 		ID: a.ID, Channel: a.Channel, ExternalId: a.ExternalID, Name: a.Name, Status: gen.ChannelAccountStatus(a.Status),
 		SendMode: gen.ChannelSendMode(a.SendMode), HumanAgentEnabled: a.HumanAgentEnabled,
 		SubscribedFields: append([]string{}, a.SubscribedFields...), Version: a.Version,
+		Platform: gen.NewOptChannelPlatform(gen.ChannelPlatform(channel.PlatformOf(a.Channel, a.ExternalID))),
 	}
 	if a.StatusReason != "" {
 		o.StatusReason = gen.NewOptString(a.StatusReason)

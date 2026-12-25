@@ -23505,6 +23505,10 @@ func (s *Server) handleListConversationsRequest(args [0]string, argsEscaped bool
 					In:   "query",
 				}: params.PageId,
 				{
+					Name: "platform",
+					In:   "query",
+				}: params.Platform,
+				{
 					Name: "status",
 					In:   "query",
 				}: params.Status,

@@ -30003,9 +30003,12 @@ func decodeListConversationAssignmentsParams(args [1]string, argsEscaped bool, r
 
 // ListConversationsParams is parameters of listConversations operation.
 type ListConversationsParams struct {
-	PageId OptUUID               `json:",omitempty,omitzero"`
-	Status OptConversationStatus `json:",omitempty,omitzero"`
-	TagId  OptUUID               `json:",omitempty,omitzero"`
+	PageId OptUUID `json:",omitempty,omitzero"`
+	// Chỉ hội thoại của Page thuộc nền tảng này; không khớp pageId thì danh sách
+	// rỗng.
+	Platform OptChannelPlatform    `json:",omitempty,omitzero"`
+	Status   OptConversationStatus `json:",omitempty,omitzero"`
+	TagId    OptUUID               `json:",omitempty,omitzero"`
 	// Me, none, hoặc mã nhân viên (uuid).
 	Assignee OptString           `json:",omitempty,omitzero"`
 	Kind     OptConversationKind `json:",omitempty,omitzero"`
@@ -30027,6 +30030,15 @@ func unpackListConversationsParams(packed middleware.Parameters) (params ListCon
 		}
 		if v, ok := packed[key]; ok {
 			params.PageId = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "platform",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Platform = v.(OptChannelPlatform)
 		}
 	}
 	{
@@ -30152,6 +30164,62 @@ func decodeListConversationsParams(args [0]string, argsEscaped bool, r *http.Req
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "pageId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: platform.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "platform",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPlatformVal ChannelPlatform
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPlatformVal = ChannelPlatform(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Platform.SetTo(paramsDotPlatformVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Platform.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "platform",
 			In:   "query",
 			Err:  err,
 		}
