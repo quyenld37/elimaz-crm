@@ -150,7 +150,7 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| HC-1 | ADR Pancake | Opus | ⬜ Chưa |  | Đọc thật một page Zalo OA |
+| HC-1 | ADR Pancake | Opus | ⬜ Chưa |  | Đọc thật một page Zalo OA: chủ shop 25/12 cho để tới lúc nối API; HC-2 đến HC-5 chờ, chưa mở pull request |
 | Màn 1 | Khung ba cột, danh sách hội thoại | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/hop-chat-man-hinh-2512` |
 | Màn 2 | Đọc và trả lời | Opus | ⬜ Chưa |  | |
 | Màn 3 | Tab Thông tin | Sonnet | ⬜ Chưa |  | |
