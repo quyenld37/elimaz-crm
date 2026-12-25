@@ -18,9 +18,9 @@ const (
 func (e *invAPIEnv) grantStocktake() {
 	e.t.Helper()
 	e.staff.Grant(e.t, e.tenant, e.staff.User(e.t, e.tenant, stkApply, "active"),
-		[]string{"inventory.read", "inventory.stocktake", "inventory.stocktake.apply"}, "all", "")
+		withSplit("inventory.read", "inventory.stocktake", "inventory.stocktake.apply"), "all", "")
 	e.staff.Grant(e.t, e.tenant, e.staff.User(e.t, e.tenant, stkCountW1, "active"),
-		[]string{"inventory.read", "inventory.stocktake"}, "warehouse", e.w1.String())
+		withSplit("inventory.read", "inventory.stocktake"), "warehouse", e.w1.String())
 }
 
 func (e *invAPIEnv) startStk(email string, wh fmt.Stringer, key string) *httptest.ResponseRecorder {
@@ -171,7 +171,7 @@ func TestStocktakeAPI_List(t *testing.T) {
 	e.grantStocktake()
 	e.grantOpening()
 	const onlyW2 = "kk-chi-w2@elimaz.test"
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, onlyW2, "active"), []string{"inventory.read"}, "warehouse", e.w2.String())
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, onlyW2, "active"), withSplit("inventory.read"), "warehouse", e.w2.String())
 	// Ca 2: phiên mở sổ ở kho w2 (kho trống) không vào danh sách.
 	mustOK(t, "mở sổ w2", e.createOpening(openAll, e.w2, "o1"), http.StatusCreated)
 

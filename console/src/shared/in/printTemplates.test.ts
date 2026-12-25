@@ -25,3 +25,9 @@ it("phiếu gửi SPX không in số tiền thu", () => {
     expect(printDoc(k, [{ tienThu: "799.000đ" }])).not.toContain("799.000đ");
   }
 });
+it("shop chưa có SĐT: phiếu không thừa dấu gạch sau tên shop", () => {
+  for (const k of ORDER_KINDS.filter((x) => ["k80", "nhan"].includes(x.key))) {
+    expect(printDoc(k, [{ tenShop: "ELIMAZ", sdtShop: "" }])).not.toContain("ELIMAZ -");
+    expect(printDoc(k, [{ tenShop: "ELIMAZ", sdtShop: "0900 000 000" }])).toContain("ELIMAZ - 0900 000 000");
+  }
+});

@@ -80,6 +80,9 @@ func defaultRoles() []RoleDef {
 			"order.copy", "order.note", "order.discount", "order.price", "order.deleted.read", "order.return.read", "customer.detail",
 			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
 			"report.channel.read", "report.best_sellers.read",
+			// PQ-2: khóa tách từ catalog.read, inventory.read.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
 		}},
 		{Key: "warehouse", Name: "Kho", Permissions: []Permission{
 			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
@@ -97,6 +100,12 @@ func defaultRoles() []RoleDef {
 			"catalog.cost.read",
 			// PQ-1.
 			"order.deleted.read", "order.return.read", "customer.detail",
+			// PQ-2: như trên, thêm khóa tách từ inventory.documents.create, inventory.documents.post.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
+			"inventory.receipt.create", "inventory.supplier_return.create", "inventory.documents.update",
+			"inventory.supplier_documents.update", "inventory.documents.note", "inventory.documents.delete",
+			"inventory.move_lines.update", "inventory.move_lines.delete",
 		}},
 		{Key: "accountant", Name: "Kế toán", Permissions: []Permission{
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -114,6 +123,9 @@ func defaultRoles() []RoleDef {
 			// PQ-1.
 			"order.deleted.read", "order.return.read", "customer.detail", "report.revenue.read", "report.order_status.read",
 			"report.source.read", "report.channel.read", "report.best_sellers.read",
+			// PQ-2.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
 		}},
 		// CTV (Task 282; ghi chú A9 của kế hoạch M1).
 		{Key: "affiliate_manager", Name: "Quản lý CTV", Permissions: []Permission{
@@ -121,6 +133,8 @@ func defaultRoles() []RoleDef {
 			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
 			// PQ-1.
 			"order.deleted.read", "order.return.read",
+			// PQ-2.
+			"catalog.detail",
 		}},
 	}
 }
@@ -538,9 +552,9 @@ func permissionGroups() []string {
 func permissionLabels() map[Permission][3]string {
 	labels := map[Permission][3]string{
 		"catalog.read":               {groupCatalog, "Xem sản phẩm", ""},
-		"catalog.manage":             {groupCatalog, "Sửa sản phẩm, ảnh, phân loại", ""},
+		"catalog.manage":             {groupCatalog, "Mở màn sửa sản phẩm", ""},
 		"catalog.import":             {groupCatalog, "Nhập sản phẩm từ Excel", ""},
-		"inventory.read":             {groupInventory, "Xem tồn kho và phiếu", ScopeWarehouse},
+		"inventory.read":             {groupInventory, "Xem kho, nhà cung cấp, lịch sử tồn", ScopeWarehouse},
 		"inventory.documents.create": {groupInventory, "Soạn phiếu kho", ScopeWarehouse},
 		"inventory.documents.post":   {groupInventory, "Ghi sổ phiếu kho", ScopeWarehouse},
 		"inventory.stocktake":        {groupInventory, "Đếm kiểm kho", ScopeWarehouse},
@@ -555,7 +569,7 @@ func permissionLabels() map[Permission][3]string {
 		"order.return":               {groupOrder, "Tạo phiếu trả, đổi hàng", ""},
 		"order.return.receive":       {groupOrder, "Nhận hàng trả về kho", ""},
 		"order.duplicates.resolve":   {groupOrder, "Xử lý đơn trùng", ""},
-		"order.settings.manage":      {groupOrder, "Cài đặt đơn, nguồn đơn", ""},
+		"order.settings.manage":      {groupOrder, "Cài đặt đơn", ""},
 		"order.web_intake.manage":    {groupOrder, "Tạm dừng, mở lại nhận đơn web", ""},
 		"order.requests.read":        {groupOrder, "Xem yêu cầu về đơn của khách", ""},
 		"order.requests.manage":      {groupOrder, "Trả lời, xử lý yêu cầu về đơn", ""},
@@ -614,6 +628,7 @@ func permissionLabels() map[Permission][3]string {
 	maps.Copy(labels, reportPermissionLabels())
 	maps.Copy(labels, launchPermissionLabels())
 	maps.Copy(labels, splitPermissionLabels())
+	maps.Copy(labels, splitStockPermissionLabels())
 	return labels
 }
 
@@ -646,6 +661,36 @@ func splitPermissionLabels() map[Permission][3]string {
 		"report.source.read":       {groupPromo, "Xem báo cáo theo nguồn", ""},
 		"report.channel.read":      {groupPromo, "Xem báo cáo theo kênh bán", ""},
 		"report.best_sellers.read": {groupPromo, "Xem báo cáo bán chạy", ""},
+	}
+}
+
+// splitStockPermissionLabels là nhãn của các khóa tách theo dòng của bảng tích (PQ-2).
+func splitStockPermissionLabels() map[Permission][3]string {
+	return map[Permission][3]string{
+		"catalog.detail":                      {groupCatalog, "Xem chi tiết sản phẩm", ""},
+		"catalog.create":                      {groupCatalog, "Thêm sản phẩm", ""},
+		"catalog.update":                      {groupCatalog, "Sửa thông tin, mẫu mã sản phẩm", ""},
+		"catalog.status":                      {groupCatalog, "Đổi trạng thái sản phẩm", ""},
+		"catalog.delete":                      {groupCatalog, "Xóa, khôi phục sản phẩm", ""},
+		"catalog.image.upload":                {groupCatalog, "Thêm ảnh sản phẩm", ""},
+		"catalog.image.delete":                {groupCatalog, "Xóa ảnh sản phẩm", ""},
+		"catalog.attribute.manage":            {groupCatalog, "Quản lý thuộc tính", ""},
+		"catalog.attribute_value.manage":      {groupCatalog, "Quản lý giá trị thuộc tính", ""},
+		"catalog.category.manage":             {groupCatalog, "Quản lý danh mục sản phẩm", ""},
+		"inventory.balance.read":              {groupInventory, "Xem sản phẩm tồn kho", ScopeWarehouse},
+		"inventory.documents.read":            {groupInventory, "Xem danh sách phiếu xuất nhập kho", ScopeWarehouse},
+		"inventory.documents.detail":          {groupInventory, "Xem chi tiết phiếu xuất nhập kho", ScopeWarehouse},
+		"inventory.stocktake.read":            {groupInventory, "Xem phiếu kiểm kho", ScopeWarehouse},
+		"inventory.move_lines.read":           {groupInventory, "Xem sản phẩm xuất nhập kho", ScopeWarehouse},
+		"inventory.receipt.create":            {groupInventory, "Thêm phiếu nhập nhà cung cấp", ScopeWarehouse},
+		"inventory.supplier_return.create":    {groupInventory, "Thêm phiếu trả nhà cung cấp", ScopeWarehouse},
+		"inventory.documents.update":          {groupInventory, "Sửa phiếu xuất nhập kho", ScopeWarehouse},
+		"inventory.supplier_documents.update": {groupInventory, "Sửa phiếu nhập, trả nhà cung cấp", ScopeWarehouse},
+		"inventory.documents.note":            {groupInventory, "Sửa ghi chú phiếu xuất nhập kho", ScopeWarehouse},
+		"inventory.documents.delete":          {groupInventory, "Xóa phiếu xuất nhập kho", ScopeWarehouse},
+		"inventory.move_lines.update":         {groupInventory, "Sửa sản phẩm trong phiếu xuất nhập kho", ScopeWarehouse},
+		"inventory.move_lines.delete":         {groupInventory, "Xóa sản phẩm khỏi phiếu xuất nhập kho", ScopeWarehouse},
+		"order.source.manage":                 {groupOrder, "Quản lý nguồn đơn", ""},
 	}
 }
 

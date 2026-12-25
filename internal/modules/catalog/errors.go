@@ -39,6 +39,8 @@ var (
 	ErrVariantOrderMismatch = errors.New("catalog: danh sách biến thể không khớp mẫu")
 	// ErrInvalidInput: mã, tên, màu, size, SKU, barcode, màu hex hay trạng thái không hợp lệ.
 	ErrInvalidInput = errors.New("catalog: dữ liệu mẫu không hợp lệ")
+	// ErrProductChangeForbidden: phần sửa mẫu đổi trường mà người sửa không được đổi (ProductPatch.KeepStatus, KeepFields).
+	ErrProductChangeForbidden = errors.New("catalog: không được sửa phần này của mẫu")
 	// ErrCategoryCycle: cha mới của danh mục là chính nó hay nằm trong cây con của nó.
 	ErrCategoryCycle = errors.New("catalog: danh mục thành con của chính nó")
 	// ErrCategoryTooDeep: danh mục (hay cây con sau khi chuyển) quá MaxCategoryDepth cấp.

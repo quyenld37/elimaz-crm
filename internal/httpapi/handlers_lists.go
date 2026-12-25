@@ -309,7 +309,7 @@ func queriesError(err error) (status int, code string, ok bool) {
 	return 0, "", false
 }
 
-// ListBalances (GET /api/v1/inventory/balances, inventory.read ở đúng kho warehouseId): một trang số dư của người
+// ListBalances (GET /api/v1/inventory/balances, inventory.balance.read ở đúng kho warehouseId): một trang số dư của người
 // bán mặc định ở kho đó, kèm tổng theo mẫu (mọi mã của mẫu ở kho, Task 597) và ảnh bìa của các mẫu có mặt ở trang.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -318,7 +318,7 @@ func (h *handler) ListBalances(ctx context.Context, params gen.ListBalancesParam
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	if err := canAt(u, params.WarehouseId, permInvRead); err != nil {
+	if err := canAt(u, params.WarehouseId, permBalanceRead); err != nil {
 		return nil, err
 	}
 	f := queries.BalanceFilter{

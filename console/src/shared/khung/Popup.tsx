@@ -72,9 +72,28 @@ export function Popup({
   );
 }
 
-export function PopupBody({ className, children }: { className?: string; children: ReactNode }) {
+export function PopupBody({
+  className,
+  onEnter,
+  children,
+}: {
+  className?: string;
+  /** Enter trong ô gõ chữ (không phải ô chọn): như bấm nút chính. */
+  onEnter?: () => void;
+  children: ReactNode;
+}) {
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 [&>*]:shrink-0", className)}>
+    <div
+      onKeyDown={(e) => {
+        const el = e.target;
+        // Enter đang chốt chữ của bộ gõ tiếng Việt, giữ phím, hay đang chọn trong danh sách xổ xuống thì thôi.
+        if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || e.repeat) return;
+        if (onEnter === undefined || !(el instanceof HTMLInputElement) || el.role === "combobox") return;
+        e.preventDefault();
+        onEnter();
+      }}
+      className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 [&>*]:shrink-0", className)}
+    >
       {children}
     </div>
   );

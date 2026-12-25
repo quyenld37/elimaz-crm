@@ -784,14 +784,14 @@ func TestFlow_ScreenNumbers(t *testing.T) { //nolint:gocognit // một kịch b�
 		if m.ApprovedTotal != 0 || m.ReadyCount != 0 || m.ActiveRecent != 1 || m.MonthDelivered != 660000 || m.PrevMonthDelivered != 0 {
 			t.Fatalf("ô số danh sách: %+v", m)
 		}
-		rows, err := affiliate.List(ctx, tx, "", "", nil, 10, now)
+		rows, err := affiliate.List(ctx, tx, affiliate.ListFilter{}, nil, 10, now)
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		if len(rows) != 1 || rows[0].AffiliateAffiliate.ID != a1.ID || rows[0].OrdersRecent != 1 || rows[0].DeliveredRecent != 660000 {
 			t.Fatalf("dòng danh sách: %+v", rows)
 		}
-		if rows, err = affiliate.List(ctx, tx, "", "", nil, 10, now.AddDate(0, 0, affiliate.RecentDays)); err != nil || rows[0].OrdersRecent != 0 {
+		if rows, err = affiliate.List(ctx, tx, affiliate.ListFilter{}, nil, 10, now.AddDate(0, 0, affiliate.RecentDays)); err != nil || rows[0].OrdersRecent != 0 {
 			t.Fatalf("ngoài 30 ngày không đếm: %+v %v", rows, err)
 		}
 		c, err := affiliate.CommissionSummaryAt(ctx, tx, now)

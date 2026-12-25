@@ -17,7 +17,7 @@ func m3Operations() [][3]string {
 		{"putCarrierCredentials", "PUT /api/v1/carrier-accounts/{id}/credentials", "fulfillment.carrier_accounts.manage"},
 		{"checkCarrierAccount", "POST /api/v1/carrier-accounts/{id}/check", "fulfillment.carrier_accounts.manage"},
 		{"setCarrierAccountStatus", "POST /api/v1/carrier-accounts/{id}/status", "fulfillment.carrier_accounts.manage"},
-		{"setWarehousePickup", "PUT /api/v1/inventory/warehouses/{id}/pickup", "fulfillment.settings.manage"},
+		{"setWarehousePickup", "PUT /api/v1/inventory/warehouses/{id}/pickup", "shop.settings.manage"},
 		{"syncCarrierLocations", "POST /api/v1/carrier-accounts/{id}/locations/sync", "fulfillment.carrier_accounts.manage"},
 		{"listUnmappedLocations", "GET /api/v1/carrier-locations/unmapped", "fulfillment.carrier_accounts.read"},
 		{"requestShippingQuotes", "POST /api/v1/orders/{id}/shipping-quotes", "fulfillment.quote"},

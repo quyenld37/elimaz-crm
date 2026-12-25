@@ -20,7 +20,7 @@ import (
 // Xóa mềm 30 ngày, "Đã xóa", khôi phục cho mẫu, khách, nhà cung cấp (Task 570 / S1, HV23; ADR-49). Handler mỏng: đọc
 // yêu cầu, gọi public API của module chủ; lỗi nghiệp vụ đổi sang HTTP ở errors_<vùng>.go.
 
-// DeleteProduct (POST /api/v1/catalog/products/{id}/delete, catalog.manage).
+// DeleteProduct (POST /api/v1/catalog/products/{id}/delete, catalog.delete).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteProduct(ctx context.Context, req *gen.SoftDeleteRequest, params gen.DeleteProductParams) (gen.DeleteProductRes, error) {
@@ -37,7 +37,7 @@ func (h *handler) DeleteProduct(ctx context.Context, req *gen.SoftDeleteRequest,
 	return out.(*gen.DeletedItem), nil //nolint:forcetypeassert // fn trên trả *gen.DeletedItem
 }
 
-// RestoreProduct (POST /api/v1/catalog/products/{id}/restore, catalog.manage): trả mẫu kèm ảnh sau khi khôi phục.
+// RestoreProduct (POST /api/v1/catalog/products/{id}/restore, catalog.delete): trả mẫu kèm ảnh sau khi khôi phục.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) RestoreProduct(ctx context.Context, req *gen.SoftDeleteRequest, params gen.RestoreProductParams) (gen.RestoreProductRes, error) {
@@ -53,7 +53,7 @@ func (h *handler) RestoreProduct(ctx context.Context, req *gen.SoftDeleteRequest
 	return out.(*gen.Product), nil //nolint:forcetypeassert // fn trên trả *gen.Product
 }
 
-// ListDeletedProducts (GET /api/v1/catalog/deleted-products, catalog.read).
+// ListDeletedProducts (GET /api/v1/catalog/deleted-products, catalog.delete).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListDeletedProducts(ctx context.Context) (gen.ListDeletedProductsRes, error) {

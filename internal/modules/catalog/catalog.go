@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/google/uuid"
@@ -115,12 +116,25 @@ func MeasureMmFromCm(cm float64) (int, bool) { return importer.MeasureMmFromCm(c
 func MeasureCmOf(mm int) float64 { return float64(mm) / 10 }
 
 // ProductPatch là phần sửa của mẫu; trường nil giữ nguyên. Measure khác nil đặt đúng ba số trong đó (số nil là bỏ số
-// đó; MeasureMm{} bỏ cả ba).
+// đó; MeasureMm{} bỏ cả ba). KeepStatus: người sửa không được đổi trạng thái; KeepFields: không được đổi các trường còn lại.
+// Gửi lại đúng giá trị đang lưu không phải là đổi; đổi → ErrProductChangeForbidden. Cấm cả hai thì không sửa được gì.
 type ProductPatch struct {
 	Name, Description *string
 	Article           *json.RawMessage
 	Status            *ProductStatus
 	Measure           *MeasureMm
+
+	KeepStatus, KeepFields bool
+}
+
+// forbidden: after (mẫu sau sửa, đã chuẩn hóa) khác before (mẫu đang lưu) ở phần người sửa phải giữ nguyên.
+func (p ProductPatch) forbidden(before, after Product) bool {
+	if p.KeepStatus && (p.KeepFields || after.Status != before.Status) {
+		return true
+	}
+	sameArticle := len(before.Article)+len(after.Article) == 0 || reflect.DeepEqual(before.Article, after.Article)
+	return p.KeepFields && (after.Name != before.Name || after.Description != before.Description || !sameArticle ||
+		!reflect.DeepEqual(before.Measure, after.Measure))
 }
 
 // VariantPatch là phần sửa của biến thể; trường nil giữ nguyên. ColorHex "" bỏ màu hex; ClearCostPrice bỏ giá nhập

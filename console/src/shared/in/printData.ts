@@ -1,25 +1,37 @@
-// Đơn, vận đơn, địa chỉ shop → giá trị của các từ khóa trên mẫu in.
+// Đơn, vận đơn, thông tin shop → giá trị của các từ khóa trên mẫu in.
 import { renderSVG } from "uqr";
-import type { Order, WarehousePickup } from "../../api";
-import { displayPhone, formatCount, formatDate, formatMoney } from "../../shared/khung";
+import type { Order, Return, ReturnItem, Shipment } from "../../api";
+import { displayPhone, formatCount, formatDate, formatMoney } from "../khung";
+import { localPhone, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
-import type { LabelShipment, ReturnRow } from "./pendingApi";
 import type { Values } from "./printTemplates";
 
-export type Sender = Pick<WarehousePickup, "name" | "phone" | "line"> & { provinceName?: string };
+/** Mã in trên phiếu gửi của SPX: API chưa có, thiếu thì để trống. */
+export type LabelShipment = Shipment & { sortCode?: string; returnSortCode?: string; zoneCode?: string };
+/** Phiếu trả đủ để in; tên khách, tên món là phần API chưa có. */
+export type PrintableReturn = Pick<Return, "code" | "createdAt" | "refundAmount" | "reason"> & {
+  orderCode?: string;
+  customerName?: string;
+  customerPhone?: string;
+  returnFee?: number;
+  items: readonly (Pick<ReturnItem, "qty" | "refundAmount"> & { name?: string; unitPrice?: number })[];
+};
 
-const shopOf = (s: Sender | undefined): Values => ({
-  tenShop: s?.name ?? "ELIMAZ",
-  sdtShop: displayPhone(s?.phone ?? ""),
-  diaChiShop: s?.line ?? "",
+/** Tên khi shop chưa nhập: phiếu không được ra ô người gửi trống. Hộp In nhắc nhập. */
+export const DEFAULT_SHOP_NAME = "ELIMAZ";
+
+const shopOf = (s: ShopProfile): Values => ({
+  tenShop: s.name.trim() === "" ? DEFAULT_SHOP_NAME : s.name,
+  sdtShop: localPhone(s.phone),
+  diaChiShop: s.address,
 });
 
-export function orderValues(o: Order, s: LabelShipment | undefined, sender: Sender | undefined): Values {
+export function orderValues(o: Order, s: LabelShipment | undefined, shop: ShopProfile): Values {
   const a = o.shipAddress;
   const code = s?.trackingCode ?? "";
   const options = s?.options;
   return {
-    ...shopOf(sender),
+    ...shopOf(shop),
     maDon: o.code,
     maVanDon: code,
     coMa: code,
@@ -49,9 +61,9 @@ export function orderValues(o: Order, s: LabelShipment | undefined, sender: Send
   };
 }
 
-export function returnValues(r: ReturnRow, sender: Sender | undefined): Values {
+export function returnValues(r: PrintableReturn, shop: ShopProfile): Values {
   return {
-    ...shopOf(sender),
+    ...shopOf(shop),
     maPhieu: r.code,
     maDon: r.orderCode ?? "",
     ngay: formatDate(r.createdAt),

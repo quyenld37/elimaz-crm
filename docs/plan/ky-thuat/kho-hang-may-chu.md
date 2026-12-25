@@ -123,8 +123,8 @@ Mọi nguồn chỉ lấy dòng sổ có `bucket = 'on_hand'`. Gửi hãng chưa
 
 | Operation | Đường | Quyền |
 |---|---|---|
-| `listStockMoves` | `GET /api/v1/inventory/moves` | `inventory.read` |
-| `getStockMove` | `GET /api/v1/inventory/moves/{key}` | `inventory.read` ở kho của phiếu |
+| `listStockMoves` | `GET /api/v1/inventory/moves` | `inventory.documents.read` (PQ-2) |
+| `getStockMove` | `GET /api/v1/inventory/moves/{key}` | `inventory.documents.detail` (PQ-2) ở kho của phiếu |
 
 Tham số: `warehouseId`, `code` (khớp đúng mã phiếu hoặc mã đơn), `direction` (`in`, `out`), `source` (`delivery`, `supplier`, `stocktake`, `other`), `from`, `to` (mặc định 30 ngày gần nhất, dài nhất 366 ngày; có `code` thì tìm mọi ngày), `cursor`, `limit`.
 
@@ -151,7 +151,7 @@ Tiền: phiếu nhập, xuất tay lấy giá dòng (thiếu `catalog.cost.read`
 
 **Tệp:** `internal/queries/stock_moves_dynsql.go` và test; `openapi/openapi.yaml`; `internal/httpapi/handlers_stock_moves.go` và test.
 
-`listStockMoveLines`: `GET /api/v1/inventory/move-lines`, quyền `inventory.read`. Tham số như `listStockMoves`, thêm `variantId`, `productId`. Mỗi dòng đủ trường của `MoveLine` (`san-pham-man-hinh.md`, việc 3); `id` = `<key>:<variantId>`, nên một mã xuất hiện hai lần trong một phiếu thì gộp một dòng. Dùng chung phần ghép nguồn với KHO-3, không chép câu SQL thứ hai.
+`listStockMoveLines`: `GET /api/v1/inventory/move-lines`, quyền `inventory.move_lines.read` (PQ-2). Tham số như `listStockMoves`, thêm `variantId`, `productId`. Mỗi dòng đủ trường của `MoveLine` (`san-pham-man-hinh.md`, việc 3); `id` = `<key>:<variantId>`, nên một mã xuất hiện hai lần trong một phiếu thì gộp một dòng. Dùng chung phần ghép nguồn với KHO-3, không chép câu SQL thứ hai.
 
 ```go
 type MoveLineFilter struct { MoveFilter; VariantID, ProductID *uuid.UUID }

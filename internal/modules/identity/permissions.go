@@ -189,6 +189,31 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	// Cài đặt (CD-3): mẫu in của phiếu; sửa mẫu là chính sách toàn shop: ScopeShop.
 	{"print.templates.read", ScopeNone},
 	{"print.templates.manage", ScopeShop},
+	// Tách khóa theo dòng của bảng tích (PQ-2): Sản phẩm, Kho hàng (theo đích kho), Cài đặt.
+	{"catalog.detail", ScopeNone},
+	{"catalog.create", ScopeNone},
+	{"catalog.update", ScopeNone},
+	{"catalog.status", ScopeNone},
+	{"catalog.delete", ScopeNone},
+	{"catalog.image.upload", ScopeNone},
+	{"catalog.image.delete", ScopeNone},
+	{"catalog.attribute.manage", ScopeNone},
+	{"catalog.attribute_value.manage", ScopeNone},
+	{"catalog.category.manage", ScopeNone},
+	{"inventory.balance.read", ScopeByTarget},
+	{"inventory.documents.read", ScopeByTarget},
+	{"inventory.documents.detail", ScopeByTarget},
+	{"inventory.stocktake.read", ScopeByTarget},
+	{"inventory.move_lines.read", ScopeByTarget},
+	{"inventory.receipt.create", ScopeByTarget},
+	{"inventory.supplier_return.create", ScopeByTarget},
+	{"inventory.documents.update", ScopeByTarget},
+	{"inventory.supplier_documents.update", ScopeByTarget},
+	{"inventory.documents.note", ScopeByTarget},
+	{"inventory.documents.delete", ScopeByTarget},
+	{"inventory.move_lines.update", ScopeByTarget},
+	{"inventory.move_lines.delete", ScopeByTarget},
+	{"order.source.manage", ScopeShop},
 }
 
 // Loại phạm vi của một grant (cột user_role_grants.scope_type).

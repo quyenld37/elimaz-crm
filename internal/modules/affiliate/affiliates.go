@@ -147,6 +147,11 @@ func (w Writer) insert(ctx context.Context, tx pgx.Tx, in Input, via string, now
 		return Affiliate{}, err
 	}
 	q := store.New(tx)
+	if via == ViaStaff { // website không được biết mã hồ sơ của người khác
+		if err := checkPhoneFree(ctx, q, string(in.Phone), uuid.Nil); err != nil {
+			return Affiliate{}, err
+		}
+	}
 	var customerID *uuid.UUID
 	c, err := q.FindCustomerByPhone(ctx, string(in.Phone))
 	switch {
@@ -172,6 +177,19 @@ func affiliateConflict(err error, what string) error {
 		return ErrAlreadyApplied
 	}
 	return fmt.Errorf("%s: %w", what, err)
+}
+
+// checkPhoneFree trả *PhoneTakenError khi hồ sơ khác self đang giữ SĐT, để màn có đường mở hồ sơ đó. Hai người ghi cùng
+// lúc thì index duy nhất vẫn chặn (ErrPhoneTaken, không kèm mã).
+func checkPhoneFree(ctx context.Context, q *store.Queries, phone string, self uuid.UUID) error {
+	id, err := q.PhoneOwner(ctx, store.PhoneOwnerParams{Phone: phone, Self: self})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("tìm CTV theo SĐT: %w", err)
+	}
+	return &PhoneTakenError{AffiliateID: id}
 }
 
 // save ghi mọi trường sửa được của f (đã khóa) và báo màn hình.
@@ -216,6 +234,11 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int
 	f, err := lock(ctx, tx, id, version)
 	if err != nil {
 		return Affiliate{}, err
+	}
+	if f.Phone != string(in.Phone) {
+		if err := checkPhoneFree(ctx, store.New(tx), string(in.Phone), f.ID); err != nil {
+			return Affiliate{}, err
+		}
 	}
 	if f.FullName != in.FullName || f.Phone != string(in.Phone) {
 		// Đổi tên hay SĐT là đổi người: phải xác thực lại trước khi chi.
@@ -454,12 +477,24 @@ func ByWebAccount(ctx context.Context, tx pgx.Tx, account string) (Affiliate, er
 // RecentDays là cửa sổ "gần đây" của số đơn, doanh thu mỗi CTV ở danh sách (ô "Đơn 30 ngày").
 const RecentDays = 30
 
-// List trả một trang CTV (mới nhất trước) theo trạng thái và chữ tìm (mã, họ tên); before: mã dòng cuối trang trước.
-// Số đơn, doanh thu đã giao của mỗi CTV tính từ now − RecentDays.
-func List(ctx context.Context, tx pgx.Tx, status, search string, before *uuid.UUID, limit int, now time.Time) ([]Row, error) {
-	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(search))
+// ListFilter là bộ lọc danh sách CTV: trạng thái, chữ tìm (mã, họ tên), nhóm; Erased: chỉ hồ sơ đã xóa (không thì chỉ
+// hồ sơ chưa xóa).
+type ListFilter struct {
+	Status, Search, Tier string
+	Erased               bool
+}
+
+// likeText đổi chữ người dùng gõ thành phần giữa của mẫu ILIKE: %, _ và \ là chữ thường.
+func likeText(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(s))
+}
+
+// List trả một trang CTV (mới nhất trước) theo f; before: mã dòng cuối trang trước. Số đơn, doanh thu đã giao của mỗi CTV
+// tính từ now − RecentDays.
+func List(ctx context.Context, tx pgx.Tx, f ListFilter, before *uuid.UUID, limit int, now time.Time) ([]Row, error) {
 	rows, err := store.New(tx).ListAffiliates(ctx, store.ListAffiliatesParams{
-		Since: now.AddDate(0, 0, -RecentDays), Status: text(status), Search: esc, Before: before, Lim: int32(limit), //nolint:gosec // G115: ≤ 201
+		Since: now.AddDate(0, 0, -RecentDays), Status: text(f.Status), Tier: text(f.Tier), Erased: f.Erased,
+		Search: likeText(f.Search), Before: before, Lim: int32(limit), //nolint:gosec // G115: ≤ 201
 	})
 	if err != nil {
 		return nil, fmt.Errorf("danh sách CTV: %w", err)
@@ -492,17 +527,22 @@ func Summary(ctx context.Context, tx pgx.Tx, now time.Time) (ListSummary, error)
 	return out, nil
 }
 
-// CountByStatus đếm CTV theo trạng thái.
-func CountByStatus(ctx context.Context, tx pgx.Tx) (map[string]int, error) {
-	rows, err := store.New(tx).CountAffiliates(ctx)
+// Count đếm CTV theo f: byStatus đếm mọi trạng thái (số trên tab, không xét f.Status), total là số dòng của f.
+func Count(ctx context.Context, tx pgx.Tx, f ListFilter) (total int, byStatus map[string]int, err error) {
+	rows, err := store.New(tx).CountAffiliates(ctx, store.CountAffiliatesParams{
+		Erased: f.Erased, Tier: text(f.Tier), Search: likeText(f.Search),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("đếm CTV: %w", err)
+		return 0, nil, fmt.Errorf("đếm CTV: %w", err)
 	}
-	out := make(map[string]int, len(rows))
+	byStatus = make(map[string]int, len(rows))
 	for _, r := range rows {
-		out[r.Status] = int(r.N)
+		byStatus[r.Status] = int(r.N)
+		if f.Status == "" || f.Status == r.Status {
+			total += int(r.N)
+		}
 	}
-	return out, nil
+	return total, byStatus, nil
 }
 
 // AuditFields là CTV cho nhật ký thao tác: không SĐT, email, kênh.

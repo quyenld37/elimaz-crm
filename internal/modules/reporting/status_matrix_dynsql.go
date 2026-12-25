@@ -10,11 +10,11 @@ import (
 	"elimaz.com.vn/crm/internal/queries"
 )
 
-// reportOrdersFrom trả biểu thức cột báo cáo (queries.ReportColumnExpr) và FROM … WHERE chung của ma trận trạng thái và báo cáo kênh bán: đơn giao hàng (order_type ship)
+// reportOrdersFrom trả biểu thức cột báo cáo (queries.ReportColumnExpr) và FROM … WHERE chung của ma trận trạng thái và báo cáo kênh bán: đơn thuộc orderTypes
 // chưa xóa của người bán s.SellerID, có ngày theo basis trong kỳ (queries.ReportDateCond, cùng điều kiện với danh sách
 // đơn mở từ một ô), trong phạm vi Page của s và các kho đã lọc. Bí danh o là đơn, s là vận đơn hiện hành; LATERAL …
 // LIMIT 1 để planner đọc vận đơn theo khóa chính (như orderCountSQL).
-func reportOrdersFrom(s DataScope, period Period, basis DateBasis, warehouses []uuid.UUID, b *sqlBuilder,
+func reportOrdersFrom(s DataScope, period Period, basis DateBasis, warehouses []uuid.UUID, b *sqlBuilder, orderTypes ...string,
 ) (column, from string, err error) {
 	if s.SellerID == uuid.Nil {
 		return "", "", fmt.Errorf("báo cáo trạng thái thiếu người bán: %w", ErrBadParams)
@@ -35,7 +35,7 @@ LEFT JOIN LATERAL (
 	WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
 	LIMIT 1
 ) s ON true
-WHERE o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type = 'ship' AND o.deleted_at IS NULL
+WHERE o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type = ANY(` + b.Arg(orderTypes) + `::text[]) AND o.deleted_at IS NULL
 	AND ` + date + pageWarehouseConds(s, warehouses, b), nil
 }
 
@@ -70,7 +70,7 @@ func statusMatrixSQL(s DataScope, p MatrixParams, b *sqlBuilder) (string, error)
 	if err != nil {
 		return "", err
 	}
-	column, from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b)
+	column, from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b, "ship")
 	if err != nil {
 		return "", err
 	}

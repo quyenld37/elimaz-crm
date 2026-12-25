@@ -317,7 +317,7 @@ func priceReturnLines(items []store.LockOrderItemsForReturnRow, prior []store.Re
 }
 
 // createReplacement tạo đơn thay thế của phiếu đổi returnID (đơn gốc orderID đã khóa): người bán, khách của đơn gốc;
-// kho, kênh, địa chỉ của đơn gốc khi in bỏ trống (mã giảm giá đã bị chặn ở checkReturnInput); ý định mặc định confirmed khi địa chỉ đủ tỉnh, xã, không thì new.
+// kho, kênh, Page, địa chỉ của đơn gốc khi in bỏ trống (mã giảm giá đã bị chặn ở checkReturnInput); ý định mặc định confirmed khi địa chỉ đủ tỉnh, xã, không thì new.
 func (w Writer) createReplacement(ctx context.Context, tx pgx.Tx, sellerID, orderID, returnID uuid.UUID,
 	in CreateInput, a Actor, now time.Time,
 ) (uuid.UUID, error) {
@@ -333,6 +333,9 @@ func (w Writer) createReplacement(ctx context.Context, tx pgx.Tx, sellerID, orde
 	}
 	if in.Channel == "" {
 		in.Channel = orig.Channel
+	}
+	if in.ChannelAccountID == nil { // thiếu thì người chỉ xem được Page đó thấy phiếu trả mà không thấy đơn đổi
+		in.ChannelAccountID = orig.ChannelAccountID
 	}
 	if in.ShipAddress == nil {
 		addr := orig.ShipAddress

@@ -147,7 +147,7 @@ func TestStockMovesAPI_Scope(t *testing.T) {
 	t.Parallel()
 	e := newInvAPIEnv(t)
 	seller := e.staff.User(t, e.tenant, moveSeller, "active")
-	e.staff.Grant(t, e.tenant, seller, []string{"inventory.read"}, "warehouse", e.w1.String())
+	e.staff.Grant(t, e.tenant, seller, withSplit("inventory.read"), "warehouse", e.w1.String())
 	e.staff.Grant(t, e.tenant, seller, []string{"customer.read"}, "all", "")
 	v := e.variant(e.w1, 0)
 	keys := map[uuid.UUID]string{}

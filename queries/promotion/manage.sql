@@ -86,6 +86,12 @@ WHERE (sqlc.narg(after)::uuid IS NULL OR id < sqlc.narg(after)::uuid)
         WHEN 'ended' THEN status = 'active' AND valid_from <= @now::timestamptz
                           AND (valid_to <= @now::timestamptz OR (max_uses IS NOT NULL AND used_count >= max_uses))
         ELSE false END)
+  -- Trạng thái từng mã (KM-3), cùng luật với Coupon.CodeState.
+  AND (sqlc.narg(code_state)::text IS NULL OR sqlc.narg(code_state)::text =
+        CASE WHEN status = 'disabled' THEN 'cancelled'
+             WHEN max_uses IS NOT NULL AND used_count >= max_uses THEN 'used'
+             WHEN given_at IS NOT NULL THEN 'given'
+             ELSE 'new' END)
   AND (sqlc.narg(q)::text IS NULL
        OR strpos(lower(code::text), lower(sqlc.narg(q)::text)) > 0
        OR strpos(lower(name), lower(sqlc.narg(q)::text)) > 0)
@@ -136,6 +142,14 @@ SELECT coupon_id, order_id
 FROM promotion.coupon_redemptions
 WHERE coupon_id = ANY (@coupon_ids::uuid[]) AND status = 'active'
 ORDER BY coupon_id, order_id;
+
+-- name: ProgramOrders :many
+-- Đơn của mọi lượt còn hiệu lực của một mã lẻ hay cả một đợt (KM-3: doanh số mang về); program_id là id của mã hoặc đợt.
+SELECT r.order_id
+FROM promotion.coupon_redemptions AS r
+JOIN promotion.coupons AS c ON c.tenant_id = r.tenant_id AND c.id = r.coupon_id
+WHERE (c.id = @program_id::uuid OR c.batch_id = @program_id::uuid) AND r.status = 'active'
+ORDER BY r.order_id;
 
 -- name: CouponHasCustomerUses :one
 -- Mã đã có dòng lượt dùng của khách nào (bên gọi đã khóa dòng mã): chặn xóa mã (Task 637).

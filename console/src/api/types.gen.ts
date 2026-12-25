@@ -23,6 +23,10 @@ export type Error = {
      */
     ownerId?: string;
     /**
+     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+     */
+    affiliateId?: string;
+    /**
      * Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước
      */
     blockingMergeId?: string;
@@ -4227,6 +4231,7 @@ export type Coupon = {
     validFrom: string;
     validTo: string;
     status: CouponStatus;
+    codeState?: CouponCodeState;
     /**
      * Mã gắn với một khách hoặc một SĐT (không trả SĐT đầy đủ)
      */
@@ -4246,6 +4251,102 @@ export type Coupon = {
     revenue?: Money;
     createdAt: string;
     version: number;
+};
+
+/**
+ * Trạng thái từng mã, trùng thì lấy cái đứng trước: cancelled (đã tắt), used (hết lượt), given (đã trao cho khách), new (KM-3)
+ */
+export type CouponCodeState = 'cancelled' | 'used' | 'given' | 'new';
+
+/**
+ * coupon là một mã lẻ, batch là một đợt nhiều mã
+ */
+export type PromotionProgramKind = 'coupon' | 'batch';
+
+/**
+ * Tab chứa chương trình: running (bật, trong hạn, còn lượt), upcoming (bật, chưa tới ngày), disabled (đang tắt), ended (bật nhưng hết hạn hoặc mọi mã hết lượt)
+ */
+export type PromotionProgramState = 'running' | 'upcoming' | 'disabled' | 'ended';
+
+export type PromotionProgram = {
+    kind: PromotionProgramKind;
+    /**
+     * ID của mã lẻ hoặc của đợt
+     */
+    id: string;
+    name: string;
+    /**
+     * Chỉ mã lẻ mới có
+     */
+    code?: string;
+    prefix: string;
+    codeLength: number;
+    purpose: CouponBatchPurpose;
+    /**
+     * Số mã đang có
+     */
+    quantity: number;
+    /**
+     * Tổng lượt đã dùng của mọi mã
+     */
+    usedCount: number;
+    /**
+     * Số mã đã trao cho khách
+     */
+    givenCount: number;
+    discountKind: DiscountKind;
+    /**
+     * percent → phần vạn (1–10000); fixed → số đồng
+     */
+    value: number;
+    maxDiscount?: Money;
+    minSubtotal: Money;
+    /**
+     * Số lần dùng của mỗi mã; vắng là không giới hạn
+     */
+    maxUses?: number;
+    validFrom: string;
+    /**
+     * Mốc hết hạn, không tính chính nó
+     */
+    validTo: string;
+    status: CouponStatus;
+    state: PromotionProgramState;
+    /**
+     * Đang chạy và còn dưới 10% tổng lượt
+     */
+    nearlyUsedUp: boolean;
+    /**
+     * Gửi lại khi sửa, xóa
+     */
+    version: number;
+    createdAt: string;
+};
+
+export type PromotionProgramDetail = {
+    program: PromotionProgram;
+    /**
+     * Lượt còn lại của mọi mã; vắng là không giới hạn
+     */
+    remainingUses?: number;
+    revenue: Money;
+    /**
+     * Đã từng có người dùng; chỉ còn đổi được tên, hạn cuối, số lần dùng, trạng thái
+     */
+    lockedAfterUse: boolean;
+};
+
+export type PromotionProgramPage = {
+    items: Array<PromotionProgram>;
+    nextCursor?: string;
+};
+
+export type PromotionProgramCounts = {
+    all: number;
+    running: number;
+    upcoming: number;
+    disabled: number;
+    ended: number;
 };
 
 export type CouponPage = {
@@ -4795,6 +4896,10 @@ export type WarehousePickup = {
     line?: string;
     provinceCode?: string;
     wardCode?: string;
+    /**
+     * Tên xã theo danh mục; không có khi kho chưa có xã hay mã không còn trong danh mục
+     */
+    wardName?: string;
     version: number;
 };
 
@@ -8330,6 +8435,114 @@ export type SalesDiscountsReportResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+/**
+ * Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read
+ */
+export type SalesRevenueRow = {
+    /**
+     * YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng
+     */
+    key: string;
+    /**
+     * Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả
+     */
+    placed: SignedMoney;
+    /**
+     * Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả
+     */
+    delivered: SignedMoney;
+    discount: SignedMoney;
+    /**
+     * delivered trừ discount
+     */
+    revenue: SignedMoney;
+    /**
+     * Giá vốn lúc giao của các dòng có Giá vốn
+     */
+    cost?: SignedMoney;
+    /**
+     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây
+     */
+    profit?: SignedMoney;
+    /**
+     * Số dòng hàng bán, hàng trả thiếu Giá vốn (không phải 0 đồng)
+     */
+    missingCost?: ReportCount;
+};
+
+export type SalesRevenueReport = {
+    status: 'ready';
+    period: ReportPeriod;
+    rows: Array<SalesRevenueRow>;
+    total: SalesRevenueRow;
+};
+
+export type SalesRevenueReportResponse = ({
+    status: 'ready';
+} & SalesRevenueReport) | ({
+    status: 'run_in_background';
+} & RunInBackground);
+
+/**
+ * Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá
+ */
+export type TopSellerSums = {
+    /**
+     * Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi người gọi không được xem tồn ở kho đang lọc
+     */
+    onHand?: number;
+    /**
+     * Số khách đã nhận
+     */
+    sold: ReportCount;
+    /**
+     * Số khách trả kho đã nhận
+     */
+    returned: ReportCount;
+    soldAmount: Money;
+    returnedAmount: Money;
+    discount: SignedMoney;
+    /**
+     * soldAmount trừ returnedAmount trừ discount
+     */
+    revenue: SignedMoney;
+    /**
+     * Doanh thu trừ Giá vốn lúc giao, chỉ của hàng có Giá vốn. Chỉ có khi người gọi có catalog.cost.read
+     */
+    profit?: SignedMoney;
+    /**
+     * Số dòng hàng bán, hàng trả thiếu Giá vốn. Đi cùng profit
+     */
+    missingCost?: ReportCount;
+};
+
+export type TopSellerRow = {
+    productId: string;
+    /**
+     * Không có ở mức product
+     */
+    variantId?: string;
+    /**
+     * SKU; ở mức product là mã mẫu
+     */
+    sku: string;
+    name: string;
+    color?: string;
+    size?: string;
+    cover?: ProductCover;
+    sums: TopSellerSums;
+};
+
+export type TopSellersReport = {
+    period: ReportPeriod;
+    rows: Array<TopSellerRow>;
+    total: TopSellerSums;
+    /**
+     * Số dòng của mọi trang
+     */
+    count: ReportCount;
+};
+
 export type SalesBestSellerRow = {
     productId: string;
     /**
@@ -8501,13 +8714,13 @@ export type InventoryMovementsResponse = ({
 } & RunInBackground);
 
 /**
- * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts; họ inventory: stock, stock_movements, products; họ customers: customers
+ * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers
  */
-export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts';
+export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts' | 'revenue';
 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
- * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, q; products:
+ * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
  * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
  * ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
  *
@@ -9093,6 +9306,10 @@ export type AffiliateListItem = Affiliate & {
 };
 
 export type AffiliateList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<AffiliateListItem>;
     counts: {
         [key: string]: number;
@@ -9398,6 +9615,10 @@ export type Commission = {
 };
 
 export type CommissionList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<Commission>;
     nextCursor?: string;
     summary?: CommissionSummary;
@@ -9412,6 +9633,10 @@ export type CommissionPayoutRef = {
 };
 
 export type CommissionDetail = {
+    /**
+     * Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc
+     */
+    ruleName?: string;
     commission: Commission;
     attribution: Attribution;
     ledger: Array<LedgerEntry>;
@@ -15344,6 +15569,10 @@ export type ListCouponsData = {
          */
         state?: 'running' | 'upcoming' | 'nearly_used_up' | 'ended' | 'disabled';
         /**
+         * Trạng thái từng mã (KM-3)
+         */
+        codeState?: CouponCodeState;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -15712,6 +15941,103 @@ export type ListCouponRedemptionsResponses = {
 };
 
 export type ListCouponRedemptionsResponse = ListCouponRedemptionsResponses[keyof ListCouponRedemptionsResponses];
+
+export type ListPromotionProgramsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        state?: PromotionProgramState;
+        /**
+         * Tên chương trình, không phân biệt dấu và hoa thường
+         */
+        q?: string;
+        /**
+         * Đầu mã (mã lẻ hay một mã trong đợt) hoặc đúng ID chương trình
+         */
+        code?: string;
+        /**
+         * Chương trình có hiệu lực trong ngày này, giờ Việt Nam
+         */
+        day?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/promotion/programs';
+};
+
+export type ListPromotionProgramsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPromotionProgramsError = ListPromotionProgramsErrors[keyof ListPromotionProgramsErrors];
+
+export type ListPromotionProgramsResponses = {
+    /**
+     * listPromotionPrograms
+     */
+    200: PromotionProgramPage;
+};
+
+export type ListPromotionProgramsResponse = ListPromotionProgramsResponses[keyof ListPromotionProgramsResponses];
+
+export type CountPromotionProgramsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/promotion/programs/counts';
+};
+
+export type CountPromotionProgramsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountPromotionProgramsError = CountPromotionProgramsErrors[keyof CountPromotionProgramsErrors];
+
+export type CountPromotionProgramsResponses = {
+    /**
+     * countPromotionPrograms
+     */
+    200: PromotionProgramCounts;
+};
+
+export type CountPromotionProgramsResponse = CountPromotionProgramsResponses[keyof CountPromotionProgramsResponses];
+
+export type GetPromotionProgramData = {
+    body?: never;
+    path: {
+        kind: PromotionProgramKind;
+        programId: string;
+    };
+    query?: never;
+    url: '/api/v1/promotion/programs/{kind}/{programId}';
+};
+
+export type GetPromotionProgramErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPromotionProgramError = GetPromotionProgramErrors[keyof GetPromotionProgramErrors];
+
+export type GetPromotionProgramResponses = {
+    /**
+     * getPromotionProgram
+     */
+    200: PromotionProgramDetail;
+};
+
+export type GetPromotionProgramResponse = GetPromotionProgramResponses[keyof GetPromotionProgramResponses];
 
 export type ListFlashSalesData = {
     body?: never;
@@ -23397,6 +23723,108 @@ export type GetSalesDiscountsReportResponses = {
 
 export type GetSalesDiscountsReportResponse = GetSalesDiscountsReportResponses[keyof GetSalesDiscountsReportResponses];
 
+export type GetSalesRevenueData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Mỗi dòng là một ngày (day) hay một tháng (month), giờ Việt Nam
+         */
+        groupBy: 'day' | 'month';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+    };
+    url: '/api/v1/reports/sales/revenue';
+};
+
+export type GetSalesRevenueErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesRevenueError = GetSalesRevenueErrors[keyof GetSalesRevenueErrors];
+
+export type GetSalesRevenueResponses = {
+    /**
+     * getSalesRevenue
+     */
+    200: SalesRevenueReportResponse;
+};
+
+export type GetSalesRevenueResponse = GetSalesRevenueResponses[keyof GetSalesRevenueResponses];
+
+export type ListTopSellersData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Mỗi dòng là: sku một màu, size (mặc định), product một mẫu
+         */
+        level?: 'sku' | 'product';
+        /**
+         * quantity là SL bán trừ SL trả (mặc định)
+         */
+        sort?: 'quantity' | 'discount' | 'revenue' | 'profit';
+        dir?: 'desc' | 'asc';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Danh mục của mẫu, gồm cả danh mục con (lặp tham số cho nhiều danh mục)
+         */
+        categoryIds?: Array<string>;
+        /**
+         * Tên không dấu, SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi), như search của getInventoryStock
+         */
+        q?: string;
+        limit?: number;
+        /**
+         * Số dòng bỏ qua, để đọc trang sau
+         */
+        offset?: number;
+    };
+    url: '/api/v1/reports/sales/top-sellers';
+};
+
+export type ListTopSellersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListTopSellersError = ListTopSellersErrors[keyof ListTopSellersErrors];
+
+export type ListTopSellersResponses = {
+    /**
+     * listTopSellers
+     */
+    200: TopSellersReport;
+};
+
+export type ListTopSellersResponse = ListTopSellersResponses[keyof ListTopSellersResponses];
+
 export type GetSalesBestSellersData = {
     body?: never;
     path?: never;
@@ -24966,6 +25394,11 @@ export type ListAffiliatesData = {
     query?: {
         status?: AffiliateStatus;
         q?: string;
+        tier?: AffiliateTier;
+        /**
+         * true: chỉ hồ sơ đã xóa; mặc định bỏ hồ sơ đã xóa
+         */
+        erased?: boolean;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -25903,6 +26336,7 @@ export type ListAffiliateCommissionsData = {
     body?: never;
     path?: never;
     query?: {
+        q?: string;
         status?: CommissionStatus;
         missingRule?: boolean;
         affiliateId?: string;

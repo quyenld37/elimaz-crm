@@ -57,7 +57,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { RETURN_STATUS_TEXT } from "./labels";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
-import { ORDER_TOPIC, useOrder } from "./orderData";
+import { ORDER_TOPIC } from "./orderData";
 import type { ReturnLine, ReturnRow } from "./pendingApi";
 import { PrintReturn } from "./PrintDialog";
 import { ReceiveReturn } from "./ReceiveReturn";
@@ -259,7 +259,7 @@ export function ReturnList() {
       )}
       {job?.key === "make" && <WithOrder id={job.orderId} onClose={close} />}
       {job?.key === "receive" && <WithOrder id={job.r.orderId} returnId={job.r.id} onClose={close} />}
-      {job?.key === "print" && <PrintReturnOf r={job.r} onClose={close} />}
+      {job?.key === "print" && <PrintReturn r={job.r} onClose={close} />}
       {job?.key === "remove" && <Remove r={job.r} onClose={close} />}
     </div>
   );
@@ -485,10 +485,6 @@ function WithOrder({ id, returnId, onClose }: { id: string; returnId?: string; o
       }
     </LoadOrder>
   );
-}
-
-function PrintReturnOf({ r, onClose }: { r: ReturnRow; onClose: () => void }) {
-  return <PrintReturn r={r} warehouseId={useOrder(r.orderId).data?.warehouseId} onClose={onClose} />;
 }
 
 function Remove({ r, onClose }: { r: ReturnRow; onClose: () => void }) {

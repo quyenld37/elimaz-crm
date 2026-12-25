@@ -65,15 +65,13 @@ func newInvAPIEnv(t *testing.T) *invAPIEnv {
 		return tx.QueryRow(t.Context(), `INSERT INTO catalog.products (tenant_id, seller_id, status, code, name, name_search)
 			VALUES ($1, $2, 'active', 'QK01', 'Quần kho', 'quan kho') RETURNING id`, e.tenant, e.seller).Scan(&e.product)
 	})
-	all := []string{
-		"inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.suppliers.manage",
-		"inventory.stocktake.apply", "catalog.cost.read",
-	}
+	all := withSplit("inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.suppliers.manage",
+		"inventory.stocktake.apply", "catalog.cost.read")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invManager, "active"), all, "all", "")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invPostW1, "active"),
-		[]string{"inventory.read", "inventory.documents.create", "inventory.documents.post"}, "warehouse", e.w1.String())
+		withSplit("inventory.read", "inventory.documents.create", "inventory.documents.post"), "warehouse", e.w1.String())
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invCreator, "active"),
-		[]string{"inventory.read", "inventory.documents.create"}, "all", "")
+		withSplit("inventory.read", "inventory.documents.create"), "all", "")
 	e.staff.Grant(t, b, e.staff.User(t, b, invOtherB, "active"), all, "all", "")
 	authE := &authEnv{t: t, keys: e.keys}
 	e.srv = NewServer(Deps{

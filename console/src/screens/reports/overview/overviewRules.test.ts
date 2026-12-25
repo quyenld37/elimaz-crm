@@ -29,7 +29,8 @@ describe("share, averageOrder", () => {
 describe("visibleBlocks", () => {
   it("mỗi khối theo quyền của API nó gọi", () => {
     expect(visibleBlocks(only("order.read"))).toEqual(["orders", "latest"]);
-    expect(visibleBlocks(only("report.sales.read"))).toEqual(["channels", "chart", "top"]);
+    expect(visibleBlocks(only("report.revenue.read"))).toEqual(["channels", "chart"]);
+    expect(visibleBlocks(only("report.best_sellers.read"))).toEqual(["top"]);
     expect(visibleBlocks(only("report.inventory.read"))).toEqual(["stock"]);
     expect(visibleBlocks(only())).toEqual([]);
   });

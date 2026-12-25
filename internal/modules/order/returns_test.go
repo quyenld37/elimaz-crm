@@ -442,6 +442,20 @@ func TestCreateReturn_TD06Exchange(t *testing.T) {
 	e.mustReturn(o.ID, custReturn(rl(itemOf(t, o, a).ID, 1)))
 }
 
+// Đơn thay thế thuộc Page của đơn gốc: báo cáo của người chỉ có quyền Page đó thấy đủ hai vế đổi hàng.
+func TestCreateReturn_ExchangeKeepsPage(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	page := uuid.New()
+	in := e.m2Input(0, ln(e.variant(250000, 5), 1, 0))
+	in.ChannelAccountID = &page
+	o := e.deliveredFrom(in)
+	r, _ := e.exchangeReturn(o.ID, rl(o.Items[0].ID, 1))
+	if got := e.get(*r.ReplacementOrderID).ChannelAccountID; got == nil || *got != page {
+		t.Errorf("Page của đơn thay thế: %v, muốn %s", got, page)
+	}
+}
+
 // Hủy phiếu đổi khi đơn thay thế đã gửi hãng → ErrReturnNotAllowed, không đổi gì.
 func TestCancelReturn_ExchangeShipped(t *testing.T) {
 	t.Parallel()

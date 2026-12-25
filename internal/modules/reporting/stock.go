@@ -113,14 +113,23 @@ type StockMatch struct {
 	Level StockLevel `json:"stockLevel,omitempty"`
 }
 
+// stockSearchText bỏ khoảng trắng đầu cuối của chữ tìm cho stockSearch; quá dài hay không có ký tự nào → ErrBadParams.
+func stockSearchText(raw string) (string, error) {
+	text := strings.TrimSpace(raw)
+	if n := utf8.RuneCountInString(text); n > maxStockSearch {
+		return "", fmt.Errorf("chữ tìm dài %d, tối đa %d: %w", n, maxStockSearch, ErrBadParams)
+	}
+	if text != "" && textnorm.Fold(text) == "" {
+		return "", fmt.Errorf("chữ tìm không có ký tự nào: %w", ErrBadParams)
+	}
+	return text, nil
+}
+
 // apply kiểm m và ghi vào a.
 func (m StockMatch) apply(a *stockPage) error {
-	a.search = strings.TrimSpace(m.Search)
-	if n := utf8.RuneCountInString(a.search); n > maxStockSearch {
-		return fmt.Errorf("chữ tìm dài %d, tối đa %d: %w", n, maxStockSearch, ErrBadParams)
-	}
-	if a.search != "" && textnorm.Fold(a.search) == "" {
-		return fmt.Errorf("chữ tìm không có ký tự nào: %w", ErrBadParams)
+	var err error
+	if a.search, err = stockSearchText(m.Search); err != nil {
+		return err
 	}
 	switch m.Level {
 	case "", StockAll, StockOnHand, StockAvailable:

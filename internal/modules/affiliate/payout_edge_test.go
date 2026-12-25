@@ -398,7 +398,7 @@ func TestCancelRun_Conflict(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
-// Lý do ghi khoản lỗi: 3 ký tự tới 500 byte, bỏ khoảng trắng hai đầu.
+// Lý do ghi khoản lỗi: 3 tới 500 ký tự, bỏ khoảng trắng hai đầu.
 func TestMarkFailed_Reason(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
@@ -406,7 +406,7 @@ func TestMarkFailed_Reason(t *testing.T) {
 	p := ps[fs[0].ID]
 	for name, reason := range map[string]string{
 		"rỗng": "", "2 ký tự": "ab", "2 ký tự có dấu": "l\u1ed7", "2 ký tự và khoảng trắng": "  ab  ",
-		"501 byte": strings.Repeat("a", 501), "167 chữ có dấu là 501 byte": strings.Repeat("\u1ed1", 167),
+		"501 ký tự": strings.Repeat("a", 501), "501 ký tự có dấu": strings.Repeat("\u1ed1", 501),
 	} {
 		e.refusedField(name, "reason", e.markFailed(p, reason))
 	}
@@ -418,9 +418,9 @@ func TestMarkFailed_Reason(t *testing.T) {
 	if out := e.fail(p, " sai ", inFeb); out.Status != affiliate.PayoutFailed || out.FailedReason != "sai" {
 		t.Fatalf("lý do 3 ký tự: %+v", out)
 	}
-	longest := strings.Repeat("a", 500)
+	longest := strings.Repeat("\u1ed1", 500)
 	if out := e.fail(ps[fs[1].ID], longest, inFeb); out.Status != affiliate.PayoutFailed || out.FailedReason != longest {
-		t.Fatalf("lý do 500 byte: %+v", out)
+		t.Fatalf("lý do 500 ký tự có dấu: %+v", out)
 	}
 	for _, f := range fs {
 		e.wantMoney("sau ghi lỗi", f.ID, affiliate.Balances{Approved: orderCommission}, 8)

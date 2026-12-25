@@ -19,7 +19,7 @@ const (
 
 func (e *invAPIEnv) grantOpening() {
 	e.t.Helper()
-	perms := []string{"inventory.read", "inventory.stocktake", "inventory.stocktake.opening"}
+	perms := withSplit("inventory.read", "inventory.stocktake", "inventory.stocktake.opening")
 	e.staff.Grant(e.t, e.tenant, e.staff.User(e.t, e.tenant, openAll, "active"), perms, "all", "")
 	e.staff.Grant(e.t, e.tenant, e.staff.User(e.t, e.tenant, openW1, "active"), perms, "warehouse", e.w1.String())
 }

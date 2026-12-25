@@ -176,10 +176,16 @@ func (h *handler) ListAffiliateCommissions(ctx context.Context, params gen.ListA
 	limit := pageLimit(params.Limit)
 	out := &gen.CommissionList{Items: []gen.Commission{}}
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
-		rows, err := affiliate.ListCommissions(ctx, tx, affiliate.CommissionFilter{
-			Status: string(params.Status.Or("")), MissingRule: params.MissingRule.Or(false), AffiliateID: optUUID(params.AffiliateId),
-			OrderID: optUUID(params.OrderId), Before: before, Limit: limit + 1,
-		})
+		filter := affiliate.CommissionFilter{
+			Status: string(params.Status.Or("")), Search: params.Q.Or(""), MissingRule: params.MissingRule.Or(false),
+			AffiliateID: optUUID(params.AffiliateId), OrderID: optUUID(params.OrderId), Before: before, Limit: limit + 1,
+		}
+		total, err := affiliate.CountCommissions(ctx, tx, filter)
+		if err != nil {
+			return err //nolint:wrapcheck // affiliate đã bọc
+		}
+		out.Total = int32(total) //nolint:gosec // G115: số dòng hoa hồng
+		rows, err := affiliate.ListCommissions(ctx, tx, filter)
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
@@ -324,6 +330,13 @@ func (h *handler) GetAffiliateCommission(ctx context.Context, params gen.GetAffi
 			return affiliate.ErrNotFound
 		}
 		out.Commission = commissionOut(rows[0])
+		if id := rows[0].AffiliateCommission.RuleID; id != nil {
+			name, err := affiliate.RuleName(ctx, tx, *id)
+			if err != nil {
+				return err //nolint:wrapcheck // affiliate đã bọc
+			}
+			out.RuleName = gen.NewOptString(name)
+		}
 		att, err := affiliateAttributionByID(ctx, tx, rows[0].AffiliateCommission.AttributionID)
 		if err != nil {
 			return err
