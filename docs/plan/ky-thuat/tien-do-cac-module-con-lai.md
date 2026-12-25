@@ -12,10 +12,10 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 5/5 | ⬜ Chưa |
 | Phân quyền | 7/7 | ⬜ Chưa | 2/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
-| Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Khuyến mãi | 4/4 | ⬜ Chưa | 3/3 | ✅ Đã nối 25/12, chưa bấm màn với máy chủ thật |
 | Hộp chat | 6/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 5/7 | ⬜ Chưa | 5/5 | ⬜ Chưa |
-| **Cả tám** | **40/48** | | **27/46** | |
+| **Cả tám** | **44/48** | | **30/46** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -89,14 +89,14 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Thêm, sửa coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Xem một coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ⬜ Chưa |  |  |
-| KM-2 | Sửa, tắt, xóa một đợt | Opus | ⬜ Chưa |  |  |
-| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ⬜ Chưa |  |  |
-| Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
+| Màn 1 | Danh sách coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 2 | Thêm, sửa coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 3 | Xem một coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ✅ Đã pass | 25/12 | Pull request 72: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-2 | Sửa, tắt, xóa một đợt | Opus | ✅ Đã pass | 25/12 | Pull request 85: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ✅ Đã pass | 25/12 | Pull request 120: `reviewer` ĐẠT, CI xanh, đã gộp |
+| Màn 5 | Nối API thật | Opus | ✅ Đã pass | 25/12 | tsc, eslint sạch; vitest 64 test đạt; trọn luồng với máy chủ thật ở `TestCouponFlow_ScreenToOrder` (CI); tự bấm trên dữ liệu giả ở 1512, xem 768, 375. Chưa bấm màn với máy chủ thật |
 | Việc 6 | Chiến dịch giảm giá website |  | 🔒 Khóa |  |  |
 | Việc 7 | Flash sale |  | 🔒 Khóa |  |  |
 | Việc 8 | Quà sinh nhật |  | 🔒 Khóa |  |  |

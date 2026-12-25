@@ -5,7 +5,7 @@ import { PowerOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useWriteAction } from "../../app/idempotency";
 import { Popup, PopupBody, PopupError, PopupFooter, failToast, formatCount, isConflict } from "../../shared/khung";
-import { deleteProgram, updateProgram, type Program } from "./pendingApi";
+import { deleteProgram, updateProgram, type Program } from "./programApi";
 import { TEXT_CONFLICT, reloadPrograms } from "./programData";
 import { codeText, describeTerms, type RowAction } from "./programRules";
 

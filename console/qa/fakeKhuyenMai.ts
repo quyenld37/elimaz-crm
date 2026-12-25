@@ -182,7 +182,7 @@ function view(p: Prog): Obj {
     kind: p.kind,
     id: p.id,
     name: p.name,
-    code: p.kind === "coupon" ? (p.codes[0]?.code ?? null) : null,
+    ...(p.kind === "coupon" ? { code: p.codes[0]?.code } : {}),
     prefix: p.prefix,
     codeLength: p.codes[0]?.code.length ?? 0,
     purpose: p.purpose,
@@ -191,22 +191,23 @@ function view(p: Prog): Obj {
     givenCount: p.codes.filter((c) => c.givenAt !== undefined).length,
     discountKind: p.discountKind,
     value: p.value,
-    maxDiscount: p.maxDiscount,
+    ...(p.maxDiscount === null ? {} : { maxDiscount: p.maxDiscount }),
     minSubtotal: p.minSubtotal,
     validFrom: new Date(p.validFrom).toISOString(),
     validTo: new Date(p.validTo).toISOString(),
     status: p.active ? "active" : "disabled",
     state: stateOf(p),
     nearlyUsedUp: stateOf(p) === "running" && rest !== null && rest * 10 < all,
-    maxUses: p.maxUses,
+    ...(p.maxUses === null ? {} : { maxUses: p.maxUses }),
     version: p.version,
+    createdAt: new Date(p.validFrom).toISOString(),
   };
 }
 const usesOf = (p: Prog) => USES.filter((u) => p.codes.some((c) => c.id === u.codeId));
 const wasUsed = (p: Prog) => p.codes.some((c) => c.used > 0) || usesOf(p).length > 0;
 const detail = (p: Prog): Obj => ({
-  ...view(p),
-  remainingUses: left(p),
+  program: view(p),
+  ...(p.maxUses === null ? {} : { remainingUses: left(p) }),
   revenue: sum(
     usesOf(p)
       .filter((u) => u.releasedAt === undefined && u.delivered())
@@ -312,19 +313,21 @@ function create(kind: "coupon" | "batch", b: Obj): Reply {
   const taken = (typed ?? []).filter((c) => find(c) !== undefined);
   if (taken.length > 0) return err(409, "code_taken", { codes: taken.slice(0, 20) });
   const prefix = str(b.prefix);
+  // Đợt mã: điều kiện nằm trong `template`, như CreateCouponBatchRequest.
+  const t: Obj = kind === "batch" && typeof b.template === "object" ? { ...b.template } : b;
   const p = prog(
     {
       kind,
       name: str(b.name),
       prefix,
-      discountKind: b.discountKind === "percent" ? "percent" : "fixed",
-      value: num(b.value),
-      maxDiscount: typeof b.maxDiscount === "number" ? b.maxDiscount : null,
-      minSubtotal: num(b.minSubtotal),
-      validFrom: Date.parse(str(b.validFrom)),
-      validTo: Date.parse(str(b.validTo)),
+      discountKind: t.discountKind === "percent" ? "percent" : "fixed",
+      value: num(t.value),
+      maxDiscount: typeof t.maxDiscount === "number" ? t.maxDiscount : null,
+      minSubtotal: num(t.minSubtotal),
+      validFrom: Date.parse(str(t.validFrom)),
+      validTo: Date.parse(str(t.validTo)),
       active: b.status !== "disabled",
-      maxUses: num(b.maxUses, 1),
+      maxUses: num(t.maxUses, 1),
     },
     typed ?? num(b.quantity, 1),
   );

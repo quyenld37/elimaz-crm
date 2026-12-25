@@ -27,7 +27,7 @@ import {
 } from "../../shared/khung";
 import { RedemptionPopup } from "./RedemptionTable";
 import { copyCode } from "./copyCode";
-import { listCodes, type CodeRow, type CodeState } from "./pendingApi";
+import { listCodes, type CodeRow, type CodeState } from "./programApi";
 import { PROGRAM_TOPIC } from "./programData";
 import { CODE_STATES, CODE_STATE_TEXT } from "./programRules";
 
@@ -74,7 +74,8 @@ export function CodeTable({ batchId, quantity }: { batchId: string; quantity: nu
       </Button>
     </span>
   );
-  const badge = (r: CodeRow) => <StatusBadge hue={CODE_HUE[r.codeState]}>{CODE_STATE_TEXT[r.codeState]}</StatusBadge>;
+  const badge = (r: CodeRow) =>
+    r.codeState !== undefined && <StatusBadge hue={CODE_HUE[r.codeState]}>{CODE_STATE_TEXT[r.codeState]}</StatusBadge>;
   const uses = (r: CodeRow) =>
     `${formatCount(r.usedCount)}${r.maxUses === undefined ? "" : ` / ${formatCount(r.maxUses)}`}`;
   const order = (r: CodeRow) => (
