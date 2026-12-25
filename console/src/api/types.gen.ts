@@ -7899,6 +7899,11 @@ export type SalesReportFilters = {
     carrierKeys: Array<string>;
 };
 
+/**
+ * all là mọi dòng, on_hand là onHand khác 0, available là available khác 0
+ */
+export type ReportStockLevel = 'all' | 'on_hand' | 'available';
+
 export type InventoryStockRow = {
     variantId: string;
     sku: string;
@@ -7915,6 +7920,9 @@ export type InventoryStockRow = {
      * onHand − damaged − held − inTransit
      */
     available: number;
+    productId: string;
+    saleValue?: SignedMoney;
+    costValue?: SignedMoney;
 };
 
 export type InventoryStock = {
@@ -7949,6 +7957,8 @@ export type InventoryStockTotals = {
     saleValue: SignedMoney;
     costValue?: SignedMoney;
     missingCost?: ReportCount;
+    rowCount: ReportCount;
+    missingCostRows?: ReportCount;
 };
 
 export type InventoryMovementRow = {
@@ -9466,6 +9476,16 @@ export type ReportCarrierKey = Array<string>;
  * Kho; bỏ trống là mọi kho trong phạm vi report.inventory.read; ngoài phạm vi → 403 forbidden
  */
 export type ReportWarehouseId = string;
+
+/**
+ * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
+ */
+export type ReportStockSearch = string;
+
+/**
+ * Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0
+ */
+export type ReportStockLevel2 = ReportStockLevel;
 
 /**
  * Tiền tố SKU (không phân biệt dấu cách đầu cuối)
@@ -22355,6 +22375,14 @@ export type GetInventoryStockData = {
          */
         q?: string;
         /**
+         * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
+         */
+        search?: string;
+        /**
+         * Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0
+         */
+        stockLevel?: ReportStockLevel;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -22393,6 +22421,14 @@ export type GetInventoryStockTotalsData = {
          * Tiền tố SKU (không phân biệt dấu cách đầu cuối)
          */
         q?: string;
+        /**
+         * Tên sản phẩm (không dấu, các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi)
+         */
+        search?: string;
+        /**
+         * Mức tồn; không gửi thì ẩn dòng mọi ngăn bằng 0
+         */
+        stockLevel?: ReportStockLevel;
         /**
          * Chỉ các biến thể của sản phẩm này
          */

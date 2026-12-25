@@ -28036,7 +28036,13 @@ type InventoryStockRow struct {
 	InTransit     int64     `json:"inTransit"`
 	Damaged       int64     `json:"damaged"`
 	// OnHand − damaged − held − inTransit.
-	Available int64 `json:"available"`
+	Available int64     `json:"available"`
+	ProductId uuid.UUID `json:"productId"`
+	// Available × giá bán. Vắng mặt khi available ≤ 0 hay ở bản chụp ngày cũ.
+	SaleValue OptSignedMoney `json:"saleValue"`
+	// Available × Giá vốn. Vắng mặt khi available ≤ 0, ở bản chụp ngày cũ, khi biến
+	// thể chưa có Giá vốn, hay khi thiếu quyền catalog.cost.read.
+	CostValue OptSignedMoney `json:"costValue"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -28099,6 +28105,21 @@ func (s *InventoryStockRow) GetAvailable() int64 {
 	return s.Available
 }
 
+// GetProductId returns the value of ProductId.
+func (s *InventoryStockRow) GetProductId() uuid.UUID {
+	return s.ProductId
+}
+
+// GetSaleValue returns the value of SaleValue.
+func (s *InventoryStockRow) GetSaleValue() OptSignedMoney {
+	return s.SaleValue
+}
+
+// GetCostValue returns the value of CostValue.
+func (s *InventoryStockRow) GetCostValue() OptSignedMoney {
+	return s.CostValue
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *InventoryStockRow) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -28157,6 +28178,21 @@ func (s *InventoryStockRow) SetDamaged(val int64) {
 // SetAvailable sets the value of Available.
 func (s *InventoryStockRow) SetAvailable(val int64) {
 	s.Available = val
+}
+
+// SetProductId sets the value of ProductId.
+func (s *InventoryStockRow) SetProductId(val uuid.UUID) {
+	s.ProductId = val
+}
+
+// SetSaleValue sets the value of SaleValue.
+func (s *InventoryStockRow) SetSaleValue(val OptSignedMoney) {
+	s.SaleValue = val
+}
+
+// SetCostValue sets the value of CostValue.
+func (s *InventoryStockRow) SetCostValue(val OptSignedMoney) {
+	s.CostValue = val
 }
 
 type InventoryStockSource string
@@ -28242,14 +28278,21 @@ type InventoryStockTotals struct {
 	InTransit ReportCount `json:"inTransit"`
 	// Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm.
 	Available int64 `json:"available"`
-	// Tổng Có thể bán × giá bán; có thể âm.
+	// Tổng Có thể bán × giá bán của các dòng Có thể bán > 0.
 	SaleValue SignedMoney `json:"saleValue"`
-	// Tổng Có thể bán × Giá vốn của các biến thể đã có Giá vốn; có thể âm.
-	// Vắng mặt khi thiếu quyền catalog.cost.read.
+	// Tổng Có thể bán × Giá vốn của các dòng Có thể bán > 0 đã có Giá vốn. Vắng
+	// mặt khi thiếu quyền catalog.cost.read.
 	CostValue OptSignedMoney `json:"costValue"`
-	// Số biến thể chưa có Giá vốn (không cộng vào costValue; một biến thể ở nhiều
-	// kho đếm một lần). Vắng mặt khi thiếu quyền catalog.cost.read.
+	// Số biến thể chưa có Giá vốn ở dòng Có thể bán > 0 (không cộng vào costValue;
+	// một biến thể ở nhiều kho đếm một lần). Vắng mặt khi thiếu quyền
+	// catalog.cost.read.
 	MissingCost OptReportCount `json:"missingCost"`
+	// Số dòng (biến thể × kho) khớp bộ lọc, bằng số dòng của mọi trang
+	// getInventoryStock.
+	RowCount ReportCount `json:"rowCount"`
+	// Số dòng trong rowCount có Có thể bán > 0 mà chưa có Giá vốn. Vắng mặt khi thiếu
+	// quyền catalog.cost.read.
+	MissingCostRows OptReportCount `json:"missingCostRows"`
 }
 
 // GetQuantity returns the value of Quantity.
@@ -28287,6 +28330,16 @@ func (s *InventoryStockTotals) GetMissingCost() OptReportCount {
 	return s.MissingCost
 }
 
+// GetRowCount returns the value of RowCount.
+func (s *InventoryStockTotals) GetRowCount() ReportCount {
+	return s.RowCount
+}
+
+// GetMissingCostRows returns the value of MissingCostRows.
+func (s *InventoryStockTotals) GetMissingCostRows() OptReportCount {
+	return s.MissingCostRows
+}
+
 // SetQuantity sets the value of Quantity.
 func (s *InventoryStockTotals) SetQuantity(val ReportCount) {
 	s.Quantity = val
@@ -28320,6 +28373,16 @@ func (s *InventoryStockTotals) SetCostValue(val OptSignedMoney) {
 // SetMissingCost sets the value of MissingCost.
 func (s *InventoryStockTotals) SetMissingCost(val OptReportCount) {
 	s.MissingCost = val
+}
+
+// SetRowCount sets the value of RowCount.
+func (s *InventoryStockTotals) SetRowCount(val ReportCount) {
+	s.RowCount = val
+}
+
+// SetMissingCostRows sets the value of MissingCostRows.
+func (s *InventoryStockTotals) SetMissingCostRows(val OptReportCount) {
+	s.MissingCostRows = val
 }
 
 func (*InventoryStockTotals) getInventoryStockTotalsRes() {}
@@ -40318,6 +40381,52 @@ func (o OptReportRunResult) Get() (v ReportRunResult, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReportRunResult) Or(d ReportRunResult) ReportRunResult {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportStockLevel returns new OptReportStockLevel with value set to v.
+func NewOptReportStockLevel(v ReportStockLevel) OptReportStockLevel {
+	return OptReportStockLevel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportStockLevel is optional ReportStockLevel.
+type OptReportStockLevel struct {
+	Value ReportStockLevel
+	Set   bool
+}
+
+// IsSet returns true if OptReportStockLevel was set.
+func (o OptReportStockLevel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportStockLevel) Reset() {
+	var v ReportStockLevel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportStockLevel) SetTo(v ReportStockLevel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportStockLevel) Get() (v ReportStockLevel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportStockLevel) Or(d ReportStockLevel) ReportStockLevel {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -53316,6 +53425,56 @@ func (s *ReportRunStatus) UnmarshalText(data []byte) error {
 		return nil
 	case ReportRunStatusExpired:
 		*s = ReportRunStatusExpired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// All là mọi dòng, on_hand là onHand khác 0, available là available khác 0.
+// Ref: #/components/schemas/ReportStockLevel
+type ReportStockLevel string
+
+const (
+	ReportStockLevelAll       ReportStockLevel = "all"
+	ReportStockLevelOnHand    ReportStockLevel = "on_hand"
+	ReportStockLevelAvailable ReportStockLevel = "available"
+)
+
+// AllValues returns all ReportStockLevel values.
+func (ReportStockLevel) AllValues() []ReportStockLevel {
+	return []ReportStockLevel{
+		ReportStockLevelAll,
+		ReportStockLevelOnHand,
+		ReportStockLevelAvailable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportStockLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportStockLevelAll:
+		return []byte(s), nil
+	case ReportStockLevelOnHand:
+		return []byte(s), nil
+	case ReportStockLevelAvailable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportStockLevel) UnmarshalText(data []byte) error {
+	switch ReportStockLevel(data) {
+	case ReportStockLevelAll:
+		*s = ReportStockLevelAll
+		return nil
+	case ReportStockLevelOnHand:
+		*s = ReportStockLevelOnHand
+		return nil
+	case ReportStockLevelAvailable:
+		*s = ReportStockLevelAvailable
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

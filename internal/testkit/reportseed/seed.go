@@ -17,6 +17,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/textnorm"
 )
 
 // Seed dựng dữ liệu của một tenant. Các thứ phụ (người bán own, kho mặc định, khách, mẫu, tài khoản hãng) tạo khi
@@ -153,7 +154,7 @@ func (s *Seed) Variant(seller uuid.UUID, product, sku string) uuid.UUID {
 	pid, ok := s.products[key]
 	if !ok {
 		pid = s.id("chèn mẫu", `INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, status)
-			VALUES ($1, $2, $3, $4, lower($4), 'active') RETURNING id`, s.tenant, seller, "M"+strconv.Itoa(s.next()), product)
+			VALUES ($1, $2, $3, $4, $5, 'active') RETURNING id`, s.tenant, seller, "M"+strconv.Itoa(s.next()), product, textnorm.Fold(product))
 		s.products[key] = pid
 	}
 	return s.id("chèn biến thể", `INSERT INTO catalog.variants (tenant_id, seller_id, product_id, sku, barcode, color, size, price)
