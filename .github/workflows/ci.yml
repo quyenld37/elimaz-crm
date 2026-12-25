@@ -96,9 +96,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # Pull request: main là cha thứ nhất của commit ghép đang kiểm, không phải origin/main. origin/main có thể đã nhận
+      # thêm commit trong lúc CI chạy; so với nó thì API, test mới của main bị báo là nhánh đã xóa.
       - name: Nhánh main cục bộ (oasdiff -base-ref=main, test-guard.sh main)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ "$(git rev-parse --abbrev-ref HEAD)" != main ]; then git branch -f main origin/main; fi
+          if [ "$EVENT_NAME" = pull_request ]; then git branch -f main HEAD^1; fi
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
