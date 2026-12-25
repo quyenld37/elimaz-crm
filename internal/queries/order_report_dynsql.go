@@ -97,9 +97,10 @@ func ReportDateExpr(basis orderview.DateBasis) (string, error) {
 	return "", fmt.Errorf("cơ sở ngày lạ: %w", ErrInvalidOrderFilter)
 }
 
-// ReportDateCond là điều kiện SQL (bí danh o) mốc của đơn theo basis nằm trong [from, to), cùng mốc với ReportDateExpr;
-// from, to là chỗ giữ tham số ($n) của đầu kỳ, cuối kỳ. Ngày gửi hãng, ngày giao đi từ câu con không
-// phụ thuộc o, để đọc đúng kỳ bằng index rồi mới lấy đơn theo khóa chính. Cơ sở lạ → ErrInvalidOrderFilter.
+// ReportDateCond là điều kiện SQL (bí danh o, s như ReportDateExpr) mốc của đơn theo basis nằm trong [from, to), cùng
+// mốc với ReportDateExpr; from, to là chỗ giữ tham số ($n) của đầu kỳ, cuối kỳ. Ngày gửi hãng, ngày giao đi từ câu con
+// không phụ thuộc o, để đọc đúng kỳ bằng index rồi mới lấy đơn theo khóa chính. Ngày gửi hãng dùng = ANY (ARRAY(…)): với
+// IN (câu con) planner băm rồi quét cả bảng đơn (như Task 394). Cơ sở lạ → ErrInvalidOrderFilter.
 func ReportDateCond(basis orderview.DateBasis, from, to string) (string, error) {
 	within := func(col string) string {
 		return col + " >= " + from + "::timestamptz AND " + col + " < " + to + "::timestamptz"
@@ -110,8 +111,9 @@ func ReportDateCond(basis orderview.DateBasis, from, to string) (string, error) 
 	}
 	switch basis {
 	case orderview.DateHandedOver:
-		return "(o.id, o.current_shipment_id) IN (SELECT hs.order_id, hs.id FROM fulfillment.shipments_v AS hs" +
-			" WHERE " + within("hs.created_at") + ")", nil
+		// Đơn có vận đơn tạo trong kỳ, và vận đơn hiện hành cũng tạo trong kỳ (vận đơn cũ, đã hủy không tính).
+		return "(o.id = ANY (ARRAY(SELECT hs.order_id FROM fulfillment.shipments_v AS hs WHERE " +
+			within("hs.created_at") + ")) AND " + within(at) + ")", nil
 	case orderview.DateDelivered:
 		// Đơn có mốc giao trong kỳ, trừ đơn đã giao xong lần đầu từ trước kỳ.
 		return "(o.id IN (SELECT dh.order_id FROM ord.order_status_history_v AS dh WHERE dh.to_status = 'delivered' AND " +

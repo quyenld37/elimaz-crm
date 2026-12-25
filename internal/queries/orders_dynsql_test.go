@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -175,9 +176,7 @@ func TestOrderListPlans(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if seq := seqScans(t, app, a, sql, args...); slices.Contains(seq, "orders") || slices.Contains(seq, "shipments") {
-				t.Errorf("kế hoạch Seq Scan trên ord.orders hay fulfillment.shipments (bảng Seq Scan: %v)", seq)
-			}
+			requireNoBigSeqScan(t, app, a, sql, args...)
 			if c.f.Report != nil {
 				requireFullPage(t, app, a, c.f)
 			}
@@ -197,6 +196,28 @@ func requireFullPage(t *testing.T, app *db.DB, tenant uuid.UUID, f queries.Order
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// requireNoBigSeqScan: sql không Seq Scan trên ord.orders hay fulfillment.shipments; đỏ thì in cả kế hoạch, vì máy thử
+// cục bộ không có dữ liệu này.
+func requireNoBigSeqScan(t *testing.T, app *db.DB, tenant uuid.UUID, sql string, args ...any) {
+	t.Helper()
+	seq := seqScans(t, app, tenant, sql, args...)
+	if !slices.Contains(seq, "orders") && !slices.Contains(seq, "shipments") {
+		return
+	}
+	var plan []string
+	if err := tenancy.WithTenant(t.Context(), app, tenant, func(tx pgx.Tx) error {
+		rows, err := tx.Query(t.Context(), "EXPLAIN (ANALYZE) "+sql, args...)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		plan, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Errorf("đọc kế hoạch để in: %v", err)
+	}
+	t.Errorf("kế hoạch Seq Scan trên ord.orders hay fulfillment.shipments (bảng Seq Scan: %v)\n%s", seq, strings.Join(plan, "\n"))
 }
 
 // seqScans chạy EXPLAIN (ANALYZE, FORMAT JSON) của sql bằng crm_app trong ngữ cảnh tenant và trả tên mọi bảng bị Seq
@@ -269,6 +290,7 @@ func TestOrderCountPlans(t *testing.T) {
 		{"đếm đuôi SĐT", queries.OrderFilter{Search: queries.OrderSearch{PhoneTail: "8765"}}},
 		{"đếm 7 ngày, lọc sản phẩm", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to, VariantID: &variant}},
 		{"đếm 7 ngày, hãng fake_b", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to, CarrierKey: "fake_b"}},
+		{"đếm ô báo cáo, ngày gửi hãng", queries.OrderFilter{Report: &queries.OrderReport{Basis: orderview.DateHandedOver, From: from, To: to}}},
 		{"đếm theo mã vận đơn", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", []uuid.UUID{uuid.New()})},
 	} {
 		sql, args := count(c.f)
@@ -281,9 +303,7 @@ func TestOrderCountPlans(t *testing.T) {
 	)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if seq := seqScans(t, app, a, c.sql, c.args...); slices.Contains(seq, "orders") || slices.Contains(seq, "shipments") {
-				t.Errorf("kế hoạch Seq Scan trên ord.orders hay fulfillment.shipments (bảng Seq Scan: %v)", seq)
-			}
+			requireNoBigSeqScan(t, app, a, c.sql, c.args...)
 		})
 	}
 }
