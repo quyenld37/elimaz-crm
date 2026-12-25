@@ -290,7 +290,8 @@ function page(q: URLSearchParams): Obj {
     if (!words.every((w) => hay.includes(w))) return false;
     if (code !== "" && ![p.code, ...p.variants.flatMap((v) => [v.sku, v.barcode])].some((x) => fold(x) === code))
       return false;
-    if (statuses.length === 0 ? p.status === "discontinued" : !statuses.includes(p.status)) return false;
+    // Gõ đúng mã thì ra cả hàng Ngừng bán, như máy chủ.
+    if (statuses.length === 0 ? p.status === "discontinued" && code === "" : !statuses.includes(p.status)) return false;
     if (category !== null && !inCategory.has(p.categoryId)) return false;
     const total = sumOf(variants.map((x) => x.stock));
     if (stockFilter === "in_stock" && total.onHand <= 0) return false;
