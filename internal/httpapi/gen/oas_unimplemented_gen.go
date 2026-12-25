@@ -938,8 +938,8 @@ func (UnimplementedHandler) CreateReplyTemplate(ctx context.Context, req *Create
 
 // CreateReturn implements createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn
-// đã giao; chưa đổi tồn (Task M2-22).
+// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
+// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
 //
 // POST /api/v1/orders/{id}/returns
 func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (r CreateReturnRes, _ error) {
@@ -1960,6 +1960,18 @@ func (UnimplementedHandler) GetSalesDiscountsReport(ctx context.Context, params 
 //
 // GET /api/v1/reports/sales/orders
 func (UnimplementedHandler) GetSalesOrdersReport(ctx context.Context, params GetSalesOrdersReportParams) (r GetSalesOrdersReportRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetSalesOverview implements getSalesOverview operation.
+//
+// Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam,
+// ở mọi trạng thái, kể cả đơn hủy và đơn hoàn (như Tổng quan của Nhanh); khác
+// getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền trên một số Page
+// chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/overview
+func (UnimplementedHandler) GetSalesOverview(ctx context.Context, params GetSalesOverviewParams) (r GetSalesOverviewRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

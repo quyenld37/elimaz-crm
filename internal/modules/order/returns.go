@@ -125,12 +125,14 @@ type ReturnReceived struct {
 	MissingQty   int32      `json:"missingQty"`
 }
 
-// CreateReturn tạo phiếu trả cho đơn orderID đã giao của người bán sellerID, trong tx của bên gọi: khóa đơn rồi dòng
-// đơn; đơn không delivered → ErrReturnNotAllowed; mỗi dòng: số trả ≤ số mua − Σ số của các phiếu chưa hủy (TD07,
-// WAT28) → không thì ErrReturnQtyExceeds; tiền hoàn từng dòng bằng pricing.RefundFor (đơn vị cuối nhận phần lẻ, WAT31).
+// CreateReturn tạo phiếu trả cho đơn orderID của người bán sellerID, trong tx của bên gọi: khóa đơn rồi dòng đơn. Phiếu
+// khách trả tạo được ở mọi trạng thái đơn, không xét đơn đã thu tiền hay đã xuất hàng chưa (như Nhanh, chủ shop
+// 24/12/2026); phiếu đổi của đơn không delivered → ErrReturnNotAllowed. Mỗi dòng: số trả ≤ số mua − Σ số của các phiếu
+// chưa hủy (TD07, WAT28; phiếu khách trả không tính phiếu hoàn của hãng) → không thì ErrReturnQtyExceeds; tiền hoàn từng
+// dòng bằng pricing.RefundFor (đơn vị cuối nhận phần lẻ, WAT31).
 // Phiếu requested, không đổi tồn, không đổi đơn gốc (AT14). exchange: tạo đơn thay thế bằng Create (OrderType
 // exchange, ReplacedReturnID, cùng khách, không mã) trong cùng tx, ghi replacement_order_id. Đầu vào sai, dòng không
-// thuộc đơn → ErrInvalidInput; không có đơn → ErrNotFound.
+// thuộc đơn → ErrInvalidInput; không có đơn, đơn đã xóa → ErrNotFound.
 func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID, in CreateReturnInput,
 	a Actor, now time.Time,
 ) (Return, error) {
@@ -142,7 +144,7 @@ func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID u
 	}
 	now = now.UTC()
 	q := store.New(tx)
-	b, err := lockForNewReturn(ctx, q, sellerID, orderID)
+	b, err := lockForNewReturn(ctx, q, sellerID, orderID, in.Kind)
 	if err != nil {
 		return Return{}, err
 	}
@@ -171,20 +173,25 @@ func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID u
 	return w.finishNewReturn(ctx, tx, q, b.order, id, lines)
 }
 
-// newReturnBase là đơn đã khóa (delivered) cùng dòng đơn đã khóa và dòng của các phiếu chưa hủy, trước khi tạo phiếu.
+// newReturnBase là đơn đã khóa cùng dòng đơn đã khóa và dòng của các phiếu chưa hủy, trước khi tạo phiếu.
 type newReturnBase struct {
 	order store.LockOrderRow
 	items []store.LockOrderItemsForReturnRow
 	prior []store.ReturnedLinesOfOrderRow
 }
 
-// lockForNewReturn khóa đơn orderID rồi dòng đơn, đọc dòng phiếu chưa hủy; đơn không delivered → ErrReturnNotAllowed.
-func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID uuid.UUID) (newReturnBase, error) {
-	o, err := lockOrder(ctx, q, sellerID, orderID)
+// lockForNewReturn khóa đơn orderID rồi dòng đơn, đọc dòng phiếu chưa hủy cho phiếu mới loại kind; đơn đã xóa →
+// ErrNotFound. Phiếu khách trả: đơn ở trạng thái nào cũng được, và phiếu hoàn của hãng không tính là khách đã trả (nó
+// luôn đủ mọi dòng, tính vào thì đơn đang hoàn, đã hoàn không tạo được phiếu nào). Loại khác: đơn không delivered →
+// ErrReturnNotAllowed. Phiếu giao một phần không tính phiếu khách trả tạo từ trước khi giao: số chưa giao là việc của
+// hãng, tính vào thì không ghi được lần giao.
+func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID uuid.UUID, kind string,
+) (newReturnBase, error) {
+	o, err := lockLiveOrder(ctx, q, sellerID, orderID)
 	if err != nil {
 		return newReturnBase{}, err
 	}
-	if o.Status != StatusDelivered {
+	if kind != ReturnCustomer && o.Status != StatusDelivered {
 		return newReturnBase{}, fmt.Errorf("%w: đơn %s chưa giao", ErrReturnNotAllowed, o.Status)
 	}
 	b := newReturnBase{order: o}
@@ -195,6 +202,9 @@ func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID u
 	}
 	if b.prior, err = q.ReturnedLinesOfOrder(ctx, orderID); err != nil {
 		return newReturnBase{}, fmt.Errorf("đọc phiếu trả của đơn: %w", err)
+	}
+	if other, ok := map[string]string{ReturnCustomer: ReturnCarrier, ReturnPartialDelivery: ReturnCustomer}[kind]; ok {
+		b.prior = slices.DeleteFunc(b.prior, func(p store.ReturnedLinesOfOrderRow) bool { return p.Kind == other })
 	}
 	return b, nil
 }

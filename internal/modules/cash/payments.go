@@ -160,7 +160,7 @@ func (s *Service) RecordPayment(ctx context.Context, tx pgx.Tx, tenantID uuid.UU
 		return PaymentView{}, fmt.Errorf("%w: đơn %s", ErrPaymentNotAllowed, snap.Status)
 	}
 	q := store.New(tx)
-	total, err := q.PaymentsTotal(ctx, in.OrderID)
+	total, err := q.OrderPaidTotal(ctx, in.OrderID)
 	if err != nil {
 		return PaymentView{}, fmt.Errorf("đọc tổng phiếu của đơn: %w", err)
 	}
