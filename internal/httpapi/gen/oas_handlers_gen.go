@@ -5932,6 +5932,34 @@ func (s *Server) handleCountOrdersRequest(args [0]string, argsEscaped bool, w ht
 					Name: "orderType",
 					In:   "query",
 				}: params.OrderType,
+				{
+					Name: "reportColumn",
+					In:   "query",
+				}: params.ReportColumn,
+				{
+					Name: "dateBasis",
+					In:   "query",
+				}: params.DateBasis,
+				{
+					Name: "reportFrom",
+					In:   "query",
+				}: params.ReportFrom,
+				{
+					Name: "reportTo",
+					In:   "query",
+				}: params.ReportTo,
+				{
+					Name: "unassigned",
+					In:   "query",
+				}: params.Unassigned,
+				{
+					Name: "noTrafficSource",
+					In:   "query",
+				}: params.NoTrafficSource,
+				{
+					Name: "pageId",
+					In:   "query",
+				}: params.PageId,
 			},
 			Raw: r,
 		}
@@ -17129,6 +17157,220 @@ func (s *Server) handleGetOrderSettingsRequest(args [0]string, argsEscaped bool,
 	}
 }
 
+// handleGetOrderSourceFunnelRequest handles getOrderSourceFunnel operation.
+//
+// Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một
+// dòng, ngay sau là các nguồn của kênh. Người chỉ có quyền trên một số Page chỉ
+// thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/source-funnel
+func (s *Server) handleGetOrderSourceFunnelRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetOrderSourceFunnelOperation,
+			ID:   "getOrderSourceFunnel",
+		}
+	)
+	params, err := decodeGetOrderSourceFunnelParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetOrderSourceFunnelRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetOrderSourceFunnelOperation,
+			OperationSummary: "Đơn theo kênh bán và nguồn: đơn tạo, hoàn hủy, còn lại, thành công (PR BC-4)",
+			OperationID:      "getOrderSourceFunnel",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "basis",
+					In:   "query",
+				}: params.Basis,
+				{
+					Name: "warehouseIds",
+					In:   "query",
+				}: params.WarehouseIds,
+				{
+					Name: "pageId",
+					In:   "query",
+				}: params.PageId,
+				{
+					Name: "sourceId",
+					In:   "query",
+				}: params.SourceId,
+				{
+					Name: "channel",
+					In:   "query",
+				}: params.Channel,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetOrderSourceFunnelParams
+			Response = GetOrderSourceFunnelRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetOrderSourceFunnelParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetOrderSourceFunnel(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetOrderSourceFunnel(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetOrderSourceFunnelResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetOrderStatusMatrixRequest handles getOrderStatusMatrix operation.
+//
+// Đơn giao hàng (orderType ship) chưa xóa, có ngày theo basis trong kỳ (giờ Việt Nam),
+// ở cột của trạng thái hiện tại; tổng mọi cột theo ngày tạo bằng
+// getSalesOverview. Chỉ có dòng có đơn. Mở danh sách của một ô bằng listOrders với
+// reportColumn, dateBasis, reportFrom, reportTo: cùng điều kiện nên cùng số đơn. Người
+// chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/status-matrix
+func (s *Server) handleGetOrderStatusMatrixRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetOrderStatusMatrixOperation,
+			ID:   "getOrderStatusMatrix",
+		}
+	)
+	params, err := decodeGetOrderStatusMatrixParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetOrderStatusMatrixRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetOrderStatusMatrixOperation,
+			OperationSummary: "Đơn hàng theo trạng thái: mỗi đơn đúng một trong 17 cột, chia dòng theo ngày, tháng, kho, nhân viên hay nguồn (PR BC-4)",
+			OperationID:      "getOrderStatusMatrix",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "basis",
+					In:   "query",
+				}: params.Basis,
+				{
+					Name: "rowBy",
+					In:   "query",
+				}: params.RowBy,
+				{
+					Name: "warehouseIds",
+					In:   "query",
+				}: params.WarehouseIds,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetOrderStatusMatrixParams
+			Response = GetOrderStatusMatrixRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetOrderStatusMatrixParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetOrderStatusMatrix(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetOrderStatusMatrix(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetOrderStatusMatrixResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetOrderTimelineRequest handles getOrderTimeline operation.
 //
 // M3 (Task M3-28) thêm mục kind shipment (sự kiện vận đơn), payment (phiếu thu, hoàn
@@ -26326,6 +26568,34 @@ func (s *Server) handleListOrdersRequest(args [0]string, argsEscaped bool, w htt
 					Name: "orderType",
 					In:   "query",
 				}: params.OrderType,
+				{
+					Name: "reportColumn",
+					In:   "query",
+				}: params.ReportColumn,
+				{
+					Name: "dateBasis",
+					In:   "query",
+				}: params.DateBasis,
+				{
+					Name: "reportFrom",
+					In:   "query",
+				}: params.ReportFrom,
+				{
+					Name: "reportTo",
+					In:   "query",
+				}: params.ReportTo,
+				{
+					Name: "unassigned",
+					In:   "query",
+				}: params.Unassigned,
+				{
+					Name: "noTrafficSource",
+					In:   "query",
+				}: params.NoTrafficSource,
+				{
+					Name: "pageId",
+					In:   "query",
+				}: params.PageId,
 				{
 					Name: "cursor",
 					In:   "query",

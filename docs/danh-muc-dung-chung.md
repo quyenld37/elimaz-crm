@@ -1605,4 +1605,6 @@ export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./
 export type { Range } from "./range";
 export { thumbSrc } from "./thumb"; // Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb.
 export { failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
+export { orderSlots, provideOrderSlots } from "./orderSlots"; // Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ.
+export type { OrderSlots } from "./orderSlots";
 ```

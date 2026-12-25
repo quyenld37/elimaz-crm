@@ -434,6 +434,8 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/reports/sales/runs", OperationID: "createSalesReportRun", Permission: "report.sales.read", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/sales/runs/{id}", OperationID: "getSalesReportRun", Permission: "report.sales.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/sales/runs/{id}/file", OperationID: "getSalesReportRunFile", Permission: "report.sales.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/reports/sales/source-funnel", OperationID: "getOrderSourceFunnel", Permission: "report.sales.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/reports/sales/status-matrix", OperationID: "getOrderStatusMatrix", Permission: "report.sales.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/reports/watch", OperationID: "getWatch", Permission: "reporting.launch.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/reports/watch/close", OperationID: "closeWatch", Permission: "reporting.launch.decide", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/returns", OperationID: "listReturns", Permission: "order.read", Auth: "access"},
