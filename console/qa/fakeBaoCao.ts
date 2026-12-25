@@ -278,19 +278,20 @@ function sellers(q: Query): PendingReports["sellers"] {
   const category = str(q.categoryId);
   const categories = CATEGORIES.filter((c) => c.id === category || c.parentId === category).map((c) => c.id);
   const needle = str(q.q);
+  // Kỳ dài gấp mấy lần 7 ngày thì bán gấp bấy nhiêu.
+  const weeks = daysOf(q).length / 7;
   const items = (none ? [] : sellerItems()).filter(
     (v) =>
       (category === "" || categories.includes(v.categoryId)) &&
       (needle === "" || v.sku === needle || v.sku.startsWith(`${needle}-`)),
   );
   const all = items.map((v): SellerRow & { productId: string; sku: string } => {
-    const period = `${v.sku}${q.from ?? ""}${q.to ?? ""}`;
     // Hai ca khó: mẫu đầu bán nhiều nhất mà hết hàng; một mẫu trả nhiều hơn bán (số âm).
     const best = v.sku === "EA27.044-XANH-S";
     const back = v.sku === "EA27.043-BE-S";
-    const sold = back ? 1 : (best ? 60 : 0) + 1 + seeded(`sq${period}`, 30);
-    const returned = back ? 4 : Math.min(sold, seeded(`rt${period}`, 3));
-    const discount = back ? 0 : seeded(`sc${period}`, 10) * 10_000;
+    const sold = back ? 1 : Math.ceil(((best ? 60 : 0) + 1 + seeded(`sq${v.sku}`, 30)) * weeks);
+    const returned = back ? 4 : Math.min(sold, Math.floor(seeded(`rt${v.sku}`, 3) * weeks));
+    const discount = back ? 0 : Math.floor(seeded(`sc${v.sku}`, 10) * weeks) * 10_000;
     const revenue = (sold - returned) * v.price - discount;
     return {
       key: v.sku,

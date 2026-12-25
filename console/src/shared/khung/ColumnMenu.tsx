@@ -30,7 +30,11 @@ export function ColumnMenu<Id extends string>({
           <Columns3 /> Cột
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex max-h-[70svh] w-80 flex-col gap-0 p-0">
+      <PopoverContent
+        align="end"
+        collisionPadding={8}
+        className="flex max-h-[min(70svh,var(--radix-popover-content-available-height))] w-80 flex-col gap-0 p-0"
+      >
         <div className="flex shrink-0 items-center justify-between border-b py-2 pr-3 pl-4 text-small font-semibold text-foreground-mid">
           Hiện cột <span>Ghim trái, phải</span>
         </div>
