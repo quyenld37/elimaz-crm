@@ -124,7 +124,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:t
   <div class="giua">Đơn {{maDon}} · {{ngayDat}}</div>
   ${BARCODE}
   <div class="tong">Tổng thu: {{tienThu}}</div>
-  <div class="ke"><b>Người gửi:</b> {{tenShop}} - {{sdtShop}}<br>{{diaChiShop}}</div>
+  <div class="ke"><b>Người gửi:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}<br>{{diaChiShop}}</div>
   <div class="ke"><b>Người nhận:</b> {{tenKhach}} - <b>{{sdt}}</b><br>{{diaChi}}</div>
   <table class="ke"><thead><tr><th>Sản phẩm</th><th>SL</th><th>Giá</th></tr></thead>
   <tbody>{{#sanPham}}<tr><td>{{ten}}</td><td>{{sl}}</td><td>{{gia}}</td></tr>{{/sanPham}}</tbody></table>
@@ -148,7 +148,7 @@ const NHAN: PrintKind = {
 <section class="phieu">
   <div class="o dau"><div class="logo">SPX Express</div><div>${BARCODE}</div><div>Mã đơn<br><b>{{maDon}}</b><div class="chia">{{maChia}}</div></div></div>
   <div class="hai">
-    <div class="o"><b>Từ:</b> {{tenShop}} - {{sdtShop}}<br>{{diaChiShop}}</div>
+    <div class="o"><b>Từ:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}<br>{{diaChiShop}}</div>
     <div class="o"><b>Đến:</b> <b>{{tenKhach}}</b> - <b>{{sdt}}</b><br>{{diaChi}}</div>
   </div>
   <div class="hai">
@@ -177,7 +177,7 @@ table{width:100%;border-collapse:collapse;margin:3mm 0}th,td{border:.3mm solid b
 .tong{text-align:right}.ky{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:8mm;padding-bottom:20mm}`,
   body: `
 <section class="phieu">
-  <b>{{tenShop}}</b><br>{{diaChiShop}} · {{sdtShop}}
+  <b>{{tenShop}}</b><br>{{diaChiShop}}{{#sdtShop}} · {{sdtShop}}{{/sdtShop}}
   <h1>Phiếu trả hàng</h1><div class="giua">{{maPhieu}} · {{ngay}} · Đơn gốc {{maDon}}</div>
   <p>Khách hàng: <b>{{tenKhach}}</b> - {{sdt}}</p>
   <table><thead><tr><th>STT</th><th>Sản phẩm</th><th>SL</th><th>Giá bán</th><th>Tiền trả</th></tr></thead>

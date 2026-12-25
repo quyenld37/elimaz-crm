@@ -62,7 +62,6 @@ Bấm thử và chụp trên **màn giả**, khách và SĐT bịa. Ảnh có ba
 
 - **Đơn nhiều món bị thiếu dòng hàng trên phiếu.** "4 phiếu 1 trang A4" với 20 món chỉ in được khoảng 14 dòng; "In nhãn"
   khoảng 7 dòng, tên dài thì ít hơn. Hộp In chưa báo gì. Đề xuất: hiện cảnh báo vàng trước khi in, như ở màn Mẫu in.
-- Shop chưa nhập SĐT thì nhãn và K80 in "ELIMAZ -", thừa dấu gạch.
 - Máy tính bảng: bảng phí ship phải kéo ngang mới thấy cột Phí.
 
 ## Chưa kiểm gì
