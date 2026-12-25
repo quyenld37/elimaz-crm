@@ -174,8 +174,8 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| CTV-1 | Test 5 đường tiền chưa có test | Opus | ⬜ Chưa |  | |
-| Màn 1 | Danh sách, thêm CTV, menu | Sonnet | ⬜ Chưa |  | |
+| CTV-1 | Test 5 đường tiền chưa có test | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/ctv-1-test-duong-tien-2512` |
+| Màn 1 | Danh sách, thêm CTV, menu | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/ctv-man-hinh-2512` |
 | Màn 2 | Hồ sơ CTV | Sonnet | ⬜ Chưa |  | |
 | Màn 3 | Thông tin nhận tiền | Opus | ⬜ Chưa |  | |
 | Màn 4 | Sổ hoa hồng, Cần xem | Sonnet | ⬜ Chưa |  | |
