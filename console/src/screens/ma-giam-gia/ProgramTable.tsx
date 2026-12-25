@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
   LockedItem,
@@ -22,6 +22,8 @@ import {
   formatCount,
   formatDate,
   type Columns,
+  ColumnTable,
+  ColumnHead,
 } from "../../shared/khung";
 import type { Program } from "./pendingApi";
 import type { ProgramColumnId } from "./programColumns";
@@ -173,56 +175,47 @@ export function DesktopTable({
   measure: Columns<ProgramColumnId>["measure"];
 }) {
   return (
-    <div ref={measure}>
-      {/* Kẻ nằm ở từng ô (border-separate): kẻ của dòng không đi theo cột ghim khi cuộn. */}
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={c.shown.map((s, i) => (
+        <ColumnHead
+          key={s.id}
+          col={s}
+          align={cn("h-auto py-2 leading-4 whitespace-normal", i === 0 && "pl-4", align(s.id))}
+        >
+          {s.label}
+        </ColumnHead>
+      ))}
+    >
+      <TableBody>
+        {rows.map((p) => (
+          <TableRow
+            key={p.id}
+            className="cursor-pointer border-0 bg-card transition-none hover:bg-muted has-aria-expanded:bg-muted"
+            onClick={(e) => {
+              // Bấm trong menu hay hộp nổi cũng bong bóng tới đây qua cây React: chỉ nhận cú bấm nằm trong dòng.
+              if (e.target instanceof Element && e.currentTarget.contains(e.target)) row.open(p);
+            }}
+          >
             {c.shown.map((s, i) => (
-              <TableHead
+              <TableCell
                 key={s.id}
-                style={{ width: s.width, ...s.style }}
+                style={s.style}
                 className={cn(
-                  "h-auto border-b py-2 text-small leading-4 font-semibold whitespace-normal text-foreground-mid",
+                  "border-b border-input py-2.5 whitespace-normal tabular-nums",
                   i === 0 && "pl-4",
                   align(s.id),
                   s.className,
                 )}
               >
-                {s.label}
-              </TableHead>
+                {cell(s.id, p, row)}
+              </TableCell>
             ))}
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((p) => (
-            <TableRow
-              key={p.id}
-              className="cursor-pointer border-0 bg-card transition-none hover:bg-muted has-aria-expanded:bg-muted"
-              onClick={(e) => {
-                // Bấm trong menu hay hộp nổi cũng bong bóng tới đây qua cây React: chỉ nhận cú bấm nằm trong dòng.
-                if (e.target instanceof Element && e.currentTarget.contains(e.target)) row.open(p);
-              }}
-            >
-              {c.shown.map((s, i) => (
-                <TableCell
-                  key={s.id}
-                  style={s.style}
-                  className={cn(
-                    "border-b border-input py-2.5 whitespace-normal tabular-nums",
-                    i === 0 && "pl-4",
-                    align(s.id),
-                    s.className,
-                  )}
-                >
-                  {cell(s.id, p, row)}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </ColumnTable>
   );
 }
 

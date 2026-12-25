@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
+import { khachGia } from "./fakeKhach.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
@@ -61,7 +62,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -70,6 +71,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const idem = req.headers["idempotency-key"];
         send(
           khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             donGia(method, url, body) ??
             fakeResponse(spec, method, pathname, profile),
         );

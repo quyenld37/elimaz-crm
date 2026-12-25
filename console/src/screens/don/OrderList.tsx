@@ -2,7 +2,7 @@
 // cuộn. Bộ lọc và đơn đang mở nằm trong đường link; ô tìm thì không, vì có thể là SĐT khách và đường link vào log.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ChevronDown, Lock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   countOrders,
@@ -55,6 +55,7 @@ import {
   useColumns,
   usePerms,
   vnMidnight,
+  patchParams,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import {
@@ -74,6 +75,7 @@ import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
 import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
+import { fromNewOrderLink, fromOrderLink } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import { reportListQuery, type OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
@@ -92,18 +94,11 @@ const isNarrow = () => window.matchMedia(NARROW).matches;
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
 function useFilters() {
   const [sp, setSp] = useSearchParams();
+  const from: unknown = useLocation().state;
   const set = (patch: Record<string, string>) => {
-    setSp(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v === "") next.delete(k);
-          else next.set(k, v);
-        }
-        return next;
-      },
-      { replace: true },
-    );
+    // Còn mở popup đơn thì giữ dấu "đi từ màn khác", để đổi tab rồi đóng vẫn về đúng chỗ.
+    const keep = (patch.don ?? sp.get("don") ?? "") !== "";
+    setSp((prev) => patchParams(prev, patch), { replace: true, ...(keep ? { state: from } : {}) });
   };
   const tab = TABS.find((t) => t.key === sp.get("nhom") && t.slice !== undefined) ?? TABS[0];
   const status = STATUS_FILTERS.find((s) => s.key === sp.get("tt"));
@@ -208,6 +203,11 @@ function useLiveReload() {
 export function OrderList() {
   const f = useFilters();
   const { can } = usePerms();
+  // Form Thêm đơn mở từ màn Khách: đóng hay lưu xong thì lùi về đó. In thì in xong mới về.
+  const navigate = useNavigate();
+  const from: unknown = useLocation().state;
+  const goBack = fromNewOrderLink(from);
+  const [backAfterPrint, setBackAfterPrint] = useState(false);
   const sources = useSources();
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
@@ -487,7 +487,8 @@ export function OrderList() {
             f.set({ don: id, tab: "" });
           }}
           onClose={() => {
-            f.set({ don: "", tab: "" });
+            if (fromOrderLink(from)) void navigate(-1);
+            else f.set({ don: "", tab: "" });
           }}
           onPrint={setPrinting}
         />
@@ -499,10 +500,23 @@ export function OrderList() {
           draft={copying ?? undefined}
           onClose={() => {
             setCopying(null);
-            f.set({ moi: "" });
+            if (goBack) void navigate(-1);
+            else f.set({ moi: "" });
           }}
+          {...(goBack
+            ? {
+                onOpenOrder: (o) => {
+                  void navigate(`/don?don=${o.id}${o.label === "confirmed" ? "&tab=gui" : ""}`);
+                },
+              }
+            : {})}
           onSaved={(o, print) => {
             setCopying(null);
+            if (goBack && !print) {
+              void navigate(-1);
+              return;
+            }
+            setBackAfterPrint(goBack);
             // Đơn mới phải thấy được ngay ở đầu danh sách, dù đang lọc gì.
             search.clear();
             f.set({
@@ -523,6 +537,8 @@ export function OrderList() {
           ids={printing}
           onClose={() => {
             setPrinting(null);
+            if (backAfterPrint) void navigate(-1);
+            setBackAfterPrint(false);
           }}
         />
       )}

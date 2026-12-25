@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { ChevronDown, Ellipsis, Lock, Plus, Search, Settings2, X } from "lucide-react";
+import { ChevronDown, Ellipsis, Lock, Search, Settings2, X } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,6 +35,9 @@ import {
   useColumns,
   useDebounced,
   usePerms,
+  useCursors,
+  patchParams,
+  CreateMenu,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { DateField } from "./DateField";
@@ -62,17 +65,7 @@ export function ProgramList() {
   const [sp, setSp] = useSearchParams();
   /** Chuỗi rỗng: bỏ khỏi đường link. */
   const set = (patch: Record<string, string>) => {
-    setSp(
-      (old) => {
-        const next = new URLSearchParams(old);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v === "") next.delete(k);
-          else next.set(k, v);
-        }
-        return next;
-      },
-      { replace: true },
-    );
+    setSp((old) => patchParams(old, patch), { replace: true });
   };
   const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
   const rawDay = sp.get("ngay") ?? "";
@@ -105,11 +98,8 @@ export function ProgramList() {
     limit: Number(size),
   };
   const filtered = q !== "" || codeQ !== "" || day !== "";
-  const filterKey = JSON.stringify(filter);
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const cursors = at.key === filterKey ? at.cursors : [];
-  const cursor = cursors.at(-1);
-  const query = { ...filter, ...(cursor === undefined ? {} : { cursor }) };
+  const { key: filterKey, cursors, cursor, page, goTo } = useCursors(filter);
+  const query = { ...filter, ...page };
   const list = useQuery({
     queryKey: queryKey(PROGRAM_TOPIC, "list", query),
     staleTime: 0,
@@ -149,11 +139,16 @@ export function ProgramList() {
           <>
             <MoreMenu />
             {canManage && (
-              <CreateMenu
-                onCoupon={() => {
-                  set({ sua: "moi" });
-                }}
-              />
+              <CreateMenu later="Thêm Voucher" className="max-md:h-11">
+                <DropdownMenuItem
+                  className="py-1.5"
+                  onSelect={() => {
+                    set({ sua: "moi" });
+                  }}
+                >
+                  Thêm Coupon
+                </DropdownMenuItem>
+              </CreateMenu>
             )}
           </>
         }
@@ -270,9 +265,7 @@ export function ProgramList() {
             onSize={(v) => {
               set({ dong: v === "50" ? "" : v });
             }}
-            {...pageNav(cursors, nextCursor, (next) => {
-              setAt({ key: filterKey, cursors: next });
-            })}
+            {...pageNav(cursors, nextCursor, goTo)}
           />
         )}
       </Card>
@@ -311,25 +304,6 @@ export function ProgramList() {
       )}
       {jobs.dialogs}
     </div>
-  );
-}
-
-function CreateMenu({ onCoupon }: { onCoupon: () => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="lg" className="h-10 max-md:h-11">
-          <Plus /> Thêm mới <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem className="py-1.5" onSelect={onCoupon}>
-          Thêm Coupon
-        </DropdownMenuItem>
-        <LockedItem text="Thêm Voucher" />
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

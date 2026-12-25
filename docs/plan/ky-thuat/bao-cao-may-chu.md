@@ -50,9 +50,11 @@ BC-4, BC-5 không chờ giá vốn lúc giao, làm trước được. BC-1 nên 
 - Cột `stock_reservations.unit_cost bigint NULL CHECK (unit_cost >= 0)`. Khi dòng giữ sang `consumed` (`Consume`, `ConsumeByItems`, `ConsumePartial`): ghi `variant_costs.avg_cost` lúc đó, trong cùng transaction; chưa có Giá vốn → NULL, không lấy Giá nhập thay.
 - `ReverseConsumption`: xóa về NULL. Giao lại thì ghi giá lúc giao lại.
 - Giao một phần: chỉ phần đã giao có giá vốn; phần quay về không tính.
-- Khóa: đọc `variant_costs` đúng chỗ ADR-46 đã xếp, ngay trước `stock_balances`.
 - View `inventory.order_item_costs_v (order_item_id, variant_id, warehouse_id, quantity, unit_cost)`: chỉ dòng `consumed`, `security_invoker`.
 - Không điền ngược đơn cũ: không biết giá lúc đó.
+- Mã thật khác plan (25/12): giao một phần không tách dòng giữ hàng, dòng vẫn `in_transit` với số còn lại. Nên thêm cột `partial_unit_cost`, và view có thêm dòng cho phần đã giao đó (số cái lấy từ sổ `consume_partial`). Một dòng đơn có thể có hai dòng trong view: BC-2 cộng lại.
+- `variant_costs` chỉ đọc, không khóa, sau khi đã khóa `stock_balances`; lý do ở ADR-46.
+- Giao đủ lại đúng dòng giữ hàng đã đảo hiện không có đường (có từ trước): sau khi đảo, vận đơn sang `returning`; tin "đã giao" mới của hãng bị bỏ qua, vào danh sách "Cần xem", đơn không về "đã giao".
 
 - [ ] **Bước 1: test thất bại.** `TestIssueCost_OnDeliver` (Giá vốn 150.000đ, giao 2 → dòng ghi 150.000đ). `TestIssueCost_NotChangedLater` (nhập thêm giá khác → dòng cũ vẫn 150.000đ). `TestIssueCost_Missing` → NULL. `TestIssueCost_Partial` (gửi 3, giao 2). `TestIssueCost_ReverseThenDeliver`. `TestIssueCost_ConcurrentReceipt`: giao và nhập kho cùng lúc, không deadlock, giá là một trong hai số hợp lệ.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
@@ -72,6 +74,7 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
 
 - API `getSalesRevenue`: `GET /api/v1/reports/sales/revenue`, tham số `from, to, groupBy, warehouseIds`; quyền `report.sales.read`. Thiếu `catalog.cost.read` → không có khóa `cost`, `profit`, `missingCost`.
 - Dòng bán: đơn `ship` đã giao xong (giao một phần thì chỉ phần đã giao). Hàng trả: dòng phiếu trả kho đã nhận, theo số thực nhận, giá lúc mua. Đơn trả (`customer_return`) **không** đọc như một đơn, tránh trừ hai lần.
+- Ngày của dòng bán là **lần giao cuối** của đơn, xét toàn bộ lịch sử (chủ shop chốt 25/12): giao tháng 11, bị đảo, giao lại tháng 12 thì chỉ ở tháng 12. Cùng luật với `anchorDelivered` (`orders_dynsql.go`). Test: `TestRevenue_Redelivered`.
 - `Placed` (Đơn đặt): tiền hàng chưa trừ chiết khấu của đơn `ship` tạo trong kỳ, đang ở các trạng thái plan việc 2 kể, trừ hàng trả nhận trong kỳ. Không lấy đơn hủy, đơn đang hoàn, đã hoàn.
 - Lợi nhuận khi có dòng thiếu giá vốn: tính trên các dòng có giá, bỏ cả doanh thu của dòng thiếu ra khỏi Lợi nhuận, đếm vào `missingCost`. Không coi giá vốn thiếu là 0đ.
 - Kỳ quá giới hạn xem tại chỗ → chạy nền qua `createSalesReportRun` như các báo cáo khác; kết quả chạy nền cũng lọc theo quyền giá.
@@ -118,7 +121,7 @@ type FunnelParams struct { Period Period; Basis DateBasis; WarehouseIDs, PageIDs
 ```
 
 - API `getOrderStatusMatrix` (`GET /api/v1/reports/sales/status-matrix`), `getOrderSourceFunnel` (`GET /api/v1/reports/sales/source-funnel`); quyền `report.sales.read`.
-- Chỉ đơn `ship`, chưa xóa. Tiền = `subtotal − discount_total`. Ngày: `created` theo `created_at`; `handed_over` theo lần đầu gửi hãng của vận đơn hiện hành; `delivered` theo ngày giao xong.
+- Chỉ đơn `ship`, chưa xóa. Tiền = `subtotal − discount_total`. Ngày: `created` theo `created_at`; `handed_over` theo lần đầu gửi hãng của vận đơn hiện hành; `delivered` theo lần giao xong cuối cùng (chủ shop chốt 25/12).
 - Khóa cột trùng `StatusCol` ở `bao-cao-man-hinh.md`. Đơn đang gửi hãng tính ở nhãn trước đó; đơn đang yêu cầu hủy cũng vậy (`LabelBefore`). `transfer`, `return_confirm` luôn 0. Gộp cột rút gọn và tiền cột Tổng do màn làm.
 - Kênh và nguồn: `Lost` = hủy + hoàn (cột Hủy và Chuyển hoàn của báo cáo Trạng thái); `Net` = `Created` − `Lost`.
 - Mở danh sách từ một ô: thêm bộ lọc `reportColumn` và `dateBasis` cho `listOrders`, dùng chung điều kiện SQL với ma trận, như TQ-2.

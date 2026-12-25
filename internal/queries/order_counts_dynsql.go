@@ -110,7 +110,7 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 // (điều kiện tìm theo khách là câu con trên o.customer_id); số dư COD chỉ nối khi lọc CODState. Vận đơn hiện hành đọc
 // bằng LATERAL … LIMIT 1 theo khóa chính (không có LIMIT ngoài như danh sách, phép nối thường — kể cả LATERAL không
 // LIMIT, bị kéo phẳng — làm planner băm cả bảng vận đơn); cột của
-// s đủ cho shipmentConds (id, status, carrier_key, label_printed_at).
+// s đủ cho shipmentConds (id, status, carrier_key, label_printed_at) và ReportDateCond (created_at).
 func orderCountSQL(f OrderFilter) (string, []any, error) {
 	f.Labels, f.CancelKinds, f.PackStep = nil, nil, ""
 	a := &sqlArgs{}
@@ -131,7 +131,7 @@ func orderCountSQL(f OrderFilter) (string, []any, error) {
        ` + group + `, count(*)
 FROM ord.orders_v AS o
 LEFT JOIN LATERAL (
-    SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at
+    SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at, sh.created_at
     FROM fulfillment.shipments_v AS sh
     WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
     LIMIT 1

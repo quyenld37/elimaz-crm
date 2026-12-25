@@ -31,7 +31,7 @@ const SCREENS: Screen[] = [
   scr("/cod/statements", "Đối soát COD", "Tiền", "p", { hidden: true }),
   scr("/san-pham", "Danh sách sản phẩm", "Sản phẩm"),
   scr("/kho/ton", "Tồn kho", "Kho"),
-  scr("/khach", "Khách hàng", "Khách hàng"),
+  scr("/khach", "Danh sách khách hàng", "Khách hàng"),
   scr("/website/banner", "Banner trang chủ", "Website", "p", { hidden: true }),
   scr("/website/khoa-dich-vu", "Khóa dịch vụ", "Website"),
   scr("/bao-cao/tong-quan", "Tổng quan", "Báo cáo"),
@@ -111,6 +111,24 @@ describe("buildMenu", () => {
       "Quà sinh nhật",
     ]);
     expect(flat(buildMenu(list, [grant("inventory.read")])).some((i) => i.key === "promo")).toBe(false);
+  });
+
+  it("Khách hàng: một mục con Danh sách khách hàng đứng đầu; dòng khóa đúng chữ và thứ tự, không có Góp ý bấm được", () => {
+    const item = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "customers");
+    expect(item?.path).toBe("/khach");
+    expect(item?.children.map((c) => c.label)).toEqual(["Danh sách khách hàng"]);
+    expect(item?.locked.map((g) => g.items)).toEqual([
+      [
+        "Thẻ khách hàng",
+        "Chăm sóc khách hàng",
+        "Cấp độ khách hàng",
+        "Nhóm khách hàng",
+        "Hình thức chăm sóc",
+        "Lý do chăm sóc",
+        "Góp ý từ website",
+      ],
+    ]);
+    expect(item?.children.some((c) => c.path.endsWith("gop-y"))).toBe(false);
   });
 
   it("HV10: Lên đơn không có trên menu", () => {

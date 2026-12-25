@@ -86,6 +86,11 @@ type OrderFilter struct {
 	StatusGroup orderview.StatusGroup
 	// OrderType: ship, exchange, customer_return (cột order_type); "" không lọc, loại lạ → ErrInvalidOrderFilter.
 	OrderType string
+	// Report: danh sách mở từ một ô báo cáo (cột, ngày, phạm vi Page); nil không lọc.
+	Report *OrderReport
+	// PageID: chỉ đơn của Page này. Unassigned: chỉ đơn chưa gán nhân viên. NoTrafficSource: chỉ đơn không rõ nguồn.
+	PageID                      *uuid.UUID
+	Unassigned, NoTrafficSource bool
 	// trackingShipments: vận đơn khớp TrackingCode, do resolveTracking điền (rỗng: không đơn nào khớp).
 	trackingShipments []uuid.UUID
 }
@@ -425,7 +430,8 @@ func (a *sqlArgs) add(v any) string {
 // orderListSQL dựng câu danh sách trên view: điều kiện seller_id luôn có (ADR-29), mọi giá trị là tham số ($n), chỉ
 // chuỗi hằng của OrderLabelCond, codCond ghép vào câu. Số dư COD đọc theo từng vận đơn (LATERAL: điều kiện shipment_id
 // đẩy xuống dưới GROUP BY của view, index cod_ledger_entries_shipment_account). Khách: hồ sơ thuộc nhóm gốc
-// (customer.customers_v, index customers_root rồi orders_customer_created). Lấy limit + 1 dòng để biết còn trang sau.
+// (customer.customers_v, index customers_root rồi orders_customer_created). Mở từ báo cáo (f.Report): vận đơn đọc theo
+// khóa chính của từng đơn (orderListShipmentByKey). Lấy limit + 1 dòng để biết còn trang sau.
 func orderListSQL(f OrderFilter, c OrderCursor, limit int) (string, []any, error) {
 	a := &sqlArgs{}
 	where, err := orderWhere(f, a)
@@ -435,7 +441,11 @@ func orderListSQL(f OrderFilter, c OrderCursor, limit int) (string, []any, error
 	if c != (OrderCursor{}) {
 		where = append(where, "(o.created_at, o.id) < ("+a.add(c.CreatedAt)+"::timestamptz, "+a.add(c.ID)+"::uuid)")
 	}
-	return orderListSelect + strings.Join(where, "\n  AND ") + `
+	shipment := orderListShipment
+	if f.Report != nil {
+		shipment = orderListShipmentByKey
+	}
+	return orderListSelect + shipment + orderListCOD + strings.Join(where, "\n  AND ") + `
 ORDER BY o.created_at DESC, o.id DESC
 LIMIT ` + a.add(limit+1), a.args, nil
 }
@@ -491,7 +501,8 @@ func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 	return append(append(where, ship...), searchConds(f.Search, a)...), nil
 }
 
-// groupAndTypeConds: điều kiện của nhóm trạng thái và loại đơn; giá trị lạ → ErrInvalidOrderFilter.
+// groupAndTypeConds: điều kiện của nhóm trạng thái, loại đơn và phần mở từ báo cáo (orderReportConds); giá trị lạ →
+// ErrInvalidOrderFilter.
 func groupAndTypeConds(f OrderFilter, a *sqlArgs) ([]string, error) {
 	var where []string
 	if f.StatusGroup != "" {
@@ -508,7 +519,11 @@ func groupAndTypeConds(f OrderFilter, a *sqlArgs) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("loại đơn lạ: %w", ErrInvalidOrderFilter)
 	}
-	return where, nil
+	report, err := orderReportConds(f, a)
+	if err != nil {
+		return nil, err
+	}
+	return append(where, report...), nil
 }
 
 // orderFieldConds: điều kiện trên cột của đơn (trạng thái, lý do chờ, kênh, nguồn, người phụ trách, ngày, nghi trùng,
@@ -608,7 +623,8 @@ func searchConds(s OrderSearch, a *sqlArgs) []string {
 	return where
 }
 
-// orderListSelect là phần SELECT … WHERE của orderListSQL (điều kiện nối sau).
+// orderListSelect, một trong hai cách nối vận đơn hiện hành, rồi orderListCOD là phần SELECT … WHERE của orderListSQL
+// (điều kiện nối sau).
 const orderListSelect = `SELECT o.id, o.code, o.status, o.pending_reason, o.packing_status, r.id, r.full_name, o.ship_phone,
        o.grand_total, o.cod_amount,
        COALESCE((SELECT sum(i.quantity) FROM ord.order_items_v AS i
@@ -625,8 +641,25 @@ const orderListSelect = `SELECT o.id, o.code, o.status, o.pending_reason, o.pack
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS r ON r.id = c.root_id
-LEFT JOIN fulfillment.shipments_v AS s ON s.id = o.current_shipment_id AND s.seller_id = o.seller_id
-LEFT JOIN LATERAL (
+`
+
+// orderListShipment để planner tự chọn chiều nối: lọc theo trạng thái vận đơn thì đi từ index của vận đơn.
+const orderListShipment = `LEFT JOIN fulfillment.shipments_v AS s ON s.id = o.current_shipment_id AND s.seller_id = o.seller_id
+`
+
+// orderListShipmentByKey cho cùng kết quả với orderListShipment (id là khóa chính) nhưng LIMIT 1 buộc đọc vận đơn theo
+// khóa chính của từng đơn, như orderCountSQL. Kỳ báo cáo cộng điều kiện cột (CASE, planner đoán rất ít đơn khớp) làm
+// phép nối thường băm cả bảng vận đơn.
+const orderListShipmentByKey = `LEFT JOIN LATERAL (
+    SELECT sh.id, sh.code, sh.carrier_key, sh.tracking_code, sh.status, sh.sub_status, sh.stuck_since, sh.needs_review,
+           sh.carrier_account_id, sh.mode, sh.label_printed_at, sh.created_at
+    FROM fulfillment.shipments_v AS sh
+    WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
+    LIMIT 1
+) AS s ON true
+`
+
+const orderListCOD = `LEFT JOIN LATERAL (
     SELECT b.shipment_id, b.to_collect, b.carrier_holding, b.shop_received
     FROM cash.shipment_cod_v AS b
     WHERE b.shipment_id = s.id

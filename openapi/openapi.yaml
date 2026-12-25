@@ -2231,6 +2231,13 @@ paths:
           description: 'Chỉ đơn thuộc loại đơn này'
           schema:
             $ref: "#/components/schemas/OrderType"
+        - $ref: "#/components/parameters/OrderReportColumns"
+        - $ref: "#/components/parameters/OrderReportDateBasis"
+        - $ref: "#/components/parameters/OrderReportFrom"
+        - $ref: "#/components/parameters/OrderReportTo"
+        - $ref: "#/components/parameters/OrderUnassigned"
+        - $ref: "#/components/parameters/OrderNoTrafficSource"
+        - $ref: "#/components/parameters/OrderPageID"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2347,6 +2354,13 @@ paths:
           description: 'Chỉ đơn thuộc loại đơn này'
           schema:
             $ref: "#/components/schemas/OrderType"
+        - $ref: "#/components/parameters/OrderReportColumns"
+        - $ref: "#/components/parameters/OrderReportDateBasis"
+        - $ref: "#/components/parameters/OrderReportFrom"
+        - $ref: "#/components/parameters/OrderReportTo"
+        - $ref: "#/components/parameters/OrderUnassigned"
+        - $ref: "#/components/parameters/OrderNoTrafficSource"
+        - $ref: "#/components/parameters/OrderPageID"
       responses:
         "200":
           description: countOrders
@@ -9319,6 +9333,62 @@ paths:
                 $ref: "#/components/schemas/SalesOverview"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/status-matrix:
+    get:
+      operationId: getOrderStatusMatrix
+      summary: 'Đơn hàng theo trạng thái: mỗi đơn đúng một trong 17 cột, chia dòng theo ngày, tháng, kho, nhân viên hay nguồn (PR BC-4)'
+      description: |
+        Đơn giao hàng (orderType ship) chưa xóa, có ngày theo basis trong kỳ (giờ Việt Nam), ở cột của trạng thái hiện
+        tại; tổng mọi cột theo ngày tạo bằng getSalesOverview. Chỉ có dòng có đơn. Mở danh sách của một ô bằng
+        listOrders với reportColumn, dateBasis, reportFrom, reportTo: cùng điều kiện nên cùng số đơn. Người chỉ có quyền
+        trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.sales.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - $ref: "#/components/parameters/ReportDateBasis"
+        - name: rowBy
+          in: query
+          required: true
+          description: 'Mỗi dòng là: day ngày, month tháng (cả hai theo basis), warehouse kho, staff nhân viên phụ trách, channel nguồn đơn (tab Kênh bán của Nhanh)'
+          schema:
+            type: string
+            enum: [day, month, warehouse, staff, channel]
+        - $ref: "#/components/parameters/ReportOrderWarehouseIDs"
+      responses:
+        "200":
+          description: getOrderStatusMatrix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderStatusMatrix"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/source-funnel:
+    get:
+      operationId: getOrderSourceFunnel
+      summary: 'Đơn theo kênh bán và nguồn: đơn tạo, hoàn hủy, còn lại, thành công (PR BC-4)'
+      description: |
+        Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một dòng, ngay sau là các nguồn của
+        kênh. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.sales.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - $ref: "#/components/parameters/ReportDateBasis"
+        - $ref: "#/components/parameters/ReportOrderWarehouseIDs"
+        - $ref: "#/components/parameters/ReportPageID"
+        - $ref: "#/components/parameters/ReportSourceID"
+        - $ref: "#/components/parameters/ReportChannel"
+      responses:
+        "200":
+          description: getOrderSourceFunnel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderSourceFunnel"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/todo:
     get:
       operationId: getTodo
@@ -12250,11 +12320,90 @@ components:
       name: basis
       in: query
       required: false
-      description: 'placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn về kho (Q4)'
+      description: 'placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao cuối của đơn) hay hoàn về kho (Q4)'
       schema:
         type: string
         enum: [placed, completed]
         default: placed
+    ReportDateBasis:
+      name: basis
+      in: query
+      required: false
+      description: Ngày xếp đơn vào kỳ; bỏ trống là ngày tạo
+      schema:
+        $ref: "#/components/schemas/OrderDateBasis"
+    ReportOrderWarehouseIDs:
+      name: warehouseIds
+      in: query
+      required: false
+      description: Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+      schema:
+        type: array
+        maxItems: 50
+        items:
+          type: string
+          format: uuid
+      explode: true
+    # Danh sách, số đếm đơn mở từ một ô báo cáo (PR BC-4).
+    OrderReportColumns:
+      name: reportColumn
+      in: query
+      required: false
+      description: >-
+        Chỉ đơn thuộc các cột này của báo cáo Đơn hàng theo trạng thái (lặp tham số cho nhiều cột). Có reportColumn,
+        dateBasis, reportFrom hay reportTo thì chỉ lấy đơn giao hàng, trong phạm vi Page của quyền report.sales.read, đúng
+        điều kiện của getOrderStatusMatrix; thiếu quyền đó → 403 forbidden
+      schema:
+        type: array
+        maxItems: 17
+        items:
+          $ref: "#/components/schemas/OrderReportColumn"
+      explode: true
+    OrderReportDateBasis:
+      name: dateBasis
+      in: query
+      required: false
+      description: Ngày mà reportFrom, reportTo lọc; bỏ trống là ngày tạo
+      schema:
+        $ref: "#/components/schemas/OrderDateBasis"
+    OrderReportFrom:
+      name: reportFrom
+      in: query
+      required: false
+      description: Ngày đầu (giờ Việt Nam, tính trọn ngày), gửi cùng reportTo; thiếu một trong hai → 400 invalid_input
+      schema:
+        type: string
+        format: date
+    OrderReportTo:
+      name: reportTo
+      in: query
+      required: false
+      description: Ngày cuối (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+      schema:
+        type: string
+        format: date
+    OrderUnassigned:
+      name: unassigned
+      in: query
+      required: false
+      description: 'true = chỉ đơn chưa gán nhân viên phụ trách; false như không gửi'
+      schema:
+        type: boolean
+    OrderNoTrafficSource:
+      name: noTrafficSource
+      in: query
+      required: false
+      description: 'true = chỉ đơn không rõ nguồn; false như không gửi'
+      schema:
+        type: boolean
+    OrderPageID:
+      name: pageId
+      in: query
+      required: false
+      description: Chỉ đơn của Page này (channel_accounts.id)
+      schema:
+        type: string
+        format: uuid
     ReportChannel:
       name: channel
       in: query
@@ -17973,6 +18122,19 @@ components:
       type: string
       description: 'Nhóm trạng thái của khối Đơn hàng ở Tổng quan: new Đơn mới / Chờ xử lý, packing Đang đóng gói, shipping Đang chuyển, cancelled_returned Đơn hoàn hủy'
       enum: [new, packing, shipping, cancelled_returned]
+    OrderReportColumn:
+      type: string
+      description: >-
+        Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm nháp, chờ duyệt giảm giá),
+        awaiting Chờ xác nhận, confirmed Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang
+        đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công, failed Thất
+        bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier HVC hủy, returning Đang hoàn,
+        return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn
+      enum: [new, awaiting, confirmed, out_of_stock, transfer, packing, packed, awaiting_pickup, shipping, delivered, failed, cancel_customer, cancel_system, cancel_carrier, returning, return_confirm, returned]
+    OrderDateBasis:
+      type: string
+      description: 'created ngày tạo đơn, handed_over ngày gửi hãng: lúc CRM tạo vận đơn hiện hành, kể cả khi hãng chưa nhận (đang gửi hãng); gửi lại không đổi ngày; đơn không còn vận đơn hiện hành (như đã hủy) không có ngày này. delivered lần giao xong cuối cùng'
+      enum: [created, handed_over, delivered]
     OrderType:
       type: string
       description: 'ship đơn giao hàng, exchange đơn đổi, customer_return khách trả hàng'
@@ -25559,6 +25721,120 @@ components:
           description: Số của kỳ đang xem theo ngày giờ Việt Nam và kênh; ngày, kênh không có đơn thì không có dòng
           items:
             $ref: "#/components/schemas/SalesOverviewDayRow"
+    OrderStatusCell:
+      type: object
+      required: [orders, amount]
+      description: 'orders: số đơn; amount: tiền hàng sau mọi giảm giá, không gồm phí ship'
+      properties:
+        orders:
+          $ref: "#/components/schemas/ReportCount"
+        amount:
+          $ref: "#/components/schemas/Money"
+    OrderStatusCells:
+      type: object
+      description: Đủ 17 cột của OrderReportColumn, cột không có đơn là 0
+      required: [new, awaiting, confirmed, out_of_stock, transfer, packing, packed, awaiting_pickup, shipping, delivered, failed, cancel_customer, cancel_system, cancel_carrier, returning, return_confirm, returned]
+      properties:
+        new:
+          $ref: "#/components/schemas/OrderStatusCell"
+        awaiting:
+          $ref: "#/components/schemas/OrderStatusCell"
+        confirmed:
+          $ref: "#/components/schemas/OrderStatusCell"
+        out_of_stock:
+          $ref: "#/components/schemas/OrderStatusCell"
+        transfer:
+          $ref: "#/components/schemas/OrderStatusCell"
+        packing:
+          $ref: "#/components/schemas/OrderStatusCell"
+        packed:
+          $ref: "#/components/schemas/OrderStatusCell"
+        awaiting_pickup:
+          $ref: "#/components/schemas/OrderStatusCell"
+        shipping:
+          $ref: "#/components/schemas/OrderStatusCell"
+        delivered:
+          $ref: "#/components/schemas/OrderStatusCell"
+        failed:
+          $ref: "#/components/schemas/OrderStatusCell"
+        cancel_customer:
+          $ref: "#/components/schemas/OrderStatusCell"
+        cancel_system:
+          $ref: "#/components/schemas/OrderStatusCell"
+        cancel_carrier:
+          $ref: "#/components/schemas/OrderStatusCell"
+        returning:
+          $ref: "#/components/schemas/OrderStatusCell"
+        return_confirm:
+          $ref: "#/components/schemas/OrderStatusCell"
+        returned:
+          $ref: "#/components/schemas/OrderStatusCell"
+    OrderStatusMatrixRow:
+      type: object
+      required: [key, label, cells]
+      properties:
+        key:
+          type: string
+          description: 'YYYY-MM-DD (day), YYYY-MM (month), mã kho, mã nhân viên hay none (chưa gán), mã nguồn hay none (không rõ nguồn); total ở dòng Tổng'
+        label:
+          type: string
+        cells:
+          $ref: "#/components/schemas/OrderStatusCells"
+    OrderStatusMatrix:
+      type: object
+      required: [from, to, rows, total]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rows:
+          type: array
+          description: Chỉ dòng có đơn; ngày, tháng mới nhất trước; kho, nhân viên, nguồn theo tên, none đứng cuối
+          items:
+            $ref: "#/components/schemas/OrderStatusMatrixRow"
+        total:
+          $ref: "#/components/schemas/OrderStatusMatrixRow"
+    OrderSourceFunnelRow:
+      type: object
+      required: [channel, label, created, lost, net, delivered]
+      description: 'created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công'
+      properties:
+        channel:
+          type: string
+          description: facebook, web, manual, unknown; rỗng ở dòng Tổng
+        sourceId:
+          type: string
+          description: Mã nguồn đơn, hay none (không rõ nguồn); không có ở dòng cả kênh và dòng Tổng
+        label:
+          type: string
+        created:
+          $ref: "#/components/schemas/OrderStatusCell"
+        lost:
+          $ref: "#/components/schemas/OrderStatusCell"
+        net:
+          $ref: "#/components/schemas/OrderStatusCell"
+        delivered:
+          $ref: "#/components/schemas/OrderStatusCell"
+    OrderSourceFunnel:
+      type: object
+      required: [from, to, rows, total]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rows:
+          type: array
+          description: Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
+          items:
+            $ref: "#/components/schemas/OrderSourceFunnelRow"
+        total:
+          $ref: "#/components/schemas/OrderSourceFunnelRow"
     SalesDashboardHourRow:
       type: object
       required: [hour, active]

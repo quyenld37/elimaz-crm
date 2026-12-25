@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
   type Columns,
@@ -25,6 +25,8 @@ import {
   formatDateTime,
   listTime,
   thumbSrc,
+  ColumnHead,
+  ColumnTable,
 } from "../../shared/khung";
 import { areaText, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
@@ -389,84 +391,76 @@ export function DesktopTable({
 }) {
   const n = rows.filter((o) => p.picked.has(o.id)).length;
   return (
-    <div ref={measure}>
-      {/* Kẻ nằm ở từng ô (border-separate): kẻ của dòng không đi theo cột ghim khi cuộn. */}
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
-            {c.shown.map((col) => (
-              <TableHead
-                key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn("border-b text-small font-semibold text-foreground-mid", ALIGN[col.id], col.className)}
-              >
-                {col.id === "pick" ? (
-                  <Checkbox
-                    aria-label="Chọn cả trang"
-                    checked={n === rows.length ? true : n > 0 ? "indeterminate" : false}
-                    onCheckedChange={(v) => {
-                      onPickAll(v === true);
-                    }}
-                  />
-                ) : col.id === "ship" && !c.has("note") ? (
-                  "Vận chuyển, ghi chú"
-                ) : (
-                  col.label
-                )}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        {rows.map((o) => {
-          const lines = linesOf(o);
-          const span = lines.length;
-          return (
-            <TableBody
-              key={o.id}
-              // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
-              className={cn(
-                "cursor-pointer bg-card hover:bg-muted",
-                (p.picked.has(o.id) || p.fresh === o.id) && "bg-primary-soft hover:bg-primary-soft",
-              )}
-              onClick={(e) => {
-                // Menu của dòng vẽ ở ngoài bảng nhưng sự kiện vẫn nổi lên đây; chỉ nhận cú bấm vào chính các ô.
-                if (e.target instanceof Element && e.currentTarget.contains(e.target)) p.open(o.id);
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={c.shown.map((col) => (
+        <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
+          {col.id === "pick" ? (
+            <Checkbox
+              aria-label="Chọn cả trang"
+              checked={n === rows.length ? true : n > 0 ? "indeterminate" : false}
+              onCheckedChange={(v) => {
+                onPickAll(v === true);
               }}
-            >
-              {lines.map((l, i) => (
-                <TableRow
-                  key={i}
-                  className="border-0 bg-inherit transition-none hover:bg-inherit has-aria-expanded:bg-inherit"
-                >
-                  {c.shown.map((col) => {
-                    const perLine = PER_LINE.includes(col.id);
-                    if (!perLine && i > 0) return null;
-                    return (
-                      <TableCell
-                        key={col.id}
-                        rowSpan={perLine ? undefined : span}
-                        style={col.style}
-                        onClick={col.id === "pick" || col.id === "status" ? stop : undefined}
-                        className={cn(
-                          "py-3 align-middle whitespace-normal",
-                          // Sản phẩm trong cùng một đơn ngăn bằng kẻ mảnh, nhạt hơn kẻ giữa hai đơn.
-                          perLine && i > 0 && "pt-2",
-                          perLine && i < span - 1 ? "border-b pb-2" : "border-b border-input",
-                          ALIGN[col.id],
-                          col.className,
-                        )}
-                      >
-                        <OrderCell id={col.id} o={o} l={l} p={p} c={c} />
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableBody>
-          );
-        })}
-      </Table>
-    </div>
+            />
+          ) : col.id === "ship" && !c.has("note") ? (
+            "Vận chuyển, ghi chú"
+          ) : (
+            col.label
+          )}
+        </ColumnHead>
+      ))}
+    >
+      {rows.map((o) => {
+        const lines = linesOf(o);
+        const span = lines.length;
+        return (
+          <TableBody
+            key={o.id}
+            // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
+            className={cn(
+              "cursor-pointer bg-card hover:bg-muted",
+              (p.picked.has(o.id) || p.fresh === o.id) && "bg-primary-soft hover:bg-primary-soft",
+            )}
+            onClick={(e) => {
+              // Menu của dòng vẽ ở ngoài bảng nhưng sự kiện vẫn nổi lên đây; chỉ nhận cú bấm vào chính các ô.
+              if (e.target instanceof Element && e.currentTarget.contains(e.target)) p.open(o.id);
+            }}
+          >
+            {lines.map((l, i) => (
+              <TableRow
+                key={i}
+                className="border-0 bg-inherit transition-none hover:bg-inherit has-aria-expanded:bg-inherit"
+              >
+                {c.shown.map((col) => {
+                  const perLine = PER_LINE.includes(col.id);
+                  if (!perLine && i > 0) return null;
+                  return (
+                    <TableCell
+                      key={col.id}
+                      rowSpan={perLine ? undefined : span}
+                      style={col.style}
+                      onClick={col.id === "pick" || col.id === "status" ? stop : undefined}
+                      className={cn(
+                        "py-3 align-middle whitespace-normal",
+                        // Sản phẩm trong cùng một đơn ngăn bằng kẻ mảnh, nhạt hơn kẻ giữa hai đơn.
+                        perLine && i > 0 && "pt-2",
+                        perLine && i < span - 1 ? "border-b pb-2" : "border-b border-input",
+                        ALIGN[col.id],
+                        col.className,
+                      )}
+                    >
+                      <OrderCell id={col.id} o={o} l={l} p={p} c={c} />
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        );
+      })}
+    </ColumnTable>
   );
 }
 

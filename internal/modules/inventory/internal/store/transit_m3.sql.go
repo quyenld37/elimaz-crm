@@ -13,9 +13,13 @@ import (
 )
 
 const consumeReservationPart = `-- name: ConsumeReservationPart :execrows
-UPDATE inventory.stock_reservations
-SET quantity = quantity - $1::int
-WHERE id = $2 AND state = 'in_transit' AND quantity > $1::int
+UPDATE inventory.stock_reservations AS r
+SET quantity = r.quantity - $1::int,
+    partial_unit_cost = (
+        SELECT c.avg_cost FROM inventory.variant_costs AS c
+        WHERE c.tenant_id = r.tenant_id AND c.variant_id = r.variant_id
+    )
+WHERE r.id = $2 AND r.state = 'in_transit' AND r.quantity > $1::int
 `
 
 type ConsumeReservationPartParams struct {
@@ -24,6 +28,8 @@ type ConsumeReservationPartParams struct {
 }
 
 // Giao một phần dòng giữ hàng đã khóa: bớt qty, phần còn lại vẫn in_transit (CHECK quantity > 0 giữ bởi quantity > qty).
+// partial_unit_cost (BC-1): Giá vốn lúc này của phần vừa giao, đọc như SetReservationState; số cái ở dòng sổ
+// consume_partial.
 func (q *Queries) ConsumeReservationPart(ctx context.Context, arg ConsumeReservationPartParams) (int64, error) {
 	result, err := q.db.Exec(ctx, consumeReservationPart, arg.Qty, arg.ID)
 	if err != nil {

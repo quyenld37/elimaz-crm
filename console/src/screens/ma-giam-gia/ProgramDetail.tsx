@@ -154,6 +154,21 @@ function Actions({ d, canManage, jobs, onEdit }: Omit<Props, "of" | "onClose"> &
 }
 
 function View({ d }: { d: Detail }) {
+  const facts: [string, ReactNode][] = [
+    [
+      "Mã",
+      <span key="code" className="-my-1 inline-flex min-w-0 items-center gap-1">
+        <span className="font-semibold break-all tabular-nums">{codeText(d)}</span>
+        {d.code !== null && <CopyButton code={d.code} />}
+      </span>,
+    ],
+    ["Mức giảm", describeTerms(d)],
+    ["Thời hạn", `${formatDate(d.validFrom)} đến hết ${lastDay(d.validTo)}`],
+    [
+      "Số lần sử dụng",
+      d.maxUses === null ? "Không giới hạn" : `${formatCount(d.maxUses)} lần${d.kind === "batch" ? " mỗi mã" : ""}`,
+    ],
+  ];
   return (
     <>
       {d.purpose !== "manual" && (
@@ -178,21 +193,12 @@ function View({ d }: { d: Detail }) {
       </Card>
       <Section title="Điều kiện">
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Item label="Mã">
-            <span className="-my-1 inline-flex min-w-0 items-center gap-1">
-              <span className="font-semibold break-all tabular-nums">{codeText(d)}</span>
-              {d.code !== null && <CopyButton code={d.code} />}
-            </span>
-          </Item>
-          <Item label="Mức giảm">{describeTerms(d)}</Item>
-          <Item label="Thời hạn">
-            {formatDate(d.validFrom)} đến hết {lastDay(d.validTo)}
-          </Item>
-          <Item label="Số lần sử dụng">
-            {d.maxUses === null
-              ? "Không giới hạn"
-              : `${formatCount(d.maxUses)} lần${d.kind === "batch" ? " mỗi mã" : ""}`}
-          </Item>
+          {facts.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-foreground-mid">{label}</dt>
+              <dd className="tabular-nums">{value}</dd>
+            </div>
+          ))}
         </dl>
       </Section>
       {d.kind === "batch" ? (
@@ -230,15 +236,6 @@ function Stat({ label, hint, children }: { label: string; hint?: string; childre
       <div className="text-foreground-mid">{label}</div>
       <div className="text-2xl font-bold tracking-tight tabular-nums">{children}</div>
       {hint !== undefined && <div className="text-xs text-foreground-mid">{hint}</div>}
-    </div>
-  );
-}
-
-function Item({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-foreground-mid">{label}</dt>
-      <dd className="tabular-nums">{children}</dd>
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
   pageRange,
   useDebounced,
   usePerms,
+  useCursors,
 } from "../../shared/khung";
 import { RedemptionPopup } from "./RedemptionTable";
 import { copyCode } from "./copyCode";
@@ -46,11 +47,8 @@ export function CodeTable({ batchId, quantity }: { batchId: string; quantity: nu
     ...(state === null ? {} : { codeState: state }),
     limit: Number(size),
   };
-  const filterKey = JSON.stringify(filter);
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const cursors = at.key === filterKey ? at.cursors : [];
-  const cursor = cursors.at(-1);
-  const query = { ...filter, ...(cursor === undefined ? {} : { cursor }) };
+  const { cursors, page, goTo } = useCursors(filter);
+  const query = { ...filter, ...page };
   const list = useQuery({
     queryKey: queryKey(PROGRAM_TOPIC, "codes", query),
     staleTime: 0,
@@ -219,9 +217,7 @@ export function CodeTable({ batchId, quantity }: { batchId: string; quantity: nu
           total={filtered ? undefined : quantity}
           size={size}
           onSize={setSize}
-          {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, (next) => {
-            setAt({ key: filterKey, cursors: next });
-          })}
+          {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, goTo)}
         />
       )}
       {opened !== null && (

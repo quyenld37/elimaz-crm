@@ -1,8 +1,8 @@
 // Thêm, sửa coupon (plan docs/plan/khuyen-mai.md việc 2), popup trên danh sách. Một mã thì tạo mã lẻ, nhiều mã thì tạo
 // một đợt; người dùng không phải biết khác biệt đó.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Lock, Save, X } from "lucide-react";
+import { Check, Lock, Save } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import {
   ErrorBlock,
-  FullDialog,
+  FormDialog,
   INPUT,
   LoadingLines,
   MoneyInput,
@@ -26,6 +26,8 @@ import {
   formatCount,
   isConflict,
   useLeaveGuard,
+  useReport,
+  type FormReport,
 } from "../../shared/khung";
 import { DateField } from "./DateField";
 import { LockedField } from "./LockedField";
@@ -80,28 +82,14 @@ export function ProgramForm({ of, ...p }: Props & { of: ProgramRef | null }) {
     },
   };
   return (
-    <FullDialog title={title} text="Nhập điều kiện giảm giá rồi lưu" onClose={close}>
-      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5 md:px-6">
-        <h2 className="text-2xl font-bold tracking-tight max-md:text-base">{title}</h2>
-        <Button variant="ghost" size="icon-lg" className="ml-auto" aria-label="Đóng" onClick={close}>
-          <X />
-        </Button>
-      </div>
+    <FormDialog title={title} text="Nhập điều kiện giảm giá rồi lưu" onClose={close}>
       {of === null ? <NewProgram {...inner} /> : <EditLoader of={of} {...inner} />}
       {leave.ask}
-    </FullDialog>
+    </FormDialog>
   );
 }
 
-interface Inner extends Props {
-  /** Báo cho khung: còn chữ chưa lưu, đang ghi. Gọi (false, false) trước khi tự đóng form. */
-  report: (dirty: boolean, busy: boolean) => void;
-}
-function useReport({ report }: Inner, dirty: boolean, busy: boolean) {
-  useEffect(() => {
-    report(dirty, busy);
-  });
-}
+type Inner = Props & FormReport;
 
 const warnUnfinished = () => {
   toast.warning("Chưa lưu được coupon", { description: "Còn ô chưa đúng, xem chữ đỏ ở từng ô." });
