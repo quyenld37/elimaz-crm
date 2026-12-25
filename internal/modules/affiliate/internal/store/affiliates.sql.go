@@ -166,24 +166,6 @@ func (q *Queries) CurrentTerms(ctx context.Context) (AffiliateTermsVersion, erro
 	return i, err
 }
 
-const eraseProfile = `-- name: EraseProfile :exec
-UPDATE affiliate.affiliate_payout_profiles
-SET id_number_enc = NULL, bank_account_enc = NULL, account_holder = 'ERASED', holder_matches = false,
-    verified_at = NULL, verified_by = NULL, updated_at = $1, version = version + 1
-WHERE affiliate_id = $2
-`
-
-type EraseProfileParams struct {
-	Now         time.Time
-	AffiliateID uuid.UUID
-}
-
-// Giữ mã số thuế đã mã hóa và 4 số cuối (nghĩa vụ lưu chứng từ, QĐ30).
-func (q *Queries) EraseProfile(ctx context.Context, arg EraseProfileParams) error {
-	_, err := q.db.Exec(ctx, eraseProfile, arg.Now, arg.AffiliateID)
-	return err
-}
-
 const findCustomerByPhone = `-- name: FindCustomerByPhone :one
 SELECT customer_id FROM customer.customer_identities_v WHERE kind = 'phone' AND value = $1 ORDER BY id LIMIT 1
 `
@@ -234,9 +216,10 @@ func (q *Queries) GetAffiliate(ctx context.Context, id uuid.UUID) (AffiliateAffi
 }
 
 const getAffiliateByWebAccount = `-- name: GetAffiliateByWebAccount :one
-SELECT id, tenant_id, code, web_account_id, customer_id, full_name, phone, email, tier, status, status_reason, channels, applied_via, terms_version_id, terms_accepted_at, identity_method, identity_note, identity_verified_at, identity_verified_by, approved_at, approved_by, erased_at, created_at, updated_at, version FROM affiliate.affiliates WHERE web_account_id = $1::text
+SELECT id, tenant_id, code, web_account_id, customer_id, full_name, phone, email, tier, status, status_reason, channels, applied_via, terms_version_id, terms_accepted_at, identity_method, identity_note, identity_verified_at, identity_verified_by, approved_at, approved_by, erased_at, created_at, updated_at, version FROM affiliate.affiliates WHERE web_account_id = $1::text AND erased_at IS NULL
 `
 
+// Bỏ hồ sơ đã xóa: tài khoản đăng ký lại có hồ sơ mới.
 func (q *Queries) GetAffiliateByWebAccount(ctx context.Context, webAccountID string) (AffiliateAffiliate, error) {
 	row := q.db.QueryRow(ctx, getAffiliateByWebAccount, webAccountID)
 	var i AffiliateAffiliate

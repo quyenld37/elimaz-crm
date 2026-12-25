@@ -298,6 +298,9 @@ func (h *handler) affiliateChange(ctx context.Context, id uuid.UUID, action stri
 			return nil, err
 		}
 		body := affiliateOut(f, true, cur)
+		if f.Version == before.Version { // không đổi gì (xóa lần hai): không thêm dòng nhật ký
+			return &body, nil
+		}
 		return &body, h.audit(ctx, tx, u, action, "affiliate", f.ID, affiliate.AuditFields(before), affiliate.AuditFields(f))
 	})
 	if err != nil {

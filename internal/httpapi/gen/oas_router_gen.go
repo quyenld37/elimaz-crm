@@ -17604,7 +17604,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = EraseAffiliatePersonalDataOperation
-												r.summary = "Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)"
+												r.summary = "Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)"
 												r.operationID = "eraseAffiliatePersonalData"
 												r.operationGroup = ""
 												r.pathPattern = "/api/v1/affiliates/{id}/erase-personal-data"

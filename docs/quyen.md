@@ -177,7 +177,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `affiliate.payout.prepare` | toàn shop | CTV | owner, manager, affiliate_manager | Lập, làm mới, hủy kỳ chi |
 | `affiliate.payout.approve` | toàn shop | CTV | owner, accountant | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền |
 | `affiliate.payout_profile.read` | toàn shop | CTV | owner, accountant | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |
-| `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa dữ liệu cá nhân |
+| `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa CTV (gắn cờ, giữ dữ liệu) |
 | `shop.settings.manage` | toàn shop | Cài đặt CD-1 | owner, manager | Cài đặt chung: sửa thông tin shop in lên phiếu (đọc chỉ cần đăng nhập). Migration 0817 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
 | `web.catalog.read` | none | M5 | | Khóa dịch vụ: đọc sản phẩm, giá, tồn cho website |
 | `web.orders.create` | none | M5 | | Khóa dịch vụ: tạo đơn web |
