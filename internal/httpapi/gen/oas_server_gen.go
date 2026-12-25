@@ -775,6 +775,14 @@ type Handler interface {
 	//
 	// DELETE /api/v1/coupons/{couponId}
 	DeleteCoupon(ctx context.Context, params DeleteCouponParams) (DeleteCouponRes, error)
+	// DeleteCouponBatch implements deleteCouponBatch operation.
+	//
+	// Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách;
+	// không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website
+	// (KM-2).
+	//
+	// DELETE /api/v1/coupon-batches/{batchId}
+	DeleteCouponBatch(ctx context.Context, params DeleteCouponBatchParams) (DeleteCouponBatchRes, error)
 	// DeleteCustomer implements deleteCustomer operation.
 	//
 	// Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -883,8 +891,9 @@ type Handler interface {
 	EndLiveSessionManually(ctx context.Context, params EndLiveSessionManuallyParams) (EndLiveSessionManuallyRes, error)
 	// EraseAffiliatePersonalData implements eraseAffiliatePersonalData operation.
 	//
-	// Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế,
-	// sổ, kỳ chi).
+	// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh,
+	// ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ mới. Gọi
+	// lại trên hồ sơ đã xóa thì không đổi gì.
 	//
 	// POST /api/v1/affiliates/{id}/erase-personal-data
 	EraseAffiliatePersonalData(ctx context.Context, req *AffiliateVersionRequest, params EraseAffiliatePersonalDataParams) (EraseAffiliatePersonalDataRes, error)
@@ -1453,6 +1462,14 @@ type Handler interface {
 	//
 	// GET /api/v1/shipments/{id}/cod
 	GetShipmentCod(ctx context.Context, params GetShipmentCodParams) (GetShipmentCodRes, error)
+	// GetShopProfile implements getShopProfile operation.
+	//
+	// Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường
+	// business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có
+	// trường.
+	//
+	// GET /api/v1/settings/shop
+	GetShopProfile(ctx context.Context) (GetShopProfileRes, error)
 	// GetStockDocument implements getStockDocument operation.
 	//
 	// Một phiếu kho kèm dòng.
@@ -1591,7 +1608,8 @@ type Handler interface {
 	// ListAdminUnits implements listAdminUnits operation.
 	//
 	// Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường.
-	// parent không phải mã tỉnh có trong danh mục → items rỗng.
+	// parent không phải mã tỉnh có trong danh mục → items rỗng. Chỉ cần đăng nhập
+	// (CD-1): form đơn, Cài đặt chung và phí ship đều cần.
 	//
 	// GET /api/v1/admin-units
 	ListAdminUnits(ctx context.Context, params ListAdminUnitsParams) (ListAdminUnitsRes, error)
@@ -2396,6 +2414,14 @@ type Handler interface {
 	//
 	// PUT /api/v1/customer-tags/{tagId}/rule
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
+	// PutShopProfile implements putShopProfile operation.
+	//
+	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
+	// SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước →
+	// 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+	//
+	// PUT /api/v1/settings/shop
+	PutShopProfile(ctx context.Context, req *PutShopProfileRequest, params PutShopProfileParams) (PutShopProfileRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
 	// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
@@ -3063,6 +3089,14 @@ type Handler interface {
 	//
 	// PATCH /api/v1/coupons/{couponId}
 	UpdateCoupon(ctx context.Context, req *UpdateCouponRequest, params UpdateCouponParams) (UpdateCouponRes, error)
+	// UpdateCouponBatch implements updateCouponBatch operation.
+	//
+	// Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã
+	// dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409
+	// coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2).
+	//
+	// PATCH /api/v1/coupon-batches/{batchId}
+	UpdateCouponBatch(ctx context.Context, req *UpdateCouponBatchRequest, params UpdateCouponBatchParams) (UpdateCouponBatchRes, error)
 	// UpdateCustomer implements updateCustomer operation.
 	//
 	// Sửa hồ sơ khách khi version còn khớp (Task M2-09).

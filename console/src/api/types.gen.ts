@@ -539,6 +539,7 @@ export type CreateOrderRequest = {
         variantId: string;
         qty: number;
         lineDiscount?: Money;
+        unitPrice?: Money;
     }>;
     shipAddress?: ShipAddress;
     shippingFee: Money;
@@ -599,6 +600,7 @@ export type Order = {
     customer?: OrderCustomer;
     shipAddress?: Address;
     addressComplete?: boolean;
+    suggestedAddress?: Address;
     warehouseId?: string;
     channel?: string;
     trafficSourceId?: string;
@@ -3301,7 +3303,7 @@ export type StocktakeShortage = {
     variantId: string;
     available: number;
     /**
-     * Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406)
+     * Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn
      */
     orders: Array<StocktakeShortOrder>;
 };
@@ -3857,12 +3859,13 @@ export type OrderLineInput = {
 
 export type EditOrderLine = {
     /**
-     * Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới
+     * Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới
      */
     itemId?: string;
     variantId: string;
     qty: number;
     lineDiscount?: Money;
+    unitPrice?: Money;
 };
 
 /**
@@ -4280,6 +4283,7 @@ export type CreateCouponRequest = {
     releaseOnCancel?: boolean;
     validFrom: string;
     validTo: string;
+    status?: CouponStatus;
     boundCustomerId?: string;
     boundPhone?: PhoneInput;
 };
@@ -4292,7 +4296,10 @@ export type UpdateCouponRequest = {
     name?: string;
     discountKind?: DiscountKind;
     value?: number;
-    maxDiscount?: Money;
+    /**
+     * Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+     */
+    maxDiscount?: number | null;
     minSubtotal?: Money;
     channels?: Array<OrderChannel>;
     maxUses?: number;
@@ -4311,11 +4318,34 @@ export type CreateCouponBatchRequest = {
      */
     quantity?: number;
     template: CouponTemplate;
+    status?: CouponStatus;
     boundPhones?: Array<PhoneInput>;
     /**
      * Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
      */
     codes?: Array<string>;
+};
+
+/**
+ * Đợt đã có mã dùng chỉ đổi được name, validTo, maxUses, status
+ */
+export type UpdateCouponBatchRequest = {
+    version: number;
+    name?: string;
+    discountKind?: DiscountKind;
+    value?: number;
+    /**
+     * Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+     */
+    maxDiscount?: number | null;
+    minSubtotal?: Money;
+    /**
+     * Số lần dùng của mỗi mã; nhỏ hơn số đã dùng của một mã → 422 max_uses_below_used
+     */
+    maxUses?: number;
+    validFrom?: string;
+    validTo?: string;
+    status?: CouponStatus;
 };
 
 export type CouponBatch = {
@@ -4326,6 +4356,11 @@ export type CouponBatch = {
     template: CouponTemplate;
     createdAt: string;
     purpose?: CouponBatchPurpose;
+    status?: CouponStatus;
+    /**
+     * Gửi lại khi sửa, xóa đợt (KM-2)
+     */
+    version?: number;
     /**
      * Số mã website đã trao cho khách (getCouponBatch, listCouponBatches)
      */
@@ -4619,6 +4654,44 @@ export type SetCarrierAccountStatusRequest = {
      * Có thì phải khớp (sai → 409 version_conflict)
      */
     version?: number;
+};
+
+/**
+ * Thông tin hộ kinh doanh, dùng in sổ kế toán; ô chưa nhập là chuỗi rỗng
+ */
+export type ShopBusinessProfile = {
+    name: string;
+    address: string;
+    /**
+     * Rỗng, 10 số, hoặc 13 số (được có gạch trước ba số cuối)
+     */
+    taxCode: string;
+    /**
+     * Địa điểm kinh doanh
+     */
+    place: string;
+};
+
+/**
+ * Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người có shop.settings.manage.
+ */
+export type ShopProfile = {
+    name: string;
+    phone: string;
+    address: string;
+    business?: ShopBusinessProfile;
+    version: number;
+};
+
+export type PutShopProfileRequest = {
+    version: number;
+    name: string;
+    /**
+     * Rỗng, hoặc SĐT nhập tay (0…, 84…, +84…)
+     */
+    phone: string;
+    address: string;
+    business?: ShopBusinessProfile;
 };
 
 /**
@@ -8108,7 +8181,10 @@ export type InventoryStockResponse = ({
 } & RunInBackground);
 
 export type InventoryStockTotals = {
-    quantity: ReportCount;
+    /**
+     * Tổng tồn (onHand); âm được khi có mã đang bán âm
+     */
+    quantity: number;
     held: ReportCount;
     inTransit: ReportCount;
     /**
@@ -10301,6 +10377,62 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetShopProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shop';
+};
+
+export type GetShopProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetShopProfileError = GetShopProfileErrors[keyof GetShopProfileErrors];
+
+export type GetShopProfileResponses = {
+    /**
+     * getShopProfile
+     */
+    200: ShopProfile;
+};
+
+export type GetShopProfileResponse = GetShopProfileResponses[keyof GetShopProfileResponses];
+
+export type PutShopProfileData = {
+    body: PutShopProfileRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shop';
+};
+
+export type PutShopProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutShopProfileError = PutShopProfileErrors[keyof PutShopProfileErrors];
+
+export type PutShopProfileResponses = {
+    /**
+     * putShopProfile
+     */
+    200: ShopProfile;
+};
+
+export type PutShopProfileResponse = PutShopProfileResponses[keyof PutShopProfileResponses];
 
 export type StreamData = {
     body?: never;
@@ -15175,6 +15307,44 @@ export type CreateCouponBatchResponses = {
 
 export type CreateCouponBatchResponse = CreateCouponBatchResponses[keyof CreateCouponBatchResponses];
 
+export type DeleteCouponBatchData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        batchId: string;
+    };
+    query: {
+        /**
+         * version của đợt lúc người dùng xem; đã đổi → 409 version_conflict
+         */
+        version: number;
+    };
+    url: '/api/v1/coupon-batches/{batchId}';
+};
+
+export type DeleteCouponBatchErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCouponBatchError = DeleteCouponBatchErrors[keyof DeleteCouponBatchErrors];
+
+export type DeleteCouponBatchResponses = {
+    /**
+     * deleteCouponBatch
+     */
+    204: void;
+};
+
+export type DeleteCouponBatchResponse = DeleteCouponBatchResponses[keyof DeleteCouponBatchResponses];
+
 export type GetCouponBatchData = {
     body?: never;
     path: {
@@ -15201,6 +15371,39 @@ export type GetCouponBatchResponses = {
 };
 
 export type GetCouponBatchResponse = GetCouponBatchResponses[keyof GetCouponBatchResponses];
+
+export type UpdateCouponBatchData = {
+    body: UpdateCouponBatchRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        batchId: string;
+    };
+    query?: never;
+    url: '/api/v1/coupon-batches/{batchId}';
+};
+
+export type UpdateCouponBatchErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCouponBatchError = UpdateCouponBatchErrors[keyof UpdateCouponBatchErrors];
+
+export type UpdateCouponBatchResponses = {
+    /**
+     * updateCouponBatch
+     */
+    200: CouponBatch;
+};
+
+export type UpdateCouponBatchResponse = UpdateCouponBatchResponses[keyof UpdateCouponBatchResponses];
 
 export type ListCouponRedemptionsData = {
     body?: never;
@@ -24497,7 +24700,7 @@ export type EraseAffiliatePersonalDataError = EraseAffiliatePersonalDataErrors[k
 
 export type EraseAffiliatePersonalDataResponses = {
     /**
-     * CTV sau khi xóa
+     * CTV đã gắn cờ đã xóa
      */
     200: Affiliate;
 };

@@ -75,7 +75,7 @@ describe("visibleReports", () => {
   });
 });
 
-const money = { placed: 500, delivered: 400, returnFee: 20, discount: 40, revenue: 360, cost: 200, profit: 180 };
+const money = { placed: 500, delivered: 400, discount: 40, revenue: 360, cost: 200, profit: 160 };
 
 describe("revenueColumns", () => {
   it("đủ 19 cột đúng thứ tự của Nhanh", () => {
@@ -109,18 +109,18 @@ describe("revenueColumns", () => {
       "retail",
       "wholesale",
       "bhmr",
+      "returnFee",
       "points",
       "vat",
       "revenueWithVat",
       "expected",
     ]);
   });
-  it("mặc định # , Thời gian và 6 cột số", () => {
+  it("mặc định # , Thời gian và 5 cột số", () => {
     expect(revenueColumns.filter((c) => c.later !== true && c.optional !== true).map((c) => c.label)).toEqual([
       "#",
       "Thời gian",
       "Đơn thành công",
-      "Phí trả hàng",
       "Chiết khấu",
       "Doanh thu",
       "Giá vốn",
@@ -138,16 +138,15 @@ describe("shareOfTotal", () => {
     expect(shareOfTotal({ key: "", ...money })).toEqual({
       placed: 1.25,
       delivered: 1,
-      returnFee: 0.05,
       discount: 0.1,
       revenue: 0.9,
       cost: 0.5,
-      profit: 0.45,
+      profit: 0.4,
     });
   });
   it("Đơn thành công bằng 0 thì không có tỷ lệ; không có giá vốn thì để trống", () => {
-    const none = shareOfTotal({ key: "", placed: 5, delivered: 0, returnFee: 0, discount: 0, revenue: 0 });
-    expect(Object.values(none)).toEqual([null, null, null, null, null, null, null]);
+    const none = shareOfTotal({ key: "", placed: 5, delivered: 0, discount: 0, revenue: 0 });
+    expect(Object.values(none)).toEqual([null, null, null, null, null, null]);
   });
 });
 

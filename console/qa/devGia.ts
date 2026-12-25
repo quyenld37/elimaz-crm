@@ -7,6 +7,8 @@ import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { hopChatGia, hopChatStream } from "./fakeHopChat.ts";
 import { khachGia } from "./fakeKhach.ts";
+import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
+import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
@@ -21,6 +23,12 @@ export function profileFrom(name: string | undefined): ProfileName {
     throw new Error(`CRM_HO_SO="${name}" không có; chọn một trong: ${Object.keys(PROFILES).join(", ")}`);
   }
   return name;
+}
+
+async function readBytes(req: IncomingMessage): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  for await (const chunk of req) parts.push(Buffer.from(chunk as Buffer));
+  return Buffer.concat(parts);
 }
 
 async function readJSON(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -39,8 +47,49 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       return;
     }
     if (pathname === "/api/v1/stream") {
-      // Kênh realtime: im, trừ tin bơm thử của Hộp chat giả.
+      // Kênh realtime: im, trừ tin bơm thử của Hộp chat giả; có nhịp tim như máy chủ.
       hopChatStream(res);
+      return;
+    }
+    const image = /^\/api\/v1\/gia\/san-pham\/anh\/([^/]+)$/u.exec(pathname)?.[1];
+    if (image !== undefined) {
+      if (req.method === "PUT") {
+        void readBytes(req).then((bytes) => {
+          putFile(image, bytes);
+          res.writeHead(200);
+          res.end();
+        });
+      } else {
+        const file = fileBytes(image);
+        res.writeHead(file?.bytes === undefined ? 404 : 200, { "content-type": file?.type ?? "text/plain" });
+        res.end(file?.bytes);
+      }
+      return;
+    }
+    // Kho và danh mục: màn Báo cáo, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
+    const ownLists =
+      req.method === "GET" &&
+      /^\/api\/v1\/(catalog\/categories|inventory\/warehouses)$/u.test(pathname) &&
+      /^\/(bao-cao|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
+        new URL(req.headers.referer ?? "/", "http://gia").pathname,
+      );
+    if (
+      profile === "thuong" &&
+      !ownLists &&
+      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|move-lines))/u.test(
+        pathname,
+      )
+    ) {
+      void readJSON(req).then((body) => {
+        const method = req.method ?? "GET";
+        const key = String(req.headers["idempotency-key"] ?? "");
+        const r =
+          sanPhamFormGia(method, url, body, key) ??
+          sanPhamGia(method, url, body) ??
+          fakeResponse(spec, method, pathname, profile);
+        if ("drop" in r) req.socket.destroy();
+        else send(r);
+      });
       return;
     }
     if (profile === "thuong" && hopChatGia(req, res, url)) return;
@@ -58,7 +107,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       const base = () => fakeResponse(spec, req.method ?? "GET", pathname, profile);
       const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base) : undefined;
       if (own !== undefined) {
-        send(own);
+        send(pathname === "/api/v1/me" ? { ...own, body: sanPhamGrants(own.body) } : own);
         return;
       }
     }
@@ -80,7 +129,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
-    send(fakeResponse(spec, req.method ?? "GET", pathname, profile));
+    const reply = fakeResponse(spec, req.method ?? "GET", pathname, profile);
+    send(pathname === "/api/v1/me" ? { ...reply, body: sanPhamGrants(reply.body) } : reply);
 
     function send(r: FakeResult) {
       if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
