@@ -12,13 +12,15 @@ Tệp này lớn dần theo từng task; Task 23 soát lại toàn bộ.
 - Header đề xuất cho mọi câu trả lời của `crm-console`:
 
   ```
-  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data: https://<tên miền ảnh>; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   ```
 
-  `connect-src 'self'` đủ cho client sinh và luồng `/api/v1/stream` vì cùng nguồn gốc. Thêm nguồn ảnh (kho tệp, M1)
-  thì thêm đúng tên miền đó vào `img-src`, không dùng `*`.
+  `connect-src 'self'` đủ cho client sinh và luồng `/api/v1/stream` vì cùng nguồn gốc. `<tên miền ảnh>` là
+  gốc của `FILES_PUBLIC_BASE_URL` (không kèm đường dẫn), không dùng `*`. `style-src 'unsafe-inline'` (chủ shop duyệt
+  26/12/2026): khung mẫu in, phiếu in viết kiểu ngay trong trang; thiếu thì phiếu in mất kiểu. Không thêm
+  `'unsafe-inline'` vào `script-src` hay `default-src`: mã nội tuyến vẫn phải bị chặn.
 - `index.html` gửi kèm `Cache-Control: no-cache`; tệp trong `assets/` có mã băm trong tên, gửi
   `Cache-Control: public, max-age=31536000, immutable`.
 - Luồng `/api/v1/stream` phải đi qua HTTP/2 suốt đường và không bị cổng vào giữ lại (buffering) (spec 04 mục 6).
