@@ -126,7 +126,7 @@ Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module;
 
 ## Phân quyền
 
-Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`. Bốn điểm chờ chủ shop xác nhận: cuối `docs/plan/phan-quyen.md`; chặn PQ-6, PQ-7.
+Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|

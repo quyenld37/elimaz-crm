@@ -63,7 +63,7 @@ Từ 25/12 chủ shop cho viết trước theo đợt: phiên code phải rà l�
 
 ## Đang chặn
 
-`tong.md` không còn câu nào chờ chủ shop. Phân quyền: bốn điểm chờ xác nhận ở cuối `phan-quyen.md`, chặn PQ-6 và PQ-7. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
+`tong.md` không còn câu nào chờ chủ shop. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
 
 Tiến độ từng task: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng) và `ky-thuat/tien-do-cac-module-con-lai.md` (còn lại).
 
@@ -87,3 +87,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 25/12/2026 · điều phối · Đơn hàng, Tổng quan, Báo cáo · viết plan chi tiết: Đơn hàng PR 5–13 và nối API; Tổng quan, Báo cáo đủ màn hình và máy chủ; thêm bảng tiến độ 8 module · đối số trên Nhanh (chỉ xem): Lợi nhuận ở Tổng quan không khớp báo cáo Doanh thu nên khóa hai cột Lợi nhuận, %DT theo luật đã chốt; chưa code dòng nào.
 - 25/12/2026 · điều phối · Phân quyền, Cài đặt, Khuyến mãi · viết plan kỹ thuật màn hình và máy chủ (17 việc màn hình, 14 PR máy chủ, 3 lần nối API) · xem lại trên Nhanh (chỉ xem): tab coupon, tự nhập mã, form phí ship báo khách, Mẫu in; chưa code dòng nào.
 - 25/12/2026 · điều phối · Tổng quan · dựng đủ 4 việc màn hình bằng dữ liệu giả trên `feat/tong-quan-man-hinh-2512`; máy chủ TQ-1, TQ-2 đã gộp · bằng chứng từng task ở `ky-thuat/tien-do-cac-module-con-lai.md`. Chờ chủ shop chốt giao diện; nối API còn chờ BC-3 cho khối Bán chạy.
+- 25/12/2026 · điều phối · Phân quyền · chủ shop chốt bốn điểm: SĐT và phiếu in đều theo ô phân quyền, mật khẩu từ 12 ký tự, phiên 12 giờ và tối đa 7 ngày · hết câu chờ, PQ-6 và PQ-7 không còn bị chặn.
