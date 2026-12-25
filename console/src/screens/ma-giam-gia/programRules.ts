@@ -1,6 +1,6 @@
 // Luật của màn Coupon: chữ mô tả mức giảm, số tiền giảm, menu dòng, ngày.
 import { formatCount, formatDate, formatMoney } from "../../shared/khung";
-import type { CodeState, Program, ProgramState, ProgramTab, Terms } from "./pendingApi";
+import type { CodeState, Program, ProgramState, ProgramTab, Terms } from "./programApi";
 
 export const TABS: readonly { key: ProgramTab; text: string }[] = [
   { key: "all", text: "Tất cả" },
@@ -33,7 +33,7 @@ export const valueText = (t: Pick<Terms, "discountKind" | "value">) =>
 export function describeTerms(t: Terms): string {
   return [
     `Giảm ${valueText(t)}`,
-    ...(t.discountKind === "percent" && t.maxDiscount !== null ? [`tối đa ${formatMoney(t.maxDiscount)}`] : []),
+    ...(t.discountKind === "percent" && t.maxDiscount !== undefined ? [`tối đa ${formatMoney(t.maxDiscount)}`] : []),
     t.minSubtotal > 0 ? `đơn từ ${formatMoney(t.minSubtotal)}` : "mọi đơn",
   ].join(", ");
 }
@@ -43,7 +43,7 @@ export function discountOf(t: Terms, base: number): number {
   if (base < t.minSubtotal) return 0;
   if (t.discountKind === "fixed") return Math.min(t.value, base);
   const d = Number((BigInt(base) * BigInt(t.value)) / 10_000n);
-  return t.maxDiscount === null ? d : Math.min(d, t.maxDiscount);
+  return t.maxDiscount === undefined ? d : Math.min(d, t.maxDiscount);
 }
 
 export type RowAction = "edit" | "disable" | "enable" | "delete";

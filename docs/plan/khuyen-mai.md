@@ -14,7 +14,7 @@ Làm (chủ shop đồng ý 23/12):
 - [x] 2. Thêm, sửa coupon
 - [x] 3. Xem một coupon: các mã, các đơn đã dùng
 - [ ] 4. Menu Khuyến mãi, tự kiểm (xong 25/12, bằng chứng: `bang-chung/khuyen-mai/`) → **chờ chủ shop chốt giao diện**
-- [ ] 5. Nối API thật
+- [x] 5. Nối API thật (25/12, chưa bấm màn với máy chủ thật)
 
 **Để sau, đang khóa:**
 

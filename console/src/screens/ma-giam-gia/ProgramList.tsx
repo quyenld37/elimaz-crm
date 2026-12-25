@@ -44,7 +44,7 @@ import { LockedField } from "./LockedField";
 import { ProgramDetail } from "./ProgramDetail";
 import { ProgramForm } from "./ProgramForm";
 import { DesktopTable, PhoneRow, type RowProps } from "./ProgramTable";
-import { countPrograms, listPrograms, type ProgramRef } from "./pendingApi";
+import { countPrograms, listPrograms, type ProgramRef } from "./programApi";
 import { LATER_COLUMNS, NARROW_HIDDEN, PROGRAM_COLUMNS, PROGRAM_COLUMNS_KEY } from "./programColumns";
 import { PROGRAM_TOPIC } from "./programData";
 import { TABS } from "./programRules";
