@@ -539,6 +539,7 @@ export type CreateOrderRequest = {
         variantId: string;
         qty: number;
         lineDiscount?: Money;
+        unitPrice?: Money;
     }>;
     shipAddress?: ShipAddress;
     shippingFee: Money;
@@ -3857,12 +3858,13 @@ export type OrderLineInput = {
 
 export type EditOrderLine = {
     /**
-     * Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới
+     * Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới
      */
     itemId?: string;
     variantId: string;
     qty: number;
     lineDiscount?: Money;
+    unitPrice?: Money;
 };
 
 /**
@@ -4619,6 +4621,44 @@ export type SetCarrierAccountStatusRequest = {
      * Có thì phải khớp (sai → 409 version_conflict)
      */
     version?: number;
+};
+
+/**
+ * Thông tin hộ kinh doanh, dùng in sổ kế toán; ô chưa nhập là chuỗi rỗng
+ */
+export type ShopBusinessProfile = {
+    name: string;
+    address: string;
+    /**
+     * Rỗng, 10 số, hoặc 13 số (được có gạch trước ba số cuối)
+     */
+    taxCode: string;
+    /**
+     * Địa điểm kinh doanh
+     */
+    place: string;
+};
+
+/**
+ * Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người có shop.settings.manage.
+ */
+export type ShopProfile = {
+    name: string;
+    phone: string;
+    address: string;
+    business?: ShopBusinessProfile;
+    version: number;
+};
+
+export type PutShopProfileRequest = {
+    version: number;
+    name: string;
+    /**
+     * Rỗng, hoặc SĐT nhập tay (0…, 84…, +84…)
+     */
+    phone: string;
+    address: string;
+    business?: ShopBusinessProfile;
 };
 
 /**
@@ -10301,6 +10341,62 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetShopProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shop';
+};
+
+export type GetShopProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetShopProfileError = GetShopProfileErrors[keyof GetShopProfileErrors];
+
+export type GetShopProfileResponses = {
+    /**
+     * getShopProfile
+     */
+    200: ShopProfile;
+};
+
+export type GetShopProfileResponse = GetShopProfileResponses[keyof GetShopProfileResponses];
+
+export type PutShopProfileData = {
+    body: PutShopProfileRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shop';
+};
+
+export type PutShopProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutShopProfileError = PutShopProfileErrors[keyof PutShopProfileErrors];
+
+export type PutShopProfileResponses = {
+    /**
+     * putShopProfile
+     */
+    200: ShopProfile;
+};
+
+export type PutShopProfileResponse = PutShopProfileResponses[keyof PutShopProfileResponses];
 
 export type StreamData = {
     body?: never;

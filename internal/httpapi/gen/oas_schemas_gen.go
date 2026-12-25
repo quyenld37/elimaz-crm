@@ -18261,6 +18261,9 @@ type CreateOrderRequestItemsItem struct {
 	VariantId    uuid.UUID `json:"variantId"`
 	Qty          int32     `json:"qty"`
 	LineDiscount OptMoney  `json:"lineDiscount"`
+	// Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn
+	// chốt live gửi → 400.
+	UnitPrice OptMoney `json:"unitPrice"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -18278,6 +18281,11 @@ func (s *CreateOrderRequestItemsItem) GetLineDiscount() OptMoney {
 	return s.LineDiscount
 }
 
+// GetUnitPrice returns the value of UnitPrice.
+func (s *CreateOrderRequestItemsItem) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *CreateOrderRequestItemsItem) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -18291,6 +18299,11 @@ func (s *CreateOrderRequestItemsItem) SetQty(val int32) {
 // SetLineDiscount sets the value of LineDiscount.
 func (s *CreateOrderRequestItemsItem) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *CreateOrderRequestItemsItem) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
 }
 
 // Dấu giới thiệu (affiliate, P2); chỉ chuỗi.
@@ -22299,11 +22312,14 @@ func (s *DispatchReviewReasonStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/EditOrderLine
 type EditOrderLine struct {
-	// Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới.
+	// Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới.
 	ItemId       OptUUID   `json:"itemId"`
 	VariantId    uuid.UUID `json:"variantId"`
 	Qty          int32     `json:"qty"`
 	LineDiscount OptMoney  `json:"lineDiscount"`
+	// Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá
+	// hiện hành. Đơn web, đơn chốt live gửi → 400.
+	UnitPrice OptMoney `json:"unitPrice"`
 }
 
 // GetItemId returns the value of ItemId.
@@ -22326,6 +22342,11 @@ func (s *EditOrderLine) GetLineDiscount() OptMoney {
 	return s.LineDiscount
 }
 
+// GetUnitPrice returns the value of UnitPrice.
+func (s *EditOrderLine) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
 // SetItemId sets the value of ItemId.
 func (s *EditOrderLine) SetItemId(val OptUUID) {
 	s.ItemId = val
@@ -22344,6 +22365,11 @@ func (s *EditOrderLine) SetQty(val int32) {
 // SetLineDiscount sets the value of LineDiscount.
 func (s *EditOrderLine) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *EditOrderLine) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
 }
 
 // Ref: #/components/schemas/EditPostedStockDocumentRequest
@@ -23141,6 +23167,7 @@ func (*ErrorStatusCode) getSalesReportRunFileRes()          {}
 func (*ErrorStatusCode) getSalesReportRunRes()              {}
 func (*ErrorStatusCode) getShipmentCodRes()                 {}
 func (*ErrorStatusCode) getShipmentRes()                    {}
+func (*ErrorStatusCode) getShopProfileRes()                 {}
 func (*ErrorStatusCode) getStockDocumentRes()               {}
 func (*ErrorStatusCode) getStockMoveRes()                   {}
 func (*ErrorStatusCode) getStocktakeCountImportRes()        {}
@@ -23276,6 +23303,7 @@ func (*ErrorStatusCode) publishProductsRes()                {}
 func (*ErrorStatusCode) putAffiliatePayoutProfileRes()      {}
 func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
+func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) receiveReturnRes()                  {}
 func (*ErrorStatusCode) recordAffiliatePayoutPaidRes()      {}
 func (*ErrorStatusCode) recordCallbackOutcomeRes()          {}
@@ -41358,6 +41386,52 @@ func (o OptShipmentStatus) Or(d ShipmentStatus) ShipmentStatus {
 	return d
 }
 
+// NewOptShopBusinessProfile returns new OptShopBusinessProfile with value set to v.
+func NewOptShopBusinessProfile(v ShopBusinessProfile) OptShopBusinessProfile {
+	return OptShopBusinessProfile{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptShopBusinessProfile is optional ShopBusinessProfile.
+type OptShopBusinessProfile struct {
+	Value ShopBusinessProfile
+	Set   bool
+}
+
+// IsSet returns true if OptShopBusinessProfile was set.
+func (o OptShopBusinessProfile) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptShopBusinessProfile) Reset() {
+	var v ShopBusinessProfile
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptShopBusinessProfile) SetTo(v ShopBusinessProfile) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptShopBusinessProfile) Get() (v ShopBusinessProfile, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptShopBusinessProfile) Or(d ShopBusinessProfile) ShopBusinessProfile {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignedMoney returns new OptSignedMoney with value set to v.
 func NewOptSignedMoney(v SignedMoney) OptSignedMoney {
 	return OptSignedMoney{
@@ -50793,6 +50867,66 @@ func (s *PutCustomerTagRuleRequest) SetEnabled(val bool) {
 // SetConditions sets the value of Conditions.
 func (s *PutCustomerTagRuleRequest) SetConditions(val []TagConditionInput) {
 	s.Conditions = val
+}
+
+// Ref: #/components/schemas/PutShopProfileRequest
+type PutShopProfileRequest struct {
+	Version int64  `json:"version"`
+	Name    string `json:"name"`
+	// Rỗng, hoặc SĐT nhập tay (0…, 84…, +84…).
+	Phone    string                 `json:"phone"`
+	Address  string                 `json:"address"`
+	Business OptShopBusinessProfile `json:"business"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PutShopProfileRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetName returns the value of Name.
+func (s *PutShopProfileRequest) GetName() string {
+	return s.Name
+}
+
+// GetPhone returns the value of Phone.
+func (s *PutShopProfileRequest) GetPhone() string {
+	return s.Phone
+}
+
+// GetAddress returns the value of Address.
+func (s *PutShopProfileRequest) GetAddress() string {
+	return s.Address
+}
+
+// GetBusiness returns the value of Business.
+func (s *PutShopProfileRequest) GetBusiness() OptShopBusinessProfile {
+	return s.Business
+}
+
+// SetVersion sets the value of Version.
+func (s *PutShopProfileRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetName sets the value of Name.
+func (s *PutShopProfileRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *PutShopProfileRequest) SetPhone(val string) {
+	s.Phone = val
+}
+
+// SetAddress sets the value of Address.
+func (s *PutShopProfileRequest) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetBusiness sets the value of Business.
+func (s *PutShopProfileRequest) SetBusiness(val OptShopBusinessProfile) {
+	s.Business = val
 }
 
 // Ref: #/components/schemas/QueueHealth
@@ -61384,6 +61518,121 @@ func (s *ShippingQuoteStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Thông tin hộ kinh doanh, dùng in sổ kế toán; ô chưa nhập là chuỗi rỗng.
+// Ref: #/components/schemas/ShopBusinessProfile
+type ShopBusinessProfile struct {
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	// Rỗng, 10 số, hoặc 13 số (được có gạch trước ba số cuối).
+	TaxCode string `json:"taxCode"`
+	// Địa điểm kinh doanh.
+	Place string `json:"place"`
+}
+
+// GetName returns the value of Name.
+func (s *ShopBusinessProfile) GetName() string {
+	return s.Name
+}
+
+// GetAddress returns the value of Address.
+func (s *ShopBusinessProfile) GetAddress() string {
+	return s.Address
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *ShopBusinessProfile) GetTaxCode() string {
+	return s.TaxCode
+}
+
+// GetPlace returns the value of Place.
+func (s *ShopBusinessProfile) GetPlace() string {
+	return s.Place
+}
+
+// SetName sets the value of Name.
+func (s *ShopBusinessProfile) SetName(val string) {
+	s.Name = val
+}
+
+// SetAddress sets the value of Address.
+func (s *ShopBusinessProfile) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *ShopBusinessProfile) SetTaxCode(val string) {
+	s.TaxCode = val
+}
+
+// SetPlace sets the value of Place.
+func (s *ShopBusinessProfile) SetPlace(val string) {
+	s.Place = val
+}
+
+// Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người
+// có shop.settings.manage.
+// Ref: #/components/schemas/ShopProfile
+type ShopProfile struct {
+	Name     string                 `json:"name"`
+	Phone    string                 `json:"phone"`
+	Address  string                 `json:"address"`
+	Business OptShopBusinessProfile `json:"business"`
+	Version  int64                  `json:"version"`
+}
+
+// GetName returns the value of Name.
+func (s *ShopProfile) GetName() string {
+	return s.Name
+}
+
+// GetPhone returns the value of Phone.
+func (s *ShopProfile) GetPhone() string {
+	return s.Phone
+}
+
+// GetAddress returns the value of Address.
+func (s *ShopProfile) GetAddress() string {
+	return s.Address
+}
+
+// GetBusiness returns the value of Business.
+func (s *ShopProfile) GetBusiness() OptShopBusinessProfile {
+	return s.Business
+}
+
+// GetVersion returns the value of Version.
+func (s *ShopProfile) GetVersion() int64 {
+	return s.Version
+}
+
+// SetName sets the value of Name.
+func (s *ShopProfile) SetName(val string) {
+	s.Name = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *ShopProfile) SetPhone(val string) {
+	s.Phone = val
+}
+
+// SetAddress sets the value of Address.
+func (s *ShopProfile) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetBusiness sets the value of Business.
+func (s *ShopProfile) SetBusiness(val OptShopBusinessProfile) {
+	s.Business = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ShopProfile) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*ShopProfile) getShopProfileRes() {}
+func (*ShopProfile) putShopProfileRes() {}
 
 type SignedMoney int64
 
