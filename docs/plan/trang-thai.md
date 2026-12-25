@@ -52,8 +52,8 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 9 | Hộp chat | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
-| 10 | CTV | xong 24/12 | chưa | chưa | chưa | chưa | chưa | chưa |
+| 9 | Hộp chat | xong 24/12 | xong 25/12 (`ky-thuat/hop-chat-*.md`) | chưa | chưa | chưa | chưa | chưa |
+| 10 | CTV | xong 24/12 | xong 25/12 (`ky-thuat/ctv-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | | Live, Sổ kế toán, Tiền COD, Website, Kênh bán | | | khóa | | khóa | khóa | |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
@@ -91,3 +91,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 25/12/2026 · điều phối · Phân quyền · chủ shop chốt bốn điểm: SĐT và phiếu in đều theo ô phân quyền, mật khẩu từ 12 ký tự, phiên 12 giờ và tối đa 7 ngày · hết câu chờ, PQ-6 và PQ-7 không còn bị chặn.
 - 25/12/2026 · điều phối · Tổng quan · chủ shop góp ý: bày lại khối Kênh bán, hiện Lợi nhuận và %DT, nhãn Mới màu xanh dương như Nhanh · commit `02482b82`, vitest 256 test đạt, tự bấm 1512, 768, 375. Chờ chủ shop chốt; thêm TQ-4 cho số lợi nhuận thật.
 - 25/12/2026 · điều phối · Tổng quan · **chủ shop chốt giao diện**; nối API thật ở pull request 64 · vitest 900 test đạt, tự bấm 1512, 768, 375. Còn TQ-4 (lợi nhuận), BC-3 (bán chạy), chưa đối số với database thật.
+- 25/12/2026 · điều phối · Hộp chat, CTV · viết xong plan kỹ thuật màn hình và máy chủ, chia thành 27 task vào bảng tiến độ · mới đối mã và tài liệu Pancake, chưa gọi API Pancake thật. Gửi tin thật và bật chương trình CTV vẫn cần chủ shop OK riêng.
