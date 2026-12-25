@@ -94,7 +94,7 @@ func isOrderEditRefusal(err error) bool {
 		order.ErrNotFound, order.ErrVersionConflict, order.ErrInvalidTransition, order.ErrLockedByShipment,
 		order.ErrAddressIncomplete, order.ErrDiscountNeedsApproval, order.ErrInvalidInput, order.ErrOutOfStock,
 		order.ErrNotForSale, order.ErrMixedSellers, order.ErrVariantNotFound, order.ErrTotalOverflow,
-		order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds, order.ErrTrafficSourceInactive,
+		order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds, order.ErrTrafficSourceInactive, order.ErrReturnNotAllowed,
 		promotion.ErrCouponRejected, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
 	} {
 		if errors.Is(err, e) {

@@ -147,7 +147,7 @@ func creditDue(ctx context.Context, q *store.Queries, ret exchangeRef, orderID u
 		snap.Status != order.StatusConfirmed) {
 		return due{}, nil
 	}
-	paid, err := q.PaymentsTotal(ctx, orderID)
+	paid, err := q.OrderPaidTotal(ctx, orderID)
 	if err != nil {
 		return due{}, fmt.Errorf("đọc tổng phiếu của đơn thay thế: %w", err)
 	}
