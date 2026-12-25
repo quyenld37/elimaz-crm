@@ -141,3 +141,38 @@ export function ListPending({
     </div>
   );
 }
+
+/** Danh sách đơn, sản phẩm đang tải: tám dòng cao như dòng thật; `children` là các ô xương của một dòng. */
+export function RowsLoading({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="divide-y" role="status" aria-label={label}>
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="flex h-20 items-center gap-6 px-4">
+          {children}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Một cặp nhãn, giá trị trong <dl>. */
+export function Fact({
+  label,
+  children,
+  className,
+  labelClassName,
+  valueClassName,
+}: {
+  label: string;
+  children: ReactNode;
+  className: string;
+  labelClassName: string;
+  valueClassName: string;
+}) {
+  return (
+    <div className={className}>
+      <dt className={labelClassName}>{label}</dt>
+      <dd className={valueClassName}>{children}</dd>
+    </div>
+  );
+}

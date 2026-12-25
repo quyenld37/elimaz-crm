@@ -9,7 +9,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingLines, Money, Section, StatusBadge } from "../../shared/khung";
+import { ErrorBlock, LoadingLines, Money, Section, StatusBadge, Fact } from "../../shared/khung";
 import { useAttributes } from "./attributeQuery";
 import { isProtected } from "./attributeRules";
 import { useCategories } from "./categoryQuery";
@@ -25,10 +25,14 @@ const Locked = () => <Lock aria-label="Đang khóa" className="size-3.5 text-mut
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 justify-between gap-3 border-b py-2">
-      <dt className="shrink-0 text-foreground-mid">{label}</dt>
-      <dd className="min-w-0 text-right font-semibold break-words tabular-nums">{children}</dd>
-    </div>
+    <Fact
+      label={label}
+      className="flex min-w-0 justify-between gap-3 border-b py-2"
+      labelClassName="shrink-0 text-foreground-mid"
+      valueClassName="min-w-0 text-right font-semibold break-words tabular-nums"
+    >
+      {children}
+    </Fact>
   );
 }
 

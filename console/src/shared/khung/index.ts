@@ -1,6 +1,17 @@
 // Khung dùng chung của giao diện (luật: DESIGN.md ở gốc apps/crm). Màn chỉ ghép từ đây và component shadcn.
 /** Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải. */
-export { EmptyBlock, ErrorBlock, ListPending, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks";
+export {
+  EmptyBlock,
+  ErrorBlock,
+  Fact,
+  ListPending,
+  LoadingLines,
+  Money,
+  PageHeader,
+  RowsLoading,
+  Section,
+  Thumb,
+} from "./blocks";
 /** Số, tiền, ngày giờ thành chữ; SĐT che giữa. */
 export {
   cleanPhone,
@@ -21,7 +32,7 @@ export { ColumnMenu } from "./ColumnMenu";
 export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
-export { ColumnHead, ColumnTable, columnHeads } from "./ColumnHead";
+export { ColumnHead, ColumnRows, ColumnTable, PickAll, columnHeads } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 /** Popup: đầu có biểu tượng, thân cuộn, chân nút. Không tự ghép Dialog ở màn. */
 export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup";
@@ -48,7 +59,7 @@ export {
 /** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ. */
 export { Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager";
 /** Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc. */
-export { patchParams, useCursors } from "./listState";
+export { patchParams, useCursors, usePickedCursors } from "./listState";
 /** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */
 export { Suggest, useDebounced } from "./Suggest";
 /** Ô tìm một sản phẩm (màu, size) theo mã hoặc tên. */
@@ -66,7 +77,7 @@ export { thumbSrc } from "./thumb";
 /** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
 export { failToast, isConflict } from "./failToast";
 /** Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc. */
-export { FilterSelect, RangeOptions, SearchBox } from "./filters";
+export { FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters";
 /** Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px. */
 export { useTableFit } from "./useTableFit";
 export type { Choice } from "./filters";

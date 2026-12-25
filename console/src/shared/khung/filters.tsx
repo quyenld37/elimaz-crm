@@ -1,6 +1,9 @@
 // Ô lọc và ô tìm trên thanh bộ lọc của danh sách.
-import { Lock, Search, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Lock, Search, SlidersHorizontal, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
 import { RANGES, RANGE_TEXT } from "./range";
@@ -104,5 +107,21 @@ export function SearchBox({
         </InputGroupAddon>
       )}
     </InputGroup>
+  );
+}
+
+/** Nút "Lọc thêm" (điện thoại: "Lọc") và hộp chứa các ô lọc còn lại. */
+export function MoreFilters({ phone, children }: { phone: boolean; children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="lg">
+          <SlidersHorizontal /> {phone ? "Lọc" : "Lọc thêm"}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex max-h-[70svh] w-72 flex-col gap-3 overflow-y-auto">
+        {children}
+      </PopoverContent>
+    </Popover>
   );
 }

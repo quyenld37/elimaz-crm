@@ -1,5 +1,5 @@
 // Màn Thuộc tính (plan việc 9): bảng, lọc ID, Tên, Mã, thêm, sửa, xóa; bấm tên mở popup giá trị.
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { ListPlus, Lock, Plus, Tags } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,8 @@ import {
   formatCount,
   useColumns,
   usePerms,
+  useTableFit,
 } from "../../shared/khung";
-import { subscribeMedia } from "../../shared/media";
 import { ATTRIBUTE_COLUMNS, ATTRIBUTE_COLUMNS_KEY, TIGHT_HIDDEN } from "./attributeColumns";
 import { AttributeForm } from "./AttributeForm";
 import { removeAttribute, useAttributes } from "./attributeQuery";
@@ -31,17 +31,13 @@ import { AttributeValues } from "./AttributeValues";
 import type { Attribute } from "../../api";
 import { ConfirmDelete } from "./ConfirmDelete";
 
-const TIGHT = "(width < 1100px)";
-const onTight = subscribeMedia(TIGHT);
-const isTight = () => window.matchMedia(TIGHT).matches;
-
 const NO_FILTER: AttributeFilter = { id: "", name: "", code: "" };
 
 export function AttributeList() {
   const { can, loaded } = usePerms();
   const canManage = can("catalog.manage");
   const phone = useIsMobile();
-  const tight = useSyncExternalStore(onTight, isTight);
+  const { tight } = useTableFit();
   const columns = useColumns(ATTRIBUTE_COLUMNS_KEY, ATTRIBUTE_COLUMNS, tight ? TIGHT_HIDDEN : []);
   const attributes = useAttributes();
   const [filter, setFilter] = useState(NO_FILTER);

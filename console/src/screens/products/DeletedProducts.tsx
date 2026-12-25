@@ -1,7 +1,7 @@
 // Tab Đã xóa của danh sách sản phẩm (plan việc 7): Ảnh, Mã, Tên, Ngày xóa, Khôi phục. DeletedItem chưa có ảnh bìa nên
 // cột Ảnh là ô không ảnh.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { listDeletedProducts, restoreProduct, type DeletedItem } from "../../api";
@@ -12,10 +12,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cn } from "cn";
 import {
+  ColumnHead,
   ColumnMenu,
+  ColumnRows,
+  ColumnTable,
   EmptyBlock,
   ErrorBlock,
   LoadingLines,
@@ -25,15 +26,11 @@ import {
   formatDateTime,
   isConflict,
   useColumns,
+  useTableFit,
   type Columns,
 } from "../../shared/khung";
 import { DELETED_COLUMNS, DELETED_COLUMNS_KEY, TIGHT_HIDDEN, type DeletedColumnId } from "./deletedColumns";
 import { restoreExpired } from "./productRules";
-import { subscribeMedia } from "../../shared/media";
-
-const TIGHT = "(width < 1100px)";
-const onTight = subscribeMedia(TIGHT);
-const isTight = () => window.matchMedia(TIGHT).matches;
 
 /** Máy chủ trả cả danh sách, tối đa chừng này, không có `nextCursor`: màn tự chia trang. */
 const DELETED_MAX = 200;
@@ -49,7 +46,7 @@ export function DeletedProducts({
 }) {
   const qc = useQueryClient();
   const phone = useIsMobile();
-  const tight = useSyncExternalStore(onTight, isTight);
+  const { tight } = useTableFit();
   const columns = useColumns(
     DELETED_COLUMNS_KEY,
     canManage ? DELETED_COLUMNS : DELETED_COLUMNS.filter((c) => c.id !== "restore"),
@@ -220,37 +217,16 @@ function DeletedTable({
   cell: (id: DeletedColumnId, row: DeletedItem) => ReactNode;
 }) {
   return (
-    <div ref={measure}>
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
-            {c.shown.map((col) => (
-              <TableHead
-                key={col.id}
-                style={{ ...col.style, width: col.width }}
-                className={cn("border-b text-small font-semibold text-foreground-mid", col.className)}
-              >
-                {col.label}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id} className="border-0 bg-card">
-              {c.shown.map((col) => (
-                <TableCell
-                  key={col.id}
-                  style={col.style}
-                  className={cn("border-b py-2 align-middle whitespace-normal", col.className)}
-                >
-                  {cell(col.id, row)}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={c.shown.map((col) => (
+        <ColumnHead key={col.id} col={col}>
+          {col.label}
+        </ColumnHead>
+      ))}
+    >
+      <ColumnRows rows={rows} shown={c.shown} cell={cell} />
+    </ColumnTable>
   );
 }

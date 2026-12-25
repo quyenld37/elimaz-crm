@@ -1,7 +1,7 @@
 // Tab XNK: từng lần nhập, xuất của sản phẩm trong 12 tháng gần nhất, cột như tab Sản phẩm xuất nhập kho. Chỉ dựng khi có
 // quyền xem kho. Màn phiếu chưa có nên mã phiếu, mã đơn chưa bấm được.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import {
   DAY_MS,
   EmptyBlock,
@@ -14,6 +14,8 @@ import {
   formatCount,
   formatDateTime,
   pageNav,
+  useCursors,
+  useTableFit,
 } from "../../shared/khung";
 import { listStockMoveLines, type Product } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -22,13 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "cn";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { MOVE_SOURCE_TEXT, signedQuantity, variantLabel, type MoveLine } from "../../shared/moveLine";
-import { subscribeMedia } from "../../shared/media";
 import { VariantSelect } from "./VariantSelect";
-
-/** Mười cột cần màn rộng; hẹp hơn thì mỗi lần nhập, xuất là một thẻ. */
-const CARDS = "(width < 1100px)";
-const onCards = subscribeMedia(CARDS);
-const isCards = () => window.matchMedia(CARDS).matches;
 
 const LATER = ["Lô", "Đơn vị tính", "Giá vốn", "Chiết khấu", "Số hóa đơn VAT"];
 
@@ -65,13 +61,11 @@ export function DetailMoves({
   variantId: string;
   onVariant: (id: string) => void;
 }) {
-  const cards = useSyncExternalStore(onCards, isCards);
+  // Mười cột cần màn rộng; hẹp hơn thì mỗi lần nhập, xuất là một thẻ.
+  const { tight: cards } = useTableFit();
   const known = product.variants.some((v) => v.id === variantId) ? variantId : "";
   const [size, setSize] = useState("50");
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const key = `${known}|${size}`;
-  const cursors = at.key === key ? at.cursors : [];
-  const cursor = cursors.at(-1);
+  const { cursors, cursor, page, goTo } = useCursors([known, size]);
   // Mốc cố định trong lúc tab mở, để sang trang không đổi khoảng ngày.
   const [from] = useState(() => new Date(Date.now() - 365 * DAY_MS).toISOString());
   const moves = useQuery({
@@ -85,7 +79,7 @@ export function DetailMoves({
             from,
             limit: Number(size),
             ...(known === "" ? {} : { variantId: known }),
-            ...(cursor === undefined ? {} : { cursor }),
+            ...page,
           },
         }),
       ),
@@ -189,9 +183,7 @@ export function DetailMoves({
             total={moves.isPlaceholderData ? undefined : moves.data.total}
             size={SIZES.find((s) => s === size) ?? "50"}
             onSize={setSize}
-            {...pageNav(cursors, moves.isPlaceholderData ? undefined : moves.data.nextCursor, (next) => {
-              setAt({ key, cursors: next });
-            })}
+            {...pageNav(cursors, moves.isPlaceholderData ? undefined : moves.data.nextCursor, goTo)}
           />
         </Card>
       )}

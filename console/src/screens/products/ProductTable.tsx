@@ -9,7 +9,6 @@ import {
   ChevronRight,
   CircleCheck,
   CircleSlash,
-  Ellipsis,
   Lock,
   Sparkles,
   type LucideIcon,
@@ -17,19 +16,16 @@ import {
 import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import { TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
+  ColumnTable,
+  PickAll,
   type Columns,
   LockedItem,
   Money,
+  RowMenuTrigger,
   StatusBadge,
   TEXT_LATER,
   Thumb,
@@ -88,11 +84,7 @@ function SaleBadge({ status }: { status: SaleStatus }) {
 function RowMenu({ p, row }: { p: RowProps; row: ProductRowApi }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="max-md:size-9" aria-label={`Thao tác với ${row.code}`}>
-          <Ellipsis />
-        </Button>
-      </DropdownMenuTrigger>
+      <RowMenuTrigger code={row.code} />
       <DropdownMenuContent align="end" className="w-52">
         <LockedItem text="Khuyến mại" />
         {p.canManage && (
@@ -358,83 +350,73 @@ export function DesktopTable({
 }) {
   const n = rows.filter((r) => p.picked.has(r.id)).length;
   return (
-    <div ref={measure}>
-      {/* Kẻ nằm ở từng ô (border-separate): kẻ của dòng không đi theo cột ghim khi cuộn. */}
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: c.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
-            {c.shown.map((col) => (
-              <TableHead
-                key={col.id}
-                style={{ ...col.style, width: col.width }}
-                aria-sort={
-                  sorted !== undefined && SORT_OF[col.id] === sorted.sort
-                    ? sorted.dir === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : undefined
-                }
-                className={cn(
-                  "border-b text-small font-semibold whitespace-normal text-foreground-mid",
-                  ALIGN[col.id],
-                  col.className,
-                )}
+    <ColumnTable
+      measure={measure}
+      width={c.total}
+      head={c.shown.map((col) => (
+        <TableHead
+          key={col.id}
+          style={{ ...col.style, width: col.width }}
+          aria-sort={
+            sorted !== undefined && SORT_OF[col.id] === sorted.sort
+              ? sorted.dir === "asc"
+                ? "ascending"
+                : "descending"
+              : undefined
+          }
+          className={cn(
+            "border-b text-small font-semibold whitespace-normal text-foreground-mid",
+            ALIGN[col.id],
+            col.className,
+          )}
+        >
+          {col.id === "pick" ? (
+            <PickAll picked={n} total={rows.length} onPickAll={onPickAll} />
+          ) : (
+            <Head id={col.id} label={col.label} sorted={sorted} onSort={onSort} />
+          )}
+        </TableHead>
+      ))}
+    >
+      {rows.map((row) => {
+        const lines = [undefined, ...(p.flipped.has(row.id) ? [] : row.variants)];
+        return (
+          <TableBody
+            key={row.id}
+            // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
+            className={cn("bg-card", p.picked.has(row.id) && "bg-primary-soft")}
+          >
+            {lines.map((v, i) => (
+              <TableRow
+                key={v?.id ?? row.id}
+                className="cursor-pointer border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit has-aria-expanded:hover:bg-muted"
+                onClick={(e) => {
+                  if (opens(e)) p.onOpen(row.id);
+                }}
               >
-                {col.id === "pick" ? (
-                  <Checkbox
-                    aria-label="Chọn cả trang"
-                    checked={n === rows.length ? true : n > 0 ? "indeterminate" : false}
-                    onCheckedChange={(v) => {
-                      onPickAll(v === true);
-                    }}
-                  />
-                ) : (
-                  <Head id={col.id} label={col.label} sorted={sorted} onSort={onSort} />
-                )}
-              </TableHead>
+                {c.shown.map((col) => (
+                  <TableCell
+                    key={col.id}
+                    style={col.style}
+                    data-no-open={col.id === "pick" || col.id === "menu" ? true : undefined}
+                    className={cn(
+                      "align-middle whitespace-normal",
+                      v === undefined ? "py-2.5" : "py-1.5",
+                      // Màu, size trong cùng sản phẩm ngăn bằng kẻ mảnh, nhạt hơn kẻ giữa hai sản phẩm.
+                      i < lines.length - 1 ? "border-b" : "border-b border-input",
+                      ALIGN[col.id],
+                      col.className,
+                    )}
+                  >
+                    <Cell id={col.id} row={row} v={v} p={p} c={c} />
+                  </TableCell>
+                ))}
+              </TableRow>
             ))}
-          </TableRow>
-        </TableHeader>
-        {rows.map((row) => {
-          const lines = [undefined, ...(p.flipped.has(row.id) ? [] : row.variants)];
-          return (
-            <TableBody
-              key={row.id}
-              // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
-              className={cn("bg-card", p.picked.has(row.id) && "bg-primary-soft")}
-            >
-              {lines.map((v, i) => (
-                <TableRow
-                  key={v?.id ?? row.id}
-                  className="cursor-pointer border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit has-aria-expanded:hover:bg-muted"
-                  onClick={(e) => {
-                    if (opens(e)) p.onOpen(row.id);
-                  }}
-                >
-                  {c.shown.map((col) => (
-                    <TableCell
-                      key={col.id}
-                      style={col.style}
-                      data-no-open={col.id === "pick" || col.id === "menu" ? true : undefined}
-                      className={cn(
-                        "align-middle whitespace-normal",
-                        v === undefined ? "py-2.5" : "py-1.5",
-                        // Màu, size trong cùng sản phẩm ngăn bằng kẻ mảnh, nhạt hơn kẻ giữa hai sản phẩm.
-                        i < lines.length - 1 ? "border-b" : "border-b border-input",
-                        ALIGN[col.id],
-                        col.className,
-                      )}
-                    >
-                      <Cell id={col.id} row={row} v={v} p={p} c={c} />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          );
-        })}
-      </Table>
-    </div>
+          </TableBody>
+        );
+      })}
+    </ColumnTable>
   );
 }
 
