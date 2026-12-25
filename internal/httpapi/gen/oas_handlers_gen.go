@@ -9606,8 +9606,8 @@ func (s *Server) handleCreateStaffRequest(args [0]string, argsEscaped bool, w ht
 
 // handleCreateStockDocumentRequest handles createStockDocument operation.
 //
-// Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà
-// cung cấp chỉ cho phiếu nhập.
+// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+// của phiếu.
 //
 // POST /api/v1/inventory/documents
 func (s *Server) handleCreateStockDocumentRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -23473,6 +23473,113 @@ func (s *Server) handleListCustomerMergeCandidatesRequest(args [1]string, argsEs
 	}
 }
 
+// handleListCustomerPurchasesRequest handles listCustomerPurchases operation.
+//
+// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+// công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
+// đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
+// 404 not_found; con trỏ hỏng → 400 invalid_input.
+//
+// GET /api/v1/customers/{id}/purchases
+func (s *Server) handleListCustomerPurchasesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListCustomerPurchasesOperation,
+			ID:   "listCustomerPurchases",
+		}
+	)
+	params, err := decodeListCustomerPurchasesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListCustomerPurchasesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListCustomerPurchasesOperation,
+			OperationSummary: "Món đã mua, đã trả của cả nhóm khách, mới nhất trước (KH-3)",
+			OperationID:      "listCustomerPurchases",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "type",
+					In:   "query",
+				}: params.Type,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListCustomerPurchasesParams
+			Response = ListCustomerPurchasesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListCustomerPurchasesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListCustomerPurchases(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListCustomerPurchases(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListCustomerPurchasesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListCustomerTagsRequest handles listCustomerTags operation.
 //
 // Mọi nhãn khách của shop (Task M2-12).
@@ -29380,8 +29487,8 @@ func (s *Server) handlePostOpeningStocktakeRequest(args [1]string, argsEscaped b
 
 // handlePostStockDocumentRequest handles postStockDocument operation.
 //
-// Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi
-// (insufficient_stock).
+// Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
+// phiếu.
 //
 // POST /api/v1/inventory/documents/{id}/post
 func (s *Server) handlePostStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -32375,7 +32482,8 @@ func (s *Server) handleReplaceStaffGrantsRequest(args [1]string, argsEscaped boo
 
 // handleReplaceStockDocumentLinesRequest handles replaceStockDocumentLines operation.
 //
-// Thay toàn bộ dòng của phiếu nháp khi version còn khớp.
+// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+// của phiếu.
 //
 // PUT /api/v1/inventory/documents/{id}/lines
 func (s *Server) handleReplaceStockDocumentLinesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35600,6 +35708,10 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 					Name: "limit",
 					In:   "query",
 				}: params.Limit,
+				{
+					Name: "activeOnly",
+					In:   "query",
+				}: params.ActiveOnly,
 			},
 			Raw: r,
 		}

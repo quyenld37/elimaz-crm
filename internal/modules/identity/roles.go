@@ -78,8 +78,8 @@ func defaultRoles() []RoleDef {
 			"conversation.t2.read",
 		}},
 		{Key: "warehouse", Name: "Kho", Permissions: []Permission{
-			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.stocktake", "fulfillment.read",
-			"fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
+			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
+			"fulfillment.read", "fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
 			// M2 (Task M2-01).
 			"order.read", "order.return.receive", "customer.read",
 			// M3 (Task M3-04).
