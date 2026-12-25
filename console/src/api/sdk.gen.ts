@@ -3677,7 +3677,8 @@ export const getSalesReportFilters = <ThrowOnError extends boolean = false>(opti
  *
  * date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn snapshot); ngày tương lai → 400 bad_date;
  * trước bản chụp đầu tiên hay ngày chưa chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là
- * tiền tố SKU. Dòng mọi ngăn bằng 0 bị ẩn.
+ * tiền tố SKU; search, stockLevel lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue (Có thể bán
+ * × giá) khi đọc số dư hôm nay; costValue cần thêm quyền catalog.cost.read.
  *
  */
 export const getInventoryStock = <ThrowOnError extends boolean = false>(options?: Options<GetInventoryStockData, ThrowOnError>): RequestResult<GetInventoryStockResponses, GetInventoryStockErrors, ThrowOnError> => (options?.client ?? client).get<GetInventoryStockResponses, GetInventoryStockErrors, ThrowOnError>({ url: '/api/v1/reports/inventory/stock', ...options });
@@ -3686,7 +3687,8 @@ export const getInventoryStock = <ThrowOnError extends boolean = false>(options?
  * Tổng tồn và giá trị tồn hôm nay của mọi kho người xem được thấy (Tổng quan, PR TQ-3)
  *
  * Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có thể bán × giá; Có thể bán âm thì
- * cộng số âm. Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost.
+ * cộng số âm. Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost,
+ * missingCostRows.
  *
  */
 export const getInventoryStockTotals = <ThrowOnError extends boolean = false>(options?: Options<GetInventoryStockTotalsData, ThrowOnError>): RequestResult<GetInventoryStockTotalsResponses, GetInventoryStockTotalsErrors, ThrowOnError> => (options?.client ?? client).get<GetInventoryStockTotalsResponses, GetInventoryStockTotalsErrors, ThrowOnError>({ url: '/api/v1/reports/inventory/stock/totals', ...options });

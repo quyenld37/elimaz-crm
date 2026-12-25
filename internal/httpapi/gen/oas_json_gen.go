@@ -60996,9 +60996,25 @@ func (s *InventoryStockRow) encodeFields(e *jx.Encoder) {
 		e.FieldStart("available")
 		e.Int64(s.Available)
 	}
+	{
+		e.FieldStart("productId")
+		json.EncodeUUID(e, s.ProductId)
+	}
+	{
+		if s.SaleValue.Set {
+			e.FieldStart("saleValue")
+			s.SaleValue.Encode(e)
+		}
+	}
+	{
+		if s.CostValue.Set {
+			e.FieldStart("costValue")
+			s.CostValue.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryStockRow = [12]string{
+var jsonFieldsNameOfInventoryStockRow = [15]string{
 	0:  "variantId",
 	1:  "sku",
 	2:  "productName",
@@ -61011,6 +61027,9 @@ var jsonFieldsNameOfInventoryStockRow = [12]string{
 	9:  "inTransit",
 	10: "damaged",
 	11: "available",
+	12: "productId",
+	13: "saleValue",
+	14: "costValue",
 }
 
 // Decode decodes InventoryStockRow from json.
@@ -61166,6 +61185,38 @@ func (s *InventoryStockRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"available\"")
 			}
+		case "productId":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ProductId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"productId\"")
+			}
+		case "saleValue":
+			if err := func() error {
+				s.SaleValue.Reset()
+				if err := s.SaleValue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"saleValue\"")
+			}
+		case "costValue":
+			if err := func() error {
+				s.CostValue.Reset()
+				if err := s.CostValue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"costValue\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -61177,7 +61228,7 @@ func (s *InventoryStockRow) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -61342,9 +61393,19 @@ func (s *InventoryStockTotals) encodeFields(e *jx.Encoder) {
 			s.MissingCost.Encode(e)
 		}
 	}
+	{
+		e.FieldStart("rowCount")
+		s.RowCount.Encode(e)
+	}
+	{
+		if s.MissingCostRows.Set {
+			e.FieldStart("missingCostRows")
+			s.MissingCostRows.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryStockTotals = [7]string{
+var jsonFieldsNameOfInventoryStockTotals = [9]string{
 	0: "quantity",
 	1: "held",
 	2: "inTransit",
@@ -61352,6 +61413,8 @@ var jsonFieldsNameOfInventoryStockTotals = [7]string{
 	4: "saleValue",
 	5: "costValue",
 	6: "missingCost",
+	7: "rowCount",
+	8: "missingCostRows",
 }
 
 // Decode decodes InventoryStockTotals from json.
@@ -61359,7 +61422,7 @@ func (s *InventoryStockTotals) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode InventoryStockTotals to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -61435,6 +61498,26 @@ func (s *InventoryStockTotals) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"missingCost\"")
 			}
+		case "rowCount":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.RowCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"rowCount\"")
+			}
+		case "missingCostRows":
+			if err := func() error {
+				s.MissingCostRows.Reset()
+				if err := s.MissingCostRows.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"missingCostRows\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -61444,8 +61527,9 @@ func (s *InventoryStockTotals) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00011111,
+	for i, mask := range [2]uint8{
+		0b10011111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

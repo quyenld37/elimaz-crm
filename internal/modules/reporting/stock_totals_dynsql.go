@@ -20,15 +20,16 @@ func stockTotalsSQL(s DataScope, a stockPage, f StockTotalsFilter, seeCost bool,
 	if f.ProductID != nil {
 		where += " AND v.product_id = " + b.Arg(*f.ProductID)
 	}
-	cost, join := "NULL::bigint, 0::bigint", ""
+	cost, join := "NULL::bigint, 0::bigint, 0::bigint", ""
 	if seeCost {
-		cost = `coalesce(sum(x.available::bigint * c.avg_cost), 0)::bigint,
-	count(DISTINCT x.variant_id) FILTER (WHERE c.avg_cost IS NULL)`
-		join = "\nLEFT JOIN inventory.variant_costs_v c ON c.variant_id = x.variant_id"
+		cost = `coalesce(sum(` + stockCostValue + `), 0)::bigint,
+	count(DISTINCT x.variant_id) FILTER (WHERE c.avg_cost IS NULL),
+	count(*) FILTER (WHERE c.avg_cost IS NULL)`
+		join = stockCostJoin
 	}
 	return `SELECT coalesce(sum(x.on_hand), 0)::bigint, coalesce(sum(x.held), 0)::bigint,
 	coalesce(sum(x.in_transit), 0)::bigint, coalesce(sum(x.available), 0)::bigint,
-	coalesce(sum(x.available::bigint * v.price), 0)::bigint, ` + cost + `
+	coalesce(sum(` + stockSaleValue + `), 0)::bigint, ` + cost + `, count(*)
 FROM inventory.stock_available_v x
 ` + stockVariantJoin + join + `
 WHERE ` + where + `
@@ -44,7 +45,7 @@ func stockTotalsRow(ctx context.Context, tx pgx.Tx, s DataScope, a stockPage, f 
 	}
 	var t StockTotals
 	if err := tx.QueryRow(ctx, q, b.args...).Scan(&t.Quantity, &t.Held, &t.InTransit, &t.Available, &t.SaleValue,
-		&t.CostValue, &t.MissingCost); err != nil {
+		&t.CostValue, &t.MissingCost, &t.MissingCostRows, &t.Rows); err != nil {
 		return StockTotals{}, fmt.Errorf("đọc tổng tồn: %w", err)
 	}
 	return t, nil

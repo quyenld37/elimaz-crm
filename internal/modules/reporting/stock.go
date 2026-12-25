@@ -7,11 +7,13 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/reporting/internal/store"
+	"elimaz.com.vn/crm/internal/platform/textnorm"
 )
 
 // Báo cáo tồn và xuất nhập tồn (BC03, Task 234 = M6-11). Tồn hôm nay đọc số dư hiện tại (inventory.stock_available_v);
@@ -76,12 +78,65 @@ type StockPage struct {
 	Limit int `json:"limit,omitempty"`
 }
 
-// stockPage là StockPage đã kiểm.
+// StockLevel là mức tồn để lọc theo cột Tồn (onHand).
+type StockLevel string
+
+// Các mức tồn (enum ReportStockLevel của hợp đồng); rỗng là mọi mức.
+const (
+	StockInStock    StockLevel = "in_stock"
+	StockOutOfStock StockLevel = "out_of_stock"
+	StockNegative   StockLevel = "negative"
+)
+
+// cond là điều kiện trên x.on_hand của mức tồn; rỗng khi không lọc.
+func (l StockLevel) cond() (string, error) {
+	switch l {
+	case "":
+		return "", nil
+	case StockInStock:
+		return "x.on_hand > 0", nil
+	case StockOutOfStock:
+		return "x.on_hand = 0", nil
+	case StockNegative:
+		return "x.on_hand < 0", nil
+	default:
+		return "", fmt.Errorf("mức tồn %q: %w", l, ErrBadParams)
+	}
+}
+
+// maxStockSearch là độ dài tối đa (ký tự) của chữ tìm, như ô tìm sản phẩm.
+const maxStockSearch = 100
+
+// StockMatch là chữ tìm và mức tồn của báo cáo tồn và tổng tồn (xuất nhập tồn không có).
+type StockMatch struct {
+	// Search: tên không dấu (các từ theo thứ tự), SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi); rỗng là không tìm.
+	Search string `json:"search,omitempty"`
+	// Level: mức tồn; rỗng là mọi mức.
+	Level StockLevel `json:"stockLevel,omitempty"`
+}
+
+// apply kiểm m và ghi vào a.
+func (m StockMatch) apply(a *stockPage) error {
+	a.search = strings.TrimSpace(m.Search)
+	if n := utf8.RuneCountInString(a.search); n > maxStockSearch {
+		return fmt.Errorf("chữ tìm dài %d, tối đa %d: %w", n, maxStockSearch, ErrBadParams)
+	}
+	if a.search != "" && textnorm.Fold(a.search) == "" {
+		return fmt.Errorf("chữ tìm không có ký tự nào: %w", ErrBadParams)
+	}
+	var err error
+	a.level, err = m.Level.cond()
+	return err
+}
+
+// stockPage là StockPage (và StockMatch) đã kiểm.
 type stockPage struct {
 	warehouse *uuid.UUID
 	prefix    string
 	cursor    *StockCursor
 	limit     int
+	search    string // đã bỏ khoảng trắng đầu cuối
+	level     string // điều kiện SQL của mức tồn
 }
 
 func (p StockPage) resolve() (stockPage, error) {
@@ -113,11 +168,12 @@ func (a stockPage) checkWarehouse(s DataScope) error {
 	return fmt.Errorf("kho %s: %w", *a.warehouse, ErrWarehouseForbidden)
 }
 
-// StockParams là tham số của báo cáo tồn: ngày (rỗng là hôm nay) cùng kho, tiền tố SKU, trang.
+// StockParams là tham số của báo cáo tồn: ngày (rỗng là hôm nay) cùng kho, tiền tố SKU, chữ tìm, mức tồn, trang.
 type StockParams struct {
 	// Date là ngày giờ Việt Nam (YYYY-MM-DD); rỗng là hôm nay.
 	Date string `json:"date,omitempty"`
 	StockPage
+	StockMatch
 }
 
 // Validate kiểm ngày (đúng dạng, không phải ngày mai trở đi theo giờ VN lúc gọi), tiền tố, con trỏ, limit.
@@ -141,17 +197,23 @@ func (p *StockParams) resolve(now time.Time) (string, stockPage, error) {
 		return "", stockPage{}, fmt.Errorf("ngày %s sau hôm nay %s: %w", day, today, ErrBadDate)
 	}
 	a, err := p.StockPage.resolve()
-	return day, a, err
+	if err != nil {
+		return "", stockPage{}, err
+	}
+	return day, a, p.apply(&a)
 }
 
 // StockRow là một dòng của báo cáo tồn: một biến thể ở một kho; Available = OnHand − Damaged − Held − InTransit.
+// SaleValue, CostValue = Available × giá bán, × Giá vốn (đồng, có thể âm). Bản chụp ngày cũ không có cả hai (không biết
+// giá ngày đó). CostValue còn nil khi biến thể chưa có Giá vốn hay người xem thiếu catalog.cost.read.
 type StockRow struct {
-	VariantID                        uuid.UUID
+	VariantID, ProductID             uuid.UUID
 	SKU, ProductName, Color, Size    string
 	WarehouseID                      uuid.UUID
 	WarehouseName                    string
 	OnHand, Held, InTransit, Damaged int64
 	Available                        int64
+	SaleValue, CostValue             *int64
 }
 
 // StockReport là một trang của báo cáo tồn: Status "ready", ngày, nguồn (SourceLive hôm nay, SourceSnapshot ngày đã

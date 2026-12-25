@@ -1190,8 +1190,10 @@ type Handler interface {
 	//
 	// Date bỏ trống là hôm nay (nguồn live); ngày đã qua đọc bản chụp (nguồn
 	// snapshot); ngày tương lai → 400 bad_date; trước bản chụp đầu tiên hay ngày chưa
-	// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU.
-	// Dòng mọi ngăn bằng 0 bị ẩn.
+	// chụp → 404 no_snapshot. warehouseId ngoài phạm vi → 403 forbidden. q là tiền tố SKU;
+	// search, stockLevel lọc thêm. Dòng mọi ngăn bằng 0 bị ẩn. Dòng có saleValue, costValue
+	// (Có thể bán × giá) khi đọc số dư hôm nay; costValue cần thêm quyền
+	// catalog.cost.read.
 	//
 	// GET /api/v1/reports/inventory/stock
 	GetInventoryStock(ctx context.Context, params GetInventoryStockParams) (GetInventoryStockRes, error)
@@ -1199,7 +1201,7 @@ type Handler interface {
 	//
 	// Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
 	// thể bán × giá; Có thể bán âm thì cộng số âm. Người gọi thiếu quyền
-	// catalog.cost.read thì câu trả lời không có costValue, missingCost.
+	// catalog.cost.read thì câu trả lời không có costValue, missingCost, missingCostRows.
 	//
 	// GET /api/v1/reports/inventory/stock/totals
 	GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (GetInventoryStockTotalsRes, error)

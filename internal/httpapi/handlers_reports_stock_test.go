@@ -125,11 +125,12 @@ func TestStockTotals_API(t *testing.T) {
 	t.Parallel()
 	get, w1, w2 := totalsAPIEnv(t)
 	for _, c := range []struct{ name, query, email, want string }{
-		{"mọi kho", "", "chu@elimaz.test", `{"quantity":9,"held":4,"inTransit":0,"available":5,"saleValue":500000,"costValue":120000,"missingCost":1}`},
-		{"hai kho", "?warehouseIds=" + w1.String() + "&warehouseIds=" + w2.String(), "chu@elimaz.test", `{"quantity":9,"held":4,"inTransit":0,"available":5,"saleValue":500000,"costValue":120000,"missingCost":1}`},
-		{"kho 2 âm", "?warehouseIds=" + w2.String(), "chu@elimaz.test", `{"quantity":1,"held":3,"inTransit":0,"available":-2,"saleValue":-200000,"costValue":-120000,"missingCost":0}`},
-		{"tiền tố SKU", "?q=qu-", "chu@elimaz.test", `{"quantity":3,"held":0,"inTransit":0,"available":3,"saleValue":300000,"costValue":0,"missingCost":1}`},
-		{"sản phẩm không có", "?productId=" + uuid.NewString(), "chu@elimaz.test", `{"quantity":0,"held":0,"inTransit":0,"available":0,"saleValue":0,"costValue":0,"missingCost":0}`},
+		{"mọi kho", "", "chu@elimaz.test", `{"quantity":9,"held":4,"inTransit":0,"available":5,"saleValue":500000,"costValue":120000,"missingCost":1,"rowCount":3,"missingCostRows":1}`},
+		{"hai kho", "?warehouseIds=" + w1.String() + "&warehouseIds=" + w2.String(), "chu@elimaz.test", `{"quantity":9,"held":4,"inTransit":0,"available":5,"saleValue":500000,"costValue":120000,"missingCost":1,"rowCount":3,"missingCostRows":1}`},
+		{"kho 2 âm", "?warehouseIds=" + w2.String(), "chu@elimaz.test", `{"quantity":1,"held":3,"inTransit":0,"available":-2,"saleValue":-200000,"costValue":-120000,"missingCost":0,"rowCount":1,"missingCostRows":0}`},
+		{"tiền tố SKU", "?q=qu-", "chu@elimaz.test", `{"quantity":3,"held":0,"inTransit":0,"available":3,"saleValue":300000,"costValue":0,"missingCost":1,"rowCount":1,"missingCostRows":1}`},
+		{"sản phẩm không có", "?productId=" + uuid.NewString(), "chu@elimaz.test", `{"quantity":0,"held":0,"inTransit":0,"available":0,"saleValue":0,"costValue":0,"missingCost":0,"rowCount":0,"missingCostRows":0}`},
+		{"tìm theo tên, còn hàng", "?search=quan&stockLevel=in_stock", "chu@elimaz.test", `{"quantity":3,"held":0,"inTransit":0,"available":3,"saleValue":300000,"costValue":0,"missingCost":1,"rowCount":1,"missingCostRows":1}`},
 	} {
 		rec := get(c.query, c.email)
 		if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != c.want {
@@ -139,6 +140,8 @@ func TestStockTotals_API(t *testing.T) {
 	expect(t, "kho ngoài phạm vi", get("?warehouseIds="+w1.String()+"&warehouseIds="+w2.String(), "k1@elimaz.test"), http.StatusForbidden, "forbidden")
 	expect(t, "mã kho sai", get("?warehouseIds=kho", "chu@elimaz.test"), http.StatusBadRequest, "bad_params")
 	expect(t, "tiền tố quá dài", get("?q="+strings.Repeat("A", 65), "chu@elimaz.test"), http.StatusBadRequest, "bad_params")
+	expect(t, "mức tồn lạ", get("?stockLevel=het", "chu@elimaz.test"), http.StatusBadRequest, "bad_params")
+	expect(t, "chữ tìm quá dài", get("?search="+strings.Repeat("a", 101), "chu@elimaz.test"), http.StatusBadRequest, "bad_params")
 	expect(t, "không quyền tồn", get("", "giavon@elimaz.test"), http.StatusForbidden, "forbidden")
 }
 
@@ -147,8 +150,8 @@ func TestStockTotals_NoCostPermission(t *testing.T) {
 	t.Parallel()
 	get, _, _ := totalsAPIEnv(t)
 	for email, want := range map[string]string{
-		"khonggia@elimaz.test": `{"quantity":9,"held":4,"inTransit":0,"available":5,"saleValue":500000}`,
-		"k1@elimaz.test":       `{"quantity":8,"held":1,"inTransit":0,"available":7,"saleValue":700000}`,
+		"khonggia@elimaz.test": `{"quantity":9,"held":4,"inTransit":0,"available":5,"saleValue":500000,"rowCount":3}`,
+		"k1@elimaz.test":       `{"quantity":8,"held":1,"inTransit":0,"available":7,"saleValue":700000,"rowCount":2}`,
 	} {
 		rec := get("", email)
 		body := strings.TrimSpace(rec.Body.String())
