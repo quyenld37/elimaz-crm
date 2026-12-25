@@ -8,8 +8,8 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 4/5 | ⬜ |
 | Kho hàng | 9/9 | ✅ 25/12 | 3/6 | ⬜ |
-| Khách hàng | 7/7 | ✅ 25/12 | 3/3 | 🔄 |
-| **Cả ba** | **24/24** | **2/3** | **10/14** | **0/3** |
+| Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 |
+| **Cả ba** | **24/24** | **2/3** | **10/14** | **1/3** |
 
 ## Sản phẩm
 
@@ -72,4 +72,4 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 | KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ✅ Đã pass | 25/12 | Pull request 28: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ✅ Đã pass | 25/12 | Pull request 42: reviewer ĐẠT, CI xanh đủ 8 phần test, tìm tên phổ biến dưới 300 ms; đã gộp |
 | KH-3 | Lịch sử mua theo từng món | Sonnet | ✅ Đã pass | 25/12 | Pull request 37: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| Màn 7 | Nối API thật | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/khach-man-hinh-2512` |
+| Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | PR 73, gộp khi CI xanh; vitest 958 test đạt; đối chiếu API bằng cách đọc mã, chưa chạy với máy chủ thật |
