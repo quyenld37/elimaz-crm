@@ -53,12 +53,14 @@ export function FullDialog({
 }
 
 /**
+ * `more`: câu giải thích và nút rời riêng của màn (khi rời không mất gì).
  * Còn chữ đang gõ thì hỏi trước khi rời; không thì đi luôn. `what`: thứ đang sửa, đứng đầu câu ("Đơn").
  * `title`: câu hỏi riêng của màn.
  */
 export function useLeaveGuard(
   what: string,
   title = `${what} có thay đổi chưa lưu`,
+  more: { text?: string; leave?: string } = {},
 ): {
   setDirty: (v: boolean) => void;
   isDirty: () => boolean;
@@ -81,14 +83,14 @@ export function useLeaveGuard(
         icon={TriangleAlert}
         tone="warning"
         title={title}
-        text="Thoát bây giờ thì các thay đổi vừa nhập sẽ mất"
+        text={more.text ?? "Thoát bây giờ thì các thay đổi vừa nhập sẽ mất"}
         onClose={() => {
           setLeave(null);
         }}
       >
         <PopupFooter
           cancel="Tiếp tục sửa"
-          confirm="Thoát không lưu"
+          confirm={more.leave ?? "Thoát không lưu"}
           danger
           onCancel={() => {
             setLeave(null);

@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
+import { kiemKhoGia } from "./fakeKiemKho.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
@@ -68,7 +69,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|moves(\/|$)|move-lines))/u.test(
+      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|moves(\/|$)|move-lines|balances$|stocktakes))/u.test(
         pathname,
       )
     ) {
@@ -76,6 +77,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const method = req.method ?? "GET";
         const key = String(req.headers["idempotency-key"] ?? "");
         const r =
+          kiemKhoGia(method, url, body, key) ??
           sanPhamFormGia(method, url, body, key) ??
           khoGia(method, url) ??
           sanPhamGia(method, url, body) ??

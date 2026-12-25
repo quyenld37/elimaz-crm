@@ -2,6 +2,7 @@
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { MoveList } from "./MoveList";
+import { StocktakeList } from "./StocktakeList";
 
 // Kiểm kho còn gọi listWarehouses, getStocktake, listBalances (inventory.read) và searchVariants (catalog.read).
 const STOCKTAKE_ALSO = ["inventory.read", "catalog.read"];
@@ -46,7 +47,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 30,
     also: ["/kho/kiem-kho/:id"],
-    element: <DangLamLai />,
+    element: <StocktakeList />,
   },
   {
     path: "/kho/kiem-kho/:id",
@@ -56,7 +57,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 31,
     hidden: true,
-    element: <DangLamLai />,
+    element: <StocktakeList />,
   },
   // Task 327: Nhà cung cấp.
   {

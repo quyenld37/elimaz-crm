@@ -257,6 +257,11 @@ export let view: {
   motKho?: boolean;
   ghi?: boolean;
   lap?: boolean;
+  /** false: thiếu quyền bù trừ. */
+  bu?: boolean;
+  /** Mất mạng: fakeSanPhamForm, fakeKiemKho. */
+  loi?: string;
+  sau?: boolean;
 } = {};
 
 function sumOf(stocks: readonly Stock[]): Stock {
@@ -366,6 +371,7 @@ export function sanPhamGrants(body: unknown): unknown {
     ...(view.sua === false ? ["catalog.manage"] : []),
     ...(view.ghi === false ? ["inventory.documents.post"] : []),
     ...(view.lap === false ? ["inventory.documents.create"] : []),
+    ...(view.bu === false ? ["inventory.stocktake.apply"] : []),
   ];
   return {
     ...body,

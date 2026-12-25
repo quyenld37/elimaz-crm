@@ -13,6 +13,7 @@ export function SizeGrid({
   lines,
   showStock,
   sellable,
+  anyStatus = false,
   onClose,
   onDone,
 }: {
@@ -22,6 +23,8 @@ export function SizeGrid({
   showStock: boolean;
   /** Phiếu xuất: hiện số có thể bán thay số tồn. */
   sellable: boolean;
+  /** Kiểm kho đếm cả màu, size Ngừng bán. */
+  anyStatus?: boolean;
   onClose: () => void;
   onDone: (entries: EditLine[]) => void;
 }) {
@@ -33,7 +36,7 @@ export function SizeGrid({
   const done = () => {
     onDone(
       product.variants
-        .filter((v) => v.status !== "discontinued")
+        .filter((v) => anyStatus || v.status !== "discontinued")
         .map((v) => ({ variantId: v.id, qty: qty[v.id] ?? "", cost: costText(v) })),
     );
   };
@@ -66,7 +69,7 @@ export function SizeGrid({
                 {sizes.map((size) => {
                   const v = product.variants.find((x) => x.color === color && x.size === size);
                   if (v === undefined) return <TableCell key={size} />;
-                  const off = v.status === "discontinued";
+                  const off = !anyStatus && v.status === "discontinued";
                   return (
                     <TableCell key={size} className="px-1 align-top">
                       <Input

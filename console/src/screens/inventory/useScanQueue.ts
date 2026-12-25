@@ -1,6 +1,6 @@
-// Hàng đợi quét của Kiểm kho mở sổ.
+// Hàng đợi ghi số của một phiếu kiểm kho: quét (+1, −1) và gõ số.
 //
-// - Mỗi lần quét là một yêu cầu incrementStocktakeLine (+1 hoặc −1) với `Idempotency-Key` RIÊNG sinh lúc quét. Không
+// - Mỗi lần quét là một yêu cầu incrementStocktakeLine (+1 hoặc −1), mỗi lần gõ số là một recordStocktakeCount, với `Idempotency-Key` RIÊNG sinh lúc quét. Không
 //   dùng useWriteAction ở đây: nó nhớ một khóa theo nội dung nên ba lần quét cùng mã sẽ chung một khóa (bị coi là một).
 // - Gửi lần lượt từng yêu cầu theo thứ tự quét. Chưa rõ kết quả (không tới máy chủ, 5xx, 503 retry_later, 409
 //   request_in_progress) → giữ trong hàng đợi, trạng thái "waiting", gửi lại ĐÚNG khóa cũ sau retryMs hoặc khi trình
@@ -8,8 +8,8 @@
 // - Lỗi dứt khoát (4xx khác) → "error" kèm mã và câu, không gửi lại (ambiguous_code giữ danh sách ứng viên).
 // - Lần quét chưa có kết luận được giữ cả trong localStorage theo phiên: tải lại trang vẫn gửi lại đúng khóa cũ.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AmbiguousCodeCandidate, StocktakeIncrementResult } from "../../../api";
-import { ApiError, NetworkError, errorMessage } from "../../../app/errors";
+import type { AmbiguousCodeCandidate, StocktakeIncrementResult } from "../../api";
+import { ApiError, NetworkError, errorMessage } from "../../app/errors";
 
 /** Chờ trước khi gửi lại một lần quét chưa rõ kết quả (ms). */
 export const RETRY_MS = 3000;
@@ -22,10 +22,20 @@ function trim(items: ScanItem[]): ScanItem[] {
   return items.filter((i) => i.status !== "saved" || ++saved <= KEEP_SAVED);
 }
 
+/** Số gõ tay: ghi đè số đếm của một dòng. */
+export interface CountSet {
+  variantId: string;
+  counted: number;
+  /** version của dòng lúc bắt đầu gõ; dòng chưa đếm thì không gửi. */
+  lineVersion?: number;
+}
+
 export interface ScanBody {
   stocktakeId: string;
   code: string;
   by: number;
+  /** Có: đây là số gõ tay, không phải lần quét (by = 0). */
+  set?: CountSet;
 }
 
 export type ScanStatus = "waiting" | "sending" | "saved" | "error";
@@ -36,6 +46,7 @@ export interface ScanItem {
   key: string;
   code: string;
   by: number;
+  set?: CountSet;
   status: ScanStatus;
   /** Số lần đã thử gửi (lớn hơn 0 mà còn "waiting" nghĩa là lần gửi vừa rồi chưa tới được máy chủ). */
   attempts: number;
@@ -62,9 +73,10 @@ interface Stored {
   key: string;
   code: string;
   by: number;
+  set?: CountSet;
 }
 
-const storeKey = (stocktakeId: string) => `crm.opening.queue.${stocktakeId}`;
+const storeKey = (stocktakeId: string) => `crm.stocktake.queue.${stocktakeId}`;
 
 /** Đối tượng có trường `field` kiểu `type`. */
 function has(x: unknown, field: string, type: "string" | "number"): boolean {
@@ -77,7 +89,9 @@ function has(x: unknown, field: string, type: "string" | "number"): boolean {
 }
 
 function isStored(x: unknown): x is Stored {
-  return has(x, "key", "string") && has(x, "code", "string") && has(x, "by", "number");
+  if (!has(x, "key", "string") || !has(x, "code", "string") || !has(x, "by", "number")) return false;
+  const set: unknown = Object.getOwnPropertyDescriptor(x, "set")?.value;
+  return set === undefined || (has(set, "variantId", "string") && has(set, "counted", "number"));
 }
 
 function load(stocktakeId: string): Stored[] {
@@ -94,7 +108,7 @@ function save(stocktakeId: string, items: readonly ScanItem[]) {
   try {
     const keep: Stored[] = items
       .filter((i) => i.status === "waiting" || i.status === "sending")
-      .map((i) => ({ key: i.key, code: i.code, by: i.by }));
+      .map((i) => ({ key: i.key, code: i.code, by: i.by, ...(i.set === undefined ? {} : { set: i.set }) }));
     if (keep.length === 0) localStorage.removeItem(storeKey(stocktakeId));
     else localStorage.setItem(storeKey(stocktakeId), JSON.stringify(keep));
   } catch {
@@ -130,6 +144,9 @@ export interface ScanQueue {
   /** Có lần quét gửi chưa tới được máy chủ (mất mạng, máy chủ bận): màn báo "chờ gửi". */
   offline: boolean;
   enqueue: (code: string, by: number) => void;
+  enqueueCount: (code: string, set: CountSet) => void;
+  /** Gửi lại ngay (đúng khóa cũ), không chờ hẹn. */
+  retry: () => void;
   /** Bỏ một dòng lỗi khỏi danh sách. */
   dismiss: (id: string) => void;
 }
@@ -147,6 +164,7 @@ export function useScanQueue(opts: ScanQueueOptions): ScanQueue {
       key: s.key,
       code: s.code,
       by: s.by,
+      ...(s.set === undefined ? {} : { set: s.set }),
       status: "waiting" as const,
       attempts: 0,
       message: null,
@@ -187,7 +205,12 @@ export function useScanQueue(opts: ScanQueueOptions): ScanQueue {
         if (next === undefined || !isAlive()) return;
         patch(next.id, { status: "sending", attempts: next.attempts + 1 });
         try {
-          const result = await optsRef.current.send(next.key, { stocktakeId, code: next.code, by: next.by });
+          const result = await optsRef.current.send(next.key, {
+            stocktakeId,
+            code: next.code,
+            by: next.by,
+            ...(next.set === undefined ? {} : { set: next.set }),
+          });
           if (!isAlive()) return;
           patch(next.id, { status: "saved", result });
           optsRef.current.onSaved?.({ ...next, status: "saved", result });
@@ -217,33 +240,35 @@ export function useScanQueue(opts: ScanQueueOptions): ScanQueue {
     }
   }, [patch, stocktakeId]);
 
+  const retry = useCallback(() => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    void pump();
+  }, [pump]);
+
   useEffect(() => {
     alive.current = true;
-    const online = () => {
-      if (timer.current !== null) {
-        clearTimeout(timer.current);
-        timer.current = null;
-      }
-      void pump();
-    };
-    window.addEventListener("online", online);
+    window.addEventListener("online", retry);
     // Lần quét còn lại từ lần tải trước (localStorage) gửi lại ngay, cùng khóa.
     void pump();
     return () => {
       alive.current = false;
-      window.removeEventListener("online", online);
+      window.removeEventListener("online", retry);
       if (timer.current !== null) clearTimeout(timer.current);
     };
-  }, [pump]);
+  }, [pump, retry]);
 
-  const enqueue = useCallback(
-    (code: string, by: number) => {
+  const add = useCallback(
+    (code: string, by: number, set?: CountSet) => {
       const key = (optsRef.current.newKey ?? (() => crypto.randomUUID()))();
       const item: ScanItem = {
         id: `r${String(++seq.current)}`,
         key,
         code,
         by,
+        ...(set === undefined ? {} : { set }),
         status: "waiting",
         attempts: 0,
         message: null,
@@ -257,6 +282,19 @@ export function useScanQueue(opts: ScanQueueOptions): ScanQueue {
     [pump, update],
   );
 
+  const enqueue = useCallback(
+    (code: string, by: number) => {
+      add(code, by);
+    },
+    [add],
+  );
+  const enqueueCount = useCallback(
+    (code: string, set: CountSet) => {
+      add(code, 0, set);
+    },
+    [add],
+  );
+
   const dismiss = useCallback(
     (id: string) => {
       update((cur) => cur.filter((i) => i.id !== id));
@@ -266,5 +304,5 @@ export function useScanQueue(opts: ScanQueueOptions): ScanQueue {
 
   const waiting = items.filter((i) => i.status === "waiting" || i.status === "sending").length;
   const offline = items.some((i) => i.status === "waiting" && i.attempts > 0);
-  return { items, waiting, offline, enqueue, dismiss };
+  return { items, waiting, offline, enqueue, enqueueCount, retry, dismiss };
 }

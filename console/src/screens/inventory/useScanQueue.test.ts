@@ -3,8 +3,8 @@
 // hàng đợi (cả khi tải lại trang) và gửi lại ĐÚNG khóa cũ; máy chủ giả đếm theo khóa nên gửi lại không đếm trùng.
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { StocktakeIncrementResult } from "../../../api";
-import { ApiError, NetworkError } from "../../../app/errors";
+import type { StocktakeIncrementResult } from "../../api";
+import { ApiError, NetworkError } from "../../app/errors";
 import { useScanQueue, type ScanBody } from "./useScanQueue";
 
 const ST = "0195f3b2-0000-7000-8000-0000000c0007";
@@ -213,5 +213,50 @@ describe("useScanQueue", () => {
     });
     expect(result.current.items).toHaveLength(50);
     expect(result.current.items[0]?.result?.counted).toBe(120);
+  });
+
+  it("Gửi lại: không chờ hết hẹn, gửi ngay lần quét đang chờ bằng đúng khóa cũ", async () => {
+    const server = fakeServer();
+    server.failBefore.add(1);
+    const { result } = renderHook(() => useScanQueue({ ...opts(server), retryMs: 60_000 }));
+    act(() => {
+      result.current.enqueue("A", 1);
+    });
+    await waitFor(() => {
+      expect(result.current.items[0]?.status).toBe("waiting");
+    });
+    expect(result.current.offline).toBe(true);
+    act(() => {
+      result.current.retry();
+    });
+    await waitFor(() => {
+      expect(result.current.waiting).toBe(0);
+    });
+    expect(server.calls.map((c) => c.key)).toEqual(["key-1", "key-1"]);
+    expect(server.total).toBe(1);
+  });
+
+  it("số gõ tay đi cùng hàng đợi: đúng thứ tự sau lần quét, tải lại trang vẫn giữ số và khóa", async () => {
+    const server = fakeServer();
+    server.failBefore.add(1);
+    const set = { variantId: V, counted: 7, lineVersion: 2 };
+    const first = renderHook(() => useScanQueue({ ...opts(server), retryMs: 60_000 }));
+    act(() => {
+      first.result.current.enqueue("A", 1);
+      first.result.current.enqueueCount("A", set);
+    });
+    await waitFor(() => {
+      expect(first.result.current.items.every((i) => i.status === "waiting")).toBe(true);
+    });
+    first.unmount();
+    const second = renderHook(() => useScanQueue(opts(server)));
+    await waitFor(() => {
+      expect(second.result.current.waiting).toBe(0);
+    });
+    expect(server.calls.map((c) => [c.key, c.body.set])).toEqual([
+      ["key-1", undefined],
+      ["key-1", undefined],
+      ["key-2", set],
+    ]);
   });
 });

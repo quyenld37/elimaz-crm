@@ -18,6 +18,8 @@ export function VariantFinder({
   onVariant,
   onProduct,
   onBusy,
+  onCode,
+  anyStatus = false,
 }: {
   warehouseId: string;
   /** "nhập" hay "xuất", đứng trong câu báo. */
@@ -30,7 +32,11 @@ export function VariantFinder({
   /** Chọn một mẫu nhiều màu, size: mở lưới. */
   onProduct: (p: ProductRowApi) => void;
   /** Còn mã đang tra. */
-  onBusy: (v: boolean) => void;
+  onBusy?: (v: boolean) => void;
+  /** Có: mã quét đi thẳng ra ngoài, không tra trước (kiểm kho: mất mạng vẫn không rơi lần quét). */
+  onCode?: (code: string) => void;
+  /** Kiểm kho đếm cả sản phẩm Ngừng bán, Hết hàng. */
+  anyStatus?: boolean;
 }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
@@ -38,9 +44,9 @@ export function VariantFinder({
   const q = useDebounced(typed);
   const at = warehouseId === "" ? {} : { warehouseId };
   const hits = useQuery({
-    queryKey: queryKey(TOPICS.product, "doc-search", q, warehouseId),
+    queryKey: queryKey(TOPICS.product, "doc-search", q, warehouseId, anyStatus),
     enabled: q !== "",
-    queryFn: () => listProductRows({ q, status: ["draft", "active"], limit: 10, ...at }),
+    queryFn: () => listProductRows({ q, status: anyStatus ? ALL_STATUSES : ["draft", "active"], limit: 10, ...at }),
   });
   const current = typed !== "" && q === typed;
   const found = current ? (hits.isError ? [] : hits.data?.items) : undefined;
@@ -51,7 +57,7 @@ export function VariantFinder({
     else add(p, only);
   };
   const add = (p: ProductRowApi, v: VariantRowApi) => {
-    const why = blockedText(p, v, verb);
+    const why = anyStatus ? null : blockedText(p, v, verb);
     if (why === null) onVariant(p, v);
     else refuse(why);
   };
@@ -93,11 +99,11 @@ export function VariantFinder({
   };
   const scan = (code: string) => {
     waiting.current += 1;
-    onBusy(true);
+    onBusy?.(true);
     queue.current = queue.current.then(async () => {
       await lookUp(code);
       waiting.current -= 1;
-      if (waiting.current === 0) latest.current.onBusy(false);
+      if (waiting.current === 0) latest.current.onBusy?.(false);
     });
   };
 
@@ -111,7 +117,8 @@ export function VariantFinder({
     e.stopPropagation();
     if (code === "") return;
     setText("");
-    scan(code);
+    if (onCode === undefined) scan(code);
+    else onCode(code);
   };
 
   return (
