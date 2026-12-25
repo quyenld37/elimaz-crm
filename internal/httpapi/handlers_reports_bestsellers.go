@@ -10,6 +10,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/catalog"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/queries"
 )
@@ -57,21 +58,100 @@ func (h *handler) GetSalesBestSellers(ctx context.Context, params gen.GetSalesBe
 	return &r, nil
 }
 
+// ListTopSellers (GET /api/v1/reports/sales/top-sellers, PR BC-3).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ListTopSellers(ctx context.Context, params gen.ListTopSellersParams) (gen.ListTopSellersRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	period, rep, err := h.d.Reports.TopSellers(ctx, u,
+		reporting.PeriodParams{From: reportDay(params.From), To: reportDay(params.To)},
+		reporting.SellersParams{
+			Level: string(params.Level.Or("")), Sort: string(params.Sort.Or("")), Dir: string(params.Dir.Or("")),
+			CategoryIDs: params.CategoryIds, WarehouseIDs: params.WarehouseIds, Q: params.Q.Or(""),
+			Limit: params.Limit.Or(0), Offset: params.Offset.Or(0),
+		})
+	if err != nil {
+		return nil, fmt.Errorf("bán chạy: %w", err)
+	}
+	keys := make([]queries.ItemKey, len(rep.Rows))
+	for i, r := range rep.Rows {
+		keys[i] = queries.ItemKey{ProductID: r.ProductID}
+		if r.VariantID != nil {
+			keys[i].VariantID = *r.VariantID
+		}
+	}
+	extras, err := h.itemExtras(ctx, u, uuid.Nil, keys)
+	if err != nil {
+		return nil, err
+	}
+	seeCost := identity.Can(u, permCostRead, nil)
+	out := &gen.TopSellersReport{
+		Period: reportPeriod(period), Rows: make([]gen.TopSellerRow, len(rep.Rows)),
+		Total: topSellerSums(rep.Total, seeCost), Count: gen.ReportCount(rep.Count),
+	}
+	for i, r := range rep.Rows {
+		out.Rows[i] = gen.TopSellerRow{
+			ProductId: r.ProductID, VariantId: optUUIDOut(r.VariantID), Sku: r.SKU, Name: r.Name,
+			Color: gen.OptString{Value: r.Color, Set: r.Color != ""}, Size: gen.OptString{Value: r.Size, Set: r.Size != ""},
+			Cover: extras[i].cover, Sums: topSellerSums(r.SellerSums, seeCost),
+		}
+	}
+	return out, nil
+}
+
+// topSellerSums đổi các số của một dòng hay của Tổng; seeCost sai thì không có khóa profit, missingCost.
+func topSellerSums(s reporting.SellerSums, seeCost bool) gen.TopSellerSums {
+	out := gen.TopSellerSums{
+		Sold: gen.ReportCount(s.Sold), Returned: gen.ReportCount(s.Returned),
+		SoldAmount: gen.Money(s.SoldAmount), ReturnedAmount: gen.Money(s.ReturnedAmount),
+		Discount: gen.SignedMoney(s.Discount), Revenue: gen.SignedMoney(s.Revenue),
+	}
+	if s.OnHand != nil {
+		out.OnHand = gen.NewOptInt64(*s.OnHand)
+	}
+	if seeCost {
+		out.Profit = gen.NewOptSignedMoney(gen.SignedMoney(s.Profit))
+		out.MissingCost = gen.NewOptReportCount(gen.ReportCount(s.MissingCost))
+	}
+	return out
+}
+
 // bestSellerExtras thêm ảnh (cover) và, khi wh khác uuid.Nil (đã kiểm inventory.read ở kho đó), số có thể bán
-// (available) vào các dòng của bản xem tại chỗ (Task 587, "Bán chạy hôm nay" của Tổng quan): một câu
-// queries.ItemExtras trong transaction đọc của người bán mặc định, đường dẫn ảnh bằng một lời gọi catalog.ResolveImages.
-// Kết quả chạy nền giữ như cũ (không có hai trường này).
+// (available) vào các dòng của bản xem tại chỗ (Task 587). Kết quả chạy nền giữ như cũ (không có hai trường này).
 func (h *handler) bestSellerExtras(ctx context.Context, wh uuid.UUID, out *gen.SalesBestSellersReport) error {
 	u, ok := authUser(ctx)
 	if !ok {
 		return errNoAuthUser
 	}
-	if len(out.Rows) == 0 {
-		return nil
-	}
 	keys := make([]queries.ItemKey, len(out.Rows))
 	for i, r := range out.Rows {
 		keys[i] = queries.ItemKey{ProductID: r.ProductId, VariantID: r.VariantId.Or(uuid.Nil)}
+	}
+	extras, err := h.itemExtras(ctx, u, wh, keys)
+	if err != nil {
+		return err
+	}
+	for i, x := range extras {
+		out.Rows[i].Cover, out.Rows[i].Available = x.cover, x.available
+	}
+	return nil
+}
+
+// itemExtra là ảnh và số có thể bán của một dòng bán chạy, ở kiểu của hợp đồng.
+type itemExtra struct {
+	cover     gen.OptProductCover
+	available gen.OptInt64
+}
+
+// itemExtras đọc ảnh và (wh khác uuid.Nil) số có thể bán của các dòng keys, cùng thứ tự: một câu queries.ItemExtras trong
+// transaction đọc của người bán mặc định, đường dẫn ảnh bằng một lời gọi catalog.ResolveImages.
+func (h *handler) itemExtras(ctx context.Context, u identity.AuthUser, wh uuid.UUID, keys []queries.ItemKey) ([]itemExtra, error) {
+	out := make([]itemExtra, len(keys))
+	if len(keys) == 0 {
+		return out, nil
 	}
 	var (
 		extras map[queries.ItemKey]queries.ItemExtra
@@ -92,19 +172,19 @@ func (h *handler) bestSellerExtras(ctx context.Context, wh uuid.UUID, out *gen.S
 		return catalog.ResolveImages(ctx, tx, imgs, h.imageView())
 	})
 	if err != nil {
-		return fmt.Errorf("ảnh, tồn của bán chạy: %w", err)
+		return nil, fmt.Errorf("ảnh, tồn của bán chạy: %w", err)
 	}
 	for i, k := range keys {
 		if a := extras[k].Available; a != nil {
-			out.Rows[i].Available = gen.NewOptInt64(*a)
+			out[i].available = gen.NewOptInt64(*a)
 		}
 	}
 	for j, img := range imgs {
-		out.Rows[owners[j]].Cover = gen.NewOptProductCover(gen.ProductCover{
+		out[owners[j]].cover = gen.NewOptProductCover(gen.ProductCover{
 			ImageId: img.ID, Status: gen.ProductCoverStatus(img.Status), Variants: imageVariantsOut(img.Variants),
 		})
 	}
-	return nil
+	return out, nil
 }
 
 // bestSellersOut đổi kết quả bán chạy (tham số p) sang kiểu của hợp đồng (GET và lần chạy nền dùng chung); mức, cơ

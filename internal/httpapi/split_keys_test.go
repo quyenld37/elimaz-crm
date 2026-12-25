@@ -71,6 +71,7 @@ func splitRoutes() []splitRoute {
 		{"report.revenue.read", "getSalesRevenue"},
 		{"report.order_status.read", "getOrderStatusMatrix"},
 		{"report.best_sellers.read", "getSalesBestSellers"},
+		{"report.best_sellers.read", "listTopSellers"},
 		// Dùng chung cho nhiều dòng: route giữ khóa kèm, khóa chính kiểm trong handler (báo cáo nguồn, kênh; lần chạy nền).
 		{"report.sales.read", "getOrderSourceFunnel"},
 		{"report.sales.read", "getSalesReportFilters"},
