@@ -1,5 +1,5 @@
-// Hồ sơ CTV (plan docs/plan/ctv.md việc 2): khung to trên danh sách, mở bằng ?ctv=<mã nội bộ>&the=<tab>. Tab Nhận tiền
-// (việc 3) và Đơn và hoa hồng (việc 4) còn chỗ giữ.
+// Hồ sơ CTV (plan docs/plan/ctv.md việc 2): khung to trên danh sách, mở bằng ?ctv=<mã nội bộ>&the=<tab>. Tab Đơn và
+// hoa hồng (việc 4) còn chỗ giữ.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
@@ -19,6 +19,7 @@ import { BalanceTab } from "./BalanceTab";
 import { copyText } from "./copyText";
 import { STATUS_HUE, STATUS_TEXT, actionsOf, primaryOf, type ActionId } from "./ctvRules";
 import { InfoTab } from "./InfoTab";
+import { PayoutProfileTab } from "./PayoutProfileTab";
 
 const TABS = [
   { key: "tin", text: "Thông tin" },
@@ -102,6 +103,9 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
   useEffect(() => {
     tabs.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
+  const go = (next: string) => {
+    setSp((prev) => patchParams(prev, { the: next === "tin" ? "" : next }), { replace: true });
+  };
   const buttons = !erased && (actions.length > 0 || can("affiliate.manage"));
   const bar = <ActionButtons actions={actions} manage={!erased && can("affiliate.manage")} onDo={setDoing} />;
 
@@ -136,13 +140,7 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
           )}
           <Balances detail={detail} />
         </div>
-        <Tabs
-          value={tab}
-          onValueChange={(next) => {
-            setSp((prev) => patchParams(prev, { the: next === "tin" ? "" : next }), { replace: true });
-          }}
-          className="sticky top-0 z-10"
-        >
+        <Tabs value={tab} onValueChange={go} className="sticky top-0 z-10">
           <div
             ref={tabs}
             className="no-scrollbar mx-auto w-full max-w-7xl overflow-x-auto border-b bg-page px-2 md:px-4"
@@ -166,7 +164,20 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
         </Tabs>
         <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
           {tab === "tin" ? (
-            <InfoTab detail={detail} actions={actions} onDo={setDoing} />
+            <InfoTab
+              detail={detail}
+              actions={actions}
+              onDo={setDoing}
+              onPayout={
+                can("affiliate.manage")
+                  ? () => {
+                      go("nhan-tien");
+                    }
+                  : undefined
+              }
+            />
+          ) : tab === "nhan-tien" ? (
+            <PayoutProfileTab detail={detail} />
           ) : tab === "so" ? (
             <BalanceTab id={a.id} />
           ) : (

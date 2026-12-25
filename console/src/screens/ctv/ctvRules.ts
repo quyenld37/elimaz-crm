@@ -198,7 +198,7 @@ export const ledgerAmount = (e: LedgerEntry) =>
   e.approved !== 0 ? { value: e.approved, bucket: "Được duyệt" } : { value: e.pending, bucket: "Chờ duyệt" };
 
 /** Địa chỉ website; link giới thiệu là trang web kèm ?ref=<mã> (spec 03-affiliate mục 3). */
-const WEB = "https://elimaz.com";
+const WEB = "https://elimaz.com.vn";
 export function refLink(code: string, path = "/"): string {
   const url = new URL(path, WEB);
   url.searchParams.set("ref", code);

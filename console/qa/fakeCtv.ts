@@ -9,6 +9,7 @@ import type {
   AffiliateSettings,
   AffiliateStatus,
   AffiliateTier,
+  FullPayoutProfile,
   LedgerEntry,
   MaskedPayoutProfile,
   WebAffiliateLink,
@@ -31,8 +32,8 @@ const idOf = (n: number) => `0195f3b2-0030-7000-8000-${hex(n, 12)}`;
 
 export interface FakeCtvRow {
   affiliate: Affiliate;
-  hasProfile: boolean;
-  profileVerified: boolean;
+  /** Hồ sơ nhận tiền, số đầy đủ (bịa); chỉ reveal trả ra nguyên, đường khác qua `masked`. */
+  profile: FullPayoutProfile | null;
   /** Hoa hồng của đơn chưa giao xong (chưa vào sổ). */
   estimated: number;
   /** Cũ trước, mới sau. */
@@ -159,6 +160,46 @@ function history(i: number, joinedDays: number) {
   };
 }
 
+const last4 = (s: string) => s.slice(-4);
+/** Bỏ dấu, hoa thường, khoảng trắng thừa: như textnorm.Fold của máy chủ. */
+const fold = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase().trim().replace(/\s+/gu, " ");
+
+const PROFILE_BANKS = [
+  ["970436", "Vietcombank"],
+  ["970407", "Techcombank"],
+  ["970422", "MBBank"],
+] as const;
+
+/** Số giấy tờ, số tài khoản bịa, bắt đầu bằng 000 để không trùng số thật nào. */
+function buildProfile(i: number, name: string, verified: boolean, at: string): FullPayoutProfile {
+  const idNumber = `000${String(100_000_000 + ((i * 7_919 + 4_821) % 99_999_999))}`;
+  const taxCode = i % 4 === 1 ? `000${String(1_000_000 + i * 1_373)}` : idNumber;
+  const bankAccount = `000${String(1_000_000_000 + ((i * 104_729 + 60_937) % 999_999_999))}`;
+  const [bankBin, bankName] = PROFILE_BANKS[i % 3] ?? PROFILE_BANKS[0];
+  // Vài người chưa duyệt dùng tài khoản của người khác.
+  const accountHolder =
+    !verified && i % 10 === 2 && i > 10 ? "TRAN VAN THU" : fold(name.replace(/\(.*\)/u, "")).toUpperCase();
+  return {
+    exists: true,
+    verified,
+    holderMatches: fold(accountHolder) === fold(name),
+    taxCommitment: i % 4 === 1,
+    idNumber,
+    taxCode,
+    bankAccount,
+    idLast4: last4(idNumber),
+    taxCodeLast4: last4(taxCode),
+    bankLast4: last4(bankAccount),
+    bankBin,
+    bankName,
+    accountHolder,
+    updatedAt: at,
+    ...(verified ? { verifiedAt: at } : {}),
+    version: verified ? 2 : 1,
+  };
+}
+
 function build(i: number, status: AffiliateStatus, erased = false): FakeCtvRow {
   const joinedDays = 2 + i * 3 + (status === "pending" ? 0 : 70);
   const name =
@@ -194,8 +235,7 @@ function build(i: number, status: AffiliateStatus, erased = false): FakeCtvRow {
       createdAt,
       version: 1,
     },
-    hasProfile: approved && i % 7 !== 3,
-    profileVerified: approved && i % 7 !== 3 && i % 5 !== 2,
+    profile: approved && i % 7 !== 3 ? buildProfile(i, name, i % 5 !== 2, at(joinedDays - 1)) : null,
     estimated: waiting * 45_000,
     ...h,
     ordersRecent: h.ordersRecent + waiting,
@@ -209,12 +249,14 @@ export const CTV_ROWS: FakeCtvRow[] = (
   SO === "0" || SO === "1" ? all.slice(0, Number(SO)) : [...all, build(20, "closed", true), build(41, "rejected", true)]
 ).sort((a, b) => b.affiliate.createdAt.localeCompare(a.affiliate.createdAt));
 
-/** Hồ sơ trả ra: đã xóa thì không có SĐT, email (affiliateOut). */
+/** Hồ sơ trả ra: đã xóa thì không có SĐT, email, kênh, ghi chú xác thực (affiliateOut). */
 function view(a: Affiliate): Affiliate {
   if (a.erasedAt === undefined) return a;
   const out = { ...a };
   delete out.phone;
   delete out.email;
+  delete out.channels;
+  delete out.identityNote;
   return out;
 }
 
@@ -222,8 +264,8 @@ const listItem = (r: FakeCtvRow): AffiliateListItem => {
   const b = balancesOf(r);
   return {
     ...view(r.affiliate),
-    hasProfile: r.hasProfile,
-    profileVerified: r.profileVerified,
+    hasProfile: r.profile !== null,
+    profileVerified: r.profile?.verified ?? false,
     pending: b.pending,
     approved: b.approved,
     ordersRecent: r.ordersRecent,
@@ -312,8 +354,7 @@ function create(body: Record<string, unknown>): Answer {
   };
   CTV_ROWS.unshift({
     affiliate,
-    hasProfile: false,
-    profileVerified: false,
+    profile: null,
     estimated: 0,
     ledger: [],
     ordersRecent: 0,
@@ -322,21 +363,28 @@ function create(body: Record<string, unknown>): Answer {
   return { status: 201, body: affiliate };
 }
 
-function profileOf(r: FakeCtvRow): MaskedPayoutProfile {
-  const has = r.hasProfile;
-  return {
-    exists: has,
-    verified: r.profileVerified,
-    holderMatches: has,
-    taxCommitment: false,
-    idLast4: has ? "4821" : "",
-    taxCodeLast4: "",
-    bankLast4: has ? "0937" : "",
-    bankBin: has ? "970436" : "",
-    bankName: has ? "Vietcombank" : "",
-    accountHolder: has ? r.affiliate.fullName.toUpperCase() : "",
-    version: has ? 1 : 0,
-  };
+/** Hồ sơ nhận tiền dạng che: chỉ 4 số cuối. */
+function profileOf({ profile: p }: FakeCtvRow): MaskedPayoutProfile {
+  if (p === null) {
+    return {
+      exists: false,
+      verified: false,
+      holderMatches: false,
+      taxCommitment: false,
+      idLast4: "",
+      taxCodeLast4: "",
+      bankLast4: "",
+      bankBin: "",
+      bankName: "",
+      accountHolder: "",
+      version: 0,
+    };
+  }
+  const out: MaskedPayoutProfile & Partial<FullPayoutProfile> = { ...p };
+  delete out.idNumber;
+  delete out.taxCode;
+  delete out.bankAccount;
+  return out;
 }
 
 /** Link CTV tự tạo trên website: chỉ người đã có mã, một số người. */
@@ -509,6 +557,68 @@ function erase(r: FakeCtvRow, body: Record<string, unknown>): Answer {
   return save(r, { ...a, erasedAt: new Date().toISOString() });
 }
 
+/** Lưu hồ sơ nhận tiền (Writer.PutProfile): lần sửa nào cũng bỏ dấu đã duyệt. */
+function putProfile(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  const idNumber = String(body.idNumber);
+  const bankAccount = String(body.bankAccount);
+  const bankBin = String(body.bankBin);
+  const tax = text(body.taxCode);
+  const [bankName, accountHolder] = [body.bankName, body.accountHolder].map((v) => text(v).replace(/\s+/gu, " "));
+  const named = (v: string | undefined): v is string => v !== undefined && v !== "" && Buffer.byteLength(v) <= 120;
+  if (
+    !/^\d{12}$/u.test(idNumber) ||
+    !/^(\d{10}|\d{13})?$/u.test(tax) ||
+    !/^\d{6}$/u.test(bankBin) ||
+    !/^\d{6,20}$/u.test(bankAccount) ||
+    !named(bankName) ||
+    !named(accountHolder)
+  )
+    return fail(422, "invalid_input");
+  const a = r.affiliate;
+  if (a.erasedAt !== undefined || a.status === "closed" || a.status === "rejected")
+    return fail(422, "invalid_transition");
+  const taxCode = tax === "" ? idNumber : tax;
+  r.profile = {
+    exists: true,
+    verified: false,
+    holderMatches: fold(accountHolder) === fold(a.fullName),
+    taxCommitment: body.taxCommitment === true,
+    idNumber,
+    taxCode,
+    bankAccount,
+    idLast4: last4(idNumber),
+    taxCodeLast4: last4(taxCode),
+    bankLast4: last4(bankAccount),
+    bankBin,
+    bankName,
+    accountHolder,
+    updatedAt: new Date().toISOString(),
+    version: (r.profile?.version ?? 0) + 1,
+  };
+  return { status: 200, body: profileOf(r) };
+}
+
+function verifyProfile(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+  if (r.affiliate.erasedAt !== undefined) return fail(422, "invalid_transition");
+  const p = r.profile;
+  if (p === null) return fail(404, "not_found");
+  if (p.version !== body.version) return fail(409, "version_conflict");
+  if (!p.holderMatches && Buffer.byteLength(text(body.reason)) < 10) return fail(422, "holder_mismatch");
+  const now = new Date().toISOString();
+  r.profile = { ...p, verified: true, verifiedAt: now, updatedAt: now, version: p.version + 1 };
+  return { status: 200, body: profileOf(r) };
+}
+
+/** Số đầy đủ, chỉ đường này trả ra; không lưu câu trả lời: gửi lại cùng khóa thì 409 (no-replay). */
+function reveal(r: FakeCtvRow, idem: string | undefined): Answer {
+  const key = idem ?? "";
+  const seen = SEEN.get(key);
+  if (seen !== undefined) return seen;
+  if (r.profile === null) return fail(404, "not_found");
+  if (key !== "") SEEN.set(key, fail(409, "already_processed"));
+  return { status: 200, body: r.profile };
+}
+
 const ACTIONS: Readonly<Record<string, (r: FakeCtvRow, body: Record<string, unknown>) => Answer>> = {
   "verify-identity": verify,
   approve,
@@ -538,15 +648,16 @@ export function ctvGia(
   referer?: string,
 ): Answer | undefined {
   // ?thu=bo-affiliate.manage trên màn (xem fakeTongQuan): máy chủ thật không đưa SĐT, email cho người này.
-  const manage =
-    referer === undefined || !(new URL(referer).searchParams.get("thu") ?? "").includes("bo-affiliate.manage");
+  const off = referer === undefined ? [] : (new URL(referer).searchParams.get("thu") ?? "").split(",");
+  const can = (permission: string) => !off.includes(`bo-${permission}`);
+  const manage = can("affiliate.manage");
   const path = url.pathname.replace(/^\/api\/v1/u, "");
   if (method === "GET" && path === "/affiliate-settings") return { status: 200, body: ctvSettings() };
   if (path === "/affiliates") {
     if (method === "GET") return list(url.searchParams);
     return method === "POST" ? once(idem, () => create(body)) : undefined;
   }
-  const m = /^\/affiliates\/([^/]+)(?:\/([a-z-]+))?$/u.exec(path);
+  const m = /^\/affiliates\/([^/]+)(?:\/([a-z-]+(?:\/[a-z]+)?))?$/u.exec(path);
   if (m === null) return undefined;
   const [, id, sub] = m;
   const row = CTV_ROWS.find((r) => r.affiliate.id === id);
@@ -561,6 +672,15 @@ export function ctvGia(
     return { status: 200, body: out };
   }
   if (method === "GET" && sub === "ledger") return ledger(row, url.searchParams);
+  if (sub?.startsWith("payout-profile") === true) {
+    const call = `${method} ${sub}`;
+    if (call === "PUT payout-profile") return manage ? once(idem, () => putProfile(row, body)) : fail(403, "forbidden");
+    if (call === "POST payout-profile/verify")
+      return can("affiliate.payout.approve") ? once(idem, () => verifyProfile(row, body)) : fail(403, "forbidden");
+    if (call === "POST payout-profile/reveal")
+      return can("affiliate.payout_profile.read") ? reveal(row, idem) : fail(403, "forbidden");
+    return undefined;
+  }
   const act = sub === undefined ? undefined : ACTIONS[sub];
   return method === "POST" && act !== undefined ? once(idem, () => act(row, body)) : undefined;
 }

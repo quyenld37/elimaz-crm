@@ -197,11 +197,14 @@ const TEXT_CODE_TAKEN = "Mã này đã từng dùng, không cấp lại. Nhập 
 function textOf(e: unknown): string | undefined {
   if (isConflict(e))
     return "Người khác vừa sửa hồ sơ này. Đã tải bản mới, phần bạn nhập vẫn còn. Xem lại rồi bấm lần nữa.";
-  return e instanceof ApiError && e.code === "code_taken" ? TEXT_CODE_TAKEN : undefined;
+  if (!(e instanceof ApiError)) return undefined;
+  // Câu chung của mã này nói về đơn.
+  if (e.code === "invalid_transition") return "Hồ sơ đang ở trạng thái không làm được việc này. Đã tải bản mới.";
+  return e.code === "code_taken" ? TEXT_CODE_TAKEN : undefined;
 }
 
 /** Một lần ghi của popup: khóa khi đang ghi, 409 thì tải bản mới và ở lại, xong thì đóng. */
-function useAct<T>(
+export function useAct<T>(
   send: (key: string, body: T) => Promise<unknown>,
   done: string,
   failed: string,
@@ -295,7 +298,7 @@ function ActPopup({
   );
 }
 
-function Note({
+export function Note({
   id,
   label,
   value,

@@ -1,5 +1,5 @@
 // Tab Thông tin của hồ sơ CTV (plan docs/plan/ctv.md việc 2): dải 3 bước khi Chờ duyệt, thông tin, link giới thiệu.
-// Hồ sơ đã xóa: chỉ đọc, không SĐT, email, link.
+// Hồ sơ đã xóa: chỉ đọc, không SĐT, email, kênh, link.
 import type { ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import type { AffiliateDetail } from "../../api";
@@ -14,17 +14,20 @@ export function InfoTab({
   detail,
   actions,
   onDo,
+  onPayout,
 }: {
   detail: AffiliateDetail;
   actions: readonly Action[];
   onDo: (id: ActionId) => void;
+  /** Sang tab Nhận tiền; không có quyền nhập thì bỏ trống. */
+  onPayout: (() => void) | undefined;
 }) {
   const { affiliate: a } = detail;
   const erased = a.erasedAt !== undefined;
   const method = METHODS.find((m) => m === a.identityMethod);
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      {a.status === "pending" && !erased && <Steps detail={detail} actions={actions} onDo={onDo} />}
+      {a.status === "pending" && !erased && <Steps detail={detail} actions={actions} onDo={onDo} onPayout={onPayout} />}
       <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-2">
         <Section title="Thông tin">
           <dl className="grid grid-cols-[minmax(7rem,max-content)_minmax(0,1fr)] gap-x-4 gap-y-2.5">
@@ -38,7 +41,7 @@ export function InfoTab({
             )}
             {a.email !== undefined && <Row label="Email">{a.email}</Row>}
             <Row label="Nhóm">{TIER_TEXT[a.tier]}</Row>
-            <Row label="Kênh">{a.channels === undefined ? <Blank /> : <Channels text={a.channels} />}</Row>
+            {!erased && <Row label="Kênh">{a.channels === undefined ? <Blank /> : <Channels text={a.channels} />}</Row>}
             <Row label="Ngày đăng ký">
               {formatDate(a.createdAt)} · {a.appliedVia === "web" ? "trên web" : "nhân viên nhập"}
             </Row>
@@ -98,10 +101,12 @@ function Steps({
   detail,
   actions,
   onDo,
+  onPayout,
 }: {
   detail: AffiliateDetail;
   actions: readonly Action[];
   onDo: (id: ActionId) => void;
+  onPayout: (() => void) | undefined;
 }) {
   const main = primaryOf(actions);
   const approve = actions.find((x) => x.id === "approve");
@@ -137,6 +142,11 @@ function Steps({
                     }}
                   >
                     {action.id === "approve" ? "Duyệt" : "Xác thực"}
+                  </Button>
+                )}
+                {s.id === null && !s.done && onPayout !== undefined && (
+                  <Button variant="outline" className="h-9 max-md:h-11" onClick={onPayout}>
+                    Nhập
                   </Button>
                 )}
                 {s.id === "approve" && approve?.locked !== undefined && (
