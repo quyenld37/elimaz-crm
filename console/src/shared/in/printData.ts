@@ -1,11 +1,21 @@
 // Đơn, vận đơn, thông tin shop → giá trị của các từ khóa trên mẫu in.
 import { renderSVG } from "uqr";
-import type { Order } from "../../api";
-import { displayPhone, formatCount, formatDate, formatMoney } from "../../shared/khung";
+import type { Order, Return, ReturnItem, Shipment } from "../../api";
+import { displayPhone, formatCount, formatDate, formatMoney } from "../khung";
+import { localPhone, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
-import type { LabelShipment, ReturnRow } from "./pendingApi";
 import type { Values } from "./printTemplates";
-import { localPhone, type ShopProfile } from "../../shared/shopProfile";
+
+/** Mã in trên phiếu gửi của SPX: API chưa có, thiếu thì để trống. */
+export type LabelShipment = Shipment & { sortCode?: string; returnSortCode?: string; zoneCode?: string };
+/** Phiếu trả đủ để in; tên khách, tên món là phần API chưa có. */
+export type PrintableReturn = Pick<Return, "code" | "createdAt" | "refundAmount" | "reason"> & {
+  orderCode?: string;
+  customerName?: string;
+  customerPhone?: string;
+  returnFee?: number;
+  items: readonly (Pick<ReturnItem, "qty" | "refundAmount"> & { name?: string; unitPrice?: number })[];
+};
 
 /** Tên khi shop chưa nhập: phiếu không được ra ô người gửi trống. Hộp In nhắc nhập. */
 export const DEFAULT_SHOP_NAME = "ELIMAZ";
@@ -51,7 +61,7 @@ export function orderValues(o: Order, s: LabelShipment | undefined, shop: ShopPr
   };
 }
 
-export function returnValues(r: ReturnRow, shop: ShopProfile): Values {
+export function returnValues(r: PrintableReturn, shop: ShopProfile): Values {
   return {
     ...shopOf(shop),
     maPhieu: r.code,

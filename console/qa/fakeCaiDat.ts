@@ -2,6 +2,7 @@
 // chỉ lấy hàng, thông tin shop. Chạy trong bộ nhớ, khởi động lại là về như đầu. Khóa kết nối không được giữ lại: chỉ nhớ đúng hay sai
 // (User Secret có chữ "sai" là khóa sai).
 import { donGia, WAREHOUSE } from "./fakeDon.ts";
+import { mauInGia } from "./fakeMauIn.ts";
 
 type Obj = Record<string, unknown>;
 interface Reply {
@@ -297,6 +298,7 @@ export function caiDatGia(method: string, url: URL, body: Obj, key: string | und
   if (method === "POST" && path === "/orders/shipping-fee") r = pick(body);
   else if (at !== null) r = pickup(method, at[1] ?? "", body);
   else if (path === "/settings/shop") r = shop(method, body);
+  else if (path.startsWith("/settings/print-templates")) r = mauInGia(method, url, body);
   else r = accounts(method, path, body) ?? rules(method, url, path, body);
   if (key !== undefined && r !== undefined && r.status < 500) DONE.set(key, r);
   return r;

@@ -1,5 +1,5 @@
-// Mẫu in của module Đơn hàng: mọi khổ giấy nằm ở tệp này, dữ liệu vào bằng từ khóa, không trộn với màn hình. Sau này màn
-// Cài đặt → Mẫu in (docs/plan/cai-dat.md) cho shop sửa thì chỉ đổi nơi lấy chuỗi `body`.
+// Mẫu gốc của các phiếu in: mọi khổ giấy nằm ở tệp này, dữ liệu vào bằng từ khóa, không trộn với màn hình. Shop sửa ở
+// Cài đặt → Mẫu in thì chỉ `body` và số bản đổi (shopTemplates.ts); kiểu chữ, khổ giấy vẫn ở đây.
 // Từ khóa: {{ten}} chữ thường (tự lọc ký tự HTML); {{{ten}}} hình mã vạch, mã QR; {{#ten}}…{{/ten}} lặp theo danh sách,
 // hoặc hiện khi có chữ.
 export type Values = Readonly<Record<string, string | readonly Readonly<Record<string, string>>[]>>;
@@ -30,8 +30,10 @@ export function fill(template: string, values: Values): string {
     );
 }
 
+export type PrintKey = "a4" | "a5" | "a4x4" | "k80" | "nhan" | "tra";
+
 export interface PrintKind {
-  key: "a4" | "a5" | "a4x4" | "k80" | "nhan" | "tra";
+  key: PrintKey;
   text: string;
   /** Bề ngang tờ giấy, mm: để thu nhỏ bản xem trước. */
   width: number;
@@ -41,6 +43,8 @@ export interface PrintKind {
   perSheet: number;
   css: string;
   body: string;
+  /** Số bản in của mỗi đơn, mặc định 1. */
+  copies?: number;
 }
 
 const BARCODE = `{{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="trong">Chưa gửi hãng, chưa có mã vận đơn</div>{{/chuaGui}}`;
@@ -190,14 +194,23 @@ svg{display:block;width:100%;height:100%}.trong{text-align:center;font-weight:70
 @media screen{html{background:gainsboro}body{padding:4mm 0}.to{background:white;margin:0 auto 4mm;overflow:hidden}}
 @media print{.to{break-after:page;break-inside:avoid}.to:last-child{break-after:auto}}`;
 
-/** Tài liệu HTML đầy đủ của các phiếu, để vẽ trong khung riêng (không dính kiểu chữ của màn). */
-export function printDoc(kind: PrintKind, items: readonly Values[]): string {
-  const sheets: string[] = [];
-  for (let i = 0; i < items.length; i += kind.perSheet) {
-    const inner = items.slice(i, i + kind.perSheet).map((v) => fill(kind.body, v));
-    sheets.push(`<div class="to" style="width:${String(kind.width)}mm">${inner.join("")}</div>`);
-  }
+/**
+ * Đầu tài liệu của một phiếu; ô soạn mẫu dùng chung để trông như phiếu in. CSP: mẫu do shop soạn nên dù có lọt mã hay ảnh
+ * ngoài thì trình duyệt cũng không chạy, không tải (ảnh kèm SĐT khách trong đường dẫn là lộ ra ngoài).
+ */
+export function printHead(kind: PrintKind, extra = ""): string {
   const small = kind.key === "k80" || kind.key === "nhan";
   const page = kind.page === "cuon" ? "" : `@page{size:${kind.page};margin:0}`;
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${kind.text}</title><style>${BASE}${page}${small ? "" : ".to{padding:7mm}"}${kind.css}</style></head><body>${sheets.join("")}</body></html>`;
+  return `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${kind.text}</title><style>${BASE}${page}${small ? "" : ".to{padding:7mm}"}${kind.css}${extra}</style>`;
+}
+
+/** Tài liệu HTML đầy đủ của các phiếu, để vẽ trong khung riêng (không dính kiểu chữ của màn). */
+export function printDoc(kind: PrintKind, items: readonly Values[]): string {
+  const all = items.flatMap((v) => Array.from({ length: kind.copies ?? 1 }, () => v));
+  const sheets: string[] = [];
+  for (let i = 0; i < all.length; i += kind.perSheet) {
+    const inner = all.slice(i, i + kind.perSheet).map((v) => fill(kind.body, v));
+    sheets.push(`<div class="to" style="width:${String(kind.width)}mm">${inner.join("")}</div>`);
+  }
+  return `<!doctype html><html lang="vi"><head>${printHead(kind)}</head><body>${sheets.join("")}</body></html>`;
 }

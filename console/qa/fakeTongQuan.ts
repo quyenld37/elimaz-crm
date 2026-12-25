@@ -180,12 +180,11 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
   if (path === "/me") {
     const me = base();
     const body = me.body as { grants: { permission: string }[] };
-    // Quyền xem giá nhập không nằm trong x-permission của đường nào; quyền thông tin shop chờ API (PR CD-1): /me giả
-    // chung không cấp hai quyền này.
-    const extra = ["catalog.cost.read", "shop.settings.manage"].map((permission) => ({
-      permission,
-      scope: { type: "all", id: "" },
-    }));
+    // Quyền xem giá nhập không nằm trong x-permission của đường nào; quyền thông tin shop, mẫu in chờ API (PR CD-1,
+    // CD-3): /me giả chung không cấp các quyền này.
+    const extra = ["catalog.cost.read", "shop.settings.manage", "print.templates.read", "print.templates.manage"].map(
+      (permission) => ({ permission, scope: { type: "all", id: "" } }),
+    );
     const grants = [...body.grants, ...extra].filter((g) => !cases.has(`bo-${g.permission}`));
     return { ...me, body: { ...body, grants } };
   }

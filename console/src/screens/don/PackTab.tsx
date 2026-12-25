@@ -13,10 +13,11 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LockedMenu, Money, Section, Thumb, formatCount, thumbSrc } from "../../shared/khung";
 import { CustomerBar } from "../../shared/CustomerBar";
+import { Paper, fitFrame, printFrame } from "../../shared/in/PrintFrame";
+import { ORDER_KINDS, printDoc, type PrintKind } from "../../shared/in/printTemplates";
 import { useItemStock, useTimeline } from "./orderData";
 import type { PackItem, VariantHit } from "./pendingApi";
-import { NextStatus, Paper, PrintWarnings, fitFrame, printFrame, usePrint } from "./PrintDialog";
-import { ORDER_KINDS, printDoc, type PrintKind } from "./printTemplates";
+import { EditTemplateLink, NextStatus, PrintWarnings, usePrint } from "./PrintDialog";
 
 export function PackTab({ o }: { o: Order }) {
   const job = usePrint([o.id]);
@@ -30,7 +31,7 @@ export function PackTab({ o }: { o: Order }) {
           title="In phiếu gửi"
           outer="min-w-0 flex-1"
           className="flex flex-col gap-4"
-          aside={<LockedMenu items={["Sửa mẫu in"]} />}
+          aside={<EditTemplateLink />}
         >
           <PrintWarnings job={job} />
           <NextStatus job={job} />
@@ -45,11 +46,15 @@ export function PackTab({ o }: { o: Order }) {
                 )}
                 disabled={job.busy}
                 onClick={() => {
-                  setSheet((s) => ({ n: (s?.n ?? 0) + 1, kind, html: printDoc(kind, job.values) }));
+                  const shown = job.kindOf(kind);
+                  setSheet((s) => ({ n: (s?.n ?? 0) + 1, kind: shown, html: printDoc(shown, job.values) }));
                 }}
               >
                 <Paper kind={kind} />
-                <span className="text-foreground">{kind.text}</span>
+                <span className="text-foreground">
+                  {kind.text}
+                  {(job.kindOf(kind).copies ?? 1) > 1 && ` · ${formatCount(job.kindOf(kind).copies ?? 1)} bản`}
+                </span>
               </Button>
             ))}
           </div>
