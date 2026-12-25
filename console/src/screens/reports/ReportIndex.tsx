@@ -1,13 +1,10 @@
-// Trang danh sách báo cáo /bao-cao (plan docs/plan/bao-cao.md việc 1), và hai mảnh nhỏ của route.tsx: chỗ giữ cho báo
-// cáo chưa dựng, chuyển hướng đường cũ.
+// Trang danh sách báo cáo /bao-cao (plan docs/plan/bao-cao.md việc 1), và mảnh chuyển hướng đường cũ của route.tsx.
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { ChevronRight, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { LoadingLines, LockedItems, PageHeader, Section, TEXT_LATER } from "../../shared/khung";
-import { DangLamLai } from "../../shell/DangLamLai";
 import { OTHER_LOCKED } from "./catalog";
 import { useReportAccess } from "./reportAccess";
-import { ReportFrame } from "./ReportFrame";
 import { visibleReports } from "./reportRules";
 import { carriedSearch } from "./useReportFilter";
 
@@ -52,17 +49,6 @@ export function ReportIndex() {
       )}
       <LockedItems items={OTHER_LOCKED} />
     </div>
-  );
-}
-
-/** Báo cáo đã có đường và khung, chưa có bảng. */
-export function ReportPending({ title, noDate = false }: { title: string; noDate?: boolean }) {
-  return (
-    <ReportFrame title={title} noDate={noDate}>
-      <Card>
-        <DangLamLai />
-      </Card>
-    </ReportFrame>
   );
 }
 

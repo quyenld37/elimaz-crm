@@ -22,7 +22,7 @@ import {
   type StatusCol,
 } from "../src/shared/orderReport.ts";
 import type { FakeResult } from "./fakeApi.ts";
-import { CATEGORIES, inPeriod, PAGES, reportFacts, reportGoods, WAREHOUSE, type ReportFact } from "./fakeDon.ts";
+import { CATEGORIES, fold, inPeriod, PAGES, reportFacts, reportGoods, WAREHOUSE, type ReportFact } from "./fakeDon.ts";
 
 const LONG_DAYS = 90;
 const RUN_MS = 3000;
@@ -201,6 +201,9 @@ const GOODS = [
   "Chân váy xếp ly dáng dài",
   "Đầm suông cổ tròn",
 ];
+const LONG_PRODUCT =
+  "Chân váy xếp ly dáng dài qua gối phối đai da bản to, vải tuyết mưa dày dặn không nhăn, hợp đi làm và dự tiệc cuối năm";
+
 const COLORS = ["Xanh", "Be", "Đỏ", "Trắng", "Đen", "Hồng"];
 const SIZES = ["S", "M", "L", "XL"];
 
@@ -209,8 +212,9 @@ function variant(i: number) {
   const color = COLORS[Math.floor(i / SIZES.length) % COLORS.length] ?? "";
   const size = SIZES[i % SIZES.length] ?? "";
   const code = `EA27.${String(product).padStart(3, "0")}`;
-  const goods = `${GOODS[product % GOODS.length] ?? ""} ${String(product + 1)}`;
-  return { code, goods, sku: `${code}-${color}-${size}`, name: `${goods}, ${color}, ${size}` };
+  // Mẫu đầu tên rất dài, để thử dòng tên ở bảng Tồn kho.
+  const goods = product === 0 ? LONG_PRODUCT : `${GOODS[product % GOODS.length] ?? ""} ${String(product + 1)}`;
+  return { code, sku: `${code}-${color}-${size}`, name: `${goods}, ${color}, ${size}` };
 }
 
 /** Một dòng hàng của báo cáo Bán chạy trước khi tính số. */
@@ -225,9 +229,6 @@ interface Item {
   available: number;
   thumbnail?: string;
 }
-
-const LONG_PRODUCT =
-  "Chân váy xếp ly dáng dài qua gối phối đai da bản to, vải tuyết mưa dày dặn không nhăn, hợp đi làm và dự tiệc cuối năm";
 
 /** Hàng của đơn giả (tìm được ở ô Sản phẩm) rồi thêm 7 mẫu quần, váy, đầm cho đủ nhiều trang. */
 function sellerItems(): Item[] {
@@ -330,27 +331,53 @@ function sellers(q: Query): PendingReports["sellers"] {
   return { rows: rows.slice((page - 1) * size, page * size), total: add<SellerRow>(all, zero), count: rows.length };
 }
 
-function stock(q: Query): PendingReports["stock"] {
-  const needle = str(q.q).toLowerCase();
-  const all = Array.from({ length: VARIANTS }, (_, i): StockRow => {
+/** Tồn hiện tại của mọi màu, size, theo SKU như máy chủ. Dòng mọi ngăn bằng 0 máy chủ không trả. */
+function stockRows(): { row: StockRow; barcode: string }[] {
+  return Array.from({ length: VARIANTS }, (_, i): StockRow => {
     const v = variant(i);
     const onHand = seeded(`on${v.sku}`, 60) - 3;
     const held = seeded(`hd${v.sku}`, 4);
     const inTransit = seeded(`tr${v.sku}`, 3);
-    const available = onHand - held;
+    // Máy chủ trừ cả hàng Lỗi (không có cột trên màn); dữ liệu giả để Lỗi bằng 0.
+    const available = onHand - held - inTransit;
     const price = 299_000 + seeded(`pr${v.code}`, 6) * 30_000;
+    // Biến thể chưa có giá vốn: không có giá trị theo giá vốn, đếm vào missingCost.
+    const cost = seeded(`ms${v.sku}`, 15) === 0 ? undefined : Math.round(price * 0.52);
     return {
       variantId: v.sku,
+      productId: `0195f3b2-0026-7000-8000-${v.code.slice(-3).padStart(12, "0")}`,
       sku: v.sku,
       name: v.name,
       onHand,
       held,
       inTransit,
       available,
-      costValue: Math.round(price * 0.52) * available,
+      ...(cost === undefined ? { missingCost: 1 } : { costValue: cost * available, missingCost: 0 }),
       saleValue: price * available,
     };
-  }).filter((r) => needle === "" || `${r.sku} ${r.name}`.toLowerCase().includes(needle));
+  })
+    .filter((r) => r.onHand !== 0 || r.held !== 0 || r.inTransit !== 0)
+    .sort((a, b) => (a.sku < b.sku ? -1 : 1))
+    .map((row, i) => ({ row, barcode: `893${String(i + 1).padStart(9, "0")}7` }));
+}
+
+const STOCK_KEPT: Record<string, (onHand: number) => boolean> = {
+  con: (n) => n > 0,
+  het: (n) => n === 0,
+  am: (n) => n < 0,
+};
+
+function stock(q: Query): PendingReports["stock"] {
+  const needle = fold(str(q.q).trim());
+  const kept = STOCK_KEPT[str(q.stock)];
+  const here = str(q.warehouseId) === "" || q.warehouseId === WAREHOUSE.id;
+  const all = (here ? stockRows() : [])
+    .filter(
+      ({ row, barcode }) =>
+        (kept === undefined || kept(row.onHand)) &&
+        (needle === "" || [row.name, row.sku, barcode].some((t) => fold(t).includes(needle))),
+    )
+    .map((x) => x.row);
   const zero: StockRow = {
     variantId: "",
     sku: "",
@@ -360,10 +387,12 @@ function stock(q: Query): PendingReports["stock"] {
     inTransit: 0,
     available: 0,
     costValue: 0,
+    missingCost: 0,
     saleValue: 0,
   };
+  const size = Math.max(1, Number(q.size ?? PAGE) || PAGE);
   const page = Math.max(1, Number(q.page ?? "1") || 1);
-  const rows = all.slice((page - 1) * PAGE, page * PAGE);
+  const rows = all.slice((page - 1) * size, page * size);
   return { rows, pageTotal: add(rows, zero), total: add(all, zero), count: all.length };
 }
 

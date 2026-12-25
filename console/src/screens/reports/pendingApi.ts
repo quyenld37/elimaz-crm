@@ -81,17 +81,22 @@ export interface SellersReport {
 
 export interface StockRow {
   variantId: string;
+  /** Mã mẫu, để mở chi tiết; dòng Tổng không có. */
+  productId?: string;
   sku: string;
   name: string;
   onHand: number;
   held: number;
   inTransit: number;
   available: number;
+  /** Giá vốn × Có thể bán; chưa có giá vốn thì không có. */
   costValue?: number;
+  /** Số biến thể chưa có giá vốn (dòng Tổng). */
+  missingCost?: number;
   saleValue: number;
 }
 export interface StockReport {
-  /** Một trang 100 dòng. */
+  /** Một trang, mặc định 100 dòng. */
   rows: StockRow[];
   /** Tổng của trang đang xem. */
   pageTotal: StockRow;
@@ -106,7 +111,7 @@ export interface PendingReports {
   status: StatusReport; // from, to, warehouseId, tab = StatusTab, basis = DateBasis, group = day | month (tab time)
   sources: SourceReport; // from, to, warehouseId, basis, channel, sourceId, pageId
   sellers: SellersReport; // from, to, warehouseId, parent = 1, categoryId, q, sort = sold | discount | revenue | profit, dir, page, size
-  stock: StockReport; // warehouseId, page, q
+  stock: StockReport; // warehouseId, stock = con | het | am, q, page, size
 }
 
 export type Ready<T> = T & { status: "ready" };

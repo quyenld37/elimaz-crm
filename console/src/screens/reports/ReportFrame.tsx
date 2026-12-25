@@ -118,7 +118,10 @@ function DateFilter() {
 
 const ALL = "all";
 
-function WarehouseFilter() {
+/** Kho được liệt kê trong số kho máy chủ trả. */
+type WarehousePick = <T extends { id: string }>(list: readonly T[]) => readonly T[];
+
+function WarehouseFilter({ pick }: { pick: WarehousePick }) {
   const f = useReportFilter();
   const q = useReportWarehouses();
   return (
@@ -133,7 +136,7 @@ function WarehouseFilter() {
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={ALL}>Tất cả kho</SelectItem>
-        {(q.data ?? []).map((w) => (
+        {pick(q.data ?? []).map((w) => (
           <SelectItem key={w.id} value={w.id}>
             {w.name}
           </SelectItem>
@@ -146,6 +149,7 @@ function WarehouseFilter() {
 export function ReportFrame<Id extends string>({
   title,
   noDate = false,
+  warehouses = (list) => list,
   columns,
   laterColumns,
   filters,
@@ -155,6 +159,8 @@ export function ReportFrame<Id extends string>({
   title: string;
   /** Báo cáo chỉ có số hiện tại (Tồn kho): không có ô chọn ngày. */
   noDate?: boolean;
+  /** Thu hẹp ô lọc kho theo quyền của báo cáo. */
+  warehouses?: WarehousePick;
   /** Có thì hiện nút Cột. */
   columns?: Columns<Id>;
   /** Cột chưa làm, liệt kê có khóa trong nút Cột. */
@@ -180,7 +186,7 @@ export function ReportFrame<Id extends string>({
       {top}
       <div className="flex flex-wrap items-center gap-2">
         {!noDate && <DateFilter />}
-        <WarehouseFilter />
+        <WarehouseFilter pick={warehouses} />
         {filters}
         {columns !== undefined && (
           <div className="ml-auto">
@@ -198,8 +204,10 @@ export function ReportBody<T>({
   report,
   isEmpty,
   noDate = false,
+  emptyTitle,
   children,
 }: {
+  emptyTitle?: string;
   report: ReportState<T>;
   isEmpty: (data: T) => boolean;
   noDate?: boolean;
@@ -256,7 +264,7 @@ export function ReportBody<T>({
   if (isEmpty(report.data)) {
     return box(
       <EmptyBlock
-        title={noDate ? "Chưa có số liệu" : "Không có số liệu trong khoảng ngày này"}
+        title={emptyTitle ?? (noDate ? "Chưa có số liệu" : "Không có số liệu trong khoảng ngày này")}
         {...(noDate || !f.sp.has("ky")
           ? {}
           : {

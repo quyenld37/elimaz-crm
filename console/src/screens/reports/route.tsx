@@ -2,11 +2,12 @@
 // sách /bao-cao); mỗi báo cáo có đường riêng, ẩn khỏi menu, sáng mục "Báo cáo" (plan docs/plan/bao-cao.md).
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
-import { MovedTo, ReportIndex, ReportPending } from "./ReportIndex";
+import { MovedTo, ReportIndex } from "./ReportIndex";
 import { RevenueReport } from "./revenue/RevenueReport";
 import { SellersReport } from "./sellers/SellersReport";
 import { SourceReport } from "./source/SourceReport";
 import { StatusReport } from "./status/StatusReport";
+import { StockReport } from "./stock/StockReport";
 
 const SALES = { group: "Báo cáo", permission: "report.sales.read", hidden: true } as const;
 const STOCK = { group: "Báo cáo", permission: "report.inventory.read", hidden: true } as const;
@@ -32,7 +33,7 @@ const REPORTS: readonly ScreenRoute[] = [
     path: "/bao-cao/ton-kho",
     label: "Tồn kho theo sản phẩm",
     order: 50,
-    element: <ReportPending title="Tồn kho theo sản phẩm" noDate />,
+    element: <StockReport />,
   },
 ];
 

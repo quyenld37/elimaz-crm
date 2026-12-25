@@ -499,7 +499,7 @@ const logStatus = (r: Row, from: string, to: string, extra: Obj = {}, by: Obj = 
 const CARRIER = { actor: undefined, actorType: "carrier" };
 
 /** Tìm không phân biệt hoa thường và dấu, như máy chủ. */
-const fold = (t: string) =>
+export const fold = (t: string) =>
   t.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gu, "d").replace(/Đ/gu, "d").toLowerCase();
 
 const inStep = (r: Row, step: string) =>

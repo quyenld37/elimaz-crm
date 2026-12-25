@@ -10,7 +10,7 @@ import {
   type OrderReportFilter,
 } from "../src/shared/orderReport.ts";
 import { baoCaoGia } from "./fakeBaoCao.ts";
-import { CATEGORIES, donGia } from "./fakeDon.ts";
+import { CATEGORIES, donGia, WAREHOUSE } from "./fakeDon.ts";
 
 const day = (back: number) => new Date(Date.now() + 7 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
 const period = { from: day(40), to: day(0) };
@@ -117,5 +117,73 @@ describe("Bán chạy: máy chủ giả sắp, lọc cả kỳ rồi mới cắt
     expect(all({ parent: "1" }).count).toBeLessThan(d.count);
     expect(all({ warehouseId: "kho-khac" }).count).toBe(0);
     expect(all({ to: day(1) }).total.sold).not.toBe(d.total.sold);
+  });
+});
+
+describe("tồn kho giả", () => {
+  const stock = (q: Record<string, string>) => get("stock", q);
+  const all = () => stock({ size: "100000" }).rows;
+  const sums = (rows: PendingReports["stock"]["rows"]) =>
+    (["onHand", "held", "inTransit", "available", "saleValue", "costValue"] as const).map((k) =>
+      rows.reduce((n, r) => n + (r[k] ?? 0), 0),
+    );
+  const totals = (r: PendingReports["stock"]["total"]) => [
+    r.onHand,
+    r.held,
+    r.inTransit,
+    r.available,
+    r.saleValue,
+    r.costValue,
+  ];
+
+  it("100 dòng một trang; tổng trang bằng tổng dòng, tổng tất cả bằng tổng mọi trang", () => {
+    const first = stock({});
+    expect(first.rows).toHaveLength(100);
+    expect(first.count).toBeGreaterThan(300);
+    expect(totals(first.pageTotal)).toEqual(sums(first.rows));
+    expect(first.count).toBe(all().length);
+    expect(totals(first.total)).toEqual(sums(all()));
+    expect(first.total.missingCost).toBe(all().filter((r) => r.costValue === undefined).length);
+    const last = stock({ page: String(Math.ceil(first.count / 100)) });
+    expect(totals(last.pageTotal)).toEqual(sums(last.rows));
+  });
+
+  it("Có thể bán như máy chủ: Tồn trừ Tạm giữ và Đang giao hàng; giá trị nhân Có thể bán", () => {
+    for (const r of all()) {
+      expect(r.available).toBe(r.onHand - r.held - r.inTransit);
+      // Dòng mọi ngăn bằng 0 máy chủ không trả.
+      expect([r.onHand, r.held, r.inTransit].some((n) => n !== 0)).toBe(true);
+      if (r.available === 0) expect(r.saleValue).toBe(0);
+    }
+    const rows = all();
+    expect(rows.some((r) => r.onHand < 0)).toBe(true);
+    expect(rows.some((r) => r.available < 0 && r.saleValue < 0)).toBe(true);
+    expect(rows.some((r) => r.costValue === undefined)).toBe(true);
+    expect(rows.some((r) => r.name.length > 100)).toBe(true);
+  });
+
+  it("tìm theo tên không dấu, SKU, mã vạch", () => {
+    const [row] = all();
+    if (row === undefined) throw new Error("không có dòng");
+    expect(stock({ q: "so mi dai tay" }).count).toBeGreaterThan(0);
+    expect(stock({ q: "Sơ mi dài tay" }).count).toBe(stock({ q: "so mi dai tay" }).count);
+    expect(stock({ q: row.sku.toLowerCase() }).rows[0]?.sku).toBe(row.sku);
+    expect(stock({ q: "8930000000017" }).rows.map((r) => r.sku)).toEqual([row.sku]);
+    expect(stock({ q: "khongcomon" }).count).toBe(0);
+  });
+
+  it("lọc Tồn kho và Kho hàng", () => {
+    for (const [value, ok] of [
+      ["con", (n: number) => n > 0],
+      ["het", (n: number) => n === 0],
+      ["am", (n: number) => n < 0],
+    ] as const) {
+      const d = stock({ stock: value, size: "100000" });
+      expect(d.count).toBeGreaterThan(0);
+      expect(d.rows.every((r) => ok(r.onHand))).toBe(true);
+      expect(totals(d.total)).toEqual(sums(d.rows));
+    }
+    expect(stock({ warehouseId: WAREHOUSE.id }).count).toBe(stock({}).count);
+    expect(stock({ warehouseId: "0195f3b2-0071-7000-8000-000000000001" }).count).toBe(0);
   });
 });
