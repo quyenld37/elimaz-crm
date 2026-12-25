@@ -8,8 +8,8 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 4/5 | ⬜ |
 | Kho hàng | 5/9 | ⬜ | 2/6 | ⬜ |
-| Khách hàng | 0/7 | ⬜ | 2/3 | ⬜ |
-| **Cả ba** | **13/24** | **0/3** | **8/14** | **0/3** |
+| Khách hàng | 1/7 | ⬜ | 3/3 | ⬜ |
+| **Cả ba** | **14/24** | **0/3** | **9/14** | **0/3** |
 
 ## Sản phẩm
 
@@ -62,14 +62,14 @@ Plan: `khach-hang-man-hinh.md`, `khach-hang-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách, tab, bộ lọc | Sonnet | ⬜ Chưa | | |
-| Màn 2 | Xem một khách | Sonnet | ⬜ Chưa | | |
+| Màn 1 | Danh sách, tab, bộ lọc | Sonnet | ✅ Đã pass | 25/12 | Commit `930de280`; tsc, eslint sạch; vitest 210 test đạt; điều phối tự xem 1512, 375. Ổ khóa trong nút Cột chờ nhánh Sản phẩm vào main |
+| Màn 2 | Xem một khách | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/khach-man-hinh-2512` |
 | Màn 3 | Thêm, sửa khách | Sonnet | ⬜ Chưa | | |
 | Màn 4 | Tạo đơn cho khách | Sonnet | ⬜ Chưa | | |
 | Màn 11 | Xóa khách, Đã xóa | Sonnet | ⬜ Chưa | | |
 | Màn 5 | Menu Khách hàng | Haiku | ⬜ Chưa | | |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa | | |
 | KH-1 | Ngày mua đầu, cuối, chu kỳ | Sonnet | ✅ Đã pass | 25/12 | Pull request 28: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ⛔ Dừng | 25/12 | Pull request 42: reviewer ĐẠT, CI còn đỏ một test: tìm tên phổ biến 350 ms (mốc 300 ms, lần đầu 905 ms); chờ chủ shop quyết |
+| KH-2 | Tab lọc như Nhanh, thêm cột | Sonnet | ✅ Đã pass | 25/12 | Pull request 42: reviewer ĐẠT, CI xanh đủ 8 phần test, tìm tên phổ biến dưới 300 ms; đã gộp |
 | KH-3 | Lịch sử mua theo từng món | Sonnet | ✅ Đã pass | 25/12 | Pull request 37: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |

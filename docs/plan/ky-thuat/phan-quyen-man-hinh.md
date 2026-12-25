@@ -65,7 +65,7 @@ Tên khóa quyền mới: bảng "Khóa quyền mới" ở `phan-quyen-may-chu.m
   - `visibleItems(items, can)`: bỏ mục thiếu quyền, giữ mục khóa; mọi mục thiếu quyền → `[]` và nút thả không render.
   - `usePerms` chưa tải xong: menu ở trạng thái đang tải, không vẽ như không có quyền; `can` chưa rõ thì chưa gửi request của khối đó.
   - `isMasked(phone)`: `"******1234"` → `true`; `"0900001234"` → `false`. `phonePatch(old, typed)`: chưa gõ lại → không có khóa `phone` trong thân gửi đi.
-- [ ] **Bước 3:** thay nút mờ, Tooltip "Cần quyền…" bằng ẩn hẳn. Đường dẫn không có quyền → `NoAccess`: "Bạn không có quyền truy cập trang này", link "Trở về trang chủ". Lệnh trả 403 → báo thiếu quyền và tải lại `getMe`. SĐT bị che: ẩn "Gọi điện cho khách".
+- [ ] **Bước 3:** thay nút mờ, Tooltip "Cần quyền…" bằng ẩn hẳn. Đường dẫn không có quyền → `NoAccess`: "Bạn không có quyền truy cập trang này", link "Trở về trang chủ". Lệnh trả 403 → báo thiếu quyền và tải lại `getMe`. SĐT bị che: ẩn "Gọi điện cho khách"; hộp In báo vàng "SĐT khách trên phiếu đang bị che, shipper sẽ không gọi được. Nhờ người có quyền xem SĐT in", vẫn cho in.
 - [ ] **Bước 4:** dữ liệu giả có 4 tài khoản (`?as=chu|giamdoc|thukho|rieng`). So từng nút với mục 5 của `docs/luong-nhanh/phan-quyen.md`. Kiểm, commit, báo điều phối đánh ✅.
 
 ### Việc 2. Tab Nhân viên

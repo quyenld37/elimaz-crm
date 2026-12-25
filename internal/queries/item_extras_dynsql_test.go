@@ -117,7 +117,7 @@ func checkExtras(t *testing.T, got map[queries.ItemKey]queries.ItemExtra, keys [
 // checkExtrasMatchList: có thể bán mức mẫu = cột available của ListProducts cùng kho.
 func checkExtrasMatchList(t *testing.T, tx pgx.Tx, seller, wh uuid.UUID, got map[queries.ItemKey]queries.ItemExtra) {
 	t.Helper()
-	rows, _, err := queries.ListProducts(t.Context(), tx, queries.ProductFilter{SellerID: seller, WarehouseID: wh, Limit: 100})
+	rows, _, _, err := queries.ListProducts(t.Context(), tx, queries.ProductFilter{SellerID: seller, WarehouseID: wh, Limit: 100})
 	if err != nil {
 		t.Fatal(err)
 	}

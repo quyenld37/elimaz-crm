@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 )
 
@@ -67,6 +68,34 @@ func stockOut(res any) (gen.InventoryStock, error) {
 			WarehouseId: r.WarehouseID, WarehouseName: r.WarehouseName,
 			OnHand: r.OnHand, Held: r.Held, InTransit: r.InTransit, Damaged: r.Damaged, Available: r.Available,
 		})
+	}
+	return out, nil
+}
+
+// GetInventoryStockTotals (GET /api/v1/reports/inventory/stock/totals, PR TQ-3). Thiếu catalog.cost.read thì câu trả lời
+// không có costValue, missingCost.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) GetInventoryStockTotals(ctx context.Context, params gen.GetInventoryStockTotalsParams) (gen.GetInventoryStockTotalsRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	f := reporting.StockTotalsFilter{WarehouseIDs: params.WarehouseIds, Q: params.Q.Or("")}
+	if id, ok := params.ProductId.Get(); ok {
+		f.ProductID = &id
+	}
+	t, err := h.d.Reports.InventoryTotals(ctx, u, f, identity.Can(u, permCostRead, nil))
+	if err != nil {
+		return nil, fmt.Errorf("báo cáo tồn: %w", err)
+	}
+	out := &gen.InventoryStockTotals{
+		Quantity: gen.ReportCount(t.Quantity), Held: gen.ReportCount(t.Held), InTransit: gen.ReportCount(t.InTransit),
+		Available: t.Available, SaleValue: gen.SignedMoney(t.SaleValue),
+	}
+	if t.CostValue != nil {
+		out.CostValue = gen.NewOptSignedMoney(gen.SignedMoney(*t.CostValue))
+		out.MissingCost = gen.NewOptReportCount(gen.ReportCount(t.MissingCost))
 	}
 	return out, nil
 }

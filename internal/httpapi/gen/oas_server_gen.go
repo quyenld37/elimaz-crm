@@ -386,8 +386,8 @@ type Handler interface {
 	CountCoupons(ctx context.Context) (CountCouponsRes, error)
 	// CountCustomers implements countCustomers operation.
 	//
-	// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
-	// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
+	// Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng
+	// ở màn mới).
 	//
 	// GET /api/v1/customers/counts
 	CountCustomers(ctx context.Context) (CountCustomersRes, error)
@@ -1195,6 +1195,14 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/inventory/stock
 	GetInventoryStock(ctx context.Context, params GetInventoryStockParams) (GetInventoryStockRes, error)
+	// GetInventoryStockTotals implements getInventoryStockTotals operation.
+	//
+	// Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
+	// thể bán × giá; Có thể bán âm thì cộng số âm. Người gọi thiếu quyền
+	// catalog.cost.read thì câu trả lời không có costValue, missingCost.
+	//
+	// GET /api/v1/reports/inventory/stock/totals
+	GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (GetInventoryStockTotalsRes, error)
 	// GetLabelBatch implements getLabelBatch operation.
 	//
 	// Trạng thái lô nhãn; url ký sẵn 5 phút khi ready (Task M3-16).
@@ -1812,7 +1820,7 @@ type Handler interface {
 	// ListCustomers implements listCustomers operation.
 	//
 	// Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay
-	// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn.
+	// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab.
 	//
 	// GET /api/v1/customers
 	ListCustomers(ctx context.Context, params ListCustomersParams) (ListCustomersRes, error)
@@ -2006,7 +2014,8 @@ type Handler interface {
 	//
 	// WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
 	// thể ở kho đó, có thể âm); cần thêm quyền inventory.read ở kho đó, không có →
-	// 403. Mẫu khớp q tối đa 1.000.
+	// 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần catalog.cost.read; tồn, stock và
+	// sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
 	//
 	// GET /api/v1/catalog/products
 	ListProducts(ctx context.Context, params ListProductsParams) (ListProductsRes, error)

@@ -1887,10 +1887,27 @@ export type ProductCounts = {
 };
 
 /**
- * Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
+ * total, tags, tabs đếm khách gốc chưa xóa. common, lapsed, frequent, bigSpender, prospect, thresholds không còn dùng ở màn mới (mỗi khách thuộc đúng một nhóm, cộng năm nhóm bằng total)
  */
 export type CustomerCounts = {
     total: number;
+    /**
+     * Ba tab như Nhanh; một khách được đếm ở nhiều tab
+     */
+    tabs: {
+        /**
+         * Mua nhiều (mua từ 4 lần)
+         */
+        buyMany: number;
+        /**
+         * Mua thường xuyên (từ 4 lần, chu kỳ đến 60 ngày)
+         */
+        buyOften: number;
+        /**
+         * Lâu chưa mua (từ 4 lần, chu kỳ đến 60 ngày, chưa mua từ 60 ngày)
+         */
+        buyLapsed: number;
+    };
     /**
      * Phổ thông (đã mua, không thuộc nhóm nào khác)
      */
@@ -2574,6 +2591,10 @@ export type ProductPage = {
      * Có khi còn trang sau; gửi lại nguyên ở tham số cursor
      */
     nextCursor?: string;
+    /**
+     * Số sản phẩm cha khớp bộ lọc (mọi trang)
+     */
+    total: number;
 };
 
 export type ProductListItem = {
@@ -2607,6 +2628,53 @@ export type ProductListItem = {
      */
     colorCount?: number;
     updatedAt: string;
+    /**
+     * Mọi biến thể (cả ngừng bán) theo thứ tự của mẫu; chỉ có khi gửi include=variants
+     */
+    variants?: Array<ProductListVariant>;
+};
+
+export type ProductListVariant = {
+    id: string;
+    sku: string;
+    barcode: string;
+    color: string;
+    size: string;
+    price: Money;
+    costPrice?: Money;
+    avgCost?: Money;
+    status: VariantStatus;
+    stock?: VariantStock;
+};
+
+/**
+ * Tồn của biến thể, cộng các kho của bộ lọc (kho warehouseId, hoặc mọi kho người gọi được xem)
+ */
+export type VariantStock = {
+    /**
+     * Tồn
+     */
+    onHand: number;
+    /**
+     * Đang giao hàng
+     */
+    inTransit: number;
+    /**
+     * Tồn trong kho = onHand − inTransit
+     */
+    onShelf: number;
+    /**
+     * Tạm giữ
+     */
+    held: number;
+    /**
+     * Lỗi
+     */
+    damaged: number;
+    /**
+     * Có thể bán (có thể âm)
+     */
+    available: number;
 };
 
 export type ProductSizeStock = {
@@ -3395,11 +3463,17 @@ export type CustomerListItem = {
     phones: Array<string>;
     matchedBy?: 'code' | 'phone' | 'phone_tail' | 'name';
     stats: CustomerStats;
+    birthday?: string;
+    defaultAddress?: CustomerAddress;
 };
 
 export type CustomerPage = {
     items: Array<CustomerListItem>;
     nextCursor?: string;
+    /**
+     * Số khách khớp bộ lọc, mọi trang; không có khi gửi segment
+     */
+    total?: number;
 };
 
 export type CreateCustomerRequest = {
@@ -7755,6 +7829,19 @@ export type InventoryStockResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+export type InventoryStockTotals = {
+    quantity: ReportCount;
+    held: ReportCount;
+    inTransit: ReportCount;
+    /**
+     * Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm
+     */
+    available: number;
+    saleValue: SignedMoney;
+    costValue?: SignedMoney;
+    missingCost?: ReportCount;
+};
+
 export type InventoryMovementRow = {
     variantId: string;
     sku: string;
@@ -10236,20 +10323,39 @@ export type ListProductsData = {
     query?: {
         q?: string;
         /**
-         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán
+         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc có code, thì gồm cả Ngừng bán
          */
         status?: Array<ProductStatus>;
         categoryId?: string;
         tagId?: string;
         warehouseId?: string;
         /**
-         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576)
+         * Lọc theo tồn, cần inventory.read (thiếu → 403). low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576): ở kho warehouseId, bắt buộc đi cùng (thiếu → 400). in_stock còn tồn (tổng tồn > 0), available còn có thể bán (tổng có thể bán > 0): ở kho warehouseId, không gửi thì tính trên mọi kho người gọi được xem
          */
-        stock?: 'low' | 'out' | 'shortage';
+        stock?: 'low' | 'out' | 'shortage' | 'in_stock' | 'available';
         /**
          * true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)
          */
         missingImage?: boolean;
+        /**
+         * variants = mỗi mẫu kèm variants (từng màu, size, giá, tồn)
+         */
+        include?: 'variants';
+        /**
+         * Kiểu xếp. name theo tên không dấu; cost là Giá vốn (cần catalog.cost.read, thiếu → 403), cost và price theo số nhỏ nhất của các biến thể; onHand theo tổng tồn (cần inventory.read, thiếu → 403). Chưa có giá vốn hay giá đứng cuối ở cả hai chiều
+         */
+        sort?: 'updated' | 'code' | 'name' | 'cost' | 'price' | 'onHand';
+        /**
+         * Chiều xếp. Không gửi thì updated giảm dần, kiểu khác tăng dần
+         */
+        dir?: 'asc' | 'desc';
+        /**
+         * Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng bán
+         */
+        code?: string;
+        /**
+         * nextCursor của trang trước, cùng sort và dir (khác → 400)
+         */
         cursor?: string;
         limit?: number;
     };
@@ -12392,9 +12498,37 @@ export type ListCustomersData = {
          */
         segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
         /**
-         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
+         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước, last_purchase = ngày mua (đơn Thành công) mới nhất trước, chưa mua ở cuối. Có q thì mặc định mua gần nhất trước và chỉ nhận thêm last_purchase (khác → 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
          */
-        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count';
+        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count' | 'last_purchase';
+        /**
+         * Số lần mua (đơn Thành công) từ; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        purchasesFrom?: number;
+        /**
+         * Số lần mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        purchasesTo?: number;
+        /**
+         * Chu kỳ mua (ngày, số thực) từ; khách mua dưới 2 lần không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        cycleFrom?: number;
+        /**
+         * Chu kỳ mua (ngày) đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        cycleTo?: number;
+        /**
+         * Số ngày trọn chưa mua từ; khách chưa mua không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        idleFrom?: number;
+        /**
+         * Số ngày chưa mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment
+         */
+        idleTo?: number;
+        /**
+         * Khớp đúng mã khách (ô ID), không phân biệt hoa thường; không đi cùng segment
+         */
+        code?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -21936,6 +22070,44 @@ export type GetInventoryStockResponses = {
 };
 
 export type GetInventoryStockResponse = GetInventoryStockResponses[keyof GetInventoryStockResponses];
+
+export type GetInventoryStockTotalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Kho (lặp tham số cho nhiều kho); không gửi là mọi kho trong phạm vi report.inventory.read. Chỉ thu hẹp; có kho ngoài phạm vi → 403 forbidden
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Tiền tố SKU (không phân biệt dấu cách đầu cuối)
+         */
+        q?: string;
+        /**
+         * Chỉ các biến thể của sản phẩm này
+         */
+        productId?: string;
+    };
+    url: '/api/v1/reports/inventory/stock/totals';
+};
+
+export type GetInventoryStockTotalsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetInventoryStockTotalsError = GetInventoryStockTotalsErrors[keyof GetInventoryStockTotalsErrors];
+
+export type GetInventoryStockTotalsResponses = {
+    /**
+     * getInventoryStockTotals
+     */
+    200: InventoryStockTotals;
+};
+
+export type GetInventoryStockTotalsResponse = GetInventoryStockTotalsResponses[keyof GetInventoryStockTotalsResponses];
 
 export type GetInventoryMovementsData = {
     body?: never;
