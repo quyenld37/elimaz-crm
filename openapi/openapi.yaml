@@ -495,6 +495,43 @@ paths:
                 $ref: "#/components/schemas/Me"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/settings/shop:
+    get:
+      operationId: getShopProfile
+      summary: 'Thông tin shop in lên phiếu; chưa nhập thì mọi ô rỗng, version 0 (CD-1)'
+      description: 'Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có trường.'
+      x-authenticated: true
+      responses:
+        "200":
+          description: getShopProfile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProfile"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putShopProfile
+      summary: 'Ghi thông tin shop khi version còn khớp (sai → 409 version_conflict) (CD-1)'
+      description: 'Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range; SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước → 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.'
+      x-permission: shop.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutShopProfileRequest"
+      responses:
+        "200":
+          description: putShopProfile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProfile"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -3202,8 +3239,8 @@ paths:
     get:
       operationId: listAdminUnits
       summary: 'Danh mục đơn vị hành chính hai cấp: parent rỗng → tỉnh; có parent → xã của tỉnh đó, lọc theo q (Task M2-04)'
-      description: 'Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường. parent không phải mã tỉnh có trong danh mục → items rỗng.'
-      x-permission: customer.read
+      description: 'Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường. parent không phải mã tỉnh có trong danh mục → items rỗng. Chỉ cần đăng nhập (CD-1): form đơn, Cài đặt chung và phí ship đều cần.'
+      x-authenticated: true
       parameters:
         - name: parent
           in: query
@@ -20785,6 +20822,38 @@ components:
           type: integer
           format: int64
           description: Có thì phải khớp (sai → 409 version_conflict)
+    ShopBusinessProfile:
+      type: object
+      additionalProperties: false
+      required: [name, address, taxCode, place]
+      description: Thông tin hộ kinh doanh, dùng in sổ kế toán; ô chưa nhập là chuỗi rỗng
+      properties:
+        name: {type: string, maxLength: 100}
+        address: {type: string, maxLength: 300}
+        taxCode: {type: string, maxLength: 14, description: 'Rỗng, 10 số, hoặc 13 số (được có gạch trước ba số cuối)'}
+        place: {type: string, maxLength: 300, description: 'Địa điểm kinh doanh'}
+    ShopProfile:
+      type: object
+      required: [name, phone, address, version]
+      description: Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người có shop.settings.manage.
+      properties:
+        name: {type: string}
+        phone: {type: string}
+        address: {type: string}
+        business:
+          $ref: "#/components/schemas/ShopBusinessProfile"
+        version: {type: integer, format: int64}
+    PutShopProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [version, name, phone, address]
+      properties:
+        version: {type: integer, format: int64}
+        name: {type: string, maxLength: 100}
+        phone: {type: string, maxLength: 20, description: 'Rỗng, hoặc SĐT nhập tay (0…, 84…, +84…)'}
+        address: {type: string, maxLength: 300}
+        business:
+          $ref: "#/components/schemas/ShopBusinessProfile"
     SetWarehousePickupRequest:
       type: object
       additionalProperties: false
