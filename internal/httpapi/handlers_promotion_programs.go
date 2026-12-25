@@ -31,7 +31,7 @@ func (h *handler) ListPromotionPrograms(ctx context.Context, params gen.ListProm
 		if err != nil {
 			return err //nolint:wrapcheck // promotion đã bọc
 		}
-		page.Items = make([]gen.PromotionProgram, 0, len(ps))
+		page.Items, page.NextCursor = make([]gen.PromotionProgram, 0, len(ps)), gen.OptString{}
 		for _, p := range ps {
 			page.Items = append(page.Items, programOut(p))
 		}
