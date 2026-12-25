@@ -30,6 +30,7 @@ export function Popup({
   text,
   size = "sm",
   busy = false,
+  dirty = false,
   onClose,
   children,
 }: {
@@ -40,6 +41,8 @@ export function Popup({
   size?: keyof typeof SIZE;
   /** Đang ghi: chưa cho đóng. */
   busy?: boolean;
+  /** Còn chữ chưa lưu: bấm ra ngoài và Esc không đóng, để khỏi mất chữ; nút Hủy và dấu x vẫn đóng. */
+  dirty?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -51,7 +54,13 @@ export function Popup({
       }}
     >
       <DialogContent
-        onInteractOutside={keepOnToast}
+        onInteractOutside={(e) => {
+          if (dirty) e.preventDefault();
+          else keepOnToast(e);
+        }}
+        onEscapeKeyDown={(e) => {
+          if (dirty) e.preventDefault();
+        }}
         className={cn("flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl", SIZE[size])}
       >
         <DialogHeader className="shrink-0 flex-row items-center gap-3.5 border-b py-4 pr-12 pl-5 has-[+[data-slot=dialog-footer]]:border-b-0">

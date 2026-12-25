@@ -77,6 +77,8 @@ export function TemplateDialog({
   // Không được tạo mẫu chung thì mặc định là trang đầu tiên được sửa.
   const pageId = draft.pageId !== "" || common ? draft.pageId : (pages[0]?.id ?? "");
   const next = { ...draft, pageId };
+  const opened = base ?? { shortcut: "", title: "", body: "", pageId: "" };
+  const dirty = (["shortcut", "title", "body", "pageId"] as const).some((k) => draft[k] !== opened[k]);
 
   const create = useWriteAction((key, b: TemplateDraft) =>
     unwrap(
@@ -174,6 +176,7 @@ export function TemplateDialog({
       text="Trong hộp chat gõ / rồi tên gọi tắt để chèn."
       size="md"
       busy={pending}
+      dirty={dirty}
       onClose={onClose}
     >
       <PopupBody>

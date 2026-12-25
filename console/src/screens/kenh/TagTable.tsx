@@ -243,6 +243,7 @@ function TagDialog({
       title={tag === undefined ? "Thêm nhãn" : "Sửa nhãn"}
       text="Nhãn dùng chung cả shop."
       busy={pending}
+      dirty={name !== (base?.name ?? "") || color !== (base?.color ?? "surface")}
       onClose={onClose}
     >
       <PopupBody>

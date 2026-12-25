@@ -11,8 +11,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  ColumnHead,
+  ColumnMenu,
+  ColumnRows,
+  ColumnTable,
   EmptyBlock,
   INPUT,
   ListPending,
@@ -21,7 +24,10 @@ import {
   PopupError,
   PopupFooter,
   failToast,
+  useColumns,
+  useTableFit,
 } from "../../shared/khung";
+import { TEMPLATE_COLUMNS, TEMPLATE_COLUMNS_KEY, TIGHT_HIDDEN, type TemplateColumnId } from "./templateColumns";
 
 export const templatesKey = queryKey("conversation.templates");
 export const useTemplates = () => useQuery({ queryKey: templatesKey, queryFn: () => unwrap(listReplyTemplates()) });
@@ -30,6 +36,7 @@ export const useChannels = () =>
 
 /** Máy chủ trả tối đa chừng này mẫu (templates.listLimit), không có trang sau. */
 const LIST_MAX = 200;
+const ALIGN: Partial<Record<TemplateColumnId, string>> = { shortcut: "pl-4", menu: "pr-4" };
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
 
 export function TemplateTable({
@@ -45,6 +52,8 @@ export function TemplateTable({
   const templates = useTemplates();
   const pages = useChannels().data?.items;
   const phone = useIsMobile();
+  const { tight } = useTableFit();
+  const columns = useColumns(TEMPLATE_COLUMNS_KEY, TEMPLATE_COLUMNS, tight ? TIGHT_HIDDEN : []);
   const [find, setFind] = useState("");
   const [deleting, setDeleting] = useState<ReplyTemplate>();
   const qc = useQueryClient();
@@ -83,6 +92,42 @@ export function TemplateTable({
       </div>
     );
 
+  const withPage = columns.has("page");
+  const cell = (id: TemplateColumnId, t: ReplyTemplate) => {
+    switch (id) {
+      case "shortcut":
+        return (
+          <p className="truncate font-semibold text-primary-strong" title={`/${t.shortcut}`}>
+            /{t.shortcut}
+          </p>
+        );
+      case "title":
+        return (
+          <p className="truncate font-semibold" title={t.title}>
+            {t.title}
+          </p>
+        );
+      case "body":
+        return (
+          <>
+            <p className="line-clamp-2 break-words">{t.body}</p>
+            {/* Cột trang tự ẩn vì hẹp: vẫn phải biết mẫu áp cho trang nào. */}
+            {!withPage && columns.folded("page") && (
+              <p className="truncate text-xs text-foreground-mid">Áp cho: {pageName(t)}</p>
+            )}
+          </>
+        );
+      case "page":
+        return (
+          <p className="truncate" title={pageName(t)}>
+            {pageName(t)}
+          </p>
+        );
+      case "menu":
+        return actions(t);
+    }
+  };
+
   return (
     <Card className="gap-0 py-0">
       {all.length > 0 && (
@@ -101,6 +146,11 @@ export function TemplateTable({
               ? `Đang hiện ${String(LIST_MAX)} mẫu đầu, có thể còn nữa`
               : `${String(all.length)} mẫu`}
           </p>
+          {!phone && (
+            <div className="ml-auto">
+              <ColumnMenu c={columns} />
+            </div>
+          )}
         </div>
       )}
       {all.length === 0 ? (
@@ -135,38 +185,17 @@ export function TemplateTable({
           ))}
         </ul>
       ) : (
-        <Table className="table-fixed">
-          <TableHeader className="bg-muted">
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-40 pl-4">Tên gọi tắt</TableHead>
-              <TableHead className="w-52">Tên mẫu</TableHead>
-              <TableHead>Nội dung</TableHead>
-              <TableHead className="w-44">Áp cho</TableHead>
-              <TableHead className="w-24 pr-4">
-                <span className="sr-only">Sửa, xóa</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((t) => (
-              <TableRow key={t.id} className="border-input">
-                <TableCell className="truncate pl-4 font-semibold text-primary-strong" title={`/${t.shortcut}`}>
-                  /{t.shortcut}
-                </TableCell>
-                <TableCell className="truncate font-semibold" title={t.title}>
-                  {t.title}
-                </TableCell>
-                <TableCell className="whitespace-normal">
-                  <p className="line-clamp-2 break-words">{t.body}</p>
-                </TableCell>
-                <TableCell className="truncate" title={pageName(t)}>
-                  {pageName(t)}
-                </TableCell>
-                <TableCell className="pr-4">{actions(t)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ColumnTable
+          measure={columns.measure}
+          width={columns.total}
+          head={columns.shown.map((col) => (
+            <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
+              {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
+            </ColumnHead>
+          ))}
+        >
+          <ColumnRows rows={rows} shown={columns.shown} align={ALIGN} cell={cell} />
+        </ColumnTable>
       )}
       {deleting !== undefined && (
         <DeleteConfirm
