@@ -325,7 +325,7 @@ func TestReplay_OverlappingTransactions(t *testing.T) {
 	e.move(inventory.KindImport, e.warehouse, priced(v, 10, 100_000))
 	late := e.newDoc(inventory.DocumentInput{Kind: inventory.KindImport}, priced(v, 10, 300_000))
 	if err := e.rawTx(func(ctx context.Context, tx pgx.Tx, w inventory.Writer) error {
-		e.move(inventory.KindExport, e.warehouse, line(v, 10))
+		e.move(inventory.KindExport, e.warehouse, line(v, 10)) //nolint:contextcheck // phiếu khác, transaction riêng, dùng ctx của test
 		_, err := w.PostDocument(ctx, tx, late.ID, late.Version, staffActor())
 		return err //nolint:wrapcheck // test
 	}); err != nil {
@@ -354,11 +354,11 @@ func TestReplay_WaitingExport(t *testing.T) {
 		if _, err := tx.Exec(ctx, "SELECT 1 FROM inventory.stock_balances WHERE variant_id = $1 FOR UPDATE", vs[1]); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		go func() {
+		go func() { //nolint:contextcheck // transaction riêng, dùng ctx của test
 			_, err := e.post(out, staffActor())
 			exported <- err
 		}()
-		e.waitLockWaiter()
+		e.waitLockWaiter() //nolint:contextcheck // đọc pg_stat_activity bằng ctx của test
 		_, err := w.PostDocument(ctx, tx, in.ID, in.Version, staffActor())
 		return err //nolint:wrapcheck // test
 	}); err != nil {
