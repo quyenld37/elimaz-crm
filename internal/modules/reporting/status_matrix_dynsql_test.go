@@ -389,6 +389,36 @@ func TestStatusMatrix_HandedOverThenCancelled(t *testing.T) {
 	}
 }
 
+// Đơn gửi lại bằng vận đơn mới, theo ngày gửi hãng: chỉ tính ngày của vận đơn hiện hành (02/12), không tính vận đơn cũ
+// đã hủy (28/11); kỳ chứa cả hai vận đơn vẫn đếm một lần.
+func TestStatusMatrix_HandedOverAgain(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	resent := time.Date(2026, 12, 2, 9, 0, 0, 0, VN).UTC()
+	e.seed.Order(reportseed.OrderSpec{
+		Channel: "manual", Items: []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S"), Qty: 1, Price: 100_000}},
+		History: stepsAt(novAt(28, 9, 0, 0), "new", "confirmed"),
+		Shipments: []reportseed.ShipmentSpec{
+			{CarrierKey: "vtp", Status: "cancelled", CreatedAt: novAt(28, 10, 0, 0)},
+			{CarrierKey: "vtp", Status: "shipping", CreatedAt: resent},
+		},
+	})
+	const once = "2026-12-02 02/12/2026: shipping=1"
+	for _, period := range []struct{ from, to, want string }{
+		{"2026-11-01", "2026-11-30", ""},
+		{"2026-12-01", "2026-12-31", once},
+		{"2026-11-01", "2026-12-31", once},
+	} {
+		p := MatrixParams{Period: mustPeriod(t, period.from, period.to), Basis: orderview.DateHandedOver, RowBy: RowByDay}
+		rows, _ := e.matrix(t, e.all, p)
+		if got := matrixText(rows); got != period.want {
+			t.Errorf("%s–%s: %q, mong %q", period.from, period.to, got, period.want)
+		}
+		e.checkMatrixCells(t, e.all, p)
+		e.checkPeriodTotal(t, p)
+	}
+}
+
 // checkPeriodTotal: danh sách cả kỳ không lọc cột bằng dòng Tổng của ma trận, kể cả khi ma trận không có dòng nào.
 func (e setEnv) checkPeriodTotal(t *testing.T, p MatrixParams) {
 	t.Helper()
