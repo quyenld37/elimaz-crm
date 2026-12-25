@@ -3589,7 +3589,7 @@ export type SoftDeleteRequest = {
 };
 
 /**
- * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+ * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng chung cho mẫu, khách, nhà cung cấp; cover chỉ có ở listDeletedProducts.
  */
 export type DeletedItem = {
     id: string;
@@ -3598,6 +3598,7 @@ export type DeletedItem = {
      */
     code?: string;
     name: string;
+    cover?: ProductCover;
     version: number;
     deletedAt: string;
     restoreUntil: string;
@@ -9421,6 +9422,16 @@ export type Attribution = {
     windowDays: number;
     reviewStatus: AttributionReviewStatus;
     reviewReason: string;
+    /**
+     * Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
+     */
+    reviewNote?: string;
+    /**
+     * Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+     */
+    reviewedBy?: string;
+    reviewedByName?: string;
+    reviewedAt?: string;
     attributedAt: string;
     grandTotal?: Money;
     commission: Money;

@@ -7,9 +7,9 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ✅ 25/12 | 5/5 | ✅ 25/12 |
-| Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ⬜ |
+| Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 |
 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 |
-| **Cả ba** | **24/24** | **3/3** | **14/14** | **2/3** |
+| **Cả ba** | **24/24** | **3/3** | **14/14** | **3/3** |
 
 ## Sản phẩm
 
@@ -54,7 +54,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ✅ Đã pass | 25/12 | Pull request 75: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ✅ Đã pass | 25/12 | Pull request 77: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| Màn 7 | Nối API thật | Sonnet | 🔄 Đang làm | | Nhánh `feat/kho-man-hinh-2512`; chờ màn Sản phẩm gộp trước |
+| Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | PR 110, CI xanh, đã gộp; vitest 1.101 test đạt; bấm thử trên dữ liệu giả, chưa chạy với máy chủ thật |
 
 ## Khách hàng
 

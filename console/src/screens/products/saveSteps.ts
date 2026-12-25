@@ -1,20 +1,16 @@
 // Luật thuần của việc lưu sản phẩm (plan việc 2): bước kế tiếp khi một lần lưu dở dang, việc còn lại của khối Ảnh, và tìm
 // giá trị thuộc tính đã có để không tạo trùng.
+import { nextStep as docStep, type DocProgress, type DocStep } from "../../shared/stockDocSteps.ts";
 
 /** Phần đã xong của lần lưu; giữ lại để bấm Lưu lần nữa chỉ làm tiếp. */
-export interface SaveProgress {
+export interface SaveProgress extends DocProgress {
   productId?: string;
-  documentId?: string;
-  linesSaved?: boolean;
-  posted?: boolean;
 }
-export type NextStep = "product" | "document" | "lines" | "post" | "done";
+export type NextStep = "product" | DocStep;
 
 export function nextStep(p: SaveProgress, hasOpeningStock: boolean): NextStep {
   if (p.productId === undefined) return "product";
-  if (!hasOpeningStock || p.posted === true) return "done";
-  if (p.documentId === undefined) return "document";
-  return p.linesSaved === true ? "post" : "lines";
+  return hasOpeningStock ? docStep(p) : "done";
 }
 
 const lower = (s: string) => s.trim().replace(/\s+/gu, " ").normalize("NFC").toLocaleLowerCase("vi");

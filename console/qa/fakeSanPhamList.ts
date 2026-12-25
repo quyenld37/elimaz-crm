@@ -12,8 +12,6 @@ import type {
   DeletedItem,
   ProductPage,
   ProductStatus,
-  StockMoveLineItem,
-  StockMoveLinePage,
   VariantStatus,
   VariantStock as Stock,
 } from "../src/api/index.ts";
@@ -106,15 +104,6 @@ export interface Variant {
   /** Tồn theo từng kho, cùng thứ tự WAREHOUSES. */
   at: readonly Stock[];
 }
-interface PostedMove {
-  at: string;
-  code: string;
-  warehouseId: string;
-  variantId: string;
-  quantity: number;
-  unitPrice?: number;
-  note: string;
-}
 export interface Product {
   id: string;
   code: string;
@@ -128,8 +117,6 @@ export interface Product {
   tagIds?: string[];
   attributeValueIds?: string[];
   images?: { id: string; fileId: string; color?: string; url: string }[];
-  /** Sản phẩm vừa thêm trên màn: đúng các dòng nhập đã ghi sổ, không bịa thêm. */
-  moves?: PostedMove[];
   variants: Variant[];
 }
 
@@ -241,6 +228,12 @@ export function untrash(d: Deleted): Product {
 
 export const restoreExpiredFake = (d: Deleted) => Date.now() - d.deletedAt >= 30 * DAY;
 
+/** Trường `cover` của mẫu; mẫu chưa có ảnh thì vắng trường, như máy chủ. */
+function cover(p: Product): Pick<DeletedItem, "cover"> {
+  if (p.photo === undefined || p.photo === "") return {};
+  return { cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] } };
+}
+
 export function deletedItem({ p, deletedAt }: Deleted): DeletedItem {
   return {
     id: p.id,
@@ -249,6 +242,7 @@ export function deletedItem({ p, deletedAt }: Deleted): DeletedItem {
     version: p.version ?? 1,
     deletedAt: new Date(deletedAt).toISOString(),
     restoreUntil: new Date(deletedAt + 30 * DAY).toISOString(),
+    ...cover(p),
   };
 }
 
@@ -259,7 +253,20 @@ const fold = (s: string) =>
     .replace(/đ/giu, "d")
     .toLowerCase();
 
-export let view: { kho?: boolean; gia?: boolean; sua?: boolean; che?: string; motKho?: boolean } = {};
+export let view: {
+  kho?: boolean;
+  gia?: boolean;
+  sua?: boolean;
+  che?: string;
+  motKho?: boolean;
+  ghi?: boolean;
+  lap?: boolean;
+  /** false: thiếu quyền bù trừ. */
+  bu?: boolean;
+  /** Mất mạng: fakeSanPhamForm, fakeKiemKho. */
+  loi?: string;
+  sau?: boolean;
+} = {};
 
 function sumOf(stocks: readonly Stock[]): Stock {
   return stocks.reduce(
@@ -339,11 +346,7 @@ function page(q: URLSearchParams): ProductPage {
         minPrice: Math.min(...prices),
         maxPrice: Math.max(...prices),
         updatedAt: p.updatedAt,
-        ...(p.photo === undefined || p.photo === ""
-          ? {}
-          : {
-              cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] },
-            }),
+        ...cover(p),
         variants: variants.map(({ v, stock }) => ({
           id: v.id,
           sku: v.sku,
@@ -362,72 +365,6 @@ function page(q: URLSearchParams): ProductPage {
   };
 }
 
-/** Tab XNK: mỗi sản phẩm con có hàng vài lần nhập, xuất; mới nhất trước. */
-function moves(q: URLSearchParams): StockMoveLinePage {
-  const p = PRODUCTS.find((x) => x.id === q.get("productId"));
-  const sources = ["supplier", "delivery", "delivery", "stocktake", "other"] as const;
-  const variants = (p?.variants ?? []).filter((v) => q.get("variantId") === null || v.id === q.get("variantId"));
-  const posted = (p?.moves ?? []).flatMap((m, n): StockMoveLineItem | never[] => {
-    const v = variants.find((x) => x.id === m.variantId);
-    if (v === undefined) return [];
-    const { unitPrice, ...move } = m;
-    return {
-      ...move,
-      id: `${v.id}:${String(n)}`,
-      warehouseName: WAREHOUSES.find((w) => w.id === m.warehouseId)?.name ?? "",
-      direction: "in",
-      source: "supplier",
-      sku: v.sku,
-      productName: p?.name ?? "",
-      color: v.color,
-      size: v.size,
-      ...(unitPrice === undefined || view.gia === false ? {} : { unitPrice, total: unitPrice * m.quantity }),
-      createdByName: "Quyên",
-      moveKey: `doc:${m.code}`,
-    };
-  });
-  const made = (p?.moves === undefined ? variants : []).flatMap((v, i) =>
-    Array.from({ length: p?.status === "draft" && i > 0 ? 0 : 3 + (i % 3) }, (_, n): StockMoveLineItem => {
-      const source = sources[(i + n) % sources.length] ?? "other";
-      const direction = source === "supplier" || (source === "stocktake" && i % 2 === 0) ? "in" : "out";
-      const quantity = 1 + ((i + n * 7) % 9);
-      const warehouse = WAREHOUSES[view.motKho === true ? 0 : n % 2];
-      // Giá của phiếu tay là giá nhập: thiếu quyền xem giá thì không trả.
-      const unitPrice = source === "delivery" ? v.price : view.gia === false ? undefined : v.costPrice;
-      const at = new Date(Date.UTC(2026, 11, 23) - (n * 9 + (i % 9)) * 86_400_000 - i * 60_000).toISOString();
-      return {
-        id: `${v.id}:${String(n)}`,
-        at,
-        warehouseId: warehouse?.id ?? "",
-        warehouseName: warehouse?.name ?? "",
-        direction,
-        source,
-        variantId: v.id,
-        sku: v.sku,
-        productName: p?.name ?? "",
-        color: v.color,
-        size: v.size,
-        quantity,
-        ...(unitPrice === undefined || source === "stocktake" ? {} : { unitPrice, total: unitPrice * quantity }),
-        note: n === 0 && i === 0 ? "Nhập tồn đầu khi thêm sản phẩm mới có thuộc tính" : "",
-        createdByName: "Thủ kho (giả)",
-        ...(source === "delivery" ? { orderCode: `DH${String(1000 + i * 10 + n)}`, customerName: "Khách giả" } : {}),
-        moveKey: `doc:${v.id}:${String(n)}`,
-        code: `${direction === "in" ? "PN" : "PX"}${String(5000 + i * 10 + n)}`,
-      };
-    }),
-  );
-  const all = [...posted, ...made];
-  all.sort((a, b) => b.at.localeCompare(a.at));
-  const from = Number(q.get("cursor") ?? "0");
-  const end = from + Number(q.get("limit") ?? "50");
-  return {
-    total: all.length,
-    ...(end < all.length ? { nextCursor: String(end) } : {}),
-    items: all.slice(from, end),
-  };
-}
-
 /** Bỏ khỏi /api/v1/me các quyền đang thử là thiếu. */
 export function sanPhamGrants(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
@@ -435,6 +372,9 @@ export function sanPhamGrants(body: unknown): unknown {
     ...(view.kho === false ? ["inventory.read"] : []),
     ...(view.gia === false ? ["catalog.cost.read"] : []),
     ...(view.sua === false ? ["catalog.manage"] : []),
+    ...(view.ghi === false ? ["inventory.documents.post"] : []),
+    ...(view.lap === false ? ["inventory.documents.create"] : []),
+    ...(view.bu === false ? ["inventory.stocktake.apply"] : []),
   ];
   return {
     ...body,
@@ -466,11 +406,6 @@ export function sanPhamGia(method: string, url: URL, body: Obj): Reply | undefin
       return ok(view.che === "rong-dm" ? [] : listFake(PRODUCTS.map((p) => p.categoryId)));
     case "GET /inventory/warehouses":
       return ok(view.motKho === true ? WAREHOUSES.slice(0, 1) : WAREHOUSES);
-    case "GET /inventory/move-lines":
-      if (view.che === "tai-xnk") return { status: 0, body: null, hang: true };
-      if (view.che === "loi-xnk") return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
-      if (view.kho === false) return { status: 403, body: { error: "forbidden", request_id: "qa-7f3a2c" } };
-      return ok(moves(url.searchParams));
     default:
       return undefined;
   }

@@ -4051,10 +4051,17 @@ type Attribution struct {
 	WindowDays    int32                   `json:"windowDays"`
 	ReviewStatus  AttributionReviewStatus `json:"reviewStatus"`
 	ReviewReason  string                  `json:"reviewReason"`
-	AttributedAt  time.Time               `json:"attributedAt"`
-	GrandTotal    OptMoney                `json:"grandTotal"`
-	Commission    Money                   `json:"commission"`
-	Version       int64                   `json:"version"`
+	// Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi
+	// chưa ai nhập. Chỉ cho nhân viên.
+	ReviewNote OptString `json:"reviewNote"`
+	// Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+	ReviewedBy     OptUUID     `json:"reviewedBy"`
+	ReviewedByName OptString   `json:"reviewedByName"`
+	ReviewedAt     OptDateTime `json:"reviewedAt"`
+	AttributedAt   time.Time   `json:"attributedAt"`
+	GrandTotal     OptMoney    `json:"grandTotal"`
+	Commission     Money       `json:"commission"`
+	Version        int64       `json:"version"`
 }
 
 // GetID returns the value of ID.
@@ -4115,6 +4122,26 @@ func (s *Attribution) GetReviewStatus() AttributionReviewStatus {
 // GetReviewReason returns the value of ReviewReason.
 func (s *Attribution) GetReviewReason() string {
 	return s.ReviewReason
+}
+
+// GetReviewNote returns the value of ReviewNote.
+func (s *Attribution) GetReviewNote() OptString {
+	return s.ReviewNote
+}
+
+// GetReviewedBy returns the value of ReviewedBy.
+func (s *Attribution) GetReviewedBy() OptUUID {
+	return s.ReviewedBy
+}
+
+// GetReviewedByName returns the value of ReviewedByName.
+func (s *Attribution) GetReviewedByName() OptString {
+	return s.ReviewedByName
+}
+
+// GetReviewedAt returns the value of ReviewedAt.
+func (s *Attribution) GetReviewedAt() OptDateTime {
+	return s.ReviewedAt
 }
 
 // GetAttributedAt returns the value of AttributedAt.
@@ -4195,6 +4222,26 @@ func (s *Attribution) SetReviewStatus(val AttributionReviewStatus) {
 // SetReviewReason sets the value of ReviewReason.
 func (s *Attribution) SetReviewReason(val string) {
 	s.ReviewReason = val
+}
+
+// SetReviewNote sets the value of ReviewNote.
+func (s *Attribution) SetReviewNote(val OptString) {
+	s.ReviewNote = val
+}
+
+// SetReviewedBy sets the value of ReviewedBy.
+func (s *Attribution) SetReviewedBy(val OptUUID) {
+	s.ReviewedBy = val
+}
+
+// SetReviewedByName sets the value of ReviewedByName.
+func (s *Attribution) SetReviewedByName(val OptString) {
+	s.ReviewedByName = val
+}
+
+// SetReviewedAt sets the value of ReviewedAt.
+func (s *Attribution) SetReviewedAt(val OptDateTime) {
+	s.ReviewedAt = val
 }
 
 // SetAttributedAt sets the value of AttributedAt.
@@ -21669,17 +21716,19 @@ func (s *DeleteWebCampaignRequest) SetReason(val string) {
 	s.Reason = val
 }
 
-// Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil.
+// Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng
+// chung cho mẫu, khách, nhà cung cấp; cover chỉ có ở listDeletedProducts.
 // Ref: #/components/schemas/DeletedItem
 type DeletedItem struct {
 	ID uuid.UUID `json:"id"`
 	// Mã mẫu hay mã khách (nhà cung cấp không có).
-	Code         OptString `json:"code"`
-	Name         string    `json:"name"`
-	Version      int64     `json:"version"`
-	DeletedAt    time.Time `json:"deletedAt"`
-	RestoreUntil time.Time `json:"restoreUntil"`
-	DeletedBy    OptUUID   `json:"deletedBy"`
+	Code         OptString       `json:"code"`
+	Name         string          `json:"name"`
+	Cover        OptProductCover `json:"cover"`
+	Version      int64           `json:"version"`
+	DeletedAt    time.Time       `json:"deletedAt"`
+	RestoreUntil time.Time       `json:"restoreUntil"`
+	DeletedBy    OptUUID         `json:"deletedBy"`
 }
 
 // GetID returns the value of ID.
@@ -21695,6 +21744,11 @@ func (s *DeletedItem) GetCode() OptString {
 // GetName returns the value of Name.
 func (s *DeletedItem) GetName() string {
 	return s.Name
+}
+
+// GetCover returns the value of Cover.
+func (s *DeletedItem) GetCover() OptProductCover {
+	return s.Cover
 }
 
 // GetVersion returns the value of Version.
@@ -21730,6 +21784,11 @@ func (s *DeletedItem) SetCode(val OptString) {
 // SetName sets the value of Name.
 func (s *DeletedItem) SetName(val string) {
 	s.Name = val
+}
+
+// SetCover sets the value of Cover.
+func (s *DeletedItem) SetCover(val OptProductCover) {
+	s.Cover = val
 }
 
 // SetVersion sets the value of Version.

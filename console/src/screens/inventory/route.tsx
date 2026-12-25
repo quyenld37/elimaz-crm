@@ -1,30 +1,37 @@
 // Màn Kho (tự đăng ký, quy ước src/app/loadScreens.ts).
+import { Navigate } from "react-router";
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { MoveList } from "./MoveList";
+import { StocktakeList } from "./StocktakeList";
 
-// Kiểm kho còn gọi listWarehouses, getStocktake, listBalances (inventory.read) và searchVariants (catalog.read).
+// Kiểm kho còn gọi listWarehouses, getStocktake (inventory.read) và listProducts (catalog.read).
 const STOCKTAKE_ALSO = ["inventory.read", "catalog.read"];
 
+// Menu Kho hàng chỉ bấm được Xuất nhập kho và Kiểm kho; đường cũ ẩn khỏi menu và gõ thẳng thì về /kho/phieu.
+const TO_PHIEU = <Navigate to="/kho/phieu" replace />;
+
 export const screens: readonly ScreenRoute[] = [
-  // Task 51: Tồn kho.
+  // Task 51: Tồn kho (đường cũ, chuyển về Xuất nhập kho).
   {
     path: "/kho/ton",
     label: "Tồn kho",
     group: "Kho",
     permission: "inventory.read",
+    hidden: true,
     order: 10,
-    element: <DangLamLai />,
+    element: TO_PHIEU,
   },
-  // Task 328: Phiếu kho. Soạn cần inventory.documents.create, ghi sổ cần
+  // Task 328: Xuất nhập kho (menu; trước là Phiếu kho). Soạn cần inventory.documents.create, ghi sổ cần
   // inventory.documents.post; màn tự ẩn, khóa nút theo quyền, API kiểm theo kho.
   {
     path: "/kho/phieu",
     also: ["/kho/phieu/:id"],
-    label: "Phiếu kho",
+    label: "Xuất nhập kho",
     group: "Kho",
     permission: "inventory.read",
     order: 20,
-    element: <DangLamLai />,
+    element: <MoveList />,
   },
   {
     path: "/kho/phieu/:id",
@@ -45,7 +52,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 30,
     also: ["/kho/kiem-kho/:id"],
-    element: <DangLamLai />,
+    element: <StocktakeList />,
   },
   {
     path: "/kho/kiem-kho/:id",
@@ -55,20 +62,19 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 31,
     hidden: true,
-    element: <DangLamLai />,
+    element: <StocktakeList />,
   },
-  // Task 327: Nhà cung cấp.
+  // Task 327: Nhà cung cấp (đường cũ, chuyển về Xuất nhập kho).
   {
     path: "/kho/nha-cung-cap",
     label: "Nhà cung cấp",
     group: "Kho",
     permission: "inventory.read",
+    hidden: true,
     order: 40,
-    element: <DangLamLai />,
+    element: TO_PHIEU,
   },
-  // Task 273 (M7-28): Kiểm kho mở sổ. Không có mục menu: vào từ nút
-  // "Mở sổ kho này" của Kiểm kho. Đếm bằng quét mã đòi inventory.stocktake, đọc kho và tên mã đòi inventory.read,
-  // catalog.read.
+  // Task 273 (M7-28): Kiểm kho mở sổ (đường cũ, chuyển về Xuất nhập kho). Không có mục menu.
   {
     path: "/kho/mo-so",
     label: "Kiểm kho mở sổ",
@@ -77,7 +83,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: STOCKTAKE_ALSO,
     order: 32,
     hidden: true,
-    element: <DangLamLai />,
+    element: TO_PHIEU,
   },
   {
     path: "/kho/mo-so/:id",
@@ -87,16 +93,17 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: [...STOCKTAKE_ALSO, "inventory.stocktake"],
     order: 33,
     hidden: true,
-    element: <DangLamLai />,
+    element: TO_PHIEU,
   },
-  // Task 273 (M7-28): Hàng hoàn đơn cũ, HV02: ngay sau "Nhận hàng hoàn".
+  // Task 273 (M7-28): Hàng hoàn đơn cũ (đường cũ, chuyển về Xuất nhập kho), HV02: ngay sau "Nhận hàng hoàn".
   {
     path: "/kho/hang-hoan-cu",
     label: "Hàng hoàn đơn cũ",
     group: "Kho",
     permission: "inventory.legacy_return.create",
     alsoRequires: ["inventory.read", "catalog.read"],
+    hidden: true,
     order: 16,
-    element: <DangLamLai />,
+    element: TO_PHIEU,
   },
 ];

@@ -2,6 +2,7 @@ package affiliate_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,9 +48,26 @@ func (e *flowEnv) review(a affiliate.Attribution, release bool, reason string, a
 
 // assign gắn CTV to (nil: bỏ) cho đơn orderID với lý do hợp lệ.
 func (e *flowEnv) assign(orderID uuid.UUID, to *uuid.UUID, version int64, override bool) func(tx pgx.Tx) error {
+	return e.assignBecause(staffReason, orderID, to, version, override)
+}
+
+// assignBecause như assign với lý do reason.
+func (e *flowEnv) assignBecause(reason string, orderID uuid.UUID, to *uuid.UUID, version int64, override bool) func(tx pgx.Tx) error {
 	return func(tx pgx.Tx) error {
-		_, err := e.w.SetOrderAttribution(e.t.Context(), tx, orderID, to, version, staffReason, override, e.sb, t0.AddDate(0, 0, 3))
+		_, err := e.w.SetOrderAttribution(e.t.Context(), tx, orderID, to, version, reason, override, e.sb, t0.AddDate(0, 0, 3))
 		return err //nolint:wrapcheck // test
+	}
+}
+
+// wantNote kiểm ghi nhận của đơn giữ mã lý do code, nguyên văn lý do note, người xử lý (nhân viên thứ hai) và lúc xử lý at.
+func (e *flowEnv) wantNote(label string, orderID uuid.UUID, code, note string, at time.Time) {
+	e.t.Helper()
+	a := e.attribution(orderID)
+	if a.ReviewReason != code || a.ReviewNote != note {
+		e.t.Fatalf("%s: mã %q, lý do %q; muốn %q, %q", label, a.ReviewReason, a.ReviewNote, code, note)
+	}
+	if a.ReviewedBy == nil || *a.ReviewedBy != e.sb.StaffID || a.ReviewedAt == nil || !a.ReviewedAt.Equal(at) {
+		e.t.Fatalf("%s: xử lý bởi %v lúc %v, muốn %v lúc %v", label, a.ReviewedBy, a.ReviewedAt, e.sb.StaffID, at)
 	}
 }
 
@@ -160,6 +178,54 @@ func TestReview_Refused(t *testing.T) {
 	e.wantMoney("không đổi", f.ID, affiliate.Balances{Estimated: 2 * orderCommission}, 0)
 }
 
+// Lý do nhân viên nhập được giữ nguyên văn (bỏ khoảng trắng hai đầu), kèm ai và lúc nào; mã lý do không đổi nghĩa.
+func TestReview_KeepsNote(t *testing.T) {
+	t.Parallel()
+	const note = "Đơn ảo: khách báo <không đặt>, đã gọi 2 lần"
+	for _, c := range []struct {
+		name, reason, note, code string
+		release                  bool
+		money                    affiliate.Balances
+	}{
+		{name: "không tính", reason: "  " + note + " ", note: note, code: "manual", money: affiliate.Balances{Estimated: orderCommission}},
+		{name: "cho tính có lý do", reason: note, note: note, release: true, money: affiliate.Balances{Estimated: 2 * orderCommission}},
+		{name: "cho tính không lý do", release: true, money: affiliate.Balances{Estimated: 2 * orderCommission}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newFlowEnv(t)
+			f, first, held := e.heldOrder()
+			if a := e.attribution(held.ID); a.ReviewNote != "" || a.ReviewedBy != nil {
+				t.Fatalf("máy tạm giữ thì chưa có lý do của người: %+v", a)
+			}
+			at := t0.Add(2 * time.Hour)
+			e.app(e.review(e.attribution(held.ID), c.release, c.reason, at))
+			e.wantNote("sau xử lý", held.ID, c.code, c.note, at)
+			if a := e.attribution(first.ID); a.ReviewNote != "" {
+				t.Fatalf("lý do lọt sang đơn khác: %+v", a)
+			}
+			e.wantMoney("sau xử lý", f.ID, c.money, 0)
+		})
+	}
+}
+
+// Lý do dài nhất 500 ký tự (không phải byte); dài hơn là lỗi ô reason, không phải lỗi CHECK của database.
+func TestReview_NoteTooLong(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	_, _, held := e.heldOrder()
+	h := e.attribution(held.ID)
+	for name, release := range map[string]bool{"cho tính": true, "không tính": false} {
+		e.refusedField(name+", 501 ký tự", "reason", e.review(h, release, strings.Repeat("\u1ed1", 501), t0))
+	}
+	if a := e.attribution(held.ID); a.ReviewStatus != affiliate.ReviewHeld || a.Version != h.Version || a.ReviewNote != "" {
+		t.Fatalf("ghi nhận bị đổi khi lý do sai: %+v", a)
+	}
+	longest := strings.Repeat("\u1ed1", 500)
+	e.app(e.review(h, false, longest, t0))
+	e.wantNote("500 ký tự", held.ID, "manual", longest, t0)
+}
+
 // Đơn web không có mã giới thiệu: nhân viên gắn CTV thì có hoa hồng như đơn thường.
 func TestSetAttribution_New(t *testing.T) {
 	t.Parallel()
@@ -231,10 +297,42 @@ func TestSetAttribution_Change(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
+// Gắn, đổi rồi bỏ CTV: mỗi lần giữ đúng lý do của lần đó. Lý do quá dài thì từ chối ở cả đường gắn mới lẫn đường đổi.
+func TestSetAttribution_KeepsNote(t *testing.T) {
+	t.Parallel()
+	e, from, to := newTwoCTV(t)
+	o := e.webOrder(nil, "0901111222", t0)
+	at := t0.AddDate(0, 0, 3)
+	longest, tooLong := strings.Repeat("\u1ed1", 500), strings.Repeat("\u1ed1", 501)
+
+	e.refusedField("gắn mới, 501 ký tự", "reason", e.assignBecause(tooLong, o.ID, &from.ID, 0, false))
+	e.noAttribution("sau từ chối", o.ID)
+	e.app(e.assignBecause("  "+staffReason+" ", o.ID, &from.ID, 0, false))
+	e.wantNote("gắn mới", o.ID, "", staffReason, at)
+
+	version := e.attribution(o.ID).Version
+	e.refusedField("đổi, 501 ký tự", "reason", e.assignBecause(tooLong, o.ID, &to.ID, version, false))
+	e.wantNote("sau từ chối", o.ID, "", staffReason, at)
+	e.app(e.assignBecause(longest, o.ID, &to.ID, version, false))
+	e.wantNote("đổi", o.ID, "", longest, at)
+
+	const removed = "khách tự tìm thấy shop"
+	e.app(e.assignBecause(removed, o.ID, nil, version+1, false))
+	e.wantNote("bỏ", o.ID, "manual", removed, at)
+	e.wantMoney("CTV đầu", from.ID, affiliate.Balances{}, 0)
+	e.wantMoney("CTV sau", to.ID, affiliate.Balances{}, 0)
+}
+
 // carrierReturn: hãng lấy hàng, không giao được, kho nhận lại đủ → đơn returned.
 func (e *flowEnv) carrierReturn(o order.Order, at time.Time) {
 	e.t.Helper()
-	s := e.ship(o, order.StepPickedUp, at)
+	e.returnToShop(o, e.ship(o, order.StepPickedUp, at), at)
+	e.sync(o.ID, at)
+}
+
+// returnToShop: hãng hoàn vận đơn s của đơn đã xác nhận, kho nhận lại đủ → đơn returned; sự kiện chưa tới module CTV.
+func (e *flowEnv) returnToShop(o order.Order, s uuid.UUID, at time.Time) {
+	e.t.Helper()
 	carrier := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
 	e.app(func(tx pgx.Tx) error {
 		ctx, w, seller := e.t.Context(), e.ow(), e.shop.Seller
@@ -252,7 +350,6 @@ func (e *flowEnv) carrierReturn(o order.Order, at time.Time) {
 		_, err = w.ReceiveReturnQty(ctx, tx, seller, r.ID, r.Version, lines, e.oa, at)
 		return err //nolint:wrapcheck // test
 	})
-	e.sync(o.ID, at)
 }
 
 // Đơn đã giao, hủy, hoàn: không có quyền ghi đè thì khóa, có quyền thì đổi được. Chỉ đơn đã giao có tiền để chuyển sang
