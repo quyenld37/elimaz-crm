@@ -1,6 +1,10 @@
 package queries
 
-import "github.com/google/uuid"
+import (
+	"github.com/google/uuid"
+
+	"elimaz.com.vn/crm/internal/queries/orderview"
+)
 
 // ProductsSQL cho explain_test đọc câu mà ListProducts chạy.
 func ProductsSQL(f ProductFilter, inCategory []uuid.UUID) (string, []any, error) {
@@ -59,6 +63,9 @@ func ProductsStatementSQL(f ProductFilter, inCategory []uuid.UUID) (string, []an
 func ProductVariantsSQL(sellerID uuid.UUID, productIDs []uuid.UUID, f StockScope) (string, []any) {
 	return productVariantsSQL(sellerID, productIDs, f)
 }
+
+// StatusGroupCond cho test so điều kiện SQL của nhóm trạng thái với orderview.StatusGroupOf.
+func StatusGroupCond(g orderview.StatusGroup) (string, error) { return statusGroupCond(g) }
 
 // BuiltSQL, CustomerPurchasesSQL cho explain_test đọc hai câu mà CustomerPurchases chạy.
 type BuiltSQL = builtSQL

@@ -22,7 +22,8 @@ import (
 // ngay. Handler mỏng: mỗi số đi qua public API của module sở hữu hay gói đọc queries.
 
 // CountOrders (GET /api/v1/orders/counts, order.read): số đơn theo 17 nhãn cùng bộ lọc của listOrders trừ nhãn; q
-// (không ghi log) và customerId giải như listOrders (q không khớp khách nào → mọi nhãn 0).
+// (không ghi log) và customerId giải như listOrders (q không khớp khách nào → mọi nhãn 0). statusGroups chỉ trả khi có
+// createdFrom.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams) (gen.CountOrdersRes, error) {
@@ -34,7 +35,7 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 		Channel: params.Channel, TrafficSourceId: params.TrafficSourceId, CareBy: params.CareBy,
 		CreatedFrom: params.CreatedFrom, CreatedTo: params.CreatedTo, DuplicateSuspect: params.DuplicateSuspect,
 		WarehouseId: params.WarehouseId, CarrierKey: params.CarrierKey, TrackingCode: params.TrackingCode,
-		VariantId: params.VariantId,
+		VariantId: params.VariantId, StatusGroup: params.StatusGroup, OrderType: params.OrderType,
 	})
 	var counts queries.OrderCountsResult
 	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
@@ -44,7 +45,15 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 	if err != nil {
 		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
 	}
-	return orderCountsOut(counts), nil
+	out := orderCountsOut(counts)
+	if params.CreatedFrom.IsSet() {
+		for _, g := range orderview.StatusGroups() {
+			out.StatusGroups = append(out.StatusGroups, gen.OrderCountsStatusGroupsItem{
+				Group: gen.OrderStatusGroup(g), Count: int32n(int(counts.StatusGroups[g])),
+			})
+		}
+	}
+	return out, nil
 }
 
 // orderCountsOut là OrderCounts của countOrders: 17 nhãn theo thứ tự thanh, total; 6 nhóm Nhanh (số, số cần xử lý, nhãn
