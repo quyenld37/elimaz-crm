@@ -18,11 +18,13 @@ import (
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/customer"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/inventory/invtest"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/config"
 	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/files/filestest"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/testkit"
 )
@@ -63,7 +65,10 @@ func newInvAPIEnv(t *testing.T) *invAPIEnv {
 		return tx.QueryRow(t.Context(), `INSERT INTO catalog.products (tenant_id, seller_id, status, code, name, name_search)
 			VALUES ($1, $2, 'active', 'QK01', 'Quần kho', 'quan kho') RETURNING id`, e.tenant, e.seller).Scan(&e.product)
 	})
-	all := []string{"inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.suppliers.manage"}
+	all := []string{
+		"inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.suppliers.manage",
+		"inventory.stocktake.apply", "catalog.cost.read",
+	}
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invManager, "active"), all, "all", "")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, invPostW1, "active"),
 		[]string{"inventory.read", "inventory.documents.create", "inventory.documents.post"}, "warehouse", e.w1.String())
@@ -72,7 +77,7 @@ func newInvAPIEnv(t *testing.T) *invAPIEnv {
 	e.staff.Grant(t, b, e.staff.User(t, b, invOtherB, "active"), all, "all", "")
 	authE := &authEnv{t: t, keys: e.keys}
 	e.srv = NewServer(Deps{
-		Config: config.Config{ConsoleOrigins: []string{testOrigin}}, DB: e.staff.App,
+		Config: config.Config{ConsoleOrigins: []string{testOrigin}, FilesPublicBaseURL: imagesBaseURL, ImagePresetVersion: 1}, DB: e.staff.App,
 		Logger: slog.New(slog.NewJSONHandler(e.logs, nil)), Access: authE.verifier(),
 	})
 	return e
@@ -346,6 +351,66 @@ func TestInventoryAPI_WarehouseScope(t *testing.T) {
 	expect(t, "ghi sổ phiếu đã hủy", e.post(d2, ver2+1, invManager, "a9"), http.StatusConflict, "document_not_draft")
 }
 
+// grantRole tạo người dùng email với đúng bộ quyền của vai trò mẫu role ở kho w1.
+func (e *invAPIEnv) grantRole(email, role string) {
+	e.t.Helper()
+	var perms []string
+	for _, r := range identity.DefaultRoles {
+		if r.Key == role {
+			for _, p := range r.Permissions {
+				perms = append(perms, string(p))
+			}
+		}
+	}
+	if len(perms) == 0 {
+		e.t.Fatalf("không có vai trò mẫu %s", role)
+	}
+	e.staff.Grant(e.t, e.tenant, e.staff.User(e.t, e.tenant, email, "active"), perms, "warehouse", e.w1.String())
+}
+
+// KHO-1: phiếu điều chỉnh đổi tồn không qua kiểm kho nên đòi thêm inventory.stocktake.apply ở kho của phiếu, ở cả ba
+// đường ghi. Vai trò Kho mặc định (có inventory.documents.post để lưu phiếu nhập, xuất) không điều chỉnh được.
+func TestInventoryAPI_AdjustNeedsStocktakeApply(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	const keeper, boss, applyElsewhere = "thu-kho@elimaz.test", "quan-ly@elimaz.test", "ap-w2@elimaz.test"
+	e.grantRole(keeper, "warehouse")
+	e.grantRole(boss, "manager")
+	// Có quyền áp chênh lệch ở kho khác thì không tính cho kho của phiếu.
+	other := e.staff.User(t, e.tenant, applyElsewhere, "active")
+	e.staff.Grant(t, e.tenant, other, []string{"inventory.documents.create", "inventory.documents.post"}, "warehouse", e.w1.String())
+	e.staff.Grant(t, e.tenant, other, []string{"inventory.stocktake.apply"}, "warehouse", e.w2.String())
+
+	v := e.variant(e.w1, 10)
+	lines := fmt.Sprintf(`[{"variantId":%q,"quantity":5}]`, v)
+	id, ver := e.draft(boss, "adjust", e.w1, "", lines)
+	for i, who := range []string{keeper, applyElsewhere} {
+		expect(t, who+" tạo phiếu điều chỉnh", e.do(http.MethodPost, "/api/v1/inventory/documents", who, fmt.Sprintf("ac-%d", i),
+			fmt.Sprintf(`{"warehouseId":%q,"kind":"adjust"}`, e.w1)), http.StatusForbidden, "forbidden")
+		expect(t, who+" ghi dòng phiếu điều chỉnh", e.do(http.MethodPut, "/api/v1/inventory/documents/"+id+"/lines", who,
+			fmt.Sprintf("al-%d", i), fmt.Sprintf(`{"version":%d,"lines":%s}`, ver, lines)), http.StatusForbidden, "forbidden")
+		expect(t, who+" ghi sổ phiếu điều chỉnh", e.post(id, ver, who, fmt.Sprintf("ap-%d", i)), http.StatusForbidden, "forbidden")
+	}
+	if got := e.onHand(v, e.w1); got != 10 {
+		t.Fatalf("bị từ chối mà tồn đổi: %d, mong 10", got)
+	}
+
+	for i, c := range []struct {
+		kind string
+		want int
+	}{{"import", 15}, {"export", 10}} {
+		doc, dv := e.draft(keeper, c.kind, e.w1, "", lines)
+		mustOK(t, "thủ kho ghi sổ "+c.kind, e.post(doc, dv, keeper, fmt.Sprintf("kp-%d", i)), http.StatusOK)
+		if got := e.onHand(v, e.w1); got != c.want {
+			t.Fatalf("sau phiếu %s: tồn %d, mong %d", c.kind, got, c.want)
+		}
+	}
+	mustOK(t, "quản lý ghi sổ phiếu điều chỉnh", e.post(id, ver, boss, "bp"), http.StatusOK)
+	if got := e.onHand(v, e.w1); got != 15 {
+		t.Fatalf("sau phiếu điều chỉnh: tồn %d, mong 15", got)
+	}
+}
+
 // Task 696 ca 6–8: danh sách phiếu kèm tổng số cái (cộng có dấu) và giá trị (chỉ khi mọi dòng có giá nhập).
 func TestInventoryAPI_ListDocumentTotals(t *testing.T) {
 	t.Parallel()
@@ -398,6 +463,91 @@ func TestInventoryAPI_ListDocumentTotals(t *testing.T) {
 	if _, has := one["totalUnits"]; has {
 		t.Errorf("một phiếu không kèm tổng (chỉ ở danh sách): %v", one)
 	}
+
+	// KHO-1: người thiếu catalog.cost.read vẫn lưu được phiếu có unitCost (gõ từ giấy của nhà cung cấp), dù không đọc lại được.
+	blind, _ := e.draft(invCreator, "import", e.w1, "", fmt.Sprintf(`[{"variantId":%q,"quantity":4,"unitCost":123000}]`, v3))
+	if n := e.staff.CountIn(t, e.tenant,
+		"SELECT count(*) FROM inventory.stock_document_lines WHERE document_id = $1 AND unit_cost = 123000", blind); n != 1 {
+		t.Errorf("người thiếu quyền xem giá: giá nhập không được lưu (%d dòng)", n)
+	}
+}
+
+// KHO-1: dòng phiếu đọc ra có SKU, mã vạch, tên, màu, size, mã mẫu, ảnh (ảnh cùng màu trước); thiếu catalog.cost.read thì
+// thân không có khóa unitCost, totalValue (ở mọi đường trả phiếu), có quyền thì có.
+func TestInventoryAPI_LineDetails(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	v := e.variant(e.w1, 0)
+	var red uuid.UUID
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		for i, color := range []any{nil, "Đỏ"} {
+			if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, position, color)
+				VALUES ($1, $2, $3, $4, $5) RETURNING id`, e.tenant, e.product,
+				filestest.Image(t, tx, e.tenant, "product_image"), i+1, color).Scan(&red); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		return nil
+	})
+	id, ver := e.draft(invManager, "import", e.w1, "", fmt.Sprintf(`[{"variantId":%q,"quantity":2,"unitCost":50000}]`, v))
+	doc := "/api/v1/inventory/documents/" + id
+
+	got := mustOK(t, "getStockDocument", e.do(http.MethodGet, doc, invManager, "", ""), http.StatusOK)
+	line := listOf(t, got, "lines")[0].(map[string]any) //nolint:forcetypeassert // test
+	for key, want := range map[string]any{
+		"sku": "QK01-1", "barcode": "BC000001", "productName": "Quần kho", "color": "Đỏ", "size": "S1",
+		"productId": e.product.String(), "unitCost": float64(50000), "quantity": float64(2),
+	} {
+		if line[key] != want {
+			t.Errorf("dòng phiếu %s = %v, mong %v", key, line[key], want)
+		}
+	}
+	image, _ := line["image"].(map[string]any)
+	if image["imageId"] != red.String() || image["status"] != "ready" || len(listOf(t, image, "variants")) == 0 {
+		t.Errorf("ảnh dòng phiếu: %v, mong ảnh màu Đỏ %s", line["image"], red)
+	}
+
+	list := "/api/v1/inventory/documents"
+	if body := e.do(http.MethodGet, list, invManager, "", "").Body.String(); !strings.Contains(body, `"totalValue":100000`) {
+		t.Errorf("người có quyền phải thấy totalValue: %s", body)
+	}
+	// Theo thứ tự: ghi sổ dùng version sau khi thay dòng.
+	for _, c := range []struct {
+		name string
+		call func() *httptest.ResponseRecorder
+	}{
+		{"getStockDocument", func() *httptest.ResponseRecorder { return e.do(http.MethodGet, doc, invCreator, "", "") }},
+		{"listStockDocuments", func() *httptest.ResponseRecorder { return e.do(http.MethodGet, list, invCreator, "", "") }},
+		{"replaceStockDocumentLines", func() *httptest.ResponseRecorder {
+			return e.do(http.MethodPut, doc+"/lines", invCreator, "ld-l", fmt.Sprintf(
+				`{"version":%d,"lines":[{"variantId":%q,"quantity":2,"unitCost":50000}]}`, ver, v))
+		}},
+		{"postStockDocument", func() *httptest.ResponseRecorder { return e.post(id, ver+1, invPostW1, "ld-p") }},
+	} {
+		rec := c.call()
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(body, id) || strings.Contains(body, "unitCost") ||
+			strings.Contains(body, "totalValue") {
+			t.Errorf("%s: người thiếu quyền xem giá nhận %d %s", c.name, rec.Code, body)
+		}
+	}
+}
+
+// KHO-1: party không bắt buộc khi tạo, luôn có khi đọc; giá trị lạ → 400. "supplier" không cần supplierId.
+func TestInventoryAPI_Party(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	create := func(key, extra string) *httptest.ResponseRecorder {
+		return e.do(http.MethodPost, "/api/v1/inventory/documents", invManager, key,
+			fmt.Sprintf(`{"warehouseId":%q,"kind":"import"%s}`, e.w1, extra))
+	}
+	if d := mustOK(t, "bỏ trống", create("pt1", ""), http.StatusCreated); d["party"] != "other" {
+		t.Errorf("party mặc định: %v", d["party"])
+	}
+	if d := mustOK(t, "supplier", create("pt2", `,"party":"supplier"`), http.StatusCreated); d["party"] != "supplier" {
+		t.Errorf("party supplier: %v", d["party"])
+	}
+	expect(t, "party lạ", create("pt3", `,"party":"customer"`), http.StatusBadRequest, "bad_request")
 }
 
 func (b *lockedBuffer) text() string {

@@ -2624,6 +2624,7 @@ export type VariantSearchHit = {
      * Nhân viên lên đơn được (mẫu Mới hay Đang bán, biến thể đang bán)
      */
     sellable: boolean;
+    saleStatus: ProductStatus;
 };
 
 /**
@@ -2798,6 +2799,11 @@ export type StockDocumentKind = 'import' | 'export' | 'damage' | 'damage_export'
 
 export type StockDocumentStatus = 'draft' | 'posted' | 'cancelled';
 
+/**
+ * Loại đối tác của phiếu: supplier Nhà cung cấp (không đòi supplierId), other Khác
+ */
+export type StockDocumentParty = 'supplier' | 'other';
+
 export type StockDocumentLine = {
     variantId: string;
     /**
@@ -2807,12 +2813,32 @@ export type StockDocumentLine = {
     unitCost?: Money;
 };
 
+/**
+ * Dòng phiếu khi đọc
+ */
+export type StockDocumentLineDetail = {
+    variantId: string;
+    /**
+     * > 0; phiếu điều chỉnh: khác 0, âm là giảm tồn
+     */
+    quantity: number;
+    unitCost?: Money;
+    productId: string;
+    sku: string;
+    barcode: string;
+    productName: string;
+    color: string;
+    size: string;
+    image?: ProductCover;
+};
+
 export type StockDocument = {
     id: string;
     code: string;
     warehouseId: string;
     kind: StockDocumentKind;
     status: StockDocumentStatus;
+    party: StockDocumentParty;
     supplierId?: string;
     /**
      * Tên nhà cung cấp (cả khi đã lưu trữ); rỗng khi không có
@@ -2831,7 +2857,7 @@ export type StockDocument = {
     /**
      * Rỗng ở danh sách
      */
-    lines: Array<StockDocumentLine>;
+    lines: Array<StockDocumentLineDetail>;
 };
 
 export type Warehouse = {
@@ -2933,6 +2959,7 @@ export type StockDocumentPage = {
 export type CreateStockDocumentRequest = {
     warehouseId: string;
     kind: StockDocumentKind;
+    party?: StockDocumentParty;
     supplierId?: string;
     note?: string;
 };
@@ -3172,6 +3199,40 @@ export type TimelineItem = {
 export type TimelinePage = {
     items: Array<TimelineItem>;
     nextCursor?: string;
+};
+
+export type CustomerPurchaseType = 'sale' | 'return';
+
+export type CustomerPurchase = {
+    type: CustomerPurchaseType;
+    at: string;
+    /**
+     * Mã đơn (sale) hay mã phiếu trả (return)
+     */
+    code: string;
+    orderId: string;
+    orderCode: string;
+    variantId: string;
+    sku: string;
+    productName: string;
+    color: string;
+    size: string;
+    /**
+     * Số khách nhận (sale) hay số trả (return)
+     */
+    quantity: number;
+    unitPrice: Money;
+    discount?: Money;
+    total: SignedMoney;
+};
+
+export type CustomerPurchasePage = {
+    items: Array<CustomerPurchase>;
+    nextCursor?: string;
+    /**
+     * Tổng số dòng theo bộ lọc
+     */
+    total: number;
 };
 
 export type CustomerStats = {
@@ -10737,6 +10798,10 @@ export type SearchVariantsData = {
     query: {
         q: string;
         limit?: number;
+        /**
+         * Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch (ô tìm của phiếu nhập, xuất)
+         */
+        activeOnly?: boolean;
     };
     url: '/api/v1/catalog/variants/search';
 };
@@ -12859,6 +12924,48 @@ export type GetCustomerTimelineResponses = {
 };
 
 export type GetCustomerTimelineResponse = GetCustomerTimelineResponses[keyof GetCustomerTimelineResponses];
+
+export type ListCustomerPurchasesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Từ lúc này (tính cả)
+         */
+        from?: string;
+        /**
+         * Trước lúc này (không tính)
+         */
+        to?: string;
+        type?: CustomerPurchaseType;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/customers/{id}/purchases';
+};
+
+export type ListCustomerPurchasesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCustomerPurchasesError = ListCustomerPurchasesErrors[keyof ListCustomerPurchasesErrors];
+
+export type ListCustomerPurchasesResponses = {
+    /**
+     * listCustomerPurchases
+     */
+    200: CustomerPurchasePage;
+};
+
+export type ListCustomerPurchasesResponse = ListCustomerPurchasesResponses[keyof ListCustomerPurchasesResponses];
 
 export type AddCustomerNoteData = {
     body: AddCustomerNoteRequest;

@@ -697,8 +697,8 @@ type Handler interface {
 	CreateStaff(ctx context.Context, req *CreateStaffRequest, params CreateStaffParams) (CreateStaffRes, error)
 	// CreateStockDocument implements createStockDocument operation.
 	//
-	// Tạo phiếu kho nháp (nhập, xuất, hàng lỗi, xuất hàng lỗi, điều chỉnh); nhà
-	// cung cấp chỉ cho phiếu nhập.
+	// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+	// của phiếu.
 	//
 	// POST /api/v1/inventory/documents
 	CreateStockDocument(ctx context.Context, req *CreateStockDocumentRequest, params CreateStockDocumentParams) (CreateStockDocumentRes, error)
@@ -1785,6 +1785,15 @@ type Handler interface {
 	//
 	// GET /api/v1/customers/{id}/merge-candidates
 	ListCustomerMergeCandidates(ctx context.Context, params ListCustomerMergeCandidatesParams) (ListCustomerMergeCandidatesRes, error)
+	// ListCustomerPurchases implements listCustomerPurchases operation.
+	//
+	// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+	// công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
+	// đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
+	// 404 not_found; con trỏ hỏng → 400 invalid_input.
+	//
+	// GET /api/v1/customers/{id}/purchases
+	ListCustomerPurchases(ctx context.Context, params ListCustomerPurchasesParams) (ListCustomerPurchasesRes, error)
 	// ListCustomerTags implements listCustomerTags operation.
 	//
 	// Mọi nhãn khách của shop (Task M2-12).
@@ -2224,8 +2233,8 @@ type Handler interface {
 	PostOpeningStocktake(ctx context.Context, params PostOpeningStocktakeParams) (PostOpeningStocktakeRes, error)
 	// PostStockDocument implements postStockDocument operation.
 	//
-	// Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi
-	// (insufficient_stock).
+	// Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
+	// phiếu.
 	//
 	// POST /api/v1/inventory/documents/{id}/post
 	PostStockDocument(ctx context.Context, req *StockDocumentVersion, params PostStockDocumentParams) (PostStockDocumentRes, error)
@@ -2429,7 +2438,8 @@ type Handler interface {
 	ReplaceStaffGrants(ctx context.Context, req *ReplaceGrantsRequest, params ReplaceStaffGrantsParams) (ReplaceStaffGrantsRes, error)
 	// ReplaceStockDocumentLines implements replaceStockDocumentLines operation.
 	//
-	// Thay toàn bộ dòng của phiếu nháp khi version còn khớp.
+	// Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
+	// của phiếu.
 	//
 	// PUT /api/v1/inventory/documents/{id}/lines
 	ReplaceStockDocumentLines(ctx context.Context, req *ReplaceStockDocumentLinesRequest, params ReplaceStockDocumentLinesParams) (ReplaceStockDocumentLinesRes, error)
