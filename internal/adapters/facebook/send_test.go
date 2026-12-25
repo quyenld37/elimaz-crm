@@ -267,7 +267,7 @@ func TestSend_CommentPurposes(t *testing.T) {
 }
 
 // Kết quả theo lớp lỗi: 551 → rejected blocked_by_user; 10/2018278 → window_closed; 613 → not_sent, RetryAfter ≥ 60 s;
-// đóng kết nối trước khi gửi → not_sent; DropAfterRead → unknown; 502 HTML → unknown; 100 → rejected không Reason;
+// đóng kết nối trước khi gửi → not_sent; DropAfterRead → unknown; 502 HTML, 200 thiếu mã tin → unknown; 100 → rejected không Reason;
 // 190 → rejected no_permission kèm lỗi auth.
 func TestSend_Outcomes(t *testing.T) {
 	t.Parallel()
@@ -291,6 +291,11 @@ func TestSend_Outcomes(t *testing.T) {
 		{
 			"502 HTML", func() {
 				e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{HTTPStatus: 502, RawBody: "<html>Bad Gateway</html>"})
+			}, channel.OutcomeUnknown, "", 0, 0,
+		},
+		{
+			"200 không có mã tin", func() {
+				e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{HTTPStatus: 200, RawBody: "{}"})
 			}, channel.OutcomeUnknown, "", 0, 0,
 		},
 		{"100", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 100, Subcode: 2018108}) }, channel.OutcomeRejected, "", 100, 2018108},

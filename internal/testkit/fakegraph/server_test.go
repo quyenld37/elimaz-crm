@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"io"
@@ -252,6 +253,42 @@ func TestServer_FaultsAndUsage(t *testing.T) {
 	}
 	if n := len(fg.Calls(pageID)); n != 2 {
 		t.Fatalf("Calls = %d, mong 2", n)
+	}
+}
+
+// TestServer_HangNoReplyWhenCallerQuits: bên gọi bỏ (gửi close_notify, vẫn còn đọc) khi máy giả đang treo thì không
+// được nhận byte nào. http.Client lúc hết hạn cũng gửi close_notify trước khi đóng socket; máy giả trả 200 rỗng vào
+// khoảng hở đó thì client coi là có trả lời, lỗi thành <nil> (TestDo_HangAfterReadTimesOut thỉnh thoảng đỏ, 24/12/2026).
+func TestServer_HangNoReplyWhenCallerQuits(t *testing.T) {
+	t.Parallel()
+	fg := newServer(t)
+	path := pageID + "/messages"
+	fg.HangAfterRead(path, time.Minute)
+	d := &tls.Dialer{Config: &tls.Config{RootCAs: fg.CertPool(), MinVersion: tls.VersionTLS12}}
+	nc, err := d.DialContext(t.Context(), "tcp", "127.0.0.1:"+fg.Port())
+	if err != nil {
+		t.Fatalf("nối máy giả: %v", err)
+	}
+	defer func() { _ = nc.Close() }()
+	if err := nc.SetDeadline(time.Now().Add(30 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(nc, "POST /v26.0/"+path+" HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\n{}"); err != nil {
+		t.Fatalf("gửi yêu cầu: %v", err)
+	}
+	conn, ok := nc.(*tls.Conn)
+	if !ok {
+		t.Fatalf("mong *tls.Conn, có %T", nc)
+	}
+	if err := conn.CloseWrite(); err != nil {
+		t.Fatalf("gửi close_notify: %v", err)
+	}
+	got, err := io.ReadAll(nc)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("mong đóng kết nối không trả lời, có %q, lỗi %v", got, err)
+	}
+	if n := len(fg.Calls(path)); n != 1 {
+		t.Fatalf("mong máy giả đã nhận 1 yêu cầu, có %d", n)
 	}
 }
 
