@@ -1435,7 +1435,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       releaseCode(o);
       ROWS.splice(i, 1);
       DELETED.unshift({
-        id: nextId(0x52),
+        id: o.id,
         orderCode: o.code,
         deletedAt: nowISO(),
         deletedBy: HOANG,

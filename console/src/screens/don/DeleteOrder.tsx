@@ -2,8 +2,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import type { Order } from "../../api";
-import { ApiError } from "../../app/errors";
+import { deleteOrder, type Order } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Popup, PopupBody, PopupError, PopupFooter } from "../../shared/khung";
@@ -11,13 +11,14 @@ import { isConflict } from "../../shared/khung";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { OrderBrief } from "./OrderBrief";
-import { deleteOrder } from "./pendingApi";
 
 const notDeletable = (e: unknown) => e instanceof ApiError && e.code === "order_not_deletable";
 
 export function DeleteOrder({ o, onDone, onClose }: { o: Order; onDone: () => void; onClose: () => void }) {
   const qc = useQueryClient();
-  const write = useWriteAction(deleteOrder);
+  const write = useWriteAction((key, b: { id: string; version: number }) =>
+    unwrap(deleteOrder({ path: { id: b.id }, body: { version: b.version }, headers: { "Idempotency-Key": key } })),
+  );
   const submit = async () => {
     const r = await write.run({ id: o.id, version: o.version ?? 0 });
     if (!r.ok) {
