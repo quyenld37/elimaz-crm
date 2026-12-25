@@ -28,6 +28,7 @@ const role = (key: string, name: string, permissions: string[], extra: Partial<R
   status: "active",
   customized: false,
   permissions,
+  hasColumn: true,
   ...extra,
 });
 const g = (permission: string, type: Grant["scope"]["type"] = "all", id = ""): Grant => ({
@@ -45,6 +46,10 @@ const member = (grants: StaffMember["grants"]): StaffMember => ({
   version: 1,
   createdAt: "2026-11-18T00:00:00Z",
   grants,
+  roleKey: null,
+  warehouseIds: null,
+  hasOwnPermissions: false,
+  isOwner: false,
 });
 
 describe("scopeLabel, grantLabel", () => {

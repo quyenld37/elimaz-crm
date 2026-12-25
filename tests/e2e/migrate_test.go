@@ -110,15 +110,15 @@ func TestMigrateSyncsDefaultRoles(t *testing.T) {
 	if n := count("SELECT count(*) FROM identity.roles"); n != len(identity.DefaultRoles) {
 		t.Fatalf("shop mới có %d vai trò, mong %d", n, len(identity.DefaultRoles))
 	}
-	execSQL("UPDATE identity.roles SET customized = true WHERE key = 'accountant'")
-	execSQL("DELETE FROM identity.role_permissions WHERE permission = 'order.read' AND role_id IN (SELECT id FROM identity.roles WHERE key IN ('sale', 'accountant'))")
+	execSQL("UPDATE identity.roles SET customized = true WHERE key = 'cashier'")
+	execSQL("DELETE FROM identity.role_permissions WHERE permission = 'order.read' AND role_id IN (SELECT id FROM identity.roles WHERE key IN ('reconciler', 'cashier'))")
 	runMigrate()
 	has := func(role string) int {
 		return count("SELECT count(*) FROM identity.role_permissions rp JOIN identity.roles r ON r.id = rp.role_id WHERE r.key = '" +
 			role + "' AND rp.permission = 'order.read'")
 	}
-	if has("sale") != 1 || has("accountant") != 0 {
-		t.Fatalf("sau đồng bộ: sale order.read=%d (mong 1), accountant=%d (mong 0)", has("sale"), has("accountant"))
+	if has("reconciler") != 1 || has("cashier") != 0 {
+		t.Fatalf("sau đồng bộ: reconciler order.read=%d (mong 1), cashier=%d (mong 0)", has("reconciler"), has("cashier"))
 	}
 	total := count("SELECT count(*) FROM identity.role_permissions")
 	runMigrate()

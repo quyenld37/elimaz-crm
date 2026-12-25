@@ -175,7 +175,8 @@ func orderConversationAt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, co
 }
 
 // orderWarehouseAt là kho giữ hàng của đơn sắp tạo (wh; uuid.Nil → kho chính) sau khi kiểm u có order.create ở kho
-// đó: grant phạm vi all hoặc warehouse:<kho> (identity.GrantedAt; order.create là quyền none nên Can bỏ qua đích).
+// đó: người bị giới hạn kho chỉ giữ hàng ở kho được giao (AuthUser.InWarehouse; order.create không theo đích nên Can bỏ
+// qua kho).
 // Ngoài phạm vi → errForbiddenTarget (403), kể cả khi kho không có (không cho biết kho có hay không). Task 411, D-02,
 // docs/quyen.md.
 func orderWarehouseAt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, wh uuid.UUID) (uuid.UUID, error) {
@@ -185,7 +186,7 @@ func orderWarehouseAt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, wh uu
 			return uuid.Nil, fmt.Errorf("đọc kho chính: %w", err)
 		}
 	}
-	if !identity.GrantedAt(u, permOrderCreate, *warehouseScope(wh)) {
+	if !identity.Can(u, permOrderCreate, nil) || !u.InWarehouse(wh) {
 		return uuid.Nil, errForbiddenTarget
 	}
 	return wh, nil

@@ -3,7 +3,11 @@ package testkit
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -74,8 +78,47 @@ func (s *Staff) User(t testing.TB, tenantID uuid.UUID, email, status string) uui
 	return id
 }
 
-// Grant tạo một vai trò mới có các quyền perms rồi gán cho user với phạm vi (scopeType, scopeID).
+// Grant cộng các quyền perms vào quyền riêng của user (identity.staff_access, ADR-50). Phạm vi "warehouse", "page" (scopeID)
+// thêm một kho, một Page vào danh sách được giao và áp cho mọi quyền theo đích của người đó; quyền không có hiệu lực ở
+// phạm vi hẹp đó (keptAt) thì bỏ, như identity.ConvertAccess. Phạm vi "all" không nới danh sách đã có. Vẫn ghi một vai trò
+// và dòng user_role_grants của mô hình cũ, cho test của migration và của bước chuyển người.
 func (s *Staff) Grant(t testing.TB, tenantID, userID uuid.UUID, perms []string, scopeType, scopeID string) {
+	t.Helper()
+	s.GrantOld(t, tenantID, userID, perms, scopeType, scopeID)
+	own := []string{}
+	for _, p := range perms {
+		if keptAt(t, p, scopeType) {
+			own = append(own, p)
+		}
+	}
+	var warehouses []uuid.UUID
+	var pages []string
+	switch scopeType {
+	case "warehouse":
+		id, err := uuid.Parse(scopeID)
+		if err != nil {
+			t.Fatalf("testkit: mã kho %q không phải uuid", scopeID)
+		}
+		warehouses = []uuid.UUID{id}
+	case "page":
+		pages = []string{scopeID}
+	}
+	s.Exec(t, tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO identity.staff_access AS a (tenant_id, user_id, warehouse_ids, page_ids, own_permissions)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (tenant_id, user_id) DO UPDATE SET
+				warehouse_ids = a.warehouse_ids || EXCLUDED.warehouse_ids,
+				page_ids = a.page_ids || EXCLUDED.page_ids,
+				own_permissions = ARRAY(SELECT v.permission FROM identity.staff_permissions_v AS v WHERE v.user_id = a.user_id
+					UNION SELECT unnest(EXCLUDED.own_permissions))`,
+			tenantID, userID, warehouses, pages, own)
+		return err //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
+	})
+}
+
+// GrantOld chỉ ghi mô hình cũ: một vai trò mới có các quyền perms và một dòng user_role_grants. Người này chưa có quyền
+// hiệu lực nào tới khi identity.ConvertAccess chạy.
+func (s *Staff) GrantOld(t testing.TB, tenantID, userID uuid.UUID, perms []string, scopeType, scopeID string) {
 	t.Helper()
 	ctx := t.Context()
 	s.Exec(t, tenantID, func(tx pgx.Tx) error {
@@ -94,6 +137,52 @@ func (s *Staff) Grant(t testing.TB, tenantID, userID uuid.UUID, perms []string, 
 			tenantID, userID, roleID, scopeType, scopeID)
 		return err //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
 	})
+}
+
+// RevokeAll bỏ mọi quyền của user: chưa xếp nhóm, không quyền riêng.
+func (s *Staff) RevokeAll(t testing.TB, tenantID, userID uuid.UUID) {
+	t.Helper()
+	s.Exec(t, tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE identity.staff_access
+			SET role_id = NULL, warehouse_ids = NULL, page_ids = NULL, own_permissions = NULL WHERE user_id = $1`, userID)
+		return err //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
+	})
+}
+
+// permissionScopes: loại phạm vi của từng quyền ("none", "toàn shop", "theo đích: warehouse", "theo đích: page") theo bảng
+// của docs/quyen.md. testkit không nhập được identity; TestPermissionsDoc_MatchesCode giữ bảng khớp mã.
+var permissionScopes = sync.OnceValues(func() (map[string]string, error) { //nolint:gochecknoglobals // đọc bảng một lần
+	_, self, _, _ := runtime.Caller(0)
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(self), "..", "..", "docs", "quyen.md"))
+	if err != nil {
+		return nil, fmt.Errorf("đọc bảng quyền: %w", err)
+	}
+	out := map[string]string{}
+	for line := range strings.Lines(string(raw)) {
+		if c := strings.Split(line, "|"); strings.HasPrefix(line, "| `") && len(c) > 2 {
+			out[strings.Trim(c[1], " `")] = strings.TrimSpace(c[2])
+		}
+	}
+	return out, nil
+})
+
+// keptAt cho biết quyền p gán ở phạm vi scopeType có hiệu lực ở đâu đó không, như identity.keptAt.
+func keptAt(t testing.TB, p, scopeType string) bool {
+	t.Helper()
+	scopes, err := permissionScopes()
+	if err != nil {
+		t.Fatalf("testkit: %v", err)
+	}
+	target, byTarget := strings.CutPrefix(scopes[p], "theo đích: ")
+	switch {
+	case scopeType == "all":
+		return true
+	case scopes[p] == "toàn shop":
+		return false
+	case byTarget:
+		return target == scopeType
+	}
+	return scopeType != "page" || p != "order.create"
 }
 
 // SetStatus đổi trạng thái user (active, locked).

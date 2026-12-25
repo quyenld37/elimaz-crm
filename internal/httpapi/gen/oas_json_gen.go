@@ -107730,9 +107730,13 @@ func (s *Role) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
+	{
+		e.FieldStart("hasColumn")
+		e.Bool(s.HasColumn)
+	}
 }
 
-var jsonFieldsNameOfRole = [8]string{
+var jsonFieldsNameOfRole = [9]string{
 	0: "id",
 	1: "key",
 	2: "name",
@@ -107741,6 +107745,7 @@ var jsonFieldsNameOfRole = [8]string{
 	5: "version",
 	6: "holderCount",
 	7: "permissions",
+	8: "hasColumn",
 }
 
 // Decode decodes Role from json.
@@ -107748,7 +107753,7 @@ func (s *Role) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Role to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -107854,6 +107859,18 @@ func (s *Role) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"permissions\"")
 			}
+		case "hasColumn":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.HasColumn = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hasColumn\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -107863,8 +107880,9 @@ func (s *Role) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -118822,6 +118840,160 @@ func (s *SetShipmentManualStatusRequestTo) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *SetStaffAccessRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SetStaffAccessRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("roleKey")
+		e.Str(s.RoleKey)
+	}
+	{
+		e.FieldStart("warehouseIds")
+		if s.WarehouseIds == nil {
+			e.Null()
+		} else {
+			e.ArrStart()
+			for _, elem := range s.WarehouseIds {
+				json.EncodeUUID(e, elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+}
+
+var jsonFieldsNameOfSetStaffAccessRequest = [3]string{
+	0: "roleKey",
+	1: "warehouseIds",
+	2: "version",
+}
+
+// Decode decodes SetStaffAccessRequest from json.
+func (s *SetStaffAccessRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetStaffAccessRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "roleKey":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.RoleKey = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"roleKey\"")
+			}
+		case "warehouseIds":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				switch tt := d.Next(); tt {
+				case jx.Null:
+					s.WarehouseIds = nil
+					if err := d.Skip(); err != nil {
+						return err
+					}
+				default:
+					s.WarehouseIds = make([]uuid.UUID, 0)
+					if err := d.Arr(func(d *jx.Decoder) error {
+						var elem uuid.UUID
+						v, err := json.DecodeUUID(d)
+						elem = v
+						if err != nil {
+							return err
+						}
+						s.WarehouseIds = append(s.WarehouseIds, elem)
+						return nil
+					}); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouseIds\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SetStaffAccessRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSetStaffAccessRequest) {
+					name = jsonFieldsNameOfSetStaffAccessRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SetStaffAccessRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetStaffAccessRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *SetWarehousePickupRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -124330,6 +124502,30 @@ func (s *StaffMember) encodeFields(e *jx.Encoder) {
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
 	{
+		e.FieldStart("roleKey")
+		s.RoleKey.Encode(e)
+	}
+	{
+		e.FieldStart("warehouseIds")
+		if s.WarehouseIds == nil {
+			e.Null()
+		} else {
+			e.ArrStart()
+			for _, elem := range s.WarehouseIds {
+				json.EncodeUUID(e, elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		e.FieldStart("hasOwnPermissions")
+		e.Bool(s.HasOwnPermissions)
+	}
+	{
+		e.FieldStart("isOwner")
+		e.Bool(s.IsOwner)
+	}
+	{
 		e.FieldStart("grants")
 		e.ArrStart()
 		for _, elem := range s.Grants {
@@ -124349,15 +124545,19 @@ func (s *StaffMember) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStaffMember = [8]string{
-	0: "id",
-	1: "email",
-	2: "displayName",
-	3: "status",
-	4: "version",
-	5: "createdAt",
-	6: "grants",
-	7: "warnings",
+var jsonFieldsNameOfStaffMember = [12]string{
+	0:  "id",
+	1:  "email",
+	2:  "displayName",
+	3:  "status",
+	4:  "version",
+	5:  "createdAt",
+	6:  "roleKey",
+	7:  "warehouseIds",
+	8:  "hasOwnPermissions",
+	9:  "isOwner",
+	10: "grants",
+	11: "warnings",
 }
 
 // Decode decodes StaffMember from json.
@@ -124365,7 +124565,7 @@ func (s *StaffMember) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode StaffMember to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -124439,8 +124639,70 @@ func (s *StaffMember) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"createdAt\"")
 			}
-		case "grants":
+		case "roleKey":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.RoleKey.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"roleKey\"")
+			}
+		case "warehouseIds":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				switch tt := d.Next(); tt {
+				case jx.Null:
+					s.WarehouseIds = nil
+					if err := d.Skip(); err != nil {
+						return err
+					}
+				default:
+					s.WarehouseIds = make([]uuid.UUID, 0)
+					if err := d.Arr(func(d *jx.Decoder) error {
+						var elem uuid.UUID
+						v, err := json.DecodeUUID(d)
+						elem = v
+						if err != nil {
+							return err
+						}
+						s.WarehouseIds = append(s.WarehouseIds, elem)
+						return nil
+					}); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouseIds\"")
+			}
+		case "hasOwnPermissions":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.HasOwnPermissions = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hasOwnPermissions\"")
+			}
+		case "isOwner":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsOwner = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"isOwner\"")
+			}
+		case "grants":
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				s.Grants = make([]StaffGrant, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -124483,8 +124745,9 @@ func (s *StaffMember) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

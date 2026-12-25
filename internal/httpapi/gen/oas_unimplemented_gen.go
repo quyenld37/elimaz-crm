@@ -211,8 +211,9 @@ func (UnimplementedHandler) ArchiveCategory(ctx context.Context, req *VersionReq
 
 // ArchiveRole implements archiveRole operation.
 //
-// Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ
-// được vai trò Chủ).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles/{id}/archive
 func (UnimplementedHandler) ArchiveRole(ctx context.Context, req *ArchiveRoleRequest, params ArchiveRoleParams) (r ArchiveRoleRes, _ error) {
@@ -974,8 +975,9 @@ func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnR
 
 // CreateRole implements createRole operation.
 //
-// Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có
-// mọi quyền đó ở toàn shop).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles
 func (UnimplementedHandler) CreateRole(ctx context.Context, req *CreateRoleRequest, params CreateRoleParams) (r CreateRoleRes, _ error) {
@@ -3381,7 +3383,8 @@ func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWeb
 
 // LockStaff implements lockStaff operation.
 //
-// Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng).
+// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
+// mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParams) (r LockStaffRes, _ error) {
@@ -3788,8 +3791,10 @@ func (UnimplementedHandler) ReorderWebCarriers(ctx context.Context, req *Reorder
 
 // ReplaceStaffGrants implements replaceStaffGrants operation.
 //
-// Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không
-// vượt quyền của mình).
+// Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một
+// hay nhiều kho.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // PUT /api/v1/identity/users/{id}/grants
 func (UnimplementedHandler) ReplaceStaffGrants(ctx context.Context, req *ReplaceGrantsRequest, params ReplaceStaffGrantsParams) (r ReplaceStaffGrantsRes, _ error) {
@@ -4320,6 +4325,16 @@ func (UnimplementedHandler) SetProductImageColor(ctx context.Context, req *SetPr
 //
 // POST /api/v1/shipments/{id}/manual-status
 func (UnimplementedHandler) SetShipmentManualStatus(ctx context.Context, req *SetShipmentManualStatusRequest, params SetShipmentManualStatusParams) (r SetShipmentManualStatusRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetStaffAccess implements setStaffAccess operation.
+//
+// Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và
+// kho của mình, không sửa tài khoản chủ).
+//
+// PUT /api/v1/identity/staff/{id}/access
+func (UnimplementedHandler) SetStaffAccess(ctx context.Context, req *SetStaffAccessRequest, params SetStaffAccessParams) (r SetStaffAccessRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

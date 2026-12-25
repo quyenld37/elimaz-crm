@@ -1,0 +1,142 @@
+package identity_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"elimaz.com.vn/crm/internal/modules/identity"
+)
+
+// nhanhRoles là khóa 14 nhóm theo thứ tự cột của bảng Phân quyền nhóm.
+func nhanhRoles() []string {
+	return []string{
+		"data_entry", "controller", "reconciler", "accounting", "store_manager", "cashier", "cs_lead", "cs",
+		"purchaser", "sales", "stock_keeper", "stock_staff", "director", "vendor",
+	}
+}
+
+func leafRows() []identity.FunctionRow {
+	return slices.DeleteFunc(identity.Functions(), func(r identity.FunctionRow) bool { return r.Level != 3 })
+}
+
+// Bảng nhúng đọc đủ cột: ID duy nhất, cha có thật và đứng trước, trạng thái đã biết, nhóm tích sẵn là nhóm có cột.
+func TestFunctions_Shape(t *testing.T) {
+	t.Parallel()
+	seen := map[string]int{}
+	for _, r := range identity.Functions() {
+		if _, dup := seen[r.ID]; dup || r.ID == "" || r.Name == "" {
+			t.Errorf("mã dòng trùng hay rỗng: %+v", r)
+		}
+		seen[r.ID] = r.Level
+		if parent, ok := seen[r.ParentID]; r.Level < 1 || r.Level > 3 || (r.Level == 1) != (r.ParentID == "") || r.Level > 1 && (!ok || parent >= r.Level) {
+			t.Errorf("%s: cấp %d, cha %q (%d, có %v)", r.ID, r.Level, r.ParentID, parent, ok)
+		}
+		if (r.State == identity.FunctionLocked) != (r.Key == "") && r.Level == 3 {
+			t.Errorf("%s: trạng thái %s, khóa %q", r.ID, r.State, r.Key)
+		}
+		if r.State != identity.FunctionReady && r.State != identity.FunctionWaiting && r.State != identity.FunctionLocked {
+			t.Errorf("%s: trạng thái lạ %q", r.ID, r.State)
+		}
+		for _, role := range r.DefaultFor {
+			if !slices.Contains(nhanhRoles(), role) {
+				t.Errorf("%s: nhóm tích sẵn lạ %q", r.ID, role)
+			}
+		}
+	}
+}
+
+// 438 dòng của Nhanh; tổng ô tích từng cột đã đối chiếu với trang Phân quyền nhóm (docs/luong-nhanh/phan-quyen.md mục 7).
+func TestFunctions_CountsMatchNhanh(t *testing.T) {
+	t.Parallel()
+	rows, ticks := 0, map[string]int{}
+	for _, r := range leafRows() {
+		if strings.HasPrefix(r.ID, "crm/") {
+			continue
+		}
+		rows++
+		for _, role := range r.DefaultFor {
+			ticks[role]++
+		}
+	}
+	if rows != 438 || ticks["director"] != 175 || ticks["stock_keeper"] != 103 {
+		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 175, 103", rows, ticks["director"], ticks["stock_keeper"])
+	}
+}
+
+// Mỗi khóa là khóa chính của nhiều nhất một dòng: tích dòng này không đổi dòng kia. Khóa kèm phải có trong hệ thống.
+func TestFunctions_KeysUnique(t *testing.T) {
+	t.Parallel()
+	owner := map[identity.Permission]string{}
+	for _, r := range leafRows() {
+		if r.Key == "" {
+			continue
+		}
+		if other, dup := owner[r.Key]; dup {
+			t.Errorf("khóa %s là khóa chính của hai dòng: %s, %s", r.Key, other, r.ID)
+		}
+		owner[r.Key] = r.ID
+		for _, p := range r.With {
+			if !identity.IsKnown(p) {
+				t.Errorf("%s: khóa kèm lạ %s", r.ID, p)
+			}
+		}
+	}
+}
+
+// Mọi khóa của hệ thống: hoặc có dòng tích được cho nó (khóa chính hay kèm), hoặc nằm ở ownerOnly có lý do; không cả hai.
+func TestPermissions_AllReachable(t *testing.T) {
+	t.Parallel()
+	var all []string
+	for _, r := range identity.Functions() {
+		all = append(all, r.ID)
+	}
+	reachable := identity.PermissionsOf(all)
+	only := identity.OwnerOnly()
+	for _, d := range identity.Permissions {
+		reason, isOwner := only[d.Key]
+		if slices.Contains(reachable, d.Key) == isOwner {
+			t.Errorf("%s: có dòng %v, ownerOnly %v; phải đúng một", d.Key, !isOwner, isOwner)
+		}
+		if isOwner && reason == "" {
+			t.Errorf("%s ở ownerOnly không có lý do", d.Key)
+		}
+		delete(only, d.Key)
+	}
+	for p := range only {
+		t.Errorf("ownerOnly có khóa lạ %s", p)
+	}
+}
+
+// Dòng của PR sau (khóa chưa có trong Permissions) là dòng chờ, tự mở khi khóa có; dòng khóa cố ý vẫn khóa.
+func TestFunctions_States(t *testing.T) {
+	t.Parallel()
+	state := map[string]identity.FunctionState{}
+	for _, r := range leafRows() {
+		state[r.Name] = r.State
+		if r.State == identity.FunctionWaiting && identity.IsKnown(r.Key) {
+			t.Errorf("%s: khóa %s đã có mà dòng còn chờ", r.ID, r.Key)
+		}
+	}
+	if state["Xem toàn bộ khách hàng"] != identity.FunctionLocked || state["Vận hành phiên Live"] != identity.FunctionLocked ||
+		state["Xóa phiếu XNK"] != identity.FunctionReady {
+		t.Errorf("trạng thái sai: %v", state)
+	}
+}
+
+// PermissionsOf: khóa chính, khóa kèm và quyền mọi nhân viên có; dòng khóa, dòng tiêu đề, mã lạ không cho gì. TickedRows
+// chỉ đọc khóa chính: có khóa kèm không làm dòng khác sáng lên.
+func TestPermissionsOf_TickedRows(t *testing.T) {
+	t.Parallel()
+	const row = "san-pham/quan-ly-san-pham/sua-san-pham"
+	got := identity.PermissionsOf([]string{row, "san-pham", "live", "khong-co"})
+	if want := []identity.Permission{"catalog.manage", "catalog.update", "realtime.subscribe"}; !slices.Equal(got, want) {
+		t.Errorf("PermissionsOf = %v, mong %v", got, want)
+	}
+	if ticked := identity.TickedRows(got); !slices.Equal(ticked, []string{row}) {
+		t.Errorf("TickedRows = %v", ticked)
+	}
+	if got := identity.PermissionsOf(nil); !slices.Equal(got, []identity.Permission{"realtime.subscribe"}) {
+		t.Errorf("không tích dòng nào: %v", got)
+	}
+}
