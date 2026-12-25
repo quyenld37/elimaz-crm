@@ -8,14 +8,14 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
-| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
-| Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 4/5 | ⬜ Chưa |
+| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
+| Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 5/5 | ⬜ Chưa |
 | Phân quyền | 7/7 | ⬜ Chưa | 2/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ⬜ Chưa | 3/3 | ✅ Đã nối 25/12, chưa bấm màn với máy chủ thật |
 | Hộp chat | 6/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 5/7 | ⬜ Chưa | 5/5 | ⬜ Chưa |
-| **Cả tám** | **44/48** | | **29/46** | |
+| **Cả tám** | **44/48** | | **30/46** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -49,7 +49,7 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 
 ## Tổng quan
 
-Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ thêm BC-3 của Báo cáo.
+Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy dùng BC-3 của Báo cáo.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
@@ -60,7 +60,7 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | 🔄 Đang làm | 25/12 | Pull request 64 đã gộp: 5 khối và cột Lợi nhuận đã nối. Còn Bán chạy (chờ BC-3), đối số thật |
+| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Đối số với đơn thật làm khi CRM deploy |
 | TQ-4 | Lợi nhuận theo kênh | Opus | ✅ Xong | 25/12 | Pull request 69 đã gộp, reviewer ĐẠT, CI xanh (`TestOverview_Cost`, `TestReportsAPI_OverviewProfit`) |
 
 ## Báo cáo
@@ -77,7 +77,7 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 | Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | vitest 928/928; 1512, 768, 375; 1 ngày, 30 ngày, không số, lỗi, kỳ dài; thiếu 6 kiểu quyền; ảnh ở `bang-chung/bao-cao/` |
 | BC-1 | Lưu giá vốn lúc giao xong | Opus | ✅ Đã pass | 25/12 | Pull request 71: reviewer ĐẠT, CI xanh; đã gộp |
 | BC-2 | Doanh thu theo ngày, tháng | Opus | ✅ Đã pass | 25/12 | Pull request 107: reviewer ĐẠT, CI xanh; đã gộp. Khóa Phí trả hàng tới khi Đơn hàng PR 6 gộp. Đổi hàng theo Nhanh: pull request 132. Chưa đo kỳ 1 năm |
-| BC-3 | Bán chạy | Opus | ⬜ Chưa |  |  |
+| BC-3 | Bán chạy | Opus | ✅ Xong | 26/12 | Pull request 130 đã gộp, CI xanh (`TestSellers_SumEqualsRevenue`, `TestSellersAPI_CostHidden`); reviewer ĐẠT ở `ba7a7a195`, trước lần sửa luật SQL cuối |
 | BC-4 | Trạng thái; Kênh bán và nguồn | Opus | ✅ Đã pass | 25/12 | Pull request 60: reviewer ĐẠT, CI xanh; đã gộp. Chưa đo kỳ 366 ngày |
 | BC-5 | Tồn kho: tìm theo tên, giá trị | Sonnet | ✅ Đã pass | 25/12 | Pull request 63: reviewer ĐẠT, CI xanh; gộp cùng dòng này. Chưa đo tốc độ tìm theo tên |
 | Màn 7 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
