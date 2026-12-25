@@ -849,6 +849,10 @@ type GetSalesReportRunRes interface {
 	getSalesReportRunRes()
 }
 
+type GetSalesRevenueRes interface {
+	getSalesRevenueRes()
+}
+
 type GetShipmentCodRes interface {
 	getShipmentCodRes()
 }
