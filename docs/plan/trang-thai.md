@@ -63,7 +63,7 @@ Từ 25/12 chủ shop cho viết trước theo đợt: phiên code phải rà l�
 
 ## Đang chặn
 
-`tong.md` không còn câu nào chờ chủ shop. Phân quyền: bốn điểm chờ xác nhận ở cuối `phan-quyen.md`, chặn PQ-6 và PQ-7. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
+`tong.md` không còn câu nào chờ chủ shop. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
 
 Tiến độ từng task: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng) và `ky-thuat/tien-do-cac-module-con-lai.md` (còn lại).
 
@@ -88,4 +88,5 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 25/12/2026 · điều phối · Báo cáo · dựng xong 6 việc màn hình bằng dữ liệu giả: trang danh sách, Doanh thu, Trạng thái, Kênh bán và nguồn, Bán chạy, Tồn kho · tự kiểm ở 1512, 768, 375; bấm ô ra đúng số đơn; sửa menu Cột tràn khỏi màn điện thoại; ảnh ở `docs/plan/bang-chung/bao-cao/`. Chưa kiểm: số thật, điện thoại thật, link sản phẩm (màn Sản phẩm chưa gộp). Chờ chủ shop chốt rồi mới nối API.
 - 25/12/2026 · điều phối · Phân quyền, Cài đặt, Khuyến mãi · viết plan kỹ thuật màn hình và máy chủ (17 việc màn hình, 14 PR máy chủ, 3 lần nối API) · xem lại trên Nhanh (chỉ xem): tab coupon, tự nhập mã, form phí ship báo khách, Mẫu in; chưa code dòng nào.
 - 25/12/2026 · điều phối · Tổng quan · dựng đủ 4 việc màn hình bằng dữ liệu giả trên `feat/tong-quan-man-hinh-2512`; máy chủ TQ-1, TQ-2 đã gộp · bằng chứng từng task ở `ky-thuat/tien-do-cac-module-con-lai.md`. Chờ chủ shop chốt giao diện; nối API còn chờ BC-3 cho khối Bán chạy.
+- 25/12/2026 · điều phối · Phân quyền · chủ shop chốt bốn điểm: SĐT và phiếu in đều theo ô phân quyền, mật khẩu từ 12 ký tự, phiên 12 giờ và tối đa 7 ngày · hết câu chờ, PQ-6 và PQ-7 không còn bị chặn.
 - 25/12/2026 · điều phối · Tổng quan · chủ shop góp ý: bày lại khối Kênh bán, hiện Lợi nhuận và %DT, nhãn Mới màu xanh dương như Nhanh · commit `02482b82`, vitest 256 test đạt, tự bấm 1512, 768, 375. Chờ chủ shop chốt; thêm TQ-4 cho số lợi nhuận thật.
