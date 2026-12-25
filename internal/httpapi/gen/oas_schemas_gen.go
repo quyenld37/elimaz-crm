@@ -21495,6 +21495,11 @@ type DeleteOrderNoContent struct{}
 
 func (*DeleteOrderNoContent) deleteOrderRes() {}
 
+// DeletePostedStockDocumentNoContent is response for DeletePostedStockDocument operation.
+type DeletePostedStockDocumentNoContent struct{}
+
+func (*DeletePostedStockDocumentNoContent) deletePostedStockDocumentRes() {}
+
 // DeleteReplyTemplateNoContent is response for DeleteReplyTemplate operation.
 type DeleteReplyTemplateNoContent struct{}
 
@@ -22341,6 +22346,54 @@ func (s *EditOrderLine) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
 }
 
+// Ref: #/components/schemas/EditPostedStockDocumentRequest
+type EditPostedStockDocumentRequest struct {
+	Version int64                   `json:"version"`
+	Party   StockDocumentParty      `json:"party"`
+	Note    string                  `json:"note"`
+	Lines   []EditStockDocumentLine `json:"lines"`
+}
+
+// GetVersion returns the value of Version.
+func (s *EditPostedStockDocumentRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetParty returns the value of Party.
+func (s *EditPostedStockDocumentRequest) GetParty() StockDocumentParty {
+	return s.Party
+}
+
+// GetNote returns the value of Note.
+func (s *EditPostedStockDocumentRequest) GetNote() string {
+	return s.Note
+}
+
+// GetLines returns the value of Lines.
+func (s *EditPostedStockDocumentRequest) GetLines() []EditStockDocumentLine {
+	return s.Lines
+}
+
+// SetVersion sets the value of Version.
+func (s *EditPostedStockDocumentRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetParty sets the value of Party.
+func (s *EditPostedStockDocumentRequest) SetParty(val StockDocumentParty) {
+	s.Party = val
+}
+
+// SetNote sets the value of Note.
+func (s *EditPostedStockDocumentRequest) SetNote(val string) {
+	s.Note = val
+}
+
+// SetLines sets the value of Lines.
+func (s *EditPostedStockDocumentRequest) SetLines(val []EditStockDocumentLine) {
+	s.Lines = val
+}
+
 // Trường được sửa ở trạng thái hiện tại (Task M2-08, Q25).
 // Ref: #/components/schemas/EditScope
 type EditScope struct {
@@ -22433,6 +22486,45 @@ func (s *EditScope) SetCareBy(val bool) {
 // SetTrafficSource sets the value of TrafficSource.
 func (s *EditScope) SetTrafficSource(val bool) {
 	s.TrafficSource = val
+}
+
+// Ref: #/components/schemas/EditStockDocumentLine
+type EditStockDocumentLine struct {
+	VariantId uuid.UUID `json:"variantId"`
+	Quantity  int32     `json:"quantity"`
+	// Giá nhập của dòng (đồng); vắng mặt thì giữ giá đang có của mã trong phiếu,
+	// null thì bỏ giá.
+	UnitCost OptNilInt64 `json:"unitCost"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *EditStockDocumentLine) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *EditStockDocumentLine) GetQuantity() int32 {
+	return s.Quantity
+}
+
+// GetUnitCost returns the value of UnitCost.
+func (s *EditStockDocumentLine) GetUnitCost() OptNilInt64 {
+	return s.UnitCost
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *EditStockDocumentLine) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *EditStockDocumentLine) SetQuantity(val int32) {
+	s.Quantity = val
+}
+
+// SetUnitCost sets the value of UnitCost.
+func (s *EditStockDocumentLine) SetUnitCost(val OptNilInt64) {
+	s.UnitCost = val
 }
 
 // Ref: #/components/schemas/Error
@@ -22956,6 +23048,7 @@ func (*ErrorStatusCode) deleteCustomerRes()                 {}
 func (*ErrorStatusCode) deleteCustomerTagRes()              {}
 func (*ErrorStatusCode) deleteFlashSaleRes()                {}
 func (*ErrorStatusCode) deleteOrderRes()                    {}
+func (*ErrorStatusCode) deletePostedStockDocumentRes()      {}
 func (*ErrorStatusCode) deleteProductImageRes()             {}
 func (*ErrorStatusCode) deleteProductRes()                  {}
 func (*ErrorStatusCode) deleteReplyTemplateRes()            {}
@@ -22963,6 +23056,7 @@ func (*ErrorStatusCode) deleteSupplierRes()                 {}
 func (*ErrorStatusCode) deleteWebCampaignRes()              {}
 func (*ErrorStatusCode) discardMessageRes()                 {}
 func (*ErrorStatusCode) disconnectChannelRes()              {}
+func (*ErrorStatusCode) editPostedStockDocumentRes()        {}
 func (*ErrorStatusCode) endLiveSessionManuallyRes()         {}
 func (*ErrorStatusCode) eraseAffiliatePersonalDataRes()     {}
 func (*ErrorStatusCode) evaluateLaunchCheckpointRes()       {}
@@ -61842,6 +61936,7 @@ func (s *StockDocument) SetLines(val []StockDocumentLineDetail) {
 
 func (*StockDocument) cancelStockDocumentRes()       {}
 func (*StockDocument) createStockDocumentRes()       {}
+func (*StockDocument) editPostedStockDocumentRes()   {}
 func (*StockDocument) getStockDocumentRes()          {}
 func (*StockDocument) postStockDocumentRes()         {}
 func (*StockDocument) replaceStockDocumentLinesRes() {}

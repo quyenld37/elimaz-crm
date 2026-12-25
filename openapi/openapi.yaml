@@ -1998,6 +1998,55 @@ paths:
                 $ref: "#/components/schemas/StockDocument"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/inventory/documents/{id}/posted:
+    put:
+      operationId: editPostedStockDocument
+      summary: Sửa phiếu nhập, xuất đã ghi sổ khi version còn khớp (KHO-5); thiếu hàng ở một mã thì cả phiếu không đổi
+      description: >-
+        Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành xuất. Sổ kho ghi thêm phần chênh của từng
+        mã, Giá vốn của các mã được tính lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi null thì
+        bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm variantId, available. Phiếu nháp, đã xóa, loại
+        khác, hàng hoàn của đơn cũ → 409 document_not_editable
+      x-permission: inventory.documents.post
+      parameters:
+        - $ref: "#/components/parameters/StockDocumentID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditPostedStockDocumentRequest"
+      responses:
+        "200":
+          description: Phiếu sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockDocument"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/documents/{id}/delete:
+    post:
+      operationId: deletePostedStockDocument
+      summary: Xóa phiếu nhập, xuất đã ghi sổ (KHO-5); tồn và Giá vốn trở lại như khi không có phiếu
+      description: >-
+        Phiếu đã xóa không còn ở danh sách, mở lại → 404. Lỗi như editPostedStockDocument
+      x-permission: inventory.documents.post
+      parameters:
+        - $ref: "#/components/parameters/StockDocumentID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockDocumentVersion"
+      responses:
+        "204":
+          description: Đã xóa
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/inventory/documents/{id}/cancel:
     post:
       operationId: cancelStockDocument
@@ -12804,6 +12853,7 @@ components:
         - sku_taken
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
+        - document_not_editable
         - insufficient_stock
         - stock_short
         - stocktake_not_open
@@ -18234,6 +18284,43 @@ components:
           maxItems: 500
           items:
             $ref: "#/components/schemas/StockDocumentLine"
+    EditPostedStockDocumentRequest:
+      type: object
+      required: [version, party, note, lines]
+      properties:
+        version:
+          type: integer
+          format: int64
+        party:
+          $ref: "#/components/schemas/StockDocumentParty"
+        note:
+          type: string
+          maxLength: 1000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/EditStockDocumentLine"
+    EditStockDocumentLine:
+      type: object
+      required: [variantId, quantity]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+        unitCost:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          nullable: true
+          description: Giá nhập của dòng (đồng); vắng mặt thì giữ giá đang có của mã trong phiếu, null thì bỏ giá
     StartStocktakeRequest:
       type: object
       required: [warehouseId]

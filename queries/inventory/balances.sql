@@ -9,6 +9,19 @@ JOIN catalog.variants_v AS v ON v.variant_id = @variant_id::uuid
 WHERE w.id = @warehouse_id::uuid
 ON CONFLICT (tenant_id, variant_id, warehouse_id) DO NOTHING;
 
+-- name: EnsureAndLockBalances :exec
+-- Khóa số dư của các mã ở kho warehouse_id (NULL: mọi kho), theo (variant_id, warehouse_id) tăng dần; dòng chưa có thì
+-- chèn, và chờ khi transaction khác đang chèn dòng đó mà chưa commit. DO UPDATE … WHERE false không đổi gì nhưng vẫn khóa
+-- dòng đã có. Chèn và khóa trong một lượt theo khóa: chèn hết rồi mới khóa thì hai transaction chờ chéo nhau. Dòng chèn ở
+-- đây là placeholder (0815, 0816): ẩn khỏi stock_available_v tới khi ApplyDelta đổi số (version > 1).
+INSERT INTO inventory.stock_balances (tenant_id, variant_id, warehouse_id, seller_id, placeholder)
+SELECT w.tenant_id, v.variant_id, w.id, v.seller_id, true
+FROM inventory.warehouses AS w
+JOIN catalog.variants_v AS v ON v.variant_id = ANY (@variant_ids::uuid[])
+WHERE sqlc.narg(warehouse_id)::uuid IS NULL OR w.id = sqlc.narg(warehouse_id)::uuid
+ORDER BY v.variant_id, w.id
+ON CONFLICT (tenant_id, variant_id, warehouse_id) DO UPDATE SET version = stock_balances.version WHERE false;
+
 -- name: ApplyDelta :one
 -- Câu đổi số dư duy nhất: cộng delta vào đúng một ngăn khi điều kiện cố định đúng trên bản mới nhất của dòng
 -- (READ COMMITTED đánh giá lại WHERE sau khi chờ khóa). Không dòng nào → thiếu (hoặc chưa có dòng số dư).

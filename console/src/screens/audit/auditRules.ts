@@ -78,6 +78,8 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "inventory.document.create": "Tạo phiếu kho",
   "inventory.document.lines": "Sửa dòng phiếu kho",
   "inventory.document.post": "Ghi sổ phiếu kho",
+  "inventory.document.edit": "Sửa phiếu kho đã ghi sổ",
+  "inventory.document.delete": "Xóa phiếu kho đã ghi sổ",
   "inventory.document.cancel": "Hủy phiếu kho",
   "inventory.stocktake.start": "Bắt đầu kiểm kho",
   "inventory.stocktake.count": "Đếm hàng kiểm kho",

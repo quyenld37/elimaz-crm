@@ -1164,6 +1164,15 @@ func (UnimplementedHandler) DeleteOrder(ctx context.Context, req *SoftDeleteRequ
 	return r, ht.ErrNotImplemented
 }
 
+// DeletePostedStockDocument implements deletePostedStockDocument operation.
+//
+// Phiếu đã xóa không còn ở danh sách, mở lại → 404. Lỗi như editPostedStockDocument.
+//
+// POST /api/v1/inventory/documents/{id}/delete
+func (UnimplementedHandler) DeletePostedStockDocument(ctx context.Context, req *StockDocumentVersion, params DeletePostedStockDocumentParams) (r DeletePostedStockDocumentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteProduct implements deleteProduct operation.
 //
 // Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
@@ -1229,6 +1238,20 @@ func (UnimplementedHandler) DiscardMessage(ctx context.Context, params DiscardMe
 //
 // POST /api/v1/channels/{id}/disconnect
 func (UnimplementedHandler) DisconnectChannel(ctx context.Context, params DisconnectChannelParams) (r DisconnectChannelRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// EditPostedStockDocument implements editPostedStockDocument operation.
+//
+// Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành
+// xuất. Sổ kho ghi thêm phần chênh của từng mã, Giá vốn của các mã được tính
+// lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi
+// null thì bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm
+// variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409
+// document_not_editable.
+//
+// PUT /api/v1/inventory/documents/{id}/posted
+func (UnimplementedHandler) EditPostedStockDocument(ctx context.Context, req *EditPostedStockDocumentRequest, params EditPostedStockDocumentParams) (r EditPostedStockDocumentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

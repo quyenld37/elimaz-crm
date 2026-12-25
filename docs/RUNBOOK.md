@@ -427,8 +427,8 @@ docker compose -f /srv/crm/compose.prod.yml --env-file /srv/crm/crm.env exec -T 
 ```
 
 Lệnh duyệt mọi mã đã có trong phiếu nhập ghi sổ, ở mọi tenant, mỗi lô 50 mã một transaction: đọc sổ tồn và dòng phiếu
-theo thứ tự đã xảy ra rồi ghi lại Giá vốn. Trong lúc một lô chạy, bán và ghi sổ các mã của lô đó phải chờ; các mã khác
-không chờ. Chạy lại bao nhiêu lần cũng cho cùng số, kể cả khi đã có phiếu mới. Nên chạy trước phiếu nhập kế tiếp: chưa
+theo thứ tự đã xảy ra rồi ghi lại Giá vốn (phiếu đã sửa tính theo số hiện tại, phiếu đã xóa bỏ qua; KHO-5).
+Trong lúc một lô chạy, bán và ghi sổ các mã của lô đó phải chờ; các mã khác không chờ. Chạy lại bao nhiêu lần cũng cho cùng số, kể cả khi đã có phiếu mới. Nên chạy trước phiếu nhập kế tiếp: chưa
 chạy thì lần nhập đó lấy giá phiếu làm Giá vốn (chạy lệnh sau vẫn ra số đúng). Mã chưa lần nào nhập có giá vẫn trống Giá
 vốn; Lợi nhuận ở Tổng quan đếm chúng là dòng thiếu giá vốn. Lệnh này chưa chạy tay (máy dev không chạy database); bằng
 chứng là `TestRecomputeVariantCosts` trên CI. Mã thoát 0 xong; 1 khi database lỗi: lô đã xong giữ nguyên, chạy lại cả
