@@ -291,6 +291,11 @@ func GetRun(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id uu
 	})
 	if r.Status == RunReady && len(r.Result) > 0 {
 		out.Result = r.Result
+		if Key(r.Report) == KeyDashboard && !identity.Can(u, permCostRead, nil) {
+			if out.Result, err = withoutProfit(r.Result); err != nil {
+				return Run{}, err
+			}
+		}
 	}
 	if r.FileID.Valid {
 		fid := uuid.UUID(r.FileID.Bytes)

@@ -161,11 +161,12 @@ func (s *Seed) Variant(seller uuid.UUID, product, sku string) uuid.UUID {
 		VALUES ($1, $2, $3, $4, $5, 'Mặc định', $4, 100000) RETURNING id`, s.tenant, seller, pid, sku, "B"+strconv.Itoa(1000+s.next()))
 }
 
-// SetCost đặt giá vốn (cost_price) của biến thể; biến thể chèn bằng Variant chưa có giá vốn.
+// SetCost đặt Giá vốn (inventory.variant_costs) của biến thể; biến thể chèn bằng Variant chưa có giá vốn.
 func (s *Seed) SetCost(variant uuid.UUID, cost int64) {
 	s.t.Helper()
 	s.exec("đặt giá vốn", func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE catalog.variants SET cost_price = $2 WHERE id = $1`, variant, cost)
+		_, err := tx.Exec(ctx, `INSERT INTO inventory.variant_costs (tenant_id, variant_id, avg_cost) VALUES ($1, $2, $3)
+			ON CONFLICT (tenant_id, variant_id) DO UPDATE SET avg_cost = excluded.avg_cost`, s.tenant, variant, cost)
 		return err //nolint:wrapcheck // exec bọc
 	})
 }

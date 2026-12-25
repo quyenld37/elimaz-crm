@@ -184,7 +184,7 @@ func TestStockQuery_CostAndSearch(t *testing.T) {
 		day      string
 		wantCost bool
 	}{{true, "", true}, {false, "", false}, {true, "2026-11-15", false}} {
-		s.SeeCost = c.seeCost
+		s.CostRead = c.seeCost
 		q, _, err := reporting.StockQuery(s, reporting.StockPage{}, c.day)
 		if err != nil || strings.Contains(q, "variant_costs_v") != c.wantCost {
 			t.Errorf("seeCost %v ngày %q: %v %s", c.seeCost, c.day, err, q)

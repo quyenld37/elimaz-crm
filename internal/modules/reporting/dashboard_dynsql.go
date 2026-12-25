@@ -231,19 +231,19 @@ func dashboardQuery[T any](ctx context.Context, tx pgx.Tx, s DataScope, p Period
 	return out, nil
 }
 
-// profitBranch là câu của Lợi nhuận gộp: tập order_set, nối dòng đơn với giá vốn hiện tại của biến thể qua các view của
-// module order, catalog (không nhắc bảng gốc). Dòng có giá vốn: tiền hàng của dòng (net_amount, sau mọi giảm giá) trừ
+// profitBranch là câu của Lợi nhuận gộp: tập order_set, nối dòng đơn với Giá vốn hiện tại của biến thể qua các view của
+// module order, inventory (không nhắc bảng gốc). Dòng có giá vốn: tiền hàng của dòng (net_amount, sau mọi giảm giá) trừ
 // số lượng × giá vốn; dòng chưa có giá vốn không vào tổng, chỉ được đếm. Trả: lợi nhuận, số dòng có giá vốn, số dòng
 // thiếu giá vốn; %s: thân tập.
 const profitBranch = `WITH order_set AS (
 	%s
 )
-	SELECT coalesce(sum(oi.net_amount - oi.quantity::bigint * v.cost_price) FILTER (WHERE v.cost_price IS NOT NULL), 0)::bigint,
-		count(*) FILTER (WHERE v.cost_price IS NOT NULL)::bigint,
-		count(*) FILTER (WHERE v.cost_price IS NULL)::bigint
+	SELECT coalesce(sum(oi.net_amount - oi.quantity::bigint * c.avg_cost) FILTER (WHERE c.avg_cost IS NOT NULL), 0)::bigint,
+		count(*) FILTER (WHERE c.avg_cost IS NOT NULL)::bigint,
+		count(*) FILTER (WHERE c.avg_cost IS NULL)::bigint
 	FROM order_set os
 	JOIN ord.order_items_v oi ON oi.order_id = os.order_id
-	JOIN catalog.variants_v v ON v.variant_id = oi.variant_id AND v.seller_id = oi.seller_id`
+	LEFT JOIN inventory.variant_costs_v c ON c.variant_id = oi.variant_id`
 
 // profitSQL dựng câu của Lợi nhuận gộp của kỳ p (xem activeSetSQL).
 func profitSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {

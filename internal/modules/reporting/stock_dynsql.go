@@ -81,14 +81,14 @@ func stockFilter(s DataScope, a stockPage, b *sqlBuilder) (string, error) {
 
 // stockSQL dựng câu một trang (limit + 1 dòng) của báo cáo tồn: day rỗng → số dư hiện tại (inventory.stock_available_v,
 // cột available của view); có ngày → bản chụp của ngày đó (reporting.stock_daily_snapshots). Chọn dòng theo a.level ở cả hai
-// nguồn (bản chụp vốn không lưu dòng mọi ngăn bằng 0). Giá trị chỉ có ở số dư hiện tại; Giá vốn chỉ đọc khi s.SeeCost.
+// nguồn (bản chụp vốn không lưu dòng mọi ngăn bằng 0). Giá trị chỉ có ở số dư hiện tại; Giá vốn chỉ đọc khi s.CostRead.
 func stockSQL(s DataScope, a stockPage, day string, b *sqlBuilder) (string, error) {
 	src, avail := "inventory.stock_available_v x", "x.available"
 	var where, join string
 	sale, cost := "NULL::bigint", "NULL::bigint"
 	if day == "" {
 		sale = "(" + stockSaleValue + ")::bigint"
-		if s.SeeCost {
+		if s.CostRead {
 			cost, join = "("+stockCostValue+")::bigint", stockCostJoin
 		}
 	} else {

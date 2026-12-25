@@ -65,7 +65,7 @@ func (e stockEnv) valuesSeed(t *testing.T) (missing uuid.UUID) {
 	e.avgCost(t, e.variant, new(int64(120_000)))
 	e.avgCost(t, missing, nil)
 	e.avgCost(t, pants, new(int64(100_000)))
-	e.seed.SetCost(missing, 90_000)
+	e.ownerExec(t, "UPDATE catalog.variants SET cost_price = 90000 WHERE id = $1", missing) // Giá nhập gõ tay, không phải Giá vốn
 	for _, l := range []struct {
 		variant, wh uuid.UUID
 		bucket      string

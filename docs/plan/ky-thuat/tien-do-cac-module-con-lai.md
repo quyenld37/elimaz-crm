@@ -8,12 +8,12 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 5/13 | 0/2 |
-| Tổng quan | 4/4 | ⬜ Chờ chủ shop | 3/4 | ⬜ Chưa |
-| Báo cáo | 0/6 | ⬜ Chưa | 0/5 | ⬜ Chưa |
+| Tổng quan | 4/4 | ✅ Chốt 25/12 | 3/4 | 🔄 Đang làm |
+| Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 0/5 | ⬜ Chưa |
 | Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
 | Cài đặt | 0/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| **Cả sáu** | **10/33** | | **8/36** | |
+| **Cả sáu** | **16/33** | | **8/36** | |
 
 | Module chưa có plan chi tiết | Việc đã pass |
 |---|---|
@@ -63,7 +63,7 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Nối API thật | Sonnet | 🔄 Đang làm | 25/12 | Pull request 64: đã nối Kênh bán, biểu đồ, Đơn hàng, Đơn mới, Tồn kho. Còn Lợi nhuận (TQ-4), Bán chạy (BC-3), đối số thật |
 | TQ-4 | Lợi nhuận theo kênh | Opus | ⬜ Chưa |  | Chủ shop 25/12: phải hiện Lợi nhuận, %DT. Chờ KHO-2 gộp |
 
 ## Báo cáo
@@ -72,12 +72,12 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Trang danh sách, khung chung | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Doanh thu theo thời gian | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Trạng thái; Kênh bán và nguồn | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Bán chạy | Sonnet | ⬜ Chưa |  |  |
-| Màn 5 | Tồn kho theo sản phẩm | Sonnet | ⬜ Chưa |  |  |
-| Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| Màn 1 | Trang danh sách, khung chung | Sonnet | ✅ Đã pass | 25/12 | `ee7257b8`: tsc, eslint sạch; xem 1512, 375 |
+| Màn 2 | Doanh thu theo thời gian | Sonnet | ✅ Đã pass | 25/12 | `6fda0362`: tsc, eslint sạch; cộng tay 7 ngày, 30 ngày khớp dòng Tổng |
+| Màn 3 | Trạng thái; Kênh bán và nguồn | Sonnet | ✅ Đã pass | 25/12 | `f2552b02`: tsc, eslint sạch; test so mọi ô với danh sách đơn mở ra |
+| Màn 4 | Bán chạy | Sonnet | ✅ Đã pass | 25/12 | `dea9b706`: tsc, eslint sạch; Doanh thu = Tổng bán − Tổng trả − Chiết khấu ở mọi dòng |
+| Màn 5 | Tồn kho theo sản phẩm | Sonnet | ✅ Đã pass | 25/12 | `90afd773`: tsc, eslint sạch; xem 1512, 375 |
+| Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | vitest 928/928; 1512, 768, 375; 1 ngày, 30 ngày, không số, lỗi, kỳ dài; thiếu 6 kiểu quyền; ảnh ở `bang-chung/bao-cao/` |
 | BC-1 | Lưu giá vốn lúc giao xong | Opus | ⬜ Chưa |  |  |
 | BC-2 | Doanh thu theo ngày, tháng | Opus | ⬜ Chưa |  |  |
 | BC-3 | Bán chạy | Opus | ⬜ Chưa |  |  |
@@ -126,7 +126,7 @@ Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module;
 
 ## Phân quyền
 
-Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`. Bốn điểm chờ chủ shop xác nhận: cuối `docs/plan/phan-quyen.md`; chặn PQ-6, PQ-7.
+Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|

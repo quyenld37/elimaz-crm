@@ -29757,7 +29757,8 @@ func (s *Server) handlePostOpeningStocktakeRequest(args [1]string, argsEscaped b
 // handlePostStockDocumentRequest handles postStockDocument operation.
 //
 // Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
-// phiếu.
+// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
+// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
 //
 // POST /api/v1/inventory/documents/{id}/post
 func (s *Server) handlePostStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29823,7 +29824,7 @@ func (s *Server) handlePostStockDocumentRequest(args [1]string, argsEscaped bool
 		}
 
 		type (
-			Request  = *StockDocumentVersion
+			Request  = *PostStockDocumentRequest
 			Params   = PostStockDocumentParams
 			Response = PostStockDocumentRes
 		)
