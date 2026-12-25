@@ -70,72 +70,41 @@ func TestCan_M4PageScope(t *testing.T) {
 	}
 }
 
-// Vai trò mẫu M4 (Task 143, A9): sale có đúng conversation.read, conversation.reply, live.operate (ba quyền M4 làm
-// việc hằng ngày) và files.upload (gửi ảnh); manager, owner đủ 5 quyền mới; Kho, Kế toán không có quyền hội thoại.
+// Quyền hội thoại của các nhóm (ADR-50): nhóm bán hàng đọc, trả lời và gửi ảnh; Trưởng nhóm CSKH, Giám đốc thêm giao hội
+// thoại, cài đặt, kết nối Page; nhóm kho, kế toán không có; vận hành Live chỉ Chủ (dòng Live đang khóa).
 func TestDefaultRoles_M4(t *testing.T) {
 	t.Parallel()
-	roles := map[string][]identity.Permission{}
-	for _, r := range identity.DefaultRoles {
-		roles[r.Key] = r.Permissions
-	}
-	chat := append(m4Permissions(), "conversation.read")
-	var saleChat []identity.Permission
-	for _, p := range roles["sale"] {
-		if slices.Contains(chat, p) {
-			saleChat = append(saleChat, p)
+	talk := []string{"cs", "cs_lead", "director", "owner", "sales", "store_manager"}
+	lead := []string{"cs_lead", "director", "owner"}
+	for p, want := range map[identity.Permission][]string{
+		"conversation.read": talk, "conversation.reply": talk, "conversation.assign": lead, "conversation.settings": lead,
+		"channel.manage": lead, "live.operate": {"owner"},
+	} {
+		if got := rolesWith(p); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, mong %v", p, got, want)
 		}
 	}
-	slices.Sort(saleChat)
-	if want := []identity.Permission{"conversation.read", "conversation.reply", "live.operate"}; !slices.Equal(saleChat, want) {
-		t.Errorf("sale: quyền hội thoại %v, mong %v", saleChat, want)
-	}
-	if !slices.Contains(roles["sale"], "files.upload") {
-		t.Error("sale phải có files.upload (gửi ảnh cho khách)")
-	}
-	for _, key := range []string{"owner", "manager"} {
-		for _, p := range chat {
-			if !slices.Contains(roles[key], p) {
-				t.Errorf("%s thiếu %s", key, p)
-			}
-		}
-	}
-	for _, key := range []string{"warehouse", "accountant"} {
-		for _, p := range chat {
-			if slices.Contains(roles[key], p) {
-				t.Errorf("%s không được có %s", key, p)
-			}
+	for _, key := range talk {
+		if !slices.Contains(rolesWith("files.upload"), key) {
+			t.Errorf("%s trả lời hội thoại mà thiếu files.upload (gửi ảnh cho khách)", key)
 		}
 	}
 }
 
-// EnsureDefaultRoles với quyền M4 (Task 143): tenant mới có quyền M4 ở sale, manager, owner; chạy lần hai không đổi số
-// dòng (TestEnsureDefaultRoles_Idempotent phủ chung); sale đã sửa (customized) không được thêm quyền M4, owner thì có.
+// EnsureDefaultRoles với quyền M4: nhóm sales đã sửa (customized) không được nhận lại, cs_lead chưa sửa và owner (kể cả đã
+// sửa) thì có.
 func TestEnsureDefaultRoles_M4(t *testing.T) {
 	t.Parallel()
 	s, a := rolesTenant(t)
-	r := rolesByKey(t, s, a)
-	for _, p := range []identity.Permission{"conversation.reply", "live.operate", "files.upload"} {
-		if !slices.Contains(r["sale"].Permissions, p) {
-			t.Errorf("sale (tenant mới) thiếu %s", p)
-		}
-	}
 	execAll(t, s, a,
 		"DELETE FROM identity.role_permissions WHERE permission IN ('conversation.reply', 'live.operate', 'channel.manage')",
-		"UPDATE identity.roles SET customized = true WHERE key IN ('sale', 'owner')",
+		"UPDATE identity.roles SET customized = true WHERE key IN ('sales', 'owner')",
 	)
 	ensureRoles(t, s, a)
-	r = rolesByKey(t, s, a)
-	for _, p := range []identity.Permission{"conversation.reply", "live.operate"} {
-		if slices.Contains(r["sale"].Permissions, p) {
-			t.Errorf("sale đã sửa không được nhận lại %s", p)
-		}
+	r := rolesByKey(t, s, a)
+	if slices.Contains(r["sales"].Permissions, "conversation.reply") {
+		t.Error("sales đã sửa không được nhận lại conversation.reply")
 	}
-	for _, p := range m4Permissions() {
-		if !slices.Contains(r["owner"].Permissions, p) {
-			t.Errorf("owner (kể cả đã sửa) thiếu %s", p)
-		}
-		if !slices.Contains(r["manager"].Permissions, p) {
-			t.Errorf("manager chưa sửa thiếu %s", p)
-		}
-	}
+	requireRolesHave(t, r, m4Permissions(), "owner")
+	requireRolesHave(t, r, []identity.Permission{"conversation.reply", "channel.manage"}, "cs_lead")
 }
