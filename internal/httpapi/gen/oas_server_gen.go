@@ -2270,10 +2270,11 @@ type Handler interface {
 	// PostStockDocument implements postStockDocument operation.
 	//
 	// Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
-	// phiếu.
+	// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
+	// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
 	//
 	// POST /api/v1/inventory/documents/{id}/post
-	PostStockDocument(ctx context.Context, req *StockDocumentVersion, params PostStockDocumentParams) (PostStockDocumentRes, error)
+	PostStockDocument(ctx context.Context, req *PostStockDocumentRequest, params PostStockDocumentParams) (PostStockDocumentRes, error)
 	// PreviewAffiliateCommissionRule implements previewAffiliateCommissionRule operation.
 	//
 	// Quy tắc sẽ áp cho CTV mua biến thể lúc at.

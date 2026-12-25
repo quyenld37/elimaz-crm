@@ -154,7 +154,7 @@ func (q *Queries) InsertDocumentLine(ctx context.Context, arg InsertDocumentLine
 }
 
 const listDocumentLineDetails = `-- name: ListDocumentLineDetails :many
-SELECT l.variant_id, l.quantity, l.unit_cost, v.product_id, v.sku, v.barcode, v.product_name, v.color, v.size,
+SELECT l.variant_id, l.quantity, l.unit_cost, l.seller_id, v.product_id, v.sku, v.barcode, v.product_name, v.color, v.size,
        coalesce(img.image_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_id,
        coalesce(img.file_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_file_id
 FROM inventory.stock_document_lines AS l
@@ -174,6 +174,7 @@ type ListDocumentLineDetailsRow struct {
 	VariantID   uuid.UUID
 	Quantity    int32
 	UnitCost    pgtype.Int8
+	SellerID    uuid.UUID
 	ProductID   uuid.UUID
 	Sku         string
 	Barcode     string
@@ -199,6 +200,7 @@ func (q *Queries) ListDocumentLineDetails(ctx context.Context, documentID uuid.U
 			&i.VariantID,
 			&i.Quantity,
 			&i.UnitCost,
+			&i.SellerID,
 			&i.ProductID,
 			&i.Sku,
 			&i.Barcode,
@@ -414,7 +416,7 @@ SELECT nextval('inventory.stock_document_code_seq')::bigint
 `
 
 // Chứng từ kho (kế hoạch M1, Task M1-29). Chạy trong tenancy.WithTenant: RLS giới hạn trong tenant. Thứ tự khóa
-// (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → stock_balances.
+// (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → variant_costs (phiếu nhập) → stock_balances.
 func (q *Queries) NextDocumentNumber(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, nextDocumentNumber)
 	var column_1 int64

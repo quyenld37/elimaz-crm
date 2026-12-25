@@ -90566,6 +90566,120 @@ func (s *Position) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *PostStockDocumentRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PostStockDocumentRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+	{
+		if s.UpdateImportPrice.Set {
+			e.FieldStart("updateImportPrice")
+			s.UpdateImportPrice.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfPostStockDocumentRequest = [2]string{
+	0: "version",
+	1: "updateImportPrice",
+}
+
+// Decode decodes PostStockDocumentRequest from json.
+func (s *PostStockDocumentRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PostStockDocumentRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+	s.setDefaults()
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "version":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "updateImportPrice":
+			if err := func() error {
+				s.UpdateImportPrice.Reset()
+				if err := s.UpdateImportPrice.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updateImportPrice\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PostStockDocumentRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPostStockDocumentRequest) {
+					name = jsonFieldsNameOfPostStockDocumentRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PostStockDocumentRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PostStockDocumentRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *PresenceEntry) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -120431,6 +120545,12 @@ func (s *Stocktake) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.StartedBy.Set {
+			e.FieldStart("startedBy")
+			s.StartedBy.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("lines")
 		e.ArrStart()
 		for _, elem := range s.Lines {
@@ -120440,7 +120560,7 @@ func (s *Stocktake) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStocktake = [8]string{
+var jsonFieldsNameOfStocktake = [9]string{
 	0: "id",
 	1: "code",
 	2: "warehouseId",
@@ -120448,7 +120568,8 @@ var jsonFieldsNameOfStocktake = [8]string{
 	4: "version",
 	5: "createdAt",
 	6: "appliedAt",
-	7: "lines",
+	7: "startedBy",
+	8: "lines",
 }
 
 // Decode decodes Stocktake from json.
@@ -120456,7 +120577,7 @@ func (s *Stocktake) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Stocktake to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -120540,8 +120661,18 @@ func (s *Stocktake) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"appliedAt\"")
 			}
+		case "startedBy":
+			if err := func() error {
+				s.StartedBy.Reset()
+				if err := s.StartedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"startedBy\"")
+			}
 		case "lines":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Lines = make([]StocktakeLine, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -120567,8 +120698,9 @@ func (s *Stocktake) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b10111111,
+	for i, mask := range [2]uint8{
+		0b00111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -120962,6 +121094,40 @@ func (s *StocktakeLine) encodeFields(e *jx.Encoder) {
 		json.EncodeUUID(e, s.VariantId)
 	}
 	{
+		e.FieldStart("productId")
+		json.EncodeUUID(e, s.ProductId)
+	}
+	{
+		e.FieldStart("productCode")
+		e.Str(s.ProductCode)
+	}
+	{
+		e.FieldStart("sku")
+		e.Str(s.Sku)
+	}
+	{
+		e.FieldStart("barcode")
+		e.Str(s.Barcode)
+	}
+	{
+		e.FieldStart("productName")
+		e.Str(s.ProductName)
+	}
+	{
+		e.FieldStart("color")
+		e.Str(s.Color)
+	}
+	{
+		e.FieldStart("size")
+		e.Str(s.Size)
+	}
+	{
+		if s.Image.Set {
+			e.FieldStart("image")
+			s.Image.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("expectedOnShelf")
 		e.Int32(s.ExpectedOnShelf)
 	}
@@ -121007,19 +121173,27 @@ func (s *StocktakeLine) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStocktakeLine = [12]string{
+var jsonFieldsNameOfStocktakeLine = [20]string{
 	0:  "variantId",
-	1:  "expectedOnShelf",
-	2:  "counted",
-	3:  "delta",
-	4:  "countedAt",
-	5:  "version",
-	6:  "onHand",
-	7:  "held",
-	8:  "inTransit",
-	9:  "damaged",
-	10: "available",
-	11: "availableAfter",
+	1:  "productId",
+	2:  "productCode",
+	3:  "sku",
+	4:  "barcode",
+	5:  "productName",
+	6:  "color",
+	7:  "size",
+	8:  "image",
+	9:  "expectedOnShelf",
+	10: "counted",
+	11: "delta",
+	12: "countedAt",
+	13: "version",
+	14: "onHand",
+	15: "held",
+	16: "inTransit",
+	17: "damaged",
+	18: "available",
+	19: "availableAfter",
 }
 
 // Decode decodes StocktakeLine from json.
@@ -121027,7 +121201,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode StocktakeLine to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -121043,8 +121217,102 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"variantId\"")
 			}
-		case "expectedOnShelf":
+		case "productId":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ProductId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"productId\"")
+			}
+		case "productCode":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.ProductCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"productCode\"")
+			}
+		case "sku":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Sku = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sku\"")
+			}
+		case "barcode":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.Barcode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"barcode\"")
+			}
+		case "productName":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.ProductName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"productName\"")
+			}
+		case "color":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Color = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"color\"")
+			}
+		case "size":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.Size = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"size\"")
+			}
+		case "image":
+			if err := func() error {
+				s.Image.Reset()
+				if err := s.Image.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"image\"")
+			}
+		case "expectedOnShelf":
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int32()
 				s.ExpectedOnShelf = int32(v)
@@ -121056,7 +121324,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"expectedOnShelf\"")
 			}
 		case "counted":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int32()
 				s.Counted = int32(v)
@@ -121068,7 +121336,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"counted\"")
 			}
 		case "delta":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int32()
 				s.Delta = int32(v)
@@ -121080,7 +121348,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"delta\"")
 			}
 		case "countedAt":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CountedAt = v
@@ -121092,7 +121360,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"countedAt\"")
 			}
 		case "version":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -121104,7 +121372,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
 		case "onHand":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int32()
 				s.OnHand = int32(v)
@@ -121116,7 +121384,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"onHand\"")
 			}
 		case "held":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int32()
 				s.Held = int32(v)
@@ -121128,7 +121396,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"held\"")
 			}
 		case "inTransit":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int32()
 				s.InTransit = int32(v)
@@ -121140,7 +121408,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"inTransit\"")
 			}
 		case "damaged":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int32()
 				s.Damaged = int32(v)
@@ -121152,7 +121420,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"damaged\"")
 			}
 		case "available":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int32()
 				s.Available = int32(v)
@@ -121164,7 +121432,7 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"available\"")
 			}
 		case "availableAfter":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int32()
 				s.AvailableAfter = int32(v)
@@ -121184,8 +121452,9 @@ func (s *StocktakeLine) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
+		0b11111110,
 		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

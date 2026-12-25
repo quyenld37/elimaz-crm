@@ -1,5 +1,5 @@
 -- Chứng từ kho (kế hoạch M1, Task M1-29). Chạy trong tenancy.WithTenant: RLS giới hạn trong tenant. Thứ tự khóa
--- (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → stock_balances.
+-- (ADR-46 nhóm 11): suppliers → stock_documents → stock_document_lines → variant_costs (phiếu nhập) → stock_balances.
 
 -- name: NextDocumentNumber :one
 SELECT nextval('inventory.stock_document_code_seq')::bigint;
@@ -35,7 +35,7 @@ ORDER BY variant_id;
 -- name: ListDocumentLineDetails :many
 -- Đường đọc một phiếu: dòng kèm biến thể, mẫu (view công bố của catalog, cả mẫu đã xóa) và ảnh món: cùng màu trước, rồi
 -- theo vị trí; mẫu chưa có ảnh → uuid rỗng. Theo variant_id như ListDocumentLines.
-SELECT l.variant_id, l.quantity, l.unit_cost, v.product_id, v.sku, v.barcode, v.product_name, v.color, v.size,
+SELECT l.variant_id, l.quantity, l.unit_cost, l.seller_id, v.product_id, v.sku, v.barcode, v.product_name, v.color, v.size,
        coalesce(img.image_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_id,
        coalesce(img.file_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS image_file_id
 FROM inventory.stock_document_lines AS l

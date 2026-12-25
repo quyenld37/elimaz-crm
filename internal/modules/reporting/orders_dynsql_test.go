@@ -86,7 +86,7 @@ func newSetEnv(t *testing.T) setEnv {
 	st := testkit.OpenStaff(t)
 	tenant := st.Tenant(t, "a")
 	seed := reportseed.New(t, st.Owner, tenant)
-	return setEnv{st: st, tenant: tenant, seed: seed, all: DataScope{TenantID: tenant, SellerID: seed.Own(), AllPages: true}}
+	return setEnv{st: st, tenant: tenant, seed: seed, all: DataScope{TenantID: tenant, SellerID: seed.Own(), AllPages: true, CostRead: true}}
 }
 
 // newBulkEnv là setEnv có 100.000 đơn ngẫu nhiên (lặp lại được) từ 01/01/2025 tới 01/01/2027, cho test EXPLAIN.

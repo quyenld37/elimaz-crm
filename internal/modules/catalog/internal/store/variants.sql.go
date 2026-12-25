@@ -259,6 +259,50 @@ func (q *Queries) ListSaleVariants(ctx context.Context, arg ListSaleVariantsPara
 	return items, nil
 }
 
+const lockProductsOfVariants = `-- name: LockProductsOfVariants :many
+
+SELECT p.id, p.version, (p.deleted_at IS NOT NULL)::bool AS deleted
+FROM catalog.products AS p
+WHERE p.seller_id = $1
+  AND p.id IN (SELECT v.product_id FROM catalog.variants AS v WHERE v.seller_id = $1 AND v.id = ANY($2::uuid[]))
+ORDER BY p.id
+FOR NO KEY UPDATE OF p
+`
+
+type LockProductsOfVariantsParams struct {
+	SellerID   uuid.UUID
+	VariantIds []uuid.UUID
+}
+
+type LockProductsOfVariantsRow struct {
+	ID      uuid.UUID
+	Version int64
+	Deleted bool
+}
+
+// Đổi Giá nhập theo phiếu nhập kho (KHO-2). FOR NO KEY UPDATE: không chặn kiểm khóa ngoại của phiếu, đơn khác cùng mã.
+// Giao dịch này còn khóa tồn (nhóm 11) sau đó, nên FOR UPDATE sẽ thành vòng chờ với bên đang giữ tồn mà chờ khóa ngoại.
+// Khóa mẫu của các biến thể theo id tăng dần (ADR-46: mẫu trước biến thể).
+func (q *Queries) LockProductsOfVariants(ctx context.Context, arg LockProductsOfVariantsParams) ([]LockProductsOfVariantsRow, error) {
+	rows, err := q.db.Query(ctx, lockProductsOfVariants, arg.SellerID, arg.VariantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockProductsOfVariantsRow{}
+	for rows.Next() {
+		var i LockProductsOfVariantsRow
+		if err := rows.Scan(&i.ID, &i.Version, &i.Deleted); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockVariant = `-- name: LockVariant :one
 SELECT id, seller_id, product_id, sku, barcode, color, color_hex, size, price, cost_price, status, version, weight_grams
 FROM catalog.variants
@@ -306,6 +350,89 @@ func (q *Queries) LockVariant(ctx context.Context, arg LockVariantParams) (LockV
 		&i.WeightGrams,
 	)
 	return i, err
+}
+
+const lockVariantsByIDs = `-- name: LockVariantsByIDs :many
+SELECT id, seller_id, product_id, sku, barcode, color, color_hex, size, price, cost_price, status, version, weight_grams
+FROM catalog.variants
+WHERE seller_id = $1 AND id = ANY($2::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE
+`
+
+type LockVariantsByIDsParams struct {
+	SellerID   uuid.UUID
+	VariantIds []uuid.UUID
+}
+
+type LockVariantsByIDsRow struct {
+	ID          uuid.UUID
+	SellerID    uuid.UUID
+	ProductID   uuid.UUID
+	Sku         string
+	Barcode     string
+	Color       string
+	ColorHex    pgtype.Text
+	Size        string
+	Price       int64
+	CostPrice   *int64
+	Status      string
+	Version     int64
+	WeightGrams pgtype.Int4
+}
+
+func (q *Queries) LockVariantsByIDs(ctx context.Context, arg LockVariantsByIDsParams) ([]LockVariantsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, lockVariantsByIDs, arg.SellerID, arg.VariantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockVariantsByIDsRow{}
+	for rows.Next() {
+		var i LockVariantsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SellerID,
+			&i.ProductID,
+			&i.Sku,
+			&i.Barcode,
+			&i.Color,
+			&i.ColorHex,
+			&i.Size,
+			&i.Price,
+			&i.CostPrice,
+			&i.Status,
+			&i.Version,
+			&i.WeightGrams,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setVariantImportCost = `-- name: SetVariantImportCost :one
+UPDATE catalog.variants
+SET cost_price = $1::bigint, version = version + 1, updated_at = now()
+WHERE seller_id = $2 AND id = $3
+RETURNING version
+`
+
+type SetVariantImportCostParams struct {
+	CostPrice int64
+	SellerID  uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetVariantImportCost(ctx context.Context, arg SetVariantImportCostParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setVariantImportCost, arg.CostPrice, arg.SellerID, arg.ID)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
 }
 
 const setVariantPositions = `-- name: SetVariantPositions :execrows
