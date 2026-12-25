@@ -24,6 +24,7 @@ const NEW_KEYS = [
   "customer.create",
   "customer.delete",
   "customer.phone.read",
+  "identity.view_limits.manage",
 ];
 
 /** Giám đốc trên Nhanh không được tích các ô này (cột GĐ). */
@@ -38,6 +39,10 @@ const DIRECTOR_LACKS = new Set([
   "order.return.receive",
   "customer.phone.read",
   "customer.delete",
+  // Nhân viên và phân quyền: trên Nhanh không nhóm nào được tích, kể cả Giám đốc.
+  "identity.users.manage",
+  "identity.roles.manage",
+  "identity.view_limits.manage",
 ]);
 
 const WAREHOUSE = [

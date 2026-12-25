@@ -6,6 +6,7 @@ import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { khachGia } from "./fakeKhach.ts";
+import { nhanVienGia } from "./fakeNhanVien.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
@@ -53,6 +54,19 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
+    if (profile === "thuong" && /^\/api\/v1\/identity\/(staff|roles|users)(\/|$)/u.test(pathname)) {
+      void readJSON(req).then((body) => {
+        const method = req.method ?? "GET";
+        const idem = req.headers["idempotency-key"];
+        const account = accountFromCookie(req.headers.cookie);
+        send(
+          nhanVienGia(method, url, body, typeof idem === "string" ? idem : undefined, account) ??
+            donGia(method, url, body) ??
+            fakeResponse(spec, method, pathname, profile),
+        );
+      });
+      return;
+    }
     if (
       profile === "thuong" &&
       /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$|orders$|orders\/counts$|reports\/)/u.test(pathname)
@@ -66,7 +80,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {

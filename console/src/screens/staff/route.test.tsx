@@ -5,8 +5,7 @@ import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
-  expect(routeRows(screens)).toEqual([
-    ["/nhan-vien", "Nhân viên", "Quản trị", "identity.users.manage", false, ["/nhan-vien/:id/quyen"], 10],
-    ["/nhan-vien/:id/quyen", "Nhân viên", "Quản trị", "identity.users.manage", true, [], 10],
-  ]);
+  expect(routeRows(screens)).toEqual([["/nhan-vien", "Nhân viên", "Quản trị", "identity.users.manage", false, [], 10]]);
+  // Người chỉ có một khóa phân quyền vẫn vào được màn.
+  expect(screens[0]?.orPermissions).toEqual(["identity.roles.manage", "identity.view_limits.manage"]);
 });

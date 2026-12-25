@@ -35,7 +35,14 @@ function permissionTable(): Set<string> {
 }
 // Khóa mới PQ-1 thêm ở máy chủ, chưa vào docs/quyen.md của nhánh này (docs/plan/phan-quyen-nut-don-hang.md). PQ-1 gộp
 // thì bỏ dòng này.
-const PERMISSIONS = new Set([...permissionTable(), "order.return.read", "order.deleted.read", "customer.detail"]);
+// identity.view_limits.manage: PQ-5 thêm ở máy chủ; PQ-5 gộp thì bỏ khóa này.
+const PERMISSIONS = new Set([
+  ...permissionTable(),
+  "order.return.read",
+  "order.deleted.read",
+  "customer.detail",
+  "identity.view_limits.manage",
+]);
 
 /**
  * Lỗi quy ước của các mô-đun route.tsx (khóa là đường tệp, như import.meta.glob). Đủ trường, nhóm menu hợp lệ, không

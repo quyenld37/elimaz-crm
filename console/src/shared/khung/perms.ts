@@ -37,6 +37,9 @@ export const PERM = {
   customerUpdate: "customer.write",
   customerDelete: "customer.delete",
   customerMerge: "customer.merge",
+  staffManage: "identity.users.manage",
+  roleManage: "identity.roles.manage",
+  viewLimitManage: "identity.view_limits.manage",
 } as const;
 
 /** Quyền một mục cần; nhiều khóa là cần đủ. */
