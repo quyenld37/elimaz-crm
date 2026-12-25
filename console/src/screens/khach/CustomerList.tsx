@@ -39,7 +39,7 @@ import { CustomerDetail } from "./CustomerDetail";
 import { CustomerForm } from "./CustomerForm";
 import { DeleteCustomer } from "./DeleteCustomer";
 import { DeletedCustomers, deletedCountText, useDeletedCustomers } from "./DeletedCustomers";
-import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, NARROW_HIDDEN } from "./customerColumns";
+import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, LATER_COLUMNS, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
 import { openPatch } from "./detailParams";
 import {
@@ -241,7 +241,7 @@ export function CustomerList() {
               <LockedItems items={["Mã thẻ", "Loại", "Cấp độ", "Nhóm"]} />
               <div className="ml-auto flex items-center gap-2">
                 <LockedMenu label="Thao tác" size="lg" items={BULK} />
-                {!phone && <ColumnMenu c={columns} />}
+                {!phone && <ColumnMenu c={columns} later={LATER_COLUMNS} />}
               </div>
             </div>
             {TAB_FIELDS[tab].length > 0 && (

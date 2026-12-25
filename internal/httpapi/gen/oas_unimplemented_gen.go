@@ -829,6 +829,17 @@ func (UnimplementedHandler) CreateFallbackImport(ctx context.Context, req *Creat
 	return r, ht.ErrNotImplemented
 }
 
+// CreateFeeRule implements createFeeRule operation.
+//
+// Sai luật (tên rỗng, ưu tiên ngoài 1–30, Từ lớn hơn Đến, ngày kết thúc trước
+// ngày bắt đầu, phí ngoài 0–10.000.000) → 422 setting_out_of_range; đã đủ 100 dòng
+// → 422 too_many_fee_rules. Đơn đã lên không đổi.
+//
+// POST /api/v1/settings/shipping-fee-rules
+func (UnimplementedHandler) CreateFeeRule(ctx context.Context, req *FeeRuleRequest, params CreateFeeRuleParams) (r CreateFeeRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateFlashSale implements createFlashSale operation.
 //
 // Tạo đợt nháp; kết thúc không sau bắt đầu hay dài quá 7 ngày → 422
@@ -1150,6 +1161,15 @@ func (UnimplementedHandler) DeleteCustomerAddress(ctx context.Context, params De
 //
 // DELETE /api/v1/customer-tags/{tagId}
 func (UnimplementedHandler) DeleteCustomerTag(ctx context.Context, params DeleteCustomerTagParams) (r DeleteCustomerTagRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteFeeRule implements deleteFeeRule operation.
+//
+// Đơn đã lên không đổi.
+//
+// DELETE /api/v1/settings/shipping-fee-rules/{feeRuleId}
+func (UnimplementedHandler) DeleteFeeRule(ctx context.Context, params DeleteFeeRuleParams) (r DeleteFeeRuleRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1958,6 +1978,25 @@ func (UnimplementedHandler) GetPresence(ctx context.Context, params GetPresenceP
 	return r, ht.ErrNotImplemented
 }
 
+// GetPrintTemplateVersion implements getPrintTemplateVersion operation.
+//
+// Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3).
+//
+// GET /api/v1/settings/print-templates/history/{id}
+func (UnimplementedHandler) GetPrintTemplateVersion(ctx context.Context, params GetPrintTemplateVersionParams) (r GetPrintTemplateVersionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPrintTemplates implements getPrintTemplates operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của
+// CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.
+//
+// GET /api/v1/settings/print-templates
+func (UnimplementedHandler) GetPrintTemplates(ctx context.Context) (r GetPrintTemplatesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetProduct implements getProduct operation.
 //
 // Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả
@@ -2754,6 +2793,16 @@ func (UnimplementedHandler) ListDispatchReviews(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListFeeRules implements listFeeRules operation.
+//
+// Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau
+// thì dòng tạo sau trước (CD-2).
+//
+// GET /api/v1/settings/shipping-fee-rules
+func (UnimplementedHandler) ListFeeRules(ctx context.Context) (r ListFeeRulesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListFeedback implements listFeedback operation.
 //
 // CustomerId là gốc hay hồ sơ con: trả mọi góp ý gắn với nhóm của khách đó
@@ -2972,6 +3021,15 @@ func (UnimplementedHandler) ListPendingDrafts(ctx context.Context, params ListPe
 //
 // GET /api/v1/identity/permissions
 func (UnimplementedHandler) ListPermissions(ctx context.Context) (r ListPermissionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPrintTemplateHistory implements listPrintTemplateHistory operation.
+//
+// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
+//
+// GET /api/v1/settings/print-templates/history
+func (UnimplementedHandler) ListPrintTemplateHistory(ctx context.Context, params ListPrintTemplateHistoryParams) (r ListPrintTemplateHistoryRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3330,6 +3388,17 @@ func (UnimplementedHandler) PageBackToReadOnly(ctx context.Context, req *PageBac
 //
 // POST /api/v1/refund-obligations/{id}/payments
 func (UnimplementedHandler) PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (r PayRefundObligationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PickShippingFee implements pickShippingFee operation.
+//
+// Máy chủ tự cộng số lượng, khối lượng từ các món (món chưa nhập cân nặng
+// lấy defaultWeightGramsPerItem); ngày là hôm nay giờ Việt Nam. Món không có trong shop
+// → 422 variant_not_found. Lúc tạo đơn máy chủ lưu đúng shippingFee gửi lên.
+//
+// POST /api/v1/orders/shipping-fee
+func (UnimplementedHandler) PickShippingFee(ctx context.Context, req *PickShippingFeeRequest) (r PickShippingFeeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3952,6 +4021,21 @@ func (UnimplementedHandler) SaveLooks(ctx context.Context, req *SaveLooksRequest
 	return r, ht.ErrNotImplemented
 }
 
+// SavePrintTemplate implements savePrintTemplate operation.
+//
+// Version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng
+// nội dung và số bản in với bản đang dùng thì không thêm bản, trả bản đang
+// dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+// kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422
+// print_template_unsafe; từ khóa lạ, sai kiểu, sai chỗ, khối không đóng → 422
+// print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+// print_template_too_long.
+//
+// PUT /api/v1/settings/print-templates/{kind}
+func (UnimplementedHandler) SavePrintTemplate(ctx context.Context, req *SavePrintTemplateRequest, params SavePrintTemplateParams) (r SavePrintTemplateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SaveWebCampaign implements saveWebCampaign operation.
 //
 // Lưu nội dung khi revision khớp (409 version_conflict); đang bật → 409 campaign_running,
@@ -4468,6 +4552,15 @@ func (UnimplementedHandler) UpdateCustomerSegmentSettings(ctx context.Context, r
 //
 // PATCH /api/v1/customer-tags/{tagId}
 func (UnimplementedHandler) UpdateCustomerTag(ctx context.Context, req *UpdateCustomerTagRequest, params UpdateCustomerTagParams) (r UpdateCustomerTagRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateFeeRule implements updateFeeRule operation.
+//
+// Luật như createFeeRule; dòng không có hay đã xóa → 404. Đơn đã lên không đổi.
+//
+// PUT /api/v1/settings/shipping-fee-rules/{feeRuleId}
+func (UnimplementedHandler) UpdateFeeRule(ctx context.Context, req *UpdateFeeRuleRequest, params UpdateFeeRuleParams) (r UpdateFeeRuleRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

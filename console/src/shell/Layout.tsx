@@ -308,8 +308,11 @@ function LockedRows({ group }: { group: LockedGroup }) {
       )}
       {group.items.map((t) => (
         <SidebarMenuSubItem key={t}>
-          <span aria-disabled="true" className="flex h-8 items-center gap-2 px-2 text-sm text-muted-foreground/70">
-            <span className="flex-1 truncate">{t}</span>
+          <span
+            aria-disabled="true"
+            className="flex min-h-8 items-center gap-2 px-2 py-1 text-sm text-muted-foreground/70"
+          >
+            <span className="flex-1">{t}</span>
             <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
           </span>
         </SidebarMenuSubItem>

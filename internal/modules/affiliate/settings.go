@@ -67,11 +67,12 @@ type Settings struct {
 	PayoutsLocked bool `json:"payoutsLocked"`
 }
 
-// DefaultSettings là mặc định của kế hoạch (QĐ2–QĐ13, QĐ25, QĐ35): chương trình tắt.
+// DefaultSettings là mặc định của kế hoạch (QĐ2–QĐ13, QĐ25, QĐ35): chương trình tắt; duyệt hoa hồng không chờ tiền thu hộ
+// về shop (chủ shop 24/12).
 func DefaultSettings() Settings {
 	return Settings{
 		Mode: ModeOff, Model: ModelLastClick, WindowDays: 7, CodeBeatsLink: true, ProxyOrders: true, ApproveWaitDays: 14,
-		RequireCODSettled: true, PayoutThreshold: 200_000, TwoPersonPayout: true, PilotMaxActive: 30,
+		RequireCODSettled: false, PayoutThreshold: 200_000, TwoPersonPayout: true, PilotMaxActive: 30,
 		OpenTiers: []string{TierCTV, TierKOC, TierStrategic}, BurstThreshold: 3,
 		Tax: TaxPolicy{RateBP: 1000, Threshold: 5_000_000},
 	}

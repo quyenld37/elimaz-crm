@@ -14,6 +14,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { keepOnToast } from "./keepOnToast";
+import { useReturnFocus } from "./returnFocus";
 
 export type PopupTone = "primary" | "danger" | "warning";
 const TONE: Readonly<Record<PopupTone, string>> = {
@@ -43,6 +44,7 @@ export function Popup({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog
       open
@@ -52,6 +54,7 @@ export function Popup({
     >
       <DialogContent
         onInteractOutside={keepOnToast}
+        onCloseAutoFocus={returnFocus}
         className={cn("flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl", SIZE[size])}
       >
         <DialogHeader className="shrink-0 flex-row items-center gap-3.5 border-b py-4 pr-12 pl-5 has-[+[data-slot=dialog-footer]]:border-b-0">

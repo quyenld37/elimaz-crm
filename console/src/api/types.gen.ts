@@ -62,7 +62,7 @@ export type Error = {
      */
     drafts?: Array<LiveDraftRef>;
     /**
-     * Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161)
+     * Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161); print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu chữ không được phép (CD-3)
      */
     name?: string;
     assignee?: Actor;
@@ -3589,7 +3589,7 @@ export type SoftDeleteRequest = {
 };
 
 /**
- * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+ * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng chung cho mẫu, khách, nhà cung cấp; cover chỉ có ở listDeletedProducts.
  */
 export type DeletedItem = {
     id: string;
@@ -3598,6 +3598,7 @@ export type DeletedItem = {
      */
     code?: string;
     name: string;
+    cover?: ProductCover;
     version: number;
     deletedAt: string;
     restoreUntil: string;
@@ -4692,6 +4693,83 @@ export type PutShopProfileRequest = {
     phone: string;
     address: string;
     business?: ShopBusinessProfile;
+};
+
+/**
+ * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
+ */
+export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
+
+/**
+ * Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp theo dòng. Từ khóa nào cũng bọc được khối {{#key}}…{{/key}}, khối chỉ hiện khi từ khóa có giá trị.
+ */
+export type PrintKeyword = {
+    key: string;
+    label: string;
+    group: string;
+    type: 'text' | 'image' | 'list';
+    /**
+     * Có trường này: từ khóa chỉ dùng được bên trong phần lặp có tên đó
+     */
+    list?: string;
+};
+
+export type PrintTemplate = {
+    kind: PrintKind;
+    /**
+     * null: dùng mẫu gốc của CRM
+     */
+    body: string | null;
+    copies: number;
+    /**
+     * 0: chưa lưu lần nào
+     */
+    version: number;
+    keywords: Array<PrintKeyword>;
+};
+
+export type PrintTemplateList = {
+    items: Array<PrintTemplate>;
+};
+
+export type SavePrintTemplateRequest = {
+    /**
+     * null: quay về mẫu gốc của CRM; tối đa 100 KB
+     */
+    body: string | null;
+    copies: number;
+    version: number;
+};
+
+export type PrintTemplateVersion = {
+    id: string;
+    kind: PrintKind;
+    version: number;
+    copies: number;
+    createdBy: string;
+    /**
+     * Tên nhân viên; rỗng khi nhân viên không còn
+     */
+    createdByName: string;
+    createdAt: string;
+};
+
+export type PrintTemplateHistory = {
+    items: Array<PrintTemplateVersion>;
+    hasMore: boolean;
+};
+
+export type PrintTemplateVersionDetail = {
+    version: PrintTemplateVersion;
+    /**
+     * null: bản này là mẫu gốc của CRM
+     */
+    body: string | null;
+    /**
+     * Nội dung bản ngay trước cùng loại phiếu; null: mẫu gốc của CRM
+     */
+    previous: string | null;
+    previousCopies: number;
 };
 
 /**
@@ -5892,6 +5970,187 @@ export type AutoDispatchShadowReport = {
     requiredMatchRateBp: number;
     requiredDays: number;
     requiredResolved: number;
+};
+
+/**
+ * Một dòng của bảng phí ship báo khách (CD-2)
+ */
+export type FeeRule = {
+    id: string;
+    name: string;
+    /**
+     * 1–30, 1 là ưu tiên cao nhất
+     */
+    priority: number;
+    active: boolean;
+    /**
+     * Ngày đầu áp dụng (giờ Việt Nam)
+     */
+    startsOn: string;
+    /**
+     * Ngày cuối áp dụng, tính cả ngày đó; null là không hạn
+     */
+    endsOn: string | null;
+    /**
+     * Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn
+     */
+    valueFrom: number | null;
+    valueTo: number | null;
+    /**
+     * Tổng số lượng món
+     */
+    qtyFrom: number | null;
+    qtyTo: number | null;
+    /**
+     * Tổng khối lượng (gam)
+     */
+    weightFrom: number | null;
+    weightTo: number | null;
+    /**
+     * Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi
+     */
+    provinceCodes: Array<string>;
+    /**
+     * Mã từng xã, phường áp dụng; xem provinceCodes
+     */
+    wardCodes: Array<string>;
+    /**
+     * Tên các xã trong wardCodes, cùng thứ tự, chỉ để hiện (không gửi khi lưu); mã không còn trong danh mục thì tên là chính mã đó
+     */
+    wards: Array<{
+        code: string;
+        name: string;
+    }>;
+    /**
+     * Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí
+     */
+    fee: number;
+    version: number;
+};
+
+export type FeeRuleList = {
+    items: Array<FeeRule>;
+};
+
+export type FeeRuleRequest = {
+    name: string;
+    /**
+     * 1–30, 1 là ưu tiên cao nhất
+     */
+    priority: number;
+    active: boolean;
+    /**
+     * Ngày đầu áp dụng (giờ Việt Nam)
+     */
+    startsOn: string;
+    /**
+     * Ngày cuối áp dụng, tính cả ngày đó; null là không hạn
+     */
+    endsOn: string | null;
+    /**
+     * Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn
+     */
+    valueFrom: number | null;
+    valueTo: number | null;
+    /**
+     * Tổng số lượng món
+     */
+    qtyFrom: number | null;
+    qtyTo: number | null;
+    /**
+     * Tổng khối lượng (gam)
+     */
+    weightFrom: number | null;
+    weightTo: number | null;
+    /**
+     * Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi
+     */
+    provinceCodes: Array<string>;
+    /**
+     * Mã từng xã, phường áp dụng; xem provinceCodes
+     */
+    wardCodes: Array<string>;
+    /**
+     * Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí
+     */
+    fee: number;
+};
+
+export type UpdateFeeRuleRequest = {
+    name: string;
+    /**
+     * 1–30, 1 là ưu tiên cao nhất
+     */
+    priority: number;
+    active: boolean;
+    /**
+     * Ngày đầu áp dụng (giờ Việt Nam)
+     */
+    startsOn: string;
+    /**
+     * Ngày cuối áp dụng, tính cả ngày đó; null là không hạn
+     */
+    endsOn: string | null;
+    /**
+     * Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn
+     */
+    valueFrom: number | null;
+    valueTo: number | null;
+    /**
+     * Tổng số lượng món
+     */
+    qtyFrom: number | null;
+    qtyTo: number | null;
+    /**
+     * Tổng khối lượng (gam)
+     */
+    weightFrom: number | null;
+    weightTo: number | null;
+    /**
+     * Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi
+     */
+    provinceCodes: Array<string>;
+    /**
+     * Mã từng xã, phường áp dụng; xem provinceCodes
+     */
+    wardCodes: Array<string>;
+    /**
+     * Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí
+     */
+    fee: number;
+    version: number;
+};
+
+export type PickShippingFeeRequest = {
+    lines: Array<{
+        variantId: string;
+        qty: number;
+    }>;
+    subtotal: Money;
+    /**
+     * Rỗng khi chưa chọn tỉnh
+     */
+    provinceCode: string;
+    /**
+     * Rỗng khi chưa chọn xã
+     */
+    wardCode: string;
+};
+
+export type ShippingFeePick = {
+    /**
+     * Dòng được chọn; null khi không dòng nào hợp đơn
+     */
+    ruleId: string | null;
+    /**
+     * Rỗng khi không dòng nào hợp đơn
+     */
+    ruleName: string;
+    fee: Money;
+    /**
+     * false: shop chưa có dòng phí nào; true mà ruleId null: có dòng nhưng không dòng nào hợp đơn, fee 0
+     */
+    hasRules: boolean;
 };
 
 export type FulfillmentSettings = {
@@ -9540,6 +9799,8 @@ export type DuplicateOtherOrderId = string;
 export type ReturnId = string;
 
 export type TrafficSourceId = string;
+
+export type FeeRuleId = string;
 
 export type FlashSaleId = string;
 
@@ -18822,6 +19083,273 @@ export type UpdateFulfillmentSettingsResponses = {
 };
 
 export type UpdateFulfillmentSettingsResponse = UpdateFulfillmentSettingsResponses[keyof UpdateFulfillmentSettingsResponses];
+
+export type GetPrintTemplatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/print-templates';
+};
+
+export type GetPrintTemplatesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPrintTemplatesError = GetPrintTemplatesErrors[keyof GetPrintTemplatesErrors];
+
+export type GetPrintTemplatesResponses = {
+    /**
+     * getPrintTemplates
+     */
+    200: PrintTemplateList;
+};
+
+export type GetPrintTemplatesResponse = GetPrintTemplatesResponses[keyof GetPrintTemplatesResponses];
+
+export type SavePrintTemplateData = {
+    body: SavePrintTemplateRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        kind: PrintKind;
+    };
+    query?: never;
+    url: '/api/v1/settings/print-templates/{kind}';
+};
+
+export type SavePrintTemplateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SavePrintTemplateError = SavePrintTemplateErrors[keyof SavePrintTemplateErrors];
+
+export type SavePrintTemplateResponses = {
+    /**
+     * savePrintTemplate
+     */
+    200: PrintTemplate;
+};
+
+export type SavePrintTemplateResponse = SavePrintTemplateResponses[keyof SavePrintTemplateResponses];
+
+export type ListPrintTemplateHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: PrintKind;
+        createdBy?: string;
+        from?: string;
+        to?: string;
+    };
+    url: '/api/v1/settings/print-templates/history';
+};
+
+export type ListPrintTemplateHistoryErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPrintTemplateHistoryError = ListPrintTemplateHistoryErrors[keyof ListPrintTemplateHistoryErrors];
+
+export type ListPrintTemplateHistoryResponses = {
+    /**
+     * listPrintTemplateHistory
+     */
+    200: PrintTemplateHistory;
+};
+
+export type ListPrintTemplateHistoryResponse = ListPrintTemplateHistoryResponses[keyof ListPrintTemplateHistoryResponses];
+
+export type GetPrintTemplateVersionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/settings/print-templates/history/{id}';
+};
+
+export type GetPrintTemplateVersionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPrintTemplateVersionError = GetPrintTemplateVersionErrors[keyof GetPrintTemplateVersionErrors];
+
+export type GetPrintTemplateVersionResponses = {
+    /**
+     * getPrintTemplateVersion
+     */
+    200: PrintTemplateVersionDetail;
+};
+
+export type GetPrintTemplateVersionResponse = GetPrintTemplateVersionResponses[keyof GetPrintTemplateVersionResponses];
+
+export type ListFeeRulesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shipping-fee-rules';
+};
+
+export type ListFeeRulesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListFeeRulesError = ListFeeRulesErrors[keyof ListFeeRulesErrors];
+
+export type ListFeeRulesResponses = {
+    /**
+     * listFeeRules
+     */
+    200: FeeRuleList;
+};
+
+export type ListFeeRulesResponse = ListFeeRulesResponses[keyof ListFeeRulesResponses];
+
+export type CreateFeeRuleData = {
+    body: FeeRuleRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shipping-fee-rules';
+};
+
+export type CreateFeeRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateFeeRuleError = CreateFeeRuleErrors[keyof CreateFeeRuleErrors];
+
+export type CreateFeeRuleResponses = {
+    /**
+     * createFeeRule
+     */
+    201: FeeRule;
+};
+
+export type CreateFeeRuleResponse = CreateFeeRuleResponses[keyof CreateFeeRuleResponses];
+
+export type DeleteFeeRuleData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        feeRuleId: string;
+    };
+    query: {
+        /**
+         * Version của dòng đang xem; lệch → 409 version_conflict
+         */
+        version: number;
+    };
+    url: '/api/v1/settings/shipping-fee-rules/{feeRuleId}';
+};
+
+export type DeleteFeeRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteFeeRuleError = DeleteFeeRuleErrors[keyof DeleteFeeRuleErrors];
+
+export type DeleteFeeRuleResponses = {
+    /**
+     * deleteFeeRule
+     */
+    204: void;
+};
+
+export type DeleteFeeRuleResponse = DeleteFeeRuleResponses[keyof DeleteFeeRuleResponses];
+
+export type UpdateFeeRuleData = {
+    body: UpdateFeeRuleRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        feeRuleId: string;
+    };
+    query?: never;
+    url: '/api/v1/settings/shipping-fee-rules/{feeRuleId}';
+};
+
+export type UpdateFeeRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateFeeRuleError = UpdateFeeRuleErrors[keyof UpdateFeeRuleErrors];
+
+export type UpdateFeeRuleResponses = {
+    /**
+     * updateFeeRule
+     */
+    200: FeeRule;
+};
+
+export type UpdateFeeRuleResponse = UpdateFeeRuleResponses[keyof UpdateFeeRuleResponses];
+
+export type PickShippingFeeData = {
+    body: PickShippingFeeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/shipping-fee';
+};
+
+export type PickShippingFeeErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PickShippingFeeError = PickShippingFeeErrors[keyof PickShippingFeeErrors];
+
+export type PickShippingFeeResponses = {
+    /**
+     * pickShippingFee
+     */
+    200: ShippingFeePick;
+};
+
+export type PickShippingFeeResponse = PickShippingFeeResponses[keyof PickShippingFeeResponses];
 
 export type GetAutoDispatchSettingsData = {
     body?: never;

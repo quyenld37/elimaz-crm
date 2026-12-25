@@ -1,6 +1,7 @@
 // Luật của màn Phiếu kho. Luật thật (đủ hàng, quyền
 // theo kho, phiếu nháp mới sửa được) ở API chứng từ kho; ở đây chỉ soạn dòng, kiểm dạng số và dựng chữ.
-import type { StockDocumentKind, StockDocumentLine, StockDocumentStatus } from "../../api";
+import type { EditStockDocumentLine, StockDocumentKind, StockDocumentLine, StockDocumentStatus } from "../../api";
+import { ApiError } from "../../app/errors";
 import { moneyInput, parseMoney } from "../../shared/khung";
 
 export const KINDS: readonly StockDocumentKind[] = ["import", "export", "damage", "damage_export", "adjust"];
@@ -56,13 +57,25 @@ const QTY_RE = /^-?\d+$/;
 const intOf = (s: string): number | null => (QTY_RE.test(s.trim()) ? Number(s.trim()) : null);
 
 /** Quét (hay chọn) một mã: đã có dòng thì cộng 1, chưa có thì thêm dòng 1 cái ở cuối. */
-export function addScanned(lines: readonly EditLine[], variantId: string): EditLine[] {
-  if (!lines.some((l) => l.variantId === variantId)) return [...lines, { variantId, qty: "1", cost: "" }];
+export function addScanned(lines: readonly EditLine[], variantId: string, cost = ""): EditLine[] {
+  if (!lines.some((l) => l.variantId === variantId)) return [...lines, { variantId, qty: "1", cost }];
   return lines.map((l) => {
     if (l.variantId !== variantId) return l;
     const n = intOf(l.qty);
     return { ...l, qty: n === null ? "1" : String(n + 1) };
   });
+}
+
+/** Số gõ ở lưới màu, size: dòng cũ đổi số (giữ giá đã gõ), ô trống hay 0 thì bỏ dòng, mã mới thêm ở cuối. */
+export function setQuantities(lines: readonly EditLine[], entries: readonly EditLine[]): EditLine[] {
+  const want = new Map(entries.map((e) => [e.variantId, e]));
+  const none = (qty: string) => qty.trim() === "" || intOf(qty) === 0;
+  const kept = lines.flatMap((l) => {
+    const e = want.get(l.variantId);
+    if (e === undefined) return [l];
+    return none(e.qty) ? [] : [{ ...l, qty: e.qty }];
+  });
+  return [...kept, ...entries.filter((e) => !none(e.qty) && !lines.some((l) => l.variantId === e.variantId))];
 }
 
 /** Nút −/+ của ô số lượng: phiếu thường không dưới 1; phiếu điều chỉnh bỏ qua 0 (1 − 1 → −1). */
@@ -97,11 +110,73 @@ export function checkLines(lines: readonly EditLine[], kind: StockDocumentKind):
   return errs;
 }
 
+/** Dòng mà máy chủ báo không đủ hàng để xuất (nó chỉ báo một dòng mỗi lần); lỗi khác ra null. */
+export function insufficientLine(
+  err: unknown,
+  lines: readonly EditLine[],
+): { variantId: string; available: number } | null {
+  if (!(err instanceof ApiError) || err.code !== "insufficient_stock") return null;
+  const { variantId, available } = err.details;
+  if (typeof available !== "number") return null;
+  const line = lines.find((l) => l.variantId === variantId);
+  return line === undefined ? null : { variantId: line.variantId, available };
+}
+
+/**
+ * Sửa hay xóa phiếu đã ghi sổ bị từ chối vì tồn sẽ âm. `base` là dòng đang ở trong sổ, `lines` là dòng định ghi (xóa
+ * phiếu: rỗng). `missing` là số còn thiếu; `limit` là SL ít nhất (phiếu nhập) hay nhiều nhất (phiếu xuất) của dòng đó.
+ */
+export function editShortage(
+  err: unknown,
+  base: readonly EditLine[],
+  lines: readonly EditLine[],
+  kind: "import" | "export",
+): { variantId: string; available: number; missing: number; removed: boolean; limit: number } | null {
+  const gone = base.filter((b) => !lines.some((l) => l.variantId === b.variantId));
+  const hit = insufficientLine(err, [...lines, ...gone]);
+  if (hit === null) return null;
+  const qtyOf = (from: readonly EditLine[]) => intOf(from.find((l) => l.variantId === hit.variantId)?.qty ?? "0") ?? 0;
+  const old = qtyOf(base);
+  const sign = kind === "import" ? -1 : 1;
+  return {
+    ...hit,
+    missing: sign * (qtyOf(lines) - old) - hit.available,
+    removed: gone.some((l) => l.variantId === hit.variantId),
+    limit: old + sign * hit.available,
+  };
+}
+
+/** Nút lý do xuất: nối vào sau chữ đã gõ; đã có hay không còn chỗ thì giữ nguyên. */
+export function addReason(note: string, reason: string, max: number): string {
+  const old = note.trimEnd();
+  if (old.split(/[,.;\n]/u).some((x) => x.trim() === reason)) return note;
+  const next = old === "" ? reason : `${old}${/[,.;]$/u.test(old) ? "" : ","} ${reason}`;
+  return next.length > max ? note : next;
+}
+
 /** Dòng gửi API (gọi sau checkLines rỗng). Giá nhập chỉ gửi ở phiếu nhập, ô trống thì không gửi. */
 export function toApiLines(lines: readonly EditLine[], kind: StockDocumentKind): StockDocumentLine[] {
   return lines.map((l) => {
     const cost = kind === "import" && l.cost.trim() !== "" ? parseMoney(l.cost) : null;
     return { variantId: l.variantId, quantity: intOf(l.qty) ?? 0, ...(cost !== null && { unitCost: cost }) };
+  });
+}
+
+/**
+ * Dòng gửi khi sửa phiếu đã ghi sổ. Máy chủ: không gửi `unitCost` là giữ giá cũ, null là bỏ giá. Người không thấy giá
+ * (và phiếu xuất) không gửi khóa này; dòng mới để trống giá cũng không gửi.
+ */
+export function toEditLines(
+  lines: readonly EditLine[],
+  base: readonly EditLine[],
+  seeCost: boolean,
+): EditStockDocumentLine[] {
+  const old = new Set(base.map((l) => l.variantId));
+  return lines.map((l) => {
+    const body: EditStockDocumentLine = { variantId: l.variantId, quantity: intOf(l.qty) ?? 0 };
+    if (!seeCost) return body;
+    const cost = l.cost.trim() === "" ? null : parseMoney(l.cost);
+    return cost === null && !old.has(l.variantId) ? body : { ...body, unitCost: cost };
   });
 }
 

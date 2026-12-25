@@ -34,7 +34,12 @@ const SCREENS: Screen[] = [
   scr("/san-pham/thuoc-tinh", "Thuộc tính", "Sản phẩm"),
   scr("/san-pham/:id", "Sửa mẫu", "Sản phẩm", "p", { hidden: true }),
   scr("/nhap-excel", "Nhập Excel", "Sản phẩm", "p", { hidden: true }),
-  scr("/kho/ton", "Tồn kho", "Kho"),
+  scr("/kho/phieu", "Xuất nhập kho", "Kho", "inventory.read"),
+  scr("/kho/kiem-kho", "Kiểm kho", "Kho", "inventory.stocktake"),
+  scr("/kho/ton", "Tồn kho", "Kho", "p", { hidden: true }),
+  scr("/kho/nha-cung-cap", "Nhà cung cấp", "Kho", "p", { hidden: true }),
+  scr("/kho/hang-hoan-cu", "Hàng hoàn đơn cũ", "Kho", "p", { hidden: true }),
+  scr("/warehouse/returns/receive", "Nhận hàng hoàn", "Kho", "p", { hidden: true }),
   scr("/khach", "Danh sách khách hàng", "Khách hàng"),
   scr("/website/banner", "Banner trang chủ", "Website", "p", { hidden: true }),
   scr("/website/khoa-dich-vu", "Khóa dịch vụ", "Website"),
@@ -199,7 +204,14 @@ describe("buildMenu", () => {
     expect(keys(flat(buildMenu(SCREENS, only, false)))).toEqual(["home"]);
     // Chủ, hoặc máy chủ chưa trả isOwner: giữ các mục khóa.
     for (const owner of [true, undefined]) {
-      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual(["home", "products", "website", "channels", "cod"]);
+      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual([
+        "home",
+        "products",
+        "stock",
+        "website",
+        "channels",
+        "cod",
+      ]);
     }
   });
 
@@ -210,8 +222,39 @@ describe("buildMenu", () => {
     expect(none.filter((i) => i.path !== null).map((i) => i.key)).toEqual(["home"]);
     const only = buildMenu(SCREENS, [grant("p")]);
     expect(flat(only).length).toBeGreaterThan(0);
-    const sections = buildMenu([scr("/kho/ton", "Tồn kho", "Kho", "inventory.read")], [grant("inventory.read")]);
-    expect(keys(flat(sections)).filter((k) => LOCKED[k] === undefined)).toEqual(["stock"]);
+    // Kho hàng có dòng khóa nên vẫn hiện, không có màn con nào để bấm.
+    const sections = buildMenu(
+      [scr("/kho/ton", "Tồn kho", "Kho", "inventory.read", { hidden: true })],
+      [grant("inventory.read")],
+    );
+    const stock = flat(sections).find((i) => i.key === "stock");
+    expect(stock?.children).toEqual([]);
+    expect(stock?.path).toBeNull();
+  });
+
+  it("Kho hàng: bấm mở Xuất nhập kho; hai mục bấm được, dòng khóa đúng chữ và thứ tự; đường cũ không có trên menu", () => {
+    const stock = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "stock");
+    expect(stock?.label).toBe("Kho hàng");
+    expect(stock?.path).toBe("/kho/phieu");
+    expect(stock?.children.map((c) => c.label)).toEqual(["Xuất nhập kho", "Kiểm kho"]);
+    expect(stock?.children.map((c) => c.path)).toEqual(["/kho/phieu", "/kho/kiem-kho"]);
+    expect(stock?.locked).toEqual([
+      {
+        items: [
+          "Chuyển kho",
+          "Phiếu nháp",
+          "Hạn mức tồn kho",
+          "Vị trí sản phẩm",
+          "Dự báo nhập hàng",
+          "Tồn tổng công ty",
+          "Hàng lỗi",
+          "Lịch sử sửa xóa",
+          "Tồn đầu kỳ",
+          "Hàng hoàn của đơn cũ",
+          "Hàng giữ quá lâu",
+        ],
+      },
+    ]);
   });
 
   it("màn ẩn không có trên menu; màn thuộc nhóm lạ vẫn có chỗ (Hệ thống, Quản trị → Cài đặt)", () => {
@@ -243,7 +286,8 @@ describe("homePath (HV13)", () => {
   });
   it("không có quyền Tổng quan thì mục đầu tiên của menu", () => {
     const g = ALL_GRANTS.filter((x) => x.permission !== "p");
-    expect(homePath(SCREENS, g)).toBeUndefined();
+    // Kho hàng (inventory.read) là mục đầu còn màn con được thấy: mở Xuất nhập kho.
+    expect(homePath(SCREENS, g)).toBe("/kho/phieu");
     expect(homePath([scr("/inbox", "Hộp chat", "Hộp chat", "inbox.read")], [grant("inbox.read")])).toBe("/inbox");
     // Mục Tổng quan vẫn hiện trên menu nhưng không phải trang mở đầu của người không được xem.
     const list = [

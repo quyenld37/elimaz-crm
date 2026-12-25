@@ -12,7 +12,7 @@ it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order (
       "Nhận hàng hoàn",
       "Kho",
       "order.return.receive",
-      false,
+      true,
       ["/warehouse/returns/receive/:returnId"],
       14,
     ],

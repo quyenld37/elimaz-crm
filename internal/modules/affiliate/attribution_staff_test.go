@@ -234,7 +234,13 @@ func TestSetAttribution_Change(t *testing.T) {
 // carrierReturn: hãng lấy hàng, không giao được, kho nhận lại đủ → đơn returned.
 func (e *flowEnv) carrierReturn(o order.Order, at time.Time) {
 	e.t.Helper()
-	s := e.ship(o, order.StepPickedUp, at)
+	e.returnToShop(o, e.ship(o, order.StepPickedUp, at), at)
+	e.sync(o.ID, at)
+}
+
+// returnToShop: hãng hoàn vận đơn s của đơn đã xác nhận, kho nhận lại đủ → đơn returned; sự kiện chưa tới module CTV.
+func (e *flowEnv) returnToShop(o order.Order, s uuid.UUID, at time.Time) {
+	e.t.Helper()
 	carrier := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
 	e.app(func(tx pgx.Tx) error {
 		ctx, w, seller := e.t.Context(), e.ow(), e.shop.Seller
@@ -252,7 +258,6 @@ func (e *flowEnv) carrierReturn(o order.Order, at time.Time) {
 		_, err = w.ReceiveReturnQty(ctx, tx, seller, r.ID, r.Version, lines, e.oa, at)
 		return err //nolint:wrapcheck // test
 	})
-	e.sync(o.ID, at)
 }
 
 // Đơn đã giao, hủy, hoàn: không có quyền ghi đè thì khóa, có quyền thì đổi được. Chỉ đơn đã giao có tiền để chuyển sang

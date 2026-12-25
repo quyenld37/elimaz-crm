@@ -39,7 +39,7 @@ const LAYOUT: readonly { title?: string; items: readonly MenuSpec[] }[] = [
     title: "Hàng hóa",
     items: [
       { key: "products", label: "Sản phẩm" },
-      { key: "stock", label: "Kho" },
+      { key: "stock", label: "Kho hàng" },
     ],
   },
   {
@@ -90,6 +90,23 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   products: [
     {
       items: ["Thương hiệu", "Nhà cung cấp", "Lô sản phẩm", "Thời gian lưu kho", "Tồn kho", "In mã vạch"],
+    },
+  ],
+  stock: [
+    {
+      items: [
+        "Chuyển kho",
+        "Phiếu nháp",
+        "Hạn mức tồn kho",
+        "Vị trí sản phẩm",
+        "Dự báo nhập hàng",
+        "Tồn tổng công ty",
+        "Hàng lỗi",
+        "Lịch sử sửa xóa",
+        "Tồn đầu kỳ",
+        "Hàng hoàn của đơn cũ",
+        "Hàng giữ quá lâu",
+      ],
     },
   ],
   orders: [

@@ -575,6 +575,14 @@ type Handler interface {
 	//
 	// POST /api/v1/order-fallback/imports
 	CreateFallbackImport(ctx context.Context, req *CreateFallbackImportRequest, params CreateFallbackImportParams) (CreateFallbackImportRes, error)
+	// CreateFeeRule implements createFeeRule operation.
+	//
+	// Sai luật (tên rỗng, ưu tiên ngoài 1–30, Từ lớn hơn Đến, ngày kết thúc trước
+	// ngày bắt đầu, phí ngoài 0–10.000.000) → 422 setting_out_of_range; đã đủ 100 dòng
+	// → 422 too_many_fee_rules. Đơn đã lên không đổi.
+	//
+	// POST /api/v1/settings/shipping-fee-rules
+	CreateFeeRule(ctx context.Context, req *FeeRuleRequest, params CreateFeeRuleParams) (CreateFeeRuleRes, error)
 	// CreateFlashSale implements createFlashSale operation.
 	//
 	// Tạo đợt nháp; kết thúc không sau bắt đầu hay dài quá 7 ngày → 422
@@ -803,6 +811,12 @@ type Handler interface {
 	//
 	// DELETE /api/v1/customer-tags/{tagId}
 	DeleteCustomerTag(ctx context.Context, params DeleteCustomerTagParams) (DeleteCustomerTagRes, error)
+	// DeleteFeeRule implements deleteFeeRule operation.
+	//
+	// Đơn đã lên không đổi.
+	//
+	// DELETE /api/v1/settings/shipping-fee-rules/{feeRuleId}
+	DeleteFeeRule(ctx context.Context, params DeleteFeeRuleParams) (DeleteFeeRuleRes, error)
 	// DeleteFlashSale implements deleteFlashSale operation.
 	//
 	// Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422
@@ -1365,6 +1379,19 @@ type Handler interface {
 	//
 	// GET /api/v1/conversations/{id}/presence
 	GetPresence(ctx context.Context, params GetPresenceParams) (GetPresenceRes, error)
+	// GetPrintTemplateVersion implements getPrintTemplateVersion operation.
+	//
+	// Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3).
+	//
+	// GET /api/v1/settings/print-templates/history/{id}
+	GetPrintTemplateVersion(ctx context.Context, params GetPrintTemplateVersionParams) (GetPrintTemplateVersionRes, error)
+	// GetPrintTemplates implements getPrintTemplates operation.
+	//
+	// Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của
+	// CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.
+	//
+	// GET /api/v1/settings/print-templates
+	GetPrintTemplates(ctx context.Context) (GetPrintTemplatesRes, error)
 	// GetProduct implements getProduct operation.
 	//
 	// Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả
@@ -1921,6 +1948,13 @@ type Handler interface {
 	//
 	// GET /api/v1/fulfillment-dispatch-reviews
 	ListDispatchReviews(ctx context.Context, params ListDispatchReviewsParams) (ListDispatchReviewsRes, error)
+	// ListFeeRules implements listFeeRules operation.
+	//
+	// Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau
+	// thì dòng tạo sau trước (CD-2).
+	//
+	// GET /api/v1/settings/shipping-fee-rules
+	ListFeeRules(ctx context.Context) (ListFeeRulesRes, error)
 	// ListFeedback implements listFeedback operation.
 	//
 	// CustomerId là gốc hay hồ sơ con: trả mọi góp ý gắn với nhóm của khách đó
@@ -2073,6 +2107,12 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/permissions
 	ListPermissions(ctx context.Context) (ListPermissionsRes, error)
+	// ListPrintTemplateHistory implements listPrintTemplateHistory operation.
+	//
+	// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
+	//
+	// GET /api/v1/settings/print-templates/history
+	ListPrintTemplateHistory(ctx context.Context, params ListPrintTemplateHistoryParams) (ListPrintTemplateHistoryRes, error)
 	// ListProducts implements listProducts operation.
 	//
 	// WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
@@ -2323,6 +2363,14 @@ type Handler interface {
 	//
 	// POST /api/v1/refund-obligations/{id}/payments
 	PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (PayRefundObligationRes, error)
+	// PickShippingFee implements pickShippingFee operation.
+	//
+	// Máy chủ tự cộng số lượng, khối lượng từ các món (món chưa nhập cân nặng
+	// lấy defaultWeightGramsPerItem); ngày là hôm nay giờ Việt Nam. Món không có trong shop
+	// → 422 variant_not_found. Lúc tạo đơn máy chủ lưu đúng shippingFee gửi lên.
+	//
+	// POST /api/v1/orders/shipping-fee
+	PickShippingFee(ctx context.Context, req *PickShippingFeeRequest) (PickShippingFeeRes, error)
 	// PostOpeningStocktake implements postOpeningStocktake operation.
 	//
 	// Còn biến thể chưa đếm → 422 uncounted_lines (kèm count); kho không còn trống → 409
@@ -2759,6 +2807,18 @@ type Handler interface {
 	//
 	// PUT /api/v1/content/looks
 	SaveLooks(ctx context.Context, req *SaveLooksRequest, params SaveLooksParams) (SaveLooksRes, error)
+	// SavePrintTemplate implements savePrintTemplate operation.
+	//
+	// Version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng
+	// nội dung và số bản in với bản đang dùng thì không thêm bản, trả bản đang
+	// dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+	// kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422
+	// print_template_unsafe; từ khóa lạ, sai kiểu, sai chỗ, khối không đóng → 422
+	// print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+	// print_template_too_long.
+	//
+	// PUT /api/v1/settings/print-templates/{kind}
+	SavePrintTemplate(ctx context.Context, req *SavePrintTemplateRequest, params SavePrintTemplateParams) (SavePrintTemplateRes, error)
 	// SaveWebCampaign implements saveWebCampaign operation.
 	//
 	// Lưu nội dung khi revision khớp (409 version_conflict); đang bật → 409 campaign_running,
@@ -3122,6 +3182,12 @@ type Handler interface {
 	//
 	// PATCH /api/v1/customer-tags/{tagId}
 	UpdateCustomerTag(ctx context.Context, req *UpdateCustomerTagRequest, params UpdateCustomerTagParams) (UpdateCustomerTagRes, error)
+	// UpdateFeeRule implements updateFeeRule operation.
+	//
+	// Luật như createFeeRule; dòng không có hay đã xóa → 404. Đơn đã lên không đổi.
+	//
+	// PUT /api/v1/settings/shipping-fee-rules/{feeRuleId}
+	UpdateFeeRule(ctx context.Context, req *UpdateFeeRuleRequest, params UpdateFeeRuleParams) (UpdateFeeRuleRes, error)
 	// UpdateFeedback implements updateFeedback operation.
 	//
 	// Chỉ gửi trường đổi; note rỗng là xóa ghi chú. Không trường nào → 400

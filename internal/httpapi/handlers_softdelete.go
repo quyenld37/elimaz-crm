@@ -62,16 +62,28 @@ func (h *handler) ListDeletedProducts(ctx context.Context) (gen.ListDeletedProdu
 		return nil, errNoAuthUser
 	}
 	var ds []catalog.DeletedProduct
+	var covers map[uuid.UUID]catalog.Image
 	if err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		ds, err = catalog.ListDeletedProducts(ctx, tx, seller)
-		return err //nolint:wrapcheck // catalog đã bọc
+		if ds, err = catalog.ListDeletedProducts(ctx, tx, seller); err != nil {
+			return err //nolint:wrapcheck // catalog đã bọc
+		}
+		var refs coverRefs
+		for _, d := range ds {
+			refs.add(d.ID, d.CoverImageID, d.CoverFileID)
+		}
+		covers, err = h.resolveCovers(ctx, tx, refs)
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc mẫu đã xóa: %w", err)
 	}
 	out := make(gen.ListDeletedProductsOKApplicationJSON, 0, len(ds))
 	for _, d := range ds {
-		out = append(out, *deletedItemOut(d.ID, d.Code, d.Name, d.Version, d.DeletedAt, d.RestoreUntil, d.DeletedBy))
+		it := deletedItemOut(d.ID, d.Code, d.Name, d.Version, d.DeletedAt, d.RestoreUntil, d.DeletedBy)
+		if c, ok := covers[d.ID]; ok {
+			it.Cover = gen.NewOptProductCover(coverOut(c))
+		}
+		out = append(out, *it)
 	}
 	return &out, nil
 }
