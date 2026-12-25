@@ -7432,6 +7432,49 @@ export type SalesDashboardChannelRow = {
     active: ReportAmounts;
 };
 
+/**
+ * revenue: tiền hàng sau mọi giảm giá, không gồm phí ship; orders: số đơn; items: tổng số lượng sản phẩm của các dòng đơn
+ */
+export type SalesOverviewTrio = {
+    revenue: Money;
+    orders: ReportCount;
+    items: ReportCount;
+};
+
+export type SalesOverviewTotal = {
+    now: SalesOverviewTrio;
+    previous: SalesOverviewTrio;
+};
+
+export type SalesOverviewChannelKey = 'facebook' | 'web' | 'manual' | 'unknown';
+
+export type SalesOverviewChannelRow = {
+    channel: SalesOverviewChannelKey;
+    now: SalesOverviewTrio;
+    previous: SalesOverviewTrio;
+};
+
+export type SalesOverviewDayRow = {
+    date: string;
+    channel: SalesOverviewChannelKey;
+    revenue: Money;
+    orders: ReportCount;
+};
+
+export type SalesOverview = {
+    from: string;
+    to: string;
+    total: SalesOverviewTotal;
+    /**
+     * facebook, web, manual luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
+     */
+    channels: Array<SalesOverviewChannelRow>;
+    /**
+     * Số của kỳ đang xem theo ngày giờ Việt Nam và kênh; ngày, kênh không có đơn thì không có dòng
+     */
+    days: Array<SalesOverviewDayRow>;
+};
+
 export type SalesDashboardHourRow = {
     hour: number;
     active: ReportAmounts;
@@ -21511,6 +21554,44 @@ export type GetSalesDashboardResponses = {
 };
 
 export type GetSalesDashboardResponse = GetSalesDashboardResponses[keyof GetSalesDashboardResponses];
+
+export type GetSalesOverviewData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+    };
+    url: '/api/v1/reports/sales/overview';
+};
+
+export type GetSalesOverviewErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesOverviewError = GetSalesOverviewErrors[keyof GetSalesOverviewErrors];
+
+export type GetSalesOverviewResponses = {
+    /**
+     * getSalesOverview
+     */
+    200: SalesOverview;
+};
+
+export type GetSalesOverviewResponse = GetSalesOverviewResponses[keyof GetSalesOverviewResponses];
 
 export type GetTodoData = {
     body?: never;
