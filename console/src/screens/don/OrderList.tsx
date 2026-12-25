@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { ChevronDown, Lock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Lock, Plus, Search, X } from "lucide-react";
 import {
   countOrders,
   getCustomer,
@@ -29,7 +29,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,8 +40,12 @@ import {
   EmptyBlock,
   ErrorBlock,
   LockedItem,
+  MoreFilters,
+  RowsLoading,
+  usePickedCursors,
   PageHeader,
   Pager,
+  RangeOptions,
   RANGES,
   RANGE_TEXT,
   type Range,
@@ -55,6 +58,7 @@ import {
   useColumns,
   usePerms,
   vnMidnight,
+  forgetLeave,
   patchParams,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
@@ -227,7 +231,10 @@ export function OrderList() {
       f.set({ don: "", tab: "", moi: "1" });
     },
     (id) => {
-      if (f.open === id) f.set({ don: "", tab: "" });
+      if (f.open !== id) return;
+      // Đơn không còn: chữ đang gõ dở không giữ lại được, khỏi hỏi.
+      forgetLeave();
+      f.set({ don: "", tab: "" });
     },
   );
   useLiveReload();
@@ -267,21 +274,7 @@ export function OrderList() {
 
   const slice = f.status?.slice ?? f.sub?.slice ?? f.tab?.slice ?? { labels: [] };
   const filter: NonNullable<ListOrdersData["query"]> = { ...base, ...carrier, ...sliceQuery(slice) };
-  // Trang và các đơn đã tích thuộc về một bộ lọc: đổi bộ lọc là về trang đầu, bỏ tích.
-  const filterKey = JSON.stringify([filter, f.size]);
-  const [at, setAt] = useState<{ key: string; cursors: string[]; picked: ReadonlySet<string> }>({
-    key: "",
-    cursors: [],
-    picked: new Set(),
-  });
-  const { cursors, picked } = at.key === filterKey ? at : { cursors: [], picked: new Set<string>() };
-  const goTo = (next: string[]) => {
-    setAt({ key: filterKey, cursors: next, picked: new Set() });
-  };
-  const pick = (next: ReadonlySet<string>) => {
-    setAt({ key: filterKey, cursors, picked: next });
-  };
-  const cursor = cursors.at(-1);
+  const { key: filterKey, cursors, cursor, picked, goTo, pick, toggle } = usePickedCursors([filter, f.size]);
   const size = Number(f.size);
   const query = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
@@ -310,16 +303,6 @@ export function OrderList() {
     };
   }, [fresh]);
 
-  // Tính từ trạng thái mới nhất: tích dồn dập vẫn đủ đơn.
-  const toggle = (id: string, on: boolean) => {
-    setAt((prev) => {
-      const now = prev.key === filterKey ? prev : { key: filterKey, cursors, picked: new Set<string>() };
-      const next = new Set(now.picked);
-      if (on) next.add(id);
-      else next.delete(id);
-      return { ...now, picked: next };
-    });
-  };
   const clear = () => {
     search.clear();
     f.set({ ...NO_FILTER, ky: "all" });
@@ -760,11 +743,7 @@ function Toolbar({
       </SelectTrigger>
       <SelectContent>
         {days !== "" && <SelectItem value="link">{days}</SelectItem>}
-        {RANGES.map((r) => (
-          <SelectItem key={r} value={r}>
-            {RANGE_TEXT[r]}
-          </SelectItem>
-        ))}
+        <RangeOptions />
       </SelectContent>
     </Select>
   );
@@ -832,44 +811,37 @@ function Toolbar({
         )}
       </InputGroup>
       {!phone && selects}
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="outline" size="lg">
-            <SlidersHorizontal /> {phone ? "Lọc" : "Lọc thêm"}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="flex max-h-[70svh] w-72 flex-col gap-3 overflow-y-auto">
-          {phone && (
-            <>
-              {range}
-              {selects}
-            </>
-          )}
-          <TrackingFilter key={f.tracking} f={f} />
-          <VariantFilter f={f} />
-          <Label htmlFor="loc-trung" className="font-normal">
-            <Checkbox
-              id="loc-trung"
-              checked={f.dup}
-              onCheckedChange={(v) => {
-                f.set({ trung: v === true ? "1" : "" });
-              }}
-            />
-            Đơn nghi trùng
-          </Label>
-          {LOCKED_GROUPS.map((group) => (
-            <Fragment key={group[0]}>
-              <Separator />
-              {group.map((text) => (
-                <div key={text} className="flex items-center justify-between gap-3 text-muted-foreground">
-                  {text} <Lock aria-label="Đang khóa" className="size-3.5" />
-                </div>
-              ))}
-            </Fragment>
-          ))}
-          <p className="text-xs text-muted-foreground">{TEXT_LATER}</p>
-        </PopoverContent>
-      </Popover>
+      <MoreFilters phone={phone}>
+        {phone && (
+          <>
+            {range}
+            {selects}
+          </>
+        )}
+        <TrackingFilter key={f.tracking} f={f} />
+        <VariantFilter f={f} />
+        <Label htmlFor="loc-trung" className="font-normal">
+          <Checkbox
+            id="loc-trung"
+            checked={f.dup}
+            onCheckedChange={(v) => {
+              f.set({ trung: v === true ? "1" : "" });
+            }}
+          />
+          Đơn nghi trùng
+        </Label>
+        {LOCKED_GROUPS.map((group) => (
+          <Fragment key={group[0]}>
+            <Separator />
+            {group.map((text) => (
+              <div key={text} className="flex items-center justify-between gap-3 text-muted-foreground">
+                {text} <Lock aria-label="Đang khóa" className="size-3.5" />
+              </div>
+            ))}
+          </Fragment>
+        ))}
+        <p className="text-xs text-muted-foreground">{TEXT_LATER}</p>
+      </MoreFilters>
       {!phone && menu}
     </div>
   );
@@ -919,16 +891,12 @@ function VariantFilter({ f }: { f: Filters }) {
 
 function Loading({ phone }: { phone: boolean }) {
   return (
-    <div className="divide-y" role="status" aria-label="Đang tải đơn">
-      {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="flex h-20 items-center gap-6 px-4">
-          <Skeleton className="h-4 w-24" />
-          {!phone && <Skeleton className="h-4 w-36" />}
-          <Skeleton className="size-10 rounded-lg" />
-          <Skeleton className="h-4 flex-1" />
-          <Skeleton className="h-6 w-24 rounded-full" />
-        </div>
-      ))}
-    </div>
+    <RowsLoading label="Đang tải đơn">
+      <Skeleton className="h-4 w-24" />
+      {!phone && <Skeleton className="h-4 w-36" />}
+      <Skeleton className="size-10 rounded-lg" />
+      <Skeleton className="h-4 flex-1" />
+      <Skeleton className="h-6 w-24 rounded-full" />
+    </RowsLoading>
   );
 }

@@ -47,6 +47,63 @@ func (q *Queries) ActiveRedemptionOrders(ctx context.Context, couponIds []uuid.U
 	return items, nil
 }
 
+const batchByIDForUpdate = `-- name: BatchByIDForUpdate :one
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
+FROM promotion.coupon_batches
+WHERE id = $1
+FOR UPDATE
+`
+
+type BatchByIDForUpdateRow struct {
+	ID         uuid.UUID
+	Name       string
+	CodePrefix string
+	Quantity   int32
+	Template   []byte
+	CreatedBy  uuid.UUID
+	CreatedAt  time.Time
+	Purpose    string
+	Status     string
+	Version    int64
+}
+
+// Sửa, xóa đợt (KM-2): khóa dòng đợt trước mọi mã của đợt (ADR-46 nhóm 10).
+func (q *Queries) BatchByIDForUpdate(ctx context.Context, id uuid.UUID) (BatchByIDForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, batchByIDForUpdate, id)
+	var i BatchByIDForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CodePrefix,
+		&i.Quantity,
+		&i.Template,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.Purpose,
+		&i.Status,
+		&i.Version,
+	)
+	return i, err
+}
+
+const batchHasUses = `-- name: BatchHasUses :one
+SELECT (EXISTS (SELECT 1 FROM promotion.coupon_redemptions r
+               JOIN promotion.coupons c ON c.tenant_id = r.tenant_id AND c.id = r.coupon_id
+               WHERE c.batch_id = $1::uuid)
+    OR EXISTS (SELECT 1 FROM promotion.coupon_customer_uses u
+               JOIN promotion.coupons c ON c.tenant_id = u.tenant_id AND c.id = u.coupon_id
+               WHERE c.batch_id = $1::uuid))::bool AS used
+`
+
+// Một mã của đợt từng có lượt dùng (của đơn, kể cả đã trả, hay của khách). Chạy sau LockBatchCoupons, câu riêng để thấy
+// lượt vừa commit trong lúc chờ khóa.
+func (q *Queries) BatchHasUses(ctx context.Context, batchID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, batchHasUses, batchID)
+	var used bool
+	err := row.Scan(&used)
+	return used, err
+}
+
 const couponByID = `-- name: CouponByID :one
 SELECT id, code::text AS code, batch_id, name, discount_kind, value, max_discount, min_subtotal, channels, seller_id,
        bound_customer_id, bound_phone, max_uses, used_count, per_customer_limit, release_on_cancel, valid_from,
@@ -212,6 +269,31 @@ func (q *Queries) CustomerRoot(ctx context.Context, id uuid.UUID) (uuid.UUID, er
 	return root_id, err
 }
 
+const deleteBatch = `-- name: DeleteBatch :execrows
+DELETE FROM promotion.coupon_batches WHERE id = $1
+`
+
+func (q *Queries) DeleteBatch(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBatch, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteBatchCoupons = `-- name: DeleteBatchCoupons :execrows
+DELETE FROM promotion.coupons WHERE batch_id = $1::uuid
+`
+
+// Bên gọi đã khóa đợt, các mã và kiểm chưa dùng, chưa trao.
+func (q *Queries) DeleteBatchCoupons(ctx context.Context, batchID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBatchCoupons, batchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteCoupon = `-- name: DeleteCoupon :execrows
 DELETE FROM promotion.coupons WHERE id = $1 AND used_count = 0 AND given_at IS NULL
 `
@@ -226,7 +308,7 @@ func (q *Queries) DeleteCoupon(ctx context.Context, id uuid.UUID) (int64, error)
 }
 
 const getBatch = `-- name: GetBatch :one
-SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
 FROM promotion.coupon_batches
 WHERE id = $1
 `
@@ -240,6 +322,8 @@ type GetBatchRow struct {
 	CreatedBy  uuid.UUID
 	CreatedAt  time.Time
 	Purpose    string
+	Status     string
+	Version    int64
 }
 
 func (q *Queries) GetBatch(ctx context.Context, id uuid.UUID) (GetBatchRow, error) {
@@ -254,6 +338,8 @@ func (q *Queries) GetBatch(ctx context.Context, id uuid.UUID) (GetBatchRow, erro
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Purpose,
+		&i.Status,
+		&i.Version,
 	)
 	return i, err
 }
@@ -271,10 +357,11 @@ func (q *Queries) HasRedemptions(ctx context.Context, couponID uuid.UUID) (bool,
 }
 
 const insertBatch = `-- name: InsertBatch :one
-INSERT INTO promotion.coupon_batches (tenant_id, name, code_prefix, quantity, template, created_by)
+INSERT INTO promotion.coupon_batches (tenant_id, name, code_prefix, quantity, template, created_by, status, valid_from,
+                                      valid_to)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4,
-        $5)
-RETURNING id, name, code_prefix, quantity, template, created_by, created_at, purpose
+        $5, $6, $7::timestamptz, $8::timestamptz)
+RETURNING id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
 `
 
 type InsertBatchParams struct {
@@ -283,6 +370,9 @@ type InsertBatchParams struct {
 	Quantity   int32
 	Template   []byte
 	CreatedBy  uuid.UUID
+	Status     string
+	ValidFrom  time.Time
+	ValidTo    time.Time
 }
 
 type InsertBatchRow struct {
@@ -294,6 +384,8 @@ type InsertBatchRow struct {
 	CreatedBy  uuid.UUID
 	CreatedAt  time.Time
 	Purpose    string
+	Status     string
+	Version    int64
 }
 
 func (q *Queries) InsertBatch(ctx context.Context, arg InsertBatchParams) (InsertBatchRow, error) {
@@ -303,6 +395,9 @@ func (q *Queries) InsertBatch(ctx context.Context, arg InsertBatchParams) (Inser
 		arg.Quantity,
 		arg.Template,
 		arg.CreatedBy,
+		arg.Status,
+		arg.ValidFrom,
+		arg.ValidTo,
 	)
 	var i InsertBatchRow
 	err := row.Scan(
@@ -314,6 +409,8 @@ func (q *Queries) InsertBatch(ctx context.Context, arg InsertBatchParams) (Inser
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Purpose,
+		&i.Status,
+		&i.Version,
 	)
 	return i, err
 }
@@ -322,11 +419,11 @@ const insertCoupon = `-- name: InsertCoupon :one
 
 INSERT INTO promotion.coupons (tenant_id, code, name, discount_kind, value, max_discount, min_subtotal, channels,
                                bound_customer_id, bound_phone, max_uses, per_customer_limit, release_on_cancel,
-                               valid_from, valid_to, created_by)
+                               valid_from, valid_to, created_by, status)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1::text::citext, $2, $3,
         $4, $5, $6, $7::text[], $8,
         $9, $10, $11, $12, $13,
-        $14, $15)
+        $14, $15, $16)
 ON CONFLICT (tenant_id, code) DO NOTHING
 RETURNING id, code::text AS code, batch_id, name, discount_kind, value, max_discount, min_subtotal, channels, seller_id,
           bound_customer_id, bound_phone, max_uses, used_count, per_customer_limit, release_on_cancel, valid_from,
@@ -349,6 +446,7 @@ type InsertCouponParams struct {
 	ValidFrom        time.Time
 	ValidTo          time.Time
 	CreatedBy        uuid.UUID
+	Status           string
 }
 
 type InsertCouponRow struct {
@@ -397,6 +495,7 @@ func (q *Queries) InsertCoupon(ctx context.Context, arg InsertCouponParams) (Ins
 		arg.ValidFrom,
 		arg.ValidTo,
 		arg.CreatedBy,
+		arg.Status,
 	)
 	var i InsertCouponRow
 	err := row.Scan(
@@ -430,11 +529,12 @@ func (q *Queries) InsertCoupon(ctx context.Context, arg InsertCouponParams) (Ins
 
 const insertCouponsBulk = `-- name: InsertCouponsBulk :many
 INSERT INTO promotion.coupons (tenant_id, code, batch_id, name, discount_kind, value, max_discount, min_subtotal,
-                               channels, bound_phone, max_uses, per_customer_limit, valid_from, valid_to, created_by)
+                               channels, bound_phone, max_uses, per_customer_limit, valid_from, valid_to, created_by,
+                               status, disabled_by_batch)
 SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid, ($1::text[])[i]::citext, $2::uuid, $3::text,
        $4::text, $5::bigint, $6::bigint, $7::bigint,
        $8::text[], NULLIF(($9::text[])[i], ''), $10::int, $11::int,
-       $12::timestamptz, $13::timestamptz, $14::uuid
+       $12::timestamptz, $13::timestamptz, $14::uuid, $15::text, $15::text = 'disabled'
 FROM generate_series(1, cardinality($1::text[])) AS i
 ON CONFLICT (tenant_id, code) DO NOTHING
 RETURNING code::text AS code
@@ -455,10 +555,11 @@ type InsertCouponsBulkParams struct {
 	ValidFrom        time.Time
 	ValidTo          time.Time
 	CreatedBy        uuid.UUID
+	Status           string
 }
 
 // Một lô mã của đợt (tối đa 1.000 dòng mỗi câu); phones[i] rỗng = mã không gắn SĐT. Trả các mã đã chèn (mã trùng bị
-// bỏ qua, bên gọi sinh lại).
+// bỏ qua, bên gọi sinh lại). Đợt tạo ở trạng thái tắt: mã tắt theo đợt (disabled_by_batch), bật đợt là bật mã.
 func (q *Queries) InsertCouponsBulk(ctx context.Context, arg InsertCouponsBulkParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, insertCouponsBulk,
 		arg.Codes,
@@ -475,6 +576,7 @@ func (q *Queries) InsertCouponsBulk(ctx context.Context, arg InsertCouponsBulkPa
 		arg.ValidFrom,
 		arg.ValidTo,
 		arg.CreatedBy,
+		arg.Status,
 	)
 	if err != nil {
 		return nil, err
@@ -664,12 +766,160 @@ func (q *Queries) ListRedemptions(ctx context.Context, arg ListRedemptionsParams
 	return items, nil
 }
 
+const lockBatchCoupons = `-- name: LockBatchCoupons :one
+WITH locked AS MATERIALIZED (
+    SELECT used_count, given_at, valid_from, valid_to
+    FROM promotion.coupons
+    WHERE batch_id = $1::uuid
+    ORDER BY id
+    FOR UPDATE
+)
+SELECT coalesce(max(used_count), 0)::int AS max_used, count(given_at)::int AS given,
+       coalesce(max(valid_from), '1970-01-01 00:00:00+00')::timestamptz AS latest_from,
+       coalesce(min(valid_to), '9999-01-01 00:00:00+00')::timestamptz AS earliest_to
+FROM locked
+`
+
+type LockBatchCouponsRow struct {
+	MaxUsed    int32
+	Given      int32
+	LatestFrom time.Time
+	EarliestTo time.Time
+}
+
+// Khóa mọi mã của đợt theo id tăng dần (ADR-46 nhóm 10) và gộp phần cần để kiểm: số lượt đã dùng cao nhất của một mã,
+// số mã đã trao, ngày bắt đầu muộn nhất, hạn cuối sớm nhất (mã sửa riêng có thể khác đợt); đợt không còn mã → 1970, 9999.
+func (q *Queries) LockBatchCoupons(ctx context.Context, batchID uuid.UUID) (LockBatchCouponsRow, error) {
+	row := q.db.QueryRow(ctx, lockBatchCoupons, batchID)
+	var i LockBatchCouponsRow
+	err := row.Scan(
+		&i.MaxUsed,
+		&i.Given,
+		&i.LatestFrom,
+		&i.EarliestTo,
+	)
+	return i, err
+}
+
+const updateBatch = `-- name: UpdateBatch :one
+UPDATE promotion.coupon_batches
+SET name = $1, template = $2, status = $3, valid_from = $4::timestamptz,
+    valid_to = $5::timestamptz, updated_at = now(), version = version + 1
+WHERE id = $6
+RETURNING id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
+`
+
+type UpdateBatchParams struct {
+	Name      string
+	Template  []byte
+	Status    string
+	ValidFrom time.Time
+	ValidTo   time.Time
+	ID        uuid.UUID
+}
+
+type UpdateBatchRow struct {
+	ID         uuid.UUID
+	Name       string
+	CodePrefix string
+	Quantity   int32
+	Template   []byte
+	CreatedBy  uuid.UUID
+	CreatedAt  time.Time
+	Purpose    string
+	Status     string
+	Version    int64
+}
+
+// Bên gọi đã khóa dòng đợt và so version.
+func (q *Queries) UpdateBatch(ctx context.Context, arg UpdateBatchParams) (UpdateBatchRow, error) {
+	row := q.db.QueryRow(ctx, updateBatch,
+		arg.Name,
+		arg.Template,
+		arg.Status,
+		arg.ValidFrom,
+		arg.ValidTo,
+		arg.ID,
+	)
+	var i UpdateBatchRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CodePrefix,
+		&i.Quantity,
+		&i.Template,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.Purpose,
+		&i.Status,
+		&i.Version,
+	)
+	return i, err
+}
+
+const updateBatchCoupons = `-- name: UpdateBatchCoupons :execrows
+UPDATE promotion.coupons
+SET name = coalesce($1::text, name),
+    discount_kind = coalesce($2::text, discount_kind),
+    value = coalesce($3::bigint, value),
+    max_discount = CASE WHEN $4::bool THEN $5::bigint ELSE max_discount END,
+    min_subtotal = coalesce($6::bigint, min_subtotal),
+    max_uses = coalesce($7::int, max_uses),
+    valid_from = coalesce($8::timestamptz, valid_from),
+    valid_to = coalesce($9::timestamptz, valid_to),
+    status = CASE WHEN $10::text = 'disabled' THEN 'disabled'
+                  WHEN $10::text = 'active' AND disabled_by_batch THEN 'active'
+                  ELSE status END,
+    disabled_by_batch = CASE WHEN $10::text = 'disabled' THEN disabled_by_batch OR status = 'active'
+                             WHEN $10::text = 'active' THEN false
+                             ELSE disabled_by_batch END,
+    updated_at = now(), version = version + 1
+WHERE batch_id = $11::uuid
+`
+
+type UpdateBatchCouponsParams struct {
+	Name           pgtype.Text
+	DiscountKind   pgtype.Text
+	Value          pgtype.Int8
+	SetMaxDiscount bool
+	MaxDiscount    pgtype.Int8
+	MinSubtotal    pgtype.Int8
+	MaxUses        pgtype.Int4
+	ValidFrom      pgtype.Timestamptz
+	ValidTo        pgtype.Timestamptz
+	Status         pgtype.Text
+	BatchID        uuid.UUID
+}
+
+// Ghi các ô vừa đổi của đợt xuống mọi mã của đợt (bên gọi đã khóa); ô rỗng giữ giá trị của từng mã. Tắt: mã đang bật
+// tắt theo đợt; bật: chỉ mã tắt theo đợt được bật, mã tắt riêng giữ nguyên.
+func (q *Queries) UpdateBatchCoupons(ctx context.Context, arg UpdateBatchCouponsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateBatchCoupons,
+		arg.Name,
+		arg.DiscountKind,
+		arg.Value,
+		arg.SetMaxDiscount,
+		arg.MaxDiscount,
+		arg.MinSubtotal,
+		arg.MaxUses,
+		arg.ValidFrom,
+		arg.ValidTo,
+		arg.Status,
+		arg.BatchID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateCoupon = `-- name: UpdateCoupon :one
 UPDATE promotion.coupons
 SET name = $1, discount_kind = $2, value = $3, max_discount = $4,
     min_subtotal = $5, channels = $6::text[], max_uses = $7,
     per_customer_limit = $8, release_on_cancel = $9,
-    valid_from = $10, valid_to = $11, status = $12, updated_at = now(), version = version + 1
+    valid_from = $10, valid_to = $11, status = $12, disabled_by_batch = disabled_by_batch AND status = $12,
+    updated_at = now(), version = version + 1
 WHERE id = $13 AND version = $14
 RETURNING id, code::text AS code, batch_id, name, discount_kind, value, max_discount, min_subtotal, channels, seller_id,
           bound_customer_id, bound_phone, max_uses, used_count, per_customer_limit, release_on_cancel, valid_from,
@@ -720,7 +970,8 @@ type UpdateCouponRow struct {
 	GivenAt          pgtype.Timestamptz
 }
 
-// Sửa điều khoản khi version khớp (bên gọi đã khóa dòng mã và so version); 0 dòng → version đã đổi.
+// Sửa điều khoản khi version khớp (bên gọi đã khóa dòng mã và so version); 0 dòng → version đã đổi. Đổi trạng thái
+// riêng một mã thì mã đó thôi theo lần tắt của đợt (disabled_by_batch).
 func (q *Queries) UpdateCoupon(ctx context.Context, arg UpdateCouponParams) (UpdateCouponRow, error) {
 	row := q.db.QueryRow(ctx, updateCoupon,
 		arg.Name,

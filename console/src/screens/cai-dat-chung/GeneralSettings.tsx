@@ -1,6 +1,6 @@
 // Màn Cài đặt chung (docs/plan/cai-dat.md, việc 4). Hai khối làm, mỗi khối một quyền: thiếu thì ẩn. Phần còn lại của
 // Nhanh hiện đủ tên, có ổ khóa.
-import { LoadingLines, LockedSection, PageHeader, usePerms } from "../../shared/khung";
+import { LoadingLines, LockedBlock, PageHeader, usePerms } from "../../shared/khung";
 import { PickupForm } from "./PickupForm";
 import { ShopForm } from "./ShopForm";
 
@@ -21,9 +21,9 @@ export function GeneralSettings() {
     <div className="flex max-w-5xl flex-col gap-4 p-4 md:gap-6 md:px-6 md:pt-5">
       <PageHeader title="Cài đặt chung" />
       {shop && <ShopForm />}
-      {shop && <LockedSection title="Thông tin hộ kinh doanh" items={BUSINESS_ITEMS} />}
+      {shop && <LockedBlock title="Thông tin hộ kinh doanh" items={BUSINESS_ITEMS} />}
       {can("fulfillment.settings.manage") && <PickupForm />}
-      <LockedSection title="Cài đặt khác" items={OTHER_GROUPS} />
+      <LockedBlock title="Cài đặt khác" items={OTHER_GROUPS} />
     </div>
   );
 }

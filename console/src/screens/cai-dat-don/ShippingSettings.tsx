@@ -1,6 +1,6 @@
 // Màn Đơn hàng và vận chuyển (docs/plan/cai-dat.md, việc 3). Khối nào thiếu quyền thì ẩn hẳn; khối chưa làm hiện đủ tên
 // mục như Nhanh, có ổ khóa.
-import { LoadingLines, LockedSection, PageHeader, usePerms } from "../../shared/khung";
+import { LoadingLines, LockedBlock, PageHeader, usePerms } from "../../shared/khung";
 import { CarrierAccounts } from "./CarrierAccounts";
 import { FeeRules } from "./FeeRuleList";
 
@@ -54,9 +54,9 @@ export function ShippingSettings() {
       <PageHeader title="Đơn hàng và vận chuyển" />
       {can("fulfillment.carrier_accounts.read") && <CarrierAccounts />}
       {shipping && <FeeRules />}
-      {order && <LockedSection title="Cài đặt đơn hàng" items={ORDER_ITEMS} />}
-      {shipping && <LockedSection title="Cài đặt vận chuyển" items={SHIPPING_ITEMS} />}
-      {order && <LockedSection title="Khác" items={OTHER_ITEMS} />}
+      {order && <LockedBlock title="Cài đặt đơn hàng" items={ORDER_ITEMS} />}
+      {shipping && <LockedBlock title="Cài đặt vận chuyển" items={SHIPPING_ITEMS} />}
+      {order && <LockedBlock title="Khác" items={OTHER_ITEMS} />}
     </div>
   );
 }

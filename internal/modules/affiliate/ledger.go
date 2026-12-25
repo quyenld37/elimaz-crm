@@ -123,8 +123,12 @@ func (w Writer) Adjust(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, am
 	case a.StaffID == uuid.Nil || idemKey == "":
 		return uuid.Nil, invalid("actor")
 	}
-	if _, err := store.New(tx).LockAffiliate(ctx, affiliateID); err != nil {
-		return uuid.Nil, found(err, ErrNotFound, "khóa CTV")
+	f, err := lockAny(ctx, tx, affiliateID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if f.ErasedAt != nil {
+		return uuid.Nil, ErrInvalidTransition
 	}
 	id, _, err := post(ctx, tx, Transfer{
 		AffiliateID: affiliateID, Kind: calc.KindAdjustment, Reason: reason, Actor: a, IdempotencyKey: "adjustment:" + idemKey,

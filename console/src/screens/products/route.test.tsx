@@ -7,6 +7,8 @@ import { screens } from "./route";
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
   expect(routeRows(screens)).toEqual([
     ["/san-pham", "Danh sách sản phẩm", "Sản phẩm", "catalog.read", false, ["/san-pham/:id"], 10],
+    ["/san-pham/danh-muc", "Danh mục", "Sản phẩm", "catalog.read", false, [], 20],
+    ["/san-pham/thuoc-tinh", "Thuộc tính", "Sản phẩm", "catalog.read", false, [], 25],
     ["/san-pham/:id", "Sửa mẫu", "Sản phẩm", "catalog.read", true, [], 10],
   ]);
 });
