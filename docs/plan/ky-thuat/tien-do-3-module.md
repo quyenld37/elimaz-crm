@@ -6,10 +6,10 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Sản phẩm | 8/8 | ⬜ | 5/5 | ⬜ |
+| Sản phẩm | 8/8 | ✅ 25/12 | 5/5 | ⬜ |
 | Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ⬜ |
 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 |
-| **Cả ba** | **24/24** | **2/3** | **14/14** | **1/3** |
+| **Cả ba** | **24/24** | **3/3** | **14/14** | **1/3** |
 
 ## Sản phẩm
 
@@ -31,7 +31,7 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | SP-3 | Danh sách kèm màu, size, tồn | Sonnet | ✅ Đã pass | 25/12 | Pull request 47: CI xanh đủ 8 phần test; đã gộp. Reviewer ĐẠT tại `9df11d2f`; phần tăng tốc sửa sau đó chưa soát lại |
 | SP-4 | Sửa, xóa thuộc tính | Sonnet | ✅ Đã pass | 24/12 | Pull request 20: reviewer ĐẠT, CI xanh; đã gộp |
 | SP-5 | Số sản phẩm theo danh mục | Sonnet | ✅ Đã pass | 24/12 | Pull request 17: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| Màn 6 | Nối API thật | Sonnet | ⬜ Chưa | | |
+| Màn 6 | Nối API thật | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/san-pham-man-hinh-2412`; chủ shop chốt giao diện 25/12 |
 
 ## Kho hàng
 

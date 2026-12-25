@@ -175,6 +175,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 	for _, it := range req.Items {
 		in.Lines = append(in.Lines, order.LineInput{
 			VariantID: it.VariantId, Quantity: it.Qty, LineDiscount: int64(it.LineDiscount.Or(0)),
+			UnitPrice: optMoney(it.UnitPrice),
 		})
 	}
 	if r, ok := req.ReferralRef.Get(); ok {
@@ -217,9 +218,13 @@ func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.Create
 		return res, err //nolint:wrapcheck // sentinel của order
 	}
 	// order không nhập identity (04 mục 3): audit ghi ở đây, cùng tx.
+	after := res.Order.AuditFields()
+	if len(res.PriceChanges) > 0 {
+		after["priceChanges"] = res.PriceChanges
+	}
 	if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
 		TenantID: u.TenantID, ActorType: "staff", ActorID: u.UserID.String(), Action: "order.create",
-		EntityType: "order", EntityID: res.Order.ID.String(), After: res.Order.AuditFields(), RequestID: RequestID(ctx),
+		EntityType: "order", EntityID: res.Order.ID.String(), After: after, RequestID: RequestID(ctx),
 	}); err != nil {
 		return order.CreateResult{}, fmt.Errorf("ghi audit order.create: %w", err)
 	}
