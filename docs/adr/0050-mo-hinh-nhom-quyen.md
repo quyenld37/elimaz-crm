@@ -1,0 +1,128 @@
+# ADR-50 — Mô hình nhóm quyền: mỗi người một nhóm
+
+Trạng thái: chờ reviewer và chủ shop (PR PQ-3, 25/12/2026). Bổ sung ADR-18 (quyền theo phạm vi) và ADR-46 (thêm
+`identity.staff_access` vào nhóm 2). Yêu cầu: `docs/plan/ky-thuat/phan-quyen-may-chu.md`, mục PR PQ-3.
+Ngày: 25/12/2026
+Kiểm bằng: test ở mục "Kiểm ở đâu".
+
+## Bối cảnh
+
+Mô hình cũ: một nhân viên nhận nhiều vai trò, mỗi lần gán có phạm vi riêng (toàn shop, một kho, một Page). Màn Phân
+quyền làm theo Nhanh: mỗi người một nhóm, mỗi nhóm một cột của bảng tích, mỗi dòng một chức năng. Hai mô hình chạy cùng
+lúc thì có hai nơi quyết định một người có quyền gì.
+
+## Các hướng
+
+| Hướng | Được | Mất |
+|---|---|---|
+| **Một dòng cho mỗi người (chọn)** | Database tự bảo đảm một người một nhóm; quyền riêng rỗng khác với không có quyền riêng | Phải viết lại các câu đọc quyền |
+| Giữ `user_role_grants`, thêm bảng quyền riêng | Ít sửa hơn | Một người vẫn có thể có hai nhóm; hai nơi quyết định quyền |
+
+## Quyết định
+
+1. **`identity.staff_access` một dòng cho mỗi nhân viên**: `role_id` (NULL: chưa xếp nhóm), `warehouse_ids` (NULL: toàn
+   shop; không nhận mảng rỗng), `own_permissions` (NULL: theo nhóm; `'{}'`: không quyền nào). Không có dòng: không quyền
+   nào.
+2. **Quyền hiệu lực tính ở một chỗ**, view `identity.staff_permissions_v`: nhóm `owner` → mọi khóa của nhóm `owner`
+   (đồng bộ đủ mọi khóa sau mỗi lần migrate); `own_permissions` khác NULL → đúng danh sách đó; còn lại → khóa của nhóm
+   đang dùng. Nạp người dùng, `StaffHas`, `StaffWithPermissionAt` và lần kiểm lại quyền trong transaction đều đọc view
+   này. Số người giữ nhóm và luật "chủ còn hoạt động cuối cùng" hỏi "ai ở nhóm nào" nên đọc `role_id` của
+   `staff_access`.
+3. **Chọn kho chỉ lọc dữ liệu, không làm mất quyền toàn shop.** Khóa theo đích kho có hiệu lực ở các kho trong
+   `warehouse_ids`; mọi khóa khác có hiệu lực toàn shop. Tạo đơn, tạo phiếu đổi hàng vẫn chặn kho ngoài danh sách
+   (`AuthUser.InWarehouse`).
+4. **Mọi quyền theo Page là mọi Page** với người được xếp nhóm. Ngoại lệ duy nhất là người chuyển từ mô hình cũ, xem mục
+   "Chuyển người cũ".
+5. **Không cấp quá quyền của mình.** Người gán phải có mọi quyền người kia có trước và sau khi đổi, ở đúng kho đó.
+   Người bị giới hạn kho không gán được toàn shop hay kho ngoài danh sách của mình. Không tự sửa mình; không sửa nhóm
+   của tài khoản chủ; `owner` không gán được từ màn.
+6. **Đổi nhóm** đưa `own_permissions` về NULL. Đổi kho mà giữ nhóm thì quyền riêng còn nguyên. Người chưa xếp nhóm thì
+   lần xếp đầu tiên cũng là đổi nhóm.
+7. **15 nhóm cố định**: 14 nhóm có cột trên bảng tích, và "Nhân viên vận chuyển" (`shipper`, không có cột, chỉ
+   `realtime.subscribe`). Không tạo, không lưu trữ nhóm qua API (422 `roles_fixed`). Quyền mẫu của nhóm sinh từ cột tích
+   sẵn trong `internal/modules/identity/functions.tsv`.
+8. **Số phiên bản** của một người vẫn là `identity.users.version` (đổi nhóm, đổi kho, khóa, mở đều tăng), không thêm cột
+   `version` thứ hai trong `staff_access` như bản nháp của plan: hai số cho một người thì màn không biết gửi số nào.
+
+## Bảng chức năng
+
+`functions.tsv` có 438 dòng của Nhanh và các dòng CRM thêm. Mỗi dòng dùng được có một khóa chính (không dòng nào trùng) và
+có thể có khóa kèm. Nguyên tắc: tích một dòng không cho thêm việc tên dòng không nói tới; không chắc thì để riêng cho chủ.
+
+Khóa kèm theo bảng "Khóa quyền mới" của plan. Hai chỗ thêm ngoài bảng đó:
+
+| Dòng | Khóa kèm thêm | Vì sao |
+|---|---|---|
+| Trả lời hội thoại | `conversation.read`, `files.upload` | Không đọc được thì không trả lời được; gửi ảnh cần tải tệp |
+| Giao hội thoại cho nhân viên khác | `conversation.read` | Phải mở được hội thoại và danh sách người nhận |
+
+Bảy dòng chỉ bổ nghĩa cho một việc khác, tích một mình chưa làm được gì: Copy đơn hàng, Cho tự sửa chiết khấu, Cho phép
+sửa giá (cần Thêm đơn hàng hoặc Sửa đơn hàng); Xem giá nhập (cần Danh sách sản phẩm); Sửa ghi chú, Sửa sản phẩm, Xóa sản
+phẩm của phiếu xuất nhập kho (mở được API sửa phiếu nhưng chỉ sửa đúng phần đó). Không gắn thêm khóa cho chúng, vì như
+vậy là cho thêm việc tên dòng không nói tới.
+
+### Khóa chỉ chủ shop có (`ownerOnly`)
+
+Không nhóm nào nhận được các khóa này cho tới khi có dòng riêng. Người cũ đang có thì vẫn giữ, qua quyền riêng.
+
+| Khóa | Lý do |
+|---|---|
+| `platform.*`, `audit.read`, `identity.service_keys.manage` | Vận hành hệ thống, nhật ký, khóa của website |
+| `reporting.launch.*`, `catalog.launch.publish`, `channel.golive`, `conversation.t2.read`, `inventory.stocktake.opening`, `inventory.legacy_return.create`, `fulfillment.unmatched.read` | Việc của đợt chuyển sang CRM |
+| `fulfillment.auto_dispatch.*`, `order.web_intake.manage`, `order.fallback.import` | Công tắc ảnh hưởng cả shop |
+| `content.*`, `promotion.birthday.manage`, `promotion.flash.*` | Màn chưa mở |
+| `catalog.import`, `customer.import` | Nhập hàng loạt từ tệp (điều phối chốt cho `catalog.import`) |
+| `order.duplicates.resolve`, `fulfillment.manual_status`, `inventory.suppliers.manage`, `live.operate`, `report.export`, `report.exports.manage`, `customer.export` | Dòng tương ứng của bảng tích đang khóa |
+| `customer.merge`, `customer.tags.manage`, `customer.feedback.*`, `order.discount.approve`, `order.requests.*`, `fulfillment.correct`, `fulfillment.callbacks.work`, `inventory.aged.read` | Không dòng nào nói tới việc này |
+| `cash.statements.*`, `cash.adjust`, `cash.payments.record`, `cash.refunds.waive` | Tiền; chưa có dòng |
+
+## Chuyển người cũ
+
+Chạy sau migrate, mỗi shop một transaction, chỉ xét người chưa có dòng `staff_access`, nên chạy lại không đổi gì. Chỉ vai
+trò còn dùng được tính.
+
+| Đang được gán | Sau khi chuyển |
+|---|---|
+| `owner` toàn shop (kể cả còn gán khác) | nhóm `owner` |
+| Một hay nhiều vai trò, cùng một phạm vi | chưa xếp nhóm; quyền riêng là đúng các quyền đang có hiệu lực; giữ kho hay Page đó |
+| Các gán khác phạm vi nhau, hoặc mã kho không đọc được | chưa xếp nhóm, quyền riêng rỗng; ghi mã người dùng vào log để chủ shop xếp lại |
+| Không có gán nào | chưa xếp nhóm, không quyền nào |
+
+Không ai được thêm quyền. Người gán theo một kho mất các khóa mà mô hình cũ không cho hiệu lực ở gán theo kho: khóa quản
+trị toàn shop và khóa theo Page. Người gán theo một Page cũng vậy, và không có `order.create` (mô hình cũ chặn họ tạo đơn
+ở mọi kho).
+
+**Cột `page_ids`** (không có trong bản nháp của plan): người cũ gán theo một Page mà chuyển thành "mọi Page" là được thêm
+quyền đọc hội thoại, trái luật trên. Cột giữ giới hạn Page đó, chỉ được có khi chưa xếp nhóm (CHECK); xếp nhóm là về mọi
+Page. Khi không còn ai có `page_ids` thì xóa cột bằng một migration sau.
+
+Năm vai trò cũ (`manager`, `sale`, `warehouse`, `accountant`, `affiliate_manager`) và mọi `custom_*` chuyển `archived`
+trong cùng transaction, sau khi đã chuyển người.
+
+## Đường lui về bản trước
+
+`user_role_grants` và `role_permissions` của vai trò cũ không bị xóa hay sửa. Lần chuyển ghi một dòng audit
+`identity.role.archive` cho mỗi vai trò vừa lưu trữ. Quay về bản trước:
+
+1. Chạy lại bản cũ của máy chủ. Bản cũ chỉ đọc `user_role_grants`; bảng và view mới nằm yên.
+2. Mở lại vai trò, trong ngữ cảnh từng shop, bằng chủ bảng:
+
+   ```sql
+   UPDATE identity.roles AS r SET status = 'active', version = version + 1
+   WHERE r.status = 'archived' AND r.id::text IN (
+     SELECT entity_id FROM identity.audit_logs
+     WHERE action = 'identity.role.archive' AND actor_type = 'system');
+   ```
+
+Mất: mọi thay đổi nhóm, kho làm sau khi chuyển; người tạo sau khi chuyển chưa có quyền ở bản cũ; người bị hạ quyền ở mô
+hình mới có lại quyền cũ, nên phải rà lại trước khi mở cho nhân viên. Muốn chuyển lại lần nữa thì xóa các dòng
+`staff_access` trước khi chạy migrate, vì người đã có dòng không được chuyển lại.
+
+Trong lúc đổi bản, tiến trình bản cũ còn chạy sau migrate thấy vai trò đã lưu trữ nên nhân viên (trừ chủ) bị từ chối cho
+tới khi bản mới lên. Đây là phía an toàn: mất quyền tạm thời, không thừa quyền.
+
+## Kiểm ở đâu
+
+`internal/modules/identity`: `functions_test.go` (số dòng, ô tích, khóa không trùng, mọi khóa có chỗ), `convert_test.go`
+(không ai thêm quyền, chạy lại không đổi), `access_staff_test.go` (xếp nhóm, kho, chủ, shop khác).
+`internal/httpapi`: `function_rows_test.go` (tích một dòng là gọi được API của dòng đó), `staff_access_test.go`.
