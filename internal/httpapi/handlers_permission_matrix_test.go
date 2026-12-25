@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/logging"
 )
@@ -188,6 +189,10 @@ func TestOwnPermissions_ReplaceRole(t *testing.T) {
 	t.Parallel()
 	e := newStaffAPIEnv(t)
 	k := e.ids[staffK]
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error { // listOrders đọc theo người bán mặc định
+		_, err := catalog.EnsureDefaultSeller(t.Context(), tx, e.tenant)
+		return err
+	})
 	orders := func() int { return e.do(http.MethodGet, "/api/v1/orders", staffK, "", "").Code }
 	if code := orders(); code != http.StatusOK {
 		t.Fatalf("K theo nhóm: listOrders %d", code)

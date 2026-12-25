@@ -27,7 +27,7 @@ func rowInState(t *testing.T, state identity.FunctionState) string {
 	t.Helper()
 	i := slices.IndexFunc(leafRows(), func(r identity.FunctionRow) bool { return r.State == state })
 	if i < 0 {
-		t.Skipf("không còn dòng nào ở trạng thái %s", state)
+		t.Fatalf("không còn dòng nào ở trạng thái %s: bỏ ca này", state)
 	}
 	return leafRows()[i].ID
 }
