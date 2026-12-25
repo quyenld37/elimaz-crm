@@ -19,14 +19,19 @@ export function visibleBlocks(can: (permission: string) => boolean): BlockKey[] 
   return BLOCK_PERMISSION.filter(([, p]) => can(p)).map(([key]) => key);
 }
 
-/** % so kỳ trước; kỳ trước bằng 0 thì không có. */
+/** % so kỳ trước; kỳ trước bằng 0 hoặc lỗ thì không có (chia cho số âm ra mũi tên ngược nghĩa). */
 export function changePct(now: number, prev: number): number | null {
-  return prev === 0 ? null : ((now - prev) / prev) * 100;
+  return prev <= 0 ? null : ((now - prev) / prev) * 100;
 }
 
 /** Tỷ trọng %; tổng bằng 0 thì không có. */
 export function share(part: number, total: number): number | null {
   return total === 0 ? null : (part / total) * 100;
+}
+
+/** %DT = lợi nhuận chia doanh thu; chưa có giá vốn hoặc doanh thu bằng 0 thì không có. */
+export function profitPct(t: { revenue: number; profit?: number | null }): number | null {
+  return t.profit === undefined || t.profit === null ? null : share(t.profit, t.revenue);
 }
 
 /** Giá trị trung bình một đơn, làm tròn đến đồng; 0 đơn thì không có. */
@@ -55,6 +60,13 @@ export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {
   facebook: "Facebook",
   web: "API",
   unknown: "Chưa rõ kênh",
+};
+/** Màu theo kênh, không theo thứ hạng; chung cho bảng và biểu đồ. Màu chính (chart-1) để dành cho cột hôm nay. */
+export const CHANNEL_COLOR: Readonly<Record<Channel, string>> = {
+  manual: "var(--chart-2)",
+  facebook: "var(--chart-3)",
+  web: "var(--chart-4)",
+  unknown: "var(--chart-6)",
 };
 export const CHANNEL_ORDER: readonly Channel[] = ["manual", "facebook", "web", "unknown"];
 

@@ -76,6 +76,11 @@
   --st-gray-line: #dadfe6;
   --st-gray-fg: #475569;
   --st-gray-dot: #94a3b8;
+  /* Đơn Mới: nền đặc như Nhanh, để khác hẳn sắc sky nhạt của Đã xác nhận. */
+  --st-blue-bg: #2563eb;
+  --st-blue-line: #2563eb;
+  --st-blue-fg: #ffffff;
+  --st-blue-dot: #ffffff;
   --st-violet-bg: #f2ecff;
   --st-violet-line: #d6c6fc;
   --st-violet-fg: #6527d6;
@@ -165,6 +170,10 @@
   --color-st-gray-line: var(--st-gray-line);
   --color-st-gray-fg: var(--st-gray-fg);
   --color-st-gray-dot: var(--st-gray-dot);
+  --color-st-blue-bg: var(--st-blue-bg);
+  --color-st-blue-line: var(--st-blue-line);
+  --color-st-blue-fg: var(--st-blue-fg);
+  --color-st-blue-dot: var(--st-blue-dot);
   --color-st-violet-bg: var(--st-violet-bg);
   --color-st-violet-line: var(--st-violet-line);
   --color-st-violet-fg: var(--st-violet-fg);

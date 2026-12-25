@@ -44,12 +44,13 @@ làm tự chọn cách đơn giản và đẹp nhất. Mẫu nhìn được: mà
 
 **Màu mang nghĩa (nhãn trạng thái).**
 - Mỗi sắc có 4 biến `st-<sắc>-bg | line | fg | dot`. Chữ trên nền đã đo, đạt từ 4,5:1 trở lên.
-- **Không nhãn nào màu xanh dương**, để nhãn không lẫn với nút.
+- Chỉ nhãn **Mới** màu xanh dương, nền đặc chữ trắng như Nhanh (chủ shop 25/12/2026). Nhãn khác không dùng xanh dương.
 - Nhãn chỉ vẽ bằng `StatusBadge` (`shared/khung/status.tsx`), không màn nào tự chọn sắc.
 
 | Sắc | Nghĩa | Trạng thái đơn |
 |---|---|---|
-| violet | Đơn vừa vào | Mới |
+| blue | Đơn vừa vào, chưa ai xử lý | Mới |
+| violet | Đang nhặt hàng ở kho | (không dùng cho đơn) |
 | amber | Chờ người trong shop duyệt, cần chú ý | Chờ duyệt giảm giá; "Lưu ý" |
 | fuchsia | Chờ khách trả lời | Chờ khách |
 | orange | Kẹt, cần xử lý | Hết hàng, Xin hủy; số giảm giá |

@@ -7,7 +7,7 @@
 
 **Cách làm:** mỗi khối là một component tự gọi dữ liệu, tự báo lỗi, tự ẩn theo quyền. Màn thay `DangLamLai` ở `/bao-cao/tong-quan`. **Công nghệ:** React 19, TypeScript, shadcn, TanStack Query, recharts qua `components/ui/chart.tsx`, vitest. **Spec:** `docs/plan/tong-quan.md`, `DESIGN.md`. **Làn:** A.
 
-**Đổi so với plan module (đối số trên Nhanh 25/12):** Lợi nhuận ở Tổng quan của Nhanh không khớp báo cáo Doanh thu cùng kỳ. Theo luật đã chốt ở `tong-quan.md`, cột **Lợi nhuận** và **%DT** hiện **khóa**. Vì vậy bảng này không cần dòng "n dòng chưa có giá vốn".
+**Đổi so với plan module (đối số trên Nhanh 25/12):** Lợi nhuận ở Tổng quan của Nhanh không khớp báo cáo Doanh thu cùng kỳ. Bản đầu vì vậy khóa cột **Lợi nhuận** và **%DT**. **Chủ shop 25/12: phải hiện.** Màn đã hiện cả hai bằng dữ liệu giả, kèm "n dòng chưa có giá vốn"; máy chủ trả ở TQ-4 (`tong-quan-may-chu.md`).
 
 ## Chỗ dễ sai, người soát xem kỹ
 

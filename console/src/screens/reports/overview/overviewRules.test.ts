@@ -1,6 +1,6 @@
 // Số của Tổng quan: % so kỳ trước, tỷ trọng, giá trị trung bình, và khối nào hiện theo quyền (plan việc 1).
 import { describe, expect, it } from "vitest";
-import { averageOrder, changePct, costState, fillDays, share, visibleBlocks } from "./overviewRules";
+import { averageOrder, changePct, costState, fillDays, profitPct, share, visibleBlocks } from "./overviewRules";
 
 const only =
   (...perms: string[]) =>
@@ -13,6 +13,7 @@ describe("changePct", () => {
     expect(changePct(0, 100)).toBe(-100);
     expect(changePct(5, 0)).toBeNull();
     expect(changePct(0, 0)).toBeNull();
+    expect(changePct(50, -100)).toBeNull();
   });
 });
 
@@ -66,5 +67,17 @@ describe("costState", () => {
   it("có một phần thì kèm số mã còn thiếu; kho trống thì giá vốn là 0", () => {
     expect(costState({ ...base, costValue: 1_500_000, missingCost: 2 })).toEqual({ value: 1_500_000, missing: 2 });
     expect(costState({ quantity: 0, saleValue: 0, costValue: 0, missingCost: 0 })).toEqual({ value: 0, missing: 0 });
+  });
+});
+
+describe("profitPct", () => {
+  it("lợi nhuận chia doanh thu, lỗ thì âm", () => {
+    expect(profitPct({ revenue: 200, profit: 130 })).toBe(65);
+    expect(profitPct({ revenue: 200, profit: -20 })).toBe(-10);
+  });
+  it("chưa có giá vốn, thiếu quyền hoặc doanh thu bằng 0 thì không có", () => {
+    expect(profitPct({ revenue: 200, profit: null })).toBeNull();
+    expect(profitPct({ revenue: 200 })).toBeNull();
+    expect(profitPct({ revenue: 0, profit: 0 })).toBeNull();
   });
 });

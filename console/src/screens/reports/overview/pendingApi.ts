@@ -7,6 +7,10 @@ export interface Trio {
   revenue: number;
   orders: number;
   items: number;
+  /** Doanh thu trừ giá vốn. Không có khóa: người xem thiếu quyền giá vốn. null: chưa món nào có giá vốn. */
+  profit?: number | null;
+  /** Số dòng hàng chưa có giá vốn, chưa trừ vào lợi nhuận. Đi cùng khóa profit. */
+  missingCost?: number;
 }
 export interface ChannelRow {
   channel: "facebook" | "web" | "manual" | "unknown";

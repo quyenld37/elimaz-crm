@@ -21,7 +21,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBlock, Money, Section, formatCount } from "../../../shared/khung";
 import { dayLabel, periodText } from "../format";
 import { presetPeriod, previousRange, vnToday, weekday, type PeriodPreset } from "../period";
-import { CHANNEL_ORDER, CHANNEL_TEXT, dayTotal, fillDays, shortMoney, type Channel, type Day } from "./overviewRules";
+import {
+  CHANNEL_ORDER,
+  CHANNEL_COLOR,
+  CHANNEL_TEXT,
+  dayTotal,
+  fillDays,
+  shortMoney,
+  type Channel,
+  type Day,
+} from "./overviewRules";
 import { getSalesOverview } from "./pendingApi";
 
 type View = "total" | "lines" | "bars" | "compare";
@@ -41,13 +50,6 @@ const PERIODS: readonly (readonly [PeriodPreset, string])[] = [
   ["month", "Tháng này"],
 ];
 
-/** Màu theo kênh, không theo thứ hạng. Màu chính (chart-1) để dành cho cột hôm nay. */
-const COLOR: Readonly<Record<Channel, string>> = {
-  manual: "var(--chart-2)",
-  facebook: "var(--chart-3)",
-  web: "var(--chart-4)",
-  unknown: "var(--chart-6)",
-};
 /** Cột hôm nay: màu chính, mỗi kênh một độ đậm. */
 const TODAY_OPACITY: Readonly<Record<Channel, number>> = { manual: 1, facebook: 0.75, web: 0.55, unknown: 0.4 };
 const PREVIOUS_OPACITY = 0.35;
@@ -92,7 +94,7 @@ function Legend({ view, channels, today }: { view: View; channels: readonly Chan
   const items =
     view === "total"
       ? [{ name: "Tổng doanh thu", color: "var(--foreground-mid)", opacity: 1 }]
-      : channels.map((c) => ({ name: CHANNEL_TEXT[c], color: COLOR[c], opacity: 1 }));
+      : channels.map((c) => ({ name: CHANNEL_TEXT[c], color: CHANNEL_COLOR[c], opacity: 1 }));
   if (today && (bars || view === "total")) items.push({ name: "Hôm nay", color: "var(--primary)", opacity: 1 });
   if (view === "compare") {
     items.push({ name: "Kỳ trước (cột nhạt)", color: "var(--chart-2)", opacity: PREVIOUS_OPACITY });
@@ -126,7 +128,7 @@ function DayNumbers({ row, channels, today }: { row: Row; channels: readonly Cha
       <ul className="flex flex-col gap-1">
         {channels.map((c) => (
           <li key={c} className="flex items-center gap-2">
-            <Swatch color={COLOR[c]} />
+            <Swatch color={CHANNEL_COLOR[c]} />
             <span className="mr-auto pr-2">{CHANNEL_TEXT[c]}</span>
             <span className="text-foreground-mid">{formatCount(row.day.channels[c].orders)} đơn</span>
             <Money value={row.day.channels[c].revenue} className="min-w-24 text-right font-semibold" />
@@ -218,7 +220,7 @@ function Plot({
                 key={c}
                 stackId="before"
                 dataKey={(r: Row) => r.before?.channels[c].revenue ?? 0}
-                fill={COLOR[c]}
+                fill={CHANNEL_COLOR[c]}
                 fillOpacity={PREVIOUS_OPACITY}
                 maxBarSize={16}
                 isAnimationActive={false}
@@ -234,7 +236,7 @@ function Plot({
                   key={`${c}-${date}`}
                   stackId="now"
                   dataKey={(r: Row) => value(r, date, c)}
-                  fill={date === "today" ? "var(--primary)" : COLOR[c]}
+                  fill={date === "today" ? "var(--primary)" : CHANNEL_COLOR[c]}
                   fillOpacity={date === "today" ? TODAY_OPACITY[c] : 1}
                   stroke="var(--card)"
                   // Cột mảnh (so sánh, nhiều ngày) không kẻ viền, kẻo viền ăn hết cột.
@@ -251,7 +253,7 @@ function Plot({
             <Line
               key={c}
               dataKey={(r: Row) => r.day.channels[c].revenue}
-              stroke={COLOR[c]}
+              stroke={CHANNEL_COLOR[c]}
               strokeWidth={2}
               dot={false}
               isAnimationActive={false}

@@ -36,7 +36,13 @@ function Blocks({ blocks, can }: { blocks: readonly BlockKey[]; can: (permission
     >
       {/* Một cột thì hai khung này tan ra, thứ tự khối theo lớp order. */}
       <div className="contents min-[1500px]:flex min-[1500px]:min-w-0 min-[1500px]:flex-col min-[1500px]:gap-6">
-        {has("channels") && <ChannelTable canStores={can("inventory.read")} canOrders={can("order.read")} />}
+        {has("channels") && (
+          <ChannelTable
+            canStores={can("inventory.read")}
+            canOrders={can("order.read")}
+            canCost={can("catalog.cost.read")}
+          />
+        )}
         {has("chart") && <RevenueChart canOrders={can("order.read")} />}
         {has("orders") && (
           <div className="max-[1499px]:-order-2">

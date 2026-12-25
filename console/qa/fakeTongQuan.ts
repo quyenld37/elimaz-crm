@@ -4,6 +4,7 @@
 // Thử ca khó bằng tham số trên địa chỉ TRANG (đọc qua Referer), ghép nhiều ca bằng dấu phẩy:
 //   ?thu=rong (kỳ này 0 đơn) · moi (kỳ trước 0 đơn) · giam (giảm so kỳ trước) · ty (số hàng tỷ) · cham (đang tải)
 //   dai (tên rất dài) · don999 (999 đơn mỗi ô) · chua-gia-von · rong cũng làm trống Đơn mới, Bán chạy, Tồn kho
+//   lo (bán lỗ) · thieu-gia-von (vài món chưa có giá vốn)
 //   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
 import { donGia, shipOrders, statusGroupCounts } from "./fakeDon.ts";
@@ -71,17 +72,26 @@ function overview(url: URL, cases: ReadonlySet<string>) {
   });
   const nowK = cases.has("rong") ? 0 : cases.has("giam") ? 0.4 : 1;
   const prevK = cases.has("moi") ? 0 : 1;
-  const channels = CHANNELS.map(({ channel }, i) => {
+  // Như máy chủ: thiếu quyền giá vốn thì không có khóa profit; chưa món nào có giá vốn thì null.
+  const withProfit = (t: Trio) => {
+    if (cases.has("bo-catalog.cost.read")) return t;
+    if (cases.has("chua-gia-von")) return { ...t, profit: null, missingCost: t.items };
+    const cost = t.items * (cases.has("lo") ? 480_000 : 128_000) * times;
+    return { ...t, profit: t.revenue - cost, missingCost: cases.has("thieu-gia-von") && t.items > 0 ? 1 : 0 };
+  };
+  const sums = CHANNELS.map(({ channel }, i) => {
     const sumOf = (list: readonly string[]) => list.reduce((s, d) => add(s, source(d, today, i)), zero());
     return { channel, now: scale(sumOf(dates), nowK), previous: scale(sumOf(before), prevK) };
   });
+  const totalOf = (of: "now" | "previous") => {
+    const t = withProfit(sums.reduce((s, c) => add(s, c[of]), zero()));
+    return "missingCost" in t && cases.has("thieu-gia-von") ? { ...t, missingCost: sums.length } : t;
+  };
+  const channels = sums.map((c) => ({ ...c, now: withProfit(c.now), previous: withProfit(c.previous) }));
   return {
     from,
     to,
-    total: {
-      now: channels.reduce((s, c) => add(s, c.now), zero()),
-      previous: channels.reduce((s, c) => add(s, c.previous), zero()),
-    },
+    total: { now: totalOf("now"), previous: totalOf("previous") },
     channels,
     days: dates.flatMap((date) =>
       CHANNELS.flatMap(({ channel }, i) => {

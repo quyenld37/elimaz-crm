@@ -1,12 +1,11 @@
-// Bảng Kênh bán (plan việc 1): dòng Tổng, dòng Đơn hàng mở ra từng kênh; mỗi số kèm % so kỳ trước. Ads, Lợi nhuận, %DT
-// khóa. Cửa hàng và kỳ nằm trên địa chỉ (?kho=…&ky=…). Khối hẹp hơn bảng: mỗi kênh một dòng gọn, bấm mở thêm.
+// Khối Kênh bán (plan việc 1): trên là bốn số tổng của kỳ, dưới là từng kênh; mỗi số kèm % so kỳ trước. Thiếu quyền giá
+// vốn thì ẩn Lợi nhuận, %DT. Ads khóa, tắt sẵn trong nút Cột. Cửa hàng và kỳ nằm trên địa chỉ (?kho=…&ky=…). Khối hẹp hơn bảng: mỗi kênh một dòng gọn, bấm mở thêm.
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Lock } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Lock } from "lucide-react";
 import { queryKey } from "../../../app/queryClient";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -30,7 +29,16 @@ import {
 import { periodText } from "../format";
 import { useReportWarehouses } from "../inventoryData";
 import { parsePeriod, presetPeriod, vnToday, writePeriod, type Period, type PeriodPreset } from "../period";
-import { CHANNEL_ORDER, CHANNEL_TEXT, averageOrder, changePct, oneDecimal, share } from "./overviewRules";
+import {
+  CHANNEL_COLOR,
+  CHANNEL_ORDER,
+  CHANNEL_TEXT,
+  averageOrder,
+  changePct,
+  oneDecimal,
+  profitPct,
+  share,
+} from "./overviewRules";
 import { getSalesOverview, type SalesOverview, type Trio } from "./pendingApi";
 
 /** 9 kỳ như Nhanh, mỗi hàng ba. */
@@ -46,28 +54,30 @@ const PERIODS: readonly (readonly [PeriodPreset, string])[] = [
   ["30d", "30 ngày"],
 ];
 
-type ColumnId = "channel" | "revenue" | "orders" | "average" | "items" | "ads" | "profit" | "margin";
+type ColumnId = "channel" | "revenue" | "share" | "orders" | "average" | "items" | "profit" | "margin" | "ads";
 
+// Tổng 770px, thêm SP/đơn là 860px: vừa cột trái của màn 1512.
 const COLUMNS: readonly ColumnSpec<ColumnId>[] = [
-  { id: "channel", label: "Kênh bán", width: 130, flex: true, locked: true },
-  { id: "revenue", label: "Doanh thu", width: 180 },
-  { id: "orders", label: "Số đơn", width: 140 },
-  { id: "average", label: "GTTB", width: 140 },
-  { id: "items", label: "SL SP trung bình", width: 130, optional: true },
-  { id: "ads", label: "Ads", width: 72 },
-  { id: "profit", label: "Lợi nhuận", width: 96 },
-  { id: "margin", label: "%DT", width: 72 },
+  { id: "channel", label: "Kênh bán", width: 110, flex: true, locked: true },
+  { id: "revenue", label: "Doanh thu", width: 140 },
+  { id: "share", label: "Tỷ trọng", width: 120 },
+  { id: "orders", label: "Số đơn", width: 80 },
+  { id: "average", label: "GTTB", width: 110 },
+  { id: "items", label: "SP/đơn", width: 90, optional: true },
+  { id: "profit", label: "Lợi nhuận", width: 140 },
+  { id: "margin", label: "%DT", width: 70 },
+  { id: "ads", label: "Ads", width: 70, optional: true },
 ];
-
-const LOCKED_COLUMNS: readonly ColumnId[] = ["ads", "profit", "margin"];
+const COLUMNS_NO_COST = COLUMNS.filter((c) => c.id !== "profit" && c.id !== "margin");
 
 interface Line {
   key: string;
   name: string;
+  color: string;
   now: Trio;
   previous: Trio;
-  /** Tổng của bảng, để tính tỷ trọng. */
-  total: Trio;
+  /** Tỷ trọng doanh thu trong cả bảng. */
+  share: number | null;
   /** Danh sách đơn lọc sẵn kênh và kỳ. */
   to?: string;
 }
@@ -81,8 +91,17 @@ function channelLines(data: SalesOverview, canOrders: boolean): Line[] {
       canOrders && channel !== "unknown"
         ? `/don?${new URLSearchParams({ channel, createdFrom: data.from, createdTo: data.to, orderType: "ship" }).toString()}`
         : undefined;
-    const line = { key: channel, name: CHANNEL_TEXT[channel], now: row.now, previous: row.previous };
-    return [{ ...line, total: data.total.now, ...(to === undefined ? {} : { to }) }];
+    return [
+      {
+        key: channel,
+        name: CHANNEL_TEXT[channel],
+        color: CHANNEL_COLOR[channel],
+        now: row.now,
+        previous: row.previous,
+        share: share(row.now.revenue, data.total.now.revenue),
+        ...(to === undefined ? {} : { to }),
+      },
+    ];
   });
 }
 
@@ -104,108 +123,162 @@ function Change({ now, previous }: { now: number | null; previous: number | null
   );
 }
 
-/** Một số: giá trị, dòng dưới là % so kỳ trước và tỷ trọng. */
-function Metric({
-  value,
-  change,
-  part,
-  big,
-}: {
-  value: ReactNode;
-  change: ReactNode;
-  part?: number | null;
-  big: boolean;
-}) {
+const perOrder = (t: Trio) => (t.orders === 0 ? null : t.items / t.orders);
+const averageOf = (t: Trio) => averageOrder(t.revenue, t.orders);
+const profitOf = (t: Trio) => t.profit ?? null;
+
+type MetricId = "revenue" | "orders" | "average" | "items" | "profit";
+
+/** Số của một ô và % so kỳ trước của nó. */
+function metric(id: MetricId, l: { now: Trio; previous: Trio }): { value: ReactNode; change: ReactNode } {
+  const money = (of: (t: Trio) => number | null) => {
+    const v = of(l.now);
+    return {
+      value: v === null ? "—" : <Money value={v} {...(v < 0 ? { className: "text-st-red-fg" } : {})} />,
+      change: <Change now={v} previous={of(l.previous)} />,
+    };
+  };
+  switch (id) {
+    case "revenue":
+      return money((t) => t.revenue);
+    case "average":
+      return money(averageOf);
+    case "profit":
+      return money(profitOf);
+    case "orders":
+      return {
+        value: formatCount(l.now.orders),
+        change: <Change now={l.now.orders} previous={l.previous.orders} />,
+      };
+    case "items": {
+      const v = perOrder(l.now);
+      return {
+        value: v === null ? "—" : oneDecimal(v),
+        change: <Change now={v} previous={perOrder(l.previous)} />,
+      };
+    }
+  }
+}
+
+function marginText(t: Trio): string {
+  const pct = profitPct(t);
+  return pct === null ? "—" : `${oneDecimal(pct)}%`;
+}
+
+/** Một ô của dải số tổng. */
+function Stat({ label, value, note, half }: { label: string; value: ReactNode; note: ReactNode; half?: boolean }) {
   return (
-    <div className="whitespace-nowrap tabular-nums">
-      <div className={big ? "text-big font-bold tracking-tight" : "text-sm font-semibold"}>{value}</div>
-      <div className="text-xs">
-        {change}
-        {part !== undefined && part !== null && <span className="text-foreground-mid"> · {oneDecimal(part)}%</span>}
-      </div>
+    // Khối hẹp: Doanh thu, Lợi nhuận mỗi số một hàng; Số đơn, GTTB chung một hàng.
+    <div className={cn("grow bg-card px-4 py-3 @min-[770px]:basis-auto", half === true ? "basis-[40%]" : "basis-full")}>
+      <dt className="text-small text-foreground-mid">{label}</dt>
+      <dd>
+        <div className="text-big font-bold tracking-tight whitespace-nowrap tabular-nums">{value}</div>
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-foreground-mid tabular-nums">{note}</div>
+      </dd>
     </div>
   );
 }
 
-function Locked() {
-  return <Lock aria-label="Đang khóa" className="ml-auto size-3.5 text-muted-foreground" />;
-}
-
-function metric(id: ColumnId, l: Line, big: boolean): ReactNode {
-  const { now, previous, total } = l;
-  switch (id) {
-    case "revenue":
-      return (
-        <Metric
-          big={big}
-          value={<Money value={now.revenue} />}
-          change={<Change now={now.revenue} previous={previous.revenue} />}
-          part={share(now.revenue, total.revenue)}
-        />
-      );
-    case "orders":
-      return (
-        <Metric
-          big={big}
-          value={formatCount(now.orders)}
-          change={<Change now={now.orders} previous={previous.orders} />}
-          part={share(now.orders, total.orders)}
-        />
-      );
-    case "average": {
-      const avg = averageOrder(now.revenue, now.orders);
-      return (
-        <Metric
-          big={big}
-          value={avg === null ? "—" : <Money value={avg} />}
-          change={<Change now={avg} previous={averageOrder(previous.revenue, previous.orders)} />}
-        />
-      );
-    }
-    case "items": {
-      const per = (t: Trio) => (t.orders === 0 ? null : t.items / t.orders);
-      const v = per(now);
-      return (
-        <Metric
-          big={big}
-          value={v === null ? "—" : oneDecimal(v)}
-          change={<Change now={v} previous={per(previous)} />}
-        />
-      );
-    }
-    case "ads":
-    case "profit":
-    case "margin":
-      return <Locked />;
-    case "channel":
-      return null;
-  }
-}
-
-function ChannelName({ line }: { line: Line }) {
-  if (line.to === undefined) return <span>{line.name}</span>;
+/** Tổng của kỳ: bốn số to, nhìn một lần là biết bán được bao nhiêu, lãi bao nhiêu. */
+function Totals({ data, canCost }: { data: SalesOverview; canCost: boolean }) {
+  const { total } = data;
+  const stat = (id: MetricId, label: string) => {
+    const m = metric(id, total);
+    return <Stat label={label} value={m.value} note={m.change} half={id !== "revenue"} />;
+  };
+  const profit = metric("profit", total);
+  const missing = total.now.missingCost ?? 0;
   return (
-    <Link to={line.to} className="font-semibold text-primary-strong hover:underline">
-      {line.name}
-    </Link>
+    // Kẻ ngăn là nền lộ qua khe 1px: số quá dài thì ô xuống dòng mà kẻ vẫn đúng.
+    <dl className="flex flex-wrap gap-px border-b bg-border">
+      {stat("revenue", "Doanh thu")}
+      {canCost && (
+        <Stat
+          label="Lợi nhuận"
+          value={
+            total.now.profit === null ? (
+              <span className="text-base font-semibold text-muted-foreground">Chưa có giá vốn</span>
+            ) : (
+              profit.value
+            )
+          }
+          note={
+            total.now.profit === null ? null : (
+              <>
+                {profit.change}
+                <span>{marginText(total.now)} doanh thu</span>
+                {missing > 0 && <span>{formatCount(missing)} dòng chưa có giá vốn</span>}
+              </>
+            )
+          }
+        />
+      )}
+      {stat("orders", "Số đơn")}
+      {stat("average", "GTTB")}
+    </dl>
   );
 }
 
+function ChannelName({ line }: { line: Line }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="size-2.5 shrink-0 rounded-full" style={{ background: line.color }} aria-hidden />
+      {line.to === undefined ? (
+        <span className="font-semibold">{line.name}</span>
+      ) : (
+        <Link to={line.to} className="font-semibold text-primary-strong hover:underline">
+          {line.name}
+        </Link>
+      )}
+    </span>
+  );
+}
+
+/** Thanh tỷ trọng doanh thu, cùng màu kênh trên biểu đồ. */
+function ShareBar({ line }: { line: Line }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="h-full rounded-full" style={{ width: `${String(line.share ?? 0)}%`, background: line.color }} />
+      </div>
+      <span className="w-8 text-right text-xs font-semibold tabular-nums">
+        {line.share === null ? "—" : `${String(Math.round(line.share))}%`}
+      </span>
+    </div>
+  );
+}
+
+function cell(id: ColumnId, l: Line): ReactNode {
+  switch (id) {
+    case "channel":
+      return <ChannelName line={l} />;
+    case "share":
+      return <ShareBar line={l} />;
+    case "margin":
+      return <span className="text-sm font-semibold tabular-nums">{marginText(l.now)}</span>;
+    case "ads":
+      return <Lock aria-label="Đang khóa" className="ml-auto size-3.5 text-muted-foreground" />;
+    default: {
+      const m = metric(id, l);
+      return (
+        <div className="whitespace-nowrap tabular-nums">
+          <div className="text-sm font-semibold">{m.value}</div>
+          <div className="text-xs">{m.change}</div>
+        </div>
+      );
+    }
+  }
+}
+
 function Rows({
-  data,
-  canOrders,
+  lines,
   columns: c,
   measure,
 }: {
-  data: SalesOverview;
-  canOrders: boolean;
+  lines: Line[];
   columns: Columns<ColumnId>;
   measure: Columns<ColumnId>["measure"];
 }) {
-  const [open, setOpen] = useState(true);
-  const total: Line = { key: "total", name: "Tổng", ...data.total, total: data.total.now };
-  const orders: Line = { ...total, key: "orders", name: "Đơn hàng" };
-  const lines = [total, orders, ...(open ? channelLines(data, canOrders) : [])];
   return (
     <div ref={measure}>
       <Table className="border-separate border-spacing-0" style={{ minWidth: c.total }}>
@@ -217,18 +290,11 @@ function Rows({
                 style={{ ...col.style, width: col.width }}
                 className={cn(
                   "border-b text-small font-semibold text-foreground-mid",
-                  col.id === "channel" ? "pl-4" : "text-right last:pr-4",
+                  col.id === "channel" ? "pl-4" : col.id === "share" ? "" : "text-right last:pr-4",
                   col.className,
                 )}
               >
-                {LOCKED_COLUMNS.includes(col.id) ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Lock aria-label="Đang khóa" className="size-3" />
-                    {col.label}
-                  </span>
-                ) : (
-                  col.label
-                )}
+                {col.label}
               </TableHead>
             ))}
           </TableRow>
@@ -242,31 +308,11 @@ function Rows({
                   style={col.style}
                   className={cn(
                     "border-b py-3 align-middle",
-                    col.id === "channel" ? "pl-4" : "text-right last:pr-4",
+                    col.id === "channel" ? "pl-4" : col.id === "share" ? "" : "text-right last:pr-4",
                     col.className,
                   )}
                 >
-                  {col.id !== "channel" ? (
-                    metric(col.id, l, l.key === "total")
-                  ) : l.key === "total" ? (
-                    <span className="text-base font-semibold">Tổng</span>
-                  ) : l.key === "orders" ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="-ml-2 font-semibold"
-                      aria-expanded={open}
-                      onClick={() => {
-                        setOpen(!open);
-                      }}
-                    >
-                      {open ? <ChevronDown /> : <ChevronRight />} Đơn hàng
-                    </Button>
-                  ) : (
-                    <span className="pl-6">
-                      <ChannelName line={l} />
-                    </span>
-                  )}
+                  {cell(col.id, l)}
                 </TableCell>
               ))}
             </TableRow>
@@ -277,60 +323,35 @@ function Rows({
   );
 }
 
-/** Khối hẹp: thẻ Tổng rồi mỗi kênh một dòng gọn (doanh thu, số đơn), bấm mở thêm. */
-function CompactList({
-  data,
-  canOrders,
-  columns: c,
-}: {
-  data: SalesOverview;
-  canOrders: boolean;
-  columns: Columns<ColumnId>;
-}) {
-  const total: Line = { key: "total", name: "Tổng", ...data.total, total: data.total.now };
-  const more = (l: Line) => (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pt-3">
-      {COLUMNS.filter((s) => s.id !== "channel" && s.id !== "revenue" && s.id !== "orders" && c.has(s.id)).map((s) => (
-        <div key={s.id}>
-          <dt className="text-xs text-foreground-mid">{s.label}</dt>
-          <dd className="*:ml-0">{metric(s.id, l, false)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+/** Khối hẹp: mỗi kênh một nhóm, đủ số ngay, không phải bấm mở. */
+function CompactList({ lines, columns: c }: { lines: Line[]; columns: Columns<ColumnId> }) {
   return (
     <ul className="divide-y">
-      <li className="px-4 py-3">
-        <div className="text-base font-semibold">Tổng</div>
-        <div className="pt-1">{metric("revenue", total, true)}</div>
-        <div className="flex items-baseline gap-2 pt-2">
-          <span className="text-xs text-foreground-mid">Số đơn</span>
-          <span className="text-sm font-semibold tabular-nums">{formatCount(total.now.orders)}</span>
-          <span className="text-xs">
-            <Change now={total.now.orders} previous={total.previous.orders} />
-          </span>
-        </div>
-        {more(total)}
-      </li>
-      {channelLines(data, canOrders).map((l) => (
-        <li key={l.key}>
-          <Collapsible className="group px-4 py-3">
-            <div className="flex items-start gap-3">
-              <div className="mr-auto min-w-0 text-sm">
-                <ChannelName line={l} />
-                <div className="text-xs text-foreground-mid tabular-nums">
-                  {formatCount(l.now.orders)} đơn · <Change now={l.now.orders} previous={l.previous.orders} />
+      {lines.map((l) => (
+        <li key={l.key} className="flex flex-col gap-2 px-4 py-3">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <ChannelName line={l} />
+            <span className="flex items-baseline gap-2">
+              <span className="text-xs">{metric("revenue", l).change}</span>
+              <span className="font-semibold">{metric("revenue", l).value}</span>
+            </span>
+          </div>
+          <ShareBar line={l} />
+          <dl className="flex flex-wrap justify-between gap-x-4 gap-y-2 tabular-nums">
+            {(["orders", "average", "items", "profit"] as const)
+              .filter((id) => c.has(id))
+              .map((id) => (
+                <div key={id}>
+                  <dt className="text-xs text-foreground-mid">{COLUMNS.find((s) => s.id === id)?.label}</dt>
+                  <dd className="text-sm font-semibold whitespace-nowrap">
+                    {metric(id, l).value}
+                    {id === "profit" && c.has("margin") && profitPct(l.now) !== null && (
+                      <span className="text-xs font-normal text-foreground-mid"> ({marginText(l.now)})</span>
+                    )}
+                  </dd>
                 </div>
-              </div>
-              <div className="text-right">{metric("revenue", l, false)}</div>
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label={`Xem thêm kênh ${l.name}`}>
-                  <ChevronDown className="group-data-[state=open]:rotate-180" />
-                </Button>
-              </CollapsibleTrigger>
-            </div>
-            <CollapsibleContent>{more(l)}</CollapsibleContent>
-          </Collapsible>
+              ))}
+          </dl>
         </li>
       ))}
     </ul>
@@ -417,9 +438,17 @@ function useFilters() {
   };
 }
 
-export function ChannelTable({ canStores, canOrders }: { canStores: boolean; canOrders: boolean }) {
+export function ChannelTable({
+  canStores,
+  canOrders,
+  canCost,
+}: {
+  canStores: boolean;
+  canOrders: boolean;
+  canCost: boolean;
+}) {
   const f = useFilters();
-  const columns = useColumns("crm.tong-quan.kenh", COLUMNS);
+  const columns = useColumns("crm.tong-quan.kenh", canCost ? COLUMNS : COLUMNS_NO_COST);
   const query = { from: f.period.from, to: f.period.to, warehouseIds: f.stores };
   const data = useQuery({
     queryKey: queryKey("reports.overview.sales", query),
@@ -461,19 +490,20 @@ export function ChannelTable({ canStores, canOrders }: { canStores: boolean; can
       ) : data.isError ? (
         <ErrorBlock error={data.error} what="bảng Kênh bán" onRetry={() => void data.refetch()} />
       ) : (
-        // 830px là bề rộng bảng ở các cột mặc định. Theo bề rộng của khối: tablet còn menu trái cũng không đủ chỗ.
+        // 770px là bề rộng bảng ở các cột mặc định. Theo bề rộng của khối: tablet còn menu trái cũng không đủ chỗ.
         <div className="@container">
-          <div className="@min-[830px]:hidden">
-            <CompactList data={data.data} canOrders={canOrders} columns={columns} />
+          <Totals data={data.data} canCost={canCost} />
+          <div className="@min-[770px]:hidden">
+            <CompactList lines={channelLines(data.data, canOrders)} columns={columns} />
           </div>
-          <div className="hidden @min-[830px]:block">
-            <Rows data={data.data} canOrders={canOrders} columns={columns} measure={columns.measure} />
+          <div className="hidden @min-[770px]:block">
+            <Rows lines={channelLines(data.data, canOrders)} columns={columns} measure={columns.measure} />
           </div>
         </div>
       )}
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
-        Doanh thu và Số đơn tính mọi đơn giao hàng tạo trong kỳ, kể cả đơn đã hủy hoặc hoàn. Mũi tên là % so với kỳ liền
-        trước. Mục có khóa sẽ làm sau.
+        Tính mọi đơn giao hàng tạo trong kỳ, kể cả đơn đã hủy hoặc hoàn. Mũi tên: so với kỳ liền trước.
+        {canCost && " Lợi nhuận = Doanh thu trừ giá vốn; %DT = Lợi nhuận chia Doanh thu."}
       </p>
     </Section>
   );
