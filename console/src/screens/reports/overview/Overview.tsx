@@ -54,6 +54,7 @@ function Blocks({ blocks, can }: { blocks: readonly BlockKey[]; can: (permission
           <Notices />
         </div>
       )}
+      {!side && <Notices />}
     </div>
   );
 }

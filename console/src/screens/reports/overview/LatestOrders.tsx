@@ -68,9 +68,10 @@ export function LatestOrders() {
                     <Icon className="size-4" aria-hidden />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{o.customerName}</span>
-                      <Money value={o.grandTotal} className="text-sm font-semibold" />
+                    {/* Tên dài cùng tiền lớn không đủ một dòng thì tiền xuống dòng dưới, tên giữ trọn bề rộng. */}
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="max-w-full truncate text-sm font-semibold">{o.customerName}</span>
+                      <Money value={o.grandTotal} className="ml-auto text-sm font-semibold" />
                     </span>
                     <span className="flex items-center gap-2">
                       <span className="min-w-0 flex-1 truncate text-xs text-foreground-mid tabular-nums">

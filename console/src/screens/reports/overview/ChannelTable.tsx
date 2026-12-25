@@ -1,11 +1,10 @@
 // Bảng Kênh bán (plan việc 1): dòng Tổng, dòng Đơn hàng mở ra từng kênh; mỗi số kèm % so kỳ trước. Ads, Lợi nhuận, %DT
-// khóa. Cửa hàng và kỳ nằm trên địa chỉ (?kho=…&ky=…). Điện thoại: mỗi kênh một thẻ.
+// khóa. Cửa hàng và kỳ nằm trên địa chỉ (?kho=…&ky=…). Khối hẹp hơn bảng: mỗi kênh một dòng gọn, bấm mở thêm.
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Lock } from "lucide-react";
 import { queryKey } from "../../../app/queryClient";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -50,7 +49,7 @@ const PERIODS: readonly (readonly [PeriodPreset, string])[] = [
 type ColumnId = "channel" | "revenue" | "orders" | "average" | "items" | "ads" | "profit" | "margin";
 
 const COLUMNS: readonly ColumnSpec<ColumnId>[] = [
-  { id: "channel", label: "Kênh bán", width: 150, flex: true, locked: true },
+  { id: "channel", label: "Kênh bán", width: 130, flex: true, locked: true },
   { id: "revenue", label: "Doanh thu", width: 180 },
   { id: "orders", label: "Số đơn", width: 140 },
   { id: "average", label: "GTTB", width: 140 },
@@ -278,8 +277,8 @@ function Rows({
   );
 }
 
-/** Điện thoại: thẻ Tổng rồi mỗi kênh một dòng gọn (doanh thu, số đơn), bấm mở thêm. */
-function PhoneList({
+/** Khối hẹp: thẻ Tổng rồi mỗi kênh một dòng gọn (doanh thu, số đơn), bấm mở thêm. */
+function CompactList({
   data,
   canOrders,
   columns: c,
@@ -420,7 +419,6 @@ function useFilters() {
 
 export function ChannelTable({ canStores, canOrders }: { canStores: boolean; canOrders: boolean }) {
   const f = useFilters();
-  const phone = useIsMobile();
   const columns = useColumns("crm.tong-quan.kenh", COLUMNS);
   const query = { from: f.period.from, to: f.period.to, warehouseIds: f.stores };
   const data = useQuery({
@@ -449,7 +447,7 @@ export function ChannelTable({ canStores, canOrders }: { canStores: boolean; can
             ))}
           </SelectContent>
         </Select>
-        <span className="text-xs text-foreground-mid tabular-nums max-md:order-last max-md:w-full">
+        <span className="text-xs text-foreground-mid tabular-nums max-lg:order-last max-lg:w-full">
           {periodText(f.period.from, f.period.to)}
         </span>
         <div className="ml-auto">
@@ -462,10 +460,16 @@ export function ChannelTable({ canStores, canOrders }: { canStores: boolean; can
         </div>
       ) : data.isError ? (
         <ErrorBlock error={data.error} what="bảng Kênh bán" onRetry={() => void data.refetch()} />
-      ) : phone ? (
-        <PhoneList data={data.data} canOrders={canOrders} columns={columns} />
       ) : (
-        <Rows data={data.data} canOrders={canOrders} columns={columns} measure={columns.measure} />
+        // 830px là bề rộng bảng ở các cột mặc định. Theo bề rộng của khối: tablet còn menu trái cũng không đủ chỗ.
+        <div className="@container">
+          <div className="@min-[830px]:hidden">
+            <CompactList data={data.data} canOrders={canOrders} columns={columns} />
+          </div>
+          <div className="hidden @min-[830px]:block">
+            <Rows data={data.data} canOrders={canOrders} columns={columns} measure={columns.measure} />
+          </div>
+        </div>
       )}
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
         Doanh thu và Số đơn tính mọi đơn giao hàng tạo trong kỳ, kể cả đơn đã hủy hoặc hoàn. Mũi tên là % so với kỳ liền

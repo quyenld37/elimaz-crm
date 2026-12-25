@@ -58,7 +58,14 @@ function Rows({ rows, canOpen }: { rows: readonly TopSeller[]; canOpen: boolean 
             <TableCell className="pl-4 text-foreground-mid tabular-nums">{i + 1}</TableCell>
             <TableCell className="py-2 whitespace-normal">
               {canOpen ? (
-                <Link to={`/san-pham/${r.productId}`} className="line-clamp-2 font-semibold hover:underline">
+                <Link
+                  to={`/san-pham/${r.productId}`}
+                  className="line-clamp-2 font-semibold hover:underline"
+                  onClick={(e) => {
+                    // Dòng cũng mở sản phẩm: để cả hai chạy thì phải bấm Quay lại hai lần.
+                    e.stopPropagation();
+                  }}
+                >
                   {r.name}
                 </Link>
               ) : (
