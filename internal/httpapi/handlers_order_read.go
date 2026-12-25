@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -437,6 +438,33 @@ func (h *handler) AddOrderNote(ctx context.Context, req *gen.AddOrderNoteRequest
 		}
 		return writtenNote{ID: n.ID, Body: string(n.Body), AuthorID: n.AuthorID, CreatedAt: n.CreatedAt}, nil
 	})
+}
+
+// ClaimOrder (POST /api/v1/orders/{id}/claim, order.update): ghi "nhận đơn" vào lịch sử thao tác, mỗi người mỗi đơn một lần;
+// lần sau vẫn 204, không ghi thêm. Đơn không có, đã xóa → 404.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ClaimOrder(ctx context.Context, params gen.ClaimOrderParams) (gen.ClaimOrderRes, error) {
+	if _, err := h.refusableWrite(ctx, http.StatusNoContent, isOrderChangeRefusal, "nhận đơn", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		seller, err := catalog.DefaultSeller(ctx, tx)
+		if err != nil {
+			return nil, fmt.Errorf("người bán mặc định: %w", err)
+		}
+		first, err := order.Claim(ctx, tx, seller, params.ID, u.UserID, orderAudit)
+		if err != nil || !first {
+			return nil, err //nolint:wrapcheck // sentinel của order
+		}
+		if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
+			TenantID: u.TenantID, ActorType: "staff", ActorID: u.UserID.String(), Action: order.ActionClaim,
+			EntityType: "order", EntityID: params.ID.String(), RequestID: RequestID(ctx),
+		}); err != nil {
+			return nil, fmt.Errorf("ghi audit %s: %w", order.ActionClaim, err)
+		}
+		return nil, nil //nolint:nilnil // 204 không có thân
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.ClaimOrderNoContent{}, nil
 }
 
 // orderDetailOut là thân getOrder (Task M2-24): orderOut của đơn cộng nhãn, phạm vi sửa, khách, mã, cảnh báo, phiếu trả,

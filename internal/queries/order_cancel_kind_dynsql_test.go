@@ -55,7 +55,7 @@ func (c *countSeed) cancelSeed(t *testing.T) map[orderview.CancelKind][]uuid.UUI
 }
 
 // Loại hủy (Task 635): số đếm mỗi loại bằng số dòng của OrderList lọc loại đó, cộng lại bằng nhãn cancelled; mỗi dòng
-// của danh sách mang đúng CancelKind (đơn chưa hủy xong, đơn khác: rỗng); lọc loại hủy đi cùng bộ lọc khác ("và");
+// của danh sách mang đúng CancelKind (đơn chưa hủy xong, đơn khác: rỗng); lọc loại hủy đi cùng nhãn là hợp;
 // loại lạ → ErrInvalidOrderFilter; tenant khác ra 0.
 func TestOrderCounts_CancelKinds(t *testing.T) {
 	t.Parallel()
@@ -138,20 +138,38 @@ func (c *countSeed) checkKindRows(t *testing.T, tx pgx.Tx) {
 	}
 }
 
-// checkKindFilters: nhiều loại là "hoặc", đi cùng nhãn là "và"; loại lạ → lỗi.
+// checkKindWithLabel: loại hủy đi cùng nhãn là hợp (tab "Hết hàng": đơn đang chờ hàng và đơn đã hủy vì hết hàng), số dòng
+// bằng số đếm của nhãn cộng số đếm của loại; cộng thêm nhãn cancelled không kéo loại hủy khác vào.
+func (c *countSeed) checkKindWithLabel(t *testing.T, tx pgx.Tx) {
+	t.Helper()
+	counts := c.counts(t, tx)
+	for _, l := range []orderview.LabelKey{orderview.LabelOutOfStock, orderview.LabelNew, orderview.LabelCancelRequested} {
+		want := counts.Labels[l] + counts.CancelKinds[orderview.CancelOutOfStock]
+		for _, labels := range [][]orderview.LabelKey{{l}, {l, orderview.LabelCancelled}} {
+			rows := c.rows(t, tx, queries.OrderFilter{CancelKinds: []orderview.CancelKind{orderview.CancelOutOfStock}, Labels: labels})
+			if int64(len(rows)) != want {
+				t.Errorf("Hết hàng cùng nhãn %v: %d dòng, muốn %d", labels, len(rows), want)
+			}
+			for _, r := range rows {
+				if r.Label != l && r.CancelKind != orderview.CancelOutOfStock {
+					t.Errorf("Hết hàng cùng nhãn %v có đơn %s nhãn %s, loại %q", labels, r.Code, r.Label, r.CancelKind)
+				}
+			}
+		}
+	}
+}
+
+// checkKindFilters: nhiều loại là "hoặc", đi cùng nhãn là hợp (nhãn cancelled chỉ còn các loại đã chọn); loại lạ → lỗi.
 func (c *countSeed) checkKindFilters(t *testing.T, tx pgx.Tx) {
 	t.Helper()
 	two := c.rows(t, tx, queries.OrderFilter{
 		CancelKinds: []orderview.CancelKind{orderview.CancelBySystem, orderview.CancelByCarrier},
 		Labels:      []orderview.LabelKey{orderview.LabelCancelled},
 	})
-	none := c.rows(t, tx, queries.OrderFilter{
-		CancelKinds: []orderview.CancelKind{orderview.CancelByCustomer},
-		Labels:      []orderview.LabelKey{orderview.LabelNew},
-	})
-	if len(two) != 5 || len(none) != 0 {
-		t.Errorf("hai loại + nhãn cancelled: %d dòng (muốn 5); loại hủy + nhãn Mới: %d dòng (muốn 0)", len(two), len(none))
+	if len(two) != 5 {
+		t.Errorf("hai loại + nhãn cancelled: %d dòng (muốn 5)", len(two))
 	}
+	c.checkKindWithLabel(t, tx)
 	_, _, err := queries.OrderList(t.Context(), tx, queries.OrderFilter{
 		SellerID:    c.own,
 		CancelKinds: []orderview.CancelKind{"la"},

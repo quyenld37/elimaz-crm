@@ -2749,6 +2749,14 @@ export type VariantSearchHit = {
      */
     sellable: boolean;
     saleStatus: ProductStatus;
+    /**
+     * Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
+     */
+    thumbnail?: ProductCover;
+    /**
+     * Có thể bán ở kho warehouseId, có thể âm; vắng khi không gửi kho hay không có quyền xem kho
+     */
+    available?: number;
 };
 
 /**
@@ -3492,7 +3500,7 @@ export type Note = {
 export type TimelineItem = {
     at: string;
     /**
-     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return.
+     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
      */
     kind: string;
     refId: string;
@@ -3926,7 +3934,10 @@ export type UpdateOrderRequest = {
     shippingFee?: Money;
     shipAddress?: ShipAddress;
     carrierNote?: string;
-    careBy?: string;
+    /**
+     * Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
+     */
+    careBy?: string | null;
     trafficSourceId?: string;
 };
 
@@ -12012,6 +12023,10 @@ export type SearchVariantsData = {
          * Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch (ô tìm của phiếu nhập, xuất)
          */
         activeOnly?: boolean;
+        /**
+         * Kho để tính available; người gọi không có inventory.read ở kho này thì kết quả không có available
+         */
+        warehouseId?: string;
     };
     url: '/api/v1/catalog/variants/search';
 };
@@ -13103,7 +13118,7 @@ export type ListOrdersData = {
          */
         packStep?: OrderPackStep;
         /**
-         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)
+         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635). Gửi cùng label thì lấy hợp: đơn hủy đúng loại cộng đơn có nhãn đó; nhãn cancelled khi đó chỉ còn các loại hủy đã chọn
          */
         cancelKind?: Array<OrderCancelKind>;
         /**
@@ -15153,6 +15168,39 @@ export type GetOrderTimelineResponses = {
 };
 
 export type GetOrderTimelineResponse = GetOrderTimelineResponses[keyof GetOrderTimelineResponses];
+
+export type ClaimOrderData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/claim';
+};
+
+export type ClaimOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ClaimOrderError = ClaimOrderErrors[keyof ClaimOrderErrors];
+
+export type ClaimOrderResponses = {
+    /**
+     * Đã ghi (hoặc đã nhận từ trước)
+     */
+    204: void;
+};
+
+export type ClaimOrderResponse = ClaimOrderResponses[keyof ClaimOrderResponses];
 
 export type AddOrderNoteData = {
     body: AddOrderNoteRequest;

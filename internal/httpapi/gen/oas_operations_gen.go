@@ -45,6 +45,7 @@ const (
 	CheckStaffEmailOperation                OperationName = "CheckStaffEmail"
 	ClaimConversationOperation              OperationName = "ClaimConversation"
 	ClaimLiveCommentOperation               OperationName = "ClaimLiveComment"
+	ClaimOrderOperation                     OperationName = "ClaimOrder"
 	CloseFlashSaleOperation                 OperationName = "CloseFlashSale"
 	CloseReturnOperation                    OperationName = "CloseReturn"
 	CloseWatchOperation                     OperationName = "CloseWatch"
