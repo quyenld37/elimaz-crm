@@ -6,7 +6,6 @@ import type {
   AffiliateBalances,
   AffiliateDetail,
   AffiliateListItem,
-  AffiliateSettings,
   AffiliateStatus,
   AffiliateTier,
   Attribution,
@@ -14,8 +13,10 @@ import type {
   FullPayoutProfile,
   LedgerEntry,
   MaskedPayoutProfile,
+  PayoutRunList,
   WebAffiliateLink,
 } from "../src/api/index.ts";
+import { caiDatGia } from "./fakeCtvCaiDat.ts";
 import { seedCtvOrder } from "./fakeDon.ts";
 import { kyChi, type PastPayout } from "./fakeKyChi.ts";
 
@@ -24,7 +25,6 @@ const DAY = 86_400_000;
 const WAIT = 14;
 const THRESHOLD = 200_000;
 const TAX_FROM = 5_000_000;
-const PILOT_MAX = 30;
 
 const FAMILY = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đặng", "Bùi", "Đỗ", "Ngô", "Dương", "Lý"];
 const MIDDLE = ["Thị", "Thu", "Ngọc", "Minh", "Phương", "Khánh"];
@@ -510,31 +510,6 @@ const listItem = (r: FakeCtvRow): AffiliateListItem => {
   };
 };
 
-/** ?thu=lech: sổ lệch, kỳ chi khóa; chua-thue: chưa xác nhận chính sách thuế; mot-nguoi: tắt luật hai người duyệt. */
-const ctvSettings = (thu: readonly string[] = []): AffiliateSettings => ({
-  mode: "pilot",
-  model: "last_click",
-  windowDays: 7,
-  codeBeatsLink: true,
-  proxyOrders: false,
-  approveWaitDays: WAIT,
-  requireCodSettled: false,
-  payoutThreshold: THRESHOLD,
-  twoPersonPayout: !thu.includes("mot-nguoi"),
-  twoPersonRules: false,
-  pilotMaxActive: PILOT_MAX,
-  openTiers: ["ctv", "koc", "strategic"],
-  burstThreshold: 3,
-  tax: {
-    rateBp: 1000,
-    threshold: TAX_FROM,
-    ...(thu.includes("chua-thue") ? {} : { confirmedAt: new Date(Date.now() - 100 * DAY).toISOString() }),
-  },
-  payoutsLocked: thu.includes("lech"),
-  activeCount: CTV_ROWS.filter((r) => r.affiliate.status === "active").length,
-  version: 1,
-});
-
 export interface Answer {
   status: number;
   body: unknown;
@@ -791,27 +766,6 @@ function exportFile(q: URLSearchParams): Answer {
   };
 }
 
-/** Lần đối soát gần nhất; ?thu=lech: sổ lệch, kỳ chi bị khóa. */
-const reconcileRuns = (mismatch: boolean): Answer => ({
-  status: 200,
-  body: {
-    items: [
-      {
-        id: idOf(4_000),
-        ranAt: ago(0.2),
-        ok: !mismatch,
-        findings: mismatch
-          ? [
-              { check: "commission_ledger", refId: idOf(4_001), got: 120_000, want: 80_000 },
-              { check: "payout_ledger", refId: idOf(4_002), got: 0, want: 1_250_000 },
-            ]
-          : [],
-      },
-    ],
-    payoutsLocked: mismatch,
-  },
-});
-
 /**
  * Đường của Sổ hoa hồng và Cần xem. ?thu= trên màn: rong, loi-so, loi-xem, cam (403), cham (đang tải), con-trang (Cần
  * xem còn trang sau), nguoi-khac (người khác xử lý trước), lech.
@@ -824,7 +778,7 @@ function money(
   thu: readonly string[],
   idem: string | undefined,
 ): Answer | undefined {
-  const match = /^\/affiliate-(commissions|attributions|reconcile-runs)(\/.*)?$/u.exec(path);
+  const match = /^\/affiliate-(commissions|attributions)(\/.*)?$/u.exec(path);
   if (match === null) return undefined;
   const [, kind, rest = ""] = match;
   if (method === "GET") {
@@ -836,7 +790,6 @@ function money(
   }
   const empty = thu.includes("rong");
   if (thu.includes("con-trang")) q.set("limit", "1");
-  if (kind === "reconcile-runs") return method === "GET" ? reconcileRuns(thu.includes("lech")) : undefined;
   if (kind === "commissions") {
     if (rest === "") {
       const rows = empty ? [] : filtered(q);
@@ -1066,6 +1019,15 @@ function reveal(r: FakeCtvRow, idem: string | undefined): Answer {
   return { status: 200, body: r.profile };
 }
 
+const CAI_DAT = caiDatGia({
+  rows: CTV_ROWS,
+  trialClosed: () =>
+    (KY_CHI.handle("GET", "/affiliate-payout-runs", {}, [], (work) => work())?.body as PayoutRunList).items.some(
+      (r) => r.kind === "trial" && r.status === "closed",
+    ),
+});
+const ctvSettings = (thu: readonly string[] = []) => CAI_DAT.settings(thu);
+
 const KY_CHI = kyChi({
   rows: CTV_ROWS,
   commissions: COMMISSIONS,
@@ -1110,11 +1072,12 @@ export function ctvGia(
   const can = (permission: string) => !off.includes(`bo-${permission}`);
   const manage = can("affiliate.manage");
   const path = url.pathname.replace(/^\/api\/v1/u, "");
+  const cd = CAI_DAT.handle(method, path, url.searchParams, body, off, (work) => once(idem, work));
+  if (cd !== undefined) return cd;
   const own = money(method, path, new URLSearchParams(url.searchParams), body, off, idem);
   if (own !== undefined) return own;
   const run = KY_CHI.handle(method, path, body, off, (work) => once(idem, work));
   if (run !== undefined) return run;
-  if (method === "GET" && path === "/affiliate-settings") return { status: 200, body: ctvSettings(off) };
   if (path === "/affiliates") {
     if (method === "GET") return list(url.searchParams);
     return method === "POST" ? once(idem, () => create(body)) : undefined;

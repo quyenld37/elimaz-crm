@@ -7,6 +7,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { AffiliateList } from "./AffiliateList";
 import { LedgerScreen } from "./LedgerScreen";
 import { PayoutRuns } from "./PayoutRuns";
+import { CtvSettings } from "./settings/CtvSettings";
 
 /** Đường /ctv/:id mở đúng hồ sơ đó trên danh sách. */
 function AffiliateRedirect() {
@@ -55,7 +56,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "CTV",
     permission: "affiliate.read",
     order: 60,
-    element: <DangLamLai />,
+    element: <CtvSettings />,
   },
   // Trang con ẩn, order lớn: đứng sau các đường cố định để "so", "ky-chi"… không bị đọc thành :id.
   {
