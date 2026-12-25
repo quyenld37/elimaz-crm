@@ -82,6 +82,35 @@ const fail = (status: number, error: string, extra: Obj = {}) => ({
   body: { error, ...extra, request_id: "qa-7f3a2c" },
 });
 
+/** Ảnh đại diện như ProductCover của máy chủ; mẫu chưa có ảnh thì không có trường. */
+export const imageOf = (p: Product): Obj =>
+  p.photo === undefined || p.photo === ""
+    ? {}
+    : { image: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] } };
+
+/** Thân StockDocument: dòng kèm tên, mã, ảnh; giá nhập chỉ cho người xem được giá. */
+export function docOut(doc: Obj, lines: readonly Obj[]): Obj {
+  return {
+    ...doc,
+    lines: lines.flatMap((l) => {
+      const hit = find(String(l.variantId));
+      if (hit === undefined) return [];
+      return {
+        variantId: l.variantId,
+        productId: hit.p.id,
+        sku: hit.v.sku,
+        barcode: hit.v.barcode,
+        productName: hit.p.name,
+        color: hit.v.color,
+        size: hit.v.size,
+        quantity: l.quantity,
+        ...(view.gia !== false && typeof l.unitCost === "number" ? { unitCost: l.unitCost } : {}),
+        ...imageOf(hit.p),
+      };
+    }),
+  };
+}
+
 /** Sửa (PUT /posted) và xóa (POST /delete) phiếu lập tay đã ghi sổ; undefined: đường khác. */
 export function suaXoaPhieu(method: string, path: string, b: Obj): { status: number; body: unknown } | undefined {
   const m = /^\/inventory\/documents\/([^/]+)\/(posted|delete)$/u.exec(path);
@@ -119,10 +148,21 @@ export function suaXoaPhieu(method: string, path: string, b: Obj): { status: num
   p.note = String(b.note);
   p.source = b.party === "supplier" ? "supplier" : "other";
   p.version += 1;
-  return {
-    status: 200,
-    body: { id: m[1], code: p.code, warehouseId: p.warehouseId, status: "posted", version: p.version, lines },
+  const doc = {
+    id: m[1],
+    code: p.code,
+    warehouseId: p.warehouseId,
+    kind: p.direction === "in" ? "import" : "export",
+    status: "posted",
+    party: p.source,
+    supplierName: "",
+    note: p.note,
+    version: p.version,
+    createdAt: p.at,
+    postedAt: p.at,
   };
+  const priced = lines.map((l) => ({ ...l, unitCost: l.unitPrice }));
+  return { status: 200, body: docOut(doc, priced) };
 }
 
 const HOUR = 3_600_000;
@@ -252,79 +292,103 @@ export const PHIEU: Phieu[] = [...history(), ...busy()];
 const priceOf = (p: Phieu, l: Dong) => (view.gia === false && p.source !== "delivery" ? undefined : l.unitPrice);
 const warehouseName = (wid: string) => WAREHOUSES.find((w) => w.id === wid)?.name ?? "";
 
-function rowOf(p: Phieu): Obj {
-  const priced = p.lines.flatMap((l) => {
-    const price = priceOf(p, l);
-    return price === undefined ? [] : [price * l.quantity];
-  });
-  const { lines, ...rest } = p;
+/** Một dòng của phiếu kèm tên, mã, ảnh, tiền; mẫu đã mất thì bỏ. */
+function lineOf(p: Phieu, l: Dong): { productId: string; line: Obj } | undefined {
+  const hit = find(l.variantId);
+  if (hit === undefined) return undefined;
+  const unitPrice = priceOf(p, l);
   return {
-    ...rest,
-    warehouseName: warehouseName(p.warehouseId),
-    skus: lines.length,
-    units: lines.reduce((n, l) => n + l.quantity, 0),
-    ...(priced.length === 0 ? {} : { total: priced.reduce((a, b) => a + b, 0) }),
-    editable: manualSource(p.source),
+    productId: hit.p.id,
+    line: {
+      variantId: l.variantId,
+      sku: hit.v.sku,
+      productName: hit.p.name,
+      color: hit.v.color,
+      size: hit.v.size,
+      quantity: l.quantity,
+      ...(unitPrice === undefined ? {} : { unitPrice, total: unitPrice * l.quantity }),
+      ...imageOf(hit.p),
+    },
+  };
+}
+
+/** Trường chung của dòng danh sách và dòng xuất nhập, chỉ những gì có giá trị. */
+const about = (p: Phieu): Obj => ({
+  code: p.code,
+  at: p.at,
+  warehouseId: p.warehouseId,
+  warehouseName: warehouseName(p.warehouseId),
+  direction: p.direction,
+  source: p.source,
+  note: p.note,
+  createdByName: p.createdByName,
+  customerName: p.customerName,
+  orderCode: p.orderCode,
+  orderId: p.orderId,
+});
+
+const editable = (p: Phieu) => manualSource(p.source) && p.documentId !== undefined;
+
+function rowOf(p: Phieu): Obj {
+  // Tổng chỉ có khi mọi dòng có giá (kiểm kho, dòng thiếu giá, thiếu quyền giá thì không).
+  const prices = p.lines.map((l) => priceOf(p, l));
+  const total = prices.every((x) => x !== undefined)
+    ? p.lines.reduce((n, l, i) => n + (prices[i] ?? 0) * l.quantity, 0)
+    : undefined;
+  return {
+    ...about(p),
+    key: p.key,
+    documentId: p.documentId,
+    stocktakeId: p.stocktakeId,
+    skus: p.lines.length,
+    units: p.lines.reduce((n, l) => n + l.quantity, 0),
+    total,
+    editable: editable(p),
   };
 }
 
 function detailOf(p: Phieu): Obj {
   return {
     ...rowOf(p),
-    version: p.version,
+    ...(editable(p) ? { version: p.version } : {}),
+    // Dòng của phiếu (StockMoveLine) có productId, dòng xuất nhập (StockMoveLineItem) thì không.
     lines: p.lines.flatMap((l) => {
-      const found = find(l.variantId);
-      if (found === undefined) return [];
-      const unitPrice = priceOf(p, l);
-      return {
-        variantId: l.variantId,
-        productId: found.p.id,
-        sku: found.v.sku,
-        productName: found.p.name,
-        color: found.v.color,
-        size: found.v.size,
-        quantity: l.quantity,
-        ...(unitPrice === undefined ? {} : { unitPrice, total: unitPrice * l.quantity }),
-        ...(found.p.photo === undefined || found.p.photo === "" ? {} : { image: found.p.photo }),
-      };
+      const hit = lineOf(p, l);
+      return hit === undefined ? [] : { ...hit.line, productId: hit.productId };
     }),
   };
 }
 
-function lineRows(p: Phieu): Obj[] {
+function lineRows(p: Phieu): { productId: string; line: Obj }[] {
   return p.lines.flatMap((l) => {
-    const found = find(l.variantId);
-    if (found === undefined) return [];
-    const unitPrice = priceOf(p, l);
+    const hit = lineOf(p, l);
+    if (hit === undefined) return [];
     return {
-      id: `${p.key}:${l.variantId}`,
-      at: p.at,
-      warehouseId: p.warehouseId,
-      warehouseName: warehouseName(p.warehouseId),
-      direction: p.direction,
-      source: p.source,
-      variantId: l.variantId,
-      productId: found.p.id,
-      sku: found.v.sku,
-      productName: found.p.name,
-      color: found.v.color,
-      size: found.v.size,
-      quantity: l.quantity,
-      ...(unitPrice === undefined ? {} : { unitPrice, total: unitPrice * l.quantity }),
-      note: p.note,
-      ...(p.createdByName === undefined ? {} : { createdByName: p.createdByName }),
-      ...(p.customerName === undefined ? {} : { customerName: p.customerName }),
-      moveKey: p.key,
-      code: p.code,
-      ...(p.orderCode === undefined ? {} : { orderCode: p.orderCode }),
-      ...(p.orderId === undefined ? {} : { orderId: p.orderId }),
+      productId: hit.productId,
+      line: { ...about(p), ...hit.line, id: `${p.key}:${l.variantId}`, moveKey: p.key },
     };
   });
 }
 
+const DAY = 24 * HOUR;
+/** Khoảng ngày như máy chủ: không gửi `from` thì 30 ngày trước `to`. */
+function window_(q: URLSearchParams): { from: number; to: number } {
+  const to = Date.parse(q.get("to") ?? new Date().toISOString());
+  const from = q.get("from");
+  return { from: from === null ? to - 30 * DAY : Date.parse(from), to };
+}
+
+/** Tham số máy chủ từ chối (400 invalid_input). */
+function invalid(q: URLSearchParams): boolean {
+  const limit = Number(q.get("limit") ?? "50");
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return true;
+  if ((q.get("code") ?? "").trim() !== "") return false;
+  const { from, to } = window_(q);
+  return !(from < to && to - from <= 366 * DAY);
+}
+
 function matches(q: URLSearchParams): Phieu[] {
-  const from = Date.parse(q.get("from") ?? "1970-01-01");
-  const to = Date.parse(q.get("to") ?? "2100-01-01");
+  const { from, to } = window_(q);
   const code = (q.get("code") ?? "").trim().toUpperCase();
   const warehouseId = q.get("warehouseId");
   const direction = q.get("direction");
@@ -332,9 +396,8 @@ function matches(q: URLSearchParams): Phieu[] {
   return PHIEU.filter((p) => {
     const at = Date.parse(p.at);
     return (
-      at >= from &&
-      at < to &&
-      p.code.includes(code) &&
+      // Gõ mã: khớp đúng mã phiếu hay mã đơn, không theo ngày.
+      (code === "" ? at >= from && at < to : p.code === code || p.orderCode?.toUpperCase() === code) &&
       (warehouseId === null || p.warehouseId === warehouseId) &&
       (direction === null || p.direction === direction) &&
       (source === null || p.source === source)
@@ -368,13 +431,16 @@ export function khoGia(method: string, url: URL): { status: number; body: unknow
   if (view.che === `tai-${tab}`) return { status: 0, body: null, hang: true };
   if (view.che === `loi-${tab}`) return { status: 500, body: { error: "internal", request_id: "qa-7f3a2c" } };
   if (view.kho === false) return { status: 403, body: { error: "forbidden", request_id: "qa-7f3a2c" } };
+  if (invalid(q)) return fail(400, "invalid_input");
   if (!lines) return { status: 200, body: paged(q, view.che === "rong-phieu" ? [] : matches(q).map(rowOf)) };
   const productId = q.get("productId");
   const variantId = q.get("variantId");
   const rows = matches(q)
     .flatMap(lineRows)
     .filter(
-      (r) => (productId === null || r.productId === productId) && (variantId === null || r.variantId === variantId),
-    );
+      (r) =>
+        (productId === null || r.productId === productId) && (variantId === null || r.line.variantId === variantId),
+    )
+    .map((r) => r.line);
   return { status: 200, body: paged(q, rows) };
 }

@@ -200,7 +200,6 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
             <div className="text-xs text-foreground-mid tabular-nums">
               {warehouses.data?.find((w) => w.id === data.warehouseId)?.name} · {formatDateTime(data.createdAt)}
               {data.appliedAt !== undefined && ` · bù trừ ${formatDateTime(data.appliedAt)}`}
-              {data.startedBy !== undefined && ` · Người tạo: ${data.startedBy.name}`}
             </div>
           )}
         </div>

@@ -1,23 +1,18 @@
 // Sửa phiếu (?sua=<key>): đọc bản mới nhất của phiếu rồi mở form Nhập kho hay Xuất kho điền sẵn. Form giữ bản chụp lúc
 // mở; người khác vừa sửa thì "Tải lại" đọc bản mới và mở lại form.
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { getStockMove, type StockMoveDetail } from "../../api";
-import { ApiError, unwrap } from "../../app/errors";
-import { TOPICS, queryKey } from "../../app/queryClient";
+import type { StockMoveDetail } from "../../api";
+import { ApiError } from "../../app/errors";
 import { Button } from "@/components/ui/button";
 import { EmptyBlock, ErrorBlock, FullDialog, LoadingLines, failToast, usePerms } from "../../shared/khung";
 import { DocForm } from "./DocForm";
 import { moveActions } from "./moveActions";
+import { useStockMove } from "./useStockMove";
 
 export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () => void }) {
   const { can } = usePerms();
   const canPost = can("inventory.documents.post");
-  const move = useQuery({
-    queryKey: queryKey(TOPICS.balance, "move", moveKey),
-    queryFn: () => unwrap(getStockMove({ path: { key: moveKey } })),
-    refetchOnMount: "always",
-  });
+  const move = useStockMove(moveKey, { refetchOnMount: "always" });
   const [copy, setCopy] = useState<{ round: number; data: StockMoveDetail } | null>(null);
   // Không dựng form từ bản cũ trong bộ đệm.
   if (copy === null && move.isFetchedAfterMount && move.isSuccess) setCopy({ round: 0, data: move.data });

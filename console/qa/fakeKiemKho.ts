@@ -1,11 +1,11 @@
-// Kiểm kho giả cho hồ sơ "thuong" của dev:gia: đúng kiểu của API thật (Stocktake, StocktakeSummary, Balance). Bù trừ đổi
+// Kiểm kho giả cho hồ sơ "thuong" của dev:gia: đúng kiểu của API thật (Stocktake, StocktakeSummary). Bù trừ đổi
 // tồn thật qua ghiPhieu nên sinh phiếu "Bù trừ kiểm kho" ở màn Phiếu; phiếu bù trừ có sẵn ở đó mở ra đúng phiếu kiểm.
-// Thử: POST /api/v1/gia/san-pham {"che": "tai-kiem" | "loi-kiem" | "rong-kiem" | "tai-dem" | "loi-dem" | "loi-ten"};
+// Thử: POST /api/v1/gia/san-pham {"che": "tai-kiem" | "loi-kiem" | "rong-kiem" | "tai-dem" | "loi-dem"};
 // {"loi": "dem"} mất mạng khi ghi số đếm, {"loi": "bu"} khi Bù trừ, Hủy (thêm "sau": true: máy chủ đã làm, mất câu trả
 // lời); {"bu": false} thiếu quyền bù trừ; gửi {} là về như đầu (số đếm đang chờ tự gửi lại).
 // Người khác vừa quét: POST /api/v1/gia/san-pham/kiem-kho {"code": "<SKU>", "id": "<phiếu, bỏ trống: phiếu đang mở mới nhất>"}
 import { donGia } from "./fakeDon.ts";
-import { PHIEU, ghiPhieu } from "./fakeKho.ts";
+import { PHIEU, ghiPhieu, imageOf } from "./fakeKho.ts";
 import { DELETED, PRODUCTS, WAREHOUSES, id, stockOf, view, type Product, type Variant } from "./fakeSanPhamList.ts";
 
 type Obj = Record<string, unknown>;
@@ -124,8 +124,17 @@ const HANG: Reply = { status: 0, body: null, hang: true };
 function lineOf(c: Count, l: Line): Obj {
   const s = stockAt(l.variantId, c.warehouseId);
   const delta = l.counted - l.expectedOnShelf;
+  const hit = found(l.variantId);
   return {
     ...l,
+    productId: hit?.p.id,
+    productCode: hit?.p.code,
+    sku: hit?.v.sku,
+    barcode: hit?.v.barcode,
+    productName: hit?.p.name,
+    color: hit?.v.color,
+    size: hit?.v.size,
+    ...(hit === undefined ? {} : imageOf(hit.p)),
     delta,
     onHand: s.onHand,
     held: s.held,
@@ -136,16 +145,21 @@ function lineOf(c: Count, l: Line): Obj {
   };
 }
 
-const detail = (c: Count): Obj => ({ ...c, lines: c.lines.map((l) => lineOf(c, l)) });
+const startedBy = (c: Count) => c.by ?? (Number(c.code.slice(2)) % 7 === 2 ? LONG_STAFF : STAFF);
+
+function detail(c: Count): Obj {
+  const { lines, by, ...head } = c;
+  return { ...head, startedBy: by ?? startedBy(c), lines: lines.map((l) => lineOf(c, l)) };
+}
 
 function summary(c: Count): Obj {
   const deltas = c.lines.map((l) => l.counted - l.expectedOnShelf);
+  // StocktakeSummary không có version.
   const { lines, by, ...head } = c;
   return {
     ...head,
-    // StocktakeSummary không có version.
     version: undefined,
-    startedBy: by ?? (Number(c.code.slice(2)) % 7 === 2 ? LONG_STAFF : STAFF),
+    startedBy: by ?? startedBy(c),
     linesCounted: lines.length,
     unitsDelta: deltas.reduce((a, b) => a + b, 0),
     linesDiff: deltas.filter((d) => d !== 0).length,
@@ -230,38 +244,8 @@ function apply(c: Count): Reply {
       })),
     };
   });
-  return ok({ stocktake: detail(c), adjusted: diffs.length, shortages });
-}
-
-function balances(q: URLSearchParams): Reply {
-  if (view.che === "loi-ten") return fail(500, "internal");
-  const warehouseId = q.get("warehouseId") ?? "";
-  const all = PRODUCTS.flatMap((p) => p.variants.map((v) => ({ p, v })));
-  const from = Number(q.get("cursor") ?? "0");
-  const end = from + Number(q.get("limit") ?? "50");
-  const page = all.slice(from, end);
-  return ok({
-    ...(end < all.length ? { nextCursor: String(end) } : {}),
-    items: page.map(({ p, v }) => ({
-      variantId: v.id,
-      sku: v.sku,
-      barcode: v.barcode,
-      productCode: p.code,
-      productName: p.name,
-      color: v.color,
-      size: v.size,
-      productStatus: p.status,
-      variantStatus: v.status,
-      ...stockAt(v.id, warehouseId),
-    })),
-    products: [...new Set(page.map((x) => x.p))].map((p) => ({
-      productId: p.id,
-      productCode: p.code,
-      ...(p.photo === undefined || p.photo === ""
-        ? {}
-        : { cover: { imageId: p.id, status: "ready", variants: [{ width: 160, format: "jpeg", url: p.photo }] } }),
-    })),
-  });
+  // Máy chủ trả phiếu vừa bù trừ không kèm dòng.
+  return ok({ stocktake: { ...detail(c), lines: [] }, adjusted: diffs.length, shortages });
 }
 
 function listed(q: URLSearchParams): Reply {
@@ -302,7 +286,6 @@ function ghi(kind: "dem" | "bu", key: string, run: () => Reply): Reply {
 /** Trả lời giả cho các đường của kiểm kho; undefined: đường khác. */
 export function kiemKhoGia(method: string, url: URL, b: Obj, key: string): Reply | undefined {
   const call = `${method} ${url.pathname.replace("/api/v1", "")}`;
-  if (call === "GET /inventory/balances") return balances(url.searchParams);
   if (call === "POST /gia/san-pham/kiem-kho") {
     const c = list().find((x) => (typeof b.id === "string" ? x.id === b.id : x.status === "open"));
     return c === undefined ? fail(404, "not_found") : increment(c, String(b.code), 1);

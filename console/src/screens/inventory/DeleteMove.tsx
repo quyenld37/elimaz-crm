@@ -1,9 +1,8 @@
 // Hỏi lại trước khi xóa một phiếu lập tay. Xóa phiếu nhập làm tồn âm thì chỉ đúng mã, thiếu bao nhiêu.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { getStockMove } from "../../api";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { ApiError, errorMessage } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import {
 import { moveEditLines } from "./docProducts";
 import { editShortage } from "./documentRules";
 import { deletePostedStockDocument } from "./pendingApi";
+import { useStockMove } from "./useStockMove";
 
 export function DeleteMove({
   moveKey,
@@ -31,11 +31,7 @@ export function DeleteMove({
   onDeleted: () => void;
 }) {
   const qc = useQueryClient();
-  const move = useQuery({
-    queryKey: queryKey(TOPICS.balance, "move", moveKey),
-    queryFn: () => unwrap(getStockMove({ path: { key: moveKey } })),
-    refetchOnMount: "always",
-  });
+  const move = useStockMove(moveKey, { refetchOnMount: "always" });
   const remove = useWriteAction(deletePostedStockDocument);
   const data = move.isFetchedAfterMount ? move.data : undefined;
   const conflict = isConflict(remove.error);

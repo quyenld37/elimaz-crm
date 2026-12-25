@@ -1,11 +1,9 @@
 // Xem một phiếu (plan docs/plan/kho-hang.md việc 4): popup lớn trên danh sách, điện thoại là ngăn kéo, mở bằng ?xem=<key>.
 // Đầu và tổng đứng yên, chỉ các dòng cuộn.
-import { useQuery } from "@tanstack/react-query";
 import { Pencil, Trash2, X } from "lucide-react";
 import { Link } from "react-router";
-import { getStockMove, type StockMoveDetail, type StockMoveLine } from "../../api";
-import { ApiError, unwrap } from "../../app/errors";
-import { TOPICS, queryKey } from "../../app/queryClient";
+import type { StockMoveDetail, StockMoveLine } from "../../api";
+import { ApiError } from "../../app/errors";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -26,6 +24,7 @@ import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
 import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { Units } from "./MoveTable";
 import { moveActions } from "./moveActions";
+import { useStockMove } from "./useStockMove";
 
 const LATER = ["In phiếu", "Xuất dữ liệu", "Nhãn", "Ảnh", "Upload", "VAT", "Đơn vị tính", "Chiết khấu", "Ghi chú dòng"];
 
@@ -45,10 +44,7 @@ export function MoveDetail({
   onDelete: () => void;
 }) {
   const { can } = usePerms();
-  const move = useQuery({
-    queryKey: queryKey(TOPICS.balance, "move", moveKey),
-    queryFn: () => unwrap(getStockMove({ path: { key: moveKey } })),
-  });
+  const move = useStockMove(moveKey);
   const data = move.data;
   const actions = data === undefined ? [] : moveActions(data, { post: can("inventory.documents.post") });
   return (

@@ -6,7 +6,7 @@
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
-import { PHIEU, ghiPhieu, suaXoaPhieu, thieuHang } from "./fakeKho.ts";
+import { PHIEU, docOut, ghiPhieu, suaXoaPhieu, thieuHang } from "./fakeKho.ts";
 import {
   DELETED,
   PRODUCTS,
@@ -301,7 +301,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       status: "draft",
       supplierName: "",
       note: str(b.note),
-      ...(b.party === "other" ? { party: "other" } : {}),
+      party: b.party === "supplier" ? "supplier" : "other",
       version: 1,
       createdAt: new Date().toISOString(),
       lines: [],
@@ -313,7 +313,9 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     const d = DOCS.get(m[1] ?? "");
     if (d === undefined) return err(404, "not_found");
     if (Number(b.version) !== d.doc.version) return err(409, "version_conflict");
-    if (d.doc.status !== "draft") return err(409, "not_draft");
+    if (d.doc.status !== "draft") return err(409, "document_not_draft");
+    // Đổi giá nhập sản phẩm cần quyền xem giá vốn.
+    if (m[2] === "post" && b.updateImportPrice === true && view.gia === false) return err(403, "forbidden");
     // Xuất quá số có thể bán: cả phiếu không ghi, phiếu giữ nguyên như giao dịch máy chủ lùi lại.
     if (m[2] === "post" && d.doc.kind === "export") {
       const short = thieuHang(str(d.doc.warehouseId), d.lines);
@@ -343,10 +345,12 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       });
       for (const l of lines) {
         const v = PRODUCTS.flatMap((p) => p.variants).find((x) => x.id === l.variantId);
-        if (v !== undefined && d.doc.kind === "import" && l.unitPrice !== undefined) v.avgCost = l.unitPrice;
+        if (v === undefined || d.doc.kind !== "import" || l.unitPrice === undefined) continue;
+        v.avgCost = l.unitPrice;
+        if (b.updateImportPrice === true) v.costPrice = l.unitPrice;
       }
     }
-    return ok({ ...d.doc, lines: d.lines });
+    return ok(docOut(d.doc, d.lines));
   }
   if (path === "/files/uploads") {
     // Giới hạn của mục đích product_image (platform/files).
@@ -399,7 +403,7 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
     const doc = /^\/inventory\/documents\/([^/]+)$/u.exec(path)?.[1];
     if (doc !== undefined) {
       const d = DOCS.get(doc);
-      return d === undefined ? err(404, "not_found") : ok({ ...d.doc, lines: d.lines });
+      return d === undefined ? err(404, "not_found") : ok(docOut(d.doc, d.lines));
     }
     const file = /^\/files\/([^/]+)$/u.exec(path)?.[1];
     if (file !== undefined) return FILES.has(file) ? ok(fileInfo(file)) : undefined;
