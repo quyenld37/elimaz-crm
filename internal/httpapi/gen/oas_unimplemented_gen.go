@@ -2092,6 +2092,17 @@ func (UnimplementedHandler) GetShipmentCod(ctx context.Context, params GetShipme
 	return r, ht.ErrNotImplemented
 }
 
+// GetShopProfile implements getShopProfile operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường
+// business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có
+// trường.
+//
+// GET /api/v1/settings/shop
+func (UnimplementedHandler) GetShopProfile(ctx context.Context) (r GetShopProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetStockDocument implements getStockDocument operation.
 //
 // Một phiếu kho kèm dòng.
@@ -2287,7 +2298,8 @@ func (UnimplementedHandler) IncrementStocktakeLine(ctx context.Context, req *Inc
 // ListAdminUnits implements listAdminUnits operation.
 //
 // Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường.
-// parent không phải mã tỉnh có trong danh mục → items rỗng.
+// parent không phải mã tỉnh có trong danh mục → items rỗng. Chỉ cần đăng nhập
+// (CD-1): form đơn, Cài đặt chung và phí ship đều cần.
 //
 // GET /api/v1/admin-units
 func (UnimplementedHandler) ListAdminUnits(ctx context.Context, params ListAdminUnitsParams) (r ListAdminUnitsRes, _ error) {
@@ -3443,6 +3455,17 @@ func (UnimplementedHandler) PutCarrierCredentials(ctx context.Context, req *PutC
 //
 // PUT /api/v1/customer-tags/{tagId}/rule
 func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (r PutCustomerTagRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutShopProfile implements putShopProfile operation.
+//
+// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
+// SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước →
+// 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+//
+// PUT /api/v1/settings/shop
+func (UnimplementedHandler) PutShopProfile(ctx context.Context, req *PutShopProfileRequest, params PutShopProfileParams) (r PutShopProfileRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

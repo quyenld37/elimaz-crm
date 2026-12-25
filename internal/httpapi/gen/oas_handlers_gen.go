@@ -19348,6 +19348,73 @@ func (s *Server) handleGetShipmentCodRequest(args [1]string, argsEscaped bool, w
 	}
 }
 
+// handleGetShopProfileRequest handles getShopProfile operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường
+// business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có
+// trường.
+//
+// GET /api/v1/settings/shop
+func (s *Server) handleGetShopProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetShopProfileRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetShopProfileOperation,
+			OperationSummary: "Thông tin shop in lên phiếu; chưa nhập thì mọi ô rỗng, version 0 (CD-1)",
+			OperationID:      "getShopProfile",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetShopProfileRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetShopProfile(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetShopProfile(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetShopProfileResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetStockDocumentRequest handles getStockDocument operation.
 //
 // Một phiếu kho kèm dòng.
@@ -20881,7 +20948,8 @@ func (s *Server) handleIncrementStocktakeLineRequest(args [1]string, argsEscaped
 // handleListAdminUnitsRequest handles listAdminUnits operation.
 //
 // Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường.
-// parent không phải mã tỉnh có trong danh mục → items rỗng.
+// parent không phải mã tỉnh có trong danh mục → items rỗng. Chỉ cần đăng nhập
+// (CD-1): form đơn, Cài đặt chung và phí ship đều cần.
 //
 // GET /api/v1/admin-units
 func (s *Server) handleListAdminUnitsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -31733,6 +31801,107 @@ func (s *Server) handlePutCustomerTagRuleRequest(args [1]string, argsEscaped boo
 	}
 
 	if err := encodePutCustomerTagRuleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePutShopProfileRequest handles putShopProfile operation.
+//
+// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
+// SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước →
+// 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+//
+// PUT /api/v1/settings/shop
+func (s *Server) handlePutShopProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PutShopProfileOperation,
+			ID:   "putShopProfile",
+		}
+	)
+	params, err := decodePutShopProfileParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePutShopProfileRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PutShopProfileRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PutShopProfileOperation,
+			OperationSummary: "Ghi thông tin shop khi version còn khớp (sai → 409 version_conflict) (CD-1)",
+			OperationID:      "putShopProfile",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *PutShopProfileRequest
+			Params   = PutShopProfileParams
+			Response = PutShopProfileRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPutShopProfileParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PutShopProfile(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PutShopProfile(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePutShopProfileResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

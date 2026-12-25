@@ -8,8 +8,9 @@ import (
 
 // guard là chốt quyền toàn cục, mặc định từ chối (ADR-18 điểm 2; vùng rủi ro cao): mọi route không công khai đi qua
 // đây sau auth. Không có nhân viên trong ctx → 403 forbidden. Route Authenticated (x-authenticated, chỉ route đọc
-// trả dữ liệu của chính người gọi như /me (Task 315), hay danh mục không nhạy cảm mà nhiều màn cần như nguồn đơn
-// (PQ-1)) chỉ cần có nhân viên — auth đã từ chối thẻ sai và tài khoản bị khóa. Route khác: không khai quyền, hay identity.Can(user, route.Permission, nil) sai → 403. Quyền theo đích
+// trả dữ liệu của chính người gọi như /me, Task 315; hoặc dữ liệu danh mục không nhạy cảm của shop: tỉnh xã, thông tin
+// shop in lên phiếu (CD-1), nguồn đơn (PQ-1)) chỉ cần có nhân viên — auth đã từ chối thẻ sai và tài khoản bị
+// khóa. Route khác: không khai quyền, hay identity.Can(user, route.Permission, nil) sai → 403. Quyền theo đích
 // (conversation.read…) qua guard khi có ít nhất một grant; handler kiểm đích bằng identity.Can với Scope cụ thể.
 func guard(rt Route, next http.Handler) http.Handler {
 	perm := identity.Permission(rt.Permission)

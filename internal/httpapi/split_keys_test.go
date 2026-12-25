@@ -216,7 +216,7 @@ func suffixed(key, s string) string {
 	return key + s
 }
 
-// Migration 0817: vai trò cũ có customer.write xóa được khách sau khi chạy; mỗi khóa cũ sinh đúng các khóa mới của bảng
+// Migration 0824: vai trò cũ có customer.write xóa được khách sau khi chạy; mỗi khóa cũ sinh đúng các khóa mới của bảng
 // cặp; order.confirm, order.cancel không sinh khóa nào (không tự cấp quyền hủy); chạy lại không đổi gì.
 func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 	t.Parallel()
@@ -244,7 +244,7 @@ func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 
 	for range 2 {
 		if _, err := e.staff.Owner.Pool.Exec(t.Context(), splitBackfillSQL(t)); err != nil {
-			t.Fatalf("chạy khối điền của 0817: %v", err)
+			t.Fatalf("chạy khối điền của 0824: %v", err)
 		}
 	}
 	for old, added := range pairs {
@@ -267,10 +267,10 @@ func TestSplitKeys_MigrationKeepsAccess(t *testing.T) {
 	mustOK(t, "deleteCustomer sau migration", e.send(http.MethodPost, path, oldWriter, body), http.StatusOK)
 }
 
-// splitBackfillSQL: khối DO của migration 0817.
+// splitBackfillSQL: khối DO của migration 0824.
 func splitBackfillSQL(t *testing.T) string {
 	t.Helper()
-	raw, err := fs.ReadFile(migrations.FS, "0817_split_permissions_sales.sql")
+	raw, err := fs.ReadFile(migrations.FS, "0824_split_permissions_sales.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +278,7 @@ func splitBackfillSQL(t *testing.T) string {
 	_, rest, ok := strings.Cut(string(raw), begin)
 	block, _, closed := strings.Cut(rest, end)
 	if !ok || !closed {
-		t.Fatal("không thấy khối điền trong 0817")
+		t.Fatal("không thấy khối điền trong 0824")
 	}
 	return begin + block + end
 }
