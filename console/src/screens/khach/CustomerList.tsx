@@ -3,20 +3,14 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NavigationType, useNavigationType, useSearchParams } from "react-router";
-import { ChevronDown, Lock, Plus, Search, UserPlus, UserSearch } from "lucide-react";
+import { Lock, Search, UserPlus, UserSearch } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { countCustomers, listCustomers, type CustomerCounts } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,18 +20,18 @@ import {
   ColumnMenu,
   EmptyBlock,
   ErrorBlock,
-  LockedItem,
   LockedMenu,
   LockedItems,
   PageHeader,
   Pager,
   SIZES,
-  TEXT_LATER,
   formatCount,
   pageNav,
   useColumns,
   useDebounced,
   usePerms,
+  patchParams,
+  CreateMenu,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { CustomerDetail } from "./CustomerDetail";
@@ -46,7 +40,7 @@ import { DeleteCustomer } from "./DeleteCustomer";
 import { DeletedCustomers, deletedCountText, useDeletedCustomers } from "./DeletedCustomers";
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
-import { openPatch, patchParams } from "./detailParams";
+import { openPatch } from "./detailParams";
 import {
   TAB_FIELDS,
   TAB_PRESET,
@@ -177,11 +171,16 @@ export function CustomerList() {
         title="Khách hàng"
         actions={
           can("customer.write") ? (
-            <CreateButton
-              onCreate={() => {
-                edit("moi");
-              }}
-            />
+            <CreateMenu later="Nhập excel">
+              <DropdownMenuItem
+                className="py-1.5"
+                onSelect={() => {
+                  edit("moi");
+                }}
+              >
+                <UserPlus /> Thêm khách hàng
+              </DropdownMenuItem>
+            </CreateMenu>
           ) : undefined
         }
       />
@@ -345,26 +344,6 @@ export function CustomerList() {
 }
 
 const presetUrl = (tab: TabKey) => urlOf({ tab, ranges: TAB_PRESET[tab], page: 1 }).toString();
-
-/** Nhập tệp chưa làm: vẫn hiện, có khóa. */
-function CreateButton({ onCreate }: { onCreate: () => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="lg" className="h-10">
-          <Plus /> Thêm mới <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem className="py-1.5" onSelect={onCreate}>
-          <UserPlus /> Thêm khách hàng
-        </DropdownMenuItem>
-        <LockedItem text="Nhập excel" />
-        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 function CustomerTabs({
   tab,

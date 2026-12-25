@@ -28,12 +28,12 @@ import {
   TEXT_LATER,
   displayPhone,
   usePerms,
+  patchParams,
 } from "../../shared/khung";
 import { customerQuery } from "./customerQuery";
 import { DeleteCustomer } from "./DeleteCustomer";
 import { DetailInfo, phonesOf } from "./DetailInfo";
 import { DetailPurchases } from "./DetailPurchases";
-import { patchParams } from "./detailParams";
 
 export function CustomerDetail({
   id,

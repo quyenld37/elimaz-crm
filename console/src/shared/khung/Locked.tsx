@@ -1,5 +1,6 @@
 // Mục của Nhanh đã có chỗ trên màn nhưng chưa làm: chữ mờ, ổ khóa, không bấm được.
-import { ChevronDown, Lock } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChevronDown, Lock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "cn";
 
 export const TEXT_LATER = "Mục có khóa sẽ làm sau";
 
@@ -67,6 +69,24 @@ export function LockedMenu({
         {items.map((t) => (
           <LockedItem key={t} text={t} />
         ))}
+        <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Nút Thêm mới của danh sách: `children` là các mục bấm được, `later` là mục còn khóa. */
+export function CreateMenu({ later, className, children }: { later: string; className?: string; children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="lg" className={cn("h-10", className)}>
+          <Plus /> Thêm mới <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {children}
+        <LockedItem text={later} />
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1586,20 +1586,23 @@ Export của `console/src/shared/khung/index.ts`.
 ```ts
 export { EmptyBlock, ErrorBlock, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
 export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, formatMoney, maskPhone, moneyInput, parseMoney } from "./format"; // Số, tiền, ngày giờ thành chữ; SĐT che giữa.
-export { ORDER_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
+export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";
 export { ColumnMenu } from "./ColumnMenu"; // Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu.
 export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
-export { ColumnHead } from "./ColumnHead";
+export { ColumnHead, ColumnTable } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
-export { LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
+export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
+export type { FormReport } from "./FormDialog";
+export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
 export { Pager, SIZES, pageNav, pageRange } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { patchParams, useCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.

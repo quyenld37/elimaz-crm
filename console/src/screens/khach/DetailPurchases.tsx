@@ -30,8 +30,9 @@ import {
   pageNav,
   rangeQuery,
   vnMidnight,
+  patchParams,
+  useCursors,
 } from "../../shared/khung";
-import { patchParams } from "./detailParams";
 import { purchaseName } from "./purchaseName";
 
 const TYPES = [
@@ -55,12 +56,8 @@ export function DetailPurchases({ c }: { c: Customer }) {
     ...(type === "all" ? {} : { type }),
     limit: Number(size),
   };
-  // Con trỏ trang thuộc về một bộ lọc: đổi bộ lọc là về trang đầu.
-  const filterKey = JSON.stringify(filter);
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const cursors = at.key === filterKey ? at.cursors : [];
-  const cursor = cursors.at(-1);
-  const query = { ...filter, ...(cursor === undefined ? {} : { cursor }) };
+  const { cursors, page: after, goTo } = useCursors(filter);
+  const query = { ...filter, ...after };
   const list = useQuery({
     queryKey: queryKey("order.changed", "customer-purchases", c.id, query),
     placeholderData: keepPreviousData,
@@ -153,9 +150,7 @@ export function DetailPurchases({ c }: { c: Customer }) {
           onSize={(v) => {
             setSize(SIZES.find((s) => s === v) ?? "50");
           }}
-          {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, (next) => {
-            setAt({ key: filterKey, cursors: next });
-          })}
+          {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, goTo)}
         />
       )}
     </Card>

@@ -2,8 +2,8 @@
 // Thêm mới gửi một lệnh tạo. Sửa: SĐT và địa chỉ lưu ngay khi bấm; nút Lưu gửi họ tên, ngày sinh (chỉ ô đã đổi) rồi ghi
 // chú. Ghi một nửa thì nói phần nào đã lưu; bấm Lưu lại chỉ gửi phần còn thiếu.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Save, TriangleAlert, X } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Save, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { addCustomerNote, createCustomer, getCustomer, updateCustomer, type Customer } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AreaField } from "../../shared/AreaField";
 import {
   ErrorBlock,
-  FullDialog,
+  FormDialog,
   INPUT,
   LockedItems,
   Section,
@@ -28,6 +28,8 @@ import {
   displayPhone,
   isConflict,
   useLeaveGuard,
+  useReport,
+  type FormReport,
 } from "../../shared/khung";
 import { customerQuery } from "./customerQuery";
 import { AddressList, type AddressEditor } from "./AddressList";
@@ -77,29 +79,14 @@ export function CustomerForm({ id, onClose, onOpen }: Props & { id: string | und
   };
   const inner = { onClose: close, onOpen: open, report };
   return (
-    <FullDialog title={title} text="Nhập thông tin khách rồi lưu" onClose={close}>
-      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5 md:px-6">
-        <h2 className="text-2xl font-bold tracking-tight max-md:text-base">{title}</h2>
-        <Button variant="ghost" size="icon-lg" className="ml-auto" aria-label="Đóng" onClick={close}>
-          <X />
-        </Button>
-      </div>
+    <FormDialog title={title} text="Nhập thông tin khách rồi lưu" onClose={close}>
       {id === undefined ? <NewCustomer {...inner} onSaved={onOpen} /> : <EditLoader id={id} {...inner} />}
       {leave.ask}
-    </FullDialog>
+    </FormDialog>
   );
 }
 
-interface Inner extends Props {
-  /** Báo cho khung: còn chữ chưa lưu, đang ghi. Gọi (false, false) trước khi tự đóng form. */
-  report: (dirty: boolean, busy: boolean) => void;
-}
-
-function useReport({ report }: Inner, dirty: boolean, busy: boolean) {
-  useEffect(() => {
-    report(dirty, busy);
-  });
-}
+type Inner = Props & FormReport;
 
 /**
  * Mỗi lúc một lần Lưu. Lưu xong thì không nhận thêm: đường link đổi chậm một nhịp, cú bấm thứ hai còn trúng nút và sẽ

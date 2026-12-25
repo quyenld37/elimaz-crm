@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { oftenReturns } from "../../shared/CustomerBar";
 import { newOrderLink } from "../../shared/newOrder";
@@ -22,6 +22,7 @@ import {
   displayPhone,
   formatCount,
   formatDate,
+  ColumnTable,
 } from "../../shared/khung";
 import type { CustomerColumnId } from "./customerColumns";
 
@@ -241,53 +242,49 @@ export function DesktopTable({
     measure: Columns<CustomerColumnId>["measure"];
   }) {
   return (
-    <div ref={measure}>
-      {/* Kẻ nằm ở từng ô (border-separate): kẻ của dòng không đi theo cột ghim khi cuộn. */}
-      <Table className="table-fixed border-separate border-spacing-0" style={{ minWidth: columns.total }}>
-        <TableHeader className="sticky top-0 z-10 bg-muted">
-          <TableRow className="bg-inherit hover:bg-inherit">
+    <ColumnTable
+      measure={measure}
+      width={columns.total}
+      head={columns.shown.map((col) => (
+        <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
+          {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
+        </ColumnHead>
+      ))}
+    >
+      <TableBody>
+        {rows.map((c) => (
+          // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
+          <TableRow
+            key={c.id}
+            className="cursor-pointer border-0 bg-card transition-none hover:bg-muted"
+            onClick={(e) => {
+              openRow(e, () => {
+                onOpen(c.id);
+              });
+            }}
+          >
             {columns.shown.map((col) => (
-              <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-                {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
-              </ColumnHead>
+              <TableCell
+                key={col.id}
+                style={col.style}
+                className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
+              >
+                <CustomerCell
+                  id={col.id}
+                  c={c}
+                  columns={columns}
+                  can={can}
+                  onOpen={onOpen}
+                  onPurchases={onPurchases}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              </TableCell>
             ))}
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((c) => (
-            // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
-            <TableRow
-              key={c.id}
-              className="cursor-pointer border-0 bg-card transition-none hover:bg-muted"
-              onClick={(e) => {
-                openRow(e, () => {
-                  onOpen(c.id);
-                });
-              }}
-            >
-              {columns.shown.map((col) => (
-                <TableCell
-                  key={col.id}
-                  style={col.style}
-                  className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
-                >
-                  <CustomerCell
-                    id={col.id}
-                    c={c}
-                    columns={columns}
-                    can={can}
-                    onOpen={onOpen}
-                    onPurchases={onPurchases}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                  />
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </ColumnTable>
   );
 }
 

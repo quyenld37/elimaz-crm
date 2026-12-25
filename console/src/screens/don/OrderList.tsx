@@ -55,6 +55,7 @@ import {
   useColumns,
   usePerms,
   vnMidnight,
+  patchParams,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import {
@@ -97,17 +98,7 @@ function useFilters() {
   const set = (patch: Record<string, string>) => {
     // Còn mở popup đơn thì giữ dấu "đi từ màn khác", để đổi tab rồi đóng vẫn về đúng chỗ.
     const keep = (patch.don ?? sp.get("don") ?? "") !== "";
-    setSp(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v === "") next.delete(k);
-          else next.set(k, v);
-        }
-        return next;
-      },
-      { replace: true, ...(keep ? { state: from } : {}) },
-    );
+    setSp((prev) => patchParams(prev, patch), { replace: true, ...(keep ? { state: from } : {}) });
   };
   const tab = TABS.find((t) => t.key === sp.get("nhom") && t.slice !== undefined) ?? TABS[0];
   const status = STATUS_FILTERS.find((s) => s.key === sp.get("tt"));
