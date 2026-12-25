@@ -43,8 +43,7 @@ func TestSourceFunnel_NetAndSources(t *testing.T) {
 
 	const facebook = "facebook Facebook 17-6-11-1; facebook/nguồn Quảng cáo 17-6-11-1"
 	const manual = "manual Nhập tay 1-0-1-0; manual/none Không rõ nguồn 1-0-1-0"
-	onP1 := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID, PageIDs: []uuid.UUID{p1}}
-	none := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID}
+	onP1, none := e.pageScopes(p1)
 	for _, c := range []struct {
 		name string
 		s    DataScope

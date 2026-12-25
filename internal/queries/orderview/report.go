@@ -27,45 +27,61 @@ const (
 	ReportReturned       ReportColumn = "returned"        // Đã hoàn
 )
 
+// reportColumn là luật của một cột: các nhãn cột nhận; loại hủy cột nhận ("" khi không nhận đơn đã hủy); lost: cột thuộc
+// nhóm Hủy (gồm Hết hàng) hay Chuyển hoàn.
+type reportColumn struct {
+	key    ReportColumn
+	labels []LabelKey
+	kind   CancelKind
+	lost   bool
+}
+
+// reportColumns là bảng luật của 17 cột theo thứ tự. Hết hàng nhận cả đơn đang chờ hàng lẫn đơn đã hủy vì hết hàng; hai
+// cột CRM chưa có không nhận đơn nào.
+func reportColumns() []reportColumn {
+	return []reportColumn{
+		{key: ReportNew, labels: []LabelKey{LabelDraft, LabelNew, LabelAwaitingDiscountApproval}},
+		{key: ReportAwaiting, labels: []LabelKey{LabelAwaitingCustomer}},
+		{key: ReportConfirmed, labels: []LabelKey{LabelConfirmed}},
+		{key: ReportOutOfStock, labels: []LabelKey{LabelOutOfStock}, kind: CancelOutOfStock, lost: true},
+		{key: ReportTransfer},
+		{key: ReportPacking, labels: []LabelKey{LabelPacking}},
+		{key: ReportPacked, labels: []LabelKey{LabelPacked}},
+		{key: ReportAwaitingPickup, labels: []LabelKey{LabelAwaitingPickup}},
+		{key: ReportShipping, labels: []LabelKey{LabelShipping}},
+		{key: ReportDelivered, labels: []LabelKey{LabelDelivered}},
+		{key: ReportFailed, labels: []LabelKey{LabelDeliveryFailed}},
+		{key: ReportCancelCustomer, kind: CancelByCustomer, lost: true},
+		{key: ReportCancelSystem, kind: CancelBySystem, lost: true},
+		{key: ReportCancelCarrier, kind: CancelByCarrier, lost: true},
+		{key: ReportReturning, labels: []LabelKey{LabelReturning}, lost: true},
+		{key: ReportReturnConfirm, lost: true},
+		{key: ReportReturned, labels: []LabelKey{LabelReturned}, lost: true},
+	}
+}
+
 // ReportColumns trả 17 cột theo thứ tự; mỗi lần gọi một slice mới.
 func ReportColumns() []ReportColumn {
-	return []ReportColumn{
-		ReportNew, ReportAwaiting, ReportConfirmed, ReportOutOfStock, ReportTransfer, ReportPacking, ReportPacked,
-		ReportAwaitingPickup, ReportShipping, ReportDelivered, ReportFailed, ReportCancelCustomer, ReportCancelSystem,
-		ReportCancelCarrier, ReportReturning, ReportReturnConfirm, ReportReturned,
+	rules := reportColumns()
+	out := make([]ReportColumn, 0, len(rules))
+	for _, r := range rules {
+		out = append(out, r.key)
 	}
+	return out
 }
 
 // ReportLost cho biết cột c là đơn hoàn hủy: cả nhóm Hủy (gồm Hết hàng) và cả nhóm Chuyển hoàn.
 func ReportLost(c ReportColumn) bool {
-	return slices.Contains([]ReportColumn{
-		ReportOutOfStock, ReportCancelCustomer, ReportCancelSystem, ReportCancelCarrier,
-		ReportReturning, ReportReturnConfirm, ReportReturned,
-	}, c)
+	return slices.ContainsFunc(reportColumns(), func(r reportColumn) bool { return r.key == c && r.lost })
 }
 
-// ReportColumnLabels trả các nhãn của cột c, và loại hủy của cột ("" khi cột không nhận đơn đã hủy). Hết hàng nhận cả đơn
-// đang chờ hàng lẫn đơn đã hủy vì hết hàng. Cột CRM chưa có và cột lạ: không nhãn, không loại hủy.
+// ReportColumnLabels trả các nhãn của cột c, và loại hủy của cột ("" khi cột không nhận đơn đã hủy). Cột CRM chưa có và
+// cột lạ: không nhãn, không loại hủy.
 func ReportColumnLabels(c ReportColumn) ([]LabelKey, CancelKind) {
-	switch c {
-	case ReportNew:
-		return []LabelKey{LabelDraft, LabelNew, LabelAwaitingDiscountApproval}, ""
-	case ReportAwaiting:
-		return []LabelKey{LabelAwaitingCustomer}, ""
-	case ReportConfirmed, ReportPacking, ReportPacked, ReportAwaitingPickup, ReportShipping, ReportDelivered,
-		ReportReturning, ReportReturned:
-		return []LabelKey{LabelKey(c)}, ""
-	case ReportFailed:
-		return []LabelKey{LabelDeliveryFailed}, ""
-	case ReportOutOfStock:
-		return []LabelKey{LabelOutOfStock}, CancelOutOfStock
-	case ReportCancelCustomer:
-		return nil, CancelByCustomer
-	case ReportCancelSystem:
-		return nil, CancelBySystem
-	case ReportCancelCarrier:
-		return nil, CancelByCarrier
-	case ReportTransfer, ReportReturnConfirm:
+	for _, r := range reportColumns() {
+		if r.key == c {
+			return r.labels, r.kind
+		}
 	}
 	return nil, ""
 }
@@ -82,10 +98,9 @@ func ReportColumnOf(a Axes, cancelKind CancelKind) ReportColumn {
 		a.Status = "confirmed"
 		l = LabelBefore(a)
 	}
-	for _, c := range ReportColumns() {
-		labels, kind := ReportColumnLabels(c)
-		if slices.Contains(labels, l) || (l == LabelCancelled && kind != "" && kind == cancelKind) {
-			return c
+	for _, r := range reportColumns() {
+		if slices.Contains(r.labels, l) || (l == LabelCancelled && r.kind != "" && r.kind == cancelKind) {
+			return r.key
 		}
 	}
 	return ""

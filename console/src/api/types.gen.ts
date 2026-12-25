@@ -3127,7 +3127,7 @@ export type OrderStatusGroup = 'new' | 'packing' | 'shipping' | 'cancelled_retur
 export type OrderReportColumn = 'new' | 'awaiting' | 'confirmed' | 'out_of_stock' | 'transfer' | 'packing' | 'packed' | 'awaiting_pickup' | 'shipping' | 'delivered' | 'failed' | 'cancel_customer' | 'cancel_system' | 'cancel_carrier' | 'returning' | 'return_confirm' | 'returned';
 
 /**
- * created ngày tạo đơn, handed_over lần đầu gửi hãng của vận đơn hiện hành, delivered lần đầu giao xong
+ * created ngày tạo đơn, handed_over ngày gửi hãng: lúc CRM tạo vận đơn hiện hành, kể cả khi hãng chưa nhận (đang gửi hãng); gửi lại không đổi ngày; đơn không còn vận đơn hiện hành (như đã hủy) không có ngày này. delivered lần đầu giao xong
  */
 export type OrderDateBasis = 'created' | 'handed_over' | 'delivered';
 

@@ -42705,8 +42705,10 @@ func (s *OrderCustomer) SetStats(val OptCustomerStats) {
 	s.Stats = val
 }
 
-// Created ngày tạo đơn, handed_over lần đầu gửi hãng của vận đơn hiện hành,
-// delivered lần đầu giao xong.
+// Created ngày tạo đơn, handed_over ngày gửi hãng: lúc CRM tạo vận đơn hiện hành,
+// kể cả khi hãng chưa nhận (đang gửi hãng); gửi lại không đổi ngày; đơn không
+// còn vận đơn hiện hành (như đã hủy) không có ngày này. delivered lần đầu giao
+// xong.
 // Ref: #/components/schemas/OrderDateBasis
 type OrderDateBasis string
 

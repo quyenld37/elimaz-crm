@@ -2,21 +2,14 @@ package reporting
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
-
-	"elimaz.com.vn/crm/internal/queries"
 )
 
 // sourceFunnelSQL dựng câu của báo cáo kênh bán: cùng tập đơn (reportOrdersFrom) và cùng cột với ma trận trạng thái, chia
 // theo kênh và nguồn đơn; thêm bộ lọc Page, nguồn, kênh.
 func sourceFunnelSQL(s DataScope, p FunnelParams, b *sqlBuilder) (string, error) {
-	column, err := queries.ReportColumnExpr()
-	if err != nil {
-		return "", fmt.Errorf("cột báo cáo: %w", err)
-	}
-	from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b)
+	column, from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b)
 	if err != nil {
 		return "", err
 	}

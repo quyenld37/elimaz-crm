@@ -310,7 +310,7 @@ func TestStatusMatrix_CellEqualsList(t *testing.T) {
 	e.statusOrder(t, statusCase{steps: []string{"new"}, set: "order_type = 'exchange'"}, base, novAt(17, 9, 0, 0))
 	e.statusOrder(t, statusCase{steps: []string{"new", "cancelled"}, set: "deleted_at = now()"}, base, novAt(17, 9, 0, 0))
 	e.outsiders(t, page)
-	onPage := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID, PageIDs: []uuid.UUID{page}}
+	onPage, _ := e.pageScopes(page)
 	for _, basis := range []DateBasis{orderview.DateCreated, orderview.DateHandedOver, orderview.DateDelivered} {
 		for _, rowBy := range rowBys() {
 			e.checkMatrixCells(t, e.all, MatrixParams{Period: mustPeriod(t, "2026-11-01", "2026-11-30"), Basis: basis, RowBy: rowBy})
@@ -324,6 +324,80 @@ func TestStatusMatrix_CellEqualsList(t *testing.T) {
 	sources, _ := e.matrix(t, e.all, MatrixParams{Period: mustPeriod(t, "2026-11-01", "2026-11-30"), Basis: orderview.DateCreated, RowBy: RowByChannel})
 	if len(sources) != 2 || sources[0].Label != "Quảng cáo" || sources[1].Key != NoneKey || sources[1].Label != "Không rõ nguồn" {
 		t.Errorf("dòng nguồn: %+v", sources)
+	}
+}
+
+// Đơn giao xong, hãng đảo về đang giao, rồi giao lại: tính một lần, vào ngày giao lần đầu, và danh sách mở từ mỗi ô cũng
+// vậy. Luật "lấy lần giao đầu" đang chờ chủ shop quyết; đổi luật thì sửa test này.
+func TestStatusMatrix_RedeliveredCountsOnce(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	v := e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S")
+	e.seed.Order(reportseed.OrderSpec{
+		Channel: "manual", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}},
+		History: []reportseed.Step{
+			{To: "new", At: novAt(10, 9, 0, 0)},
+			{To: "confirmed", At: novAt(10, 10, 0, 0)},
+			{To: "delivered", At: novAt(12, 9, 0, 0)},
+			{To: "confirmed", At: novAt(13, 9, 0, 0)},
+			{To: "delivered", At: novAt(15, 9, 0, 0)},
+		},
+		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "delivered", CreatedAt: novAt(11, 9, 0, 0)}},
+	})
+	for _, c := range []struct{ from, to, want string }{
+		{"2026-11-01", "2026-11-30", "2026-11-12 12/11/2026: delivered=1"},
+		{"2026-11-12", "2026-11-12", "2026-11-12 12/11/2026: delivered=1"},
+		{"2026-11-13", "2026-11-30", ""},
+	} {
+		p := MatrixParams{Period: mustPeriod(t, c.from, c.to), Basis: orderview.DateDelivered, RowBy: RowByDay}
+		rows, _ := e.matrix(t, e.all, p)
+		if got := matrixText(rows); got != c.want {
+			t.Errorf("%s–%s: %q, mong %q", c.from, c.to, got, c.want)
+		}
+		e.checkMatrixCells(t, e.all, p)
+		e.checkPeriodTotal(t, p)
+	}
+}
+
+// Đơn đã gửi hãng rồi hủy, theo ngày gửi hãng: đơn không còn vận đơn hiện hành nên không có ở ô nào và cũng không có ở
+// danh sách; đơn gửi hãng còn lại vẫn đủ ở cả hai. Theo ngày tạo thì đơn hủy có ở cả hai. Luật "chỉ xét vận đơn hiện
+// hành" đang chờ chủ shop quyết; đổi luật thì sửa test này.
+func TestStatusMatrix_HandedOverThenCancelled(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	base := reportseed.OrderSpec{
+		Channel: "manual", Items: []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S"), Qty: 1, Price: 100_000}},
+	}
+	e.statusOrder(t, statusCase{steps: []string{"new", "confirmed", "cancelled"}, shipment: "cancelled", set: "cancelled_via_carrier = true"},
+		base, novAt(17, 9, 0, 0))
+	e.statusOrder(t, statusCase{steps: []string{"new", "confirmed"}, shipment: "shipping", set: "packing_status = 'packed'"},
+		base, novAt(17, 9, 0, 0))
+	for _, c := range []struct {
+		basis DateBasis
+		want  string
+	}{
+		{orderview.DateHandedOver, "2026-11-17 17/11/2026: shipping=1"},
+		{orderview.DateCreated, "2026-11-17 17/11/2026: cancel_carrier=1 shipping=1"},
+	} {
+		p := MatrixParams{Period: mustPeriod(t, "2026-11-17", "2026-11-17"), Basis: c.basis, RowBy: RowByDay}
+		rows, _ := e.matrix(t, e.all, p)
+		if got := matrixText(rows); got != c.want {
+			t.Errorf("%s: %q, mong %q", c.basis, got, c.want)
+		}
+		e.checkMatrixCells(t, e.all, p)
+		e.checkPeriodTotal(t, p)
+	}
+}
+
+// checkPeriodTotal: danh sách cả kỳ không lọc cột bằng dòng Tổng của ma trận, kể cả khi ma trận không có dòng nào.
+func (e setEnv) checkPeriodTotal(t *testing.T, p MatrixParams) {
+	t.Helper()
+	_, total := e.matrix(t, e.all, p)
+	f := queries.OrderFilter{
+		SellerID: e.all.SellerID, Report: &queries.OrderReport{Basis: p.Basis, From: p.Period.Start, To: p.Period.End},
+	}
+	if list, counted := e.listAndCount(t, f, true); list != total.Sum().Orders || counted != list {
+		t.Errorf("%s cả kỳ %s: Tổng %d, danh sách %d, số đếm %d", p.Basis, p.Period.FromDay, total.Sum().Orders, list, counted)
 	}
 }
 
@@ -345,8 +419,7 @@ func TestStatusMatrix_Scope(t *testing.T) {
 	e.statusOrder(t, statusCase{steps: []string{"new", "cancelled"}, set: "deleted_at = now()"},
 		reportseed.OrderSpec{Page: p1, Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 9}}}, novAt(17, 10, 0, 0))
 	e.outsiders(t, p1)
-	onP1 := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID, PageIDs: []uuid.UUID{p1}}
-	none := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID}
+	onP1, none := e.pageScopes(p1)
 	for _, c := range []struct {
 		name       string
 		s          DataScope

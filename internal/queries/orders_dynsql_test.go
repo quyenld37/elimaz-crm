@@ -22,6 +22,7 @@ import (
 // tenant (RLS lọc như ứng dụng). Đơn không có dòng (tổng 0) để trigger tổng tiền đạt. M3 (Task M3-28): mọi đơn
 // confirmed, delivered, returned, cancel_requested có một vận đơn hiện hành của hãng fake_a hay fake_b (confirmed rải
 // trên creating, awaiting_pickup, shipping, delivery_failed), vận đơn delivered có bút toán phải thu rồi hãng đã thu.
+// PR BC-4: vận đơn tạo sau đơn một ngày; đơn delivered, returned có dòng lịch sử giao xong sau đơn ba ngày.
 func listExplainSeed(a, b, seller uuid.UUID) testkit.Seed {
 	q := []string{
 		"SET ROLE crm_owner",
@@ -62,9 +63,10 @@ func listExplainSeed(a, b, seller uuid.UUID) testkit.Seed {
 				FROM unnest(ARRAY['fake_a', 'fake_b']) AS k
 				CROSS JOIN (SELECT id FROM inventory.warehouses WHERE code = 'MAIN') AS w`, c.seller),
 			`INSERT INTO fulfillment.shipments (tenant_id, seller_id, code, order_id, carrier_key, carrier_account_id,
-					tracking_code, status, cod_amount)
+					tracking_code, status, cod_amount, created_at)
 				SELECT o.tenant_id, o.seller_id, 'E261101' || lpad((n % 1000000)::text, 6, '0'), o.id, acc.carrier_key, acc.id,
-				       CASE WHEN st.s = 'creating' THEN NULL ELSE 'T' || n END, st.s, 0
+				       CASE WHEN st.s = 'creating' THEN NULL ELSE 'T' || n END, st.s, 0,
+				       o.created_at + interval '1 day'
 				FROM (SELECT o.*, substr(o.code, 3)::int AS n FROM ord.orders AS o
 				      WHERE o.status IN ('confirmed', 'delivered', 'returned', 'cancel_requested')) AS o
 				JOIN fulfillment.carrier_accounts AS acc
@@ -73,6 +75,9 @@ func listExplainSeed(a, b, seller uuid.UUID) testkit.Seed {
 				       WHEN 'confirmed' THEN (ARRAY['creating', 'awaiting_pickup', 'shipping', 'delivery_failed'])[1 + (o.n / 2) % 4]
 				       WHEN 'delivered' THEN 'delivered' WHEN 'returned' THEN 'returned'
 				       ELSE 'awaiting_pickup' END AS s) AS st`,
+			`INSERT INTO ord.order_status_history (tenant_id, order_id, from_status, to_status, actor_type, occurred_at, recorded_at)
+				SELECT tenant_id, id, 'confirmed', 'delivered', 'system', created_at + interval '3 days', created_at + interval '3 days'
+				FROM ord.orders WHERE status IN ('delivered', 'returned')`,
 			`UPDATE ord.orders AS o SET current_shipment_id = s.id FROM fulfillment.shipments AS s WHERE s.order_id = o.id`,
 			`WITH t AS (
 				INSERT INTO cash.cod_transfers (tenant_id, shipment_id, kind, idempotency_key, actor_type)
@@ -88,8 +93,8 @@ func listExplainSeed(a, b, seller uuid.UUID) testkit.Seed {
 		)
 	}
 	return testkit.Seed{Name: "order-list-explain", SQL: append(q,
-		"ANALYZE ord.orders, customer.customers, ord.order_items, fulfillment.shipments, cash.cod_transfers, "+
-			"cash.cod_ledger_entries")}
+		"ANALYZE ord.orders, customer.customers, ord.order_items, ord.order_status_history, fulfillment.shipments, "+
+			"cash.cod_transfers, cash.cod_ledger_entries")}
 }
 
 // listExplainFixture lấy database thử có dữ liệu của listExplainSeed (dựng một lần làm database mẫu) và kiểm số đơn
@@ -128,9 +133,9 @@ func TestOrderListPlans(t *testing.T) {
 	app, a, seller, cust := listExplainFixture(t)
 	mid := queries.OrderCursor{CreatedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), ID: uuid.Max}
 	variant := uuid.New()
-	cell := func(basis orderview.DateBasis) queries.OrderFilter {
+	cell := func(basis orderview.DateBasis, col orderview.ReportColumn) queries.OrderFilter {
 		return queries.OrderFilter{Report: &queries.OrderReport{
-			Columns: []orderview.ReportColumn{orderview.ReportShipping}, Basis: basis,
+			Columns: []orderview.ReportColumn{col}, Basis: basis,
 			From: time.Date(2026, 2, 28, 17, 0, 0, 0, time.UTC), To: time.Date(2026, 3, 31, 17, 0, 0, 0, time.UTC),
 		}}
 	}
@@ -158,9 +163,9 @@ func TestOrderListPlans(t *testing.T) {
 		{"lọc sản phẩm trang sau", queries.OrderFilter{VariantID: &variant}, mid},
 		{"lọc mã vận đơn", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", []uuid.UUID{uuid.New(), uuid.New()}), queries.OrderCursor{}},
 		// PR BC-4: danh sách mở từ một ô báo cáo trạng thái, kỳ 31 ngày.
-		{"ô báo cáo, ngày tạo", cell(orderview.DateCreated), queries.OrderCursor{}},
-		{"ô báo cáo, ngày gửi hãng", cell(orderview.DateHandedOver), queries.OrderCursor{}},
-		{"ô báo cáo, ngày giao", cell(orderview.DateDelivered), queries.OrderCursor{}},
+		{"ô báo cáo, ngày tạo", cell(orderview.DateCreated, orderview.ReportShipping), queries.OrderCursor{}},
+		{"ô báo cáo, ngày gửi hãng", cell(orderview.DateHandedOver, orderview.ReportShipping), queries.OrderCursor{}},
+		{"ô báo cáo, ngày giao", cell(orderview.DateDelivered, orderview.ReportDelivered), queries.OrderCursor{}},
 		{"lọc mã vận đơn không khớp", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", nil), queries.OrderCursor{}},
 	}
 	for _, c := range cases {
@@ -173,7 +178,24 @@ func TestOrderListPlans(t *testing.T) {
 			if seq := seqScans(t, app, a, sql, args...); slices.Contains(seq, "orders") || slices.Contains(seq, "shipments") {
 				t.Errorf("kế hoạch Seq Scan trên ord.orders hay fulfillment.shipments (bảng Seq Scan: %v)", seq)
 			}
+			if c.f.Report != nil {
+				requireFullPage(t, app, a, c.f)
+			}
 		})
+	}
+}
+
+// requireFullPage: bộ lọc f có dữ liệu cho cả một trang, nên kế hoạch vừa kiểm chạy trên dữ liệu thật của kỳ.
+func requireFullPage(t *testing.T, app *db.DB, tenant uuid.UUID, f queries.OrderFilter) {
+	t.Helper()
+	if err := tenancy.WithTenant(t.Context(), app, tenant, func(tx pgx.Tx) error {
+		rows, _, err := queries.OrderList(t.Context(), tx, f, queries.OrderCursor{}, 50)
+		if len(rows) != 50 {
+			t.Errorf("dữ liệu mẫu có %d đơn trong trang đầu, mong 50", len(rows))
+		}
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 

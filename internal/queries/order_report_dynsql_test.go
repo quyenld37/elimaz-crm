@@ -2,7 +2,6 @@ package queries_test
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,25 +15,14 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// reportColumnsSelect tính điều kiện của cả 17 cột và biểu thức cột trên một tổ hợp cột đưa vào bằng VALUES.
+// reportColumnsSelect tính điều kiện của cả 17 cột, rồi biểu thức cột của ma trận, trên một tổ hợp cột.
 func reportColumnsSelect(t *testing.T) string {
 	t.Helper()
-	out := make([]string, 0, len(orderview.ReportColumns())+1)
-	for _, c := range orderview.ReportColumns() {
-		cond, err := queries.ReportColumnCond(c)
-		if err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, "COALESCE("+cond+", false)")
-	}
 	expr, err := queries.ReportColumnExpr()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return "SELECT " + strings.Join(append(out, expr), ", ") + `
-FROM (VALUES ($1::text, $2::text, $3::text, NULLIF($4::text, ''), NULLIF($5::text, ''), $6::boolean))
-  AS o (status, pending_reason, packing_status, cancel_reason, cancel_kind, cancelled_via_carrier),
-  (VALUES (NULLIF($7::text, ''))) AS s (status)`
+	return selectOnColumns(append(condsOf(t, orderview.ReportColumns(), queries.ReportColumnCond), expr))
 }
 
 // Trên mọi tổ hợp cột của đơn và vận đơn: đúng một điều kiện của 17 cột đúng, là cột của orderview.ReportColumnOf, và

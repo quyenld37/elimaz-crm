@@ -10,22 +10,26 @@ import (
 	"elimaz.com.vn/crm/internal/queries"
 )
 
-// reportOrdersFrom dựng FROM … WHERE chung của ma trận trạng thái và báo cáo kênh bán: đơn giao hàng (order_type ship)
+// reportOrdersFrom trả biểu thức cột báo cáo (queries.ReportColumnExpr) và FROM … WHERE chung của ma trận trạng thái và báo cáo kênh bán: đơn giao hàng (order_type ship)
 // chưa xóa của người bán s.SellerID, có ngày theo basis trong kỳ (queries.ReportDateCond, cùng điều kiện với danh sách
 // đơn mở từ một ô), trong phạm vi Page của s và các kho đã lọc. Bí danh o là đơn, s là vận đơn hiện hành; LATERAL …
 // LIMIT 1 để planner đọc vận đơn theo khóa chính (như orderCountSQL).
-func reportOrdersFrom(s DataScope, period Period, basis DateBasis, warehouses []uuid.UUID, b *sqlBuilder) (string, error) {
+func reportOrdersFrom(s DataScope, period Period, basis DateBasis, warehouses []uuid.UUID, b *sqlBuilder,
+) (column, from string, err error) {
 	if s.SellerID == uuid.Nil {
-		return "", fmt.Errorf("báo cáo trạng thái thiếu người bán: %w", ErrBadParams)
+		return "", "", fmt.Errorf("báo cáo trạng thái thiếu người bán: %w", ErrBadParams)
 	}
 	if period.IsZero() || !period.Start.Before(period.End) {
-		return "", fmt.Errorf("báo cáo trạng thái thiếu kỳ: %w", ErrBadParams)
+		return "", "", fmt.Errorf("báo cáo trạng thái thiếu kỳ: %w", ErrBadParams)
 	}
 	date, err := queries.ReportDateCond(basis, b.Arg(period.Start), b.Arg(period.End))
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrBadParams, err)
+		return "", "", fmt.Errorf("%w: %w", ErrBadParams, err)
 	}
-	return `FROM ord.orders_v o
+	if column, err = queries.ReportColumnExpr(); err != nil {
+		return "", "", fmt.Errorf("cột báo cáo: %w", err)
+	}
+	return column, `FROM ord.orders_v o
 LEFT JOIN LATERAL (
 	SELECT sh.status, sh.created_at FROM fulfillment.shipments_v sh
 	WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
@@ -66,11 +70,7 @@ func statusMatrixSQL(s DataScope, p MatrixParams, b *sqlBuilder) (string, error)
 	if err != nil {
 		return "", err
 	}
-	column, err := queries.ReportColumnExpr()
-	if err != nil {
-		return "", fmt.Errorf("cột báo cáo: %w", err)
-	}
-	from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b)
+	column, from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b)
 	if err != nil {
 		return "", err
 	}

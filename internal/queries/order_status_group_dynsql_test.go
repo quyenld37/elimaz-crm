@@ -267,18 +267,23 @@ func (c orderColumns) group() orderview.StatusGroup {
 	return orderview.StatusGroupOf(c.axes, cancelKind)
 }
 
-// statusGroupsSelect tính điều kiện của cả 4 nhóm trên một tổ hợp cột đưa vào bằng VALUES.
-func statusGroupsSelect(t *testing.T) string {
+// condsOf trả điều kiện của từng khóa trong keys dưới dạng cột boolean không NULL.
+func condsOf[K any](t *testing.T, keys []K, condOf func(K) (string, error)) []string {
 	t.Helper()
-	conds := make([]string, 0, len(orderview.StatusGroups()))
-	for _, group := range orderview.StatusGroups() {
-		cond, err := queries.StatusGroupCond(group)
+	conds := make([]string, 0, len(keys))
+	for _, k := range keys {
+		cond, err := condOf(k)
 		if err != nil {
 			t.Fatal(err)
 		}
 		conds = append(conds, "COALESCE("+cond+", false)")
 	}
-	return "SELECT " + strings.Join(conds, ", ") + `
+	return conds
+}
+
+// selectOnColumns tính các biểu thức exprs trên một tổ hợp cột của đơn (o) và vận đơn (s) đưa vào bằng VALUES.
+func selectOnColumns(exprs []string) string {
+	return "SELECT " + strings.Join(exprs, ", ") + `
 FROM (VALUES ($1::text, $2::text, $3::text, NULLIF($4::text, ''), NULLIF($5::text, ''), $6::boolean))
   AS o (status, pending_reason, packing_status, cancel_reason, cancel_kind, cancelled_via_carrier),
   (VALUES (NULLIF($7::text, ''))) AS s (status)`
@@ -289,7 +294,7 @@ FROM (VALUES ($1::text, $2::text, $3::text, NULLIF($4::text, ''), NULLIF($5::tex
 func TestStatusGroup_SQLMatchesGo(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
-	tenant, sql := s.Tenant(t, "A"), statusGroupsSelect(t)
+	tenant, sql := s.Tenant(t, "A"), selectOnColumns(condsOf(t, orderview.StatusGroups(), queries.StatusGroupCond))
 	rapid.Check(t, func(rt *rapid.T) {
 		c := drawOrderColumns(rt)
 		got := make([]bool, len(orderview.StatusGroups()))
