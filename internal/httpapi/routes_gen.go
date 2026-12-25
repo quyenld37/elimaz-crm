@@ -30,7 +30,7 @@ type Route struct {
 // Routes là mọi operation của hợp đồng, theo thứ tự đường dẫn rồi method.
 var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/address-changes/{id}/resolve", OperationID: "resolveAddressChange", Permission: "fulfillment.ship", Write: true, IdempotencyMode: "required", Auth: "access"},
-	{Method: "GET", Pattern: "GET /api/v1/admin-units", OperationID: "listAdminUnits", Permission: "customer.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/admin-units", OperationID: "listAdminUnits", Authenticated: true, Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/affiliate-attributions", OperationID: "listAffiliateAttributions", Permission: "affiliate.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/affiliate-attributions/by-order/{orderId}", OperationID: "getAffiliateOrderAttribution", Permission: "affiliate.read", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/affiliate-attributions/by-order/{orderId}", OperationID: "setAffiliateOrderAttribution", Permission: "affiliate.attribution.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
@@ -451,6 +451,8 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/settings/shipping-fee-rules", OperationID: "createFeeRule", Permission: "fulfillment.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "DELETE", Pattern: "DELETE /api/v1/settings/shipping-fee-rules/{feeRuleId}", OperationID: "deleteFeeRule", Permission: "fulfillment.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/settings/shipping-fee-rules/{feeRuleId}", OperationID: "updateFeeRule", Permission: "fulfillment.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/settings/shop", OperationID: "getShopProfile", Authenticated: true, Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/settings/shop", OperationID: "putShopProfile", Permission: "shop.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipment-anomalies/{id}/resolve", OperationID: "resolveShipmentAnomaly", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/carrier-cancelled", OperationID: "listCarrierCancelledShipments", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/review", OperationID: "listShipmentsForReview", Permission: "fulfillment.read", Auth: "access"},

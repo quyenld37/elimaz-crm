@@ -168,6 +168,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"affiliate.payout.approve", ScopeShop},
 	{"affiliate.payout_profile.read", ScopeShop},
 	{"affiliate.settings.manage", ScopeShop},
+	// Cài đặt (CD-1): Cài đặt chung (thông tin shop) là chính sách toàn shop: ScopeShop.
+	{"shop.settings.manage", ScopeShop},
 }
 
 // Loại phạm vi của một grant (cột user_role_grants.scope_type).

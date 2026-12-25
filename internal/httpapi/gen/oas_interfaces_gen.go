@@ -845,6 +845,10 @@ type GetShipmentRes interface {
 	getShipmentRes()
 }
 
+type GetShopProfileRes interface {
+	getShopProfileRes()
+}
+
 type GetStockDocumentRes interface {
 	getStockDocumentRes()
 }
@@ -1395,6 +1399,10 @@ type PutCarrierCredentialsRes interface {
 
 type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
+}
+
+type PutShopProfileRes interface {
+	putShopProfileRes()
 }
 
 type ReceiveReturnRes interface {
