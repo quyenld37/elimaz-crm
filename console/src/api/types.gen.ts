@@ -2591,6 +2591,10 @@ export type ProductPage = {
      * Có khi còn trang sau; gửi lại nguyên ở tham số cursor
      */
     nextCursor?: string;
+    /**
+     * Số sản phẩm cha khớp bộ lọc (mọi trang)
+     */
+    total: number;
 };
 
 export type ProductListItem = {
@@ -2624,6 +2628,53 @@ export type ProductListItem = {
      */
     colorCount?: number;
     updatedAt: string;
+    /**
+     * Mọi biến thể (cả ngừng bán) theo thứ tự của mẫu; chỉ có khi gửi include=variants
+     */
+    variants?: Array<ProductListVariant>;
+};
+
+export type ProductListVariant = {
+    id: string;
+    sku: string;
+    barcode: string;
+    color: string;
+    size: string;
+    price: Money;
+    costPrice?: Money;
+    avgCost?: Money;
+    status: VariantStatus;
+    stock?: VariantStock;
+};
+
+/**
+ * Tồn của biến thể, cộng các kho của bộ lọc (kho warehouseId, hoặc mọi kho người gọi được xem)
+ */
+export type VariantStock = {
+    /**
+     * Tồn
+     */
+    onHand: number;
+    /**
+     * Đang giao hàng
+     */
+    inTransit: number;
+    /**
+     * Tồn trong kho = onHand − inTransit
+     */
+    onShelf: number;
+    /**
+     * Tạm giữ
+     */
+    held: number;
+    /**
+     * Lỗi
+     */
+    damaged: number;
+    /**
+     * Có thể bán (có thể âm)
+     */
+    available: number;
 };
 
 export type ProductSizeStock = {
@@ -10397,20 +10448,39 @@ export type ListProductsData = {
     query?: {
         q?: string;
         /**
-         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán
+         * Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc có code, thì gồm cả Ngừng bán
          */
         status?: Array<ProductStatus>;
         categoryId?: string;
         tagId?: string;
         warehouseId?: string;
         /**
-         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576)
+         * Lọc theo tồn, cần inventory.read (thiếu → 403). low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576): ở kho warehouseId, bắt buộc đi cùng (thiếu → 400). in_stock còn tồn (tổng tồn > 0), available còn có thể bán (tổng có thể bán > 0): ở kho warehouseId, không gửi thì tính trên mọi kho người gọi được xem
          */
-        stock?: 'low' | 'out' | 'shortage';
+        stock?: 'low' | 'out' | 'shortage' | 'in_stock' | 'available';
         /**
          * true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)
          */
         missingImage?: boolean;
+        /**
+         * variants = mỗi mẫu kèm variants (từng màu, size, giá, tồn)
+         */
+        include?: 'variants';
+        /**
+         * Kiểu xếp. name theo tên không dấu; cost là Giá vốn (cần catalog.cost.read, thiếu → 403), cost và price theo số nhỏ nhất của các biến thể; onHand theo tổng tồn (cần inventory.read, thiếu → 403). Chưa có giá vốn hay giá đứng cuối ở cả hai chiều
+         */
+        sort?: 'updated' | 'code' | 'name' | 'cost' | 'price' | 'onHand';
+        /**
+         * Chiều xếp. Không gửi thì updated giảm dần, kiểu khác tăng dần
+         */
+        dir?: 'asc' | 'desc';
+        /**
+         * Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng bán
+         */
+        code?: string;
+        /**
+         * nextCursor của trang trước, cùng sort và dir (khác → 400)
+         */
         cursor?: string;
         limit?: number;
     };
