@@ -149,7 +149,7 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 		return ShipmentView{}, err
 	}
 	isManual := acc.Mode == ModeManual
-	ad, hasAdapter := s.adapter(acc.CarrierKey)
+	_, hasAdapter := s.adapter(acc.CarrierKey)
 	if s.d.Carriers != nil && !hasAdapter && !isManual {
 		return ShipmentView{}, fmt.Errorf("hãng %s không có adapter: %w", acc.CarrierKey, ErrAccountUnavailable)
 	}
@@ -167,10 +167,8 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 			return ShipmentView{}, err
 		}
 	}
-	if hasAdapter && !isManual && ad.Capabilities().Locations {
-		if err := s.checkMapped(ctx, tx, acc.CarrierKey, p.to); err != nil {
-			return ShipmentView{}, err
-		}
+	if err := s.checkShipTo(ctx, tx, acc, p.to); err != nil {
+		return ShipmentView{}, err
 	}
 	id, code, err := insertForShip(ctx, q, s.d.Now(), o, acc, in, p, a.UserID)
 	if err != nil {
@@ -335,6 +333,15 @@ func (s *Service) checkQuote(ctx context.Context, q *store.Queries, id uuid.UUID
 		return fmt.Errorf("báo phí %s: %w", id, ErrQuoteStale)
 	}
 	return nil
+}
+
+// checkShipTo: tài khoản api của hãng có bảng địa giới thì địa chỉ to phải khớp bảng đó (checkMapped).
+func (s *Service) checkShipTo(ctx context.Context, tx pgx.Tx, acc store.ShareAccountForShipRow, to Address) error {
+	ad, ok := s.adapter(acc.CarrierKey)
+	if !ok || acc.Mode == ModeManual || !ad.Capabilities().Locations {
+		return nil
+	}
+	return s.checkMapped(ctx, tx, acc.CarrierKey, to)
 }
 
 // checkMapped: tỉnh và phường của địa chỉ giao phải có mã của hãng carrierKey (carrier_locations); chưa gọi hãng.
