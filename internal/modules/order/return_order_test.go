@@ -8,7 +8,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
 	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
@@ -134,6 +138,39 @@ func TestReturnOrder_ReceiveOnce(t *testing.T) {
 	if ev := e.returnEvent(o.ID, order.TopicOrderPartiallyReturned); ev["refundAmount"] != float64(255000) {
 		t.Errorf("sự kiện: %v", ev)
 	}
+}
+
+// Đơn trả không vào chỉ số mua hàng của khách: tạo phiếu thì không số nào đổi; kho nhận xong thì vẫn 1 đơn đã giao, chi
+// tiêu giảm đúng tiền hàng trả 275.000 (phí trả hàng không làm tăng chi tiêu).
+func TestReturnOrder_NotCounted(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	o, a := e.returnOrderSource()
+	w := customer.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
+	want := func(step string, spent int64) {
+		t.Helper()
+		var s customer.Stats
+		if err := e.app(func(tx pgx.Tx) error {
+			if err := w.RecomputeStats(t.Context(), tx, o.CustomerID, e.dbNow()); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			var err error
+			s, err = customer.StatsFor(t.Context(), tx, o.CustomerID)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if s.OrderCount != 1 || s.DeliveredCount != 1 || s.ReturnedCount != 0 || s.TotalSpent != spent {
+			t.Errorf("%s: %+v, muốn 1 đơn, 1 đã giao, chi tiêu %d", step, s, spent)
+		}
+	}
+	want("trước khi trả", 650000)
+	r, _ := e.returnA(o, a, 20000)
+	want("vừa tạo đơn trả", 650000)
+	if _, err := e.receive(r, receiveAll(r, order.ConditionSellable)...); err != nil {
+		t.Fatal(err)
+	}
+	want("kho nhận xong", 375000)
 }
 
 // Trả 2 cái A phí 50.000 (tiền hàng 550.000, phải trả 500.000), về 1 thiếu 1 → floor(500.000 × 275.000 / 550.000) =
