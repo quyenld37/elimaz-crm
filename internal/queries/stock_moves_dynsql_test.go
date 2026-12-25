@@ -494,7 +494,8 @@ func TestStockMoveByKey(t *testing.T) {
 }
 
 // TestStockMoves_MatchLedger: tổng SL có dấu của mọi phiếu theo mã và kho bằng tổng on_hand trong sổ. Dữ liệu đi qua mọi
-// đường ghi on_hand của hệ thống; bảng ledgerSteps ghi đủ các đường đó, nên thêm đường ghi mà quên nguồn thì đỏ.
+// đường ghi on_hand hiện có; bảng ledgerSteps ghi đủ các đường đó. Thêm đường ghi mới thì phải thêm ca vào dữ liệu thử,
+// không thì test này không thấy đường đó.
 func TestStockMoves_MatchLedger(t *testing.T) {
 	t.Parallel()
 	e := newMoveEnv(t)

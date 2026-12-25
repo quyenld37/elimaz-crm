@@ -204,14 +204,15 @@ func TestMoveWindow(t *testing.T) {
 		openEnd  bool
 		bad      bool
 	}{
-		"mặc định 30 ngày":  {none, none, -30, true, false},
-		"chỉ có to":         {none, at(-10), -40, false, false},
-		"chỉ có from":       {at(-100), none, -100, true, false},
-		"đúng 366 ngày":     {at(-366), at(0), -366, false, false},
-		"quá 366 ngày":      {at(-367), at(0), 0, false, true},
-		"from quá xa":       {at(-400), none, 0, false, true},
-		"from trùng to":     {at(-1), at(-1), 0, false, true},
-		"from sau hiện tại": {at(1), none, 0, false, true},
+		"mặc định 30 ngày":       {none, none, -30, true, false},
+		"chỉ có to":              {none, at(-10), -40, false, false},
+		"chỉ có from":            {at(-100), none, -100, true, false},
+		"đúng 366 ngày":          {at(-366), at(0), -366, false, false},
+		"quá 366 ngày":           {at(-367), at(0), 0, false, true},
+		"from quá xa":            {at(-400), none, 0, false, true},
+		"from trùng to":          {at(-1), at(-1), 0, false, true},
+		"from sau hiện tại":      {at(1), none, 0, false, true},
+		"to là giờ không của Go": {gen.NewOptDateTime(time.Time{}.AddDate(0, -7, 0)), gen.NewOptDateTime(time.Time{}), 0, false, true},
 	} {
 		start, end, err := moveWindow(c.from, c.to, now)
 		if (err != nil) != c.bad {

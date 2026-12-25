@@ -39,7 +39,7 @@ func (a moveAccess) money(m queries.Move) bool { return a.cost || m.Source == qu
 func moveWindow(from, to gen.OptDateTime, now time.Time) (time.Time, time.Time, error) {
 	end := to.Or(now)
 	start := from.Or(end.Add(-moveDefaultWindow))
-	if !start.Before(end) || end.Sub(start) > moveMaxWindow {
+	if to.Set && to.Value.IsZero() || !start.Before(end) || end.Sub(start) > moveMaxWindow { // to bằng giờ không của Go sẽ bị hiểu là không chặn
 		return start, end, fmt.Errorf("khoảng ngày của phiếu kho: %w", queries.ErrInvalidInput)
 	}
 	return start, to.Value, nil
