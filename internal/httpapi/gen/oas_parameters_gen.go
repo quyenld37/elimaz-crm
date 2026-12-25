@@ -20583,8 +20583,8 @@ type GetSalesOrdersReportParams struct {
 	From time.Time
 	// Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu.
 	To time.Time
-	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn
-	// về kho (Q4).
+	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao
+	// cuối của đơn) hay hoàn về kho (Q4).
 	Basis   OptReportBasis     `json:",omitempty,omitzero"`
 	GroupBy OptReportDimension `json:",omitempty,omitzero"`
 	// Kênh của đơn (lặp tham số cho nhiều kênh).
@@ -40404,8 +40404,8 @@ type ListSalesOrdersDrilldownParams struct {
 	From time.Time
 	// Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu.
 	To time.Time
-	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công hay hoàn
-	// về kho (Q4).
+	// Placed: theo ngày lên đơn (mặc định); completed: theo ngày giao thành công (lần giao
+	// cuối của đơn) hay hoàn về kho (Q4).
 	Basis OptReportBasis `json:",omitempty,omitzero"`
 	// Kênh của đơn (lặp tham số cho nhiều kênh).
 	Channel []OrderChannel `json:",omitempty"`
