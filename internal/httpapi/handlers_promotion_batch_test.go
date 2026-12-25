@@ -55,7 +55,7 @@ func TestCouponAPI_BatchManage(t *testing.T) {
 		http.StatusConflict, "coupon_locked_after_use")
 	expect(t, "xóa đợt đã dùng", e.do(http.MethodDelete, path+"?version=2", couponManager, "d1", ""),
 		http.StatusConflict, "coupon_locked_after_use")
-	e.redeemOnNewOrder("DOT-01", "manual", "", vnTime(2026, 12, 15, 10))
+	e.staff.ExecSQL(t, e.tenant, `UPDATE promotion.coupons SET used_count = 2 WHERE code = 'DOT-01'`)
 	expect(t, "số lần dưới số đã dùng", patch(couponManager, "p4", `{"version":2,"maxUses":1}`),
 		http.StatusUnprocessableEntity, "max_uses_below_used")
 	expect(t, "đợt không có", e.do(http.MethodPatch, "/api/v1/coupon-batches/"+uuid.NewString(), couponManager, "p5",
