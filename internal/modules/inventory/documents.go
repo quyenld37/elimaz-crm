@@ -19,8 +19,8 @@ import (
 // ReplaceLines), ghi sổ (Writer.PostDocument) hoặc hủy (CancelDocument). Chỉ ghi sổ mới đổi số dư.
 //
 // Thứ tự khóa (docs/adr/0046-thu-tu-khoa.md nhóm 11): suppliers (FOR SHARE khi tạo phiếu nhập) → stock_documents
-// (dòng phiếu) → stock_document_lines → stock_balances theo variant_id tăng dần (một kho mỗi phiếu). Không đường nào
-// khóa số dư trước phiếu.
+// (dòng phiếu) → stock_document_lines → variant_costs (phiếu nhập) → stock_balances theo variant_id tăng dần (phiếu nhập:
+// mọi kho của các mã, để tính Giá vốn; phiếu khác: một kho). Không đường nào khóa số dư trước phiếu.
 
 // Loại phiếu (cột kind).
 const (
@@ -86,9 +86,9 @@ type DocumentLine struct {
 	VariantID uuid.UUID
 	Quantity  int32
 	UnitCost  *int64
-	// Chỉ đường đọc (GetDocument và các hàm trả nó) điền, đường ghi bỏ qua: biến thể, mẫu và ảnh (ảnh cùng màu trước, rồi
-	// theo vị trí; nil khi mẫu chưa có ảnh). Bên gọi lấy đường dẫn ảnh bằng catalog.ResolveImages.
-	ProductID                              uuid.UUID
+	// Chỉ đường đọc (GetDocument và các hàm trả nó) điền, đường ghi bỏ qua: người bán, biến thể, mẫu và ảnh (ảnh cùng màu
+	// trước, rồi theo vị trí; nil khi mẫu chưa có ảnh). Bên gọi lấy đường dẫn ảnh bằng catalog.ResolveImages.
+	SellerID, ProductID                    uuid.UUID
 	SKU, Barcode, ProductName, Color, Size string
 	ImageID, ImageFileID                   *uuid.UUID
 }
@@ -218,7 +218,8 @@ func ReplaceLines(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, l
 
 // PostDocument ghi sổ phiếu nháp id đúng version trong tx của bên gọi: đổi trạng thái (một câu UPDATE có điều kiện:
 // hai yêu cầu song song → một thắng), rồi mỗi dòng theo variant_id tăng dần đổi số dư theo loại phiếu qua applyDelta
-// (sổ doc_type theo loại, doc_id = id phiếu, step post) và phát một stock.changed. Dòng đầu tiên không đủ hàng →
+// (sổ doc_type theo loại, doc_id = id phiếu, step post) và phát một stock.changed. Dòng phiếu nhập có giá còn đổi Giá vốn
+// bình quân của mã (NextCost); Giá nhập của sản phẩm không đổi ở đây. Dòng đầu tiên không đủ hàng →
 // *InsufficientError (Is ErrInsufficient): bên gọi phải lùi transaction, không dòng nào được ghi. Lỗi khác:
 // ErrNotFound, ErrDocumentNotDraft, ErrVersionConflict, ErrInvalidInput (phiếu không dòng, dòng sai theo loại).
 func (w Writer) PostDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor) (Document, error) {
@@ -248,7 +249,11 @@ func (w Writer) postDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID, versi
 	}
 	dl := make([]DocumentLine, 0, len(lines))
 	for _, l := range lines {
-		dl = append(dl, DocumentLine{VariantID: l.VariantID, Quantity: l.Quantity})
+		line := DocumentLine{VariantID: l.VariantID, Quantity: l.Quantity}
+		if l.UnitCost.Valid {
+			line.UnitCost = &l.UnitCost.Int64
+		}
+		dl = append(dl, line)
 	}
 	if len(dl) == 0 {
 		return Document{}, fmt.Errorf("%w: phiếu không có dòng", ErrInvalidInput)
@@ -256,18 +261,53 @@ func (w Writer) postDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID, versi
 	if err := checkLines(row.Kind, dl); err != nil {
 		return Document{}, err
 	}
-	// Dòng số dư chưa có thì chèn trước (theo cùng thứ tự), rồi mới đổi.
-	for _, l := range dl {
-		if err := q.EnsureBalance(ctx, store.EnsureBalanceParams{VariantID: l.VariantID, WarehouseID: row.WarehouseID}); err != nil {
-			return Document{}, fmt.Errorf("chèn số dư: %w", err)
-		}
+	costs, onHand, err := lockForPost(ctx, q, row.Kind, row.WarehouseID, dl)
+	if err != nil {
+		return Document{}, err
 	}
 	for _, l := range dl {
 		if err := w.postLine(ctx, tx, row.Kind, row.WarehouseID, id, l, a, moves); err != nil {
 			return Document{}, err
 		}
+		if row.Kind != KindImport || l.UnitCost == nil {
+			continue
+		}
+		old := costs[l.VariantID]
+		next := NextCost(onHand[l.VariantID], old, l.Quantity, *l.UnitCost)
+		if err := setCost(ctx, q, l.VariantID, old, &next); err != nil {
+			return Document{}, err
+		}
 	}
 	return GetDocument(ctx, tx, id)
+}
+
+// lockForPost chèn số dư còn thiếu ở kho của phiếu và khóa mọi số dư của phiếu trước dòng sổ đầu tiên, để thứ tự id trong
+// sổ là thứ tự thật của cả phiếu (ListCostEvents đặt mọi dòng phiếu ở dòng sổ đầu tiên). Phiếu nhập: khóa Giá vốn trước,
+// rồi số dư mọi kho, và trả Giá vốn đang lưu cùng tồn mọi kho trước phiếu của từng mã; phiếu khác trả nil.
+func lockForPost(ctx context.Context, q *store.Queries, kind string, warehouseID uuid.UUID, lines []DocumentLine,
+) (costs map[uuid.UUID]*int64, onHand map[uuid.UUID]int64, err error) {
+	variants, warehouses := make([]uuid.UUID, len(lines)), make([]uuid.UUID, len(lines))
+	for i, l := range lines {
+		variants[i], warehouses[i] = l.VariantID, warehouseID
+	}
+	if kind == KindImport {
+		if costs, err = lockCosts(ctx, q, variants); err != nil {
+			return nil, nil, err
+		}
+	}
+	for _, v := range variants {
+		if err := q.EnsureBalance(ctx, store.EnsureBalanceParams{VariantID: v, WarehouseID: warehouseID}); err != nil {
+			return nil, nil, fmt.Errorf("chèn số dư: %w", err)
+		}
+	}
+	if kind == KindImport {
+		onHand, err = lockOnHand(ctx, q, variants)
+		return costs, onHand, err
+	}
+	if _, err := q.LockBalancesByKeys(ctx, store.LockBalancesByKeysParams{VariantIds: variants, WarehouseIds: warehouses}); err != nil {
+		return nil, nil, fmt.Errorf("khóa số dư của phiếu: %w", err)
+	}
+	return nil, nil, nil
 }
 
 // postLine áp các thay đổi số dư của một dòng phiếu rồi phát stock.changed cho dòng số dư đó.
@@ -339,7 +379,7 @@ func GetDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Document, error)
 	d.Lines = make([]DocumentLine, 0, len(lines))
 	for _, l := range lines {
 		dl := DocumentLine{
-			VariantID: l.VariantID, Quantity: l.Quantity, ProductID: l.ProductID, SKU: l.Sku, Barcode: l.Barcode,
+			VariantID: l.VariantID, Quantity: l.Quantity, SellerID: l.SellerID, ProductID: l.ProductID, SKU: l.Sku, Barcode: l.Barcode,
 			ProductName: l.ProductName, Color: l.Color, Size: l.Size,
 		}
 		if l.ImageID != uuid.Nil {

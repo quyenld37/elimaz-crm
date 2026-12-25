@@ -57,3 +57,5 @@ components:
           $ref: "#/components/schemas/Money"
         codAmount:
           $ref: "#/components/schemas/Money"
+        updatePrice:
+          type: boolean

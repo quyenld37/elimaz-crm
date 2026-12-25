@@ -2,6 +2,7 @@
 // không cần máy chủ api, không gọi ra ngoài, không dữ liệu thật. Để chủ shop duyệt màn trên Mac bằng trình duyệt thường.
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { baoCaoGia } from "./fakeBaoCao.ts";
 import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
@@ -39,9 +40,16 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       return;
     }
+    if (pathname.startsWith("/api/v1/gia/bao-cao/")) {
+      // Số báo cáo máy chủ chưa có: mọi hồ sơ đều dùng bộ giả riêng (không có trong openapi).
+      void readJSON(req).then((body) => {
+        send(baoCaoGia(req.method ?? "GET", url, body));
+      });
+      return;
+    }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|gia|traffic-sources|identity\/users|inventory\/warehouses\/[^/]+\/pickup)/u.test(
+      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {

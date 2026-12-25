@@ -27,6 +27,14 @@ func (s *FlashItemInput) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *PostStockDocumentRequest) setDefaults() {
+	{
+		val := bool(false)
+		s.UpdateImportPrice.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *SalesOrdersReport) setDefaults() {
 	{
 		val := ReportDimension("status")

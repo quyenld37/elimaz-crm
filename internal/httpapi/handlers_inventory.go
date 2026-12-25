@@ -1,9 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -201,10 +204,11 @@ func (h *handler) ReplaceStockDocumentLines(ctx context.Context, req *gen.Replac
 }
 
 // PostStockDocument (POST …/documents/{id}/post, inventory.documents.post ở kho của phiếu; điều chỉnh, theo loại đã lưu:
-// cả inventory.stocktake.apply): ghi sổ, đổi tồn.
+// cả inventory.stocktake.apply): ghi sổ, đổi tồn, tính lại Giá vốn. updateImportPrice: đổi cả Giá nhập của sản phẩm, đòi
+// thêm catalog.cost.read.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) PostStockDocument(ctx context.Context, req *gen.StockDocumentVersion, params gen.PostStockDocumentParams) (gen.PostStockDocumentRes, error) {
+func (h *handler) PostStockDocument(ctx context.Context, req *gen.PostStockDocumentRequest, params gen.PostStockDocumentParams) (gen.PostStockDocumentRes, error) {
 	out, err := h.inventoryWrite(ctx, http.StatusOK, func(tx pgx.Tx, w inventory.Writer, u identity.AuthUser) (any, error) {
 		cur, err := documentAt(ctx, tx, u, params.ID, permDocPost)
 		if err != nil {
@@ -212,6 +216,11 @@ func (h *handler) PostStockDocument(ctx context.Context, req *gen.StockDocumentV
 		}
 		if err := canAt(u, cur.WarehouseID, documentPerms(cur.Kind, permDocPost)...); err != nil {
 			return nil, err
+		}
+		if req.UpdateImportPrice.Value {
+			if err := h.setImportPrices(ctx, tx, u, cur, req.Version); err != nil {
+				return nil, err
+			}
 		}
 		d, err := w.PostDocument(ctx, tx, params.ID, req.Version, staffActor(u))
 		if err != nil {
@@ -223,6 +232,39 @@ func (h *handler) PostStockDocument(ctx context.Context, req *gen.StockDocumentV
 		return nil, err
 	}
 	return out.(*gen.StockDocument), nil //nolint:forcetypeassert // fn trên trả *gen.StockDocument
+}
+
+// setImportPrices đặt Giá nhập của sản phẩm theo giá của phiếu nhập cur (đọc không khóa) trước khi ghi sổ: catalog khóa
+// trước phiếu và tồn (ADR-46 nhóm 4 trước 11). Dòng không giá và phiếu loại khác: không đổi. PostDocument sau đó khóa
+// phiếu và so lại version, nên dòng đã đọc là dòng được ghi sổ. Thiếu catalog.cost.read → errForbiddenTarget.
+func (h *handler) setImportPrices(ctx context.Context, tx pgx.Tx, u identity.AuthUser, cur inventory.Document, version int64) error {
+	switch {
+	case !costAccess(u).Allowed:
+		return errForbiddenTarget
+	case cur.Status != inventory.StatusDraft:
+		return inventory.ErrDocumentNotDraft
+	case cur.Version != version:
+		return inventory.ErrVersionConflict
+	case cur.Kind != inventory.KindImport:
+		return nil
+	}
+	bySeller := map[uuid.UUID]map[uuid.UUID]int64{}
+	for _, l := range cur.Lines {
+		if l.UnitCost == nil {
+			continue
+		}
+		if bySeller[l.SellerID] == nil {
+			bySeller[l.SellerID] = map[uuid.UUID]int64{}
+		}
+		bySeller[l.SellerID][l.VariantID] = *l.UnitCost
+	}
+	sellers := slices.SortedFunc(maps.Keys(bySeller), func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	for _, s := range sellers {
+		if err := h.catalogWriter(ctx).SetImportCosts(ctx, tx, s, bySeller[s], u); err != nil {
+			return fmt.Errorf("đổi giá nhập theo phiếu: %w", err)
+		}
+	}
+	return nil
 }
 
 // CancelStockDocument (POST …/documents/{id}/cancel, inventory.documents.create ở kho của phiếu): hủy phiếu nháp.

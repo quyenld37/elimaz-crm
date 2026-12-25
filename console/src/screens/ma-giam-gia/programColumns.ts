@@ -1,5 +1,5 @@
 // Các cột của danh sách coupon, tên và thứ tự như Nhanh.
-import type { ColumnSpec } from "../../shared/khung";
+import type { ColumnSpec, LaterColumn } from "../../shared/khung";
 
 export type ProgramColumnId =
   "program" | "terms" | "period" | "quantity" | "used" | "given" | "value" | "max" | "length" | "prefix" | "status";
@@ -20,4 +20,8 @@ export const PROGRAM_COLUMNS: readonly ColumnSpec<ProgramColumnId>[] = [
 ];
 /** Cột tự ẩn khi màn hẹp: số đã có trong cột mô tả hoặc ít dùng. */
 export const NARROW_HIDDEN: readonly ProgramColumnId[] = ["given", "value", "max", "length", "prefix"];
-export const LATER_COLUMNS = ["Ảnh", "Hậu tố", "Người tạo"] as const;
+export const LATER_COLUMNS: readonly LaterColumn<ProgramColumnId>[] = [
+  { after: "program", label: "Ảnh" },
+  { after: "prefix", label: "Hậu tố" },
+  { after: "prefix", label: "Người tạo" },
+];

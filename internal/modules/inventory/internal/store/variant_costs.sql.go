@@ -9,7 +9,26 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const ensureVariantCosts = `-- name: EnsureVariantCosts :exec
+
+INSERT INTO inventory.variant_costs (tenant_id, variant_id)
+SELECT w.tenant_id, v.id
+FROM (SELECT tenant_id FROM inventory.warehouses LIMIT 1) AS w
+CROSS JOIN unnest($1::uuid[]) AS v (id)
+ORDER BY v.id
+ON CONFLICT (tenant_id, variant_id) DO NOTHING
+`
+
+// Tính Giá vốn (KHO-2). Thứ tự khóa (ADR-46 nhóm 11): variant_costs theo variant_id → stock_balances mọi kho của các mã
+// đó. Hai phiếu nhập cùng mã, kể cả ở hai kho, chờ nhau ở variant_costs.
+// Chèn dòng chưa có Giá vốn cho mã chưa có dòng, để có dòng mà khóa. Tenant lấy từ kho (RLS: chỉ kho của tenant này).
+func (q *Queries) EnsureVariantCosts(ctx context.Context, variantIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, ensureVariantCosts, variantIds)
+	return err
+}
 
 const listAverageCosts = `-- name: ListAverageCosts :many
 
@@ -43,4 +62,190 @@ func (q *Queries) ListAverageCosts(ctx context.Context, variantIds []uuid.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const listCostEvents = `-- name: ListCostEvents :many
+SELECT e.variant_id::uuid AS variant_id, e.qty::int AS qty, e.priced::bool AS priced, e.unit_cost::bigint AS unit_cost
+FROM (
+    SELECT l.variant_id, l.id AS pos, l.delta AS qty, false AS priced, 0::bigint AS unit_cost
+    FROM inventory.stock_ledger AS l
+    WHERE l.variant_id = ANY ($1::uuid[]) AND l.bucket = 'on_hand'
+      AND NOT EXISTS (
+          SELECT 1 FROM inventory.stock_documents AS d
+          WHERE d.tenant_id = l.tenant_id AND d.id = l.doc_id AND d.kind = l.doc_type AND d.kind IN ('import', 'export')
+      )
+    UNION ALL
+    SELECT dl.variant_id, p.id, CASE d.kind WHEN 'import' THEN dl.quantity ELSE -dl.quantity END,
+           d.kind = 'import' AND dl.unit_cost IS NOT NULL, coalesce(dl.unit_cost, 0)
+    FROM inventory.stock_document_lines AS dl
+    JOIN inventory.stock_documents AS d ON d.tenant_id = dl.tenant_id AND d.id = dl.document_id
+    CROSS JOIN LATERAL (
+        SELECT l.id
+        FROM inventory.stock_ledger AS l
+        WHERE l.tenant_id = d.tenant_id AND l.doc_type = d.kind AND l.doc_id = d.id AND l.bucket = 'on_hand'
+          AND l.step = 'post'
+        ORDER BY l.id
+        LIMIT 1
+    ) AS p
+    WHERE dl.variant_id = ANY ($1::uuid[]) AND d.kind IN ('import', 'export') AND d.status = 'posted'
+      AND NOT EXISTS (
+          SELECT 1 FROM inventory.stock_ledger AS x
+          WHERE x.tenant_id = d.tenant_id AND x.doc_type = d.kind AND x.doc_id = d.id AND x.step = 'delete'
+      )
+) AS e
+ORDER BY e.variant_id, e.pos
+`
+
+type ListCostEventsRow struct {
+	VariantID uuid.UUID
+	Qty       int32
+	Priced    bool
+	UnitCost  int64
+}
+
+// Mọi thay đổi on_hand của các mã theo thứ tự id sổ (uuidv7 sinh sau khi đã có khóa; created_at là lúc transaction bắt
+// đầu nên có thể ngược). Dòng sổ của phiếu nhập, xuất thay bằng dòng phiếu hiện tại, đặt ở dòng sổ post đầu tiên của cả
+// phiếu (mã thêm vào lúc sửa phiếu cũng có chỗ); bút toán bù của lần sửa bị bỏ; phiếu đã xóa (có bước delete) bỏ cả.
+// Dòng sổ import, export không có phiếu cùng loại giữ nguyên. priced: chỉ dòng phiếu nhập có giá.
+func (q *Queries) ListCostEvents(ctx context.Context, variantIds []uuid.UUID) ([]ListCostEventsRow, error) {
+	rows, err := q.db.Query(ctx, listCostEvents, variantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCostEventsRow{}
+	for rows.Next() {
+		var i ListCostEventsRow
+		if err := rows.Scan(
+			&i.VariantID,
+			&i.Qty,
+			&i.Priced,
+			&i.UnitCost,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listImportedVariantsAfter = `-- name: ListImportedVariantsAfter :many
+SELECT DISTINCT dl.variant_id
+FROM inventory.stock_document_lines AS dl
+JOIN inventory.stock_documents AS d ON d.tenant_id = dl.tenant_id AND d.id = dl.document_id
+WHERE d.kind = 'import' AND d.status = 'posted' AND dl.variant_id > $1::uuid
+ORDER BY dl.variant_id
+LIMIT $2::int
+`
+
+type ListImportedVariantsAfterParams struct {
+	After   uuid.UUID
+	MaxRows int32
+}
+
+// Lô mã > @after đã có trong phiếu nhập ghi sổ, theo mã tăng dần; lệnh recompute-variant-costs duyệt bằng câu này.
+func (q *Queries) ListImportedVariantsAfter(ctx context.Context, arg ListImportedVariantsAfterParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listImportedVariantsAfter, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var variant_id uuid.UUID
+		if err := rows.Scan(&variant_id); err != nil {
+			return nil, err
+		}
+		items = append(items, variant_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockOnHandOfVariants = `-- name: LockOnHandOfVariants :many
+SELECT variant_id, on_hand
+FROM inventory.stock_balances
+WHERE variant_id = ANY ($1::uuid[])
+ORDER BY variant_id, warehouse_id
+FOR UPDATE
+`
+
+type LockOnHandOfVariantsRow struct {
+	VariantID uuid.UUID
+	OnHand    int32
+}
+
+// on_hand từng kho của các mã, đã khóa: tổng theo mã là "tồn" của công thức (gồm cả hàng đang giao).
+func (q *Queries) LockOnHandOfVariants(ctx context.Context, variantIds []uuid.UUID) ([]LockOnHandOfVariantsRow, error) {
+	rows, err := q.db.Query(ctx, lockOnHandOfVariants, variantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockOnHandOfVariantsRow{}
+	for rows.Next() {
+		var i LockOnHandOfVariantsRow
+		if err := rows.Scan(&i.VariantID, &i.OnHand); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockVariantCosts = `-- name: LockVariantCosts :many
+SELECT variant_id, avg_cost
+FROM inventory.variant_costs
+WHERE variant_id = ANY ($1::uuid[])
+ORDER BY variant_id
+FOR UPDATE
+`
+
+type LockVariantCostsRow struct {
+	VariantID uuid.UUID
+	AvgCost   pgtype.Int8
+}
+
+func (q *Queries) LockVariantCosts(ctx context.Context, variantIds []uuid.UUID) ([]LockVariantCostsRow, error) {
+	rows, err := q.db.Query(ctx, lockVariantCosts, variantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockVariantCostsRow{}
+	for rows.Next() {
+		var i LockVariantCostsRow
+		if err := rows.Scan(&i.VariantID, &i.AvgCost); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setVariantCost = `-- name: SetVariantCost :exec
+UPDATE inventory.variant_costs
+SET avg_cost = $1::bigint, updated_at = now()
+WHERE variant_id = $2
+`
+
+type SetVariantCostParams struct {
+	AvgCost   pgtype.Int8
+	VariantID uuid.UUID
+}
+
+func (q *Queries) SetVariantCost(ctx context.Context, arg SetVariantCostParams) error {
+	_, err := q.db.Exec(ctx, setVariantCost, arg.AvgCost, arg.VariantID)
+	return err
 }

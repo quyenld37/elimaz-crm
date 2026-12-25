@@ -18,6 +18,7 @@ export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge
 export type { Hue } from "./status";
 /** Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu. */
 export { ColumnMenu } from "./ColumnMenu";
+export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
 export type { Columns } from "./useColumns";
@@ -33,6 +34,8 @@ export { LockedItem, LockedItems, LockedMenu, TEXT_LATER } from "./Locked";
 export { Pager, SIZES, pageNav, pageRange } from "./Pager";
 /** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */
 export { Suggest, useDebounced } from "./Suggest";
+/** Ô tìm một sản phẩm (màu, size) theo mã hoặc tên. */
+export { VariantSearch } from "./VariantSearch";
 /** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
 export { PickField } from "./PickField";
 export { INPUT, MoneyInput } from "./MoneyInput";
