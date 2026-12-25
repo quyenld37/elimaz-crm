@@ -19,8 +19,8 @@ export function returnRateText(
 }
 
 /**
- * SĐT và số liệu của khách; thiếu customer.read thì null, không mảnh nào được hiện. Máy chủ vẫn trả số liệu cho người
- * chỉ có conversation.read, nên màn phải tự chặn.
+ * SĐT và số liệu của khách; thiếu customer.read thì null, không mảnh nào được hiện. Máy chủ cũng chặn (HC-2):
+ * số liệu về 0; ở đây ẩn hẳn để số 0 đó không bị đọc nhầm là khách chưa mua.
  */
 export function customerPrivate(info: ChatCustomerCardInfo, canRead: boolean) {
   if (!canRead) return null;

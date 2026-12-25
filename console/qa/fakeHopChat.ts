@@ -136,6 +136,8 @@ const messages = createMessages({
   page: (pid) => PAGES.find((p) => p.id === pid),
   signal,
 });
+/** Quyền bị bỏ để thử "thiếu quyền thì ẩn". */
+let without: readonly string[] = [];
 const side = createSidePanel({
   me: ME,
   myName: "An",
@@ -143,9 +145,8 @@ const side = createSidePanel({
   rowOfCustomer: (cid) => state.rows.find((r) => r.c.customer.id === cid),
   caseOf: (cid) => state.rows.findIndex((r) => r.c.id === cid),
   signal,
+  lacks: (p) => without.includes(p),
 });
-/** Quyền bị bỏ để thử "thiếu quyền thì ẩn". */
-let without: readonly string[] = [];
 /** Bỏ các quyền đang tắt khỏi câu trả lời /api/v1/me. */
 export function hopChatGrants(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;

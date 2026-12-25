@@ -78,7 +78,8 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
       }
     : undefined;
   const c = card.data;
-  const unconfirmed = c?.unconfirmedOrders ?? [];
+  // Thiếu order.read thì ẩn cả hai khối đơn: máy chủ trả danh sách rỗng, vẽ ra sẽ thành "Khách chưa có đơn nào".
+  const unconfirmed = canOrder ? (c?.unconfirmedOrders ?? []) : [];
   const failed = c === undefined && card.isError;
 
   return (
@@ -139,7 +140,7 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
         customerName={d.conversation.customer.name}
         canReply={can("conversation.reply")}
       />
-      {!failed && (
+      {canOrder && !failed && (
         <Block title="Đơn gần đây">
           {c === undefined ? <LoadingLines /> : <RecentOrders card={c} canCustomer={canCustomer} onOpen={openOrder} />}
         </Block>

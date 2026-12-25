@@ -20,6 +20,8 @@ interface World {
   rowOfCustomer: (customerId: string) => { c: ConversationSummary; phone: string } | undefined;
   caseOf: (conversationId: string) => number;
   signal: (topic: string, conversationId: string) => void;
+  /** Quyền đang bị tắt ở trang điều khiển. */
+  lacks: (permission: string) => boolean;
 }
 
 export type CardMode = "tot" | "cham" | "loi";
@@ -93,6 +95,17 @@ export function createSidePanel(w: World) {
     };
   }
 
+  /** Như máy chủ (HC-2): thiếu customer.read thì không SĐT, chỉ số bằng 0; thiếu order.read thì các khối đơn rỗng. */
+  function trim(c: CustomerCard): CustomerCard {
+    const { id, rootId, name, nameSource, doNotContact } = c.customer;
+    const zero = { orderCount: 0, deliveredCount: 0, returnedCount: 0, returnRateBp: 0, totalSpent: 0 };
+    return {
+      ...c,
+      ...(w.lacks("customer.read") ? { customer: { id, rootId, name, nameSource, doNotContact, ...zero } } : {}),
+      ...(w.lacks("order.read") ? { unconfirmedOrders: [], recentOrders: [], openDrafts: [] } : {}),
+    };
+  }
+
   const callsOf = (customerId: string): CallLog[] => {
     let list = calls.get(customerId);
     if (list === undefined) {
@@ -142,8 +155,9 @@ export function createSidePanel(w: World) {
     const cardOf = /^\/conversations\/([^/]+)\/customer-card$/u.exec(path)?.[1];
     if (cardOf !== undefined) {
       if (mode === "loi") return err(500, "internal");
-      const c = card(cardOf);
-      if (c === undefined) return err(404, "not_found");
+      const full = card(cardOf);
+      if (full === undefined) return err(404, "not_found");
+      const c = trim(full);
       return mode === "cham" ? { ...ok(c), wait: 8_000 } : ok(c);
     }
     const remind = /^\/conversations\/([^/]+)\/reminders$/u.exec(path)?.[1];
