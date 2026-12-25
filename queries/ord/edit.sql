@@ -44,15 +44,17 @@ WHERE seller_id = @seller_id AND id = @id AND version = @version
 RETURNING version;
 
 -- name: UpdateEditedItems :execrows
--- Số lượng, giảm dòng, phần giảm chia về dòng của các dòng giữ nguyên (ids, … cùng thứ tự; dòng đã khóa bằng
--- LockOrderItems). Đơn giá, ảnh chụp giữ nguyên (KH11).
+-- Số lượng, đơn giá, giảm dòng, phần giảm chia về dòng của các dòng giữ nguyên (ids, … cùng thứ tự; dòng đã khóa bằng
+-- LockOrderItems). Dòng không gõ giá: bên gọi gửi lại đơn giá đang lưu (KH11). Ảnh chụp mã, tên giữ nguyên.
 UPDATE ord.order_items i
 SET quantity                 = u.quantity,
+    unit_price               = u.unit_price,
     line_discount            = u.line_discount,
     allocated_order_discount = u.allocated,
     net_amount               = u.net,
     updated_at               = @now::timestamptz
 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@quantities::int[]) AS quantity,
+             unnest(@unit_prices::bigint[]) AS unit_price,
              unnest(@line_discounts::bigint[]) AS line_discount, unnest(@allocated::bigint[]) AS allocated,
              unnest(@net::bigint[]) AS net) AS u
 WHERE i.seller_id = @seller_id AND i.order_id = @order_id AND i.id = u.id;

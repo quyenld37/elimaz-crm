@@ -30,7 +30,16 @@ func TestMergeLines_Bounds(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].LineDiscount != catalog.MaxMoney {
 		t.Fatalf("tổng giảm dòng đúng MaxMoney: %+v %v", got, err)
 	}
+	p1, p1b, p2 := int64(450000), int64(450000), int64(460000)
+	got, err = order.MergeLines([]order.LineInput{
+		{VariantID: v, Quantity: 1, UnitPrice: &p1}, {VariantID: v, Quantity: 2, UnitPrice: &p1b},
+	})
+	if err != nil || len(got) != 1 || got[0].Quantity != 3 || *got[0].UnitPrice != 450000 {
+		t.Fatalf("hai dòng cùng giá gõ tay: %+v %v", got, err)
+	}
 	bad := map[string][]order.LineInput{
+		"khác giá gõ tay":          {{VariantID: v, Quantity: 1, UnitPrice: &p1}, {VariantID: v, Quantity: 1, UnitPrice: &p2}},
+		"một dòng không gõ giá":    {{VariantID: v, Quantity: 1, UnitPrice: &p1}, {VariantID: v, Quantity: 1}},
 		"tổng số lượng MaxInt32+1": {{VariantID: v, Quantity: math.MaxInt32 - 4}, {VariantID: v, Quantity: 5}},
 		"giảm dòng sau âm":         {{VariantID: v, Quantity: 1}, {VariantID: v, Quantity: 1, LineDiscount: -1}},
 		"giảm dòng đầu âm":         {{VariantID: v, Quantity: 1, LineDiscount: -1}, {VariantID: v, Quantity: 1}},
