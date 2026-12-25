@@ -6842,6 +6842,109 @@ paths:
                 $ref: "#/components/schemas/FulfillmentSettings"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/settings/shipping-fee-rules:
+    get:
+      operationId: listFeeRules
+      summary: 'Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau thì dòng tạo sau trước (CD-2)'
+      x-permission: fulfillment.settings.manage
+      responses:
+        "200":
+          description: listFeeRules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRuleList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createFeeRule
+      summary: 'Thêm một dòng phí ship báo khách (CD-2)'
+      description: 'Sai luật (tên rỗng, ưu tiên ngoài 1–30, Từ lớn hơn Đến, ngày kết thúc trước ngày bắt đầu, phí ngoài 0–10.000.000) → 422 setting_out_of_range; đã đủ 100 dòng → 422 too_many_fee_rules. Đơn đã lên không đổi.'
+      x-permission: fulfillment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeRuleRequest"
+      responses:
+        "201":
+          description: createFeeRule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRule"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/shipping-fee-rules/{feeRuleId}:
+    put:
+      operationId: updateFeeRule
+      summary: 'Thay cả dòng phí khi version còn khớp (sai → 409 version_conflict) (CD-2)'
+      description: 'Luật như createFeeRule; dòng không có hay đã xóa → 404. Đơn đã lên không đổi.'
+      x-permission: fulfillment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/FeeRuleID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFeeRuleRequest"
+      responses:
+        "200":
+          description: updateFeeRule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRule"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteFeeRule
+      summary: 'Xóa mềm một dòng phí khi version còn khớp (sai → 409 version_conflict) (CD-2)'
+      description: 'Đơn đã lên không đổi.'
+      x-permission: fulfillment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/FeeRuleID"
+        - name: version
+          in: query
+          required: true
+          description: Version của dòng đang xem; lệch → 409 version_conflict
+          schema:
+            type: integer
+            format: int64
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteFeeRule
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/shipping-fee:
+    post:
+      operationId: pickShippingFee
+      summary: 'Gợi ý phí ship cho đơn đang lên theo bảng phí ship báo khách; chỉ tính, không ghi (CD-2)'
+      description: 'Máy chủ tự cộng số lượng, khối lượng từ các món (món chưa nhập cân nặng lấy defaultWeightGramsPerItem); ngày là hôm nay giờ Việt Nam. Món không có trong shop → 422 variant_not_found. Lúc tạo đơn máy chủ lưu đúng shippingFee gửi lên.'
+      x-permission: order.create
+      x-idempotency: exempt
+      x-idempotency-reason: "Chỉ tính phí gợi ý từ thân yêu cầu, không ghi dữ liệu"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PickShippingFeeRequest"
+      responses:
+        "200":
+          description: pickShippingFee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShippingFeePick"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/fulfillment-auto-dispatch/settings:
     get:
       operationId: getAutoDispatchSettings
@@ -12367,6 +12470,13 @@ components:
       schema:
         type: string
         format: uuid
+    FeeRuleID:
+      name: feeRuleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     FlashSaleID:
       name: flashSaleId
       in: path
@@ -13052,6 +13162,8 @@ components:
         - another_run_in_progress
         - invalid_gift_settings
         - last_web_carrier
+        # Bảng phí ship báo khách (Cài đặt CD-2)
+        - too_many_fee_rules
         # Đợt flash sale (M5, Task 199); trùng biến thể dùng already_exists, biến thể ngừng bán variant_not_for_sale
         - not_editable
         - not_a_discount
@@ -22999,6 +23111,112 @@ components:
         requiredMatchRateBp: {type: integer, format: int32}
         requiredDays: {type: integer, format: int32}
         requiredResolved: {type: integer, format: int32}
+    FeeRule:
+      type: object
+      required: [id, name, priority, active, startsOn, endsOn, valueFrom, valueTo, qtyFrom, qtyTo, weightFrom, weightTo, provinceCodes, wardCodes, wards, fee, version]
+      description: Một dòng của bảng phí ship báo khách (CD-2)
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, maxLength: 100}
+        priority: {type: integer, format: int32, description: '1–30, 1 là ưu tiên cao nhất'}
+        active: {type: boolean}
+        startsOn: {type: string, format: date, description: 'Ngày đầu áp dụng (giờ Việt Nam)'}
+        endsOn: {type: string, format: date, nullable: true, description: 'Ngày cuối áp dụng, tính cả ngày đó; null là không hạn'}
+        valueFrom: {type: integer, format: int64, maximum: 9007199254740991, nullable: true, description: 'Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn'}
+        valueTo: {type: integer, format: int64, maximum: 9007199254740991, nullable: true}
+        qtyFrom: {type: integer, format: int32, nullable: true, description: Tổng số lượng món}
+        qtyTo: {type: integer, format: int32, nullable: true}
+        weightFrom: {type: integer, format: int32, nullable: true, description: Tổng khối lượng (gam)}
+        weightTo: {type: integer, format: int32, nullable: true}
+        provinceCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi'}
+        wardCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã từng xã, phường áp dụng; xem provinceCodes'}
+        wards:
+          type: array
+          description: 'Tên các xã trong wardCodes, cùng thứ tự, chỉ để hiện (không gửi khi lưu); mã không còn trong danh mục thì tên là chính mã đó'
+          items:
+            type: object
+            required: [code, name]
+            properties:
+              code: {type: string}
+              name: {type: string}
+        fee: {type: integer, format: int64, maximum: 9007199254740991, description: 'Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí'}
+        version: {type: integer, format: int64}
+    FeeRuleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeeRule"
+    FeeRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, priority, active, startsOn, endsOn, valueFrom, valueTo, qtyFrom, qtyTo, weightFrom, weightTo, provinceCodes, wardCodes, fee]
+      properties:
+        name: {type: string, maxLength: 100}
+        priority: {type: integer, format: int32, description: '1–30, 1 là ưu tiên cao nhất'}
+        active: {type: boolean}
+        startsOn: {type: string, format: date, description: 'Ngày đầu áp dụng (giờ Việt Nam)'}
+        endsOn: {type: string, format: date, nullable: true, description: 'Ngày cuối áp dụng, tính cả ngày đó; null là không hạn'}
+        valueFrom: {type: integer, format: int64, maximum: 9007199254740991, nullable: true, description: 'Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn'}
+        valueTo: {type: integer, format: int64, maximum: 9007199254740991, nullable: true}
+        qtyFrom: {type: integer, format: int32, nullable: true, description: Tổng số lượng món}
+        qtyTo: {type: integer, format: int32, nullable: true}
+        weightFrom: {type: integer, format: int32, nullable: true, description: Tổng khối lượng (gam)}
+        weightTo: {type: integer, format: int32, nullable: true}
+        provinceCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi'}
+        wardCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã từng xã, phường áp dụng; xem provinceCodes'}
+        fee: {type: integer, format: int64, maximum: 9007199254740991, description: 'Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí'}
+    UpdateFeeRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, priority, active, startsOn, endsOn, valueFrom, valueTo, qtyFrom, qtyTo, weightFrom, weightTo, provinceCodes, wardCodes, fee, version]
+      properties:
+        name: {type: string, maxLength: 100}
+        priority: {type: integer, format: int32, description: '1–30, 1 là ưu tiên cao nhất'}
+        active: {type: boolean}
+        startsOn: {type: string, format: date, description: 'Ngày đầu áp dụng (giờ Việt Nam)'}
+        endsOn: {type: string, format: date, nullable: true, description: 'Ngày cuối áp dụng, tính cả ngày đó; null là không hạn'}
+        valueFrom: {type: integer, format: int64, maximum: 9007199254740991, nullable: true, description: 'Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn'}
+        valueTo: {type: integer, format: int64, maximum: 9007199254740991, nullable: true}
+        qtyFrom: {type: integer, format: int32, nullable: true, description: Tổng số lượng món}
+        qtyTo: {type: integer, format: int32, nullable: true}
+        weightFrom: {type: integer, format: int32, nullable: true, description: Tổng khối lượng (gam)}
+        weightTo: {type: integer, format: int32, nullable: true}
+        provinceCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi'}
+        wardCodes: {type: array, maxItems: 1000, items: {type: string, maxLength: 16}, description: 'Mã từng xã, phường áp dụng; xem provinceCodes'}
+        fee: {type: integer, format: int64, maximum: 9007199254740991, description: 'Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí'}
+        version: {type: integer, format: int64}
+    PickShippingFeeRequest:
+      type: object
+      additionalProperties: false
+      required: [lines, subtotal, provinceCode, wardCode]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [variantId, qty]
+            properties:
+              variantId: {type: string, format: uuid}
+              qty: {type: integer, format: int32, minimum: 1, maximum: 10000}
+        subtotal:
+          $ref: "#/components/schemas/Money"
+        provinceCode: {type: string, maxLength: 16, description: Rỗng khi chưa chọn tỉnh}
+        wardCode: {type: string, maxLength: 16, description: Rỗng khi chưa chọn xã}
+    ShippingFeePick:
+      type: object
+      required: [ruleId, ruleName, fee, hasRules]
+      properties:
+        ruleId: {type: string, format: uuid, nullable: true, description: Dòng được chọn; null khi không dòng nào hợp đơn}
+        ruleName: {type: string, description: Rỗng khi không dòng nào hợp đơn}
+        fee:
+          $ref: "#/components/schemas/Money"
+        hasRules: {type: boolean, description: 'false: shop chưa có dòng phí nào; true mà ruleId null: có dòng nhưng không dòng nào hợp đơn, fee 0'}
     FulfillmentSettings:
       type: object
       required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, version]
