@@ -1,5 +1,5 @@
 // Màn Hộp chat /inbox (plan docs/plan/hop-chat.md, việc 1): ba cột danh sách, khung chat, khung phải; mỗi cột cuộn riêng,
-// cả màn vừa màn hình. Tới 1100 còn hai cột (khung phải mở bằng nút), dưới 768 một cột. Bộ lọc nằm trên URL, chữ tìm
+// cả màn vừa màn hình. Dưới 1360 còn hai cột (khung phải mở bằng nút), dưới 768 một cột. Bộ lọc nằm trên URL, chữ tìm
 // thì không; mở lại màn thì giữ bộ lọc lần trước. Đổi hội thoại không dựng lại danh sách nên nó đứng yên chỗ đang xem.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
@@ -24,7 +24,7 @@ import { platformsOf, readDefaultPlatform, writeDefaultPlatform, type PlatformCh
 import { readSavedFilters, saveFilters } from "./prefs";
 import { SidePanel } from "./side-panel/SidePanel";
 
-const TWO_COLUMNS = "(width <= 1100px)";
+const TWO_COLUMNS = "(width < 1360px)";
 const onTwoColumns = subscribeMedia(TWO_COLUMNS);
 const isTwoColumns = () => typeof window.matchMedia === "function" && window.matchMedia(TWO_COLUMNS).matches;
 
