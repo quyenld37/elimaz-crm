@@ -4,9 +4,10 @@
 import type { ChatMessage, ConversationCustomerCard } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
+import type { Platform } from "../../shared/platform";
 
 /** Nền tảng của một page. */
-export type Platform = "facebook" | "zalo" | "zalo_personal" | "tiktok" | "instagram" | "shopee" | "other";
+export type { Platform };
 
 /** HC-2: lọc hội thoại theo nền tảng (mọi page của nền tảng đó). Máy chủ chưa có thì bỏ qua tham số này. */
 export interface ListQueryExtra {

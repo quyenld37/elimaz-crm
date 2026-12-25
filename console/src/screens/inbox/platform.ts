@@ -1,46 +1,15 @@
 // Nền tảng của tài khoản kênh: mọi kênh về chung Hộp chat, ô chọn nền tảng ở
 // đầu danh sách lọc theo nền tảng; mở Hộp chat là về nền tảng mặc định (Facebook lúc đầu, đổi được).
 import type { ChannelAccount } from "../../api";
-import type { Platform } from "./pendingApi";
+import { PLATFORM_LABEL, platformOf, type Platform, type PlatformChoice } from "../../shared/platform.ts";
 
-export type { Platform };
-export type PlatformChoice = Platform | "all";
-
-export const PLATFORM_LABEL: Readonly<Record<PlatformChoice, string>> = {
-  all: "Tất cả nền tảng",
-  facebook: "Facebook",
-  tiktok: "TikTok",
-  zalo: "Zalo OA",
-  zalo_personal: "Zalo cá nhân",
-  instagram: "Instagram",
-  shopee: "Shopee",
-  other: "Khác",
-};
+export { PLATFORM_LABEL, platformOf, type Platform, type PlatformChoice };
 
 const ORDER: readonly Platform[] = ["facebook", "tiktok", "zalo", "zalo_personal", "instagram", "shopee", "other"];
 
 /** Khóa localStorage: nền tảng mở sẵn khi vào Hộp chat trên máy này. */
 export const DEFAULT_PLATFORM_KEY = "crm.inbox.platform";
 export const FIRST_DEFAULT: PlatformChoice = "facebook";
-
-/**
- * Nền tảng gốc của tài khoản. Kênh pancake: đọc từ tiền tố mã page như máy chủ (pancake.Platform): số thuần = Facebook,
- * "tt_", "ttm_", "tts_" = TikTok, "zl_" =
- * Zalo OA, "pzl_" = Zalo cá nhân (tài liệu Pancake, đọc 25/12/2026); "igo_", "spo_" là đoán theo cách Pancake đặt.
- */
-export function platformOf(a: Pick<ChannelAccount, "channel" | "externalId">): Platform {
-  if (a.channel === "facebook") return "facebook";
-  if (a.channel === "zalo") return "zalo";
-  if (a.channel !== "pancake") return "other";
-  const id = a.externalId;
-  if (/^\d+$/.test(id)) return "facebook";
-  if (/^tt[ms]?_/.test(id)) return "tiktok";
-  if (id.startsWith("zl_")) return "zalo";
-  if (id.startsWith("pzl_")) return "zalo_personal";
-  if (id.startsWith("igo_") || id.startsWith("ig_")) return "instagram";
-  if (id.startsWith("spo_")) return "shopee";
-  return "other";
-}
 
 /** Nền tảng có ít nhất một tài khoản, theo thứ tự cố định. */
 export function platformsOf(accounts: readonly Pick<ChannelAccount, "channel" | "externalId">[]): Platform[] {

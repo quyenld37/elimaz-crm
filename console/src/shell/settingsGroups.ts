@@ -42,7 +42,7 @@ export const SETTINGS_GROUPS: readonly { title: string; items: readonly Settings
     title: "Hộp chat",
     items: [
       { label: "Hộp chat", path: "/settings/inbox", desc: "Mẫu trả lời, nhãn hội thoại, tự động." },
-      { label: "Kênh kết nối", path: "/settings/channels", desc: "Page Facebook, Zalo: kết nối, bật gửi thật." },
+      { label: "Kênh kết nối", path: "/settings/channels", desc: "Page Facebook, Zalo: kiểm tra kết nối, bật gửi thật." },
     ],
   },
   {

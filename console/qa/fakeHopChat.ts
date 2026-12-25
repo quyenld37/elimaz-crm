@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ChannelAccount, ChatPostRef, ConversationSummary, ConversationTag } from "../src/api/index.ts";
 import { platformOf } from "../src/screens/inbox/platform.ts";
 import { BIG_CUSTOMER, NEW_CUSTOMER, TAKEN_PHONE, createSidePanel } from "./fakeKhungPhai.ts";
+import { createChannels } from "./fakeKenh.ts";
 import { createTemplates } from "./fakeMau.ts";
 import { CASES, WRITES, createMessages, type Reply } from "./fakeTinNhan.ts";
 
@@ -20,6 +21,7 @@ const page = (n: number, name: string, externalId: string): ChannelAccount => ({
   sendMode: "enabled",
   humanAgentEnabled: false,
   subscribedFields: [],
+  tokenCheckedAt: new Date(Date.now() - n * 17 * 60_000).toISOString(),
   version: 1,
 });
 const PAGES = [
@@ -181,6 +183,7 @@ const side = createSidePanel({
   signal,
   lacks: (p) => without.includes(p),
 });
+const channels = createChannels({ pages: PAGES, page, lacks: (p) => without.includes(p) });
 /** Quyền cài đặt hộp chat chỉ ở một trang (null: cả shop). */
 let settingsPage: string | undefined;
 const caseOf = (cid: string) => state.rows.findIndex((r) => r.c.id === cid);
@@ -315,6 +318,8 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
       "quyen=khong-xem-khach": ["customer.read", "customer.write"],
       "quyen=khong-xem-don": ["order.read", "order.create"],
       "quyen=chi-doc": ["conversation.reply", "conversation.assign", "customer.write", "order.create"],
+      "quyen=khong-mo-gui": ["channel.golive"],
+      "quyen=khong-kenh": ["channel.manage"],
     }).map(([k, off]) => [
       k,
       () => {
@@ -393,6 +398,27 @@ const BUTTONS: readonly [string, string][] = [
   ["quyen=khong-quan-ly", "Quyền: không sửa được mẫu, nhãn (tải lại trang)"],
   ["quyen=theo-trang", "Quyền: chỉ sửa mẫu của page Outlet (tải lại trang)"],
   ["quyen=du", "Quyền: đủ (tải lại trang)"],
+  ["quyen=khong-mo-gui", "Quyền: không bật được gửi thật (tải lại trang)"],
+  ["quyen=khong-kenh", "Quyền: không quản lý kênh (tải lại trang)"],
+  ["trang=mac-dinh", "Kênh: 3 trang mặc định"],
+  ["trang=0", "Kênh: 0 trang"],
+  ["trang=1", "Kênh: 1 trang"],
+  ["trang=20", "Kênh: 20 trang"],
+  ["trang=du", "Kênh: đủ mọi trạng thái"],
+  ["trang=dao", "Kênh: đảo thứ tự danh sách"],
+  ["ds=tot", "Danh sách kênh: bình thường"],
+  ["ds=cham", "Danh sách kênh: tải chậm 4 giây"],
+  ["ds=loi", "Danh sách kênh: lỗi tải"],
+  ["ds=403", "Danh sách kênh: bị chặn quyền"],
+  ["ghi=tot", "Bật, tắt, ngắt: bình thường"],
+  ["ghi=cham", "Bật, tắt, ngắt: chậm 4 giây"],
+  ["ghi=loi", "Bật, tắt, ngắt: máy chủ lỗi"],
+  ["ghi=tu-choi", "Bật, tắt, ngắt: người khác vừa đổi"],
+  ["ghi=chua-ro", "Bật, tắt, ngắt: mất mạng, máy chủ chưa làm"],
+  ["ghi=dut", "Bật, tắt, ngắt: máy chủ đã làm nhưng mất mạng"],
+  ["kiem=tot", "Kiểm tra kết nối: tốt"],
+  ["kiem=hong", "Kiểm tra kết nối: hỏng"],
+  ["kiem=cham", "Kiểm tra kết nối: không có kết quả"],
   ["quyen=khong-xem-khach", "Quyền: không xem được khách (tải lại trang)"],
   ["quyen=khong-xem-don", "Quyền: không xem được đơn (tải lại trang)"],
   ["quyen=chi-doc", "Quyền: chỉ đọc (tải lại trang)"],
@@ -439,7 +465,7 @@ function list(q: URLSearchParams) {
 function read(url: URL): unknown {
   const pages = state.noPages
     ? []
-    : PAGES.map((p, i) => (state.broken && i === 1 ? { ...p, status: "degraded" as const } : p));
+    : channels.all().map((p, i) => (state.broken && i === 1 ? { ...p, status: "degraded" as const } : p));
   const path = url.pathname;
   if (path === "/api/v1/conversations") return list(url.searchParams);
   if (path === "/api/v1/conversations/counts") {
@@ -466,6 +492,7 @@ const SIDE_PANEL =
 export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (url.pathname === "/api/v1/gia/hop-chat") {
     ACTIONS[url.search.slice(1)]?.();
+    channels.control(url.search.slice(1));
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(panel());
     return true;
@@ -501,6 +528,26 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
       const raw = Buffer.concat(chunks).toString("utf8");
       const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
       send(templates.answer(method, url, b, idem) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
+    });
+    return true;
+  }
+  if (method === "GET" && url.pathname === "/api/v1/channels") {
+    const r = channels.list();
+    send(r.status === 200 ? { ...r, body: read(url) } : r);
+    return true;
+  }
+  if (url.pathname.startsWith("/api/v1/channels/") && method !== "GET") {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+      send(
+        channels.answer(method, url.pathname, b, idem) ?? {
+          status: 404,
+          body: { error: "not_found", request_id: "gia" },
+        },
+      );
     });
     return true;
   }

@@ -63,6 +63,13 @@ export function Popup({
         onEscapeKeyDown={(e) => {
           if (dirty) e.preventDefault();
         }}
+        onOpenAutoFocus={(e) => {
+          // autoFocus của React không dùng được khi popup mở chồng lên popup khác: khung dưới kéo con trỏ về.
+          const first = e.target instanceof HTMLElement ? e.target.querySelector("[data-focus-first]") : null;
+          if (!(first instanceof HTMLElement)) return;
+          e.preventDefault();
+          first.focus();
+        }}
         onCloseAutoFocus={returnFocus}
         className={cn("flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl", SIZE[size])}
       >
@@ -124,6 +131,7 @@ export function PopupFooter({
   danger = false,
   busy = false,
   disabled = false,
+  focusCancel = false,
   onCancel,
   onConfirm,
 }: {
@@ -133,12 +141,20 @@ export function PopupFooter({
   danger?: boolean;
   busy?: boolean;
   disabled?: boolean;
+  /** Việc nặng: popup vừa mở thì con trỏ ở nút bỏ qua, Enter không làm việc chính. */
+  focusCancel?: boolean;
   onCancel: () => void;
   onConfirm?: () => void;
 }) {
   return (
     <DialogFooter className="mx-0 mb-0 shrink-0 px-5 py-3.5">
-      <Button variant="outline" className="h-10 px-4 max-md:h-11" disabled={busy} onClick={onCancel}>
+      <Button
+        variant="outline"
+        className="h-10 px-4 max-md:h-11"
+        data-focus-first={focusCancel ? "" : undefined}
+        disabled={busy}
+        onClick={onCancel}
+      >
         {cancel}
       </Button>
       {confirm !== undefined && (

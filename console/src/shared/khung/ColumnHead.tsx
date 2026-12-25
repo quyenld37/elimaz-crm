@@ -71,16 +71,29 @@ export function ColumnRows<Id extends string, Row extends { id: string }>({
   shown,
   align = {},
   cell,
+  onRow,
 }: {
   rows: readonly Row[];
   shown: readonly ShownColumn<Id>[];
   align?: Partial<Record<Id, string>>;
   cell: (id: Id, row: Row, index: number) => ReactNode;
+  /** Bấm cả dòng để mở; trong dòng vẫn cần một nút để mở bằng bàn phím. */
+  onRow?: (row: Row) => void;
 }) {
   return (
     <TableBody>
       {rows.map((row, i) => (
-        <TableRow key={row.id} className="border-0 bg-card">
+        <TableRow
+          key={row.id}
+          className={cn("border-0 bg-card", onRow !== undefined && "cursor-pointer")}
+          onClick={
+            onRow === undefined
+              ? undefined
+              : () => {
+                  onRow(row);
+                }
+          }
+        >
           {shown.map((col) => (
             <TableCell
               key={col.id}
