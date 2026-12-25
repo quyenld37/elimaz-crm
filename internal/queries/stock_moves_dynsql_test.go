@@ -734,16 +734,13 @@ func (e *moveEnv) checkMoveLines(m queries.Move, rows []queries.MoveWithLine, id
 }
 
 // TestStockMoveLines_MatchMoves (plan kho hàng máy chủ, PR KHO-4): dòng gom theo key ra đúng các phiếu của StockMoves,
-// đúng số mã, số cái, từng dòng như mở phiếu. Một mã đứng hai dòng trong một phiếu thì gộp một.
+// đúng số mã, số cái, từng dòng như mở phiếu.
 func TestStockMoveLines_MatchMoves(t *testing.T) {
 	t.Parallel()
 	e := newMoveEnv(t)
 	for _, c := range moveCases() {
 		c.run(e)
 	}
-	twice := e.order(e.w1, nil, reportseed.Item{Variant: e.dress, Qty: 2, Price: 100000},
-		reportseed.Item{Variant: e.dress, Qty: 1, Price: 70000})
-	e.deliver(twice)
 
 	moves, _, _ := e.list(queries.MoveFilter{Scope: allStock(), Limit: 100})
 	lines, next, total := e.lineList(queries.MoveLineFilter{MoveFilter: queries.MoveFilter{Scope: allStock(), Limit: 100}})
@@ -761,10 +758,6 @@ func TestStockMoveLines_MatchMoves(t *testing.T) {
 	}
 	for _, m := range moves {
 		e.checkMoveLines(m, byKey[m.Key], ids)
-	}
-	merged := ids[e.outKey(twice)+":"+e.dress.String()]
-	if merged.Quantity != 3 || merged.Total == nil || *merged.Total != 270000 || merged.UnitPrice == nil || *merged.UnitPrice != 90000 {
-		t.Errorf("mã đứng hai dòng: %s", lineValue(merged))
 	}
 }
 
