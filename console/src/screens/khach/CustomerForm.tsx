@@ -26,7 +26,6 @@ import {
   Section,
   cleanPhone,
   displayPhone,
-  failToast,
   isConflict,
   useLeaveGuard,
 } from "../../shared/khung";
@@ -48,7 +47,7 @@ import {
   type CustomerDraft,
   type ProfileDraft,
 } from "./customerFormRules";
-import { sendCustomerOp, type CustomerOp } from "./customerWrites";
+import { failToast, sendCustomerOp, type CustomerOp } from "./customerWrites";
 import { PhoneList } from "./PhoneList";
 import { PhoneTaken, ownerOf } from "./PhoneTaken";
 

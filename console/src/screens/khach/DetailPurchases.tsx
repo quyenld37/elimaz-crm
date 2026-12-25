@@ -1,6 +1,6 @@
 // Tab Lịch sử mua hàng như Nhanh: từng món đã mua (đơn Thành công) và đã trả, mới nhất trước. Bấm mã mở đơn.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ShoppingBag } from "lucide-react";
 import { listCustomerPurchases, type Customer, type CustomerPurchase } from "../../api";
@@ -64,6 +64,15 @@ export function DetailPurchases({ c }: { c: Customer }) {
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listCustomerPurchases({ path: { id: c.id }, query })),
   });
+  // Sang trang thì về đầu bảng, như danh sách khách; lần mở đầu thì để yên.
+  const top = useRef<HTMLDivElement>(null);
+  const page = cursors.length;
+  const seen = useRef(page);
+  useEffect(() => {
+    if (seen.current === page) return;
+    seen.current = page;
+    top.current?.scrollIntoView({ block: "start" });
+  }, [page]);
   const rows = list.data?.items ?? [];
   const start = cursors.length * Number(size);
   const filtered = range !== "all" || type !== "all";
@@ -71,7 +80,7 @@ export function DetailPurchases({ c }: { c: Customer }) {
     setSp((prev) => patchParams(prev, patch), { replace: true });
   };
   return (
-    <Card className="gap-0 py-0">
+    <Card ref={top} className="gap-0 py-0">
       <div className="flex flex-wrap items-end gap-3 p-3">
         <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
           <PickField
@@ -164,7 +173,13 @@ function Code({ r }: { r: CustomerPurchase }) {
       </Link>
       <div className="text-xs text-foreground-mid tabular-nums">
         {formatDate(r.at)}
-        {r.type === "return" && ` · đơn ${r.orderCode}`}
+        {/* Máy tính bảng: mã đơn gốc xuống dòng để cột Tổng tiền không bị đẩy ra ngoài. */}
+        {r.type === "return" && (
+          <>
+            <span className="md:max-lg:hidden"> · </span>
+            <span className="md:max-lg:block">đơn {r.orderCode}</span>
+          </>
+        )}
       </div>
     </>
   );
@@ -220,7 +235,7 @@ function LineTable({ rows, name }: { rows: readonly CustomerPurchase[]; name: st
               <Kind r={r} />
             </TableCell>
             <TableCell className="max-w-40 truncate max-xl:hidden">{name}</TableCell>
-            <TableCell className="w-full min-w-56 whitespace-normal">
+            <TableCell className="w-full whitespace-normal lg:min-w-56">
               <Product r={r} />
             </TableCell>
             <TableCell className="text-right">

@@ -18,11 +18,11 @@ import {
   LoadingLines,
   Pager,
   SIZES,
-  failToast,
   formatCount,
   formatDateTime,
   usePerms,
 } from "../../shared/khung";
+import { failToast } from "./customerWrites";
 import { PhoneTaken, ownerOf } from "./PhoneTaken";
 
 /** Máy chủ cắt danh sách ở số này. */
@@ -125,7 +125,8 @@ export function DeletedCustomers({ onOpen }: { onOpen: (id: string) => void }) {
           <PhoneTaken lead={`Chưa khôi phục được ${taken.code}.`} ownerId={taken.ownerId} onOpen={onOpen} />
         </div>
       )}
-      <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
+      {/* key theo trang: sang trang thì bảng về đầu. */}
+      <div key={at} className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
         {phone ? (
           <ul className="divide-y divide-input">
             {rows.map((r) => (

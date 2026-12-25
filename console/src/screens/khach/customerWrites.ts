@@ -8,6 +8,7 @@ import {
   type AddressInput,
 } from "../../api";
 import { unwrap } from "../../app/errors";
+import { isConflict, failToast as toastFail } from "../../shared/khung";
 
 export type CustomerOp = { id: string } & (
   | { kind: "add-phone"; value: string }
@@ -49,4 +50,12 @@ export function sendCustomerOp(key: string, op: CustomerOp) {
     case "delete-address":
       return unwrap(deleteCustomerAddress({ path: { id, addressId: op.addressId }, headers }));
   }
+}
+
+/** Màn tự tải bản mới khi người khác vừa sửa, nên câu này không bảo tải lại trang. */
+export const TEXT_CONFLICT = "Người khác vừa sửa khách này. Xem lại bản mới rồi bấm lại.";
+
+/** Như failToast của khung; khách vừa đổi ở chỗ khác có câu riêng. */
+export function failToast(title: string, why: unknown) {
+  toastFail(title, isConflict(why) ? TEXT_CONFLICT : why);
 }

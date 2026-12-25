@@ -16,9 +16,10 @@ import {
   PopupError,
   PopupFooter,
   displayPhone,
-  failToast,
   formatCount,
+  isConflict,
 } from "../../shared/khung";
+import { TEXT_CONFLICT, failToast } from "./customerWrites";
 import { phonesOf } from "./DetailInfo";
 
 export function DeleteCustomer({ id, onDone, onClose }: { id: string; onDone: () => void; onClose: () => void }) {
@@ -67,7 +68,7 @@ export function DeleteCustomer({ id, onDone, onClose }: { id: string; onDone: ()
         ) : (
           <Consequences c={c} />
         )}
-        {write.error !== null && <PopupError>{write.message}</PopupError>}
+        {write.error !== null && <PopupError>{isConflict(write.error) ? TEXT_CONFLICT : write.message}</PopupError>}
       </PopupBody>
       <PopupFooter
         confirm="Xóa"

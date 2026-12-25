@@ -382,6 +382,12 @@ function CustomerTabs({
     often: counts?.tabs?.buyOften,
     lapsed: counts?.tabs?.buyLapsed,
   };
+  // Điện thoại: hàng tab dài hơn màn, mở thẳng đường link thì cuộn tới tab đang đứng. Số đếm về sau làm hàng dài thêm.
+  const bar = useRef<HTMLDivElement>(null);
+  const counted = counts !== undefined && deleted !== undefined;
+  useEffect(() => {
+    bar.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab, counted]);
   return (
     <Tabs
       value={tab}
@@ -390,7 +396,7 @@ function CustomerTabs({
         if (next !== undefined && next !== "birthday") onTab(next);
       }}
     >
-      <div className="no-scrollbar shrink-0 overflow-x-auto border-b">
+      <div ref={bar} className="no-scrollbar shrink-0 overflow-x-auto border-b">
         <TabsList
           variant="line"
           aria-label="Nhóm khách"
