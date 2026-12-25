@@ -113,5 +113,5 @@ type DateBasis string
 const (
 	DateCreated    DateBasis = "created"     // Ngày tạo
 	DateHandedOver DateBasis = "handed_over" // Lần đầu gửi hãng của vận đơn hiện hành
-	DateDelivered  DateBasis = "delivered"   // Lần đầu giao xong
+	DateDelivered  DateBasis = "delivered"   // Lần giao xong cuối cùng
 )

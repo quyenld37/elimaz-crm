@@ -128,7 +128,7 @@ func TestStatusMatrix_AllColumns(t *testing.T) {
 }
 
 // Đơn tạo tháng 11, gửi hãng và giao tháng 12: ở tháng 11 theo ngày tạo, tháng 12 theo ngày gửi và ngày giao; cột luôn
-// là trạng thái hiện tại. Ngày theo giờ Việt Nam. Lần giao thứ hai không đổi ngày, không đếm hai lần. Đơn chưa gửi, chưa
+// là trạng thái hiện tại. Ngày theo giờ Việt Nam. Giao lại thì lấy lần giao cuối, không đếm hai lần. Đơn chưa gửi, chưa
 // giao không có ở hai mốc sau.
 func TestStatusMatrix_Basis(t *testing.T) {
 	t.Parallel()
@@ -158,8 +158,8 @@ func TestStatusMatrix_Basis(t *testing.T) {
 		{orderview.DateHandedOver, RowByMonth, "2026-11-01", "2026-12-31", "2026-12 12/2026: delivered=1"},
 		{orderview.DateHandedOver, RowByDay, "2026-12-02", "2026-12-02", "2026-12-02 02/12/2026: delivered=1"},
 		{orderview.DateHandedOver, RowByDay, "2026-12-01", "2026-12-01", ""},
-		{orderview.DateDelivered, RowByDay, "2026-12-01", "2026-12-31", "2026-12-05 05/12/2026: delivered=1"},
-		{orderview.DateDelivered, RowByDay, "2026-12-06", "2026-12-31", ""},
+		{orderview.DateDelivered, RowByDay, "2026-12-01", "2026-12-31", "2026-12-08 08/12/2026: delivered=1"},
+		{orderview.DateDelivered, RowByDay, "2026-12-01", "2026-12-07", ""},
 	} {
 		rows, _ := e.matrix(t, e.all, MatrixParams{Period: mustPeriod(t, c.from, c.to), Basis: c.basis, RowBy: c.rowBy})
 		if got := matrixText(rows); got != c.want {
@@ -327,36 +327,60 @@ func TestStatusMatrix_CellEqualsList(t *testing.T) {
 	}
 }
 
-// Đơn giao xong, hãng đảo về đang giao, rồi giao lại: tính một lần, vào ngày giao lần đầu, và danh sách mở từ mỗi ô cũng
-// vậy. Luật "lấy lần giao đầu" đang chờ chủ shop quyết; đổi luật thì sửa test này.
+// Đơn giao xong 12/11, hãng đảo về đang giao 13/11, rồi giao lại: tính một lần, vào ngày của lần giao cuối (chủ shop
+// chốt 25/12/2026), kể cả khi giao lại sang tháng sau; danh sách mở từ mỗi ô cũng vậy.
 func TestStatusMatrix_RedeliveredCountsOnce(t *testing.T) {
 	t.Parallel()
-	e := newSetEnv(t)
-	v := e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S")
-	e.seed.Order(reportseed.OrderSpec{
-		Channel: "manual", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}},
-		History: []reportseed.Step{
-			{To: "new", At: novAt(10, 9, 0, 0)},
-			{To: "confirmed", At: novAt(10, 10, 0, 0)},
-			{To: "delivered", At: novAt(12, 9, 0, 0)},
-			{To: "confirmed", At: novAt(13, 9, 0, 0)},
-			{To: "delivered", At: novAt(15, 9, 0, 0)},
-		},
-		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "delivered", CreatedAt: novAt(11, 9, 0, 0)}},
-	})
-	for _, c := range []struct{ from, to, want string }{
-		{"2026-11-01", "2026-11-30", "2026-11-12 12/11/2026: delivered=1"},
-		{"2026-11-12", "2026-11-12", "2026-11-12 12/11/2026: delivered=1"},
-		{"2026-11-13", "2026-11-30", ""},
+	type period struct{ from, to, want string }
+	const nov, dec = "2026-11-15 15/11/2026: delivered=1", "2026-12-02 02/12/2026: delivered=1"
+	for _, c := range []struct {
+		name    string
+		again   time.Time
+		periods []period
+	}{
+		{"cùng tháng", novAt(15, 9, 0, 0), []period{
+			{"2026-11-01", "2026-11-30", nov},
+			{"2026-11-15", "2026-11-15", nov},
+			{"2026-11-12", "2026-11-12", ""},
+		}},
+		{"sang tháng sau", time.Date(2026, 12, 2, 9, 0, 0, 0, VN).UTC(), []period{
+			{"2026-11-01", "2026-11-30", ""},
+			{"2026-12-01", "2026-12-31", dec},
+			{"2026-11-01", "2026-12-31", dec},
+		}},
 	} {
-		p := MatrixParams{Period: mustPeriod(t, c.from, c.to), Basis: orderview.DateDelivered, RowBy: RowByDay}
-		rows, _ := e.matrix(t, e.all, p)
-		if got := matrixText(rows); got != c.want {
-			t.Errorf("%s–%s: %q, mong %q", c.from, c.to, got, c.want)
-		}
-		e.checkMatrixCells(t, e.all, p)
-		e.checkPeriodTotal(t, p)
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newSetEnv(t)
+			v := e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S")
+			e.seed.Order(reportseed.OrderSpec{
+				Channel: "manual", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}},
+				History: []reportseed.Step{
+					{To: "new", At: novAt(10, 9, 0, 0)},
+					{To: "confirmed", At: novAt(10, 10, 0, 0)},
+					{To: "delivered", At: novAt(12, 9, 0, 0)},
+					{To: "confirmed", At: novAt(13, 9, 0, 0)},
+					{To: "delivered", At: c.again},
+				},
+				Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "delivered", CreatedAt: novAt(11, 9, 0, 0)}},
+			})
+			for _, w := range c.periods {
+				e.checkOneBasis(t, orderview.DateDelivered, w.from, w.to, w.want)
+			}
+		})
 	}
+}
+
+// checkOneBasis: ma trận theo ngày của kỳ from–to đúng bằng want (matrixText), và danh sách, số đếm khớp từng ô, cả kỳ.
+func (e setEnv) checkOneBasis(t *testing.T, basis DateBasis, from, to, want string) {
+	t.Helper()
+	p := MatrixParams{Period: mustPeriod(t, from, to), Basis: basis, RowBy: RowByDay}
+	rows, _ := e.matrix(t, e.all, p)
+	if got := matrixText(rows); got != want {
+		t.Errorf("%s, %s–%s: %q, mong %q", basis, from, to, got, want)
+	}
+	e.checkMatrixCells(t, e.all, p)
+	e.checkPeriodTotal(t, p)
 }
 
 // Đơn đã gửi hãng rồi hủy, theo ngày gửi hãng: đơn không còn vận đơn hiện hành nên không có ở ô nào và cũng không có ở
@@ -409,13 +433,7 @@ func TestStatusMatrix_HandedOverAgain(t *testing.T) {
 		{"2026-12-01", "2026-12-31", once},
 		{"2026-11-01", "2026-12-31", once},
 	} {
-		p := MatrixParams{Period: mustPeriod(t, period.from, period.to), Basis: orderview.DateHandedOver, RowBy: RowByDay}
-		rows, _ := e.matrix(t, e.all, p)
-		if got := matrixText(rows); got != period.want {
-			t.Errorf("%s–%s: %q, mong %q", period.from, period.to, got, period.want)
-		}
-		e.checkMatrixCells(t, e.all, p)
-		e.checkPeriodTotal(t, p)
+		e.checkOneBasis(t, orderview.DateHandedOver, period.from, period.to, period.want)
 	}
 }
 

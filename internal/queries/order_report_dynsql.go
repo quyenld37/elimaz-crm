@@ -82,7 +82,7 @@ func ReportColumnExpr() (string, error) {
 }
 
 // ReportDateExpr là biểu thức SQL (bí danh o, s; s cần cột created_at) trả mốc giờ của đơn theo basis; NULL khi đơn chưa
-// có mốc đó. Vận đơn gửi lại không đổi created_at, nên created_at là lần đầu gửi hãng. Giao xong lấy lần đầu, để mỗi
+// có mốc đó. Vận đơn gửi lại không đổi created_at, nên created_at là lần đầu gửi hãng. Giao xong lấy lần cuối, để mỗi
 // đơn thuộc đúng một ngày. Cơ sở lạ → ErrInvalidOrderFilter.
 func ReportDateExpr(basis orderview.DateBasis) (string, error) {
 	switch basis {
@@ -91,8 +91,8 @@ func ReportDateExpr(basis orderview.DateBasis) (string, error) {
 	case orderview.DateHandedOver:
 		return "s.created_at", nil
 	case orderview.DateDelivered:
-		return "(SELECT min(fd.occurred_at) FROM ord.order_status_history_v AS fd" +
-			" WHERE fd.order_id = o.id AND fd.to_status = 'delivered')", nil
+		return "(SELECT max(ld.occurred_at) FROM ord.order_status_history_v AS ld" +
+			" WHERE ld.order_id = o.id AND ld.to_status = 'delivered')", nil
 	}
 	return "", fmt.Errorf("cơ sở ngày lạ: %w", ErrInvalidOrderFilter)
 }
@@ -115,9 +115,9 @@ func ReportDateCond(basis orderview.DateBasis, from, to string) (string, error) 
 		return "(o.id = ANY (ARRAY(SELECT hs.order_id FROM fulfillment.shipments_v AS hs WHERE " +
 			within("hs.created_at") + ")) AND " + within(at) + ")", nil
 	case orderview.DateDelivered:
-		// Đơn có mốc giao trong kỳ, trừ đơn đã giao xong lần đầu từ trước kỳ.
+		// Đơn có mốc giao trong kỳ, trừ đơn giao lại từ cuối kỳ trở đi: lần giao cuối nằm trong kỳ.
 		return "(o.id IN (SELECT dh.order_id FROM ord.order_status_history_v AS dh WHERE dh.to_status = 'delivered' AND " +
-			within("dh.occurred_at") + ") AND " + at + " >= " + from + "::timestamptz)", nil
+			within("dh.occurred_at") + ") AND " + at + " < " + to + "::timestamptz)", nil
 	case orderview.DateCreated:
 	}
 	return "(" + within(at) + ")", nil
