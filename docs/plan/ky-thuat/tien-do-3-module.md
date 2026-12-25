@@ -7,9 +7,9 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Sản phẩm | 8/8 | ⬜ | 5/5 | ⬜ |
-| Kho hàng | 9/9 | ✅ 25/12 | 5/6 | ⬜ |
+| Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ⬜ |
 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 |
-| **Cả ba** | **24/24** | **2/3** | **13/14** | **1/3** |
+| **Cả ba** | **24/24** | **2/3** | **14/14** | **1/3** |
 
 ## Sản phẩm
 
@@ -52,9 +52,9 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-2 | Giá vốn bình quân | Opus | ✅ Đã pass | 25/12 | Pull request 52: reviewer ĐẠT, CI xanh; đã gộp. Lệnh `crm recompute-variant-costs` chưa chạy tay |
 | KHO-3 | Danh sách gộp mọi phiếu | Opus | ✅ Đã pass | 25/12 | Pull request 56: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ✅ Đã pass | 25/12 | Pull request 75: reviewer ĐẠT, CI xanh; đã gộp |
-| KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/kho-5-sua-xoa-phieu-2512` (`243c23fe`), đang soát |
+| KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ✅ Đã pass | 25/12 | Pull request 77: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| Màn 7 | Nối API thật | Sonnet | ⬜ Chưa | | |
+| Màn 7 | Nối API thật | Sonnet | 🔄 Đang làm | | Nhánh `feat/kho-man-hinh-2512`; chờ màn Sản phẩm gộp trước |
 
 ## Khách hàng
 
