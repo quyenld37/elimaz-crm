@@ -26,6 +26,7 @@ import {
   LoadingLines,
   LockedItems,
   Money,
+  NoAccess,
   PERM,
   PickField,
   RETURN_HUE,
@@ -60,6 +61,7 @@ import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
 import { returnLinkOf } from "./returnRules";
 import { Steps } from "./Steps";
+import type { ScopedOrder } from "./pendingApi";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
@@ -79,6 +81,8 @@ export function OrderDetail(p: OrderDetailProps) {
   const leave = useLeaveGuard("Đơn");
   useLeaveBlock(leave);
   const q = useOrder(p.id);
+  // Đơn ngoài phạm vi xem: cả khi còn bản đã đọc từ trước cũng không vẽ.
+  const forbidden = q.error instanceof ApiError && q.error.status === 403;
   // Rời form sửa bằng đường nào (đóng, sang tab, sang đơn khác) cũng hỏi lại khi còn chữ đang gõ.
   const safe = {
     ...p,
@@ -98,13 +102,15 @@ export function OrderDetail(p: OrderDetailProps) {
   };
   return (
     <FullDialog title="Chi tiết đơn" text="Thông tin và thao tác của một đơn" onClose={safe.onClose}>
-      {q.data !== undefined ? (
+      {q.data !== undefined && !forbidden ? (
         <View key={q.data.id} o={q.data} {...safe} onDirty={leave.setDirty} afterSave={p.onTab} />
       ) : (
         <>
           <TopBar {...safe} />
           <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
-            {q.error instanceof ApiError && q.error.status === 404 ? (
+            {forbidden ? (
+              <NoAccess />
+            ) : q.error instanceof ApiError && q.error.status === 404 ? (
               <EmptyBlock
                 title="Không tìm thấy đơn"
                 text="Đơn đã bị xóa hoặc đường link sai."
@@ -203,12 +209,14 @@ function View({
   onDirty,
   afterSave,
   ...p
-}: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
+}: OrderDetailProps & { o: ScopedOrder; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
   const { can } = usePerms();
   // Không có quyền xem vận đơn thì không hỏi.
   const shipment = useCurrentShipment(can(PERM.shipmentRead) ? o.currentShipmentId : undefined).data;
   const menu = menuOf(o, shipment);
-  const items = orderMenu(menu, can);
+  // Đơn chỉ đọc: không có việc ghi nào.
+  const writable = o.readOnly !== true;
+  const items = writable ? orderMenu(menu, can) : [];
   const has = (act: ActKey) => items.some((m) => m.act === act);
   // Đơn khách trả lại hàng chỉ có tab Thông tin (plan 7d).
   const link = returnLinkOf(o);
@@ -221,7 +229,7 @@ function View({
     {
       key: "gui",
       text: "Gửi vận chuyển",
-      on: has("ship") || (p.tab === "gui" && o.currentShipmentId !== undefined),
+      on: has("ship") || (writable && p.tab === "gui" && o.currentShipmentId !== undefined),
     },
     { key: "lich", text: "Lịch trình", on: full },
   ] as const;
@@ -245,7 +253,7 @@ function View({
       {PRIMARY_TEXT[mainAct] ?? main?.text}
     </Button>
   );
-  const more = full && (
+  const more = full && writable && (
     <StatusMenu o={menu} can={can} hide={["view", ...(mainAct === undefined ? [] : [mainAct])]} onAct={act}>
       <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
         Thao tác <ChevronDown />
@@ -317,7 +325,7 @@ function View({
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
-            {import.meta.env.MODE === "gia" && <CarrierSim o={o} />}
+            {import.meta.env.MODE === "gia" && writable && <CarrierSim o={o} />}
             {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
             {tab === "in" && <PackTab o={o} />}
             {tab === "gui" && (
@@ -331,13 +339,13 @@ function View({
             )}
             {tab === "lich" && (
               <div className="mx-auto w-full max-w-5xl">
-                <History o={o} canNote={can(PERM.orderNote)} />
+                <History o={o} canNote={writable && can(PERM.orderNote)} />
               </div>
             )}
           </div>
         </div>
       )}
-      {tab !== "sua" && full && (
+      {tab !== "sua" && full && (writable || print !== false) && (
         <div className="flex shrink-0 gap-2 border-t bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
           {print}
           {more}
@@ -392,7 +400,7 @@ function Info({
   fee,
   onGo,
 }: {
-  o: Order;
+  o: ScopedOrder;
   can: (p: string) => boolean;
   fee: number | undefined;
   onGo: (id: string) => void;
@@ -456,7 +464,7 @@ function Info({
             </p>
           )}
         </Owner>
-        <History o={o} canNote={can(PERM.orderNote)} />
+        <History o={o} canNote={o.readOnly !== true && can(PERM.orderNote)} />
       </div>
     </div>
   );
@@ -667,7 +675,7 @@ function Owner({
   onSave,
   children,
 }: {
-  o: Order;
+  o: ScopedOrder;
   busy: boolean;
   onSave: (req: { careBy?: string; trafficSourceId?: string }, done: string) => void;
   children: ReactNode;
@@ -679,7 +687,7 @@ function Owner({
   if (o.careBy !== undefined) people.set(o.careBy.id, o.careBy.name);
   for (const u of staff) people.set(u.id, u.name);
   if (userId !== "" && !people.has(userId)) people.set(userId, "Tôi");
-  const edit = can(PERM.orderUpdate);
+  const edit = o.readOnly !== true && can(PERM.orderUpdate);
   return (
     <Section title="Thông tin" className="flex flex-col gap-4">
       <dl className="flex flex-col gap-2">

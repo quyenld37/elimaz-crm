@@ -2,7 +2,8 @@
 // (docs/plan/ky-thuat/phan-quyen-may-chu.md, PQ-3, PQ-7, PQ-8): trùng tên đăng nhập 409, lệch version 409, không sửa
 // chính mình và tài khoản chủ, đổi nhóm thì mất quyền riêng.
 import type { NewStaff, StaffAccess, StaffRow } from "../src/screens/staff/pendingApi.ts";
-import { donGia } from "./fakeDon.ts";
+import { donGia, type Viewer } from "./fakeDon.ts";
+import { orderViewOf, viewLimits } from "./fakeXemDuLieu.ts";
 import { SEED_ROWS } from "./matrixData.ts";
 import { ACCOUNT_STAFF, groups, groupOf, ownTicks, permissionsOf, staffIdOf as idOf } from "./quyenGia.ts";
 import { accountPerms, type Account } from "./taiKhoanGia.ts";
@@ -58,6 +59,13 @@ function staff(): StaffRow[] {
     version: 1,
   }));
   return rows;
+}
+
+/** Phạm vi xem đơn của tài khoản giả, theo nhóm và kho người đó đang có ở tab Nhân viên. */
+export function viewerOf(account: Account): Viewer {
+  const userId = ACCOUNT_STAFF[account];
+  const row = staff().find((s) => s.id === userId);
+  return { userId, view: row === undefined ? {} : orderViewOf(row, viewLimits(), new Date()) };
 }
 
 interface Answer {

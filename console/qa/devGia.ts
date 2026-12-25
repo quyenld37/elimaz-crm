@@ -7,11 +7,12 @@ import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
-import { nhanVienGia } from "./fakeNhanVien.ts";
+import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
+import { xemDuLieuGia } from "./fakeXemDuLieu.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 import { ACCOUNT_COOKIE, accountFromCookie, accountPerms, asAccount, forAccount } from "./taiKhoanGia.ts";
 
@@ -108,7 +109,10 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
-    if (profile === "thuong" && /^\/api\/v1\/identity\/(staff|roles|users|permission-matrix)(\/|$)/u.test(pathname)) {
+    if (
+      profile === "thuong" &&
+      /^\/api\/v1\/identity\/(staff|roles|users|permission-matrix|view-limits)(\/|$)/u.test(pathname)
+    ) {
       void readJSON(req).then((body) => {
         const method = req.method ?? "GET";
         const idem = req.headers["idempotency-key"];
@@ -117,6 +121,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         send(
           phanQuyenGia(method, url, body, key, account) ??
             nhanVienGia(method, url, body, key, account) ??
+            xemDuLieuGia(method, url, body, key, account) ??
             donGia(method, url, body) ??
             fakeResponse(spec, method, pathname, profile),
         );
@@ -128,7 +133,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$|orders$|orders\/counts$|reports\/)/u.test(pathname)
     ) {
       const base = () => fakeResponse(spec, req.method ?? "GET", pathname, profile);
-      const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base) : undefined;
+      const viewer = viewerOf(accountFromCookie(req.headers.cookie));
+      const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base, viewer) : undefined;
       if (own !== undefined) {
         send(pathname === "/api/v1/me" ? { ...own, body: sanPhamGrants(own.body) } : own);
         return;
@@ -151,7 +157,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
           denied ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
-            donGia(method, url, body) ??
+            donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??
             fakeResponse(spec, method, pathname, profile),
         );
       });

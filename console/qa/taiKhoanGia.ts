@@ -1,9 +1,9 @@
-// Bốn tài khoản giả để xem màn theo quyền: thêm ?as=chu|giamdoc|thukho|rieng vào địa chỉ trang (nhớ bằng cookie; mặc
+// Năm tài khoản giả để xem màn theo quyền: thêm ?as=chu|giamdoc|thukho|rieng|banhang vào địa chỉ trang (nhớ bằng cookie; mặc
 // định chủ shop). Quyền lấy từ bảng tích giả (qa/quyenGia.ts): Giám đốc, Thủ kho theo đúng cột của nhóm đang lưu,
-// "rieng" là người chỉ được tích "Danh sách đơn đặt hàng". Người thiếu quyền xem SĐT nhận số đã che, như máy chủ sẽ làm.
+// "rieng" là người chỉ được tích "Danh sách đơn đặt hàng", "banhang" là người nhóm bán hàng. Người thiếu quyền xem SĐT nhận số đã che, như máy chủ sẽ làm.
 import { ACCOUNT_STAFF, ALL_KEYS, groupOf, ownTicks, permissionsOf } from "./quyenGia.ts";
 
-export const ACCOUNTS = ["chu", "giamdoc", "thukho", "rieng"] as const;
+export const ACCOUNTS = ["chu", "giamdoc", "thukho", "rieng", "banhang"] as const;
 export type Account = (typeof ACCOUNTS)[number];
 export const ACCOUNT_COOKIE = "crm_gia_as";
 
@@ -26,6 +26,7 @@ export function accountPerms(account: Account, owner: readonly string[]): string
     case "thukho":
       return groupPerms("stock_keeper");
     case "rieng":
+    case "banhang":
       return groupPerms("sales");
   }
 }

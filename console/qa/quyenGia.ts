@@ -51,11 +51,15 @@ export const ACCOUNT_STAFF = {
   thukho: staffIdOf(1),
   rieng: staffIdOf(2),
   giamdoc: staffIdOf(11),
+  banhang: staffIdOf(10),
 } as const;
 
 /** Quyền riêng đang lưu, theo người; không có mặt là theo nhóm. */
 export const ownTicks = new Map<string, Set<string>>([
   [ACCOUNT_STAFF.rieng, new Set(SEED_ROWS.filter((r) => r.key === "order.read").map((r) => r.id))],
+  // Cột Nhân viên bán hàng không tích "Danh sách đơn đặt hàng": người ?as=banhang được tích riêng bộ của Thủ kho, như
+  // tài khoản [TEST] lúc bật thử công tắc trên Nhanh.
+  [ACCOUNT_STAFF.banhang, defaultTicks("stock_keeper")],
   [staffIdOf(6), defaultTicks("cs")],
   [staffIdOf(23), defaultTicks("cashier")],
 ]);

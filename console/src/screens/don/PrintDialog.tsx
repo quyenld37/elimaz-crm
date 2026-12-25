@@ -4,14 +4,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Printer, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  getOrder,
-  getShipment,
-  getWarehousePickup,
-  setPackingStatus,
-  type Order,
-  type SetPackingStatusRequest,
-} from "../../api";
+import { getShipment, getWarehousePickup, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -24,7 +17,7 @@ import { isMasked } from "../../shared/phone";
 import { shipmentKey } from "../shipping/useShipment";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
-import { entityMeta, orderKey } from "./orderData";
+import { entityMeta, fetchOrder, orderKey } from "./orderData";
 import type { LabelShipment, ReturnRow } from "./pendingApi";
 import { orderValues, returnValues } from "./printData";
 import { ORDER_KINDS, RETURN_KIND_PRINT, printDoc, type PrintKind, type Values } from "./printTemplates";
@@ -134,7 +127,7 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     queries: ids.map((id) => ({
       queryKey: orderKey(id),
       meta: entityMeta(id),
-      queryFn: () => unwrap(getOrder({ path: { id } })),
+      queryFn: () => fetchOrder(id),
     })),
   });
   const shipIds = [...new Set(orders.flatMap((q) => q.data?.currentShipmentId ?? []))];
@@ -170,9 +163,11 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     };
   }
   // Như Nhanh: in đơn chưa gửi hãng thì đơn sang Đang đóng gói; đơn Mới được xác nhận trước.
-  const fresh = can(PERM.orderConfirm) ? ready.filter((o) => o.label === "new") : [];
+  // Đơn chỉ đọc (ngoài phạm vi xem) thì in được nhưng không đổi trạng thái.
+  const writable = ready.filter((o) => o.readOnly !== true);
+  const fresh = can(PERM.orderConfirm) ? writable.filter((o) => o.label === "new") : [];
   const unsent = can(PERM.shipmentPack)
-    ? [...ready.filter((o) => o.label === "confirmed" && o.currentShipmentId === undefined), ...fresh]
+    ? [...writable.filter((o) => o.label === "confirmed" && o.currentShipmentId === undefined), ...fresh]
     : [];
   const afterPrint = async () => {
     if (unsent.length === 0) return;

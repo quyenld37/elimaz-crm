@@ -48,6 +48,11 @@ export type OrderRow = OrderListItem & {
   sourceOrderId?: string;
   sourceOrderCode?: string;
 };
+/**
+ * Chi tiết đơn ngoài phạm vi xem nhưng được mở nhờ công tắc "Chi tiết đơn hàng" (PQ-5): readOnly = true, mọi lệnh ghi
+ * trên đơn bị 403. Hợp đồng PQ-5 chưa có trường này.
+ */
+export type ScopedOrder = Order & { readOnly?: boolean };
 /** Khối lượng một cái, gram: bảng sản phẩm ở tab In & đóng gói. */
 export type PackItem = OrderItem & { weightGrams?: number };
 export type VariantHit = VariantSearchHit & { thumbnail?: ProductCover; available?: number };

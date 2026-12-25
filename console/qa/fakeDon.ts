@@ -3,6 +3,8 @@
 // Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
+import { access, type OrderFacts, type OrderView } from "./fakeXemDuLieu.ts";
+import { staffIdOf } from "./quyenGia.ts";
 import { DATE_BASES, STATUS_COLS, type DateBasis, type StatusCol } from "../src/shared/orderReport.ts";
 
 type Obj = Record<string, unknown>;
@@ -41,7 +43,14 @@ export const PAGES = [
   { id: "trang-2", name: "ELIMAZ Sale cuối mùa, đồ công sở nữ" },
 ];
 export const WAREHOUSE = { id: "0195f3b2-0071-7000-8000-000000000000", code: "ELIMAZ", name: "ELIMAZ" };
-const STAFF = ["Quyên", "Thu Hà", "Minh Anh", "Công Tằng Tôn Nữ Huyền Trân Ngọc Anh"];
+// Cùng người với tài khoản giả (qa/quyenGia.ts), để giới hạn xem theo người tạo và người bán hàng thử được: chủ shop,
+// Thủ kho, người nhóm bán hàng (?as=banhang) và một người tên dài.
+const STAFF = [
+  ["Quyên", 0],
+  ["Trần Thị Thử Kho", 1],
+  ["Ngô Thị Mô Phỏng", 10],
+  ["Công Tằng Tôn Nữ Huyền Trân Ngọc Anh", 3],
+] as const;
 const PROVINCES = ["TP Hồ Chí Minh", "Hà Nội", "Ninh Bình", "Huế", "Hưng Yên", "Đà Nẵng", "Khánh Hòa"];
 const WARDS: readonly string[][] = [
   ["Phường Sài Gòn", "Phường Long Bình", "Phường Bến Thành", "Phường Tân Định", "Phường Bình Thạnh", "Phường Gò Vấp"],
@@ -176,7 +185,7 @@ function lineOf(v: Variant, qty: number, lineDiscount: number, itemId: string, p
   };
 }
 
-const STAFF_ROWS = STAFF.map((name, i) => ({ id: i === 0 ? ME : id(0x30, i), name }));
+const STAFF_ROWS = STAFF.map(([name, n]) => ({ id: staffIdOf(n), name }));
 
 // Danh mục của mẫu trên: ô lọc Danh mục của báo cáo Bán chạy. Con đứng dưới cha.
 const category = (n: number, name: string, parent?: number) => ({
@@ -357,6 +366,7 @@ function buildRow(i: number, now: number, done?: string): Row {
     return lineOf(v, i % 5 === 0 && k === 0 ? 2 : 1, (i + k) % 4 === 2 ? 40_000 : 0, id(0x21, i * 10 + k), k);
   });
   const goods = sum(items.map((x) => num(x.netAmount)));
+  const channel = pick(SOURCE_CHANNELS, i % SOURCES.length);
   const care = label === "new" && i > 1 ? undefined : pick(STAFF_ROWS, i);
   const status = statusOf(label);
   const order: Obj = {
@@ -373,12 +383,13 @@ function buildRow(i: number, now: number, done?: string): Row {
       : {}),
     customerId: p.id,
     createdAt: at,
-    channel: pick(SOURCE_CHANNELS, i % SOURCES.length),
+    channel,
     ...(i % SOURCES.length === 0 ? { pageId: pick(PAGES, i % 8 === 0 ? 0 : 1).id } : {}),
     warehouseId: WAREHOUSE.id,
     trafficSourceId: id(0x31, i % SOURCES.length),
     ...(care === undefined ? {} : { careBy: care }),
-    createdBy: pick(STAFF_ROWS, i + 1),
+    // Đơn website không có người tạo.
+    ...(channel === "web" ? {} : { createdBy: pick(STAFF_ROWS, i + 1 + Math.floor(i / SOURCES.length)) }),
     duplicateSuspect: i === 3,
     packingStatus: label === "packed" ? "packed" : label === "packing" ? "picking" : "none",
     shippingFee: goods >= 500_000 ? 0 : 30_000,
@@ -612,7 +623,28 @@ function inReport(r: Row, q: URLSearchParams): boolean {
   );
 }
 
-function match(q: URLSearchParams) {
+/** Người đang gọi và phạm vi xem đơn của họ (PQ-5). */
+export interface Viewer {
+  userId: string;
+  view: OrderView;
+}
+const EVERYTHING: Viewer = { userId: ME, view: {} };
+
+const factsOf = (o: Obj): OrderFacts => ({
+  createdBy: str(obj(o.createdBy).id),
+  careBy: str(obj(o.careBy).id),
+  createdAt: Date.parse(str(o.createdAt)),
+  warehouseId: str(o.warehouseId),
+});
+const listed = (o: Obj, viewer: Viewer) => access(factsOf(o), viewer.view) === "full";
+/** Đơn được gọi tên trong một yêu cầu: null là làm được; ngoài phạm vi thì 403, chỉ đọc thì GET vẫn qua. */
+function denied(r: Row | undefined, viewer: Viewer, method: string): Reply | null {
+  if (r === undefined) return null;
+  const a = access(factsOf(r.order), viewer.view);
+  return a === "full" || (a === "read" && method === "GET") ? null : err(403, "forbidden");
+}
+
+function match(q: URLSearchParams, viewer: Viewer) {
   const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
   const to = Date.parse(q.get("createdTo") ?? "2100-01-01");
   const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
@@ -631,6 +663,7 @@ function match(q: URLSearchParams) {
     const at = Date.parse(str(o.createdAt));
     const hay = fold(`${str(o.code)} ${str(obj(o.shipAddress).phone)} ${str(obj(o.customer).fullName)}`);
     return (
+      listed(o, viewer) &&
       at >= from &&
       at < to &&
       hay.replace(/\s/gu, "").includes(text) &&
@@ -650,8 +683,8 @@ function match(q: URLSearchParams) {
   });
 }
 
-function counts(q: URLSearchParams): Obj {
-  const all = match(q);
+function counts(q: URLSearchParams, viewer: Viewer): Obj {
+  const all = match(q, viewer);
   const n = (labels: readonly string[]) => all.filter((r) => labels.includes(r.label)).length;
   const labels = Object.values(GROUPS).flat();
   const cancelled = all.filter((r) => r.label === "cancelled").map((r) => cancelKind(r.order));
@@ -689,10 +722,10 @@ export function shipOrders(): { at: number; channel: string; revenue: number; it
   }));
 }
 
-function page(q: URLSearchParams): Obj {
+function page(q: URLSearchParams, viewer: Viewer): Obj {
   const labels = q.getAll("label");
   const kinds = q.getAll("cancelKind");
-  const hits = match(q).filter(
+  const hits = match(q, viewer).filter(
     (r) =>
       (labels.length === 0 || labels.includes(r.label)) &&
       // cancelKind chỉ thu hẹp phần đơn đã hủy; nhãn khác trong danh sách vẫn giữ (pendingApi.ts, việc 9).
@@ -705,6 +738,8 @@ function page(q: URLSearchParams): Obj {
 
 /** Đơn đã xóa, mới nhất trước (màn Lịch sử sửa xóa). */
 const DELETED: Obj[] = [];
+/** Đơn gốc của từng dòng đã xóa, để lọc theo phạm vi. */
+const DELETED_FROM = new WeakMap<Obj, Obj>();
 
 // ---- Trả hàng
 interface ReturnRow {
@@ -979,7 +1014,12 @@ function keptPhone(body: Obj): string {
   return str(obj(p?.address).phone, p?.phone ?? "");
 }
 
-function create(input: Obj): Reply {
+function create(input: Obj, viewer: Viewer): Reply {
+  // Lấy SĐT hay copy từ một đơn ngoài phạm vi là đọc đơn đó.
+  const sources = [input.phoneFromOrderId, input.copiedFromOrderId];
+  const hidden = ROWS.find((x) => sources.includes(x.order.id) && access(factsOf(x.order), viewer.view) === "none");
+  if (hidden !== undefined) return err(403, "forbidden");
+  const actor = STAFF_ROWS.find((x) => x.id === viewer.userId) ?? HOANG;
   const typed = str(obj(input.shipAddress).phone);
   if (typed.includes("*")) return { status: 422, body: { error: "phone_masked", request_id: "gia-1" } };
   const from = ROWS.find((x) => x.order.id === input.phoneFromOrderId)?.order;
@@ -1019,8 +1059,8 @@ function create(input: Obj): Reply {
     createdAt: nowISO(),
     channel: "manual",
     warehouseId: id(0x71, 0),
-    careBy: HOANG,
-    createdBy: HOANG,
+    careBy: actor,
+    createdBy: actor,
     packingStatus: "none",
     orderDiscount: 0,
     couponDiscount: 0,
@@ -1130,17 +1170,18 @@ export function chanTaoDon(body: Obj, perms: readonly string[]): Reply | undefin
   return denied ? err(403, "forbidden") : undefined;
 }
 
-export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
+export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING): Reply | undefined {
   const path = url.pathname.replace("/api/v1", "");
   const q = url.searchParams;
   const call = `${method} ${path}`;
   switch (call) {
     case "GET /orders":
-      return ok(page(q));
+      return ok(page(q, viewer));
     case "POST /orders":
-      return create(body);
+      return create(body, viewer);
     case "GET /orders/counts":
-      return ok(counts(q));
+      return ok(counts(q, viewer));
+    // Công tắc giả lập hãng vận chuyển: không phải lệnh của nhân viên, không theo phạm vi.
     case "POST /gia/hang":
       return carrierMove(body);
     case "GET /catalog/categories":
@@ -1215,6 +1256,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
         items: ROWS.filter(
           (r) =>
             r.order.customerId === q.get("customerId") &&
+            listed(r.order, viewer) &&
             Date.now() - Date.parse(str(r.order.createdAt)) < 24 * HOUR &&
             objs(r.order.items).some((x) => variants.includes(str(x.variantId))),
         ).map(itemOf),
@@ -1223,6 +1265,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
     case "POST /orders/packing": {
       const to = body.to === "packed" ? "packed" : "packing";
       const ids: unknown[] = Array.isArray(body.orderIds) ? body.orderIds : [];
+      const out = ROWS.find((x) => ids.includes(x.order.id) && denied(x, viewer, method) !== null);
+      if (out !== undefined) return err(403, "forbidden");
       return ok({
         items: ids.map((orderId) => {
           const r = ROWS.find((x) => x.order.id === orderId);
@@ -1244,20 +1288,22 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       const orderId = q.get("orderId");
       const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
       const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
-      const hits = RETURNS.map((x) => x.ret).filter(
-        (r) =>
-          (kind === null || r.kind === kind) &&
-          (status === null || r.status === status) &&
-          (orderId === null || r.orderId === orderId) &&
-          Date.parse(str(r.createdAt)) >= from &&
-          fold(
-            `${str(r.code)} ${str(r.orderCode)} ${str(r.customerName)} ${str(r.customerPhone)} ${objs(r.items)
-              .map((x) => `${str(x.name)} ${str(x.sku)}`)
-              .join(" ")}`,
-          )
-            .replace(/\s/gu, "")
-            .includes(text),
-      );
+      const hits = RETURNS.filter((x) => listed(x.row.order, viewer))
+        .map((x) => x.ret)
+        .filter(
+          (r) =>
+            (kind === null || r.kind === kind) &&
+            (status === null || r.status === status) &&
+            (orderId === null || r.orderId === orderId) &&
+            Date.parse(str(r.createdAt)) >= from &&
+            fold(
+              `${str(r.code)} ${str(r.orderCode)} ${str(r.customerName)} ${str(r.customerPhone)} ${objs(r.items)
+                .map((x) => `${str(x.name)} ${str(x.sku)}`)
+                .join(" ")}`,
+            )
+              .replace(/\s/gu, "")
+              .includes(text),
+        );
       hits.sort((x, y) => str(y.createdAt).localeCompare(str(x.createdAt)));
       const at = Number(q.get("cursor") ?? "0");
       const end = at + Number(q.get("limit") ?? "50");
@@ -1266,10 +1312,21 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
     case "GET /deleted-orders": {
       const at = Number(q.get("cursor") ?? "0");
       const end = at + Number(q.get("limit") ?? "50");
-      return ok({ items: DELETED.slice(at, end), ...(end < DELETED.length ? { nextCursor: String(end) } : {}) });
+      const gone = DELETED.filter((d) => listed(DELETED_FROM.get(d) ?? {}, viewer));
+      return ok({ items: gone.slice(at, end), ...(end < gone.length ? { nextCursor: String(end) } : {}) });
     }
     case "GET /refund-obligations":
-      return ok({ items: DEBTS.filter((d) => q.get("orderId") === null || d.orderId === q.get("orderId")) });
+      return ok({
+        items: DEBTS.filter(
+          (d) =>
+            (q.get("orderId") === null || d.orderId === q.get("orderId")) &&
+            denied(
+              ROWS.find((r) => r.order.id === d.orderId),
+              viewer,
+              method,
+            ) === null,
+        ),
+      });
     default:
       break;
   }
@@ -1308,6 +1365,12 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
   if (debt !== null) {
     const d = DEBTS.find((x) => x.id === debt[1]);
     if (d === undefined) return err(404, "not_found");
+    const no = denied(
+      ROWS.find((r) => r.order.id === d.orderId),
+      viewer,
+      method,
+    );
+    if (no !== null) return no;
     return ok(Object.assign(d, { paidAmount: d.amount, status: "paid", version: num(d.version) + 1 }));
   }
 
@@ -1315,6 +1378,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
   if (ret !== null) {
     const x = RETURNS.find((n) => n.ret.id === ret[1]);
     if (x === undefined) return err(404, "not_found");
+    const no = denied(x.row, viewer, method);
+    if (no !== null) return no;
     if (ret[2] === "receive") return ok(receive(x, objs(body.lines)));
     if (ret[2] === "cancel") return ok(setReturn(x, "cancelled"));
     return ok(x.ret);
@@ -1325,6 +1390,8 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
     const r = ROWS.find((x) => x.shipment?.id === ship[1]);
     const s = r?.shipment;
     if (r === undefined || s === undefined) return undefined;
+    const no = denied(r, viewer, method);
+    if (no !== null) return no;
     switch (ship[2] ?? "") {
       case "":
         return ok(s);
@@ -1370,11 +1437,13 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
   const i = ROWS.findIndex((x) => x.order.id === m[1]);
   const r = ROWS[i];
   if (r === undefined) return err(404, "not_found");
+  const no = denied(r, viewer, method);
+  if (no !== null) return no;
   const o = r.order;
   const n = Number.parseInt(str(o.id).slice(-12), 16);
   switch (`${method} ${m[2] ?? ""}`) {
     case "GET ":
-      return ok(orderOut(r));
+      return ok({ ...orderOut(r), ...(listed(o, viewer) ? {} : { readOnly: true }) });
     case "GET timeline":
       return ok({ items: r.timeline });
     case "PATCH ": {
@@ -1450,7 +1519,7 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
       if (r.label !== "cancelled") hold(r, -1);
       releaseCode(o);
       ROWS.splice(i, 1);
-      DELETED.unshift({
+      const gone: Obj = {
         id: nextId(0x52),
         orderCode: o.code,
         deletedAt: nowISO(),
@@ -1459,7 +1528,9 @@ export function donGia(method: string, url: URL, body: Obj): Reply | undefined {
         shipAddress: o.shipAddress,
         label: r.label,
         ...(r.label === "cancelled" ? { cancelKind: cancelKind(o) } : {}),
-      });
+      };
+      DELETED.unshift(gone);
+      DELETED_FROM.set(gone, o);
       return { status: 204, body: undefined };
     }
     case "POST notes":

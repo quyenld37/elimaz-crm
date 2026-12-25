@@ -125,3 +125,20 @@ export const clearStaffPermissions = (key: string, id: string, version: number) 
       headers: { "Idempotency-Key": key },
     }),
   );
+
+/** Giới hạn xem đơn (PQ-5). Số ngày null: không giới hạn ngày. */
+export interface ViewLimits {
+  ownOrders: boolean;
+  ownOrdersDays: number | null;
+  byRole: Record<string, { on: boolean; days: number | null }>;
+  salesAssignedOnly: boolean;
+  openOtherOrders: boolean;
+  version: number;
+}
+
+const viewUrl = "/api/v1/identity/view-limits";
+
+export const getViewLimits = () => unwrap(client.get<{ 200: ViewLimits }>({ url: viewUrl }));
+
+export const putViewLimits = (key: string, body: ViewLimits) =>
+  unwrap(client.put<{ 200: ViewLimits }>({ url: viewUrl, body, headers: json(key) }));

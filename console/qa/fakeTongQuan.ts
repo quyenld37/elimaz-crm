@@ -7,7 +7,7 @@
 //   lo (bán lỗ) · thieu-gia-von (vài món chưa có giá vốn)
 //   loi-doanh-thu, loi-nhom-trang-thai, loi-don-moi, loi-ban-chay, loi-ton-kho (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
-import { donGia, shipOrders } from "./fakeDon.ts";
+import { donGia, shipOrders, type Viewer } from "./fakeDon.ts";
 
 interface Trio {
   revenue: number;
@@ -142,12 +142,12 @@ function stockTotals(cases: ReadonlySet<string>) {
 }
 
 /** Đơn mới dùng chung đường /orders với màn Đơn; chỉ đổi khi trang Tổng quan đang thử một ca. */
-function latestOrders(url: URL, cases: ReadonlySet<string>): FakeResult | undefined {
+function latestOrders(url: URL, cases: ReadonlySet<string>, viewer?: Viewer): FakeResult | undefined {
   if (cases.has("cham")) return { status: 0, body: null, hang: true };
   if (cases.has("loi-don-moi")) return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
   if (cases.has("rong")) return { status: 200, body: { items: [] } };
   if (!cases.has("dai")) return undefined;
-  const page = donGia("GET", url, {})?.body as { items: Record<string, unknown>[] } | undefined;
+  const page = donGia("GET", url, {}, viewer)?.body as { items: Record<string, unknown>[] } | undefined;
   return page === undefined
     ? undefined
     : {
@@ -173,7 +173,12 @@ const BLOCK_OF: Readonly<Record<string, string>> = {
 };
 
 /** Trả lời riêng của Tổng quan; undefined: để API giả chung trả lời. */
-export function tongQuanGia(url: URL, referer: string | undefined, base: () => FakeResult): FakeResult | undefined {
+export function tongQuanGia(
+  url: URL,
+  referer: string | undefined,
+  base: () => FakeResult,
+  viewer?: Viewer,
+): FakeResult | undefined {
   const page = referer === undefined ? undefined : new URL(referer);
   const cases = new Set(page?.searchParams.get("thu")?.split(",") ?? []);
   const path = url.pathname.replace("/api/v1", "");
@@ -188,7 +193,7 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
     // Màn khác vẫn dùng kho của API giả chung.
     return page?.pathname === "/bao-cao/tong-quan" ? { status: 200, body: [STORE] } : undefined;
   }
-  if (path === "/orders") return page?.pathname === "/bao-cao/tong-quan" ? latestOrders(url, cases) : undefined;
+  if (path === "/orders") return page?.pathname === "/bao-cao/tong-quan" ? latestOrders(url, cases, viewer) : undefined;
   const block = BLOCK_OF[path];
   if (block === undefined || page?.pathname !== "/bao-cao/tong-quan") return undefined;
   if (cases.has("cham")) return { status: 0, body: null, hang: true };
@@ -205,7 +210,8 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
       return { status: 200, body: overview(url, cases) };
     case "nhom-trang-thai": {
       const forced = cases.has("don999") ? 999 : cases.has("rong") ? 0 : undefined;
-      const all = donGia("GET", url, {})?.body as { statusGroups?: { group: string; count: number }[] } | undefined;
+      const all = donGia("GET", url, {}, viewer)?.body as
+        { statusGroups?: { group: string; count: number }[] } | undefined;
       const statusGroups = all?.statusGroups?.map((g) => ({ ...g, count: forced ?? g.count }));
       return { status: 200, body: { ...all, statusGroups } };
     }

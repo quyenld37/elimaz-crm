@@ -2,13 +2,12 @@
 // sau chỉ cần thêm vào CONTENT.
 import { useEffect, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { Construction, Lock, UserPlus } from "lucide-react";
+import { Lock, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   CreateMenu,
-  EmptyBlock,
   LoadingLines,
   LockedItem,
   NoAccess,
@@ -23,6 +22,7 @@ import { RoleMatrix } from "./RoleMatrix";
 import { StaffPermissionsTab } from "./StaffPermissionsTab";
 import { StaffTable } from "./StaffTable";
 import { useMatrixWrites } from "./useMatrixWrites";
+import { ViewLimitsTab } from "./ViewLimitsTab";
 
 const TABS = [
   { key: "nhan-vien", label: "Nhân viên", need: PERM.staffManage },
@@ -34,12 +34,11 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-const later = <EmptyBlock icon={Construction} title="Đang dựng" />;
 const CONTENT: Readonly<Record<Exclude<TabKey, "phan-quyen-nhom">, ReactNode>> = {
   "nhan-vien": <StaffTable />,
   "phong-ban": null,
   "phan-quyen": <StaffPermissionsTab />,
-  "xem-du-lieu": later,
+  "xem-du-lieu": <ViewLimitsTab />,
   "log-profile": null,
 };
 
