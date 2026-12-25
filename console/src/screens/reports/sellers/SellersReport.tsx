@@ -6,13 +6,19 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { listCategories, type Category } from "../../../api";
+import {
+  listCategories,
+  type Category,
+  type TopSellerRow,
+  type TopSellerSums,
+  type TopSellersReport,
+} from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
-import { formatCount, LockedItems, Thumb, VariantSearch } from "../../../shared/khung";
+import { formatCount, LockedItems, Thumb, thumbSrc, VariantSearch } from "../../../shared/khung";
 import { FilterSelect } from "../FilterSelect";
-import { usePendingReport, type SellerRow, type SellersReport as Data } from "../pendingApi";
 import { useReportAccess } from "../reportAccess";
+import { useSellersReport } from "../reportsApi";
 import { ReportBody, ReportFrame } from "../ReportFrame";
 import { AmountCell, CountCell, ProductCell } from "../ReportCells";
 import { ReportPager, rowsBefore, useReportPage } from "../ReportPager";
@@ -20,39 +26,42 @@ import { ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColu
 import { useReportFilter } from "../useReportFilter";
 import { sellerColumnsFor, sellerLater, sellerSort, type SellerColumn } from "./sellerColumns";
 
-interface Line extends SellerRow {
-  /** Thứ hạng trong cả kỳ; dòng Tổng không có. */
+/** Một dòng của bảng; dòng Tổng chỉ có sums. */
+interface Line extends Partial<Omit<TopSellerRow, "sums">> {
+  sums: TopSellerSums;
+  /** Thứ hạng trong cả kỳ. */
   no?: number;
 }
 
 function cell(id: string, row: Line, linked: boolean) {
+  const { sums } = row;
   switch (id) {
     case "no":
       return row.no;
     case "product": {
       // Dòng Tổng.
-      if (row.sku === undefined) return row.name;
+      if (row.sku === undefined) return "Tổng";
       const to = linked && row.productId !== undefined ? `/san-pham?xem=${row.productId}` : undefined;
-      return <ProductCell name={row.name} sku={row.sku} to={to} />;
+      return <ProductCell name={[row.name, row.color, row.size].filter(Boolean).join(", ")} sku={row.sku} to={to} />;
     }
     case "image":
-      return row.sku === undefined ? null : <Thumb src={row.thumbnail} />;
+      return row.sku === undefined ? null : <Thumb src={thumbSrc(row.cover)} />;
     case "onHand":
-      return row.onHand === undefined ? "—" : <CountCell value={row.onHand} />;
+      return sums.onHand === undefined ? "—" : <CountCell value={sums.onHand} />;
     // SL bán đã trừ số trả.
     case "sold":
-      return <CountCell value={row.sold - row.returned} />;
+      return <CountCell value={sums.sold - sums.returned} />;
     case "soldAmount":
-      return <AmountCell value={row.soldAmount} />;
+      return <AmountCell value={sums.soldAmount} />;
     case "returnedAmount":
-      return <AmountCell value={row.returnedAmount} />;
+      return <AmountCell value={sums.returnedAmount} />;
     case "discount":
-      return <AmountCell value={row.discount} />;
+      return <AmountCell value={sums.discount} />;
     case "revenue":
-      return <AmountCell value={row.revenue} />;
+      return <AmountCell value={sums.revenue} />;
     case "profit": {
-      const value = <AmountCell value={row.profit ?? 0} />;
-      const missing = row.missingCost ?? 0;
+      const value = <AmountCell value={sums.profit ?? 0} />;
+      const missing = sums.missingCost ?? 0;
       return missing === 0 ? value : <TwoLine main={value} sub={`${formatCount(missing)} dòng chưa có giá vốn`} />;
     }
     default:
@@ -138,20 +147,19 @@ export function SellersReport() {
 
   const p = useReportPage([f.period.from, f.period.to, f.warehouseId, parent, category, sku, sort.by, sort.dir], "20");
 
-  const report = usePendingReport(
-    "sellers",
+  const report = useSellersReport(
     {
       from: f.period.from,
       to: f.period.to,
       warehouseId: f.warehouseId,
-      parent: parent ? "1" : "",
+      parent,
       categoryId: category,
       // Gộp theo sản phẩm cha thì lọc cả mẫu của mã đã chọn.
       q: parent ? productCode : sku,
       sort: sort.by,
       dir: sort.dir,
-      page: String(p.page),
-      size: p.size,
+      limit: Number(p.size),
+      offset: rowsBefore(p),
     },
     f.bad === null && access.known,
   );
@@ -162,9 +170,9 @@ export function SellersReport() {
   }));
   const columns = useReportColumns("bao-cao.ban-chay", specs);
 
-  const table = (d: Data) => {
+  const table = (d: TopSellersReport) => {
     const first = rowsBefore(p);
-    const total: Line = { ...d.total, name: "Tổng" };
+    const total: Line = { sums: d.total };
     const summary: SummaryRow = { key: "total", cells: {} };
     for (const s of specs) summary.cells[s.id] = s.cell(total);
     return (
@@ -173,7 +181,7 @@ export function SellersReport() {
           c={columns}
           specs={specs}
           rows={d.rows.map((r, i): Line => ({ ...r, no: first + i + 1 }))}
-          rowKey={(r) => r.key}
+          rowKey={(r) => r.variantId ?? r.productId ?? ""}
           summary={[summary]}
           sort={{
             by: sort.by,

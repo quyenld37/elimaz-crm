@@ -1,6 +1,6 @@
 // Phép tính của báo cáo Đơn hàng theo trạng thái và theo kênh bán (plan docs/plan/bao-cao.md việc 3).
 import { STATUS_COLS, STATUS_GROUPS, type StatusCol, type StatusGroupKey } from "../../../shared/orderReport";
-import type { Cell, StatusRow } from "../pendingApi";
+import type { OrderStatusCell as Cell, OrderStatusMatrixRow as StatusRow } from "../../../api";
 import { periodKeys, ratio } from "../reportRules";
 
 type Cells = Readonly<Record<StatusCol, Cell>>;
