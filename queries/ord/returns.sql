@@ -18,6 +18,17 @@ FROM ord.return_items AS ri
 JOIN ord.returns AS r ON r.id = ri.return_id
 WHERE r.order_id = @order_id AND r.status <> 'cancelled';
 
+-- name: ReturnUseOfItems :many
+-- Dòng đơn có phiếu trả trỏ tới (kể cả phiếu đã hủy: khóa ngoại vẫn giữ dòng) và số khách trả của phiếu chưa hủy; lần
+-- sửa đơn không được bỏ dòng này hay giảm xuống dưới số đó (đơn đã khóa).
+SELECT ri.order_item_id,
+       coalesce(sum(ri.quantity) FILTER (WHERE r.kind = 'customer_return' AND r.status <> 'cancelled'), 0)::int
+           AS returned
+FROM ord.return_items AS ri
+JOIN ord.returns AS r ON r.id = ri.return_id
+WHERE r.order_id = @order_id
+GROUP BY ri.order_item_id;
+
 -- name: InsertReturn :exec
 INSERT INTO ord.returns
     (id, tenant_id, code, order_id, shipment_id, kind, reason, refund_amount, replacement_order_id, created_by,

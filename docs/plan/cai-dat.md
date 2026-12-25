@@ -208,3 +208,7 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 - **Hộp chat:** trang Cài đặt thêm một nhóm "Hộp chat" với hai mục Hộp chat và Kênh kết nối (`hop-chat.md` việc 6, 7; phần CRM thêm, plan Hộp chat đã duyệt).
 
 **Còn chờ chủ shop:** không.
+
+## Rà 25/12: viết plan kỹ thuật
+
+Plan kỹ thuật: `ky-thuat/cai-dat-man-hinh.md`, `ky-thuat/cai-dat-may-chu.md`. Xem lại Nhanh (chỉ xem), form phí ship báo khách có nhiều ô hơn việc 3 ghi. **Làm:** ngày bắt đầu, ngày kết thúc, giá trị đơn, số lượng, khối lượng, tỉnh và xã, Phí cố định, Miễn phí. **Khóa:** Kênh bán Website và Vpage, địa chỉ 3 cấp, Lấy theo bảng giá hãng, Liên hệ sau, Chọn hãng. Lý do: website tự tính phí, CRM mới nối SPX và chưa có giá SPX thật.

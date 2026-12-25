@@ -12,8 +12,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/cash"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
@@ -283,6 +285,236 @@ func TestRefundsConsumer_CustomerReturn(t *testing.T) {
 	}
 	if m := e.money(o.ID); m.paymentStatus != before.paymentStatus || m.cod != before.cod || m.prepaid != before.prepaid {
 		t.Errorf("đơn đổi sau khi chi hoàn phiếu trả: %+v (trước %+v)", m, before)
+	}
+}
+
+// Đơn new chưa thu đồng nào, kho nhận 1 cái tốt của phiếu khách trả → on_hand +1, hàng đơn gốc đang giữ không đổi, đơn
+// vẫn new; một nghĩa vụ customer_return 200.000 gắn phiếu (giao lại → vẫn một): không xét đơn gốc đã thu tiền hay đã
+// giao chưa (chủ shop 24/12/2026, như Nhanh). Chi đủ → paid, tiền của đơn gốc giữ nguyên.
+func TestReceiveReturn_UndeliveredUnpaid(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	v := e.variant(200000, 5)
+	ctx, a, now := t.Context(), e.orderActor(), time.Now().UTC()
+	onHand := func() int64 {
+		return e.count("SELECT sum(on_hand)::bigint FROM inventory.stock_balances WHERE variant_id = $1", v)
+	}
+	heldQty := func(o uuid.UUID) int64 {
+		return e.count(`SELECT coalesce(sum(r.quantity), 0)::bigint FROM inventory.stock_reservations r
+			JOIN ord.order_items i ON i.id = r.order_item_id WHERE i.order_id = $1 AND r.state = 'held'`, o)
+	}
+	var o order.Order
+	if err := e.app(func(tx pgx.Tx) error {
+		res, err := e.w.Create(ctx, tx, order.CreateInput{
+			IdempotencyKey: uuid.New(), SellerID: e.seller, Channel: order.ChannelManual, Intent: order.IntentNew,
+			Customer:    customer.OrderCustomerInput{FullName: "Chị Lan"},
+			ShipAddress: &order.ShipAddress{Name: "Chị Lan", Phone: logging.Phone("0901234567"), Line: "12 Lê Lợi"},
+			Lines:       []order.LineInput{{VariantID: v, Quantity: 2}},
+		}, a, now)
+		o = res.Order
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatalf("tạo đơn new: %v", err)
+	}
+	stock, held, before := onHand(), heldQty(o.ID), e.money(o.ID)
+	if before.status != order.StatusNew || before.prepaid != 0 {
+		t.Fatalf("đơn gốc: %+v", before)
+	}
+	var r order.Return
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		lines := []order.ReturnLineInput{{OrderItemID: o.Items[0].ID, Quantity: 1}}
+		if r, err = e.w.CreateReturn(ctx, tx, e.seller, o.ID, order.CreateReturnInput{
+			Kind: order.ReturnCustomer, Lines: lines,
+		}, a, now); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		r, err = e.w.ReceiveReturn(ctx, tx, e.seller, r.ID, r.Version,
+			[]order.ReceiveLine{{OrderItemID: o.Items[0].ID, Condition: order.ConditionSellable}}, a, now)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatalf("tạo rồi nhận phiếu: %v", err)
+	}
+	if onHand() != stock+1 || heldQty(o.ID) != held {
+		t.Errorf("on_hand %d → %d, giữ %d → %d; mong +1, không đổi", stock, onHand(), held, heldQty(o.ID))
+	}
+	ev := e.orderEvent(o.ID, order.TopicOrderPartiallyReturned)
+	e.mustDeliver(ev)
+	e.mustDeliver(ev)
+	obs := e.obligations(o.ID)
+	if len(obs) != 1 || obs[0].Source != cash.RefundCustomerReturn || obs[0].Amount != 200000 ||
+		obs[0].ReturnID == nil || *obs[0].ReturnID != r.ID || obs[0].Status != cash.RefundOpen {
+		t.Fatalf("nghĩa vụ: %+v", obs)
+	}
+	if got, err := e.pay(obs[0].ID, 200000); err != nil || got.Status != cash.RefundPaid {
+		t.Fatalf("chi: %+v %v", got, err)
+	}
+	if m := e.money(o.ID); m.status != order.StatusNew || m.prepaid != 0 || m.cod != before.cod ||
+		m.paymentStatus != before.paymentStatus {
+		t.Errorf("đơn gốc đổi: %+v (trước %+v)", m, before)
+	}
+	// Phiếu chi hoàn không trừ vào tiền khách trả cho đơn gốc: thu 100.000 rồi 300.000 là đủ, thêm 1 đồng là vượt.
+	e.mustRecord(o.ID, cash.MethodDeposit, 100000)
+	if m := e.money(o.ID); m.prepaid != 100000 || m.cod != 300000 {
+		t.Errorf("thu 100.000 sau khi chi hoàn: %+v", m)
+	}
+	e.mustRecord(o.ID, cash.MethodDeposit, 300000)
+	if m := e.money(o.ID); m.prepaid != 400000 || m.cod != 0 || m.paymentStatus != order.PaymentPaid {
+		t.Errorf("thu đủ sau khi chi hoàn: %+v", m)
+	}
+	if _, err := e.record(o.ID, cash.MethodDeposit, 1); !errors.Is(err, cash.ErrPaymentExceedsTotal) {
+		t.Errorf("thu vượt tổng đơn: %v; muốn ErrPaymentExceedsTotal", err)
+	}
+}
+
+// returnOne tạo phiếu khách trả 1 cái của dòng đầu đơn o và kho nhận tốt; trả mã phiếu và sự kiện của lần nhận.
+func (e *payEnv) returnOne(o order.Order, topic string) (uuid.UUID, events.StoredEvent) {
+	e.t.Helper()
+	ctx, a, now, item := e.t.Context(), e.orderActor(), time.Now().UTC(), o.Items[0].ID
+	var id uuid.UUID
+	if err := e.app(func(tx pgx.Tx) error {
+		r, err := e.w.CreateReturn(ctx, tx, e.seller, o.ID, order.CreateReturnInput{
+			Kind: order.ReturnCustomer, Lines: []order.ReturnLineInput{{OrderItemID: item, Quantity: 1}},
+		}, a, now)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		id = r.ID
+		_, err = e.w.ReceiveReturn(ctx, tx, e.seller, r.ID, r.Version,
+			[]order.ReceiveLine{{OrderItemID: item, Condition: order.ConditionSellable}}, a, now)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatalf("tạo rồi nhận phiếu trả: %v", err)
+	}
+	return id, e.orderEvent(o.ID, topic)
+}
+
+// amounts là số tiền nghĩa vụ của đơn id theo nguồn.
+func (e *payEnv) amounts(id uuid.UUID) map[string]int64 {
+	e.t.Helper()
+	m := map[string]int64{}
+	for _, ob := range e.obligations(id) {
+		m[ob.Source] += ob.Amount
+	}
+	return m
+}
+
+// payAllOpen chi hết mọi khoản hoàn còn mở của đơn đã hủy id (ca name) rồi kiểm đơn về refunded, không còn tiền đã thu.
+func (e *payEnv) payAllOpen(name string, id uuid.UUID) {
+	e.t.Helper()
+	for _, ob := range e.obligations(id) {
+		if ob.Status != cash.RefundOpen {
+			continue
+		}
+		if _, err := e.pay(ob.ID, ob.Amount); err != nil {
+			e.t.Fatalf("%s: chi %s: %v", name, ob.Source, err)
+		}
+	}
+	if m := e.money(id); m.prepaid != 0 || m.paymentStatus != order.PaymentRefunded {
+		e.t.Errorf("%s: chi hết mà đơn %+v", name, m)
+	}
+}
+
+// Đơn vừa có phiếu khách trả vừa bị hủy: mỗi đồng chỉ hoàn một lần (chủ shop 25/12/2026). D2 (2 cái 300.000, ship 30.000)
+// thu paid, trả 1 cái (300.000), hủy; giao sự kiện theo cả hai thứ tự, mỗi sự kiện hai lần.
+func TestRefundsConsumer_ReturnAndCancelOnce(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	for _, c := range []struct {
+		name                    string
+		paid                    int64
+		cancelFirst             bool
+		wantCancel, wantReturns int64
+	}{
+		{"trả rồi hủy, đã thu đủ", 630000, false, 330000, 300000},
+		{"trả rồi hủy, cọc ít hơn tiền hoàn", 200000, false, 0, 300000},
+		{"hủy rồi trả, đã thu đủ", 630000, true, 630000, 0},
+		{"hủy rồi trả, cọc ít hơn tiền hoàn", 200000, true, 200000, 100000},
+	} {
+		o := e.orderD2()
+		e.mustRecord(o.ID, cash.MethodDeposit, c.paid)
+		if c.cancelFirst {
+			e.cancel(o.ID)
+			e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+		}
+		_, ev := e.returnOne(o, order.TopicOrderPartiallyReturned)
+		e.mustDeliver(ev)
+		if !c.cancelFirst {
+			e.cancel(o.ID)
+			e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+		}
+		e.mustDeliver(ev)
+		e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+		if m := e.amounts(o.ID); m[cash.RefundOrderCancel] != c.wantCancel || m[cash.RefundCustomerReturn] != c.wantReturns {
+			t.Errorf("%s: nghĩa vụ %v, mong hủy %d, trả %d", c.name, m, c.wantCancel, c.wantReturns)
+		}
+		e.payAllOpen(c.name, o.ID)
+	}
+}
+
+// Chi hoàn phiếu trả (300.000) xong rồi mới hủy D2: khoản hủy là phần đã thu còn lại; đơn trừ ngay số đã chi, hết tiền
+// thì refunded. Giao lại sự kiện hủy không đổi gì.
+func TestRefundsConsumer_CancelAfterReturnPaid(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	for _, c := range []struct {
+		name          string
+		paid          int64
+		wantCancel    int64
+		wantPrepaid   int64
+		paymentStatus string
+	}{
+		{"cọc bằng tiền hoàn", 300000, 0, 0, order.PaymentRefunded},
+		{"cọc ít hơn tiền hoàn", 200000, 0, 0, order.PaymentRefunded},
+		{"đã thu đủ", 630000, 330000, 330000, order.PaymentPartial},
+	} {
+		o := e.orderD2()
+		e.mustRecord(o.ID, cash.MethodDeposit, c.paid)
+		_, ev := e.returnOne(o, order.TopicOrderPartiallyReturned)
+		e.mustDeliver(ev)
+		if _, err := e.pay(e.obligations(o.ID)[0].ID, 300000); err != nil {
+			t.Fatalf("%s: chi hoàn phiếu trả: %v", c.name, err)
+		}
+		e.cancel(o.ID)
+		cancelled := e.orderEvent(o.ID, "order.cancelled")
+		e.mustDeliver(cancelled)
+		m := e.money(o.ID)
+		if got := e.amounts(o.ID)[cash.RefundOrderCancel]; got != c.wantCancel || m.prepaid != c.wantPrepaid ||
+			m.paymentStatus != c.paymentStatus {
+			t.Errorf("%s: khoản hủy %d, đơn %+v", c.name, got, m)
+		}
+		e.mustDeliver(cancelled)
+		if again := e.money(o.ID); again != m {
+			t.Errorf("%s: giao lại sự kiện hủy đổi đơn: %+v → %+v", c.name, m, again)
+		}
+		e.payAllOpen(c.name, o.ID)
+	}
+}
+
+// Hủy đơn và nhận phiếu trả giao song song cho consumer → tổng nghĩa vụ vẫn đúng số đã thu; phiếu thứ hai trên đơn đã
+// hủy không mở thêm khi tiền hủy đã tính đủ.
+func TestRefundsConsumer_ReturnAndCancelConcurrent(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	for i := range 10 {
+		o := e.orderD2()
+		e.mustRecord(o.ID, cash.MethodDeposit, 630000)
+		_, ret := e.returnOne(o, order.TopicOrderPartiallyReturned)
+		e.cancel(o.ID)
+		evs := []events.StoredEvent{ret, e.orderEvent(o.ID, "order.cancelled")}
+		errs := make([]error, len(evs))
+		var wg sync.WaitGroup
+		for j, ev := range evs {
+			wg.Go(func() { errs[j] = e.deliver(ev) })
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatalf("lần %d: %v", i, err)
+		}
+		_, second := e.returnOne(o, order.TopicOrderReturned)
+		e.mustDeliver(second)
+		if m := e.amounts(o.ID); m[cash.RefundOrderCancel]+m[cash.RefundCustomerReturn] != 630000 {
+			t.Fatalf("lần %d: nghĩa vụ %v, mong tổng 630.000", i, m)
+		}
 	}
 }
 

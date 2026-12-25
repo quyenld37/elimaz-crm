@@ -256,12 +256,17 @@ func OrderLines(ctx context.Context, tx pgx.Tx, orderIDs []uuid.UUID, perOrder i
 - `Consumer.Handle`, nhánh `ReturnCustomer`: bỏ điều kiện `o.Status`, `o.PrepaidTotal`. Kho nhận hàng thì mở khoản phải hoàn bằng `RefundAmount`, không xét đơn gốc.
 - `ReceiveReturn` không đổi trạng thái đơn gốc. Phiếu của hãng (`carrier_return`, `partial_delivery`) và phiếu đổi giữ luật cũ.
 
-- [ ] **Bước 1: test thất bại.**
+- Thêm lúc làm (chủ shop duyệt 25/12):
+  - Đơn vừa hủy vừa có phiếu khách trả: mỗi đồng chỉ hoàn một lần, theo thứ tự nào cũng vậy; chi hết thì đơn về "đã hoàn tiền". Test: `TestRefundsConsumer_ReturnAndCancelOnce`, `TestRefundsConsumer_CancelAfterReturnPaid`.
+  - Sửa đơn không được đổi giá sau giảm của món có phiếu khách trả chưa hủy; muốn sửa thì hủy phiếu trước. Test: `TestEdit_KeepsReturnedLines`.
+- Còn để ngỏ: miễn khoản của phiếu trả trước khi hủy đơn thì khoản hủy vẫn hoàn cả phần đã miễn. Báo cáo nay tính cả phiếu trả của đơn chưa giao hoặc đã hủy, xem lại ở PR 6.
+
+- [x] **Bước 1: test thất bại.**
   - `TestCreateReturn_AnyStatus`: bảng đủ 7 trạng thái (`draft`, `new`, `confirmed`, `cancel_requested`, `cancelled`, `delivered`, `returned`), đơn 2 món 200.000đ, trả 1 → phiếu `requested`, tiền hoàn 200.000đ, đơn gốc giữ trạng thái và `version` nội dung, tồn không đổi.
   - `TestCreateReturn_DeletedOrder` → `ErrNotFound`.
   - `TestReceiveReturn_UndeliveredUnpaid`: đơn `new` chưa thu tiền, nhận 1 món tốt → `on_hand` +1, `held` của đơn gốc giữ nguyên, có một khoản phải hoàn 200.000đ. Gửi lại sự kiện → vẫn một khoản.
   - `TestCreateReturn_LastUnitRace` giữ nguyên và phải xanh.
-- [ ] **Bước 2:** `go vet` → sửa → `go build ./...` → reviewer ĐẠT → commit "Đơn hàng: phiếu trả ở mọi trạng thái đơn" → pull request → CI xanh → báo điều phối đánh ✅.
+- [x] **Bước 2:** `go vet` → sửa → `go build ./...` → reviewer ĐẠT → commit "Đơn hàng: phiếu trả ở mọi trạng thái đơn" → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR 6. Đơn trả là một đơn riêng, phí trả hàng
 

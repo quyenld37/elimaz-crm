@@ -86,7 +86,7 @@ func newSetEnv(t *testing.T) setEnv {
 	st := testkit.OpenStaff(t)
 	tenant := st.Tenant(t, "a")
 	seed := reportseed.New(t, st.Owner, tenant)
-	return setEnv{st: st, tenant: tenant, seed: seed, all: DataScope{TenantID: tenant, SellerID: seed.Own(), AllPages: true}}
+	return setEnv{st: st, tenant: tenant, seed: seed, all: DataScope{TenantID: tenant, SellerID: seed.Own(), AllPages: true, CostRead: true}}
 }
 
 // newBulkEnv là setEnv có 100.000 đơn ngẫu nhiên (lặp lại được) từ 01/01/2025 tới 01/01/2027, cho test EXPLAIN.
@@ -373,10 +373,16 @@ func explainOrdersReport(t *testing.T, e setEnv, f OrderFilter) {
 // explainNoSeqScan: câu q (dựng không lỗi) chạy EXPLAIN bằng crm_app không có Seq Scan.
 func explainNoSeqScan(t *testing.T, e setEnv, name, q string, buildErr error, args []any) {
 	t.Helper()
+	explainNoSeqScanOn(t, e.st.App, e.tenant, name, q, buildErr, args)
+}
+
+// explainNoSeqScanOn như explainNoSeqScan trên pool d (reportDB: đúng thiết lập của TxReport).
+func explainNoSeqScanOn(t *testing.T, d *db.DB, tenant uuid.UUID, name, q string, buildErr error, args []any) {
+	t.Helper()
 	if buildErr != nil {
 		t.Fatalf("%s: %v", name, buildErr)
 	}
-	nodes, err := testkit.ExplainAsApp(t.Context(), e.st.App, e.tenant, q, args...)
+	nodes, err := testkit.ExplainAsApp(t.Context(), d, tenant, q, args...)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}

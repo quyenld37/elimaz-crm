@@ -556,8 +556,8 @@ func (UnimplementedHandler) CountCoupons(ctx context.Context) (r CountCouponsRes
 
 // CountCustomers implements countCustomers operation.
 //
-// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
-// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
+// Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng
+// ở màn mới).
 //
 // GET /api/v1/customers/counts
 func (UnimplementedHandler) CountCustomers(ctx context.Context) (r CountCustomersRes, _ error) {
@@ -938,8 +938,8 @@ func (UnimplementedHandler) CreateReplyTemplate(ctx context.Context, req *Create
 
 // CreateReturn implements createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn
-// đã giao; chưa đổi tồn (Task M2-22).
+// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
+// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
 //
 // POST /api/v1/orders/{id}/returns
 func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (r CreateReturnRes, _ error) {
@@ -1719,6 +1719,17 @@ func (UnimplementedHandler) GetInventoryStock(ctx context.Context, params GetInv
 	return r, ht.ErrNotImplemented
 }
 
+// GetInventoryStockTotals implements getInventoryStockTotals operation.
+//
+// Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có
+// thể bán × giá; Có thể bán âm thì cộng số âm. Người gọi thiếu quyền
+// catalog.cost.read thì câu trả lời không có costValue, missingCost.
+//
+// GET /api/v1/reports/inventory/stock/totals
+func (UnimplementedHandler) GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (r GetInventoryStockTotalsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetLabelBatch implements getLabelBatch operation.
 //
 // Trạng thái lô nhãn; url ký sẵn 5 phút khi ready (Task M3-16).
@@ -1960,6 +1971,18 @@ func (UnimplementedHandler) GetSalesDiscountsReport(ctx context.Context, params 
 //
 // GET /api/v1/reports/sales/orders
 func (UnimplementedHandler) GetSalesOrdersReport(ctx context.Context, params GetSalesOrdersReportParams) (r GetSalesOrdersReportRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetSalesOverview implements getSalesOverview operation.
+//
+// Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam,
+// ở mọi trạng thái, kể cả đơn hủy và đơn hoàn (như Tổng quan của Nhanh); khác
+// getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền trên một số Page
+// chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/overview
+func (UnimplementedHandler) GetSalesOverview(ctx context.Context, params GetSalesOverviewParams) (r GetSalesOverviewRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2591,7 +2614,7 @@ func (UnimplementedHandler) ListCustomerTags(ctx context.Context) (r ListCustome
 // ListCustomers implements listCustomers operation.
 //
 // Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay
-// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn.
+// đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab.
 //
 // GET /api/v1/customers
 func (UnimplementedHandler) ListCustomers(ctx context.Context, params ListCustomersParams) (r ListCustomersRes, _ error) {
@@ -2872,7 +2895,8 @@ func (UnimplementedHandler) ListPermissions(ctx context.Context) (r ListPermissi
 //
 // WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
 // thể ở kho đó, có thể âm); cần thêm quyền inventory.read ở kho đó, không có →
-// 403. Mẫu khớp q tối đa 1.000.
+// 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần catalog.cost.read; tồn, stock và
+// sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
 //
 // GET /api/v1/catalog/products
 func (UnimplementedHandler) ListProducts(ctx context.Context, params ListProductsParams) (r ListProductsRes, _ error) {
@@ -3214,10 +3238,11 @@ func (UnimplementedHandler) PostOpeningStocktake(ctx context.Context, params Pos
 // PostStockDocument implements postStockDocument operation.
 //
 // Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
-// phiếu.
+// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
+// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
 //
 // POST /api/v1/inventory/documents/{id}/post
-func (UnimplementedHandler) PostStockDocument(ctx context.Context, req *StockDocumentVersion, params PostStockDocumentParams) (r PostStockDocumentRes, _ error) {
+func (UnimplementedHandler) PostStockDocument(ctx context.Context, req *PostStockDocumentRequest, params PostStockDocumentParams) (r PostStockDocumentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

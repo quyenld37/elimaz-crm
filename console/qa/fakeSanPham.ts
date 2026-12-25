@@ -141,8 +141,11 @@ const SP_WRITE = new Set(["catalog.manage", "catalog.import"]);
 
 /** Quyền của /api/v1/me theo hồ sơ: "khong-quyen" thiếu quyền ghi Sản phẩm; hồ sơ khác đủ mọi quyền. */
 export function meGrants(permissions: readonly string[], profile: ProfileName): string[] {
-  // order.delete: quyền Xóa đơn, máy chủ chưa có trong hợp đồng (plan máy chủ Đơn hàng); cấp ở bản giả để thử được.
-  return profile === "khong-quyen" ? permissions.filter((p) => !SP_WRITE.has(p)) : [...permissions, "order.delete"];
+  // order.delete (Xóa đơn), catalog.cost.read (xem giá nhập): máy chủ chưa có trong hợp đồng (plan máy chủ Đơn hàng,
+  // Sản phẩm); cấp ở bản giả để thử được.
+  return profile === "khong-quyen"
+    ? permissions.filter((p) => !SP_WRITE.has(p))
+    : [...permissions, "order.delete", "catalog.cost.read"];
 }
 
 /** Kết quả kiểm của bản nhập Excel: "tron" có lỗi theo dòng (tên cột dài, cả tệp, cả dòng); "mot" hợp lệ, chờ áp dụng. */

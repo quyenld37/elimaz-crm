@@ -187,3 +187,49 @@ func TestVariantForSale_Discontinued(t *testing.T) {
 		t.Errorf("biến thể ngừng bán: mong ErrNotForSale, có %v", err)
 	}
 }
+
+// SetImportCosts (KHO-2): đổi Giá nhập của nhiều mã một lần; mã đã đúng giá không đổi; mỗi mẫu có mã đổi tăng một version
+// và một product.updated; giá sai, mã của người bán khác → lỗi, không ghi gì.
+func TestSetImportCosts(t *testing.T) {
+	t.Parallel()
+	e := newCatalogEnv(t)
+	p := e.mustCreate(dam01(e.seller))
+	other := dam01(e.seller)
+	other.Code, other.Variants = "dam02", other.Variants[:1]
+	other.Variants[0].SKU = "DAM02-DO-S"
+	q := e.mustCreate(other)
+	set := func(costs map[uuid.UUID]int64) error {
+		return e.app(func(tx pgx.Tx) error {
+			return e.writer().SetImportCosts(t.Context(), tx, e.seller, costs, e.actor)
+		})
+	}
+	a, b, same, untouched := p.Variants[0].ID, p.Variants[1].ID, p.Variants[2].ID, p.Variants[3].ID
+	if err := set(map[uuid.UUID]int64{a: 200000, b: 0, same: 180000, q.Variants[0].ID: 210000}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[uuid.UUID][2]int{a: {200000, 2}, b: {0, 2}, same: {180000, 1}, untouched: {180000, 1}, q.Variants[0].ID: {210000, 2}} {
+		if n := e.count("SELECT count(*) FROM catalog.variants WHERE id = $1 AND cost_price = $2 AND version = $3", id, want[0], want[1]); n != 1 {
+			t.Errorf("mã %s: mong giá nhập %d, version %d", id, want[0], want[1])
+		}
+	}
+	for _, id := range []uuid.UUID{p.ID, q.ID} {
+		if n := e.count("SELECT count(*) FROM platform.domain_events WHERE topic = 'product.updated' AND aggregate_id = $1 AND seq = 2", id.String()); n != 1 {
+			t.Errorf("mẫu %s: %d product.updated seq 2, mong 1", id, n)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'catalog.variant.update'`); n != 3 {
+		t.Errorf("%d dòng audit, mong 3", n)
+	}
+	if got, err := e.get(p.ID); err != nil || got.Version != 2 {
+		t.Errorf("version mẫu %d, %v; mong 2", got.Version, err)
+	}
+	if err := set(map[uuid.UUID]int64{a: 1, b: -1}); !errors.Is(err, catalog.ErrInvalidPrice) {
+		t.Errorf("giá âm: mong ErrInvalidPrice, có %v", err)
+	}
+	if err := set(map[uuid.UUID]int64{a: 1, uuid.New(): 1}); !errors.Is(err, catalog.ErrNotFound) {
+		t.Errorf("mã lạ: mong ErrNotFound, có %v", err)
+	}
+	if n := e.count("SELECT count(*) FROM catalog.variants WHERE id = $1 AND cost_price = 200000", a); n != 1 {
+		t.Error("lần gọi lỗi đã đổi giá nhập")
+	}
+}

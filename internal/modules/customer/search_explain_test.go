@@ -144,8 +144,7 @@ func TestSearchPlans(t *testing.T) {
 		// Từ hiếm (Task 613: từ phổ biến như "huong" dừng ở bước đọc khách mới nhất, không cần index n-gram; xem
 		// TestSearchByName_Strategy).
 		{"tên một từ hiếm qua hàm", storeSQL(t, "searchByName"), []any{[]string{"12345"}, int32(200)}},
-		{"dòng gốc của kết quả", storeSQL(t, "listSearchRoots"), []any{roots, nil, int32(20)}},
-		{"dòng gốc của kết quả lọc nhãn", storeSQL(t, "listSearchRoots"), []any{roots, tag, int32(20)}},
+		{"dòng gốc của kết quả", storeSQL(t, "listSearchRoots"), []any{roots, int32(20)}},
 		{"SĐT của nhóm", storeSQL(t, "listGroupPhones"), []any{roots}},
 		{"danh sách trang đầu", storeSQL(t, "listRoots"), after},
 		{"danh sách lọc nhãn", storeSQL(t, "listRoots"), []any{nil, nil, tag, nil, lapsed, int64(5_000_000), int32(3), int32(51)}},
@@ -418,12 +417,9 @@ func TestListSearchRoots_UsesPrimaryKey(t *testing.T) {
 	if err != nil || len(roots) != 130 {
 		t.Fatalf("mẫu gốc: %d (err %v)", len(roots), err)
 	}
-	tag := testkit.FixedUUID("không-có-nhãn")
-	for _, args := range [][]any{{roots, nil, int32(20)}, {roots, tag, int32(20)}} {
-		idx, types := fnIndexes(t, app, a, storeSQL(t, "listSearchRoots"), args...)
-		if !idx["customers_pkey"] || idx["customers_roots_created"] || slices.Contains(types, "Seq Scan") {
-			t.Errorf("nhãn %v: muốn đọc theo customers_pkey, dùng %v (%v)", args[1], idx, types)
-		}
+	idx, types := fnIndexes(t, app, a, storeSQL(t, "listSearchRoots"), roots, int32(20))
+	if !idx["customers_pkey"] || idx["customers_roots_created"] || slices.Contains(types, "Seq Scan") {
+		t.Errorf("muốn đọc theo customers_pkey, dùng %v (%v)", idx, types)
 	}
 }
 

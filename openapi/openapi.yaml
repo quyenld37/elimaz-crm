@@ -733,7 +733,8 @@ paths:
       summary: Danh sách mẫu (chưa xóa) của người bán, sửa gần nhất trước; lọc trạng thái, danh mục (gồm con), nhãn, tìm theo mã mẫu, SKU, barcode, tên không dấu; trang theo con trỏ
       description: >-
         warehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến thể ở kho đó, có thể âm); cần
-        thêm quyền inventory.read ở kho đó, không có → 403. Mẫu khớp q tối đa 1.000.
+        thêm quyền inventory.read ở kho đó, không có → 403. Mẫu khớp q tối đa 1.000. Giá trong variants cần
+        catalog.cost.read; tồn, stock và sort=onHand cần inventory.read, chỉ tính các kho người gọi được xem.
       x-permission: catalog.read
       parameters:
         - name: q
@@ -745,7 +746,7 @@ paths:
         - name: status
           in: query
           required: false
-          description: 'Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage thì gồm cả Ngừng bán'
+          description: 'Không gửi: mọi trạng thái trừ Ngừng bán (discontinued); riêng stock=shortage, hoặc có code, thì gồm cả Ngừng bán'
           explode: true
           schema:
             type: array
@@ -773,22 +774,59 @@ paths:
         - name: stock
           in: query
           required: false
-          description: 'Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng bán), shortage thiếu so với phần giữ (Task 576)'
+          description: >-
+            Lọc theo tồn, cần inventory.read (thiếu → 403). low sắp hết, out hết hàng (hai lọc này chỉ mẫu chưa ngừng
+            bán), shortage thiếu so với phần giữ (Task 576): ở kho warehouseId, bắt buộc đi cùng (thiếu → 400).
+            in_stock còn tồn (tổng tồn > 0), available còn có thể bán (tổng có thể bán > 0): ở kho warehouseId, không gửi
+            thì tính trên mọi kho người gọi được xem
           schema:
             type: string
-            enum: [low, out, shortage]
+            enum: [low, out, shortage, in_stock, available]
         - name: missingImage
           in: query
           required: false
           description: 'true = chỉ mẫu chưa ngừng bán chưa có ảnh (Task 576)'
           schema:
             type: boolean
+        - name: include
+          in: query
+          required: false
+          description: variants = mỗi mẫu kèm variants (từng màu, size, giá, tồn)
+          schema:
+            type: string
+            enum: [variants]
+        - name: sort
+          in: query
+          required: false
+          description: >-
+            Kiểu xếp. name theo tên không dấu; cost là Giá vốn (cần catalog.cost.read, thiếu → 403), cost và price theo
+            số nhỏ nhất của các biến thể; onHand theo tổng tồn (cần inventory.read, thiếu → 403). Chưa có giá vốn hay
+            giá đứng cuối ở cả hai chiều
+          schema:
+            type: string
+            enum: [updated, code, name, cost, price, onHand]
+            default: updated
+        - name: dir
+          in: query
+          required: false
+          description: Chiều xếp. Không gửi thì updated giảm dần, kiểu khác tăng dần
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: code
+          in: query
+          required: false
+          description: Khớp đúng mã mẫu, SKU hoặc barcode; không gửi status thì ra cả sản phẩm Ngừng bán
+          schema:
+            type: string
+            maxLength: 64
         - name: cursor
           in: query
           required: false
+          description: nextCursor của trang trước, cùng sort và dir (khác → 400)
           schema:
             type: string
-            maxLength: 200
+            maxLength: 2000
         - name: limit
           in: query
           required: false
@@ -1938,7 +1976,9 @@ paths:
     post:
       operationId: postStockDocument
       summary: Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
-      description: Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu
+      description: >-
+        Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu. Dòng phiếu nhập có giá làm
+        đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì
       x-permission: inventory.documents.post
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -1948,7 +1988,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/StockDocumentVersion"
+              $ref: "#/components/schemas/PostStockDocumentRequest"
       responses:
         "200":
           description: Phiếu đã ghi sổ
@@ -2179,6 +2219,18 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: statusGroup
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)'
+          schema:
+            $ref: "#/components/schemas/OrderStatusGroup"
+        - name: orderType
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc loại đơn này'
+          schema:
+            $ref: "#/components/schemas/OrderType"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2283,6 +2335,18 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: statusGroup
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc nhóm trạng thái này của khối Đơn hàng ở Tổng quan (orderview.StatusGroupOf)'
+          schema:
+            $ref: "#/components/schemas/OrderStatusGroup"
+        - name: orderType
+          in: query
+          required: false
+          description: 'Chỉ đơn thuộc loại đơn này'
+          schema:
+            $ref: "#/components/schemas/OrderType"
       responses:
         "200":
           description: countOrders
@@ -2541,7 +2605,7 @@ paths:
   /api/v1/customers:
     get:
       operationId: listCustomers
-      summary: 'Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn'
+      summary: 'Danh sách khách gốc: q rỗng → mới nhất trước; q là mã khách, SĐT (đủ hay đuôi), hoặc tên (Task M2-10); tagId lọc nhóm có nhãn; bộ lọc số của các tab'
       x-permission: customer.read
       parameters:
         - name: q
@@ -2567,10 +2631,71 @@ paths:
         - name: sort
           in: query
           required: false
-          description: 'Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)'
+          description: 'Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước, last_purchase = ngày mua (đơn Thành công) mới nhất trước, chưa mua ở cuối. Có q thì mặc định mua gần nhất trước và chỉ nhận thêm last_purchase (khác → 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)'
           schema:
             type: string
-            enum: [created, last_order, total_spent, order_count]
+            enum: [created, last_order, total_spent, order_count, last_purchase]
+        - name: purchasesFrom
+          in: query
+          required: false
+          description: 'Số lần mua (đơn Thành công) từ; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: purchasesTo
+          in: query
+          required: false
+          description: 'Số lần mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: cycleFrom
+          in: query
+          required: false
+          description: 'Chu kỳ mua (ngày, số thực) từ; khách mua dưới 2 lần không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: cycleTo
+          in: query
+          required: false
+          description: 'Chu kỳ mua (ngày) đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: idleFrom
+          in: query
+          required: false
+          description: 'Số ngày trọn chưa mua từ; khách chưa mua không lọt; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: idleTo
+          in: query
+          required: false
+          description: 'Số ngày chưa mua đến; "từ" lớn hơn "đến" → 400 invalid_input; không đi cùng segment'
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100000
+        - name: code
+          in: query
+          required: false
+          description: 'Khớp đúng mã khách (ô ID), không phân biệt hoa thường; không đi cùng segment'
+          schema:
+            type: string
+            maxLength: 20
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2641,7 +2766,7 @@ paths:
   /api/v1/customers/counts:
     get:
       operationId: countCustomers
-      summary: 'Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19)'
+      summary: 'Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng ở màn mới)'
       x-permission: customer.read
       responses:
         "200":
@@ -3559,7 +3684,7 @@ paths:
   /api/v1/orders/{id}/returns:
     post:
       operationId: createReturn
-      summary: 'Tạo phiếu trả theo dòng (khách trả) hoặc đổi hàng (kèm đơn thay thế) cho đơn đã giao; chưa đổi tồn (Task M2-22)'
+      summary: 'Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)'
       x-permission: order.return
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -9162,6 +9287,38 @@ paths:
                 $ref: "#/components/schemas/SalesDashboardResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/overview:
+    get:
+      operationId: getSalesOverview
+      summary: 'Tổng quan theo kênh bán và theo ngày, kèm kỳ liền trước cùng số ngày (Tổng quan, PR TQ-1)'
+      description: |
+        Tính mọi đơn giao hàng (orderType ship) chưa xóa, tạo trong kỳ theo giờ Việt Nam, ở mọi trạng thái, kể cả đơn
+        hủy và đơn hoàn (như Tổng quan của Nhanh); khác getSalesDashboard (đơn đã lên, chưa hủy). Người chỉ có quyền
+        trên một số Page chỉ thấy đơn của các Page đó.
+      x-permission: report.sales.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - name: warehouseIds
+          in: query
+          required: false
+          description: Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+          explode: true
+      responses:
+        "200":
+          description: getSalesOverview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOverview"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/todo:
     get:
       operationId: getTodo
@@ -9388,6 +9545,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InventoryStockResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/reports/inventory/stock/totals:
+    get:
+      operationId: getInventoryStockTotals
+      summary: 'Tổng tồn và giá trị tồn hôm nay của mọi kho người xem được thấy (Tổng quan, PR TQ-3)'
+      description: |
+        Bằng tổng mọi dòng của getInventoryStock hôm nay với cùng bộ lọc. Giá trị = Có thể bán × giá; Có thể bán âm thì
+        cộng số âm. Người gọi thiếu quyền catalog.cost.read thì câu trả lời không có costValue, missingCost.
+      x-permission: report.inventory.read
+      parameters:
+        - name: warehouseIds
+          in: query
+          required: false
+          description: Kho (lặp tham số cho nhiều kho); không gửi là mọi kho trong phạm vi report.inventory.read. Chỉ thu hẹp; có kho ngoài phạm vi → 403 forbidden
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+          explode: true
+        - $ref: "#/components/parameters/ReportSKUPrefix"
+        - name: productId
+          in: query
+          required: false
+          description: Chỉ các biến thể của sản phẩm này
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: getInventoryStockTotals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryStockTotals"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/reports/inventory/movements:
@@ -15525,6 +15719,18 @@ components:
         total:
           type: integer
           format: int32
+        statusGroups:
+          type: array
+          description: 'Chỉ có khi gửi createdFrom. Đủ 4 nhóm trạng thái theo thứ tự cột (orderview.StatusGroups); số của mỗi nhóm bằng số dòng của listOrders cùng bộ lọc và statusGroup đó. Đơn nháp, chờ khách, chờ hàng, thất bại, thành công, hủy loại Hết hàng không thuộc nhóm nào'
+          items:
+            type: object
+            required: [group, count]
+            properties:
+              group:
+                $ref: "#/components/schemas/OrderStatusGroup"
+              count:
+                type: integer
+                format: int32
         packSteps:
           type: array
           description: 'Đủ 3 ô con của nhóm Đóng gói theo thứ tự làm (Task 693, orderview.PackSteps); cộng lại bằng số của nhóm pack'
@@ -15582,12 +15788,29 @@ components:
               format: int32
     CustomerCounts:
       type: object
-      required: [total, common, lapsed, frequent, bigSpender, prospect, tags, thresholds]
-      description: Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
+      required: [total, common, lapsed, frequent, bigSpender, prospect, tags, thresholds, tabs]
+      description: total, tags, tabs đếm khách gốc chưa xóa. common, lapsed, frequent, bigSpender, prospect, thresholds không còn dùng ở màn mới (mỗi khách thuộc đúng một nhóm, cộng năm nhóm bằng total)
       properties:
         total:
           type: integer
           format: int32
+        tabs:
+          type: object
+          description: Ba tab như Nhanh; một khách được đếm ở nhiều tab
+          required: [buyMany, buyOften, buyLapsed]
+          properties:
+            buyMany:
+              type: integer
+              format: int32
+              description: Mua nhiều (mua từ 4 lần)
+            buyOften:
+              type: integer
+              format: int32
+              description: Mua thường xuyên (từ 4 lần, chu kỳ đến 60 ngày)
+            buyLapsed:
+              type: integer
+              format: int32
+              description: Lâu chưa mua (từ 4 lần, chu kỳ đến 60 ngày, chưa mua từ 60 ngày)
         common:
           type: integer
           format: int32
@@ -16726,7 +16949,7 @@ components:
             format: uuid
     ProductPage:
       type: object
-      required: [items]
+      required: [items, total]
       properties:
         items:
           type: array
@@ -16735,6 +16958,10 @@ components:
         nextCursor:
           type: string
           description: Có khi còn trang sau; gửi lại nguyên ở tham số cursor
+        total:
+          type: integer
+          format: int32
+          description: Số sản phẩm cha khớp bộ lọc (mọi trang)
     ProductListItem:
       type: object
       required: [id, code, name, status, categoryPath, variantCount, updatedAt]
@@ -16785,6 +17012,68 @@ components:
         updatedAt:
           type: string
           format: date-time
+        variants:
+          type: array
+          description: Mọi biến thể (cả ngừng bán) theo thứ tự của mẫu; chỉ có khi gửi include=variants
+          items:
+            $ref: "#/components/schemas/ProductListVariant"
+    ProductListVariant:
+      type: object
+      required: [id, sku, barcode, color, size, price, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        barcode:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        price:
+          $ref: "#/components/schemas/Money"
+        costPrice:
+          $ref: "#/components/schemas/Money"
+          description: Giá nhập, gõ tay. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read
+        avgCost:
+          $ref: "#/components/schemas/Money"
+          description: Giá vốn. Vắng mặt khi chưa có, hoặc khi người gọi thiếu quyền catalog.cost.read
+        status:
+          $ref: "#/components/schemas/VariantStatus"
+        stock:
+          $ref: "#/components/schemas/VariantStock"
+          description: Vắng mặt khi người gọi thiếu quyền xem kho
+    VariantStock:
+      type: object
+      description: Tồn của biến thể, cộng các kho của bộ lọc (kho warehouseId, hoặc mọi kho người gọi được xem)
+      required: [onHand, inTransit, onShelf, held, damaged, available]
+      properties:
+        onHand:
+          type: integer
+          format: int64
+          description: Tồn
+        inTransit:
+          type: integer
+          format: int64
+          description: Đang giao hàng
+        onShelf:
+          type: integer
+          format: int64
+          description: Tồn trong kho = onHand − inTransit
+        held:
+          type: integer
+          format: int64
+          description: Tạm giữ
+        damaged:
+          type: integer
+          format: int64
+          description: Lỗi
+        available:
+          type: integer
+          format: int64
+          description: Có thể bán (có thể âm)
     ProductSizeStock:
       type: object
       required: [size, available]
@@ -17439,11 +17728,29 @@ components:
       enum: [open, applied, cancelled]
     StocktakeLine:
       type: object
-      required: [variantId, expectedOnShelf, counted, delta, countedAt, version, onHand, held, inTransit, damaged, available, availableAfter]
+      required: [variantId, productId, productCode, sku, barcode, productName, color, size, expectedOnShelf, counted, delta, countedAt, version, onHand, held, inTransit, damaged, available, availableAfter]
       properties:
         variantId:
           type: string
           format: uuid
+        productId:
+          type: string
+          format: uuid
+        productCode:
+          type: string
+        sku:
+          type: string
+        barcode:
+          type: string
+        productName:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+        image:
+          $ref: "#/components/schemas/ProductCover"
+          description: Ảnh món (cùng màu trước, rồi theo vị trí); mẫu chưa có ảnh thì không có
         expectedOnShelf:
           type: integer
           format: int32
@@ -17507,6 +17814,9 @@ components:
         appliedAt:
           type: string
           format: date-time
+        startedBy:
+          $ref: "#/components/schemas/Actor"
+          description: Người tạo phiên; phiên cũ không lưu người mở thì không có
         lines:
           type: array
           items:
@@ -17606,6 +17916,19 @@ components:
         version:
           type: integer
           format: int64
+    PostStockDocumentRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+        updateImportPrice:
+          type: boolean
+          default: false
+          description: >-
+            Công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này": true thì Giá nhập của từng sản phẩm trong phiếu
+            nhập đổi theo giá của dòng (dòng không giá và phiếu loại khác: không đổi)
     # --- Hợp đồng M2 (kế hoạch M2, Task M2-02): schema chung ---
     SignedMoney:
       type: integer
@@ -17646,6 +17969,14 @@ components:
       type: string
       description: 'Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)'
       enum: [confirm, pack, ship, done, returns, cancel]
+    OrderStatusGroup:
+      type: string
+      description: 'Nhóm trạng thái của khối Đơn hàng ở Tổng quan: new Đơn mới / Chờ xử lý, packing Đang đóng gói, shipping Đang chuyển, cancelled_returned Đơn hoàn hủy'
+      enum: [new, packing, shipping, cancelled_returned]
+    OrderType:
+      type: string
+      description: 'ship đơn giao hàng, exchange đơn đổi, customer_return khách trả hàng'
+      enum: [ship, exchange, customer_return]
     OrderPackStep:
       type: string
       description: 'Ô con của nhóm Đóng gói (Task 693, orderview.PackStepOf): to_send Chưa gửi hãng (chưa có vận đơn còn sống), to_pack Chờ đóng gói (chờ thu gom, chưa gói), to_pickup Chờ hãng lấy (chờ thu gom, đã gói)'
@@ -18057,6 +18388,12 @@ components:
           enum: [code, phone, phone_tail, name]
         stats:
           $ref: "#/components/schemas/CustomerStats"
+        birthday:
+          type: string
+          format: date
+        # Mặc định của hồ sơ gốc, không có thì của hồ sơ con; không có mặc định thì địa chỉ thêm gần nhất.
+        defaultAddress:
+          $ref: "#/components/schemas/CustomerAddress"
     CustomerPage:
       type: object
       required: [items]
@@ -18067,6 +18404,10 @@ components:
             $ref: "#/components/schemas/CustomerListItem"
         nextCursor:
           type: string
+        total:
+          type: integer
+          format: int32
+          description: Số khách khớp bộ lọc, mọi trang; không có khi gửi segment
     CreateCustomerRequest:
       type: object
       additionalProperties: false
@@ -25045,8 +25386,9 @@ components:
       type: object
       required: [grossProfit, linesWithCost, linesMissingCost]
       description: >-
-        Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ giá vốn
-        HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí
+        Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ Giá vốn
+        bình quân HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên Giá vốn đổi thì đơn cũ đổi theo). Người gọi
+        thiếu catalog.cost.read không nhận profit ở kỳ đang xem lẫn kỳ trước. Chưa trừ ship, phí
         sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở
         linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
       properties:
@@ -25150,6 +25492,73 @@ components:
           $ref: "#/components/schemas/ReportAmounts"
         active:
           $ref: "#/components/schemas/ReportAmounts"
+    SalesOverviewTrio:
+      type: object
+      required: [revenue, orders, items]
+      description: 'revenue: tiền hàng sau mọi giảm giá, không gồm phí ship; orders: số đơn; items: tổng số lượng sản phẩm của các dòng đơn'
+      properties:
+        revenue:
+          $ref: "#/components/schemas/Money"
+        orders:
+          $ref: "#/components/schemas/ReportCount"
+        items:
+          $ref: "#/components/schemas/ReportCount"
+    SalesOverviewTotal:
+      type: object
+      required: [now, previous]
+      properties:
+        now:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+        previous:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+    SalesOverviewChannelKey:
+      type: string
+      enum: [facebook, web, manual, unknown]
+    SalesOverviewChannelRow:
+      type: object
+      required: [channel, now, previous]
+      properties:
+        channel:
+          $ref: "#/components/schemas/SalesOverviewChannelKey"
+        now:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+        previous:
+          $ref: "#/components/schemas/SalesOverviewTrio"
+    SalesOverviewDayRow:
+      type: object
+      required: [date, channel, revenue, orders]
+      properties:
+        date:
+          type: string
+          format: date
+        channel:
+          $ref: "#/components/schemas/SalesOverviewChannelKey"
+        revenue:
+          $ref: "#/components/schemas/Money"
+        orders:
+          $ref: "#/components/schemas/ReportCount"
+    SalesOverview:
+      type: object
+      required: [from, to, total, channels, days]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        total:
+          $ref: "#/components/schemas/SalesOverviewTotal"
+        channels:
+          type: array
+          description: facebook, web, manual luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
+          items:
+            $ref: "#/components/schemas/SalesOverviewChannelRow"
+        days:
+          type: array
+          description: Số của kỳ đang xem theo ngày giờ Việt Nam và kênh; ngày, kênh không có đơn thì không có dòng
+          items:
+            $ref: "#/components/schemas/SalesOverviewDayRow"
     SalesDashboardHourRow:
       type: object
       required: [hour, active]
@@ -25624,6 +26033,30 @@ components:
         mapping:
           ready: "#/components/schemas/InventoryStock"
           run_in_background: "#/components/schemas/RunInBackground"
+    InventoryStockTotals:
+      type: object
+      required: [quantity, held, inTransit, available, saleValue]
+      properties:
+        quantity:
+          $ref: "#/components/schemas/ReportCount"
+          description: Tổng tồn (onHand)
+        held:
+          $ref: "#/components/schemas/ReportCount"
+        inTransit:
+          $ref: "#/components/schemas/ReportCount"
+        available:
+          type: integer
+          format: int64
+          description: Tổng Có thể bán (đã trừ hàng hỏng, tạm giữ, đang giao); có thể âm
+        saleValue:
+          $ref: "#/components/schemas/SignedMoney"
+          description: Tổng Có thể bán × giá bán; có thể âm
+        costValue:
+          $ref: "#/components/schemas/SignedMoney"
+          description: Tổng Có thể bán × Giá vốn của các biến thể đã có Giá vốn; có thể âm. Vắng mặt khi thiếu quyền catalog.cost.read
+        missingCost:
+          $ref: "#/components/schemas/ReportCount"
+          description: Số biến thể chưa có Giá vốn (không cộng vào costValue; một biến thể ở nhiều kho đếm một lần). Vắng mặt khi thiếu quyền catalog.cost.read
     InventoryMovementRow:
       type: object
       required: [variantId, sku, productName, color, size, warehouseId, opening, imported, returnedIn, sold, exportedOther, adjusted, closing, damagedClosing]

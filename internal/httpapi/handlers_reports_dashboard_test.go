@@ -92,7 +92,7 @@ func TestReportsDashboard_Ready(t *testing.T) {
 	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	sc := reportseed.NineOrders(reportseed.New(t, staff.Owner, tenant), "2026-11-17")
-	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
 	staff.Grant(t, tenant, staff.User(t, tenant, "p1@elimaz.test", "active"), []string{"report.sales.read"}, "page", sc.P1.String())
 	srv := testServer(t, staff, keys, 0)
 	const path = "/api/v1/reports/sales/dashboard"
@@ -247,7 +247,7 @@ func TestReportsDashboard_Profit(t *testing.T) {
 		Channel: "manual", Items: []reportseed.Item{{Variant: shirt, Qty: 1, Price: 300_000}},
 		History: []reportseed.Step{{To: "new", At: day.AddDate(0, 0, -1)}, {To: "confirmed", At: day.AddDate(0, 0, -1).Add(time.Minute)}},
 	})
-	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	rec := serveAs(srv, keys, http.MethodGet, "/api/v1/reports/sales/dashboard?from=2026-11-17&to=2026-11-17", "banhang@elimaz.test", "", "")
 	if rec.Code != http.StatusOK {
@@ -269,5 +269,54 @@ func TestReportsDashboard_Profit(t *testing.T) {
 	prev := map[string]int64{"grossProfit": 120_000, "linesWithCost": 1, "linesMissingCost": 0}
 	if fmt.Sprint(body.Previous.Profit) != fmt.Sprint(prev) {
 		t.Errorf("previous.profit = %v, mong %v", body.Previous.Profit, prev)
+	}
+}
+
+// Người thiếu catalog.cost.read không nhận khóa profit của kỳ đang xem lẫn kỳ trước (chủ shop 25/12/2026), cả khi đọc
+// thẳng, khi chạy nền, và khi mở lần chạy nền của người có quyền; các số khác giữ nguyên.
+func TestDashboardProfit_HiddenWithoutCostRead(t *testing.T) {
+	t.Parallel()
+	e := newRunsHTTPEnv(t)
+	const boss = "gia@elimaz.test" // xem được giá
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, boss, "active"), []string{"report.sales.read", "catalog.cost.read"}, "all", "")
+	const query = "/api/v1/reports/sales/dashboard?from=2026-11-17&to=2026-11-17"
+	check := func(name string, body map[string]any, want bool) {
+		t.Helper()
+		prev, ok := body["previous"].(map[string]any)
+		if !ok || body["placed"] == nil || prev["placed"] == nil {
+			t.Fatalf("%s: thân thiếu số khác: %v", name, body)
+		}
+		if _, got := body["profit"]; got != want {
+			t.Errorf("%s: có profit %v, mong %v", name, got, want)
+		}
+		if _, got := prev["profit"]; got != want {
+			t.Errorf("%s: có previous.profit %v, mong %v", name, got, want)
+		}
+	}
+	check("đọc thẳng, có quyền", mustOK(t, "tổng quan", e.do(http.MethodGet, query, boss, "", ""), http.StatusOK), true)
+	check("đọc thẳng, thiếu quyền", mustOK(t, "tổng quan", e.do(http.MethodGet, query, "chu@elimaz.test", "", ""), http.StatusOK), false)
+
+	start := func(email, key string) string {
+		t.Helper()
+		run := mustOK(t, "tạo lần chạy", e.do(http.MethodPost, "/api/v1/reports/sales/runs", email, key,
+			`{"report":"dashboard","format":"json","params":{"from":"2026-11-17","to":"2026-11-17"}}`), http.StatusAccepted)
+		return run["id"].(string) //nolint:forcetypeassert // test
+	}
+	byBoss, byBlind := start(boss, "gv-1"), start("chu@elimaz.test", "gv-2")
+	e.drain()
+	for _, c := range []struct {
+		name, id, email string
+		want            bool
+	}{
+		{"nền, có quyền", byBoss, boss, true},
+		{"nền của người có quyền, người mở thiếu quyền", byBoss, "ql@elimaz.test", false},
+		{"nền, thiếu quyền", byBlind, "chu@elimaz.test", false},
+	} {
+		run := mustOK(t, c.name, e.do(http.MethodGet, "/api/v1/reports/sales/runs/"+c.id, c.email, "", ""), http.StatusOK)
+		result, ok := run["result"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: lần chạy chưa có result: %v", c.name, run)
+		}
+		check(c.name, result, c.want)
 	}
 }

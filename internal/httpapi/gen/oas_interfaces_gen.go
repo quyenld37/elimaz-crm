@@ -693,6 +693,10 @@ type GetInventoryStockRes interface {
 	getInventoryStockRes()
 }
 
+type GetInventoryStockTotalsRes interface {
+	getInventoryStockTotalsRes()
+}
+
 type GetLabelBatchRes interface {
 	getLabelBatchRes()
 }
@@ -791,6 +795,10 @@ type GetSalesDiscountsReportRes interface {
 
 type GetSalesOrdersReportRes interface {
 	getSalesOrdersReportRes()
+}
+
+type GetSalesOverviewRes interface {
+	getSalesOverviewRes()
 }
 
 type GetSalesReportFiltersRes interface {
