@@ -154,16 +154,9 @@ func (w Writer) SetImportCosts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUI
 		if p.Deleted {
 			continue
 		}
-		changed := false
-		for _, v := range byProduct[p.ID] {
-			cost := costs[v.ID]
-			if v.CostPrice != nil && *v.CostPrice == cost {
-				continue
-			}
-			if err := w.setImportCost(ctx, tx, v, cost, a); err != nil {
-				return err
-			}
-			changed = true
+		changed, err := w.setProductImportCosts(ctx, tx, byProduct[p.ID], costs, a)
+		if err != nil {
+			return err
 		}
 		if !changed {
 			continue
@@ -173,6 +166,24 @@ func (w Writer) SetImportCosts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUI
 		}
 	}
 	return nil
+}
+
+// setProductImportCosts đổi Giá nhập của các biến thể vs (một mẫu, đã khóa) theo costs; trả có mã nào đổi không.
+func (w Writer) setProductImportCosts(ctx context.Context, tx pgx.Tx, vs []Variant, costs map[uuid.UUID]int64,
+	a identity.AuthUser,
+) (bool, error) {
+	changed := false
+	for _, v := range vs {
+		cost := costs[v.ID]
+		if v.CostPrice != nil && *v.CostPrice == cost {
+			continue
+		}
+		if err := w.setImportCost(ctx, tx, v, cost, a); err != nil {
+			return false, err
+		}
+		changed = true
+	}
+	return changed, nil
 }
 
 // setImportCost ghi Giá nhập cost của biến thể v đã khóa, kèm audit như UpdateVariant.

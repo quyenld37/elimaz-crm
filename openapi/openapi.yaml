@@ -1938,7 +1938,9 @@ paths:
     post:
       operationId: postStockDocument
       summary: Ghi sổ phiếu nháp (đổi tồn); thiếu hàng ở một dòng thì cả phiếu không ghi (insufficient_stock)
-      description: Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu
+      description: >-
+        Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của phiếu. Dòng phiếu nhập có giá làm
+        đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì
       x-permission: inventory.documents.post
       parameters:
         - $ref: "#/components/parameters/StockDocumentID"
@@ -1948,7 +1950,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/StockDocumentVersion"
+              $ref: "#/components/schemas/PostStockDocumentRequest"
       responses:
         "200":
           description: Phiếu đã ghi sổ
@@ -17606,6 +17608,19 @@ components:
         version:
           type: integer
           format: int64
+    PostStockDocumentRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+        updateImportPrice:
+          type: boolean
+          default: false
+          description: >-
+            Công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này": true thì Giá nhập của từng sản phẩm trong phiếu
+            nhập đổi theo giá của dòng (dòng không giá và phiếu loại khác: không đổi)
     # --- Hợp đồng M2 (kế hoạch M2, Task M2-02): schema chung ---
     SignedMoney:
       type: integer
@@ -25045,8 +25060,9 @@ components:
       type: object
       required: [grossProfit, linesWithCost, linesMissingCost]
       description: >-
-        Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ giá vốn
-        HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí
+        Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ Giá vốn
+        bình quân HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên Giá vốn đổi thì đơn cũ đổi theo). Người gọi
+        thiếu catalog.cost.read không nhận profit ở kỳ đang xem lẫn kỳ trước. Chưa trừ ship, phí
         sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở
         linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
       properties:

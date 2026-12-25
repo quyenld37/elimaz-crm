@@ -47497,6 +47497,35 @@ func (*PlatformHealth) getPlatformHealthRes() {}
 
 type Position int32
 
+// Ref: #/components/schemas/PostStockDocumentRequest
+type PostStockDocumentRequest struct {
+	Version int64 `json:"version"`
+	// Công tắc "Cập nhật giá nhập sản phẩm theo giá nhập lần này": true thì Giá
+	// nhập của từng sản phẩm trong phiếu nhập đổi theo giá của dòng (dòng không
+	// giá và phiếu loại khác: không đổi).
+	UpdateImportPrice OptBool `json:"updateImportPrice"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PostStockDocumentRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetUpdateImportPrice returns the value of UpdateImportPrice.
+func (s *PostStockDocumentRequest) GetUpdateImportPrice() OptBool {
+	return s.UpdateImportPrice
+}
+
+// SetVersion sets the value of Version.
+func (s *PostStockDocumentRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetUpdateImportPrice sets the value of UpdateImportPrice.
+func (s *PostStockDocumentRequest) SetUpdateImportPrice(val OptBool) {
+	s.UpdateImportPrice = val
+}
+
 // Ref: #/components/schemas/PresenceEntry
 type PresenceEntry struct {
 	UserId      uuid.UUID     `json:"userId"`
@@ -53795,11 +53824,12 @@ func (s *SalesDashboardPrevious) SetProfit(val OptSalesDashboardProfit) {
 }
 
 // Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với
-// active): tiền hàng sau giảm trừ giá vốn HIỆN TẠI của biến thể (đơn không lưu
-// giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí sàn,
-// chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit
-// và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo
-// (không phải 0 đồng).
+// active): tiền hàng sau giảm trừ Giá vốn bình quân HIỆN TẠI của biến thể (đơn
+// không lưu giá vốn lúc bán nên Giá vốn đổi thì đơn cũ đổi theo). Người gọi
+// thiếu catalog.cost.read không nhận profit ở kỳ đang xem lẫn kỳ trước. Chưa trừ
+// ship, phí sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không
+// vào grossProfit và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi
+// nhuận để báo (không phải 0 đồng).
 // Ref: #/components/schemas/SalesDashboardProfit
 type SalesDashboardProfit struct {
 	// Đồng; âm khi giá vốn cao hơn tiền hàng.
