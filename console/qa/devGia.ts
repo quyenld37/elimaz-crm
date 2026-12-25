@@ -100,13 +100,6 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
-    if (pathname.startsWith("/api/v1/gia/bao-cao/")) {
-      // Số báo cáo máy chủ chưa có: mọi hồ sơ đều dùng bộ giả riêng (không có trong openapi).
-      void readJSON(req).then((body) => {
-        send(baoCaoGia(req.method ?? "GET", url, body));
-      });
-      return;
-    }
     if (
       profile === "thuong" &&
       /^\/api\/v1\/(me$|gia\/tong-quan\/|inventory\/warehouses$|orders$|orders\/counts$|reports\/)/u.test(pathname)
@@ -117,6 +110,21 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         send(pathname === "/api/v1/me" ? { ...own, body: sanPhamGrants(own.body) } : own);
         return;
       }
+    }
+    if (profile === "thuong" && pathname.startsWith("/api/v1/reports/")) {
+      void readJSON(req).then((body) => {
+        const method = req.method ?? "GET";
+        const off = new URL(req.headers.referer ?? "/", "http://gia").searchParams.get("thu")?.split(",") ?? [];
+        const r =
+          baoCaoGia(method, url, body, (p) => !off.includes(`bo-${p}`)) ??
+          fakeResponse(spec, method, pathname, profile);
+        // Lần chạy nền: không có báo hiệu realtime, nên kết quả tới sau vài giây ngay ở lần hỏi đầu.
+        const wait = method === "GET" && pathname.includes("/runs/") ? 3000 : 0;
+        setTimeout(() => {
+          send(r);
+        }, wait);
+      });
+      return;
     }
     if (
       profile === "thuong" &&

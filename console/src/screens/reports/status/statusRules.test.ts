@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STATUS_COLS, type StatusCol } from "../../../shared/orderReport";
-import type { Cell } from "../pendingApi";
+import type { OrderStatusCell as Cell } from "../../../api";
 import { compact, cvr, rowTotal } from "./statusRules";
 
 function cells(on: Partial<Record<StatusCol, Cell>>): Record<StatusCol, Cell> {

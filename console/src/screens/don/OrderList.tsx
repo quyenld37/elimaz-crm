@@ -64,6 +64,7 @@ import {
 import { subscribeMedia } from "../../shared/media";
 import {
   DATE_BASIS_TEXT,
+  NO_SOURCE,
   NO_STAFF,
   ORDER_CHANNEL_TEXT,
   ORDER_REPORT_KEYS,
@@ -540,7 +541,7 @@ function reportText(
     `Báo cáo: ${statusColsText(r.cols)}`,
     `${DATE_BASIS_TEXT[r.basis]} ${r.from === r.to ? day(r.from) : `${day(r.from)} – ${day(r.to)}`}`,
     r.channel === undefined ? "" : (ORDER_CHANNEL_TEXT[r.channel] ?? r.channel),
-    r.sourceId === undefined ? "" : sourceOf(r.sourceId),
+    r.sourceId === undefined ? "" : r.sourceId === NO_SOURCE ? "Không rõ nguồn" : sourceOf(r.sourceId),
     r.careBy === undefined
       ? ""
       : r.careBy === NO_STAFF
