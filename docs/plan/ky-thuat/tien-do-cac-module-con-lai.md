@@ -7,7 +7,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 5/13 | 0/2 |
+| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | 🔄 Đang làm |
 | Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 3/5 | ⬜ Chưa |
 | Phân quyền | 2/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
@@ -15,7 +15,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
 | Hộp chat | 1/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 0/7 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả tám** | **22/48** | | **12/45** | |
+| **Cả tám** | **22/48** | | **15/45** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -37,9 +37,9 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 4 | Danh sách đủ thông tin, đếm theo hãng | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | Nối API đợt 1 | Hủy, xóa, lịch sử xóa, danh sách | Sonnet | ⬜ Chưa |  |  |
 | PR 5 | Phiếu trả ở mọi trạng thái | Opus | ✅ Đã pass | 25/12 | Pull request 40: reviewer ĐẠT, CI xanh; đã gộp |
-| PR 7 | Sửa giá bán từng dòng | Opus | ⬜ Chưa |  |  |
-| PR 8 | Điền địa chỉ mặc định | Sonnet | ⬜ Chưa |  |  |
-| PR 10 | Cho bán âm ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |
+| PR 7 | Sửa giá bán từng dòng | Opus | ✅ Đã pass | 25/12 | Pull request 82: reviewer ĐẠT, CI xanh; đã gộp. Chờ chủ shop quyết: tự gửi hàng có giữ đơn gõ giá thấp không |
+| PR 8 | Điền địa chỉ mặc định | Opus | ✅ Đã pass | 25/12 | Pull request 84: reviewer ĐẠT, CI xanh; đã gộp |
+| PR 10 | Cho bán âm ở đơn nhân viên lên | Opus | ✅ Đã pass | 25/12 | Pull request 103: reviewer ĐẠT, CI xanh; đã gộp. Luật và ca: `docs/yeu-cau/ban-am.md` |
 | PR 9 | Mở lại đơn đã hủy | Opus | ⬜ Chưa |  |  |
 | PR 6 | Đơn trả là đơn riêng, phí trả hàng | Opus | ⬜ Chưa |  |  |
 | PR 12 | Danh sách phiếu trả đủ thông tin | Sonnet | ⬜ Chưa |  |  |
