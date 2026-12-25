@@ -106,7 +106,8 @@ func (w Writer) StartTransit(ctx context.Context, tx pgx.Tx, reservationIDs []uu
 }
 
 // Consume chuyển các dòng giữ hàng in_transit → consumed (giao xong): in_transit −, on_hand − khi on_hand ≥ q; không
-// đủ (số dư đã lệch từ trước) → *StockShortError, không trừ âm.
+// đủ (số dư đã lệch từ trước) → *StockShortError, không trừ âm. Mỗi dòng lưu Giá vốn lúc này của mã (unit_cost, BC-1;
+// chưa có → NULL): sửa Giá vốn sau đó không đổi số đã lưu.
 func (w Writer) Consume(ctx context.Context, tx pgx.Tx, reservationIDs []uuid.UUID, a Actor) error {
 	return w.transition(ctx, tx, reservationIDs, consume, a)
 }
