@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import { EmptyBlock, LoadingLines, PageHeader, usePerms } from "../../../shared/khung";
 import { ChannelTable } from "./ChannelTable";
 import { visibleBlocks } from "./overviewRules";
+import { RevenueChart } from "./RevenueChart";
 
 export function Overview() {
   const { loaded, can } = usePerms();
@@ -16,7 +17,12 @@ export function Overview() {
       ) : blocks.length === 0 ? (
         <EmptyBlock icon={Lock} title="Bạn chưa có quyền xem số liệu ở trang này" />
       ) : (
-        blocks.includes("channels") && <ChannelTable canStores={can("inventory.read")} canOrders={can("order.read")} />
+        <>
+          {blocks.includes("channels") && (
+            <ChannelTable canStores={can("inventory.read")} canOrders={can("order.read")} />
+          )}
+          {blocks.includes("chart") && <RevenueChart canOrders={can("order.read")} />}
+        </>
       )}
     </div>
   );

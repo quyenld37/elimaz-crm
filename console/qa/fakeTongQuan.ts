@@ -2,7 +2,7 @@
 // 3 kênh, ngày cách đây 3 hôm cao gấp 10, cách đây 40–46 hôm không có đơn.
 // Thử ca khó bằng tham số trên địa chỉ TRANG (đọc qua Referer), ghép nhiều ca bằng dấu phẩy:
 //   ?thu=rong (kỳ này 0 đơn) · moi (kỳ trước 0 đơn) · giam (giảm so kỳ trước) · ty (số hàng tỷ) · cham (đang tải)
-//   loi-doanh-thu (khối lỗi 500) · bo-report.sales.read, bo-order.read… (thiếu quyền)
+//   loi-doanh-thu (khối lỗi 500) · loi-bieu-do (chỉ biểu đồ lỗi: mọi kỳ dài hơn một ngày, bảng để Hôm nay) · bo-report.sales.read, bo-order.read… (thiếu quyền)
 import type { FakeResult } from "./fakeApi.ts";
 
 interface Trio {
@@ -100,5 +100,12 @@ export function tongQuanGia(url: URL, referer: string | undefined, base: () => F
   const block = path.replace("/gia/tong-quan/", "");
   if (cases.has("cham")) return { status: 0, body: null, hang: true };
   if (cases.has(`loi-${block}`)) return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
+  if (
+    block === "doanh-thu" &&
+    cases.has("loi-bieu-do") &&
+    url.searchParams.get("from") !== url.searchParams.get("to")
+  ) {
+    return { status: 500, body: { error: "internal", request_id: "qa-tq-500" } };
+  }
   return block === "doanh-thu" ? { status: 200, body: overview(url, cases) } : undefined;
 }

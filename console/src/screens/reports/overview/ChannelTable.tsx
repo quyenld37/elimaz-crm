@@ -31,8 +31,8 @@ import {
 import { periodText } from "../format";
 import { useReportWarehouses } from "../inventoryData";
 import { parsePeriod, presetPeriod, vnToday, writePeriod, type Period, type PeriodPreset } from "../period";
-import { averageOrder, changePct, oneDecimal, share } from "./overviewRules";
-import { getSalesOverview, type ChannelRow, type SalesOverview, type Trio } from "./pendingApi";
+import { CHANNEL_ORDER, CHANNEL_TEXT, averageOrder, changePct, oneDecimal, share } from "./overviewRules";
+import { getSalesOverview, type SalesOverview, type Trio } from "./pendingApi";
 
 /** 9 kỳ như Nhanh, mỗi hàng ba. */
 const PERIODS: readonly (readonly [PeriodPreset, string])[] = [
@@ -61,14 +61,6 @@ const COLUMNS: readonly ColumnSpec<ColumnId>[] = [
 ];
 
 const LOCKED_COLUMNS: readonly ColumnId[] = ["ads", "profit", "margin"];
-
-const CHANNEL_TEXT: Readonly<Record<ChannelRow["channel"], string>> = {
-  manual: "Admin",
-  facebook: "Facebook",
-  web: "API",
-  unknown: "Chưa rõ kênh",
-};
-const CHANNEL_ORDER: readonly ChannelRow["channel"][] = ["manual", "facebook", "web", "unknown"];
 
 interface Line {
   key: string;
@@ -103,11 +95,11 @@ function Change({ now, previous }: { now: number | null; previous: number | null
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 font-semibold",
+        "inline-flex items-baseline gap-0.5 font-semibold",
         pct > 0 ? "text-st-green-fg" : pct < 0 ? "text-st-red-fg" : "text-muted-foreground",
       )}
     >
-      {pct !== 0 && <Arrow className="size-3" aria-label={pct > 0 ? "Tăng" : "Giảm"} />}
+      {pct !== 0 && <Arrow className="size-3 self-center" aria-label={pct > 0 ? "Tăng" : "Giảm"} />}
       {oneDecimal(Math.abs(pct))}%
     </span>
   );

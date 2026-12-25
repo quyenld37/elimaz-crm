@@ -1,4 +1,6 @@
-// Luật tính của Tổng quan (plan docs/plan/tong-quan.md việc 1). Không phụ thuộc React để test được.
+// Luật tính của Tổng quan (plan docs/plan/tong-quan.md việc 1, 2). Không phụ thuộc React để test được.
+import { addDays, daysBetween } from "../period";
+import type { ChannelRow, SalesOverview } from "./pendingApi";
 
 export type BlockKey = "channels" | "chart" | "orders" | "latest" | "top" | "stock";
 
@@ -37,4 +39,55 @@ const ONE_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 })
 /** 12.54 → "12,5". */
 export function oneDecimal(n: number): string {
   return ONE_DECIMAL.format(n);
+}
+
+export type Channel = ChannelRow["channel"];
+
+/** Tên kênh trên màn và thứ tự bày, chung cho bảng và biểu đồ. */
+export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {
+  manual: "Admin",
+  facebook: "Facebook",
+  web: "API",
+  unknown: "Chưa rõ kênh",
+};
+export const CHANNEL_ORDER: readonly Channel[] = ["manual", "facebook", "web", "unknown"];
+
+export interface DayValue {
+  revenue: number;
+  orders: number;
+}
+export interface Day {
+  date: string;
+  channels: Record<Channel, DayValue>;
+}
+
+/** Mỗi ngày của kỳ một dòng, đủ mọi kênh; ngày không có đơn là 0. */
+export function fillDays(rows: SalesOverview["days"], from: string, to: string): Day[] {
+  const zero = (): DayValue => ({ revenue: 0, orders: 0 });
+  const days: Day[] = Array.from({ length: daysBetween(from, to) }, (_, i) => ({
+    date: addDays(from, i),
+    channels: { manual: zero(), facebook: zero(), web: zero(), unknown: zero() },
+  }));
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  for (const r of rows) {
+    const value = byDate.get(r.date)?.channels[r.channel];
+    if (value === undefined) continue;
+    value.revenue += r.revenue;
+    value.orders += r.orders;
+  }
+  return days;
+}
+
+export function dayTotal(d: Day): DayValue {
+  return Object.values(d.channels).reduce(
+    (sum, v) => ({ revenue: sum.revenue + v.revenue, orders: sum.orders + v.orders }),
+    { revenue: 0, orders: 0 },
+  );
+}
+
+/** Số trên trục tiền: 1.200.000.000 → "1,2 tỷ", 500.000.000 → "500 tr". Dấu cách không ngắt để nhãn không gãy dòng. */
+export function shortMoney(n: number): string {
+  if (n >= 1_000_000_000) return `${oneDecimal(n / 1_000_000_000)}\u00a0tỷ`;
+  if (n >= 1_000_000) return `${oneDecimal(n / 1_000_000)}\u00a0tr`;
+  return n >= 1_000 ? `${oneDecimal(n / 1_000)}\u00a0N` : oneDecimal(n);
 }
