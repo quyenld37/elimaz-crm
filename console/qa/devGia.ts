@@ -3,6 +3,7 @@
 // Hồ sơ dữ liệu: biến CRM_HO_SO (tên trong qa/hardData.ts PROFILES), mặc định "thuong" (dữ liệu giống thật; "tron": mỗi dòng một kiểu khó).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
+import { ctvGia } from "./fakeCtv.ts";
 import { donGia } from "./fakeDon.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
 import { khachGia } from "./fakeKhach.ts";
@@ -62,7 +63,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(affiliate|orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -70,7 +71,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const method = req.method ?? "GET";
         const idem = req.headers["idempotency-key"];
         send(
-          khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+          ctvGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             donGia(method, url, body) ??
             fakeResponse(spec, method, pathname, profile),

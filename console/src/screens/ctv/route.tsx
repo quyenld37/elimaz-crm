@@ -1,7 +1,18 @@
-// Bộ màn CTV (chương trình cộng tác viên): danh sách, hồ sơ, quy tắc, cài đặt, sổ, kỳ chi, báo cáo. Tự đăng ký
+// Bộ màn CTV (chương trình cộng tác viên): danh sách, sổ, kỳ chi, báo cáo, cài đặt. Tự đăng ký
 // (quy ước src/app/loadScreens.ts). Mọi màn đọc cần affiliate.read; nút ghi hiện theo quyền riêng của từng việc.
+// Menu: Báo cáo CTV là dòng khóa (app/menu.ts); Quy tắc hoa hồng là một tab của Cài đặt CTV.
+import { Navigate, useParams } from "react-router";
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { AffiliateList } from "./AffiliateList";
+
+/** Đường /ctv/:id mở đúng hồ sơ đó trên danh sách. */
+function AffiliateRedirect() {
+  const { id = "" } = useParams();
+  return <Navigate to={`/ctv?ctv=${encodeURIComponent(id)}`} replace />;
+}
+
+const hidden = { group: "CTV", permission: "affiliate.read", hidden: true } as const;
 
 export const screens: readonly ScreenRoute[] = [
   {
@@ -11,7 +22,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "affiliate.read",
     order: 10,
     also: ["/ctv/:id"],
-    element: <DangLamLai />,
+    element: <AffiliateList />,
   },
   {
     path: "/ctv/so",
@@ -31,22 +42,6 @@ export const screens: readonly ScreenRoute[] = [
     element: <DangLamLai />,
   },
   {
-    path: "/ctv/quy-tac",
-    label: "Quy tắc hoa hồng",
-    group: "CTV",
-    permission: "affiliate.read",
-    order: 40,
-    element: <DangLamLai />,
-  },
-  {
-    path: "/ctv/bao-cao",
-    label: "Báo cáo CTV",
-    group: "CTV",
-    permission: "affiliate.read",
-    order: 50,
-    element: <DangLamLai />,
-  },
-  {
     path: "/ctv/cai-dat",
     label: "Cài đặt CTV",
     group: "CTV",
@@ -56,21 +51,13 @@ export const screens: readonly ScreenRoute[] = [
   },
   // Trang con ẩn, order lớn: đứng sau các đường cố định để "so", "ky-chi"… không bị đọc thành :id.
   {
-    path: "/ctv/ky-chi/:id",
-    label: "Kỳ chi",
-    group: "CTV",
-    permission: "affiliate.read",
-    hidden: true,
-    order: 900,
-    element: <DangLamLai />,
+    ...hidden,
+    path: "/ctv/quy-tac",
+    label: "Quy tắc hoa hồng",
+    order: 880,
+    element: <Navigate to="/ctv/cai-dat?tab=quy-tac" replace />,
   },
-  {
-    path: "/ctv/:id",
-    label: "Hồ sơ CTV",
-    group: "CTV",
-    permission: "affiliate.read",
-    hidden: true,
-    order: 910,
-    element: <DangLamLai />,
-  },
+  { ...hidden, path: "/ctv/bao-cao", label: "Báo cáo CTV", order: 890, element: <DangLamLai /> },
+  { ...hidden, path: "/ctv/ky-chi/:id", label: "Kỳ chi", order: 900, element: <DangLamLai /> },
+  { ...hidden, path: "/ctv/:id", label: "Hồ sơ CTV", order: 910, element: <AffiliateRedirect /> },
 ];

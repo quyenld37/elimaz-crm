@@ -129,6 +129,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
       ],
     },
   ],
+  affiliate: [{ items: ["Báo cáo CTV"] }],
   cod: [{ items: ["Đối soát", "Lệch đối soát", "Chưa chuyển tiền", "Tiền phải hoàn khách"] }],
   website: [
     {
@@ -204,11 +205,11 @@ export interface MenuSection {
 }
 
 /** Mục có màn thật, thiếu quyền xem thì ẩn cả mục dù còn dòng khóa. */
-const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo"];
+const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo", "affiliate"];
 
 /**
  * Menu theo quyền: khu và mục không còn màn nào được thấy thì bỏ. Mục có dòng khóa mà không có màn con vẫn hiện (không
- * có gì để lộ); riêng Đơn hàng và Khuyến mãi cần ít nhất một màn con được thấy.
+ * có gì để lộ); riêng Đơn hàng, Khuyến mãi và CTV cần ít nhất một màn con được thấy.
  */
 export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]): MenuSection[] {
   const visible = allowedScreens(screens, grants).filter((s) => s.hidden !== true);
