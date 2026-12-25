@@ -412,7 +412,7 @@ func orderAudit(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) ([]order.Audi
 	return out, nil
 }
 
-// AddOrderNote (POST /api/v1/orders/{id}/notes, order.update): thêm ghi chú nội bộ (chỉ ghi thêm, không gửi hãng) cho
+// AddOrderNote (POST /api/v1/orders/{id}/notes, order.note): thêm ghi chú nội bộ (chỉ ghi thêm, không gửi hãng) cho
 // đơn của người bán mặc định; audit order.add_note không chép nội dung. Thân rỗng → 400 invalid_input; đơn không có →
 // 404. Trả ghi chú kèm tên người viết, 201.
 //

@@ -60,7 +60,7 @@ type DiscountsReport struct {
 func (r DiscountsReport) ReportRows() int { return len(r.Rows) }
 
 func discountsDef() Def {
-	d := newDef[DiscountsParams](KeyDiscounts, FamilySales, permSalesRead)
+	d := newDef[DiscountsParams](KeyDiscounts, FamilySales, permRevenueRead)
 	d.JSON = func(ctx context.Context, tx pgx.Tx, s DataScope, p Params) (any, error) {
 		dp, ok := p.(*DiscountsParams)
 		if !ok {

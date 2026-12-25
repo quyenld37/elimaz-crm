@@ -35,9 +35,9 @@ func TestReportsBestSellers_Extras(t *testing.T) {
 		return tx.QueryRow(t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, position)
 			SELECT $1, product_id, $3, 1 FROM catalog.variants WHERE id = $2 RETURNING id`, tenant, sc.AMedium, f).Scan(&image)
 	})
-	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "report.best_sellers.read"}, "all", "")
 	whUser := staff.User(t, tenant, "banhangkho@elimaz.test", "active")
-	staff.Grant(t, tenant, whUser, []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, whUser, []string{"report.sales.read", "report.best_sellers.read"}, "all", "")
 	staff.Grant(t, tenant, whUser, []string{"inventory.read"}, "warehouse", wh.String())
 	srv := testServer(t, staff, keys, 0)
 

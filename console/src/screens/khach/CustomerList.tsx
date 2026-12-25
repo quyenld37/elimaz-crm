@@ -166,7 +166,7 @@ export function CustomerList() {
   };
 
   return (
-    <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
+    <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader
         title="Khách hàng"
         actions={

@@ -89,8 +89,14 @@ INSERT INTO affiliate.payout_items (tenant_id, payout_id, ledger_entry_id, amoun
 VALUES (current_setting('app.tenant_id')::uuid, @payout_id, @ledger_entry_id, @amount, @trial);
 
 -- name: ClearRun :exec
--- Dựng lại kỳ nháp: xóa mọi khoản (dòng mục xóa theo); chỉ gọi khi kỳ còn nháp nên chưa khoản nào được duyệt.
+-- Làm mới kỳ nháp: xóa mọi khoản (dòng mục xóa theo) để dựng lại. Kỳ nháp chưa có khoản nào được duyệt, trả hay lỗi. Hủy kỳ
+-- dùng ClearCancelledRun.
 DELETE FROM affiliate.payouts WHERE run_id = @run_id;
+
+-- name: ClearCancelledRun :exec
+-- Hủy kỳ nháp hay đã duyệt: xóa các khoản, dòng sổ của chúng về lại cho kỳ sau. Khoản chuyển lỗi giữ lại cùng lý do; dòng sổ
+-- của nó đã nhả từ lúc ghi lỗi (ReleaseItems). Bên gọi đã khóa các khoản và chắc không có khoản nào đã trả.
+DELETE FROM affiliate.payouts WHERE run_id = @run_id AND status <> 'failed';
 
 -- name: ReleaseItems :exec
 UPDATE affiliate.payout_items SET released_at = @now::timestamptz WHERE payout_id = @payout_id AND released_at IS NULL;
