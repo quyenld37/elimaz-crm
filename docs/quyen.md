@@ -20,7 +20,7 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   quản lý nhân viên, không xem nhật ký, không vào mục nền tảng.
 - Quyền quản trị (loại `toàn shop`) hiện có: `identity.users.manage`, `identity.roles.manage`, `platform.jobs.manage`,
   `platform.health.read`, `platform.files.manage`, `audit.read`; chính sách toàn shop của M2: `order.settings.manage`,
-  `promotion.manage`; của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
+  `order.source.manage` (PQ-2), `promotion.manage`; của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
   `identity.service_keys.manage`, `order.web_intake.manage`, `content.read`, `content.manage`, `promotion.flash.manage`;
   của M6: `report.export`, `report.exports.manage`, `customer.export` (xuất, tệp xuất của người khác, danh sách khách:
   Q13, Q14 của kế hoạch M6); của M7: `reporting.launch.run`, `reporting.launch.decide` (đêm mở, QĐ-260-2); tự gửi hãng (Task 580):
@@ -63,6 +63,13 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
 - **Khóa `order.price`** (PQ-1, migration `0827`): trước đó ai lên, sửa được đơn cũng gõ được giá bán, nên vai trò đang có
   `order.create` hay `order.update` nhận khóa này. Đơn sao chép mang giá đã sửa của đơn gốc, mà người sao chép không có
   khóa, thì bị từ chối 403 khi giá đó khác giá niêm yết hiện tại.
+- **Tách khóa Sản phẩm, Kho hàng, Cài đặt** (PQ-2, migration `0832`): vai trò đang có khóa cũ nhận khóa mới tách ra từ
+  nó, kể cả vai trò tự định nghĩa. Hai khóa phiếu nhà cung cấp cấp từ cả `inventory.documents.create` lẫn
+  `inventory.documents.post`, vì người chỉ ghi sổ vẫn phải ghi sổ được phiếu của nhà cung cấp; tự khóa đó không cho lập
+  phiếu, lập phiếu vẫn cần `inventory.documents.create`. Hai chỗ cố ý không cấp thêm, vì như vậy là mở rộng quyền: danh
+  sách sản phẩm đã xóa chuyển từ `catalog.read` sang `catalog.delete`; địa chỉ lấy hàng của kho chuyển từ
+  `fulfillment.settings.manage` sang `shop.settings.manage` (khóa này đã cấp ở `0817`, nên vai trò bị gỡ nó từ đó đến nay
+  thì không còn sửa địa chỉ lấy hàng).
 - **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
   `affiliate_manager` Quản lý CTV. Vai trò
   chủ shop đã sửa (`customized`) không được thêm quyền tự động, trừ `owner` luôn đủ mọi quyền. Mỗi lần `migrate` xong,
@@ -98,19 +105,19 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `platform.health.read` | toàn shop | M0 | owner | Xem tình trạng hệ thống |
 | `identity.users.manage` | toàn shop | M0 | owner | Quản lý nhân viên: tạo, gán vai trò, khóa, mở |
 | `conversation.read` | theo đích: page | M0 | owner, manager, sale | Đọc hội thoại của Page được giao (Bán hàng nhận từ M4) |
-| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem sản phẩm, biến thể, giá bán (giá nhập, giá vốn cần `catalog.cost.read`) |
-| `catalog.manage` | none | M1 | owner, manager | Tạo, sửa, ngừng bán sản phẩm; danh mục, thuộc tính, nhãn |
+| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem danh sách sản phẩm, giá bán, danh mục, thuộc tính, nhãn (giá nhập, giá vốn cần `catalog.cost.read`) |
+| `catalog.manage` | none | M1 | owner, manager | Khóa kèm của việc sửa sản phẩm (`updateProduct`): không tự cho sửa gì, handler đòi thêm `catalog.update`, `catalog.status` theo trường đổi (PQ-2) |
 | `catalog.import` | none | M1 | owner, manager | Nhập sản phẩm bằng tệp Excel; tải tệp lên và áp bản nhập cần thêm `catalog.cost.read` vì tệp ghi, xóa được giá nhập |
-| `catalog.cost.read` | none | Sản phẩm SP-2 | owner, manager, warehouse | Xem giá nhập, giá vốn của sản phẩm; gõ, sửa, bỏ giá nhập (cùng `catalog.manage`). Thiếu quyền: API sản phẩm không trả `costPrice`, `avgCost`; tổng tồn (`getInventoryStockTotals`) không trả `costValue`, `missingCost`, `missingCostRows`; báo cáo tồn (`getInventoryStock`, cả kết quả chạy nền người khác mở) không trả `costValue`; gửi `costPrice` → 403, không ghi gì; ghi sổ phiếu nhập kèm `updateImportPrice` → 403; Tổng quan không trả `profit`, `missingCost` (doanh số trừ lợi nhuận ra giá vốn) (KHO-2) |
+| `catalog.cost.read` | none | Sản phẩm SP-2 | owner, manager, warehouse | Xem giá nhập, giá vốn của sản phẩm; gõ, sửa, bỏ giá nhập (cùng `catalog.create` hay `catalog.update`). Thiếu quyền: API sản phẩm không trả `costPrice`, `avgCost`; tổng tồn (`getInventoryStockTotals`) không trả `costValue`, `missingCost`, `missingCostRows`; báo cáo tồn (`getInventoryStock`, cả kết quả chạy nền người khác mở) không trả `costValue`; gửi `costPrice` → 403, không ghi gì; ghi sổ phiếu nhập kèm `updateImportPrice` → 403; Tổng quan không trả `profit`, `missingCost` (doanh số trừ lợi nhuận ra giá vốn) (KHO-2) |
 | `order.create` | none | M1 | owner, manager, sale | Tạo đơn |
 | `order.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem đơn (Kho nhận từ M2) |
 | `files.upload` | none | M1 | owner, manager, sale, accountant | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ M3: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner, manager, warehouse | Quản lý danh bạ nhà cung cấp |
 | `identity.roles.manage` | toàn shop | M1 | owner | Tạo, sửa, lưu trữ vai trò tự định nghĩa (Task M1-56) |
-| `inventory.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Xem tồn, sổ kho của kho được giao |
-| `inventory.documents.create` | theo đích: warehouse | M1 | owner, manager, warehouse | Soạn nháp phiếu nhập, xuất, hàng lỗi |
-| `inventory.documents.post` | theo đích: warehouse | M1 | owner, manager, warehouse | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); sửa, xóa phiếu nhập, xuất đã ghi sổ (KHO-5). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
+| `inventory.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Khóa kèm của các màn kho: xem kho, nhà cung cấp, danh sách gộp xuất nhập kho, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
+| `inventory.documents.create` | theo đích: warehouse | M1 | owner, manager, warehouse | Soạn, hủy nháp phiếu nhập, xuất, hàng lỗi; phiếu của nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` (PQ-2) |
+| `inventory.documents.post` | theo đích: warehouse | M1 | owner, manager, warehouse | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); khóa kèm của việc sửa phiếu đã ghi sổ (KHO-5), cần thêm khóa sửa theo loại phiếu; xóa phiếu dùng `inventory.documents.delete` (PQ-2). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
 | `inventory.stocktake` | theo đích: warehouse | M1 | owner, manager, warehouse | Đếm kiểm kho |
 | `inventory.stocktake.apply` | theo đích: warehouse | M1 | owner, manager | Áp chênh lệch kiểm kho vào sổ; soạn, ghi dòng, ghi sổ phiếu điều chỉnh (cùng quyền của phiếu kho) |
 | `fulfillment.read` | theo đích: warehouse | M1 | owner, manager, sale, warehouse, accountant | Xem vận đơn của kho được giao |
@@ -137,7 +144,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `order.return` | none | M2 | owner, manager, sale | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc, giảm dòng ở đơn thay thế cần thêm `order.discount` |
 | `order.return.receive` | none | M2 | owner, manager, warehouse | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
 | `order.duplicates.resolve` | none | M2 | owner, manager | Xử lý cặp đơn có thể trùng; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
-| `order.settings.manage` | toàn shop | M2 | owner, manager | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…), nguồn đơn; ngưỡng nhóm khách (Task 573) |
+| `order.settings.manage` | toàn shop | M2 | owner, manager | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…); ngưỡng nhóm khách (Task 573) |
 | `promotion.read` | none | M2 | owner, manager, sale, accountant | Xem mã giảm giá, đợt mã (M5 dùng lại) |
 | `promotion.manage` | toàn shop | M2 | owner, manager | Tạo, sửa, ngừng mã giảm giá và đợt mã |
 | `fulfillment.carrier_accounts.read` | none | M3 | owner, manager, warehouse | Xem kết nối hãng vận chuyển (tài khoản hãng, trạng thái kết nối; không bao giờ thấy khóa API) |
@@ -207,9 +214,33 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `affiliate.payout.approve` | toàn shop | CTV | owner, accountant | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền |
 | `affiliate.payout_profile.read` | toàn shop | CTV | owner, accountant | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |
 | `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa CTV (gắn cờ, giữ dữ liệu) |
-| `shop.settings.manage` | toàn shop | Cài đặt CD-1 | owner, manager | Cài đặt chung: sửa thông tin shop in lên phiếu (đọc chỉ cần đăng nhập). Migration 0817 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
+| `shop.settings.manage` | toàn shop | Cài đặt CD-1 | owner, manager | Cài đặt chung: sửa thông tin shop in lên phiếu (đọc chỉ cần đăng nhập); xem, sửa địa chỉ lấy hàng của kho (PQ-2, trước là `fulfillment.settings.manage`). Migration 0817 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
 | `print.templates.read` | none | Cài đặt CD-3 | owner, manager | Xem lịch sử mẫu in, so bản cũ với bản mới (đọc mẫu đang dùng chỉ cần đăng nhập). Migration 0823 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
 | `print.templates.manage` | toàn shop | Cài đặt CD-3 | owner, manager | Sửa mẫu in, số bản in, quay về mẫu gốc. Migration 0823 cấp như trên |
+| `catalog.detail` | none | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem chi tiết sản phẩm, phân loại của sản phẩm |
+| `catalog.create` | none | Phân quyền PQ-2 | owner, manager | Thêm sản phẩm |
+| `catalog.update` | none | Phân quyền PQ-2 | owner, manager | Sửa sản phẩm: tên, mô tả, bài viết, số đo (`updateProduct`, cùng `catalog.manage`, kiểm trong handler); mẫu mã, thứ tự, màu của ảnh, ảnh gốc, phân loại, nhãn |
+| `catalog.status` | none | Phân quyền PQ-2 | owner, manager | Đổi trạng thái sản phẩm (`updateProduct`, cùng `catalog.manage`, kiểm trong handler): chỉ tính khi trạng thái khác bản đang lưu |
+| `catalog.delete` | none | Phân quyền PQ-2 | owner, manager | Xóa, khôi phục sản phẩm; xem danh sách sản phẩm đã xóa |
+| `catalog.image.upload` | none | Phân quyền PQ-2 | owner, manager | Gắn ảnh vào sản phẩm (tải tệp lên cần `files.upload`) |
+| `catalog.image.delete` | none | Phân quyền PQ-2 | owner, manager | Xóa, khôi phục ảnh sản phẩm |
+| `catalog.attribute.manage` | none | Phân quyền PQ-2 | owner, manager | Thêm, sửa, xóa thuộc tính |
+| `catalog.attribute_value.manage` | none | Phân quyền PQ-2 | owner, manager | Thêm, sửa, xóa giá trị thuộc tính |
+| `catalog.category.manage` | none | Phân quyền PQ-2 | owner, manager | Thêm, sửa, lưu trữ danh mục sản phẩm |
+| `inventory.balance.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem sản phẩm tồn kho, đếm tồn |
+| `inventory.documents.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem danh sách phiếu kho |
+| `inventory.documents.detail` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem chi tiết phiếu kho |
+| `inventory.stocktake.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem danh sách, chi tiết phiếu kiểm kho |
+| `inventory.move_lines.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, sale, warehouse, accountant | Xem danh sách sản phẩm xuất nhập kho |
+| `inventory.receipt.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Phiếu nhập của nhà cung cấp: tạo, ghi dòng, hủy nháp (cùng `inventory.documents.create`), ghi sổ (cùng `inventory.documents.post`); kiểm trong handler theo phiếu đang lưu |
+| `inventory.supplier_return.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Phiếu trả hàng nhà cung cấp (phiếu xuất có đối tác nhà cung cấp): như trên |
+| `inventory.documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu nhập, xuất đã ghi sổ không phải của nhà cung cấp (cùng `inventory.documents.post`; kiểm trong transaction theo phiếu đang lưu) |
+| `inventory.supplier_documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu nhập, phiếu trả nhà cung cấp đã ghi sổ (như trên); đổi đối tác giữa nhà cung cấp và khác cần cả hai khóa sửa |
+| `inventory.documents.note` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Đổi ghi chú của phiếu đã ghi sổ (cùng khóa sửa phiếu) |
+| `inventory.documents.delete` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Xóa phiếu nhập, xuất đã ghi sổ |
+| `inventory.move_lines.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu đã ghi sổ mà đổi số lượng, giá hay thêm dòng (cùng khóa sửa phiếu) |
+| `inventory.move_lines.delete` | theo đích: warehouse | Phân quyền PQ-2 | owner, manager, warehouse | Sửa phiếu đã ghi sổ mà bỏ dòng (cùng khóa sửa phiếu) |
+| `order.source.manage` | toàn shop | Phân quyền PQ-2 | owner, manager | Thêm, sửa nguồn đơn (đọc chỉ cần đăng nhập) |
 | `web.catalog.read` | none | M5 | | Khóa dịch vụ: đọc sản phẩm, giá, tồn cho website |
 | `web.orders.create` | none | M5 | | Khóa dịch vụ: tạo đơn web |
 | `web.orders.read` | none | M5 | | Khóa dịch vụ: tra đơn kênh web theo mã đơn web |

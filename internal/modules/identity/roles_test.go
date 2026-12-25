@@ -63,6 +63,9 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"order.copy", "order.note", "order.discount", "order.price", "order.deleted.read", "order.return.read", "customer.detail",
 			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
 			"report.channel.read", "report.best_sellers.read",
+			// PQ-2: khóa tách từ catalog.read, inventory.read.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
 		},
 		"warehouse": {
 			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
@@ -81,6 +84,12 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"catalog.cost.read",
 			// PQ-1.
 			"order.deleted.read", "order.return.read", "customer.detail",
+			// PQ-2: như trên, thêm khóa tách từ inventory.documents.create, inventory.documents.post.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
+			"inventory.receipt.create", "inventory.supplier_return.create", "inventory.documents.update",
+			"inventory.supplier_documents.update", "inventory.documents.note", "inventory.documents.delete",
+			"inventory.move_lines.update", "inventory.move_lines.delete",
 		},
 		"accountant": {
 			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
@@ -98,6 +107,9 @@ func TestDefaultRoles_Content(t *testing.T) {
 			// PQ-1.
 			"order.deleted.read", "order.return.read", "customer.detail", "report.revenue.read", "report.order_status.read",
 			"report.source.read", "report.channel.read", "report.best_sellers.read",
+			// PQ-2.
+			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
+			"inventory.stocktake.read", "inventory.move_lines.read",
 		},
 		// CTV (Task 282).
 		"affiliate_manager": {
@@ -105,6 +117,8 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
 			// PQ-1.
 			"order.deleted.read", "order.return.read",
+			// PQ-2.
+			"catalog.detail",
 		},
 	}
 	names := map[string]string{
