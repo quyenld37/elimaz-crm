@@ -19,3 +19,14 @@ SET current_shipment_id = NULL,
     cancelled_via_carrier = true
 WHERE seller_id = @seller_id AND id = @id AND version = @version AND status = 'cancelled'
   AND current_shipment_id IS NOT NULL;
+
+-- name: ClearCancelOfReopened :execrows
+-- Đơn vừa mở lại (cancelled → confirmed, ADR-51): bỏ kiểu hủy, lý do, ghi chú, cờ hãng hủy; đóng gói làm lại từ đầu vì
+-- hàng đã xếp lại kệ. Lần hủy cũ còn ở lịch sử trạng thái.
+UPDATE ord.orders
+SET cancel_reason         = NULL,
+    cancel_note           = NULL,
+    cancel_kind           = NULL,
+    cancelled_via_carrier = false,
+    packing_status        = 'none'
+WHERE seller_id = @seller_id AND id = @id AND version = @version AND status = 'confirmed';

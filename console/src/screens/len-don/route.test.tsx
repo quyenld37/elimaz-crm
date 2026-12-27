@@ -5,5 +5,5 @@ import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
   expect(routeRows(screens)).toEqual([["/don/moi", "Lên đơn", "Đơn hàng", "order.create", false, [], 10]]);
-  expect(screens[0]?.alsoRequires).toEqual(["customer.read", "catalog.read", "order.read"]);
+  expect(screens[0]?.alsoRequires).toEqual(["order.read"]);
 });

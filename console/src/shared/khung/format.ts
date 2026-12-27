@@ -54,6 +54,8 @@ export function formatDateTime(d: Date | string, now: Date = new Date()): string
 
 /** SĐT che giữa, chỉ để nhận ra: "0912345678" → "0912 ••• 678". Số ngắn hơn 7 chữ số chỉ giữ 3 số cuối. */
 export function maskPhone(phone: string): string {
+  // Máy chủ đã che ("******1234") thì giữ nguyên.
+  if (phone.includes("*")) return phone;
   const d = phone.replace(/\D/gu, "");
   if (d.length < 7) return d.length <= 3 ? d : `••• ${d.slice(-3)}`;
   return `${d.slice(0, 4)} ••• ${d.slice(-3)}`;

@@ -4027,6 +4027,14 @@ export type CancelOrderRequest = {
     note?: string;
 };
 
+export type ReopenOrderRequest = {
+    version: number;
+    /**
+     * Bỏ mã giảm giá của đơn và tính lại tổng tiền
+     */
+    dropCoupon?: boolean;
+};
+
 export type AddOrderNoteRequest = {
     body: string;
 };
@@ -15357,6 +15365,39 @@ export type CancelOrderResponses = {
 };
 
 export type CancelOrderResponse = CancelOrderResponses[keyof CancelOrderResponses];
+
+export type ReopenOrderData = {
+    body: ReopenOrderRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/reopen';
+};
+
+export type ReopenOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ReopenOrderError = ReopenOrderErrors[keyof ReopenOrderErrors];
+
+export type ReopenOrderResponses = {
+    /**
+     * reopenOrder
+     */
+    200: Order;
+};
+
+export type ReopenOrderResponse = ReopenOrderResponses[keyof ReopenOrderResponses];
 
 export type DeleteOrderData = {
     body: SoftDeleteRequest;

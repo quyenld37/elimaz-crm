@@ -413,6 +413,8 @@ type editRun struct {
 	now    time.Time
 	// noCoupon: dòng đơn web thuộc chiến dịch cấm mã lúc đặt (theo mã dòng; nil ở đơn không phải web).
 	noCoupon map[uuid.UUID]bool
+	// sameCoupon: mã trong p là mã cũ của đơn dùng lại (mở lại đơn), không ghi là trường nhân viên đã sửa.
+	sameCoupon bool
 
 	// Kết quả tính (gán lại mỗi lần run).
 	sale            map[uuid.UUID]line // dòng mới theo biến thể
@@ -784,13 +786,17 @@ func (e *editRun) writeLines(ctx context.Context) error {
 // ErrVersionConflict để lùi).
 func (e *editRun) writeOrder(ctx context.Context) error {
 	t := e.totals
+	edited := e.p.fields
+	if e.sameCoupon {
+		edited = slices.DeleteFunc(slices.Clone(edited), func(f string) bool { return f == EditFieldCouponCode })
+	}
 	prm := store.UpdateOrderEditParams{
 		SetAddress: e.p.has(EditFieldShipAddress), AddressComplete: e.addrComplete, Subtotal: t.Subtotal,
 		LineDiscountTotal: t.LineDiscountTotal, OrderDiscount: t.OrderDiscount, CouponDiscount: t.CouponDiscount,
 		DiscountTotal: t.DiscountTotal, ShippingFeeCharged: t.ShippingFee, GrandTotal: t.GrandTotal,
 		CarrierNote: e.p.carrierNote, CareBy: db.NullUUID(e.p.careBy), TrafficSourceID: db.NullUUID(e.p.trafficSource),
 		RecordApproval: e.record, ApprovedBy: e.a.id(), Now: e.now, SellerID: e.cur.SellerID, ID: e.cur.ID,
-		Version: e.cur.Version, PaymentStatus: editedPaymentStatus(e.cur, t.GrandTotal), FieldsEdited: e.p.fields,
+		Version: e.cur.Version, PaymentStatus: editedPaymentStatus(e.cur, t.GrandTotal), FieldsEdited: edited,
 	}
 	if prm.SetAddress {
 		var err error

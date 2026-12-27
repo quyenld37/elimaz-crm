@@ -190,8 +190,10 @@ func TestOwnPermissions_ReplaceRole(t *testing.T) {
 	e := newStaffAPIEnv(t)
 	k := e.ids[staffK]
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error { // listOrders đọc theo người bán mặc định
-		_, err := catalog.EnsureDefaultSeller(t.Context(), tx, e.tenant)
-		return err
+		if _, err := catalog.EnsureDefaultSeller(t.Context(), tx, e.tenant); err != nil {
+			return fmt.Errorf("tạo người bán mặc định: %w", err)
+		}
+		return nil
 	})
 	orders := func() int { return e.do(http.MethodGet, "/api/v1/orders", staffK, "", "").Code }
 	if code := orders(); code != http.StatusOK {
