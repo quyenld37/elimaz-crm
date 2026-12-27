@@ -3,6 +3,8 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -107,7 +109,7 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			target += "?" + r.URL.RawQuery
 		}
 		scope := idempotency.Scope{TenantID: u.TenantID, Actor: idempotencyActor(u), Route: rt.Pattern}
-		claim, stored, err := idempotency.Acquire(ctx, d.DB, scope, key, idempotency.RequestHash(r.Method, target, body), time.Now())
+		claim, stored, err := idempotency.Acquire(ctx, d.DB, scope, key, requestHash(d, rt, r.Method, target, body), time.Now())
 		switch {
 		case err != nil:
 			writeHandlerError(d, w, r, err)
@@ -130,6 +132,32 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			writeStored(w, st.result)
 		}
 	})
+}
+
+// requestHash là mã băm thân lưu cùng khóa chống trùng. Thân có mật khẩu thì bọc thêm HMAC bằng khóa ngẫu nhiên của tiến
+// trình: sha256 trần của thân cho người đọc được bảng dò mật khẩu nhanh hơn argon2id rất nhiều. Đổi lại, gửi lại cùng khóa
+// sau khi máy chủ khởi động lại nhận 422 idempotency_key_reused thay cho kết quả cũ.
+func requestHash(d Deps, rt Route, method, target string, body []byte) []byte {
+	sum := idempotency.RequestHash(method, target, body)
+	if !hasPassword(rt, body) {
+		return sum
+	}
+	mac := hmac.New(sha256.New, d.secretKey)
+	mac.Write(sum)
+	return mac.Sum(nil)
+}
+
+func hasPassword(rt Route, body []byte) bool {
+	switch rt.OperationID {
+	case opResetPassword, opChangeMyPassword:
+		return true
+	case opCreateStaff: // thân cũ theo email không có mật khẩu: giữ nguyên cách phát lại
+		var b struct {
+			Password json.RawMessage `json:"password"`
+		}
+		return json.Unmarshal(body, &b) != nil || b.Password != nil
+	}
+	return false
 }
 
 // idempotencyActor là người gọi trong phạm vi khóa chống trùng: "svc:<ServiceKeyID>" cho khóa dịch vụ (Task 189),

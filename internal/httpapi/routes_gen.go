@@ -10,7 +10,7 @@ type Route struct {
 	OperationID string
 	Permission  string // khóa quyền (x-permission); rỗng khi Public hoặc Authenticated
 	Public      bool   // x-public: true, bỏ qua auth và guard
-	// Authenticated (x-authenticated: true, chỉ route đọc, thêm logout và revokeMySession): qua auth là đủ, guard không
+	// Authenticated (x-authenticated: true, route đọc và các route ghi ở selfWriteOperations): qua auth là đủ, guard không
 	// đòi quyền. Chỉ dùng cho route trả hay sửa dữ liệu của chính người gọi, và dữ liệu danh mục không nhạy cảm.
 	Authenticated bool
 	Write         bool // POST, PUT, PATCH, DELETE: kiểm origin và khóa chống trùng
@@ -298,6 +298,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/identity/service-keys", OperationID: "createServiceKey", Permission: "identity.service_keys.manage", Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Trả bí mật của khóa đúng một lần", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/service-keys/{id}/revoke", OperationID: "revokeServiceKey", Permission: "identity.service_keys.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/identity/staff/{id}/access", OperationID: "setStaffAccess", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/identity/staff/{id}/password", OperationID: "resetStaffPassword", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access", BodyLimit: 4096},
 	{Method: "DELETE", Pattern: "DELETE /api/v1/identity/staff/{id}/permissions", OperationID: "clearStaffPermissions", Permission: "identity.roles.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/staff/{id}/permissions", OperationID: "getStaffPermissions", Permission: "identity.roles.manage", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/identity/staff/{id}/permissions", OperationID: "setStaffPermissions", Permission: "identity.roles.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
@@ -305,6 +306,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/identity/users", OperationID: "createStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/users/basic", OperationID: "listStaffBasic", Permission: "identity.roles.manage", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/users/email-check", OperationID: "checkStaffEmail", Permission: "identity.users.manage", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/identity/users/username-check", OperationID: "checkStaffUsername", Permission: "identity.users.manage", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/identity/users/{id}/grants", OperationID: "replaceStaffGrants", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/users/{id}/lock", OperationID: "lockStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/users/{id}/unlock", OperationID: "unlockStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
@@ -359,6 +361,9 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/live-sessions/{id}/pending-drafts", OperationID: "listPendingDrafts", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/live-sessions/{id}/pending-drafts/remind", OperationID: "remindPendingDrafts", Permission: "live.operate", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/me", OperationID: "getMe", Authenticated: true, Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/me/account", OperationID: "getMyAccount", Authenticated: true, Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/me/account", OperationID: "updateMyAccount", Authenticated: true, Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Câu trả lời có tên đăng nhập, email, SĐT; không lưu vào khóa chống trùng", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/me/password", OperationID: "changeMyPassword", Authenticated: true, Write: true, IdempotencyMode: "required", Auth: "access", BodyLimit: 4096},
 	{Method: "GET", Pattern: "GET /api/v1/me/reminders", OperationID: "listMyReminders", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/discard", OperationID: "discardMessage", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/hide", OperationID: "hideComment", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},

@@ -27,6 +27,11 @@ const (
 	// Đăng nhập bằng mật khẩu (ADR-53).
 	codeLoginFailed   = "login_failed"
 	codeLoginRequired = "login_required"
+	// Tài khoản đăng nhập (PQ-8, ADR-53).
+	codePasswordPolicy  = "password_policy"
+	codeUsernameMissing = "username_missing"
+	codeUsernameTaken   = "username_taken"
+	codeWrongPassword   = "wrong_password"
 )
 
 // identityError đổi lỗi nghiệp vụ của quản lý nhân viên (PQ07) và vai trò (M1-56) sang mã HTTP. ErrLocked ở đây là người thao tác vừa bị
@@ -59,5 +64,11 @@ func identityError(err error) (status int, code string, ok bool) {
 		{identity.ErrLoginFailed, http.StatusUnauthorized, codeLoginFailed},
 		{identity.ErrNoSession, http.StatusUnauthorized, codeLoginRequired},
 		{identity.ErrSessionNotFound, http.StatusNotFound, codeNotFound},
+		// Tài khoản đăng nhập (PQ-8, ADR-53). Sai mật khẩu hiện tại không dùng 401: phiên vẫn còn.
+		{identity.ErrAccountInput, http.StatusUnprocessableEntity, codeInvalidInput},
+		{identity.ErrPasswordPolicy, http.StatusUnprocessableEntity, codePasswordPolicy},
+		{identity.ErrWrongPassword, http.StatusUnprocessableEntity, codeWrongPassword},
+		{identity.ErrNoUsername, http.StatusConflict, codeUsernameMissing},
+		{identity.ErrUsernameTaken, http.StatusConflict, codeUsernameTaken},
 	})
 }

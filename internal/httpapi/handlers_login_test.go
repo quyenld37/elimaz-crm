@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/config"
@@ -90,7 +91,7 @@ func loginBody(name, pw string) string {
 
 const loginPath = "/api/v1/auth/login"
 
-// Chế độ access (mặc định): bốn đường đăng nhập y như đường không có, kể cả khi thiếu Origin.
+// Chế độ access (mặc định): các đường của chế độ password y như đường không có, kể cả khi thiếu Origin.
 func TestAccessMode_LoginRoutesNotFound(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"", config.StaffAuthAccess} {
@@ -104,6 +105,7 @@ func TestAccessMode_LoginRoutesNotFound(t *testing.T) {
 			{http.MethodPost, "/api/v1/auth/logout"},
 			{http.MethodGet, "/api/v1/auth/sessions"},
 			{http.MethodDelete, "/api/v1/auth/sessions/" + uuid.NewString()},
+			{http.MethodGet, accountURL}, {http.MethodPut, accountURL}, {http.MethodPut, passwordURL},
 		} {
 			for name, mod := range map[string]func(*http.Request){"có Origin": setHeader("X", "1"), "thiếu Origin": dropHeader("Origin")} {
 				rec := serve(srv, jsonRequest(t, r[0], r[1], loginBody("a", "b"), mod))
@@ -398,6 +400,25 @@ func TestLogs_NoCredentials(t *testing.T) {
 	for range 5 {
 		expect(t, "sai", bad(), 401, "login_failed")
 	}
+	owner := withCookies(session)
+	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(t.Context(), tx, e.tenant) })
+	assignRole(t, e.s, e.tenant, e.user, "owner")
+	for _, r := range []struct{ method, path, body string }{
+		{http.MethodPost, usersURL, accountBody("hoa.ban", nil)},
+		{http.MethodPost, usersURL, accountBody("hoa.ban", map[string]any{"password": wrong})},
+		{http.MethodPost, usersURL, `{"username":"hoa.ban","password":["` + wrong + `"],"displayName":"x"}`},
+		{http.MethodPut, staffPasswordPath(e.user.String()), resetBody(newPassword)},
+		{http.MethodPut, passwordURL, passwordsBody(wrong, newPassword)},
+		{http.MethodPut, passwordURL, `{"current":"` + wrong + `","next":7}`},
+		{http.MethodGet, usersURL + "/username-check?username=hoa.ban", ""},
+	} {
+		rec := serve(e.srv, jsonRequest(t, r.method, r.path, r.body, owner, setHeader("Idempotency-Key", uuid.NewString())))
+		for _, secret := range []string{wrong, newPassword, "hoa.ban"} {
+			if strings.Contains(rec.Body.String(), secret) {
+				t.Errorf("%s %s: câu trả lời có %q", r.method, r.path, secret)
+			}
+		}
+	}
 	if !strings.Contains(e.logs.String(), "khóa tạm đăng nhập") {
 		t.Fatalf("phải có log khóa tạm: %s", e.logs.String())
 	}
@@ -405,16 +426,20 @@ func TestLogs_NoCredentials(t *testing.T) {
 	if rec := bad(); rec.Code < 500 {
 		t.Errorf("database hỏng: mã %d", rec.Code)
 	}
+	if rec := e.call(http.MethodPut, passwordURL, passwordsBody(wrong, newPassword), session); rec.Code < 500 {
+		t.Errorf("database hỏng, đổi mật khẩu: mã %d", rec.Code)
+	}
 	if rec := e.send(http.MethodGet, "/api/v1/me", session, device); rec.Code < 500 {
 		t.Errorf("database hỏng, đọc phiên: mã %d", rec.Code)
 	}
 	logs := e.logs.String()
-	for _, secret := range []string{staffName, staffPassword, wrong, session.Value, device.Value} {
+	for _, secret := range []string{staffName, staffPassword, wrong, newPassword, "hoa.ban", session.Value, device.Value} {
 		if strings.Contains(logs, secret) {
 			t.Errorf("log có %q", secret)
 		}
 	}
-	for _, in := range []any{identity.LoginInput{Password: "bi-mat-1"}, identity.LoginResult{Session: "bi-mat-1", Device: "bi-mat-1"}} {
+	for _, in := range []any{identity.LoginInput{Password: "bi-mat-1"}, identity.LoginResult{Session: "bi-mat-1", Device: "bi-mat-1"},
+		identity.PasswordChangeInput{Current: "bi-mat-1", Next: "bi-mat-1"}, identity.ServerPassword{Hash: "bi-mat-1"}} {
 		if s := fmt.Sprintf("%v %+v", in, in); strings.Contains(s, "bi-mat-1") {
 			t.Errorf("in ra lộ bí mật: %s", s)
 		}
