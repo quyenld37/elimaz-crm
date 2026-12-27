@@ -59,7 +59,8 @@ type OrderDetail struct { //nolint:revive // tên theo Interfaces của kế ho�
 }
 
 // GetDetail trả chi tiết đơn id của người bán sellerID (ADR-29); không có (hay của người bán, tenant khác) →
-// ErrNotFound. Nhãn và phạm vi sửa tính trên ba trục M2 (chưa có trục vận đơn: đơn có vận đơn hiện hành coi như
+// ErrNotFound. Nhãn và phạm vi sửa tính trên ba trục M2 (chưa có trục vận đơn: API tính lại nhãn bằng
+// queries.ShipmentStatusOfOrder; đơn có vận đơn hiện hành coi như
 // trục vận đơn chưa biết, phạm vi sửa vẫn khóa theo Q25). Get (M1) giữ nguyên cho người gọi cũ.
 func GetDetail(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (OrderDetail, error) {
 	o, err := Get(ctx, tx, sellerID, id)

@@ -329,8 +329,8 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		if d, err = order.GetDetail(ctx, tx, seller, params.ID); err != nil {
-			return err //nolint:wrapcheck // sentinel của order
+		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
+			return err
 		}
 		if maySuggest {
 			if suggested, err = order.SuggestedAddress(ctx, tx, d); err != nil {
@@ -366,6 +366,24 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		out.SuggestedAddress = named(*suggested)
 	}
 	return out, nil
+}
+
+// labeledDetail là order.GetDetail với nhãn tính đủ trục như danh sách đơn: order không đọc được trạng thái vận đơn, nên
+// đơn đã gửi hãng mà lấy nhãn của GetDetail thì vẫn là "Đã xác nhận".
+func labeledDetail(ctx context.Context, tx pgx.Tx, seller, id uuid.UUID) (order.OrderDetail, error) {
+	d, err := order.GetDetail(ctx, tx, seller, id)
+	if err != nil || d.CurrentShipmentID == nil {
+		return d, err //nolint:wrapcheck // sentinel của order
+	}
+	ship, err := queries.ShipmentStatusOfOrder(ctx, tx, d.ID)
+	if err != nil {
+		return d, err //nolint:wrapcheck // queries đã bọc
+	}
+	d.Label = orderview.Label(orderview.Axes{
+		Status: d.Status, PendingReason: d.PendingReason, PackingStatus: d.PackingStatus, OrderType: d.OrderType,
+		ShipmentStatus: ship,
+	})
+	return d, nil
 }
 
 // orderOut là thân đơn (createOrder, xác nhận…): trường M1 và trường M2 đọc được từ order.Order (Task M2-16); getOrder
