@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/access"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/assign"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/calls"
@@ -43,7 +44,9 @@ type Assignee struct {
 
 // Filter là bộ lọc danh sách hội thoại (mọi trường tùy chọn).
 type Filter struct {
-	PageID       *uuid.UUID
+	PageID *uuid.UUID
+	// Platform: chỉ hội thoại của page thuộc nền tảng này ("" không lọc).
+	Platform     channel.Platform
 	Status       string
 	TagID        *uuid.UUID
 	Assignee     Assignee
@@ -107,15 +110,8 @@ func resolve(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Filter) (Lis
 	}
 	f.Limit = min(f.Limit, MaxLimit)
 	p := ListParams{Filter: f}
-	p.AllPages, p.Pages = access.VisiblePages(u)
-	if f.PageID != nil {
-		if !p.AllPages && !slices.Contains(p.Pages, *f.PageID) {
-			return p, false, nil
-		}
-		p.AllPages, p.Pages = false, []uuid.UUID{*f.PageID}
-	}
-	if !p.AllPages && len(p.Pages) == 0 {
-		return p, false, nil
+	if ok, err := resolvePages(ctx, tx, u, &p); err != nil || !ok {
+		return p, false, err
 	}
 	if f.TagID != nil {
 		alive, err := store.New(tx).TagAlive(ctx, *f.TagID)
@@ -140,6 +136,50 @@ func resolve(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Filter) (Lis
 		}
 	}
 	return p, true, nil
+}
+
+// resolvePages điền page được lọc vào p: page u được đọc, giao với p.PageID và p.Platform; ok = false khi không còn
+// page nào.
+func resolvePages(ctx context.Context, tx pgx.Tx, u identity.AuthUser, p *ListParams) (bool, error) {
+	p.AllPages, p.Pages = access.VisiblePages(u)
+	if p.PageID != nil {
+		if !p.AllPages && !slices.Contains(p.Pages, *p.PageID) {
+			return false, nil
+		}
+		p.AllPages, p.Pages = false, []uuid.UUID{*p.PageID}
+	}
+	if !p.AllPages && len(p.Pages) == 0 {
+		return false, nil
+	}
+	if p.Platform == "" {
+		return true, nil
+	}
+	pages, err := platformPages(ctx, tx, *p)
+	if err != nil {
+		return false, err
+	}
+	p.AllPages, p.Pages = false, pages
+	return len(pages) > 0, nil
+}
+
+// platformPages trả các page thuộc nền tảng p.Platform trong số page p được đọc (p.AllPages: mọi page; ngược lại
+// p.Pages, khác rỗng).
+func platformPages(ctx context.Context, tx pgx.Tx, p ListParams) ([]uuid.UUID, error) {
+	visible := p.Pages
+	if p.AllPages {
+		visible = nil // channel.ListAccounts: nil = mọi tài khoản
+	}
+	accounts, err := channel.ListAccounts(ctx, tx, visible)
+	if err != nil {
+		return nil, fmt.Errorf("đọc page của nền tảng: %w", err)
+	}
+	var out []uuid.UUID
+	for _, a := range accounts {
+		if channel.PlatformOf(a.Channel, a.ExternalID) == p.Platform {
+			out = append(out, a.ID)
+		}
+	}
+	return out, nil
 }
 
 // listSelect: cột của hội thoại (tên khách, người phụ trách, bài viết đọc sau bằng ConversationRowExtras, để câu có
