@@ -19,7 +19,7 @@ import (
 // SendEnv là phụ thuộc của API gửi: bộ adapter kênh, hàng đợi, bus báo hiệu.
 type SendEnv = send.Env
 
-// SendInput là yêu cầu gửi: đúng một trong Text, AttachmentFileID (ảnh chat_outgoing đã ready); HumanAgent khi nhân
+// SendInput là yêu cầu gửi: đúng một trong Text, AttachmentFileID (ảnh chat_outgoing đã ready), MediaID (tệp đã tải thẳng); HumanAgent khi nhân
 // viên bấm "Trả lời (nhân viên)".
 type SendInput = send.Input
 

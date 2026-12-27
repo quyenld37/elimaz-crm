@@ -209,7 +209,8 @@ func (q *Queries) ListRolesWithPermissions(ctx context.Context) ([]ListRolesWith
 
 const listStaffRows = `-- name: ListStaffRows :many
 
-SELECT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at,
+SELECT u.id, coalesce(u.email::text, '')::text AS email, coalesce(u.username::text, '')::text AS username,
+       u.display_name, u.status, u.version, u.created_at,
        coalesce(r.key, '')::text AS role_key, coalesce(r.name, '')::text AS role_name,
        a.warehouse_ids, a.page_ids, a.own_permissions
 FROM identity.users AS u
@@ -222,6 +223,7 @@ ORDER BY u.created_at, u.id
 type ListStaffRowsRow struct {
 	ID             uuid.UUID
 	Email          string
+	Username       string
 	DisplayName    string
 	Status         string
 	Version        int64
@@ -248,6 +250,7 @@ func (q *Queries) ListStaffRows(ctx context.Context, userID pgtype.UUID) ([]List
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.Username,
 			&i.DisplayName,
 			&i.Status,
 			&i.Version,
@@ -421,6 +424,19 @@ WHERE email = $1::citext
 // Tên hiển thị của nhân viên có email này trong tenant của giao dịch (RLS); không có → pgx.ErrNoRows (Task 647).
 func (q *Queries) StaffNameByEmail(ctx context.Context, email string) (string, error) {
 	row := q.db.QueryRow(ctx, staffNameByEmail, email)
+	var display_name string
+	err := row.Scan(&display_name)
+	return display_name, err
+}
+
+const staffNameByUsername = `-- name: StaffNameByUsername :one
+SELECT display_name
+FROM identity.users
+WHERE username = $1::citext
+`
+
+func (q *Queries) StaffNameByUsername(ctx context.Context, username string) (string, error) {
+	row := q.db.QueryRow(ctx, staffNameByUsername, username)
 	var display_name string
 	err := row.Scan(&display_name)
 	return display_name, err

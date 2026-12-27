@@ -113,7 +113,7 @@ func checkM4Schedules(t *testing.T, env string, facebook bool, p m4Parts) {
 		channel.HealthSchedule, channel.SilenceSchedule, channel.BackfillSchedule, channel.PancakePollSchedule,
 		channel.GraphVersionSchedule,
 		channel.TokenRefreshSchedule, // Task 673
-		conversation.SendRevealSchedule, conversation.FollowUpSchedule,
+		conversation.SendRevealSchedule, conversation.MediaCleanupSchedule, conversation.FollowUpSchedule,
 	}
 	if facebook {
 		want = append(want, "live.detect")

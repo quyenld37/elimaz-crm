@@ -210,6 +210,8 @@ type Config struct {
 	HeartbeatURL string
 	DBMaxConns   int32
 
+	PancakeMediaEnabled bool
+
 	Port int
 
 	SpoolDir              string
@@ -753,6 +755,7 @@ type VariantURL struct {
 	Width  int
 	Format string
 	URL    string
+	Size   int64
 }
 func SelectPreset(vs []VariantURL, want int) []VariantURL
 type Verifier struct {

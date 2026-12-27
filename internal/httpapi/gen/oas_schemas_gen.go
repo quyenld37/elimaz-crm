@@ -10702,6 +10702,38 @@ func (s *ChangeCodeRequest) SetCode(val OptString) {
 	s.Code = val
 }
 
+// ChangeMyPasswordNoContent is response for ChangeMyPassword operation.
+type ChangeMyPasswordNoContent struct{}
+
+func (*ChangeMyPasswordNoContent) changeMyPasswordRes() {}
+
+// Ref: #/components/schemas/ChangeMyPasswordRequest
+type ChangeMyPasswordRequest struct {
+	Current string `json:"current"`
+	// 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán.
+	Next string `json:"next"`
+}
+
+// GetCurrent returns the value of Current.
+func (s *ChangeMyPasswordRequest) GetCurrent() string {
+	return s.Current
+}
+
+// GetNext returns the value of Next.
+func (s *ChangeMyPasswordRequest) GetNext() string {
+	return s.Next
+}
+
+// SetCurrent sets the value of Current.
+func (s *ChangeMyPasswordRequest) SetCurrent(val string) {
+	s.Current = val
+}
+
+// SetNext sets the value of Next.
+func (s *ChangeMyPasswordRequest) SetNext(val string) {
+	s.Next = val
+}
+
 // Ref: #/components/schemas/ChannelAccount
 type ChannelAccount struct {
 	ID uuid.UUID `json:"id"`
@@ -10953,6 +10985,8 @@ type ChannelFeatures struct {
 	QuickReplies bool `json:"quickReplies"`
 	// Thẻ nhân viên (Human Agent).
 	HumanAgent bool `json:"humanAgent"`
+	// Tải ảnh, video thẳng lên kênh để gửi (uploadConversationMedia).
+	MediaUpload OptBool `json:"mediaUpload"`
 }
 
 // GetMessages returns the value of Messages.
@@ -10990,6 +11024,11 @@ func (s *ChannelFeatures) GetHumanAgent() bool {
 	return s.HumanAgent
 }
 
+// GetMediaUpload returns the value of MediaUpload.
+func (s *ChannelFeatures) GetMediaUpload() OptBool {
+	return s.MediaUpload
+}
+
 // SetMessages sets the value of Messages.
 func (s *ChannelFeatures) SetMessages(val bool) {
 	s.Messages = val
@@ -11023,6 +11062,11 @@ func (s *ChannelFeatures) SetQuickReplies(val bool) {
 // SetHumanAgent sets the value of HumanAgent.
 func (s *ChannelFeatures) SetHumanAgent(val bool) {
 	s.HumanAgent = val
+}
+
+// SetMediaUpload sets the value of MediaUpload.
+func (s *ChannelFeatures) SetMediaUpload(val OptBool) {
+	s.MediaUpload = val
 }
 
 // Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page).
@@ -15460,6 +15504,87 @@ func (s *ConversationKind) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/ConversationMedia
+type ConversationMedia struct {
+	MediaId uuid.UUID             `json:"mediaId"`
+	Kind    ConversationMediaKind `json:"kind"`
+	// Quá mốc này thì tin gửi bằng mediaId lỗi media_expired, phải tải lại tệp.
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// GetMediaId returns the value of MediaId.
+func (s *ConversationMedia) GetMediaId() uuid.UUID {
+	return s.MediaId
+}
+
+// GetKind returns the value of Kind.
+func (s *ConversationMedia) GetKind() ConversationMediaKind {
+	return s.Kind
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *ConversationMedia) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetMediaId sets the value of MediaId.
+func (s *ConversationMedia) SetMediaId(val uuid.UUID) {
+	s.MediaId = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ConversationMedia) SetKind(val ConversationMediaKind) {
+	s.Kind = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *ConversationMedia) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+func (*ConversationMedia) uploadConversationMediaRes() {}
+
+type ConversationMediaKind string
+
+const (
+	ConversationMediaKindImage ConversationMediaKind = "image"
+	ConversationMediaKindVideo ConversationMediaKind = "video"
+)
+
+// AllValues returns all ConversationMediaKind values.
+func (ConversationMediaKind) AllValues() []ConversationMediaKind {
+	return []ConversationMediaKind{
+		ConversationMediaKindImage,
+		ConversationMediaKindVideo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConversationMediaKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ConversationMediaKindImage:
+		return []byte(s), nil
+	case ConversationMediaKindVideo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConversationMediaKind) UnmarshalText(data []byte) error {
+	switch ConversationMediaKind(data) {
+	case ConversationMediaKindImage:
+		*s = ConversationMediaKindImage
+		return nil
+	case ConversationMediaKindVideo:
+		*s = ConversationMediaKindVideo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/ConversationOrderContext
 type ConversationOrderContext struct {
 	ChannelAccountId uuid.UUID  `json:"channelAccountId"`
@@ -19487,14 +19612,24 @@ func (s *CreateShipmentRequest) SetSkipExchangeCredit(val OptBool) {
 	s.SkipExchangeCredit = val
 }
 
+// Độ dài và mẫu của username, password kiểm ở máy chủ, không khai ở đây để
+// lỗi kiểm hợp đồng không mang giá trị.
 // Ref: #/components/schemas/CreateStaffRequest
 type CreateStaffRequest struct {
-	Email       string `json:"email"`
-	DisplayName string `json:"displayName"`
+	// Chỉ của thân cũ (không có password).
+	Email       OptString `json:"email"`
+	DisplayName string    `json:"displayName"`
+	// 3 đến 50 ký tự a-z 0-9 . _ -, đổi về chữ thường; không đổi được về sau.
+	Username OptString `json:"username"`
+	// 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán.
+	Password OptString `json:"password"`
+	RoleKey  OptString `json:"roleKey"`
+	// Các kho được giao; null là toàn shop; thiếu trường hay mảng rỗng → 422.
+	WarehouseIds OptNilUUIDArray `json:"warehouseIds"`
 }
 
 // GetEmail returns the value of Email.
-func (s *CreateStaffRequest) GetEmail() string {
+func (s *CreateStaffRequest) GetEmail() OptString {
 	return s.Email
 }
 
@@ -19503,14 +19638,54 @@ func (s *CreateStaffRequest) GetDisplayName() string {
 	return s.DisplayName
 }
 
+// GetUsername returns the value of Username.
+func (s *CreateStaffRequest) GetUsername() OptString {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *CreateStaffRequest) GetPassword() OptString {
+	return s.Password
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *CreateStaffRequest) GetRoleKey() OptString {
+	return s.RoleKey
+}
+
+// GetWarehouseIds returns the value of WarehouseIds.
+func (s *CreateStaffRequest) GetWarehouseIds() OptNilUUIDArray {
+	return s.WarehouseIds
+}
+
 // SetEmail sets the value of Email.
-func (s *CreateStaffRequest) SetEmail(val string) {
+func (s *CreateStaffRequest) SetEmail(val OptString) {
 	s.Email = val
 }
 
 // SetDisplayName sets the value of DisplayName.
 func (s *CreateStaffRequest) SetDisplayName(val string) {
 	s.DisplayName = val
+}
+
+// SetUsername sets the value of Username.
+func (s *CreateStaffRequest) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *CreateStaffRequest) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// SetRoleKey sets the value of RoleKey.
+func (s *CreateStaffRequest) SetRoleKey(val OptString) {
+	s.RoleKey = val
+}
+
+// SetWarehouseIds sets the value of WarehouseIds.
+func (s *CreateStaffRequest) SetWarehouseIds(val OptNilUUIDArray) {
+	s.WarehouseIds = val
 }
 
 // Ref: #/components/schemas/CreateStockDocumentRequest
@@ -23510,11 +23685,13 @@ func (*ErrorStatusCode) cancelShipmentRes()                 {}
 func (*ErrorStatusCode) cancelStockDocumentRes()            {}
 func (*ErrorStatusCode) cancelStocktakeRes()                {}
 func (*ErrorStatusCode) changeAffiliateCodeRes()            {}
+func (*ErrorStatusCode) changeMyPasswordRes()               {}
 func (*ErrorStatusCode) checkCarrierAccountRes()            {}
 func (*ErrorStatusCode) checkCouponRes()                    {}
 func (*ErrorStatusCode) checkOpeningStocktakeRes()          {}
 func (*ErrorStatusCode) checkOrderDuplicatesRes()           {}
 func (*ErrorStatusCode) checkStaffEmailRes()                {}
+func (*ErrorStatusCode) checkStaffUsernameRes()             {}
 func (*ErrorStatusCode) claimConversationRes()              {}
 func (*ErrorStatusCode) claimLiveCommentRes()               {}
 func (*ErrorStatusCode) claimOrderRes()                     {}
@@ -23667,6 +23844,7 @@ func (*ErrorStatusCode) getLegacyReturnRes()                {}
 func (*ErrorStatusCode) getLiveCommentContextRes()          {}
 func (*ErrorStatusCode) getLooksRes()                       {}
 func (*ErrorStatusCode) getMeRes()                          {}
+func (*ErrorStatusCode) getMyAccountRes()                   {}
 func (*ErrorStatusCode) getOpeningStocktakeRes()            {}
 func (*ErrorStatusCode) getOrderRequestRes()                {}
 func (*ErrorStatusCode) getOrderRes()                       {}
@@ -23878,6 +24056,7 @@ func (*ErrorStatusCode) resendMessageRes()                  {}
 func (*ErrorStatusCode) resendShipmentRes()                 {}
 func (*ErrorStatusCode) resetAutoDispatchBreakerRes()       {}
 func (*ErrorStatusCode) resetPermissionMatrixRes()          {}
+func (*ErrorStatusCode) resetStaffPasswordRes()             {}
 func (*ErrorStatusCode) resolveAddressChangeRes()           {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()          {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()         {}
@@ -23959,6 +24138,7 @@ func (*ErrorStatusCode) updateFeedbackRes()                 {}
 func (*ErrorStatusCode) updateFlashItemRes()                {}
 func (*ErrorStatusCode) updateFlashSaleRes()                {}
 func (*ErrorStatusCode) updateFulfillmentSettingsRes()      {}
+func (*ErrorStatusCode) updateMyAccountRes()                {}
 func (*ErrorStatusCode) updateOrderRes()                    {}
 func (*ErrorStatusCode) updateOrderSettingsRes()            {}
 func (*ErrorStatusCode) updatePageSettingsRes()             {}
@@ -23968,6 +24148,7 @@ func (*ErrorStatusCode) updateRoleRes()                     {}
 func (*ErrorStatusCode) updateSupplierRes()                 {}
 func (*ErrorStatusCode) updateTrafficSourceRes()            {}
 func (*ErrorStatusCode) updateVariantRes()                  {}
+func (*ErrorStatusCode) uploadConversationMediaRes()        {}
 func (*ErrorStatusCode) verifyAffiliateIdentityRes()        {}
 func (*ErrorStatusCode) verifyAffiliatePayoutProfileRes()   {}
 func (*ErrorStatusCode) verifyFilesRes()                    {}
@@ -34022,12 +34203,25 @@ func (s *MaskedPayoutProfile) SetVersion(val int64) {
 func (*MaskedPayoutProfile) putAffiliatePayoutProfileRes()    {}
 func (*MaskedPayoutProfile) webAffiliatePutPayoutProfileRes() {}
 
+// Username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner: máy chủ từ
+// PQ-8 luôn trả.
 // Ref: #/components/schemas/Me
 type Me struct {
 	// Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password).
 	AuthMode OptMeAuthMode `json:"authMode"`
 	UserId   uuid.UUID     `json:"userId"`
 	Email    string        `json:"email"`
+	// Rỗng khi chưa có tên đăng nhập.
+	Username    OptString `json:"username"`
+	DisplayName OptString `json:"displayName"`
+	// Nhóm quyền; null là chưa xếp nhóm.
+	RoleKey  OptNilString `json:"roleKey"`
+	RoleName OptNilString `json:"roleName"`
+	// Có quyền riêng, không theo nhóm.
+	HasOwnPermissions OptBool `json:"hasOwnPermissions"`
+	// Các kho được giao; null là toàn shop.
+	WarehouseIds OptNilUUIDArray `json:"warehouseIds"`
+	IsOwner      OptBool         `json:"isOwner"`
 	// Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn
 	// shop (ADR-50).
 	Grants []Grant `json:"grants"`
@@ -34048,6 +34242,41 @@ func (s *Me) GetUserId() uuid.UUID {
 // GetEmail returns the value of Email.
 func (s *Me) GetEmail() string {
 	return s.Email
+}
+
+// GetUsername returns the value of Username.
+func (s *Me) GetUsername() OptString {
+	return s.Username
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *Me) GetDisplayName() OptString {
+	return s.DisplayName
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *Me) GetRoleKey() OptNilString {
+	return s.RoleKey
+}
+
+// GetRoleName returns the value of RoleName.
+func (s *Me) GetRoleName() OptNilString {
+	return s.RoleName
+}
+
+// GetHasOwnPermissions returns the value of HasOwnPermissions.
+func (s *Me) GetHasOwnPermissions() OptBool {
+	return s.HasOwnPermissions
+}
+
+// GetWarehouseIds returns the value of WarehouseIds.
+func (s *Me) GetWarehouseIds() OptNilUUIDArray {
+	return s.WarehouseIds
+}
+
+// GetIsOwner returns the value of IsOwner.
+func (s *Me) GetIsOwner() OptBool {
+	return s.IsOwner
 }
 
 // GetGrants returns the value of Grants.
@@ -34073,6 +34302,41 @@ func (s *Me) SetUserId(val uuid.UUID) {
 // SetEmail sets the value of Email.
 func (s *Me) SetEmail(val string) {
 	s.Email = val
+}
+
+// SetUsername sets the value of Username.
+func (s *Me) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *Me) SetDisplayName(val OptString) {
+	s.DisplayName = val
+}
+
+// SetRoleKey sets the value of RoleKey.
+func (s *Me) SetRoleKey(val OptNilString) {
+	s.RoleKey = val
+}
+
+// SetRoleName sets the value of RoleName.
+func (s *Me) SetRoleName(val OptNilString) {
+	s.RoleName = val
+}
+
+// SetHasOwnPermissions sets the value of HasOwnPermissions.
+func (s *Me) SetHasOwnPermissions(val OptBool) {
+	s.HasOwnPermissions = val
+}
+
+// SetWarehouseIds sets the value of WarehouseIds.
+func (s *Me) SetWarehouseIds(val OptNilUUIDArray) {
+	s.WarehouseIds = val
+}
+
+// SetIsOwner sets the value of IsOwner.
+func (s *Me) SetIsOwner(val OptBool) {
+	s.IsOwner = val
 }
 
 // SetGrants sets the value of Grants.
@@ -34739,6 +35003,59 @@ func (s *MessageSendStatus) UnmarshalText(data []byte) error {
 }
 
 type Money int64
+
+// Ref: #/components/schemas/MyAccount
+type MyAccount struct {
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName"`
+	// Rỗng khi chưa có.
+	Email string `json:"email"`
+	// Dạng +84…; rỗng khi chưa có.
+	Phone string `json:"phone"`
+}
+
+// GetUsername returns the value of Username.
+func (s *MyAccount) GetUsername() string {
+	return s.Username
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *MyAccount) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetEmail returns the value of Email.
+func (s *MyAccount) GetEmail() string {
+	return s.Email
+}
+
+// GetPhone returns the value of Phone.
+func (s *MyAccount) GetPhone() string {
+	return s.Phone
+}
+
+// SetUsername sets the value of Username.
+func (s *MyAccount) SetUsername(val string) {
+	s.Username = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *MyAccount) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetEmail sets the value of Email.
+func (s *MyAccount) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *MyAccount) SetPhone(val string) {
+	s.Phone = val
+}
+
+func (*MyAccount) getMyAccountRes()    {}
+func (*MyAccount) updateMyAccountRes() {}
 
 // Ref: #/components/schemas/NewArea
 type NewArea struct {
@@ -40637,6 +40954,74 @@ func (o OptNilInt64) Or(d int64) int64 {
 	return d
 }
 
+// NewOptNilString returns new OptNilString with value set to v.
+func NewOptNilString(v string) OptNilString {
+	return OptNilString{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilString is optional nullable string.
+type OptNilString struct {
+	Value string
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilString was set.
+func (o OptNilString) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilString) Reset() {
+	var v string
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilString) SetTo(v string) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilString) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilString) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilUUID returns new OptNilUUID with value set to v.
 func NewOptNilUUID(v uuid.UUID) OptNilUUID {
 	return OptNilUUID{
@@ -40699,6 +41084,74 @@ func (o OptNilUUID) Get() (v uuid.UUID, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilUUID) Or(d uuid.UUID) uuid.UUID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilUUIDArray returns new OptNilUUIDArray with value set to v.
+func NewOptNilUUIDArray(v []uuid.UUID) OptNilUUIDArray {
+	return OptNilUUIDArray{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilUUIDArray is optional nullable []uuid.UUID.
+type OptNilUUIDArray struct {
+	Value []uuid.UUID
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilUUIDArray was set.
+func (o OptNilUUIDArray) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilUUIDArray) Reset() {
+	var v []uuid.UUID
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilUUIDArray) SetTo(v []uuid.UUID) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilUUIDArray) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilUUIDArray) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v []uuid.UUID
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilUUIDArray) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilUUIDArray) Get() (v []uuid.UUID, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilUUIDArray) Or(d []uuid.UUID) []uuid.UUID {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -57766,6 +58219,22 @@ func (s *ResendMessageResult) SetMayDuplicate(val bool) {
 
 func (*ResendMessageResult) resendMessageRes() {}
 
+// Ref: #/components/schemas/ResetStaffPasswordRequest
+type ResetStaffPasswordRequest struct {
+	// 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán.
+	Password string `json:"password"`
+}
+
+// GetPassword returns the value of Password.
+func (s *ResetStaffPasswordRequest) GetPassword() string {
+	return s.Password
+}
+
+// SetPassword sets the value of Password.
+func (s *ResetStaffPasswordRequest) SetPassword(val string) {
+	s.Password = val
+}
+
 // Ref: #/components/schemas/ResolveAddressChangeRequest
 type ResolveAddressChangeRequest struct {
 	Result ResolveAddressChangeRequestResult `json:"result"`
@@ -58030,6 +58499,7 @@ func (s *RetryLaterHeaders) SetResponse(val Error) {
 	s.Response = val
 }
 
+func (*RetryLaterHeaders) uploadConversationMediaRes() {}
 func (*RetryLaterHeaders) webAffiliateRecordClickRes() {}
 func (*RetryLaterHeaders) webBirthdayGiftFailedRes()   {}
 func (*RetryLaterHeaders) webBirthdayStopRes()         {}
@@ -62744,11 +63214,13 @@ func (s *SendDenyReason) UnmarshalText(data []byte) error {
 	}
 }
 
-// Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng).
+// Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng),
+// mediaId (tệp của uploadConversationMedia).
 // Ref: #/components/schemas/SendMessageRequest
 type SendMessageRequest struct {
 	Text             OptString `json:"text"`
 	AttachmentFileId OptUUID   `json:"attachmentFileId"`
+	MediaId          OptUUID   `json:"mediaId"`
 	HumanAgent       OptBool   `json:"humanAgent"`
 }
 
@@ -62760,6 +63232,11 @@ func (s *SendMessageRequest) GetText() OptString {
 // GetAttachmentFileId returns the value of AttachmentFileId.
 func (s *SendMessageRequest) GetAttachmentFileId() OptUUID {
 	return s.AttachmentFileId
+}
+
+// GetMediaId returns the value of MediaId.
+func (s *SendMessageRequest) GetMediaId() OptUUID {
+	return s.MediaId
 }
 
 // GetHumanAgent returns the value of HumanAgent.
@@ -62775,6 +63252,11 @@ func (s *SendMessageRequest) SetText(val OptString) {
 // SetAttachmentFileId sets the value of AttachmentFileId.
 func (s *SendMessageRequest) SetAttachmentFileId(val OptUUID) {
 	s.AttachmentFileId = val
+}
+
+// SetMediaId sets the value of MediaId.
+func (s *SendMessageRequest) SetMediaId(val OptUUID) {
+	s.MediaId = val
 }
 
 // SetHumanAgent sets the value of HumanAgent.
@@ -66354,7 +66836,8 @@ func (s *StaffBasicStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/StaffEmailCheck
 type StaffEmailCheck struct {
-	// Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken.
+	// Email hay tên đăng nhập đã có người dùng (ở shop này hay shop khác); createStaff
+	// sẽ trả 409 email_taken, username_taken.
 	Taken bool `json:"taken"`
 	// Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi.
 	DisplayName OptString `json:"displayName"`
@@ -66380,7 +66863,8 @@ func (s *StaffEmailCheck) SetDisplayName(val OptString) {
 	s.DisplayName = val
 }
 
-func (*StaffEmailCheck) checkStaffEmailRes() {}
+func (*StaffEmailCheck) checkStaffEmailRes()    {}
+func (*StaffEmailCheck) checkStaffUsernameRes() {}
 
 // Ref: #/components/schemas/StaffGrant
 type StaffGrant struct {
@@ -66470,8 +66954,12 @@ func (s *StaffGrantScopeType) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/StaffMember
 type StaffMember struct {
-	ID          uuid.UUID         `json:"id"`
-	Email       string            `json:"email"`
+	ID uuid.UUID `json:"id"`
+	// Rỗng khi người này không có email.
+	Email string `json:"email"`
+	// Tên đăng nhập, chỉ có ở listStaff và khi đã đặt; câu trả lời của lệnh ghi
+	// không kèm (thân đó nằm trong khóa chống trùng).
+	Username    OptString         `json:"username"`
 	DisplayName string            `json:"displayName"`
 	Status      StaffMemberStatus `json:"status"`
 	Version     int64             `json:"version"`
@@ -66497,6 +66985,11 @@ func (s *StaffMember) GetID() uuid.UUID {
 // GetEmail returns the value of Email.
 func (s *StaffMember) GetEmail() string {
 	return s.Email
+}
+
+// GetUsername returns the value of Username.
+func (s *StaffMember) GetUsername() OptString {
+	return s.Username
 }
 
 // GetDisplayName returns the value of DisplayName.
@@ -66559,6 +67052,11 @@ func (s *StaffMember) SetEmail(val string) {
 	s.Email = val
 }
 
+// SetUsername sets the value of Username.
+func (s *StaffMember) SetUsername(val OptString) {
+	s.Username = val
+}
+
 // SetDisplayName sets the value of DisplayName.
 func (s *StaffMember) SetDisplayName(val string) {
 	s.DisplayName = val
@@ -66612,6 +67110,7 @@ func (s *StaffMember) SetWarnings(val []ScopeWarning) {
 func (*StaffMember) createStaffRes()        {}
 func (*StaffMember) lockStaffRes()          {}
 func (*StaffMember) replaceStaffGrantsRes() {}
+func (*StaffMember) resetStaffPasswordRes() {}
 func (*StaffMember) setStaffAccessRes()     {}
 func (*StaffMember) unlockStaffRes()        {}
 
@@ -72483,6 +72982,43 @@ func (s *UpdateFulfillmentSettingsRequestStuckHours) init() UpdateFulfillmentSet
 	return m
 }
 
+// Ref: #/components/schemas/UpdateMyAccountRequest
+type UpdateMyAccountRequest struct {
+	DisplayName string `json:"displayName"`
+	Email       string `json:"email"`
+	Phone       string `json:"phone"`
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *UpdateMyAccountRequest) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetEmail returns the value of Email.
+func (s *UpdateMyAccountRequest) GetEmail() string {
+	return s.Email
+}
+
+// GetPhone returns the value of Phone.
+func (s *UpdateMyAccountRequest) GetPhone() string {
+	return s.Phone
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *UpdateMyAccountRequest) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetEmail sets the value of Email.
+func (s *UpdateMyAccountRequest) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *UpdateMyAccountRequest) SetPhone(val string) {
+	s.Phone = val
+}
+
 // Chỉ gửi trường muốn đổi; lines là danh sách dòng mong muốn, đủ cả dòng giữ
 // nguyên.
 // Ref: #/components/schemas/UpdateOrderRequest
@@ -73275,6 +73811,20 @@ func (s *Upload) SetExpiresAt(val time.Time) {
 }
 
 func (*Upload) createUploadRes() {}
+
+type UploadConversationMediaReq struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s UploadConversationMediaReq) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
 
 // Header phải gửi kèm PUT (đã nằm trong chữ ký).
 type UploadHeaders map[string]string

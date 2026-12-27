@@ -7,6 +7,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"golang.org/x/text/unicode/norm"
+
+	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
 // Luật đặt mật khẩu (ADR-53 quyết định 3): độ dài, không chứa tên đăng nhập, không dễ đoán.
@@ -139,5 +143,18 @@ func TestHasher_Slots(t *testing.T) {
 	}
 	if n.Load() != 1 {
 		t.Fatalf("đếm %d lần băm, mong 1", n.Load())
+	}
+}
+
+// Mật khẩu mới trùng mật khẩu cũ bị từ chối trước khi đụng tới database hay bộ đếm; gõ hai dạng Unicode vẫn là trùng.
+func TestPreparePasswordChange_SamePassword(t *testing.T) {
+	a := NewAuthenticator(AuthenticatorOptions{Hasher: NewHasher(HasherOptions{})})
+	for _, in := range []PasswordChangeInput{
+		{Current: "con mèo thứ 8 ngủ", Next: "con mèo thứ 8 ngủ"},
+		{Current: "con mèo thứ 8 ngủ", Next: logging.Secret(norm.NFD.String("con mèo thứ 8 ngủ"))},
+	} {
+		if _, err := a.PreparePasswordChange(t.Context(), AuthUser{}, in); !errors.Is(err, ErrPasswordPolicy) {
+			t.Errorf("mong ErrPasswordPolicy, có %v", err)
+		}
 	}
 }

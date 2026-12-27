@@ -108,7 +108,7 @@ const (
 
 // Lỗi của đường gửi.
 var (
-	// ErrInvalidInput: không đúng một trong chữ, ảnh; chữ rỗng hay quá 2 000 ký tự; hội thoại không phải hộp thư (400).
+	// ErrInvalidInput: không đúng một trong chữ, ảnh, tệp đã tải; chữ rỗng hay quá 2 000 ký tự; hội thoại không phải hộp thư (400).
 	ErrInvalidInput = errors.New("conversation: yêu cầu gửi không hợp lệ")
 	// ErrReadOnly: Page đang ở chế độ chỉ xem (409 channel_read_only, MO03).
 	ErrReadOnly = errors.New("conversation: Page đang ở chế độ chỉ xem")
@@ -168,16 +168,23 @@ func (e Env) countBlocked(accID uuid.UUID, err error) error {
 	return err
 }
 
-// Input là yêu cầu gửi: đúng một trong Text, AttachmentFileID; HumanAgent: nhân viên bấm "Trả lời (nhân viên)".
+// Input là yêu cầu gửi: đúng một trong Text, AttachmentFileID, MediaID (tệp đã tải thẳng lên kênh, SaveMedia); HumanAgent: nhân viên bấm "Trả lời (nhân viên)".
 type Input struct {
 	Text             string
 	AttachmentFileID *uuid.UUID
+	MediaID          *uuid.UUID
 	HumanAgent       bool
 }
 
 func (in Input) validate() error {
 	hasText := strings.TrimSpace(in.Text) != ""
-	if hasText == (in.AttachmentFileID != nil) || (in.Text != "" && !hasText) || len([]rune(in.Text)) > maxText {
+	n := 0
+	for _, has := range []bool{hasText, in.AttachmentFileID != nil, in.MediaID != nil} {
+		if has {
+			n++
+		}
+	}
+	if n != 1 || (in.Text != "" && !hasText) || len([]rune(in.Text)) > maxText {
 		return ErrInvalidInput
 	}
 	return nil
@@ -189,6 +196,8 @@ type Attachment struct {
 	Type   string     `json:"type"`
 	Status string     `json:"status"`
 	FileID *uuid.UUID `json:"fileId"`
+	// MediaID là tệp đã tải thẳng lên kênh (bảng outgoing_media); link xem lại về cùng bản sao của tin.
+	MediaID *uuid.UUID `json:"mediaId,omitempty"`
 }
 
 // Message là tin nhân viên vừa gửi (queued), hay tin vừa bỏ (discarded, Task 157). Origin: staff hay automation;
@@ -221,12 +230,12 @@ func validText(text string, limit int) error {
 }
 
 // Parts là phần chạy nền của phần send: lệnh gửi tin (có Looker tra lại in_doubt), trả lời comment, nhắn riêng,
-// ẩn/hiện comment; lịch send_reveal và việc của nó (Task 157).
+// ẩn/hiện comment; lịch send_reveal (Task 157), media_cleanup (HC-5) và việc của chúng.
 func Parts(d deps.Deps) deps.Parts {
 	base := newSendCommand(d)
 	return deps.Parts{
 		Commands:  []commands.Handler{base, replyCommand{base}, privateCommand{base}, hideCommand{base}},
-		Jobs:      []queue.Handler{revealHandler{d: d}},
-		Schedules: []schedules.Schedule{revealSchedule()},
+		Jobs:      []queue.Handler{revealHandler{d: d}, mediaCleanup{d: d}},
+		Schedules: []schedules.Schedule{revealSchedule(), mediaCleanupSchedule()},
 	}
 }

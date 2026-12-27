@@ -37,6 +37,10 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Nhân viên và vai trò
   cannot_modify_self: "Bạn không thể sửa quyền hay khóa chính mình",
   email_taken: "Email này đã có trong hệ thống",
+  password_policy: "Mật khẩu quá dễ đoán, chọn mật khẩu khác",
+  username_missing: "Người này chưa có tên đăng nhập nên chưa đặt mật khẩu được",
+  username_taken: "Tên đăng nhập này đã có",
+  wrong_password: "Mật khẩu hiện tại không đúng",
   function_locked: "Dòng này chưa mở, không tích được. Tải lại trang để xem bảng mới",
   grant_exceeds_actor: "Vượt quá quyền của bạn: chỉ đổi được quyền và kho mà chính bạn đang có",
   last_owner: "Phải còn ít nhất một Chủ đang hoạt động",
@@ -85,6 +89,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   file_purpose_not_allowed: "Không tải được loại tệp này vào chỗ này",
   file_too_large: "Tệp quá lớn",
   file_type_not_allowed: "Loại tệp này không được nhận",
+  media_not_supported: "Trang này chưa gửi được ảnh, video từ CRM",
   import_not_ready: "Tệp nhập chưa kiểm xong hoặc còn dòng lỗi",
   restore_expired: "Đã quá hạn khôi phục",
   unknown_preset: "Bộ kích thước ảnh này chưa có",

@@ -242,7 +242,7 @@ func TestMutM4_RevealHandlerCountsAllConversations(t *testing.T) {
 	e.exec(`UPDATE conversation.messages SET send_status = 'checking', send_checking_since = $1 WHERE id = ANY($2)`,
 		time.Now().UTC().Add(-2*time.Minute), []uuid.UUID{a.ID, b.ID})
 	beforeA, beforeB := e.signals(e.fbConv), e.signals(e.fakeConv)
-	h := send.Parts(e.d).Jobs[0]
+	_, h := revealParts(t, e.d)
 	tenant := e.tenant
 	raw, err := inTx(e, func(tx pgx.Tx) (json.RawMessage, error) {
 		return h.Handle(t.Context(), queue.Job{ID: uuid.New(), TenantID: &tenant, Payload: json.RawMessage(`{}`)}, tx)

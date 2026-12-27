@@ -129,6 +129,10 @@ type ChangeAffiliateCodeRes interface {
 	changeAffiliateCodeRes()
 }
 
+type ChangeMyPasswordRes interface {
+	changeMyPasswordRes()
+}
+
 type CheckCarrierAccountRes interface {
 	checkCarrierAccountRes()
 }
@@ -147,6 +151,10 @@ type CheckOrderDuplicatesRes interface {
 
 type CheckStaffEmailRes interface {
 	checkStaffEmailRes()
+}
+
+type CheckStaffUsernameRes interface {
+	checkStaffUsernameRes()
 }
 
 type ClaimConversationRes interface {
@@ -755,6 +763,10 @@ type GetLooksRes interface {
 
 type GetMeRes interface {
 	getMeRes()
+}
+
+type GetMyAccountRes interface {
+	getMyAccountRes()
 }
 
 type GetOpeningStocktakeRes interface {
@@ -1605,6 +1617,10 @@ type ResetPermissionMatrixRes interface {
 	resetPermissionMatrixRes()
 }
 
+type ResetStaffPasswordRes interface {
+	resetStaffPasswordRes()
+}
+
 type ResolveAddressChangeRes interface {
 	resolveAddressChangeRes()
 }
@@ -1929,6 +1945,10 @@ type UpdateFulfillmentSettingsRes interface {
 	updateFulfillmentSettingsRes()
 }
 
+type UpdateMyAccountRes interface {
+	updateMyAccountRes()
+}
+
 type UpdateOrderRes interface {
 	updateOrderRes()
 }
@@ -1963,6 +1983,10 @@ type UpdateTrafficSourceRes interface {
 
 type UpdateVariantRes interface {
 	updateVariantRes()
+}
+
+type UploadConversationMediaRes interface {
+	uploadConversationMediaRes()
 }
 
 type VerifyAffiliateIdentityRes interface {

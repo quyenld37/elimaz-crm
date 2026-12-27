@@ -10,11 +10,11 @@
 //
 // Ngoại lệ chống trùng (ADR-47, Q-X5): `x-idempotency: exempt | no-replay` kèm `x-idempotency-reason: "<lý do>"`.
 // Route ghi không khai cờ là "required". Lỗi khi: cờ có giá trị khác; thiếu lý do hoặc lý do rỗng; cờ trên method
-// khác POST; `exempt` vẫn khai IdempotencyKey; `no-replay` không khai IdempotencyKey; có lý do mà không có cờ.
+// khác POST (`no-replay` nhận cả PUT); `exempt` vẫn khai IdempotencyKey; `no-replay` không khai IdempotencyKey; có lý do mà không có cờ.
 //
 // Đường của website (M5-05, luật openapi 6): path `/api/v1/web/*` khai `x-auth: service_key` và ngược lại (giá trị
 // khác bị từ chối); route service_key khai `x-permission` bắt đầu `web.`; `x-admission: <tên>` chỉ trên route
-// service_key có chế độ chống trùng required; `x-body-limit: <byte>` là số nguyên trong 1 KiB – 8 MiB. Route không
+// service_key có chế độ chống trùng required; `x-body-limit: <byte>` là số nguyên trong 1 KiB – 15.000.000 byte. Route không
 // khai x-auth: Auth "public" khi x-public, còn lại "access".
 package main
 
@@ -37,7 +37,9 @@ import (
 // selfWriteOperations là các route ghi được khai x-authenticated: chỉ chạm phiên, tài khoản của chính người gọi, nên người
 // chưa có quyền nào cũng dùng được (ADR-53 quyết định 13). Thêm tên ở đây thì thêm cả ở guard (internal/httpapi/guard.go)
 // và TestRoutesPublicSetAndPermissions.
-func selfWriteOperations() []string { return []string{"logout", "revokeMySession"} }
+func selfWriteOperations() []string {
+	return []string{"changeMyPassword", "logout", "revokeMySession", "updateMyAccount"}
+}
 
 const idempotencyKeyRef = "#/components/parameters/IdempotencyKey"
 
@@ -56,7 +58,7 @@ const (
 	webPathPrefix  = "/api/v1/web/"
 	webPermPrefix  = "web."
 	minBodyLimit   = 1 << 10
-	maxBodyLimit   = 8 << 20
+	maxBodyLimit   = 15_000_000
 )
 
 // admissionName: tên cổng nhận vào (khóa của httpapi.Deps.Admission).
@@ -290,8 +292,8 @@ func idempotencyMode(name, method string, ext ogen.Extensions, hasKey bool) (mod
 	if reason == "" {
 		problems = append(problems, name+": x-idempotency: "+mode+" cần x-idempotency-reason không rỗng")
 	}
-	if method != "POST" {
-		problems = append(problems, name+": x-idempotency: "+mode+" chỉ cho POST, có "+method)
+	if method != "POST" && (mode != modeNoReplay || method != "PUT") {
+		problems = append(problems, name+": x-idempotency: "+mode+" chỉ cho POST (no-replay: cả PUT), có "+method)
 	}
 	switch {
 	case mode == modeExempt && hasKey:
@@ -328,7 +330,7 @@ type Route struct {
 	OperationID string
 	Permission  string // khóa quyền (x-permission); rỗng khi Public hoặc Authenticated
 	Public      bool   // x-public: true, bỏ qua auth và guard
-	// Authenticated (x-authenticated: true, chỉ route đọc, thêm logout và revokeMySession): qua auth là đủ, guard không
+	// Authenticated (x-authenticated: true, route đọc và các route ghi ở selfWriteOperations): qua auth là đủ, guard không
 	// đòi quyền. Chỉ dùng cho route trả hay sửa dữ liệu của chính người gọi, và dữ liệu danh mục không nhạy cảm.
 	Authenticated bool
 	Write       bool   // POST, PUT, PATCH, DELETE: kiểm origin và khóa chống trùng

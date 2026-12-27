@@ -327,6 +327,18 @@ func (UnimplementedHandler) ChangeAffiliateCode(ctx context.Context, req *Change
 	return r, ht.ErrNotImplemented
 }
 
+// ChangeMyPassword implements changeMyPassword operation.
+//
+// Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính
+// vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm
+// Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422
+// password_policy, không tính.
+//
+// PUT /api/v1/me/password
+func (UnimplementedHandler) ChangeMyPassword(ctx context.Context, req *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (r ChangeMyPasswordRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CheckCarrierAccount implements checkCarrierAccount operation.
 //
 // Kiểm kết nối với hãng (việc nền; kết quả active hoặc auth_failed) (Task M3-09).
@@ -373,6 +385,16 @@ func (UnimplementedHandler) CheckOrderDuplicates(ctx context.Context, params Che
 //
 // GET /api/v1/identity/users/email-check
 func (UnimplementedHandler) CheckStaffEmail(ctx context.Context, params CheckStaffEmailParams) (r CheckStaffEmailRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CheckStaffUsername implements checkStaffUsername operation.
+//
+// Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản,
+// PQ-8); tên người chỉ trả khi thuộc shop này.
+//
+// GET /api/v1/identity/users/username-check
+func (UnimplementedHandler) CheckStaffUsername(ctx context.Context, params CheckStaffUsernameParams) (r CheckStaffUsernameRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1038,7 +1060,11 @@ func (UnimplementedHandler) CreateShipment(ctx context.Context, req *CreateShipm
 
 // CreateStaff implements createStaff operation.
 //
-// Tạo nhân viên mới (chưa có vai trò nào).
+// Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho
+// trong một lần; cần đủ username, password, roleKey, warehouseIds (null là toàn shop),
+// không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409 username_taken; mật
+// khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận
+// tới khi bỏ chế độ đăng nhập access: tạo người chưa xếp nhóm.
 //
 // POST /api/v1/identity/users
 func (UnimplementedHandler) CreateStaff(ctx context.Context, req *CreateStaffRequest, params CreateStaffParams) (r CreateStaffRes, _ error) {
@@ -1895,6 +1921,15 @@ func (UnimplementedHandler) GetLooks(ctx context.Context) (r GetLooksRes, _ erro
 //
 // GET /api/v1/me
 func (UnimplementedHandler) GetMe(ctx context.Context) (r GetMeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetMyAccount implements getMyAccount operation.
+//
+// Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404).
+//
+// GET /api/v1/me/account
+func (UnimplementedHandler) GetMyAccount(ctx context.Context) (r GetMyAccountRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3460,8 +3495,8 @@ func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWeb
 
 // LockStaff implements lockStaff operation.
 //
-// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
-// mình).
+// Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,
+// kể cả bởi Chủ khác; không tự khóa mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParams) (r LockStaffRes, _ error) {
@@ -4042,6 +4077,19 @@ func (UnimplementedHandler) ResetPermissionMatrix(ctx context.Context, params Re
 	return r, ht.ErrNotImplemented
 }
 
+// ResetStaffPassword implements resetStaffPassword operation.
+//
+// Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403
+// cannot_modify_self) hay người có quyền, kho mình không có (403 grant_exceeds_actor).
+// Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+// password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng
+// không mang giá trị.
+//
+// PUT /api/v1/identity/staff/{id}/password
+func (UnimplementedHandler) ResetStaffPassword(ctx context.Context, req *ResetStaffPasswordRequest, params ResetStaffPasswordParams) (r ResetStaffPasswordRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ResolveAddressChange implements resolveAddressChange operation.
 //
 // Nhân viên xác nhận kết quả đổi địa chỉ (yêu cầu manual, sent hoặc unknown)
@@ -4311,9 +4359,9 @@ func (UnimplementedHandler) SearchVariants(ctx context.Context, params SearchVar
 
 // SendMessage implements sendMessage operation.
 //
-// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
-// nhận (Task 156).
+// Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem →
+// 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ
+// trách → người gửi tự nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (UnimplementedHandler) SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (r SendMessageRes, _ error) {
@@ -4864,6 +4912,16 @@ func (UnimplementedHandler) UpdateFulfillmentSettings(ctx context.Context, req *
 	return r, ht.ErrNotImplemented
 }
 
+// UpdateMyAccount implements updateMyAccount operation.
+//
+// Email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422
+// invalid_input; SĐT sai → 422 invalid_phone; email đã có người dùng → 409 email_taken.
+//
+// PUT /api/v1/me/account
+func (UnimplementedHandler) UpdateMyAccount(ctx context.Context, req *UpdateMyAccountRequest, params UpdateMyAccountParams) (r UpdateMyAccountRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateOrder implements updateOrder operation.
 //
 // Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
@@ -4952,6 +5010,21 @@ func (UnimplementedHandler) UpdateTrafficSource(ctx context.Context, req *Update
 //
 // PATCH /api/v1/catalog/variants/{id}
 func (UnimplementedHandler) UpdateVariant(ctx context.Context, req *UpdateVariantRequest, params UpdateVariantParams) (r UpdateVariantRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UploadConversationMedia implements uploadConversationMedia operation.
+//
+// Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa
+// 500.000 byte; MP4, MOV tối đa 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính
+// hội thoại này tới expiresAt. Page chỉ xem → 409 channel_read_only; ngoài chính sách
+// → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+// media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large;
+// kênh từ chối tệp → 422 attachment_rejected; đang đủ 4 tệp hay kênh bận → 503
+// retry_later.
+//
+// POST /api/v1/conversations/{id}/media
+func (UnimplementedHandler) UploadConversationMedia(ctx context.Context, req UploadConversationMediaReq, params UploadConversationMediaParams) (r UploadConversationMediaRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

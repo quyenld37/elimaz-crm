@@ -293,12 +293,18 @@ func (e *env) echo(mid, echoApp, meta string) {
 		PageID: fakePageEx, UserID: psid, MID: mid, Text: "echo", IsEcho: true, EchoAppID: echoApp, Metadata: meta,
 		SentAt: time.Now().UTC(),
 	}
+	e.deliverEcho(p, "echo:"+mid)
+}
+
+// deliverEcho đưa bản sao p vào đường vào với khóa chống trùng dedupe rồi chạy riêng đường vào.
+func (e *env) deliverEcho(p channel.MessagePayload, dedupe string) {
+	e.t.Helper()
 	body, err := json.Marshal(p)
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	ev := webhooks.InboundEvent{
-		Type: channel.EventMessageEcho, DedupeKey: "echo:" + mid, OrderKey: fake.Key + ":" + fakePageEx + ":" + psid,
+		Type: channel.EventMessageEcho, DedupeKey: dedupe, OrderKey: fake.Key + ":" + fakePageEx + ":" + psid,
 		OccurredAt: p.SentAt, Payload: body,
 	}
 	if err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {

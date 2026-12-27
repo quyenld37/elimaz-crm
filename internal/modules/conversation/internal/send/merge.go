@@ -91,8 +91,8 @@ func (c sendCommand) begin(ctx context.Context, j queue.Job, raw json.RawMessage
 }
 
 // settleSent khóa hội thoại, tin m; đổi nhãn echo hỏi bù cùng mã ext (Task 157); xóa dòng own_echo_unmatched cùng
-// mã ext (echo không metadata tới trước) và chép mốc, đã nhận, đã xem, cảm xúc của nó; đặt tin sent kèm mã ngoài
-// (ext rỗng: giữ mã đã có); báo hiệu.
+// mã ext (echo không metadata tới trước) và chép mốc, đã nhận, đã xem, cảm xúc, link tệp tải thẳng của nó; đặt tin sent
+// kèm mã ngoài (ext rỗng: giữ mã đã có); báo hiệu.
 func (c sendCommand) settleSent(ctx context.Context, tx pgx.Tx, j queue.Job, m store.GetOutgoingMessageRow, ext string) error {
 	if _, err := lock(ctx, tx, m); err != nil {
 		return err
@@ -115,6 +115,7 @@ func (c sendCommand) settleSent(ctx context.Context, tx pgx.Tx, j queue.Job, m s
 		}
 		for _, e := range echoes { // tối đa một dòng (unique theo mã ngoài)
 			mark.SentAt, mark.DeliveredAt, mark.ReadAt, mark.Reactions = e.SentAt.UTC(), e.DeliveredAt, e.ReadAt, e.Reactions
+			mark.MediaUrl = echoLink(e.Attachments)
 		}
 	}
 	return c.markSent(ctx, tx, j, m, mark)

@@ -68,6 +68,8 @@ type Config struct {
 
 	HeartbeatURL string
 	DBMaxConns   int32
+	// PancakeMediaEnabled (PANCAKE_MEDIA_ENABLED=true): nhân viên tải ảnh, video thẳng lên Pancake; mặc định tắt (ADR-54).
+	PancakeMediaEnabled bool
 	// Port là cổng HTTP của ingest và api; 0 với vai trò không phục vụ HTTP.
 	Port int
 
@@ -324,6 +326,7 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		HeartbeatURL:         r.optional("HEARTBEAT_URL"),
 		DBMaxConns:           int32(r.integer("DB_MAX_CONNS", defaultConns(role), 1, 100)), //nolint:gosec // integer giới hạn trong [1, 100]
 		FileSyncExpected:     r.boolean("FILESYNC_EXPECTED", false),
+		PancakeMediaEnabled:  r.boolean("PANCAKE_MEDIA_ENABLED", false),
 	}
 	cfg.TracesSampler, cfg.TracesSamplerArg = r.sampler()
 

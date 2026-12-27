@@ -104,6 +104,7 @@ func (c orderContract) reason(t *testing.T, rt Route) string {
 	}
 	responses := maps.Clone(op["responses"].(map[string]any)) //nolint:forcetypeassert // hợp đồng: operation nào cũng có responses
 	delete(responses, "default")                              // thân lỗi chung
+	delete(responses, "503")                                  // RetryLater: cũng thân lỗi chung
 	if ok, _ := responses["200"].(map[string]any); ok != nil {
 		content, _ := ok["content"].(map[string]any)
 		for kind := range content {

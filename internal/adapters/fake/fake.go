@@ -62,6 +62,8 @@ type Chat struct {
 	mu       sync.Mutex
 	behavior string
 	sent     []SentMessage
+	media    []UploadedMedia
+	mediaErr error
 
 	cdn *cdn // tệp, hồ sơ trong bộ nhớ (fetch.go)
 }
@@ -76,7 +78,7 @@ func (*Chat) Key() string { return Key }
 
 // Features trả tính năng của kênh giả: có mọi tính năng trừ comment live và thẻ nhân viên.
 func (*Chat) Features() channel.Features {
-	return channel.Features{Comments: true, PrivateReply: true, HideComment: true, QuickReplies: true}
+	return channel.Features{Comments: true, PrivateReply: true, HideComment: true, QuickReplies: true, MediaUpload: true}
 }
 
 // Challenge trả false: kênh giả không có bước xác minh GET.
