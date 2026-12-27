@@ -28,8 +28,30 @@ Kho ảnh chỉ nhận tệp từ địa chỉ `crm-thu…`; gửi từ `https:/
 Đã sửa bằng cách tạo lại container đó (chủ shop OK). Kiểm lại câu hỏi trước: hai địa chỉ của CRM trả 200, địa chỉ lạ
 trả 403. Cách làm ghi ở `docs/RUNBOOK.md`, mục "Đổi địa chỉ CRM".
 
+## Thử nốt tối 27/12
+
+Thêm một sản phẩm `[TEST]` mã `TEST-2712B`, một danh mục và một thuộc tính `[TEST]`.
+
+| Việc | Kết quả |
+|---|---|
+| Danh mục: thêm, trùng mã, bấm Lưu hai lần, sửa tên, xóa | Đạt; còn sản phẩm thì bị chặn xóa |
+| Thuộc tính: thêm, trùng mã, thêm giá trị, giá trị trùng, đổi tên, xóa | Đạt; đang dùng thì bị chặn xóa |
+| Thêm giá trị liên tiếp | **Lỗi:** lưu xong mất con trỏ, chữ đầu của giá trị sau bị mất |
+| Đang bán, tồn đầu 3 và 2 | Đạt: một phiếu `NK-000040`, tồn 3 và 2, giá vốn 100.000đ; danh sách, XNK, màn Kho khớp nhau |
+| Mất mạng khi lưu (giả lập ở trình duyệt) | Đạt: báo "Mất kết nối", chữ đã gõ còn nguyên |
+| Máy chủ đã ghi phiếu nhưng mất câu trả lời | Đạt: máy tự gửi lại, vẫn một phiếu, tồn không nhân đôi |
+| Trang tự tải lại (20 giây một lần) mà bị lỗi | **Lỗi:** form Thêm bị che khối thuộc tính và bảng màu, size; đọc mã và test thấy form Sửa bị gỡ cả form, mất chữ đang gõ |
+| Form thêm, sửa ở khung 375 | Đạt: không tràn, nút Lưu luôn thấy |
+
+Hai lỗi trên đã sửa trong mã, có test `taiLaiLoi.test.tsx`; **chưa lên máy chủ**.
+
+Đã dọn: xuất hết tồn bằng phiếu `XK-000041`, xóa sản phẩm, danh mục, thuộc tính `[TEST]`. Hai phiếu kho ở lại lịch sử.
+
+Trong lúc thử, máy chủ có lúc báo "Bạn thao tác quá nhanh": mỗi tài khoản được 300 lượt gọi mỗi phút, cộng mọi tab và mọi máy
+đang đăng nhập cùng tài khoản. Trang của lượt thử chỉ gọi khoảng 45 lượt mỗi phút; phần còn lại từ đâu chưa kiểm.
+
 ## Chưa kiểm
 
 - Vai trò khác chủ shop: cổng máy chủ chỉ vào bằng tài khoản chủ.
-- Đổi sang Đang bán, nhập tồn đầu, thêm sửa xóa danh mục và thuộc tính, mất mạng khi lưu: chưa thử trên dữ liệu thật.
-- Form thêm, sửa ở 375 trên máy chủ thật; điện thoại thật.
+- Điện thoại thật (mới thử khung 375 trong Chrome).
+- Hai lỗi vừa sửa, sau khi lên máy chủ.
