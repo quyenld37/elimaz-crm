@@ -418,7 +418,7 @@ jobs:
           fetch-depth: 0
       - name: Nhánh main cục bộ (oasdiff -base-ref=main, test-guard.sh main)
         run: |
-          if [ "$(git rev-parse --abbrev-ref HEAD)" != main ]; then git branch -f main origin/main; fi
+          if [ "$(git rev-parse --abbrev-ref HEAD)" != main ]; then git branch -f main df93b03e0; fi
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
