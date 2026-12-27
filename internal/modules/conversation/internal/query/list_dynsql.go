@@ -286,7 +286,7 @@ func enrich(ctx context.Context, tx pgx.Tx, rows []Row) error {
 		r.CustomerName, r.AssigneeName, r.PostSnippet, r.HasOpenDraft, r.NewLead = x.CustomerName, x.AssigneeName,
 			x.PostSnippet.String, x.HasOpenDraft, x.NewLead
 		r.LastDirection, r.LastSendFailed = x.LastDirection, x.LastSendFailed
-		r.SetPostCard(x.PostCreatedTime, x.PostPermalink, x.PostImageFileID)
+		r.SetPostCard(x.PostCreatedTime, x.PostPermalink, x.PostImageFileID, x.PostPictureUrl)
 		r.Tags = byConv[r.ID]
 		if r.Tags == nil {
 			r.Tags = []calls.Tag{}

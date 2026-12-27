@@ -57,12 +57,13 @@ type fetchPostPayload struct {
 }
 
 // fetchPostResult là Outcome.Result của lệnh: thông tin bài (Missing: bài không còn trên kênh), ảnh bài đã ghi lên kho
-// (Image; nil: bài không ảnh hay không tải được).
+// (Image; nil: bài không ảnh hay không tải được), link ảnh khi kênh không cho tải tệp (PictureURL).
 type fetchPostResult struct {
 	Image       *storedFile `json:"image,omitempty"`
 	Kind        string      `json:"kind,omitempty"`
 	Permalink   string      `json:"permalink,omitempty"`
 	Snippet     string      `json:"snippet,omitempty"`
+	PictureURL  string      `json:"pictureUrl,omitempty"`
 	CreatedTime *time.Time  `json:"createdTime,omitempty"`
 	Missing     bool        `json:"missing,omitempty"`
 }
@@ -73,19 +74,22 @@ func canFetchPosts(r *channel.Registry, source string) bool {
 	return ok
 }
 
-// ensurePost trả mã bài ext của Page acc; chưa có thì tạo (unknown) và xếp lệnh đọc bài khi kênh đọc được bài.
+// ensurePost trả mã bài ext của Page acc; chưa có thì tạo (unknown). Bài chưa đọc lần nào (mới tạo, hay ghi từ lúc kênh chưa đọc
+// được bài) thì xếp lệnh đọc bài khi kênh đọc được; mỗi bài một lệnh (DedupeKey).
 func (h *handler) ensurePost(ctx context.Context, tx pgx.Tx, e webhooks.Inbound, acc channel.ChannelAccount, ext string,
 ) (uuid.UUID, error) {
 	q := store.New(tx)
 	id, err := q.InsertPostIfMissing(ctx, store.InsertPostIfMissingParams{ChannelAccountID: acc.ID, ExternalID: ext})
 	if errors.Is(err, pgx.ErrNoRows) {
-		id, err = q.FindPost(ctx, store.FindPostParams{ChannelAccountID: acc.ID, ExternalID: ext})
+		row, err := q.FindPost(ctx, store.FindPostParams{ChannelAccountID: acc.ID, ExternalID: ext})
 		if err != nil {
 			return uuid.Nil, fmt.Errorf("đọc bài viết: %w", err)
 		}
-		return id, nil
-	}
-	if err != nil {
+		if row.FetchedAt.Valid {
+			return row.ID, nil
+		}
+		id = row.ID
+	} else if err != nil {
 		return uuid.Nil, fmt.Errorf("ghi bài viết: %w", err)
 	}
 	if !canFetchPosts(h.d.Registry, h.source) {
@@ -194,6 +198,9 @@ func (c fetchPost) Execute(ctx context.Context, j queue.Job) (commands.Outcome, 
 		Kind: info.Kind, Permalink: info.Permalink, Snippet: info.Snippet,
 		Image: storeChannelImage(ctx, c.d.Files, *j.TenantID, ad, info.PictureURL, maxPostImageBytes),
 	}
+	if _, ok := ad.(channel.AttachmentDownloader); !ok {
+		res.PictureURL = info.PictureURL
+	}
 	if !info.CreatedTime.IsZero() {
 		t := info.CreatedTime.UTC()
 		res.CreatedTime = &t
@@ -231,7 +238,7 @@ func (c fetchPost) OnDone(ctx context.Context, j queue.Job, result json.RawMessa
 	}
 	params := store.UpsertPostParams{
 		ChannelAccountID: p.AccountID, ExternalID: p.ExternalID, Kind: postKind(res.Kind), Permalink: text(res.Permalink),
-		Snippet:   text(string(snip)),
+		Snippet: text(string(snip)), PictureUrl: text(res.PictureURL),
 		FetchedAt: pgtype.Timestamptz{Time: c.now().UTC(), Valid: true},
 	}
 	if res.CreatedTime != nil {

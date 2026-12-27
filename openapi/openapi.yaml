@@ -26561,6 +26561,10 @@ components:
           format: uuid
           description: >-
             Ảnh bài đã chép về CRM (Task 501); đường dẫn 5 phút lấy bằng getAttachmentUrl của hội thoại comment trên bài
+        imageUrl:
+          type: string
+          format: uri
+          description: Link ảnh bài trên máy chủ của kênh, khi kênh không cho chép tệp về CRM (Pancake, HC-4)
     PagePost:
       type: object
       required: [id, externalId, kind]
