@@ -22,7 +22,7 @@ import {
   pageRange,
   usePerms,
 } from "../../shared/khung";
-import type { CodeRow } from "./pendingApi";
+import type { CodeRow } from "./programApi";
 import { PROGRAM_TOPIC } from "./programData";
 
 export function RedemptionTable({ couponId }: { couponId: string }) {

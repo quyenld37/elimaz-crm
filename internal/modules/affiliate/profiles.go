@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -44,6 +45,14 @@ type MaskedProfile struct {
 	AccountHolder                                       string
 	VerifiedAt, UpdatedAt                               *time.Time
 	Version                                             int64
+}
+
+// StaffProfile là hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất: ai duyệt, nguyên văn lý do. ApproveNote là chữ tự
+// do, có thể chứa dữ liệu cá nhân: không ghi log, không đưa vào audit, không trả cho CTV.
+type StaffProfile struct {
+	MaskedProfile
+	ApproveNote, VerifiedByName string
+	VerifiedBy                  *uuid.UUID
 }
 
 // FullProfile là hồ sơ đầy đủ, chỉ trả qua Reveal (có audit).
@@ -140,6 +149,19 @@ func GetMaskedProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID) (Ma
 	return masked(p), nil
 }
 
+// GetStaffProfile đọc hồ sơ dạng che kèm lần duyệt gần nhất; chưa có → Exists false.
+func GetStaffProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID) (StaffProfile, error) {
+	r, err := store.New(tx).GetStaffProfile(ctx, affiliateID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return StaffProfile{}, nil
+	}
+	if err != nil {
+		return StaffProfile{}, fmt.Errorf("đọc hồ sơ nhận tiền: %w", err)
+	}
+	p := r.AffiliateAffiliatePayoutProfile
+	return StaffProfile{MaskedProfile: masked(p), ApproveNote: p.ApproveNote, VerifiedBy: p.VerifiedBy, VerifiedByName: r.VerifiedByName}, nil
+}
+
 // Reveal giải mã hồ sơ đầy đủ (bên gọi ghi audit). Khóa đã đổi → mã hóa lại bằng khóa hiện hành.
 func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a Actor) (FullProfile, error) {
 	if w.Keys == nil {
@@ -172,29 +194,45 @@ func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a 
 	return out, nil
 }
 
-// VerifyProfile ghi nhân viên đã đối chiếu hồ sơ; tên chủ tài khoản khác tên CTV cần lý do ≥ 10 ký tự.
-func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, version int64, reason string, a Actor, now time.Time) (MaskedProfile, error) {
+// approveNoteMin là độ dài tối thiểu (ký tự) của lý do khi tên chủ tài khoản khác tên CTV, khớp mô tả trong openapi.yaml.
+const approveNoteMin = 10
+
+// VerifyProfile ghi nhân viên đã đối chiếu hồ sơ và giữ nguyên văn lý do. Tên chủ tài khoản khác tên CTV cần lý do ít nhất
+// approveNoteMin ký tự; tên khớp thì lý do tùy chọn, có thì vẫn lưu. Lý do quá dài hay chứa số giấy tờ, số tài khoản → lỗi
+// ô reason.
+func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, version int64, reason string, a Actor, now time.Time) (StaffProfile, error) {
+	reason, err := reviewNote(reason, 0)
+	if err != nil {
+		return StaffProfile{}, err
+	}
+	if hasLongNumber(reason) {
+		return StaffProfile{}, invalid("reason")
+	}
 	q := store.New(tx)
 	f, err := lockAny(ctx, tx, affiliateID)
 	if err != nil {
-		return MaskedProfile{}, err
+		return StaffProfile{}, err
 	}
 	if f.ErasedAt != nil {
-		return MaskedProfile{}, ErrInvalidTransition
+		return StaffProfile{}, ErrInvalidTransition
 	}
 	p, err := q.GetProfile(ctx, affiliateID)
 	if err := found(err, ErrNotFound, "đọc hồ sơ nhận tiền"); err != nil {
-		return MaskedProfile{}, err
+		return StaffProfile{}, err
 	}
 	if p.Version != version {
-		return MaskedProfile{}, ErrVersionConflict
+		return StaffProfile{}, ErrVersionConflict
 	}
-	if !p.HolderMatches && len(strings.TrimSpace(reason)) < 10 {
-		return MaskedProfile{}, ErrHolderMismatch
+	if !p.HolderMatches && utf8.RuneCountInString(reason) < approveNoteMin {
+		return StaffProfile{}, ErrHolderMismatch
 	}
-	out, err := q.VerifyProfile(ctx, store.VerifyProfileParams{Now: now, By: a.StaffID, AffiliateID: affiliateID, Version: version})
+	_, err = q.VerifyProfile(ctx, store.VerifyProfileParams{Now: now, By: a.StaffID, ApproveNote: reason, AffiliateID: affiliateID, Version: version})
 	if err := found(err, ErrVersionConflict, "duyệt hồ sơ"); err != nil {
-		return MaskedProfile{}, err
+		return StaffProfile{}, err
 	}
-	return masked(out), w.signal(ctx, tx, a.TenantID)
+	out, err := GetStaffProfile(ctx, tx, affiliateID)
+	if err != nil {
+		return StaffProfile{}, err
+	}
+	return out, w.signal(ctx, tx, a.TenantID)
 }
