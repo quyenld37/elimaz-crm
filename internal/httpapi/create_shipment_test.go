@@ -123,7 +123,7 @@ func newShipAPIEnv(t *testing.T) *shipAPIEnv {
 		}
 		return nil
 	})
-	e.staff.Grant(t, tenant, e.staff.User(t, tenant, shipAll, "active"), []string{"fulfillment.ship", "fulfillment.read"}, "all", "")
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, shipAll, "active"), []string{"fulfillment.ship", "fulfillment.read", "order.read"}, "all", "")
 	e.srv = shipServer(t, e.orderAPIEnv)
 	e.cmds = []commands.Handler{fulfillment.NewCreateCommand(fulfillment.CommandOptions{
 		DB: e.staff.App, Adapters: []fulfillment.CarrierAdapter{e.carrier}, Events: events.NewRegistry(),
@@ -162,6 +162,23 @@ func (e *shipAPIEnv) get(path string) (int, map[string]any) {
 	return rec.Code, decodeJSON(e.t, rec)
 }
 
+// wantOrderLabel: getOrder và listOrders cùng trả nhãn want cho đơn id (nhãn theo cả vận đơn hiện hành).
+func (e *shipAPIEnv) wantOrderLabel(id, want string) {
+	e.t.Helper()
+	code, o := e.get("/api/v1/orders/" + id)
+	if code != http.StatusOK || o["label"] != want {
+		e.t.Fatalf("getOrder: %d nhãn %v, muốn %s", code, o["label"], want)
+	}
+	code, page := e.get("/api/v1/orders")
+	items, _ := page["items"].([]any)
+	for _, it := range items {
+		if m, _ := it.(map[string]any); m["id"] == id && m["label"] == want {
+			return
+		}
+	}
+	e.t.Fatalf("listOrders: %d không có đơn %s nhãn %s: %v", code, id, want, items)
+}
+
 // VC03: đơn confirmed, tài khoản active → 202 creating (như M1); worker → awaiting_pickup, có mã hãng, nhãn "Chờ thu
 // gom", gọi hãng 1 lần. Cùng Idempotency-Key → cùng thân, một vận đơn; khóa khác → 409 shipment_exists. Danh sách vận
 // đơn của đơn có 1 dòng; đơn lạ → 404.
@@ -183,7 +200,9 @@ func TestCreateShipmentAPI_VC03(t *testing.T) {
 	if code, b := e.post(path, "k2", body); code != http.StatusConflict || b["error"] != "shipment_exists" {
 		t.Fatalf("khóa khác = %d %v, muốn 409 shipment_exists", code, b)
 	}
+	e.wantOrderLabel(orderID, "sending")
 	e.drain()
+	e.wantOrderLabel(orderID, "awaiting_pickup")
 	code, got := e.get(fmt.Sprintf("/api/v1/shipments/%v", s["id"]))
 	if code != http.StatusOK || got["status"] != "awaiting_pickup" || got["trackingCode"] == nil || got["trackingCode"] == "" ||
 		got["label"] != "Chờ thu gom" || got["createState"] != "created" || got["fee"] != float64(22000) {
