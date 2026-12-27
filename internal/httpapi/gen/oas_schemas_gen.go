@@ -1249,10 +1249,10 @@ func (s *AffiliateDayRow) SetCommission(val Money) {
 
 // Ref: #/components/schemas/AffiliateDetail
 type AffiliateDetail struct {
-	Affiliate Affiliate           `json:"affiliate"`
-	Balances  AffiliateBalances   `json:"balances"`
-	Profile   MaskedPayoutProfile `json:"profile"`
-	Links     []WebAffiliateLink  `json:"links"`
+	Affiliate Affiliate          `json:"affiliate"`
+	Balances  AffiliateBalances  `json:"balances"`
+	Profile   StaffPayoutProfile `json:"profile"`
+	Links     []WebAffiliateLink `json:"links"`
 }
 
 // GetAffiliate returns the value of Affiliate.
@@ -1266,7 +1266,7 @@ func (s *AffiliateDetail) GetBalances() AffiliateBalances {
 }
 
 // GetProfile returns the value of Profile.
-func (s *AffiliateDetail) GetProfile() MaskedPayoutProfile {
+func (s *AffiliateDetail) GetProfile() StaffPayoutProfile {
 	return s.Profile
 }
 
@@ -1286,7 +1286,7 @@ func (s *AffiliateDetail) SetBalances(val AffiliateBalances) {
 }
 
 // SetProfile sets the value of Profile.
-func (s *AffiliateDetail) SetProfile(val MaskedPayoutProfile) {
+func (s *AffiliateDetail) SetProfile(val StaffPayoutProfile) {
 	s.Profile = val
 }
 
@@ -22875,7 +22875,8 @@ type Error struct {
 	// mục hay thuộc tính.
 	Products OptInt32 `json:"products"`
 	// Chỉ có ở category_in_use — số danh mục con đang dùng.
-	Children OptInt32 `json:"children"`
+	Children OptInt32                `json:"children"`
+	Role     OptPermissionMatrixRole `json:"role"`
 	// Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task
 	// 263).
 	Candidates []AmbiguousCodeCandidate `json:"candidates"`
@@ -23009,6 +23010,11 @@ func (s *Error) GetProducts() OptInt32 {
 // GetChildren returns the value of Children.
 func (s *Error) GetChildren() OptInt32 {
 	return s.Children
+}
+
+// GetRole returns the value of Role.
+func (s *Error) GetRole() OptPermissionMatrixRole {
+	return s.Role
 }
 
 // GetCandidates returns the value of Candidates.
@@ -23146,6 +23152,11 @@ func (s *Error) SetChildren(val OptInt32) {
 	s.Children = val
 }
 
+// SetRole sets the value of Role.
+func (s *Error) SetRole(val OptPermissionMatrixRole) {
+	s.Role = val
+}
+
 // SetCandidates sets the value of Candidates.
 func (s *Error) SetCandidates(val []AmbiguousCodeCandidate) {
 	s.Candidates = val
@@ -23273,6 +23284,7 @@ func (*ErrorStatusCode) checkStaffEmailRes()                {}
 func (*ErrorStatusCode) claimConversationRes()              {}
 func (*ErrorStatusCode) claimLiveCommentRes()               {}
 func (*ErrorStatusCode) claimOrderRes()                     {}
+func (*ErrorStatusCode) clearStaffPermissionsRes()          {}
 func (*ErrorStatusCode) closeFlashSaleRes()                 {}
 func (*ErrorStatusCode) closeReturnRes()                    {}
 func (*ErrorStatusCode) closeWatchRes()                     {}
@@ -23430,6 +23442,7 @@ func (*ErrorStatusCode) getOrderStatusMatrixRes()           {}
 func (*ErrorStatusCode) getOrderTimelineRes()               {}
 func (*ErrorStatusCode) getOriginalImageURLRes()            {}
 func (*ErrorStatusCode) getPageSettingsRes()                {}
+func (*ErrorStatusCode) getPermissionMatrixRes()            {}
 func (*ErrorStatusCode) getPickingListRes()                 {}
 func (*ErrorStatusCode) getPlatformHealthRes()              {}
 func (*ErrorStatusCode) getPresenceRes()                    {}
@@ -23452,6 +23465,7 @@ func (*ErrorStatusCode) getSalesRevenueRes()                {}
 func (*ErrorStatusCode) getShipmentCodRes()                 {}
 func (*ErrorStatusCode) getShipmentRes()                    {}
 func (*ErrorStatusCode) getShopProfileRes()                 {}
+func (*ErrorStatusCode) getStaffPermissionsRes()            {}
 func (*ErrorStatusCode) getStockDocumentRes()               {}
 func (*ErrorStatusCode) getStockMoveRes()                   {}
 func (*ErrorStatusCode) getStocktakeCountImportRes()        {}
@@ -23555,6 +23569,7 @@ func (*ErrorStatusCode) listShipmentAddressChangesRes()     {}
 func (*ErrorStatusCode) listShipmentEventsRes()             {}
 func (*ErrorStatusCode) listShipmentsForReviewRes()         {}
 func (*ErrorStatusCode) listShippingQuotesRes()             {}
+func (*ErrorStatusCode) listStaffBasicRes()                 {}
 func (*ErrorStatusCode) listStaffRes()                      {}
 func (*ErrorStatusCode) listStockDocumentsRes()             {}
 func (*ErrorStatusCode) listStockMoveLinesRes()             {}
@@ -23622,6 +23637,7 @@ func (*ErrorStatusCode) requestShippingQuotesRes()          {}
 func (*ErrorStatusCode) resendMessageRes()                  {}
 func (*ErrorStatusCode) resendShipmentRes()                 {}
 func (*ErrorStatusCode) resetAutoDispatchBreakerRes()       {}
+func (*ErrorStatusCode) resetPermissionMatrixRes()          {}
 func (*ErrorStatusCode) resolveAddressChangeRes()           {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()          {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()         {}
@@ -23661,8 +23677,10 @@ func (*ErrorStatusCode) setPackingStatusRes()               {}
 func (*ErrorStatusCode) setPresenceRes()                    {}
 func (*ErrorStatusCode) setProductClassificationRes()       {}
 func (*ErrorStatusCode) setProductImageColorRes()           {}
+func (*ErrorStatusCode) setRoleFunctionRes()                {}
 func (*ErrorStatusCode) setShipmentManualStatusRes()        {}
 func (*ErrorStatusCode) setStaffAccessRes()                 {}
+func (*ErrorStatusCode) setStaffPermissionsRes()            {}
 func (*ErrorStatusCode) setWarehousePickupRes()             {}
 func (*ErrorStatusCode) setWebCampaignStateRes()            {}
 func (*ErrorStatusCode) setWebIntakeRes()                   {}
@@ -31708,6 +31726,10 @@ type ListServiceKeysOKApplicationJSON []ServiceKey
 
 func (*ListServiceKeysOKApplicationJSON) listServiceKeysRes() {}
 
+type ListStaffBasicOKApplicationJSON []StaffBasic
+
+func (*ListStaffBasicOKApplicationJSON) listStaffBasicRes() {}
+
 type ListStaffOKApplicationJSON []StaffMember
 
 func (*ListStaffOKApplicationJSON) listStaffRes() {}
@@ -33628,7 +33650,6 @@ func (s *MaskedPayoutProfile) SetVersion(val int64) {
 }
 
 func (*MaskedPayoutProfile) putAffiliatePayoutProfileRes()    {}
-func (*MaskedPayoutProfile) verifyAffiliatePayoutProfileRes() {}
 func (*MaskedPayoutProfile) webAffiliatePutPayoutProfileRes() {}
 
 // Ref: #/components/schemas/Me
@@ -41304,6 +41325,52 @@ func (o OptPendingReason) Get() (v PendingReason, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPendingReason) Or(d PendingReason) PendingReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPermissionMatrixRole returns new OptPermissionMatrixRole with value set to v.
+func NewOptPermissionMatrixRole(v PermissionMatrixRole) OptPermissionMatrixRole {
+	return OptPermissionMatrixRole{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPermissionMatrixRole is optional PermissionMatrixRole.
+type OptPermissionMatrixRole struct {
+	Value PermissionMatrixRole
+	Set   bool
+}
+
+// IsSet returns true if OptPermissionMatrixRole was set.
+func (o OptPermissionMatrixRole) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPermissionMatrixRole) Reset() {
+	var v PermissionMatrixRole
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPermissionMatrixRole) SetTo(v PermissionMatrixRole) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPermissionMatrixRole) Get() (v PermissionMatrixRole, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPermissionMatrixRole) Or(d PermissionMatrixRole) PermissionMatrixRole {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -50079,9 +50146,14 @@ type PayoutRun struct {
 	Note       OptString          `json:"note"`
 	ClosedAt   OptDateTime        `json:"closedAt"`
 	Payable    int32              `json:"payable"`
-	NetTotal   Money              `json:"netTotal"`
-	PaidCount  int32              `json:"paidCount"`
-	Version    int64              `json:"version"`
+	// Tổng trước thuế, cùng tập khoản với netTotal (nháp, đã duyệt, đã trả);
+	// grossTotal - taxTotal = netTotal.
+	GrossTotal OptMoney `json:"grossTotal"`
+	// Tổng thuế khấu trừ, cùng tập khoản với netTotal.
+	TaxTotal  OptMoney `json:"taxTotal"`
+	NetTotal  Money    `json:"netTotal"`
+	PaidCount int32    `json:"paidCount"`
+	Version   int64    `json:"version"`
 	// Số khoản bị chặn (chỉ có ở danh sách kỳ).
 	BlockedCount   OptInt32  `json:"blockedCount"`
 	PreparedByName OptString `json:"preparedByName"`
@@ -50151,6 +50223,16 @@ func (s *PayoutRun) GetClosedAt() OptDateTime {
 // GetPayable returns the value of Payable.
 func (s *PayoutRun) GetPayable() int32 {
 	return s.Payable
+}
+
+// GetGrossTotal returns the value of GrossTotal.
+func (s *PayoutRun) GetGrossTotal() OptMoney {
+	return s.GrossTotal
+}
+
+// GetTaxTotal returns the value of TaxTotal.
+func (s *PayoutRun) GetTaxTotal() OptMoney {
+	return s.TaxTotal
 }
 
 // GetNetTotal returns the value of NetTotal.
@@ -50246,6 +50328,16 @@ func (s *PayoutRun) SetClosedAt(val OptDateTime) {
 // SetPayable sets the value of Payable.
 func (s *PayoutRun) SetPayable(val int32) {
 	s.Payable = val
+}
+
+// SetGrossTotal sets the value of GrossTotal.
+func (s *PayoutRun) SetGrossTotal(val OptMoney) {
+	s.GrossTotal = val
+}
+
+// SetTaxTotal sets the value of TaxTotal.
+func (s *PayoutRun) SetTaxTotal(val OptMoney) {
+	s.TaxTotal = val
 }
 
 // SetNetTotal sets the value of NetTotal.
@@ -50882,6 +50974,207 @@ func (s *PermissionInfoScopeType) UnmarshalText(data []byte) error {
 		return nil
 	case PermissionInfoScopeTypePage:
 		*s = PermissionInfoScopeTypePage
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PermissionMatrix
+type PermissionMatrix struct {
+	Rows []PermissionMatrixRow `json:"rows"`
+	// 14 nhóm có cột, đúng thứ tự cột, rồi Nhân viên vận chuyển (hasColumn false);
+	// không có Chủ.
+	Roles []PermissionMatrixRole `json:"roles"`
+}
+
+// GetRows returns the value of Rows.
+func (s *PermissionMatrix) GetRows() []PermissionMatrixRow {
+	return s.Rows
+}
+
+// GetRoles returns the value of Roles.
+func (s *PermissionMatrix) GetRoles() []PermissionMatrixRole {
+	return s.Roles
+}
+
+// SetRows sets the value of Rows.
+func (s *PermissionMatrix) SetRows(val []PermissionMatrixRow) {
+	s.Rows = val
+}
+
+// SetRoles sets the value of Roles.
+func (s *PermissionMatrix) SetRoles(val []PermissionMatrixRole) {
+	s.Roles = val
+}
+
+func (*PermissionMatrix) getPermissionMatrixRes()   {}
+func (*PermissionMatrix) resetPermissionMatrixRes() {}
+
+// Ref: #/components/schemas/PermissionMatrixRole
+type PermissionMatrixRole struct {
+	Key     string   `json:"key"`
+	Name    string   `json:"name"`
+	Version int64    `json:"version"`
+	Ticked  []string `json:"ticked"`
+	// Nhóm có cột trên bảng Phân quyền nhóm.
+	HasColumn bool `json:"hasColumn"`
+}
+
+// GetKey returns the value of Key.
+func (s *PermissionMatrixRole) GetKey() string {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *PermissionMatrixRole) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *PermissionMatrixRole) GetVersion() int64 {
+	return s.Version
+}
+
+// GetTicked returns the value of Ticked.
+func (s *PermissionMatrixRole) GetTicked() []string {
+	return s.Ticked
+}
+
+// GetHasColumn returns the value of HasColumn.
+func (s *PermissionMatrixRole) GetHasColumn() bool {
+	return s.HasColumn
+}
+
+// SetKey sets the value of Key.
+func (s *PermissionMatrixRole) SetKey(val string) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *PermissionMatrixRole) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PermissionMatrixRole) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetTicked sets the value of Ticked.
+func (s *PermissionMatrixRole) SetTicked(val []string) {
+	s.Ticked = val
+}
+
+// SetHasColumn sets the value of HasColumn.
+func (s *PermissionMatrixRole) SetHasColumn(val bool) {
+	s.HasColumn = val
+}
+
+func (*PermissionMatrixRole) setRoleFunctionRes() {}
+
+// Ref: #/components/schemas/PermissionMatrixRow
+type PermissionMatrixRow struct {
+	ID       string    `json:"id"`
+	ParentId NilString `json:"parentId"`
+	// 1: module, 2: nhóm chức năng, 3: chức năng (chỉ cấp này tích được).
+	Level int32                    `json:"level"`
+	Name  string                   `json:"name"`
+	State PermissionMatrixRowState `json:"state"`
+}
+
+// GetID returns the value of ID.
+func (s *PermissionMatrixRow) GetID() string {
+	return s.ID
+}
+
+// GetParentId returns the value of ParentId.
+func (s *PermissionMatrixRow) GetParentId() NilString {
+	return s.ParentId
+}
+
+// GetLevel returns the value of Level.
+func (s *PermissionMatrixRow) GetLevel() int32 {
+	return s.Level
+}
+
+// GetName returns the value of Name.
+func (s *PermissionMatrixRow) GetName() string {
+	return s.Name
+}
+
+// GetState returns the value of State.
+func (s *PermissionMatrixRow) GetState() PermissionMatrixRowState {
+	return s.State
+}
+
+// SetID sets the value of ID.
+func (s *PermissionMatrixRow) SetID(val string) {
+	s.ID = val
+}
+
+// SetParentId sets the value of ParentId.
+func (s *PermissionMatrixRow) SetParentId(val NilString) {
+	s.ParentId = val
+}
+
+// SetLevel sets the value of Level.
+func (s *PermissionMatrixRow) SetLevel(val int32) {
+	s.Level = val
+}
+
+// SetName sets the value of Name.
+func (s *PermissionMatrixRow) SetName(val string) {
+	s.Name = val
+}
+
+// SetState sets the value of State.
+func (s *PermissionMatrixRow) SetState(val PermissionMatrixRowState) {
+	s.State = val
+}
+
+type PermissionMatrixRowState string
+
+const (
+	PermissionMatrixRowStateReady   PermissionMatrixRowState = "ready"
+	PermissionMatrixRowStateWaiting PermissionMatrixRowState = "waiting"
+	PermissionMatrixRowStateLocked  PermissionMatrixRowState = "locked"
+)
+
+// AllValues returns all PermissionMatrixRowState values.
+func (PermissionMatrixRowState) AllValues() []PermissionMatrixRowState {
+	return []PermissionMatrixRowState{
+		PermissionMatrixRowStateReady,
+		PermissionMatrixRowStateWaiting,
+		PermissionMatrixRowStateLocked,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PermissionMatrixRowState) MarshalText() ([]byte, error) {
+	switch s {
+	case PermissionMatrixRowStateReady:
+		return []byte(s), nil
+	case PermissionMatrixRowStateWaiting:
+		return []byte(s), nil
+	case PermissionMatrixRowStateLocked:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PermissionMatrixRowState) UnmarshalText(data []byte) error {
+	switch PermissionMatrixRowState(data) {
+	case PermissionMatrixRowStateReady:
+		*s = PermissionMatrixRowStateReady
+		return nil
+	case PermissionMatrixRowStateWaiting:
+		*s = PermissionMatrixRowStateWaiting
+		return nil
+	case PermissionMatrixRowStateLocked:
+		*s = PermissionMatrixRowStateLocked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -62391,6 +62684,32 @@ func (s *SetProductImageColorRequest) SetColor(val OptString) {
 	s.Color = val
 }
 
+// Ref: #/components/schemas/SetRoleFunctionRequest
+type SetRoleFunctionRequest struct {
+	On      bool  `json:"on"`
+	Version int64 `json:"version"`
+}
+
+// GetOn returns the value of On.
+func (s *SetRoleFunctionRequest) GetOn() bool {
+	return s.On
+}
+
+// GetVersion returns the value of Version.
+func (s *SetRoleFunctionRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetOn sets the value of On.
+func (s *SetRoleFunctionRequest) SetOn(val bool) {
+	s.On = val
+}
+
+// SetVersion sets the value of Version.
+func (s *SetRoleFunctionRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
 // Ref: #/components/schemas/SetShipmentManualStatusRequest
 type SetShipmentManualStatusRequest struct {
 	// Returned không nhận ở đây (chỉ qua nhận hàng hoàn).
@@ -62550,6 +62869,32 @@ func (s *SetStaffAccessRequest) SetWarehouseIds(val []uuid.UUID) {
 
 // SetVersion sets the value of Version.
 func (s *SetStaffAccessRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// Ref: #/components/schemas/SetStaffPermissionsRequest
+type SetStaffPermissionsRequest struct {
+	Ticked  []string `json:"ticked"`
+	Version int64    `json:"version"`
+}
+
+// GetTicked returns the value of Ticked.
+func (s *SetStaffPermissionsRequest) GetTicked() []string {
+	return s.Ticked
+}
+
+// GetVersion returns the value of Version.
+func (s *SetStaffPermissionsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetTicked sets the value of Ticked.
+func (s *SetStaffPermissionsRequest) SetTicked(val []string) {
+	s.Ticked = val
+}
+
+// SetVersion sets the value of Version.
+func (s *SetStaffPermissionsRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
@@ -64889,6 +65234,118 @@ func (s *SoftDeleteRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
+// Ref: #/components/schemas/StaffBasic
+type StaffBasic struct {
+	ID          uuid.UUID `json:"id"`
+	DisplayName string    `json:"displayName"`
+	// Nhóm quyền; null là chưa xếp nhóm.
+	RoleKey           NilString        `json:"roleKey"`
+	HasOwnPermissions bool             `json:"hasOwnPermissions"`
+	IsOwner           bool             `json:"isOwner"`
+	Status            StaffBasicStatus `json:"status"`
+}
+
+// GetID returns the value of ID.
+func (s *StaffBasic) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *StaffBasic) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetRoleKey returns the value of RoleKey.
+func (s *StaffBasic) GetRoleKey() NilString {
+	return s.RoleKey
+}
+
+// GetHasOwnPermissions returns the value of HasOwnPermissions.
+func (s *StaffBasic) GetHasOwnPermissions() bool {
+	return s.HasOwnPermissions
+}
+
+// GetIsOwner returns the value of IsOwner.
+func (s *StaffBasic) GetIsOwner() bool {
+	return s.IsOwner
+}
+
+// GetStatus returns the value of Status.
+func (s *StaffBasic) GetStatus() StaffBasicStatus {
+	return s.Status
+}
+
+// SetID sets the value of ID.
+func (s *StaffBasic) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *StaffBasic) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetRoleKey sets the value of RoleKey.
+func (s *StaffBasic) SetRoleKey(val NilString) {
+	s.RoleKey = val
+}
+
+// SetHasOwnPermissions sets the value of HasOwnPermissions.
+func (s *StaffBasic) SetHasOwnPermissions(val bool) {
+	s.HasOwnPermissions = val
+}
+
+// SetIsOwner sets the value of IsOwner.
+func (s *StaffBasic) SetIsOwner(val bool) {
+	s.IsOwner = val
+}
+
+// SetStatus sets the value of Status.
+func (s *StaffBasic) SetStatus(val StaffBasicStatus) {
+	s.Status = val
+}
+
+type StaffBasicStatus string
+
+const (
+	StaffBasicStatusActive StaffBasicStatus = "active"
+	StaffBasicStatusLocked StaffBasicStatus = "locked"
+)
+
+// AllValues returns all StaffBasicStatus values.
+func (StaffBasicStatus) AllValues() []StaffBasicStatus {
+	return []StaffBasicStatus{
+		StaffBasicStatusActive,
+		StaffBasicStatusLocked,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StaffBasicStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case StaffBasicStatusActive:
+		return []byte(s), nil
+	case StaffBasicStatusLocked:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StaffBasicStatus) UnmarshalText(data []byte) error {
+	switch StaffBasicStatus(data) {
+	case StaffBasicStatusActive:
+		*s = StaffBasicStatusActive
+		return nil
+	case StaffBasicStatusLocked:
+		*s = StaffBasicStatusLocked
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/StaffEmailCheck
 type StaffEmailCheck struct {
 	// Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken.
@@ -65192,6 +65649,263 @@ func (s *StaffMemberStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng
+// MaskedPayoutProfile, không có các trường này.
+// Ref: #/components/schemas/StaffPayoutProfile
+type StaffPayoutProfile struct {
+	Exists        bool        `json:"exists"`
+	Verified      bool        `json:"verified"`
+	HolderMatches bool        `json:"holderMatches"`
+	TaxCommitment bool        `json:"taxCommitment"`
+	IdLast4       string      `json:"idLast4"`
+	TaxCodeLast4  string      `json:"taxCodeLast4"`
+	BankLast4     string      `json:"bankLast4"`
+	BankBin       string      `json:"bankBin"`
+	BankName      string      `json:"bankName"`
+	AccountHolder string      `json:"accountHolder"`
+	VerifiedAt    OptDateTime `json:"verifiedAt"`
+	UpdatedAt     OptDateTime `json:"updatedAt"`
+	Version       int64       `json:"version"`
+	// Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt
+	// không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
+	ApproveNote OptString `json:"approveNote"`
+	// Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
+	VerifiedBy     OptUUID   `json:"verifiedBy"`
+	VerifiedByName OptString `json:"verifiedByName"`
+}
+
+// GetExists returns the value of Exists.
+func (s *StaffPayoutProfile) GetExists() bool {
+	return s.Exists
+}
+
+// GetVerified returns the value of Verified.
+func (s *StaffPayoutProfile) GetVerified() bool {
+	return s.Verified
+}
+
+// GetHolderMatches returns the value of HolderMatches.
+func (s *StaffPayoutProfile) GetHolderMatches() bool {
+	return s.HolderMatches
+}
+
+// GetTaxCommitment returns the value of TaxCommitment.
+func (s *StaffPayoutProfile) GetTaxCommitment() bool {
+	return s.TaxCommitment
+}
+
+// GetIdLast4 returns the value of IdLast4.
+func (s *StaffPayoutProfile) GetIdLast4() string {
+	return s.IdLast4
+}
+
+// GetTaxCodeLast4 returns the value of TaxCodeLast4.
+func (s *StaffPayoutProfile) GetTaxCodeLast4() string {
+	return s.TaxCodeLast4
+}
+
+// GetBankLast4 returns the value of BankLast4.
+func (s *StaffPayoutProfile) GetBankLast4() string {
+	return s.BankLast4
+}
+
+// GetBankBin returns the value of BankBin.
+func (s *StaffPayoutProfile) GetBankBin() string {
+	return s.BankBin
+}
+
+// GetBankName returns the value of BankName.
+func (s *StaffPayoutProfile) GetBankName() string {
+	return s.BankName
+}
+
+// GetAccountHolder returns the value of AccountHolder.
+func (s *StaffPayoutProfile) GetAccountHolder() string {
+	return s.AccountHolder
+}
+
+// GetVerifiedAt returns the value of VerifiedAt.
+func (s *StaffPayoutProfile) GetVerifiedAt() OptDateTime {
+	return s.VerifiedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *StaffPayoutProfile) GetUpdatedAt() OptDateTime {
+	return s.UpdatedAt
+}
+
+// GetVersion returns the value of Version.
+func (s *StaffPayoutProfile) GetVersion() int64 {
+	return s.Version
+}
+
+// GetApproveNote returns the value of ApproveNote.
+func (s *StaffPayoutProfile) GetApproveNote() OptString {
+	return s.ApproveNote
+}
+
+// GetVerifiedBy returns the value of VerifiedBy.
+func (s *StaffPayoutProfile) GetVerifiedBy() OptUUID {
+	return s.VerifiedBy
+}
+
+// GetVerifiedByName returns the value of VerifiedByName.
+func (s *StaffPayoutProfile) GetVerifiedByName() OptString {
+	return s.VerifiedByName
+}
+
+// SetExists sets the value of Exists.
+func (s *StaffPayoutProfile) SetExists(val bool) {
+	s.Exists = val
+}
+
+// SetVerified sets the value of Verified.
+func (s *StaffPayoutProfile) SetVerified(val bool) {
+	s.Verified = val
+}
+
+// SetHolderMatches sets the value of HolderMatches.
+func (s *StaffPayoutProfile) SetHolderMatches(val bool) {
+	s.HolderMatches = val
+}
+
+// SetTaxCommitment sets the value of TaxCommitment.
+func (s *StaffPayoutProfile) SetTaxCommitment(val bool) {
+	s.TaxCommitment = val
+}
+
+// SetIdLast4 sets the value of IdLast4.
+func (s *StaffPayoutProfile) SetIdLast4(val string) {
+	s.IdLast4 = val
+}
+
+// SetTaxCodeLast4 sets the value of TaxCodeLast4.
+func (s *StaffPayoutProfile) SetTaxCodeLast4(val string) {
+	s.TaxCodeLast4 = val
+}
+
+// SetBankLast4 sets the value of BankLast4.
+func (s *StaffPayoutProfile) SetBankLast4(val string) {
+	s.BankLast4 = val
+}
+
+// SetBankBin sets the value of BankBin.
+func (s *StaffPayoutProfile) SetBankBin(val string) {
+	s.BankBin = val
+}
+
+// SetBankName sets the value of BankName.
+func (s *StaffPayoutProfile) SetBankName(val string) {
+	s.BankName = val
+}
+
+// SetAccountHolder sets the value of AccountHolder.
+func (s *StaffPayoutProfile) SetAccountHolder(val string) {
+	s.AccountHolder = val
+}
+
+// SetVerifiedAt sets the value of VerifiedAt.
+func (s *StaffPayoutProfile) SetVerifiedAt(val OptDateTime) {
+	s.VerifiedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *StaffPayoutProfile) SetUpdatedAt(val OptDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetVersion sets the value of Version.
+func (s *StaffPayoutProfile) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetApproveNote sets the value of ApproveNote.
+func (s *StaffPayoutProfile) SetApproveNote(val OptString) {
+	s.ApproveNote = val
+}
+
+// SetVerifiedBy sets the value of VerifiedBy.
+func (s *StaffPayoutProfile) SetVerifiedBy(val OptUUID) {
+	s.VerifiedBy = val
+}
+
+// SetVerifiedByName sets the value of VerifiedByName.
+func (s *StaffPayoutProfile) SetVerifiedByName(val OptString) {
+	s.VerifiedByName = val
+}
+
+func (*StaffPayoutProfile) verifyAffiliatePayoutProfileRes() {}
+
+// Ref: #/components/schemas/StaffPermissions
+type StaffPermissions struct {
+	// Các dòng quyền riêng đang tích; null là theo nhóm, rỗng là không quyền nào.
+	Own []string `json:"own"`
+	// Các dòng của nhóm người đó; rỗng khi chưa xếp nhóm.
+	Role []string `json:"role"`
+	// Version của nhân viên (StaffMember.version).
+	Version int64 `json:"version"`
+	// Khóa quyền riêng đang có hiệu lực mà không dòng nào ở own thể hiện (người
+	// chuyển từ mô hình cũ). Lưu lại quyền riêng thì mất.
+	ExtraKeys []string `json:"extraKeys"`
+	// Khóa kèm của các dòng ở own mà người này chưa có (người chuyển từ mô hình
+	// cũ). Lưu lại quyền riêng thì có thêm.
+	MissingKeys []string `json:"missingKeys"`
+}
+
+// GetOwn returns the value of Own.
+func (s *StaffPermissions) GetOwn() []string {
+	return s.Own
+}
+
+// GetRole returns the value of Role.
+func (s *StaffPermissions) GetRole() []string {
+	return s.Role
+}
+
+// GetVersion returns the value of Version.
+func (s *StaffPermissions) GetVersion() int64 {
+	return s.Version
+}
+
+// GetExtraKeys returns the value of ExtraKeys.
+func (s *StaffPermissions) GetExtraKeys() []string {
+	return s.ExtraKeys
+}
+
+// GetMissingKeys returns the value of MissingKeys.
+func (s *StaffPermissions) GetMissingKeys() []string {
+	return s.MissingKeys
+}
+
+// SetOwn sets the value of Own.
+func (s *StaffPermissions) SetOwn(val []string) {
+	s.Own = val
+}
+
+// SetRole sets the value of Role.
+func (s *StaffPermissions) SetRole(val []string) {
+	s.Role = val
+}
+
+// SetVersion sets the value of Version.
+func (s *StaffPermissions) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetExtraKeys sets the value of ExtraKeys.
+func (s *StaffPermissions) SetExtraKeys(val []string) {
+	s.ExtraKeys = val
+}
+
+// SetMissingKeys sets the value of MissingKeys.
+func (s *StaffPermissions) SetMissingKeys(val []string) {
+	s.MissingKeys = val
+}
+
+func (*StaffPermissions) clearStaffPermissionsRes() {}
+func (*StaffPermissions) getStaffPermissionsRes()   {}
+func (*StaffPermissions) setStaffPermissionsRes()   {}
 
 // Ref: #/components/schemas/StartCustomerImportRequest
 type StartCustomerImportRequest struct {
@@ -72192,8 +72906,12 @@ func (s *VerifyIdentityRequestMethod) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/VerifyProfileRequest
 type VerifyProfileRequest struct {
-	Version int64     `json:"version"`
-	Reason  OptString `json:"reason"`
+	Version int64 `json:"version"`
+	// Lý do duyệt, được lưu nguyên văn. Tên chủ tài khoản khác tên CTV thì bắt
+	// buộc, ít nhất 10 ký tự (thiếu là holder_mismatch); tên khớp thì tùy chọn. Có dãy
+	// từ 9 chữ số, kể cả viết cách bằng khoảng trắng, chấm hay gạch, là
+	// invalid_input.
+	Reason OptString `json:"reason"`
 }
 
 // GetVersion returns the value of Version.

@@ -5,7 +5,7 @@ import { Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { PickField, Suggest } from "../../shared/khung";
-import type { RoleColumn, StaffRow } from "./pendingApi";
+import type { PermissionMatrixRole, StaffBasic } from "../../api";
 import { fold } from "./staffFormRules";
 
 export interface Picked {
@@ -29,8 +29,8 @@ export function PermissionFilter({
   onFilter,
 }: {
   value: Picked;
-  people: readonly StaffRow[];
-  groups: readonly RoleColumn[];
+  people: readonly StaffBasic[];
+  groups: readonly PermissionMatrixRole[];
   onFilter: (v: Picked) => void;
 }) {
   const [nv, setNv] = useState(value.nv);
@@ -97,7 +97,7 @@ function PersonPick({
 }: {
   id: string;
   label: string;
-  people: readonly StaffRow[];
+  people: readonly StaffBasic[];
   value: string;
   onPick: (id: string) => void;
   className?: string;
@@ -114,17 +114,14 @@ function PersonPick({
         placeholder="Gõ tên để tìm nhân viên"
         value={text ?? chosen}
         onValue={setText}
-        items={people.filter((p) => fold(`${p.displayName} ${p.username}`).includes(typed))}
+        items={people.filter((p) => fold(p.displayName).includes(typed))}
         loading={false}
         empty="Không có người này"
         itemKey={(p) => p.id}
         render={(p) => (
           <span className="min-w-0">
             <span className="block truncate">{p.displayName}</span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {p.username}
-              {p.status === "locked" ? " · Đã khóa" : ""}
-            </span>
+            {p.status === "locked" && <span className="block truncate text-xs text-muted-foreground">Đã khóa</span>}
           </span>
         )}
         onBlurCapture={() => {

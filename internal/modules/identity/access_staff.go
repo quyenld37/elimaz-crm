@@ -31,7 +31,7 @@ type AccessInput struct {
 // (ADR-46 nhóm 2), nên hai người thao tác lên nhau cùng lúc thì bên sau thấy kết quả của bên trước. Lỗi trả về thì tx phải
 // lùi (bên gọi trả lỗi từ hàm của WithTenant/WriteTx).
 func SetAccess(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID, version int64, in AccessInput) (Change, error) {
-	if err := checkActor(actor, userID); err != nil {
+	if err := checkActor(actor, permUsersManage, userID); err != nil {
 		return Change{}, err
 	}
 	warehouses, err := normalizeWarehouses(in.WarehouseIDs)
@@ -76,7 +76,7 @@ func SetAccess(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID,
 // userID (ErrGrantExceedsActor), không kết thúc khi shop không còn Chủ hoạt động (ErrLastOwner, lớp chặn cuối), kiểm lại quyền của actor đọc trong transaction (ErrGrantExceedsActor, ErrLocked). Không có nhân
 // viên → ErrStaffNotFound.
 func SetLocked(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID, locked bool) (Change, error) {
-	if err := checkActor(actor, userID); err != nil {
+	if err := checkActor(actor, permUsersManage, userID); err != nil {
 		return Change{}, err
 	}
 	st, err := beginStaff(ctx, tx, actor, userID)
@@ -105,9 +105,10 @@ func checkLock(target StaffRow, locked bool) error {
 	return nil
 }
 
-func checkActor(actor AuthUser, userID uuid.UUID) error {
+// checkActor: actor có quyền manage và không thao tác lên chính mình.
+func checkActor(actor AuthUser, manage Permission, userID uuid.UUID) error {
 	switch {
-	case !Can(actor, permUsersManage, nil):
+	case !Can(actor, manage, nil):
 		return ErrGrantExceedsActor
 	case userID == actor.UserID:
 		return ErrSelfModify

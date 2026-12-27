@@ -1,5 +1,5 @@
 // Ô chữ có nhãn và dòng lỗi, dùng chung giữa các khối của form sản phẩm.
-import { useId, type ComponentProps } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
@@ -36,5 +36,14 @@ export function TextField({
       />
       {error !== undefined && <FieldError>{error}</FieldError>}
     </Field>
+  );
+}
+
+/** Khóa cả cụm ô khi thiếu quyền ghi chúng; `contents` nên bố cục giữ nguyên. */
+export function Gate({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <fieldset disabled={!on} className="contents">
+      {children}
+    </fieldset>
   );
 }

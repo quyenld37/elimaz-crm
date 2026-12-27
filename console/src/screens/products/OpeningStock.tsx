@@ -21,6 +21,7 @@ export function OpeningStock({
   warehouseId,
   supplierId,
   locked,
+  canSupplier,
   canAddSupplier,
   error,
   onWarehouse,
@@ -32,6 +33,8 @@ export function OpeningStock({
   supplierId: string;
   /** Phiếu đã lập: không đổi cửa hàng, nhà cung cấp được nữa. */
   locked: boolean;
+  /** Chọn nhà cung cấp làm phiếu thành phiếu nhập nhà cung cấp (inventory.receipt.create). */
+  canSupplier: boolean;
   canAddSupplier: boolean;
   error: string | undefined;
   onWarehouse: (id: string) => void;
@@ -68,7 +71,7 @@ export function OpeningStock({
           <div className="flex gap-2">
             <Select
               value={supplierId === "" ? NONE : supplierId}
-              disabled={locked}
+              disabled={locked || !canSupplier}
               onValueChange={(v) => {
                 onSupplier(v === NONE ? "" : v);
               }}
