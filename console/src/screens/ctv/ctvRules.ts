@@ -190,8 +190,22 @@ export const METHOD_TEXT: Readonly<Record<VerifyIdentityRequest["method"], strin
 };
 export const METHODS = ["in_person", "video_call", "vneid", "other"] as const;
 
-/** Ghi chú xác thực không được chứa số giấy tờ (cùng luật máy chủ: từ 9 số liền, bỏ cách, chấm, gạch). */
-export const hasIdNumber = (note: string) => /\d{9,}/u.test(note.replace(/[ .-]/gu, ""));
+/**
+ * Lỗi của ghi chú xác thực và lý do duyệt khi có dãy từ 9 chữ số; undefined: gửi được. Cùng luật hasLongNumber của
+ * internal/modules/affiliate/affiliates.go: bỏ khoảng trắng (kể cả xuống dòng), chấm, mọi loại gạch rồi mới đếm.
+ */
+export const longNumberError = (note: string) =>
+  /[0-9]{9,}/u.test(note.replace(/[.\p{White_Space}\p{Pd}]/gu, ""))
+    ? "Có dãy từ 9 chữ số, tính cả khi viết cách, chấm, gạch. Bỏ số đó đi; ngày giờ thì viết 26/12/2026 lúc 9 giờ."
+    : undefined;
+
+export const REASON_SHORT = "Ghi lý do, ít nhất 10 ký tự";
+/** Lỗi của lý do duyệt khi tên chủ tài khoản khác tên CTV: 10 đến 500 ký tự, đếm như máy chủ (biểu tượng là 1). */
+export function approveReasonError(reason: string): string | undefined {
+  const n = Array.from(reason.trim()).length;
+  if (n > 500) return `Lý do dài ${String(n)} ký tự, tối đa 500`;
+  return longNumberError(reason) ?? (n < 10 ? REASON_SHORT : undefined);
+}
 
 export interface AdjustDraft {
   sign: "add" | "sub";

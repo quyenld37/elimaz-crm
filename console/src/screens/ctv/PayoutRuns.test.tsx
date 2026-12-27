@@ -284,9 +284,46 @@ describe("Chuyển lỗi", () => {
 });
 
 describe("số trên màn", () => {
-  it("Thực nhận, số khoản, đã trả là số máy chủ trả, không tự cộng lại", async () => {
+  it("ba tổng của bản giả: chỉ khoản nháp, đã duyệt, đã trả; Tổng trừ Thuế bằng Thực nhận", () => {
+    const seen = new Set<string>();
+    let taxed = 0;
+    for (const { id } of runsNow()) {
+      const { run, payouts } = detailOf(id);
+      const pay = payouts.filter((p) => ["draft", "approved", "paid"].includes(p.status));
+      for (const p of payouts) seen.add(p.status);
+      const sum = (of: (p: (typeof pay)[number]) => number) => pay.reduce((n, p) => n + of(p), 0);
+      expect([run.grossTotal, run.taxTotal, run.netTotal]).toEqual([
+        sum((p) => p.gross),
+        sum((p) => p.taxWithheld),
+        sum((p) => p.net),
+      ]);
+      expect((run.grossTotal ?? 0) - (run.taxTotal ?? 0)).toBe(run.netTotal);
+      expect(runsNow().find((r) => r.id === id)).toMatchObject({ grossTotal: run.grossTotal, taxTotal: run.taxTotal });
+      taxed += run.taxTotal ?? 0;
+    }
+    expect(taxed).toBeGreaterThan(0);
+    for (const s of ["blocked", "carried", "failed"]) expect(seen).toContain(s);
+  });
+
+  it("máy chủ chưa trả tổng và thuế: chỉ hiện Thực nhận, không có 0đ giả", async () => {
     const d = approvedRun();
-    const odd = { netTotal: 7_654_321, payable: 77, paidCount: 33 };
+    open(`/ctv/ky-chi?ky=${d.run.id}`, {
+      edit: (path, body) => {
+        if (!path.includes(d.run.id)) return body;
+        const run: Partial<PayoutRun> = { ...d.run };
+        delete run.grossTotal;
+        delete run.taxTotal;
+        return { ...d, run };
+      },
+    });
+    const footer = (await screen.findByText(/^Tổng cộng/u)).closest("tr");
+    expect(footer?.textContent.match(/đ/gu)).toHaveLength(1);
+    expect(footer?.textContent).toContain(d.run.netTotal.toLocaleString("vi-VN"));
+  });
+
+  it("ba tổng, số khoản, đã trả là số máy chủ trả, không tự cộng lại", async () => {
+    const d = approvedRun();
+    const odd = { grossTotal: 8_111_222, taxTotal: 456_901, netTotal: 7_654_321, payable: 77, paidCount: 33 };
     open(`/ctv/ky-chi?ky=${d.run.id}`, {
       edit: (path, body) =>
         path.includes(d.run.id) && typeof body === "object" && body !== null && "run" in body
@@ -294,7 +331,11 @@ describe("số trên màn", () => {
           : body,
     });
     const footer = (await screen.findByText("Tổng cộng 77 khoản")).closest("tr");
-    expect(footer?.textContent).toContain("7.654.321");
+    expect([...(footer?.cells ?? [])].slice(1, 4).map((c) => c.textContent.replace(/\D/gu, ""))).toEqual([
+      "8111222",
+      "456901",
+      "7654321",
+    ]);
     expect(screen.getByText("Đã trả 33/77")).toBeTruthy();
   });
 });

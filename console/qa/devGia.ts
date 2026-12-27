@@ -16,7 +16,7 @@ import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
-import { tongQuanGia } from "./fakeTongQuan.ts";
+import { meTheoThu, tongQuanGia } from "./fakeTongQuan.ts";
 import { xemDuLieuGia } from "./fakeXemDuLieu.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 import { ACCOUNT_COOKIE, accountFromCookie, accountPerms, asAccount, forAccount } from "./taiKhoanGia.ts";
@@ -191,7 +191,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             : undefined;
         send(
           denied ??
-          ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
+            ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
@@ -224,7 +224,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         typeof body === "object" &&
         body !== null
       ) {
-        res.end(JSON.stringify({ ...body, authMode: "password" }));
+        res.end(JSON.stringify(meTheoThu({ ...body, authMode: "password" }, req.headers.referer)));
         return;
       }
       res.end(r.status === 204 ? "" : JSON.stringify(body));

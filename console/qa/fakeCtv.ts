@@ -13,12 +13,13 @@ import type {
   FullPayoutProfile,
   LedgerEntry,
   MaskedPayoutProfile,
+  StaffPayoutProfile,
   PayoutRunList,
   WebAffiliateLink,
 } from "../src/api/index.ts";
 import { caiDatGia } from "./fakeCtvCaiDat.ts";
 import { deliverCtvOrder, seedCtvOrder } from "./fakeDon.ts";
-import { kyChi, type PastPayout } from "./fakeKyChi.ts";
+import { ME, OTHER, kyChi, type PastPayout } from "./fakeKyChi.ts";
 
 const DAY = 86_400_000;
 /** Chờ sau giao mới được duyệt, ngưỡng chi, mức bắt đầu khấu trừ thuế: như cài đặt mặc định. */
@@ -38,6 +39,8 @@ export interface FakeCtvRow {
   affiliate: Affiliate;
   /** Hồ sơ nhận tiền, số đầy đủ (bịa); chỉ reveal trả ra nguyên, đường khác qua `masked`. */
   profile: FullPayoutProfile | null;
+  /** Lần duyệt hồ sơ nhận tiền gần nhất. Để riêng: kết quả PUT và xem số đầy đủ không có phần này. */
+  approval?: Pick<StaffPayoutProfile, "approveNote" | "verifiedBy" | "verifiedByName">;
   /** Cũ trước, mới sau. */
   ledger: LedgerEntry[];
   ordersRecent: number;
@@ -504,6 +507,8 @@ function build(i: number, status: AffiliateStatus, erased = false): FakeCtvRow {
     ordersRecent: 0,
     deliveredRecent: 0,
   };
+  // Hồ sơ duyệt từ trước khi máy chủ giữ lý do: biết ai duyệt, không có lý do.
+  if (row.profile?.verified === true) row.approval = { verifiedBy: OTHER, verifiedByName: "Thu Hà" };
   if (approved && !erased) history(row, i, joinedDays);
   return row;
 }
@@ -686,10 +691,17 @@ function linksOf(r: FakeCtvRow): WebAffiliateLink[] {
     }));
 }
 
+/** Hồ sơ cho nhân viên: thêm ai duyệt và lý do; CTV đã xóa thì không trả lý do (staffProfileOut của máy chủ). */
+function staffProfileOf(r: FakeCtvRow): StaffPayoutProfile {
+  const out: StaffPayoutProfile = { ...profileOf(r), ...r.approval };
+  if (r.affiliate.erasedAt !== undefined) delete out.approveNote;
+  return out;
+}
+
 const detail = (r: FakeCtvRow): AffiliateDetail => ({
   affiliate: view(r.affiliate),
   balances: balancesOf(r),
-  profile: profileOf(r),
+  profile: staffProfileOf(r),
   links: linksOf(r),
 });
 
@@ -889,11 +901,14 @@ function save(r: FakeCtvRow, next: Affiliate): Answer {
 const stale = (r: FakeCtvRow, body: Record<string, unknown>) =>
   body.version === r.affiliate.version ? undefined : fail(409, "version_conflict");
 
+/** Như hasLongNumber của internal/modules/affiliate/affiliates.go. */
+const hasLongNumber = (s: string) => /[0-9]{9,}/u.test(s.replace(/[.\p{White_Space}\p{Pd}]/gu, ""));
+
 function verify(r: FakeCtvRow, body: Record<string, unknown>): Answer {
   const method = text(body.method);
   const note = text(body.note);
   if (!["in_person", "video_call", "vneid", "other"].includes(method)) return fail(422, "invalid_input");
-  if (length(note) > 200 || /\d{9,}/u.test(note.replace(/[ .-]/gu, ""))) return fail(422, "invalid_input");
+  if (length(note) > 200 || hasLongNumber(note)) return fail(422, "invalid_input");
   const old = stale(r, body);
   if (old !== undefined) return old;
   const a = r.affiliate;
@@ -1012,6 +1027,7 @@ function putProfile(r: FakeCtvRow, body: Record<string, unknown>): Answer {
   if (a.erasedAt !== undefined || a.status === "closed" || a.status === "rejected")
     return fail(422, "invalid_transition");
   const taxCode = tax === "" ? idNumber : tax;
+  delete r.approval;
   r.profile = {
     exists: true,
     verified: false,
@@ -1032,15 +1048,22 @@ function putProfile(r: FakeCtvRow, body: Record<string, unknown>): Answer {
   return { status: 200, body: profileOf(r) };
 }
 
-function verifyProfile(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+function verifyProfile(r: FakeCtvRow, body: Record<string, unknown>, by: string): Answer {
+  const reason = text(body.reason);
+  if (length(reason) > 500 || hasLongNumber(reason)) return fail(422, "invalid_input");
   if (r.affiliate.erasedAt !== undefined) return fail(422, "invalid_transition");
   const p = r.profile;
   if (p === null) return fail(404, "not_found");
   if (p.version !== body.version) return fail(409, "version_conflict");
-  if (!p.holderMatches && Buffer.byteLength(text(body.reason)) < 10) return fail(422, "holder_mismatch");
+  if (!p.holderMatches && length(reason) < 10) return fail(422, "holder_mismatch");
   const now = new Date().toISOString();
   r.profile = { ...p, verified: true, verifiedAt: now, updatedAt: now, version: p.version + 1 };
-  return { status: 200, body: profileOf(r) };
+  r.approval = {
+    ...(reason === "" ? {} : { approveNote: reason }),
+    verifiedBy: by === "Thu Hà" ? OTHER : ME,
+    verifiedByName: by,
+  };
+  return { status: 200, body: staffProfileOf(r) };
 }
 
 /** Số đầy đủ, chỉ đường này trả ra; không lưu câu trả lời: gửi lại cùng khóa thì 409 (no-replay). */
@@ -1186,7 +1209,9 @@ export function ctvGia(
     const call = `${method} ${sub}`;
     if (call === "PUT payout-profile") return manage ? once(idem, () => putProfile(row, body)) : fail(403, "forbidden");
     if (call === "POST payout-profile/verify")
-      return can("affiliate.payout.approve") ? once(idem, () => verifyProfile(row, body)) : fail(403, "forbidden");
+      return can("affiliate.payout.approve")
+        ? once(idem, () => verifyProfile(row, body, nameOf(off)))
+        : fail(403, "forbidden");
     if (call === "POST payout-profile/reveal")
       return can("affiliate.payout_profile.read") ? reveal(row, idem) : fail(403, "forbidden");
     return undefined;

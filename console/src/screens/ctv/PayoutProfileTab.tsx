@@ -5,7 +5,7 @@ import { BadgeCheck, Eye, Pencil, TriangleAlert, WalletCards } from "lucide-reac
 import {
   verifyAffiliatePayoutProfile,
   type AffiliateDetail,
-  type MaskedPayoutProfile,
+  type StaffPayoutProfile,
   type VerifyProfileRequest,
 } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -25,7 +25,7 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { Note, useAct } from "./AffiliateActions";
-import { hasIdNumber } from "./ctvRules";
+import { REASON_SHORT, approveReasonError } from "./ctvRules";
 import { PayoutProfileForm } from "./PayoutProfileForm";
 import { RevealDialog } from "./RevealDialog";
 
@@ -56,7 +56,7 @@ export function PayoutProfileTab({ detail }: { detail: AffiliateDetail }) {
           }
           className="flex flex-col gap-4"
         >
-          {!p.holderMatches && <Mismatch holder={p.accountHolder} name={a.fullName} verified={p.verified} />}
+          {!p.holderMatches && <Mismatch profile={p} name={a.fullName} />}
           <Facts profile={p} />
           {(edit || verify || reveal) && (
             <div className="flex flex-wrap justify-end gap-2 border-t pt-4 max-md:[&>*]:flex-1">
@@ -139,14 +139,18 @@ function TabButton({
   );
 }
 
-function Mismatch({ holder, name, verified }: { holder: string; name: string; verified: boolean }) {
+function Mismatch({ profile: p, name }: { profile: StaffPayoutProfile; name: string }) {
   return (
     <Alert className="border-st-amber-line bg-st-amber-bg text-st-amber-fg">
       <TriangleAlert />
       <AlertTitle>Tên chủ tài khoản khác tên CTV</AlertTitle>
       <AlertDescription className="break-words text-st-amber-fg">
-        Chủ tài khoản {holder}, CTV {name}.{" "}
-        {verified ? "Đã được duyệt kèm lý do." : "Hỏi lại CTV trước khi duyệt, lúc duyệt phải ghi lý do."}
+        Chủ tài khoản {p.accountHolder}, CTV {name}.{" "}
+        {!p.verified
+          ? "Hỏi lại CTV trước khi duyệt, lúc duyệt phải ghi lý do."
+          : p.approveNote === undefined
+            ? "Đã được duyệt."
+            : "Đã được duyệt kèm lý do."}
       </AlertDescription>
     </Alert>
   );
@@ -154,7 +158,7 @@ function Mismatch({ holder, name, verified }: { holder: string; name: string; ve
 
 const tail = (last4: string) => (last4 === "" ? "Chưa có" : `•••• ${last4}`);
 
-function Facts({ profile: p }: { profile: MaskedPayoutProfile }) {
+function Facts({ profile: p }: { profile: StaffPayoutProfile }) {
   const items = [
     { label: "Số CCCD", value: tail(p.idLast4) },
     { label: "Mã số thuế", value: tail(p.taxCodeLast4) },
@@ -164,6 +168,7 @@ function Facts({ profile: p }: { profile: MaskedPayoutProfile }) {
     { label: "Chủ tài khoản", value: p.accountHolder },
     ...(p.updatedAt === undefined ? [] : [{ label: "Sửa lần cuối", value: formatDate(p.updatedAt) }]),
     ...(p.verifiedAt === undefined ? [] : [{ label: "Ngày duyệt", value: formatDate(p.verifiedAt) }]),
+    ...(p.verified && p.verifiedByName !== undefined ? [{ label: "Người duyệt", value: p.verifiedByName }] : []),
   ];
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
@@ -173,6 +178,12 @@ function Facts({ profile: p }: { profile: MaskedPayoutProfile }) {
           <dd className="font-semibold break-words tabular-nums">{x.value}</dd>
         </div>
       ))}
+      {p.verified && p.approveNote !== undefined && (
+        <div className="col-span-full min-w-0">
+          <dt className="text-small text-foreground-mid">Lý do duyệt</dt>
+          <dd className="wrap-anywhere whitespace-pre-wrap">{p.approveNote}</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -195,11 +206,7 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
     onClose,
   );
   const need = !p.holderMatches;
-  const reasonError = hasIdNumber(reason)
-    ? "Không ghi số giấy tờ, số tài khoản vào lý do"
-    : need && Array.from(reason.trim()).length < 10
-      ? "Ghi lý do, ít nhất 10 chữ"
-      : undefined;
+  const reasonError = need ? approveReasonError(reason) : undefined;
   const stale = p.version !== version && !act.busy;
   const error = stale ? "Thông tin vừa được sửa. Đóng hộp, xem lại bản mới rồi duyệt." : act.message;
   const close = () => {
@@ -219,18 +226,17 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
             <span className="font-semibold">{a.fullName}</span>
             <span className="text-foreground-mid tabular-nums"> · {a.code ?? "Chưa có mã"}</span>
           </div>
-          {need && <Mismatch holder={p.accountHolder} name={a.fullName} verified={false} />}
+          {need && <Mismatch profile={p} name={a.fullName} />}
           <Facts profile={p} />
           {need && (
             <Note
               id="ctv-ly-do-duyet"
               label="Lý do *"
               placeholder="VD: tài khoản của mẹ, đã gọi hỏi CTV"
-              help="Ít nhất 10 chữ. Không ghi số giấy tờ, số tài khoản."
-              max={500}
+              help="Từ 10 đến 500 ký tự. Không ghi số giấy tờ, số tài khoản."
               disabled={act.busy}
               value={reason}
-              error={tried ? reasonError : undefined}
+              error={tried || reasonError !== REASON_SHORT ? reasonError : undefined}
               onChange={setReason}
             />
           )}
@@ -244,7 +250,7 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
           onCancel={close}
           onConfirm={() => {
             setTried(true);
-            if (need && reasonError !== undefined) return;
+            if (reasonError !== undefined) return;
             void act.run({ id: a.id, version, ...(need ? { reason: reason.trim() } : {}) });
           }}
         />

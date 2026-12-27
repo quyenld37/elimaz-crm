@@ -240,6 +240,45 @@ describe("Duyệt và quyền", () => {
     press("Duyệt", box);
     await screen.findByText("Đã duyệt", { selector: "[data-payout-status] *" });
     expect(fake.writes).toHaveLength(1);
+    expect(await screen.findByText("Tài khoản của mẹ, đã gọi hỏi")).toBeTruthy();
+    expect(screen.getByText("Người duyệt").nextElementSibling?.textContent).toBe("Quyên");
+  });
+
+  it("sửa hồ sơ thì lý do và người duyệt cũ biến mất; lý do có dãy 9 số thì báo ngay, không gửi", async () => {
+    const r = differs;
+    const url = (sub: string) => new URL(`http://gia/api/v1/affiliates/${r.affiliate.id}/payout-profile${sub}`);
+    if (r.profile?.verified !== true)
+      ctvGia("POST", url("/verify"), { version: r.profile?.version, reason: "Tài khoản của mẹ, đã gọi hỏi" });
+    // Xem số đầy đủ và PUT của máy chủ không có lý do.
+    expect(ctvGia("POST", url("/reveal"), {})?.body).not.toHaveProperty("approveNote");
+    open(r);
+    await screen.findByText("Lý do duyệt");
+    const put = ctvGia("PUT", url(""), {
+      ...NEW,
+      bankBin: "970436",
+      bankName: "Vietcombank",
+      accountHolder: "NGUOI THU",
+      taxCommitment: false,
+      version: r.profile?.version,
+    });
+    expect(put?.status).toBe(200);
+    expect(put?.body).not.toHaveProperty("approveNote");
+    cleanup();
+    open(r);
+    fireEvent.click(await screen.findByRole("button", { name: "Duyệt thông tin" }));
+    expect(screen.queryByText("Lý do duyệt")).toBeNull();
+    expect(screen.queryByText("Người duyệt")).toBeNull();
+    const box = await screen.findByRole("dialog", { name: "Duyệt thông tin nhận tiền" });
+    fireEvent.change(within(box).getByLabelText(/^Lý do/u), { target: { value: "Đã gọi 26-12-2026 9 giờ" } });
+    expect(within(box).getByText(/dãy từ 9 chữ số/u)).toBeTruthy();
+    press("Duyệt", box);
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it("duyệt từ trước, không có lý do: không hiện dòng Lý do", async () => {
+    open(rowOf((x) => x.profile?.verified === true && x.approval?.approveNote === undefined));
+    await screen.findByText("Người duyệt");
+    expect(screen.queryByText("Lý do duyệt")).toBeNull();
   });
 
   it("chỉ có quyền xem: không có nút nào, vẫn thấy 4 số cuối", async () => {

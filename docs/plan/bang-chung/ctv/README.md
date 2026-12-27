@@ -112,7 +112,21 @@ Sau tất cả, tổng sổ vẫn bằng số dư ở cả 60 CTV.
 - Quy tắc Riêng CTV chọn "Một sản phẩm" mà bỏ trống vẫn lưu, và áp cho mọi sản phẩm. Nay không lưu được. Có test.
 - Cần xem ở máy tính bảng: tên CTV và lý do bị bóp, mỗi dòng một chữ cái. Nay xếp dọc khi khối hẹp.
 - Lịch sử số dư và bảng kỳ chi ở máy tính bảng: cột Loại, cột CTV quá hẹp. Đã nới.
-- Bản giả tính 10% cho mọi đơn dù quy tắc áo sơ mi là 8%, KOC là 15%. Đã sửa. Ảnh `4-*`, `5-*` chụp trước đó còn số cũ.
+- Bản giả tính 10% cho mọi đơn dù quy tắc áo sơ mi là 8%, KOC là 15%. Đã sửa, ảnh `4-*`, `5-*` đã chụp lại.
+
+## Lý do duyệt và ba tổng của kỳ chi (CTV-6)
+
+Chụp ở 1512, 768, 375, vẫn với dữ liệu giả.
+
+| Xem gì | Ảnh |
+|---|---|
+| Đã duyệt: có Người duyệt và Lý do duyệt, lý do 500 ký tự có xuống dòng và chuỗi dính liền | `9-nhan-tien-ly-do-dai`, cuối trang ở 375: `9-nhan-tien-ly-do-dai-cuoi` |
+| Duyệt từ trước, không có lý do: không hiện dòng Lý do | `9-nhan-tien-khong-ly-do` |
+| Lý do có dãy từ 9 chữ số ("26-12-2026 9 giờ"): báo ngay dưới ô | `9-hop-duyet-day-so` |
+| Kỳ chi có một khoản chịu thuế | `9-ky-chi-khoan-chiu-thue` |
+| Dòng Tổng cộng đủ Tổng, Thuế, Thực nhận | `9-ky-chi-ba-tong` |
+
+Ghép `main` mới làm `?thu=bo-<quyền>` và `la-thu-ha` của bản giả mất tác dụng. Đã sửa, có test trong `devGia.test.ts`.
 
 ## Khác plan, cần chủ shop biết
 

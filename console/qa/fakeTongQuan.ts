@@ -186,6 +186,17 @@ const BLOCK_OF: Readonly<Record<string, string>> = {
   "/reports/inventory/stock/totals": "ton-kho",
 };
 
+/** ?thu= trên /me: bo-<quyền> bỏ quyền đó, la-thu-ha là người thứ hai (kỳ chi CTV). Chạy sau forAccount, vì nó đặt lại quyền. */
+export function meTheoThu(body: unknown, referer: string | undefined): unknown {
+  if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
+  const cases = new Set(new URL(referer ?? "/", "http://gia").searchParams.get("thu")?.split(",") ?? []);
+  const grants = body.grants.filter(
+    (g: unknown) =>
+      !(typeof g === "object" && g !== null && "permission" in g && cases.has(`bo-${String(g.permission)}`)),
+  );
+  return { ...body, ...(cases.has("la-thu-ha") ? { userId: OTHER } : {}), grants };
+}
+
 /** Trả lời riêng của Tổng quan; undefined: để API giả chung trả lời. */
 export function tongQuanGia(
   url: URL,
@@ -204,10 +215,7 @@ export function tongQuanGia(
       permission,
       scope: { type: "all", id: "" },
     }));
-    const grants = [...body.grants, ...extra].filter((g) => !cases.has(`bo-${g.permission}`));
-    // Đăng nhập là người thứ hai, để thử việc cần hai người (kỳ chi CTV).
-    const second = cases.has("la-thu-ha") ? { userId: OTHER } : {};
-    return { ...me, body: { ...body, ...second, grants } };
+    return { ...me, body: { ...body, grants: [...body.grants, ...extra] } };
   }
   if (path === "/inventory/warehouses") {
     // Màn khác vẫn dùng kho của API giả chung.

@@ -73,7 +73,7 @@ import {
   TIER_TEXT,
   adjustPreview,
   erasePhrase,
-  hasIdNumber,
+  longNumberError,
   primaryOf,
   samePhrase,
   validateAdjust,
@@ -318,7 +318,8 @@ export function Note({
   help?: string;
   error?: string | undefined;
   disabled: boolean;
-  max: number;
+  /** Bỏ trống: không cắt chữ khi gõ, nơi gọi tự báo quá dài. */
+  max?: number;
   onChange: (v: string) => void;
 }) {
   return (
@@ -396,7 +397,7 @@ function VerifyPopup(p: PopupProps) {
     "Chưa lưu được xác thực",
     p.onClose,
   );
-  const noteError = hasIdNumber(note) ? "Không ghi số giấy tờ vào ghi chú" : undefined;
+  const noteError = longNumberError(note);
   return (
     <ActPopup
       {...p}

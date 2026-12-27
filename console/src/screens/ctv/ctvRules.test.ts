@@ -1,7 +1,14 @@
 // Luật của hồ sơ CTV (plan việc 2): nút nào hiện, khóa vì sao; xem trước số dư khi điều chỉnh.
 import { describe, expect, it } from "vitest";
 import type { AffiliateDetail, AffiliateStatus } from "../../api";
-import { actionsOf, adjustPreview, identityWarning, validateAdjust } from "./ctvRules";
+import {
+  actionsOf,
+  adjustPreview,
+  approveReasonError,
+  identityWarning,
+  longNumberError,
+  validateAdjust,
+} from "./ctvRules";
 
 const ALL = ["affiliate.manage", "affiliate.adjust", "affiliate.settings.manage"];
 const can = (perms: readonly string[]) => (p: string) => perms.includes(p);
@@ -141,5 +148,38 @@ describe("sửa thông tin: báo mất xác thực", () => {
 
   it("chưa xác thực thì không có gì để mất", () => {
     expect(identityWarning(who("pending", false), { fullName: "Trần B", phone: "0987654321" })).toBeNull();
+  });
+});
+
+describe("ghi chú, lý do có dãy số dài (hasLongNumber của máy chủ)", () => {
+  it.each([
+    "CCCD 001122334",
+    "SĐT 0987 000 111",
+    "0987.000.111",
+    "0987-000-111",
+    "0987\u2013000\u2014111",
+    "0987\u00a0000\n111",
+    "Gọi ngày 26-12-2026 9 giờ",
+  ])("chặn: %j", (s) => {
+    expect(longNumberError(s)).toBeDefined();
+    expect(approveReasonError(`${s} đã hỏi CTV`)).toBe(longNumberError(s));
+  });
+
+  it.each([
+    "Mã phiếu 12345678",
+    "Gọi ngày 26-12-2026",
+    "Gọi 26/12/2026 lúc 9 giờ",
+    "1234/56789",
+    "12345678 và 12345678",
+    "",
+  ])("không chặn nhầm: %j", (s) => {
+    expect(longNumberError(s)).toBeUndefined();
+  });
+
+  it("10 đến 500 ký tự, bỏ khoảng trắng hai đầu, biểu tượng tính là 1", () => {
+    expect(approveReasonError(`  ${"ă".repeat(9)}  `)).toMatch(/ít nhất 10/u);
+    expect(approveReasonError("ă".repeat(10))).toBeUndefined();
+    expect(approveReasonError("😀".repeat(500))).toBeUndefined();
+    expect(approveReasonError("a".repeat(501))).toBe("Lý do dài 501 ký tự, tối đa 500");
   });
 });

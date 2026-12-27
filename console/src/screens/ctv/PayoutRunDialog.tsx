@@ -546,6 +546,11 @@ function Payable({
     );
   }
   const total = `Tổng cộng ${formatCount(run.payable)} khoản`;
+  // Số máy chủ trả; bản máy chủ cũ chưa có hai tổng này thì chỉ hiện Thực nhận.
+  const sums =
+    run.grossTotal === undefined || run.taxTotal === undefined
+      ? undefined
+      : { gross: run.grossTotal, tax: run.taxTotal };
   const buttons = (p: Payout) =>
     canPay &&
     p.status === "approved" && (
@@ -600,11 +605,29 @@ function Payable({
         </ul>
         <div className="flex items-center justify-between gap-3 border-t bg-muted p-3 font-semibold">
           <span>{total}</span>
-          <span className="text-right">
-            <span className="block text-xs font-normal text-foreground-mid">Thực nhận</span>
-            <Money value={run.netTotal} className="text-base" />
-          </span>
+          {sums === undefined && (
+            <span className="text-right">
+              <span className="block text-xs font-normal text-foreground-mid">Thực nhận</span>
+              <Money value={run.netTotal} className="text-base" />
+            </span>
+          )}
         </div>
+        {sums !== undefined && (
+          <dl className="grid grid-cols-[1fr_auto] items-baseline gap-y-1 bg-muted px-3 pb-3 [&>dd]:text-right [&>dt]:text-foreground-mid">
+            <dt>Tổng</dt>
+            <dd>
+              <Money value={sums.gross} />
+            </dd>
+            <dt>Thuế</dt>
+            <dd>
+              <Money value={sums.tax} />
+            </dd>
+            <dt>Thực nhận</dt>
+            <dd>
+              <Money value={run.netTotal} className="text-base font-semibold" />
+            </dd>
+          </dl>
+        )}
       </Section>
     );
   }
@@ -645,9 +668,19 @@ function Payable({
         </TableBody>
         <TableFooter>
           <TableRow className="hover:bg-transparent">
-            <TableCell className="pl-4 font-semibold" colSpan={3}>
+            <TableCell className="pl-4 font-semibold" colSpan={sums === undefined ? 3 : 1}>
               {total}
             </TableCell>
+            {sums !== undefined && (
+              <>
+                <TableCell className="text-right">
+                  <Money value={sums.gross} className="font-semibold" />
+                </TableCell>
+                <TableCell className="text-right">
+                  <Money value={sums.tax} className="font-semibold" />
+                </TableCell>
+              </>
+            )}
             <TableCell className="text-right">
               <Money value={run.netTotal} className="text-base font-semibold" />
             </TableCell>

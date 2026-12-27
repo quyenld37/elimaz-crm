@@ -23,7 +23,14 @@ interface FakePayout extends Payout {
 }
 type RunBase = Omit<
   PayoutRun,
-  "payable" | "netTotal" | "paidCount" | "blockedCount" | "preparedByName" | "approvedByName"
+  | "payable"
+  | "grossTotal"
+  | "taxTotal"
+  | "netTotal"
+  | "paidCount"
+  | "blockedCount"
+  | "preparedByName"
+  | "approvedByName"
 >;
 interface FakeRun {
   run: RunBase;
@@ -158,13 +165,14 @@ export function kyChi(deps: Deps) {
   });
 
   const totals = (ps: readonly Payout[]) => {
+    // Ba tổng cùng một tập khoản, như SumPayouts của máy chủ.
     const pay = ps.filter((p) => PAYABLE.includes(p.status));
+    const sum = (of: (p: Payout) => number) => pay.reduce((n, p) => n + of(p), 0);
     return {
       payable: pay.length,
-      netTotal: Math.max(
-        pay.reduce((n, p) => n + p.net, 0),
-        0,
-      ),
+      grossTotal: sum((p) => p.gross),
+      taxTotal: sum((p) => p.taxWithheld),
+      netTotal: sum((p) => p.net),
       paidCount: ps.filter((p) => p.status === "paid").length,
     };
   };
