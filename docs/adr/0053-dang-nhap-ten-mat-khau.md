@@ -3,7 +3,7 @@
 Trạng thái: chờ reviewer (PR PQ-7, 26/12/2026; sửa 27/12/2026 theo reviewer). Thay ADR-35; sửa ADR-18 (câu "không dùng cookie để xác thực") và ADR-46
 nhóm 2. Hướng đi do chủ shop chốt 24/12/2026: đăng nhập thẳng như Nhanh, không qua Cloudflare Access, 2 lớp làm sau.
 Ngày: 26/12/2026
-Kiểm bằng: test ở mục "Kiểm ở đâu" (chưa có, viết ở Bước 2 của PQ-7). Yêu cầu gốc: `docs/plan/ky-thuat/phan-quyen-may-chu.md`,
+Kiểm bằng: test ở mục "Kiểm ở đâu". Yêu cầu gốc: `docs/plan/ky-thuat/phan-quyen-may-chu.md`,
 mục PR PQ-7. Mối đe dọa từng dòng: `docs/threat-model-m7.md` mục B1 đến B5.
 Số 0051, 0052 đã có nhánh của Đơn hàng dùng.
 
@@ -338,7 +338,7 @@ Nếu dùng thì **máy chủ** chặn mọi route trừ `getMe`, đổi mật k
 
 ## Kiểm ở đâu
 
-Test viết ở Bước 2, thất bại trước: `TestPassword_Policy`, `TestLogin_LockAfterFive`, `TestLogin_SameAnswer`, `TestLogin_IPLimit`, `TestSession_Idle`, `TestSession_Max`,
+Test ở `internal/modules/identity`, `internal/httpapi`, `internal/platform/{config,db,observability,tenancy}`: `TestPassword_Policy`, `TestLogin_LockAfterFive`, `TestLogin_SameAnswer`, `TestLogin_IPLimit`, `TestSession_Idle`, `TestSession_Max`,
 `TestSession_OriginRequired`, `TestSession_TokenHashed`, `TestAuthMode_OnlyOne`, `TestLogs_NoCredentials` (plan). Thêm theo ADR này:
 `TestLogin_ParallelEvaluatesFive` (20 yêu cầu cùng lúc, chỉ 5 được xét), `TestLogin_FailureFloor` (đồng hồ giả: thân tới muộn, chờ chỗ
 băm lâu, mốc vẫn tính từ lúc có chỗ băm), `TestLogin_LockTimeoutLooksFailed` (dòng đang bị khóa → 401 như thường, không 503; cả ở bước 7), `TestLogin_PasswordChangedMidway`,
@@ -348,8 +348,8 @@ dùng làm cookie phiên → 401, 0 kết nối), `TestSessionKeys_Rotate`, `Tes
 đếm chung, lần sau tính vào IP), `TestDevice_DeletedRowLimited` (dòng đã xóa + IP đầy → 429,
 `failed_count` không đổi, quá 20 lần theo mã máy thì không lấy chỗ băm), `TestDevice_NotOwner` (sai, hết hạn, của người khác → như đường thường), `TestDevice_MaxTen`,
 `TestDevice_KeptAfterLogout`, `TestLogin_HashBusy` (503, không tính lần sai), `TestClientIP_MissingInProduction`,
-`TestLogin_IPv6Tiers` (/64, /48, `::ffff:`), `TestLogin_IPTableFull` (số cũ còn, địa chỉ mới đi tiếp), `TestConfig_StaffAuth` (thiếu `SESSION_KEYS`, origin `http` ở máy thật),
-`TestTenantRoute_KeepsKinds`,
+`TestAttempts_IPTiers` (/64, /48, `::ffff:`), `TestLogin_IPTableFull` (số cũ còn, địa chỉ mới đi tiếp), `TestConfig_StaffAuth` (thiếu `SESSION_KEYS`, origin `http` ở máy thật),
+`TestPutRoute` (đủ bảy loại tuyến),
 `TestStream_ClosesOnRevoke`, `TestStream_ClosesOnPermissionChange`, `TestStream_DoesNotTouchSession`, `TestAccessMode_LoginRoutesNotFound` (cả khi thiếu `Origin`), `TestSession_MaxFive`.
 
 ## Xem lại khi
