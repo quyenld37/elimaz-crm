@@ -16,19 +16,19 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 Phần A, dữ liệu giả:
 
-- [ ] 1. Danh sách phiếu xuất nhập kho
-- [ ] 2. Nhập kho
-- [ ] 3. Xuất kho
-- [ ] 4. Xem một phiếu
-- [ ] 4b. Sửa phiếu, Xóa phiếu lập tay (chủ shop 24/12: làm giống Nhanh)
-- [ ] 8. Kiểm kho theo sản phẩm, Bù trừ (chủ shop 23/12: chức năng chính)
-- [ ] 9. Tab Sản phẩm xuất nhập kho (chủ shop 23/12 đêm: mở khóa, nhân viên kho có dùng)
-- [ ] 5. Menu Kho hàng, các mục phụ khóa
-- [ ] 6. Tự kiểm trọn luồng → chủ shop chốt giao diện
+- [x] 1. Danh sách phiếu xuất nhập kho
+- [x] 2. Nhập kho
+- [x] 3. Xuất kho
+- [x] 4. Xem một phiếu
+- [x] 4b. Sửa phiếu, Xóa phiếu lập tay (chủ shop 24/12: làm giống Nhanh)
+- [x] 8. Kiểm kho theo sản phẩm, Bù trừ (chủ shop 23/12: chức năng chính)
+- [x] 9. Tab Sản phẩm xuất nhập kho (chủ shop 23/12 đêm: mở khóa, nhân viên kho có dùng)
+- [x] 5. Menu Kho hàng, các mục phụ khóa
+- [x] 6. Tự kiểm trọn luồng → chủ shop chốt giao diện
 
 Phần B:
 
-- [ ] 7. Nối API thật
+- [x] 7. Nối API thật
 
 **Để sau, đang khóa:**
 
