@@ -30,3 +30,21 @@ func TrackingCodeOfOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (cod
 	}
 	return code, true, nil
 }
+
+// shipmentStatusOfOrderSQL: trạng thái của vận đơn hiện hành của đơn $1.
+const shipmentStatusOfOrderSQL = `SELECT s.status
+FROM ord.orders_v AS o
+JOIN fulfillment.shipments_v AS s ON s.id = o.current_shipment_id
+WHERE o.id = $1 AND o.deleted_at IS NULL`
+
+// ShipmentStatusOfOrder trả trạng thái vận đơn hiện hành của đơn orderID (trục ShipmentStatus của orderview.Axes: nhãn
+// ở chi tiết đơn phải như ở danh sách); rỗng khi đơn không có (hay của tenant khác) hoặc chưa có vận đơn hiện hành.
+// Chạy trong tenancy.WithTenant.
+func ShipmentStatusOfOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (string, error) {
+	var status string
+	err := tx.QueryRow(ctx, shipmentStatusOfOrderSQL, orderID).Scan(&status)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("đọc trạng thái vận đơn của đơn: %w", err)
+	}
+	return status, nil
+}
