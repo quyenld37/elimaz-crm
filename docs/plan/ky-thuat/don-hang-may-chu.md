@@ -422,6 +422,7 @@ func (w Writer) Reopen(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 - Câu từng chặng giữ theo trạng thái của CRM: `routes[].message` của SPX có thể chứa tên, SĐT nên không chép.
 - `warehouseId` bỏ trống thì lấy kho chính; thân thêm `itemCount`, `options` để giá đúng tùy chọn đang chọn.
 - Lựa chọn gửi hãng lưu bằng trường `shippingDraft` của tạo và sửa đơn, cùng transaction, không đổi version đơn.
+- `TestQuote_SendsDimensions` và `TestDraftQuotes_CarrierDown` gộp vào `TestDraftQuotes_NoPersonalData` (kích thước tới hãng, hãng lỗi không ra phí 0).
 - Sửa kèm: gõ phí khi từ chối 0đ bị báo giá cũ (`quote_stale`) khi tài khoản hãng có tùy chọn mặc định.
 
 - [x] **Bước 1: gọi thật.** Hỏi giá một địa chỉ công khai không của khách; ghi hình dạng phản hồi (đã xóa mã, token) vào `docs/carriers/spx.md`. Khác tài liệu thì theo API thật và báo chủ shop. Rồi viết lại bước 2 của mục này cho đúng tên trường thật.

@@ -39,15 +39,32 @@ type searchOrder struct {
 // sortCodes là mã chia SPX in trên nhãn (đối chiếu nhãn và 1.3 thật, docs/carriers/spx.md): ô lớn bên trái, ô bên phải,
 // ô dưới mã QR.
 type sortCodes struct {
-	First  string `json:"r_first_sort_code"`
-	Third  string `json:"r_third_sort_code"`
-	Return string `json:"return_first_sort_code"`
+	First  sortCode `json:"r_first_sort_code"`
+	Third  sortCode `json:"r_third_sort_code"`
+	Return sortCode `json:"return_first_sort_code"`
+}
+
+// sortCode nhận cả chuỗi lẫn số, dạng khác coi như không có: mã chỉ để in, không được làm hỏng việc đọc phản hồi tạo đơn.
+type sortCode string
+
+func (c *sortCode) UnmarshalJSON(b []byte) error {
+	var s string
+	var n json.Number
+	switch {
+	case json.Unmarshal(b, &s) == nil:
+		*c = sortCode(s)
+	case json.Unmarshal(b, &n) == nil:
+		*c = sortCode(n)
+	default:
+		*c = ""
+	}
+	return nil
 }
 
 // or lấy từng mã của c, mã nào trống thì lấy ở b.
 func (c sortCodes) or(b sortCodes) fulfillment.SortCodes {
 	return fulfillment.SortCodes{
-		Sort: cmp.Or(c.First, b.First), Zone: cmp.Or(c.Third, b.Third), Return: cmp.Or(c.Return, b.Return),
+		Sort: string(cmp.Or(c.First, b.First)), Zone: string(cmp.Or(c.Third, b.Third)), Return: string(cmp.Or(c.Return, b.Return)),
 	}
 }
 

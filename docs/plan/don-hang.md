@@ -179,7 +179,7 @@ lưu. Đơn có thể trùng → cảnh báo kèm link đơn kia, vẫn cho lưu
 - **Giá bán sửa được từng dòng như Nhanh** (chủ shop 23/12), cao hay thấp hơn giá niêm yết đều được. Màn gửi `unitPrice` chỉ ở dòng
   có giá mới. Việc 9: API tạo và sửa đơn nhận `unitPrice`, ghi ai sửa giá, test trước, reviewer ĐẠT.
 - **Khai giá là ô tiền như Nhanh;** để trống thì khai theo tiền hàng sau giảm. Số nhập lưu theo đơn ở máy chủ khi bấm Lưu đơn.
-- **Bảng giá SPX chỉ có khi đơn đã lưu.** Thêm đơn mới: lưu xong tự mở tab Gửi vận chuyển. Sửa đơn: bảng giá có ngay trong form.
+- **Bảng giá SPX có ngay trong form** khi thêm và sửa đơn (28/12). Giá ở đơn chưa lưu để xem và chọn dịch vụ; lưu xong tự mở tab Gửi vận chuyển, giá hỏi lại trên đơn đã lưu.
 - **Đơn đã gửi hãng không sửa được** nội dung; form chỉ xem và ghi rõ lý do.
 
 **API và cách kiểm:** `createOrder`, `updateOrder`, `searchVariants`, `listCustomers`, `checkCoupon`, `checkOrderDuplicates`, `addOrderNote`, `/admin-units`. Tính tiền

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   EMPTY_PARCEL,
+  badWeight,
   changedDraft,
   draftOf,
   keepParcel,
@@ -56,4 +57,12 @@ it("ô vừa sửa trong tab được giữ, trừ khi máy chủ đã có bản
   expect(parcelOf({ id: "a" })).toEqual(FULL);
   expect(parcelOf({ id: "a", shippingDraft: draftOf(FULL) })).toEqual(FULL);
   expect(parcelOf({ id: "a", shippingDraft: draftOf(other) })).toEqual(other);
+});
+
+it("khối lượng quá mức máy chủ nhận thì báo sai và không gửi; có số 0 đứng đầu vẫn nhớ đúng", () => {
+  const of = (weight: string) => ({ ...EMPTY_PARCEL, weight });
+  expect(["", "1", "0500", "1000000"].map((w) => badWeight(of(w)))).toEqual([false, false, false, false]);
+  expect(["0", "3003000", "1,5", "abc"].map((w) => badWeight(of(w)))).toEqual([true, true, true, true]);
+  expect(draftOf(of("0500")).weightGrams).toBe(500);
+  expect(draftOf(of("3003000")).weightGrams).toBeUndefined();
 });

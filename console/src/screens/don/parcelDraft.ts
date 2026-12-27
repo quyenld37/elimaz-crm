@@ -1,7 +1,7 @@
 // Khối lượng, kích thước, tùy chọn giao đã nhập cho một đơn mà chưa gửi hãng: lưu theo đơn ở máy chủ (shippingDraft) khi
 // bấm Lưu đơn, nên máy khác, người khác mở vẫn thấy. Sửa ở tab Gửi vận chuyển mà chưa gửi thì chỉ giữ trong tab này.
 import type { Order, OrderShippingDraft } from "../../api";
-import { goodsValue, initialForm, type ParcelForm } from "../shipping/parcelRules";
+import { MAX_WEIGHT, goodsValue, initialForm, type ParcelForm } from "../shipping/parcelRules";
 import { moneyInput, parseMoney } from "../../shared/khung";
 
 export type ParcelDraft = Pick<ParcelForm, "weight" | "feeOnRefuse"> & {
@@ -28,9 +28,12 @@ export const EMPTY_PARCEL: ParcelDraft = {
   height: "10",
 };
 
+const inRange = (text: string, max: number) => /^\d+$/u.test(text) && Number(text) >= 1 && Number(text) <= max;
+/** Ô khối lượng gõ sai (trống là đúng: dùng cân mặc định); cùng luật với toParams và máy chủ. */
+export const badWeight = (d: ParcelDraft) => d.weight.trim() !== "" && !inRange(d.weight.trim(), MAX_WEIGHT);
 /** Số nguyên dương của ô nhập; ô trống hay sai dạng: không có. */
-const whole = (name: string, text: string) =>
-  /^[1-9]\d{0,6}$/u.test(text.trim()) ? { [name]: Number(text.trim()) } : {};
+const whole = (name: string, text: string, max: number) =>
+  inRange(text.trim(), max) ? { [name]: Number(text.trim()) } : {};
 const cash = (name: string, text: string) => {
   const n = text.trim() === "" ? null : parseMoney(text);
   return n === null ? {} : { [name]: n };
@@ -41,10 +44,10 @@ export function draftOf(d: ParcelDraft): OrderShippingDraft {
   return {
     ...(carrierAccountId === "" ? {} : { carrierAccountId }),
     ...(service === "" ? {} : { service }),
-    ...whole("weightGrams", d.weight),
-    ...whole("lengthCm", d.length),
-    ...whole("widthCm", d.width),
-    ...whole("heightCm", d.height),
+    ...whole("weightGrams", d.weight, MAX_WEIGHT),
+    ...whole("lengthCm", d.length, 999),
+    ...whole("widthCm", d.width, 999),
+    ...whole("heightCm", d.height, 999),
     ...cash("declaredValue", d.declared),
     ...cash("feeOnRefuse", d.feeOnRefuse),
     partialDelivery: d.partial,

@@ -114,7 +114,7 @@ import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
 import { OrderStatusBadge, orderHue } from "./orderBits";
 import { ORDER_TOPIC, reloadOrder, useItemStock, useOrderWarehouse, useSources } from "./orderData";
 import { goodsValue } from "../shipping/parcelRules";
-import { EMPTY_PARCEL, changedDraft, keepParcel, parcelOf, sizeOf, type ParcelDraft } from "./parcelDraft";
+import { EMPTY_PARCEL, badWeight, changedDraft, keepParcel, parcelOf, sizeOf, type ParcelDraft } from "./parcelDraft";
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
 import { DraftQuoteList, QuoteList } from "./QuoteList";
 import { DiscountInput, RemoveButton, Stepper, StockChip } from "./lineInputs";
@@ -474,7 +474,8 @@ export function OrderForm({
     couponCheck.isFetching ||
     waitFee ||
     badSize ||
-    badDeclared;
+    badDeclared ||
+    badWeight(parcel);
   const show = (k: AddressField) => (tried ? errors[k] : undefined);
 
   const variantIds = [...new Set(lines.map((l) => l.variantId))];
