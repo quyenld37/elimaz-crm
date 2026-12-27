@@ -1216,11 +1216,13 @@ UPDATE affiliate.affiliate_attributions
 SET review_status = $1,
     review_reason = $2,
     from_original = $3,
+    judged_key    = $4::bytea,
+    judged_amount = $5::bigint,
     reviewed_by   = NULL,
     reviewed_at   = NULL,
-    updated_at    = $4,
+    updated_at    = $6,
     version       = version + 1
-WHERE id = $5
+WHERE id = $7
 RETURNING id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version, review_note, judged_key, judged_amount, from_original, judged_at
 `
 
@@ -1228,16 +1230,21 @@ type RejudgeAttributionParams struct {
 	ReviewStatus string
 	ReviewReason string
 	FromOriginal bool
+	JudgedKey    []byte
+	JudgedAmount pgtype.Int8
 	Now          time.Time
 	ID           uuid.UUID
 }
 
-// Máy đổi kết quả xét. Giữ judged_key, judged_amount (người đã xem dữ kiện nào), bỏ người xử lý vì lần này là máy.
+// Máy đổi kết quả xét, bỏ người xử lý vì lần này là máy. judged_key, judged_amount: đơn đang giữ thì là lần xét gần nhất
+// (số người duyệt đang xem); đơn người đã Cho tính thì vẫn là dữ kiện người đó đã xem; còn lại rỗng.
 func (q *Queries) RejudgeAttribution(ctx context.Context, arg RejudgeAttributionParams) (AffiliateAffiliateAttribution, error) {
 	row := q.db.QueryRow(ctx, rejudgeAttribution,
 		arg.ReviewStatus,
 		arg.ReviewReason,
 		arg.FromOriginal,
+		arg.JudgedKey,
+		arg.JudgedAmount,
 		arg.Now,
 		arg.ID,
 	)

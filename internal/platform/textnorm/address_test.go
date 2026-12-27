@@ -8,7 +8,11 @@ import (
 
 func TestAddressKey(t *testing.T) {
 	const want = "01|00004|so 12 ngo 5 nguyen trai"
-	for _, street := range []string{"Số 12, Ngõ 5  Nguyễn Trãi.", "so 12 ngo5 nguyen trai", "SỐ 12; (NGÕ 5) NGUYỄN TRÃI"} {
+	for _, street := range []string{
+		"Số 12, Ngõ 5  Nguyễn Trãi.", "so 12 ngo5 nguyen trai", "SỐ 12; (NGÕ 5) NGUYỄN TRÃI",
+		"Số 1\u200b2, Ngõ 5 Nguyễn\u200d Trãi\ufeff", "Số 12\tNgõ 5\nNguyễn Trãi", "Số 12 Ngõ 5 Nguyễn Trãi\x00\u3164",
+		"Số 12 Ngõ 5 Nguyễn Trãi !", "Số 12 Ngõ 5 Nguyễn Trãi -", "Số 12 Ngõ 5 Nguyễn Trãi/", "#Số 12 | Ngõ 5 * Nguyễn_Trãi ✨",
+	} {
 		if got := textnorm.AddressKey("01", "00004", street); got != want {
 			t.Errorf("khóa của %q = %q, muốn %q", street, got, want)
 		}
@@ -18,7 +22,7 @@ func TestAddressKey(t *testing.T) {
 			t.Errorf("%q phải khác \"12 3 Nguyễn Trãi\"", street)
 		}
 	}
-	if textnorm.AddressKey("01", "", "12 Lê Lợi") != "" || textnorm.AddressKey("01", "00004", " , ") != "" {
+	if textnorm.AddressKey("01", "", "12 Lê Lợi") != "" || textnorm.AddressKey("01", "00004", " , - \u200b") != "" {
 		t.Error("thiếu xã hay dòng địa chỉ phải rỗng")
 	}
 }

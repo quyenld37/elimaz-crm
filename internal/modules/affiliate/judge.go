@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/affiliate/internal/store"
 	"elimaz.com.vn/crm/internal/platform/textnorm"
@@ -116,26 +117,60 @@ type verdict struct {
 	fromOriginal   bool // chỉ do đơn gốc của đơn đổi
 }
 
-// decide ghép kết quả xét j với trạng thái đang có của ghi nhận att và ghi nhận orig của đơn gốc (nil: không phải đơn đổi).
-func decide(att Attribution, j judgement, orig *Attribution) verdict {
+// origin là kết quả một đơn truyền xuống các đơn đổi của nó: cái nặng hơn giữa chính nó và đơn trước nó. byPerson: trong
+// chuỗi có đơn bị người bấm Không tính, nên khoản đã duyệt, đã trả của các đơn sau cũng thu lại.
+type origin struct {
+	affiliateID    uuid.UUID
+	status, reason string
+	byPerson       bool
+}
+
+// handDown là kết quả đơn của ghi nhận att truyền xuống; parent là kết quả nó nhận từ đơn trước (nil: không theo đơn nào).
+func handDown(att Attribution, parent *origin) origin {
+	out := origin{affiliateID: att.AffiliateID, status: att.ReviewStatus, reason: att.ReviewReason}
+	out.byPerson = att.ReviewStatus == ReviewRejected && att.ReviewReason == reasonManual && !att.FromOriginal
+	if parent == nil {
+		return out
+	}
+	out.byPerson = out.byPerson || parent.byPerson
+	if severity(parent.status) > severity(out.status) {
+		out.status, out.reason = parent.status, parent.reason
+	}
+	return out
+}
+
+// releasedByPerson báo judged_key, judged_amount của att là dữ kiện người đã xem khi bấm Cho tính. Ở đơn đang giữ vì chính
+// nó, hai cột đó chỉ là lần xét gần nhất của máy.
+func releasedByPerson(att Attribution) bool {
+	return len(att.JudgedKey) > 0 && (att.ReviewStatus == ReviewOK || att.FromOriginal)
+}
+
+// sameFacts báo kết quả xét j có cùng người nhận và tổng tiền với dữ kiện đang lưu ở att.
+func sameFacts(att Attribution, j judgement) bool {
+	return bytes.Equal(att.JudgedKey, j.key) && att.JudgedAmount.Valid && att.JudgedAmount.Int64 == j.total
+}
+
+// decide ghép kết quả xét j với trạng thái đang có của ghi nhận att và kết quả orig của đơn gốc (nil: không phải đơn đổi).
+// Người đã Cho tính chỉ thắng kết quả held: người mua là CTV thì vẫn loại.
+func decide(att Attribution, j judgement, orig *origin) verdict {
 	v := verdict{status: j.status, reason: j.reason}
 	// Đã dính luật 1 (người mua là CTV): sửa SĐT không tự thoát được, chỉ chuyển sang chờ người xem.
 	caught := att.ReviewStatus != ReviewOK && !att.FromOriginal &&
 		(att.ReviewReason == reasonSelfPurchase || att.ReviewReason == reasonBuyerIsAffiliate)
-	released := bytes.Equal(att.JudgedKey, j.key) && j.total <= att.JudgedAmount.Int64
+	released := releasedByPerson(att) && bytes.Equal(att.JudgedKey, j.key) && j.total <= att.JudgedAmount.Int64
 	switch {
 	case caught && j.status != ReviewRejected:
 		v = verdict{status: ReviewHeld, reason: att.ReviewReason}
-	case !caught && released:
+	case released && j.status == ReviewHeld:
 		v = verdict{status: ReviewOK}
 	}
-	if orig == nil || severity(orig.ReviewStatus) <= severity(v.status) {
+	if orig == nil || severity(orig.status) <= severity(v.status) {
 		return v
 	}
 	if v.status == ReviewOK {
-		v.reason, v.fromOriginal = orig.ReviewReason, true
+		v.reason, v.fromOriginal = orig.reason, true
 	}
-	v.status = orig.ReviewStatus
+	v.status = orig.status
 	return v
 }
 
@@ -144,14 +179,15 @@ func severity(status string) int {
 	return slices.Index([]string{ReviewOK, ReviewHeld, ReviewRejected}, status)
 }
 
-// follows báo ghi nhận att của đơn đổi còn theo ghi nhận orig của đơn gốc: chép từ đơn gốc, hoặc nhân viên gắn lại cùng CTV.
-func follows(att, orig Attribution) bool {
-	return att.SourceType == SourceExchange || att.AffiliateID == orig.AffiliateID
+// follows báo ghi nhận att của đơn đổi còn theo đơn gốc của CTV origAffiliate: chép từ đơn gốc, hoặc nhân viên gắn lại cùng CTV.
+func follows(att Attribution, origAffiliate uuid.UUID) bool {
+	return att.SourceType == SourceExchange || att.AffiliateID == origAffiliate
 }
 
 // rejudge xét lại ghi nhận att của đơn o và lưu khi kết quả đổi. Không đụng: đơn hủy, hoàn; người đã Không tính; đơn có
-// khoản đã duyệt hay đã trả (trừ khi người từ chối đơn gốc).
-func rejudge(ctx context.Context, q *store.Queries, s Settings, o store.GetOrderRow, att Attribution, orig *Attribution, now time.Time) (Attribution, error) {
+// khoản đã duyệt hay đã trả (trừ khi người từ chối một đơn trước nó). Đơn đang giữ thì lưu dữ kiện của lần xét này, đổi là
+// tăng version: người đang xem số cũ bấm Cho tính sẽ bị từ chối.
+func rejudge(ctx context.Context, q *store.Queries, s Settings, o store.GetOrderRow, att Attribution, orig *origin, now time.Time) (Attribution, error) {
 	final := att.ReviewStatus == ReviewRejected && !att.FromOriginal &&
 		(att.ReviewReason == reasonManual || att.ReviewReason == reasonSeller)
 	if final || o.Status == "cancelled" || o.Status == "returned" {
@@ -161,7 +197,7 @@ func rejudge(ctx context.Context, q *store.Queries, s Settings, o store.GetOrder
 	if err != nil {
 		return att, fmt.Errorf("đọc hoa hồng đã duyệt của đơn: %w", err)
 	}
-	if settled && (orig == nil || orig.ReviewStatus != ReviewRejected || orig.ReviewReason != reasonManual) {
+	if settled && (orig == nil || !orig.byPerson) {
 		return att, nil
 	}
 	j, err := judge(ctx, q, s, o, att.AffiliateID, att.SourceType)
@@ -169,12 +205,21 @@ func rejudge(ctx context.Context, q *store.Queries, s Settings, o store.GetOrder
 		return att, err
 	}
 	v := decide(att, j, orig)
-	if v == (verdict{status: att.ReviewStatus, reason: att.ReviewReason, fromOriginal: att.FromOriginal}) {
+	waiting := v.status == ReviewHeld && !v.fromOriginal // chờ người xem ở chính đơn này
+	if v == (verdict{status: att.ReviewStatus, reason: att.ReviewReason, fromOriginal: att.FromOriginal}) &&
+		(!waiting || sameFacts(att, j)) {
 		return att, nil
 	}
-	out, err := q.RejudgeAttribution(ctx, store.RejudgeAttributionParams{
+	p := store.RejudgeAttributionParams{
 		ReviewStatus: v.status, ReviewReason: v.reason, FromOriginal: v.fromOriginal, Now: now, ID: att.ID,
-	})
+	}
+	switch {
+	case waiting:
+		p.JudgedKey, p.JudgedAmount = j.key, pgtype.Int8{Int64: j.total, Valid: true}
+	case releasedByPerson(att):
+		p.JudgedKey, p.JudgedAmount = att.JudgedKey, att.JudgedAmount
+	}
+	out, err := q.RejudgeAttribution(ctx, p)
 	if err != nil {
 		return att, fmt.Errorf("lưu kết quả xét đơn: %w", err)
 	}
@@ -233,7 +278,7 @@ func (w Writer) settle(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, fam fam
 	if err != nil {
 		return err
 	}
-	done := map[uuid.UUID]Attribution{}
+	done := map[uuid.UUID]origin{}
 	for _, m := range fam {
 		o, att, err := attributedOrder(ctx, q, m.OrderID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -242,17 +287,17 @@ func (w Writer) settle(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, fam fam
 		if err != nil {
 			return err
 		}
+		var orig *origin
+		if p, ok := done[m.ParentID]; ok && follows(att, p.affiliateID) {
+			orig = &p
+		}
 		next := att
 		if m.OrderID != focus || !keep {
-			var orig *Attribution
-			if p, ok := done[m.ParentID]; ok && follows(att, p) {
-				orig = &p
-			}
 			if next, err = rejudge(ctx, q, s, o, att, orig, now); err != nil {
 				return err
 			}
 		}
-		done[m.OrderID] = next
+		done[m.OrderID] = handDown(next, orig)
 		if m.OrderID == focus || next.Version != att.Version {
 			if err := w.syncOrder(ctx, tx, tenant, o, next, now); err != nil {
 				return err
@@ -276,7 +321,8 @@ func attributedOrder(ctx context.Context, q *store.Queries, orderID uuid.UUID) (
 }
 
 // releasable xét đơn của ghi nhận đang giữ att để người bấm Cho tính. ErrInvalidTransition: đơn đổi có đơn gốc chưa được
-// tính (xử lý ở đơn gốc), hoặc người mua đang là CTV mà màn chưa kịp báo.
+// tính (xử lý ở đơn gốc). ErrVersionConflict: kết quả đã khác lần xét gần nhất, tức khác số người đó xem; bên gọi chạy
+// RefreshReview ở transaction riêng để lần tải lại sau thấy số mới.
 func releasable(ctx context.Context, tx pgx.Tx, fam family, att Attribution) (judgement, error) {
 	q := store.New(tx)
 	if i := slices.IndexFunc(fam, func(m store.ExchangeFamiliesRow) bool { return m.OrderID == att.OrderID }); i >= 0 {
@@ -285,7 +331,7 @@ func releasable(ctx context.Context, tx pgx.Tx, fam family, att Attribution) (ju
 		case errors.Is(err, pgx.ErrNoRows):
 		case err != nil:
 			return judgement{}, fmt.Errorf("đọc ghi nhận của đơn gốc: %w", err)
-		case follows(att, orig) && orig.ReviewStatus != ReviewOK:
+		case follows(att, orig.AffiliateID) && orig.ReviewStatus != ReviewOK:
 			return judgement{}, ErrInvalidTransition
 		}
 	}
@@ -298,8 +344,33 @@ func releasable(ctx context.Context, tx pgx.Tx, fam family, att Attribution) (ju
 		return judgement{}, err
 	}
 	j, err := judge(ctx, q, s, o, att.AffiliateID, att.SourceType)
-	if err == nil && j.status == ReviewRejected {
-		return judgement{}, ErrInvalidTransition
+	switch {
+	case err != nil:
+		return judgement{}, err
+	case o.Status == "cancelled" || o.Status == "returned": // máy không xét lại nữa, cũng không còn hoa hồng
+		if j.status == ReviewRejected {
+			return judgement{}, ErrInvalidTransition
+		}
+	case j.status == ReviewRejected || !sameFacts(att, j):
+		return judgement{}, ErrVersionConflict
 	}
-	return j, err
+	return j, nil
+}
+
+// RefreshReview xét lại đơn của ghi nhận id và lưu kết quả. Gọi ở transaction mới sau khi ReviewAttribution trả
+// ErrVersionConflict: lần bấm đó đã lùi nên chưa lưu được số mới.
+func (w Writer) RefreshReview(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID, now time.Time) error {
+	q := store.New(tx)
+	att, err := q.GetAttribution(ctx, id)
+	if err := found(err, ErrNotFound, "đọc ghi nhận"); err != nil {
+		return err
+	}
+	fam, err := lockOrders(ctx, q, att.OrderID)
+	if err != nil {
+		return err
+	}
+	if _, err := lockAffiliates(ctx, q, fam); err != nil {
+		return err
+	}
+	return w.settle(ctx, tx, tenant, fam, uuid.Nil, false, now)
 }

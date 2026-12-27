@@ -165,11 +165,14 @@ WHERE id = @id AND version = @version
 RETURNING *;
 
 -- name: RejudgeAttribution :one
--- Máy đổi kết quả xét. Giữ judged_key, judged_amount (người đã xem dữ kiện nào), bỏ người xử lý vì lần này là máy.
+-- Máy đổi kết quả xét, bỏ người xử lý vì lần này là máy. judged_key, judged_amount: đơn đang giữ thì là lần xét gần nhất
+-- (số người duyệt đang xem); đơn người đã Cho tính thì vẫn là dữ kiện người đó đã xem; còn lại rỗng.
 UPDATE affiliate.affiliate_attributions
 SET review_status = @review_status,
     review_reason = @review_reason,
     from_original = @from_original,
+    judged_key    = sqlc.narg(judged_key)::bytea,
+    judged_amount = sqlc.narg(judged_amount)::bigint,
     reviewed_by   = NULL,
     reviewed_at   = NULL,
     updated_at    = @now,

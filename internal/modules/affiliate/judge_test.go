@@ -512,6 +512,46 @@ func TestRejudge_AutoClears(t *testing.T) {
 	e.reconcileOK("cuối")
 }
 
+// Người đã Cho tính, sau đó mới biết khách của đơn là chính CTV: vẫn loại dù người nhận không đổi.
+func TestRejudge_ReleasedThenOwnPurchase(t *testing.T) {
+	t.Parallel()
+	e, f, held, at := releasedOrder(t)
+	e.deliver(held, at)
+	e.staff.ExecSQL(t, e.tenant, `INSERT INTO customer.customer_identities (tenant_id, customer_id, kind, value, source)
+		SELECT tenant_id, customer_id, 'phone', $2, 'staff' FROM ord.orders WHERE id = $1`, held.ID, f.Phone)
+	e.wantApprove("đến hạn", at.AddDate(0, 0, 14), 0, 0)
+	e.wantReview("khách là CTV", held.ID, affiliate.ReviewRejected, "self_purchase")
+	e.wantMoney("khách là CTV", f.ID, affiliate.Balances{Estimated: orderCommission}, 8)
+}
+
+// Đơn khác của cùng người nhận về giữa lúc xem và lúc bấm Cho tính: lần bấm bị từ chối, tải lại thấy tổng mới rồi mới
+// bấm được. Đơn về muộn đặt trước đơn đang giữ nên cộng vào tổng của nó.
+func TestReview_ReleaseStaleTotal(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	f, _, held := e.heldOrder()
+	seen := e.attribution(held.ID)
+	if seen.JudgedAmount.Int64 != 1_320_000 {
+		t.Fatalf("tổng của lần xét đầu: %+v", seen.JudgedAmount)
+	}
+	e.webOrder(map[string]string{"typedCode": f.Code.String}, otherPhone, t0.Add(30*time.Minute))
+	at := t0.Add(2 * time.Hour)
+	for range 2 { // chưa lưu số mới thì bấm lại vẫn bị từ chối
+		e.refused("bấm trên số cũ", affiliate.ErrVersionConflict, e.review(seen, true, "", at))
+	}
+	for range 2 { // lặp lại không đổi gì thêm
+		e.app(func(tx pgx.Tx) error { return e.w.RefreshReview(t.Context(), tx, e.tenant, seen.ID, at) })
+	}
+	now := e.attribution(held.ID)
+	if now.JudgedAmount.Int64 != 1_980_000 || now.Version != seen.Version+1 || now.ReviewStatus != affiliate.ReviewHeld {
+		t.Fatalf("sau khi tải lại: %+v", now)
+	}
+	e.refused("version cũ", affiliate.ErrVersionConflict, e.review(seen, true, "", at))
+	e.app(e.review(now, true, "", at))
+	e.wantReview("bấm trên số mới", held.ID, affiliate.ReviewOK, "")
+	e.wantMoney("bấm trên số mới", f.ID, affiliate.Balances{Estimated: 3 * orderCommission}, 0)
+}
+
 // Bị loại vì tự mua rồi nhờ đổi SĐT: chỉ chuyển sang chờ người xem, không tự được tính.
 func TestRejudge_PhoneChangeCannotClear(t *testing.T) {
 	t.Parallel()
@@ -585,19 +625,26 @@ func TestExchange_HeldFollows(t *testing.T) {
 	e.wantMoney("đơn gốc được tính", f.ID, money, 4)
 }
 
+// exchangedTwice dựng O → X → Y: O đã giao, còn phiếu trả mở; X đã duyệt hoa hồng lúc due; Y vừa đặt lúc due.
+func exchangedTwice(t *testing.T) (e *flowEnv, f affiliate.Affiliate, o, x, y order.Order, due time.Time) {
+	t.Helper()
+	e, f = oneCTV(t)
+	o = e.webOrder(map[string]string{"typedCode": f.Code.String}, otherPhone, t0)
+	at := t0.Add(time.Hour)
+	e.deliver(o, at)
+	x, _ = e.exchange(o, e.v2, otherPhone, "12 Lê Lợi", at)
+	e.deliver(x, at)
+	due = at.AddDate(0, 0, 14)
+	e.wantApprove("đơn gốc còn phiếu trả mở", due, 1, 2)
+	y, _ = e.exchange(x, e.v2, otherPhone, "12 Lê Lợi", due)
+	e.wantReview("đổi lần hai", y.ID, affiliate.ReviewOK, "")
+	return e, f, o, x, y, due
+}
+
 // Người bỏ CTV ở đơn gốc: mọi đơn đổi nối sau, kể cả đơn đã duyệt hoa hồng, đều bị thu lại.
 func TestExchange_RejectCascades(t *testing.T) {
 	t.Parallel()
-	e, f := oneCTV(t)
-	o := e.webOrder(map[string]string{"typedCode": f.Code.String}, otherPhone, t0)
-	at := t0.Add(time.Hour)
-	e.deliver(o, at)
-	x, _ := e.exchange(o, e.v2, otherPhone, "12 Lê Lợi", at)
-	e.deliver(x, at)
-	due := at.AddDate(0, 0, 14)
-	e.wantApprove("đơn gốc còn phiếu trả mở", due, 1, 2)
-	y, _ := e.exchange(x, e.v2, otherPhone, "12 Lê Lợi", due)
-	e.wantReview("đổi lần hai", y.ID, affiliate.ReviewOK, "")
+	e, f, o, x, y, due := exchangedTwice(t)
 	e.wantMoney("trước khi bỏ", f.ID, affiliate.Balances{Estimated: 7_200, Pending: orderCommission, Approved: 7_200}, 8)
 
 	e.app(e.assign(o.ID, nil, e.attribution(o.ID).Version, true))
@@ -608,6 +655,27 @@ func TestExchange_RejectCascades(t *testing.T) {
 	e.sync(x.ID, due)
 	e.sync(y.ID, due)
 	e.wantMoney("sự kiện lặp", f.ID, affiliate.Balances{}, 14)
+	e.reconcileOK("cuối")
+}
+
+// O → X → Y, X và Y đã duyệt; X tự dính luật 1 rồi người bỏ CTV ở O. X giữ lý do của nó, Y vẫn phải thu lại.
+func TestExchange_RejectCascadesPastOwnRejection(t *testing.T) {
+	t.Parallel()
+	e, f, o, x, y, due := exchangedTwice(t)
+	e.deliver(y, due)
+	due = due.AddDate(0, 0, 14)
+	e.wantApprove("đổi lần hai", due, 1, 2)
+	e.wantMoney("trước khi bỏ", f.ID, affiliate.Balances{Pending: orderCommission, Approved: 2 * 7_200}, 12)
+
+	e.rewrite(x.ID, ctvPhone)
+	e.app(e.assign(o.ID, nil, e.attribution(o.ID).Version, true))
+	e.wantReview("đơn gốc", o.ID, affiliate.ReviewRejected, "manual")
+	e.wantReview("đổi lần một", x.ID, affiliate.ReviewRejected, "self_purchase")
+	e.wantReview("đổi lần hai", y.ID, affiliate.ReviewRejected, "self_purchase")
+	for range 2 {
+		e.wantMoney("sau khi bỏ", f.ID, affiliate.Balances{}, 20)
+		e.sync(y.ID, due)
+	}
 	e.reconcileOK("cuối")
 }
 
@@ -672,6 +740,19 @@ func TestApproveDue_HeldDoNotStarve(t *testing.T) {
 		}
 		return err //nolint:wrapcheck // test
 	})
+}
+
+// Một đơn nhiều hơn một trang hoa hồng: duyệt trọn trong một lượt, đơn đứng sau mới để lượt kế.
+func TestApproveDue_WholeOrder(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	f, o, _, due := e.deliveredOrder()
+	e.moreCommissions(o.ID, 300)
+	next := e.webOrder(map[string]string{"typedCode": f.Code.String}, "0901111333", t0)
+	e.deliver(next, t0.Add(time.Hour))
+	e.wantApprove("đơn 602 dòng", due, 602, 0)
+	e.wantStatuses("đơn đứng sau", next.ID, f.ID, 2, "pending", "")
+	e.wantApprove("lượt kế", due.Add(time.Hour), 2, 0)
 }
 
 // Lượt duyệt chờ sự kiện đang giữ khóa đơn, rồi thấy đúng dữ kiện mới; chạy chồng nhiều lần không kẹt khóa.

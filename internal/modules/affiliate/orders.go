@@ -406,7 +406,7 @@ func saveState(ctx context.Context, tx pgx.Tx, c Commission, before, after calc.
 	return nil
 }
 
-// approvePage là số hoa hồng đến hạn đọc mỗi lần, cũng là mức dừng của một CTV trong một lượt duyệt.
+// approvePage là số hoa hồng đến hạn đọc mỗi lần, cũng là mức thôi mở đơn mới của một CTV trong một lượt duyệt.
 const approvePage = 500
 
 // Trần số đơn xét trong một lượt duyệt, riêng cho đơn đang tính và đơn đang giữ để đơn giữ không chiếm chỗ đơn sạch. Phần
@@ -467,7 +467,8 @@ func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now
 }
 
 // approveAffiliate duyệt hoa hồng đến hạn ở các đơn orders của CTV id (đã khóa), đi hết các trang: cả trang chưa đạt
-// cũng không chặn khoản đứng sau. Dừng khi đã duyệt đủ approvePage, phần còn lại để lượt sau.
+// cũng không chặn khoản đứng sau. Duyệt đủ approvePage thì không mở đơn mới, phần đó để lượt sau; đơn đã bắt đầu vẫn duyệt
+// trọn, vì đơn duyệt nửa chừng thì máy thôi xét lại.
 func approveAffiliate(ctx context.Context, tx pgx.Tx, s Settings, id uuid.UUID, orders []uuid.UUID, a Actor, now time.Time,
 ) (approved, skipped int, err error) {
 	q := store.New(tx)
@@ -479,6 +480,10 @@ func approveAffiliate(ctx context.Context, tx pgx.Tx, s Settings, id uuid.UUID, 
 			return 0, 0, fmt.Errorf("khóa hoa hồng đến hạn: %w", err)
 		}
 		for _, c := range cs {
+			page.After = c.ID
+			if _, started := okByOrder[c.OrderID]; !started && approved >= approvePage {
+				continue
+			}
 			ok, err := approveCommission(ctx, tx, s, c, okByOrder, a, now)
 			if err != nil {
 				return 0, 0, err
@@ -488,9 +493,8 @@ func approveAffiliate(ctx context.Context, tx pgx.Tx, s Settings, id uuid.UUID, 
 			} else {
 				skipped++
 			}
-			page.After = c.ID
 		}
-		if len(cs) < approvePage || approved >= approvePage {
+		if len(cs) < approvePage {
 			return approved, skipped, nil
 		}
 	}
@@ -520,6 +524,7 @@ func approveCommission(ctx context.Context, tx pgx.Tx, s Settings, c Commission,
 // ReviewAttribution xử lý ghi nhận đang tạm giữ: release → tính; reject → không tính (hoa hồng đã vào sổ bị đảo, đã chi
 // thì thu hồi). Lý do giữ nguyên văn ở review_note, chỉ cho nhân viên xem. Cho tính thì lưu dữ kiện đã xem, sau đó máy chỉ
 // xét lại khi người nhận đổi hay tổng tiền lớn hơn. Đơn đổi bị giữ chỉ vì đơn gốc thì xử lý ở đơn gốc (ErrInvalidTransition).
+// Cho tính khi số đã khác lần xét gần nhất → ErrVersionConflict, xem RefreshReview.
 func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, release bool, reason string, a Actor,
 	now time.Time,
 ) (Attribution, error) {

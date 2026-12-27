@@ -22,13 +22,13 @@ func TestDecide(t *testing.T) {
 	self := judgement{status: ReviewRejected, reason: reasonSelfPurchase, key: key, total: 100}
 	moved := held
 	moved.key = other
-	origOK, origHeld, origRejected := is(ReviewOK, ""), is(ReviewHeld, reasonBuyerTotal), is(ReviewRejected, reasonManual)
+	origOK, origHeld, origRejected := origin{status: ReviewOK}, origin{status: ReviewHeld, reason: reasonBuyerTotal}, origin{status: ReviewRejected, reason: reasonManual}
 
 	for _, c := range []struct {
 		name string
 		att  Attribution
 		j    judgement
-		orig *Attribution
+		orig *origin
 		want verdict
 	}{
 		{name: "máy để tính, nay quá mốc", att: is(ReviewOK, ""), j: held, want: verdict{ReviewHeld, reasonBuyerTotal, false}},
@@ -42,6 +42,8 @@ func TestDecide(t *testing.T) {
 		{name: "người đã cho tính", att: released(is(ReviewOK, ""), 100), j: held, want: verdict{ReviewOK, "", false}},
 		{name: "người đã cho tính, tổng lớn hơn", att: released(is(ReviewOK, ""), 99), j: held, want: verdict{ReviewHeld, reasonBuyerTotal, false}},
 		{name: "người đã cho tính, người nhận đổi", att: released(is(ReviewOK, ""), 100), j: moved, want: verdict{ReviewHeld, reasonBuyerTotal, false}},
+		{name: "người đã cho tính, nay người mua là CTV", att: released(is(ReviewOK, ""), 100), j: self, want: verdict{ReviewRejected, reasonSelfPurchase, false}},
+		{name: "máy giữ, dữ kiện như lần xét trước", att: released(is(ReviewHeld, reasonBuyerTotal), 100), j: held, want: verdict{ReviewHeld, reasonBuyerTotal, false}},
 		{name: "người đã cho tính rồi dính luật 1, đổi về như cũ", att: released(is(ReviewRejected, reasonSelfPurchase), 100), j: ok, want: verdict{ReviewHeld, reasonSelfPurchase, false}},
 
 		{name: "đơn gốc được tính", att: is(ReviewOK, ""), j: held, orig: &origOK, want: verdict{ReviewHeld, reasonBuyerTotal, false}},
@@ -55,6 +57,28 @@ func TestDecide(t *testing.T) {
 		{name: "đã cho tính, đơn gốc hết bị từ chối", att: released(byOriginal(is(ReviewRejected, reasonManual)), 100), j: held, orig: &origOK, want: verdict{ReviewOK, "", false}},
 	} {
 		if got := decide(c.att, c.j, c.orig); got != c.want {
+			t.Errorf("%s: %+v, muốn %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// Kết quả truyền xuống chuỗi đơn đổi O → X → Y.
+func TestHandDown(t *testing.T) {
+	manual := handDown(Attribution{ReviewStatus: ReviewRejected, ReviewReason: reasonManual}, nil)
+	own := Attribution{ReviewStatus: ReviewRejected, ReviewReason: reasonSelfPurchase}
+	paid := Attribution{ReviewStatus: ReviewOK}
+	for _, c := range []struct {
+		name   string
+		att    Attribution
+		parent *origin
+		want   origin
+	}{
+		{"đơn sau tự dính luật 1, người đã bỏ đơn gốc", own, &manual, origin{status: ReviewRejected, reason: reasonSelfPurchase, byPerson: true}},
+		{"đơn sau máy không xét nữa, người đã bỏ đơn gốc", paid, &manual, origin{status: ReviewRejected, reason: reasonManual, byPerson: true}},
+		{"máy loại, không ai bỏ", own, nil, origin{status: ReviewRejected, reason: reasonSelfPurchase}},
+		{"đơn gốc máy loại, đơn sau đã trả", paid, &origin{status: ReviewRejected, reason: reasonSelfPurchase}, origin{status: ReviewRejected, reason: reasonSelfPurchase}},
+	} {
+		if got := handDown(c.att, c.parent); got != c.want {
 			t.Errorf("%s: %+v, muốn %+v", c.name, got, c.want)
 		}
 	}

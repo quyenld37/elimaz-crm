@@ -70,6 +70,24 @@ func TestAffiliateAttributionAPI_Note(t *testing.T) {
 	e.wantPortalHidesNote("wa_1", rejectNote)
 }
 
+// Bấm Cho tính trên số cũ: 409, nhưng kết quả xét mới đã lưu nên tải lại là thấy, không kẹt mãi. Đơn 199.000đ đang giữ theo
+// luật cũ, xét lại thì hết dấu hiệu.
+func TestAffiliateAttributionAPI_StaleRelease(t *testing.T) {
+	t.Parallel()
+	e := newReqAPIEnv(t, nil)
+	affiliateID := e.affiliateOnWeb("wa_1")
+	byOrder := "/api/v1/affiliate-attributions/by-order/" + e.webOrder("W-SOCU", e.variant(e.shop.Seller, 199000, 3), 1, false).String()
+	a := e.ok("gắn CTV", serveAs(e.srv, e.keys, http.MethodPut, byOrder, reqOwner, e.nextKey(),
+		fmt.Sprintf(`{"affiliateId":%q,"reason":"khách xác nhận"}`, affiliateID)), http.StatusOK)
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE affiliate.affiliate_attributions SET review_status = 'held', review_reason = 'burst' WHERE id = $1`, a["id"])
+	expect(t, "bấm trên số cũ", serveAs(e.srv, e.keys, http.MethodPost, fmt.Sprintf("/api/v1/affiliate-attributions/%s/review", a["id"]),
+		reqOwner, e.nextKey(), fmt.Sprintf(`{"version":%v,"release":true}`, a["version"])), http.StatusConflict, codeVersionConflict)
+	got := e.ok("tải lại", e.get(reqOwner, byOrder), http.StatusOK)
+	if got["reviewStatus"] != "ok" || got["version"] == a["version"] {
+		t.Fatalf("sau khi tải lại: %v", got)
+	}
+}
+
 // Trang CTV không nói vì sao đơn bị giữ hay không tính: CTV biết luật nào chặn thì biết cách lách.
 func TestPortal_HeldHidesReason(t *testing.T) {
 	t.Parallel()
