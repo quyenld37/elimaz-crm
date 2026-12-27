@@ -36,23 +36,11 @@ import { restoreExpired } from "./productRules";
 /** Máy chủ trả cả danh sách, tối đa chừng này, không có `nextCursor`: màn tự chia trang. */
 const DELETED_MAX = 200;
 
-export function DeletedProducts({
-  canManage,
-  size,
-  onSize,
-}: {
-  canManage: boolean;
-  size: string;
-  onSize: (v: string) => void;
-}) {
+export function DeletedProducts({ size, onSize }: { size: string; onSize: (v: string) => void }) {
   const qc = useQueryClient();
   const phone = useIsMobile();
   const { tight } = useTableFit();
-  const columns = useColumns(
-    DELETED_COLUMNS_KEY,
-    canManage ? DELETED_COLUMNS : DELETED_COLUMNS.filter((c) => c.id !== "restore"),
-    tight ? TIGHT_HIDDEN : [],
-  );
+  const columns = useColumns(DELETED_COLUMNS_KEY, DELETED_COLUMNS, tight ? TIGHT_HIDDEN : []);
   const list = useQuery({
     queryKey: queryKey(TOPICS.product, "deleted"),
     queryFn: () => unwrap(listDeletedProducts()),
@@ -174,7 +162,7 @@ export function DeletedProducts({
                   <p className="line-clamp-2 font-semibold">{row.name}</p>
                   <p className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{row.code}</p>
                   <p className="text-xs text-foreground-mid tabular-nums">Xóa {formatDateTime(row.deletedAt)}</p>
-                  {canManage && action(row)}
+                  {action(row)}
                 </div>
               </li>
             ))}

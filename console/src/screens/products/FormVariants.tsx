@@ -33,26 +33,35 @@ const OPTION_CODES: Readonly<Record<OptionKind, string>> = { color: "color", siz
 const byPosition = <T extends { position: number }>(xs: readonly T[]) =>
   [...xs].sort((a, b) => a.position - b.position);
 
+type AddValue = (attribute: { id: string }, text: string, then: (c: Choice) => void) => void;
+
 export function FormAttributes({
   attributes,
   draft,
   onDraft,
   adding,
   onAddValue,
+  canPick,
+  canCreate,
 }: {
   attributes: readonly Attribute[];
   draft: Draft;
   onDraft: Change;
   /** Đang thêm giá trị mới. */
   adding: boolean;
-  onAddValue: (attribute: { id: string }, text: string, then: (c: Choice) => void) => void;
+  /** Không có quyền thêm giá trị: không truyền. */
+  onAddValue?: AddValue | undefined;
+  /** Chọn, bỏ giá trị cho sản phẩm (catalog.update). */
+  canPick: boolean;
+  /** Tạo thuộc tính mới. */
+  canCreate: boolean;
 }) {
   const [creating, setCreating] = useState(false);
   const others = byPosition(attributes).filter((a) => !Object.values(OPTION_CODES).includes(a.code));
   return (
     <Section title="Thuộc tính" className="flex flex-col gap-4">
       {others.length === 0 && <p className="text-foreground-mid">Shop chưa có thuộc tính nào khác Màu sắc, Size.</p>}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <fieldset disabled={!canPick} className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {others.map((a) => {
           const values = byPosition(a.values);
           const pick = (c: Choice) => {
@@ -71,23 +80,29 @@ export function FormAttributes({
                 const drop = values.find((v) => v.value === value)?.id;
                 onDraft({ ...draft, attributeValueIds: draft.attributeValueIds.filter((id) => id !== drop) });
               }}
-              onAdd={(text) => {
-                onAddValue(a, text, pick);
-              }}
+              onAdd={
+                onAddValue === undefined
+                  ? undefined
+                  : (text) => {
+                      onAddValue(a, text, pick);
+                    }
+              }
             />
           );
         })}
-      </div>
-      <Button
-        type="button"
-        variant="outline"
-        className="self-start max-md:h-11"
-        onClick={() => {
-          setCreating(true);
-        }}
-      >
-        <Plus /> Tạo thuộc tính mới
-      </Button>
+      </fieldset>
+      {canCreate && (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start max-md:h-11"
+          onClick={() => {
+            setCreating(true);
+          }}
+        >
+          <Plus /> Tạo thuộc tính mới
+        </Button>
+      )}
       {creating && (
         <AttributeForm
           onClose={() => {
@@ -125,12 +140,15 @@ export function FormVariants({
   lockOpening,
   errors,
   thumbOf,
+  canLater,
 }: {
+  /** Khối lượng, trạng thái từng dòng ghi bằng lệnh sửa biến thể (catalog.update). */
+  canLater: boolean;
   draft: Draft;
   onDraft: Change;
   attributes: readonly Attribute[];
   adding: boolean;
-  onAddValue: (attribute: { id: string }, text: string, then: (c: Choice) => void) => void;
+  onAddValue?: AddValue | undefined;
   canCost: boolean;
   /** Có cột Tồn đầu (chỉ khi thêm mới, đủ quyền). */
   withOpening: boolean;
@@ -162,7 +180,7 @@ export function FormVariants({
           onDraft(removeOption(draft, kind, v));
         }}
         onAdd={
-          attribute === undefined
+          attribute === undefined || onAddValue === undefined
             ? undefined
             : (text) => {
                 onAddValue(attribute, text, pick);
@@ -197,7 +215,7 @@ export function FormVariants({
         inputMode={numeric ? "numeric" : "text"}
         className={cn(INPUT, numeric && "text-right tabular-nums")}
         placeholder={placeholder}
-        disabled={key === "opening" && lockOpening}
+        disabled={(key === "opening" && lockOpening) || (key === "weight" && !canLater)}
         value={r[key]}
         onChange={(e) => {
           patch(r, { [key]: e.target.value });
@@ -292,6 +310,7 @@ export function FormVariants({
       cell: (r) => (
         <Select
           value={r.status}
+          disabled={!canLater}
           onValueChange={(v) => {
             patch(r, { status: v === "discontinued" ? "discontinued" : "active" });
           }}

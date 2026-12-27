@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LockedItems, Section } from "../../shared/khung";
 import { CategoryForm } from "./CategoryForm";
 import { MAX_NAME, MEASURE_KEYS, setCode, type Draft, type MeasureKey, type Validation } from "./editRules";
-import { TextField } from "./formFields";
+import { Gate, TextField } from "./formFields";
 import type { SaleStatus } from "../../shared/productRows";
 import { STATUSES, STATUS_CHIP, categoryOptions } from "./productRules";
 import { ValuePicker } from "./ValuePicker";
@@ -41,7 +41,17 @@ export function FormInfo({
   weight,
   onWeight,
   onWeightDone,
+  canEdit,
+  canLater,
+  canStatus,
+  canAddCategory,
 }: {
+  /** Ô đi cùng lệnh tạo, sửa sản phẩm: tên, mã, số đo. */
+  canEdit: boolean;
+  /** Ô ghi bằng lệnh sau khi tạo (catalog.update): danh mục, nhãn, khối lượng. */
+  canLater: boolean;
+  canStatus: boolean;
+  canAddCategory: boolean;
   draft: Draft;
   onDraft: (d: Draft) => void;
   errors: Validation["fields"];
@@ -60,18 +70,20 @@ export function FormInfo({
   const tagName = (id: string) => tags.find((t) => t.id === id)?.name ?? "";
   return (
     <Section title="Thông tin" className="grid gap-4 sm:grid-cols-2">
-      <TextField
-        label="Tên"
-        required
-        className="sm:col-span-2"
-        placeholder="VD: Sơ mi dài tay linen nữ"
-        maxLength={MAX_NAME}
-        value={draft.name}
-        error={errors.name}
-        onValue={(name) => {
-          onDraft({ ...draft, name });
-        }}
-      />
+      <Gate on={canEdit}>
+        <TextField
+          label="Tên"
+          required
+          className="sm:col-span-2"
+          placeholder="VD: Sơ mi dài tay linen nữ"
+          maxLength={MAX_NAME}
+          value={draft.name}
+          error={errors.name}
+          onValue={(name) => {
+            onDraft({ ...draft, name });
+          }}
+        />
+      </Gate>
       <Field className="gap-1.5">
         <FieldLabel>
           Loại sản phẩm<span className="text-destructive">*</span>
@@ -90,22 +102,25 @@ export function FormInfo({
           </SelectContent>
         </Select>
       </Field>
-      <TextField
-        label="Mã sản phẩm"
-        required
-        placeholder="VD: EA27-045"
-        maxLength={64}
-        disabled={codeLocked}
-        value={draft.code}
-        error={errors.code}
-        onValue={(code) => {
-          onDraft(setCode(draft, code));
-        }}
-      />
+      <Gate on={canEdit}>
+        <TextField
+          label="Mã sản phẩm"
+          required
+          placeholder="VD: EA27-045"
+          maxLength={64}
+          disabled={codeLocked}
+          value={draft.code}
+          error={errors.code}
+          onValue={(code) => {
+            onDraft(setCode(draft, code));
+          }}
+        />
+      </Gate>
       <Field className="gap-1.5">
         <FieldLabel>Trạng thái</FieldLabel>
         <Select
           value={draft.status}
+          disabled={!canStatus}
           onValueChange={(v) => {
             const status: SaleStatus | undefined = STATUSES.find((s) => s === v);
             if (status !== undefined) onDraft({ ...draft, status });
@@ -128,6 +143,7 @@ export function FormInfo({
         <div className="flex gap-2">
           <Select
             value={draft.categoryId === "" ? NONE : draft.categoryId}
+            disabled={!canLater}
             onValueChange={(v) => {
               onDraft({ ...draft, categoryId: v === NONE ? "" : v });
             }}
@@ -145,17 +161,19 @@ export function FormInfo({
               ))}
             </SelectContent>
           </Select>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            aria-label="Thêm nhanh danh mục"
-            onClick={() => {
-              setAddingCategory(true);
-            }}
-          >
-            <Plus />
-          </Button>
+          {canLater && canAddCategory && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-lg"
+              aria-label="Thêm nhanh danh mục"
+              onClick={() => {
+                setAddingCategory(true);
+              }}
+            >
+              <Plus />
+            </Button>
+          )}
         </div>
         {addingCategory && (
           <CategoryForm
@@ -169,7 +187,7 @@ export function FormInfo({
           />
         )}
       </Field>
-      <div className="sm:col-span-2">
+      <fieldset disabled={!canLater} className="min-w-0 sm:col-span-2">
         <ValuePicker
           label="Nhãn"
           noun="nhãn"
@@ -182,8 +200,8 @@ export function FormInfo({
             onDraft({ ...draft, tagIds: draft.tagIds.filter((id) => tagName(id) !== name) });
           }}
         />
-      </div>
-      <div className="grid grid-cols-3 gap-3 sm:col-span-2">
+      </fieldset>
+      <fieldset disabled={!canEdit} className="grid min-w-0 grid-cols-3 gap-3 sm:col-span-2">
         {MEASURE_KEYS.map((k) => (
           <TextField
             key={k}
@@ -197,8 +215,8 @@ export function FormInfo({
             }}
           />
         ))}
-      </div>
-      <div className="flex flex-col gap-1.5">
+      </fieldset>
+      <fieldset disabled={!canLater} className="flex min-w-0 flex-col gap-1.5">
         <TextField
           label="Khối lượng (gram)"
           inputMode="numeric"
@@ -210,7 +228,7 @@ export function FormInfo({
         <FieldDescription className="text-xs">
           Ghi cho mọi sản phẩm con; dòng nào khác thì sửa trong bảng.
         </FieldDescription>
-      </div>
+      </fieldset>
       <div className="sm:col-span-2">
         <LockedItems
           items={[

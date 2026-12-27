@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import { vi } from "vitest";
 import type { Category, Me } from "../../api";
 import { queryKey } from "../../app/queryClient";
 
@@ -13,6 +14,20 @@ export const VAY = "0195f3b2-0000-7000-8000-00000000c001";
 export const CATS: Category[] = [
   { id: VAY, name: "Váy", slug: "vay", depth: 0, position: 1, status: "active", version: 1 },
 ];
+
+/** Phần jsdom thiếu mà danh sách sản phẩm cần. */
+export function stubBrowser() {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+  Element.prototype.scrollTo = vi.fn();
+}
 
 /** Dựng ui dưới QueryClient (không thử lại, /api/v1/me có sẵn như khung) và data router (memory) ở path. */
 export function renderAt(me: Me, path: string, ui: ReactNode) {
