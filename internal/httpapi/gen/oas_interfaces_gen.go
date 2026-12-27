@@ -973,6 +973,10 @@ type GetWebsiteRes interface {
 	getWebsiteRes()
 }
 
+type GetWebsiteSettingsRes interface {
+	getWebsiteSettingsRes()
+}
+
 type GoLivePageRes interface {
 	goLivePageRes()
 }
@@ -1745,6 +1749,10 @@ type SaveWebCarrierSettingsRes interface {
 	saveWebCarrierSettingsRes()
 }
 
+type SaveWebsiteSettingsRes interface {
+	saveWebsiteSettingsRes()
+}
+
 type ScheduleFlashSaleRes interface {
 	scheduleFlashSaleRes()
 }
@@ -2231,6 +2239,10 @@ type WebShippingCarriersRes interface {
 
 type WebShippingQuoteRes interface {
 	webShippingQuoteRes()
+}
+
+type WebSiteRes interface {
+	webSiteRes()
 }
 
 type WebSold30dRes interface {

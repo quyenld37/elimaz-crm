@@ -920,8 +920,13 @@ func checkCommissionExport(t *testing.T, tx pgx.Tx, orderCode string, now time.T
 		t.Fatalf("tệp sổ: %s %d dòng %v", name, len(xs), err)
 	}
 	if xs[0].Cells[1] != "Mã đơn" || xs[0].Cells[11] != "Giai đoạn" || xs[1].Cells[1] != orderCode || xs[1].Cells[2] != "NAM001" ||
-		xs[1].Cells[11] != "Chờ hết đổi trả" {
+		xs[1].Cells[11] != "Chờ duyệt" {
 		t.Fatalf("nội dung tệp sổ: %+v", xs[:2])
+	}
+	for i, r := range sheetRows(t, body, "xl/worksheets/sheet1.xml") {
+		for col, c := range map[string]int{"H": 7, "J": 9, "K": 10} { // tiền tính, hoa hồng, đã trừ
+			wantNumber(t, r, fmt.Sprintf("%s%d", col, i+2), xs[i+1].Cells[c])
+		}
 	}
 	if body, _, err = affiliate.ExportCommissions(ctx, tx, affiliate.CommissionFilter{Status: "paid"}, now); err != nil {
 		t.Fatalf("xuất sổ: %v", err)

@@ -41,6 +41,8 @@ const (
 	SpaceLooks Space = "looks"
 	// SpaceBirthdaySettings: cài đặt quà sinh nhật cho website (Task 512), chỉ hết hạn (lưu cài đặt không phát sự kiện).
 	SpaceBirthdaySettings Space = "birthday_settings"
+	// SpaceSite: cài đặt của từng website (WS-4), làm mới theo platform.website_settings.changed.
+	SpaceSite Space = "site"
 )
 
 // Spaces trả mọi vùng của bộ đệm đọc (resync làm mới tất cả).
@@ -48,7 +50,7 @@ func Spaces() []Space {
 	all := [...]Space{
 		SpaceProduct, SpaceProductsPage, SpaceTaxonomy, SpaceAvailability, SpaceFlash, SpaceLocations,
 		SpaceSold30, SpaceCarriers, SpaceShipQuote, SpaceEstimates, SpaceCampaigns, SpaceWebIntake,
-		SpaceBanners, SpaceLooks, SpaceBirthdaySettings,
+		SpaceBanners, SpaceLooks, SpaceBirthdaySettings, SpaceSite,
 	}
 	return all[:]
 }

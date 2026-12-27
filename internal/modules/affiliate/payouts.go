@@ -114,6 +114,7 @@ const (
 	BlockProfile    = "payout_profile_unverified"
 	BlockTerms      = "terms_not_accepted"
 	BlockSuspended  = "affiliate_suspended"
+	BlockClosed     = "affiliate_closed"
 	BlockTax        = "tax_policy_unconfirmed"
 	BlockCommission = "commission"
 )
@@ -161,7 +162,11 @@ func (Writer) build(ctx context.Context, tx pgx.Tx, r Run) error { //nolint:goco
 		if !hasTerms || f.TermsVersionID == nil || *f.TermsVersionID != terms.ID {
 			blocked = append(blocked, BlockTerms)
 		}
-		if f.Status != StatusActive {
+		switch f.Status {
+		case StatusActive:
+		case StatusClosed:
+			blocked = append(blocked, BlockClosed)
+		default:
 			blocked = append(blocked, BlockSuspended)
 		}
 		if !trial && tax.ConfirmedAt == nil {
@@ -291,7 +296,8 @@ func (w Writer) CancelRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 }
 
 // ApproveRun duyệt kỳ thật đang nháp: người duyệt khác người lập (nếu bật), thuế đã xác nhận, không khoản nào có số âm mới
-// hay lệch tổng (→ ErrPayoutStale, bấm Làm mới). Kỳ thử không duyệt, chỉ đóng bằng CompleteTrial.
+// hay lệch tổng (→ ErrPayoutStale, bấm Làm mới), CTV của khoản còn hoạt động
+// (→ ErrAffiliateSuspended). Kỳ thử không duyệt, chỉ đóng bằng CompleteTrial.
 func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor, now time.Time) (Run, error) {
 	q, r, err := lockRun(ctx, tx, id, version, nil)
 	if err != nil {
@@ -313,9 +319,6 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	case s.PayoutsLocked:
 		return Run{}, ErrPayoutsLocked
 	}
-	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
-		return Run{}, err
-	}
 	ps, err := q.LockRunPayouts(ctx, r.ID)
 	if err != nil {
 		return Run{}, fmt.Errorf("khóa khoản chi: %w", err)
@@ -326,6 +329,14 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	}
 	if _, err := q.LockAffiliates(ctx, ids); err != nil {
 		return Run{}, fmt.Errorf("khóa CTV: %w", err)
+	}
+	// Sau khóa CTV: nhập lại hồ sơ hay tạm dừng CTV phải chờ, không lọt giữa lúc kiểm và lúc duyệt.
+	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
+		return Run{}, err
+	}
+	// Sau khi khóa CTV: lệnh tạm dừng, đóng chạy cùng lúc hoặc đã xong (thấy ở đây), hoặc chờ kỳ duyệt xong (Export chặn).
+	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
+		return Run{}, err
 	}
 	for _, p := range ps {
 		if err := approveDraftPayout(ctx, q, p); err != nil {
@@ -531,6 +542,9 @@ func (w Writer) Export(ctx context.Context, tx pgx.Tx, runID uuid.UUID, a Actor)
 	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
 		return nil, "", err
 	}
+	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
+		return nil, "", err
+	}
 	var rows []store.ExportRowsRow
 	for _, st := range []string{PayoutApproved, PayoutPaid, PayoutDraft} {
 		if st == PayoutDraft && r.Kind != RunTrial {
@@ -572,8 +586,11 @@ func (w Writer) Export(ctx context.Context, tx pgx.Tx, runID uuid.UUID, a Actor)
 		if x.TaxCommitment.Valid && x.TaxCommitment.Bool {
 			commit = "Có"
 		}
-		bank.Rows = append(bank.Rows, []any{i + 1, x.Code.String, x.AccountHolder.String, x.BankName.String, x.BankBin.String, acct, x.Net, title + " " + x.Code.String})
-		taxs.Rows = append(taxs.Rows, []any{x.Code.String, x.FullName, tax, x.IDNumberLast4.String, x.Gross, x.TaxWithheld, x.Net, commit})
+		bank.Rows = append(bank.Rows, []any{i + 1, x.Code.String, x.AccountHolder.String, x.BankName.String, x.BankBin.String, acct, xlsx.Number(x.Net), title + " " + x.Code.String})
+		taxs.Rows = append(taxs.Rows, []any{
+			x.Code.String, x.FullName, tax, x.IDNumberLast4.String,
+			xlsx.Number(x.Gross), xlsx.Number(x.TaxWithheld), xlsx.Number(x.Net), commit,
+		})
 	}
 	var buf bytes.Buffer
 	if err := xlsx.Write(&buf, []xlsx.Sheet{bank, taxs}); err != nil {
@@ -587,7 +604,8 @@ func (w Writer) Export(ctx context.Context, tx pgx.Tx, runID uuid.UUID, a Actor)
 func BlockedLabel(code string) string {
 	return map[string]string{
 		BlockIdentity: "Chưa xác thực danh tính", BlockNoProfile: "Chưa có hồ sơ nhận tiền", BlockProfile: "Hồ sơ nhận tiền chưa duyệt",
-		BlockTerms: "Chưa chấp nhận điều khoản hiện hành", BlockSuspended: "CTV đang tạm dừng", BlockTax: "Chính sách thuế chưa xác nhận",
+		BlockTerms: "Chưa chấp nhận điều khoản hiện hành", BlockSuspended: "CTV đang tạm dừng", BlockClosed: "CTV đã đóng",
+		BlockTax: "Chính sách thuế chưa xác nhận",
 	}[code]
 }
 
@@ -613,6 +631,19 @@ func requireVerifiedProfiles(ctx context.Context, q *store.Queries, runID uuid.U
 	}
 	if n > 0 {
 		return ErrProfileUnverified
+	}
+	return nil
+}
+
+// requireActiveAffiliates: CTV của mọi khoản thật chờ chuyển phải đang hoạt động. Tạm dừng hay đóng CTV sau khi lập kỳ: kỳ
+// nháp Làm mới (khoản sang bị chặn), kỳ đã duyệt ghi Chuyển lỗi cho khoản đó. RecordPaid không gọi: tiền có thể đã chuyển.
+func requireActiveAffiliates(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
+	n, err := q.InactivePayouts(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("kiểm trạng thái CTV của kỳ: %w", err)
+	}
+	if n > 0 {
+		return ErrAffiliateSuspended
 	}
 	return nil
 }

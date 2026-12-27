@@ -1749,7 +1749,7 @@ func (s *Server) handleApproveAffiliateCommissionRuleRequest(args [1]string, arg
 // handleApproveAffiliatePayoutRunRequest handles approveAffiliatePayoutRun operation.
 //
 // Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
-// payout_stale, bấm Làm mới).
+// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới).
 //
 // POST /api/v1/affiliate-payout-runs/{id}/approve
 func (s *Server) handleApproveAffiliatePayoutRunRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1797,7 +1797,7 @@ func (s *Server) handleApproveAffiliatePayoutRunRequest(args [1]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ApproveAffiliatePayoutRunOperation,
-			OperationSummary: "Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, bấm Làm mới)",
+			OperationSummary: "Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới)",
 			OperationID:      "approveAffiliatePayoutRun",
 			Body:             request,
 			RawBody:          rawBody,
@@ -13726,7 +13726,8 @@ func (s *Server) handleExportAffiliateCommissionsRequest(args [0]string, argsEsc
 // handleExportAffiliatePayoutRunRequest handles exportAffiliatePayoutRun operation.
 //
 // Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
-// thuế); ghi nhật ký.
+// thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã
+// đóng → 409 affiliate_suspended.
 //
 // GET /api/v1/affiliate-payout-runs/{id}/export
 func (s *Server) handleExportAffiliatePayoutRunRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -13759,7 +13760,7 @@ func (s *Server) handleExportAffiliatePayoutRunRequest(args [1]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExportAffiliatePayoutRunOperation,
-			OperationSummary: "Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký",
+			OperationSummary: "Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended",
 			OperationID:      "exportAffiliatePayoutRun",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -22264,6 +22265,91 @@ func (s *Server) handleGetWebsiteRequest(args [1]string, argsEscaped bool, w htt
 	}
 
 	if err := encodeGetWebsiteResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetWebsiteSettingsRequest handles getWebsiteSettings operation.
+//
+// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+// ô trống, version 0.
+//
+// GET /api/v1/websites/{id}/settings
+func (s *Server) handleGetWebsiteSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebsiteSettingsOperation,
+			ID:   "getWebsiteSettings",
+		}
+	)
+	params, err := decodeGetWebsiteSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetWebsiteSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetWebsiteSettingsOperation,
+			OperationSummary: "Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0",
+			OperationID:      "getWebsiteSettings",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetWebsiteSettingsParams
+			Response = GetWebsiteSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetWebsiteSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetWebsiteSettings(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetWebsiteSettings(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetWebsiteSettingsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -40563,6 +40649,110 @@ func (s *Server) handleSaveWebCarrierSettingsRequest(args [0]string, argsEscaped
 	}
 }
 
+// handleSaveWebsiteSettingsRequest handles saveWebsiteSettings operation.
+//
+// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+// luật → 422 invalid_input kèm websiteField.
+//
+// PUT /api/v1/websites/{id}/settings
+func (s *Server) handleSaveWebsiteSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SaveWebsiteSettingsOperation,
+			ID:   "saveWebsiteSettings",
+		}
+	)
+	params, err := decodeSaveWebsiteSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSaveWebsiteSettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SaveWebsiteSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SaveWebsiteSettingsOperation,
+			OperationSummary: "Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField",
+			OperationID:      "saveWebsiteSettings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *WebsiteSettings
+			Params   = SaveWebsiteSettingsParams
+			Response = SaveWebsiteSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSaveWebsiteSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SaveWebsiteSettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SaveWebsiteSettings(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSaveWebsiteSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleScheduleFlashSaleRequest handles scheduleFlashSale operation.
 //
 // Lên lịch đợt nháp khi version khớp: giữ suất mọi món (chứng từ giữ cho
@@ -52457,6 +52647,91 @@ func (s *Server) handleWebShippingQuoteRequest(args [0]string, argsEscaped bool,
 	}
 
 	if err := encodeWebShippingQuoteResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleWebSiteRequest handles webSite operation.
+//
+// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+//
+// GET /api/v1/web/site
+func (s *Server) handleWebSiteRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: WebSiteOperation,
+			ID:   "webSite",
+		}
+	)
+	params, err := decodeWebSiteParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response WebSiteRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    WebSiteOperation,
+			OperationSummary: "Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag",
+			OperationID:      "webSite",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "If-None-Match",
+					In:   "header",
+				}: params.IfNoneMatch,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = WebSiteParams
+			Response = WebSiteRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackWebSiteParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.WebSite(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.WebSite(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeWebSiteResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

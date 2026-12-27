@@ -739,6 +739,9 @@ import type {
   GetWebsiteData,
   GetWebsiteErrors,
   GetWebsiteResponses,
+  GetWebsiteSettingsData,
+  GetWebsiteSettingsErrors,
+  GetWebsiteSettingsResponses,
   GoLivePageData,
   GoLivePageErrors,
   GoLivePageResponses,
@@ -1320,6 +1323,9 @@ import type {
   SaveWebCarrierSettingsData,
   SaveWebCarrierSettingsErrors,
   SaveWebCarrierSettingsResponses,
+  SaveWebsiteSettingsData,
+  SaveWebsiteSettingsErrors,
+  SaveWebsiteSettingsResponses,
   ScheduleFlashSaleData,
   ScheduleFlashSaleErrors,
   ScheduleFlashSaleResponses,
@@ -1687,6 +1693,9 @@ import type {
   WebShippingQuoteData,
   WebShippingQuoteErrors,
   WebShippingQuoteResponses,
+  WebSiteData,
+  WebSiteErrors,
+  WebSiteResponses,
   WebSold30dData,
   WebSold30dErrors,
   WebSold30dResponses,
@@ -2127,6 +2136,32 @@ export const getWebsite = <ThrowOnError extends boolean = false>(
   (options.client ?? client).get<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError>({
     url: "/api/v1/websites/{id}",
     ...options,
+  });
+
+/**
+ * Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0
+ */
+export const getWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebsiteSettingsData, ThrowOnError>,
+): RequestResult<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
+    ...options,
+  });
+
+/**
+ * Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField
+ */
+export const saveWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<SaveWebsiteSettingsData, ThrowOnError>,
+): RequestResult<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**
@@ -6331,6 +6366,21 @@ export const webCampaign = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag
+ *
+ * WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
+ * hơn theo sự kiện platform.website_settings.changed.
+ *
+ */
+export const webSite = <ThrowOnError extends boolean = false>(
+  options?: Options<WebSiteData, ThrowOnError>,
+): RequestResult<WebSiteResponses, WebSiteErrors, ThrowOnError> =>
+  (options?.client ?? client).get<WebSiteResponses, WebSiteErrors, ThrowOnError>({
+    url: "/api/v1/web/site",
+    ...options,
+  });
+
+/**
  * Banner trang chủ đang hiện (bật, trong giờ, nguồn có mẫu, ảnh đã xử lý) theo thứ tự, kèm đường dẫn ảnh; có ETag
  *
  * Task 453 (M5-41). Website tự lấy mẫu, giá cho banner từ API danh mục, chiến dịch (như resolveBanners cũ).
@@ -9254,7 +9304,7 @@ export const cancelAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, bấm Làm mới)
+ * Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới)
  */
 export const approveAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   options: Options<ApproveAffiliatePayoutRunData, ThrowOnError>,
@@ -9288,7 +9338,7 @@ export const completeAffiliatePayoutTrial = <ThrowOnError extends boolean = fals
   });
 
 /**
- * Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký
+ * Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended
  */
 export const exportAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   options: Options<ExportAffiliatePayoutRunData, ThrowOnError>,

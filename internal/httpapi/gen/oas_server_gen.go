@@ -128,7 +128,7 @@ type Handler interface {
 	// ApproveAffiliatePayoutRun implements approveAffiliatePayoutRun operation.
 	//
 	// Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
-	// payout_stale, bấm Làm mới).
+	// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới).
 	//
 	// POST /api/v1/affiliate-payout-runs/{id}/approve
 	ApproveAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params ApproveAffiliatePayoutRunParams) (ApproveAffiliatePayoutRunRes, error)
@@ -1020,7 +1020,8 @@ type Handler interface {
 	// ExportAffiliatePayoutRun implements exportAffiliatePayoutRun operation.
 	//
 	// Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
-	// thuế); ghi nhật ký.
+	// thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã
+	// đóng → 409 affiliate_suspended.
 	//
 	// GET /api/v1/affiliate-payout-runs/{id}/export
 	ExportAffiliatePayoutRun(ctx context.Context, params ExportAffiliatePayoutRunParams) (ExportAffiliatePayoutRunRes, error)
@@ -1730,6 +1731,13 @@ type Handler interface {
 	//
 	// GET /api/v1/websites/{id}
 	GetWebsite(ctx context.Context, params GetWebsiteParams) (GetWebsiteRes, error)
+	// GetWebsiteSettings implements getWebsiteSettings operation.
+	//
+	// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+	// ô trống, version 0.
+	//
+	// GET /api/v1/websites/{id}/settings
+	GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (GetWebsiteSettingsRes, error)
 	// GoLivePage implements goLivePage operation.
 	//
 	// Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -3117,6 +3125,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/web-carrier-settings
 	SaveWebCarrierSettings(ctx context.Context, req *SaveWebCarrierSettingsRequest, params SaveWebCarrierSettingsParams) (SaveWebCarrierSettingsRes, error)
+	// SaveWebsiteSettings implements saveWebsiteSettings operation.
+	//
+	// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+	// luật → 422 invalid_input kèm websiteField.
+	//
+	// PUT /api/v1/websites/{id}/settings
+	SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (SaveWebsiteSettingsRes, error)
 	// ScheduleFlashSale implements scheduleFlashSale operation.
 	//
 	// Lên lịch đợt nháp khi version khớp: giữ suất mọi món (chứng từ giữ cho
@@ -4082,6 +4097,13 @@ type Handler interface {
 	//
 	// POST /api/v1/web/shipping/quote
 	WebShippingQuote(ctx context.Context, req *WebShippingQuoteRequest) (WebShippingQuoteRes, error)
+	// WebSite implements webSite operation.
+	//
+	// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+	// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+	//
+	// GET /api/v1/web/site
+	WebSite(ctx context.Context, params WebSiteParams) (WebSiteRes, error)
 	// WebSold30d implements webSold30d operation.
 	//
 	// Task 191 (M5-08); định nghĩa ở docs/m5/doi-chieu-gia-dinh.md mục 4: cộng số lượng

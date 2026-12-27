@@ -193,6 +193,13 @@ FROM affiliate.payouts AS p
 LEFT JOIN affiliate.affiliate_payout_profiles AS f ON f.tenant_id = p.tenant_id AND f.affiliate_id = p.affiliate_id
 WHERE p.run_id = @run_id AND NOT p.trial AND p.status IN ('draft', 'approved') AND f.verified_at IS NULL;
 
+-- name: InactivePayouts :one
+-- Khoản chi thật còn chờ chuyển (nháp, đã duyệt) của CTV không còn hoạt động: duyệt kỳ, xuất bảng chuyển khoản phải dừng.
+SELECT count(*)::int
+FROM affiliate.payouts AS p
+JOIN affiliate.affiliates AS a ON a.tenant_id = p.tenant_id AND a.id = p.affiliate_id
+WHERE p.run_id = @run_id AND NOT p.trial AND p.status IN ('draft', 'approved') AND a.status <> 'active';
+
 -- name: ExportRows :many
 SELECT p.gross, p.tax_withheld, p.net, p.affiliate_id, a.code, a.full_name, f.account_holder, f.bank_name, f.bank_bin,
        f.bank_account_enc, f.bank_account_kid, f.tax_code_enc, f.tax_code_kid, f.id_number_last4, f.tax_commitment
